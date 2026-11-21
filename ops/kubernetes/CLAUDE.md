@@ -11,6 +11,8 @@ ops/kubernetes/kind-up.sh       # cluster, Agones, the image, the servers; again
 GRIDGAME_AUDIO=off bazel run //src/test/scala/com/gridgame/e2e:cluster_smoke -- 127.0.0.1 25570 4
 ops/kubernetes/kind-down.sh     # all of it gone, accounts too
 ops/kubernetes/loadtest.sh /tmp/lt --pin=6-7 --others=0-5 --hog=2 -- --stages=8,16,24   # below
+ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,200,300  # the MMO's world
+ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find                   # the world bench on Linux
 ```
 
 Then log in at `127.0.0.1:25570` with the client (its login screen asks for the host and port). The
@@ -35,7 +37,8 @@ GC and heap it used (its status line).
 | `overlays/kind/` | the same reached on this machine's localhost |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
-| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*) |
+| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients (*The MMO's world, from real clients*) |
+| `worldbench.sh` | the world bench (design/mmo.md, *How many it holds*) on Linux, in a container (*The world bench on Linux*) |
 
 ## How it is laid out
 
@@ -197,6 +200,60 @@ JVM warming up). It builds the image as `gridgame:load` and prints a row a stage
 a loose upper bound), the match server's CPU, ticks, GC, heap and threads, its container's CPU and
 memory, and the driver's CPU, which must not be the one running out. The driver needs about 9MB a
 client (3GB at 320), which holds a run on this machine to about forty busy matches of eight.
+
+## The world bench on Linux
+
+`worldbench.sh <out-dir> [--cpus=n | --pin=a-b] [--memory=4g] [--java="..."] [--jar=<jar>] -- <flags>`
+runs the world bench (`world_bench`, src/test/CLAUDE.md; design/mmo.md, *How many it holds*) in a
+Linux container in Docker's VM, as `loadtest.sh` runs the servers: the servers run on Linux, and a
+Mac's loopback (and the one socket a Mac hands every arriving datagram to) is not what they will
+meet. It builds `world_bench_deploy.jar` (or runs the one `--jar` names: another build's, for two
+builds back to back), mounts it and `worlds/` into Temurin's Java 21 image, the servers' own image's
+base, so nothing is built into an image and nothing is left behind but `<out-dir>`: `bench.log`
+(everything the bench printed, run after run) and `stages.csv` (a row a stage: the script gives the
+bench `--csv`). `--pin` keeps it to those of the VM's CPUs (`--cpuset-cpus`: the baseline was run on
+4-7, as plan 1's runs are to be), `--cpus` holds it to a hard limit instead. Its `--where` and
+`--label` go in each row.
+
+- **Pause the kind cluster for a measurement** (`docker pause gridgame-control-plane`, `docker
+  unpause` after: it shares the VM's CPUs, 14% of a core at rest and spikes of two).
+- **Docker's VM delivers timers late with nothing to do** (*How many matches a match server plays*,
+  below: 11ms at worst), and a Mac coalesces them by up to 10ms: the bench keeps an idle 30ms timer
+  of its own beside the world's tick all through, and holds the tick's 99th percentile to no more
+  than 5ms past the latest that timer ran in the same window. In a container of four CPUs the tick
+  ran a few milliseconds behind that timer's own 99th percentile even with a few hundred players,
+  for minutes at a time (2026-11-21), and held to that, every stage was "late".
+- **Loopback on Linux charges the receiving end's kernel work to the sender**: the server's UDP
+  thread does both halves of each datagram's trip here, where a network card would take the second.
+  Its numbers in the container are the cautious ones.
+
+## The MMO's world, from real clients
+
+`loadtest.sh <out-dir> --mmo [--pin=4-7 --others=0-3] -- --stages=100,200,300 [--spread=150]` loads the
+MMO's world with real clients (`e2e:load_driver --mmo`): no match server; the central server plays
+the world, as it does (design/mmo.md, *Going in, and leaving*), held to `--pin`, `--cpus` and
+`--memory` itself, and logs a status line every 10s (`--status-seconds=10`: its matches, players,
+ticks, CPU, GC and heap, in a match server's words). Each client signs up, presses the MMO button,
+arrives at the hub and walks out to a place of its own within `--spread` cells of the hub's middle,
+then walks about and fires at someone in sight every 0.6-1s. Each stage is held a minute after 20s
+to settle, and the report says, as for matches, the round trips (the session's heartbeat), the
+server's CPU and ticks, its container's CPU and memory, and the driver's CPU (which must not be what
+runs out: it needs about 9MB a client, 300 at most here). The world is loaded from `worlds/` under
+the server's working directory, which the image keeps in `/app`: the script links it into `/data`
+(the central server's directory in the cluster is `/data` as well, with no worlds there: the MMO
+can't open on kind as it is, `base/central.yaml`). It is what plan 3 measures a world played on a
+server of its own against (plans/mmo-scale-3-regions.md, phase 1): not capacity, which the world
+bench measures, but the cost and the round trips of real connections.
+
+Measured 2026-11-21 (`--mmo --pin=4-7 --others=0-3 --memory=2g -- --stages=100,200,300 --hold=40`,
+the kind cluster paused): every client in the world within 13s of its stage starting, none out of it
+during the holds.
+
+| Players | In sight of each | Round trips p50 / p99 / max | Central server: cores, ticks p99 / worst | Driver |
+|---|---|---|---|---|
+| 100 | 12 | 0 / 4 / 59ms | 0.21, ≤6ms / 8ms | 0.5 cores |
+| 200 | 27 | 0 / 4 / 108ms | 0.23, ≤11ms / 11ms | 0.9 |
+| 300 | 42 | 0 / 9 / 121ms | 0.27, ≤11ms / 23ms | 1.3 |
 
 ## The local cluster
 

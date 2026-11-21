@@ -4,7 +4,7 @@ import com.gridgame.common.{BuildInfo, Constants, GameClock}
 import com.gridgame.common.model.{Player, Position}
 import com.gridgame.common.observability.{Attrs, Metrics}
 import com.gridgame.common.protocol._
-import com.gridgame.server.game.{GameInstance, MatchScoring, TickStats}
+import com.gridgame.server.game.{GameInstance, MatchScoring, ProcessStatus}
 import com.gridgame.server.lobby.{Lobby, LobbyHost, MatchLauncher}
 import com.gridgame.server.net._
 import com.google.gson.JsonObject
@@ -14,7 +14,6 @@ import io.netty.channel.nio.NioEventLoopGroup
 import io.netty.channel.socket.SocketChannel
 import io.netty.channel.socket.nio.NioSocketChannel
 
-import java.lang.management.ManagementFactory
 import java.net.InetSocketAddress
 import java.nio.file.{Files, Path}
 import java.security.MessageDigest
@@ -126,7 +125,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     println(s"Match server: players reach it at ${publicAddress._1}:${publicAddress._2}; room for $slotCapacity slots of matches")
     timers.scheduleAtFixedRate(() => guarded("cleanup")(cleanup()), 1, 1, TimeUnit.SECONDS)
     timers.scheduleAtFixedRate(() => guarded("status")(logStatus()), config.statusEveryMs, config.statusEveryMs, TimeUnit.MILLISECONDS)
-    TickStats.take()
+    processStatus.take()
     dial()
   }
 
@@ -434,36 +433,18 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
 
   // ── Its status, in its log ─────────────────────────────────────────────────
 
-  private val os = ManagementFactory.getOperatingSystemMXBean.asInstanceOf[com.sun.management.OperatingSystemMXBean]
-  private val gcs = ManagementFactory.getGarbageCollectorMXBeans.asScala.toSeq
-  @volatile private var lastCpuNs = os.getProcessCpuTime
-  @volatile private var lastAt = System.nanoTime()
-  @volatile private var lastGcs = 0L
-  @volatile private var lastGcMs = 0L
+  private val processStatus = new ProcessStatus
   @volatile private var saidIdle = true
 
   /** Its matches, players, ticks, CPU, garbage collections and heap since the last: every
     * `statusEveryMs` while it plays anything, and once as it stops. */
   private def logStatus(): Unit = {
-    val cpu = os.getProcessCpuTime
-    val now = System.nanoTime()
-    val cores = (cpu - lastCpuNs).toDouble / math.max(1L, now - lastAt)
-    lastCpuNs = cpu
-    lastAt = now
-    val gcCount = gcs.map(_.getCollectionCount.max(0L)).sum
-    val gcMs = gcs.map(_.getCollectionTime.max(0L)).sum
-    val (collections, collectedMs) = (gcCount - lastGcs, gcMs - lastGcMs)
-    lastGcs = gcCount
-    lastGcMs = gcMs
-    val window = TickStats.take()
+    val since = processStatus.take()
     if (matches.isEmpty && saidIdle) return
     saidIdle = matches.isEmpty
-    val heap = ManagementFactory.getMemoryMXBean.getHeapMemoryUsage
     val players = playing.values().asScala.iterator.map(_.admitted.size).sum
     println(f"Match server: status: ${playing.size()} match(es) playing, $slotsUsed of $slotCapacity slots, " +
-      f"$players players; ticks ${window.describe}; CPU $cores%.2f of ${Runtime.getRuntime.availableProcessors} " +
-      f"core(s); GC $collections collection(s), ${collectedMs}ms; heap ${heap.getUsed / 1048576}MB of " +
-      f"${heap.getMax / 1048576}MB; ${ManagementFactory.getThreadMXBean.getThreadCount} threads")
+      f"$players players; $since")
   }
 
   // ── The players ────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@ import com.gridgame.common.observability.Telemetry
 import com.gridgame.common.protocol._
 import com.gridgame.server.account.{AccountQueries, AuthDatabase, AuthService}
 import com.gridgame.server.cluster.{DirectorHost, MatchDirector}
-import com.gridgame.server.game.{GameInstance, MatchJournal, MatchJournals, MatchOutcome}
+import com.gridgame.server.game.{GameInstance, MatchJournal, MatchJournals, MatchOutcome, ProcessStatus}
 import com.gridgame.server.lobby._
 import com.gridgame.server.net._
 import io.netty.channel.Channel
@@ -100,6 +100,31 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   // When expired refresh tokens were last cleared out of the database (the cleanup loop, hourly)
   @volatile private var refreshTokensPurgedAt = 0L
+
+  // Its status line, if one was asked for (logStatusEvery)
+  private val processStatus = new ProcessStatus
+  @volatile private var saidIdle = true
+
+  /**
+   * A status line every `everyMs` while any match is played here (the MMO's world among them), and
+   * once as the last ends: the matches and their players, how late their ticks ran, the CPU, GC and
+   * heap, as a match server's says (ServerMain's `--status-seconds`; ops/kubernetes/CLAUDE.md, *The
+   * MMO's world, from real clients*). None unless asked for. Before `start`.
+   */
+  def logStatusEvery(everyMs: Long): Unit = {
+    processStatus.take()
+    cleanupExecutor.scheduleAtFixedRate(() =>
+      try logStatus() catch { case e: Throwable => System.err.println(s"Status line error: $e") },
+      everyMs, everyMs, TimeUnit.MILLISECONDS)
+  }
+
+  private def logStatus(): Unit = {
+    val since = processStatus.take()
+    val played = gameInstances.values().asScala.toSeq
+    if (played.isEmpty && saidIdle) return
+    saidIdle = played.isEmpty
+    println(s"Server: status: ${played.size} match(es) playing, ${played.iterator.map(_.registry.size).sum} players; $since")
+  }
 
   /** The handler each TCP connection's pipeline ends in. */
   private[server] def tcpHandler(): TcpHandler = new TcpHandler(sessions, rateLimiter, replayGuard, this)

@@ -24,7 +24,8 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
 ## The parts
 
 - **net/** — `ServerNetwork` (the sockets: TLS + length framing + `TcpHandler` per connection, one
-  `UdpHandler`; a connection that hasn't logged in within 15s is closed), `Sessions` (tokens, renewed
+  `UdpHandler`; a connection that hasn't logged in within 15s is closed; the UDP socket is made by
+  `ServerNetwork.bindUdp`, which the world bench binds too, so it measures the server's own), `Sessions` (tokens, renewed
   an hour in rather than ended — design/networking.md, layer 8 — the channel and address each logged
   in on, the refresh-token family its login belongs to and whether the exchange that started it is
   confirmed yet (`heardFrom`), telling a session the server ends why (SESSION_END), auth failures;
@@ -136,7 +137,7 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   holds, each launched from its spec with its players seated, each player admitted by their ticket
   to theirs and what they send routed to it, each scored at its end and sent back, its slots then
   released; draining as its pod is deleted; a status line every 30s: matches, players, how late the
-  ticks ran, CPU, GC, heap), `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it
+  ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the central server's says too), `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it
   plays anything, its `matches` counter), and `MatchServerMain` the `match_server` binary. A match
   server's TLS key is made afresh at every start, in a temporary folder, and named to its players by
   the central server.
@@ -147,7 +148,10 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   even if saving them fails — design/match-flow.md; the part that happens where the match is played,
   stopping it, scoring it and telling its players, is `game/MatchScoring`, and a match server's
   outcome comes back to `recordRemote`), `ProblemReports` (below), `ServerMain` (`[port]
-  [--control-port=N]`: with a control port, every match is played on match servers).
+  [--control-port=N] [--status-seconds=N]`: with a control port, every match is played on match
+  servers; with a status line's seconds (or `GRIDGAME_STATUS_SECONDS`), it logs one that often while
+  it plays any match itself, the MMO's world among them, as a match server's: `GameServer.logStatusEvery`,
+  none by default).
 
 ## Problem reports
 
@@ -200,7 +204,9 @@ the player tick every 200ms
 deadline fires (`GameInstance.endMatch`, see design/match-flow.md). Packets arrive on Netty's threads
 and are handled there (`ClientHandler`). How late each projectile tick runs against the moment it
 was due is counted for the whole process (`TickStats`: a match server's status line says how its
-matches' ticks went, which is what its capacity was measured by). The UDP socket has an event loop
+matches' ticks went, which is what its capacity was measured by), each match's from the moment
+`start` books its tick: from before its clocks were made, a JVM's first match had every tick
+counted a few milliseconds late (`MatchClocksTest`). The UDP socket has an event loop
 of its own: on one of the TCP connections' loops, as it was, every player's steps and shots waited
 behind whatever that connection was doing (a login's password hash, a database query). Every periodic task (the cleanup loop,
 matchmaking, a match's ticks, the bots') catches `Throwable`, not just `Exception`: one `Error`

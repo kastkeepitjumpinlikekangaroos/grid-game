@@ -366,13 +366,32 @@ On it:
   sending a match's datagrams costs a packet, one a packet against one a player a tick, through the
   real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*).
 - `world_bench` (`WorldBench.scala`, the same kind of binary) plays the MMO's world with `--players`
-  in it, a stage for each number: a real `GameInstance` started on its own clocks, players walking
-  and firing through the match's handler from one thread (their CPU counted apart), datagrams down
-  a UDP socket on loopback and TCP down a channel a player in this process. A line a stage: the
-  tick's length and lateness, the CPU of the tick's thread, the UDP loop, TCP's loops and the
-  match's other clocks, the packets said and how many players each went to, datagrams, bandwidth,
-  the process's CPU, GC and heap, datagrams dropped, and what went by TCP by type
-  (design/mmo.md, *How many it holds*). `--all` tells everyone everything, as a match is told.
+  in it, a stage for each number (players added or taken out to make it): a real `GameInstance`
+  started on its own clocks, players walking, firing and beating as clients do, from one thread of
+  the bench's (their CPU counted apart), everything sent down the server's own UDP socket
+  (`ServerNetwork.bindUdp`) on loopback to 256 sockets of the players' (a few players a socket, heard
+  by two threads of the bench's, counted apart as "sink") and TCP down a channel a player in this
+  process. A line a stage: how many each packet went to, the tick's length and lateness, the CPU of
+  the busiest thread of each kind (the tick's, the UDP loops, TCP's loops, the match's other clocks),
+  the packets said, datagrams, bandwidth, the players' packets taken and refused, the process's CPU,
+  GC and heap, datagrams dropped, what went by TCP by type, and the verdict: **held**, or **full**
+  and what filled, by the yardstick's rule (design/mmo.md, *How many it holds*: under 0.1% of
+  datagrams dropped either way, the tick under 15ms on average and its 99th percentile no more than
+  5ms later than the latest a 30ms timer of the bench's own with nothing to do, run beside the tick
+  all through, ran in the same window: what that timer is late by is the machine's, a Mac
+  coalescing timers by up to 10ms, more or less from one minute to the next, and Docker's VM running
+  the tick a few ms behind it at any load; no thread of the server over 0.70 of a core; GC under
+  5%). Notes under a line say when the
+  bench itself fell short (its players' or sink threads busy, datagrams the kernel dropped). The
+  scenarios are `--spread=`: `world` (`spread`), `hub` (`crowd`), `crowd:<cells>`, and
+  `density:<v>`, the players spread evenly over a square round the hub sized, by the sight cells' own
+  rule over the open ground, for `v` in sight of each (`density:100` is `brawl`), the dead put back
+  where they belong. `--find` adds `--step` players a stage until one is full, then halves in on the
+  edge, and says the last that held. `--inbound=udp` sends the players' packets as signed datagrams
+  through the real `UdpHandler` (session, address, signature, rate limit, replay window) on the UDP
+  loop, as the server takes them; by default (`direct`) the bench's thread hands them to the match.
+  `--csv=file` appends each stage as a row. `--all` tells everyone everything, as a match is told.
+  On Linux: `ops/kubernetes/worldbench.sh` (ops/kubernetes/CLAUDE.md).
 - `balance_sim` (`BalanceSim.scala`, a binary beside the server's suites, not a test) plays mixed
   free-for-alls of fourteen bots the same way, five minutes each in a few seconds, and writes who
   killed whom with what: the balance passes' measure (scripts/CLAUDE.md, *Balance*). It is here
@@ -600,7 +619,9 @@ The suites:
   every match of one that goes away lost; and what a match costs in slots. `cluster_smoke` (a binary
   beside it, not a test) plays the same against a running cluster (ops/kubernetes/CLAUDE.md), and
   `load_driver` (another) loads one stage by stage, for measuring what a match server plays at once
-  (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*).
+  (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*), and with `--mmo` the MMO's
+  world: real clients pressing its button, walking out from the hub and fighting there
+  (ops/kubernetes/CLAUDE.md, *The MMO's world, from real clients*).
 - `RealNetworkTest` — what the loopback leaves out: a server listening on loopback (TLS, length
   framing, UDP on the same port, its matches on their own clocks) and clients connecting as the app
   does (`NetworkThread`, the identity pinned, heartbeats). Two sign up, meet, see each other walk and

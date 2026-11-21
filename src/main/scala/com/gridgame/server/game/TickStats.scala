@@ -13,8 +13,12 @@ import java.util.concurrent.atomic.{AtomicLong, AtomicLongArray}
  * Recording is two atomic adds and a compare: it runs on every tick of every match.
  */
 object TickStats {
-  /** The buckets' upper bounds, in ms: a tick 0.4ms late counts in the first, one 7ms late in 10's. */
-  val BoundsMs: Array[Int] = Array(1, 2, 5, 10, 20, 50, 100)
+  /** The buckets' upper bounds, in ms: a tick 0.4ms late counts in the first, one 6.5ms late in 7's.
+    * A millisecond apart up to 20: the world bench holds a tick to 5ms past the latest an idle timer
+    * of its own beside it ran (src/test/CLAUDE.md), on machines whose timers are anything up to 10ms
+    * late with nothing to do (a Mac's coalesced timers, Docker's VM), which coarser buckets couldn't
+    * say. */
+  val BoundsMs: Array[Int] = (1 to 20).toArray ++ Array(25, 30, 40, 50, 75, 100)
 
   private val counts = new AtomicLongArray(BoundsMs.length + 1)
   private val worstNs = new AtomicLong()

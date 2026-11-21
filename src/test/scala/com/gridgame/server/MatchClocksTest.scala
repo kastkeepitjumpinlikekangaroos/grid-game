@@ -174,4 +174,28 @@ class MatchClocksTest {
     })
     assertEquals("nothing went wrong on any of its threads", "", errors)
   }
+
+  /**
+   * A tick is timed (TickStats) from when it was booked, not from before the match's clocks were
+   * made: a JVM's first match takes milliseconds to make them (executors, classes, lambdas), and
+   * timed from before that every tick it ran was counted that much late, in a match server's status
+   * line and in the world bench's verdict on a world, its only match (design/mmo.md, *How many it
+   * holds*).
+   */
+  @Test def aTickIsTimedFromWhenItWasBookedNotFromBeforeItsClocksWereMade(): Unit = {
+    val instance = new GameInstance(4243.toShort, "", 1, new Host) {
+      // Slower to make than a JVM's first match's clocks, so that time can't hide in a timer's slack
+      override private[server] def clocked: Seq[Clocked] = { Thread.sleep(80); super.clocked }
+    }
+    instance.world = WorldData.createEmpty(100, 100)
+    instance.isPractice = true
+    ServerTestKit.quietly {
+      TickStats.take()
+      instance.start()
+      try Thread.sleep(450) finally instance.stop()
+    }
+    val window = TickStats.take()
+    assertTrue(s"its ticks ran: ${window.ticks}", window.ticks >= 5)
+    assertTrue(s"on time, not the 80ms its clocks took to make: ${window.describe}", window.percentileMs(50) <= 30)
+  }
 }

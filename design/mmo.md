@@ -206,15 +206,88 @@ sends, nearly all of it steps and the per-tick position of every shot. So in the
 
 ## How many it holds
 
-`bazel run //src/test/scala/com/gridgame/server:world_bench -- --players=1000,2000 --spread=world`
-plays the Realm with that many in it: a real `GameInstance` on its own clocks, every player walking
-(a third standing still) and firing their primary twice a second through the match's own handler
-and validator, everything sent through the real `Outbox` down a UDP socket on loopback and a channel
-a player (src/test/CLAUDE.md). It is a harder world than players make — they are spread over the
-regions' spawn points, every one fighting all the time and dead within seconds — and it leaves out
-their packets' way in (the signatures, the UDP socket: not measured, reckoned at a fifth of a core
-for two thousand).
-On the M4, JDK 17, 2026-11-21, the server's own threads:
+```bash
+OTEL_SDK_DISABLED=true bazel run //src/test/scala/com/gridgame/server:world_bench -- --spread=world --players=2000,2500,3000
+OTEL_SDK_DISABLED=true bazel run //src/test/scala/com/gridgame/server:world_bench -- --spread=density:100 --find
+ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find     # the same in Linux (ops/kubernetes/CLAUDE.md)
+```
+
+The world bench (src/test/CLAUDE.md) plays the Realm with that many in it: a real `GameInstance` on
+its own clocks, every player walking (three in ten standing still, saying where they are twice a
+second), firing their primary twice a second and beating once a second, through the match's own
+handler and validator; everything sent through the real `Outbox` down the server's own UDP socket
+on loopback to sockets of the players', and TCP down a channel a player. It is a harder world than
+players make: every one fights all the time and is dead within seconds. Its players' packets reach
+the match one of two ways: handed to it by a thread of the bench's (`--inbound=direct`, the
+default), which leaves out their way in, or (`--inbound=udp`) as signed datagrams through the
+server's real `UdpHandler` on the UDP loop (the session, the address, the signature, the rate limit,
+the replay window), as a client's come.
+
+**A stage holds** (the yardstick: `plans/mmo-scale-0-overview.md`) if, over its 20s after 8s to
+settle, under 0.1% of datagrams were dropped (the server's, at its socket's backlog; with
+`--inbound=udp` the players' too, on their way in); the tick took under 15ms on average and its
+99th percentile was no more than 5ms later than the latest an idle 30ms timer of the bench's own
+beside it ran in the same window (what that timer is late by is the machine's: a Mac coalesces
+timers by up to 10ms, more or less from one minute to the next, and Docker's VM ran the tick a few
+ms behind it at any load); no one thread of the server (the tick's, the UDP
+loop, a TCP loop, the match's other clocks) used over 0.70 of a core; and collecting garbage took
+under 5% of the time. Otherwise it is **full**, and the bench says what filled. `--find` adds 500
+players a stage until one is full, then halves in on the edge, and says the last that held.
+
+| Scenario | `--spread=` | What it answers |
+|---|---|---|
+| `spread` | `world` | the Realm as players spread over it: every region's spawn points, so twice the players are twice as many in sight of each and what is sent grows with the square |
+| `brawl` | `density:100` | players a server holds at a fixed, heavy fight: spread evenly over a square round the hub sized, by the sight cells' own rule over its open ground, for about a hundred in sight of each however many there are (the dead put back where they belong) |
+| `crowd` | `hub` | everyone in the hub: how big one fight gets |
+
+**The baseline, 2026-11-21**, one UDP thread: the M4 (macOS 26, JDK 21), and Linux in Docker's VM on
+it, the bench pinned to four of its CPUs (`ops/kubernetes/worldbench.sh --pin=4-7`). `--find`'s last
+stage held and first full; "in sight" is how many players each packet went to; the cores and the
+bandwidth are the server's own at the stage that held:
+
+| Scenario | Where | Players' packets | Held (in sight) | Full at | What filled | Cores | Out |
+|---|---|---|---|---|---|---|---|
+| `spread` | Mac | handed in | 2,350 (109) | 2,400 | the UDP thread, 0.70 of a core | 0.98 | 1.28 Gbit/s |
+| `spread` | Mac | by UDP | 2,150 (92) | 2,250 | the way in: 0.12% of the players' datagrams lost | 0.91 | 1.04 Gbit/s |
+| `spread` | Linux | handed in | 3,400 (192) | 3,500 | the tick, 15.4ms on average | 1.04 | 2.79 Gbit/s |
+| `spread` | Linux | by UDP | 2,400 (109) | 2,500 | the way in: 0.1% lost | 0.64 | 1.31 Gbit/s |
+| `brawl` | Mac | handed in | 2,350 (105) | 2,400 | the UDP thread, 0.71 | 1.00 | 1.33 Gbit/s |
+| `brawl` | Mac | by UDP | 2,000 (105) | 2,100 | the UDP thread, 0.71 | 0.95 | 1.15 Gbit/s |
+| `brawl` | Linux | handed in | 3,650 (106) | 3,750 | the tick, 15.1ms | 0.96 | 2.09 Gbit/s |
+| `brawl` | Linux | by UDP | 3,000 (107) | 3,150 | the way in: 0.7% lost | 0.89 | 1.73 Gbit/s |
+| `crowd` | Mac | handed in | 600 (331) | 650 | 17% of datagrams dropped, the UDP thread at 0.38 | 0.51 | 761 Mbit/s |
+| `crowd` | Mac | by UDP | 600 (332) | 650 | 22% dropped | 0.51 | 745 Mbit/s |
+| `crowd` | Linux | handed in | 600 (335) | 650 | 17% dropped, the UDP thread at 0.2 | 0.34 | 764 Mbit/s |
+| `crowd` | Linux | by UDP | 700 (403) | 750 | 21% dropped | 0.40 | 1.04 Gbit/s |
+
+The same runs' fixed stages, the players' packets handed in (cores, of them the UDP thread's, the
+tick's mean, out):
+
+| Players | Mac | Linux |
+|---|---|---|
+| `spread` 2,000 (76 in sight) | held: 0.72, 0.48, 5.7ms, 838 Mbit/s | held: 0.46, 0.17, 7.2ms, 846 Mbit/s |
+| `spread` 2,500 (117) | full: the UDP thread 0.74 | held: 0.61, 0.26, 8.8ms, 1.43 Gbit/s |
+| `spread` 3,000 (155) | full: 10% dropped, the UDP thread 0.95 | held: 0.83, 0.36, 11.7ms, 2.11 Gbit/s |
+| `crowd` 400 (180) | held: 0.33, 0.24, 2.1ms, 327 Mbit/s | held: 0.26, 0.11, 3.9ms, 325 Mbit/s |
+| `crowd` 600 (320) | held: 0.49, 0.37, 3.0ms, 740 Mbit/s | held: 0.33, 0.15, 4.9ms, 743 Mbit/s |
+| `crowd` 800 (480) | full: 22% dropped, the UDP thread 0.49 | full: 5% dropped, the UDP thread 0.20 |
+
+- **What fills first depends on the machine.** On a Mac it is the UDP thread, at ~175,000 datagrams
+  a second at 0.70 of a core (~4µs each). In Linux a datagram costs that thread a third as much
+  (~1.3µs: 350,000 a second at 0.46 at 3,400 in `spread`), and **the tick fills first**: its mean
+  passes 15ms (half its 30) at ~3,500 in `spread` and ~3,700 in `brawl`, its thread at half a core.
+- **The way in** costs the UDP thread ~3µs a datagram (the session, the signature, the rate limit,
+  the replay window, the match's handler): ~20,000 a second from 2,000 players, 0.06 of a core.
+  Counted, what holds falls by a tenth to a sixth on the Mac and by a sixth to three tenths in Linux,
+  where the first thing lost is a player's datagram: the socket's receive buffer (Linux holds it to
+  `net.core.rmem_max`, ~416KB here) fills while the loop sends a tick's datagrams.
+- **A crowd is held by the kernel, on both**: 650 and more in the hub have datagrams dropped with
+  the UDP thread under half busy and nothing lost at the receivers. There each player is sent ~5
+  datagrams a tick back to back, and the kernel stops taking them as fast as they come (the socket's
+  backlog fills behind it). Near that edge the drops come and go: ±100.
+
+**Before the yardstick** (read off the bench by hand on 2026-11-21, not judged by the rule; the
+players' packets handed in directly, and no heartbeats): the M4, the server's own threads:
 
 | Players | Told | In sight of each | Cores | of them the UDP thread | Out, in all | Each |
 |---|---|---|---|---|---|---|
@@ -232,12 +305,13 @@ On the M4, JDK 17, 2026-11-21, the server's own threads:
   each. Everyone in the hub at once, 400 are 156 in sight of each (0.31 cores, 730 kbit/s each) and
   800 are 473 (0.76 cores, 1.7 Mbit/s each, the first datagrams dropped). With nobody firing, 4,000
   spread over the world are 108 in sight of each and 0.97 cores, 208 kbit/s each.
-- **One thread sends a process's datagrams**, and it is what fills first: about 250,000 a second
-  here. At 3,000 in this bench it is full and the excess is dropped (the server stays up and its
-  ticks on time: 10ms each, of 30). The tick's own thread is a third of a core at 3,000.
+- **One thread sends a process's datagrams**, and on this Mac it is what fills first: about 250,000
+  a second. At 3,000 in this bench it is full and the excess is dropped (the server stays up and
+  its ticks on time: 10ms each, of 30). The tick's own thread is a third of a core at 3,000 (in
+  Linux the tick fills first: the baseline above).
 - **The world seats 1,000** (`Constants.MMO_MAX_PLAYERS`; `GRIDGAME_WORLD_PLAYERS` says otherwise
   for a server that holds more or fewer): half of what was measured held, for a cloud's slower
-  cores and for the way in.
+  cores and for the way in (which, measured since, takes a sixth to three tenths off).
 - **What the same bench said along the way**, each at 2,000: told by range alone, 2.0 cores and
   1.84 Gbit/s; placing the dead no longer measuring every spawn point against everyone in the
   world, and the grids' keys no longer colliding (a `Long` of `x` and `y` in its halves hashes to
@@ -264,12 +338,15 @@ On the M4, JDK 17, 2026-11-21, the server's own threads:
 
 - **More than one thread sending datagrams** (several sockets on the one port, `SO_REUSEPORT`, a
   thread each: Linux shares what arrives among them), which is what a full world runs out of
-  first; and **less to send**: a shot's position in a dozen bytes as a step's is, and players far
+  first on a Mac (in Linux the tick runs out first, and the way in before either: *How many it
+  holds*); and **less to send**: a shot's position in a dozen bytes as a step's is, and players far
   across the screen told at half the rate.
 - **The world on more than one server.** One process plays it, on the central server
   (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs: regions as
   servers of their own, with what happens at their borders; the telling handed to servers of its
-  own beside one world; or copies of the world).
+  own beside one world; or copies of the world). Each has a plan since 2026-11-21, with how it is
+  measured and a log of what the game holds as they land (`plans/mmo-scale-0-overview.md`): the
+  owner has said hard borders are fine, so regions are to be zones with walls and gates between.
 - **A crowd past what one screen should be told**: nothing yet caps how many are in sight, so a
   thousand in the hub is a thousand told of each other.
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`

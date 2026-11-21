@@ -62,8 +62,9 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
 ]]
 
 # Load from real clients, stage by stage, for measuring what a match server plays at once
-# (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*): its deploy jar runs in a container
-# beside the servers' (ops/kubernetes/loadtest.sh)
+# (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*), or with --mmo the MMO's world
+# (*The MMO's world, from real clients*): its deploy jar runs in a container beside the servers'
+# (ops/kubernetes/loadtest.sh)
 scala_binary(
     name = "load_driver",
     testonly = True,

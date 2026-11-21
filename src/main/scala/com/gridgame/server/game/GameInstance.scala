@@ -106,6 +106,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   /** When the first projectile tick was due, on System.nanoTime, and each after it every
     * PROJECTILE_SPEED_MS: how late each runs is TickStats'. 0 for a match the test ticks by hand. */
   @volatile private var tickOriginNanos: Long = 0L
+  /** The projectile tick's name among the match's clocks (its thread: match-<id>-tickProjectiles). */
+  private val ProjectileClock = "tickProjectiles"
   /**
    * The match clock, on the clock that only runs forward (GameClock.nanos: System.nanoTime, but
    * for a test's own): the clock the executor that ends the match counts on, so the end comes round
@@ -179,11 +181,11 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    * Everything a started match does on a clock, and how often: `start` gives each a thread of its
    * own, and a test plays the same list on a clock of its own (MatchClockwork in the tests' SimKit),
    * so what is scheduled here is what both run. The projectile tick is first: `start` times it
-   * (TickStats) from the moment it reads this. A respawn and the match's end are booked as they
+   * (TickStats) from the moment it books it. A respawn and the match's end are booked as they
    * fall due (Lives.scheduleRespawn, endMatch), and the bots are run by their own BotController.
    */
   private[server] def clocked: Seq[Clocked] = Seq(
-    Clocked("tickProjectiles", Constants.PROJECTILE_SPEED_MS.toLong, Constants.PROJECTILE_SPEED_MS.toLong, () => tickProjectiles()),
+    Clocked(ProjectileClock, Constants.PROJECTILE_SPEED_MS.toLong, Constants.PROJECTILE_SPEED_MS.toLong, () => tickProjectiles()),
     // Burns, poisons and regeneration
     Clocked("tickPlayers", Constants.PLAYER_TICK_MS.toLong, Constants.PLAYER_TICK_MS.toLong, () => tickPlayers()),
     // A batch as the match starts, and one every minute after
@@ -210,15 +212,20 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // Each of the match's clocks on a thread of its own. What is due as the match starts (its first
     // items) is done here, before start returns: the launcher has everyone in the match by now, so
     // they are told of them, and nothing else of the match comes first
-    tickOriginNanos = System.nanoTime() + Constants.PROJECTILE_SPEED_MS * 1000000L
     clockExecutors = Nil
     clocked.foreach { c =>
       val executor = Executors.newSingleThreadScheduledExecutor(threadNamed(c.name))
       // Kept as it is made: were what is run below to throw, `stop` still finds it to shut down
       clockExecutors :+= executor
       if (c.firstAfterMs == 0L) c.run()
-      executor.scheduleAtFixedRate(safeRunnable(c.name)(c.run()),
-        if (c.firstAfterMs == 0L) c.everyMs else c.firstAfterMs, c.everyMs, TimeUnit.MILLISECONDS)
+      val task = safeRunnable(c.name)(c.run())
+      val firstMs = if (c.firstAfterMs == 0L) c.everyMs else c.firstAfterMs
+      // The projectile tick is timed (TickStats) from the moment it is booked. Timed from before the
+      // clocks were made, the milliseconds a JVM's first match takes to make them (executors, classes,
+      // lambdas) counted against every tick it ran: a match server's status line, and the world
+      // bench's verdict on a world (its only match), said ticks were late that were on time
+      if (c.name == ProjectileClock) tickOriginNanos = System.nanoTime() + firstMs * 1000000L
+      executor.scheduleAtFixedRate(task, firstMs, c.everyMs, TimeUnit.MILLISECONDS)
     }
 
     // Shared executor for respawn scheduling

@@ -57,14 +57,7 @@ final class ServerNetwork(port: Int, sslCtx: SslContext, newTcpHandler: () => Tc
     println(s"TCP server listening on port $port")
 
     // UDP Server
-    val udpBootstrap = new Bootstrap()
-    udpBootstrap.group(udpGroup)
-      .channel(classOf[NioDatagramChannel])
-      .option[java.lang.Integer](ChannelOption.SO_SNDBUF, 1024 * 1024)
-      .option[java.lang.Integer](ChannelOption.SO_RCVBUF, 1024 * 1024)
-      .handler(newUdpHandler())
-
-    udpChannel = udpBootstrap.bind(port).sync().channel()
+    udpChannel = ServerNetwork.bindUdp(udpGroup, port, newUdpHandler())
     outbox.attachUdpChannel(udpChannel)
     println(s"UDP server listening on port $port")
   }
@@ -79,4 +72,19 @@ final class ServerNetwork(port: Int, sslCtx: SslContext, newTcpHandler: () => Tc
     if (workerGroup != null) workerGroup.shutdownGracefully()
     if (udpGroup != null) udpGroup.shutdownGracefully()
   }
+}
+
+object ServerNetwork {
+  /**
+   * The UDP socket on `port` (0: any free one), read by `handler` on `group`'s loop, which is also
+   * the thread its datagrams are sent from. The server's own, and the world bench's
+   * (src/test/.../WorldBench.scala), so what the bench measures is the socket the server has.
+   */
+  def bindUdp(group: EventLoopGroup, port: Int, handler: ChannelHandler): Channel =
+    new Bootstrap().group(group)
+      .channel(classOf[NioDatagramChannel])
+      .option[java.lang.Integer](ChannelOption.SO_SNDBUF, 1024 * 1024)
+      .option[java.lang.Integer](ChannelOption.SO_RCVBUF, 1024 * 1024)
+      .handler(handler)
+      .bind(port).sync().channel()
 }

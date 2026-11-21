@@ -11,6 +11,8 @@ object ServerMain {
     var port = Constants.SERVER_PORT
     // Matches on match servers (design/networking.md, *Match servers*): their control port
     var controlPort = Option(System.getenv("GRIDGAME_CONTROL_PORT")).filter(_.nonEmpty).map(_.toInt).getOrElse(0)
+    // A status line this often while it plays a match itself (the MMO's world among them); none by default
+    var statusSeconds = Option(System.getenv("GRIDGAME_STATUS_SECONDS")).filter(_.nonEmpty).map(_.toInt).getOrElse(0)
 
     // Parse arguments: [port]
     println(s"Arguments received: ${args.mkString(", ")}")
@@ -18,6 +20,8 @@ object ServerMain {
       println(s"Processing arg: '$arg'")
       if (arg.startsWith("--control-port=")) {
         controlPort = arg.stripPrefix("--control-port=").toInt
+      } else if (arg.startsWith("--status-seconds=")) {
+        statusSeconds = arg.stripPrefix("--status-seconds=").toInt
       } else if (arg.startsWith("--world=")) {
         println(s"Note: --world argument is ignored in lobby mode. Maps are selected per-lobby.")
       } else {
@@ -26,13 +30,14 @@ object ServerMain {
         } catch {
           case _: NumberFormatException =>
             System.err.println(s"Invalid argument: $arg")
-            System.err.println("Usage: ServerMain [port] [--control-port=N]")
+            System.err.println("Usage: ServerMain [port] [--control-port=N] [--status-seconds=N]")
             System.exit(1)
         }
       }
     }
 
     val server = new GameServer(port)
+    if (statusSeconds > 0) server.logStatusEvery(statusSeconds * 1000L)
     if (controlPort > 0) {
       val secret = com.gridgame.server.cluster.ControlLink.secretFromEnv()
       if (secret == null) {

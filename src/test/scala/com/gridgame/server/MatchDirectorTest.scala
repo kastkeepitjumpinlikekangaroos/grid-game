@@ -347,12 +347,12 @@ class MatchDirectorTest {
   @Test def tickStatsCountHowLateTicksRan(): Unit = {
     TickStats.take()
     (1 to 98).foreach(_ => TickStats.record(300000L, 1000000L)) // 0.3ms late
-    TickStats.record(4000000L, 1000000L) // 4ms
+    TickStats.record(3500000L, 1000000L) // 3.5ms: in the 4ms bucket (a millisecond apart up to 20)
     TickStats.record(130000000L, 1000000L) // 130ms
     val w = TickStats.take()
     assertEquals(100, w.ticks)
     assertEquals(1, w.percentileMs(50))
-    assertEquals(5, w.percentileMs(99))
+    assertEquals(4, w.percentileMs(99))
     assertEquals(Int.MaxValue, w.percentileMs(100))
     assertEquals(0.98, w.within(1), 1e-9)
     assertEquals(0.99, w.within(5), 1e-9)

@@ -6,7 +6,7 @@
 # matches stage by stage; the match server logs its status every 10s; Docker's stats are sampled.
 #
 #   ops/kubernetes/loadtest.sh <out-dir> [--cpus=n] [--pin=6-7 --others=0-5 [--hog=2]] [--memory=1g]
-#                              [--java="-XX:MaxRAMPercentage=75"] [--matches=64]
+#                              [--java="-XX:MaxRAMPercentage=75"] [--matches=64] [--mmo]
 #                              [-- <driver flags: --stages=4,8,16 --players=8 ...>]
 #
 # --cpus is a hard CPU limit (a pod's `limits.cpu`: its quota, every 100ms); none by default.
@@ -15,11 +15,15 @@
 # whose every core is taken, where a pod gets what it requests and no more (pinned to two with two
 # loops, the match server gets one core when busy, as a pod requesting one would).
 # --matches is the match server's capacity in slots (high by default: the load decides here, not it).
-# Leaves match.log, central.log, driver.log and stats.csv in <out-dir>, and prints a stage per line
-# (loadtest_report.py). Nothing is kept between runs: the accounts are the central container's own.
+# --mmo measures the MMO's world instead (design/mmo.md): no match server; the central server plays the
+# world, as it does, and is the one held to --cpus, --pin, --hog and --memory, logging its status every
+# 10s; the driver's stages are players in the world (load_driver --mmo: --stages=100,200,300).
+# Leaves match.log (or not, with --mmo), central.log, driver.log and stats.csv in <out-dir>, and prints a
+# stage per line (loadtest_report.py). Nothing is kept between runs: the accounts are the central
+# container's own.
 set -euo pipefail
 OUT="$1"; shift
-CPUS=0; PIN=""; OTHERS=""; HOG=0; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; DRIVER_ARGS=()
+CPUS=0; PIN=""; OTHERS=""; HOG=0; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; MMO=0; DRIVER_ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
@@ -29,6 +33,7 @@ while [ $# -gt 0 ]; do
     --memory=*) MEM="${1#*=}" ;;
     --java=*) JAVA_OPTS="${1#*=}" ;;
     --matches=*) MATCHES="${1#*=}" ;;
+    --mmo) MMO=1 ;;
     --) shift; DRIVER_ARGS=("$@"); break ;;
     *) echo "loadtest: unknown $1" >&2; exit 2 ;;
   esac
@@ -69,14 +74,23 @@ GRIDGAME_CLUSTER_SECRET="$(openssl rand -hex 32)"
 export GRIDGAME_CLUSTER_SECRET
 
 # Every client comes from the driver's one address: its connections aren't to be counted against it
-docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" ${REST[@]+"${REST[@]}"} \
-  -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
-  -w /data "$IMAGE" java -Xmx512m -jar /app/server.jar 25565 --control-port=25575 >/dev/null
+if [ "$MMO" = 1 ]; then
+  # The server under test: the world is opened from worlds/ under the working directory, which the
+  # image keeps in /app (the account database goes in /data)
+  docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" "${LIMITS[@]}" \
+    -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
+    -w /data "$IMAGE" sh -c "ln -sfn /app/worlds /data/worlds && exec java $JAVA_OPTS -jar /app/server.jar 25565 \
+      --status-seconds=10" >/dev/null
+else
+  docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" ${REST[@]+"${REST[@]}"} \
+    -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
+    -w /data "$IMAGE" java -Xmx512m -jar /app/server.jar 25565 --control-port=25575 >/dev/null
 
-docker run -d --name gg-load-match --network "$NET" --ip "$MATCH_IP" "${LIMITS[@]}" \
-  -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
-  -w /app "$IMAGE" sh -c "exec java $JAVA_OPTS -jar /app/match_server.jar --central=$CENTRAL_IP:25575 \
-    --public-host=$MATCH_IP --port=7777 --matches=$MATCHES --status-seconds=10" >/dev/null
+  docker run -d --name gg-load-match --network "$NET" --ip "$MATCH_IP" "${LIMITS[@]}" \
+    -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
+    -w /app "$IMAGE" sh -c "exec java $JAVA_OPTS -jar /app/match_server.jar --central=$CENTRAL_IP:25575 \
+      --public-host=$MATCH_IP --port=7777 --matches=$MATCHES --status-seconds=10" >/dev/null
+fi
 
 # A node with no core to spare: busy loops on the match server's CPUs, at the same shares
 if [ "$HOG" -gt 0 ] && [ -n "$PIN" ]; then
@@ -84,11 +98,13 @@ if [ "$HOG" -gt 0 ] && [ -n "$PIN" ]; then
     sh -c "for i in \$(seq 1 $HOG); do (while :; do :; done) & done; wait" >/dev/null
 fi
 
-# Wait for the match server to register
+# Wait for the match server to register (with --mmo, for the central server to listen)
 for _ in $(seq 1 60); do
-  docker logs gg-load-central 2>&1 | grep -q "registered" && break
+  if [ "$MMO" = 1 ]; then docker logs gg-load-central 2>&1 | grep -q "Game server started" && break
+  else docker logs gg-load-central 2>&1 | grep -q "registered" && break; fi
   sleep 1
 done
+[ "$MMO" = 1 ] && DRIVER_ARGS+=(--mmo)
 
 # Docker's own count of each container's CPU and memory, every couple of seconds (of those running)
 ( set +e +o pipefail
@@ -107,8 +123,8 @@ docker run -d --name gg-load-driver --network gg-load ${REST[@]+"${REST[@]}"} \
 docker logs -f gg-load-driver 2>&1 | grep --line-buffered -E '^(STAGE|Load:)' || true
 docker wait gg-load-driver >/dev/null
 
-docker logs -t gg-load-match > "$OUT/match.log" 2>&1
+[ "$MMO" = 1 ] || docker logs -t gg-load-match > "$OUT/match.log" 2>&1
 docker logs -t gg-load-central > "$OUT/central.log" 2>&1
 docker logs -t gg-load-driver > "$OUT/driver.log" 2>&1
-echo "cpus=$CPUS pin=$PIN hog=$HOG memory=$MEM java=$JAVA_OPTS matches=$MATCHES driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
+echo "cpus=$CPUS pin=$PIN hog=$HOG memory=$MEM java=$JAVA_OPTS matches=$MATCHES mmo=$MMO driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
 python3 "$HERE/loadtest_report.py" "$OUT"
