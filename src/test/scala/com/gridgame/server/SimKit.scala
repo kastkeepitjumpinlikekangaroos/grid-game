@@ -172,8 +172,8 @@ final class MatchClockwork(val instance: GameInstance, val clock: GameClock.Manu
  */
 class SimMatch(val clock: GameClock.Manual, world: WorldData = WorldData.createEmpty(60, 60), gameMode: Byte = 0,
                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5, items: Boolean = false,
-               respawns: Boolean = true, shuffleTies: scala.util.Random = null)
-    extends TestMatch(world, gameMode, opening, practice, minutes) {
+               respawns: Boolean = true, shuffleTies: scala.util.Random = null, byRange: Boolean = false)
+    extends TestMatch(world, gameMode, opening, practice, minutes, byRange) {
   val clockwork = new MatchClockwork(instance, clock, items, respawns, shuffleTies)
 
   /** How long the match has been played, in ms. */

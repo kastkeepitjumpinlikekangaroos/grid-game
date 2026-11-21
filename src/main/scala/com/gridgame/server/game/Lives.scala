@@ -99,7 +99,8 @@ trait Lives { this: GameInstance =>
       player.resetRegenAccumulator()
       // Clear inventory on respawn
       itemManager.clearInventory(playerId)
-      val occupied = {
+      // Where everyone alive stands, for a match's spawn (a world places by its own rule)
+      def occupied: Set[(Int, Int)] = {
         val set = scala.collection.mutable.HashSet[(Int, Int)]()
         registry.forEachPlayer { p =>
           if (!p.isDead && !p.getId.equals(playerId)) {

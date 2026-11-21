@@ -569,6 +569,36 @@ class PacketRoundTripTest {
     assertEquals("x" * Constants.MAX_CHAT_MESSAGE_LEN, long.getMessage)
   }
 
+  @Test def aStepKeepsItsAliasAndPlace(): Unit = {
+    val p = trip(new PlayerStepPacket(77, 40123, new Position(959, 3)))
+    assertEquals(77, p.getSequenceNumber)
+    assertEquals(40123, p.getAlias)
+    assertEquals((959, 3), (p.getPosition.getX, p.getPosition.getY))
+    assertEquals(PacketType.PLAYER_STEP, p.getType)
+    assertFalse("a datagram's", p.getType.tcp)
+    // ...and its short form, written out in full, is the same packet
+    val short = PlayerStepPacket.short(77, 40123, 959, 3)
+    assertEquals(PlayerStepPacket.ShortSize, short.length)
+    assertArrayEquals(p.serialize(), PlayerStepPacket.expand(short, 0))
+    assertEquals(PlayerStepPacket.ShortSize, PlayerStepPacket.entrySize(short(0)))
+    assertEquals(Constants.PACKET_PAYLOAD_SIZE, PlayerStepPacket.entrySize(PacketType.PLAYER_UPDATE.id))
+  }
+
+  @Test def anUpdateCarriesTheAliasAWorldGivesItsPlayer(): Unit = {
+    // Where its timestamp goes (PlayerUpdatePacket.getAlias): a world told by range puts it there
+    val p = trip(new PlayerUpdatePacket(5, id, 513, new Position(3, 4), 0xFF112233, 80, 0, 0, 0.toByte, 0.toByte, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    assertEquals(513, p.getAlias)
+  }
+
+  @Test def aWorldsJoinCarriesItsPlayersKillsAndDeaths(): Unit = {
+    val p = trip(PlayerJoinPacket.inWorld(9, id, new Position(10, 20), 0xFF445566, "Ann", 64, 3.toByte, 0.toByte, 41, 7))
+    assertEquals((41, 7), (p.getKills, p.getDeaths))
+    assertEquals("Ann", p.getPlayerName)
+    assertEquals(64, p.getHealth)
+    val most = trip(PlayerJoinPacket.inWorld(9, id, new Position(10, 20), 0, "Ann", 64, 3.toByte, 0.toByte, 100000, -5))
+    assertEquals("held to what two bytes carry", (65535, 0), (most.getKills, most.getDeaths))
+  }
+
   @Test def heartbeatAndLeaveKeepTheirPlayer(): Unit = {
     assertEquals(id, trip(new HeartbeatPacket(1, id)).getPlayerId)
     assertEquals(id, trip(new PlayerLeavePacket(2, id)).getPlayerId)

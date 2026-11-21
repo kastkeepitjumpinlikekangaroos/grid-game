@@ -485,7 +485,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
       } else {
         // Nobody is in it: the world opens, with this player in its lobby (its host, which means
         // nothing in a lobby nobody configures)
-        val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, Constants.MMO_MAX_PLAYERS)
+        val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, LobbyHandler.worldSeats)
         if (made == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
         made.matchType = Lobby.Mmo
         made.status = LobbyStatus.IN_GAME
@@ -507,7 +507,8 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     host.outbox.send(new LobbyActionPacket(
       host.outbox.nextSeq(), playerId, Packet.getCurrentTimestamp,
       LobbyAction.JOINED, lobby.id,
-      0.toByte, 0.toByte, lobby.playerCount.toByte, lobby.maxPlayers.toByte,
+      // (A world's counts are past what a byte says: nothing shows them)
+      0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
       lobby.status, lobby.name, charId, lobby.gameMode, lobby.teamSize.toByte
     ), player)
     launcher.arrive(lobby, player)
@@ -544,4 +545,15 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     }
   }
 
+}
+
+object LobbyHandler {
+  /**
+   * How many the MMO's world seats (design/mmo.md, *How many it holds*): `Constants.MMO_MAX_PLAYERS`,
+   * or what GRIDGAME_WORLD_PLAYERS says, for whoever runs a server that holds more or fewer.
+   */
+  def worldSeats: Int = {
+    val asked = try Option(System.getenv("GRIDGAME_WORLD_PLAYERS")).map(_.trim.toInt) catch { case _: NumberFormatException => None }
+    asked.filter(_ > 0).getOrElse(Constants.MMO_MAX_PLAYERS)
+  }
 }

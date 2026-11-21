@@ -35,6 +35,7 @@ trait ProjectileEffects { this: GameInstance =>
     projectilePacket(projectile, if (flyingOn) ProjectileAction.PIERCE else ProjectileAction.HIT, targetId)
 
   def broadcastProjectileSpawn(projectile: Projectile): Unit = {
+    projectile.told(projectileTick)
     broadcastToInstance(projectilePacket(projectile, ProjectileAction.SPAWN))
     Metrics.projectilesSpawned.add(1L, Attrs.projectileType(projectile.projectileType))
     applyCastSelfBuff(projectile)
@@ -44,7 +45,15 @@ trait ProjectileEffects { this: GameInstance =>
     * already dealt (ProjectileManager), its effects, and a kill scored. */
   private[game] def applyProjectileEvent(event: ProjectileEvent): Unit = event match {
     case ProjectileMoved(projectile) =>
-      broadcastBuffered(projectilePacket(projectile, ProjectileAction.MOVE))
+      // In a world told by range, a projectile flying straight is told every MoveToldEvery ticks,
+      // not every one: every client flies it on from its last word at its own speed, so the ticks
+      // between say nothing it doesn't know, and they were most of what such a world sent. A turn
+      // (a bounce, a boomerang's way back) is told at once, as its end always is
+      if (!toldByRange || projectile.turnedSinceTold ||
+          projectileTick - projectile.toldTick >= ProjectileEffects.MoveToldEvery) {
+        projectile.told(projectileTick)
+        broadcastBuffered(projectilePacket(projectile, ProjectileAction.MOVE))
+      }
 
     case ProjectileKill(projectile, targetId, flyingOn) =>
       // ProjectileManager reports only the blow that killed the target, so this is the one
@@ -312,4 +321,13 @@ trait ProjectileEffects { this: GameInstance =>
       handler.notifyAbilityHit(projectile.ownerId, projectile.projectileType, owner.getCharacterId)
     }
   }
+}
+
+object ProjectileEffects {
+  /**
+   * How often, in ticks, a world told by range tells where a projectile flying straight is. A
+   * client flies one no more than four ticks past its last word (NetProjectile.MAX_AHEAD), so
+   * every third leaves it flying, never waiting; a match tells every tick.
+   */
+  val MoveToldEvery = 3
 }

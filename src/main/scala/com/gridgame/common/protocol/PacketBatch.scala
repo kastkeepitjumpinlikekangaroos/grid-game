@@ -9,11 +9,16 @@ import com.gridgame.common.Constants
  *
  * {{{
  * [0]               Marker (0xB0): a batch
- * [1]               n, how many packets it carries: 1 to MaxPackets
- * [2, 2 + 64n)      their 64-byte payloads, each a packet as it serializes, in the order they were sent
- * [2 + 64n, + 16)   HMAC-SHA256 of everything before it under the recipient's session token,
+ * [1]               n, how many packets it carries: 1 or more
+ * [2, 2 + body)     the packets, in the order they were sent: each its 64-byte payload as it
+ *                   serializes, or, a step in a world told by range, its eleven (PlayerStepPacket)
+ * [2 + body, + 16)  HMAC-SHA256 of everything before it under the recipient's session token,
  *                   truncated to 16 bytes (zeros for a recipient who has no token yet)
  * }}}
+ *
+ * A packet's first byte is its type, which says how long it is: every type's 64 bytes, but a
+ * step's eleven. Opened ([[verify]]), every packet comes out as its 64 bytes, a step's written out
+ * in full, so whatever reads a datagram's packets reads each as it reads any packet.
  *
  * The packets inside are read as any packet is (PacketSerializer), each still carrying its own
  * number (`Outbox.nextSeq`) and, a projectile's, its tick: nothing about a packet changes by being
@@ -34,39 +39,71 @@ object PacketBatch {
     * which losing any one loses the whole datagram. QUIC holds itself to the same. */
   val MaxBytes = 1200
 
-  /** How many packets one datagram carries at most: 18. A tick with more for a player sends them more. */
+  /** How many whole packets one datagram carries at most: 18. A tick with more for a player sends them more. */
   val MaxPackets: Int = (MaxBytes - HeaderSize - Constants.HMAC_SIZE) / Payload
 
-  /** How big a batch of `n` packets is. */
+  /** The most bytes of packets one datagram carries: 18 packets' worth, or more of them where some
+    * are a step's eleven. */
+  val MaxBody: Int = MaxPackets * Payload
+
+  /** The most packets one datagram can say it carries (a byte's worth): steps alone would be 104. */
+  val MaxCount = 255
+
+  /** How big a batch of `n` whole packets is. */
   def sizeOf(n: Int): Int = HeaderSize + n * Payload + Constants.HMAC_SIZE
+
+  /**
+   * How many of `payloads(from)` onward, up to `payloads(until - 1)`, one datagram carries: as many
+   * as fit in [[MaxBody]], one at least.
+   */
+  def fitting(payloads: Array[Array[Byte]], from: Int, until: Int): Int = {
+    var bytes = 0
+    var n = 0
+    while (from + n < until && n < MaxCount && bytes + payloads(from + n).length <= MaxBody) {
+      bytes += payloads(from + n).length
+      n += 1
+    }
+    Math.max(1, n)
+  }
 
   /**
    * The datagram carrying `payloads(from)` to `payloads(from + n - 1)`, signed with `token` (left
    * unsigned, the signature zeros, if it is null). Each payload is a packet's 64 bytes.
    */
   def sign(payloads: Array[Array[Byte]], from: Int, n: Int, token: Array[Byte]): Array[Byte] = {
-    require(n >= 1 && n <= MaxPackets, s"a batch carries 1 to $MaxPackets packets, not $n")
-    val out = new Array[Byte](sizeOf(n))
-    out(0) = Marker
-    out(1) = n.toByte
+    require(n >= 1 && n <= MaxCount, s"a batch carries 1 to $MaxCount packets, not $n")
+    var body = 0
     var i = 0
     while (i < n) {
       val p = payloads(from + i)
-      require(p.length == Payload, s"a packet is $Payload bytes, not ${p.length}")
-      System.arraycopy(p, 0, out, HeaderSize + i * Payload, Payload)
+      require(p.length == PlayerStepPacket.entrySize(p(0)),
+        s"a packet of type ${p(0)} is ${PlayerStepPacket.entrySize(p(0))} bytes, not ${p.length}")
+      body += p.length
       i += 1
     }
-    val signed = HeaderSize + n * Payload
-    if (token != null) PacketSigner.signRange(out, 0, signed, token, out, signed)
+    require(body <= MaxBody, s"a batch carries $MaxBody bytes of packets, not $body")
+    val out = new Array[Byte](HeaderSize + body + Constants.HMAC_SIZE)
+    out(0) = Marker
+    out(1) = n.toByte
+    var at = HeaderSize
+    i = 0
+    while (i < n) {
+      val p = payloads(from + i)
+      System.arraycopy(p, 0, out, at, p.length)
+      at += p.length
+      i += 1
+    }
+    if (token != null) PacketSigner.signRange(out, 0, at, token, out, at)
     out
   }
 
-  /** The packets of a datagram `token` signed, each a 64-byte array of its own, in order; null for
-    * anything else: not a batch, cut short or padded, or signed with another key. */
+  /** The packets of a datagram `token` signed, each a 64-byte array of its own (a step's written
+    * out in full), in order; null for anything else: not a batch, cut short or padded, or signed
+    * with another key. */
   def verify(data: Array[Byte], length: Int, token: Array[Byte]): Array[Array[Byte]] = {
     val n = countIn(data, length)
     if (n == 0) return null
-    val signed = HeaderSize + n * Payload
+    val signed = length - Constants.HMAC_SIZE
     if (!PacketSigner.verifyRange(data, 0, signed, token, signed)) return null
     split(data, n)
   }
@@ -79,20 +116,35 @@ object PacketBatch {
   }
 
   /** How many packets the first `length` bytes of `data` say they carry, if they are exactly a batch
-    * of that many; 0 if they aren't one. */
+    * of that many, each as long as its type says; 0 if they aren't one. */
   private def countIn(data: Array[Byte], length: Int): Int = {
-    if (data == null || length < sizeOf(1) || length > data.length || data(0) != Marker) return 0
+    if (data == null || length > data.length || length > MaxBytes) return 0
+    if (length < HeaderSize + PlayerStepPacket.ShortSize + Constants.HMAC_SIZE || data(0) != Marker) return 0
     val n = data(1) & 0xFF
-    if (n < 1 || n > MaxPackets || length != sizeOf(n)) 0 else n
+    if (n < 1) return 0
+    val end = length - Constants.HMAC_SIZE
+    var at = HeaderSize
+    var i = 0
+    while (i < n) {
+      if (at >= end) return 0
+      at += PlayerStepPacket.entrySize(data(at))
+      i += 1
+    }
+    if (at == end) n else 0
   }
 
   private def split(data: Array[Byte], n: Int): Array[Array[Byte]] = {
     val out = new Array[Array[Byte]](n)
+    var at = HeaderSize
     var i = 0
     while (i < n) {
-      val p = new Array[Byte](Payload)
-      System.arraycopy(data, HeaderSize + i * Payload, p, 0, Payload)
-      out(i) = p
+      val size = PlayerStepPacket.entrySize(data(at))
+      if (size == Payload) {
+        val p = new Array[Byte](Payload)
+        System.arraycopy(data, at, p, 0, Payload)
+        out(i) = p
+      } else out(i) = PlayerStepPacket.expand(data, at)
+      at += size
       i += 1
     }
     out

@@ -72,6 +72,11 @@ class PlayerUpdatePacket(
     this(sequenceNumber, playerId, Packet.getCurrentTimestamp, position, colorRGB, health, chargeLevel, effectFlags, characterId, 0.toByte)
   }
 
+  /** In a world told by range, the short number the world has for this player while they are in
+    * it, which its steps name them by (PlayerStepPacket): carried where the timestamp goes
+    * ([33-36], which nothing reads), 0 for none. Any other update's is the time. */
+  def getAlias: Int = timestamp
+
   def getPosition: Position = position
 
   def getColorRGB: Int = colorRGB

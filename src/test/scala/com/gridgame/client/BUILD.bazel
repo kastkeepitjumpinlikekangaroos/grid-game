@@ -52,6 +52,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_reset_test", "GameClientResetTest.scala"),
     # Asking for the MMO's world: one MMO_JOIN as the character selected, MMO mode from the asking to the lobby browser
     ("game_client_mmo_test", "GameClientMmoTest.scala"),
+    # A world told by range: the server's cell, who is in sight and who has gone out of it, what is forgotten with it
+    ("game_client_sight_test", "GameClientSightTest.scala"),
     # The menu Esc brings up and the scoreboard Tab holds up, through the real keyboard and mouse:
     # nothing walks or casts under the menu, a click it took fires nothing, Tab never stuck up
     ("game_client_menu_test", "GameClientMenuTest.scala"),

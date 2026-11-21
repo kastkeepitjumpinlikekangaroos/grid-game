@@ -45,6 +45,14 @@ trait MatchProgress { this: GameClient =>
 
   private def tally(playerId: UUID, kills: Int, deaths: Int): Unit =
     tallies.put(playerId, java.lang.Long.valueOf((kills.toLong << 32) | (deaths & 0xFFFFFFFFL)))
+
+  /** A player's kills and deaths as the server says them outright, in a world told by range
+    * (InSight.heardWho): nobody there hears every kill, so the KILLs alone can't count them. */
+  private[game] def heardTally(playerId: UUID, kills: Int, deaths: Int): Unit =
+    if (killsOf(playerId) != kills || deathsOf(playerId) != deaths) {
+      tally(playerId, kills, deaths)
+      _talliesChanged += 1
+    }
   private var gameTimeSyncRemaining: Int = 0
   private var gameTimeSyncTimestamp: Long = 0L
   val scoreboard: CopyOnWriteArrayList[ScoreEntry] = new CopyOnWriteArrayList[ScoreEntry]()
@@ -157,19 +165,19 @@ trait MatchProgress { this: GameClient =>
 
         // Add to kill feed (using character names)
         val killerName = if (killerId.equals(localPlayerId)) Messages.t("You") else {
-          val p = players.get(killerId)
+          val p = findPlayer(killerId)
           if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId)) else killerId.toString.substring(0, 8)
         }
         val victimName = if (victimId != null && victimId.equals(localPlayerId)) Messages.t("You") else {
           if (victimId != null) {
-            val p = players.get(victimId)
+            val p = findPlayer(victimId)
             if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId)) else victimId.toString.substring(0, 8)
           } else "?"
         }
 
         // Track who killed the local player (for death screen)
         if (victimId != null && victimId.equals(localPlayerId)) {
-          val killerP = players.get(killerId)
+          val killerP = findPlayer(killerId)
           lastKillerCharacterName = if (killerP != null) I18n.characterName(CharacterDef.get(killerP.getCharacterId)) else "?"
           lastKillerCharacter = if (killerP != null) killerP.getCharacterId else -1
           // A moment a player may mean ("right before I died"), for a problem report's timeline
@@ -227,6 +235,10 @@ trait MatchProgress { this: GameClient =>
 
       case GameEvent.RESPAWN =>
         heardRespawned(packet.getPlayerId, packet.getSpawnX.toInt, packet.getSpawnY.toInt, packet.getSequenceNumber)
+
+      // A world told by range (InSight): the cell the server has us in, and someone gone out of our sight
+      case GameEvent.SIGHT => heardSight(packet)
+      case GameEvent.OUT_OF_SIGHT => heardOutOfSight(packet.getPlayerId, packet.getSequenceNumber)
 
       case _ =>
         println(s"GameClient: Unknown game event ${packet.getEventType}")

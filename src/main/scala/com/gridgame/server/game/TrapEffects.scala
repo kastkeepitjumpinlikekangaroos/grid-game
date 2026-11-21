@@ -10,7 +10,7 @@ import java.util.UUID
 /** Traps going off and running out, as the trap tick and players' steps find them (TrapManager): a
   * trap's damage and effects on whoever stepped on it, or its blast, and everyone told. */
 trait TrapEffects { this: GameInstance =>
-  private def trapPacket(trap: Trap, action: Byte, victimId: UUID = null): TrapPacket =
+  private[game] def trapPacket(trap: Trap, action: Byte, victimId: UUID = null): TrapPacket =
     new TrapPacket(outbox.nextSeq(), trap.ownerId, Packet.getCurrentTimestamp,
       trap.x, trap.y, trap.id, action, trap.trapType, trap.teamId, 0, victimId)
 

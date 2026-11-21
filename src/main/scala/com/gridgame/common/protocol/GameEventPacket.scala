@@ -20,6 +20,16 @@ object GameEvent {
     * server can put what it saw of that match beside it (design/diagnostics.md). Sent as the match
     * begins and to anyone rejoining it. */
   val MATCH_INFO: Byte = 7
+  /** In a world told by range (the MMO's: design/mmo.md, *Told only what is near*), the sight cell
+    * the server has the player in, in `spawnX`, `spawnY` (common/model `Sight`: its place along the
+    * screen and down it): they are told what happens within `Sight.Reach` cells of it, and forget
+    * what it no longer reaches. Sent as they arrive and whenever it changes, before what the new
+    * cell brings into sight. */
+  val SIGHT: Byte = 8
+  /** In such a world, the packet's player has gone where this client is no longer told of them. It
+    * goes with the tick's datagram, so it may be lost: a player nothing is heard of for a while is
+    * out of sight all the same. */
+  val OUT_OF_SIGHT: Byte = 9
 }
 
 /**
@@ -31,8 +41,8 @@ object GameEvent {
  * [32-47] targetUUID (victim), [48-51] openingMs (int), [52] openingRules, [53] rank,
  * [54-55] spawnX (short), [56-57] spawnY (short), [58] teamId, [59-63] reserved
  *
- * spawnX, spawnY: where a RESPAWN brings the player back, and where a KILL's victim fell (zeros from
- * a server before 2026-11-15, which didn't say).
+ * spawnX, spawnY: where a RESPAWN brings the player back, where a KILL's victim fell (zeros from
+ * a server before 2026-11-15, which didn't say), and a SIGHT's cell.
  */
 class GameEventPacket(
     sequenceNumber: Int,

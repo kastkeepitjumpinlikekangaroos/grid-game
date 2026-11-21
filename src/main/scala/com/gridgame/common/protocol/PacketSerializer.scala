@@ -342,6 +342,11 @@ object PacketSerializer {
           case PacketType.PLAYER_LEAVE =>
             new PlayerLeavePacket(sequenceNumber, playerId, timestamp)
 
+          case PacketType.PLAYER_STEP =>
+            // The alias is where a colour goes ([29-32]); a place no map has reads as the corner
+            val stepPosition = try new Position(x, y) catch { case _: IllegalArgumentException => new Position(0, 0) }
+            new PlayerStepPacket(sequenceNumber, colorRGB, stepPosition)
+
           case PacketType.WORLD_INFO =>
             val worldFile = extractString(payload)
             new WorldInfoPacket(sequenceNumber, timestamp, worldFile)

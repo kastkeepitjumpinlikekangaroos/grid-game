@@ -10,6 +10,7 @@ import com.gridgame.common.protocol.PacketSigner
 import com.gridgame.common.protocol.PacketType
 import io.netty.buffer.Unpooled
 import io.netty.channel.Channel
+import io.netty.channel.WriteBufferWaterMark
 import io.netty.channel.socket.DatagramPacket
 
 import java.util.concurrent.atomic.AtomicInteger
@@ -28,8 +29,17 @@ final class Outbox(sessions: Sessions) {
   private val sequenceNumber = new AtomicInteger(0)
 
   /** The channel UDP packets are sent from: the server binds the real one; tests attach their own
-    * to see what each player is sent. */
-  def attachUdpChannel(ch: Channel): Unit = udpChannel = ch
+    * to see what each player is sent. It is given the backlog past which datagrams are dropped
+    * rather than kept ([[UdpBacklogBytes]]). */
+  def attachUdpChannel(ch: Channel): Unit = {
+    ch.config().setWriteBufferWaterMark(new WriteBufferWaterMark(Outbox.UdpBacklogBytes / 2, Outbox.UdpBacklogBytes))
+    udpChannel = ch
+  }
+
+  /** How many datagrams were dropped, not sent, with the socket's backlog full: a server saying
+    * more than its one UDP thread can send. */
+  def datagramsDropped: Long = dropped.get()
+  private val dropped = new java.util.concurrent.atomic.AtomicLong()
 
   /** The number the server's next packet carries. */
   def nextSeq(): Int = sequenceNumber.getAndIncrement() & 0x7FFFFFFF
@@ -106,9 +116,9 @@ final class Outbox(sessions: Sessions) {
   }
 
   /**
-   * The packets `payloads(0)` to `payloads(n - 1)` (each a packet's 64 bytes) to `player` by UDP, as
-   * few datagrams as carry them (PacketBatch.MaxPackets to a datagram), each signed once with the
-   * player's token. Written, not flushed: a tick hands every player theirs and then flushes once
+   * The packets `payloads(0)` to `payloads(n - 1)` (each a packet's 64 bytes, or a step's eleven in
+   * a world told by range) to `player` by UDP, as few datagrams as carry them (PacketBatch.MaxBody
+   * to a datagram: 18 whole packets), each signed once with the player's token. Written, not flushed: a tick hands every player theirs and then flushes once
    * ([[flushUdp]]). Nothing goes to a player with no UDP address (a bot, or a client not yet heard
    * from).
    */
@@ -119,19 +129,33 @@ final class Outbox(sessions: Sessions) {
     val addr = player.getUdpAddress
     val ch = udpChannel
     if (addr == null || ch == null || n <= 0) return
+    // More waiting to go than the socket's one thread is getting through: dropped, as a datagram
+    // may be, and counted. Kept, the backlog grew without end — every tick adds to it faster than
+    // it drains — until the server had no memory left, every player's updates seconds old by then.
+    // What is lost is said again within moments (a step by the next, a state every few seconds)
+    if (!ch.isWritable) {
+      dropped.addAndGet((n + PacketBatch.MaxPackets - 1) / PacketBatch.MaxPackets)
+      Metrics.packetsDropped.add(n.toLong, Attrs.ReasonUdpBacklog)
+      return
+    }
     val token = sessions.sessionTokens.get(player.getId)
     var from = 0
     while (from < n) {
-      val count = Math.min(PacketBatch.MaxPackets, n - from)
+      val count = PacketBatch.fitting(payloads, from, n)
       val data = PacketBatch.sign(payloads, from, count, token)
       val dgram = new DatagramPacket(Unpooled.wrappedBuffer(data), addr)
       if (flush) ch.writeAndFlush(dgram) else ch.write(dgram)
       Metrics.datagramsSent.add(1L)
       Metrics.bandwidthBytes.add(data.length.toLong, Attrs.DirOut)
+      // Counted a run of one type at a time: a datagram is mostly two types, and a world's tick
+      // sends tens of thousands of them
       var i = from
       while (i < from + count) {
-        Metrics.packetsSent.add(1L, rawSendAttrs(payloads(i), isTcp = false))
-        i += 1
+        val kind = payloads(i)(0)
+        var run = 1
+        while (i + run < from + count && payloads(i + run)(0) == kind) run += 1
+        Metrics.packetsSent.add(run.toLong, rawSendAttrs(payloads(i), isTcp = false))
+        i += run
       }
       from += count
     }
@@ -173,4 +197,13 @@ final class Outbox(sessions: Sessions) {
     System.arraycopy(payload, 0, padded, 0, Math.min(payload.length, Constants.PACKET_PAYLOAD_SIZE))
     padded
   }
+}
+
+object Outbox {
+  /**
+   * How much may wait on the UDP socket before datagrams are dropped instead of added to it: 32MB,
+   * a second or so of the most one thread sends. A tick's datagrams are written in one burst, tens
+   * of megabytes a second from a full world, so the mark sits well clear of a healthy burst.
+   */
+  val UdpBacklogBytes: Int = 32 * 1024 * 1024
 }

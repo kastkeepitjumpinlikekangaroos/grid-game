@@ -14,6 +14,8 @@ trait WorldState { this: GameClient =>
   private[game] def handleTileUpdate(packet: TileUpdatePacket): Unit = {
     val world = currentWorld.get()
     val tile = Tile.fromId(packet.getTileId)
+    // What stood there, to put back when it goes out of sight in a world told by range (InSight)
+    noteTileChanged(world, packet.getTileX, packet.getTileY)
     world.setTile(packet.getTileX, packet.getTileY, tile)
   }
 

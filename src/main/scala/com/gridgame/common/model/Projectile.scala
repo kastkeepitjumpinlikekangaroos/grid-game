@@ -81,6 +81,20 @@ class Projectile(
 
   def hasFlown: Boolean = _flown
 
+  // The server's, in a world told by range: the tick its place was last told (its SPAWN, or a
+  // MOVE), and its heading then. A client flies it on from what it was last told, so it needn't
+  // be told every tick while it flies straight (server/game ProjectileEffects)
+  private var _toldTick: Int = 0
+  private var _toldDx: Float = 0f
+  private var _toldDy: Float = 0f
+
+  /** Its place and heading have been told, as of server tick `tick`. */
+  def told(tick: Int): Unit = { _toldTick = tick; _toldDx = _dx; _toldDy = _dy }
+  /** The tick its place was last told. */
+  def toldTick: Int = _toldTick
+  /** Has it turned (a bounce, a boomerang's way back) since its place was last told? */
+  def turnedSinceTold: Boolean = _dx != _toldDx || _dy != _toldDy
+
   def markFlown(): Unit = { _flown = true }
 
   /** The cast it was fired in (server side): null on the client, and on the server only for a

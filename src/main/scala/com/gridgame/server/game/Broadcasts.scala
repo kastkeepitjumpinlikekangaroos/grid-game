@@ -13,7 +13,11 @@ import java.util.UUID
   * (`flushTcp`). By UDP it is kept for the player's datagram of this tick (`datagrams`), which the
   * projectile tick sends as it ends (`sendDatagrams`): a player is sent one signed datagram a tick
   * with everything the match said to them by UDP since the last (design/networking.md, *One
-  * datagram a tick*). */
+  * datagram a tick*).
+  *
+  * A world told by range (`nearby`, the MMO's: design/mmo.md, *Told only what is near*) tells of
+  * each thing only who is near it, all of it as the tick ends, by either transport: every broadcast
+  * here is handed to it, and only what has no place in the world (the clock) still goes to everyone. */
 trait Broadcasts { this: GameInstance =>
   /**
    * What the rest of the match is told about a packet the match took from a player. A position
@@ -34,6 +38,8 @@ trait Broadcasts { this: GameInstance =>
   }
 
   def broadcastToInstanceExcluding(packet: Packet, excludePlayerId: UUID): Unit = {
+    val near = nearby
+    if (near != null && near.tell(packet, excludePlayerId)) return
     val data = packet.serialize()
     val isTcp = packet.getType.tcp
     registry.forEachPlayer { player =>
@@ -50,6 +56,8 @@ trait Broadcasts { this: GameInstance =>
   /** Buffered broadcast, from a tick: by TCP written without flushing, so call flushTcp() after the
     * batch; by UDP kept for the tick's datagrams, as any broadcast is. */
   private[game] def broadcastBuffered(packet: Packet): Unit = {
+    val near = nearby
+    if (near != null && near.tell(packet, null)) return
     val data = packet.serialize()
     val isTcp = packet.getType.tcp
     registry.forEachPlayer { player =>
@@ -61,8 +69,10 @@ trait Broadcasts { this: GameInstance =>
     }
   }
 
-  /** Flush every player's TCP channel after a batch of buffered broadcasts. */
+  /** Flush every player's TCP channel after a batch of buffered broadcasts. (A world told by range
+    * flushes whoever it wrote to, as its pass ends.) */
   private[game] def flushTcp(): Unit = {
+    if (nearby != null) return
     registry.forEachPlayer { player =>
       try { outbox.flush(player) } catch { case _: Exception => }
     }
@@ -71,7 +81,12 @@ trait Broadcasts { this: GameInstance =>
   /** Send every player of the match what was kept for them by UDP since the last tick: one signed
     * datagram each (UdpBatches.flush). The projectile tick's last act; a player who has left is
     * sent nothing more. */
-  private[server] def sendDatagrams(): Unit = datagrams.flush(id => registry.get(id))
+  private[server] def sendDatagrams(): Unit = {
+    val near = nearby
+    // A world told by range: everything said since the last tick, to whoever is near it (Nearby.pass)
+    if (near != null) near.pass()
+    datagrams.flush(id => registry.get(id))
+  }
 
   def broadcastPlayerUpdate(packet: PlayerUpdatePacket): Unit = {
     broadcastToInstance(packet)

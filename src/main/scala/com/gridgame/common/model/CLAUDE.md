@@ -41,6 +41,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   background it is graded by, one of them the hub), and says which one a point is in (`regionAt`,
   allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
   (`nearestRegion`); a lobby's map has none (design/mmo.md).
+- `Sight` — the sight cells a world told by range is cut into (the MMO's: design/mmo.md, *Told
+  only what is near*): which cell a point is in (along the screen's axes, `x - y` and `x + y`),
+  which cells a player is told of (`sees`: within `Reach` of theirs), the cell the server keeps
+  them in as they walk (`settle`, which holds a little past its edge), how far apart two players
+  are certain to be told of each other (`Certain`), and the zoom that fits a window inside that
+  (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, and the space maps' deck over open space;
   ground built in pieces and blocks take none; all fifteen layers the shader has room for are taken) and how the one soft, inked edge between them looks,

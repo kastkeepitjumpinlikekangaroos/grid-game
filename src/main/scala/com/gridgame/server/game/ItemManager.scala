@@ -33,11 +33,11 @@ class ItemManager {
   private val gridCellSize = 4
   private val itemGrid = new ConcurrentHashMap[Long, java.util.ArrayList[Item]]()
 
-  private def gridKey(x: Int, y: Int): Long = {
-    val cx = x / gridCellSize
-    val cy = y / gridCellSize
-    (cx.toLong << 32) | (cy.toLong & 0xFFFFFFFFL)
-  }
+  private def gridKey(x: Int, y: Int): Long = cellKey(x / gridCellSize, y / gridCellSize)
+
+  // (Not cx in one half and cy in the other: a Long hashes to its halves xor'd, the same for a
+  // whole diagonal of cells)
+  private def cellKey(cx: Int, cy: Int): Long = cx * 46349L + cy
 
   private def addToGrid(item: Item): Unit = {
     val key = gridKey(item.getCellX, item.getCellY)
@@ -110,7 +110,7 @@ class ItemManager {
     while (dy <= 1) {
       var dx = -1
       while (dx <= 1) {
-        val key = ((cx + dx).toLong << 32) | ((cy + dy).toLong & 0xFFFFFFFFL)
+        val key = cellKey(cx + dx, cy + dy)
         val cell = itemGrid.get(key)
         if (cell != null) {
           cell.synchronized {
@@ -162,6 +162,12 @@ class ItemManager {
   }
 
   def getAll: Seq[Item] = items.values().asScala.toSeq
+
+  /** Visit every item on the ground without building a collection. */
+  def forEachItem(fn: Item => Unit): Unit = {
+    val it = items.values().iterator()
+    while (it.hasNext) fn(it.next())
+  }
 
   def size: Int = items.size()
 

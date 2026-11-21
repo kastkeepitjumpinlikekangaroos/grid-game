@@ -45,6 +45,19 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   /** What each player is to be sent by datagram at the end of the tick (Broadcasts). */
   private[server] val datagrams = new UdpBatches(host.outbox)
 
+  /**
+   * Who is told what in a world told by range (the MMO's: design/mmo.md, *Told only what is near*),
+   * or null: a match, where everyone hears everything. Set, by [[tellOnlyWhoIsNear]], before the
+   * world begins.
+   */
+  @volatile private[server] var nearby: Nearby = _
+
+  /** Tell each player of this world only what happens near them (Nearby), not all of it. */
+  def tellOnlyWhoIsNear(): Unit = nearby = new Nearby(this)
+
+  /** Is each player of this world told only what is near them? */
+  def toldByRange: Boolean = nearby != null
+
   /** What the server saw and decided in the match, for a problem report about it (MatchJournal).
     * Before `handler`, which hands it to its validator. */
   val journal = new MatchJournal(matchId)
@@ -200,7 +213,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     tickOriginNanos = System.nanoTime() + Constants.PROJECTILE_SPEED_MS * 1000000L
     clockExecutors = Nil
     clocked.foreach { c =>
-      val executor = Executors.newSingleThreadScheduledExecutor()
+      val executor = Executors.newSingleThreadScheduledExecutor(threadNamed(c.name))
       // Kept as it is made: were what is run below to throw, `stop` still finds it to shut down
       clockExecutors :+= executor
       if (c.firstAfterMs == 0L) c.run()
@@ -209,11 +222,11 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     }
 
     // Shared executor for respawn scheduling
-    respawnExecutor = Executors.newSingleThreadScheduledExecutor()
+    respawnExecutor = Executors.newSingleThreadScheduledExecutor(threadNamed("respawns"))
 
     // The end, on the clock that only runs forward: none for a world that doesn't end
     if (!persistent) {
-      endExecutor = Executors.newSingleThreadScheduledExecutor()
+      endExecutor = Executors.newSingleThreadScheduledExecutor(threadNamed("end"))
       endExecutor.schedule(
         safeRunnable("endMatch")(endMatch()),
         endsAtNanos - GameClock.nanos(),
@@ -226,6 +239,14 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
       .putAll(if (isPractice) Attrs.MatchPractice else if (persistent) Attrs.MatchMmo else Attrs.MatchCasual)
       .build())
     println(s"GameInstance[$gameId]: Started (${if (persistent) "a world that doesn't end" else s"$durationMinutes min"}), match $matchId")
+  }
+
+  /** A thread of this match's, named for it and for what it runs: a thread dump, or a profile of a
+    * busy server, says whose tick is whose. */
+  private def threadNamed(what: String): java.util.concurrent.ThreadFactory = (r: Runnable) => {
+    val t = new Thread(r, s"match-$gameId-$what")
+    t.setDaemon(false)
+    t
   }
 
   def stop(): Unit = {
@@ -245,6 +266,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     tileChangedAt.clear()
     teamAssignments.clear()
     datagrams.clear()
+    if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")
   }

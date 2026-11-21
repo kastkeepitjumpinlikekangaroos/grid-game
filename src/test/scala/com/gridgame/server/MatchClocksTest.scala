@@ -132,12 +132,12 @@ class MatchClocksTest {
     }
     val victim = player(20, 20)
     val poisoner = player(70, 70)
-    // The threads a match's clocks run on (an executor's, named pool-N-thread-M), over whatever
-    // the server the test kit shares already had running
+    // The threads a match's clocks run on (each named for the match and what it runs:
+    // match-4242-tickProjectiles), over whatever the server the test kit shares already had running
     host.outbox
     def clockThreads: Set[Thread] = {
       import scala.jdk.CollectionConverters._
-      Thread.getAllStackTraces.keySet.asScala.filter(t => t.isAlive && t.getName.startsWith("pool-")).toSet
+      Thread.getAllStackTraces.keySet.asScala.filter(t => t.isAlive && t.getName.startsWith("match-4242-")).toSet
     }
     val threadsBefore = clockThreads
     val errors = ServerTestKit.captureStderr(ServerTestKit.quietly {

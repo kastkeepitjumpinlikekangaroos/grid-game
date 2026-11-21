@@ -82,10 +82,13 @@ trait PlayerSync { this: GameInstance =>
     val serverMoves = p.getServerMoves
     val position = p.getPosition
     val now = GameClock.now()
+    // In a world told by range, the short number its steps name this player by goes where the
+    // time does, which nothing reads (Nearby.aliasOf, PlayerStepPacket)
+    val near = nearby
     new PlayerUpdatePacket(
       seq,
       p.getId,
-      Packet.getCurrentTimestamp,
+      if (near != null) near.aliasOf(p.getId) else Packet.getCurrentTimestamp,
       position,
       p.getColorRGB,
       p.getHealth,

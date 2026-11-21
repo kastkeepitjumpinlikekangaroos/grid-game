@@ -70,6 +70,7 @@ object GameClient {
  *  - Attacks          aiming, charging, firing and casting, and the cooldowns
  *  - Barriers         ours, raised and streamed; everyone else's, as heard; the shots they stop
  *  - OtherPlayers     everyone else in the match, as the server tells us of them
+ *  - InSight          a world told by range (the MMO's): what is in our sight, and forgetting the rest
  *  - Projectiles      the projectiles in flight, flown between the server's ticks
  *  - Items            items on the ground, our inventory, and using it
  *  - Traps            traps on the ground, and going off
@@ -83,7 +84,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
                  private[game] val initialWorld: WorldData, var playerName: String = "Player")
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
-    with Projectiles with Items with Traps with EventAnimations with ProblemReports {
+    with InSight with Projectiles with Items with Traps with EventAnimations with ProblemReports {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -95,6 +96,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
   /** One packet from the server, on the packet thread (or a test's). */
   private[client] def processPacket(packet: Packet): Unit = {
     cleanupHitTimes()
+    loseSightOfTheSilent()
     packet.getType match {
       case PacketType.SESSION_TOKEN => takeSessionToken(packet.asInstanceOf[SessionTokenPacket])
       case PacketType.REFRESH_TOKEN => handleRefreshToken(packet.asInstanceOf[RefreshTokenPacket])
@@ -120,9 +122,16 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
         if (update.getPlayerId.equals(localPlayerId)) handleOwnUpdate(update) else handlePlayerUpdate(update)
       case PacketType.PLAYER_JOIN =>
         val join = packet.asInstanceOf[PlayerJoinPacket]
-        if (join.getPlayerId.equals(localPlayerId)) handleOwnJoin(join) else handlePlayerJoin(join)
+        if (join.getPlayerId.equals(localPlayerId)) handleOwnJoin(join)
+        // In a world told by range a join says who someone in sight is, again and again (InSight)
+        else if (toldByRange) heardWho(join)
+        else handlePlayerJoin(join)
+      case PacketType.PLAYER_STEP => heardStep(packet.asInstanceOf[PlayerStepPacket])
       case PacketType.PLAYER_LEAVE =>
-        if (!packet.getPlayerId.equals(localPlayerId)) handlePlayerLeave(packet.asInstanceOf[PlayerLeavePacket])
+        if (!packet.getPlayerId.equals(localPlayerId)) {
+          if (toldByRange) heardLeftTheWorld(packet.getPlayerId, packet.getSequenceNumber)
+          else handlePlayerLeave(packet.asInstanceOf[PlayerLeavePacket])
+        }
       case _ =>
     }
   }
@@ -166,6 +175,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     clearOpening()
     forgetChat()
     forgetPlayers()
+    forgetSight()
     forgetProjectiles()
     forgetItems()
     forgetTraps()

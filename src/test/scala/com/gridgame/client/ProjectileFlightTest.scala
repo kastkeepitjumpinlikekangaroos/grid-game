@@ -144,6 +144,44 @@ class ProjectileFlightTest {
     for (i <- 1 until drawn.length) assertTrue(drawn(i)._1 >= drawn(i - 1)._1)
   }
 
+  /** The shot as a world told by range tells it (server/game ProjectileEffects.MoveToldEvery): its
+    * SPAWN, then where it is every third tick. */
+  private def everyThird(sent: Seq[Sent]): Seq[Sent] = {
+    val spawnTick = sent.head.p.getTick
+    sent.filter(s => s.p.getAction != ProjectileAction.MOVE || (s.p.getTick - spawnTick) % 3 == 0)
+  }
+
+  @Test def toldOnlyEveryThirdTickItIsDrawnWhereItWasToldEveryOne(): Unit = {
+    // The MMO's world says where a straight shot is every third tick, not every one. The client
+    // flies it on from its last word, so every frame shows it where the fuller telling had it
+    val whole = shot(7, 2000, 5f, 20f, 1f, 0f, 1f, lastTick = 83)
+    val thinned = everyThird(whole)
+    assertEquals("a third of the moves", 1 + (83 - 66) / 3, thinned.length)
+    for ((name, jitter) <- Seq[(String, Int => Double)]("a steady network" -> (_ => 0.0), "a jittery one" -> jittery)) {
+      val every = play(match_(), warmUp ++ whole, 7, fromMs = 2020, toMs = 2480)
+      val third = play(match_(), warmUp ++ thinned, 7, fromMs = 2020, toMs = 2480, jitter = jitter)
+      assertEquals(every.length, third.length)
+      for (((a, b), i) <- every.zip(third).zipWithIndex; (pa, pb) <- a.zip(b))
+        assertEquals(s"$name, frame $i", pa._1, pb._1, 0.02f)
+      // ...and it goes as far in every frame, as it did
+      steps(third.drop(15)).foreach(step => assertEquals(name, (FRAME / TICK).toFloat, step, 0.005f))
+    }
+  }
+
+  @Test def toldEveryThirdTickALostMoveHoldsItAMomentAndItNeverGoesBack(): Unit = {
+    // One of those lost is six ticks without word: it is flown four of them (MAX_AHEAD), waits out
+    // the rest, and goes on from where the next word has it, never backwards
+    val thinned = everyThird(shot(7, 2000, 5f, 20f, 1f, 0f, 1f, lastTick = 84))
+    val lost = warmUp.length + 3 // its third move, from tick 75
+    val drawn = play(match_(), warmUp ++ thinned, 7, fromMs = 2020, toMs = 2500, lost = i => i == lost).flatten
+    for (i <- 1 until drawn.length) assertTrue(s"frame $i", drawn(i)._1 >= drawn(i - 1)._1 - 1e-3f)
+    val still = steps(drawn.map(Some(_))).count(_ < 0.01f)
+    assertTrue(s"held $still frames: the two ticks past four, and the news' way here", still >= 1 && still <= 6)
+    // By the end it is where the server has it, to a tenth of a cell: the catch-up is eased out
+    val expected = 5f + ((lastFrame(2500) - 20) / TICK - 66).toFloat
+    assertEquals(expected, drawn.last._1, 0.1f)
+  }
+
   @Test def aLostPacketOrTwoDoNotHoldItUp(): Unit = {
     val t = match_()
     val sent = warmUp ++ shot(7, 2000, 5f, 20f, 1f, 0f, 1f, lastTick = 83)

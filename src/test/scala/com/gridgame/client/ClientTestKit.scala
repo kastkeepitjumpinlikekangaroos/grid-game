@@ -65,7 +65,29 @@ class TestClient(val world: WorldData = WorldData.createEmpty(60, 60), val name:
     receive(new PlayerJoinPacket(nextSeq(), who, Packet.getCurrentTimestamp, new Position(x, y), 0xFF00AA00, name,
       health, charId, team))
 
-  def leave(who: UUID): Unit = receive(new PlayerLeavePacket(nextSeq(), who))
+  def leave(who: UUID, seq: Int = -1): Unit = receive(new PlayerLeavePacket(if (seq >= 0) seq else nextSeq(), who))
+
+  /** The sight cell a world told by range has us in (GameEvent.SIGHT): the one (x, y) lies in. */
+  def sight(x: Int, y: Int): Unit = {
+    val cell = Sight.cellOf(x, y)
+    gameEvent(GameEvent.SIGHT, who = id, spawn = (Sight.alongOf(cell), Sight.downOf(cell)))
+  }
+
+  /** Someone's whole state as a world told by range says it: an update carrying the short number
+    * (`alias`) its steps name them by. */
+  def state(who: UUID, alias: Int, x: Int, y: Int, health: Int = 100, flags: Int = 0, charId: Byte = 0, seq: Int = -1): Unit =
+    receive(new PlayerUpdatePacket(if (seq >= 0) seq else nextSeq(), who, alias, new Position(x, y), 0xFF00AA00,
+      health, 0, flags, charId, 0.toByte, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+  /** A step (PlayerStepPacket): the player the world calls `alias` is at (x, y) now. */
+  def step(alias: Int, x: Int, y: Int, seq: Int = -1): Unit =
+    receive(new PlayerStepPacket(if (seq >= 0) seq else nextSeq(), alias, new Position(x, y)))
+
+  /** Who someone is, as a world told by range says it (PlayerJoinPacket.inWorld). */
+  def who(player: UUID, x: Int, y: Int, name: String = "them", charId: Byte = 0, health: Int = 100,
+          kills: Int = 0, deaths: Int = 0, seq: Int = -1): Unit =
+    receive(PlayerJoinPacket.inWorld(if (seq >= 0) seq else nextSeq(), player, new Position(x, y), 0xFF00AA00, name,
+      health, charId, 0.toByte, kills, deaths))
 
   def update(who: UUID, x: Int, y: Int, health: Int = 100, flags: Int = 0, serverMoves: Int = 0,
              charId: Byte = 0, flags2: Int = 0, slowPercent: Int = 0, aimAngle: Double = 0.0,

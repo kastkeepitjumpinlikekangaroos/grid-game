@@ -83,12 +83,15 @@ trait JoinRequests { this: ClientHandler =>
 
   /** The match as it stands, to a player (re)joining it. */
   private def sendMatchTo(player: Player): Unit = {
-    // Everyone else, the items, and tile modifications
-    sendExistingPlayers(player.getId, player)
-    sendExistingItems(player)
-    instance.sendTrapsTo(player)
+    // Everyone else, the items, and tile modifications. In a world told by range, only what is in
+    // sight of them, which its next tick sends as it sends anyone what comes into theirs (Nearby)
+    if (!instance.toldByRange) {
+      sendExistingPlayers(player.getId, player)
+      sendExistingItems(player)
+      instance.sendTrapsTo(player)
+    }
     sendInventoryContents(player.getId, player)
-    instance.sendModifiedTiles(player)
+    if (!instance.toldByRange) instance.sendModifiedTiles(player)
     // Its state, with the count of server moves: a client that has lost count of them (a
     // restarted one starts from zero) picks it up, or all its updates would be taken as stale
     instance.sendStateToPlayer(player)

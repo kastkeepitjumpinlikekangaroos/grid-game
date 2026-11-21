@@ -206,8 +206,13 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     weatherParticles.update(dt)
     combatParticles.update(dt)
 
-    // The player's zoom (the settings' camera zoom): the widest view, or up to twice as close
-    val zoom = GameCamera.playersZoom
+    // The player's zoom (the settings' camera zoom): the widest view, or up to twice as close. In
+    // a world told by range (the MMO's) no further out than shows only what we are certain to be
+    // told of: a window bigger than that is drawn closer in, or its edges would show ground where
+    // someone stands and nobody is drawn (design/mmo.md, *Told only what is near*)
+    val zoom =
+      if (client.toldByRange) Math.max(GameCamera.playersZoom, Sight.zoomToFit(windowWidth, windowHeight))
+      else GameCamera.playersZoom
     canvasW = windowWidth / zoom
     canvasH = windowHeight / zoom
 

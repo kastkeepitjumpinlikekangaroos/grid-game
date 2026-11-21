@@ -33,11 +33,11 @@ the server is still a packet a datagram, 80 bytes, as above.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│               18 + 64n bytes on wire (n = 1 to 18)               │
+│          18 + body bytes on wire (64n for n whole packets)       │
 ├──────┬──────┬───────────────────────────────┬────────────────────┤
-│ [0]  │ [1]  │ [2, 2 + 64n)                  │ 16-byte HMAC       │
-│ 0xB0 │  n   │ n payloads, each a packet's   │ over everything    │
-│      │      │ 64 bytes, in the order sent   │ before it          │
+│ [0]  │ [1]  │ [2, 2 + body)                 │ 16-byte HMAC       │
+│ 0xB0 │  n   │ n packets, each its 64 bytes  │ over everything    │
+│      │      │ (a step: its 11), as sent     │ before it          │
 └──────┴──────┴───────────────────────────────┴────────────────────┘
 ```
 
@@ -45,8 +45,14 @@ the server is still a packet a datagram, 80 bytes, as above.
   once it has been opened as a batch.
 - Each payload is a packet as `serialize` writes it, read as any packet is, and each keeps its own
   sequence number (and a projectile's, its tick): nothing about a packet changes by being batched.
-- At most 18 packets, 1,170 bytes, within `PacketBatch.MaxBytes` (1,200), so no datagram is broken
-  into fragments on any path. A tick with more for a player sends them more datagrams.
+- **A packet's first byte, its type, says how long it is in a datagram**: 64 bytes, but a
+  `PLAYER_STEP`'s eleven (below; `PlayerStepPacket.entrySize`). Opened, every packet comes out as
+  its 64 bytes, a step's written out in full (`PlayerStepPacket.expand`), so whatever reads a
+  datagram's packets — the client, its recording, a test — reads each as it reads any packet.
+- At most 18 whole packets' worth, 1,152 bytes of them (`PacketBatch.MaxBody`), within
+  `PacketBatch.MaxBytes` (1,200), so no datagram is broken into fragments on any path: 18 packets,
+  or more where some are steps (104 of those alone). A tick with more for a player sends them more
+  datagrams (`PacketBatch.fitting`).
 - The HMAC is HMAC-SHA256 over bytes [0, 2 + 64n) with the recipient's session token, truncated to
   16 bytes; zeros for a player who has no token yet, whom no client would take it from.
 - Taken whole or not at all (`PacketBatch.verify`): a datagram that isn't a batch, is cut short or
@@ -72,7 +78,7 @@ Its payload:
 |---|---|
 | [21-28] | position x, y |
 | [29-32] | colour (ARGB) |
-| [33-36] | timestamp |
+| [33-36] | timestamp, which nothing reads; from a world told by range, the player's alias there (`getAlias`: the short number its steps name them by, below) |
 | [37-40] | health |
 | [41] | charge level (0-100) |
 | [42] | effect flags: 0x01 shield, 0x02 gem, 0x04 frozen, 0x08 phased, 0x10 burning, 0x20 speed boost, 0x40 rooted, 0x80 slowed |
@@ -100,7 +106,7 @@ it faces and [53-54] how long it has left (see *Barriers*): a client sends its a
 its barrier is up, and the server writes the barrier's facing and its remaining time. All are 0
 otherwise.
 
-## Packet Types (23 total)
+## Packet Types (24 total)
 
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
@@ -127,6 +133,27 @@ otherwise.
 | 0x15 | COOLDOWN_RESET    | TCP       | R: a player's ability cooldowns reset (below) |
 | 0x16 | PROBLEM_REPORT    | TCP       | A player's problem report: asked for, given a ticket or refused, kept under its code (below) |
 | 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it (server -> client; below) |
+| 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
+
+A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
+sends for an update that changes nothing about a player but where they are. It names them by their
+**alias**, the short number the world has for them while they are in it, which every whole
+`PLAYER_UPDATE` about them carries ([33-36]); a client that hasn't been told whose an alias is drops
+the step. It has two forms: eleven bytes in a datagram, and a packet like any other everywhere
+else (a recording, a test), which is what a datagram's is written out as when it is opened.
+
+| | as a packet | in a datagram |
+|---|---|---|
+| type (0x18) | [0] | [0] |
+| sequence number | [1-4] | [1-4] |
+| alias | [29-32] | [5-6] |
+| x | [21-24] | [7-8] |
+| y | [25-28] | [9-10] |
+
+A `PLAYER_JOIN` from such a world (`PlayerJoinPacket.inWorld`) says who a player in sight is, again
+and again, and goes by datagram as well as by TCP; where its timestamp goes ([33-36]) it carries
+their kills (the high half) and deaths so far, which nobody there could count from the kills they
+hear.
 
 An `AUTH_REQUEST` carries one of these `AuthAction`s. The server takes it without checking a
 signature: there is no session yet, or (a LOGOUT) the token it carries is the proof. TLS is what
@@ -172,7 +199,12 @@ A `GAME_EVENT` says what happened in byte [21] (`GameEvent`): a KILL (the killer
 the victim in [32-47], and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
 tick's datagram with their last steps, which its clients then drop as older; zeros, from a server
 before 2026-11-15, leave the body where the client had it), the clock (TIME_SYNC), the
-end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN (where they come back in [54-57]), the opening (MATCH_OPENING), and
+end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN (where they come back in [54-57]), the opening (MATCH_OPENING),
+in a world told by range SIGHT (the sight cell the server has the player in, its two coordinates in
+[54-57], by TCP as it changes) and OUT_OF_SIGHT (the packet's player has gone where this client is
+no longer told of them, with the tick's datagram; there a KILL and a RESPAWN go by TCP only to whom
+they concern, and with the datagram to everyone else who saw: design/mmo.md, *Told only what is
+near*), and
 MATCH_INFO, the match's own id in [32-47] (the target's field) and its lobby's in [22-23]: sent as
 a match begins, after GAME_STARTING and before WORLD_INFO, and first of all to anyone joining it, so
 a problem report can name the match it is about (lobby ids are used again; a match's id never is).
@@ -237,7 +269,8 @@ Client                              Server
    │                                   │
    │──── PLAYER_UPDATE ──────────────>│  (gameplay loop, validated: a datagram each)
    │<─── a tick's datagram ───────────│  (every 30ms: the PLAYER_UPDATEs and
-   │                                   │   PROJECTILE_UPDATEs since the last, one HMAC)
+   │                                   │   PROJECTILE_UPDATEs since the last, one HMAC;
+   │                                   │   in the MMO's world, only what is in sight)
    │<─── ITEM_UPDATE ─────────────────│
    │<─── GAME_EVENT ──────────────────│
    │                                   │

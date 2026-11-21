@@ -46,6 +46,54 @@ class PacketBatchTest {
     }
   }
 
+  @Test def aStepGoesInElevenBytesAndComesOutAsThePacketItIs(): Unit = {
+    // A world told by range tells a plain step in eleven bytes (PlayerStepPacket), among whole packets
+    val key = token()
+    val whole = payloads(2)
+    val in = Array(whole(0), PlayerStepPacket.short(7, 513, 300, 959), whole(1), PlayerStepPacket.short(8, 65535, 0, 999))
+    val datagram = PacketBatch.sign(in, 0, in.length, key)
+    assertEquals("two packets, two steps, the header and the signature", 2 + 64 + 11 + 64 + 11 + 16, datagram.length)
+    val out = PacketBatch.verify(datagram, datagram.length, key)
+    assertNotNull(out)
+    assertEquals(4, out.length)
+    assertArrayEquals(whole(0), out(0))
+    assertArrayEquals(whole(1), out(2))
+    // Opened, a step is the 64 bytes of the packet it is: read, recorded and handled as any other
+    assertArrayEquals(new PlayerStepPacket(7, 513, new Position(300, 959)).serialize(), out(1))
+    val step = PacketSerializer.deserialize(out(3)).asInstanceOf[PlayerStepPacket]
+    assertEquals(8, step.getSequenceNumber)
+    assertEquals(65535, step.getAlias)
+    assertEquals((0, 999), (step.getPosition.getX, step.getPosition.getY))
+    // Changed anywhere in a step, the datagram is refused whole, as with any byte of it
+    for (i <- 2 + 64 until 2 + 64 + 11) {
+      val bad = datagram.clone()
+      bad(i) = (bad(i) ^ 0x40).toByte
+      assertNull(s"byte $i changed", PacketBatch.verify(bad, bad.length, key))
+    }
+  }
+
+  @Test def aDatagramCarriesAsManyStepsAsFitItsEighteenPackets(): Unit = {
+    val key = token()
+    val steps = Array.tabulate(300)(i => PlayerStepPacket.short(i + 1, i + 1, i, i))
+    val n = PacketBatch.fitting(steps, 0, steps.length)
+    assertEquals("eleven bytes each, in the room of eighteen packets", PacketBatch.MaxBody / PlayerStepPacket.ShortSize, n)
+    val datagram = PacketBatch.sign(steps, 0, n, key)
+    assertTrue(datagram.length <= PacketBatch.MaxBytes)
+    assertEquals((1 to n).toList, PacketBatch.verify(datagram, datagram.length, key).map(PacketSerializer.deserialize(_).getSequenceNumber).toList)
+    try { PacketBatch.sign(steps, 0, n + 1, key); fail("one more than fits") } catch { case _: IllegalArgumentException => }
+    // Whole packets and steps together: as many as fit, never a packet cut in two
+    val mixed = payloads(17) ++ steps.take(20)
+    assertEquals("seventeen packets leave room for five steps", 17 + 5, PacketBatch.fitting(mixed, 0, mixed.length))
+    assertEquals("from where it starts: all twenty steps", 20, PacketBatch.fitting(mixed, 17, mixed.length))
+    assertEquals("one at least, and no more than there are", 1, PacketBatch.fitting(mixed, mixed.length - 1, mixed.length))
+    // A step cut short, or run on into the next, is no batch
+    val cut = java.util.Arrays.copyOf(datagram, datagram.length - 1)
+    assertNull(PacketBatch.payloadsOf(cut, cut.length))
+    val miscounted = datagram.clone()
+    miscounted(1) = (n - 1).toByte
+    assertNull(PacketBatch.payloadsOf(miscounted, miscounted.length))
+  }
+
   @Test def aSliceOfTheKeptPacketsIsBatchedFromWhereItStarts(): Unit = {
     val key = token()
     val in = payloads(30)

@@ -33,7 +33,9 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   once and kept beside the account database as `server_identity.p12`, so its players' clients can
   pin it: design/networking.md, layer 1), and `Outbox`, through which every
   packet the server sends goes: over the transport its type names, signed with the player's token,
-  by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`). `UdpBatches` is what each
+  by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`), dropped and counted rather
+  than kept once more is waiting on the socket than its one thread is getting through
+  (`UdpBacklogBytes`: design/networking.md, *One datagram a tick*). `UdpBatches` is what each
   player of a match is to be sent by datagram, kept until the match's tick ends and sent then, one
   signed datagram a player (design/networking.md, *One datagram a tick*).
   `UploadReceiver` is what a connection becomes once it is given over to a problem report's upload
@@ -67,7 +69,18 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   | `TrapEffects` | traps going off |
   | `Vitals` | burns, poisons and regeneration (every 200ms) |
   | `Lives` | deaths scored, and respawns |
-  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone) |
+  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone, measured only against who is near that region) |
+
+  `Nearby` is who is told what in a world told by range (`GameInstance.nearby`, set by
+  `tellOnlyWhoIsNear`; null in a match: design/mmo.md, *Told only what is near*). Every broadcast of
+  such a world is handed to it with where it happened (`Broadcasts` calls `Nearby.tell`), and as the
+  projectile tick ends its `pass` gives each to whoever is in sight of it (sight cells:
+  common/model `Sight`), by either transport, after telling each player whose cell changed what
+  came into their sight and each player's watchers who came into theirs or went out of it. It keeps
+  nothing of what any player knows. It also tells a plain step as a `PLAYER_STEP`'s eleven bytes
+  (`stepOrState`, naming the player by `aliasOf`), and counts what it said and to how many
+  (`saidCount`, `toldCount`: the world bench reads them). `ProjectileEffects` tells such a world
+  where a shot flying straight is every third tick (`MoveToldEvery`).
 
   What its players send it is `ClientHandler`'s to judge, against `PacketValidator` (movement,
   casts, sequence numbers), also a trait per kind of request: `JoinRequests` (a rejoin, and a
@@ -176,7 +189,9 @@ MATCH_INFO) pin it.
 
 ## Threads and ticks
 
-A match runs on its own scheduled executors: the projectile tick every `PROJECTILE_SPEED_MS` (30ms,
+A match runs on its own scheduled executors, each thread named for the match and what it runs
+(`match-<lobby id>-tickProjectiles`, `-tickPlayers`, `-respawns`...: a thread dump or a profile says
+whose is whose): the projectile tick every `PROJECTILE_SPEED_MS` (30ms,
 `GameInstance.tickProjectiles`, which also ticks the traps and hands each player the items within
 their reach: design/combat.md, *Item Types*, and ends by sending every player their datagram, all
 the match said to them by UDP since the last tick, from whichever thread said it: `sendDatagrams`),

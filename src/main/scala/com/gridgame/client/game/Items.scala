@@ -41,6 +41,16 @@ trait Items { this: GameClient =>
     inventory.clear()
   }
 
+  /** In a world told by range, the server has us in another sight cell: the items it no longer
+    * reaches are forgotten, as the server will say them again when it does (InSight). */
+  private[game] def forgetItemsOutOfSight(cell: Int): Unit = {
+    val it = items.values().iterator()
+    while (it.hasNext) {
+      val item = it.next()
+      if (!Sight.sees(cell, Sight.cellOf(item.getCellX, item.getCellY))) it.remove()
+    }
+  }
+
   /** A death takes everything we carry, and what a gem or a shield was doing for us. */
   private[game] def loseItems(): Unit = {
     inventory.clear()

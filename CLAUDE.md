@@ -60,6 +60,7 @@ The dev tools (none of them shipped) and where their docs are:
 | report reader | `bazel run //src/main/scala/com/gridgame/tools:report -- <report folder or zip>` (`--mark=N`, `--around=m:ss[,s]`, `--out=`) | a player's problem report as a summary, a timeline and tables: [diagnostics](design/diagnostics.md), [tools](src/main/scala/com/gridgame/tools/CLAUDE.md) |
 | report replay | `bazel run //src/main/scala/com/gridgame/client:report_replay -- <report folder or zip>` (`--at=m:ss --out=`, `--film=m:ss-m:ss --fps=`, `--size=`, `--quality=`) | any moment of a reported match redrawn through the real client and renderer: [diagnostics](design/diagnostics.md) |
 | fanout bench | `OTEL_SDK_DISABLED=true bazel run //src/test/scala/com/gridgame/server:fanout_bench -- 100 18 900` (players, packets each a tick, ticks) | what sending a match's datagrams costs a packet: one a packet against one a player a tick: [networking](design/networking.md), *One datagram a tick* |
+| world bench | `OTEL_SDK_DISABLED=true bazel run //src/test/scala/com/gridgame/server:world_bench -- --players=1000,2000 --spread=world` (`--spread=hub`, `crowd:<cells>`, `--all`, `--peace`, `--still=`, `--seconds=`) | what the MMO's world costs with that many in it, told by range or everyone told everything: the tick, each thread's CPU, how many each packet goes to, datagrams and bandwidth: [mmo](design/mmo.md), *How many it holds* |
 | balance simulator | `BALANCE_DIR=/tmp/balance scripts/balance/setup.sh`, then `scripts/balance/round.sh <name> <levers.json> <seed>` and `solve.py` | is any character too strong or too weak: free-for-alls of bots by the thousand on candidate rosters, and the fit that moves the numbers: [scripts](scripts/CLAUDE.md), *Balance*; [characters](design/characters.md) |
 
 ## How the code is laid out
@@ -74,7 +75,7 @@ src/main/scala/com/gridgame/
 │   ├── (core)     Constants, WorldRegistry, BuildInfo (which build this is), GameClock (the clock the rules run on)
 │   ├── model/     the game's rules as data and plain logic: characters (roster/), projectiles,
 │   │              effects, players, tiles, the world, barriers, traps, movement, teleports
-│   ├── protocol/  the wire: 22 packet types, signing
+│   ├── protocol/  the wire: 24 packet types, signing
 │   ├── world/     WorldLoader (JSON maps)
 │   ├── diagnostics/  a match's recording's format (the client writes it, the report tool reads it)
 │   └── observability/  the OpenTelemetry facade
@@ -121,7 +122,7 @@ ops/kubernetes/      the servers on Kubernetes (Agones), and a local kind cluste
 | Barriers (the shield wall abilities) | [design/barriers.md](design/barriers.md) |
 | Traps; adding a trap | [design/traps.md](design/traps.md) |
 | A match's opening (the Teams wall, the free-for-all ceasefire), its end, and who wins (kills less deaths) | [design/match-flow.md](design/match-flow.md) |
-| The MMO: its world of nine regions joined by wilderness (The Realm, `scripts/generate_realm.py`), the top bar's button, arriving and leaving, a world that doesn't end, the light and the HUD following the region; what isn't built yet (updates by range) | [design/mmo.md](design/mmo.md) |
+| The MMO: its world of nine regions joined by wilderness (The Realm, `scripts/generate_realm.py`), the top bar's button, arriving and leaving, a world that doesn't end, each player told only what is near them (sight cells, a step in eleven bytes), how many it holds, the light and the HUD following the region; what isn't built yet (more than one server) | [design/mmo.md](design/mmo.md) |
 | Networking: security layers (the server's pinned identity), a match's datagrams (one a player a tick), who owns positions, sessions and reconnects, staying logged in (refresh tokens, Remember me), match servers (a match played on a server of its own), a problem report's upload | [design/networking.md](design/networking.md) |
 | Diagnostics and problem reports: the client's log on disk, the match's recording (compressed, the whole match), marking a moment (F8) and the seconds before it, moments the client notices, incidents and freezes, after a crash, the report card and its timeline, sending one, the server keeping it, reading and replaying it; which build sent it | [design/diagnostics.md](design/diagnostics.md) |
 | The model (`common/model`): registries, tiles, the world; adding a tile or a map layer | [common/model/CLAUDE.md](src/main/scala/com/gridgame/common/model/CLAUDE.md) |

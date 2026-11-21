@@ -210,6 +210,8 @@ final class MatchLauncher(host: LobbyHost) {
     val worldPath = MatchLauncher.resolveWorldPath("worlds/" + lobby.worldFileName)
     val instance = new GameInstance(lobby.id, worldPath, 0, host)
     instance.persistent = true
+    // Too big, and too full, to tell everyone everything: each player is told what is near them
+    instance.tellOnlyWhoIsNear()
     instance.loadWorld()
     lobby.gameInstance = instance
     host.registerGameInstance(lobby.id, instance)
@@ -233,7 +235,8 @@ final class MatchLauncher(host: LobbyHost) {
     val instance = lobby.gameInstance
     host.outbox.send(new LobbyActionPacket(
       host.outbox.nextSeq(), lobby.hostId, LobbyAction.GAME_STARTING, lobby.id,
-      0.toByte, 0.toByte, lobby.playerCount.toByte, lobby.maxPlayers.toByte, lobby.status, lobby.name
+      0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
+      lobby.status, lobby.name
     ), player)
     instance.arrive(player, lobby.getCharacter(player.getId))
   }

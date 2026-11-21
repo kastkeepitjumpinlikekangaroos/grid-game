@@ -166,12 +166,24 @@ class RealNetworkTest {
 
     bob.selectCharacter(CharacterId.Vampire.id)
     bob.joinMmo()
-    waitUntil("bob in the world, and each seeing the other") {
-      inTheWorld(bob) && alice.getPlayers.containsKey(bobId) && bob.getPlayers.containsKey(aliceId)
-    }
-    assertEquals(CharacterId.Vampire.id, alice.getPlayers.get(bobId).getCharacterId)
+    waitUntil("bob in the world")(inTheWorld(bob))
     val gi = server.lobbyManager.worldLobby.gameInstance
     assertTrue("one world, on its own clocks", gi.persistent && gi.isRunning)
+    waitUntil("the server to say where it has each")(alice.toldByRange && bob.toldByRange)
+
+    // The world tells each only what is near them (design/mmo.md, *Told only what is near*). Put
+    // down beside alice, bob is in her sight and she in his: each is told who the other is
+    def openNear(at: Position, from: Int, to: Int): Position =
+      (for (d <- from to to; (dx, dy) <- Seq((d, 0), (-d, 0), (0, d), (0, -d))) yield (at.getX + dx, at.getY + dy))
+        .find { case (x, y) => world.isWalkable(x, y) }.map { case (x, y) => new Position(x, y) }
+        .getOrElse(die(s"nowhere open near $at"))
+    E2EServer.putDown(gi, bobId, openNear(alice.getLocalPosition, 4, 10))
+    waitUntil("each to see the other") {
+      alice.getPlayers.containsKey(bobId) && bob.getPlayers.containsKey(aliceId) &&
+        alice.getPlayers.get(bobId).getName == s"mmo_b$run" && bob.getPlayers.get(aliceId).getName == s"mmo_a$run"
+    }
+    assertEquals(CharacterId.Vampire.id, alice.getPlayers.get(bobId).getCharacterId)
+    waitUntil("bob to stand where the server put him")(bob.getLocalPosition == gi.registry.get(bobId).getPosition)
 
     // Alice walks, and bob sees her where the server has her
     val start = alice.getLocalPosition
@@ -186,6 +198,31 @@ class RealNetworkTest {
     assertNotEquals("alice walked", start, walked)
     waitUntil("the server to have her where she walked")(gi.registry.get(aliceId).getPosition == walked)
     waitUntil("bob to see her there")(bob.getPlayers.get(aliceId).getPosition == walked)
+
+    // Bob is put down a region away: out of each other's sight, each stops being told of the other
+    val tundra = world.regions.find(_.name == "The Tundra").get
+    val far = world.spawnPoints.find(s => tundra.contains(s.getX, s.getY)).get
+    E2EServer.putDown(gi, bobId, far)
+    waitUntil("each to lose sight of the other")(!alice.getPlayers.containsKey(bobId) && !bob.getPlayers.containsKey(aliceId))
+    assertNotNull("still someone she has met", alice.findPlayer(bobId))
+    waitUntil("bob to stand in the Tundra")(bob.getLocalPosition == far)
+    // ...and alice walking on is nothing to him
+    for (_ <- 1 to 3) {
+      alice.movePlayer(-dx, -dy)
+      Thread.sleep(alice.moveStepIntervalMs + 30L)
+    }
+    waitUntil("the server to have her back")(gi.registry.get(aliceId).getPosition == start)
+    Thread.sleep(200)
+    assertFalse("out of sight, nothing is said of her", bob.getPlayers.containsKey(aliceId))
+
+    // Back beside her, he is in her sight again, himself and where the server has him
+    val back = openNear(start, 4, 10)
+    E2EServer.putDown(gi, bobId, back)
+    waitUntil("each to see the other again") {
+      alice.getPlayers.containsKey(bobId) && bob.getPlayers.containsKey(aliceId) &&
+        alice.getPlayers.get(bobId).getPosition == back && bob.getPlayers.get(aliceId).getPosition == start
+    }
+    assertEquals(s"mmo_b$run", alice.getPlayers.get(bobId).getName)
 
     // Bob leaves: alice is told, and the world goes on; alice leaves, and it closes
     bob.leaveMatch()

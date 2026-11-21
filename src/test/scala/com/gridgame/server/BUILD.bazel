@@ -33,6 +33,8 @@ scala_library(
     runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
 ) for (name, src, data) in [
     ("teleport_validation_test", "TeleportValidationTest.scala", []),
+    # A world told by range (the MMO's): who hears what, what comes into sight and goes out of it, everyone knowing exactly what is in theirs
+    ("nearby_test", "NearbyTest.scala", []),
     # Every projectile the roster throws held to its definition: damage, effects, kills, blasts, splashes, pierces
     ("attack_sweep_test", "AttackSweepTest.scala", []),
     # A scene turned or mirrored any of eight ways plays out the same: every attack, on cluttered ground
@@ -126,6 +128,22 @@ scala_binary(
     testonly = True,
     srcs = ["FanoutBench.scala"],
     main_class = "com.gridgame.server.FanoutBench",
+    runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
+    deps = [
+        "//src/main/scala/com/gridgame/common",
+        "//src/main/scala/com/gridgame/server:server_lib",
+    ] + NETTY,
+)
+
+# What one world costs to play with hundreds in it, told by range or everyone told everything: a real
+# GameInstance on its own clocks, players walking and firing, the real Outbox down a UDP socket
+# (design/mmo.md, *How many it holds*). Not a test.
+scala_binary(
+    name = "world_bench",
+    testonly = True,
+    srcs = ["WorldBench.scala"],
+    data = ["//worlds:world_files"],
+    main_class = "com.gridgame.server.WorldBench",
     runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
     deps = [
         "//src/main/scala/com/gridgame/common",

@@ -51,17 +51,81 @@ trait Arrivals { this: GameInstance =>
    */
   private[server] def worldSpawn(near: Position, self: UUID): Position = {
     val region = if (near == null) world.hub else world.nearestRegion(near.getX, near.getY)
-    val inRegion = if (region == null) Nil else world.spawnPoints.filter(p => region.contains(p.getX, p.getY))
-    val candidates = if (inRegion.nonEmpty) inRegion else world.spawnPoints
+    val candidates = spawnPointsOf(region)
     if (candidates.isEmpty) return world.getValidSpawnPoint()
-    val living = scala.collection.mutable.ArrayBuffer.empty[Position]
-    registry.forEachPlayer { p => if (!p.isDead && !p.getId.equals(self)) living += p.getPosition }
-    def clearance(s: Position): Double =
-      if (living.isEmpty) Double.MaxValue
-      else living.iterator.map(o => Math.hypot(o.getX - s.getX, o.getY - s.getY)).min
-    val apart = candidates.filter(s => world.isWalkable(s) && clearance(s) >= Arrivals.ApartCells)
-    if (apart.nonEmpty) apart(scala.util.Random.nextInt(apart.size))
-    else candidates.maxBy(clearance)
+
+    // Everyone alive who could be near one of them: in a world of thousands, most are regions
+    // away. Each spawn point used to be measured against everyone in the world, a list made for
+    // it: with two thousand in it, placing the dead took more of the server than its tick did
+    var x0 = Int.MaxValue; var y0 = Int.MaxValue; var x1 = Int.MinValue; var y1 = Int.MinValue
+    var i = 0
+    while (i < candidates.length) {
+      val s = candidates(i)
+      x0 = Math.min(x0, s.getX); x1 = Math.max(x1, s.getX)
+      y0 = Math.min(y0, s.getY); y1 = Math.max(y1, s.getY)
+      i += 1
+    }
+    val reach = Math.ceil(Arrivals.ApartCells).toInt
+    var n = 0
+    val it = registry.getPlayerValues.iterator()
+    while (it.hasNext) {
+      val p = it.next()
+      if (!p.isDead && !p.getId.equals(self)) {
+        val at = p.getPosition
+        if (at.getX >= x0 - reach && at.getX <= x1 + reach && at.getY >= y0 - reach && at.getY <= y1 + reach) {
+          if (n == nearX.length) { nearX = java.util.Arrays.copyOf(nearX, n * 2); nearY = java.util.Arrays.copyOf(nearY, n * 2) }
+          nearX(n) = at.getX; nearY(n) = at.getY
+          n += 1
+        }
+      }
+    }
+
+    // One with nobody within ApartCells, picked at random among them; else the one furthest from
+    // anyone (nobody that near any of them: the first)
+    val apartSq = Arrivals.ApartCells * Arrivals.ApartCells
+    var clear = 0
+    var furthest: Position = candidates(0)
+    var furthestSq = -1.0
+    i = 0
+    while (i < candidates.length) {
+      val s = candidates(i)
+      var nearestSq = Double.MaxValue
+      var k = 0
+      while (k < n) {
+        val dx = (nearX(k) - s.getX).toDouble
+        val dy = (nearY(k) - s.getY).toDouble
+        val d = dx * dx + dy * dy
+        if (d < nearestSq) nearestSq = d
+        k += 1
+      }
+      if (nearestSq >= apartSq && world.isWalkable(s)) {
+        // Kept at the front of the scratch, to pick from
+        if (clear == open.length) open = java.util.Arrays.copyOf(open, clear * 2)
+        open(clear) = s
+        clear += 1
+      }
+      if (nearestSq > furthestSq) { furthestSq = nearestSq; furthest = s }
+      i += 1
+    }
+    if (clear > 0) open(scala.util.Random.nextInt(clear)) else furthest
+  }
+
+  // worldSpawn's scratch: it runs under spawnLock, one placing at a time
+  private var nearX = new Array[Int](64)
+  private var nearY = new Array[Int](64)
+  private var open = new Array[Position](64)
+  // Each region's spawn points, found once (null: a world without regions, every spawn point)
+  private val regionSpawns = new java.util.concurrent.ConcurrentHashMap[String, Array[Position]]()
+
+  private def spawnPointsOf(region: Region): Array[Position] = {
+    val key = if (region == null) "" else region.name
+    var points = regionSpawns.get(key)
+    if (points == null) {
+      val inRegion = if (region == null) Nil else world.spawnPoints.filter(p => region.contains(p.getX, p.getY))
+      points = (if (inRegion.nonEmpty) inRegion else world.spawnPoints).toArray
+      regionSpawns.put(key, points)
+    }
+    points
   }
 }
 

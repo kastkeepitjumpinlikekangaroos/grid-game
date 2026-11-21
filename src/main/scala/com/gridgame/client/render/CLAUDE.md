@@ -618,7 +618,13 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   widest view, 100%, is `Constants.CAMERA_ZOOM` (1.6 of the window's units a unit of the world), the
   view every match had before the setting (2026-11-13); the player can come in to 200% in steps of
   10, in the settings' card (ui/screens/SettingsDialog) or the match's menu (below), kept with the
-  quality and the resolution. Nothing else changes it (gl/CLAUDE.md, *Graphics quality tiers*).
+  quality and the resolution. Nothing else changes it (gl/CLAUDE.md, *Graphics quality tiers*) —
+  but that in the MMO's world, where each player is told only what is near them, a window that
+  would show past what its player is certain to be told of is drawn closer in until it doesn't
+  (`Sight.zoomToFit`, taken with the player's zoom in `GLGameRenderer.render` while
+  `client.toldByRange`: a 1080p or 1440p window is as in a match, a 4K one at 100% scaling 147%;
+  design/mmo.md, *Told only what is near*). Its edges would otherwise show ground where someone
+  stands and nobody is drawn.
   - The renderer reads it each frame: the view is the window over it (`canvasW`, `canvasH`), and the
     culling, the light map and the particles follow; the cached background is drawn again when the
     view changes size. The camera keeps the zoom of each update, so the mouse is read into the world

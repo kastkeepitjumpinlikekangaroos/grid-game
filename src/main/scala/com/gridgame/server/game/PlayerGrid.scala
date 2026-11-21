@@ -20,7 +20,10 @@ private[game] final class PlayerGrid {
   private val gridCells = new java.util.HashMap[Long, ArrayBuffer[Player]]()
   private val activeKeys = new ArrayBuffer[Long]()
 
-  private def gridKey(cx: Int, cy: Int): Long = (cx.toLong << 32) | (cy.toLong & 0xFFFFFFFFL)
+  // A key whose hash (a Long's: its two halves xor'd) differs from cell to cell. With cx in one
+  // half and cy in the other it was cx ^ cy, the same for a whole diagonal of cells: nothing on a
+  // match's map, but on a world's 240 squares a side the table's bins filled into trees
+  private def gridKey(cx: Int, cy: Int): Long = cx * 46349L + cy
 
   /** The hittable players, in `hittable(0)` to `hittable(hittableSize - 1)`. */
   def hittable: Array[Player] = hittablePlayers

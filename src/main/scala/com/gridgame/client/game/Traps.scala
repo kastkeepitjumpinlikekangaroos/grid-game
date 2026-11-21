@@ -90,6 +90,17 @@ trait Traps { this: GameClient =>
     }
   }
 
+  /** In a world told by range, the server has us in another sight cell: the traps it no longer
+    * reaches are forgotten, as the server will say them again when it does (InSight). Never our
+    * own: the server tells us of those wherever we are, and their count is on our HUD. */
+  private[game] def forgetTrapsOutOfSight(cell: Int): Unit = {
+    val it = traps.values().iterator()
+    while (it.hasNext) {
+      val trap = it.next()
+      if (!trap.ownerId.equals(localPlayerId) && !Sight.sees(cell, Sight.cellOf(trap.x, trap.y))) it.remove()
+    }
+  }
+
   /** No match: no traps, and none going off. */
   private[game] def forgetTraps(): Unit = {
     traps.clear()

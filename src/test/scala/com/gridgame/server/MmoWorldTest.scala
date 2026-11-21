@@ -17,7 +17,8 @@ import scala.collection.mutable
 /**
  * The MMO's world (design/mmo.md) through GameServer as clients drive it: the first to ask opens it,
  * everyone after arrives in the same one while it runs, each at its hub and told of everyone there
- * as everyone there is told of them; it has no opening, no end and no clock, and R is ready at once;
+ * as everyone there is told of them, and only of what is near them (told by range: `NearbyTest` has
+ * the whole of that); it has no opening, no end and no clock, and R is ready at once;
  * a death brings a player back in the region they fell in; nobody is let in from a lobby or past its
  * seats, it is listed nowhere, and the last to leave closes it. Its match is begun, not started, as
  * the end-to-end tests' are, so nothing ticks but what the test ticks.
@@ -30,15 +31,36 @@ class MmoWorldTest {
   private var seq = 0
   private def nextSeq(): Int = { seq += 1; seq }
   private val clients = mutable.Buffer[Client]()
+  // Where the server's datagrams go, each client's by its own address
+  private val udp = new EmbeddedChannel()
+  server.outbox.attachUdpChannel(udp)
+  private val datagrams = mutable.Map[java.net.InetSocketAddress, mutable.Buffer[Packet]]()
 
   private class Client(val name: String) {
     val id: UUID = UUID.randomUUID()
     val channel = new EmbeddedChannel()
+    val address = new java.net.InetSocketAddress("127.0.0.1", ServerTestKit.freshPort())
+    datagrams(address) = mutable.Buffer.empty
     server.sessions.channelToPlayer.put(channel, id) // as a login binds it
+    server.sessions.playerTcpAddresses.put(id, address.getAddress)
     send(new PlayerJoinPacket(nextSeq(), id, new Position(1, 1), 0xFF3366CC, name))
+    heartbeat() // where its datagrams go, as a client's first heartbeat says
     clients += this
 
     def send(p: Packet): Unit = server.handleIncomingPacket(p, channel, null)
+
+    /** By UDP, from the client's address. */
+    def sendUdp(p: Packet): Unit = server.handleIncomingPacket(p, null, address)
+
+    def heartbeat(): Unit = sendUdp(new HeartbeatPacket(nextSeq(), id))
+
+    /** A step, as the client sends one. */
+    def step(x: Int, y: Int): Unit = {
+      Thread.sleep(55)
+      val p = player
+      sendUdp(new PlayerUpdatePacket(nextSeq(), id, Packet.getCurrentTimestamp, new Position(x, y), p.getColorRGB,
+        p.getHealth, 0, 0, p.getCharacterId, p.getTeamId, p.getServerMoves, 0, 0))
+    }
 
     def enter(charId: Byte = CharacterId.Wizard.id): Unit =
       send(new LobbyActionPacket(nextSeq(), id, Packet.getCurrentTimestamp, LobbyAction.MMO_JOIN, 0.toShort,
@@ -49,9 +71,36 @@ class MmoWorldTest {
     def received(): Seq[Packet] =
       Iterator.continually(channel.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode).toSeq
 
+    /** Everything it was sent since the last call, by TCP and then by datagram, with the world's
+      * tick ended first: the world tells of what happens in it as its tick ends (Nearby). */
+    def heard(): Seq[Packet] = {
+      val w = world
+      if (w != null) w.sendDatagrams()
+      udp.runPendingTasks()
+      Iterator.continually(udp.readOutbound[io.netty.channel.socket.DatagramPacket]()).takeWhile(_ != null).foreach { d =>
+        datagrams.get(d.recipient()) match {
+          case Some(inbox) => inbox ++= ServerTestKit.decodeDatagram(d.content())
+          case None => d.release()
+        }
+      }
+      val byUdp = datagrams(address).toList
+      datagrams(address).clear()
+      received() ++ byUdp
+    }
+
     def lobby: Lobby = server.lobbyManager.getPlayerLobby(id)
     def world: GameInstance = { val l = lobby; if (l == null) null else l.gameInstance }
     def player: Player = world.registry.get(id)
+  }
+
+  /** Put `who` down a few cells from `beside`, in sight of them wherever in the hub each arrived
+    * (it is wider than anyone sees: two arrivals may not be told of each other at all). */
+  private def bring(who: Client, beside: Client): Unit = {
+    val gi = beside.world
+    val at = beside.player.getPosition
+    val spot = (for (d <- 2 to 6; dx <- Seq(-d, d); dy <- Seq(-d, d)) yield new Position(at.getX + dx, at.getY + dy))
+      .find(p => gi.world.isWalkable(p)).get
+    gi.moveByServer(who.player, spot)
   }
 
   private def failure(packets: Seq[Packet]): Option[Byte] =
@@ -126,22 +175,30 @@ class MmoWorldTest {
     assertSame(ann.lobby, bob.lobby)
     assertEquals(2, ann.world.registry.getAll.size)
 
-    // Bob is sent Ann where she stands, and Ann told where Bob was put, and as whom
+    // Both at the hub, and not on top of each other: it has spawn points enough to keep them apart
+    val hub = ann.world.world.hub
+    assertTrue(hub.contains(bob.player.getPosition.getX, bob.player.getPosition.getY))
+    assertTrue(s"${ann.player.getPosition} and ${bob.player.getPosition}",
+      Math.hypot(ann.player.getPosition.getX - bob.player.getPosition.getX,
+        ann.player.getPosition.getY - bob.player.getPosition.getY) >= Arrivals.ApartCells)
+
+    // In sight of each other, Bob is sent Ann where she stands, and Ann told where Bob is, and as
+    // whom, as the world's tick ends
+    bring(bob, ann)
     val a = ann.player
-    val annToBob = joinsOf(bob.received()).find(_.getPlayerId == ann.id)
+    val toBob = bob.heard()
+    val annToBob = joinsOf(toBob).find(_.getPlayerId == ann.id)
     assertTrue("Bob is told of Ann", annToBob.isDefined)
     assertEquals((a.getPosition.getX, a.getPosition.getY), (annToBob.get.getPosition.getX, annToBob.get.getPosition.getY))
+    assertTrue("after the cell the server has him in", toBob.indexWhere {
+      case e: GameEventPacket => e.getEventType == GameEvent.SIGHT
+      case _ => false
+    } < toBob.indexOf(annToBob.get))
     val b = bob.player
-    val bobToAnn = joinsOf(ann.received()).find(_.getPlayerId == bob.id)
+    val bobToAnn = joinsOf(ann.heard()).find(_.getPlayerId == bob.id)
     assertTrue("Ann is told of Bob", bobToAnn.isDefined)
     assertEquals((b.getPosition.getX, b.getPosition.getY), (bobToAnn.get.getPosition.getX, bobToAnn.get.getPosition.getY))
     assertEquals(CharacterId.Vampire.id, bobToAnn.get.getCharacterId)
-
-    // Both at the hub, and not on top of each other: it has spawn points enough to keep them apart
-    val hub = ann.world.world.hub
-    assertTrue(hub.contains(b.getPosition.getX, b.getPosition.getY))
-    assertTrue(s"${a.getPosition} and ${b.getPosition}",
-      Math.hypot(a.getPosition.getX - b.getPosition.getX, a.getPosition.getY - b.getPosition.getY) >= Arrivals.ApartCells)
   }
 
   @Test def aDeathBringsThePlayerBackInTheRegionTheyFellIn(): Unit = {
@@ -215,10 +272,12 @@ class MmoWorldTest {
     val gi = ann.world
     ann.received()
 
+    bring(bob, ann)
+    ann.heard()
     bob.leave()
     assertNull(bob.lobby)
     assertNull("out of the world", gi.registry.get(bob.id))
-    assertTrue("Ann is told", ann.received().exists { case l: PlayerLeavePacket => l.getPlayerId == bob.id; case _ => false })
+    assertTrue("Ann is told", ann.heard().exists { case l: PlayerLeavePacket => l.getPlayerId == bob.id; case _ => false })
     assertTrue("the world goes on for Ann", gi.isRunning)
 
     ann.leave()
@@ -236,6 +295,44 @@ class MmoWorldTest {
     assertNotSame(gi, again)
     assertNotEquals(gi.matchId, again.matchId)
     assertTrue(again.isRunning)
+  }
+
+  @Test def eachIsToldOnlyWhatIsNearThem(): Unit = {
+    // The world is told by range (design/mmo.md, *Told only what is near*): Ann and Bob at the hub
+    // hear each other's steps, and Cat, a region away, nothing of either, nor they of her
+    val ann = new Client("ann")
+    ann.enter()
+    val bob = new Client("bob")
+    bob.enter()
+    val cat = new Client("cat")
+    cat.enter()
+    val gi = ann.world
+    assertTrue("told by range", gi.toldByRange)
+    val tundra = gi.world.regions.find(_.name == "The Tundra").get
+    val far = gi.world.spawnPoints.find(s => tundra.contains(s.getX, s.getY)).get
+    gi.moveByServer(cat.player, far)
+    bring(bob, ann)
+    Seq(ann, bob, cat).foreach(_.heard())
+
+    // A step is told as a step, naming its walker by the short number the world has for them
+    def stepsOf(ps: Seq[Packet], who: Client) = ps.collect { case s: PlayerStepPacket if s.getAlias == gi.nearby.aliasOf(who.id) => s }
+    def openBeside(c: Client): Position = {
+      val at = c.player.getPosition
+      (for (dx <- -1 to 1; dy <- -1 to 1 if dx != 0 || dy != 0) yield new Position(at.getX + dx, at.getY + dy))
+        .find(p => gi.world.isWalkable(p) && gi.world.cornersOpen(at.getX, at.getY, p.getX - at.getX, p.getY - at.getY)).get
+    }
+    val annTo = openBeside(ann)
+    ann.step(annTo.getX, annTo.getY)
+    assertEquals("the step was taken", annTo, ann.player.getPosition)
+    val toBob = stepsOf(bob.heard(), ann)
+    assertEquals("Bob hears Ann's step", 1, toBob.size)
+    assertEquals(annTo, toBob.head.getPosition)
+    assertTrue("Cat nothing of it", cat.heard().isEmpty)
+
+    val catTo = openBeside(cat)
+    cat.step(catTo.getX, catTo.getY)
+    assertEquals(catTo, cat.player.getPosition)
+    assertTrue("nor the hub of Cat's", (ann.heard() ++ bob.heard()).isEmpty)
   }
 
   @Test def aSeatIsHeldOnlyByThoseInTheWorld(): Unit = {

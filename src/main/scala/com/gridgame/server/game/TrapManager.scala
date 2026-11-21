@@ -53,7 +53,9 @@ class TrapManager(registry: ClientRegistry, isTeammate: (UUID, UUID) => Boolean 
       obs.record(traps.size().toLong, io.opentelemetry.api.common.Attributes.empty())
     }
 
-  private def cellKey(x: Int, y: Int): Long = (x.toLong << 32) | (y.toLong & 0xFFFFFFFFL)
+  // (Not x in one half and y in the other: a Long hashes to its halves xor'd, the same for a whole
+  // diagonal of cells)
+  private def cellKey(x: Int, y: Int): Long = x * 46349L + y
 
   /**
    * Put a trap of `trapType` on (x, y). Null if the type is unknown or a trap is already there;

@@ -70,6 +70,13 @@ object E2EServer {
     case _ =>
   }
   def isRunning(gi: GameInstance): Boolean = gi.running
+
+  /** Put a player down somewhere else, as a star or a respawn does: a server move, told. */
+  def putDown(gi: GameInstance, id: UUID, at: com.gridgame.common.model.Position): Unit = {
+    val p = gi.registry.get(id)
+    gi.moveByServer(p, at)
+    gi.broadcastToInstance(gi.stateUpdate(p))
+  }
   /** What the match has waiting for the player's datagram at its tick's end (UdpBatches). */
   def waiting(gi: GameInstance, id: UUID): Seq[Array[Byte]] = gi.datagrams.waiting(id)
   /** Has the match nothing waiting for anyone's datagram? */

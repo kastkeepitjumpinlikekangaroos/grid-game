@@ -152,6 +152,35 @@ class TickDatagramsTest {
     } finally tokens.keys.foreach(id => server.sessions.sessionTokens.remove(id))
   }
 
+  @Test def withTooMuchWaitingOnTheSocketDatagramsAreDroppedNotKept(): Unit = {
+    // A server saying more than its UDP thread sends: past Outbox.UdpBacklogBytes waiting on the
+    // socket, what is said next is dropped and counted, where it used to be kept until the server
+    // ran out of memory. Here the socket is never flushed, so everything written waits on it
+    val a = m.join(CharacterId.Soldier, 10, 10)
+    m.clearSent()
+    val payload = m.instance.stateUpdate(a).serialize()
+    val batch = Array.fill(18)(payload)
+    val before = server.outbox.datagramsDropped
+    var written = 0
+    while (server.outbox.datagramsDropped == before && written < 100000) {
+      server.outbox.sendBatch(a, batch, batch.length)
+      written += 1
+    }
+    val size = com.gridgame.common.protocol.PacketBatch.sizeOf(18)
+    // (About the mark's worth: the socket counts something for each datagram beside its bytes)
+    val mark = com.gridgame.server.net.Outbox.UdpBacklogBytes.toLong
+    assertTrue(s"$written datagrams of $size bytes were taken first", written.toLong * size > mark * 8 / 10 && written.toLong * size < mark * 12 / 10)
+    server.outbox.sendBatch(a, batch, batch.length)
+    assertEquals("each one after, dropped and counted", before + 2, server.outbox.datagramsDropped)
+    // Sent on, the socket takes datagrams again
+    server.outbox.flushUdp()
+    m.datagramsSent(a)
+    server.outbox.sendBatch(a, batch, batch.length)
+    server.outbox.flushUdp()
+    assertEquals(before + 2, server.outbox.datagramsDropped)
+    assertEquals(1, m.datagramsSent(a).size)
+  }
+
   @Test def aMatchThatHasStoppedSendsNothingMore(): Unit = {
     val mover = m.join(CharacterId.Gladiator, 10, 10)
     val watcher = m.join(CharacterId.Wizard, 30, 30)

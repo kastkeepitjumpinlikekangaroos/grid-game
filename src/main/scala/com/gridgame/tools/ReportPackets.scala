@@ -156,7 +156,8 @@ object ReportPackets {
 
   def gameEvent(e: Byte): String = named(e, GameEvent.KILL.toInt -> "KILL", GameEvent.TIME_SYNC.toInt -> "TIME_SYNC",
     GameEvent.GAME_OVER.toInt -> "GAME_OVER", GameEvent.SCORE_ENTRY.toInt -> "SCORE_ENTRY", GameEvent.SCORE_END.toInt -> "SCORE_END",
-    GameEvent.RESPAWN.toInt -> "RESPAWN", GameEvent.MATCH_OPENING.toInt -> "MATCH_OPENING", GameEvent.MATCH_INFO.toInt -> "MATCH_INFO")
+    GameEvent.RESPAWN.toInt -> "RESPAWN", GameEvent.MATCH_OPENING.toInt -> "MATCH_OPENING", GameEvent.MATCH_INFO.toInt -> "MATCH_INFO",
+    GameEvent.SIGHT.toInt -> "SIGHT", GameEvent.OUT_OF_SIGHT.toInt -> "OUT_OF_SIGHT")
 
   def authAction(a: Byte): String = named(a, AuthAction.LOGIN.toInt -> "LOGIN", AuthAction.SIGNUP.toInt -> "SIGNUP",
     AuthAction.REFRESH.toInt -> "REFRESH", AuthAction.LOGOUT.toInt -> "LOGOUT", AuthAction.UPLOAD.toInt -> "UPLOAD")
@@ -253,6 +254,9 @@ object ReportPackets {
 
     case _: PlayerLeavePacket => ("", "", "", "left")
 
+    // A world told by range's step: who it is about is the world's short number for them
+    case s: PlayerStepPacket => ("", s.getPosition.getX.toString, s.getPosition.getY.toString, s"step of alias ${s.getAlias}")
+
     case w: WorldInfoPacket => ("", "", "", s"world ${Clean.line(w.getWorldFile)}")
 
     case _: HeartbeatPacket => ("", "", "", "")
@@ -292,6 +296,8 @@ object ReportPackets {
             .collect { case (bit, n) if (g.getOpeningRules & bit) != 0 => n }
           s"${g.getOpeningMs}ms of the opening left (${if (rules.isEmpty) "nothing held" else rules.mkString(", ")})"
         case GameEvent.MATCH_INFO => s"match ${Option(g.getTargetId).map(_.toString).getOrElse("-")} (game ${g.getGameId})"
+        case GameEvent.SIGHT => s"the server has us in sight cell (${g.getSpawnX},${g.getSpawnY})"
+        case GameEvent.OUT_OF_SIGHT => s"$subject is out of our sight"
         case e => s"event $e: game ${g.getGameId} ${g.getRemainingSeconds}s ${g.getKills}/${g.getDeaths} ${names(g.getTargetId)}"
       }
       (gameEvent(g.getEventType), "", "", detail)

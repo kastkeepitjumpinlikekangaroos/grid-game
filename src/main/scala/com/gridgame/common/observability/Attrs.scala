@@ -47,16 +47,18 @@ object Attrs {
   // ---------- Pre-built attribute sets ----------
 
   /** Attributes(type=<packetType>, transport=tcp|udp) per packet type. */
-  private val packetAttrCache = new ConcurrentHashMap[(Byte, Boolean), Attributes]()
+  // By the type's id: asked for every packet sent, so no key is made and nothing hashed to answer
+  private val packetAttrCache = new java.util.concurrent.atomic.AtomicReferenceArray[Attributes](256)
 
   /** Returns cached Attributes with packet type + transport label. */
   def packet(pt: PacketType): Attributes = {
-    packetAttrCache.computeIfAbsent((pt.id, pt.tcp), _ =>
-      Attributes.of(
-        Type, pt.toString,
-        Transport, if (pt.tcp) "tcp" else "udp"
-      )
-    )
+    val i = pt.id & 0xFF
+    var attrs = packetAttrCache.get(i)
+    if (attrs == null) {
+      attrs = Attributes.of(Type, pt.toString, Transport, if (pt.tcp) "tcp" else "udp")
+      packetAttrCache.set(i, attrs)
+    }
+    attrs
   }
 
   // Special "unknown" sentinel for cases where the type byte didn't deserialize
@@ -71,6 +73,8 @@ object Attrs {
   val ReasonUdpSpoof: Attributes = reason("udp_spoof")
   val ReasonExpired: Attributes = reason("expired")
   val ReasonMalformed: Attributes = reason("malformed")
+  /** Datagrams not sent because the UDP socket had too much waiting to go already (Outbox). */
+  val ReasonUdpBacklog: Attributes = reason("udp_backlog")
   val ReasonNoToken: Attributes = reason("no_token")
   val ReasonUnauthenticated: Attributes = reason("unauthenticated")
   val ReasonTooShort: Attributes = reason("too_short")

@@ -12,6 +12,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ],
 ) for (name, src, data) in [
     ("position_test", "PositionTest.scala", []),
+    # The sight cells a world told by range is cut into: which a point is in, which a player is told of
+    ("sight_test", "SightTest.scala", []),
     ("match_results_test", "MatchResultsTest.scala", []),
     ("team_divider_test", "TeamDividerTest.scala", []),
     ("team_assignment_test", "TeamAssignmentTest.scala", []),

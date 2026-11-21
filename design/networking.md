@@ -109,14 +109,23 @@ send is unchanged.
 - **Who is kept what.** Nothing is kept for anyone without a UDP address (a bot, a client not yet
   heard from); what was kept for a player who leaves is dropped at the next tick, not sent; a match
   that stops sends nothing more.
-- **Not decided here: who hears what.** Every player of a match is still told everything that happens
-  in it, every tick. The kept packets are where an MMO world's nearby-only updates, and a more compact
-  entry a player, would be decided (plans/mmo-findings.md).
+- **Who hears what.** Every player of a match is told everything that happens in it, every tick.
+  The MMO's world is not: each of its players is told only what happens in sight of them, all of
+  it — TCP's packets too — handed out as the tick ends, with a plain step in eleven bytes of the
+  datagram for an update's 64 and a shot's position every third tick (design/mmo.md, *Told only
+  what is near*: `Nearby`, which takes `UdpBatches`' place there).
+- **With too much waiting on the socket, a datagram is dropped, not kept** (`Outbox`:
+  `UdpBacklogBytes`, 32MB, about a second of the most one thread sends; counted as
+  `gridgame.packets.dropped`, reason `udp_backlog`). One thread sends a process's datagrams, and a
+  server saying more than it gets through used to keep the rest: the backlog grew with every tick
+  until the server had no memory left, every update on the way out seconds old by then. Dropped,
+  it is a lossy network, which everything sent by datagram already allows for.
 
 `PacketBatchTest` (common/protocol) pins the format: whole or refused, in order, any bytes opened or
 refused and never thrown on. `TickDatagramsTest` (server) pins the sending: nothing by UDP before the
 tick's end, one datagram a player with everything since the last in order, as few as carry a busy
-tick, each signed with its player's own token, nothing for a leaver, a bot or a stopped match.
+tick, each signed with its player's own token, nothing for a leaver, a bot or a stopped match, and
+datagrams dropped and counted once the socket's backlog is full.
 `ClientNetworkTest` holds the client's door: a datagram taken whole or not at all, a lone packet not
 at all, a bad packet in a good datagram costing only itself. The end-to-end suites play every match
 through it (src/test/CLAUDE.md, *End to end*).

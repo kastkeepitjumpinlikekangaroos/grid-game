@@ -44,11 +44,17 @@ trait OtherPlayers { this: GameClient =>
     }
   }
 
-  /** A player of the current match, including one who has since left it. */
+  /** A player of the current match, including one who has since left it, and in a world told by
+    * range one we have met who is out of our sight (InSight). */
   def findPlayer(playerId: UUID): Player = {
     val p = players.get(playerId)
-    if (p != null) p else departedPlayers.get(playerId)
+    if (p != null) return p
+    val gone = departedPlayers.get(playerId)
+    if (gone != null) gone else metOutOfSight(playerId)
   }
+
+  /** They are in the match, whatever we last heard: their updates count again. */
+  private[game] def forgetDeparted(playerId: UUID): Unit = departedPlayers.remove(playerId)
 
   def playerLeftMatch(playerId: UUID): Boolean =
     !players.containsKey(playerId) && departedPlayers.containsKey(playerId)
@@ -59,14 +65,21 @@ trait OtherPlayers { this: GameClient =>
   private[game] def characterIdOf(shooterId: UUID): Byte = {
     if (shooterId == null) return -1
     if (shooterId.equals(localPlayerId)) return selectedCharacterId
-    val p = players.get(shooterId)
+    val p = inTheMatch(shooterId)
     if (p != null) p.getCharacterId else -1
   }
 
   /** A player's team as this client knows it: 0 is nobody's, and nobody is a teammate of theirs. */
   private[game] def teamOf(id: UUID): Byte =
     if (id.equals(localPlayerId)) localTeamId
-    else { val p = players.get(id); if (p != null) p.getTeamId else 0 }
+    else { val p = inTheMatch(id); if (p != null) p.getTeamId else 0 }
+
+  /** Someone in the match now: in `players`, or in a world told by range out of our sight. Not
+    * one who has left it. */
+  private def inTheMatch(id: UUID): Player = {
+    val p = players.get(id)
+    if (p != null) p else metOutOfSight(id)
+  }
 
   private[game] def handlePlayerJoin(packet: PlayerJoinPacket): Unit = {
     val player = new Player(
@@ -101,6 +114,8 @@ trait OtherPlayers { this: GameClient =>
     if (player == null && departedPlayers.containsKey(playerId)) return
     if (!newWordOn(playerId, packet.getSequenceNumber)) return
 
+    // Someone we have met coming back into our sight, in a world told by range (InSight)
+    if (player == null) player = backInSight(packet)
     if (player == null) {
       // The first we hear of them: as they are now, so nothing below takes it for a move, a
       // knockback or a death, and the rest of it is read as any update is
@@ -111,10 +126,7 @@ trait OtherPlayers { this: GameClient =>
     }
 
     val wasAlive = !player.isDead
-    val oldPos = player.getPosition
     val newPos = packet.getPosition
-    val dx = newPos.getX - oldPos.getX
-    val dy = newPos.getY - oldPos.getY
 
     // Knocked back since the last word on them: the renderer slides them to where the server
     // put them (RemoteMotion, by this count), so it is neither a teleport nor a turn to walk
@@ -122,24 +134,9 @@ trait OtherPlayers { this: GameClient =>
     val knockedBack = packet.getKnockbacks > player.getKnockbacks
     if (knockedBack) player.setKnockbacks(packet.getKnockbacks)
 
-    // Detect teleport: large position jump (Manhattan distance > 3).
-    // Skip if the player was dead — a respawn also resets position to an
-    // unrelated point on the map and would otherwise be misread as a cast.
-    if (wasAlive && !knockedBack && Math.abs(dx) + Math.abs(dy) > 3) {
-      teleportAnimations.put(playerId, Array(
-        System.currentTimeMillis(),
-        oldPos.getX.toLong, oldPos.getY.toLong,
-        newPos.getX.toLong, newPos.getY.toLong,
-        packet.getColorRGB.toLong
-      ))
-      // ...and heard, where they came out: their own blink if they have one
-      heardCast(player, AbilitySounds.TELEPORT, newPos.getX.toFloat, newPos.getY.toFloat)
-    }
-
-    if (!knockedBack && (dx != 0 || dy != 0)) {
-      player.setDirection(Direction.fromMovement(dx, dy))
-    }
-    player.setPosition(newPos)
+    // In a world told by range, the short number its steps will name them by (InSight.heardStep)
+    if (toldByRange) heardAlias(packet.getAlias, playerId)
+    heardAt(player, newPos, wasAlive, knockedBack, packet.getColorRGB)
     player.setColorRGB(packet.getColorRGB)
     player.setHealth(packet.getHealth)
     player.setChargeLevel(packet.getChargeLevel)
@@ -226,8 +223,39 @@ trait OtherPlayers { this: GameClient =>
       player.clearPoison()
     }
     heardBarrierOf(player, packet, now)
+    // Heard of: whoever nothing is heard of goes out of sight, in a world told by range (InSight)
+    player.updateHeartbeat()
 
     if (wasAlive && player.isDead) recordDeath(player)
+  }
+
+  /**
+   * The server has `player` at `newPos` now: a jump no step makes is a blink, drawn and heard as
+   * one, and a step turns them the way they went.
+   */
+  private[game] def heardAt(player: Player, newPos: Position, wasAlive: Boolean, knockedBack: Boolean, colorRGB: Int): Unit = {
+    val oldPos = player.getPosition
+    val dx = newPos.getX - oldPos.getX
+    val dy = newPos.getY - oldPos.getY
+
+    // Detect teleport: large position jump (Manhattan distance > 3).
+    // Skip if the player was dead — a respawn also resets position to an
+    // unrelated point on the map and would otherwise be misread as a cast.
+    if (wasAlive && !knockedBack && Math.abs(dx) + Math.abs(dy) > 3) {
+      teleportAnimations.put(player.getId, Array(
+        System.currentTimeMillis(),
+        oldPos.getX.toLong, oldPos.getY.toLong,
+        newPos.getX.toLong, newPos.getY.toLong,
+        colorRGB.toLong
+      ))
+      // ...and heard, where they came out: their own blink if they have one
+      heardCast(player, AbilitySounds.TELEPORT, newPos.getX.toFloat, newPos.getY.toFloat)
+    }
+
+    if (!knockedBack && (dx != 0 || dy != 0)) {
+      player.setDirection(Direction.fromMovement(dx, dy))
+    }
+    player.setPosition(newPos)
   }
 
   /** What the renderer shows of `player` dying, where they are. */
@@ -287,20 +315,25 @@ trait OtherPlayers { this: GameClient =>
       if (player != null) {
         player.setPosition(new Position(spawnX, spawnY))
         player.setHealth(player.getMaxHealth)
-        player.setShieldUntil(0)
-        player.setGemBoostUntil(0)
-        player.setFrozenUntil(0)
-        player.setStunnedUntil(0)
-        player.setAirborne(0, 0)
-        player.setPhasedUntil(0)
-        player.setRootedUntil(0)
-        player.setSpeedBoostUntil(0)
-        player.clearSlow()
-        player.clearBurn()
-        player.clearPoison()
-        player.dropBarrier()
+        nothingOn(player)
       }
     }
+  }
+
+  /** Nothing is on `player`: no effect, no shield or gem, no barrier. */
+  private[game] def nothingOn(player: Player): Unit = {
+    player.setShieldUntil(0)
+    player.setGemBoostUntil(0)
+    player.setFrozenUntil(0)
+    player.setStunnedUntil(0)
+    player.setAirborne(0, 0)
+    player.setPhasedUntil(0)
+    player.setRootedUntil(0)
+    player.setSpeedBoostUntil(0)
+    player.clearSlow()
+    player.clearBurn()
+    player.clearPoison()
+    player.dropBarrier()
   }
 
   private[game] def handlePlayerLeave(packet: PlayerLeavePacket): Unit = {

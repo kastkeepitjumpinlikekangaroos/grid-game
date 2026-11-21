@@ -143,12 +143,15 @@ object ServerTestKit {
  * tick's end sending whatever is still waiting, so a test of what players are told needn't tick
  * for it. [[datagramsSent]] is what went out by UDP, datagram by datagram, without that.
  *
+ * `byRange` makes it a world told by range (design/mmo.md, *Told only what is near*): everything it
+ * says, by either transport, waits for the tick's end, which [[udpSent]] runs.
+ *
  * The match is under way: its opening — a wall down the middle of the map in Teams, holstered
  * abilities in a free-for-all ([[com.gridgame.common.model.MatchOpening]]) — is over unless the
  * test asks for it with `opening = true`.
  */
 class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: Byte = 0,
-                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5) {
+                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5, byRange: Boolean = false) {
   import ServerTestKit._
 
   val server: GameServer = ServerTestKit.server
@@ -160,6 +163,8 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     gi.world = world
     gi.gameMode = gameMode
     gi.isPractice = practice
+    // A world told by range, as the MMO's is: each player hears only what is near them (Nearby)
+    if (byRange) gi.tellOnlyWhoIsNear()
     gi.begin()
     if (!opening) gi.skipOpening()
     gi
@@ -233,14 +238,19 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
 
   /** Forget everything sent so far, and everything waiting to be. */
   def clearSent(): Unit = {
-    tcp.keys.foreach(id => instance.registry.get(id) match { case null => case p => tcpSent(p) })
+    // The tick's end first: a world told by range sends by TCP then as well
     instance.sendDatagrams()
+    tcp.keys.foreach(id => instance.registry.get(id) match { case null => case p => tcpSent(p) })
     drainUdp()
     udpInbox.values.foreach(_.clear())
   }
 
-  /** Everything the player was sent, over either transport, since the last call. */
-  def sent(p: Player): Seq[Packet] = tcpSent(p) ++ udpSent(p)
+  /** Everything the player was sent, over either transport, since the last call, with what was
+    * waiting for the tick's end sent now. */
+  def sent(p: Player): Seq[Packet] = {
+    instance.sendDatagrams()
+    tcpSent(p) ++ udpSent(p)
+  }
 
   def updatesAbout(packets: Seq[Packet], who: Player): Seq[PlayerUpdatePacket] =
     packets.collect { case u: PlayerUpdatePacket if u.getPlayerId == who.getId => u }
