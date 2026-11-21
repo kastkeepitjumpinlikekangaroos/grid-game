@@ -36,6 +36,29 @@ class WorldLoaderTest {
   private def layer(kind: String, tile: Tile, rest: String = ""): String =
     s"""{"type": "$kind", "tile": "${tile.name}"${if (rest.isEmpty) "" else ", " + rest}}"""
 
+  @Test def aWorldMadeOfRegionsKnowsWhichOneACellIsIn(): Unit = {
+    val w = world(100, 100)(""", "background": "desert", "regions": [
+      {"name": "Hub", "background": "sky", "x": 30, "y": 30, "radius": 10, "hub": true},
+      {"name": "Night", "background": "night", "x": 70, "y": 70, "radius": 15}]""")
+    assertEquals(Seq("Hub", "Night"), w.regions.map(_.name))
+    assertEquals("Hub", w.hub.name)
+    assertEquals("on its edge", "Hub", w.regionAt(30, 39.5).name)
+    assertNull("just past it", w.regionAt(30, 40.5))
+    assertNull("between them, the wilds", w.regionAt(50, 50))
+    assertEquals("a region's own background in it", "night", w.backgroundAt(70.3, 62.2))
+    assertEquals("the world's outside them", "desert", w.backgroundAt(50, 50))
+    // in the wilds, the one whose edge is nearest: Night's is 7.4 cells from (60, 50), Hub's 26
+    assertEquals("Night", w.nearestRegion(60, 50).name)
+    assertEquals("Hub", w.nearestRegion(40, 40).name)
+    assertEquals("in one, that one", "Hub", w.nearestRegion(31, 31).name)
+    val plain = world(6, 4)()
+    assertEquals("a lobby's map has none", Nil, plain.regions)
+    assertNull(plain.hub)
+    assertNull(plain.regionAt(3, 2))
+    assertNull(plain.nearestRegion(3, 2))
+    assertEquals("sky", plain.backgroundAt(3, 2))
+  }
+
   @Test def aWorldWithNoLayersIsGrass(): Unit = {
     val w = world(6, 4)()
     assertEquals((6, 4), (w.width, w.height))

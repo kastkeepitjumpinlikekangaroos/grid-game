@@ -30,8 +30,10 @@ class DiagnosticsTest {
   private def gameStarting: Array[Byte] =
     new LobbyActionPacket(1, me, Packet.getCurrentTimestamp, LobbyAction.GAME_STARTING, 7.toShort, 0.toByte, 5.toByte,
       2.toByte, 8.toByte, 0.toByte, "Lobby", 0.toByte, 0.toByte, 2.toByte).serialize()
+  // A timestamp of its own, not the clock's: the one recorded and the one compared with it are made
+  // apart, and a millisecond turning between them failed the test now and then
   private def update(n: Int): Array[Byte] =
-    new PlayerUpdatePacket(n, me, Packet.getCurrentTimestamp, new Position(n, 1), 0, 100, 0, 0, 0.toByte, 0.toByte, 0).serialize()
+    new PlayerUpdatePacket(n, me, 1000 + n, new Position(n, 1), 0, 100, 0, 0, 0.toByte, 0.toByte, 0).serialize()
 
   private def records(r: MatchRecord): Vector[Recording.Record] =
     r.segments.toVector.flatMap { s =>

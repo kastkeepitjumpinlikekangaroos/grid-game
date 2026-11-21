@@ -629,9 +629,10 @@ trait Attacks { this: GameClient =>
 
   /** The match has begun (or a new one has): R's first minute runs from now, so nobody has it before
     * the fighting has gone on a while. Practice, where a player goes to try a character out, has it
-    * ready from the start, as the server does (GameInstance.firstResetFrom). */
+    * ready from the start, as the server does (GameInstance.firstResetFrom), and so has the MMO's
+    * world, which began long before we arrived in it. */
   private[client] def startResetCooldown(): Unit = {
-    lastCooldownReset.set(if (isPracticeMode) NOT_HELD else clockMark())
+    lastCooldownReset.set(if (isPracticeMode || isMmoMode) NOT_HELD else clockMark())
     resetAsked.set(false)
     qBeforeReset.set(NOT_HELD)
     eBeforeReset.set(NOT_HELD)

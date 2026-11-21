@@ -151,7 +151,8 @@ object Attrs {
     case 7 => "joined" case 8 => "player_joined" case 9 => "player_left"
     case 10 => "game_starting" case 11 => "lobby_closed" case 12 => "config_update"
     case 13 => "character_select" case 14 => "add_bot" case 15 => "remove_bot"
-    case 16 => "practice_start" case _ => s"unknown_$b"
+    case 16 => "practice_start" case 17 => "action_failed" case 18 => "member"
+    case 19 => "mmo_join" case _ => s"unknown_$b"
   }
 
   // ---------- Modes ----------
@@ -165,6 +166,7 @@ object Attrs {
   }
 
   val MatchCasual: Attributes = Attributes.of(MatchType, "casual")
+  val MatchMmo: Attributes = Attributes.of(MatchType, "mmo")
   val MatchRanked: Attributes = Attributes.of(MatchType, "ranked")
   val MatchPractice: Attributes = Attributes.of(MatchType, "practice")
   def matchTypeOf(byte: Byte): Attributes = byte match {

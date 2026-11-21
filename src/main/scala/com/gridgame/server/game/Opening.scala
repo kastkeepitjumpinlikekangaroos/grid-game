@@ -33,10 +33,11 @@ trait Opening { this: GameInstance =>
    * other, a free-for-all with everyone's abilities holstered. The wall hangs off the world, so every
    * walkability check in the game refuses its cells while it stands. Practice is for trying a
    * character out against passive bots, so it opens with nothing held back: holding its fire for
-   * thirty seconds is the one thing an opening must not do there.
+   * thirty seconds is the one thing an opening must not do there. Nor has a world that doesn't end
+   * (the MMO's) any: it began long before most of its players arrive.
    */
   private[game] def beginOpening(): Unit = {
-    openingRules = if (isPractice) 0.toByte else MatchOpening.rulesFor(gameMode)
+    openingRules = if (isPractice || persistent) 0.toByte else MatchOpening.rulesFor(gameMode)
     openingEndsAt = if (openingRules == 0) 0L else GameClock.now() + Constants.MATCH_OPENING_MS
     openingAnnounced = false
     openingEndAnnounced = false

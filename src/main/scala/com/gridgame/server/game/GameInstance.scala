@@ -8,6 +8,7 @@ import com.gridgame.common.observability.Metrics
 import com.gridgame.common.protocol._
 import com.gridgame.common.world.WorldLoader
 import com.gridgame.server.net.Outbox
+import com.gridgame.server.net.UdpBatches
 
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
  *  - TrapEffects        traps going off
  *  - Vitals             burns, poisons and regeneration
  *  - Lives              deaths scored, and respawns
+ *  - Arrivals           players arriving in a world that doesn't end (the MMO's), and where its lives start
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -35,9 +37,13 @@ import java.util.concurrent.TimeUnit
  */
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
-    extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives {
+    extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
+    with Arrivals {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
+
+  /** What each player is to be sent by datagram at the end of the tick (Broadcasts). */
+  private[server] val datagrams = new UdpBatches(host.outbox)
 
   /** What the server saw and decided in the match, for a problem report about it (MatchJournal).
     * Before `handler`, which hands it to its validator. */
@@ -72,6 +78,12 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   }
 
   @volatile var isPractice: Boolean = false
+  /**
+   * A world that doesn't end, the MMO's (design/mmo.md): no opening, no deadline and no clock, R
+   * ready from the first moment as in practice, players arriving in it while it runs (Arrivals) and
+   * each life starting near where the last one ended. Set before it begins.
+   */
+  @volatile var persistent: Boolean = false
   /** The bots playing in this match, if any: they stop with it. */
   var botController: MatchBots = _
   // A thread for each of the match's clocks (clocked), one for its respawns and one for its end
@@ -96,7 +108,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   /** What everyone's first R waits its minute from (CooldownResetRequests, the bots): the match's
     * start, so nobody has it before the fighting has gone on a while; but practice, where a player
     * goes to try a character out, has it from the first moment. */
-  private[server] def firstResetFrom: Long = if (isPractice) 0L else startedAtMs
+  private[server] def firstResetFrom: Long = if (isPractice || persistent) 0L else startedAtMs
   /** How long the match lasts: its minutes, unless a test wants a shorter one. */
   private[server] var durationMs: Long = durationMinutes * 60000L
   @volatile private[game] var running = false
@@ -135,7 +147,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     val map = if (worldFile.nonEmpty) new java.io.File(worldFile).getName else "no map file"
     val size = if (world != null) s" (${world.width}x${world.height})" else ""
     val mode = if (gameMode == 1) "Teams" else "free-for-all"
-    journal.note(s"match $matchId began on $map$size: $mode, $durationMinutes min${if (isPractice) ", practice" else ""}, $describeOpening")
+    val length = if (persistent) "a world that doesn't end" else s"$durationMinutes min"
+    journal.note(s"match $matchId began on $map$size: $mode, $length${if (isPractice) ", practice" else ""}, $describeOpening")
     registry.forEachPlayer { p =>
       val pos = p.getPosition
       val team = if (p.getTeamId != 0) s", team ${p.getTeamId}" else ""
@@ -198,19 +211,21 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // Shared executor for respawn scheduling
     respawnExecutor = Executors.newSingleThreadScheduledExecutor()
 
-    // The end, on the clock that only runs forward
-    endExecutor = Executors.newSingleThreadScheduledExecutor()
-    endExecutor.schedule(
-      safeRunnable("endMatch")(endMatch()),
-      endsAtNanos - GameClock.nanos(),
-      TimeUnit.NANOSECONDS
-    )
+    // The end, on the clock that only runs forward: none for a world that doesn't end
+    if (!persistent) {
+      endExecutor = Executors.newSingleThreadScheduledExecutor()
+      endExecutor.schedule(
+        safeRunnable("endMatch")(endMatch()),
+        endsAtNanos - GameClock.nanos(),
+        TimeUnit.NANOSECONDS
+      )
+    }
 
     Metrics.matchesStarted.add(1L, io.opentelemetry.api.common.Attributes.builder()
       .putAll(Attrs.modeOf(gameMode))
-      .putAll(if (isPractice) Attrs.MatchPractice else Attrs.MatchCasual)
+      .putAll(if (isPractice) Attrs.MatchPractice else if (persistent) Attrs.MatchMmo else Attrs.MatchCasual)
       .build())
-    println(s"GameInstance[$gameId]: Started ($durationMinutes min), match $matchId")
+    println(s"GameInstance[$gameId]: Started (${if (persistent) "a world that doesn't end" else s"$durationMinutes min"}), match $matchId")
   }
 
   def stop(): Unit = {
@@ -229,19 +244,22 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     modifiedTiles.clear()
     tileChangedAt.clear()
     teamAssignments.clear()
+    datagrams.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")
   }
 
-  /** Rounded up: a countdown shows the second that is running out, and reads 0 once the time is up. */
+  /** Rounded up: a countdown shows the second that is running out, and reads 0 once the time is up.
+    * A world that doesn't end has no countdown: 0. */
   def getRemainingSeconds: Int = {
+    if (persistent) return 0
     val left = endsAtNanos - GameClock.nanos()
     if (left <= 0L) 0 else ((left + 999999999L) / 1000000000L).toInt
   }
 
   def getElapsedSeconds: Int = ((GameClock.nanos() - startNanos) / 1000000000L).toInt
 
-  def isTimeUp: Boolean = GameClock.nanos() - endsAtNanos >= 0L
+  def isTimeUp: Boolean = !persistent && GameClock.nanos() - endsAtNanos >= 0L
 
   def isRunning: Boolean = running
 
@@ -271,8 +289,10 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // catches everyone standing on one, bots and players the server itself moved included.
     applyTrapEvents(trapManager.tick(GameClock.now()))
     pickUpItemsInReach()
-    // Flush all buffered writes at end of tick
-    flushAllInstancePlayers()
+    // The tick's end: what it wrote by TCP flushed, and every player sent their datagram — what
+    // this tick said by UDP, and everything else said that way since the last
+    flushTcp()
+    sendDatagrams()
     val took = System.nanoTime() - tickStart
     Metrics.tickDuration.record(took / 1e6, projectileTickAttrs)
     val origin = tickOriginNanos
@@ -319,7 +339,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
       }
       i += 1
     }
-    if (spawned) flushAllInstancePlayers()
+    if (spawned) flushTcp()
   }
 
   /**
@@ -340,9 +360,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     0.toShort, 0.toShort, null, 0.toByte, 0.toShort, 0.toShort
   )
 
-  /** Tell everyone the time left, while there is any. */
+  /** Tell everyone the time left, while there is any (a world that doesn't end has no clock to tell). */
   private[server] def syncTimer(): Unit = {
-    if (!running || isTimeUp) return
+    if (!running || isTimeUp || persistent) return
     val tickStart = System.nanoTime()
     broadcastToInstance(timeSyncPacket())
     Metrics.tickDuration.record((System.nanoTime() - tickStart) / 1e6, timerTickAttrs)

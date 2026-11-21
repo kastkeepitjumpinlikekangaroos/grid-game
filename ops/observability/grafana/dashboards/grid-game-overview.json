@@ -147,9 +147,28 @@
     },
 
     {
+      "type": "timeseries",
+      "title": "UDP datagrams sent / sec",
+      "description": "Every datagram the server sends is a batch: one player's packets of one tick of their match (PacketBatch; design/networking.md, One datagram a tick).",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 31},
+      "id": 14,
+      "targets": [{"expr": "sum(rate(gridgame_datagrams_sent_total[5m]))", "legendFormat": "datagrams"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Packets per UDP datagram",
+      "description": "How many packets a tick's datagram carries on average (18 at most): the packets sent by UDP over the datagrams. What each datagram costs (a signature, a system call, 28 bytes of headers) is shared by this many.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 31},
+      "id": 15,
+      "targets": [{"expr": "sum(rate(gridgame_packets_sent_total{transport=\"udp\"}[5m])) / sum(rate(gridgame_datagrams_sent_total[5m]))", "legendFormat": "packets / datagram"}]
+    },
+
+    {
       "type": "row",
       "title": "Latency & performance",
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 31},
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 39},
       "collapsed": false,
       "id": 102,
       "panels": []
@@ -159,7 +178,7 @@
       "title": "Packet process p50 / p95 / p99 (ms)",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "fieldConfig": {"defaults": {"unit": "ms"}},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 40},
       "id": 20,
       "targets": [
         {"expr": "histogram_quantile(0.50, sum by (le) (rate(gridgame_packet_process_duration_milliseconds_bucket[5m])))", "legendFormat": "p50"},
@@ -172,7 +191,7 @@
       "title": "Tick durations p99 (ms) by phase",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "fieldConfig": {"defaults": {"unit": "ms"}},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 40},
       "id": 21,
       "targets": [
         {"expr": "histogram_quantile(0.99, sum by (phase, le) (rate(gridgame_tick_duration_milliseconds_bucket[5m])))", "legendFormat": "{{phase}} p99"}
@@ -183,7 +202,7 @@
       "title": "DB query duration p99 (ms) by op",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "fieldConfig": {"defaults": {"unit": "ms"}},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 40},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 48},
       "id": 22,
       "targets": [
         {"expr": "histogram_quantile(0.99, sum by (op, le) (rate(gridgame_db_duration_milliseconds_bucket[5m])))", "legendFormat": "{{op}}"}
@@ -194,7 +213,7 @@
       "title": "Auth duration p50 / p95",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "fieldConfig": {"defaults": {"unit": "ms"}},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 40},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 48},
       "id": 23,
       "targets": [
         {"expr": "histogram_quantile(0.50, sum by (action, le) (rate(gridgame_auth_duration_milliseconds_bucket[5m])))", "legendFormat": "{{action}} p50"},
@@ -205,7 +224,7 @@
     {
       "type": "row",
       "title": "Security / anti-cheat",
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 48},
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 56},
       "collapsed": false,
       "id": 103,
       "panels": []
@@ -214,7 +233,7 @@
       "type": "timeseries",
       "title": "Rate limit triggers / sec",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 49},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 57},
       "id": 30,
       "targets": [{"expr": "sum by (kind) (rate(gridgame_rate_limit_triggered_total[5m]))", "legendFormat": "{{kind}}"}]
     },
@@ -222,7 +241,7 @@
       "type": "timeseries",
       "title": "Server-side validation rejections / sec",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 49},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 57},
       "id": 31,
       "targets": [{"expr": "sum by (kind) (rate(gridgame_validation_failed_total[5m]))", "legendFormat": "{{kind}}"}]
     },
@@ -230,7 +249,7 @@
       "type": "timeseries",
       "title": "HMAC failures / sec",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 57},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 65},
       "id": 32,
       "targets": [{"expr": "sum by (transport) (rate(gridgame_hmac_failures_total[5m]))", "legendFormat": "{{transport}}"}]
     },
@@ -238,7 +257,7 @@
       "type": "timeseries",
       "title": "Replay rejections / sec",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 57},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 65},
       "id": 33,
       "targets": [{"expr": "sum by (transport) (rate(gridgame_replay_rejected_total[5m]))", "legendFormat": "{{transport}}"}]
     },
@@ -246,7 +265,7 @@
     {
       "type": "row",
       "title": "Auth & sessions",
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 65},
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 73},
       "collapsed": false,
       "id": 104,
       "panels": []
@@ -255,7 +274,7 @@
       "type": "timeseries",
       "title": "Auth attempts / sec (action × outcome)",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 66},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 74},
       "id": 40,
       "targets": [{"expr": "sum by (action, outcome) (rate(gridgame_auth_attempts_total[5m]))", "legendFormat": "{{action}} {{outcome}}"}]
     },
@@ -263,7 +282,7 @@
       "type": "timeseries",
       "title": "Connections opened/closed / sec",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 66},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 74},
       "id": 41,
       "targets": [
         {"expr": "sum(rate(gridgame_connections_opened_total[5m]))", "legendFormat": "opened"},
@@ -274,7 +293,7 @@
       "type": "timeseries",
       "title": "Problem reports (outcome)",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 74},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 82},
       "id": 111,
       "targets": [
         {"expr": "sum by (outcome) (increase(gridgame_problem_reports_total[1h]))", "legendFormat": "{{outcome}}"}

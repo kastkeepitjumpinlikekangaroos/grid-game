@@ -74,14 +74,18 @@ class Wire(remote: InetSocketAddress) extends EmbeddedChannel() {
  * their clocks are the harness's: the projectile tick every 30ms, the player tick every 200ms, the
  * bots' every 100ms and their steps every 10ms, respawns, item batches. Everything then happens on the test's thread, one thing
  * at a time, and on a perfect network the harness is **strict**: every packet is delivered at once,
- * so a client acts knowing all the server has said, and then
+ * so a client acts knowing all the server has said — by UDP, all it has said up to the end of the
+ * last tick, which is when the server sends a match's datagrams (UdpBatches) — and then
  *
  *  - every request an honest client makes must be taken: each step, shot, cast, trap, item and R
- *    ([[Judge]]) — a refusal is the client and the server disagreeing about the rules, but for a race
+ *    ([[Judge]], which sees what the server sends in answer and what it keeps for the tick's
+ *    datagrams) — a refusal is the client and the server disagreeing about the rules, but for a race
  *    it couldn't have seen and the test's own stalls, which the judge counts instead;
- *  - after every step every client must agree with the server about everyone in its match: where
- *    they are, their health, who is dead, their character and team, the items on the ground and in
- *    its own inventory, the traps down, its own kills and deaths ([[checkAgreement]]).
+ *  - whenever nothing is on its way, nor waiting for a tick's end, every client must agree with the
+ *    server about everyone in its match: where they are, their health, who is dead, their character
+ *    and team, the items on the ground and in its own inventory, the traps down, its own kills and
+ *    deaths ([[checkAgreement]]). That is after every step that left nothing waiting, and right after
+ *    every tick has been delivered.
  *
  * On any network, nothing may throw, on either end, nothing may be printed to stderr (the server
  * reports there what it refuses or catches), and the server's own rules hold ([[checkServer]]).
@@ -239,6 +243,10 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
     if (!c.serverEnd.isOpen) return
     val judge = if (strict) Judge.of(this, c, p, sentAt) else null
     watching = judge
+    // What was waiting for each player's datagram before: what the server keeps for it while it
+    // handles this is its answer too, which goes out at the tick's end
+    val waitingBefore: Map[LoopClient, Int] =
+      if (judge == null) Map.empty else waitingIn(judge.gi).map { case (k, w) => k -> w.size }.toMap
     try {
       if (tcp) c.serverEnd.writeInbound(Unpooled.wrappedBuffer(data))
       else serverUdp.writeInbound(new DatagramPacket(Unpooled.wrappedBuffer(data), serverUdpAddress, c.udpAddress))
@@ -247,9 +255,16 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
         if (cp != null && cp.getUdpAddress == null) note(s"${c.name}'s heartbeat #${p.getSequenceNumber} arrived and left it no UDP address")
       }
       drainServer()
+      if (judge != null)
+        for ((k, w) <- waitingIn(judge.gi); payload <- w.drop(waitingBefore.getOrElse(k, 0)))
+          judge.saw(k, PacketSerializer.deserialize(payload))
     } finally watching = null
     if (judge != null) judge.verdict()
   }
+
+  /** What the match has waiting for each client's datagram at the tick's end (UdpBatches). */
+  private def waitingIn(gi: GameInstance): Seq[(LoopClient, Seq[Array[Byte]])] =
+    clients.toSeq.filter(_.id != null).map(k => k -> E2EServer.waiting(gi, k.id))
 
   /** What the server has written to anyone, on its way to them. */
   private def drainServer(): Unit = {
@@ -263,7 +278,11 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
       val tcp = c.serverEnd.written[ByteBuf]().map { b => val a = bytesOf(b); b.release(); a }
       val udp = byAddress.remove(c.udpAddress).map(_.toSeq).getOrElse(Nil)
       if (tcp.nonEmpty || udp.nonEmpty) {
-        val heard = (tcp ++ udp).map(decode)
+        val heard = tcp.map(decode) ++ udp.flatMap { d =>
+          val payloads = PacketBatch.payloadsOf(d, d.length)
+          if (payloads == null) { problem(s"${c.name} was sent a datagram of ${d.length} bytes that is no batch"); Nil }
+          else payloads.toSeq.map(PacketSerializer.deserialize)
+        }
         if (watching != null) heard.foreach(watching.saw(c, _))
         heard.foreach { p =>
           if (interesting(p)) note(s"${c.name} < ${describe(p)}")
@@ -327,7 +346,8 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
     if (problems.nonEmpty) fail(problems.head)
   }
 
-  /** Is anything still on its way? */
+  /** Is anything still on its way? What a match keeps for its tick's datagrams isn't, until the tick
+    * sends it. */
   def quiet: Boolean = pending.isEmpty
 
   /** Has everything sent by TCP arrived (a heartbeat's echo aside)? What the server and the clients say
@@ -361,6 +381,12 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
       }
       // Fallen behind (a slow step): the next tick from now, as a fixed-rate executor would catch up
       if (t >= k.projectiles) k.projectiles = t + Constants.PROJECTILE_SPEED_MS
+      // The tick's datagrams delivered, and before the match's other clocks change anything: its
+      // players have heard everything there is to hear
+      if (strict && ticks > 0) {
+        pump()
+        if (quiet) checkAgreement(Some(gi))
+      }
       if (t >= k.players) { E2EServer.tickPlayers(gi); drainServer(); k.players = t + 200 }
       if (t >= k.bots) { E2EServer.tickBots(gi, t); drainServer(); k.bots = t + 100 }
       if (t >= k.botSteps) { E2EServer.stepBots(gi, t); drainServer(); k.botSteps = t + 10 }
@@ -409,7 +435,7 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
     checkStderr()
     checkServer()
     clients.foreach(checkClient)
-    if (strict && quiet) checkAgreement()
+    if (strict && quiet) checkAgreement(None)
     if (pending.isEmpty || pending.head.at > now()) Thread.sleep(1)
   }
 
@@ -561,55 +587,61 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
   }
 
   /**
-   * Strict: with nothing on its way, every client in a match sees it as the server has it — itself
-   * and everyone else, the items, its inventory, the traps and its own score.
+   * Strict: with nothing on its way, every client in a match (`only` that one, if given) sees it as the
+   * server has it — itself and everyone else, the items, its inventory, the traps and its own score.
+   * A match with anything waiting for its tick's datagrams is left until a tick has sent it.
    */
-  private def checkAgreement(): Unit =
+  private def checkAgreement(only: Option[GameInstance]): Unit =
     for (c <- clients if !c.closed && c.client.clientState == ClientState.PLAYING) {
       val gi = matchOf(c)
       check(gi != null, s"${c.name} is playing a match the server has it in none of")
-      val me = gi.registry.get(c.id)
-      check(me != null, s"${c.name} is playing a match the server has taken it out of")
-      val client = c.client
-      def differ(what: String, mine: Any, theirs: Any): Nothing =
-        fail(s"${c.name} (${CharacterDef.get(me.getCharacterId).displayName}) has $what as $mine, the server as $theirs${c.recent}")
-
-      if (client.getLocalPosition != me.getPosition && now() >= c.racedUntil)
-        differ("itself at", client.getLocalPosition, me.getPosition)
-      if (client.getLocalHealth != me.getHealth) differ("its own health", client.getLocalHealth, me.getHealth)
-      if (client.getIsDead != me.isDead) differ("itself dead", client.getIsDead, me.isDead)
-      if (client.selectedCharacterId != me.getCharacterId) differ("its character", client.selectedCharacterId, me.getCharacterId)
-      if (client.localTeamId != me.getTeamId) differ("its team", client.localTeamId, me.getTeamId)
-
-      val others = client.getPlayers
-      gi.registry.getAll.asScala.foreach { p =>
-        if (p.getId != c.id) {
-          val seen = others.get(p.getId)
-          if (seen == null) differ(s"${p.getName}", "nowhere", p.getPosition)
-          if (seen.getPosition != p.getPosition) differ(s"${p.getName} at", seen.getPosition, p.getPosition)
-          if (seen.getHealth != p.getHealth) differ(s"${p.getName}'s health", seen.getHealth, p.getHealth)
-          if (seen.isDead != p.isDead) differ(s"${p.getName} dead", seen.isDead, p.isDead)
-          if (seen.getCharacterId != p.getCharacterId) differ(s"${p.getName}'s character", seen.getCharacterId, p.getCharacterId)
-          if (seen.getTeamId != p.getTeamId) differ(s"${p.getName}'s team", seen.getTeamId, p.getTeamId)
-        }
-      }
-      others.keySet().asScala.foreach(id => if (!gi.registry.contains(id)) differ(s"player $id in the match", "there", "gone"))
-
-      val ground = gi.itemManager.getAll.map(i => i.id -> (i.getCellX, i.getCellY)).toMap
-      val seenItems = client.getItems.asScala.map { case (id, i) => id.intValue -> (i.getCellX, i.getCellY) }.toMap
-      if (seenItems != ground) differ("the items on the ground", seenItems, ground)
-      val carried = gi.itemManager.getInventory(c.id).groupBy(_.itemType.id).map { case (k, v) => k -> v.size }
-      for (t <- ItemType.all) {
-        val mine = client.getItemCount(t.id)
-        val theirs = carried.getOrElse(t.id, 0)
-        if (mine != theirs) differ(s"${t.name}s in its inventory", mine, theirs)
-      }
-      val traps = gi.trapManager.getAll.map(_.id).toSet
-      val seenTraps = client.getTraps.keySet().asScala.map(_.intValue).toSet
-      if (seenTraps != traps) differ("the traps down", seenTraps.toSeq.sorted, traps.toSeq.sorted)
-      if (client.killCount != gi.killTracker.getKills(c.id)) differ("its kills", client.killCount, gi.killTracker.getKills(c.id))
-      if (client.deathCount != gi.killTracker.getDeaths(c.id)) differ("its deaths", client.deathCount, gi.killTracker.getDeaths(c.id))
+      if (only.forall(_ eq gi) && E2EServer.nothingWaiting(gi)) agrees(c, gi)
     }
+
+  private def agrees(c: LoopClient, gi: GameInstance): Unit = {
+    count("agreements checked")
+    val me = gi.registry.get(c.id)
+    check(me != null, s"${c.name} is playing a match the server has taken it out of")
+    val client = c.client
+    def differ(what: String, mine: Any, theirs: Any): Nothing =
+      fail(s"${c.name} (${CharacterDef.get(me.getCharacterId).displayName}) has $what as $mine, the server as $theirs${c.recent}")
+
+    if (client.getLocalPosition != me.getPosition && now() >= c.racedUntil)
+      differ("itself at", client.getLocalPosition, me.getPosition)
+    if (client.getLocalHealth != me.getHealth) differ("its own health", client.getLocalHealth, me.getHealth)
+    if (client.getIsDead != me.isDead) differ("itself dead", client.getIsDead, me.isDead)
+    if (client.selectedCharacterId != me.getCharacterId) differ("its character", client.selectedCharacterId, me.getCharacterId)
+    if (client.localTeamId != me.getTeamId) differ("its team", client.localTeamId, me.getTeamId)
+
+    val others = client.getPlayers
+    gi.registry.getAll.asScala.foreach { p =>
+      if (p.getId != c.id) {
+        val seen = others.get(p.getId)
+        if (seen == null) differ(s"${p.getName}", "nowhere", p.getPosition)
+        if (seen.getPosition != p.getPosition) differ(s"${p.getName} at", seen.getPosition, p.getPosition)
+        if (seen.getHealth != p.getHealth) differ(s"${p.getName}'s health", seen.getHealth, p.getHealth)
+        if (seen.isDead != p.isDead) differ(s"${p.getName} dead", seen.isDead, p.isDead)
+        if (seen.getCharacterId != p.getCharacterId) differ(s"${p.getName}'s character", seen.getCharacterId, p.getCharacterId)
+        if (seen.getTeamId != p.getTeamId) differ(s"${p.getName}'s team", seen.getTeamId, p.getTeamId)
+      }
+    }
+    others.keySet().asScala.foreach(id => if (!gi.registry.contains(id)) differ(s"player $id in the match", "there", "gone"))
+
+    val ground = gi.itemManager.getAll.map(i => i.id -> (i.getCellX, i.getCellY)).toMap
+    val seenItems = client.getItems.asScala.map { case (id, i) => id.intValue -> (i.getCellX, i.getCellY) }.toMap
+    if (seenItems != ground) differ("the items on the ground", seenItems, ground)
+    val carried = gi.itemManager.getInventory(c.id).groupBy(_.itemType.id).map { case (k, v) => k -> v.size }
+    for (t <- ItemType.all) {
+      val mine = client.getItemCount(t.id)
+      val theirs = carried.getOrElse(t.id, 0)
+      if (mine != theirs) differ(s"${t.name}s in its inventory", mine, theirs)
+    }
+    val traps = gi.trapManager.getAll.map(_.id).toSet
+    val seenTraps = client.getTraps.keySet().asScala.map(_.intValue).toSet
+    if (seenTraps != traps) differ("the traps down", seenTraps.toSeq.sorted, traps.toSeq.sorted)
+    if (client.killCount != gi.killTracker.getKills(c.id)) differ("its kills", client.killCount, gi.killTracker.getKills(c.id))
+    if (client.deathCount != gi.killTracker.getDeaths(c.id)) differ("its deaths", client.deathCount, gi.killTracker.getDeaths(c.id))
+  }
 }
 
 object Loopback {
@@ -656,7 +688,7 @@ object Loopback {
     a
   }
 
-  /** The payload of what went over the wire, signed or not: its first 64 bytes. */
+  /** The payload of what went over TCP, signed or not: its first 64 bytes. */
   private def decode(data: Array[Byte]): Packet = PacketSerializer.deserialize(java.util.Arrays.copyOf(data, Constants.PACKET_PAYLOAD_SIZE))
 
   def stack(e: Throwable): String = {

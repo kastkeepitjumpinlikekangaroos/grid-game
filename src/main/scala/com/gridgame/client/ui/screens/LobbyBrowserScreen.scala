@@ -20,12 +20,12 @@ import com.gridgame.client.ui.Widgets._
 private[client] final class LobbyBrowserScreen(app: Screens) {
   import app._
 
-  def show(stage: Stage, notice: String = ""): Unit = {
+  def show(stage: Stage, notice: String = "", error: Boolean = false): Unit = {
     switchScreen()
 
     val refreshBtn = button(Messages.t("Refresh"), "plain", Icons.Refresh, Palette.Text)
     val status = Chrome.notice()
-    if (notice.nonEmpty) Chrome.showNotice(status, notice, error = false)
+    if (notice.nonEmpty) Chrome.showNotice(status, notice, error)
 
     // ── The open lobbies ──
     val countChip = chip("0", "sky")

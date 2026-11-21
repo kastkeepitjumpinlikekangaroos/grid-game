@@ -1,6 +1,5 @@
 package com.gridgame.server.lobby
 
-import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model.CharacterDef
 import com.gridgame.common.model.Player
 import com.gridgame.common.model.TeamAssignment
@@ -48,7 +47,7 @@ final class MatchLauncher(host: LobbyHost) {
     * @param withBots whether the match gets a BotController (a duel has no seats for bots) */
   def launch(lobby: Lobby, withBots: Boolean = true): GameInstance = {
     // Resolve world file path
-    val worldFileName = WorldRegistry.getFilename(lobby.mapIndex)
+    val worldFileName = lobby.worldFileName
     val worldPath = MatchLauncher.resolveWorldPath("worlds/" + worldFileName)
 
     // Create GameInstance and load world (needed for spawn points)
@@ -198,6 +197,45 @@ final class MatchLauncher(host: LobbyHost) {
         throw e
     }
     instance
+  }
+
+  /**
+   * Open the MMO's world (design/mmo.md): its match made on the world's file, one that doesn't end
+   * (`GameInstance.persistent`), and started with nobody in it; players then arrive in it one at a
+   * time (`arrive`). It is always played here, never on a match server: players come and go while
+   * it runs, where a match server is sent a match with its players already seated. Throws if it
+   * couldn't be started, with nothing of it left running.
+   */
+  def openWorld(lobby: Lobby): GameInstance = {
+    val worldPath = MatchLauncher.resolveWorldPath("worlds/" + lobby.worldFileName)
+    val instance = new GameInstance(lobby.id, worldPath, 0, host)
+    instance.persistent = true
+    instance.loadWorld()
+    lobby.gameInstance = instance
+    host.registerGameInstance(lobby.id, instance)
+    try startMatch(instance) catch {
+      case e: Throwable =>
+        instance.journal.note(s"the world failed to open: ${com.gridgame.server.game.MatchJournal.describe(e)}")
+        instance.stop()
+        host.unregisterGameInstance(lobby.id)
+        lobby.gameInstance = null
+        throw e
+    }
+    instance
+  }
+
+  /**
+   * `player`, seated in the world's lobby, arrives in it: told a match is starting, as a lobby's
+   * players are as theirs starts (the client goes into its match's window and starts afresh), then
+   * put at the hub and sent the world as it stands (GameInstance.arrive).
+   */
+  def arrive(lobby: Lobby, player: Player): Unit = {
+    val instance = lobby.gameInstance
+    host.outbox.send(new LobbyActionPacket(
+      host.outbox.nextSeq(), lobby.hostId, LobbyAction.GAME_STARTING, lobby.id,
+      0.toByte, 0.toByte, lobby.playerCount.toByte, lobby.maxPlayers.toByte, lobby.status, lobby.name
+    ), player)
+    instance.arrive(player, lobby.getCharacter(player.getId))
   }
 }
 

@@ -80,6 +80,60 @@ GC and heap it used (its status line).
 
 ## How many matches a match server plays
 
+**Since 2026-11-15 a match costs a third less with eight humans and three fifths less with sixteen**:
+its datagrams go one a player a tick (design/networking.md, *One datagram a tick*). Measured that
+evening with `loadtest.sh`, the build before and the build after run back to back, twice each, the
+match server pinned to four cores of its own (`--pin=4-7 --others=0-3`); the median of each hold's
+10s status windows, the first (warm-up) hold left out:
+
+| Match server, 4 cores to itself | Before | After |
+|---|---|---|
+| 8 / 16 / 24 matches of 8 humans | 0.30-0.32 / 0.44-0.46 / 0.57-0.72 cores | 0.20-0.22 / 0.27-0.31 / 0.39 |
+| 4 / 8 / 12 matches of 16 humans | 0.43-0.53 / 0.80-0.81 / 0.81-1.12 | 0.16-0.18 / 0.29-0.31 / 0.42-0.43 |
+
+- A match of eight humans cost 0.027-0.038 of a core and costs 0.016-0.026; a match of sixteen cost
+  0.080-0.120 and costs 0.035-0.042, about 1.7 of eight where it was three or four. `slotsFor`, which
+  had sixteen humans at three slots and thirty-two at ten, was refitted from the next run (*Matches of
+  every size*, below).
+- Ticks were steadier and round trips shorter: at eight matches of sixteen the worst tick was 33ms
+  against 220, the round trips' p99 11-17ms against 180-188.
+- The driver's own CPU halved (its clients take a datagram a tick, not a packet), so this machine can
+  now drive about twice the matches. Before, its clients were what ran out first at twelve matches
+  of sixteen (186-236% of the four cores it shared), so that row's "before" is low.
+- The absolute numbers are above the table below because the machine was busier: the local kind
+  cluster ran beside it (14% of a core at the median, spikes to two cores, on any CPU), which is why
+  the builds were run back to back rather than against the 2026-11-08 numbers. One of the two
+  "after" runs at 24 matches of eight went to 0.82 cores for its hold's last 40s as the driver
+  climbed to three cores (its first minute had been 0.38-0.40); the other held 0.39 throughout.
+
+**Matches of every size, and `slotsFor` refitted** (2026-11-15, after the change above). The same
+setup on a quiet machine (the kind cluster paused), the build after, twice each: matches of 8, 16 and
+32 humans and of 8 humans with 8 bots, added stage by stage, each stage's cores fitted to a line in
+its matches (what each added match costs, over what the server costs idle, about 0.04-0.08):
+
+| Match | Each added match | In matches of 8 | Stages (cores, both runs) |
+|---|---|---|---|
+| 8 humans | 0.0153 cores | 1 | 8 / 16 / 24: 0.17-0.18 / 0.30-0.32 / 0.40-0.44 |
+| 16 humans | 0.0263 | 1.7 | 4 / 8 / 12: 0.16-0.18 / 0.27-0.32 / 0.37-0.39 |
+| 32 humans | 0.0663 | 4.3 | 2 / 4 / 6: 0.16-0.18 / 0.29-0.31 / 0.43-0.44 |
+| 8 humans, 8 bots | 0.0194 | 1.3 | 8 / 16: 0.22-0.25 / 0.38-0.40 |
+
+- A match costs about 0.0113 of a core for being played at all, 0.000113 for each player in it and
+  0.0000502 for each human times each player (`f + a × players + q × humans × players`, within
+  0.0004 of all four). `slotsFor` is that in matches of eight, rounded up: `(224 + players × (humans +
+  2)) / 304`. Eight humans 1 slot, twelve or sixteen 2, twenty-four 3, thirty-two 5; eight with any
+  bots 2; a practice of one with fifteen bots 1. Thirty-two humans in one match (a lobby's most) were
+  measured for the first time: they played cleanly, the worst tick 43-130ms at six such matches.
+- A full pod costs about the same whatever its matches are now: sixteen slots of eight-human matches
+  0.30 of a core, of sixteen-human matches (eight of them) 0.27, of thirty-two (three) 0.26, of eight
+  with eight bots (eight) 0.21, all within half a core's request at 60% or less. Under the old
+  formula a pod of sixteen-human matches held five, about 0.19 of a core, and one of thirty-two a
+  single match (0.12): requested and left idle.
+- A match of eight humans costs about what it did on 2026-11-08 (0.011-0.015) though it sends a
+  tenth the datagrams: the game has grown since (the rotation has the bigger maps added on 2026-11-14
+  among much else; what costs what wasn't measured apart). Run back to back above, the build before
+  the change cost about half again.
+
 **Sixteen slots on a pod requesting half a core and 512Mi, with no CPU limit.** Measured 2026-11-08
 with `loadtest.sh`: the central server, one match server and a driver of real clients
 (`e2e:load_driver`) as containers on one Docker network (Linux, cgroups as a pod has them, the
@@ -122,10 +176,10 @@ What it says:
   TLS handshake a player, everything of the match sent to each joining client) stalled every match on
   a one-core share for 80-160ms. Packing sends a burst of new lobbies to one pod; sixteen slots bound
   it.
-- **Bigger matches cost more, bots less**: a match of sixteen humans costs about three of eight (the
+- **Bigger matches cost more, bots less**: a match of sixteen humans cost about three of eight (the
   same players in matches twice the size cost 10% more each), and one human with seven bots about
-  0.7 of one. `slotsFor` counts `players × (8 + humans) / 128` rounded up: eight humans 1, sixteen 3,
-  thirty-two 10 (beyond what was measured: it errs high), practice 1.
+  0.7 of one. `slotsFor` counted `players × (8 + humans) / 128` rounded up then: eight humans 1,
+  sixteen 3, thirty-two 10. Refitted 2026-11-15 (above).
 
 Why sixteen and no more: a pod's matches all go together when it does (a crash; an eviction past its
 drain), and sixteen keeps that to about 128 players and the autoscaler's steps small, while a slot

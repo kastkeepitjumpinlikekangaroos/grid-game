@@ -39,6 +39,11 @@ trait Lives { this: GameInstance =>
       val killer = registry.get(killerId)
       Metrics.kills.add(1L, Attrs.killCombo(if (killer != null) killer.getCharacterId else 0, projectileType))
       Metrics.deaths.add(1L, cause)
+      // With where the victim fell: the KILL goes by TCP at once, and overtakes the datagram with the
+      // update the blow made (built before it) and the steps the victim took since the last tick,
+      // which their clients then drop as older word. Without it the body lay where they last heard
+      // of the victim, a step or a knockback short of where the server had it
+      val fell = if (victim != null) victim.getPosition else null
       broadcastToInstance(new GameEventPacket(
         outbox.nextSeq(),
         killerId,
@@ -48,7 +53,9 @@ trait Lives { this: GameInstance =>
         killTracker.getKills(killerId).toShort,
         killTracker.getDeaths(killerId).toShort,
         victimId,
-        0.toByte, 0.toShort, 0.toShort
+        0.toByte,
+        (if (fell != null) fell.getX else 0).toShort,
+        (if (fell != null) fell.getY else 0).toShort
       ))
     }
     scheduleRespawn(victimId)
@@ -102,7 +109,8 @@ trait Lives { this: GameInstance =>
         set.toSet
       }
       handler.resetAttacks(playerId)
-      val sp = spawnFor(player.getTeamId, occupied)
+      // In a world that doesn't end, near where they fell: the region they fell in, or the nearest
+      val sp = if (persistent) worldSpawn(player.getPosition, playerId) else spawnFor(player.getTeamId, occupied)
       // Placed inside the lock, so a respawn at the same moment sees this spawn as taken. It is
       // a server move: anything the client sent from its last life is stale.
       placeByServer(player, sp)

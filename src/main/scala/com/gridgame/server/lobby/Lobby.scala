@@ -1,6 +1,7 @@
 package com.gridgame.server.lobby
 
 import com.gridgame.common.Constants
+import com.gridgame.common.WorldRegistry
 import com.gridgame.server.bots.{BotManager, BotSlot}
 import com.gridgame.server.game.GameInstance
 
@@ -34,7 +35,8 @@ class Lobby(
   @volatile var isRanked: Boolean = false
   @volatile var gameMode: Byte = 0  // 0=FFA, 1=Teams
   @volatile var teamSize: Int = 2   // 2, 3, or 4
-  @volatile var matchType: Byte = 0 // 0=Casual FFA, 1=Casual Teams, 2=Ranked FFA, 3=Ranked Duel, 4=Ranked Teams
+  @volatile var matchType: Byte = 0 // 0=Casual FFA, 1=Casual Teams, 2=Ranked FFA, 3=Ranked Duel, 4=Ranked Teams,
+                                    // 5=Practice, 6=the MMO's world (Lobby.Mmo)
 
   // Seats are taken and resized under the lobby's lock (addPlayer, addBot, configure, and the
   // match starting in LobbyHandler.handleStart), each looking at the seats and changing them in one
@@ -95,5 +97,29 @@ class Lobby(
 
   def isPractice: Boolean = matchType == 5
 
+  /** The MMO's world (design/mmo.md): one lobby, in play for as long as anyone is in it, that
+    * players arrive in and leave while its match runs. */
+  def isMmo: Boolean = matchType == Lobby.Mmo
+
+  /** The file of the world its match is played on: the MMO's own, or the map picked. */
+  def worldFileName: String = if (isMmo) WorldRegistry.MmoWorld else WorldRegistry.getFilename(mapIndex)
+
+  /**
+   * Someone arriving in the MMO's world while it is in play: the one lobby a player joins whose
+   * match has started (every other takes nobody once it has). A seat if there is one.
+   */
+  def addToWorld(playerId: UUID): Boolean = this.synchronized {
+    if (!isMmo || status != LobbyStatus.IN_GAME) return false
+    if (playerCount >= maxPlayers) return false
+    if (players.contains(playerId)) return false
+    players.add(playerId)
+    true
+  }
+
   def playerCount: Int = players.size() + botManager.botCount
+}
+
+object Lobby {
+  /** The MMO's world's match type (Lobby.matchType). */
+  val Mmo: Byte = 6
 }

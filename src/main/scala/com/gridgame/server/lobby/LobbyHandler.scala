@@ -14,12 +14,20 @@ import scala.jdk.CollectionConverters._
 import scala.util.control.NonFatal
 
 /** What a player does in the lobby browser and in a lobby room: make, join, leave and configure a
-  * lobby, pick a character, add bots, start the match — and practice, a lobby of one with bots. */
+  * lobby, pick a character, add bots, start the match — and practice, a lobby of one with bots, and
+  * the MMO's world, one lobby everybody arrives in while its match runs (design/mmo.md). */
 class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: RankedQueue, launcher: MatchLauncher) {
   private[server] val lastListRequestTime = new ConcurrentHashMap[UUID, java.lang.Long]()
   private val LIST_REQUEST_COOLDOWN_MS = 2000L
   private[server] val lastCreateTime = new ConcurrentHashMap[UUID, java.lang.Long]()
   private val CREATE_COOLDOWN_MS = 3000L
+  // An arrival in the world, a second's wait for the next: the world is sent whole to each
+  private[server] val lastArrivalTime = new ConcurrentHashMap[UUID, java.lang.Long]()
+  private val ARRIVAL_COOLDOWN_MS = 1000L
+  /** Opening the world, arriving in it, and the last player's leaving closing it, one at a time: two
+    * arriving at once each opened a world of their own, and one arriving as the last left could be
+    * seated in a world being closed. */
+  private val worldLock = new Object
 
   def processLobbyAction(packet: LobbyActionPacket, player: Player): Unit = {
     val playerId = packet.getPlayerId
@@ -55,6 +63,9 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
 
       case LobbyAction.PRACTICE_START =>
         handlePracticeStart(playerId, player, packet)
+
+      case LobbyAction.MMO_JOIN =>
+        handleWorldJoin(playerId, player, packet)
 
       case _ =>
         println(s"LobbyHandler: Unknown action ${packet.getAction} from ${playerId.toString.substring(0, 8)}")
@@ -226,14 +237,8 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
         // not. Closing the lobby here used to strand the rest in a frozen match with no
         // scoreboard, and let a losing host void a ranked match by quitting.
         instance.handler.removePlayer(playerId)
-        if (lobby.players.isEmpty) {
-          // No humans left to finish it. Stop it, or its executors and OTel gauge callbacks
-          // keep running and reporting forever.
-          instance.journal.note("everyone has left: the match is stopped without a result")
-          instance.stop()
-          host.unregisterGameInstance(lobby.id)
-          lobbyManager.removeLobby(lobby.id)
-        }
+        // The world's last player leaving closes it, under the lock an arrival opens or joins it under
+        if (lobby.isMmo) worldLock.synchronized(closeIfEmpty(lobby, instance)) else closeIfEmpty(lobby, instance)
       }
       return
     }
@@ -257,6 +262,18 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
       broadcastToLobby(lobby, leftPacket, null)
     }
   }
+
+  /** A match nobody is left in comes down. */
+  private def closeIfEmpty(lobby: Lobby, instance: com.gridgame.server.game.GameInstance): Unit =
+    if (lobby.players.isEmpty) {
+      // No humans left to finish it. Stop it, or its executors and OTel gauge callbacks
+      // keep running and reporting forever.
+      instance.journal.note(if (lobby.isMmo) "everyone has left the world: it is closed"
+                            else "everyone has left: the match is stopped without a result")
+      instance.stop()
+      host.unregisterGameInstance(lobby.id)
+      lobbyManager.removeLobby(lobby.id)
+    }
 
   private def handleStart(playerId: UUID, player: Player): Unit = {
     val lobby = lobbyManager.getPlayerLobby(playerId)
@@ -302,7 +319,8 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     lastListRequestTime.put(player.getId, now)
 
     // Practice sessions are private; listing them only clutters the browser with games no one can join.
-    val lobbies = lobbyManager.getActiveLobbies.filterNot(_.isPractice)
+    // Nor is the MMO's world a lobby to list: it has a button of its own.
+    val lobbies = lobbyManager.getActiveLobbies.filterNot(l => l.isPractice || l.isMmo)
 
     lobbies.foreach { lobby =>
       val entry = new LobbyActionPacket(
@@ -445,6 +463,59 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     handleStart(playerId, player)
   }
 
+  /**
+   * The MMO's world (design/mmo.md): opened if nobody is in it, and the player put in it at its hub as
+   * the character they asked for. Told JOINED (the world's lobby) and GAME_STARTING, then sent the
+   * world as it stands, as a rejoin is sent a match; everyone in it is told they have arrived.
+   * Refused, with why, to a player in a lobby or the ranked queue's match, a second within their
+   * last arrival, and when the world is full or the server can't open one.
+   */
+  private def handleWorldJoin(playerId: UUID, player: Player, packet: LobbyActionPacket): Unit = {
+    if (lobbyManager.getPlayerLobby(playerId) != null) { sendFailure(player, LobbyFailure.ALREADY_IN_LOBBY); return }
+    val now = GameClock.now()
+    val last = lastArrivalTime.get(playerId)
+    if (last != null && now - last < ARRIVAL_COOLDOWN_MS) { sendFailure(player, LobbyFailure.RATE_LIMITED); return }
+    val charId = if (com.gridgame.common.model.CharacterDef.isValid(packet.getCharacterId)) packet.getCharacterId else 0.toByte
+
+    val lobby = worldLock.synchronized {
+      val open = lobbyManager.worldLobby
+      if (open != null && open.gameInstance != null && open.gameInstance.isRunning) {
+        if (!lobbyManager.joinWorld(playerId, open)) { sendFailure(player, LobbyFailure.LOBBY_FULL); return }
+        open
+      } else {
+        // Nobody is in it: the world opens, with this player in its lobby (its host, which means
+        // nothing in a lobby nobody configures)
+        val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, Constants.MMO_MAX_PLAYERS)
+        if (made == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
+        made.matchType = Lobby.Mmo
+        made.status = LobbyStatus.IN_GAME
+        try launcher.openWorld(made) catch {
+          case NonFatal(e) =>
+            System.err.println(s"LobbyHandler: The world failed to open: $e")
+            lobbyManager.removeLobby(made.id)
+            sendFailure(player, LobbyFailure.SERVER_FULL)
+            return
+        }
+        println(s"LobbyHandler: The world opened (lobby ${made.id}, ${made.worldFileName})")
+        made
+      }
+    }
+    lastArrivalTime.put(playerId, now)
+    leftForALobby(playerId)
+    lobby.setCharacter(playerId, charId)
+
+    host.outbox.send(new LobbyActionPacket(
+      host.outbox.nextSeq(), playerId, Packet.getCurrentTimestamp,
+      LobbyAction.JOINED, lobby.id,
+      0.toByte, 0.toByte, lobby.playerCount.toByte, lobby.maxPlayers.toByte,
+      lobby.status, lobby.name, charId, lobby.gameMode, lobby.teamSize.toByte
+    ), player)
+    launcher.arrive(lobby, player)
+    // Gone again in the moment between their seat and their arrival (a disconnect's LEAVE found
+    // nothing of them in the match yet to take out): taken out now
+    if (!lobby.players.contains(playerId)) lobby.gameInstance.handler.removePlayer(playerId, "left as they arrived")
+  }
+
   /** Tell a player why their create / join / practice request did nothing, rather than
     * leaving their button looking broken. */
   private def sendFailure(player: Player, reason: Byte): Unit = {
@@ -459,6 +530,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
   def cleanupPlayer(playerId: UUID): Unit = {
     lastListRequestTime.remove(playerId)
     lastCreateTime.remove(playerId)
+    lastArrivalTime.remove(playerId)
   }
 
   private def broadcastToLobby(lobby: Lobby, packet: Packet, excludePlayerId: UUID): Unit = {

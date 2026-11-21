@@ -137,4 +137,62 @@ class RealNetworkTest {
     bob.disconnect()
     waitUntil("the server to see them go")(server.getConnectedPlayer(aliceId) == null && server.getConnectedPlayer(bobId) == null)
   }
+
+  /**
+   * The MMO's world (design/mmo.md) over the wire, on the world's own clocks: the first to press the
+   * button opens it and is put at its hub, the next arrives in the same world while it runs, each
+   * sees the other walk, and the last to leave closes it.
+   */
+  @Test def twoPlayersMeetInTheMmosWorldAndTheLastToLeaveClosesIt(): Unit = {
+    val port = freePort()
+    server = new GameServer(port)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+
+    val (alice, aliceId) = player(s"mmo_a$run", port)
+    val (bob, bobId) = player(s"mmo_b$run", port)
+    def inTheWorld(c: GameClient): Boolean =
+      c.clientState == ClientState.PLAYING && c.isPlaced && c.getWorld.regions.nonEmpty
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(inTheWorld(alice))
+    val world = alice.getWorld
+    assertEquals("The Realm", world.name)
+    val at = alice.getLocalPosition
+    assertTrue(s"alice at its hub: $at", world.hub.contains(at.getX, at.getY))
+    assertTrue("R ready at once", alice.resetReady)
+    assertTrue(alice.isMmoMode)
+
+    bob.selectCharacter(CharacterId.Vampire.id)
+    bob.joinMmo()
+    waitUntil("bob in the world, and each seeing the other") {
+      inTheWorld(bob) && alice.getPlayers.containsKey(bobId) && bob.getPlayers.containsKey(aliceId)
+    }
+    assertEquals(CharacterId.Vampire.id, alice.getPlayers.get(bobId).getCharacterId)
+    val gi = server.lobbyManager.worldLobby.gameInstance
+    assertTrue("one world, on its own clocks", gi.persistent && gi.isRunning)
+
+    // Alice walks, and bob sees her where the server has her
+    val start = alice.getLocalPosition
+    val (dx, dy) = Seq((1, 0), (-1, 0), (0, 1), (0, -1)).find { case (x, y) =>
+      (1 to 3).forall(k => world.isWalkable(start.getX + x * k, start.getY + y * k))
+    }.getOrElse(die(s"nowhere to walk from $start"))
+    for (_ <- 1 to 3) {
+      alice.movePlayer(dx, dy)
+      Thread.sleep(alice.moveStepIntervalMs + 30L)
+    }
+    val walked = alice.getLocalPosition
+    assertNotEquals("alice walked", start, walked)
+    waitUntil("the server to have her where she walked")(gi.registry.get(aliceId).getPosition == walked)
+    waitUntil("bob to see her there")(bob.getPlayers.get(aliceId).getPosition == walked)
+
+    // Bob leaves: alice is told, and the world goes on; alice leaves, and it closes
+    bob.leaveMatch()
+    waitUntil("alice to see bob go")(!alice.getPlayers.containsKey(bobId))
+    assertFalse(bob.isMmoMode)
+    assertTrue(gi.isRunning)
+    alice.leaveMatch()
+    waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
+  }
 }

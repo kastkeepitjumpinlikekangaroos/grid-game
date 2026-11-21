@@ -11,13 +11,14 @@ import com.gridgame.client.render.world.ItemPainter
 /**
  * The HUD, drawn over everything in the window's units, in the menus' dark glass (hud/HudStyle): the
  * tray along the bottom (abilities, items and how many we carry, the charge), the match's information
- * along the top, a kill of ours announced, chat, practice's part, and the notices (an item we have no
+ * along the top, a kill of ours announced, chat, practice's part, the MMO's (the region we are in), and
+ * the notices (an item we have no
  * room for, a moment F8 marked). The menu Esc brings up and the scoreboard Tab holds up are drawn over
  * it (MatchMenuPainter, ScoreboardPainter).
  */
 private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBarPainter, chat: ChatPainter,
                                        matchInfo: MatchInfoPainter, practice: PracticePainter, items: ItemPainter,
-                                       killBanner: KillBannerPainter) {
+                                       killBanner: KillBannerPainter, region: RegionPainter) {
   import ctx._
   import HudStyle._
 
@@ -54,6 +55,7 @@ private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBa
     matchInfo.draw(screenW, screenH)
     chat.draw(screenW, screenH)
     if (client.isPracticeMode) practice.draw(screenW, screenH)
+    if (client.isMmoMode) region.draw(screenW, screenH)
     killBanner.draw(screenW, screenH)
     renderMarkNotice(screenW)
   }

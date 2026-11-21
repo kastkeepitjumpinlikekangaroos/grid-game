@@ -82,9 +82,16 @@ A tick box is styled as a field is (`.check-box` in theme.css).
 
 `screens/Chrome` frames every screen after login the way a web site's pages share a header: the
 world behind it and a top bar with the game's name, a tab per place to go (Lobbies, Practice, Ranked,
-Leaderboard), a flag to report a problem, the settings (sliders), the sound switch and the player's chip (their profile). A screen hands `Chrome.page`
+Leaderboard), the MMO's button, a flag to report a problem, the settings (sliders), the sound switch and the player's chip (their profile). A screen hands `Chrome.page`
 its body and its tab, and a `leave` for what going elsewhere must undo — the lobby room leaves the
 lobby, the ranked queue leaves the queue, the scoreboard goes back to the browser.
+
+The **MMO** button (design/mmo.md) is no tab: it has no page. It is gold, as what a page is for is,
+with a globe, after the tabs (`.nav-mmo`); pressed, it runs the page's `leave`, holds still, and asks
+the app to go into the world (`Screens.enterMmo`, as the character last picked), whose window then
+replaces the page. Refused, the lobby browser comes up with why on it as an error
+(`Theme.worldFailureMessage`; the gallery's `05b_lobbies_world_refused`): the page the button was on
+gave its listeners up to the world's.
 
 `screens/MapPickerDialog` is the maps for a lobby's host, from the map chip in the lobby room's
 heading or the map's picture beside it: a `Wide` carousel on a card over the room, as the settings'

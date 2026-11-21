@@ -35,6 +35,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
+| `hud/RegionPainter` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, and a region walked into announced big in its theme's colours |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
@@ -444,15 +445,15 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     their frames, the first after it falls due (a 50ms step two, three or four frames after the
     last at 60 fps), and the network adds its own. So the pace is measured over the last 0.6s of
     cells unless the last quarter second is more than a fifth off that (a slow, a boost, a stop:
-    then that); and the walk is eased toward having 30ms of its pace left to walk to the newest
-    cell as the next one arrives (`BUFFER_S`, the most a walker's frame and a home network make a
-    step late), judged at each arrival and averaged over four. Until 2026-11-12 the pace was the
+    then that); and the walk is eased toward having 45ms of its pace left to walk to the newest
+    cell as the next one arrives (`BUFFER_S`, the most a walker's frame, a home network and the
+    server's tick make a step late), judged at each arrival and averaged over four. Until 2026-11-12 the pace was the
     last quarter second's, moving with every step a frame early or late, and the walk kept 0.8 of a
     cell behind the newest, judged every frame: that rose a cell with each arrival and fell away
     till the next, so the walk sped up and slowed down with it three times a step, and in cells it
     was a third less time in hand for a diagonal walker (whose steps are 1.4 cells) than for one
     walking straight, so it caught up with the newest cell and stood still whenever one came a
-    little late. Catching up begins past 2 cells or 0.1s of the pace, whichever is more, for the
+    little late. Catching up begins past 2 cells or 0.13s of the pace, whichever is more, for the
     same reason. On a diagonal walk heard as another client steps it (its frames wandering a
     millisecond, the network 20-28ms), drawn by the real loop and renderer with the screen on, a
     frame's step was anything from nothing to 1.25 times the pace (sd 19%; 10 frames of 294 under
@@ -460,6 +461,17 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     on a Wi-Fi's 60-90ms, frames under half the pace went from 19-32 in ten seconds to under one.
     The price is that everyone else is drawn about 45ms behind the newest cell heard of them, where
     it was about 25ms.
+  - **Since 2026-11-15 the server holds every step it relays for its tick's datagram** (up to 30ms:
+    design/networking.md, *One datagram a tick*), so cells come on the tick's beat, not the
+    walker's, and the walk keeps 45ms of its pace in hand (`BUFFER_S`, was 30), catching up past 0.13s
+    of it (was 0.1). Simulated (`RemoteMotionTest`: walks at a ranged and a melee pace, straight and
+    diagonal, stepped on the walker's own frames, 10-14ms each way and the tick wherever it falls), the
+    old 30ms drew a walk relayed on the tick up to 28-92% off its pace in a frame now and then, a melee
+    walker nearly stopping about once in 2,560 frames (sd 3.8-4.6%, against 1.7-3.3% before the
+    tick); with 45ms, never more than 23% off (sd 3.1-4.1%). A bigger buffer alone made it worse, even
+    without the tick: it put the walk past the old 0.1s into catching up more often. The price is
+    15ms more: a walker is drawn 96-99ms behind where they really are, which was 63-66ms before the
+    tick (81-84 with the tick and the old buffer), the network's 20-28 included.
 - **A knockback is slid, not walked or jumped.** A push is a server move the server also counts as
   a knockback (design/combat.md), and a new count in a player's updates makes `RemoteMotion` slide
   them from where they are drawn to where it put them: out faster than anyone runs and slowing to
@@ -778,6 +790,15 @@ sets the grade whenever the world's background changes, and for `sky`, `sea` and
   daylight the warm pool of light round every player reads as a spotlight on the grass.
   Explosions still flash.
 `desert` is one of the bright ones too, since its maps were made (2026-11-14).
+
+**In a world made of regions the grade is the region's** (the MMO's: design/mmo.md). The background
+the frame is graded by, its weather falls in and its edge shows is the one of the region the player
+is drawn in (`WorldData.regionAt`, a few comparisons a frame), the world's own between them; the
+region is the frame's `currentRegion`, which the HUD names. A region crossed into eases the grade
+over to its own (bloom's threshold and strength, the vignette, the lights' gain and the ambient,
+two thirds of the way in half a second: `easeGrade`), and what falls in the last region's weather
+falls out; a new world's grade is set at once, as it always was. So a map with no regions, every
+map a lobby plays, is graded exactly as before.
 
 `space` is a station's deck floating in the dark, and is graded nearly as the bright maps are:
 `toneMap` 0, bloom above 0.9 at 0.2 (shots and blasts still glow in the dark), vignette 0.16,

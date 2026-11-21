@@ -153,6 +153,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     clientState = ClientState.LOBBY_BROWSER
     forgetLobby()
     isPracticeMode = false
+    isMmoMode = false
     localTeamId = 0
     forgetMatch()
   }

@@ -201,6 +201,8 @@ final class FuzzRun(loop: Loopback, tableCount: Int = 3) {
     if (loop.strict) {
       assertTrue("players took steps", loop.tally("steps taken") > 0)
       assertTrue("players' shots were taken", loop.tally("primary shots taken") > 0)
+      // Only once nothing is waiting for a tick's datagrams: after every tick, it should be thousands
+      assertTrue("the clients were held to agreeing with the server", loop.tally("agreements checked") > 100)
     }
   }
 }

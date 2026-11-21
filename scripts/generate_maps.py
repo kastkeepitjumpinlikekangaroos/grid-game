@@ -1384,19 +1384,23 @@ MAPS = [meadow, lagoon, snowglobe, crucible, caldera, cinderlands, crypt, gravey
         tomb, oasis, dunes, wildwood, archipelago, tundra]
 
 
+# A tile's colour in the top-down pictures --preview draws (and generate_realm.py's)
+PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231, 176), DEEP: (46, 128, 214),
+                   SNOW: (242, 247, 255), ICE: (192, 234, 252), PATH: (230, 198, 140), FLOWERS: (250, 170, 200),
+                   TREE: (60, 140, 60), BUSH: (90, 170, 80), ROCK: (140, 136, 130), MUSHROOM: (255, 146, 52),
+                   PALM: (40, 150, 70), PINE: (40, 110, 80), SNOWMAN: (255, 90, 90), PLANKS: (200, 150, 96),
+                   CLIFF: (150, 100, 60), CORAL: (255, 110, 140), RUINS: (225, 220, 205), ICE_BLOCK: (120, 190, 240),
+                   LAVA: (255, 128, 40), ASH: (140, 134, 134), BASALT: (60, 56, 80), OBSIDIAN: (120, 90, 190),
+                   CINDER: (150, 112, 108), CHARRED_TREE: (40, 30, 36), MAGMA_ROCK: (255, 200, 90), MOUNTAIN: (130, 124, 130),
+                   DEAD_GRASS: (104, 134, 122), TOMBSTONE: (220, 220, 240), DEAD_TREE: (70, 60, 84), CRYPT: (60, 58, 80),
+                   LANTERN: (255, 214, 110), COBBLE: (182, 180, 192), DIRT: (192, 142, 94), STONE: (214, 208, 196),
+                   WALL: (150, 130, 100), DUNE: (238, 196, 120), CACTUS: (60, 150, 70), OBELISK: (170, 120, 60),
+                   MESA: (190, 100, 60), BONES: (255, 255, 255), CYPRESS: (40, 84, 80)}
+
+
 def preview(m, out):
     from PIL import Image
-    colours = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231, 176), DEEP: (46, 128, 214),
-               SNOW: (242, 247, 255), ICE: (192, 234, 252), PATH: (230, 198, 140), FLOWERS: (250, 170, 200),
-               TREE: (60, 140, 60), BUSH: (90, 170, 80), ROCK: (140, 136, 130), MUSHROOM: (255, 146, 52),
-               PALM: (40, 150, 70), PINE: (40, 110, 80), SNOWMAN: (255, 90, 90), PLANKS: (200, 150, 96),
-               CLIFF: (150, 100, 60), CORAL: (255, 110, 140), RUINS: (225, 220, 205), ICE_BLOCK: (120, 190, 240),
-               LAVA: (255, 128, 40), ASH: (140, 134, 134), BASALT: (60, 56, 80), OBSIDIAN: (120, 90, 190),
-               CINDER: (150, 112, 108), CHARRED_TREE: (40, 30, 36), MAGMA_ROCK: (255, 200, 90), MOUNTAIN: (130, 124, 130),
-               DEAD_GRASS: (104, 134, 122), TOMBSTONE: (220, 220, 240), DEAD_TREE: (70, 60, 84), CRYPT: (60, 58, 80),
-               LANTERN: (255, 214, 110), COBBLE: (182, 180, 192), DIRT: (192, 142, 94), STONE: (214, 208, 196),
-               WALL: (150, 130, 100), DUNE: (238, 196, 120), CACTUS: (60, 150, 70), OBELISK: (170, 120, 60),
-               MESA: (190, 100, 60), BONES: (255, 255, 255), CYPRESS: (40, 84, 80)}
+    colours = PREVIEW_COLOURS
     img = Image.new("RGB", (m.size, m.size))
     px = img.load()
     for y in range(m.size):

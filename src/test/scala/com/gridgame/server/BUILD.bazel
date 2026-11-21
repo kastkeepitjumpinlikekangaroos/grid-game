@@ -67,6 +67,8 @@ scala_library(
     ("position_authority_test", "PositionAuthorityTest.scala", []),
     ("respawn_test", "RespawnTest.scala", []),
     ("player_relay_test", "PlayerRelayTest.scala", []),
+    # What a match says by UDP goes out at its tick's end: one signed datagram a player, in order
+    ("tick_datagrams_test", "TickDatagramsTest.scala", []),
     ("phase_shift_test", "PhaseShiftTest.scala", []),
     ("item_test", "ItemTest.scala", []),
     ("session_test", "SessionTest.scala", []),
@@ -83,6 +85,9 @@ scala_library(
     # The central server handing matches to match servers it scripts: packed, given back, waiting for room, drained
     ("match_director_test", "MatchDirectorTest.scala", []),
     ("lobby_flow_test", "LobbyFlowTest.scala", ["//worlds:world_files"]),
+    # The MMO's world through GameServer: opened by the first to ask, arrived in while it runs, its hub,
+    # no opening or end, a death brought back in its region, listed nowhere, closed by the last to leave
+    ("mmo_world_test", "MmoWorldTest.scala", ["//worlds:world_files"]),
     # What the lobby browser and a lobby room take from a player and tell everyone, on a clock of the test's own
     ("lobby_rules_test", "LobbyRulesTest.scala", ["//worlds:world_files"]),
     ("trap_test", "TrapTest.scala", []),
@@ -113,6 +118,20 @@ scala_library(
     # What the server writes down of a match for a report about it, and the match's id its players are told; it starts a lobby's match, so it reads the maps
     ("match_journal_test", "MatchJournalTest.scala", ["//worlds:world_files"]),
 ]]
+
+# What sending a match's datagrams costs a packet: one a packet against one a player a tick, through
+# the real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*). Not a test.
+scala_binary(
+    name = "fanout_bench",
+    testonly = True,
+    srcs = ["FanoutBench.scala"],
+    main_class = "com.gridgame.server.FanoutBench",
+    runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
+    deps = [
+        "//src/main/scala/com/gridgame/common",
+        "//src/main/scala/com/gridgame/server:server_lib",
+    ] + NETTY,
+)
 
 # The balance simulator: free-for-alls of bots on a clock of their own, a line a player of who
 # killed whom with what (scripts/balance, which runs it side by side on candidate rosters;

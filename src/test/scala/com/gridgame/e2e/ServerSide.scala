@@ -70,6 +70,10 @@ object E2EServer {
     case _ =>
   }
   def isRunning(gi: GameInstance): Boolean = gi.running
+  /** What the match has waiting for the player's datagram at its tick's end (UdpBatches). */
+  def waiting(gi: GameInstance, id: UUID): Seq[Array[Byte]] = gi.datagrams.waiting(id)
+  /** Has the match nothing waiting for anyone's datagram? */
+  def nothingWaiting(gi: GameInstance): Boolean = gi.datagrams.isEmpty
   /** How many items `start` would spawn in a batch on this match's map. */
   def itemBatch(gi: GameInstance): Int = Math.max(3, Math.min(20, gi.world.width * gi.world.height / 2000))
 

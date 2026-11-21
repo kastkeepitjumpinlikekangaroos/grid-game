@@ -30,6 +30,9 @@ object GameEvent {
  * [28-29] kills (short), [30-31] deaths (short),
  * [32-47] targetUUID (victim), [48-51] openingMs (int), [52] openingRules, [53] rank,
  * [54-55] spawnX (short), [56-57] spawnY (short), [58] teamId, [59-63] reserved
+ *
+ * spawnX, spawnY: where a RESPAWN brings the player back, and where a KILL's victim fell (zeros from
+ * a server before 2026-11-15, which didn't say).
  */
 class GameEventPacket(
     sequenceNumber: Int,

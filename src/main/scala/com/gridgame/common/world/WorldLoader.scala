@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Position, Tile, WorldData}
+import com.gridgame.common.model.{Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -92,7 +92,24 @@ object WorldLoader {
       spawnPoints += new Position(width / 2, height / 2)
     }
 
-    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background)
+    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root))
+  }
+
+  /** A world's regions, if it is made of several (the MMO's): each a disc with a name and a background,
+    * one of them perhaps the hub. */
+  private def parseRegions(root: JsonObject): Seq[Region] = {
+    if (!root.has("regions")) return Nil
+    val arr = root.getAsJsonArray("regions")
+    (0 until arr.size()).map { i =>
+      val r = arr.get(i).getAsJsonObject
+      Region(
+        r.get("name").getAsString,
+        if (r.has("background")) r.get("background").getAsString else "sky",
+        r.get("x").getAsInt,
+        r.get("y").getAsInt,
+        r.get("radius").getAsInt,
+        r.has("hub") && r.get("hub").getAsBoolean)
+    }
   }
 
   private def parseLayer(layer: JsonObject, tiles: Array[Array[Tile]], width: Int, height: Int): Unit = {

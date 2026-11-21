@@ -37,6 +37,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and the `Cast` it was fired in (every projectile one press of an attack fired, which pushes a
   player once however many of them strike).
 - `WorldData`, `Tile` (with `TileForm`: ground, pool, block, prop), `TeamDivider`, `MatchOpening`.
+  A world made of several parts (the MMO's) has `regions` (`Region`: a named disc with the
+  background it is graded by, one of them the hub), and says which one a point is in (`regionAt`,
+  allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
+  (`nearestRegion`); a lobby's map has none (design/mmo.md).
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, and the space maps' deck over open space;
   ground built in pieces and blocks take none; all fifteen layers the shader has room for are taken) and how the one soft, inked edge between them looks,

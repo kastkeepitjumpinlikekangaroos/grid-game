@@ -186,6 +186,7 @@ trait Lobby { this: GameClient =>
   // the lobby room shows as picked: the server enters us as it, not as whatever it last heard.
   def createLobby(name: String, mapIndex: Int, durationMinutes: Int): Unit = {
     isLobbyHost = true
+    isMmoMode = false
     val packet = new LobbyActionPacket(
       sequenceNumber.getAndIncrement(), localPlayerId, Packet.getCurrentTimestamp, LobbyAction.CREATE, 0.toShort,
       mapIndex.toByte, durationMinutes.toByte, 0.toByte, Constants.MAX_LOBBY_PLAYERS.toByte,
@@ -196,6 +197,7 @@ trait Lobby { this: GameClient =>
 
   def joinLobby(lobbyId: Short): Unit = {
     isLobbyHost = false
+    isMmoMode = false
     val packet = new LobbyActionPacket(
       sequenceNumber.getAndIncrement(), localPlayerId, Packet.getCurrentTimestamp, LobbyAction.JOIN, lobbyId,
       characterId = selectedCharacterId
@@ -235,9 +237,26 @@ trait Lobby { this: GameClient =>
 
   def startPractice(): Unit = {
     isPracticeMode = true
+    isMmoMode = false
     val packet = new LobbyActionPacket(
       sequenceNumber.getAndIncrement(), localPlayerId, Packet.getCurrentTimestamp,
       LobbyAction.PRACTICE_START, 0.toShort,
+      0.toByte, 0.toByte, 0.toByte, 0.toByte, 0.toByte, "", selectedCharacterId
+    )
+    send(packet)
+  }
+
+  /**
+   * Into the MMO's world as the character selected (design/mmo.md). The server answers JOINED (the
+   * world's lobby) and GAME_STARTING, and then sends the world as it stands, as it sends a match to a
+   * player coming back to one; or ACTION_FAILED with why.
+   */
+  def joinMmo(): Unit = {
+    isMmoMode = true
+    isPracticeMode = false
+    val packet = new LobbyActionPacket(
+      sequenceNumber.getAndIncrement(), localPlayerId, Packet.getCurrentTimestamp,
+      LobbyAction.MMO_JOIN, 0.toShort,
       0.toByte, 0.toByte, 0.toByte, 0.toByte, 0.toByte, "", selectedCharacterId
     )
     send(packet)

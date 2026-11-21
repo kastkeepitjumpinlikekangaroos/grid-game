@@ -60,6 +60,17 @@ object ServerTestKit {
     PacketSerializer.deserialize(bytes)
   }
 
+  /** The packets of a datagram the server wrote: a batch (PacketBatch), its signature unchecked. A
+    * datagram that isn't one fails the test. */
+  def decodeDatagram(buf: ByteBuf): Seq[Packet] = {
+    val bytes = new Array[Byte](buf.readableBytes())
+    buf.getBytes(buf.readerIndex(), bytes)
+    buf.release()
+    val payloads = PacketBatch.payloadsOf(bytes, bytes.length)
+    if (payloads == null) throw new AssertionError(s"a datagram of ${bytes.length} bytes that isn't a batch")
+    payloads.toSeq.map(PacketSerializer.deserialize)
+  }
+
   /** An EmbeddedChannel whose far end looks like a real TCP peer, for code that asks the channel
     * for the client's address.
     *
@@ -127,7 +138,10 @@ object ServerTestKit {
 /**
  * One match, driven by hand: nothing runs on its own, the test calls the ticks. Players get a TCP
  * channel and a UDP address of their own, and everything the server sends them is kept, per
- * player, to be read back with [[tcpSent]] and [[udpSent]].
+ * player, to be read back with [[tcpSent]] and [[udpSent]]. What goes by UDP waits for the end of
+ * the match's tick (one datagram a player a tick: UdpBatches); [[udpSent]] reads it as sent, the
+ * tick's end sending whatever is still waiting, so a test of what players are told needn't tick
+ * for it. [[datagramsSent]] is what went out by UDP, datagram by datagram, without that.
  *
  * The match is under way: its opening — a wall down the middle of the map in Teams, holstered
  * abilities in a free-for-all ([[com.gridgame.common.model.MatchOpening]]) — is over unless the
@@ -152,7 +166,8 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
   }
 
   private val tcp = mutable.Map[UUID, EmbeddedChannel]()
-  private val udpInbox = mutable.Map[InetSocketAddress, mutable.Buffer[Packet]]()
+  // A datagram's packets at a time
+  private val udpInbox = mutable.Map[InetSocketAddress, mutable.Buffer[Seq[Packet]]]()
   private var seq = 0
 
   /** A player at (x, y); a bot with a bot's id (`new UUID(0L, n)`, TeamAssignment.isBot). One not
@@ -185,8 +200,20 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     Iterator.continually(ch.readOutbound[ByteBuf]()).takeWhile(_ != null).map(decode).toSeq
   }
 
-  /** What the player was sent over UDP since the last call. */
+  /** What the player was sent over UDP since the last call, with what was still waiting for the
+    * tick's end sent now. */
   def udpSent(p: Player): Seq[Packet] = {
+    instance.sendDatagrams()
+    drainUdp()
+    val inbox = udpInbox(p.getUdpAddress)
+    val out = inbox.toList.flatten
+    inbox.clear()
+    out
+  }
+
+  /** What went to the player by UDP since the last call, as it went: a datagram (a batch of packets)
+    * at a time. Nothing waiting for the tick's end is sent for it. */
+  def datagramsSent(p: Player): Seq[Seq[Packet]] = {
     drainUdp()
     val inbox = udpInbox(p.getUdpAddress)
     val out = inbox.toList
@@ -198,15 +225,16 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     udp.runPendingTasks()
     Iterator.continually(udp.readOutbound[DatagramPacket]()).takeWhile(_ != null).foreach { d =>
       udpInbox.get(d.recipient()) match {
-        case Some(inbox) => inbox += decode(d.content())
+        case Some(inbox) => inbox += decodeDatagram(d.content())
         case None => d.release()
       }
     }
   }
 
-  /** Forget everything sent so far. */
+  /** Forget everything sent so far, and everything waiting to be. */
   def clearSent(): Unit = {
     tcp.keys.foreach(id => instance.registry.get(id) match { case null => case p => tcpSent(p) })
+    instance.sendDatagrams()
     drainUdp()
     udpInbox.values.foreach(_.clear())
   }

@@ -19,7 +19,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
   // Its words, made once: a match's language doesn't change while it is played
   private var wordsMade = false
   private var sTitle, sBack, sQuality, sResolution, sZoom, sResume, sLeave, sEndPractice, sLeaveAgain,
-    sEndAgain, sScoreboard, sFullScreen, sMark: String = _
+    sEndAgain, sScoreboard, sFullScreen, sMark, sLeaveWorld: String = _
   private val qualityNames = new Array[String](3)
   private val resolutionNames = new Array[String](MaxResolutions)
   private var resolutionNamesFor = -1
@@ -35,6 +35,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     sZoom = upper(Messages.t("Camera zoom"))
     sResume = Messages.t("Resume")
     sLeave = Messages.t("Leave match")
+    sLeaveWorld = Messages.t("Leave the world")
     sEndPractice = Messages.t("End practice")
     sLeaveAgain = Messages.t("Press again to leave")
     sEndAgain = Messages.t("Press again to end practice")
@@ -140,7 +141,8 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     segmentWords(ResolutionBase, menu.resolutionCount, menu.pickedResolution, resolutionNames)
 
     val practice = client.isPracticeMode
-    val leaveWords = if (menu.leaveArmed) (if (practice) sEndAgain else sLeaveAgain) else (if (practice) sEndPractice else sLeave)
+    val leaveWords = if (menu.leaveArmed) (if (practice) sEndAgain else sLeaveAgain)
+      else if (practice) sEndPractice else if (client.isMmoMode) sLeaveWorld else sLeave
     centred(fontMedium, leaveWords, Leave, if (menu.leaveArmed) 1f else BerryR, if (menu.leaveArmed) 1f else 0.78f,
       if (menu.leaveArmed) 1f else 0.80f)
     centred(fontMedium, sResume, Resume, OnGoldR, OnGoldG, OnGoldB)

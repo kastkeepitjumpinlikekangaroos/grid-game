@@ -24,6 +24,10 @@ object WorldRegistry {
     "the_tundra.json"
   )
 
+  /** The MMO's world (design/mmo.md): one world of nine regions joined by wilderness, made by
+    * scripts/generate_realm.py. Not a map a lobby can pick, so not in the list above. */
+  val MmoWorld: String = "the_realm.json"
+
   def getFilename(index: Int): String = {
     if (index >= 0 && index < worlds.length) worlds(index) else worlds(0)
   }

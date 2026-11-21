@@ -653,9 +653,9 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     bgCacheValid = false
   }
 
-  /** Draw the background into its cached target again if it shows and has gone stale: its
-    * animation moves on every few frames (RenderQuality.bgCacheInterval). */
-  def refresh(world: WorldData, visible: Boolean): Unit = {
+  /** Draw `background` (the world's, or the region's we stand in) into its cached target again if it
+    * shows and has gone stale: its animation moves on every few frames (RenderQuality.bgCacheInterval). */
+  def refresh(background: String, visible: Boolean): Unit = {
     if (!visible) bgCacheValid = false // stale by the time it next shows
     // and drawn for another view (the window's size, or the camera's zoom, changed)
     if (canvasW != bgCacheCanvasW || canvasH != bgCacheCanvasH) bgCacheValid = false
@@ -666,7 +666,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       glClearColor(0f, 0f, 0f, 1f)
       glClear(GL_COLOR_BUFFER_BIT)
       shapeBatch.begin(projection)
-      renderBackground(world.background)
+      renderBackground(background)
       shapeBatch.end()
       bgCacheFBO.unbindTarget()
       bgCacheValid = true; bgCacheTick = animationTick; bgCacheType = bgType

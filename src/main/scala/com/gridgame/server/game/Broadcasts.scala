@@ -9,7 +9,11 @@ import com.gridgame.common.protocol._
 import java.util.UUID
 
 /** Telling everyone in the match: each packet serialized once and sent to every player, over the
-  * transport its type names — at once, or buffered and flushed at the end of a tick. */
+  * transport its type names. By TCP at once, or from a tick buffered and flushed as it ends
+  * (`flushTcp`). By UDP it is kept for the player's datagram of this tick (`datagrams`), which the
+  * projectile tick sends as it ends (`sendDatagrams`): a player is sent one signed datagram a tick
+  * with everything the match said to them by UDP since the last (design/networking.md, *One
+  * datagram a tick*). */
 trait Broadcasts { this: GameInstance =>
   /**
    * What the rest of the match is told about a packet the match took from a player. A position
@@ -35,7 +39,7 @@ trait Broadcasts { this: GameInstance =>
     registry.forEachPlayer { player =>
       if (excludePlayerId == null || !player.getId.equals(excludePlayerId)) {
         try {
-          outbox.sendRaw(data, isTcp, player)
+          if (isTcp) outbox.sendRaw(data, true, player) else datagrams.keep(player, data)
         } catch {
           case _: Exception => // Skip disconnected player; don't crash broadcast loop
         }
@@ -43,26 +47,31 @@ trait Broadcasts { this: GameInstance =>
     }
   }
 
-  /** Buffered broadcast: write without flushing. Call flushAllInstancePlayers() after the batch. */
+  /** Buffered broadcast, from a tick: by TCP written without flushing, so call flushTcp() after the
+    * batch; by UDP kept for the tick's datagrams, as any broadcast is. */
   private[game] def broadcastBuffered(packet: Packet): Unit = {
     val data = packet.serialize()
     val isTcp = packet.getType.tcp
     registry.forEachPlayer { player =>
       try {
-        outbox.sendRawBuffered(data, isTcp, player)
+        if (isTcp) outbox.sendRawBuffered(data, true, player) else datagrams.keep(player, data)
       } catch {
         case _: Exception =>
       }
     }
   }
 
-  /** Flush all channels after a batch of buffered broadcasts. */
-  private[game] def flushAllInstancePlayers(): Unit = {
+  /** Flush every player's TCP channel after a batch of buffered broadcasts. */
+  private[game] def flushTcp(): Unit = {
     registry.forEachPlayer { player =>
       try { outbox.flush(player) } catch { case _: Exception => }
     }
-    outbox.flushUdp()
   }
+
+  /** Send every player of the match what was kept for them by UDP since the last tick: one signed
+    * datagram each (UdpBatches.flush). The projectile tick's last act; a player who has left is
+    * sent nothing more. */
+  private[server] def sendDatagrams(): Unit = datagrams.flush(id => registry.get(id))
 
   def broadcastPlayerUpdate(packet: PlayerUpdatePacket): Unit = {
     broadcastToInstance(packet)

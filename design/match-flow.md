@@ -97,6 +97,7 @@ everyone gets the same half minute to find their feet and pick their ground.
   dimmed: a held slot is not a cooldown, and nothing it does will start one.
 - **Bots hold their fire too** (`BotController.tickBot`): a bot spends the opening walking and
   looking for a target, and shooting at nothing.
+- **Nor has the MMO's world** (design/mmo.md): it doesn't end either, and has no clock.
 - **Practice has no opening at all** (`GameInstance.begin` reads `isPractice`): it is where a
   player goes to try a character out, and holding its fire for thirty seconds is the one thing an
   opening must not do there. A ranked duel is a free-for-all of two, and holds fire like any other.

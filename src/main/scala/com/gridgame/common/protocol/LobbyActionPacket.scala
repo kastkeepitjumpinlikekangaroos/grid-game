@@ -27,6 +27,10 @@ object LobbyAction {
   // Server -> joiner: one lobby member (lobbyName = name), sent for every member, the joiner
   // included, in the order teams are dealt. Unlike PLAYER_JOINED it isn't news to announce.
   val MEMBER: Byte = 18
+  // Client -> server: put me in the MMO's world (characterId = the character to play), which is
+  // opened if nobody is in it. The answer is a JOINED and a GAME_STARTING, then the world as a
+  // rejoin is sent a match (design/mmo.md), or an ACTION_FAILED.
+  val MMO_JOIN: Byte = 19
 }
 
 /** Why a lobby request failed, carried in the lobbyStatus byte of an ACTION_FAILED reply. */

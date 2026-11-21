@@ -29,6 +29,7 @@ class MapEditorTest {
     assertEquals(s"$what: its size", (a.width, a.height), (b.width, b.height))
     assertEquals(s"$what: its background", a.background, b.background)
     assertEquals(s"$what: its spawns", a.spawnPoints.map(p => (p.getX, p.getY)), b.spawnPoints.map(p => (p.getX, p.getY)))
+    assertEquals(s"$what: its regions (the MMO's world has them)", a.regions, b.regions)
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }

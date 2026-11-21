@@ -108,6 +108,9 @@ object Constants {
   val MAX_LOBBY_NAME_LEN: Int = 24
   val TIME_SYNC_INTERVAL_S: Int = 10
   val MAX_LOBBY_PLAYERS: Int = 32
+  // How many can be in the MMO's world at once (design/mmo.md). Everyone in it still hears
+  // everything said in it, as in a match, until updates are sent by range
+  val MMO_MAX_PLAYERS: Int = 64
   val RANKED_FFA_MAX_PLAYERS: Int = 8
 
   // CC immunity — guaranteed free window after a freeze expires

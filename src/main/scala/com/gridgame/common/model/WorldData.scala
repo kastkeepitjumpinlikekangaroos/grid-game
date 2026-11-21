@@ -6,8 +6,47 @@ class WorldData(
   val height: Int,
   val tiles: Array[Array[Tile]],
   val spawnPoints: Seq[Position],
-  val background: String = "sky"
+  val background: String = "sky",
+  /** The world's named parts, if it is made of several (the MMO's: [[Region]]); a lobby's map has none. */
+  val regions: Seq[Region] = Nil
 ) {
+  private val regionArray: Array[Region] = regions.toArray
+
+  /** The region (x, y) is in, or null where it is in none (the wilderness between them, or anywhere
+    * in a world with none). Allocates nothing: the renderer asks every frame. */
+  def regionAt(x: Double, y: Double): Region = {
+    var i = 0
+    while (i < regionArray.length) {
+      val r = regionArray(i)
+      if (r.contains(x, y)) return r
+      i += 1
+    }
+    null
+  }
+
+  /** The background (x, y) is drawn and graded by: its region's, or the world's own outside them. */
+  def backgroundAt(x: Double, y: Double): String = {
+    val r = regionAt(x, y)
+    if (r != null) r.background else background
+  }
+
+  /** The region whose edge is nearest (x, y), the one it is in if it is in one; null in a world
+    * with none. */
+  def nearestRegion(x: Double, y: Double): Region = {
+    var best: Region = null
+    var bestD = Double.MaxValue
+    var i = 0
+    while (i < regionArray.length) {
+      val r = regionArray(i)
+      val d = r.distanceFromEdge(x, y)
+      if (d < bestD) { best = r; bestD = d }
+      i += 1
+    }
+    best
+  }
+
+  /** The region a player arriving in the world is put in, or null in a world without one. */
+  def hub: Region = regions.find(_.hub).orNull
 
   /**
    * The opening divider standing over this world while a team match begins, or null (see

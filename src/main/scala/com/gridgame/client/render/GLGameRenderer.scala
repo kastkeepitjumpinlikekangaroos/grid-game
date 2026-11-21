@@ -63,7 +63,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val matchInfo = new MatchInfoPainter(ctx)
   private val practice = new PracticePainter(ctx)
   private val killBanner = new KillBannerPainter(ctx)
-  private val hud = new HudPainter(ctx, abilityBar, chat, matchInfo, practice, items, killBanner)
+  private val region = new RegionPainter(ctx)
+  private val hud = new HudPainter(ctx, abilityBar, chat, matchInfo, practice, items, killBanner, region)
   private val deathScreens = new DeathScreenPainter(ctx)
   private val cursor = new CursorPainter(ctx)
 
@@ -105,13 +106,22 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   // Match start fade-in (overlay alpha: 1.0 → 0.0 over 500ms)
   private var matchStartTime: Long = 0L
   private val MATCH_FADE_IN_MS = 500
+  // How quickly the grade eases over to a region's crossed into: two thirds of the way in half a second
+  private val GradeEaseS = 0.45f
 
   // Cached framebuffer size to skip redundant PostProcessor.resize() calls
   private var lastFbWidth = 0
   private var lastFbHeight = 0
 
-  // Cached background name (avoids per-frame string match in setAmbientForBackground)
+  // Cached background name (avoids per-frame string match in setAmbientForBackground), and the world
+  // it was the background of: crossing into a region of the same world eases the grade over to its
+  // look, where a new world's is set at once
   private var _cachedBackground: String = _
+  private var _gradedWorld: WorldData = _
+  // The grade being eased toward, since a region was crossed: bloom's threshold and strength, the
+  // vignette, the lights' gain and the ambient light, in that order (setGrade, easeGrade)
+  private val gradeTarget = new Array[Float](5)
+  private var gradeEasing = false
 
   private def ensureInitialized(width: Int, height: Int): Unit = {
     if (initialized) return
@@ -238,13 +248,20 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       lastFbHeight = sceneH
     }
 
-    // Dynamic lighting: clear lights and set ambient for current background (only recompute on change)
+    // Dynamic lighting: clear lights and set ambient for current background (only recompute on change).
+    // In a world made of regions (the MMO's) the background is the region's we stand in: its light,
+    // its weather and what shows past the world's edge follow us from one to the next
     lightSystem.clear()
-    val bg = world.background
+    val region = world.regionAt(visualPosX, visualPosY)
+    currentRegion = region
+    val bg = if (region != null) region.background else world.background
     if (bg ne _cachedBackground) {
+      val ease = world eq _gradedWorld
       _cachedBackground = bg
-      setGrade(bg)
+      _gradedWorld = world
+      setGrade(bg, ease)
     }
+    if (gradeEasing) easeGrade(deltaSec.toFloat)
 
     // Update damage numbers
     damageNumbers.update(deltaSec.toFloat)
@@ -258,7 +275,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // of a match, drawing it was a full-screen redraw every few frames and a full-screen blit
     // every frame — a fifth of the frame's pixels — all of it painted over by the ground.
     val bgVisible = !IsometricTransform.viewInsideWorld(camOffX, camOffY, canvasW, canvasH, world.width, world.height)
-    backgrounds.refresh(world, bgVisible)
+    backgrounds.refresh(bg, bgVisible)
     gpuMark("bg render")
 
     postProcessor.beginScene()
@@ -418,7 +435,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
 
     // === Falling snow, in front of everything, over a snowy map; embers rising over a volcano ===
     if (bgType == 5 || bgType == 7) {
-      particles.spawnWeather(world.background, dt)
+      particles.spawnWeather(_cachedBackground, dt)
       weatherParticles.render(shapeBatch)
     }
 
@@ -542,13 +559,15 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     endAll()
   }
 
-  /** The grade for a map's background, set whenever the background changes. */
-  private def setGrade(bg: String): Unit = {
+  /** The grade for a map's background, set whenever the background changes: at once for a new world,
+    * and eased toward over a second or so (easeGrade) when the player crosses into another region of
+    * the same one, so walking into the graveyard is dusk falling rather than a switch thrown. */
+  private def setGrade(bg: String, ease: Boolean = false): Unit = {
     bgType = bg match {
       case "sky" => 0; case "cityscape" => 1; case "space" => 2; case "desert" => 3; case "ocean" => 4
       case "snow" => 5; case "sea" => 6; case "volcano" => 7; case "night" => 8; case _ => 0
     }
-    lightSystem.setAmbientForBackground(bg)
+    if (!ease) lightSystem.setAmbientForBackground(bg)
     // The bright maps show their art's own colours. ACES lifts mid-tones and pulls highlights
     // down, which a dark map wants and a meadow doesn't (it came out pastel), and at the dark
     // maps' threshold sunlit sand and snow bloomed into a haze over everything; here only
@@ -561,17 +580,45 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // lava, the lanterns, shots and players light them.
     val space = bgType == 2 || bgType == 7 || bgType == 8
     postProcessor.toneMap = if (bright || space) 0f else 1f
-    postProcessor.bloomThreshold = if (bright) 0.97f else if (space) 0.9f else 0.80f
-    postProcessor.bloomStrength = if (bright) 0.16f else if (space) 0.2f else 0.22f
+    gradeTarget(0) = if (bright) 0.97f else if (space) 0.9f else 0.80f      // bloom's threshold
+    gradeTarget(1) = if (bright) 0.16f else if (space) 0.2f else 0.22f      // bloom's strength
     // and a lighter vignette, which greys a snowfield's edges
-    postProcessor.vignetteStrength = if (bright) 0.12f else if (space) 0.16f else 0.25f
+    gradeTarget(2) = if (bright) 0.12f else if (space) 0.16f else 0.25f
     // In daylight a warm pool of light round every player reads as a spotlight on the grass;
     // explosions still flash
-    lightSystem.gain = if (bright) 0.35f else if (space) 0.6f else 1f
+    gradeTarget(3) = if (bright) 0.35f else if (space) 0.6f else 1f
+    gradeTarget(4) = LightSystem.ambientFor(bg)
     // and a shot carries no light at all: on sand or snow its pool only brightened the ground
     // round it toward white, washing out the pale ones (render_audit measured it)
     projectileLights = !bright
-    weatherParticles.clear()
+    if (ease) gradeEasing = true
+    else {
+      postProcessor.bloomThreshold = gradeTarget(0)
+      postProcessor.bloomStrength = gradeTarget(1)
+      postProcessor.vignetteStrength = gradeTarget(2)
+      lightSystem.gain = gradeTarget(3)
+      gradeEasing = false
+      weatherParticles.clear()
+    }
+  }
+
+  /** A step of the grade toward the one set (setGrade), two thirds of the way every half second, and
+    * onto it once nothing is visibly off it. The weather a region had falls out as the next one's begins. */
+  private def easeGrade(dt: Float): Unit = {
+    val k = 1f - Math.exp(-Math.max(0f, dt) / GradeEaseS).toFloat
+    postProcessor.bloomThreshold += (gradeTarget(0) - postProcessor.bloomThreshold) * k
+    postProcessor.bloomStrength += (gradeTarget(1) - postProcessor.bloomStrength) * k
+    postProcessor.vignetteStrength += (gradeTarget(2) - postProcessor.vignetteStrength) * k
+    lightSystem.gain += (gradeTarget(3) - lightSystem.gain) * k
+    lightSystem.ambientLevel += (gradeTarget(4) - lightSystem.ambientLevel) * k
+    if (Math.abs(gradeTarget(4) - lightSystem.ambientLevel) < 0.002f && Math.abs(gradeTarget(3) - lightSystem.gain) < 0.004f) {
+      postProcessor.bloomThreshold = gradeTarget(0)
+      postProcessor.bloomStrength = gradeTarget(1)
+      postProcessor.vignetteStrength = gradeTarget(2)
+      lightSystem.gain = gradeTarget(3)
+      lightSystem.ambientLevel = gradeTarget(4)
+      gradeEasing = false
+    }
   }
 
   /** Draw one diagonal's entities, back to front: `head` is the furthest, the rest follow through

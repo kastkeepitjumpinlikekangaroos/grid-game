@@ -81,17 +81,21 @@ final case class MatchSpec(matchId: UUID, lobbyId: Short, name: String, mapIndex
 
 object MatchSpec {
   /**
-   * The slots of a match server's capacity a match takes: what it costs the server, in matches of
-   * eight humans. A match costs for everyone in it (each one's moves and shots taken, checked and
-   * passed on, a bot's thinking) and more for its humans times everyone (each human is sent
-   * everyone's moves and shots): `players × (8 + humans) / 128`, rounded up, and never less than
-   * one. Fitted to what was measured (ops/kubernetes/CLAUDE.md, *How many matches a match server
-   * plays*): sixteen humans cost three matches of eight, one human with seven bots less than one;
-   * thirty-two humans, a lobby's most, are ten.
+   * The slots of a match server's capacity a match takes: what it costs the server, in busy matches
+   * of eight humans. A match costs something for being played at all (its ticks, its items, its
+   * clock), something for everyone in it (each one's moves and shots taken and checked, a bot's
+   * thinking), and something for its humans times everyone (each human is sent everyone's moves and
+   * shots, a tick's worth to a datagram): `(224 + players × (humans + 2)) / 304`, rounded up, and
+   * never less than one. Fitted to what was measured on 2026-11-15 (ops/kubernetes/CLAUDE.md, *How
+   * many matches a match server plays*): a match took 0.0113 + 0.000113 × players + 0.0000502 ×
+   * humans × players of a core, eight humans 0.0153, sixteen 1.7 of that, thirty-two 4.3, eight with
+   * eight bots 1.3. So eight humans are one slot, twelve or sixteen two, twenty-four three,
+   * thirty-two (a lobby's most) five, and eight with any bots two. Until then a match's datagrams
+   * went a packet each and every human cost far more: sixteen humans were three slots, thirty-two ten.
    */
   def slotsFor(humans: Int, bots: Int): Int = {
     val players = humans + bots
-    math.max(1, math.ceil((players * (8 + humans)).toDouble / 128.0).toInt)
+    math.max(1, (224 + players * (humans + 2) + 303) / 304)
   }
 
   /** Read a "start" message; throws IllegalArgumentException if it isn't one. */

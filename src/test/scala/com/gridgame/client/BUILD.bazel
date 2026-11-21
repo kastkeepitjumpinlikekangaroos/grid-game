@@ -50,6 +50,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_aim_test", "GameClientAimTest.scala"),
     # R: both abilities ready again from the press, its own minute from the match's start, a refusal undone
     ("game_client_reset_test", "GameClientResetTest.scala"),
+    # Asking for the MMO's world: one MMO_JOIN as the character selected, MMO mode from the asking to the lobby browser
+    ("game_client_mmo_test", "GameClientMmoTest.scala"),
     # The menu Esc brings up and the scoreboard Tab holds up, through the real keyboard and mouse:
     # nothing walks or casts under the menu, a click it took fires nothing, Tab never stuck up
     ("game_client_menu_test", "GameClientMenuTest.scala"),
@@ -58,6 +60,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("lobby_room_screen_test", "LobbyRoomScreenTest.scala"),
     # The form for a new lobby: the lobby made on the map picked in its carousel
     ("lobby_browser_screen_test", "LobbyBrowserScreenTest.scala"),
+    # The top bar's MMO button on the real screens: the world asked for as the character picked, the lobby left first, a refusal's why
+    ("mmo_button_test", "MmoButtonTest.scala"),
     # The login screen: the form and Remember me, the saved login's card, another account
     ("welcome_screen_test", "WelcomeScreenTest.scala"),
     # Logging in with a refresh token, and out: what the client sends, and the order it hears in

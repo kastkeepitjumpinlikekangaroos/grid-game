@@ -51,6 +51,14 @@ object Metrics {
     .setUnit("{packet}")
     .build()
 
+  /** Every datagram the server sends is a batch of a player's packets (PacketBatch): the packets sent
+    * by UDP over this is how many a datagram carries. */
+  val datagramsSent: LongCounter = meter
+    .counterBuilder("gridgame.datagrams.sent")
+    .setDescription("Datagrams sent by the server, each a batch of one player's packets of a tick")
+    .setUnit("{datagram}")
+    .build()
+
   val packetsDropped: LongCounter = meter
     .counterBuilder("gridgame.packets.dropped")
     .setDescription("Packets dropped server-side (HMAC fail, replay, etc.)")

@@ -1,11 +1,12 @@
 # common/protocol
 
-The wire: every packet's layout, serialization (`PacketSerializer`) and signing (`PacketSigner`), and
-how a server's TLS identity is written (`ServerIdentity`). What
+The wire: every packet's layout, serialization (`PacketSerializer`) and signing (`PacketSigner`), the
+datagram a server's packets go by UDP in (`PacketBatch`), and how a server's TLS identity is written
+(`ServerIdentity`). What
 the server trusts of a packet, who owns a player's position and what a session is are in
 design/networking.md.
 
-80-byte packets (64-byte payload + 16-byte HMAC-SHA256) over TLS-encrypted TCP (reliable) and HMAC-signed UDP (fast updates), using Netty. Byte order: BIG_ENDIAN.
+80-byte packets (64-byte payload + 16-byte HMAC-SHA256) over TLS-encrypted TCP (reliable) and HMAC-signed UDP (fast updates), using Netty; what the server sends by UDP goes a tick's packets for a player to one datagram, under one HMAC (*A tick's datagram*, below). Byte order: BIG_ENDIAN.
 
 ## Packet Format
 
@@ -22,6 +23,36 @@ design/networking.md.
 ```
 
 Serialization uses `Constants.PACKET_PAYLOAD_SIZE` (64 bytes). Transport uses `Constants.PACKET_SIZE` (80 bytes). The HMAC is an outer layer — `PacketSigner.sign()` wraps a 64-byte payload into an 80-byte signed packet, and `PacketSigner.verify()` unwraps it back.
+
+## A tick's datagram
+
+Every datagram the server sends is a batch (`PacketBatch`): the packets one player is sent in one
+tick of their match, under one signature (design/networking.md, *One datagram a tick*). A packet
+never goes by UDP alone from the server, and the client takes nothing else by UDP; what a client sends
+the server is still a packet a datagram, 80 bytes, as above.
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│               18 + 64n bytes on wire (n = 1 to 18)               │
+├──────┬──────┬───────────────────────────────┬────────────────────┤
+│ [0]  │ [1]  │ [2, 2 + 64n)                  │ 16-byte HMAC       │
+│ 0xB0 │  n   │ n payloads, each a packet's   │ over everything    │
+│      │      │ 64 bytes, in the order sent   │ before it          │
+└──────┴──────┴───────────────────────────────┴────────────────────┘
+```
+
+- `0xB0` (`PacketBatch.Marker`) is no packet type: what a datagram carries is read as packets only
+  once it has been opened as a batch.
+- Each payload is a packet as `serialize` writes it, read as any packet is, and each keeps its own
+  sequence number (and a projectile's, its tick): nothing about a packet changes by being batched.
+- At most 18 packets, 1,170 bytes, within `PacketBatch.MaxBytes` (1,200), so no datagram is broken
+  into fragments on any path. A tick with more for a player sends them more datagrams.
+- The HMAC is HMAC-SHA256 over bytes [0, 2 + 64n) with the recipient's session token, truncated to
+  16 bytes; zeros for a player who has no token yet, whom no client would take it from.
+- Taken whole or not at all (`PacketBatch.verify`): a datagram that isn't a batch, is cut short or
+  padded, says it carries another number, or isn't signed with the session's token (or, for a while
+  after a renewal, the one it replaced) is dropped. A packet in a good one that doesn't read as a
+  packet is dropped alone. `PacketBatchTest`.
 
 Text travels in fixed fields (a name in 21 bytes, a lobby's in 24, a chat line in 42), as UTF-8,
 zero-padded, read up to the first zero. What doesn't fit is cut at the last whole character
@@ -74,11 +105,11 @@ otherwise.
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
 | 0x01 | PLAYER_JOIN       | TCP       | Player enters game             |
-| 0x02 | PLAYER_UPDATE     | UDP       | Position/health updates        |
+| 0x02 | PLAYER_UPDATE     | UDP       | Position/health updates (from the server, in a tick's datagram; and its own state to a player, by TCP, after a server move) |
 | 0x03 | PLAYER_LEAVE      | TCP       | Player disconnects             |
 | 0x04 | WORLD_INFO        | TCP       | World filename                 |
 | 0x05 | HEARTBEAT         | UDP       | Keep-alive signal              |
-| 0x06 | PROJECTILE_UPDATE | UDP       | Projectile movement            |
+| 0x06 | PROJECTILE_UPDATE | UDP       | Projectile movement (from the server, in a tick's datagram) |
 | 0x07 | ITEM_UPDATE       | TCP       | Item spawns/pickups            |
 | 0x08 | TILE_UPDATE       | TCP       | Tile changes                   |
 | 0x09 | LOBBY_ACTION      | TCP       | Lobby operations               |
@@ -137,11 +168,19 @@ owner; its layout is in `TrapPacket`.
 | 3 REMOVE | gone without going off: it ran out, its owner left, or a newer one pushed it off |
 | 4 REJECTED | the placement was refused; the placer's client gives the cooldown back |
 
-A `GAME_EVENT` says what happened in byte [21] (`GameEvent`): a KILL, the clock (TIME_SYNC), the
-end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN, the opening (MATCH_OPENING), and
+A `GAME_EVENT` says what happened in byte [21] (`GameEvent`): a KILL (the killer's kills and deaths,
+the victim in [32-47], and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
+tick's datagram with their last steps, which its clients then drop as older; zeros, from a server
+before 2026-11-15, leave the body where the client had it), the clock (TIME_SYNC), the
+end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN (where they come back in [54-57]), the opening (MATCH_OPENING), and
 MATCH_INFO, the match's own id in [32-47] (the target's field) and its lobby's in [22-23]: sent as
 a match begins, after GAME_STARTING and before WORLD_INFO, and first of all to anyone joining it, so
 a problem report can name the match it is about (lobby ids are used again; a match's id never is).
+
+A `LOBBY_ACTION`'s actions are `LobbyAction`'s (`LobbyActionPacket.scala`): a lobby's, practice's
+(`PRACTICE_START`), and the MMO's, `MMO_JOIN` (19): the client asks to go into the world as the
+character in [53], and is answered JOINED and GAME_STARTING, then sent the world as a rejoin is sent
+a match, or ACTION_FAILED (design/mmo.md).
 
 A `COOLDOWN_RESET` carries one of these `CooldownResetAction`s in byte [21] (design/characters.md,
 *R resets the cooldowns*). A reset the server takes says nothing back: the client had its abilities
@@ -196,9 +235,9 @@ Client                              Server
    │<─── WORLD_INFO (filename) ───────│
    │<─── PLAYER_JOIN (broadcast) ─────│  (each client takes its spawn from its own)
    │                                   │
-   │──── PLAYER_UPDATE ──────────────>│  (gameplay loop, validated)
-   │<─── PLAYER_UPDATE (broadcast) ───│
-   │<─── PROJECTILE_UPDATE ───────────│
+   │──── PLAYER_UPDATE ──────────────>│  (gameplay loop, validated: a datagram each)
+   │<─── a tick's datagram ───────────│  (every 30ms: the PLAYER_UPDATEs and
+   │                                   │   PROJECTILE_UPDATEs since the last, one HMAC)
    │<─── ITEM_UPDATE ─────────────────│
    │<─── GAME_EVENT ──────────────────│
    │                                   │

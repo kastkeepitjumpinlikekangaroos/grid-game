@@ -13,8 +13,9 @@ import javafx.stage.Stage
 /**
  * What frames every screen once the player is logged in, as a web site's pages share their header:
  * the world behind it, and a bar across the top with the game's name, a tab for each place to go (the lobbies,
- * practice, ranked, the leaderboard), the sound switch, and the player's own chip, which opens
- * their profile. A screen hands it its body and says which tab it is.
+ * practice, ranked, the leaderboard), the MMO's button (no page: straight into its world), the sound
+ * switch, and the player's own chip, which opens their profile. A screen hands it its body and says
+ * which tab it is.
  */
 private[client] object Chrome {
   sealed trait Tab
@@ -58,7 +59,8 @@ private[client] object Chrome {
       navTab(Messages.t("Lobbies"), Tab.Lobbies, () => showLobbyBrowser(stage)),
       navTab(Messages.t("Practice"), Tab.Practice, () => showPracticeSetup(stage)),
       navTab(Messages.t("Ranked"), Tab.Ranked, () => showRankedQueue(stage)),
-      navTab(Messages.t("Leaderboard"), Tab.Leaderboard, () => showLeaderboard(stage)))
+      navTab(Messages.t("Leaderboard"), Tab.Leaderboard, () => showLeaderboard(stage)),
+      mmoButton(app, stage, leave))
 
     // The player: their avatar, name and, once the server has said it, their rating
     val rating = Widgets.chip("", "gold", Icons.Star, Palette.Gold)
@@ -80,6 +82,27 @@ private[client] object Chrome {
       Seq(reportButton(app, stage), settingsButton(stage), soundToggle(), user))
     val (root, column) = Widgets.page(bar, body, maxWidth)
     new Page(root, column, () => refresh())
+  }
+
+  /**
+   * The MMO (design/mmo.md): not a tab to a page but the way straight into its world, as the
+   * character last picked, from any page. The page's own `leave` goes first (out of the lobby, or
+   * the queue), and the button holds still once pressed: the world's window replaces the page, or
+   * the lobby browser comes up saying why not.
+   */
+  private def mmoButton(app: Screens, stage: Stage, leave: () => Unit): Button = {
+    val b = new Button(Messages.t("MMO"))
+    b.getStyleClass.addAll("nav-tab", "nav-mmo")
+    b.setGraphic(Icons.node(Icons.Globe, 16, Palette.Gold))
+    b.setGraphicTextGap(7)
+    javafx.scene.control.Tooltip.install(b, new javafx.scene.control.Tooltip(
+      Messages.t("Into the open world: one huge map with a region for every theme, shared by everyone in it")))
+    b.setOnAction(_ => {
+      b.setDisable(true)
+      leave()
+      app.enterMmo(stage)
+    })
+    b
   }
 
   /** The page before login: the world and a bar with the game's name, and whatever `right` holds. */

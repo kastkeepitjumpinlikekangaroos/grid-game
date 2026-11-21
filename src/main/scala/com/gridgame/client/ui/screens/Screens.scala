@@ -29,7 +29,8 @@ private[client] trait Screens {
     * connection dropped). */
   private[client] def showWelcomeScreen(stage: Stage, notice: String = "", resume: Boolean = false,
                                         reconnecting: Boolean = false): Unit
-  private[client] def showLobbyBrowser(stage: Stage, notice: String = ""): Unit
+  /** The lobby browser, with `notice` on it (`error`: why something the player asked for didn't happen). */
+  private[client] def showLobbyBrowser(stage: Stage, notice: String = "", error: Boolean = false): Unit
   private[client] def showLobbyRoom(stage: Stage): Unit
   private[client] def showPracticeSetup(stage: Stage): Unit
   private[client] def showRankedQueue(stage: Stage): Unit
@@ -38,6 +39,10 @@ private[client] trait Screens {
   private[client] def showScoreboard(stage: Stage): Unit
   /** The match: the stage hides and the match's own window takes over (MatchWindow). */
   private[client] def showGameScene(stage: Stage): Unit
+
+  /** Into the MMO's world (design/mmo.md), from the top bar's button on any page: its window once the
+    * server says it is starting, or the lobby browser saying why not. */
+  private[client] def enterMmo(stage: Stage): Unit
 
   /** A problem report about `about`, over whatever page is showing (ReportDialog). */
   private[client] def showProblemReport(stage: Stage, about: ReportAbout): Unit

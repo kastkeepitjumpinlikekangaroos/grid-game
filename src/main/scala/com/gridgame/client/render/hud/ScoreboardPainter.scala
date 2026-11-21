@@ -30,7 +30,7 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
   // Words made once (a match's language doesn't change while it is played)
   private var wordsMade = false
   private var sTitle, sRank, sPlayer, sKills, sDeaths, sScore, sYou, sLeft, sDead, sLeading, sTied, sFfa, sTeams,
-    sPractice, sTeam1, sTeam2: String = _
+    sPractice, sMmo, sTeam1, sTeam2: String = _
   private def makeWords(): Unit = {
     if (wordsMade) return
     val upper = (s: String) => s.toUpperCase(Messages.currentLocale)
@@ -39,7 +39,7 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
     sDeaths = Messages.t("DEATHS"); sScore = Messages.t("SCORE")
     sYou = Messages.t("(you)"); sLeft = Messages.t("(left)"); sDead = Messages.t("Respawning")
     sLeading = upper(Messages.t("Leading")); sTied = upper(Messages.t("Tied"))
-    sFfa = Messages.t("Free-for-all"); sTeams = Messages.t("Teams"); sPractice = Messages.t("Practice")
+    sFfa = Messages.t("Free-for-all"); sTeams = Messages.t("Teams"); sPractice = Messages.t("Practice"); sMmo = Messages.t("MMO")
     sTeam1 = Messages.t("Team 1 (Blue)"); sTeam2 = Messages.t("Team 2 (Red)")
     wordsMade = true
   }
@@ -239,7 +239,7 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
     val titleScale = 0.6f
     fontLarge.drawText(spriteBatch, headlineText(practice), tx, headTop + 36f + titleScale * fontLarge.digitsCentredOn(0f),
       InkR, InkG, InkB, 1f, titleScale)
-    if (!practice) {
+    if (!practice && !client.isMmoMode) {
       val clock = clockString()
       val cw = fontLarge.measureWidth(clock, titleScale)
       val low = clockFor > 0 && clockFor <= 30
@@ -414,9 +414,9 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
 
   private def headlineText(practice: Boolean): String = {
     val map = client.getWorld.name
-    val mode = if (practice) 2 else if (standings.teamMode) 1 else 0
+    val mode = if (practice) 2 else if (client.isMmoMode) 3 else if (standings.teamMode) 1 else 0
     if ((map ne headlineFor) || mode != headlineMode) {
-      val modeName = if (mode == 2) sPractice else if (mode == 1) sTeams else sFfa
+      val modeName = if (mode == 3) sMmo else if (mode == 2) sPractice else if (mode == 1) sTeams else sFfa
       headline = if (map == null || map.isEmpty) modeName else s"$modeName  ·  $map"
       headlineFor = map; headlineMode = mode
     }

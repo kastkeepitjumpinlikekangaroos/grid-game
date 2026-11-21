@@ -155,6 +155,13 @@
     -fx-text-fill: -gg-text;
     -fx-border-color: transparent transparent -gg-gold transparent;
 }
+/* The MMO: not a page but the way into its world, so it is gold, as what a page is for is */
+.nav-mmo { -fx-text-fill: -gg-gold; }
+.nav-mmo:hover {
+    -fx-text-fill: -gg-gold;
+    -fx-border-color: transparent transparent -gg-gold transparent;
+}
+.nav-mmo:disabled { -fx-opacity: 0.55; }
 .user-chip {
     -fx-background-color: transparent;
     -fx-background-radius: 999;

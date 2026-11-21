@@ -172,6 +172,13 @@ private[client] object Theme {
     case _ => Messages.t("Something went wrong, please try again")
   }
 
+  /** Why the MMO's world didn't take us in (design/mmo.md), in its own words where a lobby's don't fit. */
+  def worldFailureMessage(reason: Byte): String = reason match {
+    case LobbyFailure.LOBBY_FULL => Messages.t("The world is full. Try again in a while.")
+    case LobbyFailure.SERVER_FULL => Messages.t("The server has no room to open the world")
+    case other => lobbyFailureMessage(other)
+  }
+
   // ── Lobby settings ─────────────────────────────────────────────────────
 
   val lobbyDurations = Seq(1, 3, 5, 10, 15, 20)

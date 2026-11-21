@@ -32,7 +32,10 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   `ReplayGuard` (packet numbering), `RateLimiter`, `TlsProvider` (the server's TLS identity, made
   once and kept beside the account database as `server_identity.p12`, so its players' clients can
   pin it: design/networking.md, layer 1), and `Outbox`, through which every
-  packet the server sends goes: over the transport its type names, signed with the player's token.
+  packet the server sends goes: over the transport its type names, signed with the player's token,
+  by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`). `UdpBatches` is what each
+  player of a match is to be sent by datagram, kept until the match's tick ends and sent then, one
+  signed datagram a player (design/networking.md, *One datagram a tick*).
   `UploadReceiver` is what a connection becomes once it is given over to a problem report's upload
   (`takeOver`, below): exactly the report's bytes, raw, into a file with a running CRC-32, a 30s read
   timeout and a 10-minute deadline; `TcpHandler.Upload` marks such a connection, so the login
@@ -58,12 +61,13 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   | Trait | What it does |
   |---|---|
   | `Opening` | the first thirty seconds: the Teams wall, the free-for-all ceasefire (design/match-flow.md) |
-  | `Broadcasts` | telling everyone in the match |
+  | `Broadcasts` | telling everyone in the match: by TCP at once, by UDP kept for the tick's datagram (`datagrams`, sent by `sendDatagrams`) |
   | `PlayerSync` | what everyone is told about a player, and the server moving one (`moveByServer`) |
   | `ProjectileEffects` | what projectiles do: moves, hits, blasts and their effects |
   | `TrapEffects` | traps going off |
   | `Vitals` | burns, poisons and regeneration (every 200ms) |
   | `Lives` | deaths scored, and respawns |
+  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone) |
 
   What its players send it is `ClientHandler`'s to judge, against `PacketValidator` (movement,
   casts, sequence numbers), also a trait per kind of request: `JoinRequests` (a rejoin, and a
@@ -97,10 +101,15 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   and nothing in the game sets them (`shootCooldownMs`, `swingsAtFullReach`): the balance
   simulator's bots that fire and swing as a player does (scripts/CLAUDE.md, *Balance*).
 - **lobby/** — `Lobby` (its seats are taken and resized under its lock: a join, a bot, a switch to
-  Teams, the match starting), `LobbyManager` (their CRUD), `LobbyHandler` (lobby actions),
+  Teams, the match starting; the MMO's world is one lobby, `Lobby.Mmo`, the only one taking players
+  while its match runs: `addToWorld`), `LobbyManager` (their CRUD), `LobbyHandler` (lobby actions; the
+  MMO's `MMO_JOIN`, which opens the world for its first player and seats everyone after in it, and
+  the last leaving it closes it, one at a time under `worldLock`: design/mmo.md),
   `RankedQueue` (matchmaking for every ranked mode), `MatchLauncher` (starting a lobby's match the
   same way for a casual lobby, practice and ranked; one that fails to start leaves nothing running:
-  `start` plays it on a match server when there are any, `remote`, and `launch` here). A lobby's match
+  `start` plays it on a match server when there are any, `remote`, and `launch` here; the MMO's
+  world is opened here always, with nobody in it, by `openWorld`, and each player put in it by
+  `arrive`). A lobby's match
   is its `gameInstance` when played here, or its `remoteMatch` (`RemoteMatch`: remove a player, end it
   now, abandon it) when a match server plays it.
 - **cluster/** — matches on match servers of their own (design/networking.md, *Match servers*;
@@ -169,7 +178,9 @@ MATCH_INFO) pin it.
 
 A match runs on its own scheduled executors: the projectile tick every `PROJECTILE_SPEED_MS` (30ms,
 `GameInstance.tickProjectiles`, which also ticks the traps and hands each player the items within
-their reach: design/combat.md, *Item Types*), the player tick every 200ms
+their reach: design/combat.md, *Item Types*, and ends by sending every player their datagram, all
+the match said to them by UDP since the last tick, from whichever thread said it: `sendDatagrams`),
+the player tick every 200ms
 (`Vitals.tickPlayers`), the item spawner, a `TIME_SYNC` every 10 seconds, and the respawns; the match ends when its
 deadline fires (`GameInstance.endMatch`, see design/match-flow.md). Packets arrive on Netty's threads
 and are handled there (`ClientHandler`). How late each projectile tick runs against the moment it

@@ -273,6 +273,23 @@ class CombatTest {
     assertEquals("one kill in the feed", 1, kills(m.tcpSent(behind)).size)
   }
 
+  @Test def theKillSaysWhereTheVictimFell(): Unit = {
+    // It goes by TCP the moment it happens, ahead of the tick's datagram with the blow's update and
+    // the victim's last steps, which a client then drops as older word: without it, the body lay
+    // where that client had last heard of the victim, a step or a shove short of where they fell
+    val shooter = m.join(CharacterId.Soldier, 10, 30)
+    val victim = m.join(CharacterId.Gladiator, 20, 30)
+    val watcher = m.join(CharacterId.Gladiator, 40, 40)
+    victim.setHealth(ProjectileDef.get(ProjectileType.BULLET).damage)
+    val bullet = m.launch(shooter, ProjectileType.BULLET, 1f, 0f)
+    m.clearSent()
+    m.tickUntilGone(bullet)
+    assertTrue(victim.isDead)
+    val kill = kills(m.tcpSent(watcher))
+    assertEquals(1, kill.size)
+    assertEquals((20, 30), (kill.head.getSpawnX.toInt, kill.head.getSpawnY.toInt))
+  }
+
   @Test def aBurnThatKillsScoresOnceForItsOwner(): Unit = {
     val pyro = m.join(CharacterId.Pyromancer, 5, 5)
     val victim = m.join(CharacterId.Gladiator, 30, 30)

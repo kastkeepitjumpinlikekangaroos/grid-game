@@ -38,19 +38,67 @@ class WorldMapsTest {
 
   @Test def allOpenGroundIsOneRegion(): Unit = {
     // A walkable pocket nobody can reach is somewhere a spawn, a respawn or an item can strand you
-    for ((f, w) <- worlds) {
-      val start = w.spawnPoints.head
-      val seen = mutable.HashSet[(Int, Int)]((start.getX, start.getY))
-      val queue = mutable.Queue((start.getX, start.getY))
-      while (queue.nonEmpty) {
-        val (x, y) = queue.dequeue()
-        for ((nx, ny) <- Seq((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
-             if w.isWalkable(nx, ny) && seen.add((nx, ny))) queue.enqueue((nx, ny))
-      }
-      val walkable = (for (y <- 0 until w.height; x <- 0 until w.width if w.isWalkable(x, y)) yield 1).sum
-      assertEquals(s"$f: open cells reachable from the first spawn", walkable, seen.size)
-    }
+    for ((f, w) <- worlds) assertOneRegion(f, w)
   }
+
+  private def assertOneRegion(f: String, w: WorldData): Unit = {
+    val start = w.spawnPoints.head
+    val seen = Array.ofDim[Boolean](w.height, w.width)
+    seen(start.getY)(start.getX) = true
+    var reached = 1
+    val queue = mutable.Queue((start.getX, start.getY))
+    while (queue.nonEmpty) {
+      val (x, y) = queue.dequeue()
+      for ((nx, ny) <- Seq((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+           if w.isWalkable(nx, ny) && !seen(ny)(nx)) {
+        seen(ny)(nx) = true
+        reached += 1
+        queue.enqueue((nx, ny))
+      }
+    }
+    val walkable = (for (y <- 0 until w.height; x <- 0 until w.width if w.isWalkable(x, y)) yield 1).sum
+    assertEquals(s"$f: open cells reachable from the first spawn", walkable, reached)
+  }
+
+  // ── The MMO's world (design/mmo.md): no lobby's map, but held to the same rules ──
+
+  private lazy val realm: WorldData = WorldLoader.load("worlds/" + WorldRegistry.MmoWorld)
+
+  @Test def theMmoWorldIsNineRegionsRoundItsHub(): Unit = {
+    assertTrue("it fits the grid positions can address", realm.width <= Constants.GRID_SIZE && realm.height <= Constants.GRID_SIZE)
+    assertEquals("one region a theme, each graded as that theme's maps are",
+      Map("The Tundra" -> "snow", "The Wildwood" -> "sky", "The Archipelago" -> "sea",
+        "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
+        "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky"),
+      realm.regions.map(r => r.name -> r.background).toMap)
+    assertEquals("everyone arrives in the Citadel", Seq("The Citadel"), realm.regions.filter(_.hub).map(_.name))
+    assertEquals(realm.regions.find(_.hub).get, realm.hub)
+    for (a <- realm.regions; b <- realm.regions if a ne b)
+      assertTrue(s"${a.name} and ${b.name} have wilderness between them", Math.hypot(a.x - b.x, a.y - b.y) > a.radius + b.radius + 40)
+    for (r <- realm.regions) {
+      assertTrue(s"${r.name} is in the world",
+        r.x - r.radius >= 0 && r.y - r.radius >= 0 && r.x + r.radius < realm.width && r.y + r.radius < realm.height)
+      // somewhere to arrive or come back to life in, on ground in the region and no other
+      val inside = realm.spawnPoints.filter(p => r.contains(p.getX, p.getY))
+      assertTrue(s"${r.name} has spawn points", inside.size >= 8)
+      for (p <- inside) assertEquals(s"$p", r, realm.regionAt(p.getX, p.getY))
+      assertEquals(s"${r.name}'s middle is its own", r.background, realm.backgroundAt(r.x, r.y))
+    }
+    assertTrue("every spawn point is in a region", realm.spawnPoints.forall(p => realm.regionAt(p.getX, p.getY) != null))
+  }
+
+  @Test def theMmoWorldsSpawnPointsAreOpenGroundAndAllOfItIsOneRegion(): Unit = {
+    for (sp <- realm.spawnPoints) assertTrue(s"$sp", realm.isWalkable(sp))
+    assertOneRegion(WorldRegistry.MmoWorld, realm)
+  }
+
+  @Test def theMmoWorldHasRoomToWalkAndToFight(): Unit = {
+    val problems = MapRoom.problems(realm)
+    assertEquals(problems.mkString("; "), Nil, problems)
+  }
+
+  @Test def theMmoWorldIsNoMapALobbyCanPick(): Unit =
+    assertFalse((0 until WorldRegistry.size).map(WorldRegistry.getFilename).contains(WorldRegistry.MmoWorld))
 
   @Test def bothTeamsHaveSpawnPointsInTheirOwnHalf(): Unit = {
     // A Teams match spawns each team in its own half of the map (TeamDivider)

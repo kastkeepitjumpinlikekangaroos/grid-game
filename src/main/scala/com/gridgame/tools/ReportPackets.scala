@@ -152,7 +152,7 @@ object ReportPackets {
     LobbyAction.CONFIG_UPDATE.toInt -> "CONFIG_UPDATE", LobbyAction.CHARACTER_SELECT.toInt -> "CHARACTER_SELECT",
     LobbyAction.ADD_BOT.toInt -> "ADD_BOT", LobbyAction.REMOVE_BOT.toInt -> "REMOVE_BOT",
     LobbyAction.PRACTICE_START.toInt -> "PRACTICE_START", LobbyAction.ACTION_FAILED.toInt -> "ACTION_FAILED",
-    LobbyAction.MEMBER.toInt -> "MEMBER")
+    LobbyAction.MEMBER.toInt -> "MEMBER", LobbyAction.MMO_JOIN.toInt -> "MMO_JOIN")
 
   def gameEvent(e: Byte): String = named(e, GameEvent.KILL.toInt -> "KILL", GameEvent.TIME_SYNC.toInt -> "TIME_SYNC",
     GameEvent.GAME_OVER.toInt -> "GAME_OVER", GameEvent.SCORE_ENTRY.toInt -> "SCORE_ENTRY", GameEvent.SCORE_END.toInt -> "SCORE_END",

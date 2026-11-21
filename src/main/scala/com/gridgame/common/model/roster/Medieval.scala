@@ -153,10 +153,10 @@ private[model] object Medieval {
 
   val Rogue: CharacterDef = CharacterDef(
     id = CharacterId.Rogue, displayName = "Rogue",
-    description = "A stealthy fighter who fans shurikens and shadow steps away.",
+    description = "A stealthy fighter who fans shurikens and dashes through the shadows.",
     spriteSheet = "sprites/rogue.png",
     qAbility = AbilityDef(name = "Knife Spray", description = "Throws 3 poisoned shurikens in a fan that stun for 0.6s.", cooldownMs = 7000, maxRange = 6, damage = 22, projectileType = ProjectileType.TOXIC_SHURIKEN, keybind = "Q", castBehavior = FanProjectile(3, Math.toRadians(30))),
-    eAbility = AbilityDef(name = "Shadow Step", description = "Teleports through shadows to cursor.", cooldownMs = 10000, maxRange = 6, damage = 0, projectileType = -2, keybind = "E", castBehavior = TeleportCast(6)),
+    eAbility = AbilityDef(name = "Shadow Dash", description = "Dashes up to 10 cells through the shadows toward the cursor.", cooldownMs = 10000, maxRange = 0, damage = 0, projectileType = -1, keybind = "E", castBehavior = DashBuff(10, 150, 22)),
     primaryProjectileType = ProjectileType.SHURIKEN, role = Melee, maxHealth = 110, moveSpeed = Melee.speed
   )
 

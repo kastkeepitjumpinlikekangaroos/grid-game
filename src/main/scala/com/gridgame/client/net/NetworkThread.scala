@@ -4,6 +4,7 @@ import com.gridgame.common.Constants
 import com.gridgame.common.observability.Attrs
 import com.gridgame.common.observability.Metrics
 import com.gridgame.common.protocol.Packet
+import com.gridgame.common.protocol.PacketBatch
 import com.gridgame.common.protocol.PacketSerializer
 import com.gridgame.common.protocol.PacketSigner
 import com.gridgame.common.protocol.PacketType
@@ -99,6 +100,15 @@ class NetworkThread(serverHost: String, serverPort: Int, onPacket: Packet => Uni
     if (payload != null) return payload
     val retired = retiredToken
     if (retired != null && nanoClock() - retiredUntilNs < 0) PacketSigner.verify(data, retired) else null
+  }
+
+  /** The packets of a datagram the session signed (PacketBatch), as `verify` takes a packet: with
+    * `token`, or for a while after a renewal the one before. Null for anything else. */
+  private[net] def verifyBatch(data: Array[Byte], length: Int, token: Array[Byte]): Array[Array[Byte]] = {
+    val payloads = PacketBatch.verify(data, length, token)
+    if (payloads != null) return payloads
+    val retired = retiredToken
+    if (retired != null && nanoClock() - retiredUntilNs < 0) PacketBatch.verify(data, length, retired) else null
   }
 
   private var eventLoopGroup: NioEventLoopGroup = _
@@ -359,42 +369,51 @@ class ClientTcpHandler(onPacket: Packet => Unit, networkThread: NetworkThread) e
   }
 }
 
-/** Handles UDP packets from the server. */
+/**
+ * Handles UDP from the server: every datagram is a batch, the packets the server had for us in one
+ * tick of the match under one signature (PacketBatch). One that the session didn't sign, or that
+ * isn't a batch, is dropped whole; each packet in one that is goes on as if it had come alone, in
+ * the order the server sent them, and one that isn't a packet is dropped alone.
+ */
 class ClientUdpHandler(onPacket: Packet => Unit, networkThread: NetworkThread) extends SimpleChannelInboundHandler[DatagramPacket] {
   // Reuse read buffer — safe because handler runs on a single Netty event loop thread
-  // and PacketSigner.verify() copies the payload before we return
-  private val readBuffer = new Array[Byte](Constants.PACKET_SIZE)
+  // and PacketBatch.verify() copies each payload out before we return
+  private val readBuffer = new Array[Byte](PacketBatch.MaxBytes)
 
   override def channelRead0(ctx: ChannelHandlerContext, msg: DatagramPacket): Unit = {
     val buf = msg.content()
-    if (buf.readableBytes() < Constants.PACKET_SIZE) return
-
+    val length = buf.readableBytes()
+    // No session token yet: nothing by UDP is taken until there is one to check it by
+    val token = networkThread.sessionToken
+    if (token == null) return
+    if (length > readBuffer.length) {
+      networkThread.tap.dropped("udp oversized", buf.getByte(buf.readerIndex()))
+      return
+    }
     val data = readBuffer
-    buf.readBytes(data)
+    buf.readBytes(data, 0, length)
 
-    try {
-      val token = networkThread.sessionToken
-      val payload = if (token != null) {
-        val verified = networkThread.verify(data, token)
-        if (verified == null) {
-          System.err.println("ClientUdpHandler: HMAC verification failed, dropping packet")
-          networkThread.tap.dropped("udp signature", data(0))
-          return
-        }
-        verified
-      } else {
-        // No session token yet — drop all UDP packets until authenticated
-        return
+    val payloads = networkThread.verifyBatch(data, length, token)
+    if (payloads == null) {
+      System.err.println("ClientUdpHandler: not a batch the session signed, dropping datagram")
+      networkThread.tap.dropped("udp signature", if (length > 0) data(0) else 0.toByte)
+      return
+    }
+    var i = 0
+    while (i < payloads.length) {
+      val payload = payloads(i)
+      try {
+        val packet = PacketSerializer.deserialize(payload)
+        Metrics.clientPacketsReceived.add(1L, Attrs.packet(packet.getType))
+        networkThread.tap.received(payload, false)
+        onPacket(packet)
+      } catch {
+        case e: IllegalArgumentException =>
+          System.err.println(s"ClientUdpHandler: Invalid packet - ${e.getMessage}")
+          Metrics.clientErrors.add(1L, io.opentelemetry.api.common.Attributes.of(Attrs.Kind, "deserialize_udp"))
+          networkThread.tap.dropped("udp malformed", payload(0))
       }
-      val packet = PacketSerializer.deserialize(payload)
-      Metrics.clientPacketsReceived.add(1L, Attrs.packet(packet.getType))
-      networkThread.tap.received(payload, false)
-      onPacket(packet)
-    } catch {
-      case e: IllegalArgumentException =>
-        System.err.println(s"ClientUdpHandler: Invalid packet - ${e.getMessage}")
-        Metrics.clientErrors.add(1L, io.opentelemetry.api.common.Attributes.of(Attrs.Kind, "deserialize_udp"))
-        networkThread.tap.dropped("udp malformed", data(0))
+      i += 1
     }
   }
 

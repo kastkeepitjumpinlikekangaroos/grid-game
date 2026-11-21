@@ -42,6 +42,18 @@ class LobbyManager {
     lobby
   }
 
+  /** A player arriving in the MMO's world, which is in play (Lobby.addToWorld). */
+  def joinWorld(playerId: UUID, lobby: Lobby): Boolean = {
+    if (lobbies.get(lobby.id) ne lobby) return false
+    if (!lobby.addToWorld(playerId)) return false
+    playerLobby.put(playerId, lobby.id)
+    println(s"LobbyManager: Player ${playerId.toString.substring(0, 8)} arrived in the world (lobby ${lobby.id})")
+    true
+  }
+
+  /** The MMO's world, if it is open: its lobby, in play. */
+  def worldLobby: Lobby = lobbies.values().asScala.find(l => l.isMmo && l.status == LobbyStatus.IN_GAME).orNull
+
   def leaveLobby(playerId: UUID): Lobby = {
     val lobbyId: java.lang.Short = playerLobby.remove(playerId)
     if (lobbyId == null) return null

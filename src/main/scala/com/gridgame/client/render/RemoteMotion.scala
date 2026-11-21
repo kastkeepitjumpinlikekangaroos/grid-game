@@ -242,9 +242,12 @@ object RemoteMotion {
   /** Further behind than this, it is drawn at the newest cell at once. */
   val MAX_BEHIND_CELLS = 16.0
   /** The walking, in seconds of its pace, it keeps left to the newest cell as the next arrives: the
-    * most a step comes late by its walker's frame (up to 17ms at 60 fps) and a home network's
-    * jitter. Drawn walking, it is about this and half a step behind the newest cell heard. */
-  val BUFFER_S = 0.03
+    * most a step comes late by its walker's frame (up to 17ms at 60 fps), a home network's jitter,
+    * and the server's tick, which holds every step it relays for its datagram (up to 30ms: design/
+    * networking.md, *One datagram a tick*). Drawn walking, it is about this and half a step behind
+    * the newest cell heard. At 30ms, as it was before the tick held steps, a walk relayed on the tick
+    * was drawn up to 92% off its pace in a frame now and then, nearly stopping. */
+  val BUFFER_S = 0.045
   /** How many arrivals the walking it has left is averaged over. */
   private val ARRIVALS_AVERAGED = 4.0
   /** How much quicker (slower) it walks for each cell more (less) than that it has left... */
@@ -252,9 +255,10 @@ object RemoteMotion {
   /** ...but never more than this much off its pace. */
   private val EASE_LIMIT = 0.15
   /** Further behind than this it is catching up: more than walking ever leaves between them, in
-    * cells or seconds of its pace, whichever is more (a diagonal step is 1.4 cells). */
+    * cells or seconds of its pace, whichever is more (a diagonal step is 1.4 cells). Raised with
+    * BUFFER_S: a larger buffer alone put the walk past the old 0.1s, into catching up, more often. */
   private val CATCH_UP_CELLS = 2.0
-  private val CATCH_UP_LEAD_S = 0.1
+  private val CATCH_UP_LEAD_S = 0.13
   /** Catching up, the distance beyond that shrinks to a third of itself in about this long. */
   private val CATCH_UP_S = 0.07
   /** The pace is measured over the moves heard in this long... */

@@ -139,6 +139,10 @@ trait LocalPlayer { this: GameClient =>
     * wherever setWorld left us, which it mustn't be told (handleOwnJoin). */
   @volatile private[game] var placed = false
 
+  /** Has the server put us somewhere in this match yet (our join echo)? Until then where we are drawn
+    * is a stand-in: the HUD names no region of the MMO's world from it. */
+  def isPlaced: Boolean = placed
+
   /**
    * Say where we are again when nothing has for POSITION_RESEND_MS. Every update is a datagram, and
    * we sent one only as we moved: the last step of a walk lost on the way, or a dash's landing,

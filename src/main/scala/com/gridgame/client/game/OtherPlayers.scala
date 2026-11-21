@@ -243,19 +243,25 @@ trait OtherPlayers { this: GameClient =>
   }
 
   /**
-   * The server says `playerId` was killed (GameEvent.KILL, packet `seq`): dead on our screen from
-   * now, us included (LocalPlayer.died). The update that says so is a datagram, and was all that
-   * did: one lost, and a dead enemy stood on our screen alive where they fell until they respawned,
-   * or our own death went unseen — no death, still walking and shooting, every bit of it refused —
-   * until we were put back at a spawn. Unless we have heard newer of them already: their respawn's
-   * update, overtaking a kill held up on the way.
+   * The server says `playerId` was killed (GameEvent.KILL, packet `seq`) at (x, y): dead on our
+   * screen from now, us included (LocalPlayer.died). The update that says so is a datagram, and was
+   * all that did: one lost, and a dead enemy stood on our screen alive where they fell until they
+   * respawned, or our own death went unseen — no death, still walking and shooting, every bit of it
+   * refused — until we were put back at a spawn. Unless we have heard newer of them already: their
+   * respawn's update, overtaking a kill held up on the way.
+   *
+   * Anyone else lies where the kill says they fell. The kill comes by TCP the moment it happens and
+   * the datagram with the blow's update, and the steps they took since the server's last tick, at
+   * the tick's end: older word by then, and dropped. A kill that says (0, 0) is from a server that
+   * didn't say where (before 2026-11-15; no map leaves that cell open): they lie where we had them.
    */
-  private[game] def heardKilled(playerId: UUID, seq: Int): Unit = {
+  private[game] def heardKilled(playerId: UUID, seq: Int, x: Int, y: Int): Unit = {
     if (!newWordOn(playerId, seq)) return
     if (playerId.equals(localPlayerId)) died()
     else {
       val player = players.get(playerId)
       if (player != null && !player.isDead) {
+        if (x != 0 || y != 0) player.setPosition(new Position(x, y))
         player.setHealth(0)
         // The dead hold nothing up
         player.dropBarrier()

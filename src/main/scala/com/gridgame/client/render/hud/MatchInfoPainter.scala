@@ -63,7 +63,8 @@ private[render] final class MatchInfoPainter(ctx: RenderContext) {
   def draw(screenW: Int, screenH: Int): Unit = {
     if (client.clientState != ClientState.PLAYING) return
     words()
-    if (!client.isPracticeMode) drawClock(screenW)
+    // Practice's pill and the MMO's region (which has no clock) go where the clock does
+    if (!client.isPracticeMode && !client.isMmoMode) drawClock(screenW)
     drawCountdown(screenW, screenH)
     val right = drawScore()
     drawStreak(right + 10f, screenW)

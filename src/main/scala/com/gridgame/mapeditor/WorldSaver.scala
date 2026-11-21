@@ -36,6 +36,23 @@ object WorldSaver {
     }
     root.add("spawnPoints", spawns)
 
+    // A world made of regions (the MMO's) keeps them: the editor doesn't edit them, but a save
+    // that dropped them would leave the world one region of wilderness
+    if (state.world.regions.nonEmpty) {
+      val regions = new JsonArray()
+      state.world.regions.foreach { r =>
+        val o = new JsonObject()
+        o.addProperty("name", r.name)
+        o.addProperty("background", r.background)
+        o.addProperty("x", r.x)
+        o.addProperty("y", r.y)
+        o.addProperty("radius", r.radius)
+        if (r.hub) o.addProperty("hub", true)
+        regions.add(o)
+      }
+      root.add("regions", regions)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

@@ -54,8 +54,9 @@ spec:
                     secretKeyRef: {name: gridgame-cluster, key: secret}
                 - {name: GRIDGAME_DRAIN_SECONDS, value: "1800"}
                 - {name: OTEL_SDK_DISABLED, value: "true"}
-              # Sixteen slots of the busiest matches take 0.25-0.3 of a core and ~250MiB: requested
-              # with room to spare. No CPU limit: its throttling stalls every match on the pod at once
+              # Sixteen slots of the busiest matches take 0.25-0.3 of a core and ~250MiB, whatever
+              # size the matches are (measured again 2026-11-15, slotsFor refitted): requested with
+              # room to spare. No CPU limit: its throttling stalls every match on the pod at once
               # (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*)
               resources:
                 requests: {cpu: 500m, memory: 512Mi}

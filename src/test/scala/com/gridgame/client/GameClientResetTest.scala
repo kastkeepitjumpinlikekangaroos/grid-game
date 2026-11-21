@@ -141,6 +141,20 @@ class GameClientResetTest {
     assertEquals(1f, c.getResetCooldownFraction, 0.001f)
   }
 
+  @Test def theMmosWorldHasItReadyAndAMatchAfterHoldsItBack(): Unit = {
+    // The world began long before we arrived in it, and the server has R ready from its first
+    // moment (GameInstance.firstResetFrom), as in practice
+    c.joinMmo()
+    assertTrue(c.isMmoMode)
+    play()
+    assertTrue(c.resetReady)
+    assertEquals(0f, c.getResetCooldownFraction, 0f)
+    c.returnToLobbyBrowser()
+    assertFalse("out of the world with the lobby browser", c.isMmoMode)
+    play()
+    assertFalse(c.resetReady)
+  }
+
   @Test def aDeathLeavesItAsItIs(): Unit = {
     play()
     minuteRuns()

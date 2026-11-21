@@ -49,6 +49,9 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --scoreboard # the scoreboard Tab holds up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --menu       # the menu Esc brings up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --zoom=200   # the camera zoomed in (100 to 200)
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=180,200 --mmo
+ *                                                                  # the MMO's world (design/mmo.md): its HUD, and
+ *                                                                  # the region's light and weather
  *
  * Drives the real GLGameRenderer the way the client does — a GLFW window at the client's
  * size, frames driven by a JavaFX AnimationTimer on the FX thread — over a fabricated
@@ -132,7 +135,8 @@ class RenderBenchApp extends Application {
     val loaded = WorldLoader.load("worlds/" + mapFile)
     val world = argOf(args, "at").map(_.split(",").map(_.trim.toInt)) match {
       case Some(Array(x, y)) =>
-        new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(x, y)), loaded.background)
+        new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(x, y)), loaded.background,
+          loaded.regions)
       case _ => loaded
     }
     val client = new GameClient("localhost", 0, world, "Bench")
@@ -142,6 +146,16 @@ class RenderBenchApp extends Application {
     // --zoom= is the camera's (RenderQuality.configure took it). Off by default, like the rest.
     if (args.contains("--scoreboard")) renderer.scoreboardShown = true
     if (args.contains("--menu")) renderer.menu.open()
+    // --mmo draws the HUD as the MMO's world has it (design/mmo.md): the region we stand in named where
+    // the clock goes, and announced as we arrive. Use it with --map=the_realm.json --at=x,y. We are
+    // placed where we stand, as the server's join echo places a player
+    if (args.contains("--mmo")) {
+      client.isMmoMode = true
+      client.clientState = com.gridgame.client.game.ClientState.PLAYING
+      val at = client.getLocalPosition
+      client.processPacket(new com.gridgame.common.protocol.PlayerJoinPacket(1, client.getLocalPlayerId, at, 0xFF3366CC, "Bench",
+        client.getSelectedCharacterMaxHealth, client.selectedCharacterId, 0.toByte))
+    }
     val rng = new java.util.Random(42)
     val home = client.getLocalPosition
 

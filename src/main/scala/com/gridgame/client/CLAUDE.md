@@ -7,7 +7,8 @@ depends only on the ones above it (BUILD.bazel here):
 ```
 gl                   OpenGL and GLFW primitives, knowing nothing of the game        (gl/CLAUDE.md)
 audio, i18n, net     sound (audio/CLAUDE.md), the UI's text, the connection to the server (held
-                     to the identity met there before: KnownServers, PinnedTrustManager), where
+                     to the identity met there before: KnownServers, PinnedTrustManager; every
+                     datagram from it a tick's packets under one signature, PacketBatch), where
                      "Remember me" keeps a login (LoginStore), what a match's recording is told
                      of every packet (PacketTap) and a problem report's own connection
                      (UploadConnection)
@@ -143,7 +144,9 @@ could move these numbers should be checked with them rather than guessed at:
 # last seconds as a match's window does for a problem report (gl/FrameHistory) and says what capturing
 # cost; --history-out=dir writes the frames kept, to look at. --scoreboard holds the scoreboard Tab
 # holds up over every frame, --menu the menu Esc brings up, and --zoom=100..200 is the camera's zoom
-# (render/CLAUDE.md, *The camera's zoom*).
+# (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
+# --map=the_realm.json --at=x,y, the region stood in named and announced, and graded as its own
+# (design/mmo.md).
 bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 
 # The JavaFX menus: the character select screen (the panel on a page as the lobby screens frame

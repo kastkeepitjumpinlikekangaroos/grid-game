@@ -1,8 +1,9 @@
 # Networking
 
-What the server trusts, who owns a player's position, what a session is, how a player stays
-logged in, where a match is played (in the server, or on a match server of its own), and the one
-connection that carries something other than packets (a problem report's upload). The wire format itself
+What the server trusts, how a match's datagrams go out (one a player a tick), who owns a player's
+position, what a session is, how a player stays logged in, where a match is played (in the server,
+or on a match server of its own), and the one connection that carries something other than packets
+(a problem report's upload). The wire format itself
 (packet layouts and types) is in common/protocol/CLAUDE.md; the code that enforces all of this is
 server/net (sessions, signatures, replay, rate limits), server/game (`PacketValidator`, the
 `*Requests` traits of `ClientHandler`) and client/game.
@@ -12,7 +13,7 @@ server/net (sessions, signatures, replay, rate limits), server/game (`PacketVali
 10 layers of security protect the networking stack:
 
 1. **TLS 1.3 for TCP, the server's key pinned** — All TCP traffic encrypted via Netty `SslHandler`. Explicit cipher suites: `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256`. The server has one identity for good: an EC P-256 key and a self-signed certificate for it, made by `keytool` the first time it starts and kept beside its account database (`server_identity.p12`, owner-only, gitignored; `TlsProvider`), and it prints the key's fingerprint as it starts (`ServerIdentity.fingerprint`: SSH's form, `SHA256:` and the base64 SHA-256 of the key's SubjectPublicKeyInfo). A client holds every server to the key it first met at that host and port, as SSH does a host key (`KnownServers`: the player's in `known_servers.properties` in their settings folder, beside the remembered login; a dev tool's in memory): checked in the TLS handshake (`PinnedTrustManager`), and the connection isn't ready until the handshake is through, so a server showing another key gets nothing of the login, not the password, not a refresh token. The key, not the certificate: no chain, host name or dates are checked, and the handshake itself proves the server holds the key (TLS 1.3's CertificateVerify, which the JDK checks whatever the trust manager says). A server that shows another key is refused without a retry, and the player sees why, with both fingerprints: its owner may have set it up again (deleted the file, moved the server), and "Trust the new identity" pins the new key; otherwise someone is in the middle of the connection. The certificate used to be made anew at every start, and the client took any certificate at all, so whoever could intercept a connection could read every password sent over it. `ServerPinningTest` (real handshakes over loopback), `TlsProviderTest`, `KnownServersTest`.
-2. **HMAC Packet Signing** — After auth, server issues a 32-byte session token. All subsequent packets (TCP and UDP) carry a 16-byte truncated HMAC-SHA256. Packets with invalid HMAC are dropped silently. UDP packets without a valid session token are dropped entirely (no unsigned UDP fallback). **A signature proves who sent a packet, not who it names**: a TCP packet naming anyone but the player its channel logged in as is dropped in `GameServerTcpHandler` before that player's rate budget or replay window is touched. Checked later, as it was, one logged-in client could spend another's budget, or send one packet numbered far ahead in their count and make every packet they sent afterwards look like a replay. The client's handlers take nothing unsigned once it holds a token (its UDP handler doesn't look at the sender, so the signature is all there is). `NetworkHandlerTest` and `ClientNetworkTest` pin both ends.
+2. **HMAC Packet Signing** — After auth, server issues a 32-byte session token. All subsequent packets (TCP and UDP) carry a 16-byte truncated HMAC-SHA256: each of its own, but for what the server sends by UDP, a tick's packets for a player under one (*One datagram a tick*, below). Packets with invalid HMAC are dropped silently. UDP packets without a valid session token are dropped entirely (no unsigned UDP fallback). **A signature proves who sent a packet, not who it names**: a TCP packet naming anyone but the player its channel logged in as is dropped in `GameServerTcpHandler` before that player's rate budget or replay window is touched. Checked later, as it was, one logged-in client could spend another's budget, or send one packet numbered far ahead in their count and make every packet they sent afterwards look like a replay. The client's handlers take nothing unsigned once it holds a token (its UDP handler doesn't look at the sender, so the signature is all there is). `NetworkHandlerTest` and `ClientNetworkTest` pin both ends.
 3. **Rate Limiting** — Per-client: 240 UDP/s, 40 TCP/s, 5 chat lines/s (`RateLimiter`'s companion object holds every limit). Per-IP: 5 connections/min, 5 auth failures before a 30s cooldown, which doubles with every five more (a minute, two, four... up to an hour) and comes after each further failure until a login that works. Per-channel: 5 auth requests/s before login, and the connection closed after 5 auth failures (`MAX_AUTH_FAILURES_PER_CHANNEL`). A datagram counts against a player's budget only once its signature checks out, since its source address is whatever its sender writes into it: charged first, a flood of forged datagrams in a player's name spent their budget and their real updates were dropped. Race-free auth tracking via `computeIfAbsent`. Stale entries cleaned up every 5s. `RateLimiterTest`. A connection has `LOGIN_DEADLINE_MS` (15s) to log in, or it is closed (`TcpHandler.channelActive`; the client logs in the moment it connects): nothing else closed a connection that finished its TLS handshake and said nothing, and it held its socket for as long as it liked. `NetworkHandlerTest`.
 4. **Server-Side Validation** — Movement validated against world bounds, walkability (a single diagonal step only between open cells, as the client and the bots take one: `WorldData.cornersOpen`, judged only of an update that follows the last one the server had from the player, since after a lost datagram it knows the ends and not the way; an update that doesn't move the player isn't judged by the ground under it — a fence can go up where a player stands, and every update of theirs from there, a barrier's or a charge's, was refused and corrected), and pace (a movement credit that builds at about twice the pace the player steps at now, from `CharacterDef.moveSpeed` through `Movement`, and is spent by every step: *Bad networks*, below). A player's first update in a match is judged too, on the credit of the network's tolerance (a few steps, never the other side of the map): with nothing to time it from it used to be let through unchecked, and a client's first update could put its player anywhere on the map (`PacketValidatorTest`). A phased player is checked at their phased pace (twice their own, `Movement.phasedStepIntervalMs`), with a dash's reach on top, and, unless dashing, against walls and their corners as anyone is (a phase shift walked through them until 2026-10-14, and a dash still goes over them: design/characters.md, *A phase stops at walls*); a dash's landing, which its client sends as the dash's phase ends (later, after a frame that hitched) and so arrives after the server's phase is over, is still let past a wall's corner: the first update after a dash, from the cell its last step left the player on (`PacketValidator.dashLanding`) — judged as a step, it was refused, and the player held where the dash had got to, inside the wall or pool it was crossing (`PacketValidatorTest`, found by `RosterSweepTest`); the speed check used to be skipped for them, and for as long as a phase lasted a client could put its player anywhere. Position updates older (by sequence number) than the newest position already applied are dropped, since positions are absolute, and so is every update from a player who is dead (see *Position authority*). Teleports go through `common/model/Teleport.scala` on both sides: the client picks a star's or blink's landing cell with it and the server checks with it, because a teleport the client shows and the server refuses snaps the player back. A star is applied by its TCP item packet, not by letting a UDP jump through; a refused one comes back as `ItemAction.USE_REJECTED`. Projectile spawn validated against player position (within 3 cells, and as many again as the player could have walked in the network's tolerance, and a position that is no number refused: a NaN compares false with everything, so it passed that check, and the shot came from the corner of the map); the shooter (nobody dead, held or phased fires — a phase's last moments excepted, the network's tolerance of them, since the client's ends a trip across the wire before the server's; a trap or an R the same); the heading, which is only a direction (NaN/Inf rejected, anything shorter than half a unit refused, the rest normalised, and a ground slam's zeroed so it lands on its caster — taken as a velocity, (1, 1) flew 41% faster and (0, 0) never moved, so it never reached its range and lay where it was fired for the rest of the match); the charge level (0-100, and for the primary no more than the time since that attack's last cast, or since the respawn, allows: `PacketValidator.chargeAllowed`; every other attack is uncharged. Taken as the client said, a client could fire full charges at the primary's fire rate); and the attack that fired it: a spawn request names its `AttackSlot` (primary, Q, E, or the burst shot — the primary along `AttackSlot.BurstDirections`, 8 a cast on `BURST_SHOT_COOLDOWN_MS` — carried in the unused projectile-ID field), its type must be that attack's, and each attack has its own clock — a new cast once that attack's cooldown has run (`SHOOT_COOLDOWN_MS` for the primary), but for the network's tolerance or a fifth of the cooldown, whichever is more, on the schedule its casts keep (*Bad networks*), and at most its own projectile count per cast (3 for a gem-boosted primary, a fan's count). **Don't go back to inferring the attack from the projectile type**: many characters fire one type from two attacks (Bear's Maul is eight of its primary's claws), and judged as a primary burst the ring was cut to the three projectiles the fan sends first, straight behind the caster. `AbilityCastValidationTest` pins this across the roster. R, which clears the Q and E clocks (and a phase's and a barrier's cooldowns), is held to a clock of its own: a minute, with the tolerance any attack has, from the match's start (practice's first R is taken at once) or the player's last R, which a new life leaves as it is (`PacketValidator.takeCooldownReset`; design/characters.md, *R resets the cooldowns*); `CooldownResetTest` pins it. Health is the server's own: the health a client reports is never read. Not held yet: a blink's or a dash's jump is checked for its reach alone, not for its ability's cooldown nor (a blink's) for a clear way, so a modified client of a character with one can jump its reach every update, through walls.
 5. **Auth Hardening** — Constant-time hash comparison (`MessageDigest.isEqual`), dummy hash on username-not-found (prevents timing enumeration), password minimum 6 characters.
@@ -64,6 +65,62 @@ jitter that reorders, a tenth and a fifth of the datagrams lost) and fails on an
 refuses an honest player, and on any position not mended within six seconds.
 `PacketValidatorTest` pins the rules.
 
+## One datagram a tick
+
+Everything a match says by UDP — the steps it relays (the bots' among them), the shots it spawns,
+burns and regeneration, a respawn's state, and every projectile's moves and hits — is kept for each
+of its players and sent as its projectile tick ends (every 30ms), as one datagram a player
+(`UdpBatches`, which each `GameInstance` keeps; `Broadcasts.sendDatagrams`; `Outbox.sendBatch`):
+the packets as they were, each still numbered from the server's one count and a projectile's
+carrying its tick, in the order they were said, under one signature. A tick with more than 18 for a
+player sends them as many datagrams as carry them, 1,200 bytes at most (common/protocol/CLAUDE.md,
+*A tick's datagram*). Every datagram the server sends is such a batch, even of one packet, and the
+client takes nothing else by UDP. What goes by TCP still goes at once, a frame a packet; what clients
+send is unchanged.
+
+- **Why.** Each datagram cost a signature, a system call and 28 bytes of UDP and IP headers, and
+  every packet went to every player in the match as one: the cost grew with the square of the
+  players, on the one thread that sends a process's UDP. Measured with `fanout_bench`
+  (`bazel run //src/test/scala/com/gridgame/server:fanout_bench -- 100 18 900`: the real Outbox and a
+  real UDP socket on loopback, a hundred players, both ways alternated in one process; the M4, JDK 21,
+  2026-11-15), a packet to a player cost 3.8µs of CPU as a datagram of its own (5.7 in one run), 3.5
+  of it on the UDP loop sending it, against 0.99µs as one of 4 in a tick's datagram and 0.34-0.54µs
+  as one of 18 or 40; the UDP loop's share fell to 0.26-0.42µs, so the one thread sends 3.2-3.6
+  million packets a second where it sent 270,000. A tick with one packet for a player costs what it
+  did. Run on JDK 17 against the server's deploy jar the same day, the ratios were the same (4.7-4.9µs
+  against 1.3 and 0.47-0.57). And whole matches, with `ops/kubernetes/loadtest.sh` (the builds before
+  and after run back to back): a match server's CPU fell by a third with matches of eight humans and
+  by three fifths with matches of sixteen, its ticks steadier for it (ops/kubernetes/CLAUDE.md, *How
+  many matches a match server plays*).
+- **What it costs: up to a tick.** A step the server takes between ticks reaches everyone else at
+  the next tick's end, 15ms later on average and 30 at most, and a shot's SPAWN the same; a
+  projectile's moves and hits, made in the tick, were always sent as it ended. Other players' steps
+  now come on the tick's beat rather than their walker's, and `RemoteMotion` keeps 15ms more of their
+  walk in hand to stay even (render/CLAUDE.md, *Other players are walked along the cells they were
+  heard on*): about 30ms further behind than before in all, which is the price.
+- **TCP overtakes it.** A KILL, a RESPAWN or a trap's going off goes by TCP the moment it happens,
+  ahead of the datagram with what was said by UDP before it in the tick. Whatever is told both ways is
+  fenced by the server's count (*Position authority*), so nothing older is taken after it; and a KILL
+  says where the victim fell (bytes [54-57]), since the datagram it overtakes carried the last word
+  on that — the blow's own update, and the steps the victim took since the last tick — which their
+  clients then drop as older. Strict end-to-end runs found the body lying a step short of where it
+  fell on the other clients. (The blow's update was always overtaken: the tick's datagrams went out
+  as it ended before this, as they do now.)
+- **Who is kept what.** Nothing is kept for anyone without a UDP address (a bot, a client not yet
+  heard from); what was kept for a player who leaves is dropped at the next tick, not sent; a match
+  that stops sends nothing more.
+- **Not decided here: who hears what.** Every player of a match is still told everything that happens
+  in it, every tick. The kept packets are where an MMO world's nearby-only updates, and a more compact
+  entry a player, would be decided (plans/mmo-findings.md).
+
+`PacketBatchTest` (common/protocol) pins the format: whole or refused, in order, any bytes opened or
+refused and never thrown on. `TickDatagramsTest` (server) pins the sending: nothing by UDP before the
+tick's end, one datagram a player with everything since the last in order, as few as carry a busy
+tick, each signed with its player's own token, nothing for a leaver, a bot or a stopped match.
+`ClientNetworkTest` holds the client's door: a datagram taken whole or not at all, a lone packet not
+at all, a bad packet in a good datagram costing only itself. The end-to-end suites play every match
+through it (src/test/CLAUDE.md, *End to end*).
+
 ## Position authority
 
 The client moves its own player and the server checks every step (item 4 above). The server
@@ -108,8 +165,8 @@ a correction — made with `GameInstance.moveByServer` / `holdByServer`, which c
   effects they had then — a dead player stood up again where they fell, a freeze that had just
   landed lifted, and our own death, arriving after our respawn, killed us for the rest of the match.
 - **A death and a respawn reach every client by TCP**, as the KILL and RESPAWN game events
-  (`OtherPlayers.heardKilled`, `heardRespawned`), whatever becomes of the datagrams that also say
-  so. The update with the dead player's health of 0, and the one with them back at their spawn,
+  (`OtherPlayers.heardKilled`, `heardRespawned`), each with where the player is (where they fell,
+  where they come back), whatever becomes of the datagrams that also say so. The update with the dead player's health of 0, and the one with them back at their spawn,
   were all that did: lost, a dead enemy stood alive where they fell until they respawned, our own
   death went unseen (still walking and shooting, every bit of it refused, until the respawn put us
   back), and a player who respawned and stood still at full health stayed dead and unseen on that
@@ -319,11 +376,14 @@ them); and on the client `MatchConnection`.
   **capacity**: how much it plays at once, in slots (`--matches`, or in Kubernetes its Agones
   counter's capacity). Both ends say something every 2s; a link silent for 10s is closed.
 - **A match takes slots by what it costs** (`MatchSpec.slotsFor`), in matches of eight humans: a
-  match costs for everyone in it, and more for its humans times everyone (each human is sent
-  everyone's moves and shots), `players × (8 + humans) / 128` rounded up. Eight humans are one slot,
-  sixteen three, thirty-two (a lobby's most) ten, eight with eight bots two, and nothing is less than
-  one: a duel, Teams, practice with its bots. The formula, and how many slots a match server has,
-  were measured (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*).
+  match costs something for being played at all, something for everyone in it, and something for its
+  humans times everyone (each human is sent everyone's moves and shots),
+  `(224 + players × (humans + 2)) / 304` rounded up. Eight humans are one slot, twelve or sixteen two,
+  twenty-four three, thirty-two (a lobby's most) five, eight with any bots two, and nothing is less
+  than one: a duel, Teams, practice with its bots. The formula, and how many slots a match server has,
+  were measured (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*; refitted
+  2026-11-15, once a match's datagrams went one a player a tick, from sixteen humans three slots and
+  thirty-two ten).
 - **A lobby's match is handed to a match server with room for it** (`MatchLauncher.start` →
   `MatchDirector.launch`): everything its lobby says of it, its players in the lobby's order with
   their characters, its bots, the match's id, its slots, and a ticket for each player (16 random

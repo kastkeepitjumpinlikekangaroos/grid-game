@@ -329,6 +329,33 @@ class GameClientMatchTest {
     assertEquals(new Position(30, 30), c.getPlayers.get(victim).getPosition)
   }
 
+  @Test def theDeadLieWhereTheKillSaysTheyFell(): Unit = {
+    // The kill comes by TCP the moment it happens; the update the blow made, and the steps they took
+    // since the server's last tick, in the tick's datagram after it. Older word by then, both are
+    // dropped, and the body lay where we had last heard of them: a step or a shove short
+    t.startMatch(spawn = (5, 5))
+    val victim = UUID.randomUUID()
+    t.join(victim, 9, 9)
+    val before = t.peekSeq
+    t.gameEvent(GameEvent.KILL, who = t.id, target = victim, kills = 1, spawn = (11, 9), seq = before + 5)
+    t.update(victim, 10, 9, health = 60, seq = before + 1)
+    t.update(victim, 11, 9, health = 0, seq = before + 3)
+    val p = c.getPlayers.get(victim)
+    assertTrue(p.isDead)
+    assertEquals(new Position(11, 9), p.getPosition)
+  }
+
+  @Test def aKillThatSaysNothingOfWhereLeavesTheBodyWhereItWas(): Unit = {
+    // A kill from a server before the kill said where (an old report's recording) says (0, 0), a
+    // cell no map leaves open
+    t.startMatch(spawn = (5, 5))
+    val victim = UUID.randomUUID()
+    t.join(victim, 9, 9)
+    t.gameEvent(GameEvent.KILL, who = t.id, target = victim, kills = 1)
+    assertTrue(c.getPlayers.get(victim).isDead)
+    assertEquals(new Position(9, 9), c.getPlayers.get(victim).getPosition)
+  }
+
   @Test def aKillHeldUpBehindTheRespawnsUpdateKillsNobody(): Unit = {
     // The other way round: the kill, by TCP, held up on the way, behind their respawn's datagram
     t.startMatch(spawn = (5, 5))

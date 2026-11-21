@@ -99,6 +99,49 @@ class RemoteMotionTest {
     s.foreach(step => assertEquals("a third of a cell a frame, every frame", perFrame, step, perFrame * 0.2))
   }
 
+  /** The same walk as the server relays it now: each step held at the server for the end of the
+    * tick it arrived in (every 30ms, the first `tickPhaseMs` in), and on its way to us then; 10ms
+    * and up to 4 more each way. */
+  private def relayedOnTicks(x0: Int, y0: Int, n: Int, stepMs: Double, dy: Int, tickPhaseMs: Double,
+                             tickMs: Double = 30): Seq[(Double, Int, Int)] = {
+    val rng = new java.util.Random(5)
+    val out = mutable.ArrayBuffer[(Double, Int, Int)]((0.0, x0, y0))
+    var last = Double.NaN
+    var k = 0
+    var x = x0
+    var y = y0
+    var arrived = 0.0
+    while (x < x0 + n) {
+      val frame = 7.0 + k * FRAME + (rng.nextDouble() * 2 - 1)
+      k += 1
+      if (last.isNaN || frame - last >= stepMs) {
+        val due = if (last.isNaN) frame else last + stepMs
+        last = if (frame - due < stepMs) due else frame
+        x += 1
+        y += dy
+        val atServer = frame + 10 + rng.nextDouble() * 4
+        val sent = tickPhaseMs + Math.ceil((atServer - tickPhaseMs) / tickMs) * tickMs
+        arrived = Math.max(arrived, sent + 10 + rng.nextDouble() * 4)
+        out += ((arrived, x, y))
+      }
+    }
+    out.toSeq
+  }
+
+  @Test def aWalkRelayedOnTheServersTickIsDrawnAtAnEvenPace(): Unit = {
+    // The server holds every step it relays for its tick's datagram, up to 30ms (design/networking.md,
+    // *One datagram a tick*), so the cells come on the tick's beat and not the walker's. With the
+    // 30ms of walking in hand that had been enough, a frame now and then went up to 92% off its pace,
+    // as good as stopping; now every frame is within a quarter of it, wherever the tick falls
+    for (stepMs <- Seq(50.0, 53.0); dy <- Seq(0, 1); phase <- 0 until 30 by 3) {
+      val heard = relayedOnTicks(10, 10, 110, stepMs, dy, phase)
+      val s = steps(play(heard, 5800), 1000, 5300)
+      val perFrame = 1000.0 / stepMs * (if (dy == 1) Math.sqrt(2) else 1.0) * FRAME / 1000
+      s.foreach(step => assertEquals(s"a step every ${stepMs}ms${if (dy == 1) ", diagonally" else ""}, the tick ${phase}ms in",
+        perFrame, step, perFrame * 0.25))
+    }
+  }
+
   @Test def aDiagonalWalkIsDrawnAtAnEvenPaceToo(): Unit = {
     // A diagonal step is 1.4 cells: kept a number of cells behind, the walker had a third less time
     // in hand for one that came late than walking straight, and stood still more often

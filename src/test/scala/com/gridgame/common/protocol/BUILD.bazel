@@ -12,6 +12,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
 ) for (name, src) in [
     ("packet_round_trip_test", "PacketRoundTripTest.scala"),
     ("packet_signer_test", "PacketSignerTest.scala"),
+    # A datagram from the server: a tick's packets for one player, under one signature
+    ("packet_batch_test", "PacketBatchTest.scala"),
     ("auth_rules_test", "AuthRulesTest.scala"),
     # How a server's identity (its TLS key) is written, by the server and by the clients that pin it
     ("server_identity_test", "ServerIdentityTest.scala"),

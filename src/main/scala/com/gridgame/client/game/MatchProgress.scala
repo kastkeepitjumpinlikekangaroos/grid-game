@@ -80,6 +80,10 @@ trait MatchProgress { this: GameClient =>
 
   // Practice mode state
   @volatile var isPracticeMode: Boolean = false
+  /** In the MMO's world (design/mmo.md), not a match: it has no clock and no end, R is ready at once
+    * as in practice, and the HUD names the region we stand in where a match's clock goes. Set as we
+    * ask to go in (`joinMmo`), and gone with the lobby browser. */
+  @volatile var isMmoMode: Boolean = false
   // Practice's tallies: its longest run of kills (killStreak), the kills, the shots fired
   @volatile var practiceBestCombo: Int = 0
   @volatile var practiceHits: Int = 0
@@ -133,8 +137,8 @@ trait MatchProgress { this: GameClient =>
       case GameEvent.KILL =>
         val killerId = packet.getPlayerId
         val victimId = packet.getTargetId
-        // The death itself, on our screen whatever became of the update that also says so
-        if (victimId != null) heardKilled(victimId, packet.getSequenceNumber)
+        // The death itself, where it happened, on our screen whatever became of the update that also says so
+        if (victimId != null) heardKilled(victimId, packet.getSequenceNumber, packet.getSpawnX, packet.getSpawnY)
 
         if (killerId.equals(localPlayerId)) {
           killCount = packet.getKills.toInt

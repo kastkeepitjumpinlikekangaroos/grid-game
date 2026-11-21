@@ -10,6 +10,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
 `data` it reads). The suites mirror the source tree:
 
 - `common/` — the model, the wire protocol (every packet round-trips in `PacketRoundTripTest`; a
+  tick's datagram, `PacketBatch`, taken whole or refused and never thrown on in `PacketBatchTest`; a
   server's identity is written as SSH writes a host key's in `ServerIdentityTest`),
   telemetry looking for the collector once at startup (`CollectorProbeTest`, and
   `TelemetryWithoutCollectorTest` / `TelemetryWithCollectorTest`, a JVM each since `init` takes
@@ -17,20 +18,31 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   the roster's data (`CharacterRosterTest`, every sprite sheet within its tile too), and the maps
   (`WorldMapsTest`: spawns on open ground, all open ground one region, and room to walk and to fight
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
-  of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners). `ProjectileDefRegistryTest`
+  of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
+  MMO's world held to the same, with its nine regions, its hub, and spawn points in every region:
+  design/mmo.md). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
-  at a time (fill, rect, border, circle, line, points, grid, and their order), and every map in
-  `worlds/` cell for cell. `AbilityDescriptionTest` holds every number an ability's description
+  at a time (fill, rect, border, circle, line, points, grid, and their order), a world's regions
+  and which one a point is in, and every map in `worlds/` cell for cell. `AbilityDescriptionTest` holds every number an ability's description
   gives a player (seconds, cells, how many, what a burn takes, bounces) to the rule it describes.
 - `server/` — matches driven by hand through `ServerTestKit.scala`: `TestMatch` builds a
   `GameInstance` that is begun but never started (`GameInstance.begin`), so the test calls
   `tickProjectiles` / `tickPlayers` / `respawn` itself; every player gets an `EmbeddedChannel` for
   TCP and a UDP address on a channel attached with `Outbox.attachUdpChannel`, and
-  `tcpSent` / `udpSent` decode what each was sent. A `TestMatch` is a match already under way, so
+  `tcpSent` / `udpSent` decode what each was sent. What goes by UDP waits for the tick's end, one
+  datagram a player (design/networking.md, *One datagram a tick*): `udpSent` sends whatever is still
+  waiting and reads it all, so a test of what players are told needn't tick for it, and
+  `datagramsSent` reads only what went out, a datagram at a time (`TickDatagramsTest` holds when, and
+  how it is packed). A `TestMatch` is a match already under way, so
   a Teams one has no opening divider over it unless the test asks (`opening = true`).
   `LobbyFlowTest` and `SessionTest` go in through `GameServer.handleIncomingPacket` and the real
-  TCP handler (signed packets) instead. `TestSession` is a logged-in client on that real handler
+  TCP handler (signed packets) instead, and so does `MmoWorldTest`, the MMO's world (design/mmo.md):
+  opened by the first to ask and put at its hub, everyone after arriving in the same one and told of
+  each other, no opening, end or clock and R ready, a death brought back in its region (or the
+  nearest, from the wilderness), listed nowhere and not joined as a lobby, no arrival from a lobby or
+  past its seats, and the last to leave (or lose the connection) closing it; its matches begun, not
+  started (`launcher.startMatch = _.begin()`). `TestSession` is a logged-in client on that real handler
   (a session token, the address it logged in from, signed and numbered packets, and what it was
   sent), and `TestMatch.seat` puts a few of them in a match through an in-game lobby.
 - The network: `NetworkHandlerTest` feeds the TCP and UDP handlers what a broken or hostile client
@@ -48,7 +60,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `ChatTest` for who hears what; `RankedQueueTest` for matchmaking, run by hand on a clock of the
   test's own (`RankedQueue.checkQueue(now)`), so a minute's wait takes no time; and
   `SpawnRequestTest` for what the server takes from a spawn request (heading, charge, who may
-  fire). On the client, `ClientNetworkTest` feeds its handlers through an `EmbeddedChannel`,
+  fire). On the client, `ClientNetworkTest` feeds its handlers through an `EmbeddedChannel` (by UDP a tick's
+  datagram, taken whole or not at all),
   `GameClientLoginTest` is a refresh login and a logout as the client sends and hears them,
   `LoginStoreTest` and `KnownServersTest` (client/net) are "Remember me"'s file and the servers met,
   in a folder of the test's own, `ServerPinningTest` holds real TLS handshakes over loopback to the
@@ -73,8 +86,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   Teams over random lines, allocating nothing), the light pool (`LightPoolTest`), when a frame is drawn for
   (`FramePacerTest`: a refresh after the last however its loop wanders, two for a missed one, from
   scratch after a stall, as it comes on another cadence), and how other players
-  are drawn (`RemoteMotionTest`: an even pace under jitter and with steps falling unevenly on the
-  walker's own frames, never past where they stopped or a dash
+  are drawn (`RemoteMotionTest`: an even pace under jitter, with steps falling unevenly on the
+  walker's own frames and relayed on the server's tick, never past where they stopped or a dash
   ended, corners turned where they were heard turning, jumps drawn at once, knockbacks slid), the
   depth pass's order (`DepthOrderTest`: us sorted where we are drawn, not on the cell we stand on;
   a diagonal's entities back to front; every wall a sprite overlaps on the right side of it all
@@ -176,6 +189,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   pressed twice does), Esc in the chat only closes the chat, and Tab never left holding the board up
   by the chat, the menu or the focus going. `SlamReachTest` (server) holds every slam in the roster to what the model says it
   reaches: an enemy whose cell is within `AbilityDef.slamRadius` is hit, and nobody past it.
+  `GameClientMmoTest` is asking for the MMO's world: one MMO_JOIN as the character selected, MMO
+  mode from the asking to the lobby browser, a lobby or practice; `MmoButtonTest` the top bar's
+  button on the real screens (the lobby left first, a refusal's reason on the browser).
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by
   the held, the phased, the dead or a ceasefire; what is aimed left aimed; R's minute from the
@@ -317,6 +333,9 @@ On it:
   clocks run, and the same match again from the same seed. `--test_env=GRIDGAME_SIM_SEED=<seed>`
   plays one again; `--test_env=GRIDGAME_SIM_SOAK_SECONDS=600` plays new seeds for ten minutes
   (about two hundred matches a minute).
+- `fanout_bench` (`FanoutBench.scala`, a binary beside the server's suites, not a test) measures what
+  sending a match's datagrams costs a packet, one a packet against one a player a tick, through the
+  real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*).
 - `balance_sim` (`BalanceSim.scala`, a binary beside the server's suites, not a test) plays mixed
   free-for-alls of fourteen bots the same way, five minutes each in a few seconds, and writes who
   killed whom with what: the balance passes' measure (scripts/CLAUDE.md, *Balance*). It is here
@@ -481,9 +500,12 @@ agree.
   run on their own executors, as the real server's do.
 - **Strict** (byHand on a perfect network): every packet is delivered at once (TCP's and UDP's each in
   order, interleaved at random, as two sockets are), so a client acts knowing everything the server
-  has said. Then every request an honest client makes must be taken (`Judge`: each step, a dash's
-  and a blink's, a phase and a barrier going up, each shot of every attack, a trap, an item, R), and
-  after every step every client must agree with the server about its whole match: where everyone is,
+  has said — by UDP, everything up to its match's last tick, when the server sends its datagrams.
+  Then every request an honest client makes must be taken (`Judge`: each step, a dash's
+  and a blink's, a phase and a barrier going up, each shot of every attack, a trap, an item, R; it
+  sees what the server sends in answer and what it keeps for the tick's datagrams), and whenever
+  nothing is on its way or waiting for a tick's end (after every tick, and every step that left
+  nothing waiting) every client must agree with the server about its whole match: where everyone is,
   their health, who is dead, characters and teams, the items on the ground and its own inventory, the
   traps down, its own kills and deaths (`checkAgreement`). On any network nothing may throw on either
   end, nothing may be printed to stderr, the server's own rules hold (health, the map, walkable
@@ -545,9 +567,12 @@ The suites:
 - `RealNetworkTest` — what the loopback leaves out: a server listening on loopback (TLS, length
   framing, UDP on the same port, its matches on their own clocks) and clients connecting as the app
   does (`NetworkThread`, the identity pinned, heartbeats). Two sign up, meet, see each other walk and
-  fire, and see the standings.
+  fire, and see the standings; and two meet in the MMO's world, on its own clocks, see each other
+  walk, and the last to leave closes it.
 
-What it has found, each fixed and pinned by a test of its own: the opening was announced at the
+What it has found, each fixed and pinned by a test of its own: a KILL, by TCP, overtook the tick's
+datagram with the victim's last step, which the clients then dropped as older, and the body lay a step
+short of where it fell (the KILL says where now: `CombatTest`, `GameClientMatchTest`); the opening was announced at the
 match's first tick, so a shot or a cast in its first 30ms was refused and its cooldown spent
 (`LobbyFlowTest.theOpeningIsAnnouncedBefore…`); a blink that reached one diagonal cell past a wall's
 corner landed there, which the server refuses as a step (`TeleportTest`, `PlacementAgreementTest`); a

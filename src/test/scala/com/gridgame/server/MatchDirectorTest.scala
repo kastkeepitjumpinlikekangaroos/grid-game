@@ -277,15 +277,15 @@ class MatchDirectorTest {
     val a = registered(port, capacity = 2)
     val small = launch(2)
     assertEquals(matchOf(small), a.start().matchId)
-    // Sixteen humans: three slots, more than the whole of a match server of two
-    val big = launch(16)
+    // Thirty-two humans, a lobby's most: five slots, more than the whole of a match server of two
+    val big = launch(32)
     a.nothing("start")
     assertEquals(1, director.queued)
     val b = registered(port, capacity = 2)
     val spec = b.start()
     assertEquals(matchOf(big), spec.matchId)
-    assertEquals(3, spec.slots)
-    assertEquals(16, spec.players.size)
+    assertEquals(5, spec.slots)
+    assertEquals(32, spec.players.size)
   }
 
   @Test def aMatchServerGoingAwayLosesEveryMatchItHeld(): Unit = {
@@ -307,12 +307,18 @@ class MatchDirectorTest {
     assertEquals(1, MatchSpec.slotsFor(6, 0))
     assertEquals(1, MatchSpec.slotsFor(1, 7))
     assertEquals(1, MatchSpec.slotsFor(0, 0))
-    // Bigger: as measured, sixteen humans three, and by everyone times the humans past that
+    // Bigger, as measured once a match's datagrams went one a player a tick (2026-11-15): sixteen
+    // humans 1.7 matches of eight and thirty-two 4.3, rounded up; any bots with eight humans 1.3 at most
+    assertEquals(2, MatchSpec.slotsFor(8, 1))
     assertEquals(2, MatchSpec.slotsFor(8, 4))
     assertEquals(2, MatchSpec.slotsFor(8, 8))
     assertEquals(2, MatchSpec.slotsFor(12, 0))
-    assertEquals(3, MatchSpec.slotsFor(16, 0))
-    assertEquals(10, MatchSpec.slotsFor(32, 0))
+    assertEquals(2, MatchSpec.slotsFor(16, 0))
+    assertEquals(3, MatchSpec.slotsFor(16, 16))
+    assertEquals(3, MatchSpec.slotsFor(24, 0))
+    assertEquals(5, MatchSpec.slotsFor(32, 0))
+    // A practice of one with a lobby's worth of bots is still one
+    assertEquals(1, MatchSpec.slotsFor(1, 15))
 
     // And they cross the link with the match
     val spec = MatchSpec(UUID.randomUUID(), 7, "a lobby", 0, 5, 16, 0, 0, 0, false, false, Nil, Nil, slots = 4)

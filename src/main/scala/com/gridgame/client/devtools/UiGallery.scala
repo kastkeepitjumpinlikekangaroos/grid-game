@@ -122,6 +122,9 @@ class UiGalleryApp extends Application {
       lobbyList(app.client)
     }, click = root => pickInCarousel(root, 11))),
     "05_lobbies_empty" -> (f => shoot(f, (app, s) => app.showLobbyBrowser(s, Messages.t("Lobby was closed by the host")))),
+    // The MMO's button pressed with the world full: back to the browser, saying why (design/mmo.md)
+    "05b_lobbies_world_refused" -> (f => shoot(f, (app, s) =>
+      app.showLobbyBrowser(s, Theme.worldFailureMessage(LobbyFailure.LOBBY_FULL), error = true))),
     "06_room_guest" -> (f => shoot(f, (app, s) => {
       joinLobby(app.client, host = false, teams = false)
       app.showLobbyRoom(s)
