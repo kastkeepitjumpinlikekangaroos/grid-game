@@ -71,6 +71,8 @@ scala_library(
     ("player_relay_test", "PlayerRelayTest.scala", []),
     # What a match says by UDP goes out at its tick's end: one signed datagram a player, in order
     ("tick_datagrams_test", "TickDatagramsTest.scala", []),
+    # The server's UDP sockets on one port, a thread each: a player's datagrams by one of them, in order
+    ("udp_sockets_test", "UdpSocketsTest.scala", []),
     ("phase_shift_test", "PhaseShiftTest.scala", []),
     ("item_test", "ItemTest.scala", []),
     ("session_test", "SessionTest.scala", []),
@@ -119,6 +121,25 @@ scala_library(
     ("problem_reports_test", "ProblemReportsTest.scala", []),
     # What the server writes down of a match for a report about it, and the match's id its players are told; it starts a lobby's match, so it reads the maps
     ("match_journal_test", "MatchJournalTest.scala", ["//worlds:world_files"]),
+]]
+
+# What a match and a world send by UDP again, with four sockets attached to the server's Outbox: each
+# player's datagrams leave by one of them, as a server with GRIDGAME_UDP_THREADS=4 sends them
+[scala_junit_test(
+    name = name + "_4_sockets",
+    srcs = [src],
+    jvm_flags = ["-Dgridgame.test.udpSockets=4"],
+    suffixes = ["Test"],
+    deps = [
+        ":server_test_kit",
+        "//src/main/scala/com/gridgame/common",
+        "//src/main/scala/com/gridgame/server:server_lib",
+        "@maven//:junit_junit",
+    ] + NETTY,
+    runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
+) for (name, src) in [
+    ("tick_datagrams_test", "TickDatagramsTest.scala"),
+    ("nearby_test", "NearbyTest.scala"),
 ]]
 
 # What sending a match's datagrams costs a packet: one a packet against one a player a tick, through

@@ -21,6 +21,8 @@ final class UdpBatches(outbox: Outbox) {
   private final class Kept {
     var payloads = new Array[Array[Byte]](16)
     var count = 0
+    /** What they come to: what the socket's backlog is measured in. */
+    var bytes = 0
   }
 
   private val kept = new ConcurrentHashMap[UUID, Kept]()
@@ -36,6 +38,7 @@ final class UdpBatches(outbox: Outbox) {
       if (k.count == k.payloads.length) k.payloads = java.util.Arrays.copyOf(k.payloads, k.count * 2)
       k.payloads(k.count) = payload
       k.count += 1
+      k.bytes += payload.length
     }
   }
 
@@ -53,18 +56,21 @@ final class UdpBatches(outbox: Outbox) {
       if (player == null) it.remove()
       else {
         val k = e.getValue
+        var bytes = 0
         val n = k.synchronized {
           val n = k.count
           if (n > 0) {
             if (sending.length < n) sending = new Array[Array[Byte]](Math.max(n, sending.length * 2))
             System.arraycopy(k.payloads, 0, sending, 0, n)
             forget(k.payloads, n)
+            bytes = k.bytes
             k.count = 0
+            k.bytes = 0
           }
           n
         }
         if (n > 0) {
-          try outbox.sendBatch(player, sending, n)
+          try outbox.sendBatch(player, sending, n, bytes)
           finally forget(sending, n)
           wrote = true
         }

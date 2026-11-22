@@ -38,7 +38,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   datagram a player (design/networking.md, *One datagram a tick*): `udpSent` sends whatever is still
   waiting and reads it all, so a test of what players are told needn't tick for it, and
   `datagramsSent` reads only what went out, a datagram at a time (`TickDatagramsTest` holds when, and
-  how it is packed). A `TestMatch` is a match already under way, so
+  how it is packed). The server's Outbox is given one UDP channel, or as many as the JVM says
+  (`-Dgridgame.test.udpSockets=4`: `tick_datagrams_test_4_sockets` and `nearby_test_4_sockets` run
+  those suites again so, each player's datagrams leaving by one of them, as a server with several UDP
+  threads sends them). A `TestMatch` is a match already under way, so
   a Teams one has no opening divider over it unless the test asks (`opening = true`).
   `LobbyFlowTest` and `SessionTest` go in through `GameServer.handleIncomingPacket` and the real
   TCP handler (signed packets) instead, and so does `MmoWorldTest`, the MMO's world (design/mmo.md):
@@ -66,7 +69,15 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   stepped as they left, a trap whose owner jumped away, and an introduction skipped for a watcher
   whose own cell had moved; a failure prints the seed and the last moves. To extend it, give the
   run another thing to do and the model what a client makes of it.
-- The network: `NetworkHandlerTest` feeds the TCP and UDP handlers what a broken or hostile client
+- The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
+  (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
+  several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every
+  one from the server's address and port (a recorder ahead of each socket's handler notes what each
+  wrote, for the datagrams carry nothing that tells sockets apart); the players shared out; one flush
+  sending every socket its tick; a tick bigger than a hand-off going out whole and in order; what
+  arrives on any socket handled; one socket full dropping only its
+  own players' datagrams, counted; one socket as it was; one where a port can't be shared; how many a
+  server takes. `NetworkHandlerTest` feeds the TCP and UDP handlers what a broken or hostile client
   could send (another player's name, the wrong key, garbage, forged datagrams, replays, a connection
   that never logs in, on the channel's own clock: `EmbeddedChannel.advanceTimeBy`);
   `SessionTest` renews a session an hour in (its token aged by hand, then `GameServer.renewSessions`)
@@ -364,7 +375,10 @@ On it:
   (about two hundred matches a minute).
 - `fanout_bench` (`FanoutBench.scala`, a binary beside the server's suites, not a test) measures what
   sending a match's datagrams costs a packet, one a packet against one a player a tick, through the
-  real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*).
+  real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*); with
+  `--sockets=1,2,4`, what that many sockets on one port send, bound as the server binds them, signed
+  on the caller's thread and on each socket's in turn, the datagrams a second and each thread's CPU
+  (`--transport=nio|epoll`; on Linux, `ops/kubernetes/worldbench.sh --fanout`).
 - `world_bench` (`WorldBench.scala`, the same kind of binary) plays the MMO's world with `--players`
   in it, a stage for each number (players added or taken out to make it): a real `GameInstance`
   started on its own clocks, players walking, firing and beating as clients do, from one thread of
@@ -390,6 +404,13 @@ On it:
   edge, and says the last that held. `--inbound=udp` sends the players' packets as signed datagrams
   through the real `UdpHandler` (session, address, signature, rate limit, replay window) on the UDP
   loop, as the server takes them; by default (`direct`) the bench's thread hands them to the match.
+  `--udp-threads=n` binds the server's n sockets on the port, a thread each (each judged alone; a
+  line and a CSV column give each one's CPU), `--sign=caller` has the tick sign its datagrams as it
+  once did, `--transport=nio|epoll` picks the sockets' transport. A line under a stage says how much
+  waited on the busiest socket when any was near full (noted and not yet written, written and not
+  yet sent); `--backlog-stacks` adds what that socket's thread was doing then and a line a second of
+  what was dropped, and `--sinks-spin` has the players' sockets read by threads that never sleep. On
+  Linux it notes sends the kernel refused (`SndbufErrors`) and receiving put off to `ksoftirqd`.
   `--csv=file` appends each stage as a row. `--all` tells everyone everything, as a match is told.
   On Linux: `ops/kubernetes/worldbench.sh` (ops/kubernetes/CLAUDE.md).
 - `balance_sim` (`BalanceSim.scala`, a binary beside the server's suites, not a test) plays mixed
@@ -538,7 +559,10 @@ other suite is one end, with the other end's packets made by hand; this is where
 agree.
 
 - **`Loopback`** is that harness. `Loopback(seed, net, byHand) { loop => ... }` keeps what everything
-  prints off the test's output and reads stderr after every step. `NetConditions` is the network:
+  prints off the test's output and reads stderr after every step. The server's UDP sockets are as
+  many wires as it would bind (`GRIDGAME_UDP_THREADS`, or its default for the machine), each with a
+  `UdpHandler` of its own: what a client sends arrives on the one its address picks, as Linux shares
+  out a port's sockets, and each player's datagrams leave by the one the Outbox picks for them. `NetConditions` is the network:
   `Perfect`, or `Lossy` (latency, jitter that reorders datagrams, a tenth of them lost, a few twice;
   TCP is never lost and keeps its order). `LoopClient` is one player's client with the app's glue
   (ClientMain's, MatchWindow's: the world loaded when the server names it, the answer to a login, the

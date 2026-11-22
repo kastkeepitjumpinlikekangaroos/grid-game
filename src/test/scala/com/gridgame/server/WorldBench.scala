@@ -9,7 +9,6 @@ import com.gridgame.server.net.{Outbox, PacketRouter, RateLimiter, ReplayGuard, 
 import io.netty.bootstrap.{Bootstrap, ServerBootstrap}
 import io.netty.channel._
 import io.netty.channel.local.{LocalAddress, LocalChannel, LocalServerChannel}
-import io.netty.channel.nio.NioEventLoopGroup
 import io.netty.util.ReferenceCountUtil
 
 import java.lang.management.ManagementFactory
@@ -56,6 +55,18 @@ import scala.collection.mutable
  *                        signature, the rate limit, the replay window) on the UDP loop, as a real
  *                        client's do; `direct` (the default) hands them to the match's handler from
  *                        the bench's own thread, which leaves the way in and the handler's cost out
+ *  - `--udp-threads=1`   the server's UDP sockets on its port, a thread each (ServerNetwork, as
+ *                        GRIDGAME_UDP_THREADS has the server bind them); each thread judged alone
+ *  - `--sign=socket`     where a tick's datagrams are signed and written: on each socket's own thread,
+ *                        as the server does, or (`caller`) on the tick's, as it did before
+ *  - `--transport=`      the UDP sockets' transport: `epoll` (Linux's own) or `nio`; by default what
+ *                        the server takes there (epoll on Linux, NIO elsewhere)
+ *  - `--backlog-stacks`  whenever a socket's backlog is past three quarters of where it drops, what
+ *                        its thread is doing (its state and top frames, looked at every 10ms: each
+ *                        look stops the thread a moment), tallied a stage
+ *  - `--sinks-spin`      the players' sockets read by threads that never sleep: on loopback a datagram
+ *                        sent to a sleeping reader costs the sender its wake-up, which a network card
+ *                        wouldn't
  *  - `--seconds=20`      how long each stage is measured, after `--warm=8` seconds
  *  - `--csv=file`        each stage appended to it as a row (a header first if it is new), with
  *                        `--where=` (default: the system, its cores, Java) and `--label=` in it
@@ -73,7 +84,7 @@ import scala.collection.mutable
 object WorldBench {
   /** Every flag it takes: anything else is refused, so a flag mistyped isn't a run wasted. */
   private val Known = Set("players", "spread", "seconds", "warm", "all", "still", "peace", "map", "seed",
-    "find", "step", "max", "inbound", "csv", "where", "label")
+    "find", "step", "max", "inbound", "csv", "where", "label", "udp-threads", "sign", "backlog-stacks", "sinks-spin", "transport")
 
   // ── "Holds" (plans/mmo-scale-0-overview.md, *The yardstick*) ─────────────────
   /** Datagrams dropped, of those the server meant to send (and of the players' it was sent). */
@@ -118,6 +129,15 @@ object WorldBench {
     val inbound = flag("inbound", "direct")
     if (inbound != "direct" && inbound != "udp") fail(s"--inbound=$inbound: direct or udp")
     val udpIn = inbound == "udp"
+    val udpThreads = flag("udp-threads", "1").toInt
+    if (udpThreads < 1) fail(s"--udp-threads=$udpThreads: one at least")
+    val sign = flag("sign", "socket")
+    if (sign != "socket" && sign != "caller") fail(s"--sign=$sign: socket or caller")
+    val epoll = flag("transport", if (ServerNetwork.epollWanted()) "epoll" else "nio") match {
+      case "epoll" => if (ServerNetwork.epollAvailable) true else fail("--transport=epoll: not here (Linux only)")
+      case "nio" => false
+      case other => fail(s"--transport=$other: epoll or nio")
+    }
     val csv = flags.get("csv").filter(_.nonEmpty).map(new Csv(_))
     val where = flag("where", defaultWhere)
     val label = flag("label", "")
@@ -129,13 +149,13 @@ object WorldBench {
     val idle = probe.take()
 
     // ── The players' clients: sockets that hear what the server sends them ──
-    val sockets = new PlayerSockets(PlayerSocketCount, 2)
+    val sockets = new PlayerSockets(PlayerSocketCount, 2, spin = flags.contains("sinks-spin"))
 
     // ── The server: sessions, the Outbox, a TCP channel a player, the world ──
     val rateLimiter = new RateLimiter()
     val replay = new ReplayGuard()
     val sessions = new Sessions(rateLimiter, replay)
-    val out = new Outbox(sessions)
+    val out = new Outbox(sessions, signOnSocketThreads = sign == "socket")
 
     // A TCP connection a player: a channel in this process whose far end throws away what it reads
     val tcpBytes = new AtomicLong()
@@ -204,13 +224,15 @@ object WorldBench {
       def handleDisconnect(channel: Channel): Unit = ()
     }
 
-    // ── The server's UDP socket: ServerNetwork's own, on a loop of its own. With --inbound=udp the
-    // players' datagrams are read and checked there by the real UdpHandler, as the server's are ──
-    val udpGroup = new NioEventLoopGroup(1, namedThreads("udp-loop"))
-    val udp = ServerNetwork.bindUdp(udpGroup, 0,
-      if (udpIn) new UdpHandler(sessions, rateLimiter, replay, router) else new ChannelInboundHandlerAdapter())
-    out.attachUdpChannel(udp)
-    val serverAddress = new InetSocketAddress(InetAddress.getLoopbackAddress, udp.localAddress().asInstanceOf[InetSocketAddress].getPort)
+    // ── The server's UDP sockets: ServerNetwork's own, on one port, each on a loop of its own. With
+    // --inbound=udp the players' datagrams are read and checked there by the real UdpHandler, as the
+    // server's are ──
+    val udpGroup = ServerNetwork.udpLoops(udpThreads, epoll)
+    val udp = ServerNetwork.bindUdpSockets(udpGroup, 0, udpThreads,
+      () => if (udpIn) new UdpHandler(sessions, rateLimiter, replay, router) else new ChannelInboundHandlerAdapter())
+    out.attachUdpChannels(udp)
+    val serverAddress = new InetSocketAddress(InetAddress.getLoopbackAddress, udp.head.localAddress().asInstanceOf[InetSocketAddress].getPort)
+    val backlog = new BacklogWatch(udp, out, flags.contains("backlog-stacks"))
 
     gi.start()
 
@@ -416,6 +438,7 @@ object WorldBench {
     println(s"world_bench: ${world.name} (${world.width}x${world.height}), ${if (everyone) "everyone told everything" else "told by range"}, " +
       s"${spread.scenario} (--spread=${spread.arg}), ${(still * 100).toInt}% standing still${if (peace) ", nobody firing" else ""}, " +
       s"the players' packets ${if (udpIn) "by datagram through the server's UdpHandler" else "handed to the match directly"}; " +
+      s"UDP: ${ServerNetwork.describe(udp)}, datagrams signed on ${if (sign == "socket") "each socket's thread" else "the tick's"}; " +
       s"$where; build ${BuildInfo.describe}")
     println(s"  this machine's timers with nothing to do: ${idle.describe}")
     println(s"  held: under ${MaxDropped * 100}% of datagrams dropped, the tick under ${MaxTickMs.toInt}ms on average and " +
@@ -455,6 +478,8 @@ object WorldBench {
       val (d0, b0, tb0) = (sockets.datagrams.sum, sockets.bytes.sum, tcpBytes.get())
       val (u0, r0, h0, in0, un0) = (updates.sum, refused.sum, heard.sum, sentIn.get(), unsentIn.get())
       val k0 = KernelUdp.receiveDrops()
+      val (sb0, sq0) = (KernelUdp.sendRefusals(), KernelUdp.squeezed())
+      backlog.take()
       val cpu0 = threadCpu()
       val (proc0, gc0) = (os.getProcessCpuTime, gcMs())
       val t0 = System.nanoTime()
@@ -466,6 +491,8 @@ object WorldBench {
       val timers = probe.take()
       val lateBound = if (timers.percentileMs(100) == Int.MaxValue) Int.MaxValue else timers.percentileMs(100) + MaxLateMs
       val k1 = KernelUdp.receiveDrops()
+      val (sb1, sq1) = (KernelUdp.sendRefusals(), KernelUdp.squeezed())
+      val waited = backlog.take()
 
       // Each thread's share of a core over the window, and the most of any in each group
       val threads = cpu1.toSeq.map { case (id, (name, cpu)) =>
@@ -508,6 +535,9 @@ object WorldBench {
       if (most("sink") > 0.85) notes += f"a sink thread at ${most("sink")}%.2f of a core"
       if (unsentS > 0) notes += f"$unsentS%.0f of the players' datagrams a second not sent"
       if (kernelS > MaxDropped * (dgrams + inS)) notes += f"the kernel dropped $kernelS%.0f datagrams a second (full socket buffers)"
+      // Linux: sends refused for a full send buffer (sendto's EAGAIN), and receiving put off to ksoftirqd
+      if (sb0 >= 0 && sb1 > sb0) notes += f"the kernel refused ${(sb1 - sb0) / secs}%.0f sends a second (a send buffer full: SndbufErrors)" +
+        (if (sq0 >= 0) f"; receiving put off ${(sq1 - sq0) / secs}%.0f times a second (softnet time_squeeze)" else "")
       if (errors.sum > 0) notes += s"${errors.sum} packets threw"
       val verdict = if (why.isEmpty) "held" else "full: " + why.mkString("; ")
 
@@ -523,7 +553,10 @@ object WorldBench {
         if (byType.nonEmpty) println("         by TCP: " + byType.map { case (i, r) => f"${PacketType.fromId(i.toByte)}=$r%.0f" }.mkString(" "))
       }
       println(s"         ticks: ${window.describe}; the bench's idle timer beside them: ${timers.describe}")
-      if (udpLoops > 1) println("         UDP threads: "+ threads.filter(t => groupOf(t._1) == "udp").sortBy(_._1).map(t => f"${t._1} ${t._2}%.2f").mkString(", "))
+      val udpCores = threads.filter(t => groupOf(t._1) == "udp").sortBy(t => t._1.stripPrefix("udp-loop-").toIntOption.getOrElse(0)).map(_._2)
+      if (udpLoops > 1) println("         UDP threads: " + udpCores.zipWithIndex.map { case (c, i) => f"${i + 1} $c%.2f" }.mkString(", "))
+      if (waited.notable) println(s"         backlog: ${waited.describe}")
+      waited.stacks.foreach { case (what, n) => println(f"           $n%5d x $what") }
       notes.foreach(note => println(s"         bench: $note"))
 
       csv.foreach(_.row(Seq(
@@ -536,7 +569,9 @@ object WorldBench {
         f"$said%.0f", f"$dgrams%.0f", f"$mbit%.1f", f"${mbit * 1000 / n}%.0f",
         f"${(updates.sum - u0) / secs}%.0f", f"${(refused.sum - r0) / secs}%.1f", f"$inS%.0f", f"${inLost * 100}%.3f",
         f"${dropShare * 100}%.3f", f"${(proc1 - proc0) / 1e9 / secs}%.2f", f"${gcShare * 100}%.1f", heap, f"$tcpS%.0f",
-        if (kernelS < 0) "" else f"$kernelS%.0f", seconds, warm, notes.mkString("; "))))
+        if (kernelS < 0) "" else f"$kernelS%.0f", seconds, warm, notes.mkString("; "),
+        udpCores.map(c => f"$c%.3f").mkString("/"), sign, f"${waited.mostMb}%.1f", f"${waited.unwritableShare * 100}%.1f",
+        if (epoll) "epoll" else "nio")))
       Stage(n, heardBy, why.isEmpty, why.toSeq, server, mbit)
     }
 
@@ -576,6 +611,7 @@ object WorldBench {
 
     running = false
     probe.stop()
+    backlog.stop()
     gi.stop()
     sockets.close()
     udpGroup.shutdownGracefully()
@@ -671,7 +707,7 @@ object WorldBench {
    * players a socket), and `threads` threads hearing what the server sends them, counting it.
    * With --inbound=udp the players send from them too.
    */
-  final class PlayerSockets(val count: Int, threads: Int) {
+  final class PlayerSockets(val count: Int, threads: Int, spin: Boolean = false) {
     val channels: Array[DatagramChannel] = Array.fill(count) {
       val ch = DatagramChannel.open()
       // As much as the system lets a socket keep (Linux holds it to net.core.rmem_max)
@@ -696,7 +732,7 @@ object WorldBench {
     private def drain(sel: Selector): Unit = {
       val b = ByteBuffer.allocateDirect(2048)
       try while (open) {
-        if (sel.select(200) > 0) {
+        if ((if (spin) sel.selectNow() else sel.select(200)) > 0) {
           val it = sel.selectedKeys().iterator()
           while (it.hasNext) {
             val ch = it.next().channel().asInstanceOf[DatagramChannel]
@@ -716,6 +752,101 @@ object WorldBench {
       open = false
       selectors.foreach(_.wakeup())
       channels.foreach(c => try c.close() catch { case _: Exception => })
+    }
+  }
+
+  /**
+   * What waits to leave by each of the server's UDP sockets, looked at every millisecond: noted by a
+   * tick and not yet written (Outbox), written and not yet sent (the socket's own backlog, which
+   * counts what other threads have handed its loop too), and whether the socket said it could take
+   * no more. A stage's drops with its UDP threads idle say where they came from.
+   */
+  final class BacklogWatch(channels: Seq[Channel], out: Outbox, stacks: Boolean) {
+    private val most = new java.util.concurrent.atomic.AtomicLong()
+    private val looks = new java.util.concurrent.atomic.AtomicLong()
+    private val unwritable = new java.util.concurrent.atomic.AtomicLong()
+    private val ex = Executors.newSingleThreadScheduledExecutor(namedThreads("bench-backlog"))
+    // Each socket's thread, for what it is doing when its backlog is high
+    private val loopThreads: Seq[Long] = channels.map { ch =>
+      @volatile var id = 0L
+      ch.eventLoop().submit(new Runnable { def run(): Unit = id = Thread.currentThread().getId }).sync()
+      id
+    }
+    private val doing = new java.util.concurrent.ConcurrentHashMap[String, java.lang.Long]()
+    private val mx = ManagementFactory.getThreadMXBean
+    // A line a second: datagrams dropped, looks taken and how many found a socket full, the most waiting,
+    // and the most tasks queued on a socket's thread
+    private val seconds = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    private var secondStart = System.nanoTime()
+    private var droppedAt = out.datagramsDropped
+    private var secLooks, secFull = 0L
+    private var secNoted = 0L
+    private var secOut = 0L
+    private var secTasks = 0
+    ex.scheduleAtFixedRate(() => {
+      val noted = out.notedBytes
+      var i = 0
+      var full = false
+      while (i < channels.size) {
+        val ch = channels(i)
+        val buffer = ch.unsafe().outboundBuffer()
+        val outbound = if (buffer == null) 0L else buffer.totalPendingWriteBytes()
+        val notedHere = if (i < noted.length) noted(i) else 0L
+        val pending = outbound + notedHere
+        var m = most.get()
+        while (pending > m && !most.compareAndSet(m, pending)) m = most.get()
+        if (!ch.isWritable) full = true
+        if (stacks) {
+          secNoted = Math.max(secNoted, notedHere)
+          secOut = Math.max(secOut, outbound)
+          ch.eventLoop() match {
+            case e: io.netty.util.concurrent.SingleThreadEventExecutor => secTasks = Math.max(secTasks, e.pendingTasks())
+            case _ =>
+          }
+        }
+        if (stacks && pending > Outbox.UdpBacklogBytes * 3L / 4 && looks.get() % 10 == 0) {
+          val info = mx.getThreadInfo(loopThreads(i), 4)
+          if (info != null) {
+            val what = info.getThreadState + " " + info.getStackTrace.take(3).map(f => s"${f.getClassName.split('.').last}.${f.getMethodName}").mkString(" < ")
+            doing.merge(what, 1L, (a: java.lang.Long, b: java.lang.Long) => a + b)
+          }
+        }
+        i += 1
+      }
+      looks.incrementAndGet()
+      if (full) unwritable.incrementAndGet()
+      if (stacks) {
+        secLooks += 1
+        if (full) secFull += 1
+        val now = System.nanoTime()
+        if (now - secondStart >= 1000000000L) {
+          val d = out.datagramsDropped
+          seconds.add(f"dropped ${d - droppedAt}%6d; looks $secLooks%4d, a socket full in $secFull%3d; most noted ${secNoted / 1048576.0}%4.1fMB, " +
+            f"most written and not sent ${secOut / 1048576.0}%4.1fMB, most tasks queued $secTasks")
+          droppedAt = d
+          secondStart = now
+          secLooks = 0; secFull = 0; secNoted = 0; secOut = 0; secTasks = 0
+        }
+      }
+    }, 1, 1, TimeUnit.MILLISECONDS)
+
+    /** Since the last take: the most waiting on any one socket, and the share of looks some socket
+      * could take no more (and, with stacks, what the socket's thread was doing then). */
+    def take(): BacklogWatch.Window = {
+      import scala.jdk.CollectionConverters._
+      val seen = doing.asScala.toSeq.map { case (k, v) => (k, v.longValue) }.sortBy(-_._2).take(6) ++
+        Iterator.continually(seconds.poll()).takeWhile(_ != null).map(line => ("second: " + line, 0L)).toSeq
+      doing.clear()
+      BacklogWatch.Window(most.getAndSet(0L) / 1048576.0, unwritable.getAndSet(0L).toDouble / Math.max(1L, looks.getAndSet(0L)), seen)
+    }
+
+    def stop(): Unit = ex.shutdownNow()
+  }
+  object BacklogWatch {
+    final case class Window(mostMb: Double, unwritableShare: Double, stacks: Seq[(String, Long)]) {
+      def notable: Boolean = unwritableShare > 0 || mostMb >= 4
+      def describe: String = f"the most waiting on one socket ${mostMb}%.1fMB (of ${Outbox.UdpBacklogBytes / 1048576}MB before it drops)" +
+        (if (unwritableShare > 0) f"; a socket full ${unwritableShare * 100}%.1f%% of the time" else "")
     }
   }
 
@@ -757,6 +888,29 @@ object WorldBench {
     * (-1 where this system won't say): /proc/net/snmp on Linux (the container's own network),
     * `netstat -s` on a Mac. */
   object KernelUdp {
+    /** Linux's count of UDP sends refused for a full send buffer (or no memory), or -1. */
+    def sendRefusals(): Long = snmp("SndbufErrors")
+
+    /** Linux's count of times its receive processing ran out of budget and was put off (ksoftirqd),
+      * summed over the CPUs, or -1. */
+    def squeezed(): Long = try {
+      val f = new java.io.File("/proc/net/softnet_stat")
+      if (!f.exists()) -1L else {
+        val src = scala.io.Source.fromFile(f)
+        try src.getLines().map(l => java.lang.Long.parseLong(l.trim.split("\\s+")(2), 16)).sum finally src.close()
+      }
+    } catch { case _: Exception => -1L }
+
+    private def snmp(field: String): Long = try {
+      val f = new java.io.File("/proc/net/snmp")
+      if (!f.exists()) -1L else {
+        val src = scala.io.Source.fromFile(f)
+        val udp = try src.getLines().filter(_.startsWith("Udp:")).map(_.split("\\s+")).toList finally src.close()
+        val i = if (udp.size < 2) -1 else udp.head.indexOf(field)
+        if (i < 0) -1L else udp(1)(i).toLong
+      }
+    } catch { case _: Exception => -1L }
+
     def receiveDrops(): Long = try {
       val snmp = new java.io.File("/proc/net/snmp")
       if (snmp.exists()) {
@@ -782,7 +936,7 @@ object WorldBench {
       "tick_core", "udp_core_max", "udp_threads", "tcp_core_max", "clocks_core_max", "server_cores", "players_cores",
       "sink_core_max", "said_per_s", "dgrams_per_s", "mbit_s", "kbit_s_each", "updates_per_s", "refused_per_s",
       "in_per_s", "in_lost_pct", "dropped_pct", "process_cores", "gc_pct", "heap_mb", "tcp_per_s",
-      "kernel_drops_per_s", "seconds", "warm", "bench_notes")
+      "kernel_drops_per_s", "seconds", "warm", "bench_notes", "udp_cores", "sign", "backlog_max_mb", "unwritable_pct", "transport")
 
     def row(fields: Seq[Any]): Unit = {
       val file = new java.io.File(path)

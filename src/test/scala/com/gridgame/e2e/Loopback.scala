@@ -110,12 +110,17 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
   if (byHand) E2EServer.runMatchesByHand(server, () => openingMs) else E2EServer.runMatchesOnTheirOwn(server, () => openingMs)
 
   private val serverUdpAddress = new InetSocketAddress("127.0.0.1", 7000)
-  private val serverUdp: Wire = {
+  // The server's UDP sockets on its one port, as many as it would bind (GRIDGAME_UDP_THREADS, or its
+  // default for this machine: ServerNetwork.udpThreadsWanted), each with a UdpHandler of its own. The
+  // server sends each player's datagrams from one of them, always the same; what a client sends
+  // arrives on the one its address picks, as Linux shares out what arrives on a port's sockets
+  private val serverUdps: Seq[Wire] = Seq.fill(com.gridgame.server.net.ServerNetwork.udpThreadsWanted()) {
     val w = new Wire(serverUdpAddress)
     w.pipeline().addLast(E2EServer.udpHandler(server))
-    server.outbox.attachUdpChannel(w)
     w
   }
+  server.outbox.attachUdpChannels(serverUdps)
+  private def serverUdpFor(client: InetSocketAddress): Wire = serverUdps(Math.floorMod(client.hashCode, serverUdps.size))
 
   private val started = System.currentTimeMillis()
   private def now(): Long = System.currentTimeMillis()
@@ -249,7 +254,7 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
       if (judge == null) Map.empty else waitingIn(judge.gi).map { case (k, w) => k -> w.size }.toMap
     try {
       if (tcp) c.serverEnd.writeInbound(Unpooled.wrappedBuffer(data))
-      else serverUdp.writeInbound(new DatagramPacket(Unpooled.wrappedBuffer(data), serverUdpAddress, c.udpAddress))
+      else serverUdpFor(c.udpAddress).writeInbound(new DatagramPacket(Unpooled.wrappedBuffer(data), serverUdpAddress, c.udpAddress))
       if (p.isInstanceOf[HeartbeatPacket]) {
         val cp = E2EServer.connectedPlayer(server, c.id)
         if (cp != null && cp.getUdpAddress == null) note(s"${c.name}'s heartbeat #${p.getSequenceNumber} arrived and left it no UDP address")
@@ -270,7 +275,8 @@ final class Loopback private (val seed: Long, val net: NetConditions, val byHand
   private def drainServer(): Unit = {
     val t = now()
     val byAddress = mutable.Map[SocketAddress, mutable.Buffer[Array[Byte]]]()
-    for (d <- serverUdp.written[DatagramPacket]()) {
+    // Socket by socket: a player's datagrams all leave by one, in the order it sent them
+    for (w <- serverUdps; d <- w.written[DatagramPacket]()) {
       byAddress.getOrElseUpdate(d.recipient(), mutable.Buffer()) += bytesOf(d.content())
       d.release()
     }

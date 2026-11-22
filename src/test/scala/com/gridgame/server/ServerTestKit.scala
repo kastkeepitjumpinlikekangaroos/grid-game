@@ -29,6 +29,11 @@ object ServerTestKit {
   def freshPort(): Int = nextPort.incrementAndGet()
   def freshGameId(): Short = nextGameId.incrementAndGet().toShort
 
+  /** How many UDP sockets a TestMatch gives the server's Outbox: one, or what the JVM is told
+    * (`-Dgridgame.test.udpSockets=4`: the suites run again with a socket a player is picked among,
+    * as a server with several UDP threads has; server/BUILD.bazel's `*_4_sockets` targets). */
+  val udpSockets: Int = Integer.getInteger("gridgame.test.udpSockets", 1).intValue
+
   /** Run `body` with what it prints to System.out thrown away: the server says something about
     * nearly everything it is sent, which a test sending it thousands of things doesn't want. */
   def quietly[T](body: => T): T = {
@@ -155,8 +160,9 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
   import ServerTestKit._
 
   val server: GameServer = ServerTestKit.server
-  private val udp = new EmbeddedChannel()
-  server.outbox.attachUdpChannel(udp)
+  // The server's UDP sockets: each player's datagrams leave by one of them, always the same one
+  private val udp = Seq.fill(ServerTestKit.udpSockets)(new EmbeddedChannel())
+  server.outbox.attachUdpChannels(udp)
 
   val instance: GameInstance = {
     val gi = new GameInstance(freshGameId(), "", minutes, server)
@@ -226,9 +232,9 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     out
   }
 
-  private def drainUdp(): Unit = {
-    udp.runPendingTasks()
-    Iterator.continually(udp.readOutbound[DatagramPacket]()).takeWhile(_ != null).foreach { d =>
+  private def drainUdp(): Unit = udp.foreach { ch =>
+    ch.runPendingTasks()
+    Iterator.continually(ch.readOutbound[DatagramPacket]()).takeWhile(_ != null).foreach { d =>
       udpInbox.get(d.recipient()) match {
         case Some(inbox) => inbox += decodeDatagram(d.content())
         case None => d.release()

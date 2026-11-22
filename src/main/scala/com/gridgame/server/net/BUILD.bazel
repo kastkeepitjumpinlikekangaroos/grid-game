@@ -1,10 +1,12 @@
 load("@rules_scala//scala:scala.bzl", "scala_library")
-load("//third_party:jvm.bzl", "NETTY")
+load("//third_party:jvm.bzl", "NETTY", "NETTY_EPOLL", "NETTY_EPOLL_NATIVES")
 
 # Sockets, sessions, replay and rate limits, and the Outbox every packet is sent through.
 scala_library(
     name = "net",
     srcs = glob(["*.scala"]),
     visibility = ["//src/main/scala/com/gridgame/server:__subpackages__", "//src/test/scala/com/gridgame/server:__pkg__"],
-    deps = ["//src/main/scala/com/gridgame/common"] + NETTY,
+    # Linux's own transport for the UDP sockets: its native libraries go with whatever runs the server
+    runtime_deps = NETTY_EPOLL_NATIVES,
+    deps = ["//src/main/scala/com/gridgame/common"] + NETTY + NETTY_EPOLL,
 )

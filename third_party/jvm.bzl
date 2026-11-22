@@ -24,6 +24,19 @@ NETTY = [
     "@maven//:io_netty_netty_transport",
 ]
 
+# Linux's own transport (epoll), which the servers' UDP sockets use where it can be had: its classes to
+# compile against, and its native library for each Linux processor (their files are named apart, so a
+# program carries both). A Mac and Windows never load it.
+NETTY_EPOLL = [
+    "@maven//:io_netty_netty_transport_classes_epoll",
+    "@maven//:io_netty_netty_transport_native_unix_common",
+]
+
+NETTY_EPOLL_NATIVES = [
+    "@maven//:io_netty_netty_transport_native_epoll_linux_x86_64",
+    "@maven//:io_netty_netty_transport_native_epoll_linux_aarch_64",
+]
+
 # What a binary runs with, per platform: JavaFX, and LWJGL's native libraries. A Linux build is one
 # per processor: JavaFX's jars for Linux keep their natives at the top of the jar, under the same
 # names on x86_64 and arm64, so a program carrying both would load whichever came first.

@@ -23,9 +23,12 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
 
 ## The parts
 
-- **net/** — `ServerNetwork` (the sockets: TLS + length framing + `TcpHandler` per connection, one
-  `UdpHandler`; a connection that hasn't logged in within 15s is closed; the UDP socket is made by
-  `ServerNetwork.bindUdp`, which the world bench binds too, so it measures the server's own), `Sessions` (tokens, renewed
+- **net/** — `ServerNetwork` (the sockets: TLS + length framing + `TcpHandler` per connection; a
+  connection that hasn't logged in within 15s is closed; UDP on several sockets sharing the port, a
+  thread and a `UdpHandler` each, on Linux's own transport (epoll) where it can be had:
+  `GRIDGAME_UDP_THREADS`, by default half the cores and four at most, design/networking.md, *Several
+  sockets, a thread each*; made by `ServerNetwork.bindUdpSockets`, which the benches bind too, so
+  they measure the server's own), `Sessions` (tokens, renewed
   an hour in rather than ended — design/networking.md, layer 8 — the channel and address each logged
   in on, the refresh-token family its login belongs to and whether the exchange that started it is
   confirmed yet (`heardFrom`), telling a session the server ends why (SESSION_END), auth failures;
@@ -34,9 +37,12 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   once and kept beside the account database as `server_identity.p12`, so its players' clients can
   pin it: design/networking.md, layer 1), and `Outbox`, through which every
   packet the server sends goes: over the transport its type names, signed with the player's token,
-  by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`), dropped and counted rather
-  than kept once more is waiting on the socket than its one thread is getting through
-  (`UdpBacklogBytes`: design/networking.md, *One datagram a tick*). `UdpBatches` is what each
+  by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`), each player's by one of the UDP
+  sockets, always the same (`socketOf`); a tick's datagrams only noted by the tick, handed to the
+  socket's thread a megabyte at a time as they are noted and the rest when it flushes (`flushUdp`),
+  and signed and written there; dropped and counted rather than kept once more is waiting on a socket
+  than its thread is getting through (`UdpNotedBytes`, `UdpBacklogBytes`: design/networking.md, *One
+  datagram a tick*). `UdpBatches` is what each
   player of a match is to be sent by datagram, kept until the match's tick ends and sent then, one
   signed datagram a player (design/networking.md, *One datagram a tick*).
   `UploadReceiver` is what a connection becomes once it is given over to a problem report's upload
@@ -206,9 +212,16 @@ and are handled there (`ClientHandler`). How late each projectile tick runs agai
 was due is counted for the whole process (`TickStats`: a match server's status line says how its
 matches' ticks went, which is what its capacity was measured by), each match's from the moment
 `start` books its tick: from before its clocks were made, a JVM's first match had every tick
-counted a few milliseconds late (`MatchClocksTest`). The UDP socket has an event loop
-of its own: on one of the TCP connections' loops, as it was, every player's steps and shots waited
-behind whatever that connection was doing (a login's password hash, a database query). Every periodic task (the cleanup loop,
+counted a few milliseconds late (`MatchClocksTest`). The UDP sockets have event loops of their own,
+a thread each (`udp-loop-1`...): on one of the TCP connections' loops, as UDP once was, every player's
+steps and shots waited behind whatever that connection was doing (a login's password hash, a
+database query). A player's datagrams are read on one of them (Linux shares what arrives among the
+sockets by the sender's address and port; a Mac hands it all to one), so two players' steps and shots
+are handled at once on two threads, as their TCP packets always were on TCP's: what the handlers keep
+of a player is in concurrent maps and under the player's own locks (`Sessions`, `RateLimiter`,
+`ReplayGuard`, `PacketValidator`, `StepRequests`), and a match's shared state (its projectiles, what
+`UdpBatches` and `Nearby` keep) takes anyone at once. A tick's datagrams are signed and written on
+the sockets' threads, not the tick's (`Outbox`). Every periodic task (the cleanup loop,
 matchmaking, a match's ticks, the bots') catches `Throwable`, not just `Exception`: one `Error`
 escaping a scheduled task cancels it for good, silently. `BarrierSnapshot` and `PlayerGrid` belong to the projectile
 tick's thread: anything that reads them (`shelteredFromBlast`, `forEachNearbyPlayer`) must run on it.

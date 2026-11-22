@@ -1,6 +1,7 @@
 # Networking
 
-What the server trusts, how a match's datagrams go out (one a player a tick), who owns a player's
+What the server trusts, how a match's datagrams go out (one a player a tick, from several sockets a
+thread each), who owns a player's
 position, what a session is, how a player stays logged in, where a match is played (in the server,
 or on a match server of its own), and the one connection that carries something other than packets
 (a problem report's upload). The wire format itself
@@ -80,12 +81,12 @@ send is unchanged.
 
 - **Why.** Each datagram cost a signature, a system call and 28 bytes of UDP and IP headers, and
   every packet went to every player in the match as one: the cost grew with the square of the
-  players, on the one thread that sends a process's UDP. Measured with `fanout_bench`
+  players, on the one thread that sent a process's UDP then. Measured with `fanout_bench`
   (`bazel run //src/test/scala/com/gridgame/server:fanout_bench -- 100 18 900`: the real Outbox and a
   real UDP socket on loopback, a hundred players, both ways alternated in one process; the M4, JDK 21,
   2026-11-15), a packet to a player cost 3.8µs of CPU as a datagram of its own (5.7 in one run), 3.5
   of it on the UDP loop sending it, against 0.99µs as one of 4 in a tick's datagram and 0.34-0.54µs
-  as one of 18 or 40; the UDP loop's share fell to 0.26-0.42µs, so the one thread sends 3.2-3.6
+  as one of 18 or 40; the UDP loop's share fell to 0.26-0.42µs, so the one thread sent 3.2-3.6
   million packets a second where it sent 270,000. A tick with one packet for a player costs what it
   did. Run on JDK 17 against the server's deploy jar the same day, the ratios were the same (4.7-4.9µs
   against 1.3 and 0.47-0.57). And whole matches, with `ops/kubernetes/loadtest.sh` (the builds before
@@ -114,18 +115,68 @@ send is unchanged.
   it — TCP's packets too — handed out as the tick ends, with a plain step in eleven bytes of the
   datagram for an update's 64 and a shot's position every third tick (design/mmo.md, *Told only
   what is near*: `Nearby`, which takes `UdpBatches`' place there).
-- **With too much waiting on the socket, a datagram is dropped, not kept** (`Outbox`:
-  `UdpBacklogBytes`, 32MB, about a second of the most one thread sends; counted as
-  `gridgame.packets.dropped`, reason `udp_backlog`). One thread sends a process's datagrams, and a
-  server saying more than it gets through used to keep the rest: the backlog grew with every tick
-  until the server had no memory left, every update on the way out seconds old by then. Dropped,
-  it is a lossy network, which everything sent by datagram already allows for.
+- **With too much waiting on a socket, a datagram is dropped, not kept** (`Outbox`, counted as
+  `gridgame.packets.dropped`, reason `udp_backlog`): past 64MB noted for a socket and not yet written
+  (`UdpNotedBytes`: about a tenth of a second of what its thread signs and sends), or 32MB written and
+  not yet sent (`UdpBacklogBytes`, the socket's own, which fills only when the system stops taking
+  them). A server saying more than its UDP threads get through used to keep the rest: the backlog
+  grew with every tick until the server had no memory left, every update on the way out seconds old
+  by then. Dropped, it is a lossy network, which everything sent by datagram already allows for. The
+  marks are for a thread that has fallen behind for good, not a tick's burst: a wave of respawns, or a
+  crowd, makes ticks several times the usual, and with one mark of 32MB for everything, a burst noted
+  whole was being clipped (2026-11-21).
+
+### Several sockets, a thread each
+
+A server sends and hears datagrams on several UDP sockets on its one port, each on an event loop of
+its own (`ServerNetwork`; threads `udp-loop-1`...): `GRIDGAME_UDP_THREADS` of them, by default half
+the machine's cores and four at most, one on a machine of two cores or fewer, and one where the system
+can't share a port (Windows). They share the port by `SO_REUSEPORT`, so every datagram a client hears
+comes from the address and port it sends to. Built 2026-11-21 (plans/mmo-scale-1-udp-threads.md):
+until then one thread sent all of a process's datagrams.
+
+- **A player's datagrams always leave by the same socket** (`Outbox.socketOf`, a hash of their id),
+  so a tick's second datagram to them never overtakes its first. Each socket has its own backlog.
+- **A tick's datagrams are signed and written on the socket's own thread.** The tick only notes them
+  (`Outbox.sendBatch`: the player's address and token, the references to their packets and how many
+  bytes they come to, in slabs used again, so nothing is allocated to note them), and hands each
+  socket what it noted a task at a time — a megabyte's worth as it is noted (`HandOffBytes`), so the
+  socket's thread sends while the tick is still noting, and the rest at its flush (`flushUdp`) —
+  which signs, writes and flushes them on their way 256 at a time. Signed on the tick's thread, as they were, the signature and the hand-off to Netty (a task a
+  datagram) were 40% of a full world's tick in Linux, and the one tick thread capped what any number
+  of sockets sent at ~830,000 datagrams a second. A datagram sent any other way (a correction, a
+  join's first word) is still signed and written by its caller at once, flushed.
+- **Linux's own transport, where it can be had** (Netty's epoll; NIO on a Mac and Windows, or where
+  `GRIDGAME_UDP_TRANSPORT=nio` says): a flush's datagrams go to the system in one call
+  (`sendmmsg`, up to 1,024 a call), where NIO makes a call of each.
+- **What arrives**: Linux shares it among the sockets by the sender's address and port, so a
+  player's datagrams reach one socket, and are checked on its thread, unless their address
+  changes mid-session (their replay window and rate budget are theirs, not the socket's, and are
+  kept under their own locks); a Mac hands all of it to one socket. Each socket has a receive buffer
+  of its own, 4MB asked, which Linux holds to `net.core.rmem_max` (212,992 bytes unless the machine
+  says more: a sysctl of the node's, which no container or pod can raise), so more sockets are also
+  more room for what arrives while a tick's datagrams go out.
+- **Measured** (`fanout_bench 1000 18 320 --sockets=1,2,4`, a thousand players a datagram a tick
+  each, the real `Outbox` and sockets on loopback; ops/kubernetes/worldbench.sh `--fanout` for Linux,
+  Docker's VM pinned to four CPUs; 2026-11-21): in Linux one socket's thread sends ~450,000 datagrams
+  a second (NIO, signing them) and ~560,000 (epoll), two ~1,000,000, four ~1,150,000 (four CPUs, with
+  the bench's own receivers on them: 1.3 million with eight); signed on the tick's thread, ~830,000
+  whatever the sockets, the caller at a core. A datagram costs a socket's thread ~2.0µs signed and
+  sent with NIO, ~1.65µs with epoll, ~0.9µs sent alone. On a Mac two sockets send ~380,000-460,000,
+  four no more: the kernel's loopback takes twice the time over each datagram with four sending.
+  What it buys a world: design/mmo.md, *How many it holds*.
 
 `PacketBatchTest` (common/protocol) pins the format: whole or refused, in order, any bytes opened or
 refused and never thrown on. `TickDatagramsTest` (server) pins the sending: nothing by UDP before the
 tick's end, one datagram a player with everything since the last in order, as few as carry a busy
 tick, each signed with its player's own token, nothing for a leaver, a bot or a stopped match, and
-datagrams dropped and counted once the socket's backlog is full.
+datagrams dropped and counted once the socket's backlog is full; it and `NearbyTest` run again with
+four sockets attached (`*_4_sockets`). `UdpSocketsTest` holds the sockets themselves, real ones on
+loopback: several on one port, each on its own thread; a player's datagrams all by one, in the order
+sent, every one from the server's address and port; the players shared out; one flush sending every
+socket its tick; a tick bigger than a hand-off going out whole and in order; what arrives on any
+socket handled; one socket full dropping only its own players'
+datagrams, counted; one socket as it was; one where a port can't be shared; how many a server takes.
 `ClientNetworkTest` holds the client's door: a datagram taken whole or not at all, a lone packet not
 at all, a bad packet in a good datagram costing only itself. The end-to-end suites play every match
 through it (src/test/CLAUDE.md, *End to end*).

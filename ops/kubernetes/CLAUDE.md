@@ -13,6 +13,7 @@ ops/kubernetes/kind-down.sh     # all of it gone, accounts too
 ops/kubernetes/loadtest.sh /tmp/lt --pin=6-7 --others=0-5 --hog=2 -- --stages=8,16,24   # below
 ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,200,300  # the MMO's world
 ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find                   # the world bench on Linux
+ops/kubernetes/worldbench.sh /tmp/fb --pin=4-7 --fanout -- 1000 18 320 --sockets=1,2,4      # what several UDP sockets send
 ```
 
 Then log in at `127.0.0.1:25570` with the client (its login screen asks for the host and port). The
@@ -74,6 +75,24 @@ GC and heap it used (its status line).
   throttling stalls every match on the pod at once), and a JVM held to G1, to threads for two cores
   (`-XX:ActiveProcessorCount=2`: with no limit it would size them for every core of the node) and to
   a heap of half the pod's memory.
+- **UDP: as many sockets on the port as half the cores the JVM sees, four at most**, on Linux's own
+  transport (epoll), a thread each (`GRIDGAME_UDP_THREADS` says otherwise; design/networking.md,
+  *Several sockets, a thread each*). A match server's JVM is held to two (`ActiveProcessorCount=2`),
+  so it binds one, as before: a pod's matches send far less than a thread does. Measured with
+  `loadtest.sh` (2026-11-21, the build before and after back to back, twice, 8 and 16 matches of
+  eight): on one socket a match costs what it did (0.23 / 0.34 cores against 0.22-0.23 / 0.35-0.36,
+  ticks and round trips alike); on two, as a match server binds when its JVM sees four cores (the
+  load test's own, unpinned in the JVM), a tenth more (0.25-0.26 / 0.37-0.38): two threads woken
+  every match tick for little to send each. The central server
+  (`base/central.yaml`, no processor count) sees the node's and binds up to four. **A server that
+  hosts the MMO's world** (the central server today; plan 3's zone servers) should set
+  `GRIDGAME_UDP_THREADS=4` and `-XX:ActiveProcessorCount=4`, and ask for what the world bench
+  measured at its limits in Linux (2026-11-21, four threads, its players' packets by UDP: 4,500 in
+  `spread`, 6,000 in `brawl`): its own threads 1.5-1.6 cores (the tick at most one, each UDP thread a
+  quarter), a heap of 200-650MB in use, and 5-6 Gbit/s out of the node at those numbers. So about two
+  cores requested and no CPU limit, as for match servers, 1Gi of memory requested and 2Gi at most.
+  The node's own `net.core.rmem_max` raised to 4MB or more (what each socket asks for) is worth a
+  tenth more by UDP (5,000 in `spread`), and much more to a server of one socket: no pod can set it.
 - **The cluster's secret** (`gridgame-cluster`, key `secret`), which both prove they hold on the
   control link: made by `kind-up.sh` once (`openssl rand -hex 32`) and never in a manifest. Anywhere
   else, make it first: `kubectl -n gridgame create secret generic gridgame-cluster
@@ -203,7 +222,7 @@ client (3GB at 320), which holds a run on this machine to about forty busy match
 
 ## The world bench on Linux
 
-`worldbench.sh <out-dir> [--cpus=n | --pin=a-b] [--memory=4g] [--java="..."] [--jar=<jar>] -- <flags>`
+`worldbench.sh <out-dir> [--cpus=n | --pin=a-b] [--memory=4g] [--java="..."] [--jar=<jar>] [--fanout] -- <flags>`
 runs the world bench (`world_bench`, src/test/CLAUDE.md; design/mmo.md, *How many it holds*) in a
 Linux container in Docker's VM, as `loadtest.sh` runs the servers: the servers run on Linux, and a
 Mac's loopback (and the one socket a Mac hands every arriving datagram to) is not what they will
@@ -212,8 +231,12 @@ builds back to back), mounts it and `worlds/` into Temurin's Java 21 image, the 
 base, so nothing is built into an image and nothing is left behind but `<out-dir>`: `bench.log`
 (everything the bench printed, run after run) and `stages.csv` (a row a stage: the script gives the
 bench `--csv`). `--pin` keeps it to those of the VM's CPUs (`--cpuset-cpus`: the baseline was run on
-4-7, as plan 1's runs are to be), `--cpus` holds it to a hard limit instead. Its `--where` and
-`--label` go in each row.
+4-7, as plan 1's runs were), `--cpus` holds it to a hard limit instead. Its `--where` and
+`--label` go in each row. `--fanout` runs the fanout bench instead (`fanout_bench_deploy.jar`, its
+arguments after `--`: `1000 18 320 --sockets=1,2,4`), which says what several UDP sockets on one port
+send in Linux (design/networking.md, *Several sockets, a thread each*). In the container the servers'
+sockets are on Linux's own transport (epoll), as in a pod; `--transport=nio` to either bench says
+otherwise.
 
 - **Pause the kind cluster for a measurement** (`docker pause gridgame-control-plane`, `docker
   unpause` after: it shares the VM's CPUs, 14% of a core at rest and spikes of two).
@@ -224,8 +247,15 @@ bench `--csv`). `--pin` keeps it to those of the VM's CPUs (`--cpuset-cpus`: the
   ran a few milliseconds behind that timer's own 99th percentile even with a few hundred players,
   for minutes at a time (2026-11-21), and held to that, every stage was "late".
 - **Loopback on Linux charges the receiving end's kernel work to the sender**: the server's UDP
-  thread does both halves of each datagram's trip here, where a network card would take the second.
-  Its numbers in the container are the cautious ones.
+  threads do both halves of each datagram's trip here, where a network card would take the second.
+  Their numbers in the container are the cautious ones.
+- **A socket's receive buffer is the node's to raise**: Linux grants no more than
+  `net.core.rmem_max` (212,992 bytes in Docker's VM, as on most machines: Java reports 208KB, the
+  kernel keeps twice that) whatever the server asks (4MB), and the sysctl isn't one a container or
+  a pod can set (it isn't kept per network namespace: `/proc/sys/net/core/rmem_max` isn't even
+  there inside one). Raised on the VM for a measurement (`docker run --rm --privileged --net=host
+  eclipse-temurin:21-jre-jammy sh -c 'echo 8388608 > /proc/sys/net/core/rmem_max'`; 212992 puts it
+  back, as does Docker restarting), the 4MB asked is granted.
 
 ## The MMO's world, from real clients
 

@@ -585,6 +585,7 @@ private[server] final class Nearby(instance: GameInstance) {
     if (seat.keptCount == seat.kept.length) seat.kept = java.util.Arrays.copyOf(seat.kept, seat.keptCount * 2)
     seat.kept(seat.keptCount) = data
     seat.keptCount += 1
+    seat.keptBytes += data.length
   }
 
   /** A packet to the player by TCP, written now and flushed as the pass ends. */
@@ -612,10 +613,11 @@ private[server] final class Nearby(instance: GameInstance) {
         val n = seat.keptCount
         if (n > 0) {
           toldCount += n
-          try outbox.sendBatch(seat.player, seat.kept, n)
+          try outbox.sendBatch(seat.player, seat.kept, n, seat.keptBytes)
           finally {
             java.util.Arrays.fill(seat.kept.asInstanceOf[Array[AnyRef]], 0, n, null)
             seat.keptCount = 0
+            seat.keptBytes = 0
           }
           sentAny = true
         }
@@ -738,9 +740,10 @@ private[server] object Nearby {
     var alias = 0
     var lastWhole: Array[Byte] = _
     var stepsSince = 0
-    /** Their datagram of this tick. */
+    /** Their datagram of this tick, and what its packets come to. */
     var kept = new Array[Array[Byte]](16)
     var keptCount = 0
+    var keptBytes = 0
     var wroteTcp = false
   }
 

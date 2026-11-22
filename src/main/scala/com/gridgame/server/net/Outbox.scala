@@ -10,10 +10,14 @@ import com.gridgame.common.protocol.PacketSigner
 import com.gridgame.common.protocol.PacketType
 import io.netty.buffer.Unpooled
 import io.netty.channel.Channel
+import io.netty.channel.VoidChannelPromise
 import io.netty.channel.WriteBufferWaterMark
 import io.netty.channel.socket.DatagramPacket
 
+import java.net.InetSocketAddress
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Everything the server sends goes out through here: to a player over the transport its packet
@@ -23,23 +27,54 @@ import java.util.concurrent.atomic.AtomicInteger
  * By TCP a packet goes as a frame of its own. By UDP everything goes as a batch (PacketBatch): a
  * match keeps what each of its players is to be sent by datagram until its tick ends ([[UdpBatches]])
  * and hands it here as one ([[sendBatch]]); a UDP packet sent any other way is a batch of one.
+ *
+ * UDP leaves by one of the server's sockets on its port (ServerNetwork binds one or several, a thread
+ * each), and **a player's datagrams always by the same one** (a hash of their id: [[socketOf]]), so a
+ * tick's second datagram to them never overtakes its first. A tick's datagrams are only noted by
+ * whoever hands them over ([[sendBatch]]: a match's tick, the world's pass), and handed to the
+ * socket's thread a task at a time — every [[HandOffBytes]] as they are noted, and the rest when the
+ * tick flushes ([[flushUdp]]) — which **signs and writes them on the socket's own thread**
+ * (`signOnSocketThreads`; the benches can have the caller sign, as it once did). Signed on the tick's
+ * thread, the signature and the hand-off to Netty were 40% of a full world's tick
+ * (plans/mmo-scale-1-udp-threads.md). A datagram sent any other way (a correction, a join's first
+ * word) is signed and written by its caller at once, as it always was.
  */
-final class Outbox(sessions: Sessions) {
-  @volatile private var udpChannel: Channel = _
+final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
+  import Outbox._
+
+  @volatile private var sockets: Array[UdpSocket] = new Array[UdpSocket](0)
   private val sequenceNumber = new AtomicInteger(0)
 
-  /** The channel UDP packets are sent from: the server binds the real one; tests attach their own
-    * to see what each player is sent. It is given the backlog past which datagrams are dropped
-    * rather than kept ([[UdpBacklogBytes]]). */
-  def attachUdpChannel(ch: Channel): Unit = {
-    ch.config().setWriteBufferWaterMark(new WriteBufferWaterMark(Outbox.UdpBacklogBytes / 2, Outbox.UdpBacklogBytes))
-    udpChannel = ch
+  /** The sockets UDP is sent from, all on the one port: the server binds the real ones; tests attach
+    * their own to see what each player is sent. Each is given the backlog past which datagrams are
+    * dropped rather than kept ([[UdpBacklogBytes]]). */
+  def attachUdpChannels(channels: Seq[Channel]): Unit = {
+    require(channels.nonEmpty, "no UDP socket to attach")
+    sockets = channels.map { ch =>
+      ch.config().setWriteBufferWaterMark(new WriteBufferWaterMark(UdpBacklogBytes / 2, UdpBacklogBytes))
+      new UdpSocket(ch)
+    }.toArray
   }
 
-  /** How many datagrams were dropped, not sent, with the socket's backlog full: a server saying
-    * more than its one UDP thread can send. */
+  /** One socket to send UDP from (a test's own). */
+  def attachUdpChannel(ch: Channel): Unit = attachUdpChannels(Seq(ch))
+
+  /** How many sockets UDP is sent from. */
+  def udpSockets: Int = sockets.length
+
+  /** The socket a player's datagrams leave by: always the same one (a test asks). */
+  private[server] def udpChannelOf(playerId: UUID): Channel = {
+    val all = sockets
+    if (all.length == 0) null else all(socketOf(playerId, all.length)).ch
+  }
+
+  /** How many datagrams were dropped, not sent, with a socket's backlog full: a server saying more
+    * than its UDP threads can send. */
   def datagramsDropped: Long = dropped.get()
-  private val dropped = new java.util.concurrent.atomic.AtomicLong()
+  private val dropped = new AtomicLong()
+
+  /** Bytes of datagrams noted for each socket and not yet written to it (the world bench watches). */
+  private[server] def notedBytes: Array[Long] = sockets.map(_.notedBytes)
 
   /** The number the server's next packet carries. */
   def nextSeq(): Int = sequenceNumber.getAndIncrement() & 0x7FFFFFFF
@@ -118,46 +153,171 @@ final class Outbox(sessions: Sessions) {
   /**
    * The packets `payloads(0)` to `payloads(n - 1)` (each a packet's 64 bytes, or a step's eleven in
    * a world told by range) to `player` by UDP, as few datagrams as carry them (PacketBatch.MaxBody
-   * to a datagram: 18 whole packets), each signed once with the player's token. Written, not flushed: a tick hands every player theirs and then flushes once
-   * ([[flushUdp]]). Nothing goes to a player with no UDP address (a bot, or a client not yet heard
-   * from).
+   * to a datagram: 18 whole packets), each signed once with the player's token. Noted, not sent: a
+   * tick hands every player theirs and then flushes once ([[flushUdp]]), which has each socket's
+   * thread sign and write what was noted for it. The caller may use `payloads` again once this
+   * returns (the references are copied; the arrays they point to must never change). `bytes` is how
+   * many bytes the packets come to, if the caller has counted them as it kept them (a world's are
+   * mostly a step's eleven: counted as whole packets, a tick's worth on one socket looked several
+   * times its size, and the backlog's mark dropped datagrams there was room for). Nothing goes to a
+   * player with no UDP address (a bot, or a client not yet heard from).
    */
-  def sendBatch(player: Player, payloads: Array[Array[Byte]], n: Int): Unit =
-    sendDatagrams(player, payloads, n, flush = false)
+  def sendBatch(player: Player, payloads: Array[Array[Byte]], n: Int, bytes: Int = -1): Unit =
+    sendDatagrams(player, payloads, n, flush = false, bytes)
 
-  private def sendDatagrams(player: Player, payloads: Array[Array[Byte]], n: Int, flush: Boolean): Unit = {
+  private def sendDatagrams(player: Player, payloads: Array[Array[Byte]], n: Int, flush: Boolean, bytes: Int = -1): Unit = {
     val addr = player.getUdpAddress
-    val ch = udpChannel
-    if (addr == null || ch == null || n <= 0) return
-    // More waiting to go than the socket's one thread is getting through: dropped, as a datagram
-    // may be, and counted. Kept, the backlog grew without end — every tick adds to it faster than
-    // it drains — until the server had no memory left, every player's updates seconds old by then.
-    // What is lost is said again within moments (a step by the next, a state every few seconds)
-    if (!ch.isWritable) {
-      dropped.addAndGet((n + PacketBatch.MaxPackets - 1) / PacketBatch.MaxPackets)
-      Metrics.packetsDropped.add(n.toLong, Attrs.ReasonUdpBacklog)
-      return
-    }
+    val all = sockets
+    if (addr == null || all.length == 0 || n <= 0) return
+    val socket = all(socketOf(player.getId, all.length))
     val token = sessions.sessionTokens.get(player.getId)
-    var from = 0
-    while (from < n) {
-      val count = PacketBatch.fitting(payloads, from, n)
-      val data = PacketBatch.sign(payloads, from, count, token)
-      val dgram = new DatagramPacket(Unpooled.wrappedBuffer(data), addr)
-      if (flush) ch.writeAndFlush(dgram) else ch.write(dgram)
-      Metrics.datagramsSent.add(1L)
-      Metrics.bandwidthBytes.add(data.length.toLong, Attrs.DirOut)
-      // Counted a run of one type at a time: a datagram is mostly two types, and a world's tick
-      // sends tens of thousands of them
-      var i = from
-      while (i < from + count) {
-        val kind = payloads(i)(0)
-        var run = 1
-        while (i + run < from + count && payloads(i + run)(0) == kind) run += 1
-        Metrics.packetsSent.add(run.toLong, rawSendAttrs(payloads(i), isTcp = false))
-        i += run
+    if (flush || !signOnSocketThreads) socket.writeNow(addr, token, payloads, n, flush)
+    else socket.note(addr, token, payloads, n, if (bytes >= 0) bytes.toLong else n.toLong * Constants.PACKET_PAYLOAD_SIZE)
+  }
+
+  /** Dropped, not sent: `n` packets, as the datagrams they would have been. */
+  private def drop(n: Int): Unit = {
+    dropped.addAndGet((n + PacketBatch.MaxPackets - 1) / PacketBatch.MaxPackets)
+    Metrics.packetsDropped.add(n.toLong, Attrs.ReasonUdpBacklog)
+  }
+
+  /** A datagram's packets counted, a run of one type at a time: a datagram is mostly two types, and a
+    * world's tick sends tens of thousands of them. */
+  private def counted(payloads: Array[Array[Byte]], from: Int, count: Int, bytes: Int): Unit = {
+    Metrics.datagramsSent.add(1L)
+    Metrics.bandwidthBytes.add(bytes.toLong, Attrs.DirOut)
+    var i = from
+    while (i < from + count) {
+      val kind = payloads(i)(0)
+      var run = 1
+      while (i + run < from + count && payloads(i + run)(0) == kind) run += 1
+      Metrics.packetsSent.add(run.toLong, rawSendAttrs(payloads(i), isTcp = false))
+      i += run
+    }
+  }
+
+  /**
+   * One of the server's UDP sockets, and what is waiting to leave by it. What a tick hands over is
+   * noted here ([[note]]) and handed to the socket's own thread a slab at a time, a megabyte's worth
+   * as it is noted and the rest when the tick flushes ([[handOff]]), which signs and writes it
+   * ([[sendNoted]]); a socket's notes are taken and handed over under its lock, and its thread runs
+   * them in the order they came, so nothing said to a player later goes out ahead of what was said
+   * before.
+   */
+  private final class UdpSocket(val ch: Channel) {
+    // A write needs no answer: a datagram the system refuses is lost as any datagram may be
+    private val void = new VoidChannelPromise(ch, false)
+    /** Written by a caller and not yet flushed. */
+    @volatile private var written = false
+    /** What has been noted since the last hand-over (guarded by this), and slabs done with, to be
+      * used again. */
+    private var noted = new Slab
+    private val spares = new java.util.concurrent.ArrayBlockingQueue[Slab](8)
+    /** Bytes noted and not yet written to the socket: with the socket's own backlog, what is waiting
+      * to go. */
+    private val waiting = new AtomicLong()
+    def notedBytes: Long = waiting.get()
+
+    /** Sign `payloads(0 until n)` here and write them (and flush, or leave that to [[flushUdp]]). */
+    def writeNow(addr: InetSocketAddress, token: Array[Byte], payloads: Array[Array[Byte]], n: Int, flush: Boolean): Unit = {
+      // More waiting to go than the socket's thread is getting through: dropped, as a datagram may
+      // be, and counted. Kept, the backlog grew without end — every tick adds to it faster than it
+      // drains — until the server had no memory left, every player's updates seconds old by then.
+      // What is lost is said again within moments (a step by the next, a state every few seconds)
+      if (!ch.isWritable) { drop(n); return }
+      var from = 0
+      while (from < n) {
+        val count = PacketBatch.fitting(payloads, from, n)
+        val data = PacketBatch.sign(payloads, from, count, token)
+        val dgram = new DatagramPacket(Unpooled.wrappedBuffer(data), addr)
+        if (flush && from + count == n) ch.writeAndFlush(dgram, void) else ch.write(dgram, void)
+        counted(payloads, from, count, data.length)
+        from += count
       }
-      from += count
+      if (!flush) written = true
+    }
+
+    /** Keep `payloads(0 until n)` (the references: the arrays never change once said), `body` bytes of
+      * them, to be signed and written on the socket's thread when the tick flushes. */
+    def note(addr: InetSocketAddress, token: Array[Byte], payloads: Array[Array[Byte]], n: Int, body: Long): Unit = {
+      if (!ch.isWritable || waiting.get() >= UdpNotedBytes) { drop(n); return }
+      // The datagrams they make: their packets, and a header and a signature each
+      val bytes = body + PacketBatch.sizeOf(0).toLong * (body / PacketBatch.MaxBody + 1)
+      waiting.addAndGet(bytes)
+      synchronized {
+        noted.add(addr, token, payloads, n, bytes)
+        // A big tick goes to the socket's thread as it is noted, which sends it meanwhile: noted whole
+        // first, a burst (a crowd's, a wave of respawns) waited on the tick, and only then on the thread
+        if (noted.bytes >= HandOffBytes && !ch.eventLoop().inEventLoop) handOffNow()
+      }
+    }
+
+    /** Whatever was written by a caller flushed, and what was noted handed to the socket's thread. */
+    def flushWritten(): Unit = {
+      if (written) {
+        written = false
+        ch.flush()
+      }
+      handOff()
+    }
+
+    private def handOff(): Unit = synchronized(handOffNow())
+
+    /** What is noted, to the socket's thread (holding this). */
+    private def handOffNow(): Unit = {
+      if (noted.batches > 0) {
+        val slab = noted
+        val next = spares.poll()
+        noted = if (next != null) next else new Slab
+        val loop = ch.eventLoop()
+        // (A test's channel runs everything on the caller's thread)
+        if (loop.inEventLoop) sendNoted(slab)
+        else try loop.execute(new Runnable { def run(): Unit = sendNoted(slab) })
+        catch {
+          // The socket's thread has stopped (the server is stopping): nothing more goes out by it
+          case _: java.util.concurrent.RejectedExecutionException =>
+            slab.forEachBatch(n => drop(n))
+            waiting.addAndGet(-slab.bytes)
+            slab.clear()
+        }
+      }
+    }
+
+    /** On the socket's thread: a tick's noted datagrams signed and written, flushed every
+      * [[FlushEvery]] so the first leave as the rest are signed. */
+    private def sendNoted(slab: Slab): Unit = {
+      try {
+        var sinceFlush = 0
+        var b = 0
+        while (b < slab.batches) {
+          val addr = slab.addresses(b)
+          val token = slab.tokens(b)
+          var from = slab.starts(b)
+          val until = from + slab.counts(b)
+          // A player's batch that can't be sent (a packet the wrong size for its type: a bug) costs
+          // only that player's datagrams, as it did signed on the tick
+          try while (from < until) {
+            val count = PacketBatch.fitting(slab.refs, from, until)
+            if (!ch.isWritable) drop(count)
+            else {
+              val data = PacketBatch.sign(slab.refs, from, count, token)
+              ch.write(new DatagramPacket(Unpooled.wrappedBuffer(data), addr), void)
+              counted(slab.refs, from, count, data.length)
+              sinceFlush += 1
+              if (sinceFlush == FlushEvery) { ch.flush(); sinceFlush = 0 }
+            }
+            from += count
+          } catch {
+            case e: Exception => System.err.println(s"UDP: a datagram to $addr couldn't be sent: $e")
+          }
+          b += 1
+        }
+        ch.flush()
+      } finally {
+        waiting.addAndGet(-slab.bytes)
+        slab.clear()
+        spares.offer(slab)
+      }
     }
   }
 
@@ -167,10 +327,12 @@ final class Outbox(sessions: Sessions) {
     if (ch != null) ch.flush()
   }
 
-  /** Flush the server UDP channel after buffered writes. */
+  /** The tick's end: every socket written to since the last flushed, and what was noted for each
+    * handed to its thread to be signed and sent. */
   def flushUdp(): Unit = {
-    val ch = udpChannel
-    if (ch != null) ch.flush()
+    val all = sockets
+    var i = 0
+    while (i < all.length) { all(i).flushWritten(); i += 1 }
   }
 
   /** The player's TCP channel, if it is open. */
@@ -201,9 +363,79 @@ final class Outbox(sessions: Sessions) {
 
 object Outbox {
   /**
-   * How much may wait on the UDP socket before datagrams are dropped instead of added to it: 32MB,
-   * a second or so of the most one thread sends. A tick's datagrams are written in one burst, tens
-   * of megabytes a second from a full world, so the mark sits well clear of a healthy burst.
+   * How much may wait on a UDP socket, written and not yet sent (the socket's own backlog: copies in
+   * direct memory), before datagrams are dropped instead of added to it: 32MB. It fills only when the
+   * system stops taking them.
    */
   val UdpBacklogBytes: Int = 32 * 1024 * 1024
+
+  /**
+   * How much may be noted for a socket and not yet written (the tick's, waiting on the socket's
+   * thread) before what is said next is dropped: 64MB, about a tenth of a second of what a socket's
+   * thread signs and sends (~1.1KB a datagram at ~1.65µs, epoll). A full world's tick is a few
+   * megabytes a socket, a wave of respawns or a crowd's tick several times that: the mark is for a
+   * thread that has fallen behind for good, not for a tick's burst. Noted, a datagram is references to
+   * packets already made, so the mark costs little memory.
+   */
+  val UdpNotedBytes: Long = 64L * 1024 * 1024
+
+  /** A socket's notes go to its thread every this many bytes as the tick notes them, so its thread
+    * signs and sends while the tick is still noting, as it drained the tick's writes before. */
+  val HandOffBytes: Long = 1024 * 1024
+
+  /** How many of a tick's datagrams a socket's thread writes before it flushes them on their way: on
+    * Linux's own transport (epoll) a flush's datagrams go to the system in one call, up to 1,024
+    * (`sendmmsg`), so not too few; and the first leave as the rest are signed. */
+  val FlushEvery = 256
+
+  /** The socket a player's datagrams leave by, of `count`: always the same one for the same player. */
+  def socketOf(playerId: UUID, count: Int): Int = Math.floorMod(playerId.hashCode, count)
+
+  /**
+   * One socket's datagrams of a tick, noted: each batch the player's address, their token and their
+   * packets (the references, one after another in `refs`). Used again once sent, so a world's tick
+   * allocates nothing to note what it says.
+   */
+  private final class Slab {
+    var refs = new Array[Array[Byte]](1024)
+    var used = 0
+    var addresses = new Array[InetSocketAddress](64)
+    var tokens = new Array[Array[Byte]](64)
+    var starts = new Array[Int](64)
+    var counts = new Array[Int](64)
+    var batches = 0
+    var bytes = 0L
+
+    def add(addr: InetSocketAddress, token: Array[Byte], payloads: Array[Array[Byte]], n: Int, size: Long): Unit = {
+      if (used + n > refs.length) refs = java.util.Arrays.copyOf(refs, Math.max(refs.length * 2, used + n))
+      System.arraycopy(payloads, 0, refs, used, n)
+      if (batches == addresses.length) {
+        val more = batches * 2
+        addresses = java.util.Arrays.copyOf(addresses, more)
+        tokens = java.util.Arrays.copyOf(tokens, more)
+        starts = java.util.Arrays.copyOf(starts, more)
+        counts = java.util.Arrays.copyOf(counts, more)
+      }
+      addresses(batches) = addr
+      tokens(batches) = token
+      starts(batches) = used
+      counts(batches) = n
+      batches += 1
+      used += n
+      bytes += size
+    }
+
+    /** Each batch's count of packets. */
+    def forEachBatch(fn: Int => Unit): Unit = { var b = 0; while (b < batches) { fn(counts(b)); b += 1 } }
+
+    /** Let go of everything noted (it is sent), keeping the arrays. */
+    def clear(): Unit = {
+      java.util.Arrays.fill(refs.asInstanceOf[Array[AnyRef]], 0, used, null)
+      java.util.Arrays.fill(addresses.asInstanceOf[Array[AnyRef]], 0, batches, null)
+      java.util.Arrays.fill(tokens.asInstanceOf[Array[AnyRef]], 0, batches, null)
+      used = 0
+      batches = 0
+      bytes = 0L
+    }
+  }
 }

@@ -6,7 +6,10 @@
 #
 #   ops/kubernetes/worldbench.sh <out-dir> [--cpus=n | --pin=a-b] [--memory=4g] [--java="..."]
 #                                [--jar=<a world_bench_deploy.jar>] [--image=eclipse-temurin:21-jre-jammy]
-#                                [-- <world_bench flags: --spread=world --players=2000,3000 --find ...>]
+#                                [--fanout] [-- <world_bench flags: --spread=world --players=2000,3000 --find ...>]
+#
+# --fanout runs the fanout bench (FanoutBench.scala) instead, its arguments after -- (`1000 18 300
+# --sockets=1,2,4`): what several UDP sockets on one port send in Linux (plans/mmo-scale-1-udp-threads.md).
 #
 # --cpus is a hard CPU limit (a pod's `limits.cpu`: its quota every 100ms), --pin keeps the bench to
 # those of the VM's CPUs (`--cpuset-cpus`). --jar runs a jar built before (another build's, for two
@@ -22,6 +25,7 @@
 set -euo pipefail
 OUT="$1"; shift
 CPUS=0; PIN=""; MEM=4g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; JAR=""; IMAGE=eclipse-temurin:21-jre-jammy; ARGS=()
+BENCH=world_bench; MAIN=com.gridgame.server.WorldBench
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
@@ -30,6 +34,7 @@ while [ $# -gt 0 ]; do
     --java=*) JAVA_OPTS="${1#*=}" ;;
     --jar=*) JAR="${1#*=}" ;;
     --image=*) IMAGE="${1#*=}" ;;
+    --fanout) BENCH=fanout_bench; MAIN=com.gridgame.server.FanoutBench ;;
     --) shift; ARGS=("$@"); break ;;
     *) echo "worldbench: unknown $1" >&2; exit 2 ;;
   esac
@@ -45,11 +50,14 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 cd "$ROOT"
 if [ -z "$JAR" ]; then
-  bazel build //src/test/scala/com/gridgame/server:world_bench_deploy.jar 2>/dev/null
-  JAR=bazel-bin/src/test/scala/com/gridgame/server/world_bench_deploy.jar
+  bazel build "//src/test/scala/com/gridgame/server:${BENCH}_deploy.jar" 2>/dev/null
+  JAR="bazel-bin/src/test/scala/com/gridgame/server/${BENCH}_deploy.jar"
 fi
-cp -f "$JAR" "$OUT/world_bench.jar"
-chmod u+w "$OUT/world_bench.jar"
+cp -f "$JAR" "$OUT/$BENCH.jar"
+chmod u+w "$OUT/$BENCH.jar"
+# The world bench's rows go to stages.csv; the fanout bench only prints
+CSV=()
+[ "$BENCH" = world_bench ] && CSV=(--csv=/out/stages.csv)
 
 NAME=gg-worldbench
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
@@ -63,6 +71,6 @@ LIMITS=(--memory="$MEM")
 echo "worldbench: $(date -u +%Y-%m-%dT%H:%M:%SZ) cpus=$CPUS pin=$PIN memory=$MEM java=$JAVA_OPTS image=$IMAGE -- ${ARGS[*]-}" \
   | tee -a "$OUT/bench.log"
 docker run --rm --name "$NAME" "${LIMITS[@]}" -e OTEL_SDK_DISABLED=true \
-  -v "$OUT/world_bench.jar:/bench/world_bench.jar:ro" -v "$ROOT/worlds:/bench/worlds:ro" -v "$OUT:/out" \
-  -w /bench "$IMAGE" java $JAVA_OPTS -cp /bench/world_bench.jar com.gridgame.server.WorldBench \
-  --csv=/out/stages.csv ${ARGS[@]+"${ARGS[@]}"} 2>&1 | grep -v "^SLF4J" | tee -a "$OUT/bench.log"
+  -v "$OUT/$BENCH.jar:/bench/$BENCH.jar:ro" -v "$ROOT/worlds:/bench/worlds:ro" -v "$OUT:/out" \
+  -w /bench "$IMAGE" java $JAVA_OPTS -cp "/bench/$BENCH.jar" "$MAIN" \
+  ${CSV[@]+"${CSV[@]}"} ${ARGS[@]+"${ARGS[@]}"} 2>&1 | grep -v "^SLF4J" | tee -a "$OUT/bench.log"

@@ -332,7 +332,13 @@ class MmoWorldTest {
     val catTo = openBeside(cat)
     cat.step(catTo.getX, catTo.getY)
     assertEquals(catTo, cat.player.getPosition)
-    assertTrue("nor the hub of Cat's", (ann.heard() ++ bob.heard()).isEmpty)
+    // (Nothing of Cat: what the hub hears of itself meanwhile — Ann said again to Bob every
+    // Sight.SayAgainMs, from a moment her id picks — is no part of it)
+    val ofCat = (ann.heard() ++ bob.heard()).filter {
+      case s: PlayerStepPacket => s.getAlias == gi.nearby.aliasOf(cat.id)
+      case p => p.getPlayerId == cat.id
+    }
+    assertTrue(s"nor the hub of Cat's: $ofCat", ofCat.isEmpty)
   }
 
   @Test def aSeatIsHeldOnlyByThoseInTheWorld(): Unit = {
