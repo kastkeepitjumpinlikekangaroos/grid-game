@@ -40,7 +40,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   A world made of several parts (the MMO's) has `regions` (`Region`: a named disc with the
   background it is graded by, one of them the hub), and says which one a point is in (`regionAt`,
   allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
-  (`nearestRegion`); a lobby's map has none (design/mmo.md).
+  (`nearestRegion`); a lobby's map has none (design/mmo.md). A zone of the MMO's world (its maps in
+  worlds/realm/) has `gates` too (`Gate`: a name, the zone and gate it leads to, its pad, a rectangle
+  of ground against the map's edge, and where an arrival through it stands), and says which pad a
+  cell is on (`gateAt`, allocating nothing) and which gate a name is (`gate`): stepping onto a pad is
+  the crossing once it is built (plans/mmo-scale-3-regions.md, phase 3); until then nothing reads them
+  but the map editor, which keeps them as it keeps regions, and the tests.
 - `Sight` — the sight cells a world told by range is cut into (the MMO's: design/mmo.md, *Told
   only what is near*): which cell a point is in (along the screen's axes, `x - y` and `x + y`),
   which cells a player is told of (`sees`: within `Reach` of theirs), the cell the server keeps

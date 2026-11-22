@@ -203,6 +203,18 @@ class ZoneDirectorTest {
     }
   }
 
+  @Test def everyZoneOfTheWorldAsCutHasSeatsOfItsOwnAndTheWholeRealmTheWorlds(): Unit = {
+    // What a zone server was measured to hold of each (design/mmo.md, *A zone's seats*), read as a zone
+    // is opened; the whole Realm, the one world played until crossing lands, seats the world's lobby's
+    assertEquals(WorldRegistry.MmoZones.toSet, ZoneDirector.Seats.keySet)
+    for (z <- WorldRegistry.MmoZones) {
+      assertEquals(z, ZoneDirector.Seats(z), ZoneDirector.seatsOf(z, 1000))
+      assertTrue(s"$z seats a crowd's worth and less than a zone server held of it", ZoneDirector.seatsOf(z, 1000) >= 300 &&
+        ZoneDirector.seatsOf(z, 1000) < 1000)
+    }
+    assertEquals(777, ZoneDirector.seatsOf(ZoneDirector.HubZone, 777))
+  }
+
   @Test def theWorldsZoneOpensOnTheServerWithTheMostRoomForZonesAndNeverOneWithout(): Unit = {
     val port = startDirector()
     val matchesOnly = registered(port, zoneRoom = 0, capacity = 16)

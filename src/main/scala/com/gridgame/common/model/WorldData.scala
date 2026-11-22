@@ -8,9 +8,26 @@ class WorldData(
   val spawnPoints: Seq[Position],
   val background: String = "sky",
   /** The world's named parts, if it is made of several (the MMO's: [[Region]]); a lobby's map has none. */
-  val regions: Seq[Region] = Nil
+  val regions: Seq[Region] = Nil,
+  /** Its ways into the zones beside it, if it is a zone of the MMO's world ([[Gate]]); any other map has none. */
+  val gates: Seq[Gate] = Nil
 ) {
   private val regionArray: Array[Region] = regions.toArray
+  private val gateArray: Array[Gate] = gates.toArray
+
+  /** The gate whose pad (x, y) is on, or null. Allocates nothing. */
+  def gateAt(x: Int, y: Int): Gate = {
+    var i = 0
+    while (i < gateArray.length) {
+      val g = gateArray(i)
+      if (g.onPad(x, y)) return g
+      i += 1
+    }
+    null
+  }
+
+  /** The gate of this name, or null. */
+  def gate(name: String): Gate = gates.find(_.name == name).orNull
 
   /** The region (x, y) is in, or null where it is in none (the wilderness between them, or anywhere
     * in a world with none). Allocates nothing: the renderer asks every frame. */

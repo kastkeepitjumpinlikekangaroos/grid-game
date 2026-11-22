@@ -33,6 +33,20 @@ checks for every registered map: no tight ground at all, and no ground off the l
 bigger than an alcove (ALCOVE cells: a spawn pod with a door three wide, the corner behind a
 rock), so that a long way, a bridge or a room of any size is five wide or has a way in that is.
 
+A zone of the MMO's world (worlds/realm/*.json, scripts/generate_realm.py) has gates, and is held to
+three rules more (`gate_problems`), which generate_realm.py checks before it writes the zones and
+WorldMapsTest (`ZoneBorders`) for every zone:
+
+  gates         every gate's pad is open ground lying against one edge of the map, and an
+                arrival through it stands on open ground clear of every pad, on the roomy ground
+  walked        a walk from the zone's ground leaves the map only by a pad: past them, it reaches
+                no cell of the map's edge
+  shot          nothing flies from the zone's ground to an edge it shares with a neighbour (one a
+                pad lies against) but through a pad: no line of cells a shot flies over (open
+                ground, water, lava) joins them, even corner to corner
+  paired        (given the zone a gate leads to, beside it) that zone has the gate named, leading
+                back to this one, its pad across the line from this one's
+
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
 --repair is for the four space arenas, which no script writes: a door one cell wide into a pod
@@ -51,9 +65,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Tile.scala: the tiles a player can stand on
-WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50}
+WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50, 56}
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles)
 POOLS = {1, 7, 10}
+# What a shot flies over: everything else stops it
+SHOT_THROUGH = WALKABLE | POOLS
 
 ROOM = 3    # open ground this many cells across is roomy: a gap narrower is tight
 LANE = 5    # a way between two parts of a map is this wide, or it is a choke
@@ -70,6 +86,124 @@ def load(path):
             rows = [[int(t) for t in row.split()] for row in layer["data"]]
     spawns = [(p["x"], p["y"]) for p in w.get("spawnPoints", [])]
     return rows, spawns
+
+
+def load_gates(path):
+    """A map's gates, as written (a zone of the MMO's world has them; any other map none)."""
+    with open(path) as f:
+        return json.load(f).get("gates", [])
+
+
+# -- a zone's gates and borders ------------------------------------------------
+
+def pad_cells(gate):
+    p = gate["pad"]
+    return [(x, y) for y in range(p["y"], p["y"] + p["height"]) for x in range(p["x"], p["x"] + p["width"])]
+
+
+def side_of(gate, w, h):
+    """The edge of a w x h map a gate's pad lies against ('west', 'east', 'north', 'south'), or None
+    if it lies against none, or two."""
+    p = gate["pad"]
+    x0, y0, x1, y1 = p["x"], p["y"], p["x"] + p["width"] - 1, p["y"] + p["height"] - 1
+    sides = [s for (s, on) in (("west", x0 == 0), ("east", x1 == w - 1), ("north", y0 == 0), ("south", y1 == h - 1)) if on]
+    return sides[0] if len(sides) == 1 else None
+
+
+def on_side(x, y, side, w, h):
+    return {"west": x == 0, "east": x == w - 1, "north": y == 0, "south": y == h - 1}[side]
+
+
+def gate_problems(rows, spawns, gates, roomy=None):
+    """A zone's gates and the borders between them (the module's docstring: gates, walked, shot).
+    `roomy`, if given, is the Audit's roomy ground, which an arrival must stand on."""
+    out = []
+    h, w = len(rows), len(rows[0])
+    pads, cut, names = set(), set(), set()
+    for gate in gates:
+        name = gate["name"]
+        if name in names:
+            out.append(f"two gates named {name}")
+        names.add(name)
+        cells = pad_cells(gate)
+        if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE for (x, y) in cells):
+            out.append(f"gate {name}: its pad isn't all open ground on the map")
+            continue
+        side = side_of(gate, w, h)
+        if side is None:
+            out.append(f"gate {name}: its pad doesn't lie against one edge of the map")
+            continue
+        cut.add(side)
+        pads |= set(cells)
+    for gate in gates:
+        ax, ay = gate["arrive"]["x"], gate["arrive"]["y"]
+        round_it = [(ax + ox, ay + oy) for oy in (-1, 0, 1) for ox in (-1, 0, 1)]
+        if any(not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE or (x, y) in pads for (x, y) in round_it):
+            out.append(f"gate {gate['name']}: an arrival at ({ax},{ay}) has no open ground clear of the pads all round it")
+        elif roomy is not None and (ax, ay) not in roomy:
+            out.append(f"gate {gate['name']}: an arrival at ({ax},{ay}) stands off the roomy ground")
+    if not gates:
+        return out
+    # Walked: from the zone's ground, past no pad, nowhere on the map's edge
+    start = next(((x, y) for (x, y) in spawns if rows[y][x] in WALKABLE and (x, y) not in pads), None)
+    if start is None:
+        return out + ["no spawn point on open ground to walk from"]
+    seen, stack = {start}, [start]
+    while stack:
+        x, y = stack.pop()
+        for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= p[0] < w and 0 <= p[1] < h and p not in seen and p not in pads and rows[p[1]][p[0]] in WALKABLE:
+                seen.add(p)
+                stack.append(p)
+    leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    if leaks:
+        out.append(f"{len(leaks)} cells of the map's edge are walked to past the pads, e.g. {leaks[:4]}")
+    for gate in gates:
+        if not any((x + ox, y + oy) in seen for (x, y) in pad_cells(gate) for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            out.append(f"gate {gate['name']}: its pad can't be walked onto from the zone's ground")
+    # Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad,
+    # to no cell of an edge a gate lies against
+    flown, stack = set(seen), list(seen)
+    while stack:
+        x, y = stack.pop()
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                p = (x + ox, y + oy)
+                if 0 <= p[0] < w and 0 <= p[1] < h and p not in flown and p not in pads and rows[p[1]][p[0]] in SHOT_THROUGH:
+                    flown.add(p)
+                    stack.append(p)
+    shot = sorted(p for p in flown if any(on_side(p[0], p[1], s, w, h) for s in cut))
+    if shot:
+        out.append(f"{len(shot)} cells of an edge the zone shares with a neighbour can be shot to past the pads, e.g. {shot[:4]}")
+    return out
+
+
+def pair_problems(zone, gates, size, others):
+    """`zone`'s gates against the zones they lead to (`others`: a zone's name -> (its gates, its
+    size)): each leads to a gate there that leads back, its pad across the line from this one's
+    (the same rows, or columns, and the other side)."""
+    out = []
+    w, h = size
+    facing = {"east": "west", "west": "east", "north": "south", "south": "north"}
+    for gate in gates:
+        there = others.get(gate["to"])
+        if there is None:
+            out.append(f"gate {gate['name']}: it leads to {gate['to']}, which isn't a zone")
+            continue
+        theirs, (tw, th) = there
+        pair = next((g for g in theirs if g["name"] == gate["toGate"]), None)
+        if pair is None:
+            out.append(f"gate {gate['name']}: {gate['to']} has no gate {gate['toGate']}")
+            continue
+        if pair["to"] != zone or pair["toGate"] != gate["name"]:
+            out.append(f"gate {gate['name']}: {gate['to']}'s gate {gate['toGate']} leads to {pair['to']}'s {pair['toGate']}, not back")
+            continue
+        mine, its = side_of(gate, w, h), side_of(pair, tw, th)
+        p, q = gate["pad"], pair["pad"]
+        across = (p["y"], p["height"]) == (q["y"], q["height"]) if mine in ("east", "west") else (p["x"], p["width"]) == (q["x"], q["width"])
+        if mine is None or its != facing[mine] or not across:
+            out.append(f"gate {gate['name']}: its pad isn't across the line from {gate['to']}'s gate {gate['toGate']}")
+    return out
 
 
 def save(path, rows):
@@ -457,7 +591,8 @@ def main():
     args = ap.parse_args()
     if args.repair and not args.maps:
         ap.error("--repair rewrites the maps it is given: name them")
-    paths = args.maps or sorted(glob.glob(os.path.join(ROOT, "worlds", "*.json")))
+    paths = args.maps or sorted(glob.glob(os.path.join(ROOT, "worlds", "*.json")) +
+                                glob.glob(os.path.join(ROOT, "worlds", "realm", "*.json")))
     failed = False
     for path in paths:
         rows, spawns = load(path)
@@ -466,8 +601,22 @@ def main():
             save(path, rows)
             print(f"{os.path.basename(path)}: opened {opened} cells of cover beside doors, filled {filled} cells of tight ground")
         a = Audit(rows, spawns)
-        print(f"{os.path.basename(path)}: {a.line()}")
-        for p in a.problems():
+        gates = load_gates(path)
+        print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}")
+        problems = a.problems()
+        if gates:
+            # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
+            # beside it (each the file of that name in the same folder)
+            problems += gate_problems(rows, spawns, gates, a.roomy)
+            others = {}
+            for gate in gates:
+                there = os.path.join(os.path.dirname(path), gate["to"] + ".json")
+                if os.path.exists(there):
+                    their_rows, _ = load(there)
+                    others[gate["to"]] = (load_gates(there), (len(their_rows[0]), len(their_rows)))
+            zone = os.path.basename(path)[:-len(".json")]
+            problems += pair_problems(zone, gates, (len(rows[0]), len(rows)), others)
+        for p in problems:
             print(f"  PROBLEM: {p}")
             failed = True
         if args.out:

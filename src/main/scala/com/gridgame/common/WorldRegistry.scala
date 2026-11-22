@@ -28,6 +28,20 @@ object WorldRegistry {
     * scripts/generate_realm.py. Not a map a lobby can pick, so not in the list above. */
   val MmoWorld: String = "the_realm.json"
 
+  /** The MMO's world cut into zones, a map each (`mmoZoneFile`), each the block of its grid a region
+    * stands in, by the name its gates and the zones' director call it: north-west first, by rows
+    * (design/mmo.md, *The world*). Made with the world by scripts/generate_realm.py, and not played
+    * until crossing from one to the next is built (plans/mmo-scale-3-regions.md, phase 3): the world
+    * played is still [[MmoWorld]]. */
+  val MmoZones: Seq[String] =
+    Seq("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis")
+
+  /** The zone everyone arriving in the world comes into: the Citadel's. */
+  val MmoHubZone: String = "citadel"
+
+  /** A zone's map, under worlds/. */
+  def mmoZoneFile(zone: String): String = s"realm/$zone.json"
+
   def getFilename(index: Int): String = {
     if (index >= 0 && index < worlds.length) worlds(index) else worlds(0)
   }

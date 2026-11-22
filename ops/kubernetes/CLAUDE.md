@@ -32,7 +32,7 @@ GC and heap it used (its status line).
 
 | File | What it is |
 |---|---|
-| `Dockerfile` | one image for both servers (`gridgame:dev`): the two deploy jars and the worlds, on Temurin 21's JRE, as uid 10001 |
+| `Dockerfile` | one image for both servers (`gridgame:dev`): the two deploy jars and the worlds (the MMO's zones, `worlds/realm/`, among them: not opened until crossing lands, plans/mmo-scale-3-regions.md), on Temurin 21's JRE, as uid 10001 |
 | `build.sh` | builds the deploy jars with Bazel and the image from them, for this machine's processor |
 | `base/` | the servers, for any cluster with Agones in it (`kubectl apply -k base`, the secret made first: below) |
 | `overlays/kind/` | the same reached on this machine's localhost |
@@ -251,7 +251,8 @@ base, so nothing is built into an image and nothing is left behind but `<out-dir
 (everything the bench printed, run after run) and `stages.csv` (a row a stage: the script gives the
 bench `--csv`). `--pin` keeps it to those of the VM's CPUs (`--cpuset-cpus`: the baseline was run on
 4-7, as plan 1's runs were), `--cpus` holds it to a hard limit instead. Its `--where` and
-`--label` go in each row. `--fanout` runs the fanout bench instead (`fanout_bench_deploy.jar`, its
+`--label` go in each row. A zone of the MMO's world is `-- --map=realm/<zone>.json` (its `crowd` and
+`brawl` round its own region: design/mmo.md, *How many it holds*, *A zone's seats*). `--fanout` runs the fanout bench instead (`fanout_bench_deploy.jar`, its
 arguments after `--`: `1000 18 320 --sockets=1,2,4`), which says what several UDP sockets on one port
 send in Linux (design/networking.md, *Several sockets, a thread each*). In the container the servers'
 sockets are on Linux's own transport (epoll), as in a pod; `--transport=nio` to either bench says

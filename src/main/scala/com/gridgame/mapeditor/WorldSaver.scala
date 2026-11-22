@@ -53,6 +53,30 @@ object WorldSaver {
       root.add("regions", regions)
     }
 
+    // A zone of the MMO's world keeps its gates the same way: the editor doesn't edit them, but a
+    // zone saved without them would be one nobody could leave
+    if (state.world.gates.nonEmpty) {
+      val gates = new JsonArray()
+      state.world.gates.foreach { g =>
+        val o = new JsonObject()
+        o.addProperty("name", g.name)
+        o.addProperty("to", g.to)
+        o.addProperty("toGate", g.toGate)
+        val pad = new JsonObject()
+        pad.addProperty("x", g.padX)
+        pad.addProperty("y", g.padY)
+        pad.addProperty("width", g.padWidth)
+        pad.addProperty("height", g.padHeight)
+        o.add("pad", pad)
+        val arrive = new JsonObject()
+        arrive.addProperty("x", g.arriveX)
+        arrive.addProperty("y", g.arriveY)
+        o.add("arrive", arrive)
+        gates.add(o)
+      }
+      root.add("gates", gates)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

@@ -1,5 +1,6 @@
 filegroup(
     name = "world_files",
-    srcs = glob(["*.json"]),
+    # The lobbies' maps and the MMO's world, and the world's zones (realm/: scripts/generate_realm.py)
+    srcs = glob(["*.json", "realm/*.json"]),
     visibility = ["//visibility:public"],
 )

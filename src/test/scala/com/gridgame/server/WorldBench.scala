@@ -78,7 +78,12 @@ import scala.collection.mutable
  *  - `--still=0.3`       the share of players standing still (they still fire, and say where they
  *                        are twice a second)
  *  - `--peace`           nobody fires
- *  - `--map=f`, `--seed=7`
+ *  - `--map=f`           a map under worlds/: the MMO's world by default, or one of its zones
+ *                        (`realm/citadel.json`: plans/mmo-scale-3-regions.md), whose `world` is its own
+ *                        region's spawn points and whose `hub` and `density:<v>` are round that region
+ *                        (the hub's, in the Citadel's); `density:<v>` past what the zone's ground can
+ *                        give is the whole zone, evenly
+ *  - `--seed=7`
  *
  * What it leaves out: TCP is a channel in this process (no TLS, no socket); the players are its own
  * threads' (their CPU counted apart, as "players" and "sink"); and their clients are a socket each
@@ -248,8 +253,10 @@ object WorldBench {
 
     gi.start()
 
-    // ── Where players are put ──
-    val hub = if (world.hub != null) world.hub else Region("all", "sky", world.width / 2, world.height / 2, world.width)
+    // ── Where players are put: round the hub, or a zone's one region (a zone of the MMO's world that
+    // isn't the hub's), or the middle of a map with none ──
+    val hub = Option(world.hub).orElse(world.regions.headOption)
+      .getOrElse(Region("all", "sky", world.width / 2, world.height / 2, world.width))
     // The stage's square, for --spread=density: x0, y0, x1, y1
     @volatile var square: Array[Int] = null
     def openCellNear(cx: Int, cy: Int, within: Int): Position = {

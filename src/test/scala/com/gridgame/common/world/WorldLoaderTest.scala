@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.google.gson.JsonParser
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Position, Tile, WorldData}
+import com.gridgame.common.model.{Gate, Position, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -57,6 +57,24 @@ class WorldLoaderTest {
     assertNull(plain.regionAt(3, 2))
     assertNull(plain.nearestRegion(3, 2))
     assertEquals("sky", plain.backgroundAt(3, 2))
+  }
+
+  @Test def aZoneOfTheWorldKnowsItsGatesAndWhichPadACellIsOn(): Unit = {
+    val w = world(60, 40)(""", "gates": [
+      {"name": "east", "to": "colony", "toGate": "west", "pad": {"x": 54, "y": 10, "width": 6, "height": 7}, "arrive": {"x": 49, "y": 13}},
+      {"name": "north", "to": "wildwood", "toGate": "south", "pad": {"x": 20, "y": 0, "width": 7, "height": 6}, "arrive": {"x": 23, "y": 11}}]""")
+    assertEquals(Seq("east", "north"), w.gates.map(_.name))
+    val east = w.gate("east")
+    assertEquals(Gate("east", "colony", "west", 54, 10, 6, 7, 49, 13), east)
+    assertSame("its pad's corners", east, w.gateAt(54, 10))
+    assertSame(east, w.gateAt(59, 16))
+    assertNull("just past them", w.gateAt(53, 10))
+    assertNull(w.gateAt(59, 17))
+    assertNull("where an arrival stands is on no pad", w.gateAt(49, 13))
+    assertSame(w.gate("north"), w.gateAt(26, 5))
+    assertNull(w.gate("south"))
+    assertEquals("a lobby's map has none", Nil, world(6, 4)().gates)
+    assertNull(world(6, 4)().gateAt(0, 0))
   }
 
   @Test def aWorldWithNoLayersIsGrass(): Unit = {
@@ -196,12 +214,14 @@ class WorldLoaderTest {
   /**
    * An id the tileset doesn't have reads as grass (Tile.fromId), so a map saved against a tile that
    * has since gone, or with a slip of the hand in it, would load with grass where its walls were,
-   * and say nothing. Every cell of every map a lobby can pick is held to the tiles there are.
+   * and say nothing. Every cell of every map a lobby can pick, of the MMO's world and of its zones (their
+   * gatehouses are tiles of their own) is held to the tiles there are.
    */
   @Test def everyCellOfEveryMapIsATileTheGameHas(): Unit = {
     val known = Tile.all.map(_.id).toSet
-    for (i <- 0 until WorldRegistry.size) {
-      val name = WorldRegistry.getFilename(i)
+    val names = (0 until WorldRegistry.size).map(WorldRegistry.getFilename) ++
+      (WorldRegistry.MmoWorld +: WorldRegistry.MmoZones.map(WorldRegistry.mmoZoneFile))
+    for (name <- names) {
       val reader = new FileReader("worlds/" + name)
       val root = try JsonParser.parseReader(reader).getAsJsonObject finally reader.close()
       val (width, height) = (root.get("width").getAsInt, root.get("height").getAsInt)

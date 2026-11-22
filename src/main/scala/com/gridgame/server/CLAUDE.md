@@ -178,8 +178,11 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   arrival expected there and the player sent there only once its server expects them, a player going
   in again out of where they were first, an arrival or a zone not answered within 30s given up on, a
   zone server going away taking its zones with it, whoever was sent there out of the world and whoever
-  was on their way sent to another, an empty zone closed after its linger, none for now; its lock is
-  never held while it tells the lobbies anything), `MatchServer` a match server (its own sessions and
+  was on their way sent to another, an empty zone closed after its linger, none for now; what each zone
+  of the world as cut seats, `Seats`, what a zone server was measured to hold of it less headroom,
+  carried to its server in "open" and not enforced until crossing is built, the whole Realm the world's
+  lobby's seats: design/mmo.md, *A zone's seats*; its lock is never held while it tells the lobbies
+  anything), `MatchServer` a match server (its own sessions and
   sockets; as many matches at once as its capacity holds, each launched from its spec with its players
   seated, each player admitted by their ticket to theirs and what they send routed to it, each scored at
   its end and sent back, its slots then released; draining as its pod is deleted; a status line every

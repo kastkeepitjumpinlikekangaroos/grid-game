@@ -258,7 +258,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     }
     if (candidates.isEmpty) return null
     val s = candidates.maxBy(s => (room(s), -s.used, -s.order))
-    val z = new Zone(ZoneSpec(UUID.randomUUID(), HubZone, WorldRegistry.MmoWorld, a.lobbyId, a.seats), s)
+    val z = new Zone(ZoneSpec(UUID.randomUUID(), HubZone, WorldRegistry.MmoWorld, a.lobbyId, seatsOf(HubZone, a.seats)), s)
     zones.put(z.id, z)
     s.link.send(z.spec.toJson)
     println(s"Zones: opening $z")
@@ -374,6 +374,27 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 object ZoneDirector {
   /** The zone everyone arrives in: for now the only one, the whole Realm. */
   val HubZone = "realm"
+
+  /**
+   * What each zone of the world as cut seats (WorldRegistry.MmoZones; design/mmo.md, *A zone's seats*):
+   * three fifths of what one zone server was measured to hold of a zone with its players where they
+   * gather, over its region's spawn points or all in its region (`spread`, `crowd`), coming in by UDP,
+   * in Linux on four CPUs, four UDP threads and a node's own receive buffers (world_bench
+   * --map=realm/<zone>.json; plans/mmo-scale-3-regions.md, phase 2): the lower of the two zones
+   * measured, the Tundra's 1,000 (the Citadel held 1,100), the same for all nine, since every region
+   * is about the size and shape of those two and they differed by less than the edge moves between
+   * runs. The two fifths kept back are for a cloud's cores (slower than the M4's the bench ran on), its
+   * network (a zone's crowd of a thousand sends over two gigabits a second) and that edge.
+   *
+   * Carried to the zone's server in "open" (ZoneSpec.seats, its lobby's seats there) and not enforced
+   * yet: a zone of these is opened by crossing, which isn't built (phase 3). A zone not listed, the
+   * whole Realm played until then, seats what the world's lobby does (Lobby.Mmo: LobbyHandler.worldSeats).
+   */
+  val Seats: Map[String, Int] = WorldRegistry.MmoZones.map(_ -> 600).toMap
+
+  /** What the zone of this name seats: its own (`Seats`), or the world's lobby's (`world`) for one
+    * not listed. */
+  def seatsOf(zone: String, world: Int): Int = Seats.getOrElse(zone, world)
   /** How long someone waits to be taken into the world: for a server with room for a zone (an
     * autoscaler adding one, the zone server inside the central server registering as it starts), and
     * for its answers. As long as a match waits for a match server. */

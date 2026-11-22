@@ -111,7 +111,8 @@ src/main/scala/com/gridgame/
 
 src/test/scala/com/gridgame/   the tests, mirroring the source tree
 scripts/     the Python asset generators and galleries, and the packaging scripts
-worlds/      the maps (JSON)          sprites/  tiles, items and 112 character sheets
+worlds/      the maps (JSON), and the MMO's world cut into zones (realm/)
+sprites/     tiles, items and 112 character sheets
 sounds/      generated audio          i18n/     the UI's text per language
 design/      feature docs              plans/    work plans
 docs/        the GitHub Pages website (not documentation of the code)
@@ -128,7 +129,7 @@ ops/kubernetes/      the servers on Kubernetes (Agones), and a local kind cluste
 | Barriers (the shield wall abilities) | [design/barriers.md](design/barriers.md) |
 | Traps; adding a trap | [design/traps.md](design/traps.md) |
 | A match's opening (the Teams wall, the free-for-all ceasefire), its end, and who wins (kills less deaths) | [design/match-flow.md](design/match-flow.md) |
-| The MMO: its world of nine regions joined by wilderness (The Realm, `scripts/generate_realm.py`), the top bar's button, going in by a ticket to the zone server it is played on and leaving it, back in at the hub when that server is lost, a world that doesn't end, each player told only what is near them (sight cells, a step in eleven bytes), how many it holds, the light and the HUD following the region; what isn't built yet (zones with gates, more than one server) | [design/mmo.md](design/mmo.md) |
+| The MMO: its world of nine regions, each in a block of wilderness walled off from the next but at its gatehouses (The Realm, `scripts/generate_realm.py`), and cut into nine zones with gates (not played until crossing is built), the top bar's button, going in by a ticket to the zone server it is played on and leaving it, back in at the hub when that server is lost, a world that doesn't end, each player told only what is near them (sight cells, a step in eleven bytes), how many it holds and what a zone seats, the light and the HUD following the region; what isn't built yet (zones with gates, more than one server) | [design/mmo.md](design/mmo.md) |
 | Networking: security layers (the server's pinned identity), a match's datagrams (one a player a tick), who owns positions, sessions and reconnects, staying logged in (refresh tokens, Remember me), match servers (a match played on a server of its own) and zone servers (the MMO's world played on one), a problem report's upload | [design/networking.md](design/networking.md) |
 | Diagnostics and problem reports: the client's log on disk, the match's recording (compressed, the whole match), marking a moment (F8) and the seconds before it, moments the client notices, incidents and freezes, after a crash, the report card and its timeline, sending one, the server keeping it, reading and replaying it; which build sent it | [design/diagnostics.md](design/diagnostics.md) |
 | The model (`common/model`): registries, tiles, the world; adding a tile or a map layer | [common/model/CLAUDE.md](src/main/scala/com/gridgame/common/model/CLAUDE.md) |

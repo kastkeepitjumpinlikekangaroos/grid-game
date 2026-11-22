@@ -68,6 +68,7 @@ CINDER, CHARRED_TREE, MAGMA_ROCK = 42, 43, 44
 DEAD_GRASS, TOMBSTONE, DEAD_TREE, CRYPT, LANTERN = 45, 46, 47, 48, 49
 DUNE, CACTUS, OBELISK, MESA, BONES = 50, 51, 52, 53, 54
 CYPRESS = 55
+GATE_FLOOR, GATEHOUSE = 56, 57      # the MMO's gatehouses between its zones (generate_realm.py)
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1395,7 +1396,8 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    DEAD_GRASS: (104, 134, 122), TOMBSTONE: (220, 220, 240), DEAD_TREE: (70, 60, 84), CRYPT: (60, 58, 80),
                    LANTERN: (255, 214, 110), COBBLE: (182, 180, 192), DIRT: (192, 142, 94), STONE: (214, 208, 196),
                    WALL: (150, 130, 100), DUNE: (238, 196, 120), CACTUS: (60, 150, 70), OBELISK: (170, 120, 60),
-                   MESA: (190, 100, 60), BONES: (255, 255, 255), CYPRESS: (40, 84, 80)}
+                   MESA: (190, 100, 60), BONES: (255, 255, 255), CYPRESS: (40, 84, 80),
+                   GATE_FLOOR: (64, 58, 126), GATEHOUSE: (198, 206, 226)}
 
 
 def preview(m, out):

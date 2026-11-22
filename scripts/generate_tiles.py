@@ -1698,6 +1698,97 @@ def _bones(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The gatehouses between the MMO's zones (design/mmo.md, *The world*)
+# ---------------------------------------------------------------------------
+
+GATE_SLAB = (64, 58, 126)
+RUNE = (130, 236, 255)
+RUNE_HOT = (232, 252, 255)
+GATE_STONE = (198, 206, 226)
+BANNER = (196, 52, 70)
+GOLD = (240, 198, 88)
+
+
+def _rune(d, f):
+    """One of four glyphs, lying on the ground in the middle of the tile, in lines of light."""
+    def on(u, v):
+        return iso(0.5 + u, 0.5 + v)
+    if f == 0:
+        ring = [on(0.2 * math.cos(math.radians(a)), 0.2 * math.sin(math.radians(a))) for a in range(0, 361, 15)]
+        lines = [ring, [on(-0.07, -0.07), on(0.07, 0.07)], [on(-0.07, 0.07), on(0.07, -0.07)]]
+    elif f == 1:
+        lines = [[on(0.0, -0.24), on(0.24, 0.0), on(0.0, 0.24), on(-0.24, 0.0), on(0.0, -0.24)],
+                 [on(-0.24, 0.0), on(0.24, 0.0)]]
+    elif f == 2:
+        lines = [[on(-0.2, 0.1), on(0.0, -0.12), on(0.2, 0.1)], [on(-0.2, 0.24), on(0.0, 0.02), on(0.2, 0.24)],
+                 [on(0.0, -0.24), on(0.0, -0.2)]]
+    else:
+        tri = [on(0.22 * math.cos(math.radians(a)), 0.22 * math.sin(math.radians(a))) for a in (-90, 30, 150, 270)]
+        lines = [tri, [on(0.0, 0.0), on(0.0, -0.22)]]
+    for pts in lines:
+        stroke(d, pts, 2.6, mix(GATE_SLAB, RUNE, 0.55))
+    for pts in lines:
+        stroke(d, pts, 1.3, RUNE)
+    for pts in lines:
+        stroke(d, pts, 0.5, RUNE_HOT)
+
+
+def _gate_floor(d, f, r):
+    """The way through a gatehouse, which is a zone's gate pad: a dark slab a cell, set with a rune
+    in lines of light, one of four by where it lies, so the doorway reads as one from a screen away
+    on any ground (snow, sand, ash, deck); the game lights it besides (TerrainPainter). Built in
+    pieces, as flagstones are, so its edges are the tiles' own (GroundEdges takes no part)."""
+    ground_fill(d, shade(GATE_SLAB, 1.1))
+    g = 0.04
+    Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)]).draw(d, fill=GATE_SLAB)
+    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.8,
+           lit(GATE_SLAB, 0.6))
+    # the glow the rune casts on its slab
+    x, y = iso(0.5, 0.5)
+    Ell(x, y, 17, 8.5).draw(d, fill=mix(GATE_SLAB, RUNE, 0.16))
+    Ell(x, y, 11, 5.5).draw(d, fill=mix(GATE_SLAB, RUNE, 0.28))
+    _rune(d, f)
+
+
+def _gatehouse(d, f, r):
+    """A gatehouse's tower, either side of the way between two zones: pale, cool dressed stone,
+    unlike any border's, a band of gold under its top and a red banner down each face, so a gate
+    reads as a door through the border from a screen away."""
+    h = 70
+    stone = GATE_STONE
+    box(d, h, lit(stone, 0.3), shade(stone, 0.3), shade(stone, 1.5))
+    for (u0, u1) in ((0.0, 0.5), (0.5, 1.0)):
+        Poly([iso(u0 + 0.05, 0.06, h), iso(u1 - 0.05, 0.06, h), iso(u1 - 0.05, 0.94, h),
+              iso(u0 + 0.05, 0.94, h)]).draw(d, fill=lit(stone, 0.55))
+    for fn, tone in ((lface, 0.3), (rface, 1.5)):
+        face = shade(stone, tone)
+        mortar = shade(face, 1.3)
+        rows = 4
+        for j in range(rows):
+            t0, t1 = 0.12 + j * 0.22 + 0.02, 0.12 + (j + 1) * 0.22 - 0.02
+            edges = (0.0, 0.5, 1.0) if j % 2 == 0 else (0.0, 0.25, 0.75, 1.0)
+            for k in range(len(edges) - 1):
+                s0, s1 = edges[k], edges[k + 1]
+                g0 = 0.0 if s0 == 0.0 else 0.02
+                g1 = 0.0 if s1 == 1.0 else 0.02
+                col = mix(face, lit(face, 0.4) if (j + k) % 3 == 0 else shade(face, 0.25), 0.5)
+                face_quad(fn, s0 + g0, s1 - g1, t0, min(t1, 1.0), h).draw(d, fill=col)
+            stroke(d, [fn(0, min(t1 + 0.02, 1.0), h), fn(1, min(t1 + 0.02, 1.0), h)], 0.9, mortar)
+        # the band of gold under the top
+        gold = shade(GOLD, tone)
+        face_quad(fn, 0.0, 1.0, 0.0, 0.1, h).draw(d, fill=gold)
+        stroke(d, [fn(0, 0.1, h), fn(1, 0.1, h)], 1.0, ink(gold))
+        # a banner, swallow-tailed, a gold diamond on it
+        red = shade(BANNER, tone * 0.6)
+        flag = Poly([fn(0.3, 0.1, h), fn(0.7, 0.1, h), fn(0.7, 0.78, h), fn(0.5, 0.66, h), fn(0.3, 0.78, h)])
+        flag.draw(d, fill=red)
+        flag.draw(d, fill=None, outline=ink(red), width=0.9)
+        stroke(d, [fn(0.33, 0.14, h), fn(0.33, 0.7, h)], 0.8, lit(red, 0.5))
+        Poly([fn(0.5, 0.26, h), fn(0.58, 0.36, h), fn(0.5, 0.46, h), fn(0.42, 0.36, h)]).draw(d, fill=gold)
+    base_line(d, ink(shade(stone, 1.5)))
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -1759,10 +1850,12 @@ TILES = [
     (53, "mesa", BLOCK, _mesa),
     (54, "bones", PROP, _bones),
     (55, "cypress", PROP, _cypress),
+    (56, "gate_floor", GROUND, _gate_floor),
+    (57, "gatehouse", BLOCK, _gatehouse),
 ]
 
 # Height of each block's top above the ground, in atlas pixels (twice display pixels).
-BLOCK_HEIGHTS = {4: 50, 11: 68, 12: 30, 15: 44, 29: 72, 32: 58, 41: 34, 48: 60, 53: 72}
+BLOCK_HEIGHTS = {4: 50, 11: 68, 12: 30, 15: 44, 29: 72, 32: 58, 41: 34, 48: 60, 53: 72, 57: 70}
 
 # Blocks whose four frames are an animation; every other block draws one frame four times.
 ANIMATED_BLOCKS = {15}

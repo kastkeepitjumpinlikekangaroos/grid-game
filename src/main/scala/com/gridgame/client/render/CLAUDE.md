@@ -830,7 +830,9 @@ ground beside it: one light to every four cells each way, 120 units wide, so a l
 A light a cell, as it was when no map had lava, filled the light pool from a lake's far rows and
 left its near ones dark (the pool holds the strongest, and equal lights are kept in the order they
 come). A lantern sheds a warm pool 80 units wide, flickering a little, each in its own time, and a
-hot boulder a small one. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
+hot boulder a small one. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
+is lit by its runes: a cool light to every third cell each way, 96 units wide so they run together,
+breathing slowly; on the bright maps it is the floor's own colours that carry it, at night the light. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
 small and rising, so none is taken for a shot.
 
 ## Performance

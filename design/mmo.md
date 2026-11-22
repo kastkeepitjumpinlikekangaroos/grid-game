@@ -12,7 +12,8 @@ as it always was: none of this is a match's.
 
 `worlds/the_realm.json`, 960 cells square (sixteen times a large map), made by
 `scripts/generate_realm.py` (scripts/CLAUDE.md, *The MMO's world*). Nine regions on a three by
-three grid, each the ground of a theme of characters, joined by wilderness and roads, the sea all
+three grid, each the ground of a theme of characters in a block of wilderness of its own, a border
+between every two blocks with a gatehouse where the road between them crosses it, the sea all
 round:
 
 | | west | middle | east |
@@ -30,23 +31,58 @@ round:
   gardens and yards. Everyone arrives there. It is also the castle's ground, which the medieval
   characters had none of. The Acropolis is Greek myth's: a temple in a colonnade on a plateau ringed
   by cliffs, broken colonnades round pools, cypress groves.
-- **A region is entered by its gates**: a way nine cells wide through its rim facing each of its
+- **A region is entered by its ways in**: a way nine cells wide through its rim facing each of its
   neighbours on the grid (seven planks over the Archipelago's sea, a deck seven wide over the
-  Colony's open space, a drawbridge over the Citadel's moat). A road seven wide winds from each gate
-  to the facing gate of the next region: a ring of roads round the Citadel and four out from it.
-- **The wilderness takes the look of the region nearest it**: snowfields and pines by the Tundra,
-  meadows and woods by the Wildwood, beaches and palms by the Archipelago, dead grass and dead trees
-  by the Necropolis (its roads lit by lanterns), farmland by the Citadel, rocky badlands by the Colony,
-  ash and burnt trees by the Cinderlands, sand and mesas by the Dunes, flowers and cypresses by the
-  Acropolis. The borders between them wander. Woods come in clumps with open country between, there
-  are ponds (frozen by the Tundra, lava by the Cinderlands), and loose props.
+  Colony's open space, a drawbridge over the Citadel's moat). A road seven wide winds from each to the
+  facing one of the next region: a ring of roads round the Citadel and four out from it.
+- **The blocks are walled off from each other** (since 2026-11-22: plans/mmo-scale-3-regions.md,
+  phase 2; the owner's hard borders): a border along every line between two blocks, from the sea to
+  the sea, each block's half of it five cells deep and wandering a little, of what closes its region's
+  biome in (pines and crags, forest behind a hedge, a palm wood, the cemetery's wall and a dark wood,
+  crags, basalt, mesas, cliffs and cypresses). Every one stops a shot as well as a walk: nothing is
+  seen or shot across a border. **Where a road crosses one is a gatehouse** (twelve): the way through,
+  the road's width, paved with runes in lines of light that glow at night, a tower of pale stone with
+  a red banner down each face either side of each mouth, made of tiles of the gate's own so it reads
+  as a door through the border from a screen away on any ground. In the one world played now, a
+  gatehouse is ground walked through like any other.
+- **The wilderness takes the look of its block's region**: snowfields and pines round the Tundra,
+  meadows and woods round the Wildwood, beaches and palms round the Archipelago, dead grass and dead
+  trees round the Necropolis (its roads lit by lanterns), farmland round the Citadel, rocky badlands
+  round the Colony, ash and burnt trees round the Cinderlands, sand and mesas round the Dunes, flowers
+  and cypresses round the Acropolis, each up to its border. Woods come in clumps with open country
+  between, there are ponds (frozen in the Tundra's, lava in the Cinderlands'), and loose props.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`): spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
-  nothing of any size behind a way under five).
+  nothing of any size behind a way under five). So is each of its zones.
 - **The regions are written into the map** as discs (`regions`: a name, a background, the middle,
   the radius, and the hub), read into `WorldData.regions` (`common/model/Region`). The wilderness is
   in none: it is the world's own background (`sky`). It is no map a lobby can pick, so it isn't in
   `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`.
+
+### Cut into zones
+
+The world is cut on the lines between its blocks into nine **zones**, each a map of its own
+(`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
+`necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`; the hub's is the Citadel's,
+`MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
+world's edge, 300 to 330 cells a side, in its own coordinates, cell for cell the world's
+(`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky
+(what shows past its border, as at the edge of a lobby's map: the neighbour isn't on the map at all,
+so nothing of it can be seen), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where
+each road leaves it: named for its side (`north`, `east`, `south`, `west`), its pad (the zone's half of
+the gatehouse's way through, against the edge of its map, which ends in the middle of the border),
+the zone and gate it leads to (the one across the line, whose pad meets it), and where someone
+arriving through it stands, on the road five cells in from the border, clear of the pad. Twelve pairs.
+
+**The zones are not played yet.** Stepping onto a pad will be the crossing, into the gate's pair on
+the next zone's server, once crossing is built (plans/mmo-scale-3-regions.md, phase 3); until then
+the world played is the whole of `the_realm.json`, on one zone server, its gatehouses walked through
+as ground. Each zone is held to every map's rules, and to its own (`WorldMapsTest`'s `ZoneBorders`,
+and `scripts/map_audit.py`'s `gate_problems` before the generator writes it): every pad open ground
+against the map's edge, an arrival standing on open ground clear of the pads, a walk from the zone's
+ground leaving the map only by a pad, no line of cells a shot flies over joining its ground to an edge
+it shares with a neighbour, and every gate's pair leading back to it. What each zone seats is what a
+zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
 
 ## Going in, and leaving
 
@@ -306,6 +342,45 @@ players a stage until one is full, then halves in on the edge, and says the last
 | `brawl` | `density:100` | players a server holds at a fixed, heavy fight: spread evenly over a square round the hub sized, by the sight cells' own rule over its open ground, for about a hundred in sight of each however many there are (the dead put back where they belong) |
 | `crowd` | `hub` | everyone in the hub: how big one fight gets |
 
+**A zone's seats, 2026-11-22** (plan 3's phase 2: *Cut into zones*). What one zone server holds of a
+zone: the world bench playing the zone's own map (`--map=realm/<zone>.json`), its `crowd` everyone in
+its region, its `spread` over its region's spawn points, its `brawl` evenly round its region's middle
+(past what a hundred in sight of each can be had on a zone's ground, about 1,300 players, the whole
+zone evenly, so more in sight); `--find`'s last stage held, Linux in Docker's VM pinned to four CPUs,
+four UDP threads, the hand-out on the sockets' threads, each a JVM of its own from a first stage well
+below the edge (250 players, 500 in `brawl`), the kind cluster paused. The Citadel's zone, the hub's,
+and the Tundra's, for the large maps' (every other region is about its size and shape):
+
+| Zone | Players' packets | `crowd` (in sight) | `spread` (in sight) | `brawl` (in sight) | What fills |
+|---|---|---|---|---|---|
+| The Citadel's | by UDP | 1,350 (1,075) | 1,100 (775) | 4,500 (355) | the way in (0.2-0.4% lost), and a crowd's datagrams dropped |
+| The Citadel's | handed in | 1,000 (673) | 900 (589) | 5,500 (439) | datagrams dropped (0.1-0.7%) |
+| The Tundra's | by UDP | 1,000 (661) | 1,000 (708) | 4,500 (328) | datagrams dropped (7-9%); in `brawl` the way in |
+| The Tundra's | handed in | 1,100 (750) | 1,100 (827) | 5,500 (396) | datagrams dropped (0.4-1.2%) |
+
+- **In a zone nearly everyone is in sight of nearly everyone.** A region is a few screens across and
+  its zone not many more, so a zone's `spread` is a crowd: 1,000 players over the Tundra's spawn points
+  are 708 in sight of each, where 1,000 over the whole Realm's were 27. A zone server holds a zone's
+  crowd where it held the Realm's (1,000-1,350 here, 1,000-1,250 there: *Handed out off the tick*),
+  filling the same ways: a crowd's bursts of datagrams dropped at the sockets, or the players' lost on
+  the way in. Near that edge the drops come and go, ±100 a run, which is why the Citadel held more by
+  UDP than handed in and the Tundra less.
+- **Spread evenly over a whole zone**, 4,500 (by UDP) to 5,500 (handed in), 330-440 in sight of each,
+  1.7-2.7 cores, 6-9 Gbit/s: what fills is the way in, or datagrams dropped.
+- **A zone seats 600** (`ZoneDirector.Seats`, every zone the same): three fifths of the lower of the
+  two zones' `spread` and `crowd` by UDP (the deployable case: the players' packets come by UDP, and a
+  node's own `rmem_max`), the Tundra's 1,000 (the Citadel held 1,100). The two fifths kept back are for
+  a cloud's cores, slower than the M4's the bench ran on; for its network, since a zone's crowd of a
+  thousand sends over two gigabits a second; and for the edge moving ±100 between runs. At 600 a
+  zone's crowd is about 330 in sight of each, half a core, 0.8 Gbit/s, 1.3 Mbit/s a player
+  (the stages at 500 and 750). The seats are carried to the zone's server with "open" and not enforced
+  yet: crossing, which opens these zones, isn't built (plans/mmo-scale-3-regions.md, phase 3). The
+  world played until then, the whole Realm, still seats the world's lobby's 1,000.
+- **Nine zones seat 5,400 together**, which is not a measurement of nine at once: what each holds is
+  measured on its own, and that zones on servers of their own cost each other nothing is phase 4's to
+  show (plans/mmo-scale-0-overview.md, *What this machine can and can't say*). The hub's is the one
+  every arrival comes into, and the first to fill; a second copy of a full zone is phase 5's.
+
 **Played on a zone server, 2026-11-22** (plan 3's phase 1: *Going in, and leaving*). The world bench plays
 a `GameInstance` in a process of its own, which this doesn't change: its rows below hold for a zone
 server. What a zone server changes is the way in and the connections, measured with real clients
@@ -511,9 +586,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   2026-11-21, with how it is measured and a log of what the game holds as they land
   (`plans/mmo-scale-0-overview.md`): the owner has said hard borders are fine, so regions are to be
   zones with walls and gates between (plans/mmo-scale-3-regions.md: the zone maps, the crossing, a
-  fleet of zone servers, copies of a full zone). Until then a zone server hosts one zone, a server
-  of no room for zones is never sent one, an empty zone closes at once (the owner's default once
-  there are zones is five minutes), and a zone server draining plays its matches out but not its zone.
+  fleet of zone servers, copies of a full zone). The zones' maps are made and checked, with their
+  gates, and what each seats is measured (since 2026-11-22: *Cut into zones*, *A zone's seats*); the
+  crossing from one to the next isn't built, so they aren't played. Until then a zone server hosts one
+  zone, the whole Realm, a server of no room for zones is never sent one, an empty zone closes at once
+  (the owner's default once there are zones is five minutes), and a zone server draining plays its
+  matches out but not its zone.
 - **A crowd past what one screen should be told**: nothing yet caps how many are in sight, so a
   thousand in the hub is a thousand told of each other.
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`
@@ -530,8 +608,13 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 going in by a ticket, each told only what is near them), `GameClientMmoTest` and `GameClientResetTest`
 (the client's side: a zone server inside the one logged in to reached as that one is, the world's
 server lost and gone into again, the chat saying why, refused or lost again as soon and out),
-`WorldMapsTest` (the world against the maps' rules, its regions and hub), `WorldLoaderTest` (regions
-read, and which one a cell is in), `MapEditorTest` (the editor keeps them), `RealNetworkTest` (two
+`WorldMapsTest` (the world against the maps' rules, its regions and hub; each of its zones against
+the same, cut cell for cell from it, one region each and the hub only in the Citadel's, and against
+its own rules, `ZoneBorders`: every pad open ground against the map's edge, an arrival clear of the
+pads, nothing walked or shot out of the map but through a pad, every gate's pair leading back, each
+rule broken by hand on a copy of the Citadel's zone too), `WorldLoaderTest` (regions read, and which
+one a cell is in; a zone's gates, and which pad a cell is on), `MapEditorTest` (the editor keeps both,
+the zones among the maps it saves and reads back), `RealNetworkTest` (two
 players in it over real sockets, on the zone server inside a server started alone, on its own clocks:
 in each other's sight and told who the other is, one put down a region away and neither told of the
 other, back and in sight again, the last to leave closing it), `ZoneServerTest` (e2e: a central server

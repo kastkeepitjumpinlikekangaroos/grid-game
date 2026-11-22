@@ -470,6 +470,25 @@ object Tile {
     val color = 0xFF3E6E68 // Dark evergreen
   }
 
+  /** The way through a gatehouse between two zones of the MMO's world, which is a gate's pad
+    * (Gate; design/mmo.md, *The world*): dark slabs set with runes in lines of light, which the game
+    * lights besides, so a door through a border reads as one on any ground. Built in pieces, as
+    * flagstones are (GroundEdges takes no part). */
+  case object GateFloor extends Tile {
+    val id = 56
+    val name = "gate_floor"
+    val walkable = true
+    val color = 0xFF403A7E // Rune-set slate
+  }
+
+  /** A gatehouse's tower, either side of the way through: pale dressed stone, a banner down each face. */
+  case object Gatehouse extends Tile {
+    val id = 57
+    val name = "gatehouse"
+    val walkable = false
+    val color = 0xFFC6CEE2 // Pale dressed stone
+  }
+
   // The desert maps (the Tomb, the Oasis, the Dunes)
 
   case object Dune extends Tile {
@@ -520,7 +539,7 @@ object Tile {
     Obsidian, Cliff, Ash, Thorns, Basalt, Gravel,
     Bush, Rock, Mushroom, Palm, Pine, Snowman, Planks, IceBlock,
     Cinder, CharredTree, MagmaRock, DeadGrass, Tombstone, DeadTree, Crypt, Lantern,
-    Dune, Cactus, Obelisk, Mesa, Bones, Cypress
+    Dune, Cactus, Obelisk, Mesa, Bones, Cypress, GateFloor, Gatehouse
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

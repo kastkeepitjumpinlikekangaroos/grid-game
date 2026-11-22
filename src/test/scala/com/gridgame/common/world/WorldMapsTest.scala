@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Position, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Gate, Position, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -99,6 +99,133 @@ class WorldMapsTest {
 
   @Test def theMmoWorldIsNoMapALobbyCanPick(): Unit =
     assertFalse((0 until WorldRegistry.size).map(WorldRegistry.getFilename).contains(WorldRegistry.MmoWorld))
+
+  // ── The MMO's world cut into zones (design/mmo.md, *The world*): each the block of the grid a region
+  // stands in, a map of its own, held to every map's rules and to its gates' and borders' ──
+
+  private lazy val zones: Map[String, WorldData] =
+    WorldRegistry.MmoZones.map(z => z -> WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(z))).toMap
+
+  @Test def theZonesAreTheNineRegionsEachAMapOfItsOwn(): Unit = {
+    val files = new java.io.File("worlds/realm").list().filter(_.endsWith(".json")).map(_.stripSuffix(".json")).toSet
+    assertEquals("every zone listed has a map, and every map there is a zone", WorldRegistry.MmoZones.toSet, files)
+    assertEquals(realm.regions.map(_.name).toSet, zones.values.map(_.name).toSet)
+    for ((z, w) <- zones) {
+      assertTrue(s"$z fits the grid positions can address", w.width <= Constants.GRID_SIZE && w.height <= Constants.GRID_SIZE)
+      assertTrue(s"$z is a block of the world, 300-330 cells a side", Seq(w.width, w.height).forall(n => n >= 300 && n <= 330))
+      assertEquals(s"$z: one region, its own", Seq(w.name), w.regions.map(_.name))
+      val r = w.regions.head
+      val inTheWorld = realm.regions.find(_.name == r.name).get
+      assertEquals(s"$z's region is the world's", (inTheWorld.background, inTheWorld.radius, inTheWorld.hub), (r.background, r.radius, r.hub))
+      assertEquals(s"$z: its sky is its region's", r.background, w.background)
+      assertTrue(s"$z has spawn points", w.spawnPoints.size >= 8)
+      for (p <- w.spawnPoints) {
+        assertTrue(s"$z $p", w.isWalkable(p))
+        assertEquals(s"$z $p is in its region", r, w.regionAt(p.getX, p.getY))
+      }
+    }
+    assertEquals("everyone arrives in the Citadel's", Seq(WorldRegistry.MmoHubZone), zones.collect { case (z, w) if w.hub != null => z }.toSeq)
+  }
+
+  @Test def eachZoneIsCutFromTheWorldCellForCell(): Unit = {
+    // The world played until crossing lands is the_realm.json; its zones are cut from it on the lines
+    // between its blocks, so the two can't part: made by one run of scripts/generate_realm.py
+    for ((z, w) <- zones) {
+      val r = w.regions.head
+      val inTheWorld = realm.regions.find(_.name == r.name).get
+      val (ox, oy) = (inTheWorld.x - r.x, inTheWorld.y - r.y)
+      for (y <- 0 until w.height; x <- 0 until w.width)
+        if (w.getTile(x, y) ne realm.getTile(ox + x, oy + y)) fail(s"$z ($x,$y) is ${w.getTile(x, y).name}, the world's ${realm.getTile(ox + x, oy + y).name}")
+      assertEquals(s"$z: the world's spawn points in its block, and no others",
+        realm.spawnPoints.map(p => (p.getX - ox, p.getY - oy)).filter { case (x, y) => x >= 0 && y >= 0 && x < w.width && y < w.height }.toSet,
+        w.spawnPoints.map(p => (p.getX, p.getY)).toSet)
+    }
+  }
+
+  @Test def everyZoneHasRoomToWalkAndToFightAndAllOfItIsOneRegion(): Unit = {
+    for ((z, w) <- zones) {
+      assertEquals(s"$z: ${MapRoom.problems(w).mkString("; ")}", Nil, MapRoom.problems(w))
+      assertOneRegion(z, w)
+    }
+  }
+
+  @Test def everyGateIsOnOpenGroundWithItsPairInTheZoneItNames(): Unit = {
+    for ((z, w) <- zones) {
+      val problems = ZoneBorders.gateProblems(w) ++ ZoneBorders.pairProblems(z, w, zones)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+    }
+    // a road between every two regions side by side on the grid, and a gate at each end of it
+    assertEquals("twelve pairs", 24, zones.values.map(_.gates.size).sum)
+  }
+
+  @Test def theBorderIsUnbrokenButAtItsGates(): Unit = {
+    for ((z, w) <- zones) {
+      val problems = ZoneBorders.borderProblems(w)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+    }
+  }
+
+  // The zones' rules, each broken by hand on a copy of the Citadel's zone (its four gates, and a
+  // border of trees and hedges on every side)
+
+  private lazy val citadel = zones(WorldRegistry.MmoHubZone)
+
+  private def copyOf(w: WorldData, gates: Seq[Gate] = null)(change: Array[Array[Tile]] => Unit): WorldData = {
+    val tiles = w.tiles.map(_.clone())
+    change(tiles)
+    new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, if (gates == null) w.gates else gates)
+  }
+
+  /** A cell of the Citadel's ground a short way in from its east edge, away from its gate, and the
+    * cells from there to the edge. */
+  private def toTheEastEdge: Seq[(Int, Int)] = {
+    val w = citadel
+    val east = w.gate("east")
+    val y = (0 until w.height).find(y => Math.abs(y - east.padY) > 40 && w.isWalkable(w.width - 20, y)).get
+    (w.width - 20 until w.width).map(x => (x, y))
+  }
+
+  @Test def aWayWalkedThroughTheBorderIsFound(): Unit = {
+    val holed = copyOf(citadel)(t => toTheEastEdge.foreach { case (x, y) => t(y)(x) = Tile.Grass })
+    assertTrue(ZoneBorders.borderProblems(holed).mkString("; "), ZoneBorders.borderProblems(holed).exists(_.contains("walked")))
+  }
+
+  @Test def aShotThroughTheBorderIsFoundWhereNobodyWalks(): Unit = {
+    // water in the border: nobody walks it, and a shot flies over it to the edge
+    val watered = copyOf(citadel)(t => toTheEastEdge.foreach { case (x, y) => if (!t(y)(x).walkable) t(y)(x) = Tile.Water })
+    val problems = ZoneBorders.borderProblems(watered)
+    assertFalse(problems.mkString("; "), problems.exists(_.contains("walked")))
+    assertTrue(problems.mkString("; "), problems.exists(_.contains("shot")))
+    // and a corner between two blocks of the border is a way through for a shot
+    val (x0, y0) = toTheEastEdge.find { case (x, y) => !citadel.isWalkable(x, y) }.get
+    val stair = copyOf(citadel) { t =>
+      for ((x, y) <- toTheEastEdge if x >= x0) t(y)(x) = if ((x - x0) % 2 == 0) Tile.Water else Tile.Wall
+      for ((x, y) <- toTheEastEdge if x >= x0) t(y + 1)(x) = if ((x - x0) % 2 == 0) Tile.Wall else Tile.Water
+    }
+    assertTrue(ZoneBorders.borderProblems(stair).mkString("; "), ZoneBorders.borderProblems(stair).exists(_.contains("shot")))
+  }
+
+  @Test def aPadOffOpenGroundOrOffTheEdgeIsFound(): Unit = {
+    val east = citadel.gate("east")
+    def moved(g: Gate): WorldData = copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ())
+    assertTrue(ZoneBorders.gateProblems(moved(east.copy(padY = east.padY + 10))).exists(_.contains("open ground")))
+    assertTrue(ZoneBorders.gateProblems(moved(east.copy(padX = east.padX - 2))).exists(_.contains("edge")))
+    assertTrue(ZoneBorders.gateProblems(moved(east.copy(arriveX = east.padX + 1))).exists(_.contains("arrival")))
+    // and a pad that leaves the border closed off: walked onto from nowhere
+    val walled = copyOf(citadel)(t => for (y <- east.padY until east.padY + east.padHeight) t(y)(east.padX - 1) = Tile.Wall)
+    assertTrue(ZoneBorders.borderProblems(walled).mkString("; "), ZoneBorders.borderProblems(walled).exists(_.contains("walked onto")))
+  }
+
+  @Test def aGateThatLeadsNowhereOrNotBackIsFound(): Unit = {
+    val east = citadel.gate("east")
+    def leading(g: Gate): List[String] =
+      ZoneBorders.pairProblems(WorldRegistry.MmoHubZone, copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ()), zones)
+    assertTrue(leading(east.copy(to = "atlantis")).exists(_.contains("isn't a zone")))
+    assertTrue(leading(east.copy(toGate = "east")).exists(_.contains("no gate")))
+    assertTrue(leading(east.copy(to = "dunes", toGate = "north")).exists(_.contains("not back")))
+    assertTrue(leading(east.copy(padY = east.padY + 2)).exists(_.contains("across the line")))
+    assertEquals(Nil, leading(east))
+  }
 
   @Test def bothTeamsHaveSpawnPointsInTheirOwnHalf(): Unit = {
     // A Teams match spawns each team in its own half of the map (TeamDivider)
@@ -251,6 +378,9 @@ object MapRoom {
     out.result()
   }
 
+  /** The roomy ground: what a player keeping a 3x3 of open ground round them reaches. */
+  def roomy(w: WorldData): Array[Array[Boolean]] = reach(Array.tabulate(w.height, w.width)((y, x) => w.isTileWalkable(x, y)), Room)
+
   /** What can be reached keeping n cells of open ground round oneself: every cell of the n x n
     * blocks of the biggest joined-up piece of the cells that have one. */
   private def reach(walk: Array[Array[Boolean]], n: Int): Array[Array[Boolean]] = {
@@ -291,6 +421,128 @@ object MapRoom {
         }
       }
       out += piece.toSeq
+    }
+    out.result()
+  }
+}
+
+/**
+ * A zone of the MMO's world (worlds/realm/: scripts/generate_realm.py, whose map_audit.gate_problems
+ * and pair_problems these are, measured here on the maps the game loads): its gates, and the border
+ * round it.
+ *
+ *  - gates: every pad is open ground lying against one edge of the map; an arrival through it stands
+ *    on open ground with a cell of it all round, clear of every pad, on the roomy ground, a few cells
+ *    in from its pad
+ *  - walked: a walk from the zone's ground leaves the map only by a pad, and gets onto every pad
+ *  - shot: nothing flies from the zone's ground to an edge it shares with a neighbour (one a pad lies
+ *    against) but through a pad: no line of cells a shot flies over (open ground, water, lava) joins
+ *    them, even corner to corner. The sea at the world's edge is flown over, as it always was
+ *  - paired: the gate it leads to leads back to it, its pad across the line from this one's
+ */
+object ZoneBorders {
+  private val Facing = Map("east" -> "west", "west" -> "east", "north" -> "south", "south" -> "north")
+
+  /** The edge of the map a gate's pad lies against, if it lies against exactly one. */
+  def sideOf(g: Gate, w: WorldData): Option[String] = {
+    val sides = Seq("west" -> (g.padX == 0), "east" -> (g.padX + g.padWidth == w.width),
+      "north" -> (g.padY == 0), "south" -> (g.padY + g.padHeight == w.height)).collect { case (s, true) => s }
+    if (sides.size == 1) Some(sides.head) else None
+  }
+
+  private def padCells(g: Gate): Seq[(Int, Int)] =
+    for (y <- g.padY until g.padY + g.padHeight; x <- g.padX until g.padX + g.padWidth) yield (x, y)
+
+  private def onMap(w: WorldData, x: Int, y: Int): Boolean = x >= 0 && y >= 0 && x < w.width && y < w.height
+
+  def gateProblems(w: WorldData): List[String] = {
+    val out = List.newBuilder[String]
+    val roomy = MapRoom.roomy(w)
+    if (w.gates.map(_.name).distinct.size != w.gates.size) out += "two gates of one name"
+    for (g <- w.gates) {
+      if (g.padWidth < 1 || g.padHeight < 1 || padCells(g).exists { case (x, y) => !onMap(w, x, y) || !w.isTileWalkable(x, y) })
+        out += s"gate ${g.name}: its pad isn't all open ground on the map"
+      else if (sideOf(g, w).isEmpty) out += s"gate ${g.name}: its pad doesn't lie against one edge of the map"
+      val round = for (dy <- -1 to 1; dx <- -1 to 1) yield (g.arriveX + dx, g.arriveY + dy)
+      if (round.exists { case (x, y) => !w.isTileWalkable(x, y) || w.gateAt(x, y) != null })
+        out += s"gate ${g.name}: an arrival at (${g.arriveX},${g.arriveY}) has no open ground clear of the pads all round it"
+      else if (!roomy(g.arriveY)(g.arriveX))
+        out += s"gate ${g.name}: an arrival at (${g.arriveX},${g.arriveY}) stands off the roomy ground"
+      else {
+        val off = Math.max(Math.max(g.padX - g.arriveX, g.arriveX - (g.padX + g.padWidth - 1)),
+          Math.max(g.padY - g.arriveY, g.arriveY - (g.padY + g.padHeight - 1)))
+        if (off > 8) out += s"gate ${g.name}: an arrival at (${g.arriveX},${g.arriveY}) stands $off cells from its pad, more than a few"
+      }
+    }
+    out.result()
+  }
+
+  def borderProblems(w: WorldData): List[String] = {
+    if (w.gates.isEmpty) return Nil
+    val out = List.newBuilder[String]
+    def onPad(x: Int, y: Int): Boolean = w.gateAt(x, y) != null
+    val from = w.spawnPoints.find(p => w.isTileWalkable(p.getX, p.getY) && !onPad(p.getX, p.getY))
+    if (from.isEmpty) return List("no spawn point on open ground to walk from")
+    val start = from.get
+    // Walked: from the zone's ground, past no pad
+    val walked = Array.ofDim[Boolean](w.height, w.width)
+    val queue = mutable.Queue((start.getX, start.getY))
+    walked(start.getY)(start.getX) = true
+    while (queue.nonEmpty) {
+      val (x, y) = queue.dequeue()
+      for ((nx, ny) <- Seq((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+           if onMap(w, nx, ny) && !walked(ny)(nx) && w.isTileWalkable(nx, ny) && !onPad(nx, ny)) {
+        walked(ny)(nx) = true
+        queue.enqueue((nx, ny))
+      }
+    }
+    def onEdge(x: Int, y: Int): Boolean = x == 0 || y == 0 || x == w.width - 1 || y == w.height - 1
+    val leaks = for (y <- 0 until w.height; x <- 0 until w.width if walked(y)(x) && onEdge(x, y)) yield (x, y)
+    if (leaks.nonEmpty) out += s"${leaks.size} cells of the map's edge are walked to past the pads, e.g. ${leaks.take(4).mkString(" ")}"
+    for (g <- w.gates if !padCells(g).exists { case (x, y) =>
+      Seq((1, 0), (-1, 0), (0, 1), (0, -1)).exists { case (dx, dy) => onMap(w, x + dx, y + dy) && walked(y + dy)(x + dx) } })
+      out += s"gate ${g.name}: its pad can't be walked onto from the zone's ground"
+    // Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad
+    val cut = w.gates.flatMap(sideOf(_, w)).toSet
+    def onCut(x: Int, y: Int): Boolean = (cut("west") && x == 0) || (cut("east") && x == w.width - 1) ||
+      (cut("north") && y == 0) || (cut("south") && y == w.height - 1)
+    val flown = walked.map(_.clone())
+    for (y <- 0 until w.height; x <- 0 until w.width if walked(y)(x)) queue.enqueue((x, y))
+    while (queue.nonEmpty) {
+      val (x, y) = queue.dequeue()
+      for (dy <- -1 to 1; dx <- -1 to 1) {
+        val (nx, ny) = (x + dx, y + dy)
+        if (onMap(w, nx, ny) && !flown(ny)(nx) && !w.stopsProjectile(nx, ny) && !onPad(nx, ny)) {
+          flown(ny)(nx) = true
+          queue.enqueue((nx, ny))
+        }
+      }
+    }
+    val shot = for (y <- 0 until w.height; x <- 0 until w.width if flown(y)(x) && onCut(x, y)) yield (x, y)
+    if (shot.nonEmpty)
+      out += s"${shot.size} cells of an edge the zone shares with a neighbour can be shot to past the pads, e.g. ${shot.take(4).mkString(" ")}"
+    out.result()
+  }
+
+  def pairProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
+    val out = List.newBuilder[String]
+    for (g <- w.gates) zones.get(g.to) match {
+      case None => out += s"gate ${g.name}: it leads to ${g.to}, which isn't a zone"
+      case Some(there) =>
+        val pair = there.gate(g.toGate)
+        if (pair == null) out += s"gate ${g.name}: ${g.to} has no gate ${g.toGate}"
+        else if (pair.to != zone || pair.toGate != g.name)
+          out += s"gate ${g.name}: ${g.to}'s gate ${g.toGate} leads to ${pair.to}'s ${pair.toGate}, not back"
+        else {
+          val mine = sideOf(g, w)
+          val across = mine match {
+            case Some("east") | Some("west") => (g.padY, g.padHeight) == ((pair.padY, pair.padHeight))
+            case Some(_) => (g.padX, g.padWidth) == ((pair.padX, pair.padWidth))
+            case None => false
+          }
+          if (!across || sideOf(pair, there) != mine.map(Facing))
+            out += s"gate ${g.name}: its pad isn't across the line from ${g.to}'s gate ${g.toGate}"
+        }
     }
     out.result()
   }

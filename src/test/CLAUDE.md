@@ -21,11 +21,17 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
   MMO's world held to the same, with its nine regions, its hub, and spawn points in every region:
-  design/mmo.md). `ProjectileDefRegistryTest`
+  design/mmo.md; and so are its nine zones, `worlds/realm/`, each cut cell for cell from the world,
+  one region each, and held to their own rules besides: `ZoneBorders`, scripts/map_audit.py's
+  `gate_problems` and `pair_problems`, every pad open ground against the map's edge, an arrival on open
+  ground clear of the pads, nothing walked or shot out of the map but through a pad, every gate's pair
+  leading back to it; each rule also broken by hand on a copy of the Citadel's zone, a hole through its
+  border, water in it, a corner of it, a pad moved, a gate leading nowhere). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
   at a time (fill, rect, border, circle, line, points, grid, and their order), a world's regions
-  and which one a point is in, and every map in `worlds/` cell for cell. `SightTest` (common/model)
+  and which one a point is in, a zone's gates and which pad a cell is on, and every map in `worlds/`
+  (the MMO's world and zones among them) cell for cell. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of
   each other whatever way each walked, and the zoom a window is fitted with. `AbilityDescriptionTest` holds every number an ability's description
@@ -337,7 +343,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `MatchJournalTest` is what the server keeps of a match for one; `TestSession` takes a `server` of
   the test's own for them.
 - `mapeditor/` — `MapEditorTest`: what the editor saves is the map it has, read back by the game's
-  own `WorldLoader` (every map in worlds/, maps edited at random with every tool, a new map); undo
+  own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates,
+  maps edited at random with every tool, a new map); undo
   and redo walk its edits back and forth exactly, and keep the last fifty; a flood fill takes exactly
   its region, a rectangle and a brush their cells, a circle its round, and nothing is drawn off the map.
 - `e2e/` — the whole game at once: real clients against a real server (*End to end*, below). It
@@ -444,6 +451,8 @@ On it:
   what was dropped, and `--sinks-spin` has the players' sockets read by threads that never sleep. On
   Linux it notes sends the kernel refused (`SndbufErrors`) and receiving put off to `ksoftirqd`.
   `--csv=file` appends each stage as a row. `--all` tells everyone everything, as a match is told.
+  `--map=realm/<zone>.json` plays a zone of the world instead (design/mmo.md, *A zone's seats*): its
+  `world` is its region's spawn points, and its `hub` and `density:<v>` are round its region.
   On Linux: `ops/kubernetes/worldbench.sh` (ops/kubernetes/CLAUDE.md).
 - `balance_sim` (`BalanceSim.scala`, a binary beside the server's suites, not a test) plays mixed
   free-for-alls of fourteen bots the same way, five minutes each in a few seconds, and writes who

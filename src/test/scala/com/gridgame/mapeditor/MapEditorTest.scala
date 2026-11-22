@@ -19,8 +19,9 @@ class MapEditorTest {
   private val rnd = new scala.util.Random(5)
   private val dir: Path = Files.createTempDirectory("gridgame-mapeditor")
 
+  // Every map in worlds/, the MMO's zones in worlds/realm/ among them
   private def maps: Seq[Path] =
-    Files.list(Paths.get("worlds")).iterator.asScala.filter(_.toString.endsWith(".json")).toSeq.sortBy(_.toString)
+    Files.walk(Paths.get("worlds")).iterator.asScala.filter(_.toString.endsWith(".json")).toSeq.sortBy(_.toString)
 
   private def ids(w: WorldData): Seq[Seq[Int]] = w.tiles.toSeq.map(_.toSeq.map(_.id))
 
@@ -30,14 +31,17 @@ class MapEditorTest {
     assertEquals(s"$what: its background", a.background, b.background)
     assertEquals(s"$what: its spawns", a.spawnPoints.map(p => (p.getX, p.getY)), b.spawnPoints.map(p => (p.getX, p.getY)))
     assertEquals(s"$what: its regions (the MMO's world has them)", a.regions, b.regions)
+    assertEquals(s"$what: its gates (the MMO's zones have them)", a.gates, b.gates)
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }
 
-  /** The map as the editor has it: its tiles, and the spawns it keeps apart from them (the spawn tool's). */
+  /** The map as the editor has it: its tiles, the spawns it keeps apart from them (the spawn tool's),
+    * and a zone's regions and gates, which it doesn't edit and keeps. */
   private def asEdited(state: EditorState): WorldData =
     new WorldData(state.world.name, state.mapWidth, state.mapHeight, state.world.tiles,
-      state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background)
+      state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background,
+      state.world.regions, state.world.gates)
 
   /** Saved by the editor, and read back by the game. */
   private def saveAndLoad(state: EditorState): WorldData = {
@@ -56,6 +60,7 @@ class MapEditorTest {
 
   @Test def everyMapTheEditorSavesLoadsBackAsItWas(): Unit = {
     assertTrue("the maps are here", maps.nonEmpty)
+    assertTrue("the MMO's zones among them, gates and all", maps.exists(p => WorldLoader.load(p.toString).gates.nonEmpty))
     for (path <- maps) assertSameMap(path.getFileName.toString, WorldLoader.load(path.toString), saveAndLoad(opened(path)))
   }
 

@@ -437,6 +437,13 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             lightSystem.addLight(sx, sy - 14f, 80f, 1f, 0.78f, 0.42f, 0.42f * flicker)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
+          } else if (cellTile eq Tile.GateFloor) {
+            // The way through a gatehouse between two zones of the MMO's world, lit by its runes: a
+            // light to every third cell each way, wide enough to run together, breathing slowly
+            if (wx % 3 == 0 && wy % 3 == 0) {
+              val breath = (0.82 + 0.18 * Math.sin(animationTick * 0.035)).toFloat
+              lightSystem.addLight(sx, sy, 96f, 0.5f, 0.86f, 1f, 0.3f * breath)
+            }
           }
         }
         wx += 1

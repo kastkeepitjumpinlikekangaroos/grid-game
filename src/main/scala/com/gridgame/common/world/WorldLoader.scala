@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Gate, Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -92,7 +92,22 @@ object WorldLoader {
       spawnPoints += new Position(width / 2, height / 2)
     }
 
-    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root))
+    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root))
+  }
+
+  /** A zone's gates, if it is a zone of the MMO's world: each a name, the zone and gate it leads to,
+    * its pad (a rectangle) and where an arrival through it stands. */
+  private def parseGates(root: JsonObject): Seq[Gate] = {
+    if (!root.has("gates")) return Nil
+    val arr = root.getAsJsonArray("gates")
+    (0 until arr.size()).map { i =>
+      val g = arr.get(i).getAsJsonObject
+      val pad = g.getAsJsonObject("pad")
+      val arrive = g.getAsJsonObject("arrive")
+      Gate(g.get("name").getAsString, g.get("to").getAsString, g.get("toGate").getAsString,
+        pad.get("x").getAsInt, pad.get("y").getAsInt, pad.get("width").getAsInt, pad.get("height").getAsInt,
+        arrive.get("x").getAsInt, arrive.get("y").getAsInt)
+    }
   }
 
   /** A world's regions, if it is made of several (the MMO's): each a disc with a name and a background,
