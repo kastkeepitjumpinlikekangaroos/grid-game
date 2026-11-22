@@ -68,6 +68,13 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
     if (all.length == 0) null else all(socketOf(playerId, all.length)).ch
   }
 
+  /** The `i`th socket (of `udpSockets`), or null with none: a world's listeners' half for that
+    * socket's players plays on its thread (game/Nearby). */
+  private[server] def udpChannelAt(i: Int): Channel = {
+    val all = sockets
+    if (all.length == 0) null else all(Math.floorMod(i, all.length)).ch
+  }
+
   /** How many datagrams were dropped, not sent, with a socket's backlog full: a server saying more
     * than its UDP threads can send. */
   def datagramsDropped: Long = dropped.get()
@@ -179,6 +186,13 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   private def drop(n: Int): Unit = {
     dropped.addAndGet((n + PacketBatch.MaxPackets - 1) / PacketBatch.MaxPackets)
     Metrics.packetsDropped.add(n.toLong, Attrs.ReasonUdpBacklog)
+  }
+
+  /** `datagrams` dropped before they were made: a tick a world's listeners' half played behind, its
+    * datagrams never kept (game/Listeners), counted as the backlog's drops are. */
+  def countDropped(datagrams: Int): Unit = if (datagrams > 0) {
+    dropped.addAndGet(datagrams.toLong)
+    Metrics.packetsDropped.add(datagrams.toLong, Attrs.ReasonUdpBacklog)
   }
 
   /** A datagram's packets counted, a run of one type at a time: a datagram is mostly two types, and a
@@ -333,6 +347,13 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
     val all = sockets
     var i = 0
     while (i < all.length) { all(i).flushWritten(); i += 1 }
+  }
+
+  /** The same for the `i`th socket alone: a world's listeners' half, which sends only to its own
+    * socket's players. On that socket's thread, what was noted is signed and written here and now. */
+  def flushUdp(i: Int): Unit = {
+    val all = sockets
+    if (i >= 0 && i < all.length) all(i).flushWritten()
   }
 
   /** The player's TCP channel, if it is open. */

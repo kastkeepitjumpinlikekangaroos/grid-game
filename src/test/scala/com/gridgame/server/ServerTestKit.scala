@@ -34,6 +34,57 @@ object ServerTestKit {
     * as a server with several UDP threads has; server/BUILD.bazel's `*_4_sockets` targets). */
   val udpSockets: Int = Integer.getInteger("gridgame.test.udpSockets", 1).intValue
 
+  /** Whether a TestMatch's UDP sockets are on threads of their own (`-Dgridgame.test.halvesOnThreads=true`):
+    * a world told by range then hands each tick out off the tick's thread, its listeners' halves
+    * played as on a server (game/Listeners: on the hand-out threads, or the sockets' own loops), and
+    * the match waits for them, and for what they wrote to arrive, before anything it was sent is read
+    * (server/BUILD.bazel's `nearby_test_3_halves`). Otherwise they are EmbeddedChannels, which run
+    * everything on their caller: the halves are played inside the tick. */
+  val halvesOnThreads: Boolean = java.lang.Boolean.getBoolean("gridgame.test.halvesOnThreads")
+
+  /**
+   * UDP sockets on threads of their own, for the server's Outbox: each a LocalChannel on an event loop
+   * of its own, which signs and writes its players' datagrams as a server's socket does, and whose far
+   * end keeps every datagram written to it. `settle` waits until everything written so far has arrived.
+   */
+  final class ThreadedUdp(count: Int) {
+    private val arrived = new java.util.concurrent.ConcurrentLinkedQueue[DatagramPacket]()
+    val channels: Seq[io.netty.channel.Channel] = (0 until count).map { i =>
+      val address = new io.netty.channel.local.LocalAddress(s"test-udp-${ThreadedUdp.named.incrementAndGet()}")
+      new io.netty.bootstrap.ServerBootstrap().group(ThreadedUdp.farEnd)
+        .channel(classOf[io.netty.channel.local.LocalServerChannel])
+        .childHandler(new io.netty.channel.ChannelInboundHandlerAdapter {
+          override def channelRead(ctx: io.netty.channel.ChannelHandlerContext, msg: AnyRef): Unit = msg match {
+            case d: DatagramPacket => arrived.add(d)
+            case other => io.netty.util.ReferenceCountUtil.release(other)
+          }
+        }).bind(address).sync()
+      new io.netty.bootstrap.Bootstrap().group(ThreadedUdp.loops(i % ThreadedUdp.loops.length))
+        .channel(classOf[io.netty.channel.local.LocalChannel])
+        .handler(new io.netty.channel.ChannelInboundHandlerAdapter).connect(address).sync().channel()
+    }
+
+    /** Everything written to the sockets so far has arrived at their far ends. */
+    def settle(): Unit = {
+      channels.foreach(ch => ch.eventLoop().submit(new Runnable { def run(): Unit = () }).sync())
+      ThreadedUdp.farEnd.submit(new Runnable { def run(): Unit = () }).sync()
+    }
+
+    /** Each datagram that has arrived since the last call, in the order it did. */
+    def drain(fn: DatagramPacket => Unit): Unit = {
+      var d = arrived.poll()
+      while (d != null) { fn(d); d = arrived.poll() }
+    }
+  }
+
+  object ThreadedUdp {
+    private val named = new AtomicInteger()
+    // Shared by every match of the JVM (a thread each, made once): daemons, so a test never waits on them
+    lazy val loops: Array[io.netty.channel.EventLoop] =
+      Array.tabulate(4)(i => new io.netty.channel.DefaultEventLoop(new io.netty.util.concurrent.DefaultThreadFactory(s"test-udp-${i + 1}", true)))
+    lazy val farEnd = new io.netty.channel.DefaultEventLoopGroup(1, new io.netty.util.concurrent.DefaultThreadFactory("test-udp-far", true))
+  }
+
   /** Run `body` with what it prints to System.out thrown away: the server says something about
     * nearly everything it is sent, which a test sending it thousands of things doesn't want. */
   def quietly[T](body: => T): T = {
@@ -160,9 +211,11 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
   import ServerTestKit._
 
   val server: GameServer = ServerTestKit.server
-  // The server's UDP sockets: each player's datagrams leave by one of them, always the same one
-  private val udp = Seq.fill(ServerTestKit.udpSockets)(new EmbeddedChannel())
-  server.outbox.attachUdpChannels(udp)
+  // The server's UDP sockets: each player's datagrams leave by one of them, always the same one; on
+  // threads of their own if the JVM says so (ServerTestKit.halvesOnThreads), else run on their caller
+  private val threaded = if (ServerTestKit.halvesOnThreads) new ServerTestKit.ThreadedUdp(ServerTestKit.udpSockets) else null
+  private val udp: Seq[EmbeddedChannel] = if (threaded != null) Nil else Seq.fill(ServerTestKit.udpSockets)(new EmbeddedChannel())
+  server.outbox.attachUdpChannels(if (threaded != null) threaded.channels else udp)
 
   val instance: GameInstance = {
     val gi = new GameInstance(freshGameId(), "", minutes, server)
@@ -192,7 +245,8 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     p.setTeamId(team)
     if (team != 0) instance.teamAssignments.put(p.getId, team)
     if (connected) {
-      val ch = new EmbeddedChannel()
+      // (Written to from a socket's thread as well as this one when the halves are on threads)
+      val ch = if (threaded != null) new PeerChannel() else new EmbeddedChannel()
       p.setTcpChannel(ch)
       tcp(p.getId) = ch
       val addr = new InetSocketAddress("127.0.0.1", freshPort())
@@ -206,6 +260,7 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
 
   /** What the player was sent over TCP since the last call. */
   def tcpSent(p: Player): Seq[Packet] = {
+    settle()
     val ch = tcp(p.getId)
     ch.runPendingTasks()
     Iterator.continually(ch.readOutbound[ByteBuf]()).takeWhile(_ != null).map(decode).toSeq
@@ -232,14 +287,26 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     out
   }
 
-  private def drainUdp(): Unit = udp.foreach { ch =>
-    ch.runPendingTasks()
-    Iterator.continually(ch.readOutbound[DatagramPacket]()).takeWhile(_ != null).foreach { d =>
-      udpInbox.get(d.recipient()) match {
-        case Some(inbox) => inbox += decodeDatagram(d.content())
-        case None => d.release()
-      }
+  private def drainUdp(): Unit = {
+    settle()
+    if (threaded != null) threaded.drain(arrived)
+    else udp.foreach { ch =>
+      ch.runPendingTasks()
+      Iterator.continually(ch.readOutbound[DatagramPacket]()).takeWhile(_ != null).foreach(arrived)
     }
+  }
+
+  private def arrived(d: DatagramPacket): Unit = udpInbox.get(d.recipient()) match {
+    case Some(inbox) => inbox += decodeDatagram(d.content())
+    case None => d.release()
+  }
+
+  /** With the sockets on threads of their own: every tick the world handed out played by its halves,
+    * and everything they wrote arrived. (On EmbeddedChannels it all happened in the tick.) */
+  private def settle(): Unit = if (threaded != null) {
+    val near = instance.nearby
+    if (near != null && !near.awaitHandedOut()) throw new AssertionError("the listeners' halves never caught up")
+    threaded.settle()
   }
 
   /** Forget everything sent so far, and everything waiting to be. */
@@ -264,7 +331,7 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
   def projectileEvents(packets: Seq[Packet], action: Byte): Seq[ProjectilePacket] =
     packets.collect { case pp: ProjectilePacket if pp.getAction == action => pp }
 
-  def tick(n: Int = 1): Unit = for (_ <- 0 until n) instance.tickProjectiles()
+  def tick(n: Int = 1): Unit = for (_ <- 0 until n) { instance.tickProjectiles(); settle() }
 
   /** Let `ms` pass before what comes next: a wait on the system's clock, and on a clock of the
     * test's own (SimMatch) that much of the match played. */

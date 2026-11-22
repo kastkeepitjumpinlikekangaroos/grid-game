@@ -3,7 +3,7 @@ package com.gridgame.server
 import com.gridgame.common.{BuildInfo, Constants, GameClock, WorldRegistry}
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
-import com.gridgame.server.game.{GameInstance, MatchHost, TickStats}
+import com.gridgame.server.game.{GameInstance, MatchHost, Nearby, TickStats}
 import com.gridgame.server.lobby.MatchLauncher
 import com.gridgame.server.net.{Outbox, PacketRouter, RateLimiter, ReplayGuard, ServerNetwork, Sessions, UdpHandler}
 import io.netty.bootstrap.{Bootstrap, ServerBootstrap}
@@ -61,6 +61,10 @@ import scala.collection.mutable
  *                        as the server does, or (`caller`) on the tick's, as it did before
  *  - `--transport=`      the UDP sockets' transport: `epoll` (Linux's own) or `nio`; by default what
  *                        the server takes there (epoll on Linux, NIO elsewhere)
+ *  - `--hand-out=`       where the world's listeners' halves play each tick's tape (game/Nearby.HandOut):
+ *                        `sockets` (a half a UDP socket, on its thread: the server's), `tick` (one, on
+ *                        the tick's thread, as before the pass was cut in two), or `beside` (a half a
+ *                        socket, each on a thread of its own, `hand-out-N`, judged like a UDP thread)
  *  - `--backlog-stacks`  whenever a socket's backlog is past three quarters of where it drops, what
  *                        its thread is doing (its state and top frames, looked at every 10ms: each
  *                        look stops the thread a moment), tallied a stage
@@ -84,7 +88,8 @@ import scala.collection.mutable
 object WorldBench {
   /** Every flag it takes: anything else is refused, so a flag mistyped isn't a run wasted. */
   private val Known = Set("players", "spread", "seconds", "warm", "all", "still", "peace", "map", "seed",
-    "find", "step", "max", "inbound", "csv", "where", "label", "udp-threads", "sign", "backlog-stacks", "sinks-spin", "transport")
+    "find", "step", "max", "inbound", "csv", "where", "label", "udp-threads", "sign", "backlog-stacks", "sinks-spin", "transport",
+    "hand-out")
 
   // ── "Holds" (plans/mmo-scale-0-overview.md, *The yardstick*) ─────────────────
   /** Datagrams dropped, of those the server meant to send (and of the players' it was sent). */
@@ -138,6 +143,10 @@ object WorldBench {
       case "nio" => false
       case other => fail(s"--transport=$other: epoll or nio")
     }
+    val handOut = {
+      val asked = flag("hand-out", Nearby.HandOut.wanted().name)
+      Nearby.HandOut.named(asked).getOrElse(fail(s"--hand-out=$asked: ${Nearby.HandOut.all.map(_.name).mkString(", ")}"))
+    }
     val csv = flags.get("csv").filter(_.nonEmpty).map(new Csv(_))
     val where = flag("where", defaultWhere)
     val label = flag("label", "")
@@ -182,7 +191,10 @@ object WorldBench {
     }
     val gi = new GameInstance(1.toShort, MatchLauncher.resolveWorldPath("worlds/" + map), 0, host)
     gi.persistent = true
-    if (!everyone) gi.tellOnlyWhoIsNear()
+    if (!everyone) {
+      gi.tellOnlyWhoIsNear()
+      gi.nearby.handOutOn = handOut
+    }
     gi.loadWorld()
     val world = gi.world
     require(world.spawnPoints.nonEmpty, s"$map has no spawn points")
@@ -439,6 +451,11 @@ object WorldBench {
       s"${spread.scenario} (--spread=${spread.arg}), ${(still * 100).toInt}% standing still${if (peace) ", nobody firing" else ""}, " +
       s"the players' packets ${if (udpIn) "by datagram through the server's UdpHandler" else "handed to the match directly"}; " +
       s"UDP: ${ServerNetwork.describe(udp)}, datagrams signed on ${if (sign == "socket") "each socket's thread" else "the tick's"}; " +
+      (if (everyone) "" else s"handed out ${handOut match {
+        case Nearby.HandOut.Sockets => "on the sockets' threads, a listeners' half each"
+        case Nearby.HandOut.Tick => "on the tick's thread"
+        case Nearby.HandOut.Beside => "on threads of their own beside the sockets', a half each"
+      }} (--hand-out=${handOut.name}); ") +
       s"$where; build ${BuildInfo.describe}")
     println(s"  this machine's timers with nothing to do: ${idle.describe}")
     println(s"  held: under ${MaxDropped * 100}% of datagrams dropped, the tick under ${MaxTickMs.toInt}ms on average and " +
@@ -449,11 +466,12 @@ object WorldBench {
       f"${"upd/s"}%6s ${"refused"}%7s ${"in/s"}%6s ${"in lost"}%7s ${"process"}%7s ${"gc %"}%5s ${"heap MB"}%7s " +
       f"${"tcp/s"}%6s ${"dropped"}%7s  verdict")
 
-    val ServerGroups = Set("tick", "udp", "tcp", "clocks")
+    val ServerGroups = Set("tick", "udp", "tcp", "clocks", "handout")
     def groupOf(name: String): String =
       if (name.startsWith("match-1-tickProjectiles")) "tick"
       else if (name.startsWith("match-1-")) "clocks"
       else if (name.startsWith("udp-loop")) "udp"
+      else if (name.startsWith("hand-out")) "handout"
       else if (name.startsWith("tcp-loop")) "tcp"
       else if (name == "bench-players") "players"
       else if (name.startsWith("bench-udp-sink")) "sink"
@@ -462,6 +480,7 @@ object WorldBench {
       if (name.startsWith("match-1-tickProjectiles")) "the tick's thread"
       else if (name.startsWith("udp-loop")) (if (udpLoops > 1) s"UDP thread ${name.stripPrefix("udp-loop-")}" else "the UDP thread")
       else if (name.startsWith("tcp-loop")) s"TCP loop ${name.stripPrefix("tcp-loop-")}"
+      else if (name.startsWith("hand-out")) s"hand-out thread ${name.stripPrefix("hand-out-")}"
       else if (name.startsWith("match-1-")) s"the ${name.stripPrefix("match-1-")} clock"
       else name
 
@@ -473,6 +492,8 @@ object WorldBench {
       val near = gi.nearby
       val (said0, told0) = if (near != null) (near.saidCount, near.toldCount) else (0L, 0L)
       val tcp0 = if (near != null) near.toldByTcp else 0L
+      val skim0 = if (near != null) near.ticksSkimmed else 0L
+      val (tape0, every0, one0) = if (near != null) (near.tapeEntries, near.tapeToEvery, near.tapeToOne) else (0L, 0L, 0L)
       val byType0 = if (near != null) Array.tabulate(32)(near.tcpByType.get) else new Array[Long](32)
       val dropped0 = out.datagramsDropped
       val (d0, b0, tb0) = (sockets.datagrams.sum, sockets.bytes.sum, tcpBytes.get())
@@ -539,6 +560,7 @@ object WorldBench {
       if (sb0 >= 0 && sb1 > sb0) notes += f"the kernel refused ${(sb1 - sb0) / secs}%.0f sends a second (a send buffer full: SndbufErrors)" +
         (if (sq0 >= 0) f"; receiving put off ${(sq1 - sq0) / secs}%.0f times a second (softnet time_squeeze)" else "")
       if (errors.sum > 0) notes += s"${errors.sum} packets threw"
+      val skimmed = if (near != null) near.ticksSkimmed - skim0 else 0L
       val verdict = if (why.isEmpty) "held" else "full: " + why.mkString("; ")
 
       val heap = (Runtime.getRuntime.totalMemory - Runtime.getRuntime.freeMemory) / 1048576
@@ -555,6 +577,14 @@ object WorldBench {
       println(s"         ticks: ${window.describe}; the bench's idle timer beside them: ${timers.describe}")
       val udpCores = threads.filter(t => groupOf(t._1) == "udp").sortBy(t => t._1.stripPrefix("udp-loop-").toIntOption.getOrElse(0)).map(_._2)
       if (udpLoops > 1) println("         UDP threads: " + udpCores.zipWithIndex.map { case (c, i) => f"${i + 1} $c%.2f" }.mkString(", "))
+      val handOutCores = threads.filter(t => groupOf(t._1) == "handout").sortBy(t => t._1.stripPrefix("hand-out-").toIntOption.getOrElse(0)).map(_._2)
+      if (handOutCores.nonEmpty) println("         hand-out threads: " + handOutCores.zipWithIndex.map { case (c, i) => f"${i + 1} $c%.2f" }.mkString(", "))
+      if (skimmed > 0) println(s"         a listeners' half played $skimmed ticks behind, their datagrams dropped (more than ${gi.nearby.maxBehind} waiting on it)")
+      // What a relay would be sent of the world's tapes (plans/mmo-scale-2-relays.md), at most
+      val (tapeS, everyMb, oneMb) = if (near != null)
+        ((near.tapeEntries - tape0) / secs, (near.tapeToEvery - every0) * 8 / secs / 1e6, (near.tapeToOne - one0) * 8 / secs / 1e6)
+        else (0.0, 0.0, 0.0)
+      if (near != null) println(f"         the tapes: $tapeS%.0f entries a second; on a link, at most $everyMb%.1f Mbit/s to every relay and $oneMb%.1f to share among them")
       if (waited.notable) println(s"         backlog: ${waited.describe}")
       waited.stacks.foreach { case (what, n) => println(f"           $n%5d x $what") }
       notes.foreach(note => println(s"         bench: $note"))
@@ -571,7 +601,8 @@ object WorldBench {
         f"${dropShare * 100}%.3f", f"${(proc1 - proc0) / 1e9 / secs}%.2f", f"${gcShare * 100}%.1f", heap, f"$tcpS%.0f",
         if (kernelS < 0) "" else f"$kernelS%.0f", seconds, warm, notes.mkString("; "),
         udpCores.map(c => f"$c%.3f").mkString("/"), sign, f"${waited.mostMb}%.1f", f"${waited.unwritableShare * 100}%.1f",
-        if (epoll) "epoll" else "nio")))
+        if (epoll) "epoll" else "nio", if (everyone) "" else handOut.name, f"${most("handout")}%.3f", skimmed,
+        f"$tapeS%.0f", f"$everyMb%.1f", f"$oneMb%.1f")))
       Stage(n, heardBy, why.isEmpty, why.toSeq, server, mbit)
     }
 
@@ -936,7 +967,8 @@ object WorldBench {
       "tick_core", "udp_core_max", "udp_threads", "tcp_core_max", "clocks_core_max", "server_cores", "players_cores",
       "sink_core_max", "said_per_s", "dgrams_per_s", "mbit_s", "kbit_s_each", "updates_per_s", "refused_per_s",
       "in_per_s", "in_lost_pct", "dropped_pct", "process_cores", "gc_pct", "heap_mb", "tcp_per_s",
-      "kernel_drops_per_s", "seconds", "warm", "bench_notes", "udp_cores", "sign", "backlog_max_mb", "unwritable_pct", "transport")
+      "kernel_drops_per_s", "seconds", "warm", "bench_notes", "udp_cores", "sign", "backlog_max_mb", "unwritable_pct", "transport",
+      "hand_out", "handout_core_max", "ticks_skimmed", "tape_entries_per_s", "tape_mbit_to_every", "tape_mbit_to_share")
 
     def row(fields: Seq[Any]): Unit = {
       val file = new java.io.File(path)

@@ -68,7 +68,26 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   what found a step into someone's sight and out again within a tick leaving a ghost, a leaver who
   stepped as they left, a trap whose owner jumped away, and an introduction skipped for a watcher
   whose own cell had moved; a failure prints the seed and the last moves. To extend it, give the
-  run another thing to do and the model what a client makes of it.
+  run another thing to do and the model what a client makes of it. Its listeners' halves (game/
+  `Listeners`: the pass's handing out, one half for each UDP socket) are played inside the tick on
+  the EmbeddedChannels a `TestMatch` gives the Outbox, which run everything on their caller: one half
+  in `nearby_test`, four in `nearby_test_4_sockets`; and `nearby_test_3_halves` runs it all again
+  with three halves each on a thread of its own (`-Dgridgame.test.halvesOnThreads=true`: the match's
+  UDP sockets are `ServerTestKit.ThreadedUdp`, LocalChannels on event loops of their own whose far
+  ends keep what they are sent, the TCP channels `PeerChannel`s, and the match waits for its halves,
+  and for what they wrote to arrive, before anything is read or after a tick). `NearbyThreadsTest`
+  is what only those threads make possible, each case failing with its rule broken by hand: the same
+  world played twice from one seed, with an Outbox of its own so its packets are numbered alike, its
+  halves played in the tick and on threads held back for stretches while the world ticks on (a seed
+  with them on the sockets' loops, a seed beside them: `Nearby.HandOut`, `handOutExecutor`; players
+  arriving, leaving and back as someone new, the server telling a player things itself meanwhile),
+  and every player sent the same bytes by TCP, by datagram and by the server itself (a tape played
+  out of order, before the one before it, or written again before every half had played it, shows as
+  a difference); a half held past `Listeners.MaxBehind` dropping those ticks' datagrams, counted, and
+  nothing else (TCP whole, every datagram after it caught up as before: it kept its listeners' cells);
+  a world closed with ticks waiting on its halves sending none of them; and nothing written by the
+  tick's thread. Its world ticks far faster than every 30ms, so it lifts the mark where halves need
+  to run free (`Nearby.maxBehind`) and waits for those it doesn't hold where they mustn't fall behind.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every
@@ -406,7 +425,10 @@ On it:
   loop, as the server takes them; by default (`direct`) the bench's thread hands them to the match.
   `--udp-threads=n` binds the server's n sockets on the port, a thread each (each judged alone; a
   line and a CSV column give each one's CPU), `--sign=caller` has the tick sign its datagrams as it
-  once did, `--transport=nio|epoll` picks the sockets' transport. A line under a stage says how much
+  once did, `--transport=nio|epoll` picks the sockets' transport, and `--hand-out=` where the world's
+  listeners' halves play each tick (`sockets`, the server's; `tick`, one half on the tick's thread, as
+  before the pass was cut in two; `beside`, a half each on threads of their own, `hand-out-N`, judged
+  like the UDP threads), with a line under a stage when a half played ticks behind. A line under a stage says how much
   waited on the busiest socket when any was near full (noted and not yet written, written and not
   yet sent); `--backlog-stacks` adds what that socket's thread was doing then and a line a second of
   what was dropped, and `--sinks-spin` has the players' sockets read by threads that never sleep. On

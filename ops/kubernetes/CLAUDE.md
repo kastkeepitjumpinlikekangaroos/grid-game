@@ -93,6 +93,12 @@ GC and heap it used (its status line).
   cores requested and no CPU limit, as for match servers, 1Gi of memory requested and 2Gi at most.
   The node's own `net.core.rmem_max` raised to 4MB or more (what each socket asks for) is worth a
   tenth more by UDP (5,000 in `spread`), and much more to a server of one socket: no pod can set it.
+  Since the world's handing out moved off its tick onto the UDP threads (2026-11-22, design/mmo.md,
+  *Told only what is near*; `GRIDGAME_HAND_OUT`, `sockets` by default), the tick is at most a third of
+  a core and each UDP thread up to half: by UDP the way in fills first on the stock `rmem_max` (4,650 in
+  `spread`, 6,500 in `brawl`, 1.5-1.8 cores), and with it raised a node's world holds 6,250 / 8,500 at
+  2.8-2.9 cores and 5-9.5 Gbit/s out. So raise the node's `rmem_max` where a world is played, and ask
+  for three cores there.
 - **The cluster's secret** (`gridgame-cluster`, key `secret`), which both prove they hold on the
   control link: made by `kind-up.sh` once (`openssl rand -hex 32`) and never in a manifest. Anywhere
   else, make it first: `kubectl -n gridgame create secret generic gridgame-cluster

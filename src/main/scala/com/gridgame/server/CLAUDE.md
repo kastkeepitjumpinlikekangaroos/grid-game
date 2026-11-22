@@ -89,6 +89,27 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
   (`saidCount`, `toldCount`: the world bench reads them). `ProjectileEffects` tells such a world
   where a shot flying straight is every third tick (`MoveToldEvery`).
 
+  **The pass is in two halves** (plans/mmo-scale-2-relays.md, *The cut*). `Nearby` is the world's:
+  on the tick's thread it reads the world, makes every packet (numbered in the order it always was)
+  and writes what each step of the pass says, in order, on the tick's `Tape` — a listener `Turned`
+  into another cell or `Left`, a packet `ToPlayer`, who and how someone is to whoever their step
+  brought them into sight of (`Introduce`), that they went out of sight (`Gone`), and everything
+  said in a cell (`ToCell`). `Listeners` is a half of the listeners: one for each UDP socket, with
+  that socket's players (`Outbox.socketOf`), each playing every tick's whole tape as a task of its
+  socket's event loop — which of its players hear each entry, kept for their datagram or written by
+  TCP, then sent — so a player's handing out, signing and writing are on one thread and the tick
+  does none of it (`Nearby.HandOut`, `GRIDGAME_HAND_OUT`: `beside` plays each half on a thread beside
+  its socket's instead, `hand-out-N`, the process's and shared by every world, which measured within a
+  step of the sockets' everywhere; `tick` puts it back on the tick's thread, one half). Everyone is sent byte for byte what one pass sent them before it was cut: the world
+  keeps its own table of who listens where only to know whether anyone is to be told a join, a
+  state or a going, which it makes only then, and a half numbers nothing. A half keeps nothing of
+  the world's and reads none of it but the tape, whose bytes never change once made; a tape is
+  written again only once every half has played it (`Tape.done`), so the next tick may begin while a
+  half is still handing out the last. A half more than `Listeners.MaxBehind` ticks behind plays a
+  tick keeping only its listeners' cells and what goes by TCP, its datagrams dropped and counted
+  (`Outbox.countDropped`): played whole, ticks queued behind a thread that can't keep up without
+  end. The tape is what a relay would be sent over a link (plan 2's phase 2: not built).
+
   What its players send it is `ClientHandler`'s to judge, against `PacketValidator` (movement,
   casts, sequence numbers), also a trait per kind of request: `JoinRequests` (a rejoin, and a
   match server admitting a player: nobody joins a match they were not seated in), `StepRequests`
@@ -221,7 +242,12 @@ are handled at once on two threads, as their TCP packets always were on TCP's: w
 of a player is in concurrent maps and under the player's own locks (`Sessions`, `RateLimiter`,
 `ReplayGuard`, `PacketValidator`, `StepRequests`), and a match's shared state (its projectiles, what
 `UdpBatches` and `Nearby` keep) takes anyone at once. A tick's datagrams are signed and written on
-the sockets' threads, not the tick's (`Outbox`). Every periodic task (the cleanup loop,
+the sockets' threads, not the tick's (`Outbox`), and a world told by range is handed out there too:
+its projectile tick decides and writes the tick's tape (`Nearby`), and each socket's thread plays it
+for that socket's players (`Listeners`), as a task of its loop, between the datagrams it reads. A
+TCP packet a half writes queues on its connection's own loop, behind whatever that loop is doing:
+an arrival's first packets (`JoinRequests.admit`, written on the arrival's own connection as their
+MMO_JOIN is handled) always go out before anything the world's halves write them. Every periodic task (the cleanup loop,
 matchmaking, a match's ticks, the bots') catches `Throwable`, not just `Exception`: one `Error`
 escaping a scheduled task cancels it for good, silently. `BarrierSnapshot` and `PlayerGrid` belong to the projectile
 tick's thread: anything that reads them (`shelteredFromBlast`, `forEachNearbyPlayer`) must run on it.

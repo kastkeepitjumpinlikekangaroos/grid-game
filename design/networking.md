@@ -146,6 +146,27 @@ until then one thread sent all of a process's datagrams.
   datagram) were 40% of a full world's tick in Linux, and the one tick thread capped what any number
   of sockets sent at ~830,000 datagrams a second. A datagram sent any other way (a correction, a
   join's first word) is still signed and written by its caller at once, flushed.
+- **A world told by range is handed out on them too** (design/mmo.md, *Told only what is near*; built
+  2026-11-22, plans/mmo-scale-2-relays.md, phase 1): its tick decides who is told what and writes it
+  on the tick's tape, and each socket's thread plays that tape for its own players (`game/Listeners`,
+  a task of its loop), keeps what each is told for their datagram and then signs and writes it: a
+  player's handing out, signing and writing all on one thread. So what each of a server's threads
+  does now:
+
+  | Thread | What it does |
+  |---|---|
+  | a match's projectile tick (`match-<id>-tickProjectiles`) | the simulation; in a match, each player's datagram of the tick noted for their socket (`UdpBatches`); in the world, deciding who is told what, written on the tick's tape (`Nearby`) |
+  | each UDP socket's (`udp-loop-N`) | what arrives on that socket: checked (`UdpHandler`) and handed to the match; the world's tape played for that socket's players; their datagrams signed and written, a match's and the world's |
+  | the TCP loops | each connection's TLS and what comes by it, logins among it; what other threads write to a connection waits on its loop |
+  | a match's other clocks, the bots', the cleanup loop | burns and regeneration, items, the time told; the bots; sessions, quiet players |
+
+  A packet another thread writes to a connection by TCP is queued on that connection's own loop, so
+  an arrival's first packets, written by the loop handling their MMO_JOIN, always go out ahead of
+  what the world's halves write them. A half playing a tick is a task of its socket's loop, which
+  reads nothing meanwhile: what arrives waits in the socket's receive buffer (*What arrives*,
+  below). With `GRIDGAME_HAND_OUT=beside` the halves play on threads beside the sockets' instead
+  (`hand-out-N`), noting their datagrams for the sockets' threads as the tick did; measured, the two
+  hold within a step of each other (design/mmo.md, *How many it holds*).
 - **Linux's own transport, where it can be had** (Netty's epoll; NIO on a Mac and Windows, or where
   `GRIDGAME_UDP_TRANSPORT=nio` says): a flush's datagrams go to the system in one call
   (`sendmmsg`, up to 1,024 a call), where NIO makes a call of each.
@@ -171,7 +192,9 @@ refused and never thrown on. `TickDatagramsTest` (server) pins the sending: noth
 tick's end, one datagram a player with everything since the last in order, as few as carry a busy
 tick, each signed with its player's own token, nothing for a leaver, a bot or a stopped match, and
 datagrams dropped and counted once the socket's backlog is full; it and `NearbyTest` run again with
-four sockets attached (`*_4_sockets`). `UdpSocketsTest` holds the sockets themselves, real ones on
+four sockets attached (`*_4_sockets`), and `NearbyTest` with three on threads of their own, the
+world's halves played there (`nearby_test_3_halves`; `NearbyThreadsTest` for what only threads
+make possible: src/test/CLAUDE.md). `UdpSocketsTest` holds the sockets themselves, real ones on
 loopback: several on one port, each on its own thread; a player's datagrams all by one, in the order
 sent, every one from the server's address and port; the players shared out; one flush sending every
 socket its tick; a tick bigger than a hand-off going out whole and in order; what arrives on any

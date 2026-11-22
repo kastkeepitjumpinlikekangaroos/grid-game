@@ -35,6 +35,8 @@ scala_library(
     ("teleport_validation_test", "TeleportValidationTest.scala", []),
     # A world told by range (the MMO's): who hears what, what comes into sight and goes out of it, everyone knowing exactly what is in theirs
     ("nearby_test", "NearbyTest.scala", []),
+    # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
+    ("nearby_threads_test", "NearbyThreadsTest.scala", []),
     # Every projectile the roster throws held to its definition: damage, effects, kills, blasts, splashes, pierces
     ("attack_sweep_test", "AttackSweepTest.scala", []),
     # A scene turned or mirrored any of eight ways plays out the same: every attack, on cluttered ground
@@ -141,6 +143,23 @@ scala_library(
     ("tick_datagrams_test", "TickDatagramsTest.scala"),
     ("nearby_test", "NearbyTest.scala"),
 ]]
+
+# A world told by range again with its listeners in three halves, each on a thread of its own (three
+# sockets on event loops of their own): every tick handed out off the tick's thread, as a server does
+# (game/Listeners), and NearbyTest's model clients holding exactly what is in their sight after it
+scala_junit_test(
+    name = "nearby_test_3_halves",
+    srcs = ["NearbyTest.scala"],
+    jvm_flags = ["-Dgridgame.test.udpSockets=3", "-Dgridgame.test.halvesOnThreads=true"],
+    suffixes = ["Test"],
+    deps = [
+        ":server_test_kit",
+        "//src/main/scala/com/gridgame/common",
+        "//src/main/scala/com/gridgame/server:server_lib",
+        "@maven//:junit_junit",
+    ] + NETTY,
+    runtime_deps = ["//src/main/scala/com/gridgame/common:build_info"],
+)
 
 # What sending a match's datagrams costs a packet: one a packet against one a player a tick, through
 # the real Outbox and a UDP socket on loopback (design/networking.md, *One datagram a tick*). Not a test.

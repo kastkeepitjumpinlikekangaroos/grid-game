@@ -3,10 +3,13 @@ package com.gridgame.server.game
 import com.gridgame.common.GameClock
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
+import com.gridgame.server.net.Outbox
 
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 
 /**
  * Telling only who is near: what a world too big to tell everyone everything (the MMO's:
@@ -16,10 +19,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *
  * Everything said is kept, with where it happened ([[tell]], from any thread), and handed out as
  * the world's tick ends ([[pass]], the tick's thread), in the order it was said: by UDP into each
- * player's datagram of the tick, by TCP a frame each. Doing all of it in one place, in one order,
- * is what keeps a player's picture whole: what comes into their sight is read off the world and
- * sent before anything said since is, so nothing is told of a thing they were never shown, and
- * nothing shown is missed going.
+ * player's datagram of the tick, by TCP a frame each. Doing all of it in one order is what keeps a
+ * player's picture whole: what comes into their sight is read off the world and sent before anything
+ * said since is, so nothing is told of a thing they were never shown, and nothing shown is missed going.
  *
  * The pass, each tick:
  *
@@ -38,6 +40,17 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *  5. What was said since the last pass, each to whoever is in sight of where it happened: word
  *     of a player, of where they are as the tick ends; a kill or a respawn, by TCP to whom it
  *     concerns wherever they are.
+ *
+ * **The pass is cut in two** (plans/mmo-scale-2-relays.md, *The cut*). This half, the world's,
+ * decides: it reads the world (who stands where, what lies there, who each player is and how), builds
+ * every packet, and writes what each step says, in the order it says it, on the tick's [[Tape]]. The
+ * listeners' half ([[Listeners]]) hands it out: one for each of the server's UDP sockets, each with the
+ * players that socket sends to, playing the tick's tape on that socket's own thread (or, with
+ * [[HandOut.Tick]], one on the tick's), so the tick's thread does none of the work that grows with how
+ * many are told each thing. What a player is sent is byte for byte what one pass on the tick's thread
+ * sent them: a packet the pass made only when someone was to be sent it (a join, a state, a going) is
+ * still made only then — the world keeps who listens where, to know — and every packet is numbered
+ * here, in the order it always was.
  *
  * Nothing is kept of what any player knows: who is told of what is worked out from where each
  * stands, by a rule their client keeps to as well. A world of thousands costs what its crowds cost,
@@ -64,6 +77,15 @@ private[server] final class Nearby(instance: GameInstance) {
   private var listening: Array[Row] = _
   private var standing: Array[Row] = _
 
+  /** Where the listeners' halves play each tick's tape: set before the world's first pass. */
+  @volatile private[server] var handOutOn: HandOut = HandOut.wanted()
+  // The listeners' halves (made at the first pass, from the sockets the server has then), where each
+  // plays, the tape being written, and tapes played, to use again
+  @volatile private var halves: Array[Listeners] = _
+  private var runOn: Int => Executor = _
+  private var tape: Tape = _
+  private val tapes = new ConcurrentLinkedQueue[Tape]()
+
   // The short number each player of the world goes by in its steps (PlayerStepPacket), and whose
   // each is. Given as their state is first built, by whichever thread builds it
   private val aliases = new ConcurrentHashMap[UUID, Integer]()
@@ -73,24 +95,42 @@ private[server] final class Nearby(instance: GameInstance) {
   private var round = 0
   /** How often everyone is said again to whoever is in sight (a test may have it never). */
   private[server] var sayAgainEvery: Long = SayAgainMs
-  // Scratch for a pass: whose cell changed, who stepped into another, who is due saying again, who
-  // has been written to, and what lies on the ground
+  /** How many ticks may wait on a listeners' half before it plays one behind (Listeners.MaxBehind; a
+    * test whose world ticks as fast as it can may have it never). Set before the world's first pass. */
+  private[server] var maxBehind: Int = Listeners.MaxBehind
+  // Scratch for a pass: whose cell changed, who stepped into another, who is due saying again, and
+  // what lies on the ground
   private val turned = new java.util.ArrayList[Seat]()
   private val stepped = new java.util.ArrayList[Seat]()
   private val due = new java.util.ArrayList[Seat]()
-  private val written = new java.util.ArrayList[Seat]()
   private val ground = new java.util.ArrayList[Lying]()
 
   /** How many packets have been said, and to how many players in all they went: what telling only
     * who is near saves is the gap between the second and the first times everyone. */
   @volatile var saidCount = 0L
-  @volatile var toldCount = 0L
+  def toldCount: Long = toldBefore + sumOf(_.told)
   /** Of those, how many went by TCP, a frame and a signature each; and how many updates went as
     * steps, eleven bytes for their 64. */
-  @volatile var toldByTcp = 0L
+  def toldByTcp: Long = byTcpBefore + sumOf(_.toldByTcp)
   @volatile var stepsTold = 0L
   /** How many packets of each type went by TCP (by the type's id). */
   val tcpByType = new java.util.concurrent.atomic.AtomicLongArray(32)
+  /** The tapes written: how many entries, and what they would come to on a link to relays, to every
+    * relay and to one (Tape.toEvery, toOne): what plan 2's relays would be sent (the world bench says). */
+  @volatile var tapeEntries = 0L
+  @volatile var tapeToEvery = 0L
+  @volatile var tapeToOne = 0L
+  /** Ticks a listeners' half played behind, its datagrams dropped (Listeners.MaxBehind). */
+  def ticksSkimmed: Long = skimmedBefore + sumOf(_.skimmed)
+  // What halves let go of had counted
+  @volatile private var toldBefore, byTcpBefore, skimmedBefore = 0L
+
+  private def sumOf(count: Listeners => Long): Long = {
+    val hs = halves
+    var n = 0L
+    if (hs != null) { var i = 0; while (i < hs.length) { n += count(hs(i)); i += 1 } }
+    n
+  }
 
   // ── Said, from any thread ────────────────────────────────────────────────
 
@@ -172,10 +212,10 @@ private[server] final class Nearby(instance: GameInstance) {
     }).intValue
   }
 
-  /** Is anything said and not yet handed out? */
-  def waiting: Boolean = !said.isEmpty
+  /** Is anything said and not yet handed out: waiting for the tick's end, or on a listeners' half? */
+  def waiting: Boolean = !said.isEmpty || { val hs = halves; hs != null && hs.exists(_.busy) }
 
-  /** Forget everything: the world is closed. */
+  /** Forget everything: the world is closed. Its halves hand out nothing more, played or waiting. */
   def clear(): Unit = synchronized {
     said.clear()
     seats.clear()
@@ -184,12 +224,22 @@ private[server] final class Nearby(instance: GameInstance) {
     listening = null
     standing = null
     cells = null
+    val hs = halves
+    if (hs != null) {
+      hs.foreach { h =>
+        h.close()
+        toldBefore += h.told
+        byTcpBefore += h.toldByTcp
+        skimmedBefore += h.skimmed
+      }
+      halves = null
+    }
   }
 
   // ── The pass, on the tick's thread ───────────────────────────────────────
 
   /** The tick's end: everyone placed, what came into anyone's sight and went out of it, and what
-    * was said since the last, each player sent theirs. */
+    * was said since the last, written on the tick's tape and handed to the listeners' halves. */
   def pass(): Unit = synchronized {
     val world = instance.world
     if (world == null) return
@@ -197,27 +247,69 @@ private[server] final class Nearby(instance: GameInstance) {
       cells = new Cells(world.width, world.height)
       listening = new Array[Row](cells.count)
       standing = new Array[Row](cells.count)
+      makeHalves()
     }
     round += 1
     val now = GameClock.now()
+    val written = tapes.poll()
+    tape = if (written != null) written else new Tape
+    tape.round = round
 
-    val found = place(now)
-    val someoneLeft = found != seats.size()
-    if (someoneLeft) standDownTheGone()
-    var i = 0
-    while (i < turned.size()) { showWhatCameIntoSight(turned.get(i)); i += 1 }
-    i = 0
-    while (i < stepped.size()) { makeKnown(stepped.get(i)); i += 1 }
-    i = 0
-    while (i < due.size()) { sayAgain(due.get(i), now); i += 1 }
-    handOut()
-    send()
+    var someoneLeft = false
+    try {
+      val found = place(now)
+      someoneLeft = found != seats.size()
+      if (someoneLeft) standDownTheGone()
+      var i = 0
+      while (i < turned.size()) { showWhatCameIntoSight(turned.get(i)); i += 1 }
+      i = 0
+      while (i < stepped.size()) { makeKnown(stepped.get(i)); i += 1 }
+      i = 0
+      while (i < due.size()) { sayAgain(due.get(i), now); i += 1 }
+      handOut()
+    } finally {
+      // Whatever was written, even of a pass that went wrong: the halves' tables of who listens
+      // where are kept by it, and must not part from the world's
+      handOver()
+      turned.clear()
+      stepped.clear()
+      due.clear()
+      ground.clear()
+    }
     if (someoneLeft) forgetTheGone()
+  }
 
-    turned.clear()
-    stepped.clear()
-    due.clear()
-    ground.clear()
+  /** The listeners' halves: one for each of the server's UDP sockets (one with HandOut.Tick), each
+    * played where `handOutOn` says: on the hand-out thread of its socket (`Nearby.handOutThread`, the
+    * process's, which every world shares), or on its socket's own loop, or on the tick's thread. A
+    * socket that runs everything on its caller (a test's EmbeddedChannel) has its half played in the
+    * tick, as it was before the pass was cut in two. */
+  private def makeHalves(): Unit = {
+    val n = if (handOutOn == HandOut.Tick) 1 else Math.max(1, outbox.udpSockets)
+    val on = handOutOn
+    runOn = i => on match {
+      case HandOut.Tick => null
+      case _ =>
+        val ch = outbox.udpChannelAt(i)
+        if (ch != null && ch.eventLoop().inEventLoop) null
+        else if (on == HandOut.Sockets) { if (ch == null) null else ch.eventLoop() }
+        else handOutThread(i)
+    }
+    halves = Array.tabulate(n)(i => new Listeners(i, n, outbox, cells, tcpByType, runOn, maxBehind))
+  }
+
+  /** The tick's tape, to every half: each plays the whole of it where it plays, in its turn. */
+  private def handOver(): Unit = {
+    val t = tape
+    tape = null
+    val hs = halves
+    if (t == null || hs == null) return
+    tapeEntries += t.size
+    tapeToEvery += t.toEvery
+    tapeToOne += t.toOne
+    t.handedTo(hs.length, tapes)
+    var i = 0
+    while (i < hs.length) { hs(i).hand(t); i += 1 }
   }
 
   /** Step 1: where everyone is now. Returns how many are in the world. */
@@ -234,6 +326,7 @@ private[server] final class Nearby(instance: GameInstance) {
         seat = new Seat(p)
         seat.bornIn = round
         seat.alias = aliasOf(p.getId)
+        seat.half = Outbox.socketOf(p.getId, halves.length)
         // Said again a little apart from everyone else who arrived with them
         seat.saidAt = now - Math.floorMod(p.getId.hashCode, SayAgainMs)
         seats.put(p.getId, seat)
@@ -261,6 +354,7 @@ private[server] final class Nearby(instance: GameInstance) {
           rowOf(listening, cell).add(seat, standingRow = false)
           seat.turnedIn = round
           turned.add(seat)
+          tape.turned(seat.id, seat.half, p, seat.from, cell)
         }
       }
       if (now - seat.saidAt >= sayAgainEvery) due.add(seat)
@@ -295,10 +389,13 @@ private[server] final class Nearby(instance: GameInstance) {
     }
   }
 
-  /** Out of the tables. Where they stood (`here`) is left as it was. */
+  /** Out of the tables, and a listener out of their half's. Where they stood (`here`) is left as it was. */
   private def unseat(seat: Seat): Unit = {
     if (seat.standingAt >= 0) rowOf(standing, seat.here).remove(seat, standingRow = true)
-    if (seat.listeningAt >= 0) rowOf(listening, seat.cell).remove(seat, standingRow = false)
+    if (seat.listeningAt >= 0) {
+      rowOf(listening, seat.cell).remove(seat, standingRow = false)
+      tape.left(seat.id, seat.half)
+    }
     seat.cell = Sight.Nowhere
   }
 
@@ -314,7 +411,7 @@ private[server] final class Nearby(instance: GameInstance) {
     val cell = seat.cell
     val from = seat.from
     val arriving = from == Sight.Nowhere
-    writeTcp(seat, sightPacket(seat))
+    tape.toPlayer(seat.id, seat.half, sightPacket(seat), byTcp = true)
 
     val a0 = Sight.alongOf(cell)
     val d0 = Sight.downOf(cell)
@@ -324,15 +421,15 @@ private[server] final class Nearby(instance: GameInstance) {
       while (d <= d0 + Sight.Reach) {
         val there = Sight.cell(a, d)
         if (!Sight.sees(from, there)) {
-          val row = cells.rowAt(standing, a, d)
+          val row = rowAt(standing, a, d)
           if (row != null) {
             var k = 0
             while (k < row.size) {
               val other = row.seats(k)
               // Whoever stepped there this pass is made known by their own step (makeKnown)
               if ((other ne seat) && other.steppedIn != round) {
-                if (arriving) { writeTcp(seat, whoIs(other)); writeTcp(seat, howIs(other)) }
-                else { keep(seat, whoIs(other)); keep(seat, howIs(other)) }
+                tape.toPlayer(seat.id, seat.half, whoIs(other), byTcp = arriving)
+                tape.toPlayer(seat.id, seat.half, howIs(other), byTcp = arriving)
               }
               k += 1
             }
@@ -347,7 +444,7 @@ private[server] final class Nearby(instance: GameInstance) {
     var i = 0
     while (i < ground.size()) {
       val g = ground.get(i)
-      if (Sight.sees(cell, g.cell) && !Sight.sees(from, g.cell)) writeTcp(seat, g.data)
+      if (Sight.sees(cell, g.cell) && !Sight.sees(from, g.cell)) tape.toPlayer(seat.id, seat.half, g.data, byTcp = true)
       i += 1
     }
   }
@@ -376,6 +473,9 @@ private[server] final class Nearby(instance: GameInstance) {
    * Step 3: a player who stepped into another cell (or has just arrived). Whoever is in sight of
    * them now and wasn't is told who they are and how; whoever was and no longer is, that they are
    * out of sight. Their own step's update, said by whoever took it, follows in the same datagram.
+   *
+   * Only whether anyone is to be told is worked out here, to make what they are told (as the pass
+   * always made it, only for someone); the halves find who.
    */
   private def makeKnown(seat: Seat): Unit = {
     val here = seat.here
@@ -383,33 +483,13 @@ private[server] final class Nearby(instance: GameInstance) {
     // Whoever's cell reaches where they are and not where they were. (Only those cells are looked
     // in: a step into the next cell moves what reaches them by a strip, not by all of it.) One of
     // them whose own cell moved this pass may have known them from its last: its client forgot
-    // them as it moved, their old place being out of its sight now, so it is told again
-    forEachListenerSeeing(here, butNot = was) { other =>
-      if (other ne seat) introduce(seat, other)
-    }
-    // ...and whoever's reaches both, having itself moved this pass from one that didn't reach them
-    if (was != Sight.Nowhere) {
-      var i = 0
-      while (i < turned.size()) {
-        val other = turned.get(i)
-        if ((other ne seat) && Sight.sees(other.cell, here) && Sight.sees(other.cell, was) && !Sight.sees(other.from, was))
-          introduce(seat, other)
-        i += 1
-      }
-      var gone: Array[Byte] = null
-      forEachListenerSeeing(was, butNot = here) { other =>
-        if ((other ne seat) && (other.turnedIn != round || Sight.sees(other.from, was))) {
-          if (gone == null) gone = new GameEventPacket(outbox.nextSeq(), seat.player.getId, GameEvent.OUT_OF_SIGHT,
-            instance.gameId, 0, 0.toShort, 0.toShort, null, 0.toByte, 0.toShort, 0.toShort).serialize()
-          keep(other, gone)
-        }
-      }
-    }
-  }
-
-  private def introduce(seat: Seat, to: Seat): Unit = {
-    keep(to, whoIs(seat))
-    keep(to, howIs(seat))
+    // them as it moved, their old place being out of its sight now, so it is told again: whoever's
+    // reaches both, having itself moved this pass from one that didn't reach them
+    if (anyoneSeeing(here, butNot = was, seat) || (was != Sight.Nowhere && anyTurnedToMeet(seat, here, was)))
+      tape.introduce(seat.id, here, was, whoIs(seat), howIs(seat))
+    if (was != Sight.Nowhere && anyoneToTellGone(seat, was, here))
+      tape.gone(seat.id, was, here, new GameEventPacket(outbox.nextSeq(), seat.player.getId, GameEvent.OUT_OF_SIGHT,
+        instance.gameId, 0, 0.toShort, 0.toShort, null, 0.toByte, 0.toShort, 0.toShort).serialize())
   }
 
   /** Step 4: said again to whoever is in sight — how they are, and every other time who. */
@@ -417,11 +497,9 @@ private[server] final class Nearby(instance: GameInstance) {
     seat.saidAt = now
     seat.saidTimes += 1
     val who = seat.saidTimes % 2 == 0
-    forEachListenerNear(seat.here) { other =>
-      if (other ne seat) {
-        if (who) keep(other, whoIs(seat))
-        keep(other, howIs(seat))
-      }
+    if (anyoneSeeing(seat.here, butNot = Sight.Nowhere, seat)) {
+      if (who) tape.toCell(seat.here, whoIs(seat), byTcp = false, except = seat.id, null, null)
+      tape.toCell(seat.here, howIs(seat), byTcp = false, except = seat.id, null, null)
     }
   }
 
@@ -451,33 +529,9 @@ private[server] final class Nearby(instance: GameInstance) {
         where = if (subject == null || subject.bornIn == round) Sight.Nowhere else subject.here
         if (where != Sight.Nowhere && !what.tcp && data(0) == UpdateType) data = stepOrState(subject, data)
       }
-      // (Written out, not through forEachListenerNear: this is every packet of the world)
-      val a0 = Sight.alongOf(where)
-      val d0 = Sight.downOf(where)
-      val except = what.except
-      val tcp = what.tcp
-      var a = if (where == Sight.Nowhere) Int.MaxValue else a0 - Sight.Reach
-      while (a <= a0 + Sight.Reach) {
-        var d = d0 - Sight.Reach
-        while (d <= d0 + Sight.Reach) {
-          val row = cells.rowAt(listening, a, d)
-          if (row != null) {
-            val in = row.seats
-            var k = row.size - 1
-            while (k >= 0) {
-              val seat = in(k)
-              if (except == null || !except.equals(seat.id)) {
-                if (tcp) writeTcp(seat, data)
-                // (Whoever it concerns has it by TCP, below)
-                else if (!what.surely || !(seat.id.equals(what.also) || seat.id.equals(what.also2))) keep(seat, data)
-              }
-              k -= 1
-            }
-          }
-          d += 1
-        }
-        a += 1
-      }
+      // Whoever it concerns has it by TCP, below, and not by datagram as well
+      if (where != Sight.Nowhere)
+        tape.toCell(where, data, what.tcp, what.except, if (what.surely) what.also else null, if (what.surely) what.also2 else null)
       alsoTo(what, where, what.also)
       if (what.also2 != null && !what.also2.equals(what.also)) alsoTo(what, where, what.also2)
       what = said.poll()
@@ -519,14 +573,15 @@ private[server] final class Nearby(instance: GameInstance) {
     if (seat == null || seat.cell == Sight.Nowhere || (what.except != null && what.except.equals(id))) return
     // What must reach them goes by TCP, in sight of it or not; anything else only out of sight of
     // it (in sight, they have it already), as everyone else had it
-    if (what.surely) writeTcp(seat, what.data)
-    else if (!Sight.sees(seat.cell, where)) {
-      if (what.tcp) writeTcp(seat, what.data) else keep(seat, what.data)
-    }
+    if (what.surely) tape.toPlayer(seat.id, seat.half, what.data, byTcp = true)
+    else if (!Sight.sees(seat.cell, where)) tape.toPlayer(seat.id, seat.half, what.data, what.tcp)
   }
 
-  /** Everyone with a connection the server has in a cell that reaches `cell` and not `butNot`. */
-  private def forEachListenerSeeing(cell: Int, butNot: Int)(fn: Seat => Unit): Unit = {
+  // ── Whether anyone is to be told: the world's own table of who listens where ──
+
+  /** Is anyone with a connection the server has, but `self`, in a cell that reaches `cell` and not
+    * `butNot` (Nowhere: any that reaches it)? */
+  private def anyoneSeeing(cell: Int, butNot: Int, self: Seat): Boolean = {
     val a0 = Sight.alongOf(cell)
     val d0 = Sight.downOf(cell)
     var a = a0 - Sight.Reach
@@ -534,11 +589,44 @@ private[server] final class Nearby(instance: GameInstance) {
       var d = d0 - Sight.Reach
       while (d <= d0 + Sight.Reach) {
         if (!Sight.sees(butNot, Sight.cell(a, d))) {
-          val row = cells.rowAt(listening, a, d)
+          val row = rowAt(listening, a, d)
+          if (row != null && (row.size > 1 || (row.size == 1 && (row.seats(0) ne self)))) return true
+        }
+        d += 1
+      }
+      a += 1
+    }
+    false
+  }
+
+  /** Did anyone but `self` move this pass to a cell that reaches both `here` and `was`, from one that
+    * didn't reach `was`? Their client forgot `self` as it moved. */
+  private def anyTurnedToMeet(self: Seat, here: Int, was: Int): Boolean = {
+    var i = 0
+    while (i < turned.size()) {
+      val other = turned.get(i)
+      if ((other ne self) && Sight.sees(other.cell, here) && Sight.sees(other.cell, was) && !Sight.sees(other.from, was)) return true
+      i += 1
+    }
+    false
+  }
+
+  /** Is anyone but `self` in a cell that reaches `was` and not `here`, who knew them there: not one
+    * who moved this pass from a cell that didn't reach `was`? */
+  private def anyoneToTellGone(self: Seat, was: Int, here: Int): Boolean = {
+    val a0 = Sight.alongOf(was)
+    val d0 = Sight.downOf(was)
+    var a = a0 - Sight.Reach
+    while (a <= a0 + Sight.Reach) {
+      var d = d0 - Sight.Reach
+      while (d <= d0 + Sight.Reach) {
+        if (!Sight.sees(here, Sight.cell(a, d))) {
+          val row = rowAt(listening, a, d)
           if (row != null) {
             var k = 0
             while (k < row.size) {
-              fn(row.seats(k))
+              val other = row.seats(k)
+              if ((other ne self) && (other.turnedIn != round || Sight.sees(other.from, was))) return true
               k += 1
             }
           }
@@ -547,85 +635,7 @@ private[server] final class Nearby(instance: GameInstance) {
       }
       a += 1
     }
-  }
-
-  /** Everyone with a connection the server has in a cell within reach of `cell`. */
-  private def forEachListenerNear(cell: Int)(fn: Seat => Unit): Unit = {
-    val a0 = Sight.alongOf(cell)
-    val d0 = Sight.downOf(cell)
-    var a = a0 - Sight.Reach
-    while (a <= a0 + Sight.Reach) {
-      var d = d0 - Sight.Reach
-      while (d <= d0 + Sight.Reach) {
-        val row = cells.rowAt(listening, a, d)
-        if (row != null) {
-          var k = 0
-          while (k < row.size) {
-            fn(row.seats(k))
-            k += 1
-          }
-        }
-        d += 1
-      }
-      a += 1
-    }
-  }
-
-  // ── Sending ──────────────────────────────────────────────────────────────
-
-  private def touched(seat: Seat): Unit =
-    if (seat.writtenIn != round) {
-      seat.writtenIn = round
-      written.add(seat)
-    }
-
-  /** A packet for the player's datagram of this tick. */
-  private def keep(seat: Seat, data: Array[Byte]): Unit = {
-    touched(seat)
-    if (seat.keptCount == seat.kept.length) seat.kept = java.util.Arrays.copyOf(seat.kept, seat.keptCount * 2)
-    seat.kept(seat.keptCount) = data
-    seat.keptCount += 1
-    seat.keptBytes += data.length
-  }
-
-  /** A packet to the player by TCP, written now and flushed as the pass ends. */
-  private def writeTcp(seat: Seat, data: Array[Byte]): Unit = {
-    touched(seat)
-    seat.wroteTcp = true
-    toldCount += 1
-    toldByTcp += 1
-    tcpByType.incrementAndGet(data(0) & 0x1F)
-    try outbox.sendRawBuffered(data, true, seat.player)
-    catch { case _: Exception => } // a connection going as it is written to costs only itself
-  }
-
-  /** The pass's end: every player written to has their TCP flushed and their datagram sent. */
-  private def send(): Unit = {
-    var sentAny = false
-    var i = 0
-    while (i < written.size()) {
-      val seat = written.get(i)
-      try {
-        if (seat.wroteTcp) {
-          seat.wroteTcp = false
-          outbox.flush(seat.player)
-        }
-        val n = seat.keptCount
-        if (n > 0) {
-          toldCount += n
-          try outbox.sendBatch(seat.player, seat.kept, n, seat.keptBytes)
-          finally {
-            java.util.Arrays.fill(seat.kept.asInstanceOf[Array[AnyRef]], 0, n, null)
-            seat.keptCount = 0
-            seat.keptBytes = 0
-          }
-          sentAny = true
-        }
-      } catch { case _: Exception => }
-      i += 1
-    }
-    written.clear()
-    if (sentAny) outbox.flushUdp()
+    false
   }
 
   // ── What is said of a player ─────────────────────────────────────────────
@@ -669,12 +679,38 @@ private[server] final class Nearby(instance: GameInstance) {
     row
   }
 
+  /** The row of a cell in `table`, or null: nobody there, or no such cell. */
+  private def rowAt(table: Array[Row], along: Int, down: Int): Row = {
+    val i = cells.at(along, down)
+    if (i < 0) null else table(i)
+  }
+
   // ── For the tests and the bench ──────────────────────────────────────────
 
   /** The cell the server has this player in, or `Sight.Nowhere`. */
   private[server] def cellOf(playerId: UUID): Int = {
     val seat = seats.get(playerId)
     if (seat == null) Sight.Nowhere else seat.cell
+  }
+
+  /** How many listeners' halves the world hands out by (0 before its first pass). */
+  private[server] def halvesCount: Int = { val hs = halves; if (hs == null) 0 else hs.length }
+
+  /** Where half `i` plays (null: in the tick), once the world has had its first pass: a test holds it
+    * up, or waits on it. */
+  private[server] def handOutExecutor(i: Int): Executor = { val on = runOn; if (on == null) null else on(i) }
+
+  /** Wait until every half has played every tick handed to it (a test's, whose halves are on threads
+    * of their own). False if they haven't within `timeoutMs`. */
+  private[server] def awaitHandedOut(timeoutMs: Long = 10000L): Boolean = {
+    val until = System.nanoTime() + timeoutMs * 1000000L
+    while (true) {
+      val hs = halves
+      if (hs == null || !hs.exists(_.busy)) return true
+      if (System.nanoTime() > until) return false
+      java.util.concurrent.locks.LockSupport.parkNanos(200000L)
+    }
+    false
   }
 }
 
@@ -684,6 +720,47 @@ private[server] object Nearby {
 
   /** How many updates about a walking player in a row, at most, before one goes whole. */
   val WholeEvery = 8
+
+  /**
+   * Where a world's listener halves play each tick's tape (`GRIDGAME_HAND_OUT`, or the world bench's
+   * `--hand-out`): [[HandOut.Sockets]] unless said otherwise. `Sockets` and `Beside` were measured
+   * against each other in Linux (2026-11-22, plans/mmo-scale-2-relays.md, four UDP threads, each
+   * scenario by UDP and handed in): within a step of each other everywhere, the sockets' a fifth more
+   * in a crowd; so the one with no threads of its own.
+   */
+  sealed abstract class HandOut(val name: String)
+  object HandOut {
+    /** A half for each UDP socket, with that socket's players, each tick played as a task on the
+      * socket's own event loop: a player's handing out, signing and writing on one thread (and what
+      * arrives on that socket read after it): the server's. */
+    case object Sockets extends HandOut("sockets")
+    /** A half for each UDP socket, each on a thread beside the socket's own (`hand-out-N`, the
+      * process's: `handOutThread`), noting its datagrams for the socket's thread to sign and write,
+      * as the tick did. */
+    case object Beside extends HandOut("beside")
+    /** One half, on the tick's own thread, as the pass ran before it was cut in two. */
+    case object Tick extends HandOut("tick")
+
+    val all: Seq[HandOut] = Seq(Sockets, Beside, Tick)
+
+    def named(s: String): Option[HandOut] = all.find(_.name.equalsIgnoreCase(s.trim))
+
+    def wanted(env: String => String = System.getenv): HandOut =
+      Option(env("GRIDGAME_HAND_OUT")).flatMap(named).getOrElse(Sockets)
+  }
+
+  /**
+   * The thread the listeners' half for UDP socket `i` plays on (`hand-out-<i + 1>`): one for each
+   * socket, the process's, made the first time it is asked for and shared by every world played here
+   * (a zone server's zones too). A daemon: nothing waits on it to stop.
+   */
+  private val handOutThreads = new ConcurrentHashMap[Integer, ExecutorService]()
+  private[server] def handOutThread(i: Int): Executor =
+    handOutThreads.computeIfAbsent(i, _ => java.util.concurrent.Executors.newSingleThreadExecutor((r: Runnable) => {
+      val t = new Thread(r, s"hand-out-${i + 1}")
+      t.setDaemon(true)
+      t
+    }))
 
   // Where things are in a PLAYER_UPDATE's 64 bytes (common/protocol/CLAUDE.md)
   private val UpdateType: Byte = PacketType.PLAYER_UPDATE.id
@@ -705,7 +782,8 @@ private[server] object Nearby {
   /** Something lying on the ground, as the packet that says so, and the cell it lies in. */
   private final class Lying(val cell: Int, val data: Array[Byte])
 
-  /** One player, as the pass keeps them. */
+  /** One player, as the world keeps them: as someone spoken of, and where they listen (what they are
+    * sent is their half's: Listeners). */
   private final class Seat(val player: Player) {
     val id: UUID = player.getId
     /** Where the pass last found them. */
@@ -717,13 +795,13 @@ private[server] object Nearby {
     /** The cell the server has them in, as one told, and the one before it; Nowhere with no connection. */
     var cell: Int = Sight.Nowhere
     var from: Int = Sight.Nowhere
-    /** The pass that first found them, last found them, last moved `here`, last moved `cell`, and
-      * last wrote to them. */
+    /** The listeners' half that has them (theirs as a listener, by their UDP socket). */
+    var half = 0
+    /** The pass that first found them, last found them, last moved `here`, and last moved `cell`. */
     var bornIn = 0
     var round = 0
     var steppedIn = 0
     var turnedIn = 0
-    var writtenIn = 0
     /** Where they are in their rows of the two tables. */
     var standingAt = -1
     var listeningAt = -1
@@ -740,11 +818,6 @@ private[server] object Nearby {
     var alias = 0
     var lastWhole: Array[Byte] = _
     var stepsSince = 0
-    /** Their datagram of this tick, and what its packets come to. */
-    var kept = new Array[Array[Byte]](16)
-    var keptCount = 0
-    var keptBytes = 0
-    var wroteTcp = false
   }
 
   /** The seats of one cell of a table. A seat knows where in its row it is, so it leaves in one step. */
@@ -771,24 +844,26 @@ private[server] object Nearby {
     }
   }
 
-  /** A world's sight cells laid out as one array: which index a cell has, and none for one off the
-    * world (someone standing off it is kept in the nearest). */
-  private final class Cells(width: Int, height: Int) {
+  /** A world's sight cells laid out as one array, for a table of something per cell (the world's,
+    * and each listeners' half's): which index a cell has, and none for one off the world (someone
+    * standing off it is kept in the nearest). */
+  private[game] final class Cells(width: Int, height: Int) {
     private val alongMin = Math.floorDiv(-(height - 1), Sight.CellSize)
     private val alongMax = Math.floorDiv(width - 1, Sight.CellSize)
     private val downMax = Math.floorDiv(width + height - 2, Sight.CellSize)
     private val across = alongMax - alongMin + 1
     val count: Int = across * (downMax + 1)
 
+    /** The index of the cell nearest (along, down) on the world: where someone standing there is kept. */
     def indexOf(along: Int, down: Int): Int = {
       val a = Math.max(alongMin, Math.min(alongMax, along)) - alongMin
       val d = Math.max(0, Math.min(downMax, down))
       d * across + a
     }
 
-    /** The row of a cell in `table`, or null: nobody there, or no such cell. */
-    def rowAt(table: Array[Row], along: Int, down: Int): Row =
-      if (along < alongMin || along > alongMax || down < 0 || down > downMax) null
-      else table((down * across) + (along - alongMin))
+    /** The index of the cell (along, down), or -1: no such cell on the world. */
+    def at(along: Int, down: Int): Int =
+      if (along < alongMin || along > alongMax || down < 0 || down > downMax) -1
+      else (down * across) + (along - alongMin)
   }
 }

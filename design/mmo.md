@@ -116,16 +116,37 @@ world tells each player what happens **in sight of them** and nothing of the res
   one wider or taller than that is zoomed in until it fits, or its edges would show ground where
   someone stands and nobody is drawn. A 1080p or 1440p window is as it is in a match; 2560x1600 is
   109%, an ultrawide 3440x1440 117%, a 4K one at 100% scaling 147%.
-- **Everything said waits for the tick's end, and is handed out in one place.** A broadcast is
-  kept with where it happened (`Nearby.tell`: an update where its player is, a shot's packets where
-  the shot is, an item, trap or fence where it lies, a kill where the victim fell, chat where its
-  speaker stands), and as the projectile tick ends `Nearby.pass` gives each to whoever is in sight
-  of it, by UDP into their datagram of the tick and by TCP a frame each, in the order said. What
-  has no place (a match's clock) still goes to everyone. Doing it in one place and one order is
+- **Everything said waits for the tick's end, and is decided in one place, in one order.** A
+  broadcast is kept with where it happened (`Nearby.tell`: an update where its player is, a shot's
+  packets where the shot is, an item, trap or fence where it lies, a kill where the victim fell, chat
+  where its speaker stands), and as the projectile tick ends `Nearby.pass` gives each to whoever is
+  in sight of it, by UDP into their datagram of the tick and by TCP a frame each, in the order said.
+  What has no place (a match's clock) still goes to everyone. Doing it in one place and one order is
   what keeps a player's picture whole: what comes into their sight is read off the world and sent
   before anything said since is, so nothing is told of a thing they were never shown, and nothing
   shown is missed going. (A TCP packet no longer overtakes the tick's datagram here; a kill still
   says where the victim fell.)
+- **Decided on the tick's thread, handed out on the sockets'** (plans/mmo-scale-2-relays.md, *The
+  cut*; built 2026-11-22). The pass is cut in two. The world's half, on the tick's thread, reads
+  the world (who stands where, what lies there, who each player is and how), makes every packet,
+  numbered in the order it always was, and writes what each of its steps says, in that order, on the
+  tick's tape (`Tape`): a listener turned into another cell, or gone; a packet to one player; who and
+  how someone is, to whoever their step brought them into sight of; that they went out of sight;
+  something said in a cell. The listeners' halves (`Listeners`), one for each of the server's UDP
+  sockets with the players that socket sends to, each play the whole tape on that socket's own
+  thread: which of their players hear each entry, kept for their datagram or written by TCP, then
+  signed and sent. So the tick's thread does none of the work that grows with how many hear each
+  thing, which was two thirds of it (*How many it holds*). Every player is sent byte for byte what
+  one pass on the tick's thread sent them: a join, a state or a going is still made only when
+  someone is to be told it (the world keeps its own table of who listens where, to know), and a half
+  numbers nothing. A half plays the tapes in the order written, a tick's never before the one before
+  it, and a tape is written again only once every half has played it, so the next tick may begin
+  while a half still hands out the last. A half more than eight ticks behind (`Listeners.MaxBehind`:
+  its thread isn't keeping up) plays a tick keeping only its players' cells and what goes by TCP,
+  and drops that tick's datagrams, counted, as a socket's backlog drops them: what goes by datagram
+  is mended within moments. `GRIDGAME_HAND_OUT=beside` plays each half on a thread beside its
+  socket's (measured within a step of the sockets' own everywhere, the sockets' a fifth more in a
+  crowd: *How many it holds*), and `tick` on the tick's thread, as before.
 - **Nothing is kept of what any player knows.** Who is told what is worked out from where each
   stands, by a rule the client keeps to as well (below): there is no list a player of who they have
   been shown. What the pass does each tick:
@@ -240,6 +261,45 @@ players a stage until one is full, then halves in on the edge, and says the last
 | `spread` | `world` | the Realm as players spread over it: every region's spawn points, so twice the players are twice as many in sight of each and what is sent grows with the square |
 | `brawl` | `density:100` | players a server holds at a fixed, heavy fight: spread evenly over a square round the hub sized, by the sight cells' own rule over its open ground, for about a hundred in sight of each however many there are (the dead put back where they belong) |
 | `crowd` | `hub` | everyone in the hub: how big one fight gets |
+
+**Handed out off the tick, 2026-11-22** (plan 2's phase 1, in one process: the pass cut in two, its
+handing out on the sockets' threads, *Told only what is near*): `--find`'s last stage held, the build
+before (plan 1's, four UDP threads) run back to back with it, each a JVM of its own; Linux in Docker's
+VM pinned to four of its CPUs, four UDP threads. By UDP each from a first stage well below the limit
+(a JVM's first stage near it can lose datagrams on the way in, and a find never climbs back past a
+first stage that failed); the cores and bandwidth are the split's own at its held stage (every row,
+and the halves beside the sockets', `GRIDGAME_HAND_OUT=beside`, within a step of these: the log):
+
+| Scenario | Players' packets | Before | After (in sight) | What fills after | Cores, out after |
+|---|---|---|---|---|---|
+| `spread` | handed in | 4,500 | 5,500 (365) | the four CPUs (the process 3.3-3.6 cores): halves behind, 0.2% dropped | 2.51, 7.25 Gbit/s |
+| `brawl` | handed in | 5,500 | 9,000 (108) | the tick again (14ms at 9,000) and the four CPUs | 2.69, 5.19 Gbit/s |
+| `crowd` | handed in | 800 | 1,000 (684) | 0.9% dropped | 0.75, 2.13 Gbit/s |
+| `spread` | by UDP | 5,000 | 4,650 (280) | the way in, 0.2% | 1.47, 5.05 Gbit/s |
+| `brawl` | by UDP | 6,250 | 6,500 (107) | the way in, 0.5% | 1.81, 3.69 Gbit/s |
+| `crowd` | by UDP | 1,000 | 1,250 (934) | 0.2% dropped | 0.96, 3.47 Gbit/s |
+| `spread` | by UDP, the node's `rmem_max` 8MB | 5,250 | 6,250 (455) | the way in, 0.3% | 2.78, 9.48 Gbit/s |
+| `brawl` | by UDP, the node's `rmem_max` 8MB | 6,250 | 8,500 (107) | the way in, 0.1%, and the tick 19ms | 2.93, 4.79 Gbit/s |
+
+- **The tick fell to a third.** At 4,750 in `spread` (handed in, fixed stages, twice): 11.3ms
+  before, 3.9-4.2ms after, its thread from 0.36 of a core to 0.11; each UDP thread from 0.25 to 0.31,
+  the server's cores the same (1.45 against 1.43): the handing out costs on four threads what it did
+  on one. With one half on the tick (`GRIDGAME_HAND_OUT=tick`) it cost nothing: 11.1-11.4ms.
+- **Handed in, a server holds a fifth more in `spread` and two thirds more in `brawl`**; what fills
+  then is the four CPUs (the bench's own players and receivers on them too) and, in `brawl`, the tick
+  again, its simulation and deciding (14ms at 9,000).
+- **By UDP, the way in is what fills first** (each socket's receive buffer: 416KB, `net.core.rmem_max`),
+  in `spread` before the split as after it; a socket's thread that hands out a tick doesn't read
+  meanwhile, and the split holds a step less there (4,650 against 5,000; beside the sockets, the
+  same). In `brawl` the tick filled before the way in, and the split holds a step more. **With the
+  node's `rmem_max` raised** (no pod can: ops/kubernetes/CLAUDE.md) the way in has room, and the split
+  holds a fifth more in `spread` (6,250) and a third more in `brawl` (8,500).
+- **A crowd holds a quarter more** (1,000 handed in, 1,250 by UDP): there each thing said goes to
+  most of the world, and its handing out is most of the work.
+- **On a Mac, a step less**, where its two UDP threads are what fill (`spread` 2,750 against 3,000
+  handed in, `brawl` 3,000 against 3,250, by UDP 2,500 / 2,650 against 2,650 / 2,750; a crowd the
+  same or more): the halves add to them. Beside the sockets (`GRIDGAME_HAND_OUT=beside`) a Mac holds
+  what it did. A server whose UDP threads fill before its tick is better off beside.
 
 **With several UDP threads, 2026-11-21** (plan 1: several sockets a thread each, the tick's
 datagrams signed on their threads, epoll in Linux): `--find`'s last stage held, the build before
@@ -387,12 +447,9 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Less to send**: a shot's position in a dozen bytes as a step's is, and players far across the
   screen told at half the rate. (More threads sending is built: design/networking.md, *Several
   sockets, a thread each*.)
-- **The handing out off the tick's thread**: with the sending on the sockets' threads, most of what
-  is left of a full world's tick is handing what was said to whoever is in sight of it (`Nearby`'s
-  `handOut`), on the one thread (*How many it holds*). Cutting `Nearby` in two, the deciding on the
-  tick and the handing out on the sending threads, is plan 2's first phase
-  (`plans/mmo-scale-2-relays.md`).
-- **The world on more than one server.** One process plays it, on the central server
+- **The world on more than one server.** One process plays it, on the central server, its handing
+  out on that process's own threads (the tape a relay would be sent over a link, and the relays
+  themselves, are plan 2's phase 2, after its measurement of what the simulation alone holds)
   (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs: regions as
   servers of their own, with what happens at their borders; the telling handed to servers of its
   own beside one world; or copies of the world). Each has a plan since 2026-11-21, with how it is
@@ -424,7 +481,12 @@ an arrival is sent and who is told of them; what walking brings into sight and t
 everyone said again; a step told as a step and anything else whole; a shot told every third tick and
 a bounce at once; and, over thousands of random steps, jumps, arrivals and leavers, every player's
 client — a model of it, reading TCP before the tick's datagram and after — knowing exactly who and
-what is in its sight after every tick), `GameClientSightTest` (the client: the server's cell, a join
+what is in its sight after every tick; again with the listeners in three halves on threads of their
+own, `nearby_test_3_halves`), `NearbyThreadsTest` (server: the same world played twice from a seed,
+its halves in the tick and on threads held back while it ticks on, every player sent the same bytes;
+a half too far behind dropping those ticks' datagrams and nothing else; a world closed with ticks
+waiting on its halves sending none of them; nothing handed out on the tick's thread),
+`GameClientSightTest` (the client: the server's cell, a join
 saying who, out of sight by the server's word, our own cell and silence, back as themselves, steps,
 leavers, what lies out of sight forgotten and a fence put back), `PacketBatchTest` and
 `PacketRoundTripTest` (a step's eleven bytes among whole packets), `ProjectileFlightTest` (a shot
