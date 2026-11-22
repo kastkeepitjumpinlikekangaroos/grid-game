@@ -168,6 +168,7 @@ object MatchSpec {
 
   def matchIdOf(m: JsonObject): UUID = uuid(m, "matchId")
   def playerIdOf(m: JsonObject): UUID = uuid(m, "playerId")
+  private[cluster] def uuidOf(m: JsonObject, k: String): UUID = uuid(m, k)
 
   private def uuid(m: JsonObject, k: String): UUID =
     try if (m.has(k)) UUID.fromString(m.get(k).getAsString) else null

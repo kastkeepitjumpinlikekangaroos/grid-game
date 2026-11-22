@@ -132,7 +132,7 @@ otherwise.
 | 0x14 | SESSION_END       | TCP       | Why the server is closing the session (server -> client): [21] REPLACED (logged in elsewhere) or REVOKED (logged out) |
 | 0x15 | COOLDOWN_RESET    | TCP       | R: a player's ability cooldowns reset (below) |
 | 0x16 | PROBLEM_REPORT    | TCP       | A player's problem report: asked for, given a ticket or refused, kept under its code (below) |
-| 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it (server -> client; below) |
+| 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it, or the MMO's world, which a zone server always does (server -> client; below) |
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
@@ -165,7 +165,7 @@ keeps it private.
 | 2 REFRESH | [22-53] refresh token | log in with the token an earlier login was given (design/networking.md, *Staying logged in*) |
 | 3 LOGOUT | [22-53] refresh token | end the token's login: no reply, and every session of it is closed |
 | 4 UPLOAD | [22-37] an upload's ticket, [38-53] its report's id | log a problem report's upload connection in: it becomes that upload, never a session (below) |
-| 5 MATCH_JOIN | [22-37] the match ticket | log in to a match server, for the match the player was sent there to play (MATCH_ASSIGN): a session of that server's own, for that match alone |
+| 5 MATCH_JOIN | [22-37] the match ticket | log in to a match server, for the match the player was sent there to play (MATCH_ASSIGN): a session of that server's own, for that match alone; or to a zone server, for the zone of the MMO they were sent into (a ticket good once) |
 
 A `PROJECTILE_UPDATE` carries one of these `ProjectileAction`s:
 
@@ -244,6 +244,14 @@ one packet (design/networking.md, *Match servers*). The client connects once it 
 | 0 ADDRESS | [22] the address's length (4 or 16; anything else is malformed), [23-38] the address, [39-40] the port, [41-56] the player's ticket | where the match server is, and what to log in to it with |
 | 1 IDENTITY | [22-53] the SHA-256 of the match server's TLS key (`MatchAssignPacket.fingerprint` writes it as `ServerIdentity` does) | the key the match server will show: the client holds it to that one |
 
+The MMO's world is played on a zone server, always (design/mmo.md, *Going in, and leaving*;
+design/networking.md, *The MMO's zones*): after `MMO_JOIN` (and JOINED, the world's lobby) the
+client is sent a `MATCH_ASSIGN` for it as for a match, once the zone's server expects it. The zone
+server's GAME_STARTING follows the login, then the world as an arrival is sent it. The ticket is
+good once. An address of 0.0.0.0 (or `::`, any "any local" address) is a zone server inside the
+server the client is logged in to (`MatchServer.SameHostAsCentral`): the client connects to the host
+it logged in to, by the name or address it used (`MatchConnection.hostFor`), on the port given.
+
 ## Connection Flow
 
 ```
@@ -319,6 +327,26 @@ Client                         Central server                     Match server
    │<─── MATCH_HISTORY STATS ─────│  (ranked)                          │
    │                               │═══ recorded ═════════════════════>│
    │<─── SCORE_END ────────────────────────────────────────────────────│  (then closed)
+```
+
+The MMO's world, the same way, on a zone server (design/networking.md, *The MMO's zones*), which a
+player arrives in while it runs:
+
+```
+Client                         Central server                     Zone server
+   │──── LOBBY_ACTION MMO_JOIN ──>│                                    │
+   │<─── LOBBY_ACTION JOINED ─────│  (the world's lobby)               │
+   │                               │═══ open (the first on the way) ══>│
+   │                               │<══ opened ════════════════════════│
+   │                               │═══ expect (the player, a ticket) ═>│
+   │                               │<══ expecting ═════════════════════│
+   │<─── MATCH_ASSIGN ADDRESS, IDENTITY ──│  (0.0.0.0: the host logged in to)
+   │═══ TLS 1.3 Handshake, held to that key ═══════════════════════════│
+   │──── AUTH_REQUEST MATCH_JOIN ─────────────────────────────────────>│  (the ticket, used up)
+   │<─── SESSION_TOKEN, AUTH_RESPONSE, GAME_STARTING, MATCH_INFO, WORLD_INFO, PLAYER_JOIN... ─│
+   │                               │<══ arrived ═══════════════════════│
+   │<══> the world: steps, shots, items, traps, R, chat, told by range ═>│
+   │──── LOBBY_ACTION LEAVE ─────>│═══ remove ═══════════════════════>│  (the last out: close)
 ```
 
 A client whose connection dropped logs in again on a new one with its refresh token

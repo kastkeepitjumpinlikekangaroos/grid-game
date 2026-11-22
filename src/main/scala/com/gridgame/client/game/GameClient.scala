@@ -152,6 +152,8 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     knockbacksSeen = 0
     beginScoring()
     localHealth.set(getSelectedCharacterMaxHealth)
+    // In the world again after its server was lost: the chat says so (MatchConnection)
+    backInTheWorld()
     // Its recording began as the packet arrived (Diagnostics.packetTap): what the lobby said of it
     noteMatchStarting()
     if (gameStartingListener != null) gameStartingListener()
@@ -161,6 +163,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
   def returnToLobbyBrowser(): Unit = {
     clientState = ClientState.LOBBY_BROWSER
     forgetLobby()
+    forgetReentry()
     isPracticeMode = false
     isMmoMode = false
     localTeamId = 0

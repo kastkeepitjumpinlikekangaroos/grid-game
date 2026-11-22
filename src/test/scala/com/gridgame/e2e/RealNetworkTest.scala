@@ -139,9 +139,10 @@ class RealNetworkTest {
   }
 
   /**
-   * The MMO's world (design/mmo.md) over the wire, on the world's own clocks: the first to press the
-   * button opens it and is put at its hub, the next arrives in the same world while it runs, each
-   * sees the other walk, and the last to leave closes it.
+   * The MMO's world (design/mmo.md) over the wire, on the world's own clocks, played on the zone server
+   * the server starts inside itself (it has no control port) and entered there by a ticket: the first to
+   * press the button opens it and is put at its hub, the next arrives in the same world while it runs,
+   * each sees the other walk, and the last to leave closes it.
    */
   @Test def twoPlayersMeetInTheMmosWorldAndTheLastToLeaveClosesIt(): Unit = {
     val port = freePort()
@@ -167,8 +168,12 @@ class RealNetworkTest {
     bob.selectCharacter(CharacterId.Vampire.id)
     bob.joinMmo()
     waitUntil("bob in the world")(inTheWorld(bob))
-    val gi = server.lobbyManager.worldLobby.gameInstance
+    // Played on the zone server inside the server (it has no control port), entered by a ticket
+    val gi = E2EServer.world(server)
+    assertNotNull("the world, on the zone server inside", gi)
     assertTrue("one world, on its own clocks", gi.persistent && gi.isRunning)
+    assertTrue("none of it played by the server itself", E2EServer.instances(server).isEmpty)
+    assertTrue("each on its own connection to the zone server", alice.onMatchServer && bob.onMatchServer)
     waitUntil("the server to say where it has each")(alice.toldByRange && bob.toldByRange)
 
     // The world tells each only what is near them (design/mmo.md, *Told only what is near*). Put

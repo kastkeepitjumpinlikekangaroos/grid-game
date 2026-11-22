@@ -103,6 +103,7 @@ trait Connection { this: GameClient =>
     clientState = ClientState.CONNECTING
     networkThread.sessionToken = null
     closeMatchConnection()
+    forgetReentry()
     forgetMatch()
     newLife()
 

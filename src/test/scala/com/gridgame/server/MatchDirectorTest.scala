@@ -125,7 +125,7 @@ class MatchDirectorTest {
     assertTrue("the control link opened", opened.await(5, TimeUnit.SECONDS))
     scripted += this
 
-    def register(): Unit = {
+    def register(zones: Int = -1): Unit = {
       val m = ControlLink.message("register")
       m.addProperty("host", "127.0.0.1")
       m.addProperty("port", 26000 + scripted.indexOf(this))
@@ -134,6 +134,7 @@ class MatchDirectorTest {
       m.addProperty("fingerprint", MatchAssignPacket.fingerprintOf(key))
       m.addProperty("build", "test")
       m.addProperty("capacity", capacity)
+      if (zones >= 0) m.addProperty("zones", zones)
       link.send(m)
     }
 
@@ -286,6 +287,26 @@ class MatchDirectorTest {
     assertEquals(matchOf(big), spec.matchId)
     assertEquals(5, spec.slots)
     assertEquals(32, spec.players.size)
+  }
+
+  @Test def aZoneServerOfNoSlotsIsHandedNoMatchAndOneOfNeitherIsNotRegistered(): Unit = {
+    val port = startDirector()
+    // A zone server: room for a zone of the MMO, none for matches
+    val zoneOnly = new Scripted(port, capacity = 0)
+    zoneOnly.register(zones = 1)
+    waitUntil("it to register")(director.registered == 1)
+    assertEquals("no slots free", 0, director.free)
+    val lobby = launch(2)
+    zoneOnly.nothing("start")
+    assertEquals("the match waits for a match server", 1, director.queued)
+    val a = registered(port, capacity = 2)
+    assertEquals(matchOf(lobby), a.start().matchId)
+    // Room for neither: closed, never registered
+    val useless = new Scripted(port, capacity = 0)
+    useless.register(zones = 0)
+    Thread.sleep(300)
+    assertEquals(2, director.registered)
+    assertFalse(useless.link.isOpen)
   }
 
   @Test def aMatchServerGoingAwayLosesEveryMatchItHeld(): Unit = {

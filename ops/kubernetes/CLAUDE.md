@@ -11,7 +11,7 @@ ops/kubernetes/kind-up.sh       # cluster, Agones, the image, the servers; again
 GRIDGAME_AUDIO=off bazel run //src/test/scala/com/gridgame/e2e:cluster_smoke -- 127.0.0.1 25570 4
 ops/kubernetes/kind-down.sh     # all of it gone, accounts too
 ops/kubernetes/loadtest.sh /tmp/lt --pin=6-7 --others=0-5 --hog=2 -- --stages=8,16,24   # below
-ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,200,300  # the MMO's world
+ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,200,300  # the MMO's world (--zone-server: its own)
 ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find                   # the world bench on Linux
 ops/kubernetes/worldbench.sh /tmp/fb --pin=4-7 --fanout -- 1000 18 320 --sockets=1,2,4      # what several UDP sockets send
 ```
@@ -62,6 +62,18 @@ GC and heap it used (its status line).
   (`portPolicy: Dynamic`, `protocol: TCPUDP`: TCP and UDP on one number) on its node's address, which
   is what it tells the central server its players are to use. `GRIDGAME_PUBLIC_HOST` /
   `GRIDGAME_PUBLIC_PORT` say otherwise (the kind overlay says 127.0.0.1).
+- **The MMO's world is played on one of them** (since 2026-11-22: design/mmo.md, *Going in, and
+  leaving*; design/networking.md, *The MMO's zones*). Every match server registers room for one zone
+  (`--zones`, 1 by default), and the central server's zones' director opens the world's zone on the one
+  with the most room as its first player is on the way, beside whatever matches it plays: its world is
+  loaded from `worlds/` under the match server's working directory, `/app` in the image, which has them
+  (the central server needs none now). While it hosts the zone it is Allocated, as while it plays a
+  match. Its players are sent there by MATCH_ASSIGN as a match's are, by the address and Agones port it
+  registered (127.0.0.1 and 26000-26009 on kind). Until the zones have a fleet of their own (plans/
+  mmo-scale-3-regions.md, phase 4: `--matches=0 --zones=1` pods sized for a world, below, and
+  `--zones=0` on the match servers), a pod hosting the world shares its half-core request with its
+  matches, and a fleet scaled down drains it: its matches played out, its zone not waited for (the
+  world's players go back in at the hub on another pod as it stops).
 - **The autoscaler keeps 8 slots free** across the fleet (`type: Counter` on `matches`: one pod at
   least, ten at most, looked at every 10s): a lobby starting never waits for a pod to start. Played
   with ten matches at once on kind, one pod took all ten and the autoscaler added a second as only six
@@ -85,7 +97,8 @@ GC and heap it used (its status line).
   load test's own, unpinned in the JVM), a tenth more (0.25-0.26 / 0.37-0.38): two threads woken
   every match tick for little to send each. The central server
   (`base/central.yaml`, no processor count) sees the node's and binds up to four. **A server that
-  hosts the MMO's world** (the central server today; plan 3's zone servers) should set
+  hosts the MMO's world** (a match-server pod today, the world beside its matches; plan 3's zone
+  servers, a fleet of their own, next) should set
   `GRIDGAME_UDP_THREADS=4` and `-XX:ActiveProcessorCount=4`, and ask for what the world bench
   measured at its limits in Linux (2026-11-21, four threads, its players' packets by UDP: 4,500 in
   `spread`, 6,000 in `brawl`): its own threads 1.5-1.6 cores (the tick at most one, each UDP thread a
@@ -265,21 +278,25 @@ otherwise.
 
 ## The MMO's world, from real clients
 
-`loadtest.sh <out-dir> --mmo [--pin=4-7 --others=0-3] -- --stages=100,200,300 [--spread=150]` loads the
-MMO's world with real clients (`e2e:load_driver --mmo`): no match server; the central server plays
-the world, as it does (design/mmo.md, *Going in, and leaving*), held to `--pin`, `--cpus` and
-`--memory` itself, and logs a status line every 10s (`--status-seconds=10`: its matches, players,
-ticks, CPU, GC and heap, in a match server's words). Each client signs up, presses the MMO button,
+`loadtest.sh <out-dir> --mmo [--zone-server] [--pin=4-7 --others=0-3] -- --stages=100,200,300 [--spread=150]`
+loads the MMO's world with real clients (`e2e:load_driver --mmo`). With `--mmo` alone there is no match
+server: the central server plays the world on the zone server it starts inside itself (it has no
+control port: design/mmo.md, *Going in, and leaving*), held to `--pin`, `--cpus` and `--memory`, and
+logs a status line every 10s (`--status-seconds=10`: its matches, zones, players, ticks, CPU, GC and
+heap, in a match server's words; the zone server inside says nothing of its own). With
+`--zone-server` the world is played on a zone server of its own (`match_server --matches=0
+--zones=1`), held to those and logging its status as a match server does, and the central server, with
+a control port as in a cluster, runs on `--others` (its CPU, Docker's count, a column of the report).
+Each client signs up, presses the MMO button, is sent to the world's zone server with a ticket,
 arrives at the hub and walks out to a place of its own within `--spread` cells of the hub's middle,
 then walks about and fires at someone in sight every 0.6-1s. Each stage is held a minute after 20s
-to settle, and the report says, as for matches, the round trips (the session's heartbeat), the
+to settle, and the report says, as for matches, the round trips (the zone server's heartbeat), the
 server's CPU and ticks, its container's CPU and memory, and the driver's CPU (which must not be what
 runs out: it needs about 9MB a client, 300 at most here). The world is loaded from `worlds/` under
-the server's working directory, which the image keeps in `/app`: the script links it into `/data`
-(the central server's directory in the cluster is `/data` as well, with no worlds there: the MMO
-can't open on kind as it is, `base/central.yaml`). It is what plan 3 measures a world played on a
-server of its own against (plans/mmo-scale-3-regions.md, phase 1): not capacity, which the world
-bench measures, but the cost and the round trips of real connections.
+the zone server's working directory, which the image keeps in `/app`: with `--mmo` alone the script
+links it into `/data`, the central server's (a match server's pod runs in `/app`, so on kind the world
+opens there as deployed). Not capacity, which the world bench measures, but the cost and the round
+trips of real connections.
 
 Measured 2026-11-21 (`--mmo --pin=4-7 --others=0-3 --memory=2g -- --stages=100,200,300 --hold=40`,
 the kind cluster paused): every client in the world within 13s of its stage starting, none out of it
@@ -290,6 +307,28 @@ during the holds.
 | 100 | 12 | 0 / 4 / 59ms | 0.21, ≤6ms / 8ms | 0.5 cores |
 | 200 | 27 | 0 / 4 / 108ms | 0.23, ≤11ms / 11ms | 0.9 |
 | 300 | 42 | 0 / 9 / 121ms | 0.27, ≤11ms / 23ms | 1.3 |
+
+**Played on a zone server since 2026-11-22** (plans/mmo-scale-3-regions.md, phase 1), measured that day
+back to back with the build before (693c375, the world on the central server itself) from frozen jars,
+alternated twice, the same flags (`--pin=4-7 --others=0-3 --memory=2g -- --stages=100,200,300
+--hold=40`, the kind cluster paused). Every client in the world within 11-13s of its stage, none out of
+it during the holds; 11-13 / 25-27 / 38-43 in sight of each. The server's cores, the round trips' p99 /
+max, the ticks' p99 late, the container's memory, at 100 / 200 / 300 (both runs):
+
+| The world played | Cores | Round trips p99 / max | Ticks p99 | Memory |
+|---|---|---|---|---|
+| on the central server (before) | 0.23-0.24 / 0.26-0.27 / 0.26-0.27 | 3 / 4 / 5ms; 7-9 / 36-42 / 53-56ms | ≤9-11ms | 284-317MiB |
+| on the zone server inside it (`--mmo`) | 0.24 / 0.28 / 0.28-0.29 | 2-3 / 3 / 4ms; 5-27 / 7-42 / 63-66ms | ≤11 / ≤6-7 / ≤4ms | 305-405MiB |
+| on a zone server of its own (`--zone-server`) | 0.22-0.23 / 0.25-0.26 / 0.26, and the central 0.03-0.05 | 3 / 3-4 / 4-5ms; 12-21 / 42-46 / 46-69ms | ≤11 / ≤11 / ≤6-8ms | 243-276MiB, and the central's |
+
+- **It costs what it did.** Inside the central server, 0.01-0.02 of a core more at 200 and 300 in both
+  rounds (within this machine's drift, in the same direction twice): a second server's sockets and
+  threads in the process (42 threads against 24) and a second session a player; 20-90MiB more memory
+  for the same. On a zone server of its own, the world costs that server what it cost the central one,
+  and the central server, left with the sessions and heartbeats, 0.03-0.05.
+- Round trips are the zone server's heartbeat now (the client's to the server its world is on): the
+  same, p99 4-5ms at 300. Ticks the same or better, within Docker's timer floor; one 96ms worst tick on
+  a zone server of its own at 200 (one window), none past 11ms in any other.
 
 ## The local cluster
 
@@ -337,3 +376,8 @@ own client (its windows), nor on a real cloud cluster.
 - **The central server is one process**: logins and lobbies don't scale with the match servers
   (the load test, 2026-11: a match costs about 0.015 of a core and 1.1 Mbit/s; one server process
   ran 80 at once on a laptop without reaching its limit).
+- **No fleet of zone servers yet** (plans/mmo-scale-3-regions.md, phase 4): the world is played on a
+  match-server pod, sized for sixteen slots of matches (two processors to its JVM, so one UDP socket),
+  beside them. A world of hundreds wants a pod of its own: `--matches=0 --zones=1`,
+  `GRIDGAME_UDP_THREADS=4` and its processor count raised to match, the node's `rmem_max` raised, three
+  cores asked for (*How it is laid out*), and the match servers `--zones=0`.

@@ -49,12 +49,38 @@ final class ServerNetwork(port: Int, sslCtx: SslContext, newTcpHandler: () => Tc
   private var udpGroup: EventLoopGroup = _
   private var tcpServerChannel: Channel = _
   @volatile private var udpChannels: Seq[Channel] = Nil
+  @volatile private var bound: Int = port
 
-  /** Listen on TCP and UDP. */
+  /** The port it listens on: `port`, or the one the system chose if that was 0 (TCP's and UDP's,
+    * the same number). */
+  def boundPort: Int = bound
+
+  /**
+   * Listen on TCP and UDP. On port 0, a port the system chooses for TCP and the same number for UDP
+   * (a zone server inside the central server listens wherever nothing else does: GameServer); if
+   * that number is taken for UDP, another is chosen, a few times at most.
+   */
   def bind(): Unit = {
     bossGroup = new NioEventLoopGroup(1)
     workerGroup = new NioEventLoopGroup()
+    var tries = 0
+    var done = false
+    while (!done) {
+      try { bindOn(port); done = true }
+      catch {
+        case e: Exception if port == 0 && tries < 5 && udpChannels.isEmpty =>
+          // The TCP port the system chose was taken for UDP: let it go, and ask again
+          tries += 1
+          if (tcpServerChannel != null) tcpServerChannel.close().sync()
+          if (udpGroup != null) udpGroup.shutdownGracefully()
+          tcpServerChannel = null
+          udpGroup = null
+          System.err.println(s"Server network: port $bound was taken for UDP ($e); trying another")
+      }
+    }
+  }
 
+  private def bindOn(port: Int): Unit = {
     // TCP Server
     val tcpBootstrap = new ServerBootstrap()
     tcpBootstrap.group(bossGroup, workerGroup)
@@ -74,13 +100,14 @@ final class ServerNetwork(port: Int, sslCtx: SslContext, newTcpHandler: () => Tc
       .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, new WriteBufferWaterMark(64 * 1024, 256 * 1024))
 
     tcpServerChannel = tcpBootstrap.bind(port).sync().channel()
-    println(s"TCP server listening on port $port")
+    bound = tcpServerChannel.localAddress().asInstanceOf[InetSocketAddress].getPort
+    println(s"TCP server listening on port $bound")
 
     // UDP: as many sockets on the port as asked, a thread each
     udpGroup = ServerNetwork.udpLoops(udpThreads)
-    udpChannels = ServerNetwork.bindUdpSockets(udpGroup, port, udpThreads, () => newUdpHandler())
+    udpChannels = ServerNetwork.bindUdpSockets(udpGroup, bound, udpThreads, () => newUdpHandler())
     outbox.attachUdpChannels(udpChannels)
-    println(s"UDP server listening on port $port: ${ServerNetwork.describe(udpChannels)}")
+    println(s"UDP server listening on port $bound: ${ServerNetwork.describe(udpChannels)}")
   }
 
   /** Block until the TCP socket closes. */

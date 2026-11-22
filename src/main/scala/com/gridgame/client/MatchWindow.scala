@@ -56,6 +56,9 @@ private[client] final class MatchWindow(app: Screens) {
   // screen toggling, the focus coming and going
   private var hitchesFrom = 0L
 
+  /** Is the match's window up (between `open` and `close`)? */
+  def isOpen: Boolean = renderLoop != null
+
   def open(stage: Stage): Unit = {
     switchScreen()
 

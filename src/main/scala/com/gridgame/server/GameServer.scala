@@ -8,7 +8,7 @@ import com.gridgame.common.observability.Metrics
 import com.gridgame.common.observability.Telemetry
 import com.gridgame.common.protocol._
 import com.gridgame.server.account.{AccountQueries, AuthDatabase, AuthService}
-import com.gridgame.server.cluster.{DirectorHost, MatchDirector}
+import com.gridgame.server.cluster.{DirectorHost, MatchDirector, MatchServer, ZoneDirector, ZoneHost}
 import com.gridgame.server.game.{GameInstance, MatchJournal, MatchJournals, MatchOutcome, ProcessStatus}
 import com.gridgame.server.lobby._
 import com.gridgame.server.net._
@@ -34,10 +34,17 @@ import scala.jdk.CollectionConverters._
  * What spans them lives here: the players who are connected at all, a player joining, leaving or
  * going quiet, chat (ChatRelay), the end of a match (MatchEnd) and players' problem reports
  * (ProblemReports), kept in `reportsFolder` with the journal of the match each is about.
+ *
+ * The MMO's world is played on zone servers (design/mmo.md, *Going in, and leaving*): its zones'
+ * director (`zones`) sends each player into it there. With a control port (`enableMatchServers`) the
+ * zone servers are the ones that register on it; without one, `start` starts a zone server inside
+ * this process (`startOwnZoneServer`), listening for players on `zonePort` (0: a port the system
+ * chooses, which players are told), so one path takes everyone into the world, the tests' included.
  */
 class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.defaultFolder(),
-                 reportLimits: ProblemReports.Limits = ProblemReports.Limits())
-    extends PacketRouter with LobbyHost with DirectorHost {
+                 reportLimits: ProblemReports.Limits = ProblemReports.Limits(),
+                 zonePort: Int = GameServer.zonePortWanted())
+    extends PacketRouter with LobbyHost with DirectorHost with ZoneHost {
   // Global state: all connected players regardless of lobby/game
   private val connectedPlayers = new ConcurrentHashMap[UUID, Player]()
 
@@ -72,21 +79,68 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
   val identity: TlsProvider.Identity = TlsProvider.load()
   private val network = new ServerNetwork(port, identity.context, () => tcpHandler(), () => udpHandler(), outbox)
 
-  // The match servers, if matches are played on them (enableMatchServers) rather than here
+  // The control port: the match servers, if matches are played on them (enableMatchServers) rather
+  // than here, and the zone servers the MMO's world is played on
   @volatile private var director: MatchDirector = _
+  /** The MMO's zones' director (design/mmo.md): which zone server has the world, and who is on their
+    * way into it. Null until there is a control port to hear zone servers on. */
+  @volatile private[server] var zones: ZoneDirector = _
+  /** The zone server inside this process, when it has no control port of its own (`start`). */
+  @volatile private[server] var ownZoneServer: MatchServer = _
 
   /**
    * Play every match on match servers rather than here (design/networking.md, *Match servers*):
    * listen for them on `controlPort`, where they prove they hold `secret`. A match waits `waitMs` at
-   * most for one to have room for it. Before `start`.
+   * most for one to have room for it. The MMO's world is played on those of them with room for a
+   * zone. Before `start`.
    */
   def enableMatchServers(controlPort: Int, secret: Array[Byte], waitMs: Long = MatchDirector.WaitMs): MatchDirector = {
     val d = new MatchDirector(controlPort, secret, identity, this, waitMs)
+    playZonesOn(d)
     d.bind()
     director = d
     launcher.remote = d
     d
   }
+
+  /** The MMO's zones directed among the servers registered on `d`. */
+  private def playZonesOn(d: MatchDirector): Unit = {
+    val z = new ZoneDirector(() => d.registeredServers, this)
+    d.zones = z
+    zones = z
+    launcher.zones = z
+  }
+
+  /**
+   * The zone server a server with no control port plays the MMO's world on: a match server of no
+   * matches and room for one zone, inside this process, on `gamePort` (0: one the system chooses), which
+   * dials a control port of this server's own on loopback, proved by a secret made now and never
+   * kept. Its players are told this server's own address (`MatchServer.SameHostAsCentral`: whatever
+   * address they reached this one by) and its port. Once only; `start` does it.
+   */
+  private[server] def startOwnZoneServer(gamePort: Int = zonePort): MatchServer = synchronized {
+    if (ownZoneServer == null) {
+      val secret = new Array[Byte](32)
+      new java.security.SecureRandom().nextBytes(secret)
+      val d = new MatchDirector(0, secret, identity, this, bindHost = "127.0.0.1")
+      playZonesOn(d)
+      d.bind()
+      director = d
+      val ms = new MatchServer(MatchServer.Config(gamePort, "127.0.0.1", d.boundPort, secret,
+        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = 1,
+        centralIdentity = Some(identity.fingerprint), statusEveryMs = 0L))
+      ms.start()
+      ownZoneServer = ms
+      println(s"The MMO's world: played on a zone server inside this one, on port ${ms.gamePort}")
+    }
+    ownZoneServer
+  }
+
+  // ── The MMO's zones' director (ZoneHost) ───────────────────────────────────
+
+  def entryFailed(playerId: UUID, reason: Byte): Unit = lobbyHandler.worldEntryFailed(playerId, reason)
+
+  def leftTheWorld(playerId: UUID): Unit = { lobbyHandler.outOfTheWorld(playerId); () }
 
   // A login that replaces a session the server still holds open ends that session as leaving would
   sessions.onSessionReplaced = playerId => leaveEverything(playerId, connectedPlayers.get(playerId))
@@ -121,9 +175,15 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
   private def logStatus(): Unit = {
     val since = processStatus.take()
     val played = gameInstances.values().asScala.toSeq
-    if (played.isEmpty && saidIdle) return
-    saidIdle = played.isEmpty
-    println(s"Server: status: ${played.size} match(es) playing, ${played.iterator.map(_.registry.size).sum} players; $since")
+    // The zone server inside it, if it has one, is in this process and says nothing of its own: its
+    // world's ticks are among the ones counted here
+    val own = ownZoneServer
+    val (zonesOpen, inZones) = if (own != null) (own.zonesHosted, own.zonePlayers) else (0, 0)
+    val idle = played.isEmpty && zonesOpen == 0
+    if (idle && saidIdle) return
+    saidIdle = idle
+    println(s"Server: status: ${played.size} match(es) playing, $zonesOpen zone(s), " +
+      s"${played.iterator.map(_.registry.size).sum + inZones} players; $since")
   }
 
   /** The handler each TCP connection's pipeline ends in. */
@@ -169,6 +229,8 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     // so a player can tell it from an impostor's the first time too
     println(s"Server identity: ${identity.fingerprint} (${identity.file})")
     network.bind()
+    // No control port, no zone servers registering on it: the MMO's world on one inside this process
+    if (director == null) startOwnZoneServer()
 
     // Schedule cleanup. Anything thrown is caught, an Error too: one escaping a periodic task
     // cancels it for good, and with it every timeout, session renewal and rate-limit sweep.
@@ -556,6 +618,8 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
     // Stop all game instances
     gameInstances.values().asScala.foreach(_.stop())
+    if (ownZoneServer != null) ownZoneServer.stop()
+    if (zones != null) zones.stop()
     if (director != null) director.stop()
 
     try {
@@ -579,4 +643,11 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 object GameServer {
   /** How often the cleanup loop deletes the refresh tokens of logins that have run out. */
   val RefreshPurgeIntervalMs: Long = 3600000L
+
+  /** The port the zone server inside a server with no control port listens on for players:
+    * GRIDGAME_ZONE_PORT (ServerMain's `--zone-port`), or 0, a port the system chooses (its players are
+    * told it), so any number of servers run side by side on one machine. A server players reach from
+    * outside a firewall or a router names one, and opens it as it opens its own. */
+  def zonePortWanted(env: String => String = System.getenv): Int =
+    Option(env("GRIDGAME_ZONE_PORT")).map(_.trim).filter(_.nonEmpty).flatMap(_.toIntOption).filter(p => p >= 0 && p <= 65535).getOrElse(0)
 }

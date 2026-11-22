@@ -33,6 +33,11 @@ final class MatchLauncher(host: LobbyHost) {
   /** Where matches are played when not here: null plays every match in this server. */
   @volatile var remote: RemoteMatches = null
 
+  /** Where the MMO's world is played: its zones, on zone servers (a server started alone hosts it on
+    * one inside itself: GameServer). Null where there is none (a test's server never started): the
+    * world can't be gone into there. */
+  @volatile var zones: WorldZones = null
+
   /**
    * Start a lobby's match: on a match server if there are any (`remote`), or here. Throws if it
    * couldn't be started, with nothing of it left running.
@@ -200,15 +205,17 @@ final class MatchLauncher(host: LobbyHost) {
   }
 
   /**
-   * Open the MMO's world (design/mmo.md): its match made on the world's file, one that doesn't end
-   * (`GameInstance.persistent`), and started with nobody in it; players then arrive in it one at a
-   * time (`arrive`). It is always played here, never on a match server: players come and go while
-   * it runs, where a match server is sent a match with its players already seated. Throws if it
-   * couldn't be started, with nothing of it left running.
+   * Open a zone of the MMO's world (design/mmo.md): its match made on `worldFile` (the world's own,
+   * unless told), one that doesn't end (`GameInstance.persistent`), and started with nobody in it;
+   * players then arrive in it one at a time (`arrive`). A zone server does it (cluster/ZoneHosting),
+   * told to by the central server, which plays no zone itself: its match has the zone's id
+   * (`lobby.matchId`). Throws if it couldn't be started, with nothing of it left running.
    */
-  def openWorld(lobby: Lobby): GameInstance = {
-    val worldPath = MatchLauncher.resolveWorldPath("worlds/" + lobby.worldFileName)
-    val instance = new GameInstance(lobby.id, worldPath, 0, host)
+  def openWorld(lobby: Lobby, worldFile: String = null): GameInstance = {
+    val worldPath = MatchLauncher.resolveWorldPath("worlds/" + (if (worldFile != null) worldFile else lobby.worldFileName))
+    val instance =
+      if (lobby.matchId != null) new GameInstance(lobby.id, worldPath, 0, host, lobby.matchId)
+      else new GameInstance(lobby.id, worldPath, 0, host)
     instance.persistent = true
     // Too big, and too full, to tell everyone everything: each player is told what is near them
     instance.tellOnlyWhoIsNear()

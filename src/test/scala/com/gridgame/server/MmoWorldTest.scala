@@ -1,8 +1,9 @@
 package com.gridgame.server
 
-import com.gridgame.common.WorldRegistry
+import com.gridgame.common.{Constants, WorldRegistry}
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
+import com.gridgame.server.cluster.MatchServer
 import com.gridgame.server.game.{Arrivals, GameInstance}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
 import io.netty.buffer.ByteBuf
@@ -15,42 +16,55 @@ import java.util.UUID
 import scala.collection.mutable
 
 /**
- * The MMO's world (design/mmo.md) through GameServer as clients drive it: the first to ask opens it,
- * everyone after arrives in the same one while it runs, each at its hub and told of everyone there
- * as everyone there is told of them, and only of what is near them (told by range: `NearbyTest` has
- * the whole of that); it has no opening, no end and no clock, and R is ready at once;
+ * The MMO's world (design/mmo.md) as clients drive it: through GameServer, which keeps the world's
+ * lobby and sends each player to the zone server the world is played on, and through that zone server,
+ * which they log in to with the ticket they were sent (the one GameServer starts inside itself when it
+ * has no control port: the same zone server, control link and director as a cluster's). The first to
+ * ask opens it, everyone after arrives in the same one while it runs, each at its hub and told of
+ * everyone there as everyone there is told of them, and only of what is near them (told by range:
+ * `NearbyTest` has the whole of that); it has no opening, no end and no clock, and R is ready at once;
  * a death brings a player back in the region they fell in; nobody is let in from a lobby or past its
- * seats, it is listed nowhere, and the last to leave closes it. Its match is begun, not started, as
- * the end-to-end tests' are, so nothing ticks but what the test ticks.
+ * seats, it is listed nowhere, and the last to leave closes it. The zone's match is begun, not started,
+ * as the end-to-end tests' are, so nothing ticks but what the test ticks. ZoneServerTest (e2e) has the
+ * zone servers themselves, over real sockets.
  */
 class MmoWorldTest {
   import ServerTestKit.server
-
-  server.launcher.startMatch = _.begin()
+  import MmoWorldTest.{udp, zone}
+  // The zone server up before anyone asks to go in (it registers with GameServer as it starts)
+  require(zone != null)
 
   private var seq = 0
   private def nextSeq(): Int = { seq += 1; seq }
   private val clients = mutable.Buffer[Client]()
-  // Where the server's datagrams go, each client's by its own address
-  private val udp = new EmbeddedChannel()
-  server.outbox.attachUdpChannel(udp)
   private val datagrams = mutable.Map[java.net.InetSocketAddress, mutable.Buffer[Packet]]()
+
+  private def waitUntil(what: String, ms: Long = 15000)(cond: => Boolean): Unit = {
+    val end = System.currentTimeMillis() + ms
+    while (!cond) {
+      if (System.currentTimeMillis() > end) throw new AssertionError(s"timed out waiting for $what")
+      Thread.sleep(5)
+    }
+  }
 
   private class Client(val name: String) {
     val id: UUID = UUID.randomUUID()
-    val channel = new EmbeddedChannel()
+    // Its session's connection to GameServer, and its connection to the zone server once sent there
+    val channel = new ServerTestKit.PeerChannel()
+    @volatile var zoneChannel: ServerTestKit.PeerChannel = _
     val address = new java.net.InetSocketAddress("127.0.0.1", ServerTestKit.freshPort())
     datagrams(address) = mutable.Buffer.empty
+    // What GameServer sent it, read off its channel and not yet handed to the test
+    private val fromCentral = mutable.Buffer[Packet]()
     server.sessions.channelToPlayer.put(channel, id) // as a login binds it
     server.sessions.playerTcpAddresses.put(id, address.getAddress)
     send(new PlayerJoinPacket(nextSeq(), id, new Position(1, 1), 0xFF3366CC, name))
-    heartbeat() // where its datagrams go, as a client's first heartbeat says
     clients += this
 
     def send(p: Packet): Unit = server.handleIncomingPacket(p, channel, null)
 
-    /** By UDP, from the client's address. */
-    def sendUdp(p: Packet): Unit = server.handleIncomingPacket(p, null, address)
+    /** By UDP to the zone server, from the client's address. */
+    def sendUdp(p: Packet): Unit = zone.handleIncomingPacket(p, null, address)
 
     def heartbeat(): Unit = sendUdp(new HeartbeatPacket(nextSeq(), id))
 
@@ -62,16 +76,53 @@ class MmoWorldTest {
         p.getHealth, 0, 0, p.getCharacterId, p.getTeamId, p.getServerMoves, 0, 0))
     }
 
-    def enter(charId: Byte = CharacterId.Wizard.id): Unit =
+    private def readCentral(): Unit = fromCentral ++=
+      Iterator.continually(channel.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode)
+
+    /**
+     * Press the MMO button: GameServer answers at once if it refuses, and otherwise sends where to go
+     * once the zone's server expects us (MATCH_ASSIGN: its address and a ticket, then its key), where
+     * we log in with the ticket, as the client does, and say where our datagrams come from.
+     */
+    def enter(charId: Byte = CharacterId.Wizard.id): Unit = {
       send(new LobbyActionPacket(nextSeq(), id, Packet.getCurrentTimestamp, LobbyAction.MMO_JOIN, 0.toShort,
         0.toByte, 0.toByte, 0.toByte, 0.toByte, 0.toByte, "", charId))
+      def answered: Option[Packet] = {
+        readCentral()
+        fromCentral.find {
+          case l: LobbyActionPacket => l.getAction == LobbyAction.ACTION_FAILED
+          case m: MatchAssignPacket => m.getPart == MatchAssignPart.IDENTITY
+          case _ => false
+        }
+      }
+      waitUntil(s"$name to be refused or sent where to go")(answered.isDefined)
+      if (answered.exists(_.isInstanceOf[MatchAssignPacket])) {
+        val ticket = fromCentral.collect { case m: MatchAssignPacket if m.getPart == MatchAssignPart.ADDRESS => m.getTicket }.last
+        zoneChannel = new ServerTestKit.PeerChannel()
+        zone.handleIncomingPacket(new AuthRequestPacket(nextSeq(), AuthAction.MATCH_JOIN,
+          java.util.Arrays.copyOf(ticket, Constants.REFRESH_TOKEN_SIZE)), zoneChannel, null)
+        heartbeat() // where its datagrams go, as a client's first heartbeat on the zone server says
+      }
+    }
 
     def leave(): Unit = send(new LobbyActionPacket(nextSeq(), id, LobbyAction.LEAVE))
 
-    def received(): Seq[Packet] =
-      Iterator.continually(channel.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode).toSeq
+    /** What GameServer sent it since the last call. */
+    def received(): Seq[Packet] = {
+      readCentral()
+      val got = fromCentral.toList
+      fromCentral.clear()
+      got
+    }
 
-    /** Everything it was sent since the last call, by TCP and then by datagram, with the world's
+    /** What the zone server sent it by TCP since the last call. */
+    def fromZone(): Seq[Packet] = {
+      val ch = zoneChannel
+      if (ch == null) Nil
+      else Iterator.continually(ch.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode).toSeq
+    }
+
+    /** Everything the world sent it since the last call, by TCP and then by datagram, with the world's
       * tick ended first: the world tells of what happens in it as its tick ends (Nearby). */
     def heard(): Seq[Packet] = {
       val w = world
@@ -85,11 +136,13 @@ class MmoWorldTest {
       }
       val byUdp = datagrams(address).toList
       datagrams(address).clear()
-      received() ++ byUdp
+      fromZone() ++ byUdp
     }
 
+    /** The world's lobby on GameServer, while in it. */
     def lobby: Lobby = server.lobbyManager.getPlayerLobby(id)
-    def world: GameInstance = { val l = lobby; if (l == null) null else l.gameInstance }
+    /** The zone's match on the zone server, once arrived in it. */
+    def world: GameInstance = zone.instanceOf(id)
     def player: Player = world.registry.get(id)
   }
 
@@ -111,7 +164,7 @@ class MmoWorldTest {
   // Whoever is still in the world leaves it, so the next test opens a world of its own
   @After def leaveTheWorld(): Unit = clients.foreach(c => if (c.lobby != null) c.leave())
 
-  @Test def theFirstToArriveOpensTheWorldAndIsPutInItsHub(): Unit = {
+  @Test def theFirstToArriveOpensTheWorldOnTheZoneServerAndIsPutInItsHub(): Unit = {
     val ann = new Client("ann")
     ann.enter(CharacterId.Gladiator.id)
     val lobby = ann.lobby
@@ -119,28 +172,40 @@ class MmoWorldTest {
     assertTrue(lobby.isMmo)
     assertEquals(LobbyStatus.IN_GAME, lobby.status)
     val gi = ann.world
+    assertNotNull("in the zone's world", gi)
+    assertTrue("played on the zone server", zone.zoneInstances.exists(_ eq gi))
+    assertFalse("not on GameServer", server.gameInstances.values().contains(gi))
+    assertNull("whose lobby has no match of its own here", lobby.gameInstance)
     assertTrue("a world that doesn't end", gi.persistent)
     assertTrue(gi.isRunning)
     assertTrue(gi.worldFile.endsWith(WorldRegistry.MmoWorld))
+    assertEquals("its match the world's lobby's", lobby.id, gi.gameId)
     val p = ann.player
     assertEquals("as the character asked for", CharacterId.Gladiator.id, p.getCharacterId)
     assertTrue(s"at the hub: ${p.getPosition}", gi.world.hub.contains(p.getPosition.getX, p.getPosition.getY))
     assertTrue("on one of its spawn points", gi.world.spawnPoints.exists(s => s.getX == p.getPosition.getX && s.getY == p.getPosition.getY))
 
-    // Told, in this order: the lobby, the match starting (which takes the client into its window),
-    // which match, the map, and where they were put
-    val got = ann.received()
+    // Told by GameServer: the lobby, then where to go; by the zone server, in this order: a session of
+    // its own, the match starting (which takes the client into its window), which match, the map, and
+    // where they were put
+    val central = ann.received()
+    val joined = central.indexWhere { case l: LobbyActionPacket => l.getAction == LobbyAction.JOINED; case _ => false }
+    val assigned = central.indexWhere { case m: MatchAssignPacket => m.getPart == MatchAssignPart.ADDRESS; case _ => false }
+    assertTrue(s"JOINED, then MATCH_ASSIGN: ${central.map(_.getType)}", joined >= 0 && assigned > joined)
+    val got = ann.fromZone()
     def at(what: String)(f: PartialFunction[Packet, Boolean]): Int = {
       val i = got.indexWhere(p => f.applyOrElse(p, (_: Packet) => false))
       assertTrue(s"$what in ${got.map(_.getType)}", i >= 0)
       i
     }
-    val joined = at("JOINED") { case l: LobbyActionPacket => l.getAction == LobbyAction.JOINED }
+    val token = at("SESSION_TOKEN") { case _: SessionTokenPacket => true }
+    val in = at("AUTH_RESPONSE") { case a: AuthResponsePacket => a.getSuccess }
     val starting = at("GAME_STARTING") { case l: LobbyActionPacket => l.getAction == LobbyAction.GAME_STARTING }
     val info = at("MATCH_INFO") { case e: GameEventPacket => e.getEventType == GameEvent.MATCH_INFO }
     val map = at("WORLD_INFO") { case w: WorldInfoPacket => w.getWorldFile == WorldRegistry.MmoWorld }
     val own = at("their own join") { case j: PlayerJoinPacket => j.getPlayerId == ann.id }
-    assertTrue(s"in order: $joined $starting $info $map $own", joined < starting && starting < info && info < map && map < own)
+    assertTrue(s"in order: $token $in $starting $info $map $own",
+      token < in && in < starting && starting < info && info < map && map < own)
     val echo = joinsOf(got).find(_.getPlayerId == ann.id).get
     assertEquals(p.getPosition.getX, echo.getPosition.getX)
     assertEquals(p.getPosition.getY, echo.getPosition.getY)
@@ -157,9 +222,9 @@ class MmoWorldTest {
     assertFalse("never time up", gi.isTimeUp)
     assertEquals("no countdown", 0, gi.getRemainingSeconds)
     assertEquals("R ready from the first moment, as in practice", 0L, gi.firstResetFrom)
-    ann.received()
+    ann.fromZone()
     gi.syncTimer()
-    assertFalse("no clock told", ann.received().exists {
+    assertFalse("no clock told", ann.fromZone().exists {
       case e: GameEventPacket => e.getEventType == GameEvent.TIME_SYNC
       case _ => false
     })
@@ -168,7 +233,7 @@ class MmoWorldTest {
   @Test def everyoneAfterArrivesInTheSameWorldAndEachIsToldOfTheOther(): Unit = {
     val ann = new Client("ann")
     ann.enter()
-    ann.received()
+    ann.fromZone()
     val bob = new Client("bob")
     bob.enter(CharacterId.Vampire.id)
     assertSame("the one world", ann.world, bob.world)
@@ -270,20 +335,21 @@ class MmoWorldTest {
     bob.enter()
     val lobby = ann.lobby
     val gi = ann.world
-    ann.received()
+    ann.fromZone()
 
     bring(bob, ann)
     ann.heard()
     bob.leave()
     assertNull(bob.lobby)
-    assertNull("out of the world", gi.registry.get(bob.id))
+    waitUntil("bob out of the world")(gi.registry.get(bob.id) == null)
     assertTrue("Ann is told", ann.heard().exists { case l: PlayerLeavePacket => l.getPlayerId == bob.id; case _ => false })
     assertTrue("the world goes on for Ann", gi.isRunning)
 
     ann.leave()
-    assertFalse("the last to leave closes it", gi.isRunning)
+    waitUntil("the last to leave to close it")(!gi.isRunning)
     assertNull(server.lobbyManager.getLobby(lobby.id))
     assertNull(server.lobbyManager.worldLobby)
+    waitUntil("the zone server to let it go")(zone.zonesHosted == 0)
 
     // ...and the next to ask opens a new one; a second within the last time is too soon
     ann.enter()
@@ -341,13 +407,42 @@ class MmoWorldTest {
     assertTrue(s"nor the hub of Cat's: $ofCat", ofCat.isEmpty)
   }
 
+  @Test def aSessionOnTheZoneServerIsRenewedPastItsTokensHourAsTheCentralServersAre(): Unit = {
+    // A world is played for hours, where a match is shorter than a token's hour: the zone server
+    // renews its sessions as the central server does (design/networking.md, layer 8), or every player
+    // in it would be dropped back to the hub as their token ran out (its handlers drop a session past it)
+    val ann = new Client("ann")
+    ann.enter()
+    ann.fromZone()
+    val now = System.currentTimeMillis()
+    zone.sessions.tokenCreationTime.put(ann.id, now - Constants.SESSION_TOKEN_LIFETIME_MS - 1000L)
+    zone.cleanup()
+    val renewed = ann.fromZone().collect { case t: SessionTokenPacket => t }
+    assertEquals("a new token, on her connection to the zone server", 1, renewed.size)
+    assertFalse("and she is still in it", zone.sessions.isExpired(ann.id, System.currentTimeMillis()))
+    assertNotNull(ann.world.registry.get(ann.id))
+  }
+
   @Test def aSeatIsHeldOnlyByThoseInTheWorld(): Unit = {
-    // A disconnect is a leave: the seat goes with the player, and with the last the world
+    // A disconnect from GameServer is a leave: the seat goes with the player, and with the last the world
     val ann = new Client("ann")
     ann.enter()
     val gi = ann.world
     server.handleDisconnect(ann.channel)
-    assertNull(gi.registry.get(ann.id))
-    assertFalse(gi.isRunning)
+    waitUntil("ann out of the world")(gi.registry.get(ann.id) == null)
+    waitUntil("the world closed")(!gi.isRunning)
+  }
+}
+
+object MmoWorldTest {
+  /** The zone server the shared GameServer plays the world on, inside itself (as one with no control
+    * port does), once a JVM: its worlds begun, not started, and its datagrams kept on a channel of the
+    * test's own, which the world's halves are made on at its first tick. */
+  lazy val (zone: MatchServer, udp: EmbeddedChannel) = {
+    val z = ServerTestKit.server.startOwnZoneServer()
+    z.launcher.startMatch = _.begin()
+    val u = new EmbeddedChannel()
+    z.outbox.attachUdpChannel(u)
+    (z, u)
   }
 }

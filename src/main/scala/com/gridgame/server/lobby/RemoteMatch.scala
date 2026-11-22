@@ -1,5 +1,7 @@
 package com.gridgame.server.lobby
 
+import com.gridgame.common.model.Player
+
 import java.util.UUID
 
 /**
@@ -25,4 +27,25 @@ trait RemoteMatches {
   /** Start the lobby's match on a match server, and tell its players where to play it. Throws if
     * none can take it. */
   def launch(lobby: Lobby, withBots: Boolean): RemoteMatch
+}
+
+/**
+ * Where the MMO's world is played: its zones, each on a zone server (server/cluster's ZoneDirector;
+ * design/mmo.md, *Going in, and leaving*). The world's lobby (`Lobby.Mmo`) stays here, the record of
+ * who is in the MMO at all.
+ */
+trait WorldZones {
+  /**
+   * Take `player`, seated in the world's lobby, into the world at its hub as `charId`: their client is
+   * sent where to go (MATCH_ASSIGN) once the zone's server expects them, or the lobby told they could
+   * not be taken in (LobbyHandler.worldEntryFailed). One already in it goes in again: out of the zone
+   * they were in, and in at the hub.
+   */
+  def enter(lobby: Lobby, player: Player, charId: Byte): Unit
+
+  /** `playerId` is out of the world: out of their zone, or no longer on their way to one. */
+  def leave(playerId: UUID): Unit
+
+  /** Is `playerId` in the world, or on their way into it? */
+  def isInTheWorld(playerId: UUID): Boolean
 }

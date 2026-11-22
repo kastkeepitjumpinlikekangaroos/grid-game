@@ -59,6 +59,9 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("real_network_test", "RealNetworkTest.scala"),
     # Matches on a match server of their own: handed out, joined with a ticket, played, kept, let go
     ("match_server_test", "MatchServerTest.scala"),
+    # The MMO's world on zone servers: gone into by a ticket (once), played there, its server stopped and
+    # its players back in at the hub on another, a dropped connection back in, the last out closing it
+    ("zone_server_test", "ZoneServerTest.scala"),
 ]]
 
 # Load from real clients, stage by stage, for measuring what a match server plays at once

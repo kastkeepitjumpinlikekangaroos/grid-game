@@ -4,7 +4,9 @@ matches and players and their round trips to the match server; what the match se
 said in that time (its CPU, how late its ticks ran, its heap); and Docker's stats of the containers
 (the match server's CPU and memory as its cgroup counts them, and the driver's, which must not be
 the one running out). With --mmo the server under test is the central server, playing the MMO's
-world (one "match"), and its own status lines say the same.
+world (one "match") on the zone server inside it, and its own status lines say the same; with --mmo
+--zone-server, the zone server of its own the world is played on (its status lines, in match.log),
+the central server's CPU (Docker's count) in a column of its own.
 
     python3 ops/kubernetes/loadtest_report.py <out-dir>
 """
@@ -18,8 +20,9 @@ STAGE = re.compile(r"STAGE (?P<stage>\d+): (?:(?P<matches>\d+) matches|(?P<world
                    r"rtt p50 (?P<p50>-?\d+)ms p90 (?P<p90>-?\d+)ms p99 (?P<p99>-?\d+)ms max (?P<max>-?\d+)ms "
                    r"\((?P<samples>\d+) samples\), (?P<out>\d+) players out of (?:their match|the world); "
                    r"hold (?P<a>\d+)-(?P<b>\d+)")
-# A status line: a match server's (with its slots), or the central server's (--status-seconds)
-STATUS = re.compile(r"status: (\d+) match\(es\) playing(?:, (\d+) of (\d+) slots)?, (\d+) players; ticks (.*?); "
+# A status line: a match server's (with its slots), or the central server's (--status-seconds); either
+# says its zones of the MMO since 2026-11-22
+STATUS = re.compile(r"status: (\d+) match\(es\) playing(?:, (\d+) of (\d+) slots)?(?:, \d+ zone\(s\))?, (\d+) players; ticks (.*?); "
                     r"CPU ([\d.]+) of (\d+) core\(s\); GC (\d+) collection\(s\), (\d+)ms; heap (\d+)MB of (\d+)MB; "
                     r"(\d+) threads")
 TICKS = re.compile(r"p50 (\S+), p99 (\S+), p99\.9 (\S+), worst ([\d.]+)ms late")
@@ -63,8 +66,10 @@ def main(out):
         if m:
             stages.append(m)
     # The server under test: the match server, or with --mmo the central server playing the world
-    mmo = (out / "run.txt").exists() and "mmo=1" in (out / "run.txt").read_text()
-    server_log, server_name = ("central.log", "gg-load-central") if mmo else ("match.log", "gg-load-match")
+    run = (out / "run.txt").read_text() if (out / "run.txt").exists() else ""
+    mmo = "mmo=1" in run
+    zone_server = "zone_server=1" in run
+    server_log, server_name = ("central.log", "gg-load-central") if mmo and not zone_server else ("match.log", "gg-load-match")
     statuses = []
     for line in (out / server_log).read_text().splitlines():
         m = STATUS.search(line)
@@ -84,7 +89,7 @@ def main(out):
     print((out / "run.txt").read_text().strip() if (out / "run.txt").exists() else "")
     print(f"{'matches':>7} {'players':>7} {'rtt p50/p99/max':>16} {'out':>4} | {'cores':>5} {'/match':>6} "
           f"{'ticks p99':>9} {'p99.9':>6} {'worst':>7} {'GC ms/n':>9} {'heap':>6} {'thr':>4} | {'cg cpu%':>7} {'cg MiB':>7} | "
-          f"{'driver%':>7}")
+          f"{'driver%':>7}" + (f" {'central%':>8}" if zone_server else ""))
     for m in stages:
         a, b = int(m.group("a")), int(m.group("b"))
         matches = 1 if m.group("world") else int(m.group("matches"))
@@ -103,12 +108,14 @@ def main(out):
         threads = max((int(s.group(12)) for s in inside), default=0)
         cg = [(c, mem) for t, n, c, mem in stats if n == server_name and a <= t <= b]
         drv = [c for t, n, c, mem in stats if n == "gg-load-driver" and a <= t <= b]
+        central = [c for t, n, c, mem in stats if n == "gg-load-central" and a <= t <= b]
         avg = lambda xs: sum(xs) / len(xs) if xs else 0.0
         core = avg(cores)
         print(f"{matches:>7} {int(m.group('players')):>7} {m.group('p50') + '/' + m.group('p99') + '/' + m.group('max'):>16} "
               f"{int(m.group('out')):>4} | {core:>5.2f} {core / max(1, matches):>6.3f} {p99:>7}ms {p999:>4}ms "
               f"{worst:>5.0f}ms {str(gc_ms) + '/' + str(gc_n):>9} {heap:>4}MB {threads:>4} | {avg([c for c, _ in cg]):>7.0f} "
-              f"{max((mem for _, mem in cg), default=0):>7.0f} | {avg(drv):>7.0f}")
+              f"{max((mem for _, mem in cg), default=0):>7.0f} | {avg(drv):>7.0f}" +
+              (f" {avg(central):>8.0f}" if zone_server else ""))
 
 
 if __name__ == "__main__":

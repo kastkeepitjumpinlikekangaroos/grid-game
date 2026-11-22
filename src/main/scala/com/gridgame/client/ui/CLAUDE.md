@@ -91,7 +91,8 @@ with a globe, after the tabs (`.nav-mmo`); pressed, it runs the page's `leave`, 
 the app to go into the world (`Screens.enterMmo`, as the character last picked), whose window then
 replaces the page. Refused, the lobby browser comes up with why on it as an error
 (`Theme.worldFailureMessage`; the gallery's `05b_lobbies_world_refused`): the page the button was on
-gave its listeners up to the world's.
+gave its listeners up to the world's. Gone in again after the world's server was lost (design/mmo.md,
+*Going in, and leaving*), the window that is up stays (`MatchWindow.isOpen`): no second one opens.
 
 `screens/MapPickerDialog` is the maps for a lobby's host, from the map chip in the lobby room's
 heading or the map's picture beside it: a `Wide` carousel on a card over the room, as the settings'

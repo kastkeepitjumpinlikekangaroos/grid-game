@@ -7,20 +7,23 @@ import com.gridgame.common.observability.Telemetry
  *
  * {{{
  * match_server --central=host:port [--port=7777] [--public-host=addr] [--public-port=n] [--matches=n]
- *              [--drain-seconds=n] [--status-seconds=30] [--central-identity=SHA256:...] [--no-show-ms=n]
+ *              [--zones=1] [--drain-seconds=n] [--status-seconds=30] [--central-identity=SHA256:...]
+ *              [--no-show-ms=n]
  * }}}
  *
  * Each flag can be given by the environment instead: GRIDGAME_CENTRAL, GRIDGAME_MATCH_PORT,
- * GRIDGAME_PUBLIC_HOST, GRIDGAME_PUBLIC_PORT, GRIDGAME_MATCHES, GRIDGAME_DRAIN_SECONDS,
+ * GRIDGAME_PUBLIC_HOST, GRIDGAME_PUBLIC_PORT, GRIDGAME_MATCHES, GRIDGAME_ZONES, GRIDGAME_DRAIN_SECONDS,
  * GRIDGAME_STATUS_SECONDS, GRIDGAME_CENTRAL_IDENTITY, GRIDGAME_NO_SHOW_MS. The cluster's secret
  * only by the environment (GRIDGAME_CLUSTER_SECRET), never the command line, which anyone on the
  * machine can read.
  *
  * `--matches` is its capacity, in slots (an eight-player match is one: `MatchSpec.slotsFor`); beside
  * Agones' sidecar the capacity of the GameServer's `matches` counter is, unless the flag says
- * otherwise. Told to stop (SIGTERM, as Kubernetes deletes its pod), it takes no new match and plays
- * the ones it has to their end, for `--drain-seconds` at most (default 0: it stops at once), then
- * stops. `--status-seconds` is how often it logs its status line while it plays anything.
+ * otherwise. `--zones` is how many zones of the MMO it may host at once (design/mmo.md: one, the
+ * world, for now), 0 for none; `--matches=0 --zones=1` is a zone server, which plays no match. Told to
+ * stop (SIGTERM, as Kubernetes deletes its pod), it takes no new match and plays the ones it has to
+ * their end, for `--drain-seconds` at most (default 0: it stops at once), then stops, its zones with
+ * it. `--status-seconds` is how often it logs its status line while it plays anything.
  */
 object MatchServerMain {
   def main(args: Array[String]): Unit = {
@@ -42,7 +45,9 @@ object MatchServerMain {
       case _ => fail(s"--central=$central isn't host:port")
     }
     val capacity = int("matches", "GRIDGAME_MATCHES")
-    if (capacity.exists(_ < 1)) fail("--matches must be at least 1")
+    val zones = int("zones", "GRIDGAME_ZONES").getOrElse(1)
+    if (zones < 0) fail("--zones can't be less than 0")
+    if (capacity.exists(_ < (if (zones > 0) 0 else 1))) fail("--matches must be at least 1 (or 0, with --zones of 1 or more)")
     val drainMs = int("drain-seconds", "GRIDGAME_DRAIN_SECONDS").getOrElse(0).max(0) * 1000L
     val config = MatchServer.Config(
       gamePort = int("port", "GRIDGAME_MATCH_PORT").getOrElse(7777),
@@ -52,6 +57,7 @@ object MatchServerMain {
       publicHost = opt("public-host", "GRIDGAME_PUBLIC_HOST"),
       publicPort = int("public-port", "GRIDGAME_PUBLIC_PORT"),
       capacity = capacity,
+      zones = zones,
       centralIdentity = opt("central-identity", "GRIDGAME_CENTRAL_IDENTITY"),
       agones = Agones.fromEnv(),
       noShowMs = opt("no-show-ms", "GRIDGAME_NO_SHOW_MS").map(_.toLong).getOrElse(30000L),

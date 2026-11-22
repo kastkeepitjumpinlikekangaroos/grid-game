@@ -90,9 +90,15 @@ scala_library(
     ("end_game_test", "EndGameTest.scala", []),
     # The central server handing matches to match servers it scripts: packed, given back, waiting for room, drained
     ("match_director_test", "MatchDirectorTest.scala", []),
+    # The central server sending players into the MMO's zones on zone servers it scripts: the most room,
+    # told where only once expected, two at once, an expect never answered, a server gone, going in again
+    ("zone_director_test", "ZoneDirectorTest.scala", []),
+    # The control link: frames sent from every thread at once (its own loop among them) all taken, in turn
+    ("control_link_test", "ControlLinkTest.scala", []),
     ("lobby_flow_test", "LobbyFlowTest.scala", ["//worlds:world_files"]),
-    # The MMO's world through GameServer: opened by the first to ask, arrived in while it runs, its hub,
-    # no opening or end, a death brought back in its region, listed nowhere, closed by the last to leave
+    # The MMO's world through GameServer and the zone server inside it: opened by the first to ask,
+    # arrived in by a ticket while it runs, its hub, no opening or end, a death brought back in its
+    # region, listed nowhere, closed by the last to leave
     ("mmo_world_test", "MmoWorldTest.scala", ["//worlds:world_files"]),
     # What the lobby browser and a lobby room take from a player and tell everyone, on a clock of the test's own
     ("lobby_rules_test", "LobbyRulesTest.scala", ["//worlds:world_files"]),

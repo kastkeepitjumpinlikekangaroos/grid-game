@@ -10,16 +10,17 @@ account  logins, profiles, the leaderboard (AuthDatabase: SQLite)          (net)
 game     one running match                                                 (net)
 bots     the bots playing in a match                                       (game)
 lobby    lobbies, the ranked queue, starting a match                       (game, bots)
-cluster  matches on match servers of their own                             (lobby, game, bots)
+cluster  matches on match servers, the MMO's zones on zone servers        (lobby, game, bots)
 .        GameServer, ChatRelay, MatchEnd, ProblemReports, ServerMain       (all of them)
 ```
 
 Lower layers reach the ones above them only through small traits they own: `PacketRouter` (what
 net hands a checked packet to), `MatchHost` (what a match needs of the server), `MatchBots` (a
 match's bots), `LobbyHost` (what the lobbies need), `RemoteMatches` (where a lobby's match is played
-when not here), `DirectorHost` (what the match servers' director needs). `GameServer` implements
-them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchServer`) implements
-`PacketRouter` and `LobbyHost` of its own.
+when not here), `WorldZones` (where the MMO's world is played: its zones), `DirectorHost` (what the
+match servers' director needs), `ZoneHost` (what the zones' director needs). `GameServer` implements
+them, but `RemoteMatches`, which `MatchDirector` does, and `WorldZones`, which `ZoneDirector` does; a
+match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its own.
 
 ## The parts
 
@@ -144,41 +145,72 @@ them, but `RemoteMatches`, which `MatchDirector` does; a match server (`MatchSer
 - **lobby/** — `Lobby` (its seats are taken and resized under its lock: a join, a bot, a switch to
   Teams, the match starting; the MMO's world is one lobby, `Lobby.Mmo`, the only one taking players
   while its match runs: `addToWorld`), `LobbyManager` (their CRUD), `LobbyHandler` (lobby actions; the
-  MMO's `MMO_JOIN`, which opens the world for its first player and seats everyone after in it, and
-  the last leaving it closes it, one at a time under `worldLock`: design/mmo.md),
+  MMO's `MMO_JOIN`, which seats the player in the world's lobby, its first player making it, and has
+  the zones' director take them in (`launcher.zones`: `WorldZones`), or in again if they are in it
+  already, and the last leaving takes it down, one at a time under `worldLock`, which is taken before
+  the director's own lock and never after; `worldEntryFailed` and `outOfTheWorld`, the director's word
+  that a player couldn't be taken in or is out, which leaves be a player it has sent in again since:
+  design/mmo.md, *Going in, and leaving*),
   `RankedQueue` (matchmaking for every ranked mode), `MatchLauncher` (starting a lobby's match the
   same way for a casual lobby, practice and ranked; one that fails to start leaves nothing running:
-  `start` plays it on a match server when there are any, `remote`, and `launch` here; the MMO's
-  world is opened here always, with nobody in it, by `openWorld`, and each player put in it by
-  `arrive`). A lobby's match
+  `start` plays it on a match server when there are any, `remote`, and `launch` here; a zone of the
+  MMO's world is opened by `openWorld`, with nobody in it, and each player put in it by `arrive`, on
+  the zone server hosting it: never on the central server). A lobby's match
   is its `gameInstance` when played here, or its `remoteMatch` (`RemoteMatch`: remove a player, end it
-  now, abandon it) when a match server plays it.
-- **cluster/** — matches on match servers of their own (design/networking.md, *Match servers*;
-  ops/kubernetes). `ControlLink` is the link between the central server and a match server (JSON
-  frames over TLS, both ends proving they hold the cluster's secret, every frame MAC'd and numbered),
-  `MatchSpec` what crosses it about a match (the match handed out, with the slots of a match server's
-  capacity it takes, `slotsFor`; its outcome), `MatchDirector` the central server's side (the match
-  servers registered with their capacity, handing each lobby's match to the fullest with room for it,
-  a match given back to another, and its players their `MATCH_ASSIGN` once it has started),
-  `MatchServer` a match server (its own sessions and sockets; as many matches at once as its capacity
-  holds, each launched from its spec with its players seated, each player admitted by their ticket
-  to theirs and what they send routed to it, each scored at its end and sent back, its slots then
-  released; draining as its pod is deleted; a status line every 30s: matches, players, how late the
-  ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the central server's says too), `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it
-  plays anything, its `matches` counter), and `MatchServerMain` the `match_server` binary. A match
-  server's TLS key is made afresh at every start, in a temporary folder, and named to its players by
-  the central server.
+  now, abandon it) when a match server plays it; the world's lobby has neither (its zones are the
+  director's).
+- **cluster/** — matches on match servers of their own, and the MMO's zones on zone servers
+  (design/networking.md, *Match servers*, *The MMO's zones*; ops/kubernetes). `ControlLink` is the link
+  between the central server and a match server (JSON frames over TLS, both ends proving they hold the
+  cluster's secret, every frame MAC'd and numbered, and written on the link's own loop in the order it
+  was numbered whatever thread sent it: written at once from the loop itself, a frame overtook one
+  another thread had numbered before it, and the other end closed the link), `MatchSpec` what crosses it about a match (the
+  match handed out, with the slots of a match server's capacity it takes, `slotsFor`; its outcome),
+  `ZoneSpec` what crosses it about a zone (open one, expect a player by an arrival of theirs and a
+  ticket, remove one, close it; and back: opened or failed, expecting, arrived, left, closed; every
+  message carrying the zone's id, which is how the control port tells it from a match's),
+  `MatchDirector` the central server's side and its control port (the servers registered with their
+  capacity in slots and their room for zones, handing each lobby's match to the fullest with room for
+  it, never to one of no slots, a match given back to another, and its players their `MATCH_ASSIGN`
+  once it has started; every message about a zone handed to the zones' director, which it tells as
+  servers register and go), `ZoneDirector` the central server's side of the zones (`WorldZones`: the
+  hub's zone opened on the server with the most room for zones as its first player is on the way, each
+  arrival expected there and the player sent there only once its server expects them, a player going
+  in again out of where they were first, an arrival or a zone not answered within 30s given up on, a
+  zone server going away taking its zones with it, whoever was sent there out of the world and whoever
+  was on their way sent to another, an empty zone closed after its linger, none for now; its lock is
+  never held while it tells the lobbies anything), `MatchServer` a match server (its own sessions and
+  sockets; as many matches at once as its capacity holds, each launched from its spec with its players
+  seated, each player admitted by their ticket to theirs and what they send routed to it, each scored at
+  its end and sent back, its slots then released; draining as its pod is deleted; a status line every
+  30s: matches, zones, players, how late the ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the
+  central server's says too) and `ZoneHosting` what it does as a zone server (its zones by id, each a
+  world opened as `MatchLauncher.openWorld` opens one, its arrivals expected, each ticket good once and
+  compared in constant time with every other, the player put in at the hub by `MatchLauncher.arrive`,
+  a session in a match or a zone, never both: `Place`; its zone messages handled one at a time on its
+  lifecycle thread, in the order sent; arrivals never come in 30s and players gone quiet let go),
+  `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it plays anything, a zone among
+  it, its `matches` counter), and `MatchServerMain` the `match_server` binary (`--zones`, and
+  `--matches=0` for a zone server alone). A match server's TLS key is made afresh at every start, in a
+  temporary folder, and named to its players by the central server.
 - **.** — `GameServer` (the parts put together, and routing, and the cleanup loop every 5s: players
   gone quiet, sessions to renew, stale rate-limit and replay state, tickets no upload used, journals
-  kept long enough, and hourly the refresh tokens of logins that ran out), `ChatRelay`, `MatchEnd`
+  kept long enough, and hourly the refresh tokens of logins that ran out; its zones' director, on the
+  control port's servers, or, with no control port, on a zone server it starts inside its own
+  process as it starts, `startOwnZoneServer`: a control port of its own on loopback with a secret made
+  then, room for one zone and no match, its players on `--zone-port` or a port the system chooses and
+  told 0.0.0.0, the host they logged in to), `ChatRelay`, `MatchEnd`
   (the end of a match: standings, on kills less deaths, saved results, ratings; the match comes down
   even if saving them fails — design/match-flow.md; the part that happens where the match is played,
   stopping it, scoring it and telling its players, is `game/MatchScoring`, and a match server's
   outcome comes back to `recordRemote`), `ProblemReports` (below), `ServerMain` (`[port]
-  [--control-port=N] [--status-seconds=N]`: with a control port, every match is played on match
-  servers; with a status line's seconds (or `GRIDGAME_STATUS_SECONDS`), it logs one that often while
-  it plays any match itself, the MMO's world among them, as a match server's: `GameServer.logStatusEvery`,
-  none by default).
+  [--control-port=N] [--zone-port=N] [--status-seconds=N]`: with a control port, every match is played
+  on match servers, and the MMO's world on those with room for a zone; without one, the world on the
+  zone server inside, which listens for players on `--zone-port` (or `GRIDGAME_ZONE_PORT`; a port the
+  system chooses by default, so two servers side by side never ask for one port); with a status line's
+  seconds (or `GRIDGAME_STATUS_SECONDS`), it logs one that often while it plays any match itself or its
+  zone server inside plays the world, as a match server's: `GameServer.logStatusEvery`, the zone
+  server inside saying nothing of its own, none by default).
 
 ## Problem reports
 

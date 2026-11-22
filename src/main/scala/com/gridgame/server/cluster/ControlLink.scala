@@ -40,7 +40,7 @@ final class ControlLink private[cluster] (val channel: Channel, key: Array[Byte]
   private var sendSeq = 0L
   private var recvSeq = 0L
 
-  /** Send a message. */
+  /** Send a message, from any thread. */
   def send(msg: JsonObject): Unit = {
     val bytes = msg.toString.getBytes(StandardCharsets.UTF_8)
     synchronized {
@@ -48,8 +48,13 @@ final class ControlLink private[cluster] (val channel: Channel, key: Array[Byte]
       sendSeq += 1
       val buf = Unpooled.buffer(bytes.length + mac.length)
       buf.writeBytes(bytes).writeBytes(mac)
-      // Written under the lock, so frames leave in the order they were numbered
-      channel.writeAndFlush(buf)
+      // Handed to the channel's own loop under the lock, so frames leave in the order they were
+      // numbered. Written straight from the caller, a frame sent on the loop itself (a ping, an answer
+      // to what the other end said) was written at once, ahead of one another thread had numbered
+      // before it and Netty still held queued for the loop: the other end found a frame out of turn,
+      // and closed the link (a crowd leaving the world at once closed its zone server's, 2026-11-22)
+      try channel.eventLoop().execute(() => channel.writeAndFlush(buf))
+      catch { case _: java.util.concurrent.RejectedExecutionException => buf.release() }
     }
   }
 

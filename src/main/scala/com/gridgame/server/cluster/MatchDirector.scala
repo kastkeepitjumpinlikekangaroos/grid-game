@@ -53,25 +53,42 @@ trait DirectorHost {
  *
  * Messages from a match server: register, started, failed, left, ended, released, draining. To one:
  * start, remove, end, abandon, recorded.
+ *
+ * It is also the control port itself, for the MMO's zones as much as for matches: a server registers
+ * with how many slots of matches it plays and how many zones of the MMO it may host (`zones`; none,
+ * from a server that doesn't say), and every message about a zone (one carrying a `zone`) is the
+ * zones' director's ([[zones]]: ZoneDirector), which is told as servers register and go. A server of
+ * no slots takes no match. Without a control port of its own (no match servers), the central server
+ * listens on one all the same, on loopback alone with a secret made at its start, for the zone server
+ * it starts inside itself (GameServer): its matches are still played in it (`launcher.remote` unset).
  */
 final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.Identity, host: DirectorHost,
-                          waitMs: Long = MatchDirector.WaitMs)
+                          waitMs: Long = MatchDirector.WaitMs, bindHost: String = null)
     extends RemoteMatches {
 
   /** A registered match server: where its players connect, the key it shows them, its capacity, and
     * the matches it holds (until it releases them). */
   private final class Server(val link: ControlLink, val address: InetAddress, val port: Int,
-                             val keyHash: Array[Byte], val build: String, val capacity: Int, val order: Long) {
+                             val keyHash: Array[Byte], val build: String, val capacity: Int, val zones: Int,
+                             val order: Long) extends RegisteredServer {
     val matches = new ConcurrentHashMap[UUID, Handle]()
     @volatile var draining = false
     // A match it gave back with room by our count: none until then (its count and ours differ for a moment)
     @volatile var refusingUntil = 0L
     def used: Int = matches.values().asScala.iterator.map(_.slots).sum
-    /** Whether it can take a match of `slots`: one bigger than its whole capacity only when empty. */
+    /** Whether it can take a match of `slots`: one bigger than its whole capacity only when empty, and
+      * none if it plays no matches at all (a zone server's). */
     def hasRoomFor(slots: Int, now: Long): Boolean =
-      !draining && link.isOpen && now >= refusingUntil && { val u = used; u == 0 || u + slots <= capacity }
+      capacity > 0 && !draining && link.isOpen && now >= refusingUntil && { val u = used; u == 0 || u + slots <= capacity }
     override def toString: String = s"${address.getHostAddress}:$port"
   }
+
+  /** The MMO's zones' director, on the same servers and links: told of each server as it registers
+    * and goes, and handed every message about a zone. Set before `bind`. */
+  @volatile private[server] var zones: ZoneDirector = _
+
+  /** The servers registered now, as the zones' director sees them. */
+  private[server] def registeredServers: Iterable[RegisteredServer] = servers.values().asScala
 
   /** A lobby's match on a match server, or waiting for one to have room. */
   private final class Handle(val lobby: Lobby, val withBots: Boolean, val matchId: UUID) extends RemoteMatch {
@@ -118,10 +135,10 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
   private var group: NioEventLoopGroup = _
   private var listening: Channel = _
 
-  /** Listen for match servers. */
+  /** Listen for match servers (on `bindHost` alone, if given: loopback for the zone server inside). */
   def bind(): Unit = {
     group = new NioEventLoopGroup(2)
-    listening = new ServerBootstrap()
+    val bootstrap = new ServerBootstrap()
       .group(group)
       .channel(classOf[NioServerSocketChannel])
       .childHandler(new ChannelInitializer[SocketChannel] {
@@ -129,8 +146,8 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
           ControlLink.pipeline(ch, ControlLink.serverTls(identity.context, ch), central = true, secret, _ => listener)
       })
       .childOption[java.lang.Boolean](ChannelOption.TCP_NODELAY, true)
-      .bind(port).sync().channel()
-    println(s"Match servers: listening for them on port $port")
+    listening = (if (bindHost != null) bootstrap.bind(bindHost, port) else bootstrap.bind(port)).sync().channel()
+    println(s"Match servers: listening for them on port $boundPort${if (bindHost != null) s" ($bindHost only)" else ""}")
     timer.scheduleAtFixedRate(() => try { giveUpWaiting(); dispatch() } catch { case e: Throwable => System.err.println(s"Match servers: $e") },
       1, 1, java.util.concurrent.TimeUnit.SECONDS)
   }
@@ -150,6 +167,10 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
     if (listening != null) listening.close().sync()
     if (group != null) group.shutdownGracefully()
   }
+
+  /** The control port it listens on: `port`, or the one the system chose if that was 0. */
+  def boundPort: Int =
+    if (listening == null) port else listening.localAddress().asInstanceOf[java.net.InetSocketAddress].getPort
 
   /** Match servers registered. */
   def registered: Int = servers.size()
@@ -241,6 +262,9 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
         }
       }
       server.matches.clear()
+      // And whatever zones it hosted
+      val z = zones
+      if (z != null) z.gone(server)
     }
   }
 
@@ -253,20 +277,33 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
       val address = try InetAddress.getByName(str(msg, "host")) catch { case _: Exception => null }
       val port = if (msg.has("port")) msg.get("port").getAsInt else 0
       val capacity = if (msg.has("capacity")) msg.get("capacity").getAsInt else 1
-      if (keyHash == null || address == null || port <= 0 || port > 65535 || capacity < 1) {
+      // How many of the MMO's zones it may host: none, from a server too old to say
+      val zoneRoom = if (msg.has("zones")) msg.get("zones").getAsInt else 0
+      if (keyHash == null || address == null || port <= 0 || port > 65535 || capacity < 0 || zoneRoom < 0 ||
+          capacity + zoneRoom < 1) {
         System.err.println(s"Match servers: $link registered without a usable address, key or capacity; closed")
         link.close()
       } else {
-        val s = new Server(link, address, port, keyHash, str(msg, "build"), capacity, registrations.incrementAndGet())
+        val s = new Server(link, address, port, keyHash, str(msg, "build"), capacity, zoneRoom, registrations.incrementAndGet())
         s.draining = bool(msg, "draining")
         servers.put(link, s)
-        println(s"Match servers: $s registered (${s.build}, room for $capacity slots; ${servers.size()} in all)")
+        println(s"Match servers: $s registered (${s.build}, room for $capacity slots" +
+          s"${if (zoneRoom > 0) s" and $zoneRoom zone(s)" else ""}; ${servers.size()} in all)")
         dispatch()
+        val z = zones
+        if (z != null) z.registered(s)
       }
 
     case kind =>
       val server = servers.get(link)
       if (server == null) { link.close(); return }
+      // About one of the MMO's zones: the zones' director's
+      if (msg.has("zone") && kind != "draining") {
+        val z = zones
+        if (z != null) z.onMessage(server, msg)
+        else System.err.println(s"Match servers: '$kind' about a zone from $server, and no zones here; ignored")
+        return
+      }
       kind match {
         case "started" => forMatch(server, msg) { (h, lobby) =>
           println(s"Match servers: ${h.matchId} under way on $server")

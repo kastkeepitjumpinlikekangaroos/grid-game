@@ -1,0 +1,260 @@
+package com.gridgame.server.cluster
+
+import com.gridgame.common.{Constants, GameClock}
+import com.gridgame.common.model.{Player, Position}
+import com.gridgame.common.protocol._
+import com.gridgame.server.game.GameInstance
+import com.gridgame.server.lobby.{Lobby, LobbyStatus}
+import com.google.gson.JsonObject
+import io.netty.channel.Channel
+
+import java.net.InetAddress
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import scala.jdk.CollectionConverters._
+
+/** What a player's session on a match server is in: one of its matches, or one of its zones. What
+  * they send goes there. */
+private[cluster] trait Place {
+  def instance: GameInstance
+  def lobby: Lobby
+  /** Ending, or closing: nothing its players send is taken any more. */
+  def over: Boolean
+  /** Each player's connection, as they were admitted on it. */
+  def channels: ConcurrentHashMap[UUID, Channel]
+}
+
+/** Someone a zone expects: who, by which arrival, the ticket they come with (once), since when. */
+private[cluster] final class Expected(val arrival: ZoneArrival, val since: Long)
+
+/** A zone of the MMO a server hosts (design/mmo.md): a world that doesn't end, which players arrive in
+  * and leave while it runs, each by a ticket the central server sent them. */
+private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) extends Place {
+  def id: UUID = spec.zone
+  @volatile var instance: GameInstance = _
+  @volatile var closing = false
+  def over: Boolean = closing
+  // Who it expects, by player
+  val expected = new ConcurrentHashMap[UUID, Expected]()
+  // Who is in it, by player: the arrival they came by
+  val arrivals = new ConcurrentHashMap[UUID, java.lang.Long]()
+  // Each one's connection
+  val channels = new ConcurrentHashMap[UUID, Channel]()
+  override def toString: String = s"zone ${spec.name} ${id.toString.take(8)}"
+}
+
+/**
+ * A match server hosting the MMO's zones: a zone server (design/networking.md, *Match servers*; plans/
+ * mmo-scale-3-regions.md). The central server's zones' director (ZoneDirector) has it open a zone
+ * ("open": its world opened as the central server once opened it, MatchLauncher.openWorld, on this
+ * server's own sockets and clocks), then expect each arrival ("expect"), forget one ("remove") and close
+ * it once nobody is in it ("close"). It answers each (opened or failed, expecting, closed), and says as
+ * each arrival comes in ("arrived") and goes ("left": they left, lost their connection, went quiet, or
+ * never came within `noShowMs`).
+ *
+ * A ticket is the only way in, and it is good once: the client logs in with it (AUTH_REQUEST
+ * MATCH_JOIN), is given a session of this server's own and sent the zone as an arrival is sent the
+ * world (MatchLauncher.arrive: GAME_STARTING, then which match, the map, their own join and the rest).
+ * The same ticket again finds nothing, and a ticket nobody gave counts as a failed login of its
+ * address. A server hosts as many zones as it registered room for (`Config.zones`), each by its id.
+ *
+ * Zone messages come off the control link in order and are handled one at a time on the lifecycle's
+ * thread, so a zone is open before anyone is expected in it, and a "remove" for one arrival is done
+ * before the "expect" of the next.
+ */
+private[cluster] trait ZoneHosting { this: MatchServer =>
+  /** The zones it hosts, by their ids. */
+  private[cluster] val zones = new ConcurrentHashMap[UUID, HostedZone]()
+
+  /** The worlds of the zones it hosts. */
+  def zoneInstances: Seq[GameInstance] = zones.values().asScala.toSeq.flatMap(z => Option(z.instance))
+
+  /** Zones it hosts now. */
+  def zonesHosted: Int = zones.size()
+
+  /** Players in its zones now. */
+  def zonePlayers: Int = zones.values().asScala.iterator.map(_.arrivals.size).sum
+
+  /** A message about a zone from the central server, on the lifecycle's thread, in the order sent. */
+  private[cluster] def zoneMessage(msg: JsonObject): Unit = ControlLink.kindOf(msg) match {
+    case "open" => openZone(ZoneSpec.fromJson(msg))
+    case "expect" => expect(ZoneSpec.arrivalFromJson(msg))
+    case "remove" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      if (z != null && pid != null) removeFromZone(z, pid, ZoneSpec.arrivalOf(msg))
+    case "close" =>
+      val id = ZoneSpec.zoneOf(msg)
+      if (id != null) closeZone(id, "nobody is in it")
+    case kind => System.err.println(s"Zone server: '$kind' about a zone from the central server; ignored")
+  }
+
+  private def openZone(spec: ZoneSpec): Unit = {
+    if (zones.containsKey(spec.zone)) {
+      System.err.println(s"Zone server: zone ${spec.zone} opened again; it hosts it already")
+      return
+    }
+    if (zones.size() >= zoneCapacity) {
+      tell(failedZone(spec.zone, s"no room: it hosts ${zones.size()} zone(s) of $zoneCapacity"))
+      return
+    }
+    // A lobby of its own for it, as the central server's world lobby was (its id what its players are
+    // told the match is in), and its match the zone's id
+    val lobby = new Lobby(spec.lobbyId, new UUID(0L, 0L), spec.name, 0, 0, spec.seats)
+    lobby.matchType = Lobby.Mmo
+    lobby.status = LobbyStatus.IN_GAME
+    lobby.matchId = spec.zone
+    val z = new HostedZone(spec, lobby)
+    try {
+      z.instance = launcher.openWorld(lobby, spec.map)
+      zones.put(spec.zone, z)
+      syncAgones()
+      println(s"Zone server: $z open (${spec.map}, ${spec.seats} seats; ${zones.size()} zone(s) here)")
+      tell(ZoneSpec.about("opened", spec.zone))
+    } catch {
+      case e: Exception =>
+        System.err.println(s"Zone server: $z failed to open: $e")
+        tell(failedZone(spec.zone, e.toString))
+    }
+  }
+
+  private def failedZone(zone: UUID, why: String): JsonObject = {
+    val m = ZoneSpec.about("failed", zone)
+    m.addProperty("why", why)
+    m
+  }
+
+  private def expect(a: ZoneArrival): Unit = {
+    val z = zones.get(a.zone)
+    // Not here (it failed to open, or closed as this crossed the link): the central server learns of
+    // that by the zone's own answer, and gives up on the arrival if it never hears "expecting"
+    if (z == null || z.closing) {
+      System.err.println(s"Zone server: $a, in no zone here; ignored")
+      return
+    }
+    if (!ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: no way in but the hub yet; at the hub")
+    z.expected.put(a.playerId, new Expected(a, System.currentTimeMillis()))
+    tell(ZoneSpec.about("expecting", a.zone, a.playerId, a.arrival))
+  }
+
+  /** The central server says `playerId` is out of the world (or going in again elsewhere): their
+    * arrival forgotten, or they are taken out and their connection closed. */
+  private def removeFromZone(z: HostedZone, pid: UUID, arrival: Long): Unit = {
+    val e = z.expected.get(pid)
+    if (e != null && e.arrival.arrival == arrival) z.expected.remove(pid, e)
+    val in = z.arrivals.get(pid)
+    if (in != null && in.longValue == arrival) {
+      val ch = z.channels.get(pid)
+      leftZone(z, pid, "left the world on the central server", tell = false)
+      if (ch != null) ch.close()
+    }
+  }
+
+  /** Nobody in it: its world stops, anyone still connected to it is let go, and the central server is
+    * told it is closed. */
+  private[cluster] def closeZone(id: UUID, why: String, tellCentral: Boolean = true): Unit = {
+    val z = zones.remove(id)
+    if (z == null) return
+    z.closing = true
+    z.channels.values().forEach(ch => ch.close())
+    if (z.instance != null) {
+      z.instance.journal.note(s"the zone closed: $why")
+      z.instance.stop()
+    }
+    syncAgones()
+    println(s"Zone server: $z closed ($why; ${zones.size()} zone(s) here)")
+    if (tellCentral) tell(ZoneSpec.about("closed", id))
+  }
+
+  /** Every zone closed, telling nobody: the central server is gone, or this server is stopping. */
+  private[cluster] def closeAllZones(why: String): Unit =
+    zones.keySet().asScala.toList.foreach(id => closeZone(id, why, tellCentral = false))
+
+  /**
+   * A ticket among those the zones expect, compared with every one of them in constant time (which
+   * matched, if any, says nothing by its timing): the zone and the expectation, or null.
+   */
+  private[cluster] def zoneTicket(ticket: Array[Byte]): (HostedZone, Expected) = {
+    var found: (HostedZone, Expected) = null
+    zones.values().forEach { z =>
+      z.expected.values().forEach(e => if (java.security.MessageDigest.isEqual(e.arrival.ticket, ticket)) found = (z, e))
+    }
+    found
+  }
+
+  /**
+   * A client logging in with a zone's ticket: given a session, and put in the zone at the hub. The
+   * ticket is used up here, whoever gets to it first: a second login with it finds nothing.
+   */
+  private[cluster] def arriveInZone(z: HostedZone, e: Expected, ch: Channel, address: InetAddress,
+                                    refuse: (String, Boolean) => Unit): Unit = {
+    val a = e.arrival
+    val pid = a.playerId
+    val instance = z.instance
+    if (z.closing || instance == null || !z.expected.remove(pid, e)) {
+      refuse("Not in this world", false)
+      return
+    }
+    if (address != null) {
+      sessions.playerTcpAddresses.put(pid, address)
+      rateLimiter.clearAuthFailures(address)
+    }
+    sessions.accountNames.put(pid, a.name)
+    // Theirs from now: what they send goes to this zone. A session of theirs here in another match or
+    // zone is replaced by this one, and they are out of that
+    val before = sessionIn.put(pid, z)
+    val token = sessions.generateSessionToken(pid, ch)
+    if (before != null && (before ne z)) leavePlace(before, pid, "logged in to another match or zone on this server")
+    outbox.sendVia(new SessionTokenPacket(outbox.nextSeq(), pid, token), ch)
+    outbox.sendVia(new AuthResponsePacket(outbox.nextSeq(), true, pid, "Joined the world"), ch)
+    // In it already by an arrival before, whose connection hasn't been seen to close: that one goes
+    if (instance.registry.contains(pid)) instance.handler.removePlayer(pid, "arrived again")
+    z.arrivals.put(pid, a.arrival)
+    z.channels.put(pid, ch)
+    z.lobby.players.addIfAbsent(pid)
+    z.lobby.setCharacter(pid, a.characterId)
+    val connected = new Player(pid, a.name, new Position(0, 0), a.colorRGB, Constants.MAX_HEALTH)
+    connected.setTcpChannel(ch)
+    // As the central server once put them in the world: GAME_STARTING, then the world as it stands
+    launcher.arrive(z.lobby, connected)
+    tell(ZoneSpec.about("arrived", z.id, pid, a.arrival))
+    println(s"Zone server: ${pid.toString.take(8)} ('${a.name}') arrived in $z (${z.arrivals.size()} in it)")
+  }
+
+  /** `pid` is out of the zone: out of its world, and (unless the central server said so) the central
+    * server told. */
+  private[cluster] def leftZone(z: HostedZone, pid: UUID, why: String, tell: Boolean): Unit = {
+    val arrival = z.arrivals.remove(pid)
+    if (arrival != null) {
+      z.channels.remove(pid)
+      z.lobby.players.remove(pid)
+      if (z.instance != null) z.instance.handler.removePlayer(pid, why)
+      if (tell) this.tell(leftJson(z.id, pid, arrival.longValue, why))
+      println(s"Zone server: ${pid.toString.take(8)} out of $z: $why (${z.arrivals.size()} in it)")
+    }
+  }
+
+  private def leftJson(zone: UUID, pid: UUID, arrival: Long, why: String): JsonObject = {
+    val m = ZoneSpec.about("left", zone, pid, arrival)
+    m.addProperty("why", why)
+    m
+  }
+
+  /** The cleanup loop's part: arrivals never come within `noShowMs` given up on (the central server
+    * told), and players gone quiet let go (their connection closed: its disconnect takes them out). */
+  private[cluster] def cleanupZones(now: Long, noShowMs: Long): Unit =
+    zones.values().forEach { z =>
+      if (!z.closing) {
+        z.expected.values().forEach { e =>
+          if (now - e.since > noShowMs && z.expected.remove(e.arrival.playerId, e))
+            tell(leftJson(z.id, e.arrival.playerId, e.arrival.arrival, "never came"))
+        }
+        val instance = z.instance
+        if (instance != null) z.arrivals.keySet().forEach { pid =>
+          val p = instance.registry.get(pid)
+          val ch = z.channels.get(pid)
+          if (p != null && ch != null && GameClock.now() - p.getLastUpdateTime > Constants.CLIENT_TIMEOUT_MS) ch.close()
+        }
+      }
+    }
+}

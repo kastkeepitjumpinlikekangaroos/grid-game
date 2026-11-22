@@ -89,6 +89,24 @@ object E2EServer {
 
   def lobbyOf(s: GameServer, playerId: UUID): Lobby = s.lobbyManager.getPlayerLobby(playerId)
 
+  /** The zone server inside a server with no control port (GameServer.startOwnZoneServer), once started. */
+  def ownZoneServer(s: GameServer): com.gridgame.server.cluster.MatchServer = s.ownZoneServer
+
+  /** The MMO's world on the zone server inside a server with no control port: its zone's match, or null
+    * before anyone has gone in. */
+  def world(s: GameServer): GameInstance = {
+    val z = s.ownZoneServer
+    if (z == null) null else z.zoneInstances.headOption.orNull
+  }
+
+  /** A match or zone server's side of a player's connection closed, as a network between them breaking
+    * closes it. */
+  def dropConnection(ms: com.gridgame.server.cluster.MatchServer, playerId: UUID): Unit =
+    ms.sessions.channelToPlayer.asScala.collectFirst { case (ch, id) if id == playerId => ch }.foreach(_.close())
+
+  /** The zones' director: which zone each player is in or on their way to. */
+  def zoneOf(s: GameServer, playerId: UUID): Option[UUID] = Option(s.zones).flatMap(_.zoneOf(playerId))
+
   /**
    * Log the player on this connection in as AuthService does for a good password: their address and
    * name kept, a session, its token sent first and the answer after it. No refresh token: logging back

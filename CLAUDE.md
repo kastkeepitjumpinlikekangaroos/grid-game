@@ -19,15 +19,20 @@ bazel test //src/test/...                                      # every test (see
 bazel test //src/test/scala/com/gridgame/server:combat_test    # one test
 
 bazel run //src/main/scala/com/gridgame/server:server          # the server (-- 25566 for another port; its
-                                                               # identity, server_identity.p12, beside game_accounts.db)
+                                                               # identity, server_identity.p12, beside game_accounts.db;
+                                                               # the MMO's world on a zone server inside it, on a port the
+                                                               # system picks: -- --zone-port=25567 to name one)
 GRIDGAME_CLUSTER_SECRET=dev bazel run //src/main/scala/com/gridgame/server:server -- --control-port=25575
-                                                               # the same, playing every match on match servers...
+                                                               # the same, playing every match (and the MMO's world) on
+                                                               # match servers...
 GRIDGAME_CLUSTER_SECRET=dev bazel run //src/main/scala/com/gridgame/server:match_server -- --central=127.0.0.1:25575
-                                                               # ...this one (--port=7777; --matches=n at once)
+                                                               # ...this one (--port=7777; --matches=n at once; --zones=1,
+                                                               # the world's zone; --matches=0 a zone server alone)
 ops/kubernetes/kind-up.sh                                      # all of it on a local Kubernetes (kind + Agones):
                                                                # log in at 127.0.0.1:25570 (ops/kubernetes/CLAUDE.md)
 ops/kubernetes/loadtest.sh /tmp/lt -- --stages=8,16,32         # what one match server plays at once, measured
-ops/kubernetes/loadtest.sh /tmp/lt --mmo -- --stages=100,200   # the MMO's world from real clients (ops/kubernetes/CLAUDE.md)
+ops/kubernetes/loadtest.sh /tmp/lt --mmo -- --stages=100,200   # the MMO's world from real clients (--zone-server: on a zone
+                                                               # server of its own; ops/kubernetes/CLAUDE.md)
 bazel run //src/main/scala/com/gridgame/client:client          # the client (the login screen asks for host/port)
 bazel run //src/main/scala/com/gridgame/mapeditor              # the map editor (both, like the dev tools, for
                                                                # this machine: a Mac, Linux, Windows)
@@ -87,8 +92,8 @@ src/main/scala/com/gridgame/
 │   │              projectiles, items, traps, validation
 │   ├── bots/      the bots playing in a match
 │   ├── lobby/     lobbies, the ranked queue, starting matches
-│   ├── cluster/   matches on match servers of their own: the central server's side, a match
-│   │              server, the link between them
+│   ├── cluster/   matches on match servers of their own, and the MMO's zones on zone servers:
+│   │              the central server's side, a match (or zone) server, the link between them
 │   └── (root)     GameServer, which puts them together, ProblemReports, and ServerMain
 ├── client/        (common)
 │   ├── gl/        OpenGL and GLFW primitives: batches, shaders, fonts, post-processing
@@ -123,8 +128,8 @@ ops/kubernetes/      the servers on Kubernetes (Agones), and a local kind cluste
 | Barriers (the shield wall abilities) | [design/barriers.md](design/barriers.md) |
 | Traps; adding a trap | [design/traps.md](design/traps.md) |
 | A match's opening (the Teams wall, the free-for-all ceasefire), its end, and who wins (kills less deaths) | [design/match-flow.md](design/match-flow.md) |
-| The MMO: its world of nine regions joined by wilderness (The Realm, `scripts/generate_realm.py`), the top bar's button, arriving and leaving, a world that doesn't end, each player told only what is near them (sight cells, a step in eleven bytes), how many it holds, the light and the HUD following the region; what isn't built yet (more than one server) | [design/mmo.md](design/mmo.md) |
-| Networking: security layers (the server's pinned identity), a match's datagrams (one a player a tick), who owns positions, sessions and reconnects, staying logged in (refresh tokens, Remember me), match servers (a match played on a server of its own), a problem report's upload | [design/networking.md](design/networking.md) |
+| The MMO: its world of nine regions joined by wilderness (The Realm, `scripts/generate_realm.py`), the top bar's button, going in by a ticket to the zone server it is played on and leaving it, back in at the hub when that server is lost, a world that doesn't end, each player told only what is near them (sight cells, a step in eleven bytes), how many it holds, the light and the HUD following the region; what isn't built yet (zones with gates, more than one server) | [design/mmo.md](design/mmo.md) |
+| Networking: security layers (the server's pinned identity), a match's datagrams (one a player a tick), who owns positions, sessions and reconnects, staying logged in (refresh tokens, Remember me), match servers (a match played on a server of its own) and zone servers (the MMO's world played on one), a problem report's upload | [design/networking.md](design/networking.md) |
 | Diagnostics and problem reports: the client's log on disk, the match's recording (compressed, the whole match), marking a moment (F8) and the seconds before it, moments the client notices, incidents and freezes, after a crash, the report card and its timeline, sending one, the server keeping it, reading and replaying it; which build sent it | [design/diagnostics.md](design/diagnostics.md) |
 | The model (`common/model`): registries, tiles, the world; adding a tile or a map layer | [common/model/CLAUDE.md](src/main/scala/com/gridgame/common/model/CLAUDE.md) |
 | The wire protocol: packet layouts, actions, connection flow; adding a packet type | [common/protocol/CLAUDE.md](src/main/scala/com/gridgame/common/protocol/CLAUDE.md) |

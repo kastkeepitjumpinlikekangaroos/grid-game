@@ -89,7 +89,9 @@ class ClientMain extends Application with Screens {
     // Set before sending, as practice's are: the reply can beat the next line on a local server. The
     // world starts at once, so the JOINED it opens with must not bring up the lobby room
     client.lobbyJoinedListener = () => ()
-    client.gameStartingListener = () => Platform.runLater(() => showGameScene(stage))
+    // Its window, once: going back in after the world's server was lost, the window is still up
+    // (GameClient's MatchConnection), and the world starts afresh in it
+    client.gameStartingListener = () => Platform.runLater(() => if (!matchWindow.isOpen) showGameScene(stage))
     client.lobbyActionFailedListener = reason => Platform.runLater(() => {
       // Refused (full, too soon after the last time, or the server couldn't open it). The page the
       // button was pressed on has lost its listeners to these, so the browser comes up in its place

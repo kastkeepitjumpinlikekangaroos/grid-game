@@ -446,18 +446,25 @@ players are logged in to, the **central server**: so that matches can be spread 
 chat in lobbies and problem reports stay on the one central server. The central server plays every
 match on match servers once it is started with a control port (`--control-port`, or
 `GRIDGAME_CONTROL_PORT`, and the cluster's secret in `GRIDGAME_CLUSTER_SECRET`); without one it plays
-them itself, as it always did, and nothing below happens. The code is server/cluster:
-`MatchDirector` (the central server's side), `MatchServer` (a match server), `ControlLink` (between
-them); and on the client `MatchConnection`.
+them itself, as it always did. The MMO's world is always played on a match server hosting it as a
+zone, a **zone server** (*The MMO's zones*, below): one of those registered, or, without a control
+port, one the central server starts inside its own process. The code is server/cluster:
+`MatchDirector` (the central server's side: the control port, its registered servers and their
+matches), `ZoneDirector` (the central server's side of the zones), `MatchServer` (a match server, and
+`ZoneHosting`, what it does as a zone server), `ControlLink` (between them); and on the client
+`MatchConnection`.
 
 - **A match server dials the central server and registers.** It connects to the control port and
   proves it holds the cluster's secret, as the central server proves it does (`ControlLink`: a nonce
   each way and an HMAC over both, then every frame MAC'd under a key made of the secret and the
-  nonces, numbered each way; TLS keeps it private, as tickets cross it). It registers where its
+  nonces, numbered each way, and written in that order whatever thread sends it; TLS keeps it private,
+  as tickets cross it). It registers where its
   players reach it (Agones' address and port in Kubernetes, `GRIDGAME_PUBLIC_HOST`/`PORT` to say
   otherwise), the fingerprint of its TLS key, which it makes afresh at every start, and its
   **capacity**: how much it plays at once, in slots (`--matches`, or in Kubernetes its Agones
-  counter's capacity). Both ends say something every 2s; a link silent for 10s is closed.
+  counter's capacity), and how many zones of the MMO it may host (`--zones`, one by default; none
+  from a server too old to say). A server of no slots is a zone server alone and is handed no match;
+  one of neither isn't registered. Both ends say something every 2s; a link silent for 10s is closed.
 - **A match takes slots by what it costs** (`MatchSpec.slotsFor`), in matches of eight humans: a
   match costs something for being played at all, something for everyone in it, and something for its
   humans times everyone (each human is sent everyone's moves and shots),
@@ -518,21 +525,76 @@ them); and on the client `MatchConnection`.
 - **A match server going away** (its link closed) ends every match it played without a result: the
   central server takes their lobbies down, and the clients, their match connections dropped, are
   back in the browser. **The central server going away** does the same from the other side: the
-  match server stops every match it plays, lets their players go and dials again.
+  match server stops every match it plays, closes every zone it hosts, lets their players go and
+  dials again.
 - **Draining.** Told to stop (SIGTERM: Kubernetes deleting its pod), a match server takes no new
-  match (it says "draining", and the central server hands it none; one already on its way it gives
-  back) and plays the ones it has to their end, `--drain-seconds` at most, then stops. In Agones it
-  is Allocated while it plays anything, which a fleet scaling down leaves be, and Ready while it
-  plays nothing, which it may take away; its `matches` counter says how many slots it has taken, and
-  the autoscaler keeps enough of them free (ops/kubernetes).
+  match (it says "draining", and the central server hands it none, nor a zone; one already on its way
+  it gives back) and plays the ones it has to their end, `--drain-seconds` at most, then stops; a zone
+  it hosts isn't waited for (it has no end), and its players go back in on another (below). In Agones
+  it is Allocated while it plays anything, a zone among it, which a fleet scaling down leaves be, and
+  Ready while it plays nothing, which it may take away; its `matches` counter says how many slots it
+  has taken, and the autoscaler keeps enough of them free (ops/kubernetes).
+
+### The MMO's zones
+
+The MMO's world (design/mmo.md, *Going in, and leaving*) is played on a zone server, as a zone: for
+now one zone, the whole Realm (plans/mmo-scale-3-regions.md, phase 1, built 2026-11-22; the later
+phases cut it into zones joined by gates). A match server is told of a match with its players
+seated; a zone is a world players arrive in and leave while it runs, so the control link carries
+more about one (`ZoneSpec`, every message carrying the zone's own id, `zone`, which is how the control
+port tells them from a match's and hands them to the `ZoneDirector`):
+
+| To a zone server | From one |
+|---|---|
+| `open`: the zone's id, its name, its map, the world's lobby (its id is the match's) and its seats | `opened`, or `failed` (it couldn't: the server isn't offered another for 10s) |
+| `expect`: a player, which arrival of theirs this is (a number), as which character, their ticket, where they come in (the hub; a gate, once there are gates), what they carry (nothing yet) | `expecting`, then `arrived` once their client has logged in |
+| `remove`: a player, by their arrival (they left the world on the central server, or go in again) | `left`: a player, by their arrival (their connection dropped, they went quiet, or they never came within 30s) |
+| `close` (nobody is in it) | `closed` (or of its own accord: lost, as if its server had gone) |
+
+- **The zone opens on the registered server with the most room for zones** (then the one with the
+  fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
+  expected there too, once it is open. None has room: they wait, 30s at most, for one to register
+  (an autoscaler's; the one inside the central server as it starts) or answer.
+- **A player is sent there only once it expects them** (`MATCH_ASSIGN`, as for a match: the
+  address and their ticket, then the key's fingerprint). A server that never answers an `open` or an
+  `expect` within 30s: the player is refused, the server told to forget them.
+- **A ticket is the only way in, and it is good once.** The zone server compares it with every
+  ticket it expects, of every zone, and every match's, in constant time; the one it matches is used up
+  as it is taken (`ZoneHosting.arriveInZone`), so a second login with it finds nothing, and a ticket
+  nobody gave counts as a failed login of its address. A good one gets a session of the zone
+  server's own, GAME_STARTING and the world, as an arrival in it (`MatchLauncher.arrive`). What the
+  player sends there goes to the zone their session was admitted to (each session is in one match or
+  one zone of the server's at a time).
+- **Every answer about a player names their arrival.** One whose client lost the zone's server goes
+  in again (below), which is a new arrival: `remove` for the one before goes ahead of the new
+  `expect` on the link, and a `left` for the one before, which may cross them, changes nothing.
+- **A zone server going away loses its zones**: whoever had been sent there is out of the world's
+  lobby on the central server, and whoever was still on their way is expected on another. A client
+  whose connection to the world's server drops while it plays there asks to go in again
+  (`MatchConnection.lostTheMatchServer`), once every five seconds at most, and arrives at the hub on
+  whichever server has the world now; refused, or dropped again as soon, it is in the lobby browser.
+  What it had in the world is lost with the server.
+- **A server started alone** (no control port) listens on a control port of its own on loopback,
+  with a secret made at its start and never kept, and starts a zone server inside its own process that
+  registers there (`GameServer.startOwnZoneServer`): room for one zone, none for matches, on a port the
+  system chooses for its players (`--zone-port`, `GRIDGAME_ZONE_PORT`: one of the operator's, opened
+  as the server's own is, for a server reached through a firewall or a router; with the system's
+  choice, any number of servers run side by side on one machine). Its players are told the address
+  0.0.0.0 (`MatchServer.SameHostAsCentral`), which a client reads as the host it logged in to, by
+  whatever address or name it reached that one: it needs nothing of the server's own addresses.
 
 Not covered yet: a match survives neither end restarting (the central server keeps its lobbies in
 memory, and nothing yet sets a running match back up with it when either comes back); a problem
 report about a match still being played is kept without the match server's journal (one about a
-match that has ended has it); a client whose match connection drops can't rejoin the match (its
-ticket would still be good: the client doesn't try); a match server's session isn't renewed (a match
-is shorter than a token's hour); and the central server is one process, so it is the limit on logins
-and lobbies however many match servers there are. Behind one NAT (kind on a laptop) every player has
+match that has ended has it), and one about the MMO's world is never kept with its zone's; a client
+whose match connection drops can't rejoin the match (its ticket would still be good: the client
+doesn't try; in the world it goes in again, at the hub); the world's zone is placed by room for zones
+and slots of matches, not by how busy each server is (each zone server's status line says it; the
+director doesn't read it yet); and the central server is one process, so it is the limit on logins
+and lobbies however many match servers there are. A match server's sessions are renewed an hour in, on
+their connection there, as the central server's are (layer 8; `MatchServer.cleanup`): a match is
+shorter than that, but the world is played for hours, and its handlers drop a session whose token has
+run out (a world's every player was sent back to the hub at the hour until it did). Behind one NAT (kind on a laptop) every player has
 the same address, which the per-address limits can't tell apart: `GRIDGAME_CONNECTIONS_PER_MINUTE`
 raises the connection limit there, and a real cluster's Service keeps players' own addresses
 (`externalTrafficPolicy: Local`, ops/kubernetes). `MatchServerTest` (e2e: a central server, match
@@ -543,4 +605,6 @@ own, one ending as the other plays on; a match waiting for room on a full one; a
 match for another on the same server playing on as the first lets its players go; a draining match
 server handed nothing new and stopping once its match is over) and `MatchDirectorTest` (the central
 server's side against match servers the test scripts: packed, given back, waiting for room, drained,
-a match bigger than a match server, every match of one that goes away lost) pin the rest.
+a match bigger than a match server, every match of one that goes away lost, a zone server of no slots
+handed no match) pin the rest; `ZoneServerTest` and `ZoneDirectorTest` the zones (design/mmo.md,
+*Tests*), and `GameClientMmoTest` the client's side of them.

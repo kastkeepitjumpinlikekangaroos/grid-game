@@ -15,7 +15,8 @@ import scala.util.control.NonFatal
 
 /** What a player does in the lobby browser and in a lobby room: make, join, leave and configure a
   * lobby, pick a character, add bots, start the match — and practice, a lobby of one with bots, and
-  * the MMO's world, one lobby everybody arrives in while its match runs (design/mmo.md). */
+  * the MMO's world, one lobby everybody is seated in while they are in the world, which is played on
+  * zone servers (design/mmo.md). */
 class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: RankedQueue, launcher: MatchLauncher) {
   private[server] val lastListRequestTime = new ConcurrentHashMap[UUID, java.lang.Long]()
   private val LIST_REQUEST_COOLDOWN_MS = 2000L
@@ -24,9 +25,10 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
   // An arrival in the world, a second's wait for the next: the world is sent whole to each
   private[server] val lastArrivalTime = new ConcurrentHashMap[UUID, java.lang.Long]()
   private val ARRIVAL_COOLDOWN_MS = 1000L
-  /** Opening the world, arriving in it, and the last player's leaving closing it, one at a time: two
-    * arriving at once each opened a world of their own, and one arriving as the last left could be
-    * seated in a world being closed. */
+  /** Opening the world's lobby, being seated in it, and the last player's leaving taking it down, one
+    * at a time: two arriving at once each opened a world of their own, and one arriving as the last
+    * left could be seated in a world being closed. Taken before the zones' director's own lock, never
+    * after (the director tells the lobbies what it decided once it has let its own go). */
   private val worldLock = new Object
 
   def processLobbyAction(packet: LobbyActionPacket, player: Player): Unit = {
@@ -214,6 +216,15 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     val lobby = lobbyManager.leaveLobby(playerId)
     if (lobby == null) return
 
+    // The MMO's world: out of their zone, and the last to leave takes its lobby down (the zone closes
+    // as its last player goes: ZoneDirector), under the lock an arrival seats players in it under
+    if (lobby.isMmo) {
+      val zones = launcher.zones
+      if (zones != null) zones.leave(playerId)
+      worldLock.synchronized(if (lobby.players.isEmpty) lobbyManager.removeLobby(lobby.id))
+      return
+    }
+
     val elsewhere = lobby.remoteMatch
     if (lobby.status == LobbyStatus.IN_GAME && elsewhere != null) {
       // The same, for a match a match server plays: it is told, and comes back with the outcome
@@ -237,8 +248,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
         // not. Closing the lobby here used to strand the rest in a frozen match with no
         // scoreboard, and let a losing host void a ranked match by quitting.
         instance.handler.removePlayer(playerId)
-        // The world's last player leaving closes it, under the lock an arrival opens or joins it under
-        if (lobby.isMmo) worldLock.synchronized(closeIfEmpty(lobby, instance)) else closeIfEmpty(lobby, instance)
+        closeIfEmpty(lobby, instance)
       }
       return
     }
@@ -268,8 +278,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     if (lobby.players.isEmpty) {
       // No humans left to finish it. Stop it, or its executors and OTel gauge callbacks
       // keep running and reporting forever.
-      instance.journal.note(if (lobby.isMmo) "everyone has left the world: it is closed"
-                            else "everyone has left: the match is stopped without a result")
+      instance.journal.note("everyone has left: the match is stopped without a result")
       instance.stop()
       host.unregisterGameInstance(lobby.id)
       lobbyManager.removeLobby(lobby.id)
@@ -464,57 +473,91 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
   }
 
   /**
-   * The MMO's world (design/mmo.md): opened if nobody is in it, and the player put in it at its hub as
-   * the character they asked for. Told JOINED (the world's lobby) and GAME_STARTING, then sent the
-   * world as it stands, as a rejoin is sent a match; everyone in it is told they have arrived.
-   * Refused, with why, to a player in a lobby or the ranked queue's match, a second within their
-   * last arrival, and when the world is full or the server can't open one.
+   * The MMO's world (design/mmo.md, *Going in, and leaving*): the player seated in its lobby
+   * (`Lobby.Mmo`, made by the first to ask: the record here of who is in the world at all) and told
+   * JOINED, then taken in at its hub as the character they asked for by the zones' director
+   * (`launcher.zones`): sent where (MATCH_ASSIGN) once the zone's server expects them, where they log
+   * in with their ticket and are sent the world as it stands. One in it already who asks again (their
+   * client lost its zone's server) goes in again, at the hub. Refused, with why, to a player in another
+   * lobby or the ranked queue's match, a second within their last arrival, when the world is full, and
+   * where there is no zone server at all; the director says later if no zone server takes them.
    */
   private def handleWorldJoin(playerId: UUID, player: Player, packet: LobbyActionPacket): Unit = {
-    if (lobbyManager.getPlayerLobby(playerId) != null) { sendFailure(player, LobbyFailure.ALREADY_IN_LOBBY); return }
+    val current = lobbyManager.getPlayerLobby(playerId)
+    if (current != null && !current.isMmo) { sendFailure(player, LobbyFailure.ALREADY_IN_LOBBY); return }
     val now = GameClock.now()
     val last = lastArrivalTime.get(playerId)
     if (last != null && now - last < ARRIVAL_COOLDOWN_MS) { sendFailure(player, LobbyFailure.RATE_LIMITED); return }
+    val zones = launcher.zones
+    if (zones == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
     val charId = if (com.gridgame.common.model.CharacterDef.isValid(packet.getCharacterId)) packet.getCharacterId else 0.toByte
 
-    val lobby = worldLock.synchronized {
-      val open = lobbyManager.worldLobby
-      if (open != null && open.gameInstance != null && open.gameInstance.isRunning) {
-        if (!lobbyManager.joinWorld(playerId, open)) { sendFailure(player, LobbyFailure.LOBBY_FULL); return }
-        open
-      } else {
-        // Nobody is in it: the world opens, with this player in its lobby (its host, which means
-        // nothing in a lobby nobody configures)
-        val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, LobbyHandler.worldSeats)
-        if (made == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
-        made.matchType = Lobby.Mmo
-        made.status = LobbyStatus.IN_GAME
-        try launcher.openWorld(made) catch {
-          case NonFatal(e) =>
-            System.err.println(s"LobbyHandler: The world failed to open: $e")
-            lobbyManager.removeLobby(made.id)
-            sendFailure(player, LobbyFailure.SERVER_FULL)
-            return
+    // Seated and sent in under the world's lock, so the director's word that an arrival of theirs
+    // before is over (outOfTheWorld) comes wholly before or wholly after: it never takes out of the
+    // lobby a player it has just sent in again
+    worldLock.synchronized {
+      val in = lobbyManager.getPlayerLobby(playerId)
+      val (lobby, fresh) =
+        if (in != null && in.isMmo) (in, false)
+        else if (in != null) { sendFailure(player, LobbyFailure.ALREADY_IN_LOBBY); return }
+        else {
+          val open = lobbyManager.worldLobby
+          if (open != null) {
+            if (!lobbyManager.joinWorld(playerId, open)) { sendFailure(player, LobbyFailure.LOBBY_FULL); return }
+            (open, true)
+          } else {
+            // Nobody is in it: its lobby is made, with this player in it (its host, which means nothing
+            // in a lobby nobody configures), and the director opens its zone on a zone server
+            val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, LobbyHandler.worldSeats)
+            if (made == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
+            made.matchType = Lobby.Mmo
+            made.status = LobbyStatus.IN_GAME
+            println(s"LobbyHandler: The world's lobby opened (lobby ${made.id}, ${made.worldFileName})")
+            (made, true)
+          }
         }
-        println(s"LobbyHandler: The world opened (lobby ${made.id}, ${made.worldFileName})")
-        made
-      }
-    }
-    lastArrivalTime.put(playerId, now)
-    leftForALobby(playerId)
-    lobby.setCharacter(playerId, charId)
+      lastArrivalTime.put(playerId, now)
+      leftForALobby(playerId)
+      lobby.setCharacter(playerId, charId)
 
-    host.outbox.send(new LobbyActionPacket(
-      host.outbox.nextSeq(), playerId, Packet.getCurrentTimestamp,
-      LobbyAction.JOINED, lobby.id,
-      // (A world's counts are past what a byte says: nothing shows them)
-      0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
-      lobby.status, lobby.name, charId, lobby.gameMode, lobby.teamSize.toByte
-    ), player)
-    launcher.arrive(lobby, player)
-    // Gone again in the moment between their seat and their arrival (a disconnect's LEAVE found
-    // nothing of them in the match yet to take out): taken out now
-    if (!lobby.players.contains(playerId)) lobby.gameInstance.handler.removePlayer(playerId, "left as they arrived")
+      if (fresh) host.outbox.send(new LobbyActionPacket(
+        host.outbox.nextSeq(), playerId, Packet.getCurrentTimestamp,
+        LobbyAction.JOINED, lobby.id,
+        // (A world's counts are past what a byte says: nothing shows them)
+        0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
+        lobby.status, lobby.name, charId, lobby.gameMode, lobby.teamSize.toByte
+      ), player)
+      zones.enter(lobby, player, charId)
+      // Gone again in the moment between their seat and their going in (a disconnect's LEAVE, which
+      // takes them out of the lobby before the lock, found them on no way in yet): no longer on their way
+      if (!lobby.players.contains(playerId)) zones.leave(playerId)
+    }
+  }
+
+  /**
+   * `playerId` couldn't be taken into the world (the zones' director: no zone server had room, or
+   * none answered in time): out of its lobby, and told why.
+   */
+  def worldEntryFailed(playerId: UUID, reason: Byte): Unit =
+    if (outOfTheWorld(playerId)) {
+      val player = host.getConnectedPlayer(playerId)
+      if (player != null) sendFailure(player, reason)
+    }
+
+  /**
+   * `playerId` is out of the MMO's world (the zones' director: out of their zone, or its server went
+   * away): out of its lobby, and the last out takes the lobby down. Not if they have gone in again
+   * since (their client lost its zone's server and asked: design/mmo.md, *Going in, and leaving*), which
+   * the director knows. Whether they were taken out.
+   */
+  def outOfTheWorld(playerId: UUID): Boolean = worldLock.synchronized {
+    val lobby = lobbyManager.getPlayerLobby(playerId)
+    val zones = launcher.zones
+    if (lobby != null && lobby.isMmo && (zones == null || !zones.isInTheWorld(playerId))) {
+      lobbyManager.leaveLobby(playerId)
+      if (lobby.players.isEmpty) lobbyManager.removeLobby(lobby.id)
+      true
+    } else false
   }
 
   /** Tell a player why their create / join / practice request did nothing, rather than

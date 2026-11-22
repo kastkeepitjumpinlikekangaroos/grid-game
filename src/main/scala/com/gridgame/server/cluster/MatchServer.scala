@@ -48,10 +48,15 @@ import scala.jdk.CollectionConverters._
  * takes them for lost): their players are let go, and it dials again. Draining (`drain`, as its pod
  * is deleted), it takes no new match but plays the ones it has to their end.
  *
- * Every 30s while it plays anything it logs a status line: its matches and players, how late their
- * ticks ran (TickStats), the CPU and heap it used.
+ * It may also host zones of the MMO (`Config.zones` of them at once: ZoneHosting), which players
+ * arrive in and leave while they run, each with a ticket; a server of no slots of matches and room for
+ * a zone is a zone server, as the one the central server starts inside itself when it has no control
+ * port of its own (GameServer).
+ *
+ * Every 30s while it plays anything it logs a status line: its matches, zones and players, how late
+ * their ticks ran (TickStats), the CPU and heap it used.
  */
-final class MatchServer(config: MatchServer.Config) extends PacketRouter with LobbyHost {
+final class MatchServer(config: MatchServer.Config) extends PacketRouter with LobbyHost with ZoneHosting {
   import MatchServer._
 
   val rateLimiter = new RateLimiter()
@@ -67,9 +72,12 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private val network = new ServerNetwork(config.gamePort, identity.context,
     () => new TcpHandler(sessions, rateLimiter, replayGuard, this),
     () => new UdpHandler(sessions, rateLimiter, replayGuard, this), outbox)
-  private[cluster] val launcher = new MatchLauncher(this)
-  // Starting, ending and letting go of matches, one at a time, off the network's threads
-  private val lifecycle = Executors.newSingleThreadExecutor(r => daemon(r, "MatchServer-lifecycle"))
+  private[server] val launcher = new MatchLauncher(this)
+  // How many of the MMO's zones it hosts at once
+  private[cluster] val zoneCapacity: Int = math.max(0, config.zones)
+  // Starting, ending and letting go of matches, and opening, filling and closing zones, one at a time,
+  // off the network's threads
+  private[cluster] val lifecycle = Executors.newSingleThreadExecutor(r => daemon(r, "MatchServer-lifecycle"))
   private val timers = Executors.newSingleThreadScheduledExecutor(r => daemon(r, "MatchServer-timers"))
   // Agones' sidecar, by HTTP: never on the lifecycle's thread, where a slow answer would hold up a start
   private val agonesCalls = Executors.newSingleThreadExecutor(r => daemon(r, "MatchServer-agones"))
@@ -88,8 +96,9 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     outbox.sendVia(new SessionEndPacket(outbox.nextSeq(), playerId, reason), channel)
 
   /** A match it plays: what the central server sent, and who of its players has come. */
-  private final class Hosted(val spec: MatchSpec, val lobby: Lobby, val startedAt: Long) {
+  private final class Hosted(val spec: MatchSpec, val lobby: Lobby, val startedAt: Long) extends Place {
     @volatile var instance: GameInstance = _
+    def over: Boolean = finishing
     // The players as the launcher seats them: no connection until their client comes
     val stubs: Map[UUID, Player] = spec.players.map { p =>
       p.id -> new Player(p.id, p.name, new Position(0, 0), p.colorRGB, Constants.MAX_HEALTH)
@@ -112,19 +121,21 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private val playing = new ConcurrentHashMap[java.lang.Short, Hosted]()
   // Each player's newest match here, from its start: who the launcher seats
   private val seatedIn = new ConcurrentHashMap[UUID, Hosted]()
-  // The match each player's session was admitted to: where what they send goes
-  private val sessionIn = new ConcurrentHashMap[UUID, Hosted]()
+  // The match or zone each player's session was admitted to: where what they send goes
+  private[cluster] val sessionIn = new ConcurrentHashMap[UUID, Place]()
 
   /** Listen for players, and dial the central server. */
   def start(): Unit = {
     network.bind()
-    println(s"Match server ${BuildInfo.describe} on port ${config.gamePort}, identity ${identity.fingerprint}")
+    println(s"Match server ${BuildInfo.describe} on port $gamePort, identity ${identity.fingerprint}")
     // Healthy from the start: Agones restarts a GameServer that stays quiet past its health check
     config.agones.foreach(a => timers.scheduleAtFixedRate(() => guarded("health")(a.health()), 0, 2, TimeUnit.SECONDS))
     resolveFromAgones()
-    println(s"Match server: players reach it at ${publicAddress._1}:${publicAddress._2}; room for $slotCapacity slots of matches")
+    println(s"Match server: players reach it at ${publicAddress._1}:${publicAddress._2}; room for $slotCapacity slots of " +
+      s"matches${if (zoneCapacity > 0) s" and $zoneCapacity zone(s) of the MMO" else ""}")
     timers.scheduleAtFixedRate(() => guarded("cleanup")(cleanup()), 1, 1, TimeUnit.SECONDS)
-    timers.scheduleAtFixedRate(() => guarded("status")(logStatus()), config.statusEveryMs, config.statusEveryMs, TimeUnit.MILLISECONDS)
+    if (config.statusEveryMs > 0)
+      timers.scheduleAtFixedRate(() => guarded("status")(logStatus()), config.statusEveryMs, config.statusEveryMs, TimeUnit.MILLISECONDS)
     processStatus.take()
     dial()
   }
@@ -132,6 +143,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   def stop(): Unit = {
     stopped = true
     matches.values().forEach(h => if (h.instance != null) h.instance.stop())
+    closeAllZones("the server stopped")
     val l = link
     if (l != null) l.close()
     timers.shutdownNow()
@@ -162,8 +174,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     tell(ControlLink.message("draining"))
   }
 
-  /** Where its players connect. */
-  def gamePort: Int = config.gamePort
+  /** Where its players connect: the port it listens on (the one the system chose, if it was given 0). */
+  def gamePort: Int = network.boundPort
 
   /** How many slots of matches it plays at once. */
   def capacity: Int = slotCapacity
@@ -174,16 +186,19 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   /** Whether it is registered and could take a match now. */
   def isFree: Boolean = link != null && !draining && slotsUsed < slotCapacity
 
+  /** Whether it is registered with the central server now. */
+  def isRegistered: Boolean = link != null
+
   /** The matches it plays (not yet ending). */
   def instances: Seq[GameInstance] = playing.values().asScala.toSeq.flatMap(h => Option(h.instance))
 
   /** The match it plays, if it plays one; the first if more (for a test of one). */
   def currentInstance: GameInstance = instances.headOption.orNull
 
-  /** The match `playerId` was admitted to, or seated in, here. */
+  /** The match or zone `playerId` was admitted to, or the match they are seated in, here. */
   def instanceOf(playerId: UUID): GameInstance = {
-    val h = Option(sessionIn.get(playerId)).getOrElse(seatedIn.get(playerId))
-    if (h == null) null else h.instance
+    val place: Place = Option(sessionIn.get(playerId)).getOrElse(seatedIn.get(playerId))
+    if (place == null) null else place.instance
   }
 
   // ── The central server ─────────────────────────────────────────────────────
@@ -201,11 +216,12 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     }
     val fromAgones = status.flatMap(Agones.addressOf)
     val host = config.publicHost.orElse(fromAgones.map(_._1)).getOrElse("127.0.0.1")
-    val port = config.publicPort.orElse(fromAgones.map(_._2)).getOrElse(config.gamePort)
+    val port = config.publicPort.orElse(fromAgones.map(_._2)).getOrElse(gamePort)
     publicAddress = (host, port)
     val counted = status.flatMap(s => Agones.capacityOf(s, Agones.MatchesCounter))
     agonesCounter = counted.isDefined
-    slotCapacity = math.max(1, config.capacity.orElse(counted.map(_.toInt)).getOrElse(DefaultCapacity))
+    // None at all is a zone server's (it hosts zones and plays no match)
+    slotCapacity = math.max(if (zoneCapacity > 0) 0 else 1, config.capacity.orElse(counted.map(_.toInt)).getOrElse(DefaultCapacity))
     // Told otherwise by its own flag, it puts its counter right: the autoscaler counts by it
     for (a <- config.agones; c <- counted if c != slotCapacity) a.setCapacity(Agones.MatchesCounter, slotCapacity)
   }
@@ -243,6 +259,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     m.addProperty("fingerprint", identity.fingerprint)
     m.addProperty("build", BuildInfo.describe)
     m.addProperty("capacity", slotCapacity)
+    m.addProperty("zones", zoneCapacity)
     m.addProperty("draining", draining)
     l.send(m)
     println(s"Match server: registered with the central server at ${config.centralHost}:${config.controlPort}")
@@ -252,7 +269,9 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private val listener: ControlListener = new ControlListener {
     def onMessage(l: ControlLink, msg: JsonObject): Unit = guarded(ControlLink.kindOf(msg)) {
       val h = { val id = MatchSpec.matchIdOf(msg); if (id == null) null else matches.get(id) }
-      ControlLink.kindOf(msg) match {
+      // About one of the MMO's zones: one at a time on the lifecycle's thread, in the order sent
+      if (msg.has("zone")) lifecycle.execute(() => guarded(s"zone ${ControlLink.kindOf(msg)}")(zoneMessage(msg)))
+      else ControlLink.kindOf(msg) match {
         case "start" =>
           val spec = MatchSpec.fromJson(msg)
           lifecycle.execute(() => guarded("start")(startMatch(spec)))
@@ -274,10 +293,12 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     def onClosed(l: ControlLink): Unit = {
       if (link eq l) link = null
       if (stopped) return
-      System.err.println(s"Match server: lost the central server (${playing.size()} match(es) playing)")
+      System.err.println(s"Match server: lost the central server (${playing.size()} match(es) playing, ${zones.size()} zone(s))")
       playing.values().forEach { h =>
         lifecycle.execute(() => guarded("abandon")(abandon(h, "the central server went away: the match is stopped without a result")))
       }
+      // Its zones too: the central server knows nothing of them once it is back
+      lifecycle.execute(() => guarded("zones")(closeAllZones("the central server went away")))
       redial()
     }
   }
@@ -289,7 +310,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     m
   }
 
-  private def tell(msg: JsonObject): Unit = { val l = link; if (l != null) l.send(msg) }
+  private[cluster] def tell(msg: JsonObject): Unit = { val l = link; if (l != null) l.send(msg) }
 
   // ── A match's life (on the lifecycle's thread) ─────────────────────────────
 
@@ -390,15 +411,15 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     syncAgones()
   }
 
-  /** Agones told what it plays: Allocated while it plays anything, so a fleet scaling down leaves
-    * it be; Ready while it plays nothing and the central server has it (registered, not draining);
-    * its `matches` counter the slots taken (never over the counter's capacity, which a match bigger
-    * than the whole of it would take it past). */
-  private def syncAgones(): Unit = config.agones.foreach { a =>
+  /** Agones told what it plays: Allocated while it plays anything (a match, or a zone of the MMO), so
+    * a fleet scaling down leaves it be; Ready while it plays nothing and the central server has it
+    * (registered, not draining); its `matches` counter the slots taken (never over the counter's
+    * capacity, which a match bigger than the whole of it would take it past). */
+  private[cluster] def syncAgones(): Unit = config.agones.foreach { a =>
     try agonesCalls.execute(() => guarded("agones") {
       val used = slotsUsed
       if (agonesCounter) a.setCount(Agones.MatchesCounter, math.min(used, slotCapacity).toLong)
-      if (used > 0) { if (agonesState != "Allocated" && a.allocate()) agonesState = "Allocated" }
+      if (used > 0 || !zones.isEmpty) { if (agonesState != "Allocated" && a.allocate()) agonesState = "Allocated" }
       else if (agonesState != "Ready" && link != null && !draining) { if (a.ready()) agonesState = "Ready" }
     }) catch { case _: java.util.concurrent.RejectedExecutionException => }
   }
@@ -410,10 +431,26 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
       if (tell) this.tell(MatchSpec.about("left", h.id, pid))
     }
 
-  private def cleanup(): Unit = {
+  /** A player is out of the match or zone their session was in, and the central server told. */
+  private[cluster] def leavePlace(place: Place, pid: UUID, why: String): Unit = place match {
+    case z: HostedZone => leftZone(z, pid, why, tell = true)
+    case _ =>
+      // A match of its own (Hosted, the only other kind)
+      val h = place.asInstanceOf[Hosted]
+      if (h.instance != null && h.instance.registry.contains(pid)) playerGone(h, pid, why)
+  }
+
+  private[server] def cleanup(): Unit = {
     val now = System.currentTimeMillis()
     rateLimiter.cleanup()
     replayGuard.cleanupStale(sessionIn.keySet())
+    // A session past its token's hour is renewed on its connection here, as the central server renews
+    // its own (Sessions.renewTokens), or it ends: a match is shorter than the hour, but a zone's
+    // players play on for hours, and the handlers drop a session whose token has run out
+    sessions.renewTokens(now,
+      pid => { val place = sessionIn.get(pid); if (place == null) null else place.channels.get(pid) },
+      (pid, ch, token) => outbox.sendVia(new SessionTokenPacket(outbox.nextSeq(), pid, token), ch))
+    cleanupZones(now, config.noShowMs)
     matches.values().forEach { h =>
       if (h.instance != null && !h.finishing) h.spec.players.foreach { sp =>
         if (!h.gone.contains(sp.id)) {
@@ -436,15 +473,16 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private val processStatus = new ProcessStatus
   @volatile private var saidIdle = true
 
-  /** Its matches, players, ticks, CPU, garbage collections and heap since the last: every
+  /** Its matches, zones, players, ticks, CPU, garbage collections and heap since the last: every
     * `statusEveryMs` while it plays anything, and once as it stops. */
   private def logStatus(): Unit = {
     val since = processStatus.take()
-    if (matches.isEmpty && saidIdle) return
-    saidIdle = matches.isEmpty
-    val players = playing.values().asScala.iterator.map(_.admitted.size).sum
+    val idle = matches.isEmpty && zones.isEmpty
+    if (idle && saidIdle) return
+    saidIdle = idle
+    val players = playing.values().asScala.iterator.map(_.admitted.size).sum + zonePlayers
     println(f"Match server: status: ${playing.size()} match(es) playing, $slotsUsed of $slotCapacity slots, " +
-      f"$players players; $since")
+      f"${zones.size()} zone(s), $players players; $since")
   }
 
   // ── The players ────────────────────────────────────────────────────────────
@@ -470,7 +508,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
         return
       }
 
-      // The match the sender's session was admitted to (the handlers checked the session is theirs)
+      // The match or zone the sender's session was admitted to (the handlers checked the session is theirs)
       val h = if (packet.getPlayerId == null) null else sessionIn.get(packet.getPlayerId)
       val instance = if (h == null) null else h.instance
       if (instance == null) return
@@ -489,14 +527,14 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
 
         case PacketType.CHAT_MESSAGE => chat(packet.asInstanceOf[ChatMessagePacket], h, instance)
 
-        case PacketType.PLAYER_LEAVE => playerGone(h, packet.getPlayerId, "left the match: its client said so")
+        case PacketType.PLAYER_LEAVE => leavePlace(h, packet.getPlayerId, "left: its client said so")
 
         // The central server's: a client that sent one here is mistaken
         case PacketType.LOBBY_ACTION | PacketType.PLAYER_JOIN | PacketType.RANKED_QUEUE | PacketType.MATCH_HISTORY |
              PacketType.LEADERBOARD | PacketType.PROBLEM_REPORT =>
 
         case _ =>
-          if (!h.finishing && p != null) {
+          if (!h.over && p != null) {
             if (instance.handler.processPacket(packet, tcpCh, udpSender))
               instance.broadcastToInstanceExcluding(instance.relayed(packet), packet.getPlayerId)
           }
@@ -508,7 +546,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     }
   }
 
-  /** A client logging in with its match ticket: given a session, and sent its match. */
+  /** A client logging in with its ticket: given a session, and sent its match, or put in its zone. */
   private def handleMatchJoin(request: AuthRequestPacket, ch: Channel): Unit = {
     if (ch == null) return
     val address = ch.remoteAddress() match {
@@ -525,12 +563,14 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
 
     val token = request.getRefreshToken
     val ticket = if (token == null) null else java.util.Arrays.copyOfRange(token, 0, MatchAssignPacket.TicketSize)
-    // Every ticket of every match compared, in constant time: which one matched, if any, says
-    // nothing by its timing
+    // Every ticket of every match and every zone's arrivals compared, in constant time: which one
+    // matched, if any, says nothing by its timing
     var found: (Hosted, SpecPlayer) = null
     if (ticket != null) matches.values().forEach { h =>
       h.spec.players.foreach(sp => if (MessageDigest.isEqual(sp.ticket, ticket)) found = (h, sp))
     }
+    val inZone = if (ticket == null) null else zoneTicket(ticket)
+    if (inZone != null) return arriveInZone(inZone._1, inZone._2, ch, address, refuse)
     if (found == null) return refuse("Not in this match", failure = true)
     val (h, sp) = found
     val instance = h.instance
@@ -548,7 +588,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     // and out of that match
     val before = sessionIn.put(p.getId, h)
     val sessionToken = sessions.generateSessionToken(p.getId, ch)
-    if (before != null && (before ne h)) playerGone(before, p.getId, "logged in to another match on this server")
+    if (before != null && (before ne h)) leavePlace(before, p.getId, "logged in to another match on this server")
     outbox.sendVia(new SessionTokenPacket(outbox.nextSeq(), p.getId, sessionToken), ch)
     outbox.sendVia(new AuthResponsePacket(outbox.nextSeq(), true, p.getId, "Joined the match"), ch)
     h.channels.put(p.getId, ch)
@@ -566,8 +606,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     println(s"Match server: ${p.getId.toString.substring(0, 8)} ('${p.getName}') joined match ${h.id}")
   }
 
-  /** A match's chat: to everyone in it, or to the sender's team. */
-  private def chat(packet: ChatMessagePacket, h: Hosted, instance: GameInstance): Unit = {
+  /** A match's chat (or a zone's, told by range there): to everyone in it, or to the sender's team. */
+  private def chat(packet: ChatMessagePacket, h: Place, instance: GameInstance): Unit = {
     val pid = packet.getPlayerId
     if (!rateLimiter.allowChat(pid)) { Metrics.rateLimitTriggered.add(1L, Attrs.RlChat); return }
     val text = packet.getMessage.filter(c => c >= 32 && c < 127).trim
@@ -596,9 +636,11 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     val pid = sessions.channelClosed(channel)
     if (pid == null) return
     sessions.endSession(pid)
-    val h = sessionIn.remove(pid)
-    if (h != null && h.instance != null && h.instance.registry.contains(pid))
-      playerGone(h, pid, "lost its connection to the match server, and is out of the match")
+    sessionIn.remove(pid) match {
+      case null =>
+      case z: HostedZone => leftZone(z, pid, "lost its connection to the zone server, and is out of the world", tell = true)
+      case place => leavePlace(place, pid, "lost its connection to the match server, and is out of the match")
+    }
   }
 
   // ── What the launcher needs (LobbyHost) ────────────────────────────────────
@@ -634,22 +676,29 @@ object MatchServer {
     * (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*). */
   val DefaultCapacity = 16
 
+  /** The address a server inside the central server's own process tells its players (`publicHost`):
+    * 0.0.0.0, which a client reads as "the server you are logged in to" (MatchAssignPacket), so it
+    * goes on reaching it however it reached the central server. */
+  val SameHostAsCentral = "0.0.0.0"
+
   /**
-   * @param gamePort        where players connect (TCP and UDP)
+   * @param gamePort        where players connect (TCP and UDP; 0: wherever the system says)
    * @param centralHost     the central server's control port: where to dial
    * @param secret          the cluster's secret (GRIDGAME_CLUSTER_SECRET)
-   * @param publicHost      the address players are told, if not Agones' (or 127.0.0.1)
-   * @param publicPort      the port players are told, if not Agones' (or gamePort)
+   * @param publicHost      the address players are told, if not Agones' (or 127.0.0.1;
+   *                        SameHostAsCentral: the server they are logged in to)
+   * @param publicPort      the port players are told, if not Agones' (or the one it listens on)
    * @param capacity        how many slots of matches it plays at once, if not Agones' counter's
-   *                        capacity (or DefaultCapacity)
+   *                        capacity (or DefaultCapacity); 0 only with room for a zone
+   * @param zones           how many zones of the MMO it may host at once (ZoneHosting)
    * @param centralIdentity the central server's key, if it is to be held to one
    * @param noShowMs        how long a player has to connect before they are taken out
    * @param recordWaitMs    how long the scoreboard waits for the central server to keep the results
-   * @param statusEveryMs   how often it logs its status while it plays anything
+   * @param statusEveryMs   how often it logs its status while it plays anything (0: never)
    */
   final case class Config(gamePort: Int, centralHost: String, controlPort: Int, secret: Array[Byte],
                           publicHost: Option[String] = None, publicPort: Option[Int] = None,
-                          capacity: Option[Int] = None, centralIdentity: Option[String] = None,
+                          capacity: Option[Int] = None, zones: Int = 1, centralIdentity: Option[String] = None,
                           agones: Option[Agones] = None, noShowMs: Long = 30000L, recordWaitMs: Long = 10000L,
                           statusEveryMs: Long = 30000L)
 

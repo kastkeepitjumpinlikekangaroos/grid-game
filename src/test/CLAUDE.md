@@ -45,12 +45,18 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   a Teams one has no opening divider over it unless the test asks (`opening = true`).
   `LobbyFlowTest` and `SessionTest` go in through `GameServer.handleIncomingPacket` and the real
   TCP handler (signed packets) instead, and so does `MmoWorldTest`, the MMO's world (design/mmo.md):
-  opened by the first to ask and put at its hub, everyone after arriving in the same one and told of
-  each other once in each other's sight, each told only what is near them (through `GameServer`'s own
-  relay of a step, by a datagram to the client's address), no opening, end or clock and R ready, a death brought back in its region (or the
-  nearest, from the wilderness), listed nowhere and not joined as a lobby, no arrival from a lobby or
-  past its seats, and the last to leave (or lose the connection) closing it; its matches begun, not
-  started (`launcher.startMatch = _.begin()`). `TestSession` is a logged-in client on that real handler
+  through `GameServer`, which keeps the world's lobby, and the zone server it plays the world on
+  (`GameServer.startOwnZoneServer`, the one a server with no control port starts inside itself, once a
+  JVM: the same control link and director as a cluster's), each client sent its ticket and logging in
+  there with it on a `PeerChannel` of its own, its datagrams on a channel the test attached to the zone
+  server's Outbox. The world opened by the first to ask and put at its hub, everyone after arriving in
+  the same one and told of each other once in each other's sight, each told only what is near them
+  (through the zone server's own relay of a step, by a datagram to the client's address), no opening,
+  end or clock and R ready, a death brought back in its region (or the nearest, from the wilderness),
+  listed nowhere and not joined as a lobby, no arrival from a lobby or past its seats, the last to
+  leave (or lose the connection to `GameServer`) closing it, and a session on the zone server renewed
+  past its token's hour; its matches begun, not started (the zone server's
+  `launcher.startMatch = _.begin()`). `TestSession` is a logged-in client on that real handler
   (a session token, the address it logged in from, signed and numbered packets, and what it was
   sent), and `TestMatch.seat` puts a few of them in a match through an in-game lobby.
 - A world told by range (design/mmo.md, *Told only what is near*): `NearbyTest` is a `TestMatch`
@@ -243,7 +249,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   by the chat, the menu or the focus going. `SlamReachTest` (server) holds every slam in the roster to what the model says it
   reaches: an enemy whose cell is within `AbilityDef.slamRadius` is hit, and nobody past it.
   `GameClientMmoTest` is asking for the MMO's world: one MMO_JOIN as the character selected, MMO
-  mode from the asking to the lobby browser, a lobby or practice; `GameClientSightTest` is the world
+  mode from the asking to the lobby browser, a lobby or practice; a zone server inside the server we
+  logged in to (an address of 0.0.0.0) reached as that server is; its connection lost while we play in
+  the world, asking again, the window kept and the chat saying why once in, refused or lost again
+  within five seconds out to the browser, and a match's server lost out as ever
+  (`lostTheMatchServer`, the connection's own drop); `GameClientSightTest` is the world
   told by range as the client keeps it (on a clock of the test's own, `GameClock.Manual`, for the
   silence that takes someone out of sight; `TestClient.sight`, `who`, `state` and `step` are the
   server's words): a match untouched, the server's cell, a join saying who and nothing else, out of
@@ -662,7 +672,24 @@ The suites:
   scripts over real control links: matches packed onto the fullest with room, one given back handed
   to another first in line, a match waiting for room and taking it as another is released, a
   draining one handed nothing, a match bigger than a whole match server played on an empty one,
-  every match of one that goes away lost; and what a match costs in slots. `cluster_smoke` (a binary
+  every match of one that goes away lost, a zone server of no slots handed no match; and what a match
+  costs in slots. `ZoneServerTest` is the MMO's world on zone servers the same way (a central server
+  with a control port, zone servers of no slots and room for a zone, clients as the app makes them):
+  the world played there and gone into by a ticket, which is good once, and one nobody gave refused; a
+  zone server stopped and its players back in at the hub on another, the chat saying why, never in the
+  lobby browser; one player's connection to it dropping alone, back in the same world; the last out
+  closing it (`E2EServer.dropConnection` closes a server's side of a player's connection).
+  `ZoneDirectorTest` (server/, in package `server.cluster`) is the central server's side of the zones,
+  against zone servers the test scripts as `MatchDirectorTest` does: which server opens the zone (the
+  most room for zones, never one without), a player told where only once its server expects them, two
+  arriving as the zone opens sharing it, an "expect" never answered (refused, the server told to forget
+  them), a server failing to open one offered none for a while, a zone server going away (whoever was
+  sent there out, whoever was on their way sent to another), going in again and a word about the
+  arrival before changing nothing, the last out closing it and a linger, and waiting for a server with
+  room. `ControlLinkTest` (server/, the same package) is the link itself over real TLS: frames sent at
+  once from many threads and from the link's own event loop all taken, in turn, and the link up (a
+  frame sent on the loop used to overtake one numbered before it, and the other end closed the link).
+  `cluster_smoke` (a binary
   beside it, not a test) plays the same against a running cluster (ops/kubernetes/CLAUDE.md), and
   `load_driver` (another) loads one stage by stage, for measuring what a match server plays at once
   (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*), and with `--mmo` the MMO's
@@ -671,7 +698,8 @@ The suites:
 - `RealNetworkTest` — what the loopback leaves out: a server listening on loopback (TLS, length
   framing, UDP on the same port, its matches on their own clocks) and clients connecting as the app
   does (`NetworkThread`, the identity pinned, heartbeats). Two sign up, meet, see each other walk and
-  fire, and see the standings; and two go into the MMO's world, on its own clocks: put in each
+  fire, and see the standings; and two go into the MMO's world, on its own clocks, played on the zone
+  server the server starts inside itself (`E2EServer.world`) and entered there by a ticket: put in each
   other's sight (`E2EServer.putDown`), each is told who the other is and sees them walk; one put
   down a region away, neither is told of the other, and the walker's steps are nothing to them; back
   beside each other they are in sight again; and the last to leave closes it.

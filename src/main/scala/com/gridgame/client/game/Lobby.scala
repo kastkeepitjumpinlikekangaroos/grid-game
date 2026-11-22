@@ -124,8 +124,12 @@ trait Lobby { this: GameClient =>
         fire(lobbyUpdatedListener)
 
       case LobbyAction.ACTION_FAILED =>
-        val listener = lobbyActionFailedListener
-        if (listener != null) listener(packet.getLobbyStatus)
+        // Going back into the world from its window, its server lost, and refused: out of it
+        if (reenteringWorld) reentryRefused()
+        else {
+          val listener = lobbyActionFailedListener
+          if (listener != null) listener(packet.getLobbyStatus)
+        }
 
       case LobbyAction.GAME_STARTING =>
         matchStarting()

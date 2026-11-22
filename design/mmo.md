@@ -53,29 +53,73 @@ round:
 - **The button.** `Chrome`'s top bar has it on every page after login, gold, with a globe, after
   the tabs. It isn't a tab: pressing it runs the page's own leave (out of a lobby, out of the ranked
   queue) and asks to go in (`Screens.enterMmo`, `GameClient.joinMmo`: LOBBY_ACTION `MMO_JOIN`,
-  carrying the selected character). The match window opens as the server says it is starting. If the
-  server refuses, the lobby browser comes up saying why (`Theme.worldFailureMessage`: the world full,
-  the server with no room to open it, too soon after the last time, already in a lobby).
-- **The server** (`LobbyHandler.handleWorldJoin`) keeps the world as one lobby, `Lobby.Mmo` its match
-  type, in play from the moment its first player asks until its last has left. The first to ask
-  opens it (`MatchLauncher.openWorld`: the world's match made, `persistent`, and started with nobody
-  in it, always on the central server, never a match server, since players come and go while it
-  runs). Everyone after is seated in it while it runs (`Lobby.addToWorld`, the only lobby that takes
-  anyone once its match has started). Each is sent JOINED, then GAME_STARTING (which takes the
-  client into its match's window and starts it afresh), and is put in it by `MatchLauncher.arrive`.
-- **Arriving** (`GameInstance.arrive`, in `server/game/Arrivals.scala`): put at the hub, on a spawn
-  point of the Citadel with nobody alive within twelve cells of it if there is one, as the character
-  asked for; sent which match and the map, their own join, their inventory and their state
-  (`JoinRequests.admit`); and, as the world's next tick ends, the sight cell the server has them in
-  and everyone and everything in sight of it, while whoever is in sight of them is told who has
-  arrived (*Told only what is near*). The hub is wider than anyone sees: two who arrive at once may
-  not be told of each other at all.
+  carrying the selected character). The match window opens as the world's server says it is
+  starting. If the server refuses, the lobby browser comes up saying why
+  (`Theme.worldFailureMessage`: the world full, the server with no room to open it, too soon after the
+  last time, already in a lobby).
+- **The world is played on a zone server, not on the server players log in to** (built 2026-11-22:
+  plans/mmo-scale-3-regions.md, phase 1). A zone server is a match server that hosts zones of the
+  world (`--zones`, one each for now: the whole Realm is one zone) as well as, or instead of, matches
+  (`server/cluster`: `ZoneHosting`; design/networking.md, *Match servers*). With a control port the
+  central server's zone servers are the match servers that register on it (on Kubernetes, the
+  match-server fleet's pods, which host a zone each beside their matches until the zones have a fleet
+  of their own: ops/kubernetes/CLAUDE.md); without one, the server starts a zone server inside its own
+  process as it starts (`GameServer.startOwnZoneServer`), on a port the system chooses (`--zone-port`
+  or `GRIDGAME_ZONE_PORT` names one, for a server reached through a firewall or a router, which opens
+  it as it opens its own), and plays the world there. So there is one way into the world, everywhere,
+  the tests' included.
+- **The central server** (`LobbyHandler.handleWorldJoin`) keeps the world as one lobby, `Lobby.Mmo` its
+  match type: the record of who is in the world at all, from the moment its first player asks until
+  its last has left. Everyone is seated in it (`Lobby.addToWorld`) and sent JOINED, and its zones'
+  director (`cluster/ZoneDirector`) takes them in. It has the hub's zone opened (`open`) on the
+  registered server with the most room for zones as its first player is on the way (there,
+  `MatchLauncher.openWorld`: the world's match made, `persistent`, and started with nobody in it, on
+  that server's own sockets and clocks), and has the zone's server expect each arrival (`expect`: who,
+  as which character, a ticket of 16 random bytes, and where they come in: the hub). Only once that
+  server says it expects them is the player told where to go (`MATCH_ASSIGN`: the server's address
+  and their ticket, then the key it will show), so nobody arrives before the zone knows them. Waiting
+  for a server with room, or for its answers, is 30s at most; past that the player is refused (the
+  server with no room) and out of the world's lobby.
+- **The client connects to the zone's server and logs in with its ticket** (as it does to a match
+  server, `MatchConnection`: held to the key it was told, a heartbeat at once). A ticket is good once:
+  the zone server takes it (`ZoneHosting.arriveInZone`), gives a session of its own and sends
+  GAME_STARTING (which takes the client into its match's window and starts it afresh), then the world
+  as an arrival is sent it (below), and tells the central server they have arrived. The same ticket
+  again finds nothing, and one nobody gave counts as a failed login of its address. What the client
+  sends about the world (steps, shots, items, traps, R, chat) goes to the zone server, the rest (a
+  leave, the lobbies, the profile) to the central server. A zone server inside the central server is
+  named to its players by the address 0.0.0.0 (`MatchServer.SameHostAsCentral`), which the client
+  reads as the host it logged in to: whatever address or name it reached that one by.
+- **Arriving** (`GameInstance.arrive`, in `server/game/Arrivals.scala`, on the zone server): put at
+  the hub, on a spawn point of the Citadel with nobody alive within twelve cells of it if there is
+  one, as the character asked for; sent which match and the map, their own join, their inventory and
+  their state (`JoinRequests.admit`); and, as the world's next tick ends, the sight cell the server
+  has them in and everyone and everything in sight of it, while whoever is in sight of them is told
+  who has arrived (*Told only what is near*). The hub is wider than anyone sees: two who arrive at
+  once may not be told of each other at all.
 - **Leaving** is leaving any match (the Esc menu's **Leave the world**, pressed twice, or losing the
-  connection): whoever knew them is told (PLAYER_LEAVE), and the last to leave closes the world. Opening it
-  again starts it afresh: its items, traps and scores went with it.
-- **Opening, arriving and the last leaving are one at a time** (`LobbyHandler.worldLock`): two
-  arriving at once each opened a world of their own, and one arriving as the last left could be
-  seated in a world being closed. An arrival is a second from the same player's last.
+  connection to the central server): the central server takes them out of the world's lobby and tells
+  the zone server (`remove`), and whoever knew them is told (PLAYER_LEAVE). A player whose connection to
+  the zone server drops, who goes quiet there, or who never comes within 30s, is taken out by it
+  (`left`), and out of the world's lobby. The last to leave closes the zone (`close`), and with it the
+  world: opening it again starts it afresh, its items, traps and scores gone with it.
+- **A zone server going away** (its process stopped, its pod deleted, the way to it broken) drops its
+  players' connections. A client whose connection to the world's server drops while it plays there
+  asks to go in again (`MatchConnection.lostTheMatchServer`): the match's window stays up, nothing of
+  where it was is kept (what it carried was lost with the server), and it arrives at the hub on
+  whichever server has the world now (another zone server, the hub's zone opened there for the first
+  to come back) with a line in the chat saying why, "Lost the connection to the world: back at the
+  hub". Not more than once every five seconds (`MatchConnection.ReentryEveryMs`); dropped again as
+  soon, or refused, it is out of the world, in the lobby browser. The central server's director, as
+  the server's control link goes, takes whoever had been sent there out of the world's lobby and sends
+  anyone still on their way to another; a client asking again before or after that arrives either way
+  (each arrival has a number of its own, and an answer about one since replaced changes nothing).
+- **Opening the world's lobby, being seated in it and sent in, and the last leaving are one at a
+  time** (`LobbyHandler.worldLock`): two arriving at once each opened a world of their own, one
+  arriving as the last left could be seated in a world being closed, and the director's word that an
+  arrival before is over can't take out of the lobby a player it has just sent in again. Two arriving
+  as the zone opens share it: the director opens one, and expects both once it is open. An arrival is
+  a second from the same player's last.
 - It is listed nowhere (the lobby browser leaves it out) and a lobby JOIN can't reach it.
 
 ## A world that doesn't end
@@ -262,6 +306,17 @@ players a stage until one is full, then halves in on the edge, and says the last
 | `brawl` | `density:100` | players a server holds at a fixed, heavy fight: spread evenly over a square round the hub sized, by the sight cells' own rule over its open ground, for about a hundred in sight of each however many there are (the dead put back where they belong) |
 | `crowd` | `hub` | everyone in the hub: how big one fight gets |
 
+**Played on a zone server, 2026-11-22** (plan 3's phase 1: *Going in, and leaving*). The world bench plays
+a `GameInstance` in a process of its own, which this doesn't change: its rows below hold for a zone
+server. What a zone server changes is the way in and the connections, measured with real clients
+(`e2e:load_driver --mmo`: 100, 200 and 300 in the world, 38-43 in sight of each at 300; Docker's VM,
+the server pinned to four CPUs; the build before back to back, twice; ops/kubernetes/CLAUDE.md, *The
+MMO's world, from real clients*): **it costs what it did**. The world on the zone server inside a server
+started alone, 0.24 / 0.28 / 0.28-0.29 cores against 0.23-0.24 / 0.26-0.27 / 0.26-0.27 on the server
+itself before (a second server's sockets and threads in the process, a second session a player), round
+trips p99 4ms against 5ms at 300, ticks as late as before or less; on a zone server of its own, 0.26
+there and 0.03-0.05 on the central server, which keeps the sessions.
+
 **Handed out off the tick, 2026-11-22** (plan 2's phase 1, in one process: the pass cut in two, its
 handing out on the sockets' threads, *Told only what is near*): `--find`'s last stage held, the build
 before (plan 1's, four UDP threads) run back to back with it, each a JVM of its own; Linux in Docker's
@@ -447,14 +502,18 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Less to send**: a shot's position in a dozen bytes as a step's is, and players far across the
   screen told at half the rate. (More threads sending is built: design/networking.md, *Several
   sockets, a thread each*.)
-- **The world on more than one server.** One process plays it, on the central server, its handing
-  out on that process's own threads (the tape a relay would be sent over a link, and the relays
-  themselves, are plan 2's phase 2, after its measurement of what the simulation alone holds)
-  (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs: regions as
-  servers of their own, with what happens at their borders; the telling handed to servers of its
-  own beside one world; or copies of the world). Each has a plan since 2026-11-21, with how it is
-  measured and a log of what the game holds as they land (`plans/mmo-scale-0-overview.md`): the
-  owner has said hard borders are fine, so regions are to be zones with walls and gates between.
+- **The world on more than one server.** One zone server plays it (*Going in, and leaving*: one zone,
+  the whole Realm, since 2026-11-22), its handing out on that process's own threads (the tape a relay
+  would be sent over a link, and the relays themselves, are plan 2's phase 2, after its measurement of
+  what the simulation alone holds) (`plans/mmo-findings.md`, *Past one server*, has the ways to go and
+  what each costs: regions as servers of their own, with what happens at their borders; the telling
+  handed to servers of its own beside one world; or copies of the world). Each has a plan since
+  2026-11-21, with how it is measured and a log of what the game holds as they land
+  (`plans/mmo-scale-0-overview.md`): the owner has said hard borders are fine, so regions are to be
+  zones with walls and gates between (plans/mmo-scale-3-regions.md: the zone maps, the crossing, a
+  fleet of zone servers, copies of a full zone). Until then a zone server hosts one zone, a server
+  of no room for zones is never sent one, an empty zone closes at once (the owner's default once
+  there are zones is five minutes), and a zone server draining plays its matches out but not its zone.
 - **A crowd past what one screen should be told**: nothing yet caps how many are in sight, so a
   thousand in the hub is a thousand told of each other.
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`
@@ -467,12 +526,24 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 ## Tests
 
-`MmoWorldTest` (server: through `GameServer` as clients drive it, each told only what is near them),
-`GameClientMmoTest` and `GameClientResetTest` (the client's side), `WorldMapsTest` (the world against
-the maps' rules, its regions and hub), `WorldLoaderTest` (regions read, and which one a cell is in),
-`MapEditorTest` (the editor keeps them), and `RealNetworkTest` (two players in it over real sockets,
-on its own clocks: in each other's sight and told who the other is, one put down a region away and
-neither told of the other, back and in sight again, the last to leave closing it).
+`MmoWorldTest` (server: through `GameServer` as clients drive it and the zone server inside it, each
+going in by a ticket, each told only what is near them), `GameClientMmoTest` and `GameClientResetTest`
+(the client's side: a zone server inside the one logged in to reached as that one is, the world's
+server lost and gone into again, the chat saying why, refused or lost again as soon and out),
+`WorldMapsTest` (the world against the maps' rules, its regions and hub), `WorldLoaderTest` (regions
+read, and which one a cell is in), `MapEditorTest` (the editor keeps them), `RealNetworkTest` (two
+players in it over real sockets, on the zone server inside a server started alone, on its own clocks:
+in each other's sight and told who the other is, one put down a region away and neither told of the
+other, back and in sight again, the last to leave closing it), `ZoneServerTest` (e2e: a central server
+with a control port and zone servers registered on it, real clients: the world played on a zone
+server and gone into by a ticket, which is good once, and one nobody gave refused; a zone server
+stopped and its players back in at the hub on another, the chat saying why, never in the lobby
+browser; one player's connection to it dropping alone, the same, into the world still there; the last
+out closing it) and `ZoneDirectorTest` (server: the central server's side, against zone servers the
+test scripts: which server opens the zone, a player told where only once expected, two arriving as
+the zone opens sharing it, an "expect" never answered, a server failing to open one, a zone server
+going away, going in again and a word about the arrival before, the last out closing it and a
+linger, waiting for a server with room).
 
 Told by range: `SightTest` (common: the cells, what a cell reaches, the hold, two players within
 `Sight.Certain` always told of each other whatever way each walked, the zoom a window is fitted
