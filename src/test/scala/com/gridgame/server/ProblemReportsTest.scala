@@ -515,9 +515,10 @@ class ProblemReportsTest {
     // down it after
     val own = Files.createTempDirectory("problem-reports-tls")
     val gs = new GameServer(0, reportsFolder = own)
-    val port = { val s = new java.net.ServerSocket(0); try s.getLocalPort finally s.close() }
-    val network = new net.ServerNetwork(port, gs.identity.context, () => gs.tcpHandler(), () => gs.udpHandler(), gs.outbox)
+    // On a port the system chooses (TCP's, and UDP on the same number)
+    val network = new net.ServerNetwork(0, gs.identity.context, () => gs.tcpHandler(), () => gs.udpHandler(), gs.outbox)
     network.bind()
+    val port = network.boundPort
     val group = new io.netty.channel.nio.NioEventLoopGroup(1)
     try {
       val session = new TestSession(server = gs)

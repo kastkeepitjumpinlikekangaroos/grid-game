@@ -704,6 +704,13 @@ The suites:
   down a region away, neither is told of the other, and the walker's steps are nothing to them; back
   beside each other they are in sight again; and the last to leave closes it.
 
+The suites that start real servers bind what they can on port 0 and ask what it took (a control port,
+`MatchDirector.boundPort`; a match or zone server, `MatchServer.gamePort`; the sockets alone,
+`ServerNetwork.boundPort`). The central server has to be told its port before it starts, so its
+clients can find it: that comes from `FreePort` (in `e2e_kit`), a number the system gives TCP that no
+UDP socket holds, the next tried if one does (`FreePortTest`). Under Bazel's parallel JVMs a client's
+or another server's UDP socket sometimes held the first, and the server's test failed binding it.
+
 What it has found, each fixed and pinned by a test of its own: a KILL, by TCP, overtook the tick's
 datagram with the victim's last step, which the clients then dropped as older, and the body lay a step
 short of where it fell (the KILL says where now: `CombatTest`, `GameClientMatchTest`); the opening was announced at the

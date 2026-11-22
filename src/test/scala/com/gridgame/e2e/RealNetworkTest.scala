@@ -42,15 +42,6 @@ class RealNetworkTest {
     }
   }
 
-  /** A port free for both TCP and UDP, as the server binds both to one. */
-  private def freePort(): Int = {
-    val tcp = new java.net.ServerSocket(0)
-    val port = tcp.getLocalPort
-    tcp.close()
-    new java.net.DatagramSocket(port).close()
-    port
-  }
-
   /** A client as the app makes one and wires it (ClientMain.newClient): connected, signed up, joined. */
   private def player(name: String, port: Int): (GameClient, UUID) = {
     val c = new GameClient("127.0.0.1", port, WorldData.createEmpty(Constants.GRID_SIZE, Constants.GRID_SIZE), name)
@@ -77,7 +68,7 @@ class RealNetworkTest {
   }
 
   @Test def twoPlayersSignUpMeetInAMatchAndSeeEachOtherMoveAndFire(): Unit = {
-    val port = freePort()
+    val port = FreePort()
     server = new GameServer(port)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
@@ -145,7 +136,7 @@ class RealNetworkTest {
    * each sees the other walk, and the last to leave closes it.
    */
   @Test def twoPlayersMeetInTheMmosWorldAndTheLastToLeaveClosesIt(): Unit = {
-    val port = freePort()
+    val port = FreePort()
     server = new GameServer(port)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)

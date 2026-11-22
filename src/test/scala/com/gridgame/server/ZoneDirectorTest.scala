@@ -59,17 +59,14 @@ class ZoneDirectorTest {
     }
   }
 
-  private def freePort(): Int = { val s = new java.net.ServerSocket(0); val p = s.getLocalPort; s.close(); p }
-
   /** The control port and the zones' director on it, as GameServer puts them together. */
   private def startDirector(waitMs: Long = 30000L, lingerMs: Long = 0L): Int = {
-    val port = freePort()
     val dir = Files.createTempDirectory("zone-director-test")
-    director = new MatchDirector(port, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
+    director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
     zones = new ZoneDirector(() => director.registeredServers, host, waitMs, lingerMs)
     director.zones = zones
     director.bind()
-    port
+    director.boundPort
   }
 
   /** What the central server needs of its players, and what the director told it. */

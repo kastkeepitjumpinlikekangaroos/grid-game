@@ -53,14 +53,12 @@ class MatchDirectorTest {
     }
   }
 
-  private def freePort(): Int = { val s = new java.net.ServerSocket(0); val p = s.getLocalPort; s.close(); p }
-
+  /** The control port, on a port the system chooses. */
   private def startDirector(): Int = {
-    val port = freePort()
     val dir = Files.createTempDirectory("director-test")
-    director = new MatchDirector(port, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
+    director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
     director.bind()
-    port
+    director.boundPort
   }
 
   /** What the central server needs of its lobbies and players, and what it was told of each match. */

@@ -598,7 +598,12 @@ class NearbyTest {
     val clock = m.clock
     m.near.sayAgainEvery = Nearby.SayAgainMs
     val ann = m.join(CharacterId.Wizard, 300, 300)
-    val bob = m.join(CharacterId.Gladiator, 310, 300)
+    // Bob's id is the test's: his first saying comes SayAgainMs less floorMod(id.hashCode, SayAgainMs)
+    // after he is first placed (Nearby: who arrive together aren't all said on one tick), 1,250ms with
+    // this one. A random id put it later than 2,430ms in one run in 36 (a phase under 70), and then his
+    // fourth (they come every 2,520ms, the first tick 2,500 on) fell past the ten seconds: three
+    // sayings, and the test failed
+    val bob = m.join(CharacterId.Gladiator, 310, 300, id = UUID.fromString("b0b0b0b0-0000-4000-8000-0000000006f6"))
     val cat = m.join(CharacterId.Vampire, 80, 80)
     m.tick()
     m.clearSent()

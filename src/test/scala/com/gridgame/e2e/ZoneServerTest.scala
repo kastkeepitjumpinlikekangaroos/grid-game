@@ -55,29 +55,20 @@ class ZoneServerTest {
     }
   }
 
-  private def freePort(): Int = {
-    val tcp = new java.net.ServerSocket(0)
-    val port = tcp.getLocalPort
-    tcp.close()
-    new java.net.DatagramSocket(port).close()
-    port
-  }
-
   /** The central server, with a control port its zone servers register on. */
   private def central(): (Int, Int) = {
-    val port = freePort()
-    val controlPort = freePort()
+    val port = FreePort()
     server = new GameServer(port)
-    director = server.enableMatchServers(controlPort, secret)
+    director = server.enableMatchServers(0, secret)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
     serving.start()
-    (port, controlPort)
+    (port, director.boundPort)
   }
 
   /** A zone server: a match server with room for a zone and none for matches. */
   private def zoneServer(controlPort: Int): MatchServer = {
-    val m = new MatchServer(MatchServer.Config(freePort(), "127.0.0.1", controlPort, secret,
+    val m = new MatchServer(MatchServer.Config(0, "127.0.0.1", controlPort, secret,
       publicHost = Some("127.0.0.1"), capacity = Some(0), zones = 1))
     zoneServers += m
     m.start()
