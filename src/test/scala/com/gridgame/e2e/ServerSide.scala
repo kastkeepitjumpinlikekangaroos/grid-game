@@ -163,6 +163,14 @@ object E2EServer {
     gi.broadcastToInstance(gi.stateUpdate(p))
   }
 
+  /** The player killed by `by`: the kill and the death scored and their next life booked, as any. */
+  def kill(gi: GameInstance, id: UUID, by: UUID): Unit = {
+    val p = gi.registry.get(id)
+    p.setSafeUntil(0L)
+    if (p.damage(p.getHealth)) gi.recordKill(by, id, 0.toByte, io.opentelemetry.api.common.Attributes.empty())
+    gi.broadcastToInstance(gi.stateUpdate(p))
+  }
+
   /** A shot of `owner`'s of this type flying from (x, y) along (dx, dy), as if they had fired it: whether
     * or not they are still here. */
   def shoot(gi: GameInstance, owner: UUID, x: Int, y: Int, dx: Float, dy: Float, projectileType: Byte): Unit =

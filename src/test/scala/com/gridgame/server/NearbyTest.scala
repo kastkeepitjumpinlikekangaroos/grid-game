@@ -694,16 +694,20 @@ class NearbyTest {
   @Test def afterEveryTickEveryoneKnowsExactlyWhoAndWhatIsInTheirSight(): Unit = {
     var crossings = 0
     var crossedIn = 0
+    var moves = 0
     for (seed <- 1L to 6L) {
       val rng = new scala.util.Random(seed)
       ranged(gatedWorld) { m =>
       m.near.sayAgainEvery = Nearby.SayAgainMs
       // Crossing out is leaving this world as a leaver does (the zone's rules note who, as its server
-      // would); crossing in is an arrival at the gate, carrying what they had
+      // would); crossing in is an arrival at the gate, carrying what they had. Moved out with the zone (its
+      // server draining) is the same, by no gate
       val crossedOut = mutable.Buffer[UUID]()
+      val movedOut = mutable.Buffer[UUID]()
       m.instance.zone = new com.gridgame.server.game.ZoneRules {
         def shut(zone: String): Byte = 0
         def crossed(player: Player, g: Gate, carried: com.gridgame.server.game.Carried): Unit = crossedOut.synchronized(crossedOut += player.getId)
+        def moved(player: Player, carried: com.gridgame.server.game.Carried): Unit = movedOut.synchronized(movedOut += player.getId)
         def killedFromAfar(killerId: UUID, victimId: UUID, victimCharacter: Byte): Unit = ()
       }
       val everyone = mutable.Buffer[Player]()
@@ -730,6 +734,24 @@ class NearbyTest {
       for (_ <- 0 until 12) arrive()
 
       val log = mutable.Buffer[String]()
+      /** A step of `p` to (tx, ty): taken or not, and if it went onto the gate's pad from off it, through:
+        * out of this world, the cut said to them alone, gone from everyone's models as a leaver is. */
+      def stepTo(p: Player, tx: Int, ty: Int): Unit = {
+        val (x, y) = m.at(p)
+        val ok = m.step(p, tx, ty)
+        log += s"step ${p.getId.toString.take(4)} ($x,$y)->($tx,$ty) $ok"
+        if (!m.instance.registry.contains(p.getId)) {
+          assertTrue(s"seed $seed: ${p.getId} gone only through the gate", gate.onPad(tx, ty) && !gate.onPad(x, y))
+          assertTrue(crossedOut.synchronized(crossedOut.contains(p.getId)))
+          val cut = m.tcpSent(p).collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e.getRank }
+          assertEquals(s"seed $seed: the cut, once", Seq(CrossingWord.GOING), cut)
+          everyone -= p
+          tcpFirst.remove(p.getId)
+          udpFirst.remove(p.getId)
+          crossings += 1
+          log += s"crossed ${p.getId.toString.take(4)}"
+        }
+      }
       for (step <- 0 until 700) {
         log += s"TICK $step"
         // Between two ticks: steps, the odd jump across the world, arrivals and leavers, things
@@ -744,32 +766,39 @@ class NearbyTest {
             val dx = if (rng.nextInt(4) == 0) rng.nextInt(3) - 1 else Integer.signum(p.getId.hashCode % 3)
             val dy = if (rng.nextInt(4) == 0) rng.nextInt(3) - 1 else Integer.signum((p.getId.hashCode >> 4) % 3)
             val (tx, ty) = (Math.max(1, Math.min(598, x + dx)), Math.max(1, Math.min(598, y + dy)))
-            if (m.instance.world.isWalkable(tx, ty)) {
-              val ok = m.step(p, tx, ty)
-              log += s"step ${p.getId.toString.take(4)} ($x,$y)->($tx,$ty) $ok"
-              // Onto the gate's pad from off it: through, out of this world, the cut said to them alone
-              if (!m.instance.registry.contains(p.getId)) {
-                assertTrue(s"seed $seed: ${p.getId} gone only through the gate", gate.onPad(tx, ty) && !gate.onPad(x, y))
-                assertTrue(crossedOut.synchronized(crossedOut.contains(p.getId)))
-                val cut = m.tcpSent(p).collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e.getRank }
-                assertEquals(s"seed $seed: the cut, once", Seq(CrossingWord.GOING), cut)
-                everyone -= p
-                tcpFirst.remove(p.getId)
-                udpFirst.remove(p.getId)
-                crossings += 1
-                log += s"crossed ${p.getId.toString.take(4)}"
-              }
-            }
+            if (m.instance.world.isWalkable(tx, ty)) stepTo(p, tx, ty)
           case r if r < 76 =>
             val p = everyone(rng.nextInt(everyone.size))
-            val (x, y) = somewhere()
-            if (m.instance.world.isWalkable(x, y)) { log += s"put ${p.getId.toString.take(4)} ${m.at(p)}->($x,$y)"; m.putDown(p, x, y) }
+            if (rng.nextInt(16) == 0) {
+              // Up to the gate and a step onto its pad, as a player walking out of the zone goes (the
+              // players' own drifts, which their ids pick, take few of them through it)
+              val y = gate.padY + rng.nextInt(gate.padHeight)
+              log += s"to the gate ${p.getId.toString.take(4)} ${m.at(p)}->(${gate.padX - 1},$y)"
+              m.putDown(p, gate.padX - 1, y)
+              stepTo(p, gate.padX, y)
+            } else {
+              val (x, y) = somewhere()
+              if (m.instance.world.isWalkable(x, y)) { log += s"put ${p.getId.toString.take(4)} ${m.at(p)}->($x,$y)"; m.putDown(p, x, y) }
+            }
           case r if r < 79 => if (everyone.size < 20) arrive()
           case r if r < 81 =>
             if (everyone.size > 6) {
               val p = everyone.remove(rng.nextInt(everyone.size))
-              log += s"leave ${p.getId.toString.take(4)} ${m.at(p)}"
-              m.instance.handler.removePlayer(p.getId)
+              if (rng.nextBoolean()) {
+                log += s"leave ${p.getId.toString.take(4)} ${m.at(p)}"
+                m.instance.handler.removePlayer(p.getId)
+              } else {
+                // Moved out with the zone, its server draining: as a leaver to everyone else, the cut said
+                // to them alone and once
+                log += s"moved ${p.getId.toString.take(4)} ${m.at(p)}"
+                assertTrue(s"seed $seed: moved", m.instance.moveOut(p, "citadel"))
+                assertFalse(s"seed $seed: moved once", m.instance.moveOut(p, "citadel"))
+                assertFalse(m.instance.registry.contains(p.getId))
+                assertTrue(movedOut.synchronized(movedOut.contains(p.getId)))
+                val cut = m.tcpSent(p).collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e.getRank }
+                assertEquals(s"seed $seed: the cut, once", Seq(CrossingWord.GOING), cut)
+                moves += 1
+              }
               tcpFirst.remove(p.getId)
               udpFirst.remove(p.getId)
             }
@@ -825,7 +854,9 @@ class NearbyTest {
       }
       }
     }
+    println(s"Crossings out $crossings, in $crossedIn; moved out with the zone $moves")
     assertTrue(s"crossings out ($crossings) and in ($crossedIn) among the moves", crossings >= 6 && crossedIn >= 6)
+    assertTrue(s"players moved out with the zone ($moves) among the leavers", moves >= 6)
   }
 
   @Test def itCostsWhatIsNearNotTheWorld(): Unit = ranged { m =>

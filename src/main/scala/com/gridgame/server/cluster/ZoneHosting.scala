@@ -35,6 +35,9 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
   def id: UUID = spec.zone
   @volatile var instance: GameInstance = _
   @volatile var closing = false
+  // Its server is draining, and the central server has opened its copy on another: everyone in it is
+  // sent there as they can go (ZoneHosting.moveEveryone)
+  @volatile var moving = false
   def over: Boolean = closing
   // Who it expects, by player
   val expected = new ConcurrentHashMap[UUID, Expected]()
@@ -68,6 +71,12 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
  * and a kill by a shot of someone no longer here goes to the director ("credit"), which sends one on
  * to the zone they are in ("credit" back: counted there, or added to what they carry on their way).
  *
+ * Drained (its pod deleted: design/mmo.md, *A zone server drained*), it takes no new zone, and each it
+ * hosts is opened again on another server by the director, which then says "move": everyone in it is
+ * sent to that copy carrying what they carry, standing where they stood (`moveEveryone`, each as they
+ * can go: the dead once they are back), as through a gate but by none, and the zone is closed once
+ * nobody is left in it. The server stops once it hosts nothing (MatchServer.drainThenStop).
+ *
  * Zone messages come off the control link in order and are handled one at a time on the lifecycle's
  * thread, so a zone is open before anyone is expected in it, and a "remove" for one arrival is done
  * before the "expect" of the next.
@@ -93,6 +102,14 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   /** Players in its zones now. */
   def zonePlayers: Int = zones.values().asScala.iterator.map(_.arrivals.size).sum
 
+  /** Each zone it hosts, for a status line, its tick's window begun afresh: "in citadel 100 players, its
+    * tick 1.2ms, p99 <=4ms late, worst 6.1ms" (GameInstance.ticks; "no ticks" before it has run any). */
+  def zonesStatus: Seq[String] = zones.values().asScala.toSeq.sortBy(_.spec.name).map { z =>
+    val instance = z.instance
+    s"in ${z.spec.name} ${z.arrivals.size} players${if (z.moving) " (moving)" else ""}, " +
+      (if (instance == null) "not open" else instance.ticks.take().describeShort)
+  }
+
   /** A message about a zone from the central server, on the lifecycle's thread, in the order sent. */
   private[cluster] def zoneMessage(msg: JsonObject): Unit = ControlLink.kindOf(msg) match {
     case "open" => openZone(ZoneSpec.fromJson(msg))
@@ -104,6 +121,14 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     case "close" =>
       val id = ZoneSpec.zoneOf(msg)
       if (id != null) closeZone(id, "nobody is in it")
+    case "move" =>
+      val id = ZoneSpec.zoneOf(msg)
+      val z = if (id == null) null else zones.get(id)
+      if (z != null && !z.moving && !z.closing) {
+        z.moving = true
+        println(s"Zone server: $z moves to its copy on another server (this one is draining): ${z.arrivals.size()} to send there")
+        moveEveryone(z)
+      }
     case "credit" =>
       val z = zones.get(ZoneSpec.zoneOf(msg))
       val pid = ZoneSpec.playerOf(msg)
@@ -131,28 +156,35 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   }
 
   /** What a zone's world is told of the rest of the world: whether the way through each of its gates is
-    * open, and whom to tell as a player leaves through one, or as a shot one of them left kills. */
+    * open, and whom to tell as a player leaves through one, is moved out of it, or as a shot one of them
+    * left kills. */
   private def rulesOf(z: HostedZone): ZoneRules = new ZoneRules {
     def shut(zone: String): Byte = shutWays.getOrElse(zone, 0.toByte)
 
     def crossed(player: Player, gate: Gate, carried: Carried): Unit = {
-      val pid = player.getId
-      val arrival = z.arrivals.remove(pid)
-      // Out of here: no longer in its lobby, their session here nowhere (what their client still sends
-      // here goes nowhere), their connection left for their client to close once it is in the next
-      val ch = z.channels.remove(pid)
-      z.lobby.players.remove(pid)
-      sessionIn.remove(pid, z)
-      if (ch != null) departed.put(ch, java.lang.Long.valueOf(System.currentTimeMillis()))
+      val arrival = goneOut(z, player.getId)
       if (arrival != null) {
-        val m = ZoneSpec.about("crossing", z.id, pid, arrival.longValue)
+        val m = ZoneSpec.about("crossing", z.id, player.getId, arrival.longValue)
         m.addProperty("gate", gate.name)
         m.addProperty("to", gate.to)
         m.addProperty("toGate", gate.toGate)
         m.add("carried", ZoneSpec.carriedJson(carried))
         tell(m)
-        println(s"Zone server: ${pid.toString.take(8)} crossed out of $z by its ${gate.name} gate, into ${gate.to} " +
+        println(s"Zone server: ${player.getId.toString.take(8)} crossed out of $z by its ${gate.name} gate, into ${gate.to} " +
           s"(${z.arrivals.size()} in it)")
+      }
+    }
+
+    def moved(player: Player, carried: Carried): Unit = {
+      val arrival = goneOut(z, player.getId)
+      if (arrival != null) {
+        val at = player.getPosition
+        val m = ZoneSpec.about("moving", z.id, player.getId, arrival.longValue)
+        m.addProperty("x", at.getX)
+        m.addProperty("y", at.getY)
+        m.add("carried", ZoneSpec.carriedJson(carried))
+        tell(m)
+        println(s"Zone server: ${player.getId.toString.take(8)} moved out of $z, to its copy elsewhere (${z.arrivals.size()} in it)")
       }
     }
 
@@ -161,6 +193,31 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       m.addProperty("victim", victimId.toString)
       m.addProperty("character", victimCharacter)
       tell(m)
+    }
+  }
+
+  /** `pid` is out of `z` on their way elsewhere, through a gate or moved with it: no longer in its lobby,
+    * their session here nowhere (what their client still sends here goes nowhere), their connection left
+    * for their client to close once it is in the next. The arrival they were in it by, or null if they
+    * weren't. */
+  private def goneOut(z: HostedZone, pid: UUID): java.lang.Long = {
+    val arrival = z.arrivals.remove(pid)
+    val ch = z.channels.remove(pid)
+    z.lobby.players.remove(pid)
+    sessionIn.remove(pid, z)
+    if (ch != null) departed.put(ch, java.lang.Long.valueOf(System.currentTimeMillis()))
+    arrival
+  }
+
+  /** Everyone in `z` who can go now sent to its copy on another server (it is being moved: its server
+    * drains): each alive and not on their way out already. The dead go once they are back, at the next
+    * sweep (every second, cleanupZones), as does anyone who arrives here meanwhile. */
+  private def moveEveryone(z: HostedZone): Unit = {
+    val instance = z.instance
+    if (instance == null || z.closing) return
+    z.arrivals.keySet().asScala.toList.foreach { pid =>
+      val p = instance.registry.get(pid)
+      if (p != null && !p.isDead) instance.moveOut(p, z.spec.name)
     }
   }
 
@@ -294,9 +351,17 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     // the central server once put them in the world (GAME_STARTING, then the world as it stands), or
     // carrying what they had if a way across couldn't be had and they were sent there instead
     val carried = e.synchronized(ZoneSpec.carriedFrom(a.carried))
-    val gate = if (ZoneSpec.AtHub.equals(a.at) || instance.world == null) null else instance.world.gate(a.at)
-    if (gate == null && !ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: $z has no gate '${a.at}'; at the hub")
-    launcher.arrive(z.lobby, connected, if (gate != null) new Position(gate.arriveX, gate.arriveY) else null, carried)
+    // Through a gate, at its arrival point; moved with the zone from a server that drained, on the cell
+    // they stood on (or the hub's, if that is no ground here: a map changed between the two)
+    val world = instance.world
+    val cell = ZoneSpec.cellOf(a.at)
+    val gate = if (ZoneSpec.AtHub.equals(a.at) || cell != null || world == null) null else world.gate(a.at)
+    val at =
+      if (gate != null) new Position(gate.arriveX, gate.arriveY)
+      else if (cell != null && world != null && world.isWalkable(cell._1, cell._2)) new Position(cell._1, cell._2)
+      else null
+    if (at == null && !ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: $z has no gate or ground '${a.at}'; at the hub")
+    launcher.arrive(z.lobby, connected, at, carried)
     tell(ZoneSpec.about("arrived", z.id, pid, a.arrival))
     println(s"Zone server: ${pid.toString.take(8)} ('${a.name}') arrived in $z (${z.arrivals.size()} in it)")
   }
@@ -321,13 +386,16 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   }
 
   /** The cleanup loop's part: arrivals never come within `noShowMs` given up on (the central server
-    * told), and players gone quiet let go (their connection closed: its disconnect takes them out). */
+    * told), players gone quiet let go (their connection closed: its disconnect takes them out), and in
+    * a zone being moved, whoever couldn't go before sent on. */
   private[cluster] def cleanupZones(now: Long, noShowMs: Long): Unit = {
     // A crosser's old connection their client never closed
     departed.forEach { (ch, since) =>
       if (now - since.longValue > noShowMs && departed.remove(ch, since) && ch.isOpen) ch.close()
     }
     zones.values().forEach { z =>
+      // Being moved: whoever couldn't go yet (dead then, or arrived since)
+      if (z.moving) moveEveryone(z)
       if (!z.closing) {
         z.expected.values().forEach { e =>
           if (now - e.since > noShowMs && z.expected.remove(e.arrival.playerId, e))

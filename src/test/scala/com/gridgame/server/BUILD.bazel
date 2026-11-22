@@ -93,6 +93,9 @@ scala_library(
     # The central server sending players into the MMO's zones on zone servers it scripts: the most room,
     # told where only once expected, two at once, an expect never answered, a server gone, going in again
     ("zone_director_test", "ZoneDirectorTest.scala", []),
+    # A zone server's word with Agones (a sidecar of the test's own): its zones counter, Allocated while a
+    # zone is open (lingering too), Ready after; its status line's zones
+    ("zone_server_agones_test", "ZoneServerAgonesTest.scala", ["//worlds:world_files"]),
     # The control link: frames sent from every thread at once (its own loop among them) all taken, in turn
     ("control_link_test", "ControlLinkTest.scala", []),
     ("lobby_flow_test", "LobbyFlowTest.scala", ["//worlds:world_files"]),

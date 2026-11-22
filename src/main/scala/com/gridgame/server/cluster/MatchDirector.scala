@@ -51,8 +51,8 @@ trait DirectorHost {
  * the link: a player leaving it, its end with its outcome (kept here, then "recorded" back so its
  * players see the scoreboard), its slots free again ("released"), or the link going with it.
  *
- * Messages from a match server: register, started, failed, left, ended, released, draining. To one:
- * start, remove, end, abandon, recorded.
+ * Messages from a match server: register, started, failed, left, ended, released, draining (and its
+ * zones, if it hosts any, moved: ZoneDirector.draining). To one: start, remove, end, abandon, recorded.
  *
  * It is also the control port itself, for the MMO's zones as much as for matches: a server registers
  * with how many slots of matches it plays and how many zones of the MMO it may host (`zones`; none,
@@ -360,6 +360,9 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
         case "draining" =>
           server.draining = true
           println(s"Match servers: $server is draining: no new matches for it (${server.matches.size()} to finish)")
+          // And its zones moved to other servers, their players with them
+          val z = zones
+          if (z != null && server.zones > 0) z.draining(server)
 
         case other => System.err.println(s"Match servers: '$other' from $server, ignored")
       }

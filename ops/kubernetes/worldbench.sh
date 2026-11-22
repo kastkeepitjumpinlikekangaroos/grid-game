@@ -6,14 +6,17 @@
 #
 #   ops/kubernetes/worldbench.sh <out-dir> [--cpus=n | --pin=a-b] [--memory=4g] [--java="..."]
 #                                [--jar=<a world_bench_deploy.jar>] [--image=eclipse-temurin:21-jre-jammy]
-#                                [--fanout] [-- <world_bench flags: --spread=world --players=2000,3000 --find ...>]
+#                                [--name=gg-worldbench] [--fanout]
+#                                [-- <world_bench flags: --spread=world --players=2000,3000 --find ...>]
 #
 # --fanout runs the fanout bench (FanoutBench.scala) instead, its arguments after -- (`1000 18 300
 # --sockets=1,2,4`): what several UDP sockets on one port send in Linux (plans/mmo-scale-1-udp-threads.md).
 #
 # --cpus is a hard CPU limit (a pod's `limits.cpu`: its quota every 100ms), --pin keeps the bench to
 # those of the VM's CPUs (`--cpuset-cpus`). --jar runs a jar built before (another build's, for two
-# builds back to back) instead of building this tree's. Leaves bench.log (all the bench printed,
+# builds back to back) instead of building this tree's. --name is its container's (several at once, on
+# CPUs of their own: what zones on one machine cost each other, ops/kubernetes/CLAUDE.md, *Zones on
+# servers of their own*). Leaves bench.log (all the bench printed,
 # appended run after run) and stages.csv (its rows, appended: the script gives the bench --csv) in
 # <out-dir>, with the jar it ran.
 #
@@ -25,7 +28,7 @@
 set -euo pipefail
 OUT="$1"; shift
 CPUS=0; PIN=""; MEM=4g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; JAR=""; IMAGE=eclipse-temurin:21-jre-jammy; ARGS=()
-BENCH=world_bench; MAIN=com.gridgame.server.WorldBench
+BENCH=world_bench; MAIN=com.gridgame.server.WorldBench; NAME=gg-worldbench
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
@@ -34,6 +37,7 @@ while [ $# -gt 0 ]; do
     --java=*) JAVA_OPTS="${1#*=}" ;;
     --jar=*) JAR="${1#*=}" ;;
     --image=*) IMAGE="${1#*=}" ;;
+    --name=*) NAME="${1#*=}" ;;
     --fanout) BENCH=fanout_bench; MAIN=com.gridgame.server.FanoutBench ;;
     --) shift; ARGS=("$@"); break ;;
     *) echo "worldbench: unknown $1" >&2; exit 2 ;;
@@ -59,7 +63,6 @@ chmod u+w "$OUT/$BENCH.jar"
 CSV=()
 [ "$BENCH" = world_bench ] && CSV=(--csv=/out/stages.csv)
 
-NAME=gg-worldbench
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup

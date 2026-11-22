@@ -115,6 +115,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   /** When the first projectile tick was due, on System.nanoTime, and each after it every
     * PROJECTILE_SPEED_MS: how late each runs is TickStats'. 0 for a match the test ticks by hand. */
   @volatile private var tickOriginNanos: Long = 0L
+  /** How late this match's own projectile ticks ran, and how long they took, since its last reading:
+    * what a zone server's status line says of each of its zones (TickStats counts every match's). */
+  val ticks = new TickWindow
   /** The projectile tick's name among the match's clocks (its thread: match-<id>-tickProjectiles). */
   private val ProjectileClock = "tickProjectiles"
   /**
@@ -334,7 +337,11 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     val took = System.nanoTime() - tickStart
     Metrics.tickDuration.record(took / 1e6, projectileTickAttrs)
     val origin = tickOriginNanos
-    if (origin != 0L) TickStats.record(tickStart - (origin + (projectileTick - 1).toLong * Constants.PROJECTILE_SPEED_MS * 1000000L), took)
+    if (origin != 0L) {
+      val late = tickStart - (origin + (projectileTick - 1).toLong * Constants.PROJECTILE_SPEED_MS * 1000000L)
+      TickStats.record(late, took)
+      ticks.record(late, took)
+    }
   }
 
   /**

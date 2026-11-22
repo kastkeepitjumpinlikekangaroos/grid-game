@@ -44,9 +44,10 @@ final case class ZoneSpec(zone: UUID, name: String, map: String, lobbyId: Short,
  * Someone a zone server is to expect ("expect"): who, by which arrival of theirs (a number the
  * central server gives each time it sends a player anywhere, which every answer about them carries,
  * so an answer about an arrival since replaced is known for what it is), as which character, the
- * ticket their client logs in with (once: it is used up), where they come in (`at`: the hub, or the
- * name of the gate they come through) and what they carry (`carried`: nothing, going in afresh; their
- * life, through a gate: ZoneSpec.carriedJson).
+ * ticket their client logs in with (once: it is used up), where they come in (`at`: the hub, the name
+ * of the gate they come through, or the cell they stood on in the zone's copy they were moved out of,
+ * ZoneSpec.atCell) and what they carry (`carried`: nothing, going in afresh; their life, through a gate
+ * or moved: ZoneSpec.carriedJson).
  */
 final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, val name: String, val colorRGB: Int,
                         val characterId: Byte, val ticket: Array[Byte], val at: String, val carried: JsonObject) {
@@ -73,15 +74,30 @@ final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, v
  *
  * To a zone server: open (a ZoneSpec), expect (a ZoneArrival), remove (a player, by their arrival),
  * credit (a kill of a player there, or on their way there, made by a shot they left in a zone behind
- * them: by their arrival, the victim and who they played), close; and, about no zone, ways (which ways
- * into zones are shut, and why: every gate into one refuses at its pad). From one: opened, failed (it
- * couldn't open the zone), expecting, arrived, left (a player is out of it: they left, lost their
- * connection, never came), crossing (a player went through one of its gates: by their arrival, the gate,
- * the zone and gate across, what they carry), credit (a kill by someone no longer there), closed.
+ * them: by their arrival, the victim and who they played), move (its server is draining: everyone in
+ * the zone to be sent to its copy on another server, which is open now), close; and, about no zone, ways
+ * (which ways into zones are shut, and why: every gate into one refuses at its pad). From one: opened,
+ * failed (it couldn't open the zone), expecting, arrived, left (a player is out of it: they left, lost
+ * their connection, never came), crossing (a player went through one of its gates: by their arrival, the
+ * gate, the zone and gate across, what they carry), moving (a player of a zone being moved, sent out of
+ * it: by their arrival, the cell they stood on, `x` and `y`, what they carry), credit (a kill by someone
+ * no longer there), closed.
  */
 object ZoneSpec {
   /** Where everyone going into the world comes in: the hub (a gate's name, for a crossing). */
   val AtHub = "hub"
+
+  /** Where someone moved out of a zone (its server draining) comes into its copy: the cell they stood on,
+    * "@x,y". */
+  def atCell(x: Int, y: Int): String = s"@$x,$y"
+
+  /** The cell an `at` of [[atCell]]'s names, or null: the hub, a gate's name, or nothing of the kind. */
+  def cellOf(at: String): (Int, Int) =
+    if (at == null || !at.startsWith("@")) null
+    else at.substring(1).split(",", -1) match {
+      case Array(x, y) => try (x.trim.toInt, y.trim.toInt) catch { case _: NumberFormatException => null }
+      case _ => null
+    }
 
   // ── What a player carries through a gate (server/game Carried), as JSON ──
 

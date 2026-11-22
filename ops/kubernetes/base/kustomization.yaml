@@ -4,3 +4,4 @@ resources:
   - namespace.yaml
   - central.yaml
   - match-servers.yaml
+  - zone-servers.yaml

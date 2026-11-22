@@ -19,11 +19,14 @@ import com.gridgame.common.observability.Telemetry
  *
  * `--matches` is its capacity, in slots (an eight-player match is one: `MatchSpec.slotsFor`); beside
  * Agones' sidecar the capacity of the GameServer's `matches` counter is, unless the flag says
- * otherwise. `--zones` is how many zones of the MMO it may host at once (design/mmo.md: one, the
- * world, for now), 0 for none; `--matches=0 --zones=1` is a zone server, which plays no match. Told to
- * stop (SIGTERM, as Kubernetes deletes its pod), it takes no new match and plays the ones it has to
- * their end, for `--drain-seconds` at most (default 0: it stops at once), then stops, its zones with
- * it. `--status-seconds` is how often it logs its status line while it plays anything.
+ * otherwise. `--zones` is how many zones of the MMO's world it may host at once (design/mmo.md), 0 for
+ * none; beside Agones' sidecar the capacity of the GameServer's `zones` counter is, unless the flag says
+ * otherwise, and one without either. `--matches=0` with room for a zone is a zone server, which plays no
+ * match (ops/kubernetes: the zone servers' fleet). Told to stop (SIGTERM, as Kubernetes deletes its
+ * pod), it takes no new match and plays the ones it has to their end, and has its zones moved to other
+ * servers with everyone in them, for `--drain-seconds` at most (default 0: it stops at once), then
+ * stops, whatever zone wasn't moved going with it. `--status-seconds` is how often it logs its status
+ * line while it plays anything.
  */
 object MatchServerMain {
   def main(args: Array[String]): Unit = {
@@ -45,9 +48,11 @@ object MatchServerMain {
       case _ => fail(s"--central=$central isn't host:port")
     }
     val capacity = int("matches", "GRIDGAME_MATCHES")
-    val zones = int("zones", "GRIDGAME_ZONES").getOrElse(1)
-    if (zones < 0) fail("--zones can't be less than 0")
-    if (capacity.exists(_ < (if (zones > 0) 0 else 1))) fail("--matches must be at least 1 (or 0, with --zones of 1 or more)")
+    val zonesSaid = int("zones", "GRIDGAME_ZONES")
+    if (zonesSaid.exists(_ < 0)) fail("--zones can't be less than 0")
+    // Unsaid: its GameServer's zones counter's capacity, or one
+    val zones = zonesSaid.getOrElse(MatchServer.ZonesFromAgones)
+    if (capacity.exists(_ < (if (zones != 0) 0 else 1))) fail("--matches must be at least 1 (or 0, with room for a zone)")
     val drainMs = int("drain-seconds", "GRIDGAME_DRAIN_SECONDS").getOrElse(0).max(0) * 1000L
     val config = MatchServer.Config(
       gamePort = int("port", "GRIDGAME_MATCH_PORT").getOrElse(7777),

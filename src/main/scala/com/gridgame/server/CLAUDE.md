@@ -77,8 +77,8 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   | `TrapEffects` | traps going off |
   | `Vitals` | burns, poisons and regeneration (every 200ms) |
   | `Lives` | deaths scored, and respawns |
-  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is, or at the gate they come through carrying what they had (`Carried`), every arrival safe for two seconds or until they act; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone, measured only against who is near that region) |
-  | `Crossings` | a zone's gates (the MMO's: design/mmo.md, *Crossing*), given its `ZoneRules` by the zone server: a step the server takes onto a pad from off every pad is the crossing (`StepRequests`), refused while the player is in a fight (`Crossing.FightMs`) or the way across is shut (a full zone, none with room to open it), the step put back and the client told why; otherwise what they carry taken (`Carried`: health, effects, items, the validator's attack clocks, the tally), out of the world as a leaver, the client told by TCP (CROSSING GOING) and the zone server told; a kill by a shot of someone who has crossed out is theirs where they are now (`creditKill`) |
+  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is, or at the gate they come through carrying what they had (`Carried`), or moved with their zone from a server that drained, on the cell they stood on, every arrival safe for two seconds or until they act; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone, measured only against who is near that region) |
+  | `Crossings` | a zone's gates (the MMO's: design/mmo.md, *Crossing*), given its `ZoneRules` by the zone server: a step the server takes onto a pad from off every pad is the crossing (`StepRequests`), refused while the player is in a fight (`Crossing.FightMs`) or the way across is shut (a full zone, none with room to open it), the step put back and the client told why; otherwise what they carry taken (`Carried`: health, effects, items, the validator's attack clocks, the tally), out of the world as a leaver, the client told by TCP (CROSSING GOING) and the zone server told; a player moved out with the zone, its server draining (`moveOut`: the same by no gate, no fight holding them, the cut naming this same zone, the zone server told where they stood: design/mmo.md, *A zone server drained*); a kill by a shot of someone who has crossed out is theirs where they are now (`creditKill`) |
 
   `Nearby` is who is told what in a world told by range (`GameInstance.nearby`, set by
   `tellOnlyWhoIsNear`; null in a match: design/mmo.md, *Told only what is near*). Every broadcast of
@@ -173,20 +173,25 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   match handed out, with the slots of a match server's capacity it takes, `slotsFor`; its outcome),
   `ZoneSpec` what crosses it about a zone (open one, expect a player by an arrival of theirs and a
   ticket, where they come in and what they carry, remove one, a kill of theirs from afar, the ways shut,
-  close it; and back: opened or failed, expecting, arrived, left, crossing, a kill from afar, closed;
+  move everyone in it to its copy elsewhere, close it; and back: opened or failed, expecting, arrived,
+  left, crossing, moving (one of a zone being moved, with the cell they stood on), a kill from afar, closed;
   every message carrying the zone's id, which is how the control port tells it from a match's; what a
   player carries as JSON, `carriedJson` and `carriedFrom`),
   `MatchDirector` the central server's side and its control port (the servers registered with their
   capacity in slots and their room for zones, handing each lobby's match to the fullest with room for
   it, never to one of no slots, a match given back to another, and its players their `MATCH_ASSIGN`
   once it has started; every message about a zone handed to the zones' director, which it tells as
-  servers register and go), `ZoneDirector` the central server's side of the zones (`WorldZones`: the
+  servers register, drain and go), `ZoneDirector` the central server's side of the zones (`WorldZones`: the
   hub's zone opened on the server with the most room for zones as its first player is on the way, each
   arrival expected there and the player sent there only once its server expects them, a player going
   in again out of where they were first, an arrival or a zone not answered within 30s given up on, a
   zone server going away taking its zones with it, whoever was sent there out of the world and whoever
   was on their way sent to another, an empty zone closed five minutes after its last player went
-  (`LingerMs`); a crossing a new arrival in the zone across, at the gate across, carrying what they
+  (`LingerMs`); a zone server draining has its zones moved (`draining`: each opened again on the server
+  with the most room, its server told "move" once that copy is open, each of its players a new arrival
+  there on the cell they stood on, "moving", the zone left closed at once as its last has gone; nothing
+  new sent to a zone being moved; with no room, it waits for a server that has some: design/mmo.md, *A
+  zone server drained*); a crossing a new arrival in the zone across, at the gate across, carrying what they
   carried, or at the hub if no server has room for that zone after all (the client told: CROSSING
   TO_THE_HUB); a kill by a shot left behind passed to wherever its maker is now (`credit`); what each
   zone seats, `Seats`, what a zone server was measured to hold of it less headroom, held at the door (a
@@ -196,19 +201,26 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   anything), `MatchServer` a match server (its own sessions and
   sockets; as many matches at once as its capacity holds, each launched from its spec with its players
   seated, each player admitted by their ticket to theirs and what they send routed to it, each scored at
-  its end and sent back, its slots then released; draining as its pod is deleted; a status line every
-  30s: matches, zones, players, how late the ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the
-  central server's says too; a zone server takes `CrossingsPerMinute` new connections a minute from one
-  address, as every crossing into one of its zones is one) and `ZoneHosting` what it does as a zone
+  its end and sent back, its slots then released; draining as its pod is deleted, its matches played out
+  and its zones moved elsewhere, then stopping (`drainThenStop`); a status line every 30s: matches,
+  zones, players, how late the ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the central
+  server's says too, and a zone server's (no slots: "Zone server: status:") each zone by name with its
+  players and its own ticks (`zonesStatus`, from `GameInstance.ticks`); a zone server takes
+  `CrossingsPerMinute` new connections a minute from one address, as every crossing into one of its zones
+  is one) and `ZoneHosting` what it does as a zone
   server (its zones by id, each a world opened as `MatchLauncher.openWorld` opens one and given its
   `ZoneRules`: which ways across are shut, as the director last said, and a crossing out or a kill from
   afar told to the director; its arrivals expected, each ticket good once and compared in constant time
   with every other, the player put in by `MatchLauncher.arrive` at the hub, or at the gate they come
-  through with what they carry; a session in a match or a zone, never both: `Place`; its zone messages
+  through with what they carry, or (moved with their zone from a server that drained) on the cell they
+  stood on; told "move", everyone in the zone sent out of it to its copy, each as they can go
+  (`moveEveryone`: the dead once they are back, every second); a session in a match or a zone, never both: `Place`; its zone messages
   handled one at a time on its lifecycle thread, in the order sent; arrivals never come in 30s and
   players gone quiet let go, and a crosser's old connection, if their client hasn't closed it, 30s on),
   `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it plays anything, a zone among
-  it, its `matches` counter), and `MatchServerMain` the `match_server` binary (`--zones`, and
+  it, a lingering one too; its `matches` counter, and a zone server's `zones` counter, the zones it
+  hosts, which the zone servers' autoscaler keeps room on), and `MatchServerMain` the `match_server`
+  binary (`--zones`, by default its `zones` counter's capacity beside Agones and one elsewhere, and
   `--matches=0` for a zone server alone). A match server's TLS key is made afresh at every start, in a
   temporary folder, and named to its players by the central server.
 - **.** — `GameServer` (the parts put together, and routing, and the cleanup loop every 5s: players
@@ -282,8 +294,9 @@ the player tick every 200ms
 (`Vitals.tickPlayers`), the item spawner, a `TIME_SYNC` every 10 seconds, and the respawns; the match ends when its
 deadline fires (`GameInstance.endMatch`, see design/match-flow.md). Packets arrive on Netty's threads
 and are handled there (`ClientHandler`). How late each projectile tick runs against the moment it
-was due is counted for the whole process (`TickStats`: a match server's status line says how its
-matches' ticks went, which is what its capacity was measured by), each match's from the moment
+was due, and how long it took, is counted for the whole process (`TickStats`: a match server's status
+line says how its matches' ticks went, which is what its capacity was measured by) and for each match
+on its own (`GameInstance.ticks`, a `TickWindow`: a zone server's status line says each zone's), each match's from the moment
 `start` books its tick: from before its clocks were made, a JVM's first match had every tick
 counted a few milliseconds late (`MatchClocksTest`). The UDP sockets have event loops of their own,
 a thread each (`udp-loop-1`...): on one of the TCP connections' loops, as UDP once was, every player's

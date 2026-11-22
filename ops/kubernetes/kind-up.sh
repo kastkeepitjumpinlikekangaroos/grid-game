@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A local Kubernetes cluster playing the game (ops/kubernetes/CLAUDE.md): kind, Agones, the central
-# server and a fleet of match servers. Log in at 127.0.0.1:25570. Run it again after a code change:
-# it rebuilds the image and rolls everything onto it.
+# server, a fleet of match servers and one of zone servers (the MMO's world: two, of five zones each).
+# Log in at 127.0.0.1:25570. Run it again after a code change: it rebuilds the image and rolls
+# everything onto it (anyone in the MMO's world moved with their zone to the new zone servers).
 set -euo pipefail
 cd "$(dirname "$0")"
 CLUSTER=gridgame
@@ -35,9 +36,13 @@ kubectl apply -k overlays/kind
 kubectl -n gridgame rollout restart deployment/central
 kubectl -n gridgame rollout status deployment/central --timeout=5m
 kubectl -n gridgame delete gameservers --all --wait=false >/dev/null 2>&1 || true
-# At least one match server Ready again (the autoscaler keeps as many as its buffer of free slots needs)
+# At least one match server Ready again (the autoscaler keeps as many as its buffer of free slots needs),
+# and both zone servers up (Ready, or Allocated if the world's zones were moved onto them as the old
+# ones drained)
+up() { kubectl -n gridgame get fleet "$1" -o jsonpath='{.status.readyReplicas} {.status.allocatedReplicas}' 2>/dev/null |
+       awk '{ print ($1 + $2) }'; }
 for _ in $(seq 1 150); do
-  [ "$(kubectl -n gridgame get fleet match-servers -o jsonpath='{.status.readyReplicas}')" -ge 1 ] 2>/dev/null && break
+  [ "$(up match-servers)" -ge 1 ] 2>/dev/null && [ "$(up zone-servers)" -ge 2 ] 2>/dev/null && break
   sleep 2
 done
 kubectl -n gridgame get pods,fleet,gameservers

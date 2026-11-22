@@ -1,0 +1,95 @@
+# The zone servers: an Agones Fleet of GameServers that host the MMO's world (design/mmo.md: nine zones
+# joined by gates, each played on a zone server), as many zones at once as its `zones` counter's capacity
+# (one here: a zone at its seats is what one server was measured to hold) and no match (`--matches=0`).
+# Each dials the central server's control port as it starts and registers with its room for zones (read
+# from the counter), and its zones' director opens a zone on the one with the most room as its first
+# player walks into it. Allocated while it hosts a zone, a lingering one too (an empty zone stays five
+# minutes), so a fleet scaling down leaves it be; Ready while it hosts none. Deleted (a rollout, a node
+# drained), it drains: each zone it hosts is opened again on another and everyone in it moved there,
+# carrying what they carry, standing where they stood (design/mmo.md, *A zone server drained*).
+# ops/kubernetes/CLAUDE.md, *The zone servers*.
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: zone-servers
+  namespace: gridgame
+spec:
+  # The autoscaler's from the first minute (below): every zone and a spare
+  replicas: 10
+  template:
+    spec:
+      ports:
+        - name: game
+          portPolicy: Dynamic
+          containerPort: 7777
+          protocol: TCPUDP
+      counters:
+        # Zones hosted (the zone server keeps it), of how many it hosts at once: the one number that says
+        # a pod's room for zones, which the zone server reads as it starts and the autoscaler counts by
+        zones:
+          count: 0
+          capacity: 1
+      health:
+        # The JVM, a fresh TLS key and the first word with the central server take a few seconds
+        initialDelaySeconds: 20
+        periodSeconds: 5
+        failureThreshold: 3
+      template:
+        spec:
+          # Deleted, it has its zones moved to other servers with their players, two minutes at most (a
+          # copy opened elsewhere, a pod added for it if none has room, and everyone sent there), then
+          # stops: a zone not moved by then goes with it, its players back in at the hub
+          terminationGracePeriodSeconds: 150
+          containers:
+            - name: zone-server
+              image: gridgame:dev
+              imagePullPolicy: IfNotPresent
+              # G1; threads for the four cores a zone's seats were measured on (design/mmo.md, *A zone's
+              # seats*: a Linux server on four CPUs), not for every core of the node it lands on (with no CPU
+              # limit the JVM would see them all); a heap of half the memory limit (a zone at its seats
+              # keeps a few hundred MB live), the rest for its threads and socket buffers; and out of
+              # memory, out, rather than playing on half broken
+              command: ["java", "-XX:+UseG1GC", "-XX:ActiveProcessorCount=4", "-XX:MaxRAMPercentage=50",
+                        "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/match_server.jar", "--port=7777", "--matches=0"]
+              env:
+                - {name: GRIDGAME_CENTRAL, value: "central-control.gridgame.svc.cluster.local:25575"}
+                - name: GRIDGAME_CLUSTER_SECRET
+                  valueFrom:
+                    secretKeyRef: {name: gridgame-cluster, key: secret}
+                # Four UDP sockets on the port, a thread each, as a zone's seats were measured with (the
+                # default, half the four processors, would bind two: design/networking.md, *Several
+                # sockets, a thread each*). Each asks for a 4MB receive buffer, which a node grants only
+                # up to its net.core.rmem_max (ops/kubernetes/node-tuning raises it)
+                - {name: GRIDGAME_UDP_THREADS, value: "4"}
+                - {name: GRIDGAME_DRAIN_SECONDS, value: "120"}
+                - {name: OTEL_SDK_DISABLED, value: "true"}
+              # Three cores requested of the four its threads are sized for, and no CPU limit: a limit's
+              # throttling stalls a zone's every player at once (ops/kubernetes/CLAUDE.md, *How many
+              # matches a match server plays*), and a crowd's bursts are what a zone has to ride. 1Gi
+              # requested, 2Gi at most
+              resources:
+                requests: {cpu: "3", memory: 1Gi}
+                limits: {memory: 2Gi}
+---
+# Enough zone servers that a gate into a zone nobody is in finds a server to open it on at once (or it
+# refuses, NO_ROOM: a new pod takes the better part of a minute): ten zones' room at least, the world's
+# nine and a spare for a zone moved off a server that drains, and one free beyond whatever is open (a
+# second copy of a full zone, when there are copies). Twenty at most.
+apiVersion: autoscaling.agones.dev/v1
+kind: FleetAutoscaler
+metadata:
+  name: zone-servers
+  namespace: gridgame
+spec:
+  fleetName: zone-servers
+  policy:
+    type: Counter
+    counter:
+      key: zones
+      bufferSize: 1
+      minCapacity: 10
+      maxCapacity: 20
+  sync:
+    type: FixedInterval
+    fixedInterval:
+      seconds: 10

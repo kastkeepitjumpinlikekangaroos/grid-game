@@ -5,14 +5,16 @@
 # limits as a pod has them, the kernel's own networking between them, and one clock. The driver adds
 # matches stage by stage; the match server logs its status every 10s; Docker's stats are sampled.
 #
-#   ops/kubernetes/loadtest.sh <out-dir> [--cpus=n] [--pin=6-7 --others=0-5 [--hog=2]] [--memory=1g]
+#   ops/kubernetes/loadtest.sh <out-dir> [--cpus=n] [--pin=6-7 --others=0-5 [--hog=2 [--hog-pin=0-1]]] [--memory=1g]
 #                              [--java="-XX:MaxRAMPercentage=75"] [--matches=64]
-#                              [--mmo [--zone-server | --zone-servers=n] [--cross]] [--jars=<dir>]
+#                              [--mmo [--zone-server | --zone-servers=n] [--cross]] [--udp-threads=n] [--jars=<dir>]
 #                              [-- <driver flags: --stages=4,8,16 --players=8 ...>]
 #
 # --cpus is a hard CPU limit (a pod's `limits.cpu`: its quota, every 100ms); none by default.
 # --pin keeps the match server to those of the VM's CPUs (and --others the central server and the
-# driver to the rest), and --hog=n runs n busy loops beside it there with the same CPU shares: a node
+# driver to the rest), and --hog=n runs n busy loops beside it there with the same CPU shares (or on
+# --hog-pin's CPUs instead: the machine kept busy elsewhere, which on this Mac makes Docker's VM run
+# everything faster: ops/kubernetes/CLAUDE.md, *Zones on servers of their own*): a node
 # whose every core is taken, where a pod gets what it requests and no more (pinned to two with two
 # loops, the match server gets one core when busy, as a pod requesting one would).
 # --matches is the match server's capacity in slots (high by default: the load decides here, not it).
@@ -23,8 +25,13 @@
 # server of its own (a match server of no slots and room for a zone), held to those as a match server
 # is, the central server (with a control port, as in a cluster) on --others. --zone-servers=n plays the
 # world's zones on n of them (each room for one zone, so a zone each: the hub's and the ones crossed
-# into), each on a CPU of --pin's own when it has n, every one's status in zone-<i>.log (the first's in
-# match.log as well); --cross has the driver's players walk gate to gate through three zones
+# into), each on CPUs of --pin's own when it has n or more (as many each as it has for all of them: 2-7
+# for three, two each), every one's status in zone-<i>.log (the first's in match.log as well);
+# --udp-threads=n sets the servers' GRIDGAME_UDP_THREADS (a zone server's pod sets 4, with
+# --java="-XX:ActiveProcessorCount=4"); the driver's --in=<zone,...> puts its players in those zones
+# (load_driver --mmo --in: each walks there from the hub and fights there, for what a zone costs with
+# the others busy and idle: ops/kubernetes/CLAUDE.md, *Zones on servers of their own*); --cross has the
+# driver's players walk gate to gate through three zones
 # (load_driver --mmo --cross: design/mmo.md, *Crossing*), and the central server log its status every
 # 10s, for what a crossing costs it. --jars=<dir> runs server.jar, match_server.jar and load_driver.jar
 # from that folder (a build frozen for an A/B) in eclipse-temurin:21-jre-jammy, with worlds/ mounted,
@@ -34,14 +41,15 @@
 # central container's own.
 set -euo pipefail
 OUT="$1"; shift
-CPUS=0; PIN=""; OTHERS=""; HOG=0; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; MMO=0; ZONE=0; ZONES=1; CROSS=0
-JARS=""; DRIVER_ARGS=()
+CPUS=0; PIN=""; OTHERS=""; HOG=0; HOG_PIN=""; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; MMO=0; ZONE=0; ZONES=1; CROSS=0
+JARS=""; DRIVER_ARGS=(); UDP=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
     --pin=*) PIN="${1#*=}" ;;
     --others=*) OTHERS="${1#*=}" ;;
     --hog=*) HOG="${1#*=}" ;;
+    --hog-pin=*) HOG_PIN="${1#*=}" ;;
     --memory=*) MEM="${1#*=}" ;;
     --java=*) JAVA_OPTS="${1#*=}" ;;
     --matches=*) MATCHES="${1#*=}" ;;
@@ -50,6 +58,7 @@ while [ $# -gt 0 ]; do
     --zone-servers=*) ZONE=1; MMO=1; ZONES="${1#*=}" ;;
     --cross) CROSS=1; MMO=1 ;;
     --jars=*) JARS="$(cd "${1#*=}" && pwd)" ;;
+    --udp-threads=*) UDP=(-e "GRIDGAME_UDP_THREADS=${1#*=}") ;;
     --) shift; DRIVER_ARGS=("$@"); break ;;
     *) echo "loadtest: unknown $1" >&2; exit 2 ;;
   esac
@@ -117,17 +126,19 @@ elif [ "$MMO" = 1 ]; then
     -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
     -w /data "$IMAGE" java -Xmx512m -jar /app/server.jar 25565 --control-port=25575 $STATUS >/dev/null
 
-  # A CPU of --pin's each, when it has as many
+  # CPUs of --pin's own each, when it has as many: all of them shared out, as many each
   FIRST="${PIN%-*}"; LAST="${PIN#*-}"
   for i in $(seq 1 "$ZONES"); do
     NAME=gg-load-match; [ "$i" -gt 1 ] && NAME="gg-load-zone-$i"
     ZONE_LIMITS=("${LIMITS[@]}")
     if [ -n "$PIN" ] && [ "$ZONES" -gt 1 ] && [ $((LAST - FIRST + 1)) -ge "$ZONES" ]; then
-      ZONE_LIMITS=(--memory="$MEM" --cpuset-cpus="$((FIRST + i - 1))")
+      EACH=$(( (LAST - FIRST + 1) / ZONES ))
+      FROM=$(( FIRST + (i - 1) * EACH ))
+      ZONE_LIMITS=(--memory="$MEM" --cpuset-cpus="$FROM-$(( FROM + EACH - 1 ))")
       [ "$CPUS" != "0" ] && ZONE_LIMITS+=(--cpus="$CPUS")
     fi
     IP="172.31.250.$((2 + i))"
-    docker run -d --name "$NAME" --network "$NET" --ip "$IP" "${ZONE_LIMITS[@]}" ${APP[@]+"${APP[@]}"} \
+    docker run -d --name "$NAME" --network "$NET" --ip "$IP" "${ZONE_LIMITS[@]}" ${APP[@]+"${APP[@]}"} ${UDP[@]+"${UDP[@]}"} \
       -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
       -w /app "$IMAGE" sh -c "exec java $JAVA_OPTS -jar /app/match_server.jar --central=$CENTRAL_IP:25575 \
         --public-host=$IP --port=7777 --matches=0 --zones=1 --status-seconds=10" >/dev/null
@@ -144,8 +155,8 @@ else
 fi
 
 # A node with no core to spare: busy loops on the match server's CPUs, at the same shares
-if [ "$HOG" -gt 0 ] && [ -n "$PIN" ]; then
-  docker run -d --name gg-load-hog --cpuset-cpus="$PIN" "$IMAGE" \
+if [ "$HOG" -gt 0 ] && [ -n "${HOG_PIN:-$PIN}" ]; then
+  docker run -d --name gg-load-hog --cpuset-cpus="${HOG_PIN:-$PIN}" "$IMAGE" \
     sh -c "for i in \$(seq 1 $HOG); do (while :; do :; done) & done; wait" >/dev/null
 fi
 
@@ -186,5 +197,5 @@ if [ "$ZONE" = 1 ]; then
 fi
 docker logs -t gg-load-central > "$OUT/central.log" 2>&1
 docker logs -t gg-load-driver > "$OUT/driver.log" 2>&1
-echo "cpus=$CPUS pin=$PIN hog=$HOG memory=$MEM java=$JAVA_OPTS matches=$MATCHES mmo=$MMO zone_server=$ZONE zone_servers=$ZONES cross=$CROSS jars=$JARS driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
+echo "cpus=$CPUS pin=$PIN hog=$HOG hog_pin=$HOG_PIN memory=$MEM java=$JAVA_OPTS matches=$MATCHES mmo=$MMO zone_server=$ZONE zone_servers=$ZONES cross=$CROSS udp=${UDP[*]+${UDP[*]}} jars=$JARS driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
 python3 "$HERE/loadtest_report.py" "$OUT"

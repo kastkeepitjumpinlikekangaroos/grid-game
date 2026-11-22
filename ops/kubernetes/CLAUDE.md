@@ -1,10 +1,11 @@
 # ops/kubernetes
 
 The game's servers on Kubernetes: one central server (logins, accounts, lobbies, matchmaking,
-problem reports) and a fleet of match servers that play the matches, many to a pod
-(design/networking.md, *Match servers*; server/CLAUDE.md, *cluster*), run by
-[Agones](https://agones.dev). And a local cluster on kind to try it all on this machine, and a load
-test that measures what one match server plays at once.
+problem reports), a fleet of match servers that play the matches, many to a pod, and a fleet of zone
+servers that play the MMO's world, a zone to a pod (design/networking.md, *Match servers*, *The MMO's
+zones*; server/CLAUDE.md, *cluster*), run by [Agones](https://agones.dev). And a local cluster on kind
+to try it all on this machine, and a load test that measures what one match server plays at once and
+what the world's zones cost on servers of their own.
 
 ```bash
 ops/kubernetes/kind-up.sh       # cluster, Agones, the image, the servers; again after a code change
@@ -13,6 +14,8 @@ ops/kubernetes/kind-down.sh     # all of it gone, accounts too
 ops/kubernetes/loadtest.sh /tmp/lt --pin=6-7 --others=0-5 --hog=2 -- --stages=8,16,24   # below
 ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,200,300  # the MMO's world (--zone-server: its own)
 ops/kubernetes/loadtest.sh /tmp/lt --zone-servers=3 --cross --pin=5-7 --others=0-4 -- --stages=100,200  # crossing gates
+ops/kubernetes/loadtest.sh /tmp/lt --zone-servers=3 --pin=2-7 --others=0-1 --udp-threads=4 --java="-XX:ActiveProcessorCount=4" \
+  -- --stages=300 --in=citadel,wildwood,colony                                            # zones busy and idle (below)
 ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find                   # the world bench on Linux
 ops/kubernetes/worldbench.sh /tmp/fb --pin=4-7 --fanout -- 1000 18 320 --sockets=1,2,4      # what several UDP sockets send
 ```
@@ -25,9 +28,13 @@ identity"). The match servers' keys are never pinned: the central server names e
 The servers' logs: `kubectl -n gridgame logs deploy/central -f`, and a match server's
 `kubectl -n gridgame logs <pod> -c match-server -f` (`kubectl -n gridgame get gameservers` names
 them), or every one at once: `kubectl -n gridgame logs -l agones.dev/role=gameserver -c match-server
--f --prefix` (its pods carry no fleet label). A match server says every 30s,
-while it plays anything, how many matches and players it has, how late their ticks ran, and the CPU,
-GC and heap it used (its status line).
+-f --prefix` (its pods carry no fleet label); a zone server's the same with `-c zone-server` (`kubectl
+-n gridgame get gameservers -l agones.dev/fleet=zone-servers` names them). A match server says every
+30s, while it plays anything, how many matches and players it has, how late their ticks ran, and the
+CPU, GC and heap it used (its status line); a zone server, while it hosts a zone, its zones and
+players, its ticks, CPU, GC and heap, then each zone by name with its players and how its own ticks
+went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 core(s); ...; in citadel
+100 players, its tick 1.2ms, p99 <=4ms late, worst 6.1ms; in wildwood 12 players, ...`).
 
 ## What is here
 
@@ -35,11 +42,12 @@ GC and heap it used (its status line).
 |---|---|
 | `Dockerfile` | one image for both servers (`gridgame:dev`): the two deploy jars and the worlds (the MMO's zones, `worlds/realm/`, among them: what its world is played as), on Temurin 21's JRE, as uid 10001 |
 | `build.sh` | builds the deploy jars with Bazel and the image from them, for this machine's processor |
-| `base/` | the servers, for any cluster with Agones in it (`kubectl apply -k base`, the secret made first: below) |
-| `overlays/kind/` | the same reached on this machine's localhost |
+| `base/` | the servers, for any cluster with Agones in it (`kubectl apply -k base`, the secret made first: below): `central.yaml`, `match-servers.yaml`, `zone-servers.yaml` |
+| `overlays/kind/` | the same reached on this machine's localhost, the zone servers two of five zones each |
+| `node-tuning/` | a real cluster's nodes' socket buffers raised for the zone servers (*A node's receive buffers*): applied on its own, never on kind |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
-| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients, and with `--zone-servers=n --cross` its players crossing from zone to zone (*The MMO's world, from real clients*, *Crossing, from real clients*) |
+| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients, with `--zone-servers=n --cross` its players crossing from zone to zone, and with `--zone-servers=n` and the driver's `--in=<zones>` each zone on a server of its own, busy or idle (*The MMO's world, from real clients*, *Crossing, from real clients*, *Zones on servers of their own*) |
 | `worldbench.sh` | the world bench (design/mmo.md, *How many it holds*) on Linux, in a container (*The world bench on Linux*) |
 
 ## How it is laid out
@@ -63,22 +71,15 @@ GC and heap it used (its status line).
   (`portPolicy: Dynamic`, `protocol: TCPUDP`: TCP and UDP on one number) on its node's address, which
   is what it tells the central server its players are to use. `GRIDGAME_PUBLIC_HOST` /
   `GRIDGAME_PUBLIC_PORT` say otherwise (the kind overlay says 127.0.0.1).
-- **The MMO's zones are played on them** (since 2026-11-22: design/mmo.md, *Going in, and leaving*,
-  *Crossing*; design/networking.md, *The MMO's zones*). Every match server registers room for one zone
-  (`--zones`, 1 by default), and the central server's zones' director opens a zone on the one with the
-  most room as its first player is on the way (the hub's as someone goes in, any other as someone
-  walks through a gate into it), beside whatever matches it plays: its map is loaded from `worlds/`
-  under the match server's working directory, `/app` in the image, which has them (the central server
-  needs none now). While it hosts a zone it is Allocated, as while it plays a match, and a zone stays
-  five minutes after its last player has gone. Its players are sent there by MATCH_ASSIGN as a match's
-  are, by the address and Agones port it registered (127.0.0.1 and 26000-26009 on kind). **As deployed,
-  a pod hosts one zone and the fleet is sized by matches**, so the world has as many zones open at once
-  as there are pods: on kind, one pod while no matches fill it, so the hub opens and **every gate out of
-  it refuses, "No server has room to open the Wildwood"** (CROSSING `NO_ROOM`: nobody is stranded, but
-  nobody crosses) until the fleet has another pod with room. A pod hosting a zone shares its half-core
-  request with its matches, and a fleet scaled down drains it: its matches played out, its zones not
-  waited for (their players go back in at the hub on another pod as it stops, what they carried lost).
-  What phase 4 must change is under *Not done yet*.
+- **The MMO's zones: a fleet of zone servers of their own** (`zone-servers`, since 2026-11-22: *The
+  zone servers*, below; design/mmo.md, *Going in, and leaving*, *Crossing*; design/networking.md, *The
+  MMO's zones*). Each pod is a `match_server` that plays no match (`--matches=0`) and hosts as many of
+  the world's zones as its `zones` counter's capacity: one. The central server's zones' director opens a
+  zone on the one with the most room as its first player is on the way (the hub's as someone goes in,
+  any other as someone walks through a gate into it); its map is loaded from `worlds/` under the zone
+  server's working directory, `/app` in the image, which has them (the central server needs none). Its
+  players are sent there by MATCH_ASSIGN as a match's are, by the address and Agones port it registered
+  (127.0.0.1 and 26000-26009 on kind). The match servers host none (`--zones=0`).
 - **The autoscaler keeps 8 slots free** across the fleet (`type: Counter` on `matches`: one pod at
   least, ten at most, looked at every 10s): a lobby starting never waits for a pod to start. Played
   with ten matches at once on kind, one pod took all ten and the autoscaler added a second as only six
@@ -101,28 +102,73 @@ GC and heap it used (its status line).
   ticks and round trips alike); on two, as a match server binds when its JVM sees four cores (the
   load test's own, unpinned in the JVM), a tenth more (0.25-0.26 / 0.37-0.38): two threads woken
   every match tick for little to send each. The central server
-  (`base/central.yaml`, no processor count) sees the node's and binds up to four. **A server that
-  hosts the MMO's world** (a match-server pod today, the world beside its matches; plan 3's zone
-  servers, a fleet of their own, next) should set
-  `GRIDGAME_UDP_THREADS=4` and `-XX:ActiveProcessorCount=4`, and ask for what the world bench
-  measured at its limits in Linux (2026-11-21, four threads, its players' packets by UDP: 4,500 in
-  `spread`, 6,000 in `brawl`): its own threads 1.5-1.6 cores (the tick at most one, each UDP thread a
-  quarter), a heap of 200-650MB in use, and 5-6 Gbit/s out of the node at those numbers. So about two
-  cores requested and no CPU limit, as for match servers, 1Gi of memory requested and 2Gi at most.
-  The node's own `net.core.rmem_max` raised to 4MB or more (what each socket asks for) is worth a
-  tenth more by UDP (5,000 in `spread`), and much more to a server of one socket: no pod can set it.
-  Since the world's handing out moved off its tick onto the UDP threads (2026-11-22, design/mmo.md,
-  *Told only what is near*; `GRIDGAME_HAND_OUT`, `sockets` by default), the tick is at most a third of
-  a core and each UDP thread up to half: by UDP the way in fills first on the stock `rmem_max` (4,650 in
-  `spread`, 6,500 in `brawl`, 1.5-1.8 cores), and with it raised a node's world holds 6,250 / 8,500 at
-  2.8-2.9 cores and 5-9.5 Gbit/s out. So raise the node's `rmem_max` where a world is played, and ask
-  for three cores there.
+  (`base/central.yaml`, no processor count) sees the node's and binds up to four. **A zone server**
+  sets `GRIDGAME_UDP_THREADS=4` and `-XX:ActiveProcessorCount=4`: four sockets, as a zone's seats were
+  measured with (*The zone servers*, below).
+- **A node's receive buffers.** Linux grants a socket no bigger a buffer than the node's
+  `net.core.rmem_max` (212,992 bytes on most machines) whatever the server asks for (4MB), and that
+  setting is the node's, not a pod's: no container can set it (it isn't kept per network namespace).
+  Where a world is played, the players' datagrams are what is lost first by UDP on the stock ceiling
+  (the world bench in Linux, 2026-11-21/22: raised to 8MB, a world's server held 5,000 in `spread`
+  where it held 4,500, and after the split 6,250 / 8,500 in `spread` / `brawl` where it held 4,650 /
+  6,500; design/mmo.md, *How many it holds*). So raise it on every node the zone servers may land on:
+  `kubectl apply -k ops/kubernetes/node-tuning` (a DaemonSet that sets `rmem_max` and `wmem_max` to 8MB
+  on each node as it starts, from a privileged pod on the node's network, then sleeps; it only raises a
+  ceiling), or the node pool's own setting where the cloud has one (GKE: a node system config's
+  `linuxConfig.sysctls`; EKS: the launch template's user data, `sysctl -w`; AKS: `--linux-os-config`'s
+  sysctls). Never on kind: its node is Docker's VM, which everything on this machine shares (raised there
+  for a measurement only, and put back: *The world bench on Linux*).
 - **The cluster's secret** (`gridgame-cluster`, key `secret`), which both prove they hold on the
   control link: made by `kind-up.sh` once (`openssl rand -hex 32`) and never in a manifest. Anywhere
   else, make it first: `kubectl -n gridgame create secret generic gridgame-cluster
   --from-literal=secret="$(openssl rand -hex 32)"`.
 - Telemetry is off (`OTEL_SDK_DISABLED`): there is no collector in the cluster yet
   (ops/observability is the local one).
+
+## The zone servers
+
+`base/zone-servers.yaml`, since 2026-11-22 (plans/mmo-scale-3-regions.md, phase 4):
+
+- **A zone a pod.** Each is `match_server --matches=0`, its room for zones its GameServer's `zones`
+  counter's capacity (one: a zone at its seats, 600, is what one zone server was measured to hold,
+  design/mmo.md, *A zone's seats*), registered with the central server. Ready while it hosts nothing;
+  Allocated while it hosts a zone, a lingering one too (an empty zone stays five minutes,
+  `ZoneDirector.LingerMs`, keeping its pod Allocated that long), so a fleet scaling down never takes a
+  zone with it. The counter's count is the zones it hosts.
+- **Its size: three cores requested and no CPU limit, 1Gi of memory requested and 2Gi at most**, its
+  JVM told four processors (`-XX:ActiveProcessorCount=4`) and four UDP sockets
+  (`GRIDGAME_UDP_THREADS=4`), a heap of half its memory: what a zone's seats were measured on (the world
+  bench in Linux, four CPUs, four UDP threads: a zone's crowd held at 1,000-1,350, its seats three fifths
+  of the lower). A zone of real clients costs far less than that ceiling (*Zones on servers of their
+  own*, below), but a crowd's bursts and a stream of crossings' TLS handshakes are what a zone has to
+  ride without a late tick, and on a node whose every core is taken a pod can count on its request and no
+  more (*How many matches a match server plays*). No limit, for the same reason as a match server's.
+- **Enough of them that a gate into a closed zone finds a server to open it on at once**: the
+  FleetAutoscaler counts zones (`type: Counter`, key `zones`), ten zones' room at least (`minCapacity`:
+  the world's nine, any of them opened the moment someone walks through a gate into it, and a spare for
+  a zone moved off a server that drains), one free beyond whatever is open (`bufferSize`: a second copy
+  of a full zone, once there are copies), twenty at most. A gate into a zone that isn't open refuses at
+  its pad when no server has room to open it (CROSSING `NO_ROOM`), and a new pod takes the better part of
+  a minute (an image pulled, the JVM, a TLS key, the first word with the central server), so the room is
+  kept ready rather than made on demand. It costs ten pods' request whenever the world is up, empty or
+  full; a lower `minCapacity` costs less, and makes the first walk into a closed zone wait.
+- **Deleted, it drains**: a fleet rolled onto a new image, a node drained, `kubectl delete gameserver`.
+  It has its zones moved to other servers with everyone in them (design/mmo.md, *A zone server
+  drained*), two minutes at most (`GRIDGAME_DRAIN_SECONDS=120`, `terminationGracePeriodSeconds` 150): each
+  zone opened again on a server with room (the spare, or one the autoscaler adds as the spare is taken),
+  everyone sent there carrying what they carry and standing where they stood, and it stops once it hosts
+  nothing. A zone no server had room for by then goes with it: its players go back in at the hub, what
+  they carried lost, as from a zone server that crashed.
+- **Rolling a new build onto them.** A fleet changed (`kubectl apply` with a new image) replaces its
+  Ready GameServers, and leaves its Allocated ones be until they are Ready again: a zone server hosting
+  a zone (a lingering one too) is Allocated, and the hub's never empties while anyone plays. So delete
+  the old ones, one at a time: each drains, and its zones move onto the new build's pods with everyone
+  in them.
+  ```bash
+  kubectl -n gridgame get gameservers -l agones.dev/fleet=zone-servers -o wide   # the old ones: an old GameServerSet's
+  kubectl -n gridgame delete gameserver <name>                                   # one at a time; each drains first
+  ```
+  `kind-up.sh` deletes them all at once, as it does the match servers', which a laptop's two take.
 
 ## How many matches a match server plays
 
@@ -386,17 +432,84 @@ checks alone (the machine busy beside it, its timings not used). Nobody out of t
   crossing's). With hands off for 7s, every player was shown every other's kills and deaths as their
   own (8,003 of 8,003; 7,793 of 7,794 after 4.5s, one kill made from afar not yet said again).
 
+## Zones on servers of their own
+
+`loadtest.sh <out-dir> --zone-servers=3 --pin=2-7 --others=0-1 --udp-threads=4
+--java="-XX:ActiveProcessorCount=4" [--hog=1 --hog-pin=1] -- --stages=300 --in=citadel,wildwood,colony`
+plays three of the world's zones on three zone servers, each on CPUs of its own (`--pin`'s shared out,
+two each here), four UDP threads and four processors as a zone server's pod has them, the central server
+and the driver on `--others`. The driver's `--in` puts the stage's players in the zones named, in turn
+(`load_driver --mmo --in`): each goes in at the hub, walks through the gates to its zone and fights within
+`--spread` cells (40 by default) of its region's middle. The report gives each zone a row: its players,
+how many each has in sight, their round trips, and the zone server it is on: its CPU and ticks from its
+status line (the process's, and the zone's own: its tick's mean, p99 late, worst), and its container's
+CPU (Docker's count); an idle zone server's too. With `--in=citadel` alone the other two have nothing to
+host (the hub's zone, walked out of, lingers empty on one of them).
+
+What it is for: **zones on servers of their own must cost each other nothing**, which is what lets what
+the world holds be the sum of what its zones hold. Measured 2026-11-22 (plans/mmo-scale-3-regions.md,
+phase 4), frozen jars, the kind cluster paused: 100 players in each of the Citadel, the Wildwood and the
+Colony at once ("busy", 300 players, the most the driver plays), against 100 in one of them with the other
+two idle ("alone"), alternated twice. In sight of each 38-44, round trips p50 0ms, p99 4-5ms; nobody out of
+their zone in any run.
+
+| | Zone server's cores | Its tick | Ticks p99 late / worst |
+|---|---|---|---|
+| busy (each of the three, both runs) | 0.090-0.098 | 0.20-0.30ms | ≤3-7ms / 6-11ms |
+| alone (each of the three, both runs) | 0.196-0.202 | 0.56-0.60ms | ≤4-6ms / 6-69ms |
+| busy, the machine held steady | 0.062-0.070 | 0.20ms | ≤4-9ms / 9-11ms |
+| alone, the machine held steady | 0.056-0.062 | 0.12-0.14ms | ≤3-4ms / 4-10ms |
+
+**Read alone, that says a zone costs half as much with its neighbours busy, which is this Mac, not the
+zones.** A zone's own tick, the same work, took half the time with the other two busy. Docker's VM runs
+every vCPU faster while one of them is kept busy: with a busy loop on CPU 1 (beside the driver, none of
+the zone servers' CPUs: `--hog=1 --hog-pin=1`) the Citadel alone cost its server 0.058 of a core, its tick
+0.10ms, round trips p99 1ms; with two busy loops on the Mac itself, outside the VM, 0.192 and 0.52ms, as
+with none (0.194, 0.58ms). With 300 players the driver keeps a vCPU busy; with 100 it doesn't. So the
+comparison that means something holds the machine steady, the busy loop on CPU 1 in every run (the last
+two rows, again alternated twice):
+
+- **With two busy neighbours a zone cost its server a tenth more**, 0.062-0.070 of a core against
+  0.056-0.062, its tick 0.07ms more (0.20ms against 0.12-0.14ms, of its 30), and its ticks' 99th
+  percentile a few milliseconds later (≤4-9ms against ≤3-4ms, the VM's own floor: an idle zone server's
+  is ≤11ms). That is what three zones' traffic costs the one kernel and network bridge they share in
+  Docker's VM, beside a driver of 300 clients (56-58% of a core against 11-17%); not measured apart.
+- **Nothing filled**: every zone server under a tenth of a core of its two, nobody out of a zone, round
+  trips p99 1-2ms alone (14-18ms busy: the driver's own, on CPUs it shares with the busy loop).
+- **What they share otherwise is the central server**, 1-3% of a core at 300 players in three zones.
+  On a cluster each zone server is a pod of its own, on nodes the scheduler picks: the sum of the zones
+  is the world (design/mmo.md, *How many it holds*).
+
+**At a zone's seats, with the world bench** (`worldbench.sh --name=`, three at once): a zone each (the
+Citadel, the Wildwood, the Colony, `--map=realm/<zone>.json --spread=world`: its region's spawn points),
+each on two CPUs of its own (2-3, 4-5, 6-7) with the busy loop on CPU 1, four UDP threads and four
+processors, the players' packets by UDP, stages of 450 and 600 (a zone's seats: 170-390 in sight of each);
+each alone, then the three at once, twice. **Every stage held beside the other two as it did alone** (one
+alone stage, the Wildwood's at 600, fell to the rule's 0.1% of the players' datagrams lost on the way in,
+at 0.16%; every stage together held): ticks' p99 ≤2-3ms late either way, nothing dropped. Each server
+used a fifth to a quarter more CPU beside the others, 0.244-0.282 of a core at 600 against 0.201-0.228
+alone (0.161-0.183 at 450 against 0.127-0.151), its tick 0.82-1.24ms against 0.79-1.00ms: one laptop's
+caches, memory and VM network, which zone servers on nodes of their own don't share, and nothing that
+filled.
+
 ## The local cluster
 
 kind runs the cluster's one node as a Docker container, and maps its ports to this machine's
 localhost (`kind-cluster.yaml`, `listenAddress: 127.0.0.1`: not the network's): 25570 for the
 central server (the pod's 25565 as a `hostPort` of the node, as there is no load balancer), and
-26000-26009 for the match servers (Agones' port range is set to them: its default, 7000-8000, takes
-7000, which macOS's AirPlay receiver listens on, and kind can only map ports it is told of, so ten
-match servers at once at most: 160 slots). The node image is pinned (`kindest/node:v1.34.0`) and so
-is Agones (1.62.0, in `kind-up.sh`), which supports that version of Kubernetes and has its
-`matches` counter (Counters and Lists, on by default). The image is loaded into the node (`kind load
-docker-image`), never pushed anywhere.
+26000-26009 for the GameServers, the match servers' and the zone servers' (Agones' port range is set to
+them: its default, 7000-8000, takes 7000, which macOS's AirPlay receiver listens on, and kind can only
+map ports it is told of, so ten GameServers at once at most). The node image is pinned
+(`kindest/node:v1.34.0`) and so is Agones (1.62.0, in `kind-up.sh`), which supports that version of
+Kubernetes and has its `matches` and `zones` counters (Counters and Lists, on by default). The image is
+loaded into the node (`kind load docker-image`), never pushed anywhere.
+
+**The MMO's world on kind** (the overlay, since 2026-11-22): two zone servers of five zones each (the
+`zones` counter's capacity 5, the autoscaler held between ten zones' room and fourteen: never a third
+pod), so the nine zones and a spare fit on two pods, and a walk through a gate crosses from one pod to
+the other (the director opens each zone on the one with the most room, so they alternate); a quarter of
+a core and 512Mi requested each, a laptop's share. The match servers keep the other eight ports (their
+autoscaler's most, 128 slots).
 
 Every client comes into kind through Docker's NAT, from one address, which the central server's
 limit of five connections a minute from an address would hold every player to together: the overlay
@@ -414,8 +527,15 @@ What it was checked with (2026-11-08): `cluster_smoke` playing one match, then f
 (each through sign-up, the lobby, the match server, a walk the others saw, a leaver gone from their
 screens, a shot, and the scoreboard), and the central server's identity the same after it was
 rolled; with matches many to a pod, ten at once all played on one pod, the autoscaler adding a
-second and taking it away again after, and a pod deleted mid-match draining. Not yet with the app's
-own client (its windows), nor on a real cloud cluster.
+second and taking it away again after, and a pod deleted mid-match draining. And (2026-11-22) the
+MMO's world across the two zone servers, after `kind-up.sh` rolled everything onto that day's build in
+place: four players in through 127.0.0.1:25570 walking gate to gate (`load_driver --mmo --cross`), the
+Citadel and the Colony on one pod and the Wildwood on the other, 25 crossings in 40s (in neither zone p50
+29ms, p99 116ms through kind's port mapping), nothing lost or made, nobody out of the world, each pod's
+`zones` counter counting its zones; then six players in the Citadel and the Wildwood and the Wildwood's
+pod deleted under them: its zone opened again on the other pod and its three players moved there in
+0.65s, standing where they stood, nobody out of their zone, and Agones started a pod in its place. Not
+yet with the app's own client (its windows), nor on a real cloud cluster.
 
 ## Not done yet
 
@@ -432,26 +552,15 @@ own client (its windows), nor on a real cloud cluster.
 - **The central server is one process**: logins and lobbies don't scale with the match servers
   (the load test, 2026-11: a match costs about 0.015 of a core and 1.1 Mbit/s; one server process
   ran 80 at once on a laptop without reaching its limit).
-- **No fleet of zone servers yet** (plans/mmo-scale-3-regions.md, phase 4). The zones are played on
-  match-server pods, a zone each, sized for sixteen slots of matches (two processors to the JVM, so one
-  UDP socket), beside them, and the fleet is scaled by matches: with fewer pods than zones being walked
-  into, gates refuse (`NO_ROOM`), and on kind's one pod only the hub opens. What phase 4 must change:
-  - **A fleet of zone servers** (`base/zone-servers.yaml`): `match_server --matches=0 --zones=1` pods,
-    `GRIDGAME_UDP_THREADS=4` and `-XX:ActiveProcessorCount=4`, about three cores and 1Gi requested, 2Gi
-    at most, no CPU limit, on nodes whose `rmem_max` is raised (*How it is laid out*), Allocated while
-    hosting a zone (they are already); and the match servers `--zones=0`, so no zone lands beside
-    matches.
-  - **Enough of them**: one with room for every zone that may open, and one Ready besides, so a
-    crossing into a closed zone finds room at once (the director has a player wait 30s at most for
-    room, but a gate into a zone that isn't open refuses at the pad the moment no server has room for
-    it). Nine zones are nine pods at one a pod, plus a spare; a counter of zones (as `matches` is of
-    slots) for an autoscaler to keep a pod's room free, or a fleet of a fixed ten. A zone lingers five
-    minutes after its last player, keeping its pod Allocated that long.
-  - **On kind**: nine pods of three cores won't fit on a laptop, and kind maps ten ports (26000-26009)
-    for every pod there is: one zone server with `--zones=9` (or a few with several each) and a smaller
-    request, so the whole world can be crossed on a laptop.
-  - **Draining** a zone server loses what its players carried (they go back in at the hub): a fleet
-    rolled onto a new image empties the world's zones that way. Moving a zone, or letting its players
-    cross out first, is not built.
-  - Then phase 4's measurement: each zone server's ticks and CPU with the others busy against with
-    them idle (zones must cost each other nothing: the total is the sum).
+- **Rolling a new build onto a fleet takes deleting its busy GameServers**: Agones replaces only Ready
+  ones as a fleet changes. A zone server hosting a zone stays on the old build until it is deleted and
+  drains (*The zone servers*: its zones move onto the new build's pods with everyone in them); a match
+  server with matches, until it is empty, which the central server's packing (the fullest with room
+  takes the next match) can put off for as long as matches keep coming, so delete those too (each plays
+  its own out, 30 minutes at most, and takes no new one).
+- **A zone server that crashes** (or is cut off, or not drained in two minutes) takes what its players
+  carried with it: they go back in at the hub afresh. Only a drain moves them.
+- **No second copy of a full zone** (plans/mmo-scale-3-regions.md, phase 5): a full zone's gates refuse,
+  and a full hub refuses going in. The zone fleet's `maxCapacity` (20) leaves room for copies; the
+  director opens zones by room for zones alone (not by how busy a server is: its status line says,
+  the director doesn't read it).

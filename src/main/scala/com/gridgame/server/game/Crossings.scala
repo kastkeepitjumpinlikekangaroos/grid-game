@@ -21,6 +21,11 @@ trait ZoneRules {
     * and on their way to the zone across. Called once a crossing, on the thread that took the step. */
   def crossed(player: Player, gate: Gate, carried: Carried): Unit
 
+  /** `player` has been moved out of this world, carrying `carried`, to this zone's copy on another
+    * server (this one is draining: `Crossings.moveOut`); they stood where their position says. Their
+    * client is told. */
+  def moved(player: Player, carried: Carried): Unit
+
   /** `killerId`, no longer in this world (they crossed out of it, or left the world), killed `victimId`
     * here, who played `victimCharacter`: the kill is theirs wherever they are now. */
   def killedFromAfar(killerId: UUID, victimId: UUID, victimCharacter: Byte): Unit
@@ -111,6 +116,29 @@ trait Crossings { this: GameInstance =>
     // The cut in what this world says to them: their client takes nothing of it after this
     try outbox.sendRaw(crossingPacket(id, CrossingWord.GOING, gate.to).serialize(), true, player) catch { case _: Exception => }
     z.crossed(player, gate, carried)
+  }
+
+  /**
+   * `player` is moved out of this zone to its copy on another server, the one this zone is played on
+   * draining (design/mmo.md, *A zone server drained*): as through a gate, but by none and whatever they
+   * are doing (no fight holds them), once. What they carry is taken, they are out of this world as a
+   * leaver is, their client is told by TCP and at once that they are crossing, into this same zone (the
+   * cut: it fades through the zone's name, and the copy's join echo places them where they stood), and
+   * the zone's server told (ZoneRules.moved). Whether they went: not if this world is no zone, or they
+   * are on their way out already.
+   */
+  def moveOut(player: Player, zoneName: String): Boolean = {
+    val z = zone
+    if (z == null || !player.startCrossing()) return false
+    val id = player.getId
+    val carried = carry(player, GameClock.now())
+    journal.note(player, s"moved to $zoneName on another server (this one is going), carrying $carried")
+    handler.removePlayer(id, s"moved to $zoneName on another server")
+    refusalTold.remove(id)
+    putBack.remove(id)
+    try outbox.sendRaw(crossingPacket(id, CrossingWord.GOING, zoneName).serialize(), true, player) catch { case _: Exception => }
+    z.moved(player, carried)
+    true
   }
 
   /**

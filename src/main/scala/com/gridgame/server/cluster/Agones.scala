@@ -10,10 +10,11 @@ import java.time.Duration
  * A match server's word with Agones, when Kubernetes runs it as an Agones GameServer
  * (ops/kubernetes): through the SDK's sidecar, over HTTP on localhost (AGONES_SDK_HTTP_PORT). It
  * says it is healthy every couple of seconds; Ready once the central server has it and whenever it
- * plays no match, Allocated while it plays any (a fleet scaling down deletes only Ready
- * GameServers); and how many it plays on its `matches` counter, which the fleet's autoscaler keeps
- * enough room on. It learns from it the address and port its players reach it on, and how many
- * matches it may play at once (the counter's capacity).
+ * plays no match and hosts no zone, Allocated while it plays any or hosts one (a fleet scaling down
+ * deletes only Ready GameServers); and how many it plays on its `matches` counter, and how many of
+ * the MMO's zones it hosts on its `zones` counter (a zone server's), which each fleet's autoscaler
+ * keeps enough room on. It learns from it the address and port its players reach it on, and how many
+ * matches it may play at once (the `matches` counter's capacity).
  */
 final class Agones(port: Int) {
   private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
@@ -56,6 +57,10 @@ final class Agones(port: Int) {
 object Agones {
   /** The counter a match server keeps its matches on (the Fleet declares it, with its capacity). */
   val MatchesCounter = "matches"
+
+  /** The counter a zone server keeps the MMO's zones it hosts on (the zone servers' Fleet declares it,
+    * with its capacity: how many zones a pod hosts at once), which their autoscaler keeps room on. */
+  val ZonesCounter = "zones"
 
   /** Agones' sidecar, if this process runs beside one. */
   def fromEnv(): Option[Agones] =

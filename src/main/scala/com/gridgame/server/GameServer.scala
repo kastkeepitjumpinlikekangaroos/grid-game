@@ -194,8 +194,10 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     val idle = played.isEmpty && zonesOpen == 0
     if (idle && saidIdle) return
     saidIdle = idle
+    // Each zone of the zone server inside, by name: its players and its own ticks
+    val eachZone = if (own != null) own.zonesStatus.map("; " + _).mkString else ""
     println(s"Server: status: ${played.size} match(es) playing, $zonesOpen zone(s), " +
-      s"${played.iterator.map(_.registry.size).sum + inZones} players; $since; ${crossed - crossingsSaid} crossing(s)")
+      s"${played.iterator.map(_.registry.size).sum + inZones} players; $since; ${crossed - crossingsSaid} crossing(s)$eachZone")
     crossingsSaid = crossed
   }
   // Crossings the director had seen at the last status line

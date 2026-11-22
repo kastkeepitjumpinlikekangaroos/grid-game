@@ -62,6 +62,18 @@ import scala.util.Random
  * gives), inventory and kills and deaths at the cut against half a second after the next zone placed
  * them, and the tallies everyone else is shown of them. The central server's CPU over the hold, from its
  * status line, over the crossings, is what a crossing costs it (ops/kubernetes/loadtest.sh --cross).
+ *
+ * {{{
+ * load_driver --mmo --in=citadel,wildwood,colony --host=H --port=P --stages=300 [--spread=40] [--settle=20] [--hold=60]
+ * }}}
+ *
+ * With `--in` the stage's players are shared among those zones, in turn (`--in=citadel` all in the hub's):
+ * each goes in at the hub, walks through the gates the shortest way to its zone (zone by zone, then each
+ * leg by its distance field, as `--cross` walks), then out to within `--spread` cells of its region's
+ * middle and about there, firing at someone in sight every 0.6-1s. A stage's line says, zone by zone, its
+ * players there, their round trips to its server and how many each has in sight: the load each zone's
+ * server is under, for its CPU and ticks with the other zones busy against with them idle
+ * (ops/kubernetes/loadtest.sh, *Zones on servers of their own*).
  */
 object LoadDriver {
   private final class Hand(val c: GameClient, val id: UUID, val rnd: Random) {
@@ -94,6 +106,8 @@ object LoadDriver {
     val roster = CharacterDef.all.map(_.id.id).toIndexedSeq
     if (flags.contains("mmo")) {
       if (flags.contains("cross")) cross(host, port, stages, flags.getOrElse("settle", "20").toInt, holdS, seed, run, roster)
+      else if (flags.contains("in")) inZones(host, port, stages, flags("in").split(",").map(_.trim).filter(_.nonEmpty).toSeq,
+        flags.getOrElse("spread", "40").toInt, flags.getOrElse("settle", "20").toInt, holdS, seed, run, roster)
       else mmo(host, port, stages, flags.getOrElse("spread", "150").toInt, flags.getOrElse("settle", "20").toInt,
         holdS, seed, run, roster)
       return
@@ -355,6 +369,223 @@ object LoadDriver {
     System.exit(0)
   }
 
+
+  /** A player of `--in`: its client, the zone it is going to and the one it is in, its walk and shots. */
+  private final class Settler(val c: GameClient, val id: UUID, val rnd: Random, val target: String) {
+    @volatile var zoneFile: String = WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone)
+    @volatile var dx = 1
+    @volatile var dy = 0
+    @volatile var nextShot = 0L
+    def zone: String = WorldRegistry.mmoZoneOf(zoneFile)
+  }
+
+  /**
+   * `--in`: stage by stage, players in the zones named, shared among them in turn, each walking from the
+   * hub to its zone and fighting round its region's middle there.
+   */
+  private def inZones(host: String, port: Int, stages: Seq[Int], wanted: Seq[String], spread: Int, settleS: Int,
+                      holdS: Int, seed: Long, run: String, roster: IndexedSeq[Byte]): Unit = {
+    val unknown = wanted.filterNot(WorldRegistry.MmoZones.contains)
+    require(wanted.nonEmpty && unknown.isEmpty, s"--in names zones of the world (${WorldRegistry.MmoZones.mkString(",")}): $unknown")
+    println(s"Load: stages ${stages.mkString(",")} of players in ${wanted.mkString(", ")}, within $spread cells of each " +
+      s"one's region's middle, against $host:$port (run $run)")
+    val worlds = new ConcurrentHashMap[String, WorldData]()
+    def load(file: String): WorldData = worlds.computeIfAbsent(file, f => WorldLoader.load("worlds/" + f))
+    val acting = Executors.newScheduledThreadPool(4)
+    val settlers = mutable.Buffer[Settler]()
+    val failures = new java.util.concurrent.atomic.AtomicInteger()
+    val dirs = Seq((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
+
+    // The way from zone to zone: the gate to take out of each toward each other, by the fewest crossings
+    val gatesOf: Map[String, Seq[Gate]] = WorldRegistry.MmoZones.map(z => z -> load(WorldRegistry.mmoZoneFile(z)).gates).toMap
+    def nextGate(from: String, to: String): String = {
+      val firstGate = mutable.Map[String, String]()
+      val queue = new java.util.ArrayDeque[String]()
+      queue.add(from)
+      while (!queue.isEmpty) {
+        val z = queue.poll()
+        for (g <- gatesOf(z) if g.to != from && !firstGate.contains(g.to)) {
+          firstGate(g.to) = firstGate.getOrElse(z, g.name)
+          queue.add(g.to)
+        }
+      }
+      firstGate.getOrElse(to, null)
+    }
+
+    // How far each cell of a zone is, walking (4-way, over open ground), from a set of cells: a gate's pad,
+    // or the open cell nearest its region's middle
+    def fieldFrom(w: WorldData, cells: Seq[(Int, Int)]): Array[Int] = {
+      val dist = Array.fill(w.width * w.height)(Int.MaxValue)
+      val queue = new java.util.ArrayDeque[Int]()
+      cells.foreach { case (x, y) => dist(y * w.width + x) = 0; queue.add(y * w.width + x) }
+      while (!queue.isEmpty) {
+        val at = queue.poll(); val x = at % w.width; val y = at / w.width
+        for ((dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1))) {
+          val nx = x + dx; val ny = y + dy
+          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
+            dist(ny * w.width + nx) = dist(at) + 1
+            queue.add(ny * w.width + nx)
+          }
+        }
+      }
+      dist
+    }
+    val toGate = new ConcurrentHashMap[(String, String), Array[Int]]()
+    def gateField(file: String, gate: String): Array[Int] = toGate.computeIfAbsent((file, gate), _ => {
+      val w = load(file)
+      val g = w.gate(gate)
+      fieldFrom(w, for (x <- g.padX until g.padX + g.padWidth; y <- g.padY until g.padY + g.padHeight) yield (x, y))
+    })
+    val toMiddle = new ConcurrentHashMap[String, Array[Int]]()
+    def middleField(file: String): Array[Int] = toMiddle.computeIfAbsent(file, _ => {
+      val w = load(file)
+      val r = w.regions.head
+      val open = (0 to 40).iterator.flatMap(d => for (dx <- -d to d; dy <- -d to d) yield (r.x + dx, r.y + dy))
+        .find { case (x, y) => w.isWalkable(x, y) }.getOrElse((r.x, r.y))
+      fieldFrom(w, Seq(open))
+    })
+
+    def waitUntil(what: String, ms: Long)(cond: => Boolean): Unit = {
+      val end = System.currentTimeMillis() + ms
+      while (!cond) {
+        if (System.currentTimeMillis() > end) throw new RuntimeException(s"timed out waiting for $what")
+        Thread.sleep(50)
+      }
+    }
+    def inTheWorld(c: GameClient): Boolean =
+      c.clientState == ClientState.PLAYING && c.isMmoMode && c.isPlaced && c.getWorld.gates.nonEmpty && !c.inNeitherZone
+    def settled(s: Settler): Boolean = inTheWorld(s.c) && s.zone == s.target
+
+    /** Signed up, into the world as a random character, and on its way to its zone. */
+    def arrive(name: String, rnd: Random, target: String): Settler = {
+      val c = new GameClient(host, port, WorldData.createEmpty(Constants.GRID_SIZE, Constants.GRID_SIZE), name)
+      val answer = new AtomicReference[Either[String, UUID]]()
+      c.authResponseListener = (ok: Boolean, id: UUID, message: String) => {
+        if (ok) c.completeAuthAndJoin(id, name)
+        answer.set(if (ok) Right(id) else Left(message))
+      }
+      c.connect()
+      c.sendAuthRequest(name, "hunter22", isSignup = true)
+      waitUntil(s"$name's sign-up", 30000)(answer.get != null)
+      val id = answer.get.fold(m => throw new RuntimeException(s"$name refused: $m"), identity)
+      val s = new Settler(c, id, rnd, target)
+      c.setWorldFileListener { file =>
+        s.zoneFile = file
+        val ahead = c.preloadedWorld(file)
+        c.setWorld(if (ahead != null) ahead else load(file))
+      }
+      c.zoneMapLoader = file => load(file)
+      c.selectCharacter(roster(rnd.nextInt(roster.size)))
+      c.joinMmo()
+      waitUntil(s"$name in the world", 60000)(inTheWorld(c))
+      s
+    }
+
+    /** One player's hands, every step: a step on the way to its zone, or about its region's middle there,
+      * and there a shot at someone in sight. */
+    def act(s: Settler): Unit = try {
+      val c = s.c
+      if (!inTheWorld(c) || c.getIsDead) return
+      val world = c.getWorld
+      val pos = c.getLocalPosition
+      val zone = s.zone
+      if (zone == null) return
+      def stepDown(dist: Array[Int]): Unit = {
+        def d(x: Int, y: Int): Int = if (x < 0 || y < 0 || x >= world.width || y >= world.height) Int.MaxValue else dist(y * world.width + x)
+        val here = d(pos.getX, pos.getY)
+        val ways = dirs.filter { case (dx, dy) => world.canStep(pos.getX, pos.getY, dx, dy) && d(pos.getX + dx, pos.getY + dy) < here }
+        if (ways.nonEmpty) {
+          val (dx, dy) = ways.minBy { case (dx, dy) => d(pos.getX + dx, pos.getY + dy) * 10 + s.rnd.nextInt(10) }
+          c.movePlayer(dx, dy)
+        } else {
+          val (dx, dy) = dirs(s.rnd.nextInt(dirs.size))
+          if (world.canStep(pos.getX, pos.getY, dx, dy)) c.movePlayer(dx, dy)
+        }
+      }
+      if (zone != s.target) {
+        val gate = nextGate(zone, s.target)
+        if (gate != null) stepDown(gateField(s.zoneFile, gate))
+      } else {
+        val dist = middleField(s.zoneFile)
+        val here = dist(pos.getY * world.width + pos.getX)
+        if (here > spread) stepDown(dist)
+        else {
+          if (s.rnd.nextInt(8) == 0 || !world.canStep(pos.getX, pos.getY, s.dx, s.dy)) {
+            val (x, y) = dirs(s.rnd.nextInt(dirs.size)); s.dx = x; s.dy = y
+          }
+          if (world.canStep(pos.getX, pos.getY, s.dx, s.dy)) c.movePlayer(s.dx, s.dy)
+        }
+        val now = System.currentTimeMillis()
+        if (now >= s.nextShot && !c.attacksLocked) {
+          val others = c.getPlayers.values().asScala.iterator.filter(_.getId != s.id).toIndexedSeq
+          if (others.nonEmpty) {
+            val t = others(s.rnd.nextInt(others.size)).getPosition
+            c.setMouseWorldPosition(t.getX + 0.5, t.getY + 0.5)
+            c.pressPrimary()
+            c.releasePrimary()
+          }
+          s.nextShot = now + 600 + s.rnd.nextInt(400)
+        }
+      }
+    } catch { case e: Throwable => if (failures.incrementAndGet() < 20) System.err.println(s"Load: a settler failed: $e") }
+
+    for (stage <- stages) {
+      val start = System.currentTimeMillis()
+      (settlers.size until stage).grouped(16).foreach { group =>
+        val made = new ConcurrentHashMap[Int, Settler]()
+        val threads = group.map { i =>
+          val t = new Thread(() => try made.put(i, arrive(s"mz$run$i", new Random(seed * 1000003L + i), wanted(i % wanted.size)))
+            catch { case e: Throwable => System.err.println(s"Load: player $i: $e") })
+          t.start()
+          t
+        }
+        threads.foreach(_.join())
+        group.foreach(i => Option(made.get(i)).foreach { s =>
+          settlers += s
+          val step = math.max(50, s.c.moveStepIntervalMs + 15).toLong
+          acting.scheduleAtFixedRate(() => act(s), s.rnd.nextInt(step.toInt).toLong, step, TimeUnit.MILLISECONDS)
+        })
+      }
+      try waitUntil(s"stage $stage's players in their zones", 180000)(settlers.forall(settled))
+      catch { case e: RuntimeException => System.err.println(s"Load: ${e.getMessage}: ${settlers.count(settled)} of ${settlers.size}") }
+      println(s"STAGE-READY $stage: ${settlers.count(settled)} of ${settlers.size} players in their zones after " +
+        s"${(System.currentTimeMillis() - start) / 1000}s; settling ${settleS}s")
+      Thread.sleep(settleS * 1000L)
+
+      val holdStart = System.currentTimeMillis()
+      println(s"HOLD-START $stage $holdStart")
+      val rtts = mutable.Map[String, mutable.ArrayBuffer[Int]]()
+      val sights = mutable.Map[String, mutable.ArrayBuffer[Int]]()
+      for (_ <- 1 to holdS) {
+        Thread.sleep(1000)
+        settlers.foreach { s =>
+          if (settled(s)) {
+            val r = s.c.lastRoundTripMs
+            if (r >= 0) rtts.getOrElseUpdate(s.target, mutable.ArrayBuffer[Int]()) += r
+            sights.getOrElseUpdate(s.target, mutable.ArrayBuffer[Int]()) += s.c.getPlayers.size
+          }
+        }
+      }
+      val holdEnd = System.currentTimeMillis()
+      def pct(xs: Seq[Int], p: Double): Int = { val v = xs.sorted; if (v.isEmpty) -1 else v(math.min(v.size - 1, (p / 100 * v.size).toInt)) }
+      val all = rtts.values.flatten.toSeq
+      val out = settlers.count(s => !settled(s))
+      val each = wanted.distinct.map { z =>
+        val n = settlers.count(s => s.target == z && settled(s))
+        val r = rtts.getOrElse(z, mutable.ArrayBuffer[Int]()).toSeq
+        val seen = sights.getOrElse(z, mutable.ArrayBuffer[Int]())
+        f"$z $n players, rtt p50 ${pct(r, 50)}ms p99 ${pct(r, 99)}ms, ${if (seen.isEmpty) 0.0 else seen.sum.toDouble / seen.size}%.0f in sight"
+      }
+      println(s"STAGE $stage: zones, ${settlers.size} players, rtt p50 ${pct(all, 50)}ms p90 ${pct(all, 90)}ms " +
+        s"p99 ${pct(all, 99)}ms max ${if (all.isEmpty) -1 else all.max}ms (${all.size} samples), $out players out of their zones; " +
+        s"hold $holdStart-$holdEnd; ${each.mkString("; ")}")
+    }
+
+    acting.shutdownNow()
+    settlers.foreach(s => try s.c.disconnect() catch { case _: Throwable => })
+    println("Load: done")
+    System.exit(0)
+  }
 
   /** A player of `--cross`: its client, where it is going, what it carried at the last cut. */
   private final class Walker(val c: GameClient, val id: UUID, val rnd: Random) {

@@ -1,0 +1,8 @@
+# A real cluster's nodes made ready for the zone servers (ops/kubernetes/CLAUDE.md, *A node's receive
+# buffers*): not in base, since it runs privileged on every node; applied once, on its own:
+#   kubectl apply -k ops/kubernetes/node-tuning
+# Never on kind: its node is Docker's VM, shared with everything else on the machine.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - udp-buffers.yaml

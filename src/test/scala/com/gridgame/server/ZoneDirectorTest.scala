@@ -34,7 +34,9 @@ import scala.jdk.CollectionConverters._
  * answered (the player told why, the server told to forget them), a server that fails to open one
  * offered none for a while, a zone server going away (whoever had been sent there out of the world,
  * whoever was on their way sent to another), a player going in again (out of where they were first,
- * and an answer about the arrival before changing nothing), and the last to leave closing the zone.
+ * and an answer about the arrival before changing nothing), the last to leave closing the zone, and a
+ * zone server draining (its zones moved to copies elsewhere, everyone in them with what they carry, where
+ * they stood; waiting for a server with room; an empty one closed and one not yet open opened elsewhere).
  * ZoneServerTest (e2e) has the whole of it with real zone servers and clients.
  */
 class ZoneDirectorTest {
@@ -192,7 +194,7 @@ class ZoneDirectorTest {
       link.send(ZoneSpec.about(kind, zone, playerId, arrival))
 
     /** "open" came: the zone it was asked to open. */
-    def open(): ZoneSpec = ZoneSpec.fromJson(next("open"))
+    def open(ms: Long = 5000): ZoneSpec = ZoneSpec.fromJson(next("open", ms))
 
     /** Has a message of `kind` come (waiting a moment for one), untaken? */
     def has(kind: String, ms: Long = 2000): Boolean = {
@@ -703,5 +705,143 @@ class ZoneDirectorTest {
     val closed = Set(ZoneSpec.zoneOf(s.next("close", 3000)), ZoneSpec.zoneOf(s.next("close", 3000)))
     assertEquals(Set(hub.zone, wild.zone), closed)
     waitUntil("the world's lobby let go")(host.allClosed.get() == 1)
+  }
+
+  // ── A zone server draining (design/mmo.md, *A zone server drained*) ─────────
+
+  /** `s` says it is draining (its pod deleted), as MatchServer.drain does. */
+  private def drains(s: Scripted): Unit = s.link.send(ControlLink.message("draining"))
+
+  /** `s` says it moved `id` (by `arrival`) out of `zone`, standing on (x, y), carrying `what`. */
+  private def moving(s: Scripted, zone: UUID, id: UUID, arrival: Long, x: Int, y: Int, what: Carried = carried): Unit = {
+    val m = ZoneSpec.about("moving", zone, id, arrival)
+    m.addProperty("x", x)
+    m.addProperty("y", y)
+    m.add("carried", ZoneSpec.carriedJson(what))
+    s.link.send(m)
+  }
+
+  @Test def aDrainingServersZoneIsMovedToACopyElsewhereEveryoneInItCarryingWhatTheyHadWhereTheyStood(): Unit = {
+    // A linger: the zone left behind closes at once all the same, its copy being the zone now
+    val port = startDirector(lingerMs = 60000L)
+    val a = registered(port, zoneRoom = 1)
+    val (ann, hub, annIn) = inTheHub(a, "ann")
+    val (bob, _, bobIn) = inTheHub(a, "bob", open = false)
+    val b = registered(port, zoneRoom = 1)
+    drains(a)
+    // The hub opened again on the server with room; nothing moved until that copy is open
+    val copy = b.open()
+    assertEquals(ZoneDirector.HubZone, copy.name)
+    assertNotEquals(hub.zone, copy.zone)
+    assertEquals(world.id, copy.lobbyId)
+    a.nothing("move", 300)
+    // Carol, going in meanwhile, is for the copy, never the zone being moved
+    val carol = enter("carol")
+    b.say("opened", copy.zone)
+    assertEquals("the draining server told to send everyone to the copy", hub.zone, ZoneSpec.zoneOf(a.next("move")))
+    val carolIn = b.expect()
+    assertEquals(carol, carolIn.playerId)
+    assertEquals(ZoneSpec.AtHub, carolIn.at)
+    a.nothing("expect", 200)
+
+    // Each moved out: a new arrival in the copy, on the cell they stood on, with what they carried
+    moving(a, hub.zone, ann, annIn.arrival, 140, 152)
+    val e = b.expect()
+    assertEquals(ann, e.playerId)
+    assertEquals(copy.zone, e.zone)
+    assertEquals(ZoneSpec.atCell(140, 152), e.at)
+    assertEquals((140, 152), ZoneSpec.cellOf(e.at))
+    assertTrue("a new arrival", e.arrival > annIn.arrival)
+    assertFalse("a new ticket", java.util.Arrays.equals(annIn.ticket, e.ticket))
+    assertEquals("carrying what she carried", carried, ZoneSpec.carriedFrom(e.carried))
+    assertEquals(CharacterId.Wizard.id, e.characterId)
+    b.say("expecting", copy.zone, ann, e.arrival)
+    assertEquals("sent to the copy's server", b.port, assigned(ann)._1.port)
+    // Bob still in the zone left: it stays
+    a.nothing("close", 300)
+    moving(a, hub.zone, bob, bobIn.arrival, 150, 150, carried.copy(health = 12, kills = 0, deaths = 4))
+    val f = b.expect()
+    assertEquals(bob, f.playerId)
+    assertEquals(12, ZoneSpec.carriedFrom(f.carried).health)
+    // Nobody left in it: closed at once, not a linger on
+    assertEquals(hub.zone, ZoneSpec.zoneOf(a.next("close", 1000)))
+    assertEquals(Some(copy.zone), zones.zoneOf(ann))
+    assertEquals(Some(copy.zone), zones.zoneOf(bob))
+    assertEquals(2L, zones.moves)
+    assertEquals("a move is no crossing", 0L, zones.crossings)
+    assertTrue("never out of the world", host.left.isEmpty && host.failed.isEmpty)
+    // A word about an arrival before, from the server that drained, changes nothing
+    a.say("left", hub.zone, ann, annIn.arrival)
+    Thread.sleep(100)
+    assertTrue(host.left.isEmpty)
+    assertEquals(1, zones.zonesOpen)
+  }
+
+  @Test def aDrainingServersZoneWaitsForAServerWithRoomToBeMovedTo(): Unit = {
+    val port = startDirector()
+    val a = registered(port, zoneRoom = 1)
+    val (ann, hub, annIn) = inTheHub(a, "ann")
+    drains(a)
+    // Nowhere to move it: it stays where it is, played on, and no gate leads into it meanwhile
+    a.nothing("move", 400)
+    a.nothing("close", 1)
+    assertEquals(Some(hub.zone), zones.zoneOf(ann))
+    var ways = a.next("ways")
+    while (a.has("ways", 300)) ways = a.next("ways")
+    assertEquals("no way into a zone being moved that has nowhere to go",
+      com.gridgame.common.protocol.CrossingWord.NO_ROOM, ways.getAsJsonObject("shut").get(ZoneDirector.HubZone).getAsByte)
+    // A server with room registers (the autoscaler's next): the copy opens there, then the move
+    val b = registered(port, zoneRoom = 1)
+    val copy = b.open(3000)
+    assertEquals(ZoneDirector.HubZone, copy.name)
+    b.say("opened", copy.zone)
+    assertEquals(hub.zone, ZoneSpec.zoneOf(a.next("move")))
+    moving(a, hub.zone, ann, annIn.arrival, 140, 152)
+    assertEquals(ann, b.expect().playerId)
+    assertEquals(hub.zone, ZoneSpec.zoneOf(a.next("close", 1000)))
+    assertTrue(host.left.isEmpty && host.failed.isEmpty)
+  }
+
+  @Test def aCopyNobodyIsMovedToClosesAsAnEmptyZoneDoes(): Unit = {
+    val port = startDirector()
+    val a = registered(port, zoneRoom = 1)
+    val (ann, hub, _) = inTheHub(a, "ann")
+    val b = registered(port, zoneRoom = 1)
+    drains(a)
+    val copy = b.open()
+    // She leaves the world before the copy is open: the zone she left closes, and the copy, with nobody
+    // to come to it, closes as any empty zone does (no linger in this test), its server's room free again
+    zones.leave(ann)
+    assertEquals(hub.zone, ZoneSpec.zoneOf(a.next("close", 1000)))
+    assertEquals(copy.zone, ZoneSpec.zoneOf(b.next("close", 1000)))
+    a.nothing("move", 200)
+    assertEquals(0, zones.zonesOpen)
+  }
+
+  @Test def aDrainingServersEmptyZoneClosesAndOneNotYetOpenOpensElsewhere(): Unit = {
+    val port = startDirector(lingerMs = 60000L)
+    val a = registered(port, zoneRoom = 2)
+    val (ann, hub, _) = inTheHub(a, "ann")
+    zones.leave(ann)
+    a.nothing("close", 200)
+    // Lingering with nobody in it: nothing to move, it closes as its server drains
+    drains(a)
+    assertEquals(hub.zone, ZoneSpec.zoneOf(a.next("close", 1000)))
+    a.nothing("open", 200)
+
+    // A zone asked of a server that drains before it is open: whoever waits for it goes to another's
+    val c = registered(port, zoneRoom = 1)
+    val dan = enter("dan")
+    val asked = c.open()
+    val d = registered(port, zoneRoom = 1)
+    drains(c)
+    assertEquals(asked.zone, ZoneSpec.zoneOf(c.next("close", 1000)))
+    val there = d.open()
+    assertEquals(ZoneDirector.HubZone, there.name)
+    d.say("opened", there.zone)
+    val e = d.expect()
+    assertEquals(dan, e.playerId)
+    assertEquals(ZoneSpec.AtHub, e.at)
+    c.nothing("expect", 200)
   }
 }

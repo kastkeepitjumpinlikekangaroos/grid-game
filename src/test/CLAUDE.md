@@ -84,8 +84,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   stepped as they left, a trap whose owner jumped away, and an introduction skipped for a watcher
   whose own cell had moved; a failure prints the seed and the last moves. Its world has a gate (a
   zone's, design/mmo.md, *Crossing*): players stepping onto its pad are out of the world, the cut
-  (CROSSING GOING) said to them alone and once, and gone from everyone's model as leavers are; a third
-  of the arrivals come through it, carrying what they had. To extend it, give the
+  (CROSSING GOING) said to them alone and once, and gone from everyone's model as leavers are (now and
+  then one is put down beside the pad and steps onto it: the players' own drifts, which their random
+  ids pick, took as few as three through it in a run, and its floor of six failed a run in four); a
+  third of the arrivals come through it, carrying what they had; and half the leavers are moved out
+  with the zone instead, its server draining (`moveOut`: the cut, once, by no gate). To extend it, give the
   run another thing to do and the model what a client makes of it. Its listeners' halves (game/
   `Listeners`: the pass's handing out, one half for each UDP socket) are played inside the tick on
   the EmbeddedChannels a `TestMatch` gives the Outbox, which run everything on their caller: one half
@@ -701,7 +704,10 @@ The suites:
   the world played there and gone into by a ticket, which is good once, and one nobody gave refused; a
   zone server stopped and its players back in at the hub on another, the chat saying why, never in the
   lobby browser; one player's connection to it dropping alone, back in the same world; the last out
-  closing it (`E2EServer.dropConnection` closes a server's side of a player's connection); and crossing
+  closing it (`E2EServer.dropConnection` closes a server's side of a player's connection); a zone server
+  drained (`drainThenStop`, as its pod is deleted): its zone opened again on the other, both its players
+  moved there carrying what they had, standing where they stood, never out of the world nor told the
+  connection was lost, and the drained server stopping once its zone has gone; and crossing
   (design/mmo.md, *Crossing*), walking through a gate as a player does: health, effects, items,
   cooldowns, R and the tally carried into the zone across on the other server, standing at the gate's
   pair, and back (what the client shows and what the server keeps, both); refused in a fight and let
@@ -718,12 +724,21 @@ The suites:
   them), a server failing to open one offered none for a while, a zone server going away (whoever was
   sent there out, whoever was on their way sent to another), going in again and a word about the
   arrival before changing nothing, the last out closing it and a linger, and waiting for a server with
-  room; and crossing: every zone's seats and the world's their sum, a crossing expected across the gate
+  room; a zone server draining: its zone opened again on the server with room and "move" sent only once
+  that copy is open, everyone moved a new arrival there on the cell they stood on carrying what they
+  carried, anyone going in meanwhile sent to the copy, the zone left closed at once as its last went
+  (whatever its linger), a zone waiting for a server with room to be moved to, one empty closed and one
+  not yet open opened elsewhere; and crossing: every zone's seats and the world's their sum, a crossing expected across the gate
   carrying what it carried and sent there only once expected, two crossing into a zone as it opens, one
   into a zone no server has room for going to the hub carrying what it had and told so, one as the zone
   across loses its server, a kill by a shot left behind going to wherever its maker is now, a full hub
   refusing going in but not someone in the world already, every zone server told which ways are shut as
-  that changes, and the last zone to close letting the world's lobby go. `ControlLinkTest` (server/, the same package) is the link itself over real TLS: frames sent at
+  that changes, and the last zone to close letting the world's lobby go. `ZoneServerAgonesTest` (server/,
+  the same package) is a zone server's word with Agones, against an SDK sidecar of the test's own (HTTP
+  on localhost, as `Agones` speaks to it): its `zones` counter put right to `--zones` (or, with none
+  given, its room for zones taken from it) and kept at the zones it hosts, Allocated while a zone is
+  open, a lingering one too, Ready again once it has closed; and its status line naming the zone with its
+  players and its own ticks. `ControlLinkTest` (server/, the same package) is the link itself over real TLS: frames sent at
   once from many threads and from the link's own event loop all taken, in turn, and the link up (a
   frame sent on the loop used to overtake one numbered before it, and the other end closed the link).
   `cluster_smoke` (a binary
@@ -733,7 +748,9 @@ The suites:
   world: real clients pressing its button, walking out from the hub and fighting there
   (ops/kubernetes/CLAUDE.md, *The MMO's world, from real clients*); with `--mmo --cross`, walking
   gate to gate through three zones, timing each crossing and comparing what each carried with what it
-  arrived with (*Crossing, from real clients*).
+  arrived with (*Crossing, from real clients*); with `--mmo --in=<zones>`, players placed in those zones
+  (walked there from the hub through the gates) and fighting round each region's middle, a stage's line
+  zone by zone (*Zones on servers of their own*).
 - `RealNetworkTest` — what the loopback leaves out: a server listening on loopback (TLS, length
   framing, UDP on the same port, its matches on their own clocks) and clients connecting as the app
   does (`NetworkThread`, the identity pinned, heartbeats). Two sign up, meet, see each other walk and

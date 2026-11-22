@@ -34,3 +34,38 @@ patches:
       - op: add
         path: /spec/template/spec/template/spec/containers/0/env/-
         value: {name: GRIDGAME_CONNECTIONS_PER_MINUTE, value: "600"}
+  # Ten ports for every GameServer there is: eight match servers at most, beside two zone servers
+  - target: {kind: FleetAutoscaler, name: match-servers}
+    patch: |
+      - op: replace
+        path: /spec/policy/counter/maxCapacity
+        value: 128
+  # The MMO's world on a laptop: two zone servers of five zones each (the nine and a spare), so a walk
+  # through a gate crosses from one pod to the other (the director opens each zone on the one with the
+  # most room), on a laptop's share of the cores; reached on 127.0.0.1 as the match servers are
+  - target: {kind: Fleet, name: zone-servers}
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/counters/zones/capacity
+        value: 5
+      - op: replace
+        path: /spec/template/spec/template/spec/containers/0/resources
+        value: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 1Gi}}
+      - op: add
+        path: /spec/template/spec/template/spec/containers/0/env/-
+        value: {name: GRIDGAME_PUBLIC_HOST, value: "127.0.0.1"}
+      - op: add
+        path: /spec/template/spec/template/spec/containers/0/env/-
+        value: {name: GRIDGAME_CONNECTIONS_PER_MINUTE, value: "600"}
+  # Both pods' room at least, and never a third (no port for it): five zones a pod
+  - target: {kind: FleetAutoscaler, name: zone-servers}
+    patch: |
+      - op: replace
+        path: /spec/policy/counter/minCapacity
+        value: 10
+      - op: replace
+        path: /spec/policy/counter/maxCapacity
+        value: 14

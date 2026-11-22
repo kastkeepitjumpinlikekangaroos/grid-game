@@ -28,7 +28,8 @@ import scala.jdk.CollectionConverters._
  * opened on a zone server, each player sent there with a ticket, which logs them in once and only
  * once, and plays it there. A ticket nobody gave refused. A zone server stopped: its players back in
  * at the hub on another, the chat saying why, never in the lobby browser; a client whose connection to
- * the zone's server alone drops, the same. The last to leave closes the zone.
+ * the zone's server alone drops, the same. A zone server drained: its zone moved to another, everyone in
+ * it carrying what they had, standing where they stood. The last to leave closes the zone.
  */
 class ZoneServerTest {
   private val run = (System.nanoTime() % 100000).abs
@@ -580,6 +581,87 @@ class ZoneServerTest {
     assertSame("the world's lobby kept while a zone lingers", world, server.lobbyManager.worldLobby)
     waitUntil("the hub closed a linger after she left")(!hub.isRunning)
     waitUntil("the world's lobby gone with the last zone")(server.lobbyManager.worldLobby == null)
+  }
+
+  // ── A zone server drained (design/mmo.md, *A zone server drained*) ──────────
+
+  @Test def aZoneServerDrainedMovesItsZoneToAnotherEveryoneInItCarryingWhatTheyHadWhereTheyStood(): Unit = {
+    val (port, controlPort) = central()
+    val first = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_r$run", port)
+    val (bob, bobId) = player(s"zs_s$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    goIn(bob, CharacterId.Vampire.id)
+    val hub = zoneOn(first, "citadel")
+    val second = zoneServer(controlPort)
+    // Alice somewhere out of the hub's middle, as she is: hurt, two items, three kills and two deaths
+    val spot = outOfTheHub(hub)
+    E2EServer.putDown(hub, aliceId, spot)
+    E2EServer.setHealth(hub, aliceId, 20)
+    Thread.sleep(com.gridgame.common.model.Crossing.FightMs + 200L)
+    E2EServer.setHealth(hub, aliceId, 41)
+    val healthSetAt = System.currentTimeMillis()
+    E2EServer.give(hub, aliceId, ItemType.Gem)
+    E2EServer.give(hub, aliceId, ItemType.Heart)
+    E2EServer.setTally(hub, aliceId, 3, 2)
+    waitUntil("her client told it all")(alice.getLocalPosition == spot && alice.getLocalHealth == 41 &&
+      alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
+    val moves = new LinkedBlockingQueue[(String, Double)]()
+    alice.crossedListener = (zone, ms) => moves.add((zone, ms))
+    // Bob dead as it begins, by her hand (her fourth kill): he goes once he is back (moved dead, he would
+    // arrive with no life to come)
+    E2EServer.kill(hub, bobId, by = aliceId)
+    assertTrue(hub.registry.get(bobId).isDead)
+
+    // The first is drained (its pod deleted): its zone opens again on the second, and everyone in it
+    // is moved there, carrying what they had, standing where they stood; then the first stops
+    val drained = new Thread(() => first.drainThenStop(20000L), "drain")
+    drained.start()
+    waitUntil("both moved to the hub's copy on the other server", 20000) {
+      val now = zoneOn(second, "citadel")
+      now != null && now.registry.contains(aliceId) && now.registry.contains(bobId) && crossedInto(alice, "citadel") &&
+        crossedInto(bob, "citadel")
+    }
+    drained.join(10000)
+    assertFalse("the drained server stopped once its zone had gone", drained.isAlive)
+    assertEquals("nothing left on it", 0, first.zonesHosted)
+    val (zone, ms) = moves.poll(5, TimeUnit.SECONDS)
+    assertEquals("a fade through the zone's own name", "citadel", zone)
+    assertTrue(s"in neither zone ${ms}ms", ms > 0 && ms < 10000)
+
+    val copy = zoneOn(second, "citadel")
+    assertNotSame("a copy of the zone, not the zone", hub, copy)
+    val p = copy.registry.get(aliceId)
+    assertEquals("where she stood", spot, p.getPosition)
+    assertEquals(CharacterId.Ranger.id, p.getCharacterId)
+    // As she was, and what she regenerated since (2% of her most a second: the move waited for Bob's life)
+    val regenerated = Math.ceil(CharacterDef.get(CharacterId.Ranger.id).maxHealth * 0.02 *
+      (System.currentTimeMillis() - healthSetAt) / 1000.0).toInt + 1
+    assertTrue(s"her health (${p.getHealth}), but for what she regenerated (up to $regenerated)",
+      p.getHealth >= 41 && p.getHealth <= 41 + regenerated)
+    assertEquals("her items", Seq(ItemType.Heart.id, ItemType.Gem.id).sorted, E2EServer.inventory(copy, aliceId))
+    assertEquals("her tally", (4, 2), E2EServer.tally(copy, aliceId))
+    val bobThere = copy.registry.get(bobId)
+    assertFalse("bob moved alive, once he was back", bobThere.isDead)
+    assertEquals(CharacterId.Vampire.id, bobThere.getCharacterId)
+    assertEquals("his death counted", (0, 1), E2EServer.tally(copy, bobId))
+    // Her client: there, as she was, never out of the world nor back at the hub's spawn points
+    assertEquals(spot, alice.getLocalPosition)
+    waitUntil("her client as the server has her")(alice.getLocalHealth == p.getHealth)
+    assertEquals(1, alice.getItemCount(ItemType.Gem.id))
+    assertEquals(1, alice.getItemCount(ItemType.Heart.id))
+    assertEquals("never in the lobby browser", 0, closedLobbies.get())
+    for (c <- Seq(alice, bob)) {
+      val lines = c.chatMessages.asScala.map(_(2).asInstanceOf[String]).toSeq
+      assertFalse(s"no connection lost to say: $lines", lines.contains("Lost the connection to the world: back at the hub"))
+    }
+    assertTrue("still in the world's lobby", E2EServer.lobbyOf(server, aliceId).isMmo)
+    // And it plays: bob, put beside her, sees her; a step of hers is taken there
+    E2EServer.putDown(copy, bobId, openNear(alice.getWorld, alice.getLocalPosition, 4, 10))
+    waitUntil("bob to see alice")(bob.getPlayers.containsKey(aliceId))
+    val before = alice.getLocalPosition
+    alice.movePlayer(1, 0)
+    waitUntil("her step taken there")(copy.registry.get(aliceId).getPosition != before)
   }
 }
 

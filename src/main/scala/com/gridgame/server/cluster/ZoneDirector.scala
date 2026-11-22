@@ -66,9 +66,16 @@ trait ZoneHost {
  * - A zone server going away, or closing a zone of its own accord, loses its zones: whoever had been
  *   sent there is out of the world (their clients ask to go in again, and arrive at the hub on another
  *   server), and whoever was still on their way is sent to another.
+ * - A zone server draining (its pod deleted: a rollout, a node drained) has its zones moved (design/mmo.md,
+ *   *A zone server drained*): each opened again on the server with the most room, and once that copy is
+ *   open, the draining server told to send everyone there ("move"). Each comes back "moving" with what
+ *   they carry and the cell they stood on, and is a new arrival in the copy, there, as a crossing is at
+ *   its gate; the zone left closes as its last has gone, at once. Nothing new goes to a zone being moved.
+ *   With no server with room, it waits for one; the draining server stops in its own time, and whoever is
+ *   still in the zone then is lost with it, as with any server going away.
  *
- * Messages to a zone server: open, expect, remove, credit, close; ways. From one: opened, failed,
- * expecting, arrived, left, crossing, credit, closed (ZoneSpec).
+ * Messages to a zone server: open, expect, remove, credit, move, close; ways. From one: opened, failed,
+ * expecting, arrived, left, crossing, moving, credit, closed (ZoneSpec).
  */
 final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHost,
                          waitMs: Long = ZoneDirector.WaitMs, lingerMs: Long = ZoneDirector.LingerMs,
@@ -86,6 +93,10 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     val members = new java.util.HashMap[UUID, Arrival]()
     // When its last member went (0: somebody is in it, or it never had anyone): closed lingerMs after
     var emptySince = 0L
+    // Its server is draining: moved to a copy on another server, closed as its last has gone; and
+    // whether that server has been told to send them ("move"), which it is once the copy is open
+    var moving = false
+    var moveSent = false
     override def toString: String = s"${spec.name} ${id.toString.take(8)} on $server"
   }
 
@@ -144,6 +155,10 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   /** Crossings from one zone into the next it has sent on, since it began. */
   def crossings: Long = crossingsSent.get()
   private val crossingsSent = new java.util.concurrent.atomic.AtomicLong()
+
+  /** Players moved with their zone from a draining server to its copy, since it began. */
+  def moves: Long = movesSent.get()
+  private val movesSent = new java.util.concurrent.atomic.AtomicLong()
 
   /** The zone `playerId` is in or on their way to, if any. */
   def zoneOf(playerId: UUID): Option[UUID] = lock.synchronized {
@@ -224,6 +239,30 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     zones.values().asScala.filter(_.server eq server).toList.foreach(z => lost(z, "its server went away", later))
   }
 
+  /**
+   * `server` is draining (MatchDirector: its pod deleted, a rollout or a node drained): it is offered no
+   * zone, and each it hosts is moved. One nobody is in (lingering) closes now; one not open yet closes,
+   * whoever is on their way to it waiting for it elsewhere; the rest are moved, each to a copy opened on
+   * the server with the most room, its server told "move" as that is open, each of its players a new
+   * arrival there ("moving").
+   */
+  private[cluster] def draining(server: RegisteredServer): Unit = locked { _ =>
+    zones.values().asScala.filter(_.server eq server).toList.foreach { z =>
+      if (!z.opened) {
+        zones.remove(z.id)
+        server.link.send(ZoneSpec.about("close", z.id))
+        println(s"Zones: $z not opened after all: its server is draining")
+        requeue(z)
+      } else if (z.members.isEmpty) close(z)
+      else if (!z.moving) {
+        z.moving = true
+        println(s"Zones: moving $z, its server draining: ${z.members.size()} in it or on their way")
+        moveIfOpen(z)
+      }
+    }
+    dispatch()
+  }
+
   private[cluster] def onMessage(server: RegisteredServer, msg: JsonObject): Unit = locked { later =>
     val kind = ControlLink.kindOf(msg)
     val id = ZoneSpec.zoneOf(msg)
@@ -239,6 +278,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
         z.opened = true
         println(s"Zones: $z open (${z.members.size()} on their way)")
         z.members.values().asScala.toList.foreach(a => if (!a.expectSent) expect(a, z))
+        // A copy of a zone being moved: its draining server sends everyone here now
+        zones.values().asScala.toList.foreach(m => if (m.moving && m.name == z.name) moveIfOpen(m))
 
       case "failed" =>
         // It couldn't open it: whoever was on their way waits for another server, and this one is
@@ -267,6 +308,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
         }
 
       case "crossing" => crossed(z, msg)
+
+      case "moving" => moved(z, msg)
 
       case "closed" =>
         // Closed by its server, unasked (its world failed): lost, as if the server had gone
@@ -325,6 +368,44 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     settle(z)
   }
 
+  // ── A zone moved off a draining server ─────────────────────────────────────
+
+  /** `z` (being moved) told to send everyone to its copy, once that is open; the copy opened on the
+    * server with the most room if there is none yet (none with room: tried again every tick). */
+  private def moveIfOpen(z: Zone): Unit = if (z.moving && !z.moveSent && (zones.get(z.id) eq z)) {
+    val copy = zoneFor(z.name, z.spec.lobbyId)
+    if (copy != null && copy.opened) {
+      z.moveSent = true
+      z.server.link.send(ZoneSpec.about("move", z.id))
+      println(s"Zones: $z moves to $copy")
+    }
+  }
+
+  /**
+   * A player of `z`, a zone being moved, sent out of it by its server ("moving"): a new arrival in its
+   * copy, carrying what they carried, on the cell they stood on, sent there as anyone is (or, should the
+   * copy be gone and no server have room for another, to the hub, told so, as a crossing would be).
+   */
+  private def moved(z: Zone, msg: JsonObject): Unit = {
+    val a = current(z, msg)
+    if (a == null) return
+    val carried = if (msg.has("carried") && msg.get("carried").isJsonObject) msg.getAsJsonObject("carried") else null
+    if (carried == null || !msg.has("x") || !msg.has("y")) {
+      System.err.println(s"Zones: ${who(a.playerId)} moved out of $z with nothing to say where or what they carry; ignored")
+      return
+    }
+    z.members.remove(a.playerId, a)
+    numbers += 1
+    movesSent.incrementAndGet()
+    val character = if (carried.has("character")) carried.get("character").getAsByte else a.characterId
+    val at = ZoneSpec.atCell(msg.get("x").getAsInt, msg.get("y").getAsInt)
+    val next = new Arrival(a.playerId, numbers, a.name, a.colorRGB, character, a.lobbyId, z.name, at, carried)
+    arrivals.put(a.playerId, next)
+    println(s"Zones: ${who(a.playerId)} moved out of $z, to its copy at $at")
+    send(next)
+    settle(z)
+  }
+
   /** A kill by a shot `killer` left in a zone behind them ("credit"): theirs wherever they are now. */
   private def credit(msg: JsonObject): Unit = {
     val killer = ZoneSpec.playerOf(msg)
@@ -341,11 +422,11 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 
   // ── Placing and leaving ────────────────────────────────────────────────────
 
-  /** The zone of `name`, open or opening, or one opened now on the server with the most room for zones
-    * (all else equal, the one with the fewest slots of matches taken, then the first registered). Null if
-    * no server has room. */
+  /** The zone of `name`, open or opening (but one being moved off a draining server: its copy), or one
+    * opened now on the server with the most room for zones (all else equal, the one with the fewest slots
+    * of matches taken, then the first registered). Null if no server has room. */
   private def zoneFor(name: String, lobbyId: Short): Zone = {
-    val open = zones.values().asScala.find(_.name == name)
+    val open = zones.values().asScala.find(z => z.name == name && !z.moving)
     if (open.isDefined) return open.get
     val s = serverWithRoom()
     if (s == null) return null
@@ -412,18 +493,25 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     z
   }
 
-  /** A zone nobody is in or on their way to closes, `lingerMs` on. */
+  /** A zone nobody is in or on their way to closes, `lingerMs` on (one moved off a draining server, at
+    * once: its copy is the zone now). */
   private def settle(z: Zone): Unit =
     if ((zones.get(z.id) eq z) && z.members.isEmpty) {
-      if (lingerMs <= 0L) close(z)
+      if (lingerMs <= 0L || z.moving) close(z)
       else if (z.emptySince == 0L) z.emptySince = System.currentTimeMillis()
     }
 
   private def close(z: Zone): Unit = {
     zones.remove(z.id)
     z.server.link.send(ZoneSpec.about("close", z.id))
-    println(s"Zones: closing $z: nobody is in it")
+    println(s"Zones: closing $z: ${if (z.moving) "moved, nobody is left in it" else "nobody is in it"}")
+    settleCopies(z)
   }
+
+  /** A zone moved off a draining server, gone: its copy, opened for its players, is a zone as any, and
+    * closes (or lingers) like one if nobody went to it after all (they left the world first, say). */
+  private def settleCopies(moved: Zone): Unit =
+    if (moved.moving) zones.values().asScala.toList.foreach(c => if (c.name == moved.name && !c.moving) settle(c))
 
   /** Its members who were still on their way, waiting again for a zone. */
   private def requeue(z: Zone): Unit =
@@ -449,6 +537,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     }
     requeue(z)
     dispatch()
+    settleCopies(z)
   }
 
   /** Arrivals waiting, oldest first, to their zone while there is one to go to (or, crossing, to the
@@ -471,12 +560,12 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   /** Players in the zone of this name, or on their way to it. */
   private def members(name: String): Int = zones.values().asScala.iterator.filter(_.name == name).map(_.members.size()).sum
 
-  /** The ways into zones that are shut now, and why: a zone at its seats, or one not open that no server
-    * has room to open. */
+  /** The ways into zones that are shut now, and why: a zone at its seats, or one not open (or being
+    * moved, with no copy yet) that no server has room to open. */
   private def shutWays(): Map[String, Byte] = {
     val withRoom = serverWithRoom() != null
     WorldRegistry.MmoZones.iterator.flatMap { name =>
-      val open = zones.values().asScala.exists(_.name == name)
+      val open = zones.values().asScala.exists(z => z.name == name && !z.moving)
       if (open && members(name) >= seatsOf(name)) Some(name -> CrossingWord.FULL)
       else if (!open && !withRoom) Some(name -> CrossingWord.NO_ROOM)
       else None
@@ -529,6 +618,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
         requeue(z)
       } else if (z.opened && z.emptySince > 0L && now - z.emptySince >= lingerMs) close(z)
     }
+    // Zones being moved whose copy couldn't be had yet: a server with room may have registered since
+    zones.values().asScala.toList.foreach(z => if (z.moving && !z.moveSent) moveIfOpen(z))
     dispatch()
   }
 }

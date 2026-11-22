@@ -5,7 +5,8 @@
 # Allocated while it plays anything (so a fleet scaling down leaves it be) and Ready while it plays
 # nothing. Agones gives it the port its players reach it on (TCP and UDP on one number, on its node's
 # address). How many slots, and the pod's size, are measured: ops/kubernetes/CLAUDE.md, *How many
-# matches a match server plays*.
+# matches a match server plays*. It hosts none of the MMO's zones (`--zones=0`): those have a fleet of
+# their own (zone-servers.yaml).
 apiVersion: agones.dev/v1
 kind: Fleet
 metadata:
@@ -46,7 +47,7 @@ spec:
               # memory limit (a full pod's live heap is under 100MB), the rest for its threads and
               # buffers; and out of memory, out, rather than playing on half broken
               command: ["java", "-XX:+UseG1GC", "-XX:ActiveProcessorCount=2", "-XX:MaxRAMPercentage=50",
-                        "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/match_server.jar", "--port=7777"]
+                        "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/match_server.jar", "--port=7777", "--zones=0"]
               env:
                 - {name: GRIDGAME_CENTRAL, value: "central-control.gridgame.svc.cluster.local:25575"}
                 - name: GRIDGAME_CLUSTER_SECRET

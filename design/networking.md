@@ -462,9 +462,12 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
   players reach it (Agones' address and port in Kubernetes, `GRIDGAME_PUBLIC_HOST`/`PORT` to say
   otherwise), the fingerprint of its TLS key, which it makes afresh at every start, and its
   **capacity**: how much it plays at once, in slots (`--matches`, or in Kubernetes its Agones
-  counter's capacity), and how many zones of the MMO it may host (`--zones`, one by default; none
-  from a server too old to say). A server of no slots is a zone server alone and is handed no match;
-  one of neither isn't registered. Both ends say something every 2s; a link silent for 10s is closed.
+  counter's capacity), and how many zones of the MMO it may host (`--zones`, or in Kubernetes its
+  `zones` counter's capacity, one otherwise; none from a server too old to say). A server of no slots
+  is a zone server alone and is handed no match; one of neither isn't registered. On Kubernetes the
+  two are fleets of their own: the match servers host no zone (`--zones=0`), the zone servers play no
+  match (ops/kubernetes/CLAUDE.md, *The zone servers*). Both ends say something every 2s; a link
+  silent for 10s is closed.
 - **A match takes slots by what it costs** (`MatchSpec.slotsFor`), in matches of eight humans: a
   match costs something for being played at all, something for everyone in it, and something for its
   humans times everyone (each human is sent everyone's moves and shots),
@@ -529,11 +532,12 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
   dials again.
 - **Draining.** Told to stop (SIGTERM: Kubernetes deleting its pod), a match server takes no new
   match (it says "draining", and the central server hands it none, nor a zone; one already on its way
-  it gives back) and plays the ones it has to their end, `--drain-seconds` at most, then stops; a zone
-  it hosts isn't waited for (it has no end), and its players go back in on another (below). In Agones
-  it is Allocated while it plays anything, a zone among it, which a fleet scaling down leaves be, and
-  Ready while it plays nothing, which it may take away; its `matches` counter says how many slots it
-  has taken, and the autoscaler keeps enough of them free (ops/kubernetes).
+  it gives back) and plays the ones it has to their end, and has each zone it hosts moved to another
+  server with everyone in it (below, *The MMO's zones*), `--drain-seconds` at most, then stops. In
+  Agones it is Allocated while it plays anything, a zone among it (a lingering one too), which a fleet
+  scaling down leaves be, and Ready while it plays nothing, which it may take away; its `matches`
+  counter says how many slots it has taken, and a zone server's `zones` counter how many zones it
+  hosts, and each fleet's autoscaler keeps enough of them free (ops/kubernetes).
 
 ### The MMO's zones
 
@@ -552,7 +556,8 @@ tells them from a match's and hands them to the `ZoneDirector`):
 | | `crossing`: a player, by their arrival, went through a gate (its name, the zone and gate across, what they carry) |
 | `credit`: a kill a player made with a shot left in a zone behind them, theirs here (the victim, their character) | `credit`: a shot of someone no longer in the zone killed (who, the victim, their character) |
 | `ways`: the ways into zones that are shut, and why (a zone at its seats, `FULL`; not open and no server with room to open it, `NO_ROOM`), whenever that changes and to a server as it registers | |
-| `close` (nobody has been in it for its linger, five minutes) | `closed` (or of its own accord: lost, as if its server had gone) |
+| `move`: its server is draining, and the zone's copy is open on another: everyone in it to be sent there | `moving`: a player of a zone being moved, by their arrival, sent out of it (the cell they stood on, what they carry) |
+| `close` (nobody has been in it for its linger, five minutes; or, moved, nobody is left in it) | `closed` (or of its own accord: lost, as if its server had gone) |
 
 - **The zone opens on the registered server with the most room for zones** (then the one with the
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
@@ -571,6 +576,13 @@ tells them from a match's and hands them to the `ZoneDirector`):
 - **Every answer about a player names their arrival.** One whose client lost the zone's server goes
   in again (below), which is a new arrival: `remove` for the one before goes ahead of the new
   `expect` on the link, and a `left` for the one before, which may cross them, changes nothing.
+- **A zone server draining moves its zones** (design/mmo.md, *A zone server drained*): it says
+  "draining" and is offered nothing more; each zone it hosts is opened again on the server with the most
+  room, and once that copy is open the draining server is told `move` and sends everyone in the zone out
+  of it as through a gate, by none (CROSSING GOING naming the same zone, then `moving` with where they
+  stood and what they carry); each is a new arrival in the copy, on that cell, sent there by
+  `MATCH_ASSIGN`. The zone left closes as its last has gone, and the server stops once it hosts nothing.
+  With no server with room, the zone waits for one, and goes with its server if none comes in time.
 - **A zone server going away loses its zones**: whoever had been sent there is out of the world's
   lobby on the central server, and whoever was still on their way is expected on another. A client
   whose connection to the world's server drops while it plays there asks to go in again
@@ -601,9 +613,10 @@ memory, and nothing yet sets a running match back up with it when either comes b
 report about a match still being played is kept without the match server's journal (one about a
 match that has ended has it), and one about the MMO's world is never kept with its zone's; a client
 whose match connection drops can't rejoin the match (its ticket would still be good: the client
-doesn't try; in the world it goes in again, at the hub, and what it carried is lost); a zone is placed
-by room for zones and slots of matches, not by how busy each server is (each zone server's status line
-says it; the director doesn't read it yet); and the central server is one process, so it is the limit
+doesn't try; in the world it goes in again, at the hub, and what it carried is lost: a zone server that
+crashes, unlike one drained, moves nobody); a zone is placed by room for zones and slots of matches, not
+by how busy each server is (each zone server's status line says it, zone by zone; the director doesn't
+read it yet); and the central server is one process, so it is the limit
 on logins, lobbies and crossings however many match and zone servers there are (what a crossing costs
 it: design/mmo.md, *What a crossing costs*). A match server's sessions are renewed an hour in, on
 their connection there, as the central server's are (layer 8; `MatchServer.cleanup`): a match is

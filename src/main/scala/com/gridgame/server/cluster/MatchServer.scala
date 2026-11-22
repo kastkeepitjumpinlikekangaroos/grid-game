@@ -46,7 +46,8 @@ import scala.jdk.CollectionConverters._
  *
  * If the link to the central server goes, so does every match it was playing (the central server
  * takes them for lost): their players are let go, and it dials again. Draining (`drain`, as its pod
- * is deleted), it takes no new match but plays the ones it has to their end.
+ * is deleted), it takes no new match but plays the ones it has to their end, and the zones it hosts
+ * are moved to other servers with their players (ZoneHosting), and then it stops.
  *
  * It may also host zones of the MMO (`Config.zones` of them at once: ZoneHosting), which players
  * arrive in and leave while they run, each with a ticket; a server of no slots of matches and room for
@@ -54,7 +55,8 @@ import scala.jdk.CollectionConverters._
  * port of its own (GameServer).
  *
  * Every 30s while it plays anything it logs a status line: its matches, zones and players, how late
- * their ticks ran (TickStats), the CPU and heap it used.
+ * their ticks ran (TickStats), the CPU and heap it used; a zone server, its zones each by name with its
+ * players and how its own ticks went.
  */
 final class MatchServer(config: MatchServer.Config) extends PacketRouter with LobbyHost with ZoneHosting {
   import MatchServer._
@@ -62,7 +64,7 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   // A zone server is connected to anew at every crossing into one of its zones, a player's every few
   // seconds at most: its connections a minute from one address are a crossing's (CrossingsPerMinute)
   val rateLimiter = new RateLimiter(connectionsPerMinute =
-    if (config.zones > 0) Math.max(RateLimiter.MAX_CONNECTIONS_PER_MINUTE, CrossingsPerMinute) else RateLimiter.MAX_CONNECTIONS_PER_MINUTE)
+    if (config.zones != 0) Math.max(RateLimiter.MAX_CONNECTIONS_PER_MINUTE, CrossingsPerMinute) else RateLimiter.MAX_CONNECTIONS_PER_MINUTE)
   val replayGuard = new ReplayGuard()
   val sessions = new Sessions(rateLimiter, replayGuard)
   val outbox = new Outbox(sessions)
@@ -76,8 +78,9 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     () => new TcpHandler(sessions, rateLimiter, replayGuard, this),
     () => new UdpHandler(sessions, rateLimiter, replayGuard, this), outbox)
   private[server] val launcher = new MatchLauncher(this)
-  // How many of the MMO's zones it hosts at once
-  private[cluster] val zoneCapacity: Int = math.max(0, config.zones)
+  // How many of the MMO's zones it hosts at once: its flag's, or its GameServer's `zones` counter's
+  // capacity (resolveFromAgones)
+  @volatile private[cluster] var zoneCapacity: Int = if (config.zones >= 0) config.zones else 1
   // Starting, ending and letting go of matches, and opening, filling and closing zones, one at a time,
   // off the network's threads
   private[cluster] val lifecycle = Executors.newSingleThreadExecutor(r => daemon(r, "MatchServer-lifecycle"))
@@ -94,6 +97,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   @volatile private var publicAddress: (String, Int) = _
   @volatile private var slotCapacity: Int = config.capacity.getOrElse(DefaultCapacity)
   @volatile private var agonesCounter = false
+  // Whether its GameServer declares a `zones` counter (a zone server's fleet), which it keeps
+  @volatile private var zonesCounter = false
 
   sessions.tellSessionEnded = (channel, playerId, reason) =>
     outbox.sendVia(new SessionEndPacket(outbox.nextSeq(), playerId, reason), channel)
@@ -159,15 +164,24 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   }
 
   /**
-   * Take no new match (the central server is told) and play the ones it has to their end, for
-   * `maxWaitMs` at most; then stop. What its process does as Kubernetes deletes its pod.
+   * Take no new match (the central server is told) and play the ones it has to their end, and have the
+   * zones it hosts moved to other servers with their players (the central server opens each again
+   * elsewhere and has it say "move"), for `maxWaitMs` at most; then stop. What its process does as
+   * Kubernetes deletes its pod. A zone not moved by then (no other server had room for it) goes with the
+   * server: its players go back in at the hub, what they carried lost.
    */
   def drainThenStop(maxWaitMs: Long): Unit = {
     drain()
     val end = System.currentTimeMillis() + maxWaitMs
+    // Zones are moved by the central server: without it, there is nothing to wait for
+    def zonesToMove: Boolean = !zones.isEmpty && link != null
     if (!matches.isEmpty) println(s"Match server: draining: ${matches.size()} match(es) to finish, ${maxWaitMs / 1000}s at most")
-    while (!matches.isEmpty && System.currentTimeMillis() < end) Thread.sleep(200)
+    if (zonesToMove) println(s"Zone server: draining: ${zones.size()} zone(s), $zonePlayers players, to be moved to other servers, " +
+      s"${maxWaitMs / 1000}s at most")
+    while ((!matches.isEmpty || zonesToMove) && System.currentTimeMillis() < end) Thread.sleep(200)
     if (!matches.isEmpty) println(s"Match server: ${matches.size()} match(es) still playing; stopped")
+    if (!zones.isEmpty) println(s"Zone server: ${zones.size()} zone(s) not moved, $zonePlayers players in them; stopped " +
+      "(they go back in at the hub)")
     stop()
   }
 
@@ -221,6 +235,13 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     val host = config.publicHost.orElse(fromAgones.map(_._1)).getOrElse("127.0.0.1")
     val port = config.publicPort.orElse(fromAgones.map(_._2)).getOrElse(gamePort)
     publicAddress = (host, port)
+    // Its room for the MMO's zones: what `--zones` says, or its GameServer's `zones` counter's capacity (a
+    // zone server's fleet declares one), or one. The counter put right to it, and kept at the zones it
+    // hosts (syncAgones): what the zone servers' autoscaler keeps room on
+    val zonesCounted = status.flatMap(s => Agones.capacityOf(s, Agones.ZonesCounter))
+    zonesCounter = zonesCounted.isDefined
+    zoneCapacity = math.max(0, if (config.zones >= 0) config.zones else zonesCounted.map(_.toInt).getOrElse(1))
+    for (a <- config.agones; c <- zonesCounted if c != zoneCapacity) a.setCapacity(Agones.ZonesCounter, zoneCapacity)
     val counted = status.flatMap(s => Agones.capacityOf(s, Agones.MatchesCounter))
     agonesCounter = counted.isDefined
     // None at all is a zone server's (it hosts zones and plays no match)
@@ -416,14 +437,16 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     syncAgones()
   }
 
-  /** Agones told what it plays: Allocated while it plays anything (a match, or a zone of the MMO), so
-    * a fleet scaling down leaves it be; Ready while it plays nothing and the central server has it
-    * (registered, not draining); its `matches` counter the slots taken (never over the counter's
-    * capacity, which a match bigger than the whole of it would take it past). */
+  /** Agones told what it plays: Allocated while it plays anything (a match, or a zone of the MMO, a
+    * lingering one among them), so a fleet scaling down leaves it be; Ready while it plays nothing and
+    * the central server has it (registered, not draining); its `matches` counter the slots taken (never
+    * over the counter's capacity, which a match bigger than the whole of it would take it past), and its
+    * `zones` counter the zones it hosts. */
   private[cluster] def syncAgones(): Unit = config.agones.foreach { a =>
     try agonesCalls.execute(() => guarded("agones") {
       val used = slotsUsed
       if (agonesCounter) a.setCount(Agones.MatchesCounter, math.min(used, slotCapacity).toLong)
+      if (zonesCounter) a.setCount(Agones.ZonesCounter, math.min(zones.size(), zoneCapacity).toLong)
       if (used > 0 || !zones.isEmpty) { if (agonesState != "Allocated" && a.allocate()) agonesState = "Allocated" }
       else if (agonesState != "Ready" && link != null && !draining) { if (a.ready()) agonesState = "Ready" }
     }) catch { case _: java.util.concurrent.RejectedExecutionException => }
@@ -479,15 +502,20 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   @volatile private var saidIdle = true
 
   /** Its matches, zones, players, ticks, CPU, garbage collections and heap since the last: every
-    * `statusEveryMs` while it plays anything, and once as it stops. */
+    * `statusEveryMs` while it plays anything, and once as it stops. A zone server (no slots of matches)
+    * says its zones and players, and the process's ticks, CPU, GC and heap; then each zone by name, its
+    * players and how its own ticks went ("in citadel 100 players, its tick 1.2ms, p99 <=4ms late, worst
+    * 6.1ms"), which tells zones apart on a server hosting several. */
   private def logStatus(): Unit = {
     val since = processStatus.take()
     val idle = matches.isEmpty && zones.isEmpty
     if (idle && saidIdle) return
     saidIdle = idle
     val players = playing.values().asScala.iterator.map(_.admitted.size).sum + zonePlayers
-    println(f"Match server: status: ${playing.size()} match(es) playing, $slotsUsed of $slotCapacity slots, " +
-      f"${zones.size()} zone(s), $players players; $since")
+    val eachZone = zonesStatus.map("; " + _).mkString
+    if (slotCapacity == 0) println(s"Zone server: status: ${zones.size()} zone(s), $players players; $since$eachZone")
+    else println(s"Match server: status: ${playing.size()} match(es) playing, $slotsUsed of $slotCapacity slots, " +
+      s"${zones.size()} zone(s), $players players; $since$eachZone")
   }
 
   // ── The players ────────────────────────────────────────────────────────────
@@ -684,6 +712,10 @@ object MatchServer {
     * the sixth crossing of a minute; one a second, from one address, is more than walking makes. */
   val CrossingsPerMinute = 60
 
+  /** `Config.zones` when nothing said how many zones it may host: its GameServer's `zones` counter's
+    * capacity, beside Agones' sidecar (a zone server's fleet declares one), and otherwise one. */
+  val ZonesFromAgones: Int = -1
+
   /** How many slots of matches a match server plays at once when neither its flag nor Agones says:
     * what the load test found a pod of the fleet's size plays without its ticks running late
     * (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*). */
@@ -703,7 +735,8 @@ object MatchServer {
    * @param publicPort      the port players are told, if not Agones' (or the one it listens on)
    * @param capacity        how many slots of matches it plays at once, if not Agones' counter's
    *                        capacity (or DefaultCapacity); 0 only with room for a zone
-   * @param zones           how many zones of the MMO it may host at once (ZoneHosting)
+   * @param zones           how many zones of the MMO it may host at once (ZoneHosting); ZonesFromAgones:
+   *                        its GameServer's `zones` counter's capacity, or one
    * @param centralIdentity the central server's key, if it is to be held to one
    * @param noShowMs        how long a player has to connect before they are taken out
    * @param recordWaitMs    how long the scoreboard waits for the central server to keep the results

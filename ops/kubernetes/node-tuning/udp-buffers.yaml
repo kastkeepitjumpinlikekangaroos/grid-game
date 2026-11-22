@@ -1,0 +1,35 @@
+# Each node's ceiling on a socket's buffers raised to 8MB (net.core.rmem_max and wmem_max), so the 4MB a
+# zone server's UDP sockets ask for is granted: Linux holds a socket to the ceiling whatever it asks
+# (212,992 bytes by default), and a zone's players' datagrams are lost on the way in once a socket's
+# buffer fills while its thread hands out a tick (design/mmo.md, *How many it holds*: a world held a
+# fifth to a third more by UDP with it raised). No pod can set it for itself: the setting is the node's,
+# not kept per network namespace. So a privileged pod on the node's network sets it as it starts, on every
+# node, and sleeps; it only raises a ceiling, which nothing else on the node notices. Where the cloud's
+# node pools can say it themselves, say it there instead (GKE: a node system config's
+# linuxConfig.sysctls; EKS: the launch template's user data; AKS: --linux-os-config's sysctls).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: udp-buffers
+  namespace: gridgame
+spec:
+  selector:
+    matchLabels: {app: udp-buffers}
+  template:
+    metadata:
+      labels: {app: udp-buffers}
+    spec:
+      hostNetwork: true
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: raise
+          image: busybox:1.36
+          securityContext: {privileged: true}
+          command: ["sh", "-c", "echo 8388608 > /proc/sys/net/core/rmem_max && echo 8388608 > /proc/sys/net/core/wmem_max"]
+      containers:
+        - name: sleep
+          image: registry.k8s.io/pause:3.9
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+            limits: {memory: 16Mi}

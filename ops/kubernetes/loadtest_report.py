@@ -10,7 +10,10 @@ the central server's CPU (Docker's count) in a column of its own. With --cross (
 --cross, players walking gate to gate through three zones on zone servers of their own), a stage's
 crossings: how many a second, the time each spent in neither zone, the gates that refused, whether
 what each carried came out as it went in, and the central server's CPU (its own status lines, which
-count its crossings) over them: what a crossing costs it.
+count its crossings) over them: what a crossing costs it. With the driver's --in (load_driver --mmo
+--in=<zones>, players in those zones on zone servers of their own), each zone a row: its players, how
+many each has in sight and their round trips, and the zone server it is on: its CPU, its ticks (the
+process's, and the zone's own), its container's CPU, from the zone servers' status lines (zone-<i>.log).
 
     python3 ops/kubernetes/loadtest_report.py <out-dir>
 """
@@ -24,11 +27,19 @@ STAGE = re.compile(r"STAGE (?P<stage>\d+): (?:(?P<matches>\d+) matches|(?P<world
                    r"rtt p50 (?P<p50>-?\d+)ms p90 (?P<p90>-?\d+)ms p99 (?P<p99>-?\d+)ms max (?P<max>-?\d+)ms "
                    r"\((?P<samples>\d+) samples\), (?P<out>\d+) players out of (?:their match|the world); "
                    r"hold (?P<a>\d+)-(?P<b>\d+)")
-# A status line: a match server's (with its slots), or the central server's (--status-seconds); either
-# says its zones of the MMO since 2026-11-22
-STATUS = re.compile(r"status: (\d+) match\(es\) playing(?:, (\d+) of (\d+) slots)?(?:, \d+ zone\(s\))?, (\d+) players; ticks (.*?); "
-                    r"CPU ([\d.]+) of (\d+) core\(s\); GC (\d+) collection\(s\), (\d+)ms; heap (\d+)MB of (\d+)MB; "
-                    r"(\d+) threads")
+# A status line: a match server's (with its slots), the central server's (--status-seconds), either with
+# its zones of the MMO since 2026-11-22, or a zone server's (no matches: its zones, then each by name)
+STATUS = re.compile(r"status: (?:(?P<matches>\d+) match\(es\) playing(?:, (?P<used>\d+) of (?P<slots>\d+) slots)?, )?"
+                    r"(?:(?P<zones>\d+) zone\(s\), )?(?P<players>\d+) players; ticks (?P<ticks>.*?); "
+                    r"CPU (?P<cpu>[\d.]+) of (?P<cores>\d+) core\(s\); GC (?P<gcn>\d+) collection\(s\), (?P<gcms>\d+)ms; "
+                    r"heap (?P<heap>\d+)MB of (?P<heapmax>\d+)MB; (?P<threads>\d+) threads")
+# Each zone a status line names: its players, and its own ticks (their mean, p99 late and worst)
+ZONE = re.compile(r"in (?P<name>\w+) (?P<players>\d+) players(?: \(moving\))?, "
+                  r"(?:its tick (?P<mean>[\d.]+)ms, p99 (?P<p99>\S+) late, worst (?P<worst>[\d.]+)ms|no ticks|not open)")
+# A stage of players in chosen zones (load_driver --mmo --in)
+ZONES_STAGE = re.compile(r"STAGE (?P<stage>\d+): zones, (?P<players>\d+) players, .*?(?P<out>\d+) players out of their zones; "
+                         r"hold (?P<a>\d+)-(?P<b>\d+); (?P<each>.*)$")
+ZONE_PLAYERS = re.compile(r"(?P<name>\w+) (?P<n>\d+) players, rtt p50 (?P<p50>-?\d+)ms p99 (?P<p99>-?\d+)ms, (?P<sight>\d+) in sight")
 TICKS = re.compile(r"p50 (\S+), p99 (\S+), p99\.9 (\S+), worst ([\d.]+)ms late")
 # A stage of players crossing (load_driver --mmo --cross)
 CROSS = re.compile(r"STAGE (?P<stage>\d+): crossing, (?P<players>\d+) players, (?P<n>\d+) crossings in the hold "
@@ -78,7 +89,7 @@ def crossing_report(out, crosses):
         c = CROSSINGS.search(line)
         if m and c:
             t, _ = stamp(line)
-            central.append((t, float(m.group(6)), int(c.group(1))))
+            central.append((t, float(m.group("cpu")), int(c.group(1))))
     stats = []
     for line in (out / "stats.csv").read_text().splitlines():
         parts = line.split(",")
@@ -110,10 +121,76 @@ def crossing_report(out, crosses):
               f"{m.group('is')}/{m.group('io')}; {m.group('ts')}/{m.group('to')}; {m.group('sr')}/{m.group('sw')}")
 
 
+def zones_report(out, zone_stages):
+    """--in: each stage, each zone: its players and their round trips, and its zone server's CPU and ticks."""
+    servers = {}
+    for log in sorted(out.glob("zone-*.log")):
+        name = "gg-load-match" if log.name == "zone-1.log" else "gg-load-zone-" + log.stem.split("-")[1]
+        lines = []
+        for line in log.read_text().splitlines():
+            m = STATUS.search(line)
+            if m:
+                t, _ = stamp(line)
+                lines.append((t, m, [z.groupdict() for z in ZONE.finditer(line[m.end():])]))
+        servers[name] = lines
+    stats = []
+    for line in (out / "stats.csv").read_text().splitlines():
+        parts = line.split(",")
+        if len(parts) == 4:
+            try:
+                stats.append((int(parts[0]) * 1000, parts[1], float(parts[2].rstrip("%"))))
+            except ValueError:
+                pass
+    avg = lambda xs: sum(xs) / len(xs) if xs else 0.0
+    print((out / "run.txt").read_text().strip() if (out / "run.txt").exists() else "")
+    for st in zone_stages:
+        a, b = int(st.group("a")), int(st.group("b"))
+        drv = avg([c for t, n, c in stats if n == "gg-load-driver" and a <= t <= b])
+        central = avg([c for t, n, c in stats if n == "gg-load-central" and a <= t <= b])
+        print(f"stage {st.group('stage')}: {st.group('players')} players, {st.group('out')} out of their zones; "
+              f"driver {drv:.0f}%, central {central:.0f}% (Docker's count)")
+        print(f"  {'zone':<12} {'players':>7} {'in sight':>8} {'rtt p50/p99':>11} | {'server':<15} {'cores':>5} "
+              f"{'ticks p99':>9} {'worst':>6} | {'its tick':>8} {'p99':>6} {'worst':>6} | {'cg cpu%':>7}")
+        for z in ZONE_PLAYERS.finditer(st.group("each")):
+            # The server whose status lines in the hold name this zone with players in it
+            for name, lines in servers.items():
+                inside = [(m, zs) for t, m, zs in lines if a - 500 <= t - 10000 and t <= b + 500]
+                mine = [(m, [x for x in zs if x["name"] == z.group("name")]) for m, zs in inside]
+                mine = [(m, x[0]) for m, x in mine if x and int(x[0]["players"]) > 0]
+                if not mine:
+                    continue
+                cores = avg([float(m.group("cpu")) for m, _ in mine])
+                ticks = [TICKS.search(m.group("ticks")) for m, _ in mine]
+                ticks = [t for t in ticks if t]
+                p99 = max((bound_ms(t.group(2)) for t in ticks), default=0)
+                worst = max((float(t.group(4)) for t in ticks), default=0.0)
+                own = [x for _, x in mine if x["mean"]]
+                mean = avg([float(x["mean"]) for x in own])
+                own99 = max((bound_ms(x["p99"]) for x in own), default=0)
+                ownw = max((float(x["worst"]) for x in own), default=0.0)
+                cg = avg([c for t, n, c in stats if n == name and a <= t <= b])
+                print(f"  {z.group('name'):<12} {int(z.group('n')):>7} {int(z.group('sight')):>8} "
+                      f"{z.group('p50') + '/' + z.group('p99') + 'ms':>11} | {name:<15} {cores:>5.3f} {p99:>7}ms {worst:>4.0f}ms | "
+                      f"{mean:>6.2f}ms {own99:>4}ms {ownw:>4.0f}ms | {cg:>7.0f}")
+        # The servers whose zones nobody was in: what an idle zone server costs
+        for name, lines in servers.items():
+            inside = [(m, zs) for t, m, zs in lines if a - 500 <= t - 10000 and t <= b + 500]
+            if inside and all(all(int(x["players"]) == 0 for x in zs) for _, zs in inside):
+                cg = avg([c for t, n, c in stats if n == name and a <= t <= b])
+                hosting = sorted({x["name"] for _, zs in inside for x in zs})
+                print(f"  {'(idle)':<12} {0:>7} {'':>8} {'':>11} | {name:<15} {avg([float(m.group('cpu')) for m, _ in inside]):>5.3f} "
+                      f"{'':>9} {'':>6} | hosting {', '.join(hosting) if hosting else 'nothing'} | {cg:>7.0f}")
+            elif not inside:
+                cg = avg([c for t, n, c in stats if n == name and a <= t <= b])
+                print(f"  {'(idle)':<12} {0:>7} {'':>8} {'':>11} | {name:<15} {'-':>5} {'':>9} {'':>6} | no status line "
+                      f"(nothing hosted) | {cg:>7.0f}")
+
+
 def main(out):
     out = Path(out)
     stages = []
     crosses = []
+    zone_stages = []
     for line in (out / "driver.log").read_text().splitlines():
         m = STAGE.search(line)
         if m:
@@ -121,8 +198,14 @@ def main(out):
         c = CROSS.search(line)
         if c:
             crosses.append(c)
+        z = ZONES_STAGE.search(line)
+        if z:
+            zone_stages.append(z)
     if crosses:
         crossing_report(out, crosses)
+        return
+    if zone_stages:
+        zones_report(out, zone_stages)
         return
     # The server under test: the match server, or with --mmo the central server playing the world
     run = (out / "run.txt").read_text() if (out / "run.txt").exists() else ""
@@ -155,16 +238,16 @@ def main(out):
         # Status windows (10s each, ending at their line) wholly within the hold: one running past
         # its end would take in the next stage's matches starting
         inside = [s for t, s in statuses if a - 500 <= t - 10000 and t <= b + 500]
-        cores = [float(s.group(6)) for s in inside]
-        ticks = [TICKS.search(s.group(5)) for s in inside]
+        cores = [float(s.group("cpu")) for s in inside]
+        ticks = [TICKS.search(s.group("ticks")) for s in inside]
         ticks = [t for t in ticks if t]
         p99 = max((bound_ms(t.group(2)) for t in ticks), default=0)
         p999 = max((bound_ms(t.group(3)) for t in ticks), default=0)
         worst = max((float(t.group(4)) for t in ticks), default=0.0)
-        gc_ms = sum(int(s.group(9)) for s in inside)
-        gc_n = sum(int(s.group(8)) for s in inside)
-        heap = max((int(s.group(10)) for s in inside), default=0)
-        threads = max((int(s.group(12)) for s in inside), default=0)
+        gc_ms = sum(int(s.group("gcms")) for s in inside)
+        gc_n = sum(int(s.group("gcn")) for s in inside)
+        heap = max((int(s.group("heap")) for s in inside), default=0)
+        threads = max((int(s.group("threads")) for s in inside), default=0)
         cg = [(c, mem) for t, n, c, mem in stats if n == server_name and a <= t <= b]
         drv = [c for t, n, c, mem in stats if n == "gg-load-driver" and a <= t <= b]
         central = [c for t, n, c, mem in stats if n == "gg-load-central" and a <= t <= b]
