@@ -232,11 +232,13 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 
 ## The MMO's world
 
-`scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the one world the MMO is
-played in (design/mmo.md): 960 cells square, nine regions on a three by three grid of blocks 300
-cells across, wilderness between them, a border along every line between two blocks with a gatehouse
-where each road crosses it, and the sea round it all. Then it cuts the world on those lines into its
-nine zones, a map each (`worlds/realm/<zone>.json`, below). None of it is a lobby's map (not in
+`scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the MMO's world drawn whole
+(design/mmo.md): 960 cells square, nine regions on a three by three grid of blocks 300 cells across,
+wilderness between them, a border along every line between two blocks with a gatehouse where each
+road crosses it, and the sea round it all. Then it cuts the world on those lines into its nine zones,
+a map each (`worlds/realm/<zone>.json`, below), which are what is played (since 2026-11-22). The
+whole world is no longer played, but it is still made: the zones are cut from it, and a map of the
+world would be drawn from it. None of it is a lobby's map (not in
 `WorldRegistry`'s list) or symmetric, but all of it is held to the same rules as every map
 (`WorldMapsTest`). It takes Homebrew's python3 for `--preview` (Pillow), half a minute either way;
 `--out <dir>` writes the world and its zones there instead of `worlds/`.
@@ -300,9 +302,9 @@ nine zones, a map each (`worlds/realm/<zone>.json`, below). None of it is a lobb
   `toGate`: the one across the line, whose pad meets this one), and where an arrival through it
   stands (`arrive`), on the road five cells in from the border's face (`ARRIVE`), clear of the pad.
   Each zone's map ends in the middle of its borders, so past them is the edge of its map and its own
-  sky, as at the rim of a lobby's map. Not played until crossing from one to the next is built
-  (plans/mmo-scale-3-regions.md, phase 3): the world played is still `the_realm.json`, whose gates are
-  floor walked across like any other.
+  sky, as at the rim of a lobby's map. Stepping onto a pad is crossing into the gate's pair in the zone
+  across (design/mmo.md, *Crossing*). In `the_realm.json`, which carries no gates, a gatehouse is floor
+  like any other.
 - **Checked before writing**, the world and every zone: every spawn point on open ground with open
   ground a cell all round it (the Colony's pods have no more), every region with spawn points, one
   hub, and the audit's rules; for each zone, its spawn points in its region, and `map_audit`'s

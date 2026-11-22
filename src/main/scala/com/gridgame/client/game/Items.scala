@@ -51,6 +51,17 @@ trait Items { this: GameClient =>
     }
   }
 
+  /** Out of a zone of the MMO's world through a gate (ZoneChange): what lies on its ground, forgotten
+    * with it; what we carry, kept for the next zone to say again. */
+  private[game] def forgetItemsOnTheGround(): Unit = {
+    items.clear()
+    pickedUp.clear()
+  }
+
+  /** In the next zone (its join echo): what we carry is what it says we carry, under its numbers, which
+    * it sends next; ours goes, but for what a gem or a shield is still doing for us. */
+  private[game] def loseInventoryForTheNextZone(): Unit = inventory.clear()
+
   /** A death takes everything we carry, and what a gem or a shield was doing for us. */
   private[game] def loseItems(): Unit = {
     inventory.clear()
@@ -102,6 +113,8 @@ trait Items { this: GameClient =>
   }
 
   def useItem(itemTypeId: Byte): Unit = {
+    // Between two zones of the MMO's world, nothing is used (ZoneChange)
+    if (inNeitherZone) return
     val deque = inventory.get(itemTypeId)
     if (deque == null || deque.isEmpty) {
       return

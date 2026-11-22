@@ -143,6 +143,8 @@ class Player(
    */
   def damage(amount: Int): Boolean = synchronized {
     val wasAlive = health > 0
+    // A fight a gate won't let them out of for a while (Crossing.FightMs)
+    if (amount > 0) lastFoughtAt = GameClock.now()
     setHealth(health - amount)
     val killed = wasAlive && health <= 0
     // The dead hold nothing up
@@ -186,7 +188,31 @@ class Player(
     this.shieldUntil = until
   }
 
-  def hasShield: Boolean = GameClock.now() < shieldUntil
+  /** A shield (the item's), or an arrival's safety through a gate, which nothing strikes either and
+    * every client draws as one. */
+  def hasShield: Boolean = GameClock.now() < shieldUntil || isSafe
+
+  // Server side, the MMO's world: an arrival can't be hurt, nor hurt anyone, until then (Crossing.SafeMs),
+  // unless they act first, which ends it; and when they last took or dealt damage (Crossing.FightMs)
+  @volatile private var safeUntil: Long = 0
+  @volatile private var lastFoughtAt: Long = 0
+  @volatile private var crossing = false
+
+  def getSafeUntil: Long = safeUntil
+  def setSafeUntil(until: Long): Unit = { safeUntil = until }
+  /** Just arrived through a gate (or at the hub), and not yet acted: nothing strikes them. */
+  def isSafe: Boolean = GameClock.now() < safeUntil
+  /** They acted: an arrival's safety, if any is left, is over. */
+  def endSafety(): Unit = if (safeUntil != 0L) safeUntil = 0L
+
+  def getLastFoughtAt: Long = lastFoughtAt
+  def setLastFoughtAt(at: Long): Unit = { lastFoughtAt = at }
+  /** They dealt damage (or took it: [[damage]] notes that itself) now. */
+  def fought(): Unit = { lastFoughtAt = GameClock.now() }
+
+  /** Have they stepped onto a gate's pad and gone (server side, once)? True for whoever asks first. */
+  def startCrossing(): Boolean = synchronized { if (crossing) false else { crossing = true; true } }
+  def isCrossing: Boolean = crossing
 
   def getGemBoostUntil: Long = gemBoostUntil
 
@@ -211,6 +237,9 @@ class Player(
   def isFrozen: Boolean = GameClock.now() < frozenUntil
 
   def isCCImmune: Boolean = GameClock.now() < ccImmuneUntil
+
+  def getCcImmuneUntil: Long = ccImmuneUntil
+  def setCcImmuneUntil(until: Long): Unit = { ccImmuneUntil = until }
 
   /** Try to freeze this player. Returns false if already frozen, CC immune, or phased. */
   def tryFreeze(durationMs: Long): Boolean = {
@@ -317,6 +346,30 @@ class Player(
   def clearBurn(): Unit = {
     this.burnUntil = 0
     this.burnDamagePerTick = 0
+  }
+
+  /** A burn carried through a gate (server/game Carried): as it was, until `until`, a tick every
+    * `tickMs` taking `perTick`, its last at `lastTick`, and nobody's: whatever it kills is nobody's kill. */
+  def restoreBurn(until: Long, perTick: Int, tickMs: Int, lastTick: Long): Unit = {
+    this.burnUntil = until
+    this.burnDamagePerTick = perTick
+    this.burnTickMs = tickMs
+    this.lastBurnTick = lastTick
+    this.burnOwnerId = null
+  }
+
+  def getPoisonTicksLeft: Int = poisonTicksLeft
+  def getPoisonDamageLeft: Int = poisonDamageLeft
+  def getPoisonTickMs: Int = poisonTickMs
+
+  /** A poison carried through a gate: its ticks and damage left, a tick every `tickMs`, the next at
+    * `nextTickAt`, and nobody's. */
+  def restorePoison(ticksLeft: Int, damageLeft: Int, tickMs: Int, nextTickAt: Long): Unit = synchronized {
+    this.poisonTicksLeft = ticksLeft
+    this.poisonDamageLeft = damageLeft
+    this.poisonTickMs = Math.max(1, tickMs)
+    this.nextPoisonTickAt = nextTickAt
+    this.poisonOwnerId = null
   }
 
   // Poison accessors

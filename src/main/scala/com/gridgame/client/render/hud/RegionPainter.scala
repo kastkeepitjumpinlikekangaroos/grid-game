@@ -3,6 +3,7 @@ package hud
 
 import com.gridgame.client.gl.DisplayFont.Face
 import com.gridgame.client.i18n.Messages
+import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model.{Region, WorldData}
 
 /**
@@ -12,7 +13,12 @@ import com.gridgame.common.model.{Region, WorldData}
  * name lettered big where a kill is announced, in its theme's colours: gold for the hub, ember for the
  * volcano, violet for the night, sky for the sea and space, dusk for the snow, leaf for the green.
  * A region left and come back to within `QuietMs` isn't announced again: a border walked along would
- * announce it at every step.
+ * announce it at every step. Nor is a zone's region walked into from the gate we came through: the
+ * zone's name, lettered as we crossed, was its announcement.
+ *
+ * Through a gate into the next zone (client.zoneChange: the renderer darkens the frame as we go, and
+ * lightens it as the next zone places us), the zone's name is lettered over the middle of the screen as
+ * a region's is announced, in its colours, from the moment we go until a moment after we are there.
  */
 private[render] final class RegionPainter(ctx: RenderContext) {
   import ctx._
@@ -38,8 +44,13 @@ private[render] final class RegionPainter(ctx: RenderContext) {
   private val titles = new java.util.IdentityHashMap[Region, String]()
   private val pinX = new Array[Float](3)
   private val pinY = new Array[Float](3)
+  // Each zone's name in capitals, and its colours, made once
+  private val zoneTitles: Map[String, String] =
+    WorldRegistry.MmoZones.map(z => z -> WorldRegistry.mmoZoneTitle(z).toUpperCase(java.util.Locale.ROOT)).toMap
+  private var zoneTitlesWarm = false
 
   def draw(screenW: Int, screenH: Int): Unit = {
+    drawZoneTitle(screenW, screenH)
     if (sWilds == null) sWilds = Messages.t("THE WILDS")
     val w = client.getWorld
     if (w ne world) {
@@ -53,6 +64,9 @@ private[render] final class RegionPainter(ctx: RenderContext) {
       }
       shown = null; label = sWilds; face = Face.Leaf
       announced = null; announcedAt = 0L
+      // Come through a gate: the zone's name, just lettered over the frame, is its region's announcement
+      // (a zone has its region and no other), so walking into it from the gate doesn't say it again
+      if (client.zoneChange != null && w.regions.nonEmpty) { announced = w.regions.head; announcedAt = frameTimeMs }
     }
     // Nowhere yet until the server has put us somewhere: where we are drawn until then is a stand-in
     if (!client.isPlaced) return
@@ -68,6 +82,36 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     }
     drawPill(screenW)
     drawTitle(screenW, screenH)
+  }
+
+  /** The zone a gate leads into, lettered over the middle of the frame as it fades through it. */
+  private def drawZoneTitle(screenW: Int, screenH: Int): Unit = {
+    val zc = client.zoneChange
+    if (zc == null) return
+    val a = zc.titleAlpha(client.frameNanos)
+    if (a <= 0f) return
+    if (!zoneTitlesWarm) { zoneTitles.values.foreach(t => display.prewarm(t)); zoneTitlesWarm = true }
+    val title = zoneTitles.getOrElse(zc.zone, "")
+    val face = zoneFace(zc.zone)
+    // A third of the way down: clear of the player in the middle as the light comes back, and of the HUD
+    val cy = Math.round(screenH * 0.27f).toFloat
+    beginShapes()
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(screenW / 2f, cy, 360f, 80f, face.midR, face.midG, face.midB, 0.20f * a, 0f, 40)
+    shapeBatch.setAdditiveBlend(false)
+    beginSprites()
+    display.drawCentred(spriteBatch, title, screenW / 2f, cy, face, a, 1.05f)
+  }
+
+  /** A zone's colours, as its region's are lettered (faceOf, by its theme). */
+  private def zoneFace(zone: String): Face = zone match {
+    case "citadel" => Face.Gold
+    case "cinderlands" => Face.Ember
+    case "necropolis" => Face.Violet
+    case "archipelago" | "colony" => Face.Sky
+    case "tundra" => Face.Dusk
+    case "dunes" => Face.Gold
+    case _ => Face.Leaf
   }
 
   /** A region's colours, by its theme (its background), the hub's gold. */

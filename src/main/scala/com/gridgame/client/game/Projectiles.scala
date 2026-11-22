@@ -150,6 +150,8 @@ trait Projectiles { this: GameClient =>
             reduceAbilityCooldownOnHit(packet.getProjectileType)
           }
 
+          // Struck, or striking: a fight a gate won't let us out of for a while (ZoneChange)
+          if (targetId.equals(localPlayerId) || packet.getPlayerId.equals(localPlayerId)) fought()
           if (targetId.equals(localPlayerId)) AudioManager.playHitTaken()
           else if (packet.getPlayerId.equals(localPlayerId)) AudioManager.playHitDealt()
           else AudioManager.playHitOther(

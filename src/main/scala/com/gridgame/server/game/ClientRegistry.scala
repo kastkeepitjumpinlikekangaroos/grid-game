@@ -50,6 +50,13 @@ class ClientRegistry {
     players.get(playerId)
   }
 
+  /** `playerId` dealt damage now, if they are here: a gate won't let them out of that fight for a
+    * while (Crossing.FightMs). Whoever took it is noted by Player.damage. */
+  def dealtDamage(playerId: UUID): Unit = if (playerId != null) {
+    val p = players.get(playerId)
+    if (p != null) p.fought()
+  }
+
   /** The character the player is playing, or was when they left; None for someone never here. */
   def characterOf(playerId: UUID): Option[Byte] = {
     val player = players.get(playerId)

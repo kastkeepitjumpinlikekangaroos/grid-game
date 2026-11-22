@@ -1,10 +1,10 @@
 package com.gridgame.server.cluster
 
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Player, Position}
+import com.gridgame.common.model.{CharacterId, ItemType, Player, Position}
 import com.gridgame.common.protocol.{LobbyFailure, MatchAssignPacket, MatchAssignPart, Packet}
 import com.gridgame.server.ServerTestKit
-import com.gridgame.server.game.MatchOutcome
+import com.gridgame.server.game.{Carried, MatchOutcome}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
 import com.gridgame.server.net.{Outbox, RateLimiter, ReplayGuard, Sessions, TlsProvider}
 import com.google.gson.JsonObject
@@ -23,6 +23,7 @@ import java.nio.file.Files
 import java.util.{Base64, UUID}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, LinkedBlockingQueue, TimeUnit}
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 /**
  * The central server's side of the MMO's zones (`ZoneDirector`, design/mmo.md, *Going in, and
@@ -60,10 +61,10 @@ class ZoneDirectorTest {
   }
 
   /** The control port and the zones' director on it, as GameServer puts them together. */
-  private def startDirector(waitMs: Long = 30000L, lingerMs: Long = 0L): Int = {
+  private def startDirector(waitMs: Long = 30000L, lingerMs: Long = 0L, seats: String => Int = ZoneDirector.seatsOf): Int = {
     val dir = Files.createTempDirectory("zone-director-test")
     director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
-    zones = new ZoneDirector(() => director.registeredServers, host, waitMs, lingerMs)
+    zones = new ZoneDirector(() => director.registeredServers, host, waitMs, lingerMs, seats)
     director.zones = zones
     director.bind()
     director.boundPort
@@ -76,9 +77,11 @@ class ZoneDirectorTest {
     val channels = new ConcurrentHashMap[UUID, ServerTestKit.PeerChannel]()
     val failed = new LinkedBlockingQueue[(UUID, Byte)]()
     val left = new LinkedBlockingQueue[UUID]()
+    val allClosed = new java.util.concurrent.atomic.AtomicInteger()
     def getConnectedPlayer(playerId: UUID): Player = players.get(playerId)
     def entryFailed(playerId: UUID, reason: Byte): Unit = failed.add((playerId, reason))
     def leftTheWorld(playerId: UUID): Unit = left.add(playerId)
+    override def zonesAllClosed(): Unit = allClosed.incrementAndGet()
     // The matches' side: none here
     def lobbyOfMatch(lobbyId: Short, matchId: UUID): Lobby = null
     def matchFailed(lobby: Lobby, why: String): Unit = ()
@@ -155,23 +158,34 @@ class ZoneDirectorTest {
       link.send(m)
     }
 
-    /** The next message of `kind` it was sent (the others before it are passed over). */
+    // What it was sent and the test hasn't taken yet, in order: taking one kind leaves the others
+    private val unread = mutable.Buffer[JsonObject]()
+
+    private def take(kind: String): Option[JsonObject] = {
+      val i = unread.indexWhere(m => ControlLink.kindOf(m) == kind)
+      if (i < 0) None else Some(unread.remove(i))
+    }
+
+    /** The first message of `kind` it was sent that the test hasn't taken (those of other kinds stay). */
     def next(kind: String, ms: Long = 5000): JsonObject = {
       val end = System.currentTimeMillis() + ms
       while (System.currentTimeMillis() < end) {
+        val got = take(kind)
+        if (got.isDefined) return got.get
         val m = heard.poll(20, TimeUnit.MILLISECONDS)
-        if (m != null && ControlLink.kindOf(m) == kind) return m
+        if (m != null) unread += m
       }
-      throw new AssertionError(s"no '$kind' came")
+      take(kind).getOrElse(throw new AssertionError(s"no '$kind' came"))
     }
 
-    /** Nothing of `kind` comes within `ms`. */
+    /** Nothing of `kind` comes within `ms` (nor is waiting untaken). */
     def nothing(kind: String, ms: Long = 300): Unit = {
       val end = System.currentTimeMillis() + ms
       while (System.currentTimeMillis() < end) {
         val m = heard.poll(20, TimeUnit.MILLISECONDS)
-        if (m != null && ControlLink.kindOf(m) == kind) throw new AssertionError(s"an unexpected '$kind': $m")
+        if (m != null) unread += m
       }
+      take(kind).foreach(m => throw new AssertionError(s"an unexpected '$kind': $m"))
     }
 
     def say(kind: String, zone: UUID, playerId: UUID = null, arrival: Long = -1L): Unit =
@@ -179,7 +193,25 @@ class ZoneDirectorTest {
 
     /** "open" came: the zone it was asked to open. */
     def open(): ZoneSpec = ZoneSpec.fromJson(next("open"))
-    def expect(): ZoneArrival = ZoneSpec.arrivalFromJson(next("expect"))
+
+    /** Has a message of `kind` come (waiting a moment for one), untaken? */
+    def has(kind: String, ms: Long = 2000): Boolean = {
+      val end = System.currentTimeMillis() + ms
+      while (System.currentTimeMillis() < end && !unread.exists(m => ControlLink.kindOf(m) == kind)) {
+        val m = heard.poll(20, TimeUnit.MILLISECONDS)
+        if (m != null) unread += m
+      }
+      unread.exists(m => ControlLink.kindOf(m) == kind)
+    }
+
+    /** The arrival the newest "expect" for `pid` named (taken or not). */
+    def unreadArrivalOf(pid: UUID): Long = expectedArrivals.getOrElse(pid, -1L)
+    val expectedArrivals = mutable.Map[UUID, Long]()
+    def expect(): ZoneArrival = {
+      val e = ZoneSpec.arrivalFromJson(next("expect"))
+      expectedArrivals(e.playerId) = e.arrival
+      e
+    }
   }
 
   private def registered(controlPort: Int, zoneRoom: Int, capacity: Int = 0, withZones: Boolean = true): Scripted = {
@@ -203,16 +235,18 @@ class ZoneDirectorTest {
     }
   }
 
-  @Test def everyZoneOfTheWorldAsCutHasSeatsOfItsOwnAndTheWholeRealmTheWorlds(): Unit = {
+  @Test def everyZoneOfTheWorldHasSeatsOfItsOwnAndTheWorldTheirSum(): Unit = {
     // What a zone server was measured to hold of each (design/mmo.md, *A zone's seats*), read as a zone
-    // is opened; the whole Realm, the one world played until crossing lands, seats the world's lobby's
+    // is opened; the world's lobby seats them all
     assertEquals(WorldRegistry.MmoZones.toSet, ZoneDirector.Seats.keySet)
     for (z <- WorldRegistry.MmoZones) {
-      assertEquals(z, ZoneDirector.Seats(z), ZoneDirector.seatsOf(z, 1000))
-      assertTrue(s"$z seats a crowd's worth and less than a zone server held of it", ZoneDirector.seatsOf(z, 1000) >= 300 &&
-        ZoneDirector.seatsOf(z, 1000) < 1000)
+      assertEquals(z, ZoneDirector.Seats(z), ZoneDirector.seatsOf(z))
+      assertTrue(s"$z seats a crowd's worth and less than a zone server held of it", ZoneDirector.seatsOf(z) >= 300 &&
+        ZoneDirector.seatsOf(z) < 1000)
     }
-    assertEquals(777, ZoneDirector.seatsOf(ZoneDirector.HubZone, 777))
+    assertEquals("the hub is the Citadel's zone", WorldRegistry.MmoHubZone, ZoneDirector.HubZone)
+    startDirector()
+    assertEquals(WorldRegistry.MmoZones.map(ZoneDirector.seatsOf).sum, zones.worldSeats)
   }
 
   @Test def theWorldsZoneOpensOnTheServerWithTheMostRoomForZonesAndNeverOneWithout(): Unit = {
@@ -223,10 +257,10 @@ class ZoneDirectorTest {
     val two = registered(port, zoneRoom = 2)
     val ann = enter("ann")
     val spec = two.open()
-    assertEquals("the hub's zone: the whole Realm", ZoneDirector.HubZone, spec.name)
-    assertEquals(WorldRegistry.MmoWorld, spec.map)
+    assertEquals("the hub's zone: the Citadel's", ZoneDirector.HubZone, spec.name)
+    assertEquals(WorldRegistry.mmoZoneFile(ZoneDirector.HubZone), spec.map)
     assertEquals("its players told the world's lobby", world.id, spec.lobbyId)
-    assertEquals(1000, spec.seats)
+    assertEquals(ZoneDirector.seatsOf(ZoneDirector.HubZone), spec.seats)
     Seq(matchesOnly, old, one).foreach(_.nothing("open", 200))
     assertEquals(1, zones.zonesOpen)
     assertEquals(Some(spec.zone), zones.zoneOf(ann))
@@ -431,5 +465,243 @@ class ZoneDirectorTest {
     assertEquals(ann, e.playerId)
     s.say("expecting", spec.zone, ann, e.arrival)
     assertArrayEquals(e.ticket, assigned(ann)._1.ticket)
+  }
+
+  // ── Crossing (design/mmo.md, *Crossing*) ───────────────────────────────────
+
+  /** `name` (a new player) gone in and arrived at the hub on `s`: their id, the hub's spec, their arrival. */
+  private def inTheHub(s: Scripted, name: String, open: Boolean = true): (UUID, ZoneSpec, ZoneArrival) = {
+    val id = enter(name)
+    val spec = if (open) { val sp = s.open(); s.say("opened", sp.zone); sp } else null
+    val e = s.expect()
+    val zone = if (spec != null) spec else ZoneSpec(e.zone, ZoneDirector.HubZone, "", 0, 0)
+    s.say("expecting", zone.zone, id, e.arrival)
+    assigned(id)
+    s.say("arrived", zone.zone, id, e.arrival)
+    (id, zone, e)
+  }
+
+  private val carried = Carried(character = CharacterId.Wizard.id, health = 77, kills = 2, deaths = 1,
+    items = Seq(ItemType.Gem.id, ItemType.Heart.id), slowedMs = 1200L, slowMultiplier = 0.5f, foughtAgoMs = 3500L)
+
+  /** `s` says `id` (by arrival `e`) went through the hub's north gate, into the Wildwood by its south. */
+  private def crossNorth(s: Scripted, zone: UUID, id: UUID, arrival: Long, what: Carried = carried): Unit = {
+    val m = ZoneSpec.about("crossing", zone, id, arrival)
+    m.addProperty("gate", "north")
+    m.addProperty("to", "wildwood")
+    m.addProperty("toGate", "south")
+    m.add("carried", ZoneSpec.carriedJson(what))
+    s.link.send(m)
+  }
+
+  @Test def aCrossingIsExpectedAcrossTheGateCarryingWhatTheyCarriedAndSentThereOnlyOnceExpected(): Unit = {
+    val port = startDirector()
+    val s = registered(port, zoneRoom = 2)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    crossNorth(s, hub.zone, ann, first.arrival)
+    // The zone across opened (on the server with room), and she is expected there by its south gate
+    val wild = s.open()
+    assertEquals("wildwood", wild.name)
+    assertEquals(WorldRegistry.mmoZoneFile("wildwood"), wild.map)
+    assertEquals(ZoneDirector.seatsOf("wildwood"), wild.seats)
+    s.say("opened", wild.zone)
+    val e = s.expect()
+    assertEquals(ann, e.playerId)
+    assertEquals(wild.zone, e.zone)
+    assertEquals("by the gate across", "south", e.at)
+    assertTrue("a new arrival", e.arrival > first.arrival)
+    assertFalse("a new ticket", java.util.Arrays.equals(first.ticket, e.ticket))
+    assertEquals("carrying what she carried", carried, ZoneSpec.carriedFrom(e.carried))
+    assertEquals(CharacterId.Wizard.id, e.characterId)
+    assertEquals(Some("wildwood"), zones.zoneNameOf(ann))
+    // The hub she left: empty, it closes (no linger in this test); nothing sent to it about her
+    assertEquals(hub.zone, ZoneSpec.zoneOf(s.next("close")))
+    Thread.sleep(150)
+    assertTrue("nowhere to go until the zone across expects her", sent(ann).isEmpty)
+    s.say("expecting", wild.zone, ann, e.arrival)
+    val (address, _) = assigned(ann)
+    assertArrayEquals("its ticket", e.ticket, address.ticket)
+    s.say("arrived", wild.zone, ann, e.arrival)
+    assertTrue("never out of the world", host.left.isEmpty && host.failed.isEmpty)
+    // A word about the arrival before, from the hub's server, changes nothing
+    s.say("left", hub.zone, ann, first.arrival)
+    Thread.sleep(100)
+    assertTrue(host.left.isEmpty)
+    assertEquals(Some(wild.zone), zones.zoneOf(ann))
+  }
+
+  @Test def twoCrossingIntoAZoneAsItOpensShareIt(): Unit = {
+    val port = startDirector()
+    val s = registered(port, zoneRoom = 2)
+    val (ann, hub, a1) = inTheHub(s, "ann")
+    val (bob, _, b1) = inTheHub(s, "bob", open = false)
+    crossNorth(s, hub.zone, ann, a1.arrival)
+    crossNorth(s, hub.zone, bob, b1.arrival)
+    val wild = s.open()
+    s.nothing("open", 300)
+    s.say("opened", wild.zone)
+    val both = Set(s.expect(), s.expect())
+    assertEquals(Set(ann, bob), both.map(_.playerId))
+    assertTrue("both in the one zone", both.forall(_.zone == wild.zone))
+  }
+
+  @Test def aCrossingIntoAZoneNoServerHasRoomForGoesToTheHubCarryingWhatTheyHadAndIsToldSo(): Unit = {
+    val port = startDirector()
+    // Room for one zone: the hub's
+    val s = registered(port, zoneRoom = 1)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    val (bob, _, _) = inTheHub(s, "bob", open = false)
+    crossNorth(s, hub.zone, ann, first.arrival)
+    s.nothing("open", 300)
+    // Told by the central server, on her session, that she goes on to the hub instead...
+    val told = mutable.Buffer[Packet]()
+    waitUntil("told she goes to the hub") { told ++= sent(ann); told.nonEmpty }
+    val word = told.collectFirst { case g: com.gridgame.common.protocol.GameEventPacket => g }.get
+    assertEquals(com.gridgame.common.protocol.GameEvent.CROSSING, word.getEventType)
+    assertEquals(com.gridgame.common.protocol.CrossingWord.TO_THE_HUB, word.getRank)
+    assertEquals(WorldRegistry.MmoZones.indexOf(ZoneDirector.HubZone), word.getTeamId.toInt)
+    // ...where she is expected at its spawn points, carrying what she had
+    val e = s.expect()
+    assertEquals(ann, e.playerId)
+    assertEquals(hub.zone, e.zone)
+    assertEquals(ZoneSpec.AtHub, e.at)
+    assertEquals(carried, ZoneSpec.carriedFrom(e.carried))
+    assertEquals(Some(ZoneDirector.HubZone), zones.zoneNameOf(ann))
+    assertTrue(host.failed.isEmpty && host.left.isEmpty)
+    assertTrue(zones.isInTheWorld(bob))
+  }
+
+  @Test def aCrossingAsTheZoneAcrossLosesItsServerGoesToItElsewhereOrToTheHubCarryingWhatTheyHad(): Unit = {
+    val port = startDirector()
+    val a = registered(port, zoneRoom = 1)
+    val (ann, hub, first) = inTheHub(a, "ann")
+    val (bob, _, _) = inTheHub(a, "bob", open = false)
+    // The zone across opens on the other server, which goes away before it expects her
+    val b = registered(port, zoneRoom = 1)
+    crossNorth(a, hub.zone, ann, first.arrival)
+    val wild = b.open()
+    assertEquals("wildwood", wild.name)
+    b.link.close()
+    // No server has room for it now (the hub, with Bob in it, takes the other's one): on to the hub,
+    // carrying what she had
+    val e = a.expect()
+    assertEquals(ann, e.playerId)
+    assertEquals(hub.zone, e.zone)
+    assertEquals(ZoneSpec.AtHub, e.at)
+    assertEquals(carried, ZoneSpec.carriedFrom(e.carried))
+    assertTrue("never out of the world", host.failed.isEmpty && host.left.isEmpty)
+
+    // Bob the same way, with a server of room for the zone across registered: it opens there, and he
+    // is expected at its gate
+    val c = registered(port, zoneRoom = 1)
+    crossNorth(a, hub.zone, bob, a.unreadArrivalOf(bob))
+    val wild2 = c.open()
+    assertEquals("wildwood", wild2.name)
+    c.say("opened", wild2.zone)
+    val e2 = c.expect()
+    assertEquals(bob, e2.playerId)
+    assertEquals("south", e2.at)
+    assertEquals(carried, ZoneSpec.carriedFrom(e2.carried))
+  }
+
+  @Test def aKillByAShotLeftBehindIsTheirsWhereverTheyAreNow(): Unit = {
+    val port = startDirector()
+    val s = registered(port, zoneRoom = 2)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    val (bob, _, _) = inTheHub(s, "bob", open = false)
+    val victim = UUID.randomUUID()
+    def credit(): Unit = {
+      val m = ZoneSpec.about("credit", hub.zone, ann)
+      m.addProperty("victim", victim.toString)
+      m.addProperty("character", CharacterId.Vampire.id)
+      s.link.send(m)
+    }
+    crossNorth(s, hub.zone, ann, first.arrival)
+    val wild = s.open()
+    // A kill while the zone across is still opening: in what she carries there
+    credit()
+    Thread.sleep(150)
+    s.say("opened", wild.zone)
+    val e = s.expect()
+    assertEquals("one more kill carried", carried.kills + 1, ZoneSpec.carriedFrom(e.carried).kills)
+    s.say("expecting", wild.zone, ann, e.arrival)
+    assigned(ann)
+    s.say("arrived", wild.zone, ann, e.arrival)
+    // Another, once she is there: on to her zone's server, by her arrival there
+    credit()
+    val c = s.next("credit")
+    assertEquals(wild.zone, ZoneSpec.zoneOf(c))
+    assertEquals(ann, ZoneSpec.playerOf(c))
+    assertEquals(e.arrival, ZoneSpec.arrivalOf(c))
+    assertEquals(victim.toString, c.get("victim").getAsString)
+    assertEquals(CharacterId.Vampire.id, c.get("character").getAsByte)
+    // A kill by someone no longer in the world: nobody's
+    zones.leave(ann)
+    credit()
+    s.nothing("credit", 300)
+    assertTrue(zones.isInTheWorld(bob))
+  }
+
+  @Test def aFullHubRefusesGoingInButNotSomeoneInTheWorldAlready(): Unit = {
+    val port = startDirector(seats = _ => 1)
+    val s = registered(port, zoneRoom = 2)
+    assertEquals(0, zones.refusal(UUID.randomUUID()))
+    val (ann, _, _) = inTheHub(s, "ann")
+    assertEquals("the hub at its seats", LobbyFailure.HUB_FULL, zones.refusal(UUID.randomUUID()))
+    assertEquals("going in again, she had a seat", 0, zones.refusal(ann))
+  }
+
+  @Test def everyZoneServerIsToldWhichWaysAreShutAsThatChanges(): Unit = {
+    val port = startDirector(seats = _ => 1)
+    val s = registered(port, zoneRoom = 1)
+    def ways(): Map[String, Byte] = {
+      val m = s.next("ways")
+      m.getAsJsonObject("shut").entrySet().asScala.map(e => e.getKey -> e.getValue.getAsByte).toMap
+    }
+    // Registered: nothing shut yet, a zone of any name could be opened there
+    assertEquals(Map.empty, ways())
+    val (ann, _, _) = inTheHub(s, "ann")
+    // The hub at its seat, and every other zone with no server to open it on
+    val shut = ways()
+    assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, shut(ZoneDirector.HubZone))
+    for (z <- WorldRegistry.MmoZones if z != ZoneDirector.HubZone)
+      assertEquals(z, com.gridgame.common.protocol.CrossingWord.NO_ROOM, shut(z))
+    // A server with room registers: only the full hub is shut, and both servers are told
+    val more = registered(port, zoneRoom = 1)
+    assertEquals(Map(ZoneDirector.HubZone -> com.gridgame.common.protocol.CrossingWord.FULL), ways())
+    val toMore = more.next("ways")
+    assertEquals(1, toMore.getAsJsonObject("shut").size())
+    // She leaves: nothing shut
+    zones.leave(ann)
+    assertEquals(Map.empty, ways())
+  }
+
+  @Test def anEmptyZoneLingersAndTheLastToCloseLetsTheWorldsLobbyGo(): Unit = {
+    val port = startDirector(lingerMs = 500L)
+    val s = registered(port, zoneRoom = 2)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    crossNorth(s, hub.zone, ann, first.arrival)
+    val wild = s.open()
+    s.say("opened", wild.zone)
+    val e = s.expect()
+    // The hub, left, lingers; she comes back through the gate within it, into it as it was
+    s.nothing("close", 300)
+    val m = ZoneSpec.about("crossing", wild.zone, ann, e.arrival)
+    m.addProperty("gate", "south"); m.addProperty("to", ZoneDirector.HubZone); m.addProperty("toGate", "north")
+    m.add("carried", ZoneSpec.carriedJson(carried))
+    s.say("expecting", wild.zone, ann, e.arrival)
+    assigned(ann)
+    s.say("arrived", wild.zone, ann, e.arrival)
+    s.link.send(m)
+    val back = s.expect()
+    assertEquals("the hub, still open", hub.zone, back.zone)
+    assertEquals("north", back.at)
+    s.nothing("open", 200)
+    assertEquals(0, host.allClosed.get())
+    // Out of the world: both close, a linger on, and the world's lobby may go
+    zones.leave(ann)
+    val closed = Set(ZoneSpec.zoneOf(s.next("close", 3000)), ZoneSpec.zoneOf(s.next("close", 3000)))
+    assertEquals(Set(hub.zone, wild.zone), closed)
+    waitUntil("the world's lobby let go")(host.allClosed.get() == 1)
   }
 }

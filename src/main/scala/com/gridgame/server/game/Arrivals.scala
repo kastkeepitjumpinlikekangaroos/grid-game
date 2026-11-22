@@ -1,5 +1,6 @@
 package com.gridgame.server.game
 
+import com.gridgame.common.GameClock
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 import io.netty.channel.Channel
@@ -9,37 +10,54 @@ import java.util.UUID
 /**
  * A world that doesn't end, the MMO's (design/mmo.md): a match in play from its first player's
  * arrival until its last has left, that players arrive in while it runs. An arrival is put in the
- * hub, as the character they picked, sent the world as it stands as a rejoiner is sent a match
- * (JoinRequests.admit), and everyone else told they are there. A death brings a player back in the
+ * hub, as the character they picked, or, through a gate from another zone, at its arrival point with
+ * everything they carried (design/mmo.md, *Crossing*), sent the world as it stands as a rejoiner is sent
+ * a match (JoinRequests.admit), and everyone else told they are there; safe for Crossing.SafeMs or until
+ * they act. A death brings a player back in the
  * region they fell in, or in the wilderness the region nearest where they fell (worldSpawn).
  */
 trait Arrivals { this: GameInstance =>
   /**
    * `connected`, the server's player for a session (its name, colour and connections), arrives as
-   * character `charId`. Returns them as the match has them.
+   * character `charId`: at the hub, a life afresh; or, crossing into a zone of the MMO's world through
+   * a gate (design/mmo.md, *Crossing*), standing `at` its arrival point with what they `carried` (their
+   * character, health and effects, items, attack clocks and tally: Carried). Either way safe a moment
+   * (Crossing.SafeMs): nothing strikes them until it is over or they act. Returns them as the match has them.
    */
-  def arrive(connected: Player, charId: Byte): Player = {
+  def arrive(connected: Player, charId: Byte, at: Position = null, carried: Carried = null): Player = {
     val id = connected.getId
-    val charDef = CharacterDef.get(charId)
+    val character = if (carried != null) carried.character else charId
+    val charDef = CharacterDef.get(character)
+    val now = GameClock.now()
+    // What they carry is theirs before anyone can see them: their items, and their attacks' clocks
+    if (carried != null) {
+      itemManager.clearInventory(id)
+      carried.items.foreach(t => itemManager.carriedIn(id, ItemType.fromId(t)))
+      handler.validator.carryIn(id, carried.clocks, now)
+    }
     val player = spawnLock.synchronized {
-      val spot = worldSpawn(null, id)
+      val spot = if (at != null) at else worldSpawn(null, id)
       val p = new Player(id, connected.getName, spot, connected.getColorRGB, charDef.maxHealth, charDef.maxHealth)
-      p.setCharacterId(charId)
+      p.setCharacterId(character)
       p.setTcpChannel(connected.getTcpChannel)
       if (connected.getUdpAddress != null) p.setUdpAddress(connected.getUdpAddress)
+      if (carried != null) Carried.restore(carried, p, now)
+      p.setSafeUntil(now + Crossing.SafeMs)
       registry.add(p)
-      killTracker.registerPlayer(id)
+      // Their own tally, whatever this world kept of them from a visit before: what they carried, or none
+      if (carried != null) killTracker.set(id, carried.kills, carried.deaths) else killTracker.set(id, 0, 0)
       p
     }
-    val at = player.getPosition
-    journal.note(player, s"arrived in the world as ${MatchJournal.characterName(charId)}, at (${at.getX},${at.getY})")
+    val spot = player.getPosition
+    journal.note(player, s"arrived in the world as ${MatchJournal.characterName(character)}, at (${spot.getX},${spot.getY})" +
+      (if (carried != null) s", carrying $carried" else ""))
     // The world as it stands, as a player coming back to a match is sent it: which match, the map,
     // their own join (where they were put), everyone else, the items, traps and tiles
     val channel = connected.getTcpChannel.asInstanceOf[Channel]
     if (channel != null) handler.admit(player, channel)
     // and everyone else told where they are, as a match's start tells everyone
-    broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, at, player.getColorRGB, player.getName,
-      player.getHealth, charId, player.getTeamId), id)
+    broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
+      player.getHealth, character, player.getTeamId), id)
     player
   }
 

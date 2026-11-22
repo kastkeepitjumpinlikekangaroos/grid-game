@@ -47,6 +47,9 @@ trait Traps { this: GameClient =>
         }
 
       case TrapAction.TRIGGER =>
+        // Ours, going off: a fight a gate won't let us out of for a while (ZoneChange); one going off
+        // under us shows in our health
+        if (packet.getPlayerId.equals(localPlayerId)) fought()
         val sprung = traps.remove(trapId)
         val trapType = if (sprung != null) sprung.trapType else packet.getTrapType
         val tDef = TrapDef.get(trapType)

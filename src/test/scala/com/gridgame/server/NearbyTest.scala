@@ -24,9 +24,11 @@ class NearbyTest {
   /** A world told by range on a clock of the test's own, which a step moves on by a step's time.
     * Nobody is said again unless the test asks (`sayAgain`): each test says what it is sent for. */
   private def ranged[T](body: RangedMatch => T): T = Sim() { clock => body(new RangedMatch(clock)) }
+  private def ranged[T](on: WorldData)(body: RangedMatch => T): T = Sim() { clock => body(new RangedMatch(clock, on)) }
 
   /** A match told by range, with what `GameServer` does with a step it took: the rest are told. */
-  private class RangedMatch(val clock: com.gridgame.common.GameClock.Manual) extends TestMatch(world, byRange = true) {
+  private class RangedMatch(val clock: com.gridgame.common.GameClock.Manual, on: WorldData = world)
+      extends TestMatch(on, byRange = true) {
     def near: Nearby = instance.nearby
     near.sayAgainEvery = Long.MaxValue
 
@@ -680,11 +682,30 @@ class NearbyTest {
     }
   }
 
+  /** The fuzz's world: open ground, and in the middle of it a zone's gate (design/mmo.md, *Crossing*),
+    * a step onto whose pad from off it takes the player out of this world, and through which some arrive. */
+  private val gate = Gate("north", "wildwood", "south", padX = 295, padY = 295, padWidth = 10, padHeight = 10,
+    arriveX = 312, arriveY = 300)
+  private def gatedWorld: WorldData = {
+    val base = WorldData.createEmpty(600, 600)
+    new WorldData("A zone", 600, 600, base.tiles, base.spawnPoints, "sky", Nil, Seq(gate))
+  }
+
   @Test def afterEveryTickEveryoneKnowsExactlyWhoAndWhatIsInTheirSight(): Unit = {
+    var crossings = 0
+    var crossedIn = 0
     for (seed <- 1L to 6L) {
       val rng = new scala.util.Random(seed)
-      ranged { m =>
+      ranged(gatedWorld) { m =>
       m.near.sayAgainEvery = Nearby.SayAgainMs
+      // Crossing out is leaving this world as a leaver does (the zone's rules note who, as its server
+      // would); crossing in is an arrival at the gate, carrying what they had
+      val crossedOut = mutable.Buffer[UUID]()
+      m.instance.zone = new com.gridgame.server.game.ZoneRules {
+        def shut(zone: String): Byte = 0
+        def crossed(player: Player, g: Gate, carried: com.gridgame.server.game.Carried): Unit = crossedOut.synchronized(crossedOut += player.getId)
+        def killedFromAfar(killerId: UUID, victimId: UUID, victimCharacter: Byte): Unit = ()
+      }
       val everyone = mutable.Buffer[Player]()
       // Two clients a player: one reads TCP before the tick's datagram, the other after
       val tcpFirst = mutable.Map[UUID, ModelClient]()
@@ -692,8 +713,16 @@ class NearbyTest {
       var nextItem = 20000
       def somewhere(): (Int, Int) = (200 + rng.nextInt(200), 200 + rng.nextInt(200))
       def arrive(): Unit = {
-        val (x, y) = somewhere()
-        val p = m.join(CharacterId.Gladiator, x, y)
+        val p =
+          if (rng.nextInt(3) == 0) {
+            // Through the gate, standing where its arrivals do, carrying what they had
+            crossedIn += 1
+            m.arrive(CharacterId.Gladiator, new Position(gate.arriveX, gate.arriveY),
+              com.gridgame.server.game.Carried(CharacterId.Gladiator.id, health = 40 + rng.nextInt(40), kills = rng.nextInt(5)))
+          } else {
+            val (x, y) = somewhere()
+            m.join(CharacterId.Gladiator, x, y)
+          }
         everyone += p
         tcpFirst(p.getId) = new ModelClient(p.getId)
         udpFirst(p.getId) = new ModelClient(p.getId)
@@ -705,6 +734,8 @@ class NearbyTest {
         log += s"TICK $step"
         // Between two ticks: steps, the odd jump across the world, arrivals and leavers, things
         // put down and picked up
+        // (Never so few, crossers gone, that there is nobody to move)
+        if (everyone.size < 4) arrive()
         for (_ <- 0 until 1 + rng.nextInt(6)) rng.nextInt(100) match {
           case r if r < 70 =>
             val p = everyone(rng.nextInt(everyone.size))
@@ -713,7 +744,22 @@ class NearbyTest {
             val dx = if (rng.nextInt(4) == 0) rng.nextInt(3) - 1 else Integer.signum(p.getId.hashCode % 3)
             val dy = if (rng.nextInt(4) == 0) rng.nextInt(3) - 1 else Integer.signum((p.getId.hashCode >> 4) % 3)
             val (tx, ty) = (Math.max(1, Math.min(598, x + dx)), Math.max(1, Math.min(598, y + dy)))
-            if (m.instance.world.isWalkable(tx, ty)) { val ok = m.step(p, tx, ty); log += s"step ${p.getId.toString.take(4)} ($x,$y)->($tx,$ty) $ok" }
+            if (m.instance.world.isWalkable(tx, ty)) {
+              val ok = m.step(p, tx, ty)
+              log += s"step ${p.getId.toString.take(4)} ($x,$y)->($tx,$ty) $ok"
+              // Onto the gate's pad from off it: through, out of this world, the cut said to them alone
+              if (!m.instance.registry.contains(p.getId)) {
+                assertTrue(s"seed $seed: ${p.getId} gone only through the gate", gate.onPad(tx, ty) && !gate.onPad(x, y))
+                assertTrue(crossedOut.synchronized(crossedOut.contains(p.getId)))
+                val cut = m.tcpSent(p).collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e.getRank }
+                assertEquals(s"seed $seed: the cut, once", Seq(CrossingWord.GOING), cut)
+                everyone -= p
+                tcpFirst.remove(p.getId)
+                udpFirst.remove(p.getId)
+                crossings += 1
+                log += s"crossed ${p.getId.toString.take(4)}"
+              }
+            }
           case r if r < 76 =>
             val p = everyone(rng.nextInt(everyone.size))
             val (x, y) = somewhere()
@@ -779,6 +825,7 @@ class NearbyTest {
       }
       }
     }
+    assertTrue(s"crossings out ($crossings) and in ($crossedIn) among the moves", crossings >= 6 && crossedIn >= 6)
   }
 
   @Test def itCostsWhatIsNearNotTheWorld(): Unit = ranged { m =>

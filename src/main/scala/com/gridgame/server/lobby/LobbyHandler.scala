@@ -221,7 +221,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     if (lobby.isMmo) {
       val zones = launcher.zones
       if (zones != null) zones.leave(playerId)
-      worldLock.synchronized(if (lobby.players.isEmpty) lobbyManager.removeLobby(lobby.id))
+      worldLock.synchronized(closeTheWorldIfEmpty(lobby))
       return
     }
 
@@ -496,6 +496,19 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     // before is over (outOfTheWorld) comes wholly before or wholly after: it never takes out of the
     // lobby a player it has just sent in again
     worldLock.synchronized {
+      // Everyone comes into the world at the hub: while it is full, nobody can (but someone in the
+      // world already, going in again, who had a seat). Until a full zone has a second copy, a queue
+      // at the door: the client says so plainly
+      val refused = zones.refusal(playerId)
+      if (refused != 0) {
+        val was = lobbyManager.getPlayerLobby(playerId)
+        if (was != null && was.isMmo) {
+          lobbyManager.leaveLobby(playerId)
+          closeTheWorldIfEmpty(was)
+        }
+        sendFailure(player, refused)
+        return
+      }
       val in = lobbyManager.getPlayerLobby(playerId)
       val (lobby, fresh) =
         if (in != null && in.isMmo) (in, false)
@@ -508,7 +521,7 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
           } else {
             // Nobody is in it: its lobby is made, with this player in it (its host, which means nothing
             // in a lobby nobody configures), and the director opens its zone on a zone server
-            val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, LobbyHandler.worldSeats)
+            val made = lobbyManager.createLobby(playerId, "The Realm", 0, 0, zones.worldSeats)
             if (made == null) { sendFailure(player, LobbyFailure.SERVER_FULL); return }
             made.matchType = Lobby.Mmo
             made.status = LobbyStatus.IN_GAME
@@ -555,9 +568,24 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     val zones = launcher.zones
     if (lobby != null && lobby.isMmo && (zones == null || !zones.isInTheWorld(playerId))) {
       lobbyManager.leaveLobby(playerId)
-      if (lobby.players.isEmpty) lobbyManager.removeLobby(lobby.id)
+      closeTheWorldIfEmpty(lobby)
       true
     } else false
+  }
+
+  /** The zones' director closed the last zone open (its linger over): the world's lobby goes, if nobody
+    * has come into it meanwhile. */
+  def worldZonesClosed(): Unit = worldLock.synchronized {
+    val lobby = lobbyManager.worldLobby
+    if (lobby != null) closeTheWorldIfEmpty(lobby)
+  }
+
+  /** The world's lobby comes down once nobody is in it and no zone of it is open, lingering or not: a
+    * lingering zone's players are told its id, which mustn't be another lobby's meanwhile. Under
+    * `worldLock`. */
+  private def closeTheWorldIfEmpty(lobby: Lobby): Unit = {
+    val zones = launcher.zones
+    if (lobby.players.isEmpty && (zones == null || zones.zonesOpen == 0)) lobbyManager.removeLobby(lobby.id)
   }
 
   /** Tell a player why their create / join / practice request did nothing, rather than
@@ -590,13 +618,3 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
 
 }
 
-object LobbyHandler {
-  /**
-   * How many the MMO's world seats (design/mmo.md, *How many it holds*): `Constants.MMO_MAX_PLAYERS`,
-   * or what GRIDGAME_WORLD_PLAYERS says, for whoever runs a server that holds more or fewer.
-   */
-  def worldSeats: Int = {
-    val asked = try Option(System.getenv("GRIDGAME_WORLD_PLAYERS")).map(_.trim.toInt) catch { case _: NumberFormatException => None }
-    asked.filter(_ > 0).getOrElse(Constants.MMO_MAX_PLAYERS)
-  }
-}

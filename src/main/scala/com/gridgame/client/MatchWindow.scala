@@ -451,8 +451,10 @@ private[client] final class MatchWindow(app: Screens) {
       println("Server did not specify a world, using default")
       return
     }
-    // Sanitize: reject path traversal attempts
-    if (worldFileName.contains("..") || worldFileName.contains("/") || worldFileName.contains("\\")) {
+    // Sanitize: reject path traversal attempts. A zone of the MMO's world is named with its folder
+    // (realm/citadel.json), the one name with a slash a server may send, and only as listed
+    if (!com.gridgame.common.WorldRegistry.isMmoZoneFile(worldFileName) &&
+        (worldFileName.contains("..") || worldFileName.contains("/") || worldFileName.contains("\\"))) {
       System.err.println(s"Rejected suspicious world filename from server: $worldFileName")
       client.setWorld(WorldData.createEmpty(Constants.GRID_SIZE, Constants.GRID_SIZE))
       if (glRenderer != null) glRenderer.resetVisualPosition()
@@ -461,7 +463,9 @@ private[client] final class MatchWindow(app: Screens) {
     println(s"Server requested world: $worldFileName")
     val worldPath = "worlds/" + worldFileName
     try {
-      val world = WorldLoader.load(worldPath)
+      // A zone's map loaded ahead as we neared its gate, on a thread of its own (ZoneChange)
+      val ahead = client.preloadedWorld(worldFileName)
+      val world = if (ahead != null) ahead else WorldLoader.load(worldPath)
       client.setWorld(world)
       if (glRenderer != null) glRenderer.resetVisualPosition()
       println(s"Loaded world: ${world.name} (${world.width}x${world.height})")

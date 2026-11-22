@@ -537,19 +537,22 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
 
 ### The MMO's zones
 
-The MMO's world (design/mmo.md, *Going in, and leaving*) is played on a zone server, as a zone: for
-now one zone, the whole Realm (plans/mmo-scale-3-regions.md, phase 1, built 2026-11-22; the later
-phases cut it into zones joined by gates). A match server is told of a match with its players
-seated; a zone is a world players arrive in and leave while it runs, so the control link carries
-more about one (`ZoneSpec`, every message carrying the zone's own id, `zone`, which is how the control
-port tells them from a match's and hands them to the `ZoneDirector`):
+The MMO's world (design/mmo.md, *Going in, and leaving*, *Crossing*) is played on zone servers, as
+nine zones joined by gates, each a world of its own (plans/mmo-scale-3-regions.md, phases 1-3, built
+2026-11-22). A match server is told of a match with its players seated; a zone is a world players
+arrive in and leave while it runs, and walk out of into the next, so the control link carries more
+about one (`ZoneSpec`, every message carrying the zone's own id, `zone`, which is how the control port
+tells them from a match's and hands them to the `ZoneDirector`):
 
 | To a zone server | From one |
 |---|---|
 | `open`: the zone's id, its name, its map, the world's lobby (its id is the match's) and its seats | `opened`, or `failed` (it couldn't: the server isn't offered another for 10s) |
-| `expect`: a player, which arrival of theirs this is (a number), as which character, their ticket, where they come in (the hub; a gate, once there are gates), what they carry (nothing yet) | `expecting`, then `arrived` once their client has logged in |
+| `expect`: a player, which arrival of theirs this is (a number), as which character, their ticket, where they come in (`hub`, or the name of the gate they come through), what they carry (`Carried`: nothing at the hub) | `expecting`, then `arrived` once their client has logged in |
 | `remove`: a player, by their arrival (they left the world on the central server, or go in again) | `left`: a player, by their arrival (their connection dropped, they went quiet, or they never came within 30s) |
-| `close` (nobody is in it) | `closed` (or of its own accord: lost, as if its server had gone) |
+| | `crossing`: a player, by their arrival, went through a gate (its name, the zone and gate across, what they carry) |
+| `credit`: a kill a player made with a shot left in a zone behind them, theirs here (the victim, their character) | `credit`: a shot of someone no longer in the zone killed (who, the victim, their character) |
+| `ways`: the ways into zones that are shut, and why (a zone at its seats, `FULL`; not open and no server with room to open it, `NO_ROOM`), whenever that changes and to a server as it registers | |
+| `close` (nobody has been in it for its linger, five minutes) | `closed` (or of its own accord: lost, as if its server had gone) |
 
 - **The zone opens on the registered server with the most room for zones** (then the one with the
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
@@ -574,9 +577,19 @@ port tells them from a match's and hands them to the `ZoneDirector`):
   (`MatchConnection.lostTheMatchServer`), once every five seconds at most, and arrives at the hub on
   whichever server has the world now; refused, or dropped again as soon, it is in the lobby browser.
   What it had in the world is lost with the server.
+- **Crossing is a new arrival** (design/mmo.md, *Crossing*): the zone left says `crossing` with what the
+  player carries, the director makes them an arrival in the zone across (opened if it isn't) at the gate
+  across and has its server `expect` them, and on `expecting` sends the client `MATCH_ASSIGN` as for
+  any arrival: a ticket good once, the key named. The client connects there before closing its
+  connection to the zone it left (the zone server closes one still open 30s on itself), so a crossing
+  costs a player a TLS handshake and a login, and the central server a few control messages. A zone
+  server takes 60 new connections a minute from one address (`MatchServer.CrossingsPerMinute`; the
+  central server, five: `RateLimiter`), since each crossing into one of its zones is one. A zone server
+  judges every gate where the step is, with no round trip, by what the director last told it of the
+  ways (`ways`).
 - **A server started alone** (no control port) listens on a control port of its own on loopback,
   with a secret made at its start and never kept, and starts a zone server inside its own process that
-  registers there (`GameServer.startOwnZoneServer`): room for one zone, none for matches, on a port the
+  registers there (`GameServer.startOwnZoneServer`): room for all nine zones, none for matches, on a port the
   system chooses for its players (`--zone-port`, `GRIDGAME_ZONE_PORT`: one of the operator's, opened
   as the server's own is, for a server reached through a firewall or a router; with the system's
   choice, any number of servers run side by side on one machine). Its players are told the address
@@ -588,10 +601,11 @@ memory, and nothing yet sets a running match back up with it when either comes b
 report about a match still being played is kept without the match server's journal (one about a
 match that has ended has it), and one about the MMO's world is never kept with its zone's; a client
 whose match connection drops can't rejoin the match (its ticket would still be good: the client
-doesn't try; in the world it goes in again, at the hub); the world's zone is placed by room for zones
-and slots of matches, not by how busy each server is (each zone server's status line says it; the
-director doesn't read it yet); and the central server is one process, so it is the limit on logins
-and lobbies however many match servers there are. A match server's sessions are renewed an hour in, on
+doesn't try; in the world it goes in again, at the hub, and what it carried is lost); a zone is placed
+by room for zones and slots of matches, not by how busy each server is (each zone server's status line
+says it; the director doesn't read it yet); and the central server is one process, so it is the limit
+on logins, lobbies and crossings however many match and zone servers there are (what a crossing costs
+it: design/mmo.md, *What a crossing costs*). A match server's sessions are renewed an hour in, on
 their connection there, as the central server's are (layer 8; `MatchServer.cleanup`): a match is
 shorter than that, but the world is played for hours, and its handlers drop a session whose token has
 run out (a world's every player was sent back to the hub at the hour until it did). Behind one NAT (kind on a laptop) every player has

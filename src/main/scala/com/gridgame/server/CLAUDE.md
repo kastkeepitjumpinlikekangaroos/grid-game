@@ -77,7 +77,8 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   | `TrapEffects` | traps going off |
   | `Vitals` | burns, poisons and regeneration (every 200ms) |
   | `Lives` | deaths scored, and respawns |
-  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone, measured only against who is near that region) |
+  | `Arrivals` | a world that doesn't end (`persistent`, the MMO's: design/mmo.md): players arriving in it while it runs, put at its hub and sent it as a rejoiner is, or at the gate they come through carrying what they had (`Carried`), every arrival safe for two seconds or until they act; where each life in it starts (`worldSpawn`: the region of the last death, apart from everyone, measured only against who is near that region) |
+  | `Crossings` | a zone's gates (the MMO's: design/mmo.md, *Crossing*), given its `ZoneRules` by the zone server: a step the server takes onto a pad from off every pad is the crossing (`StepRequests`), refused while the player is in a fight (`Crossing.FightMs`) or the way across is shut (a full zone, none with room to open it), the step put back and the client told why; otherwise what they carry taken (`Carried`: health, effects, items, the validator's attack clocks, the tally), out of the world as a leaver, the client told by TCP (CROSSING GOING) and the zone server told; a kill by a shot of someone who has crossed out is theirs where they are now (`creditKill`) |
 
   `Nearby` is who is told what in a world told by range (`GameInstance.nearby`, set by
   `tellOnlyWhoIsNear`; null in a match: design/mmo.md, *Told only what is near*). Every broadcast of
@@ -145,9 +146,12 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
 - **lobby/** — `Lobby` (its seats are taken and resized under its lock: a join, a bot, a switch to
   Teams, the match starting; the MMO's world is one lobby, `Lobby.Mmo`, the only one taking players
   while its match runs: `addToWorld`), `LobbyManager` (their CRUD), `LobbyHandler` (lobby actions; the
-  MMO's `MMO_JOIN`, which seats the player in the world's lobby, its first player making it, and has
-  the zones' director take them in (`launcher.zones`: `WorldZones`), or in again if they are in it
-  already, and the last leaving takes it down, one at a time under `worldLock`, which is taken before
+  MMO's `MMO_JOIN`, which seats the player in the world's lobby, its first player making it (seating
+  what the zones seat together, `WorldZones.worldSeats`), and has the zones' director take them in
+  (`launcher.zones`: `WorldZones`), or in again if they are in it already, refused if the hub is full
+  (`WorldZones.refusal`: `HUB_FULL`); the world's lobby comes down once nobody is in it and no zone of it
+  is open, a lingering one among them (`closeTheWorldIfEmpty`, and `worldZonesClosed`, the director's
+  word that its last has closed), all of it one at a time under `worldLock`, which is taken before
   the director's own lock and never after; `worldEntryFailed` and `outOfTheWorld`, the director's word
   that a player couldn't be taken in or is out, which leaves be a player it has sent in again since:
   design/mmo.md, *Going in, and leaving*),
@@ -155,7 +159,8 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   same way for a casual lobby, practice and ranked; one that fails to start leaves nothing running:
   `start` plays it on a match server when there are any, `remote`, and `launch` here; a zone of the
   MMO's world is opened by `openWorld`, with nobody in it, and each player put in it by `arrive`, on
-  the zone server hosting it: never on the central server). A lobby's match
+  the zone server hosting it, never on the central server: at the hub with GAME_STARTING first, or
+  through a gate with what they carry and without it, the same life). A lobby's match
   is its `gameInstance` when played here, or its `remoteMatch` (`RemoteMatch`: remove a player, end it
   now, abandon it) when a match server plays it; the world's lobby has neither (its zones are the
   director's).
@@ -167,8 +172,10 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   another thread had numbered before it, and the other end closed the link), `MatchSpec` what crosses it about a match (the
   match handed out, with the slots of a match server's capacity it takes, `slotsFor`; its outcome),
   `ZoneSpec` what crosses it about a zone (open one, expect a player by an arrival of theirs and a
-  ticket, remove one, close it; and back: opened or failed, expecting, arrived, left, closed; every
-  message carrying the zone's id, which is how the control port tells it from a match's),
+  ticket, where they come in and what they carry, remove one, a kill of theirs from afar, the ways shut,
+  close it; and back: opened or failed, expecting, arrived, left, crossing, a kill from afar, closed;
+  every message carrying the zone's id, which is how the control port tells it from a match's; what a
+  player carries as JSON, `carriedJson` and `carriedFrom`),
   `MatchDirector` the central server's side and its control port (the servers registered with their
   capacity in slots and their room for zones, handing each lobby's match to the fullest with room for
   it, never to one of no slots, a match given back to another, and its players their `MATCH_ASSIGN`
@@ -178,20 +185,28 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   arrival expected there and the player sent there only once its server expects them, a player going
   in again out of where they were first, an arrival or a zone not answered within 30s given up on, a
   zone server going away taking its zones with it, whoever was sent there out of the world and whoever
-  was on their way sent to another, an empty zone closed after its linger, none for now; what each zone
-  of the world as cut seats, `Seats`, what a zone server was measured to hold of it less headroom,
-  carried to its server in "open" and not enforced until crossing is built, the whole Realm the world's
-  lobby's seats: design/mmo.md, *A zone's seats*; its lock is never held while it tells the lobbies
+  was on their way sent to another, an empty zone closed five minutes after its last player went
+  (`LingerMs`); a crossing a new arrival in the zone across, at the gate across, carrying what they
+  carried, or at the hub if no server has room for that zone after all (the client told: CROSSING
+  TO_THE_HUB); a kill by a shot left behind passed to wherever its maker is now (`credit`); what each
+  zone seats, `Seats`, what a zone server was measured to hold of it less headroom, held at the door (a
+  full hub refuses going in) and at every gate (which ways are shut, told every zone server as that
+  changes: `ways`), carried to its server in "open", and the world's lobby's seats their sum:
+  design/mmo.md, *A zone's seats*, *Crossing*; its lock is never held while it tells the lobbies
   anything), `MatchServer` a match server (its own sessions and
   sockets; as many matches at once as its capacity holds, each launched from its spec with its players
   seated, each player admitted by their ticket to theirs and what they send routed to it, each scored at
   its end and sent back, its slots then released; draining as its pod is deleted; a status line every
   30s: matches, zones, players, how late the ticks ran, CPU, GC, heap: `game/ProcessStatus`, which the
-  central server's says too) and `ZoneHosting` what it does as a zone server (its zones by id, each a
-  world opened as `MatchLauncher.openWorld` opens one, its arrivals expected, each ticket good once and
-  compared in constant time with every other, the player put in at the hub by `MatchLauncher.arrive`,
-  a session in a match or a zone, never both: `Place`; its zone messages handled one at a time on its
-  lifecycle thread, in the order sent; arrivals never come in 30s and players gone quiet let go),
+  central server's says too; a zone server takes `CrossingsPerMinute` new connections a minute from one
+  address, as every crossing into one of its zones is one) and `ZoneHosting` what it does as a zone
+  server (its zones by id, each a world opened as `MatchLauncher.openWorld` opens one and given its
+  `ZoneRules`: which ways across are shut, as the director last said, and a crossing out or a kill from
+  afar told to the director; its arrivals expected, each ticket good once and compared in constant time
+  with every other, the player put in by `MatchLauncher.arrive` at the hub, or at the gate they come
+  through with what they carry; a session in a match or a zone, never both: `Place`; its zone messages
+  handled one at a time on its lifecycle thread, in the order sent; arrivals never come in 30s and
+  players gone quiet let go, and a crosser's old connection, if their client hasn't closed it, 30s on),
   `Agones` its word with Agones' SDK sidecar (Ready, Allocated while it plays anything, a zone among
   it, its `matches` counter), and `MatchServerMain` the `match_server` binary (`--zones`, and
   `--matches=0` for a zone server alone). A match server's TLS key is made afresh at every start, in a
@@ -201,8 +216,8 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   kept long enough, and hourly the refresh tokens of logins that ran out; its zones' director, on the
   control port's servers, or, with no control port, on a zone server it starts inside its own
   process as it starts, `startOwnZoneServer`: a control port of its own on loopback with a secret made
-  then, room for one zone and no match, its players on `--zone-port` or a port the system chooses and
-  told 0.0.0.0, the host they logged in to), `ChatRelay`, `MatchEnd`
+  then, room for all nine zones and no match, its players on `--zone-port` or a port the system chooses
+  and told 0.0.0.0, the host they logged in to), `ChatRelay`, `MatchEnd`
   (the end of a match: standings, on kills less deaths, saved results, ratings; the match comes down
   even if saving them fails — design/match-flow.md; the part that happens where the match is played,
   stopping it, scoring it and telling its players, is `game/MatchScoring`, and a match server's
@@ -213,7 +228,9 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   system chooses by default, so two servers side by side never ask for one port); with a status line's
   seconds (or `GRIDGAME_STATUS_SECONDS`), it logs one that often while it plays any match itself or its
   zone server inside plays the world, as a match server's: `GameServer.logStatusEvery`, the zone
-  server inside saying nothing of its own, none by default).
+  server inside saying nothing of its own, none by default; with a control port, its zones and the
+  players in the world are the director's, and the line ends with how many crossings it sent on since
+  the last, which is what `ops/kubernetes/loadtest.sh --cross` measures a crossing's cost by).
 
 ## Problem reports
 

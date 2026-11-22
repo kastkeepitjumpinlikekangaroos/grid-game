@@ -3,7 +3,6 @@ package com.gridgame.server.game
 import com.gridgame.common.model.Player
 import com.gridgame.common.protocol._
 import io.netty.channel.Channel
-import java.io.File
 import java.util.UUID
 
 /**
@@ -35,7 +34,7 @@ trait JoinRequests { this: ClientHandler =>
     // Send world info to the joining player via TCP
     val wf = instance.worldFile
     if (wf.nonEmpty) {
-      val worldFileName = new File(wf).getName
+      val worldFileName = instance.worldInfoName
       val worldInfoPacket = new WorldInfoPacket(outbox.nextSeq(), worldFileName)
       println(s"Sending world info to client: $worldFileName")
       outbox.sendVia(worldInfoPacket, tcpChannel)
@@ -70,7 +69,7 @@ trait JoinRequests { this: ClientHandler =>
     val playerId = player.getId
     outbox.sendVia(instance.matchInfoPacket(), tcpChannel)
     val wf = instance.worldFile
-    if (wf.nonEmpty) outbox.sendVia(new WorldInfoPacket(outbox.nextSeq(), new File(wf).getName), tcpChannel)
+    if (wf.nonEmpty) outbox.sendVia(new WorldInfoPacket(outbox.nextSeq(), instance.worldInfoName), tcpChannel)
     validator.resetMovementFence(playerId)
     registry.rebind(player, tcpChannel)
     player.updateHeartbeat()

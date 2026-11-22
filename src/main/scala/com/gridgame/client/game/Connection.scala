@@ -43,6 +43,8 @@ trait Connection { this: GameClient =>
   @volatile var packetTap: PacketTap = PacketTap.None
 
   private[game] def send(packet: Packet): Unit = {
+    // Between two zones of the MMO's world, what we would say about the zone has nowhere to go
+    if (betweenZones(packet)) return
     val sink = packetSink
     if (sink != null) sink(packet)
     else {
@@ -221,6 +223,13 @@ trait Connection { this: GameClient =>
 
   /** The server's packets waiting for the packet thread. */
   def queuedPackets: Int = incomingPackets.size()
+
+  /** Everything waiting for the packet thread, handed to it now: a test's, whose client has none. */
+  private[client] def processQueued(): Unit = {
+    val batch = new java.util.ArrayList[Packet]()
+    incomingPackets.drainTo(batch)
+    processAll(batch)
+  }
 
   /**
    * Hand a batch of the server's packets to processPacket, in order: the packet thread takes them

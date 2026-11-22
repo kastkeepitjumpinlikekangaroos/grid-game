@@ -19,6 +19,17 @@ class KillTracker {
     deaths.computeIfAbsent(victimId, _ => new AtomicInteger(0)).incrementAndGet()
   }
 
+  /** A kill of `killerId`'s made somewhere else: a shot they left behind in the zone they crossed out
+    * of (design/mmo.md, *Crossing*). Their kills alone; the death is that zone's. */
+  def creditKill(killerId: UUID): Unit = kills.computeIfAbsent(killerId, _ => new AtomicInteger(0)).incrementAndGet()
+
+  /** A player arriving with the kills and deaths they carried: theirs from now, whatever this tracker
+    * kept of them from a visit before. */
+  def set(playerId: UUID, k: Int, d: Int): Unit = {
+    kills.put(playerId, new AtomicInteger(k))
+    deaths.put(playerId, new AtomicInteger(d))
+  }
+
   def getKills(playerId: UUID): Int = {
     val counter = kills.get(playerId)
     if (counter != null) counter.get() else 0

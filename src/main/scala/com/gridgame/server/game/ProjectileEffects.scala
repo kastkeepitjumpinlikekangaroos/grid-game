@@ -140,7 +140,8 @@ trait ProjectileEffects { this: GameInstance =>
             val vx = projectile.getX
             val vy = projectile.getY
             projectileManager.forEachNearbyPlayer(vx, vy, radius) { nearby =>
-              if (!nearby.isDead && !nearby.isPhased && !nearby.getId.equals(projectile.ownerId) && !isTeammate(projectile.ownerId, nearby.getId) &&
+              // (A shield doesn't stop the pull, but nothing moves an arrival safe through a gate)
+              if (!nearby.isDead && !nearby.isPhased && !nearby.isSafe && !nearby.getId.equals(projectile.ownerId) && !isTeammate(projectile.ownerId, nearby.getId) &&
                   !projectileManager.shelteredFromBlast(projectile.ownerId, vx, vy, nearby)) {
                 if (pullToward(nearby, vx, vy, radius, pullStrength) && (nearby ne target)) {
                   broadcastBuffered(stateUpdate(nearby))
@@ -181,6 +182,7 @@ trait ProjectileEffects { this: GameInstance =>
           if (distance <= blastRadius) {
             val damage = (centerDmg - (distance / blastRadius) * (centerDmg - edgeDmg)).toInt
             val killed = player.damage(damage)
+            if (damage > 0) registry.dealtDamage(projectile.ownerId)
             broadcastBuffered(projectilePacket(projectile, ProjectileAction.HIT, player.getId))
             notifyAbilityHitForOwner(projectile)
             broadcastBuffered(stateUpdate(player))

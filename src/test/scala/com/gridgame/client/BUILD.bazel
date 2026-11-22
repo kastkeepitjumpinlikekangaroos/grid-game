@@ -52,6 +52,9 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_reset_test", "GameClientResetTest.scala"),
     # Asking for the MMO's world: one MMO_JOIN as the character selected, MMO mode from the asking to the lobby browser
     ("game_client_mmo_test", "GameClientMmoTest.scala"),
+    # Crossing a gate from one zone of the MMO's world into the next: what is forgotten and kept, the cut,
+    # input held, the next zone's word held for the cut, refusals, the zone across loaded ahead, the fade
+    ("game_client_zone_test", "GameClientZoneTest.scala"),
     # A world told by range: the server's cell, who is in sight and who has gone out of it, what is forgotten with it
     ("game_client_sight_test", "GameClientSightTest.scala"),
     # The menu Esc brings up and the scoreboard Tab holds up, through the real keyboard and mouse:

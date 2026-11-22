@@ -11,9 +11,9 @@ import com.gridgame.client.render.world.ItemPainter
 /**
  * The HUD, drawn over everything in the window's units, in the menus' dark glass (hud/HudStyle): the
  * tray along the bottom (abilities, items and how many we carry, the charge), the match's information
- * along the top, a kill of ours announced, chat, practice's part, the MMO's (the region we are in), and
- * the notices (an item we have no
- * room for, a moment F8 marked). The menu Esc brings up and the scoreboard Tab holds up are drawn over
+ * along the top, a kill of ours announced, chat, practice's part, the MMO's (the region we are in, a
+ * zone gone into through a gate), and the notices (an item we have no room for, a moment F8 marked, a
+ * gate that wouldn't let us through). The menu Esc brings up and the scoreboard Tab holds up are drawn over
  * it (MatchMenuPainter, ScoreboardPainter).
  */
 private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBarPainter, chat: ChatPainter,
@@ -58,6 +58,21 @@ private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBa
     if (client.isMmoMode) region.draw(screenW, screenH)
     killBanner.draw(screenW, screenH)
     renderMarkNotice(screenW)
+    if (client.isMmoMode) renderCrossingNotice(screenW)
+  }
+
+  // The refused crossing whose words were made last, and its words
+  private var _cachedCrossing: com.gridgame.client.game.ZoneChange.Notice = _
+  private var _cachedCrossingStr = ""
+
+  /** Why a gate didn't let us through (or sent us on to the hub), for a moment over the tray: in a fight,
+    * the zone across full, or no server with room to open it (client.crossingNotice, ZoneChange). */
+  private def renderCrossingNotice(screenW: Int): Unit = {
+    val n = client.crossingNotice
+    if (n == null || frameTimeMs - n.atMs >= com.gridgame.client.game.ZoneChange.NoticeMs) return
+    if (n ne _cachedCrossing) { _cachedCrossing = n; _cachedCrossingStr = n.text }
+    val above = if (chargeShown) 46f else 0f
+    toast(screenW, tray.y - 100f - above, _cachedCrossingStr, BerryR, BerryG, BerryB)
   }
 
   /**

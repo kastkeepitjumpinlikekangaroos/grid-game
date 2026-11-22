@@ -119,6 +119,13 @@ trait MatchProgress { this: GameClient =>
     killsHeard = 0
   }
 
+  /** Through a gate into the next zone (ZoneChange): everyone else's kills and deaths go with the last
+    * zone (the next says them again as it introduces each), ours stay ours. */
+  private[game] def forgetOthersTallies(): Unit = {
+    tallies.keySet().removeIf(id => !id.equals(localPlayerId))
+    _talliesChanged += 1
+  }
+
   /** A match begins: practice's tallies start again (it is still practice if it was), and the
     * clock runs from the lobby's duration until the server's first TIME_SYNC. */
   private[game] def beginScoring(): Unit = {
@@ -154,6 +161,10 @@ trait MatchProgress { this: GameClient =>
 
           if (isPracticeMode) practiceHits += 1
         }
+        // A fight a gate won't let us out of for a while (ZoneChange)
+        if (killerId.equals(localPlayerId) || (victimId != null && victimId.equals(localPlayerId))) fought()
+        // Who the victim played, said for a client that doesn't know them: killed in a zone we left
+        val victimCharacter: Byte = if (packet.getRank > 0) (packet.getRank - 1).toByte else -1
         if (victimId != null && victimId.equals(localPlayerId) && !killerId.equals(localPlayerId)) {
           deathCount += 1
         }
@@ -171,7 +182,9 @@ trait MatchProgress { this: GameClient =>
         val victimName = if (victimId != null && victimId.equals(localPlayerId)) Messages.t("You") else {
           if (victimId != null) {
             val p = findPlayer(victimId)
-            if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId)) else victimId.toString.substring(0, 8)
+            if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId))
+            else if (CharacterDef.isValid(victimCharacter)) I18n.characterName(CharacterDef.get(victimCharacter))
+            else victimId.toString.substring(0, 8)
           } else "?"
         }
 
@@ -199,11 +212,12 @@ trait MatchProgress { this: GameClient =>
         killsHeard += 1
         val byUs = killerId.equals(localPlayerId)
         val onUs = victimId != null && victimId.equals(localPlayerId)
-        killFeed.add(new KillFeedEntry(now, killerName, victimName, characterIdOf(killerId), characterIdOf(victimId),
+        val victimFace = { val c = characterIdOf(victimId); if (c >= 0) c else victimCharacter }
+        killFeed.add(new KillFeedEntry(now, killerName, victimName, characterIdOf(killerId), victimFace,
           teamOf(killerId), if (victimId != null) teamOf(victimId) else 0, byUs, onUs))
         // Keep only last 5
         while (killFeed.size() > 5) killFeed.remove(0)
-        if (byUs && !onUs) ourKill(now, victimName, characterIdOf(victimId))
+        if (byUs && !onUs) ourKill(now, victimName, victimFace)
 
       case GameEvent.TIME_SYNC =>
         gameTimeSyncRemaining = packet.getRemainingSeconds
@@ -235,6 +249,9 @@ trait MatchProgress { this: GameClient =>
 
       case GameEvent.RESPAWN =>
         heardRespawned(packet.getPlayerId, packet.getSpawnX.toInt, packet.getSpawnY.toInt, packet.getSequenceNumber)
+
+      // Through a gate into the next zone of the MMO's world, or a refusal (ZoneChange)
+      case GameEvent.CROSSING => handleCrossing(packet)
 
       // A world told by range (InSight): the cell the server has us in, and someone gone out of our sight
       case GameEvent.SIGHT => heardSight(packet)

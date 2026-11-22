@@ -107,6 +107,67 @@ object E2EServer {
   /** The zones' director: which zone each player is in or on their way to. */
   def zoneOf(s: GameServer, playerId: UUID): Option[UUID] = Option(s.zones).flatMap(_.zoneOf(playerId))
 
+  /** The zones' director: the name of the zone each player is in or on their way to. */
+  def zoneNameOf(s: GameServer, playerId: UUID): Option[String] = Option(s.zones).flatMap(_.zoneNameOf(playerId))
+
+  /** The world of the zone of this name a match or zone server hosts, or null. */
+  def zoneNamed(ms: com.gridgame.server.cluster.MatchServer, name: String): GameInstance =
+    ms.zoneInstances.find(_.worldInfoName == com.gridgame.common.WorldRegistry.mmoZoneFile(name)).orNull
+
+  /** The player took or dealt damage just now, as far as the gates are concerned (Crossing.FightMs). */
+  def fought(gi: GameInstance, id: UUID): Unit = gi.registry.get(id).fought()
+
+  /** The player's kills and deaths, as the world keeps them. */
+  def tally(gi: GameInstance, id: UUID): (Int, Int) = (gi.killTracker.getKills(id), gi.killTracker.getDeaths(id))
+  def setTally(gi: GameInstance, id: UUID, kills: Int, deaths: Int): Unit = gi.killTracker.set(id, kills, deaths)
+
+  /** An item of this kind in the player's inventory, and their client told. */
+  def give(gi: GameInstance, id: UUID, itemType: com.gridgame.common.model.ItemType): Unit = {
+    val item = gi.itemManager.carriedIn(id, itemType)
+    gi.outbox.send(new ItemPacket(gi.outbox.nextSeq(), id, 0, 0, itemType.id, item.id, ItemAction.INVENTORY), gi.registry.get(id))
+  }
+
+  /** The item types the player carries. */
+  def inventory(gi: GameInstance, id: UUID): Seq[Byte] = gi.itemManager.getInventory(id).map(_.itemType.id).toSeq.sorted
+
+  /** How long ago (ms) each of the player's attacks was last cast, by AttackSlot (-1: never). */
+  def castAgo(gi: GameInstance, id: UUID): Seq[Long] = gi.handler.validator.carryOut(id, com.gridgame.common.GameClock.now()).castAgoMs
+
+  /** The player's health set (by nobody's hand: no fight), everyone told. */
+  def setHealth(gi: GameInstance, id: UUID, health: Int): Unit = {
+    val p = gi.registry.get(id)
+    p.setHealth(health)
+    gi.broadcastToInstance(gi.stateUpdate(p))
+    gi.sendStateToPlayer(p)
+  }
+
+  /** The player slowed to `multiplier` of their pace for `ms`, everyone told. */
+  def slow(gi: GameInstance, id: UUID, ms: Long, multiplier: Float): Unit = {
+    val p = gi.registry.get(id)
+    p.setSlowedUntil(com.gridgame.common.GameClock.now() + ms)
+    p.setSlowMultiplier(multiplier)
+    gi.broadcastToInstance(gi.stateUpdate(p))
+    gi.sendStateToPlayer(p)
+  }
+
+  /** The player's attack in `slot` (AttackSlot) cast now, as the server holds them to it. */
+  def castNow(gi: GameInstance, id: UUID, slot: Int, cooldownMs: Int): Boolean = gi.handler.validator.validateCast(id, slot, cooldownMs)
+
+  /** Is the player still safe after arriving (Crossing.SafeMs)? */
+  def isSafe(gi: GameInstance, id: UUID): Boolean = gi.registry.get(id).isSafe
+
+  /** The player hurt by `amount` (by nobody), everyone told. */
+  def hurt(gi: GameInstance, id: UUID, amount: Int): Unit = {
+    val p = gi.registry.get(id)
+    p.damage(amount)
+    gi.broadcastToInstance(gi.stateUpdate(p))
+  }
+
+  /** A shot of `owner`'s of this type flying from (x, y) along (dx, dy), as if they had fired it: whether
+    * or not they are still here. */
+  def shoot(gi: GameInstance, owner: UUID, x: Int, y: Int, dx: Float, dy: Float, projectileType: Byte): Unit =
+    gi.projectileManager.spawnProjectile(owner, x, y, dx, dy, 0, 0, projectileType)
+
   /**
    * Log the player on this connection in as AuthService does for a good password: their address and
    * name kept, a session, its token sent first and the answer after it. No refresh token: logging back

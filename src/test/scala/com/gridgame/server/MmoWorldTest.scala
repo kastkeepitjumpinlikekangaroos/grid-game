@@ -52,6 +52,8 @@ class MmoWorldTest {
     // Its session's connection to GameServer, and its connection to the zone server once sent there
     val channel = new ServerTestKit.PeerChannel()
     @volatile var zoneChannel: ServerTestKit.PeerChannel = _
+    // The connection to the zone server it crossed out of, while it is still open
+    @volatile var leftChannel: ServerTestKit.PeerChannel = _
     val address = new java.net.InetSocketAddress("127.0.0.1", ServerTestKit.freshPort())
     datagrams(address) = mutable.Buffer.empty
     // What GameServer sent it, read off its channel and not yet handed to the test
@@ -106,6 +108,32 @@ class MmoWorldTest {
     }
 
     def leave(): Unit = send(new LobbyActionPacket(nextSeq(), id, LobbyAction.LEAVE))
+
+    /** Through a gate: sent where the zone across is (MATCH_ASSIGN), it logs in there on a new
+      * connection, the one it crossed out of still open, as the client does. */
+    def crossOver(): Unit = {
+      def assignment: Option[Array[Byte]] = {
+        readCentral()
+        val i = fromCentral.indexWhere { case m: MatchAssignPacket => m.getPart == MatchAssignPart.IDENTITY; case _ => false }
+        if (i < 0) None
+        else fromCentral.take(i).collect { case m: MatchAssignPacket if m.getPart == MatchAssignPart.ADDRESS => m.getTicket }.lastOption
+      }
+      waitUntil(s"$name sent where the zone across is")(assignment.isDefined)
+      val ticket = assignment.get
+      fromCentral.clear()
+      leftChannel = zoneChannel
+      zoneChannel = new ServerTestKit.PeerChannel()
+      zone.handleIncomingPacket(new AuthRequestPacket(nextSeq(), AuthAction.MATCH_JOIN,
+        java.util.Arrays.copyOf(ticket, Constants.REFRESH_TOKEN_SIZE)), zoneChannel, null)
+      heartbeat()
+    }
+
+    /** What the zone server sent it on the connection it crossed out of. */
+    def fromLeft(): Seq[Packet] = {
+      val ch = leftChannel
+      if (ch == null) Nil
+      else Iterator.continually(ch.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode).toSeq
+    }
 
     /** What GameServer sent it since the last call. */
     def received(): Seq[Packet] = {
@@ -178,7 +206,7 @@ class MmoWorldTest {
     assertNull("whose lobby has no match of its own here", lobby.gameInstance)
     assertTrue("a world that doesn't end", gi.persistent)
     assertTrue(gi.isRunning)
-    assertTrue(gi.worldFile.endsWith(WorldRegistry.MmoWorld))
+    assertTrue("the hub's zone", gi.worldFile.endsWith(WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone)))
     assertEquals("its match the world's lobby's", lobby.id, gi.gameId)
     val p = ann.player
     assertEquals("as the character asked for", CharacterId.Gladiator.id, p.getCharacterId)
@@ -202,7 +230,7 @@ class MmoWorldTest {
     val in = at("AUTH_RESPONSE") { case a: AuthResponsePacket => a.getSuccess }
     val starting = at("GAME_STARTING") { case l: LobbyActionPacket => l.getAction == LobbyAction.GAME_STARTING }
     val info = at("MATCH_INFO") { case e: GameEventPacket => e.getEventType == GameEvent.MATCH_INFO }
-    val map = at("WORLD_INFO") { case w: WorldInfoPacket => w.getWorldFile == WorldRegistry.MmoWorld }
+    val map = at("WORLD_INFO") { case w: WorldInfoPacket => w.getWorldFile == WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone) }
     val own = at("their own join") { case j: PlayerJoinPacket => j.getPlayerId == ann.id }
     assertTrue(s"in order: $token $in $starting $info $map $own",
       token < in && in < starting && starting < info && info < map && map < own)
@@ -267,17 +295,31 @@ class MmoWorldTest {
   }
 
   @Test def aDeathBringsThePlayerBackInTheRegionTheyFellIn(): Unit = {
+    // In a zone, its one region: from the wilderness by its west gate, back in the Citadel
     val ann = new Client("ann")
     ann.enter()
-    val gi = ann.world
+    val zone = ann.world
+    val hubRegion = zone.world.regions.find(_.name == "The Citadel").get
+    val gate = zone.world.gate("west")
+    val me = ann.player
+    me.setPosition(new Position(gate.arriveX, gate.arriveY))
+    assertNull("the wilderness", zone.world.regionAt(gate.arriveX, gate.arriveY))
+    me.setHealth(0)
+    zone.respawn(ann.id)
+    assertTrue(s"in the Citadel again: ${me.getPosition}", hubRegion.contains(me.getPosition.getX, me.getPosition.getY))
+
+    // The rule, on a world of several (the whole Realm, as the zones are cut from it)
+    val realm = new TestMatch(com.gridgame.common.world.WorldLoader.load("worlds/" + WorldRegistry.MmoWorld))
+    realm.instance.persistent = true
+    val gi = realm.instance
     val w = gi.world
-    val p = ann.player
+    val p = realm.join(CharacterId.Wizard, 480, 480)
     def region(name: String): Region = w.regions.find(_.name == name).get
     def dieAt(x: Int, y: Int): Position = {
       p.setPosition(new Position(x, y))
       p.setHealth(0)
       assertTrue(p.isDead)
-      gi.respawn(ann.id)
+      gi.respawn(p.getId)
       assertFalse("alive again", p.isDead)
       p.getPosition
     }
@@ -374,10 +416,12 @@ class MmoWorldTest {
     cat.enter()
     val gi = ann.world
     assertTrue("told by range", gi.toldByRange)
-    val tundra = gi.world.regions.find(_.name == "The Tundra").get
-    val far = gi.world.spawnPoints.find(s => tundra.contains(s.getX, s.getY)).get
-    gi.moveByServer(cat.player, far)
+    // Far out in the hub's zone, by its west gate: out of anyone's sight at the hub
+    val west = gi.world.gate("west")
+    gi.moveByServer(cat.player, new Position(west.arriveX, west.arriveY))
     bring(bob, ann)
+    // Past their arrivals' safety (Crossing.SafeMs: a shield every client is told of, which a step can't carry)
+    Seq(ann, bob, cat).foreach(_.player.endSafety())
     Seq(ann, bob, cat).foreach(_.heard())
 
     // A step is told as a step, naming its walker by the short number the world has for them
@@ -431,6 +475,52 @@ class MmoWorldTest {
     server.handleDisconnect(ann.channel)
     waitUntil("ann out of the world")(gi.registry.get(ann.id) == null)
     waitUntil("the world closed")(!gi.isRunning)
+  }
+
+  @Test def aCrossingOnTheZoneServerInsideTakesThePlayerToTheZoneAcrossCarryingTheirLife(): Unit = {
+    // The zone server inside a server started alone hosts every zone at once: through the hub's north
+    // gate, into the Wildwood on the same server, by a new connection and the same life
+    val ann = new Client("ann")
+    ann.enter(CharacterId.Gladiator.id)
+    ann.received()
+    val hub = ann.world
+    val gate = hub.world.gate("north")
+    hub.moveByServer(ann.player, new Position(gate.arriveX, gate.arriveY))
+    ann.player.setHealth(ann.player.getMaxHealth - 9)
+    hub.killTracker.set(ann.id, 4, 1)
+    ann.fromZone()
+    Thread.sleep(60)
+    // Step by step onto the pad, as a client steps
+    var y = gate.arriveY
+    while (y > gate.padY + gate.padHeight - 1) {
+      y -= 1
+      ann.step(gate.arriveX, y)
+    }
+    assertNull("out of the hub", hub.registry.get(ann.id))
+    val cut = ann.fromZone().collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e }
+    assertEquals("told she is crossing, by the zone she left", 1, cut.size)
+    assertEquals(CrossingWord.GOING, cut.head.getRank)
+    assertEquals(WorldRegistry.MmoZones.indexOf("wildwood"), cut.head.getTeamId.toInt)
+
+    ann.crossOver()
+    val wild = ann.world
+    assertNotNull("in the Wildwood", wild)
+    assertNotSame(hub, wild)
+    assertTrue(wild.worldFile.endsWith(WorldRegistry.mmoZoneFile("wildwood")))
+    assertTrue("on the same zone server", zone.zoneInstances.exists(_ eq wild))
+    val south = wild.world.gate("south")
+    assertEquals(new Position(south.arriveX, south.arriveY), ann.player.getPosition)
+    assertEquals(CharacterId.Gladiator.id, ann.player.getCharacterId)
+    assertEquals(ann.player.getMaxHealth - 9, ann.player.getHealth)
+    assertEquals((4, 1), (wild.killTracker.getKills(ann.id), wild.killTracker.getDeaths(ann.id)))
+    // The same life: no GAME_STARTING, the zone's map with its folder, and where she stands
+    val got = ann.fromZone()
+    assertFalse(s"no new match: ${got.map(_.getType)}", got.exists { case l: LobbyActionPacket => l.getAction == LobbyAction.GAME_STARTING; case _ => false })
+    assertTrue(got.exists { case w: WorldInfoPacket => w.getWorldFile == WorldRegistry.mmoZoneFile("wildwood"); case _ => false })
+    assertTrue(got.exists { case j: PlayerJoinPacket => j.getPlayerId == ann.id && j.getPosition == new Position(south.arriveX, south.arriveY); case _ => false })
+    // The connection she crossed out of: its session replaced by the one she logged in with here
+    assertTrue("told so on it", ann.fromLeft().exists { case _: SessionEndPacket => true; case _ => false })
+    assertTrue("in the world's lobby still", ann.lobby.isMmo)
   }
 }
 

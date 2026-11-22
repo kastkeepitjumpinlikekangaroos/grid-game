@@ -31,7 +31,9 @@ object RateLimiter {
   val MAX_COOLDOWN_MS = 3600000L
 }
 
-class RateLimiter {
+/** @param connectionsPerMinute new connections a minute taken from one address (a zone server's are its
+  *                             crossings': MatchServer.CrossingsPerMinute) */
+class RateLimiter(connectionsPerMinute: Int = RateLimiter.MAX_CONNECTIONS_PER_MINUTE) {
   import RateLimiter._
 
   // Per-client packet rate limiting (sliding window)
@@ -75,7 +77,7 @@ class RateLimiter {
 
   def allowConnection(address: InetAddress): Boolean = {
     val counter = connectionCounts.computeIfAbsent(address, _ => new WindowCounter())
-    counter.allowAndIncrement(MAX_CONNECTIONS_PER_MINUTE, 60000L)
+    counter.allowAndIncrement(connectionsPerMinute, 60000L)
   }
 
   def allowAuthAttempt(address: InetAddress): Boolean = {

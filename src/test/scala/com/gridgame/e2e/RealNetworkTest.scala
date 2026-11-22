@@ -137,7 +137,8 @@ class RealNetworkTest {
    */
   @Test def twoPlayersMeetInTheMmosWorldAndTheLastToLeaveClosesIt(): Unit = {
     val port = FreePort()
-    server = new GameServer(port)
+    // (An empty zone closing at once, as the last to leave closes it: no linger here)
+    server = new GameServer(port, zoneLingerMs = 0L)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
     serving.start()
@@ -150,7 +151,7 @@ class RealNetworkTest {
     alice.joinMmo()
     waitUntil("alice in the world")(inTheWorld(alice))
     val world = alice.getWorld
-    assertEquals("The Realm", world.name)
+    assertEquals("the hub's zone", "The Citadel", world.name)
     val at = alice.getLocalPosition
     assertTrue(s"alice at its hub: $at", world.hub.contains(at.getX, at.getY))
     assertTrue("R ready at once", alice.resetReady)
@@ -195,13 +196,14 @@ class RealNetworkTest {
     waitUntil("the server to have her where she walked")(gi.registry.get(aliceId).getPosition == walked)
     waitUntil("bob to see her there")(bob.getPlayers.get(aliceId).getPosition == walked)
 
-    // Bob is put down a region away: out of each other's sight, each stops being told of the other
-    val tundra = world.regions.find(_.name == "The Tundra").get
-    val far = world.spawnPoints.find(s => tundra.contains(s.getX, s.getY)).get
+    // Bob is put down far across the zone, by its west gate: out of each other's sight, each stops being
+    // told of the other
+    val west = world.gate("west")
+    val far = new Position(west.arriveX, west.arriveY)
     E2EServer.putDown(gi, bobId, far)
     waitUntil("each to lose sight of the other")(!alice.getPlayers.containsKey(bobId) && !bob.getPlayers.containsKey(aliceId))
     assertNotNull("still someone she has met", alice.findPlayer(bobId))
-    waitUntil("bob to stand in the Tundra")(bob.getLocalPosition == far)
+    waitUntil("bob to stand by the west gate")(bob.getLocalPosition == far)
     // ...and alice walking on is nothing to him
     for (_ <- 1 to 3) {
       alice.movePlayer(-dx, -dy)
@@ -219,6 +221,37 @@ class RealNetworkTest {
         alice.getPlayers.get(bobId).getPosition == back && bob.getPlayers.get(aliceId).getPosition == start
     }
     assertEquals(s"mmo_b$run", alice.getPlayers.get(bobId).getName)
+
+    // Through the hub's north gate and back, on the zone server inside: the zone across on the same
+    // server, gone into by a new connection before the old one is let go, the same life carried
+    val north = world.gate("north")
+    E2EServer.putDown(gi, aliceId, new Position(north.arriveX, north.arriveY))
+    waitUntil("alice by the north gate")(alice.getLocalPosition == new Position(north.arriveX, north.arriveY))
+    def walk(c: GameClient, dx: Int, dy: Int)(until: => Boolean): Unit = {
+      var steps = 0
+      while (!until && steps < 14) {
+        c.movePlayer(dx, dy)
+        Thread.sleep(c.moveStepIntervalMs + 30L)
+        steps += 1
+      }
+    }
+    def placedIn(c: GameClient, zone: String): Boolean = {
+      val z = c.zoneChange
+      z != null && z.zone == zone && z.placedNs != 0L && c.isPlaced && c.onMatchServer
+    }
+    walk(alice, 0, -1)(alice.zoneChange != null)
+    waitUntil("alice in the Wildwood")(placedIn(alice, "wildwood") && alice.getWorld.name == "The Wildwood")
+    waitUntil("bob told she went")(!bob.getPlayers.containsKey(aliceId))
+    val wild = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertNotSame("another zone", gi, wild)
+    val south = wild.world.gate("south")
+    assertEquals(new Position(south.arriveX, south.arriveY), alice.getLocalPosition)
+    // ...and back through its south gate, to the hub, where bob is
+    val crossing = alice.zoneChange
+    walk(alice, 0, 1)(alice.zoneChange ne crossing)
+    waitUntil("alice back in the hub")(placedIn(alice, "citadel") && alice.getWorld.name == "The Citadel")
+    assertTrue(gi.registry.contains(aliceId))
+    assertEquals(new Position(north.arriveX, north.arriveY), alice.getLocalPosition)
 
     // Bob leaves: alice is told, and the world goes on; alice leaves, and it closes
     bob.leaveMatch()

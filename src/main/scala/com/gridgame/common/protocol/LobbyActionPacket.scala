@@ -41,6 +41,9 @@ object LobbyFailure {
   val SERVER_FULL: Byte = 4
   val ALREADY_IN_LOBBY: Byte = 5
   val INVALID_NAME: Byte = 6
+  /** The MMO's hub is full: everyone comes into the world there, so nobody can (design/mmo.md, *A
+    * zone's seats*: until a full zone has a second copy, a queue at the door). */
+  val HUB_FULL: Byte = 7
 }
 
 /**

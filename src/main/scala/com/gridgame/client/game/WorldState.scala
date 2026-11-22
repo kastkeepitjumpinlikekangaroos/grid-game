@@ -32,6 +32,10 @@ trait WorldState { this: GameClient =>
   def getWorld: WorldData = currentWorld.get()
 
   def setWorld(world: WorldData): Unit = {
+    // The next zone's world, a crossing under way: the frame is wholly dark from now until we are placed
+    // (ZoneChangeState), never the next zone drawn half dark
+    val crossing = zoneChange
+    if (crossing != null && crossing.placedNs == 0L && crossing.switchedNs == 0L) crossing.switchedNs = System.nanoTime()
     currentWorld.set(world)
     // The divider may have been announced before the world it stands on arrived, or after
     installDivider()

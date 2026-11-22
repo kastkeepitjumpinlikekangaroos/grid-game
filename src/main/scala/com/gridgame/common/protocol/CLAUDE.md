@@ -196,7 +196,9 @@ owner; its layout is in `TrapPacket`.
 | 4 REJECTED | the placement was refused; the placer's client gives the cooldown back |
 
 A `GAME_EVENT` says what happened in byte [21] (`GameEvent`): a KILL (the killer's kills and deaths,
-the victim in [32-47], and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
+the victim in [32-47], who the victim played in [53] (their character's id plus one: 0 from a server
+before 2026-11-22), for a client that doesn't know them, the kill made in a zone of the MMO's the
+killer has left; and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
 tick's datagram with their last steps, which its clients then drop as older; zeros, from a server
 before 2026-11-15, leave the body where the client had it), the clock (TIME_SYNC), the
 end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN (where they come back in [54-57]), the opening (MATCH_OPENING),
@@ -204,7 +206,12 @@ in a world told by range SIGHT (the sight cell the server has the player in, its
 [54-57], by TCP as it changes) and OUT_OF_SIGHT (the packet's player has gone where this client is
 no longer told of them, with the tick's datagram; there a KILL and a RESPAWN go by TCP only to whom
 they concern, and with the datagram to everyone else who saw: design/mmo.md, *Told only what is
-near*), and
+near*), in a zone of the MMO's world CROSSING (to the packet's player alone, by TCP: what became of
+their step onto a gate's pad, `CrossingWord` in [53], the zone the gate leads to in [58], its place in
+`WorldRegistry.MmoZones`: GOING, from the zone they leave as they go, the cut after which the client
+takes nothing that zone says; IN_A_FIGHT, FULL or NO_ROOM, the step refused, from the same zone;
+TO_THE_HUB, from the server they are logged in to, the zone across couldn't be had and they go to the
+hub instead: design/mmo.md, *Crossing*), and
 MATCH_INFO, the match's own id in [32-47] (the target's field) and its lobby's in [22-23]: sent as
 a match begins, after GAME_STARTING and before WORLD_INFO, and first of all to anyone joining it, so
 a problem report can name the match it is about (lobby ids are used again; a match's id never is).
@@ -212,7 +219,8 @@ a problem report can name the match it is about (lobby ids are used again; a mat
 A `LOBBY_ACTION`'s actions are `LobbyAction`'s (`LobbyActionPacket.scala`): a lobby's, practice's
 (`PRACTICE_START`), and the MMO's, `MMO_JOIN` (19): the client asks to go into the world as the
 character in [53], and is answered JOINED and GAME_STARTING, then sent the world as a rejoin is sent
-a match, or ACTION_FAILED (design/mmo.md).
+a match, or ACTION_FAILED (design/mmo.md; `LobbyFailure.HUB_FULL`, 7: the hub's zone at its seats,
+where everyone comes in).
 
 A `COOLDOWN_RESET` carries one of these `CooldownResetAction`s in byte [21] (design/characters.md,
 *R resets the cooldowns*). A reset the server takes says nothing back: the client had its abilities
@@ -251,6 +259,12 @@ server's GAME_STARTING follows the login, then the world as an arrival is sent i
 good once. An address of 0.0.0.0 (or `::`, any "any local" address) is a zone server inside the
 server the client is logged in to (`MatchServer.SameHostAsCentral`): the client connects to the host
 it logged in to, by the name or address it used (`MatchConnection.hostFor`), on the port given.
+
+**A `MATCH_ASSIGN` after a CROSSING GOING is the next zone's** (design/mmo.md, *Crossing*): the client
+connects there with its ticket while still connected to the zone it left, and is sent no GAME_STARTING
+(it is the same life): MATCH_INFO, WORLD_INFO (the zone's map), its own join (where it stands, its
+health, which it takes as the end of the crossing), its inventory, its state, then what is in sight.
+Only then does it close the connection to the zone it left.
 
 ## Connection Flow
 
@@ -346,7 +360,24 @@ Client                         Central server                     Zone server
    │<─── SESSION_TOKEN, AUTH_RESPONSE, GAME_STARTING, MATCH_INFO, WORLD_INFO, PLAYER_JOIN... ─│
    │                               │<══ arrived ═══════════════════════│
    │<══> the world: steps, shots, items, traps, R, chat, told by range ═>│
-   │──── LOBBY_ACTION LEAVE ─────>│═══ remove ═══════════════════════>│  (the last out: close)
+   │──── LOBBY_ACTION LEAVE ─────>│═══ remove ═══════════════════════>│  (the last out: close, a linger on)
+```
+
+Through a gate into the next zone, played on another zone server (or the same one):
+
+```
+Client                         Central server       Zone server (left)       Zone server (next)
+   │──── PLAYER_UPDATE (onto a gate's pad) ─────────────────>│                        │
+   │<─── GAME_EVENT CROSSING GOING ──────────────────────────│  (the cut)             │
+   │                               │<══ crossing ════════════│  (the gate, what they carry)
+   │                               │═══ open (if it isn't), expect (a gate, carried) ══════════════>│
+   │                               │<══ expecting ═══════════════════════════════════════════════════│
+   │<─── MATCH_ASSIGN ADDRESS, IDENTITY ──│                  │                        │
+   │═══ TLS 1.3 Handshake, held to that key ═════════════════════════════════════════════════════════│
+   │──── AUTH_REQUEST MATCH_JOIN ───────────────────────────────────────────────────────────────────>│
+   │<─── SESSION_TOKEN, AUTH_RESPONSE, MATCH_INFO, WORLD_INFO, PLAYER_JOIN (ours), ITEMs, state ──────│
+   │  (closes its connection to the zone it left)            │                        │
+   │                               │<══ arrived ═════════════════════════════════════════════════════│
 ```
 
 A client whose connection dropped logs in again on a new one with its refresh token

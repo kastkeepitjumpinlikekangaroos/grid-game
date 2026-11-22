@@ -55,10 +55,11 @@ class ZoneServerTest {
     }
   }
 
-  /** The central server, with a control port its zone servers register on. */
-  private def central(): (Int, Int) = {
+  /** The central server, with a control port its zone servers register on: an empty zone closing at
+    * once unless a linger is asked for, every zone seating what it does unless told. */
+  private def central(lingerMs: Long = 0L, seats: String => Int = com.gridgame.server.cluster.ZoneDirector.seatsOf): (Int, Int) = {
     val port = FreePort()
-    server = new GameServer(port)
+    server = new GameServer(port, zoneLingerMs = lingerMs, zoneSeats = seats)
     director = server.enableMatchServers(0, secret)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
@@ -80,7 +81,11 @@ class ZoneServerTest {
     val c = new GameClient("127.0.0.1", port, WorldData.createEmpty(Constants.GRID_SIZE, Constants.GRID_SIZE), name)
     clients += c
     c.packetTap = tap
-    c.setWorldFileListener(file => c.setWorld(WorldLoader.load("worlds/" + file)))
+    // As the app does: a zone's map loaded ahead, near its gate, if it was
+    c.setWorldFileListener { file =>
+      val ahead = c.preloadedWorld(file)
+      c.setWorld(if (ahead != null) ahead else WorldLoader.load("worlds/" + file))
+    }
     c.lobbyClosedListener = () => closedLobbies.incrementAndGet()
     val answer = new AtomicReference[Either[String, UUID]]()
     c.authResponseListener = (ok: Boolean, id: UUID, message: String) => {
@@ -120,6 +125,12 @@ class ZoneServerTest {
   private def atTheHub(c: GameClient): Boolean = {
     val at = c.getLocalPosition
     c.getWorld.hub.contains(at.getX, at.getY)
+  }
+
+  /** Somewhere in the hub's zone that is not the hub: its wilderness, by the west gate. */
+  private def outOfTheHub(gi: GameInstance): Position = {
+    val g = gi.world.gate("west")
+    new Position(g.arriveX, g.arriveY)
   }
 
   /** A connection to the zone server logging in with `ticket`: its answer. */
@@ -233,8 +244,8 @@ class ZoneServerTest {
     val gi = zoneOf(first)
     assertTrue(gi.registry.contains(aliceId) && gi.registry.contains(bobId))
     // Alice out of the hub: where she arrives next says she was put back
-    E2EServer.putDown(gi, aliceId, gi.world.spawnPoints.find(s => gi.world.regions.find(_.name == "The Tundra").get.contains(s.getX, s.getY)).get)
-    waitUntil("alice in the Tundra")(!atTheHub(alice))
+    E2EServer.putDown(gi, aliceId, outOfTheHub(gi))
+    waitUntil("alice out of the hub")(!atTheHub(alice))
     val second = zoneServer(controlPort)
     Thread.sleep(1100) // past the second between arrivals
 
@@ -268,9 +279,8 @@ class ZoneServerTest {
     goIn(bob, CharacterId.Vampire.id)
     val gi = zoneOf(zs)
     // Out of the hub: where she arrives next says she was put back there
-    val tundra = gi.world.regions.find(_.name == "The Tundra").get
-    E2EServer.putDown(gi, aliceId, gi.world.spawnPoints.find(s => tundra.contains(s.getX, s.getY)).get)
-    waitUntil("alice in the Tundra")(alice.getLocalPosition == gi.registry.get(aliceId).getPosition)
+    E2EServer.putDown(gi, aliceId, outOfTheHub(gi))
+    waitUntil("alice out of the hub")(alice.getLocalPosition == gi.registry.get(aliceId).getPosition)
     assertFalse(atTheHub(alice))
     Thread.sleep(1100) // past the second between arrivals
 
@@ -287,4 +297,289 @@ class ZoneServerTest {
     assertEquals(2, gi.registry.getAll.size)
     assertTrue("in the world's lobby", E2EServer.lobbyOf(server, aliceId).isMmo)
   }
+
+
+  // ── Crossing (design/mmo.md, *Crossing*) ───────────────────────────────────
+
+  private val Steps = Map("north" -> (0, -1), "south" -> (0, 1), "east" -> (1, 0), "west" -> (-1, 0))
+
+  /** `c` (player `id`) put at `gi`'s gate `name`'s arrival point, and walked onto its pad, a step at a
+    * time as a player walks: until its client hears the crossing begin, or a refusal, or has walked past. */
+  private def walkThrough(c: GameClient, gi: GameInstance, id: UUID, name: String): Unit = {
+    val g = gi.world.gate(name)
+    val at = new Position(g.arriveX, g.arriveY)
+    val notice = c.crossingNotice
+    if (gi.registry.get(id).getPosition != at) {
+      E2EServer.putDown(gi, id, at)
+      waitUntil(s"put by the $name gate")(c.getLocalPosition == at)
+    }
+    val (dx, dy) = Steps(name)
+    var steps = 0
+    val crossingBefore = c.zoneChange
+    while ((c.zoneChange eq crossingBefore) && (c.crossingNotice eq notice) && steps < 12) {
+      c.movePlayer(dx, dy)
+      Thread.sleep(c.moveStepIntervalMs + 25L)
+      steps += 1
+    }
+  }
+
+  /** In the zone across, placed: the crossing over. */
+  private def crossedInto(c: GameClient, zone: String): Boolean = {
+    val z = c.zoneChange
+    z != null && z.placedNs != 0L && z.zone == zone && inTheWorld(c) &&
+      c.getWorld.regions.exists(_.name == com.gridgame.common.WorldRegistry.mmoZoneTitle(zone))
+  }
+
+  private def zoneOn(ms: MatchServer, name: String): GameInstance = E2EServer.zoneNamed(ms, name)
+
+  @Test def aCrossingCarriesHealthEffectsInventoryCooldownsAndTheTallyToTheGatesPair(): Unit = {
+    val (port, controlPort) = central()
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_h$run", port)
+    val (bob, bobId) = player(s"zs_i$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    goIn(bob, CharacterId.Vampire.id)
+    // The zone across opens on the server with room for it
+    val acrossServer = zoneServer(controlPort)
+    val hub = zoneOn(hubServer, "citadel")
+    E2EServer.putDown(hub, bobId, openNear(hub.world, new Position(hub.world.gate("north").arriveX, hub.world.gate("north").arriveY), 3, 8))
+    // What she has as she goes: 41 health (it was less: no fall her client takes for a fight, and the
+    // regeneration of the walk at most), a slow, two items, her Q cast just now, three kills and two deaths
+    E2EServer.setHealth(hub, aliceId, 20)
+    Thread.sleep(com.gridgame.common.model.Crossing.FightMs + 200L)
+    E2EServer.setHealth(hub, aliceId, 41)
+    E2EServer.slow(hub, aliceId, 6000L, 0.6f)
+    E2EServer.give(hub, aliceId, ItemType.Gem)
+    E2EServer.give(hub, aliceId, ItemType.Heart)
+    val q = CharacterDef.get(CharacterId.Ranger.id).qAbility
+    assertTrue(E2EServer.castNow(hub, aliceId, AttackSlot.Q, q.cooldownMs))
+    E2EServer.setTally(hub, aliceId, 3, 2)
+    waitUntil(s"her client told her health (${alice.getLocalHealth})")(alice.getLocalHealth == 41)
+    waitUntil(s"her client told her items (${alice.getItemCount(ItemType.Gem.id)}, ${alice.getItemCount(ItemType.Heart.id)})")(
+      alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
+    val crossings = new LinkedBlockingQueue[(String, Double)]()
+    alice.crossedListener = (zone, ms) => crossings.add((zone, ms))
+
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice through the north gate, into the Wildwood")(crossedInto(alice, "wildwood"))
+    val (zone, ms) = crossings.poll(5, TimeUnit.SECONDS)
+    assertEquals("wildwood", zone)
+    assertTrue(s"in neither zone ${ms}ms", ms > 0 && ms < 10000)
+
+    // On the Wildwood's server, at its south gate, as she was
+    val wild = zoneOn(acrossServer, "wildwood")
+    assertNotNull("the zone across, opened on the other server", wild)
+    assertNull("not on the hub's", zoneOn(hubServer, "wildwood"))
+    val p = wild.registry.get(aliceId)
+    assertNotNull("in it", p)
+    val south = wild.world.gate("south")
+    assertEquals(new Position(south.arriveX, south.arriveY), p.getPosition)
+    assertEquals(CharacterId.Ranger.id, p.getCharacterId)
+    assertTrue(s"her health (${p.getHealth}), but for what she regenerated on her way to the gate",
+      p.getHealth >= 41 && p.getHealth <= 43)
+    assertTrue("still slowed", p.isSlowed)
+    assertEquals(0.6f, p.getSlowMultiplier, 0.001f)
+    assertEquals("her items", Seq(ItemType.Heart.id, ItemType.Gem.id).sorted, E2EServer.inventory(wild, aliceId))
+    val qAgo = E2EServer.castAgo(wild, aliceId)(AttackSlot.Q)
+    assertTrue(s"her Q as far through its cooldown as it was (${qAgo}ms ago)", qAgo >= 0 && qAgo < 10000)
+    assertEquals("her primary never cast", -1L, E2EServer.castAgo(wild, aliceId)(AttackSlot.PRIMARY))
+    assertEquals("her tally", (3, 2), E2EServer.tally(wild, aliceId))
+    // Her client: in the Wildwood, where she stands, as she was
+    assertEquals(new Position(south.arriveX, south.arriveY), alice.getLocalPosition)
+    waitUntil("her client as the server has her")(alice.getLocalHealth == p.getHealth)
+    assertEquals(1, alice.getItemCount(ItemType.Gem.id))
+    assertEquals(1, alice.getItemCount(ItemType.Heart.id))
+    assertTrue(alice.isSlowed)
+    // Out of the hub, whose server lets her old connection go; Bob, left there, is told she went
+    assertNull(hub.registry.get(aliceId))
+    waitUntil("bob told she went")(!bob.getPlayers.containsKey(aliceId))
+    assertEquals(Some("wildwood"), E2EServer.zoneNameOf(server, aliceId))
+    assertTrue("still in the world's lobby", E2EServer.lobbyOf(server, aliceId).isMmo)
+    assertEquals("never in the browser", 0, closedLobbies.get())
+    // And she plays there: a step taken
+    val before = alice.getLocalPosition
+    alice.movePlayer(0, -1)
+    waitUntil("her step taken there")(wild.registry.get(aliceId).getPosition != before)
+  }
+
+  @Test def aCrossingIsRefusedInAFightAndLetThroughThreeSecondsAfter(): Unit = {
+    val (port, controlPort) = central()
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_j$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    zoneServer(controlPort)
+    val hub = zoneOn(hubServer, "citadel")
+    // A fight her client knows nothing of: the server's word alone
+    E2EServer.fought(hub, aliceId)
+    val foughtAt = System.currentTimeMillis()
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("told why")(alice.crossingNotice != null)
+    assertEquals(com.gridgame.common.protocol.CrossingWord.IN_A_FIGHT, alice.crossingNotice.word)
+    assertNull("never crossing", alice.zoneChange)
+    assertNotNull("still in the hub", hub.registry.get(aliceId))
+    val pad = hub.world.gate("north")
+    waitUntil("put back off the pad")(!pad.onPad(alice.getLocalPosition.getX, alice.getLocalPosition.getY) &&
+      !pad.onPad(hub.registry.get(aliceId).getPosition.getX, hub.registry.get(aliceId).getPosition.getY))
+    assertTrue("well inside the three seconds", System.currentTimeMillis() - foughtAt < com.gridgame.common.model.Crossing.FightMs)
+
+    // Three seconds on, the gate lets her through
+    Thread.sleep(Math.max(0L, foughtAt + com.gridgame.common.model.Crossing.FightMs + 1200L - System.currentTimeMillis()))
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("through, three seconds on")(crossedInto(alice, "wildwood"))
+  }
+
+  @Test def anArrivalIsSafeForTwoSecondsAndNoLongerOrUntilTheyAct(): Unit = {
+    val (port, controlPort) = central()
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_k$run", port)
+    val (carol, carolId) = player(s"zs_l$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    goIn(carol, CharacterId.Ranger.id)
+    val acrossServer = zoneServer(controlPort)
+    val hub = zoneOn(hubServer, "citadel")
+    // Carol through first, then waiting beside the gate Alice will come through
+    walkThrough(carol, hub, carolId, "north")
+    waitUntil("carol in the Wildwood")(crossedInto(carol, "wildwood"))
+    val wild = zoneOn(acrossServer, "wildwood")
+    val gate = wild.world.gate("south")
+    val shooterAt = openNear(wild.world, new Position(gate.arriveX, gate.arriveY - 4), 0, 4)
+    E2EServer.putDown(wild, carolId, shooterAt)
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    val arrivedAt = System.currentTimeMillis()
+    val p = wild.registry.get(aliceId)
+    val full = p.getHealth
+    assertTrue("safe as she arrives", E2EServer.isSafe(wild, aliceId))
+    assertTrue("drawn as shielded to everyone", p.hasShield)
+    val arrow = CharacterDef.get(CharacterId.Ranger.id).primaryProjectileType
+    def shootAtAlice(): Unit = {
+      val at = p.getPosition
+      val dx = (at.getX - shooterAt.getX).toFloat; val dy = (at.getY - shooterAt.getY).toFloat
+      val d = Math.max(0.01f, Math.sqrt(dx * dx + dy * dy).toFloat)
+      E2EServer.shoot(wild, carolId, shooterAt.getX, shooterAt.getY, dx / d, dy / d, arrow)
+    }
+    // Shot within her two seconds: nothing
+    shootAtAlice()
+    Thread.sleep(600)
+    assertTrue("still within them", System.currentTimeMillis() - arrivedAt < com.gridgame.common.model.Crossing.SafeMs)
+    assertEquals("unhurt", full, p.getHealth)
+    // Past them: hurt
+    Thread.sleep(Math.max(0L, arrivedAt + com.gridgame.common.model.Crossing.SafeMs + 300L - System.currentTimeMillis()))
+    assertFalse("no longer safe", E2EServer.isSafe(wild, aliceId))
+    shootAtAlice()
+    waitUntil("hurt, two seconds on")(p.getHealth < full)
+
+    // Back through the gate, once the fight is three seconds behind her: safe again, until she acts (a
+    // shot of her own)
+    Thread.sleep(com.gridgame.common.model.Crossing.FightMs + 300L)
+    walkThrough(alice, wild, aliceId, "south")
+    waitUntil("alice back in the hub")(crossedInto(alice, "citadel"))
+    // (The hub she left empty closed, and opened again as she came back)
+    val back = zoneOn(hubServer, "citadel")
+    assertTrue(E2EServer.isSafe(back, aliceId))
+    val firedAt = System.currentTimeMillis()
+    alice.setMouseWorldPosition(alice.getLocalPosition.getX + 3.5, alice.getLocalPosition.getY + 0.5)
+    alice.pressPrimary()
+    alice.releasePrimary()
+    waitUntil("her safety over as she fires")(!E2EServer.isSafe(back, aliceId))
+    // By her shot, not by running out: well inside the two seconds however late her arrival was seen here
+    assertTrue("over as she fired", System.currentTimeMillis() - firedAt < com.gridgame.common.model.Crossing.SafeMs / 2)
+  }
+
+  @Test def aShotLeftBehindKillsAndTheKillIsTheCrossersWhereSheIsNow(): Unit = {
+    val (port, controlPort) = central()
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_m$run", port)
+    val (bob, bobId) = player(s"zs_n$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    goIn(bob, CharacterId.Vampire.id)
+    val acrossServer = zoneServer(controlPort)
+    val hub = zoneOn(hubServer, "citadel")
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    val wild = zoneOn(acrossServer, "wildwood")
+    assertEquals((0, 0), E2EServer.tally(wild, aliceId))
+    // A shot of hers still flying in the hub she left, into Bob, at his last breath
+    Thread.sleep(2100) // past the safety Bob had as he arrived
+    val b = hub.registry.get(bobId)
+    E2EServer.setHealth(hub, bobId, 1)
+    val at = b.getPosition
+    val from = openNear(hub.world, at, 3, 5)
+    val dx = (at.getX - from.getX).toFloat; val dy = (at.getY - from.getY).toFloat
+    val d = Math.sqrt(dx * dx + dy * dy).toFloat
+    E2EServer.shoot(hub, aliceId, from.getX, from.getY, dx / d, dy / d, CharacterDef.get(CharacterId.Ranger.id).primaryProjectileType)
+    waitUntil("bob killed, his death the hub's")(b.isDead && E2EServer.tally(hub, bobId)._2 == 1)
+    // Hers, in the Wildwood: counted there, and her client told
+    waitUntil("the kill hers, where she is now")(E2EServer.tally(wild, aliceId) == ((1, 0)))
+    waitUntil("her client told")(alice.killCount == 1 && !alice.killFeed.isEmpty)
+    val feed = alice.killFeed.asScala.last
+    assertTrue("hers", feed.byUs)
+    assertEquals("named by whom he played", com.gridgame.client.i18n.I18n.characterName(CharacterDef.get(CharacterId.Vampire.id)), feed.victimName)
+  }
+
+  @Test def aFullZoneRefusesAtItsGateAndAFullHubAtTheDoor(): Unit = {
+    // Every zone seats one
+    val (port, controlPort) = central(seats = _ => 1)
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_o$run", port)
+    val (bob, bobId) = player(s"zs_p$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    zoneServer(controlPort)
+    // The hub full: Bob can't go in, and is told why
+    val refused = new LinkedBlockingQueue[java.lang.Byte]()
+    bob.lobbyActionFailedListener = r => refused.add(r)
+    bob.selectCharacter(CharacterId.Vampire.id)
+    bob.joinMmo()
+    assertEquals(LobbyFailure.HUB_FULL, refused.poll(10, TimeUnit.SECONDS).byteValue)
+    assertNull("not in the world", E2EServer.lobbyOf(server, bobId))
+    // Alice into the Wildwood: full now, and the hub empty
+    val hub = zoneOn(hubServer, "citadel")
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    Thread.sleep(1100) // past the second between arrivals
+    goIn(bob, CharacterId.Vampire.id)
+    // Its gate refuses him: the Wildwood is full (the hub he is in opened afresh, as she left it empty)
+    val bobsHub = zoneServers.map(zoneOn(_, "citadel")).find(gi => gi != null && gi.registry.contains(bobId)).get
+    walkThrough(bob, bobsHub, bobId, "north")
+    waitUntil("told it is full")(bob.crossingNotice != null)
+    assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, bob.crossingNotice.word)
+    assertEquals("wildwood", bob.crossingNotice.zone)
+    assertNull(bob.zoneChange)
+    assertNotNull("still in the hub", bobsHub.registry.get(bobId))
+  }
+
+  @Test def aZoneIsOpenedByItsFirstArrivalAndClosedALingerAfterItsLast(): Unit = {
+    val (port, controlPort) = central(lingerMs = 1500L)
+    val hubServer = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_q$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    val acrossServer = zoneServer(controlPort)
+    val hub = zoneOn(hubServer, "citadel")
+    assertEquals("nothing on the other server yet", 0, acrossServer.zonesHosted)
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    val wild = zoneOn(acrossServer, "wildwood")
+    assertNotNull("opened by her arrival", wild)
+    // The hub, left empty, lingers: back through the gate within it, she is in it as it was
+    walkThrough(alice, wild, aliceId, "south")
+    waitUntil("alice back in the hub")(crossedInto(alice, "citadel"))
+    assertSame("the same hub", hub, zoneOn(hubServer, "citadel"))
+    assertTrue(hub.isRunning)
+    // The Wildwood, left empty, lingers, then closes
+    Thread.sleep(500)
+    assertTrue("lingering", wild.isRunning && acrossServer.zonesHosted == 1)
+    waitUntil("closed a linger after its last")(!wild.isRunning && acrossServer.zonesHosted == 0)
+    // And the world's lobby stays while the hub, with her in it, is open
+    val world = E2EServer.lobbyOf(server, aliceId)
+    assertTrue(world.isMmo)
+    alice.leaveMatch()
+    // Nobody in the world now, but the hub lingers, and the world's lobby with it: its id is the zone's,
+    // which anyone going in before it closes is told, and mustn't be another lobby's meanwhile
+    waitUntil("out of the world's lobby")(E2EServer.lobbyOf(server, aliceId) == null)
+    assertTrue("the hub lingering", hub.isRunning)
+    assertSame("the world's lobby kept while a zone lingers", world, server.lobbyManager.worldLobby)
+    waitUntil("the hub closed a linger after she left")(!hub.isRunning)
+    waitUntil("the world's lobby gone with the last zone")(server.lobbyManager.worldLobby == null)
+  }
 }
+

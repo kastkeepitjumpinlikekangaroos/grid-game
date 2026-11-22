@@ -35,7 +35,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
-| `hud/RegionPainter` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, and a region walked into announced big in its theme's colours |
+| `hud/RegionPainter` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*) |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
@@ -805,6 +805,30 @@ over to its own (bloom's threshold and strength, the vignette, the lights' gain 
 two thirds of the way in half a second: `easeGrade`), and what falls in the last region's weather
 falls out; a new world's grade is set at once, as it always was. So a map with no regions, every
 map a lobby plays, is graded exactly as before.
+
+**Through a gate** into the next zone of the MMO's world (design/mmo.md, *Crossing*) the frame fades
+through the zone's name, on the client's `zoneChange` (`ZoneChangeState`, timed on `frameNanos`):
+dark over 160ms from the cut (the zone left saying we are crossing), held dark while we are in
+neither zone, light again over 450ms once the next zone's join echo has placed us, never before the
+dark would have been whole. The next zone is never drawn half dark: from the moment its world is set
+(`switchedNs`, in `setWorld`) the frame is wholly dark however far the fade had got, since a crossing
+on a fast network is over in a few milliseconds, well inside the 160 (and between its WORLD_INFO and
+the join echo we stand on a spawn point of its, not yet where it puts us), and the frame the join echo
+places us the view is put there at once (`viewPlacedFor`): eased, as the camera follows us, it swept
+across the zone from that spawn point, in the light coming back on a slow network. The zone's name is
+lettered in its region's colours a quarter of the way down the screen (clear of us in the middle as
+the light comes back, and of the HUD), a
+soft glow behind it, as a region's announcement is, from the cut until half a second after the light
+comes back, fading over 450ms (`hud/RegionPainter.drawZoneTitle`), and it is the announcement of the
+zone's region (a zone has one), which walking into it from the gate doesn't make again. Judged in the
+real renderer frame by frame through a crossing (2026-11-22, a throwaway harness on the golden
+frames' launcher): before the view was put at the arrival and the title counted, the region's own
+announcement went up over the zone's as the view swept in. The dark is the composite's overlay
+(`postProcessor.overlayA`, black, the larger of it and any other overlay), so it costs no pass of its
+own, and the nine titles' letters are made once, the first time one is drawn. Behind the dark the
+next zone's world, and its grade with it, is set at once, as any new world's: nobody sees the switch.
+A refused crossing is said over the tray for 2.5s, in a notice's berry
+(`HudPainter.renderCrossingNotice`).
 
 `space` is a station's deck floating in the dark, and is graded nearly as the bright maps are:
 `toneMap` 0, bloom above 0.9 at 0.2 (shots and blasts still glow in the dark), vignette 0.16,

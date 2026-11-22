@@ -216,6 +216,8 @@ final class MatchLauncher(host: LobbyHost) {
     val instance =
       if (lobby.matchId != null) new GameInstance(lobby.id, worldPath, 0, host, lobby.matchId)
       else new GameInstance(lobby.id, worldPath, 0, host)
+    // Its players are told the map as it was named, a zone's with its folder (realm/citadel.json)
+    if (worldFile != null) instance.mapName = worldFile
     instance.persistent = true
     // Too big, and too full, to tell everyone everything: each player is told what is near them
     instance.tellOnlyWhoIsNear()
@@ -236,16 +238,19 @@ final class MatchLauncher(host: LobbyHost) {
   /**
    * `player`, seated in the world's lobby, arrives in it: told a match is starting, as a lobby's
    * players are as theirs starts (the client goes into its match's window and starts afresh), then
-   * put at the hub and sent the world as it stands (GameInstance.arrive).
+   * put at the hub and sent the world as it stands (GameInstance.arrive). Or, crossing in through a
+   * gate (design/mmo.md, *Crossing*), with no GAME_STARTING (it is the same life, which their client
+   * keeps), standing `at` the gate's arrival point with what they `carried`.
    */
-  def arrive(lobby: Lobby, player: Player): Unit = {
+  def arrive(lobby: Lobby, player: Player, at: com.gridgame.common.model.Position = null,
+             carried: com.gridgame.server.game.Carried = null): Unit = {
     val instance = lobby.gameInstance
-    host.outbox.send(new LobbyActionPacket(
+    if (carried == null) host.outbox.send(new LobbyActionPacket(
       host.outbox.nextSeq(), lobby.hostId, LobbyAction.GAME_STARTING, lobby.id,
       0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
       lobby.status, lobby.name
     ), player)
-    instance.arrive(player, lobby.getCharacter(player.getId))
+    instance.arrive(player, lobby.getCharacter(player.getId), at, carried)
   }
 }
 

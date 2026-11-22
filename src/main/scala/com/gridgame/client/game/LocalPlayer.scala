@@ -196,6 +196,8 @@ trait LocalPlayer { this: GameClient =>
   private[game] def handleOwnUpdate(updatePacket: PlayerUpdatePacket): Unit = {
     if (!newWordOn(localPlayerId, updatePacket.getSequenceNumber)) return
     val serverHealth = updatePacket.getHealth
+    // Hurt: a fight a gate won't let us out of for a while (ZoneChange)
+    if (serverHealth < localHealth.get() && placed) fought()
     localHealth.set(serverHealth)
 
     // Handle effect flags from server. A hold (a freeze or a stun), a root and a slow last as long
@@ -320,6 +322,8 @@ trait LocalPlayer { this: GameClient =>
     localPosition.set(join.getPosition)
     localHealth.set(join.getHealth)
     placed = true
+    // Through a gate: in the next zone now (ZoneChange)
+    if (zoneChange != null) arrivedThroughGate()
     AudioManager.playSpawn()
   }
 

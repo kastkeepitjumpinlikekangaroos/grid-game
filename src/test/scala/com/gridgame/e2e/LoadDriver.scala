@@ -3,6 +3,7 @@ package com.gridgame.e2e
 import com.gridgame.client.game.{ClientState, GameClient}
 import com.gridgame.common.{Constants, WorldRegistry}
 import com.gridgame.common.model._
+import com.gridgame.common.protocol.CrossingWord
 import com.gridgame.common.world.WorldLoader
 
 import java.util.UUID
@@ -44,6 +45,23 @@ import scala.util.Random
  * place of those out of their match. The world's server says how its ticks and CPU went in its status
  * line: the central server's with `--status-seconds` (ops/kubernetes/loadtest.sh --mmo), or the
  * server the world is played on.
+ *
+ * {{{
+ * load_driver --mmo --cross --host=H --port=P --stages=200 [--settle=20] [--hold=60] [--seed=1]
+ * }}}
+ *
+ * With `--cross` each player walks from gate to gate through three zones instead (design/mmo.md,
+ * *Crossing*): from the hub (the Citadel) through its north gate into the Wildwood and straight back,
+ * across the Citadel to its east gate, into the Colony and straight back, and round again, each leg by
+ * the shortest way (a distance field from each gate's pad over its zone's open ground), firing at
+ * someone in sight but not in the last fifteen cells before a gate nor for a second after one. A
+ * stage's line says how many
+ * crossings the hold saw and how many a second, the time each spent in neither zone (from its CROSSING
+ * to its join echo: p50, p99, the worst), the gates that refused (in a fight, full, no room), and that
+ * nothing was lost or made on the way: each player's health (the same, or more by what regeneration
+ * gives), inventory and kills and deaths at the cut against half a second after the next zone placed
+ * them, and the tallies everyone else is shown of them. The central server's CPU over the hold, from its
+ * status line, over the crossings, is what a crossing costs it (ops/kubernetes/loadtest.sh --cross).
  */
 object LoadDriver {
   private final class Hand(val c: GameClient, val id: UUID, val rnd: Random) {
@@ -75,7 +93,8 @@ object LoadDriver {
     val run = java.lang.Long.toString(System.currentTimeMillis() % 60466176L, 36)
     val roster = CharacterDef.all.map(_.id.id).toIndexedSeq
     if (flags.contains("mmo")) {
-      mmo(host, port, stages, flags.getOrElse("spread", "150").toInt, flags.getOrElse("settle", "20").toInt,
+      if (flags.contains("cross")) cross(host, port, stages, flags.getOrElse("settle", "20").toInt, holdS, seed, run, roster)
+      else mmo(host, port, stages, flags.getOrElse("spread", "150").toInt, flags.getOrElse("settle", "20").toInt,
         holdS, seed, run, roster)
       return
     }
@@ -335,4 +354,262 @@ object LoadDriver {
     println("Load: done")
     System.exit(0)
   }
+
+
+  /** A player of `--cross`: its client, where it is going, what it carried at the last cut. */
+  private final class Walker(val c: GameClient, val id: UUID, val rnd: Random) {
+    @volatile var zoneFile: String = WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone)
+    @volatile var cameFrom: String = null
+    @volatile var nextHubGate: String = "north"
+    @volatile var nextShot = 0L
+    @volatile var arrivedAt = 0L
+    @volatile var lastNotice: AnyRef = null
+    // At the cut: health, items by kind, kills, deaths
+    @volatile var carried: (Int, Map[Byte, Int], Int, Int) = _
+  }
+
+  /**
+   * `--cross`: stage by stage, players walking gate to gate through three zones (the Citadel, the
+   * Wildwood north of it, the Colony east of it), each zone on whichever zone server the central server
+   * opens it on, and what their crossings took.
+   */
+  private def cross(host: String, port: Int, stages: Seq[Int], settleS: Int, holdS: Int, seed: Long, run: String,
+                    roster: IndexedSeq[Byte]): Unit = {
+    println(s"Load: stages ${stages.mkString(",")} of players crossing gate to gate through the Citadel, the Wildwood " +
+      s"and the Colony, against $host:$port (run $run)")
+    val worlds = new ConcurrentHashMap[String, WorldData]()
+    def load(file: String): WorldData = worlds.computeIfAbsent(file, f => WorldLoader.load("worlds/" + f))
+    val acting = Executors.newScheduledThreadPool(4)
+    val walkers = mutable.Buffer[Walker]()
+    val failures = new java.util.concurrent.atomic.AtomicInteger()
+    val dirs = Seq((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
+    // Each crossing as it ends: when, and its time in neither zone (ms)
+    val crossings = new java.util.concurrent.ConcurrentLinkedQueue[(Long, Double)]()
+    // What came out of each against what went in: health the same, more by regeneration alone, or off;
+    // the items the same or not; the tally the same or not
+    val healthSame = new java.util.concurrent.atomic.AtomicInteger()
+    val healthRegen = new java.util.concurrent.atomic.AtomicInteger()
+    val healthOff = new java.util.concurrent.atomic.AtomicInteger()
+    val itemsSame = new java.util.concurrent.atomic.AtomicInteger()
+    val itemsOff = new java.util.concurrent.atomic.AtomicInteger()
+    val tallySame = new java.util.concurrent.atomic.AtomicInteger()
+    val tallyOff = new java.util.concurrent.atomic.AtomicInteger()
+    val refused = new ConcurrentHashMap[java.lang.Byte, java.util.concurrent.atomic.AtomicInteger]()
+    val offSaid = new java.util.concurrent.atomic.AtomicInteger()
+    val checks = Executors.newSingleThreadScheduledExecutor()
+
+    // How far each cell of a zone is from a gate's pad, walking (4-way, over open ground): a walker steps
+    // to whichever cell round it is nearer
+    val fields = new ConcurrentHashMap[(String, String), Array[Int]]()
+    def field(file: String, gate: String): Array[Int] = fields.computeIfAbsent((file, gate), _ => {
+      val w = load(file)
+      val g = w.gate(gate)
+      val dist = Array.fill(w.width * w.height)(Int.MaxValue)
+      val queue = new java.util.ArrayDeque[Int]()
+      for (x <- g.padX until g.padX + g.padWidth; y <- g.padY until g.padY + g.padHeight) {
+        dist(y * w.width + x) = 0; queue.add(y * w.width + x)
+      }
+      while (!queue.isEmpty) {
+        val at = queue.poll(); val x = at % w.width; val y = at / w.width
+        for ((dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1))) {
+          val nx = x + dx; val ny = y + dy
+          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
+            dist(ny * w.width + nx) = dist(at) + 1
+            queue.add(ny * w.width + nx)
+          }
+        }
+      }
+      dist
+    })
+
+    def waitUntil(what: String, ms: Long)(cond: => Boolean): Unit = {
+      val end = System.currentTimeMillis() + ms
+      while (!cond) {
+        if (System.currentTimeMillis() > end) throw new RuntimeException(s"timed out waiting for $what")
+        Thread.sleep(50)
+      }
+    }
+    def inTheWorld(c: GameClient): Boolean =
+      c.clientState == ClientState.PLAYING && c.isMmoMode && c.isPlaced && c.getWorld.gates.nonEmpty
+    def items(c: GameClient): Map[Byte, Int] =
+      ItemType.all.map(t => t.id -> c.getItemCount(t.id)).filter(_._2 > 0).toMap
+
+    /** Signed up, into the world as a random character, and walking. */
+    def arrive(name: String, rnd: Random): Walker = {
+      val c = new GameClient(host, port, WorldData.createEmpty(Constants.GRID_SIZE, Constants.GRID_SIZE), name)
+      val answer = new AtomicReference[Either[String, UUID]]()
+      c.authResponseListener = (ok: Boolean, id: UUID, message: String) => {
+        if (ok) c.completeAuthAndJoin(id, name)
+        answer.set(if (ok) Right(id) else Left(message))
+      }
+      c.connect()
+      c.sendAuthRequest(name, "hunter22", isSignup = true)
+      waitUntil(s"$name's sign-up", 30000)(answer.get != null)
+      val id = answer.get.fold(m => throw new RuntimeException(s"$name refused: $m"), identity)
+      val w = new Walker(c, id, rnd)
+      c.setWorldFileListener { file =>
+        w.cameFrom = WorldRegistry.mmoZoneOf(w.zoneFile)
+        w.zoneFile = file
+        val ahead = c.preloadedWorld(file)
+        c.setWorld(if (ahead != null) ahead else load(file))
+      }
+      // The zone across loaded ahead into the driver's one copy of each map
+      c.zoneMapLoader = file => load(file)
+      c.crossingListener = _ => w.carried = (c.getLocalHealth, items(c), c.killCount, c.deathCount)
+      c.crossedListener = (_, ms) => {
+        crossings.add((System.currentTimeMillis(), ms))
+        // Not a shot for a second: what it carried is compared half a second on, before any fight of its own
+        w.arrivedAt = System.currentTimeMillis()
+        val before = w.carried
+        // What it carried against what the next zone says, once its inventory has come
+        if (before != null) checks.schedule(new Runnable { def run(): Unit = {
+          val health = c.getLocalHealth
+          var off = false
+          if (health == before._1) healthSame.incrementAndGet()
+          else if (health > before._1 && health - before._1 <= Math.max(2, c.getSelectedCharacterMaxHealth / 25)) healthRegen.incrementAndGet()
+          else { healthOff.incrementAndGet(); off = true }
+          if (items(c) == before._2) itemsSame.incrementAndGet() else { itemsOff.incrementAndGet(); off = true }
+          if (c.killCount == before._3 && c.deathCount == before._4) tallySame.incrementAndGet() else { tallyOff.incrementAndGet(); off = true }
+          // What it was, to tell a loss from what the client hadn't yet heard at the cut
+          if (off && offSaid.incrementAndGet() <= 20) println(s"OFF: ${c.playerName} as ${c.selectedCharacterId} into ${w.zoneFile}: " +
+            s"health ${before._1} -> $health (max ${c.getSelectedCharacterMaxHealth}), items ${before._2} -> ${items(c)}, " +
+            s"tally ${before._3}/${before._4} -> ${c.killCount}/${c.deathCount}, ${ms.toInt}ms in neither zone")
+        }}, 500, TimeUnit.MILLISECONDS)
+      }
+      c.selectCharacter(roster(rnd.nextInt(roster.size)))
+      c.joinMmo()
+      waitUntil(s"$name in the world", 60000)(inTheWorld(c))
+      w
+    }
+
+    /** Where `w` is going in the zone it is in: the Citadel's north and east gates in turn, straight
+      * back out of the other two. */
+    def target(w: Walker): String = WorldRegistry.mmoZoneOf(w.zoneFile) match {
+      case "wildwood" => "south"
+      case "colony" => "west"
+      case _ =>
+        if (w.cameFrom == "wildwood") w.nextHubGate = "east"
+        else if (w.cameFrom == "colony") w.nextHubGate = "north"
+        w.nextHubGate
+    }
+
+    /** One player's hands, every step: a step nearer the gate it is going to, and a shot at someone in
+      * sight, but near the gate. */
+    def act(w: Walker): Unit = try {
+      val c = w.c
+      val notice = c.crossingNotice
+      if (notice != null && (notice ne w.lastNotice)) {
+        w.lastNotice = notice
+        refused.computeIfAbsent(notice.word, _ => new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet()
+      }
+      if (c.clientState != ClientState.PLAYING || !c.isPlaced || c.getIsDead || c.inNeitherZone) return
+      val world = c.getWorld
+      if (world.gates.isEmpty || WorldRegistry.mmoZoneOf(w.zoneFile) == null) return
+      val gateName = target(w)
+      val g = world.gate(gateName)
+      if (g == null) return
+      val dist = field(w.zoneFile, gateName)
+      val pos = c.getLocalPosition
+      def d(x: Int, y: Int): Int = if (x < 0 || y < 0 || x >= world.width || y >= world.height) Int.MaxValue else dist(y * world.width + x)
+      val here = d(pos.getX, pos.getY)
+      val ways = dirs.filter { case (dx, dy) => world.canStep(pos.getX, pos.getY, dx, dy) && d(pos.getX + dx, pos.getY + dy) < here }
+      if (ways.nonEmpty) {
+        val (dx, dy) = ways.minBy { case (dx, dy) => d(pos.getX + dx, pos.getY + dy) * 10 + w.rnd.nextInt(10) }
+        c.movePlayer(dx, dy)
+      } else if (here == Int.MaxValue) {
+        // Somewhere the field doesn't reach (put down by a respawn among walls): a step anywhere open
+        val (dx, dy) = dirs(w.rnd.nextInt(dirs.size))
+        if (world.canStep(pos.getX, pos.getY, dx, dy)) c.movePlayer(dx, dy)
+      }
+      val now = System.currentTimeMillis()
+      if (now >= w.nextShot && now - w.arrivedAt > 1000 && !c.attacksLocked && Crossing.cellsFrom(g, pos.getX, pos.getY) > 15) {
+        val others = c.getPlayers.values().asScala.iterator.filter(_.getId != w.id).toIndexedSeq
+        if (others.nonEmpty) {
+          val t = others(w.rnd.nextInt(others.size)).getPosition
+          c.setMouseWorldPosition(t.getX + 0.5, t.getY + 0.5)
+          c.pressPrimary()
+          c.releasePrimary()
+        }
+        w.nextShot = now + 600 + w.rnd.nextInt(400)
+      }
+    } catch { case e: Throwable => if (failures.incrementAndGet() < 20) System.err.println(s"Load: a walker failed: $e") }
+
+    for (stage <- stages) {
+      val start = System.currentTimeMillis()
+      (walkers.size until stage).grouped(16).foreach { group =>
+        val made = new ConcurrentHashMap[Int, Walker]()
+        val threads = group.map { i =>
+          val t = new Thread(() => try made.put(i, arrive(s"mx$run$i", new Random(seed * 1000003L + i)))
+            catch { case e: Throwable => System.err.println(s"Load: player $i: $e") })
+          t.start()
+          t
+        }
+        threads.foreach(_.join())
+        group.foreach(i => Option(made.get(i)).foreach { w =>
+          walkers += w
+          val step = math.max(50, w.c.moveStepIntervalMs + 15).toLong
+          acting.scheduleAtFixedRate(() => act(w), w.rnd.nextInt(step.toInt).toLong, step, TimeUnit.MILLISECONDS)
+        })
+      }
+      println(s"STAGE-READY $stage: ${walkers.count(w => inTheWorld(w.c))} of ${walkers.size} players in the world after " +
+        s"${(System.currentTimeMillis() - start) / 1000}s; settling ${settleS}s")
+      Thread.sleep(settleS * 1000L)
+
+      val holdStart = System.currentTimeMillis()
+      println(s"HOLD-START $stage $holdStart")
+      Seq(healthSame, healthRegen, healthOff, itemsSame, itemsOff, tallySame, tallyOff).foreach(_.set(0))
+      refused.clear()
+      val rtts = mutable.ArrayBuffer[Int]()
+      for (_ <- 1 to holdS) {
+        Thread.sleep(1000)
+        walkers.foreach { w => val r = w.c.lastRoundTripMs; if (r >= 0 && inTheWorld(w.c)) rtts += r }
+      }
+      val holdEnd = System.currentTimeMillis()
+      // What everyone else is shown of each player's kills and deaths, against their own
+      var seenRight = 0; var seenWrong = 0
+      for (w <- walkers; other <- walkers if (other ne w) && w.c.getPlayers.containsKey(other.id)) {
+        if (w.c.killsOf(other.id) == other.c.killCount && w.c.deathsOf(other.id) == other.c.deathCount) seenRight += 1
+        else seenWrong += 1
+      }
+      val held = crossings.asScala.filter { case (at, _) => at >= holdStart && at <= holdEnd }.map(_._2).toIndexedSeq.sorted
+      def pct(xs: IndexedSeq[Double], p: Double): Double = if (xs.isEmpty) -1 else xs(math.min(xs.size - 1, (p / 100 * xs.size).toInt))
+      val out = walkers.count(w => w.c.clientState != ClientState.PLAYING || !w.c.isMmoMode)
+      val sortedRtt = rtts.sorted
+      def rtt(p: Double): Int = if (sortedRtt.isEmpty) -1 else sortedRtt(math.min(sortedRtt.size - 1, (p / 100 * sortedRtt.size).toInt))
+      val words = refused.asScala.map { case (w, n) => s"${CrossingWord.nameOf(w)} ${n.get}" }.mkString(", ")
+      println(f"STAGE $stage: crossing, ${walkers.size} players, ${held.size} crossings in the hold " +
+        f"(${held.size.toDouble / holdS}%.1f a second), in neither zone p50 ${pct(held, 50)}%.0fms p99 ${pct(held, 99)}%.0fms " +
+        f"max ${if (held.isEmpty) -1.0 else held.last}%.0fms; refused: ${if (words.isEmpty) "none" else words}; " +
+        s"health the same ${healthSame.get}, more by regeneration ${healthRegen.get}, off ${healthOff.get}; " +
+        s"items the same ${itemsSame.get}, off ${itemsOff.get}; tally the same ${tallySame.get}, off ${tallyOff.get}; " +
+        s"tallies shown right $seenRight, wrong $seenWrong; rtt p50 ${rtt(50)}ms p99 ${rtt(99)}ms; $out players out of the world; " +
+        s"hold $holdStart-$holdEnd")
+    }
+
+    // Hands off: the last crossings over, then who everyone is said again (every other saying, every
+    // Sight.SayAgainMs: a kill made by a shot left in another zone is told only to its maker, and their
+    // board catches up then), and what everyone else is shown of each player's kills and deaths against
+    // their own, with nothing changing them. A stage's line is taken mid-fight, where a kill a tick old
+    // is still on its way to whoever saw it
+    val quietMs = 2L * Sight.SayAgainMs + 2000L
+    acting.shutdownNow()
+    acting.awaitTermination(5, TimeUnit.SECONDS)
+    Thread.sleep(quietMs)
+    var right = 0; var wrong = 0
+    for (w <- walkers; other <- walkers if (other ne w) && w.c.getPlayers.containsKey(other.id)) {
+      if (w.c.killsOf(other.id) == other.c.killCount && w.c.deathsOf(other.id) == other.c.deathCount) right += 1
+      else {
+        wrong += 1
+        if (wrong <= 5) println(s"QUIET-WRONG: ${w.c.playerName} shows ${other.c.playerName} " +
+          s"${w.c.killsOf(other.id)}/${w.c.deathsOf(other.id)}, who has ${other.c.killCount}/${other.c.deathCount}")
+      }
+    }
+    println(s"QUIET: nobody acting for ${quietMs / 1000.0}s, tallies shown right $right, wrong $wrong; " +
+      s"${walkers.count(_.c.inNeitherZone)} in neither zone, ${walkers.count(w => !inTheWorld(w.c))} out of the world")
+    checks.shutdownNow()
+    walkers.foreach(w => try w.c.disconnect() catch { case _: Throwable => })
+    println("Load: done")
+    System.exit(0)
+  }
 }
+

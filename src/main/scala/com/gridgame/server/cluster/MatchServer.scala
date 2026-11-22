@@ -59,7 +59,10 @@ import scala.jdk.CollectionConverters._
 final class MatchServer(config: MatchServer.Config) extends PacketRouter with LobbyHost with ZoneHosting {
   import MatchServer._
 
-  val rateLimiter = new RateLimiter()
+  // A zone server is connected to anew at every crossing into one of its zones, a player's every few
+  // seconds at most: its connections a minute from one address are a crossing's (CrossingsPerMinute)
+  val rateLimiter = new RateLimiter(connectionsPerMinute =
+    if (config.zones > 0) Math.max(RateLimiter.MAX_CONNECTIONS_PER_MINUTE, CrossingsPerMinute) else RateLimiter.MAX_CONNECTIONS_PER_MINUTE)
   val replayGuard = new ReplayGuard()
   val sessions = new Sessions(rateLimiter, replayGuard)
   val outbox = new Outbox(sessions)
@@ -272,6 +275,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
       // About one of the MMO's zones: one at a time on the lifecycle's thread, in the order sent
       if (msg.has("zone")) lifecycle.execute(() => guarded(s"zone ${ControlLink.kindOf(msg)}")(zoneMessage(msg)))
       else ControlLink.kindOf(msg) match {
+        // Which ways into the MMO's zones are shut now: what every gate here reads at its pad
+        case "ways" => waysMessage(msg)
         case "start" =>
           val spec = MatchSpec.fromJson(msg)
           lifecycle.execute(() => guarded("start")(startMatch(spec)))
@@ -632,6 +637,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   }
 
   def handleDisconnect(channel: Channel): Unit = {
+    // A crosser's old connection, closed by their client now it is in the zone across
+    departed.remove(channel)
     // A channel that was the player's session's (one replaced or let go is forgotten before it closes)
     val pid = sessions.channelClosed(channel)
     if (pid == null) return
@@ -670,6 +677,12 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
 object MatchServer {
   private val RedialMs = 2000L
   private val ReleaseDelayMs = 2000L
+
+  /** New connections a minute a zone server takes from one address: every crossing into one of its zones
+    * is a connection (a TLS handshake and a ticket's login), and a player can walk out of a zone and
+    * back through the same gate every few seconds. A central server's five (RateLimiter) would refuse
+    * the sixth crossing of a minute; one a second, from one address, is more than walking makes. */
+  val CrossingsPerMinute = 60
 
   /** How many slots of matches a match server plays at once when neither its flag nor Agones says:
     * what the load test found a pod of the fleet's size plays without its ticks running late

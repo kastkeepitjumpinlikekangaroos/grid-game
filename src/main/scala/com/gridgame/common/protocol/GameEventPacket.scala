@@ -30,6 +30,38 @@ object GameEvent {
     * goes with the tick's datagram, so it may be lost: a player nothing is heard of for a while is
     * out of sight all the same. */
   val OUT_OF_SIGHT: Byte = 9
+  /** In the MMO's world, the packet's player (the one it is sent to) and a gate between two zones
+    * (design/mmo.md, *Crossing*): what became of their step onto its pad in `rank` ([[CrossingWord]]),
+    * and the zone the gate leads to in `teamId` (its place in WorldRegistry.MmoZones). By TCP. GOING
+    * comes from the zone they leave, at once: the cut in what it says, nothing of it after this taken;
+    * a refusal from that zone too; TO_THE_HUB from the server they are logged in to. */
+  val CROSSING: Byte = 10
+}
+
+/** What became of a step onto a gate's pad (GameEvent.CROSSING's `rank`). */
+object CrossingWord {
+  /** Out of this zone, on the way to the next: the client's screen changes now. */
+  val GOING: Byte = 0
+  /** Refused: they took or dealt damage too lately (Crossing.FightMs). */
+  val IN_A_FIGHT: Byte = 1
+  /** Refused: the zone across is full (its seats). */
+  val FULL: Byte = 2
+  /** Refused: no server has room to open the zone across. */
+  val NO_ROOM: Byte = 3
+  /** On the way, but to the hub instead: the zone across couldn't be had after all. */
+  val TO_THE_HUB: Byte = 4
+
+  def isRefusal(word: Byte): Boolean = word == IN_A_FIGHT || word == FULL || word == NO_ROOM
+
+  /** For a log line. */
+  def nameOf(word: Byte): String = word match {
+    case GOING => "going"
+    case IN_A_FIGHT => "in_a_fight"
+    case FULL => "full"
+    case NO_ROOM => "no_room"
+    case TO_THE_HUB => "to_the_hub"
+    case other => s"word $other"
+  }
 }
 
 /**
@@ -43,6 +75,10 @@ object GameEvent {
  *
  * spawnX, spawnY: where a RESPAWN brings the player back, where a KILL's victim fell (zeros from
  * a server before 2026-11-15, which didn't say), and a SIGHT's cell.
+ *
+ * rank: a SCORE_ENTRY's place; a KILL's victim's character, plus one (0: not said, from a server before
+ * 2026-11-22), for a client that doesn't know the victim (killed in a zone the killer has left); a
+ * CROSSING's word (CrossingWord), its zone in teamId.
  */
 class GameEventPacket(
     sequenceNumber: Int,

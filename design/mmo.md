@@ -5,8 +5,11 @@ the player straight into it, as the character they last picked, and they stay un
 was built on 2026-11-16 as a first version to try out (the capacity research before it is in
 `plans/mmo-findings.md`), in which everyone heard everything said in the world, as in a match. Since
 2026-11-21 **each player is told only what is near them** (*Told only what is near*), which is what
-lets it hold a thousand and more rather than a match's worth (*How many it holds*). A match is told
-as it always was: none of this is a match's.
+lets it hold a thousand and more rather than a match's worth (*How many it holds*). Since 2026-11-22
+it is **nine zones joined by gates**, each played on a zone server of its own (*Cut into zones*,
+*Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have,
+and the world holds what its zones hold together. A match is told as it always was: none of this is a
+match's.
 
 ## The world: The Realm
 
@@ -14,7 +17,8 @@ as it always was: none of this is a match's.
 `scripts/generate_realm.py` (scripts/CLAUDE.md, *The MMO's world*). Nine regions on a three by
 three grid, each the ground of a theme of characters in a block of wilderness of its own, a border
 between every two blocks with a gatehouse where the road between them crosses it, the sea all
-round:
+round. It is played as the nine zones cut from it (*Cut into zones*), not whole: the whole map is
+still made, since the zones are cut from it and a map of the world would be drawn from it.
 
 | | west | middle | east |
 |---|---|---|---|
@@ -43,8 +47,8 @@ round:
   seen or shot across a border. **Where a road crosses one is a gatehouse** (twelve): the way through,
   the road's width, paved with runes in lines of light that glow at night, a tower of pale stone with
   a red banner down each face either side of each mouth, made of tiles of the gate's own so it reads
-  as a door through the border from a screen away on any ground. In the one world played now, a
-  gatehouse is ground walked through like any other.
+  as a door through the border from a screen away on any ground. Its way through is where one zone
+  ends and the next begins: walking into it is crossing (*Crossing*).
 - **The wilderness takes the look of its block's region**: snowfields and pines round the Tundra,
   meadows and woods round the Wildwood, beaches and palms round the Archipelago, dead grass and dead
   trees round the Necropolis (its roads lit by lanterns), farmland round the Citadel, rocky badlands
@@ -74,10 +78,10 @@ the gatehouse's way through, against the edge of its map, which ends in the midd
 the zone and gate it leads to (the one across the line, whose pad meets it), and where someone
 arriving through it stands, on the road five cells in from the border, clear of the pad. Twelve pairs.
 
-**The zones are not played yet.** Stepping onto a pad will be the crossing, into the gate's pair on
-the next zone's server, once crossing is built (plans/mmo-scale-3-regions.md, phase 3); until then
-the world played is the whole of `the_realm.json`, on one zone server, its gatehouses walked through
-as ground. Each zone is held to every map's rules, and to its own (`WorldMapsTest`'s `ZoneBorders`,
+**The zones are what is played** (since 2026-11-22: plans/mmo-scale-3-regions.md, phase 3), each a
+world of its own on a zone server: everyone going in arrives in the Citadel's, and stepping onto a pad
+is the crossing, into the gate's pair in the next zone (*Crossing*). Each zone is held to every map's
+rules, and to its own (`WorldMapsTest`'s `ZoneBorders`,
 and `scripts/map_audit.py`'s `gate_problems` before the generator writes it): every pad open ground
 against the map's edge, an arrival standing on open ground clear of the pads, a walk from the zone's
 ground leaving the map only by a pad, no line of cells a shot flies over joining its ground to an edge
@@ -91,23 +95,27 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
   queue) and asks to go in (`Screens.enterMmo`, `GameClient.joinMmo`: LOBBY_ACTION `MMO_JOIN`,
   carrying the selected character). The match window opens as the world's server says it is
   starting. If the server refuses, the lobby browser comes up saying why
-  (`Theme.worldFailureMessage`: the world full, the server with no room to open it, too soon after the
-  last time, already in a lobby).
-- **The world is played on a zone server, not on the server players log in to** (built 2026-11-22:
-  plans/mmo-scale-3-regions.md, phase 1). A zone server is a match server that hosts zones of the
-  world (`--zones`, one each for now: the whole Realm is one zone) as well as, or instead of, matches
+  (`Theme.worldFailureMessage`: the hub full, the world full, the server with no room to open it, too
+  soon after the last time, already in a lobby).
+- **The world is played on zone servers, not on the server players log in to** (built 2026-11-22:
+  plans/mmo-scale-3-regions.md, phases 1 and 3). A zone server is a match server that hosts zones of
+  the world (`--zones`, how many at once: one by default) as well as, or instead of, matches
   (`server/cluster`: `ZoneHosting`; design/networking.md, *Match servers*). With a control port the
   central server's zone servers are the match servers that register on it (on Kubernetes, the
   match-server fleet's pods, which host a zone each beside their matches until the zones have a fleet
   of their own: ops/kubernetes/CLAUDE.md); without one, the server starts a zone server inside its own
-  process as it starts (`GameServer.startOwnZoneServer`), on a port the system chooses (`--zone-port`
-  or `GRIDGAME_ZONE_PORT` names one, for a server reached through a firewall or a router, which opens
-  it as it opens its own), and plays the world there. So there is one way into the world, everywhere,
-  the tests' included.
+  process as it starts (`GameServer.startOwnZoneServer`), with room for all nine zones, on a port the
+  system chooses (`--zone-port` or `GRIDGAME_ZONE_PORT` names one, for a server reached through a
+  firewall or a router, which opens it as it opens its own), and plays the world there. So there is one
+  way into the world and one way across it, everywhere, the tests' included.
 - **The central server** (`LobbyHandler.handleWorldJoin`) keeps the world as one lobby, `Lobby.Mmo` its
   match type: the record of who is in the world at all, from the moment its first player asks until
-  its last has left. Everyone is seated in it (`Lobby.addToWorld`) and sent JOINED, and its zones'
-  director (`cluster/ZoneDirector`) takes them in. It has the hub's zone opened (`open`) on the
+  its last has left and its last zone has closed. It seats what the zones seat together (5,400:
+  `ZoneDirector.worldSeats`, *A zone's seats*). Everyone is seated in it (`Lobby.addToWorld`) and sent
+  JOINED, and its zones' director (`cluster/ZoneDirector`) takes them in, into the hub's zone, the
+  Citadel's (`WorldRegistry.MmoHubZone`): **a full hub refuses going in** (LobbyFailure `HUB_FULL`:
+  everyone comes into the world there), and someone already in the world going in again is let in
+  whatever it holds. It has the hub's zone opened (`open`) on the
   registered server with the most room for zones as its first player is on the way (there,
   `MatchLauncher.openWorld`: the world's match made, `persistent`, and started with nobody in it, on
   that server's own sockets and clocks), and has the zone's server expect each arrival (`expect`: who,
@@ -128,17 +136,23 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
   reads as the host it logged in to: whatever address or name it reached that one by.
 - **Arriving** (`GameInstance.arrive`, in `server/game/Arrivals.scala`, on the zone server): put at
   the hub, on a spawn point of the Citadel with nobody alive within twelve cells of it if there is
-  one, as the character asked for; sent which match and the map, their own join, their inventory and
-  their state (`JoinRequests.admit`); and, as the world's next tick ends, the sight cell the server
-  has them in and everyone and everything in sight of it, while whoever is in sight of them is told
-  who has arrived (*Told only what is near*). The hub is wider than anyone sees: two who arrive at
-  once may not be told of each other at all.
+  one, as the character asked for, a life afresh (nothing kept from a visit before, the tally at
+  nothing); sent which match and the map, their own join, their inventory and their state
+  (`JoinRequests.admit`); and, as the world's next tick ends, the sight cell the server has them in
+  and everyone and everything in sight of it, while whoever is in sight of them is told who has arrived
+  (*Told only what is near*). The hub is wider than anyone sees: two who arrive at once may not be told
+  of each other at all. **Every arrival is safe for two seconds** (*Crossing*): nothing hurts them
+  until then or until they act.
 - **Leaving** is leaving any match (the Esc menu's **Leave the world**, pressed twice, or losing the
   connection to the central server): the central server takes them out of the world's lobby and tells
   the zone server (`remove`), and whoever knew them is told (PLAYER_LEAVE). A player whose connection to
   the zone server drops, who goes quiet there, or who never comes within 30s, is taken out by it
-  (`left`), and out of the world's lobby. The last to leave closes the zone (`close`), and with it the
-  world: opening it again starts it afresh, its items, traps and scores gone with it.
+  (`left`), and out of the world's lobby. **A zone nobody is in closes five minutes after its last
+  player went** (`ZoneDirector.LingerMs`, the owner's default: plans/mmo-scale-0-overview.md,
+  *Decisions*, 4), its server told `close`: anyone coming into it before then finds it as it was, its
+  items, traps and fences with it, and after it, afresh. The world's lobby stays while any zone is
+  open, lingering ones among them (`WorldZones.zonesOpen`; the director says when its last has closed),
+  so the world is gone, its scores with it, only once every zone has closed.
 - **A zone server going away** (its process stopped, its pod deleted, the way to it broken) drops its
   players' connections. A client whose connection to the world's server drops while it plays there
   asks to go in again (`MatchConnection.lostTheMatchServer`): the match's window stays up, nothing of
@@ -158,6 +172,92 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
   a second from the same player's last.
 - It is listed nowhere (the lobby browser leaves it out) and a lobby JOIN can't reach it.
 
+## Crossing
+
+Walking into a gatehouse takes a player through it into the next zone, on whichever zone server plays
+that one (built 2026-11-22: plans/mmo-scale-3-regions.md, phase 3). The rules are
+`common/model/Crossing`, which both ends keep; the zone's side is `Crossings` (server/game), the
+central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`.
+
+- **A step from ground off every pad onto a gate's pad is the crossing**, when the server takes it
+  (`StepRequests`: a step, or a dash's or a blink's, judged as any is). The step is never walked or
+  told: either the player goes, or the pad is a wall to them. A move the server makes itself (a push, a
+  pull, a star's landing) never crosses: whoever it puts on a pad is still in the zone, and crosses by
+  stepping off and on. Nobody held where they stand crosses.
+- **Two rules keep a gate from being a way out of a lost fight, or a place to wait for whoever comes
+  through** (the owner's defaults: plans/mmo-scale-0-overview.md, *Decisions*, 2):
+  - **Nobody crosses within three seconds of taking or dealing damage** (`Crossing.FightMs`;
+    `Player.lastFoughtAt`: any damage taken, a burn's or a poison's bite among it, and any dealt
+    straight, by a hit, a blast, a splash or a trap, but not the later bites of a burn or poison one
+    left on someone). Refused, the step is put back (a server move, every 250ms at most: a client
+    walking on into the pad has each step refused until it hears) and the client told why (CROSSING
+    `IN_A_FIGHT`, once a second at most).
+  - **An arrival is safe for two seconds** (`Crossing.SafeMs`; `Player.safeUntil`), every arrival,
+    the hub's too: nothing touches them, as the shield item keeps everything off (no shot, blast,
+    splash, trap or pull: it is drawn as the shield), until it runs out or they act (fire, cast, throw a
+    trap, use an item, raise a barrier, phase, press R: anything that could hurt someone ends it). A
+    respawn isn't an arrival.
+- **A gate into a full zone refuses** (CROSSING `FULL`: the zone at its seats, `ZoneDirector.Seats`), as
+  does one into a zone not open that no server has room to open (`NO_ROOM`). The central server tells
+  every zone server which ways are shut whenever that changes ("ways"), so the pad is judged where the
+  step is, with no round trip. Someone who stepped through just as the zone across filled is taken in
+  all the same: a seat or two over, for a moment, rather than a player turned back from neither zone.
+- **Going through** (`Crossings.crossOut`, once: `Player.startCrossing`):
+  1. The zone takes the player out at once, as a leaver: whoever saw them is told they left, their
+     traps go with them, a barrier comes down, their shots in the air fly on. It tells their client by
+     TCP that they are crossing, and into which zone (GAME_EVENT CROSSING `GOING`: the cut, after which
+     the client takes nothing that zone says), and the central server what they carry ("crossing": the
+     gate, the zone and gate across, `Carried`).
+  2. The central server's director makes them a new arrival in the zone across (opened if it isn't, on
+     the server with the most room for zones, as the hub's is) at the gate across, and has that zone's
+     server expect them with what they carry ("expect", `at` the gate's name).
+  3. On "expecting" the player is sent `MATCH_ASSIGN`, as anyone going in is.
+  4. The client connects to the next zone's server **before** closing its connection to the last, logs
+     in with its ticket and is sent the zone as an arrival through that gate (below), with no
+     GAME_STARTING: it is the same life. Then it closes the connection it left (a zone server closes one
+     still open 30s on itself).
+
+  Should no server have room for the zone across after all (between the step and the director's turn,
+  it closed or its server went), the player goes to the hub instead, carrying what they had, and is
+  told so (CROSSING `TO_THE_HUB`: "The Wildwood could not be opened: on to the Citadel"). And nobody is
+  left in neither zone: a crossing that comes to nothing at the client's end (the new connection refused
+  or lost, or nothing at all within 15s: `MatchConnection.CrossingTimeoutMs`) goes back into the world
+  at the hub, as a lost zone server does.
+- **What is carried** (`server/game/Carried`, JSON on the control link): the character, health, every
+  timed effect with how long it has left (a freeze, a stun, a knock-up, a root, a slow, a speed boost,
+  the shield, the gem's speed, a burn or a poison, which bites on and whose kill is nobody's), the
+  inventory, each attack's clock and R's (the validator's own: `PacketValidator.carryOut`, `carryIn`),
+  when a phase and a barrier were last cast, when they last fought, and their kills and deaths
+  (`KillTracker.set`: the tally others are shown, from their join, is right). A time goes as how long
+  before or after the crossing, so it means the same on a server whose clock says another. The zone
+  across puts it all back before anyone there sees them (`GameInstance.arrive`, given where an arrival
+  through the gate stands, five cells in from the border's face, clear of the pads), and sends them the
+  zone: WORLD_INFO (its map), their own join (where they stand, their health), their inventory, their
+  state, then, as its next tick ends, their sight cell and what is in sight of it.
+- **What is left behind**: shots in flight, which can still hit and still kill. **That kill is the
+  crosser's**: the zone it happens in says so ("credit"), the central server passes it to the zone they
+  are in now (or adds it to what they carry, if they are on their way), and there it is counted and they
+  are told (a KILL naming the victim's character, since nobody there knows the victim). Others there see
+  it on the board the next time who the crosser is is said again (every other saying, within five
+  seconds: *Told only what is near*); the victim's zone tells of the death as of any.
+- **On the client** (`GameClient.zoneChanging`: client/game/CLAUDE.md, *What is forgotten when*): the
+  players, projectiles, items, traps, fences and sight of the zone left are forgotten; our character,
+  health, inventory, effects, cooldowns, R's minute, our tally, the kill feed, our run of kills and the
+  chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
+  fades through the zone's name** (render/CLAUDE.md, *Through a gate*), and **input is held** until the
+  next zone's join echo places us (`inNeitherZone`): nothing walks, fires or casts, and nothing about
+  the zone is sent anywhere. **The zone across is loaded ahead**, on a thread of its own, once we are
+  within 40 cells of a gate into it (`Crossing.LoadAheadCells`), so a crossing waits for nothing of
+  the map's.
+- **A refusal is said** over the HUD for a moment, in the berry of a notice: "No way through a gate in a
+  fight", "The Wildwood is full", "No server has room to open the Wildwood". The client also keeps
+  from walking into one it can see coming: a pad is a wall to it while it knows it is in a fight (by
+  its own count of damage taken and dealt) and for three seconds after the server said a way is shut.
+  The server decides; this only spares a client the refused step and the putting back.
+- **The time in neither zone** is what a crossing costs a player (a TLS handshake, a login, the zone
+  sent), and every crossing goes through the central server: both are measured (*How many it holds*,
+  *What a crossing costs*).
+
 ## A world that doesn't end
 
 `GameInstance.persistent`:
@@ -167,9 +267,10 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
 - **R is ready from the first moment**, as in practice (`firstResetFrom`, and the client's
   `startResetCooldown`): the world began long before most of its players arrive.
 - **A death brings a player back near where it happened** (`worldSpawn`): at a spawn point of the
-  region they fell in, or, in the wilderness, of the region whose edge is nearest; one with nobody
-  alive within twelve cells of it if there is one, else the one furthest from anyone. Every region
-  has spawn points (the large maps' own, 56 each, the Colony's 49).
+  region they fell in, or, in the wilderness, of the region whose edge is nearest (in a zone, its own
+  region, the one it has); one with nobody alive within twelve cells of it if there is one, else the
+  one furthest from anyone. Every region has spawn points (the large maps' own, 56 each, the Colony's
+  49).
 - Everything else is a free-for-all match's: combat, items (forty on the ground at most, as in any
   match), traps, the kill feed and runs of kills, the scoreboard Tab holds up (headed MMO) — of
   what is in sight: the feed is the kills seen (and our own, wherever), the board whoever is in
@@ -373,13 +474,50 @@ and the Tundra's, for the large maps' (every other region is about its size and 
   a cloud's cores, slower than the M4's the bench ran on; for its network, since a zone's crowd of a
   thousand sends over two gigabits a second; and for the edge moving ±100 between runs. At 600 a
   zone's crowd is about 330 in sight of each, half a core, 0.8 Gbit/s, 1.3 Mbit/s a player
-  (the stages at 500 and 750). The seats are carried to the zone's server with "open" and not enforced
-  yet: crossing, which opens these zones, isn't built (plans/mmo-scale-3-regions.md, phase 3). The
-  world played until then, the whole Realm, still seats the world's lobby's 1,000.
-- **Nine zones seat 5,400 together**, which is not a measurement of nine at once: what each holds is
-  measured on its own, and that zones on servers of their own cost each other nothing is phase 4's to
-  show (plans/mmo-scale-0-overview.md, *What this machine can and can't say*). The hub's is the one
-  every arrival comes into, and the first to fill; a second copy of a full zone is phase 5's.
+  (the stages at 500 and 750). The seats are held at the door (a full hub refuses going in: everyone
+  comes into the world there) and at every gate (one into a full zone refuses: *Crossing*), and carried
+  to the zone's server with "open" (its lobby's seats there).
+- **Nine zones seat 5,400 together** (the world's lobby's seats, `ZoneDirector.worldSeats`), which is
+  not a measurement of nine at once: what each holds is measured on its own, and that zones on servers
+  of their own cost each other nothing is phase 4's to show (plans/mmo-scale-0-overview.md, *What this
+  machine can and can't say*). The hub's is the one every arrival comes into, and the first to fill; a
+  second copy of a full zone is phase 5's. A server started alone plays all nine on the zone server
+  inside it, one process: what nine zones at once hold on one machine hasn't been measured.
+
+**What a crossing costs, 2026-11-22** (plan 3's phase 3: *Crossing*). Real clients walking gate to
+gate through three zones, each on a zone server of its own (`e2e:load_driver --mmo --cross`;
+ops/kubernetes/CLAUDE.md, *Crossing, from real clients*): from the Citadel north into the Wildwood
+and straight back, across the Citadel to its east gate, into the Colony and straight back, and round
+again, firing at whoever is in sight but not near a gate. Docker's VM, each zone server pinned to a
+CPU of its own, the central server and the driver on five others, a minute's hold at each stage, three
+runs; and the same world with nobody crossing, back to back, for the central server's CPU without it:
+
+| Players | Crossings a second | In neither zone p50 / p99 / worst | Refused in a fight | The central server's cores (without crossing) |
+|---|---|---|---|---|
+| 100 | 6.4-6.5 | 11 / 27-30 / 31-32ms | 276-282 a minute | 0.044-0.048 (0.044) |
+| 200 | 7.4-7.6 | 7-9 / 16-20 / 18-52ms | 357-410 a minute | 0.030-0.036 (0.030-0.032) |
+
+- **The time in neither zone** (from the client's CROSSING to the next zone's join echo placing it) is
+  10ms at the median here, where the network takes no time: the director's few messages, a TLS
+  handshake, the ticket's login and the zone sent. A real network adds three round trips to it (TCP's
+  handshake, TLS 1.3's, the login): at a 40ms round trip, about 130ms, against the plan's aim of half
+  a second; the fade's 160ms to dark hides most of it.
+- **What a crossing costs the central server is lost in what it does anyway** (the sessions and the
+  heartbeats of the same players): its CPU with crossing was what it was without, within 0.006 of a
+  core, so at most a millisecond a crossing, and likely far less. Every crossing goes through it, as
+  every login does; at this cost it is not what limits the world.
+- **Nothing was lost or made on the way.** Of 2,579 crossings compared (each player's health, items and
+  kills and deaths as their client had them at the cut, against half a second after the next zone
+  placed them), health was the same or more by what regeneration gives in that time in all but two,
+  the items the same in all but one, and the tally the same in every one. The one of those printed in
+  full was the client's own view lagging the server's before the cut, which the next zone set right
+  (ops/kubernetes/CLAUDE.md, *Crossing, from real clients*); the other two weren't printed, and fit
+  the same, or an item picked up in the tick before the step, whose word is handed out after the
+  cut. With everyone's hands off and who everyone is said again, the kills and deaths each player was
+  shown of everyone else were their own, every one (8,003 of 8,003); mid-fight a tick-old kill is
+  still on its way to whoever saw it (1-2% of what each is shown, at any moment).
+- Nobody was out of the world at any moment; the gates refused only for fights (the zones seat 600,
+  and three were open).
 
 **Played on a zone server, 2026-11-22** (plan 3's phase 1: *Going in, and leaving*). The world bench plays
 a `GameInstance` in a process of its own, which this doesn't change: its rows below hold for a zone
@@ -545,11 +683,10 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **One thread sent a process's datagrams** then, and on this Mac it was what filled first: about
   250,000 a second. At 3,000 in this bench it was full and the excess dropped (the server stayed up
   and its ticks on time: 10ms each, of 30). Several do now: the tables above.
-- **The world seats 1,000** (`Constants.MMO_MAX_PLAYERS`; `GRIDGAME_WORLD_PLAYERS` says otherwise
-  for a server that holds more or fewer): half of what was measured held, for a cloud's slower
-  cores and for the way in (which, measured since, takes a sixth to three tenths off). Set before
-  plan 1, which about doubled what a server holds by UDP in Linux; left as it is (the seats are the
-  owner's call, and plan 3 gives each zone its own).
+- **The world seated 1,000** then (`Constants.MMO_MAX_PLAYERS`, and `GRIDGAME_WORLD_PLAYERS` to say
+  otherwise): half of what was measured held, for a cloud's slower cores and for the way in (which,
+  measured since, takes a sixth to three tenths off). Both are gone since 2026-11-22, when the zones
+  came to be played: each zone seats its own, and the world what they seat together (*A zone's seats*).
 - **What the same bench said along the way**, each at 2,000: told by range alone, 2.0 cores and
   1.84 Gbit/s; placing the dead no longer measuring every spawn point against everyone in the
   world, and the grids' keys no longer colliding (a `Long` of `x` and `y` in its halves hashes to
@@ -570,28 +707,37 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   lettered big where a kill is announced, in its theme's colours (the hub gold, the volcano ember,
   the night violet, the sea and space sky, the snow dusk, the green leaf). A region left and come
   back to within twenty seconds isn't announced again, nor anything before the server has placed us.
-- The render bench draws it: `--map=the_realm.json --at=x,y --mmo` (client/CLAUDE.md).
+- **Through a gate the frame fades through the next zone's name** (`ZoneChangeState`, drawn by
+  `GLGameRenderer` and `hud/RegionPainter`): dark over 160ms from the moment the zone left says we are
+  crossing, held dark while we are in neither zone, light again over 450ms once the next zone has
+  placed us (never before the dark would have been whole, and the next zone never drawn half dark:
+  wholly dark from the moment its world is set), the view put where the next zone placed us at once,
+  and the zone's name lettered a quarter of the way down the screen in its region's colours all the
+  while and half a second after: the announcement of its region, which walking into it from the gate
+  doesn't make again.
+- The render bench draws it: `--map=realm/<zone>.json --at=x,y --mmo` (client/CLAUDE.md), or the
+  whole world, `--map=the_realm.json`.
 
 ## Not built yet
 
 - **Less to send**: a shot's position in a dozen bytes as a step's is, and players far across the
   screen told at half the rate. (More threads sending is built: design/networking.md, *Several
   sockets, a thread each*.)
-- **The world on more than one server.** One zone server plays it (*Going in, and leaving*: one zone,
-  the whole Realm, since 2026-11-22), its handing out on that process's own threads (the tape a relay
-  would be sent over a link, and the relays themselves, are plan 2's phase 2, after its measurement of
-  what the simulation alone holds) (`plans/mmo-findings.md`, *Past one server*, has the ways to go and
-  what each costs: regions as servers of their own, with what happens at their borders; the telling
-  handed to servers of its own beside one world; or copies of the world). Each has a plan since
-  2026-11-21, with how it is measured and a log of what the game holds as they land
-  (`plans/mmo-scale-0-overview.md`): the owner has said hard borders are fine, so regions are to be
-  zones with walls and gates between (plans/mmo-scale-3-regions.md: the zone maps, the crossing, a
-  fleet of zone servers, copies of a full zone). The zones' maps are made and checked, with their
-  gates, and what each seats is measured (since 2026-11-22: *Cut into zones*, *A zone's seats*); the
-  crossing from one to the next isn't built, so they aren't played. Until then a zone server hosts one
-  zone, the whole Realm, a server of no room for zones is never sent one, an empty zone closes at once
-  (the owner's default once there are zones is five minutes), and a zone server draining plays its
-  matches out but not its zone.
+- **The rest of the world on many servers** (plans/mmo-scale-3-regions.md; the overview,
+  `plans/mmo-scale-0-overview.md`, has the log of what the game holds as each part lands). Built: the
+  zones, their gates and seats, and crossing (*Cut into zones*, *Crossing*), on whichever zone servers
+  register. Not yet: **a fleet of zone servers on Kubernetes** (phase 4: until then the match servers'
+  pods host a zone each beside their matches, ops/kubernetes/CLAUDE.md), with the measurement that
+  zones on servers of their own cost each other nothing, which the total is the sum of; **a second copy
+  of a full zone** (phase 5: until then a full hub is a refusal at the door, and a full zone a gate that
+  refuses); and placing a zone by how busy each server is rather than by its room for zones (each zone
+  server's status line says it; the director doesn't read it yet). A zone server draining plays its
+  matches out but not its zones, whose players go back in at the hub. The telling handed to servers of
+  its own beside one world (the tape a relay would be sent over a link, and the relays themselves) is
+  plan 2's phase 2, not built (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what
+  each costs).
+- **What a crossing carries is lost with a zone server that goes away**: its players go back in at
+  the hub afresh. Nor does anything carried outlive a visit (below).
 - **A crowd past what one screen should be told**: nothing yet caps how many are in sight, so a
   thousand in the hub is a thousand told of each other.
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`
@@ -605,7 +751,8 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 ## Tests
 
 `MmoWorldTest` (server: through `GameServer` as clients drive it and the zone server inside it, each
-going in by a ticket, each told only what is near them), `GameClientMmoTest` and `GameClientResetTest`
+going in by a ticket, each told only what is near them, and one walked through a gate into the next zone
+there and back), `GameClientMmoTest` and `GameClientResetTest`
 (the client's side: a zone server inside the one logged in to reached as that one is, the world's
 server lost and gone into again, the chat saying why, refused or lost again as soon and out),
 `WorldMapsTest` (the world against the maps' rules, its regions and hub; each of its zones against
@@ -617,16 +764,33 @@ one a cell is in; a zone's gates, and which pad a cell is on), `MapEditorTest` (
 the zones among the maps it saves and reads back), `RealNetworkTest` (two
 players in it over real sockets, on the zone server inside a server started alone, on its own clocks:
 in each other's sight and told who the other is, one put down a region away and neither told of the
-other, back and in sight again, the last to leave closing it), `ZoneServerTest` (e2e: a central server
-with a control port and zone servers registered on it, real clients: the world played on a zone
-server and gone into by a ticket, which is good once, and one nobody gave refused; a zone server
-stopped and its players back in at the hub on another, the chat saying why, never in the lobby
-browser; one player's connection to it dropping alone, the same, into the world still there; the last
-out closing it) and `ZoneDirectorTest` (server: the central server's side, against zone servers the
-test scripts: which server opens the zone, a player told where only once expected, two arriving as
+other, back and in sight again, one walking through the Citadel's north gate into the Wildwood and
+back, seen to go and standing at each gate's arrival, the last to leave closing it), `ZoneServerTest`
+(e2e: a central server with a control port and zone servers registered on it, real clients: the world
+played on a zone server and gone into by a ticket, which is good once, and one nobody gave refused; a
+zone server stopped and its players back in at the hub on another, the chat saying why, never in the
+lobby browser; one player's connection to it dropping alone, the same, into the world still there; a
+crossing into the zone across on another server carrying health, effects, inventory, cooldowns, R and
+the tally to the gate's pair, and back; a crossing refused in a fight and let through three seconds
+after; an arrival safe for two seconds and no longer, or until they act; a shot left behind killing,
+and the kill the crosser's where she is now; a full zone refusing at its gate and a full hub at the
+door; a zone opened by its first arrival and closed a linger after its last, the world's lobby kept
+while it lingers), `ZoneDirectorTest`
+(server: the central server's side, against zone servers the test scripts: every zone's seats and the
+world's their sum, which server opens a zone, a player told where only once expected, two arriving as
 the zone opens sharing it, an "expect" never answered, a server failing to open one, a zone server
 going away, going in again and a word about the arrival before, the last out closing it and a
-linger, waiting for a server with room).
+linger, waiting for a server with room; a crossing expected across the gate carrying what it carried,
+two crossing into a zone as it opens, one into a zone no server has room for going to the hub carrying
+what it had and told so, one as the zone across loses its server, a kill by a shot left behind going to
+wherever its maker is, a full hub refusing going in but not someone in the world already, every zone
+server told which ways are shut as that changes, and the last zone to close letting the world's lobby
+go) and `GameClientZoneTest` (the client's side of a crossing: the cut forgetting the zone and keeping
+our own life, nothing of the zone left taken after it nor sent to it, what the next zone says before
+the cut waiting for it, the join echo placing us and its inventory ours, a refusal said and the pad a
+wall while we know it won't let us through, the zone across loaded ahead near its gate, a crossing
+that comes to nothing going in again at the hub, a kill made in a zone we left named by whom they
+played, and the frame fading through the zone's name).
 
 Told by range: `SightTest` (common: the cells, what a cell reaches, the hold, two players within
 `Sight.Certain` always told of each other whatever way each walked, the zoom a window is fitted
@@ -636,7 +800,8 @@ everyone said again; a step told as a step and anything else whole; a shot told 
 a bounce at once; and, over thousands of random steps, jumps, arrivals and leavers, every player's
 client — a model of it, reading TCP before the tick's datagram and after — knowing exactly who and
 what is in its sight after every tick; again with the listeners in three halves on threads of their
-own, `nearby_test_3_halves`), `NearbyThreadsTest` (server: the same world played twice from a seed,
+own, `nearby_test_3_halves`; all of it on a world with a gate, players crossing out through it among
+the leavers and arriving through it, carrying what they had, among the arrivals), `NearbyThreadsTest` (server: the same world played twice from a seed,
 its halves in the tick and on threads held back while it ticks on, every player sent the same bytes;
 a half too far behind dropping those ticks' datagrams and nothing else; a world closed with ticks
 waiting on its halves sending none of them; nothing handed out on the tick's thread),

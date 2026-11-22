@@ -60,9 +60,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   (through the zone server's own relay of a step, by a datagram to the client's address), no opening,
   end or clock and R ready, a death brought back in its region (or the nearest, from the wilderness),
   listed nowhere and not joined as a lobby, no arrival from a lobby or past its seats, the last to
-  leave (or lose the connection to `GameServer`) closing it, and a session on the zone server renewed
-  past its token's hour; its matches begun, not started (the zone server's
-  `launcher.startMatch = _.begin()`). `TestSession` is a logged-in client on that real handler
+  leave (or lose the connection to `GameServer`) closing it, a session on the zone server renewed
+  past its token's hour, and one walked through the Citadel's north gate into the Wildwood (on the same
+  zone server, which hosts all nine) and back, her connection and session to each zone her own, the old
+  one closed; its matches begun, not started (the zone server's `launcher.startMatch = _.begin()`). The
+  shared server (`ServerTestKit`) closes an empty zone at once (`zoneLingerMs = 0`), so a test's world
+  starts afresh; `TestMatch.arrive` puts a player into a world through a gate, carrying what they had. `TestSession` is a logged-in client on that real handler
   (a session token, the address it logged in from, signed and numbered packets, and what it was
   sent), and `TestMatch.seat` puts a few of them in a match through an in-game lobby.
 - A world told by range (design/mmo.md, *Told only what is near*): `NearbyTest` is a `TestMatch`
@@ -79,7 +82,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   one after — holding exactly the players (and where), items, traps and fences in its sight. It is
   what found a step into someone's sight and out again within a tick leaving a ghost, a leaver who
   stepped as they left, a trap whose owner jumped away, and an introduction skipped for a watcher
-  whose own cell had moved; a failure prints the seed and the last moves. To extend it, give the
+  whose own cell had moved; a failure prints the seed and the last moves. Its world has a gate (a
+  zone's, design/mmo.md, *Crossing*): players stepping onto its pad are out of the world, the cut
+  (CROSSING GOING) said to them alone and once, and gone from everyone's model as leavers are; a third
+  of the arrivals come through it, carrying what they had. To extend it, give the
   run another thing to do and the model what a client makes of it. Its listeners' halves (game/
   `Listeners`: the pass's handing out, one half for each UDP socket) are played inside the tick on
   the EmbeddedChannels a `TestMatch` gives the Outbox, which run everything on their caller: one half
@@ -259,7 +265,15 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   logged in to (an address of 0.0.0.0) reached as that server is; its connection lost while we play in
   the world, asking again, the window kept and the chat saying why once in, refused or lost again
   within five seconds out to the browser, and a match's server lost out as ever
-  (`lostTheMatchServer`, the connection's own drop); `GameClientSightTest` is the world
+  (`lostTheMatchServer`, the connection's own drop); `GameClientZoneTest` is crossing a gate into the
+  next zone as the client does it (design/mmo.md, *Crossing*; the connections named by objects of the
+  test's, `heardFromServer`, `inZoneOn`): the cut forgetting the zone and keeping our own life, nothing
+  of the zone left taken after it nor sent to it or anywhere, what the next zone says before the cut
+  waiting for it, the join echo placing us and its inventory ours, a refusal said and the pad a wall
+  while we know it won't let us through, the zone across loaded ahead within 40 cells of its gate (a
+  loader of the test's), a crossing nothing comes of going in again at the hub (a watchdog of 150ms), a
+  kill made in a zone we left named by whom its victim played, and the fade's darkness and title at
+  each moment, wholly dark from the moment the next zone's world is set; `GameClientSightTest` is the world
   told by range as the client keeps it (on a clock of the test's own, `GameClock.Manual`, for the
   silence that takes someone out of sight; `TestClient.sight`, `who`, `state` and `step` are the
   server's words): a match untouched, the server's cell, a join saying who and nothing else, out of
@@ -687,15 +701,29 @@ The suites:
   the world played there and gone into by a ticket, which is good once, and one nobody gave refused; a
   zone server stopped and its players back in at the hub on another, the chat saying why, never in the
   lobby browser; one player's connection to it dropping alone, back in the same world; the last out
-  closing it (`E2EServer.dropConnection` closes a server's side of a player's connection).
+  closing it (`E2EServer.dropConnection` closes a server's side of a player's connection); and crossing
+  (design/mmo.md, *Crossing*), walking through a gate as a player does: health, effects, items,
+  cooldowns, R and the tally carried into the zone across on the other server, standing at the gate's
+  pair, and back (what the client shows and what the server keeps, both); refused in a fight and let
+  through three seconds after; an arrival safe for two seconds and no longer, or until they act; a shot
+  left behind killing, the kill the crosser's where she is now; a full zone refusing at its gate and a
+  full hub at the door (seats of the test's own: `central(lingerMs, seats)`); a zone opened by its first
+  arrival and closed a linger after its last, the world's lobby kept while it lingers with nobody in
+  the world. It takes about a minute: crossings wait out the real three and two seconds.
   `ZoneDirectorTest` (server/, in package `server.cluster`) is the central server's side of the zones,
-  against zone servers the test scripts as `MatchDirectorTest` does: which server opens the zone (the
-  most room for zones, never one without), a player told where only once its server expects them, two
+  against zone servers the test scripts as `MatchDirectorTest` does (its `Scripted` keeps every message
+  a server was sent until the test reads it, of whatever kind): which server opens the zone (the most
+  room for zones, never one without), a player told where only once its server expects them, two
   arriving as the zone opens sharing it, an "expect" never answered (refused, the server told to forget
   them), a server failing to open one offered none for a while, a zone server going away (whoever was
   sent there out, whoever was on their way sent to another), going in again and a word about the
   arrival before changing nothing, the last out closing it and a linger, and waiting for a server with
-  room. `ControlLinkTest` (server/, the same package) is the link itself over real TLS: frames sent at
+  room; and crossing: every zone's seats and the world's their sum, a crossing expected across the gate
+  carrying what it carried and sent there only once expected, two crossing into a zone as it opens, one
+  into a zone no server has room for going to the hub carrying what it had and told so, one as the zone
+  across loses its server, a kill by a shot left behind going to wherever its maker is now, a full hub
+  refusing going in but not someone in the world already, every zone server told which ways are shut as
+  that changes, and the last zone to close letting the world's lobby go. `ControlLinkTest` (server/, the same package) is the link itself over real TLS: frames sent at
   once from many threads and from the link's own event loop all taken, in turn, and the link up (a
   frame sent on the loop used to overtake one numbered before it, and the other end closed the link).
   `cluster_smoke` (a binary
@@ -703,7 +731,9 @@ The suites:
   `load_driver` (another) loads one stage by stage, for measuring what a match server plays at once
   (ops/kubernetes/CLAUDE.md, *How many matches a match server plays*), and with `--mmo` the MMO's
   world: real clients pressing its button, walking out from the hub and fighting there
-  (ops/kubernetes/CLAUDE.md, *The MMO's world, from real clients*).
+  (ops/kubernetes/CLAUDE.md, *The MMO's world, from real clients*); with `--mmo --cross`, walking
+  gate to gate through three zones, timing each crossing and comparing what each carried with what it
+  arrived with (*Crossing, from real clients*).
 - `RealNetworkTest` — what the loopback leaves out: a server listening on loopback (TLS, length
   framing, UDP on the same port, its matches on their own clocks) and clients connecting as the app
   does (`NetworkThread`, the identity pinned, heartbeats). Two sign up, meet, see each other walk and
@@ -711,7 +741,9 @@ The suites:
   server the server starts inside itself (`E2EServer.world`) and entered there by a ticket: put in each
   other's sight (`E2EServer.putDown`), each is told who the other is and sees them walk; one put
   down a region away, neither is told of the other, and the walker's steps are nothing to them; back
-  beside each other they are in sight again; and the last to leave closes it.
+  beside each other they are in sight again; one walks through the Citadel's north gate into the
+  Wildwood and back, seen to go by the other and standing at each gate's arrival, back in the same hub;
+  and the last to leave closes it.
 
 The suites that start real servers bind what they can on port 0 and ask what it took (a control port,
 `MatchDirector.boundPort`; a match or zone server, `MatchServer.gamePort`; the sockets alone,

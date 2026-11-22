@@ -55,6 +55,14 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
   def processPacket(packet: Packet, tcpChannel: Channel, udpSender: InetSocketAddress): Boolean = {
     val playerId = packet.getPlayerId
 
+    // Firing, a trap, an item, R: an act, which ends an arrival's safety (Crossing.SafeMs) before it
+    // is judged, so nothing safe ever hurts anyone
+    packet.getType match {
+      case PacketType.PROJECTILE_UPDATE | PacketType.ITEM_UPDATE | PacketType.TRAP_UPDATE | PacketType.COOLDOWN_RESET =>
+        instance.acted(playerId)
+      case _ =>
+    }
+
     packet.getType match {
       case PacketType.PLAYER_JOIN =>
         handlePlayerJoin(packet.asInstanceOf[PlayerJoinPacket], tcpChannel)

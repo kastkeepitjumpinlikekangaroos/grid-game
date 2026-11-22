@@ -4,6 +4,7 @@ import com.gridgame.common.GameClock
 import com.gridgame.common.model.BarrierCast
 import com.gridgame.common.model.CharacterDef
 import com.gridgame.common.model.DashBuff
+import com.gridgame.common.model.Gate
 import com.gridgame.common.model.Direction
 import com.gridgame.common.model.PhaseShiftBuff
 import com.gridgame.common.model.Player
@@ -39,6 +40,11 @@ trait StepRequests { this: ClientHandler =>
     // thread while this runs on the UDP one, and a move checked against the position from before
     // the star must not be written after it.
     var refused = false
+    // In a zone of the MMO's world, the gate a step onto its pad goes through, and why it may not (0: it
+    // may: they go). Neither is a step relayed or walked: either they stay where the server has them, or
+    // they leave the world (Crossings)
+    var crossBy: Gate = null
+    var crossRefused: Byte = 0
     // Where an accepted step started, so the traps it passed over can be sprung (-1: it moved
     // nobody, so there is nothing to walk)
     var steppedFromX = -1
@@ -62,9 +68,18 @@ trait StepRequests { this: ClientHandler =>
         // flag can already be a step at a phase's pace, or a dash's cell inside a wall
         if ((packet.getEffectFlags & 0x08) != 0) activatePhase(player)
         updateBarrier(player, packet)
+        // Onto a gate's pad from off it, in a zone: the crossing, unless they are held where they stand
+        val crossing =
+          if (player.isFrozen || player.isRooted) null
+          else instance.gateCrossed(player.getPosition.getX, player.getPosition.getY, packet.getPosition.getX, packet.getPosition.getY)
         if (!validator.validateMovement(packet, player, world, instance.attacksLocked, instance.changedLately)) {
           Metrics.validationFailed.add(1L, Attrs.VfMovementSpeed)
           refused = true
+          false
+        } else if (crossing != null) {
+          crossBy = crossing
+          crossRefused = instance.crossingRefused(player, crossing)
+          if (crossRefused == 0) validator.movementApplied(playerId, packet.getSequenceNumber)
           false
         } else {
           validator.movementApplied(playerId, packet.getSequenceNumber)
@@ -95,6 +110,12 @@ trait StepRequests { this: ClientHandler =>
       }
     }
     if (refused) noteRefused(player) else if (accepted) refusedSince.remove(playerId)
+    if (crossBy != null) {
+      // The pad is a wall to them now, and they are told why; or they go
+      if (crossRefused != 0) instance.refuseCrossing(player, crossBy, crossRefused)
+      else instance.crossOut(player, crossBy)
+      return false
+    }
     if (!accepted) return false
 
     // Check for item pickup using server-authoritative position
@@ -141,6 +162,8 @@ trait StepRequests { this: ClientHandler =>
       val lastStart = lastEnd - durationMs
       if (lastEnd == 0L || now - lastStart >= cooldownMs - PacketValidator.castToleranceMs(cooldownMs)) {
         player.setPhasedUntil(now + durationMs)
+        // An act: an arrival's safety, if any is left, is over (Crossing.SafeMs)
+        player.endSafety()
       }
     }
   }
@@ -175,6 +198,7 @@ trait StepRequests { this: ClientHandler =>
         val last = player.getBarrierRaisedAt
         if (last == 0L || now - last >= cooldownMs - PacketValidator.castToleranceMs(cooldownMs)) {
           player.raiseBarrier(now, durationMs, packet.aimAngleRadians.toFloat)
+          player.endSafety()
         }
       }
     }

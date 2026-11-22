@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit
  *  - Vitals             burns, poisons and regeneration
  *  - Lives              deaths scored, and respawns
  *  - Arrivals           players arriving in a world that doesn't end (the MMO's), and where its lives start
+ *  - Crossings          a zone of the MMO's world: its gates, a player leaving through one with what they carry
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -38,7 +39,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals {
+    with Arrivals with Crossings {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -89,6 +90,14 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     val team2: java.lang.Byte = teamAssignments.get(id2)
     team1 != null && team2 != null && team1.byteValue() != 0 && team1.byteValue() == team2.byteValue()
   }
+
+  /** What its players are told the map is (WORLD_INFO): a file in worlds/, a zone's with its folder
+    * (realm/citadel.json). Null for the world file's own name. */
+  @volatile var mapName: String = _
+
+  /** The map as WORLD_INFO names it. */
+  private[server] def worldInfoName: String =
+    if (mapName != null) mapName else new java.io.File(worldFile).getName
 
   @volatile var isPractice: Boolean = false
   /**

@@ -2,6 +2,7 @@ package com.gridgame.server
 
 import com.gridgame.common.Constants
 import com.gridgame.common.GameClock
+import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model.Player
 import com.gridgame.common.observability.Attrs
 import com.gridgame.common.observability.Metrics
@@ -43,7 +44,9 @@ import scala.jdk.CollectionConverters._
  */
 class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.defaultFolder(),
                  reportLimits: ProblemReports.Limits = ProblemReports.Limits(),
-                 zonePort: Int = GameServer.zonePortWanted())
+                 zonePort: Int = GameServer.zonePortWanted(),
+                 zoneLingerMs: Long = ZoneDirector.LingerMs,
+                 zoneSeats: String => Int = ZoneDirector.seatsOf)
     extends PacketRouter with LobbyHost with DirectorHost with ZoneHost {
   // Global state: all connected players regardless of lobby/game
   private val connectedPlayers = new ConcurrentHashMap[UUID, Player]()
@@ -105,7 +108,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   /** The MMO's zones directed among the servers registered on `d`. */
   private def playZonesOn(d: MatchDirector): Unit = {
-    val z = new ZoneDirector(() => d.registeredServers, this)
+    val z = new ZoneDirector(() => d.registeredServers, this, lingerMs = zoneLingerMs, seatsOf = zoneSeats)
     d.zones = z
     zones = z
     launcher.zones = z
@@ -113,10 +116,11 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   /**
    * The zone server a server with no control port plays the MMO's world on: a match server of no
-   * matches and room for one zone, inside this process, on `gamePort` (0: one the system chooses), which
-   * dials a control port of this server's own on loopback, proved by a secret made now and never
-   * kept. Its players are told this server's own address (`MatchServer.SameHostAsCentral`: whatever
-   * address they reached this one by) and its port. Once only; `start` does it.
+   * matches and room for every zone of the world at once (WorldRegistry.MmoZones), inside this process,
+   * on `gamePort` (0: one the system chooses), which dials a control port of this server's own on
+   * loopback, proved by a secret made now and never kept. Its players are told this server's own
+   * address (`MatchServer.SameHostAsCentral`: whatever address they reached this one by) and its port.
+   * Once only; `start` does it.
    */
   private[server] def startOwnZoneServer(gamePort: Int = zonePort): MatchServer = synchronized {
     if (ownZoneServer == null) {
@@ -127,7 +131,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
       d.bind()
       director = d
       val ms = new MatchServer(MatchServer.Config(gamePort, "127.0.0.1", d.boundPort, secret,
-        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = 1,
+        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = WorldRegistry.MmoZones.size,
         centralIdentity = Some(identity.fingerprint), statusEveryMs = 0L))
       ms.start()
       ownZoneServer = ms
@@ -141,6 +145,8 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
   def entryFailed(playerId: UUID, reason: Byte): Unit = lobbyHandler.worldEntryFailed(playerId, reason)
 
   def leftTheWorld(playerId: UUID): Unit = { lobbyHandler.outOfTheWorld(playerId); () }
+
+  override def zonesAllClosed(): Unit = lobbyHandler.worldZonesClosed()
 
   // A login that replaces a session the server still holds open ends that session as leaving would
   sessions.onSessionReplaced = playerId => leaveEverything(playerId, connectedPlayers.get(playerId))
@@ -176,15 +182,24 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     val since = processStatus.take()
     val played = gameInstances.values().asScala.toSeq
     // The zone server inside it, if it has one, is in this process and says nothing of its own: its
-    // world's ticks are among the ones counted here
+    // world's ticks are among the ones counted here. Zones played elsewhere: how many are in the world,
+    // and how many crossings went through it (what each costs it: ops/kubernetes/loadtest.sh --cross)
     val own = ownZoneServer
-    val (zonesOpen, inZones) = if (own != null) (own.zonesHosted, own.zonePlayers) else (0, 0)
+    val z = zones
+    val (zonesOpen, inZones) =
+      if (own != null) (own.zonesHosted, own.zonePlayers)
+      else if (z != null) (z.zonesOpen, z.inTheWorld)
+      else (0, 0)
+    val crossed = if (z != null) z.crossings else 0L
     val idle = played.isEmpty && zonesOpen == 0
     if (idle && saidIdle) return
     saidIdle = idle
     println(s"Server: status: ${played.size} match(es) playing, $zonesOpen zone(s), " +
-      s"${played.iterator.map(_.registry.size).sum + inZones} players; $since")
+      s"${played.iterator.map(_.registry.size).sum + inZones} players; $since; ${crossed - crossingsSaid} crossing(s)")
+    crossingsSaid = crossed
   }
+  // Crossings the director had seen at the last status line
+  private var crossingsSaid = 0L
 
   /** The handler each TCP connection's pipeline ends in. */
   private[server] def tcpHandler(): TcpHandler = new TcpHandler(sessions, rateLimiter, replayGuard, this)

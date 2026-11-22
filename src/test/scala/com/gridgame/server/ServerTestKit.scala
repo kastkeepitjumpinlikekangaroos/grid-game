@@ -21,7 +21,8 @@ import scala.collection.mutable
 object ServerTestKit {
   // Building a GameServer generates a TLS certificate and opens the auth database, so a test
   // class shares one. It is never started, so it holds no sockets.
-  lazy val server = new GameServer(0)
+  // (An empty zone of the MMO's world closes at once here: the tests of the linger say so)
+  lazy val server = new GameServer(0, zoneLingerMs = 0L)
 
   private val nextGameId = new AtomicInteger(100)
   private val nextPort = new AtomicInteger(40000)
@@ -256,6 +257,20 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     instance.registry.add(p)
     instance.killTracker.registerPlayer(p.getId)
     p
+  }
+
+  /** A player arriving in this world as a zone of the MMO's takes them in (GameInstance.arrive): through
+    * a gate, standing at `at`, with what they `carried`; or at its hub with nothing (both null). */
+  def arrive(character: CharacterId, at: Position = null, carried: com.gridgame.server.game.Carried = null,
+             id: UUID = UUID.randomUUID()): Player = {
+    val connected = new Player(id, character.name, new Position(0, 0), 0xFF336699)
+    val ch = if (threaded != null) new PeerChannel() else new EmbeddedChannel()
+    connected.setTcpChannel(ch)
+    tcp(id) = ch
+    val addr = new InetSocketAddress("127.0.0.1", freshPort())
+    connected.setUdpAddress(addr)
+    udpInbox(addr) = mutable.Buffer.empty
+    instance.arrive(connected, character.id, at, carried)
   }
 
   /** What the player was sent over TCP since the last call. */

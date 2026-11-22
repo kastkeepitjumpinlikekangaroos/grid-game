@@ -238,6 +238,15 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     val visualPosX = client.visualPosX
     val visualPosY = client.visualPosY
 
+    // Placed in the next zone through a gate: the view there at once. Eased, it swept across the zone
+    // from the spawn point its world was first drawn round (WorldState.setWorld) until the join echo said
+    // where we stand, in the dark if the crossing was quick and in the light coming back if it wasn't
+    val crossing = client.zoneChange
+    if (crossing != null && crossing.placedNs != 0L && (crossing ne viewPlacedFor)) {
+      viewPlacedFor = crossing
+      camera.resetVisualPosition()
+    }
+
     // Update camera with smooth interpolation
     camera.update(visualPosX, visualPosY, deltaSec, canvasW, canvasH, sceneW / canvasW, zoom)
     camOffX = camera.camOffX
@@ -504,6 +513,16 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         matchStartTime = 0
       }
     }
+    // Through a gate into the next zone of the MMO's world: dark as we go, held while we are in neither,
+    // light again as the next zone places us; its name is lettered over it (hud/RegionPainter)
+    val zoneChange = client.zoneChange
+    if (zoneChange != null) {
+      val dark = zoneChange.darkness(client.frameNanos)
+      if (dark > postProcessor.overlayA) {
+        postProcessor.overlayR = 0f; postProcessor.overlayG = 0f; postProcessor.overlayB = 0f
+        postProcessor.overlayA = dark
+      }
+    }
 
     gpuMark("light map")
     postProcessor.endScene(fbWidth, fbHeight)
@@ -645,6 +664,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       entry = entry.next
     }
   }
+
+  // The crossing whose arrival the view was last put on at once (render(); ZoneChange)
+  private var viewPlacedFor: com.gridgame.client.game.ZoneChangeState = _
 
   /** A new life, or the match starting over: nothing drawn from before it carries on. */
   def resetVisualPosition(): Unit = {

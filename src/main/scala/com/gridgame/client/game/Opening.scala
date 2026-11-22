@@ -42,7 +42,9 @@ trait Opening { this: GameClient =>
   /** Are we holding our fire — the opening of a free-for-all? Nothing attacks: not the primary,
     * not a charge, not the burst, not an ability. The server would refuse any of them anyway. */
   def attacksLocked: Boolean =
-    MatchOpening.has(openingRules, MatchOpening.NO_ATTACKS) && openingMsLeft > 0L
+    (MatchOpening.has(openingRules, MatchOpening.NO_ATTACKS) && openingMsLeft > 0L) ||
+      // and between two zones of the MMO's world, until the next has placed us (ZoneChange)
+      inNeitherZone
 
   /** The server's word on the opening: how long it has left (0 — it is over now) and what it
     * does while it lasts. */

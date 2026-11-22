@@ -558,6 +558,39 @@ class PacketValidator(characterOf: Byte => CharacterDef = id => CharacterDef.get
 
   private def clearCooldown(clock: AttackClock): Unit = clock.synchronized { clock.cooldownFrom = 0L }
 
+  /** The player's attack clocks as they cross a gate, at `now` (Carried): each attack's casts and
+    * where its cooldown counts from, when their life began, their last R. */
+  def carryOut(playerId: UUID, now: Long): AttackClocks = {
+    import AttackClocks.ago
+    val clocks = attackClocks.get(playerId)
+    def each[T](f: AttackClock => T, none: T): Seq[T] =
+      (0 until SLOT_COUNT).map(i => if (clocks == null) none else { val c = clocks(i); c.synchronized(f(c)) })
+    val life = lifeStartedAt.get(playerId)
+    val reset = lastCooldownReset.get(playerId)
+    AttackClocks(each(c => ago(c.castAt, now), -1L), each(c => ago(c.prevCastAt, now), -1L), each(_.fired, 0),
+      each(c => ago(c.cooldownFrom, now), -1L), if (life == null) -1L else ago(life.longValue, now),
+      if (reset == null) -1L else ago(reset.longValue, now))
+  }
+
+  /** The clocks a player carried through a gate, as theirs here from `now`: every attack as ready, or
+    * as far through its cooldown, as it was where they crossed, and R's minute as far gone. */
+  def carryIn(playerId: UUID, carried: AttackClocks, now: Long): Unit = {
+    import AttackClocks.at
+    val clocks = Array.fill(SLOT_COUNT)(new AttackClock)
+    for (i <- 0 until SLOT_COUNT if i < carried.castAgoMs.size) {
+      val c = clocks(i)
+      c.castAt = at(carried.castAgoMs(i), now)
+      c.prevCastAt = at(carried.prevCastAgoMs(i), now)
+      c.fired = carried.fired(i)
+      c.cooldownFrom = at(carried.cooldownFromAgoMs(i), now)
+    }
+    attackClocks.put(playerId, clocks)
+    if (carried.lifeAgoMs >= 0L) lifeStartedAt.put(playerId, java.lang.Long.valueOf(at(carried.lifeAgoMs, now)))
+    else lifeStartedAt.put(playerId, java.lang.Long.valueOf(now))
+    if (carried.lastResetAgoMs >= 0L) lastCooldownReset.put(playerId, java.lang.Long.valueOf(at(carried.lastResetAgoMs, now)))
+    else lastCooldownReset.remove(playerId)
+  }
+
   def removePlayer(playerId: UUID): Unit = {
     moveCredit.remove(playerId)
     lastSeenUpdate.remove(playerId)

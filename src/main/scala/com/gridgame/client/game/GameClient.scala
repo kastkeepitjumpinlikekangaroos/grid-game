@@ -71,6 +71,7 @@ object GameClient {
  *  - Barriers         ours, raised and streamed; everyone else's, as heard; the shots they stop
  *  - OtherPlayers     everyone else in the match, as the server tells us of them
  *  - InSight          a world told by range (the MMO's): what is in our sight, and forgetting the rest
+ *  - ZoneChange       crossing a gate from one zone of the MMO's world into the next
  *  - Projectiles      the projectiles in flight, flown between the server's ticks
  *  - Items            items on the ground, our inventory, and using it
  *  - Traps            traps on the ground, and going off
@@ -78,13 +79,13 @@ object GameClient {
  *  - ProblemReports   which match this is, what its recording is told, and asking the server to take a report
  *
  * What is forgotten when is decided here: a new match, going back to the lobby browser, the
- * connection dropping, and a new life.
+ * connection dropping, a new life, and a gate into the next zone of the MMO's world (ZoneChange).
  */
 class GameClient(private[game] val serverHost: String, private[game] val serverPort: Int,
                  private[game] val initialWorld: WorldData, var playerName: String = "Player")
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
-    with InSight with Projectiles with Items with Traps with EventAnimations with ProblemReports {
+    with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -145,6 +146,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
   private[game] def matchStarting(): Unit = {
     clientState = ClientState.PLAYING
     forgetMatch()
+    forgetZoneChange()
     newLife()
     startResetCooldown()
     // Each match counts its own server moves, and knockbacks
@@ -168,6 +170,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     isMmoMode = false
     localTeamId = 0
     forgetMatch()
+    forgetZoneChange()
   }
 
   /** Everything about the match we were in: gone when the next one starts, when we go back to the

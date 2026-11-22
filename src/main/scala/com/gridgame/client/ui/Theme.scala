@@ -176,6 +176,7 @@ private[client] object Theme {
   def worldFailureMessage(reason: Byte): String = reason match {
     case LobbyFailure.LOBBY_FULL => Messages.t("The world is full. Try again in a while.")
     case LobbyFailure.SERVER_FULL => Messages.t("The server has no room to open the world")
+    case LobbyFailure.HUB_FULL => Messages.t("The Citadel is full, and everyone comes into the world there. Try again in a moment.")
     case other => lobbyFailureMessage(other)
   }
 

@@ -74,6 +74,8 @@ trait LocalMovement { this: GameClient =>
    * another exactly (render/CLAUDE.md, *Everything moving is placed at the frame's time*).
    */
   def movePlayer(dx: Int, dy: Int, dueNanos: Long, intervalNanos: Long): Unit = {
+    // Between two zones of the MMO's world nobody walks: held until the next has placed us (ZoneChange)
+    if (inNeitherZone) return
     // Check if frozen — still send position so server echoes frozen state back
     if (isFrozen || isRooted) {
       localDirection.set(Direction.fromMovement(dx, dy))
@@ -101,8 +103,11 @@ trait LocalMovement { this: GameClient =>
     // A wall stops a walk, a phased one too, and its corner: a diagonal step goes between open cells
     // only (WorldData.canStep), as the server and the bots step. The opening divider is a hole in
     // the world's walkability while it is up (TeamDivider), so it stops a step as a wall does
+    // A gate's pad is a wall too while we know it won't let us through: in a fight, or into a zone the
+    // server said is shut (ZoneChange.padShut)
     def canStep(tx: Int, ty: Int): Boolean =
-      world.canStep(current.getX, current.getY, tx - current.getX, ty - current.getY)
+      world.canStep(current.getX, current.getY, tx - current.getX, ty - current.getY) &&
+        !padShut(world, current.getX, current.getY, tx, ty)
 
     if (canStep(targetX, targetY)) {
       finalX = targetX
@@ -148,6 +153,8 @@ trait LocalMovement { this: GameClient =>
       localPosition.set(newPos)
       lastMoveTime.set(now)
       sendPositionUpdate(newPos)
+      // Near a gate, the zone across loaded ahead (ZoneChange)
+      lookAhead()
     }
   }
 

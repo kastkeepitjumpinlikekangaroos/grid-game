@@ -1,0 +1,134 @@
+package com.gridgame.server.game
+
+import com.gridgame.common.model.Player
+
+/**
+ * What a player takes with them through a gate into the next zone of the MMO's world (design/mmo.md,
+ * *Crossing*; plans/mmo-scale-3-regions.md, *What is carried*): their character and health, every timed
+ * effect on them, what they carry, each attack's clock and R's, and their kills and deaths. Made by the
+ * zone they leave as they step onto its pad (`Crossings.carry`), sent across the control link as JSON
+ * (cluster/ZoneSpec), and put back on them by the zone they arrive in (`Carried.restore`).
+ *
+ * Every time is how far from the moment they crossed, so it means the same on a server whose clock
+ * says another time: `...Ms` how long an effect had left (0: none), `...AgoMs` how long before it
+ * something happened (-1: never). A burn or a poison goes on, and is nobody's: whatever it kills is
+ * nobody's kill. A barrier comes down; its cooldown, and a phase's, go with them.
+ */
+final case class Carried(
+    character: Byte,
+    health: Int,
+    kills: Int = 0,
+    deaths: Int = 0,
+    // Item types, one entry an item carried
+    items: Seq[Byte] = Nil,
+    frozenMs: Long = 0L,
+    stunnedMs: Long = 0L,
+    airborneMs: Long = 0L,
+    airborneAgoMs: Long = -1L,
+    ccImmuneMs: Long = 0L,
+    rootedMs: Long = 0L,
+    slowedMs: Long = 0L,
+    slowMultiplier: Float = 1f,
+    speedBoostMs: Long = 0L,
+    shieldMs: Long = 0L,
+    gemBoostMs: Long = 0L,
+    // A burn: how long it has left, what a tick takes, how often, and when its last tick was
+    burnMs: Long = 0L,
+    burnPerTick: Int = 0,
+    burnTickMs: Int = 0,
+    burnTickAgoMs: Long = 0L,
+    // A poison: its ticks and damage left, how often, and when its next tick falls due
+    poisonTicks: Int = 0,
+    poisonDamage: Int = 0,
+    poisonTickMs: Int = 0,
+    poisonNextMs: Long = 0L,
+    // How long a phase has left (as a negative number, how long since it ended: a phase's cooldown
+    // runs from its start), and when a barrier was last raised
+    phasedMs: Long = Long.MinValue,
+    barrierRaisedAgoMs: Long = -1L,
+    // When the fight they were last in was (Crossing.FightMs)
+    foughtAgoMs: Long = -1L,
+    clocks: AttackClocks = AttackClocks.Fresh) {
+
+  override def toString: String =
+    s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)}"
+}
+
+/**
+ * A player's attack clocks as they cross a gate (PacketValidator): for each of the four attacks
+ * (AttackSlot: primary, Q, E, the burst), when its latest cast and the one before it were, how many
+ * projectiles that cast had fired, and where its cooldown counts from; when their life began (a charge
+ * is timed from it); and their last R. Each `...AgoMs` before the crossing, -1 for never.
+ */
+final case class AttackClocks(castAgoMs: Seq[Long], prevCastAgoMs: Seq[Long], fired: Seq[Int],
+                              cooldownFromAgoMs: Seq[Long], lifeAgoMs: Long, lastResetAgoMs: Long)
+
+object AttackClocks {
+  /** Nothing cast, a life that began as they arrived, no R yet. */
+  val Fresh: AttackClocks = AttackClocks(Seq.fill(4)(-1L), Seq.fill(4)(-1L), Seq.fill(4)(0), Seq.fill(4)(-1L), -1L, -1L)
+
+  /** `at` as how long before `now` (-1 for 0, never). */
+  private[game] def ago(at: Long, now: Long): Long = if (at <= 0L) -1L else Math.max(0L, now - at)
+
+  /** How long before `now` back to a time (0 for -1, never). */
+  private[game] def at(ago: Long, now: Long): Long = if (ago < 0L) 0L else now - ago
+}
+
+object Carried {
+  /** How long from `now` an effect running until `until` has left (0 if none). */
+  private def left(until: Long, now: Long): Long = Math.max(0L, until - now)
+
+  /** What `p` carries through a gate at `now`, with these items, clocks and tally. */
+  private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int): Carried =
+    Carried(
+      character = p.getCharacterId,
+      health = p.getHealth,
+      kills = kills,
+      deaths = deaths,
+      items = items,
+      frozenMs = left(p.getFrozenUntil, now),
+      stunnedMs = left(p.getStunnedUntil, now),
+      airborneMs = left(p.getAirborneUntil, now),
+      airborneAgoMs = AttackClocks.ago(p.getAirborneFrom, now),
+      ccImmuneMs = left(p.getCcImmuneUntil, now),
+      rootedMs = left(p.getRootedUntil, now),
+      slowedMs = left(p.getSlowedUntil, now),
+      slowMultiplier = p.getSlowMultiplier,
+      speedBoostMs = left(p.getSpeedBoostUntil, now),
+      shieldMs = left(p.getShieldUntil, now),
+      gemBoostMs = left(p.getGemBoostUntil, now),
+      burnMs = left(p.getBurnUntil, now),
+      burnPerTick = p.getBurnDamagePerTick,
+      burnTickMs = p.getBurnTickMs,
+      burnTickAgoMs = Math.max(0L, now - p.getLastBurnTick),
+      poisonTicks = p.getPoisonTicksLeft,
+      poisonDamage = p.getPoisonDamageLeft,
+      poisonTickMs = p.getPoisonTickMs,
+      poisonNextMs = p.getNextPoisonTickAt - now,
+      phasedMs = if (p.getPhasedUntil == 0L) Long.MinValue else p.getPhasedUntil - now,
+      barrierRaisedAgoMs = AttackClocks.ago(p.getBarrierRaisedAt, now),
+      foughtAgoMs = AttackClocks.ago(p.getLastFoughtAt, now),
+      clocks = clocks)
+
+  /** Put what `c` says back on `p` at `now`: its effects, as long as each had left, on this server's
+    * clock. Items, clocks and the tally are the zone's to put back (Crossings.arriveCarrying). */
+  private[game] def restore(c: Carried, p: Player, now: Long): Unit = {
+    def until(ms: Long): Long = if (ms > 0L) now + ms else 0L
+    p.setHealth(c.health)
+    p.setFrozenUntil(until(c.frozenMs))
+    p.setStunnedUntil(until(c.stunnedMs))
+    if (c.airborneMs > 0L) p.setAirborne(AttackClocks.at(c.airborneAgoMs, now), now + c.airborneMs)
+    p.setCcImmuneUntil(until(c.ccImmuneMs))
+    p.setRootedUntil(until(c.rootedMs))
+    p.setSlowedUntil(until(c.slowedMs))
+    p.setSlowMultiplier(c.slowMultiplier)
+    p.setSpeedBoostUntil(until(c.speedBoostMs))
+    p.setShieldUntil(until(c.shieldMs))
+    p.setGemBoostUntil(until(c.gemBoostMs))
+    if (c.burnMs > 0L && c.burnTickMs > 0) p.restoreBurn(now + c.burnMs, c.burnPerTick, c.burnTickMs, now - c.burnTickAgoMs)
+    if (c.poisonTicks > 0) p.restorePoison(c.poisonTicks, c.poisonDamage, c.poisonTickMs, now + c.poisonNextMs)
+    p.setPhasedUntil(if (c.phasedMs == Long.MinValue) 0L else now + c.phasedMs)
+    p.setBarrierRaisedAt(AttackClocks.at(c.barrierRaisedAgoMs, now))
+    p.setLastFoughtAt(AttackClocks.at(c.foughtAgoMs, now))
+  }
+}

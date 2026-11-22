@@ -23,7 +23,8 @@ core (Constants, WorldRegistry, BuildInfo, GameClock)  <-  model  <-  protocol  
   `build_info.properties`, which the `build_info` target stamps from `scripts/workspace_status.sh`:
   a runtime dependency of the binaries, so a new commit recompiles nothing.
 - `Constants.scala` holds the numbers everything agrees on: the tick rates, the packet sizes, the
-  display sizes, the opening's length. `WorldRegistry` lists the maps a lobby can pick.
+  display sizes, the opening's length. `WorldRegistry` lists the maps a lobby can pick, and the MMO's
+  world and its nine zones (`MmoZones`, the hub's `MmoHubZone`, a zone's file and title: design/mmo.md).
 - `GameClock` is the clock the game's rules are timed on: `GameClock.now()` (ms) and
   `GameClock.nanos()`, the system's clocks unless a test has put one of its own in
   (`GameClock.use(new GameClock.Manual)`, which stands still until the test moves it). Everything a

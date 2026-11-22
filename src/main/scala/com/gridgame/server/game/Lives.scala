@@ -44,6 +44,8 @@ trait Lives { this: GameInstance =>
       // which their clients then drop as older word. Without it the body lay where they last heard
       // of the victim, a step or a knockback short of where the server had it
       val fell = if (victim != null) victim.getPosition else null
+      // And who the victim played, for a client that doesn't know them (GameEventPacket, rank)
+      val victimCharacter: Byte = if (victim != null) victim.getCharacterId else registry.characterOf(victimId).getOrElse(-1.toByte)
       broadcastToInstance(new GameEventPacket(
         outbox.nextSeq(),
         killerId,
@@ -53,10 +55,14 @@ trait Lives { this: GameInstance =>
         killTracker.getKills(killerId).toShort,
         killTracker.getDeaths(killerId).toShort,
         victimId,
-        0.toByte,
+        (victimCharacter + 1).toByte,
         (if (fell != null) fell.getX else 0).toShort,
         (if (fell != null) fell.getY else 0).toShort
       ))
+      // A shot left behind by someone no longer here (they crossed into another zone, or left the
+      // world): the kill is theirs wherever they are now (design/mmo.md, *Crossing*)
+      val z = zone
+      if (z != null && !registry.contains(killerId)) z.killedFromAfar(killerId, victimId, victimCharacter)
     }
     scheduleRespawn(victimId)
   }
@@ -90,6 +96,7 @@ trait Lives { this: GameInstance =>
       // the last life made the new one briefly unhittable, and a gem boost doubled the speed
       // of shots the client fired as unboosted.
       player.setShieldUntil(0)
+      player.setSafeUntil(0)
       player.setGemBoostUntil(0)
       player.setPhasedUntil(0)
       // Down, and ready: the client starts every life with its abilities off cooldown, and the

@@ -145,6 +145,14 @@ class ItemManager {
     inv.remove(itemId)
   }
 
+  /** An item of this kind a player carried in through a gate: theirs here, under a number of this
+    * match's (design/mmo.md, *Crossing*). */
+  def carriedIn(playerId: UUID, itemType: ItemType): Item = {
+    val item = new Item(nextId.getAndIncrement() & 0x7FFFFFFF, 0, 0, itemType)
+    addToInventory(playerId, item)
+    item
+  }
+
   /** Add an item back to a player's inventory (e.g. when fence placement fails). */
   def addToInventory(playerId: UUID, item: Item): Unit = {
     val inv = inventories.computeIfAbsent(playerId, _ => new ConcurrentHashMap[Int, Item]())

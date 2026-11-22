@@ -1,9 +1,9 @@
 package com.gridgame.server.cluster
 
 import com.gridgame.common.{Constants, GameClock}
-import com.gridgame.common.model.{Player, Position}
+import com.gridgame.common.model.{Gate, Player, Position}
 import com.gridgame.common.protocol._
-import com.gridgame.server.game.GameInstance
+import com.gridgame.server.game.{Carried, GameInstance, ZoneRules}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
 import com.google.gson.JsonObject
 import io.netty.channel.Channel
@@ -24,7 +24,9 @@ private[cluster] trait Place {
   def channels: ConcurrentHashMap[UUID, Channel]
 }
 
-/** Someone a zone expects: who, by which arrival, the ticket they come with (once), since when. */
+/** Someone a zone expects: who, by which arrival, the ticket they come with (once), since when. A kill of
+  * theirs heard of while they are on their way is added to what they carry (`arrival.carried`), under
+  * this object's lock, as their arrival reads it. */
 private[cluster] final class Expected(val arrival: ZoneArrival, val since: Long)
 
 /** A zone of the MMO a server hosts (design/mmo.md): a world that doesn't end, which players arrive in
@@ -54,9 +56,17 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
  *
  * A ticket is the only way in, and it is good once: the client logs in with it (AUTH_REQUEST
  * MATCH_JOIN), is given a session of this server's own and sent the zone as an arrival is sent the
- * world (MatchLauncher.arrive: GAME_STARTING, then which match, the map, their own join and the rest).
- * The same ticket again finds nothing, and a ticket nobody gave counts as a failed login of its
- * address. A server hosts as many zones as it registered room for (`Config.zones`), each by its id.
+ * world (MatchLauncher.arrive: GAME_STARTING, then which match, the map, their own join and the rest;
+ * through a gate, at its arrival point with what they carry and no GAME_STARTING). The same ticket
+ * again finds nothing, and a ticket nobody gave counts as a failed login of its address. A server hosts
+ * as many zones as it registered room for (`Config.zones`), each by its id.
+ *
+ * Crossing (design/mmo.md, *Crossing*): each zone's world is given its `ZoneRules` (`rulesOf`): a gate
+ * into a zone the director last said is shut ("ways") refuses at its pad; a player through a gate is out
+ * of the zone here and the director told what they carry ("crossing"), their old connection left for
+ * their client to close once it is in the zone across (`departed`: closed here `noShowMs` on if not);
+ * and a kill by a shot of someone no longer here goes to the director ("credit"), which sends one on
+ * to the zone they are in ("credit" back: counted there, or added to what they carry on their way).
  *
  * Zone messages come off the control link in order and are handled one at a time on the lifecycle's
  * thread, so a zone is open before anyone is expected in it, and a "remove" for one arrival is done
@@ -65,6 +75,14 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
 private[cluster] trait ZoneHosting { this: MatchServer =>
   /** The zones it hosts, by their ids. */
   private[cluster] val zones = new ConcurrentHashMap[UUID, HostedZone]()
+
+  /** The ways into zones that are shut now, by the zone's name, and why (CrossingWord: FULL, NO_ROOM), as
+    * the central server last said ("ways"): a gate into one of them refuses at its pad. */
+  @volatile private[cluster] var shutWays: Map[String, Byte] = Map.empty
+
+  /** The connections of players who have crossed out of a zone here, by when: their client closes each
+    * once it is in the zone across; one still open `noShowMs` on is closed here (cleanupZones). */
+  private[cluster] val departed = new ConcurrentHashMap[Channel, java.lang.Long]()
 
   /** The worlds of the zones it hosts. */
   def zoneInstances: Seq[GameInstance] = zones.values().asScala.toSeq.flatMap(z => Option(z.instance))
@@ -86,7 +104,64 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     case "close" =>
       val id = ZoneSpec.zoneOf(msg)
       if (id != null) closeZone(id, "nobody is in it")
+    case "credit" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      if (z != null && pid != null) creditKill(z, pid, ZoneSpec.arrivalOf(msg), MatchSpec.uuidOf(msg, "victim"),
+        if (msg.has("character")) msg.get("character").getAsByte else -1.toByte)
     case kind => System.err.println(s"Zone server: '$kind' about a zone from the central server; ignored")
+  }
+
+  /** The central server's word on which ways into zones are shut ("ways": by zone, why). */
+  private[cluster] def waysMessage(msg: JsonObject): Unit = {
+    val ways = if (msg.has("shut") && msg.get("shut").isJsonObject) msg.getAsJsonObject("shut") else new JsonObject
+    shutWays = ways.entrySet().asScala.iterator.map(e => e.getKey -> e.getValue.getAsByte).toMap
+  }
+
+  /** A kill of `pid`'s, by a shot they left in a zone they crossed out of: theirs here if they are in `z`
+    * by this arrival, or added to what they carry if `z` expects them by it. */
+  private def creditKill(z: HostedZone, pid: UUID, arrival: Long, victim: UUID, victimCharacter: Byte): Unit = {
+    val in = z.arrivals.get(pid)
+    val instance = z.instance
+    if (in != null && in.longValue == arrival && instance != null) instance.creditKill(pid, victim, victimCharacter)
+    else {
+      val e = z.expected.get(pid)
+      if (e != null && e.arrival.arrival == arrival) e.synchronized(ZoneSpec.creditCarried(e.arrival.carried))
+    }
+  }
+
+  /** What a zone's world is told of the rest of the world: whether the way through each of its gates is
+    * open, and whom to tell as a player leaves through one, or as a shot one of them left kills. */
+  private def rulesOf(z: HostedZone): ZoneRules = new ZoneRules {
+    def shut(zone: String): Byte = shutWays.getOrElse(zone, 0.toByte)
+
+    def crossed(player: Player, gate: Gate, carried: Carried): Unit = {
+      val pid = player.getId
+      val arrival = z.arrivals.remove(pid)
+      // Out of here: no longer in its lobby, their session here nowhere (what their client still sends
+      // here goes nowhere), their connection left for their client to close once it is in the next
+      val ch = z.channels.remove(pid)
+      z.lobby.players.remove(pid)
+      sessionIn.remove(pid, z)
+      if (ch != null) departed.put(ch, java.lang.Long.valueOf(System.currentTimeMillis()))
+      if (arrival != null) {
+        val m = ZoneSpec.about("crossing", z.id, pid, arrival.longValue)
+        m.addProperty("gate", gate.name)
+        m.addProperty("to", gate.to)
+        m.addProperty("toGate", gate.toGate)
+        m.add("carried", ZoneSpec.carriedJson(carried))
+        tell(m)
+        println(s"Zone server: ${pid.toString.take(8)} crossed out of $z by its ${gate.name} gate, into ${gate.to} " +
+          s"(${z.arrivals.size()} in it)")
+      }
+    }
+
+    def killedFromAfar(killerId: UUID, victimId: UUID, victimCharacter: Byte): Unit = {
+      val m = ZoneSpec.about("credit", z.id, killerId)
+      m.addProperty("victim", victimId.toString)
+      m.addProperty("character", victimCharacter)
+      tell(m)
+    }
   }
 
   private def openZone(spec: ZoneSpec): Unit = {
@@ -107,6 +182,7 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     val z = new HostedZone(spec, lobby)
     try {
       z.instance = launcher.openWorld(lobby, spec.map)
+      z.instance.zone = rulesOf(z)
       zones.put(spec.zone, z)
       syncAgones()
       println(s"Zone server: $z open (${spec.map}, ${spec.seats} seats; ${zones.size()} zone(s) here)")
@@ -132,7 +208,6 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       System.err.println(s"Zone server: $a, in no zone here; ignored")
       return
     }
-    if (!ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: no way in but the hub yet; at the hub")
     z.expected.put(a.playerId, new Expected(a, System.currentTimeMillis()))
     tell(ZoneSpec.about("expecting", a.zone, a.playerId, a.arrival))
   }
@@ -215,8 +290,13 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     z.lobby.setCharacter(pid, a.characterId)
     val connected = new Player(pid, a.name, new Position(0, 0), a.colorRGB, Constants.MAX_HEALTH)
     connected.setTcpChannel(ch)
-    // As the central server once put them in the world: GAME_STARTING, then the world as it stands
-    launcher.arrive(z.lobby, connected)
+    // Through a gate, with what they carry, standing where an arrival through it stands; at the hub, as
+    // the central server once put them in the world (GAME_STARTING, then the world as it stands), or
+    // carrying what they had if a way across couldn't be had and they were sent there instead
+    val carried = e.synchronized(ZoneSpec.carriedFrom(a.carried))
+    val gate = if (ZoneSpec.AtHub.equals(a.at) || instance.world == null) null else instance.world.gate(a.at)
+    if (gate == null && !ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: $z has no gate '${a.at}'; at the hub")
+    launcher.arrive(z.lobby, connected, if (gate != null) new Position(gate.arriveX, gate.arriveY) else null, carried)
     tell(ZoneSpec.about("arrived", z.id, pid, a.arrival))
     println(s"Zone server: ${pid.toString.take(8)} ('${a.name}') arrived in $z (${z.arrivals.size()} in it)")
   }
@@ -242,7 +322,11 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
 
   /** The cleanup loop's part: arrivals never come within `noShowMs` given up on (the central server
     * told), and players gone quiet let go (their connection closed: its disconnect takes them out). */
-  private[cluster] def cleanupZones(now: Long, noShowMs: Long): Unit =
+  private[cluster] def cleanupZones(now: Long, noShowMs: Long): Unit = {
+    // A crosser's old connection their client never closed
+    departed.forEach { (ch, since) =>
+      if (now - since.longValue > noShowMs && departed.remove(ch, since) && ch.isOpen) ch.close()
+    }
     zones.values().forEach { z =>
       if (!z.closing) {
         z.expected.values().forEach { e =>
@@ -257,4 +341,5 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
         }
       }
     }
+  }
 }

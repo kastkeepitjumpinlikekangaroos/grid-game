@@ -6,7 +6,11 @@ said in that time (its CPU, how late its ticks ran, its heap); and Docker's stat
 the one running out). With --mmo the server under test is the central server, playing the MMO's
 world (one "match") on the zone server inside it, and its own status lines say the same; with --mmo
 --zone-server, the zone server of its own the world is played on (its status lines, in match.log),
-the central server's CPU (Docker's count) in a column of its own.
+the central server's CPU (Docker's count) in a column of its own. With --cross (load_driver --mmo
+--cross, players walking gate to gate through three zones on zone servers of their own), a stage's
+crossings: how many a second, the time each spent in neither zone, the gates that refused, whether
+what each carried came out as it went in, and the central server's CPU (its own status lines, which
+count its crossings) over them: what a crossing costs it.
 
     python3 ops/kubernetes/loadtest_report.py <out-dir>
 """
@@ -26,6 +30,14 @@ STATUS = re.compile(r"status: (\d+) match\(es\) playing(?:, (\d+) of (\d+) slots
                     r"CPU ([\d.]+) of (\d+) core\(s\); GC (\d+) collection\(s\), (\d+)ms; heap (\d+)MB of (\d+)MB; "
                     r"(\d+) threads")
 TICKS = re.compile(r"p50 (\S+), p99 (\S+), p99\.9 (\S+), worst ([\d.]+)ms late")
+# A stage of players crossing (load_driver --mmo --cross)
+CROSS = re.compile(r"STAGE (?P<stage>\d+): crossing, (?P<players>\d+) players, (?P<n>\d+) crossings in the hold "
+                   r"\((?P<rate>[\d.]+) a second\), in neither zone p50 (?P<p50>-?\d+)ms p99 (?P<p99>-?\d+)ms max (?P<max>-?\d+)ms; "
+                   r"refused: (?P<refused>[^;]*); health the same (?P<hs>\d+), more by regeneration (?P<hr>\d+), off (?P<ho>\d+); "
+                   r"items the same (?P<is>\d+), off (?P<io>\d+); tally the same (?P<ts>\d+), off (?P<to>\d+); "
+                   r"tallies shown right (?P<sr>\d+), wrong (?P<sw>\d+); rtt p50 (?P<r50>-?\d+)ms p99 (?P<r99>-?\d+)ms; "
+                   r"(?P<out>\d+) players out of the world; hold (?P<a>\d+)-(?P<b>\d+)")
+CROSSINGS = re.compile(r"; (\d+) crossing\(s\)")
 
 
 def stamp(line):
@@ -58,13 +70,60 @@ def mib(s):
     return n / 1024 if unit.startswith("K") else n * 1024 if unit.startswith("G") else n
 
 
+def crossing_report(out, crosses):
+    """--cross: each stage's crossings, and what they cost the central server."""
+    central = []
+    for line in (out / "central.log").read_text().splitlines():
+        m = STATUS.search(line)
+        c = CROSSINGS.search(line)
+        if m and c:
+            t, _ = stamp(line)
+            central.append((t, float(m.group(6)), int(c.group(1))))
+    stats = []
+    for line in (out / "stats.csv").read_text().splitlines():
+        parts = line.split(",")
+        if len(parts) == 4:
+            try:
+                stats.append((int(parts[0]) * 1000, parts[1], float(parts[2].rstrip("%"))))
+            except ValueError:
+                pass
+    print((out / "run.txt").read_text().strip() if (out / "run.txt").exists() else "")
+    # Everything the central server did over the hold, over its crossings: an upper bound on what one
+    # costs it (its sessions' and heartbeats' share is in it: a run without --cross says how much)
+    print(f"{'players':>7} {'cross/s':>7} {'neither p50/p99/max':>20} | {'central':>7} {'<=ms/cross':>10} | "
+          f"{'zone servers %':>18} {'driver%':>7} | refused; health same/regen/off; items same/off; tally same/off; shown right/wrong")
+    for m in crosses:
+        a, b = int(m.group("a")), int(m.group("b"))
+        # The central server's status windows (10s each, ending at their line) wholly within the hold
+        inside = [(cores, n) for t, cores, n in central if a - 500 <= t - 10000 and t <= b + 500]
+        cores = sum(c for c, _ in inside) / len(inside) if inside else 0.0
+        crossed = sum(n for _, n in inside)
+        seconds = 10.0 * len(inside)
+        ms_each = cores * seconds * 1000 / crossed if crossed else 0.0
+        zones = sorted({n for _, n, _ in stats if n.startswith("gg-load-match") or n.startswith("gg-load-zone")})
+        avg = lambda xs: sum(xs) / len(xs) if xs else 0.0
+        zone_cpu = "/".join(f"{avg([c for t, n, c in stats if n == z and a <= t <= b]):.0f}" for z in zones)
+        drv = avg([c for t, n, c in stats if n == "gg-load-driver" and a <= t <= b])
+        print(f"{int(m.group('players')):>7} {float(m.group('rate')):>7.1f} "
+              f"{m.group('p50') + '/' + m.group('p99') + '/' + m.group('max') + 'ms':>20} | {cores:>7.3f} {ms_each:>10.2f} | "
+              f"{zone_cpu:>18} {drv:>7.0f} | {m.group('refused')}; {m.group('hs')}/{m.group('hr')}/{m.group('ho')}; "
+              f"{m.group('is')}/{m.group('io')}; {m.group('ts')}/{m.group('to')}; {m.group('sr')}/{m.group('sw')}")
+
+
 def main(out):
     out = Path(out)
     stages = []
+    crosses = []
     for line in (out / "driver.log").read_text().splitlines():
         m = STAGE.search(line)
         if m:
             stages.append(m)
+        c = CROSS.search(line)
+        if c:
+            crosses.append(c)
+    if crosses:
+        crossing_report(out, crosses)
+        return
     # The server under test: the match server, or with --mmo the central server playing the world
     run = (out / "run.txt").read_text() if (out / "run.txt").exists() else ""
     mmo = "mmo=1" in run
