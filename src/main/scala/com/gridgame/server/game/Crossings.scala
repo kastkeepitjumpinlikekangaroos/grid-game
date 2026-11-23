@@ -21,9 +21,9 @@ trait ZoneRules {
     * and on their way to the zone across. Called once a crossing, on the thread that took the step. */
   def crossed(player: Player, gate: Gate, carried: Carried): Unit
 
-  /** `player` has been moved out of this world, carrying `carried`, to this zone's copy on another
-    * server (this one is draining: `Crossings.moveOut`); they stood where their position says. Their
-    * client is told. */
+  /** `player` has been moved out of this world, carrying `carried`, to another copy of this zone on
+    * another server (this one is draining: `Crossings.moveOut`); they stood where their position says.
+    * Their client is told. */
   def moved(player: Player, carried: Carried): Unit
 
   /** `killerId`, no longer in this world (they crossed out of it, or left the world), killed `victimId`
@@ -119,13 +119,13 @@ trait Crossings { this: GameInstance =>
   }
 
   /**
-   * `player` is moved out of this zone to its copy on another server, the one this zone is played on
-   * draining (design/mmo.md, *A zone server drained*): as through a gate, but by none and whatever they
-   * are doing (no fight holds them), once. What they carry is taken, they are out of this world as a
-   * leaver is, their client is told by TCP and at once that they are crossing, into this same zone (the
-   * cut: it fades through the zone's name, and the copy's join echo places them where they stood), and
-   * the zone's server told (ZoneRules.moved). Whether they went: not if this world is no zone, or they
-   * are on their way out already.
+   * `player` is moved out of this zone to another copy of it on another server, the one this zone is
+   * played on draining (design/mmo.md, *A zone server drained*): as through a gate, but by none and
+   * whatever they are doing (no fight holds them), once. What they carry is taken, they are out of this
+   * world as a leaver is, their client is told by TCP and at once that they are crossing, into this same
+   * zone (the cut: it fades through the zone's name, and the other copy's join echo places them where they
+   * stood), and the zone's server told (ZoneRules.moved). Whether they went: not if this world is no zone,
+   * or they are on their way out already.
    */
   def moveOut(player: Player, zoneName: String): Boolean = {
     val z = zone

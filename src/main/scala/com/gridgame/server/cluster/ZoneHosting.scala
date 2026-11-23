@@ -35,8 +35,8 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
   def id: UUID = spec.zone
   @volatile var instance: GameInstance = _
   @volatile var closing = false
-  // Its server is draining, and the central server has opened its copy on another: everyone in it is
-  // sent there as they can go (ZoneHosting.moveEveryone)
+  // Its server is draining, and the central server has another copy of the zone open on another server to
+  // move its players to: everyone in it is sent there as they can go (ZoneHosting.moveEveryone)
   @volatile var moving = false
   def over: Boolean = closing
   // Who it expects, by player
@@ -45,7 +45,7 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
   val arrivals = new ConcurrentHashMap[UUID, java.lang.Long]()
   // Each one's connection
   val channels = new ConcurrentHashMap[UUID, Channel]()
-  override def toString: String = s"zone ${spec.name} ${id.toString.take(8)}"
+  override def toString: String = s"zone ${spec.label} ${id.toString.take(8)}"
 }
 
 /**
@@ -71,11 +71,16 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
  * and a kill by a shot of someone no longer here goes to the director ("credit"), which sends one on
  * to the zone they are in ("credit" back: counted there, or added to what they carry on their way).
  *
- * Drained (its pod deleted: design/mmo.md, *A zone server drained*), it takes no new zone, and each it
- * hosts is opened again on another server by the director, which then says "move": everyone in it is
- * sent to that copy carrying what they carry, standing where they stood (`moveEveryone`, each as they
- * can go: the dead once they are back), as through a gate but by none, and the zone is closed once
- * nobody is left in it. The server stops once it hosts nothing (MatchServer.drainThenStop).
+ * Drained (its pod deleted: design/mmo.md, *A zone server drained*), it takes no new zone, and for each it
+ * hosts the director has another copy of that zone on another server to move its players to (one open
+ * with room for them all, or one opened for them), then says "move": everyone in it is sent there
+ * carrying what they carry, standing where they stood (`moveEveryone`, each as they can go: the dead once
+ * they are back), as through a gate but by none, and the zone is closed once nobody is left in it. The
+ * server stops once it hosts nothing (MatchServer.drainThenStop).
+ *
+ * Copies of one zone (design/mmo.md, *Copies of a zone*) are zones as any other here, each by its own id,
+ * with its own world and players: a server may host two of one zone, which its log and status lines tell
+ * apart by the copy's number (ZoneSpec.label: "citadel#2").
  *
  * Zone messages come off the control link in order and are handled one at a time on the lifecycle's
  * thread, so a zone is open before anyone is expected in it, and a "remove" for one arrival is done
@@ -103,10 +108,11 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   def zonePlayers: Int = zones.values().asScala.iterator.map(_.arrivals.size).sum
 
   /** Each zone it hosts, for a status line, its tick's window begun afresh: "in citadel 100 players, its
-    * tick 1.2ms, p99 <=4ms late, worst 6.1ms" (GameInstance.ticks; "no ticks" before it has run any). */
-  def zonesStatus: Seq[String] = zones.values().asScala.toSeq.sortBy(_.spec.name).map { z =>
+    * tick 1.2ms, p99 <=4ms late, worst 6.1ms" (GameInstance.ticks; "no ticks" before it has run any), a
+    * second copy of a zone as "citadel#2". */
+  def zonesStatus: Seq[String] = zones.values().asScala.toSeq.sortBy(z => (z.spec.name, z.spec.copy)).map { z =>
     val instance = z.instance
-    s"in ${z.spec.name} ${z.arrivals.size} players${if (z.moving) " (moving)" else ""}, " +
+    s"in ${z.spec.label} ${z.arrivals.size} players${if (z.moving) " (moving)" else ""}, " +
       (if (instance == null) "not open" else instance.ticks.take().describeShort)
   }
 
@@ -126,7 +132,7 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       val z = if (id == null) null else zones.get(id)
       if (z != null && !z.moving && !z.closing) {
         z.moving = true
-        println(s"Zone server: $z moves to its copy on another server (this one is draining): ${z.arrivals.size()} to send there")
+        println(s"Zone server: $z moves to another copy of it on another server (this one is draining): ${z.arrivals.size()} to send there")
         moveEveryone(z)
       }
     case "credit" =>
@@ -184,7 +190,7 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
         m.addProperty("y", at.getY)
         m.add("carried", ZoneSpec.carriedJson(carried))
         tell(m)
-        println(s"Zone server: ${player.getId.toString.take(8)} moved out of $z, to its copy elsewhere (${z.arrivals.size()} in it)")
+        println(s"Zone server: ${player.getId.toString.take(8)} moved out of $z, to another copy of it elsewhere (${z.arrivals.size()} in it)")
       }
     }
 
@@ -209,9 +215,9 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     arrival
   }
 
-  /** Everyone in `z` who can go now sent to its copy on another server (it is being moved: its server
-    * drains): each alive and not on their way out already. The dead go once they are back, at the next
-    * sweep (every second, cleanupZones), as does anyone who arrives here meanwhile. */
+  /** Everyone in `z` who can go now sent to the copy of it on another server the director moves it to (its
+    * server drains): each alive and not on their way out already. The dead go once they are back, at the
+    * next sweep (every second, cleanupZones), as does anyone who arrives here meanwhile. */
   private def moveEveryone(z: HostedZone): Unit = {
     val instance = z.instance
     if (instance == null || z.closing) return

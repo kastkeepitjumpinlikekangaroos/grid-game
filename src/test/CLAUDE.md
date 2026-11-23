@@ -712,10 +712,15 @@ The suites:
   cooldowns, R and the tally carried into the zone across on the other server, standing at the gate's
   pair, and back (what the client shows and what the server keeps, both); refused in a fight and let
   through three seconds after; an arrival safe for two seconds and no longer, or until they act; a shot
-  left behind killing, the kill the crosser's where she is now; a full zone refusing at its gate and a
-  full hub at the door (seats of the test's own: `central(lingerMs, seats)`); a zone opened by its first
-  arrival and closed a linger after its last, the world's lobby kept while it lingers with nobody in
-  the world. It takes about a minute: crossings wait out the real three and two seconds.
+  left behind killing, the kill the crosser's where she is now; a full zone refusing at its gate while no
+  server has room for another copy of it (seats of the test's own: `central(lingerMs, seats)`); a zone
+  opened by its first arrival and closed a linger after its last, the world's lobby kept while it lingers
+  with nobody in the world; and copies of a zone (design/mmo.md, *Copies of a zone*): a full hub refusing
+  at the door only until a zone server with room registers, a second copy opened there at once and the
+  next going into it, and a full hub's second copy opened ahead on the other server, the next two in it,
+  nothing of either copy seen in the other, a death in copy two brought back in copy two, and copy two
+  closing once empty as copy one plays on. It takes about a minute and a quarter: crossings wait out the
+  real three and two seconds.
   `ZoneDirectorTest` (server/, in package `server.cluster`) is the central server's side of the zones,
   against zone servers the test scripts as `MatchDirectorTest` does (its `Scripted` keeps every message
   a server was sent until the test reads it, of whatever kind): which server opens the zone (the most
@@ -726,9 +731,16 @@ The suites:
   arrival before changing nothing, the last out closing it and a linger, and waiting for a server with
   room; a zone server draining: its zone opened again on the server with room and "move" sent only once
   that copy is open, everyone moved a new arrival there on the cell they stood on carrying what they
-  carried, anyone going in meanwhile sent to the copy, the zone left closed at once as its last went
+  carried, anyone going in meanwhile sent there, the zone left closed at once as its last went
   (whatever its linger), a zone waiting for a server with room to be moved to, one empty closed and one
-  not yet open opened elsewhere; and crossing: every zone's seats and the world's their sum, a crossing expected across the gate
+  not yet open opened elsewhere; copies: copy two opened on another server as copy one passes nine tenths
+  of its seats and not at them, copy one filled before anyone goes to copy two, a gate, going in and
+  going back in after a lost server each to the fullest copy with a seat, an empty copy closed a linger
+  after it emptied but never while it is the one kept ahead, a full hub opening a copy of itself as a
+  server with room registers and refusing at the door only with none, a draining server's copy moved into
+  another copy with room for everyone in it (their seats kept for them) or into one opened for them; and
+  crossing: every zone's seats (a setting of them read, or refused) and the world's the central server's
+  cap, a crossing expected across the gate
   carrying what it carried and sent there only once expected, two crossing into a zone as it opens, one
   into a zone no server has room for going to the hub carrying what it had and told so, one as the zone
   across loses its server, a kill by a shot left behind going to wherever its maker is now, a full hub

@@ -49,10 +49,12 @@ trait WorldZones {
   /** Is `playerId` in the world, or on their way into it? */
   def isInTheWorld(playerId: UUID): Boolean
 
-  /** Why `playerId` can't go into the world now (a LobbyFailure: its hub full), or 0. */
+  /** Why `playerId` can't go into the world now (a LobbyFailure: every copy of its hub full, and no
+    * server with room for another), or 0. */
   def refusal(playerId: UUID): Byte
 
-  /** How many the whole world seats: the world's lobby's seats. */
+  /** How many the whole world takes at once: the world's lobby's seats, the central server's own cap
+    * (each copy of each zone seats its own). */
   def worldSeats: Int
 
   /** Zones of the world open now (lingering ones among them): the world's lobby stays while any is, its

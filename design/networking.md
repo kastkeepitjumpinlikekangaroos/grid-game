@@ -541,28 +541,35 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
 
 ### The MMO's zones
 
-The MMO's world (design/mmo.md, *Going in, and leaving*, *Crossing*) is played on zone servers, as
-nine zones joined by gates, each a world of its own (plans/mmo-scale-3-regions.md, phases 1-3, built
-2026-11-22). A match server is told of a match with its players seated; a zone is a world players
-arrive in and leave while it runs, and walk out of into the next, so the control link carries more
-about one (`ZoneSpec`, every message carrying the zone's own id, `zone`, which is how the control port
-tells them from a match's and hands them to the `ZoneDirector`):
+The MMO's world (design/mmo.md, *Going in, and leaving*, *Crossing*, *Copies of a zone*) is played on
+zone servers, as nine zones joined by gates, each a world of its own, and a full zone as several copies
+of it, each a world of its own too (plans/mmo-scale-3-regions.md, phases 1-5, built 2026-11-22). A match
+server is told of a match with its players seated; a zone is a world players arrive in and leave while
+it runs, and walk out of into the next, so the control link carries more about one (`ZoneSpec`, every
+message carrying the zone's own id, `zone`, which is how the control port tells them from a match's and
+hands them to the `ZoneDirector`, and a copy of a zone from another):
 
 | To a zone server | From one |
 |---|---|
-| `open`: the zone's id, its name, its map, the world's lobby (its id is the match's) and its seats | `opened`, or `failed` (it couldn't: the server isn't offered another for 10s) |
+| `open`: the zone's id, its name, its map, the world's lobby (its id is the match's), its seats, and which copy of the zone it is (1, 2...: for log and status lines, "citadel#2") | `opened`, or `failed` (it couldn't: the server isn't offered another for 10s) |
 | `expect`: a player, which arrival of theirs this is (a number), as which character, their ticket, where they come in (`hub`, or the name of the gate they come through), what they carry (`Carried`: nothing at the hub) | `expecting`, then `arrived` once their client has logged in |
 | `remove`: a player, by their arrival (they left the world on the central server, or go in again) | `left`: a player, by their arrival (their connection dropped, they went quiet, or they never came within 30s) |
 | | `crossing`: a player, by their arrival, went through a gate (its name, the zone and gate across, what they carry) |
 | `credit`: a kill a player made with a shot left in a zone behind them, theirs here (the victim, their character) | `credit`: a shot of someone no longer in the zone killed (who, the victim, their character) |
-| `ways`: the ways into zones that are shut, and why (a zone at its seats, `FULL`; not open and no server with room to open it, `NO_ROOM`), whenever that changes and to a server as it registers | |
-| `move`: its server is draining, and the zone's copy is open on another: everyone in it to be sent there | `moving`: a player of a zone being moved, by their arrival, sent out of it (the cell they stood on, what they carry) |
+| `ways`: the ways into zones that are shut, and why (every copy of a zone at its seats and no server with room for another, `FULL`; not open and no server with room to open it, `NO_ROOM`), whenever that changes and to a server as it registers | |
+| `move`: its server is draining, and another copy of the zone, with room for everyone in it, is open on another: everyone in it to be sent there | `moving`: a player of a zone being moved, by their arrival, sent out of it (the cell they stood on, what they carry) |
 | `close` (nobody has been in it for its linger, five minutes; or, moved, nobody is left in it) | `closed` (or of its own accord: lost, as if its server had gone) |
 
-- **The zone opens on the registered server with the most room for zones** (then the one with the
+- **A zone opens on the registered server with the most room for zones** (then the one with the
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
   expected there too, once it is open. None has room: they wait, 30s at most, for one to register
   (an autoscaler's; the one inside the central server as it starts) or answer.
+- **A full zone has copies** (design/mmo.md, *Copies of a zone*): whoever goes into a zone is sent to
+  the fullest copy of it with a seat (or one opened for them), and while every copy anyone is in has
+  passed nine tenths of its seats one more is kept open ahead, on the server with the most room; an
+  empty copy closes its linger after it emptied, but not while it is the one kept ahead. A zone server
+  hosts a copy as any zone, by its id. Going in refuses (HUB_FULL), and a gate (FULL), only when no copy
+  has a seat and no server has room for another.
 - **A player is sent there only once it expects them** (`MATCH_ASSIGN`, as for a match: the
   address and their ticket, then the key's fingerprint). A server that never answers an `open` or an
   `expect` within 30s: the player is refused, the server told to forget them.
@@ -577,12 +584,14 @@ tells them from a match's and hands them to the `ZoneDirector`):
   in again (below), which is a new arrival: `remove` for the one before goes ahead of the new
   `expect` on the link, and a `left` for the one before, which may cross them, changes nothing.
 - **A zone server draining moves its zones** (design/mmo.md, *A zone server drained*): it says
-  "draining" and is offered nothing more; each zone it hosts is opened again on the server with the most
-  room, and once that copy is open the draining server is told `move` and sends everyone in the zone out
-  of it as through a gate, by none (CROSSING GOING naming the same zone, then `moving` with where they
-  stood and what they carry); each is a new arrival in the copy, on that cell, sent there by
-  `MATCH_ASSIGN`. The zone left closes as its last has gone, and the server stops once it hosts nothing.
-  With no server with room, the zone waits for one, and goes with its server if none comes in time.
+  "draining" and is offered nothing more; each zone it hosts is given another copy of it to move to (the
+  fullest with room for everyone in it, or one opened on the server with the most room), and once that is
+  open the draining server is told `move` and sends everyone in the zone out of it as through a gate, by
+  none (CROSSING GOING naming the same zone, then `moving` with where they stood and what they carry);
+  each is a new arrival in that copy, on that cell, sent there by `MATCH_ASSIGN`, their seats there kept
+  for them meanwhile. The zone left closes as its last has gone, and the server stops once it hosts
+  nothing. With no copy and no server with room, the zone waits for one, and goes with its server if none
+  comes in time.
 - **A zone server going away loses its zones**: whoever had been sent there is out of the world's
   lobby on the central server, and whoever was still on their way is expected on another. A client
   whose connection to the world's server drops while it plays there asks to go in again
@@ -618,7 +627,8 @@ crashes, unlike one drained, moves nobody); a zone is placed by room for zones a
 by how busy each server is (each zone server's status line says it, zone by zone; the director doesn't
 read it yet); and the central server is one process, so it is the limit
 on logins, lobbies and crossings however many match and zone servers there are (what a crossing costs
-it: design/mmo.md, *What a crossing costs*). A match server's sessions are renewed an hour in, on
+it: design/mmo.md, *What a crossing costs*; what a player in the world costs it, and the cap it keeps of
+its own, `GRIDGAME_WORLD_SEATS`: *The world with copies*). A match server's sessions are renewed an hour in, on
 their connection there, as the central server's are (layer 8; `MatchServer.cleanup`): a match is
 shorter than that, but the world is played for hours, and its handlers drop a session whose token has
 run out (a world's every player was sent back to the hub at the hour until it did). Behind one NAT (kind on a laptop) every player has

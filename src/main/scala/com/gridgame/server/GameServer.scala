@@ -46,7 +46,8 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
                  reportLimits: ProblemReports.Limits = ProblemReports.Limits(),
                  zonePort: Int = GameServer.zonePortWanted(),
                  zoneLingerMs: Long = ZoneDirector.LingerMs,
-                 zoneSeats: String => Int = ZoneDirector.seatsOf)
+                 zoneSeats: String => Int = ZoneDirector.seatsOf,
+                 worldSeats: Int = ZoneDirector.WorldSeats)
     extends PacketRouter with LobbyHost with DirectorHost with ZoneHost {
   // Global state: all connected players regardless of lobby/game
   private val connectedPlayers = new ConcurrentHashMap[UUID, Player]()
@@ -108,7 +109,8 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   /** The MMO's zones directed among the servers registered on `d`. */
   private def playZonesOn(d: MatchDirector): Unit = {
-    val z = new ZoneDirector(() => d.registeredServers, this, lingerMs = zoneLingerMs, seatsOf = zoneSeats)
+    val z = new ZoneDirector(() => d.registeredServers, this, lingerMs = zoneLingerMs, seatsOf = zoneSeats,
+      worldSeats = worldSeats)
     d.zones = z
     zones = z
     launcher.zones = z
@@ -116,11 +118,11 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   /**
    * The zone server a server with no control port plays the MMO's world on: a match server of no
-   * matches and room for every zone of the world at once (WorldRegistry.MmoZones), inside this process,
-   * on `gamePort` (0: one the system chooses), which dials a control port of this server's own on
-   * loopback, proved by a secret made now and never kept. Its players are told this server's own
-   * address (`MatchServer.SameHostAsCentral`: whatever address they reached this one by) and its port.
-   * Once only; `start` does it.
+   * matches and room for every zone of the world at once and a second copy of each (`OwnZoneRoom`),
+   * inside this process, on `gamePort` (0: one the system chooses), which dials a control port of this
+   * server's own on loopback, proved by a secret made now and never kept. Its players are told this
+   * server's own address (`MatchServer.SameHostAsCentral`: whatever address they reached this one by) and
+   * its port. Once only; `start` does it.
    */
   private[server] def startOwnZoneServer(gamePort: Int = zonePort): MatchServer = synchronized {
     if (ownZoneServer == null) {
@@ -131,7 +133,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
       d.bind()
       director = d
       val ms = new MatchServer(MatchServer.Config(gamePort, "127.0.0.1", d.boundPort, secret,
-        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = WorldRegistry.MmoZones.size,
+        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = GameServer.OwnZoneRoom,
         centralIdentity = Some(identity.fingerprint), statusEveryMs = 0L))
       ms.start()
       ownZoneServer = ms
@@ -660,6 +662,12 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 object GameServer {
   /** How often the cleanup loop deletes the refresh tokens of logins that have run out. */
   val RefreshPurgeIntervalMs: Long = 3600000L
+
+  /** The zones the zone server inside a server with no control port may host at once: every zone of the
+    * world and a second copy of each (design/mmo.md, *Copies of a zone*). One process holds about one
+    * zone's crowd (*How many it holds*): the room is for zones of a few players each, and for a copy of one
+    * whose seats were set low (`--zone-seats`), not for the world at its seats. */
+  val OwnZoneRoom: Int = WorldRegistry.MmoZones.size * 2
 
   /** The port the zone server inside a server with no control port listens on for players:
     * GRIDGAME_ZONE_PORT (ServerMain's `--zone-port`), or 0, a port the system chooses (its players are

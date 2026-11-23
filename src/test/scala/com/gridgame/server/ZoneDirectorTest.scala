@@ -237,9 +237,10 @@ class ZoneDirectorTest {
     }
   }
 
-  @Test def everyZoneOfTheWorldHasSeatsOfItsOwnAndTheWorldTheirSum(): Unit = {
-    // What a zone server was measured to hold of each (design/mmo.md, *A zone's seats*), read as a zone
-    // is opened; the world's lobby seats them all
+  @Test def everyZoneOfTheWorldHasSeatsOfItsOwnAndTheWorldACapOfTheCentralServers(): Unit = {
+    // What a zone server was measured to hold of each (design/mmo.md, *A zone's seats*), read as a copy
+    // of a zone is opened; the world's lobby seats what the central server takes, not the zones' sum (a
+    // zone has as many copies as there are servers with room for them)
     assertEquals(WorldRegistry.MmoZones.toSet, ZoneDirector.Seats.keySet)
     for (z <- WorldRegistry.MmoZones) {
       assertEquals(z, ZoneDirector.Seats(z), ZoneDirector.seatsOf(z))
@@ -248,7 +249,23 @@ class ZoneDirectorTest {
     }
     assertEquals("the hub is the Citadel's zone", WorldRegistry.MmoHubZone, ZoneDirector.HubZone)
     startDirector()
-    assertEquals(WorldRegistry.MmoZones.map(ZoneDirector.seatsOf).sum, zones.worldSeats)
+    assertEquals(ZoneDirector.WorldSeats, zones.worldSeats)
+    assertTrue("more than the nine zones seat once each", ZoneDirector.WorldSeats > WorldRegistry.MmoZones.map(ZoneDirector.seatsOf).sum)
+  }
+
+  @Test def aSettingOfSeatsNamesEveryZoneOrOneAndRefusesAnythingElse(): Unit = {
+    // GRIDGAME_ZONE_SEATS, --zone-seats: a number for every zone, a zone's own, or both
+    val every = ZoneDirector.seatsFrom("800")
+    assertEquals(WorldRegistry.MmoZones.map(_ => 800), WorldRegistry.MmoZones.map(every))
+    val one = ZoneDirector.seatsFrom("citadel=900")
+    assertEquals(900, one("citadel"))
+    assertEquals("the rest as they are", ZoneDirector.seatsOf("tundra"), one("tundra"))
+    val both = ZoneDirector.seatsFrom(" 700 , citadel = 900 ")
+    assertEquals(900, both("citadel"))
+    assertEquals(700, both("wildwood"))
+    for (bad <- Seq("none", "0", "-5", "citadle=900", "citadel=", "citadel=lots"))
+      try { ZoneDirector.seatsFrom(bad); fail(s"'$bad' taken") }
+      catch { case e: IllegalArgumentException => assertNotNull(e.getMessage) }
   }
 
   @Test def theWorldsZoneOpensOnTheServerWithTheMostRoomForZonesAndNeverOneWithout(): Unit = {
@@ -645,35 +662,38 @@ class ZoneDirectorTest {
   }
 
   @Test def aFullHubRefusesGoingInButNotSomeoneInTheWorldAlready(): Unit = {
+    // Room for the one copy of the hub, and no server with room for another
     val port = startDirector(seats = _ => 1)
-    val s = registered(port, zoneRoom = 2)
+    val s = registered(port, zoneRoom = 1)
     assertEquals(0, zones.refusal(UUID.randomUUID()))
     val (ann, _, _) = inTheHub(s, "ann")
-    assertEquals("the hub at its seats", LobbyFailure.HUB_FULL, zones.refusal(UUID.randomUUID()))
+    assertEquals("every copy of the hub at its seats, and no room for another", LobbyFailure.HUB_FULL,
+      zones.refusal(UUID.randomUUID()))
     assertEquals("going in again, she had a seat", 0, zones.refusal(ann))
   }
 
   @Test def everyZoneServerIsToldWhichWaysAreShutAsThatChanges(): Unit = {
     val port = startDirector(seats = _ => 1)
     val s = registered(port, zoneRoom = 1)
-    def ways(): Map[String, Byte] = {
-      val m = s.next("ways")
+    def waysOf(m: JsonObject): Map[String, Byte] =
       m.getAsJsonObject("shut").entrySet().asScala.map(e => e.getKey -> e.getValue.getAsByte).toMap
-    }
+    def ways(): Map[String, Byte] = waysOf(s.next("ways"))
+    val noRoom = com.gridgame.common.protocol.CrossingWord.NO_ROOM
     // Registered: nothing shut yet, a zone of any name could be opened there
     assertEquals(Map.empty, ways())
     val (ann, _, _) = inTheHub(s, "ann")
-    // The hub at its seat, and every other zone with no server to open it on
+    // The hub at its seat with no server for another copy, and every other zone with no server to open it on
     val shut = ways()
     assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, shut(ZoneDirector.HubZone))
-    for (z <- WorldRegistry.MmoZones if z != ZoneDirector.HubZone)
-      assertEquals(z, com.gridgame.common.protocol.CrossingWord.NO_ROOM, shut(z))
-    // A server with room registers: only the full hub is shut, and both servers are told
+    for (z <- WorldRegistry.MmoZones if z != ZoneDirector.HubZone) assertEquals(z, noRoom, shut(z))
+    // A server with room registers: a second copy of the full hub is opened there at once, ahead of need,
+    // so the way into the hub is open, and its room is taken: every other zone still has none. Both told
     val more = registered(port, zoneRoom = 1)
-    assertEquals(Map(ZoneDirector.HubZone -> com.gridgame.common.protocol.CrossingWord.FULL), ways())
-    val toMore = more.next("ways")
-    assertEquals(1, toMore.getAsJsonObject("shut").size())
-    // She leaves: nothing shut
+    assertEquals(2, more.open().copy)
+    val others = WorldRegistry.MmoZones.filter(_ != ZoneDirector.HubZone).map(_ -> noRoom).toMap
+    assertEquals(others, ways())
+    assertEquals(others, waysOf(more.next("ways")))
+    // She leaves: neither copy is anyone's, both close, and nothing is shut
     zones.leave(ann)
     assertEquals(Map.empty, ways())
   }
@@ -816,6 +836,262 @@ class ZoneDirectorTest {
     assertEquals(copy.zone, ZoneSpec.zoneOf(b.next("close", 1000)))
     a.nothing("move", 200)
     assertEquals(0, zones.zonesOpen)
+  }
+
+  // ── Copies of a zone (design/mmo.md, *Copies of a zone*) ────────────────────
+
+  /** Every zone seats what it does but the hub, which seats `hub`. */
+  private def hubSeats(hub: Int): String => Int = z => if (z == ZoneDirector.HubZone) hub else ZoneDirector.seatsOf(z)
+
+  /** `n` new players gone into the world, `prefix`1 to `prefix`n: placed in a copy of the hub, not yet told
+    * where to go. */
+  private def enterMany(prefix: String, n: Int): Seq[UUID] = (1 to n).map(i => enter(s"$prefix$i"))
+
+  /** The next `n` "expect"s `s` was sent, by player. */
+  private def expects(s: Scripted, n: Int): Map[UUID, ZoneArrival] = (1 to n).map { _ => val e = s.expect(); e.playerId -> e }.toMap
+
+  /** `s` says `id` (by `arrival`) went out of `zone` through its gate `gate`, into `to` by its `toGate`. */
+  private def cross(s: Scripted, zone: UUID, id: UUID, arrival: Long, gate: String, to: String, toGate: String): Unit = {
+    val m = ZoneSpec.about("crossing", zone, id, arrival)
+    m.addProperty("gate", gate)
+    m.addProperty("to", to)
+    m.addProperty("toGate", toGate)
+    m.add("carried", ZoneSpec.carriedJson(carried))
+    s.link.send(m)
+  }
+
+  @Test def copyTwoOfAZoneOpensOnAnotherServerAsCopyOnePassesNineTenthsOfItsSeats(): Unit = {
+    val port = startDirector(seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val first = enterMany("p", 18)
+    val one = a.open()
+    assertEquals(1, one.copy)
+    a.say("opened", one.zone)
+    // Eighteen of twenty is nine tenths, not past it: one copy
+    b.nothing("open", 300)
+    assertTrue(first.forall(id => zones.zoneOf(id).contains(one.zone)))
+    assertEquals(1, zones.copiesOf(ZoneDirector.HubZone))
+    // The nineteenth passes it: copy two opened on the server with room, nobody in it yet
+    val p19 = enter("p19")
+    assertEquals(Some(one.zone), zones.zoneOf(p19))
+    val two = b.open()
+    assertEquals(ZoneDirector.HubZone, two.name)
+    assertEquals(WorldRegistry.mmoZoneFile(ZoneDirector.HubZone), two.map)
+    assertEquals("copy two", 2, two.copy)
+    assertEquals("seats of its own", 20, two.seats)
+    assertEquals(world.id, two.lobbyId)
+    assertEquals(2, zones.copiesOf(ZoneDirector.HubZone))
+    b.say("opened", two.zone)
+    b.nothing("expect", 200)
+    // Copy one fills to its seats before anyone is sent to copy two
+    val p20 = enter("p20")
+    assertEquals("the fullest with a seat", Some(one.zone), zones.zoneOf(p20))
+    val p21 = enter("p21")
+    assertEquals("copy one at its seats: to copy two", Some(two.zone), zones.zoneOf(p21))
+    assertEquals(p21, b.expect().playerId)
+    assertEquals(20, expects(a, 20).size)
+    assertTrue("nobody refused", host.failed.isEmpty)
+    assertEquals(0, zones.refusal(UUID.randomUUID()))
+    assertEquals(21, zones.membersOf(ZoneDirector.HubZone))
+  }
+
+  @Test def aGateAndGoingInPickTheFullestCopyWithASeatSoCopiesFillOneAtATime(): Unit = {
+    val port = startDirector(seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val c = registered(port, zoneRoom = 1)
+    // Copy one (a) at its seats, copy two (b) with three
+    val ones = enterMany("p", 20)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    val inOne = expects(a, 20)
+    enterMany("q", 3)
+    assertEquals(3, expects(b, 3).size)
+    // One of copy one's through its north gate: the Wildwood opened (on c) for her
+    val ann = ones.head
+    cross(a, one.zone, ann, inOne(ann).arrival, "north", "wildwood", "south")
+    val wild = c.open()
+    assertEquals("wildwood", wild.name)
+    c.say("opened", wild.zone)
+    val inWild = c.expect()
+    // Five more leave copy one: fourteen in it, three in copy two
+    ones.slice(1, 6).foreach(zones.leave)
+    // Back through the gate: into the fullest copy with a seat, copy one, by its north gate
+    cross(c, wild.zone, ann, inWild.arrival, "south", ZoneDirector.HubZone, "north")
+    val back = a.expect()
+    assertEquals(ann, back.playerId)
+    assertEquals(one.zone, back.zone)
+    assertEquals("north", back.at)
+    assertEquals(Some(one.zone), zones.zoneOf(ann))
+    b.nothing("expect", 200)
+    // Going in the same: five more fill copy one, and the next goes to copy two
+    val more = enterMany("r", 5)
+    assertTrue(more.forall(id => zones.zoneOf(id).contains(one.zone)))
+    val last = enter("s")
+    assertEquals(Some(two.zone), zones.zoneOf(last))
+  }
+
+  @Test def anEmptyCopyClosesALingerAfterButNeverWhileItIsTheOneKeptAhead(): Unit = {
+    val port = startDirector(lingerMs = 500L, seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val ones = enterMany("p", 19)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    // Nobody in copy two, and copy one past nine tenths: it stays, well past its linger
+    b.nothing("close", 1500)
+    assertEquals(2, zones.copiesOf(ZoneDirector.HubZone))
+    // Two leave copy one (seventeen: no longer past): copy two isn't wanted ahead, and closes a linger on
+    zones.leave(ones(0))
+    zones.leave(ones(1))
+    b.nothing("close", 300)
+    assertEquals(two.zone, ZoneSpec.zoneOf(b.next("close", 2000)))
+    assertEquals(1, zones.copiesOf(ZoneDirector.HubZone))
+
+    // Past nine tenths again: another copy two, and two players in it once copy one is at its seats
+    enterMany("q", 2)
+    val again = b.open()
+    assertEquals(2, again.copy)
+    assertNotEquals(two.zone, again.zone)
+    b.say("opened", again.zone)
+    enter("r")
+    val inTwo = enterMany("s", 2)
+    assertTrue(inTwo.forall(id => zones.zoneOf(id).contains(again.zone)))
+    // Three leave copy one, and the two leave copy two: empty, not wanted ahead, it closes a linger on
+    ones.slice(2, 5).foreach(zones.leave)
+    inTwo.foreach(zones.leave)
+    b.nothing("close", 300)
+    assertEquals(again.zone, ZoneSpec.zoneOf(b.next("close", 2000)))
+    a.nothing("close", 200)
+    assertEquals(1, zones.zonesOpen)
+  }
+
+  @Test def goingInToAFullHubOpensACopyOfItAndOnlyNoRoomForOneRefusesAtTheDoor(): Unit = {
+    val port = startDirector(seats = hubSeats(1))
+    val a = registered(port, zoneRoom = 1)
+    val (ann, _, _) = inTheHub(a, "ann")
+    // At its seats, and no server with room for another copy: the door refuses
+    assertEquals(LobbyFailure.HUB_FULL, zones.refusal(UUID.randomUUID()))
+    // A server with room registers: a second copy of the hub opened there at once, and the door opens
+    val b = registered(port, zoneRoom = 1)
+    val two = b.open()
+    assertEquals(ZoneDirector.HubZone, two.name)
+    assertEquals(2, two.copy)
+    assertEquals(0, zones.refusal(UUID.randomUUID()))
+    b.say("opened", two.zone)
+    val bob = enter("bob")
+    val e = b.expect()
+    assertEquals(bob, e.playerId)
+    assertEquals(two.zone, e.zone)
+    assertEquals(ZoneSpec.AtHub, e.at)
+    b.say("expecting", two.zone, bob, e.arrival)
+    assertEquals("sent to copy two's server", b.port, assigned(bob)._1.port)
+    // Both copies full and no room for a third: refused again, but not someone in the world already
+    assertEquals(LobbyFailure.HUB_FULL, zones.refusal(UUID.randomUUID()))
+    assertEquals(0, zones.refusal(ann))
+    assertTrue(host.failed.isEmpty)
+  }
+
+  @Test def backInAfterTheirServerWentAwayPlayersGoToTheFullestCopyWithASeat(): Unit = {
+    val port = startDirector(seats = hubSeats(4))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val c = registered(port, zoneRoom = 1)
+    // Copies one (a) and two (b) filled, each the next one opened ahead; two in copy three (c), told where to go
+    val ones = enterMany("p", 4)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    val twos = enterMany("q", 4)
+    val three = c.open(); c.say("opened", three.zone)
+    assertEquals(3, three.copy)
+    val threes = enterMany("r", 2)
+    expects(c, 2).values.foreach { e => c.say("expecting", three.zone, e.playerId, e.arrival); assigned(e.playerId) }
+    // One leaves copy one (three in it), three leave copy two (one in it)
+    zones.leave(ones.head)
+    twos.take(3).foreach(zones.leave)
+    // Copy three's server goes away: its two are out of the world, and their clients ask to go in again
+    c.link.close()
+    assertEquals(threes.toSet, (1 to 2).map(_ => host.left.poll(5, TimeUnit.SECONDS)).toSet)
+    threes.foreach(again)
+    // The first to the fullest copy with a seat, copy one, which that fills; the second to copy two
+    assertEquals(Some(one.zone), zones.zoneOf(threes(0)))
+    assertEquals(Some(two.zone), zones.zoneOf(threes(1)))
+    assertTrue("nobody refused", host.failed.isEmpty)
+  }
+
+  @Test def aDrainingServersCopyIsMovedIntoTheFullestOtherCopyWithRoomForEveryoneInIt(): Unit = {
+    val port = startDirector(seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val c = registered(port, zoneRoom = 1)
+    // Copy one (a) at its seats then five gone from it; copy two (b) with three
+    val ones = enterMany("p", 20)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    expects(a, 20)
+    val twos = enterMany("q", 3)
+    val inTwo = expects(b, 3)
+    ones.take(5).foreach(zones.leave)
+    // Copy two's server drains: copy one has room for all three, so they go there, and nothing is opened
+    drains(b)
+    assertEquals("told at once: copy one is open", two.zone, ZoneSpec.zoneOf(b.next("move")))
+    c.nothing("open", 300)
+    // Their seats there are theirs: of five going in before they come, two have the last seats of copy
+    // one, and three a copy opened for them (on c)
+    val meanwhile = enterMany("r", 5)
+    assertEquals(2, meanwhile.count(id => zones.zoneOf(id).contains(one.zone)))
+    val three = c.open()
+    assertTrue(meanwhile.drop(2).forall(id => zones.zoneOf(id).contains(three.zone)))
+    // Each a new arrival in copy one, on the cell they stood on, carrying what they carried
+    twos.zipWithIndex.foreach { case (id, i) => moving(b, two.zone, id, inTwo(id).arrival, 140 + i, 152) }
+    val moved = expects(a, 5).filter { case (id, _) => twos.contains(id) }
+    assertEquals(twos.toSet, moved.keySet)
+    twos.zipWithIndex.foreach { case (id, i) =>
+      assertEquals(one.zone, moved(id).zone)
+      assertEquals(ZoneSpec.atCell(140 + i, 152), moved(id).at)
+      assertEquals(carried, ZoneSpec.carriedFrom(moved(id).carried))
+    }
+    // Copy two, left empty, closes at once; copy one at its seats
+    assertEquals(two.zone, ZoneSpec.zoneOf(b.next("close", 1000)))
+    assertEquals(2, zones.copiesOf(ZoneDirector.HubZone))
+    assertEquals(20 + 3, zones.membersOf(ZoneDirector.HubZone))
+    assertEquals(3L, zones.moves)
+    assertTrue(host.left.isEmpty && host.failed.isEmpty)
+  }
+
+  @Test def aDrainingServersCopyIsMovedToACopyOpenedForItWhenNoOtherHasRoomForEveryoneInIt(): Unit = {
+    val port = startDirector(seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val c = registered(port, zoneRoom = 1)
+    // Copy one (a) at its seats then one gone from it; copy two (b) with three
+    val ones = enterMany("p", 20)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    val twos = enterMany("q", 3)
+    val inTwo = expects(b, 3)
+    zones.leave(ones.head)
+    // Copy two's server drains: copy one has a seat, but not three, so a copy is opened for them (on c),
+    // and they are moved only once it is open
+    drains(b)
+    val three = c.open()
+    assertEquals(ZoneDirector.HubZone, three.name)
+    assertEquals("numbered the first none of the zone's others has", 3, three.copy)
+    b.nothing("move", 300)
+    // Going in meanwhile: copy one's last seat first, then the copy opened for them
+    val dan = enter("dan")
+    assertEquals(Some(one.zone), zones.zoneOf(dan))
+    val eve = enter("eve")
+    assertEquals(Some(three.zone), zones.zoneOf(eve))
+    c.say("opened", three.zone)
+    assertEquals(two.zone, ZoneSpec.zoneOf(b.next("move")))
+    assertEquals(eve, c.expect().playerId)
+    twos.foreach(id => moving(b, two.zone, id, inTwo(id).arrival, 150, 150))
+    assertEquals(twos.toSet, expects(c, 3).keySet)
+    assertEquals(two.zone, ZoneSpec.zoneOf(b.next("close", 1000)))
+    assertTrue(twos.forall(id => zones.zoneOf(id).contains(three.zone)))
+    assertEquals(2, zones.copiesOf(ZoneDirector.HubZone))
   }
 
   @Test def aDrainingServersEmptyZoneClosesAndOneNotYetOpenOpensElsewhere(): Unit = {

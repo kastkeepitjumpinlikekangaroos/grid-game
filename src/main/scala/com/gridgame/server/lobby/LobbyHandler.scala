@@ -479,8 +479,10 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
    * (`launcher.zones`): sent where (MATCH_ASSIGN) once the zone's server expects them, where they log
    * in with their ticket and are sent the world as it stands. One in it already who asks again (their
    * client lost its zone's server) goes in again, at the hub. Refused, with why, to a player in another
-   * lobby or the ranked queue's match, a second within their last arrival, when the world is full, and
-   * where there is no zone server at all; the director says later if no zone server takes them.
+   * lobby or the ranked queue's match, a second within their last arrival, when every copy of the hub is
+   * full and no zone server has room for another (HUB_FULL), when the world's lobby is at its seats (the
+   * central server's own cap: LOBBY_FULL), and where there is no zone server at all; the director says
+   * later if no zone server takes them.
    */
   private def handleWorldJoin(playerId: UUID, player: Player, packet: LobbyActionPacket): Unit = {
     val current = lobbyManager.getPlayerLobby(playerId)
@@ -496,9 +498,9 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
     // before is over (outOfTheWorld) comes wholly before or wholly after: it never takes out of the
     // lobby a player it has just sent in again
     worldLock.synchronized {
-      // Everyone comes into the world at the hub: while it is full, nobody can (but someone in the
-      // world already, going in again, who had a seat). Until a full zone has a second copy, a queue
-      // at the door: the client says so plainly
+      // Everyone comes into the world at the hub: while every copy of it is full and no zone server has
+      // room for another, nobody can (but someone in the world already, going in again, who had a seat):
+      // a queue at the door, which the client says so plainly
       val refused = zones.refusal(playerId)
       if (refused != 0) {
         val was = lobbyManager.getPlayerLobby(playerId)

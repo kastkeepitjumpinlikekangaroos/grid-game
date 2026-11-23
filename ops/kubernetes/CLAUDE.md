@@ -16,6 +16,8 @@ ops/kubernetes/loadtest.sh /tmp/lt --mmo --pin=4-7 --others=0-3 -- --stages=100,
 ops/kubernetes/loadtest.sh /tmp/lt --zone-servers=3 --cross --pin=5-7 --others=0-4 -- --stages=100,200  # crossing gates
 ops/kubernetes/loadtest.sh /tmp/lt --zone-servers=3 --pin=2-7 --others=0-1 --udp-threads=4 --java="-XX:ActiveProcessorCount=4" \
   -- --stages=300 --in=citadel,wildwood,colony                                            # zones busy and idle (below)
+ops/kubernetes/loadtest.sh /tmp/lt --zone-servers=3 --pin=2-7 --others=0-1 --hog=1 --hog-pin=1 --udp-threads=4 \
+  --java="-XX:ActiveProcessorCount=4" --zone-seats=citadel=150 -- --stages=150,300 --in=citadel   # copies of the hub (below)
 ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find                   # the world bench on Linux
 ops/kubernetes/worldbench.sh /tmp/fb --pin=4-7 --fanout -- 1000 18 320 --sockets=1,2,4      # what several UDP sockets send
 ```
@@ -47,7 +49,7 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
 | `node-tuning/` | a real cluster's nodes' socket buffers raised for the zone servers (*A node's receive buffers*): applied on its own, never on kind |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
-| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients, with `--zone-servers=n --cross` its players crossing from zone to zone, and with `--zone-servers=n` and the driver's `--in=<zones>` each zone on a server of its own, busy or idle (*The MMO's world, from real clients*, *Crossing, from real clients*, *Zones on servers of their own*) |
+| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients, with `--zone-servers=n --cross` its players crossing from zone to zone, with `--zone-servers=n` and the driver's `--in=<zones>` each zone on a server of its own, busy or idle, and with `--zone-seats` copies of a zone that fills (*The MMO's world, from real clients*, *Crossing, from real clients*, *Zones on servers of their own*, *Copies of the hub, from real clients*) |
 | `worldbench.sh` | the world bench (design/mmo.md, *How many it holds*) on Linux, in a container (*The world bench on Linux*) |
 
 ## How it is laid out
@@ -76,7 +78,8 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   MMO's zones*). Each pod is a `match_server` that plays no match (`--matches=0`) and hosts as many of
   the world's zones as its `zones` counter's capacity: one. The central server's zones' director opens a
   zone on the one with the most room as its first player is on the way (the hub's as someone goes in,
-  any other as someone walks through a gate into it); its map is loaded from `worlds/` under the zone
+  any other as someone walks through a gate into it), and another copy of a zone as the copies anyone is
+  in pass nine tenths of their seats (design/mmo.md, *Copies of a zone*); its map is loaded from `worlds/` under the zone
   server's working directory, `/app` in the image, which has them (the central server needs none). Its
   players are sent there by MATCH_ASSIGN as a match's are, by the address and Agones port it registered
   (127.0.0.1 and 26000-26009 on kind). The match servers host none (`--zones=0`).
@@ -146,12 +149,21 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
 - **Enough of them that a gate into a closed zone finds a server to open it on at once**: the
   FleetAutoscaler counts zones (`type: Counter`, key `zones`), ten zones' room at least (`minCapacity`:
   the world's nine, any of them opened the moment someone walks through a gate into it, and a spare for
-  a zone moved off a server that drains), one free beyond whatever is open (`bufferSize`: a second copy
-  of a full zone, once there are copies), twenty at most. A gate into a zone that isn't open refuses at
-  its pad when no server has room to open it (CROSSING `NO_ROOM`), and a new pod takes the better part of
-  a minute (an image pulled, the JVM, a TLS key, the first word with the central server), so the room is
-  kept ready rather than made on demand. It costs ten pods' request whenever the world is up, empty or
-  full; a lower `minCapacity` costs less, and makes the first walk into a closed zone wait.
+  a zone moved off a server that drains), one free beyond whatever is open (`bufferSize`: the next copy of
+  a filling zone, which the central server opens on it as that zone's copies pass nine tenths of their
+  seats, and the autoscaler then adds a pod for the one after), twenty at most. A gate into a zone that
+  isn't open refuses at its pad when no server has room to open it (CROSSING `NO_ROOM`), and a new pod
+  takes the better part of a minute (an image pulled, the JVM, a TLS key, the first word with the central
+  server), so the room is kept ready rather than made on demand. It costs ten pods' request whenever the
+  world is up, empty or full; a lower `minCapacity` costs less, and makes the first walk into a closed zone
+  wait.
+- **`maxCapacity` is what the world holds on Kubernetes**: twenty zones, the nine and eleven copies at
+  most, 600 seats each (design/mmo.md, *How many it holds*, *The world with copies*). The hub refuses at
+  the door only when every copy of it is full and the fleet has no room for another. To hold more, raise
+  it (and the cluster's nodes for its pods), and the central server's own cap with it if need be (its
+  `GRIDGAME_WORLD_SEATS`, 10,000 by default: below, *The central server's cap*). A copy's seats are the
+  central server's to say (`GRIDGAME_ZONE_SEATS` on `base/central.yaml`'s container: "700", or
+  "citadel=900"), none of the zone servers'.
 - **Deleted, it drains**: a fleet rolled onto a new image, a node drained, `kubectl delete gameserver`.
   It has its zones moved to other servers with everyone in them (design/mmo.md, *A zone server
   drained*), two minutes at most (`GRIDGAME_DRAIN_SECONDS=120`, `terminationGracePeriodSeconds` 150): each
@@ -492,6 +504,56 @@ alone (0.161-0.183 at 450 against 0.127-0.151), its tick 0.82-1.24ms against 0.7
 caches, memory and VM network, which zone servers on nodes of their own don't share, and nothing that
 filled.
 
+## Copies of the hub, from real clients
+
+`loadtest.sh <out-dir> --zone-servers=3 --pin=2-7 --others=0-1 --hog=1 --hog-pin=1 --udp-threads=4
+--java="-XX:ActiveProcessorCount=4" --zone-seats=citadel=150 -- --stages=150,300 --in=citadel` fills copies
+of the hub with real clients (design/mmo.md, *Copies of a zone*): the central server told the hub seats 150
+(`--zone-seats`, its `GRIDGAME_ZONE_SEATS`), 150 players fill copy one, copy two is opened on the next
+server as copy one passes 135, and the next 150 go to it; a third is opened ahead as copy two passes 135,
+and idles. The report gives each copy a row ("citadel#2"), its own players and its server.
+
+Measured 2026-11-22 (plans/mmo-scale-3-regions.md, phase 5), frozen jars, kind paused, the machine held
+steady (a busy loop on CPU 1), twice. In sight of each 54-56, round trips p50 0ms; nobody out of the world.
+
+| Players | Copy one (its server's cores, its tick, ticks p99 late) | Copy two | The copy kept ahead |
+|---|---|---|---|
+| 150: copy one alone | 0.076-0.078, 0.20ms, ≤3ms | open, nobody in it: 0.004-0.006 | |
+| 300: two copies of 150 | 0.080-0.082, 0.20ms, ≤4-6ms | 0.082-0.090, 0.20ms, ≤9ms | open, nobody in it: 0.006-0.008 |
+
+- **Each copy ticks as one did alone**: copy one's tick 0.20ms with copy two full beside it as without, its
+  server's CPU within a twentieth. The copies are on servers of their own, as zones are (*Zones on servers
+  of their own*). The copy kept ahead costs its server next to nothing until someone goes in.
+- **The central server, with 150 and 300 players in the world, used 1-2% of a core** (Docker's count over
+  the hold: 0.71% and 1.68% at 150, 1.15-1.27% at 300; within the noise of each other) and 7-10MiB more
+  memory for each 150 players (182-188MiB at 150, 189-198MiB at 300), while its heap's live set after a
+  full collection barely moved (33.7-34.5MB at 150, 34.7MB at 300). What a player in the world costs it is
+  their session and their heartbeat (a TCP frame each way a second); signing up, it was 0.65-0.87 of a core
+  while 3 players a second did (a password's bcrypt, cost 12: about 0.2-0.25 of a core-second each, as a
+  login by password is; one by a refresh token isn't). *The central server's cap*, below.
+
+## The central server's cap
+
+The world's lobby seats what the central server is set to take into the world at once
+(`GRIDGAME_WORLD_SEATS` on its Deployment; 10,000 by default, `ZoneDirector.WorldSeats`): every player in
+the world keeps a session on it and sends it a heartbeat a second, every login, going in and crossing goes
+through it, and it is one process. The zones don't cap the world any more (each copy seats its own, and
+the fleet opens as many as `maxCapacity` allows: *The zone servers*). What 10,000 would cost it, from what
+300 cost (*Copies of the hub, from real clients*), the most this machine drives, by a straight line:
+
+- **CPU**: at most a tenth of a core a thousand players (the measured slope was a third of that, inside
+  the noise), so up to about 0.3-1 core at 10,000, above the 250m `base/central.yaml` requests. With no
+  CPU limit it takes what the node has spare; on a node whose cores are all taken it gets its request.
+- **Memory**: 50-70KB a player of the process's (Docker's count), little of it the heap's live set, so
+  0.5-0.7GB at 10,000 on top of ~180MB: within its 1Gi limit, not by much. Its 512MB heap isn't what fills.
+- **Logins**: a password login costs 0.2-0.25 of a core-second (bcrypt): 10,000 players coming back by
+  password at once (the central server restarted, every client sent back to log in) would take its cores
+  a thousand or two core-seconds; by "Remember me"'s refresh token, a hash.
+
+None of that was run at 10,000: 300 is the most real clients this machine's driver takes (9MB each). To
+seat more, raise `GRIDGAME_WORLD_SEATS` with the central server's request and limits (and its heap, if a
+heap is what fills then), and the zone fleet's `maxCapacity`.
+
 ## The local cluster
 
 kind runs the cluster's one node as a Docker container, and maps its ports to this machine's
@@ -534,8 +596,14 @@ Citadel and the Colony on one pod and the Wildwood on the other, 25 crossings in
 29ms, p99 116ms through kind's port mapping), nothing lost or made, nobody out of the world, each pod's
 `zones` counter counting its zones; then six players in the Citadel and the Wildwood and the Wildwood's
 pod deleted under them: its zone opened again on the other pod and its three players moved there in
-0.65s, standing where they stood, nobody out of their zone, and Agones started a pod in its place. Not
-yet with the app's own client (its windows), nor on a real cloud cluster.
+0.65s, standing where they stood, nobody out of their zone, and Agones started a pod in its place. And
+(2026-11-22, copies of a zone) after `kind-up.sh` rolled that day's build on in place: four players
+crossing gate to gate (28 crossings in 40s, in neither zone p50 28ms, nothing lost, nobody out of the
+world); then the central server's `GRIDGAME_ZONE_SEATS=citadel=2` set for the check (`kubectl -n gridgame
+set env deployment/central`) and five players sent into the hub: `citadel` on one pod with two, `citadel#2`
+opened ahead on the other and filled with two, `citadel#3` opened ahead and the fifth in it; the setting
+then taken off again (`... set env deployment/central GRIDGAME_ZONE_SEATS-`). Not yet with the app's own
+client (its windows), nor on a real cloud cluster.
 
 ## Not done yet
 
@@ -560,7 +628,7 @@ yet with the app's own client (its windows), nor on a real cloud cluster.
   its own out, 30 minutes at most, and takes no new one).
 - **A zone server that crashes** (or is cut off, or not drained in two minutes) takes what its players
   carried with it: they go back in at the hub afresh. Only a drain moves them.
-- **No second copy of a full zone** (plans/mmo-scale-3-regions.md, phase 5): a full zone's gates refuse,
-  and a full hub refuses going in. The zone fleet's `maxCapacity` (20) leaves room for copies; the
-  director opens zones by room for zones alone (not by how busy a server is: its status line says,
-  the director doesn't read it).
+- **Zones and their copies are placed by room for zones alone** (not by how busy a server is: its status
+  line says, the director doesn't read it), and a copy kept ahead of a filling zone holds its pod's room
+  even when the fleet is at `maxCapacity` and someone walks into a zone that isn't open (NO_ROOM until the
+  copies it is ahead of empty).

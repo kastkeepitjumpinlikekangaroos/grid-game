@@ -7,9 +7,10 @@ was built on 2026-11-16 as a first version to try out (the capacity research bef
 2026-11-21 **each player is told only what is near them** (*Told only what is near*), which is what
 lets it hold a thousand and more rather than a match's worth (*How many it holds*). Since 2026-11-22
 it is **nine zones joined by gates**, each played on a zone server of its own (*Cut into zones*,
-*Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have,
-and the world holds what its zones hold together. A match is told as it always was: none of this is a
-match's.
+*Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
+and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
+(*Copies of a zone*), so the world holds as many as its zone servers have room for. A match is told as
+it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -111,12 +112,16 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
   way into the world and one way across it, everywhere, the tests' included.
 - **The central server** (`LobbyHandler.handleWorldJoin`) keeps the world as one lobby, `Lobby.Mmo` its
   match type: the record of who is in the world at all, from the moment its first player asks until
-  its last has left and its last zone has closed. It seats what the zones seat together (5,400:
-  `ZoneDirector.worldSeats`, *A zone's seats*). Everyone is seated in it (`Lobby.addToWorld`) and sent
-  JOINED, and its zones' director (`cluster/ZoneDirector`) takes them in, into the hub's zone, the
-  Citadel's (`WorldRegistry.MmoHubZone`): **a full hub refuses going in** (LobbyFailure `HUB_FULL`:
-  everyone comes into the world there), and someone already in the world going in again is let in
-  whatever it holds. It has the hub's zone opened (`open`) on the
+  its last has left and its last zone has closed. Its seats are the central server's own cap, what it
+  is set to take into the world at once (10,000: `ZoneDirector.WorldSeats`, `GRIDGAME_WORLD_SEATS` or
+  `--world-seats` to say otherwise; *How many it holds*, *The central server*), not the zones': each copy
+  of a zone seats its own, and a zone has as many copies as the zone servers have room for. Everyone
+  is seated in it (`Lobby.addToWorld`, LOBBY_FULL past its seats) and sent JOINED, and its zones'
+  director (`cluster/ZoneDirector`) takes them in, into a copy of the hub's zone, the Citadel's
+  (`WorldRegistry.MmoHubZone`): the fullest with a seat (*Copies of a zone*). **A full hub refuses going
+  in** (LobbyFailure `HUB_FULL`: everyone comes into the world there) only when every copy of it is at
+  its seats and no zone server has room for another, and someone already in the world going in again is
+  let in whatever it holds. It has the hub's zone opened (`open`) on the
   registered server with the most room for zones as its first player is on the way (there,
   `MatchLauncher.openWorld`: the world's match made, `persistent`, and started with nobody in it, on
   that server's own sockets and clocks), and has the zone's server expect each arrival (`expect`: who,
@@ -200,20 +205,22 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
     splash, trap or pull: it is drawn as the shield), until it runs out or they act (fire, cast, throw a
     trap, use an item, raise a barrier, phase, press R: anything that could hurt someone ends it). A
     respawn isn't an arrival.
-- **A gate into a full zone refuses** (CROSSING `FULL`: the zone at its seats, `ZoneDirector.Seats`), as
-  does one into a zone not open that no server has room to open (`NO_ROOM`). The central server tells
-  every zone server which ways are shut whenever that changes ("ways"), so the pad is judged where the
-  step is, with no round trip. Someone who stepped through just as the zone across filled is taken in
-  all the same: a seat or two over, for a moment, rather than a player turned back from neither zone.
+- **A gate into a full zone refuses** (CROSSING `FULL`: every copy of it at its seats, `ZoneDirector.Seats`,
+  and no zone server with room for another: *Copies of a zone*), as does one into a zone not open that no
+  server has room to open (`NO_ROOM`). The central server tells every zone server which ways are shut
+  whenever that changes ("ways"), so the pad is judged where the step is, with no round trip. Someone who
+  stepped through just as the zone across filled is taken in all the same: a seat or two over, for a
+  moment, rather than a player turned back from neither zone.
 - **Going through** (`Crossings.crossOut`, once: `Player.startCrossing`):
   1. The zone takes the player out at once, as a leaver: whoever saw them is told they left, their
      traps go with them, a barrier comes down, their shots in the air fly on. It tells their client by
      TCP that they are crossing, and into which zone (GAME_EVENT CROSSING `GOING`: the cut, after which
      the client takes nothing that zone says), and the central server what they carry ("crossing": the
      gate, the zone and gate across, `Carried`).
-  2. The central server's director makes them a new arrival in the zone across (opened if it isn't, on
-     the server with the most room for zones, as the hub's is) at the gate across, and has that zone's
-     server expect them with what they carry ("expect", `at` the gate's name).
+  2. The central server's director makes them a new arrival in a copy of the zone across (the fullest
+     with a seat, or one opened on the server with the most room for zones, as the hub's is: *Copies of a
+     zone*) at the gate across, and has that copy's server expect them with what they carry ("expect",
+     `at` the gate's name).
   3. On "expecting" the player is sent `MATCH_ASSIGN`, as anyone going in is.
   4. The client connects to the next zone's server **before** closing its connection to the last, logs
      in with its ticket and is sent the zone as an arrival through that gate (below), with no
@@ -268,31 +275,82 @@ A zone server told to stop (SIGTERM: Kubernetes deleting its pod, in a rollout o
 hub (built 2026-11-22: plans/mmo-scale-3-regions.md, phase 4). It is the crossing's own path, by no gate:
 
 1. It says it is draining (`MatchServer.drainThenStop`, "draining"), and the director opens nothing more
-   there (`ZoneDirector.draining`). A zone nobody is in (lingering) closes at once, one not yet open is
-   opened elsewhere instead, and each of the rest is **opened again on the server with the most room** (a
-   copy: the same zone, its map, its name; its items, traps and fences afresh). Anyone going into that
-   zone meanwhile, through a gate or at the hub, goes to the copy.
-2. Once the copy is open, the draining server is told "move", and sends everyone in the zone out of it
-   (`ZoneHosting.moveEveryone`, `Crossings.moveOut`): as through a gate, what they carry taken, out as a
+   there (`ZoneDirector.draining`). A zone nobody is in (lingering, or a copy kept ahead) closes at once,
+   one not yet open is opened elsewhere instead, and each of the rest is given **where its players go, its
+   destination**: another copy of the zone (*Copies of a zone*), the fullest with room for everyone in it
+   and on their way to it, or, with none, one opened for them on the server with the most room (the same
+   zone, its map, its name; its items, traps and fences afresh). Their seats there are theirs from then
+   on: anyone going into the zone meanwhile, through a gate or at the hub, goes where anyone would, to a
+   copy with a seat, never the zone being moved.
+2. Once the destination is open, the draining server is told "move", and sends everyone in the zone out of
+   it (`ZoneHosting.moveEveryone`, `Crossings.moveOut`): as through a gate, what they carry taken, out as a
    leaver, their client told by TCP that they are crossing, into this same zone (CROSSING GOING: the cut,
    and the frame fades through the zone's name), and the director told where they stood ("moving": the
    cell, what they carry). No fight holds anyone back. The dead go once they are back (the sweep runs
    every second), as does anyone who arrives in the zone meanwhile.
-3. Each is a new arrival in the copy, **on the cell they stood on** (or the hub's spawn points, should a
-   new build's map have no ground there), carrying everything, sent there by MATCH_ASSIGN as a crossing
-   is; the client connects to the copy's server before letting the last go (*Crossing*). Every arrival is
-   safe two seconds, and these all arrive together.
-4. The zone left closes as its last player has gone, at once (no linger: its copy is the zone now), and
-   the server stops once it hosts nothing, `--drain-seconds` at most (120 on Kubernetes: a copy opened, a
-   pod added by the autoscaler if none had room, and everyone sent).
+3. Each is a new arrival in the destination, **on the cell they stood on** (or the hub's spawn points,
+   should a new build's map have no ground there), carrying everything, sent there by MATCH_ASSIGN as a
+   crossing is; the client connects to the destination's server before letting the last go (*Crossing*).
+   Every arrival is safe two seconds, and these all arrive together.
+4. The zone left closes as its last player has gone, at once (no linger: its players are in the other
+   copy now), and the server stops once it hosts nothing, `--drain-seconds` at most (120 on Kubernetes: a
+   destination opened, a pod added by the autoscaler if none had room, and everyone sent).
 
-With no server with room for a copy, the zone stays and is played on while the director waits for one
-(the autoscaler's next pod); still there when the server stops, it goes with it, and its players go back
-in at the hub, what they carried lost, as from any server that goes away. Shots in flight in the zone
-left fly on there until it closes: a kill they make is their thrower's where they are now, as across a
-gate. On kind (ops/kubernetes/CLAUDE.md, *The local cluster*), the Wildwood's zone server deleted with
-three players in it: its copy open on the other pod 43ms after the drain began, all three moved within
-0.65s, the zone left closed and the pod gone 0.8s after it began, nobody out of their zone.
+With no copy with room and no server with room for one, the zone stays and is played on while the
+director waits for one (the autoscaler's next pod); still there when the server stops, it goes with it,
+and its players go back in at the hub, what they carried lost, as from any server that goes away. Should
+the destination go before they are all there (its own server gone, or draining), the rest go to another,
+chosen again. Shots in flight in the zone left fly on there until it closes: a kill they make is their
+thrower's where they are now, as across a gate. On kind (ops/kubernetes/CLAUDE.md, *The local cluster*),
+the Wildwood's zone server deleted with three players in it: the Wildwood open again on the other pod 43ms
+after the drain began, all three moved there within 0.65s, the zone left closed and the pod gone 0.8s after
+it began, nobody out of their zone.
+
+## Copies of a zone
+
+A zone at its seats has a second copy opened beside it, and a third beside that: the owner's overflow from
+the start (built 2026-11-22: plans/mmo-scale-3-regions.md, phase 5). A **copy** is the zone opened once
+more on a zone server, its map, its name and its gates, a world of its own with its own players, seats,
+items, traps and fences: nothing of one is seen, heard or shot in another, as across a border. The
+central server's director (`ZoneDirector`) keeps them, and a zone server hosts a copy as it hosts any zone
+(each by its own id; its log and status lines number a second copy "citadel#2", the lowest number none of
+the zone's other copies has: `ZoneSpec.copy`).
+
+- **Whoever goes into a zone goes to the fullest copy of it with a seat** (`zoneFor`): going in, at the
+  hub; through a gate; back in at the hub after the zone's server was lost. So copies fill one at a time,
+  and the emptiest, given nobody new while another has a seat, is left to empty. Of two as full, the
+  older. With no copy with a seat, one is opened for them on the server with the most room. There are no
+  parties in the game; were there, a party's copy would come before the fullest. Nobody is ever sent from
+  one copy to another but by a drain (*A zone server drained*): players stay in theirs.
+- **A copy is kept open ahead of need**: while every copy of a zone that anyone is in (or on their way
+  to) has passed nine tenths of its seats, one more is kept with nobody in it yet, opened on the server
+  with the most room if there is none (and one has room). Copy two opens as copy one passes 540 of its
+  600, so the next to come finds it open rather than waiting for a world to load, or for the pod an
+  autoscaler adds as the room is taken (on Kubernetes the zone fleet keeps a server's room spare:
+  ops/kubernetes/CLAUDE.md, *The zone servers*).
+- **A copy nobody is in closes its linger after it emptied, as the first does** (five minutes,
+  `LingerMs`), but never while it is the one kept ahead. A second copy lingers because the crowd that
+  filled it ebbs and swells: closed at once, it would be opened again (a world loaded, a server's room
+  taken) as often as the crowd crossed nine tenths, where lingering it is opened at most once a linger;
+  and anyone back within the five minutes finds it as it was. What it costs is a server's room for five
+  minutes after a crowd shrinks (a pod held Allocated on Kubernetes). Which copy is "the first" changes:
+  the oldest may be the one that empties.
+- **A death changes nothing**: the dead come back in the copy they died in (the world's own respawn,
+  `worldSpawn`, in that copy's world). Only a gate, going in again, or a drain takes anyone to another.
+- **The door and the gates refuse only when no copy has a seat and no server has room for another**
+  (HUB_FULL at the door, CROSSING FULL at a pad, `ways`). With the copy kept ahead, a server with room
+  means a copy with a seat is already open, so the hub is full only when the zone servers are.
+- **Each copy seats what a zone does** (600, `ZoneDirector.Seats`), its server told in "open".
+  `GRIDGAME_ZONE_SEATS` (`--zone-seats`) on the central server says otherwise: a number for every zone,
+  `<zone>=<n>` for one, or both ("700,citadel=900"); a setting it can't read stops the server, saying why.
+  The 600 reckons with everyone gathered at the zone's spawn points (*A zone's seats*): players who spread
+  out could be seated more, which the owner may want to.
+- **A server started alone has room for every zone and a second copy of each** (`GameServer.OwnZoneRoom`,
+  eighteen), all in its one process: a copy of a zone opens there when its seats are set low
+  (`--zone-seats=citadel=2` and three players show one), not for a world at its seats (one process holds
+  about one zone's crowd: *How many it holds*).
+- **What copies cost** is what as many zones on servers of their own cost (*How many it holds*, *The world
+  with copies*): two copies of the hub at their seats on two servers each tick as one does alone.
 
 ## A world that doesn't end
 
@@ -510,19 +568,20 @@ and the Tundra's, for the large maps' (every other region is about its size and 
   a cloud's cores, slower than the M4's the bench ran on; for its network, since a zone's crowd of a
   thousand sends over two gigabits a second; and for the edge moving ±100 between runs. At 600 a
   zone's crowd is about 330 in sight of each, half a core, 0.8 Gbit/s, 1.3 Mbit/s a player
-  (the stages at 500 and 750). The seats are held at the door (a full hub refuses going in: everyone
-  comes into the world there) and at every gate (one into a full zone refuses: *Crossing*), and carried
-  to the zone's server with "open" (its lobby's seats there).
-- **Nine zones seat 5,400 together** (the world's lobby's seats, `ZoneDirector.worldSeats`), which is
+  (the stages at 500 and 750). The seats are a copy's (*Copies of a zone*): held at the door and at every
+  gate, which go to a copy with a seat, or one opened, and refuse only when no copy has one and no zone
+  server has room for another (*Crossing*), and carried to the copy's server with "open" (its lobby's seats
+  there). `GRIDGAME_ZONE_SEATS` on the central server changes them.
+- **Nine zones seated 5,400 together** before copies (phase 4: the world's lobby's seats then), which was
   not a measurement of nine at once: what each holds is measured on its own, and what zones on servers of
-  their own cost each other is below (*The world: nine zones on servers of their own*). The hub's is the
-  one every arrival comes into, and the first to fill; a second copy of a full zone is phase 5's. A server
-  started alone plays all nine on the zone server inside it, one process: what nine zones at once hold on
-  one machine hasn't been measured.
+  their own cost each other is below (*The world: nine zones on servers of their own*). With copies a zone
+  seats 600 a copy, as many copies as the zone servers have room for (*The world with copies*, below). A
+  server started alone plays every zone and copy on the zone server inside it, one process: what nine
+  zones at once hold on one machine hasn't been measured.
 
 **The world: nine zones on servers of their own, 2026-11-22** (plan 3's phase 4: on Kubernetes a zone
-server a pod, ops/kubernetes/CLAUDE.md, *The zone servers*). **The world holds 5,400: nine zones of 600
-seats, a sum of measured parts**: what one zone server holds of a zone (*A zone's seats*, above), times
+server a pod, ops/kubernetes/CLAUDE.md, *The zone servers*). **Before copies the world held 5,400: nine zones
+of 600 seats, a sum of measured parts**: what one zone server holds of a zone (*A zone's seats*, above), times
 the zones, on the strength of zones on servers of their own costing each other next to nothing, which is
 what this machine can show. Nine zone servers at their seats need nine servers' worth of four cores and
 ~0.8 Gbit/s each, which this laptop hasn't; no rented hardware was used (the owner's call,
@@ -551,6 +610,47 @@ a measurement. Three zones at once, each on a server of its own on CPUs of its o
 | The world | Seats | How it is known |
 |---|---|---|
 | nine zones on nine zone servers (Kubernetes: a zone a pod) | **5,400** (9 × 600) | a sum of measured parts: a zone server's hold of a zone (phase 2), three at once costing each other a tenth to a quarter of their CPU and nothing that fills (phase 4); not run nine at once, nor on rented machines |
+| with copies (phase 5), on Kubernetes as deployed | **10,000** (the central server's cap; the zone fleet's twenty zones would seat 12,000) | below, *The world with copies* |
+
+**The world with copies, 2026-11-22** (plan 3's phase 5: *Copies of a zone*). A zone no longer caps the
+world: whoever goes into a full one goes to another copy of it, on another server, so the world holds 600
+a copy for as many copies as the zone servers have room for, and **what caps it is the zone servers'
+room and the central server**:
+
+- **Copies of the hub cost what as many zones do.** The world bench playing the Citadel's zone twice at
+  once, a copy each on two CPUs of its own (2-3 and 4-5) with four UDP threads and the players' packets by
+  UDP, stages of 300, 450 and 600 over its region's spawn points (130-350 in sight of each), the machine
+  held steady, against copy one alone, twice (`worldbench.sh --name=`): **every stage held beside the
+  other copy as it did alone**, its tick 0.76-0.80ms at 600 against 0.80-1.01ms alone, its 99th percentile
+  ≤2-5ms late either way, nothing dropped, each server 0.222-0.247 of a core at 600 against 0.213-0.219
+  alone (a tenth more: one laptop's caches and VM network, as three zones cost each other, above). Two
+  copies of the hub at their seats hold 1,200, each as one does.
+  With real clients (`loadtest.sh --zone-servers=3 --zone-seats=citadel=150 -- --stages=150,300
+  --in=citadel`, the machine held steady, twice: ops/kubernetes/CLAUDE.md, *Copies of the hub, from real
+  clients*): 150 filled copy one, copy two was opened on another server as it passed 135, the next 150
+  filled that, and a third was opened ahead and idled; each copy's tick was 0.20ms beside the other as copy
+  one's was alone, its server 0.080-0.090 of a core against 0.076-0.078, nobody out of the world.
+- **The zone servers' room**: 600 a copy, as many copies as there is room for. On Kubernetes as deployed
+  the zone fleet's `maxCapacity` is twenty zones (ops/kubernetes/CLAUDE.md, *The zone servers*), 12,000
+  seats if every one were full, which the fill order makes them before another is opened; a server
+  started alone has room for eighteen in one process, which holds about one zone's crowd.
+- **The central server**, which every player in the world keeps a session on and sends a heartbeat a
+  second, and every login, going in and crossing goes through: one process, the world's lobby, and the next
+  limit. Its own cap, `ZoneDirector.WorldSeats` (10,000 by default, `GRIDGAME_WORLD_SEATS`), is what the
+  world seats as deployed. With 150 and 300 real clients in the world it used 1-2% of a core either way
+  (inside the noise), 7-10MiB more memory for each 150 (its heap's live set barely moved: what a player
+  costs it is mostly their connection's), and a sign-up or a login by password 0.2-0.25 of a core-second
+  (bcrypt; a login by refresh token is a hash). By a straight line from 300, 10,000 in the world would
+  cost it up to about a core and 0.5-0.7GB besides its own ~180MB: within its pod's 1Gi limit, not by
+  much, and over the quarter core it requests (ops/kubernetes/CLAUDE.md, *The central server's cap*); and
+  ten thousand logging in again by password at once, a thousand or two core-seconds. Not run past 300:
+  this machine's driver holds that many real clients.
+
+| What caps the world | As deployed | To hold more |
+|---|---|---|
+| a copy's seats | 600 (`ZoneDirector.Seats`) | `GRIDGAME_ZONE_SEATS`: spread out, a zone server held 4,500-5,500 (*A zone's seats*) |
+| the zone servers' room | 20 zones on Kubernetes (`maxCapacity`), 12,000 seats | raise `maxCapacity`, and the nodes for its pods |
+| the central server | **10,000** (`WorldSeats`) | `GRIDGAME_WORLD_SEATS`, with its pod's request and limits; past one process, nothing yet |
 
 **What a crossing costs, 2026-11-22** (plan 3's phase 3: *Crossing*). Real clients walking gate to
 gate through three zones, each on a zone server of its own (`e2e:load_driver --mmo --cross`;
@@ -793,14 +893,19 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   sockets, a thread each*.)
 - **The rest of the world on many servers** (plans/mmo-scale-3-regions.md; the overview,
   `plans/mmo-scale-0-overview.md`, has the log of what the game holds as each part lands). Built: the
-  zones, their gates and seats, crossing, and a fleet of zone servers on Kubernetes, a zone a pod, whose
-  drained servers move their zones (*Cut into zones*, *Crossing*, *A zone server drained*;
-  ops/kubernetes/CLAUDE.md, *The zone servers*). Not yet: **a second copy of a full zone** (phase 5:
-  until then a full hub is a refusal at the door, and a full zone a gate that refuses); and placing a
+  zones, their gates and seats, crossing, a fleet of zone servers on Kubernetes, a zone a pod, whose
+  drained servers move their zones, and copies of a full zone (*Cut into zones*, *Crossing*, *A zone
+  server drained*, *Copies of a zone*; ops/kubernetes/CLAUDE.md, *The zone servers*). Not yet: placing a
   zone by how busy each server is rather than by its room for zones (each zone server's status line says
-  it, zone by zone; the director doesn't read it yet). The telling handed to servers of its own beside
-  one world (the tape a relay would be sent over a link, and the relays themselves) is plan 2's phase 2,
-  not built (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs).
+  it, zone by zone; the director doesn't read it yet); a copy kept ahead given up for a zone someone is
+  walking into when no server has room for both (it holds its room until the copies it is ahead of empty);
+  and parties, by which a copy would be chosen before the fullest. The telling handed to servers of its
+  own beside one world (the tape a relay would be sent over a link, and the relays themselves) is plan 2's
+  phase 2, not built (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs).
+- **The central server is one process**, which every login, crossing and heartbeat of everyone in the
+  world goes through and which keeps every player's session: its own cap (`ZoneDirector.WorldSeats`) is
+  what the world takes at once however many zone servers there are (*How many it holds*, *The world with
+  copies*).
 - **What a zone's players carry is lost with a zone server that crashes** (or is cut off): they go back
   in at the hub afresh. One drained moves them with their zone. Nor does anything carried outlive a
   visit (below).
@@ -841,11 +946,16 @@ standing where they stood, never out of the world, and the drained server stoppi
 crossing into the zone across on another server carrying health, effects, inventory, cooldowns, R and
 the tally to the gate's pair, and back; a crossing refused in a fight and let through three seconds
 after; an arrival safe for two seconds and no longer, or until they act; a shot left behind killing,
-and the kill the crosser's where she is now; a full zone refusing at its gate and a full hub at the
-door; a zone opened by its first arrival and closed a linger after its last, the world's lobby kept
-while it lingers), `ZoneDirectorTest`
-(server: the central server's side, against zone servers the test scripts: every zone's seats and the
-world's their sum, which server opens a zone, a player told where only once expected, two arriving as
+and the kill the crosser's where she is now; a full zone refusing at its gate while no server has room
+for another copy of it; a zone opened by its first arrival and closed a linger after its last, the
+world's lobby kept while it lingers; and copies: a full hub refusing at the door only until a zone server
+with room registers, a second copy of it opened there at once and the next going into it, a world of its
+own; and a full hub's second copy opened ahead on the other server, the next two in it, nothing of either
+copy seen in the other, a death in copy two brought back in copy two, and copy two, emptied once copy one
+is no longer past nine tenths, closing as copy one plays on), `ZoneDirectorTest`
+(server: the central server's side, against zone servers the test scripts: every zone's seats, a setting
+of them read or refused, and the world's the central server's own cap, which server opens a zone, a
+player told where only once expected, two arriving as
 the zone opens sharing it, an "expect" never answered, a server failing to open one, a zone server
 going away, going in again and a word about the arrival before, the last out closing it and a
 linger, waiting for a server with room; a crossing expected across the gate carrying what it carried,
@@ -853,10 +963,16 @@ two crossing into a zone as it opens, one into a zone no server has room for goi
 what it had and told so, one as the zone across loses its server, a kill by a shot left behind going to
 wherever its maker is, a full hub refusing going in but not someone in the world already, every zone
 server told which ways are shut as that changes, the last zone to close letting the world's lobby
-go; and a zone server draining: its zone opened again elsewhere and "move" sent only once that copy is
-open, everyone a new arrival there on the cell they stood on carrying what they carried, anyone going in
-meanwhile sent to the copy, the zone left closed at once, a zone waiting for a server with room, an empty
-one closed and one not yet open opened elsewhere), `ZoneServerAgonesTest` (a zone server's `zones`
+go; a zone server draining: its zone opened again elsewhere and "move" sent only once it is open,
+everyone a new arrival there on the cell they stood on carrying what they carried, anyone going in
+meanwhile sent there, the zone left closed at once, a zone waiting for a server with room, an empty one
+closed and one not yet open opened elsewhere; and copies: copy two opened on another server as copy one
+passes nine tenths of its seats and not at them, copy one filled before anyone goes to copy two, a gate
+and going in each to the fullest copy with a seat, back in after a lost server the same, an empty copy
+closed a linger after it emptied but never while it is the one kept ahead, a full hub opening a copy of
+itself as a server with room registers and refusing at the door only with none, and a draining server's
+copy moved into another copy with room for everyone in it (their seats kept for them meanwhile) or into
+one opened for them when none has; each rule broken by hand and seen failing), `ZoneServerAgonesTest` (a zone server's `zones`
 counter, Allocated while a zone is open or lingering and Ready after, its room for zones from the counter,
 its status line's zones) and `GameClientZoneTest` (the client's side of a crossing: the cut forgetting the zone and keeping
 our own life, nothing of the zone left taken after it nor sent to it, what the next zone says before

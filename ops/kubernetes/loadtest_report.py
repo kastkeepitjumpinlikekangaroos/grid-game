@@ -33,8 +33,9 @@ STATUS = re.compile(r"status: (?:(?P<matches>\d+) match\(es\) playing(?:, (?P<us
                     r"(?:(?P<zones>\d+) zone\(s\), )?(?P<players>\d+) players; ticks (?P<ticks>.*?); "
                     r"CPU (?P<cpu>[\d.]+) of (?P<cores>\d+) core\(s\); GC (?P<gcn>\d+) collection\(s\), (?P<gcms>\d+)ms; "
                     r"heap (?P<heap>\d+)MB of (?P<heapmax>\d+)MB; (?P<threads>\d+) threads")
-# Each zone a status line names: its players, and its own ticks (their mean, p99 late and worst)
-ZONE = re.compile(r"in (?P<name>\w+) (?P<players>\d+) players(?: \(moving\))?, "
+# Each zone a status line names (a second copy of one as "citadel#2": design/mmo.md, *Copies of a zone*): its
+# players, and its own ticks (their mean, p99 late and worst)
+ZONE = re.compile(r"in (?P<name>\w+)(?:#(?P<copy>\d+))? (?P<players>\d+) players(?: \(moving\))?, "
                   r"(?:its tick (?P<mean>[\d.]+)ms, p99 (?P<p99>\S+) late, worst (?P<worst>[\d.]+)ms|no ticks|not open)")
 # A stage of players in chosen zones (load_driver --mmo --in)
 ZONES_STAGE = re.compile(r"STAGE (?P<stage>\d+): zones, (?P<players>\d+) players, .*?(?P<out>\d+) players out of their zones; "
@@ -169,7 +170,12 @@ def zones_report(out, zone_stages):
                 own99 = max((bound_ms(x["p99"]) for x in own), default=0)
                 ownw = max((float(x["worst"]) for x in own), default=0.0)
                 cg = avg([c for t, n, c in stats if n == name and a <= t <= b])
-                print(f"  {z.group('name'):<12} {int(z.group('n')):>7} {int(z.group('sight')):>8} "
+                # A copy of a zone (design/mmo.md, *Copies of a zone*) on each server: its own players, as its
+                # server's status lines count them; the driver's count is the zone's, every copy of it
+                copies = sorted({x["copy"] or "1" for _, x in mine})
+                label = z.group('name') + ("" if copies == ["1"] else "#" + "/".join(copies))
+                players = round(avg([int(x["players"]) for _, x in mine]))
+                print(f"  {label:<12} {players:>7} {int(z.group('sight')):>8} "
                       f"{z.group('p50') + '/' + z.group('p99') + 'ms':>11} | {name:<15} {cores:>5.3f} {p99:>7}ms {worst:>4.0f}ms | "
                       f"{mean:>6.2f}ms {own99:>4}ms {ownw:>4.0f}ms | {cg:>7.0f}")
         # The servers whose zones nobody was in: what an idle zone server costs
@@ -177,7 +183,7 @@ def zones_report(out, zone_stages):
             inside = [(m, zs) for t, m, zs in lines if a - 500 <= t - 10000 and t <= b + 500]
             if inside and all(all(int(x["players"]) == 0 for x in zs) for _, zs in inside):
                 cg = avg([c for t, n, c in stats if n == name and a <= t <= b])
-                hosting = sorted({x["name"] for _, zs in inside for x in zs})
+                hosting = sorted({x["name"] + ("#" + x["copy"] if x["copy"] else "") for _, zs in inside for x in zs})
                 print(f"  {'(idle)':<12} {0:>7} {'':>8} {'':>11} | {name:<15} {avg([float(m.group('cpu')) for m, _ in inside]):>5.3f} "
                       f"{'':>9} {'':>6} | hosting {', '.join(hosting) if hosting else 'nothing'} | {cg:>7.0f}")
             elif not inside:

@@ -518,35 +518,115 @@ class ZoneServerTest {
     assertEquals("named by whom he played", com.gridgame.client.i18n.I18n.characterName(CharacterDef.get(CharacterId.Vampire.id)), feed.victimName)
   }
 
-  @Test def aFullZoneRefusesAtItsGateAndAFullHubAtTheDoor(): Unit = {
-    // Every zone seats one
-    val (port, controlPort) = central(seats = _ => 1)
+  /** Every zone seats what it does but `zone`, which seats `n`. */
+  private def seating(zone: String, n: Int): String => Int =
+    z => if (z == zone) n else com.gridgame.server.cluster.ZoneDirector.seatsOf(z)
+
+  @Test def aFullZoneRefusesAtItsGateWhileNoServerHasRoomForAnotherCopyOfIt(): Unit = {
+    // The Wildwood seats one, and two zone servers have room for a zone each: the hub's, and the Wildwood's
+    val (port, controlPort) = central(seats = seating("wildwood", 1))
     val hubServer = zoneServer(controlPort)
+    zoneServer(controlPort)
     val (alice, aliceId) = player(s"zs_o$run", port)
     val (bob, bobId) = player(s"zs_p$run", port)
     goIn(alice, CharacterId.Ranger.id)
-    zoneServer(controlPort)
-    // The hub full: Bob can't go in, and is told why
+    goIn(bob, CharacterId.Vampire.id)
+    val hub = zoneOn(hubServer, "citadel")
+    // Alice into the Wildwood: full now, and no server has room for a second copy of it
+    walkThrough(alice, hub, aliceId, "north")
+    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    // Its gate refuses Bob: the Wildwood is full
+    walkThrough(bob, hub, bobId, "north")
+    waitUntil("told it is full")(bob.crossingNotice != null)
+    assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, bob.crossingNotice.word)
+    assertEquals("wildwood", bob.crossingNotice.zone)
+    assertNull(bob.zoneChange)
+    assertNotNull("still in the hub", hub.registry.get(bobId))
+  }
+
+  // ── Copies of a zone (design/mmo.md, *Copies of a zone*) ────────────────────
+
+  @Test def aFullHubRefusesAtTheDoorOnlyUntilAServerHasRoomForAnotherCopyOfIt(): Unit = {
+    // The hub seats one
+    val (port, controlPort) = central(seats = seating("citadel", 1))
+    val first = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_z$run", port)
+    val (bob, bobId) = player(s"zs_aa$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    // The hub full, and no zone server with room for a second copy of it: Bob can't go in, and is told why
     val refused = new LinkedBlockingQueue[java.lang.Byte]()
     bob.lobbyActionFailedListener = r => refused.add(r)
     bob.selectCharacter(CharacterId.Vampire.id)
     bob.joinMmo()
     assertEquals(LobbyFailure.HUB_FULL, refused.poll(10, TimeUnit.SECONDS).byteValue)
     assertNull("not in the world", E2EServer.lobbyOf(server, bobId))
-    // Alice into the Wildwood: full now, and the hub empty
-    val hub = zoneOn(hubServer, "citadel")
-    walkThrough(alice, hub, aliceId, "north")
-    waitUntil("alice in the Wildwood")(crossedInto(alice, "wildwood"))
+    // A zone server with room registers: a second copy of the hub opens there at once, and he goes into it
+    val second = zoneServer(controlPort)
+    waitUntil("a second copy of the hub open on it")(zoneOn(second, "citadel") != null)
     Thread.sleep(1100) // past the second between arrivals
     goIn(bob, CharacterId.Vampire.id)
-    // Its gate refuses him: the Wildwood is full (the hub he is in opened afresh, as she left it empty)
-    val bobsHub = zoneServers.map(zoneOn(_, "citadel")).find(gi => gi != null && gi.registry.contains(bobId)).get
-    walkThrough(bob, bobsHub, bobId, "north")
-    waitUntil("told it is full")(bob.crossingNotice != null)
-    assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, bob.crossingNotice.word)
-    assertEquals("wildwood", bob.crossingNotice.zone)
-    assertNull(bob.zoneChange)
-    assertNotNull("still in the hub", bobsHub.registry.get(bobId))
+    val two = zoneOn(second, "citadel")
+    assertTrue("bob in copy two", two.registry.contains(bobId))
+    val one = zoneOn(first, "citadel")
+    assertTrue("alice in copy one, alone", one.registry.contains(aliceId) && one.registry.getAll.size == 1)
+    assertTrue(s"bob at the hub: ${bob.getLocalPosition}", atTheHub(bob))
+    assertSame("one world's lobby for both", E2EServer.lobbyOf(server, aliceId), E2EServer.lobbyOf(server, bobId))
+    assertEquals(0, closedLobbies.get())
+  }
+
+  @Test def aFullZoneHasACopyOnAnotherServerAWorldOfItsOwnWhereADeathComesBackAndWhichClosesEmpty(): Unit = {
+    // The hub seats two, and two zone servers have room for a zone each
+    val (port, controlPort) = central(seats = seating("citadel", 2))
+    val first = zoneServer(controlPort)
+    val second = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_ab$run", port)
+    val (bob, bobId) = player(s"zs_ac$run", port)
+    val (carol, carolId) = player(s"zs_ad$run", port)
+    val (dan, danId) = player(s"zs_ae$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    goIn(bob, CharacterId.Vampire.id)
+    // The hub at its seats: a second copy opened on the other server, ahead of whoever comes next
+    waitUntil("a second copy of the hub open on the other server")(zoneOn(second, "citadel") != null)
+    val one = zoneOn(first, "citadel")
+    assertTrue(one.registry.contains(aliceId) && one.registry.contains(bobId))
+    goIn(carol, CharacterId.Ranger.id)
+    goIn(dan, CharacterId.Vampire.id)
+    val two = zoneOn(second, "citadel")
+    assertNotSame(one, two)
+    assertTrue("the next two in copy two", two.registry.contains(carolId) && two.registry.contains(danId))
+    assertEquals(2, one.registry.getAll.size)
+    assertEquals(Some(two.matchId), E2EServer.zoneOf(server, carolId))
+    assertSame("one world's lobby for all", E2EServer.lobbyOf(server, aliceId), E2EServer.lobbyOf(server, carolId))
+
+    // Each a world of its own: Bob put beside Alice sees her; Carol, put on the same cell of hers, never does
+    val at = alice.getLocalPosition
+    E2EServer.putDown(one, bobId, openNear(alice.getWorld, at, 4, 10))
+    E2EServer.putDown(two, carolId, openNear(carol.getWorld, at, 0, 3))
+    waitUntil("bob and alice in each other's sight")(alice.getPlayers.containsKey(bobId) && bob.getPlayers.containsKey(aliceId))
+    waitUntil("carol where she was put")(carol.getLocalPosition == two.registry.get(carolId).getPosition)
+    Thread.sleep(500)
+    assertFalse("nothing of copy two in copy one", alice.getPlayers.containsKey(carolId) || bob.getPlayers.containsKey(carolId))
+    assertFalse("nor of copy one in copy two", carol.getPlayers.containsKey(aliceId) || carol.getPlayers.containsKey(bobId))
+
+    // A death in copy two comes back in copy two: no new arrival, nobody else's copy
+    E2EServer.kill(two, carolId, by = danId)
+    waitUntil("carol dead")(two.registry.get(carolId).isDead)
+    waitUntil("carol back")(!two.registry.get(carolId).isDead && !carol.getIsDead)
+    assertSame("in copy two still", two, zoneOn(second, "citadel"))
+    assertFalse(one.registry.contains(carolId))
+    assertEquals(Some(two.matchId), E2EServer.zoneOf(server, carolId))
+    assertNull("never through a gate or moved", carol.zoneChange)
+    assertTrue(inTheWorld(carol))
+
+    // Bob leaves copy one (no longer past nine tenths of its seats), then Carol and Dan copy two: copy two,
+    // empty and wanted ahead of nobody, closes; copy one plays on
+    bob.leaveMatch()
+    waitUntil("bob out of copy one")(!one.registry.contains(bobId))
+    carol.leaveMatch()
+    dan.leaveMatch()
+    waitUntil("copy two closed")(!two.isRunning && second.zonesHosted == 0)
+    assertTrue("copy one plays on", one.isRunning && one.registry.contains(aliceId))
+    assertEquals(0, closedLobbies.get())
   }
 
   @Test def aZoneIsOpenedByItsFirstArrivalAndClosedALingerAfterItsLast(): Unit = {

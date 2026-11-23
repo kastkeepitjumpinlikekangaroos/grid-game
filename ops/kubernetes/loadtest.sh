@@ -8,6 +8,7 @@
 #   ops/kubernetes/loadtest.sh <out-dir> [--cpus=n] [--pin=6-7 --others=0-5 [--hog=2 [--hog-pin=0-1]]] [--memory=1g]
 #                              [--java="-XX:MaxRAMPercentage=75"] [--matches=64]
 #                              [--mmo [--zone-server | --zone-servers=n] [--cross]] [--udp-threads=n] [--jars=<dir>]
+#                              [--zone-seats=<n | zone=n,...>]
 #                              [-- <driver flags: --stages=4,8,16 --players=8 ...>]
 #
 # --cpus is a hard CPU limit (a pod's `limits.cpu`: its quota, every 100ms); none by default.
@@ -35,14 +36,15 @@
 # (load_driver --mmo --cross: design/mmo.md, *Crossing*), and the central server log its status every
 # 10s, for what a crossing costs it. --jars=<dir> runs server.jar, match_server.jar and load_driver.jar
 # from that folder (a build frozen for an A/B) in eclipse-temurin:21-jre-jammy, with worlds/ mounted,
-# instead of building the image.
+# instead of building the image. --zone-seats gives the central server GRIDGAME_ZONE_SEATS (what a copy of
+# each zone seats: a few hundred real clients fill copies of a zone, design/mmo.md, *Copies of a zone*).
 # Leaves match.log (or not, with --mmo alone), central.log, driver.log and stats.csv in <out-dir>, and
 # prints a stage per line (loadtest_report.py). Nothing is kept between runs: the accounts are the
 # central container's own.
 set -euo pipefail
 OUT="$1"; shift
 CPUS=0; PIN=""; OTHERS=""; HOG=0; HOG_PIN=""; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; MMO=0; ZONE=0; ZONES=1; CROSS=0
-JARS=""; DRIVER_ARGS=(); UDP=()
+JARS=""; DRIVER_ARGS=(); UDP=(); SEATS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
@@ -59,6 +61,7 @@ while [ $# -gt 0 ]; do
     --cross) CROSS=1; MMO=1 ;;
     --jars=*) JARS="$(cd "${1#*=}" && pwd)" ;;
     --udp-threads=*) UDP=(-e "GRIDGAME_UDP_THREADS=${1#*=}") ;;
+    --zone-seats=*) SEATS=(-e "GRIDGAME_ZONE_SEATS=${1#*=}") ;;
     --) shift; DRIVER_ARGS=("$@"); break ;;
     *) echo "loadtest: unknown $1" >&2; exit 2 ;;
   esac
@@ -115,7 +118,7 @@ if [ "$MMO" = 1 ] && [ "$ZONE" = 0 ]; then
   # The server under test, the world on the zone server inside it: opened from worlds/ under the working
   # directory, which the image keeps in /app (the account database goes in /data)
   docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" "${LIMITS[@]}" ${APP[@]+"${APP[@]}"} \
-    -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
+    -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 ${SEATS[@]+"${SEATS[@]}"} \
     -w /data "$IMAGE" sh -c "ln -sfn /app/worlds /data/worlds && exec java $JAVA_OPTS -jar /app/server.jar 25565 \
       --status-seconds=10" >/dev/null
 elif [ "$MMO" = 1 ]; then
@@ -123,7 +126,7 @@ elif [ "$MMO" = 1 ]; then
   # server's status line says what it costs it (and with --cross, what each crossing does)
   STATUS="--status-seconds=10"
   docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" ${REST[@]+"${REST[@]}"} ${APP[@]+"${APP[@]}"} \
-    -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
+    -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 ${SEATS[@]+"${SEATS[@]}"} \
     -w /data "$IMAGE" java -Xmx512m -jar /app/server.jar 25565 --control-port=25575 $STATUS >/dev/null
 
   # CPUs of --pin's own each, when it has as many: all of them shared out, as many each
@@ -197,5 +200,5 @@ if [ "$ZONE" = 1 ]; then
 fi
 docker logs -t gg-load-central > "$OUT/central.log" 2>&1
 docker logs -t gg-load-driver > "$OUT/driver.log" 2>&1
-echo "cpus=$CPUS pin=$PIN hog=$HOG hog_pin=$HOG_PIN memory=$MEM java=$JAVA_OPTS matches=$MATCHES mmo=$MMO zone_server=$ZONE zone_servers=$ZONES cross=$CROSS udp=${UDP[*]+${UDP[*]}} jars=$JARS driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
+echo "cpus=$CPUS pin=$PIN hog=$HOG hog_pin=$HOG_PIN memory=$MEM java=$JAVA_OPTS matches=$MATCHES mmo=$MMO zone_server=$ZONE zone_servers=$ZONES cross=$CROSS udp=${UDP[*]+${UDP[*]}} seats=${SEATS[*]+${SEATS[*]}} jars=$JARS driver=${DRIVER_ARGS[*]}" > "$OUT/run.txt"
 python3 "$HERE/loadtest_report.py" "$OUT"

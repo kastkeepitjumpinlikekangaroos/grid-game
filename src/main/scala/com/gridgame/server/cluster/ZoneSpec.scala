@@ -24,18 +24,24 @@ private[server] trait RegisteredServer {
 
 /**
  * A zone of the MMO as the central server has a zone server open it ("open"): which zone (its
- * instance's id, a zone server hosting several by it, and later several copies of one), the zone's
- * name (WorldRegistry.MmoZones), the map it is played on (realm/<name>.json), the central server's
- * lobby of the world (`Lobby.Mmo`: its id is what the zone's players are told the match is in) and its
- * seats. The zone server opens its world as the central server once did (MatchLauncher.openWorld).
+ * instance's id, a zone server hosting several by it, and the copies of one zone told apart by it), the
+ * zone's name (WorldRegistry.MmoZones), the map it is played on (realm/<name>.json), the central server's
+ * lobby of the world (`Lobby.Mmo`: its id is what the zone's players are told the match is in), its seats,
+ * and which copy of the zone it is (1, 2, ...: the lowest number none of the zone's others open has, for
+ * log lines and status lines alone: a copy is a zone as any other). The zone server opens its world as the
+ * central server once did (MatchLauncher.openWorld).
  */
-final case class ZoneSpec(zone: UUID, name: String, map: String, lobbyId: Short, seats: Int) {
+final case class ZoneSpec(zone: UUID, name: String, map: String, lobbyId: Short, seats: Int, copy: Int = 1) {
+  /** How a log or status line names it: its name, and its copy's number after the first ("citadel#2"). */
+  def label: String = ZoneSpec.label(name, copy)
+
   def toJson: JsonObject = {
     val m = ZoneSpec.about("open", zone)
     m.addProperty("name", name)
     m.addProperty("map", map)
     m.addProperty("lobbyId", lobbyId)
     m.addProperty("seats", seats)
+    m.addProperty("copy", copy)
     m
   }
 }
@@ -45,9 +51,9 @@ final case class ZoneSpec(zone: UUID, name: String, map: String, lobbyId: Short,
  * central server gives each time it sends a player anywhere, which every answer about them carries,
  * so an answer about an arrival since replaced is known for what it is), as which character, the
  * ticket their client logs in with (once: it is used up), where they come in (`at`: the hub, the name
- * of the gate they come through, or the cell they stood on in the zone's copy they were moved out of,
- * ZoneSpec.atCell) and what they carry (`carried`: nothing, going in afresh; their life, through a gate
- * or moved: ZoneSpec.carriedJson).
+ * of the gate they come through, or the cell they stood on in the zone they were moved out of, its server
+ * draining, ZoneSpec.atCell) and what they carry (`carried`: nothing, going in afresh; their life, through
+ * a gate or moved: ZoneSpec.carriedJson).
  */
 final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, val name: String, val colorRGB: Int,
                         val characterId: Byte, val ticket: Array[Byte], val at: String, val carried: JsonObject) {
@@ -58,7 +64,7 @@ final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, v
     m.addProperty("character", characterId)
     m.addProperty("ticket", Base64.getEncoder.encodeToString(ticket))
     m.addProperty("at", at)
-    // A copy: the link writes it on its own thread, and what they carry may yet grow (a kill made behind them)
+    // Its own JSON: the link writes it on its own thread, and what they carry may yet grow (a kill made behind them)
     m.add("carried", if (carried != null) carried.deepCopy() else new JsonObject)
     m
   }
@@ -75,7 +81,8 @@ final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, v
  * To a zone server: open (a ZoneSpec), expect (a ZoneArrival), remove (a player, by their arrival),
  * credit (a kill of a player there, or on their way there, made by a shot they left in a zone behind
  * them: by their arrival, the victim and who they played), move (its server is draining: everyone in
- * the zone to be sent to its copy on another server, which is open now), close; and, about no zone, ways
+ * the zone to be sent to where it moves, another copy of it on another server, which is open now), close;
+ * and, about no zone, ways
  * (which ways into zones are shut, and why: every gate into one refuses at its pad). From one: opened,
  * failed (it couldn't open the zone), expecting, arrived, left (a player is out of it: they left, lost
  * their connection, never came), crossing (a player went through one of its gates: by their arrival, the
@@ -87,8 +94,8 @@ object ZoneSpec {
   /** Where everyone going into the world comes in: the hub (a gate's name, for a crossing). */
   val AtHub = "hub"
 
-  /** Where someone moved out of a zone (its server draining) comes into its copy: the cell they stood on,
-    * "@x,y". */
+  /** Where someone moved out of a zone (its server draining) comes into the copy of it they are moved to:
+    * the cell they stood on, "@x,y". */
   def atCell(x: Int, y: Int): String = s"@$x,$y"
 
   /** The cell an `at` of [[atCell]]'s names, or null: the hub, a gate's name, or nothing of the kind. */
@@ -197,10 +204,14 @@ object ZoneSpec {
   def arrivalOf(m: JsonObject): Long =
     try if (m.has("arrival")) m.get("arrival").getAsLong else -1L catch { case _: Exception => -1L }
 
-  /** Read an "open"; throws IllegalArgumentException if it isn't one. */
+  /** How a log or status line names copy `copy` of the zone `name`: "citadel", "citadel#2". */
+  def label(name: String, copy: Int): String = if (copy > 1) s"$name#$copy" else name
+
+  /** Read an "open"; throws IllegalArgumentException if it isn't one. (No `copy`, from a central server
+    * before copies: the first.) */
   def fromJson(m: JsonObject): ZoneSpec =
     try ZoneSpec(UUID.fromString(m.get("zone").getAsString), m.get("name").getAsString, m.get("map").getAsString,
-      m.get("lobbyId").getAsShort, m.get("seats").getAsInt)
+      m.get("lobbyId").getAsShort, m.get("seats").getAsInt, if (m.has("copy")) m.get("copy").getAsInt else 1)
     catch { case e: Exception => throw new IllegalArgumentException(s"not a zone: $e", e) }
 
   /** Read an "expect"; throws IllegalArgumentException if it isn't one. */
