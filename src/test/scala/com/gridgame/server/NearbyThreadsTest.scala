@@ -131,6 +131,27 @@ class NearbyThreadsTest {
     assertEquals("nothing of the ticks waiting as it closed", before, after)
   }
 
+  @Test def aWorldHandingOutNowhereSendsNothingOfItsPassAndWritesItsOneTapeAgainAndAgain(): Unit = Sim(11L) { clock =>
+    // The world bench's --hand-out=none (plans/mmo-scale-2-relays.md, *Before building anything*): the
+    // world's half does all it does, every tick's tape written, and nobody plays it
+    val run = new Run(11L, clock, onThreads = false)
+    run.world.near.handOutOn = Nearby.HandOut.Nowhere
+    run.play(ticks = 120)
+    val heard = run.heard
+    assertTrue(s"the tapes were written (${run.world.near.tapeEntries} entries)", run.world.near.tapeEntries > 1000)
+    assertEquals("nothing of the pass by TCP", 0, heard.map(_.byTcp.size).sum)
+    assertEquals("nor by datagram", 0, heard.map(_.datagrams.size).sum)
+    assertTrue("what the server tells a player itself still goes", heard.exists(_.direct.nonEmpty))
+    assertEquals("one tape, let go of as written and written again every tick", 1, run.world.near.tapesMade)
+  }
+
+  @Test def onlyTheBenchHandsOutNowhere(): Unit = {
+    def env(value: String): String => String = name => if (name == "GRIDGAME_HAND_OUT") value else null
+    assertEquals("a server told none hands out as it would anyway", Nearby.HandOut.Sockets, Nearby.HandOut.wanted(env("none")))
+    assertEquals(Nearby.HandOut.Beside, Nearby.HandOut.wanted(env("beside")))
+    assertEquals(Some(Nearby.HandOut.Nowhere), Nearby.HandOut.named("none", Nearby.HandOut.forBench))
+  }
+
   @Test def theTicksThreadHandsNothingOut(): Unit = Sim(3L) { clock =>
     val run = new Run(3L, clock, onThreads = true)
     val world = run.world

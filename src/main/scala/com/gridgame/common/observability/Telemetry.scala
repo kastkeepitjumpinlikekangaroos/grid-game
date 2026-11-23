@@ -59,6 +59,14 @@ object Telemetry {
   /** Underlying SDK (always non-null — defaults to no-op). */
   def openTelemetry: OpenTelemetry = sdk
 
+  /** For a test that reads the game's metrics back: telemetry is this SDK from now on. The game's
+    * instruments (`Metrics`) are made once, from whatever telemetry is when they are first asked for, so
+    * it is put in before anything counts, in a JVM of the test's own. */
+  private[gridgame] def useForTest(otel: OpenTelemetry): Unit = {
+    sdk = otel
+    sdkEnabled = true
+  }
+
   /**
    * Initialize the OpenTelemetry SDK. Safe to call multiple times; only the first
    * call has effect.

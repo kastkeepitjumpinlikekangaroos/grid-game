@@ -34,6 +34,16 @@ All four backends + Grafana are docker-composed in `ops/observability/`. Default
   whether lost or refused. What is fired as the player dies is dropped uncounted
   (client/game/CLAUDE.md, *Spawn requests the server never answers*).
 - **Network metrics are wire-only.** Bot-fired projectiles bypass the network entirely, so `gridgame.packets.received{type="PROJECTILE_UPDATE"}` shows just human activity. For total game-event rates use the server-authoritative counters like `gridgame.projectiles.spawned`.
+- **What a UDP socket's thread sends of a tick is counted a slab at a time** (server/net `Outbox`:
+  `gridgame.packets.sent` by type, `gridgame.datagrams.sent`, `gridgame.bandwidth.bytes` out). The thread
+  tallies each datagram's packets by type as it sends them, in arrays of its own, and tells the metrics
+  once the slab it is sending (a tick's hand-off, up to a megabyte) has gone: not a datagram, and a run of
+  a type in each, at a time, which was a tenth of a UDP thread's time in a world of thousands
+  (plans/mmo-scale-2-relays.md, *After phase 1*). The totals and their labels are what they were (a
+  packet's type label is still its type's own transport, as `Attrs.packet` gives it); a scrape sees them
+  a hand-off later, milliseconds. What a caller sends itself (a correction, a join's first word) is still
+  counted as it goes. `UdpMetricsTest` reads them back from the real SDK, put in by `Telemetry.useForTest`
+  in a JVM of its own.
 
 ## Configuration
 

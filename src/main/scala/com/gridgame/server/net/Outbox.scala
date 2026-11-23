@@ -38,12 +38,48 @@ import java.util.concurrent.atomic.AtomicLong
  * thread, the signature and the hand-off to Netty were 40% of a full world's tick
  * (plans/mmo-scale-1-udp-threads.md). A datagram sent any other way (a correction, a join's first
  * word) is signed and written by its caller at once, as it always was.
+ *
+ * One with nowhere to send (`sendsNowhere`: the world bench's `--send=none`, never a server's) signs
+ * nothing and writes nothing, to no socket or connection: each packet is counted as what it would have
+ * been — by UDP the datagrams it would have made and their bytes, by TCP its frame — and let go of
+ * ([[datagramsSentNowhere]]). What is left of a server then is everything but its sending
+ * (plans/mmo-scale-2-relays.md, *Before building anything*).
  */
-final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
+final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true, sendsNowhere: Boolean = false) {
   import Outbox._
 
   @volatile private var sockets: Array[UdpSocket] = new Array[UdpSocket](0)
   private val sequenceNumber = new AtomicInteger(0)
+
+  // With nowhere to send: what would have been sent
+  private val nowhereDatagrams = new java.util.concurrent.atomic.LongAdder()
+  private val nowhereBytes = new java.util.concurrent.atomic.LongAdder()
+  private val nowhereFrames = new java.util.concurrent.atomic.LongAdder()
+  /** With nowhere to send: the datagrams it would have sent, their bytes (each a batch: its header,
+    * its packets and its signature), and the frames it would have written by TCP. */
+  def datagramsSentNowhere: Long = nowhereDatagrams.sum
+  def bytesSentNowhere: Long = nowhereBytes.sum
+  def framesSentNowhere: Long = nowhereFrames.sum
+
+  /** A frame that would have gone to the player by TCP, had they a connection open to take it. */
+  private def frameNowhere(player: Player): Unit = if (activeTcp(player) != null) nowhereFrames.increment()
+
+  /** The datagrams `payloads(0 until n)` would have made, counted and let go of. */
+  private def datagramsNowhere(payloads: Array[Array[Byte]], n: Int): Unit = {
+    var from = 0
+    var datagrams = 0L
+    var bytes = 0L
+    while (from < n) {
+      val count = PacketBatch.fitting(payloads, from, n)
+      var i = from
+      while (i < from + count) { bytes += payloads(i).length; i += 1 }
+      bytes += PacketBatch.sizeOf(0)
+      datagrams += 1
+      from += count
+    }
+    nowhereDatagrams.add(datagrams)
+    nowhereBytes.add(bytes)
+  }
 
   /** The sockets UDP is sent from, all on the one port: the server binds the real ones; tests attach
     * their own to see what each player is sent. Each is given the backlog past which datagrams are
@@ -90,7 +126,8 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   def send(packet: Packet, player: Player): Unit = {
     if (packet.getType.tcp) {
       val ch = activeTcp(player)
-      if (ch != null) {
+      if (sendsNowhere) { if (ch != null) nowhereFrames.increment() }
+      else if (ch != null) {
         val data = signedFor(packet.serialize(), player)
         ch.writeAndFlush(Unpooled.wrappedBuffer(data))
         Metrics.packetsSent.add(1L, Attrs.packet(packet.getType))
@@ -104,7 +141,8 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   /** Send a packet over a particular TCP channel, signed with that channel's session (a login's
     * replies, and the first packets of a join). */
   def sendVia(packet: Packet, channel: Channel): Unit = {
-    if (channel != null && channel.isActive) {
+    if (sendsNowhere) { if (channel != null && channel.isActive) nowhereFrames.increment() }
+    else if (channel != null && channel.isActive) {
       val payload = packet.serialize()
       val token = sessions.channelToToken.get(channel)
       val data = if (token != null) PacketSigner.sign(payload, token) else padToPacketSize(payload)
@@ -119,7 +157,8 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
     * open to take it. Not counted, as it never was. */
   def sendOverTcp(player: Player)(packet: => Packet): Unit = {
     val ch = activeTcp(player)
-    if (ch != null) ch.writeAndFlush(Unpooled.wrappedBuffer(signedFor(packet.serialize(), player)))
+    if (sendsNowhere) { if (ch != null) nowhereFrames.increment() }
+    else if (ch != null) ch.writeAndFlush(Unpooled.wrappedBuffer(signedFor(packet.serialize(), player)))
   }
 
   /** Resolve the {type, transport} attribute set for a serialized payload's first byte.
@@ -135,7 +174,8 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   def sendRaw(data: Array[Byte], isTcp: Boolean, player: Player): Unit = {
     if (isTcp) {
       val ch = activeTcp(player)
-      if (ch != null) {
+      if (sendsNowhere) { if (ch != null) nowhereFrames.increment() }
+      else if (ch != null) {
         val signed = signedFor(data, player)
         ch.writeAndFlush(Unpooled.wrappedBuffer(signed))
         Metrics.packetsSent.add(1L, rawSendAttrs(data, isTcp = true))
@@ -148,7 +188,8 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   def sendRawBuffered(data: Array[Byte], isTcp: Boolean, player: Player): Unit = {
     if (isTcp) {
       val ch = activeTcp(player)
-      if (ch != null) {
+      if (sendsNowhere) { if (ch != null) nowhereFrames.increment() }
+      else if (ch != null) {
         val signed = signedFor(data, player)
         ch.write(Unpooled.wrappedBuffer(signed))
         Metrics.packetsSent.add(1L, rawSendAttrs(data, isTcp = true))
@@ -174,8 +215,10 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
 
   private def sendDatagrams(player: Player, payloads: Array[Array[Byte]], n: Int, flush: Boolean, bytes: Int = -1): Unit = {
     val addr = player.getUdpAddress
+    if (addr == null || n <= 0) return
+    if (sendsNowhere) { datagramsNowhere(payloads, n); return }
     val all = sockets
-    if (addr == null || all.length == 0 || n <= 0) return
+    if (all.length == 0) return
     val socket = all(socketOf(player.getId, all.length))
     val token = sessions.sessionTokens.get(player.getId)
     if (flush || !signOnSocketThreads) socket.writeNow(addr, token, payloads, n, flush)
@@ -195,8 +238,9 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
     Metrics.packetsDropped.add(datagrams.toLong, Attrs.ReasonUdpBacklog)
   }
 
-  /** A datagram's packets counted, a run of one type at a time: a datagram is mostly two types, and a
-    * world's tick sends tens of thousands of them. */
+  /** A datagram's packets counted, a run of one type at a time: what a caller sends itself (a
+    * correction, a join's first word, or a tick the bench has the caller sign). What a socket's thread
+    * sends of a tick is counted by the slab ([[UdpSocket]]'s `sent`). */
   private def counted(payloads: Array[Array[Byte]], from: Int, count: Int, bytes: Int): Unit = {
     Metrics.datagramsSent.add(1L)
     Metrics.bandwidthBytes.add(bytes.toLong, Attrs.DirOut)
@@ -209,6 +253,10 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
       i += run
     }
   }
+
+  /** The metrics' attributes of a packet type by its id (its first byte), as `rawSendAttrs` has them. */
+  private def udpAttrsOf(id: Int): io.opentelemetry.api.common.Attributes =
+    try Attrs.packet(PacketType.fromId(id.toByte)) catch { case _: Throwable => Attrs.UnknownPacketUdp }
 
   /**
    * One of the server's UDP sockets, and what is waiting to leave by it. What a tick hands over is
@@ -231,6 +279,39 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
       * to go. */
     private val waiting = new AtomicLong()
     def notedBytes: Long = waiting.get()
+
+    /** What its thread has sent of the slab it is sending: its packets by type (their first byte), and
+      * the datagrams and their bytes, told the metrics once the slab is sent ([[sentTold]]), not a
+      * datagram at a time — a world's tick is tens of thousands of datagrams, and a call to the metrics
+      * a run of a type in each was a tenth of the thread. Its thread's alone. */
+    private val sentByType = new Array[Long](32)
+    private var sentOtherwise = 0L
+    private var sentDatagrams = 0L
+    private var sentBytes = 0L
+
+    private def sent(payloads: Array[Array[Byte]], from: Int, count: Int, bytes: Int): Unit = {
+      sentDatagrams += 1
+      sentBytes += bytes
+      var i = from
+      while (i < from + count) {
+        val id = payloads(i)(0) & 0xFF
+        if (id < sentByType.length) sentByType(id) += 1 else sentOtherwise += 1
+        i += 1
+      }
+    }
+
+    private def sentTold(): Unit = if (sentDatagrams > 0) {
+      Metrics.datagramsSent.add(sentDatagrams)
+      Metrics.bandwidthBytes.add(sentBytes, Attrs.DirOut)
+      var id = 0
+      while (id < sentByType.length) {
+        if (sentByType(id) > 0) { Metrics.packetsSent.add(sentByType(id), udpAttrsOf(id)); sentByType(id) = 0 }
+        id += 1
+      }
+      if (sentOtherwise > 0) { Metrics.packetsSent.add(sentOtherwise, Attrs.UnknownPacketUdp); sentOtherwise = 0 }
+      sentDatagrams = 0
+      sentBytes = 0
+    }
 
     /** Sign `payloads(0 until n)` here and write them (and flush, or leave that to [[flushUdp]]). */
     def writeNow(addr: InetSocketAddress, token: Array[Byte], payloads: Array[Array[Byte]], n: Int, flush: Boolean): Unit = {
@@ -316,7 +397,7 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
             else {
               val data = PacketBatch.sign(slab.refs, from, count, token)
               ch.write(new DatagramPacket(Unpooled.wrappedBuffer(data), addr), void)
-              counted(slab.refs, from, count, data.length)
+              sent(slab.refs, from, count, data.length)
               sinceFlush += 1
               if (sinceFlush == FlushEvery) { ch.flush(); sinceFlush = 0 }
             }
@@ -328,6 +409,7 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
         }
         ch.flush()
       } finally {
+        sentTold()
         waiting.addAndGet(-slab.bytes)
         slab.clear()
         spares.offer(slab)
@@ -336,7 +418,7 @@ final class Outbox(sessions: Sessions, signOnSocketThreads: Boolean = true) {
   }
 
   /** Flush a player's TCP channel after buffered writes. */
-  def flush(player: Player): Unit = {
+  def flush(player: Player): Unit = if (!sendsNowhere) {
     val ch = activeTcp(player)
     if (ch != null) ch.flush()
   }

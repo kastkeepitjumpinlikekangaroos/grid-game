@@ -122,6 +122,9 @@ private[server] final class Nearby(instance: GameInstance) {
   @volatile var tapeToOne = 0L
   /** Ticks a listeners' half played behind, its datagrams dropped (Listeners.MaxBehind). */
   def ticksSkimmed: Long = skimmedBefore + sumOf(_.skimmed)
+  /** How many tapes the world has made: a tape is written again once every half has played it, so a
+    * world whose halves keep up makes a few, and one handing out nowhere one. */
+  @volatile private[server] var tapesMade = 0
   // What halves let go of had counted
   @volatile private var toldBefore, byTcpBefore, skimmedBefore = 0L
 
@@ -252,7 +255,7 @@ private[server] final class Nearby(instance: GameInstance) {
     round += 1
     val now = GameClock.now()
     val written = tapes.poll()
-    tape = if (written != null) written else new Tape
+    tape = if (written != null) written else { tapesMade += 1; new Tape }
     tape.round = round
 
     var someoneLeft = false
@@ -281,14 +284,14 @@ private[server] final class Nearby(instance: GameInstance) {
 
   /** The listeners' halves: one for each of the server's UDP sockets (one with HandOut.Tick), each
     * played where `handOutOn` says: on the hand-out thread of its socket (`Nearby.handOutThread`, the
-    * process's, which every world shares), or on its socket's own loop, or on the tick's thread. A
-    * socket that runs everything on its caller (a test's EmbeddedChannel) has its half played in the
-    * tick, as it was before the pass was cut in two. */
+    * process's, which every world shares), or on its socket's own loop, or on the tick's thread; or,
+    * `Nowhere` (the world bench's), handed nothing. A socket that runs everything on its caller (a
+    * test's EmbeddedChannel) has its half played in the tick, as it was before the pass was cut in two. */
   private def makeHalves(): Unit = {
     val n = if (handOutOn == HandOut.Tick) 1 else Math.max(1, outbox.udpSockets)
     val on = handOutOn
     runOn = i => on match {
-      case HandOut.Tick => null
+      case HandOut.Tick | HandOut.Nowhere => null
       case _ =>
         val ch = outbox.udpChannelAt(i)
         if (ch != null && ch.eventLoop().inEventLoop) null
@@ -307,6 +310,12 @@ private[server] final class Nearby(instance: GameInstance) {
     tapeEntries += t.size
     tapeToEvery += t.toEvery
     tapeToOne += t.toOne
+    if (handOutOn == HandOut.Nowhere) {
+      // Played by nobody: let go of at once, back in the pool to be written again next tick
+      t.handedTo(1, tapes)
+      t.done()
+      return
+    }
     t.handedTo(hs.length, tapes)
     var i = 0
     while (i < hs.length) { hs(i).hand(t); i += 1 }
@@ -740,13 +749,22 @@ private[server] object Nearby {
     case object Beside extends HandOut("beside")
     /** One half, on the tick's own thread, as the pass ran before it was cut in two. */
     case object Tick extends HandOut("tick")
+    /** Nowhere: no half plays anything. Each tick's tape is written as ever and let go of at once, so
+      * the pass hands nothing out and sends nothing: what the world's server costs alone, its telling
+      * done elsewhere, as relays would do it (the world bench's `--hand-out=none`:
+      * plans/mmo-scale-2-relays.md, *Before building anything*). Never a server's: `GRIDGAME_HAND_OUT`
+      * doesn't take it. */
+    case object Nowhere extends HandOut("none")
 
+    /** Where a server may play them (`GRIDGAME_HAND_OUT`). */
     val all: Seq[HandOut] = Seq(Sockets, Beside, Tick)
+    /** And where the world bench may: nowhere too. */
+    val forBench: Seq[HandOut] = all :+ Nowhere
 
-    def named(s: String): Option[HandOut] = all.find(_.name.equalsIgnoreCase(s.trim))
+    def named(s: String, among: Seq[HandOut] = all): Option[HandOut] = among.find(_.name.equalsIgnoreCase(s.trim))
 
     def wanted(env: String => String = System.getenv): HandOut =
-      Option(env("GRIDGAME_HAND_OUT")).flatMap(named).getOrElse(Sockets)
+      Option(env("GRIDGAME_HAND_OUT")).flatMap(named(_)).getOrElse(Sockets)
   }
 
   /**
@@ -848,10 +866,12 @@ private[server] object Nearby {
     * and each listeners' half's): which index a cell has, and none for one off the world (someone
     * standing off it is kept in the nearest). */
   private[game] final class Cells(width: Int, height: Int) {
-    private val alongMin = Math.floorDiv(-(height - 1), Sight.CellSize)
-    private val alongMax = Math.floorDiv(width - 1, Sight.CellSize)
-    private val downMax = Math.floorDiv(width + height - 2, Sight.CellSize)
-    private val across = alongMax - alongMin + 1
+    /** The cells along the world (`x - y`), the first and the last; down it (`x + y`) from 0. */
+    val alongMin: Int = Math.floorDiv(-(height - 1), Sight.CellSize)
+    val alongMax: Int = Math.floorDiv(width - 1, Sight.CellSize)
+    val downMax: Int = Math.floorDiv(width + height - 2, Sight.CellSize)
+    /** How many cells a row of the table has (a row: every cell along, at one down). */
+    val across: Int = alongMax - alongMin + 1
     val count: Int = across * (downMax + 1)
 
     /** The index of the cell nearest (along, down) on the world: where someone standing there is kept. */

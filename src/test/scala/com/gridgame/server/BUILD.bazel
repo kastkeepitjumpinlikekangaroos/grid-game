@@ -37,6 +37,8 @@ scala_library(
     ("nearby_test", "NearbyTest.scala", []),
     # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
     ("nearby_threads_test", "NearbyThreadsTest.scala", []),
+    # What the server counts of what it sends by UDP, read back from the real OpenTelemetry SDK: every packet, datagram and byte, counted a slab at a time
+    ("udp_metrics_test", "UdpMetricsTest.scala", []),
     # Every projectile the roster throws held to its definition: damage, effects, kills, blasts, splashes, pierces
     ("attack_sweep_test", "AttackSweepTest.scala", []),
     # A scene turned or mirrored any of eight ways plays out the same: every attack, on cluttered ground

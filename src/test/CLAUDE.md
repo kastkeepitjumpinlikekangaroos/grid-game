@@ -106,8 +106,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   out of order, before the one before it, or written again before every half had played it, shows as
   a difference); a half held past `Listeners.MaxBehind` dropping those ticks' datagrams, counted, and
   nothing else (TCP whole, every datagram after it caught up as before: it kept its listeners' cells);
-  a world closed with ticks waiting on its halves sending none of them; and nothing written by the
-  tick's thread. Its world ticks far faster than every 30ms, so it lifts the mark where halves need
+  a world closed with ticks waiting on its halves sending none of them; nothing written by the
+  tick's thread; and a world handing out nowhere (the bench's `--hand-out=none`, which no server can be
+  told) sending nothing of its pass, its one tape let go of and written again every tick. Its world ticks far faster than every 30ms, so it lifts the mark where halves need
   to run free (`Nearby.maxBehind`) and waits for those it doesn't hold where they mustn't fall behind.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
@@ -116,8 +117,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   wrote, for the datagrams carry nothing that tells sockets apart); the players shared out; one flush
   sending every socket its tick; a tick bigger than a hand-off going out whole and in order; what
   arrives on any socket handled; one socket full dropping only its
-  own players' datagrams, counted; one socket as it was; one where a port can't be shared; how many a
-  server takes. `NetworkHandlerTest` feeds the TCP and UDP handlers what a broken or hostile client
+  own players' datagrams, counted; an Outbox with nowhere to send (the world bench's `--send=none`)
+  writing nothing and counting the datagrams and bytes one that sends sent, and its TCP frames; one
+  socket as it was; one where a port can't be shared; how many a server takes. `NetworkHandlerTest` feeds the TCP and UDP handlers what a broken or hostile client
   could send (another player's name, the wrong key, garbage, forged datagrams, replays, a connection
   that never logs in, on the channel's own clock: `EmbeddedChannel.advanceTimeBy`);
   `SessionTest` renews a session an hour in (its token aged by hand, then `GameServer.renewSessions`)
@@ -462,7 +464,14 @@ On it:
   once did, `--transport=nio|epoll` picks the sockets' transport, and `--hand-out=` where the world's
   listeners' halves play each tick (`sockets`, the server's; `tick`, one half on the tick's thread, as
   before the pass was cut in two; `beside`, a half each on threads of their own, `hand-out-N`, judged
-  like the UDP threads), with a line under a stage when a half played ticks behind. A line under a stage says how much
+  like the UDP threads; `none`, nobody: each tick's tape written and let go of, nothing handed out),
+  with a line under a stage when a half played ticks behind. `--send=none` gives the server's Outbox
+  nowhere to send (`sendsNowhere`: nothing signed or written to any socket or connection, every packet
+  counted as what it would have been), and the stage's datagrams and bandwidth are those it would have
+  sent; with `--hand-out=none` too, and the players' packets handed in, a stage is the world's server
+  alone, its telling elsewhere, as relays would have it (plans/mmo-scale-2-relays.md, *Before building
+  anything*). Each stage also says how many each player has in sight, counted from where they stand
+  (a sample of 400, by Sight's cells), which needs no halves. A line under a stage says how much
   waited on the busiest socket when any was near full (noted and not yet written, written and not
   yet sent); `--backlog-stacks` adds what that socket's thread was doing then and a line a second of
   what was dropped, and `--sinks-spin` has the players' sockets read by threads that never sleep. On

@@ -41,9 +41,11 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   by TCP a frame a packet and by UDP a batch a datagram (`sendBatch`), each player's by one of the UDP
   sockets, always the same (`socketOf`); a tick's datagrams only noted by the tick, handed to the
   socket's thread a megabyte at a time as they are noted and the rest when it flushes (`flushUdp`),
-  and signed and written there; dropped and counted rather than kept once more is waiting on a socket
+  and signed and written there, and counted in the metrics once a slab is sent, not a datagram at a time
+  (common/observability/CLAUDE.md); dropped and counted rather than kept once more is waiting on a socket
   than its thread is getting through (`UdpNotedBytes`, `UdpBacklogBytes`: design/networking.md, *One
-  datagram a tick*). `UdpBatches` is what each
+  datagram a tick*). One given nowhere to send (`sendsNowhere`: the world bench's `--send=none`, never a
+  server's) signs and writes nothing, and counts what it would have sent. `UdpBatches` is what each
   player of a match is to be sent by datagram, kept until the match's tick ends and sent then, one
   signed datagram a player (design/networking.md, *One datagram a tick*).
   `UploadReceiver` is what a connection becomes once it is given over to a problem report's upload
@@ -99,10 +101,14 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   said in a cell (`ToCell`). `Listeners` is a half of the listeners: one for each UDP socket, with
   that socket's players (`Outbox.socketOf`), each playing every tick's whole tape as a task of its
   socket's event loop — which of its players hear each entry, kept for their datagram or written by
-  TCP, then sent — so a player's handing out, signing and writing are on one thread and the tick
+  TCP, then sent, looking only in the cells round each entry that have any of its own players (a bit
+  a cell, kept as its players turn: in a fight spread evenly most of a half's cells round anything are
+  empty) — so a player's handing out, signing and writing are on one thread and the tick
   does none of it (`Nearby.HandOut`, `GRIDGAME_HAND_OUT`: `beside` plays each half on a thread beside
   its socket's instead, `hand-out-N`, the process's and shared by every world, which measured within a
-  step of the sockets' everywhere; `tick` puts it back on the tick's thread, one half). Everyone is sent byte for byte what one pass sent them before it was cut: the world
+  step of the sockets' everywhere; `tick` puts it back on the tick's thread, one half; and the world
+  bench's `none`, `HandOut.Nowhere`, which no server can be told, plays no half at all: each tape let go
+  of as written, what the world's server costs alone, its telling elsewhere). Everyone is sent byte for byte what one pass sent them before it was cut: the world
   keeps its own table of who listens where only to know whether anyone is to be told a join, a
   state or a going, which it makes only then, and a half numbers nothing. A half keeps nothing of
   the world's and reads none of it but the tape, whose bytes never change once made; a tape is

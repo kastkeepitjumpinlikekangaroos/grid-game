@@ -410,7 +410,9 @@ world tells each player what happens **in sight of them** and nothing of the res
   something said in a cell. The listeners' halves (`Listeners`), one for each of the server's UDP
   sockets with the players that socket sends to, each play the whole tape on that socket's own
   thread: which of their players hear each entry, kept for their datagram or written by TCP, then
-  signed and sent. So the tick's thread does none of the work that grows with how many hear each
+  signed and sent. A half looks only in the cells round an entry that have any of its own players
+  (a bit a cell, kept as they turn): with a quarter of the listeners each, most of the 169 round
+  anything are empty in a fight spread out. So the tick's thread does none of the work that grows with how many hear each
   thing, which was two thirds of it (*How many it holds*). Every player is sent byte for byte what
   one pass on the tick's thread sent them: a join, a state or a going is still made only when
   someone is to be told it (the world keeps its own table of who listens where, to know), and a half
@@ -651,6 +653,81 @@ room and the central server**:
 | a copy's seats | 600 (`ZoneDirector.Seats`) | `GRIDGAME_ZONE_SEATS`: spread out, a zone server held 4,500-5,500 (*A zone's seats*) |
 | the zone servers' room | 20 zones on Kubernetes (`maxCapacity`), 12,000 seats | raise `maxCapacity`, and the nodes for its pods |
 | the central server | **10,000** (`WorldSeats`) | `GRIDGAME_WORLD_SEATS`, with its pod's request and limits; past one process, nothing yet |
+
+**The world's server alone, 2026-11-23: whether relays are worth building** (plans/mmo-scale-2-relays.md,
+*Before building anything*). Relay servers would take a world's telling (the listeners' halves, the signing
+and sending, the way in) onto servers of their own, leaving the world's server its tick: the simulation,
+deciding who is told what, and writing the tape. What that server alone holds is the world bench with
+nothing handed out and nothing sent (`--hand-out=none --send=none`: each tick's tape written and let go of,
+the Outbox counting what it would have sent), the players' packets handed in (under relays the way in is
+the relays'). Against the whole server, the same jar, back to back (Linux in Docker's VM pinned to four
+CPUs, four UDP threads, a busy loop on a fifth, the kind cluster paused; `--find` from well below each edge;
+"in sight" is how many each player has in sight, counted from where they stand):
+
+| Map | Scenario | The whole server (in sight) | The world's server alone (in sight) | Alone ÷ whole | What fills alone |
+|---|---|---|---|---|---|
+| The Citadel's zone | `crowd` | 1,250 (930) | 16,500 (16,100) | 13× | the respawns clock, 0.73 of a core |
+| The Citadel's zone | `spread` | 1,000 (750) | 16,500 (16,130) | 16× | the respawns clock |
+| The Tundra's zone | `crowd` | 1,250 (940) | 16,500 (16,340) | 13× | the respawns clock |
+| The Tundra's zone | `spread` | 1,000 (760) | 16,000 (15,650) | 16× | the respawns clock |
+| The Citadel's zone | `brawl` (the whole zone, evenly) | 5,000 (350) | 14,000 (1,000) | 2.8× | the tick, 15.8ms (0.5 of a core) |
+| The Realm | `spread` | 5,750 (420) | 16,000 (1,570) | 2.8× | the respawns clock |
+| The Realm | `brawl` | 7,500 (99) | 13,000 (99) | 1.7× | the tick, 15ms (0.48 of a core) |
+
+- **In a zone, where everyone is in sight of nearly everyone, the world's server alone holds thirteen to
+  sixteen times what the whole server does.** A zone's crowd fills the whole server on its sending
+  (datagrams dropped, 0.5-4%, with the server at 0.5-1.2 cores and its tick at 0.03 of a core) while the
+  simulation has room for sixteen thousand; then its respawns clock fills: placing the dead looks at
+  everyone in the zone once a death, and in a crowd of sixteen thousand everyone fighting dies every few
+  seconds. By the plan's rule (several times what the whole server holds: go on), relays, on the server's
+  numbers. Spread evenly over a whole zone, or over the whole Realm, the simulation itself fills sooner:
+  under three times, `brawl` over the Realm under twice (the tick's own work, ~1.1µs a player a tick).
+- **But a crowd the server alone holds is one no player could be sent.** A relay spreads the sending over
+  machines; each player is still sent everyone in their sight. Measured with the halves handing out and the
+  Outbox sending nowhere (`--send=none --hand-out=beside`), what each player of a zone's crowd would be sent:
+
+  | Players in a zone's crowd | In sight of each | Each is sent | Datagrams a second each |
+  |---|---|---|---|
+  | 600 (a copy's seats) | 340-350 | 1.2 Mbit/s | 140 |
+  | 1,250 (the whole server's edge) | 950-1,000 | 2.7 Mbit/s | 300 |
+  | 2,000 | 1,710-1,750 | 4.5-4.6 Mbit/s | 490-510 |
+  | 3,000 | 2,630-2,740 | 7.1-7.2 Mbit/s | 770 |
+  | 5,000 | 4,650-4,770 | 11.8-12.2 Mbit/s | 1,270-1,300 |
+  | 16,500 (the server alone's edge) | 16,100 | ~42 Mbit/s (2.6 kbit/s a player in sight) | ~4,400 |
+
+  The figure judged by: **2 Mbit/s a player**, steady, which a zone's crowd reaches at about 950 players
+  (690 in sight each): fewer than one zone server already holds (1,250). So a zone's crowd is capped by what
+  its players can take before it is by its server, and relays would raise a ceiling nobody can reach.
+  Players spread evenly over a whole zone are sent less each (4-5 kbit/s a player in sight, 1.5 Mbit/s at
+  5,000), and reach 2 Mbit/s at about 7,300: half again what one server holds that way, short of the rule's
+  several times, and not how players gather (a copy's seats are set by its crowd: *A zone's seats*).
+  **Relays are not built** (plan 2's phases 2-4).
+- **How the answer moves with the figure**: at 5 Mbit/s a player a zone's crowd could be ~2,200 with relays
+  (1.7× what one server holds) and an evenly filled zone what its simulation holds (14,000, 2.8×); a crowd
+  twice the size at ~6 Mbit/s, three times at ~9, each player then shown two or three thousand others on
+  one screen, which no client has been measured drawing (*Not built yet*).
+- **What would change it**: telling each player less — a cap on how many are in sight, and less to send of
+  each (*Not built yet*). With each player's share bounded, a crowd past what one server sends would be one
+  its players could take, and relays (or simply more of these levers) would buy it: to be measured then.
+
+**Two cheap levers on the sockets' threads, 2026-11-23** (plan 2's *After phase 1*, built since relays
+weren't). A listeners' half looks only in the cells round each thing said that have any of its own
+listeners (*Told only what is near*), and a socket's thread counts what it sends in the metrics once a slab
+rather than a datagram at a time (common/observability/CLAUDE.md). Neither changes a byte anyone is sent (the
+split's transcript, 4 seeds × 600 ticks, the same digests before and after with 1, 3 and 4 sockets). At fixed
+stages, the build before and each lever back to back, two rounds, the players' packets handed in (each UDP
+thread's share of a core, the mean of four; the process's cores):
+
+| Stage | Before | Looking only in occupied cells | And counting by the slab |
+|---|---|---|---|
+| The Citadel's zone, `brawl` 4,500 | 0.510, 3.08 | 0.489, 2.94 | 0.465, 2.81 |
+| The Realm, `spread` 5,500 | 0.550, 3.41 | 0.514, 3.21 | 0.502, 3.13 |
+| The Realm, `brawl` 9,000 (past every edge) | 0.556, 3.95; 3.2% dropped | 0.516, 3.77; 0.5% | 0.503, 3.71; 0.7% |
+| The Citadel's zone, `crowd` 1,250 | 0.194, 1.13 | 0.194, 1.15 | 0.192, 1.12 |
+
+Where players are spread out a server spends 5-9% less, which is a step or two more held where its CPUs or
+UDP threads fill; a zone's crowd, where every cell is occupied, is as it was, and so are a copy's seats. (What
+each holds by `--find` wasn't measured: plan 2's status note.)
 
 **What a crossing costs, 2026-11-22** (plan 3's phase 3: *Crossing*). Real clients walking gate to
 gate through three zones, each on a zone server of its own (`e2e:load_driver --mmo --cross`;
@@ -899,9 +976,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   zone by how busy each server is rather than by its room for zones (each zone server's status line says
   it, zone by zone; the director doesn't read it yet); a copy kept ahead given up for a zone someone is
   walking into when no server has room for both (it holds its room until the copies it is ahead of empty);
-  and parties, by which a copy would be chosen before the fullest. The telling handed to servers of its
-  own beside one world (the tape a relay would be sent over a link, and the relays themselves) is plan 2's
-  phase 2, not built (`plans/mmo-findings.md`, *Past one server*, has the ways to go and what each costs).
+  and parties, by which a copy would be chosen before the fullest.
+- **Relays** (the telling handed to servers of its own beside a world: plan 2, `plans/mmo-scale-2-relays.md`):
+  measured and not built (*How many it holds*, *The world's server alone*). A zone's simulation alone holds
+  thirteen to sixteen times what its whole server does, but a crowd past what one server sends already
+  sends each player more than they can be counted on to take: relays would raise a ceiling no player can
+  reach. Worth measuring again once each player is told less (below).
 - **The central server is one process**, which every login, crossing and heartbeat of everyone in the
   world goes through and which keeps every player's session: its own cap (`ZoneDirector.WorldSeats`) is
   what the world takes at once however many zone servers there are (*How many it holds*, *The world with
@@ -910,7 +990,11 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   in at the hub afresh. One drained moves them with their zone. Nor does anything carried outlive a
   visit (below).
 - **A crowd past what one screen should be told**: nothing yet caps how many are in sight, so a
-  thousand in the hub is a thousand told of each other.
+  thousand in the hub is a thousand told of each other, each sent ~2.6 kbit/s for every one of them (2.7
+  Mbit/s at 1,250 in a zone's crowd). This, not any server, is what caps a crowd now (*The world's server
+  alone*): a cap on how many are in sight (the nearest few hundred, the rest less often or not at all), and
+  less to send of each (a shot's position in a dozen bytes, as a step's is; far players at half the rate),
+  are what would let one copy seat more, and only then would relays buy anything.
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`
   (1,000), and a step carries two bytes of each (65,535).
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in

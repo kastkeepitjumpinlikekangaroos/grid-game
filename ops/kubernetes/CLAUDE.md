@@ -315,7 +315,9 @@ base, so nothing is built into an image and nothing is left behind but `<out-dir
 bench `--csv`). `--pin` keeps it to those of the VM's CPUs (`--cpuset-cpus`: the baseline was run on
 4-7, as plan 1's runs were), `--cpus` holds it to a hard limit instead. Its `--where` and
 `--label` go in each row. A zone of the MMO's world is `-- --map=realm/<zone>.json` (its `crowd` and
-`brawl` round its own region: design/mmo.md, *How many it holds*, *A zone's seats*). `--fanout` runs the fanout bench instead (`fanout_bench_deploy.jar`, its
+`brawl` round its own region: design/mmo.md, *How many it holds*, *A zone's seats*); `-- --hand-out=none
+--send=none --inbound=direct` is the world's server alone, nothing handed out or sent, its tick and its
+other clocks all there is to fill (*The world's server alone*, there). `--fanout` runs the fanout bench instead (`fanout_bench_deploy.jar`, its
 arguments after `--`: `1000 18 320 --sockets=1,2,4`), which says what several UDP sockets on one port
 send in Linux (design/networking.md, *Several sockets, a thread each*). In the container the servers'
 sockets are on Linux's own transport (epoll), as in a pod; `--transport=nio` to either bench says

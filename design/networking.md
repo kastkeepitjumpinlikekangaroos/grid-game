@@ -199,7 +199,9 @@ loopback: several on one port, each on its own thread; a player's datagrams all 
 sent, every one from the server's address and port; the players shared out; one flush sending every
 socket its tick; a tick bigger than a hand-off going out whole and in order; what arrives on any
 socket handled; one socket full dropping only its own players'
-datagrams, counted; one socket as it was; one where a port can't be shared; how many a server takes.
+datagrams, counted; an Outbox with nowhere to send (the world bench's `--send=none`) writing nothing
+and counting what one that sends sent; one socket as it was; one where a port can't be shared; how
+many a server takes.
 `ClientNetworkTest` holds the client's door: a datagram taken whole or not at all, a lone packet not
 at all, a bad packet in a good datagram costing only itself. The end-to-end suites play every match
 through it (src/test/CLAUDE.md, *End to end*).

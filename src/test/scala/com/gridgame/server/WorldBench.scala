@@ -63,8 +63,16 @@ import scala.collection.mutable
  *                        the server takes there (epoll on Linux, NIO elsewhere)
  *  - `--hand-out=`       where the world's listeners' halves play each tick's tape (game/Nearby.HandOut):
  *                        `sockets` (a half a UDP socket, on its thread: the server's), `tick` (one, on
- *                        the tick's thread, as before the pass was cut in two), or `beside` (a half a
- *                        socket, each on a thread of its own, `hand-out-N`, judged like a UDP thread)
+ *                        the tick's thread, as before the pass was cut in two), `beside` (a half a
+ *                        socket, each on a thread of its own, `hand-out-N`, judged like a UDP thread), or
+ *                        `none` (no half plays anything: each tape is written and let go of, nothing
+ *                        handed out or sent by the pass)
+ *  - `--send=none`       the Outbox given nowhere to send (Outbox `sendsNowhere`): nothing signed or
+ *                        written to any socket or connection, every packet counted as what it would have
+ *                        been, and the stage's datagrams and bandwidth those it would have sent. With
+ *                        `--hand-out=none` and the players' packets handed in, a stage is the world's
+ *                        server alone, its telling elsewhere, as relays would have it
+ *                        (plans/mmo-scale-2-relays.md, *Before building anything*); `all` by default
  *  - `--backlog-stacks`  whenever a socket's backlog is past three quarters of where it drops, what
  *                        its thread is doing (its state and top frames, looked at every 10ms: each
  *                        look stops the thread a moment), tallied a stage
@@ -94,7 +102,7 @@ object WorldBench {
   /** Every flag it takes: anything else is refused, so a flag mistyped isn't a run wasted. */
   private val Known = Set("players", "spread", "seconds", "warm", "all", "still", "peace", "map", "seed",
     "find", "step", "max", "inbound", "csv", "where", "label", "udp-threads", "sign", "backlog-stacks", "sinks-spin", "transport",
-    "hand-out")
+    "hand-out", "send")
 
   // ── "Holds" (plans/mmo-scale-0-overview.md, *The yardstick*) ─────────────────
   /** Datagrams dropped, of those the server meant to send (and of the players' it was sent). */
@@ -150,7 +158,13 @@ object WorldBench {
     }
     val handOut = {
       val asked = flag("hand-out", Nearby.HandOut.wanted().name)
-      Nearby.HandOut.named(asked).getOrElse(fail(s"--hand-out=$asked: ${Nearby.HandOut.all.map(_.name).mkString(", ")}"))
+      Nearby.HandOut.named(asked, Nearby.HandOut.forBench)
+        .getOrElse(fail(s"--hand-out=$asked: ${Nearby.HandOut.forBench.map(_.name).mkString(", ")}"))
+    }
+    val sendNowhere = flag("send", "all") match {
+      case "all" => false
+      case "none" => true
+      case other => fail(s"--send=$other: all or none")
     }
     val csv = flags.get("csv").filter(_.nonEmpty).map(new Csv(_))
     val where = flag("where", defaultWhere)
@@ -169,7 +183,7 @@ object WorldBench {
     val rateLimiter = new RateLimiter()
     val replay = new ReplayGuard()
     val sessions = new Sessions(rateLimiter, replay)
-    val out = new Outbox(sessions, signOnSocketThreads = sign == "socket")
+    val out = new Outbox(sessions, signOnSocketThreads = sign == "socket", sendsNowhere = sendNowhere)
 
     // A TCP connection a player: a channel in this process whose far end throws away what it reads
     val tcpBytes = new AtomicLong()
@@ -457,11 +471,14 @@ object WorldBench {
     println(s"world_bench: ${world.name} (${world.width}x${world.height}), ${if (everyone) "everyone told everything" else "told by range"}, " +
       s"${spread.scenario} (--spread=${spread.arg}), ${(still * 100).toInt}% standing still${if (peace) ", nobody firing" else ""}, " +
       s"the players' packets ${if (udpIn) "by datagram through the server's UdpHandler" else "handed to the match directly"}; " +
-      s"UDP: ${ServerNetwork.describe(udp)}, datagrams signed on ${if (sign == "socket") "each socket's thread" else "the tick's"}; " +
+      s"UDP: ${ServerNetwork.describe(udp)}, " +
+      (if (sendNowhere) "sent nowhere (--send=none: nothing signed or written, what would have been sent counted); "
+       else s"datagrams signed on ${if (sign == "socket") "each socket's thread" else "the tick's"}; ") +
       (if (everyone) "" else s"handed out ${handOut match {
         case Nearby.HandOut.Sockets => "on the sockets' threads, a listeners' half each"
         case Nearby.HandOut.Tick => "on the tick's thread"
         case Nearby.HandOut.Beside => "on threads of their own beside the sockets', a half each"
+        case Nearby.HandOut.Nowhere => "nowhere: each tick's tape written and let go of"
       }} (--hand-out=${handOut.name}); ") +
       s"$where; build ${BuildInfo.describe}")
     println(s"  this machine's timers with nothing to do: ${idle.describe}")
@@ -491,6 +508,27 @@ object WorldBench {
       else if (name.startsWith("match-1-")) s"the ${name.stripPrefix("match-1-")} clock"
       else name
 
+    /** How many others each player has in sight, counted from where they stand (Sight's cells; a sample
+      * of 400 of them, everyone against everyone): what a packet about them goes to, counted without the
+      * listeners' halves (with --hand-out=none nothing is handed out, and "heard by" counts nothing).
+      * After a stage's window, when nobody arrives or leaves. */
+    def inSightCounted(seed: Int): Double = {
+      val cells = walkers.toArray.map { w => val at = w.p.getPosition; Sight.cellOf(at.getX, at.getY) }
+      if (cells.isEmpty) return 0.0
+      val pick = new scala.util.Random(seed)
+      val sample = Math.min(cells.length, 400)
+      var total = 0L
+      var k = 0
+      while (k < sample) {
+        val i = if (sample == cells.length) k else pick.nextInt(cells.length)
+        val me = cells(i)
+        var j = 0
+        while (j < cells.length) { if (j != i && Sight.sees(me, cells(j))) total += 1; j += 1 }
+        k += 1
+      }
+      total.toDouble / sample
+    }
+
     def runStage(n: Int): Stage = {
       populate(n)
       Thread.sleep(warm * 1000L)
@@ -504,6 +542,7 @@ object WorldBench {
       val byType0 = if (near != null) Array.tabulate(32)(near.tcpByType.get) else new Array[Long](32)
       val dropped0 = out.datagramsDropped
       val (d0, b0, tb0) = (sockets.datagrams.sum, sockets.bytes.sum, tcpBytes.get())
+      val (nd0, nb0, nf0) = (out.datagramsSentNowhere, out.bytesSentNowhere, out.framesSentNowhere)
       val (u0, r0, h0, in0, un0) = (updates.sum, refused.sum, heard.sum, sentIn.get(), unsentIn.get())
       val k0 = KernelUdp.receiveDrops()
       val (sb0, sq0) = (KernelUdp.sendRefusals(), KernelUdp.squeezed())
@@ -521,6 +560,8 @@ object WorldBench {
       val k1 = KernelUdp.receiveDrops()
       val (sb1, sq1) = (KernelUdp.sendRefusals(), KernelUdp.squeezed())
       val waited = backlog.take()
+      val (nd1, nb1, nf1) = (out.datagramsSentNowhere, out.bytesSentNowhere, out.framesSentNowhere)
+      val inSight = inSightCounted(n)
 
       // Each thread's share of a core over the window, and the most of any in each group
       val threads = cpu1.toSeq.map { case (id, (name, cpu)) =>
@@ -534,10 +575,13 @@ object WorldBench {
       val said = if (near != null) (near.saidCount - said0) / secs else 0.0
       val told = if (near != null) (near.toldCount - told0) / secs else 0.0
       val heardBy = if (said > 0) told / said else 0.0
-      val dgrams = (sockets.datagrams.sum - d0) / secs
+      // What went out (with --send=none, what would have: no player's socket heard any of it)
+      val dgrams = if (sendNowhere) (nd1 - nd0) / secs else (sockets.datagrams.sum - d0) / secs
       val droppedS = (out.datagramsDropped - dropped0) / secs
       // On the wire: each datagram with its UDP and IP headers, and TCP's frames as they are
-      val mbit = ((sockets.bytes.sum - b0) + 28.0 * (sockets.datagrams.sum - d0) + (tcpBytes.get() - tb0)) * 8 / secs / 1e6
+      val mbit =
+        if (sendNowhere) ((nb1 - nb0) + 28.0 * (nd1 - nd0) + Constants.PACKET_SIZE.toDouble * (nf1 - nf0)) * 8 / secs / 1e6
+        else ((sockets.bytes.sum - b0) + 28.0 * (sockets.datagrams.sum - d0) + (tcpBytes.get() - tb0)) * 8 / secs / 1e6
       val inS = if (udpIn) (sentIn.get() - in0) / secs else (heard.sum - h0) / secs
       // The players' datagrams the server's socket never handed on: lost in its receive buffer (a
       // UDP thread too busy to read them), or refused by UdpHandler's checks
@@ -582,6 +626,8 @@ object WorldBench {
         if (byType.nonEmpty) println("         by TCP: " + byType.map { case (i, r) => f"${PacketType.fromId(i.toByte)}=$r%.0f" }.mkString(" "))
       }
       println(s"         ticks: ${window.describe}; the bench's idle timer beside them: ${timers.describe}")
+      println(f"         in sight of each, counted from where they stand: $inSight%.0f" +
+        (if (sendNowhere) f"; sent nowhere (--send=none), what would have gone: $dgrams%.0f datagrams a second, $mbit%.1f Mbit/s, ${mbit * 1000 / n}%.0f kbit/s each" else ""))
       val udpCores = threads.filter(t => groupOf(t._1) == "udp").sortBy(t => t._1.stripPrefix("udp-loop-").toIntOption.getOrElse(0)).map(_._2)
       if (udpLoops > 1) println("         UDP threads: " + udpCores.zipWithIndex.map { case (c, i) => f"${i + 1} $c%.2f" }.mkString(", "))
       val handOutCores = threads.filter(t => groupOf(t._1) == "handout").sortBy(t => t._1.stripPrefix("hand-out-").toIntOption.getOrElse(0)).map(_._2)
@@ -609,8 +655,9 @@ object WorldBench {
         if (kernelS < 0) "" else f"$kernelS%.0f", seconds, warm, notes.mkString("; "),
         udpCores.map(c => f"$c%.3f").mkString("/"), sign, f"${waited.mostMb}%.1f", f"${waited.unwritableShare * 100}%.1f",
         if (epoll) "epoll" else "nio", if (everyone) "" else handOut.name, f"${most("handout")}%.3f", skimmed,
-        f"$tapeS%.0f", f"$everyMb%.1f", f"$oneMb%.1f")))
-      Stage(n, heardBy, why.isEmpty, why.toSeq, server, mbit)
+        f"$tapeS%.0f", f"$everyMb%.1f", f"$oneMb%.1f", if (sendNowhere) "none" else "all", f"$inSight%.1f")))
+      // (Handed out nowhere, nothing is heard: the count from where they stand says how many in sight)
+      Stage(n, if (heardBy > 0) heardBy else inSight, why.isEmpty, why.toSeq, server, mbit)
     }
 
     if (!find) stages.foreach(runStage)
@@ -975,7 +1022,8 @@ object WorldBench {
       "sink_core_max", "said_per_s", "dgrams_per_s", "mbit_s", "kbit_s_each", "updates_per_s", "refused_per_s",
       "in_per_s", "in_lost_pct", "dropped_pct", "process_cores", "gc_pct", "heap_mb", "tcp_per_s",
       "kernel_drops_per_s", "seconds", "warm", "bench_notes", "udp_cores", "sign", "backlog_max_mb", "unwritable_pct", "transport",
-      "hand_out", "handout_core_max", "ticks_skimmed", "tape_entries_per_s", "tape_mbit_to_every", "tape_mbit_to_share")
+      "hand_out", "handout_core_max", "ticks_skimmed", "tape_entries_per_s", "tape_mbit_to_every", "tape_mbit_to_share",
+      "send", "in_sight_counted")
 
     def row(fields: Seq[Any]): Unit = {
       val file = new java.io.File(path)

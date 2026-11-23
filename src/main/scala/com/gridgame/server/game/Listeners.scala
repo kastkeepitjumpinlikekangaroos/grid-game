@@ -37,6 +37,13 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
 
   private val ears = new java.util.HashMap[UUID, Ear]()
   private val listening = new Array[Row](cells.count)
+  /** Which cells of the table have any of its listeners in them, a bit a cell, `words` longs a row of
+    * the table (a row: every cell along, at one down). Each thing said is handed to the marked cells
+    * round it, and the empty ones among the 169 aren't looked in: in a fight spread evenly each half
+    * has a quarter of the listeners, and most cells round anything have none of its own (half of each
+    * UDP thread's work in `brawl` at 9,000, looking: plans/mmo-scale-2-relays.md, *After phase 1*). */
+  private val words = (cells.across + 63) >>> 6
+  private val occupied = new Array[Long]((cells.downMax + 1) * words)
   /** Its listeners whose cell changed this tick, and who has been written to. */
   private val turned = new java.util.ArrayList[Ear]()
   private val written = new java.util.ArrayList[Ear]()
@@ -145,29 +152,32 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
     val anyone = notTo == null && notTo2 == null
     val a0 = Sight.alongOf(cell)
     val d0 = Sight.downOf(cell)
-    // Down the cells, then along: a row of the table is cells along, side by side
-    var d = d0 - Sight.Reach
-    while (d <= d0 + Sight.Reach) {
-      var a = a0 - Sight.Reach
-      while (a <= a0 + Sight.Reach) {
-        val at = cells.at(a, d)
-        if (at >= 0) {
-          val row = listening(at)
-          if (row != null) {
-            val in = row.ears
-            var k = row.size - 1
-            while (k >= 0) {
-              val ear = in(k)
-              if (except == null || !except.equals(ear.id)) {
-                if (tcp) writeTcp(ear, data)
-                // (Whoever it concerns has it by TCP)
-                else if (anyone || !(ear.id.equals(notTo) || ear.id.equals(notTo2))) keep(ear, data)
-              }
-              k -= 1
+    // The cells in sight of it on the world: its columns (a cell along, from the table's first) and rows
+    val c0 = Math.max(0, a0 - Sight.Reach - cells.alongMin)
+    val c1 = Math.min(cells.across - 1, a0 + Sight.Reach - cells.alongMin)
+    var d = Math.max(0, d0 - Sight.Reach)
+    val dLast = Math.min(cells.downMax, d0 + Sight.Reach)
+    // Down the rows, then along each, the marked cells alone: a row of the table is cells along, side by side
+    while (d <= dLast && c0 <= c1) {
+      var w = c0 >>> 6
+      while (w <= (c1 >>> 6)) {
+        var bits = marked(d, w, c0, c1)
+        while (bits != 0L) {
+          val row = listening(d * cells.across + (w << 6) + java.lang.Long.numberOfTrailingZeros(bits))
+          bits &= bits - 1
+          val in = row.ears
+          var k = row.size - 1
+          while (k >= 0) {
+            val ear = in(k)
+            if (except == null || !except.equals(ear.id)) {
+              if (tcp) writeTcp(ear, data)
+              // (Whoever it concerns has it by TCP)
+              else if (anyone || !(ear.id.equals(notTo) || ear.id.equals(notTo2))) keep(ear, data)
             }
+            k -= 1
           }
         }
-        a += 1
+        w += 1
       }
       d += 1
     }
@@ -192,10 +202,10 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
       ear = new Ear(id, player)
       ears.put(id, ear)
     }
-    if (ear.at >= 0) rowOf(ear.cell).remove(ear)
+    if (ear.at >= 0) leaveRow(ear)
     ear.from = t.other(i)
     ear.cell = t.cell(i)
-    rowOf(ear.cell).add(ear)
+    joinRow(ear)
     ear.turnedIn = round
     turned.add(ear)
     lastId = id
@@ -208,7 +218,7 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
   }
 
   private def unseat(ear: Ear): Unit = {
-    if (ear.at >= 0) rowOf(ear.cell).remove(ear)
+    if (ear.at >= 0) leaveRow(ear)
     ear.cell = Sight.Nowhere
     if (lastEar eq ear) { lastId = null; lastEar = null }
   }
@@ -249,28 +259,40 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
     }
   }
 
-  /** Each of its listeners in a cell that reaches `cell` and not `butNot`. */
+  /** Each of its listeners in a cell that reaches `cell` and not `butNot` (the marked cells alone, as
+    * in toCell). */
   private def forEachSeeing(cell: Int, butNot: Int)(fn: Ear => Unit): Unit = {
     val a0 = Sight.alongOf(cell)
     val d0 = Sight.downOf(cell)
-    var d = d0 - Sight.Reach
-    while (d <= d0 + Sight.Reach) {
-      var a = a0 - Sight.Reach
-      while (a <= a0 + Sight.Reach) {
-        if (!Sight.sees(butNot, Sight.cell(a, d))) {
-          val at = cells.at(a, d)
-          if (at >= 0) {
-            val row = listening(at)
-            if (row != null) {
-              var k = 0
-              while (k < row.size) { fn(row.ears(k)); k += 1 }
-            }
+    val c0 = Math.max(0, a0 - Sight.Reach - cells.alongMin)
+    val c1 = Math.min(cells.across - 1, a0 + Sight.Reach - cells.alongMin)
+    var d = Math.max(0, d0 - Sight.Reach)
+    val dLast = Math.min(cells.downMax, d0 + Sight.Reach)
+    while (d <= dLast && c0 <= c1) {
+      var w = c0 >>> 6
+      while (w <= (c1 >>> 6)) {
+        var bits = marked(d, w, c0, c1)
+        while (bits != 0L) {
+          val c = (w << 6) + java.lang.Long.numberOfTrailingZeros(bits)
+          bits &= bits - 1
+          if (!Sight.sees(butNot, Sight.cell(c + cells.alongMin, d))) {
+            val row = listening(d * cells.across + c)
+            var k = 0
+            while (k < row.size) { fn(row.ears(k)); k += 1 }
           }
         }
-        a += 1
+        w += 1
       }
       d += 1
     }
+  }
+
+  /** Row `d`'s marked cells in its word `w`, of the columns `c0` to `c1`: a bit a cell. */
+  private def marked(d: Int, w: Int, c0: Int, c1: Int): Long = {
+    var bits = occupied(d * words + w)
+    if (w == (c0 >>> 6)) bits &= -1L << (c0 & 63)
+    if (w == (c1 >>> 6)) bits &= -1L >>> (63 - (c1 & 63))
+    bits
   }
 
   // ── Sending ──────────────────────────────────────────────────────────────
@@ -340,14 +362,33 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
     if (sentAny) { if (halves == outbox.udpSockets) outbox.flushUdp(index) else outbox.flushUdp() }
   }
 
-  private def rowOf(cell: Int): Row = {
-    val i = cells.indexOf(Sight.alongOf(cell), Sight.downOf(cell))
+  /** Into the row of its cell; the cell marked once anyone is in it. */
+  private def joinRow(ear: Ear): Unit = {
+    val i = cells.indexOf(Sight.alongOf(ear.cell), Sight.downOf(ear.cell))
     var row = listening(i)
     if (row == null) {
       row = new Row
       listening(i) = row
     }
-    row
+    row.add(ear)
+    if (row.size == 1) mark(i, on = true)
+  }
+
+  /** Out of the row of its cell; the cell no longer marked once nobody is in it. */
+  private def leaveRow(ear: Ear): Unit = {
+    val i = cells.indexOf(Sight.alongOf(ear.cell), Sight.downOf(ear.cell))
+    val row = listening(i)
+    if (row != null) {
+      row.remove(ear)
+      if (row.size == 0) mark(i, on = false)
+    }
+  }
+
+  private def mark(i: Int, on: Boolean): Unit = {
+    val d = i / cells.across
+    val c = i - d * cells.across
+    val w = d * words + (c >>> 6)
+    if (on) occupied(w) |= 1L << (c & 63) else occupied(w) &= ~(1L << (c & 63))
   }
 
   // ── For the tests ────────────────────────────────────────────────────────

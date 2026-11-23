@@ -256,6 +256,55 @@ class UdpSocketsTest {
     assertEquals("the full socket's players' datagrams counted as dropped", before + 2 * onFull.size, outbox.datagramsDropped)
   }
 
+  @Test def anOutboxWithNowhereToSendWritesNothingAndCountsWhatItWouldHaveSent(): Unit = {
+    // The world bench's --send=none (plans/mmo-scale-2-relays.md, *Before building anything*): the
+    // same ticks through one that sends nowhere and one that sends, on the same sockets
+    val channels = bind(2)
+    val nowhere = new Outbox(sessions, sendsNowhere = true)
+    nowhere.attachUdpChannels(channels)
+    val real = new Outbox(sessions)
+    real.attachUdpChannels(channels)
+    val players = (0 until 6).map(i => player(new UUID(4L, i.toLong)))
+    // Whole packets and a world's eleven-byte steps, a datagram's worth and more for some
+    val ticks = players.zipWithIndex.map { case ((p, _, _), i) =>
+      val whole = updates(p, 3 + 7 * i)
+      val steps = Array.fill(5 * i)(PlayerStepPacket.short(nextSeq(), 1 + i, 10, 10))
+      p -> (whole ++ steps)
+    }
+    for ((p, b) <- ticks) nowhere.sendBatch(p, b, b.length, b.map(_.length).sum)
+    nowhere.flushUdp()
+    channels.foreach(_.eventLoop().submit(new Runnable { def run(): Unit = () }).sync())
+    assertTrue("nothing written to any socket", written.isEmpty)
+    assertEquals("nothing dropped", 0L, nowhere.datagramsDropped)
+    // What the one that sends sends, as its players' sockets hear it
+    for ((p, b) <- ticks) real.sendBatch(p, b, b.length, b.map(_.length).sum)
+    real.flushUdp()
+    var datagrams = 0L
+    var bytes = 0L
+    val buf = new Array[Byte](2048)
+    for ((_, client, _) <- players) {
+      try while (true) {
+        val d = new java.net.DatagramPacket(buf, buf.length)
+        client.setSoTimeout(500)
+        client.receive(d)
+        datagrams += 1
+        bytes += d.getLength
+      } catch { case _: SocketTimeoutException => }
+    }
+    assertTrue(s"some players more than one datagram ($datagrams for ${players.size})", datagrams > players.size)
+    assertEquals("as many datagrams counted as were sent", datagrams, nowhere.datagramsSentNowhere)
+    assertEquals("and their bytes", bytes, nowhere.bytesSentNowhere)
+    // By TCP, a frame counted and nothing written
+    val (p, _, _) = players.head
+    val tcp = new io.netty.channel.embedded.EmbeddedChannel()
+    p.setTcpChannel(tcp)
+    nowhere.sendRaw(updates(p, 1).head, isTcp = true, p)
+    nowhere.sendRawBuffered(updates(p, 1).head, isTcp = true, p)
+    nowhere.flush(p)
+    assertNull("nothing written by TCP", tcp.readOutbound[AnyRef]())
+    assertEquals(2L, nowhere.framesSentNowhere)
+  }
+
   @Test def oneSocketIsAsItWas(): Unit = {
     val channels = bind(1)
     assertEquals(1, channels.size)
