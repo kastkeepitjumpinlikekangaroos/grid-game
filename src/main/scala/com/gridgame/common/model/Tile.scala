@@ -17,8 +17,10 @@ sealed trait Tile {
     * (see [[Tile.groundUnder]]). Meaningless for the other forms. */
   def ground: Tile = Tile.Grass
 
-  /** Whether its four atlas frames are an animation, cycled cell by cell (a pool's ripples, a moving
-    * block's), rather than four variants of it picked by position ([[variantAt]]). */
+  /** Whether its four atlas frames are an animation, cycled cell by cell (a pool's ripples, the
+    * energy field's shimmer), rather than four variants of it picked by position ([[variantAt]]): a
+    * block that stands still has one frame four times, or, as a town's houses have, four faces (a
+    * window, a door, a plain wall) so a street of them isn't one house stamped along it. */
   def animates: Boolean = form eq TileForm.Pool
 
   /** Which of its four variants cell (x, y) shows, by where it is, so a field of it isn't one tile
@@ -170,6 +172,7 @@ object Tile {
     val id = 15
     val name = "energy_field"
     val walkable = false
+    override def animates: Boolean = true
     val color = 0xFFB274F0 // Violet force field
   }
 
@@ -532,6 +535,174 @@ object Tile {
     val color = 0xFFEFE8D6 // Bleached bone
   }
 
+  // A town's tiles (the MMO's Citadel and Acropolis, and what is built out in its wilds:
+  // scripts/generate_realm.py; design/mmo.md, *The world*). A building is a mass of blocks: a ring
+  // of its walls (House, Hall, Thatch, Marble: their faces a window, a door, a plain wall by where a
+  // cell is, their tops the eaves) round a core of its roof a storey higher (Roof, SlateRoof), so a
+  // roof steps up from its eaves to its ridge. Everything else is something standing in a street.
+
+  /** A town house's wall: plaster between dark timbers, a window or a door in each face; its top is
+    * the eaves of its red tiled roof, which is what it is from above. */
+  case object House extends Tile {
+    val id = 58
+    val name = "house"
+    val walkable = false
+    val color = 0xFFB84A34 // Its eaves: clay tiles, a shade deeper than the roof's
+  }
+
+  /** A roof of red clay tiles, a storey over the walls round it. */
+  case object Roof extends Tile {
+    val id = 59
+    val name = "roof"
+    val walkable = false
+    val color = 0xFFC8553C // Clay tiles
+  }
+
+  /** A hall's wall of pale dressed stone (a guildhall, a chapel, a barracks), a lancet window, a
+    * door or a buttress in each face; its top is the eaves of its slate roof, which is what it is
+    * from above. */
+  case object Hall extends Tile {
+    val id = 60
+    val name = "hall"
+    val walkable = false
+    val color = 0xFF4E6C9C // Its eaves: slate, a shade deeper than the roof's
+  }
+
+  /** A roof of blue slate, a storey over the walls round it. */
+  case object SlateRoof extends Tile {
+    val id = 61
+    val name = "slate_roof"
+    val walkable = false
+    val color = 0xFF5878A8 // Slate
+  }
+
+  /** A cottage, a barn or a hut: boards under a roof of thatch. */
+  case object Thatch extends Tile {
+    val id = 62
+    val name = "thatch"
+    val walkable = false
+    val color = 0xFFD8B45C // Straw
+  }
+
+  /** A castle's wall and its towers: big blocks of blue-grey stone, an arrow slit or a pennant in a
+    * face, battlements along the top of each face and a flagged walk on it. Not a gatehouse's pale
+    * stone ([[Gatehouse]]): that is a zone's door. */
+  case object Castle extends Tile {
+    val id = 63
+    val name = "castle"
+    val walkable = false
+    val color = 0xFF8C94AC // Castle stone
+  }
+
+  /** A temple's wall of white marble, half columns along its faces. */
+  case object Marble extends Tile {
+    val id = 64
+    val name = "marble"
+    val walkable = false
+    val color = 0xFFF0ECE4 // Marble
+  }
+
+  /** A market stall under a striped awning. */
+  case object Stall extends Tile {
+    val id = 65
+    val name = "stall"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFFD86A5A // Awning red
+    // Stalls stand in rows
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** What is stacked in a yard or on a quay: barrels, crates, sacks, a handcart. */
+  case object Crates extends Tile {
+    val id = 66
+    val name = "crates"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFFB0824C // Crate wood
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A statue on its plinth. */
+  case object Statue extends Tile {
+    val id = 67
+    val name = "statue"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFC8CCD4 // Carved stone
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A banner on a pole, along an avenue, by a gate, over a camp. */
+  case object Banner extends Tile {
+    val id = 68
+    val name = "banner"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFFC43446 // Banner red
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A street lamp, which sheds light as a graveyard's lantern does. */
+  case object Lamp extends Tile {
+    val id = 69
+    val name = "lamp"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFFFFD27A // Lamplight
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A farm's haystack, its bales and sheaves, a scarecrow. */
+  case object Haystack extends Tile {
+    val id = 70
+    val name = "haystack"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFFE2C25E // Hay
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A camp's tent. */
+  case object Tent extends Tile {
+    val id = 71
+    val name = "tent"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFFE4D8BC // Canvas
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A marble column standing whole (a broken one is [[Ruins]]). */
+  case object Column extends Tile {
+    val id = 72
+    val name = "column"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFECE8E0 // Marble
+    // Colonnades stand at even steps
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A well, or a small fountain. */
+  case object Well extends Tile {
+    val id = 73
+    val name = "well"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFF8FA6B8 // Wet stone
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -539,7 +710,9 @@ object Tile {
     Obsidian, Cliff, Ash, Thorns, Basalt, Gravel,
     Bush, Rock, Mushroom, Palm, Pine, Snowman, Planks, IceBlock,
     Cinder, CharredTree, MagmaRock, DeadGrass, Tombstone, DeadTree, Crypt, Lantern,
-    Dune, Cactus, Obelisk, Mesa, Bones, Cypress, GateFloor, Gatehouse
+    Dune, Cactus, Obelisk, Mesa, Bones, Cypress, GateFloor, Gatehouse,
+    House, Roof, Hall, SlateRoof, Thatch, Castle, Marble,
+    Stall, Crates, Statue, Banner, Lamp, Haystack, Tent, Column, Well
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

@@ -122,6 +122,16 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   // vignette, the lights' gain and the ambient light, in that order (setGrade, easeGrade)
   private val gradeTarget = new Array[Float](5)
   private var gradeEasing = false
+  // In a zone of the MMO's world the light turns toward the next zone's as its ground does, from
+  // Gate.BlendCells off the border between them (blendTowardTheNextZone): each gate's zone's grade,
+  // worked out when the world or the grade changes, and whether the last frame's was blended
+  private var _gateGrades: Array[Array[Float]] = Array.empty
+  private var _gateGradesFor: WorldData = _
+  private var _gateGradesUnder: String = _
+  private val ownGrade = new Array[Float](5)
+  private var _blended = false
+  // A new world's grade is set at once, its share of the next zone's with it
+  private var _gradeSetAtOnce = false
 
   private def ensureInitialized(width: Int, height: Int): Unit = {
     if (initialized) return
@@ -275,6 +285,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       _gradedWorld = world
       setGrade(bg, ease)
     }
+    if (world.gateCount > 0) blendTowardTheNextZone(world, bg, visualPosX, visualPosY)
     if (gradeEasing) easeGrade(deltaSec.toFloat)
 
     // Update damage numbers
@@ -604,14 +615,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // lava, the lanterns, shots and players light them.
     val space = bgType == 2 || bgType == 7 || bgType == 8
     postProcessor.toneMap = if (bright || space) 0f else 1f
-    gradeTarget(0) = if (bright) 0.97f else if (space) 0.9f else 0.80f      // bloom's threshold
-    gradeTarget(1) = if (bright) 0.16f else if (space) 0.2f else 0.22f      // bloom's strength
-    // and a lighter vignette, which greys a snowfield's edges
-    gradeTarget(2) = if (bright) 0.12f else if (space) 0.16f else 0.25f
-    // In daylight a warm pool of light round every player reads as a spotlight on the grass;
-    // explosions still flash
-    gradeTarget(3) = if (bright) 0.35f else if (space) 0.6f else 1f
-    gradeTarget(4) = LightSystem.ambientFor(bg)
+    gradeOf(bg, gradeTarget)
     // and a shot carries no light at all: on sand or snow its pool only brightened the ground
     // round it toward white, washing out the pale ones (render_audit measured it)
     projectileLights = !bright
@@ -622,8 +626,70 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       postProcessor.vignetteStrength = gradeTarget(2)
       lightSystem.gain = gradeTarget(3)
       gradeEasing = false
+      _gradeSetAtOnce = true
       weatherParticles.clear()
     }
+  }
+
+  /** A background's grade in numbers, into `out`: bloom's threshold and strength, the vignette, the
+    * lights' gain and the ambient light (what setGrade eases toward, and what two zones' grades are
+    * mixed by). */
+  private def gradeOf(bg: String, out: Array[Float]): Unit = {
+    // as setGrade sorts them: the dark ones by name, anything else as the sky's
+    val space = bg == "space" || bg == "volcano" || bg == "night"
+    val bright = !space && bg != "cityscape" && bg != "ocean"
+    out(0) = if (bright) 0.97f else if (space) 0.9f else 0.80f      // bloom's threshold
+    out(1) = if (bright) 0.16f else if (space) 0.2f else 0.22f      // bloom's strength
+    // and a lighter vignette, which greys a snowfield's edges
+    out(2) = if (bright) 0.12f else if (space) 0.16f else 0.25f
+    // In daylight a warm pool of light round every player reads as a spotlight on the grass;
+    // explosions still flash
+    out(3) = if (bright) 0.35f else if (space) 0.6f else 1f
+    out(4) = LightSystem.ambientFor(bg)
+  }
+
+  /** In a zone of the MMO's world, the grade where we stand: the zone's own, turned toward the zone's
+    * across each border by the share of the ground there that is already that zone's
+    * (WorldData.skyShare: none Gate.BlendCells from the border, a half on it, where the zone across
+    * takes over at a half of its own). So dusk falls on the road from the Citadel to the Necropolis
+    * before its gate, and the gate is no switch between two lights. The numbers only: the weather
+    * that falls and the sky past the border stay the zone's own. Eased as a region's is, since the
+    * share moves with every step; set at once with a new world's grade. Allocates nothing. */
+  private def blendTowardTheNextZone(world: WorldData, bg: String, x: Double, y: Double): Unit = {
+    if ((world ne _gateGradesFor) || (bg ne _gateGradesUnder)) {
+      _gateGradesFor = world
+      _gateGradesUnder = bg
+      _gateGrades = Array.tabulate(world.gateCount) { i =>
+        val g = new Array[Float](5)
+        val sky = world.skyOf(i)
+        gradeOf(if (sky == null) bg else sky, g)
+        g
+      }
+    }
+    gradeOf(bg, ownGrade)
+    var blended = false
+    var k = 0
+    while (k < 5) { gradeTarget(k) = ownGrade(k); k += 1 }
+    var i = 0
+    while (i < _gateGrades.length) {
+      val share = world.skyShare(i, x, y)
+      if (share > 0f) {
+        val theirs = _gateGrades(i)
+        k = 0
+        while (k < 5) { gradeTarget(k) += (theirs(k) - ownGrade(k)) * share; k += 1 }
+        blended = true
+      }
+      i += 1
+    }
+    if (_gradeSetAtOnce) {
+      postProcessor.bloomThreshold = gradeTarget(0)
+      postProcessor.bloomStrength = gradeTarget(1)
+      postProcessor.vignetteStrength = gradeTarget(2)
+      lightSystem.gain = gradeTarget(3)
+      lightSystem.ambientLevel = gradeTarget(4)
+    } else if (blended || _blended) gradeEasing = true
+    _gradeSetAtOnce = false
+    _blended = blended
   }
 
   /** A step of the grade toward the one set (setGrade), two thirds of the way every half second, and

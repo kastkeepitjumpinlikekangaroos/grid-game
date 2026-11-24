@@ -313,7 +313,7 @@ class MmoWorldTest {
     realm.instance.persistent = true
     val gi = realm.instance
     val w = gi.world
-    val p = realm.join(CharacterId.Wizard, 480, 480)
+    val p = realm.join(CharacterId.Wizard, w.hub.x, w.hub.y)
     def region(name: String): Region = w.regions.find(_.name == name).get
     def dieAt(x: Int, y: Int): Position = {
       p.setPosition(new Position(x, y))

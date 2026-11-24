@@ -72,6 +72,7 @@ object WorldSaver {
         arrive.addProperty("x", g.arriveX)
         arrive.addProperty("y", g.arriveY)
         o.add("arrive", arrive)
+        if (g.sky != null) o.addProperty("sky", g.sky)
         gates.add(o)
       }
       root.add("gates", gates)

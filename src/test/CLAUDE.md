@@ -26,11 +26,15 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `gate_problems` and `pair_problems`, every pad open ground against the map's edge, an arrival on open
   ground clear of the pads, nothing walked or shot out of the map but through a pad, every gate's pair
   leading back to it; each rule also broken by hand on a copy of the Citadel's zone, a hole through its
-  border, water in it, a corner of it, a pad moved, a gate leading nowhere). `ProjectileDefRegistryTest`
+  border, water in it, a corner of it, a pad moved, a gate leading nowhere; and a zone's wilds turning
+  into the next zone's toward its border: each gate naming the sky across, and the ground that is the
+  next zone's alone a good part of the ground by the border, less of it further in, none past where
+  the two meet). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
   at a time (fill, rect, border, circle, line, points, grid, and their order), a world's regions
-  and which one a point is in, a zone's gates and which pad a cell is on, and every map in `worlds/`
+  and which one a point is in, a zone's gates and which pad a cell is on, the sky each gate names and
+  the share of a point that is the zone's across it, and every map in `worlds/`
   (the MMO's world and zones among them) cell for cell. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of

@@ -146,7 +146,9 @@ could move these numbers should be checked with them rather than guessed at:
 # holds up over every frame, --menu the menu Esc brings up, and --zoom=100..200 is the camera's zoom
 # (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
 # --map=the_realm.json --at=x,y, the region stood in named and announced, and graded as its own
-# (design/mmo.md).
+# (design/mmo.md). --spread=screen puts the --players= anywhere on the screen, not within ten cells
+# of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
+# --at=245,252 --mmo; --at must be open ground, or the client stands us on a random spawn point).
 bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 
 # The JavaFX menus: the character select screen (the panel on a page as the lobby screens frame

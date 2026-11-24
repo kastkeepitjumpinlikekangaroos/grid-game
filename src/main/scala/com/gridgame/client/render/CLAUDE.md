@@ -94,10 +94,12 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   walkable neighbour, else its own). So one palm serves a beach and a meadow, and a tree deep in
   a forest still has grass under it. Only blocks cast the edge shadows; a prop carries its own
   round shadow. Water used to be a raised 14px block, which read as an aquarium, not a pond.
-  Frames mean different things per form: ground and props have four variants picked by
+  Frames mean different things per form: ground, props and blocks have four variants picked by
   position (`Tile.variantAt`: the space maps' deck picks a quarter of a plate two cells across by
-  where a cell is), pools and blocks four animation frames, unless the tile doesn't animate
-  (`Tile.animates`: open space shows four skies by position, or its stars would stand in a lattice).
+  where a cell is; most blocks have one frame four times, and a town's walls four faces, a window, a
+  door, a plain wall, so a street isn't one house stamped along it), a tile that animates four
+  frames of it (`Tile.animates`: pools, but open space, which shows four skies by position, or its
+  stars would stand in a lattice; and the one block that moves, the energy field).
   The map editor draws the same passes, but for the edges between kinds of ground.
 - **Where two kinds of ground meet** (`world/GroundEdgePainter`, `GroundEdges` in common/model,
   which says which ground spills over which and how its edge looks). The tiles meet in a staircase
@@ -806,6 +808,22 @@ two thirds of the way in half a second: `easeGrade`), and what falls in the last
 falls out; a new world's grade is set at once, as it always was. So a map with no regions, every
 map a lobby plays, is graded exactly as before.
 
+**In a zone of the MMO's world the light turns toward the next zone's as the ground does**
+(`blendTowardTheNextZone`; design/mmo.md, *The world*). A zone's wilds turn into the next zone's
+from 110 cells off the border between them (`Gate.BlendCells`), patches of its ground growing to a
+half of it on the border, and each gate names the sky of the zone across (`Gate.sky`). So each frame
+the grade is the zone's own turned toward that sky's by the share of the ground there that is already
+that zone's (`WorldData.skyShare`, a few comparisons a gate: none 110 cells from the border, a half
+on it), for every border within reach, and eased toward as a region's is, since the share moves with
+every step; a new world's is set at once, its shares with it, behind the gate's fade. Only the
+numbers are mixed (bloom's threshold and strength, the vignette, the lights' gain, the ambient
+light: `gradeOf`), which every pair of the world's skies can be, all of them being drawn without
+the tone map; the weather that falls, whether a shot carries a light, and the sky that shows past
+the border stay the zone's own. So on the road from the Citadel to the Necropolis the ambient light
+falls from 0.625 to 0.57 by the gate, and from 0.57 to the graveyard's 0.52 over the same distance
+beyond it: it was noon up to the gate and night past it. A map with no gates, every map a lobby
+plays, never asks (the golden frames are byte for byte what they were).
+
 **Through a gate** into the next zone of the MMO's world (design/mmo.md, *Crossing*) the frame fades
 through the zone's name, on the client's `zoneChange` (`ZoneChangeState`, timed on `frameNanos`):
 dark over 160ms from the cut (the zone left saying we are crossing), held dark while we are in
@@ -854,7 +872,9 @@ ground beside it: one light to every four cells each way, 120 units wide, so a l
 A light a cell, as it was when no map had lava, filled the light pool from a lake's far rows and
 left its near ones dark (the pool holds the strongest, and equal lights are kept in the order they
 come). A lantern sheds a warm pool 80 units wide, flickering a little, each in its own time, and a
-hot boulder a small one. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
+hot boulder a small one, and a town's street lamp (`lamp`) a pool a little wider and steadier than a
+lantern's, which is what lights the Citadel's streets where its wilds have turned toward a dark
+zone's. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
 is lit by its runes: a cool light to every third cell each way, 96 units wide so they run together,
 breathing slowly; on the bright maps it is the floor's own colours that carry it, at night the light. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
 small and rising, so none is taken for a shot.

@@ -69,6 +69,10 @@ DEAD_GRASS, TOMBSTONE, DEAD_TREE, CRYPT, LANTERN = 45, 46, 47, 48, 49
 DUNE, CACTUS, OBELISK, MESA, BONES = 50, 51, 52, 53, 54
 CYPRESS = 55
 GATE_FLOOR, GATEHOUSE = 56, 57      # the MMO's gatehouses between its zones (generate_realm.py)
+# a town's: a building is a ring of walls (HOUSE, HALL, THATCH, MARBLE) round a core of its roof a
+# storey higher (ROOF, SLATE_ROOF); CASTLE is a keep's and a town wall's stone; the rest stand in a street
+HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE = 58, 59, 60, 61, 62, 63, 64
+STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL = 65, 66, 67, 68, 69, 70, 71, 72, 73
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1397,7 +1401,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    LANTERN: (255, 214, 110), COBBLE: (182, 180, 192), DIRT: (192, 142, 94), STONE: (214, 208, 196),
                    WALL: (150, 130, 100), DUNE: (238, 196, 120), CACTUS: (60, 150, 70), OBELISK: (170, 120, 60),
                    MESA: (190, 100, 60), BONES: (255, 255, 255), CYPRESS: (40, 84, 80),
-                   GATE_FLOOR: (64, 58, 126), GATEHOUSE: (198, 206, 226)}
+                   GATE_FLOOR: (64, 58, 126), GATEHOUSE: (198, 206, 226),
+                   HOUSE: (226, 206, 160), ROOF: (200, 84, 60), HALL: (150, 154, 172), SLATE_ROOF: (78, 108, 160),
+                   THATCH: (206, 166, 70), CASTLE: (110, 118, 144), MARBLE: (244, 240, 232), STALL: (232, 96, 110),
+                   CRATES: (140, 100, 56), STATUE: (120, 130, 150), BANNER: (196, 52, 70), LAMP: (255, 226, 120),
+                   HAYSTACK: (236, 200, 80), TENT: (240, 230, 200), COLUMN: (200, 196, 186), WELL: (70, 110, 150)}
 
 
 def preview(m, out):

@@ -14,12 +14,13 @@ it always was: none of this is a match's.
 
 ## The world: The Realm
 
-`worlds/the_realm.json`, 960 cells square (sixteen times a large map), made by
+`worlds/the_realm.json`, 1500 cells square (forty times a large map), made by
 `scripts/generate_realm.py` (scripts/CLAUDE.md, *The MMO's world*). Nine regions on a three by
-three grid, each the ground of a theme of characters in a block of wilderness of its own, a border
-between every two blocks with a gatehouse where the road between them crosses it, the sea all
-round. It is played as the nine zones cut from it (*Cut into zones*), not whole: the whole map is
-still made, since the zones are cut from it and a map of the world would be drawn from it.
+three grid, each the ground of a theme of characters in the middle of a block of wilds of its own,
+480 cells across, a border between every two blocks with a gatehouse where the road between them
+crosses it, the sea all round. It is played as the nine zones cut from it (*Cut into zones*), not
+whole: the whole map is still made, since the zones are cut from it and a map of the world would be
+drawn from it.
 
 | | west | middle | east |
 |---|---|---|---|
@@ -31,38 +32,74 @@ still made, since the zones are cut from it and a map of the world would be draw
   border round it (the forest, the sea, the pines, the moat of lava, the cemetery's wall, the
   mesas); **the Colony** is the hand-drawn space map's deck in a pit of open space. Each is as big as
   its map is, and plays as it does.
-- **Two are new.** The Citadel is a walled town, a moat round it and a gate on each side: a plaza
-  with a fountain, avenues out to the gates and along the diagonals, city blocks of houses, halls,
-  gardens and yards. Everyone arrives there. It is also the castle's ground, which the medieval
-  characters had none of. The Acropolis is Greek myth's: a temple in a colonnade on a plateau ringed
-  by cliffs, broken colonnades round pools, cypress groves.
+- **Two are towns, made for the world** (`scripts/realm_places.py`), of the town's own tiles (houses
+  with timbered walls under red roofs, halls of dressed stone under slate, thatched cottages, a
+  castle's stone, marble, market stalls, statues, banners, street lamps: scripts/CLAUDE.md, *Tile
+  Sprites*). Neither is symmetric: no match is played there, and a town of four quarters alike read
+  as a pattern, not a place.
+  - **The Citadel** is the hub, where everyone arrives, and the castle's ground, which the medieval
+    characters had none of: a walled town round a fountain, a moat round its wall with a drawbridge
+    at each of four gates, avenues in from the gates to the plaza, a ring road under the wall, and a
+    grid of streets five wide between. Its four quarters are each their own: **the castle** (a keep
+    in its bailey, parade grounds before its gates, barracks along the avenues), **the market** (a
+    square of stalls in rows round a fountain, a guildhall of three wings, warehouses under
+    thatch), **the houses** (blocks of small houses round gardens, greens with a well), and **the
+    cathedral** on its court with a park beyond it (lawns in flower, a pond, walks).
+  - **The Acropolis** is Greek myth's: a temple city on a plateau ringed by cliffs. The great temple
+    stands in the middle in its colonnade, sacred ways run in from the four gates between columns,
+    statues and cypresses, and round it are a theatre (arcs of marble seats about its floor), the
+    agora (two stoas, stalls, a fountain), a sanctuary of pools in broken colonnades with a round
+    shrine, and villas among their vines.
 - **A region is entered by its ways in**: a way nine cells wide through its rim facing each of its
   neighbours on the grid (seven planks over the Archipelago's sea, a deck seven wide over the
-  Colony's open space, a drawbridge over the Citadel's moat). A road seven wide winds from each to the
-  facing one of the next region: a ring of roads round the Citadel and four out from it.
-- **The blocks are walled off from each other** (since 2026-11-22: plans/mmo-scale-3-regions.md,
-  phase 2; the owner's hard borders): a border along every line between two blocks, from the sea to
-  the sea, each block's half of it five cells deep and wandering a little, of what closes its region's
-  biome in (pines and crags, forest behind a hedge, a palm wood, the cemetery's wall and a dark wood,
-  crags, basalt, mesas, cliffs and cypresses). Every one stops a shot as well as a walk: nothing is
-  seen or shot across a border. **Where a road crosses one is a gatehouse** (twelve): the way through,
-  the road's width, paved with runes in lines of light that glow at night, a tower of pale stone with
-  a red banner down each face either side of each mouth, made of tiles of the gate's own so it reads
-  as a door through the border from a screen away on any ground. Its way through is where one zone
-  ends and the next begins: walking into it is crossing (*Crossing*).
-- **The wilderness takes the look of its block's region**: snowfields and pines round the Tundra,
-  meadows and woods round the Wildwood, beaches and palms round the Archipelago, dead grass and dead
-  trees round the Necropolis (its roads lit by lanterns), farmland round the Citadel, rocky badlands
-  round the Colony, ash and burnt trees round the Cinderlands, sand and mesas round the Dunes, flowers
-  and cypresses round the Acropolis, each up to its border. Woods come in clumps with open country
-  between, there are ponds (frozen in the Tundra's, lava in the Cinderlands'), and loose props.
+  Colony's open space, a drawbridge over the Citadel's moat). A road seven wide winds from each to
+  the gatehouse on the border it faces: a ring of roads round the Citadel and four out from it.
+- **Its wilds are most of its zone**: 120 to 130 cells deep from the region's rim to each border and
+  far more toward the corners of its block, four times the ground the region itself has (they were a
+  ring forty cells deep until 2026-11-23, when the owner asked for room to fight in). They are the
+  biome of the region: snowfields and pines round the Tundra, meadows and woods round the Wildwood,
+  beaches and palms round the Archipelago, dead grass and dead trees round the Necropolis (its roads
+  lit by lanterns), farmland round the Citadel, rocky badlands round the Colony, ash and burnt trees
+  round the Cinderlands, sand and mesas round the Dunes, flowers and cypresses round the Acropolis.
+  Woods come in clumps with open country between; **a trail five wide rings each region** out in its
+  wilds, crossing every road; and there are **places to find and to fight over**, twenty or so a
+  zone, each of its biome (`realm_places.WILDS`): farmsteads with their fenced fields, hamlets round
+  a green, orchards, lakes (frozen in the Tundra's, lava in the Cinderlands'), stone circles, groves
+  with one mouth, hunters' camps, igloo fields, fishing hamlets and wrecks, chapels with their
+  graves, crypt courts, outposts and crash sites, ruined forts, oases, caravans, obelisk courts,
+  shrines and vineyards. Lamps stand along the roads, and banners down the last of the way to a gate.
+- **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
+  hard borders): a border along every line between two blocks, from the sea to the sea, each block's
+  half of it five cells deep and wandering a little, of what closes its biome in (pines and crags,
+  forest behind a hedge, a palm wood, the cemetery's wall and a dark wood, crags, basalt, mesas,
+  cliffs and cypresses). Every one stops a shot as well as a walk: nothing is seen or shot across a
+  border. **Where a road crosses one is a gatehouse** (twelve): the way through, the road's width,
+  paved with runes in lines of light that glow at night, a tower of pale stone with a red banner down
+  each face either side of each mouth, made of tiles of the gate's own so it reads as a door through
+  the border from a screen away on any ground. Its way through is where one zone ends and the next
+  begins: walking into it is crossing (*Crossing*).
+- **A zone's wilds turn into the next zone's as they near its border** (the owner's, 2026-11-23: the
+  way from one zone to the next should change as it goes, so the world is one place). From 110 cells
+  off the line between two blocks (`BLEND`, `Gate.BlendCells`), patches of the neighbour's biome come
+  in among a block's own, its ground, its trees and rocks, its road, the places built there and the
+  border's own wall, and grow until the two are half and half on the line; the same patches carry on
+  across it, and thin out over the same distance on the far side. So the road from the Citadel's
+  farmland to the Tundra crosses frost, then snow among pines, before it reaches the gate, and the
+  far side of the gate is that same ground with more snow in it. **The light turns with the
+  ground**: each gate names the sky of the zone across (`Gate.sky`), and the grade a player is drawn
+  under is their zone's mixed with that one's by the same share (`WorldData.skyShare`: a half on the
+  border), so dusk falls on the way to the Necropolis before its gate and lifts at the same pace
+  beyond it (*How it looks*). Until then a zone was one biome to its wall, and a gate was a door
+  between two worlds: meadow and noon on one side, a graveyard at night on the other.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`): spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
   nothing of any size behind a way under five). So is each of its zones.
 - **The regions are written into the map** as discs (`regions`: a name, a background, the middle,
   the radius, and the hub), read into `WorldData.regions` (`common/model/Region`). The wilderness is
   in none: it is the world's own background (`sky`). It is no map a lobby can pick, so it isn't in
-  `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`.
+  `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`. It is wider than the empty world a
+  client stands in before it is told its map (`Constants.GRID_SIZE`, 1000): what bounds a position
+  is `Constants.MAX_WORLD_SIZE`.
 
 ### Cut into zones
 
@@ -70,14 +107,15 @@ The world is cut on the lines between its blocks into nine **zones**, each a map
 (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
 `necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`; the hub's is the Citadel's,
 `MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
-world's edge, 300 to 330 cells a side, in its own coordinates, cell for cell the world's
+world's edge, 480 to 510 cells a side, in its own coordinates, cell for cell the world's
 (`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky
 (what shows past its border, as at the edge of a lobby's map: the neighbour isn't on the map at all,
 so nothing of it can be seen), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where
 each road leaves it: named for its side (`north`, `east`, `south`, `west`), its pad (the zone's half of
 the gatehouse's way through, against the edge of its map, which ends in the middle of the border),
-the zone and gate it leads to (the one across the line, whose pad meets it), and where someone
-arriving through it stands, on the road five cells in from the border, clear of the pad. Twelve pairs.
+the zone and gate it leads to (the one across the line, whose pad meets it), where someone
+arriving through it stands, on the road five cells in from the border, clear of the pad, and the sky
+of the zone across (`sky`: what its wilds' light turns toward, above). Twelve pairs.
 
 **The zones are what is played** (since 2026-11-22: plans/mmo-scale-3-regions.md, phase 3), each a
 world of its own on a zone server: everyone going in arrives in the Citadel's, and stepping onto a pad
@@ -364,7 +402,7 @@ the zone's other copies has: `ZoneSpec.copy`).
   region they fell in, or, in the wilderness, of the region whose edge is nearest (in a zone, its own
   region, the one it has); one with nobody alive within twelve cells of it if there is one, else the
   one furthest from anyone. Every region has spawn points (the large maps' own, 56 each, the Colony's
-  49).
+  49, the Citadel's 40 about its plaza, its avenues and its ring road, the Acropolis's 36).
 - Everything else is a free-for-all match's: combat, items (forty on the ground at most, as in any
   match), traps, the kill feed and runs of kills, the scoreboard Tab holds up (headed MMO) — of
   what is in sight: the feed is the kills seen (and our own, wherever), the board whoever is in
@@ -564,6 +602,12 @@ and the Tundra's, for the large maps' (every other region is about its size and 
   UDP than handed in and the Tundra less.
 - **Spread evenly over a whole zone**, 4,500 (by UDP) to 5,500 (handed in), 330-440 in sight of each,
   1.7-2.7 cores, 6-9 Gbit/s: what fills is the way in, or datagrams dropped.
+- **The zones measured were 300 to 330 cells a side; since 2026-11-23 they are 480 to 510** (*The
+  world*: wilds four times as wide). `crowd` and `spread` are of a zone's region, which is the size
+  it was (the Citadel's and the Acropolis's a fifth wider), so those rows and the seats taken from
+  them stand. Spread evenly over a whole zone, the same players have two and a half times the ground
+  and so about two fifths as many in sight of each: that row would be higher now, and hasn't been
+  measured again.
 - **A zone seats 600** (`ZoneDirector.Seats`, every zone the same): three fifths of the lower of the
   two zones' `spread` and `crowd` by UDP (the deployable case: the players' packets come by UDP, and a
   node's own `rmem_max`), the Tundra's 1,000 (the Citadel held 1,100). The two fifths kept back are for
@@ -947,6 +991,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   a second, `easeGrade`): walking into the Necropolis is dusk falling, not a switch thrown; snow
   falls in the Tundra and embers rise in the Cinderlands. A new world's grade is set at once, so
   every map a lobby plays (which has no regions) is drawn exactly as before.
+- **In a zone the light turns toward the next zone's as its ground does** (`blendTowardTheNextZone`,
+  `WorldData.skyShare`; *The world*, above): within 110 cells of a border the grade is the zone's own
+  mixed with the grade of the sky its gate there names, by the share of the ground that is already
+  that zone's, a half on the border, where the zone across takes over at a half of its own. The
+  numbers only (bloom, vignette, the lights' gain, the ambient light): the weather that falls and the
+  sky that shows past the border stay the zone's own, and change behind the fade through the gate.
 - **The HUD names the region** where a match's clock goes (`hud/RegionPainter`): a pill with a pin in
   the region's colours, "THE WILDS" between them. Walking into a region announces it, its name
   lettered big where a kill is announced, in its theme's colours (the hub gold, the volcano ember,

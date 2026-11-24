@@ -240,7 +240,7 @@ class EditorCanvas(state: EditorState, undoManager: UndoManager, statusBar: Stat
       if (tile.form == TileForm.Block || tile.form == TileForm.Prop) {
         val sx = worldToScreenX(wx, wy)
         val sy = worldToScreenY(wx, wy)
-        val img = EditorTileRenderer.getTileImage(tile.id, if (tile.form == TileForm.Prop) tile.variantAt(wx, wy) else 0)
+        val img = EditorTileRenderer.getTileImage(tile.id, frame(tile, wx, wy))
         gc.drawImage(img, sx - scaledHW, sy - (scaledCellH - scaledHH),
           Constants.TILE_CELL_WIDTH * state.zoom, scaledCellH)
       }

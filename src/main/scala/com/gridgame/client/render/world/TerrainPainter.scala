@@ -435,6 +435,10 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             // a lantern's light on the ground round it, flickering a little, each in its own time
             val flicker = (0.88 + 0.12 * Math.sin(animationTick * 0.11 + wx * 2.3 + wy * 1.7)).toFloat
             lightSystem.addLight(sx, sy - 14f, 80f, 1f, 0.78f, 0.42f, 0.42f * flicker)
+          } else if (cellTile eq Tile.Lamp) {
+            // a street lamp's, steadier and a little paler than a lantern's
+            val flicker = (0.94 + 0.06 * Math.sin(animationTick * 0.07 + wx * 1.9 + wy * 2.9)).toFloat
+            lightSystem.addLight(sx, sy - 18f, 92f, 1f, 0.84f, 0.56f, 0.4f * flicker)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
           } else if (cellTile eq Tile.GateFloor) {
@@ -478,10 +482,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
     val tile = world.getTile(wx, wy)
     val form = tile.form
     if ((form eq TileForm.Block) || (form eq TileForm.Prop)) {
-      // A block's frames are an animation; a prop's are four variants, picked by position
+      // A prop's frames are four variants, picked by position, and so are a block's (a house's four
+      // faces; most blocks have one frame four times) unless it animates (the energy field)
       val variantFrame =
-        if (form eq TileForm.Prop) tile.variantAt(wx, wy) % numTileFrames
-        else (tileFrame + wx * 7 + wy * 13) % numTileFrames
+        if (tile.animates) (tileFrame + wx * 7 + wy * 13) % numTileFrames
+        else tile.variantAt(wx, wy) % numTileFrames
       val region = GLTileRenderer.getTrimmedRegion(tile.id, variantFrame)
       if (region != null) {
         beginSprites()

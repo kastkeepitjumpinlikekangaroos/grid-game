@@ -77,6 +77,39 @@ class WorldLoaderTest {
     assertNull(world(6, 4)().gateAt(0, 0))
   }
 
+  @Test def aZonesWildsAndItsLightTurnTowardTheZoneAcrossEachGate(): Unit = {
+    // A gate says the sky of the zone across; how much of what is at a point is that zone's rises
+    // from none Gate.BlendCells from the border the gate is a door through to a half on the border
+    // (design/mmo.md, *The world*: the ground is laid to the same share, and the light follows it)
+    val w = world(300, 260)(""", "gates": [
+      {"name": "east", "to": "colony", "toGate": "west", "pad": {"x": 294, "y": 100, "width": 6, "height": 7}, "arrive": {"x": 289, "y": 103}, "sky": "space"},
+      {"name": "north", "to": "wildwood", "toGate": "south", "pad": {"x": 20, "y": 0, "width": 7, "height": 6}, "arrive": {"x": 23, "y": 11}, "sky": "sky"},
+      {"name": "south", "to": "dunes", "toGate": "north", "pad": {"x": 20, "y": 254, "width": 7, "height": 6}, "arrive": {"x": 23, "y": 248}},
+      {"name": "west", "to": "necropolis", "toGate": "east", "pad": {"x": 0, "y": 100, "width": 6, "height": 7}, "arrive": {"x": 11, "y": 103}, "sky": "night"}]""")
+    assertEquals(4, w.gateCount)
+    assertEquals(Seq("space", "sky", null, "night"), (0 until 4).map(w.skyOf))
+    assertEquals("space", w.gate("east").sky)
+    val reach = Gate.BlendCells
+    // east: by how far the point is from the map's east edge, whatever its row
+    assertEquals(0.5f, w.skyShare(0, 299, 30), 1e-6f)
+    assertEquals(0.25f, w.skyShare(0, 299 - reach / 2.0, 200), 1e-6f)
+    assertEquals(0f, w.skyShare(0, 299 - reach, 30), 0f)
+    assertEquals(0f, w.skyShare(0, 10, 30), 0f)
+    assertTrue("nearer the border, more of it", w.skyShare(0, 280, 30) > w.skyShare(0, 240, 30))
+    // north, south and west each by their own edge
+    assertEquals(0.5f, w.skyShare(1, 150, 0), 1e-6f)
+    assertEquals(0.25f, w.skyShare(1, 150, reach / 2.0), 1e-6f)
+    assertEquals(0f, w.skyShare(1, 150, reach + 1), 0f)
+    assertEquals(0.5f, w.skyShare(2, 150, 259), 1e-6f)
+    assertEquals(0f, w.skyShare(2, 150, 259 - reach), 0f)
+    assertEquals(0.5f, w.skyShare(3, 0, 130), 1e-6f)
+    assertEquals(0.25f, w.skyShare(3, reach / 2.0, 130), 1e-6f)
+    // in a corner two zones' shares are had at once, and never more than the whole between them
+    assertTrue(w.skyShare(0, 290, 8) + w.skyShare(1, 290, 8) <= 1f)
+    // a map whose gates say no sky, and a lobby's map, which has none
+    assertEquals(0, world(6, 4)().gateCount)
+  }
+
   @Test def aWorldWithNoLayersIsGrass(): Unit = {
     val w = world(6, 4)()
     assertEquals((6, 4), (w.width, w.height))

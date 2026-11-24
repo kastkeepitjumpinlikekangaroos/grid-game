@@ -96,7 +96,7 @@ object WorldLoader {
   }
 
   /** A zone's gates, if it is a zone of the MMO's world: each a name, the zone and gate it leads to,
-    * its pad (a rectangle) and where an arrival through it stands. */
+    * its pad (a rectangle), where an arrival through it stands, and the sky of the zone across. */
   private def parseGates(root: JsonObject): Seq[Gate] = {
     if (!root.has("gates")) return Nil
     val arr = root.getAsJsonArray("gates")
@@ -106,7 +106,8 @@ object WorldLoader {
       val arrive = g.getAsJsonObject("arrive")
       Gate(g.get("name").getAsString, g.get("to").getAsString, g.get("toGate").getAsString,
         pad.get("x").getAsInt, pad.get("y").getAsInt, pad.get("width").getAsInt, pad.get("height").getAsInt,
-        arrive.get("x").getAsInt, arrive.get("y").getAsInt)
+        arrive.get("x").getAsInt, arrive.get("y").getAsInt,
+        if (g.has("sky")) g.get("sky").getAsString else null)
     }
   }
 

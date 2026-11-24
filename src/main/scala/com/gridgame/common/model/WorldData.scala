@@ -29,6 +29,35 @@ class WorldData(
   /** The gate of this name, or null. */
   def gate(name: String): Gate = gates.find(_.name == name).orNull
 
+  // The edge of the map each gate's pad lies against, which is the border it is a door through:
+  // 0 west, 1 east, 2 north, 3 south (-1 a pad against none: no map made by generate_realm.py)
+  private val gateSide: Array[Int] = gateArray.map { g =>
+    if (g.padX == 0) 0 else if (g.padX + g.padWidth == width) 1 else if (g.padY == 0) 2
+    else if (g.padY + g.padHeight == height) 3 else -1
+  }
+
+  /** How many gates the map has: [[skyOf]] and [[skyShare]] take 0 until this. */
+  def gateCount: Int = gateArray.length
+
+  /** The background of the zone across gate `i`, or null if the map doesn't say. */
+  def skyOf(i: Int): String = gateArray(i).sky
+
+  /** How much of what is at (x, y) is the zone's across gate `i`: none [[Gate.BlendCells]] or more
+    * from the border that gate is a door through, rising evenly to a half on the border itself, where
+    * the zone across takes over with its own half. The ground is laid to the same share
+    * (scripts/generate_realm.py, `Block.theme`), and the light follows it (client/render/CLAUDE.md,
+    * *Grading*). Allocates nothing: the renderer asks every frame. */
+  def skyShare(i: Int, x: Double, y: Double): Float = {
+    val d = gateSide(i) match {
+      case 0 => x
+      case 1 => width - 1 - x
+      case 2 => y
+      case 3 => height - 1 - y
+      case _ => return 0f
+    }
+    if (d >= Gate.BlendCells) 0f else if (d <= 0) 0.5f else (0.5 * (1.0 - d / Gate.BlendCells)).toFloat
+  }
+
   /** The region (x, y) is in, or null where it is in none (the wilderness between them, or anywhere
     * in a world with none). Allocates nothing: the renderer asks every frame. */
   def regionAt(x: Double, y: Double): Region = {

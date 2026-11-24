@@ -42,8 +42,11 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
   (`nearestRegion`); a lobby's map has none (design/mmo.md). A zone of the MMO's world (its maps in
   worlds/realm/) has `gates` too (`Gate`: a name, the zone and gate it leads to, its pad, a rectangle
-  of ground against the map's edge, and where an arrival through it stands), and says which pad a
-  cell is on (`gateAt`, allocating nothing) and which gate a name is (`gate`). `Crossing` is the rules
+  of ground against the map's edge, where an arrival through it stands, and the sky of the zone
+  across), and says which pad a cell is on (`gateAt`, allocating nothing), which gate a name is
+  (`gate`), and how much of what is at a point is the zone's across each gate (`skyShare`: none
+  `Gate.BlendCells` from the border the gate is a door through, a half on it; the wilds are laid to
+  that share and the client's light follows it: design/mmo.md, *The world*). `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act
@@ -70,9 +73,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 1. Add case object to `Tile.scala` with the next id (an id is its atlas column, so no gaps),
    name, walkable, color. A non-walkable tile that isn't a block overrides `form` (`Pool` or
    `Prop`), and a prop names the `ground` it grows out of. A pool whose frames aren't an animation
-   overrides `animates`, and a tile whose variants aren't picked at random by position overrides
-   `variantAt` (`Tile.scattered` for a prop a map sets out at even steps: the usual rule repeats
-   every four cells). A ground that should meet its neighbours in a soft edge (not one built in
+   overrides `animates`, as does a block whose frames are one (the energy field's: any other block's
+   four frames are four variants of it, picked by position as a prop's are), and a tile whose variants
+   aren't picked at random by position overrides `variantAt` (`Tile.scattered` for a prop a map sets
+   out at even steps: the usual rule repeats every four cells). A ground that should meet its neighbours in a soft edge (not one built in
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there — but the fifteen layers are all taken: it has to
    share one, as the flowers share the grass's (so be painted that layer's colour at its edge), or
@@ -81,7 +85,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    shots fly over them).
 2. Add to `Tile.all` sequence, and bump the count in `WorldDataTest`
 3. Write its draw function in `scripts/generate_tiles.py` and add it to `TILES` with its form. A
-   block also needs `BLOCK_HEIGHTS` (and `ANIMATED_BLOCKS` if its frames move). A small prop can
+   block also needs `BLOCK_HEIGHTS` (and `ANIMATED_BLOCKS` if its frames move, or `VARIED_BLOCKS` if
+   they are four variants of it, as a town's walls are; otherwise its one frame is drawn four times).
+   Its id goes in `generate_maps.py`'s names and `PREVIEW_COLOURS` for a generator to use it. A small prop can
    be enlarged with `PROP_SCALE`. A prop whose ground isn't grass goes in `tile_gallery.py`'s
    `PROP_GROUND`.
 4. Run `python3 scripts/generate_tiles.py`, then look at it with `scripts/tile_gallery.py` and in

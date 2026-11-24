@@ -4,14 +4,14 @@ import com.gridgame.common.Constants
 import java.util.Objects
 
 final class Position(private val x: Int, private val y: Int) {
-  if (x < 0 || x >= Constants.GRID_SIZE) {
+  if (x < 0 || x >= Constants.MAX_WORLD_SIZE) {
     throw new IllegalArgumentException(
-      s"X coordinate $x out of bounds [0, ${Constants.GRID_SIZE})"
+      s"X coordinate $x out of bounds [0, ${Constants.MAX_WORLD_SIZE})"
     )
   }
-  if (y < 0 || y >= Constants.GRID_SIZE) {
+  if (y < 0 || y >= Constants.MAX_WORLD_SIZE) {
     throw new IllegalArgumentException(
-      s"Y coordinate $y out of bounds [0, ${Constants.GRID_SIZE})"
+      s"Y coordinate $y out of bounds [0, ${Constants.MAX_WORLD_SIZE})"
     )
   }
 

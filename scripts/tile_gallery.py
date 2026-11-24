@@ -12,8 +12,10 @@ of itself; and everything is seen with a character standing in it for scale.
 
 Writes:
   sheet.png    every tile, its four rows side by side, labelled
-  fields.png   each tile laid out as a patch in a field of grass
+  fields.png   each tile laid out as a patch in a field of grass (a town's blocks as two walls
+               meeting, so each face shows its four variants)
   scenes.png   the bright maps' biomes and the space maps' arena, composed
+  town.png     a town: its buildings (a ring of walls round a core of roof) and its streets' props
   map_*.png    with --map: a window of a real map around --at (default: its centre)
 
 Scenes are composed the way GLGameRenderer draws the world -- ground, pools and
@@ -38,7 +40,8 @@ FORMS = {tid: form for (tid, name, form, fn) in gt.TILES}
 NAMES = {tid: name for (tid, name, form, fn) in gt.TILES}
 # A prop's own ground (Tile.ground in Tile.scala); grass unless listed
 PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8,
-               43: 42, 44: 42, 46: 45, 47: 45, 49: 45, 51: 50, 52: 50, 54: 50, 55: 45}
+               43: 42, 44: 42, 46: 45, 47: 45, 49: 45, 51: 50, 52: 50, 54: 50, 55: 45,
+               65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22}
 
 
 def _font(size):
@@ -48,6 +51,24 @@ def _font(size):
         if os.path.exists(path):
             return ImageFont.truetype(path, size)
     return ImageFont.load_default()
+
+
+# Props a map sets out in rows, which pick their variant by Tile.scattered
+SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73}
+
+
+def scattered(x, y):
+    """Tile.scattered: a variant that doesn't repeat along a row or a column (Int arithmetic)."""
+    h = ((x * 73856093) ^ (y * 19349663)) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0x5bd1e995) & 0xFFFFFFFF
+    h ^= h >> 15
+    return (h & 0x7FFFFFFF) % 4
+
+
+def variant_at(tid, x, y):
+    """Tile.variantAt, for the tiles that pick a variant by position."""
+    return scattered(x, y) if tid in SCATTERED else ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
 
 
 def cell(atlas, tid, frame):
@@ -104,7 +125,7 @@ def compose(atlas, grid, tick=0, sprites=()):
             if form == gt.BLOCK:
                 put(t, (tick + x * 7 + y * 13) % 4, x, y)
             elif form == gt.PROP:
-                put(t, ((x * 7 + y * 13) & 0x7FFFFFFF) % 4, x, y)
+                put(t, variant_at(t, x, y), x, y)
             for (sxw, syw, spr) in sprites:
                 if (sxw, syw) == (x, y):
                     sx, sy = at(x, y)
@@ -151,6 +172,10 @@ def fields(atlas, out):
             for x in range(1, 6):
                 if form in (gt.GROUND, gt.POOL):
                     g[y][x] = tid
+                elif tid in gt.VARIED_BLOCKS:
+                    # two walls meeting: four cells along each, so each face shows its four variants
+                    if (y == 4 and x <= 4) or (x == 4 and y <= 4):
+                        g[y][x] = tid
                 elif (x, y) in ((2, 2), (3, 2), (2, 3), (4, 4), (3, 4), (4, 3)):
                     g[y][x] = tid
         if form == gt.PROP and PROP_GROUND.get(tid, 0) != 0:
@@ -178,6 +203,8 @@ LEGEND = {
     "H": 31, "A": 11, "Z": 4, "E": 15, "G": 32, "m": 27, "g": 33,
     "r": 42, "a": 30, "t": 43, "q": 44, "e": 45, "+": 46, "y": 47, "Q": 48, "l": 49,
     "u": 50, "j": 51, "b": 52, "D": 53, "x": 54, "z": 55,
+    "1": 58, "2": 59, "3": 60, "4": 61, "5": 62, "6": 63, "7": 64, "8": 65, "9": 66, "0": 67,
+    "!": 68, "*": 69, "h": 70, "^": 71, "|": 72, "@": 73,
 }
 
 SCENES = {
@@ -299,6 +326,36 @@ def scenes(atlas, out):
     img.save(os.path.join(out, "scenes.png"))
 
 
+# A town: houses and a hall (a ring of walls round a core of roof), a keep, a temple with its
+# colonnade, cottages on a lawn, and what stands in the square between them
+TOWN = [
+    "cccccccccccccccccccc....",
+    "c1111111c11111c33333c.h.",
+    "c1222221c12221c34443c...",
+    "c1222221c12221c34443c.^.",
+    "c1111111c11111c34443c...",
+    "cc*cccc!cccc*cc33333c555",
+    "cccccccccccccccccc*cc555",
+    "c8888cc@cc99cc6666666555",
+    "ccccccccccc9cc6444446...",
+    "c!cc0cc*cc!ccc6444446.h.",
+    "oooooooooocc*c6444446...",
+    "o|o|o|o|oocccc6666666.^.",
+    "o7777777oocc8cccccccc...",
+    "o7222227o|cc8cc!cc*cc.h.",
+    "o7222227oocccccccccc5555",
+    "o7777777o|c0ccc@cccc5555",
+    "oooooooooocccccccccc5555",
+]
+
+
+def town(atlas, out):
+    grid = [[LEGEND[ch] for ch in row] for row in TOWN]
+    wizard, druid = character("wizard"), character("druid")
+    img = compose(atlas, grid, sprites=[(5, 6, wizard), (11, 10, druid), (12, 15, wizard), (21, 12, druid)])
+    img.save(os.path.join(out, "town.png"))
+
+
 def map_window(atlas, out, path, at, radius=14):
     data = json.load(open(path))
     rows = [list(map(int, r.split())) for r in data["layers"][0]["data"]]
@@ -326,10 +383,11 @@ def main():
     sheet(atlas, args.out)
     fields(atlas, args.out)
     scenes(atlas, args.out)
+    town(atlas, args.out)
     if args.map:
         at = tuple(int(v) for v in args.at.split(",")) if args.at else None
         map_window(atlas, args.out, args.map, at)
-    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png")
+    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png, town.png")
 
 
 if __name__ == "__main__":

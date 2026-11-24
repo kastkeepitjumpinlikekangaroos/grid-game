@@ -1,0 +1,1327 @@
+#!/usr/bin/env python3
+"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the two regions
+made for it, the Citadel (a walled town of four quarters) and the Acropolis (a temple city on a
+plateau), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
+a hunters' camp, a stone circle, a lake, a ruined fort...), so that the wilderness is somewhere to
+go and somewhere to fight rather than noise.
+
+    python3 scripts/realm_places.py --preview /tmp/places          # the Citadel, the Acropolis and
+                                                                   # one of every place in the wilds
+    python3 scripts/realm_places.py --preview /tmp/places citadel  # only the Citadel
+
+Everything is drawn on a `Canvas`, cells by their offset from its middle, with the few shapes a
+town is made of (`rect`, `building`, `mass`, `court`, `ring`...). Everything is made to the maps'
+two rules (scripts/map_audit.py): no gap under three cells, nothing of any size behind a way under
+five. So cover either touches other cover (a crate against a wall, a row of stalls) or stands three
+cells or more from it, and every lane, gate and door is five wide. A region ends on
+map_audit.fill_tight, which says how much it had to fill: a place that needed any was drawn wrong.
+
+A building is a mass of blocks: a ring of its walls (HOUSE, HALL, MARBLE, CASTLE) round a core of
+its roof a storey higher (ROOF, SLATE_ROOF), so its roof steps up from its eaves; THATCH is a
+cottage's, all one height (scripts/CLAUDE.md, *Tile Sprites*).
+"""
+
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import generate_maps as gm  # noqa: E402
+import map_audit  # noqa: E402
+from generate_maps import (  # noqa: E402
+    h01,
+    GRASS, WATER, SAND, STONE, WALL, TREE, PATH, SNOW, ICE, FLOWERS, DIRT, COBBLE, CLIFF,
+    RUINS, BUSH, ROCK, MUSHROOM, PALM, PINE, SNOWMAN, PLANKS, LAVA, MOUNTAIN, ASH, CINDER,
+    CHARRED_TREE, MAGMA_ROCK, DEAD_GRASS, TOMBSTONE, DEAD_TREE, LANTERN, DUNE, CACTUS, MESA, BONES,
+    CYPRESS, CORAL, CRYPT, BASALT, OBELISK, ICE_BLOCK, OBSIDIAN,
+    HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE,
+    STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL)
+from map_audit import WALKABLE  # noqa: E402
+
+FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
+
+
+# ---------------------------------------------------------------------------
+# The canvas, and the shapes a place is made of
+# ---------------------------------------------------------------------------
+
+class Canvas:
+    """Cells by their offset from the middle of what is being built. A cell nobody set is not the
+    place's: whatever the world has there stays."""
+
+    def __init__(self):
+        self.cells = {}
+
+    def put(self, x, y, t):
+        self.cells[(x, y)] = t
+
+    def get(self, x, y, default=None):
+        return self.cells.get((x, y), default)
+
+    def rect(self, x0, y0, w, h, t):
+        for y in range(y0, y0 + h):
+            for x in range(x0, x0 + w):
+                self.cells[(x, y)] = t
+
+    def frame(self, x0, y0, w, h, t, thick=1, gates=()):
+        """The outline of a rectangle, `thick` cells of it, with a gap for each gate: (side, at,
+        half), the side 'n', 's', 'w' or 'e', `at` cells along it from its low corner, the gap
+        2 * half + 1 wide."""
+        for y in range(y0, y0 + h):
+            for x in range(x0, x0 + w):
+                edge = min(x - x0, y - y0, x0 + w - 1 - x, y0 + h - 1 - y)
+                if edge >= thick:
+                    continue
+                gap = False
+                for (side, at, half) in gates:
+                    if side in "ns" and abs(x - (x0 + at)) <= half and (y - y0 < thick if side == "n" else y0 + h - 1 - y < thick):
+                        gap = True
+                    if side in "we" and abs(y - (y0 + at)) <= half and (x - x0 < thick if side == "w" else x0 + w - 1 - x < thick):
+                        gap = True
+                if not gap:
+                    self.cells[(x, y)] = t
+
+    def building(self, x0, y0, w, h, wall, roof=None):
+        """A building standing on the rectangle: its walls a ring a cell thick, its roof inside."""
+        self.rect(x0, y0, w, h, wall)
+        if roof is not None and w > 2 and h > 2:
+            self.rect(x0 + 1, y0 + 1, w - 2, h - 2, roof)
+
+    def mass(self, cells, wall, roof=None):
+        """A building standing on any set of cells (a nave and its transept): walls wherever a
+        cell has a neighbour outside the set, the roof everywhere else."""
+        cells = set(cells)
+        for (x, y) in cells:
+            inside = all((x + ox, y + oy) in cells for oy in (-1, 0, 1) for ox in (-1, 0, 1))
+            self.cells[(x, y)] = roof if (inside and roof is not None) else wall
+
+    def disc(self, cx, cy, r, t, only=None):
+        k = int(math.ceil(r))
+        for y in range(cy - k, cy + k + 1):
+            for x in range(cx - k, cx + k + 1):
+                if math.hypot(x - cx, y - cy) <= r and (only is None or self.cells.get((x, y)) in only):
+                    self.cells[(x, y)] = t
+
+    def blob(self, cx, cy, r, t, salt, wobble=0.35):
+        """A disc with an uneven edge: a pond, a clearing, a clump of rock."""
+        k = int(math.ceil(r * (1 + wobble))) + 1
+        for y in range(cy - k, cy + k + 1):
+            for x in range(cx - k, cx + k + 1):
+                a = math.atan2(y - cy, x - cx)
+                edge = r * (1 + wobble * (math.sin(3 * a + salt) * 0.5 + math.sin(5 * a + salt * 1.7) * 0.3
+                                          + math.sin(2 * a + salt * 0.6) * 0.2))
+                if math.hypot(x - cx, y - cy) <= edge:
+                    self.cells[(x, y)] = t
+
+    def arc(self, cx, cy, r, t, a0, a1, thick=0.6):
+        """Cells on a circle between two angles (degrees, 0 along +x, turning toward +y)."""
+        k = int(r + 2)
+        for y in range(cy - k, cy + k + 1):
+            for x in range(cx - k, cx + k + 1):
+                if abs(math.hypot(x - cx, y - cy) - r) <= thick:
+                    a = math.degrees(math.atan2(y - cy, x - cx))
+                    if ((a - a0) % 360.0) <= ((a1 - a0) % 360.0 or 360.0):
+                        self.cells[(x, y)] = t
+
+    def ring_of(self, cx, cy, r, n, t, turn=0.0, skip=()):
+        """n things standing on a circle (a stone circle, a colonnade round a shrine)."""
+        out = []
+        for k in range(n):
+            if k in skip:
+                continue
+            a = turn + 2 * math.pi * k / n
+            p = (int(round(cx + r * math.cos(a))), int(round(cy + r * math.sin(a))))
+            self.cells[p] = t
+            out.append(p)
+        return out
+
+    def row(self, x0, y0, n, step, t, along="x"):
+        for k in range(n):
+            self.cells[(x0 + k * step, y0) if along == "x" else (x0, y0 + k * step)] = t
+
+    def grid_of(self, x0, y0, nx, ny, step, t, pick=None):
+        """Things set out every `step` cells each way (an orchard, a plot of graves): three cells
+        or more of ground between any two of them when step is four."""
+        for j in range(ny):
+            for i in range(nx):
+                tile = t if pick is None else pick(i, j)
+                if tile is not None:
+                    self.cells[(x0 + i * step, y0 + j * step)] = tile
+
+    def stamp(self, other, ox, oy, flip_x=False, flip_y=False, swap=False):
+        """Another canvas laid onto this one, its middle at (ox, oy), mirrored or turned."""
+        for (x, y), t in other.cells.items():
+            if swap:
+                x, y = y, x
+            if flip_x:
+                x = -x
+            if flip_y:
+                y = -y
+            self.cells[(ox + x, oy + y)] = t
+
+    def bounds(self):
+        xs = [x for (x, _) in self.cells]
+        ys = [y for (_, y) in self.cells]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def to_grid(self, half, fill):
+        n = 2 * half + 1
+        g = [[fill] * n for _ in range(n)]
+        for (x, y), t in self.cells.items():
+            if -half <= x <= half and -half <= y <= half:
+                g[y + half][x + half] = t
+        return g
+
+
+class Place:
+    """A region made here, as an Arena's parts (generate_maps.Arena): its grid, its middle, the
+    radius of its ground, its spawn points."""
+
+    def __init__(self, name, background, radius, canvas, fill, spawn_at, loose=None):
+        self.name, self.background, self.radius = name, background, radius
+        half = radius + 12
+        self.c = half
+        self.size = 2 * half + 1
+        self.grid = canvas.to_grid(half, fill)
+        if loose is not None:
+            scatter_loose(self, *loose)
+        # what is left too narrow becomes the cover beside it: none, if it was drawn right
+        self.filled = map_audit.fill_tight(self.grid) + map_audit.fill_side_rooms(self.grid, 60)
+        self.spawns = []
+        self.faults = []
+        g = self.grid
+        for (sx, sy) in spawn_at:
+            best = None
+            for oy in range(-6, 7):
+                for ox in range(-6, 7):
+                    x, y = half + sx + ox, half + sy + oy
+                    d = math.hypot(ox, oy)
+                    if best is not None and d >= best[0]:
+                        continue
+                    if all(g[y + j][x + i] in WALKABLE for j in (-2, -1, 0, 1, 2) for i in (-2, -1, 0, 1, 2)):
+                        best = (d, (x, y))
+            if best is None:
+                self.faults.append(f"{name}: no open ground near spawn ({sx},{sy})")
+            elif best[1] not in self.spawns:
+                self.spawns.append(best[1])
+
+
+def quarter(sx, sy, x0, y0, w, h):
+    """A rectangle given in a quarter's own frame (both axes counted outward from the middle of the
+    town) as one of the town's: (x0, y0, w, h) with its low corner first."""
+    return (x0 if sx > 0 else -(x0 + w - 1), y0 if sy > 0 else -(y0 + h - 1), w, h)
+
+
+def qpoint(sx, sy, x, y):
+    return (sx * x, sy * y)
+
+
+# ---------------------------------------------------------------------------
+# The Citadel
+# ---------------------------------------------------------------------------
+
+CITADEL_R = 116
+# a city block and the street beside it: thirteen cells and five, from eight out from an avenue's middle
+BLOCK_W, STREET_W, BLOCK_0 = 13, 5, 8
+PITCH = BLOCK_W + STREET_W
+
+
+def block_origin(i):
+    return BLOCK_0 + i * PITCH
+
+
+def citadel():
+    """The hub: a walled town round a fountain, a moat round its wall and a gate on each side.
+    Avenues run in from the gates to the plaza and a ring road runs inside the wall; between them
+    are four quarters, each its own: the castle (a keep in its bailey, the barracks along the
+    avenues), the market (a square of stalls, a guildhall, warehouses), the houses (red roofs,
+    gardens, a well on a green) and the cathedral with its park. Not symmetric: no match is played
+    here, and a town whose four quarters were one quarter mirrored read as a pattern, not a place."""
+    R = CITADEL_R
+    c = Canvas()
+    reach = R + 12
+
+    # -- the ground plan: moat, wall, the green under it, the ring road, the avenues, the plaza --
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                t = WATER                         # the moat
+            elif d > R:
+                t = CASTLE                        # the town's wall
+            elif d <= 4.6:
+                t = WATER                         # the fountain's basin
+            elif d <= 7.6:
+                t = STONE                         # its kerb
+            elif d <= 24:
+                t = COBBLE                        # the plaza
+            elif a <= 4:
+                t = COBBLE                        # the avenues
+            elif d > R - 6:
+                t = GRASS                         # the green under the wall
+            elif d > R - 13:
+                t = COBBLE                        # the ring road
+            else:
+                t = COBBLE                        # streets, until something is built
+            c.put(dx, dy, t)
+    c.put(0, 0, STATUE)                           # the fountain's figure
+
+    # the wall's towers, sixteen of them between the gates, and a pair at each gate
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        c.disc(int(round((R + 1.5) * math.cos(ang))), int(round((R + 1.5) * math.sin(ang))), 3.3, CASTLE)
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 1) - uy * side * 9, uy * (R + 1) + ux * side * 9, 3.6, CASTLE)
+            # a banner inside each gate, against its tower
+            c.put(ux * (R - 4) - uy * side * 9, uy * (R - 4) + ux * side * 9, BANNER)
+    # trees along the green, against the wall
+    for k in range(96):
+        ang = math.radians(360.0 * (k + 0.5) / 96)
+        x, y = int(round((R - 0.8) * math.cos(ang))), int(round((R - 0.8) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == GRASS:
+            c.put(x, y, TREE if k % 3 else BUSH)
+
+    # the plaza: a lawn in flower with a tree on it on each diagonal, lamps round the fountain,
+    # statues beyond the lawns, banners at its edge
+    for (qx, qy) in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        c.disc(qx * 10, qy * 10, 3.4, GRASS)
+        c.disc(qx * 10, qy * 10, 1.5, FLOWERS)
+        c.put(qx * 10, qy * 10, TREE)
+    c.ring_of(0, 0, 11, 8, LAMP, turn=math.radians(22.5))
+    c.ring_of(0, 0, 20, 4, STATUE, turn=math.radians(45))
+    c.ring_of(0, 0, 21, 8, BANNER, turn=math.radians(22.5))
+
+    built = set()   # the blocks (quarter, i, j) something has been built on
+
+    def block_free(i, j):
+        """A block of the street grid is the town's to build on if it lies wholly between the
+        plaza and the ring road."""
+        x0, y0 = block_origin(i), block_origin(j)
+        x1, y1 = x0 + BLOCK_W - 1, y0 + BLOCK_W - 1
+        return math.hypot(x0, y0) >= 27 and math.hypot(x1, y1) <= R - 15
+
+    def take(q, blocks):
+        for (i, j) in blocks:
+            built.add((q, i, j))
+
+    # -- north-west (up the screen from the plaza): the castle --
+    q = (-1, -1)
+    castle_quarter(c, q)
+    take(q, [(i, j) for i in range(1, 4) for j in range(1, 4)] + [(2, 0), (0, 2), (4, 1), (4, 2), (1, 4), (2, 4)])
+    for (i, j) in ((0, 0), (1, 0), (3, 0), (4, 0), (0, 1), (0, 3), (0, 4)):
+        if block_free(i, j):
+            barracks(c, q, i, j)
+            take(q, [(i, j)])
+
+    # -- north-east (to the right): the market --
+    q = (1, -1)
+    market_quarter(c, q)
+    take(q, [(1, 1), (2, 1), (1, 2), (2, 2), (3, 1), (3, 2), (1, 3), (2, 3)])
+
+    # -- south-west (to the left): the cathedral and its park --
+    q = (-1, 1)
+    cathedral_quarter(c, q)
+    take(q, [(i, j) for i in range(1, 5) for j in range(0, 4)] + [(0, 2), (0, 3), (1, 4), (2, 4)])
+
+    # -- everything else: houses, most of them in the south-east; where the ring road leaves no
+    # room for a whole block, a cottage on the corner of it nearest the plaza --
+    for q in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        for j in range(6):
+            for i in range(6):
+                if (q, i, j) in built:
+                    continue
+                if block_free(i, j):
+                    house_block(c, q, i, j)
+                elif math.hypot(block_origin(i), block_origin(j)) >= 27 and \
+                        math.hypot(block_origin(i) + 6, block_origin(j) + 6) <= R - 16 and \
+                        all(c.get(*qpoint(q[0], q[1], block_origin(i) + ox, block_origin(j) + oy)) == COBBLE
+                            for oy in range(-2, 9) for ox in range(-2, 9)):
+                    c.building(*quarter(q[0], q[1], block_origin(i), block_origin(j), 7, 7), THATCH)
+                    c.put(*qpoint(q[0], q[1], block_origin(i) + 7, block_origin(j) + 2), HAYSTACK)
+                    c.put(*qpoint(q[0], q[1], block_origin(i) + 7, block_origin(j) + 3), CRATES)
+
+    # the avenues: lamps, trees and banners down both sides: against a block's front where one
+    # stands there, and only where the ground behind is open for three cells where none does
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(30, R - 16, 6)):
+            for side in (-1, 1):
+                def at(lat):
+                    return c.get(ux * d - uy * side * lat, uy * d + ux * side * lat)
+                if at(8) not in WALKABLE or all(at(lat) in WALKABLE for lat in (8, 9, 10)):
+                    c.put(ux * d - uy * side * 7, uy * d + ux * side * 7, (LAMP, TREE, BANNER, TREE)[k % 4])
+
+    # where the paving is still bare for eleven cells each way, a round of lawn with a tree on it
+    # (now and then a lamp, or a well): the town's corners under the ring road are squares, not car parks
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx, gy, 2401) * 3), gy + int(h01(gx, gy, 2403) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) == COBBLE for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx, gy, 2405)
+                c.disc(x, y, 2.6, GRASS)
+                c.put(x, y, WELL if r < 0.08 else LAMP if r < 0.2 else BUSH if r < 0.3 else TREE)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(17 * math.cos(ang))), int(round(17 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Citadel", "sky", R, c, WATER, spawn_at)
+
+
+def castle_quarter(c, q):
+    """The keep in its bailey: a curtain wall with a tower at each corner and a gate toward each
+    avenue, a parade ground before each gate; inside, the keep under its slate roof, a turret at
+    each corner, a training yard and a garden."""
+    sx, sy = q
+    lo, hi = 27, 69                       # the bailey, in the quarter's frame, both ways
+    span = hi - lo + 1
+    mid = (lo + hi) // 2 - lo
+    x0, y0, w, h = quarter(sx, sy, lo, lo, span, span)
+    c.rect(x0, y0, w, h, STONE)
+    # the gates are in the two walls that face the avenues: the low sides of the quarter's frame
+    gates = [("n" if sy > 0 else "s", mid, 3), ("w" if sx > 0 else "e", mid, 3)]
+    c.frame(x0, y0, w, h, CASTLE, thick=2, gates=gates)
+    for (cx, cy) in ((lo, lo), (hi, lo), (lo, hi), (hi, hi)):
+        px, py = qpoint(sx, sy, cx, cy)
+        c.rect(px - 2, py - 2, 5, 5, CASTLE)
+    # a banner either side of each gate, inside, against the wall
+    for (gx, gy) in ((lo + mid - 5, lo + 2), (lo + mid + 5, lo + 2), (lo + 2, lo + mid - 5), (lo + 2, lo + mid + 5)):
+        c.put(*qpoint(sx, sy, gx, gy), BANNER)
+    # the keep
+    kx, ky, kw, kh = quarter(sx, sy, 42, 42, 15, 15)
+    c.rect(kx, ky, kw, kh, CASTLE)
+    c.rect(kx + 2, ky + 2, kw - 4, kh - 4, SLATE_ROOF)
+    c.rect(kx + 5, ky + 5, kw - 10, kh - 10, CASTLE)       # the great tower, through the roof
+    for (cx, cy) in ((42, 42), (56, 42), (42, 56), (56, 56)):
+        px, py = qpoint(sx, sy, cx, cy)
+        c.rect(px - 1, py - 1, 3, 3, CASTLE)
+    # the training yard: bare earth, a rack of crates against the curtain
+    c.rect(*quarter(sx, sy, 30, 56, 9, 10), DIRT)
+    for k in range(4):
+        c.put(*qpoint(sx, sy, 29, 58 + k), CRATES)
+    # the garden, a tree in it
+    c.rect(*quarter(sx, sy, 58, 30, 8, 8), GRASS)
+    c.rect(*quarter(sx, sy, 60, 32, 4, 4), FLOWERS)
+    c.put(*qpoint(sx, sy, 62, 34), TREE)
+    # the stable, against the far wall, hay beside it
+    c.building(*quarter(sx, sy, 44, 63, 13, 5), THATCH)
+    for k in (58, 59):
+        c.put(*qpoint(sx, sy, k, 67), HAYSTACK)
+    # statues before the keep's doors, a well, lamps against the curtain
+    for (px, py) in ((49, 36), (36, 49)):
+        c.put(*qpoint(sx, sy, px, py), STATUE)
+    c.put(*qpoint(sx, sy, 62, 50), WELL)
+    for k in (35, 61):
+        c.put(*qpoint(sx, sy, 66, k), LAMP)
+    c.put(*qpoint(sx, sy, 35, 66), LAMP)
+    # the parade grounds before the gates: flagstones, a statue, banners
+    for (i, j) in ((2, 0), (0, 2)):
+        bx, by = block_origin(i), block_origin(j)
+        c.rect(*quarter(sx, sy, bx, by, BLOCK_W, BLOCK_W), STONE)
+        c.put(*qpoint(sx, sy, bx + 6, by + 6), STATUE)
+        for (ox, oy) in ((1, 1), (11, 1), (1, 11), (11, 11)):
+            c.put(*qpoint(sx, sy, bx + ox, by + oy), BANNER)
+
+
+def barracks(c, q, i, j):
+    """A block of the castle's quarter outside the bailey: a long hall of dressed stone, its yard
+    beside it with crates against the wall."""
+    sx, sy = q
+    bx, by = block_origin(i), block_origin(j)
+    along_x = (i + j) % 2 == 0
+    if along_x:
+        c.building(*quarter(sx, sy, bx, by, BLOCK_W, 5), HALL, SLATE_ROOF)
+        c.rect(*quarter(sx, sy, bx, by + 5, BLOCK_W, 8), STONE)
+        for k in (2, 3, 9, 10):
+            c.put(*qpoint(sx, sy, bx + k, by + 5), CRATES)
+        c.put(*qpoint(sx, sy, bx + 6, by + 9), BANNER)
+    else:
+        c.building(*quarter(sx, sy, bx, by, 5, BLOCK_W), HALL, SLATE_ROOF)
+        c.rect(*quarter(sx, sy, bx + 5, by, 8, BLOCK_W), STONE)
+        for k in (2, 3, 9, 10):
+            c.put(*qpoint(sx, sy, bx + 5, by + k), CRATES)
+        c.put(*qpoint(sx, sy, bx + 9, by + 6), BANNER)
+
+
+def market_quarter(c, q):
+    """The market: a square of flagstones four blocks across, rows of stalls on it round a well,
+    crates at the ends of the rows, a guildhall on one side and warehouses on another."""
+    sx, sy = q
+    lo = block_origin(1)
+    span = 2 * BLOCK_W + STREET_W          # 31
+    c.rect(*quarter(sx, sy, lo, lo, span, span), STONE)
+    mid = lo + span // 2
+    c.put(*qpoint(sx, sy, mid, mid), WELL)
+    # rows of six stalls, an aisle five wide between rows, the middle of the square clear
+    for ry in (lo + 3, lo + 9, lo + span - 10, lo + span - 4):
+        for rx in (lo + 3, lo + span - 9):
+            for k in range(6):
+                c.put(*qpoint(sx, sy, rx + k, ry), STALL)
+            c.put(*qpoint(sx, sy, rx + (6 if rx == lo + 3 else -1), ry), CRATES)
+    for (px, py) in ((mid - 5, mid - 5), (mid + 5, mid - 5), (mid - 5, mid + 5), (mid + 5, mid + 5)):
+        c.put(*qpoint(sx, sy, px, py), LAMP)
+    for (px, py) in ((lo, lo), (lo + span - 1, lo), (lo, lo + span - 1), (lo + span - 1, lo + span - 1)):
+        c.put(*qpoint(sx, sy, px, py), BANNER)
+    # the guildhall, the two blocks beyond the square away from the plaza: a long wing and three
+    # short ones toward the square, a court five wide between each pair, banners at their mouths
+    gx = block_origin(3)
+    hall = {(x, y) for y in range(lo + 3, lo + span - 3) for x in range(gx + 8, gx + 13)}
+    for wy in (lo + 3, lo + 13, lo + 23):
+        hall |= {(x, y) for y in range(wy, wy + 5) for x in range(gx, gx + 8)}
+    c.mass({qpoint(sx, sy, x, y) for (x, y) in hall}, HALL, SLATE_ROOF)
+    for wy in (lo + 8, lo + 18):
+        c.rect(*quarter(sx, sy, gx, wy, 8, 5), STONE)
+    for k in (lo + 1, lo + span - 2):
+        c.put(*qpoint(sx, sy, gx + 3, k), BANNER)
+        c.put(*qpoint(sx, sy, gx + 9, k), BANNER)
+    # the warehouses, the two blocks on its other side: sheds under thatch, crates stacked before them
+    wy = block_origin(3)
+    for bx in (lo, lo + PITCH):
+        for ox in (0, 8):
+            c.building(*quarter(sx, sy, bx + ox, wy + 2, 5, 9), THATCH)
+            for k in (1, 2, 3):
+                c.put(*qpoint(sx, sy, bx + ox + k, wy + 1), CRATES)
+
+
+def cathedral_quarter(c, q):
+    """The cathedral, a nave and a transept under slate on a court of flagstones, statues and
+    columns before its door; and beyond it the park: lawns in flower round a pond, walks through
+    them, trees and hedges."""
+    sx, sy = q
+    # the court: three blocks by two, nearest the plaza
+    c.rect(*quarter(sx, sy, 26, 8, 49, 31), STONE)
+    nave = set()
+    for y in range(13, 37):
+        for x in range(45, 52):
+            nave.add((x, y))
+    for y in range(22, 29):
+        for x in range(36, 61):
+            nave.add((x, y))
+    c.mass({qpoint(sx, sy, x, y) for (x, y) in nave}, HALL, SLATE_ROOF)
+    # its two towers, either side of the door that faces the avenue
+    c.rect(*quarter(sx, sy, 42, 11, 3, 4), CASTLE)
+    c.rect(*quarter(sx, sy, 52, 11, 3, 4), CASTLE)
+    for (px, py) in ((30, 12), (30, 23), (30, 34), (66, 12), (66, 23), (66, 34)):
+        c.put(*qpoint(sx, sy, px, py), STATUE)
+    for (px, py) in ((40, 34), (56, 34), (38, 12), (58, 12)):
+        c.put(*qpoint(sx, sy, px, py), COLUMN)
+    for (px, py) in ((27, 9), (73, 9), (27, 37), (73, 37), (48, 9)):
+        c.put(*qpoint(sx, sy, px, py), TREE if px != 48 else BANNER)
+    for (px, py) in ((34, 37), (48, 37), (62, 37)):
+        c.put(*qpoint(sx, sy, px, py), LAMP)
+    # the park: the rest of the quarter out to the ring road
+    R = CITADEL_R
+    for y in range(44, R):
+        for x in range(8, R):
+            d = math.hypot(x, y)
+            if d > R - 15 or d < 27:
+                continue
+            c.put(*qpoint(sx, sy, x, y), GRASS)
+    for x in range(26, R):
+        for y in range(80, R):
+            if math.hypot(x, y) <= R - 15:
+                c.put(*qpoint(sx, sy, x, y), GRASS)
+    # flowers in drifts
+    for y in range(44, R):
+        for x in range(8, R):
+            p = qpoint(sx, sy, x, y)
+            if c.get(*p) == GRASS and math.hypot(x, y) <= R - 15 and gm.noise(x, y, 5.0, 2203) > 0.66:
+                c.put(*p, FLOWERS)
+    # the pond, and a walk round it and out to the streets
+    px, py = qpoint(sx, sy, 40, 64)
+    for a in range(0, 360, 2):
+        for r in (12, 13, 14):
+            x, y = int(round(px + r * math.cos(math.radians(a)))), int(round(py + r * math.sin(math.radians(a))))
+            if c.get(x, y) in (GRASS, FLOWERS):
+                c.put(x, y, PATH)
+    for k in range(-2, 3):
+        for y in range(44, 52):
+            p = qpoint(sx, sy, 40 + k, y)
+            if c.get(*p) in (GRASS, FLOWERS):
+                c.put(*p, PATH)
+    c.blob(px, py, 6.5, WATER, 3.1, wobble=0.22)
+    # trees in clumps and alone, hedges, a statue on the lawn
+    for (tx, ty, r) in ((16, 54, 2.6), (66, 52, 3.0), (20, 84, 2.4), (62, 78, 2.8)):
+        x, y = qpoint(sx, sy, tx, ty)
+        c.blob(x, y, r, TREE, tx * 0.7, wobble=0.25)
+    for (tx, ty) in ((26, 70), (54, 64), (40, 84), (30, 96), (52, 90), (72, 66), (14, 68), (48, 50), (30, 50)):
+        p = qpoint(sx, sy, tx, ty)
+        if c.get(*p) in (GRASS, FLOWERS):
+            c.put(*p, TREE if (tx + ty) % 3 else BUSH)
+    for (tx, ty) in ((22, 58), (58, 58)):
+        c.put(*qpoint(sx, sy, tx, ty), STATUE)
+
+
+def house_block(c, q, i, j):
+    """A block of houses, one of a few kinds by where it is: a big house, an L round its yard, two
+    rows with a garden of hedges and trees between them, a house beside its garden, a green with a
+    well. Red roofs for the most part, slate here and there, thatch out by the wall."""
+    sx, sy = q
+    bx, by = block_origin(i), block_origin(j)
+    r = h01(i * 5 + (sx > 0) * 2 + (sy > 0), j, 2301)
+    r2 = h01(i, j * 7 + (sx > 0) * 2 + (sy > 0), 2303)
+    far = math.hypot(bx + 6, by + 6) > 78
+    wall, roof = (HOUSE, ROOF) if r2 < 0.72 else (HALL, SLATE_ROOF)
+    if far and r2 > 0.5:
+        wall, roof = THATCH, None
+
+    def rect(x0, y0, w, h, t):
+        c.rect(*quarter(sx, sy, bx + x0, by + y0, w, h), t)
+
+    def building(x0, y0, w, h):
+        c.building(*quarter(sx, sy, bx + x0, by + y0, w, h), wall, roof)
+
+    def put(x, y, t):
+        c.put(*qpoint(sx, sy, bx + x, by + y), t)
+
+    def mass(cells):
+        c.mass({qpoint(sx, sy, bx + x, by + y) for (x, y) in cells}, wall, roof)
+
+    if r < 0.12:
+        # a green: a lawn, a well in the middle, a tree in each corner
+        rect(0, 0, BLOCK_W, BLOCK_W, GRASS)
+        rect(4, 4, 5, 5, FLOWERS)
+        put(6, 6, WELL)
+        for (x, y) in ((1, 1), (11, 1), (1, 11), (11, 11)):
+            put(x, y, TREE)
+    elif r < 0.42:
+        # four small houses, an alley between each pair, a garden where the alleys would meet
+        for (x, y) in ((0, 0), (8, 0), (0, 8), (8, 8)):
+            building(x, y, 5, 5)
+        rect(5, 5, 3, 3, BUSH)
+        put(6, 6, TREE)
+    elif r < 0.57:
+        # an L of a house round a yard, a tree in the yard
+        mass({(x, y) for y in range(BLOCK_W) for x in range(BLOCK_W) if x < 5 or y < 5})
+        rect(5, 5, 8, 8, STONE)
+        put(9, 9, TREE)
+    elif r < 0.74:
+        # two rows, a garden of hedges between them
+        building(0, 0, BLOCK_W, 5)
+        building(0, 8, BLOCK_W, 5)
+        rect(0, 5, BLOCK_W, 3, BUSH)
+        for x in (2, 6, 10):
+            put(x, 6, TREE)
+    elif r < 0.90:
+        # a house beside its garden
+        building(0, 0, 6, BLOCK_W)
+        rect(6, 0, 7, BLOCK_W, GRASS)
+        rect(8, 2, 3, 9, FLOWERS)
+        put(9, 6, TREE if r2 < 0.5 else WELL)
+    else:
+        # a house of three wings round a court open to the street
+        mass({(x, y) for y in range(BLOCK_W) for x in range(BLOCK_W) if not (4 <= x <= 8 and y >= 4)})
+        rect(4, 4, 5, 9, STONE)
+
+
+# ---------------------------------------------------------------------------
+# The Acropolis
+# ---------------------------------------------------------------------------
+
+ACROPOLIS_R = 110
+
+
+def acropolis():
+    """Greek myth's ground: a temple city on a plateau ringed by cliffs. In the middle the great
+    temple, marble under a red roof in its colonnade, on a precinct of flagstones; sacred ways in
+    from the four gates, columns, statues and cypresses along them; and round it a theatre (arcs of
+    marble seats about its floor), the agora (two long stoas, stalls, a fountain), a sanctuary of
+    pools in broken colonnades with a round shrine, and villas among their vineyards. Cypress
+    groves, outcrops and meadow flowers between."""
+    R = ACROPOLIS_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R:
+                t = CLIFF
+            elif a <= 3 and d > 30:
+                t = STONE                              # the sacred ways
+            elif 30 <= d <= 34:
+                t = STONE                              # the way round the precinct
+            elif gm.noise(dx + 300, dy + 300, 5.5, 917) > 0.80 and d > 36:
+                t = FLOWERS
+            else:
+                t = GRASS
+            c.put(dx, dy, t)
+
+    # the precinct and the great temple
+    c.rect(-15, -25, 31, 51, STONE)
+    c.rect(-4, -12, 9, 25, MARBLE)
+    c.rect(-2, -10, 5, 21, ROOF)                        # its roof inside a cornice two cells deep
+    for y in range(-16, 17, 4):
+        c.put(-8, y, COLUMN)
+        c.put(8, y, COLUMN)
+    for x in range(-4, 5, 4):
+        c.put(x, -16, COLUMN)
+        c.put(x, 16, COLUMN)
+    for (x, y) in ((-12, -22), (12, -22), (-12, 22), (12, 22)):
+        c.put(x, y, STATUE)
+    for (x, y) in ((0, -21), (0, 21)):
+        c.put(x, y, LAMP)                               # the altars' fires
+
+    # along the sacred ways: a column, a statue, a cypress, in turn, both sides
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(40, R - 6, 6)):
+            for side in (-1, 1):
+                t = (COLUMN, CYPRESS, STATUE, CYPRESS)[k % 4]
+                c.put(ux * d - uy * side * 6, uy * d + ux * side * 6, t)
+
+    theatre(c, 50, -50)
+    agora(c, (1, 1))
+    sanctuary(c, (-1, 1))
+    villas(c, (-1, -1))
+
+    # cypress woods in what is left, clear of everything built, and outcrops of the plateau's rock
+    taken = {p for p, t in c.cells.items() if t not in (GRASS, FLOWERS)}
+    near = set()
+    for (x, y) in taken:
+        if math.hypot(x, y) <= R:
+            for oy in range(-6, 7):
+                for ox in range(-6, 7):
+                    near.add((x + ox, y + oy))
+    for dy in range(-R, R + 1):
+        for dx in range(-R, R + 1):
+            d = math.hypot(dx, dy)
+            if d > R - 9 or (dx, dy) in near:
+                continue
+            if gm.noise(dx + 300, dy + 300, 9.0, 913) > 0.80:
+                c.put(dx, dy, CYPRESS)
+    for k in range(40):
+        ang, d = 6.28 * h01(k, 1, 951), 40 + h01(k, 2, 951) * (R - 54)
+        x, y = int(round(d * math.cos(ang))), int(round(d * math.sin(ang)))
+        if all(c.get(x + ox, y + oy) in (GRASS, FLOWERS) for oy in range(-8, 9) for ox in range(-8, 9)):
+            c.blob(x, y, 1.8 + h01(k, 3, 951) * 1.4, CLIFF, k * 1.9, wobble=0.2)
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(38 * math.cos(ang))), int(round(38 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (48, 70, 94):
+            spawn_at.append((ux * d + uy * 1, uy * d + ux * 1))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 12) * math.cos(ang))), int(round((R - 12) * math.sin(ang)))))
+    loose = ({GRASS, FLOWERS}, lambda x, y, r: RUINS if r < 0.005 else ROCK if r < 0.010 else BUSH if r < 0.014 else None,
+             947, lambda x, y: 36 < math.hypot(x, y) < R - 4)
+    return Place("The Acropolis", "sky", R, c, CLIFF, spawn_at, loose)
+
+
+def theatre(c, cx, cy):
+    """A theatre cut into the hill: a round floor with a statue on it, three arcs of marble seats
+    rising behind it, eight cells of ground between each (an aisle that runs along a diagonal of
+    the grid is five wide only if it is seven across), open toward the temple; a stage house across
+    the open side."""
+    toward = math.degrees(math.atan2(-cy, -cx))      # the way to the middle of the city
+    c.disc(cx, cy, 33, GRASS, only=(GRASS, FLOWERS))
+    c.disc(cx, cy, 5.2, STONE)
+    c.put(cx, cy, STATUE)
+    for r in (9, 18, 27):
+        c.arc(cx, cy, r, MARBLE, toward + 80, toward - 80)
+    # the stage house, between the floor and the temple
+    ux, uy = math.cos(math.radians(toward)), math.sin(math.radians(toward))
+    sx, sy = int(round(cx + ux * 15)), int(round(cy + uy * 15))
+    c.building(sx - 4, sy - 2, 9, 5, MARBLE, ROOF)
+
+
+def agora(c, q):
+    """The agora: a square of flagstones, a stoa along two of its sides (a long hall of marble
+    under a red roof, columns before it), stalls in rows, a fountain in the middle, statues."""
+    sx, sy = q
+    lo, span = 36, 37
+    c.rect(*quarter(sx, sy, lo, lo, span, span), STONE)
+    # the stoas: along the two far sides, a way seven wide between their ends
+    c.building(*quarter(sx, sy, lo + span - 5, lo, 5, span - 12), MARBLE, ROOF)
+    c.building(*quarter(sx, sy, lo, lo + span - 5, span - 12, 5), MARBLE, ROOF)
+    for k in range(lo + 1, lo + span - 12, 4):
+        c.put(*qpoint(sx, sy, lo + span - 9, k), COLUMN)
+        c.put(*qpoint(sx, sy, k, lo + span - 9), COLUMN)
+    mid = lo + 13
+    c.put(*qpoint(sx, sy, mid, mid), WELL)
+    # two rows of stalls, an aisle between them and the well
+    for k in range(5):
+        c.put(*qpoint(sx, sy, lo + 4 + k, lo + 4), STALL)
+        c.put(*qpoint(sx, sy, lo + 16 + k, lo + 4), STALL)
+        c.put(*qpoint(sx, sy, lo + 4, lo + 16 + k), STALL)
+    for (px, py) in ((lo, lo), (lo + 19, lo + 19), (lo + 4, lo + 10)):
+        c.put(*qpoint(sx, sy, px, py), STATUE)
+
+
+def sanctuary(c, q):
+    """The sanctuary: pools in rings of columns, some standing and some fallen, a floor of
+    flagstones round each; a round shrine, eight columns about a statue; cypresses behind."""
+    sx, sy = q
+    for (px, py, salt) in ((46, 46, 1), (74, 38, 2), (38, 76, 3)):
+        x, y = qpoint(sx, sy, px, py)
+        c.disc(x, y, 9.0, STONE)
+        c.disc(x, y, 3.0, WATER)
+        for k in range(10):
+            if k in (0, 5):
+                continue                               # the ways in, toward the temple and away
+            a = math.atan2(-y, -x) + 2 * math.pi * k / 10
+            p = (int(round(x + 10 * math.cos(a))), int(round(y + 10 * math.sin(a))))
+            c.put(*p, COLUMN if (k + salt) % 3 else RUINS)
+    x, y = qpoint(sx, sy, 68, 66)
+    c.disc(x, y, 7.5, STONE)
+    c.ring_of(x, y, 5, 8, COLUMN, turn=math.radians(22.5))
+    c.put(x, y, STATUE)
+    for (px, py) in ((58, 84), (84, 56), (24, 60), (60, 24)):
+        x, y = qpoint(sx, sy, px, py)
+        a = math.degrees(math.atan2(-y, -x))
+        c.arc(x, y, 5, CYPRESS, a + 75, a - 75, thick=0.75)
+
+
+def villas(c, q):
+    """Villas among their vineyards: a house under a red roof with its court, rows of vines set
+    out beside it, a well; an olive grove between them."""
+    sx, sy = q
+    for (px, py, turn) in ((44, 44, 0), (72, 40, 1), (40, 74, 0)):
+        c.building(*quarter(sx, sy, px, py, 11, 5), HOUSE, ROOF)
+        c.building(*quarter(sx, sy, px, py + 5, 5, 4), HOUSE, ROOF)
+        c.rect(*quarter(sx, sy, px + 5, py + 5, 6, 7), STONE)
+        c.rect(*quarter(sx, sy, px, py + 9, 5, 3), STONE)
+        c.put(*qpoint(sx, sy, px + 8, py + 9), WELL)
+        # the vines: a grid of bushes four apart
+        for j in range(4):
+            for i in range(5):
+                vx, vy = (px - 2 + i * 4, py + 17 + j * 4) if turn == 0 else (px + 17 + j * 4, py - 2 + i * 4)
+                if math.hypot(vx, vy) <= ACROPOLIS_R - 9:
+                    c.put(*qpoint(sx, sy, vx, vy), BUSH)
+    for (px, py) in ((66, 70), (80, 62)):
+        x, y = qpoint(sx, sy, px, py)
+        c.blob(x, y, 3.2, TREE, px * 0.9, wobble=0.2)
+
+
+def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
+    """Loose props over a place's open ground, each three cells or more from any other cover."""
+    g, n, c = place.grid, place.size, place.c
+    wanted = {}
+    for y in range(gap, n - gap):
+        for x in range(gap, n - gap):
+            if g[y][x] in on and keep(x - c, y - c):
+                t = fn(x - c, y - c, h01(x, y, salt))
+                if t is not None:
+                    wanted[(x, y)] = (t, h01(x, y, salt + 2))
+    for (x, y), (t, draw) in wanted.items():
+        ok = True
+        for oy in range(-gap, gap + 1):
+            for ox in range(-gap, gap + 1):
+                if (ox, oy) == (0, 0):
+                    continue
+                if g[y + oy][x + ox] not in WALKABLE:
+                    ok = False
+                other = wanted.get((x + ox, y + oy))
+                if other is not None and other[1] >= draw:
+                    ok = False
+        if ok:
+            g[y][x] = t
+
+
+# ---------------------------------------------------------------------------
+# The places out in the wilds
+# ---------------------------------------------------------------------------
+#
+# Each is a function of a seed that draws on a Canvas round (0, 0) and returns it with its radius:
+# how far from its middle anything of it stands. generate_realm.py picks where each goes (clear of
+# the roads, the regions, the borders and each other), lays its cells over the wilderness, and
+# keeps the woods and the loose rocks a few cells back from it. A cell set to None is ground the
+# place wants clear but leaves to the biome to paint.
+
+def _clear(c, r):
+    c.disc(0, 0, r, None)
+
+
+def lake(seed, tile, shore=None, ring=None, r=None):
+    """A pond or a lake of the biome's own water (ice by the Tundra, lava by the volcano), a shore
+    round it, something growing or standing along the shore."""
+    c = Canvas()
+    r = r or 7 + int(h01(seed, 1, 3001) * 8)
+    _clear(c, r + 7)
+    if shore is not None:
+        c.blob(0, 0, r + 2.5, shore, seed * 1.3)
+    c.blob(0, 0, r, tile, seed * 1.3)
+    if ring is not None:
+        n = max(5, int(2 * math.pi * (r + 5) / 9))
+        for k in range(n):
+            if h01(seed, k, 3003) < 0.3:
+                continue
+            a = 2 * math.pi * (k + h01(seed, k, 3005) * 0.5) / n
+            p = (int(round((r + 5.5) * math.cos(a))), int(round((r + 5.5) * math.sin(a))))
+            if c.get(*p) is None:
+                c.put(*p, ring)
+    return c, r + 7
+
+
+def knots(seed, tile, n=None, spread=14):
+    """Clumps of rock (crags, basalt, mesas, blocks of ice) a few cells across with ways five wide
+    and more between them: cover to fight round."""
+    c = Canvas()
+    n = n or 5 + int(h01(seed, 2, 3011) * 4)
+    _clear(c, spread + 6)
+    placed = []
+    for k in range(n * 6):
+        if len(placed) >= n:
+            break
+        a = 2 * math.pi * h01(seed, k, 3013)
+        d = spread * math.sqrt(h01(seed, k, 3015))
+        x, y = int(round(d * math.cos(a))), int(round(d * math.sin(a)))
+        rad = 1.6 + h01(seed, k, 3017) * 1.8
+        if all(math.hypot(x - px, y - py) >= rad + pr + 6 for (px, py, pr) in placed):
+            placed.append((x, y, rad))
+            c.blob(x, y, rad, tile, seed + k, wobble=0.25)
+    return c, spread + 6
+
+
+def circle(seed, stone, middle=None, floor=None, r=None):
+    """A circle of standing things (stones, snowmen, obelisks, statues) about something in the
+    middle: a place people meet, and fight."""
+    c = Canvas()
+    r = r or 7 + int(h01(seed, 3, 3021) * 3)
+    _clear(c, r + 5)
+    if floor is not None:
+        c.disc(0, 0, r - 2.5, floor)
+    n = max(6, int(2 * math.pi * r / 5.2))
+    c.ring_of(0, 0, r, n, stone, turn=h01(seed, 4, 3023) * 6.28)
+    if middle is not None:
+        c.put(0, 0, middle)
+    return c, r + 5
+
+
+def grove(seed, tree, inside=None, floor=None):
+    """A horseshoe of trees three deep with a clearing inside it and one wide mouth."""
+    c = Canvas()
+    r = 9 + int(h01(seed, 5, 3031) * 4)
+    _clear(c, r + 6)
+    mouth = h01(seed, 6, 3033) * 360.0
+    for rr in (r, r + 1, r + 2):
+        c.arc(0, 0, rr, tree, mouth + 55, mouth - 55, thick=0.75)
+    if floor is not None:
+        c.disc(0, 0, r - 3.5, floor)
+    if inside is not None:
+        c.ring_of(0, 0, r - 5, 5, inside, turn=h01(seed, 7, 3035) * 6.28)
+    return c, r + 6
+
+
+def orchard(seed, tree, floor=None, nx=None, ny=None, other=None):
+    """Trees (or graves, or vines) set out in rows four cells apart."""
+    c = Canvas()
+    nx = nx or 5 + int(h01(seed, 8, 3041) * 3)
+    ny = ny or 4 + int(h01(seed, 9, 3043) * 3)
+    w, h = (nx - 1) * 4, (ny - 1) * 4
+    r = int(math.hypot(w, h) / 2) + 5
+    _clear(c, r)
+    if floor is not None:
+        c.rect(-w // 2 - 2, -h // 2 - 2, w + 5, h + 5, floor)
+    c.grid_of(-w // 2, -h // 2, nx, ny, 4, tree,
+              pick=None if other is None else (lambda i, j: other if h01(seed + i, j, 3045) < 0.18 else tree))
+    return c, r
+
+
+def camp(seed, tent=TENT, extras=(CRATES,), middle=LAMP, floor=None, banner=BANNER):
+    """A camp: tents in a ring about a fire, what they carry stacked beside them, a banner."""
+    c = Canvas()
+    n = 4 + int(h01(seed, 10, 3051) * 3)
+    r = 7
+    _clear(c, r + 6)
+    if floor is not None:
+        c.disc(0, 0, r - 2.5, floor)
+    turn = h01(seed, 11, 3053) * 6.28
+    spots = c.ring_of(0, 0, r, n + 1, tent, turn=turn, skip=(0,))
+    for k, (x, y) in enumerate(spots):
+        if extras and h01(seed, k, 3055) < 0.6:
+            # beside the tent, further out, touching it
+            ox = 1 if x > 0 else -1
+            c.put(x + ox, y, extras[k % len(extras)])
+    if middle is not None:
+        c.put(0, 0, middle)
+    if banner is not None:
+        c.put(int(round((r + 3) * math.cos(turn))), int(round((r + 3) * math.sin(turn))), banner)
+    return c, r + 6
+
+
+def hamlet(seed, wall=THATCH, roof=None, floor=PATH, yard=(HAYSTACK,), middle=WELL, lamp=LAMP):
+    """A hamlet: a few cottages round a green with a well on it, lanes seven wide between them,
+    what the people keep stacked against their walls."""
+    c = Canvas()
+    _clear(c, 24)
+    c.disc(0, 0, 7.5, floor)
+    if middle is not None:
+        c.put(0, 0, middle)
+    turn = int(h01(seed, 12, 3061) * 4)
+    plots = [(-16, -15, 7, 5), (6, -17, 5, 7), (10, 7, 7, 5), (-13, 9, 5, 7), (-3, 14, 7, 5)]
+    n = 3 + int(h01(seed, 13, 3063) * 3)
+    for k, (x0, y0, w, h) in enumerate(plots[:n]):
+        for _ in range(turn):
+            x0, y0, w, h = -(y0 + h - 1), x0, h, w
+        c.building(x0, y0, w, h, wall, roof)
+        if yard:
+            # against the wall that faces away from the green
+            t = yard[k % len(yard)]
+            side_x = x0 - 1 if x0 + w / 2 < 0 else x0 + w
+            c.put(side_x, y0 + 1, t)
+            c.put(side_x, y0 + 2, t)
+    if lamp is not None:
+        for (x, y) in ((5, 0), (-5, 0)):
+            c.put(x, y, lamp)
+    return c, 24
+
+
+def farmstead(seed):
+    """A farm: the house and its barn, a field of turned earth fenced on three sides with its
+    stacks of hay, a well in the yard."""
+    c = Canvas()
+    _clear(c, 22)
+    c.building(-16, -11, 9, 5, HOUSE, ROOF)
+    c.building(-16, 2, 5, 9, THATCH)
+    c.put(-11, 4, HAYSTACK)
+    c.put(-11, 5, CRATES)
+    c.rect(-7, -5, 7, 7, PATH)
+    c.put(-4, -2, WELL)
+    # the field
+    c.rect(2, -13, 15, 25, DIRT)
+    c.frame(1, -14, 17, 27, FENCE, gates=[("w", 13, 4), ("n", 8, 3), ("s", 8, 3)])
+    for j in range(5):
+        for i in range(3):
+            if h01(seed + i, j, 3071) < 0.75:
+                c.put(5 + i * 4, -9 + j * 4, HAYSTACK)
+    return c, 22
+
+
+def court(seed, wall, floor, middle=None, corner=None, half=None, inside=None):
+    """A walled court: a square of wall with a gate seven wide in the middle of each side, a floor
+    inside, something in its middle and at its corners (a ruined fort, a cemetery, an obelisk
+    court)."""
+    c = Canvas()
+    half = half or 9 + int(h01(seed, 14, 3081) * 3)
+    _clear(c, int(half * 1.5) + 5)
+    n = 2 * half + 1
+    c.rect(-half, -half, n, n, floor)
+    broken = h01(seed, 15, 3083)
+    gates = [("n", half, 3), ("s", half, 3), ("w", half, 3), ("e", half, 3)]
+    c.frame(-half, -half, n, n, wall, gates=gates)
+    if corner is not None:
+        for (x, y) in ((-half, -half), (half, -half), (-half, half), (half, half)):
+            c.rect(x - 1, y - 1, 3, 3, corner)
+    if broken < 0.5:
+        # a corner of it fallen: its tower and seven cells of wall either side of it gone
+        k = int(broken * 8) % 4
+        qx, qy = ((-1, -1), (1, -1), (-1, 1), (1, 1))[k]
+        for y in range(0, half + 2):
+            for x in range(0, half + 2):
+                if max(x, y) >= half - 1 and min(x, y) >= half - 7:
+                    c.put(qx * x, qy * y, floor if max(x, y) <= half else None)
+    if middle is not None:
+        c.put(0, 0, middle)
+    if inside is not None:
+        for (x, y) in ((-half + 4, -half + 4), (half - 4, -half + 4), (-half + 4, half - 4), (half - 4, half - 4)):
+            if c.get(x, y) == floor:
+                c.put(x, y, inside)
+    return c, int(half * 1.5) + 5
+
+
+def chapel(seed, wall=HALL, roof=SLATE_ROOF, grave=TOMBSTONE, light=LANTERN, floor=None):
+    """A chapel and its yard: a small hall under slate, graves in rows beside it, a light at the
+    door."""
+    c = Canvas()
+    _clear(c, 20)
+    c.building(-10, -5, 7, 11, wall, roof)
+    if floor is not None:
+        c.rect(-3, -2, 6, 5, floor)
+    c.put(-3, -4, light)
+    c.put(-3, 4, light)
+    c.grid_of(3, -8, 3, 5, 4, grave)
+    return c, 20
+
+
+def shrine(seed, block=MARBLE, roof=ROOF, column=COLUMN, floor=STONE, figure=STATUE):
+    """A shrine: a little temple on its floor, a colonnade down each side, a statue before it."""
+    c = Canvas()
+    _clear(c, 18)
+    c.rect(-10, -10, 21, 21, floor)
+    c.building(-3, -5, 7, 9, block, roof)
+    for x in range(-8, 9, 4):
+        c.put(x, -9, column)
+        if x != 0:
+            c.put(x, 9, column)
+    c.put(0, 7, figure)
+    return c, 18
+
+
+def outpost(seed, floor=METAL, things=(CRATES, CRATES, TENT), light=LAMP, core=OBSIDIAN):
+    """An outpost in the badlands: a pad of plating, what was landed on it stacked at its corners,
+    a lamp, a tent or two beside it."""
+    c = Canvas()
+    _clear(c, 15)
+    c.rect(-6, -6, 13, 13, floor)
+    c.rect(-1, -1, 3, 3, core)
+    for k, (x, y) in enumerate(((-6, -6), (6, -6), (-6, 6), (6, 6))):
+        c.put(x, y, things[k % len(things)])
+        c.put(x + (1 if x < 0 else -1), y, things[(k + 1) % len(things)])
+    c.put(0, -9, light)
+    c.put(-10, 2, TENT)
+    c.put(10, -2, TENT)
+    return c, 15
+
+
+def crash(seed):
+    """Where something came down from the Colony's sky: a scar of deck plating, glass and slime
+    and a live core strewn over it."""
+    c = Canvas()
+    _clear(c, 14)
+    c.blob(0, 0, 8, CIRCUIT, seed * 0.9, wobble=0.3)
+    spots = [(0, 0, OBSIDIAN), (4, -3, PLASMA), (-4, 3, TOXIC), (-3, -5, OBSIDIAN), (5, 4, TOXIC)]
+    for (x, y, t) in spots:
+        if c.get(x, y) == CIRCUIT:
+            c.put(x, y, t)
+    return c, 14
+
+
+def wreck(seed):
+    """A ship's hull on the sand: its deck of planks, a rail down each side, what it carried."""
+    c = Canvas()
+    _clear(c, 15)
+    for y in range(-3, 4):
+        w = 11 - abs(y)
+        c.rect(-w, y, 2 * w + 1, 1, PLANKS)
+    for x in range(-7, 8):
+        if abs(x) > 2:
+            c.put(x, -4, FENCE)
+            c.put(x, 4, FENCE)
+    for (x, y) in ((-5, 3), (-4, 3), (5, -3), (6, -3)):
+        c.put(x, y, CRATES)
+    return c, 15
+
+
+def oasis(seed, tree=PALM, floor=SAND, water=WATER):
+    """An oasis: a pool in a ring of palms open on one side, grass at its edge."""
+    c = Canvas()
+    r = 5 + int(h01(seed, 16, 3091) * 3)
+    _clear(c, r + 10)
+    _clear(c, r + 15)
+    c.blob(0, 0, r + 5, floor, seed * 1.1, wobble=0.15)
+    c.blob(0, 0, r + 1.5, GRASS, seed * 0.7, wobble=0.15)
+    c.blob(0, 0, r, water, seed * 0.7, wobble=0.15)
+    # the palms stand well back from the water: the ground between is eight cells across, so a way
+    # round the pool is five wide on a diagonal of the grid too
+    mouth = h01(seed, 17, 3093) * 360.0
+    for rr in (r + 10, r + 11):
+        c.arc(0, 0, rr, tree, mouth + 60, mouth - 60, thick=0.75)
+    return c, r + 15
+
+
+def caravan(seed):
+    """A caravan halted: stalls in a row, tents behind them, bales and jars, a banner."""
+    c = Canvas()
+    _clear(c, 16)
+    c.rect(-8, -3, 17, 7, SAND)
+    for x in range(-8, 9):
+        if abs(x) > 2:
+            c.put(x, -5, STALL)
+    for k, x in enumerate((-9, -4, 2, 8)):
+        c.put(x, 7, TENT)
+        if k % 2 == 0:
+            c.put(x + 1, 7, CRATES)
+    c.put(0, 0, WELL)
+    c.put(-12, -5, BANNER)
+    c.put(12, -5, BANNER)
+    return c, 16
+
+
+def tower(seed, wall=CASTLE, roof=SLATE_ROOF, banner=BANNER, rubble=ROCK):
+    """A watchtower: a square of castle wall under slate, a banner at its door, stones fallen
+    round it."""
+    c = Canvas()
+    _clear(c, 12)
+    c.building(-3, -3, 7, 7, wall, roof)
+    c.put(0, 4, banner) if banner is not None else None
+    for k in range(4):
+        a = 2 * math.pi * (k + h01(seed, k, 3101)) / 4
+        c.put(int(round(8 * math.cos(a))), int(round(8 * math.sin(a))), rubble)
+    return c, 12
+
+
+def ruin(seed, wall, floor=None, prop=RUINS):
+    """What is left of a hall: two corners of its walls still standing, its floor, its columns."""
+    c = Canvas()
+    _clear(c, 15)
+    if floor is not None:
+        c.rect(-8, -6, 17, 13, floor)
+    for x in range(-9, -2):
+        c.put(x, -7, wall)
+    for y in range(-7, 0):
+        c.put(-9, y, wall)
+    for x in range(3, 10):
+        c.put(x, 7, wall)
+    for y in range(1, 8):
+        c.put(9, y, wall)
+    c.grid_of(-4, -2, 3, 2, 4, prop)
+    return c, 15
+
+
+# What stands in each biome's wilds, and how often against the rest (generate_realm.BIOMES names
+# the biomes). Each entry: (weight, maker(seed) -> (canvas, radius)).
+WILDS = {
+    "farm": [
+        (3, farmstead),
+        (2, lambda s: hamlet(s, HOUSE, ROOF, PATH, (HAYSTACK, CRATES))),
+        (2, lambda s: orchard(s, TREE)),
+        (2, lambda s: lake(s, WATER, SAND, BUSH)),
+        (1, lambda s: circle(s, ROCK, STATUE)),
+        (1, lambda s: tower(s)),
+        (1, lambda s: grove(s, TREE, None, FLOWERS)),
+    ],
+    "meadow": [
+        (3, lambda s: grove(s, TREE, MUSHROOM, FLOWERS)),
+        (2, lambda s: lake(s, WATER, None, BUSH)),
+        (2, lambda s: circle(s, ROCK, MUSHROOM)),
+        (2, lambda s: hamlet(s, THATCH, None, PATH, (CRATES, HAYSTACK))),
+        (1, lambda s: ruin(s, WALL, STONE)),
+        (1, lambda s: orchard(s, MUSHROOM, FLOWERS, 4, 4)),
+        (1, lambda s: camp(s)),
+    ],
+    "snow": [
+        (3, lambda s: lake(s, ICE, None, PINE)),
+        (2, lambda s: camp(s, TENT, (CRATES,), LAMP, None)),
+        (2, lambda s: knots(s, ICE_BLOCK)),
+        (2, lambda s: circle(s, SNOWMAN, None, ICE)),
+        (2, lambda s: grove(s, PINE)),
+        (1, lambda s: knots(s, MOUNTAIN)),
+        (1, lambda s: hamlet(s, THATCH, None, PATH, (CRATES,), WELL, LAMP)),
+    ],
+    "beach": [
+        (3, lambda s: lake(s, WATER, SAND, PALM)),
+        (2, lambda s: hamlet(s, THATCH, None, PLANKS, (CRATES,), WELL, None)),
+        (2, wreck),
+        (2, lambda s: grove(s, PALM, CORAL)),
+        (2, lambda s: circle(s, CORAL, None, SAND)),
+        (1, lambda s: camp(s, TENT, (CRATES,), LAMP, SAND)),
+    ],
+    "grave": [
+        (3, lambda s: chapel(s)),
+        (2, lambda s: court(s, CRYPT, COBBLE, STATUE, CRYPT, inside=LANTERN)),
+        (2, lambda s: orchard(s, TOMBSTONE, None, other=LANTERN)),
+        (2, lambda s: grove(s, DEAD_TREE, LANTERN)),
+        (1, lambda s: circle(s, TOMBSTONE, STATUE, COBBLE)),
+        (1, lambda s: knots(s, CRYPT, 4)),
+    ],
+    "badlands": [
+        (3, outpost),
+        (2, crash),
+        (3, lambda s: knots(s, MOUNTAIN)),
+        (1, lambda s: camp(s, TENT, (CRATES,), LAMP, None)),
+        (1, lambda s: circle(s, ROCK, OBSIDIAN)),
+    ],
+    "ash": [
+        (3, lambda s: lake(s, LAVA, ASH, MAGMA_ROCK)),
+        (2, lambda s: court(s, CASTLE, ASH, STATUE, CASTLE)),
+        (3, lambda s: knots(s, BASALT)),
+        (2, lambda s: grove(s, CHARRED_TREE, MAGMA_ROCK)),
+        (1, lambda s: tower(s, CASTLE, SLATE_ROOF, None, MAGMA_ROCK)),
+        (1, lambda s: circle(s, MAGMA_ROCK, None, ASH)),
+    ],
+    "desert": [
+        (3, oasis),
+        (2, caravan),
+        (2, lambda s: court(s, WALL, STONE, OBELISK, None, inside=OBELISK)),
+        (2, lambda s: knots(s, MESA)),
+        (2, lambda s: circle(s, OBELISK, None, STONE)),
+        (1, lambda s: orchard(s, CACTUS, None, 4, 4, other=BONES)),
+        (1, lambda s: ruin(s, WALL, STONE, RUINS)),
+    ],
+    "olive": [
+        (3, shrine),
+        (2, lambda s: orchard(s, BUSH, None, other=TREE)),
+        (2, lambda s: lake(s, WATER, None, CYPRESS)),
+        (2, lambda s: circle(s, COLUMN, STATUE, STONE)),
+        (2, lambda s: hamlet(s, HOUSE, ROOF, STONE, (CRATES,), WELL, LAMP)),
+        (1, lambda s: grove(s, CYPRESS, RUINS, FLOWERS)),
+        (1, lambda s: ruin(s, MARBLE, STONE, COLUMN)),
+    ],
+}
+
+
+def pick_wild(biome, seed):
+    """One of a biome's places, by its weights."""
+    kit = WILDS[biome]
+    total = sum(w for (w, _) in kit)
+    r = h01(seed, 19, 3111) * total
+    for k, (w, make) in enumerate(kit):
+        if r < w:
+            return k, make
+        r -= w
+    return len(kit) - 1, kit[-1][1]
+
+
+# ---------------------------------------------------------------------------
+# Looking at them
+# ---------------------------------------------------------------------------
+
+def preview(grid, path, scale=4, spawns=()):
+    from PIL import Image
+    colours = dict(gm.PREVIEW_COLOURS)
+    colours.update({CIRCUIT: (36, 114, 110), 17: (24, 20, 62), 28: (66, 56, 104), TOXIC: (146, 232, 72),
+                    FENCE: (150, 110, 60), METAL: (178, 192, 208), PLASMA: (255, 104, 182), 41: (120, 190, 240)})
+    h, w = len(grid), len(grid[0])
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            px[x, y] = colours.get(grid[y][x], (255, 0, 255))
+    for (x, y) in spawns:
+        px[x, y] = (0, 0, 0)
+    img.resize((w * scale, h * scale), Image.NEAREST).save(path)
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, wilds (default: all)")
+    ap.add_argument("--preview", required=True, help="where to write the pictures")
+    args = ap.parse_args()
+    what = args.what or ["citadel", "acropolis", "wilds"]
+    os.makedirs(args.preview, exist_ok=True)
+    for name, make in (("citadel", citadel), ("acropolis", acropolis)):
+        if name not in what:
+            continue
+        p = make()
+        a = map_audit.Audit(p.grid, p.spawns)
+        print(f"{p.name}: {p.size}x{p.size}, {len(p.spawns)} spawns, {p.filled} cells filled as too tight; {a.line()}")
+        for f in p.faults + a.problems():
+            print(f"  PROBLEM: {f}")
+        preview(p.grid, os.path.join(args.preview, name + ".png"), 4, p.spawns)
+        a.picture(os.path.join(args.preview, name + "_audit.png"), scale=4)
+    if "wilds" in what:
+        for biome, kit in WILDS.items():
+            ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
+                      "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS}[biome]
+            n = len(kit)
+            cell = 64
+            g = [[ground] * (cell * n) for _ in range(cell)]
+            for k, (_, make) in enumerate(kit):
+                c, r = make(7 + k * 13)
+                for (x, y), t in c.cells.items():
+                    if t is not None and 0 <= y + cell // 2 < cell and 0 <= x + cell // 2 < cell:
+                        g[y + cell // 2][k * cell + x + cell // 2] = t
+            filled = map_audit.fill_tight([row[:] for row in g])
+            a = map_audit.Audit(g, [])
+            print(f"wilds of {biome}: {n} places, {filled} cells too tight; {a.line()}")
+            for f in a.problems():
+                print(f"  PROBLEM: {f}")
+            preview(g, os.path.join(args.preview, f"wilds_{biome}.png"), 4)
+            a.picture(os.path.join(args.preview, f"wilds_{biome}_audit.png"), scale=4)
+
+
+if __name__ == "__main__":
+    main()

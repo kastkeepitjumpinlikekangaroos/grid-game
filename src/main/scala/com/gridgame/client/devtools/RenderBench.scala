@@ -49,7 +49,7 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --scoreboard # the scoreboard Tab holds up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --menu       # the menu Esc brings up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --zoom=200   # the camera zoomed in (100 to 200)
- *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=180,200 --mmo
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=270,290 --mmo
  *                                                                  # the MMO's world (design/mmo.md): its HUD, and
  *                                                                  # the region's light and weather
  *
@@ -240,9 +240,35 @@ class RenderBenchApp extends Application {
       client.selectedCharacterId = who.id
       client.packetSink = _ => ()
     }
+    // --spread=screen puts the players anywhere on the screen rather than within ten cells of us, and
+    // keeps them there: what a crowd of --players= looks like (a zone's crowd: design/mmo.md, *How many
+    // it holds*). The window shows a rectangle in x - y and x + y (the isometric view: Sight), half
+    // the window's width over a cell's half width at the camera's zoom one way, its height the other.
+    // Off by default, like the rest.
+    val onScreen = argOf(args, "spread").contains("screen")
+    val zoom = com.gridgame.client.render.GameCamera.playersZoom
+    val halfU = (w / 2.0 / (Constants.ISO_HALF_W * zoom)).toInt
+    val halfV = (h / 2.0 / (Constants.ISO_HALF_H * zoom)).toInt
+    def inView(x: Int, y: Int): Boolean =
+      Math.abs((x - y) - (home.getX - home.getY)) <= halfU && Math.abs((x + y) - (home.getX + home.getY)) <= halfV
+    def placeOnScreen(): Position = {
+      var tries = 0
+      while (tries < 500) {
+        val u = rng.nextInt(halfU * 2 + 1) - halfU
+        val v = rng.nextInt(halfV * 2 + 1) - halfV
+        if (((u + v) & 1) == 0) {
+          val x = home.getX + (u + v) / 2
+          val y = home.getY + (v - u) / 2
+          if (world.isWalkable(x, y)) return new Position(x, y)
+        }
+        tries += 1
+      }
+      walkableNear(home.getX, home.getY, 10)
+    }
     val players = (0 until nPlayers).map { i =>
       val id = UUID.randomUUID()
-      val p = new Player(id, s"Bot$i", walkableNear(home.getX, home.getY, 10), Player.generateColorFromUUID(id), 100)
+      val p = new Player(id, s"Bot$i", if (onScreen) placeOnScreen() else walkableNear(home.getX, home.getY, 10),
+        Player.generateColorFromUUID(id), 100)
       p.setCharacterId(chars((i * 7) % chars.length).id.id)
       if (withEffects) {
         val forever = System.currentTimeMillis() + 3600000L
@@ -387,7 +413,7 @@ class RenderBenchApp extends Application {
           val pos = p.getPosition
           val nx = pos.getX + rng.nextInt(3) - 1
           val ny = pos.getY + rng.nextInt(3) - 1
-          if (world.isWalkable(nx, ny) && Math.abs(nx - home.getX) < 14 && Math.abs(ny - home.getY) < 14) {
+          if (world.isWalkable(nx, ny) && (if (onScreen) inView(nx, ny) else Math.abs(nx - home.getX) < 14 && Math.abs(ny - home.getY) < 14)) {
             if (nx != pos.getX || ny != pos.getY) p.setDirection(Direction.fromMovement(nx - pos.getX, ny - pos.getY))
             p.setPosition(new Position(nx, ny))
           }

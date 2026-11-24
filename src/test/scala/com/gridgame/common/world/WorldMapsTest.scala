@@ -24,7 +24,7 @@ class WorldMapsTest {
     assertTrue(worlds.nonEmpty)
     for ((f, w) <- worlds) {
       assertTrue(f, w.width > 0 && w.height > 0)
-      assertTrue(s"$f fits the grid positions can address", w.width <= Constants.GRID_SIZE && w.height <= Constants.GRID_SIZE)
+      assertTrue(s"$f fits the grid positions can address", w.width <= Constants.MAX_WORLD_SIZE && w.height <= Constants.MAX_WORLD_SIZE)
       assertTrue(f, w.name.nonEmpty)
     }
   }
@@ -65,7 +65,7 @@ class WorldMapsTest {
   private lazy val realm: WorldData = WorldLoader.load("worlds/" + WorldRegistry.MmoWorld)
 
   @Test def theMmoWorldIsNineRegionsRoundItsHub(): Unit = {
-    assertTrue("it fits the grid positions can address", realm.width <= Constants.GRID_SIZE && realm.height <= Constants.GRID_SIZE)
+    assertTrue("it fits the grid positions can address", realm.width <= Constants.MAX_WORLD_SIZE && realm.height <= Constants.MAX_WORLD_SIZE)
     assertEquals("one region a theme, each graded as that theme's maps are",
       Map("The Tundra" -> "snow", "The Wildwood" -> "sky", "The Archipelago" -> "sea",
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
@@ -111,8 +111,10 @@ class WorldMapsTest {
     assertEquals("every zone listed has a map, and every map there is a zone", WorldRegistry.MmoZones.toSet, files)
     assertEquals(realm.regions.map(_.name).toSet, zones.values.map(_.name).toSet)
     for ((z, w) <- zones) {
-      assertTrue(s"$z fits the grid positions can address", w.width <= Constants.GRID_SIZE && w.height <= Constants.GRID_SIZE)
-      assertTrue(s"$z is a block of the world, 300-330 cells a side", Seq(w.width, w.height).forall(n => n >= 300 && n <= 330))
+      assertTrue(s"$z fits the grid positions can address", w.width <= Constants.MAX_WORLD_SIZE && w.height <= Constants.MAX_WORLD_SIZE)
+      assertTrue(s"$z is a block of the world, 480-510 cells a side", Seq(w.width, w.height).forall(n => n >= 480 && n <= 510))
+      // its wilds are the greater part of it: the region's disc is under a quarter of the zone
+      assertTrue(s"$z is mostly wilds", Math.PI * w.regions.head.radius * w.regions.head.radius < 0.25 * w.width * w.height)
       assertEquals(s"$z: one region, its own", Seq(w.name), w.regions.map(_.name))
       val r = w.regions.head
       val inTheWorld = realm.regions.find(_.name == r.name).get
@@ -156,6 +158,40 @@ class WorldMapsTest {
     }
     // a road between every two regions side by side on the grid, and a gate at each end of it
     assertEquals("twelve pairs", 24, zones.values.map(_.gates.size).sum)
+  }
+
+  @Test def aZonesWildsTurnIntoTheNextZonesTowardItsBorder(): Unit = {
+    // Nobody steps through a gate from one world into another: from Gate.BlendCells off a border,
+    // patches of the next zone's ground come in among a zone's own, until the two are half and half
+    // on the border, and each gate names the sky across for the light to follow (design/mmo.md, *The
+    // world*). Counted where a ground is one zone's alone: snow, the graveyard's grass, scorched rock
+    // and deep sand are laid by no other zone's wilds.
+    val ground = Map("tundra" -> Tile.Snow, "necropolis" -> Tile.DeadGrass, "cinderlands" -> Tile.Cinder, "dunes" -> Tile.Dune)
+    var counted = 0
+    for ((z, w) <- zones; g <- w.gates) {
+      assertEquals(s"$z's ${g.name} gate names the sky across", zones(g.to).background, g.sky)
+      for (theirs <- ground.get(g.to)) {
+        // the cells from `from` to `to` in from the border the gate is in, along the middle half of it
+        def share(from: Int, to: Int): Double = {
+          var of = 0; var all = 0
+          for (d <- from until to; t <- (if (g.name == "east" || g.name == "west") w.height else w.width) / 4 until
+              (if (g.name == "east" || g.name == "west") w.height else w.width) * 3 / 4) {
+            val (x, y) = g.name match {
+              case "west" => (d, t); case "east" => (w.width - 1 - d, t)
+              case "north" => (t, d); case _ => (t, w.height - 1 - d)
+            }
+            if (w.regionAt(x, y) == null && w.getTile(x, y).walkable) { all += 1; if (w.getTile(x, y) eq theirs) of += 1 }
+          }
+          if (all == 0) 0.0 else of.toDouble / all
+        }
+        val (near, mid, far) = (share(8, 30), share(50, 75), share(Gate.BlendCells + 25, Gate.BlendCells + 45))
+        assertTrue(s"$z by its ${g.name} border is a good part ${g.to}'s ground: $near", near > 0.2 && near < 0.8)
+        assertTrue(s"$z: less of it further in ($near, then $mid)", mid > 0.0 && mid < near)
+        assertEquals(s"$z: none of it past where the two meet", 0.0, far, 0.0)
+        counted += 1
+      }
+    }
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands and the Dunes", 10, counted)
   }
 
   @Test def theBorderIsUnbrokenButAtItsGates(): Unit = {

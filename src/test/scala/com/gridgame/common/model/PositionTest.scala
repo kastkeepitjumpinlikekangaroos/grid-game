@@ -1,5 +1,6 @@
 package com.gridgame.common.model
 
+import com.gridgame.common.Constants
 import org.junit.Test
 import org.junit.Assert._
 
@@ -21,9 +22,11 @@ class PositionTest {
 
   @Test
   def testPositionAtMaxBounds(): Unit = {
-    val pos = new Position(999, 999)
-    assertEquals(999, pos.getX)
-    assertEquals(999, pos.getY)
+    // the last cell of the biggest map there may be (the MMO's whole world is 1500 across)
+    val last = Constants.MAX_WORLD_SIZE - 1
+    val pos = new Position(last, last)
+    assertEquals(last, pos.getX)
+    assertEquals(last, pos.getY)
   }
 
   @Test(expected = classOf[IllegalArgumentException])
@@ -38,12 +41,12 @@ class PositionTest {
 
   @Test(expected = classOf[IllegalArgumentException])
   def testXOutOfBoundsThrowsException(): Unit = {
-    new Position(1000, 5)
+    new Position(Constants.MAX_WORLD_SIZE, 5)
   }
 
   @Test(expected = classOf[IllegalArgumentException])
   def testYOutOfBoundsThrowsException(): Unit = {
-    new Position(5, 1000)
+    new Position(5, Constants.MAX_WORLD_SIZE)
   }
 
   @Test

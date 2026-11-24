@@ -580,6 +580,18 @@ limit of five connections a minute from an address would hold every player to to
 raises it (`GRIDGAME_CONNECTIONS_PER_MINUTE`, a server's environment, never below five). The smoke
 tool plays three players a match.
 
+`kind-up.sh` asks Docker first (`docker info`, twenty seconds at most) and stops with a line saying so
+when it doesn't answer: without that, kind takes the cluster for missing and fails making it again.
+Docker Desktop can be open and its engine gone (2026-11-23: its backend hung in the morning, its VM
+stopped on a quit that never finished, and two `com.docker.backend` processes were left refusing every
+connection; `docker desktop status` said "Is Docker Desktop running?"). Quit it and start it again; if
+its backend outlives the quit, `pkill -9 -f /Applications/Docker.app/Contents/MacOS/com.docker.backend`,
+then `open -a Docker`. The node's container comes back with the engine, and `kind-up.sh` again rolls
+everything in it. The script says "Log in" only once a match server and both zone servers of the new
+build are up (the GameServers that aren't being deleted: the fleet's status still counts the old ones
+for a moment after they are, which had it say so with every one of them `Terminating`), and fails after
+five minutes without them.
+
 After this machine restarts, Docker brings the node back but not its pods, which stay as they were
 (`Unknown`): `kind-up.sh` again, or restart the central server and delete the GameServers. If
 `docker build` hangs at "load metadata" for the base image, Docker's credential helper is waiting
