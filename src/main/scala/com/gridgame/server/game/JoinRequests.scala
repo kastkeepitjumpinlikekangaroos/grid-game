@@ -88,6 +88,8 @@ trait JoinRequests { this: ClientHandler =>
       sendExistingPlayers(player.getId, player)
       sendExistingItems(player)
       instance.sendTrapsTo(player)
+      instance.sendChestTo(player)
+      instance.sendGoldLyingTo(player)
     }
     sendInventoryContents(player.getId, player)
     if (!instance.toldByRange) instance.sendModifiedTiles(player)
@@ -110,6 +112,7 @@ trait JoinRequests { this: ClientHandler =>
       lastCorrectionAt.remove(playerId)
       refusedSince.remove(playerId)
       instance.forgetQuestsOf(playerId)
+      instance.forgetGoldOf(playerId)
       println(s"Player left: ${playerId.toString.substring(0, 8)} ('${player.getName}')")
     }
 

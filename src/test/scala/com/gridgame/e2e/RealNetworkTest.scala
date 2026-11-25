@@ -3,6 +3,7 @@ package com.gridgame.e2e
 import com.gridgame.client.game.{ClientState, GameClient}
 import com.gridgame.common.Constants
 import com.gridgame.common.model._
+import com.gridgame.common.protocol.GoldSource
 import com.gridgame.common.world.WorldLoader
 import com.gridgame.server.GameServer
 import com.gridgame.server.game.E2EServer
@@ -450,6 +451,142 @@ class RealNetworkTest {
     alice.acceptQuest(quest)
     Thread.sleep(300)
     assertTrue(alice.questLog.isDone(quest.id) && E2EServer.quests(gi, aliceId).head.state == QuestState.Done)
+    alice.leaveMatch()
+    waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
+  }
+
+  /**
+   * The MMO's gold, over real sockets (design/mmo.md, *Gold*, *The chest*): a mob's lying where it
+   * fell until she walks onto it, then hers on both ends; the zone's chest, which she is told nothing
+   * of until she is in sight of it, guarded, opened only once its guards are dead, all of it hers; all
+   * she carries dropped where she dies, and hers again when she is back to it first; and a quest's pay.
+   */
+  @Test def aPlayerPicksUpGoldOpensTheZonesChestDiesAndComesBackForIt(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+
+    val (alice, aliceId) = player(s"gold_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    waitUntil("the server to say where it has her")(alice.toldByRange)
+    val gi = E2EServer.world(server)
+    val world = alice.getWorld
+    assertEquals("she arrives with no gold, on either end", (0, 0), (alice.gold, E2EServer.gold(gi, aliceId)))
+    assertEquals("both ends' maps have the same spots for the chest", gi.world.chestSpots, world.chestSpots)
+    val (chestId, at, hoard) = E2EServer.chest(gi).getOrElse(die("the Citadel has no chest"))
+    assertTrue(s"at one of its map's spots: $at", world.chestSpots.exists(s => s.x == at.getX && s.y == at.getY))
+    assertTrue(s"holding $hoard", hoard >= Chest.GoldLeast && hoard <= Chest.GoldMost)
+    assertNull("at the hub she is told nothing of it", alice.chest)
+    E2EServer.tough(gi, aliceId)
+    /** Open ground about `cells` from `from`, along one of the grid's ways. */
+    def openBy(from: Position, cells: Int): Position =
+      (for (r <- 0 to 6; (dx, dy) <- Seq((cells + r, 0), (-cells - r, 0), (0, cells + r), (0, -cells - r))) yield (from.getX + dx, from.getY + dy))
+        .find { case (x, y) => world.isWalkable(x, y) }.map { case (x, y) => new Position(x, y) }
+        .getOrElse(die(s"nowhere open $cells cells from $from"))
+    def lyingAt(where: Position): Option[Int] = E2EServer.goldLying(gi).collectFirst { case (p, n) if p == where => n }
+    def seesGoldAt(where: Position, amount: Int): Boolean =
+      alice.goldPiles.values().asScala.exists(p => p.x == where.getX && p.y == where.getY && p.amount == amount)
+
+    // A rat of a camp dies: its gold lies where it fell, in nobody's purse, and she is told nothing of
+    // it from the hub
+    val rat = E2EServer.mobsNear(gi, world.camps.head.x, world.camps.head.y).head
+    val drop = Gold.droppedBy(rat.getCharacterId)
+    assertTrue(drop > 0)
+    val fell = rat.getPosition
+    E2EServer.kill(gi, rat.getId, aliceId)
+    waitUntil("the rat's gold on the ground")(lyingAt(fell).contains(drop))
+    Thread.sleep(300)
+    assertEquals("nobody's yet: not its killer's", (0, 0), (alice.gold, E2EServer.gold(gi, aliceId)))
+    assertTrue(alice.goldPiles.isEmpty)
+    // In sight of it: told it lies there
+    E2EServer.putDown(gi, aliceId, openBy(fell, 8))
+    waitUntil("alice told of the gold")(seesGoldAt(fell, drop))
+    assertEquals(0, alice.gold)
+    // Walked onto: hers on both ends, and off the ground on both
+    E2EServer.putDown(gi, aliceId, fell)
+    waitUntil(s"the gold hers (${alice.gold})")(alice.gold == drop)
+    assertEquals(drop, E2EServer.gold(gi, aliceId))
+    waitUntil("off the ground on her screen")(!seesGoldAt(fell, drop))
+    assertTrue("and on the server", lyingAt(fell).isEmpty)
+    assertEquals("kept for her renderer: the gain, and the pile seen to go", (1L, 1L), (alice.goldLog.heard, alice.goldGone.heard))
+    assertEquals((drop, GoldSource.GROUND), (alice.goldLog.amount(0), alice.goldLog.source(0)))
+    assertEquals(com.gridgame.client.game.Gold.TakenByUs, alice.goldGone.source(0))
+
+    // In sight of the chest, out of its guards' reach: told it is there, and how many guard it
+    val guards = E2EServer.chestGuards(gi)
+    assertEquals("one more than a camp of the Citadel's has", world.camps.head.count + 1, guards.size)
+    E2EServer.putDown(gi, aliceId, openBy(at, 24))
+    waitUntil("alice told of the chest")(alice.chest != null)
+    assertEquals((chestId, at.getX, at.getY), (alice.chest.id, alice.chest.x, alice.chest.y))
+    waitUntil(s"and of its guards (${alice.chest.guards})")(alice.chest.guards == guards.size)
+    assertNull("too far to open", alice.chestInReach)
+    waitUntil("its guards in her sight")(guards.forall(g => alice.getPlayers.containsKey(g.getId)))
+
+    // Beside it, its guards alive: nothing is asked, the HUD says why, and it stays shut
+    val beside = (for (dx <- Seq(1, -1, 2, -2); dy <- Seq(0, 1, -1)) yield (at.getX + dx, at.getY + dy))
+      .find { case (x, y) => world.isWalkable(x, y) }.map { case (x, y) => new Position(x, y) }.get
+    E2EServer.putDown(gi, aliceId, beside)
+    waitUntil("alice by the chest")(alice.chestInReach != null)
+    assertTrue(alice.openChest())
+    assertEquals(com.gridgame.client.game.Gold.Guarded, alice.goldNotice.kind)
+    assertTrue(E2EServer.chest(gi).isDefined)
+
+    // Its guards dead: she is told there are fewer, then none; what each dropped lies where it fell,
+    // and whatever of it fell within her reach is hers a moment later
+    guards.foreach(g => E2EServer.kill(gi, g.getId, aliceId))
+    waitUntil(s"the chest unguarded on her screen (${alice.chest.guards})")(alice.chest.guards == 0)
+    def inHerReach(p: Position): Boolean = Math.hypot(p.getX - beside.getX, p.getY - beside.getY) <= Gold.PickupCells
+    waitUntil("the gold in her reach taken")(E2EServer.goldLying(gi).forall { case (p, _) => !inHerReach(p) })
+    val had = E2EServer.gold(gi, aliceId)
+    assertTrue(s"some of the guards' gold, or none, and the rat's: $had", had >= drop && had <= drop * (1 + guards.size) && (had - drop) % drop == 0)
+    assertEquals("what she didn't reach still lies there", drop * (1 + guards.size) - had, E2EServer.goldLying(gi).map(_._2).sum)
+    waitUntil(s"her count the server's (${alice.gold})")(alice.gold == had)
+
+    // Opened: all of it hers, on both ends, and the chest gone from both
+    assertTrue(alice.openChest())
+    waitUntil(s"the hoard hers (${alice.gold})")(alice.gold == had + hoard)
+    assertEquals(had + hoard, E2EServer.gold(gi, aliceId))
+    waitUntil("the chest gone from her screen")(alice.chest == null)
+    assertTrue("and from the zone", E2EServer.chest(gi).isEmpty)
+    assertTrue("opened in front of her, by her", alice.chestOpened != null && alice.chestOpened.ours && alice.chestOpened.id == chestId)
+    waitUntil("the HUD saying so")(alice.goldNotice.kind == com.gridgame.client.game.Gold.Opened)
+    assertFalse("nothing to open twice", alice.openChest())
+
+    // She dies there: everything she carried lies where she fell, her purse is empty on both ends,
+    // and the HUD says what she dropped
+    val rich = had + hoard
+    E2EServer.kill(gi, aliceId, guards.head.getId)
+    waitUntil(s"her purse empty on her screen (${alice.gold})")(alice.gold == 0)
+    assertEquals(0, E2EServer.gold(gi, aliceId))
+    assertEquals(Some(rich), lyingAt(beside))
+    waitUntil("the HUD saying what she dropped")(alice.goldNotice.kind == com.gridgame.client.game.Gold.Dropped)
+    assertEquals(rich, alice.goldNotice.amount)
+    waitUntil("and her own gold on the ground in front of her")(seesGoldAt(beside, rich))
+    // Back alive at the Citadel, far from it; back to where she fell before anyone else, and it is hers again
+    waitUntil("alice alive again", 10000)(!alice.getIsDead && alice.getLocalPosition != beside)
+    assertEquals("nothing of it came back with her", 0, alice.gold)
+    assertEquals(Some(rich), lyingAt(beside))
+    E2EServer.putDown(gi, aliceId, beside)
+    waitUntil(s"all of it hers again (${alice.gold})")(alice.gold == rich)
+    assertEquals(rich, E2EServer.gold(gi, aliceId))
+    assertTrue(lyingAt(beside).isEmpty)
+
+    // And a quest's pay: taken beside its giver, every kill made (on the server), handed in
+    val npc = world.npcs.head
+    val quest = QuestDef.givenBy(npc.who).head
+    E2EServer.putDown(gi, aliceId, new Position(npc.x + 2, npc.y))
+    waitUntil("alice by the giver")(alice.npcInReach == npc)
+    alice.acceptQuest(quest)
+    waitUntil("the quest hers")(alice.questLog.isActive(quest.id))
+    E2EServer.setQuest(gi, aliceId, quest.id, QuestState.Active, quest.count)
+    alice.turnInQuest(quest)
+    waitUntil("the quest done")(alice.questLog.isDone(quest.id))
+    waitUntil(s"and paid (${alice.gold})")(alice.gold == rich + quest.reward)
+    assertEquals(rich + quest.reward, E2EServer.gold(gi, aliceId))
     alice.leaveMatch()
     waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
   }

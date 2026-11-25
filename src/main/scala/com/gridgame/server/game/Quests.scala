@@ -2,7 +2,7 @@ package com.gridgame.server.game
 
 import com.gridgame.common.model.{Player, Quest, QuestDef, QuestLog, QuestState}
 import com.gridgame.common.observability.{Attrs, Metrics}
-import com.gridgame.common.protocol.{QuestAction, QuestChange, QuestPacket, QuestRefusal}
+import com.gridgame.common.protocol.{GoldSource, QuestAction, QuestChange, QuestPacket, QuestRefusal}
 
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
  *    copy is the server's. A request refused is answered with why. Each change and its word go
  *    under the log's lock, a kill's (the tick's thread) and a request's (a connection's) alike, so
  *    a player's packets about a quest are in the order things happened.
+ *  - **Handed in, it pays its gold** (`QuestDef.reward`, into the player's purse: Gold.earn).
  *
  * Nobody else is told anything: a quest is its player's own.
  */
@@ -140,8 +141,12 @@ trait Quests { this: GameInstance =>
         else if (log.state(q.id) != QuestState.Active) refuse(QuestRefusal.NOT_HELD)
         else if (!log.turnIn(q)) refuse(QuestRefusal.NOT_READY)
         else {
-          journal.note(player, s"handed in the quest '${q.title}' to ${q.giver.name}")
+          journal.note(player, s"handed in the quest '${q.title}' to ${q.giver.name}, for ${q.reward} gold")
           tellQuestState(player, q, log, QuestChange.TURNED_IN)
+          // What it pays (Gold), earned where its giver stands
+          val at = player.getPosition
+          val giver = if (world != null) world.npc(q.giver.key) else null
+          earn(player, q.reward, GoldSource.QUEST, if (giver != null) giver.x else at.getX, if (giver != null) giver.y else at.getY)
         }
       case _ =>
         if (!log.abandon(q)) refuse(QuestRefusal.NOT_HELD)

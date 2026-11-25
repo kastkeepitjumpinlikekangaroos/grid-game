@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.google.gson.JsonParser
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, Gate, Npc, NpcDef, Playable, Position, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, ChestSpot, Gate, Npc, NpcDef, Playable, Position, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -100,6 +100,15 @@ class WorldLoaderTest {
     assertEquals(Npc("aldric", 20, 12), w.npcNear(22, 13, 4))
     assertNull("nobody that near", w.npcNear(30, 20, 4))
     assertEquals("a lobby's map has nobody", Nil, world(6, 4)().npcs)
+  }
+
+  @Test def aZoneOfTheWorldKnowsWhereItsChestMayStand(): Unit = {
+    val w = world(60, 40)(""", "chests": [
+      {"x": 20, "y": 12},
+      {"x": 44, "y": 30}]""")
+    assertEquals(Seq(ChestSpot(20, 12), ChestSpot(44, 30)), w.chestSpots)
+    assertEquals(5.0, w.chestSpots.head.cellsFrom(23, 16), 1e-9)
+    assertEquals("a lobby's map has nowhere for one", Nil, world(6, 4)().chestSpots)
   }
 
   @Test def aZonesWildsAndItsLightTurnTowardTheZoneAcrossEachGate(): Unit = {

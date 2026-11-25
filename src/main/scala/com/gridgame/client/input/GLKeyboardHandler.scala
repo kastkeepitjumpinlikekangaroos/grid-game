@@ -23,7 +23,8 @@ import com.gridgame.common.diagnostics.Recording.InputDevice
  * the scoreboard up ([[tabHeld]], which the match's window hands the renderer). F8, F11 and F7 work
  * whatever is up.
  *
- * In the MMO's world F talks to whoever of its people we stand by and L brings up the quest log
+ * In the MMO's world F talks to whoever of its people we stand by, or opens the zone's chest of gold
+ * when we stand by that (`GameClient.openChest`; design/mmo.md, *The chest*), and L brings up the quest log
  * (`quests`, render/QuestPanel; design/mmo.md, *Quests*). A card of theirs doesn't take the game
  * away as the menu does: its own keys work it (Esc closes it, F or Enter presses its main button,
  * the arrows move about it, L puts the log away), and any other key puts it away and does what it
@@ -97,6 +98,8 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
       if (key == GLFW_KEY_F) {
         val npc = client.npcInReach
         if (npc != null && quests.openTalk(npc)) { client.cancelAims(); return }
+        // ...or opens the zone's chest, standing by it with nobody to talk to (design/mmo.md, *The chest*)
+        if (npc == null && client.openChest()) { client.cancelAims(); return }
       } else if (key == GLFW_KEY_L) {
         quests.openLog()
         client.cancelAims()

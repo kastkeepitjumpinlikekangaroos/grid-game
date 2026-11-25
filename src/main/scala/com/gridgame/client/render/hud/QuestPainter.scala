@@ -8,7 +8,7 @@ import com.gridgame.common.model.{NpcDef, QuestDef, QuestState}
 /**
  * The quests' part of the MMO's HUD (design/mmo.md, *Quests*), in the HUD's glass (hud/HudStyle):
  *
- *  - **the tracker**, down the left under our score: each quest we are about, its name, what is to be
+ *  - **the tracker**, down the left under our score and our gold: each quest we are about, its name, what is to be
  *    killed and how many of how many, a thin bar of them (lit for a moment as a kill counts), or, once
  *    every kill is made, "Return to" its giver in gold; the key that brings up the quest log beside
  *    its heading. Nothing while we hold no quest;
@@ -25,9 +25,9 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
 
   private val style = new HudStyle(ctx)
 
-  // The tracker: under the score's pane (74 units from 12), as wide as it needs for a quest's name,
-  // a row a quest, and no more of them than leave the chat its room
-  private final val TrackerTop = 98f
+  // The tracker: under the score's pane and the purse of gold under that (GoldPainter), as wide as it
+  // needs for a quest's name, a row a quest, and no more of them than leave the chat its room
+  private final val TrackerTop = GoldPainter.PurseTop + GoldPainter.PurseH + 8f
   private final val TrackerW = 250f
   private final val TrackerRowH = 48f
   private final val TrackerMost = 5

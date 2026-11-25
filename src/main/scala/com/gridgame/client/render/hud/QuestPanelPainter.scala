@@ -12,10 +12,11 @@ import com.gridgame.common.model.{QuestDef, QuestState}
  *
  *  - **the talk** is against the window's right side, clear of us and whoever we talk to in the
  *    middle of it: their portrait and name, their quest's
- *    name in gold, what they say of it, a well with what is to be killed and how many of how many,
- *    and its buttons, the main one gold with the key that presses it;
+ *    name with the gold it pays beside it (a coin and the sum: design/mmo.md, *Gold*), what they say
+ *    of it, a well with what is to be killed and how many of how many, and its buttons, the main one
+ *    gold with the key that presses it;
  *  - **the quest log** is in the middle of the window over a light shade: a row for each quest held
- *    (its name, its giver and their zone, its kills or "Return to..." or "Completed") and, for one
+ *    (its name, its giver, their zone and what it pays, its kills or "Return to..." or "Completed") and, for one
  *    under way, the button that gives it up, red and asking for its second press.
  *
  * Where the keyboard is, once it has been used, is ringed in sky blue, as in the menu Esc brings up.
@@ -30,6 +31,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private val style = new HudStyle(ctx)
   private val lines = new TextLines
   private val LineH = 23f
+  private val RewardCoin = 20f
   private val OnGoldR = 0.10f; private val OnGoldG = 0.07f; private val OnGoldB = 0.02f
 
   // The words every card has, made once
@@ -38,7 +40,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   // The talk's, for the quest and stage they were made for
   private var talkFor: QuestDef = _
   private var talkStage = -1
-  private var sName, sRole, sTitle, sBody, sTarget, sPrimary, sSecondary = ""
+  private var sName, sRole, sTitle, sBody, sTarget, sPrimary, sSecondary, sReward = ""
   private var sCount = ""; private var countFor = -1
   // The log's rows' words, by quest
   private val titles = new Array[String](QuestDef.Count)
@@ -84,6 +86,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sRole = I18n.npcRole(who)
     sTitle = I18n.questTitle(q)
     sTarget = I18n.characterName(q.target)
+    sReward = GoldPainter.grouped(q.reward)
     countFor = -1
     stage match {
       case Offer => sBody = I18n.questOffer(q); sPrimary = sAccept; sSecondary = sNotNow
@@ -134,6 +137,16 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     fontMedium.drawText(spriteBatch, sName, nameX, fontMedium.digitsCentredOn(panel.headY + 19f), GoldTextR, GoldTextG, GoldTextB, 1f)
     fontSmall.drawText(spriteBatch, sRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f), MutedR, MutedG, MutedB, 1f)
     fontMedium.drawText(spriteBatch, sTitle, left, fontMedium.digitsCentredOn(panel.titleY + TitleH / 2f), TextR, TextG, TextB, 1f)
+    // What it pays, at the end of its name's line: a coin and the sum, dimmed once it has been paid
+    if (q.reward > 0) {
+      val paid = stage == Thanks
+      val a = if (paid) 0.45f else 1f
+      val rw = fontMedium.measureWidth(sReward)
+      val rx = left + contentW - rw
+      val coin = ItemSprites.coin
+      if (coin != null) spriteBatch.draw(coin, rx - RewardCoin - 5f, panel.titleY + (TitleH - RewardCoin) / 2f, RewardCoin, RewardCoin, 1f, 1f, 1f, a)
+      fontMedium.drawText(spriteBatch, sReward, rx, fontMedium.digitsCentredOn(panel.titleY + TitleH / 2f), GoldTextR, GoldTextG, GoldTextB, a)
+    }
     var i = 0
     while (i < body.length) {
       fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
@@ -158,7 +171,8 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private def rowWords(id: Int): Unit = if (titles(id) == null) {
     val q = QuestDef.get(id)
     titles(id) = I18n.questTitle(q)
-    givers(id) = I18n.npcName(q.giver) + "  ·  " + WorldRegistry.mmoZoneTitle(q.zone)
+    givers(id) = I18n.npcName(q.giver) + "  ·  " + WorldRegistry.mmoZoneTitle(q.zone) + "  ·  " +
+      Messages.t("{0} gold", GoldPainter.grouped(q.reward))
     returns(id) = Messages.t("Return to {0}", I18n.npcName(q.giver))
   }
 

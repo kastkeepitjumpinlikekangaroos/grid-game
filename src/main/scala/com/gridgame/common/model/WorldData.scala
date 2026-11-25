@@ -29,7 +29,10 @@ class WorldData(
   val camps: Seq[Camp] = Nil,
   /** Where its people stand, if it has any ([[Npc]]: a zone of the MMO's world, its quest giver); any
     * other map has none. */
-  val npcs: Seq[Npc] = Nil
+  val npcs: Seq[Npc] = Nil,
+  /** Where its chest of gold may stand, if it has one ([[ChestSpot]]: a zone of the MMO's world, which
+    * has one chest at a time, at one of these); any other map has none. */
+  val chestSpots: Seq[ChestSpot] = Nil
 ) {
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray

@@ -12,7 +12,9 @@ and a zone that fills has **copies** opened beside it, each a world of its own o
 (*Copies of a zone*), so the world holds as many as its zone servers have room for. Since 2026-11-24
 its wilds have **mobs** in them, a kind of creature for each zone, living in camps (*Mobs*), and since
 2026-11-25 each zone has **someone with a quest**: to kill so many of its mobs and come back
-(*Quests*). A match is told as it always was: none of this is a match's.
+(*Quests*), and there is **gold** to be had: every mob drops some where it falls, for whoever picks
+it up, every quest pays some, whoever dies drops all they carry, and somewhere in each zone's wilds
+stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -354,13 +356,13 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   the shield, the gem's speed, a burn or a poison, which bites on and whose kill is nobody's), the
   inventory, each attack's clock and R's (the validator's own: `PacketValidator.carryOut`, `carryIn`),
   when a phase and a barrier were last cast, when they last fought, their kills and deaths
-  (`KillTracker.set`: the tally others are shown, from their join, is right), and their quests, each
-  taken or handed in with its kills (*Quests*). A time goes as how long
+  (`KillTracker.set`: the tally others are shown, from their join, is right), their quests, each
+  taken or handed in with its kills (*Quests*), and the gold in their purse (*Gold*). A time goes as how long
   before or after the crossing, so it means the same on a server whose clock says another. The zone
   across puts it all back before anyone there sees them (`GameInstance.arrive`, given where an arrival
   through the gate stands, five cells in from the border's face, clear of the pads), and sends them the
   zone: WORLD_INFO (its map), their own join (where they stand, their health), their inventory, their
-  state, their quest log, then, as its next tick ends, their sight cell and what is in sight of it.
+  state, their quest log, their gold, then, as its next tick ends, their sight cell and what is in sight of it.
 - **What is left behind**: shots in flight, which can still hit and still kill. **That kill is the
   crosser's**: the zone it happens in says so ("credit"), the central server passes it to the zone they
   are in now (or adds it to what they carry, if they are on their way), and there it is counted and they
@@ -368,9 +370,9 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   it on the board the next time who the crosser is is said again (every other saying, within five
   seconds: *Told only what is near*); the victim's zone tells of the death as of any.
 - **On the client** (`GameClient.zoneChanging`: client/game/CLAUDE.md, *What is forgotten when*): the
-  players, projectiles, items, traps, fences and sight of the zone left are forgotten; our character,
+  players, projectiles, items, traps, fences, chest and sight of the zone left are forgotten; our character,
   health, inventory, effects, cooldowns, R's minute, our tally, the kill feed, our run of kills, our
-  quests and the chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
+  quests, our gold and the chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
   fades through the zone's name** (render/CLAUDE.md, *Through a gate*), and **input is held** until the
   next zone's join echo places us (`inNeitherZone`): nothing walks, fires or casts, and nothing about
   the zone is sent anywhere. **The zone across is loaded ahead**, on a thread of its own, once we are
@@ -574,9 +576,11 @@ nothing for killing one, yet).
   (`GameInstance.isTeammate`), and no two of a camp stand on one cell.
 - **Killed, it is back at its home 45 seconds later** (`Mob.RespawnMs`), counted from its death
   whether its camp is awake or asleep; a camp found asleep when the time comes has it back as it next
-  wakes. **Nothing is scored for killing one** (the owner's, for now): no kill on anyone's tally, no
+  wakes. **Nothing is scored for killing one**: no kill on anyone's tally, no
   death anyone counts, nothing in the kill feed, no title, no part in a run of kills; what it is worth
-  is a kill toward its killer's quest, if they have one for it (*Quests*). Its death is told
+  is the gold it drops where it falls, for whoever picks it up (*Gold*: more the harder it is to
+  kill), and a kill toward the quest of whoever struck the last blow, if they have one for it
+  (*Quests*). Its death is told
   to whoever saw it as a player's is (a KILL naming what it was, carrying its killer's tally as it
   stood), so every client shows it die where it fell and makes nothing else of it
   (`MatchProgress`). **A mob's kill of a player is a death like any other**: on the victim's tally,
@@ -625,17 +629,17 @@ simple, to be built on).
 - **Nine people, one a zone, each with one quest** (`common/model`: `NpcDef.all`, `QuestDef.all`;
   `QuestTest` holds them to it):
 
-  | Zone | Who | Their quest | To kill |
-  |---|---|---|---|
-  | The Citadel | Captain Aldric, Captain of the Watch | Rats in the Wheat | 60 Giant Rats |
-  | The Wildwood | Rowan, Forester of the Wildwood | Tusks in the Downs | 50 Wild Boars |
-  | The Tundra | Bjorn, Hunter of the North | The White Hunters | 25 Yetis |
-  | The Archipelago | Captain Marlo, Harbourmaster | Claws on the Strand | 25 Reef Crabs |
-  | The Necropolis | Old Mort, Gravekeeper | The Restless Dead | 25 Shamblers |
-  | The Colony | Kessa, Colony Foreman | Scrap Run | 50 Scrap Drones |
-  | The Cinderlands | Varga, Forgemaster | Cooling the Slag | 25 Magma Brutes |
-  | The Dunes | Zahir, Caravan Master | Jackals on the Road | 60 Jackals |
-  | The Acropolis | Thalia, Oracle of the Acropolis | Statues That Walk | 20 Marble Colossi |
+  | Zone | Who | Their quest | To kill | Pays (*Gold*) |
+  |---|---|---|---|---|
+  | The Citadel | Captain Aldric, Captain of the Watch | Rats in the Wheat | 60 Giant Rats | 420 |
+  | The Wildwood | Rowan, Forester of the Wildwood | Tusks in the Downs | 50 Wild Boars | 500 |
+  | The Tundra | Bjorn, Hunter of the North | The White Hunters | 25 Yetis | 750 |
+  | The Archipelago | Captain Marlo, Harbourmaster | Claws on the Strand | 25 Reef Crabs | 680 |
+  | The Necropolis | Old Mort, Gravekeeper | The Restless Dead | 25 Shamblers | 650 |
+  | The Colony | Kessa, Colony Foreman | Scrap Run | 50 Scrap Drones | 350 |
+  | The Cinderlands | Varga, Forgemaster | Cooling the Slag | 25 Magma Brutes | 750 |
+  | The Dunes | Zahir, Caravan Master | Jackals on the Road | 60 Jackals | 480 |
+  | The Acropolis | Thalia, Oracle of the Acropolis | Statues That Walk | 20 Marble Colossi | 680 |
 
   **How many is by the kind of mob** (my numbers, to be played and moved: each is one field of its
   `QuestDef`): 40 to 60 of the ones that run, which die to a blow or two and come four and five to
@@ -670,9 +674,9 @@ simple, to be built on).
   Not for anyone else who fought it, nor for a shot of someone who has since left the zone (through
   a gate, or the world): the simplest rule there is, and the first to change once players fight
   mobs together (*Not built yet*).
-- **With every kill made it is ready**, and nothing more counts: back to its giver, who takes it.
-  **Nothing is given for it yet** (the owner's ask was the quest; what it pays is to come): it is
-  marked done in the log, and that is all.
+- **With every kill made it is ready**, and nothing more counts: back to its giver, who takes it,
+  **and pays its gold** (`QuestDef.reward`, into the player's purse as it is handed in: *Gold*,
+  which says how much and why), told after the quest is said done. It is marked done in the log.
 - **The zone's server keeps each player's log** (`server/game/Quests`, a `common/model/QuestLog`,
   which keeps the rules: taken once, counting only while active and no further than asked, handed in
   only with every kill, given up only while active) from their arrival until they go, and **judges
@@ -699,16 +703,19 @@ simple, to be built on).
     quest**: a gold `!` while they have one for us, a grey `?` while we are about it, a gold `?` once
     it is theirs to take back, nothing once it is done.
   - **F talks to whoever we stand by** (a prompt over the tray says so, and their name): a card
-    against the window's right side, clear of the two of us, with their portrait, the quest's name,
-    what they say of it (an offer, a word while it is under way, their thanks), what is to be killed
-    and how many of how many, and one thing to do, on F again or a click: **Accept**, or **Complete
-    quest**. Walking off closes it.
+    against the window's right side, clear of the two of us, with their portrait, the quest's name
+    and, at the end of its line, the gold it pays (a coin and the sum, dimmed once it has been
+    paid), what they say of it (an offer, a word while it is under way, their thanks), what is to be
+    killed and how many of how many, and one thing to do, on F again or a click: **Accept**, or
+    **Complete quest**. Walking off closes it.
   - **The tracker**, down the left under our score: each quest we are about, what is to be killed
     and the count, a bar that lights as a kill counts, and "Return to" its giver in gold once it is
     ready.
-  - **L is the quest log**: every quest held or handed in, with its giver and their zone, and for
-    one under way **Abandon**, which takes a second press within three seconds, as leaving does.
-  - **A notice** under the region's name as a quest is taken, made ready, handed in or given up, or
+  - **L is the quest log**: every quest held or handed in, with its giver, their zone and what it
+    pays, and for one under way **Abandon**, which takes a second press within three seconds, as
+    leaving does.
+  - **A notice** under the region's name as a quest is taken, made ready, handed in (with what it
+    paid) or given up, or
     a request refused that the player can mend (too far from its giver, not done yet).
   - **A card doesn't take the game away**, unlike the menu Esc brings up: the world goes on, the
     aim follows the pointer, and any key of the game closes the card and does what it does, so
@@ -722,6 +729,176 @@ simple, to be built on).
 - **What it costs a zone's server is a map lookup a request and a log a player with a quest**: no
   clock, nothing per tick, nothing told to anyone but its player. A mob's death looks its killer's
   log up once.
+
+## Gold
+
+Money, for now only to be gathered and fought over (built 2026-11-25, the owner's ask: "the concept
+of gold ... unusable, only collectable for now. Every mob should drop gold and should drop more if
+they're harder to kill. Quests similarly should give the player gold and should give them more if the
+quest was harder"; and chests, *The chest*, below; gold "does not need to persist between connections
+for now"; a prototype, to be refined. The first of it paid a mob's gold straight into its killer's
+purse and left a purse alone at a death; the owner, the same day: "we want gold to fall on the
+ground to be picked up when mobs are killed. this incentivizes players to fight over gold on the
+ground which is fun. A player should similarly drop all their gold when they die").
+
+- **A purse is a number its zone's server keeps for each player** (`server/game/Gold`), from their
+  arrival until they go: nothing at the hub, or what they carried through a gate. Nothing is bought
+  with it yet.
+- **Every mob drops gold as it dies, more the harder it is to kill** (`common/model` `Gold.droppedBy`):
+  a coin for every ten of its health, and one for every five its blow does, which is what it is to
+  stand in front of. Worked out from the mob's own numbers, so one made tougher drops more without
+  anyone remembering to say so:
+
+  | Mob | Health | Its blow | Drops |
+  |---|---|---|---|
+  | Scrap Drone | 50 | 9 | 7 |
+  | Giant Rat | 55 | 8 | 7 |
+  | Jackal | 60 | 10 | 8 |
+  | Wild Boar | 75 | 12 | 10 |
+  | Shambler | 170 | 46 | 26 |
+  | Reef Crab | 180 | 45 | 27 |
+  | Yeti | 200 | 50 | 30 |
+  | Magma Brute | 210 | 44 | 30 |
+  | Marble Colossus | 230 | 54 | 34 |
+
+  The ones that lumber, each a fight of its own, drop three and four times what the ones that run
+  do, which come four and five to a camp and die to a blow or two: a camp of either is worth about
+  the same (35 to 100), a little more where it is harder.
+- **It falls on the ground where the mob fell, and is whoever's walks over it first** (the owner's:
+  gold is there to be fought over; `Lives.mobKilled` -> `Gold.dropGold`, `layGold`). Whoever killed
+  the mob has no more claim on it than anyone: a ranged character's kill lies a screen away among
+  whatever of the camp still lives, and someone nearer may have it first. A mob that dies of
+  nobody's blow (a burn carried through a gate) drops it all the same. Fallen on a cell nobody can
+  stand on, it lies on the nearest one within three cells.
+- **Whoever dies drops all they carry, where they fell** (the owner's; `Lives.recordKill` ->
+  `Gold.spillGold`), whatever killed them: a player, a mob, a trap, a burn. Their purse is empty and
+  they are told what they dropped; it lies there as a mob's does, for whoever is there first, their
+  killer or them, back from the region a few seconds' run away. Nothing makes gold safe yet (*Not
+  built yet*): a purse is what its player has stayed alive with. Someone who leaves the world takes
+  theirs with them, and it is gone.
+- **Taken by walking over it** (`Gold.tickGold`, as the zone's tick ends, every 30ms): each pile goes
+  to the nearest living player within two cells of it (`Gold.PickupCells`, an item's reach), all of
+  it, into their purse. **Not for its first 0.4 seconds** (`Gold.SettleMs`): it is seen to fall
+  first, and whoever stood on the mob as it died has it no sooner than someone a step away. No mob
+  takes any, nor a lobby's bot, nor the dead (whoever dropped it lies beside it until their next
+  life), nor anyone nothing can strike just then (a shield, a phase, an arrival's two safe seconds:
+  the tick's own list of who can be struck is what it reads). **Gone after a minute** on the ground
+  (`Gold.LiesMs`: long enough to come back from a death for it), and no more than 300 piles lie in a
+  zone at once (`Gold.MostPiles`: one more falls, and the one that has lain longest goes).
+- **A quest pays as it is handed in, more the harder it was** (`QuestDef.reward`, `Gold.paidFor`):
+  as much again as all its kills dropped, to the nearest ten, so a quest for more of a mob or for a
+  harder mob pays more by itself (*Quests* has the nine: 350 for fifty Scrap Drones to 750 for
+  twenty-five Yetis). Straight into the purse of whoever hands it in. Both ends work it out from the
+  model, which is how the talk's card can say what a quest pays before it is taken.
+- **The zone's chest holds 500 to 1,000** (*The chest*): a quest's worth and more, for finding it,
+  straight into the purse of whoever opens it.
+- **A purse is told to its player alone, by TCP** (`GOLD` PURSE, 0x1A: common/protocol/CLAUDE.md):
+  all they have, how much of it is news, what the news is (picked up off the ground, a quest's pay,
+  the chest's hoard, or dropped by dying) and where in the world. An arrival is told what they have,
+  with no news (so a client's count is its zone's), and nobody else is ever told what anyone
+  carries. A purse changes and is said under its own lock, so what a player is sent is in the order
+  things happened.
+- **Gold on the ground is told to whoever is in sight of it**, as an item is (*Told only what is
+  near*): where it lies and how much as it falls (GOLD PILE, with how long ago it fell for whoever
+  walks into sight of it later, from `Nearby`'s ground), and that it has gone (TAKEN, naming who took
+  it, or nobody), which whoever took it hears wherever they are. By TCP, a frame each to each
+  watcher: in a crowd that is what a KILL was moved off TCP for, and a death there is now two frames
+  more to everyone in sight (*Not built yet*).
+- **Carried through a gate, and with a zone that is moved** (`Carried.gold`, a number in what crosses
+  the control link: *Crossing*). **Not kept past the visit**: going in at the hub starts with none,
+  as it starts with no items, no tally and no quests (the owner's, for now), and what a zone server
+  that is lost held goes with it. What lies on a zone's ground stays the zone's.
+- **On the client** (`client/game/Gold`; `render/world/GoldPilePainter`, `render/hud/GoldPainter`;
+  client/render/CLAUDE.md, *The MMO's gold*):
+  - **Gold on the ground is coins lying on its cell**, the items' own coin, more of them the more
+    it is worth: one for what a rat drops, three for a yeti's, five from fifty up, seven for a
+    fortune; **from fifty up its sum is written over it**, which is what is worth crossing a fight
+    for. It is tossed up as it falls, a glint comes and goes on it, and it goes in a few sparks when
+    someone takes it.
+  - **The purse**, a pill under our score: a coin and the sum (its thousands apart), lit gold for
+    half a second as more comes in. The quests' tracker hangs under it.
+  - **Each gain rises from where it was earned**: a coin and `+7` from where the gold lay, bigger
+    from a hundred up (a quest's pay over its giver, a chest's hoard over the chest, what someone
+    dropped by dying), for a second and a half, drawn with the name plates over the finished frame,
+    one size on the screen at any zoom.
+  - **It is heard**: a few coins for gold picked up (`coins`, two soft high notes, a third of a
+    second: it plays at every pile), a rising figure for a quest's pay and a chest's hoard
+    (`treasure`).
+  - **Dying says what we dropped**, in a notice's berry (`You dropped 1,254 gold`), and the purse
+    reads nothing.
+  - A quest handed in says what it paid in its notice (`Quest complete: … (+420 gold)`), and the
+    talk's card and the quest log say what each pays.
+- **What it costs a zone's server goes with the gold on its ground, not with who is in it**: the
+  tick looks at each pile (300 at the most) and at whoever its own grid of players has within reach
+  of that pile, so a zone with nothing lying in it pays nothing and a full one pays for its piles;
+  a purse is a number a player and a frame a change; and a pile is two frames to each of whoever is
+  in sight of it, falling and going.
+
+## The chest
+
+One chest of gold in each zone at a time, hidden out in its wilds and guarded, for whoever finds it
+(built 2026-11-25, the owner's ask: "some chests around the various zones which have gold ... rare
+and fairly hidden. There should be only one chest per zone at a time and it should spawn in a
+different semi-random point so players need to keep finding the chest of gold; it should feel
+rewarding to finally stumble upon it. A chest could be surrounded by mobs for instance which
+requires killing them to open it").
+
+- **The map says where a chest may stand** (`chests` in a zone's file: `common/model` `ChestSpot`,
+  `WorldData.chestSpots`), seven to twelve spots a zone (86 in the world), and the zone's server which
+  of them has it now. `scripts/generate_realm.py` finds them (`Block.place_chests`:
+  scripts/CLAUDE.md, *The MMO's world*), after the camps, **where a chest is hidden**: 32 cells or
+  more from every cell of a road or a trail as the crow flies (a camp is 24: out of sight of anyone
+  walking one, a screen showing some twenty cells each way) and 40 from every camp's middle, so in
+  the wilds between the camps, where nobody goes for a camp's sake; 45 out from the region's rim and
+  from where anyone arrives through a gate, as a camp is; 80 from every other spot, so the next chest
+  is a walk from the last; on no place, border or pass; open ground two cells all round the chest and
+  room round that for three times its guards. A spot takes nothing and changes no cell, as a camp
+  does: a zone's map with them is the map without and a list at its end. `WorldMapsTest`
+  (`ZoneChests`, map_audit.py's `chest_problems`) holds every zone to it.
+- **A world begins with its chest at one of them, picked at random, holding 500 to 1,000 gold**
+  (`server/game/Chests`; `Chest.GoldLeast`, `GoldMost`), numbered from one in its world, so the next
+  is told from it. Each copy of a zone has its own.
+- **It is guarded** (`Mobs.standGuard`): a camp of the zone's own mob round it, one more than the
+  map's camps have (six Giant Rats, four Yetis, three Marble Colossi: `Chest.guards`), their homes
+  within five cells of the chest and none on it or beside it. They are a camp like any other: asleep
+  while nobody is near, strolling, setting upon whoever comes within their reach, leashed to the
+  chest, back 45 seconds after they are killed, dropping their gold where they fall and counting
+  toward a quest as any mob of the zone does. **The chest opens only while every one of them is dead**, so they are
+  all killed, and it is opened, before the first is back. They are the same mobs every time: made as
+  the world's first chest is put down, left dead when it is opened, and brought back at their new
+  homes as the next is.
+- **Opened by whoever asks, standing by it** (`GOLD` OPEN, from `ChestRequests`; F on the client):
+  within three cells of it (`Chest.OpenCells`; the server allows two and a half more, as for a talk),
+  alive, its guards dead. **All of it is theirs**, straight into their purse (my call: whoever else
+  fought its guards has what they picked up of the guards' own gold, which lies round the chest for
+  whoever takes it; and whoever opens it carries the hoard through whoever is still standing there),
+  it is gone, and everyone in sight is told who opened it and what it held. Refused, the player is told why: too far, guarded, dead, or gone
+  (someone else opened it as they asked). Where it stands and whether it is there change under one
+  lock, a request's (a connection's thread) and the mobs' clock's alike, so it is opened once, and no
+  guard comes back in the moment it is opened.
+- **The next stands somewhere else five minutes later** (`Chest.AwayMs`; the mobs' clock looks once a
+  second, `Chests.chestLook`): at another spot than the last, picked at random among those nobody is
+  within 102 cells of (`Mob.WakeCells`: as far as anyone could be told of it or its guards), so
+  neither is ever seen to appear; a zone with someone near every other spot waits for one. Nothing
+  says where: it is found by walking the wilds. An unopened chest stays where it is for as long as
+  its world lasts.
+- **Told to whoever is in sight of it**, as anything lying on the ground is (*Told only what is
+  near*: `Nearby`'s ground, GOLD CHEST by TCP as it comes into sight), with how many of its guards
+  are alive, and again to whoever is in sight each time that changes; its opening to whoever is in
+  sight and to whoever opened it. Nobody further off is told there is one, or where.
+- **On the client** (`client/game/Gold`: the chest while it is in our sight, forgotten out of it as
+  an item is; `render/world/ChestPainter`, `render/hud/GoldPainter`):
+  - **The chest sits on its cell**, a sprite in the items' own hand, sorted among the walls and
+    whoever stands by it. **Guarded**, it sits still in a dull red light; **free**, it breathes, gold
+    light pulses on the ground round it and glints come and go on it; **opened** in front of us its
+    lid is up for a second, gold light and a burst of coins rising out of it.
+  - **The prompt**, over the tray, while we stand by it with nobody to talk to: the key that opens
+    it (F, or a controller's left stick pressed), or, while a guard lives, that it is guarded and by
+    how many. Pressed while it is guarded, nothing is sent (the server would say the same) and a
+    notice says why.
+  - **A notice** as it is opened: by us with what it held, or by whom.
+- **What it costs a zone's server is a look a second while none stands** (each player against each
+  spot, a dozen at most) and its guards, a camp among twenty to thirty.
 
 ## Told only what is near
 
@@ -1340,6 +1517,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   over it. The golden frames' `quest_giver_<zone>` scenes are each zone's on their own ground, and
   `quest_talk_offer`, `_underway`, `_ready`, `_thanks`, `quest_tracker`, `quest_log` and
   `quest_log_empty` the HUD's part.
+- **Gold is a coin and a number, and the chest a chest** (*Gold*, *The chest*): coins lying on the
+  ground where something died, more of them the more there is and a fortune with its sum over it,
+  the purse under our score, each gain rising from where it was earned, the chest on its cell, dull
+  red while a guard lives and glinting gold once it can be opened. The golden frames'
+  `gold_chest_<zone>` scenes are each zone's on its own ground, `gold_chest_opened`, `gold_drops`
+  and `gold_dropped` the moments.
 
 ## Not built yet
 
@@ -1387,8 +1570,20 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in
   it.
 - **A map of the world** to find one's way by.
-- **More of the quests** (*Quests*, the first of them): **a reward** for one handed in (nothing is
-  given yet); **kept past a visit** (a log is the zone's while its player is in the world, and gone
+- **More of the gold** (*Gold*, *The chest*, the first of it): **something to spend it on, and
+  somewhere to put it**, which is what it is for: now that a death drops all of it, a purse is only
+  ever what its player has kept alive with, and nothing makes it safe; **kept past a visit** (a purse
+  is the zone's while its player is in the world, as a quest log is: the same question, and the same
+  answer when it comes); **gold told with the tick's datagram** where many are in sight (a pile is
+  two TCP frames to each watcher, falling and going, which in a zone's crowd is what a KILL was
+  moved to the datagram for: not measured with a crowd killing one another for it); a say on whether
+  the chest's hoard should fall on the ground too, and whether someone who leaves the world in a
+  fight should drop theirs; a chest that is more than its guards to open (a key a quest gives, a lock that
+  takes a moment, a trap), more than one kind of it, and one that moves if nobody finds it; others'
+  gold on the scoreboard; the sounds judged by ear (they were made to the audit's numbers and heard
+  by nobody: scripts/SOUNDS.md); and every number played and moved (what a mob drops, a quest pays
+  and a chest holds, five minutes between chests, how far from a way a chest hides).
+- **More of the quests** (*Quests*, the first of them): **kept past a visit** (a log is the zone's while its player is in the world, and gone
   when they leave: it wants the central server to keep it by account, sent to a zone with an arrival
   and back as it changes, and a say on whether it is the account's or the character's); **a kill
   shared** by everyone who fought the mob, where now it is the last blow's; more than one quest a
@@ -1396,14 +1591,14 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   `QuestDef` is a mob and a count); **sheets of their own** for the nine givers, who wear roster
   characters' looks; a sound for a quest taken and one handed in; the way to its giver shown (a map
   of the world would do it); and the nine counts played and moved.
-- **More of the mobs** (*Mobs*): anything for killing one beyond its quest (the owner's next); abilities, which a mob
+- **More of the mobs** (*Mobs*): abilities, which a mob
   has none of; more than one kind a zone, or a kind for each land of a zone's wilds; sounds and blows
   drawn for them alone (each uses the nearest the roster has); a name plate that tells a mob from a
   player at a glance (it is the mob's name over a health bar, as a player's is their character's);
   and the yardstick's rows run again with a crowd fighting at the camps (the mobs' own clock is
   measured, *Mobs*, and is under half a percent of a core with every camp awake; what a crowd is sent
   about the mobs in its sight is not).
-- **Nothing is kept** between visits: health, items and kills start afresh each time.
+- **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
 
@@ -1444,6 +1639,77 @@ refused from across the plaza and taken beside him; a rat shot dead counted on t
 screen; the last of them making it ready; not handed in from the fields, handed in beside him, done
 on both ends). Each rule was broken by hand to see its test fail (twenty-eight of them: none
 missed). How it looks is the golden frames' `quest_*` scenes (*How it looks*).
+
+Gold: `GoldTest` (common: every mob drops some and nobody else does, one tougher and hitting as hard
+never less, a coin for so much health and so much of its blow, the ones that lumber twice the ones
+that run and more, the nine sums as they stand; every quest's pay what it asks for, in tens, more for
+more of its mob and for a harder one; a purse only growing, and no further than it holds; the
+ground's numbers and the chest's, to the cell it is opened from), `GoldTest` (server, on a clock of
+the test's own: a mob's gold on the ground where it fell, told to whoever can see it, in nobody's
+purse and not its killer's, taken by whoever walks over it first, told as all they have, what they
+picked up and where it lay, its going told to everyone; a Yeti's several rats'; taken at the
+millisecond it has settled and not the one before, from two cells and not three, by the nearer of
+two, by no mob and nobody dead; gone at the millisecond it has lain a minute, to nobody; no more than
+three hundred piles, the one that lay longest making way; laid beside water it would have fallen in;
+whoever dies dropping all they carry where they fell, their purse empty and they told what they
+dropped, the pile there for their killer, who is paid nothing for the kill itself; back alive and
+there first, theirs again; nothing dropped by someone with nothing; told only to whoever is in sight
+of it, with how long ago it fell to whoever walks into sight later, its taking to whoever saw it and
+nobody else; a quest's pay as it is handed in, after the quest is
+said done, where its giver stands, and nothing for one a kill short or handed in twice; a purse
+carried out through a gate, as JSON and back, put back by the zone across and told quietly, an
+arrival at the hub told they have none, a leaver's forgotten; and the chest: one from the world's
+first moment at one of the map's spots, its hoard in bounds, one more of the zone's mob than a camp
+has round it and none on it; opened only by someone alive standing by it with every guard dead, from
+the last cell of the server's slack and not a cell further, once, all of it the opener's and everyone
+told who opened it, its guards' gold lying where each fell; each guard's fall and each one's coming
+back told as how many guard it; an opened
+chest's guards dead for good, its camp no camp of the world's; the next five minutes on, numbered
+after it, never where the last stood, the same guards alive at homes round it, six times over; none
+put down while someone is near every other spot, and at the one they leave; a zone with no mobs with
+a chest nobody guards, and one with a single spot with its chest there every time; told only to
+whoever is in sight, once, and again walked back to, its opening to whoever saw and nobody across the
+zone; none of it in a match, where a death drops nothing), `WorldMapsTest` (every zone's spots: five to twelve, `ZoneChests`'
+rules, out of its region, whoever stands by one out of reach of every camp's mobs; each rule broken by
+hand on a copy of the Citadel's zone; none on a lobby's map), `WorldLoaderTest` and `MapEditorTest`
+(a zone's spots read, and kept by the editor), `PacketRoundTripTest` (a GOLD's every action and
+field, a pile's age as far as it goes, a taking by nobody, which of a purse's words are gains, an
+action there isn't refused), `GameClientGoldTest` (the client, through the real keyboard
+handler: its purse the server's word, each gain kept in order for the renderer and heard, a few coins
+or a great deal, a purse told again taken quietly, word of someone else's nothing; dying emptying it,
+the HUD saying what we dropped, no gain shown and nothing heard; gold on the ground kept while the
+server says so, when it fell worked back from its word, a fortune's sum made for the renderer and a
+rat's not, the same pile said again one pile, gone when taken and its going kept (by us, by another,
+by nobody), one never seen not seen to go, forgotten out of sight, through a gate and by a new match;
+the chest in sight
+as the server says, its guards' count, gone when opened, older word of it nothing, the next zone's
+numbered afresh, forgotten out of sight; F asking the zone's server by the chest's number from the
+last cell of its reach and changing nothing here, nothing asked while it is guarded and the HUD
+saying why, the talk first when someone is there to talk to, nothing from the dead or outside the
+world; the refusals a player can mend said; gold kept through a gate and the chest not, neither by a
+new match), `ItemSpritesTest` (the coin and the chest in the items' atlas: in their cells, the chest
+on one foot shut and open where its painter stands it, the coin gold), `ZoneDirectorTest` and
+`ZoneServerTest` (a purse among what is carried: across the control link, through a gate to another
+server and with a zone that is moved, the client's count the next zone's), and `RealNetworkTest`
+(e2e, a real client over real sockets: no gold and no word of a chest at the hub; a rat killed, its
+gold on the server's ground and in nobody's purse, nothing of it on her screen from the hub; put down
+eight cells off, told it lies there; put down on it, hers on both ends and off the ground on both;
+put down 24 cells from the chest, told of it, where both ends' maps have a spot, and of its guards;
+beside it with its guards alive, nothing asked and the HUD saying why; its guards killed, the chest
+unguarded on her screen, what fell in her reach hers and the rest still lying; opened, the hoard hers
+on both ends and the chest gone from both; killed there, her purse empty on both ends, all of it on
+the ground where she fell and on her screen, the HUD saying what she dropped; alive again at the
+Citadel with none of it, put down where she fell, all of it hers again; and a quest handed in paying
+what it says). Each rule was broken by hand
+to see its test fail, a line of the model, the wire, the server or the client changed and its suite
+run: sixty of them first, of which one wasn't caught, a second check that a match has no chest,
+which the world's beginning already makes; then forty-three for gold on the ground and a death's
+drop, of which one wasn't at first (any player in reach of a pile taking it, not the nearest: the
+test's two players happened to be looked at in the order that hid it, and now stand either way
+round). How it looks is the golden frames'
+`gold_chest_<zone>` (each zone's chest on its own ground, guarded in four and free in five),
+`gold_chest_opened`, `gold_drops` (piles of every size, one falling, one just taken) and
+`gold_dropped`.
 
 Mobs: `MobsTest` (server, on a clock of the test's own: a camp filled as its world begins, the same
 cells every time, and none in a lobby's match; asleep while nobody is near and nothing said of it,

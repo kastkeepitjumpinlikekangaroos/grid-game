@@ -6,7 +6,7 @@ import java.util.UUID
 import com.gridgame.client.game.{FadingProjectile, GameClient}
 
 /**
- * Collects game entities (items, projectiles, players, the MMO's people) for the depth pass, by the diagonal of the
+ * Collects game entities (items, projectiles, players, the MMO's people and its chest) for the depth pass, by the diagonal of the
  * map they are drawn on: `floor(x + y)`, how far down the screen their feet are. GLGameRenderer
  * draws the blocks and props a diagonal at a time, far to near, and after each diagonal's blocks
  * everything standing on it, back to front (render/CLAUDE.md, *Everything is sorted where it is
@@ -271,6 +271,23 @@ class EntityCollector(clock: FrameClock = FrameClock.System) {
       n += 1
     }
 
+    // The zone's chest of gold, while it stands in our sight (design/mmo.md, *The chest*): on its cell,
+    // sorted among the walls as anything standing there is
+    val chest = client.chest
+    if (chest != null && chest.x >= cullingMinX && chest.x <= cullingMaxX && chest.y >= cullingMinY && chest.y <= cullingMaxY)
+      addEntity(chest.x, chest.y, acquireEntry().setChest(chest))
+
+    // ...and the gold lying on its ground, each pile on its cell
+    val piles = client.goldPiles
+    if (!piles.isEmpty) {
+      val it = piles.values().iterator()
+      while (it.hasNext) {
+        val p = it.next()
+        if (p.x >= cullingMinX && p.x <= cullingMaxX && p.y >= cullingMinY && p.y <= cullingMaxY)
+          addEntity(p.x, p.y, acquireEntry().setGold(p))
+      }
+    }
+
     // Clean up disconnected players — iterate and remove entries not in current players
     val cleanIter = remoteVisualPositions.entrySet().iterator()
     while (cleanIter.hasNext) {
@@ -301,6 +318,8 @@ object EntityCollector {
   val TYPE_LOCAL_DEATH: Byte = 4
   val TYPE_FADING_PROJECTILE: Byte = 5
   val TYPE_NPC: Byte = 6
+  val TYPE_CHEST: Byte = 7
+  val TYPE_GOLD: Byte = 8
 
   /** The diagonal of the map a point is on: `wx + wy`, rounded down, so a point between two
     * diagonals is drawn after the blocks of the one behind it and before those of the one in
@@ -324,5 +343,7 @@ object EntityCollector {
     def setLocalDeath(): Entry = { entryType = TYPE_LOCAL_DEATH; ref = null; this }
     def setFadingProjectile(fp: FadingProjectile): Entry = { entryType = TYPE_FADING_PROJECTILE; ref = fp; this }
     def setNpc(npc: Npc): Entry = { entryType = TYPE_NPC; ref = npc; this }
+    def setChest(chest: com.gridgame.client.game.Gold.ChestSeen): Entry = { entryType = TYPE_CHEST; ref = chest; this }
+    def setGold(pile: com.gridgame.client.game.Gold.Pile): Entry = { entryType = TYPE_GOLD; ref = pile; this }
   }
 }

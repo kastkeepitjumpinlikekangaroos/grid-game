@@ -117,6 +117,18 @@ object WorldSaver {
       root.add("npcs", npcs)
     }
 
+    // ...and where its chest of gold may stand: saved without them, a zone would never have one
+    if (state.world.chestSpots.nonEmpty) {
+      val chests = new JsonArray()
+      state.world.chestSpots.foreach { c =>
+        val o = new JsonObject()
+        o.addProperty("x", c.x)
+        o.addProperty("y", c.y)
+        chests.add(o)
+      }
+      root.add("chests", chests)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

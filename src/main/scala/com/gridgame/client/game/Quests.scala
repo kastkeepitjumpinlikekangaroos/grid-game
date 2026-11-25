@@ -127,7 +127,7 @@ object Quests {
       kind match {
         case Accepted => Messages.t("Quest accepted: {0}", title)
         case Ready => Messages.t("{0}: return to {1}", title, I18n.npcName(quest.giver))
-        case Completed => Messages.t("Quest complete: {0}", title)
+        case Completed => Messages.t("Quest complete: {0} (+{1} gold)", title, Integer.valueOf(quest.reward))
         case Abandoned => Messages.t("Quest abandoned: {0}", title)
         case TooFar => Messages.t("Too far from {0}", I18n.npcName(quest.giver))
         case NotReady => Messages.t("{0} is not done yet", title)

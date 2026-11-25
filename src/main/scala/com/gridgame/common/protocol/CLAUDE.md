@@ -106,7 +106,7 @@ it faces and [53-54] how long it has left (see *Barriers*): a client sends its a
 its barrier is up, and the server writes the barrier's facing and its remaining time. All are 0
 otherwise.
 
-## Packet Types (25 total)
+## Packet Types (26 total)
 
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
@@ -135,6 +135,7 @@ otherwise.
 | 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it, or the MMO's world, which a zone server always does (server -> client; below) |
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
 | 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
+| 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, and a client asking to open it (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
 sends for an update that changes nothing about a player but where they are. It names them by their
@@ -249,6 +250,22 @@ connection to the zone they are in. Nothing is taken on a client ahead of the se
 | 4 REFUSED | [26] why (`QuestRefusal`: TOO_FAR from its giver, or its giver not in this zone; ALREADY taken or handed in; NOT_HELD; NOT_READY, a kill short; DEAD; UNKNOWN) | server: the request wasn't taken |
 | 5 LOG | | server, to an arrival: forget your quest log; every quest you hold follows, a STATE each |
 
+A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*) carries one of these `GoldAction`s in
+byte [21], by TCP, on a player's connection to the zone they are in. A purse is told to its player
+alone; gold on the ground, the chest and what becomes of them to whoever is in sight (the tick's
+pass, as an item lying there is), and to whoever took or opened it wherever they are. Nothing is
+counted on a client ahead of the server's word.
+
+| Action | Bytes | Meaning |
+|---|---|---|
+| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all), [27-30] all the player's gold, [31-34] how much was just earned, or dropped, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, and takes a SYNC quietly |
+| 1 CHEST | [22] how many of its guards are alive, [23-26] the chest's number in its zone (from one: the next chest is the next number), [35-36] [37-38] where it stands | server: the zone's chest is here; said again as its guards fall and come back |
+| 2 OPENED | [5-20] who opened it, [23-26] the chest's number, [31-34] what it held, [35-36] [37-38] where it stood | server: it has been opened, and is gone |
+| 3 OPEN | [23-26] the chest's number | client: open the chest I stand by |
+| 4 REFUSED | [22] why (`ChestRefusal`: TOO_FAR; GUARDED, a guard of it alive; GONE, no such chest, opened already; DEAD), [23-26] the chest's number | server: the request wasn't taken |
+| 5 PILE | [23-26] the pile's number in its zone, [27-30] how long ago it fell, in ms, [31-34] how much lies there, [35-36] [37-38] where | server: gold lies on the ground here (a mob dropped it as it died, or a player did); said as it falls, and to whoever comes into sight of it |
+| 6 TAKEN | [5-20] who took it, or nobody (it lay too long), [23-26] the pile's number, [31-34] how much it was, [35-36] [37-38] where it lay | server: that gold is off the ground; whoever took it is told what they now have by a PURSE |
+
 A `PROBLEM_REPORT` carries one of these `ProblemReportAction`s in byte [21], and the report's id
 (the client's UUID for it) in [22-37] (design/diagnostics.md; design/networking.md, *A problem
 report's upload*). The report itself is never in packets: it comes down a connection of its own,
@@ -282,7 +299,7 @@ it logged in to, by the name or address it used (`MatchConnection.hostFor`), on 
 connects there with its ticket while still connected to the zone it left, and is sent no GAME_STARTING
 (it is the same life): MATCH_INFO, WORLD_INFO (the zone's map), its own join (where it stands, its
 health, which it takes as the end of the crossing), its inventory, its state, its quest log (QUEST
-LOG, then a STATE each), then what is in sight.
+LOG, then a STATE each), its gold (GOLD PURSE, earned nothing), then what is in sight.
 Only then does it close the connection to the zone it left.
 
 ## Connection Flow

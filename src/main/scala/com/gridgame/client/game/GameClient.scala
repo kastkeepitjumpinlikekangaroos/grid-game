@@ -78,17 +78,18 @@ object GameClient {
  *  - EventAnimations  what the renderer shows of an event for a moment: hits, deaths, teleports, blasts
  *  - ProblemReports   which match this is, what its recording is told, and asking the server to take a report
  *  - Quests           our quests in the MMO's world: the log as the server says it, taking, handing in, giving up
+ *  - Gold             our gold in the MMO's world, and the zone's chest while it is in sight: opening it
  *
  * What is forgotten when is decided here: a new match, going back to the lobby browser, the
  * connection dropping, a new life, and a gate into the next zone of the MMO's world (ZoneChange),
- * which keeps our quests (Quests).
+ * which keeps our quests (Quests) and our gold (Gold).
  */
 class GameClient(private[game] val serverHost: String, private[game] val serverPort: Int,
                  private[game] val initialWorld: WorldData, var playerName: String = "Player")
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
     with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports
-    with Quests {
+    with Quests with Gold {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -119,6 +120,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
       case PacketType.TRAP_UPDATE => handleTrapUpdate(packet.asInstanceOf[TrapPacket])
       case PacketType.COOLDOWN_RESET => handleCooldownReset(packet.asInstanceOf[CooldownResetPacket])
       case PacketType.QUEST => handleQuest(packet.asInstanceOf[QuestPacket])
+      case PacketType.GOLD => handleGold(packet.asInstanceOf[GoldPacket])
       case PacketType.PROBLEM_REPORT => handleProblemReport(packet.asInstanceOf[ProblemReportPacket])
       case PacketType.MATCH_ASSIGN => handleMatchAssign(packet.asInstanceOf[MatchAssignPacket])
       // The server's word on a player: on us (LocalPlayer), or on anyone else (OtherPlayers)
@@ -191,6 +193,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetTraps()
     forgetAnimations()
     forgetQuests()
+    forgetGold()
     isDead = false
     isRespawning = false
     // Nowhere until the next match's join echo says where (LocalPlayer.placed)

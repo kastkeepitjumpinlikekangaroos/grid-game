@@ -89,6 +89,8 @@ MEANT_TO_RING = {
     "atk_puppet_string", "atk_puppet_pull", "atk_marionette",   # strings, plucked
     "cast_aegis",            # a shield of holy light: voices holding a chord
     "spawn",                 # the respawn figure: three soft notes
+    "coins",                 # gold into the purse: the same soft notes, two of them, high
+    "treasure",              # a quest's pay, a chest's hoard: four of them climbing an octave
     "death",                 # the knell
     "hit_dealt",             # the hitmarker's two notes have to cut through everything
     "atk_howl",              # a held, sung note — a voice rings, it is not struck

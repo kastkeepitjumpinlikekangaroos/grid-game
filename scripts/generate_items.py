@@ -13,7 +13,8 @@ Layout: a 4x4 grid of 128x128 cells, read left to right and top to bottom
     8     the heart         9   the star
     10    the shield        11  the fence
     12    a twinkle, white, for the renderer to tint, turn and size
-    13-15 empty
+    13    a gold coin: the MMO's gold, on the HUD and rising from what paid it
+    14    the MMO's chest of gold, shut       15   the same, its lid up
 
 A cell is 64 authoring units across, as a character's frame is, and is drawn
 CELL_UNITS (40) world units across in a match: 3.2 texels a world unit, which
@@ -43,7 +44,7 @@ import sys
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sprite_base import (CLEAR, Ell, Poly, ScaledDraw, add_contour, arc_pts, bez, cel, clipped,  # noqa: E402
+from sprite_base import (CLEAR, Ell, Poly, RRect, ScaledDraw, add_contour, arc_pts, bez, cel, clipped,  # noqa: E402
                          ink, lit, mix, shade, stroke)
 
 CELL = 128          # a cell of the atlas, in texels
@@ -55,6 +56,8 @@ CELL_UNITS = 40
 
 GEM_FRAMES = 8
 GEM, HEART, STAR, SHIELD, FENCE, TWINKLE = 0, 8, 9, 10, 11, 12
+# The MMO's gold (design/mmo.md, *Gold*): a coin, and the zone's chest shut and open
+COIN, CHEST, CHEST_OPEN = 13, 14, 15
 
 # Lines are this much heavier than the kit draws them: a cell's unit is 0.625 of a world unit
 # where a character's is 0.75, and a pickup wants the weight of the props (generate_tiles.PROP_INK)
@@ -75,6 +78,11 @@ WOOD = (222, 168, 104)
 GOLD = (252, 204, 84)
 NAIL = (108, 96, 104)
 WHITE = (255, 255, 255)
+# The chest: its boards, the iron-dark of its keyhole, the cloth it is lined with
+CHEST_WOOD = (176, 108, 58)
+CHEST_LID = (196, 124, 66)
+CHEST_DARK = (70, 44, 34)
+CHEST_LINING = (150, 44, 60)
 
 
 class ItemDraw(ScaledDraw):
@@ -377,6 +385,100 @@ def fence(d):
 
 
 # ---------------------------------------------------------------------------
+# The MMO's gold: a coin, and the chest it is found in
+# ---------------------------------------------------------------------------
+
+def coin(d):
+    """A fat gold coin, seen a little from above so that its edge shows under its face: the sign
+    for gold on the HUD, and what rises from a mob that dropped some."""
+    oy = CY - 1.5
+    # its edge, a rim's depth under the face
+    cel(d, Ell(CX, oy + 3.4, 19.5, 18.6), shade(GOLD, 1.5), sh=None, lw=1.0)
+    face = Ell(CX, oy, 19.5, 18.6)
+    cel(d, face, GOLD, sh=(2.2, 2.4), tone=shade(GOLD, 1.15), lw=1.0)
+    # the raised rim, and a star struck in the middle of it
+    Ell(CX, oy, 14.6, 13.8).draw(d, fill=None, outline=shade(GOLD, 1.5), width=0.9)
+    cel(d, Poly(rounded(star_pts(8.2, 0.5, oy=oy + 0.4), 1.4)), lit(GOLD, 1.5), sh=(0.9, 1.0), tone=GOLD,
+        line_color=shade(GOLD, 1.7), lw=0.7)
+    clipped(d, face, lambda m: gloss(m, bez((CX - 14.6, oy - 4.0), (CX - 12.6, oy - 12.2), (CX - 4.6, oy - 14.8), 8), 2.6))
+
+
+# Where the chest's box sits in its cell, shut or open, so that it doesn't move as its lid goes up:
+# its sides, the line its lid closes on, and its foot (ChestPainter.Foot is this, of the cell's 64)
+_BOX_L, _BOX_R = 10.0, 54.0
+_BOX_TOP, _BOX_FOOT = 30.0, 51.0
+_LID_TOP = 13.0
+
+
+def _chest_box(d):
+    """The chest's box: boards, an iron-bound gold strap near each end, and its lock."""
+    box = RRect(_BOX_L, _BOX_TOP, _BOX_R, _BOX_FOOT, 2.2)
+    cel(d, box, CHEST_WOOD, sh=(0.0, 2.6), tone=shade(CHEST_WOOD, 1.25), lw=1.0)
+    # the gap between its two boards
+    clipped(d, box, lambda m: stroke(m, [(_BOX_L + 1, 41.2), (_BOX_R - 1, 41.2)], 1.5, shade(CHEST_WOOD, 1.7)))
+    for bx in (16.6, 47.4):
+        cel(d, Poly([(bx - 3.0, _BOX_TOP), (bx + 3.0, _BOX_TOP), (bx + 3.0, _BOX_FOOT), (bx - 3.0, _BOX_FOOT)]), GOLD,
+            sh=(1.6, 0.0), tone=shade(GOLD, 1.2), lw=0.85)
+    box.draw(d, fill=None, outline=ink(CHEST_WOOD), width=1.0)
+
+
+def _lock(d, y):
+    """The lock's plate, its keyhole dark in it, its middle at height `y`."""
+    cel(d, RRect(CX - 5.2, y - 5.6, CX + 5.2, y + 5.6, 2.0), GOLD, sh=(1.3, 1.4), tone=shade(GOLD, 1.2), lw=0.85)
+    Ell(CX, y - 1.2, 1.9, 1.9).draw(d, fill=CHEST_DARK)
+    Poly([(CX - 1.0, y - 0.6), (CX + 1.0, y - 0.6), (CX + 1.6, y + 3.4), (CX - 1.6, y + 3.4)]).draw(d, fill=CHEST_DARK)
+
+
+def _lid_pts(top, bottom, left=_BOX_L - 1.0, right=_BOX_R + 1.0):
+    """A barrel lid from the front: straight sides up from `bottom`, an arch over to `top`."""
+    rise = (bottom - top) * 0.52
+    arch = bez((left, bottom - rise), (left + 1.5, top), (CX, top), 8) + \
+        bez((CX, top), (right - 1.5, top), (right, bottom - rise), 8)[1:]
+    return [(left, bottom)] + arch + [(right, bottom)]
+
+
+def chest(d):
+    """The zone's chest of gold, shut: a barrel-lidded box bound in gold, a lock on its front."""
+    _chest_box(d)
+    lid = Poly(_lid_pts(_LID_TOP, _BOX_TOP + 1.2))
+    cel(d, lid, CHEST_LID, sh=(0.0, 2.4), tone=shade(CHEST_LID, 1.2), hi=(0.0, 1.6), hi_tone=lit(CHEST_LID, 1.1), lw=1.0)
+    # the straps carried over the lid, and the gold lip it closes on
+    for bx in (16.6, 47.4):
+        clipped(d, lid, lambda m, bx=bx: cel(m, Poly([(bx - 3.0, _LID_TOP - 2), (bx + 3.0, _LID_TOP - 2),
+                                                     (bx + 3.0, _BOX_TOP + 2), (bx - 3.0, _BOX_TOP + 2)]), GOLD,
+                                             sh=(1.6, 0.0), tone=shade(GOLD, 1.2), lw=0.85))
+    cel(d, RRect(_BOX_L - 1.0, _BOX_TOP - 2.6, _BOX_R + 1.0, _BOX_TOP + 1.6, 1.2), GOLD, sh=(0.0, 1.5),
+        tone=shade(GOLD, 1.25), lw=0.85)
+    lid.draw(d, fill=None, outline=ink(CHEST_LID), width=1.0)
+    clipped(d, lid, lambda m: gloss(m, bez((_BOX_L + 2.4, 21.5), (_BOX_L + 4.4, 16.4), (_BOX_L + 11.0, 15.6), 6), 1.8,
+                                    lit(CHEST_LID, 1.7)))
+    _lock(d, _BOX_TOP + 2.6)
+
+
+def chest_open(d):
+    """The chest with its lid thrown back: the lid's lined inside over the box, gold heaped to its
+    brim. Shown for a moment as the chest is opened."""
+    # the lid, standing open behind the box: its inside, lined, in the frame of its boards
+    lid = Poly(_lid_pts(_LID_TOP, _BOX_TOP + 1.0, _BOX_L + 0.6, _BOX_R - 0.6))
+    cel(d, lid, shade(CHEST_LID, 1.2), sh=None, lw=1.0)
+    inner = Poly(_lid_pts(_LID_TOP + 3.2, _BOX_TOP + 1.0, _BOX_L + 4.0, _BOX_R - 4.0))
+    cel(d, inner, CHEST_LINING, sh=(0.0, -2.2), tone=shade(CHEST_LINING, 1.3), lw=0.75)
+    # the gold in it, heaped over its brim: a mound and the coins lying on it
+    heap = Poly(bez((_BOX_L + 3.0, _BOX_TOP + 2.0), (CX - 9.0, _BOX_TOP - 12.5), (CX, _BOX_TOP - 11.0), 8) +
+                bez((CX, _BOX_TOP - 11.0), (CX + 10.0, _BOX_TOP - 12.0), (_BOX_R - 3.0, _BOX_TOP + 2.0), 8)[1:])
+    cel(d, heap, GOLD, sh=(1.8, 2.0), tone=shade(GOLD, 1.2), lw=0.9)
+    for (x, y, r) in ((CX - 9.5, _BOX_TOP - 3.6, 4.2), (CX + 8.4, _BOX_TOP - 4.4, 4.4), (CX - 0.6, _BOX_TOP - 7.6, 4.8)):
+        cel(d, Ell(x, y, r, r * 0.72), lit(GOLD, 1.25), sh=(0.9, 0.9), tone=GOLD, line_color=shade(GOLD, 1.7), lw=0.75)
+    Ell(CX - 2.2, _BOX_TOP - 9.2, 1.3, 1.0).draw(d, fill=WHITE)
+    Ell(CX - 11.0, _BOX_TOP - 4.8, 1.1, 0.9).draw(d, fill=WHITE)
+    _chest_box(d)
+    # its brim, and the lock hanging open on its front
+    cel(d, RRect(_BOX_L - 1.0, _BOX_TOP - 1.2, _BOX_R + 1.0, _BOX_TOP + 2.4, 1.2), GOLD, sh=(0.0, 1.3),
+        tone=shade(GOLD, 1.25), lw=0.85)
+    _lock(d, _BOX_TOP + 6.4)
+
+
+# ---------------------------------------------------------------------------
 # The twinkle
 # ---------------------------------------------------------------------------
 
@@ -397,6 +499,7 @@ def cells():
     """(index, draw function) for every cell that holds something."""
     out = [(GEM + f, (lambda d, f=f: gem(d, f))) for f in range(GEM_FRAMES)]
     out += [(HEART, heart), (STAR, star), (SHIELD, shield), (FENCE, fence), (TWINKLE, twinkle)]
+    out += [(COIN, coin), (CHEST, chest), (CHEST_OPEN, chest_open)]
     return out
 
 

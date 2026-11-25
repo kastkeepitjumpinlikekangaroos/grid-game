@@ -24,6 +24,10 @@ final case class QuestDef(id: Byte, title: String, giver: NpcDef, mob: Character
 
   /** What is to be killed. */
   def target: CharacterDef = CharacterDef.get(mob)
+
+  /** The gold it pays as it is handed in: more the more it asks for and the harder its mob is to
+    * kill ([[Gold.paidFor]]; design/mmo.md, *Gold*). Worked out once: the HUD asks every frame. */
+  val reward: Int = Gold.paidFor(mob, count)
 }
 
 object QuestDef {

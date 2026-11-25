@@ -29,8 +29,8 @@ import java.util.concurrent.ExecutorService
  *     cell the server has them in (which holds a little past its edge, `Sight.settle`).
  *  2. A player whose cell changed is told it (GameEvent.SIGHT, by TCP), then what it brought into
  *     sight: who stands there (who they are, and how: a join and their state, with the datagram;
- *     an arrival's first sight of the world by TCP), and the items, traps and changed tiles lying
- *     there (by TCP). Their client forgets by itself what the new cell no longer reaches.
+ *     an arrival's first sight of the world by TCP), and the items, traps, changed tiles and gold
+ *     lying there, and the zone's chest if it stands there (by TCP). Their client forgets by itself what the new cell no longer reaches.
  *  3. A player who stepped into another cell is made known to whoever is now in sight of them and
  *     wasn't (the same join and state), and whoever no longer is is told they are out of sight
  *     (GameEvent.OUT_OF_SIGHT).
@@ -157,6 +157,17 @@ private[server] final class Nearby(instance: GameInstance) {
       say(t.serialize(), t.getX, t.getY, tcp = true, except, t.getPlayerId)
     case t: TileUpdatePacket =>
       say(t.serialize(), t.getTileX, t.getTileY, tcp = true, except)
+    case g: GoldPacket => g.getAction match {
+      // The zone's chest, to whoever is in sight of where it stands; its opening to whoever opened
+      // it too, wherever the tick's end finds them. A purse is its player's own, and never said here
+      case GoldAction.CHEST => say(g.serialize(), g.getX, g.getY, tcp = true, except)
+      case GoldAction.OPENED => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
+      // Gold on the ground, as an item is told: where it lies as it falls, and its going to whoever
+      // took it too, wherever the tick's end finds them
+      case GoldAction.PILE => say(g.serialize(), g.getX, g.getY, tcp = true, except)
+      case GoldAction.TAKEN => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
+      case _ => false
+    }
     case e: GameEventPacket => e.getEventType match {
       // Where the victim fell. To the two it concerns by TCP, wherever they are: the victim, who is
       // dead by it, and whoever killed them, whose kill it is. To everyone else who saw it, with
@@ -459,7 +470,7 @@ private[server] final class Nearby(instance: GameInstance) {
   }
 
   /** What lies on the ground, everywhere, read once a pass that needs it: each item, trap and
-    * changed tile as its packet, with the cell it lies in. */
+    * changed tile, the zone's chest and each pile of gold, as its packet, with the cell it lies in. */
   private def lyingOnTheGround(): Unit = {
     if (groundRound == round) return
     groundRound = round
@@ -475,6 +486,10 @@ private[server] final class Nearby(instance: GameInstance) {
       ground.add(new Lying(Sight.cellOf(at._1, at._2),
         new TileUpdatePacket(outbox.nextSeq(), nobody, at._1, at._2, tileId).serialize()))
     }
+    // The zone's chest of gold, if one stands (Chests), and the gold lying about (Gold)
+    val chest = instance.chestOnTheGround
+    if (chest != null) ground.add(new Lying(Sight.cellOf(chest.getX, chest.getY), chest.serialize()))
+    instance.forEachGoldPile(p => ground.add(new Lying(Sight.cellOf(p.x, p.y), instance.goldPilePacket(p).serialize())))
   }
   private var groundRound = 0
 

@@ -34,10 +34,11 @@ import java.util.UUID
  *  - ItemRequests   using items
  *  - CooldownResetRequests   R, every ability ready again
  *  - QuestRequests  taking a quest, handing one in, giving one up (the MMO's)
+ *  - ChestRequests  opening the zone's chest of gold (the MMO's)
  */
 class ClientHandler(private[game] val instance: GameInstance, private[game] val validator: PacketValidator = new PacketValidator())
     extends JoinRequests with StepRequests with ShotRequests with TrapRequests with ItemRequests
-    with CooldownResetRequests with QuestRequests {
+    with CooldownResetRequests with QuestRequests with ChestRequests {
   private[game] val registry = instance.registry
   private[game] val projectileManager = instance.projectileManager
   private[game] val itemManager = instance.itemManager
@@ -91,6 +92,9 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
 
       case PacketType.QUEST =>
         handleQuest(packet.asInstanceOf[QuestPacket])
+
+      case PacketType.GOLD =>
+        handleGold(packet.asInstanceOf[GoldPacket])
 
       case _ =>
         System.err.println(s"Unknown packet type: ${packet.getType}")
@@ -148,6 +152,7 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
     lastCorrectionAt.remove(playerId)
     refusedSince.remove(playerId)
     instance.forgetQuestsOf(playerId)
+    instance.forgetGoldOf(playerId)
 
     val leavePacket = new PlayerLeavePacket(outbox.nextSeq(), playerId)
     instance.broadcastToInstance(leavePacket)

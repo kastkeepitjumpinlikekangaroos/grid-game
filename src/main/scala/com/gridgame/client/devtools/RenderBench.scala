@@ -52,6 +52,8 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=270,290 --mmo
  *                                                                  # the MMO's world (design/mmo.md): its HUD, and
  *                                                                  # the region's light and weather
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --mmo --gold # the MMO's gold: its chest beside us,
+ *                                                                  # guarded and free by turns, a gain a moment
  *
  * Drives the real GLGameRenderer the way the client does — a GLFW window at the client's
  * size, frames driven by a JavaFX AnimationTimer on the FX thread — over a fabricated
@@ -223,6 +225,13 @@ class RenderBenchApp extends Application {
     // announced and our run of kills in a row (render/CLAUDE.md, *A kill is announced*) are in the frame:
     // runs of four, ended and begun again. Off by default, like the rest.
     val withKills = args.contains("--kills")
+    // --gold, with --mmo, puts the MMO's gold in the frame (render/CLAUDE.md, *The MMO's gold*): its
+    // chest two cells from us, guarded for four seconds and free for four, by turns, and gold falling
+    // on the ground round us every twenty frames (a mob's worth, and every fifth a fortune with its sum
+    // over it), each lying four seconds and then taken by us, so a dozen piles, the chest's light and
+    // glints, the prompt, the purse, the sparks and the gains are all drawn. Off by default.
+    val withGold = args.contains("--gold") && args.contains("--mmo")
+    var goldHad = 0
     // The match window's history of the last seconds, read back as it does (design/diagnostics.md)
     val historyOut = argOf(args, "history-out")
     val history = if (args.contains("--history") || historyOut.isDefined) Some(new com.gridgame.client.gl.FrameHistory()) else None
@@ -486,6 +495,27 @@ class RenderBenchApp extends Application {
       // Blasts going off round us, one every so often so that about blastTarget are going at once
       if (blastTarget > 0 && frame % Math.max(1, 72 / blastTarget) == 0) blastNear(now)
 
+      if (withGold) {
+        import com.gridgame.common.protocol.{GoldPacket, GoldSource}
+        if (frame % 240 == 0)
+          client.processPacket(GoldPacket.chest(frame + 1, 1, home.getX + 2, home.getY - 1, if ((frame / 240) % 2 == 0) 3 else 0))
+        if (frame % 20 == 0) {
+          import com.gridgame.client.game.Gold
+          val id = frame / 20
+          val fell = System.currentTimeMillis()
+          client.goldPiles.put(id, new Gold.Pile(id, home.getX + rng.nextInt(13) - 6, home.getY + rng.nextInt(13) - 6,
+            if (id % 5 == 4) 420 else 7 + rng.nextInt(28), fell))
+          // The one that fell four seconds ago is ours: straight onto the client's logs, as its packet
+          // thread writes them (a PURSE would be heard too)
+          val old = client.goldPiles.remove(id - 12)
+          if (old != null) {
+            goldHad += old.amount
+            client.gold = goldHad
+            client.goldGone.add(old.amount, Gold.TakenByUs, old.x, old.y, fell)
+            client.goldLog.add(old.amount, GoldSource.GROUND, old.x, old.y, fell)
+          }
+        }
+      }
       if (withKills && frame % 70 == 0) {
         val a = players(rng.nextInt(players.length)); val b = players(rng.nextInt(players.length))
         val ours = (frame / 70) % 2 == 0

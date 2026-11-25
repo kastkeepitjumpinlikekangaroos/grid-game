@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Gate, Mob, Npc, NpcDef, Position, QuestDef, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Gate, Mob, Npc, NpcDef, Position, QuestDef, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -307,6 +307,69 @@ class WorldMapsTest {
     // Two on one cell
     val two = new WorldData(w.name, w.width, w.height, w.tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(npc, npc))
     assertTrue(ZoneNpcs.problems(two).exists(_.contains("stands there already")))
+  }
+
+  // ── Where each zone's chest of gold may stand (design/mmo.md, *The chest*): held to
+  // scripts/map_audit.py's chest_problems on the maps the game loads ──
+
+  @Test def everyZoneHasSpotsForItsChestHiddenInItsWilds(): Unit =
+    for ((z, w) <- zones) {
+      // scripts/map_audit.py's CHESTS_FEWEST and generate_realm.py's CHESTS
+      assertTrue(s"$z has ${w.chestSpots.size} spots for its chest", w.chestSpots.size >= ZoneChests.Fewest && w.chestSpots.size <= 12)
+      val problems = ZoneChests.problems(w)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      for (s <- w.chestSpots) {
+        // Out in its wilds: none in its region, where everyone arrives and comes back from a death
+        assertNull(s"$z's chest spot at (${s.x},${s.y}) is in its region", w.regionAt(s.x, s.y))
+        // and whoever stands by a chest to open it is out of reach of every camp's mobs: what they
+        // fight for it is its guards, which the map can't know and the mobs' own numbers say
+        for (c <- w.camps)
+          assertTrue(s"$z's chest spot at (${s.x},${s.y}) is in reach of the camp at (${c.x},${c.y})",
+            Math.hypot(c.x - s.x, c.y - s.y) > ZoneCamps.reach(c) + Chest.OpenCells + Chest.OpenSlackCells)
+      }
+      // Its guards are a camp of the zone's own mob, one more to it than the map's camps have
+      val guards = Chest.guards(w.camps.head.count)
+      assertEquals(w.camps.head.count + 1, guards)
+    }
+
+  @Test def noLobbysMapHasAChest(): Unit =
+    for (i <- 0 until WorldRegistry.size)
+      assertEquals(WorldRegistry.getFilename(i), Nil, WorldLoader.load("worlds/" + WorldRegistry.getFilename(i)).chestSpots)
+
+  @Test def aChestSpotWithNoRoomOrInTheWrongPlaceIsFound(): Unit = {
+    val w = citadel
+    val spots = w.chestSpots
+    val spot = spots.head
+    def at(chests: Seq[ChestSpot], change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
+      val tiles = w.tiles.map(_.clone())
+      change(tiles)
+      new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, w.npcs, chests)
+    }
+    def found(world: WorldData, what: String): Unit = {
+      val problems = ZoneChests.problems(world)
+      assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
+    }
+    assertEquals(Nil, ZoneChests.problems(at(spots)))
+    // Something built two cells from it: no open ground all round the chest
+    found(at(spots, t => t(spot.y + 2)(spot.x - 2) = Tile.Wall), "open ground 2 cells all round")
+    // Most of its disc walled up: nowhere for its guards
+    found(at(spots, t => for (dy <- -5 to 5; dx <- -5 to 5 if Math.max(Math.abs(dx), Math.abs(dy)) >= 3) t(spot.y + dy)(spot.x + dx) = Tile.Wall), "of its disc is open ground")
+    found(at(spots, t => for (dy <- -5 to 5; dx <- -5 to 5 if Math.max(Math.abs(dx), Math.abs(dy)) >= 3) t(spot.y + dy)(spot.x + dx) = Tile.Wall), "of its 6 guards")
+    // Beside a camp: its mobs would be in the fight for it
+    val camp = w.camps.head
+    found(at(spots :+ ChestSpot(camp.x + 20, camp.y)), "cells from the camp at")
+    // Where someone arrives through a gate, or comes back from a death
+    val gate = w.gates.head
+    found(at(spots :+ ChestSpot(gate.arriveX, gate.arriveY + 20)), "gate's arrival")
+    val spawn = w.spawnPoints.head
+    found(at(spots :+ ChestSpot(spawn.getX + 30, spawn.getY)), "spawn point")
+    // Two near each other: the next chest would be where the last was
+    found(at(spots :+ ChestSpot(spot.x + 12, spot.y)), "cells from the spot at")
+    // On the zone's apron, which is nobody's ground
+    found(at(spots :+ ChestSpot(2, spot.y)), "off the zone's ground")
+    // Too few: whoever found one would know where the next is
+    found(at(spots.take(ZoneChests.Fewest - 1)), "spots for its chest")
+    assertEquals("none at all is a zone without a chest, and no fault of the map's", Nil, ZoneChests.problems(at(Nil)))
   }
 
   @Test def noLobbysMapHasCamps(): Unit =
@@ -706,6 +769,64 @@ object ZoneNpcs {
         if (w.npcs.take(i).exists(o => o.x == n.x && o.y == n.y)) out += s"$at: someone stands there already"
       }
     }
+    out.result()
+  }
+}
+
+/**
+ * Where a zone's chest of gold may stand (worlds/realm/: scripts/generate_realm.py's `place_chests`,
+ * whose map_audit.chest_problems these are, measured here on the maps the game loads; design/mmo.md,
+ * *The chest*): each spot on the zone's own ground, its disc (where the chest's guards live:
+ * Chest.GuardCells) mostly open, open ground Chest.GuardsClearCells all round the chest itself and
+ * room for its guards beyond that; `Clear` cells from every spawn point and gate's arrival, as a camp
+ * is; `FromCamps` from every camp's middle; `Apart` from every other spot; `Fewest` of them at the
+ * least in a zone that has any.
+ */
+object ZoneChests {
+  val Open = 0.75
+  val Clear = ZoneCamps.Clear
+  val FromCamps = 40
+  val Apart = 80
+  val Fewest = 5
+
+  private def cells(s: ChestSpot): Seq[(Int, Int)] = {
+    val r = Chest.GuardCells
+    for (dy <- -r to r; dx <- -r to r if dx * dx + dy * dy <= r * r) yield (s.x + dx, s.y + dy)
+  }
+
+  private def openRound(w: WorldData, x: Int, y: Int): Boolean =
+    (-1 to 1).forall(dy => (-1 to 1).forall(dx => w.isTileWalkable(x + dx, y + dy)))
+
+  /** The cells a chest's guards may live on, as the server takes them (its Mobs.homesOf). */
+  def homes(w: WorldData, s: ChestSpot): Seq[(Int, Int)] =
+    cells(s).filter { case (x, y) => Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) > Chest.GuardsClearCells && openRound(w, x, y) }
+
+  def problems(w: WorldData): List[String] = {
+    val out = List.newBuilder[String]
+    val keepOff = w.spawnPoints.map(p => (p.getX, p.getY, "a spawn point")) ++
+      w.gates.map(g => (g.arriveX, g.arriveY, s"the ${g.name} gate's arrival"))
+    val guards = Chest.guards(w.camps.headOption.map(_.count).getOrElse(0))
+    for ((s, i) <- w.chestSpots.zipWithIndex) {
+      val at = s"chest spot at (${s.x},${s.y})"
+      if (cells(s).exists { case (x, y) => !w.inPlay(x, y) }) out += s"$at: off the zone's ground"
+      else {
+        val share = cells(s).count { case (x, y) => w.isTileWalkable(x, y) }.toDouble / cells(s).size
+        if (share < Open) out += f"$at: only ${100 * share}%.0f%% of its disc is open ground"
+        val r = Chest.GuardsClearCells
+        if (!(-r to r).forall(dy => (-r to r).forall(dx => w.isTileWalkable(s.x + dx, s.y + dy))))
+          out += s"$at: no open ground $r cells all round it"
+        val room = homes(w, s).size
+        if (room < guards) out += s"$at: room for $room of its $guards guards"
+        keepOff.find { case (x, y, _) => Math.hypot(s.x - x, s.y - y) < Clear }.foreach { case (x, y, what) =>
+          out += s"$at: ${Math.hypot(s.x - x, s.y - y).round} cells from $what at ($x,$y)"
+        }
+        w.camps.find(c => Math.hypot(s.x - c.x, s.y - c.y) < FromCamps).foreach(c =>
+          out += f"$at: ${Math.hypot(s.x - c.x, s.y - c.y)}%.0f cells from the camp at (${c.x},${c.y})")
+        w.chestSpots.take(i).find(o => Math.hypot(s.x - o.x, s.y - o.y) < Apart).foreach(o =>
+          out += f"$at: ${Math.hypot(s.x - o.x, s.y - o.y)}%.0f cells from the spot at (${o.x},${o.y})")
+      }
+    }
+    if (w.chestSpots.nonEmpty && w.chestSpots.size < Fewest) out += s"only ${w.chestSpots.size} spots for its chest: $Fewest at the least"
     out.result()
   }
 }

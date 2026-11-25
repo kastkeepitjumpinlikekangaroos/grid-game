@@ -26,6 +26,8 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/ItemPainter`, `world/ItemTrack` | items on the ground, each a sprite of `ItemSprites`' floating over its shadow in the depth pass, its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), popping into being as it appears and going with a puff when taken (`ItemTrack` says which is which); the items' pictures in the HUD's inventory (`drawIcon`) (*An item is drawn as the characters are*) |
 | `world/ProjectilePainter` | projectiles through GLProjectileRenderers: their lights (in their look's own colour where it has one, `glowOf`, else the thrower's), wall-passers lifted over the terrain, stopped ones fading, pulls reeled back in to their throwers (`drawReeled`: render/projectiles, *Pulls are tied to whoever is pulling*) |
 | `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*) |
+| `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
+| `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
 | `world/BarrierPainter` | raised barriers (design/barriers.md) |
 | `world/OpeningPainter` | the Teams wall (design/match-flow.md); the opening's countdown is the HUD's (`hud/MatchInfoPainter`) |
 | `world/TrapPainter` | traps on the ground and going off (design/traps.md): inked on a seat of darker ground, ours sending a ring over the ground they watch, a glint now and then on every one (*A trap reads on every ground*) |
@@ -39,6 +41,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by, the notice of a change; and the two cards over the HUD, the talk with a quest giver and the quest log (`QuestPanel` lays them out and says what each button does) |
+| `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, or of a request refused |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
 | `hud/CursorPainter` | the mouse's pointer, a crosshair over everything, drawn by `drawCursor` after the frame (*The pointer is ours*) |
@@ -60,7 +63,7 @@ frame (see *Performance*).
 | `RemoteMotion.scala` | Where another player is drawn: walked along the cells the server has put them on, at their measured pace, never past the newest, and slid by a knockback. See *Other players are walked along the cells they were heard on* |
 | `GLTileRenderer.scala` | Loads `sprites/tiles.png` as a GL texture, filtered and mipmapped, each cell in a slot with a gutter of its own border texels (*The terrain is filtered as the characters are*); returns full or transparent-margin-trimmed TextureRegion per tile ID + frame, and `drawDiamond` draws a flat tile as exactly its diamond |
 | `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas |
-| `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
+| `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
 
@@ -70,21 +73,24 @@ PostProcessor.beginScene()        -- bind scene FBO (sized by the quality tier)
 GLGameRenderer.render()           -- all game drawing into scene FBO
   Background (only if the screen runs off the map) → Ground (opaque diamonds) →
   the edges where two kinds of ground meet → tile overlays, reflections → blood's splats → Traps → Blasts' ground layer → our aim → block shadows →
-  the items' shadows and light, the players' shadows and our ring →
+  the items' shadows and light, the MMO's people's rings, its chest's and its gold's, the players' shadows and our ring →
   depth pass (a diagonal of the map at a time, far to near: its blocks and props, then the
   items, projectiles and players with their effects standing on it, back to front) →
-  flying projectiles → Barriers → the opening's wall → deferred glows → items being taken →
+  flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
+  a chest being opened, gold being taken →
   deaths, teleports → Blasts' air layer → blood in the air → particles
 PostProcessor.endScene()          -- bloom extract → blur H → blur V →
                                      composite (scene + bloom + vignette + overlay)
                                      upscales to the real framebuffer
 World overlay                     -- name plates, health bars, damage numbers, the MMO's
-                                     people's plates and marks: world positions, drawn after
-                                     the composite at full resolution, one size on the screen
-                                     at any zoom
+                                     people's plates and marks, the sums over big piles of gold,
+                                     gold just earned rising from where it was: world positions,
+                                     drawn after the composite at full resolution, one size on
+                                     the screen at any zoom
 HUD                               -- drawn after the composite, always at full resolution;
-                                     in the MMO's world the quests' tracker, prompt and notice,
-                                     and over them whichever of their cards is up
+                                     in the MMO's world our purse, the chest's prompt and
+                                     notice, the quests' tracker, prompt and notice, and over
+                                     them whichever of the quests' cards is up
 Scoreboard, menu                  -- while Tab is held / while Esc has the menu up, over the HUD
 GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as the frame is done
                                      (not over the menu: the system's arrow shows there)
@@ -707,7 +713,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     world goes on beside it), the quest log a light one, and the input handlers give a card only
     its own keys and the mouse's clicks (`input/GLKeyboardHandler.questKey`, `GLMouseHandler`). The
     pointer over a card is still the crosshair: the aim still follows it.
-  - **The tracker is down the left under our score**, where nothing else is: the kill feed has the
+  - **The tracker is down the left under our score and our purse of gold**, where nothing else is: the kill feed has the
     right, the chat the bottom left, the region's name the top middle. A row a quest (its name, what
     is to be killed and the count, a thin bar, lit for a moment as a kill counts: `questKillAt`), or
     "Return to" its giver in gold; five at the most, and fewer in a short window, with a count of
@@ -719,6 +725,81 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   The golden frames' `quest_giver_<zone>` (each zone's on their own ground), `quest_talk_offer`,
   `_underway`, `_ready` (the keyboard's ring on Later), `_thanks`, `quest_tracker`, `quest_log` and
   `quest_log_empty` are where it is looked at; `--lang=ko` and `zh_CN` for how the words fit.
+- **The MMO's gold** (design/mmo.md, *Gold*, *The chest*; `world/GoldPilePainter`,
+  `world/ChestPainter`, `hud/GoldPainter`, `ItemSprites`). What each part is for, and what its first
+  frames taught:
+  - **Gold on the ground is the items' coin, lying flat.** A pile is drawn from the one coin in the
+    atlas (the atlas has no cell left for a heap), its cell drawn 23 units wide and 14 tall, so the
+    disc is an oval on the ground about fifteen by nine: one for what a rat drops (under 15), three
+    for a yeti's (under 50), five up to 250, seven for a fortune, set about the cell's middle and
+    drawn back to front (`GoldPilePainter.coinsOf`, the offsets beside it). **From fifty up its sum
+    is written over it** (`Gold.SumFrom`; the text is made as the pile is heard of, on the packet
+    thread, `Gold.Pile.label`), in the gains' gold with the damage numbers' outline, noted in the
+    depth pass and drawn over the finished frame with the name plates: what is seen from across the
+    screen is the number, and a fortune lying in the open is what a fight goes to. Under that it is
+    a mob's worth, and the coins say enough.
+  - **It is tossed up as it falls** (thirteen units over a third of a second, growing to its size as
+    it lands: it can't be taken for its first 0.4 seconds, `Gold.SettleMs`, and this is what that
+    looks like), a glint comes and goes on it every 2.3 seconds, each pile in its own time (its
+    number), and **it goes in a few sparks** where it lay (`drawGone`, read once each off the
+    client's `goldGone`, as the gains are read): bright ones for one someone took, three dim ones
+    for one that lay its minute out. Our own comes with its sum rising from the same place (the
+    purse's word, below) and its sound.
+  - Its shadow is on the ground with the players' and its light added only where the maps' own
+    lights show (`projectileLights`), as an item's is. It is filed on its cell's diagonal by
+    `EntityCollector`, so a wall in front of it covers it.
+  - **The chest is the items' art, and sits where an item floats.** A coin, the chest shut and the
+    chest open are three cells of the items' atlas (`scripts/generate_items.py`, cells 13 to 15),
+    drawn with the same kit and filtered the same way, so they are as smooth as the figure beside
+    them at every tier. An item bobs over its cell; a chest is heavy, so its foot is stood on the
+    point of the ground its cell is (`ChestPainter.Foot`, how far down its cell's art the foot is:
+    `ItemSpritesTest` holds the shut and the open picture to one foot and to that number, so the box
+    doesn't move as its lid goes up) and it swells about that foot, never off the ground. Its cell
+    is drawn 58 world units across where an item's is 40: a chest a little wider than a character.
+    `EntityCollector` files it on its cell's diagonal, so a tree in front of it covers it, which is
+    part of how it is hidden.
+  - **It says by itself whether it can be opened.** Guarded: still, a little dimmed, a dull red
+    light under it. Free: breathing, gold light pulsing on the ground round it (added light only on
+    the dark maps, `projectileLights`; a ring and a wash of the gold's own colour everywhere, which
+    is what shows on grass, sand and snow), and a glint every 1.3 seconds at one of three places on
+    it, which is what is seen from across the screen. Opened in front of us: the open picture for
+    1.1 seconds, fading over the last of it, gold light rising off it and twenty-six coins thrown up
+    out of it (`drawOpened`, after the depth pass, as an item taken is shown going).
+  - **Our purse is a pill under our score** (`GoldPainter.PurseTop`): a coin and the sum, its
+    thousands apart, tinted gold and its coin swollen for half a second as more comes in. The
+    quests' tracker begins under it (`QuestPainter.TrackerTop` is worked out from it).
+  - **A gain rises from where it was earned**: a coin and `+7` in gold with the damage numbers'
+    heavy outline, from where the gold lay, 46 units up over a second and a half and
+    fading over the last third; a hundred and more (a quest's pay, a chest's hoard, what someone
+    dropped by dying) bigger (24 units for 15) and higher. Drawn in the overlay's units with the name plates, so it is the same size at any zoom
+    and the grade never dims it. They are read off the client's `goldLog` once each
+    (`takeGains`), timed from when each was heard, on the frame's clock: one from after the frame's
+    time waits for the next frame (the packet thread stamps as the frame is drawn), and one more
+    than 1.2 seconds old (frames not drawn for a while) only lights the purse.
+  - **The prompt is the quests' own**, in the same place, and never both: with someone to talk to,
+    F talks. A chest in reach says `F  Open the chest` in gold, or, while a guard lives, in a
+    notice's berry and with no key, that it is guarded and by how many.
+  - **Its words are made when what they say changes** (the purse's sum, the prompt's count, a
+    notice), never per frame; a gain's text is made as it is taken off the log.
+  The golden frames' `gold_chest_<zone>` (the chest on each zone's own ground beside one of its
+  camps: guarded in the Wildwood, the Necropolis, the Colony and the Dunes, free in the
+  rest, the prompt and the purse with it), `gold_chest_opened`, `gold_drops` (piles of 7, 30, 85 and
+  1,254, one in the air as it falls, one we took a moment ago with its sparks and its sum rising,
+  one someone else took, and a quest's pay) and `gold_dropped` (the notice of what we dropped, the
+  purse empty, the pile under us) are where it is looked at; `--lang=ko` and `zh_CN` for how
+  the words fit.
+  - **What it costs, at its heaviest, is a third of a millisecond.** On the render bench with `--mmo
+    --gold` (the Citadel's wilds at 160,499, High, 4480x2404, 16 players, 150 travelling
+    projectiles; a dozen piles lying round us, one falling and one taken every twenty frames, so four
+    or five sums rising at once, the chest two cells off, guarded and free by turns: far more gold
+    than a fight has in view), run three times by turns with the same scene without it: a frame built
+    in 4.12, 4.39 and 4.49 ms of CPU against 3.90, 4.00 and 4.30 (0.2 to 0.4 more), the GPU done in
+    19.5, 19.8 and 20.2 ms against 19.0, 19.1 and 19.5 (0.5 to 0.8 more), 4.3 KB allocated a frame
+    against 3.9 to 4.0 (the piles' three iterators, and the bench's own making of a pile on the
+    render thread), no collections either way. Each pile first put a light of its own in the light
+    map: a dozen of them were another 0.3 to 0.8 ms of the GPU's frame, for a glow the ground marks
+    already give the dark maps, so a pile has none. The chest alone, before there were piles,
+    measured within the bench's noise.
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its
@@ -1068,7 +1149,7 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), and its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

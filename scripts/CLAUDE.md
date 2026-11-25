@@ -10,7 +10,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its nine zones, `worlds/realm/*.json` (half a minute, a process a zone) | `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' rules too | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
-| items | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
+| items, and the MMO's coin and chest | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
 | readability | (the client's `render_audit`) | `python3 scripts/render_audit.py /tmp/audit` | client/render/CLAUDE.md |
 
@@ -536,6 +536,29 @@ Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there 
   (`NPC_REACH`; none found is a fault). Five to thirteen cells out, by what the middle is: beside the
   fir on the Tundra's ice, on the deck by the Archipelago's pool, past the Cinderlands' crater's
   ring. `--only` prints where; `map_audit.py` checks a zone's (`npc_problems`).
+- **Where a zone's chest of gold may stand** (`Block.place_chests`, `chests` in a zone's file;
+  design/mmo.md, *The chest*): up to twelve cells deep in its wilds (`CHESTS`; seven to twelve find
+  room, and under five is a fault, `map_audit.CHESTS_FEWEST`), of which the game has a chest at one
+  at a time with its guards round it. A spot takes nothing and changes no cell, as a camp does, and
+  is found the same way, after the camps, on the block as everything else left it: looked for on a
+  grid six cells across (`CHEST_STEP`), each point a little off itself and the points in an order of
+  their own, and taken **where a chest is hidden**: 32 cells from every cell of a road or a trail as
+  the crow flies (`CHEST_FROM_WAYS`: a camp is 24; `Block.far_from_ways`, which the camps use too,
+  measures it) and 40 from every camp's middle (`map_audit.CHEST_FROM_CAMPS`), which is the wilds
+  between the camps, where nobody goes for a camp's sake; 45 out from the region's rim
+  (`CHEST_FROM_REGION`) and from where an arrival through a gate stands, as a camp is, since its
+  guards are one; 80 from every other spot (`CHEST_APART`), so the next chest is a walk from the
+  last; on no place, border or pass; on the audit's roomy ground, 85% of its disc of five cells open
+  (`map_audit.CHEST_ROOM`: where its guards live), open ground two cells all round the chest itself
+  (`CHEST_CLEAR`), and room in the rest of the disc for three times its guards (one more of the
+  zone's mob than a camp of it has: `chest_guards`). **How far from the camps sets how many**: the
+  camps, 55 apart, fill the wilds, and measured on all nine blocks before it was written (a scratch
+  script, 2026-11-25) spots 80 apart, 32 from every way and 55 from every camp were to be had at one to
+  four places a zone; 45 from every camp, at five to eleven; 40, at eight to fifteen, of which the
+  generator, on its own grid and in its own order and stopping at twelve, takes seven to twelve. Forty leaves a fight within a guard's own reach of the chest (23 cells) out of the nearest
+  camp's reach and no more: led toward a camp, a fight for the chest can wake it, which a camp's
+  spacing rules out between two camps. `--preview` crosses each spot in white; `--only` prints where
+  they are; `map_audit.py` checks a zone's (`chest_problems`).
 - **Checked before writing**, every zone, on its own ground (a block is audited before it has an
   apron, and `map_audit.py` reads only what is in a file's `bounds`): every spawn point on open
   ground with open ground a cell all round it (the Colony's pods have no more) and in its region, the
@@ -544,7 +567,7 @@ Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there 
   reaching its edge only on a pad, no shot flying out across an edge it shares with a neighbour but
   through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
   the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
-  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest giver (`npc_problems`: on the zone's ground with open ground two cells all round, within thirty cells of its region's middle, three from every spawn point). The world is the blocks side by side,
+  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest giver (`npc_problems`: on the zone's ground with open ground two cells all round, within thirty cells of its region's middle, three from every spawn point), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least). The world is the blocks side by side,
   so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
   go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
   and its rim.
@@ -562,8 +585,9 @@ python3 scripts/generate_items.py --out /tmp/x       # or write the atlas somewh
 ```
 
 - **Output**: `sprites/items.png`, a 4x4 grid of 128x128 cells: the gem's eight frames (0-7), the
-  heart, the star, the shield and the fence (8-11), and a twinkle (12); the rest empty.
-  `ItemSprites.scala` reads the same numbers, and `ItemSpritesTest` holds the atlas to them.
+  heart, the star, the shield and the fence (8-11), a twinkle (12), and the MMO's gold (13-15: a
+  coin, its chest shut, its chest open; below). `ItemSprites.scala` reads the same numbers, and
+  `ItemSpritesTest` holds the atlas to them.
 - **Drawn with the characters' kit, as the props are**: `cel`, `ink`, `shade`, `lit`, flat tones
   with one hard shadow away from the upper-left light, supersampled 4x, the lines 1.5 times the
   kit's weight (`ITEM_INK`: a cell's unit is a little smaller than a character's) and the
@@ -587,6 +611,19 @@ python3 scripts/generate_items.py --out /tmp/x       # or write the atlas somewh
   three boards on two rails) and nothing thinner than about two units survive that. The colours
   are each item's own (`ItemType.colorRGB`, which tints its slot in the HUD), a little lighter, so
   its shadow tone and its ink have room under it.
+- **The MMO's gold is three cells of it** (design/mmo.md, *Gold*, *The chest*; `coin`, `chest`,
+  `chest_open`), in the same hand. **The coin** is a fat disc seen a little from above, its edge
+  showing under its face, a raised rim and a star struck in the middle: the HUD's sign for gold at
+  twenty units and what rises from a mob that dropped some, so it is one shape and two tones.
+  **The chest** is a barrel-lidded box of two boards, a gold strap near each end carried over the
+  lid, a gold lip where the lid closes and a lock on its front; **open**, its lid stands back
+  behind the box showing its lining, gold heaped over the brim with three coins lying on it, the
+  lock hanging lower. The box is in the same place in both (`_BOX_L`, `_BOX_TOP`, `_BOX_FOOT`), and
+  both are as tall (the open lid's top is the shut one's), so the renderer swaps one for the other
+  where it sat and neither moves: it stands the chest's foot on the ground by how far down the cell
+  that is (`ChestPainter.Foot`, 51 of 64), and `ItemSpritesTest` holds both pictures to one foot.
+  A chest sits; it doesn't float, turn or beat, so it is drawn bigger than an item (58 world units
+  a cell for 40) and its art needs no more of its cell than an item's.
 - **Judge it in `item_gallery.py`'s game sheet** (`items_game.png`): the five beside a character,
   floating over their shadows on the maps' five grounds in the engine's colours, at High and at Low
   on a HiDPI and an ordinary screen (at Low drawn small and scaled back up, as the display does).

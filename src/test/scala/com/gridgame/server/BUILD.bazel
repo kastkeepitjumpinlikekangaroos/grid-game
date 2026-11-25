@@ -39,6 +39,8 @@ scala_library(
     ("mobs_test", "MobsTest.scala", []),
     # The MMO's quests: taken from its giver, kills counted, handed in, given up, carried through a gate
     ("quests_test", "QuestsTest.scala", []),
+    # The MMO's gold: what a mob drops and a quest pays, a purse carried through a gate, the zone's chest and its guards
+    ("gold_test", "GoldTest.scala", []),
     # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
     ("nearby_threads_test", "NearbyThreadsTest.scala", []),
     # What the server counts of what it sends by UDP, read back from the real OpenTelemetry SDK: every packet, datagram and byte, counted a slab at a time

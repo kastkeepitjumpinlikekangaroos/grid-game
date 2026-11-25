@@ -36,6 +36,15 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
+- **The MMO's gold** — `Gold` works out what each thing is worth from how hard it is, so both ends
+  agree and a number moved moves the gold with it (design/mmo.md, *Gold*): what a mob drops
+  (`droppedBy`: a coin for so much of its health and so much of its blow, a table by character id,
+  allocating nothing), what a quest pays (`paidFor`, kept on each `QuestDef` as `reward`), what a
+  purse does (`plus`: only grows, no further than `Most`), and the rules of gold lying on the ground
+  (how near it is taken from, `PickupCells`; how long before it can be, `SettleMs`; how long it
+  lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chest
+  that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
+  zone is without one, where its guards stand and how many: design/mmo.md, *The chest*).
 - **Projectiles** — `ProjectileDef` (what a type does; `ProjectileType` names the ids,
   `OnHitEffect.scala` the effects) is a registry filled by `CharacterDef`; `ProjectileDef.get`
   makes sure `CharacterDef` has initialized, so the first lookup anywhere finds every type.
@@ -72,7 +81,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   its mobs in (design/mmo.md, *Mobs*); a lobby's map has none. And `npcs` (`Npc`: who, by the name
   the code knows them by, and the cell they stand on), which the client draws and the server judges a
   talk by (`npcNear`, the nearest within so many cells, allocating nothing; `npc`, by name): an NPC is
-  the map's, never a player of the match. `Crossing` is the rules
+  the map's, never a player of the match. And `chestSpots` (`ChestSpot`: a cell deep in its wilds),
+  the places its chest of gold may stand, of which the server has it at one at a time and tells only
+  whoever is in sight (design/mmo.md, *The chest*); a lobby's map has none. `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act

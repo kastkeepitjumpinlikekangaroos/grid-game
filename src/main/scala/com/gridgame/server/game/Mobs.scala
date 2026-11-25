@@ -41,8 +41,12 @@ private[server] final class MobState(val player: Player, val kind: CharacterDef,
   def clearRoute(): Unit = { routeLength = 0; routeNext = 0; routeFromX = Mobs.Nowhere }
 }
 
-/** A camp of a world's map with its mobs: awake while anyone is near enough to be told of them. */
-private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val mobs: Array[MobState]) {
+/** A camp of a world's map with its mobs: awake while anyone is near enough to be told of them.
+  * `guard` is the camp round the zone's chest (Chests), made as the chest is put down and
+  * `dismissed` as it is opened: nothing more is thought of a dismissed camp, and its dead stay dead. */
+private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val mobs: Array[MobState],
+                                    val guard: Boolean = false) {
+  @volatile var dismissed = false
   var awake = false
   // This look's: is anyone within Mob.WakeCells of its middle, and who is near enough to go after
   var someoneNear = false
@@ -70,7 +74,10 @@ private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val 
  *  - **Mobs are on one side**: no mob's blow lands on another (GameInstance.isTeammate), and none
  *    stands where another of its camp stands.
  *  - **Killed, it is back at its home Mob.RespawnMs later** (Lives.respawn, which asks `mobHome`).
- *    Nothing is scored for killing one (Lives.recordKill).
+ *    Nothing is scored for killing one (Lives.recordKill); it drops its gold (Gold.dropGold).
+ *  - **The zone's chest has a camp of its own** (`standGuard`, from Chests): the same mobs every
+ *    time, stood round wherever the chest is put down, a camp like the map's while the chest stands
+ *    and dismissed, its dead left dead, once it is opened.
  *
  * All of it runs on one clock of the match's (`clocked`: "mobs", every Mobs.StepMs): a step as it
  * falls due, and a look round every Mobs.ThinkMs. A test ticks it by hand (`tickMobs(now)`).
@@ -80,6 +87,10 @@ trait Mobs { this: GameInstance =>
   // Each mob by its id, made once as the world begins and only read after
   @volatile private var byId: Map[UUID, MobState] = Map.empty
   private var thoughtAt = 0L
+  // How many mobs the world has made: the next one's number (Mob.id)
+  private var mobsMade = 0
+  // The chest's guards (standGuard): made the first time a chest is guarded, the same ones after
+  private var guards: Array[Player] = Array.empty
   /** What a mob's stroll and its pauses are drawn from: a test's own, for a world played the same twice. */
   private[server] var mobRandom = new java.util.Random()
 
@@ -135,19 +146,83 @@ trait Mobs { this: GameInstance =>
     }
     byId = states
     camps = made.result()
+    mobsMade = n
     if (n > 0) journal.note(s"$n mobs at ${camps.length} camps")
+  }
+
+  /**
+   * The zone's chest stands at `spot` (Chests): its guards round it, a camp of the zone's own mob
+   * with one more to it than the map's camps have (Chest.guards), within Chest.GuardCells of the
+   * chest and none on it. They are the same mobs every time: made as the first chest is put down,
+   * and brought back at their new homes for each one after (they were all dead when the last was
+   * opened). Returns the camp, or null for a zone whose map has no mobs or a spot with no room.
+   *
+   * Called as the world begins, and after that only from the mobs' own clock: the camps are its.
+   */
+  private[game] def standGuard(spot: ChestSpot): MobCamp = {
+    if (world == null) return null
+    val first = world.camps.iterator.map(c => (CharacterDef.mobNamed(c.mob), c.count)).find(_._1 != null).orNull
+    if (first == null) return null
+    val (kind, toACamp) = first
+    val camp = Camp(spot.x, spot.y, Chest.GuardCells, kind.id.name, Chest.guards(toACamp))
+    val homes = homesOf(camp, Chest.GuardsClearCells).take(camp.count)
+    if (homes.length < camp.count)
+      println(s"GameInstance[$gameId]: the chest at (${spot.x},${spot.y}) has room for ${homes.length} of its ${camp.count} guards")
+    if (homes.isEmpty) return null
+    var states = byId
+    val back = Array.newBuilder[Player]
+    val mobs = homes.zipWithIndex.map { case (home, i) =>
+      val p =
+        if (i < guards.length) guards(i)
+        else {
+          val id = Mob.id(mobsMade)
+          mobsMade += 1
+          val made = new Player(id, kind.displayName, home, Player.generateColorFromUUID(id), kind.maxHealth, kind.maxHealth)
+          made.setCharacterId(kind.id.id)
+          registry.add(made)
+          guards :+= made
+          made
+        }
+      val m = new MobState(p, kind, home.getX, home.getY)
+      states += p.getId -> m
+      // One that guarded the last chest: back at its new home (below, once its home is known)
+      if (i < guards.length && (p.isDead || p.getPosition.getX != home.getX || p.getPosition.getY != home.getY)) back += p
+      m
+    }
+    val made = new MobCamp(camp, kind, mobs, guard = true)
+    byId = states
+    camps = camps.filterNot(_.guard) :+ made
+    back.result().foreach { p =>
+      if (p.isDead) respawn(p.getId)
+      else {
+        // Alive still (no chest was opened: a test's, or a world begun twice): moved, and whole
+        placeByServer(p, mobHome(p.getId))
+        p.synchronized { if (!p.isDead) p.setHealth(p.getMaxHealth) }
+        broadcastToInstance(stateUpdate(p))
+      }
+    }
+    made
+  }
+
+  /** The guards of a chest that has been opened are done with: their camp is no camp of the
+    * world's any more. On the mobs' clock (Chests.chestLook). */
+  private[game] def dismissGuards(): Unit = {
+    val cs = camps
+    if (cs.exists(c => c.guard && c.dismissed)) camps = cs.filterNot(c => c.guard && c.dismissed)
   }
 
   /** The cells of a camp its mobs may live on, in the order they are taken: open ground of the
     * zone's own with open ground all round it, on no gate's pad, each two cells or more from every
-    * one before it while there are such (then any). */
-  private def homesOf(camp: Camp): Array[Position] = {
+    * one before it while there are such (then any); and none within `clear` cells of its middle (a
+    * chest's guards stand round it, not on it). */
+  private def homesOf(camp: Camp, clear: Int = -1): Array[Position] = {
     val open = Array.newBuilder[Position]
     var y = camp.y - camp.radius
     while (y <= camp.y + camp.radius) {
       var x = camp.x - camp.radius
       while (x <= camp.x + camp.radius) {
-        if (camp.contains(x, y) && roomAt(x, y)) open += new Position(x, y)
+        if (camp.contains(x, y) && roomAt(x, y) && Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y)) > clear)
+          open += new Position(x, y)
         x += 1
       }
       y += 1
@@ -180,6 +255,8 @@ trait Mobs { this: GameInstance =>
   private[game] def forgetMobs(): Unit = {
     camps = Mobs.NoCamps
     byId = Map.empty
+    guards = Array.empty
+    mobsMade = 0
   }
 
   // ── The clock ──────────────────────────────────────────────────────────
@@ -188,9 +265,13 @@ trait Mobs { this: GameInstance =>
 
   /** One pass on the caller's clock: a look round if one is due, then every step that has fallen due. */
   private[server] def tickMobs(now: Long): Unit = {
+    if (!running || world == null) return
+    val look = now - thoughtAt >= Mobs.ThinkMs || now < thoughtAt
+    // The zone's chest, which is put down from this clock since its guards are a camp of it (Chests)
+    if (look) chestLook(now)
     val cs = camps
-    if (cs.length == 0 || !running || world == null) return
-    if (now - thoughtAt >= Mobs.ThinkMs || now < thoughtAt) {
+    if (cs.length == 0) { if (look) thoughtAt = now; return }
+    if (look) {
       thoughtAt = now
       think(cs, now)
     }
@@ -233,7 +314,9 @@ trait Mobs { this: GameInstance =>
     i = 0
     while (i < cs.length) {
       val c = cs(i)
-      if (!c.someoneNear) { if (c.awake) sleep(c, now) }
+      // A chest's guards once it is opened: nothing more is thought of them
+      if (c.dismissed) c.awake = false
+      else if (!c.someoneNear) { if (c.awake) sleep(c, now) }
       else {
         if (!c.awake) wake(c, now)
         var k = 0
@@ -295,11 +378,15 @@ trait Mobs { this: GameInstance =>
         m.strollX = Mobs.Nowhere
         m.clearRoute()
       } else if (now - m.diedAt >= Mob.RespawnMs) {
-        respawn(p.getId)
-        m.diedAt = 0L
-        m.healthSeen = p.getHealth
-        m.lastStep = now
-        m.strollAt = now + mobRandom.nextInt(Mobs.StrollPauseMs)
+        // A chest's guard comes back only while its chest stands, and whoever is in sight of the
+        // chest is told it is guarded again (Chests)
+        val back = if (c.guard) guardComesBack(c, p) else { respawn(p.getId); true }
+        if (back) {
+          m.diedAt = 0L
+          m.healthSeen = p.getHealth
+          m.lastStep = now
+          m.strollAt = now + mobRandom.nextInt(Mobs.StrollPauseMs)
+        }
       }
       return
     }

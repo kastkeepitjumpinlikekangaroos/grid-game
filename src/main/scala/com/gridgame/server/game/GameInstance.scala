@@ -30,6 +30,8 @@ import java.util.concurrent.TimeUnit
  *  - Crossings          a zone of the MMO's world: its gates, a player leaving through one with what they carry
  *  - Mobs               the mobs of a world whose map has camps (the MMO's zones): asleep, strolling, after someone
  *  - Quests             the quests of a world that doesn't end: each player's log, taken and handed in by its giver
+ *  - Gold               the gold of a world that doesn't end: each player's purse, what a mob drops and a quest pays
+ *  - Chests             the zone's chest of gold: where it stands, its guards, who opens it, where the next one goes
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -41,7 +43,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs with Quests {
+    with Arrivals with Crossings with Mobs with Quests with Gold with Chests {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -170,8 +172,12 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     endsAtNanos = startNanos + durationMs * 1000000L
     startedAtMs = GameClock.now()
     beginOpening()
-    // A world that doesn't end has its map's mobs in it from the first moment (Mobs): at home, asleep
-    if (persistent) spawnMobs()
+    // A world that doesn't end has its map's mobs in it from the first moment (Mobs): at home, asleep;
+    // and its chest of gold somewhere in its wilds, its guards round it (Chests)
+    if (persistent) {
+      spawnMobs()
+      placeFirstChest()
+    }
     running = true
     journalStart()
   }
@@ -212,8 +218,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // A batch as the match starts, and one every minute after
     Clocked("spawnItem", 0L, Constants.ITEM_SPAWN_INTERVAL_MS.toLong, () => spawnItemBatch(itemsPerBatch)),
     Clocked("syncTimer", Constants.TIME_SYNC_INTERVAL_S * 1000L, Constants.TIME_SYNC_INTERVAL_S * 1000L, () => syncTimer())) ++
-    // A world with mobs: their steps as they fall due, and their look round (Mobs)
-    (if (hasMobs) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
+    // A world with mobs: their steps as they fall due, and their look round (Mobs); the same clock
+    // puts the zone's chest down, so a world with a chest and no mobs has it too (Chests)
+    (if (hasMobs || (persistent && hasChestSpots)) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
 
   /** How many items a batch spawns, by the size of the map: one to every 2000 cells, three at least
     * and twenty at most. */
@@ -298,6 +305,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     datagrams.clear()
     forgetMobs()
     forgetQuests()
+    forgetGold()
+    forgetChest()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")
@@ -343,6 +352,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // catches everyone standing on one, bots and players the server itself moved included.
     applyTrapEvents(trapManager.tick(GameClock.now()))
     pickUpItemsInReach()
+    // Gold lying on the ground, to whoever stands by it (Gold: a world that doesn't end has some)
+    tickGold()
     // The tick's end: what it wrote by TCP flushed, and every player sent their datagram — what
     // this tick said by UDP, and everything else said that way since the last
     flushTcp()

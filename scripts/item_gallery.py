@@ -8,7 +8,8 @@ Nothing has to be written to sprites/ to look at an edit. It writes
 
     items_close.png   every cell enlarged pixel for pixel (the gem's eight steps in a row), on a
                       neutral ground and on snow, with its cell's middle marked
-    items_game.png    the five items as the game shows them: floating over their shadow beside a
+    items_game.png    the five items, and the MMO's coin and chest (shut and open: the chest sits on the
+                      ground in the game, and is drawn half as big again), as the game shows them: floating over their shadow beside a
                       character for scale, on the maps' five grounds, in the engine's colours
                       (sprite_review's ENGINE and GROUNDS), at High on a HiDPI screen (a cell 128
                       pixels across), at High on an ordinary one (64), and at Low on each, where the
@@ -32,7 +33,8 @@ import generate_items as gi  # noqa: E402
 from sprite_review import GROUNDS, _font, engine_graded, in_game  # noqa: E402
 
 CELL = gi.CELL
-ITEMS = (("gem", gi.GEM), ("heart", gi.HEART), ("star", gi.STAR), ("shield", gi.SHIELD), ("fence", gi.FENCE))
+ITEMS = (("gem", gi.GEM), ("heart", gi.HEART), ("star", gi.STAR), ("shield", gi.SHIELD), ("fence", gi.FENCE),
+         ("coin", gi.COIN), ("chest", gi.CHEST), ("chest, open", gi.CHEST_OPEN))
 # How far over the ground the middle of an item floats, in world units (ItemPainter.HOVER)
 HOVER = 16.0
 # World units to a screen pixel at the camera's widest: High on a HiDPI screen, High on an ordinary
@@ -47,7 +49,8 @@ def cell_of(atlas, i):
 
 def close_page(atlas, path):
     k = 4
-    order = list(range(gi.GEM, gi.GEM + gi.GEM_FRAMES)) + [gi.HEART, gi.STAR, gi.SHIELD, gi.FENCE, gi.TWINKLE]
+    order = list(range(gi.GEM, gi.GEM + gi.GEM_FRAMES)) + [gi.HEART, gi.STAR, gi.SHIELD, gi.FENCE, gi.TWINKLE,
+                                                             gi.COIN, gi.CHEST, gi.CHEST_OPEN]
     cols = 8
     rows = (len(order) + cols - 1) // cols
     page = Image.new("RGBA", (cols * CELL * k, rows * 2 * CELL * k), (20, 20, 24, 255))

@@ -43,6 +43,40 @@ def gen_spawn():
 sound("spawn", gen_spawn, 0.66, "event", dict(width=1.0, transient=0.8, tail=(1.2, 0.24)), held=True)
 
 
+def gen_coins():
+    """Gold from a mob we killed, into our purse (the MMO's: design/mmo.md, *Gold*): two soft
+    notes a fourth apart, high and quick, in a breath of glitter. Heard at every mob's death, so it
+    is a third of a second, quiet, and never a clink: felt on something that sings, as the spawn's
+    notes are, not metal on metal."""
+    dur = 0.34
+    figure = np.zeros(n_of(dur))
+    for i, f in enumerate((N["E6"], N["A6"])):
+        at(figure, 0.004 + i * 0.07, mallet(f, 0.22, bright=0.18, name="cn%d" % i) * (0.8 + 0.2 * i))
+    out = lay(dur, (0.0, figure, 0.8),
+              (0.01, shimmer(0.28, 5200, 11000, rate=120, density=[(0.0, 0.9), (0.6, 0.4), (1.0, 0.05)], name="cns"), 0.16))
+    return reverb(out, decay=0.5, damp=7200, mix=0.16, name="coins", predelay=0.006)
+
+
+sound("coins", gen_coins, 0.46, "melee", dict(width=0.5, transient=0.7, tail=(0.4, 0.14)))
+
+
+def gen_treasure():
+    """A great deal of gold at once: a quest's pay, a chest's hoard. Four soft notes climbing an
+    octave, bright (the scale's own major chord, C E G C), a chord of singing air swelling under
+    them and glitter falling through it: the spawn's gesture said gladly."""
+    dur = 1.05
+    figure = np.zeros(n_of(dur))
+    for i, f in enumerate((N["C5"], N["E5"], N["G5"], N["C6"])):
+        at(figure, 0.02 + i * 0.08, mallet(f, 0.5 if i < 3 else 0.7, name="tr%d" % i) * (0.7 + 0.1 * i))
+    chord = halo((N["C4"], N["G4"], N["C5"], N["E5"]), 0.8, q=40, peak=0.35, breath=0.2, name="trh")
+    out = lay(dur, (0.0, figure, 0.8), (0.04, chord, 0.42), (0.0, weight(98.0, 0.2, name="trw"), 0.3),
+              (0.2, shimmer(0.8, 4000, 11000, rate=110, density=[(0.0, 0.6), (0.3, 1.0), (1.0, 0.1)], name="trs"), 0.3))
+    return reverb(out, decay=1.2, damp=6800, mix=0.30, name="treasure", predelay=0.012, size=1.2)
+
+
+sound("treasure", gen_treasure, 0.66, "event", dict(width=1.0, transient=0.8, tail=(1.2, 0.24)), held=True)
+
+
 def gen_death():
     """You died. The body hits the ground, the light goes out of the air — a chord sinking as
     it fades — and two notes fall a minor third: the gesture that makes it land as a moment

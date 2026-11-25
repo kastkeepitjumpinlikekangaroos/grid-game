@@ -25,7 +25,7 @@ import com.gridgame.common.model._
  *  3. The depth pass: blocks and props, and the entities standing among them, a diagonal of the
  *     map at a time, far to near, each where it is drawn (EntityCollector) — players
  *     (PlayerPainter, StatusEffectPainter), items (ItemPainter), projectiles (ProjectilePainter), the
- *     MMO's people (NpcPainter)
+ *     MMO's people (NpcPainter), its chest of gold (ChestPainter) and the gold lying on its ground (GoldPilePainter)
  *  4. Over the terrain: flying projectiles, raised barriers (BarrierPainter), the opening's wall
  *     (OpeningPainter), the glowing effects deferred from the depth pass (GlowEffectPainter), items
  *     taken a moment ago going (ItemPainter.drawTaken),
@@ -60,6 +60,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val overlay = new WorldOverlayPainter(ctx, particles)
   private val players = new PlayerPainter(ctx, barriers, effects, glows, overlay)
   private val npcs = new NpcPainter(ctx)
+  private val chests = new ChestPainter(ctx)
+  private val goldPiles = new GoldPilePainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
   private val chat = new ChatPainter(ctx)
   private val matchInfo = new MatchInfoPainter(ctx)
@@ -85,6 +87,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     panel
   }
   private val questHud = new QuestPainter(ctx, quests)
+  private val goldHud = new GoldPainter(ctx, quests)
   private val questCards = new QuestPanelPainter(ctx, quests)
   private val scoreboard = new ScoreboardPainter(ctx)
   private val menuPainter = new MatchMenuPainter(ctx, menu)
@@ -364,6 +367,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === Collect entities by the diagonal they are drawn on ===
     overlay.beginFrame()
     npcs.beginFrame()
+    goldPiles.beginFrame()
     glows.beginFrame()
     barriers.beginFrame()
     val localVX = camera.visualX
@@ -411,6 +415,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // ground, so a wall in front covers them ===
     items.drawGroundMarks()
     npcs.drawGroundMarks()
+    chests.drawGroundMarks()
+    goldPiles.drawGroundMarks()
     players.drawGroundMarks()
 
     gpuMark("ground marks")
@@ -467,6 +473,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
 
     // === Items taken a moment ago, each shown going ===
     items.drawTaken()
+    chests.drawOpened()
+    goldPiles.drawGone()
 
     // === Overlay animations ===
     deaths.drawDeaths()
@@ -577,6 +585,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     overlayAlpha = 1f - postProcessor.overlayA // fade in with the match, as the world does
     overlay.draw()
     npcs.drawOverlay()
+    // The sums over the big piles of gold on the ground, and gold just earned rising from where it
+    // was (the MMO's)
+    goldPiles.drawOverlay()
+    if (client.isMmoMode) goldHud.drawGains()
     endAll()
     gpuMark("world overlay")
 
@@ -584,8 +596,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     projection = Matrix4.orthographic(0f, windowWidth.toFloat, windowHeight.toFloat, 0f)
     shapeBatch.pixelsPerUnit = fbWidth.toFloat / Math.max(1, windowWidth)
     hud.draw(windowWidth, windowHeight)
-    // The MMO's quests: the tracker, the prompt and the notice, and whichever card is up
+    // The MMO's gold (the purse, the chest's prompt and notice) and its quests: the tracker, the
+    // prompt and the notice, and whichever card is up
     if (client.isMmoMode) {
+      goldHud.draw(windowWidth, windowHeight)
       questHud.draw(windowWidth, windowHeight)
       questCards.draw(windowWidth, windowHeight)
     } else if (quests.isOpen) quests.close()
@@ -755,6 +769,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         case EntityCollector.TYPE_PLAYER => players.drawPlayer(entry.ref.asInstanceOf[Player], entry.vx, entry.vy)
         case EntityCollector.TYPE_LOCAL_PLAYER => players.drawLocal(localVX, localVY)
         case EntityCollector.TYPE_NPC => npcs.draw(entry.ref.asInstanceOf[Npc])
+        case EntityCollector.TYPE_CHEST => chests.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.ChestSeen])
+        case EntityCollector.TYPE_GOLD => goldPiles.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.Pile])
         case EntityCollector.TYPE_LOCAL_DEATH => // handled by drawDeaths
         case _ =>
       }

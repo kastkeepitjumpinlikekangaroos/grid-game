@@ -122,6 +122,27 @@ object GoldenFrames {
       if (client.questKillAt != 0L) client.questKillAt = T - 150L
     }
 
+    /** Our purse, as our zone's server says it (design/mmo.md, *Gold*). */
+    def purse(gold: Int): Unit =
+      client.processPacket(GoldPacket.purse(nextSeq(), me, gold, 0, GoldSource.SYNC, home._1, home._2))
+
+    /** The zone's chest in our sight, on the cell `at`, `guards` of its guards alive. */
+    def chest(at: (Int, Int), guards: Int): Unit =
+      client.processPacket(GoldPacket.chest(nextSeq(), 1, at._1, at._2, guards))
+
+    /** Gold earned `agoMs` before the captured frame, from `source` (GoldSource), where `at` is: put
+      * straight on the client's log, timed for the frame. */
+    def gain(amount: Int, source: Byte, at: (Int, Int), agoMs: Long): Unit =
+      client.goldLog.add(amount, source, at._1, at._2, T - agoMs)
+
+    /** Gold lying on the ground in our sight, fallen `agoMs` before the captured frame. */
+    def pile(id: Int, at: (Int, Int), amount: Int, agoMs: Long = 20000L): Unit =
+      client.goldPiles.put(id, new com.gridgame.client.game.Gold.Pile(id, at._1, at._2, amount, T - agoMs))
+
+    /** A pile seen to go `agoMs` before the captured frame, taken by `who` (Gold.TakenByUs...). */
+    def taken(at: (Int, Int), amount: Int, agoMs: Long, who: Byte): Unit =
+      client.goldGone.add(amount, who, at._1, at._2, T - agoMs)
+
     def localUpdate(flags: Int = 0, flags2: Int = 0, health: Int = 100, slowPercent: Int = 0): Unit = {
       val pos = client.getLocalPosition
       client.processPacket(new PlayerUpdatePacket(nextSeq(), me, Packet.getCurrentTimestamp, pos, 0xFF00AA00,
@@ -624,7 +645,75 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes
+
+  /** The MMO's gold (design/mmo.md, *Gold*, *The chest*). In every zone, the chest on its own ground
+    * beside one of its camps, guarded in some (a dull red, the prompt saying by how many) and free in
+    * the rest (gold light, a glint, the key that opens it), our purse under our score; then, in the
+    * Citadel, the chest opened a moment ago with what it held rising from it, gold lying on the
+    * ground in piles of every size, falling and being taken, and what a death leaves. */
+  private def goldScenes: Seq[Scene] = {
+    import com.gridgame.client.game.Gold
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    // A cell two or so from us, toward the camp: within reach of opening
+    def spot(s: Stage): (Int, Int) = s.open.find { case (x, y) => x - s.home._1 == 2 && y - s.home._2 == -1 }.getOrElse(s.cell(4))
+    def guards(s: Stage, n: Int): Unit = {
+      val kind = CharacterDef.mobNamed(s.camp.mob)
+      val (cx, cy) = spot(s)
+      s.open.filter { case (x, y) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) == 3 && (x + 2 * y) % 3 == 0 && x > s.home._1 }
+        .take(n).zipWithIndex.foreach { case (at, i) => s.mob(i, kind, at) }
+    }
+    val zones = WorldRegistry.MmoZones.zipWithIndex.map { case (zone, i) =>
+      val guarded = i % 2 == 1
+      Scene(s"gold_chest_$zone", WorldRegistry.mmoZoneFile(zone), AtACamp, s => {
+        inTheWorld(s)
+        s.purse(1254 + i * 317)
+        s.chest(spot(s), if (guarded) 3 else 0)
+        if (guarded) guards(s, 3)
+        s.remote(0, CharacterId.Paladin.id, s.open.find { case (x, y) => x - s.home._1 == -3 && y - s.home._2 == 2 }.getOrElse(s.cell(12)))
+      })
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    zones ++ Seq(
+      // Opened a fifth of a second ago: its lid up, what it held rising, the notice, the purse lit
+      Scene("gold_chest_opened", citadel, AtACamp, s => {
+        inTheWorld(s)
+        s.purse(1996)
+        val at = spot(s)
+        s.client.chestOpened = new Gold.Opened(1, at._1, at._2, T - 220L, true)
+        s.gain(742, GoldSource.CHEST, at, 220L)
+        s.client.goldNotice = new Gold.Notice(Gold.Opened, 742, null, T - 600L)
+      }),
+      // Gold on the ground: what a rat dropped, what a yeti did, a camp's worth, and someone's whole
+      // purse with its sum over it; one just fallen, still in the air; one we took a moment ago, its
+      // sparks and its sum rising; one taken further off by someone else; and a quest's pay beside us
+      Scene("gold_drops", citadel, AtACamp, s => {
+        inTheWorld(s)
+        s.purse(455)
+        s.pile(1, s.openAt(3, -0.5), 7)
+        s.pile(2, s.openAt(5, 0.2), 30)
+        s.pile(3, s.openAt(6, 1.0), 85)
+        s.pile(4, s.openAt(4, 1.9), 1254)
+        s.pile(5, s.openAt(6, -1.1), 34, agoMs = 150L)
+        s.taken(s.openAt(2, 2.9), 30, 120L, Gold.TakenByUs)
+        s.gain(30, GoldSource.GROUND, s.openAt(2, 2.9), 120L)
+        s.taken(s.openAt(7, 2.5), 10, 60L, Gold.TakenByAnother)
+        s.gain(420, GoldSource.QUEST, s.openAt(5, 3.6), 450L)
+        s.remote(0, CharacterId.Paladin.id, s.openAt(8, 2.4))
+      }),
+      // We died and dropped it all: the notice, the purse empty, and what we carried lying where we fell
+      Scene("gold_dropped", citadel, AtACamp, s => {
+        inTheWorld(s)
+        s.purse(0)
+        s.pile(1, s.home, 1254)
+        s.client.goldNotice = new Gold.Notice(Gold.Dropped, 1254, null, T - 600L)
+        s.remote(0, CharacterId.Paladin.id, s.openAt(6, 0.4))
+      })
+    )
+  }
 
   /** The MMO's quests (design/mmo.md, *Quests*). Each zone's giver on their own ground, the mark of a
     * quest to take over their head and the key that talks to them over the tray, two players beside

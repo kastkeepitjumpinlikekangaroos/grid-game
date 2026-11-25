@@ -150,6 +150,44 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   health every half second, and three arrows kill one that was whole, so the count after "a kill"
   is one or more), and `ZoneServerTest`'s crossing and drain carry a quest log (`E2EServer.setQuest`,
   `quests`).
+- The MMO's gold and its chest (design/mmo.md, *Gold*, *The chest*, whose *Tests* lists the cases):
+  `GoldTest` (common/model) is what each mob drops and each quest pays, worked out from how hard each
+  is, a purse, and the ground's and the chest's numbers; `GoldTest` (server/) a `SimMatch` made `persistent` on a map
+  of the test's own with one camp, one quest giver and three spots for a chest (`WorldData.chestSpots`),
+  each further from the others than a camp wakes from, so whoever stands at one is near none of the
+  rest. **Gold is picked up by the projectile tick, on the test's clock**: a pile can't be taken
+  until it has lain `Gold.SettleMs`, and `m.tick()` moves no clock, so nothing is picked up by
+  accident while a test kills and places people; a case moves the clock and ticks once
+  (`tickAfter`: the clock alone, not the clockwork, so no mob stirs), which is also how it stands
+  on the millisecond gold settles and the one it is gone. `give` puts gold in a purse the way any
+  gets there (laid under the player, taken once settled), `layGold` lays a pile anywhere, `dies`
+  kills a player with a shot of someone three cells off, who is then taken out of the match. An
+  arrival is safe for two seconds and takes nothing until they are over (nothing can strike them:
+  they are not in the tick's grid), so a case with `arrive` moves the clock past `Crossing.SafeMs`
+  first. A world's first chest is put down as the `TestMatch` is made, before a test can seed anything,
+  so a case reads where it stands (`instance.chest`) and never assumes; the ones after it are drawn
+  from `chestRandom`, which the test seeds, and come `chestAwayMs` after an opening, which a case
+  shortens. A request is sent as a client's bytes (a `GoldPacket.open` through
+  `PacketSerializer.deserialize`) and the answers read off `tcpSent`; a guard is killed as a quest's
+  mob is (`kill`: put at one health, shot from beside it, the shooter put back), which runs no mobs'
+  clock, so nothing strikes back or comes back until a case plays time on (`advance`), and a case
+  that waits for a guard to come back stands its player fifty cells off, where the guards' camp is
+  awake and nobody is in their reach. One case is `byRange`, for who is told of the chest; the rest
+  tell everyone, which is simpler to read. `WorldMapsTest`'s `ZoneChests` holds each zone's spots to
+  where the generator hides them. On the client, `GameClientGoldTest` (client/) drives the real
+  `GLKeyboardHandler` on a zone of the test's own, the server's words made by hand, and hears what
+  is played through `AudioManager.heardBy`; `ItemSpritesTest` (client/render) holds the coin's and
+  the chest's cells of the items' atlas. End to end:
+  `RealNetworkTest.aPlayerPicksUpGoldOpensTheZonesChestDiesAndComesBackForIt` (the chest is wherever the world put
+  it, which the test asks the server, `E2EServer.chest`; its guards, `chestGuards`, and a camp's rat
+  are killed on the server, `E2EServer.kill`, six rats by arrows being a minute of the test's
+  life, and she is made tough for standing among them: what is real is everything said and asked
+  about gold over the sockets, and the picking up, which the server's own tick does as she is put
+  down on what lies there, `goldLying`. Her guards die beside her, so some of their gold falls in
+  her reach and is hers a moment later: the test waits until none lies within her reach and reads
+  what she has, never assuming how much. She is killed with `E2EServer.kill` too, and waits out the
+  real three seconds for her next life), and `ZoneServerTest`'s crossing and drain carry a purse
+  (`E2EServer.earn`, `gold`).
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every

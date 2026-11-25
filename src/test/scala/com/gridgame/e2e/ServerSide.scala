@@ -82,6 +82,29 @@ object E2EServer {
     * of it until the zone next says their log (an arrival) or the quest changes. */
   def setQuest(gi: GameInstance, id: UUID, quest: Int, state: Byte, kills: Int): Unit = gi.questLogOf(id).set(quest, state, kills)
 
+  /** A player's gold as their zone keeps it (design/mmo.md, *Gold*). */
+  def gold(gi: GameInstance, id: UUID): Int = gi.goldOf(id)
+
+  /** Gold a player earned, as if they had picked it up where they stand: into their purse, and their
+    * client told. */
+  def earn(gi: GameInstance, id: UUID, amount: Int): Unit = {
+    val p = gi.registry.get(id)
+    gi.earn(p, amount, com.gridgame.common.protocol.GoldSource.GROUND, p.getPosition.getX, p.getPosition.getY)
+  }
+
+  /** The gold lying on a world's ground: each pile's cell and how much. */
+  def goldLying(gi: GameInstance): Seq[(com.gridgame.common.model.Position, Int)] =
+    gi.goldLying.map(p => (new com.gridgame.common.model.Position(p.x, p.y), p.amount))
+
+  /** The zone's chest as it stands (design/mmo.md, *The chest*): its number, its cell and what it
+    * holds; None while the zone has none. */
+  def chest(gi: GameInstance): Option[(Int, com.gridgame.common.model.Position, Int)] =
+    Option(gi.chest).map(c => (c.id, new com.gridgame.common.model.Position(c.spot.x, c.spot.y), c.gold))
+
+  /** The chest's guards, each as the match has it. */
+  def chestGuards(gi: GameInstance): Seq[com.gridgame.common.model.Player] =
+    Option(gi.chest).filter(_.guard != null).map(_.guard.mobs.map(_.player).toSeq).getOrElse(Nil)
+
   /** A player made able to take any number of blows, on the server: for a test that sends one in
     * among a camp's mobs and can't have them die of it. */
   def tough(gi: GameInstance, id: UUID): Unit = {

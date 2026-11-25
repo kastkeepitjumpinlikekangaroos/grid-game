@@ -481,6 +481,74 @@ class PacketRoundTripTest {
     try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
   }
 
+  @Test def aGoldPacketCarriesAPurseTheChestAndItsOpening(): Unit = {
+    // The server's word on a purse: all of it, what was just earned, from what and where
+    for (source <- Seq(GoldSource.SYNC, GoldSource.GROUND, GoldSource.QUEST, GoldSource.CHEST, GoldSource.DROPPED);
+         (total, earned) <- Seq((0, 0), (7, 7), (1254, 420), (999999999, 1000), (70000, 65536))) {
+      val purse = trip(GoldPacket.purse(8, id, total, earned, source, 503, 41))
+      assertEquals(PacketType.GOLD, purse.getType)
+      assertTrue("to its player, over TCP", purse.getType.tcp)
+      assertEquals(GoldAction.PURSE, purse.getAction)
+      assertEquals(id, purse.getPlayerId)
+      assertEquals(total, purse.getTotal)
+      assertEquals(earned, purse.getAmount)
+      assertEquals(source, purse.getWord)
+      assertEquals((503, 41), (purse.getX, purse.getY))
+      assertTrue(GoldSource.isOne(source))
+      assertFalse(GoldAction.isRequest(purse.getAction))
+    }
+    // The zone's chest: its number, where it stands, how many guard it
+    for (guards <- Seq(0, 1, 4, 6); chest <- Seq(1, 2, 70000)) {
+      val stands = trip(GoldPacket.chest(9, chest, 499, 415, guards))
+      assertEquals(GoldAction.CHEST, stands.getAction)
+      assertEquals(chest, stands.getChest)
+      assertEquals(guards, stands.getWord.toInt)
+      assertEquals((499, 415), (stands.getX, stands.getY))
+      assertEquals("it is nobody's", new UUID(0L, 0L), stands.getPlayerId)
+    }
+    // Opened: by whom, which, where, and what was in it
+    val opened = trip(GoldPacket.opened(10, other, 3, 67, 407, 742))
+    assertEquals(GoldAction.OPENED, opened.getAction)
+    assertEquals(other, opened.getPlayerId)
+    assertEquals(3, opened.getChest)
+    assertEquals(742, opened.getAmount)
+    assertEquals((67, 407), (opened.getX, opened.getY))
+    // What a client asks, and why it may be refused
+    val ask = trip(GoldPacket.open(11, id, 3))
+    assertEquals(GoldAction.OPEN, ask.getAction)
+    assertEquals(3, ask.getChest)
+    assertEquals(id, ask.getPlayerId)
+    assertTrue(GoldAction.isRequest(ask.getAction))
+    for (why <- Seq(ChestRefusal.TOO_FAR, ChestRefusal.GUARDED, ChestRefusal.GONE, ChestRefusal.DEAD)) {
+      val refused = trip(GoldPacket.refused(12, id, 3, why))
+      assertEquals(GoldAction.REFUSED, refused.getAction)
+      assertEquals(3, refused.getChest)
+      assertEquals(why, refused.getWord)
+    }
+    assertEquals(4, Seq(ChestRefusal.TOO_FAR, ChestRefusal.GUARDED, ChestRefusal.GONE, ChestRefusal.DEAD).map(ChestRefusal.nameOf).distinct.size)
+    // Gold on the ground: its number, where, how much, how long ago it fell; and its going, to whom or to nobody
+    for ((pile, amount, ago) <- Seq((1, 7, 0L), (70000, 1254, 59999L), (3, 999999999, 5000000000L))) {
+      val lies = trip(GoldPacket.pile(14, pile, 131, 96, amount, ago))
+      assertEquals(GoldAction.PILE, lies.getAction)
+      assertEquals(pile, lies.getPile)
+      assertEquals(amount, lies.getAmount)
+      assertEquals("how long ago, as far as an int goes", Math.min(ago, Int.MaxValue.toLong).toInt, lies.getTotal)
+      assertEquals((131, 96), (lies.getX, lies.getY))
+      assertEquals("it is nobody's", new UUID(0L, 0L), lies.getPlayerId)
+      assertFalse(GoldAction.isRequest(lies.getAction))
+    }
+    val took = trip(GoldPacket.taken(15, other, 9, 131, 96, 34))
+    assertEquals(GoldAction.TAKEN, took.getAction)
+    assertEquals((other, 9, 34, 131, 96), (took.getPlayerId, took.getPile, took.getAmount, took.getX, took.getY))
+    assertEquals("by nobody: it lay too long", new UUID(0L, 0L), trip(GoldPacket.taken(16, null, 9, 131, 96, 34)).getPlayerId)
+    assertTrue(Seq(GoldSource.GROUND, GoldSource.QUEST, GoldSource.CHEST).forall(GoldSource.isGain))
+    assertFalse(GoldSource.isGain(GoldSource.SYNC) || GoldSource.isGain(GoldSource.DROPPED))
+    // An action there isn't is no packet
+    val bytes = GoldPacket.open(13, id, 1).serialize()
+    bytes(21) = 77
+    try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
+  }
+
   @Test def aProblemReportCarriesWhatEachOfItsStepsNeeds(): Unit = {
     val report = UUID.fromString("9a8b7c6d-5e4f-3a2b-1c0d-efdecdbcab9a")
     val begin = trip(ProblemReportPacket.begin(8, id, report, 3456789, 0xCAFEBABE, other, ProblemReportKind.CRASH))

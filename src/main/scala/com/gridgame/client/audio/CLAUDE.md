@@ -45,8 +45,12 @@ are designed and judged is scripts/SOUNDS.md.
   `sounds/barrier_block.wav` is a shot stopped on a barrier: a dull thud of energy with a
   short fizz and nothing that rings, since it plays for every shot anyone fires into one.
   `sounds/cooldown_reset.wav` is R, heard only by whoever pressed it: a spin-up of air landing on
-  a chord sung by the air, swelled in, so nothing in it is struck. `AbilitySoundsTest` checks every
-  one of these event sounds (`AudioManager.EVENT_SOUNDS`) has a file.
+  a chord sung by the air, swelled in, so nothing in it is struck. `sounds/coins.wav` is gold from a
+  mob we killed in the MMO's world going into our purse (`playCoins`: two soft high notes a fourth
+  apart, a third of a second and quiet, since it plays at every kill), and `sounds/treasure.wav` a
+  great deal of it at once, a quest's pay or a chest's hoard (`playTreasure`: four notes climbing an
+  octave over a chord of air), both heard only by whoever earned it (design/mmo.md, *Gold*).
+  `AbilitySoundsTest` checks every one of these event sounds (`AudioManager.EVENT_SOUNDS`) has a file.
 - One sound per trap kind going off: `trap_snap.wav` (jaws, and a web closing), `trap_poison.wav`
   (a pod bursting), `trap_ignite.wav` (a rune catching). A mine's blast is `explosion.wav`.
 - `sounds/hit_taken.wav` (you were hit), `sounds/hit_dealt.wav` (hitmarker — a soft 't' and two

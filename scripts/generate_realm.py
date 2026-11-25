@@ -63,8 +63,10 @@ in its own coordinates with its one region, its spawn points and its gates (`gat
 side, its pad, the zone and gate it leads to, where an arrival through it stands, and the sky of
 the zone across, which the client's light turns toward as its ground does: `sky`), and the camps
 its mobs live in (`camps`: a disc of open ground out in its wilds, the zone's mob and how many of
-it; `Block.place_camps`, design/mmo.md, *Mobs*), and where its quest giver stands (`npcs`: who, by
-the name the game knows them by, and the cell; `Block.place_npcs`, design/mmo.md, *Quests*).
+it; `Block.place_camps`, design/mmo.md, *Mobs*), where its quest giver stands (`npcs`: who, by
+the name the game knows them by, and the cell; `Block.place_npcs`, design/mmo.md, *Quests*), and
+the spots its chest of gold may stand at, one chest at a time (`chests`: cells deep in its wilds,
+far from every way and camp; `Block.place_chests`, design/mmo.md, *The chest*).
 
 Checked before writing, as WorldMapsTest's rules check the lobby maps: every spawn point on open
 ground with open ground all round it, all open ground one region, and room to walk and to fight
@@ -154,6 +156,11 @@ CAMP_FROM_REGION = 45          # a camp's middle is this far out from its region
                                # comes back from a death in reach of a mob),
 CAMP_FROM_WAYS = 24            # and this far from every cell of a road or a trail, as the crow flies: whoever keeps to a
                                # way is left alone
+CHESTS = 12                    # spots a zone's chest of gold may stand at, at most (map_audit.CHESTS_FEWEST at the least)
+CHEST_STEP = 6                 # ...looked for on a grid this far apart, each a little off its point
+CHEST_FROM_WAYS = 32           # a spot is this far from every cell of a road or a trail, as the crow flies: further than a
+                               # camp is, and out of sight of anyone walking one (a screen shows some twenty cells each way)
+CHEST_FROM_REGION = 45         # ...and this far out from its region's rim, as a camp is (its guards are a camp)
 
 # Where a block's wilds turn into the next block's: from this far off the line between them (the
 # client's light turns with them over the same distance: Gate.BlendCells in Gate.scala), the front
@@ -987,6 +994,7 @@ class Block:
         self.counts = dict(stamps=0, plots=0, bridges=0)
         self.camps = []        # where its mobs live: dict(x, y, radius, mob, count), in the block's own coordinates
         self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
+        self.chests = []       # where its chest of gold may stand: dict(x, y), in the block's own coordinates
         # the lines this block ends on, each with the zone either side of it: (axis, line, low, high)
         self.borders = []
         col, row = spec["col"], spec["row"]
@@ -1883,6 +1891,44 @@ class Block:
         problems += map_audit.pair_problems(self.key, gates, (self.w, self.h), others)
         return [f"{self.key}: {p}" for p in problems]
 
+    def far_from_ways(self, reach):
+        """A function of a cell of the block: is it `reach` cells or more from every cell of a road
+        or a trail, as the crow flies?
+
+        How far each cell is from one is found as far as `reach` by a walk of eight ways out from
+        them, a ring at a time. The walk is never longer than the crow flies, and the crow never
+        flies more than 1.42 times as far, so it settles most cells; the rest are measured (by the
+        walk alone, a camp stood ten cells further off a way that runs along a diagonal than off one
+        that runs along the grid)."""
+        keep, w, h = self.keep, self.w, self.h
+        dist = [[reach] * w for _ in range(h)]
+        ring = [(x, y) for y in range(h) for x in range(w) if keep[y][x] in (ROAD, TRAIL)]
+        for (x, y) in ring:
+            dist[y][x] = 0
+        for d in range(1, reach):
+            out = []
+            for (x, y) in ring:
+                for oy in (-1, 0, 1):
+                    yy = y + oy
+                    if 0 <= yy < h:
+                        row = dist[yy]
+                        for xx in (x - 1, x, x + 1):
+                            if 0 <= xx < w and row[xx] > d:
+                                row[xx] = d
+                                out.append((xx, yy))
+            ring = out
+
+        def far(x, y):
+            d = dist[y][x]
+            if d >= reach:                  # as far by the walk, so at least as far as the crow flies
+                return True
+            if d * math.sqrt(2) < reach:    # the crow flies no further than 1.42 times the walk
+                return False
+            return not any(keep[yy][xx] in (ROAD, TRAIL) and (xx - x) ** 2 + (yy - y) ** 2 < reach * reach
+                           for yy in range(max(0, y - reach + 1), min(h, y + reach))
+                           for xx in range(max(0, x - reach + 1), min(w, x + reach)))
+        return far
+
     def place_camps(self):
         """Where the zone's mobs live (design/mmo.md, *Mobs*): up to CAMPS discs of open ground out in
         its wilds, CAMP_APART from one another, each holding so many of the zone's mob (`mob`). The
@@ -1895,39 +1941,8 @@ class Block:
         ground, most of its disc open, with room for three times its mobs to stand. Returns its
         faults."""
         mob, count = self.spec["mob"]
-        g, keep, w, h = self.grid, self.keep, self.w, self.h
-        # How far each cell is from a road or a trail, as far as CAMP_FROM_WAYS: a walk of eight
-        # ways out from them, a ring at a time. The walk is never longer than the crow flies, and the
-        # crow never flies more than 1.42 times as far, so it settles most cells; `far_from_ways`
-        # measures the rest (by the walk alone, a camp stood ten cells further off a way that runs
-        # along a diagonal than off one that runs along the grid)
-        dist = [[CAMP_FROM_WAYS] * w for _ in range(h)]
-        ring = [(x, y) for y in range(h) for x in range(w) if keep[y][x] in (ROAD, TRAIL)]
-        for (x, y) in ring:
-            dist[y][x] = 0
-        for d in range(1, CAMP_FROM_WAYS):
-            out = []
-            for (x, y) in ring:
-                for oy in (-1, 0, 1):
-                    yy = y + oy
-                    if 0 <= yy < h:
-                        row = dist[yy]
-                        for xx in (x - 1, x, x + 1):
-                            if 0 <= xx < w and row[xx] > d:
-                                row[xx] = d
-                                out.append((xx, yy))
-            ring = out
-        reach = CAMP_FROM_WAYS
-
-        def far_from_ways(x, y):
-            d = dist[y][x]
-            if d >= reach:                  # as far by the walk, so at least as far as the crow flies
-                return True
-            if d * math.sqrt(2) < reach:    # the crow flies no further than 1.42 times the walk
-                return False
-            return not any(keep[yy][xx] in (ROAD, TRAIL) and (xx - x) ** 2 + (yy - y) ** 2 < reach * reach
-                           for yy in range(max(0, y - reach + 1), min(h, y + reach))
-                           for xx in range(max(0, x - reach + 1), min(w, x + reach)))
+        g, w, h = self.grid, self.w, self.h
+        far_from_ways = self.far_from_ways(CAMP_FROM_WAYS)
         r = CAMP_RADIUS
         disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
         gates = self.plan.gates_of(self.key)
@@ -1969,6 +1984,64 @@ class Block:
             problems.append(f"only {len(self.camps)} camps found room in its wilds")
         return [f"{self.key}: {p}" for p in problems]
 
+    def place_chests(self):
+        """Where the zone's chest of gold may stand (design/mmo.md, *The chest*): up to CHESTS cells
+        deep in its wilds, of which the game has a chest at one at a time, its guards round it. A
+        spot takes nothing and changes no cell, as a camp does, and is found the same way, on a
+        grid, each point a little off itself and the points in an order of their own, after the
+        camps: where a chest would be **hidden**, CHEST_FROM_WAYS from every cell of a road or a
+        trail (further than a camp is, and out of sight of anyone on one) and
+        map_audit.CHEST_FROM_CAMPS from every camp's middle (the wilds between the camps, which
+        nobody goes to for a camp's sake); CHEST_FROM_REGION out from the region's rim and
+        map_audit.CAMP_CLEAR from where anyone arrives, as a camp is, since its guards are one;
+        map_audit.CHEST_APART from every other spot, so the next chest is a walk from the last; on
+        no place, border or pass; on roomy ground, most of its disc open, open ground all round the
+        chest, and room for three times its guards to stand. Returns its faults."""
+        g, w, h = self.grid, self.w, self.h
+        far_from_ways = self.far_from_ways(CHEST_FROM_WAYS)
+        r = map_audit.CHEST_ROOM
+        disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
+        gates = self.plan.gates_of(self.key)
+        arrivals = [(gate["arrive"]["x"], gate["arrive"]["y"]) for gate in gates]
+        guards = map_audit.chest_guards(self.camps)
+        salt = 5200 + self.spec["col"] * 3 + self.spec["row"]
+        spots = []
+        for j in range(CHEST_STEP // 2, h, CHEST_STEP):
+            for i in range(CHEST_STEP // 2, w, CHEST_STEP):
+                spots.append((h01(i, j, salt), i + int((h01(i, j, salt + 10) - 0.5) * 0.8 * CHEST_STEP),
+                              j + int((h01(i, j, salt + 20) - 0.5) * 0.8 * CHEST_STEP)))
+        for (_, x, y) in sorted(spots):
+            if len(self.chests) >= CHESTS:
+                break
+            if not (r + 2 <= x < w - r - 2 and r + 2 <= y < h - r - 2):
+                continue
+            if self.rim_distance(x + self.x0, y + self.y0) < CHEST_FROM_REGION:
+                continue
+            if (x, y) not in self.audit.roomy:
+                continue
+            if any(math.hypot(x - c["x"], y - c["y"]) < map_audit.CHEST_APART for c in self.chests):
+                continue
+            if any(math.hypot(x - c["x"], y - c["y"]) < map_audit.CHEST_FROM_CAMPS for c in self.camps):
+                continue
+            if any(math.hypot(x - ax, y - ay) < map_audit.CAMP_CLEAR for (ax, ay) in arrivals):
+                continue
+            if not far_from_ways(x, y):
+                continue
+            cells = [(x + ox, y + oy) for (ox, oy) in disc]
+            if any(self.band[cy][cx] or self.hall[cy][cx] or self.place[cy][cx] > 0 for (cx, cy) in cells):
+                continue
+            if sum(1 for (cx, cy) in cells if g[cy][cx] in WALKABLE) < 0.85 * len(cells):
+                continue
+            spot = dict(x=x, y=y)
+            if not map_audit.chest_stands(g, x, y) or len(map_audit.chest_homes(g, spot)) < 3 * guards:
+                continue
+            self.chests.append(spot)
+        spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
+        problems = map_audit.chest_problems(g, spawns, gates, self.camps, self.chests)
+        if not self.chests:
+            problems.append("nowhere in its wilds for its chest to stand")
+        return [f"{self.key}: {p}" for p in problems]
+
     def place_npcs(self):
         """Where the zone's quest giver stands (design/mmo.md, *Quests*): before whatever is at the
         middle of its region (a fountain, a great tomb, a temple, a frozen pond), which is where
@@ -2008,7 +2081,7 @@ class Block:
         return f"{self.w}x{self.h}, {walk} open cells ({100.0 * walk / (self.w * self.h):.0f}%), " \
                f"{len(self.spawns)} spawns, {len(self.wilds)} places, {self.counts['plots']} plots and " \
                f"{self.counts['stamps']} small things in its wilds, {len(self.camps)} camps of {self.spec['mob'][1]} " \
-               f"{self.spec['mob'][0]}, gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
+               f"{self.spec['mob'][0]}, {len(self.chests)} spots for its chest, gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
 
 
 def build_block(args):
@@ -2040,18 +2113,19 @@ def build_block(args):
     problems = step("check", b.check)
     problems += step("camps", b.place_camps)
     problems += step("npcs", b.place_npcs)
+    problems += step("chests", b.place_chests)
     if os.environ.get("REALM_TIMES"):
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:
         pads = [c for g in b.plan.gates_of(key) for c in map_audit.pad_cells(g)]
-        preview(b.grid, [(x - b.x0, y - b.y0) for (x, y) in b.spawns], os.path.join(preview_dir, f"{key}.png"), pads, b.camps)
+        preview(b.grid, [(x - b.x0, y - b.y0) for (x, y) in b.spawns], os.path.join(preview_dir, f"{key}.png"), pads, b.camps, b.chests)
         b.audit.picture(os.path.join(preview_dir, f"{key}_audit.png"), scale=2)
     line = f"realm/{key}.json: {b.stats()}; region {b.made_in:.0f}s, {lights} things along its ways, {props} props, " \
            f"{filled} cells filled, {time.time() - t0:.0f}s"
     return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True), world_region=dict(
         b.region(), x=b.cx, y=b.cy), name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
-        camps=b.camps, npcs=b.npcs)
+        camps=b.camps, npcs=b.npcs, chests=b.chests)
 
 
 def zone_json(block, world):
@@ -2087,6 +2161,8 @@ def zone_json(block, world):
         "camps": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["camps"]],
         # ...and where its people stand
         "npcs": [dict(n, x=n["x"] + bx0 - zx0, y=n["y"] + by0 - zy0) for n in block["npcs"]],
+        # ...and where its chest of gold may stand
+        "chests": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["chests"]],
     }
 
 
@@ -2110,9 +2186,10 @@ EXTRA_COLOURS = {MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160,
                  FENCE: (150, 110, 60), METAL: (178, 192, 208)}
 
 
-def preview(grid, spawns, path, pads=(), camps=()):
+def preview(grid, spawns, path, pads=(), camps=(), chests=()):
     """A pixel a cell, in each tile's colour (generate_maps' table, and the space deck's and the
-    gatehouses'); spawn points black, a zone's pads magenta, its camps ringed in red."""
+    gatehouses'); spawn points black, a zone's pads magenta, its camps ringed in red, the spots
+    its chest may stand at crossed in white on black."""
     from PIL import Image
     colours = dict(gm.PREVIEW_COLOURS)
     colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72),
@@ -2136,6 +2213,11 @@ def preview(grid, spawns, path, pads=(), camps=()):
             cx, cy = int(round(c["x"] + c["radius"] * math.cos(a))), int(round(c["y"] + c["radius"] * math.sin(a)))
             if 0 <= cx < w and 0 <= cy < h:
                 px[cx, cy] = (235, 30, 30)
+    for c in chests:
+        for k in range(-4, 5):
+            for (cx, cy) in ((c["x"] + k, c["y"] + k), (c["x"] + k, c["y"] - k)):
+                if 0 <= cx < w and 0 <= cy < h:
+                    px[cx, cy] = (255, 255, 255) if abs(k) < 4 else (0, 0, 0)
     img.save(path)
 
 
@@ -2175,6 +2257,7 @@ def main():
             print("  places: " + ", ".join(f"{what} ({x},{y})" for (x, y, r, what) in b["wilds"]))
             print("  camps: " + ", ".join(f"({c['x']},{c['y']})" for c in b["camps"]))
             print("  npcs: " + ", ".join(f"{n['npc']} ({n['x']},{n['y']})" for n in b["npcs"]))
+            print("  chests: " + ", ".join(f"({c['x']},{c['y']})" for c in b["chests"]))
         for n in b["notes"]:
             print(f"  note: {n}")
         problems += b["problems"]

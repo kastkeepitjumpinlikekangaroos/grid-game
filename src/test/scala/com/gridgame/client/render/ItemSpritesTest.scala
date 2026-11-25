@@ -10,7 +10,8 @@ import javax.imageio.ImageIO
 
 /**
  * That the items' atlas scripts/generate_items.py draws is what the renderer takes it for
- * (ItemSprites, ItemPainter): a cell for every frame of every item and one for the twinkle, each
+ * (ItemSprites, ItemPainter): a cell for every frame of every item, one for the twinkle, and three
+ * for the MMO's gold (a coin, its chest shut and open), each
  * item's art in the middle of its cell, which it is turned, swollen and floated about, and clear of
  * its cell's edge, where the texture's halvings would mix it with the cell beside it.
  */
@@ -35,7 +36,10 @@ class ItemSpritesTest {
 
   private def cellsOf(t: ItemType): Seq[Int] = (0 until ItemSprites.frames(t)).map(ItemSprites.firstCell(t) + _)
 
-  private val drawn: Seq[Int] = ItemType.all.flatMap(cellsOf) :+ ItemSprites.twinkleCell
+  // The MMO's gold: a coin, and the chest shut and open (design/mmo.md, *Gold*)
+  private val gold: Seq[Int] = Seq(ItemSprites.coinCell, ItemSprites.chestCell, ItemSprites.chestOpenCell)
+
+  private val drawn: Seq[Int] = (ItemType.all.flatMap(cellsOf) :+ ItemSprites.twinkleCell) ++ gold
 
   @Test def theAtlasIsTheGridTheRendererCutsUp(): Unit = {
     assertEquals(ItemSprites.Cols * Cell, atlas.getWidth)
@@ -107,6 +111,35 @@ class ItemSpritesTest {
       val near = hues.count(h => Math.abs(Math.IEEEremainder(h - want, 360.0)) <= 30.0)
       assertTrue(s"${t.name}: $near of ${hues.size} coloured texels are its colour (hue $want)", near > hues.size * 0.6)
     }
+  }
+
+  @Test def theChestSitsOnOneFootShutAndOpenWhereItsPainterStandsIt(): Unit = {
+    // ChestPainter stands the chest's foot on the ground by how far down its cell that is, and
+    // swaps the shut picture for the open one where it sat: the box mustn't move as the lid goes up
+    val (sx0, sy0, sx1, sy1) = box(ItemSprites.chestCell).get
+    val (ox0, oy0, ox1, oy1) = box(ItemSprites.chestOpenCell).get
+    assertEquals("its foot, shut and open", sy1, oy1)
+    assertEquals("its top", sy0.toDouble, oy0.toDouble, 2.0)
+    assertEquals("its middle across", (sx0 + sx1) / 2.0, (ox0 + ox1) / 2.0, 1.0)
+    assertEquals("the foot is where the painter takes it to be", world.ChestPainter.Foot.toDouble, sy1 / Cell.toDouble, 0.015)
+    def differing(a: Int, b: Int): Int =
+      (for (y <- 0 until Cell; x <- 0 until Cell if rgb(a, x, y) != rgb(b, x, y) || alpha(a, x, y) != alpha(b, x, y)) yield 1).size
+    assertTrue("open, it is another picture", differing(ItemSprites.chestCell, ItemSprites.chestOpenCell) > 1000)
+  }
+
+  @Test def theCoinIsGold(): Unit = {
+    val c = ItemSprites.coinCell
+    val hues = for {
+      y <- 0 until Cell; x <- 0 until Cell
+      if alpha(c, x, y) == 255
+      (r, g, b) = rgb(c, x, y)
+      hsb = java.awt.Color.RGBtoHSB(r, g, b, null)
+      if hsb(1) > 0.3f && hsb(2) > 0.5f
+    } yield hsb(0) * 360f
+    assertTrue("it has colour to speak of", hues.size > 2000)
+    assertTrue("and it is gold's", hues.count(h => h >= 25f && h <= 60f) > hues.size * 0.8)
+    val (x0, y0, x1, y1) = box(c).get
+    assertTrue("round, or nearly", Math.abs((x1 - x0) - (y1 - y0)) <= 10)
   }
 
   @Test def theTwinkleIsWhiteForTheRendererToTint(): Unit = {

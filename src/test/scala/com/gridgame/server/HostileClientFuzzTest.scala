@@ -102,7 +102,7 @@ class HostileClientFuzzTest {
     private def packet(s: TestSession): Packet = {
       seq += 1
       val id = anyId(s.playerId)
-      rnd.nextInt(22) match {
+      rnd.nextInt(23) match {
         case 0 | 1 | 2 | 3 =>
           val action = if (rnd.nextInt(8) == 0) b() else
             Seq(LobbyAction.CREATE, LobbyAction.JOIN, LobbyAction.LEAVE, LobbyAction.START, LobbyAction.LIST_REQUEST,
@@ -134,6 +134,9 @@ class HostileClientFuzzTest {
           if (rnd.nextBoolean()) CooldownResetAction.REQUEST else b(), rnd.nextInt())
         // A quest asked about (the MMO's: nothing here is in its world, and a match says nothing back)
         case 19 => new QuestPacket(seq, id, Packet.getCurrentTimestamp, rnd.nextInt(6).toByte, b(), b(), rnd.nextInt(70000), b())
+        // A chest asked to be opened, or anything else said of gold (the MMO's: no match has either)
+        case 20 => new GoldPacket(seq, id, Packet.getCurrentTimestamp, rnd.nextInt(7).toByte, b(), rnd.nextInt(), rnd.nextInt(),
+          rnd.nextInt(), rnd.nextInt(70000), rnd.nextInt(70000))
         case _ =>
           // What only the server sends, sent to it
           rnd.nextInt(6) match {

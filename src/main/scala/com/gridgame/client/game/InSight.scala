@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  * what happens within sight of us and nothing of the rest, so what we know of the world is what is
  * in sight. The server says which sight cell it has us in (GameEvent.SIGHT; common/model `Sight`),
  * and we keep to the rule it sends by: what that cell no longer reaches we forget, there and then
- * — the players standing there, the items and traps lying there, the fences put up there — since
+ * — the players standing there, the items and traps lying there, the zone's chest, the fences put up there — since
  * nothing more will be said of any of it, its going included. Walked back to, it is sent again.
  *
  * Who is in sight is everyone in `players`, as in a match: everything that draws or counts players
@@ -73,6 +73,7 @@ trait InSight { this: GameClient =>
     }
     forgetItemsOutOfSight(cell)
     forgetTrapsOutOfSight(cell)
+    forgetChestOutOfSight(cell)
     restoreTilesOutOfSight(cell)
   }
 

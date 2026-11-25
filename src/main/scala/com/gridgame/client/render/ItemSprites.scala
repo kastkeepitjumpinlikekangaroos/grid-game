@@ -6,7 +6,8 @@ import com.gridgame.common.model.ItemType
 /**
  * The pickups' art on the GPU: sprites/items.png (scripts/generate_items.py) as one texture, and a
  * TextureRegion for each item's frames and for the twinkle. The world's items and the HUD's
- * inventory are both drawn from it (ItemPainter).
+ * inventory are both drawn from it (ItemPainter), and the MMO's gold: a coin, and its chest shut and
+ * open (ChestPainter, GoldPainter).
  *
  * It is filtered as the characters and the terrain are, linearly and through two halvings: an item
  * is a texel a pixel at High on a HiDPI screen and under a third of that at Low, and without the
@@ -36,6 +37,10 @@ object ItemSprites {
   private val ShieldCell = 10
   private val FenceCell = 11
   private val TwinkleCell = 12
+  // The MMO's gold (design/mmo.md, *Gold*): a coin, and the zone's chest shut and open
+  private val CoinCell = 13
+  private val ChestCell = 14
+  private val ChestOpenCell = 15
 
   private val MipLevels = 2
 
@@ -52,6 +57,11 @@ object ItemSprites {
 
   /** The twinkle's cell. */
   def twinkleCell: Int = TwinkleCell
+
+  /** The gold's cells: a coin, the chest shut, the chest open. */
+  def coinCell: Int = CoinCell
+  def chestCell: Int = ChestCell
+  def chestOpenCell: Int = ChestOpenCell
 
   private var texture: GLTexture = _
   private var regions: Array[TextureRegion] = _
@@ -106,6 +116,18 @@ object ItemSprites {
   def twinkle: TextureRegion = {
     ensureLoaded()
     if (regions == null) null else regions(TwinkleCell)
+  }
+
+  /** A gold coin, the HUD's sign for gold. Null if the atlas couldn't be loaded. */
+  def coin: TextureRegion = {
+    ensureLoaded()
+    if (regions == null) null else regions(CoinCell)
+  }
+
+  /** The MMO's chest of gold, shut or `open`. Null if the atlas couldn't be loaded. */
+  def chest(open: Boolean): TextureRegion = {
+    ensureLoaded()
+    if (regions == null) null else regions(if (open) ChestOpenCell else ChestCell)
   }
 
   def dispose(): Unit = {

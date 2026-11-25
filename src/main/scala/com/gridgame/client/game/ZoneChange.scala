@@ -153,6 +153,7 @@ trait ZoneChange { this: GameClient =>
     forgetProjectiles()
     forgetItemsOnTheGround()
     forgetTraps()
+    forgetChest()
     forgetAnimations()
     forgetOthersTallies()
     // Nowhere until the next zone's join echo says where; the next zone counts its own server moves

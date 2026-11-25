@@ -51,7 +51,7 @@ reads of the game is the `GameClient`'s, which the packet thread writes (game/CL
 - **JavaFX UI retained** — Login, lobby, character selection, and scoreboard remain in JavaFX. Only in-game rendering uses OpenGL.
 - **The match draws its own pointer** — over the GLFW window the system's is hidden and the renderer draws a crosshair after each frame, where the mouse is, while the window has the focus (render/CLAUDE.md, *The pointer is ours*). The menus keep the system's, and so does the menu Esc brings up in a match.
 - **Esc brings up a menu, Tab holds up the scoreboard** — both drawn by the renderer over the match, which goes on under them: the menu has the graphics settings (the quality, the resolution, the camera's zoom) and the way out of the match, and has the keyboard, mouse and controller while it is up; the scoreboard is up while Tab is held, and the game is played under it (render/CLAUDE.md, *The menu Esc brings up*, *The scoreboard Tab holds up*). `MatchWindow` hands the input handlers the renderer's `menu`, and the renderer whether Tab (or a controller's Back) is held.
-- **In the MMO's world F talks to a quest giver and L brings up the quest log** — two cards the renderer draws over the HUD (render/CLAUDE.md, *The MMO's quests*; design/mmo.md, *Quests*). Unlike the menu they don't take the game away: the match goes on, any key of the game closes a card and does what it does, and only a click is the card's while it is up. `MatchWindow` hands the input handlers the renderer's `quests` as it hands them its `menu`.
+- **In the MMO's world F talks to a quest giver and L brings up the quest log** — two cards the renderer draws over the HUD (render/CLAUDE.md, *The MMO's quests*; design/mmo.md, *Quests*). Unlike the menu they don't take the game away: the match goes on, any key of the game closes a card and does what it does, and only a click is the card's while it is up. `MatchWindow` hands the input handlers the renderer's `quests` as it hands them its `menu`. **With nobody to talk to, F opens the zone's chest of gold** when we stand by it (`GameClient.openChest`; a controller's left stick pressed: render/CLAUDE.md, *The MMO's gold*; design/mmo.md, *The chest*).
 - **The match is recorded, and a failed frame doesn't close the game** — each frame, every key and button, and four times a second what the client thinks of us go into the match's recording for a problem report, allocating nothing; F8 marks the moment with a picture of the frame, read back before the swap (`MatchWindow.markMoment`), and the last fifteen seconds of small ones the window keeps as it goes (`gl/FrameHistory`, read back through pixel buffers without waiting); a frame long after the last is noticed. A frame that throws takes the window down and brings the menus back with the report offered, where it used to quit the app (design/diagnostics.md).
 
 ## Diagnostics
@@ -147,7 +147,9 @@ could move these numbers should be checked with them rather than guessed at:
 # holds up over every frame, --menu the menu Esc brings up, and --zoom=100..200 is the camera's zoom
 # (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
 # --map=the_realm.json --at=x,y, the region stood in named and announced, and graded as its own
-# (design/mmo.md). --spread=screen puts the --players= anywhere on the screen, not within ten cells
+# (design/mmo.md); with it, --gold puts the MMO's gold in the frame: its chest two cells from us,
+# guarded and free by turns, our purse, and gold earned every twenty frames rising round us
+# (render/CLAUDE.md, *The MMO's gold*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
 # of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
 # --at=285,292 --mmo; --at must be open ground, or the client stands us on a random spawn point).
 bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low

@@ -91,11 +91,11 @@ trait Crossings { this: GameInstance =>
     }
   }
 
-  /** What `player` carries through a gate at `now`: their state, items, attack clocks, tally and quests. */
+  /** What `player` carries through a gate at `now`: their state, items, attack clocks, tally, quests and gold. */
   private[game] def carry(player: Player, now: Long): Carried = {
     val id = player.getId
     Carried.of(player, now, itemManager.getInventory(id).map(_.itemType.id).toSeq, handler.validator.carryOut(id, now),
-      killTracker.getKills(id), killTracker.getDeaths(id), questsCarried(id))
+      killTracker.getKills(id), killTracker.getDeaths(id), questsCarried(id), goldCarried(id))
   }
 
   /**

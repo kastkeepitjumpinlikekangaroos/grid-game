@@ -155,6 +155,8 @@ object ZoneSpec {
       }
       m.add("quests", quests)
     }
+    // ...and their gold: none said for an empty purse
+    if (c.gold > 0) m.addProperty("gold", c.gold)
     m
   }
 
@@ -202,7 +204,8 @@ object ZoneSpec {
         phasedMs = long("phased", Long.MinValue), barrierRaisedAgoMs = long("barrierAgo", -1L),
         foughtAgoMs = long("foughtAgo", -1L),
         clocks = clocks,
-        quests = quests)
+        quests = quests,
+        gold = if (m.has("gold")) Math.max(0, m.get("gold").getAsInt) else 0)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not what a player carries: $e", e) }
 
   /** One more kill in what `m` (carriedJson's) says they carry: a shot they left behind killed someone

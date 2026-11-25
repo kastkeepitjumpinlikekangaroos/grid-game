@@ -6,7 +6,7 @@ generated.
 
 ```bash
 # Requires numpy: pip install numpy
-python3 scripts/generate_sounds.py                  # -> sounds/*.wav (359 files, about ten seconds)
+python3 scripts/generate_sounds.py                  # -> sounds/*.wav (361 files, about ten seconds)
 python3 scripts/generate_sounds.py wizard blink     # only the sounds whose names match
 python3 scripts/generate_sounds.py --out /tmp/snd   # somewhere else, to judge before replacing
 
@@ -23,7 +23,7 @@ python3 scripts/sound_gallery.py /tmp/sndgallery    # every sound as a spectrogr
 | `sound_engines.py` | the family engines: `bolt`, `swing`, `thrown`, `shaft`, `lobbed`, `slam`, `burst`, `wavefront`, `gun`, `chain`, `radiance`, `elec`, `machine`, `blaster`, `explosion` |
 | `sound_attacks.py` | every character's attacks that throw something, grouped as the roster is |
 | `sound_casts.py` | every character's abilities that throw nothing: dashes, blinks, phases, barriers, traps set; R |
-| `sound_events.py` | spawn, death, the three hits, the detonations, a barrier's block, traps going off |
+| `sound_events.py` | spawn, death, the three hits, the detonations, a barrier's block, traps going off, the MMO's gold (`coins`, `treasure`) |
 | `sound_music.py` | the two loops |
 
 **Every character's three attacks have a sound of their own** (332 of the files), as each has a
@@ -207,7 +207,7 @@ that character's hands? Whoever changes a sound without being able to listen (an
 this page to someone who can.
 
 **The spectrogram gallery.** `scripts/sound_gallery.py` renders every sound as a log-frequency
-spectrogram with a dB envelope strip underneath, 24 to a contact sheet: 359 assets cannot be
+spectrogram with a dB envelope strip underneath, 24 to a contact sheet: 361 assets cannot be
 judged one at a time, and the faults that matter are the ones visible when they sit side by side.
 
 | in the picture | in the sound |
@@ -239,7 +239,7 @@ start, rather than swelling or holding as a voice does), and scores `clang` = th
 sound that is struck partials, weighted up when they are inharmonic and when they sit in the
 400Hz-5kHz band a can rings in. `--check` exits 1 if anything over the limit is not in
 `MEANT_TO_RING` (the tunes, the strings, the chimes, the howl, the hitmarker, the spawn and death
-notes). Run it after any change here.
+notes, and the MMO's two for gold, which are the spawn's soft notes again: `coins`, `treasure`). Run it after any change here.
 
 **The clang rule.** A modal bank is a *colour under* an impact, never the impact itself.
 Ways to turn the whole game into someone hitting a metal bucket, all of which these files have

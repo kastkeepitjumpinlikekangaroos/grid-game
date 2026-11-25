@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Camp, Gate, Npc, Playable, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, ChestSpot, Gate, Npc, Playable, Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -93,7 +93,18 @@ object WorldLoader {
     }
 
     new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
-      parsePlay(root), parseCamps(root), parseNpcs(root))
+      parsePlay(root), parseCamps(root), parseNpcs(root), parseChestSpots(root))
+  }
+
+  /** Where the map's chest of gold may stand, if it has one (`chests`: a zone of the MMO's world):
+    * each a cell out in its wilds (design/mmo.md, *The chest*). */
+  private def parseChestSpots(root: JsonObject): Seq[ChestSpot] = {
+    if (!root.has("chests")) return Nil
+    val arr = root.getAsJsonArray("chests")
+    (0 until arr.size()).map { i =>
+      val c = arr.get(i).getAsJsonObject
+      ChestSpot(c.get("x").getAsInt, c.get("y").getAsInt)
+    }
   }
 
   /** Where the map's people stand, if it has any (`npcs`: a zone of the MMO's world, its quest

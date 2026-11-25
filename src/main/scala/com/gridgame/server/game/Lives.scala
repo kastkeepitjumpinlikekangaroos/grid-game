@@ -37,6 +37,8 @@ trait Lives { this: GameInstance =>
       journal.note(victim,
         (if (killer != null) s"killed by ${killer.getName} (${killer.getId.toString.substring(0, 8)}) with $how" else s"died of $how") +
           s", at (${pos.getX},${pos.getY})")
+      // In a world with gold in it, whoever dies drops all they carry where they fell (Gold)
+      spillGold(victim)
     }
     if (killerId != null) {
       killTracker.recordKill(killerId, victimId)
@@ -76,10 +78,15 @@ trait Lives { this: GameInstance =>
    * it and no death anyone counts, and no respawn is booked, since its camp brings it back in its own
    * time (Mobs). Everyone who saw is told it died, and where, by the KILL a player's death is told by,
    * carrying its killer's tally as it stood: a client knows a mob by its character and makes nothing
-   * of the kill but the death. It counts toward its killer's quests (Quests.questKill): the one thing
-   * a mob's death is worth.
+   * of the kill but the death. Its gold falls where it did, for whoever takes it (Gold.dropGold),
+   * and it is a kill toward its killer's quests (Quests.questKill). A guard of the zone's chest fallen
+   * is one fewer guarding it, which whoever is in sight of the chest is told (Chests).
    */
   private def mobKilled(killerId: UUID, victim: Player): Unit = {
+    if (victim != null) {
+      chestGuardChanged(victim)
+      dropGold(victim)
+    }
     if (killerId == null || victim == null) return
     questKill(killerId, victim.getCharacterId)
     val fell = victim.getPosition

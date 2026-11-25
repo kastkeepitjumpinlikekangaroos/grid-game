@@ -1,0 +1,95 @@
+package com.gridgame.common.model
+
+import org.junit.Assert._
+import org.junit.Test
+
+/**
+ * Gold as data (design/mmo.md, *Gold*, *The chest*): what each mob drops, more the harder it is to
+ * kill; what each quest pays, more the harder it is; what a purse holds; and the chest's own
+ * numbers, which both ends keep.
+ */
+class GoldTest {
+  private def blow(m: CharacterDef): Int = ProjectileDef.get(m.primaryProjectileType).damage
+
+  @Test def everyMobDropsGoldAndNobodyElseDoes(): Unit = {
+    for (m <- CharacterDef.mobs) {
+      assertTrue(s"${m.displayName} drops ${Gold.droppedBy(m)}", Gold.droppedBy(m) >= 1)
+      assertEquals(Gold.droppedBy(m), Gold.droppedBy(m.id.id))
+    }
+    for (c <- CharacterDef.all) assertEquals(s"${c.displayName} is no mob", 0, Gold.droppedBy(c.id.id))
+    assertEquals(0, Gold.droppedBy(null: CharacterDef))
+    assertEquals("nor an id that is nobody's", 0, Gold.droppedBy(200.toByte))
+  }
+
+  @Test def aMobThatIsHarderToKillDropsMore(): Unit = {
+    val mobs = CharacterDef.mobs
+    // Tougher and hitting at least as hard, or hitting harder and at least as tough: never less
+    for (a <- mobs; b <- mobs if a.maxHealth >= b.maxHealth && blow(a) >= blow(b))
+      assertTrue(s"${a.displayName} (${a.maxHealth}, ${blow(a)}) drops no less than ${b.displayName} (${b.maxHealth}, ${blow(b)})",
+        Gold.droppedBy(a) >= Gold.droppedBy(b))
+    // What it is made of: a coin for so much health, and one for so much of its blow
+    for (m <- mobs)
+      assertEquals(m.displayName, Math.round(m.maxHealth / Gold.HealthACoin + blow(m) / Gold.DamageACoin), Gold.droppedBy(m))
+    // The two kinds: the ones that lumber, each a fight of its own, drop three times what the ones
+    // that run do and more
+    val (lumber, run) = mobs.partition(_.moveSpeed < 0.6f)
+    assertTrue(lumber.nonEmpty && run.nonEmpty)
+    assertTrue(s"${lumber.map(Gold.droppedBy).min} against ${run.map(Gold.droppedBy).max}",
+      lumber.map(Gold.droppedBy).min >= 2 * run.map(Gold.droppedBy).max)
+    // As they stand (move a mob's health or its blow and this moves with it, on purpose)
+    assertEquals(Seq(7, 10, 30, 27, 26, 7, 30, 8, 34), mobs.map(Gold.droppedBy))
+  }
+
+  @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
+    for (q <- QuestDef.all) {
+      assertTrue(s"'${q.title}' pays ${q.reward}", q.reward > 0)
+      assertEquals(s"'${q.title}' is paid by what it asks", Gold.paidFor(q.mob, q.count), q.reward)
+      assertEquals("in tens", 0, q.reward % Gold.QuestRound)
+      // As much again as its kills dropped on the way, to the nearest ten
+      assertEquals(q.title, (q.count * Gold.droppedBy(q.target) * Gold.QuestShare).toDouble, q.reward.toDouble, Gold.QuestRound / 2.0)
+      // More of the same mob is more gold, and so is as many of a harder one
+      assertTrue(Gold.paidFor(q.mob, q.count + 10) > q.reward)
+      assertTrue(Gold.paidFor(q.mob, q.count - 10) < q.reward)
+    }
+    assertTrue("twenty-five yetis are worth more than twenty-five rats",
+      Gold.paidFor(CharacterId.Yeti, 25) > Gold.paidFor(CharacterId.GiantRat, 25))
+    assertEquals("nothing for nothing", 0, Gold.paidFor(CharacterId.GiantRat, 0))
+    assertEquals(0, Gold.paidFor(CharacterId.Wizard, 50))
+    assertEquals(Seq(420, 500, 750, 680, 650, 350, 750, 480, 680), QuestDef.all.map(_.reward))
+  }
+
+  @Test def aPurseOnlyGrowsAndNoFurtherThanItHolds(): Unit = {
+    assertEquals(47, Gold.plus(40, 7))
+    assertEquals(40, Gold.plus(40, 0))
+    assertEquals("earning less than nothing takes nothing", 40, Gold.plus(40, -5))
+    assertEquals(Gold.Most, Gold.plus(Gold.Most - 3, 10))
+    assertEquals(Gold.Most, Gold.plus(Gold.Most, Int.MaxValue))
+  }
+
+  @Test def goldOnTheGroundsNumbers(): Unit = {
+    assertEquals("taken from as near as an item is", com.gridgame.common.Constants.ITEM_PICKUP_RADIUS, Gold.PickupCells)
+    assertTrue("seen to fall before anyone has it", Gold.SettleMs >= 200L && Gold.SettleMs <= 1000L)
+    // Long enough to come back from a death for it: the wait for the next life, and a run from the
+    // region out to the wilds
+    assertTrue(Gold.LiesMs >= com.gridgame.common.Constants.RESPAWN_DELAY_MS + 20000L)
+    assertTrue(Gold.MostPiles >= 100)
+  }
+
+  @Test def theChestsNumbers(): Unit = {
+    assertTrue(Chest.GoldLeast > 0 && Chest.GoldMost > Chest.GoldLeast)
+    // Worth finding: at its least what the least of the quests pays and more, at its most more than any
+    assertTrue(Chest.GoldLeast >= QuestDef.all.map(_.reward).min)
+    assertTrue(Chest.GoldMost > QuestDef.all.map(_.reward).max)
+    // One more guard than a camp has, and none where there are no camps
+    assertEquals(6, Chest.guards(5))
+    assertEquals(3, Chest.guards(2))
+    assertEquals(0, Chest.guards(0))
+    // Opened from beside it: to the cell
+    assertTrue(Chest.inReach(50, 50, 53, 50))
+    assertFalse(Chest.inReach(50, 50, 54, 50))
+    assertTrue("the server's slack", Chest.inReach(50, 50, 55, 50, Chest.OpenSlackCells))
+    assertFalse(Chest.inReach(50, 50, 56, 50, Chest.OpenSlackCells))
+    assertTrue("its guards stand clear of it, inside their ground", Chest.GuardsClearCells < Chest.GuardCells)
+    assertTrue("gone for minutes once opened", Chest.AwayMs >= 60000L)
+  }
+}

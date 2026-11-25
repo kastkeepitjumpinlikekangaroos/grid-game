@@ -137,6 +137,10 @@ object AudioManager {
   def playBarrierUp(): Unit = playSfx("barrier_up", SFX_VOLUME, TUNED_SPREAD)
   /** R: both abilities ready again. */
   def playCooldownReset(): Unit = playSfx("cooldown_reset", SFX_VOLUME)
+  /** Gold into our purse from a mob we killed (the MMO's: design/mmo.md, *Gold*): a few coins. */
+  def playCoins(): Unit = playSfx("coins", SFX_VOLUME * 0.8f, PITCH_SPREAD)
+  /** ...and a great deal of it at once: a quest's pay, a chest's hoard. */
+  def playTreasure(): Unit = playSfx("treasure", SFX_VOLUME)
 
   /** Somebody else setting a trap of `trapType` down over there, as `characterId` — an enemy
     * setting one nearby is a thing worth hearing — in that character's own way of setting it. (Ours
@@ -255,11 +259,12 @@ object AudioManager {
     })
 
   // Everything that isn't a character's own (AbilitySoundsTest checks each has a file): what
-  // happens to a player, a trap going off, the plain cast of each kind, R, the music
+  // happens to a player, a trap going off, the plain cast of each kind, R, the MMO's gold, the music
   private[audio] val EVENT_SOUNDS = Seq(
     "spawn", "death", "hit_taken", "hit_dealt", "hit_other",
     "explosion", "dash", "teleport", "phase_shift", "barrier_up", "barrier_block",
     "trap_place", "trap_snap", "trap_poison", "trap_ignite", "cooldown_reset",
+    "coins", "treasure",
     "music_menu", "music_battle"
   )
   private val EVENT_SOUND_SET: java.util.Set[String] = new java.util.HashSet[String](java.util.Arrays.asList(EVENT_SOUNDS: _*))

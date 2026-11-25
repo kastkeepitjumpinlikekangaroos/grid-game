@@ -67,6 +67,18 @@ And it has its people, who give its quests (`npcs`: design/mmo.md, *Quests*), he
                 every spawn point (nobody comes back from a death standing on one); no two on one
                 cell
 
+And it has the spots its chest of gold may stand at, one chest at a time (`chests`: design/mmo.md,
+*The chest*), held to one more (`chest_problems`):
+
+  chests        each spot's disc (CHEST_ROOM cells round it, where the chest's guards live) is on the
+                zone's ground and mostly open (CHEST_OPEN of it), with open ground CHEST_CLEAR cells
+                all round the chest itself and room for its guards beyond that (one more of the
+                zone's mob than a camp of it has); none within CAMP_CLEAR cells of a spawn point or
+                a gate's arrival, as no camp is; none within CHEST_FROM_CAMPS of a camp's middle, so
+                a fight for the chest is its guards' alone; no two within CHEST_APART of each
+                other, so the next chest is somewhere else; and CHESTS_FEWEST of them at the least
+                in a zone that has any, so nobody learns where it will be
+
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
 --repair is for the four space arenas, which no script writes: a door one cell wide into a pod
@@ -143,6 +155,15 @@ def load_camps(path):
         w = json.load(f)
     x0, y0, _, _ = playable(w)
     return [dict(c, x=c["x"] - x0, y=c["y"] - y0) for c in w.get("camps", [])]
+
+
+def load_chests(path):
+    """The spots a map's chest of gold may stand at (a zone of the MMO's world has them), in the
+    coordinates of the part of it the game is played on, as `load` gives its cells."""
+    with open(path) as f:
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    return [dict(c, x=c["x"] - x0, y=c["y"] - y0) for c in w.get("chests", [])]
 
 
 def load_npcs(path):
@@ -252,6 +273,88 @@ def camp_problems(rows, spawns, gates, camps):
         for other in camps[:i]:
             if math.hypot(x - other["x"], y - other["y"]) < r + other["radius"]:
                 out.append(f"{at}: overlaps the camp at ({other['x']},{other['y']})")
+    return out
+
+
+# -- a zone's chest ---------------------------------------------------------------
+
+CHEST_ROOM = 5          # a chest's guards live within this many cells of it (Chest.GuardCells)
+CHEST_CLEAR = 2         # ...none on it or within this of it (Chest.GuardsClearCells), which is open ground all round it
+CHEST_OPEN = 0.75       # a spot's disc is this much open ground at the least
+CHEST_FROM_CAMPS = 40   # a spot is this far from every camp's middle: a fight within a guard's own reach of the
+                        # chest (23 cells: camp_problems' note) is out of the nearest camp's (40 - 23 > 0 left over
+                        # is all there is: led toward a camp, a fight for the chest can wake it)
+CHEST_APART = 80        # ...and from every other spot
+CHESTS_FEWEST = 5       # a zone with any has this many spots at the least
+
+
+def chest_cells(spot):
+    r = CHEST_ROOM
+    return [(spot["x"] + ox, spot["y"] + oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
+
+
+def chest_homes(rows, spot):
+    """The cells round a chest its guards may live on: open ground with open ground all round it,
+    within CHEST_ROOM of the chest and more than CHEST_CLEAR from it (by the longer of the two
+    ways), as the game takes them (the server's Mobs.homesOf)."""
+    h, w = len(rows), len(rows[0])
+    x0, y0 = spot["x"], spot["y"]
+
+    def open_round(x, y):
+        return all(0 <= x + ox < w and 0 <= y + oy < h and rows[y + oy][x + ox] in WALKABLE for oy in (-1, 0, 1) for ox in (-1, 0, 1))
+    return [(x, y) for (x, y) in chest_cells(spot) if max(abs(x - x0), abs(y - y0)) > CHEST_CLEAR and open_round(x, y)]
+
+
+def chest_guards(camps):
+    """How many guard a zone's chest: one more of its mob than a camp of it has (Chest.guards); none
+    in a zone without camps."""
+    return camps[0].get("count", 0) + 1 if camps else 0
+
+
+def chest_stands(rows, x, y):
+    """Could a chest stand on (x, y)? Open ground CHEST_CLEAR cells all round it."""
+    h, w = len(rows), len(rows[0])
+    r = CHEST_CLEAR
+    return r <= x < w - r and r <= y < h - r and \
+        all(rows[y + oy][x + ox] in WALKABLE for oy in range(-r, r + 1) for ox in range(-r, r + 1))
+
+
+def chest_problems(rows, spawns, gates, camps, chests):
+    """The spots a zone's chest may stand at (the module's docstring: chests)."""
+    out = []
+    h, w = len(rows), len(rows[0])
+    keep_off = [(x, y, "a spawn point") for (x, y) in spawns] + \
+               [(g["arrive"]["x"], g["arrive"]["y"], f"the {g['name']} gate's arrival") for g in gates]
+    guards = chest_guards(camps)
+    for i, spot in enumerate(chests):
+        x, y = spot["x"], spot["y"]
+        at = f"chest spot at ({x},{y})"
+        cells = chest_cells(spot)
+        if any(not (0 <= cx < w and 0 <= cy < h) for (cx, cy) in cells):
+            out.append(f"{at}: its disc runs off the zone's ground")
+            continue
+        share = sum(1 for (cx, cy) in cells if rows[cy][cx] in WALKABLE) / float(len(cells))
+        if share < CHEST_OPEN:
+            out.append(f"{at}: only {100 * share:.0f}% of its disc is open ground")
+        if not chest_stands(rows, x, y):
+            out.append(f"{at}: no open ground {CHEST_CLEAR} cells all round it")
+        homes = chest_homes(rows, spot)
+        if len(homes) < guards:
+            out.append(f"{at}: room for {len(homes)} of its {guards} guards")
+        for (ox, oy, what) in keep_off:
+            if math.hypot(x - ox, y - oy) < CAMP_CLEAR:
+                out.append(f"{at}: {math.hypot(x - ox, y - oy):.0f} cells from {what} at ({ox},{oy})")
+                break
+        for camp in camps:
+            if math.hypot(x - camp["x"], y - camp["y"]) < CHEST_FROM_CAMPS:
+                out.append(f"{at}: {math.hypot(x - camp['x'], y - camp['y']):.0f} cells from the camp at ({camp['x']},{camp['y']})")
+                break
+        for other in chests[:i]:
+            if math.hypot(x - other["x"], y - other["y"]) < CHEST_APART:
+                out.append(f"{at}: {math.hypot(x - other['x'], y - other['y']):.0f} cells from the spot at ({other['x']},{other['y']})")
+                break
+    if chests and len(chests) < CHESTS_FEWEST:
+        out.append(f"only {len(chests)} spots for its chest: {CHESTS_FEWEST} at the least")
     return out
 
 
@@ -768,9 +871,12 @@ def main():
         gates = load_gates(path)
         camps = load_camps(path)
         npcs, regions = load_npcs(path)
+        chests = load_chests(path)
         print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}"
-              f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}")
-        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs)
+              f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}"
+              f"{f', {len(chests)} chest spots' if chests else ''}")
+        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs) + \
+            chest_problems(rows, spawns, gates, camps, chests)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
             # beside it (each the file of that name in the same folder)

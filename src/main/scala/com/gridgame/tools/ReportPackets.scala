@@ -187,6 +187,13 @@ object ReportPackets {
   def questChange(c: Byte): String = named(c, QuestChange.SYNC.toInt -> "told again", QuestChange.ACCEPTED.toInt -> "taken",
     QuestChange.PROGRESS.toInt -> "a kill counted", QuestChange.TURNED_IN.toInt -> "handed in", QuestChange.ABANDONED.toInt -> "given up")
 
+  def goldAction(a: Byte): String = named(a, GoldAction.PURSE.toInt -> "PURSE", GoldAction.CHEST.toInt -> "CHEST",
+    GoldAction.OPENED.toInt -> "OPENED", GoldAction.OPEN.toInt -> "OPEN", GoldAction.REFUSED.toInt -> "REFUSED",
+    GoldAction.PILE.toInt -> "PILE", GoldAction.TAKEN.toInt -> "TAKEN")
+
+  def goldSource(s: Byte): String = named(s, GoldSource.SYNC.toInt -> "told again", GoldSource.GROUND.toInt -> "picked up off the ground",
+    GoldSource.QUEST.toInt -> "a quest paid it", GoldSource.CHEST.toInt -> "from the chest", GoldSource.DROPPED.toInt -> "dropped by dying")
+
   def chatScope(s: Byte): String = named(s, ChatScope.LOBBY.toInt -> "lobby", ChatScope.GAME.toInt -> "game", ChatScope.TEAM.toInt -> "team")
 
   def rankedAction(a: Byte): String = named(a, RankedQueueAction.QUEUE_JOIN.toInt -> "QUEUE_JOIN",
@@ -358,6 +365,22 @@ object ReportPackets {
         case _ => quest
       }
       (questAction(q.getAction), "", "", detail)
+
+    case g: GoldPacket =>
+      val at = s"(${g.getX},${g.getY})"
+      g.getAction match {
+        case GoldAction.PURSE =>
+          (goldAction(g.getAction), "", at, s"${g.getTotal} gold" + (if (g.getAmount > 0) s", ${g.getAmount} of it news" else "") +
+            s" (${goldSource(g.getWord)})")
+        case GoldAction.PILE => (goldAction(g.getAction), "", at, s"pile ${g.getPile}: ${g.getAmount} gold lies here, fallen ${g.getTotal}ms ago")
+        case GoldAction.TAKEN =>
+          val nobody = g.getPlayerId.getMostSignificantBits == 0L && g.getPlayerId.getLeastSignificantBits == 0L
+          (goldAction(g.getAction), "", at, s"pile ${g.getPile}: ${g.getAmount} gold " + (if (nobody) "gone, it lay too long" else s"taken by ${names(g.getPlayerId)}"))
+        case GoldAction.CHEST => (goldAction(g.getAction), "", at, s"chest ${g.getChest} stands here, ${g.getWord} of its guards alive")
+        case GoldAction.OPENED => (goldAction(g.getAction), "", at, s"chest ${g.getChest} opened: ${g.getAmount} gold in it")
+        case GoldAction.REFUSED => (goldAction(g.getAction), "", "", s"chest ${g.getChest}: ${ChestRefusal.nameOf(g.getWord)}")
+        case _ => (goldAction(g.getAction), "", "", s"chest ${g.getChest}")
+      }
 
     case r: ProblemReportPacket =>
       val id = Option(r.getReportId).map(_.toString).getOrElse("-")

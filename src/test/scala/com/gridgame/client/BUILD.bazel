@@ -35,6 +35,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_mobs_test", "GameClientMobsTest.scala"),
     # The MMO's quests as the client has them: its log the server's word, F and L, a card's keys and clicks
     ("game_client_quests_test", "GameClientQuestsTest.scala"),
+    # The MMO's gold as the client has it: its purse the server's word, the chest in sight, F opening it
+    ("game_client_gold_test", "GameClientGoldTest.scala"),
     ("game_client_position_test", "GameClientPositionTest.scala"),
     ("game_client_combat_test", "GameClientCombatTest.scala"),
     ("game_client_blast_test", "GameClientBlastTest.scala"),
