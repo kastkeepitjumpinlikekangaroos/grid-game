@@ -100,6 +100,9 @@ CATEGORIES = (
     ("generate_beasts", "BEAST_DRAW_FUNCTIONS"),
     ("generate_mythological", "MYTHOLOGICAL_DRAW_FUNCTIONS"),
     ("generate_specialists", "SPECIALIST_DRAW_FUNCTIONS"),
+    ("generate_mobs_north", "MOB_NORTH_DRAW_FUNCTIONS"),
+    ("generate_mobs_middle", "MOB_MIDDLE_DRAW_FUNCTIONS"),
+    ("generate_mobs_south", "MOB_SOUTH_DRAW_FUNCTIONS"),
 )
 
 

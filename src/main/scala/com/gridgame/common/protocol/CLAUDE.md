@@ -200,7 +200,9 @@ the victim in [32-47], who the victim played in [53] (their character's id plus 
 before 2026-11-22), for a client that doesn't know them, the kill made in a zone of the MMO's the
 killer has left; and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
 tick's datagram with their last steps, which its clients then drop as older; zeros, from a server
-before 2026-11-15, leave the body where the client had it), the clock (TIME_SYNC), the
+before 2026-11-15, leave the body where the client had it; **a victim whose character is a mob's**
+(`CharacterDef.isMob`, the MMO's: design/mmo.md, *Mobs*) is a death and no kill: the tally it carries
+is its killer's as it stood, and a client counts, lists and announces nothing of it), the clock (TIME_SYNC), the
 end (GAME_OVER, a SCORE_ENTRY each, SCORE_END), a RESPAWN (where they come back in [54-57]), the opening (MATCH_OPENING),
 in a world told by range SIGHT (the sight cell the server has the player in, its two coordinates in
 [54-57], by TCP as it changes) and OUT_OF_SIGHT (the packet's player has gone where this client is

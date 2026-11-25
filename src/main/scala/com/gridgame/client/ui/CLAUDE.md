@@ -82,17 +82,21 @@ A tick box is styled as a field is (`.check-box` in theme.css).
 
 `screens/Chrome` frames every screen after login the way a web site's pages share a header: the
 world behind it and a top bar with the game's name, a tab per place to go (Lobbies, Practice, Ranked,
-Leaderboard), the MMO's button, a flag to report a problem, the settings (sliders), the sound switch and the player's chip (their profile). A screen hands `Chrome.page`
+Leaderboard, MMO), a flag to report a problem, the settings (sliders), the sound switch and the player's chip (their profile). A screen hands `Chrome.page`
 its body and its tab, and a `leave` for what going elsewhere must undo — the lobby room leaves the
 lobby, the ranked queue leaves the queue, the scoreboard goes back to the browser.
 
-The **MMO** button (design/mmo.md) is no tab: it has no page. It is gold, as what a page is for is,
-with a globe, after the tabs (`.nav-mmo`); pressed, it runs the page's `leave`, holds still, and asks
-the app to go into the world (`Screens.enterMmo`, as the character last picked), whose window then
-replaces the page. Refused, the lobby browser comes up with why on it as an error
-(`Theme.worldFailureMessage`; the gallery's `05b_lobbies_world_refused`): the page the button was on
-gave its listeners up to the world's. Gone in again after the world's server was lost (design/mmo.md,
-*Going in, and leaving*), the window that is up stays (`MatchWindow.isOpen`): no second one opens.
+The **MMO** tab (design/mmo.md) is gold, with a globe, after the other tabs (`.nav-mmo`), and lit as
+they are on its page. `screens/MmoScreen` is that page, laid out as practice's is: a card of what the
+world is with **Enter the World** under it, and beside it the character panel every match's page has
+(`CharacterSelectionPanel`, the character last picked to start with). Enter the World holds still and
+asks the app to go into the world as the character picked (`Screens.enterMmo`), whose window then
+replaces the page; refused, the page says why under the button (`Theme.worldFailureMessage`) and lets it
+be pressed again (the gallery's `08b_mmo` and `08c_mmo_refused`). Leaving the world (the Esc menu's Leave
+the world) brings the page back up, to go in again or as someone else. Gone in again after the world's
+server was lost (design/mmo.md, *Going in, and leaving*), the window that is up stays
+(`MatchWindow.isOpen`): no second one opens. Until 2026-11-23 the button was no tab and had no page: it
+went straight in as whoever had last been picked anywhere.
 
 `screens/MapPickerDialog` is the maps for a lobby's host, from the map chip in the lobby room's
 heading or the map's picture beside it: a `Wide` carousel on a card over the room, as the settings'
@@ -260,8 +264,8 @@ the screens follow:
   off screen through the next match), and `showGameScene` swaps the hidden stage's scene
   for an empty one and drops the sprite cache and the maps' pictures (`MatchWindow.open`), so
   none of the menus stay resident in a match but the world behind (4MB) and the portraits the
-  scoreboard will show (*Coming back from a match*). MapArt lets the tile art (8MB with its
-  halvings) go once its thread has had nothing to draw for 15 seconds, and at once as a match
+  scoreboard will show (*Coming back from a match*). MapArt lets the tile art (18MB with its
+  halvings, at 94 tiles) go once its thread has had nothing to draw for 15 seconds, and at once as a match
   starts.
 
 What none of this fixes: a visible JavaFX window on macOS builds up a pool of about 15

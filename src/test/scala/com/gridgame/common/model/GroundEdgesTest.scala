@@ -49,8 +49,21 @@ class GroundEdgesTest {
     // low to high: what spills over what
     assertEquals((1 to layered.size).toList, layered.map(layerOf).toList)
     assertEquals("the flowers are grass", layerOf(Tile.Grass), layerOf(Tile.Flowers))
+    // a detail ground is its plain ground with a little something on it: the same layer, so nothing
+    // is drawn between the two
+    for ((detail, plain) <- detailOf) {
+      assertTrue(s"${plain.name} has a layer of its own", layered.contains(plain))
+      assertEquals(s"${detail.name} is ${plain.name}", layerOf(plain), layerOf(detail))
+      assertTrue(s"${detail.name} is walked on", detail.walkable)
+    }
+    assertEquals("each detail ground has one plain ground", detailOf.size, detailOf.map(_._1).distinct.size)
+    assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
+    // every walkable tile is a layer's own ground, a detail of one, or built in pieces
+    val built = Set[Tile](Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows)
+    for (t <- Tile.all if t.walkable)
+      assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     assertTrue("the shader packs a layer into four bits", Count <= 16)
-    for (t <- Seq(Tile.Planks, Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.Glass, Tile.Wall,
+    for (t <- Seq(Tile.Planks, Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
                   Tile.Cliff, Tile.Tree, Tile.Fence, Tile.Obsidian, Tile.Toxic, Tile.Crypt, Tile.Mesa, Tile.Basalt))
       assertEquals(t.name, 0, layerOf(t))
     assertEquals("one colour and one look a layer", Count, base.length)
@@ -79,7 +92,7 @@ class GroundEdgesTest {
     val cw = Constants.TILE_ATLAS_CELL_W; val ch = Constants.TILE_ATLAS_CELL_H
     // just inside the diamond's four corners, centred at (40, 92), 80 by 40: top, right, left, bottom
     val corners = Seq((40, 74), (cw - 4, 92), (3, 92), (40, 110))
-    for (t <- layered :+ Tile.Flowers; f <- 0 until 4) {
+    for (t <- layered ++ detailOf.map(_._1); f <- 0 until 4) {
       // The deck's plates are two cells across, its four frames a plate's quarters (Tile.variantAt):
       // only a quarter's outer corner is the deck's margin, its others the plate's middle, a shade off
       // it. What spills over a deck cell's edge is the margin's colour.

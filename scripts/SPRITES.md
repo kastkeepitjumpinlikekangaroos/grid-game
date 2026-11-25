@@ -87,6 +87,32 @@ and what is worth a look and may be meant (`look`): hovering over its shadow, st
 heights in different facings, two standing frames that differ, a stride that is the same frame
 twice, a rim close to a ground's colour.
 
+## The mobs
+
+The MMO's nine mobs (design/mmo.md, *Mobs*) are characters nobody plays, and each has a sheet as a
+character has, drawn with the same kit to the same rules: `sprites/mob_<name>.png`, from
+`scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world with
+the mobs of its three zones (the Yeti, the Wild Boar, the Reef Crab; the Shambler, the Giant Rat, the
+Scrap Drone; the Magma Brute, the Jackal, the Marble Colossus). `python3 scripts/generate_mobs.py`
+writes all nine; `sprite_roster.MOBS` lists them after the roster, so the gallery and the review
+take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`). `MobRosterTest` holds
+each sheet inside its tile and its frame.
+
+What is a mob's own:
+
+- **It reads as a creature of its zone, not as a player.** None has the roster's face (the tall
+  glossy eyes): a blank light in a socket, a beast's small eye, a lens. The two that walk upright
+  (the Shambler, the Colossus) have proportions no player has: a hump over a hung head, a small head
+  on a slab of a torso.
+- **It stands on its own zone's ground, and is drawn to hold on it**: the Yeti is slate blue because
+  its ground is snow, the Jackal black-backed because its ground is sand, the Magma Brute mostly
+  molten because its ground is dark rock, the Shambler mauve because the graveyard's grass is
+  grey-green. The review's game page has the maps' five grounds: judge each mob on the one nearest
+  its own.
+- **The ones that lumber fill the frame and the ones that run are low and long**: a Yeti is the
+  widest and tallest thing a tile allows, a rat about a character's waist high. The frame is the
+  frame, as for the roster: a mob is no bigger than a character can be.
+
 ## Style: MapleStory
 
 The roster is drawn in MapleStory's style, and each rule of it lives in one place in

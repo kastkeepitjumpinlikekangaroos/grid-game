@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit
  *  - Lives              deaths scored, and respawns
  *  - Arrivals           players arriving in a world that doesn't end (the MMO's), and where its lives start
  *  - Crossings          a zone of the MMO's world: its gates, a player leaving through one with what they carry
+ *  - Mobs               the mobs of a world whose map has camps (the MMO's zones): asleep, strolling, after someone
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -39,7 +40,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings {
+    with Arrivals with Crossings with Mobs {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -85,6 +86,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   }
 
   def isTeammate(id1: UUID, id2: UUID): Boolean = {
+    // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
+    if (hasMobs && Mob.is(id1) && Mob.is(id2)) return true
     if (gameMode == 0) return false
     val team1: java.lang.Byte = teamAssignments.get(id1)
     val team2: java.lang.Byte = teamAssignments.get(id2)
@@ -120,6 +123,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   val ticks = new TickWindow
   /** The projectile tick's name among the match's clocks (its thread: match-<id>-tickProjectiles). */
   private val ProjectileClock = "tickProjectiles"
+  /** The mobs' clock's name among them (its thread: match-<id>-mobs). */
+  private val MobsClock = "mobs"
   /**
    * The match clock, on the clock that only runs forward (GameClock.nanos: System.nanoTime, but
    * for a test's own): the clock the executor that ends the match counts on, so the end comes round
@@ -164,6 +169,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     endsAtNanos = startNanos + durationMs * 1000000L
     startedAtMs = GameClock.now()
     beginOpening()
+    // A world that doesn't end has its map's mobs in it from the first moment (Mobs): at home, asleep
+    if (persistent) spawnMobs()
     running = true
     journalStart()
   }
@@ -176,12 +183,12 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     val mode = if (gameMode == 1) "Teams" else "free-for-all"
     val length = if (persistent) "a world that doesn't end" else s"$durationMinutes min"
     journal.note(s"match $matchId began on $map$size: $mode, $length${if (isPractice) ", practice" else ""}, $describeOpening")
-    registry.forEachPlayer { p =>
+    registry.forEachPlayer { p => if (!Mob.is(p.getId)) {
       val pos = p.getPosition
       val team = if (p.getTeamId != 0) s", team ${p.getTeamId}" else ""
       val bot = if (TeamAssignment.isBot(p.getId)) ", a bot" else ""
       journal.note(p, s"plays ${MatchJournal.characterName(p.getCharacterId)}$team$bot, from (${pos.getX},${pos.getY})")
-    }
+    }}
   }
 
   /** Which match this is (GameEvent.MATCH_INFO), for a problem report from a player in it to name. */
@@ -194,7 +201,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    * own, and a test plays the same list on a clock of its own (MatchClockwork in the tests' SimKit),
    * so what is scheduled here is what both run. The projectile tick is first: `start` times it
    * (TickStats) from the moment it books it. A respawn and the match's end are booked as they
-   * fall due (Lives.scheduleRespawn, endMatch), and the bots are run by their own BotController.
+   * fall due (Lives.scheduleRespawn, endMatch), and the bots are run by their own BotController. A
+   * world with mobs runs them on a clock of this list (Mobs).
    */
   private[server] def clocked: Seq[Clocked] = Seq(
     Clocked(ProjectileClock, Constants.PROJECTILE_SPEED_MS.toLong, Constants.PROJECTILE_SPEED_MS.toLong, () => tickProjectiles()),
@@ -202,7 +210,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     Clocked("tickPlayers", Constants.PLAYER_TICK_MS.toLong, Constants.PLAYER_TICK_MS.toLong, () => tickPlayers()),
     // A batch as the match starts, and one every minute after
     Clocked("spawnItem", 0L, Constants.ITEM_SPAWN_INTERVAL_MS.toLong, () => spawnItemBatch(itemsPerBatch)),
-    Clocked("syncTimer", Constants.TIME_SYNC_INTERVAL_S * 1000L, Constants.TIME_SYNC_INTERVAL_S * 1000L, () => syncTimer()))
+    Clocked("syncTimer", Constants.TIME_SYNC_INTERVAL_S * 1000L, Constants.TIME_SYNC_INTERVAL_S * 1000L, () => syncTimer())) ++
+    // A world with mobs: their steps as they fall due, and their look round (Mobs)
+    (if (hasMobs) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
 
   /** How many items a batch spawns, by the size of the map: one to every 2000 cells, three at least
     * and twenty at most. */
@@ -285,6 +295,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     tileChangedAt.clear()
     teamAssignments.clear()
     datagrams.clear()
+    forgetMobs()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")

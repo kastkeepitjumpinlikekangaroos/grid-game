@@ -174,11 +174,9 @@ class Projectile(
     distanceTraveled += _speed * speedMultiplier
   }
 
-  def isOutOfBounds(world: WorldData): Boolean = {
-    val cellX = getCellX
-    val cellY = getCellY
-    cellX < 0 || cellX >= world.width || cellY < 0 || cellY >= world.height
-  }
+  /** Has it flown off the part of the map the game is played on: off the map, or past the edge
+    * of a zone's own ground onto its apron ([[WorldData.inPlay]])? */
+  def isOutOfBounds(world: WorldData): Boolean = !world.inPlay(getCellX, getCellY)
 
   /** Is it in terrain that stops a shot — anything nobody can walk on but water, which it flies
     * over ([[Tile.stopsProjectiles]])? Terrain only: the opening divider between the teams is not

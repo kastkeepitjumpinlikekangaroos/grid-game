@@ -2,6 +2,7 @@ package com.gridgame.client.devtools
 
 import com.gridgame.client.render.{FrameClock, IsometricTransform}
 import com.gridgame.common.Constants
+import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 import com.gridgame.common.world.WorldLoader
@@ -62,8 +63,12 @@ object GoldenFrames {
                          cursor: Boolean = false, zoom: Int = 0)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
 
+  /** `at` for a scene set at the first of its map's camps (a zone of the MMO's world: where its mobs
+    * live), a few cells to one side of its middle. */
+  val AtACamp: (Int, Int) = (-1, -1)
+
   /** What a scene is built on. */
-  final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int)) {
+  final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null) {
     private var seq = 1
     def nextSeq(): Int = { seq += 1; seq }
     val me: UUID = client.getLocalPlayerId
@@ -86,6 +91,18 @@ object GoldenFrames {
       val p = new Player(id, s"P$i", new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
       p.setCharacterId(CharacterDef.all(charIdx % CharacterDef.all.size).id.id)
       p.setTeamId(team)
+      p.setDirection(Direction.fromId(i % 4))
+      client.getPlayers.put(id, p)
+      p
+    }
+
+    /** A mob in sight, as the MMO's world has one (design/mmo.md, *Mobs*): a player with a mob's
+      * character and a mob's id, at `health` of its own. */
+    def mob(i: Int, kind: CharacterDef, at: (Int, Int), health: Double = 1.0): Player = {
+      val id = Mob.id(i)
+      val p = new Player(id, kind.displayName, new Position(at._1, at._2), Player.generateColorFromUUID(id), kind.maxHealth, kind.maxHealth)
+      p.setCharacterId(kind.id.id)
+      p.setHealth(Math.round(kind.maxHealth * health).toInt)
       p.setDirection(Direction.fromId(i % 4))
       client.getPlayers.put(id, p)
       p
@@ -593,7 +610,28 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  )
+  ) ++ mobScenes
+
+  /** The MMO's mobs, each at a camp of its own zone on its own ground (design/mmo.md, *Mobs*): the
+    * camp's mobs standing about it facing every way, one of them hurt, and beside us two players for
+    * scale, one struck by a mob's blow in the air. */
+  private def mobScenes: Seq[Scene] = WorldRegistry.MmoZones.map { zone =>
+    Scene(s"mobs_$zone", WorldRegistry.mmoZoneFile(zone), AtACamp, s => {
+      val kind = CharacterDef.mobNamed(s.camp.mob)
+      // Round the camp's middle, a few cells apart, every facing among them
+      val spots = s.open.filter { case (x, y) =>
+        Math.hypot(x - s.camp.x, y - s.camp.y) <= s.camp.radius && (x + 2 * y) % 5 == 0 }.take(Math.max(4, s.camp.count))
+      spots.zipWithIndex.foreach { case (at, i) => s.mob(i, kind, at, health = if (i == 1) 0.45 else 1.0) }
+      s.remote(0, CharacterId.Paladin.id, s.cell(3))
+      s.remote(1, CharacterId.Ranger.id, s.cell(9))
+      // A blow of the mob's in flight, from the first of them
+      val from = spots.head
+      val blow = new Projectile(900, Mob.id(0), from._1 + 0.6f, from._2 + 0.2f, 0.9f, 0.3f, 0xFFCC8844, 0, kind.primaryProjectileType)
+      blow.moveStep(0.33f)
+      blow.moveStep(0.33f)
+      s.client.getProjectiles.put(blow.id, blow)
+    })
+  }
 
   /** Eight in a match, each with their kills and deaths as the KILLs tell them (each carries its
     * killer's own count), one dead just now and one gone from it, and the scoreboard held up; our ping
@@ -646,7 +684,10 @@ object GoldenFrames {
     (scenes ++ cursorScenes).filter(sc => only.forall(_.contains(sc.name))).foreach { scene =>
       RenderQuality.setZoom(if (scene.zoom > 0) scene.zoom else runZoom)
       val loaded = WorldLoader.load("worlds/" + scene.map)
-      val home = if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
+      val camp = if (scene.at == AtACamp) loaded.camps.head else null
+      val home =
+        if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
+        else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
       val world = new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
         scene.background.getOrElse(loaded.background))
       val client = new GameClient("localhost", 0, world, "Golden")
@@ -659,7 +700,7 @@ object GoldenFrames {
         new Position(home._1, home._2), 0xFF00AA00, "Golden", CharacterDef.get(scene.character.id).maxHealth,
         scene.character.id, client.localTeamId))
       client.nanoClock = () => T * 1000000L
-      val stage = new Stage(client, world, home)
+      val stage = new Stage(client, world, home, camp)
       // The marked-moment notice is the app's diagnostics', not the client's: down, unless the scene
       // puts it up
       com.gridgame.client.diagnostics.Diagnostics.markNoticeUntilMs = 0L

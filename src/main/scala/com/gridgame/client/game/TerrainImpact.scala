@@ -58,10 +58,11 @@ object TerrainImpact {
   @inline def cellToward(v: Float, heading: Float): Int = Projectile.cellEntered(v, heading)
 
   /** Does the cell stop a projectile? Terrain it can't cross (not water: Tile.stopsProjectiles),
-    * the map's edge, and for one that flies over walls a fence — what the server's collision
-    * stops it on. The aim lane stops where this says too (AimArrowPainter). */
+    * the map's edge (the edge of what the game is played on: a zone's own ground, not the apron
+    * past it, WorldData.inPlay), and for one that flies over walls a fence — what the server's
+    * collision stops it on. The aim lane stops where this says too (AimArrowPainter). */
   private[client] def blocks(world: WorldData, cx: Int, cy: Int, passesWalls: Boolean): Boolean =
-    cx < 0 || cy < 0 || cx >= world.width || cy >= world.height || {
+    !world.inPlay(cx, cy) || {
       val t = world.getTile(cx, cy)
       t.stopsProjectiles && (!passesWalls || t == Tile.Fence)
     }
@@ -72,8 +73,7 @@ object TerrainImpact {
     // wall's very face is the wall's and not the one it came from
     val cx = cellToward(x, dx); val cy = cellToward(y, dy)
     if (!blocks(world, cx, cy, passesWalls)) return Impact(x, y, hitTerrain = false, 0)
-    val inside = cx >= 0 && cy >= 0 && cx < world.width && cy < world.height
-    val tileColor = if (inside) world.getTile(cx, cy).color else 0
+    val tileColor = if (world.inPlay(cx, cy)) world.getTile(cx, cy).color else 0
     val len = Math.sqrt(dx * dx + dy * dy).toFloat
     if (len < 1e-4f) return Impact(x, y, hitTerrain = true, tileColor)
     val ux = dx / len; val uy = dy / len

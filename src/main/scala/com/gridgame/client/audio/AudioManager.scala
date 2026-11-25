@@ -225,7 +225,7 @@ object AudioManager {
     val i = characterId & 0xFF
     // Only once the mixer is running (the app starts it with `preload`): a client that has played
     // nothing yet — a test's, a dev tool's — opens no audio line and decodes nothing for this
-    if (wanted.get(i) != 0 || !running || !CharacterDefs.isValid(characterId)) return
+    if (wanted.get(i) != 0 || !running || !CharacterDefs.isKnown(characterId)) return
     if (!wanted.compareAndSet(i, 0, 1)) return
     loader.execute(() => if (wanted.get(i) == 1) AbilitySounds.soundsOf(characterId).foreach(loadSound))
   }

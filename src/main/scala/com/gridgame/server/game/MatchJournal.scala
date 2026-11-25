@@ -174,7 +174,7 @@ object MatchJournal {
 
   /** A character, as a line names it. */
   def characterName(id: Byte): String =
-    if (CharacterDef.isValid(id)) CharacterDef.get(id).displayName else s"character $id"
+    if (CharacterDef.isKnown(id)) CharacterDef.get(id).displayName else s"character $id"
 
   /** A projectile type, as a line names it. */
   def projectileName(t: Byte): String =

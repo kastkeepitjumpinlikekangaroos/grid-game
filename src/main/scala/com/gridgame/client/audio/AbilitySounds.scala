@@ -185,6 +185,16 @@ object AbilitySounds {
 
   // ── claws, jaws and fists ──
   set("atk_claw_swipe", ProjectileType.CLAW_SWIPE)
+  // The MMO's mobs' blows (design/mmo.md, *Mobs*): each the nearest the roster has, until they have
+  // sounds of their own
+  set("atk_jaw_chomp", ProjectileType.RAT_BITE, ProjectileType.JACKAL_BITE)
+  set("atk_horn_gore", ProjectileType.BOAR_GORE)
+  set("atk_claw_swipe", ProjectileType.CRAB_PINCH)
+  set("atk_ghoul_rake", ProjectileType.SHAMBLER_MAUL)
+  set("atk_ice_chunk", ProjectileType.YETI_SLAM)
+  set("atk_magma_ball", ProjectileType.MAGMA_SMASH)
+  set("atk_boulder_rumble", ProjectileType.COLOSSUS_FIST)
+  set("atk_beam_laser", ProjectileType.DRONE_ZAP)
   set("atk_bear_maul", ProjectileType.MAUL)
   set("atk_talon_swipe", ProjectileType.TALON)
   set("atk_pin_down", ProjectileType.PIN_DOWN)
@@ -544,8 +554,10 @@ object AbilitySounds {
     val out = scala.collection.mutable.LinkedHashSet[String]()
     val row = rows.get(characterId)
     if (row != null) row.foreach(out += _)
-    if (CharacterDef.isValid(characterId)) {
+    if (CharacterDef.isKnown(characterId)) {
       val c = CharacterDef.get(characterId)
+      // A mob has no row: its blow sounds as its type does
+      if (row == null) out += forAttack(c.primaryProjectileType, characterId)
       Seq(c.primaryProjectileType, c.qAbility.projectileType, c.eAbility.projectileType).foreach { t =>
         if (t >= 0 && ProjectileDef.get(t).explosionConfig.exists(e => e.centerDamage > 0 || e.edgeDamage > 0))
           out += forBlast(t, characterId)

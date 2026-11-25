@@ -7,8 +7,10 @@ package com.gridgame.common.model
  *
  * Every ground that meets its neighbours this way has a layer, low to high: open space (the space
  * maps' void), the space maps' deck, deep water, water, lava, ice, dirt, path, sand, the desert's
- * dunes, snow, the volcano's scorched rock, the ash lying on it, grass (and the flowers, which are
- * grass), the graveyard's grass. Where layers meet, the higher spills over the lower. The edge runs where
+ * dunes, snow, the volcano's scorched rock, the ash lying on it, grass, the graveyard's grass. A
+ * ground that is one of those with a little something on it (the flowers, which are grass; snow in
+ * drifts; cracked ice: [[detailOf]]) has that ground's layer, so the two lie side by side with
+ * nothing drawn between them. Where layers meet, the higher spills over the lower. The edge runs where
  * a bilinear blend of the cells' "this layer or higher", one value at each cell's centre, is one
  * half: a straight run of cells keeps its edge on the cells' own edge, a corner is rounded, and a
  * staircase of cells, which is how a map draws a curve or a slope, becomes a curve. The higher ground
@@ -24,8 +26,17 @@ package com.gridgame.common.model
 object GroundEdges {
   /** Layers run 1 to Count - 1; 0 takes no part. The shader packs a layer into four bits, and with
     * sixteen they are all taken: another ground that grows has to share one (as the flowers share the
-    * grass's) or the packing has to change. */
+    * grass's: [[detailOf]]) or the packing has to change. */
   val Count = 16
+
+  /** The detail grounds, each with the plain ground whose layer it shares: that ground with a little
+    * something on it, painted its colour to its edge (`GroundEdgesTest` checks the atlas), so what
+    * spills over a neighbour from either is the same colour and no edge is drawn between the two. */
+  val detailOf: Seq[(Tile, Tile)] = Seq(
+    Tile.Flowers -> Tile.Grass, Tile.TallGrass -> Tile.Grass, Tile.LeafLitter -> Tile.Grass, Tile.Moss -> Tile.Grass,
+    Tile.SnowDrift -> Tile.Snow, Tile.CrackedIce -> Tile.Ice, Tile.Shells -> Tile.Sand, Tile.Ripples -> Tile.Dune,
+    Tile.Scoria -> Tile.Cinder, Tile.Rubble -> Tile.DeadGrass,
+    Tile.CrackedEarth -> Tile.Dirt, Tile.Marsh -> Tile.Dirt, Tile.Gravel -> Tile.Dirt)
 
   private val layerById: Array[Int] = {
     val a = new Array[Int](Tile.all.map(_.id).max + 1)
@@ -43,8 +54,8 @@ object GroundEdges {
     a(Tile.Cinder.id) = 12
     a(Tile.Ash.id) = 13
     a(Tile.Grass.id) = 14
-    a(Tile.Flowers.id) = 14
     a(Tile.DeadGrass.id) = 15
+    for ((detail, plain) <- detailOf) a(detail.id) = a(plain.id)
     a
   }
 

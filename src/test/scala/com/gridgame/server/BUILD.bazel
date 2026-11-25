@@ -35,6 +35,8 @@ scala_library(
     ("teleport_validation_test", "TeleportValidationTest.scala", []),
     # A world told by range (the MMO's): who hears what, what comes into sight and goes out of it, everyone knowing exactly what is in theirs
     ("nearby_test", "NearbyTest.scala", []),
+    # The MMO's mobs: a camp asleep, its mobs strolling, after someone, at the end of their leash, killed and back
+    ("mobs_test", "MobsTest.scala", []),
     # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
     ("nearby_threads_test", "NearbyThreadsTest.scala", []),
     # What the server counts of what it sends by UDP, read back from the real OpenTelemetry SDK: every packet, datagram and byte, counted a slab at a time

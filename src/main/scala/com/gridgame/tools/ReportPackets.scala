@@ -111,7 +111,7 @@ object ReportPackets {
   // ── Names for ids ─────────────────────────────────────────────────────
 
   def character(id: Byte): String =
-    if (CharacterDef.isValid(id)) s"${CharacterDef.get(id).displayName}(${id & 0xFF})" else s"character ${id & 0xFF}"
+    if (CharacterDef.isKnown(id)) s"${CharacterDef.get(id).displayName}(${id & 0xFF})" else s"character ${id & 0xFF}"
 
   def projectile(id: Byte): String = s"${ProjectileDef.get(id).name}(${id & 0xFF})"
 

@@ -229,7 +229,7 @@ class ZoneServerTest {
     // Hers, again: used up, refused, and she plays on
     val again = logInWith(zs, ticket.get)
     assertFalse("her ticket a second time", again.getSuccess)
-    assertEquals(1, gi.registry.getAll.size)
+    assertEquals(1, gi.playerCount)
     Thread.sleep(300)
     assertTrue("she plays on", inTheWorld(alice) && gi.registry.contains(aliceId))
     assertSame(gi, zs.instanceOf(aliceId))
@@ -295,7 +295,7 @@ class ZoneServerTest {
     assertSame("the same world: its server is still there, and bob in it", gi, zoneOf(zs))
     assertTrue(inTheWorld(bob) && gi.registry.contains(bobId))
     assertEquals(0, closedLobbies.get())
-    assertEquals(2, gi.registry.getAll.size)
+    assertEquals(2, gi.playerCount)
     assertTrue("in the world's lobby", E2EServer.lobbyOf(server, aliceId).isMmo)
   }
 
@@ -568,7 +568,7 @@ class ZoneServerTest {
     val two = zoneOn(second, "citadel")
     assertTrue("bob in copy two", two.registry.contains(bobId))
     val one = zoneOn(first, "citadel")
-    assertTrue("alice in copy one, alone", one.registry.contains(aliceId) && one.registry.getAll.size == 1)
+    assertTrue("alice in copy one, alone", one.registry.contains(aliceId) && one.playerCount == 1)
     assertTrue(s"bob at the hub: ${bob.getLocalPosition}", atTheHub(bob))
     assertSame("one world's lobby for both", E2EServer.lobbyOf(server, aliceId), E2EServer.lobbyOf(server, bobId))
     assertEquals(0, closedLobbies.get())
@@ -594,7 +594,7 @@ class ZoneServerTest {
     val two = zoneOn(second, "citadel")
     assertNotSame(one, two)
     assertTrue("the next two in copy two", two.registry.contains(carolId) && two.registry.contains(danId))
-    assertEquals(2, one.registry.getAll.size)
+    assertEquals(2, one.playerCount)
     assertEquals(Some(two.matchId), E2EServer.zoneOf(server, carolId))
     assertSame("one world's lobby for all", E2EServer.lobbyOf(server, aliceId), E2EServer.lobbyOf(server, carolId))
 

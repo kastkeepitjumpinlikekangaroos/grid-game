@@ -592,6 +592,16 @@ object GLProjectileRenderers {
     ProjectileType.CHAIN_BOLT_HEAVY -> chainProj(CHN_SHACKLE, 0.62f, 0.64f, 0.72f, 5.5f),
     // The Gladiator's rope, a type of its own for the hold on its catch: the lasso it always was
     ProjectileType.LASSO           -> chainProj(CHN_LASSO, 0.72f, 0.54f, 0.30f),
+    // The MMO's mobs' blows (design/mmo.md, *Mobs*): the type each was made from, in its mob's colours
+    ProjectileType.RAT_BITE        -> clawRake(2, false, 0f, 7.5f, 0.86f, 0.80f, 0.74f, 1f, 0.96f, 0.9f, 0.16f, 0.1f, 0.08f, RAKE_DUST),
+    ProjectileType.BOAR_GORE       -> asRenderer(drawHorn),
+    ProjectileType.YETI_SLAM       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 19f, ice = true)),
+    ProjectileType.CRAB_PINCH      -> clawRake(2, true, 0f, 13f, 0.98f, 0.46f, 0.22f, 1f, 0.86f, 0.66f, 0.2f, 0.05f, 0.02f, RAKE_SPRAY),
+    ProjectileType.SHAMBLER_MAUL   -> clawRake(3, false, 0.06f, 12f, 0.6f, 0.82f, 0.72f, 0.9f, 1f, 0.92f, 0.08f, 0.14f, 0.12f, RAKE_ICHOR),
+    ProjectileType.DRONE_ZAP       -> laserBolt(BOLT_LASER, 0.35f, 0.9f, 1f, 30f, 7f),
+    ProjectileType.MAGMA_SMASH     -> energyBolt(1f, 0.5f, 0.08f, 16f, ORB_FIRE),
+    ProjectileType.JACKAL_BITE     -> clawRake(2, false, 0f, 8f, 0.95f, 0.72f, 0.4f, 1f, 0.94f, 0.8f, 0.2f, 0.1f, 0.03f, RAKE_DUST),
+    ProjectileType.COLOSSUS_FIST   -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 20f)),
 
     // ── What the volleys became (design/characters.md, *No volleys of more than three*) ──
     // The slams are a ring for the moment they are on the ground; what is seen of them is their
@@ -710,6 +720,15 @@ object GLProjectileRenderers {
   glow(ProjectileType.GHOUL_CLAW, 0x8CE04C)
   glow(ProjectileType.SHARK_CLAW, 0x61AEFA)
   glow(ProjectileType.MANTIS_SCYTHE, 0x80E052)
+  // The mobs' blows
+  glow(ProjectileType.RAT_BITE, 0xE6CDB8)
+  glow(ProjectileType.CRAB_PINCH, 0xFA7538)
+  glow(ProjectileType.SHAMBLER_MAUL, 0x99D1B8)
+  glow(ProjectileType.JACKAL_BITE, 0xF2B866)
+  glow(ProjectileType.YETI_SLAM, 0x9EBDEB)
+  glow(ProjectileType.MAGMA_SMASH, 0xFF8529)
+  glow(ProjectileType.COLOSSUS_FIST, 0xEBE6D6)
+  glow(ProjectileType.DRONE_ZAP, 0x59E6FF)
   // The two primaries made from the Dullahan's cursed blade, each in its own thrower's colour
   glow(ProjectileType.DRAIN_BLADE, 0x4FE6F2)      // the Revenant's soul-fire
   glow(ProjectileType.CHILL_BLADE, 0xA88FFF)      // the Death Knight's violet

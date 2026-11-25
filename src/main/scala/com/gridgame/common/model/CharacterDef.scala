@@ -22,8 +22,14 @@ case class CharacterDef(
     maxHealth: Int,
     // Multiplier on the base walking rate of 20 cells a second (Movement): the role's pace,
     // CombatRole.speed, which for ranged characters is the base rate itself
-    moveSpeed: Float = 1.0f
-)
+    moveSpeed: Float = 1.0f,
+    // What makes it a mob of the MMO's world, if it is one (MobTraits; roster/Mobs.scala): null for
+    // every character a player picks. A mob's health and pace are its own, outside its role's band
+    mob: MobTraits = null
+) {
+  /** Is this a mob of the MMO's world, which nobody plays? */
+  def isMob: Boolean = mob != null
+}
 
 object CharacterDef {
   // Every projectile definition is registered here, so once this object is initialized every lookup
@@ -32,10 +38,22 @@ object CharacterDef {
   ProjectileDef.register(Roster.projectiles: _*)
   ProjectileDef.register(Roster.variants(ProjectileDef.get): _*)
 
-  /** Every character, in id order. */
+  /** Every character a player can pick, in id order. */
   val all: Seq[CharacterDef] = Roster.characters
 
-  private val byId: Map[Byte, CharacterDef] = all.map(d => d.id.id -> d).toMap
+  /** The MMO's mobs, in id order (design/mmo.md, *Mobs*): characters nobody picks. `get` serves them
+    * by id as it does the roster's, since a mob is drawn, struck and killed as a character is; `all`
+    * and `isValid`, which say what a player may be, leave them out. */
+  val mobs: Seq[CharacterDef] = Roster.mobs
+
+  private val byId: Map[Byte, CharacterDef] = (all ++ mobs).map(d => d.id.id -> d).toMap
+
+  // Which ids are mobs', by the id as an unsigned byte
+  private val mobIds: Array[Boolean] = {
+    val a = new Array[Boolean](256)
+    mobs.foreach(d => a(d.id.id & 0xFF) = true)
+    a
+  }
 
   // What `get` answers for an id that isn't a character's
   private val fallback: CharacterDef = byId(CharacterId.DEFAULT.id)
@@ -47,6 +65,18 @@ object CharacterDef {
 
   def get(id: Byte): CharacterDef = byId.getOrElse(id, fallback)
 
-  /** Is this the id of a real character? (`get` falls back to the Spaceman for anything else.) */
-  def isValid(id: Byte): Boolean = byId.contains(id)
+  /** Is this the id of a character a player can pick? Never a mob's: this is what the server holds
+    * a client's pick to. (`get` falls back to the Spaceman for an id that is nobody's.) */
+  def isValid(id: Byte): Boolean = byId.contains(id) && !mobIds(id & 0xFF)
+
+  /** Is this the id of a mob? Allocates nothing. */
+  def isMob(id: Byte): Boolean = mobIds(id & 0xFF)
+
+  /** Is this the id of anyone a match can have in it, a character or a mob: someone with a name, a
+    * sheet and attacks of their own? */
+  def isKnown(id: Byte): Boolean = byId.contains(id)
+
+  /** The mob a map names (a [[Camp]]'s `mob`: its CharacterId's name, whatever its case), or null. */
+  def mobNamed(name: String): CharacterDef =
+    if (name == null) null else mobs.find(_.id.name.equalsIgnoreCase(name)).orNull
 }

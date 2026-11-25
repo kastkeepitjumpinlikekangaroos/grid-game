@@ -21,6 +21,10 @@ trait Lives { this: GameInstance =>
   private[game] def recordKill(killerId: UUID, victimId: UUID, projectileType: Byte,
                          cause: io.opentelemetry.api.common.Attributes): Unit = {
     val victim = registry.get(victimId)
+    if (Mob.is(victimId)) {
+      mobKilled(killerId, victim)
+      return
+    }
     if (victim != null) {
       val killer = if (killerId != null) registry.get(killerId) else null
       val how = Option(cause.get(Attrs.Cause)).getOrElse("unknown") match {
@@ -67,6 +71,31 @@ trait Lives { this: GameInstance =>
     scheduleRespawn(victimId)
   }
 
+  /**
+   * A mob has been killed (design/mmo.md, *Mobs*): nothing is scored for it, no kill for whoever did
+   * it and no death anyone counts, and no respawn is booked, since its camp brings it back in its own
+   * time (Mobs). Everyone who saw is told it died, and where, by the KILL a player's death is told by,
+   * carrying its killer's tally as it stood: a client knows a mob by its character and makes nothing
+   * of the kill but the death.
+   */
+  private def mobKilled(killerId: UUID, victim: Player): Unit = {
+    if (killerId == null || victim == null) return
+    val fell = victim.getPosition
+    broadcastToInstance(new GameEventPacket(
+      outbox.nextSeq(),
+      killerId,
+      GameEvent.KILL,
+      gameId,
+      getRemainingSeconds,
+      killTracker.getKills(killerId).toShort,
+      killTracker.getDeaths(killerId).toShort,
+      victim.getId,
+      (victim.getCharacterId + 1).toByte,
+      fell.getX.toShort,
+      fell.getY.toShort
+    ))
+  }
+
   /** How long the dead wait for their next life: RESPAWN_DELAY_MS, and a second in practice. */
   private[server] def respawnDelayMs: Long = if (isPractice) 1000L else Constants.RESPAWN_DELAY_MS.toLong
 
@@ -77,7 +106,8 @@ trait Lives { this: GameInstance =>
     }, respawnDelayMs, TimeUnit.MILLISECONDS)
   }
 
-  /** Bring a dead player back at a spawn point, with nothing carried over from their last life. */
+  /** Bring a dead player back at a spawn point, with nothing carried over from their last life (a
+    * mob at its home: Mobs calls this when its time has come). */
   private[server] def respawn(playerId: UUID): Unit = {
     if (!running) return
     val player = registry.get(playerId)
@@ -117,8 +147,13 @@ trait Lives { this: GameInstance =>
         set.toSet
       }
       handler.resetAttacks(playerId)
-      // In a world that doesn't end, near where they fell: the region they fell in, or the nearest
-      val sp = if (persistent) worldSpawn(player.getPosition, playerId) else spawnFor(player.getTeamId, occupied)
+      // A mob comes back where it lives. In a world that doesn't end, a player near where they
+      // fell: the region they fell in, or the nearest
+      val home = mobHome(playerId)
+      val sp =
+        if (home != null) home
+        else if (persistent) worldSpawn(player.getPosition, playerId)
+        else spawnFor(player.getTeamId, occupied)
       // Placed inside the lock, so a respawn at the same moment sees this spawn as taken. It is
       // a server move: anything the client sent from its last life is stale.
       placeByServer(player, sp)

@@ -1,7 +1,7 @@
 package com.gridgame.client.render
 
 import com.gridgame.client.game.GameClient
-import com.gridgame.common.model.{MatchResults, Player}
+import com.gridgame.common.model.{CharacterDef, MatchResults, Player}
 
 import java.util.UUID
 
@@ -60,12 +60,15 @@ final class LiveStandings(val capacity: Int = 64) {
     val it = client.getPlayers.values().iterator()
     while (it.hasNext) {
       val p = it.next()
-      add(p.getId, p, p.getCharacterId, p.getTeamId, client.killsOf(p.getId), client.deathsOf(p.getId), local = false, left = false)
+      // A mob of the MMO's world is in sight as a player is, and is nobody on the board
+      if (!CharacterDef.isMob(p.getCharacterId))
+        add(p.getId, p, p.getCharacterId, p.getTeamId, client.killsOf(p.getId), client.deathsOf(p.getId), local = false, left = false)
     }
     val gone = client.getDepartedPlayers.values().iterator()
     while (gone.hasNext) {
       val p = gone.next()
-      add(p.getId, p, p.getCharacterId, p.getTeamId, client.killsOf(p.getId), client.deathsOf(p.getId), local = false, left = true)
+      if (!CharacterDef.isMob(p.getCharacterId))
+        add(p.getId, p, p.getCharacterId, p.getTeamId, client.killsOf(p.getId), client.deathsOf(p.getId), local = false, left = true)
     }
   }
 

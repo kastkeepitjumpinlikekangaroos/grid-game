@@ -41,7 +41,7 @@ private[client] object MapArt {
   private final class Atlas(val px: Array[Array[Int]], val w: Array[Int], val tiles: Int, val frames: Int,
                             val groundColour: Array[Int])
 
-  // Read when a picture is drawn and kept until release: 8MB, the atlas and its halvings
+  // Read when a picture is drawn and kept until release: 18MB at 94 tiles, the atlas and its halvings
   private var loaded: Atlas = _
   private def atlas: Atlas = synchronized {
     if (loaded == null) loaded = load()

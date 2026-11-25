@@ -71,6 +71,13 @@ object E2EServer {
   }
   def isRunning(gi: GameInstance): Boolean = gi.running
 
+  /** The mobs of the camp of a world's nearest (x, y), each as the match has it (design/mmo.md, *Mobs*). */
+  def mobsNear(gi: GameInstance, x: Int, y: Int): Seq[com.gridgame.common.model.Player] =
+    gi.mobCamps.minBy(c => Math.hypot(c.camp.x - x, c.camp.y - y)).mobs.map(_.player).toSeq
+
+  /** How many of a world's camps are awake: someone near enough to be told of their mobs. */
+  def campsAwake(gi: GameInstance): Int = gi.campsAwake
+
   /** Put a player down somewhere else, as a star or a respawn does: a server move, told. */
   def putDown(gi: GameInstance, id: UUID, at: com.gridgame.common.model.Position): Unit = {
     val p = gi.registry.get(id)

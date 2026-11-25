@@ -950,6 +950,22 @@ stop it now as they stop a walk.
 
 `PhaseShiftTest`, `PacketValidatorTest`, `GameClientPositionTest` and `MatchFuzzTest` pin it.
 
+## Mobs are characters nobody picks
+
+The MMO's mobs (design/mmo.md, *Mobs*) are characters too: nine more `CharacterDef`s, ids 112 to 120,
+in `common/model/roster/Mobs.scala`, each with a sheet, health, a pace and a primary attack, so a
+match draws, strikes, slows and kills one as it does anyone. They are not in the roster:
+`CharacterDef.all` is the 112 a player picks from and `isValid` what the server takes as a pick, and
+neither has a mob in it (`CharacterDef.mobs`, `isMob`; `get` and `isKnown` serve both). Nothing in this
+file's rules is about them: a mob's health and pace are its own, outside its role's band (a Yeti's 200
+at 0.40, a Jackal's 60 at 0.88), it has no abilities, and what it does is the server's (`game/Mobs`),
+not a bot's or a player's. Only the cap on a hit holds for both: no blow over 55. `MobRosterTest` holds
+them to their own rules; `RosterBalanceTest`, `KitTest` and the rest walk `all`, and so never see one.
+A new mob is an id, a blow in `Mobs.variants` (with its look, glow and sound in
+`GLProjectileRenderers` and `AbilitySounds`), a line in `Mobs.characters`, a sheet
+(`scripts/generate_mobs_<row>.py`, scripts/SPRITES.md, *The mobs*), its name in each language's
+catalog, and a zone whose camps name it (`scripts/generate_realm.py`, `REGIONS`' `mob`).
+
 ## Adding a new character
 
 1. Add a `CharacterId` entry in `CharacterId.scala` (next available ID byte).

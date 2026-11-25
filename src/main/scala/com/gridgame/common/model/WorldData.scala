@@ -1,5 +1,12 @@
 package com.gridgame.common.model
 
+/**
+ * The part of a map that is the game's: where anyone stands, walks or shoots. A map is all its own
+ * but a zone of the MMO's world, whose map goes on past each border it shares with another zone, a
+ * strip of that zone's ground drawn there to be seen ([[WorldData.play]]; design/mmo.md, *The world*).
+ */
+final case class Playable(x: Int, y: Int, width: Int, height: Int)
+
 class WorldData(
   val name: String,
   val width: Int,
@@ -10,10 +17,34 @@ class WorldData(
   /** The world's named parts, if it is made of several (the MMO's: [[Region]]); a lobby's map has none. */
   val regions: Seq[Region] = Nil,
   /** Its ways into the zones beside it, if it is a zone of the MMO's world ([[Gate]]); any other map has none. */
-  val gates: Seq[Gate] = Nil
+  val gates: Seq[Gate] = Nil,
+  /** The part of it the game is played on, if that isn't all of it (null: all of it). A zone of the
+    * MMO's world shows a strip of each zone beside it past the border between them, its apron
+    * (scripts/generate_realm.py, `APRON`), so the land goes on past a border and a gate is a way
+    * through, not the edge of the world. The apron is terrain like any other to whatever draws the
+    * map, and nothing at all to the game: no cell of it can be stood on or walked to, and a shot
+    * ends where the zone's own ground does, as at the edge of any map ([[inPlay]]). */
+  val play: Playable = null,
+  /** Where its mobs live, if it has any ([[Camp]]: a zone of the MMO's world); any other map has none. */
+  val camps: Seq[Camp] = Nil
 ) {
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray
+
+  private val playX0: Int = if (play == null) 0 else Math.max(0, play.x)
+  private val playY0: Int = if (play == null) 0 else Math.max(0, play.y)
+  private val playX1: Int = if (play == null) width else Math.min(width, play.x + play.width)
+  private val playY1: Int = if (play == null) height else Math.min(height, play.y + play.height)
+
+  /** The part of the map the game is played on: all of it, but in a zone with an apron ([[play]]). */
+  def playX: Int = playX0
+  def playY: Int = playY0
+  def playWidth: Int = playX1 - playX0
+  def playHeight: Int = playY1 - playY0
+
+  /** Is (x, y) on the part of the map the game is played on? Off the map, and on a zone's apron, it
+    * is not: nobody stands there and nothing flies there. Allocates nothing. */
+  def inPlay(x: Int, y: Int): Boolean = x >= playX0 && x < playX1 && y >= playY0 && y < playY1
 
   /** The gate whose pad (x, y) is on, or null. Allocates nothing. */
   def gateAt(x: Int, y: Int): Gate = {
@@ -29,11 +60,11 @@ class WorldData(
   /** The gate of this name, or null. */
   def gate(name: String): Gate = gates.find(_.name == name).orNull
 
-  // The edge of the map each gate's pad lies against, which is the border it is a door through:
-  // 0 west, 1 east, 2 north, 3 south (-1 a pad against none: no map made by generate_realm.py)
+  // The edge of the zone's own ground each gate's pad lies against, which is the border it is a door
+  // through: 0 west, 1 east, 2 north, 3 south (-1 a pad against none: no map made by generate_realm.py)
   private val gateSide: Array[Int] = gateArray.map { g =>
-    if (g.padX == 0) 0 else if (g.padX + g.padWidth == width) 1 else if (g.padY == 0) 2
-    else if (g.padY + g.padHeight == height) 3 else -1
+    if (g.padX == playX0) 0 else if (g.padX + g.padWidth == playX1) 1 else if (g.padY == playY0) 2
+    else if (g.padY + g.padHeight == playY1) 3 else -1
   }
 
   /** How many gates the map has: [[skyOf]] and [[skyShare]] take 0 until this. */
@@ -49,10 +80,10 @@ class WorldData(
     * *Grading*). Allocates nothing: the renderer asks every frame. */
   def skyShare(i: Int, x: Double, y: Double): Float = {
     val d = gateSide(i) match {
-      case 0 => x
-      case 1 => width - 1 - x
-      case 2 => y
-      case 3 => height - 1 - y
+      case 0 => x - playX0
+      case 1 => playX1 - 1 - x
+      case 2 => y - playY0
+      case 3 => playY1 - 1 - y
       case _ => return 0f
     }
     if (d >= Gate.BlendCells) 0f else if (d <= 0) 0.5f else (0.5 * (1.0 - d / Gate.BlendCells)).toFloat
@@ -110,14 +141,15 @@ class WorldData(
     }
   }
 
-  /** The terrain alone, with no divider standing over it. */
-  def isTileWalkable(x: Int, y: Int): Boolean = getTile(x, y).walkable
+  /** The terrain alone, with no divider standing over it: ground of the map's that the game is
+    * played on ([[inPlay]]: none of a zone's apron is, whatever its tiles). */
+  def isTileWalkable(x: Int, y: Int): Boolean = inPlay(x, y) && getTile(x, y).walkable
 
   /** Does the terrain at (x, y) stop a projectile ([[Tile.stopsProjectiles]]: all of it nobody
-    * can walk on but water)? Off the map it does. The divider is not terrain: it stops shots on
-    * its own line, and stops the ones that fly over walls as surely as the rest ([[TeamDivider]],
-    * ProjectileManager). */
-  def stopsProjectile(x: Int, y: Int): Boolean = getTile(x, y).stopsProjectiles
+    * can walk on but water)? Off the map it does, and on a zone's apron. The divider is not terrain:
+    * it stops shots on its own line, and stops the ones that fly over walls as surely as the rest
+    * ([[TeamDivider]], ProjectileManager). */
+  def stopsProjectile(x: Int, y: Int): Boolean = !inPlay(x, y) || getTile(x, y).stopsProjectiles
 
   def isWalkable(x: Int, y: Int): Boolean = {
     val d = divider

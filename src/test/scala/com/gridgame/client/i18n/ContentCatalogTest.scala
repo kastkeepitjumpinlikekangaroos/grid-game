@@ -41,10 +41,12 @@ class ContentCatalogTest {
       s"char.$id.e.name" -> d.eAbility.name,
       s"char.$id.e.desc" -> d.eAbility.description
     )
-  }.toMap
+  }.toMap ++
+    // A mob of the MMO's world has a name and no more: nothing else of one is ever shown
+    CharacterDef.mobs.map(d => s"char.${d.id.id}.name" -> d.displayName)
 
   @Test def everyCharacterAndAbilityHasItsEntries(): Unit = {
-    assertEquals("six keys per character", CharacterDef.all.size * 6, expected.size)
+    assertEquals("six keys per character, and a name for each mob", CharacterDef.all.size * 6 + CharacterDef.mobs.size, expected.size)
     val missing = expected.keys.filterNot(english.contains).toSeq.sorted
     assertTrue(s"not in the catalog: ${missing.take(12).mkString(", ")}", missing.isEmpty)
   }

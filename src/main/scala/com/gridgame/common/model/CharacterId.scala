@@ -130,8 +130,21 @@ object CharacterId {
   val Runesmith: CharacterId = CharacterId(110, "Runesmith")
   val Shapeshifter: CharacterId = CharacterId(111, "Shapeshifter")
 
+  // The MMO's mobs (design/mmo.md, *Mobs*): characters nobody plays, one a zone of the world. They
+  // are defined in roster/Mobs.scala and served by CharacterDef.mobs, never by CharacterDef.all
+  val GiantRat: CharacterId = CharacterId(112, "GiantRat")
+  val WildBoar: CharacterId = CharacterId(113, "WildBoar")
+  val Yeti: CharacterId = CharacterId(114, "Yeti")
+  val ReefCrab: CharacterId = CharacterId(115, "ReefCrab")
+  val Shambler: CharacterId = CharacterId(116, "Shambler")
+  val ScrapDrone: CharacterId = CharacterId(117, "ScrapDrone")
+  val MagmaBrute: CharacterId = CharacterId(118, "MagmaBrute")
+  val Jackal: CharacterId = CharacterId(119, "Jackal")
+  val MarbleColossus: CharacterId = CharacterId(120, "MarbleColossus")
+
   val DEFAULT: CharacterId = Spaceman
 
+  /** The id of a character a player can pick (a mob's reads as the default's, as any other byte does). */
   def fromId(id: Byte): CharacterId =
     CharacterDef.all.map(_.id).find(_.id == id).getOrElse(DEFAULT)
 }

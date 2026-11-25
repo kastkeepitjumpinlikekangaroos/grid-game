@@ -32,6 +32,14 @@ object Sight {
    */
   val Certain: Int = Reach * CellSize - Hold
 
+  /**
+   * How far apart two can be, along either of the screen's axes, and one still be told of the other:
+   * someone at the far edge of the last cell a player is told of, the player held as far out of their
+   * own as the hold lets them be. On the map that is no further than this either (the two axes are
+   * `x - y` and `x + y`): whoever is further from everyone than this is told to nobody.
+   */
+  val Farthest: Int = (Reach + 1) * CellSize - 1 + Hold
+
   /** Nobody in a world. */
   val Nowhere: Int = Int.MinValue
 

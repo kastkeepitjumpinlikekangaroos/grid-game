@@ -270,6 +270,21 @@ class ProjectileFlightTest {
     assertTrue("and fades on the fence's near face", fading.proj.getX <= 14.5f)
   }
 
+  @Test def itIsNeverFlownOutOverAZonesApron(): Unit = {
+    // A zone of the MMO's world shows a strip of the zone beside it past each border (WorldData.play):
+    // open ground to look at, here from x 30 on, where the zone's own ground ends. A shot through a
+    // gate ends there on the server, as at the edge of any map; flown on by the client while the news
+    // of its end is on the way, it is not drawn carrying on over the next zone's ground
+    val tiles = Array.fill(40, 80)(Tile.Grass: Tile)
+    val world = new WorldData("zone", 80, 40, tiles, Seq(new Position(10, 20)), play = Playable(0, 0, 30, 40))
+    val t = match_(world)
+    val sent = warmUp ++ shot(7, 2000, 15f, 20f, 1f, 0f, 1f, lastTick = 80) :+ stop(7, 81, 29.5f, 20f, 1f, 0f)
+    val despawn = sent.size - 1
+    val drawn = play(t, sent, 7, fromMs = 2250, toMs = 2700, jitter = i => if (i == despawn) 150.0 else 0.0).flatten
+    assertTrue("it was drawn up to the edge", drawn.map(_._1).max > 28.5f)
+    drawn.foreach { case (x, _) => assertTrue(s"drawn at $x, out over the apron", x <= 29.5f + 1e-3f) }
+  }
+
   @Test def itIsFlownOnOverWater(): Unit = {
     // A river across its way, shallows either side of deep water. A shot flies over water, so it
     // isn't held at the water's edge the way it is at a wall's face

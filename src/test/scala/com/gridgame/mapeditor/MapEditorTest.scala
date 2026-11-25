@@ -32,16 +32,18 @@ class MapEditorTest {
     assertEquals(s"$what: its spawns", a.spawnPoints.map(p => (p.getX, p.getY)), b.spawnPoints.map(p => (p.getX, p.getY)))
     assertEquals(s"$what: its regions (the MMO's world has them)", a.regions, b.regions)
     assertEquals(s"$what: its gates (the MMO's zones have them)", a.gates, b.gates)
+    assertEquals(s"$what: which part of it is its own ground (a zone's map has an apron past its borders)", a.play, b.play)
+    assertEquals(s"$what: its camps (where a zone's mobs live)", a.camps, b.camps)
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }
 
   /** The map as the editor has it: its tiles, the spawns it keeps apart from them (the spawn tool's),
-    * and a zone's regions and gates, which it doesn't edit and keeps. */
+    * and a zone's regions, gates and camps, which it doesn't edit and keeps. */
   private def asEdited(state: EditorState): WorldData =
     new WorldData(state.world.name, state.mapWidth, state.mapHeight, state.world.tiles,
       state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background,
-      state.world.regions, state.world.gates)
+      state.world.regions, state.world.gates, state.world.play, state.world.camps)
 
   /** Saved by the editor, and read back by the game. */
   private def saveAndLoad(state: EditorState): WorldData = {
@@ -61,6 +63,8 @@ class MapEditorTest {
   @Test def everyMapTheEditorSavesLoadsBackAsItWas(): Unit = {
     assertTrue("the maps are here", maps.nonEmpty)
     assertTrue("the MMO's zones among them, gates and all", maps.exists(p => WorldLoader.load(p.toString).gates.nonEmpty))
+    assertTrue("...and their aprons", maps.exists(p => WorldLoader.load(p.toString).play != null))
+    assertTrue("...and their mobs' camps", maps.exists(p => WorldLoader.load(p.toString).camps.nonEmpty))
     for (path <- maps) assertSameMap(path.getFileName.toString, WorldLoader.load(path.toString), saveAndLoad(opened(path)))
   }
 

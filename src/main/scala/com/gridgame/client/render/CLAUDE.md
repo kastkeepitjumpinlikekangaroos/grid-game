@@ -35,7 +35,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
-| `hud/RegionPainter` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*) |
+| `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
@@ -689,6 +689,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     `deathsOf`): each carries its killer's count as the server keeps it, and whoever they killed has
     a death more. The whole run of them comes by TCP from the match's start, so it is the count the
     match's end scores.
+  - A mob of the MMO's world is in sight as a player is and is nobody on the board (`gather` leaves
+    out whoever's character is a mob's: design/mmo.md, *Mobs*).
   - Rebuilt in arrays it keeps when a KILL, a join or a leave changes them, and once a second for the
     rest; nothing allocated as it is drawn. Never left up: the chat, the menu and the window losing the
     focus take it down, and Tab let go of always does.
@@ -874,7 +876,15 @@ left its near ones dark (the pool holds the strongest, and equal lights are kept
 come). A lantern sheds a warm pool 80 units wide, flickering a little, each in its own time, and a
 hot boulder a small one, and a town's street lamp (`lamp`) a pool a little wider and steadier than a
 lantern's, which is what lights the Citadel's streets where its wilds have turned toward a dark
-zone's. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
+zone's. Three of the wilds' props are lights too (a new one goes here, a branch beside the lamp's:
+the pool keeps the 96 strongest lights on screen). A `brazier`'s fire is a lamp's deepened and
+livelier: 88 units wide, (1, 0.72, 0.36) at 0.44, two flickers over one another so it never
+settles. A `campfire`'s lies low on the ground, the widest and reddest of them and the least
+steady: 104 wide, (1, 0.66, 0.30) at 0.46. A `pylon` (the space colony's light mast) is the one
+cool light a prop sheds: 100 wide, the cyan of a gate's runes (0.5, 0.86, 1) at 0.42, steady but
+for a slow pulse, so a colony's badlands are lit as a gate is and not as a town is. A light lifts
+the ground by its own colour times the ground's, so on brown earth a paler cyan (0.62, 0.92, 1 at
+0.36) was a grey patch and no more. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
 is lit by its runes: a cool light to every third cell each way, 96 units wide so they run together,
 breathing slowly; on the bright maps it is the floor's own colours that carry it, at night the light. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
 small and rising, so none is taken for a shot.
@@ -1013,7 +1023,8 @@ bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/golden --sc
 Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the HUD (R cooling down
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
-menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
+its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

@@ -4,7 +4,7 @@ import com.gridgame.common.model.{CharacterDef, ProjectileDef}
 
 /**
  * The whole roster: every character, and every projectile definition they throw, gathered from the
- * category files beside this one. CharacterDef's initializer registers the definitions and serves
+ * category files beside this one, and the MMO's mobs (Mobs), which are characters nobody picks. CharacterDef's initializer registers the definitions and serves
  * the characters; nothing else reads this.
  */
 private[model] object Roster {
@@ -12,6 +12,9 @@ private[model] object Roster {
   val characters: Seq[CharacterDef] =
     Originals.characters ++ Elementals.characters ++ Undead.characters ++ Medieval.characters ++
       SciFi.characters ++ Beasts.characters ++ Mythological.characters ++ Specialists.characters
+
+  /** The MMO's mobs, in id order (Mobs): characters, but none a player picks, so not among the above. */
+  val mobs: Seq[CharacterDef] = Mobs.characters
 
   /** Every projectile definition that isn't a variant of another. */
   val projectiles: Seq[ProjectileDef] =
@@ -24,5 +27,5 @@ private[model] object Roster {
   def variants(base: Byte => ProjectileDef): Seq[ProjectileDef] =
     Originals.variants(base) ++ Elementals.variants(base) ++ Undead.variants(base) ++
       Medieval.variants(base) ++ SciFi.variants(base) ++ Beasts.variants(base) ++
-      Mythological.variants(base) ++ Specialists.variants(base)
+      Mythological.variants(base) ++ Specialists.variants(base) ++ Mobs.variants(base)
 }

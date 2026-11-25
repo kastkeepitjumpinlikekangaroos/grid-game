@@ -8,7 +8,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` | `python3 scripts/tile_gallery.py /tmp/tilegallery` | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
 | the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its nine zones, `worlds/realm/*.json` (half a minute, a process a zone) | `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' rules too | below, *The MMO's world* |
-| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
+| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | items | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
@@ -35,7 +35,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 74 tiles. The diamond a tile stands on is centred at (40, 92). (The
+  cell) and four rows down, 94 tiles. The diamond a tile stands on is centred at (40, 92). (The
   game's texture wraps that one row into bands, to stay inside 4096 texels across: `GLTileRenderer`.)
 - **The rows depend on the tile's form** (`TileForm`, mirrored in the script's `TILES`): four
   variants for ground and props, four animation frames for pools and moving blocks, one frame
@@ -142,8 +142,53 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     hangs on the post: the game lights the ground under every one of them (`TerrainPainter`). A
     prop stops a pixel or two short of its cell's edges, so the tallest (a banner, a lamp, a
     statue) are about 88 pixels over their foot, and a character in a hat is taller than that.
+- **The wilds' tiles** (74-93, and `marsh`, `moss` and `gravel`, 23, 27 and 33, painted again) are
+  what the MMO's world lays over its plain ground and stands in it, so a stretch of wilderness
+  isn't one tile from end to end. `tile_gallery.py`'s `wilds.png` is where they are judged.
+  - **A detail ground is a plain ground with a little something on it**, as `flowers` is grass in
+    flower: `tall_grass`, `leaf_litter` and `moss` are grass, `snow_drift` snow, `cracked_ice` ice,
+    `shells` sand, `ripples` the desert's `dune`, `scoria` the volcano's `cinder` (nothing glowing
+    on it either), `rubble` the graveyard's `dead_grass`, and `cracked_earth`, `marsh` and `gravel`
+    dirt. Each shares its plain ground's layer (`GroundEdges.detailOf`), so it is that ground's
+    flat colour to its edge (`GroundEdgesTest` holds each to it) and nothing is drawn where the two
+    meet: a map lays one in swathes over the plain ground, and since ground is one opaque diamond a
+    cell whatever its tile, the variety costs the renderer nothing. What a swathe of each, beside
+    its plain ground, taught:
+    - **Every variant has the same few things, each somewhere else on it** (`spots` places them,
+      clear of each other and of the edge). The old rule, and it isn't enough:
+    - **They lie anywhere on the diamond short of its edge, not round its middle.** Kept to the
+      middle (`scatter`'s 0.2 to 0.8, and less for anything tall, whose top has to stay inside),
+      each cell's were a clump, and a swathe was a lattice of clumps with bare ground between. A
+      mark may come within a seventh of the way to the edge, as the grass's own tufts do, so long
+      as it doesn't touch it.
+    - **Few, pebble-sized or bigger, uninked, and near the ground's own tone.** Five small leaves a
+      cell were confetti; bright cracks and snow on ice were the flock of white birds again; one
+      white chip of bone a cell was a grid of white dots, and one blue puddle a cell a grid of blue
+      ones. What is seen from a screen away is the brightest thing in a cell, once a cell, so
+      nothing in a cell is much brighter than the rest of it.
+    - `cracked_earth` is one web of cracks most of a cell wide, a short crack or two beyond it:
+      several small webs were scratches. `gravel`'s pebbles are no paler than the dirt's own.
+  - **A farm's fields** (`wheat`, `furrows`) are built in rows as a boardwalk is in boards: no
+    layer, straight edges, for rectangles of them. The rows run along world x, three to a cell and
+    at the same places in every cell and every variant, and what stands along a row stands at steps
+    that come round with the cell (each row a third of a step further along than the last, so the
+    fourth row is the first again): a field of any shape is one field. Here a mark may cross a
+    cell's edge, since a cell's art is its neighbour's moved a whole number of pixels. A plain dark
+    line between two rows made either a deck of planks: the wheat's ears stand up over the line,
+    and the furrows' line wanders (by a rule that comes round with the cell) and is broken by the
+    clods along it. The variants differ by an ear's tone or a clod in the middle, and no more.
+  - **The props**: `reeds` (which grow out of `marsh`), `stump` (a stump, a fallen mossy log, a
+    stump with toadstools, a snag), `scarecrow` (dirt; put in a field it stands in the field,
+    `Tile.groundUnder`), `signpost` (path), `brazier` (stone), `pylon` (dirt: the space colony's
+    light mast), `urn` (stone), `campfire` (dirt) and `standing_stone`; all but the reeds and the
+    stump pick their variant by `Tile.scattered`. The brazier, the campfire and the pylon light the
+    ground round them in the game (`TerrainPainter`), so all four of each are alight: none is a
+    cold hearth. A blade or a leg under two pixels across comes out all ink (`blob`'s line is cut
+    from inside the shape), so the reeds' blades are over four at the root. Three cup marks under
+    the stone's carved spiral were a face, and its lichen as discs with a darker heart a rash of
+    rings: it is ragged patches now.
 - **A prop a map sets out at even steps picks its variants another way** (`Tile.scattered`, for the
-  tombstone, the lantern and a town's props): rows of graves every fourth cell were one stone
+  tombstone, the lantern, a town's props and most of the wilds'): rows of graves every fourth cell were one stone
   repeated, because the usual rule (`Tile.variantAt`) repeats every four cells along a row or a
   column.
 - Water and ice have no tile overlay in `TerrainPainter.drawOverlays`: the tiles animate and
@@ -155,7 +200,8 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   crust (two plates and a hot spot a cell were confetti over a lake).
 - **Judge a change in the gallery, then in the game.** `tile_gallery.py` writes a contact sheet,
   each tile as a patch in a field (seams and grids show up here), little scenes with characters
-  in them for scale, a town, and optionally a window of a real map. The engine's grade still changes
+  in them for scale, a town, the wilds (each detail ground in swathes over its plain ground, a
+  farm's fields, each biome's props), and optionally a window of a real map. The engine's grade still changes
   everything, so finish with `render_bench -- --map=... --at=x,y --screenshot=out.png`.
 - `TileTest` checks the atlas has a column for every tile and draws each as its form says (a
   ground tile covers its diamond, a prop leaves its ground showing).
@@ -281,8 +327,8 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 (design/mmo.md): 1500 cells square, nine regions on a three by three grid of blocks 480 cells across,
 each in the middle of its block with its wilds round it, a border along every line between two blocks
 with a gatehouse where each road crosses it, and the sea round it all. And it writes the world's nine
-zones, a map each (`worlds/realm/<zone>.json`, below), which are what is played: a zone is a block,
-and the world is the nine side by side. The whole world is not played, but it is still made: a map
+zones, a map each (`worlds/realm/<zone>.json`, below), which are what is played: a zone is a block
+(and what its map shows of the blocks beside it), and the world is the nine side by side. The whole world is not played, but it is still made: a map
 of the world would be drawn from it. None of it is a lobby's map (not in `WorldRegistry`'s list) or
 symmetric, but all of it is held to the same rules as every map (`WorldMapsTest`). `--preview` takes
 Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there instead of `worlds/`.
@@ -337,80 +383,165 @@ Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there 
   swaying a few cells either side of itself, to a straight stretch fourteen cells either side of the
   line between the two blocks (`GATE_STRAIGHT`), which it crosses square on, aside from the middle by
   a wander of the road's own; nothing grows within nine cells of a road's middle. **A trail** five
-  wide rings each region about sixty cells out from its rim, never quite a circle, crossing every
-  road.
+  wide rings each region about 166 cells from its middle (`TRAIL_AT`), thirteen nearer where a road
+  crosses it and as much further toward the corners (`TRAIL_DIP`: a pass's mouth is 170 to 176 from
+  the middle on the road's line, and the trail has to pass inside it), and **a spur** off it runs out
+  toward each corner of the block (`SPURS`: the angle of each, by hand, aside from where the river
+  runs), to a place at its end.
+- **The plan is drawn by hand where it is a matter of taste, and by hash where it isn't.** Which
+  land lies where (`LAYOUT`), where each river runs (`RIVERS`: the points it winds through, by angle
+  and distance from the region's middle) and where the spurs go are tables; how each winds, where a
+  road crosses its line, how long its pass is and which way it bends follow from hashes of the table.
+  Change a table and one zone changes; nothing in one block depends on another's.
+- **The lands** (`LANDS`, `land()`, `Block.land_at`, `lay_lands`): a zone's wilds are five lands,
+  each its biome's but for what it says itself: its ground and the drifts over it (`patches`: a
+  tile, how many cells across a drift is, the share of the land it covers: `Patches` reads the
+  threshold a share needs off the noise's own spread, as `Share` does), what it grows in clumps and
+  how much of it (`woods`, `grain`: `Woods`, two sizes of noise read a little aside from where a cell
+  is, so a clump is a ragged shape and not the lattice's squares; its edge is the land's second tile,
+  its heart its first), its loose props, its small things and its plots (below). A cell's land is
+  that of the nearest of its zone's twelve sites (`Plan.sites`: eight round the region, four in the
+  corners), read a little aside from where the cell is so the line between two lands wanders
+  (`LAND_WARP`), and within fourteen cells of that line one or the other in patches (`LAND_EDGE`: one
+  question asked the same from both sides, is this cell the later site's, or the patches would flip
+  along the line). **The drifts are what make a land look like somewhere**: the grounds with a
+  little something on them (*Tile Sprites*) cost nothing to draw and are laid 15 to 50% of a land, in
+  drifts ten cells across; under 10% they are specks.
+- **A land's small things** (`place_stamps`, `realm_places`: `pond`, `outcrop`, `copse`, `ringlet`,
+  `cluster`, `wallbit`): one to a point of a grid fourteen cells across (`STAMP_STEP`), each a little
+  off its point, where the land's `stamps` say (each a chance) and there is room. Most points find
+  none (a road, a place, another thing), so chances are tried 2.4 times as often as written
+  (`STAMPS_THICK`): 40 to 150 a zone. **Its plots** (`place_plots`: `wheatfield`, `ploughland`,
+  `paddock`, `orchard_plot`, `vineyard`, `hedged`, `graveplot`, `pad`, `colonnade`), for a land that
+  is worked: rectangles twelve to sixteen cells a side on a grid 23 across (`PLOT_STEP`), so there is
+  a lane seven wide between any two, tried a little aside and then smaller before a square is given
+  up. What stands at a pool's edge stands *in* its edge (`_rim`: a reed takes one of the pool's
+  outermost cells), as on every map; a vineyard's rows are six apart, a lane five wide between.
+- **What is taken is kept cell by cell** (`Block.claim`): a place claims its whole disc, a plot its
+  rectangle and three cells round it, a small thing its disc and three. Kept as circles round
+  centres, a place took five squares of the plots' grid and the fields round the Citadel were one
+  field in three; by cells, plots nestle between a farmstead, a road's verge and the river. `keep`
+  says what a cell is kept for besides (to stay open, a road, a trail or a bridge, the river), which
+  the woods and the loose props go by.
+- **The river** (`Plan.river`, `lay_rivers`, `bridge`): a Catmull-Rom spline through its table's
+  points, winding aside from it (less between the region and its trail, none at its ends), five or
+  six cells wide and wider at its mouth, a bank beside it if it has one, nothing growing within four
+  cells. Where a road or the trail crosses there is a bridge (the road's own cells, in the land's
+  `bridge` or the river's), and one besides wherever it would run sixty cells without: seven wide,
+  square to the river, a stub of path at each end. A river nobody needs a bridge over (ice, a dry
+  bed) has none. It stops at whatever is built: the region's rim (the Citadel's joins its moat), a
+  border's range, a pass.
 - **The borders** (`lay_borders`): along each line between two blocks, from the sea at one end of the
-  world to the sea at the other, each block's half a band five cells deep from the line (`BAND`), its
-  face wandering two either way, of what closes in the biome each cell of it is (`BORDERS`): pines
-  and crags by the Tundra, a forest behind a hedge by the Wildwood and the Citadel, a palm wood by
-  the Archipelago, the cemetery's wall and a dark wood by the Necropolis, crags by the Colony, basalt
-  and burnt trees by the Cinderlands, mesas by the Dunes, cliffs behind cypresses by the Acropolis.
-  Every one stops a shot (not the sea, the moat of lava or open space, which close some of the large
-  maps in): nothing is shot across a border, and in a zone's map no line of cells a shot flies over
-  reaches the edge it shares with a neighbour. Nothing grows within six cells of its face.
-- **A gatehouse where each road crosses one** (twelve): the way through, the road's width, paved
-  with `gate_floor` (dark slabs set with runes in lines of light, which the game lights besides) all
-  the way across the border, which is straight there and six deep each side (`GATE_BAND`), and a
-  tower either side of each mouth (`gatehouse`: pale dressed stone, gold under its top, a red banner
-  down each face), standing three cells out of the border's face and one into it (`TOWER`,
-  `TOWER_OUT`, `TOWER_IN`). The two tiles are the gate's own (tiles 56 and 57), so a gate reads as a
-  door from a screen away on any ground: judged in the renderer at a player's size on snow, sand, ash,
-  the Colony's badlands under its space and the Necropolis's night, from a screen away and close to.
-  Made of the borders' own tiles (brick towers no taller than the border, a pale floor) it read as a
-  terrace running off the edge of the world. Banners stand both sides of the last of the road to it.
-- **The wilds turn into the next block's toward the line between them** (`Block.theme`, `BLEND`,
-  `Share`). A cell's biome is its block's, but that along each line the block ends on the same
-  question is asked on both sides of it (is this cell the high side's?) of the same noise, and the
-  share of the world that says yes rises evenly from none 110 cells before the line through a half
-  on it to all 110 past it. So patches of the neighbour's biome come in from 110 cells off, are half
-  the ground at the border, and carry on across it: a patch that straddles the line is one patch,
-  and the far side of a gate is the near side with the shares the other way round. Everything that
-  goes by biome follows: the ground and its patches, the woods, the loose props, the road's tile,
-  the border's wall, which place is built there, the lights along the road. `Share` reads the
-  threshold a share needs off the noise's own spread (plain noise bunches round a half, so a
-  threshold is not a share); the front wanders eighteen cells either way (`BLEND_WARP`). Each gate in
-  a zone's file names the sky of the zone across (`sky`), and the client turns its light by the same
-  share over the same distance (`Gate.BlendCells`, which has to be `BLEND`: client/render/CLAUDE.md,
-  *Grading*). Smoothstepped, the share stayed near nothing until forty cells from the border and the
-  change came all at once; even, it is seen coming.
-- **The wilderness** (`paint_wilderness`, `BIOMES`): a biome is a ground, patches of a second one,
-  clumps (noise at scale 11 over a threshold that a second noise, at 60, lowers where the woods are
-  thick and raises where the country is open), loose props, a road tile, the strip along the sea,
-  and what lights its roads (lanterns through the graveyard's wilds, lamps elsewhere, closer
-  together where it is dark: `dress_roads`).
-- **The places in the wilds** (`place_wilds`, `realm_places.WILDS`): up to 22 a zone, each made by a
-  function of a seed that draws on a `Canvas` and says its radius; every other one beside the trail,
-  the rest anywhere, clear of the region, the borders, the gatehouses, the sea, the roads and each
-  other, no more than two of a kind. Each is of the biome the ground is where it stands, so one of
-  the next zone's turns up now and then toward its border. Its cells are laid over the wilderness
-  and it keeps the woods and loose rocks a few cells back (a cell it sets to `None` is ground it
-  wants clear and leaves to the biome). A new kind is a function and a line in `WILDS`; the
+  world to the sea at the other, each block's half **a range** five cells deep at the least (`BAND`)
+  and sixteen deeper where a slow noise says it stands thick (`RANGE`), its face wandering two either
+  way, of what closes in the land each cell of it is (`wall`: a function of whether the cell is on a
+  face, whether it is deep in the range, a smooth noise and a rough one). A face is found, not
+  assumed: a cell of the range with open ground beside it, which along a pass is its wall. Every tile
+  of one stops a shot (never water or lava): nothing is shot across a border. **A range of rock all
+  one block is a tableland**, its tops one flat field of colour as wide as the range (the first crags
+  round the Colony's gates were a white slab a screen across), so wherever the smooth noise runs low
+  there is a gully in it of what grows there (boulders and scrub, cactus, burnt trees, olives), which
+  stops a walk and a shot as surely. Nothing grows within six cells of a face.
+- **The passes** (`PASS`, `hall_half`, `Block.hall`, `court`): round each gate the range is as deep
+  as the pass is long, 64 to 72 cells (by the gate), that deep for 32 to 44 cells either side of it
+  and falling away over 36 to 64 more (each flank its own, or the twelve are one stamp). The pass is
+  cut where the road goes: `hall_half` cells either side of the road's middle by how far from the
+  line (the gatehouse's width at the gate; a court to thirty cells out, `FORECOURT`, up to ten either
+  side; then 5.4, eleven wide, with one wider room two thirds of the way; a mouth that opens), its
+  wall ragged by a cell. **The road winds in it** (`PASS_BENDS`, `PASS_TURN`: a sine across its way,
+  none at the gate nor at the mouth), which is what makes it long: a straight pass 56 cells deep was
+  walked in under three seconds, a character covering twenty cells a second, and its gate was in
+  sight from the trail. The court is paved in its zone's paving and ends on a line of the grid
+  (paving is built in pieces: any other edge to it is a staircase). `dress` stands things against
+  its walls (the last open cell before the wall, so they touch it): banners through the court, a
+  light and a marker by turns beyond, a pair of markers at the mouth.
+- **A gatehouse where each road crosses the line** (twelve): the way through, the road's width, paved
+  with `gate_floor` (dark slabs set with runes in lines of light, which the game lights besides) for
+  six cells each side (`GATE_BAND`), and a tower either side of each mouth (`gatehouse`: pale dressed
+  stone, gold under its top, a red banner down each face), three cells out of the gate's floor and one
+  back along it (`TOWER`, `TOWER_OUT`, `TOWER_IN`). The two tiles are the gate's own (tiles 56 and 57),
+  so a gate reads as a door from a screen away on any ground.
+- **The wilds turn into the next block's toward the line between them** (`Block.zone_at`, `BLEND`,
+  `Share`). A cell is its block's, but that along each line the block ends on the same question is
+  asked on both sides of it (is this cell the high side's?) of the same noise, and the share of the
+  world that says yes rises evenly from none 110 cells before the line through a half on it to all
+  110 past it. A cell that is the next zone's is laid as that zone's land there (its sites are in
+  the plan, so any block can ask). Everything that goes by land follows: the ground and its drifts,
+  the woods, the props, the road's tile, the range's wall, the small things, plots and places, the
+  lights, what stands down the pass. `Share` reads the threshold a share needs off the noise's own
+  spread; the front wanders eighteen cells either way (`BLEND_WARP`). Each gate in a zone's file
+  names the sky of the zone across (`sky`), and the client turns its light by the same share over the
+  same distance (`Gate.BlendCells`, which has to be `BLEND`: client/render/CLAUDE.md, *Grading*).
+- **The places in the wilds** (`place_wilds`, `realm_places.WILDS`): up to 22 a zone (15 to 20 find
+  room), each made by a function of a seed that draws on a `Canvas` and says its radius; the first at
+  the ends of the trail's spurs, then every other one beside the trail, the rest anywhere, clear of
+  the region, the borders and their passes, the sea, the roads, the river and each other, no more
+  than two of a kind. Each is of the land the ground is where it stands. Its cells are laid over the
+  wilderness and it keeps the woods and loose rocks a few cells back (a cell it sets to `None` is
+  ground it wants clear and leaves to the land). A new kind is a function and a line in `WILDS`; the
   generator's output notes any place the audit had to fill cells of.
 - **Kept to the rules** (`Block.open_up`): `map_audit.fill_tight`, `fill_side_rooms` and
   `fill_stranded` until they find nothing, then the audit: a meadow the woods closed in, reached
   only by a way under five cells (or only past two corners), becomes wood too. A choke inside a
-  region is reported as a fault, not filled: the regions came made to the rules.
+  region is reported as a fault, not filled: the regions came made to the rules. `REALM_TIMES=1`
+  prints what each step of a block took: the audit's passes are two thirds of it.
 - **The zones**: each block with the sea beside it at the world's edge (510 cells a side at the
-  corners, 480 by 510 along the edges, 480 square in the middle), in its own coordinates: its region
-  and no other (`regions`, the Citadel's the hub), its region's spawn points, its sky its region's
-  (`background`), and its gates (`Plan.gates_of`): one for each road leaving it, named for the side
-  it is on (`north`, `east`, `south`, `west`), its pad the zone's half of the way through the
-  gatehouse (a rectangle against the edge of the map, `pad`), the zone and gate it leads to (`to`,
-  `toGate`: the one across the line, whose pad meets this one), where an arrival through it stands
-  (`arrive`), on the road five cells in from the border's face (`ARRIVE`), clear of the pad, and the
-  sky of the zone across (`sky`). Each zone's map ends in the middle of its borders, so past them is
-  the edge of its map and its own sky, as at the rim of a lobby's map. Stepping onto a pad is
-  crossing into the gate's pair in the zone across (design/mmo.md, *Crossing*). In `the_realm.json`,
-  which carries no gates, a gatehouse is floor like any other.
-- **Checked before writing**, every zone: every spawn point on open ground with open ground a cell
-  all round it (the Colony's pods have no more) and in its region, the audit's rules, and
-  `map_audit`'s `gate_problems` and `pair_problems` (its docstring): every pad open ground against
-  one edge, an arrival on open ground clear of the pads, a walk from the zone's ground leaving the
-  map only by a pad, no shot flying out across an edge it shares with a neighbour but through a pad,
-  and every gate paired with the one it names. The world is the zones side by side, so it is checked
-  with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions go into the
-  files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius and its
-  rim.
+  corners, 480 by 510 along the edges, 480 square in the middle), **and round that its apron**
+  (`APRON`, `zone_json`, `Plan.zone_box`): forty cells of the world past each line the block ends on,
+  cut from the blocks beside it once all nine are made, so a zone's map shows the next zone through
+  its gates and over its borders instead of ending on the line. The file says which part is the
+  zone's own (`bounds`), which is all the game plays on (`WorldData.play`: design/mmo.md, *Cut into
+  zones*); everything in it is in the map's coordinates, which begin at the apron's corner, so a
+  middle zone's region is at (280, 280) and a gate's pad forty cells in from the map's edge. It has
+  its region and no other (`regions`, the Citadel's the hub), its region's spawn points, its sky its
+  region's (`background`), and its gates (`Plan.gates_of`): one for each road leaving it, named for
+  the side it is on, its pad the zone's half of the way through the gatehouse (a rectangle against
+  the edge of its own ground), the zone and gate it leads to, where an arrival through it stands, on
+  the road five cells in from the gate's floor (`ARRIVE`), in the court, and the sky of the zone
+  across. `--only` makes the zones asked for with the sea for an apron wherever the zone beside
+  wasn't made. In `the_realm.json`, which carries no gates, a gatehouse is floor like any other.
+- **Where a zone's mobs live** (`Block.place_camps`, `camps` in a zone's file; design/mmo.md, *Mobs*):
+  discs of open ground six cells round their middles (`CAMP_RADIUS`), up to forty a zone (`CAMPS`;
+  twenty to thirty-one find room, and under sixteen is a fault, `CAMPS_FEWEST`), each holding the
+  zone's mob and so many of it (`REGIONS`' `mob`: the name the game knows it by,
+  `common/model/roster/Mobs.scala`, and how many to a camp, three or fewer of the ones that lumber and
+  four or five of the ones that run). A camp takes nothing and changes no cell: it is found on the
+  block as everything else left it, once the block is audited, so a zone's map with camps is the map
+  without them and a list at its end, and changing where camps go changes nothing else in any file.
+  It is looked for on a grid ten cells across (`CAMP_STEP`), each point a little off itself and the
+  points in an order of their own (hashes of the point, so the same every run), and stands where
+  there is room: 55 cells from every other (`CAMP_APART`: a fight kept inside one camp's leash is out
+  of every other camp's reach, which `WorldMapsTest` holds the maps to from the mobs' own numbers); 45
+  out from the region's rim (`CAMP_FROM_REGION`) and from where an arrival through a gate stands
+  (`map_audit.CAMP_CLEAR`), so nobody comes into the zone or back from a death within a mob's leash;
+  24 from every cell of a road or a trail as the crow flies (`CAMP_FROM_WAYS`), so whoever keeps to a
+  way is left alone, which puts every camp out past the trail; on no place, border or pass; on the
+  audit's roomy ground, 85% of its disc open, its middle open all round, and with three times the
+  cells its mobs need to stand on. **The ways are measured as the crow flies**: a walk of eight ways
+  out from them, a ring at a time, settles most cells, and the few it can't (17 to 23 rings out) are
+  measured. By the walk alone, a camp stood ten cells further off a way running along a diagonal
+  than off one running along the grid, which kept camps off a tenth of the ground they can stand on
+  (six to fourteen cells in a hundred, by zone). **Spacing and the grid set how many**: seventy apart
+  on a grid of twenty was eleven to fourteen a zone; 55 apart, a grid of twenty finds room for
+  sixteen to twenty-six and a grid of ten for twenty to thirty-one. `--preview` rings each camp in
+  red; `--only` prints where they are.
+- **Checked before writing**, every zone, on its own ground (a block is audited before it has an
+  apron, and `map_audit.py` reads only what is in a file's `bounds`): every spawn point on open
+  ground with open ground a cell all round it (the Colony's pods have no more) and in its region, the
+  audit's rules, and `map_audit`'s `gate_problems` and `pair_problems` (its docstring): every pad open
+  ground against one edge, an arrival on open ground clear of the pads, a walk from the zone's ground
+  reaching its edge only on a pad, no shot flying out across an edge it shares with a neighbour but
+  through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
+  the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
+  of a spawn point or a gate's arrival; under sixteen in a zone is a fault). The world is the blocks side by side,
+  so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
+  go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
+  and its rim.
+- **Looking at it.** `--preview <dir>` is a pixel a cell. In the game: the render bench with
+  `--map=realm/<zone>.json --at=x,y --mmo`, or the golden frames' launcher on a scratch class of your
+  own (client/CLAUDE.md), which is how every land of every zone and every kind of gate was judged:
+  a land that reads as texture in the preview can be bare in the game, and a range that reads as a
+  range can be a flat slab.
 
 ## Item Sprites
 ```bash

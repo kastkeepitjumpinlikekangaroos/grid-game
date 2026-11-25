@@ -394,8 +394,10 @@ private[client] final class MatchWindow(app: Screens) {
       })
       fallback.play()
     } else {
+      // Out of the world, back on its page, to go in again or as someone else; out of a match, the browser
+      val world = client.isMmoMode
       client.leaveMatch()
-      close(stage, "left")(showLobbyBrowser(stage))
+      close(stage, "left")(if (world) showMmo(stage) else showLobbyBrowser(stage))
     }
   }
 

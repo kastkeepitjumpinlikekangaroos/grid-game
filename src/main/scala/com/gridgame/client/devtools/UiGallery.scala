@@ -122,9 +122,6 @@ class UiGalleryApp extends Application {
       lobbyList(app.client)
     }, click = root => pickInCarousel(root, 11))),
     "05_lobbies_empty" -> (f => shoot(f, (app, s) => app.showLobbyBrowser(s, Messages.t("Lobby was closed by the host")))),
-    // The MMO's button pressed with the world full: back to the browser, saying why (design/mmo.md)
-    "05b_lobbies_world_refused" -> (f => shoot(f, (app, s) =>
-      app.showLobbyBrowser(s, Theme.worldFailureMessage(LobbyFailure.LOBBY_FULL), error = true))),
     "06_room_guest" -> (f => shoot(f, (app, s) => {
       joinLobby(app.client, host = false, teams = false)
       app.showLobbyRoom(s)
@@ -149,6 +146,18 @@ class UiGalleryApp extends Application {
       buttons(s.getScene.getRoot).find(_.getStyleClass.contains("chip-button")).foreach(_.fire())
     }, click = root => pickInCarousel(root, 5))),
     "08_practice" -> (f => shoot(f, (app, s) => app.showPracticeSetup(s))),
+    // The MMO's page (design/mmo.md): the character to go into the world as, and the way in; then going
+    // in with the hub full, the page saying why
+    "08b_mmo" -> (f => shoot(f, (app, s) => {
+      app.client.selectedCharacterId = CharacterId.Wizard.id
+      app.showMmo(s)
+    })),
+    "08c_mmo_refused" -> (f => shoot(f, (app, s) => {
+      app.client.selectedCharacterId = CharacterId.Wizard.id
+      app.showMmo(s)
+    }, click = root => buttons(root).find(_.getText == Messages.t("Enter the World")).foreach(_.fire()),
+      after = app => lobbyPacket(app.client, LobbyAction.ACTION_FAILED, app.client.getLocalPlayerId,
+        status = LobbyFailure.HUB_FULL))),
     "09_ranked" -> (f => shoot(f, (app, s) => {
       app.client.rankedElo = 1284
       app.showRankedQueue(s)

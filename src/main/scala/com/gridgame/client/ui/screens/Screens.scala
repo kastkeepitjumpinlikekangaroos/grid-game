@@ -40,9 +40,12 @@ private[client] trait Screens {
   /** The match: the stage hides and the match's own window takes over (MatchWindow). */
   private[client] def showGameScene(stage: Stage): Unit
 
-  /** Into the MMO's world (design/mmo.md), from the top bar's button on any page: its window once the
-    * server says it is starting, or the lobby browser saying why not. */
-  private[client] def enterMmo(stage: Stage): Unit
+  /** The MMO's page (design/mmo.md): the character to go in as, and the way into the world. */
+  private[client] def showMmo(stage: Stage): Unit
+
+  /** Into the MMO's world as the character picked (design/mmo.md), from its page: its window once the
+    * server says it is starting, or `refused` (on the FX thread) with why not. */
+  private[client] def enterMmo(stage: Stage, refused: Byte => Unit): Unit
 
   /** A problem report about `about`, over whatever page is showing (ReportDialog). */
   private[client] def showProblemReport(stage: Stage, about: ReportAbout): Unit

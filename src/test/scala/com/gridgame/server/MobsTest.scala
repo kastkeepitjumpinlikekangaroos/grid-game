@@ -1,0 +1,498 @@
+package com.gridgame.server
+
+import com.gridgame.common.model._
+import com.gridgame.common.protocol._
+import com.gridgame.server.game.MobState
+import org.junit.Assert._
+import org.junit.Test
+
+import scala.collection.mutable
+
+/**
+ * The mobs of a world whose map has camps (design/mmo.md, *Mobs*; server/game `Mobs`), each rule on
+ * a clock of the test's own: a camp filled as its world begins, asleep while nobody is near, its
+ * mobs strolling when someone is, setting upon whoever comes too close (or hurts one from further
+ * off), the ones that lumber slow and hitting hard and the ones that run quick and hitting lightly,
+ * no further than their leash, round what is in the way, never onto a gate's pad; no mob's blow
+ * landing on another; a mob killed scoring nothing and back at its camp in its time; and a mob's kill
+ * a death like any other. Players here stand where the test puts them (`at`).
+ */
+class MobsTest {
+  private val Size = 260
+  private val Cx = 130
+  private val Cy = 130
+  // Further from the camp than anyone is told of it from
+  private val FarX = 10
+  private val FarY = 10
+
+  private def world(mob: String, count: Int, walls: Seq[(Int, Int)] = Nil, gates: Seq[Gate] = Nil): WorldData = {
+    val tiles = Array.fill[Tile](Size, Size)(Tile.Grass)
+    walls.foreach { case (x, y) => tiles(y)(x) = Tile.Wall }
+    new WorldData("mobs", Size, Size, tiles, Seq(new Position(FarX, FarY)), "sky", Nil, gates, null, Seq(Camp(Cx, Cy, 6, mob, count)))
+  }
+
+  private def zone(clock: com.gridgame.common.GameClock.Manual, mob: String, count: Int = 1, walls: Seq[(Int, Int)] = Nil,
+                   gates: Seq[Gate] = Nil, byRange: Boolean = false): SimMatch = {
+    val m = new SimMatch(clock, world(mob, count, walls, gates), persistent = true, byRange = byRange)
+    // A stroll and its pauses the same at every run
+    m.instance.mobRandom = new java.util.Random(7)
+    m
+  }
+
+  private def mobs(m: SimMatch): Seq[MobState] = m.instance.mobCamps.flatMap(_.mobs).toSeq
+  private def at(p: Player, x: Int, y: Int): Unit = p.setPosition(new Position(x, y))
+  private def where(p: Player): (Int, Int) = (p.getPosition.getX, p.getPosition.getY)
+  private def cells(a: Player, x: Int, y: Int): Double = Math.hypot(a.getPosition.getX - x, a.getPosition.getY - y)
+  private def cells(a: Player, b: Player): Double = cells(a, b.getPosition.getX, b.getPosition.getY)
+  /** Someone who can take any number of blows. */
+  private def tough(p: Player): Player = { p.setMaxHealth(100000); p.setHealth(100000); p }
+
+  /**
+   * Every blow `p` takes from here on: when, and what it took. Read off the projectile tick alone,
+   * which is where a blow lands: someone that tough mends hundreds of health at every player tick,
+   * and their health from one moment to the next says nothing.
+   */
+  private def blowsOn(m: SimMatch, p: Player, also: String => Unit = _ => ()): mutable.Buffer[(Long, Int)] = {
+    val blows = mutable.Buffer[(Long, Int)]()
+    var health = p.getHealth
+    m.clockwork.afterEach = { what =>
+      if (what == "projectiles" && p.getHealth < health) blows += ((m.at, health - p.getHealth))
+      health = p.getHealth
+      also(what)
+    }
+    blows
+  }
+  /** A mob made to turn on whoever is near enough to have hurt it. */
+  private def provoke(mob: MobState): Unit = mob.player.damage(1)
+
+  @Test def aWorldsCampsAreFilledAsItBegins(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti", count = 3)
+    assertTrue(m.instance.hasMobs)
+    val yetis = mobs(m)
+    assertEquals(3, yetis.size)
+    yetis.foreach { mob =>
+      val p = mob.player
+      assertTrue("a mob's id", Mob.is(p.getId) && TeamAssignment.isBot(p.getId))
+      assertSame("in the match as a player is", p, m.instance.registry.get(p.getId))
+      assertEquals(CharacterId.Yeti.id, p.getCharacterId)
+      assertEquals("Yeti", p.getName)
+      assertEquals(CharacterDef.get(CharacterId.Yeti).maxHealth, p.getHealth)
+      assertEquals("at its home", (mob.homeX, mob.homeY), where(p))
+      assertTrue("inside its camp", Camp(Cx, Cy, 6, "Yeti", 3).contains(mob.homeX, mob.homeY))
+      assertNull("no connection", p.getTcpChannel)
+    }
+    assertEquals("each on a cell of its own", 3, yetis.map(y => (y.homeX, y.homeY)).distinct.size)
+    assertEquals("ids of their own", 3, yetis.map(_.player.getId).distinct.size)
+    // The same cells whenever the zone is opened
+    val again = zone(clock, "Yeti", count = 3)
+    assertEquals(yetis.map(y => (y.homeX, y.homeY)), mobs(again).map(y => (y.homeX, y.homeY)))
+    // The mobs' clock is one of the world's own
+    assertTrue(m.instance.clocked.exists(_.name == "mobs"))
+  }
+
+  @Test def aMatchOnAMapWithCampsHasNoMobs(): Unit = Sim() { clock =>
+    // Mobs are the world's: a lobby's match played on such a map has none, and no clock for them
+    val m = new SimMatch(clock, world("Yeti", 3))
+    assertFalse(m.instance.hasMobs)
+    assertEquals(0, m.instance.registry.size)
+    assertFalse(m.instance.clocked.exists(_.name == "mobs"))
+  }
+
+  @Test def aCampNamingNoMobThereIsStaysEmpty(): Unit = Sim() { clock =>
+    val m = ServerTestKit.quietly(zone(clock, "Dragon", count = 3))
+    assertFalse(m.instance.hasMobs)
+    assertEquals(0, m.instance.registry.size)
+  }
+
+  @Test def aCampSleepsWhileNobodyIsNear(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal", count = 5)
+    val far = m.join(CharacterId.Spaceman, FarX, FarY)
+    assertTrue("further than anyone is told of it from", cells(far, Cx, Cy) > Mob.WakeCells)
+    m.clearSent()
+    m.advance(30000)
+    assertEquals(0, m.instance.campsAwake)
+    mobs(m).foreach(mob => assertEquals("at home", (mob.homeX, mob.homeY), where(mob.player)))
+    // Nothing is said of a sleeping camp: this match tells everyone everything, and heard nothing
+    val heard = m.sent(far)
+    assertTrue(s"nothing about a mob: $heard", heard.collect { case u: PlayerUpdatePacket if Mob.is(u.getPlayerId) => u }.isEmpty)
+    // A step inside the range wakes it, a step back out puts it to sleep again
+    at(far, Cx + Mob.WakeCells, Cy)
+    m.advance(200)
+    assertEquals(1, m.instance.campsAwake)
+    at(far, Cx + Mob.WakeCells + 1, Cy)
+    m.advance(200)
+    assertEquals(0, m.instance.campsAwake)
+  }
+
+  @Test def awakeItsMobsStrollAboutTheirHomes(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal", count = 5)
+    // Near enough to see them, too far to be set upon
+    val watcher = m.join(CharacterId.Spaceman, Cx + 45, Cy)
+    val moved = mutable.Set[MobState]()
+    val stepsAt = mutable.Map[MobState, mutable.Buffer[Long]]()
+    val was = mutable.Map[MobState, (Int, Int)]()
+    mobs(m).foreach(mob => was(mob) = where(mob.player))
+    m.clockwork.afterEach = { what =>
+      if (what == "mobs") mobs(m).foreach { mob =>
+        val now = where(mob.player)
+        assertTrue(s"no further than a stroll from home: $now from ${(mob.homeX, mob.homeY)}",
+          Math.abs(now._1 - mob.homeX) <= Mob.StrollCells && Math.abs(now._2 - mob.homeY) <= Mob.StrollCells)
+        assertNull("after nobody", mob.target)
+        if (now != was(mob)) {
+          assertTrue("a cell at a time", Math.abs(now._1 - was(mob)._1) <= 1 && Math.abs(now._2 - was(mob)._2) <= 1)
+          moved += mob
+          stepsAt.getOrElseUpdate(mob, mutable.Buffer()) += m.at
+          was(mob) = now
+        }
+      }
+    }
+    m.advance(60000)
+    assertEquals("every one of them walked about", 5, moved.size)
+    // At a stroll: no two steps of one nearer each other than its stroll's pace
+    val stroll = Math.round(Movement.stepIntervalMs(CharacterDef.get(CharacterId.Jackal).moveSpeed, false, 0, false, false, false, 1f) * Mob.StrollPace)
+    stepsAt.values.foreach(times => times.toSeq.zip(times.toSeq.drop(1)).foreach { case (a, b) => assertTrue(s"${b - a}ms", b - a >= stroll - 10) })
+    assertEquals("no blow thrown at nobody", 0, m.instance.projectileManager.getAll.size)
+    assertEquals(watcher.getMaxHealth, watcher.getHealth)
+    // No two of a camp on one cell
+    assertEquals(5, mobs(m).map(mob => where(mob.player)).distinct.size)
+  }
+
+  @Test def aMobSetsUponWhoeverComesWithinItsReachAndNobodyFurtherOff(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti")
+    val yeti = mobs(m).head
+    val aggro = yeti.kind.mob.aggroCells.toInt
+    // As near as a stroll could never bring it within reach of
+    val p = tough(m.join(CharacterId.Spaceman, yeti.homeX + aggro + Mob.StrollCells + 2, yeti.homeY))
+    val none = blowsOn(m, p)
+    m.advance(20000)
+    assertNull("left alone", yeti.target)
+    assertTrue(none.isEmpty)
+    // Inside its reach of where it stands now: set upon
+    at(p, yeti.player.getPosition.getX + aggro, yeti.player.getPosition.getY)
+    val seenAt = m.at
+    val blows = blowsOn(m, p)
+    m.advance(200)
+    assertSame(p, yeti.target)
+    m.advance(12000)
+    assertTrue("it came for them", cells(yeti.player, p) <= 2.0)
+    assertTrue(s"and struck, again and again: $blows", blows.size >= 4)
+    assertTrue("no blow the moment it turns on someone", blows.head._1 - seenAt >= 400)
+    val blow = ProjectileDef.get(yeti.kind.primaryProjectileType)
+    blows.foreach { case (_, took) => assertEquals("its blow's own damage", blow.damage, took) }
+    val struckAt = blows.map(_._1).toSeq
+    struckAt.zip(struckAt.drop(1)).foreach { case (a, b) => assertTrue(s"${b - a}ms between two blows", b - a >= yeti.kind.mob.attackEveryMs - 40) }
+  }
+
+  @Test def itsFirstBlowComesAMomentAfterItTurnsOnSomeone(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti")
+    val yeti = mobs(m).head
+    m.join(CharacterId.Spaceman, FarX, FarY)
+    val p = tough(m.join(CharacterId.Spaceman, Cx + 60, Cy))
+    m.advance(300)
+    // Put down beside it, already within its blow's reach: seen coming all the same
+    var turnedAt = -1L
+    val blows = blowsOn(m, p, _ => if (turnedAt < 0 && yeti.target != null) turnedAt = m.at)
+    at(p, yeti.player.getPosition.getX + 2, yeti.player.getPosition.getY)
+    val putAt = m.at
+    m.advance(3000)
+    assertTrue(s"turned on them within a look round: ${turnedAt - putAt}ms", turnedAt >= putAt && turnedAt - putAt <= 110)
+    assertTrue(s"its first blow ${blows.head._1 - turnedAt}ms after", blows.head._1 - turnedAt >= 400 && blows.head._1 - turnedAt <= 700)
+  }
+
+  @Test def noTwoOfACampStandOnOneCellHoweverTheyCrowdTheirPrey(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal", count = 5)
+    val p = tough(m.join(CharacterId.Spaceman, Cx + 10, Cy))
+    var crowded = 0
+    var preyStill = true
+    m.clockwork.afterEach = { what =>
+      if (what == "mobs") {
+        val stood = mobs(m).map(mob => where(mob.player))
+        assertEquals(s"each on a cell of its own: $stood", stood.size, stood.distinct.size)
+        if (preyStill) assertFalse(s"none on their prey's: $stood", stood.contains(where(p)))
+        if (mobs(m).count(mob => cells(mob.player, p) <= 2.0) >= 4) crowded += 1
+      }
+    }
+    m.advance(300)
+    mobs(m).foreach(provoke)
+    m.advance(6000)
+    assertTrue("they were all about them", crowded > 50)
+    // ...and as their prey walks through the middle of them (onto their cells: that is the prey's doing)
+    preyStill = false
+    for (step <- 1 to 30) { at(p, Cx + 10 - step, Cy); m.advance(120) }
+  }
+
+  @Test def aStrollIsSlowerThanAChaseAndNeverSlowerThanAClientDrawsAWalk(): Unit = Sim() { clock =>
+    for (kind <- CharacterDef.mobs) {
+      val m = zone(clock, kind.id.name)
+      val mob = mobs(m).head
+      val chase = Movement.stepIntervalMs(kind.moveSpeed, false, 0, false, false, false, 1f)
+      val stroll = m.instance.mobStepMs(mob)
+      assertTrue(s"${kind.displayName} strolls a step every ${stroll}ms, chases one every ${chase}ms", stroll > chase * 1.5)
+      // RemoteMotion walks nobody slower than three cells a second
+      assertTrue(s"${kind.displayName}'s stroll, ${stroll}ms a step, is drawn as a walk", stroll <= 300)
+      mob.returning = true
+      assertEquals(s"${kind.displayName} walks home at its own pace", chase.toLong, m.instance.mobStepMs(mob))
+    }
+  }
+
+  /** How far a mob of this kind gets in a second after someone 20 cells off, and what its blow takes. */
+  private def paceAndBlow(mob: String): (Double, Int) = Sim() { clock =>
+    val m = zone(clock, mob)
+    val it = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, it.homeX + 20, it.homeY))
+    m.advance(150)
+    provoke(it)
+    m.advance(150)
+    assertSame("hurt, it turns on whoever is near enough to have done it", p, it.target)
+    val from = it.player.getPosition
+    m.advance(1000)
+    val went = cells(it.player, from.getX, from.getY)
+    val blows = blowsOn(m, p)
+    m.advance(6000)
+    val blow = ProjectileDef.get(it.kind.primaryProjectileType).damage
+    assertTrue(s"it struck: $blows", blows.nonEmpty)
+    blows.foreach { case (_, took) => assertEquals("each blow its own damage", blow, took) }
+    (went, blow)
+  }
+
+  @Test def theOnesThatLumberAreSlowAndHitHardTheOnesThatRunAreQuickAndHitLightly(): Unit = {
+    val (yetiWent, yetiBlow) = paceAndBlow("Yeti")
+    val (jackalWent, jackalBlow) = paceAndBlow("Jackal")
+    // A player walks 19 to 20 cells in a second
+    assertEquals("a Yeti's 125ms a step", 8.0, yetiWent, 1.0)
+    assertEquals("a Jackal's 57ms a step", 17.5, jackalWent, 1.0)
+    assertTrue(s"a Yeti's blow is most of a life ($yetiBlow), a Jackal's a nip ($jackalBlow)", yetiBlow >= 40 && jackalBlow <= 15)
+  }
+
+  @Test def aMobGoesNoFurtherThanItsLeashThenWalksHomeAndMends(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 8, jackal.homeY))
+    m.advance(300)
+    assertSame(p, jackal.target)
+    jackal.player.setHealth(20)
+    var furthest = 0.0
+    var gaveUpAt = -1.0
+    m.clockwork.afterEach = { _ =>
+      furthest = Math.max(furthest, cells(jackal.player, Cx, Cy))
+      if (gaveUpAt < 0 && jackal.target == null) gaveUpAt = cells(p, Cx, Cy)
+    }
+    // Walked away from at a player's pace, straight out of the camp
+    var x = p.getPosition.getX
+    while (x < Cx + 70) { x += 1; at(p, x, jackal.homeY); m.advance(50) }
+    assertTrue(s"it followed them out: $furthest cells from its camp's middle", furthest > Mob.LeashCells / 2)
+    assertTrue(s"no further than its leash and a step: $furthest", furthest <= Mob.LeashCells + 2)
+    assertEquals("and gave them up as they left its leash", Mob.LeashCells + 1.0, gaveUpAt, 3.0)
+    assertNull(jackal.target)
+    m.advance(15000)
+    assertTrue("home again", Math.abs(jackal.player.getPosition.getX - jackal.homeX) <= Mob.StrollCells &&
+      Math.abs(jackal.player.getPosition.getY - jackal.homeY) <= Mob.StrollCells)
+    assertEquals("and whole", jackal.player.getMaxHealth, jackal.player.getHealth)
+  }
+
+  @Test def someoneOutsideTheLeashIsNotGoneAfterEvenByAMobTheyHurt(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    // Within its sight, a step past its leash of the camp's middle
+    m.join(CharacterId.Spaceman, Cx + Mob.LeashCells + 1, Cy)
+    m.advance(300)
+    provoke(jackal)
+    m.advance(2000)
+    assertNull(jackal.target)
+    assertTrue("it stays about its home", cells(jackal.player, jackal.homeX, jackal.homeY) <= Mob.StrollCells * 1.5)
+  }
+
+  @Test def noMobsBlowLandsOnAnother(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti", count = 2)
+    val Seq(a, b) = mobs(m)
+    val p = m.join(CharacterId.Spaceman, FarX, FarY)
+    assertTrue(m.instance.isTeammate(a.player.getId, b.player.getId))
+    assertFalse(m.instance.isTeammate(a.player.getId, p.getId))
+    assertFalse(m.instance.isTeammate(p.getId, b.player.getId))
+    at(a.player, 60, 60)
+    at(b.player, 62, 60)
+    val blow = a.kind.primaryProjectileType
+    m.tickUntilGone(m.launch(a.player, blow, 1f, 0f))
+    assertEquals("a mob's blow passes another by", b.player.getMaxHealth, b.player.getHealth)
+    // The very blow, from a player standing there, lands
+    at(p, 60, 60)
+    at(a.player, 100, 100)
+    m.tickUntilGone(m.launch(p, blow, 1f, 0f))
+    assertEquals(b.player.getMaxHealth - ProjectileDef.get(blow).damage, b.player.getHealth)
+  }
+
+  @Test def aKilledMobScoresNothingAndIsBackAtItsHomeInItsTime(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 3, jackal.homeY))
+    m.advance(100)
+    jackal.player.setHealth(1)
+    m.clearSent()
+    // (Wherever it has got to by now, a shot straight at it)
+    val jp = jackal.player.getPosition
+    val d = Math.max(1.0, cells(p, jackal.player))
+    m.launch(p, ProjectileType.NORMAL, ((jp.getX - p.getPosition.getX) / d).toFloat, ((jp.getY - p.getPosition.getY) / d).toFloat)
+    m.advance(600)
+    assertTrue("killed", jackal.player.isDead)
+    val diedAt = m.at
+    assertEquals("no kill for it", 0, m.instance.killTracker.getKills(p.getId))
+    assertEquals("and nobody's death", 0, m.instance.killTracker.getDeaths(jackal.player.getId))
+    val kills = m.sent(p).collect { case e: GameEventPacket if e.getEventType == GameEvent.KILL => e }
+    assertEquals("its death is told, once", 1, kills.size)
+    assertEquals(jackal.player.getId, kills.head.getTargetId)
+    assertEquals("naming what it was", CharacterId.Jackal.id + 1, kills.head.getRank.toInt)
+    assertEquals("with its killer's tally as it stood", 0, kills.head.getKills.toInt)
+    // Not back as a player is, three seconds on; back in its own time, at home and whole
+    m.advance(Mob.RespawnMs - 1500)
+    assertTrue(s"still dead ${m.at - diedAt}ms on", jackal.player.isDead)
+    m.clearSent()
+    m.advance(2000)
+    assertFalse("back", jackal.player.isDead)
+    assertEquals(jackal.player.getMaxHealth, jackal.player.getHealth)
+    assertTrue("about its home", cells(jackal.player, jackal.homeX, jackal.homeY) <= 3)
+    assertTrue("and said to be", m.sent(p).exists { case e: GameEventPacket => e.getEventType == GameEvent.RESPAWN && e.getPlayerId == jackal.player.getId; case _ => false })
+  }
+
+  @Test def aMobsDeadAreCountedBackWhileItsCampSleeps(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 3, jackal.homeY))
+    m.advance(200)
+    jackal.player.damage(100000)
+    // Gone before the camp has looked round again, and away for longer than a mob stays dead
+    at(p, FarX, FarY)
+    m.advance(Mob.RespawnMs + 1000)
+    assertEquals(0, m.instance.campsAwake)
+    assertTrue("nothing is done about a sleeping camp", jackal.player.isDead)
+    at(p, Cx + 50, Cy)
+    m.advance(250)
+    assertFalse("back as the camp wakes", jackal.player.isDead)
+    assertEquals((jackal.homeX, jackal.homeY), where(jackal.player))
+  }
+
+  @Test def aCampGoingToSleepHasItsMobsHomeAndWhole(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti")
+    val yeti = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, yeti.homeX + 6, yeti.homeY + 12))
+    m.advance(200)
+    provoke(yeti)
+    m.advance(1500)
+    yeti.player.setHealth(40)
+    assertNotEquals("out after them", (yeti.homeX, yeti.homeY), where(yeti.player))
+    at(p, FarX, FarY)
+    m.advance(150)
+    assertEquals(0, m.instance.campsAwake)
+    assertEquals((yeti.homeX, yeti.homeY), where(yeti.player))
+    assertEquals(yeti.player.getMaxHealth, yeti.player.getHealth)
+    assertNull(yeti.target)
+  }
+
+  @Test def aMobsKillIsADeathLikeAnyOther(): Unit = Sim() { clock =>
+    val m = zone(clock, "Yeti")
+    val yeti = mobs(m).head
+    val p = m.join(CharacterId.Spaceman, yeti.homeX + 2, yeti.homeY)
+    p.setHealth(30)
+    m.clearSent()
+    m.advance(2500)
+    assertTrue("one blow of a Yeti's", p.isDead || m.instance.killTracker.getDeaths(p.getId) == 1)
+    assertEquals("a death on their tally", 1, m.instance.killTracker.getDeaths(p.getId))
+    val kill = m.sent(p).collectFirst { case e: GameEventPacket if e.getEventType == GameEvent.KILL => e }.get
+    assertEquals("the mob's kill", yeti.player.getId, kill.getPlayerId)
+    assertEquals(p.getId, kill.getTargetId)
+    // They come back as anyone does, where the world puts them (here, its one spawn point)
+    m.advance(4000)
+    assertFalse(p.isDead)
+    assertEquals((FarX, FarY), where(p))
+    // And with nobody left, the mob goes home
+    m.advance(300)
+    assertNull(yeti.target)
+  }
+
+  @Test def anArrivalStillSafeIsLeftAlone(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 4, jackal.homeY))
+    p.setSafeUntil(com.gridgame.common.GameClock.now() + Crossing.SafeMs)
+    val blows = blowsOn(m, p)
+    m.advance(Crossing.SafeMs - 200)
+    assertNull("nothing comes at whoever nothing can strike", jackal.target)
+    assertTrue(blows.isEmpty)
+    at(p, jackal.player.getPosition.getX + 4, jackal.player.getPosition.getY)
+    m.advance(400)
+    assertSame("until it is over", p, jackal.target)
+  }
+
+  @Test def aHeldMobNeitherWalksNorStrikes(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal")
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 6, jackal.homeY))
+    m.advance(150)
+    val stood = where(jackal.player)
+    jackal.player.setRootedUntil(com.gridgame.common.GameClock.now() + 2000)
+    m.advance(1900)
+    assertEquals("rooted, it stays where it stands", stood, where(jackal.player))
+    m.advance(1500)
+    assertTrue("then it comes on", cells(jackal.player, p) <= 2.0)
+    val blows = blowsOn(m, p)
+    jackal.player.setStunnedUntil(com.gridgame.common.GameClock.now() + 3000)
+    m.advance(2900)
+    assertTrue("stunned, it strikes nobody", blows.isEmpty)
+    m.advance(2000)
+    assertTrue("and then does", blows.nonEmpty)
+  }
+
+  @Test def aMobWalksRoundWhatIsInItsWay(): Unit = Sim() { clock =>
+    // A wall across the way, nine cells long, between where the mob lives and where its prey stands
+    val wall = for (y <- Cy - 12 to Cy + 12) yield (Cx + 8, y)
+    val m = zone(clock, "Jackal", walls = wall)
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, Cx + 11, jackal.homeY))
+    val blows = blowsOn(m, p, _ => {
+      val (x, y) = where(jackal.player)
+      assertTrue(s"never in the wall: ($x,$y)", m.world.isWalkable(x, y))
+    })
+    m.advance(300)
+    provoke(jackal)
+    m.advance(8000)
+    assertTrue(s"round the end of it, and on them: ${cells(jackal.player, p)} cells off", cells(jackal.player, p) <= 2.0)
+    assertTrue("with a blow or two", blows.nonEmpty)
+  }
+
+  @Test def noMobStepsOntoAGatesPad(): Unit = Sim() { clock =>
+    // A pad a few cells from the camp, someone standing in the middle of it
+    val gate = Gate("east", "wildwood", "west", Cx + 10, Cy - 6, 6, 13, Cx + 4, Cy)
+    val m = zone(clock, "Jackal", gates = Seq(gate))
+    val jackal = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, Cx + 13, Cy))
+    m.clockwork.afterEach = { _ =>
+      val (x, y) = where(jackal.player)
+      assertNull(s"never on the pad: ($x,$y)", m.world.gateAt(x, y))
+    }
+    m.advance(300)
+    provoke(jackal)
+    m.advance(6000)
+    assertSame(p, jackal.target)
+    assertTrue("as near as the pad lets it", cells(jackal.player, p) <= 4.5)
+  }
+
+  @Test def whoeverIsInSightIsToldOfAMobAsOfAPlayer(): Unit = Sim() { clock =>
+    val m = zone(clock, "Jackal", count = 4, byRange = true)
+    val near = m.arrive(CharacterId.Spaceman, new Position(Cx + 40, Cy))
+    val far = m.arrive(CharacterId.Spaceman, new Position(FarX, FarY))
+    m.advance(90)
+    val ids = mobs(m).map(_.player.getId).toSet
+    val told = m.sent(near)
+    val joins = told.collect { case j: PlayerJoinPacket if ids(j.getPlayerId) => j }
+    assertEquals("each of the camp, by who it is", ids, joins.map(_.getPlayerId).toSet)
+    joins.foreach { j =>
+      assertEquals(CharacterId.Jackal.id, j.getCharacterId)
+      assertEquals("Jackal", j.getPlayerName)
+    }
+    assertTrue("and how it is", told.exists { case u: PlayerUpdatePacket => ids(u.getPlayerId) && u.getHealth == 60; case _ => false })
+    m.advance(20000)
+    assertTrue("their strolling told as steps are", m.sent(near).exists(_.isInstanceOf[PlayerStepPacket]))
+    val farHeard = m.sent(far)
+    assertTrue("out of sight, nothing of them", !farHeard.exists { case j: PlayerJoinPacket => ids(j.getPlayerId); case _ => false } &&
+      !farHeard.exists(_.isInstanceOf[PlayerStepPacket]))
+  }
+}

@@ -85,7 +85,9 @@ class ClientMain extends Application with Screens {
   private[client] def showGameScene(stage: Stage): Unit = matchWindow.open(stage)
   private[client] def showProblemReport(stage: Stage, about: ReportAbout): Unit = new ReportDialog(this).show(stage, about)
 
-  private[client] def enterMmo(stage: Stage): Unit = {
+  private[client] def showMmo(stage: Stage): Unit = new MmoScreen(this).show(stage)
+
+  private[client] def enterMmo(stage: Stage, refused: Byte => Unit): Unit = {
     // Set before sending, as practice's are: the reply can beat the next line on a local server. The
     // world starts at once, so the JOINED it opens with must not bring up the lobby room
     client.lobbyJoinedListener = () => ()
@@ -93,11 +95,10 @@ class ClientMain extends Application with Screens {
     // (GameClient's MatchConnection), and the world starts afresh in it
     client.gameStartingListener = () => Platform.runLater(() => if (!matchWindow.isOpen) showGameScene(stage))
     client.lobbyActionFailedListener = reason => Platform.runLater(() => {
-      // Refused (full, too soon after the last time, or the server couldn't open it). The page the
-      // button was pressed on has lost its listeners to these, so the browser comes up in its place
+      // Refused (full, too soon after the last time, or the server couldn't open it): the page says why
       if (client.clientState != com.gridgame.client.game.ClientState.PLAYING) {
         client.isMmoMode = false
-        showLobbyBrowser(stage, Theme.worldFailureMessage(reason), error = true)
+        refused(reason)
       }
     })
     client.joinMmo()

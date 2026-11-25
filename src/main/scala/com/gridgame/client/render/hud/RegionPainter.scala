@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.gl.DisplayFont.Face
 import com.gridgame.client.i18n.Messages
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Region, WorldData}
+import com.gridgame.common.model.Region
 
 /**
  * The MMO's part of the HUD (design/mmo.md), in the same glass as the rest (hud/HudStyle). Its world
@@ -12,9 +12,10 @@ import com.gridgame.common.model.{Region, WorldData}
  * renderer's `currentRegion`), or the wilds between them; and walking into a region announces it, its
  * name lettered big where a kill is announced, in its theme's colours: gold for the hub, ember for the
  * volcano, violet for the night, sky for the sea and space, dusk for the snow, leaf for the green.
- * A region left and come back to within `QuietMs` isn't announced again: a border walked along would
+ * A region left and come back to within `RegionTitles.QuietMs` isn't announced again: a border walked along would
  * announce it at every step. Nor is a zone's region walked into from the gate we came through: the
- * zone's name, lettered as we crossed, was its announcement.
+ * zone's name, lettered as we crossed, was its announcement. Which region is named and which lettered,
+ * and when, is `RegionTitles`' to say; this draws it.
  *
  * Through a gate into the next zone (client.zoneChange: the renderer darkens the frame as we go, and
  * lightens it as the next zone places us), the zone's name is lettered over the middle of the screen as
@@ -26,19 +27,14 @@ private[render] final class RegionPainter(ctx: RenderContext) {
 
   private val style = new HudStyle(ctx)
 
-  // How long a region's name is up as it is entered, and how long it fades over at the end
-  private val ShowMs = 2600f
+  // How long a region's name is up as it is entered (RegionTitles), and how long it fades over at the end
+  private val ShowMs = RegionTitles.ShowMs.toFloat
   private val FadeMs = 500f
-  private val QuietMs = 20000L
 
-  private var world: WorldData = _
-  private var shown: Region = _                  // the region the pill names (null: the wilds)
+  private val said = new RegionTitles
+  private var shown: Region = _                  // the region the pill's words are of (null: the wilds)
   private var label: String = ""                 // the pill's words
   private var face: Face = Face.Leaf
-  private var announced: Region = _              // the last region whose name went up, and when
-  private var announcedAt = 0L
-  private var title: String = ""
-  private var titleFace: Face = Face.Leaf
   private var sWilds: String = _
   // Each region's name in capitals, made once a world, so a frame allocates nothing
   private val titles = new java.util.IdentityHashMap[Region, String]()
@@ -53,9 +49,11 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     drawZoneTitle(screenW, screenH)
     if (sWilds == null) sWilds = Messages.t("THE WILDS")
     val w = client.getWorld
-    if (w ne world) {
+    val placed = client.isPlaced
+    // Come through a gate (a crossing's, under way or just over): the zone's name, lettered over the
+    // frame, is its region's announcement (a zone has its region and no other)
+    if (said.frame(w, currentRegion, placed, client.zoneChange != null, frameTimeMs)) {
       // A new world: its regions' names lettered now, not in the frame that first shows one
-      world = w
       titles.clear()
       w.regions.foreach { r =>
         val t = r.name.toUpperCase(java.util.Locale.ROOT)
@@ -63,22 +61,14 @@ private[render] final class RegionPainter(ctx: RenderContext) {
         display.prewarm(t)
       }
       shown = null; label = sWilds; face = Face.Leaf
-      announced = null; announcedAt = 0L
-      // Come through a gate: the zone's name, just lettered over the frame, is its region's announcement
-      // (a zone has its region and no other), so walking into it from the gate doesn't say it again
-      if (client.zoneChange != null && w.regions.nonEmpty) { announced = w.regions.head; announcedAt = frameTimeMs }
     }
     // Nowhere yet until the server has put us somewhere: where we are drawn until then is a stand-in
-    if (!client.isPlaced) return
-    val r = currentRegion
+    if (!placed) return
+    val r = said.shown
     if (r ne shown) {
       shown = r
       label = if (r == null) sWilds else titles.getOrDefault(r, sWilds)
       face = faceOf(r)
-      if (r != null && ((r ne announced) || frameTimeMs - announcedAt > QuietMs)) {
-        announced = r; announcedAt = frameTimeMs
-        title = label; titleFace = face
-      }
     }
     drawPill(screenW)
     drawTitle(screenW, screenH)
@@ -150,9 +140,12 @@ private[render] final class RegionPainter(ctx: RenderContext) {
 
   /** The region just entered, lettered big where a kill is announced, popping in as a kill's title does. */
   private def drawTitle(screenW: Int, screenH: Int): Unit = {
-    if (announced == null) return
-    val since = (frameTimeMs - announcedAt).toFloat
+    val region = said.title
+    if (region == null) return
+    val since = (frameTimeMs - said.titleAt).toFloat
     if (since < 0f || since > ShowMs) return
+    val title = titles.getOrDefault(region, "")
+    val titleFace = faceOf(region)
     val a = Math.min(1f, since / 80f) * Math.min(1f, (ShowMs - since) / FadeMs)
     val s = KillBannerPainter.pop(since, 1.5f) * 0.85f
     val cy = Math.round(Math.max(112f, screenH * 0.2f)).toFloat

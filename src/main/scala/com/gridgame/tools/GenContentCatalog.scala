@@ -5,7 +5,7 @@ import com.gridgame.common.model.{CharacterDef, ItemType}
 
 /**
  * Dev tool: emits the English i18n catalog entries for shared game content
- * (character names/descriptions, ability names/descriptions, item names) as a
+ * (character names/descriptions, ability names/descriptions, the mobs' names, item names) as a
  * flat JSON object on stdout, keyed to match [[com.gridgame.client.i18n.I18n]].
  *
  * Run:  bazel run //src/main/scala/com/gridgame/tools:gencontent 2>/dev/null
@@ -25,6 +25,9 @@ object GenContentCatalog {
       obj.addProperty(s"char.$id.e.name", d.eAbility.name)
       obj.addProperty(s"char.$id.e.desc", d.eAbility.description)
     }
+    // The MMO's mobs: a name each, which is all of one that is ever shown (over its head, in the
+    // kill feed when it kills someone); it has no abilities to name
+    CharacterDef.mobs.foreach(d => obj.addProperty(s"char.${d.id.id}.name", d.displayName))
     ItemType.all.foreach(t => obj.addProperty(s"item.${t.id}", t.name))
     val gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
     println(gson.toJson(obj))

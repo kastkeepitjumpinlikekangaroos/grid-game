@@ -49,6 +49,21 @@ class ProjectileTerrainTest {
   }
 
   @Test
+  def aShotEndsWhereAZonesOwnGroundDoesNotOutOnItsApron(): Unit = {
+    // A zone of the MMO's world shows a strip of the zones beside it past its borders
+    // (WorldData.play): a shot flying out through a gate ends where the zone's ground does, as at
+    // the edge of any map, though the map goes on
+    val tiles = Array.fill(8, 12)(Tile.Grass: Tile)
+    val world = new WorldData("zone", 12, 8, tiles, Seq(new Position(4, 4)), play = Playable(2, 1, 6, 6))
+    assertFalse(proj(7.45f, 3f, 1f, 0f).isOutOfBounds(world))
+    assertTrue("past its east edge, on the apron", proj(7.55f, 3f, 1f, 0f).isOutOfBounds(world))
+    assertFalse(proj(2f, 3f, -1f, 0f).isOutOfBounds(world))
+    assertTrue("past its west edge", proj(1.45f, 3f, -1f, 0f).isOutOfBounds(world))
+    assertTrue("past its north edge", proj(4f, 0.45f, 0f, -1f).isOutOfBounds(world))
+    assertTrue("and the apron stops one as a wall does", proj(9f, 3f, 1f, 0f).hitsTerrain(world))
+  }
+
+  @Test
   def ricochetLeavesTheShardOnTheWalkableSideOfTheFace(): Unit = {
     CharacterDef.all // registers every ProjectileDef, including the shard's bounce count
     val world = worldWithWall(4, 3)

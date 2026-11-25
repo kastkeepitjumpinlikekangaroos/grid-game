@@ -120,6 +120,10 @@ are designed and judged is scripts/SOUNDS.md.
   rather than world X, scaled by `Constants.AUDIO_PAN_RANGE_CELLS`.
   `hit_taken`/`hit_dealt` are deliberately left centred — they are about you, not
   about a location in the arena.
+- **A mob has no row** (the MMO's: design/mmo.md, *Mobs*): its blow is heard as its type is
+  (`forAttack`'s `byType`), each mob's type set to the nearest sound the roster has (a bite a jaw's
+  chomp, the Yeti's slam the ice chunk, the Colossus's fist the boulder, the drone's zap the laser) until they have sounds of
+  their own, and that one sound is what `soundsOf` readies as a mob comes into sight.
 - **Adding a character**: a `hears(...)` row in `AbilitySounds.scala`, and each sound it names in
   `scripts/sound_attacks.py` (an attack that throws something) or `scripts/sound_casts.py` (one
   that throws nothing); then `python3 scripts/generate_sounds.py`, which refuses to run while the

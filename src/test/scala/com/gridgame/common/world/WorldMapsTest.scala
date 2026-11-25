@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Gate, Position, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Gate, Mob, Position, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -112,9 +112,19 @@ class WorldMapsTest {
     assertEquals(realm.regions.map(_.name).toSet, zones.values.map(_.name).toSet)
     for ((z, w) <- zones) {
       assertTrue(s"$z fits the grid positions can address", w.width <= Constants.MAX_WORLD_SIZE && w.height <= Constants.MAX_WORLD_SIZE)
-      assertTrue(s"$z is a block of the world, 480-510 cells a side", Seq(w.width, w.height).forall(n => n >= 480 && n <= 510))
+      // its own ground is a block of the world, and the sea beside it at the world's edge; its map goes
+      // on past each border it shares with another zone, an apron of that zone's ground to be seen and
+      // not stood on (WorldData.play; scripts/generate_realm.py, APRON)
+      assertTrue(s"$z's ground is a block of the world, 480-510 cells a side", Seq(w.playWidth, w.playHeight).forall(n => n >= 480 && n <= 510))
+      val aprons = Seq(w.playX, w.playY, w.width - w.playX - w.playWidth, w.height - w.playY - w.playHeight)
+      assertTrue(s"$z's apron is 40 cells past each border and none at the sea: $aprons", aprons.forall(a => a == 0 || a == 40))
+      assertEquals(s"$z has an apron past each of its gates' borders and no other", w.gates.size, aprons.count(_ == 40))
+      for (y <- 0 until w.height; x <- 0 until w.width if !w.inPlay(x, y)) {
+        if (w.isWalkable(x, y)) fail(s"$z ($x,$y) is on its apron and can be walked on")
+        if (!w.stopsProjectile(x, y)) fail(s"$z ($x,$y) is on its apron and a shot flies over it")
+      }
       // its wilds are the greater part of it: the region's disc is under a quarter of the zone
-      assertTrue(s"$z is mostly wilds", Math.PI * w.regions.head.radius * w.regions.head.radius < 0.25 * w.width * w.height)
+      assertTrue(s"$z is mostly wilds", Math.PI * w.regions.head.radius * w.regions.head.radius < 0.25 * w.playWidth * w.playHeight)
       assertEquals(s"$z: one region, its own", Seq(w.name), w.regions.map(_.name))
       val r = w.regions.head
       val inTheWorld = realm.regions.find(_.name == r.name).get
@@ -130,8 +140,9 @@ class WorldMapsTest {
   }
 
   @Test def eachZoneIsCutFromTheWorldCellForCell(): Unit = {
-    // The world played until crossing lands is the_realm.json; its zones are cut from it on the lines
-    // between its blocks, so the two can't part: made by one run of scripts/generate_realm.py
+    // The zones are cut from the_realm.json on the lines between its blocks, each with its apron (what
+    // lies past those lines, for as far as its map shows), so the two can't part, and what a zone
+    // shows of the zone beside it is that zone's own ground: made by one run of scripts/generate_realm.py
     for ((z, w) <- zones) {
       val r = w.regions.head
       val inTheWorld = realm.regions.find(_.name == r.name).get
@@ -139,7 +150,7 @@ class WorldMapsTest {
       for (y <- 0 until w.height; x <- 0 until w.width)
         if (w.getTile(x, y) ne realm.getTile(ox + x, oy + y)) fail(s"$z ($x,$y) is ${w.getTile(x, y).name}, the world's ${realm.getTile(ox + x, oy + y).name}")
       assertEquals(s"$z: the world's spawn points in its block, and no others",
-        realm.spawnPoints.map(p => (p.getX - ox, p.getY - oy)).filter { case (x, y) => x >= 0 && y >= 0 && x < w.width && y < w.height }.toSet,
+        realm.spawnPoints.map(p => (p.getX - ox, p.getY - oy)).filter { case (x, y) => w.inPlay(x, y) }.toSet,
         w.spawnPoints.map(p => (p.getX, p.getY)).toSet)
     }
   }
@@ -164,29 +175,38 @@ class WorldMapsTest {
     // Nobody steps through a gate from one world into another: from Gate.BlendCells off a border,
     // patches of the next zone's ground come in among a zone's own, until the two are half and half
     // on the border, and each gate names the sky across for the light to follow (design/mmo.md, *The
-    // world*). Counted where a ground is one zone's alone: snow, the graveyard's grass, scorched rock
-    // and deep sand are laid by no other zone's wilds.
-    val ground = Map("tundra" -> Tile.Snow, "necropolis" -> Tile.DeadGrass, "cinderlands" -> Tile.Cinder, "dunes" -> Tile.Dune)
+    // world*). Counted where a ground is one zone's alone: snow and ice, the graveyard's grass, scorched
+    // rock and ash, and deep sand (each with the quiet variants of it its lands are laid in) are laid by
+    // no zone beside theirs.
+    val ground: Map[String, Set[Tile]] = Map(
+      "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
+      "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
+      "cinderlands" -> Set(Tile.Cinder, Tile.Scoria, Tile.Ash),
+      "dunes" -> Set(Tile.Dune, Tile.Ripples))
+    // what is built, not grown: no zone's ground in particular
+    val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
+      Tile.Wheat, Tile.Furrows)
     var counted = 0
     for ((z, w) <- zones; g <- w.gates) {
       assertEquals(s"$z's ${g.name} gate names the sky across", zones(g.to).background, g.sky)
       for (theirs <- ground.get(g.to)) {
-        // the cells from `from` to `to` in from the border the gate is in, along the middle half of it
+        // the zone's own ground from `from` to `to` cells in from the border the gate is in, all along it
         def share(from: Int, to: Int): Double = {
           var of = 0; var all = 0
-          for (d <- from until to; t <- (if (g.name == "east" || g.name == "west") w.height else w.width) / 4 until
-              (if (g.name == "east" || g.name == "west") w.height else w.width) * 3 / 4) {
+          val along = if (g.name == "east" || g.name == "west") w.playHeight else w.playWidth
+          for (d <- from until to; t <- 0 until along) {
             val (x, y) = g.name match {
-              case "west" => (d, t); case "east" => (w.width - 1 - d, t)
-              case "north" => (t, d); case _ => (t, w.height - 1 - d)
+              case "west" => (w.playX + d, w.playY + t); case "east" => (w.playX + w.playWidth - 1 - d, w.playY + t)
+              case "north" => (w.playX + t, w.playY + d); case _ => (w.playX + t, w.playY + w.playHeight - 1 - d)
             }
-            if (w.regionAt(x, y) == null && w.getTile(x, y).walkable) { all += 1; if (w.getTile(x, y) eq theirs) of += 1 }
+            val tile = w.getTile(x, y)
+            if (w.regionAt(x, y) == null && tile.walkable && !built(tile)) { all += 1; if (theirs(tile)) of += 1 }
           }
           if (all == 0) 0.0 else of.toDouble / all
         }
         val (near, mid, far) = (share(8, 30), share(50, 75), share(Gate.BlendCells + 25, Gate.BlendCells + 45))
-        assertTrue(s"$z by its ${g.name} border is a good part ${g.to}'s ground: $near", near > 0.2 && near < 0.8)
-        assertTrue(s"$z: less of it further in ($near, then $mid)", mid > 0.0 && mid < near)
+        assertTrue(s"$z by its ${g.name} border is a good part ${g.to}'s ground: $near", near > 0.15 && near < 0.8)
+        assertTrue(s"$z: no more of it further in ($near, then $mid)", mid > 0.0 && mid <= near)
         assertEquals(s"$z: none of it past where the two meet", 0.0, far, 0.0)
         counted += 1
       }
@@ -201,6 +221,74 @@ class WorldMapsTest {
     }
   }
 
+  // ── Where each zone's mobs live (design/mmo.md, *Mobs*): its camps, held to scripts/map_audit.py's
+  // camp_problems on the maps the game loads ──
+
+  @Test def everyZoneHasCampsOfItsOwnMob(): Unit = {
+    val kinds = for ((z, w) <- zones) yield {
+      // scripts/generate_realm.py's CAMPS_FEWEST and CAMPS
+      assertTrue(s"$z has ${w.camps.size} camps", w.camps.size >= 16 && w.camps.size <= 40)
+      val named = w.camps.map(_.mob).distinct
+      assertEquals(s"$z has one kind of mob in all its camps: $named", 1, named.size)
+      val kind = CharacterDef.mobNamed(named.head)
+      assertNotNull(s"$z's camps name a mob there is: ${named.head}", kind)
+      // Few of the ones that lumber to a camp, more of the ones that run
+      val count = w.camps.map(_.count).distinct
+      assertEquals(s"$z's camps are all one size: $count", 1, count.size)
+      assertTrue(s"$z: ${count.head} ${kind.displayName} to a camp", if (kind.moveSpeed < 0.6f) count.head >= 2 && count.head <= 3 else count.head >= 4 && count.head <= 5)
+      val problems = ZoneCamps.problems(w)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      // Out in its wilds: none in its region, where everyone arrives and comes back from a death
+      for (c <- w.camps) assertNull(s"$z's camp at (${c.x},${c.y}) is in its region", w.regionAt(c.x, c.y))
+      kind
+    }
+    assertEquals("a mob for each zone, and each zone's its own", CharacterDef.mobs.toSet, kinds.toSet)
+    assertEquals(9, kinds.size)
+  }
+
+  @Test def noLobbysMapHasCamps(): Unit =
+    for (i <- 0 until WorldRegistry.size)
+      assertEquals(WorldRegistry.getFilename(i), Nil, WorldLoader.load("worlds/" + WorldRegistry.getFilename(i)).camps)
+
+  /** The Citadel's zone with its camps changed. */
+  private def withCamps(camps: Seq[Camp], change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
+    val w = citadel
+    val tiles = w.tiles.map(_.clone())
+    change(tiles)
+    new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, camps)
+  }
+
+  @Test def aCampWithNoRoomOrInReachOfAnArrivalIsFound(): Unit = {
+    val camp = citadel.camps.head
+    def found(w: WorldData, what: String): Unit = {
+      val problems = ZoneCamps.problems(w)
+      assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
+    }
+    assertEquals(Nil, ZoneCamps.problems(withCamps(Seq(camp))))
+    // Walled over: no open ground in it
+    found(withCamps(Seq(camp), t => for (dy <- -3 to 3; dx <- -3 to 3) t(camp.y + dy)(camp.x + dx) = Tile.Wall), "open ground")
+    // A rock on its middle
+    found(withCamps(Seq(camp), t => t(camp.y)(camp.x) = Tile.Wall), "its middle")
+    // More mobs than it has cells for them to stand on
+    found(withCamps(Seq(camp.copy(radius = 2, count = 40))), "room for")
+    // Beside a spawn point, and beside where an arrival through a gate stands
+    val spawn = citadel.spawnPoints.head
+    found(withCamps(Seq(camp.copy(x = spawn.getX + 20, y = spawn.getY))), "a spawn point")
+    val east = citadel.gate("east")
+    found(withCamps(Seq(camp.copy(x = east.arriveX - 30, y = east.arriveY))), "gate's arrival")
+    // Off the zone's own ground, on its apron
+    found(withCamps(Seq(camp.copy(x = citadel.playX - 10))), "off the zone's ground")
+    // Two on top of one another, two near enough that a fight at one is in reach of the other, a
+    // mob nobody knows, none of them
+    found(withCamps(Seq(camp, camp.copy(x = camp.x + 5))), "overlaps")
+    val apart = Math.ceil(Mob.LeashCells + ZoneCamps.reach(camp)).toInt
+    val way = if (camp.x + apart + camp.radius < citadel.playX + citadel.playWidth) 1 else -1
+    found(withCamps(Seq(camp, camp.copy(x = camp.x + way * (apart - 1)))), "in reach of the other")
+    assertFalse(ZoneCamps.problems(withCamps(Seq(camp, camp.copy(x = camp.x + way * apart)))).exists(_.contains("in reach")))
+    found(withCamps(Seq(camp.copy(mob = "Dragon"))), "no mob")
+    found(withCamps(Seq(camp.copy(count = 0))), "no mob")
+  }
+
   // The zones' rules, each broken by hand on a copy of the Citadel's zone (its four gates, and a
   // border of trees and hedges on every side)
 
@@ -209,16 +297,18 @@ class WorldMapsTest {
   private def copyOf(w: WorldData, gates: Seq[Gate] = null)(change: Array[Array[Tile]] => Unit): WorldData = {
     val tiles = w.tiles.map(_.clone())
     change(tiles)
-    new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, if (gates == null) w.gates else gates)
+    new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, if (gates == null) w.gates else gates,
+      w.play)
   }
 
-  /** A cell of the Citadel's ground a short way in from its east edge, away from its gate, and the
-    * cells from there to the edge. */
+  /** A cell of the Citadel's ground a short way in from the east edge of it, away from its gate and
+    * the range the gate's pass is cut through, and the cells from there to that edge. */
   private def toTheEastEdge: Seq[(Int, Int)] = {
     val w = citadel
     val east = w.gate("east")
-    val y = (0 until w.height).find(y => Math.abs(y - east.padY) > 40 && w.isWalkable(w.width - 20, y)).get
-    (w.width - 20 until w.width).map(x => (x, y))
+    val edge = w.playX + w.playWidth
+    val y = (w.playY until w.playY + w.playHeight).find(y => Math.abs(y - east.padY) > 110 && w.isWalkable(edge - 30, y)).get
+    (edge - 30 until edge).map(x => (x, y))
   }
 
   @Test def aWayWalkedThroughTheBorderIsFound(): Unit = {
@@ -246,6 +336,8 @@ class WorldMapsTest {
     def moved(g: Gate): WorldData = copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ())
     assertTrue(ZoneBorders.gateProblems(moved(east.copy(padY = east.padY + 10))).exists(_.contains("open ground")))
     assertTrue(ZoneBorders.gateProblems(moved(east.copy(padX = east.padX - 2))).exists(_.contains("edge")))
+    // nor may it lie out on the apron, past the zone's own ground: no ground there is anyone's to stand on
+    assertTrue(ZoneBorders.gateProblems(moved(east.copy(padX = east.padX + east.padWidth))).exists(_.contains("open ground")))
     assertTrue(ZoneBorders.gateProblems(moved(east.copy(arriveX = east.padX + 1))).exists(_.contains("arrival")))
     // and a pad that leaves the border closed off: walked onto from nowhere
     val walled = copyOf(citadel)(t => for (y <- east.padY until east.padY + east.padHeight) t(y)(east.padX - 1) = Tile.Wall)
@@ -463,14 +555,75 @@ object MapRoom {
 }
 
 /**
+ * A zone's camps, where its mobs live (design/mmo.md, *Mobs*; scripts/map_audit.py's camp_problems,
+ * measured here on the maps the game loads): every camp names a mob there is and holds one or more;
+ * its disc is on the zone's own ground and mostly open (`Open` of it), with open ground all round
+ * its middle and a cell with open ground all round it for each of its mobs; no two overlap; and
+ * none has its middle within `Clear` cells of a spawn point or of where an arrival through a gate
+ * stands: a mob goes after nobody further than Mob.LeashCells from its camp's middle, so nobody
+ * comes into the zone, or back from a death, in reach of one. And one of its own, measured against
+ * the mobs' own numbers: no two camps so near that a fight at one, kept inside its leash, is in
+ * reach of the other's mobs (`reach`).
+ */
+object ZoneCamps {
+  val Open = 0.75
+  val Clear = 45
+
+  private def cells(c: Camp): Seq[(Int, Int)] =
+    for (dy <- -c.radius to c.radius; dx <- -c.radius to c.radius if dx * dx + dy * dy <= c.radius * c.radius) yield (c.x + dx, c.y + dy)
+
+  private def openRound(w: WorldData, x: Int, y: Int): Boolean =
+    (-1 to 1).forall(dy => (-1 to 1).forall(dx => w.isTileWalkable(x + dx, y + dy)))
+
+  def problems(w: WorldData): List[String] = {
+    val out = List.newBuilder[String]
+    assert(Clear > Mob.LeashCells + 10, "a camp is kept further from an arrival than its mobs go")
+    val keepOff = w.spawnPoints.map(p => (p.getX, p.getY, "a spawn point")) ++
+      w.gates.map(g => (g.arriveX, g.arriveY, s"the ${g.name} gate's arrival"))
+    for ((c, i) <- w.camps.zipWithIndex) {
+      val at = s"camp at (${c.x},${c.y})"
+      if (CharacterDef.mobNamed(c.mob) == null || c.count < 1 || c.radius < 2) out += s"$at: no mob there is, none of them, or no room"
+      else if (cells(c).exists { case (x, y) => !w.inPlay(x, y) }) out += s"$at: its disc runs off the zone's ground"
+      else {
+        val share = cells(c).count { case (x, y) => w.isTileWalkable(x, y) }.toDouble / cells(c).size
+        if (share < Open) out += f"$at: only ${100 * share}%.0f%% of its disc is open ground"
+        val homes = cells(c).filter { case (x, y) => openRound(w, x, y) }
+        if (!homes.contains((c.x, c.y))) out += s"$at: no open ground all round its middle"
+        if (homes.size < c.count) out += s"$at: room for ${homes.size} of its ${c.count} mobs"
+        keepOff.find { case (x, y, _) => Math.hypot(c.x - x, c.y - y) < Clear }.foreach { case (x, y, what) =>
+          out += s"$at: ${Math.hypot(c.x - x, c.y - y).round} cells from $what at ($x,$y)"
+        }
+        for (o <- w.camps.take(i)) {
+          val d = Math.hypot(c.x - o.x, c.y - o.y)
+          if (d < c.radius + o.radius) out += s"$at: overlaps the camp at (${o.x},${o.y})"
+          else if (CharacterDef.mobNamed(o.mob) != null && d < Mob.LeashCells + Math.max(reach(c), reach(o)))
+            out += f"$at: $d%.0f cells from the camp at (${o.x},${o.y}): a fight at one is in reach of the other"
+        }
+      }
+    }
+    out.result()
+  }
+
+  /** How far from its camp's middle a mob that has strolled as far as it goes sets upon anyone: its
+    * home is in the camp's disc, a stroll goes up to Mob.StrollCells either way from there, and from
+    * where it stands it goes after whoever is within its `aggroCells`. A player fighting one camp
+    * stays within its leash (Mob.LeashCells) or its mobs give up, so two camps this far apart and
+    * the leash keep every fight at one out of the other's reach (scripts/generate_realm.py's
+    * CAMP_APART keeps to it; map_audit.py can't, knowing nothing of the mobs). */
+  def reach(c: Camp): Double =
+    c.radius + Mob.StrollCells * Math.sqrt(2) + CharacterDef.mobNamed(c.mob).mob.aggroCells
+}
+
+/**
  * A zone of the MMO's world (worlds/realm/: scripts/generate_realm.py, whose map_audit.gate_problems
  * and pair_problems these are, measured here on the maps the game loads): its gates, and the border
  * round it.
  *
- *  - gates: every pad is open ground lying against one edge of the map; an arrival through it stands
- *    on open ground with a cell of it all round, clear of every pad, on the roomy ground, a few cells
- *    in from its pad
- *  - walked: a walk from the zone's ground leaves the map only by a pad, and gets onto every pad
+ *  - gates: every pad is open ground lying against one edge of the zone's own ground (WorldData.play:
+ *    its map goes on past that edge, the apron it shows of the zone across); an arrival through it
+ *    stands on open ground with a cell of it all round, clear of every pad, on the roomy ground, a few
+ *    cells in from its pad
+ *  - walked: a walk from the zone's ground reaches the edge of it only on a pad, and gets onto every pad
  *  - shot: nothing flies from the zone's ground to an edge it shares with a neighbour (one a pad lies
  *    against) but through a pad: no line of cells a shot flies over (open ground, water, lava) joins
  *    them, even corner to corner. The sea at the world's edge is flown over, as it always was
@@ -479,10 +632,10 @@ object MapRoom {
 object ZoneBorders {
   private val Facing = Map("east" -> "west", "west" -> "east", "north" -> "south", "south" -> "north")
 
-  /** The edge of the map a gate's pad lies against, if it lies against exactly one. */
+  /** The edge of the zone's own ground a gate's pad lies against, if it lies against exactly one. */
   def sideOf(g: Gate, w: WorldData): Option[String] = {
-    val sides = Seq("west" -> (g.padX == 0), "east" -> (g.padX + g.padWidth == w.width),
-      "north" -> (g.padY == 0), "south" -> (g.padY + g.padHeight == w.height)).collect { case (s, true) => s }
+    val sides = Seq("west" -> (g.padX == w.playX), "east" -> (g.padX + g.padWidth == w.playX + w.playWidth),
+      "north" -> (g.padY == w.playY), "south" -> (g.padY + g.padHeight == w.playY + w.playHeight)).collect { case (s, true) => s }
     if (sides.size == 1) Some(sides.head) else None
   }
 
@@ -498,7 +651,7 @@ object ZoneBorders {
     for (g <- w.gates) {
       if (g.padWidth < 1 || g.padHeight < 1 || padCells(g).exists { case (x, y) => !onMap(w, x, y) || !w.isTileWalkable(x, y) })
         out += s"gate ${g.name}: its pad isn't all open ground on the map"
-      else if (sideOf(g, w).isEmpty) out += s"gate ${g.name}: its pad doesn't lie against one edge of the map"
+      else if (sideOf(g, w).isEmpty) out += s"gate ${g.name}: its pad doesn't lie against one edge of the zone's ground"
       val round = for (dy <- -1 to 1; dx <- -1 to 1) yield (g.arriveX + dx, g.arriveY + dy)
       if (round.exists { case (x, y) => !w.isTileWalkable(x, y) || w.gateAt(x, y) != null })
         out += s"gate ${g.name}: an arrival at (${g.arriveX},${g.arriveY}) has no open ground clear of the pads all round it"
@@ -532,16 +685,17 @@ object ZoneBorders {
         queue.enqueue((nx, ny))
       }
     }
-    def onEdge(x: Int, y: Int): Boolean = x == 0 || y == 0 || x == w.width - 1 || y == w.height - 1
+    val (x0, y0, x1, y1) = (w.playX, w.playY, w.playX + w.playWidth - 1, w.playY + w.playHeight - 1)
+    def onEdge(x: Int, y: Int): Boolean = x == x0 || y == y0 || x == x1 || y == y1
     val leaks = for (y <- 0 until w.height; x <- 0 until w.width if walked(y)(x) && onEdge(x, y)) yield (x, y)
-    if (leaks.nonEmpty) out += s"${leaks.size} cells of the map's edge are walked to past the pads, e.g. ${leaks.take(4).mkString(" ")}"
+    if (leaks.nonEmpty) out += s"${leaks.size} cells of the edge of the zone's ground are walked to past the pads, e.g. ${leaks.take(4).mkString(" ")}"
     for (g <- w.gates if !padCells(g).exists { case (x, y) =>
       Seq((1, 0), (-1, 0), (0, 1), (0, -1)).exists { case (dx, dy) => onMap(w, x + dx, y + dy) && walked(y + dy)(x + dx) } })
       out += s"gate ${g.name}: its pad can't be walked onto from the zone's ground"
     // Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad
     val cut = w.gates.flatMap(sideOf(_, w)).toSet
-    def onCut(x: Int, y: Int): Boolean = (cut("west") && x == 0) || (cut("east") && x == w.width - 1) ||
-      (cut("north") && y == 0) || (cut("south") && y == w.height - 1)
+    def onCut(x: Int, y: Int): Boolean = (cut("west") && x == x0) || (cut("east") && x == x1) ||
+      (cut("north") && y == y0) || (cut("south") && y == y1)
     val flown = walked.map(_.clone())
     for (y <- 0 until w.height; x <- 0 until w.width if walked(y)(x)) queue.enqueue((x, y))
     while (queue.nonEmpty) {

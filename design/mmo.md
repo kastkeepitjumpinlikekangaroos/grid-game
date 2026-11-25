@@ -1,7 +1,7 @@
 # The MMO
 
-One world everybody online shares, instead of matches of a few: the top bar's **MMO** button puts
-the player straight into it, as the character they last picked, and they stay until they leave. It
+One world everybody online shares, instead of matches of a few: the top bar's **MMO** tab brings up
+its page, where the player picks who to go in as, and they go in and stay until they leave. It
 was built on 2026-11-16 as a first version to try out (the capacity research before it is in
 `plans/mmo-findings.md`), in which everyone heard everything said in the world, as in a match. Since
 2026-11-21 **each player is told only what is near them** (*Told only what is near*), which is what
@@ -9,18 +9,19 @@ lets it hold a thousand and more rather than a match's worth (*How many it holds
 it is **nine zones joined by gates**, each played on a zone server of its own (*Cut into zones*,
 *Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
 and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
-(*Copies of a zone*), so the world holds as many as its zone servers have room for. A match is told as
-it always was: none of this is a match's.
+(*Copies of a zone*), so the world holds as many as its zone servers have room for. Since 2026-11-24
+its wilds have **mobs** in them, a kind of creature for each zone, living in camps (*Mobs*). A match is
+told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
 `worlds/the_realm.json`, 1500 cells square (forty times a large map), made by
 `scripts/generate_realm.py` (scripts/CLAUDE.md, *The MMO's world*). Nine regions on a three by
 three grid, each the ground of a theme of characters in the middle of a block of wilds of its own,
-480 cells across, a border between every two blocks with a gatehouse where the road between them
-crosses it, the sea all round. It is played as the nine zones cut from it (*Cut into zones*), not
-whole: the whole map is still made, since the zones are cut from it and a map of the world would be
-drawn from it.
+480 cells across, a border between every two blocks (a range of hills, forest or rock, with a
+gatehouse at the end of a long pass where the road between them crosses it), the sea all round. It is
+played as the nine zones cut from it (*Cut into zones*), not whole: the whole map is still made, since
+the zones are cut from it and a map of the world would be drawn from it.
 
 | | west | middle | east |
 |---|---|---|---|
@@ -57,34 +58,87 @@ drawn from it.
 - **Its wilds are most of its zone**: 120 to 130 cells deep from the region's rim to each border and
   far more toward the corners of its block, four times the ground the region itself has (they were a
   ring forty cells deep until 2026-11-23, when the owner asked for room to fight in). They are the
-  biome of the region: snowfields and pines round the Tundra, meadows and woods round the Wildwood,
-  beaches and palms round the Archipelago, dead grass and dead trees round the Necropolis (its roads
-  lit by lanterns), farmland round the Citadel, rocky badlands round the Colony, ash and burnt trees
-  round the Cinderlands, sand and mesas round the Dunes, flowers and cypresses round the Acropolis.
-  Woods come in clumps with open country between; **a trail five wide rings each region** out in its
-  wilds, crossing every road; and there are **places to find and to fight over**, twenty or so a
-  zone, each of its biome (`realm_places.WILDS`): farmsteads with their fenced fields, hamlets round
-  a green, orchards, lakes (frozen in the Tundra's, lava in the Cinderlands'), stone circles, groves
-  with one mouth, hunters' camps, igloo fields, fishing hamlets and wrecks, chapels with their
-  graves, crypt courts, outposts and crash sites, ruined forts, oases, caravans, obelisk courts,
-  shrines and vineyards. Lamps stand along the roads, and banners down the last of the way to a gate.
+  biome of the region: snow round the Tundra, meadows and woods round the Wildwood, beaches and palms
+  round the Archipelago, dead grass and dead trees round the Necropolis (its roads lit by lanterns),
+  farmland round the Citadel, rocky badlands round the Colony (its roads lit by the Colony's own
+  masts), ash and burnt trees round the Cinderlands, sand and mesas round the Dunes, flowers and
+  cypresses round the Acropolis.
+- **A zone's wilds are five lands, not one country** (the owner's, 2026-11-24: the wilds were "blocky
+  and boring", one ground with noise on it from rim to border; each zone was to have different,
+  interesting parts). Each biome has five (`generate_realm.LANDS`), laid out by hand round each region,
+  eight parts of the ring about it and four out in the corners of its block (`LAYOUT`), the line
+  between two of them wandering and the two lying in patches across one another along it:
+
+  | Zone | Its lands |
+  |---|---|
+  | The Wildwood | the downs (flowers and long grass, standing stones), the old wood (thick, leaf litter and moss, toadstool rings, stumps), the mire (wet mud, pools in reeds, thorns), the glades (moss, toadstools for trees), the lakes |
+  | The Citadel | the fields (wheat, ploughland with its scarecrow, paddocks behind fences), the orchards (trees in rows, vines), the pastures, the woodlots, the heath |
+  | The Tundra | the taiga, the ice fields (ice underfoot, cracked, holes in it, blocks of it), the crags, the snowfields, the hot springs (grass and pools in the snow) |
+  | The Archipelago | the strand (shells, tide pools in coral), the jungle, the tide flats (pools everywhere, the road a boardwalk), the dunes, the coves (bluffs) |
+  | The Necropolis | the dead wood, the burial fields (plots of graves in rows), the fen, the cypress walks, the broken town (lengths of wall, paving) |
+  | The Colony | the dust plain (cracked earth), the canyons, the scrub, the salvage fields (landing pads, stacked crates, wrecks), the crystal flats |
+  | The Cinderlands | the burnt forest, the lava fields (pools of it everywhere), the ash dunes, the basalt stands, the glass flats |
+  | The Dunes | the sand sea (ripples, nothing else), the mesas, the oases, the boneyard, the lost city (rows of columns, walls) |
+  | The Acropolis | the olive groves and vineyards, the cypress hills, the meadows, the fallen temples, the terraces |
+
+  A land is its own ground (the biome's, with drifts over it of that ground with a little something
+  on it: long grass, fallen leaves, moss, drifted snow, cracked ice, shells, ripples, rubble, cracked
+  earth, which are tiles like any other and cost a frame nothing: scripts/CLAUDE.md, *Tile Sprites*),
+  how wooded it is and with what (a wood's edge its bushes, its heart its trees, in ragged clumps),
+  its loose props, and **what is set out in it**: its *small things*, a few cells across and one or
+  two to a screen (ponds in reeds, outcrops, copses, rings of stones or toadstools, a few graves and
+  their lantern, a rick of hay), and for a land that is worked its *plots*, rectangles on a grid with
+  lanes between (fields, paddocks, orchards, vineyards, plots of graves, landing pads, halls of fallen
+  columns). No land's name is shown yet (*Not built yet*).
+- **A river runs through each zone** (`RIVERS`): rising under a border's range in one corner of the
+  block, round one side of the region inside its trail, and out to the sea (the Citadel's runs in to
+  its moat and out again on the far side). Water in five, bridged in planks or stone wherever a road or
+  the trail crosses it and every sixty cells besides, seven wide, reeds in its edge; **ice in the
+  Tundra, a dry wash in the Colony and a wadi in the Dunes, walked across anywhere; lava in the
+  Cinderlands**, bridged in stone. A shot flies over one as over any water.
+- **A trail five wide rings each region** out in its wilds, crossing every road (nearer the region
+  there, where a pass's mouth is not far beyond), with **a spur off it toward each corner of the
+  block**, a signpost at each fork, and a place at each spur's end. There are **places to find and to
+  fight over**, fifteen to twenty a zone, each of the land it stands in (`realm_places.WILDS`):
+  farmsteads with their fenced fields, hamlets round a green, orchards, lakes (frozen in the Tundra's,
+  lava in the Cinderlands'), stone circles, groves with one mouth, hunters' camps round a fire, fishing
+  hamlets and wrecks, chapels with their graves, crypt courts, outposts and crash sites, ruined forts,
+  oases, caravans, obelisk courts, shrines and vineyards. Lights stand along the roads, each country's
+  own (lamps, the graveyard's lanterns, braziers in the south, the Colony's masts).
 - **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
   hard borders): a border along every line between two blocks, from the sea to the sea, each block's
-  half of it five cells deep and wandering a little, of what closes its biome in (pines and crags,
-  forest behind a hedge, a palm wood, the cemetery's wall and a dark wood, crags, basalt, mesas,
-  cliffs and cypresses). Every one stops a shot as well as a walk: nothing is seen or shot across a
-  border. **Where a road crosses one is a gatehouse** (twelve): the way through, the road's width,
+  half of it **a range five to twenty cells deep**, its face wandering, of what closes its biome in
+  (pines and crags, forest behind a hedge with knolls in it, a palm wood, the cemetery's wall and a
+  dark wood, crags, basalt, mesas, cliffs behind cypresses; a range of rock has gullies of boulders,
+  scrub or cactus in it, or its tops, all one height, are one flat field as wide as the range). Every
+  one stops a shot as well as a walk: nothing is shot across a border. Until 2026-11-24 it was a hedge
+  five cells deep in a straight line, with the sky showing behind it.
+- **A road comes to its gate down a long pass** (the owner's, 2026-11-24: long hallways to walk down
+  before a zone's barrier). Round each of the twelve gates the border is a range 64 to 72 cells deep
+  on each side of the line, and the road goes through it by a way eleven cells wide that **winds from
+  side to side** (two bends, fifteen to nineteen cells each way: half as long again as the range is
+  deep, about a hundred cells of walking a side, five seconds at a walk), so the gate is seen only
+  from the last of it. Down it, against its walls, a light and a marker of the country's own by turns
+  (banners, standing stones, statues, obelisks, columns, the Colony's crates); one wider room on the
+  way; and before the gate **a court**, paved (cobbles, flagstones, the Colony's plating), wider, hung
+  with banners, where an arrival stands. A pair of markers stands at its mouth, out by the trail.
+  The same again on the far side, through the other zone's half of the range.
+- **Where a road crosses the line is a gatehouse** (twelve): the way through, the road's width,
   paved with runes in lines of light that glow at night, a tower of pale stone with a red banner down
   each face either side of each mouth, made of tiles of the gate's own so it reads as a door through
   the border from a screen away on any ground. Its way through is where one zone ends and the next
-  begins: walking into it is crossing (*Crossing*).
+  begins: walking into it is crossing (*Crossing*). **And the next zone is there to be seen through
+  it**: a zone's map shows forty cells of whatever lies past each of its borders (*Cut into zones*,
+  its apron), so beyond the gate are the far towers, the far court and the pass going on, and beyond
+  a border's range the next zone's own range and country, never the sky at the edge of a map.
 - **A zone's wilds turn into the next zone's as they near its border** (the owner's, 2026-11-23: the
   way from one zone to the next should change as it goes, so the world is one place). From 110 cells
-  off the line between two blocks (`BLEND`, `Gate.BlendCells`), patches of the neighbour's biome come
-  in among a block's own, its ground, its trees and rocks, its road, the places built there and the
-  border's own wall, and grow until the two are half and half on the line; the same patches carry on
-  across it, and thin out over the same distance on the far side. So the road from the Citadel's
-  farmland to the Tundra crosses frost, then snow among pines, before it reaches the gate, and the
+  off the line between two blocks (`BLEND`, `Gate.BlendCells`), patches of the neighbour's lands
+  come in among a block's own (its ground, its trees and rocks, its road, the small things and places
+  set out there, the range's own wall, what stands down the pass), and grow until the two are half
+  and half on the line; the same patches carry on across it, and thin out over the same distance on
+  the far side. So the road from the Citadel's farmland to the Tundra crosses frost, then snow among
+  pines, before its pass, the pass's walls turn from forest to pines and crags as it winds, and the
   far side of the gate is that same ground with more snow in it. **The light turns with the
   ground**: each gate names the sky of the zone across (`Gate.sky`), and the grade a player is drawn
   under is their zone's mixed with that one's by the same share (`WorldData.skyShare`: a half on the
@@ -108,34 +162,56 @@ The world is cut on the lines between its blocks into nine **zones**, each a map
 `necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`; the hub's is the Citadel's,
 `MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
 world's edge, 480 to 510 cells a side, in its own coordinates, cell for cell the world's
-(`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky
-(what shows past its border, as at the edge of a lobby's map: the neighbour isn't on the map at all,
-so nothing of it can be seen), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where
-each road leaves it: named for its side (`north`, `east`, `south`, `west`), its pad (the zone's half of
-the gatehouse's way through, against the edge of its map, which ends in the middle of the border),
-the zone and gate it leads to (the one across the line, whose pad meets it), where someone
+(`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky,
+its mobs' **camps** (`WorldData.camps`: *Mobs*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
+its side (`north`, `east`, `south`, `west`), its pad (the zone's half of the gatehouse's way through,
+against the edge of its own ground, which ends in the middle of the border), the zone and gate it
+leads to (the one across the line, whose pad meets it), where someone
 arriving through it stands, on the road five cells in from the border, clear of the pad, and the sky
 of the zone across (`sky`: what its wilds' light turns toward, above). Twelve pairs.
+
+**A zone's map goes on past its borders: its apron** (2026-11-24). Past each line a zone shares with
+another, its map carries forty cells more (`APRON` in the generator), cut from the world like the
+rest: the far half of the border's range, the far half of each gate with its towers and court, the
+pass going on, and whatever of the next zone's country lies beyond. So a zone's map is 520 to 560
+cells a side, the zone's own ground 480 to 510 of that, and the map says which (`bounds` in its file;
+`WorldData.play`, `inPlay`). **The apron is there to be seen and is nothing to the game**: no cell
+of it can be stood on or stepped to whatever its tile (`isTileWalkable`, and so every step, dash,
+blink, push, trap, spawn and item, which all ask that), and a shot ends where the zone's own ground
+does, as at the edge of any map (`stopsProjectile`, `Projectile.isOutOfBounds`, the client's
+`TerrainImpact`). Nobody is ever drawn on it: whoever is over there is in another zone, on another
+server, and is not told here. Until then a zone's map ended on the line, and from a gate, or anywhere
+along a border, a player looked past a hedge at the sky their own zone is drawn under: the edge of
+the world, twelve times over in the middle of it. Forty cells is what a window of about 2,600 by
+1,450 shows past a player standing at a gate; a bigger one, at the least zoom the world allows
+(`Sight.zoomToFit`: 52 cells of `x - y` or `x + y`), sees the sky again in its far corners. The pads
+are the edge of the zone's own ground now, not of its map; the light turns by how far a player is
+from that edge.
 
 **The zones are what is played** (since 2026-11-22: plans/mmo-scale-3-regions.md, phase 3), each a
 world of its own on a zone server: everyone going in arrives in the Citadel's, and stepping onto a pad
 is the crossing, into the gate's pair in the next zone (*Crossing*). Each zone is held to every map's
 rules, and to its own (`WorldMapsTest`'s `ZoneBorders`,
-and `scripts/map_audit.py`'s `gate_problems` before the generator writes it): every pad open ground
-against the map's edge, an arrival standing on open ground clear of the pads, a walk from the zone's
-ground leaving the map only by a pad, no line of cells a shot flies over joining its ground to an edge
-it shares with a neighbour, and every gate's pair leading back to it. What each zone seats is what a
+and `scripts/map_audit.py`'s `gate_problems` before the generator writes it), all of them about its
+own ground and none about its apron: every pad open ground against the edge of that ground, an arrival
+standing on open ground clear of the pads, a walk from the zone's ground reaching its edge only on a
+pad, no line of cells a shot flies over joining its ground to an edge it shares with a neighbour, every
+gate's pair leading back to it, and nothing on its apron walked on or flown over. What each zone seats is what a
 zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
 
 ## Going in, and leaving
 
-- **The button.** `Chrome`'s top bar has it on every page after login, gold, with a globe, after
-  the tabs. It isn't a tab: pressing it runs the page's own leave (out of a lobby, out of the ranked
-  queue) and asks to go in (`Screens.enterMmo`, `GameClient.joinMmo`: LOBBY_ACTION `MMO_JOIN`,
-  carrying the selected character). The match window opens as the world's server says it is
-  starting. If the server refuses, the lobby browser comes up saying why
+- **Its page.** `Chrome`'s top bar has the MMO's tab on every page after login, gold, with a globe,
+  after the others; like any tab it runs the page's own leave (out of a lobby, out of the ranked queue)
+  and brings up its page (`ui/screens/MmoScreen`): what the world is, the character panel every match's
+  page has (the character last picked, picked again there), and **Enter the World**, which asks to go
+  in as that character (`Screens.enterMmo`, `GameClient.joinMmo`: LOBBY_ACTION `MMO_JOIN`, carrying the
+  selected character) and holds still. The match window opens as the world's server says it is
+  starting. If the server refuses, the page says why under the button and lets it be pressed again
   (`Theme.worldFailureMessage`: the hub full, the world full, the server with no room to open it, too
-  soon after the last time, already in a lobby).
+  soon after the last time, already in a lobby). Until 2026-11-23 there was no page: the button went
+  straight in as whoever had last been picked, in a lobby, practice or the queue, and there was no
+  picking anyone else without going through one of those first (the owner's ask).
 - **The world is played on zone servers, not on the server players log in to** (built 2026-11-22:
   plans/mmo-scale-3-regions.md, phases 1 and 3). A zone server is a match server that hosts zones of
   the world (`--zones`, how many at once: one by default, or its GameServer's `zones` counter's
@@ -187,8 +263,9 @@ zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
   (*Told only what is near*). The hub is wider than anyone sees: two who arrive at once may not be told
   of each other at all. **Every arrival is safe for two seconds** (*Crossing*): nothing hurts them
   until then or until they act.
-- **Leaving** is leaving any match (the Esc menu's **Leave the world**, pressed twice, or losing the
-  connection to the central server): the central server takes them out of the world's lobby and tells
+- **Leaving** is leaving any match (the Esc menu's **Leave the world**, pressed twice, which brings
+  the world's page back up to go in again, as anyone; or losing the connection to the central
+  server): the central server takes them out of the world's lobby and tells
   the zone server (`remove`), and whoever knew them is told (PLAYER_LEAVE). A player whose connection to
   the zone server drops, who goes quiet there, or who never comes within 30s, is taken out by it
   (`left`), and out of the world's lobby. **A zone nobody is in closes five minutes after its last
@@ -407,6 +484,131 @@ the zone's other copies has: `ZoneSpec.copy`).
   match), traps, the kill feed and runs of kills, the scoreboard Tab holds up (headed MMO) — of
   what is in sight: the feed is the kills seen (and our own, wherever), the board whoever is in
   sight, with the kills and deaths the server says each has (*Told only what is near*).
+
+## Mobs
+
+Creatures that live in each zone's wilds and set upon whoever comes too near (built 2026-11-24, the
+owner's ask: mobs as "a sub-set of character", a kind for each zone that fits it, in fixed places,
+asleep while nobody is about, walking round when someone is and attacking who gets too close; some
+slow and hitting very hard, some quick and hitting lightly, "to give players a chance to kill them";
+nothing for killing one, yet).
+
+- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 120;
+  `CharacterDef.mobs`): it has a sheet, health, a pace and a primary attack as every character has,
+  and in its zone's match it is a `Player` in the registry, as a lobby's bot is. So everything a match
+  does to a player it does to a mob with nothing written for it: it is told to whoever is in sight
+  (*Told only what is near*: who it is, how it is, its steps as steps), struck by every attack, slowed,
+  rooted, burnt, poisoned, pushed, pulled, trapped, and drawn by the client as any player is, with its
+  name and health over its head. `CharacterDef.all` and `isValid`, which say what a player may pick and
+  what the server takes as a pick, leave mobs out (`isMob`, `isKnown`); a mob's id is a bot's
+  (`Mob.id`, `Mob.is`: `TeamAssignment.isBot` holds for it too, so it picks nothing up and is saved in
+  no results). What is a mob's own is its `MobTraits` (how near it lets anyone come, how long between
+  its blows, how near it stands to strike) and the rules below (`Mob`; the server's `game/Mobs`).
+- **One for each zone, of two kinds**:
+
+  | Zone | Mob | Kind | Health | Pace (a player's is 0.94-1.0) | Its blow | To a camp |
+  |---|---|---|---|---|---|---|
+  | The Citadel | Giant Rat | runs | 55 | 0.80 | a bite, 8 | 5 |
+  | The Wildwood | Wild Boar | runs | 75 | 0.85 | a gore, 12 | 4 |
+  | The Tundra | Yeti | lumbers | 200 | 0.40 | a block of ice, 50 | 3 |
+  | The Archipelago | Reef Crab | lumbers | 180 | 0.36 | a pinch, 45 | 3 |
+  | The Necropolis | Shambler | lumbers | 170 | 0.38 | a maul, 46, and a second slowed | 3 |
+  | The Colony | Scrap Drone | runs | 50 | 0.90 | a zap from up to five cells, 9 | 4 |
+  | The Cinderlands | Magma Brute | lumbers | 210 | 0.35 | a fist of fire, 44, and a burn of 12 | 3 |
+  | The Dunes | Jackal | runs | 60 | 0.88 | a bite, 10 | 5 |
+  | The Acropolis | Marble Colossus | lumbers | 230 | 0.33 | a fist of stone, 54 | 2 |
+
+  **The ones that lumber** walk at a little over a third of a player's pace and one blow of theirs is
+  most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and nobody
+  stands and trades with one for long. **The ones that run** keep up with a fighter and nearly with a
+  ranged character, and bite for little every second or so, in fours and fives: they can't simply be
+  walked away from, and each dies to a blow or two. No hit is over 55, as for the roster
+  (design/characters.md). Each blow is a type the roster throws already, its flight and its look, made
+  with a damage of its own (`Mobs.variants`), so it is drawn, heard and judged as any attack is; a mob
+  has no abilities yet. `MobRosterTest` holds the two kinds to their bands.
+- **They live in camps, which the map fixes** (`camps` in a zone's file; `common/model/Camp`,
+  `WorldData.camps`): a disc of open ground six cells round its middle, the zone's mob and how many of
+  it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
+  world*), twenty to thirty-one a zone (218 in the world, 761 mobs: the owner asked for more than the
+  first eleven to fourteen, 2026-11-24), out in the wilds past the trail: 55 cells or more from one
+  another, 45 from the region's rim and from where anyone arrives through a gate, 24 from every road
+  and trail as the crow flies, on no place, border or pass. A mob that has strolled as far as it goes
+  sets upon nobody further than 23 cells from its camp's middle (a home up to six cells out, a stroll
+  up to four either way from it, a reach of eleven at the most), so **whoever keeps to a road or a
+  trail is left alone**, **a fight at one camp is out of every other's reach** while it stays inside
+  that camp's leash (30 cells, and 23: `ZoneCamps` holds every zone to it, from the mobs' own
+  numbers), nobody comes into a zone or back from a death within reach of one, and a camp is seen
+  from the trail before it is walked into. Its mobs stand on the same cells every time the zone is
+  opened (their homes: picked by the camp's own place on the map), on every server and in every copy
+  of the zone, each copy with its own.
+- **A camp sleeps while nobody is near.** Further than `Mob.WakeCells` (102) from every player, nobody
+  could be told of a mob of it: that is as far as anyone is told of anything (`Sight.Farthest`, 64),
+  a mob's leash, and a little more. Asleep, its mobs stand at home, whole, and nothing is worked out
+  or said about them: a zone nobody has walked out into costs its server one look round a tenth of a
+  second, every player against every camp. A camp going to sleep has its living mobs put home and
+  mended at once, with nobody to see it.
+- **Awake, a mob strolls**: a few cells about its home (`Mob.StrollCells`, 4), a pause of up to a few
+  seconds between one walk and the next, at 2.6 times its own step (`Mob.StrollPace`: a Jackal a cell
+  every 148ms) and never slower than a cell every 300ms (`Mob.StrollSlowestMs`, which is every one
+  that lumbers: a client draws nobody walking slower than three cells a second, `RemoteMotion`'s
+  floor, and a Colossus stepping every 395ms was drawn taking a step and standing).
+- **It sets upon a player who comes within its reach** (`aggroCells`: 6 to 8 for the ones that lumber,
+  9 to 11 for the ones that run), the nearest; **or, hurt, upon the nearest within 24 cells**
+  (`Mob.ProvokedCells`), since most of the roster strikes from further off than a mob looks: shot from
+  across the screen, it comes. It walks at them at its character's own pace (`Movement`: a slow
+  lengthens its step, a root or a hold stops it, as they do a player's), straight while the straight
+  way is open and otherwise round what is in it (a search of the ground within fourteen cells of it,
+  breadth first, kept as its route until its prey moves or something new stands in the way), and
+  strikes with its primary once they are within its blow's reach and nothing solid is between, every
+  `attackEveryMs` (0.8 to 1s for the ones that run, 1.5 to 2s for the ones that lumber), the first no
+  sooner than 0.4s after it turned on them. Someone much nearer than whoever it is after takes their
+  place. An arrival still safe (*Crossing*) is left alone, as nothing can strike them.
+- **No further than its leash** (`Mob.LeashCells`, 30, from its camp's middle): a mob goes after nobody
+  who stands further out than that, gives up whoever leaves it, and stands no further out itself; with
+  nobody to go after it walks home, mending a twentieth of its health every half second, and strolls
+  again. So a mob is fought at its camp or left: led away, it turns back whole. It never steps onto a
+  gate's pad, so it never leaves its zone.
+- **Mobs are on one side**: no mob's blow, splash or burn lands on another
+  (`GameInstance.isTeammate`), and no two of a camp stand on one cell.
+- **Killed, it is back at its home 45 seconds later** (`Mob.RespawnMs`), counted from its death
+  whether its camp is awake or asleep; a camp found asleep when the time comes has it back as it next
+  wakes. **Nothing is scored for killing one** (the owner's, for now): no kill on anyone's tally, no
+  death anyone counts, nothing in the kill feed, no title, no part in a run of kills. Its death is told
+  to whoever saw it as a player's is (a KILL naming what it was, carrying its killer's tally as it
+  stood), so every client shows it die where it fell and makes nothing else of it
+  (`MatchProgress`). **A mob's kill of a player is a death like any other**: on the victim's tally,
+  in the feed and on their death screen under the mob's name, and they come back where the world puts
+  them (my call: the owner said nothing of it).
+- **A fight with a mob is a fight**: nobody crosses a gate within three seconds of striking one or
+  being struck by one (*Crossing*), since the rule is about damage and a mob's is damage.
+- **On the client** a mob needs nothing of its own but to be left off the scoreboard
+  (`LiveStandings`) and out of the kills (`MatchProgress.handleGameEvent`); its sheet is loaded as a
+  character's is as it comes into sight, and its blow's look and sound are the type's it was made from,
+  in the mob's colours (`GLProjectileRenderers`, `AbilitySounds`). Its name is in each language's
+  catalog (`char.<id>.name`).
+- **It runs on a clock of the zone's match** (`GameInstance.clocked`: "mobs", every 10ms, a thread of
+  its own, `match-<id>-mobs`): each step taken as it falls due, counted from when the last fell due as
+  a bot's are, and a look round every 100ms (who is near each camp, who each mob is after, a blow, the
+  dead back). Only a world that doesn't end has mobs (`spawnMobs`, as it begins): a lobby's match
+  played on a map with camps would have none.
+- **What it costs a zone's server is nothing that shows.** The mobs' clock alone, timed over a minute
+  of a zone's time on a map of fourteen camps among loose trees (a scratch benchmark on the M4,
+  2026-11-24; players standing through every camp's leash and shuffling about, so every mob is after
+  someone and searching its way): 8µs a 10ms tick with six hundred players and all seventy Jackals
+  after them, 0.08% of a core (9µs with two thousand; 3µs for forty-two Yetis); 4µs with the six
+  hundred all elsewhere and one camp awake, which is the look round, every player against every camp
+  ten times a second; 0.1µs for a zone nobody is in. On the zones' own maps, among their own
+  terrain, with the camps they have now (again a scratch benchmark, a minute each, run twice by turns
+  with the camps they had first; players put down at random over the zone's open ground and stepping
+  about, so every camp is awake and most of its mobs after someone): the Cinderlands' 31 camps of
+  Magma Brutes 27 to 30µs a tick with six hundred players, 0.3% of a core, where its first fourteen
+  were 12; the Dunes' 23 camps of Jackals 40µs with two thousand, where its first thirteen were 29;
+  and with the six hundred in the region instead, a few camps awake and nobody in reach, 3 to 4µs
+  either way: the cost goes with the mobs that are after someone (each finding its way round what is
+  between it and its prey), not with the camps. What a mob says is a player's worth or less (a step a
+  stride, its state when it changes), to whoever is in sight of it. The yardstick's rows (*How many
+  it holds*) were measured before there were mobs and have not been run again: its players gather in
+  a zone's region, out of every camp's sight.
 
 ## Told only what is near
 
@@ -1001,7 +1203,11 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   the region's colours, "THE WILDS" between them. Walking into a region announces it, its name
   lettered big where a kill is announced, in its theme's colours (the hub gold, the volcano ember,
   the night violet, the sea and space sky, the snow dusk, the green leaf). A region left and come
-  back to within twenty seconds isn't announced again, nor anything before the server has placed us.
+  back to within twenty seconds isn't announced again, nor anything before the server has placed us
+  (`hud/RegionTitles` says which is named and which lettered, and when). A new world takes down
+  whatever was lettered in the last: until 2026-11-23 a zone come into through a gate had the region
+  last walked into lettered over it, a zone or more behind (the Citadel's name as we came into the
+  Wildwood, and into the Archipelago after it).
 - **Through a gate the frame fades through the next zone's name** (`ZoneChangeState`, drawn by
   `GLGameRenderer` and `hud/RegionPainter`): dark over 160ms from the moment the zone left says we are
   crossing, held dark while we are in neither zone, light again over 450ms once the next zone has
@@ -1012,9 +1218,22 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   doesn't make again.
 - The render bench draws it: `--map=realm/<zone>.json --at=x,y --mmo` (client/CLAUDE.md), or the
   whole world, `--map=the_realm.json`.
+- **A mob is drawn as a player is** (*Mobs*): its sheet, its shadow, its name and health over its
+  head, its blow as the attack it was made from in the mob's own colours (a block of ice from a Yeti,
+  a fist of fire from a Magma Brute, a boulder from a Colossus, claws and bites from the rest, a cyan
+  bolt from a drone). The golden frames' `mobs_<zone>` scenes are each zone's at a camp.
 
 ## Not built yet
 
+- **A land's name on the HUD**: a zone's wilds are five lands (*The world*), each with a name in the
+  generator (the mire, the burnt forest, the lost city), and the HUD still says THE WILDS in all of
+  them. The map would have to say where each lies (a land's edge wanders, so a disc as a region has
+  won't do), and the names want words in each language.
+- **The seats and the benches' rows were measured on the maps before 2026-11-24** (*How many it
+  holds*, *A zone's seats*): a zone's own ground is the size it was and a region is unchanged, so what
+  a zone seats stands; its map is forty cells bigger past each border (the apron, which costs the
+  server its tiles and nothing each tick), and the passes are where a crowd crossing would now stand,
+  which nothing has measured.
 - **Less to send**: a shot's position in a dozen bytes as a step's is, and players far across the
   screen told at half the rate. (More threads sending is built: design/networking.md, *Several
   sockets, a thread each*.)
@@ -1049,23 +1268,74 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   (1,000), and a step carries two bytes of each (65,535).
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in
   it.
-- **A map of the world** to find one's way by, and **bots** (monsters) in it: neither is there.
-  The bots' paths search arrays the size of the world, which is nearly a million cells here.
+- **A map of the world** to find one's way by.
+- **More of the mobs** (*Mobs*): anything for killing one (the owner's next); abilities, which a mob
+  has none of; more than one kind a zone, or a kind for each land of a zone's wilds; sounds and blows
+  drawn for them alone (each uses the nearest the roster has); a name plate that tells a mob from a
+  player at a glance (it is the mob's name over a health bar, as a player's is their character's);
+  and the yardstick's rows run again with a crowd fighting at the camps (the mobs' own clock is
+  measured, *Mobs*, and is under half a percent of a core with every camp awake; what a crowd is sent
+  about the mobs in its sight is not).
 - **Nothing is kept** between visits: health, items and kills start afresh each time.
 
 ## Tests
 
-`MmoWorldTest` (server: through `GameServer` as clients drive it and the zone server inside it, each
+Mobs: `MobsTest` (server, on a clock of the test's own: a camp filled as its world begins, the same
+cells every time, and none in a lobby's match; asleep while nobody is near and nothing said of it,
+awake a cell inside `Mob.WakeCells`; strolling no further than a stroll from home, at a stroll's pace,
+after nobody, every mob's stroll slower than its chase and none slower than a step every 300ms; setting upon whoever comes within its reach and nobody further off, each blow its own
+damage and no sooner than its wait after the last, the first 0.4s after it turned on them even put
+down beside it; five of a camp crowding their prey each on a cell of its own and none on the prey's; a Yeti's eight cells a
+second and fifty a blow against a Jackal's seventeen and ten; hurt, turning on whoever is near enough
+to have done it; no further than its leash, giving up whoever leaves it, home and whole after; nobody
+outside the leash gone after; no mob's blow landing on another while the same blow from a player does;
+a mob killed scoring nothing, told once, back at its home 45s on and not three; its dead counted back
+while its camp sleeps; a camp going to sleep home and whole; a mob's kill a death on its victim's
+tally; an arrival still safe left alone; rooted, not walking, and stunned, not striking; round a wall
+to its prey; never onto a gate's pad; and whoever is in sight told of a mob as of a player, who is out
+of sight nothing), `MobRosterTest` (common: the nine ids after the roster's, each served by its id and
+nobody's pick, told from a player and from a lobby's bot by its id, the two kinds' bands of pace,
+blow and health, no hit over 55, each blow a type of its own that no character throws, every sheet
+there and inside its tile and its frame), `WorldMapsTest` (every zone's camps: sixteen to forty, one
+kind of mob each and all nine different, few of the ones that lumber to a camp and more of the ones
+that run, out of its region, and `ZoneCamps`' rules, scripts/map_audit.py's `camp_problems`: on the
+zone's own ground, mostly open, room for its mobs, no two overlapping, 45 cells from every spawn
+point and every gate's arrival; and its own, from the mobs' numbers: no two so near that a fight at
+one, kept inside its leash, is in reach of the other; each broken by hand on a copy of the Citadel's
+zone; no lobby's map with any), `WorldLoaderTest` and `MapEditorTest` (camps read, and kept by the editor),
+`GameClientMobsTest` (the client: a mob in sight as a player is, with its own health and name; its
+death a death and nothing else, no kill, run, title or feed line, nor first blood; back alive at its
+camp; its kill of us our death, the feed and the death screen naming it; nobody on the scoreboard;
+every mob's blow with a look and a sound), `ContentCatalogTest` (a name for each mob in the
+catalog), and `RealNetworkTest` (e2e, over real sockets on the zone's own clocks: a real client told
+of a camp's rats from 24 cells off, as what they are, and seeing them stroll; one shot dead from out
+of their reach, dead on her screen and no kill of hers; and, put down among them, bitten to death, the
+death on her tally and in her feed under the rat's name, and back in the Citadel). Each rule was
+broken by hand to see its test fail. How they look is the golden frames' `mobs_<zone>`, nine scenes:
+each zone's mob at a camp of its own, on its own ground, a blow of its in the air
+(client/render/CLAUDE.md, *Golden frames*).
+
+`MmoButtonTest` (the way in on the real screens: the top bar's tab bringing up the world's page and
+asking nothing, the lobby left first; the world asked for once, as the character picked on the page or
+the one last picked; a refusal said on the page, its way in open again), `RegionTitlesTest` (the HUD's
+region named and lettered, frame by frame from a client going in and through gates: nothing before
+the server places us, a region come back to within twenty seconds not lettered again, nor the zone's
+region walked into from its gate, and no zone behind ever lettered in the next), `MmoWorldTest`
+(server: through `GameServer` as clients drive it and the zone server inside it, each
 going in by a ticket, each told only what is near them, and one walked through a gate into the next zone
 there and back), `GameClientMmoTest` and `GameClientResetTest`
 (the client's side: a zone server inside the one logged in to reached as that one is, the world's
 server lost and gone into again, the chat saying why, refused or lost again as soon and out),
 `WorldMapsTest` (the world against the maps' rules, its regions and hub; each of its zones against
 the same, cut cell for cell from it, one region each and the hub only in the Citadel's, and against
-its own rules, `ZoneBorders`: every pad open ground against the map's edge, an arrival clear of the
-pads, nothing walked or shot out of the map but through a pad, every gate's pair leading back, each
-rule broken by hand on a copy of the Citadel's zone too), `WorldLoaderTest` (regions read, and which
-one a cell is in; a zone's gates, and which pad a cell is on), `MapEditorTest` (the editor keeps both,
+its own rules, `ZoneBorders`: every pad open ground against the edge of the zone's own ground, an
+arrival clear of the pads, nothing walked or shot off that ground but through a pad, every gate's pair
+leading back, each rule broken by hand on a copy of the Citadel's zone too; its apron forty cells past
+each border and none at the sea, no cell of it walked or flown over), `WorldLoaderTest` (regions read,
+and which one a cell is in; a zone's gates, and which pad a cell is on; a map's `bounds`, its apron
+drawn and nobody's to stand on or shoot over, the light turning from the edge of its own ground),
+`ProjectileTerrainTest` and the client's `ProjectileFlightTest` (a shot ending where a zone's own
+ground does, on the server and as the client flies it), `MapEditorTest` (the editor keeps all three,
 the zones among the maps it saves and reads back), `RealNetworkTest` (two
 players in it over real sockets, on the zone server inside a server started alone, on its own clocks:
 in each other's sight and told who the other is, one put down a region away and neither told of the

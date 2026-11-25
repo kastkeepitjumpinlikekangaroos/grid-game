@@ -73,6 +73,14 @@ GATE_FLOOR, GATEHOUSE = 56, 57      # the MMO's gatehouses between its zones (ge
 # storey higher (ROOF, SLATE_ROOF); CASTLE is a keep's and a town wall's stone; the rest stand in a street
 HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE = 58, 59, 60, 61, 62, 63, 64
 STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL = 65, 66, 67, 68, 69, 70, 71, 72, 73
+# the wilds' detail (generate_tiles.py, *The wilds*). A detail ground is a plain ground with a little
+# something on it, sharing its layer (GroundEdges), to lay in swathes over it: grass's (TALL_GRASS,
+# LEAF_LITTER, MOSS and the FLOWERS), snow's, ice's, sand's, the dune's, the cinder's, the dead grass's,
+# and dirt's (CRACKED_EARTH, MARSH, GRAVEL)
+MARSH, GRAVEL = 23, 33
+TALL_GRASS, LEAF_LITTER, SNOW_DRIFT, CRACKED_ICE, SHELLS, RIPPLES, SCORIA, RUBBLE, CRACKED_EARTH = 74, 75, 76, 77, 78, 79, 80, 81, 82
+WHEAT, FURROWS = 83, 84             # a farm's fields: built in rows along x, for rectangles of them
+REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE = 85, 86, 87, 88, 89, 90, 91, 92, 93
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1405,7 +1413,16 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    HOUSE: (226, 206, 160), ROOF: (200, 84, 60), HALL: (150, 154, 172), SLATE_ROOF: (78, 108, 160),
                    THATCH: (206, 166, 70), CASTLE: (110, 118, 144), MARBLE: (244, 240, 232), STALL: (232, 96, 110),
                    CRATES: (140, 100, 56), STATUE: (120, 130, 150), BANNER: (196, 52, 70), LAMP: (255, 226, 120),
-                   HAYSTACK: (236, 200, 80), TENT: (240, 230, 200), COLUMN: (200, 196, 186), WELL: (70, 110, 150)}
+                   HAYSTACK: (236, 200, 80), TENT: (240, 230, 200), COLUMN: (200, 196, 186), WELL: (70, 110, 150),
+                   # the detail grounds a shade off their plain ground, the fields, and the wilds' props darker
+                   TALL_GRASS: (106, 188, 70), LEAF_LITTER: (158, 190, 74), MOSS: (98, 180, 104),
+                   SNOW_DRIFT: (220, 231, 250), CRACKED_ICE: (170, 220, 246), SHELLS: (246, 212, 178),
+                   RIPPLES: (224, 180, 106), SCORIA: (130, 94, 94), RUBBLE: (122, 144, 130),
+                   CRACKED_EARTH: (176, 126, 82), MARSH: (156, 126, 102), GRAVEL: (186, 158, 130),
+                   WHEAT: (246, 210, 84), FURROWS: (130, 90, 70),
+                   REEDS: (98, 132, 60), STUMP: (110, 70, 40), SCARECROW: (160, 110, 50), SIGNPOST: (120, 84, 50),
+                   BRAZIER: (224, 92, 30), PYLON: (60, 190, 220), URN: (160, 84, 70), CAMPFIRE: (200, 64, 30),
+                   STANDING_STONE: (96, 98, 110)}
 
 
 def preview(m, out):

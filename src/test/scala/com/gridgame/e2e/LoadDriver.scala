@@ -38,7 +38,7 @@ import scala.util.Random
  * }}}
  *
  * With `--mmo` the stages are players in the MMO's world instead (design/mmo.md): each a client
- * signed up for the run, on a random character, pressing the MMO button (`joinMmo`), arriving at the
+ * signed up for the run, on a random character, going in as the MMO page's Enter the World does (`joinMmo`), arriving at the
  * hub and walking out to a place of its own within `--spread` cells of the hub's middle, then walking
  * about there and firing at someone in sight every 0.6-1s (the dead walk back from where they come
  * back). Its line a stage: `STAGE n: the world, n players, rtt ...`, the clients out of the world in

@@ -136,7 +136,7 @@ class RenderBenchApp extends Application {
     val world = argOf(args, "at").map(_.split(",").map(_.trim.toInt)) match {
       case Some(Array(x, y)) =>
         new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(x, y)), loaded.background,
-          loaded.regions)
+          loaded.regions, loaded.gates, loaded.play)
       case _ => loaded
     }
     val client = new GameClient("localhost", 0, world, "Bench")

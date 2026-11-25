@@ -1,6 +1,7 @@
 package com.gridgame.server.game
 
 import com.gridgame.common.Constants
+import com.gridgame.common.model.Mob
 import com.gridgame.common.model.Player
 import com.gridgame.common.observability.Attrs
 import com.gridgame.common.observability.Metrics
@@ -24,7 +25,8 @@ class ClientRegistry {
     if (ch != null) channelToPlayer.put(ch.asInstanceOf[Channel], player.getId)
     // Count each fresh entry into an instance registry — covers human joins through
     // LobbyHandler/RankedQueue, bot setup, and (re)connects through ClientHandler.
-    if (isNew) Metrics.characterPlayed.add(1L, Attrs.character(player.getCharacterId))
+    // (not a mob: nobody picked it, and a zone's sixty of them at every opening would bury the roster's)
+    if (isNew && !Mob.is(player.getId)) Metrics.characterPlayed.add(1L, Attrs.character(player.getCharacterId))
   }
 
   /** The player's client has come back on another connection: it is theirs now, so a disconnect of

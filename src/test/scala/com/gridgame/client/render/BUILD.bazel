@@ -152,3 +152,18 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The MMO's HUD: the region the pill names and the one lettered as it is walked into, from a client
+# going into the world and through gates; no zone behind ever lettered in the next
+scala_junit_test(
+    name = "region_titles_test",
+    srcs = ["RegionTitlesTest.scala"],
+    env = {"GRIDGAME_AUDIO": "off"},
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "//src/test/scala/com/gridgame/client:client_test_kit",
+        "@maven//:junit_junit",
+    ],
+)

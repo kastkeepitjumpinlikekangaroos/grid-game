@@ -250,4 +250,17 @@ object ProjectileType {
   // A fighter's pull holds whoever it brings in (design/characters.md, *A fighter can finish what it
   // starts*); the Puppeteer's and the Pirate's ROPE, a ranged character's, only pulls
   val LASSO: Byte = -48               // 208: Gladiator's ROPE, which stuns its catch
+
+  // The MMO's mobs' blows (design/mmo.md, *Mobs*; roster/Mobs.scala): each a type the roster throws
+  // already, its flight and look, with a damage of its own: light for the mobs that run, heavy for
+  // the ones that lumber. No character a player picks throws any of them.
+  val RAT_BITE: Byte = -47            // 209: Giant Rat's CLAW_SWIPE
+  val BOAR_GORE: Byte = -46           // 210: Wild Boar's HORN
+  val YETI_SLAM: Byte = -45           // 211: Yeti's HAMMER, a block of ice
+  val CRAB_PINCH: Byte = -44          // 212: Reef Crab's CLAW_SWIPE
+  val SHAMBLER_MAUL: Byte = -43       // 213: Shambler's GHOUL_CLAW, without its poison
+  val DRONE_ZAP: Byte = -42           // 214: Scrap Drone's LASER, a few cells long
+  val MAGMA_SMASH: Byte = -41         // 215: Magma Brute's HAMMER, a fist of fire that burns
+  val JACKAL_BITE: Byte = -40         // 216: Jackal's CLAW_SWIPE
+  val COLOSSUS_FIST: Byte = -39       // 217: Marble Colossus's HAMMER, a fist of stone
 }

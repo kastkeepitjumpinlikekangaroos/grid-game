@@ -78,6 +78,32 @@ object WorldSaver {
       root.add("gates", gates)
     }
 
+    // ...and the part of its map that is its own ground, the rest being its apron: saved without it,
+    // the strip of the next zone its map shows past each border would be ground to walk on
+    if (state.world.play != null) {
+      val b = new JsonObject()
+      b.addProperty("x", state.world.play.x)
+      b.addProperty("y", state.world.play.y)
+      b.addProperty("width", state.world.play.width)
+      b.addProperty("height", state.world.play.height)
+      root.add("bounds", b)
+    }
+
+    // ...and its mobs' camps: saved without them, a zone would have nothing living in its wilds
+    if (state.world.camps.nonEmpty) {
+      val camps = new JsonArray()
+      state.world.camps.foreach { c =>
+        val o = new JsonObject()
+        o.addProperty("x", c.x)
+        o.addProperty("y", c.y)
+        o.addProperty("radius", c.radius)
+        o.addProperty("mob", c.mob)
+        o.addProperty("count", c.count)
+        camps.add(o)
+      }
+      root.add("camps", camps)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

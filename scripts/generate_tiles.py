@@ -63,7 +63,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprite_base import (CLEAR, Ell, Limb, Poly, RRect, ScaledDraw, add_contour, arc_pts, blob,  # noqa: E402
-                         cel, clipped, ink, leaf, lit, mix, shade, sparkle, star, stroke, xform)
+                         cel, clipped, flame, ink, leaf, lit, mix, shade, sparkle, star, stroke, xform)
 
 CELL_W, CELL_H = 80, 112
 HW, HH = 40, 20
@@ -100,7 +100,6 @@ PLANK = (216, 164, 102)
 MOSS = (104, 172, 80)
 MARSH = (130, 150, 88)
 ASH = (140, 134, 134)
-GRAVEL = (206, 196, 178)
 METAL = (178, 192, 208)
 GLASS = (170, 228, 244)
 CIRCUIT = (36, 114, 110)
@@ -243,6 +242,27 @@ def scatter(r, n, lo=0.2, hi=0.8, gap=0.24, tries=400):
         u, v = r.uniform(lo, hi), r.uniform(lo, hi)
         if all((u - a) ** 2 + (v - b) ** 2 >= gap * gap for a, b in pts):
             pts.append((u, v))
+    return pts
+
+
+def spots(r, n, rx, up, down, gap=10.0, lim=0.74, taken=None, tries=600):
+    """Up to n places on a tile's diamond, in cell pixels, for details that reach rx either side of
+    their point, `up` above it and `down` below it: each wholly inside the diamond (no nearer its
+    edge than `lim` of the way out to it), and `gap` pixels from the others, and from those already
+    `taken` (which these are added to), as the ground is seen (half as far down the screen as
+    across: it lies at a slant)."""
+    pts = []
+    others = taken if taken is not None else []
+    for _ in range(tries):
+        if len(pts) >= n:
+            break
+        x = CX + r.uniform(-lim, lim) * HW
+        y = BASE_Y + r.uniform(-lim, lim) * HH
+        if (abs(x - CX) + rx) / HW + max(abs(y - up - BASE_Y), abs(y + down - BASE_Y)) / HH > lim:
+            continue
+        if all((x - a) ** 2 + (2.0 * (y - b)) ** 2 >= gap * gap for a, b in others + pts):
+            pts.append((x, y))
+    others.extend(pts)
     return pts
 
 
@@ -490,28 +510,6 @@ def _planks(d, f, r):
                     Ell(x, y, 0.8, 0.55).draw(d, fill=shade(col, 1.6))
 
 
-def _moss(d, f, r):
-    ground_fill(d, MOSS)
-    for (u, v) in scatter(r, (3, 2, 3, 3)[f], gap=0.28):
-        x, y = iso(u, v)
-        Poly(arc_pts(x, y, 4.5, 2.3, 180, 360, 10)).draw(d, fill=lit(MOSS, 0.5))
-        Ell(x, y + 0.4, 4.5, 1.0).draw(d, fill=shade(MOSS, 0.5))
-    for (u, v) in scatter(r, 2, gap=0.3):
-        x, y = iso(u, v)
-        tuft(d, x, y, shade(MOSS, 0.6), 0.8)
-
-
-def _marsh(d, f, r):
-    ground_fill(d, MARSH)
-    for (u, v) in scatter(r, (1, 2, 1, 2)[f], gap=0.4, lo=0.3, hi=0.7):
-        x, y = iso(u, v)
-        Ell(x, y, 6.0, 2.6).draw(d, fill=(116, 158, 150))
-        Ell(x - 1.5, y - 0.7, 2.5, 0.8).draw(d, fill=(170, 206, 196))
-    for (u, v) in scatter(r, 3, gap=0.25):
-        x, y = iso(u, v)
-        tuft(d, x, y, shade(MARSH, 0.7), 1.1)
-
-
 def _ash(d, f, r):
     ground_fill(d, ASH)
     for (u, v) in scatter(r, 4, gap=0.2):
@@ -521,14 +519,6 @@ def _ash(d, f, r):
         x, y = iso(u, v)
         Ell(x, y, 1.0, 0.7).draw(d, fill=(255, 150, 70))
         Ell(x, y, 0.45, 0.35).draw(d, fill=(255, 226, 140))
-
-
-def _gravel(d, f, r):
-    ground_fill(d, GRAVEL)
-    tones = ((180, 170, 156), (224, 216, 200), (168, 164, 160))
-    for i, (u, v) in enumerate(scatter(r, 8, gap=0.14, lo=0.14, hi=0.86)):
-        x, y = iso(u, v)
-        pebble(d, x, y, r.uniform(1.1, 1.8), r.uniform(0.7, 1.1), tones[(i + f) % 3], line=False)
 
 
 def _metal(d, f, r):
@@ -2972,6 +2962,924 @@ def _well(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The wilds (tiles 74-93, and marsh, moss and gravel: 23, 27 and 33)
+#
+# Detail grounds: a ground with a little something on it, as the flowers are grass in flower.
+# Each shares its plain ground's layer (GroundEdges), so it is that ground's flat colour to its
+# edge and the two lie side by side with nothing drawn between them: a map lays one in swathes
+# over the plain ground, and what is seen is one ground with more on it here than there.
+#
+# What a swathe of them taught:
+# - Every variant has the same few things, each somewhere else on it (spots). A thing one variant
+#   alone had would stand every fourth cell along a row.
+# - They lie anywhere on the diamond short of its edge, not round its middle: kept to the middle,
+#   each cell's were a clump, and a swathe was a lattice of clumps with bare ground between.
+# - Few, as big as a pebble or bigger, and near the ground's own tone. Five small leaves a cell
+#   were confetti, pale cracks and snow on ice a flock of white birds (again), one bright bone a
+#   cell a grid of white dots: what is seen from a screen away is whatever is brightest, once a cell.
+# Then a farm's two fields, built in rows as a boardwalk is in boards, and things of each biome's
+# own to stand in it.
+# ---------------------------------------------------------------------------
+
+LITTER = ((216, 178, 88), (200, 122, 76), (176, 134, 84))           # ochre, rust, brown
+MOONLIT_LITTER = ((150, 142, 128), (160, 144, 118), (136, 126, 140))
+DRY_GRASS = (204, 190, 146)
+SNOW_BLUE = (208, 224, 249)
+WHEAT = (238, 200, 96)
+FURROW = (150, 104, 72)
+
+
+def _long_tuft(d, x, y, col, k=1.0, lean=0.0):
+    """Grass grown long: five blades out of one root, their tips bending apart."""
+    for (bx, dx, h) in ((-2.3, -3.0, 5.4), (-1.1, -1.3, 8.2), (0.0, 0.4, 9.4), (1.2, 1.9, 7.4), (2.3, 3.4, 4.8)):
+        Limb([(x + bx * k, y), (x + (bx + dx * 0.3) * k, y - h * 0.55 * k), (x + (bx + dx + lean) * k, y - h * k)],
+             [0.95 * k, 0.8 * k, 0.15], cap=False).draw(d, fill=col)
+
+
+def _sprig(d, x, y, col, k=1.0):
+    """A few thin dry blades standing out of the ground, one bent over."""
+    for (bx, dx, h) in ((-0.8, -3.4, 4.2), (0.0, 0.6, 7.2), (0.8, 3.0, 5.4)):
+        Limb([(x + bx * k, y), (x + (bx + dx * 0.35) * k, y - h * 0.6 * k), (x + (bx + dx) * k, y - h * k)],
+             [0.6 * k, 0.5 * k, 0.15], cap=False).draw(d, fill=col)
+
+
+def _fallen(d, x, y, ang, ln, col):
+    """A leaf lying on the ground: a pointed oval, half of it a shade darker, and uninked (that
+    small, inked, it is a ring)."""
+    w = ln * 0.52
+    upper = [(ln * (t - 0.5), -w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.2, 0.4, 0.6, 0.8)]
+    lower = [(ln * (t - 0.5), w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.8, 0.6, 0.4, 0.2)]
+
+    def lying(pts):
+        return Poly([(x + px, y + py * 0.62) for (px, py) in xform(pts, 0.0, 0.0, ang)])
+    lying([(-ln / 2.0, 0.0)] + upper + [(ln / 2.0, 0.0)] + lower).draw(d, fill=col)
+    lying([(-ln / 2.0, 0.0), (ln / 2.0, 0.0)] + lower).draw(d, fill=shade(col, 0.7))
+
+
+def _twig(d, x, y, ang, ln, col):
+    """A twig lying on the ground, one fork off it."""
+    a = math.radians(ang)
+    ux, uy = math.cos(a), math.sin(a) * 0.6
+    p0 = (x - ux * ln / 2.0, y - uy * ln / 2.0)
+    p1 = (x + ux * ln * 0.08, y + uy * ln * 0.08 - 0.7)
+    p2 = (x + ux * ln / 2.0, y + uy * ln / 2.0)
+    stroke(d, [p0, p1, p2], 1.1, col)
+    b = math.radians(ang - 42)
+    stroke(d, [p1, (p1[0] + math.cos(b) * ln * 0.34, p1[1] + math.sin(b) * 0.6 * ln * 0.34)], 0.9, col)
+
+
+def _crack(d, r, x, y, ln, col, lw=0.8, forks=1, a=None):
+    """A crack through (x, y): a jagged line lying on the ground, a fork or two off it."""
+    a = r.uniform(-0.5, 0.5) if a is None else a
+    ca, sa = math.cos(a), math.sin(a)
+    pts = []
+    for i in range(5):
+        t = i / 4.0 - 0.5
+        j = 0.0 if i in (0, 4) else r.uniform(0.07, 0.13) * ln * (1 if i % 2 else -1)
+        pts.append((x + ca * ln * t - sa * j, y + (sa * ln * t + ca * j) * 0.5))
+    stroke(d, pts, lw, col)
+    for k in range(forks):
+        px, py = pts[(1, 3, 2)[k % 3]]
+        b = a + (1 if k % 2 == 0 else -1) * r.uniform(0.7, 1.1)
+        bl = ln * r.uniform(0.24, 0.34)
+        stroke(d, [(px, py), (px + math.cos(b) * bl, py + math.sin(b) * bl * 0.5)], lw * 0.85, col)
+
+
+def _ripple(d, x, y, w, crest, trough, lw=1.0, amp=0.7, waves=1.5):
+    """A long ripple the wind left: a lit crest over the line of its shade."""
+    for (dy, col) in ((1.0, trough), (0.0, crest)):
+        if col is not None:
+            stroke(d, [(x - w * 0.5 + w * i / 12.0, y + dy + math.sin(i / 12.0 * math.pi * 2 * waves) * amp)
+                       for i in range(13)], lw, col)
+
+
+def _patch(d, x, y, rx, ry, col, k=1.0, flip=1):
+    """A flat patch of something lying on the ground: a wet place, a drift, a film of ash."""
+    Ell(x, y, rx * k, ry * k).draw(d, fill=col)
+    Ell(x + flip * rx * 0.62 * k, y + ry * 0.42 * k, rx * 0.56 * k, ry * 0.62 * k).draw(d, fill=col)
+
+
+def _tall_grass(d, f, r):
+    """Grass grown long: the meadow's own green under tufts of longer, darker blades."""
+    ground_fill(d, GRASS)
+    col = shade(GRASS, 0.85)
+    for (x, y) in spots(r, (4, 5, 4, 5)[f], 5.6, 9.8, 0.6, gap=15.0, lim=0.9):
+        _long_tuft(d, x, y, col, r.uniform(0.9, 1.1), r.uniform(-1.2, 1.2))
+
+
+def _leaf_litter(d, f, r):
+    """A wood's floor: grass with a few fallen leaves on it, ochre and rust, and a twig."""
+    ground_fill(d, GRASS)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 3, 4.6, 2.8, 2.8, gap=15.0, lim=0.86, taken=taken)):
+        _fallen(d, x, y, r.uniform(0, 180), r.uniform(7.6, 9.2), mix(LITTER[(i + f) % 3], GRASS, 0.16))
+    for (x, y) in spots(r, 1, 5.0, 3.0, 2.0, gap=11.0, lim=0.84, taken=taken):
+        _twig(d, x, y, r.uniform(-30, 30), r.uniform(7.5, 9.0), (150, 112, 68))
+    for (x, y) in spots(r, 1, 3.4, 4.6, 0.4, gap=10.0, lim=0.84, taken=taken):
+        tuft(d, x, y, shade(GRASS, 0.55), 1.0)
+
+
+def _snow_drift(d, f, r):
+    """Snow the wind has been over: long ripples in pale blue, a few blades of dry grass through it."""
+    ground_fill(d, SNOW)
+    taken = []
+    for (x, y) in spots(r, 3, 9.0, 1.6, 1.6, gap=13.0, lim=0.84, taken=taken):
+        _ripple(d, x, y, r.uniform(14.0, 18.0), SNOW_BLUE, None, lw=1.4, amp=0.8, waves=1.0)
+    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=7.0, lim=0.88, taken=taken):
+        _sprig(d, x, y, mix(DRY_GRASS, SNOW, 0.2), r.uniform(0.9, 1.1))
+
+
+def _cracked_ice(d, f, r):
+    """Ice that has cracked: fine pale cracks across it, a dusting of snow blown onto it. Pale on
+    pale, and little of it: brighter, a pond of it was a flock of white birds."""
+    ground_fill(d, ICE)
+    pale = mix(ICE, (255, 255, 255), 0.55)
+    taken = []
+    for (x, y) in spots(r, 1, 10.5, 4.6, 4.6, gap=10.0, lim=0.84, taken=taken):
+        _crack(d, r, x, y, r.uniform(17.0, 20.0), pale, 0.8, forks=2)
+    for (x, y) in spots(r, 1, 5.5, 3.0, 3.0, gap=13.0, lim=0.86, taken=taken):
+        _crack(d, r, x, y, r.uniform(8.5, 10.0), pale, 0.7, forks=1, a=r.uniform(0.8, 2.2))
+    for (x, y) in spots(r, 1, 8.5, 2.4, 3.2, gap=13.0, lim=0.86, taken=taken):
+        _patch(d, x, y, 5.6, 2.1, mix(ICE, SNOW, 0.6), r.uniform(0.9, 1.1), r.choice((-1, 1)))
+
+
+def _scallop(d, x, y, col, k=1.0, tilt=0.0):
+    """A scallop's shell lying in the sand: a fan, its ribs, uninked."""
+    Poly(xform(arc_pts(0, 0, 3.4 * k, 2.6 * k, 180, 360, 10) + [(1.1 * k, 1.5 * k), (-1.1 * k, 1.5 * k)], x, y, tilt)).draw(d, fill=col)
+    Poly(xform(arc_pts(0, 0, 3.4 * k, 2.6 * k, 290, 360, 5) + [(1.1 * k, 1.5 * k), (0.0, 1.5 * k)], x, y, tilt)).draw(
+        d, fill=shade(col, 0.6))
+    for a in (215, 250, 290, 325):
+        stroke(d, xform([(0, 1.0 * k), (math.cos(math.radians(a)) * 2.9 * k, math.sin(math.radians(a)) * 2.2 * k)], x, y, tilt),
+               0.45, shade(col, 1.3))
+
+
+def _sea_star(d, x, y, col, k=1.0, rot=0.0):
+    pts = []
+    for i in range(10):
+        a = math.radians(rot - 90 + i * 36)
+        rr = (3.6 if i % 2 == 0 else 1.5) * k
+        pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr * 0.72))
+    Poly(pts).draw(d, fill=col)
+    Ell(x, y, 0.9 * k, 0.65 * k).draw(d, fill=lit(col, 0.8))
+
+
+def _shells(d, f, r):
+    """A beach the tide has left things on: a shell or two, a starfish, smooth pebbles."""
+    ground_fill(d, SAND)
+    pink, lilac, star_col = (248, 190, 178), (226, 204, 214), (246, 170, 130)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 2, 4.4, 3.4, 3.0, gap=17.0, lim=0.86, taken=taken)):
+        if i == 0:
+            _scallop(d, x, y, pink if f % 2 == 0 else lilac, r.uniform(1.05, 1.2), r.uniform(-30, 30))
+        elif f % 2 == 0:
+            _sea_star(d, x, y, star_col, r.uniform(1.0, 1.15), r.uniform(0, 72))
+        else:
+            _scallop(d, x, y, pink, r.uniform(0.85, 1.0), r.uniform(-30, 30))
+    for i, (x, y) in enumerate(spots(r, 2, 3.0, 2.0, 2.0, gap=13.0, lim=0.86, taken=taken)):
+        pebble(d, x, y, r.uniform(2.0, 2.8), r.uniform(1.3, 1.7), ((212, 196, 166), (198, 190, 180))[(i + f) % 2], line=False)
+
+
+def _ripples(d, f, r):
+    """Deep sand the wind has combed: long ripples, a small stone, a dry tuft."""
+    ground_fill(d, DUNE)
+    crest, trough = lit(DUNE, 0.7), shade(DUNE, 0.45)
+    taken = []
+    for (x, y) in spots(r, 4, 9.0, 1.8, 2.6, gap=12.5, lim=0.86, taken=taken):
+        _ripple(d, x, y, r.uniform(15.0, 18.0), crest, trough, lw=1.0, amp=0.75, waves=1.5)
+    for (x, y) in spots(r, 1, 3.0, 2.0, 2.0, gap=7.0, lim=0.86, taken=taken):
+        pebble(d, x, y, r.uniform(2.1, 2.7), r.uniform(1.3, 1.6), (206, 168, 118), line=False)
+    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=7.0, lim=0.86, taken=taken):
+        _sprig(d, x, y, (190, 160, 96), r.uniform(0.9, 1.1))
+
+
+def _scoria(d, f, r):
+    """The volcano's rock where it broke as it cooled: cracks, clinker, a film of pale ash lying
+    in it. Nothing glowing: the lava beside it is what glows."""
+    ground_fill(d, CINDER)
+    dark = shade(CINDER, 1.4)
+    taken = []
+    for (x, y) in spots(r, 1, 9.0, 4.4, 4.4, gap=10.0, lim=0.84, taken=taken):
+        _crack(d, r, x, y, r.uniform(15.0, 17.5), dark, 0.95, forks=2)
+    for (x, y) in spots(r, 1, 5.0, 2.8, 2.8, gap=13.0, lim=0.86, taken=taken):
+        _crack(d, r, x, y, r.uniform(8.0, 9.5), dark, 0.85, forks=1, a=r.uniform(0.8, 2.2))
+    for i, (x, y) in enumerate(spots(r, 2, 3.4, 2.2, 2.2, gap=13.0, lim=0.86, taken=taken)):
+        pebble(d, x, y, r.uniform(2.4, 3.2), r.uniform(1.5, 1.9), shade(CINDER, 0.9 if i == 0 else 0.4), line=False)
+    for (x, y) in spots(r, 1, 6.6, 2.0, 2.6, gap=12.0, lim=0.86, taken=taken):
+        _patch(d, x, y, 4.4, 1.7, mix(CINDER, (196, 180, 176), 0.42), r.uniform(0.9, 1.1), r.choice((-1, 1)))
+
+
+def _rubble(d, f, r):
+    """The graveyard's ground where nothing is tended: dead leaves, a root, a chip of stone or of
+    bone, by moonlight."""
+    ground_fill(d, DEAD_GRASS)
+    taken = []
+    for (x, y) in spots(r, 1, 6.6, 3.6, 2.0, gap=10.0, lim=0.84, taken=taken):
+        a = r.uniform(-25, 25)
+        col = shade(DEAD_GRASS, 1.5)
+        pts = xform([(-6.2, 0.7), (-2.0, -1.1), (2.0, 0.5), (6.2, -0.9)], x, y, a)
+        Limb(pts, [1.3, 1.1, 1.0, 0.4]).draw(d, fill=col)
+        stroke(d, [pts[1], xform([(-0.6, -3.4)], x, y, a)[0]], 0.9, col)
+    for i, (x, y) in enumerate(spots(r, 3, 4.2, 2.6, 2.6, gap=13.5, lim=0.86, taken=taken)):
+        _fallen(d, x, y, r.uniform(0, 180), r.uniform(6.6, 8.0), MOONLIT_LITTER[(i + f) % 3])
+    for (x, y) in spots(r, 1, 3.4, 2.2, 2.2, gap=11.0, lim=0.86, taken=taken):
+        if f % 2 == 0:
+            pebble(d, x, y, 2.7, 1.7, mix(GRAVE, DEAD_GRASS, 0.3), line=False)
+        else:
+            bone = mix(BONE, DEAD_GRASS, 0.42)
+            a = r.uniform(-30, 30)
+            stroke(d, xform([(-2.4, 0), (2.4, 0)], x, y, a), 1.2, bone)
+            for (bx, by) in xform([(-2.7, -0.6), (-2.7, 0.6), (2.7, -0.6), (2.7, 0.6)], x, y, a):
+                Ell(bx, by, 0.9, 0.75).draw(d, fill=bone)
+
+
+def _cracked_earth(d, f, r):
+    """Earth dried hard: a web of cracks across the mud, a pebble. One web a cell, most of the cell
+    wide: little ones were scratches."""
+    ground_fill(d, DIRT)
+    col = shade(DIRT, 0.9)
+    x, y = CX + r.uniform(-6.0, 6.0), BASE_Y + r.uniform(-3.0, 3.0)
+    a0 = r.uniform(0.0, math.pi * 2)
+    for k in range(3):
+        a = a0 + k * math.pi * 2 / 3 + r.uniform(-0.3, 0.3)
+        l1 = r.uniform(9.0, 12.0)
+        p1 = (x + math.cos(a) * l1, y + math.sin(a) * l1 * 0.5)
+        mid = (x + math.cos(a + 0.25) * l1 * 0.5, y + math.sin(a + 0.25) * l1 * 0.25)
+        stroke(d, [(x, y), mid, p1], 1.1, col)
+        for sgn in (-1, 1):
+            b = a + sgn * r.uniform(0.5, 0.95)
+            l2 = r.uniform(5.5, 8.5)
+            p2 = (p1[0] + math.cos(b) * l2, p1[1] + math.sin(b) * l2 * 0.5)
+            stroke(d, [p1, p2], 0.9, col)
+            if sgn == 1:
+                c = b - r.uniform(0.7, 1.0)
+                stroke(d, [p2, (p2[0] + math.cos(c) * 3.4, p2[1] + math.sin(c) * 1.7)], 0.8, col)
+    # a short crack or two out where the web doesn't reach, and the pebble
+    taken = [(x, y)]
+    for (px, py) in spots(r, 2, 4.4, 2.4, 2.4, gap=19.0, lim=0.86, taken=taken):
+        _crack(d, r, px, py, r.uniform(6.5, 8.0), col, 0.9, forks=1, a=r.uniform(0.0, math.pi))
+    for (px, py) in spots(r, 1, 3.0, 2.0, 2.0, gap=9.0, lim=0.84, taken=taken):
+        pebble(d, px, py, r.uniform(2.0, 2.6), r.uniform(1.3, 1.6), mix(DIRT, (150, 140, 132), 0.55), line=False)
+
+
+def _marsh(d, f, r):
+    """Wet ground, the dirt's own colour: dark where it is sodden, a small puddle catching the
+    light, the stub of a reed."""
+    ground_fill(d, DIRT)
+    wet = shade(DIRT, 0.5)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 3, 11.0, 3.4, 4.6, gap=17.0, lim=0.9, taken=taken)):
+        k = r.uniform(0.9, 1.15)
+        flip = r.choice((-1, 1))
+        _patch(d, x, y, 7.0, 2.9, wet, k, flip)
+        if i == 0:      # the puddle lying in it
+            water = mix(wet, (116, 180, 196), 0.62)
+            Ell(x - flip * 0.6 * k, y + 0.1, 5.0 * k, 1.9 * k).draw(d, fill=water)
+            stroke(d, [(x - (flip * 0.6 + 2.4) * k, y - 0.5 * k), (x - (flip * 0.6 - 0.4) * k, y - 1.0 * k)], 0.8, lit(water, 1.5))
+    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=6.0, lim=0.88, taken=taken):
+        _sprig(d, x, y, shade(MARSH, 0.6), r.uniform(1.0, 1.15))
+
+
+def _moss(d, f, r):
+    """Grass with moss in it: cushions of it, and of clover, a tone deeper than the grass."""
+    ground_fill(d, GRASS)
+    taken = []
+    for (x, y) in spots(r, 3, 8.4, 3.0, 2.8, gap=16.0, lim=0.9, taken=taken):
+        k = r.uniform(0.85, 1.1)
+        parts = [Ell(x, y, 5.4 * k, 2.6 * k), Ell(x - 3.4 * k, y + 0.7 * k, 3.0 * k, 1.7 * k),
+                 Ell(x + 3.6 * k, y + 0.5 * k, 2.8 * k, 1.6 * k)]
+        blob(d, parts, MOSS, sh=(0.9, 0.9), tone=shade(MOSS, 0.6), line=False)
+        Poly(arc_pts(x - 0.8 * k, y - 0.5 * k, 3.2 * k, 1.3 * k, 180, 360, 8)).draw(d, fill=lit(MOSS, 0.3))
+    for (x, y) in spots(r, 1, 5.4, 2.6, 2.6, gap=9.0, lim=0.88, taken=taken):
+        # clover: three round leaves to a stem, a few stems together
+        for (cx, cy) in ((-2.8, 0.4), (1.6, -0.9), (2.6, 1.3)):
+            for a in (-90, 30, 150):
+                Ell(x + cx + math.cos(math.radians(a)) * 1.3, y + cy + math.sin(math.radians(a)) * 0.9, 1.25, 0.95).draw(d, fill=MOSS)
+            Ell(x + cx, y + cy, 0.5, 0.4).draw(d, fill=shade(MOSS, 0.8))
+
+
+def _gravel(d, f, r):
+    """Stony ground, the dirt's own colour: a scatter of round pebbles in greys and tans, none
+    much lighter than the dirt (pale ones were a sprinkle of white dots)."""
+    ground_fill(d, DIRT)
+    tones = ((174, 162, 152), (202, 170, 130), (160, 142, 128), (198, 180, 154))
+    for i, (x, y) in enumerate(spots(r, 7, 3.2, 2.0, 2.0, gap=10.0, lim=0.9)):
+        pebble(d, x, y, r.uniform(2.1, 3.1), r.uniform(1.4, 1.9), tones[(i + f) % 4], line=False)
+
+
+# A field's rows run along world x, three to a cell and at the same places in every cell and every
+# variant, and what stands along a row stands at steps that come round with the cell: a field of
+# any shape is one field, as a boardwalk is one deck. (A cell's art is its neighbour's moved a
+# whole number of pixels, so a mark that crosses an edge is drawn alike from both sides.) The
+# variants differ by a mark or two in the middle and no more.
+FIELD_ROWS = 3
+
+
+def _row_pts(v, wob=None, j=0, u0=-0.2, u1=1.2, n=56):
+    """A line along a field's row at v, right across the cell and past its edges; with `wob`, how
+    far it wanders, by a rule that comes round with the cell."""
+    out = []
+    for i in range(n + 1):
+        u = u0 + (u1 - u0) * i / float(n)
+        dv = 0.0
+        if wob:
+            dv = wob * (math.sin(math.pi * 2 * (2 * u + j / 3.0)) + 0.6 * math.sin(math.pi * 2 * (5 * u + 0.4 + 2 * j / 3.0)))
+        out.append(iso(u, v + dv))
+    return out
+
+
+def _wheat(d, f, r):
+    """A field of wheat: gold, in rows, the ears of each row standing up in front of the dark
+    between it and the row behind (a plain line there was a deck of yellow planks)."""
+    ground_fill(d, WHEAT)
+    gap = shade(WHEAT, 1.1)
+    ear, stalk = lit(WHEAT, 0.75), shade(WHEAT, 0.45)
+    n = 6
+    odd = set((r.randrange(1, 3), r.randrange(1, 5)) for _ in range(3))
+    for j in range(-1, FIELD_ROWS + 1):
+        v0 = j / float(FIELD_ROWS)
+        jj = j % FIELD_ROWS
+        stroke(d, _row_pts(v0), 2.2, gap)
+        for i in range(-2, n + 2):
+            u = (i + 0.2 + jj / 3.0) / n
+            x, y = iso(u, v0 + 0.03)
+            # a stalk's shade down the row, and its ear standing over the dark behind it
+            stroke(d, [(x + 1.3, y + 2.0), (x + 1.3, y + 4.8)], 0.7, stalk)
+            col = shade(WHEAT, 0.3) if (jj, i % n) in odd else ear
+            Poly([(x - 1.6, y + 1.5), (x - 1.3, y - 1.8), (x, y - 3.8), (x + 1.3, y - 1.8), (x + 1.6, y + 1.5)]).draw(d, fill=col)
+
+
+def _furrows(d, f, r):
+    """Ploughed earth: brown ridges in rows, darker than the bare dirt, the furrow between each
+    two wandering a little and broken by the clods along it (straight and clean, it was a deck of
+    dark boards)."""
+    ground_fill(d, FURROW)
+    furrow, back = shade(FURROW, 1.0), lit(FURROW, 0.4)
+    extra = [(x, y) for (x, y) in spots(r, 2, 3.0, 1.8, 1.8, gap=16.0, lim=0.6)]
+    for j in range(-1, FIELD_ROWS + 1):
+        v0 = j / float(FIELD_ROWS)
+        jj = j % FIELD_ROWS
+        stroke(d, _row_pts(v0, 0.011, jj), 2.6, furrow)
+        stroke(d, _row_pts(v0 + 0.085, 0.011, jj), 0.9, back)
+        for i in range(-1, 5):
+            u = (i + 0.15 + 0.4 * jj) / 4.0 + (0.03 if i % 2 else 0.0)
+            k = 1.0 if (i + jj) % 2 else 0.78
+            x, y = iso(u, v0 + 0.03)
+            Ell(x, y + 0.2, 2.9 * k, 1.5 * k).draw(d, fill=FURROW)
+            Ell(x - 0.5, y - 0.3, 2.0 * k, 0.9 * k).draw(d, fill=back)
+    for (x, y) in extra:
+        Ell(x, y + 0.5, 2.7, 1.5).draw(d, fill=shade(FURROW, 0.8))
+        Ell(x - 0.4, y - 0.1, 2.3, 1.1).draw(d, fill=lit(FURROW, 0.5))
+
+
+# -- props ---------------------------------------------------------------------------------
+
+REED = (124, 172, 90)
+CATTAIL = (134, 88, 60)
+STUMP_WOOD = (236, 200, 138)
+TILE_FIRE = ((246, 112, 48), (255, 180, 66), (255, 240, 170))
+PYLON_METAL = (190, 202, 218)
+PYLON_DARK = (88, 96, 126)
+URN_CLAY = (216, 130, 86)
+URN_DARK = (86, 62, 74)
+URN_CREAM = (244, 226, 188)
+MENHIR = (160, 162, 174)
+
+
+def _reeds(d, f, r):
+    """A clump of reeds at the water's edge: long blades, cattails standing over them, or the
+    plumes of the tall reed."""
+    shadow(d, 40, 95, 17, 6)
+    # blades: where each roots (from the middle), how far its tip leans, how tall, whether it has bent over
+    blades = (
+        ((-10, -9, 34, 0), (-6, -4, 49, 0), (-2, -1, 57, 0), (3, 3, 52, 0), (7, 8, 43, 0), (11, 12, 30, 0)),
+        ((-9, -11, 36, 1), (-5, -5, 47, 0), (-1, 0, 55, 0), (4, 4, 50, 0), (8, 7, 40, 0), (10, 13, 33, 1)),
+        ((-12, -10, 29, 0), (-8, -6, 41, 0), (-3, -2, 49, 0), (1, 1, 45, 0), (6, 5, 47, 0), (10, 9, 35, 0), (13, 13, 25, 0)),
+        ((-9, -9, 37, 0), (-4, -3, 48, 0), (0, 1, 52, 0), (5, 5, 46, 0), (9, 11, 35, 1)),
+    )[f]
+    heads = (
+        ((-3, -3, 67), (2, 4, 61), (7, 10, 50)),
+        ((0, -2, 65), (5, 6, 55)),
+        ((-7, -8, 55), (-1, 0, 62), (4, 5, 57), (9, 11, 46)),
+        ((-6, -8, 60), (-1, -1, 68), (4, 6, 62)),
+    )[f]
+    parts = []
+    for (x0, lean, h, bent) in blades:
+        pts = [(40 + x0, 96.5), (40 + x0 + lean * 0.3, 96 - h * 0.55), (40 + x0 + lean, 96 - h)]
+        widths = [2.3, 2.0, 0.5]
+        if bent:
+            sgn = 1 if lean > 0 else -1
+            pts.append((40 + x0 + lean + sgn * 7.0, 96 - h * 0.84))
+            widths = [2.3, 2.0, 1.5, 0.4]
+        parts.append(Limb(pts, widths, cap=False))
+    parts.append(Ell(40, 95.5, 13.5, 3.0))
+    # the stalks first, behind the blades
+    for (x0, lean, h) in heads:
+        cel(d, Limb([(40 + x0, 95), (40 + x0 + lean, 96 - h)], [0.9, 0.7], cap=False), shade(REED, 0.9), sh=None, lw=0.8)
+    blob(d, parts, REED, sh=(1.1, 0.3), lw=1.0 * PROP_INK)
+    for (x0, lean, h, bent) in blades[1::2]:
+        stroke(d, [(40 + x0 + lean * 0.08, 96 - h * 0.14), (40 + x0 + lean * 0.3, 96 - h * 0.52)], 0.6, shade(REED, 1.3))
+    for (x0, lean, h) in heads:
+        def on(t, x0=x0, lean=lean, h=h):
+            return (40 + x0 + lean * t, 95 - (h - 1) * t)
+        if f == 3:      # a plume: the tall reed's feathery head, hanging to one side
+            sgn = 1 if lean >= 0 else -1
+            tip = on(1.0)
+            plume = Limb([on(0.74), on(0.9), (tip[0] + sgn * 3.5, tip[1] - 1.0), (tip[0] + sgn * 8.0, tip[1] + 4.0)],
+                         [1.0, 2.6, 2.8, 0.6], cap=False)
+            cel(d, plume, (222, 198, 146), sh=(0.9, 0.5), lw=0.9)
+        else:           # a cattail: a brown head on its stalk, the stalk's tip standing out of it
+            cel(d, Limb([on(0.7), on(0.93)], [2.5, 2.5], cap=True, cap0=True), CATTAIL, sh=(1.0, 0.0), lw=0.9)
+            a, b = on(0.74), on(0.86)
+            stroke(d, [(a[0] - 1.0, a[1]), (b[0] - 1.0, b[1])], 0.6, lit(CATTAIL, 0.9))
+
+
+def _stump_body(d, cx, top_y, rx, ry, base=95.5, bark=BARK, wood=STUMP_WOOD):
+    """A tree cut down: bark flaring into roots at its foot, the pale cut top with its rings."""
+    left = [(cx - rx, top_y), (cx - rx - 0.6, base - 9.0), (cx - rx - 5.5, base - 0.5)]
+    feet = [(cx - rx - 2.0, base + 1.2), (cx - rx * 0.45, base - 1.6), (cx - 1.0, base + 2.2), (cx + rx * 0.5, base - 1.4),
+            (cx + rx + 2.4, base + 1.2)]
+    right = [(cx + rx + 5.5, base - 0.5), (cx + rx + 0.6, base - 9.0), (cx + rx, top_y)]
+    body = Poly(left + feet + right + arc_pts(cx, top_y, rx, ry, 0, -180, 10)[1:-1])
+    cel(d, body, bark, sh=(rx * 0.36, 0.0), lw=1.2)
+    for dx in (-0.6, -0.15, 0.35):
+        stroke(d, [(cx + dx * rx, top_y + ry + 2.5), (cx + dx * rx * 1.15, base - 4.0)], 0.7, shade(bark, 1.5))
+    cel(d, Ell(cx, top_y, rx, ry), wood, sh=None, lw=1.0)
+    for k in (0.68, 0.36):
+        Ell(cx - 0.5, top_y, rx * k, ry * k).draw(d, fill=None, outline=shade(wood, 1.1), width=0.6)
+    Ell(cx - 0.5, top_y, 1.1, 0.6).draw(d, fill=shade(wood, 1.6))
+    stroke(d, [(cx + rx * 0.3, top_y + 0.4), (cx + rx * 0.82, top_y + ry * 0.3)], 0.6, shade(wood, 1.6))
+
+
+def _toadstool(d, x, y, k, cap):
+    cel(d, Poly([(x - 1.3 * k, y), (x - 1.0 * k, y - 4.6 * k), (x + 1.0 * k, y - 4.6 * k), (x + 1.3 * k, y)]), (250, 236, 206),
+        sh=(0.7 * k, 0.0), lw=0.8)
+    dome = Poly(arc_pts(x, y - 4.4 * k, 4.3 * k, 4.2 * k, 180, 360, 12) + arc_pts(x, y - 4.4 * k, 4.3 * k, 1.1 * k, 0, 180, 8)[1:-1])
+    cel(d, dome, cap, sh=(1.0 * k, 0.6 * k), lw=0.9)
+    Ell(x - 1.3 * k, y - 6.3 * k, 0.95 * k, 0.75 * k).draw(d, fill=(255, 248, 236))
+    Ell(x + 1.7 * k, y - 5.4 * k, 0.7 * k, 0.55 * k).draw(d, fill=(255, 248, 236))
+
+
+def _stump(d, f, r):
+    """What is left of a tree: a stump with its rings, a fallen log gone mossy, a stump with
+    toadstools at its foot, a broken snag with one sprout still green."""
+    moss = (120, 178, 92)
+    if f == 0:
+        shadow(d, 40, 95, 21, 7)
+        _stump_body(d, 40, 75, 12.5, 5.2)
+        stroke(d, [(31, 73.6), (35.5, 76.4)], 0.6, shade(STUMP_WOOD, 1.6))
+        blob(d, [Ell(27, 95, 4.4, 2.4), Ell(30.5, 92.6, 3.0, 2.0)], moss, sh=(0.8, 0.6), lw=0.8 * PROP_INK)
+    elif f == 1:
+        shadow(d, 40, 94, 23, 7.5)
+        ax, ay, bx, by, rad, ex = 24.0, 74.0, 54.0, 88.0, 8.6, 5.4
+        body = Poly([(ax, ay - rad), (bx, by - rad)] + arc_pts(bx, by, ex, rad, -90, 90, 10)[1:-1] + [(bx, by + rad), (ax, ay + rad)] +
+                    arc_pts(ax, ay, ex, rad, 90, 270, 10)[1:-1])
+        # the stub of a branch, behind
+        cel(d, Poly([(33, 71.5), (32.2, 63.5), (36.4, 62.5), (38.4, 73.5)]), BARK, sh=(1.2, 0.0), lw=1.0)
+        cel(d, Ell(34.3, 63, 2.2, 1.2), STUMP_WOOD, sh=None, lw=0.8)
+        cel(d, body, BARK, sh=(0.0, 3.4), lw=1.2)
+        for (t0, t1, off) in ((0.08, 0.42, 0.25), (0.5, 0.8, 0.1), (0.2, 0.62, 0.62)):
+            stroke(d, [(ax + (bx - ax) * t0, ay + (by - ay) * t0 - rad + 2 * rad * off),
+                       (ax + (bx - ax) * t1, ay + (by - ay) * t1 - rad + 2 * rad * off)], 0.7, shade(BARK, 1.5))
+        cel(d, Ell(bx, by, ex, rad), STUMP_WOOD, sh=None, lw=1.0)
+        for k in (0.66, 0.34):
+            Ell(bx - 0.3, by, ex * k, rad * k).draw(d, fill=None, outline=shade(STUMP_WOOD, 1.1), width=0.6)
+        Ell(bx - 0.3, by, 0.7, 1.0).draw(d, fill=shade(STUMP_WOOD, 1.6))
+        blob(d, [Ell(27.5, 67.6, 6.4, 3.4), Ell(35, 71.2, 4.6, 2.8), Ell(44.5, 75.6, 5.2, 3.0), Ell(21.5, 70, 3.4, 3.0)], moss,
+             sh=(0.9, 0.8), lw=0.8 * PROP_INK)
+        _toadstool(d, 23.5, 96.5, 0.8, (236, 84, 76))
+    elif f == 2:
+        shadow(d, 40, 95, 22, 7)
+        _stump_body(d, 39, 77, 11.5, 4.8)
+        for (x, y, k) in ((54.5, 95.5, 1.2), (60, 97.5, 0.85), (23.5, 96.5, 0.95)):
+            _toadstool(d, x, y, k, (236, 84, 76))
+        # a bracket of fungus on its side
+        for (x, y, w) in ((46.5, 86.5, 4.2), (45.5, 82, 3.2)):
+            cel(d, Poly(arc_pts(x, y, w, w * 0.5, 180, 360, 8) + arc_pts(x, y, w, w * 0.22, 0, 180, 6)[1:-1]), (236, 196, 130),
+                sh=(0.6, 0.4), lw=0.8)
+    else:
+        shadow(d, 40, 95, 20, 7)
+        snag = Poly([(29, 80), (28.6, 86.5), (23.5, 95), (27, 96.7), (33.5, 94), (39, 97.7), (45.5, 94.2), (52, 96.7),
+                     (56, 95), (51.6, 86.5), (51, 62), (48.4, 55.5), (46.2, 61.5), (43.4, 50.5), (40.4, 59), (37.6, 53),
+                     (35, 62), (31.8, 57), (29.6, 64)])
+        cel(d, snag, BARK, sh=(4.0, 0.0), lw=1.2)
+        for (x, y0, y1) in ((34, 66, 90), (39.4, 64, 78), (45, 68, 91)):
+            stroke(d, [(x, y0), (x + 0.4, y1)], 0.7, shade(BARK, 1.5))
+        cel(d, Ell(40.6, 84, 3.2, 4.4), (70, 48, 44), sh=None, lw=0.8)
+        stroke(d, [(50.6, 74), (55, 70.5), (57.5, 65.5)], 0.9, shade(LEAF, 1.2))
+        leaf(d, 57.2, 66, -70, 6.0, 3.6, LEAF, vein=False)
+        leaf(d, 55.2, 70.4, 10, 5.4, 3.2, LEAF, vein=False)
+
+
+def _scarecrow(d, f, r):
+    """A scarecrow on its pole: a sack for a head under a straw hat, a ragged coat hung on a
+    crossbar, straw at its cuffs and under its hem. Each field's has its own coat; one has a crow
+    that isn't scared of it."""
+    coat = ((86, 122, 184), (158, 114, 84), (104, 158, 108), (146, 108, 170))[f]
+    hat = (220, 178, 92)
+    pole = (150, 104, 66)
+    sack = (234, 212, 162)
+    shadow(d, 40, 95, 14, 5)
+    cel(d, Poly([(38.6, 96.5), (38.8, 40), (41.2, 40), (41.4, 96.5)]), pole, sh=(0.9, 0.0), lw=1.0)
+    cel(d, RRect(18.5, 50.4, 61.5, 53.2, 1.2), pole, sh=None, lw=1.0)
+    for sgn in (-1, 1):     # straw at his cuffs
+        x = 40 + sgn * 18.5
+        cel(d, Poly([(x, 49.2), (x + sgn * 5.6, 47.2), (x + sgn * 3.6, 50.8), (x + sgn * 6.6, 52), (x + sgn * 3.6, 53.8),
+                     (x + sgn * 5.6, 57), (x, 55)]), HAY, sh=None, lw=0.9)
+    # and under his hem
+    cel(d, Poly([(32.5, 72), (34, 82.5), (36.4, 77.5), (38.6, 84), (41, 78), (43.6, 83.5), (45.8, 77.5), (47.6, 81.5), (48.5, 72)]),
+        HAY, sh=None, lw=0.9)
+    # the coat: ragged along its hem and its sleeves
+    body = Poly([(33.2, 47.6), (46.8, 47.6), (50.8, 72.5), (48.6, 79), (46, 74), (43.4, 79.6), (40.6, 74.6), (37.8, 79.2),
+                 (35.2, 74), (32.4, 78.4), (29.2, 72.5)])
+    left = Poly([(20.5, 48.2), (34, 47.4), (34.4, 58.2), (30.6, 56), (28, 60.6), (25, 56.2), (20.5, 58.6)])
+    right = Poly([(59.5, 48.2), (46, 47.4), (45.6, 58.2), (49.4, 56), (52, 60.6), (55, 56.2), (59.5, 58.6)])
+    patch = [(Poly([(42.2, 64), (47.4, 63.4), (47.8, 69), (42.6, 69.6)]), (246, 206, 96) if f != 1 else (206, 84, 70))]
+    if f == 3:
+        patch.append((Poly([(33.4, 55), (37.6, 55.6), (37, 60), (32.8, 59.4)]), (104, 170, 150)))
+    blob(d, [body, left, right], coat, sh=(2.2, 0.6), lw=1.1 * PROP_INK, regions=patch)
+    stroke(d, [(40, 49), (40, 73)], 0.7, shade(coat, 1.6))
+    for y in (55, 61, 67):
+        Ell(39.9, y, 1.0, 1.0).draw(d, fill=(246, 226, 150))
+    stroke(d, [(31.6, 63.6), (48.4, 63.6)], 1.3, (120, 84, 56))
+    # his head, and its face stitched on
+    cel(d, Ell(40, 41, 7.2, 7.6), sack, sh=(1.8, 1.0), lw=1.1)
+    if f == 2:
+        for x in (37.2, 42.8):
+            stroke(d, [(x - 1.1, 39.3), (x + 1.1, 41.5)], 0.7, (64, 52, 56))
+            stroke(d, [(x + 1.1, 39.3), (x - 1.1, 41.5)], 0.7, (64, 52, 56))
+    else:
+        for x in (37.2, 42.8):
+            Ell(x, 40.4, 1.2, 1.3).draw(d, fill=(64, 52, 56))
+    stroke(d, [(36.8, 44.4), (38.6, 45.5), (41.4, 45.5), (43.2, 44.4)], 0.7, (110, 76, 60))
+    for x in (38.4, 40, 41.6):
+        stroke(d, [(x, 44.7), (x, 46.3)], 0.5, (110, 76, 60))
+    if f == 2:      # a scarf
+        cel(d, Poly([(33.4, 46.4), (46.6, 46.4), (46, 50.4), (34, 50.4)]), (214, 70, 70), sh=(0.0, 1.0), lw=0.9)
+        cel(d, Poly([(43, 49.6), (46.8, 49.6), (48.4, 59.5), (44.6, 60.5)]), (214, 70, 70), sh=(0.9, 0.0), lw=0.9)
+    # the hat
+    band = ((206, 84, 70), (90, 76, 70), (246, 206, 96), (86, 122, 184))[f]
+    if f == 3:      # a tall one, its point fallen over
+        cel(d, Poly([(34.4, 35.6), (37.6, 25), (43.5, 21), (50, 24.5), (45, 26.5), (45.6, 35.6)]), hat, sh=(1.6, 0.0),
+            regions=[(Poly([(33, 31.4), (47, 31.4), (47, 34.4), (33, 34.4)]), band)], lw=1.1)
+    else:
+        top = (26.4, 28.6, 25.4)[f]
+        cel(d, Poly([(34.6, 35.4), (36, top), (44, top), (45.4, 35.4)]), hat, sh=(1.6, 0.0),
+            regions=[(Poly([(34, 31.6), (46, 31.6), (46, 34.4), (34, 34.4)]), band)], lw=1.1)
+    cel(d, Ell(40, 35.6, 11.8, 3.0), hat, sh=(2.0, 0.8), lw=1.1)
+    if f == 0:      # a straw or two out through its brim
+        stroke(d, [(49.5, 34.2), (54.4, 30.4)], 0.8, HAY)
+        stroke(d, [(50, 35.4), (55.4, 34)], 0.8, HAY)
+    if f == 1:      # the crow
+        x, y = 53.5, 50.2
+        crow = (52, 48, 70)
+        blob(d, [Ell(x, y - 4.2, 3.8, 3.0), Ell(x - 2.8, y - 6.6, 2.3, 2.1),
+                 Poly([(x + 2.5, y - 4.6), (x + 8, y - 2.4), (x + 2.5, y - 2.2)])], crow, sh=(0.6, 0.6), lw=0.8 * PROP_INK)
+        Poly([(x - 4.6, y - 6.8), (x - 7.6, y - 5.9), (x - 4.6, y - 5.5)]).draw(d, fill=(238, 186, 80))
+        Ell(x - 3.2, y - 7.0, 0.5, 0.5).draw(d, fill=(255, 255, 255))
+
+
+def _sign_board(d, cx, y, half, hgt, way, tilt, col):
+    """A board nailed to a signpost, cut to a point at the end it points with (way 1: right)."""
+    local = [(-half, -hgt / 2.0), (half - hgt * 0.6, -hgt / 2.0), (half, 0.0), (half - hgt * 0.6, hgt / 2.0), (-half, hgt / 2.0)]
+    cel(d, Poly(xform([(px * way, py) for (px, py) in local], cx, y, tilt)), col, sh=(0.0, 1.4), lw=1.1)
+    for (a, b) in ((-0.66, -0.3), (-0.16, 0.1), (0.24, 0.46)):   # what is written on it
+        stroke(d, xform([(a * half * way, -0.4), (b * half * way, -0.4)], cx, y, tilt), 0.9, shade(col, 2.2))
+
+
+def _signpost(d, f, r):
+    """A signpost where ways part: a wooden post, one board or two cut to a point, each pointing
+    its own way."""
+    post = (150, 104, 66)
+    board = (214, 168, 110)
+    shadow(d, 40, 95, 11, 4.6)
+    for (x, y, k) in ((34.6, 96.4, 1.0), (45.6, 97, 0.8)):
+        pebble(d, x, y, 3.3 * k, 2.2 * k, (172, 166, 158))
+    cel(d, Poly([(37.8, 96.5), (38.2, 35), (40, 31.5), (41.8, 35), (42.2, 96.5)]), post, sh=(1.2, 0.0), lw=1.0)
+    boards = (
+        ((45.5, 45, 15.0, 1, -3),),
+        ((45.5, 42.5, 15.0, 1, -3), (34.5, 55.5, 13.5, -1, 3)),
+        ((34.5, 46, 15.0, -1, 2),),
+        ((34.5, 42, 14.0, -1, -2), (46, 54.5, 13.0, 1, 4)),
+    )[f]
+    for (cx, y, half, way, tilt) in boards:
+        _sign_board(d, cx, y, half, 9.8, way, tilt, board if way > 0 else shade(board, 0.25))
+        for dy in (-2.4, 2.4):
+            Ell(40, y + dy + (40 - cx) * math.sin(math.radians(tilt)), 0.8, 0.8).draw(d, fill=shade(board, 2.6))
+    if f == 2:      # a bird on it
+        bird = (104, 160, 226)
+        x, y = 40.5, 31.8
+        blob(d, [Ell(x, y - 3.6, 3.6, 3.0), Ell(x - 2.6, y - 6.0, 2.3, 2.1), Poly([(x + 2.4, y - 4.4), (x + 7.4, y - 5.2), (x + 2.6, y - 2.0)])],
+             bird, sh=(0.6, 0.6), lw=0.8 * PROP_INK)
+        Poly([(x - 4.5, y - 6.3), (x - 7.0, y - 5.5), (x - 4.5, y - 5.0)]).draw(d, fill=(246, 190, 84))
+        Ell(x - 3.0, y - 6.5, 0.5, 0.5).draw(d, fill=(40, 40, 60))
+    elif f == 3:    # ivy up the post
+        ivy = (92, 170, 92)
+        stroke(d, [(38.6, 94), (41.6, 85), (38.4, 76), (41.4, 67)], 0.8, shade(ivy, 1.2))
+        for (x, y, a) in ((41.4, 88, -20), (38.6, 80, 200), (41.4, 73, -20), (38.6, 68, 200)):
+            leaf(d, x, y, a, 5.0, 3.2, ivy, vein=False)
+
+
+def _fire_bowl(d, cx, y, rx, depth, col, fire=(15.0, 24.0), sway=0.0, flip=1.0):
+    """A bowl of fire: the bowl seen from a little above, coals in it, the flame standing on them."""
+    ry = rx * 0.3
+    cel(d, Poly(arc_pts(cx, y, rx, depth, 0, 180, 14)), col, sh=(rx * 0.3, 0.0), lw=1.2)
+    cel(d, Ell(cx, y, rx, ry), lit(col, 0.5), sh=None, lw=1.0)
+    Ell(cx, y + 0.3, rx - 2.2, ry - 1.1).draw(d, fill=(104, 44, 48))
+    for (dx, dy) in ((-0.5, 0.2), (0.1, -0.3), (0.55, 0.3)):
+        Ell(cx + dx * (rx - 3), y + 0.3 + dy * (ry - 1.4), 1.9, 1.0).draw(d, fill=EMBER)
+    flame(d, cx, y + 0.8, fire[0], fire[1], colors=TILE_FIRE, sway=sway, flip=flip)
+
+
+def _brazier(d, f, r):
+    """A bowl of fire on its stand, which lights the ground round it in the game: an iron bowl on
+    three legs, a bronze one on a stone pedestal, a basket of coals on a pole, a stone basin."""
+    iron = (84, 84, 112)
+    bronze = (206, 150, 78)
+    stone = (176, 178, 192)
+    if f == 0:
+        shadow(d, 40, 95, 15, 5.5)
+        legs = [Limb([(40, 68), (29.5, 96)], [1.3, 1.2]), Limb([(40, 68), (50.5, 96)], [1.3, 1.2]), Limb([(40, 68), (40, 98.5)], [1.3, 1.2])]
+        blob(d, legs, iron, sh=(0.6, 0.0), lw=0.8 * PROP_INK)
+        stroke(d, arc_pts(40, 85, 7.4, 2.6, 0, 180, 10), 1.3, ink(iron))
+        _fire_bowl(d, 40, 62, 13.5, 10.5, iron, sway=1.5)
+    elif f == 1:
+        shadow(d, 40, 96, 17, 6.5)
+        _iso_box(d, 0.3, 0.7, 0.3, 0.7, 0, 5, shade(stone, 0.4))
+        _iso_box(d, 0.36, 0.64, 0.36, 0.64, 5, 24, stone)
+        _iso_box(d, 0.32, 0.68, 0.32, 0.68, 24, 28, lit(stone, 0.2))
+        _fire_bowl(d, 40, 58, 14.0, 8.5, bronze, sway=-1.5, flip=-1.0)
+    elif f == 2:
+        shadow(d, 40, 95, 13, 5)
+        cel(d, RRect(33, 92, 47, 97.2, 1.6), shade(iron, 0.2), sh=(1.4, 0.0), lw=1.0)
+        cel(d, Poly([(38.6, 93), (38.9, 68), (41.1, 68), (41.4, 93)]), iron, sh=(0.8, 0.0), lw=1.0)
+        # a basket of iron bars, the coals alight between them
+        basket = Poly([(28.5, 53.5), (51.5, 53.5), (47.4, 69), (32.6, 69)])
+        cel(d, basket, (150, 56, 48), sh=None, line_color=ink(iron), lw=1.1)
+
+        def coals(layer):
+            for (x, y) in ((33.5, 58), (39, 62), (45, 57.5), (36, 65.5), (43.5, 65), (48, 62.5), (31, 62.5)):
+                Ell(x, y, 2.8, 2.2).draw(layer, fill=EMBER)
+                Ell(x - 0.4, y - 0.4, 1.3, 1.0).draw(layer, fill=EMBER_HOT)
+        clipped(d, basket, coals)
+        for t in (0.2, 0.4, 0.6, 0.8):
+            stroke(d, [(28.5 + 23 * t, 53.5), (32.6 + 14.8 * t, 69)], 1.1, ink(iron))
+        basket.draw(d, fill=None, outline=ink(iron), width=1.1)
+        cel(d, RRect(27.2, 51.6, 52.8, 54.6, 1.2), iron, sh=(0.0, 0.9), lw=1.0)
+        cel(d, RRect(31.6, 68, 48.4, 70.6, 1.0), iron, sh=(0.0, 0.8), lw=1.0)
+        flame(d, 40, 53, 15.0, 23.0, colors=TILE_FIRE, sway=1.0)
+    else:
+        shadow(d, 40, 96, 19, 7)
+        _drum(d, 40, 82, 10.5, 4.6, 12, stone, water=None, rows=2)
+        _fire_bowl(d, 40, 73, 16.5, 9.5, shade(stone, 0.3), fire=(17.0, 26.0), sway=-1.0, flip=-1.0)
+
+
+def _pylon(d, f, r):
+    """A light mast, the space colony's own: a slim metal post on its foot, a cyan-white light at
+    its head, which lights the ground round it in the game. Bare, with a dish, with a panel to
+    the sun, with a second light half way up."""
+    metal, dark = PYLON_METAL, PYLON_DARK
+    shadow(d, 40, 95, 11, 4.8)
+    _iso_box(d, 0.36, 0.64, 0.36, 0.64, 0, 5, dark)
+    cel(d, RRect(36.2, 82.5, 43.8, 88.5, 1.2), metal, sh=(1.2, 0.0), lw=1.0)
+    cel(d, Poly([(37.6, 84), (38.6, 31), (41.4, 31), (42.4, 84)]), metal, sh=(1.2, 0.0), lw=1.0)
+    stroke(d, [(40, 60), (40, 76)], 1.1, RUNE)
+    for y in (56, 78.5):
+        cel(d, RRect(36.6, y - 1.4, 43.4, y + 1.4, 0.8), dark, sh=None, lw=0.9)
+    if f == 1:      # a dish
+        stroke(d, [(41, 46), (48, 44)], 1.3, dark)
+        stroke(d, xform([(-0.6, 0), (-6.6, 0)], 51, 42.5, 140), 0.9, dark)
+        cel(d, Poly(xform(arc_pts(0, 0, 3.6, 7.6, -90, 90, 12), 51, 42.5, 140)), metal, sh=(1.0, 1.2), lw=1.0)
+        Ell(*xform([(-7.0, 0)], 51, 42.5, 140)[0], 1.3, 1.3).draw(d, fill=RUNE)
+    elif f == 2:    # a panel
+        stroke(d, [(40, 44), (33, 41)], 1.3, dark)
+        panel = Poly([(21.5, 39.5), (35, 32.5), (37, 43.5), (23.5, 50.5)])
+        cel(d, panel, (64, 96, 176), sh=None, line_color=ink(dark), lw=1.1)
+        for t in (0.33, 0.67):
+            stroke(d, [(21.5 + 13.5 * t, 39.5 - 7 * t), (23.5 + 13.5 * t, 50.5 - 7 * t)], 0.6, (150, 196, 250))
+        stroke(d, [(22.5, 45), (36, 38)], 0.6, (150, 196, 250))
+    elif f == 3:    # a second light, on an arm
+        cel(d, Limb([(41, 48), (49, 46)], [1.1, 1.0]), dark, sh=None, lw=0.9)
+        cel(d, RRect(47.6, 41, 53.2, 49, 2.4), RUNE, sh=(1.2, 0.0), tone=shade(RUNE, 0.5), line_color=ink(dark), lw=0.9)
+        Ell(49.6, 44.2, 1.1, 1.8).draw(d, fill=RUNE_HOT)
+        # and a band of warning stripes round the mast
+        cel(d, Poly([(38.3, 64), (41.7, 64), (41.8, 71), (38.2, 71)]), (246, 196, 70), sh=None,
+            regions=[(Poly([(38, 65.5), (42, 64), (42, 66), (38, 67.5)]), (62, 60, 80)),
+                     (Poly([(38, 69), (42, 67.5), (42, 69.5), (38, 71)]), (62, 60, 80))], lw=0.8)
+    # the light at its head: a lit tube in a cage, under a cap with an aerial
+    ly = 16.5
+    cel(d, RRect(34.0, ly + 15.6, 46.0, ly + 18.8, 1.0), dark, sh=(0.9, 0.0), lw=1.0)
+    cel(d, RRect(34.2, ly, 45.8, ly + 16.6, 4.4), RUNE, sh=(3.0, 0.0), tone=shade(RUNE, 0.5), line_color=ink(dark), lw=1.1)
+    Ell(38.2, ly + 8.3, 2.4, 5.4).draw(d, fill=RUNE_HOT)
+    for y in (ly + 5.6, ly + 11.2):
+        stroke(d, [(34.4, y), (45.6, y)], 0.8, ink(dark))
+    cel(d, Poly([(32.0, ly + 1.0), (35.6, ly - 3.6), (44.4, ly - 3.6), (48.0, ly + 1.0)]), dark, sh=(1.6, 0.0), lw=1.1)
+    stroke(d, [(40, ly - 3.6), (40, ly - 8.6)], 1.0, ink(dark))
+    Ell(40, ly - 9.2, 1.4, 1.4).draw(d, fill=(255, 110, 110) if f == 0 else RUNE)
+
+
+def _vase(d, shape, col, bands=(), paint=None, lw=1.2):
+    """A painted pot: its shape filled, bands of paint round it ((top, bottom, colour), in cell
+    pixels) and whatever `paint` draws on it, then its shadow side over the paint and its line."""
+    xs = [x for (x, y) in shape.pts]
+    regs = [(Poly([(0, y0), (CELL_W, y0), (CELL_W, y1), (0, y1)]), c) for (y0, y1, c) in bands]
+    cel(d, shape, col, sh=None, regions=regs, line=False)
+    if paint:
+        clipped(d, shape, paint)
+    s = d.sub()
+    shape.draw(s, fill=(44, 26, 64, 92))
+    shape.shift(-(max(xs) - min(xs)) * 0.17, 0).draw(s, fill=CLEAR)
+    d.merge(s)
+    shape.draw(d, fill=None, outline=ink(col), width=lw)
+
+
+def _turned(cx, base, prof, k=1.0):
+    """A pot turned on a wheel, from its profile: (height, half-width) from its foot up."""
+    return Poly([(cx - w * k, base - h * k) for (h, w) in prof] + [(cx + w * k, base - h * k) for (h, w) in reversed(prof)])
+
+
+AMPHORA = ((0, 3.2), (1.6, 3.6), (3.2, 2.6), (6, 4.6), (12, 9.2), (19, 10.8), (25, 9.6), (29, 6.0), (31, 3.6), (36, 3.3), (38, 5.0),
+           (40, 5.0))
+JAR = ((0, 5.4), (2, 7.6), (8, 10.8), (15, 11.4), (20, 9.4), (23, 6.4), (25, 7.4))
+JUG = ((0, 3.4), (1.5, 4.6), (6, 6.4), (10, 6.0), (13, 3.4), (16, 3.0), (17.5, 4.2))
+KRATER = ((0, 4.6), (2, 5.0), (4, 3.0), (7, 3.2), (10, 8.0), (16, 11.2), (22, 12.0), (26, 11.2), (27.5, 12.8), (29, 12.8))
+
+
+def _urn(d, f, r):
+    """Pots left standing: a clay amphora with a painted band, a pair of jars with their lids, a
+    broken one with its sherds about it, a wide bowl for mixing wine, black on red."""
+    clay, darkc, cream = URN_CLAY, URN_DARK, URN_CREAM
+
+    def key(cx, y, half, col, step=3.2):
+        # a zigzag painted round a pot
+        n = int(half * 2 / step) + 2
+        return lambda layer: stroke(layer, [(cx - half - step + i * step, y + (1.5 if i % 2 else -1.5)) for i in range(n + 1)],
+                                    0.8, col)
+
+    def handles(cx, base, top, low, out, col, k=1.0):
+        for sgn in (-1, 1):
+            cel(d, Limb([(cx + sgn * 3.0 * k, base - top * k), (cx + sgn * out * k, base - (top - 1.5) * k),
+                         (cx + sgn * (out + 0.6) * k, base - (low + 3) * k), (cx + sgn * (out - 2.4) * k, base - low * k)],
+                        [1.1, 1.1, 1.1, 1.1]), shade(col, 0.4), sh=None, lw=0.9)
+    if f == 0:
+        shadow(d, 40, 95, 13, 5)
+        handles(40, 96, 35, 24, 9.4, clay)
+        _vase(d, _turned(40, 96, AMPHORA), clay, bands=((71.2, 72.6, cream), (72.6, 80, darkc), (80, 81.4, cream)),
+              paint=key(40, 76.3, 12, cream))
+        cel(d, Ell(40, 56, 5.0, 1.7), lit(clay, 0.4), sh=None, lw=0.9)
+        Ell(40, 56.1, 3.3, 0.9).draw(d, fill=darkc)
+    elif f == 1:
+        shadow(d, 41, 96, 21, 6.5)
+        _vase(d, _turned(33.5, 95, JAR), clay, bands=((80, 82, cream), (84.6, 86, darkc)))
+        cel(d, Poly(arc_pts(33.5, 70.4, 7.8, 3.6, 180, 360, 10) + arc_pts(33.5, 70.4, 7.8, 1.6, 0, 180, 8)[1:-1]), shade(clay, 0.5),
+            sh=(1.6, 0.0), lw=1.0)
+        cel(d, Ell(33.5, 66.4, 1.9, 1.5), shade(clay, 0.5), sh=None, lw=0.8)
+        cel(d, Limb([(55.2, 85), (59.6, 86.5), (58.6, 92), (55.6, 92.5)], [0.9, 0.9, 0.9, 0.9]), shade(cream, 0.6), sh=None, lw=0.8)
+        _vase(d, _turned(51.5, 97.5, JUG), cream, bands=((88.1, 90.5, (84, 128, 190)),), lw=1.1)
+        cel(d, Ell(51.5, 80, 4.2, 1.4), lit(cream, 0.3), sh=None, lw=0.8)
+        Ell(51.5, 80.1, 2.7, 0.75).draw(d, fill=darkc)
+    elif f == 2:
+        shadow(d, 40, 96, 20, 6.5)
+        # the lower half of an amphora, broken off along a jagged edge
+        low = [p for p in AMPHORA if p[0] <= 19]
+        pts = [(40 - w, 96 - h) for (h, w) in low] + [(31.5, 72), (34.5, 75.5), (37.5, 70.5), (40.5, 75), (43.5, 69.5), (46.6, 74.5),
+                                                       (49.6, 71.5)] + [(40 + w, 96 - h) for (h, w) in reversed(low)]
+        # its far side, standing higher than the near one, and the dark inside it
+        cel(d, Poly([(29.4, 77), (30.4, 68.5), (33.5, 71.5), (36.5, 66), (40, 70), (43.5, 65.5), (47, 70.5), (50, 68), (50.6, 77),
+                     (40, 80)]), shade(clay, 1.2), sh=None, lw=1.0)
+        Ell(40, 76.8, 9.6, 3.0).draw(d, fill=darkc)
+        _vase(d, Poly(pts), clay, bands=((80, 81.4, cream), (81.4, 88.6, darkc), (88.6, 90, cream)), paint=key(40, 85, 12, cream))
+        for (x, y, a, k) in ((24.5, 96.5, -18, 1.0), (56.5, 95, 24, 0.9), (60.5, 98.6, -8, 0.6), (30, 99.4, 10, 0.55)):
+            cel(d, Poly(xform([(-4.4, 1.6), (-1.6, -2.4), (3.8, -1.2), (4.6, 1.8), (0.4, 2.6)], x, y, a, k)), clay if k > 0.7 else cream,
+                sh=(0.8, 0.5), lw=0.9)
+    else:
+        shadow(d, 40, 95, 16, 5.5)
+        for sgn in (-1, 1):
+            cel(d, Limb([(40 + sgn * 10.4, 77.5), (40 + sgn * 15.2, 75.5), (40 + sgn * 14.6, 71), (40 + sgn * 11.6, 71.6)],
+                        [1.1, 1.1, 1.1, 1.1]), shade(darkc, 0.2), sh=None, lw=0.9)
+        _vase(d, _turned(40, 96, KRATER), darkc, bands=((71.8, 73, cream), (73, 81.5, clay), (81.5, 82.7, cream)),
+              paint=key(40, 77.2, 13.5, darkc, step=3.6))
+        cel(d, Ell(40, 67, 12.8, 3.2), lit(darkc, 0.6), sh=None, lw=0.9)
+        Ell(40, 67.3, 10.6, 2.2).draw(d, fill=shade(darkc, 1.0))
+
+
+def _campfire(d, f, r):
+    """A camp's fire, which lights the ground round it in the game: logs alight in a ring of
+    stones. A pot hangs over one, a spit lies over another, one is built tall."""
+    stone = (158, 154, 160)
+    wood = (150, 100, 62)
+    shadow(d, 40, 95, 21, 7.5)
+
+    def stones(angles):
+        for a in angles:
+            x = 40 + 16.5 * math.cos(math.radians(a))
+            y = 91 + 6.2 * math.sin(math.radians(a))
+            k = 0.85 + 0.3 * (((a * 7) % 5) / 4.0)
+            col = stone if (a // 5) % 2 == 0 else shade(stone, 0.35)
+            cel(d, _boulder(x, y, 4.3 * k, 3.3 * k, 500 + a + f), col, sh=(1.2, 1.0), hi=(0.6, 0.6), hi_tone=lit(col, 0.5), lw=1.0)
+    stones((196, 232, 270, 308, 344))
+    Ell(40, 91, 12.8, 4.6).draw(d, fill=(74, 62, 70))
+    if f in (1, 2):
+        # what stands over it, behind the flame
+        pole = (136, 96, 62)
+        if f == 1:
+            cel(d, Limb([(40, 47), (40.4, 86)], [1.0, 1.2]), pole, sh=None, lw=0.9)
+        else:
+            for x in (21, 59):
+                cel(d, Poly([(x - 1.2, 97), (x - 1.2, 71), (x - 3.4, 66), (x - 1.6, 65.4), (x, 69), (x + 1.6, 65.4), (x + 3.4, 66),
+                             (x + 1.2, 71), (x + 1.2, 97)]), pole, sh=(0.8, 0.0), lw=1.0)
+    if f == 3:      # built tall: logs stood against each other, the flame up through them
+        flame(d, 40, 89, 22.0, 38.0, colors=TILE_FIRE, sway=1.5)
+        for (a, b, c) in (((27, 94), (38.5, 75.5), wood), ((53, 94), (41.5, 75.5), shade(wood, 0.35)), ((39, 97), (40.6, 77), wood)):
+            cel(d, Limb([a, b], [2.5, 2.0], cap=True, cap0=True), c, sh=(1.1, 0.0), lw=1.1)
+    else:           # logs laid across each other
+        for (a, b, c) in (((26.5, 93.8), (51.5, 87.2), wood), ((53.5, 94), (29.5, 87.6), shade(wood, 0.3))):
+            cel(d, Limb([a, b], [2.6, 2.6], cap=True, cap0=True), c, sh=(0.0, 1.3), lw=1.1)
+            cel(d, Ell(a[0], a[1], 1.7, 2.3), STUMP_WOOD, sh=None, lw=0.8)
+        size = ((19.0, 31.0), (15.0, 22.0), (16.0, 24.0))[f]
+        flame(d, 40, 91.5, size[0], size[1], colors=TILE_FIRE, sway=(1.5, -1.0, 1.0)[f], flip=(1.0, -1.0, 1.0)[f])
+    if f == 1:      # a pot hung from three poles
+        pole = (136, 96, 62)
+        for (x, y) in ((22.5, 96), (57.5, 96)):
+            cel(d, Limb([(40, 46.5), (x, y)], [1.0, 1.2]), pole, sh=None, lw=0.9)
+        cel(d, Ell(40, 46.5, 2.0, 1.6), (120, 84, 56), sh=None, lw=0.8)
+        stroke(d, [(40, 48), (40, 59)], 0.8, (80, 76, 96))
+        pot = (78, 76, 100)
+        stroke(d, arc_pts(40, 63, 6.6, 5.4, 190, 350, 8), 0.9, pot)
+        cel(d, Poly(arc_pts(40, 63, 8.6, 8.4, 0, 180, 12)), pot, sh=(2.2, 0.0), lw=1.1)
+        cel(d, Ell(40, 63, 8.6, 2.6), lit(pot, 0.5), sh=None, lw=0.9)
+        Ell(40, 63.2, 6.6, 1.6).draw(d, fill=(214, 160, 96))
+    elif f == 2:    # a spit, something roasting on it
+        cel(d, Limb([(18.5, 68.4), (61.5, 68.4)], [0.9, 0.9]), (120, 110, 120), sh=None, lw=0.8)
+        cel(d, Ell(40, 68.2, 7.6, 4.0), (184, 108, 62), sh=(1.6, 1.2), lw=1.0)
+        stroke(d, [(36.4, 66.4), (39.4, 65.6)], 0.8, (232, 170, 110))
+    stones((16, 52, 90, 128, 164))
+    if f in (0, 3):     # sparks going up
+        for (x, y) in (((33.5, 57), (46.5, 51.5)), (), (), ((31.5, 52), (48, 46.5), (41.5, 41.5)))[f]:
+            Ell(x, y, 1.1, 1.1).draw(d, fill=TILE_FIRE[1])
+
+
+def _standing_stone(d, f, r):
+    """A stone stood on end long ago: tall, rough and weathered. One leans, one is grown with
+    lichen, one is carved with a spiral."""
+    stone = MENHIR
+    shadow(d, 40 + (3 if f == 1 else 0), 95, 17, 6)
+    outline = (
+        [(29.5, 96), (28.4, 80), (30, 60), (31.6, 42), (35, 30.5), (40.5, 26), (46, 29.5), (49, 44), (50.6, 64), (51.6, 82), (50.6, 96),
+         (40, 98.6)],
+        [(30, 96), (29, 80), (30.4, 62), (32, 46), (35.4, 36), (40, 32), (45, 35), (48, 48), (49.6, 66), (50.6, 82), (50, 96),
+         (40, 98.6)],
+        [(28, 96), (27.4, 78), (29.4, 58), (30.6, 41), (34, 32), (38.4, 28), (44.6, 31), (48.2, 39), (51, 58), (52.2, 80), (51.6, 96),
+         (40, 98.6)],
+        [(31, 96), (30.4, 76), (31.4, 52), (33, 33), (37, 23), (42, 22), (46, 29), (48, 50), (49.6, 74), (49.6, 96), (40, 98.6)],
+    )[f]
+    tilt = 10.0 if f == 1 else 0.0
+
+    def T(pts):
+        return xform([(x - 40, y - 97) for (x, y) in pts], 40, 97, tilt)
+    body = Poly(T(outline))
+    top_x = (40.5, 40, 38.4, 39.5)[f]
+    side = Poly(T([(top_x + 2.5, 18), (62, 18), (62, 102), (top_x + 5.5, 102), (top_x + 6.5, 74), (top_x + 4.0, 46)]))
+    if f == 1:      # the stone that lay beside it
+        cel(d, _boulder(21.5, 93.5, 8.5, 5.0, 931), shade(stone, 0.3), sh=(2.0, 1.4), lw=1.1)
+    cel(d, body, stone, sh=None, regions=[(side, shade(stone, 1.0))], hi=(1.0, 1.0), hi_tone=lit(stone, 0.6), lw=1.3)
+    dark = shade(stone, 1.9)
+    # what the weather has done to it
+    for pts in (([(34, 52), (36, 58), (34.6, 64)], [(44.6, 70), (43, 76), (44.4, 82)]),
+                ([(35, 54), (37, 60), (35.6, 66)], [(44.6, 74), (43.4, 80)]),
+                ([(45.4, 50), (44, 56), (45.6, 62)],),
+                ([(35.4, 78), (37, 84), (35.6, 90)],))[f]:
+        stroke(d, T(pts), 0.7, dark)
+    if f == 0:
+        for (x, y) in ((37, 40), (42.4, 58), (36, 76)):
+            Ell(*T([(x, y)])[0], 1.3, 1.0).draw(d, fill=shade(stone, 0.9))
+    elif f == 2:    # lichen, and moss at its foot
+
+        def growth(layer):
+            for (x, y, k, col) in ((33.5, 45, 1.0, (222, 188, 96)), (44.5, 67, 1.0, (166, 194, 140)), (32.5, 74, 0.8, (166, 194, 140)),
+                                   (43.5, 39, 0.7, (222, 188, 96))):
+                for (dx, dy, rx, ry) in ((0, 0, 4.2, 5.0), (2.6, 4.6, 2.8, 3.2), (-1.6, -4.4, 2.4, 2.6), (3.4, -1.0, 2.2, 2.6)):
+                    Ell(x + dx * k, y + dy * k, rx * k, ry * k).draw(layer, fill=col)
+        clipped(d, body, growth)
+        body.draw(d, fill=None, outline=ink(stone), width=1.3)
+        blob(d, [Ell(30, 95.5, 5.4, 2.8), Ell(49.6, 96, 4.6, 2.5), Ell(35.4, 97.4, 3.4, 2.0)], (118, 176, 96), sh=(0.8, 0.6),
+             lw=0.8 * PROP_INK)
+    elif f == 3:    # a spiral cut into it, and cup marks under
+        cx, cy = 39.4, 46.0
+        pts = []
+        for i in range(34):
+            a = i * 0.42
+            rr = 0.6 + i * 0.2
+            pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 1.08))
+        stroke(d, pts, 1.1, dark)
+        stroke(d, [(p[0] + 0.7, p[1] + 0.7) for p in pts[8:]], 0.5, lit(stone, 0.9))
+        for y in (62.0, 67.0):
+            stroke(d, [(34.4 + 2.2 * i, y + (1.4 if i % 2 else -1.4)) for i in range(6)], 0.9, dark)
+    for (x, y, k) in ((27.5, 97.2, 0.9), (52.6, 96.8, 0.7)):
+        if f != 2 and not (f == 1 and x < 40):
+            pebble(d, x, y, 3.2 * k, 2.1 * k, shade(stone, 0.4))
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -3051,6 +3959,26 @@ TILES = [
     (71, "tent", PROP, _tent),
     (72, "column", PROP, _column),
     (73, "well", PROP, _well),
+    (74, "tall_grass", GROUND, _tall_grass),
+    (75, "leaf_litter", GROUND, _leaf_litter),
+    (76, "snow_drift", GROUND, _snow_drift),
+    (77, "cracked_ice", GROUND, _cracked_ice),
+    (78, "shells", GROUND, _shells),
+    (79, "ripples", GROUND, _ripples),
+    (80, "scoria", GROUND, _scoria),
+    (81, "rubble", GROUND, _rubble),
+    (82, "cracked_earth", GROUND, _cracked_earth),
+    (83, "wheat", GROUND, _wheat),
+    (84, "furrows", GROUND, _furrows),
+    (85, "reeds", PROP, _reeds),
+    (86, "stump", PROP, _stump),
+    (87, "scarecrow", PROP, _scarecrow),
+    (88, "signpost", PROP, _signpost),
+    (89, "brazier", PROP, _brazier),
+    (90, "pylon", PROP, _pylon),
+    (91, "urn", PROP, _urn),
+    (92, "campfire", PROP, _campfire),
+    (93, "standing_stone", PROP, _standing_stone),
 ]
 
 # Height of each block's top above the ground, in atlas pixels (twice display pixels).
@@ -3072,7 +4000,8 @@ STILL_POOLS = {17}
 # Props drawn bigger than they are authored, about their foot (PropDraw)
 PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 39: 1.2,
               43: 1.25, 44: 1.45, 46: 1.55, 47: 1.15, 49: 1.3, 51: 1.3, 52: 1.35, 54: 1.3, 55: 1.2,
-              66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15}
+              66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
+              85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2}
 
 
 # Blocks whose two faces are resampled apart. Resampled as one picture, the column of a left face

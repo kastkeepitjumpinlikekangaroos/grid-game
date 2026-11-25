@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.google.gson.JsonParser
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Gate, Position, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, Gate, Playable, Position, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -77,6 +77,18 @@ class WorldLoaderTest {
     assertNull(world(6, 4)().gateAt(0, 0))
   }
 
+  @Test def aZoneOfTheWorldKnowsWhereItsMobsLive(): Unit = {
+    val w = world(60, 40)(""", "camps": [
+      {"x": 20, "y": 12, "radius": 6, "mob": "Yeti", "count": 3},
+      {"x": 44, "y": 30, "radius": 5, "mob": "Jackal", "count": 5}]""")
+    assertEquals(Seq(Camp(20, 12, 6, "Yeti", 3), Camp(44, 30, 5, "Jackal", 5)), w.camps)
+    val camp = w.camps.head
+    assertTrue("its middle, and its disc's edge", camp.contains(20, 12) && camp.contains(26, 12) && camp.contains(20, 6))
+    assertFalse("a cell past it, and the corner of its square", camp.contains(27, 12) || camp.contains(25, 17))
+    assertSame("its mob, by the name the map gives it", CharacterDef.get(CharacterId.Yeti), CharacterDef.mobNamed(camp.mob))
+    assertEquals("a lobby's map has none", Nil, world(6, 4)().camps)
+  }
+
   @Test def aZonesWildsAndItsLightTurnTowardTheZoneAcrossEachGate(): Unit = {
     // A gate says the sky of the zone across; how much of what is at a point is that zone's rises
     // from none Gate.BlendCells from the border the gate is a door through to a half on the border
@@ -108,6 +120,42 @@ class WorldLoaderTest {
     assertTrue(w.skyShare(0, 290, 8) + w.skyShare(1, 290, 8) <= 1f)
     // a map whose gates say no sky, and a lobby's map, which has none
     assertEquals(0, world(6, 4)().gateCount)
+  }
+
+  @Test def aZonesApronIsDrawnAndNobodysToStandOnOrShootOver(): Unit = {
+    // A zone's map goes on past each border it shares with another zone: an apron of that zone's
+    // ground, there to be seen (design/mmo.md, *The world*). `bounds` says which part is the zone's
+    // own; the rest is terrain to whatever draws it and nothing to the game. Here a map 30 by 20
+    // whose own ground is the 20 by 12 from (6, 4), all grass but a pool on the apron, and a gate
+    // through the east edge of its own ground
+    val w = world(30, 20, layer("fill", G), layer("rect", A, """"x": 27, "y": 9, "width": 2, "height": 2"""))(
+      """, "bounds": {"x": 6, "y": 4, "width": 20, "height": 12}, "gates": [
+        {"name": "east", "to": "colony", "toGate": "west", "pad": {"x": 23, "y": 8, "width": 3, "height": 3},
+         "arrive": {"x": 20, "y": 9}, "sky": "space"}]""")
+    assertEquals(Playable(6, 4, 20, 12), w.play)
+    assertEquals((6, 4, 20, 12), (w.playX, w.playY, w.playWidth, w.playHeight))
+    // its own ground is the game's, to the cell
+    for ((x, y) <- Seq((6, 4), (25, 15), (15, 9))) {
+      assertTrue(s"($x,$y)", w.inPlay(x, y)); assertTrue(s"($x,$y)", w.isWalkable(x, y)); assertFalse(s"($x,$y)", w.stopsProjectile(x, y))
+    }
+    // the apron is on the map, the tiles it was given, and that is all: grass nobody walks, water a
+    // shot stops at, as both do off the map
+    for ((x, y) <- Seq((5, 4), (6, 3), (26, 9), (25, 16), (0, 0), (29, 19), (27, 9))) {
+      assertFalse(s"($x,$y)", w.inPlay(x, y))
+      assertFalse(s"($x,$y) can't be stood on", w.isWalkable(x, y)); assertFalse(w.isTileWalkable(x, y))
+      assertTrue(s"($x,$y) stops a shot", w.stopsProjectile(x, y))
+      assertFalse(s"no step onto ($x,$y)", w.canStep(x - 1, y, 1, 0))
+    }
+    assertEquals(G, w.getTile(26, 9)); assertEquals(A, w.getTile(27, 9))
+    // the border a gate is a door through is the edge of the zone's own ground, and the light turns
+    // toward the zone across by how far a point is from that, not from the edge of the map
+    assertEquals(0.5f, w.skyShare(0, 25, 9), 1e-6f)
+    assertEquals(0.5f * (1f - 10f / Gate.BlendCells), w.skyShare(0, 15, 9), 1e-6f)
+    // any other map is all its own
+    val whole = world(30, 20, layer("fill", G))()
+    assertNull(whole.play)
+    assertEquals((0, 0, 30, 20), (whole.playX, whole.playY, whole.playWidth, whole.playHeight))
+    assertTrue(whole.inPlay(0, 0) && whole.inPlay(29, 19) && !whole.inPlay(30, 19) && !whole.inPlay(-1, 0))
   }
 
   @Test def aWorldWithNoLayersIsGrass(): Unit = {

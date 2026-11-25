@@ -3,7 +3,8 @@ package com.gridgame.common.model
 /**
  * A way out of a zone of the MMO's world into the next (worlds/realm/<zone>.json; design/mmo.md, *The
  * world*): where a road crosses the border between two zones, through a gatehouse. Its pad is the
- * zone's half of the way through, a rectangle of open ground lying against the map's edge, and its
+ * zone's half of the way through, a rectangle of open ground lying against the edge of the zone's own
+ * ground (its map goes on past it, the apron it shows of the zone across: [[WorldData.play]]), and its
  * pair's pad meets it across the line: stepping onto it from inside is the crossing, into the zone
  * `to` by its gate `toGate` (plans/mmo-scale-3-regions.md, phase 3: not played yet). Someone
  * arriving through this gate stands at (arriveX, arriveY), on the road a few cells in from the

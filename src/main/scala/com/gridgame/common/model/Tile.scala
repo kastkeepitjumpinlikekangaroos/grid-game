@@ -235,11 +235,13 @@ object Tile {
     val color = 0xFFB6B4C0 // Cobbles
   }
 
+  /** Wet ground: dirt, sodden in patches, a puddle and a reed's stub on it. One of the detail
+    * grounds (see [[TallGrass]]): it shares the dirt's layer, and is its colour at its edge. */
   case object Marsh extends Tile {
     val id = 23
     val name = "marsh"
     val walkable = true
-    val color = 0xFF829658 // Murky olive
+    val color = 0xFFAA805C // Wet earth
   }
 
   case object Crystal extends Tile {
@@ -269,11 +271,12 @@ object Tile {
     val color = 0xFFE8E2D6 // Weathered marble
   }
 
+  /** Grass with cushions of moss and clover in it: a detail ground of the grass's (see [[TallGrass]]). */
   case object Moss extends Tile {
     val id = 27
     val name = "moss"
     val walkable = true
-    val color = 0xFF68AC50 // Mossy green
+    val color = 0xFF74BE50 // Mossy grass
   }
 
   case object Obsidian extends Tile {
@@ -315,11 +318,13 @@ object Tile {
     val color = 0xFF56526C // Dark columns
   }
 
+  /** Stony ground: dirt with a scatter of pebbles on it, a detail ground of the dirt's (see
+    * [[TallGrass]]). */
   case object Gravel extends Tile {
     val id = 33
     val name = "gravel"
     val walkable = true
-    val color = 0xFFCEC4B2 // Loose rocky ground
+    val color = 0xFFBE9670 // Pebbles in earth
   }
 
   // Props and ground for the bright maps (the Meadow, the Lagoon, the Snowglobe)
@@ -703,6 +708,206 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The wilds' detail (scripts/generate_tiles.py, *The wilds*): what the MMO's world lays over its
+  // plain ground so a stretch of it isn't one tile from end to end, and what stands in each biome.
+
+  /** Grass grown long. The first of the detail grounds: a ground with a little something on it, as
+    * [[Flowers]] is grass in flower. Each shares its plain ground's layer in [[GroundEdges]] (so
+    * nothing is drawn where the two meet, and it meets everything else as the plain ground does) and
+    * is that ground's colour to its edge; its own `color` is the plain ground's a shade toward what
+    * lies on it. A map lays them in swathes: ground is one opaque diamond a cell whatever its
+    * tile, so the variety costs the renderer nothing. With it: [[LeafLitter]] and [[Moss]] (grass),
+    * [[SnowDrift]] (snow), [[CrackedIce]] (ice), [[Shells]] (sand), [[Ripples]] (the desert's deep
+    * sand), [[Scoria]] (the volcano's rock), [[Rubble]] (the graveyard's grass), and
+    * [[CrackedEarth]], [[Marsh]] and [[Gravel]] (dirt). */
+  case object TallGrass extends Tile {
+    val id = 74
+    val name = "tall_grass"
+    val walkable = true
+    val color = 0xFF74C44C // Longer, deeper grass
+  }
+
+  /** A wood's floor: grass with fallen leaves and a twig on it. */
+  case object LeafLitter extends Tile {
+    val id = 75
+    val name = "leaf_litter"
+    val walkable = true
+    val color = 0xFF8CC454 // Grass under fallen leaves
+  }
+
+  /** Snow the wind has rippled, dry grass showing through. */
+  case object SnowDrift extends Tile {
+    val id = 76
+    val name = "snow_drift"
+    val walkable = true
+    val color = 0xFFE8F0FC // Snow in blue ripples
+  }
+
+  /** Ice with fine cracks across it and a dusting of snow. */
+  case object CrackedIce extends Tile {
+    val id = 77
+    val name = "cracked_ice"
+    val walkable = true
+    val color = 0xFFCCEEFD // Ice, cracked pale
+  }
+
+  /** Sand with shells, a starfish and pebbles on it. */
+  case object Shells extends Tile {
+    val id = 78
+    val name = "shells"
+    val walkable = true
+    val color = 0xFFFAE0B2 // Sand with shells
+  }
+
+  /** The desert's deep sand combed into long ripples, a stone and a dry tuft in it. */
+  case object Ripples extends Tile {
+    val id = 79
+    val name = "ripples"
+    val walkable = true
+    val color = 0xFFE8BC70 // Rippled golden sand
+  }
+
+  /** The volcano's scorched rock, cracked as it cooled, clinker and ash on it. Nothing on it
+    * glows: the lava beside it is what does. */
+  case object Scoria extends Tile {
+    val id = 80
+    val name = "scoria"
+    val walkable = true
+    val color = 0xFF8A6664 // Cracked scorched rock
+  }
+
+  /** The graveyard's grass where nothing is tended: dead leaves, a root, a chip of stone or bone. */
+  case object Rubble extends Tile {
+    val id = 81
+    val name = "rubble"
+    val walkable = true
+    val color = 0xFF70867C // Littered moonlit grass
+  }
+
+  /** Dirt dried hard, a web of cracks across it. */
+  case object CrackedEarth extends Tile {
+    val id = 82
+    val name = "cracked_earth"
+    val walkable = true
+    val color = 0xFFB88658 // Dry cracked earth
+  }
+
+  /** A field of wheat, in rows along the world's x that run on from cell to cell: ground built in
+    * pieces, as a boardwalk is (no layer in [[GroundEdges]]), for a farm's square fields. */
+  case object Wheat extends Tile {
+    val id = 83
+    val name = "wheat"
+    val walkable = true
+    val color = 0xFFEEC860 // Wheat gold
+  }
+
+  /** A ploughed field: brown ridges in the same rows as the [[Wheat]]'s, darker than the dirt. */
+  case object Furrows extends Tile {
+    val id = 84
+    val name = "furrows"
+    val walkable = true
+    val color = 0xFF966848 // Turned earth
+  }
+
+  /** A clump of reeds and cattails at a marsh's edge. */
+  case object Reeds extends Tile {
+    val id = 85
+    val name = "reeds"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Marsh
+    val color = 0xFF7CAC5A // Reed green
+  }
+
+  /** What is left of a tree: a stump, a fallen mossy log, a stump with toadstools, a broken snag. */
+  case object Stump extends Tile {
+    val id = 86
+    val name = "stump"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFF96623A // Bark
+  }
+
+  /** A scarecrow on its pole, in a field. */
+  case object Scarecrow extends Tile {
+    val id = 87
+    val name = "scarecrow"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Dirt
+    val color = 0xFFDCB25C // Straw
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A signpost where ways part: a wooden post, a board or two pointing. */
+  case object Signpost extends Tile {
+    val id = 88
+    val name = "signpost"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Path
+    val color = 0xFFD6A86E // Board wood
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A bowl of fire on its stand, which sheds light as a street lamp does, warmer and livelier. */
+  case object Brazier extends Tile {
+    val id = 89
+    val name = "brazier"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFFFB442 // Firelight
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A light mast, the space colony's own: a slim metal post, a cyan-white light at its head,
+    * which sheds that light on the ground round it. */
+  case object Pylon extends Tile {
+    val id = 90
+    val name = "pylon"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Dirt
+    val color = 0xFF82ECFF // Its light
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Pots left standing: an amphora, a pair of jars, a broken one, a wide bowl. */
+  case object Urn extends Tile {
+    val id = 91
+    val name = "urn"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFD88256 // Fired clay
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A camp's fire in its ring of stones, which sheds its light on the ground round it. */
+  case object Campfire extends Tile {
+    val id = 92
+    val name = "campfire"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Dirt
+    val color = 0xFFF67030 // Flame
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A stone stood on end long ago: plain, leaning, lichened, carved with a spiral. */
+  case object StandingStone extends Tile {
+    val id = 93
+    val name = "standing_stone"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFFA0A2AE // Weathered stone
+    // Stones stand in rings and rows
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -712,7 +917,9 @@ object Tile {
     Cinder, CharredTree, MagmaRock, DeadGrass, Tombstone, DeadTree, Crypt, Lantern,
     Dune, Cactus, Obelisk, Mesa, Bones, Cypress, GateFloor, Gatehouse,
     House, Roof, Hall, SlateRoof, Thatch, Castle, Marble,
-    Stall, Crates, Statue, Banner, Lamp, Haystack, Tent, Column, Well
+    Stall, Crates, Statue, Banner, Lamp, Haystack, Tent, Column, Well,
+    TallGrass, LeafLitter, SnowDrift, CrackedIce, Shells, Ripples, Scoria, Rubble, CrackedEarth,
+    Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

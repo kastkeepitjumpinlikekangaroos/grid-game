@@ -261,4 +261,80 @@ class RealNetworkTest {
     alice.leaveMatch()
     waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
   }
+
+  /**
+   * The world's mobs from a real client, over real sockets, on the zone's own clocks (design/mmo.md,
+   * *Mobs*): a camp of the Citadel's rats seen from a way off, strolling; one killed from out of their
+   * reach, which is a death on her screen and no kill of hers; and, walked in among them, bitten to
+   * death, which is a death on her tally under the rat's name.
+   */
+  @Test def aPlayerMeetsTheWorldsMobs(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+
+    val (alice, aliceId) = player(s"mob_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    waitUntil("the server to say where it has her")(alice.toldByRange)
+    val gi = E2EServer.world(server)
+    val world = alice.getWorld
+    assertTrue("the zone's map says where its mobs live, to both ends", world.camps.nonEmpty && world.camps == gi.world.camps)
+    val rat = CharacterDef.mobNamed(world.camps.head.mob)
+    assertEquals(CharacterId.GiantRat, rat.id)
+    // At the hub she is out of sight of every camp, and is told of no mob (a camp may be awake all
+    // the same: it wakes a little before anyone could be told of it)
+    assertFalse(alice.getPlayers.values().asScala.exists(p => CharacterDef.isMob(p.getCharacterId)))
+
+    val camp = world.camps.head
+    val rats = E2EServer.mobsNear(gi, camp.x, camp.y)
+    val ids = rats.map(_.getId).toSet
+    assertEquals(camp.count, rats.size)
+    def openAt(cells: Int): Position =
+      (for (r <- 0 to 6; (dx, dy) <- Seq((cells + r, 0), (-cells - r, 0), (0, cells + r), (0, -cells - r))) yield (camp.x + dx, camp.y + dy))
+        .find { case (x, y) => world.isWalkable(x, y) && (-1 to 1).forall(a => world.isWalkable(x + a, y) && world.isWalkable(x, y + a)) }
+        .map { case (x, y) => new Position(x, y) }.getOrElse(die(s"nowhere open $cells cells from the camp at (${camp.x},${camp.y})"))
+    def seen: Seq[Player] = alice.getPlayers.values().asScala.filter(p => ids(p.getId)).toSeq
+
+    // Twenty-four cells off: in sight of the camp, further than a rat that has strolled as far as it goes sets upon anyone
+    E2EServer.putDown(gi, aliceId, openAt(24))
+    waitUntil("the camp to be awake")(E2EServer.campsAwake(gi) >= 1)
+    waitUntil("alice to be told of every rat of the camp, as what it is") {
+      seen.size == camp.count && seen.forall(p => p.getCharacterId == rat.id.id && p.getName == rat.displayName && p.getHealth == rat.maxHealth)
+    }
+    val stood = seen.map(p => p.getId -> p.getPosition).toMap
+    waitUntil("a rat to stroll, on her screen", 20000)(seen.exists(p => p.getPosition != stood(p.getId)))
+    assertEquals("left alone at that distance", alice.getSelectedCharacterMaxHealth, alice.getLocalHealth)
+
+    // One of them, a blow from dead, shot from out of their reach: it dies on her screen, and that is all
+    val prey = rats.head
+    prey.setHealth(1)
+    waitUntil("the rat to fall to an arrow", 20000) {
+      val at = alice.getLocalPosition
+      val there = prey.getPosition
+      val d = Math.max(1.0, Math.hypot(there.getX - at.getX, there.getY - at.getY))
+      if (!prey.isDead) { alice.shootToward(((there.getX - at.getX) / d).toFloat, ((there.getY - at.getY) / d).toFloat); Thread.sleep(550) }
+      prey.isDead
+    }
+    waitUntil("alice to see it dead")(Option(alice.getPlayers.get(prey.getId)).exists(_.isDead))
+    assertEquals("no kill for a mob", (0, 0), (alice.killCount, gi.killTracker.getKills(aliceId)))
+    assertEquals("nothing announced, nothing in the feed", (0, 0), (alice.killStreak, alice.killFeed.size))
+    assertNull(alice.lastKill)
+
+    // In among them: set upon, bitten, dead, and it is a death like any other
+    E2EServer.putDown(gi, aliceId, openAt(3))
+    waitUntil("the rats to bite", 15000)(alice.getLocalHealth < alice.getSelectedCharacterMaxHealth)
+    waitUntil("alice to die of it", 30000)(alice.getIsDead || alice.deathCount == 1)
+    waitUntil("the death on her tally")(alice.deathCount == 1 && gi.killTracker.getDeaths(aliceId) == 1)
+    assertEquals("under the rat's name", rat.displayName, alice.lastKillerCharacterName)
+    val line = alice.killFeed.get(alice.killFeed.size - 1)
+    assertEquals((rat.displayName, "You"), (line.killerName, line.victimName))
+    // Back in the Citadel, where the world puts its dead, out of every camp's reach
+    waitUntil("alice back from it", 15000)(!alice.getIsDead && world.hub.contains(alice.getLocalPosition.getX, alice.getLocalPosition.getY))
+    alice.leaveMatch()
+    waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
+  }
 }

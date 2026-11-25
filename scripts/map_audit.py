@@ -35,17 +35,28 @@ rock), so that a long way, a bridge or a room of any size is five wide or has a 
 
 A zone of the MMO's world (worlds/realm/*.json, scripts/generate_realm.py) has gates, and is held to
 three rules more (`gate_problems`), which generate_realm.py checks before it writes the zones and
-WorldMapsTest (`ZoneBorders`) for every zone:
+WorldMapsTest (`ZoneBorders`) for every zone. They are about the zone's own ground (`playable`): its
+map goes on past each border it shares with another zone, a strip of that zone to be seen from
+this side (its apron), which nobody stands on and nothing flies over, and none of this reads.
 
-  gates         every gate's pad is open ground lying against one edge of the map, and an
-                arrival through it stands on open ground clear of every pad, on the roomy ground
-  walked        a walk from the zone's ground leaves the map only by a pad: past them, it reaches
-                no cell of the map's edge
+  gates         every gate's pad is open ground lying against one edge of the zone's ground, and
+                an arrival through it stands on open ground clear of every pad, on the roomy ground
+  walked        a walk from the zone's ground leaves it only by a pad: past them, it reaches no
+                cell of its edge
   shot          nothing flies from the zone's ground to an edge it shares with a neighbour (one a
                 pad lies against) but through a pad: no line of cells a shot flies over (open
                 ground, water, lava) joins them, even corner to corner
   paired        (given the zone a gate leads to, beside it) that zone has the gate named, leading
                 back to this one, its pad across the line from this one's
+
+And a zone has camps, where its mobs live (`camps`: design/mmo.md, *Mobs*), held to one rule more
+(`camp_problems`):
+
+  camps         every camp's disc is on the zone's ground and mostly open (CAMP_OPEN of it), with
+                open ground all round its middle and room for each of its mobs to stand with open
+                ground all round it; no two overlap; and none has its middle within CAMP_CLEAR
+                cells of a spawn point or of where an arrival through a gate stands, so nobody
+                comes into the zone, or back from a death, in reach of a mob
 
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
@@ -59,13 +70,15 @@ generate_maps.py, which ends on the same `fill_tight`.
 import argparse
 import glob
 import json
+import math
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Tile.scala: the tiles a player can stand on
-WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50, 56}
+WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50, 56,
+            74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84}   # ...the grounds with a little something on them, the fields
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles)
 POOLS = {1, 7, 10}
 # What a shot flies over: everything else stops it
@@ -77,21 +90,105 @@ LONE = 2    # cover in a piece this small is a prop to walk round, not the side 
 ALCOVE = 48 # ground off the lanes in a piece no bigger than this is an alcove, not somewhere cut off
 
 
+def playable(w):
+    """The part of a map the game is played on, (x, y, width, height): all of it, but a zone of the
+    MMO's world, whose map shows a strip of the zones beside it past each border (its apron, which
+    is nobody's ground: `bounds`, WorldData.play)."""
+    b = w.get("bounds")
+    return (b["x"], b["y"], b["width"], b["height"]) if b else (0, 0, w["width"], w["height"])
+
+
 def load(path):
+    """A map's cells and spawn points: of the part of it the game is played on (`playable`), in
+    that part's own coordinates, which is all the rules here are about."""
     with open(path) as f:
         w = json.load(f)
     rows = None
     for layer in w["layers"]:
         if layer["type"] == "grid":
             rows = [[int(t) for t in row.split()] for row in layer["data"]]
-    spawns = [(p["x"], p["y"]) for p in w.get("spawnPoints", [])]
+    x0, y0, bw, bh = playable(w)
+    rows = [row[x0:x0 + bw] for row in rows[y0:y0 + bh]]
+    spawns = [(p["x"] - x0, p["y"] - y0) for p in w.get("spawnPoints", [])]
     return rows, spawns
 
 
 def load_gates(path):
-    """A map's gates, as written (a zone of the MMO's world has them; any other map none)."""
+    """A map's gates (a zone of the MMO's world has them; any other map none), in the coordinates
+    of the part of it the game is played on, as `load` gives its cells."""
     with open(path) as f:
-        return json.load(f).get("gates", [])
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    gates = []
+    for g in w.get("gates", []):
+        g = dict(g, pad=dict(g["pad"], x=g["pad"]["x"] - x0, y=g["pad"]["y"] - y0),
+                 arrive=dict(x=g["arrive"]["x"] - x0, y=g["arrive"]["y"] - y0))
+        gates.append(g)
+    return gates
+
+
+def load_camps(path):
+    """A map's camps (a zone of the MMO's world has them: where its mobs live), in the coordinates of
+    the part of it the game is played on, as `load` gives its cells."""
+    with open(path) as f:
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    return [dict(c, x=c["x"] - x0, y=c["y"] - y0) for c in w.get("camps", [])]
+
+
+# -- a zone's camps --------------------------------------------------------------
+
+CAMP_OPEN = 0.75    # a camp's disc is this much open ground at the least
+CAMP_CLEAR = 45     # ...and its middle this far from every spawn point and every gate's arrival: a mob goes after
+                    # nobody further from its camp's middle than its leash (Mob.LeashCells, 30)
+
+
+def camp_cells(camp):
+    r = camp["radius"]
+    return [(camp["x"] + ox, camp["y"] + oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
+
+
+def camp_homes(rows, camp):
+    """The cells of a camp a mob may live on: open ground with open ground all round it."""
+    h, w = len(rows), len(rows[0])
+
+    def open_round(x, y):
+        return all(0 <= x + ox < w and 0 <= y + oy < h and rows[y + oy][x + ox] in WALKABLE for oy in (-1, 0, 1) for ox in (-1, 0, 1))
+    return [(x, y) for (x, y) in camp_cells(camp) if open_round(x, y)]
+
+
+def camp_problems(rows, spawns, gates, camps):
+    """A zone's camps (the module's docstring: camps)."""
+    out = []
+    h, w = len(rows), len(rows[0])
+    keep_off = [(x, y, "a spawn point") for (x, y) in spawns] + \
+               [(g["arrive"]["x"], g["arrive"]["y"], f"the {g['name']} gate's arrival") for g in gates]
+    for i, camp in enumerate(camps):
+        x, y, r = camp["x"], camp["y"], camp["radius"]
+        at = f"camp at ({x},{y})"
+        if not camp.get("mob") or camp.get("count", 0) < 1 or r < 2:
+            out.append(f"{at}: no mob, none of them, or no room (a radius under two)")
+            continue
+        cells = camp_cells(camp)
+        if any(not (0 <= cx < w and 0 <= cy < h) for (cx, cy) in cells):
+            out.append(f"{at}: its disc runs off the zone's ground")
+            continue
+        share = sum(1 for (cx, cy) in cells if rows[cy][cx] in WALKABLE) / float(len(cells))
+        if share < CAMP_OPEN:
+            out.append(f"{at}: only {100 * share:.0f}% of its disc is open ground")
+        homes = camp_homes(rows, camp)
+        if (x, y) not in homes:
+            out.append(f"{at}: no open ground all round its middle")
+        if len(homes) < camp["count"]:
+            out.append(f"{at}: room for {len(homes)} of its {camp['count']} mobs")
+        for (ox, oy, what) in keep_off:
+            if math.hypot(x - ox, y - oy) < CAMP_CLEAR:
+                out.append(f"{at}: {math.hypot(x - ox, y - oy):.0f} cells from {what} at ({ox},{oy})")
+                break
+        for other in camps[:i]:
+            if math.hypot(x - other["x"], y - other["y"]) < r + other["radius"]:
+                out.append(f"{at}: overlaps the camp at ({other['x']},{other['y']})")
+    return out
 
 
 # -- a zone's gates and borders ------------------------------------------------
@@ -597,13 +694,18 @@ def main():
     for path in paths:
         rows, spawns = load(path)
         if args.repair:
+            with open(path) as f:
+                if "bounds" in json.load(f):
+                    ap.error(f"{path} is a zone of the MMO's world: scripts/generate_realm.py makes it, to the rules")
             opened, filled = repair(rows)
             save(path, rows)
             print(f"{os.path.basename(path)}: opened {opened} cells of cover beside doors, filled {filled} cells of tight ground")
         a = Audit(rows, spawns)
         gates = load_gates(path)
-        print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}")
-        problems = a.problems()
+        camps = load_camps(path)
+        print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}"
+              f"{f', {len(camps)} camps' if camps else ''}")
+        problems = a.problems() + camp_problems(rows, spawns, gates, camps)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
             # beside it (each the file of that name in the same folder)

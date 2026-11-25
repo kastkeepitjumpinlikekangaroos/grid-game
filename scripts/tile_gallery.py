@@ -16,6 +16,8 @@ Writes:
                meeting, so each face shows its four variants)
   scenes.png   the bright maps' biomes and the space maps' arena, composed
   town.png     a town: its buildings (a ring of walls round a core of roof) and its streets' props
+  wilds.png    the detail grounds lying in swathes over their plain ground, a farm's fields, and
+               the wilds' props, biome by biome
   map_*.png    with --map: a window of a real map around --at (default: its centre)
 
 Scenes are composed the way GLGameRenderer draws the world -- ground, pools and
@@ -41,7 +43,8 @@ NAMES = {tid: name for (tid, name, form, fn) in gt.TILES}
 # A prop's own ground (Tile.ground in Tile.scala); grass unless listed
 PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8,
                43: 42, 44: 42, 46: 45, 47: 45, 49: 45, 51: 50, 52: 50, 54: 50, 55: 45,
-               65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22}
+               65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22,
+               85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21}
 
 
 def _font(size):
@@ -54,7 +57,7 @@ def _font(size):
 
 
 # Props a map sets out in rows, which pick their variant by Tile.scattered
-SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73}
+SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93}
 
 
 def scattered(x, y):
@@ -356,6 +359,95 @@ def town(atlas, out):
     img.save(os.path.join(out, "town.png"))
 
 
+# The wilds: each detail ground in swathes over the plain ground it is a kind of (where a swathe
+# shows as a lattice, or as confetti, is here), a farm's fields in rows, and the props of each
+# biome. (A legend each: the scenes above have used the alphabet up.)
+WILDS = [
+    ("wood", {".": 0, "t": 74, "l": 75, "m": 27, "f": 20, "T": 5, "S": 86, "M": 93},
+     ["TTTTTTTTTTTTTTTT",
+      "TllllTT...ttttTT",
+      "Tlllllll..tttttT",
+      "TlSllllll..ttttT",
+      "T.lllSll....tt.T",
+      "T..lll.....M...T",
+      "Tmmm......M.M.fT",
+      "Tmmmmm......fffT",
+      "TmmmSmmm..fffffT",
+      "TTTTTTTTTTTTTTTT"], ((8, 4), (3, 6))),
+    ("farm", {".": 0, "p": 6, "w": 83, "u": 84, "d": 21, "C": 87, "H": 70, "G": 88, "T": 5},
+     ["................",
+      ".wwwwwwpuuuuuuu.",
+      ".wwwwwwpuuuuCuu.",
+      ".wwwCwwpuuuuuuu.",
+      ".wwwwwwpuuuuuuu.",
+      "pppppppGpppppppp",
+      ".wwwwwwp.H..H..T",
+      ".wwwwwwp.......T",
+      ".wwwwwwp..dCd..T",
+      ".......p..ddd.TT"], ((6, 5), (2, 2), (10, 3))),
+    ("badlands", {"d": 21, "c": 82, "m": 23, "g": 33, "R": 85, "F": 92, "Y": 90, "r": 35},
+     ["dddddddddddddddd",
+      "dcccccdddgggggdd",
+      "dccccccddggggggd",
+      "dcccYcccddgggrdd",
+      "ddccccdddFddgddd",
+      "dddddddddddddYdd",
+      "ddmmmmmRdddddddd",
+      "dmmmRmmmmmddcccd",
+      "dmmmmmRmmmdccccd",
+      "dddmmmmmdddddddd"], ((7, 4), (3, 7), (12, 2))),
+    ("cold", {"n": 8, "s": 76, "i": 9, "k": 77, "N": 38, "I": 41},
+     ["NNNNNNNNNNNNNNNN",
+      "NnnnssssnnnnnnnN",
+      "NnnssssssnnnnnnN",
+      "NnnnsssssnniiinN",
+      "NnnnnsssnniikkiN",
+      "NnssnnnnniikkkiN",
+      "NssssnnnniikkkiN",
+      "NsssssnnnniikiiN",
+      "NnsssnnnnnniiinN",
+      "NNNNNNNNNNNNNNNN"], ((6, 3), (12, 5))),
+    ("shore and desert", {"s": 2, "h": 78, "w": 1, "u": 50, "r": 79, "U": 91, "J": 51, "o": 3, "b": 89},
+     ["wwwwwwwwwwwwwwww",
+      "wwssshhhhsssuuuu",
+      "wsshhhhhssuuuuuu",
+      "wsshhhsssuurrrru",
+      "wssssssuuurrrrru",
+      "wshhhssuuurrrJuu",
+      "wsshhhsuuuurruuu",
+      "wsssssoooooouuuu",
+      "wssssobUoUboJuuu",
+      "wwsssoooooouuuuu"], ((5, 3), (11, 4), (8, 8))),
+    ("volcano and graveyard", {"r": 42, "c": 80, "L": 10, "q": 44, "e": 45, "x": 81, "+": 46, "l": 49, "M": 93},
+     ["LLLLLLLLeeeeeeee",
+      "Lrrccccreexxxxee",
+      "Lrcccccreexxxx+e",
+      "Lrccqccreeexxxee",
+      "Lrrccccre+eeelee",
+      "Lrrrrrrreeexxeee",
+      "Lrcccrrreexxxxxe",
+      "Lccccqrre+exxxMe",
+      "Lrcccrrreeeeeeee",
+      "LLLLLLLLeeeeeeee"], ((3, 4), (12, 3))),
+]
+
+
+def wilds(atlas, out):
+    people = (character("wizard"), character("druid"))
+    font = _font(14)
+    imgs = []
+    for (name, legend, rows, at) in WILDS:
+        grid = [[legend[ch] for ch in row] for row in rows]
+        im = compose(atlas, grid, sprites=[(x, y, people[i % 2]) for i, (x, y) in enumerate(at)])
+        ImageDraw.Draw(im).text((10, 8), name, font=font, fill=(20, 30, 40))
+        imgs.append(im)
+    w, h = imgs[0].size
+    img = Image.new("RGBA", (w * 2, h * ((len(imgs) + 1) // 2)), (150, 200, 240, 255))
+    for k, im in enumerate(imgs):
+        img.alpha_composite(im, ((k % 2) * w, (k // 2) * h))
+    img.save(os.path.join(out, "wilds.png"))
+
+
 def map_window(atlas, out, path, at, radius=14):
     data = json.load(open(path))
     rows = [list(map(int, r.split())) for r in data["layers"][0]["data"]]
@@ -384,10 +476,11 @@ def main():
     fields(atlas, args.out)
     scenes(atlas, args.out)
     town(atlas, args.out)
+    wilds(atlas, args.out)
     if args.map:
         at = tuple(int(v) for v in args.at.split(",")) if args.at else None
         map_window(atlas, args.out, args.map, at)
-    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png, town.png")
+    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png, town.png, wilds.png")
 
 
 if __name__ == "__main__":

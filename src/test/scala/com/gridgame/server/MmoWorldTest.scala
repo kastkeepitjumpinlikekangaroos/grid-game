@@ -82,7 +82,7 @@ class MmoWorldTest {
       Iterator.continually(channel.readOutbound[ByteBuf]()).takeWhile(_ != null).map(ServerTestKit.decode)
 
     /**
-     * Press the MMO button: GameServer answers at once if it refuses, and otherwise sends where to go
+     * Go in (the MMO page's Enter the World): GameServer answers at once if it refuses, and otherwise sends where to go
      * once the zone's server expects us (MATCH_ASSIGN: its address and a ticket, then its key), where
      * we log in with the ticket, as the client does, and say where our datagrams come from.
      */
@@ -266,7 +266,7 @@ class MmoWorldTest {
     bob.enter(CharacterId.Vampire.id)
     assertSame("the one world", ann.world, bob.world)
     assertSame(ann.lobby, bob.lobby)
-    assertEquals(2, ann.world.registry.getAll.size)
+    assertEquals(2, ann.world.playerCount)
 
     // Both at the hub, and not on top of each other: it has spawn points enough to keep them apart
     val hub = ann.world.world.hub
@@ -367,7 +367,7 @@ class MmoWorldTest {
     bob.enter()
     assertEquals("a full world", Some(LobbyFailure.LOBBY_FULL), failure(bob.received()))
     assertNull(bob.lobby)
-    assertEquals(1, ann.world.registry.getAll.size)
+    assertEquals(1, ann.world.playerCount)
   }
 
   @Test def leavingTellsTheRestAndTheLastToLeaveClosesIt(): Unit = {

@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Gate, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, Gate, Playable, Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -92,7 +92,28 @@ object WorldLoader {
       spawnPoints += new Position(width / 2, height / 2)
     }
 
-    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root))
+    new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
+      parsePlay(root), parseCamps(root))
+  }
+
+  /** Where the map's mobs live, if it has any (`camps`: a zone of the MMO's world): each a disc of
+    * its wilds, the kind of mob it holds and how many (design/mmo.md, *Mobs*). */
+  private def parseCamps(root: JsonObject): Seq[Camp] = {
+    if (!root.has("camps")) return Nil
+    val arr = root.getAsJsonArray("camps")
+    (0 until arr.size()).map { i =>
+      val c = arr.get(i).getAsJsonObject
+      Camp(c.get("x").getAsInt, c.get("y").getAsInt, c.get("radius").getAsInt, c.get("mob").getAsString,
+        c.get("count").getAsInt)
+    }
+  }
+
+  /** The part of the map the game is played on, if it says (`bounds`: a zone of the MMO's world,
+    * whose map shows a strip of the zones beside it past its borders); all of it otherwise. */
+  private def parsePlay(root: JsonObject): Playable = {
+    if (!root.has("bounds")) return null
+    val b = root.getAsJsonObject("bounds")
+    Playable(b.get("x").getAsInt, b.get("y").getAsInt, b.get("width").getAsInt, b.get("height").getAsInt)
   }
 
   /** A zone's gates, if it is a zone of the MMO's world: each a name, the zone and gate it leads to,

@@ -147,6 +147,16 @@ trait MatchProgress { this: GameClient =>
     lastKill = new KillMoment(now, run, victimName, victimCharacter, firstBlood = killsHeard == 1 && !isPracticeMode)
   }
 
+  /** A mob died where we could see: its death is heard, as anyone's is, from where it fell. */
+  private def heardMobKilled(victimId: UUID): Unit = {
+    val victim = players.get(victimId)
+    if (victim != null) {
+      val vx = victim.getPosition.getX.toFloat
+      val vy = victim.getPosition.getY.toFloat
+      AudioManager.playDeath(distanceFromLocal(vx, vy), panFromLocal(vx, vy))
+    }
+  }
+
   private[game] def handleGameEvent(packet: GameEventPacket): Unit = {
     packet.getEventType match {
       case GameEvent.KILL =>
@@ -165,6 +175,14 @@ trait MatchProgress { this: GameClient =>
         if (killerId.equals(localPlayerId) || (victimId != null && victimId.equals(localPlayerId))) fought()
         // Who the victim played, said for a client that doesn't know them: killed in a zone we left
         val victimCharacter: Byte = if (packet.getRank > 0) (packet.getRank - 1).toByte else -1
+        // A mob of the MMO's world (design/mmo.md, *Mobs*): it died, where the packet says, and that
+        // is all. Nothing is scored for it, so nothing is counted, listed or announced here either;
+        // the tally the packet carries is its killer's as it stood. (Its own kill of a player is a
+        // kill like any other, below: the feed names it, and the death is counted.)
+        if (victimId != null && CharacterDef.isMob(victimCharacter)) {
+          heardMobKilled(victimId)
+          return
+        }
         if (victimId != null && victimId.equals(localPlayerId) && !killerId.equals(localPlayerId)) {
           deathCount += 1
         }
@@ -183,7 +201,7 @@ trait MatchProgress { this: GameClient =>
           if (victimId != null) {
             val p = findPlayer(victimId)
             if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId))
-            else if (CharacterDef.isValid(victimCharacter)) I18n.characterName(CharacterDef.get(victimCharacter))
+            else if (CharacterDef.isKnown(victimCharacter)) I18n.characterName(CharacterDef.get(victimCharacter))
             else victimId.toString.substring(0, 8)
           } else "?"
         }

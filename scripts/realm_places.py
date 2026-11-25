@@ -39,6 +39,12 @@ from generate_maps import (  # noqa: E402
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
+MARSH, CRYSTAL, MOSS, THORNS, GRAVEL = 23, 24, 27, 31, 33
+# The grounds with a little something on them (each shares the edge of the ground it is: Tile.scala,
+# GroundEdges), the two a field is made of, and the things of the wilds' own
+TALL_GRASS, LEAF_LITTER, SNOW_DRIFT, CRACKED_ICE, SHELLS, RIPPLES, SCORIA, RUBBLE, CRACKED_EARTH = 74, 75, 76, 77, 78, 79, 80, 81, 82
+WHEAT, FURROWS = 83, 84
+REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE = 85, 86, 87, 88, 89, 90, 91, 92, 93
 
 
 # ---------------------------------------------------------------------------
@@ -929,7 +935,7 @@ def orchard(seed, tree, floor=None, nx=None, ny=None, other=None):
     return c, r
 
 
-def camp(seed, tent=TENT, extras=(CRATES,), middle=LAMP, floor=None, banner=BANNER):
+def camp(seed, tent=TENT, extras=(CRATES,), middle=CAMPFIRE, floor=None, banner=BANNER):
     """A camp: tents in a ring about a fire, what they carry stacked beside them, a banner."""
     c = Canvas()
     n = 4 + int(h01(seed, 10, 3051) * 3)
@@ -990,11 +996,13 @@ def farmstead(seed):
     c.rect(-7, -5, 7, 7, PATH)
     c.put(-4, -2, WELL)
     # the field
-    c.rect(2, -13, 15, 25, DIRT)
+    c.rect(2, -13, 15, 25, WHEAT if h01(seed, 1, 3073) < 0.6 else FURROWS)
     c.frame(1, -14, 17, 27, FENCE, gates=[("w", 13, 4), ("n", 8, 3), ("s", 8, 3)])
     for j in range(5):
         for i in range(3):
-            if h01(seed + i, j, 3071) < 0.75:
+            if (i, j) == (1, 2):
+                c.put(5 + i * 4, -9 + j * 4, SCARECROW)
+            elif h01(seed + i, j, 3071) < 0.6:
                 c.put(5 + i * 4, -9 + j * 4, HAYSTACK)
     return c, 22
 
@@ -1056,10 +1064,12 @@ def shrine(seed, block=MARBLE, roof=ROOF, column=COLUMN, floor=STONE, figure=STA
         if x != 0:
             c.put(x, 9, column)
     c.put(0, 7, figure)
+    c.put(-4, -5, URN)
+    c.put(4, -5, URN)
     return c, 18
 
 
-def outpost(seed, floor=METAL, things=(CRATES, CRATES, TENT), light=LAMP, core=OBSIDIAN):
+def outpost(seed, floor=METAL, things=(CRATES, CRATES, TENT), light=PYLON, core=OBSIDIAN):
     """An outpost in the badlands: a pad of plating, what was landed on it stacked at its corners,
     a lamp, a tent or two beside it."""
     c = Canvas()
@@ -1131,8 +1141,7 @@ def caravan(seed):
             c.put(x, -5, STALL)
     for k, x in enumerate((-9, -4, 2, 8)):
         c.put(x, 7, TENT)
-        if k % 2 == 0:
-            c.put(x + 1, 7, CRATES)
+        c.put(x + 1, 7, CRATES if k % 2 == 0 else URN)
     c.put(0, 0, WELL)
     c.put(-12, -5, BANNER)
     c.put(12, -5, BANNER)
@@ -1170,6 +1179,232 @@ def ruin(seed, wall, floor=None, prop=RUINS):
     return c, 15
 
 
+# ---------------------------------------------------------------------------
+# The small things of a land (generate_realm.py, `place_stamps`)
+# ---------------------------------------------------------------------------
+#
+# As a place is, but a few cells across, and set out by the dozen wherever its land is (a land is a
+# part of a zone's wilds with a character of its own: generate_realm.LANDS): a pond, an outcrop, a
+# copse, a ring of stones, a few graves. Each is a function of a seed that returns its canvas and
+# how far from its middle anything of it stands. Cover in one touches other cover or stands three
+# cells off it, as everywhere.
+
+def _rim(c, pool, seed, thing, chance, gap=4):
+    """Things standing in the edge of a pool (reeds, coral, a rock): each takes one of the pool's
+    outermost cells, so it stands at the water and not a cell back from it, `gap` cells or more
+    from the next."""
+    edge = sorted(p for p, t in c.cells.items() if t == pool and
+                  any(c.cells.get((p[0] + ox, p[1] + oy)) != pool for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+    put = []
+    for (x, y) in edge:
+        if h01(seed + x * 31, y, 3203) < chance and all(max(abs(x - px), abs(y - py)) >= gap for (px, py) in put):
+            c.put(x, y, thing)
+            put.append((x, y))
+
+
+def pond(seed, tile=WATER, shore=None, rim=None, lo=2.2, hi=4.6, rim_chance=0.3):
+    """A pool of water (or lava, or a hole in the ice), a shore of its own round it if it has one,
+    and what stands in its edge."""
+    c = Canvas()
+    r = lo + h01(seed, 1, 3201) * (hi - lo)
+    out = int(math.ceil(r * 1.3)) + (3 if shore is not None else 1)
+    _clear(c, out)
+    if shore is not None:
+        c.blob(0, 0, r + 1.7, shore, seed * 1.3, wobble=0.22)
+    c.blob(0, 0, r, tile, seed * 1.3, wobble=0.22)
+    if rim is not None:
+        _rim(c, tile, seed, rim, rim_chance)
+    return c, out
+
+
+def outcrop(seed, tile, lo=1.7, hi=3.4, speck=None):
+    """A knot of rock (a crag, a mesa, basalt, a block of ice, a knoll with grass on its top)."""
+    c = Canvas()
+    r = lo + h01(seed, 2, 3205) * (hi - lo)
+    out = int(math.ceil(r * 1.25)) + 1
+    _clear(c, out)
+    c.blob(0, 0, r, tile, seed * 0.9, wobble=0.25)
+    if speck is not None:
+        _rim(c, tile, seed, speck, 0.25)
+    return c, out
+
+
+def copse(seed, tree, other=None, lo=2.4, hi=4.4):
+    """A stand of trees, a few of them something else."""
+    c = Canvas()
+    r = lo + h01(seed, 3, 3207) * (hi - lo)
+    out = int(math.ceil(r * 1.25)) + 1
+    _clear(c, out)
+    c.blob(0, 0, r, tree, seed * 1.1, wobble=0.25)
+    if other is not None:
+        for (x, y) in sorted(c.cells):
+            if c.cells[(x, y)] == tree and h01(seed + x * 17, y, 3209) < 0.3:
+                c.put(x, y, other)
+    return c, out
+
+
+def ringlet(seed, thing, middle=None, lo=3, hi=5):
+    """A ring of things standing four cells and more apart (toadstools, stones, snowmen), about
+    something or nothing."""
+    c = Canvas()
+    r = lo + int(h01(seed, 4, 3211) * (hi - lo + 1))
+    _clear(c, r + 2)
+    c.ring_of(0, 0, r, max(4, int(2 * math.pi * r / 4.8)), thing, turn=h01(seed, 5, 3213) * 6.28)
+    if middle is not None:
+        c.put(0, 0, middle)
+    return c, r + 2
+
+
+def cluster(seed, things, n=None):
+    """A few things standing against one another: a row of graves and their lantern, stacked
+    crates, a rick of hay, a pile of bones."""
+    c = Canvas()
+    n = n or 2 + int(h01(seed, 6, 3215) * 3)
+    _clear(c, n + 2)
+    along = h01(seed, 7, 3217) < 0.5
+    for k in range(n):
+        t = things[k % len(things)]
+        c.put(*((k - n // 2, 0) if along else (0, k - n // 2)), t)
+    if n >= 3 and h01(seed, 8, 3219) < 0.6:
+        c.put(*((-(n // 2), 1) if along else (1, -(n // 2))), things[-1])
+    return c, n + 2
+
+
+def wallbit(seed, wall, lo=3, hi=6, prop=None):
+    """What is left of a wall: a straight length of it or a corner, something fallen at its foot."""
+    c = Canvas()
+    a = lo + int(h01(seed, 9, 3221) * (hi - lo + 1))
+    b = 0 if h01(seed, 10, 3223) < 0.45 else lo + int(h01(seed, 11, 3225) * (hi - lo))
+    sx = 1 if h01(seed, 12, 3227) < 0.5 else -1
+    sy = 1 if h01(seed, 13, 3229) < 0.5 else -1
+    _clear(c, max(a, b) + 2)
+    for k in range(a):
+        c.put(sx * k, 0, wall)
+    for k in range(b):
+        c.put(0, sy * k, wall)
+    if prop is not None:
+        c.put(sx * (a - 1), -sy, prop)
+    return c, max(a, b) + 2
+
+
+# ---------------------------------------------------------------------------
+# The plots of a land that is worked (generate_realm.py, `place_plots`)
+# ---------------------------------------------------------------------------
+#
+# A plot is a rectangle of a land that people keep: a field of wheat, a paddock, an orchard, a
+# plot of graves, a landing pad. generate_realm.py sets them out on a grid with lanes between, each
+# a function of a seed and the plot's width and height that draws on a Canvas round (0, 0).
+
+def _plot(w, h):
+    return Canvas(), -(w // 2), -(h // 2)
+
+
+def wheatfield(seed, w, h):
+    """Standing wheat, stooks of it here and there."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, WHEAT)
+    for j, y in enumerate(range(y0 + 3, y0 + h - 3, 6)):
+        for x in range(x0 + 3 + (3 if j % 2 else 0), x0 + w - 3, 6):
+            if h01(seed + x, y, 3301) < 0.5:
+                c.put(x, y, HAYSTACK)
+    return c
+
+
+def ploughland(seed, w, h):
+    """Turned earth, and the scarecrow that keeps it."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, FURROWS)
+    c.put(x0 + w // 2 + int((h01(seed, 1, 3303) - 0.5) * (w - 8)), y0 + h // 2 + int((h01(seed, 2, 3303) - 0.5) * (h - 8)), SCARECROW)
+    return c
+
+
+def paddock(seed, w, h, grass=TALL_GRASS):
+    """A fenced pasture: a gate seven wide in two of its sides, hay against the fence."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, grass)
+    sides = (("w", h // 2), ("e", h // 2)) if h01(seed, 3, 3305) < 0.5 else (("n", w // 2), ("s", w // 2))
+    c.frame(x0, y0, w, h, FENCE, gates=[(side, at, 3) for (side, at) in sides])
+    c.put(x0 + 1, y0 + 1, HAYSTACK)
+    c.put(x0 + 2, y0 + 1, HAYSTACK)
+    return c
+
+
+def orchard_plot(seed, w, h, tree=TREE, floor=None, other=None):
+    """Trees in rows four cells apart."""
+    c, x0, y0 = _plot(w, h)
+    if floor is not None:
+        c.rect(x0, y0, w, h, floor)
+    c.grid_of(x0 + 1, y0 + 1, (w - 2) // 4 + 1, (h - 2) // 4 + 1, 4, tree,
+              pick=None if other is None else (lambda i, j: other if h01(seed + i, j, 3307) < 0.2 else tree))
+    return c
+
+
+def vineyard(seed, w, h, vine=BUSH, floor=None):
+    """Rows of vines, a lane five wide between every two."""
+    c, x0, y0 = _plot(w, h)
+    if floor is not None:
+        c.rect(x0, y0, w, h, floor)
+    for y in range(y0, y0 + h, 6):
+        for x in range(x0, x0 + w):
+            c.put(x, y, vine)
+    return c
+
+
+def hedged(seed, w, h, floor=FLOWERS, hedge=BUSH):
+    """A meadow kept behind a hedge on two of its sides."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, floor)
+    for x in range(x0, x0 + w):
+        c.put(x, y0, hedge)
+    for y in range(y0, y0 + h):
+        c.put(x0 if h01(seed, 4, 3309) < 0.5 else x0 + w - 1, y, hedge)
+    return c
+
+
+def graveplot(seed, w, h, grave=TOMBSTONE, light=LANTERN, floor=None):
+    """Graves three side by side, five cells to the next three and six to the next row, a lantern
+    at the head of each row."""
+    c, x0, y0 = _plot(w, h)
+    if floor is not None:
+        c.rect(x0, y0, w, h, floor)
+    for y in range(y0 + 1, y0 + h - 1, 6):
+        c.put(x0, y, light)
+        for x in range(x0 + 1, x0 + w - 2, 8):
+            for k in range(3):
+                c.put(x + k, y, grave)
+    return c
+
+
+def pad(seed, w, h, floor=METAL, things=(CRATES, CRATES, OBSIDIAN), light=PYLON):
+    """A landing pad out in the badlands: plating, what was set down on it stacked at its corners,
+    a mast with a light."""
+    c, x0, y0 = _plot(w, h)
+    w, h = min(w, 15), min(h, 15)
+    x0, y0 = -(w // 2), -(h // 2)
+    c.rect(x0, y0, w, h, floor)
+    for k, (x, y) in enumerate(((x0, y0), (x0 + w - 1, y0), (x0, y0 + h - 1), (x0 + w - 1, y0 + h - 1))):
+        if h01(seed, k, 3311) < 0.7:
+            c.put(x, y, things[k % len(things)])
+            c.put(x + (1 if x < 0 else -1), y, things[(k + 1) % len(things)])
+    c.put(x0 + w // 2, y0 - 1, light)
+    return c
+
+
+def colonnade(seed, w, h, column=COLUMN, fallen=RUINS, floor=STONE, jar=URN):
+    """What is left of a hall of columns: its floor, its columns four cells apart, some fallen,
+    some gone, a jar or two left against one."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, floor)
+
+    def pick(i, j):
+        r = h01(seed + i * 7, j, 3313)
+        return None if r < 0.2 else (fallen if r < 0.45 else column)
+    c.grid_of(x0 + 1, y0 + 1, (w - 2) // 4 + 1, (h - 2) // 4 + 1, 4, None, pick=pick)
+    if jar is not None and c.get(x0 + 1, y0 + 1) is not None:
+        c.put(x0 + 2, y0 + 1, jar)
+    return c
+
+
 # What stands in each biome's wilds, and how often against the rest (generate_realm.BIOMES names
 # the biomes). Each entry: (weight, maker(seed) -> (canvas, radius)).
 WILDS = {
@@ -1178,14 +1413,14 @@ WILDS = {
         (2, lambda s: hamlet(s, HOUSE, ROOF, PATH, (HAYSTACK, CRATES))),
         (2, lambda s: orchard(s, TREE)),
         (2, lambda s: lake(s, WATER, SAND, BUSH)),
-        (1, lambda s: circle(s, ROCK, STATUE)),
+        (1, lambda s: circle(s, STANDING_STONE, STATUE)),
         (1, lambda s: tower(s)),
         (1, lambda s: grove(s, TREE, None, FLOWERS)),
     ],
     "meadow": [
         (3, lambda s: grove(s, TREE, MUSHROOM, FLOWERS)),
         (2, lambda s: lake(s, WATER, None, BUSH)),
-        (2, lambda s: circle(s, ROCK, MUSHROOM)),
+        (2, lambda s: circle(s, STANDING_STONE, MUSHROOM)),
         (2, lambda s: hamlet(s, THATCH, None, PATH, (CRATES, HAYSTACK))),
         (1, lambda s: ruin(s, WALL, STONE)),
         (1, lambda s: orchard(s, MUSHROOM, FLOWERS, 4, 4)),
@@ -1193,7 +1428,7 @@ WILDS = {
     ],
     "snow": [
         (3, lambda s: lake(s, ICE, None, PINE)),
-        (2, lambda s: camp(s, TENT, (CRATES,), LAMP, None)),
+        (2, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
         (2, lambda s: knots(s, ICE_BLOCK)),
         (2, lambda s: circle(s, SNOWMAN, None, ICE)),
         (2, lambda s: grove(s, PINE)),
@@ -1206,26 +1441,26 @@ WILDS = {
         (2, wreck),
         (2, lambda s: grove(s, PALM, CORAL)),
         (2, lambda s: circle(s, CORAL, None, SAND)),
-        (1, lambda s: camp(s, TENT, (CRATES,), LAMP, SAND)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, SAND)),
     ],
     "grave": [
         (3, lambda s: chapel(s)),
         (2, lambda s: court(s, CRYPT, COBBLE, STATUE, CRYPT, inside=LANTERN)),
         (2, lambda s: orchard(s, TOMBSTONE, None, other=LANTERN)),
         (2, lambda s: grove(s, DEAD_TREE, LANTERN)),
-        (1, lambda s: circle(s, TOMBSTONE, STATUE, COBBLE)),
+        (1, lambda s: circle(s, STANDING_STONE, STATUE, COBBLE)),
         (1, lambda s: knots(s, CRYPT, 4)),
     ],
     "badlands": [
         (3, outpost),
         (2, crash),
         (3, lambda s: knots(s, MOUNTAIN)),
-        (1, lambda s: camp(s, TENT, (CRATES,), LAMP, None)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
         (1, lambda s: circle(s, ROCK, OBSIDIAN)),
     ],
     "ash": [
         (3, lambda s: lake(s, LAVA, ASH, MAGMA_ROCK)),
-        (2, lambda s: court(s, CASTLE, ASH, STATUE, CASTLE)),
+        (2, lambda s: court(s, CASTLE, ASH, STATUE, CASTLE, inside=BRAZIER)),
         (3, lambda s: knots(s, BASALT)),
         (2, lambda s: grove(s, CHARRED_TREE, MAGMA_ROCK)),
         (1, lambda s: tower(s, CASTLE, SLATE_ROOF, None, MAGMA_ROCK)),
@@ -1234,7 +1469,7 @@ WILDS = {
     "desert": [
         (3, oasis),
         (2, caravan),
-        (2, lambda s: court(s, WALL, STONE, OBELISK, None, inside=OBELISK)),
+        (2, lambda s: court(s, WALL, STONE, OBELISK, None, inside=BRAZIER)),
         (2, lambda s: knots(s, MESA)),
         (2, lambda s: circle(s, OBELISK, None, STONE)),
         (1, lambda s: orchard(s, CACTUS, None, 4, 4, other=BONES)),

@@ -23,18 +23,29 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   MMO's world held to the same, with its nine regions, its hub, and spawn points in every region:
   design/mmo.md; and so are its nine zones, `worlds/realm/`, each cut cell for cell from the world,
   one region each, and held to their own rules besides: `ZoneBorders`, scripts/map_audit.py's
-  `gate_problems` and `pair_problems`, every pad open ground against the map's edge, an arrival on open
-  ground clear of the pads, nothing walked or shot out of the map but through a pad, every gate's pair
-  leading back to it; each rule also broken by hand on a copy of the Citadel's zone, a hole through its
+  `gate_problems` and `pair_problems`, every pad open ground against the edge of the zone's own ground,
+  an arrival on open ground clear of the pads, nothing walked or shot off that ground but through a pad,
+  every gate's pair leading back to it, and its apron (the forty cells of the next zone its map shows
+  past each border: `WorldData.play`) walked on and flown over nowhere; each rule also broken by hand on a copy of the Citadel's zone, a hole through its
   border, water in it, a corner of it, a pad moved, a gate leading nowhere; and a zone's wilds turning
   into the next zone's toward its border: each gate naming the sky across, and the ground that is the
   next zone's alone a good part of the ground by the border, less of it further in, none past where
-  the two meet). `ProjectileDefRegistryTest`
+  the two meet; and its mobs' camps, design/mmo.md, *Mobs*: sixteen to forty a zone, one kind of mob in
+  a zone and each zone its own, few of the ones that lumber to a camp and more of the ones that run,
+  none in its region, and `ZoneCamps`, scripts/map_audit.py's `camp_problems`: on the zone's own
+  ground, mostly open, room for its mobs, none overlapping, 45 cells from every spawn point and gate's
+  arrival, and one map_audit.py can't measure, knowing nothing of the mobs: no two camps so near that
+  a fight at one, kept inside its leash, is in reach of the other's mobs (`ZoneCamps.reach`); each
+  broken by hand on a copy of the Citadel's zone). `MobRosterTest` is the mobs as data
+  (the nine ids after the roster's, each served by id and nobody's pick, a mob told from a player and
+  from a lobby's bot by its id, the two kinds' bands, each blow a type of its own, every sheet inside
+  its tile and its frame). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
   at a time (fill, rect, border, circle, line, points, grid, and their order), a world's regions
   and which one a point is in, a zone's gates and which pad a cell is on, the sky each gate names and
-  the share of a point that is the zone's across it, and every map in `worlds/`
+  the share of a point that is the zone's across it, a zone's apron (on the map, its own tiles, and
+  nobody's to stand on or shoot over), and every map in `worlds/`
   (the MMO's world and zones among them) cell for cell. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of
@@ -114,6 +125,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   tick's thread; and a world handing out nowhere (the bench's `--hand-out=none`, which no server can be
   told) sending nothing of its pass, its one tape let go of and written again every tick. Its world ticks far faster than every 30ms, so it lifts the mark where halves need
   to run free (`Nearby.maxBehind`) and waits for those it doesn't hold where they mustn't fall behind.
+- The MMO's mobs (design/mmo.md, *Mobs*): `MobsTest` is a `SimMatch` made `persistent` (a world that
+  doesn't end: `TestMatch`'s parameter, which is what gives a map's camps their mobs) on a map of the
+  test's own with one camp, the mobs' clock run by the clockwork with the match's others (`clocked`:
+  "mobs"; its dead are the camp's to bring back, not the clockwork's). Players stand where the test
+  puts them. A blow is read off the projectile tick alone (`blowsOn`): someone made tough enough to
+  take a hundred of them mends hundreds of health at every player tick. Its cases are listed in
+  design/mmo.md, *Tests*. `GameClientMobsTest` (client/) is the other end.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every
@@ -151,7 +169,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   network with latency, jitter and loss, and draws frames at 60 fps on the test's own clock
   (`TestClient.nanos`, which projectile packets are stamped with as they arrive): every frame's
   step, a late packet changing nothing, the stops (a wall's face, the end of range, the divider, a
-  barrier — and none at water's edge), the fade of a shot whose end was lost, and a shot told only
+  barrier, the edge of a zone's own ground where its map goes on — and none at water's edge), the fade of a shot whose end was lost, and a shot told only
   every third tick, as the MMO's world tells one, drawn where it was told every one (and held a
   moment, never sent back, when one of those is lost).
 - `client/render`, `client/gl` — the camera (`CameraTest`: the isometric mapping, the pixel grid,
@@ -288,8 +306,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   server's words): a match untouched, the server's cell, a join saying who and nothing else, out of
   sight by the server's word, our own cell and silence, back as themselves with no blink or death
   drawn, steps (placed, dropped, bringing someone back), leavers, what lies out of sight forgotten,
-  a fence put back, the kill feed naming someone out of sight; `MmoButtonTest` the top bar's
-  button on the real screens (the lobby left first, a refusal's reason on the browser).
+  a fence put back, the kill feed naming someone out of sight; `MmoButtonTest` the way into the
+  world on the real screens (the top bar's tab bringing up its page and asking nothing, the lobby left
+  first; the world asked for once, as the character picked there; a refusal's reason on the page, its
+  way in open again). `render/RegionTitlesTest` is what the MMO's HUD names and letters of the region
+  we are in, frame by frame as the renderer asks, from a `TestClient` going into the world and through
+  gates (`cross`: the cut, the next zone's world set, its join echo): no zone behind ever lettered in
+  the next (it failed with the painter's old way put back).
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by
   the held, the phased, the dead or a ceasefire; what is aimed left aimed; R's minute from the
@@ -785,7 +808,11 @@ The suites:
   down a region away, neither is told of the other, and the walker's steps are nothing to them; back
   beside each other they are in sight again; one walks through the Citadel's north gate into the
   Wildwood and back, seen to go by the other and standing at each gate's arrival, back in the same hub;
-  and the last to leave closes it.
+  and the last to leave closes it. And one meets the world's mobs (design/mmo.md, *Mobs*): put down
+  24 cells from a camp of the Citadel's rats she is told of each as what it is and sees them stroll;
+  one, a blow from dead, shot from out of their reach is dead on her screen and no kill of hers; put
+  down among them she is bitten to death, the death hers under the rat's name, and comes back in the
+  Citadel (`E2EServer.mobsNear`, `campsAwake`).
 
 The suites that start real servers bind what they can on port 0 and ask what it took (a control port,
 `MatchDirector.boundPort`; a match or zone server, `MatchServer.gamePort`; the sockets alone,

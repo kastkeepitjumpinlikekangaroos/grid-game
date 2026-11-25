@@ -439,6 +439,22 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             // a street lamp's, steadier and a little paler than a lantern's
             val flicker = (0.94 + 0.06 * Math.sin(animationTick * 0.07 + wx * 1.9 + wy * 2.9)).toFloat
             lightSystem.addLight(sx, sy - 18f, 92f, 1f, 0.84f, 0.56f, 0.4f * flicker)
+          } else if (cellTile eq Tile.Brazier) {
+            // a brazier's fire: deeper than a lamp's and livelier, two flickers over one another
+            val flicker = (0.86 + 0.1 * Math.sin(animationTick * 0.13 + wx * 2.1 + wy * 1.3) +
+              0.04 * Math.sin(animationTick * 0.31 + wx * 0.7 + wy * 2.3)).toFloat
+            lightSystem.addLight(sx, sy - 14f, 88f, 1f, 0.72f, 0.36f, 0.44f * flicker)
+          } else if (cellTile eq Tile.Campfire) {
+            // a camp's fire, low on the ground: the widest and reddest of them, and the least steady
+            val flicker = (0.84 + 0.11 * Math.sin(animationTick * 0.12 + wx * 1.7 + wy * 2.6) +
+              0.05 * Math.sin(animationTick * 0.29 + wx * 2.9 + wy * 0.9)).toFloat
+            lightSystem.addLight(sx, sy - 6f, 104f, 1f, 0.66f, 0.3f, 0.46f * flicker)
+          } else if (cellTile eq Tile.Pylon) {
+            // a light mast's: cool, the cyan of a gate's runes, and steady but for a slow pulse. A light
+            // lifts the ground by its own colour, so on brown earth a paler cyan than this was only a
+            // grey patch
+            val pulse = (0.94 + 0.06 * Math.sin(animationTick * 0.04 + wx * 1.1 + wy * 0.6)).toFloat
+            lightSystem.addLight(sx, sy - 18f, 100f, 0.5f, 0.86f, 1f, 0.42f * pulse)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
           } else if (cellTile eq Tile.GateFloor) {

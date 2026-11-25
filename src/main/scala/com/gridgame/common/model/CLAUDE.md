@@ -21,6 +21,15 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   its catch while the ranged characters' Rope only pulls (*A fighter can finish what it starts*); a
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
+- **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
+  defines them (ids 112 to 120, a blow each made as the roster's variants are, a `MobTraits`), and
+  `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
+  `isMob`, `mobNamed` for the name a map gives one). **`all` and `isValid` are what a player may
+  be**, and never a mob: whatever lists the characters to pick, or holds a client's pick to the
+  roster, asks those; whatever draws, names or looks up whoever is in a match asks `get` and
+  `isKnown`. `Mob` has the rules every mob keeps (its leash, how far a hurt one looks, how long it
+  stays dead, how near a player wakes its camp, its stroll) and its ids (`Mob.id`, `Mob.is`: bots'
+  ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
 - **Projectiles** — `ProjectileDef` (what a type does; `ProjectileType` names the ids,
   `OnHitEffect.scala` the effects) is a registry filled by `CharacterDef`; `ProjectileDef.get`
   makes sure `CharacterDef` has initialized, so the first lookup anywhere finds every type.
@@ -41,12 +50,20 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   background it is graded by, one of them the hub), and says which one a point is in (`regionAt`,
   allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
   (`nearestRegion`); a lobby's map has none (design/mmo.md). A zone of the MMO's world (its maps in
-  worlds/realm/) has `gates` too (`Gate`: a name, the zone and gate it leads to, its pad, a rectangle
-  of ground against the map's edge, where an arrival through it stands, and the sky of the zone
-  across), and says which pad a cell is on (`gateAt`, allocating nothing), which gate a name is
+  worlds/realm/) says which part of its map is its own ground (`play`, a `Playable`; null for a map
+  that is all its own): the rest is its apron, a strip of the zones beside it past its borders, which
+  is terrain to whatever draws the map and nothing to the game. **`inPlay` is the one question**:
+  `isTileWalkable` and `stopsProjectile` ask it first, so nothing stands on an apron or flies over
+  one, and whatever asks about the map's edge for the game's sake (a shot off the map, a gate's side,
+  how far a point is from a border) asks about the edge of what is in play, not `width` and `height`,
+  which are for drawing. It has `gates` too (`Gate`: a name, the zone and gate it leads to, its pad, a
+  rectangle of ground against the edge of the zone's own ground, where an arrival through it stands,
+  and the sky of the zone across), and says which pad a cell is on (`gateAt`, allocating nothing), which gate a name is
   (`gate`), and how much of what is at a point is the zone's across each gate (`skyShare`: none
   `Gate.BlendCells` from the border the gate is a door through, a half on it; the wilds are laid to
-  that share and the client's light follows it: design/mmo.md, *The world*). `Crossing` is the rules
+  that share and the client's light follows it: design/mmo.md, *The world*). And it has `camps` (`Camp`: a disc of
+  open ground in its wilds, the mob that lives there by name and how many), which the server stands
+  its mobs in (design/mmo.md, *Mobs*); a lobby's map has none. `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act
@@ -57,11 +74,13 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   only what is near*): which cell a point is in (along the screen's axes, `x - y` and `x + y`),
   which cells a player is told of (`sees`: within `Reach` of theirs), the cell the server keeps
   them in as they walk (`settle`, which holds a little past its edge), how far apart two players
-  are certain to be told of each other (`Certain`), and the zoom that fits a window inside that
-  (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
+  are certain to be told of each other (`Certain`) and how far apart they can be and one still be
+  told of the other (`Farthest`, which is what a mob's camp wakes by), and the zoom that fits a window
+  inside that (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, and the space maps' deck over open space;
-  ground built in pieces and blocks take none; all fifteen layers the shader has room for are taken) and how the one soft, inked edge between them looks,
+  ground built in pieces and blocks take none; all fifteen layers the shader has room for are taken,
+  and a ground that is one of them with a little something on it shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
   follows line for line (client/render/CLAUDE.md, *Where two kinds of ground meet*). Nothing in it
   is a rule of the game: a cell is walkable or not as its tile is.
@@ -80,16 +99,26 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there — but the fifteen layers are all taken: it has to
    share one, as the flowers share the grass's (so be painted that layer's colour at its edge), or
-   the shader's packing has to change (four bits a layer, nine layers in a quad's colour). A
+   the shader's packing has to change (four bits a layer, nine layers in a quad's colour). A ground
+   that is another ground with a little something on it (tall grass, snow in drifts, cracked earth:
+   the detail grounds a map lays in swathes over the plain one) is meant to share: list it with its
+   plain ground in `GroundEdges.detailOf`, which gives it the layer and has `GroundEdgesTest` hold its
+   tile to that ground's colour at its edge. Its own `color` is the plain ground's a shade toward
+   what lies on it; nothing draws with it (the menus' map pictures and the map editor draw the tile
+   art; a blocking tile's `color` is the colour of the chips a shot knocks off it). A
    non-walkable tile stops projectiles unless it overrides `stopsProjectiles` (water and lava do:
    shots fly over them).
 2. Add to `Tile.all` sequence, and bump the count in `WorldDataTest`
 3. Write its draw function in `scripts/generate_tiles.py` and add it to `TILES` with its form. A
    block also needs `BLOCK_HEIGHTS` (and `ANIMATED_BLOCKS` if its frames move, or `VARIED_BLOCKS` if
    they are four variants of it, as a town's walls are; otherwise its one frame is drawn four times).
-   Its id goes in `generate_maps.py`'s names and `PREVIEW_COLOURS` for a generator to use it. A small prop can
+   Its id goes in `generate_maps.py`'s names and `PREVIEW_COLOURS` for a generator to use it, and
+   in `map_audit.py`'s `WALKABLE` if it can be walked on (the generators and the audit take what is
+   open ground from there). A small prop can
    be enlarged with `PROP_SCALE`. A prop whose ground isn't grass goes in `tile_gallery.py`'s
-   `PROP_GROUND`.
+   `PROP_GROUND`, and one that picks its variant by `Tile.scattered` in its `SCATTERED`.
+   A tile that sheds light gets it in the client's `TerrainPainter.drawGround`, beside the lamp's
+   (client/render/CLAUDE.md, *The terrain's own light*).
 4. Run `python3 scripts/generate_tiles.py`, then look at it with `scripts/tile_gallery.py` and in
    the render bench (`TileTest` fails until the atlas has the new column)
 5. Use in world JSON files (the map editor's palette lists every tile)

@@ -201,14 +201,16 @@ object ServerTestKit {
  * for it. [[datagramsSent]] is what went out by UDP, datagram by datagram, without that.
  *
  * `byRange` makes it a world told by range (design/mmo.md, *Told only what is near*): everything it
- * says, by either transport, waits for the tick's end, which [[udpSent]] runs.
+ * says, by either transport, waits for the tick's end, which [[udpSent]] runs. `persistent` makes it a
+ * world that doesn't end, the MMO's: one whose map has camps has their mobs in it (*Mobs*).
  *
  * The match is under way: its opening — a wall down the middle of the map in Teams, holstered
  * abilities in a free-for-all ([[com.gridgame.common.model.MatchOpening]]) — is over unless the
  * test asks for it with `opening = true`.
  */
 class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: Byte = 0,
-                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5, byRange: Boolean = false) {
+                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5, byRange: Boolean = false,
+                persistent: Boolean = false) {
   import ServerTestKit._
 
   val server: GameServer = ServerTestKit.server
@@ -223,6 +225,8 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
     gi.world = world
     gi.gameMode = gameMode
     gi.isPractice = practice
+    // A world that doesn't end, as the MMO's is: its map's mobs are in it from the first moment (Mobs)
+    gi.persistent = persistent
     // A world told by range, as the MMO's is: each player hears only what is near them (Nearby)
     if (byRange) gi.tellOnlyWhoIsNear()
     gi.begin()

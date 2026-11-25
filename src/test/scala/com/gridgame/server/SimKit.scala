@@ -33,7 +33,8 @@ object Sim {
  * the test's own. What it runs is the match's own list of what `GameInstance.start` schedules
  * (GameInstance.clocked: the projectile tick every 30ms, the player tick every 200ms, a batch of
  * items as it starts and every minute after, the time told every ten seconds), so a rule about what
- * a match does when is held here to what a started match does; and beside it the bots' tick (every
+ * a match does when is held here to what a started match does (a world with mobs has their clock in
+ * that list: "mobs", every 10ms); and beside it the bots' tick (every
  * 100ms, a BotController's own once started) and their steps between (every 10ms), a respawn its
  * delay after each death, and the end when its time is up. [[advance]] plays the match on: every one of them that falls due, each at its own
  * millisecond, in the order they fall.
@@ -56,7 +57,8 @@ final class MatchClockwork(val instance: GameInstance, val clock: GameClock.Manu
   private final class Task(val name: String, var due: Long, val every: Long, val body: () => Unit)
 
   // What `ran` and `afterEach` call each of the match's own clocks
-  private val named = Map("tickProjectiles" -> "projectiles", "tickPlayers" -> "players", "spawnItem" -> "items", "syncTimer" -> "time")
+  private val named = Map("tickProjectiles" -> "projectiles", "tickPlayers" -> "players", "spawnItem" -> "items", "syncTimer" -> "time",
+    "mobs" -> "mobs")
 
   private val tasks: Array[Task] = {
     val ofTheMatch = instance.clocked.filter(c => items || c.name != "spawnItem")
@@ -77,7 +79,8 @@ final class MatchClockwork(val instance: GameInstance, val clock: GameClock.Manu
   }
   private val Respawn = tasks.length
   private val End = tasks.length + 1
-  private val endsAt = startedAt + instance.durationMs
+  // (A world that doesn't end has no end to come to)
+  private val endsAt = if (instance.persistent) Long.MaxValue else startedAt + instance.durationMs
   private val respawnAt = mutable.LinkedHashMap[UUID, Long]()
 
   /** How many times each has run: "projectiles", "players", "bots", "items", "time", "respawn". */
@@ -101,7 +104,8 @@ final class MatchClockwork(val instance: GameInstance, val clock: GameClock.Manu
   private def noteDeaths(): Unit = if (respawns) {
     val now = clock.millis()
     instance.registry.forEachPlayer { p =>
-      if (p.isDead) { if (!respawnAt.contains(p.getId)) respawnAt(p.getId) = now + instance.respawnDelayMs }
+      // (A mob is brought back by its camp, in its own time, on the mobs' own clock: Mobs)
+      if (p.isDead && !Mob.is(p.getId)) { if (!respawnAt.contains(p.getId)) respawnAt(p.getId) = now + instance.respawnDelayMs }
       else respawnAt.remove(p.getId)
     }
     respawnAt.keys.filterNot(instance.registry.contains).toList.foreach(respawnAt.remove)
@@ -172,8 +176,9 @@ final class MatchClockwork(val instance: GameInstance, val clock: GameClock.Manu
  */
 class SimMatch(val clock: GameClock.Manual, world: WorldData = WorldData.createEmpty(60, 60), gameMode: Byte = 0,
                opening: Boolean = false, practice: Boolean = false, minutes: Int = 5, items: Boolean = false,
-               respawns: Boolean = true, shuffleTies: scala.util.Random = null, byRange: Boolean = false)
-    extends TestMatch(world, gameMode, opening, practice, minutes, byRange) {
+               respawns: Boolean = true, shuffleTies: scala.util.Random = null, byRange: Boolean = false,
+               persistent: Boolean = false)
+    extends TestMatch(world, gameMode, opening, practice, minutes, byRange, persistent) {
   val clockwork = new MatchClockwork(instance, clock, items, respawns, shuffleTies)
 
   /** How long the match has been played, in ms. */

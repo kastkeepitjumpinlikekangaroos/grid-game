@@ -1,5 +1,6 @@
 """The roster the sprite tools walk: every character's display name and the sheet it is drawn on
-(sprites/<slug>.png), in CharacterDef's order. The Spaceman's sheet is character.png."""
+(sprites/<slug>.png), in CharacterDef's order, and after them the MMO's mobs. The Spaceman's sheet is
+character.png."""
 
 # name -> sprite file, in CharacterDef order.
 ROSTER = [
@@ -41,3 +42,12 @@ ROSTER = [
     ("Musician", "musician"), ("Astronomer", "astronomer"), ("Runesmith", "runesmith"),
     ("Shapeshifter", "shapeshifter"),
 ]
+
+# The MMO's mobs, in id order (112-120): characters nobody plays, a sheet each as the roster's have
+# (generate_mobs.py). The tools walk them after the roster.
+MOBS = [
+    ("GiantRat", "mob_rat"), ("WildBoar", "mob_boar"), ("Yeti", "mob_yeti"),
+    ("ReefCrab", "mob_crab"), ("Shambler", "mob_shambler"), ("ScrapDrone", "mob_drone"),
+    ("MagmaBrute", "mob_brute"), ("Jackal", "mob_jackal"), ("MarbleColossus", "mob_colossus"),
+]
+ROSTER = ROSTER + MOBS
