@@ -104,6 +104,19 @@ object WorldSaver {
       root.add("camps", camps)
     }
 
+    // ...and where its people stand: saved without them, a zone would have nobody to give its quest
+    if (state.world.npcs.nonEmpty) {
+      val npcs = new JsonArray()
+      state.world.npcs.foreach { n =>
+        val o = new JsonObject()
+        o.addProperty("npc", n.npc)
+        o.addProperty("x", n.x)
+        o.addProperty("y", n.y)
+        npcs.add(o)
+      }
+      root.add("npcs", npcs)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

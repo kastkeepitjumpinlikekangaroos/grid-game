@@ -106,7 +106,7 @@ it faces and [53-54] how long it has left (see *Barriers*): a client sends its a
 its barrier is up, and the server writes the barrier's facing and its remaining time. All are 0
 otherwise.
 
-## Packet Types (24 total)
+## Packet Types (25 total)
 
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
@@ -134,6 +134,7 @@ otherwise.
 | 0x16 | PROBLEM_REPORT    | TCP       | A player's problem report: asked for, given a ticket or refused, kept under its code (below) |
 | 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it, or the MMO's world, which a zone server always does (server -> client; below) |
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
+| 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
 sends for an update that changes nothing about a player but where they are. It names them by their
@@ -235,6 +236,19 @@ ready from the press.
 | 0 REQUEST | a client's R: reset my ability cooldowns |
 | 1 REJECTED | the server refused it (to that player only): [22-25] how long R's own minute still has, in ms, if that was why, 0 if it was anything else (dead, held, phased, the ceasefire); the client puts its cooldowns back |
 
+A `QUEST` (`QuestPacket`; design/mmo.md, *Quests*) carries one of these `QuestAction`s in byte [21]
+and the quest's id (`QuestDef.id`) in [22], to and from the one player it concerns, by TCP, on their
+connection to the zone they are in. Nothing is taken on a client ahead of the server's STATE.
+
+| Action | Bytes | Meaning |
+|---|---|---|
+| 0 ACCEPT | | client: take this quest from its giver, whom I stand by |
+| 1 TURN_IN | | client: hand it in to its giver, whom I stand by, every kill made |
+| 2 ABANDON | | client: give it up, wherever I am; its kills are lost |
+| 3 STATE | [23] where the player is with it (`QuestState`: 0 not held, 1 under way, 2 handed in), [24-25] its kills, [26] what changed (`QuestChange`: 0 SYNC, nothing, the log told again to an arrival; 1 ACCEPTED; 2 PROGRESS, a kill counted; 3 TURNED_IN; 4 ABANDONED) | server: the quest as it stands; a client announces a change and takes a SYNC quietly |
+| 4 REFUSED | [26] why (`QuestRefusal`: TOO_FAR from its giver, or its giver not in this zone; ALREADY taken or handed in; NOT_HELD; NOT_READY, a kill short; DEAD; UNKNOWN) | server: the request wasn't taken |
+| 5 LOG | | server, to an arrival: forget your quest log; every quest you hold follows, a STATE each |
+
 A `PROBLEM_REPORT` carries one of these `ProblemReportAction`s in byte [21], and the report's id
 (the client's UUID for it) in [22-37] (design/diagnostics.md; design/networking.md, *A problem
 report's upload*). The report itself is never in packets: it comes down a connection of its own,
@@ -267,7 +281,8 @@ it logged in to, by the name or address it used (`MatchConnection.hostFor`), on 
 **A `MATCH_ASSIGN` after a CROSSING GOING is the next zone's** (design/mmo.md, *Crossing*): the client
 connects there with its ticket while still connected to the zone it left, and is sent no GAME_STARTING
 (it is the same life): MATCH_INFO, WORLD_INFO (the zone's map), its own join (where it stands, its
-health, which it takes as the end of the crossing), its inventory, its state, then what is in sight.
+health, which it takes as the end of the crossing), its inventory, its state, its quest log (QUEST
+LOG, then a STATE each), then what is in sight.
 Only then does it close the connection to the zone it left.
 
 ## Connection Flow

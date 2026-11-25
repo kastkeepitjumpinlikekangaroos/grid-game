@@ -924,5 +924,12 @@
       "mob": "MarbleColossus",
       "count": 2
     }
+  ],
+  "npcs": [
+    {
+      "npc": "thalia",
+      "x": 291,
+      "y": 291
+    }
   ]
 }

@@ -360,7 +360,7 @@ object MatchConnection {
   /** Packets about the match we are playing: to its match server, while there is one. */
   def goesToMatch(packet: Packet): Boolean = packet.getType match {
     case PacketType.PLAYER_UPDATE | PacketType.PROJECTILE_UPDATE | PacketType.ITEM_UPDATE | PacketType.TRAP_UPDATE |
-         PacketType.TILE_UPDATE | PacketType.COOLDOWN_RESET => true
+         PacketType.TILE_UPDATE | PacketType.COOLDOWN_RESET | PacketType.QUEST => true
     case PacketType.CHAT_MESSAGE => packet.asInstanceOf[ChatMessagePacket].getScope != ChatScope.LOBBY
     case _ => false
   }

@@ -110,8 +110,10 @@ private[client] final class MatchWindow(app: Screens) {
 
     // Set up GLFW input handlers, the menu Esc brings up (the renderer draws it) shared by all three
     val menu = glRenderer.menu
-    val glKeyHandler = new GLKeyboardHandler(client, menu)
-    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu)
+    // and the quests' cards in the MMO's world (the renderer draws them too)
+    val quests = glRenderer.quests
+    val glKeyHandler = new GLKeyboardHandler(client, menu, quests)
+    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu, quests)
     // The menu's Leave, pressed twice. It fires inside this frame's event poll, so tearing down the
     // window it is drawing to waits for the frame to finish.
     menu.onLeave = () => Platform.runLater(() => leaveMatch(stage))
@@ -139,7 +141,7 @@ private[client] final class MatchWindow(app: Screens) {
       if (!focused) glKeyHandler.clearAllKeys()
     })
 
-    controllerHandler = new ControllerHandler(client, menu)
+    controllerHandler = new ControllerHandler(client, menu, quests)
     controllerHandler.init()
 
     // The pointer read into the world as each frame's camera moves, before anything is drawn, so our

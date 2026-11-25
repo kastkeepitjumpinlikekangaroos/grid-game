@@ -119,10 +119,13 @@ class ClientPacketFuzzTest {
       case r if r < 94 => new RankedQueuePacket(nextSeq(), who(), rnd.nextInt(6).toByte, b(), rnd.nextInt(3).toByte)
       case r if r < 96 => new MatchHistoryPacket(nextSeq(), who(), rnd.nextInt(5).toByte)
       case r if r < 97 => new LeaderboardPacket(nextSeq(), who(), rnd.nextInt(4).toByte)
-      case r if r < 99 =>
+      case r if r < 98 =>
         // R refused, ours or anyone's, for its minute or for something else
         new CooldownResetPacket(nextSeq(), who(), Packet.getCurrentTimestamp,
           if (rnd.nextInt(10) == 0) b() else rnd.nextInt(2).toByte, rnd.nextInt(80000) - 5000)
+      case r if r < 99 =>
+        // Word on a quest (the MMO's), ours or anyone's: any quest, any state, any number of kills
+        new QuestPacket(nextSeq(), who(), Packet.getCurrentTimestamp, rnd.nextInt(6).toByte, b(), b(), rnd.nextInt(70000), b())
       case _ => new WorldInfoPacket(nextSeq(), "the_cell.json")
     }
 

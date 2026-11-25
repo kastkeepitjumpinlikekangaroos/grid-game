@@ -33,6 +33,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_match_test", "GameClientMatchTest.scala"),
     # The MMO's mobs as the client has them: a mob's death scoring nothing, its kill of us our death, nobody on the board
     ("game_client_mobs_test", "GameClientMobsTest.scala"),
+    # The MMO's quests as the client has them: its log the server's word, F and L, a card's keys and clicks
+    ("game_client_quests_test", "GameClientQuestsTest.scala"),
     ("game_client_position_test", "GameClientPositionTest.scala"),
     ("game_client_combat_test", "GameClientCombatTest.scala"),
     ("game_client_blast_test", "GameClientBlastTest.scala"),

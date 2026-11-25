@@ -75,6 +75,21 @@ object E2EServer {
   def mobsNear(gi: GameInstance, x: Int, y: Int): Seq[com.gridgame.common.model.Player] =
     gi.mobCamps.minBy(c => Math.hypot(c.camp.x - x, c.camp.y - y)).mobs.map(_.player).toSeq
 
+  /** A player's quests as their zone keeps them (design/mmo.md, *Quests*): each taken or handed in. */
+  def quests(gi: GameInstance, id: UUID): Seq[com.gridgame.common.model.QuestLog.Entry] = gi.questLogOf(id).entries
+
+  /** A quest of a player's set as the test wants it, on the server alone: their client hears nothing
+    * of it until the zone next says their log (an arrival) or the quest changes. */
+  def setQuest(gi: GameInstance, id: UUID, quest: Int, state: Byte, kills: Int): Unit = gi.questLogOf(id).set(quest, state, kills)
+
+  /** A player made able to take any number of blows, on the server: for a test that sends one in
+    * among a camp's mobs and can't have them die of it. */
+  def tough(gi: GameInstance, id: UUID): Unit = {
+    val p = gi.registry.get(id)
+    p.setMaxHealth(100000)
+    p.setHealth(100000)
+  }
+
   /** How many of a world's camps are awake: someone near enough to be told of their mobs. */
   def campsAwake(gi: GameInstance): Int = gi.campsAwake
 

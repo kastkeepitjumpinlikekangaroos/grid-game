@@ -30,6 +30,7 @@ trait in its own file, with the packets that update it and the actions that use 
 | `Projectiles` | the projectiles in flight, flown between the server's ticks (below), and each one stopped kept a moment to fade where it stopped (`FadingProjectile`) — a pull to its thrower to be reeled back in, holding whoever it hit (`FadingProjectile.caught`) |
 | `Items`, `Traps` | items on the ground (a SPAWN after its PICKUP dropped) and our inventory, full or not; traps on the ground and going off |
 | `EventAnimations` | what the renderer shows of an event for a moment: hits, deaths, teleports, blasts; and every hit heard, in order, for the blood the renderer draws (`hitLog`, a `HitLog`: who, where the projectile was as it struck, its heading and type, when; a ring the packet thread writes and the render thread reads, allocating nothing: render/CLAUDE.md, *A hit draws blood*) |
+| `Quests` | our quests in the MMO's world (design/mmo.md, *Quests*): `questLog`, a copy of the log our zone's server keeps (a `QuestLog`), set by its word alone (QUEST LOG clears it, a STATE sets one quest) and never ahead of it; what the HUD says of a change for a moment (`questNotice`: taken, every kill made, handed in, given up, or a refusal the player can mend, too far from its giver or not done yet; a SYNC, the log told again as we arrive, says nothing), the quest a kill last counted toward and when (`questKillOf`, `questKillAt`: the tracker's flash) and a count that moves with every change (`questsVersion`); whoever of the zone's people we stand near enough to talk to (`npcInReach`: `Quest.TalkCells`, alive, placed, in the world, allocating nothing); and asking (`acceptQuest`, `turnInQuest`, `abandonQuest`: a QUEST to the zone's server, `goesToMatch`) |
 | `ProblemReports` | which match this is (the server names it, GameEvent MATCH_INFO; a new match forgets it), what its recording is told of it as the client learns it (the map, the mode, the character it has us play) — and, from where each happens, the moments a report's timeline offers (`Diagnostics.noticed`: a server move that wasn't a push in `LocalPlayer`, our death in `MatchProgress`, an R, a trap or an item refused, a shot unanswered through `PendingSpawns.onUnanswered`, a slow heartbeat in `Connection`; design/diagnostics.md, *Moments the client noticed*), `sampleState` (what we think of ourselves, for the recording four times a second, allocating nothing), what a report says of the match and the connection, and `beginReport` (asking the server to take a report: the future completes with READY, REFUSED or ACCEPTED). `ReportSender` (an object beside it) takes a report in the outbox the rest of the way, over its own connection (design/diagnostics.md, *Sending a report*) |
 
 ## What is forgotten when
@@ -39,13 +40,15 @@ trait in its own file, with the packets that update it and the actions that use 
 on its minute, or in practice ready; and back in the world after its server was lost, the line saying
 why, once the chat has been cleared for it),
 `returnToLobbyBrowser`, `forgetMatch` (everything about the match we were in: `forgetSight` among
-it, so the next match is told everything until its server says otherwise; also as we go back into
+it, so the next match is told everything until its server says otherwise, and `forgetQuests`, since a
+world gone into afresh has none; also as we go back into
 the world, its server lost, before its GAME_STARTING comes: `MatchConnection`), `zoneChanging` (the
 cut of a crossing into the next zone of the world, design/mmo.md, *Crossing*: the zone's players,
 projectiles, items and traps on the ground, fences, sight, the animations and everyone else's tallies
 are forgotten, and where we are until the next zone says, `placed`; our character, health, inventory,
-effects, cooldowns, R's minute, our tally, the kill feed, our run of kills and the chat are kept, each
-then set by what the next zone sends: no GAME_STARTING comes, as it is the same life), `forgetReentry`
+effects, cooldowns, R's minute, our tally, the kill feed, our run of kills, our quests and the chat are
+kept, each then set by what the next zone sends: no GAME_STARTING comes, as it is the same life),
+`forgetReentry`
 (going back into the world: with the lobby browser, and the connection dropping), and `newLife` (what a
 death takes away: the effects on us, our items, our barrier, our cooldowns and a charge, a dash or a
 burst's standstill under way — at a respawn, a rejoin, a new match, or the connection dropping; not

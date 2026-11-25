@@ -132,6 +132,24 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   puts them. A blow is read off the projectile tick alone (`blowsOn`): someone made tough enough to
   take a hundred of them mends hundreds of health at every player tick. Its cases are listed in
   design/mmo.md, *Tests*. `GameClientMobsTest` (client/) is the other end.
+- The MMO's quests (design/mmo.md, *Quests*, whose *Tests* lists the cases): `QuestTest` (common/model)
+  is the quests as data and a quest log's rules; `QuestsTest` (server/) a `SimMatch` made
+  `persistent` on a map of the test's own with one camp and one quest giver (`WorldData.npcs`),
+  players standing where the test puts them, a request sent as a client's bytes
+  (`PacketSerializer.deserialize` of a `QuestPacket`) and the answers read off `tcpSent`, a mob
+  killed by a shot of the player's launched beside it (`kill`: put at one health first, and the
+  shooter put back after); a log is carried out through a gate by a real step onto its pad, with a
+  `ZoneRules` of the test's that keeps what the zone's server would be told. `WorldMapsTest`'s
+  `ZoneNpcs` holds each zone's quest giver to where the generator stands them. On the client,
+  `GameClientQuestsTest` (client/) drives the real `GLKeyboardHandler` and `GLMouseHandler` with a
+  `QuestPanel` on the client's own log, as `GameClientMenuTest` does the menu; `QuestPanelTest` and
+  `TextLinesTest` (client/render) are the cards and their words with no window. End to end:
+  `RealNetworkTest.aPlayerTakesAQuestKillsForItAndHandsItIn` (its kills made by putting her down a
+  dozen cells from a rat with nothing between them, again for each shot, and made tough,
+  `E2EServer.tough`: an arrow flies twenty-two cells, a rat left alone mends a twentieth of its
+  health every half second, and three arrows kill one that was whole, so the count after "a kill"
+  is one or more), and `ZoneServerTest`'s crossing and drain carry a quest log (`E2EServer.setQuest`,
+  `quests`).
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every

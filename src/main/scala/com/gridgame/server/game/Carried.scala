@@ -1,11 +1,12 @@
 package com.gridgame.server.game
 
-import com.gridgame.common.model.Player
+import com.gridgame.common.model.{Player, QuestLog}
 
 /**
  * What a player takes with them through a gate into the next zone of the MMO's world (design/mmo.md,
  * *Crossing*; plans/mmo-scale-3-regions.md, *What is carried*): their character and health, every timed
- * effect on them, what they carry, each attack's clock and R's, and their kills and deaths. Made by the
+ * effect on them, what they carry, each attack's clock and R's, their kills and deaths, and their quests
+ * (every one taken or handed in, with its kills: design/mmo.md, *Quests*). Made by the
  * zone they leave as they step onto its pad (`Crossings.carry`), sent across the control link as JSON
  * (cluster/ZoneSpec), and put back on them by the zone they arrive in (`Carried.restore`).
  *
@@ -48,10 +49,13 @@ final case class Carried(
     barrierRaisedAgoMs: Long = -1L,
     // When the fight they were last in was (Crossing.FightMs)
     foughtAgoMs: Long = -1L,
-    clocks: AttackClocks = AttackClocks.Fresh) {
+    clocks: AttackClocks = AttackClocks.Fresh,
+    // Their quest log: each quest taken or handed in, and its kills
+    quests: Seq[QuestLog.Entry] = Nil) {
 
   override def toString: String =
-    s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)}"
+    s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)" +
+      s"${if (quests.nonEmpty) s", ${quests.size} quest(s)" else ""}}"
 }
 
 /**
@@ -79,7 +83,8 @@ object Carried {
   private def left(until: Long, now: Long): Long = Math.max(0L, until - now)
 
   /** What `p` carries through a gate at `now`, with these items, clocks and tally. */
-  private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int): Carried =
+  private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int,
+                       quests: Seq[QuestLog.Entry] = Nil): Carried =
     Carried(
       character = p.getCharacterId,
       health = p.getHealth,
@@ -108,10 +113,11 @@ object Carried {
       phasedMs = if (p.getPhasedUntil == 0L) Long.MinValue else p.getPhasedUntil - now,
       barrierRaisedAgoMs = AttackClocks.ago(p.getBarrierRaisedAt, now),
       foughtAgoMs = AttackClocks.ago(p.getLastFoughtAt, now),
-      clocks = clocks)
+      clocks = clocks,
+      quests = quests)
 
   /** Put what `c` says back on `p` at `now`: its effects, as long as each had left, on this server's
-    * clock. Items, clocks and the tally are the zone's to put back (Crossings.arriveCarrying). */
+    * clock. Items, clocks, the tally and the quests are the zone's to put back (Arrivals.arrive). */
   private[game] def restore(c: Carried, p: Player, now: Long): Unit = {
     def until(ms: Long): Long = if (ms > 0L) now + ms else 0L
     p.setHealth(c.health)

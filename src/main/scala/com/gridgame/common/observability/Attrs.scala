@@ -106,6 +106,7 @@ object Attrs {
   val VfOpening: Attributes = kind("match_opening")
   // R refused: too soon, or pressed by someone who couldn't cast (CooldownResetRequests)
   val VfCooldownReset: Attributes = kind("cooldown_reset")
+  val VfQuest: Attributes = kind("quest")
 
   // ---------- Auth outcomes ----------
   val AuthLoginSuccess: Attributes = Attributes.of(Action, "login", Outcome, "success")

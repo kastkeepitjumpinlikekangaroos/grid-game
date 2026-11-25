@@ -1,12 +1,12 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{Item, Player, Projectile}
+import com.gridgame.common.model.{Item, Npc, Player, Projectile}
 
 import java.util.UUID
 import com.gridgame.client.game.{FadingProjectile, GameClient}
 
 /**
- * Collects game entities (items, projectiles, players) for the depth pass, by the diagonal of the
+ * Collects game entities (items, projectiles, players, the MMO's people) for the depth pass, by the diagonal of the
  * map they are drawn on: `floor(x + y)`, how far down the screen their feet are. GLGameRenderer
  * draws the blocks and props a diagonal at a time, far to near, and after each diagonal's blocks
  * everything standing on it, back to front (render/CLAUDE.md, *Everything is sorted where it is
@@ -259,6 +259,18 @@ class EntityCollector(clock: FrameClock = FrameClock.System) {
       }
     }
 
+    // The zone's people (the MMO's quest givers: design/mmo.md, *Quests*), each on the cell its map
+    // says, sorted among the walls as anyone standing there is, a shadow under them
+    var n = 0
+    while (n < world.npcCount) {
+      val npc = world.npcAt(n)
+      if (npc.x >= cullingMinX && npc.x <= cullingMaxX && npc.y >= cullingMinY && npc.y <= cullingMaxY) {
+        addEntity(npc.x, npc.y, acquireEntry().setNpc(npc))
+        stands(npc.x, npc.y)
+      }
+      n += 1
+    }
+
     // Clean up disconnected players — iterate and remove entries not in current players
     val cleanIter = remoteVisualPositions.entrySet().iterator()
     while (cleanIter.hasNext) {
@@ -288,6 +300,7 @@ object EntityCollector {
   val TYPE_LOCAL_PLAYER: Byte = 3
   val TYPE_LOCAL_DEATH: Byte = 4
   val TYPE_FADING_PROJECTILE: Byte = 5
+  val TYPE_NPC: Byte = 6
 
   /** The diagonal of the map a point is on: `wx + wy`, rounded down, so a point between two
     * diagonals is drawn after the blocks of the one behind it and before those of the one in
@@ -310,5 +323,6 @@ object EntityCollector {
     def setLocalPlayer(): Entry = { entryType = TYPE_LOCAL_PLAYER; ref = null; this }
     def setLocalDeath(): Entry = { entryType = TYPE_LOCAL_DEATH; ref = null; this }
     def setFadingProjectile(fp: FadingProjectile): Entry = { entryType = TYPE_FADING_PROJECTILE; ref = fp; this }
+    def setNpc(npc: Npc): Entry = { entryType = TYPE_NPC; ref = npc; this }
   }
 }

@@ -955,5 +955,12 @@
       "mob": "GiantRat",
       "count": 5
     }
+  ],
+  "npcs": [
+    {
+      "npc": "aldric",
+      "x": 286,
+      "y": 286
+    }
   ]
 }

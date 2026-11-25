@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFWKeyCallback
 import scala.collection.mutable
 import com.gridgame.client.diagnostics.Diagnostics
 import com.gridgame.client.game.{ClientState, GameClient}
-import com.gridgame.client.render.MatchMenu
+import com.gridgame.client.render.{MatchMenu, QuestPanel}
 import com.gridgame.common.diagnostics.Recording.InputDevice
 
 /**
@@ -22,8 +22,15 @@ import com.gridgame.common.diagnostics.Recording.InputDevice
  * up it has the keyboard (the arrow keys, Enter, Space), and nothing walks or casts. Tab held holds
  * the scoreboard up ([[tabHeld]], which the match's window hands the renderer). F8, F11 and F7 work
  * whatever is up.
+ *
+ * In the MMO's world F talks to whoever of its people we stand by and L brings up the quest log
+ * (`quests`, render/QuestPanel; design/mmo.md, *Quests*). A card of theirs doesn't take the game
+ * away as the menu does: its own keys work it (Esc closes it, F or Enter presses its main button,
+ * the arrows move about it, L puts the log away), and any other key puts it away and does what it
+ * does, so nobody is held in a card while a fight comes to them.
  */
-class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu()) extends GLFWKeyCallback {
+class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(), val quests: QuestPanel = null)
+    extends GLFWKeyCallback {
   private val pressedKeys: mutable.Set[Int] = mutable.Set.empty
   // The keys held that a match's recording keeps (Recording.Keys), kept up as they go down and up
   private var _heldMask = 0
@@ -75,9 +82,26 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
       return
     }
 
+    // A quest card is up: its keys are its own, and anything else puts it away and goes on below
+    if (quests != null && quests.isOpen && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
+      if (questKey(key, action == GLFW_REPEAT)) return
+    }
+
     if (action == GLFW_PRESS && key == GLFW_KEY_ESCAPE) {
       openMenu()
       return
+    }
+
+    // F talks to whoever we stand by, L brings up the quest log: in the MMO's world, alive
+    if (action == GLFW_PRESS && quests != null && client.isMmoMode && !client.getIsDead && !client.inNeitherZone) {
+      if (key == GLFW_KEY_F) {
+        val npc = client.npcInReach
+        if (npc != null && quests.openTalk(npc)) { client.cancelAims(); return }
+      } else if (key == GLFW_KEY_L) {
+        quests.openLog()
+        client.cancelAims()
+        return
+      }
     }
 
     if (action == GLFW_PRESS) _heldMask |= GLKeyboardHandler.maskOf(key)
@@ -107,6 +131,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
   }
 
   private def enterChatMode(): Unit = {
+    if (quests != null) quests.close()
     isChatMode = true
     client.isChatOpen = true
     pressedKeys.clear()
@@ -118,9 +143,34 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     client.chatInputText = ""
   }
 
+  /**
+   * A key while a quest card is up: whether it was the card's. Esc closes it; F or Enter presses its
+   * main button (take the quest, hand it in, close) and Space the one the keyboard is on; the arrows
+   * move between its buttons or down its rows (held, they go on); L puts the log away, or brings it
+   * up over the talk. A key held to walk, or one that does nothing by itself, leaves it be; any
+   * other puts it away and is the game's, as if no card had been up.
+   */
+  private def questKey(key: Int, repeat: Boolean): Boolean = key match {
+    case GLFW_KEY_ESCAPE => if (!repeat) quests.close(); true
+    case GLFW_KEY_F | GLFW_KEY_ENTER | GLFW_KEY_KP_ENTER => if (!repeat) quests.activateMain(); true
+    case GLFW_KEY_SPACE => if (!repeat) quests.activateFocused(); true
+    case GLFW_KEY_L => if (!repeat) quests.toggleLog(); true
+    case GLFW_KEY_UP => quests.navigate(0, -1); true
+    case GLFW_KEY_DOWN => quests.navigate(0, 1); true
+    case GLFW_KEY_LEFT => quests.navigate(-1, 0); true
+    case GLFW_KEY_RIGHT => quests.navigate(1, 0); true
+    case GLFW_KEY_LEFT_SHIFT | GLFW_KEY_RIGHT_SHIFT | GLFW_KEY_LEFT_CONTROL | GLFW_KEY_RIGHT_CONTROL |
+         GLFW_KEY_LEFT_ALT | GLFW_KEY_RIGHT_ALT | GLFW_KEY_LEFT_SUPER | GLFW_KEY_RIGHT_SUPER |
+         GLFW_KEY_F7 | GLFW_KEY_F11 => false
+    case _ =>
+      if (!repeat) quests.close()
+      false
+  }
+
   /** Esc: the menu up, and everything held let go, as for the chat. What was aimed or held is put away
     * without going off: the next click is the menu's. */
   private def openMenu(): Unit = {
+    if (quests != null) quests.close()
     menu.open()
     pressedKeys.clear()
     _heldMask = 0
@@ -181,6 +231,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     // brings this one back is no cast of what was aimed before it went
     client.cancelAims()
     if (isChatMode) exitChatMode()
+    if (quests != null) quests.close()
   }
 
   /** Called each frame from the game loop. */

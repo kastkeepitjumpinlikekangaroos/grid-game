@@ -21,7 +21,7 @@ trait Arrivals { this: GameInstance =>
    * `connected`, the server's player for a session (its name, colour and connections), arrives as
    * character `charId`: at the hub, a life afresh; or, crossing into a zone of the MMO's world through
    * a gate (design/mmo.md, *Crossing*), standing `at` its arrival point with what they `carried` (their
-   * character, health and effects, items, attack clocks and tally: Carried). Either way safe a moment
+   * character, health and effects, items, attack clocks, tally and quests: Carried). Either way safe a moment
    * (Crossing.SafeMs): nothing strikes them until it is over or they act. Returns them as the match has them.
    */
   def arrive(connected: Player, charId: Byte, at: Position = null, carried: Carried = null): Player = {
@@ -55,6 +55,8 @@ trait Arrivals { this: GameInstance =>
     // their own join (where they were put), everyone else, the items, traps and tiles
     val channel = connected.getTcpChannel.asInstanceOf[Channel]
     if (channel != null) handler.admit(player, channel)
+    // Their quests: what they carried, or none, and their client's log made the same (Quests)
+    questsArrive(player, if (carried != null) carried.quests else Nil)
     // and everyone else told where they are, as a match's start tells everyone
     broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
       player.getHealth, character, player.getTeamId), id)

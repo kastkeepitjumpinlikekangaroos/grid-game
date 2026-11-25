@@ -14,7 +14,7 @@ import java.util.UUID
 import javax.imageio.ImageIO
 import com.gridgame.client.game.{ClientState, FadingProjectile, GameClient, KillFeedEntry, KillMoment}
 import com.gridgame.client.gl.{GLFWManager, GLWindow, RenderQuality}
-import com.gridgame.client.render.{GLGameRenderer, MatchMenu}
+import com.gridgame.client.render.{GLGameRenderer, MatchMenu, QuestPanel}
 import com.gridgame.client.render.projectiles.GLProjectileRenderers
 
 /**
@@ -67,8 +67,13 @@ object GoldenFrames {
     * live), a few cells to one side of its middle. */
   val AtACamp: (Int, Int) = (-1, -1)
 
+  /** `at` for a scene set beside its map's quest giver (a zone of the MMO's world: design/mmo.md,
+    * *Quests*), near enough to talk to them. */
+  val AtTheGiver: (Int, Int) = (-2, -2)
+
   /** What a scene is built on. */
-  final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null) {
+  final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null,
+                    val giver: Npc = null) {
     private var seq = 1
     def nextSeq(): Int = { seq += 1; seq }
     val me: UUID = client.getLocalPlayerId
@@ -106,6 +111,15 @@ object GoldenFrames {
       p.setDirection(Direction.fromId(i % 4))
       client.getPlayers.put(id, p)
       p
+    }
+
+    /** The server's word on a quest of ours, as its zone says it (design/mmo.md, *Quests*): where we
+      * are with it and its kills. What the HUD says of the change is timed for the captured frame. */
+    def quest(q: QuestDef, state: Byte, progress: Int = 0, change: Byte = QuestChange.SYNC): Unit = {
+      client.processPacket(QuestPacket.state(nextSeq(), me, q.id, state, progress, change))
+      val n = client.questNotice
+      if (n != null) client.questNotice = new com.gridgame.client.game.Quests.Notice(n.kind, n.quest, T - 600L)
+      if (client.questKillAt != 0L) client.questKillAt = T - 150L
     }
 
     def localUpdate(flags: Int = 0, flags2: Int = 0, health: Int = 100, slowPercent: Int = 0): Unit = {
@@ -610,7 +624,80 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes
+  ) ++ mobScenes ++ questScenes
+
+  /** The MMO's quests (design/mmo.md, *Quests*). Each zone's giver on their own ground, the mark of a
+    * quest to take over their head and the key that talks to them over the tray, two players beside
+    * them for scale; then, in the Citadel, the talk at each of its stages, the tracker with a quest
+    * under way (a kill just counted) and one with every kill made, and the quest log. */
+  private def questScenes: Seq[Scene] = {
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    def quest(i: Int): QuestDef = QuestDef.get(i)
+    val givers = WorldRegistry.MmoZones.map { zone =>
+      Scene(s"quest_giver_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, s => {
+        inTheWorld(s)
+        s.remote(0, CharacterId.Paladin.id, s.open.find { case (x, y) => x - s.giver.x >= 4 && y - s.giver.y >= 3 }.get)
+        s.remote(1, CharacterId.Ranger.id, s.open.find { case (x, y) => s.giver.x - x >= 5 && Math.abs(y - s.giver.y) <= 1 }.get)
+      })
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    givers ++ Seq(
+      // The talk, a quest offered: the pointer on Accept
+      Scene("quest_talk_offer", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }),
+      // under way, its kills so far; the giver's mark grey
+      Scene("quest_talk_underway", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(quest(0), QuestState.Active, 23)
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }),
+      // every kill made: handed in from here, worked from the keyboard (its ring on Later)
+      Scene("quest_talk_ready", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(quest(0), QuestState.Active, quest(0).count)
+        s.overHud = (r, _, _, _) => { r.quests.openTalk(s.giver); r.quests.navigate(-1, 0) }
+      }),
+      // and handed in before
+      Scene("quest_talk_thanks", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(quest(0), QuestState.Done, quest(0).count)
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }),
+      // The tracker: one just taken (the notice), one a kill just counted toward, one to take back
+      Scene("quest_tracker", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(quest(1), QuestState.Active, 12, QuestChange.PROGRESS)
+        s.quest(quest(2), QuestState.Active, quest(2).count)
+        s.quest(quest(0), QuestState.Active, 0, QuestChange.ACCEPTED)
+      }),
+      // The quest log: three under way (one with every kill made, one asked to be given up and
+      // waiting for its second press), one handed in
+      Scene("quest_log", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(quest(0), QuestState.Active, 41)
+        s.quest(quest(1), QuestState.Active, quest(1).count)
+        s.quest(quest(5), QuestState.Active, 7)
+        s.quest(quest(3), QuestState.Done, quest(3).count)
+        s.overHud = (r, w, h, _) => {
+          val p = r.quests
+          p.openLog()
+          p.layoutLog(w, h)
+          p.activate(QuestPanel.AbandonBase + 2)
+          p.pointerMoved(p.x(QuestPanel.AbandonBase) + 10f, p.y(QuestPanel.AbandonBase) + 10f)
+        }
+      }),
+      // and with nothing in it
+      Scene("quest_log_empty", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.overHud = (r, _, _, _) => r.quests.openLog()
+      })
+    )
+  }
 
   /** The MMO's mobs, each at a camp of its own zone on its own ground (design/mmo.md, *Mobs*): the
     * camp's mobs standing about it facing every way, one of them hurt, and beside us two players for
@@ -685,11 +772,17 @@ object GoldenFrames {
       RenderQuality.setZoom(if (scene.zoom > 0) scene.zoom else runZoom)
       val loaded = WorldLoader.load("worlds/" + scene.map)
       val camp = if (scene.at == AtACamp) loaded.camps.head else null
+      val giver = if (scene.at == AtTheGiver) loaded.npcs.head else null
       val home =
         if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
+        else if (giver != null) (giver.x - 2, giver.y + 1)
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
-      val world = new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
-        scene.background.getOrElse(loaded.background))
+      // (A scene by a quest giver is in the MMO's world: its region named, its people standing in it)
+      val world =
+        if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+          scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, Nil, loaded.npcs)
+        else new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+          scene.background.getOrElse(loaded.background))
       val client = new GameClient("localhost", 0, world, "Golden")
       client.packetSink = _ => ()
       client.completeAuthAndJoin(new UUID(0L, 999L), "Golden")
@@ -700,7 +793,7 @@ object GoldenFrames {
         new Position(home._1, home._2), 0xFF00AA00, "Golden", CharacterDef.get(scene.character.id).maxHealth,
         scene.character.id, client.localTeamId))
       client.nanoClock = () => T * 1000000L
-      val stage = new Stage(client, world, home, camp)
+      val stage = new Stage(client, world, home, camp, giver)
       // The marked-moment notice is the app's diagnostics', not the client's: down, unless the scene
       // puts it up
       com.gridgame.client.diagnostics.Diagnostics.markNoticeUntilMs = 0L

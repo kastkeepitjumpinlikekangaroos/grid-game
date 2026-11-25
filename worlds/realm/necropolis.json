@@ -1009,5 +1009,12 @@
       "mob": "Shambler",
       "count": 3
     }
+  ],
+  "npcs": [
+    {
+      "npc": "mort",
+      "x": 279,
+      "y": 289
+    }
   ]
 }

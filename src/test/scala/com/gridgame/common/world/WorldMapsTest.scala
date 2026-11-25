@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Gate, Mob, Position, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Gate, Mob, Npc, NpcDef, Position, QuestDef, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -244,6 +244,69 @@ class WorldMapsTest {
     }
     assertEquals("a mob for each zone, and each zone's its own", CharacterDef.mobs.toSet, kinds.toSet)
     assertEquals(9, kinds.size)
+  }
+
+  // ── Where each zone's quest giver stands (design/mmo.md, *Quests*): held to scripts/map_audit.py's
+  // npc_problems on the maps the game loads ──
+
+  @Test def everyZoneHasItsQuestGiverByTheMiddleOfItsRegion(): Unit = {
+    val seen = for ((z, w) <- zones) yield {
+      assertEquals(s"$z has one of the world's people", 1, w.npcs.size)
+      val npc = w.npcs.head
+      val who = npc.who
+      assertNotNull(s"$z's is someone the game knows: ${npc.npc}", who)
+      assertEquals(s"${who.name} stands in their own zone", z, who.zone)
+      val problems = ZoneNpcs.problems(w)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      // In front of whatever is at the region's middle as the game draws it: nothing built there hides them
+      val region = w.regions.head
+      assertTrue(s"${who.name} stands before the middle of ${region.name}", npc.x > region.x && npc.x - region.x == npc.y - region.y)
+      // Their quest is for the mob that lives in this zone's camps, and for no more of it than the
+      // zone has at once: it can be done without waiting on anything to come back
+      val quest = QuestDef.givenBy(who).head
+      assertEquals(s"'${quest.title}' is for $z's mob", CharacterDef.mobNamed(w.camps.head.mob).id, quest.mob)
+      val living = w.camps.map(_.count).sum
+      assertTrue(s"'${quest.title}' asks for ${quest.count} of the $living in $z", quest.count <= living)
+      // and its mobs are out of reach of whoever stands talking to them
+      for (c <- w.camps)
+        assertTrue(s"$z's camp at (${c.x},${c.y}) is far from ${who.name}", Math.hypot(c.x - npc.x, c.y - npc.y) > Mob.LeashCells + ZoneCamps.reach(c))
+      who
+    }
+    assertEquals("everyone, each in a zone", NpcDef.all.toSet, seen.toSet)
+  }
+
+  @Test def noLobbysMapHasAnyoneStandingInIt(): Unit =
+    for (i <- 0 until WorldRegistry.size)
+      assertEquals(WorldRegistry.getFilename(i), Nil, WorldLoader.load("worlds/" + WorldRegistry.getFilename(i)).npcs)
+
+  @Test def aQuestGiverWithNoRoomOrOutOfPlaceIsFound(): Unit = {
+    val w = citadel
+    val npc = w.npcs.head
+    def at(n: Npc, change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
+      val tiles = w.tiles.map(_.clone())
+      change(tiles)
+      new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(n))
+    }
+    def found(world: WorldData, what: String): Unit = {
+      val problems = ZoneNpcs.problems(world)
+      assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
+    }
+    assertEquals(Nil, ZoneNpcs.problems(at(npc)))
+    // A wall two cells from them: not walked round, and half hidden
+    found(at(npc, t => t(npc.y + 2)(npc.x - 2) = Tile.Wall), "open ground")
+    // Standing on a spawn point's doorstep
+    val spawn = w.spawnPoints.head
+    found(at(npc.copy(x = spawn.getX + 1, y = spawn.getY)), "spawn point")
+    // Out in the wilds, where nobody would look for them
+    val camp = w.camps.head
+    found(at(npc.copy(x = camp.x, y = camp.y)), "middle of a region")
+    // On the zone's apron, which is nobody's ground
+    found(at(npc.copy(x = 2, y = npc.y)), "off the zone's ground")
+    // Someone the game doesn't know
+    found(at(npc.copy(npc = "nobody")), "nobody the game knows")
+    // Two on one cell
+    val two = new WorldData(w.name, w.width, w.height, w.tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(npc, npc))
+    assertTrue(ZoneNpcs.problems(two).exists(_.contains("stands there already")))
   }
 
   @Test def noLobbysMapHasCamps(): Unit =
@@ -612,6 +675,39 @@ object ZoneCamps {
     * CAMP_APART keeps to it; map_audit.py can't, knowing nothing of the mobs). */
   def reach(c: Camp): Double =
     c.radius + Mob.StrollCells * Math.sqrt(2) + CharacterDef.mobNamed(c.mob).mob.aggroCells
+}
+
+/**
+ * Where a zone's people stand (worlds/realm/: scripts/generate_realm.py's `place_npcs`, whose
+ * map_audit.npc_problems these are, measured here on the maps the game loads; design/mmo.md,
+ * *Quests*): each is someone the game knows, on the zone's own ground with open ground `Room` cells
+ * all round them (walked round, and seen whole), within `Reach` cells of the middle of a region
+ * (where anyone would look for them) and `Clear` cells or more from every spawn point (nobody comes
+ * back from a death standing on one); no two on one cell.
+ */
+object ZoneNpcs {
+  val Room = 2
+  val Clear = 3
+  val Reach = 30
+
+  def problems(w: WorldData): List[String] = {
+    val out = List.newBuilder[String]
+    for ((n, i) <- w.npcs.zipWithIndex) {
+      val at = s"${n.npc} at (${n.x},${n.y})"
+      if (n.who == null) out += s"$at: nobody the game knows"
+      if (!w.inPlay(n.x, n.y)) out += s"$at: off the zone's ground"
+      else {
+        if (!(-Room to Room).forall(dy => (-Room to Room).forall(dx => w.isTileWalkable(n.x + dx, n.y + dy))))
+          out += s"$at: no open ground $Room cells all round them"
+        w.spawnPoints.find(p => Math.hypot(n.x - p.getX, n.y - p.getY) < Clear).foreach(p =>
+          out += s"$at: ${Math.hypot(n.x - p.getX, n.y - p.getY).round} cells from the spawn point at (${p.getX},${p.getY})")
+        if (!w.regions.exists(r => Math.hypot(n.x - r.x, n.y - r.y) <= Math.min(Reach, r.radius)))
+          out += s"$at: not within $Reach cells of the middle of a region"
+        if (w.npcs.take(i).exists(o => o.x == n.x && o.y == n.y)) out += s"$at: someone stands there already"
+      }
+    }
+    out.result()
+  }
 }
 
 /**

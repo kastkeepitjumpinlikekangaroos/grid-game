@@ -58,6 +58,15 @@ And a zone has camps, where its mobs live (`camps`: design/mmo.md, *Mobs*), held
                 cells of a spawn point or of where an arrival through a gate stands, so nobody
                 comes into the zone, or back from a death, in reach of a mob
 
+And it has its people, who give its quests (`npcs`: design/mmo.md, *Quests*), held to one more
+(`npc_problems`):
+
+  npcs          each stands on the zone's ground, on open ground with open ground NPC_ROOM cells all
+                round them (walked round, and seen whole), in a region and within NPC_REACH cells
+                of its middle (where anyone would look for them), and NPC_CLEAR cells or more from
+                every spawn point (nobody comes back from a death standing on one); no two on one
+                cell
+
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
 --repair is for the four space arenas, which no script writes: a door one cell wide into a pod
@@ -134,6 +143,61 @@ def load_camps(path):
         w = json.load(f)
     x0, y0, _, _ = playable(w)
     return [dict(c, x=c["x"] - x0, y=c["y"] - y0) for c in w.get("camps", [])]
+
+
+def load_npcs(path):
+    """A map's people (a zone of the MMO's world has its quest giver), in the coordinates of the part
+    of it the game is played on, and its regions the same way, as `load` gives its cells."""
+    with open(path) as f:
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    return ([dict(n, x=n["x"] - x0, y=n["y"] - y0) for n in w.get("npcs", [])],
+            [dict(r, x=r["x"] - x0, y=r["y"] - y0) for r in w.get("regions", [])])
+
+
+# -- a zone's people -------------------------------------------------------------
+
+NPC_ROOM = 2        # open ground this many cells all round where one of a zone's people stands
+NPC_CLEAR = 3       # ...who stands this far from every spawn point, at the least
+NPC_REACH = 30      # ...and no further than this from the middle of a region
+
+
+def npc_stands(rows, spawns, x, y):
+    """Could one of a zone's people stand on (x, y)? Open ground NPC_ROOM cells all round it, on
+    the zone's ground, and NPC_CLEAR from every spawn point."""
+    h, w = len(rows), len(rows[0])
+    r = NPC_ROOM
+    if not (r <= x < w - r and r <= y < h - r):
+        return False
+    if any(rows[y + oy][x + ox] not in WALKABLE for oy in range(-r, r + 1) for ox in range(-r, r + 1)):
+        return False
+    return all(math.hypot(x - sx, y - sy) >= NPC_CLEAR for (sx, sy) in spawns)
+
+
+def npc_problems(rows, spawns, regions, npcs):
+    """A zone's people (the module's docstring: npcs)."""
+    out = []
+    h, w = len(rows), len(rows[0])
+    for i, n in enumerate(npcs):
+        x, y = n["x"], n["y"]
+        at = f"{n.get('npc') or 'nobody'} at ({x},{y})"
+        if not n.get("npc"):
+            out.append(f"{at}: stands there without a name")
+        if not (0 <= x < w and 0 <= y < h):
+            out.append(f"{at}: off the zone's ground")
+            continue
+        r = NPC_ROOM
+        if not (r <= x < w - r and r <= y < h - r) or \
+                any(rows[y + oy][x + ox] not in WALKABLE for oy in range(-r, r + 1) for ox in range(-r, r + 1)):
+            out.append(f"{at}: no open ground {r} cells all round them")
+        near = [s for s in spawns if math.hypot(x - s[0], y - s[1]) < NPC_CLEAR]
+        if near:
+            out.append(f"{at}: {math.hypot(x - near[0][0], y - near[0][1]):.0f} cells from the spawn point at {near[0]}")
+        if not any(math.hypot(x - g["x"], y - g["y"]) <= min(NPC_REACH, g["radius"]) for g in regions):
+            out.append(f"{at}: not within {NPC_REACH} cells of the middle of a region")
+        if any(o["x"] == x and o["y"] == y for o in npcs[:i]):
+            out.append(f"{at}: someone stands there already")
+    return out
 
 
 # -- a zone's camps --------------------------------------------------------------
@@ -703,9 +767,10 @@ def main():
         a = Audit(rows, spawns)
         gates = load_gates(path)
         camps = load_camps(path)
+        npcs, regions = load_npcs(path)
         print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}"
-              f"{f', {len(camps)} camps' if camps else ''}")
-        problems = a.problems() + camp_problems(rows, spawns, gates, camps)
+              f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}")
+        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
             # beside it (each the file of that name in the same folder)

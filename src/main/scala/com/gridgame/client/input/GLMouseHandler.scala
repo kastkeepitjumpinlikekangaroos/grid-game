@@ -1,6 +1,6 @@
 package com.gridgame.client.input
 
-import com.gridgame.client.render.{GameCamera, IsometricTransform, MatchMenu}
+import com.gridgame.client.render.{GameCamera, IsometricTransform, MatchMenu, QuestPanel}
 
 import org.lwjgl.glfw.GLFW._
 import com.gridgame.client.diagnostics.Diagnostics
@@ -18,8 +18,13 @@ import com.gridgame.common.diagnostics.Recording.{InputDevice, Keys}
  * work it and nothing else, and the aim stays where it was. A click the menu took fires nothing let
  * go of after the menu has gone: the match never saw it go down, and the primary only goes off as
  * a button it saw go down comes up (Attacks.releasePrimary).
+ *
+ * While a quest card is up (`quests`, the MMO's: render/QuestPanel) the left button is the card's: a
+ * click on it works it, a click off it puts it away, and neither is a shot. The aim still follows the
+ * pointer, since the game goes on under a card.
  */
-class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = new MatchMenu()) {
+class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = new MatchMenu(),
+                     quests: QuestPanel = null) {
   private var _cursorX: Double = 0
   private var _cursorY: Double = 0
   // The buttons held, as a match recording's frames keep them (Recording.Keys)
@@ -38,6 +43,7 @@ class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = n
       menu.pointerMoved(x.toFloat, y.toFloat)
       return
     }
+    if (quests != null && quests.isOpen) quests.pointerMoved(x.toFloat, y.toFloat)
     camera.screenToWorldInto(x, y)
     client.setMouseWorldPosition(IsometricTransform.lastWorldX, IsometricTransform.lastWorldY)
   }
@@ -65,6 +71,15 @@ class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = n
         if (action == GLFW_PRESS) menu.pointerPressed(_cursorX.toFloat, _cursorY.toFloat)
         else if (action == GLFW_RELEASE) menu.pointerReleased(_cursorX.toFloat, _cursorY.toFloat)
       }
+      return
+    }
+    // A quest card's while one is up: a click on it works it, a click off it (or the right button)
+    // puts it away, and nothing is fired
+    if (quests != null && quests.isOpen) {
+      if (button == GLFW_MOUSE_BUTTON_LEFT) {
+        if (action == GLFW_PRESS) quests.pointerPressed(_cursorX.toFloat, _cursorY.toFloat)
+        else if (action == GLFW_RELEASE) quests.pointerReleased(_cursorX.toFloat, _cursorY.toFloat)
+      } else if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) quests.close()
       return
     }
     if (button == GLFW_MOUSE_BUTTON_RIGHT) {

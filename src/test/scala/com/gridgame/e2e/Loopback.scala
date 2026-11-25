@@ -725,6 +725,7 @@ object Loopback {
       case l: LobbyActionPacket => s"LOBBY action ${l.getAction} lobby ${l.getLobbyId} by ${id(l.getPlayerId)} mode ${l.getGameMode} char ${l.getCharacterId}"
       case j: PlayerJoinPacket => s"JOIN ${id(j.getPlayerId)} at ${j.getPosition} char ${j.getCharacterId} team ${j.getTeamId}"
       case r: CooldownResetPacket => s"R action ${r.getAction} ${id(r.getPlayerId)} ${r.getMsLeft}ms"
+      case q: QuestPacket => s"QUEST action ${q.getAction} quest ${q.getQuest} ${id(q.getPlayerId)} state ${q.getState} kills ${q.getProgress} word ${q.getWord}"
       case other => s"${other.getType} ${id(other.getPlayerId)}"
     }
   }

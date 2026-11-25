@@ -143,6 +143,16 @@ object PacketSerializer {
         val msLeft = buffer.getInt()
         new CooldownResetPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, msLeft)
 
+      case PacketType.QUEST =>
+        // [21] Action, [22] the quest, [23] its state, [24-25] its kills, [26] what changed or why refused
+        val action = buffer.get()
+        val quest = buffer.get()
+        val state = buffer.get()
+        val progress = buffer.getShort() & 0xFFFF
+        val word = buffer.get()
+        if (!QuestAction.isOne(action)) throw new IllegalArgumentException(s"Unknown quest action: $action")
+        new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, quest, state, progress, word)
+
       case PacketType.PROBLEM_REPORT =>
         // [21] Action, [22-37] the report's id, then what the action carries (ProblemReportPacket)
         val action = buffer.get()

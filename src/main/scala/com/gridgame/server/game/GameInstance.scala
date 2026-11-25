@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit
  *  - Arrivals           players arriving in a world that doesn't end (the MMO's), and where its lives start
  *  - Crossings          a zone of the MMO's world: its gates, a player leaving through one with what they carry
  *  - Mobs               the mobs of a world whose map has camps (the MMO's zones): asleep, strolling, after someone
+ *  - Quests             the quests of a world that doesn't end: each player's log, taken and handed in by its giver
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -40,7 +41,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs {
+    with Arrivals with Crossings with Mobs with Quests {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -296,6 +297,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     teamAssignments.clear()
     datagrams.clear()
     forgetMobs()
+    forgetQuests()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")

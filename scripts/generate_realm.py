@@ -63,7 +63,8 @@ in its own coordinates with its one region, its spawn points and its gates (`gat
 side, its pad, the zone and gate it leads to, where an arrival through it stands, and the sky of
 the zone across, which the client's light turns toward as its ground does: `sky`), and the camps
 its mobs live in (`camps`: a disc of open ground out in its wilds, the zone's mob and how many of
-it; `Block.place_camps`, design/mmo.md, *Mobs*).
+it; `Block.place_camps`, design/mmo.md, *Mobs*), and where its quest giver stands (`npcs`: who, by
+the name the game knows them by, and the cell; `Block.place_npcs`, design/mmo.md, *Quests*).
 
 Checked before writing, as WorldMapsTest's rules check the lobby maps: every spawn point on open
 ground with open ground all round it, all open ground one region, and room to walk and to fight
@@ -140,6 +141,7 @@ PASS_BENDS = (15, 19)          # a pass winds this far either side of its gate (
 PASS_TURN = (44, 52)           # a bend and the next this far apart: so it is half as long again as it is deep, and the
                                # gate is seen only from the last of it
 APRON = 40                     # a zone's map shows this much of the zones beside it past each line: to look at, not to stand on
+NPC_REACH = 30                 # a zone's quest giver stands this near the middle of its region, at the most
 CAMPS = 40                     # camps of mobs in a zone's wilds, at most
 CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a fault
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
@@ -302,21 +304,22 @@ class Colony:
 # make: what makes it; R: the radius of its ground and rim: how much of its border is kept round
 # that (its disc is the two together); sky: the background it is graded by; gate: what its gates
 # are made of (a tile, or one for each tile of the rim it passes through, None for any other);
+# npc: who gives the zone's quest (common/model NpcDef's key), standing by the middle of the region;
 # half: half its gates' width; biome: the wilderness round it; mob: what lives in the camps of its
 # wilds, by the name the game knows it by (common/model/roster/Mobs.scala), and how many to a camp:
 # three or fewer of the ones that lumber, four or five of the ones that run
 REGIONS = [
-    dict(key="tundra", make=gm.tundra, col=0, row=0, R=100, rim=8, sky="snow", gate=SNOW, half=4, biome="snow", mob=("Yeti", 3)),
-    dict(key="wildwood", make=gm.wildwood, col=1, row=0, R=100, rim=8, sky="sky", gate=PATH, half=4, biome="meadow", mob=("WildBoar", 4)),
-    dict(key="archipelago", make=gm.archipelago, col=2, row=0, R=100, rim=8, sky="sea", gate=PLANKS, half=3, biome="beach", mob=("ReefCrab", 3)),
-    dict(key="necropolis", make=gm.necropolis, col=0, row=1, R=100, rim=8, sky="night", gate=COBBLE, half=4, biome="grave", mob=("Shambler", 3)),
+    dict(key="tundra", make=gm.tundra, col=0, row=0, R=100, rim=8, sky="snow", gate=SNOW, half=4, biome="snow", mob=("Yeti", 3), npc="bjorn"),
+    dict(key="wildwood", make=gm.wildwood, col=1, row=0, R=100, rim=8, sky="sky", gate=PATH, half=4, biome="meadow", mob=("WildBoar", 4), npc="rowan"),
+    dict(key="archipelago", make=gm.archipelago, col=2, row=0, R=100, rim=8, sky="sea", gate=PLANKS, half=3, biome="beach", mob=("ReefCrab", 3), npc="marlo"),
+    dict(key="necropolis", make=gm.necropolis, col=0, row=1, R=100, rim=8, sky="night", gate=COBBLE, half=4, biome="grave", mob=("Shambler", 3), npc="mort"),
     dict(key="citadel", make=places.citadel, col=1, row=1, R=places.CITADEL_R, rim=8, sky="sky",
-         gate={WATER: PLANKS, None: COBBLE}, half=4, biome="farm", hub=True, mob=("GiantRat", 5)),
-    dict(key="colony", make=Colony, col=2, row=1, R=104, rim=10, sky="space", gate=CIRCUIT, half=3, biome="badlands", mob=("ScrapDrone", 4)),
-    dict(key="cinderlands", make=gm.cinderlands, col=0, row=2, R=100, rim=8, sky="volcano", gate=ASH, half=4, biome="ash", mob=("MagmaBrute", 3)),
-    dict(key="dunes", make=gm.dunes, col=1, row=2, R=100, rim=8, sky="desert", gate=STONE, half=4, biome="desert", mob=("Jackal", 5)),
+         gate={WATER: PLANKS, None: COBBLE}, half=4, biome="farm", hub=True, mob=("GiantRat", 5), npc="aldric"),
+    dict(key="colony", make=Colony, col=2, row=1, R=104, rim=10, sky="space", gate=CIRCUIT, half=3, biome="badlands", mob=("ScrapDrone", 4), npc="kessa"),
+    dict(key="cinderlands", make=gm.cinderlands, col=0, row=2, R=100, rim=8, sky="volcano", gate=ASH, half=4, biome="ash", mob=("MagmaBrute", 3), npc="varga"),
+    dict(key="dunes", make=gm.dunes, col=1, row=2, R=100, rim=8, sky="desert", gate=STONE, half=4, biome="desert", mob=("Jackal", 5), npc="zahir"),
     dict(key="acropolis", make=places.acropolis, col=2, row=2, R=places.ACROPOLIS_R, rim=8, sky="sky", gate=STONE,
-         half=4, biome="olive", mob=("MarbleColossus", 2)),
+         half=4, biome="olive", mob=("MarbleColossus", 2), npc="thalia"),
 ]
 BY_KEY = {spec["key"]: spec for spec in REGIONS}
 BY_CELL = {(spec["col"], spec["row"]): spec for spec in REGIONS}
@@ -983,6 +986,7 @@ class Block:
         self.claim = [[False] * w for _ in range(h)]   # the cells a place, a plot or a small thing has taken, and the room it keeps round it
         self.counts = dict(stamps=0, plots=0, bridges=0)
         self.camps = []        # where its mobs live: dict(x, y, radius, mob, count), in the block's own coordinates
+        self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
         # the lines this block ends on, each with the zone either side of it: (axis, line, low, high)
         self.borders = []
         col, row = spec["col"], spec["row"]
@@ -1965,6 +1969,34 @@ class Block:
             problems.append(f"only {len(self.camps)} camps found room in its wilds")
         return [f"{self.key}: {p}" for p in problems]
 
+    def place_npcs(self):
+        """Where the zone's quest giver stands (design/mmo.md, *Quests*): before whatever is at the
+        middle of its region (a fountain, a great tomb, a temple, a frozen pond), which is where
+        anyone would look for them. Straight in front of the middle as the game draws it (the same
+        number of cells along x and along y: nearer the eye, so nothing built there hides them), as
+        near it as there is room: open ground two cells all round, so they are walked round and
+        seen whole, and map_audit.NPC_CLEAR from every spawn point, so nobody comes back from a
+        death standing on them. Takes nothing and changes no cell, as a camp does. Returns its
+        faults."""
+        who = self.spec.get("npc")
+        if not who:
+            return []
+        g = self.grid
+        cx, cy = self.cx - self.x0, self.cy - self.y0
+        spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
+        for k in range(1, NPC_REACH):
+            x, y = cx + k, cy + k
+            if math.hypot(k, k) > NPC_REACH:
+                break
+            if map_audit.npc_stands(g, spawns, x, y):
+                self.npcs.append(dict(npc=who, x=x, y=y))
+                break
+        region = dict(self.region(), x=cx, y=cy)
+        problems = map_audit.npc_problems(g, spawns, [region], self.npcs)
+        if not self.npcs:
+            problems.append(f"no room for {who} within {NPC_REACH} cells of its region's middle")
+        return [f"{self.key}: {p}" for p in problems]
+
     def region(self, apron=False):
         x0, y0 = self.plan.origin(self.key, apron)
         return dict(name=self.made.name, background=self.made.background, x=self.cx - x0, y=self.cy - y0,
@@ -2007,6 +2039,7 @@ def build_block(args):
     filled = step("open", b.open_up)
     problems = step("check", b.check)
     problems += step("camps", b.place_camps)
+    problems += step("npcs", b.place_npcs)
     if os.environ.get("REALM_TIMES"):
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:
@@ -2018,7 +2051,7 @@ def build_block(args):
     return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True), world_region=dict(
         b.region(), x=b.cx, y=b.cy), name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
-        camps=b.camps)
+        camps=b.camps, npcs=b.npcs)
 
 
 def zone_json(block, world):
@@ -2052,6 +2085,8 @@ def zone_json(block, world):
         "gates": p.gates_of(key, apron=True),
         # where its mobs live (the block's own coordinates are the map's less its apron)
         "camps": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["camps"]],
+        # ...and where its people stand
+        "npcs": [dict(n, x=n["x"] + bx0 - zx0, y=n["y"] + by0 - zy0) for n in block["npcs"]],
     }
 
 
@@ -2139,6 +2174,7 @@ def main():
             # where its places are, to go and look at them
             print("  places: " + ", ".join(f"{what} ({x},{y})" for (x, y, r, what) in b["wilds"]))
             print("  camps: " + ", ".join(f"({c['x']},{c['y']})" for c in b["camps"]))
+            print("  npcs: " + ", ".join(f"{n['npc']} ({n['x']},{n['y']})" for n in b["npcs"]))
         for n in b["notes"]:
             print(f"  note: {n}")
         problems += b["problems"]

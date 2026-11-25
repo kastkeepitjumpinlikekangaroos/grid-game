@@ -24,7 +24,8 @@ import com.gridgame.common.model._
  *     (PlayerPainter.drawGroundMarks)
  *  3. The depth pass: blocks and props, and the entities standing among them, a diagonal of the
  *     map at a time, far to near, each where it is drawn (EntityCollector) — players
- *     (PlayerPainter, StatusEffectPainter), items (ItemPainter), projectiles (ProjectilePainter)
+ *     (PlayerPainter, StatusEffectPainter), items (ItemPainter), projectiles (ProjectilePainter), the
+ *     MMO's people (NpcPainter)
  *  4. Over the terrain: flying projectiles, raised barriers (BarrierPainter), the opening's wall
  *     (OpeningPainter), the glowing effects deferred from the depth pass (GlowEffectPainter), items
  *     taken a moment ago going (ItemPainter.drawTaken),
@@ -58,6 +59,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val deaths = new DeathAndTeleportPainter(ctx, particles)
   private val overlay = new WorldOverlayPainter(ctx, particles)
   private val players = new PlayerPainter(ctx, barriers, effects, glows, overlay)
+  private val npcs = new NpcPainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
   private val chat = new ChatPainter(ctx)
   private val matchInfo = new MatchInfoPainter(ctx)
@@ -72,6 +74,18 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * Tab holds up: both drawn over the HUD, the menu over the scoreboard. The menu's leave waits on the
     * frames' clock (the system's in a match, the golden frames' stopped one). */
   val menu = new MatchMenu(() => clock.nowMs())
+  /** The quests' cards in the MMO's world, the talk with one of its people and the quest log (the
+    * match's window hands it to the input handlers too): drawn over the HUD, under the scoreboard and
+    * the menu. What it asks, it asks the server through the client. */
+  val quests: QuestPanel = {
+    val panel = new QuestPanel(client.questLog, () => clock.nowMs())
+    panel.onAccept = q => client.acceptQuest(q)
+    panel.onTurnIn = q => client.turnInQuest(q)
+    panel.onAbandon = q => client.abandonQuest(q)
+    panel
+  }
+  private val questHud = new QuestPainter(ctx, quests)
+  private val questCards = new QuestPanelPainter(ctx, quests)
   private val scoreboard = new ScoreboardPainter(ctx)
   private val menuPainter = new MatchMenuPainter(ctx, menu)
   /** Whether the scoreboard is up this frame: Tab or a controller's Back held (MatchWindow). Not under
@@ -206,6 +220,14 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       GLSpriteGenerator.preload(client.selectedCharacterId)
       val it = client.getPlayers.values().iterator()
       while (it.hasNext) GLSpriteGenerator.preload(it.next().getCharacterId)
+      // and the looks of the zone's people (the MMO's), whose sheets are characters'
+      val w = client.getWorld
+      var n = 0
+      while (n < w.npcCount) {
+        val who = w.npcAt(n).who
+        if (who != null) GLSpriteGenerator.preload(who.look.id)
+        n += 1
+      }
     }
     animationTick += 1
     frameTimeMs = clock.nowMs()
@@ -341,6 +363,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
 
     // === Collect entities by the diagonal they are drawn on ===
     overlay.beginFrame()
+    npcs.beginFrame()
     glows.beginFrame()
     barriers.beginFrame()
     val localVX = camera.visualX
@@ -387,6 +410,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === The items' shadows and the light they shed, then the players' shadows and our ring: on the
     // ground, so a wall in front covers them ===
     items.drawGroundMarks()
+    npcs.drawGroundMarks()
     players.drawGroundMarks()
 
     gpuMark("ground marks")
@@ -552,6 +576,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     shapeBatch.pixelsPerUnit = fbWidth / overlayW.toFloat
     overlayAlpha = 1f - postProcessor.overlayA // fade in with the match, as the world does
     overlay.draw()
+    npcs.drawOverlay()
     endAll()
     gpuMark("world overlay")
 
@@ -559,6 +584,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     projection = Matrix4.orthographic(0f, windowWidth.toFloat, windowHeight.toFloat, 0f)
     shapeBatch.pixelsPerUnit = fbWidth.toFloat / Math.max(1, windowWidth)
     hud.draw(windowWidth, windowHeight)
+    // The MMO's quests: the tracker, the prompt and the notice, and whichever card is up
+    if (client.isMmoMode) {
+      questHud.draw(windowWidth, windowHeight)
+      questCards.draw(windowWidth, windowHeight)
+    } else if (quests.isOpen) quests.close()
 
     // === Respawn countdown ===
     if (client.getIsDead && client.isRespawning && !localDeathAnimActive) {
@@ -724,6 +754,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         case EntityCollector.TYPE_FADING_PROJECTILE => projectiles.drawFading(entry.ref.asInstanceOf[FadingProjectile])
         case EntityCollector.TYPE_PLAYER => players.drawPlayer(entry.ref.asInstanceOf[Player], entry.vx, entry.vy)
         case EntityCollector.TYPE_LOCAL_PLAYER => players.drawLocal(localVX, localVY)
+        case EntityCollector.TYPE_NPC => npcs.draw(entry.ref.asInstanceOf[Npc])
         case EntityCollector.TYPE_LOCAL_DEATH => // handled by drawDeaths
         case _ =>
       }

@@ -1039,5 +1039,12 @@
       "mob": "ReefCrab",
       "count": 3
     }
+  ],
+  "npcs": [
+    {
+      "npc": "marlo",
+      "x": 284,
+      "y": 274
+    }
   ]
 }

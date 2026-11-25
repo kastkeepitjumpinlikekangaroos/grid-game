@@ -27,11 +27,12 @@ object PacketType {
   case object PROBLEM_REPORT extends PacketType(0x16.toByte, true)
   case object MATCH_ASSIGN extends PacketType(0x17.toByte, true)
   case object PLAYER_STEP extends PacketType(0x18.toByte, false)
+  case object QUEST extends PacketType(0x19.toByte, true)
 
-  // O(1) lookup array indexed by packet type ID (IDs range 0x01-0x18)
+  // O(1) lookup array indexed by packet type ID (IDs range 0x01-0x19)
   private val lookupTable: Array[PacketType] = {
-    val table = new Array[PacketType](0x19) // 25 entries, index 0 unused
-    val all = Array(PLAYER_JOIN, PLAYER_UPDATE, PLAYER_LEAVE, WORLD_INFO, HEARTBEAT, PROJECTILE_UPDATE, ITEM_UPDATE, TILE_UPDATE, LOBBY_ACTION, GAME_EVENT, AUTH_REQUEST, AUTH_RESPONSE, MATCH_HISTORY, RANKED_QUEUE, LEADERBOARD, SESSION_TOKEN, CHAT_MESSAGE, TRAP_UPDATE, REFRESH_TOKEN, SESSION_END, COOLDOWN_RESET, PROBLEM_REPORT, MATCH_ASSIGN, PLAYER_STEP)
+    val table = new Array[PacketType](0x1A) // 26 entries, index 0 unused
+    val all = Array(PLAYER_JOIN, PLAYER_UPDATE, PLAYER_LEAVE, WORLD_INFO, HEARTBEAT, PROJECTILE_UPDATE, ITEM_UPDATE, TILE_UPDATE, LOBBY_ACTION, GAME_EVENT, AUTH_REQUEST, AUTH_RESPONSE, MATCH_HISTORY, RANKED_QUEUE, LEADERBOARD, SESSION_TOKEN, CHAT_MESSAGE, TRAP_UPDATE, REFRESH_TOKEN, SESSION_END, COOLDOWN_RESET, PROBLEM_REPORT, MATCH_ASSIGN, PLAYER_STEP, QUEST)
     all.foreach(pt => table(pt.id & 0xFF) = pt)
     table
   }

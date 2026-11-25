@@ -23,7 +23,8 @@ import com.gridgame.client.render.MatchMenu
  * it, A presses what is picked and B puts it away, and nothing else is done. Back, held, holds the
  * scoreboard up ([[backHeld]]).
  */
-class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu()) {
+class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
+                        quests: com.gridgame.client.render.QuestPanel = null) {
   private val DEADZONE = 0.25f
   private val AIM_DISTANCE = 10.0
 
@@ -260,7 +261,8 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu()) {
         client.cancelAims()
       }
     }
-    if (menu.isOpen) processMenu()
+    if (menu.isOpen) { if (quests != null) quests.close(); processMenu() }
+    else if (quests != null && quests.isOpen) processQuests()
     else {
       _backHeld = state.buttons(GLFW_GAMEPAD_BUTTON_BACK) == GLFW_PRESS.toByte
       if (!client.getIsDead) {
@@ -269,6 +271,7 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu()) {
         processShooting()
         processAbilities()
         processItems()
+        processQuestKeys()
         // The stick turns a raised barrier: send where it faces now, not on the keyboard's next frame
         client.streamBarrier()
       }
@@ -294,6 +297,36 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu()) {
     if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)) menu.navigate(1, 0)
     if (justPressed(GLFW_GAMEPAD_BUTTON_A)) menu.activateFocused()
     if (justPressed(GLFW_GAMEPAD_BUTTON_B)) menu.close()
+  }
+
+  /** A quest card is up (the MMO's: render/QuestPanel): the pad moves about it, A presses what it is
+    * on (its main button, until the pad has moved), B puts it away. The left stick still walks, and
+    * walking off puts the talk away by itself; nothing fires or casts. */
+  private def processQuests(): Unit = {
+    if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_UP)) quests.navigate(0, -1)
+    if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_DOWN)) quests.navigate(0, 1)
+    if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_LEFT)) quests.navigate(-1, 0)
+    if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)) quests.navigate(1, 0)
+    if (justPressed(GLFW_GAMEPAD_BUTTON_A)) quests.activateFocused()
+    if (justPressed(GLFW_GAMEPAD_BUTTON_B) || justPressed(GLFW_GAMEPAD_BUTTON_RIGHT_THUMB)) quests.close()
+    if (!client.getIsDead) {
+      processMovement()
+      processAiming()
+      client.streamBarrier()
+    }
+  }
+
+  /** In the MMO's world: the left stick pressed talks to whoever we stand by, the right stick
+    * pressed brings up the quest log (design/mmo.md, *Quests*). */
+  private def processQuestKeys(): Unit = {
+    if (quests == null || !client.isMmoMode || client.inNeitherZone) return
+    if (justPressed(GLFW_GAMEPAD_BUTTON_LEFT_THUMB)) {
+      val npc = client.npcInReach
+      if (npc != null && quests.openTalk(npc)) client.cancelAims()
+    } else if (justPressed(GLFW_GAMEPAD_BUTTON_RIGHT_THUMB)) {
+      quests.openLog()
+      client.cancelAims()
+    }
   }
 
   private def processMovement(): Unit = {

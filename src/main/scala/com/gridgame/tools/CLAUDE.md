@@ -7,10 +7,12 @@ problem reports players send (`report`, below).
   pill in `docs/index.html` from the roster: `bazel run //src/main/scala/com/gridgame/tools:gendocs`.
   `DocsRosterTest` fails until it has been run after a change to a role or a health.
 - `gencontent` (`GenContentCatalog`) — regenerates the English game-content entries of
-  `i18n/messages_en.json` (every character's and ability's name and description):
+  `i18n/messages_en.json` (every character's and ability's name and description, the mobs' names,
+  the items', and the MMO's quest givers and what each says of their quest):
   `bazel run //src/main/scala/com/gridgame/tools:gencontent 2>/dev/null`. The catalog wins over the
   code (`I18n.tOr`), so renaming an ability in the roster alone leaves the old name on every screen;
-  `ContentCatalogTest` catches it.
+  `ContentCatalogTest` catches it, and holds every other language to having all of a quest's words
+  or none.
 
 ## `report`: reading a player's problem report
 

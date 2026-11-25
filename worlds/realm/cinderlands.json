@@ -1053,5 +1053,12 @@
       "mob": "MagmaBrute",
       "count": 3
     }
+  ],
+  "npcs": [
+    {
+      "npc": "varga",
+      "x": 283,
+      "y": 293
+    }
   ]
 }

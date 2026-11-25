@@ -999,5 +999,12 @@
       "mob": "WildBoar",
       "count": 4
     }
+  ],
+  "npcs": [
+    {
+      "npc": "rowan",
+      "x": 286,
+      "y": 276
+    }
   ]
 }

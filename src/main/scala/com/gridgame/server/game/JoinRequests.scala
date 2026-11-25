@@ -109,6 +109,7 @@ trait JoinRequests { this: ClientHandler =>
       validator.removePlayer(playerId)
       lastCorrectionAt.remove(playerId)
       refusedSince.remove(playerId)
+      instance.forgetQuestsOf(playerId)
       println(s"Player left: ${playerId.toString.substring(0, 8)} ('${player.getName}')")
     }
 

@@ -525,6 +525,17 @@ Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there 
   on a grid of twenty was eleven to fourteen a zone; 55 apart, a grid of twenty finds room for
   sixteen to twenty-six and a grid of ten for twenty to thirty-one. `--preview` rings each camp in
   red; `--only` prints where they are.
+- **Where a zone's quest giver stands** (`Block.place_npcs`, `npcs` in a zone's file; design/mmo.md,
+  *Quests*): who is `REGIONS`' `npc` (the name the game knows them by: `common/model` `NpcDef`), and
+  where is found, as a camp is, on the block as everything else left it, taking nothing and changing
+  no cell: **straight in front of the middle of the region as the game draws it** (the same number
+  of cells along x as along y from the middle, which is nearer the eye, so the fountain, tomb or
+  temple that stands there is behind them and hides nothing of them), the first such cell with open
+  ground two cells all round it (`map_audit.NPC_ROOM`: walked round, and seen whole) that is three
+  cells or more from every spawn point (`NPC_CLEAR`), no further than thirty from the middle
+  (`NPC_REACH`; none found is a fault). Five to thirteen cells out, by what the middle is: beside the
+  fir on the Tundra's ice, on the deck by the Archipelago's pool, past the Cinderlands' crater's
+  ring. `--only` prints where; `map_audit.py` checks a zone's (`npc_problems`).
 - **Checked before writing**, every zone, on its own ground (a block is audited before it has an
   apron, and `map_audit.py` reads only what is in a file's `bounds`): every spawn point on open
   ground with open ground a cell all round it (the Colony's pods have no more) and in its region, the
@@ -533,7 +544,7 @@ Homebrew's python3 (Pillow); `--out <dir>` writes the world and its zones there 
   reaching its edge only on a pad, no shot flying out across an edge it shares with a neighbour but
   through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
   the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
-  of a spawn point or a gate's arrival; under sixteen in a zone is a fault). The world is the blocks side by side,
+  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest giver (`npc_problems`: on the zone's ground with open ground two cells all round, within thirty cells of its region's middle, three from every spawn point). The world is the blocks side by side,
   so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
   go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
   and its rim.

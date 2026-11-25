@@ -145,6 +145,16 @@ object ZoneSpec {
     clocks.addProperty("life", k.lifeAgoMs)
     clocks.addProperty("reset", k.lastResetAgoMs)
     m.add("clocks", clocks)
+    // Their quests, each as [its id, its state, its kills]: none said for a player with none
+    if (c.quests.nonEmpty) {
+      val quests = new com.google.gson.JsonArray()
+      c.quests.foreach { e =>
+        val q = new com.google.gson.JsonArray()
+        q.add(e.quest); q.add(e.state); q.add(e.progress)
+        quests.add(q)
+      }
+      m.add("quests", quests)
+    }
     m
   }
 
@@ -166,6 +176,15 @@ object ZoneSpec {
             longs(k.getAsJsonArray("cooldownFrom")), k.get("life").getAsLong, k.get("reset").getAsLong)
         }
       val items = if (m.has("items")) { val a = m.getAsJsonArray("items"); (0 until a.size()).map(a.get(_).getAsByte) } else Nil
+      val quests =
+        if (!m.has("quests")) Nil
+        else {
+          val a = m.getAsJsonArray("quests")
+          (0 until a.size()).map { i =>
+            val q = a.get(i).getAsJsonArray
+            com.gridgame.common.model.QuestLog.Entry(q.get(0).getAsByte, q.get(1).getAsByte, q.get(2).getAsInt)
+          }
+        }
       Carried(
         character = m.get("character").getAsByte,
         health = m.get("health").getAsInt,
@@ -182,7 +201,8 @@ object ZoneSpec {
         poisonNextMs = long("poisonNext"),
         phasedMs = long("phased", Long.MinValue), barrierRaisedAgoMs = long("barrierAgo", -1L),
         foughtAgoMs = long("foughtAgo", -1L),
-        clocks = clocks)
+        clocks = clocks,
+        quests = quests)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not what a player carries: $e", e) }
 
   /** One more kill in what `m` (carriedJson's) says they carry: a shot they left behind killed someone

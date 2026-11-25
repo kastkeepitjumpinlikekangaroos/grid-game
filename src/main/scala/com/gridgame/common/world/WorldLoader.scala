@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Camp, Gate, Playable, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, Gate, Npc, Playable, Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -93,7 +93,18 @@ object WorldLoader {
     }
 
     new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
-      parsePlay(root), parseCamps(root))
+      parsePlay(root), parseCamps(root), parseNpcs(root))
+  }
+
+  /** Where the map's people stand, if it has any (`npcs`: a zone of the MMO's world, its quest
+    * giver): each who, by the name the code knows them by, and the cell (design/mmo.md, *Quests*). */
+  private def parseNpcs(root: JsonObject): Seq[Npc] = {
+    if (!root.has("npcs")) return Nil
+    val arr = root.getAsJsonArray("npcs")
+    (0 until arr.size()).map { i =>
+      val n = arr.get(i).getAsJsonObject
+      Npc(n.get("npc").getAsString, n.get("x").getAsInt, n.get("y").getAsInt)
+    }
   }
 
   /** Where the map's mobs live, if it has any (`camps`: a zone of the MMO's world): each a disc of

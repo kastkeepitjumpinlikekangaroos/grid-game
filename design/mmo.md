@@ -10,8 +10,9 @@ it is **nine zones joined by gates**, each played on a zone server of its own (*
 *Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
 and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
 (*Copies of a zone*), so the world holds as many as its zone servers have room for. Since 2026-11-24
-its wilds have **mobs** in them, a kind of creature for each zone, living in camps (*Mobs*). A match is
-told as it always was: none of this is a match's.
+its wilds have **mobs** in them, a kind of creature for each zone, living in camps (*Mobs*), and since
+2026-11-25 each zone has **someone with a quest**: to kill so many of its mobs and come back
+(*Quests*). A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -163,7 +164,7 @@ The world is cut on the lines between its blocks into nine **zones**, each a map
 `MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
 world's edge, 480 to 510 cells a side, in its own coordinates, cell for cell the world's
 (`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky,
-its mobs' **camps** (`WorldData.camps`: *Mobs*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
+its mobs' **camps** (`WorldData.camps`: *Mobs*), where its quest giver stands (`WorldData.npcs`: *Quests*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
 its side (`north`, `east`, `south`, `west`), its pad (the zone's half of the gatehouse's way through,
 against the edge of its own ground, which ends in the middle of the border), the zone and gate it
 leads to (the one across the line, whose pad meets it), where someone
@@ -352,13 +353,14 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   timed effect with how long it has left (a freeze, a stun, a knock-up, a root, a slow, a speed boost,
   the shield, the gem's speed, a burn or a poison, which bites on and whose kill is nobody's), the
   inventory, each attack's clock and R's (the validator's own: `PacketValidator.carryOut`, `carryIn`),
-  when a phase and a barrier were last cast, when they last fought, and their kills and deaths
-  (`KillTracker.set`: the tally others are shown, from their join, is right). A time goes as how long
+  when a phase and a barrier were last cast, when they last fought, their kills and deaths
+  (`KillTracker.set`: the tally others are shown, from their join, is right), and their quests, each
+  taken or handed in with its kills (*Quests*). A time goes as how long
   before or after the crossing, so it means the same on a server whose clock says another. The zone
   across puts it all back before anyone there sees them (`GameInstance.arrive`, given where an arrival
   through the gate stands, five cells in from the border's face, clear of the pads), and sends them the
   zone: WORLD_INFO (its map), their own join (where they stand, their health), their inventory, their
-  state, then, as its next tick ends, their sight cell and what is in sight of it.
+  state, their quest log, then, as its next tick ends, their sight cell and what is in sight of it.
 - **What is left behind**: shots in flight, which can still hit and still kill. **That kill is the
   crosser's**: the zone it happens in says so ("credit"), the central server passes it to the zone they
   are in now (or adds it to what they carry, if they are on their way), and there it is counted and they
@@ -367,8 +369,8 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   seconds: *Told only what is near*); the victim's zone tells of the death as of any.
 - **On the client** (`GameClient.zoneChanging`: client/game/CLAUDE.md, *What is forgotten when*): the
   players, projectiles, items, traps, fences and sight of the zone left are forgotten; our character,
-  health, inventory, effects, cooldowns, R's minute, our tally, the kill feed, our run of kills and the
-  chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
+  health, inventory, effects, cooldowns, R's minute, our tally, the kill feed, our run of kills, our
+  quests and the chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
   fades through the zone's name** (render/CLAUDE.md, *Through a gate*), and **input is held** until the
   next zone's join echo places us (`inNeitherZone`): nothing walks, fires or casts, and nothing about
   the zone is sent anywhere. **The zone across is loaded ahead**, on a thread of its own, once we are
@@ -573,7 +575,8 @@ nothing for killing one, yet).
 - **Killed, it is back at its home 45 seconds later** (`Mob.RespawnMs`), counted from its death
   whether its camp is awake or asleep; a camp found asleep when the time comes has it back as it next
   wakes. **Nothing is scored for killing one** (the owner's, for now): no kill on anyone's tally, no
-  death anyone counts, nothing in the kill feed, no title, no part in a run of kills. Its death is told
+  death anyone counts, nothing in the kill feed, no title, no part in a run of kills; what it is worth
+  is a kill toward its killer's quest, if they have one for it (*Quests*). Its death is told
   to whoever saw it as a player's is (a KILL naming what it was, carrying its killer's tally as it
   stood), so every client shows it die where it fell and makes nothing else of it
   (`MatchProgress`). **A mob's kill of a player is a death like any other**: on the victim's tally,
@@ -609,6 +612,116 @@ nothing for killing one, yet).
   stride, its state when it changes), to whoever is in sight of it. The yardstick's rows (*How many
   it holds*) were measured before there were mobs and have not been run again: its players gather in
   a zone's region, out of every camp's sight.
+
+## Quests
+
+Someone in each zone asks whoever comes by to kill so many of the zone's mobs, and to come back when
+it is done (built 2026-11-25, the owner's ask: "NPCs who can give you quests", which "for now ...
+should simply involve killing mobs"; a quest log, accepting quests, managing them, and completing
+one "by going back to the NPC which initially gave the quest to us"; one NPC a zone, with a quest
+to kill X of that zone's mobs, "X ... reasonably large so this takes the player a while"; kept
+simple, to be built on).
+
+- **Nine people, one a zone, each with one quest** (`common/model`: `NpcDef.all`, `QuestDef.all`;
+  `QuestTest` holds them to it):
+
+  | Zone | Who | Their quest | To kill |
+  |---|---|---|---|
+  | The Citadel | Captain Aldric, Captain of the Watch | Rats in the Wheat | 60 Giant Rats |
+  | The Wildwood | Rowan, Forester of the Wildwood | Tusks in the Downs | 50 Wild Boars |
+  | The Tundra | Bjorn, Hunter of the North | The White Hunters | 25 Yetis |
+  | The Archipelago | Captain Marlo, Harbourmaster | Claws on the Strand | 25 Reef Crabs |
+  | The Necropolis | Old Mort, Gravekeeper | The Restless Dead | 25 Shamblers |
+  | The Colony | Kessa, Colony Foreman | Scrap Run | 50 Scrap Drones |
+  | The Cinderlands | Varga, Forgemaster | Cooling the Slag | 25 Magma Brutes |
+  | The Dunes | Zahir, Caravan Master | Jackals on the Road | 60 Jackals |
+  | The Acropolis | Thalia, Oracle of the Acropolis | Statues That Walk | 20 Marble Colossi |
+
+  **How many is by the kind of mob** (my numbers, to be played and moved: each is one field of its
+  `QuestDef`): 40 to 60 of the ones that run, which die to a blow or two and come four and five to
+  a camp, 20 to 30 of the ones that lumber, each a fight of its own in twos and threes. Either way
+  about a dozen camps' worth, a walk out past the trail and round the wilds, and never more than the
+  zone has of its mob at once (`WorldMapsTest`), so a quest waits on nothing coming back.
+- **An NPC is someone the map stands in the zone, not a player of its match** (`common/model/Npc`:
+  who, by the name the code knows them by, and the cell; `npcs` in a zone's file, `WorldData.npcs`).
+  Nothing strikes them, nothing is told of them, and they stop no step and no shot: the zone's server
+  spends nothing on one, and knows where they stand only to judge who is near enough to talk to
+  them. Both ends read the same map. **They wear a roster character's look** for now (`NpcDef.look`:
+  the Crusader, the Ranger, the Barbarian, the Pirate, the Gravedigger, the Pilot, the Blacksmith,
+  the Sandstorm, the Cleric: my call, where a mob has a sheet of its own), and are told from a
+  player by everything else about them (*On the client*, below).
+- **They stand before whatever is at the middle of their zone's region** (`scripts/generate_realm.py`,
+  `Block.place_npcs`; scripts/CLAUDE.md, *The MMO's world*): the Citadel's fountain, the Wildwood's
+  pond, the fir on the Tundra's frozen pond, the pool on the Archipelago's middle island, the
+  Necropolis's great tomb, the Colony's core, the Cinderlands' crater, the Dunes' tomb, the
+  Acropolis's temple. Straight in front of the middle as the game draws it (as many cells along x as
+  along y, so nothing built there hides them), as near as there is open ground two cells all round
+  them, three cells or more from every spawn point. So everyone who arrives in the Citadel, or comes
+  back from a death anywhere, is in the region they stand in, and a region's middle is where its
+  roads meet. `WorldMapsTest` (`ZoneNpcs`, map_audit.py's `npc_problems`) holds every zone to it, and
+  to its quest being for the mob in its own camps.
+- **A quest is taken from its giver and handed in to them, standing by them** (`Quest.TalkCells`,
+  four cells; the server allows two and a half more, `TalkSlackCells`, for where it has a player a
+  step or two behind their client), alive, in the zone they stand in. **Given up from anywhere**, its
+  kills lost; it is then there to take again. Taken once: handed in, it is done, and its giver has
+  only thanks. There is no limit on how many are held (there are nine).
+- **A kill counts for whoever struck the last blow** (`Lives.mobKilled` -> `Quests.questKill`): one
+  more toward each quest of theirs that counts that mob, while it is active and short of its count.
+  Not for anyone else who fought it, nor for a shot of someone who has since left the zone (through
+  a gate, or the world): the simplest rule there is, and the first to change once players fight
+  mobs together (*Not built yet*).
+- **With every kill made it is ready**, and nothing more counts: back to its giver, who takes it.
+  **Nothing is given for it yet** (the owner's ask was the quest; what it pays is to come): it is
+  marked done in the log, and that is all.
+- **The zone's server keeps each player's log** (`server/game/Quests`, a `common/model/QuestLog`,
+  which keeps the rules: taken once, counting only while active and no further than asked, handed in
+  only with every kill, given up only while active) from their arrival until they go, and **judges
+  every request** (`QuestRequests`): the quest there is, the player alive and by its giver, their log
+  allowing it. A request refused is answered with why (`QuestRefusal`) and written in the zone's
+  journal; a match that is no world takes none and says nothing.
+- **Told to its player alone, by TCP** (`QUEST`, 0x19: common/protocol/CLAUDE.md): a client asks
+  (ACCEPT, TURN_IN, ABANDON) and the server says each change (STATE: where they are with the quest,
+  its kills, and what changed: taken, a kill counted, handed in, given up), nothing being taken on
+  the client ahead of the server's word. An arrival is sent the whole of it (LOG: forget yours; then
+  a STATE each, changed by nothing), so a client's log is its zone's. A kill is a frame to one
+  player: nobody else hears anything of anyone's quests.
+- **Carried through a gate, and with a zone that is moved** (`Carried.quests`, each quest taken or
+  handed in with its kills, as JSON on the control link: *Crossing*). So a quest taken in the Citadel
+  is still held in the Wildwood, where a boar counts nothing toward it, and is handed in back in the
+  Citadel. **Not kept past the visit**: going in at the hub starts with no quests, as it starts with
+  no items and no tally (*Not built yet*), and what a zone server that is lost held goes with it.
+- **On the client** (`client/game/Quests`: our copy of the log; `render/world/NpcPainter`,
+  `render/hud/QuestPainter` and `QuestPanelPainter`, `render/QuestPanel`; client/render/CLAUDE.md,
+  *The MMO's quests*):
+  - **The NPC**, drawn in the depth pass as the character whose look they wear, standing, facing us,
+    in a gold rim where another player's is red, a gold ring on the ground under them; their plate
+    is their own name in gold over what they are, with no health; and over it **the mark of their
+    quest**: a gold `!` while they have one for us, a grey `?` while we are about it, a gold `?` once
+    it is theirs to take back, nothing once it is done.
+  - **F talks to whoever we stand by** (a prompt over the tray says so, and their name): a card
+    against the window's right side, clear of the two of us, with their portrait, the quest's name,
+    what they say of it (an offer, a word while it is under way, their thanks), what is to be killed
+    and how many of how many, and one thing to do, on F again or a click: **Accept**, or **Complete
+    quest**. Walking off closes it.
+  - **The tracker**, down the left under our score: each quest we are about, what is to be killed
+    and the count, a bar that lights as a kill counts, and "Return to" its giver in gold once it is
+    ready.
+  - **L is the quest log**: every quest held or handed in, with its giver and their zone, and for
+    one under way **Abandon**, which takes a second press within three seconds, as leaving does.
+  - **A notice** under the region's name as a quest is taken, made ready, handed in or given up, or
+    a request refused that the player can mend (too far from its giver, not done yet).
+  - **A card doesn't take the game away**, unlike the menu Esc brings up: the world goes on, the
+    aim follows the pointer, and any key of the game closes the card and does what it does, so
+    nobody is held in one while a fight comes to them. Only a click is the card's while it is up (on
+    it, it works it; off it, it closes it; neither is a shot). Esc closes a card before it brings up
+    the menu. On a controller the left stick pressed talks and the right stick pressed is the log,
+    the pad and A work a card and B closes it.
+  - Every word of it is in each language's catalog (`npc.<id>.name`, `.role`; `quest.<id>.title`,
+    `.offer`, `.underway`, `.ready`, `.thanks`), the English generated from the model
+    (`tools:gencontent`).
+- **What it costs a zone's server is a map lookup a request and a log a player with a quest**: no
+  clock, nothing per tick, nothing told to anyone but its player. A mob's death looks its killer's
+  log up once.
 
 ## Told only what is near
 
@@ -1222,6 +1335,11 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   head, its blow as the attack it was made from in the mob's own colours (a block of ice from a Yeti,
   a fist of fire from a Magma Brute, a boulder from a Colossus, claws and bites from the rest, a cyan
   bolt from a drone). The golden frames' `mobs_<zone>` scenes are each zone's at a camp.
+- **A quest giver is drawn as the character whose look they wear, and told from one at a glance**
+  (*Quests*): the gold rim and ring, the plate with their own name and what they are, the `!` or `?`
+  over it. The golden frames' `quest_giver_<zone>` scenes are each zone's on their own ground, and
+  `quest_talk_offer`, `_underway`, `_ready`, `_thanks`, `quest_tracker`, `quest_log` and
+  `quest_log_empty` the HUD's part.
 
 ## Not built yet
 
@@ -1269,7 +1387,16 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in
   it.
 - **A map of the world** to find one's way by.
-- **More of the mobs** (*Mobs*): anything for killing one (the owner's next); abilities, which a mob
+- **More of the quests** (*Quests*, the first of them): **a reward** for one handed in (nothing is
+  given yet); **kept past a visit** (a log is the zone's while its player is in the world, and gone
+  when they leave: it wants the central server to keep it by account, sent to a zone with an arrival
+  and back as it changes, and a say on whether it is the account's or the character's); **a kill
+  shared** by everyone who fought the mob, where now it is the last blow's; more than one quest a
+  giver, quests that follow one another, and other kinds than killing (the model has one kind:
+  `QuestDef` is a mob and a count); **sheets of their own** for the nine givers, who wear roster
+  characters' looks; a sound for a quest taken and one handed in; the way to its giver shown (a map
+  of the world would do it); and the nine counts played and moved.
+- **More of the mobs** (*Mobs*): anything for killing one beyond its quest (the owner's next); abilities, which a mob
   has none of; more than one kind a zone, or a kind for each land of a zone's wilds; sounds and blows
   drawn for them alone (each uses the nearest the roster has); a name plate that tells a mob from a
   player at a glance (it is the mob's name over a health bar, as a player's is their character's);
@@ -1279,6 +1406,44 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Nothing is kept** between visits: health, items and kills start afresh each time.
 
 ## Tests
+
+Quests: `QuestTest` (common: someone in every zone with one quest, each for a mob and every mob one
+quest's, the counts by the kind of mob; a log's rules, a quest taken once, counting its own mob while
+active and no further than it asks, handed in only with every kill, given up only while active, and a
+log said by someone else kept inside them; who is near enough to talk to), `QuestsTest` (server, on a
+clock of the test's own: taken by whoever stands by its giver and nobody a cell further than the
+server's slack; a giver of another zone, a quest there isn't and the dead refused; a kill counted for
+whoever struck the last blow and nobody else, told as a kill, and nothing for someone without the
+quest or for another mob; no further than it asks; handed in only with every kill, by its giver, once;
+given up from anywhere, its kills lost; an arrival told to forget their log, a log carried out through
+a gate, as JSON and back, put back and sent whole by the zone across, and going on from where it was;
+a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest` (every zone's giver:
+one, the code's for that zone, before the middle of its region, `ZoneNpcs`' rules, their quest for the
+zone's own mob and for no more of it than the zone has, every camp out of reach of whoever stands
+talking; each rule broken by hand on a copy of the Citadel's zone; nobody on a lobby's map),
+`WorldLoaderTest` and `MapEditorTest` (a zone's people read, and kept by the editor),
+`PacketRoundTripTest` (a QUEST's every action and field, an action there isn't refused),
+`ContentCatalogTest` (every giver's and quest's words in the English catalog as the model has them,
+and all of them in every other language), `GameClientQuestsTest` (the client, through the real
+keyboard and mouse handlers: its log the server's word and nothing else, each change said and a sync
+said quietly, word about someone else nothing, the refusals a player can mend said; whoever we stand
+by, and nobody outside the world; asking sent to the zone's server and changing nothing here; kept
+through a gate, forgotten by a new match; F talking and then taking, handing in from the same key, Esc
+closing a card before it brings up the menu, L, a quest given up on a second press, any other key
+closing a card and still doing what it does, a click on a card working it and one off it closing it,
+neither a shot), `QuestPanelTest` (the cards with no window: the talk's four stages and what its
+button asks at each, laid out inside its card and clear of the middle of any window, a press and
+release on one button, the log's rows in order and as many as a short window has room for, giving up
+only on a second press within three seconds, the keyboard about both, a card put away once we are no
+longer by whoever it is with), `TextLinesTest` (a giver's sentences broken at spaces, between the
+characters of a script without them, never before a closing mark), `ZoneDirectorTest` and
+`ZoneServerTest` (a quest log among what is carried: across the control link, through a gate to
+another server and with a zone that is moved, the client's log the next zone's), and `RealNetworkTest`
+(e2e, a real client over real sockets: the Citadel's giver where both ends' maps say; his quest
+refused from across the plaza and taken beside him; a rat shot dead counted on the server and on her
+screen; the last of them making it ready; not handed in from the fields, handed in beside him, done
+on both ends). Each rule was broken by hand to see its test fail (twenty-eight of them: none
+missed). How it looks is the golden frames' `quest_*` scenes (*How it looks*).
 
 Mobs: `MobsTest` (server, on a clock of the test's own: a camp filled as its world begins, the same
 cells every time, and none in a lobby's match; asleep while nobody is near and nothing said of it,

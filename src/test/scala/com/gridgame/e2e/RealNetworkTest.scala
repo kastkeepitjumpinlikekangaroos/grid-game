@@ -329,7 +329,9 @@ class RealNetworkTest {
     waitUntil("the rats to bite", 15000)(alice.getLocalHealth < alice.getSelectedCharacterMaxHealth)
     waitUntil("alice to die of it", 30000)(alice.getIsDead || alice.deathCount == 1)
     waitUntil("the death on her tally")(alice.deathCount == 1 && gi.killTracker.getDeaths(aliceId) == 1)
-    assertEquals("under the rat's name", rat.displayName, alice.lastKillerCharacterName)
+    // (Her client counts the death, then names its killer and writes the feed's line: a moment apart)
+    waitUntil(s"the death under the rat's name (${alice.lastKillerCharacterName})")(alice.lastKillerCharacterName == rat.displayName)
+    waitUntil("the feed's line")(alice.killFeed.size > 0 && alice.killFeed.get(alice.killFeed.size - 1).victimName == "You")
     val line = alice.killFeed.get(alice.killFeed.size - 1)
     assertEquals((rat.displayName, "You"), (line.killerName, line.victimName))
     // Back in the Citadel, where the world puts its dead, out of every camp's reach
@@ -337,4 +339,119 @@ class RealNetworkTest {
     alice.leaveMatch()
     waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
   }
+  /**
+   * A quest, start to finish, by a real client over real sockets (design/mmo.md, *Quests*): the
+   * Citadel's giver standing where both ends' maps say; his quest refused from across the plaza and
+   * taken from beside him; a rat of hers counted, on the server and on her screen; the last of them
+   * making it ready; not handed in from out in the fields, handed in beside him; and done on both ends.
+   */
+  @Test def aPlayerTakesAQuestKillsForItAndHandsItIn(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+
+    val (alice, aliceId) = player(s"quest_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    waitUntil("the server to say where it has her")(alice.toldByRange)
+    val gi = E2EServer.world(server)
+    val world = alice.getWorld
+    assertTrue("the zone's map says where its giver stands, to both ends", world.npcs.size == 1 && world.npcs == gi.world.npcs)
+    val npc = world.npcs.head
+    val quest = QuestDef.givenBy(npc.who).head
+    assertEquals("the Citadel's, for its rats", (CharacterId.GiantRat, "citadel"), (quest.mob, quest.zone))
+    assertTrue("she arrives with no quests", alice.questLog.isEmpty && E2EServer.quests(gi, aliceId).isEmpty)
+    def beside(cells: Int): Position = new Position(npc.x + cells, npc.y)
+
+    // From across the plaza: nobody to talk to, and asked all the same, refused
+    E2EServer.putDown(gi, aliceId, beside(-14))
+    waitUntil("alice put down across the plaza")(alice.getLocalPosition == beside(-14))
+    assertNull(alice.npcInReach)
+    alice.acceptQuest(quest)
+    waitUntil("the refusal said")(alice.questNotice != null && alice.questNotice.kind == com.gridgame.client.game.Quests.TooFar)
+    assertTrue(alice.questLog.isEmpty && E2EServer.quests(gi, aliceId).isEmpty)
+
+    // Beside him: taken
+    E2EServer.putDown(gi, aliceId, beside(-2))
+    waitUntil("alice by the giver")(alice.npcInReach == npc)
+    alice.acceptQuest(quest)
+    waitUntil("the quest hers, on her screen")(alice.questLog.isActive(quest.id))
+    assertEquals(Seq(QuestLog.Entry(quest.id, QuestState.Active, 0)), E2EServer.quests(gi, aliceId))
+    waitUntil("the HUD saying so")(alice.questNotice.kind == com.gridgame.client.game.Quests.Accepted)
+
+    // Out at a camp: a rat, a blow from dead, shot from a dozen cells off with nothing between
+    // them, counts. (Her arrow flies twenty-two cells, and a rat left alone mends: she is put down
+    // again for each shot, near where it has strolled to, and made tough for the rats that come.)
+    E2EServer.tough(gi, aliceId)
+    def shotAt(prey: Player): Position = {
+      val there = prey.getPosition
+      val spots = for (d <- 11 to 16; (dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))) yield {
+        val k = if (dx != 0 && dy != 0) d * 0.7071 else d.toDouble
+        (there.getX + Math.round(dx * k).toInt, there.getY + Math.round(dy * k).toInt)
+      }
+      def clear(x: Int, y: Int): Boolean = (0 to 40).forall { i =>
+        world.isWalkable(Math.round(x + (there.getX - x) * i / 40.0).toInt, Math.round(y + (there.getY - y) * i / 40.0).toInt)
+      }
+      spots.find { case (x, y) => world.inPlay(x, y) && world.isWalkable(x, y) && clear(x, y) }
+        .map { case (x, y) => new Position(x, y) }.getOrElse(die(s"no clear shot at the rat at $there"))
+    }
+    def kill(camp: Camp): Unit = {
+      // First where the camp is in sight and she is out of its reach, so its rats are awake and told
+      val wake = (for (r <- 0 to 6; (dx, dy) <- Seq((24 + r, 0), (-24 - r, 0), (0, 24 + r), (0, -24 - r))) yield (camp.x + dx, camp.y + dy))
+        .find { case (x, y) => world.isWalkable(x, y) }.map { case (x, y) => new Position(x, y) }
+        .getOrElse(die(s"nowhere open 24 cells from the camp at (${camp.x},${camp.y})"))
+      E2EServer.putDown(gi, aliceId, wake)
+      val prey = E2EServer.mobsNear(gi, camp.x, camp.y).head
+      waitUntil("alice told of the rat")(alice.getPlayers.containsKey(prey.getId))
+      waitUntil("the rat to fall to an arrow", 30000) {
+        if (!prey.isDead) {
+          val from = shotAt(prey)
+          E2EServer.putDown(gi, aliceId, from)
+          waitUntil("alice put down for the shot")(alice.getLocalPosition == from)
+          prey.setHealth(1)
+          val there = prey.getPosition
+          val d = Math.max(1.0, Math.hypot(there.getX - from.getX, there.getY - from.getY))
+          alice.shootToward(((there.getX - from.getX) / d).toFloat, ((there.getY - from.getY) / d).toFloat)
+          Thread.sleep(700)
+        }
+        prey.isDead
+      }
+    }
+    kill(world.camps.head)
+    // (One at least: an arrow goes on through the rat it strikes, and three of them kill one that was whole)
+    def counted: Int = E2EServer.quests(gi, aliceId).head.progress
+    waitUntil("the kill counted, on the server and on her screen")(counted >= 1 && alice.questLog.progress(quest.id) == counted)
+    assertTrue(s"no more than the camp has: $counted", counted <= world.camps.head.count)
+    assertTrue(alice.questLog.isActive(quest.id) && !alice.questLog.isReady(quest))
+    assertEquals("no kill on her tally for a mob, as before", 0, alice.killCount)
+    assertNull("nobody to hand it in to out here", alice.npcInReach)
+
+    // All but the last of them made (on the server: sixty rats is a while), then the last, at another camp
+    E2EServer.setQuest(gi, aliceId, quest.id, QuestState.Active, quest.count - 1)
+    kill(world.camps(1))
+    waitUntil("every kill made, on her screen")(alice.questLog.isReady(quest))
+    waitUntil("and the HUD sending her back")(alice.questNotice.kind == com.gridgame.client.game.Quests.Ready)
+    // Not handed in from out here
+    alice.turnInQuest(quest)
+    waitUntil("the refusal said")(alice.questNotice.kind == com.gridgame.client.game.Quests.TooFar)
+    assertTrue(alice.questLog.isActive(quest.id))
+
+    // Back beside him: handed in, and done on both ends
+    E2EServer.putDown(gi, aliceId, beside(2))
+    waitUntil("alice by the giver again")(alice.npcInReach == npc)
+    alice.turnInQuest(quest)
+    waitUntil("the quest done, on her screen")(alice.questLog.isDone(quest.id))
+    assertEquals(Seq(QuestLog.Entry(quest.id, QuestState.Done, quest.count)), E2EServer.quests(gi, aliceId))
+    waitUntil("the HUD saying so")(alice.questNotice.kind == com.gridgame.client.game.Quests.Completed)
+    // He has no more for her: asked again, nothing changes
+    alice.acceptQuest(quest)
+    Thread.sleep(300)
+    assertTrue(alice.questLog.isDone(quest.id) && E2EServer.quests(gi, aliceId).head.state == QuestState.Done)
+    alice.leaveMatch()
+    waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
+  }
+
 }

@@ -3,7 +3,7 @@ package com.gridgame.tools
 import com.gridgame.common.WorldRegistry
 import com.gridgame.common.diagnostics.Recording
 import com.gridgame.common.diagnostics.Recording.{FrameRecord, InputDevice, InputRecord, NoticedKind, NoticedRecord, StateRecord}
-import com.gridgame.common.model.{CharacterDef, ItemType, MatchOpening, ProjectileDef, TrapDef}
+import com.gridgame.common.model.{CharacterDef, ItemType, MatchOpening, ProjectileDef, QuestDef, QuestState, TrapDef}
 import com.gridgame.common.protocol._
 
 import java.util.{Locale, UUID}
@@ -177,6 +177,16 @@ object ReportPackets {
 
   def cooldownAction(a: Byte): String = named(a, CooldownResetAction.REQUEST.toInt -> "REQUEST", CooldownResetAction.REJECTED.toInt -> "REJECTED")
 
+  def questAction(a: Byte): String = named(a, QuestAction.ACCEPT.toInt -> "ACCEPT", QuestAction.TURN_IN.toInt -> "TURN_IN",
+    QuestAction.ABANDON.toInt -> "ABANDON", QuestAction.STATE.toInt -> "STATE", QuestAction.REFUSED.toInt -> "REFUSED",
+    QuestAction.LOG.toInt -> "LOG")
+
+  def questState(s: Byte): String = named(s, QuestState.None.toInt -> "not held", QuestState.Active.toInt -> "under way",
+    QuestState.Done.toInt -> "handed in")
+
+  def questChange(c: Byte): String = named(c, QuestChange.SYNC.toInt -> "told again", QuestChange.ACCEPTED.toInt -> "taken",
+    QuestChange.PROGRESS.toInt -> "a kill counted", QuestChange.TURNED_IN.toInt -> "handed in", QuestChange.ABANDONED.toInt -> "given up")
+
   def chatScope(s: Byte): String = named(s, ChatScope.LOBBY.toInt -> "lobby", ChatScope.GAME.toInt -> "game", ChatScope.TEAM.toInt -> "team")
 
   def rankedAction(a: Byte): String = named(a, RankedQueueAction.QUEUE_JOIN.toInt -> "QUEUE_JOIN",
@@ -338,6 +348,16 @@ object ReportPackets {
 
     case c: CooldownResetPacket =>
       (cooldownAction(c.getAction), "", "", if (c.getAction == CooldownResetAction.REJECTED) s"R has ${c.getMsLeft}ms of its own left" else "")
+
+    case q: QuestPacket =>
+      val quest = Option(QuestDef.get(q.getQuest)).map(d => s"'${d.title}'").getOrElse(s"quest ${q.getQuest}")
+      val detail = q.getAction match {
+        case QuestAction.STATE => s"$quest: ${questState(q.getState)}, ${q.getProgress} kills (${questChange(q.getWord)})"
+        case QuestAction.REFUSED => s"$quest: ${QuestRefusal.nameOf(q.getWord)}"
+        case QuestAction.LOG => "the quest log, afresh: what is held follows"
+        case _ => quest
+      }
+      (questAction(q.getAction), "", "", detail)
 
     case r: ProblemReportPacket =>
       val id = Option(r.getReportId).map(_.toString).getOrElse("-")

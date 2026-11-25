@@ -30,6 +30,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `isKnown`. `Mob` has the rules every mob keeps (its leash, how far a hurt one looks, how long it
   stays dead, how near a player wakes its camp, its stroll) and its ids (`Mob.id`, `Mob.is`: bots'
   ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
+- **The MMO's people and their quests** — `NpcDef.all` (one for each zone: a name, what they are,
+  the roster character whose look they wear, the name a map calls them by) and `QuestDef.all` (one
+  each: its giver, the mob to kill and how many, and what its giver says at each stage), served by id
+  (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
+  mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
+  here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
 - **Projectiles** — `ProjectileDef` (what a type does; `ProjectileType` names the ids,
   `OnHitEffect.scala` the effects) is a registry filled by `CharacterDef`; `ProjectileDef.get`
   makes sure `CharacterDef` has initialized, so the first lookup anywhere finds every type.
@@ -63,13 +69,23 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `Gate.BlendCells` from the border the gate is a door through, a half on it; the wilds are laid to
   that share and the client's light follows it: design/mmo.md, *The world*). And it has `camps` (`Camp`: a disc of
   open ground in its wilds, the mob that lives there by name and how many), which the server stands
-  its mobs in (design/mmo.md, *Mobs*); a lobby's map has none. `Crossing` is the rules
+  its mobs in (design/mmo.md, *Mobs*); a lobby's map has none. And `npcs` (`Npc`: who, by the name
+  the code knows them by, and the cell they stand on), which the client draws and the server judges a
+  talk by (`npcNear`, the nearest within so many cells, allocating nothing; `npc`, by name): an NPC is
+  the map's, never a player of the match. `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act
   (`Player.safeUntil`: `isSafe` counts as the shield, `hasShield`), and the client loads the zone across
   within `LoadAheadCells` (40) of a gate (`cellsFrom`). `Player.startCrossing` lets a player go through
   once.
+- `Quest`, `QuestState`, `QuestLog` — the rules of a quest that both ends keep (design/mmo.md,
+  *Quests*): how near its giver one is taken or handed in (`Quest.TalkCells`, and the server's slack),
+  and a player's log, which is where the rules are: a quest taken once (`accept`), a kill of its mob
+  counted while it is active and no further than its count (`killed`), handed in only with them all
+  (`turnIn`), given up only while active (`abandon`), and a log said by someone else (`set`,
+  `restore`: the server to a client, a zone to the next) kept inside those. The server keeps one a
+  player, the client its copy of ours; every method locks, and the readers allocate nothing.
 - `Sight` — the sight cells a world told by range is cut into (the MMO's: design/mmo.md, *Told
   only what is near*): which cell a point is in (along the screen's axes, `x - y` and `x + y`),
   which cells a player is told of (`sees`: within `Reach` of theirs), the cell the server keeps

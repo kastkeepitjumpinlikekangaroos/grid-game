@@ -510,7 +510,7 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
   executors of its own beside the match server's other matches; what a player sends there goes to
   the match their session was admitted to, and a session is the player's in one match at a time (one
   who left a match and was sent to another on the same server has the new one's, and the first,
-  letting its players go as it ends, leaves it be). What the client sends about the match (steps, shots, items, traps, R, match and team chat) goes to the
+  letting its players go as it ends, leaves it be). What the client sends about the match (steps, shots, items, traps, R, a quest asked about in the MMO's world, match and team chat) goes to the
   match server (`MatchConnection.goesToMatch`); the rest (lobby actions, a leave, chat in a lobby,
   the profile, problem reports) to the central server, on the session that stays open beside it.
   Packets to either count from one sequence number: each server sees its share still in order.

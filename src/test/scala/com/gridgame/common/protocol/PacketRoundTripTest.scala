@@ -446,6 +446,41 @@ class PacketRoundTripTest {
     }
   }
 
+  @Test def aQuestPacketCarriesTheQuestAndTheServersWordOnIt(): Unit = {
+    // What a client asks: take it, hand it in, give it up
+    for (action <- Seq(QuestAction.ACCEPT, QuestAction.TURN_IN, QuestAction.ABANDON)) {
+      val asked = trip(new QuestPacket(8, id, action, 7.toByte))
+      assertEquals(PacketType.QUEST, asked.getType)
+      assertTrue("to and from one player, over TCP", asked.getType.tcp)
+      assertEquals(action, asked.getAction)
+      assertEquals(7, asked.getQuest.toInt)
+      assertEquals(id, asked.getPlayerId)
+      assertTrue(QuestAction.isRequest(action))
+    }
+    // The server's word: where the player is with it, its kills, what changed
+    for (change <- Seq(QuestChange.SYNC, QuestChange.ACCEPTED, QuestChange.PROGRESS, QuestChange.TURNED_IN, QuestChange.ABANDONED);
+         (state, kills) <- Seq((0.toByte, 0), (1.toByte, 1), (1.toByte, 59), (2.toByte, 60), (1.toByte, 40000))) {
+      val said = trip(QuestPacket.state(9, id, 3.toByte, state, kills, change))
+      assertEquals(QuestAction.STATE, said.getAction)
+      assertEquals(3, said.getQuest.toInt)
+      assertEquals(state, said.getState)
+      assertEquals(kills, said.getProgress)
+      assertEquals(change, said.getWord)
+      assertFalse(QuestAction.isRequest(said.getAction))
+    }
+    for (why <- Seq(QuestRefusal.TOO_FAR, QuestRefusal.ALREADY, QuestRefusal.NOT_HELD, QuestRefusal.NOT_READY, QuestRefusal.DEAD, QuestRefusal.UNKNOWN)) {
+      val refused = trip(QuestPacket.refused(10, id, 5.toByte, why))
+      assertEquals(QuestAction.REFUSED, refused.getAction)
+      assertEquals(5, refused.getQuest.toInt)
+      assertEquals(why, refused.getWord)
+    }
+    assertEquals(QuestAction.LOG, trip(QuestPacket.log(11, id)).getAction)
+    // An action there isn't is no packet
+    val bytes = new QuestPacket(12, id, QuestAction.ACCEPT, 1.toByte).serialize()
+    bytes(21) = 77
+    try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
+  }
+
   @Test def aProblemReportCarriesWhatEachOfItsStepsNeeds(): Unit = {
     val report = UUID.fromString("9a8b7c6d-5e4f-3a2b-1c0d-efdecdbcab9a")
     val begin = trip(ProblemReportPacket.begin(8, id, report, 3456789, 0xCAFEBABE, other, ProblemReportKind.CRASH))

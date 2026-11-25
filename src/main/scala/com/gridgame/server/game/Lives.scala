@@ -76,10 +76,12 @@ trait Lives { this: GameInstance =>
    * it and no death anyone counts, and no respawn is booked, since its camp brings it back in its own
    * time (Mobs). Everyone who saw is told it died, and where, by the KILL a player's death is told by,
    * carrying its killer's tally as it stood: a client knows a mob by its character and makes nothing
-   * of the kill but the death.
+   * of the kill but the death. It counts toward its killer's quests (Quests.questKill): the one thing
+   * a mob's death is worth.
    */
   private def mobKilled(killerId: UUID, victim: Player): Unit = {
     if (killerId == null || victim == null) return
+    questKill(killerId, victim.getCharacterId)
     val fell = victim.getPosition
     broadcastToInstance(new GameEventPacket(
       outbox.nextSeq(),

@@ -1,7 +1,7 @@
 package com.gridgame.client.i18n
 
 import com.google.gson.JsonParser
-import com.gridgame.common.model.CharacterDef
+import com.gridgame.common.model.{CharacterDef, NpcDef, QuestDef}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -55,6 +55,33 @@ class ContentCatalogTest {
     // A rename in CharacterDef that stops here shows the old text in game, since the catalog wins
     for ((key, text) <- expected.toSeq.sortBy(_._1)) {
       english.get(key).foreach(shown => assertEquals(key, text, shown))
+    }
+  }
+
+  /** The MMO's people and their quests (design/mmo.md, *Quests*): a name and what they are, and a
+    * quest's name and what its giver says of it at each stage. */
+  private val questText: Map[String, String] =
+    NpcDef.all.flatMap(n => Seq(s"npc.${n.id}.name" -> n.name, s"npc.${n.id}.role" -> n.role)).toMap ++
+      QuestDef.all.flatMap(q => Seq(
+        s"quest.${q.id}.title" -> q.title, s"quest.${q.id}.offer" -> q.offer, s"quest.${q.id}.underway" -> q.underway,
+        s"quest.${q.id}.ready" -> q.ready, s"quest.${q.id}.thanks" -> q.thanks))
+
+  @Test def everyQuestGiverAndQuestHasItsEntriesAndTheySayWhatTheGameSays(): Unit = {
+    assertEquals(NpcDef.all.size * 2 + QuestDef.Count * 5, questText.size)
+    for ((key, text) <- questText.toSeq.sortBy(_._1)) assertEquals(key, Some(text), english.get(key))
+    val stale = english.keys.filter(k => k.startsWith("npc.") || k.startsWith("quest.")).filterNot(questText.contains).toSeq.sorted
+    assertTrue(s"no longer in the game: ${stale.mkString(", ")}", stale.isEmpty)
+  }
+
+  @Test def everyLanguageHasEveryQuestGiverAndQuest(): Unit = {
+    // A quest half in English is worse than one all in English: every language has all of it or none
+    for (lang <- Messages.supported if lang.tag != "en") {
+      val in = getClass.getResourceAsStream(s"/i18n/messages_${lang.tag}.json")
+      val catalog = try JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject
+        .entrySet().asScala.map(e => e.getKey -> e.getValue.getAsString).toMap finally in.close()
+      val missing = questText.keys.filterNot(catalog.contains).toSeq.sorted
+      assertTrue(s"${lang.tag} has no ${missing.take(8).mkString(", ")}", missing.isEmpty)
+      for (key <- questText.keys) assertTrue(s"${lang.tag}: $key says something", catalog(key).trim.nonEmpty)
     }
   }
 

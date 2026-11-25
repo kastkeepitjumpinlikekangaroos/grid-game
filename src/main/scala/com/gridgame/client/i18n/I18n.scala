@@ -1,6 +1,6 @@
 package com.gridgame.client.i18n
 
-import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType}
+import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType, NpcDef, QuestDef}
 
 /**
  * Resolves translated display text for shared game-content models
@@ -15,6 +15,8 @@ import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType}
  *   char.<charId>.name / .desc
  *   char.<charId>.q.name / .q.desc / .e.name / .e.desc
  *   item.<itemId>
+ *   npc.<npcId>.name / .role
+ *   quest.<questId>.title / .offer / .underway / .ready / .thanks
  */
 object I18n {
 
@@ -34,4 +36,13 @@ object I18n {
   def eDesc(d: CharacterDef): String = abilityDesc(d.id.id, "e", d.eAbility)
 
   def itemName(t: ItemType): String = Messages.tOr(s"item.${t.id}", t.name)
+
+  // The MMO's people and their quests (design/mmo.md, *Quests*)
+  def npcName(n: NpcDef): String = Messages.tOr(s"npc.${n.id}.name", n.name)
+  def npcRole(n: NpcDef): String = Messages.tOr(s"npc.${n.id}.role", n.role)
+  def questTitle(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.title", q.title)
+  def questOffer(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.offer", q.offer)
+  def questUnderway(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.underway", q.underway)
+  def questReady(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.ready", q.ready)
+  def questThanks(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.thanks", q.thanks)
 }

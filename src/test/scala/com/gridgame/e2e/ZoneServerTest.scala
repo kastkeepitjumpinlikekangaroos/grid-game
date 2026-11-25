@@ -355,6 +355,9 @@ class ZoneServerTest {
     val q = CharacterDef.get(CharacterId.Ranger.id).qAbility
     assertTrue(E2EServer.castNow(hub, aliceId, AttackSlot.Q, q.cooldownMs))
     E2EServer.setTally(hub, aliceId, 3, 2)
+    // and her quests: one seventeen kills in, one handed in
+    val carriedQuests = Seq(QuestLog.Entry(0, QuestState.Active, 17), QuestLog.Entry(4, QuestState.Done, QuestDef.get(4).count))
+    carriedQuests.foreach(e => E2EServer.setQuest(hub, aliceId, e.quest, e.state, e.progress))
     waitUntil(s"her client told her health (${alice.getLocalHealth})")(alice.getLocalHealth == 41)
     waitUntil(s"her client told her items (${alice.getItemCount(ItemType.Gem.id)}, ${alice.getItemCount(ItemType.Heart.id)})")(
       alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
@@ -385,7 +388,10 @@ class ZoneServerTest {
     assertTrue(s"her Q as far through its cooldown as it was (${qAgo}ms ago)", qAgo >= 0 && qAgo < 10000)
     assertEquals("her primary never cast", -1L, E2EServer.castAgo(wild, aliceId)(AttackSlot.PRIMARY))
     assertEquals("her tally", (3, 2), E2EServer.tally(wild, aliceId))
-    // Her client: in the Wildwood, where she stands, as she was
+    assertEquals("her quests", carriedQuests, E2EServer.quests(wild, aliceId))
+    assertEquals("and the zone she left keeps none of them", Nil, E2EServer.quests(hub, aliceId))
+    // Her client: in the Wildwood, where she stands, as she was; her quest log as the Wildwood says it
+    waitUntil(s"her client told her quests (${alice.questLog})")(alice.questLog.entries == carriedQuests)
     assertEquals(new Position(south.arriveX, south.arriveY), alice.getLocalPosition)
     waitUntil("her client as the server has her")(alice.getLocalHealth == p.getHealth)
     assertEquals(1, alice.getItemCount(ItemType.Gem.id))
@@ -684,6 +690,7 @@ class ZoneServerTest {
     E2EServer.give(hub, aliceId, ItemType.Gem)
     E2EServer.give(hub, aliceId, ItemType.Heart)
     E2EServer.setTally(hub, aliceId, 3, 2)
+    E2EServer.setQuest(hub, aliceId, 0, QuestState.Active, 33)
     waitUntil("her client told it all")(alice.getLocalPosition == spot && alice.getLocalHealth == 41 &&
       alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
     val moves = new LinkedBlockingQueue[(String, Double)]()
@@ -730,6 +737,9 @@ class ZoneServerTest {
     waitUntil("her client as the server has her")(alice.getLocalHealth == p.getHealth)
     assertEquals(1, alice.getItemCount(ItemType.Gem.id))
     assertEquals(1, alice.getItemCount(ItemType.Heart.id))
+    // Her quest moved with her, and her client's log is the copy's
+    assertEquals(Seq(QuestLog.Entry(0, QuestState.Active, 33)), E2EServer.quests(copy, aliceId))
+    waitUntil(s"her client told her quest (${alice.questLog})")(alice.questLog.progress(0) == 33 && alice.questLog.isActive(0))
     assertEquals("never in the lobby browser", 0, closedLobbies.get())
     for (c <- Seq(alice, bob)) {
       val lines = c.chatMessages.asScala.map(_(2).asInstanceOf[String]).toSeq

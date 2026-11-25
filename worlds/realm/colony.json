@@ -1002,5 +1002,12 @@
       "mob": "ScrapDrone",
       "count": 4
     }
+  ],
+  "npcs": [
+    {
+      "npc": "kessa",
+      "x": 289,
+      "y": 289
+    }
   ]
 }

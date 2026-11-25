@@ -1,7 +1,7 @@
 package com.gridgame.server.cluster
 
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{CharacterId, ItemType, Player, Position}
+import com.gridgame.common.model.{CharacterId, ItemType, Player, Position, QuestLog, QuestState}
 import com.gridgame.common.protocol.{LobbyFailure, MatchAssignPacket, MatchAssignPart, Packet}
 import com.gridgame.server.ServerTestKit
 import com.gridgame.server.game.{Carried, MatchOutcome}
@@ -501,7 +501,9 @@ class ZoneDirectorTest {
   }
 
   private val carried = Carried(character = CharacterId.Wizard.id, health = 77, kills = 2, deaths = 1,
-    items = Seq(ItemType.Gem.id, ItemType.Heart.id), slowedMs = 1200L, slowMultiplier = 0.5f, foughtAgoMs = 3500L)
+    items = Seq(ItemType.Gem.id, ItemType.Heart.id), slowedMs = 1200L, slowMultiplier = 0.5f, foughtAgoMs = 3500L,
+    // A quest under way and one handed in (design/mmo.md, *Quests*)
+    quests = Seq(QuestLog.Entry(0, QuestState.Active, 17), QuestLog.Entry(3, QuestState.Done, 25)))
 
   /** `s` says `id` (by arrival `e`) went through the hub's north gate, into the Wildwood by its south. */
   private def crossNorth(s: Scripted, zone: UUID, id: UUID, arrival: Long, what: Carried = carried): Unit = {

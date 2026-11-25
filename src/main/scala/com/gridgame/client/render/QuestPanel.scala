@@ -1,0 +1,391 @@
+package com.gridgame.client.render
+
+import com.gridgame.common.model.{Npc, NpcDef, QuestDef, QuestLog, QuestState}
+
+/**
+ * The two cards the MMO's quests bring up over the HUD (drawn by hud/QuestPanelPainter; design/mmo.md,
+ * *Quests*), one at a time:
+ *
+ *  - **the talk**, with one of the world's people we stand by (F): who they are, their quest, what
+ *    they say of it by where we are with it ([[stage]]: offered, under way, every kill made, handed
+ *    in before), how many kills it has, and the one thing to do about it (take it, hand it in), or
+ *    just a way to close it;
+ *  - **the quest log** (L): every quest we hold or have handed in, each with its giver and its
+ *    kills, and a way to give up one we hold, which takes two presses within three seconds as
+ *    leaving a match does.
+ *
+ * Unlike the menu Esc brings up, a card here doesn't take the game away: the world goes on, any key
+ * of the game closes it and does what it does (walking away closes it by itself), and only the mouse
+ * is the card's while it is up, a click off it closing it and firing nothing. Its own keys: Esc
+ * closes; F or Enter presses its main button; the arrows move between its buttons, or the log's rows.
+ *
+ * What it asks of the server it asks through [[onAccept]], [[onTurnIn]] and [[onAbandon]] (the
+ * client's `acceptQuest` and the rest): nothing changes here until the server's word changes the log
+ * it reads. Everything is in the window's units, laid out for the window it was last drawn in. Only
+ * the render thread touches it; no GL.
+ */
+final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTimeMillis()) {
+  import QuestPanel._
+
+  private var _mode = Closed
+  private var _npc: Npc = _
+  private var _who: NpcDef = _
+  private var _quest: QuestDef = _
+  private var _hover = NoControl
+  private var _pressed = NoControl
+  private var _focus = Primary
+  private var _focusVisible = false
+  private var abandonArmed = -1
+  private var abandonArmedUntil = 0L
+
+  /** Taking a quest, handing one in, giving one up: the client's requests of the server. */
+  var onAccept: QuestDef => Unit = _ => ()
+  var onTurnIn: QuestDef => Unit = _ => ()
+  var onAbandon: QuestDef => Unit = _ => ()
+
+  def mode: Int = _mode
+  def isOpen: Boolean = _mode != Closed
+  def isTalk: Boolean = _mode == Talk
+  def isLog: Boolean = _mode == Log
+  /** Where whoever we are talking to stands, who they are, and their quest (the talk's). */
+  def npc: Npc = _npc
+  def who: NpcDef = _who
+  def quest: QuestDef = _quest
+  def hover: Int = _hover
+  def pressed: Int = _pressed
+  def focus: Int = _focus
+  /** Whether to show where the keyboard is: only once it has been used, never for the mouse. */
+  def focusVisible: Boolean = _focusVisible
+
+  /** Where we are with the quest of whoever we are talking to. */
+  def stage: Int =
+    if (_quest == null) Thanks
+    else log.state(_quest.id) match {
+      case QuestState.Done => Thanks
+      case QuestState.Active => if (log.isReady(_quest)) Ready else Underway
+      case _ => Offer
+    }
+
+  /** Talk to `npc`: whether there was anything to talk about (someone the game knows, with a quest). */
+  def openTalk(npc: Npc): Boolean = {
+    val who = if (npc == null) null else npc.who
+    val quests = QuestDef.givenBy(who)
+    if (quests.isEmpty) return false
+    reset()
+    _npc = npc
+    _who = who
+    // The first of theirs we haven't handed in, or their last
+    _quest = quests.find(q => !log.isDone(q.id)).getOrElse(quests.last)
+    _mode = Talk
+    true
+  }
+
+  def openLog(): Unit = {
+    reset()
+    _mode = Log
+    _focus = NoControl
+  }
+
+  def toggleLog(): Unit = if (_mode == Log) close() else openLog()
+
+  def close(): Unit = {
+    _mode = Closed
+    reset()
+  }
+
+  /** Each frame, before it is drawn: the talk is put away once we no longer stand by whoever it is
+    * with (`inReach`: we walked off, died, went through a gate), and either card once there is no
+    * world to have quests in. */
+  def frame(inReach: Npc, inWorld: Boolean): Unit = {
+    if (_mode == Closed) return
+    if (!inWorld) close()
+    else if (_mode == Talk && (inReach == null || inReach != _npc)) close()
+  }
+
+  private def reset(): Unit = {
+    _npc = null; _who = null; _quest = null
+    _hover = NoControl; _pressed = NoControl
+    _focus = Primary; _focusVisible = false
+    abandonArmed = -1; abandonArmedUntil = 0L
+    laidOut = false
+  }
+
+  // ── The layout ─────────────────────────────────────────────────────────
+
+  private val cx = new Array[Float](ControlCount)
+  private val cy = new Array[Float](ControlCount)
+  private val cw = new Array[Float](ControlCount)
+  private val ch = new Array[Float](ControlCount)
+  private var laidOut = false
+
+  var panelX = 0f; var panelY = 0f; var panelW = 0f; var panelH = 0f
+  /** The talk: where its head (the portrait, the name), the line under it, the quest's title, its
+    * body's first line, and the well with its kills go. */
+  var headY = 0f; var ruleY = 0f; var titleY = 0f; var bodyY = 0f; var objectiveY = 0f
+  /** The log: its rows, which quest each is, and where each starts. */
+  private val rowQuestOf = new Array[Int](QuestDef.Count)
+  private var _rows = 0
+  private var _hidden = 0
+  var rowsY = 0f
+
+  def x(id: Int): Float = cx(id)
+  def y(id: Int): Float = cy(id)
+  def w(id: Int): Float = cw(id)
+  def h(id: Int): Float = ch(id)
+  /** How many rows the log shows, the quest each is of, and how many it had no room for. */
+  def rows: Int = _rows
+  def rowQuest(i: Int): QuestDef = QuestDef.get(rowQuestOf(i))
+  def hiddenRows: Int = _hidden
+
+  private def place(id: Int, px: Float, py: Float, pw: Float, ph: Float): Unit = {
+    cx(id) = px; cy(id) = py; cw(id) = pw; ch(id) = ph
+  }
+
+  private def clearControls(): Unit = { var i = 0; while (i < ControlCount) { cw(i) = 0f; ch(i) = 0f; i += 1 } }
+
+  /** Does the talk have a second button (the offer's "Not now", a finished quest's "Later")? */
+  def hasSecondary: Boolean = _mode == Talk && { val s = stage; s == Offer || s == Ready }
+
+  /** How wide the talk is in a window `screenW` units across: no more than leaves the middle of the
+    * window, where we and whoever we talk to stand, clear of it. */
+  def talkWidth(screenW: Float): Float = Math.max(TalkNarrowest, Math.min(TalkWidth, Math.min(screenW * 0.38f, screenW - 32f)))
+
+  /** Lay the talk out for a window `screenW` x `screenH` units, its words taking `bodyLines` lines of
+    * `lineH` each: against the window's right side, half way down it, clear of the HUD's tray
+    * (`bottomClear` units up from the foot), so that we and whoever we talk to, in the middle of the
+    * window, are still seen. Arithmetic only. */
+  def layoutTalk(screenW: Float, screenH: Float, bodyLines: Int, lineH: Float, bottomClear: Float): Unit = {
+    clearControls()
+    panelW = talkWidth(screenW)
+    val contentW = panelW - Pad * 2
+    var yy = Pad
+    headY = yy
+    yy += HeadH + 12f
+    ruleY = yy
+    yy += 16f
+    titleY = yy
+    yy += TitleH + 8f
+    bodyY = yy
+    yy += Math.max(1, bodyLines) * lineH + 14f
+    objectiveY = yy
+    yy += ObjectiveH + 18f
+    if (hasSecondary) {
+      val buttonW = (contentW - 14f) / 2
+      place(Secondary, Pad, yy, buttonW, ButtonH)
+      place(Primary, Pad + contentW - buttonW, yy, buttonW, ButtonH)
+    } else place(Primary, Pad + contentW - Math.min(contentW, 220f), yy, Math.min(contentW, 220f), ButtonH)
+    yy += ButtonH + Pad
+    panelH = yy
+    // Against the right side, half way down; never over the tray, never off the top
+    panelX = Math.max(16f, Math.round(screenW - panelW - SideGap)).toFloat
+    panelY = Math.max(16f, Math.round(Math.min((screenH - panelH) / 2, screenH - bottomClear - panelH))).toFloat
+    shift()
+    headY += panelY; ruleY += panelY; titleY += panelY; bodyY += panelY; objectiveY += panelY
+    if (_focus != Primary && !(_focus == Secondary && hasSecondary)) _focus = Primary
+    laidOut = true
+  }
+
+  /** Lay the log out: a row for every quest held (those under way first, then those handed in), as
+    * many as the window has room for. */
+  def layoutLog(screenW: Float, screenH: Float): Unit = {
+    clearControls()
+    panelW = Math.min(LogWidth, screenW - 32f)
+    val contentW = panelW - Pad * 2
+    // Which quests, in what order
+    var n = 0
+    var pass = 0
+    while (pass < 2) {
+      var id = 0
+      while (id < QuestDef.Count) {
+        val s = log.state(id)
+        if ((pass == 0 && s == QuestState.Active) || (pass == 1 && s == QuestState.Done)) { rowQuestOf(n) = id; n += 1 }
+        id += 1
+      }
+      pass += 1
+    }
+    // What the card is besides its rows: its head, the line under it, the count of what didn't fit,
+    // its button, its padding; and sixteen units clear of the window above and below
+    val fixed = Pad * 2 + HeadH + 28f + (HintH + 6f) + 6f + ButtonH
+    val room = Math.max(1, ((screenH - 32f - fixed) / RowH).toInt)
+    _rows = Math.min(n, room)
+    _hidden = n - _rows
+    var yy = Pad
+    headY = yy
+    yy += HeadH + 12f
+    ruleY = yy
+    yy += 16f
+    rowsY = yy
+    var i = 0
+    while (i < _rows) {
+      if (log.state(rowQuestOf(i)) == QuestState.Active)
+        place(AbandonBase + i, Pad + contentW - AbandonW, yy + (RowH - 10f - AbandonH) / 2, AbandonW, AbandonH)
+      yy += RowH
+      i += 1
+    }
+    if (_rows == 0) yy += EmptyH
+    if (_hidden > 0) yy += HintH + 6f
+    yy += 6f
+    place(Primary, Pad + contentW - 160f, yy, 160f, ButtonH)
+    yy += ButtonH + Pad
+    panelH = yy
+    panelX = Math.round((screenW - panelW) / 2).toFloat
+    panelY = Math.max(16f, Math.round((screenH - panelH) / 2).toFloat)
+    shift()
+    headY += panelY; ruleY += panelY; rowsY += panelY
+    if (_focus != Primary && (_focus < AbandonBase || cw(_focus) <= 0f)) _focus = NoControl
+    laidOut = true
+  }
+
+  // Each control from the card's own corner to the window's
+  private def shift(): Unit = {
+    var id = 0
+    while (id < ControlCount) {
+      if (cw(id) > 0f) { cx(id) += panelX; cy(id) += panelY }
+      id += 1
+    }
+  }
+
+  /** The control at (px, py), or NoControl: nothing before the card is first laid out. */
+  def controlAt(px: Float, py: Float): Int = {
+    if (!laidOut) return NoControl
+    var id = 0
+    while (id < ControlCount) {
+      if (cw(id) > 0f && px >= cx(id) && px < cx(id) + cw(id) && py >= cy(id) && py < cy(id) + ch(id)) return id
+      id += 1
+    }
+    NoControl
+  }
+
+  /** Whether (px, py) is over the card at all. */
+  def overPanel(px: Float, py: Float): Boolean =
+    laidOut && px >= panelX && px < panelX + panelW && py >= panelY && py < panelY + panelH
+
+  // ── The mouse ──────────────────────────────────────────────────────────
+
+  def pointerMoved(px: Float, py: Float): Unit = _hover = controlAt(px, py)
+
+  /** The left button going down at (px, py): the card's if it is over the card, else the card is put
+    * away. Either way the click is nothing to the game (the input handlers ask [[isOpen]] first). */
+  def pointerPressed(px: Float, py: Float): Unit = {
+    _focusVisible = false
+    // Not laid out yet (opened this frame): nothing to press, and nothing to close by missing
+    if (!laidOut) return
+    if (!overPanel(px, py)) { close(); return }
+    _pressed = controlAt(px, py)
+  }
+
+  def pointerReleased(px: Float, py: Float): Unit = {
+    val over = controlAt(px, py)
+    val was = _pressed
+    _pressed = NoControl
+    if (was != NoControl && over == was) activate(was)
+  }
+
+  // ── The keyboard and a controller ──────────────────────────────────────
+
+  /** F, Enter or a pad's A: the main button of the talk (take it, hand it in, close); in the log,
+    * whatever the keyboard is on, or close. */
+  def activateMain(): Unit = {
+    if (_mode == Talk) activate(Primary)
+    else if (_mode == Log) activate(if (_focusVisible && _focus != NoControl) _focus else Primary)
+  }
+
+  /** Enter or Space: the button the keyboard is on. */
+  def activateFocused(): Unit = {
+    if (!isOpen) return
+    if (_focusVisible && _focus != NoControl) activate(_focus) else activateMain()
+  }
+
+  /** An arrow key or the pad: between the talk's two buttons, or down and up the log's rows that can
+    * be given up and its close button. */
+  def navigate(dx: Int, dy: Int): Unit = {
+    if (!isOpen) return
+    _focusVisible = true
+    if (_mode == Talk) {
+      if (dx != 0 && hasSecondary) _focus = if (dx > 0) Primary else Secondary
+      else if (_focus == NoControl) _focus = Primary
+    } else {
+      val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
+      if (step == 0) return
+      // The stops, top to bottom: each row that can be given up, then Close
+      var at = if (_focus == Primary) _rows else if (_focus >= AbandonBase) _focus - AbandonBase else if (step > 0) -1 else _rows + 1
+      var tries = 0
+      do {
+        at += step
+        tries += 1
+      } while (tries <= _rows + 1 && at >= 0 && at < _rows && cw(AbandonBase + at) <= 0f)
+      if (at >= _rows) _focus = Primary
+      else if (at >= 0) _focus = AbandonBase + at
+      else if (_focus == NoControl) _focus = Primary
+    }
+  }
+
+  // ── What each control does ─────────────────────────────────────────────
+
+  /** Whether the row's Abandon has been pressed once and waits for its second press. */
+  def abandonArmedOn(row: Int): Boolean =
+    row >= 0 && row < _rows && abandonArmed == rowQuestOf(row) && clock() < abandonArmedUntil
+
+  /** Press `id`: what a click on it, or Enter on it, does. */
+  def activate(id: Int): Unit = {
+    if (id == Primary) {
+      if (_mode == Talk && _quest != null) stage match {
+        case Offer => onAccept(_quest)
+        case Ready => onTurnIn(_quest)
+        case _ =>
+      }
+      close()
+    } else if (id == Secondary) close()
+    else if (id >= AbandonBase && id < AbandonBase + _rows && _mode == Log) {
+      val row = id - AbandonBase
+      val q = rowQuestOf(row)
+      if (log.state(q) != QuestState.Active) return
+      if (abandonArmedOn(row)) {
+        abandonArmed = -1
+        onAbandon(QuestDef.get(q))
+      } else {
+        abandonArmed = q
+        abandonArmedUntil = clock() + AbandonConfirmMs
+      }
+    }
+  }
+}
+
+object QuestPanel {
+  // What is up
+  final val Closed = 0
+  final val Talk = 1
+  final val Log = 2
+
+  // Where we are with the quest of whoever we talk to
+  final val Offer = 0
+  final val Underway = 1
+  final val Ready = 2
+  final val Thanks = 3
+
+  // The controls, by id
+  final val NoControl = -1
+  final val Primary = 0
+  final val Secondary = 1
+  final val AbandonBase = 2     // + the log's row
+  final val ControlCount: Int = AbandonBase + QuestDef.Count
+
+  /** How long a row's Abandon waits for its second press. */
+  final val AbandonConfirmMs = 3000L
+
+  // Its measures, in the window's units
+  final val TalkWidth = 540f
+  final val TalkNarrowest = 380f
+  final val SideGap = 24f
+  final val LogWidth = 600f
+  final val Pad = 24f
+  final val HeadH = 56f
+  final val TitleH = 26f
+  final val ObjectiveH = 48f
+  final val ButtonH = 44f
+  final val RowH = 70f
+  final val AbandonW = 150f
+  final val AbandonH = 34f
+  final val EmptyH = 56f
+  final val HintH = 18f
+}

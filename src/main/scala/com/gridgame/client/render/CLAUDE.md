@@ -25,6 +25,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/GlowEffectPainter` | the glowing effects (a gem, a charge, a phase, a burn, a hit's flash, a cast's flash), deferred to one additive pass |
 | `world/ItemPainter`, `world/ItemTrack` | items on the ground, each a sprite of `ItemSprites`' floating over its shadow in the depth pass, its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), popping into being as it appears and going with a puff when taken (`ItemTrack` says which is which); the items' pictures in the HUD's inventory (`drawIcon`) (*An item is drawn as the characters are*) |
 | `world/ProjectilePainter` | projectiles through GLProjectileRenderers: their lights (in their look's own colour where it has one, `glowOf`, else the thrower's), wall-passers lifted over the terrain, stopped ones fading, pulls reeled back in to their throwers (`drawReeled`: render/projectiles, *Pulls are tied to whoever is pulling*) |
+| `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*) |
 | `world/BarrierPainter` | raised barriers (design/barriers.md) |
 | `world/OpeningPainter` | the Teams wall (design/match-flow.md); the opening's countdown is the HUD's (`hud/MatchInfoPainter`) |
 | `world/TrapPainter` | traps on the ground and going off (design/traps.md): inked on a seat of darker ground, ours sending a ring over the ground they watch, a glint now and then on every one (*A trap reads on every ground*) |
@@ -37,6 +38,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
+| `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by, the notice of a change; and the two cards over the HUD, the talk with a quest giver and the quest log (`QuestPanel` lays them out and says what each button does) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
 | `hud/CursorPainter` | the mouse's pointer, a crosshair over everything, drawn by `drawCursor` after the frame (*The pointer is ours*) |
@@ -50,6 +52,8 @@ frame (see *Performance*).
 |------|---------|
 | `GameCamera.scala` | Holds visualX/Y, smooth lerp, screen shake, and the zoom each frame is drawn at (`playersZoom`: the settings' camera zoom, *The camera's zoom*), which the mouse is read into the world with. Provides camera offsets, on the render target's pixel grid when it is told the grid. |
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
+| `QuestPanel.scala` | The MMO's quests' two cards, the talk with a quest giver and the quest log: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, giving a quest up on a second press, a card put away once we are no longer by whoever it is with (*The MMO's quests*). No GL: `hud/QuestPanelPainter` draws it |
+| `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
@@ -74,10 +78,13 @@ GLGameRenderer.render()           -- all game drawing into scene FBO
 PostProcessor.endScene()          -- bloom extract → blur H → blur V →
                                      composite (scene + bloom + vignette + overlay)
                                      upscales to the real framebuffer
-World overlay                     -- name plates, health bars, damage numbers: world
-                                     positions, drawn after the composite at full resolution,
-                                     one size on the screen at any zoom
-HUD                               -- drawn after the composite, always at full resolution
+World overlay                     -- name plates, health bars, damage numbers, the MMO's
+                                     people's plates and marks: world positions, drawn after
+                                     the composite at full resolution, one size on the screen
+                                     at any zoom
+HUD                               -- drawn after the composite, always at full resolution;
+                                     in the MMO's world the quests' tracker, prompt and notice,
+                                     and over them whichever of their cards is up
 Scoreboard, menu                  -- while Tab is held / while Esc has the menu up, over the HUD
 GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as the frame is done
                                      (not over the menu: the system's arrow shows there)
@@ -675,6 +682,43 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     (3.7-3.9 KB a frame either way). Nobody fights from the menu.
   - `MatchMenuTest` holds the model, `GameClientMenuTest` the real handlers with it; the golden frames
     `meadow_menu`, `snowglobe_menu_leave` (at 150%) and `practice_menu_end` how it looks.
+- **The MMO's quests** (design/mmo.md, *Quests*; `world/NpcPainter`, `hud/QuestPainter`,
+  `hud/QuestPanelPainter`, `QuestPanel`). What each part is for, and what the first frames of each
+  taught:
+  - **A quest giver is a map's, drawn among the players.** `EntityCollector` files each of the
+    zone's people (`WorldData.npcs`) on the diagonal of their cell with everyone else, so a wall in
+    front of one covers them as it covers a player; they are in `standing` too, so their shadow is
+    drawn with the players'. They wear a roster character's sheet (`NpcDef.look`, loaded with the
+    match's characters), so **everything else has to say they are no player**: they stand still,
+    facing us; their rim is gold where another player's is red; a soft gold ring lies under them
+    (ours pulses, theirs doesn't); their plate is their own name in gold over what they are, in
+    smaller grey, with no health bar; and the mark hangs over it.
+  - **The mark is the one thing read from across the screen**: a gold `!` (a quest to take), a grey
+    `?` (ours, under way), a gold `?` (ours, every kill made: theirs to take back), nothing once it
+    is handed in. Lettered with the damage numbers' font and its heavy outline, thirty units tall in
+    the overlay's units (the same size on the screen at any zoom), bobbing a couple of units, a soft
+    gold glow behind the two that ask for something. It is noted in the depth pass and drawn over
+    the finished frame, as a name plate is, so the grade and a dark map never dim it.
+  - **The talk stands against the window's right side, not over the middle.** First it stood on
+    the tray, centred, as the notices do, and covered both of us: the card is half a 720-line
+    window's height, and we and whoever we talk to are in the middle of the window by definition. It
+    is no wider than 38% of the window (`QuestPanel.talkWidth`), half way down, clear of the tray.
+  - **A card doesn't shade or take the game**, unlike the menu: the talk has no shade at all (the
+    world goes on beside it), the quest log a light one, and the input handlers give a card only
+    its own keys and the mouse's clicks (`input/GLKeyboardHandler.questKey`, `GLMouseHandler`). The
+    pointer over a card is still the crosshair: the aim still follows it.
+  - **The tracker is down the left under our score**, where nothing else is: the kill feed has the
+    right, the chat the bottom left, the region's name the top middle. A row a quest (its name, what
+    is to be killed and the count, a thin bar, lit for a moment as a kill counts: `questKillAt`), or
+    "Return to" its giver in gold; five at the most, and fewer in a short window, with a count of
+    the rest. Nothing while we hold no quest.
+  - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
+    its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
+    its notices and the tracker's flash are timed on the frame's clock (`frameTimeMs`), so the golden
+    frames hold them.
+  The golden frames' `quest_giver_<zone>` (each zone's on their own ground), `quest_talk_offer`,
+  `_underway`, `_ready` (the keyboard's ring on Later), `_thanks`, `quest_tracker`, `quest_log` and
+  `quest_log_empty` are where it is looked at; `--lang=ko` and `zh_CN` for how the words fit.
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its
@@ -1024,7 +1068,7 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

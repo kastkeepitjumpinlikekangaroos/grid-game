@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.google.gson.JsonParser
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, Gate, Playable, Position, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, Gate, Npc, NpcDef, Playable, Position, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -87,6 +87,19 @@ class WorldLoaderTest {
     assertFalse("a cell past it, and the corner of its square", camp.contains(27, 12) || camp.contains(25, 17))
     assertSame("its mob, by the name the map gives it", CharacterDef.get(CharacterId.Yeti), CharacterDef.mobNamed(camp.mob))
     assertEquals("a lobby's map has none", Nil, world(6, 4)().camps)
+  }
+
+  @Test def aZoneOfTheWorldKnowsWhereItsPeopleStand(): Unit = {
+    val w = world(60, 40)(""", "npcs": [
+      {"npc": "aldric", "x": 20, "y": 12},
+      {"npc": "somebody new", "x": 44, "y": 30}]""")
+    assertEquals(Seq(Npc("aldric", 20, 12), Npc("somebody new", 44, 30)), w.npcs)
+    assertEquals(2, w.npcCount)
+    assertSame("who they are, by the name the map gives them", NpcDef.named("aldric"), w.npcAt(0).who)
+    assertNull("someone the game doesn't know yet is nobody", w.npcAt(1).who)
+    assertEquals(Npc("aldric", 20, 12), w.npcNear(22, 13, 4))
+    assertNull("nobody that near", w.npcNear(30, 20, 4))
+    assertEquals("a lobby's map has nobody", Nil, world(6, 4)().npcs)
   }
 
   @Test def aZonesWildsAndItsLightTurnTowardTheZoneAcrossEachGate(): Unit = {

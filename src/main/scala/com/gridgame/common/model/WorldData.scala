@@ -26,10 +26,37 @@ class WorldData(
     * ends where the zone's own ground does, as at the edge of any map ([[inPlay]]). */
   val play: Playable = null,
   /** Where its mobs live, if it has any ([[Camp]]: a zone of the MMO's world); any other map has none. */
-  val camps: Seq[Camp] = Nil
+  val camps: Seq[Camp] = Nil,
+  /** Where its people stand, if it has any ([[Npc]]: a zone of the MMO's world, its quest giver); any
+    * other map has none. */
+  val npcs: Seq[Npc] = Nil
 ) {
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray
+  private val npcArray: Array[Npc] = npcs.toArray
+
+  /** How many people stand in the map: [[npcAt]] takes 0 until this. */
+  def npcCount: Int = npcArray.length
+
+  /** The `i`th of the people standing in the map. Allocates nothing. */
+  def npcAt(i: Int): Npc = npcArray(i)
+
+  /** Whoever of the map's people stands nearest (x, y) and no further off than `cells`, or null.
+    * Allocates nothing: the client asks every frame whom we could talk to. */
+  def npcNear(x: Double, y: Double, cells: Double): Npc = {
+    var nearest: Npc = null
+    var least = cells
+    var i = 0
+    while (i < npcArray.length) {
+      val d = npcArray(i).cellsFrom(x, y)
+      if (d <= least) { least = d; nearest = npcArray(i) }
+      i += 1
+    }
+    nearest
+  }
+
+  /** Where the one a map calls `key` stands in it, or null. */
+  def npc(key: String): Npc = npcs.find(_.npc.equalsIgnoreCase(key)).orNull
 
   private val playX0: Int = if (play == null) 0 else Math.max(0, play.x)
   private val playY0: Int = if (play == null) 0 else Math.max(0, play.y)

@@ -126,6 +126,30 @@ scala_junit_test(
     ],
 )
 
+# The MMO's quests' two cards, with no window: the talk at each stage and what its button asks, laid
+# out clear of the middle of the window, the log's rows, giving a quest up on a second press, the keys
+scala_junit_test(
+    name = "quest_panel_test",
+    srcs = ["QuestPanelTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
+# A card's sentences broken into lines: at spaces, between the characters of a script without them
+scala_junit_test(
+    name = "text_lines_test",
+    srcs = ["TextLinesTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
 # The scoreboard Tab holds up: everyone's kills and deaths as the KILLs told them, everyone gathered,
 # placed exactly as the match's end places them (MatchResults), allocating nothing
 scala_junit_test(

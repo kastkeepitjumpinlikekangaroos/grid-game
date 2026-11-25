@@ -1,11 +1,12 @@
 package com.gridgame.tools
 
 import com.google.gson.{GsonBuilder, JsonObject}
-import com.gridgame.common.model.{CharacterDef, ItemType}
+import com.gridgame.common.model.{CharacterDef, ItemType, NpcDef, QuestDef}
 
 /**
  * Dev tool: emits the English i18n catalog entries for shared game content
- * (character names/descriptions, ability names/descriptions, the mobs' names, item names) as a
+ * (character names/descriptions, ability names/descriptions, the mobs' names, item names, the MMO's
+ * people and what each says of their quest) as a
  * flat JSON object on stdout, keyed to match [[com.gridgame.client.i18n.I18n]].
  *
  * Run:  bazel run //src/main/scala/com/gridgame/tools:gencontent 2>/dev/null
@@ -29,6 +30,18 @@ object GenContentCatalog {
     // kill feed when it kills someone); it has no abilities to name
     CharacterDef.mobs.foreach(d => obj.addProperty(s"char.${d.id.id}.name", d.displayName))
     ItemType.all.foreach(t => obj.addProperty(s"item.${t.id}", t.name))
+    // The MMO's people and their quests (design/mmo.md, *Quests*)
+    NpcDef.all.foreach { n =>
+      obj.addProperty(s"npc.${n.id}.name", n.name)
+      obj.addProperty(s"npc.${n.id}.role", n.role)
+    }
+    QuestDef.all.foreach { q =>
+      obj.addProperty(s"quest.${q.id}.title", q.title)
+      obj.addProperty(s"quest.${q.id}.offer", q.offer)
+      obj.addProperty(s"quest.${q.id}.underway", q.underway)
+      obj.addProperty(s"quest.${q.id}.ready", q.ready)
+      obj.addProperty(s"quest.${q.id}.thanks", q.thanks)
+    }
     val gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
     println(gson.toJson(obj))
   }
