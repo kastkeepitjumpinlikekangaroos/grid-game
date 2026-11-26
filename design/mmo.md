@@ -14,7 +14,9 @@ its wilds have **mobs** in them, a kind of creature for each zone, living in cam
 2026-11-25 each zone has **someone with a quest**: to kill so many of its mobs and come back
 (*Quests*), and there is **gold** to be had: every mob drops some where it falls, for whoever picks
 it up, every quest pays some, whoever dies drops all they carry, and somewhere in each zone's wilds
-stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). A match is told as it always was: none of this is a match's.
+stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). And since then each
+zone's town has **people of its own walking its streets**, who keep its peace: whoever strikes another
+player there is wanted, and every one of them comes for them (*Townsfolk*). A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -541,13 +543,16 @@ nothing for killing one, yet).
   up to four either way from it, a reach of eleven at the most), so **whoever keeps to a road or a
   trail is left alone**, **a fight at one camp is out of every other's reach** while it stays inside
   that camp's leash (30 cells, and 23: `ZoneCamps` holds every zone to it, from the mobs' own
-  numbers), nobody comes into a zone or back from a death within reach of one, and a camp is seen
+  numbers; a mob chasing someone further out, to `Mob.ChaseCells`, can be led into another camp's
+  reach: whoever runs that way brings the second camp on themselves), nobody comes into a zone or back
+  from a death within reach of one, and a camp is seen
   from the trail before it is walked into. Its mobs stand on the same cells every time the zone is
-  opened (their homes: picked by the camp's own place on the map), on every server and in every copy
+  opened (their homes: picked by the camp's own place on the map, spread over its disc four cells or
+  more from one another, `Mobs.HomesApart`, fewer only where there isn't room), on every server and in every copy
   of the zone, each copy with its own.
-- **A camp sleeps while nobody is near.** Further than `Mob.WakeCells` (102) from every player, nobody
+- **A camp sleeps while nobody is near.** Further than `Mob.WakeCells` (132) from every player, nobody
   could be told of a mob of it: that is as far as anyone is told of anything (`Sight.Farthest`, 64),
-  a mob's leash, and a little more. Asleep, its mobs stand at home, whole, and nothing is worked out
+  as far as a mob chases anyone (`Mob.ChaseCells`, 60), and a little more. Asleep, its mobs stand at home, whole, and nothing is worked out
   or said about them: a zone nobody has walked out into costs its server one look round a tenth of a
   second, every player against every camp. A camp going to sleep has its living mobs put home and
   mended at once, with nobody to see it.
@@ -567,10 +572,12 @@ nothing for killing one, yet).
   `attackEveryMs` (0.8 to 1s for the ones that run, 1.5 to 2s for the ones that lumber), the first no
   sooner than 0.4s after it turned on them. Someone much nearer than whoever it is after takes their
   place. An arrival still safe (*Crossing*) is left alone, as nothing can strike them.
-- **No further than its leash** (`Mob.LeashCells`, 30, from its camp's middle): a mob goes after nobody
-  who stands further out than that, gives up whoever leaves it, and stands no further out itself; with
-  nobody to go after it walks home, mending a twentieth of its health every half second, and strolls
-  again. So a mob is fought at its camp or left: led away, it turns back whole. It never steps onto a
+- **Its leash, and its chase** (`Mob.LeashCells`, 30, and `Mob.ChaseCells`, 60, from its camp's
+  middle): a mob sets upon nobody who stands further out than its leash, but follows whoever it is
+  already after out to twice that, gives them up as they leave it, and stands no further out itself;
+  with nobody to go after it walks home, mending a twentieth of its health every half second, and
+  strolls again. So a mob is fought at its camp or a good way out from it (the owner: they ran back
+  far too early at 30), and led far enough away it turns back whole. It never steps onto a
   gate's pad, so it never leaves its zone.
 - **Mobs are on one side**: no mob's blow, splash or burn lands on another
   (`GameInstance.isTeammate`), and no two of a camp stand on one cell.
@@ -878,7 +885,7 @@ requires killing them to open it").
   guard comes back in the moment it is opened.
 - **The next stands somewhere else five minutes later** (`Chest.AwayMs`; the mobs' clock looks once a
   second, `Chests.chestLook`): at another spot than the last, picked at random among those nobody is
-  within 102 cells of (`Mob.WakeCells`: as far as anyone could be told of it or its guards), so
+  within 132 cells of (`Mob.WakeCells`: as far as anyone could be told of it or its guards), so
   neither is ever seen to appear; a zone with someone near every other spot waits for one. Nothing
   says where: it is found by walking the wilds. An unopened chest stays where it is for as long as
   its world lasts.
@@ -899,6 +906,102 @@ requires killing them to open it").
   - **A notice** as it is opened: by us with what it held, or by whom.
 - **What it costs a zone's server is a look a second while none stands** (each player against each
   spot, a dozen at most) and its guards, a camp among twenty to thirty.
+
+## Townsfolk
+
+People walking about each zone's town, who keep its peace (built 2026-11-25, the owner's ask: "extend
+the NPCs to include some random characters just walking around the town. Within the bounds of a town in
+a zone, if the NPCs detect that someone is attacking another player, they should all rush over and kill
+the offending player. This makes the towns in the middle of zones \"safe areas\" where mischief can
+still happen").
+
+- **A town is a zone's region**, the disc of ground in the middle of it (*The world*: the Citadel and
+  the Acropolis, which are towns, and the large maps' arenas in the other seven), and its bounds are
+  the region's. A zone has one; a lobby's map has none, and nor does a match played on a zone's map.
+- **Its people are characters nobody plays, as a mob is** (`common/model/Townsfolk`; the server's
+  `game/Towns`): each a `Player` of the zone's match with a townsperson's id (`Townsfolk.is`, which is
+  a mob's too, `Mob.is`, so nothing scores, counts, journals or seats them), wearing a roster
+  character's look, so it is told to whoever is in sight, drawn, struck and killed as a player is.
+  **Twice as tough as the character whose look it wears** (`Townsfolk.HealthTimes`: both ends give a
+  player their health by their id and character, `Player.setCharacterId`), so whoever is wanted can't
+  cut their way out through the first two.
+- **Who lives where** (`Townsfolk.zones`, my picks: eight looks a town, some who strike from beside
+  whoever they are after and some from across the street, `TownsfolkTest` holds every town to both):
+
+  | Town | Its people wear the looks of |
+  |---|---|
+  | The Citadel | the Crusader, the Paladin, the Cleric, the Bard, the Jester, the Monk, the Blacksmith, the Inquisitor |
+  | The Wildwood | the Ranger, the Druid, the Bard, the Thornweaver, the Windwalker, the Enchantress, the Treant, the Chef |
+  | The Tundra | the Barbarian, the Valkyrie, the Berserker, the Cryomancer, the Frostbite, the Glacier, the Avalanche, the Monk |
+  | The Archipelago | the Pirate, the Tidecaller, the Musician, the Gambler, the Chef, the Cloudrunner, the Rogue, the Alchemist |
+  | The Necropolis | the Gravedigger, the Ghoul, the Banshee, the Necromancer, the Plague Doctor, the Mummy, the Revenant, the Phantom |
+  | The Colony | the Pilot, the Spaceman, the Android, the Cyborg, the Hacker, the Soldier, the Chef, the Blacksmith |
+  | The Cinderlands | the Blacksmith, the Pyromancer, the Ember, the Magma Knight, the Earthshaker, the Runesmith, the Alchemist, the Inferno |
+  | The Dunes | the Sandstorm, the Anubis, the Mummy, the Djinn, the Gladiator, the Gambler, the Sphinx, the Mudslinger |
+  | The Acropolis | the Cleric, the Gladiator, the Centaur, the Musician, the Medusa, the Minotaur, the Harpy, the Astronomer |
+
+- **Twenty-four a town, spread over it** (`Townsfolk.ToATown`; one to every 400 cells of its open
+  ground at the most, `Towns.CellsEach`): each on open ground with open ground all round it, six cells
+  or more inside the town's edge and three from its quest giver, as far from each other as that many
+  fit, the looks handed out in turn. Picked by where the town is on its map, so the same people stand on
+  the same cells every time the zone is opened, on every server and in every copy, each copy with its own.
+- **They stroll about their own streets**: a walk of up to fourteen cells from home (`StrollCells`),
+  inside the town, at a walk a client draws as one (a cell every 280ms, `StrollStepMs`), standing up to
+  six seconds between one and the next. A town's buildings are in the way of most walks, so **they
+  find their way round them** (`TownWays`: A\* over the town and as far past it as they go, a search's
+  cells capped and all of a town's searches between two looks capped, `Towns.LookBudget`). **A town sleeps
+  while nobody is near** it (further than its bounds and `WakePastEdgeCells`, 102 more, from everyone),
+  as a camp does: its people home and whole, nothing worked out or said about them.
+- **Whoever does damage to another player while either of them stands in the town has broken its
+  peace, and is wanted** (`Towns.blowLanded`, told of every blow that lands in the match, wherever it
+  lands, `ClientRegistry.struck`, and of every bite of a burn or a poison, by whoever put it there,
+  `Vitals`): for twenty seconds from the last such blow (`WantedMs`). A blow that does no damage (a
+  hold, a pull, a slow alone) breaks nothing (my call: "attacking" read as hurting). **Striking someone
+  wanted breaks nothing**: the one struck first may strike back, and anyone may join in, which is what
+  keeps it "mischief" and not murder. A mob's blow, a blow on a mob, a shot left behind by someone who
+  has gone, and a fight out in the wilds are no town's business.
+- **Every one of its people goes after whoever is wanted** within the town's reach (its bounds and
+  thirty cells, `LeashCells`), the nearest of them: a little quicker than they walk (`RushPace`, 1.15
+  times its character's pace, so nobody wanted simply walks away), round whatever is in the way, and
+  strikes with its look's primary every 0.6 seconds (`AttackEveryMs`, a little slower than a player's
+  two shots a second) once it is near enough (beside them for a blow that reaches no further, a little
+  inside its reach for one that flies) with nothing solid between, aimed where they will be when it
+  lands. Twenty-four of them at once kill a ranged character in a second or two and a fighter in a few
+  (the test: dead in under ten seconds; on the zones' own maps nearly all of them are on the wanted within ten, below). Leaving the town's reach ends the chase (they
+  stand a moment, then go back to their streets), and the twenty seconds end it too; **dying ends being
+  wanted**, and the next life starts with nobody after them.
+- **They are on everyone's side but the wanted's** (`GameInstance.isTeammate`): no blow of theirs lands
+  on anyone else, so a crowd round whoever they are after takes none of it, and nobody else's lands on
+  them, so nobody can start a fight with one (a shot flies through). Whoever is wanted can fight back,
+  which keeps them wanted. Killed, one drops nothing and scores nothing (`Lives.mobKilled`: no gold, no
+  quest kill, no tally), and is back at its home thirty seconds later (`RespawnMs`).
+- **A death to them is a death like any other**: on the tally, in the feed under "Townsfolk" with the
+  look's face, and whoever dies drops their purse where they fell, as anyone does (*Gold*), for the
+  crowd that watched. Nothing is carried through a gate: a town's word on someone is its zone's, and a
+  wanted player who gets out of reach, waits out a fight's three seconds and crosses arrives wanted by
+  nobody (my call). Leaving the world forgets it.
+- **Told as a flag on the player** (byte [49], bit 4 of every PLAYER_UPDATE: `Townsfolk.WantedFlag`;
+  common/protocol/CLAUDE.md), to everyone in sight, and to the wanted player by TCP as it turns on and
+  off, since a datagram lost would leave them not knowing.
+- **On the client** (client/render/CLAUDE.md, *The MMO's townsfolk*): one of a town's people is rimmed
+  in a friend's sky blue and its plate (its look's name) and health bar are sky blue too, until the town
+  wants us, when their rims are red; whoever a town wants has their plate in berry and **WANTED**
+  lettered over it, so a bystander sees at a glance who is fair game; and while we are wanted, a pill in a
+  notice's berry under the region's name says whose people are after us. They are nobody on the
+  scoreboard, and their deaths are no kills (`LiveStandings`, `MatchProgress`).
+- **What it costs a zone's server is nothing that shows** (a scratch benchmark on the M4, 2026-11-25,
+  each zone's real map, 300 players stepping about its town, the mobs' clock timed alone, warm): **2 to
+  4µs a 10ms step with nobody wanted**, the town's look round and two dozen strolls (24 people walking
+  about half the time: about two walking players' worth of steps told); **5 to 14µs with all 24 after
+  someone**, their ways round the streets found by A\* (10,000 cells a search at the most, 20,000 between
+  two looks, `Towns.LookBudget`), the worst step 1.4 to 2.8ms, on the mobs' own thread, never the tick's.
+  The first chase in a JVM costs ten times that while the JIT compiles it. In the same runs **every town
+  settled its 24 with none stranded** (each home reachable from the region's spawn points), and of the 24,
+  **22 to 24 came within striking distance of a wanted player standing anywhere in the town**, half of
+  them within 2.7 to 4.4 seconds and the last within ten; those that didn't were fighters held nine cells
+  out behind the ring of those who strike from further off. The world bench and the load driver's MMO runs play with nobody in the
+  towns (`townsfolk = false`; `GRIDGAME_TOWNSFOLK=off`, which `ops/kubernetes/loadtest.sh` sets for its
+  servers unless told `--townsfolk`): their players fight in the regions, which the townsfolk would end.
 
 ## Told only what is near
 
@@ -1598,9 +1701,44 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   and the yardstick's rows run again with a crowd fighting at the camps (the mobs' own clock is
   measured, *Mobs*, and is under half a percent of a core with every camp awake; what a crowd is sent
   about the mobs in its sight is not).
+- **More of the townsfolk** (*Townsfolk*, the first of them): every number played and moved (how many a
+  town has, how tough, how quick, twenty seconds wanted, the thirty-cell reach); sheets of their own and
+  what they say (they wear roster characters' looks, and are silent); whether a blow that only holds,
+  pulls or slows should break the peace; whether a wanted player should be carried wanted through a gate;
+  a sound as a town turns on someone; what they cost a zone's server measured with a crowd in the hub,
+  and the yardstick's rows run again with them in it.
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
+
+Townsfolk: `TownsfolkTest` (common: one told from a player, a lobby's bot and a mob by its id alone and
+a mob's id holding for it too; twice as tough as its look, on both ends; every zone's town people of its
+own, a few kinds, nobody twice, some who strike from beside whoever they are after and some from across
+the street, no two towns the same; everyone who lives in a town a roster character whose primary hurts
+and flies, standing off within its reach), `TownsTest` (server, on a clock of the test's own, a town of
+its own with players standing where the test puts them: a town settled as its world begins, the same
+people on the same cells every time, spread over it, nobody counting them as players, run on the mobs'
+clock, and none in a match on the same map; asleep while nobody is near, awake as someone comes within
+reach, asleep again; strolling about their homes in the town and after nobody; a blow in town making its
+striker wanted and nobody else, the striker told by TCP and the one struck seeing it, striking back and
+joining in breaking nothing; a fight out of every town no town's business, a blow from outside at
+someone in it and from inside at someone outside each breaking it; a mob's blow (one strayed into the
+town), a blow on a mob, on oneself, by nobody, of no damage, or a townsperson's own breaking nothing; the wanted killed within ten seconds with nothing
+landing on a bystander beside them, their death counted, no longer wanted, nobody after anyone, and
+back in their next life wanted by nobody; a wall across the town, the wanted behind it, and everyone from
+the far side come round its ends and striking them; none of them firing into a wall at someone in their
+reach behind it; their side everyone's but the wanted's, a shot of
+someone else's flying through one and breaking nothing, the wanted's landing and keeping them wanted
+longer; out of the town's reach given up on and everyone back about their homes; wanted to the last
+millisecond of their time and no longer, forgiven by the next look, a blow struck again keeping them wanted, and told so; a burn's bite in
+town a blow of whoever put it there; one killed scoring nothing and back at its home, whole, in its time;
+leaving the world forgetting it), `GameClientTownsfolkTest` (the client: one in sight as a player is and
+tougher than its look; whoever a town wants so by the server's word, among the other flags, and no
+longer once dead; us too, the town we were nearest, our death ending it, and a crossing's cut and a new
+match forgetting it; a townsperson's death no kill, no run, nothing in the feed; its kill of us our death
+under "Townsfolk" with its look's face; nobody on the scoreboard). Each of 39 rules was broken by hand,
+a line at a time, and every one failed a test (four first got through, and their tests were made to
+stand on them: a mob that is really in the town, the last millisecond on the clock alone, a wall between).
 
 Quests: `QuestTest` (common: someone in every zone with one quest, each for a mob and every mob one
 quest's, the counts by the kind of mob; a log's rules, a quest taken once, counting its own mob while
@@ -1718,8 +1856,8 @@ after nobody, every mob's stroll slower than its chase and none slower than a st
 damage and no sooner than its wait after the last, the first 0.4s after it turned on them even put
 down beside it; five of a camp crowding their prey each on a cell of its own and none on the prey's; a Yeti's eight cells a
 second and fifty a blow against a Jackal's seventeen and ten; hurt, turning on whoever is near enough
-to have done it; no further than its leash, giving up whoever leaves it, home and whole after; nobody
-outside the leash gone after; no mob's blow landing on another while the same blow from a player does;
+to have done it; followed well past its leash, no further than its chase, giving up whoever leaves
+it, home and whole after; nobody outside the leash gone after; no mob's blow landing on another while the same blow from a player does;
 a mob killed scoring nothing, told once, back at its home 45s on and not three; its dead counted back
 while its camp sleeps; a camp going to sleep home and whole; a mob's kill a death on its victim's
 tally; an arrival still safe left alone; rooted, not walking, and stunned, not striking; round a wall

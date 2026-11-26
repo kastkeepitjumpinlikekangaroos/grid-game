@@ -33,6 +33,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("quest_test", "QuestTest.scala", []),
     # The MMO's gold: what each mob drops and each quest pays, by how hard it is; a purse; the chest's numbers
     ("gold_test", "GoldTest.scala", []),
+    # The MMO's townsfolk: told by their ids, tougher than their looks, who lives in each zone's town and what they strike with
+    ("townsfolk_test", "TownsfolkTest.scala", []),
     ("world_data_test", "WorldDataTest.scala", []),
     ("barrier_test", "BarrierTest.scala", []),
     ("roster_balance_test", "RosterBalanceTest.scala", []),

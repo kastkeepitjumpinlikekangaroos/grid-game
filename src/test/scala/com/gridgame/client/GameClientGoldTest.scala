@@ -204,11 +204,11 @@ class GameClientGoldTest {
     inTheWorld()
     t.sight(Cx + 2, Cy + 1)
     pileFalls(1, (Cx + 4, Cy), 30)
-    pileFalls(2, (Cx + 2 + Mob.WakeCells * 2, Cy), 30)
+    pileFalls(2, (Cx + 2 + Mob.WakeCells, Cy), 30)
     assertEquals("the server only tells of what is in sight; said of further off, it is kept until we move", 2, c.goldPiles.size())
     t.sight(Cx + 3, Cy + 1)
     assertEquals(Seq(1), c.goldPiles.keySet().toArray.toSeq)
-    t.sight(Cx + 2 + Mob.WakeCells * 2, Cy + 1)
+    t.sight(Cx + 2 + Mob.WakeCells, Cy + 1)
     assertTrue("walked away from, forgotten", c.goldPiles.isEmpty)
     assertEquals("and not seen to go", 0L, c.goldGone.heard)
     // Through a gate: the zone's gold is forgotten with it
@@ -266,7 +266,7 @@ class GameClientGoldTest {
     chestStands(guards = 2)
     assertNotNull(c.chest)
     // The server has us in a cell that no longer reaches it: nothing more will be said of it
-    t.sight(Cx + 2 + Mob.WakeCells * 2, Cy + 1)
+    t.sight(Cx + 2 + Mob.WakeCells, Cy + 1)
     assertNull(c.chest)
     // Walked back, it is said again
     t.sight(Cx + 2, Cy + 1)

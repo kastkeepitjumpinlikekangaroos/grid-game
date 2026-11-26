@@ -205,6 +205,12 @@ class Player(
   /** They acted: an arrival's safety, if any is left, is over. */
   def endSafety(): Unit = if (safeUntil != 0L) safeUntil = 0L
 
+  // Client side, the MMO's world: the server says a town wants them (Townsfolk.WantedFlag, on every
+  // update about them). The server keeps its own list (server/game Towns), not this
+  @volatile private var wantedByTown = false
+  def isWantedByTown: Boolean = wantedByTown
+  def setWantedByTown(wanted: Boolean): Unit = wantedByTown = wanted
+
   def getLastFoughtAt: Long = lastFoughtAt
   def setLastFoughtAt(at: Long): Unit = { lastFoughtAt = at }
   /** They dealt damage (or took it: [[damage]] notes that itself) now. */
@@ -309,7 +315,9 @@ class Player(
 
   def setCharacterId(id: Byte): Unit = {
     this.characterId = id
-    this.maxHealth = CharacterDef.get(id).maxHealth
+    // The character's own, but for one of a town's people, who wears a character's look and is
+    // tougher than it (Townsfolk.healthOf): both ends ask here, so a health bar has the right whole
+    this.maxHealth = Townsfolk.healthOf(this.id, CharacterDef.get(id))
   }
 
   def getTeamId: Byte = teamId

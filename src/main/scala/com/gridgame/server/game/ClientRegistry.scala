@@ -59,6 +59,20 @@ class ClientRegistry {
     if (p != null) p.fought()
   }
 
+  /** Who is told of every blow that lands, if anyone is: who struck, whom, and how hard (the match's
+    * towns, which keep their peace by it: Towns.blowLanded). Called on whatever thread the blow
+    * landed on: the projectile tick's, or a connection's for a trap walked onto. */
+  @volatile var witness: (UUID, Player, Int) => Unit = _
+
+  /** A blow of `ownerId`'s has landed on `victim` for `damage` (0: one that only holds, slows or
+    * moves): the fight is noted against whoever dealt it (`dealtDamage`), and whoever is watching
+    * is told. Every place a blow lands says so here. */
+  def struck(ownerId: UUID, victim: Player, damage: Int): Unit = {
+    if (damage > 0) dealtDamage(ownerId)
+    val w = witness
+    if (w != null && ownerId != null && victim != null) w(ownerId, victim, damage)
+  }
+
   /** The character the player is playing, or was when they left; None for someone never here. */
   def characterOf(playerId: UUID): Option[Byte] = {
     val player = players.get(playerId)

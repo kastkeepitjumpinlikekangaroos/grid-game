@@ -18,6 +18,10 @@ import java.util.UUID
  * way under the feet. What is drawn on a player is centred on the middle of the figure and their
  * plate hangs over their head (PLAYER_MIDDLE_ABOVE_FEET, PLAYER_PLATE_ABOVE_FEET), all measured
  * from the soles. See render/CLAUDE.md, *A player stands on the ground*.
+ *
+ * In the MMO's world one of a town's people is rimmed in a friend's sky blue, but in red while the
+ * town wants us (we broke its peace, and they are after us), and whoever a town wants has their plate
+ * lettered WANTED (WorldOverlayPainter; design/mmo.md, *Townsfolk*).
  */
 private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierPainter, effects: StatusEffectPainter,
                                           glows: GlowEffectPainter, overlay: WorldOverlayPainter) {
@@ -185,11 +189,13 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       if (isMoving && hitFlash < 0.1f && aimDx * aimDx + aimDy * aimDy < 36) {
         spriteBatch.draw(region, drawX + 1.5f, drawY + 0.8f, spriteW, spriteH, 0.6f, 0.6f, 0.8f, 0.12f)
       }
-      // Player outline: glow brighter on hit
+      // Player outline: glow brighter on hit. One of a town's people is a friend's sky blue, until
+      // the town wants us
       val isLocal = playerId == client.getLocalPlayerId
-      val outR = if (isLocal) 1f else 0.8f + hitFlash * 0.2f
-      val outG = if (isLocal) 1f else 0.2f
-      val outB = if (isLocal) 1f else 0.2f
+      val friendly = !isLocal && Townsfolk.is(playerId) && !client.wantedByTown
+      val outR = if (isLocal) 1f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
+      val outG = if (isLocal) 1f else if (friendly) 0.72f else 0.2f
+      val outB = if (isLocal) 1f else if (friendly) 1f else 0.2f
       val outA = 0.5f + hitFlash * 0.3f
       val outOff = 1f + hitFlash * 0.5f
       spriteBatch.draw(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
@@ -217,9 +223,13 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     fxFlags |= FX_HIT // hitTime checked inside Inner method
     if (fxFlags != 0) glows.deferAdditive(screenX, spriteCenter, fxFlags, player.getChargeLevel, hitTime, playerId, player.getColorRGB)
 
-    // Health bar + name (deferred to batch pass)
+    // Health bar + name (deferred to batch pass): what they are to a town, in the MMO's world
     val charName = I18n.characterName(CharacterDef.get(player.getCharacterId))
-    overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, player.getHealth, player.getMaxHealth, player.getTeamId, player.getId, charName)
+    val kind =
+      if (Townsfolk.is(playerId)) WorldOverlayPainter.Townsperson
+      else if (player.isWantedByTown && !player.isDead) WorldOverlayPainter.Wanted
+      else WorldOverlayPainter.Plain
+    overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, player.getHealth, player.getMaxHealth, player.getTeamId, player.getId, charName, kind)
   }
 
   def drawLocal(wx: Double, wy: Double): Unit = {
@@ -327,7 +337,8 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
 
     // Health bar + name (deferred to batch pass)
     val charName = I18n.characterName(client.getSelectedCharacterDef)
-    overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, client.getLocalHealth, client.getSelectedCharacterMaxHealth, client.localTeamId, client.getLocalPlayerId, charName)
+    overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, client.getLocalHealth, client.getSelectedCharacterMaxHealth, client.localTeamId, client.getLocalPlayerId, charName,
+      if (client.wantedByTown && !client.getIsDead) WorldOverlayPainter.Wanted else WorldOverlayPainter.Plain)
   }
 
   private def drawSwoopTrail(wx: Double, wy: Double, displaySz: Int): Unit = {

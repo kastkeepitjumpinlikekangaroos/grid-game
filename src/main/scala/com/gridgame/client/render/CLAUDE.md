@@ -35,10 +35,10 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/DeathAndTeleportPainter` | deaths and teleports |
 | `world/BlastPainter` | the frame's blasts, in their two layers, their lights and the air they shake (render/blasts) |
 | `world/BloodPainter`, `world/Blood` | the blood a hit draws: its drops in the air over the frame, their splats on the ground (*A hit draws blood*) |
-| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame |
+| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*) |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
-| `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
+| `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by, the notice of a change; and the two cards over the HUD, the talk with a quest giver and the quest log (`QuestPanel` lays them out and says what each button does) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, or of a request refused |
@@ -800,6 +800,26 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     map: a dozen of them were another 0.3 to 0.8 ms of the GPU's frame, for a glow the ground marks
     already give the dark maps, so a pile has none. The chest alone, before there were piles,
     measured within the bench's noise.
+- **The MMO's townsfolk** (design/mmo.md, *Townsfolk*; `world/PlayerPainter`, `world/WorldOverlayPainter`,
+  `hud/RegionPainter`). A town's people are players to the renderer, wearing roster characters' looks,
+  so everything has to say they are no player, and say who they are after:
+  - **One of them is a friend until the town wants us**: rimmed in sky blue where another player's rim
+    is red, its plate (its look's name) in a pale sky blue on a sky-rimmed pill, its health bar sky blue
+    (`WorldOverlayPainter.Townsperson`). While the town wants us their rims are red, as an enemy's are.
+    Told from a player by its id (`Townsfolk.is`), which allocates nothing.
+  - **Whoever a town wants has WANTED over their plate**, in berry with the damage numbers' heavy outline,
+    pulsing a little, and their name in a pale berry on a berry-rimmed pill (`WorldOverlayPainter.Wanted`):
+    what a bystander reads from across the screen, since anyone may strike them without breaking the
+    peace. The word is made once; nothing is drawn for the dead. Ours too, while we are wanted.
+  - **While a town wants us** a pill in a notice's berry hangs under the region's name, its dot beating
+    twice a second: "Wanted: the people of The Citadel are after you" (the region we were nearest as it
+    began: `client.wantedBy`), made again only when that changes.
+  - They are nobody on the scoreboard (`LiveStandings` leaves out whoever `Townsfolk.is`), and a KILL of
+    one is a death and no more, as a mob's is; their kill of us is under "Townsfolk" in the feed and on
+    the death screen, with their look's face.
+  The golden frames' `townsfolk_<zone>` (each zone's people about its middle, one turned on a wanted
+  player with a blow in the air) and `townsfolk_wanted_us` (the notice, our plate, their red rims) are
+  where it is looked at; `--lang=ko` and `zh_CN` for how the words fit.
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its
@@ -1149,7 +1169,7 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), and its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

@@ -92,7 +92,8 @@ trait Arrivals { this: GameInstance =>
     val it = registry.getPlayerValues.iterator()
     while (it.hasNext) {
       val p = it.next()
-      if (!p.isDead && !p.getId.equals(self)) {
+      // (Not a town's people, who walk its streets and are no threat to an arrival: Towns)
+      if (!p.isDead && !p.getId.equals(self) && !Townsfolk.is(p.getId)) {
         val at = p.getPosition
         if (at.getX >= x0 - reach && at.getX <= x1 + reach && at.getY >= y0 - reach && at.getY <= y1 + reach) {
           if (n == nearX.length) { nearX = java.util.Arrays.copyOf(nearX, n * 2); nearY = java.util.Arrays.copyOf(nearY, n * 2) }

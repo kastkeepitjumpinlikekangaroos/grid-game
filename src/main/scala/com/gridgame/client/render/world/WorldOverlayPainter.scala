@@ -1,6 +1,7 @@
 package com.gridgame.client.render
 package world
 
+import com.gridgame.client.i18n.Messages
 import com.gridgame.common.Constants
 
 import java.util.UUID
@@ -13,6 +14,11 @@ import java.util.UUID
  * They are noted where they are in the world as it is drawn (the zoomed world's units) and drawn in
  * the widest view's (`overlayScale` times as many), so they are the same size on the screen at any
  * camera zoom, over wherever their player is drawn.
+ *
+ * In the MMO's world a plate says what its player is to the town they stand in (design/mmo.md,
+ * *Townsfolk*): one of a town's people has its name in the sky blue of a friend, and its health in
+ * it; whoever broke a town's peace has their name in berry and WANTED lettered over it, so a
+ * bystander sees at a glance who the townsfolk are after, and that they may join in.
  */
 private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: ParticleSpawner) {
   import ctx._
@@ -40,9 +46,12 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
   private val _deferBarTeam = new Array[Byte](MAX_DEFERRED_BARS) // teamId
   private val _deferBarId = new Array[UUID](MAX_DEFERRED_BARS)   // playerId
   private val _deferBarName = new Array[String](MAX_DEFERRED_BARS) // charName
+  private val _deferBarKind = new Array[Byte](MAX_DEFERRED_BARS)  // WorldOverlayPainter.Plain, Townsperson, Wanted
   private var _deferBarCount = 0
+  private var sWanted: String = _
 
-  def deferHealthBar(cx: Double, topY: Double, hp: Int, maxHp: Int, team: Byte, pid: UUID, name: String): Unit = {
+  def deferHealthBar(cx: Double, topY: Double, hp: Int, maxHp: Int, team: Byte, pid: UUID, name: String,
+                     kind: Byte = WorldOverlayPainter.Plain): Unit = {
     if (_deferBarCount >= MAX_DEFERRED_BARS) return
     val i = _deferBarCount
     _deferBarCX(i) = cx
@@ -52,6 +61,7 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     _deferBarTeam(i) = team
     _deferBarId(i) = pid
     _deferBarName(i) = name
+    _deferBarKind(i) = kind
     _deferBarCount += 1
   }
 
@@ -66,13 +76,16 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     shapeBatch.setAlphaMultiplier(overlayAlpha)
     i = 0
     while (i < _deferBarCount) {
-      drawHealthBar(_deferBarCX(i), _deferBarTY(i), _deferBarHP(i), _deferBarMax(i), _deferBarTeam(i), _deferBarId(i))
+      drawHealthBar(_deferBarCX(i), _deferBarTY(i), _deferBarHP(i), _deferBarMax(i), _deferBarTeam(i), _deferBarId(i),
+        _deferBarKind(i))
       i += 1
     }
     // Draw all name backgrounds in one shapes batch (dark pill behind each name)
     i = 0
+    var anyWanted = false
     while (i < _deferBarCount) {
-      drawNameBackground(_deferBarName(i), _deferBarCX(i), _deferBarTY(i))
+      drawNameBackground(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
+      if (_deferBarKind(i) == WorldOverlayPainter.Wanted) anyWanted = true
       i += 1
     }
     shapeBatch.resetModifiers()
@@ -80,13 +93,23 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     beginSprites()
     i = 0
     while (i < _deferBarCount) {
-      drawCharacterNameDirect(_deferBarName(i), _deferBarCX(i), _deferBarTY(i))
+      drawCharacterNameDirect(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
       i += 1
+    }
+    // WANTED over whoever a town is after, in the same batch
+    if (anyWanted) {
+      if (sWanted == null) sWanted = Messages.t("WANTED")
+      i = 0
+      while (i < _deferBarCount) {
+        if (_deferBarKind(i) == WorldOverlayPainter.Wanted) drawWantedTag(_deferBarCX(i), _deferBarTY(i))
+        i += 1
+      }
     }
     _deferBarCount = 0
   }
 
-  private def drawHealthBar(screenCenterX: Double, spriteTopY: Double, health: Int, maxHealth: Int, teamId: Byte, playerId: UUID): Unit = {
+  private def drawHealthBar(screenCenterX: Double, spriteTopY: Double, health: Int, maxHealth: Int, teamId: Byte, playerId: UUID,
+                            kind: Byte): Unit = {
     val barW = Constants.HEALTH_BAR_WIDTH_PX.toFloat
     val barH = Constants.HEALTH_BAR_HEIGHT_PX.toFloat
     val barX = (screenCenterX - barW / 2).toFloat
@@ -109,6 +132,8 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
       case 4 => fr = 0.95f; fg = 0.77f; fb = 0.06f
       case _ => fr = 0.2f; fg = 0.8f; fb = 0.2f
     }
+    // One of a town's people: its health in a friend's sky blue (they are nobody's enemy but the wanted's)
+    if (kind == WorldOverlayPainter.Townsperson) { fr = 0.36f; fg = 0.74f; fb = 1f }
 
     // Smooth drain bar (white ghost segment that shrinks behind the real bar)
     var smoothSlot = smoothHealthMap.get(playerId)
@@ -181,16 +206,35 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     (spriteTopY - Constants.HEALTH_BAR_OFFSET_Y - Constants.HEALTH_BAR_HEIGHT_PX - fontMedium.charHeight * nameScale - 2).toFloat
 
   /** Draw a character's name without calling beginSprites() — used by flushDeferredBars. On its
-    * dark plate it needs no outline, which was four more copies of every glyph. */
-  private def drawCharacterNameDirect(name: String, screenCenterX: Double, spriteTopY: Double): Unit = {
+    * dark plate it needs no outline, which was four more copies of every glyph. White, but a
+    * townsperson's in pale sky and a wanted player's in pale berry. */
+  private def drawCharacterNameDirect(name: String, screenCenterX: Double, spriteTopY: Double, kind: Byte): Unit = {
     val sc = nameScale
     val textW = fontMedium.measureWidth(name, sc)
+    var r = 1f; var g = 1f; var b = 1f
+    if (kind == WorldOverlayPainter.Townsperson) { r = 0.72f; g = 0.87f; b = 1f }
+    else if (kind == WorldOverlayPainter.Wanted) { r = 1f; g = 0.66f; b = 0.70f }
     fontMedium.drawText(spriteBatch, name, (screenCenterX - textW / 2).toFloat, nameTop(spriteTopY),
-      1f, 1f, 1f, overlayAlpha, sc)
+      r, g, b, overlayAlpha, sc)
   }
 
-  /** Draw dark pill background behind character name — called before name sprites pass. */
-  private def drawNameBackground(name: String, screenCenterX: Double, spriteTopY: Double): Unit = {
+  // How tall WANTED stands over a plate, in the overlay's units
+  private val WANTED_UNITS = 15f
+
+  /** WANTED, in berry with the damage numbers' heavy outline, over the plate of whoever a town is after,
+    * pulsing a little: what a bystander reads from across the screen. */
+  private def drawWantedTag(screenCenterX: Double, spriteTopY: Double): Unit = {
+    val sc = WANTED_UNITS / fontMedium.fontSize
+    val w = fontMedium.measureWidth(sWanted, sc)
+    val y = nameTop(spriteTopY) - 4f - fontMedium.charHeight * sc
+    val pulse = 0.8f + 0.2f * Math.sin(animationTick * 0.12f).toFloat
+    fontMedium.drawTextOutlinedHeavy(spriteBatch, sWanted, (screenCenterX - w / 2).toFloat, y,
+      1f, 0.365f * pulse + 0.1f, 0.459f * pulse, overlayAlpha, sc)
+  }
+
+  /** Draw dark pill background behind character name — called before name sprites pass. Its border a
+    * townsperson's sky or a wanted player's berry. */
+  private def drawNameBackground(name: String, screenCenterX: Double, spriteTopY: Double, kind: Byte): Unit = {
     val sc = nameScale
     val nameY = nameTop(spriteTopY)
     val textW = fontMedium.measureWidth(name, sc)
@@ -204,7 +248,9 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
       0.06f, 0.06f, 0.12f, 0.70f,
       0.02f, 0.02f, 0.05f, 0.80f)
     // Subtle border, rounded like the plate (a square one stuck out past its corners)
-    shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.4f, 0.4f, 0.5f, 0.20f)
+    if (kind == WorldOverlayPainter.Townsperson) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.30f, 0.72f, 1f, 0.45f)
+    else if (kind == WorldOverlayPainter.Wanted) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 1f, 0.365f, 0.459f, 0.75f)
+    else shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.4f, 0.4f, 0.5f, 0.20f)
     // Top edge highlight
     shapeBatch.strokeLine(bgX + 4f, bgY + 0.5f, bgX + bgW - 4f, bgY + 0.5f, 1f, 1f, 1f, 1f, 0.08f)
   }
@@ -271,4 +317,11 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
       damageNumbers.render(spriteBatch, _worldToScreenXFn, _worldToScreenYFn)
     }
   }
+}
+
+private[render] object WorldOverlayPainter {
+  /** What a plate is: anyone's, one of a town's people's, or the plate of someone a town wants (design/mmo.md, *Townsfolk*). */
+  final val Plain: Byte = 0
+  final val Townsperson: Byte = 1
+  final val Wanted: Byte = 2
 }

@@ -68,9 +68,10 @@ private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val 
  *  - **Awake, a mob strolls** a few cells about its home, and **sets upon a player who comes within
  *    its `aggroCells`**, or, hurt, upon the nearest within Mob.ProvokedCells: it walks at them at its
  *    character's pace, round whatever is in the way (a search of the ground near it), and strikes with
- *    its primary every `attackEveryMs` once it is as near as it stands off. It goes after nobody who
- *    is further than Mob.LeashCells from its camp's middle, and no further than that itself: with
- *    nobody left to go after it walks home, mending as it goes.
+ *    its primary every `attackEveryMs` once it is as near as it stands off. It sets upon nobody who
+ *    is further than Mob.LeashCells from its camp's middle, but follows whoever it is after out to
+ *    Mob.ChaseCells, and no further than that itself: with nobody left to go after it walks home,
+ *    mending as it goes.
  *  - **Mobs are on one side**: no mob's blow lands on another (GameInstance.isTeammate), and none
  *    stands where another of its camp stands.
  *  - **Killed, it is back at its home Mob.RespawnMs later** (Lives.respawn, which asks `mobHome`).
@@ -97,8 +98,9 @@ trait Mobs { this: GameInstance =>
   /** Does this world have mobs? */
   def hasMobs: Boolean = camps.length > 0
 
-  /** How many players are in the match: everyone in it (its registry) but its mobs. */
-  def playerCount: Int = registry.size - byId.size
+  /** How many players are in the match: everyone in it (its registry) but its mobs and its towns'
+    * people (Towns). */
+  def playerCount: Int = registry.size - byId.size - folkCount
 
   /** The world's camps with their mobs, as they stand (the tests', and the status line's). */
   private[server] def mobCamps: Array[MobCamp] = camps
@@ -212,9 +214,10 @@ trait Mobs { this: GameInstance =>
   }
 
   /** The cells of a camp its mobs may live on, in the order they are taken: open ground of the
-    * zone's own with open ground all round it, on no gate's pad, each two cells or more from every
-    * one before it while there are such (then any); and none within `clear` cells of its middle (a
-    * chest's guards stand round it, not on it). */
+    * zone's own with open ground all round it, on no gate's pad, the first `camp.count` of them as
+    * far apart as there is room for (Mobs.HomesApart cells from one another, or failing that fewer,
+    * down to two: a camp spread over its disc, not huddled at one spot of it), then the rest; and
+    * none within `clear` cells of its middle (a chest's guards stand round it, not on it). */
   private def homesOf(camp: Camp, clear: Int = -1): Array[Position] = {
     val open = Array.newBuilder[Position]
     var y = camp.y - camp.radius
@@ -236,9 +239,12 @@ trait Mobs { this: GameInstance =>
       val t = cells(i); cells(i) = cells(j); cells(j) = t
       i -= 1
     }
-    val apart = cells.foldLeft(Vector.empty[Position]) { (taken, c) =>
-      if (taken.forall(t => Math.max(Math.abs(t.getX - c.getX), Math.abs(t.getY - c.getY)) >= 2)) taken :+ c else taken
+    def spaced(gap: Int): Vector[Position] = cells.foldLeft(Vector.empty[Position]) { (taken, c) =>
+      if (taken.forall(t => Math.max(Math.abs(t.getX - c.getX), Math.abs(t.getY - c.getY)) >= gap)) taken :+ c else taken
     }
+    var gap = Mobs.HomesApart
+    var apart = spaced(gap)
+    while (apart.length < camp.count && gap > 2) { gap -= 1; apart = spaced(gap) }
     (apart ++ cells.filterNot(apart.contains)).toArray
   }
 
@@ -270,10 +276,9 @@ trait Mobs { this: GameInstance =>
     // The zone's chest, which is put down from this clock since its guards are a camp of it (Chests)
     if (look) chestLook(now)
     val cs = camps
-    if (cs.length == 0) { if (look) thoughtAt = now; return }
     if (look) {
       thoughtAt = now
-      think(cs, now)
+      if (cs.length > 0) think(cs, now)
     }
     var i = 0
     while (i < cs.length) {
@@ -284,6 +289,8 @@ trait Mobs { this: GameInstance =>
       }
       i += 1
     }
+    // The towns' people, who are run as the mobs are: their look round, and their steps (Towns)
+    tickTowns(now, look)
   }
 
   // ── Looking round: who is near, who each mob is after, a blow, the dead back ──
@@ -400,8 +407,8 @@ trait Mobs { this: GameInstance =>
     if (hadTarget && !stillAfter(c, m.target)) m.target = null
     val cx = pos.getX - c.camp.x
     val cy = pos.getY - c.camp.y
-    if (cx * cx + cy * cy > Mobs.LeashSq) {
-      // Past the end of its leash (led there, thrown or dragged): it gives up whoever it was after,
+    if (cx * cx + cy * cy > Mobs.ChaseSq) {
+      // As far out as it chases anyone (led there, thrown or dragged): it gives up whoever it was after,
       // and goes home
       m.target = null
       if (!m.returning) { m.returning = true; m.clearRoute() }
@@ -430,13 +437,13 @@ trait Mobs { this: GameInstance =>
   }
 
   /** Is `t` still someone this camp's mobs go after: in the world as they were, alive, and within
-    * the leash of the camp's middle? */
+    * as far as its mobs chase anyone from the camp's middle (Mob.ChaseCells)? */
   private def stillAfter(c: MobCamp, t: Player): Boolean = {
     if ((registry.get(t.getId) ne t) || !worthChasing(t)) return false
     val pos = t.getPosition
     val dx = pos.getX - c.camp.x
     val dy = pos.getY - c.camp.y
-    dx * dx + dy * dy <= Mobs.LeashSq
+    dx * dx + dy * dy <= Mobs.ChaseSq
   }
 
   private def distSq(a: Position, b: Position): Float = {
@@ -650,8 +657,8 @@ trait Mobs { this: GameInstance =>
     else (sy != 0 && tryStep(c, m, pos, 0, sy)) || (sx != 0 && tryStep(c, m, pos, sx, 0))
   }
 
-  /** How far from its camp's middle (squared) a mob standing at (x, y) may step: a step past its
-    * leash, or, thrown or dragged further out than that, no further than it is. */
+  /** How far from its camp's middle (squared) a mob standing at (x, y) may step: a step past where
+    * it gives up a chase, or, thrown or dragged further out than that, no further than it is. */
   private def roamSq(c: MobCamp, x: Int, y: Int): Int = {
     val dx = x - c.camp.x
     val dy = y - c.camp.y
@@ -784,6 +791,9 @@ trait Mobs { this: GameInstance =>
 }
 
 object Mobs {
+  /** How far apart a camp's mobs live, cell from cell along the longer way, where its disc has room
+    * (Mobs.homesOf; down to two where it hasn't, as round a chest). Two had a camp of five huddled. */
+  private[server] val HomesApart: Int = 4
   /** How often a started world's mobs are run (the "mobs" clock): a step goes out within this of
     * when it falls due. */
   private[server] val StepMs: Long = 10L
@@ -812,8 +822,9 @@ object Mobs {
   private[game] val NoCamps: Array[MobCamp] = Array.empty
   private[game] val WakeSq: Int = Mob.WakeCells * Mob.WakeCells
   private[game] val LeashSq: Int = Mob.LeashCells * Mob.LeashCells
-  // A mob stands no further from its camp's middle than a step past its leash
-  private[game] val RoamSq: Int = (Mob.LeashCells + 2) * (Mob.LeashCells + 2)
+  private[game] val ChaseSq: Int = Mob.ChaseCells * Mob.ChaseCells
+  // A mob stands no further from its camp's middle than a step past where it gives up a chase
+  private[game] val RoamSq: Int = (Mob.ChaseCells + 2) * (Mob.ChaseCells + 2)
 
   // The eight steps, the four straight ones first
   private[game] val StepX: Array[Int] = Array(1, -1, 0, 0, 1, 1, -1, -1)

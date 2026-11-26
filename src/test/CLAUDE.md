@@ -188,6 +188,16 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   what she has, never assuming how much. She is killed with `E2EServer.kill` too, and waits out the
   real three seconds for her next life), and `ZoneServerTest`'s crossing and drain carry a purse
   (`E2EServer.earn`, `gold`).
+- The MMO's townsfolk (design/mmo.md, *Townsfolk*, whose *Tests* lists the cases): `TownsfolkTest`
+  (common/model) is them as data; `TownsTest` (server/) a `SimMatch` made `persistent` on a map of the
+  test's own with one region, its town, and no camps, players standing where the test puts them. A blow
+  is a shot of the player's launched three cells from whoever it is at (`shoot`), on a line nobody else
+  stands on, since a shot strikes the first it reaches and a town's people are struck by the wanted's;
+  `m.tick()` flies it without running the mobs' clock, so nobody of the town stirs while a case strikes
+  and places people, and `advance` plays the chase. Someone a case keeps alive through a chase is made
+  tough (`tough`), and someone it wants left alone is put out of the town's reach, where its people go
+  after nobody but the town stays awake (`AwayX`). A blow said to have landed can be told straight to
+  `registry.struck`, which is where every blow in the match is told from.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every

@@ -651,7 +651,7 @@ class GoldTest {
     // Someone within a camp's waking of each of the other two spots
     val others = Spots.filterNot(_ == c.spot)
     at(p, others(0).x - 60, others(0).y)
-    val q = m.join(CharacterId.Spaceman, others(1).x, others(1).y - (Mob.WakeCells - 2))
+    val q = m.join(CharacterId.Spaceman, others(1).x, others(1).y + (if (others(1).y > Size / 2) -1 else 1) * (Mob.WakeCells - 2))
     m.advance(20000)
     assertNull("nowhere it wouldn't be seen to appear: it waits", m.instance.chest)
     // The one by the first walks off: that spot is quiet now, and the other still isn't

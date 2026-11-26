@@ -39,6 +39,8 @@ trait Lives { this: GameInstance =>
           s", at (${pos.getX},${pos.getY})")
       // In a world with gold in it, whoever dies drops all they carry where they fell (Gold)
       spillGold(victim)
+      // And whoever a town wanted has paid for it (Towns)
+      pardon(victimId)
     }
     if (killerId != null) {
       killTracker.recordKill(killerId, victimId)
@@ -156,9 +158,9 @@ trait Lives { this: GameInstance =>
         set.toSet
       }
       handler.resetAttacks(playerId)
-      // A mob comes back where it lives. In a world that doesn't end, a player near where they
+      // A mob comes back where it lives, and so does one of a town's people. In a world that doesn't end, a player near where they
       // fell: the region they fell in, or the nearest
-      val home = mobHome(playerId)
+      val home = { val camp = mobHome(playerId); if (camp != null) camp else folkHome(playerId) }
       val sp =
         if (home != null) home
         else if (persistent) worldSpawn(player.getPosition, playerId)

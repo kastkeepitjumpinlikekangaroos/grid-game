@@ -179,7 +179,9 @@ trait MatchProgress { this: GameClient =>
         // is all. Nothing is scored for it, so nothing is counted, listed or announced here either;
         // the tally the packet carries is its killer's as it stood. (Its own kill of a player is a
         // kill like any other, below: the feed names it, and the death is counted.)
-        if (victimId != null && CharacterDef.isMob(victimCharacter)) {
+        // So is one of a town's people (design/mmo.md, *Townsfolk*), who wears a character's look, and
+        // is told apart by its id
+        if (victimId != null && (CharacterDef.isMob(victimCharacter) || Townsfolk.is(victimId))) {
           heardMobKilled(victimId)
           return
         }
@@ -193,10 +195,12 @@ trait MatchProgress { this: GameClient =>
         _talliesChanged += 1
 
         // Add to kill feed (using character names)
-        val killerName = if (killerId.equals(localPlayerId)) Messages.t("You") else {
-          val p = findPlayer(killerId)
-          if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId)) else killerId.toString.substring(0, 8)
-        }
+        val killerName = if (killerId.equals(localPlayerId)) Messages.t("You")
+          else if (Townsfolk.is(killerId)) Messages.t(Townsfolk.Name)
+          else {
+            val p = findPlayer(killerId)
+            if (p != null) I18n.characterName(CharacterDef.get(p.getCharacterId)) else killerId.toString.substring(0, 8)
+          }
         val victimName = if (victimId != null && victimId.equals(localPlayerId)) Messages.t("You") else {
           if (victimId != null) {
             val p = findPlayer(victimId)
@@ -209,7 +213,9 @@ trait MatchProgress { this: GameClient =>
         // Track who killed the local player (for death screen)
         if (victimId != null && victimId.equals(localPlayerId)) {
           val killerP = findPlayer(killerId)
-          lastKillerCharacterName = if (killerP != null) I18n.characterName(CharacterDef.get(killerP.getCharacterId)) else "?"
+          lastKillerCharacterName =
+            if (Townsfolk.is(killerId)) Messages.t(Townsfolk.Name)
+            else if (killerP != null) I18n.characterName(CharacterDef.get(killerP.getCharacterId)) else "?"
           lastKillerCharacter = if (killerP != null) killerP.getCharacterId else -1
           // A moment a player may mean ("right before I died"), for a problem report's timeline
           Diagnostics.noticed(NoticedKind.Died, if (killerP != null) killerP.getCharacterId.toInt else -1,

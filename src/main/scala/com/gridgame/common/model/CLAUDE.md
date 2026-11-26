@@ -27,7 +27,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `isMob`, `mobNamed` for the name a map gives one). **`all` and `isValid` are what a player may
   be**, and never a mob: whatever lists the characters to pick, or holds a client's pick to the
   roster, asks those; whatever draws, names or looks up whoever is in a match asks `get` and
-  `isKnown`. `Mob` has the rules every mob keeps (its leash, how far a hurt one looks, how long it
+  `isKnown`. `Mob` has the rules every mob keeps (its leash and how far past it it chases, how far a hurt one looks, how long it
   stays dead, how near a player wakes its camp, its stroll) and its ids (`Mob.id`, `Mob.is`: bots'
   ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
 - **The MMO's people and their quests** — `NpcDef.all` (one for each zone: a name, what they are,
@@ -45,6 +45,13 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chest
   that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
   zone is without one, where its guards stand and how many: design/mmo.md, *The chest*).
+- **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
+  characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
+  town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past
+  the mobs', so `Mob.is` and `TeamAssignment.isBot` hold for them too); twice as tough as their look
+  (`healthOf`, which `Player.setCharacterId` asks on both ends); and the numbers of the peace they keep
+  (how long whoever breaks it is wanted, how far past the town they go after them, how quick, how often
+  they strike, the flag a PLAYER_UPDATE carries it in). The server's `game/Towns` runs them.
 - **Projectiles** — `ProjectileDef` (what a type does; `ProjectileType` names the ids,
   `OnHitEffect.scala` the effects) is a registry filled by `CharacterDef`; `ProjectileDef.get`
   makes sure `CharacterDef` has initialized, so the first lookup anywhere finds every type.

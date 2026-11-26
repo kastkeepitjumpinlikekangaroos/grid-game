@@ -49,7 +49,7 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
 | `node-tuning/` | a real cluster's nodes' socket buffers raised for the zone servers (*A node's receive buffers*): applied on its own, never on kind |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
-| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients, with `--zone-servers=n --cross` its players crossing from zone to zone, with `--zone-servers=n` and the driver's `--in=<zones>` each zone on a server of its own, busy or idle, and with `--zone-seats` copies of a zone that fills (*The MMO's world, from real clients*, *Crossing, from real clients*, *Zones on servers of their own*, *Copies of the hub, from real clients*) |
+| `loadtest.sh`, `loadtest_report.py` | what one match server plays at once, measured (*How many matches a match server plays*); with `--mmo`, the MMO's world from real clients (its towns empty unless `--townsfolk`), with `--zone-servers=n --cross` its players crossing from zone to zone, with `--zone-servers=n` and the driver's `--in=<zones>` each zone on a server of its own, busy or idle, and with `--zone-seats` copies of a zone that fills (*The MMO's world, from real clients*, *Crossing, from real clients*, *Zones on servers of their own*, *Copies of the hub, from real clients*) |
 | `worldbench.sh` | the world bench (design/mmo.md, *How many it holds*) on Linux, in a container (*The world bench on Linux*) |
 
 ## How it is laid out
@@ -363,6 +363,11 @@ the zone server's working directory, which the image keeps in `/app`: with `--mm
 links it into `/data`, the central server's (a match server's pod runs in `/app`, so on kind the world
 opens there as deployed). Not capacity, which the world bench measures, but the cost and the round
 trips of real connections.
+
+**The towns are empty in a load test** (since 2026-11-25): the script gives the servers that play the
+world `GRIDGAME_TOWNSFOLK=off`, as the driver's players fight in its regions and a town's people would hunt
+them down (design/mmo.md, *Townsfolk*); `--townsfolk` leaves them in. Every number below is from before
+there were any.
 
 Measured 2026-11-21 (`--mmo --pin=4-7 --others=0-3 --memory=2g -- --stages=100,200,300 --hold=40`,
 the kind cluster paused): every client in the world within 13s of its stage starting, none out of it

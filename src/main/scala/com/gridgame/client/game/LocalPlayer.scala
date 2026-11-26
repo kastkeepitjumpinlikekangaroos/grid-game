@@ -260,6 +260,8 @@ trait LocalPlayer { this: GameClient =>
     // out between them and blinked the bubbles off. The update for its last tick clears it.
     if ((flags2 & 0x02) != 0) poisonedUntil.set(now + 3000)
     else poisonedUntil.set(0)
+    // A town of the MMO's world wants us: we broke its peace, and its people are after us (Townsfolk)
+    heardWanted((flags2 & Townsfolk.WantedFlag) != 0, now)
     // Don't overwrite local phased state from server echo — local timer is authoritative
     // Server echoes phased flag to confirm it, but we don't reset the timer. The same goes
     // for a barrier (flags2 bit 2): we raise, turn and drop our own, and the server's view
@@ -291,8 +293,35 @@ trait LocalPlayer { this: GameClient =>
 
   /** We are dead: by an update that says so, or the server's word of the kill (GameEvent.KILL,
     * OtherPlayers.heardKilled), whichever comes first. Until the respawn puts us back. */
+  /**
+   * Does a town of the MMO's world want us (design/mmo.md, *Townsfolk*)? We broke its peace: its people
+   * are after us, and anyone may strike us without breaking it. The server's word, a flag on every
+   * update about us; dying ends it, and so does the time running out, which the server says.
+   */
+  @volatile var wantedByTown = false
+  /** When the server last said we became wanted, on the system's clock (the HUD's notice), and the
+    * town whose peace we broke: the region we were nearest then. */
+  @volatile var wantedSince = 0L
+  @volatile var wantedBy: Region = _
+
+  private[game] def heardWanted(wanted: Boolean, now: Long): Unit = {
+    if (wanted && !wantedByTown) {
+      wantedSince = now
+      val w = currentWorld.get()
+      val at = localPosition.get()
+      wantedBy = if (w != null && at != null) w.nearestRegion(at.getX, at.getY) else null
+    }
+    wantedByTown = wanted
+  }
+
+  /** A town's word on us is its zone's: forgotten with the match, and at a crossing's cut (the next
+    * zone's server knows nothing of it, and says nothing). */
+  private[game] def forgetWanted(): Unit = { wantedByTown = false; wantedBy = null }
+
   private[game] def died(): Unit = {
     localHealth.set(0)
+    // A town wants us no longer: we have paid
+    wantedByTown = false
     if (!isDead) {
       isDead = true
       isRespawning = true

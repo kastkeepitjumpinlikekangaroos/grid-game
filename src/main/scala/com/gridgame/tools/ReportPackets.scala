@@ -215,7 +215,7 @@ object ReportPackets {
   def updateEffects(flags1: Int, flags2: Int): Seq[String] = {
     val one = Seq(0x01 -> "shield", 0x02 -> "gem", 0x04 -> "frozen", 0x08 -> "phased", 0x10 -> "burning", 0x20 -> "speed",
       0x40 -> "rooted", 0x80 -> "slowed").collect { case (bit, n) if (flags1 & bit) != 0 => n }
-    val two = Seq(0x01 -> "stunned", 0x02 -> "poisoned", 0x04 -> "barrier").collect { case (bit, n) if (flags2 & bit) != 0 => n }
+    val two = Seq(0x01 -> "stunned", 0x02 -> "poisoned", 0x04 -> "barrier", 0x08 -> "airborne", 0x10 -> "wanted").collect { case (bit, n) if (flags2 & bit) != 0 => n }
     one ++ two
   }
 

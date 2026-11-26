@@ -19,9 +19,15 @@ final case class MobTraits(aggroCells: Float, attackEveryMs: Int, standOffCells:
 /** The rules every mob keeps (the server runs them: server/game `Mobs`), and how one is told from a
   * player. */
 object Mob {
-  /** How far from its camp's middle a mob goes after anyone, and how far from it a player can stand
-    * and still be gone after: past it the mob gives up and walks home. */
+  /** How far from its camp's middle a player can stand and still be set upon: a mob turns on nobody
+    * further out than this (so a camp is kept this far and its reach from another, and from where
+    * anyone comes into a zone). */
   val LeashCells: Int = 30
+
+  /** How far from its camp's middle a mob follows whoever it is already after, and goes itself: past
+    * it, it gives them up and walks home. Twice its leash, so someone it has set upon is chased well
+    * out of the camp before it turns back. */
+  val ChaseCells: Int = 60
 
   /** How near a mob that has just been hurt looks for whoever did it: further than it sets upon
     * someone who has only walked by, since most of the roster strikes from further off than that. */
@@ -32,11 +38,12 @@ object Mob {
 
   /**
    * How near a camp's middle a player must be for its mobs to be awake: as far as anyone could be
-   * and still be told of a mob that has gone to the end of its leash ([[Sight.Farthest]]), and a
+   * and still be told of a mob that has chased someone as far as it goes ([[ChaseCells]],
+   * [[Sight.Farthest]]), and a
    * little more, so a camp is up before anyone sees it. Further off than this from everyone, a camp
    * sleeps: its mobs stand at home, whole, and nothing is worked out or said about them.
    */
-  val WakeCells: Int = Sight.Farthest + LeashCells + 8
+  val WakeCells: Int = Sight.Farthest + ChaseCells + 8
 
   /** How far a mob strolls from where it stood as its camp was made, at the most. */
   val StrollCells: Int = 4

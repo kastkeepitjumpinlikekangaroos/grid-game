@@ -210,6 +210,9 @@ object WorldBench {
     }
     val gi = new GameInstance(1.toShort, MatchLauncher.resolveWorldPath("worlds/" + map), 0, host)
     gi.persistent = true
+    // Its players fight at the hub, which the town's people would end (design/mmo.md, *Townsfolk*): what
+    // is measured is what telling a fight costs, as it was before there were any
+    gi.townsfolk = false
     if (!everyone) {
       gi.tellOnlyWhoIsNear()
       gi.nearby.handOutOn = handOut

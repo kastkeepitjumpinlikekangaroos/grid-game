@@ -222,6 +222,8 @@ trait OtherPlayers { this: GameClient =>
     } else {
       player.clearPoison()
     }
+    // Wanted by a town of the MMO's world: they broke its peace (Townsfolk), and anyone may strike them
+    player.setWantedByTown((flags2 & Townsfolk.WantedFlag) != 0)
     heardBarrierOf(player, packet, now)
     // Heard of: whoever nothing is heard of goes out of sight, in a world told by range (InSight)
     player.updateHeartbeat()
@@ -291,8 +293,9 @@ trait OtherPlayers { this: GameClient =>
       if (player != null && !player.isDead) {
         if (x != 0 || y != 0) player.setPosition(new Position(x, y))
         player.setHealth(0)
-        // The dead hold nothing up
+        // The dead hold nothing up, and a town wants them no longer: they have paid
         player.dropBarrier()
+        player.setWantedByTown(false)
         recordDeath(player)
       }
     }
@@ -334,6 +337,7 @@ trait OtherPlayers { this: GameClient =>
     player.clearBurn()
     player.clearPoison()
     player.dropBarrier()
+    player.setWantedByTown(false)
   }
 
   private[game] def handlePlayerLeave(packet: PlayerLeavePacket): Unit = {

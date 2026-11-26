@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit
  *  - Quests             the quests of a world that doesn't end: each player's log, taken and handed in by its giver
  *  - Gold               the gold of a world that doesn't end: each player's purse, what a mob drops and a quest pays
  *  - Chests             the zone's chest of gold: where it stands, its guards, who opens it, where the next one goes
+ *  - Towns              the towns of a world that doesn't end: their people, and whoever broke their peace wanted by them
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -43,7 +44,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs with Quests with Gold with Chests {
+    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Towns {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -68,6 +69,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   val journal = new MatchJournal(matchId)
 
   val registry = new ClientRegistry()
+  // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns)
+  registry.witness = (by, victim, damage) => blowLanded(by, victim, damage)
   val teamAssignments = new java.util.concurrent.ConcurrentHashMap[UUID, Byte]()
   var gameMode: Byte = 0 // 0=FFA, 1=Teams
   val projectileManager = new ProjectileManager(registry, isTeammate, () => divider)
@@ -89,8 +92,16 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   }
 
   def isTeammate(id1: UUID, id2: UUID): Boolean = {
-    // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
-    if (hasMobs && Mob.is(id1) && Mob.is(id2)) return true
+    if (hasMobs || hasTowns) {
+      // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
+      // (a town's people are mobs in this: Townsfolk.is)
+      val mob1 = Mob.is(id1)
+      val mob2 = Mob.is(id2)
+      if (mob1 && mob2) return true
+      // And a town's people are on the side of everyone but whoever broke its peace: no blow of
+      // theirs lands on anyone else, and nobody else's lands on them (Towns)
+      if (mob1 != mob2 && Townsfolk.is(if (mob1) id1 else id2)) return !isWanted(if (mob1) id2 else id1)
+    }
     if (gameMode == 0) return false
     val team1: java.lang.Byte = teamAssignments.get(id1)
     val team2: java.lang.Byte = teamAssignments.get(id2)
@@ -177,6 +188,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     if (persistent) {
       spawnMobs()
       placeFirstChest()
+      // And its towns' people at their homes (Towns)
+      settleTowns()
     }
     running = true
     journalStart()
@@ -219,8 +232,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     Clocked("spawnItem", 0L, Constants.ITEM_SPAWN_INTERVAL_MS.toLong, () => spawnItemBatch(itemsPerBatch)),
     Clocked("syncTimer", Constants.TIME_SYNC_INTERVAL_S * 1000L, Constants.TIME_SYNC_INTERVAL_S * 1000L, () => syncTimer())) ++
     // A world with mobs: their steps as they fall due, and their look round (Mobs); the same clock
-    // puts the zone's chest down, so a world with a chest and no mobs has it too (Chests)
-    (if (hasMobs || (persistent && hasChestSpots)) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
+    // puts the zone's chest down, so a world with a chest and no mobs has it too (Chests), and runs
+    // its towns' people (Towns)
+    (if (hasMobs || hasTowns || (persistent && hasChestSpots)) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
 
   /** How many items a batch spawns, by the size of the map: one to every 2000 cells, three at least
     * and twenty at most. */
@@ -307,6 +321,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetQuests()
     forgetGold()
     forgetChest()
+    forgetTowns()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")

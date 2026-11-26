@@ -85,7 +85,7 @@ Its payload:
 | [43] | character id |
 | [44] | team id |
 | [45-48] | server moves (see *Position authority*) |
-| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bits 4-7 free |
+| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bit 4 wanted by a town of the MMO's world (`Townsfolk.WantedFlag`: design/mmo.md, *Townsfolk*; from the server only), bits 5-7 free |
 | [50-51] | aim angle, `angle / 2pi * 65536` (`PlayerUpdatePacket.encodeAimAngle`) |
 | [52] | slow strength as a percentage (0-100): how fast the player moves while slowed |
 | [53-54] | how long a raised barrier has left, in ms (server -> everyone; 0 otherwise) |

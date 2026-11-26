@@ -20,6 +20,10 @@ import com.gridgame.common.model.Region
  * Through a gate into the next zone (client.zoneChange: the renderer darkens the frame as we go, and
  * lightens it as the next zone places us), the zone's name is lettered over the middle of the screen as
  * a region's is announced, in its colours, from the moment we go until a moment after we are there.
+ *
+ * While a town wants us (we broke its peace: design/mmo.md, *Townsfolk*), a pill in a notice's berry
+ * hangs under the region's, saying whose people are after us, its dot beating, for as long as the
+ * server says so (client.wantedByTown).
  */
 private[render] final class RegionPainter(ctx: RenderContext) {
   import ctx._
@@ -44,6 +48,9 @@ private[render] final class RegionPainter(ctx: RenderContext) {
   private val zoneTitles: Map[String, String] =
     WorldRegistry.MmoZones.map(z => z -> WorldRegistry.mmoZoneTitle(z).toUpperCase(java.util.Locale.ROOT)).toMap
   private var zoneTitlesWarm = false
+  // What the wanted pill says, made again only when the town it names changes
+  private var wantedFor: Region = _
+  private var wantedLabel: String = _
 
   def draw(screenW: Int, screenH: Int): Unit = {
     drawZoneTitle(screenW, screenH)
@@ -71,7 +78,31 @@ private[render] final class RegionPainter(ctx: RenderContext) {
       face = faceOf(r)
     }
     drawPill(screenW)
+    if (client.wantedByTown && !client.getIsDead) drawWanted(screenW)
     drawTitle(screenW, screenH)
+  }
+
+  /** Under the region's pill while a town wants us: whose people are after us, in a notice's berry. */
+  private def drawWanted(screenW: Int): Unit = {
+    val town = client.wantedBy
+    if (wantedLabel == null || (town ne wantedFor)) {
+      wantedFor = town
+      wantedLabel =
+        if (town != null) Messages.t("Wanted: the people of {0} are after you", town.name)
+        else Messages.t("Wanted: the townsfolk are after you")
+    }
+    val textW = fontBody.measureWidth(wantedLabel)
+    val h = 38f
+    val w = Math.round(textW + 54f).toFloat
+    val x = Math.round(screenW / 2f - w / 2f).toFloat
+    val y = 12f + 42f + 8f
+    style.tintedGlass(x, y, w, h, h / 2f, BerryR, BerryG, BerryB, 0.85f)
+    // Its dot beats, twice a second, from when the town first wanted us
+    val since = Math.max(0L, frameTimeMs - client.wantedSince)
+    val beat = 0.5f + 0.5f * Math.cos(since * (Math.PI * 2 / 500.0)).toFloat
+    shapeBatch.fillOvalSmooth(x + 22f, y + h / 2f, 4.5f + 1.5f * beat, 4.5f + 1.5f * beat, BerryR, BerryG, BerryB, 0.7f + 0.3f * beat)
+    beginSprites()
+    fontBody.drawText(spriteBatch, wantedLabel, x + 36f, fontBody.digitsCentredOn(y + h / 2f), TextR, TextG, TextB, 1f)
   }
 
   /** The zone a gate leads into, lettered over the middle of the frame as it fades through it. */

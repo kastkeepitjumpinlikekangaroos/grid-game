@@ -46,8 +46,11 @@ trait Vitals { this: GameInstance =>
       if (!player.isDead) {
         // --- Damage over time: a burn and a poison run side by side ---
         val burn = tickBurn(player, now)
+        // A bite of a burn or a poison is a blow of whoever put it on them, to a town keeping its peace (Towns)
+        if (burn != DOT_NOT_DUE) blowLanded(player.getBurnOwnerId, player, Math.max(1, player.getBurnDamagePerTick))
         if (burn == DOT_KILLED) recordKill(player.getBurnOwnerId, player.getId, 0.toByte, Attrs.CauseBurn)
         val poison = if (player.isDead) DOT_NOT_DUE else tickPoison(player, now)
+        if (poison != DOT_NOT_DUE) blowLanded(player.getPoisonOwnerId, player, 1)
         if (poison == DOT_KILLED) recordKill(player.getPoisonOwnerId, player.getId, 0.toByte, Attrs.CausePoison)
         if (burn != DOT_NOT_DUE || poison != DOT_NOT_DUE) {
           // Broadcast updated health. No regen on a tick a DoT took a bite out of them. The update

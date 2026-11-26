@@ -113,6 +113,18 @@ object GoldenFrames {
       p
     }
 
+    /** One of a town's people in sight, as the MMO's world has them (design/mmo.md, *Townsfolk*): a
+      * player with a townsperson's id wearing `look`, at `health` of its own. */
+    def townsperson(i: Int, look: CharacterId, at: (Int, Int), health: Double = 1.0): Player = {
+      val id = Townsfolk.id(i)
+      val p = new Player(id, Townsfolk.Name, new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
+      p.setCharacterId(look.id)
+      p.setHealth(Math.round(p.getMaxHealth * health).toInt)
+      p.setDirection(Direction.fromId(i % 4))
+      client.getPlayers.put(id, p)
+      p
+    }
+
     /** The server's word on a quest of ours, as its zone says it (design/mmo.md, *Quests*): where we
       * are with it and its kills. What the HUD says of the change is timed for the captured frame. */
     def quest(q: QuestDef, state: Byte, progress: Int = 0, change: Byte = QuestChange.SYNC): Unit = {
@@ -645,7 +657,63 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes
+
+  /** The MMO's townsfolk (design/mmo.md, *Townsfolk*): in every zone, its town's people about its
+    * middle by the quest giver, in their sky-blue rims and plates, and a player who broke its peace
+    * among them, WANTED over their plate, its people turned on them and a blow of one's in the air;
+    * then, in the Citadel, the town after us: the HUD's notice, our own plate, their rims red. */
+  private def townScenes: Seq[Scene] = {
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    def place(s: Stage, dx: Int, dy: Int): (Int, Int) =
+      s.open.minBy { case (x, y) => (x - s.home._1 - dx) * (x - s.home._1 - dx) + (y - s.home._2 - dy) * (y - s.home._2 - dy) }
+    def turnTo(p: Player, at: (Int, Int)): Unit =
+      p.setDirection(Direction.fromMovement(Integer.signum(at._1 - p.getPosition.getX), Integer.signum(at._2 - p.getPosition.getY)))
+    val perZone = WorldRegistry.MmoZones.map { zone =>
+      Scene(s"townsfolk_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, s => {
+        inTheWorld(s)
+        val looks = Townsfolk.zones(zone)
+        // The wanted one, a few cells off, and the town's people round them, a few more strolling by
+        val outlaw = s.remote(0, CharacterId.Rogue.id, place(s, 5, -2))
+        outlaw.setWantedByTown(true)
+        outlaw.setHealth(41)
+        val target = (outlaw.getPosition.getX, outlaw.getPosition.getY)
+        val round = Seq((2, -4), (8, -4), (3, 1), (8, 1), (-1, -6))
+        round.zipWithIndex.foreach { case ((dx, dy), i) =>
+          val t = s.townsperson(i, looks(i % looks.size), place(s, dx, dy), health = if (i == 2) 0.6 else 1.0)
+          turnTo(t, target)
+        }
+        Seq((-4, 4), (-6, -1), (1, 5)).zipWithIndex.foreach { case ((dx, dy), i) =>
+          s.townsperson(10 + i, looks((5 + i) % looks.size), place(s, dx, dy))
+        }
+        // A player who keeps the peace, for scale
+        s.remote(1, CharacterId.Paladin.id, place(s, -3, 2))
+        // A blow of the first of them in flight at the wanted one
+        val first = s.client.getPlayers.get(Townsfolk.id(0)).getPosition
+        val kind = CharacterDef.get(looks(0))
+        val dx = target._1 - first.getX; val dy = target._2 - first.getY
+        val d = Math.max(0.01, Math.hypot(dx, dy)).toFloat
+        val blow = new Projectile(901, Townsfolk.id(0), first.getX + dx / d * 0.8f, first.getY + dy / d * 0.8f, dx / d, dy / d,
+          0xFF88CCFF, 0, kind.primaryProjectileType)
+        s.client.getProjectiles.put(blow.id, blow)
+      })
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    perZone :+
+      // The town after us: the notice under the region's name, WANTED over our plate, their rims red
+      Scene("townsfolk_wanted_us", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.localUpdate(flags2 = Townsfolk.WantedFlag, health = 52)
+        val looks = Townsfolk.zones("citadel")
+        Seq((4, -3), (-4, -2), (3, 4), (-5, 3), (7, 1)).zipWithIndex.foreach { case ((dx, dy), i) =>
+          val t = s.townsperson(i, looks(i % looks.size), place(s, dx, dy))
+          turnTo(t, s.home)
+        }
+      })
+  }
 
   /** The MMO's gold (design/mmo.md, *Gold*, *The chest*). In every zone, the chest on its own ground
     * beside one of its camps, guarded in some (a dull red, the prompt saying by how many) and free in

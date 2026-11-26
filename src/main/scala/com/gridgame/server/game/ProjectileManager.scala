@@ -353,7 +353,7 @@ class ProjectileManager(registry: ClientRegistry, isTeammate: (UUID, UUID) => Bo
               } else {
                 val damage = pDef.effectiveDamage(projectile.chargeLevel, projectile.getDistanceTraveled)
                 val killed = hitPlayer.damage(damage)
-                if (damage > 0) registry.dealtDamage(projectile.ownerId)
+                registry.struck(projectile.ownerId, hitPlayer, damage)
                 // Pierce: track hit player and continue if pierce count not exhausted. It used to
                 // stop at hit number pierceCount, so the fourteen types with a pierce of 1 (Arrow,
                 // Soul Bolt, Boomerang Blade...) never passed through anyone.
@@ -453,7 +453,7 @@ class ProjectileManager(registry: ClientRegistry, isTeammate: (UUID, UUID) => Bo
           (shelter == 0L || !raisedBarriers.shelters(shelter, px, py, player)) &&
           !dividerBetween(px, py, player)) {
         val killed = player.damage(damage)
-        if (damage > 0) registry.dealtDamage(projectile.ownerId)
+        registry.struck(projectile.ownerId, player, damage)
         if (killed) {
           events += ProjectileAoEKill(projectile, player.getId, damage)
         } else if (!player.isDead) {

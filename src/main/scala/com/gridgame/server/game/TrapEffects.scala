@@ -51,7 +51,7 @@ trait TrapEffects { this: GameInstance =>
         val victim = registry.get(victimId)
         if (victim != null && !victim.isDead) {
           val killed = tDef.damage > 0 && victim.damage(tDef.damage)
-          if (tDef.damage > 0) registry.dealtDamage(trap.ownerId)
+          registry.struck(trap.ownerId, victim, tDef.damage)
           // Its hold obeys CC immunity like any other, and it is spent either way
           if (!killed && !victim.isDead) applyTrapEffects(trap, victim, tDef)
           broadcastToInstance(stateUpdate(victim))
@@ -94,7 +94,7 @@ trait TrapEffects { this: GameInstance =>
           val damage = (blast.centerDamage -
             (distance / blast.blastRadius) * (blast.centerDamage - blast.edgeDamage)).toInt
           val killed = player.damage(damage)
-          if (damage > 0) registry.dealtDamage(trap.ownerId)
+          registry.struck(trap.ownerId, player, damage)
           broadcastToInstance(stateUpdate(player))
           if (killed) recordKill(trap.ownerId, player.getId, 0.toByte, Attrs.CauseTrap)
         }

@@ -18,7 +18,7 @@ import scala.collection.mutable
  * a death like any other. Players here stand where the test puts them (`at`).
  */
 class MobsTest {
-  private val Size = 260
+  private val Size = 300
   private val Cx = 130
   private val Cy = 130
   // Further from the camp than anyone is told of it from
@@ -264,7 +264,7 @@ class MobsTest {
     assertTrue(s"a Yeti's blow is most of a life ($yetiBlow), a Jackal's a nip ($jackalBlow)", yetiBlow >= 40 && jackalBlow <= 15)
   }
 
-  @Test def aMobGoesNoFurtherThanItsLeashThenWalksHomeAndMends(): Unit = Sim() { clock =>
+  @Test def aMobChasesNoFurtherThanItsChaseThenWalksHomeAndMends(): Unit = Sim() { clock =>
     val m = zone(clock, "Jackal")
     val jackal = mobs(m).head
     val p = tough(m.join(CharacterId.Spaceman, jackal.homeX + 8, jackal.homeY))
@@ -279,12 +279,13 @@ class MobsTest {
     }
     // Walked away from at a player's pace, straight out of the camp
     var x = p.getPosition.getX
-    while (x < Cx + 70) { x += 1; at(p, x, jackal.homeY); m.advance(50) }
-    assertTrue(s"it followed them out: $furthest cells from its camp's middle", furthest > Mob.LeashCells / 2)
-    assertTrue(s"no further than its leash and a step: $furthest", furthest <= Mob.LeashCells + 2)
-    assertEquals("and gave them up as they left its leash", Mob.LeashCells + 1.0, gaveUpAt, 3.0)
+    while (x < Cx + Mob.ChaseCells + 30) { x += 1; at(p, x, jackal.homeY); m.advance(50) }
+    assertTrue(s"it followed them well past where it sets upon anyone: $furthest cells from its camp's middle",
+      furthest > Mob.LeashCells + 10)
+    assertTrue(s"no further than it chases and a step: $furthest", furthest <= Mob.ChaseCells + 2)
+    assertEquals("and gave them up as they left its chase", Mob.ChaseCells + 1.0, gaveUpAt, 3.0)
     assertNull(jackal.target)
-    m.advance(15000)
+    m.advance(20000)
     assertTrue("home again", Math.abs(jackal.player.getPosition.getX - jackal.homeX) <= Mob.StrollCells &&
       Math.abs(jackal.player.getPosition.getY - jackal.homeY) <= Mob.StrollCells)
     assertEquals("and whole", jackal.player.getMaxHealth, jackal.player.getHealth)

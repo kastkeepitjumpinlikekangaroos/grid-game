@@ -153,6 +153,7 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
     refusedSince.remove(playerId)
     instance.forgetQuestsOf(playerId)
     instance.forgetGoldOf(playerId)
+    instance.forgetWantedOf(playerId)
 
     val leavePacket = new PlayerLeavePacket(outbox.nextSeq(), playerId)
     instance.broadcastToInstance(leavePacket)

@@ -105,8 +105,9 @@ class MobRosterTest {
       assertTrue(name, m.maxHealth > 0)
     }
     assertTrue("a provoked mob looks no further than its leash", Mob.ProvokedCells <= Mob.LeashCells)
-    assertTrue("a camp is awake before anyone could be told of a mob at the end of its leash",
-      Mob.WakeCells >= Sight.Farthest + Mob.LeashCells)
+    assertTrue("a mob chases further than it sets upon anyone", Mob.ChaseCells > Mob.LeashCells)
+    assertTrue("a camp is awake before anyone could be told of a mob as far out as it chases",
+      Mob.WakeCells >= Sight.Farthest + Mob.ChaseCells)
     assertEquals("as far apart as two can be and one be told of the other", 64, Sight.Farthest)
   }
 

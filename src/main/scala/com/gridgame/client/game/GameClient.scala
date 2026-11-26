@@ -194,6 +194,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetAnimations()
     forgetQuests()
     forgetGold()
+    forgetWanted()
     isDead = false
     isRespawning = false
     // Nowhere until the next match's join echo says where (LocalPlayer.placed)

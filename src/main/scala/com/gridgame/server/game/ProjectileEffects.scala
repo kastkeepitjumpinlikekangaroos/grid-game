@@ -182,7 +182,7 @@ trait ProjectileEffects { this: GameInstance =>
           if (distance <= blastRadius) {
             val damage = (centerDmg - (distance / blastRadius) * (centerDmg - edgeDmg)).toInt
             val killed = player.damage(damage)
-            if (damage > 0) registry.dealtDamage(projectile.ownerId)
+            registry.struck(projectile.ownerId, player, damage)
             broadcastBuffered(projectilePacket(projectile, ProjectileAction.HIT, player.getId))
             notifyAbilityHitForOwner(projectile)
             broadcastBuffered(stateUpdate(player))
