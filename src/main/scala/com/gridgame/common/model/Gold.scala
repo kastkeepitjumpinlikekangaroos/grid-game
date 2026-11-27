@@ -69,6 +69,17 @@ object Gold {
     (Math.round(all / QuestRound) * QuestRound).toInt
   }
 
+  /** An escort pays this for every gate between where its giver waits and home. */
+  val EscortGate: Int = 200
+
+  /**
+   * What an escort pays as its giver is brought home (design/mmo.md, *Escorts*): more the further
+   * home is, by the gates between the zone they wait in and theirs ([[Escort.gatesBetween]]): a walk
+   * through each zone between, and back for them from wherever they fall. Nothing for two zones that
+   * are one, or none of the nine.
+   */
+  def paidForEscort(from: String, to: String): Int = Math.max(0, Escort.gatesBetween(from, to)) * EscortGate
+
   /** `purse` with `earned` more in it, and never more than a purse holds or less than it had. */
   def plus(purse: Int, earned: Int): Int =
     if (earned <= 0) purse else Math.min(Most.toLong, purse.toLong + earned).toInt

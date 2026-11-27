@@ -42,7 +42,9 @@ class ClientRegistry {
   def remove(playerId: UUID): Unit = {
     val player = players.remove(playerId)
     if (player != null) {
-      departed.put(playerId, player.getCharacterId)
+      // (Not a mob's: a traveller who walked with someone and is gone was never a player of the match,
+      // and a world has thousands of them over its life: Escorts)
+      if (!Mob.is(playerId)) departed.put(playerId, player.getCharacterId)
       val ch = player.getTcpChannel
       if (ch != null) channelToPlayer.remove(ch.asInstanceOf[Channel])
     }

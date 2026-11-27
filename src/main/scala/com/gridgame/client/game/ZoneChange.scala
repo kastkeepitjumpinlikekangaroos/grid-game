@@ -160,6 +160,8 @@ trait ZoneChange { this: GameClient =>
     forgetOthersTallies()
     // A town of the zone left wants us no longer: its server lets us go, and the next knows nothing of it
     forgetWanted()
+    // Whether the zone left's traveller is out is its own: the next says its own as we arrive
+    forgetTravellersOut()
     // Nowhere until the next zone's join echo says where; the next zone counts its own server moves
     placed = false
     serverMovesSeen = 0

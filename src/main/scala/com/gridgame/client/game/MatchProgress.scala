@@ -183,8 +183,8 @@ trait MatchProgress { this: GameClient =>
         // the tally the packet carries is its killer's as it stood. (Its own kill of a player is a
         // kill like any other, below: the feed names it, and the death is counted.)
         // So is one of a town's people (design/mmo.md, *Townsfolk*), who wears a character's look, and
-        // is told apart by its id
-        if (victimId != null && (CharacterDef.isMob(victimCharacter) || Townsfolk.is(victimId))) {
+        // is told apart by its id, and a traveller walking with someone (*Escorts*), the same way
+        if (victimId != null && (CharacterDef.isMob(victimCharacter) || Townsfolk.is(victimId) || Escort.is(victimId))) {
           heardMobKilled(victimId)
           return
         }

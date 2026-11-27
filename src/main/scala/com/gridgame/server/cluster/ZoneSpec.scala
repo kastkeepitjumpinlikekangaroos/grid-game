@@ -157,6 +157,8 @@ object ZoneSpec {
     }
     // ...and their gold: none said for an empty purse
     if (c.gold > 0) m.addProperty("gold", c.gold)
+    // ...and whoever walks with them on an escort, by their health: nothing said for nobody
+    if (c.escort > 0) m.addProperty("escort", c.escort)
     m
   }
 
@@ -205,7 +207,8 @@ object ZoneSpec {
         foughtAgoMs = long("foughtAgo", -1L),
         clocks = clocks,
         quests = quests,
-        gold = if (m.has("gold")) Math.max(0, m.get("gold").getAsInt) else 0)
+        gold = if (m.has("gold")) Math.max(0, m.get("gold").getAsInt) else 0,
+        escort = if (m.has("escort")) Math.max(0, m.get("escort").getAsInt) else 0)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not what a player carries: $e", e) }
 
   /** One more kill in what `m` (carriedJson's) says they carry: a shot they left behind killed someone

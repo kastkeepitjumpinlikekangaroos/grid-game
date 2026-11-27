@@ -145,7 +145,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   shooter put back after); a log is carried out through a gate by a real step onto its pad, with a
   `ZoneRules` of the test's that keeps what the zone's server would be told. `WorldMapsTest`'s
   `ZoneNpcs` holds each zone's five quest givers to where the generator stands them (two in its town,
-  three out in its wilds, each in the land of the mob they ask for and out of every camp's reach). On the client,
+  three out in its wilds, each in the land of the mob they ask for and out of every camp's reach), and its
+  traveller, the town's third. On the client,
   `GameClientQuestsTest` (client/) drives the real `GLKeyboardHandler` and `GLMouseHandler` with a
   `QuestPanel` on the client's own log, as `GameClientMenuTest` does the menu; `QuestPanelTest` and
   `TextLinesTest` (client/render) are the cards and their words with no window. End to end:
@@ -155,6 +156,19 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   health every half second, and three arrows kill one that was whole, so the count after "a kill"
   is one or more), and `ZoneServerTest`'s crossing and drain carry a quest log (`E2EServer.setQuest`,
   `quests`).
+- The MMO's escorts (design/mmo.md, *Escorts*, whose *Tests* lists the cases): `EscortTest` and
+  `QuestTest` (common/model) are a traveller's id, health and way home, the nine as data and an escort's
+  log rules; `EscortsTest` (server/) a `SimMatch` made `persistent` on a map of the test's own with a camp
+  of rats, the travellers Nessa and Brand and the Citadel's first giver where it puts them, and a town of
+  its own named as Nessa's home is (too small for any townsfolk to settle in), players standing where the
+  test puts them; a traveller is struck down by a rat's nip launched from beside them at one health
+  (`nipped`), and a fight with the rats is played a step of the clock at a time, since her shots strike
+  within a tick or two and are gone; who the central server says has a traveller is a `ZoneRules` of the
+  test's, which notes what the zone tells it. `GameClientEscortsTest` (client/) is the other end, through
+  the real keyboard handler, the server's words made by hand; `ZoneDirectorTest` the central server's
+  keeping of who has whom across the world; and `RealNetworkTest.aPlayerTakesATravellerHomeThroughAGate`
+  all of it over real sockets, a second player refused her while she is out and taking her once she is
+  home.
 - The MMO's gold and its chest (design/mmo.md, *Gold*, *The chest*, whose *Tests* lists the cases):
   `GoldTest` (common/model) is what each mob drops and each quest pays, worked out from how hard each
   is, a purse, and the ground's and the chest's numbers; `GoldTest` (server/) a `SimMatch` made `persistent` on a map

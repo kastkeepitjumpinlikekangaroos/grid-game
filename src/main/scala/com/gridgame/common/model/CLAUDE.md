@@ -32,10 +32,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `isKnown`. `Mob` has the rules every mob keeps (its leash and how far past it it chases, how far a hurt one looks, how long it
   stays dead, how near a player wakes its camp, its stroll) and its ids (`Mob.id`, `Mob.is`: bots'
   ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
-- **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs:
-  a name, what they are, the roster character whose look they wear, the name a map calls them by) and
-  `QuestDef.all` (one each, a quest for every mob: its giver, the mob to kill and how many, and what
-  its giver says at each stage), served by id
+- **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs,
+  and a traveller in each town: a name, what they are, the roster character whose look they wear, the
+  name a map calls them by) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
+  kill and how many, and what its giver says at each stage; and the nine escorts, each a traveller
+  taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks:
+  design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
@@ -49,6 +51,13 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
   zone is without one, where its guards stand, how many, and which camp they are like, `guardedLike`,
   the nearest: design/mmo.md, *The chest*).
+- **The MMO's escorts** — `Escort` (design/mmo.md, *Escorts*): a traveller walking with whoever is
+  taking them home is a character nobody plays, told by their id alone (`Escort.id`, `is`: mobs' ids
+  from 2^29 past the mobs', below a town's people's, so `Mob.is` and `TeamAssignment.isBot` hold for
+  them and `Townsfolk.is` doesn't; the low byte which traveller, `whoIs`), three times as tough as their
+  look (`healthOf`, which `Player.setCharacterId` asks on both ends); where a player is with one (the
+  log's progress while it is under way: `With`); the numbers of how one follows and fights; and the way home, a
+  gate at a time across the world's grid (`gatesBetween`, `nextGate`: east or west first).
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past
@@ -109,8 +118,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and a player's log, which is where the rules are: a quest taken once (`accept`), a kill of its mob
   counted while it is active and no further than its count (`killed`), handed in only with them all
   (`turnIn`), given up only while active (`abandon`), and a log said by someone else (`set`,
-  `restore`: the server to a client, a zone to the next) kept inside those. The server keeps one a
-  player, the client its copy of ours; every method locks, and the readers allocate nothing.
+  `restore`: the server to a client, a zone to the next) kept inside those. An escort is picked up
+  (`pickUp`), failed as its traveller falls (`fail`: no longer held, to be picked up afresh), done as they
+  come home (`deliver`), never taken or handed in so, and one at a time (`escorting`; *Escorts*); that one
+  player in the world has each traveller at a time is the server's to keep, which alone knows who else
+  has whom. The server keeps one a player, the client its copy of ours; every method locks, and the
+  readers allocate nothing.
 - `Sight` — the sight cells a world told by range is cut into (the MMO's: design/mmo.md, *Told
   only what is near*): which cell a point is in (along the screen's axes, `x - y` and `x + y`),
   which cells a player is told of (`sees`: within `Reach` of theirs), the cell the server keeps

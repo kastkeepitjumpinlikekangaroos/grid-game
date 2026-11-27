@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.gl.GLFontRenderer
 import com.gridgame.client.i18n.{I18n, Messages}
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{QuestDef, QuestState}
+import com.gridgame.common.model.{Escort, QuestDef, QuestState}
 
 /**
  * The quests' two cards (QuestPanel, which lays them out and says what each button does; design/mmo.md,
@@ -13,8 +13,9 @@ import com.gridgame.common.model.{QuestDef, QuestState}
  *  - **the talk** is against the window's right side, clear of us and whoever we talk to in the
  *    middle of it: their portrait and name, their quest's
  *    name with the gold it pays beside it (a coin and the sum: design/mmo.md, *Gold*), what they say
- *    of it, a well with what is to be killed and how many of how many, and its buttons, the main one
- *    gold with the key that presses it;
+ *    of it, a well with what is to be killed and how many of how many (an escort's: whom to take home,
+ *    and where, and how many gates away, or that they wait for us: *Escorts*), and its buttons, the
+ *    main one gold with the key that presses it;
  *  - **the quest log** is in the middle of the window over a light shade: a row for each quest held
  *    (its name, its giver, their zone and what it pays, its kills or "Return to..." or "Completed") and, for one
  *    under way, the button that gives it up, red and asking for its second press.
@@ -37,6 +38,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   // The words every card has, made once
   private var wordsMade = false
   private var sClose, sAccept, sNotNow, sComplete, sLater, sSlay, sCompleted, sAbandon, sAbandonAgain, sLog, sEmpty: String = _
+  private var sEscort, sWithYou: String = _
   // The talk's, for the quest and stage they were made for
   private var talkFor: QuestDef = _
   private var talkStage = -1
@@ -47,6 +49,8 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private val givers = new Array[String](QuestDef.Count)
   private val returns = new Array[String](QuestDef.Count)
   private val counts = new Array[String](QuestDef.Count)
+  // An escort's row: where its traveller is taken
+  private val homes = new Array[String](QuestDef.Count)
   private val countOf = Array.fill(QuestDef.Count)(-1)
   private var sMore = ""; private var moreFor = -1
   private val measureBody: String => Float = s => fontBody.measureWidth(s)
@@ -64,10 +68,26 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sAbandonAgain = Messages.t("Press again")
     sLog = Messages.t("Quest log")
     sEmpty = Messages.t("No quests yet. Look for someone with a ! over their head.")
+    sEscort = Messages.t("ESCORT")
+    sWithYou = Messages.t("With you")
     wordsMade = true
   }
 
+  // The escort last brought home whose thanks were put up (Quests.Home): each once
+  private var homeShown: com.gridgame.client.game.Quests.Home = _
+
   def draw(screenW: Int, screenH: Int): Unit = {
+    // A traveller just brought home: their thanks, as they arrive (design/mmo.md, *Escorts*), unless a
+    // card is up already or it was heard long enough ago that they are gone. One heard after the frame's
+    // time (the packet thread stamps as a frame is drawn) waits for the next frame, as a gain of gold does
+    val home = client.escortHome
+    if (home != null && (home ne homeShown)) {
+      val age = frameTimeMs - home.atMs
+      if (age >= 0) {
+        homeShown = home
+        if (!panel.isOpen && age < com.gridgame.common.model.Escort.HomeMs) panel.openArrival(home.quest)
+      }
+    }
     panel.frame(client.npcInReach, client.isMmoMode && !client.getIsDead && !client.inNeitherZone)
     if (!panel.isOpen) return
     makeWords()
@@ -85,14 +105,22 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sName = I18n.npcName(who)
     sRole = I18n.npcRole(who)
     sTitle = I18n.questTitle(q)
-    sTarget = I18n.characterName(q.target)
+    sTarget = if (q.isEscort) Messages.t("{0}, home to {1}", sName, WorldRegistry.mmoZoneTitle(q.to)) else I18n.characterName(q.target)
     sReward = GoldPainter.grouped(q.reward)
     countFor = -1
     stage match {
       case Offer => sBody = I18n.questOffer(q); sPrimary = sAccept; sSecondary = sNotNow
       case Underway => sBody = I18n.questUnderway(q); sPrimary = sClose; sSecondary = ""
       case Ready => sBody = I18n.questReady(q); sPrimary = sComplete; sSecondary = sLater
-      case _ => sBody = I18n.questThanks(q); sPrimary = sClose; sSecondary = ""
+      // An escort's traveller home: what they say as they come home
+      case _ => sBody = if (q.isEscort) I18n.questReady(q) else I18n.questThanks(q); sPrimary = sClose; sSecondary = ""
+    }
+    // An escort's: how many gates away home is, or that they are with us
+    if (q.isEscort) sCount = stage match {
+      case Underway => sWithYou
+      case _ =>
+        val gates = Escort.gatesBetween(q.zone, q.to)
+        if (gates == 1) Messages.t("1 gate away") else Messages.t("{0} gates away", gates.toString)
     }
   }
 
@@ -114,20 +142,22 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     style.bust(panel.who.look.id, left + 4f, panel.headY + 4f, HeadH - 8f)
     beginShapes()
     shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
-    // What is to be killed, and how many of how many
+    // What is to be killed, and how many of how many; an escort's traveller, where home is, and how far
     val oy = panel.objectiveY
     style.well(left, oy, contentW, ObjectiveH, 10f)
-    style.bust(q.mob.id, left + 8f, oy + 6f, ObjectiveH - 12f)
+    style.bust(if (q.isEscort) q.giver.look.id else q.mob.id, left + 8f, oy + 6f, ObjectiveH - 12f)
     val have = if (stage == Offer) 0 else if (stage == Thanks) q.count else client.questLog.progress(q.id)
-    if (have != countFor) { countFor = have; sCount = have + " / " + q.count }
+    if (!q.isEscort && have != countFor) { countFor = have; sCount = have + " / " + q.count }
     val barX = left + ObjectiveH + 4f; val barW = contentW - ObjectiveH - 18f; val barY = oy + ObjectiveH - 12f
     beginShapes()
-    shapeBatch.fillRoundedRectSmooth(barX, barY, barW, 4f, 2f, 1f, 1f, 1f, 0.10f, 1f, 1f, 1f, 0.10f)
-    val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
-    if (share > 0f) {
-      val full = have >= q.count
-      val r = if (full) GoldR else LeafR; val g = if (full) GoldG else LeafG; val b = if (full) GoldB else LeafB
-      shapeBatch.fillRoundedRectSmooth(barX, barY, Math.max(4f, barW * share), 4f, 2f, r, g, b, 1f, r, g, b, 1f)
+    if (!q.isEscort) {
+      shapeBatch.fillRoundedRectSmooth(barX, barY, barW, 4f, 2f, 1f, 1f, 1f, 0.10f, 1f, 1f, 1f, 0.10f)
+      val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
+      if (share > 0f) {
+        val full = have >= q.count
+        val r = if (full) GoldR else LeafR; val g = if (full) GoldG else LeafG; val b = if (full) GoldB else LeafB
+        shapeBatch.fillRoundedRectSmooth(barX, barY, Math.max(4f, barW * share), 4f, 2f, r, g, b, 1f, r, g, b, 1f)
+      }
     }
     button(Primary, gold = true)
     if (panel.hasSecondary) button(Secondary, gold = false)
@@ -152,9 +182,13 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
       fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
       i += 1
     }
-    fontTiny.drawText(spriteBatch, sSlay, barX, fontTiny.digitsCentredOn(oy + 13f), MutedR, MutedG, MutedB, 1f)
-    fontSmall.drawText(spriteBatch, sTarget, barX + fontTiny.measureWidth(sSlay) + 8f, fontSmall.digitsCentredOn(oy + 13f), TextR, TextG, TextB, 1f)
-    if (stage == Thanks)
+    val verb = if (q.isEscort) sEscort else sSlay
+    fontTiny.drawText(spriteBatch, verb, barX, fontTiny.digitsCentredOn(oy + 13f), MutedR, MutedG, MutedB, 1f)
+    fontSmall.drawText(spriteBatch, sTarget, barX + fontTiny.measureWidth(verb) + 8f, fontSmall.digitsCentredOn(oy + 13f), TextR, TextG, TextB, 1f)
+    if (q.isEscort && stage != Thanks) {
+      // Below what is to be done: how far home is
+      fontSmall.drawText(spriteBatch, sCount, barX, fontSmall.digitsCentredOn(oy + 33f), MutedR, MutedG, MutedB, 1f)
+    } else if (stage == Thanks)
       fontSmall.drawText(spriteBatch, sCompleted, left + contentW - 14f - fontSmall.measureWidth(sCompleted),
         fontSmall.digitsCentredOn(oy + 13f), LeafR, LeafG, LeafB, 1f)
     else
@@ -174,6 +208,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     givers(id) = I18n.npcName(q.giver) + "  ·  " + WorldRegistry.mmoZoneTitle(q.zone) + "  ·  " +
       Messages.t("{0} gold", GoldPainter.grouped(q.reward))
     returns(id) = Messages.t("Return to {0}", I18n.npcName(q.giver))
+    if (q.isEscort) homes(id) = Messages.t("Home to {0}", WorldRegistry.mmoZoneTitle(q.to))
   }
 
   private def drawLog(screenW: Int, screenH: Int): Unit = {
@@ -195,15 +230,18 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
       rowWords(q.id)
       if (i > 0) shapeBatch.strokeLine(left, ry - 5f, px + pw - Pad, ry - 5f, 1f, 1f, 1f, 1f, 0.05f)
       if (log.state(q.id) == QuestState.Active) {
-        val have = log.progress(q.id)
-        if (countOf(q.id) != have) { countOf(q.id) = have; counts(q.id) = have + " / " + q.count }
-        val by = ry + RowH - 20f
-        shapeBatch.fillRoundedRectSmooth(left, by, barW, 4f, 2f, 1f, 1f, 1f, 0.10f, 1f, 1f, 1f, 0.10f)
-        val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
-        if (share > 0f) {
-          val full = have >= q.count
-          val r = if (full) GoldR else LeafR; val g = if (full) GoldG else LeafG; val b = if (full) GoldB else LeafB
-          shapeBatch.fillRoundedRectSmooth(left, by, Math.max(4f, barW * share), 4f, 2f, r, g, b, 1f, r, g, b, 1f)
+        // An escort has no kills to count: its row says where its traveller is taken
+        if (!q.isEscort) {
+          val have = log.progress(q.id)
+          if (countOf(q.id) != have) { countOf(q.id) = have; counts(q.id) = have + " / " + q.count }
+          val by = ry + RowH - 20f
+          shapeBatch.fillRoundedRectSmooth(left, by, barW, 4f, 2f, 1f, 1f, 1f, 0.10f, 1f, 1f, 1f, 0.10f)
+          val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
+          if (share > 0f) {
+            val full = have >= q.count
+            val r = if (full) GoldR else LeafR; val g = if (full) GoldG else LeafG; val b = if (full) GoldB else LeafB
+            shapeBatch.fillRoundedRectSmooth(left, by, Math.max(4f, barW * share), 4f, 2f, r, g, b, 1f, r, g, b, 1f)
+          }
         }
         abandonButton(AbandonBase + i, panel.abandonArmedOn(i))
       }
@@ -238,9 +276,11 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
           fontSmall.digitsCentredOn(ry + 20f), LeafR, LeafG, LeafB, 1f)
       } else {
         val ready = log.isReady(q)
-        val words = if (ready) returns(q.id) else counts(q.id)
-        fontTiny.drawText(spriteBatch, words, left + barW - fontTiny.measureWidth(words), fontTiny.digitsCentredOn(ry + 31f),
-          if (ready) GoldTextR else TextR, if (ready) GoldTextG else TextG, if (ready) GoldTextB else TextB, 1f)
+        val words = if (ready) returns(q.id) else if (q.isEscort) homes(q.id) else counts(q.id)
+        val r = if (ready) GoldTextR else TextR
+        val g = if (ready) GoldTextG else TextG
+        val b = if (ready) GoldTextB else TextB
+        fontTiny.drawText(spriteBatch, words, left + barW - fontTiny.measureWidth(words), fontTiny.digitsCentredOn(ry + 31f), r, g, b, 1f)
         val armed = panel.abandonArmedOn(i)
         label(AbandonBase + i, if (armed) sAbandonAgain else sAbandon, if (armed) 1f else BerryR, if (armed) 1f else 0.78f,
           if (armed) 1f else 0.80f, key = null, font = fontSmall)

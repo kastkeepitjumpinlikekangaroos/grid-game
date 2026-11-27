@@ -240,17 +240,19 @@ ready from the press.
 | 1 REJECTED | the server refused it (to that player only): [22-25] how long R's own minute still has, in ms, if that was why, 0 if it was anything else (dead, held, phased, the ceasefire); the client puts its cooldowns back |
 
 A `QUEST` (`QuestPacket`; design/mmo.md, *Quests*) carries one of these `QuestAction`s in byte [21]
-and the quest's id (`QuestDef.id`) in [22], to and from the one player it concerns, by TCP, on their
-connection to the zone they are in. Nothing is taken on a client ahead of the server's STATE.
+and the quest's id (`QuestDef.id`) in [22], to and from the one player it concerns (but AWAY, to
+everyone in a zone), by TCP, on their connection to the zone they are in. Nothing is taken on a client
+ahead of the server's STATE.
 
 | Action | Bytes | Meaning |
 |---|---|---|
 | 0 ACCEPT | | client: take this quest from its giver, whom I stand by |
 | 1 TURN_IN | | client: hand it in to its giver, whom I stand by, every kill made |
 | 2 ABANDON | | client: give it up, wherever I am; its kills are lost |
-| 3 STATE | [23] where the player is with it (`QuestState`: 0 not held, 1 under way, 2 handed in), [24-25] its kills, [26] what changed (`QuestChange`: 0 SYNC, nothing, the log told again to an arrival; 1 ACCEPTED; 2 PROGRESS, a kill counted; 3 TURNED_IN; 4 ABANDONED) | server: the quest as it stands; a client announces a change and takes a SYNC quietly |
-| 4 REFUSED | [26] why (`QuestRefusal`: TOO_FAR from its giver, or its giver not in this zone; ALREADY taken or handed in; NOT_HELD; NOT_READY, a kill short; DEAD; UNKNOWN) | server: the request wasn't taken |
+| 3 STATE | [23] where the player is with it (`QuestState`: 0 not held, 1 under way, 2 handed in), [24-25] its kills (an escort's: 1 while its traveller walks with them, `Escort.With`), [26] what changed (`QuestChange`: 0 SYNC, nothing, the log told again to an arrival; 1 ACCEPTED; 2 PROGRESS, a kill counted; 3 TURNED_IN; 4 ABANDONED; an escort's: 5 LOST, its traveller fell and it failed, no longer held; 6 DELIVERED, brought home, done), [27-42] an escort walking with the player: the id their traveller goes by in this zone (zero otherwise: design/mmo.md, *Escorts*) | server: the quest as it stands; a client announces a change and takes a SYNC quietly |
+| 4 REFUSED | [26] why (`QuestRefusal`: TOO_FAR from its giver, or its giver not in this zone; ALREADY taken or handed in; NOT_HELD; NOT_READY, a kill short; DEAD; UNKNOWN; ESCORTING, another escort's traveller walks with them already; NO_ROOM, nowhere for a traveller to stand; TAKEN, the traveller out with someone else, one player in the world having each at a time) | server: the request wasn't taken |
 | 5 LOG | | server, to an arrival: forget your quest log; every quest you hold follows, a STATE each |
+| 6 AWAY | [5-20] whom the escort's traveller is out with (zero: nobody), [26] 1 out, 0 back where they wait | server, to everyone in the zone the traveller waits in: whether they are out with someone, and their spot empty (said as it changes, and to every arrival, of each traveller of the zone's) |
 
 A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*) carries one of these `GoldAction`s in
 byte [21], by TCP, on a player's connection to the zone they are in. A purse is told to its player

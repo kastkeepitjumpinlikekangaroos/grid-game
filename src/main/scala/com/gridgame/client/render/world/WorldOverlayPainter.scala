@@ -46,7 +46,7 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
   private val _deferBarTeam = new Array[Byte](MAX_DEFERRED_BARS) // teamId
   private val _deferBarId = new Array[UUID](MAX_DEFERRED_BARS)   // playerId
   private val _deferBarName = new Array[String](MAX_DEFERRED_BARS) // charName
-  private val _deferBarKind = new Array[Byte](MAX_DEFERRED_BARS)  // WorldOverlayPainter.Plain, Townsperson, Wanted
+  private val _deferBarKind = new Array[Byte](MAX_DEFERRED_BARS)  // WorldOverlayPainter.Plain, Townsperson, Wanted, Traveller
   private var _deferBarCount = 0
   private var sWanted: String = _
 
@@ -214,6 +214,7 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     var r = 1f; var g = 1f; var b = 1f
     if (kind == WorldOverlayPainter.Townsperson) { r = 0.72f; g = 0.87f; b = 1f }
     else if (kind == WorldOverlayPainter.Wanted) { r = 1f; g = 0.66f; b = 0.70f }
+    else if (kind == WorldOverlayPainter.Traveller) { r = 1f; g = 0.831f; b = 0.4f }
     fontMedium.drawText(spriteBatch, name, (screenCenterX - textW / 2).toFloat, nameTop(spriteTopY),
       r, g, b, overlayAlpha, sc)
   }
@@ -250,6 +251,7 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     // Subtle border, rounded like the plate (a square one stuck out past its corners)
     if (kind == WorldOverlayPainter.Townsperson) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.30f, 0.72f, 1f, 0.45f)
     else if (kind == WorldOverlayPainter.Wanted) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 1f, 0.365f, 0.459f, 0.75f)
+    else if (kind == WorldOverlayPainter.Traveller) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 1f, 0.788f, 0.247f, 0.55f)
     else shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.4f, 0.4f, 0.5f, 0.20f)
     // Top edge highlight
     shapeBatch.strokeLine(bgX + 4f, bgY + 0.5f, bgX + bgW - 4f, bgY + 0.5f, 1f, 1f, 1f, 1f, 0.08f)
@@ -324,4 +326,7 @@ private[render] object WorldOverlayPainter {
   final val Plain: Byte = 0
   final val Townsperson: Byte = 1
   final val Wanted: Byte = 2
+  /** A traveller walking with someone, on an escort (design/mmo.md, *Escorts*): their own name in the
+    * gold of the world's people. */
+  final val Traveller: Byte = 3
 }

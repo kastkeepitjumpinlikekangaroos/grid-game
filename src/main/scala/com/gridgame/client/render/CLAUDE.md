@@ -37,7 +37,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/DeathAndTeleportPainter` | deaths and teleports |
 | `world/BlastPainter` | the frame's blasts, in their two layers, their lights and the air they shake (render/blasts) |
 | `world/BloodPainter`, `world/Blood` | the blood a hit draws: its drops in the air over the frame, their splats on the ground (*A hit draws blood*) |
-| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*) |
+| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*; a traveller walking with someone, their own name in the gold of the world's people: *The MMO's quests*) |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
@@ -845,9 +845,26 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
     its notices and the tracker's flash are timed on the frame's clock (`frameTimeMs`), so the golden
     frames hold them.
+  - **A traveller on an escort walks with whoever has them, and is no longer where they waited**
+    (design/mmo.md, *Escorts*). Drawn as anyone in the match is (a player of it nobody plays), but in the
+    gold of the world's people: the givers' gold rim (`PlayerPainter`, by `Escort.is`, ours or anyone
+    else's alike), their own name in gold on a gold-rimmed plate (`WorldOverlayPainter.Traveller`, the
+    name made once a traveller), and their health under it, which a giver has none of. While anyone has
+    them (the zone's word: `GameClient.travellerOut`), and once we took them home, the map's figure of
+    them isn't drawn, nor its ring and plate (`GameClient.standsHere`, asked by `EntityCollector` and
+    `NpcPainter`), and nobody is talked to there; fallen, they are back under the gold `!` of a quest to
+    take. The tracker's row for one says the way home (the gate out of the zone we are in toward it, or
+    into its town: `GameClient.escortNextGate`), over a bar of their health in leaf (whole until they are
+    in sight); its words made again only when the way changes. The talk's well says whom to take and
+    where ("ESCORT  Nessa, home to The Necropolis") and how many gates away. **As they
+    come home, their thanks come up by themselves** (`QuestPanel.openArrival`, put up once by
+    `QuestPanelPainter` from the client's `escortHome`, waiting for a frame after it was heard as a gain
+    of gold does): the talk with nobody to stand by, up until it is put away, we walk up to someone other
+    than whoever we stood by as it came up, or `QuestPanel.ArrivalMs` is over.
   The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
-  (the other thirty-six where each stands: the town's second beside the first, the wilds' three by
-  their ways, two players beside each for scale), `quest_talk_offer`, `_underway`, `_ready` (the
+  (the other forty-five where each stands: the town's second beside the first, the wilds' three by
+  their ways, the travellers on the first's other side, two players beside each for scale),
+  `escort_talk_offer`, `escort_walking`, `escort_fight`, `escort_failed`, `escort_taken`, `escort_home`, `escort_log`, `quest_talk_offer`, `_underway`, `_ready` (the
   keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the
   Cinderlands' ash dunes), `quest_tracker`, `quest_tracker_long` (the longest titles), `quest_log`,
   `quest_log_many` (more than the window holds), `quest_log_scrolled` (the keyboard down it) and

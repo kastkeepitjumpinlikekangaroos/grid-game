@@ -2,33 +2,47 @@ package com.gridgame.common.model
 
 /**
  * A quest of the MMO's world (design/mmo.md, *Quests*): something one of its people asks of a
- * player, taken from them where they stand, done out in the world, and handed in to them again. For
- * now every quest is the same kind: kill `count` of one of the zone's mobs, which lives in one of
- * its lands.
+ * player, taken from them where they stand, done out in the world. Of two kinds:
+ *
+ *  - **to kill** `count` of one of the zone's mobs, which lives in one of its lands, and come back to
+ *    its giver, who takes it in;
+ *  - **an escort** (`to` says where: design/mmo.md, *Escorts*): its giver is a traveller a long way
+ *    from home, who walks with whoever takes it ([[Escort]]) until they are brought into the town of
+ *    the zone `to`, and it is done there and then; if they fall on the way, it has failed. It has no
+ *    mob, and one of it to do (`count` 1: its progress in a log is [[Escort.With]] while it is under
+ *    way). One player in the world takes each at a time.
  *
  * What its giver says is here in English, as a character's description is; the client's catalogs
  * have it in each language (`quest.<id>.title` and the rest: client/i18n `I18n`).
  *
  * @param id       its number on the wire, in a quest log and in the catalogs
- * @param giver    who gives it, and whom it is handed in to
- * @param mob      the mob to kill (a mob's character: `CharacterDef.isMob`)
- * @param count    how many of it
+ * @param giver    who gives it, and whom it is handed in to (an escort's: whom it takes home)
+ * @param mob      the mob to kill (a mob's character: `CharacterDef.isMob`); null for an escort
+ * @param count    how many of it; 1 for an escort
  * @param offer    what the giver says to someone who hasn't taken it
- * @param underway ...to someone who has, and isn't done
- * @param ready    ...to someone who has killed them all and come back
- * @param thanks   ...to someone who handed it in before
+ * @param underway ...to someone who has, and isn't done; null for an escort, whose giver walks with
+ *                 whoever has it and stands nowhere to be talked to
+ * @param ready    ...to someone who has killed them all and come back (an escort's: as they are
+ *                 brought home)
+ * @param thanks   ...to someone who handed it in before; null for an escort, who is home and gone
+ * @param to       an escort's: the zone whose ground its giver is of, and whose town they are taken to
+ *                 (WorldRegistry.MmoZones); null for a quest to kill
  */
 final case class QuestDef(id: Byte, title: String, giver: NpcDef, mob: CharacterId, count: Int,
-                          offer: String, underway: String, ready: String, thanks: String) {
-  /** The zone it is given in, where its mob lives. */
+                          offer: String, underway: String, ready: String, thanks: String, to: String = null) {
+  /** The zone it is given in: where its mob lives, or where an escort's giver waits to be taken home. */
   def zone: String = giver.zone
 
-  /** What is to be killed. */
-  def target: CharacterDef = CharacterDef.get(mob)
+  /** Is it an escort, to see its giver home, rather than a quest to kill? */
+  def isEscort: Boolean = to != null
 
-  /** The gold it pays as it is handed in: more the more it asks for and the harder its mob is to
-    * kill ([[Gold.paidFor]]; design/mmo.md, *Gold*). Worked out once: the HUD asks every frame. */
-  val reward: Int = Gold.paidFor(mob, count)
+  /** What is to be killed; null for an escort. */
+  def target: CharacterDef = if (mob == null) null else CharacterDef.get(mob)
+
+  /** The gold it pays as it is done: more the more it asks for and the harder its mob is to kill
+    * ([[Gold.paidFor]]), or for an escort the more gates there are between its giver and home
+    * ([[Gold.paidForEscort]]; design/mmo.md, *Gold*). Worked out once: the HUD asks every frame. */
+  val reward: Int = if (isEscort) Gold.paidForEscort(giver.zone, to) else Gold.paidFor(mob, count)
 }
 
 object QuestDef {
@@ -45,6 +59,8 @@ object QuestDef {
    * once (WorldMapsTest), so it waits on nothing coming back. So the ones that run, four and five to
    * a camp and dead to a blow or two, are asked for by the dozen, and the ones that lumber, a fight
    * each in twos and threes, by the handful; a big land's quest is long and a small one's short.
+   * Then the nine escorts, one for each zone's traveller (ids 45 on, as their givers'), each to the
+   * zone whose ground its traveller is of: a zone sends one and takes one in.
    */
   val all: Seq[QuestDef] = Seq(
     QuestDef(0, "Rats in the Orchards", giver("aldric"), GiantRat, 50,
@@ -334,8 +350,51 @@ object QuestDef {
         "Chase them off before there is nothing left of the harvest.",
       underway = "The satyrs caper about the terraces around us. They butt hard, so keep your footing.",
       ready = "My vines can recover. Have a cup of what is left.",
-      thanks = "The terraces are peaceful. The wine will be good this year.")
+      thanks = "The terraces are peaceful. The wine will be good this year."),
+
+    // ── The escorts (design/mmo.md, *Escorts*): each zone's traveller, taken home to the zone whose
+    // ground they are of, round the world in a ring; all but the Tundra's one gate away ──
+    escort(45, "The Banshee's Way Home", "nessa", to = "necropolis",
+      offer = "I followed a funeral up from the barrows and lost my way among all these living folk. Their bells hurt my ears. " +
+        "Take me home to the Necropolis, through the west gate. I will wail at anything that comes for us.",
+      ready = "The Necropolis. I can hear my barrow calling. Thank you, living one. Take this: I have no use for gold."),
+    escort(46, "Fire in the Damp", "brand", to = "cinderlands",
+      offer = "The gravekeepers hired me to burn what will not stay buried, and the damp here has all but put my fire out. " +
+        "Take me south to the Cinderlands before I am only smoke. I can still throw a flame or two on the way.",
+      ready = "The heat of the forges! I can feel my fire coming back. You have my thanks, and my pay."),
+    escort(47, "Back to the Tomb", "akhet", to = "dunes",
+      offer = "Robbers carried my sarcophagus here to melt down its gold, and I woke in the heat of the forges. " +
+        "Take me east to the Dunes, to my tomb in the lost city, before they melt me too.",
+      ready = "Sand, at last. My tomb is near, and I can rest. Take the gold the robbers left me."),
+    escort(48, "A Maze of Sand", "asterion", to = "acropolis",
+      offer = "No walls, no corners, only sand. I have never been so lost, and I was born in a labyrinth. " +
+        "Take me east to the Acropolis, where a minotaur knows where he stands. I will smash whatever gets in our way.",
+      ready = "Columns! Walls! Corners! I could weep. Take this, and may you never be lost yourself."),
+    escort(49, "Signal Lost", "unitseven", to = "colony",
+      offer = "This unit was damaged in a crash and walked the wrong way. This unit has counted four thousand statues and no charging stations. " +
+        "Escort this unit north to the Colony. This unit will defend you.",
+      ready = "Colony signal at full strength. Mission complete. This unit transfers its savings to you. Thank you."),
+    escort(50, "Back to the Sea", "marina", to = "archipelago",
+      offer = "The Colony sent for a water-finder. There is no water in all this dust, and my tides have gone quiet. " +
+        "Take me north to the Archipelago, home to the sea.",
+      ready = "Salt on the wind! I can feel the tide again. Thank you, friend. Fair winds, wherever you go."),
+    escort(51, "Roots Home", "oakheart", to = "wildwood",
+      offer = "A storm tore me up by the roots and the sea carried me here. My roots are full of salt, and I am drying out. " +
+        "Take me west to the Wildwood. I am old, but I still hit hard.",
+      ready = "Good earth and green shade. I can put my roots down at last. Take this, little one, and come and visit."),
+    escort(52, "Before the Thaw", "rime", to = "tundra",
+      offer = "This sun is far too warm for me. I am dripping, and every day there is a little less of me. " +
+        "Take me west to the Tundra, quickly, before I melt away.",
+      ready = "Snow! Cold, clean snow! I feel whole again. Take this, and may your fires burn warm."),
+    escort(53, "No Laughing Matter", "merriweather", to = "citadel",
+      offer = "I came north to make the jarls laugh. They did not laugh. They are still not laughing. " +
+        "Take me home to the Citadel, east and then south, where people at least pretend.",
+      ready = "The Citadel! Laughter, bells, people who appreciate a joke. Here is my purse, friend. Well earned.")
   )
+
+  /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
+  private def escort(id: Int, title: String, who: String, to: String, offer: String, ready: String): QuestDef =
+    QuestDef(id.toByte, title, giver(who), null, 1, offer, null, ready, null, to)
 
   private val byId: Array[QuestDef] = all.toArray
 
@@ -356,7 +415,7 @@ object QuestDef {
   // mob's death, so found by an index, with nothing made to answer
   private val byMob: Array[Array[QuestDef]] = {
     val a = Array.fill(256)(new Array[QuestDef](0))
-    all.foreach(q => a(q.mob.id & 0xFF) = a(q.mob.id & 0xFF) :+ q)
+    all.foreach(q => if (q.mob != null) a(q.mob.id & 0xFF) = a(q.mob.id & 0xFF) :+ q)
     a
   }
 
@@ -398,6 +457,13 @@ object Quest {
  * taken once, counts kills of its mob while it is active and no further than its count, is handed in
  * only with them all, and given up only while it is active (its kills lost).
  *
+ * An escort ([[QuestDef.isEscort]]) has no kills: its progress is [[Escort.With]] while its giver walks
+ * with its player. It is picked up from its giver (`pickUp`), failed as they fall (`fail`: no longer
+ * held, to be picked up afresh by whoever reaches them first), done as they are brought home
+ * (`deliver`), never handed in, and given up like any; and one escort at a time walks with a player
+ * (`escorting`). (That one player in the world has each giver at a time is the server's to keep, which
+ * alone knows who else has whom.)
+ *
  * Every method is under its own lock: the server changes one from the tick's thread (a kill) and a
  * connection's (a request), the client from its packet thread while the renderer reads. None of the
  * readers allocates.
@@ -417,8 +483,25 @@ final class QuestLog {
   def isActive(id: Int): Boolean = state(id) == QuestState.Active
   def isDone(id: Int): Boolean = state(id) == QuestState.Done
 
-  /** Taken, and every kill made: its giver takes it back. */
-  def isReady(q: QuestDef): Boolean = synchronized(q != null && has(q.id) && states(q.id) == QuestState.Active && counts(q.id) >= q.count)
+  /** Taken, and every kill made: its giver takes it back. Never an escort, which is done as its giver
+    * is brought home. */
+  def isReady(q: QuestDef): Boolean =
+    synchronized(q != null && !q.isEscort && has(q.id) && states(q.id) == QuestState.Active && counts(q.id) >= q.count)
+
+  /** An escort taken whose giver walks with its player now. */
+  def isWith(q: QuestDef): Boolean =
+    synchronized(q != null && q.isEscort && has(q.id) && states(q.id) == QuestState.Active && counts(q.id) == Escort.With)
+
+  /** The escort whose giver walks with its player now (its quest's id), or -1: one at a time.
+    * Allocates nothing. */
+  def escorting: Int = synchronized {
+    var i = 0
+    while (i < states.length) {
+      if (states(i) == QuestState.Active && counts(i) == Escort.With && QuestDef.get(i).isEscort) return i
+      i += 1
+    }
+    -1
+  }
 
   /** How many are taken and not handed in. */
   def active: Int = synchronized { var n = 0; var i = 0; while (i < states.length) { if (states(i) == QuestState.Active) n += 1; i += 1 }; n }
@@ -426,10 +509,36 @@ final class QuestLog {
   /** Nothing taken, nothing handed in. */
   def isEmpty: Boolean = synchronized { var i = 0; while (i < states.length) { if (states(i) != QuestState.None) return false; i += 1 }; true }
 
-  /** Take `q`: whether it was there to take (never taken, or given up). */
+  /** Take `q`: whether it was there to take (never taken, or given up). An escort is picked up
+    * (`pickUp`), not taken so. */
   def accept(q: QuestDef): Boolean = synchronized {
-    if (q == null || !has(q.id) || states(q.id) != QuestState.None) false
+    if (q == null || q.isEscort || !has(q.id) || states(q.id) != QuestState.None) false
     else { states(q.id) = QuestState.Active; counts(q.id) = 0; true }
+  }
+
+  /** Pick up the escort `q` from its giver: taken, its giver walking with its player. Whether it was there
+    * to pick up (never taken, given up, or failed): not for a quest that is no escort, one handed in, or
+    * one whose giver walks with its player already, nor while another escort's does (one at a time). */
+  def pickUp(q: QuestDef): Boolean = synchronized {
+    if (q == null || !q.isEscort || !has(q.id) || states(q.id) != QuestState.None || escorting >= 0) false
+    else {
+      states(q.id) = QuestState.Active
+      counts(q.id) = Escort.With
+      true
+    }
+  }
+
+  /** The giver of the escort `q` fell: it has failed, and is no longer held (picked up again, it is
+    * afresh). Whether they had been walking with its player. */
+  def fail(q: QuestDef): Boolean = synchronized {
+    if (q == null || !q.isEscort || !has(q.id) || states(q.id) != QuestState.Active) false
+    else { states(q.id) = QuestState.None; counts(q.id) = 0; true }
+  }
+
+  /** The giver of the escort `q` is home: it is done. Whether they had been walking with its player. */
+  def deliver(q: QuestDef): Boolean = synchronized {
+    if (q == null || !q.isEscort || !has(q.id) || states(q.id) != QuestState.Active || counts(q.id) != Escort.With) false
+    else { states(q.id) = QuestState.Done; true }
   }
 
   /** A mob with this character id was killed by the log's player: one more for each active quest
@@ -447,13 +556,15 @@ final class QuestLog {
     }
   }
 
-  /** Hand `q` in: whether it was active with every kill made. */
+  /** Hand `q` in: whether it was active with every kill made. Never an escort, which is done as its
+    * giver is brought home (`deliver`). */
   def turnIn(q: QuestDef): Boolean = synchronized {
-    if (q == null || !has(q.id) || states(q.id) != QuestState.Active || counts(q.id) < q.count) false
+    if (q == null || q.isEscort || !has(q.id) || states(q.id) != QuestState.Active || counts(q.id) < q.count) false
     else { states(q.id) = QuestState.Done; true }
   }
 
-  /** Give `q` up, its kills with it: whether it was active. */
+  /** Give `q` up, its kills with it (an escort's giver, wherever they are, gone back where they were
+    * picked up): whether it was active. */
   def abandon(q: QuestDef): Boolean = synchronized {
     if (q == null || !has(q.id) || states(q.id) != QuestState.Active) false
     else { states(q.id) = QuestState.None; counts(q.id) = 0; true }

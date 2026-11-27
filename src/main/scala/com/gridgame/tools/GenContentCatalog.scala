@@ -39,9 +39,11 @@ object GenContentCatalog {
     QuestDef.all.foreach { q =>
       obj.addProperty(s"quest.${q.id}.title", q.title)
       obj.addProperty(s"quest.${q.id}.offer", q.offer)
-      obj.addProperty(s"quest.${q.id}.underway", q.underway)
+      // (An escort says nothing under way, its traveller walking with whoever has it and standing nowhere
+      // to be talked to, and has no thanks: they are home, and gone: design/mmo.md, *Escorts*)
+      if (q.underway != null) obj.addProperty(s"quest.${q.id}.underway", q.underway)
       obj.addProperty(s"quest.${q.id}.ready", q.ready)
-      obj.addProperty(s"quest.${q.id}.thanks", q.thanks)
+      if (q.thanks != null) obj.addProperty(s"quest.${q.id}.thanks", q.thanks)
     }
     val gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
     println(gson.toJson(obj))

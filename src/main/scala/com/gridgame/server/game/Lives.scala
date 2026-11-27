@@ -22,7 +22,9 @@ trait Lives { this: GameInstance =>
                          cause: io.opentelemetry.api.common.Attributes): Unit = {
     val victim = registry.get(victimId)
     if (Mob.is(victimId)) {
-      mobKilled(killerId, victim)
+      // A traveller walking with someone goes back to where they were picked up (Escorts)
+      if (Escort.is(victimId)) escortFell(killerId, victim)
+      else mobKilled(killerId, victim)
       return
     }
     if (victim != null) {
@@ -41,6 +43,8 @@ trait Lives { this: GameInstance =>
       spillGold(victim)
       // And whoever a town wanted has paid for it (Towns)
       pardon(victimId)
+      // Whoever walks with them falls with them, to come back with them (Escorts)
+      escortFallsWith(victimId)
     }
     if (killerId != null) {
       killTracker.recordKill(killerId, victimId)
@@ -90,7 +94,9 @@ trait Lives { this: GameInstance =>
       dropGold(victim)
     }
     if (killerId == null || victim == null) return
-    questKill(killerId, victim.getCharacterId)
+    // A traveller's last blow is the kill of whoever they walk with (Escorts)
+    val owner = escortOwnerOf(killerId)
+    questKill(if (owner != null) owner else killerId, victim.getCharacterId)
     val fell = victim.getPosition
     broadcastToInstance(new GameEventPacket(
       outbox.nextSeq(),
@@ -158,9 +164,14 @@ trait Lives { this: GameInstance =>
         set.toSet
       }
       handler.resetAttacks(playerId)
-      // A mob comes back where it lives, and so does one of a town's people. In a world that doesn't end, a player near where they
-      // fell: the region they fell in, or the nearest
-      val home = { val camp = mobHome(playerId); if (camp != null) camp else folkHome(playerId) }
+      // A mob comes back where it lives, and so does one of a town's people, and a traveller beside whoever
+      // they walk with. In a world that doesn't end, a player near where they fell: the region they fell
+      // in, or the nearest
+      val home = {
+        val camp = mobHome(playerId)
+        if (camp != null) camp
+        else { val folk = folkHome(playerId); if (folk != null) folk else escortHomeFor(playerId) }
+      }
       val sp =
         if (home != null) home
         else if (persistent) worldSpawn(player.getPosition, playerId)
@@ -197,6 +208,9 @@ trait Lives { this: GameInstance =>
 
     // Broadcast updated player state
     broadcastToInstance(stateUpdate(player))
+
+    // Whoever fell with them is back beside them (Escorts)
+    if (!Mob.is(playerId)) escortBackWith(player)
   }
 
   /**

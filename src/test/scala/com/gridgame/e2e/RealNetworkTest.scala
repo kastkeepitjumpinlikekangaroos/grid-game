@@ -445,7 +445,7 @@ class RealNetworkTest {
     waitUntil("the server to say where it has her")(alice.toldByRange)
     val gi = E2EServer.world(server)
     val world = alice.getWorld
-    assertTrue("the zone's map says where its givers stand, to both ends", world.npcs.size == 5 && world.npcs == gi.world.npcs)
+    assertTrue("the zone's map says where its givers stand, to both ends", world.npcs.size == NpcDef.in("citadel").size && world.npcs == gi.world.npcs)
     val npc = world.npcs.head
     val quest = QuestDef.givenBy(npc.who).head
     assertEquals("the Citadel's, for its rats", (CharacterId.GiantRat, "citadel"), (quest.mob, quest.zone))
@@ -541,6 +541,112 @@ class RealNetworkTest {
     assertTrue(alice.questLog.isDone(quest.id) && E2EServer.quests(gi, aliceId).head.state == QuestState.Done)
     alice.leaveMatch()
     waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
+  }
+
+  /**
+   * An escort from a real client, over real sockets, on the zone server inside a server started alone
+   * (design/mmo.md, *Escorts*): Nessa taken up in the Citadel, a player of the world on Alice's screen
+   * walking with her and no longer waiting at her spot; Bob, arriving in the Citadel, told she is out, her
+   * spot empty for him too, and refused her; through the Citadel's west gate into the Necropolis on the
+   * same server, Nessa coming out beside her there, and still out for Bob (the central server's word,
+   * through its director); and into the Necropolis's town, home: the escort done on both ends, and paid,
+   * and Nessa back at her spot in the Citadel for Bob, who takes her.
+   */
+  @Test def aPlayerTakesATravellerHomeThroughAGate(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+
+    val (alice, aliceId) = player(s"escort_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    waitUntil("the server to say where it has her")(alice.toldByRange)
+    val gi = E2EServer.world(server)
+    val world = alice.getWorld
+    val nessa = QuestDef.all.find(q => q.isEscort && q.giver.key == "nessa").get
+    val spot = world.npc("nessa")
+    assertNotNull("Nessa waits in the Citadel, where both ends' maps have her", spot)
+    assertEquals(spot, gi.world.npc("nessa"))
+
+    // Taken up beside her spot: walking with her, a player of the world on her screen
+    E2EServer.putDown(gi, aliceId, new Position(spot.x + 2, spot.y))
+    waitUntil("alice by Nessa")(alice.npcInReach == spot)
+    alice.acceptQuest(nessa)
+    waitUntil("Nessa walks with her, on her screen")(alice.questLog.isWith(nessa) && alice.escortId != null)
+    val walking = E2EServer.escortOf(gi, aliceId)
+    assertNotNull(walking)
+    assertEquals("the id the server says she goes by", walking.getId, alice.escortId)
+    waitUntil("Nessa in her sight")(alice.getPlayers.containsKey(walking.getId))
+    assertSame(nessa.giver, Escort.whoIs(alice.escortId))
+    assertFalse("no longer waiting where she was, for alice", alice.standsHere(nessa.giver))
+    assertNull(alice.npcInReach)
+
+    // Bob comes into the Citadel: told she is out, her spot empty for him too, and refused her
+    val (bob, bobId) = player(s"escort_b$run", port)
+    bob.selectCharacter(CharacterId.Wizard.id)
+    bob.joinMmo()
+    waitUntil("bob in the world")(bob.clientState == ClientState.PLAYING && bob.isPlaced && bob.getWorld.regions.nonEmpty)
+    E2EServer.putDown(gi, bobId, new Position(spot.x - 2, spot.y))
+    waitUntil("bob by her spot")(bob.getLocalPosition == new Position(spot.x - 2, spot.y))
+    waitUntil("bob told she is out")(bob.travellerOut(nessa))
+    assertFalse(bob.standsHere(nessa.giver))
+    assertNull("nobody to talk to there", bob.npcInReach)
+    bob.acceptQuest(nessa)
+    waitUntil("bob refused her")(bob.questNotice != null && bob.questNotice.kind == com.gridgame.client.game.Quests.Taken)
+    assertEquals(QuestState.None, bob.questLog.state(nessa.id))
+
+    // Through the west gate into the Necropolis: she comes too
+    val west = world.gate("west")
+    assertEquals("necropolis", west.to)
+    E2EServer.putDown(gi, aliceId, new Position(west.arriveX, west.arriveY))
+    waitUntil("alice by the west gate")(alice.getLocalPosition == new Position(west.arriveX, west.arriveY))
+    // (Nessa's fight is hers too at a gate: she has none; she catches up with her by the next look)
+    Thread.sleep(300)
+    var steps = 0
+    while (alice.zoneChange == null && steps < 14) {
+      alice.movePlayer(-1, 0)
+      Thread.sleep(alice.moveStepIntervalMs + 30L)
+      steps += 1
+    }
+    def placedIn(zone: String): Boolean = {
+      val z = alice.zoneChange
+      z != null && z.zone == zone && z.placedNs != 0L && alice.isPlaced && alice.onMatchServer
+    }
+    waitUntil("alice in the Necropolis")(placedIn("necropolis") && alice.getWorld.name == "The Necropolis")
+    assertFalse("Nessa gone from the Citadel with her", gi.registry.contains(walking.getId))
+    val necro = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertNotSame(gi, necro)
+    val there = E2EServer.escortOf(necro, aliceId)
+    assertNotNull("Nessa came too", there)
+    val at = alice.getLocalPosition
+    assertTrue("beside her", Math.hypot(there.getPosition.getX - at.getX, there.getPosition.getY - at.getY) <= 4)
+    waitUntil("Nessa beside her on her screen")(alice.escortId == there.getId && alice.getPlayers.containsKey(there.getId))
+    assertTrue(alice.questLog.isWith(nessa))
+    assertEquals("this zone is the one the client says", "necropolis", alice.zoneHere)
+    // Out of the Citadel with her, she is still Alice's there: the central server's word
+    Thread.sleep(300)
+    assertTrue("still out, for bob", bob.travellerOut(nessa))
+    assertFalse(bob.standsHere(nessa.giver))
+
+    // Into the Necropolis's town: Nessa is home, the escort done on both ends, and paid
+    val town = alice.getWorld.regions.head
+    val middle = (for (r <- 0 to 12; dx <- -r to r; dy <- -r to r) yield new Position(town.x + dx, town.y + dy))
+      .find(p => alice.getWorld.isWalkable(p.getX, p.getY)).get
+    E2EServer.putDown(necro, aliceId, middle)
+    waitUntil("Nessa home, on her screen", 15000)(alice.questLog.isDone(nessa.id))
+    assertEquals(QuestState.Done, E2EServer.quests(necro, aliceId).find(_.quest == nessa.id).get.state)
+    waitUntil("and paid")(alice.gold == nessa.reward && E2EServer.gold(necro, aliceId) == nessa.reward)
+    assertNotNull("her thanks to put up", alice.escortHome)
+    // Home, she is nobody's: back at her spot in the Citadel, for Bob, who takes her
+    waitUntil("Nessa back at her spot, for bob")(!bob.travellerOut(nessa) && bob.standsHere(nessa.giver) && bob.npcInReach == spot)
+    bob.acceptQuest(nessa)
+    waitUntil("Nessa walks with bob")(bob.questLog.isWith(nessa) && bob.escortId != null)
+    alice.leaveMatch()
+    bob.leaveMatch()
+    waitUntil("the world to close")(!necro.isRunning && !gi.isRunning && server.lobbyManager.worldLobby == null)
   }
 
   /**

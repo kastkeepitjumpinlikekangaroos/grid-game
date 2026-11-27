@@ -13,7 +13,9 @@ import com.gridgame.common.model.{Direction, Npc, NpcDef, QuestDef, QuestState}
  * under them; their plate is their own name in gold with what they are under it, and no health; and
  * over it hangs **the mark of their quest**: a gold `!` while they have one for us to take, a grey
  * `?` while we are about it, a gold `?` once every kill is made and it is theirs to take back, and
- * nothing once it is handed in.
+ * nothing once it is handed in. A traveller out walking with anyone (us or someone else), or home with
+ * us, isn't drawn here at all (GameClient.standsHere): they walk with whoever has them, a player of the
+ * match, and their spot stands empty (design/mmo.md, *Escorts*).
  *
  * The plate and the mark are noted in the depth pass and drawn over the finished frame with the
  * players' plates ([[drawOverlay]]), so the grade never touches them and they are one size on the
@@ -63,13 +65,18 @@ private[render] final class NpcPainter(ctx: RenderContext) {
     var i = 0
     while (i < world.npcCount) {
       val n = world.npcAt(i)
-      val sx = worldToScreenX(n.x, n.y).toFloat + 2f
-      val sy = worldToScreenY(n.x, n.y).toFloat + 1f
-      if (sx > -60 && sx < canvasW + 60 && sy > -60 && sy < canvasH + 60) {
-        shapeBatch.fillOvalSoft(sx, sy, 34f, 14f, GoldR, GoldG, GoldB, 0.16f, 0f, 16)
-        shapeBatch.strokeOval(sx, sy, 28f, 11f, 1.4f, GoldR, GoldG, GoldB, 0.55f, 16)
-      }
+      // (Not a traveller walking with us, or home: they no longer stand there for us)
+      if (client.standsHere(n.who)) drawGroundMark(n)
       i += 1
+    }
+  }
+
+  private def drawGroundMark(n: Npc): Unit = {
+    val sx = worldToScreenX(n.x, n.y).toFloat + 2f
+    val sy = worldToScreenY(n.x, n.y).toFloat + 1f
+    if (sx > -60 && sx < canvasW + 60 && sy > -60 && sy < canvasH + 60) {
+      shapeBatch.fillOvalSoft(sx, sy, 34f, 14f, GoldR, GoldG, GoldB, 0.16f, 0f, 16)
+      shapeBatch.strokeOval(sx, sy, 28f, 11f, 1.4f, GoldR, GoldG, GoldB, 0.55f, 16)
     }
   }
 

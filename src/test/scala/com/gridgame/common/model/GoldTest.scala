@@ -42,7 +42,7 @@ class GoldTest {
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
-    for (q <- QuestDef.all) {
+    for (q <- QuestDef.all if !q.isEscort) {
       assertTrue(s"'${q.title}' pays ${q.reward}", q.reward > 0)
       assertEquals(s"'${q.title}' is paid by what it asks", Gold.paidFor(q.mob, q.count), q.reward)
       assertEquals("in tens", 0, q.reward % Gold.QuestRound)
@@ -56,10 +56,26 @@ class GoldTest {
       Gold.paidFor(CharacterId.Yeti, 25) > Gold.paidFor(CharacterId.GiantRat, 25))
     assertEquals("nothing for nothing", 0, Gold.paidFor(CharacterId.GiantRat, 0))
     assertEquals(0, Gold.paidFor(CharacterId.Wizard, 50))
-    // As they stand: the zones' first nine, then each zone's other four
+    // As they stand: the zones' first nine, then each zone's other four, then the escorts
     assertEquals(Seq(350, 400, 750, 680, 520, 280, 750, 480, 680,
       160, 210, 480, 160, 150, 150, 610, 310, 340, 270, 180, 170, 490, 180, 260, 280, 120, 240, 210, 190,
-      340, 640, 220, 130, 200, 400, 120, 250, 180, 300, 340, 130, 130, 260, 170, 140), QuestDef.all.map(_.reward))
+      340, 640, 220, 130, 200, 400, 120, 250, 180, 300, 340, 130, 130, 260, 170, 140,
+      200, 200, 200, 200, 200, 200, 200, 200, 400), QuestDef.all.map(_.reward))
+  }
+
+  @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {
+    // design/mmo.md, *Escorts*: a walk through each zone between, and back for them from wherever they fall
+    for (q <- QuestDef.all if q.isEscort) {
+      val gates = Escort.gatesBetween(q.zone, q.to)
+      assertEquals(s"'${q.title}', ${q.zone} to ${q.to}", gates * Gold.EscortGate, q.reward)
+      assertEquals(q.reward, Gold.paidForEscort(q.zone, q.to))
+    }
+    assertEquals("one gate", Gold.EscortGate, Gold.paidForEscort("citadel", "necropolis"))
+    assertEquals("two", 2 * Gold.EscortGate, Gold.paidForEscort("tundra", "citadel"))
+    assertEquals("corner to corner, four", 4 * Gold.EscortGate, Gold.paidForEscort("tundra", "acropolis"))
+    assertEquals("nothing to stay where they are", 0, Gold.paidForEscort("dunes", "dunes"))
+    assertEquals("nor to or from somewhere that is no zone of the nine", 0, Gold.paidForEscort("citadel", "citadel_tavern"))
+    assertEquals(0, Gold.paidForEscort(null, "dunes"))
   }
 
   @Test def aPurseOnlyGrowsAndNoFurtherThanItHolds(): Unit = {

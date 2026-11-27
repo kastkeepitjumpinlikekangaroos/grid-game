@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit
  *  - Gold               the gold of a world that doesn't end: each player's purse, what a mob drops and a quest pays
  *  - Chests             the zone's chest of gold: where it stands, its guards, who opens it, where the next one goes
  *  - Towns              the towns of a world that doesn't end: their people, and whoever broke their peace wanted by them
+ *  - Escorts            the travellers of a world that doesn't end walking with whoever is taking them home
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -44,7 +45,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Towns {
+    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Towns with Escorts {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -69,8 +70,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   val journal = new MatchJournal(matchId)
 
   val registry = new ClientRegistry()
-  // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns)
-  registry.witness = (by, victim, damage) => blowLanded(by, victim, damage)
+  // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns), and
+  // to its travellers walking with someone, who join the fights of whoever they walk with (Escorts)
+  registry.witness = (by, victim, damage) => { blowLanded(by, victim, damage); escortSawBlow(by, victim, damage) }
   val teamAssignments = new java.util.concurrent.ConcurrentHashMap[UUID, Byte]()
   var gameMode: Byte = 0 // 0=FFA, 1=Teams
   val projectileManager = new ProjectileManager(registry, isTeammate, () => divider)
@@ -91,12 +93,23 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     at != null && GameClock.now() - at.longValue() < Constants.NETWORK_TOLERANCE_MS
   }
 
+  /**
+   * Does nothing of `id1`'s land on `id2`? Asked as (whose blow, on whom): every place a blow lands asks
+   * it so (a shot, a splash, a trap, whose barrier stops whose shot), and with a traveller walking with
+   * someone it is not the same both ways round (Escorts).
+   */
   def isTeammate(id1: UUID, id2: UUID): Boolean = {
-    if (hasMobs || hasTowns) {
+    if (hasMobs || hasTowns || escortsEver) {
       // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
       // (a town's people are mobs in this: Townsfolk.is)
       val mob1 = Mob.is(id1)
       val mob2 = Mob.is(id2)
+      // A traveller walking with someone (Escorts): their blows land on the world's mobs and on nobody
+      // else; on them, a mob's lands and any player's but their own player's (whoever likes mischief may
+      // strike someone else's down: design/mmo.md, *Escorts*), and nothing of a town's people's or of
+      // another traveller's
+      if (mob1 && Escort.is(id1)) return !(mob2 && !Townsfolk.is(id2) && !Escort.is(id2))
+      if (mob2 && Escort.is(id2)) return if (mob1) Townsfolk.is(id1) || Escort.is(id1) else id1.equals(escortOwnerOf(id2))
       if (mob1 && mob2) return true
       // And a town's people are on the side of everyone but whoever broke its peace: no blow of
       // theirs lands on anyone else, and nobody else's lands on them (Towns)
@@ -234,7 +247,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // A world with mobs: their steps as they fall due, and their look round (Mobs); the same clock
     // puts the zone's chest down, so a world with a chest and no mobs has it too (Chests), and runs
     // its towns' people (Towns)
-    (if (hasMobs || hasTowns || (persistent && hasChestSpots)) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
+    // and the travellers walking with someone, who may come into any of a world's zones (Escorts)
+    (if (hasMobs || hasTowns || persistent) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
 
   /** How many items a batch spawns, by the size of the map: one to every 2000 cells, three at least
     * and twenty at most. */
@@ -322,6 +336,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetGold()
     forgetChest()
     forgetTowns()
+    forgetEscorts()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")

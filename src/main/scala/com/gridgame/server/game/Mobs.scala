@@ -100,9 +100,9 @@ trait Mobs { this: GameInstance =>
   /** Does this world have mobs? */
   def hasMobs: Boolean = camps.length > 0
 
-  /** How many players are in the match: everyone in it (its registry) but its mobs and its towns'
-    * people (Towns). */
-  def playerCount: Int = registry.size - byId.size - folkCount
+  /** How many players are in the match: everyone in it (its registry) but its mobs, its towns'
+    * people (Towns) and the travellers walking with someone (Escorts). */
+  def playerCount: Int = registry.size - byId.size - folkCount - escortCount
 
   /** The world's camps with their mobs, as they stand (the tests', and the status line's). */
   private[server] def mobCamps: Array[MobCamp] = camps
@@ -308,6 +308,8 @@ trait Mobs { this: GameInstance =>
     }
     // The towns' people, who are run as the mobs are: their look round, and their steps (Towns)
     tickTowns(now, look)
+    // ...and the travellers walking with someone, after the mobs, whose fights they join (Escorts)
+    tickEscorts(now, look)
   }
 
   // ── Looking round: who is near, who each mob is after, a blow, the dead back ──
@@ -315,11 +317,12 @@ trait Mobs { this: GameInstance =>
   private def think(cs: Array[MobCamp], now: Long): Unit = {
     var i = 0
     while (i < cs.length) { cs(i).someoneNear = false; cs(i).inReach.clear(); i += 1 }
-    // Everyone in the world against every camp, once: a zone has a dozen camps or so
+    // Everyone in the world against every camp, once: a zone has a dozen camps or so. A traveller
+    // walking with someone is set upon as a player is (Escorts)
     val it = registry.getPlayerValues.iterator()
     while (it.hasNext) {
       val p = it.next()
-      if (!Mob.is(p.getId)) {
+      if (!Mob.is(p.getId) || Escort.is(p.getId)) {
         val pos = p.getPosition
         i = 0
         while (i < cs.length) {
@@ -353,6 +356,44 @@ trait Mobs { this: GameInstance =>
   /** Someone a mob goes after: alive, not on their way out through a gate, and not an arrival still
     * safe (Crossing.SafeMs: nothing strikes them, so nothing comes at them either). */
   private def worthChasing(p: Player): Boolean = !p.isDead && !p.isCrossing && !p.isSafe
+
+  /** Is the mob `mob` after `a` or `b` now? (A traveller walking with someone goes after whatever goes
+    * after either of them: Escorts.) On the mobs' clock. */
+  private[game] def mobAfter(mob: Player, a: Player, b: Player): Boolean = {
+    val m = byId.getOrElse(mob.getId, null)
+    m != null && m.target != null && ((m.target eq a) || (m.target eq b))
+  }
+
+  /** Every living mob of an awake camp that is after `a` or `b`, standing within `cells` of (x, y), to
+    * `fn`. Only the camps whose mobs could be there are looked through: a mob goes no further than
+    * Mob.ChaseCells from its camp's middle. On the mobs' clock. */
+  private[game] def forEachMobAfter(a: Player, b: Player, x: Int, y: Int, cells: Int, fn: Player => Unit): Unit = {
+    val cs = camps
+    val most = cells * cells
+    val reach = (Mob.ChaseCells + 2 + cells).toLong
+    val reachSq = reach * reach
+    var i = 0
+    while (i < cs.length) {
+      val c = cs(i)
+      val cx = (c.camp.x - x).toLong
+      val cy = (c.camp.y - y).toLong
+      if (c.awake && !c.dismissed && cx * cx + cy * cy <= reachSq) {
+        var k = 0
+        while (k < c.mobs.length) {
+          val m = c.mobs(k)
+          val t = m.target
+          if (t != null && ((t eq a) || (t eq b)) && !m.player.isDead) {
+            val at = m.player.getPosition
+            val dx = at.getX - x
+            val dy = at.getY - y
+            if (dx * dx + dy * dy <= most) fn(m.player)
+          }
+          k += 1
+        }
+      }
+      i += 1
+    }
+  }
 
   /** Nobody is near: every living mob of the camp home and whole, and nothing more done about it
     * (one killed since the last look is counted dead from now, to be back in its time). */

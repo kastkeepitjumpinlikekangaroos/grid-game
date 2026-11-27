@@ -298,6 +298,8 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
       else ControlLink.kindOf(msg) match {
         // Which ways into the MMO's zones are shut now: what every gate here reads at its pad
         case "ways" => waysMessage(msg)
+        // Who has which of the MMO's travellers out with them: what every zone here holds a take to
+        case "travellers" => travellersMessage(msg)
         case "start" =>
           val spec = MatchSpec.fromJson(msg)
           lifecycle.execute(() => guarded("start")(startMatch(spec)))

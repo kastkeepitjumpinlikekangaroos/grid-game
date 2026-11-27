@@ -260,11 +260,13 @@ class EntityCollector(clock: FrameClock = FrameClock.System) {
     }
 
     // The zone's people (the MMO's quest givers: design/mmo.md, *Quests*), each on the cell its map
-    // says, sorted among the walls as anyone standing there is, a shadow under them
+    // says, sorted among the walls as anyone standing there is, a shadow under them; but a traveller
+    // walking with us, or home, who no longer stands there for us (*Escorts*)
     var n = 0
     while (n < world.npcCount) {
       val npc = world.npcAt(n)
-      if (npc.x >= cullingMinX && npc.x <= cullingMaxX && npc.y >= cullingMinY && npc.y <= cullingMaxY) {
+      if (npc.x >= cullingMinX && npc.x <= cullingMaxX && npc.y >= cullingMinY && npc.y <= cullingMaxY &&
+          client.standsHere(npc.who)) {
         addEntity(npc.x, npc.y, acquireEntry().setNpc(npc))
         stands(npc.x, npc.y)
       }

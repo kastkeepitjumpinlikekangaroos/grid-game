@@ -50,8 +50,9 @@ object NpcDef {
    * and ask for the zones' first mobs; then each zone's other four, in the order of the zones' first
    * givers: one more in its town, who asks for what lives in the land round the town, and three out
    * in the zone's wilds, each in the land whose mob they ask for (where each stands is the map's to
-   * say: scripts/generate_realm.py, `GIVERS`). No two wear one look, and none the Wizard's, which is
-   * the face of the game and the look a player is likeliest to be wearing.
+   * say: scripts/generate_realm.py, `GIVERS`). Then the nine travellers, one in each zone's town, who
+   * ask to be taken home (design/mmo.md, *Escorts*). No two wear one look, and none the Wizard's, which
+   * is the face of the game and the look a player is likeliest to be wearing.
    */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
@@ -107,7 +108,20 @@ object NpcDef {
     NpcDef(41, "melissa", "Melissa", "Beekeeper", "acropolis", Bard),
     NpcDef(42, "theron", "Theron", "Hero of the Hills", "acropolis", Gladiator),
     NpcDef(43, "pholus", "Pholus", "Archer of the Temples", "acropolis", Centaur),
-    NpcDef(44, "dione", "Dione", "Vintner of the Terraces", "acropolis", Enchantress)
+    NpcDef(44, "dione", "Dione", "Vintner of the Terraces", "acropolis", Enchantress),
+    // The travellers (design/mmo.md, *Escorts*): one in each zone's town, a long way from home, who
+    // asks to be taken there. Each wears the look of a character of another zone's ground (one of
+    // that town's own people's looks: Townsfolk.zones), and that zone is home (their quest's `to`):
+    // each zone sends one and takes one in, round the world in a ring
+    NpcDef(45, "nessa", "Nessa", "Lost Banshee", "citadel", Banshee),
+    NpcDef(46, "brand", "Brand", "Pyromancer of the Forges", "necropolis", Pyromancer),
+    NpcDef(47, "akhet", "Akhet", "Mummy Far From His Tomb", "cinderlands", Mummy),
+    NpcDef(48, "asterion", "Asterion", "Minotaur Without a Maze", "dunes", Minotaur),
+    NpcDef(49, "unitseven", "Unit Seven", "Stray Android", "acropolis", Android),
+    NpcDef(50, "marina", "Marina", "Tidecaller Far From the Sea", "colony", Tidecaller),
+    NpcDef(51, "oakheart", "Old Oakheart", "Treant Adrift", "archipelago", Treant),
+    NpcDef(52, "rime", "Rime", "Ice Elemental, Thawing", "wildwood", Glacier),
+    NpcDef(53, "merriweather", "Merriweather", "Jester to the Court", "tundra", Jester)
   )
 
   private val byId: Array[NpcDef] = all.toArray

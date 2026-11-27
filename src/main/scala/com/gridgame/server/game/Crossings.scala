@@ -29,6 +29,19 @@ trait ZoneRules {
   /** `killerId`, no longer in this world (they crossed out of it, or left the world), killed `victimId`
     * here, who played `victimCharacter`: the kill is theirs wherever they are now. */
   def killedFromAfar(killerId: UUID, victimId: UUID, victimCharacter: Byte): Unit
+
+  /** Who has the traveller `npc` (an escort's giver, by the name the code knows them by) walking with
+    * them anywhere in the world, as the central server last said, with what this server's zones have
+    * said since; null for nobody (design/mmo.md, *Escorts*: one player in the world has each at a time).
+    * Nobody, where no central server keeps it: the world itself is all there is. */
+  def travellerOutWith(npc: String): UUID = null
+
+  /** `player` here has taken the traveller `npc`: the central server told, which keeps who has whom and
+    * calls off a take that lost a race with one in another zone. */
+  def escortTaken(npc: String, player: UUID): Unit = ()
+
+  /** `player`'s escort of the traveller `npc` is over here (failed, brought home, given up, called off). */
+  def escortEnded(npc: String, player: UUID): Unit = ()
 }
 
 /**
@@ -55,11 +68,13 @@ trait Crossings { this: GameInstance =>
   private[game] def gateCrossed(fromX: Int, fromY: Int, toX: Int, toY: Int): Gate =
     if (zone == null || world == null) null else Crossing.onto(world, fromX, fromY, toX, toY)
 
-  /** Why `player` may not cross by `gate` now (CrossingWord), or 0 if they may. */
+  /** Why `player` may not cross by `gate` now (CrossingWord), or 0 if they may. A fight of whoever walks
+    * with them on an escort is theirs (Escorts). */
   private[game] def crossingRefused(player: Player, gate: Gate): Byte = {
     val z = zone
     if (z == null) return CrossingWord.NO_ROOM
-    if (Crossing.inAFight(player.getLastFoughtAt, GameClock.now())) CrossingWord.IN_A_FIGHT
+    val now = GameClock.now()
+    if (Crossing.inAFight(player.getLastFoughtAt, now) || escortInAFight(player.getId, now)) CrossingWord.IN_A_FIGHT
     else z.shut(gate.to)
   }
 
@@ -91,11 +106,12 @@ trait Crossings { this: GameInstance =>
     }
   }
 
-  /** What `player` carries through a gate at `now`: their state, items, attack clocks, tally, quests and gold. */
+  /** What `player` carries through a gate at `now`: their state, items, attack clocks, tally, quests, gold,
+    * and whoever walks with them on an escort (Escorts). */
   private[game] def carry(player: Player, now: Long): Carried = {
     val id = player.getId
     Carried.of(player, now, itemManager.getInventory(id).map(_.itemType.id).toSeq, handler.validator.carryOut(id, now),
-      killTracker.getKills(id), killTracker.getDeaths(id), questsCarried(id), goldCarried(id))
+      killTracker.getKills(id), killTracker.getDeaths(id), questsCarried(id), goldCarried(id), escortCarried(id))
   }
 
   /**

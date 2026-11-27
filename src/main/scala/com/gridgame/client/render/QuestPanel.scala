@@ -8,8 +8,9 @@ import com.gridgame.common.model.{Npc, NpcDef, QuestDef, QuestLog, QuestState}
  *
  *  - **the talk**, with one of the world's people we stand by (F): who they are, their quest, what
  *    they say of it by where we are with it ([[stage]]: offered, under way, every kill made, handed
- *    in before), how many kills it has, and the one thing to do about it (take it, hand it in), or
- *    just a way to close it;
+ *    in before), how many kills it has (an escort: where home is), and the one thing to do about it
+ *    (take it, hand it in), or just a way to close it. **And a traveller's thanks as they come home**
+ *    (an escort done: design/mmo.md, *Escorts*), with nobody to stand by ([[openArrival]]);
  *  - **the quest log** (L): every quest we hold or have handed in, each with its giver and its
  *    kills, and a way to give up one we hold, which takes two presses within three seconds as
  *    leaving a match does. More than the window has room for scroll: the mouse's wheel over the
@@ -30,6 +31,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   import QuestPanel._
 
   private var _mode = Closed
+  // The talk is a traveller's thanks as they came home, with nobody to stand by, and until when it is up;
+  // and whoever we stood by as it came up (the first frame's), so it is walking up to someone else that
+  // puts it away
+  private var _arrival = false
+  private var arrivalUntil = 0L
+  private var arrivalBy: Npc = _
+  private var arrivalByKnown = false
   private var _npc: Npc = _
   private var _who: NpcDef = _
   private var _quest: QuestDef = _
@@ -71,6 +79,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       case _ => Offer
     }
 
+  /** Is the talk a traveller's thanks as they came home (`openArrival`), with nobody to stand by? */
+  def isArrival: Boolean = _mode == Talk && _arrival
+
   /** Talk to `npc`: whether there was anything to talk about (someone the game knows, with a quest). */
   def openTalk(npc: Npc): Boolean = {
     val who = if (npc == null) null else npc.who
@@ -83,6 +94,19 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     _quest = quests.find(q => !log.isDone(q.id)).getOrElse(quests.last)
     _mode = Talk
     true
+  }
+
+  /** A traveller is home (the escort `q`, done: design/mmo.md, *Escorts*): their thanks, said as they
+    * arrive. Nobody stands by us to keep it up: it is up until it is closed, we walk up to someone (else
+    * than whoever we stood by as it came up), or ArrivalMs is over. */
+  def openArrival(q: QuestDef): Unit = {
+    if (q == null || !q.isEscort) return
+    reset()
+    _who = q.giver
+    _quest = q
+    _mode = Talk
+    _arrival = true
+    arrivalUntil = clock() + ArrivalMs
   }
 
   def openLog(): Unit = {
@@ -105,11 +129,16 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   def frame(inReach: Npc, inWorld: Boolean): Unit = {
     if (_mode == Closed) return
     if (!inWorld) close()
+    else if (_mode == Talk && _arrival) {
+      if (!arrivalByKnown) { arrivalBy = inReach; arrivalByKnown = true }
+      if ((inReach != null && inReach != arrivalBy) || clock() >= arrivalUntil) close()
+    }
     else if (_mode == Talk && (inReach == null || inReach != _npc)) close()
   }
 
   private def reset(): Unit = {
     _npc = null; _who = null; _quest = null
+    _arrival = false; arrivalUntil = 0L; arrivalBy = null; arrivalByKnown = false
     _hover = NoControl; _pressed = NoControl
     _focus = Primary; _focusVisible = false
     abandonArmed = -1; abandonArmedUntil = 0L
@@ -390,6 +419,9 @@ object QuestPanel {
   final val Underway = 1
   final val Ready = 2
   final val Thanks = 3
+
+  /** How long a traveller's thanks stay up as they come home, at the most (`openArrival`). */
+  final val ArrivalMs = 12000L
 
   // The controls, by id
   final val NoControl = -1

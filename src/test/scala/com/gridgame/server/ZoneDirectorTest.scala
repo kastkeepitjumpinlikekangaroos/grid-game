@@ -756,6 +756,65 @@ class ZoneDirectorTest {
     assertTrue(zones.isInTheWorld(bob))
   }
 
+  @Test def oneInTheWorldHasEachTravellerAndEveryZoneServerIsToldWhoHasWhom(): Unit = {
+    val port = startDirector()
+    val s = registered(port, zoneRoom = 2)
+    def outOf(m: JsonObject): Map[String, String] =
+      m.getAsJsonObject("out").entrySet().asScala.map(e => e.getKey -> e.getValue.getAsString).toMap
+    def escort(zone: UUID, pid: UUID, npc: String, taken: Boolean): Unit = {
+      val m = ZoneSpec.about("escort", zone, pid)
+      m.addProperty("npc", npc)
+      m.addProperty("taken", taken)
+      s.link.send(m)
+    }
+    assertEquals("registered: nobody out", Map.empty, outOf(s.next("travellers")))
+    val (ann, hub, annIn) = inTheHub(s, "ann")
+    val (bob, _, bobIn) = inTheHub(s, "bob", open = false)
+    // Ann takes Nessa: every zone server told
+    escort(hub.zone, ann, "nessa", taken = true)
+    assertEquals(Map("nessa" -> ann.toString), outOf(s.next("travellers")))
+    assertEquals(Some(ann), zones.travellerOutWith("nessa"))
+    // Bob takes her too (in another copy, told a moment late): called off where he is, and she stays Ann's
+    escort(hub.zone, bob, "nessa", taken = true)
+    val off = s.next("untaken")
+    assertEquals(hub.zone, ZoneSpec.zoneOf(off))
+    assertEquals(bob, ZoneSpec.playerOf(off))
+    assertEquals(bobIn.arrival, ZoneSpec.arrivalOf(off))
+    assertEquals("nessa", off.get("npc").getAsString)
+    assertEquals(Some(ann), zones.travellerOutWith("nessa"))
+    // ...and his word that his is over changes nothing of hers
+    escort(hub.zone, bob, "nessa", taken = false)
+    s.nothing("travellers")
+    assertEquals(Some(ann), zones.travellerOutWith("nessa"))
+    // Brand is anyone's still
+    escort(hub.zone, bob, "brand", taken = true)
+    assertEquals(Map("nessa" -> ann.toString, "brand" -> bob.toString), outOf(s.next("travellers")))
+    // Through a gate, she still has Nessa: nothing changes
+    crossNorth(s, hub.zone, ann, annIn.arrival)
+    s.nothing("travellers")
+    assertEquals(Some(ann), zones.travellerOutWith("nessa"))
+    // Her escort over: free, and told
+    escort(hub.zone, ann, "nessa", taken = false)
+    assertEquals(Map("brand" -> bob.toString), outOf(s.next("travellers")))
+    assertEquals(None, zones.travellerOutWith("nessa"))
+    // A server registering is told who has whom
+    val t = registered(port, zoneRoom = 2)
+    assertEquals(Map("brand" -> bob.toString), outOf(t.next("travellers")))
+    // Bob going in again afresh carries nothing: Brand free, and every server told
+    again(bob)
+    assertEquals(Map.empty, outOf(s.next("travellers")))
+    assertEquals(Map.empty, outOf(t.next("travellers")))
+    // Ann takes Nessa again, then is out of the world: free
+    escort(hub.zone, ann, "nessa", taken = true)
+    assertEquals(Map("nessa" -> ann.toString), outOf(s.next("travellers")))
+    zones.leave(ann)
+    assertEquals(Map.empty, outOf(s.next("travellers")))
+    // A take by someone not in the world is nobody's
+    escort(hub.zone, ann, "nessa", taken = true)
+    s.nothing("travellers")
+    assertEquals(None, zones.travellerOutWith("nessa"))
+  }
+
   @Test def aFullHubRefusesGoingInButNotSomeoneInTheWorldAlready(): Unit = {
     // Room for the one copy of the hub, and no server with room for another
     val port = startDirector(seats = _ => 1)

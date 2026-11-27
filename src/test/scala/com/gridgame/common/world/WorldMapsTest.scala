@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Gate, Mob, Npc, NpcDef, Position, Quest, QuestDef, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Mob, Npc, NpcDef, Position, Quest, QuestDef, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -290,8 +290,12 @@ class WorldMapsTest {
       assertEquals(s"$z has everyone whose zone it is, once each", NpcDef.in(z).map(_.key).sorted, w.npcs.map(_.npc.toLowerCase).sorted)
       val region = w.regions.head
       val (wild, town) = w.npcs.partition(_.inTheWilds)
-      assertEquals(s"$z: two in its town", 2, town.size)
+      assertEquals(s"$z: three in its town, its traveller among them", 3, town.size)
       assertEquals(s"$z: three out in its wilds", 3, wild.size)
+      // Its traveller waits in its town, to be taken home (design/mmo.md, *Escorts*)
+      val travellers = town.filter(n => QuestDef.givenBy(n.who).exists(_.isEscort))
+      assertEquals(s"$z: its traveller waits in its town", 1, travellers.size)
+      assertFalse(s"$z: nobody out in its wilds is a traveller", wild.exists(n => QuestDef.givenBy(n.who).exists(_.isEscort)))
       // The zone's first giver straight in front of whatever is at the middle of its region as the game
       // draws it, so nothing built there hides them; the town's other in front of the middle too
       val first = w.npcs.head
@@ -301,14 +305,16 @@ class WorldMapsTest {
       for (n <- w.npcs) {
         // Their quest is for a mob that lives in this zone (in one of its lands), and for no more of it
         // than the zone has at once, so it waits on nothing coming back; and for most of them, so it is
-        // a walk round that land
+        // a walk round that land. (A traveller's is an escort, for no mob)
         val quest = QuestDef.givenBy(n.who).head
+        if (!quest.isEscort) {
         val living = w.camps.filter(c => CharacterDef.mobNamed(c.mob).id == quest.mob)
         val many = living.map(_.count).sum
         assertTrue(s"'${quest.title}' is for a mob of $z's", many > 0)
         assertTrue(s"'${quest.title}' asks for ${quest.count} of the $many in $z", quest.count <= many && quest.count >= many * 2 / 3)
         // Whoever is out in the wilds stands in the land their quest's mob lives in
         if (n.inTheWilds) assertEquals(s"${n.who.name} stands where their quest's mob lives", Seq(n.area), living.map(_.area).distinct)
+        }
         // ...and whoever stands talking to anyone is outside every camp's leash (a mob sets upon nobody
         // further than that from its camp's middle) and the chest's guards', wherever it stands
         for (c <- w.camps)
@@ -326,6 +332,25 @@ class WorldMapsTest {
       w.npcs.map(_.who)
     }
     assertEquals("everyone, each in their zone", NpcDef.all.toSet, seen.flatten.toSet)
+  }
+
+  @Test def everyTravellersWayHomeIsThroughGatesTheZonesHave(): Unit = {
+    // design/mmo.md, *Escorts*: the way home a traveller's tracker shows (Escort.nextGate, a gate at a
+    // time) is a way through the zones' own gates, as many as Escort.gatesBetween says
+    for (from <- WorldRegistry.MmoZones; to <- WorldRegistry.MmoZones) {
+      var at = from
+      var gates = 0
+      while (at != to && gates <= 4) {
+        val side = Escort.nextGate(at, to)
+        val gate = zones(at).gate(side)
+        assertNotNull(s"$at has a $side gate, on the way from $from to $to", gate)
+        at = gate.to
+        gates += 1
+      }
+      assertEquals(s"$from to $to", to, at)
+      assertEquals(s"$from to $to, gate by gate", Escort.gatesBetween(from, to), gates)
+      assertNull(s"at $to, home", Escort.nextGate(to, to))
+    }
   }
 
   @Test def noLobbysMapHasAnyoneStandingInIt(): Unit =

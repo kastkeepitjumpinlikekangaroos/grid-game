@@ -25,8 +25,16 @@ import java.util.concurrent.ConcurrentHashMap
  *    under the log's lock, a kill's (the tick's thread) and a request's (a connection's) alike, so
  *    a player's packets about a quest are in the order things happened.
  *  - **Handed in, it pays its gold** (`QuestDef.reward`, into the player's purse: Gold.earn).
+ *  - **An escort is picked up, not taken** (design/mmo.md, *Escorts*): its giver, a traveller, walks with
+ *    the player from their spot (Escorts.escortBegins), one at a time, and with one player in the whole
+ *    world at a time (refused `TAKEN` while anyone has them: Escorts.escortHolderOf); failed as they
+ *    fall (`escortFailed`: no longer the player's, to be taken afresh by whoever reaches them first);
+ *    done, and paid, as they are brought home (`escortDelivered`), never handed in; and given up from
+ *    anywhere, whoever walked with the player gone. A STATE of one whose giver walks with the player says
+ *    the id they go by here.
  *
- * Nobody else is told anything: a quest is its player's own.
+ * Nobody else is told anything, but whether the escorts' givers who wait in this zone are out with
+ * someone (AWAY, to everyone: Escorts.tellTravellersOut): a quest is its player's own.
  */
 trait Quests { this: GameInstance =>
   // Each player's quests, while they are in this world: made as they first take one or arrive with some
@@ -57,11 +65,15 @@ trait Quests { this: GameInstance =>
     sendQuestLog(player)
   }
 
-  /** `player`'s whole log, to their client: forget yours, then each quest held. */
+  /** `player`'s whole log, to their client: forget yours, then each quest held (an escort's giver walking
+    * with them by the id they go by here); and whether each escort's giver who waits in this zone is out
+    * with someone. */
   private[game] def sendQuestLog(player: Player): Unit = {
     val id = player.getId
     tellQuest(player, QuestPacket.log(outbox.nextSeq(), id))
-    questsCarried(id).foreach(e => tellQuest(player, QuestPacket.state(outbox.nextSeq(), id, e.quest, e.state, e.progress, QuestChange.SYNC)))
+    questsCarried(id).foreach(e => tellQuest(player, QuestPacket.state(outbox.nextSeq(), id, e.quest, e.state, e.progress,
+      QuestChange.SYNC, escortIdFor(id, QuestDef.get(e.quest)))))
+    escortsWaitingHere.foreach(q => tellQuest(player, QuestPacket.away(outbox.nextSeq(), q.id, escortHolderOf(q))))
   }
 
   /** `playerId` is out of this world (they left, or crossed out carrying their log): forgotten here. */
@@ -70,12 +82,48 @@ trait Quests { this: GameInstance =>
   /** Everyone's, as the world stops. */
   private[game] def forgetQuests(): Unit = questLogs.clear()
 
-  private def tellQuest(player: Player, packet: QuestPacket): Unit =
+  private[game] def tellQuest(player: Player, packet: QuestPacket): Unit =
     try outbox.sendRaw(packet.serialize(), true, player) catch { case _: Exception => }
 
-  /** Where `player` is with `q` now, to their client, and what changed. */
+  /** Where `player` is with `q` now, to their client, and what changed (an escort's giver walking with
+    * them by the id they go by here). */
   private def tellQuestState(player: Player, q: QuestDef, log: QuestLog, change: Byte): Unit =
-    tellQuest(player, QuestPacket.state(outbox.nextSeq(), player.getId, q.id, log.state(q.id), log.progress(q.id), change))
+    tellQuest(player, QuestPacket.state(outbox.nextSeq(), player.getId, q.id, log.state(q.id), log.progress(q.id), change,
+      if (q.isEscort && log.isWith(q)) escortIdFor(player.getId, q) else null))
+
+  /** The giver of `owner`'s escort `q` fell (Escorts.escortFell): it has failed, and is no longer theirs
+    * (the giver back where they waited, for whoever reaches them first), and `owner` told. */
+  private[game] def escortFailed(owner: Player, q: QuestDef): Unit = {
+    val log = questLogs.get(owner.getId)
+    if (log == null) return
+    log.synchronized { if (log.fail(q)) tellQuestState(owner, q, log, QuestChange.LOST) }
+  }
+
+  /** `owner`'s take of the escort `q` lost a race with someone elsewhere in the world, who has its giver
+    * (Escorts.escortCalledOff): as if never taken, and `owner` told someone else has them. */
+  private[game] def escortTakenFirst(owner: Player, q: QuestDef): Unit = {
+    val log = questLogs.get(owner.getId)
+    if (log == null) return
+    log.synchronized {
+      if (log.fail(q)) {
+        tellQuestState(owner, q, log, QuestChange.SYNC)
+        tellQuest(owner, QuestPacket.refused(outbox.nextSeq(), owner.getId, q.id, QuestRefusal.TAKEN))
+      }
+    }
+  }
+
+  /** The giver of `owner`'s escort `q` is home, standing at (x, y) (Escorts.escortHome): it is done, and
+    * pays its gold there, said after it is said done. */
+  private[game] def escortDelivered(owner: Player, q: QuestDef, x: Int, y: Int): Unit = {
+    val log = questLogs.get(owner.getId)
+    if (log == null) return
+    log.synchronized {
+      if (log.deliver(q)) {
+        tellQuestState(owner, q, log, QuestChange.DELIVERED)
+        earn(owner, q.reward, GoldSource.QUEST, x, y)
+      }
+    }
+  }
 
   /** `killerId` struck the last blow on a mob with this character id: one more for each quest of
     * theirs that counts it, and their client told. Nothing for a killer not in this world. */
@@ -126,6 +174,33 @@ trait Quests { this: GameInstance =>
     // Told outside it, a kill counted on the tick's thread between a request's change and its word
     // could be said first, and the client left a kill behind until the next
     log.synchronized(action match {
+      case QuestAction.ACCEPT if q.isEscort =>
+        // Picked up from where they stand: one at a time for a player, and one player in the world at a
+        // time for them. Who has them and the taking, under one lock: two asking at once, one has them
+        if (player.isDead) refuse(QuestRefusal.DEAD)
+        else if (!byGiverOf(player, q)) refuse(QuestRefusal.TOO_FAR)
+        else if (log.state(q.id) == QuestState.Done || log.isWith(q)) refuse(QuestRefusal.ALREADY)
+        else if (log.escorting >= 0) refuse(QuestRefusal.ESCORTING)
+        else escortTakeLock.synchronized {
+          val holder = escortHolderOf(q)
+          if (holder != null && !holder.equals(id)) refuse(QuestRefusal.TAKEN)
+          else {
+            val spot = world.npc(q.giver.key)
+            if (!log.pickUp(q)) refuse(QuestRefusal.ALREADY)
+            else if (escortBegins(player, q, spot.x, spot.y) == null) {
+              // Nowhere for them to stand: as it was
+              log.set(q.id, QuestState.None, 0)
+              refuse(QuestRefusal.NO_ROOM)
+            } else {
+              journal.note(player, s"took the escort '${q.title}' from ${q.giver.name}, home to ${q.to}")
+              tellQuestState(player, q, log, QuestChange.ACCEPTED)
+              escortTaken(q, id)
+            }
+          }
+        }
+      case QuestAction.TURN_IN if q.isEscort =>
+        // An escort is done as its giver is brought home, never handed in
+        refuse(QuestRefusal.UNKNOWN)
       case QuestAction.ACCEPT =>
         if (player.isDead) refuse(QuestRefusal.DEAD)
         else if (!byGiverOf(player, q)) refuse(QuestRefusal.TOO_FAR)
@@ -152,6 +227,12 @@ trait Quests { this: GameInstance =>
         if (!log.abandon(q)) refuse(QuestRefusal.NOT_HELD)
         else {
           journal.note(player, s"gave up the quest '${q.title}'")
+          // An escort's giver walking with them goes back to where they were picked up, for anyone to take
+          if (q.isEscort) {
+            val walking = escortStateOf(id)
+            if (walking != null && (walking.quest eq q)) dismissEscortOf(id, "their escort was given up")
+            escortOver(q, id)
+          }
           tellQuestState(player, q, log, QuestChange.ABANDONED)
         }
     })

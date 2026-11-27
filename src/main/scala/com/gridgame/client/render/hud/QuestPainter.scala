@@ -3,15 +3,18 @@ package hud
 
 import com.gridgame.client.game.Quests
 import com.gridgame.client.i18n.{I18n, Messages}
-import com.gridgame.common.model.{NpcDef, QuestDef, QuestState}
+import com.gridgame.common.WorldRegistry
+import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState}
 
 /**
  * The quests' part of the MMO's HUD (design/mmo.md, *Quests*), in the HUD's glass (hud/HudStyle):
  *
  *  - **the tracker**, down the left under our score and our gold: each quest we are about, its name, what is to be
  *    killed and how many of how many, a thin bar of them (lit for a moment as a kill counts), or, once
- *    every kill is made, "Return to" its giver in gold; the key that brings up the quest log beside
- *    its heading. Nothing while we hold no quest;
+ *    every kill is made, "Return to" its giver in gold; an escort, the way home of whoever walks with us
+ *    (the gate out of the zone we are in toward it, or into its town) over a bar of their health
+ *    (design/mmo.md, *Escorts*); the key that brings up the quest log beside its heading. Nothing while
+ *    we hold no quest;
  *  - **the prompt**, over the tray, while we stand by one of the world's people and no card is up: the
  *    key that talks to them, and their name;
  *  - **the notice**, under the region's name, for a moment after a change: a quest taken, every kill
@@ -38,6 +41,9 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
   private val returns = new Array[String](QuestDef.Count)
   private val counts = new Array[String](QuestDef.Count)
   private val countOf = Array.fill(QuestDef.Count)(-1)
+  // An escort's way home, as last made (which gate, or its town: `wayOf`)
+  private val ways = new Array[String](QuestDef.Count)
+  private val wayFor = Array.fill(QuestDef.Count)(-1)
   private var sQuests: String = _
   private var sMore: String = _
   private var moreFor = -1
@@ -51,8 +57,29 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
   private def words(id: Int): Unit = if (titles(id) == null) {
     val q = QuestDef.get(id)
     titles(id) = I18n.questTitle(q)
-    targets(id) = I18n.characterName(q.target)
+    targets(id) = if (q.isEscort) I18n.npcName(q.giver) else I18n.characterName(q.target)
     returns(id) = Messages.t("Return to {0}", I18n.npcName(q.giver))
+  }
+
+  // Which way home an escort's line says: through which gate (0-3, Gates), into its town (4), or home
+  // to its zone from a zone that is none of the nine (5): made again only when that changes
+  private val Gates = Array("north", "east", "south", "west")
+
+  private def wayOf(q: QuestDef): Int = {
+    val gate = Escort.nextGate(client.zoneHere, q.to)
+    if (gate != null) Gates.indexOf(gate) else if (q.to == client.zoneHere) 4 else 5
+  }
+
+  private def wayWords(q: QuestDef, way: Int): String = {
+    val home = WorldRegistry.mmoZoneTitle(q.to)
+    way match {
+      case 0 => Messages.t("Home to {0}: the north gate", home)
+      case 1 => Messages.t("Home to {0}: the east gate", home)
+      case 2 => Messages.t("Home to {0}: the south gate", home)
+      case 3 => Messages.t("Home to {0}: the west gate", home)
+      case 4 => Messages.t("Home to {0}: into the town", home)
+      case _ => Messages.t("Home to {0}", home)
+    }
   }
 
   def draw(screenW: Int, screenH: Int): Unit = {
@@ -86,32 +113,7 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
       if (log.state(id) == QuestState.Active) {
         words(id)
         val q = QuestDef.get(id)
-        val have = log.progress(id)
-        val ready = have >= q.count
-        if (countOf(id) != have) { countOf(id) = have; counts(id) = have + " / " + q.count }
-        // A kill just counted: the row lit for a moment
-        val flash = if (client.questKillOf == id) Math.max(0f, 1f - (now - client.questKillAt) / Quests.KillFlashMs.toFloat) else 0f
-        beginShapes()
-        if (flash > 0f) shapeBatch.fillRoundedRectSmooth(x + 6f, ry - 2f, w - 12f, TrackerRowH - 4f, 8f,
-          GoldR, GoldG, GoldB, 0.22f * flash, GoldR, GoldG, GoldB, 0.10f * flash)
-        // The bar of its kills
-        val bx = x + 14f; val bw = w - 28f; val by = ry + TrackerRowH - 14f
-        shapeBatch.fillRoundedRectSmooth(bx, by, bw, 4f, 2f, WellR, WellG, WellB, 0.9f, WellR, WellG, WellB, 0.9f)
-        val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
-        if (share > 0f) {
-          val fw = Math.max(4f, bw * share)
-          if (ready) shapeBatch.fillRoundedRectSmooth(bx, by, fw, 4f, 2f, GoldR, GoldG, GoldB, 1f, GoldR, GoldG, GoldB, 1f)
-          else shapeBatch.fillRoundedRectSmooth(bx, by, fw, 4f, 2f, LeafR, LeafG, LeafB, 1f, LeafR, LeafG, LeafB, 1f)
-        }
-        beginSprites()
-        fontSmall.drawText(spriteBatch, titles(id), x + 14f, fontSmall.digitsCentredOn(ry + 9f), TextR, TextG, TextB, 1f)
-        val line2 = fontTiny.digitsCentredOn(ry + 27f)
-        if (ready) fontTiny.drawText(spriteBatch, returns(id), x + 14f, line2, GoldTextR, GoldTextG, GoldTextB, 1f)
-        else {
-          fontTiny.drawText(spriteBatch, targets(id), x + 14f, line2, BodyR, BodyG, BodyB, 1f)
-          val c = counts(id)
-          fontTiny.drawText(spriteBatch, c, x + w - 14f - fontTiny.measureWidth(c), line2, TextR, TextG, TextB, 1f)
-        }
+        if (q.isEscort) drawEscortRow(q, x, w, ry) else drawKillRow(q, x, w, ry, now)
         ry += TrackerRowH
         row += 1
       }
@@ -122,6 +124,58 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
       beginSprites()
       fontTiny.drawText(spriteBatch, sMore, x + 14f, fontTiny.digitsCentredOn(ry + 8f), MutedR, MutedG, MutedB, 1f)
     }
+  }
+
+  /** A quest to kill's row: its name, what is to be killed and how many of how many over a bar of them
+    * (lit for a moment as a kill counts), or once every kill is made, "Return to" its giver in gold. */
+  private def drawKillRow(q: QuestDef, x: Float, w: Float, ry: Float, now: Long): Unit = {
+    val id = q.id
+    val have = client.questLog.progress(id)
+    val ready = have >= q.count
+    if (countOf(id) != have) { countOf(id) = have; counts(id) = have + " / " + q.count }
+    // A kill just counted: the row lit for a moment
+    val flash = if (client.questKillOf == id) Math.max(0f, 1f - (now - client.questKillAt) / Quests.KillFlashMs.toFloat) else 0f
+    beginShapes()
+    if (flash > 0f) shapeBatch.fillRoundedRectSmooth(x + 6f, ry - 2f, w - 12f, TrackerRowH - 4f, 8f,
+      GoldR, GoldG, GoldB, 0.22f * flash, GoldR, GoldG, GoldB, 0.10f * flash)
+    // The bar of its kills
+    val bx = x + 14f; val bw = w - 28f; val by = ry + TrackerRowH - 14f
+    shapeBatch.fillRoundedRectSmooth(bx, by, bw, 4f, 2f, WellR, WellG, WellB, 0.9f, WellR, WellG, WellB, 0.9f)
+    val share = Math.max(0f, Math.min(1f, have.toFloat / q.count))
+    if (share > 0f) {
+      val fw = Math.max(4f, bw * share)
+      if (ready) shapeBatch.fillRoundedRectSmooth(bx, by, fw, 4f, 2f, GoldR, GoldG, GoldB, 1f, GoldR, GoldG, GoldB, 1f)
+      else shapeBatch.fillRoundedRectSmooth(bx, by, fw, 4f, 2f, LeafR, LeafG, LeafB, 1f, LeafR, LeafG, LeafB, 1f)
+    }
+    beginSprites()
+    fontSmall.drawText(spriteBatch, titles(id), x + 14f, fontSmall.digitsCentredOn(ry + 9f), TextR, TextG, TextB, 1f)
+    val line2 = fontTiny.digitsCentredOn(ry + 27f)
+    if (ready) fontTiny.drawText(spriteBatch, returns(id), x + 14f, line2, GoldTextR, GoldTextG, GoldTextB, 1f)
+    else {
+      fontTiny.drawText(spriteBatch, targets(id), x + 14f, line2, BodyR, BodyG, BodyB, 1f)
+      val c = counts(id)
+      fontTiny.drawText(spriteBatch, c, x + w - 14f - fontTiny.measureWidth(c), line2, TextR, TextG, TextB, 1f)
+    }
+  }
+
+  /** An escort's row: its name, and the way home of whoever walks with us over a bar of their health
+    * (the gate out of here toward it, or into its town). */
+  private def drawEscortRow(q: QuestDef, x: Float, w: Float, ry: Float): Unit = {
+    val id = q.id
+    val bx = x + 14f; val bw = w - 28f; val by = ry + TrackerRowH - 14f
+    beginShapes()
+    shapeBatch.fillRoundedRectSmooth(bx, by, bw, 4f, 2f, WellR, WellG, WellB, 0.9f, WellR, WellG, WellB, 0.9f)
+    // Their health, as we see it: whole until they are in sight
+    val id2 = client.escortId
+    val p = if (id2 != null) client.getPlayers.get(id2) else null
+    val share = if (p == null || p.getMaxHealth <= 0) 1f else Math.max(0f, Math.min(1f, p.getHealth.toFloat / p.getMaxHealth))
+    if (share > 0f) shapeBatch.fillRoundedRectSmooth(bx, by, Math.max(4f, bw * share), 4f, 2f,
+      LeafR, LeafG, LeafB, 1f, LeafR, LeafG, LeafB, 1f)
+    val way = wayOf(q)
+    if (wayFor(id) != way) { wayFor(id) = way; ways(id) = wayWords(q, way) }
+    beginSprites()
+    fontSmall.drawText(spriteBatch, titles(id), x + 14f, fontSmall.digitsCentredOn(ry + 9f), TextR, TextG, TextB, 1f)
+    fontTiny.drawText(spriteBatch, ways(id), x + 14f, fontTiny.digitsCentredOn(ry + 27f), GoldTextR, GoldTextG, GoldTextB, 1f)
   }
 
   // ── The prompt ─────────────────────────────────────────────────────────
@@ -160,8 +214,8 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
     val x = Math.round(screenW / 2f - w / 2f).toFloat
     val y = 62f
     var r = GoldR; var g = GoldG; var b = GoldB
-    if (n.refusal) { r = BerryR; g = BerryG; b = BerryB }
-    else if (n.kind == Quests.Completed) { r = LeafR; g = LeafG; b = LeafB }
+    if (n.badNews) { r = BerryR; g = BerryG; b = BerryB }
+    else if (n.kind == Quests.Completed || n.kind == Quests.EscortHome) { r = LeafR; g = LeafG; b = LeafB }
     else if (n.kind == Quests.Abandoned) { r = MutedR; g = MutedG; b = MutedB }
     style.tintedGlass(x, y, w, h, h / 2f, r, g, b, 0.9f * a)
     shapeBatch.fillOvalSmooth(x + 22f, y + h / 2f, 5f, 5f, r, g, b, a)

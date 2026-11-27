@@ -141,6 +141,34 @@ object GoldenFrames {
       if (client.questKillAt != 0L) client.questKillAt = T - 150L
     }
 
+    /** The server's word on an escort of ours (design/mmo.md, *Escorts*): where we are with it, and
+      * whose id walks with us. What the HUD says of the change is timed for the captured frame. */
+    def escort(q: QuestDef, state: Byte, progress: Int, change: Byte = QuestChange.SYNC, walking: UUID = null): Unit = {
+      client.processPacket(QuestPacket.state(nextSeq(), me, q.id, state, progress, change, walking))
+      val n = client.questNotice
+      if (n != null) client.questNotice = new com.gridgame.client.game.Quests.Notice(n.kind, n.quest, T - 600L)
+    }
+
+    /** Any other word of our zone's on the quests (a refusal, a traveller out with someone): what the HUD
+      * says of it is timed for the captured frame. */
+    def questWord(packet: QuestPacket): Unit = {
+      client.processPacket(packet)
+      val n = client.questNotice
+      if (n != null) client.questNotice = new com.gridgame.client.game.Quests.Notice(n.kind, n.quest, T - 600L)
+    }
+
+    /** A traveller walking with someone in sight (design/mmo.md, *Escorts*): a player with a traveller's
+      * id saying who they are, wearing their look, at `health` of their own. */
+    def traveller(n: Int, who: NpcDef, at: (Int, Int), health: Double = 1.0): Player = {
+      val id = Escort.id(n, who)
+      val p = new Player(id, who.name, new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
+      p.setCharacterId(who.look.id)
+      p.setHealth(Math.round(p.getMaxHealth * health).toInt)
+      p.setDirection(Direction.Down)
+      client.getPlayers.put(id, p)
+      p
+    }
+
     /** Our purse, as our zone's server says it (design/mmo.md, *Gold*). */
     def purse(gold: Int): Unit =
       client.processPacket(GoldPacket.purse(nextSeq(), me, gold, 0, GoldSource.SYNC, home._1, home._2))
@@ -953,6 +981,95 @@ object GoldenFrames {
         inTheWorld(s)
         s.overHud = (r, _, _, _) => r.quests.openLog()
       })
+    ) ++ escortScenes
+  }
+
+  /** The MMO's escorts (design/mmo.md, *Escorts*), in the Citadel with Nessa, who waits there to be taken
+    * home to the Necropolis: the talk as she asks; walking with us out of her town, her spot empty for us,
+    * the tracker's way home through the west gate over her health; her and us at a camp of rats, a blow of
+    * hers in the air; fallen, waiting at her spot again, the notice and the tracker in berry, and the talk
+    * taking her up again; home in the Necropolis's town, her thanks up as she comes home; and the log with
+    * an escort under way and one fallen. */
+  private def escortScenes: Seq[Scene] = {
+    def inTheWorld(s: Stage, zone: String = "citadel"): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = zone
+      s.beforeFrame = () => ()
+    }
+    def escortOf(key: String): QuestDef = QuestDef.givenBy(NpcDef.named(key)).head
+    val nessa = escortOf("nessa")
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    def walking(s: Stage, at: (Int, Int), health: Double = 1.0): Player = {
+      val her = s.traveller(1, nessa.giver, at, health)
+      s.escort(nessa, QuestState.Active, Escort.With, QuestChange.SYNC, her.getId)
+      her
+    }
+    Seq(
+      // She asks: the talk, her home and how many gates away
+      Scene("escort_talk_offer", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }, giver = "nessa"),
+      // Walking with us a few cells from where she waited (her spot empty for us), a player of the
+      // town passing for scale, and the tracker's way home over her health, just taken (the notice)
+      Scene("escort_walking", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        val her = walking(s, s.openAt(2, Math.PI * 0.75), 0.86)
+        s.escort(nessa, QuestState.Active, Escort.With, QuestChange.ACCEPTED, her.getId)
+        s.quest(QuestDef.get(0), QuestState.Active, 23)
+        s.remote(0, CharacterId.Paladin.id, s.openAt(6, 0.3))
+      }, giver = "nessa"),
+      // At a camp of rats with us, hurt, a blow of hers in the air at one of them
+      Scene("escort_fight", citadel, AtACamp, s => {
+        inTheWorld(s)
+        val her = walking(s, s.openAt(2, Math.PI * 0.6), 0.62)
+        val kind = CharacterDef.mobNamed(s.camp.mob)
+        val rats = Seq(s.openAt(5, -0.3), s.openAt(6, 0.4), s.openAt(4, -0.9)).zipWithIndex.map { case (at, i) =>
+          s.mob(i, kind, at, if (i == 0) 0.45 else 1.0)
+        }
+        val from = her.getPosition
+        val to = rats.head.getPosition
+        val dx = to.getX - from.getX; val dy = to.getY - from.getY
+        val d = Math.max(0.01, Math.hypot(dx, dy)).toFloat
+        val blow = new Projectile(902, her.getId, from.getX + dx / d * 1.4f, from.getY + dy / d * 1.4f, dx / d, dy / d,
+          her.getColorRGB, 0, CharacterDef.get(nessa.giver.look).primaryProjectileType)
+        s.client.getProjectiles.put(blow.id, blow)
+      }),
+      // Fallen on the way: the escort failed (the notice in berry), and she is back where she waited under
+      // her gold `!`, for whoever reaches her first, us among them
+      Scene("escort_failed", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.escort(nessa, QuestState.Active, Escort.With, QuestChange.SYNC, Escort.id(1, nessa.giver))
+        s.escort(nessa, QuestState.None, 0, QuestChange.LOST)
+      }, giver = "nessa"),
+      // Out with someone else: her spot empty, she walking beside them a few cells off in a traveller's
+      // gold, and what we are told asking for her
+      Scene("escort_taken", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        val them = s.remote(0, CharacterId.Ranger.id, s.openAt(4, Math.PI * 0.3))
+        s.traveller(3, nessa.giver, s.openAt(5, Math.PI * 0.42), 0.9)
+        s.questWord(QuestPacket.away(s.nextSeq(), nessa.id, them.getId))
+        s.questWord(QuestPacket.refused(s.nextSeq(), s.me, nessa.id, QuestRefusal.TAKEN))
+      }, giver = "nessa"),
+      // Home in the Necropolis's town: her thanks as she comes home, the notice, what it paid rising
+      Scene("escort_home", WorldRegistry.mmoZoneFile("necropolis"), AtTheGiver, s => {
+        inTheWorld(s, "necropolis")
+        val at = s.openAt(2, Math.PI * 0.75)
+        val her = walking(s, at)
+        s.escort(nessa, QuestState.Done, Escort.With, QuestChange.DELIVERED)
+        s.client.escortHome = new com.gridgame.client.game.Quests.Home(nessa, T - 300L)
+        s.gain(nessa.reward, GoldSource.QUEST, at, 300L)
+        s.purse(nessa.reward)
+        s.client.getPlayers.put(her.getId, her)
+      }, giver = "brand"),
+      // The log: Brand walking with us, Nessa brought home before, a quest to kill under way
+      Scene("escort_log", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.escort(nessa, QuestState.Done, Escort.With, QuestChange.SYNC)
+        s.escort(escortOf("brand"), QuestState.Active, Escort.With, QuestChange.SYNC, Escort.id(2, NpcDef.named("brand")))
+        s.quest(QuestDef.get(0), QuestState.Active, 23)
+        s.overHud = (r, _, _, _) => r.quests.openLog()
+      }, giver = "nessa")
     )
   }
 

@@ -65,6 +65,14 @@ trait ZoneHost {
  * open (NO_ROOM). A kill made by a shot someone left in a zone behind them ("credit") goes on to wherever
  * they are now.
  *
+ * Escorts (design/mmo.md, *Escorts*): one player in the whole world has each traveller at a time,
+ * whichever zone, or copy of one, the two are in. A zone says as one of its players takes a traveller
+ * and as an escort of one ends there ("escort": failed, brought home, given up); the director keeps who
+ * has whom (`travellers`), and tells every zone server as that changes ("travellers"), which each holds
+ * a take to. A take of a traveller someone else has (two copies of one zone taking them in the moment
+ * before either was told) is called off where the taker is now ("untaken"). A player out of the world, or
+ * going in afresh, lets theirs go: nobody is told an escort of theirs ended, and none needs to be.
+ *
  * Every arrival has a number of its own, which each answer about it carries: an answer about an arrival
  * since replaced (the player went in again, or crossed on) is known for what it is and changes nothing.
  *
@@ -154,6 +162,10 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   private val refusing = new java.util.HashMap[RegisteredServer, java.lang.Long]()
   // The ways into zones the zone servers were last told are shut, and why
   private var toldWays: Map[String, Byte] = Map.empty
+  // Who has each traveller out with them (an escort's giver, by the name the code knows them by), and
+  // who the zone servers were last told has
+  private val travellers = new java.util.HashMap[String, UUID]()
+  private var toldTravellers: Map[String, UUID] = Map.empty
   private var numbers = 0L
   // Zones opened since it began: which of a zone's copies is the oldest
   private var opening = 0L
@@ -206,12 +218,15 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 
   def isInTheWorld(playerId: UUID): Boolean = lock.synchronized(arrivals.containsKey(playerId))
 
+  /** Who has the traveller `npc` out with them now, if anyone. */
+  def travellerOutWith(npc: String): Option[UUID] = lock.synchronized(Option(travellers.get(npc)))
+
   /** What is to be told to the central server once the lock is let go. */
   private type Later = mutable.Buffer[() => Unit]
 
   /** `body` under the lock, then the copies of every zone put as the rules want them (`review`: one kept
-    * ahead, the empty closed) and the zone servers told of any way that opened or shut; what the central
-    * server is to be told, after the lock is let go. */
+    * ahead, the empty closed) and the zone servers told of any way that opened or shut, and of who has
+    * which traveller if that changed; what the central server is to be told, after the lock is let go. */
   private def locked(body: Later => Unit): Unit = {
     val later: Later = mutable.Buffer.empty
     lock.synchronized {
@@ -219,6 +234,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
       body(later)
       review(System.currentTimeMillis())
       tellWays()
+      tellTravellers()
       if (hadZones && zones.isEmpty) later += (() => host.zonesAllClosed())
     }
     later.foreach(f => try f() catch { case e: Exception => System.err.println(s"Zones: telling the server: $e") })
@@ -246,8 +262,12 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     val before = arrivals.put(pid, a)
     // Out of where they were first ("remove" goes before the new "expect" on the same link); the zone they
     // leave is looked at only once the new arrival is placed (`locked`'s review): the hub's, when it is
-    // the one they leave, isn't closed and opened again under them
-    if (before != null) depart(before)
+    // the one they leave, isn't closed and opened again under them. Afresh, they carry nothing: whoever
+    // walked with them is free
+    if (before != null) {
+      depart(before)
+      letTravellersGo(pid)
+    }
     send(a)
   }
 
@@ -265,6 +285,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     // What every gate there is to refuse: with every other server if that changed, else on its own
     review(System.currentTimeMillis())
     if (!tellWays() && server.zones > 0) server.link.send(waysJson(toldWays))
+    if (!tellTravellers() && server.zones > 0) server.link.send(travellersJson(toldTravellers))
   }
 
   private[cluster] def gone(server: RegisteredServer): Unit = locked { later =>
@@ -305,6 +326,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     val id = ZoneSpec.zoneOf(msg)
     val z = if (id == null) null else zones.get(id)
     if (kind == "credit") credit(msg)
+    // Whoever's it is now, wherever they are: not the zone's to say
+    else if (kind == "escort") escort(msg)
     else if (z == null || (z.server ne server)) {
       // About a zone closed or lost here already, which crossed the close on the link: its "closed",
       // a "left", a "crossing" or an "arrived" from as it closed
@@ -466,6 +489,59 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
       if (msg.has("character")) m.add("character", msg.get("character"))
       z.server.link.send(m)
     } else if (a.carried != null) ZoneSpec.creditCarried(a.carried)
+  }
+
+  /**
+   * A zone's word on an escort ("escort"): `player` there took the traveller `npc` (taken), or is done with
+   * them (not: failed, brought home, given up, called off). One player in the world at a time: a take of
+   * one someone else in the world has is called off where the taker is now ("untaken"), and the traveller
+   * stays theirs; a take of one whose holder is out of the world is the taker's.
+   */
+  private def escort(msg: JsonObject): Unit = {
+    val pid = ZoneSpec.playerOf(msg)
+    val npc = if (msg.has("npc")) msg.get("npc").getAsString else null
+    if (pid == null || npc == null) return
+    val holder = travellers.get(npc)
+    if (!(msg.has("taken") && msg.get("taken").getAsBoolean)) {
+      if (pid.equals(holder)) travellers.remove(npc)
+    } else if (holder == null || holder.equals(pid) || !arrivals.containsKey(holder)) {
+      if (arrivals.containsKey(pid)) travellers.put(npc, pid)
+    } else {
+      val a = arrivals.get(pid)
+      println(s"Zones: ${who(pid)} took $npc, whom ${who(holder)} has: called off")
+      if (a != null && a.zone != null && a.expectSent && zones.get(a.zone.id) == a.zone) {
+        val m = ZoneSpec.about("untaken", a.zone.id, pid, a.number)
+        m.addProperty("npc", npc)
+        a.zone.server.link.send(m)
+      }
+    }
+  }
+
+  /** Whoever walked with `playerId` free: they carry nothing now. */
+  private def letTravellersGo(playerId: UUID): Unit =
+    travellers.values().removeIf(h => h.equals(playerId))
+
+  /** Every zone server told who has which traveller, when that changed since they were last told (a
+    * holder out of the world letting theirs go here). Whether it had. */
+  private def tellTravellers(): Boolean = {
+    travellers.values().removeIf(h => !arrivals.containsKey(h))
+    val out = travellers.asScala.toMap
+    if (out == toldTravellers) false
+    else {
+      toldTravellers = out
+      val m = travellersJson(out)
+      servers().foreach(s => if (s.zones > 0 && s.link.isOpen) s.link.send(m))
+      println(s"Zones: travellers out: ${if (out.isEmpty) "none" else out.toSeq.sortBy(_._1).map { case (n, h) => s"$n with ${who(h)}" }.mkString(", ")}")
+      true
+    }
+  }
+
+  private def travellersJson(out: Map[String, UUID]): JsonObject = {
+    val m = ControlLink.message("travellers")
+    val o = new JsonObject
+    out.foreach { case (npc, holder) => o.addProperty(npc, holder.toString) }
+    m.add("out", o)
+    m
   }
 
   // ── Copies, placing and leaving ────────────────────────────────────────────

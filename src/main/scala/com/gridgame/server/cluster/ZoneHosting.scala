@@ -71,6 +71,12 @@ private[cluster] final class HostedZone(val spec: ZoneSpec, val lobby: Lobby) ex
  * and a kill by a shot of someone no longer here goes to the director ("credit"), which sends one on
  * to the zone they are in ("credit" back: counted there, or added to what they carry on their way).
  *
+ * Escorts (design/mmo.md, *Escorts*): one player in the world has each traveller at a time, which the
+ * director keeps. A zone here taking one, or done with one, says so ("escort": `escortTaken`,
+ * `escortEnded`), and this server takes it as said at once; the director tells every zone server who has
+ * whom as that changes ("travellers": `travellersOut`, which a take is held to), and calls off a take
+ * that lost a race with one in another copy of the zone ("untaken").
+ *
  * Drained (its pod deleted: design/mmo.md, *A zone server drained*), it takes no new zone, and for each it
  * hosts the director has another copy of that zone on another server to move its players to (one open
  * with room for them all, or one opened for them), then says "move": everyone in it is sent there
@@ -93,6 +99,12 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   /** The ways into zones that are shut now, by the zone's name, and why (CrossingWord: FULL, NO_ROOM), as
     * the central server last said ("ways"): a gate into one of them refuses at its pad. */
   @volatile private[cluster] var shutWays: Map[String, Byte] = Map.empty
+
+  /** Who has each of the MMO's travellers out with them, by the name the code knows each by, as the
+    * central server last said ("travellers"), with what this server's zones have said since (taken here,
+    * done with here: the director's word on it follows). */
+  @volatile private[cluster] var travellersOut: Map[String, UUID] = Map.empty
+  private val travellersLock = new Object
 
   /** The connections of players who have crossed out of a zone here, by when: their client closes each
     * once it is in the zone across; one still open `noShowMs` on is closed here (cleanupZones). */
@@ -145,6 +157,17 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       val pid = ZoneSpec.playerOf(msg)
       if (z != null && pid != null) creditKill(z, pid, ZoneSpec.arrivalOf(msg), MatchSpec.uuidOf(msg, "victim"),
         if (msg.has("character")) msg.get("character").getAsByte else -1.toByte)
+    case "untaken" =>
+      // A take of a traveller here lost a race with one elsewhere in the world: called off, if they are
+      // still here by that arrival
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      if (z != null && pid != null && msg.has("npc")) {
+        val in = z.arrivals.get(pid)
+        val instance = z.instance
+        if (in != null && in.longValue == ZoneSpec.arrivalOf(msg) && instance != null)
+          instance.escortCalledOff(pid, msg.get("npc").getAsString)
+      }
     case kind => System.err.println(s"Zone server: '$kind' about a zone from the central server; ignored")
   }
 
@@ -152,6 +175,16 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   private[cluster] def waysMessage(msg: JsonObject): Unit = {
     val ways = if (msg.has("shut") && msg.get("shut").isJsonObject) msg.getAsJsonObject("shut") else new JsonObject
     shutWays = ways.entrySet().asScala.iterator.map(e => e.getKey -> e.getValue.getAsByte).toMap
+  }
+
+  /** The central server's word on who has which traveller out with them ("travellers": by the name the
+    * code knows each by, whom with). */
+  private[cluster] def travellersMessage(msg: JsonObject): Unit = travellersLock.synchronized {
+    val out = if (msg.has("out") && msg.get("out").isJsonObject) msg.getAsJsonObject("out") else new JsonObject
+    travellersOut = out.entrySet().asScala.iterator.flatMap { e =>
+      val holder = try UUID.fromString(e.getValue.getAsString) catch { case _: Exception => null }
+      if (holder == null) None else Some(e.getKey -> holder)
+    }.toMap
   }
 
   /** A kill of `pid`'s, by a shot they left in a zone they crossed out of: theirs here if they are in `z`
@@ -205,6 +238,25 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       m.addProperty("character", victimCharacter)
       tell(m)
     }
+
+    override def travellerOutWith(npc: String): UUID = travellersOut.getOrElse(npc, null)
+
+    override def escortTaken(npc: String, player: UUID): Unit = {
+      travellersLock.synchronized { travellersOut = travellersOut.updated(npc, player) }
+      tell(escortJson(z, npc, player, taken = true))
+    }
+
+    override def escortEnded(npc: String, player: UUID): Unit = {
+      travellersLock.synchronized { if (travellersOut.get(npc).contains(player)) travellersOut = travellersOut - npc }
+      tell(escortJson(z, npc, player, taken = false))
+    }
+  }
+
+  private def escortJson(z: HostedZone, npc: String, player: UUID, taken: Boolean): JsonObject = {
+    val m = ZoneSpec.about("escort", z.id, player)
+    m.addProperty("npc", npc)
+    m.addProperty("taken", taken)
+    m
   }
 
   /** `pid` is out of `z` on their way elsewhere, through a gate or moved with it: no longer in its lobby,

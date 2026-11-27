@@ -18,8 +18,13 @@ object QuestAction {
   /** Server -> a player arriving in a zone: forget your quest log; every quest you hold follows, a
     * STATE each ([[QuestChange.SYNC]]). The quest's id means nothing. */
   val LOG: Byte = 5
+  /** Server -> everyone in the zone an escort's giver waits in (design/mmo.md, *Escorts*): whether they
+    * are out walking with someone (the word 1; the packet's player is whom with), and stand nowhere
+    * there, or back where they wait (0; the packet's player zero). Said as it changes, and to an arrival
+    * of each giver of the zone's. */
+  val AWAY: Byte = 6
 
-  def isOne(action: Byte): Boolean = action >= ACCEPT && action <= LOG
+  def isOne(action: Byte): Boolean = action >= ACCEPT && action <= AWAY
 
   /** What a client may send. */
   def isRequest(action: Byte): Boolean = action == ACCEPT || action == TURN_IN || action == ABANDON
@@ -38,6 +43,13 @@ object QuestChange {
   val TURNED_IN: Byte = 3
   /** The player gave it up. */
   val ABANDONED: Byte = 4
+  /** An escort's giver fell (design/mmo.md, *Escorts*): it has failed, and is no longer theirs; the giver
+    * is back where they waited, for whoever reaches them first. */
+  val LOST: Byte = 5
+  /** An escort's giver brought home: it is done. */
+  val DELIVERED: Byte = 6
+
+  def isOne(change: Byte): Boolean = change >= SYNC && change <= DELIVERED
 }
 
 /** Why the server refused a quest request. */
@@ -54,6 +66,12 @@ object QuestRefusal {
   val DEAD: Byte = 4
   /** No such quest, or nothing a client asks. */
   val UNKNOWN: Byte = 5
+  /** An escort asked for while another escort's giver walks with the player: one at a time. */
+  val ESCORTING: Byte = 6
+  /** An escort's giver with nowhere to stand beside their giver's spot. */
+  val NO_ROOM: Byte = 7
+  /** An escort whose giver walks with someone else: one player in the world takes each at a time. */
+  val TAKEN: Byte = 8
 
   def nameOf(why: Byte): String = why match {
     case TOO_FAR => "too far from its giver"
@@ -61,6 +79,9 @@ object QuestRefusal {
     case NOT_HELD => "not taken"
     case NOT_READY => "not done yet"
     case DEAD => "dead"
+    case ESCORTING => "escorting someone already"
+    case NO_ROOM => "no room for them to stand"
+    case TAKEN => "out with someone else"
     case _ => "no such quest"
   }
 }
@@ -68,15 +89,18 @@ object QuestRefusal {
 /**
  * A quest of the MMO's world (design/mmo.md, *Quests*): a client asking its zone's server to take
  * one, hand one in or give one up, and the server's word on each quest a player holds. By TCP, to and
- * from the one player it concerns.
+ * from the one player it concerns; but AWAY, to everyone in a zone, of its escort's giver.
  *
  * {{{
  * [21]     action (QuestAction)
  * [22]     the quest's id (QuestDef.id)
  * [23]     STATE: where the player is with it (QuestState: none, active, done)
- * [24-25]  STATE: how many kills it has
- * [26]     STATE: what changed (QuestChange); REFUSED: why (QuestRefusal)
- * [27-63]  zero
+ * [24-25]  STATE: how many kills it has (an escort's: Escort.With while its giver walks with them)
+ * [26]     STATE: what changed (QuestChange); REFUSED: why (QuestRefusal); AWAY: 1 out with the
+ *          packet's player, 0 back where they wait
+ * [27-42]  STATE of an escort whose giver walks with the player: the id their giver goes by in this
+ *          zone (a player of its match, Escort.is); zero otherwise
+ * [43-63]  zero
  * }}}
  */
 class QuestPacket(
@@ -87,7 +111,8 @@ class QuestPacket(
     val quest: Byte,
     val state: Byte = 0,
     val progress: Int = 0,
-    val word: Byte = 0
+    val word: Byte = 0,
+    val escortId: UUID = null
 ) extends Packet(PacketType.QUEST, sequenceNumber, playerId, timestamp) {
 
   def this(sequenceNumber: Int, playerId: UUID, action: Byte, quest: Byte) =
@@ -101,6 +126,9 @@ class QuestPacket(
   def getProgress: Int = progress
   /** On a STATE, what changed (QuestChange); on a REFUSED, why (QuestRefusal). */
   def getWord: Byte = word
+  /** On a STATE of an escort whose giver walks with the player, the id their giver goes by in this
+    * zone; else null. */
+  def getEscortId: UUID = escortId
 
   override def serialize(): Array[Byte] = {
     val buffer = SerializeUtil.acquireBuffer()
@@ -122,17 +150,23 @@ class QuestPacket(
     buffer.putShort(Math.max(0, Math.min(0xFFFF, progress)).toShort)
     buffer.put(word)
 
-    // [27-63] Reserved
-    buffer.put(new Array[Byte](37))
+    // [27-42] An escort's giver's id here, or zero
+    buffer.putLong(if (escortId != null) escortId.getMostSignificantBits else 0L)
+    buffer.putLong(if (escortId != null) escortId.getLeastSignificantBits else 0L)
+
+    // [43-63] Reserved
+    buffer.put(new Array[Byte](21))
 
     buffer.array().clone()
   }
 }
 
 object QuestPacket {
-  /** The server's word on a quest: where `playerId` is with it, how many kills it has, what changed. */
-  def state(sequenceNumber: Int, playerId: UUID, quest: Byte, state: Byte, progress: Int, change: Byte): QuestPacket =
-    new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, QuestAction.STATE, quest, state, progress, change)
+  /** The server's word on a quest: where `playerId` is with it, how many kills it has, what changed,
+    * and for an escort whose giver walks with them, the id their giver goes by here. */
+  def state(sequenceNumber: Int, playerId: UUID, quest: Byte, state: Byte, progress: Int, change: Byte,
+            escortId: UUID = null): QuestPacket =
+    new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, QuestAction.STATE, quest, state, progress, change, escortId)
 
   /** The server refusing a request about a quest, and why. */
   def refused(sequenceNumber: Int, playerId: UUID, quest: Byte, why: Byte): QuestPacket =
@@ -141,4 +175,13 @@ object QuestPacket {
   /** The server telling an arrival to forget its log: what they hold follows. */
   def log(sequenceNumber: Int, playerId: UUID): QuestPacket =
     new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, QuestAction.LOG, 0)
+
+  /** The server telling a zone's players whether the giver of the escort `quest` is out walking with
+    * `holder`, or (null) back where they wait. */
+  def away(sequenceNumber: Int, quest: Byte, holder: UUID): QuestPacket =
+    new QuestPacket(sequenceNumber, if (holder != null) holder else Nobody, Packet.getCurrentTimestamp, QuestAction.AWAY,
+      quest, 0, 0, if (holder != null) 1.toByte else 0.toByte)
+
+  /** The player of an AWAY saying nobody: the giver is back. */
+  val Nobody: UUID = new UUID(0L, 0L)
 }

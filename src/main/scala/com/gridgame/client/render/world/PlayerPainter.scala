@@ -30,6 +30,14 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
 
   // Remote player movement detection — Java HashMaps avoid Option wrapping
   private val lastRemotePositions = new java.util.HashMap[UUID, Position]()
+  // Each traveller's name in the player's language (design/mmo.md, *Escorts*), made as first drawn
+  private val travellerNames = new Array[String](NpcDef.all.size)
+
+  private def travellerName(who: NpcDef): String = {
+    var s = travellerNames(who.id)
+    if (s == null) { s = I18n.npcName(who); travellerNames(who.id) = s }
+    s
+  }
   private val remoteMovingUntil = new java.util.HashMap[UUID, java.lang.Long]()
 
   private def drawShadow(screenX: Double, screenY: Double): Unit = {
@@ -190,13 +198,15 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
         spriteBatch.draw(region, drawX + 1.5f, drawY + 0.8f, spriteW, spriteH, 0.6f, 0.6f, 0.8f, 0.12f)
       }
       // Player outline: glow brighter on hit. One of a town's people is a friend's sky blue, until
-      // the town wants us
+      // the town wants us; a traveller walking with someone is the gold of the world's people, whom
+      // they are (design/mmo.md, *Escorts*)
       val isLocal = playerId == client.getLocalPlayerId
-      val friendly = !isLocal && Townsfolk.is(playerId) && !client.wantedByTown
-      val outR = if (isLocal) 1f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
-      val outG = if (isLocal) 1f else if (friendly) 0.72f else 0.2f
-      val outB = if (isLocal) 1f else if (friendly) 1f else 0.2f
-      val outA = 0.5f + hitFlash * 0.3f
+      val traveller = !isLocal && Escort.is(playerId)
+      val friendly = !isLocal && !traveller && Townsfolk.is(playerId) && !client.wantedByTown
+      val outR = if (isLocal) 1f else if (traveller) 1f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
+      val outG = if (isLocal) 1f else if (traveller) 0.788f else if (friendly) 0.72f else 0.2f
+      val outB = if (isLocal) 1f else if (traveller) 0.247f else if (friendly) 1f else 0.2f
+      val outA = (if (traveller) 0.65f else 0.5f) + hitFlash * 0.3f
       val outOff = 1f + hitFlash * 0.5f
       spriteBatch.draw(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
       spriteBatch.draw(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
@@ -223,10 +233,13 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     fxFlags |= FX_HIT // hitTime checked inside Inner method
     if (fxFlags != 0) glows.deferAdditive(screenX, spriteCenter, fxFlags, player.getChargeLevel, hitTime, playerId, player.getColorRGB)
 
-    // Health bar + name (deferred to batch pass): what they are to a town, in the MMO's world
-    val charName = I18n.characterName(CharacterDef.get(player.getCharacterId))
+    // Health bar + name (deferred to batch pass): what they are to a town, in the MMO's world; a
+    // traveller walking with someone by their own name, in the gold of the world's people
+    val traveller = Escort.whoIs(playerId)
+    val charName = if (traveller != null) travellerName(traveller) else I18n.characterName(CharacterDef.get(player.getCharacterId))
     val kind =
-      if (Townsfolk.is(playerId)) WorldOverlayPainter.Townsperson
+      if (traveller != null) WorldOverlayPainter.Traveller
+      else if (Townsfolk.is(playerId)) WorldOverlayPainter.Townsperson
       else if (player.isWantedByTown && !player.isDead) WorldOverlayPainter.Wanted
       else WorldOverlayPainter.Plain
     overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, player.getHealth, player.getMaxHealth, player.getTeamId, player.getId, charName, kind)

@@ -162,6 +162,9 @@ object E2EServer {
   /** The player took or dealt damage just now, as far as the gates are concerned (Crossing.FightMs). */
   def fought(gi: GameInstance, id: UUID): Unit = gi.registry.get(id).fought()
 
+  /** The traveller walking with `id` on an escort in `gi` (design/mmo.md, *Escorts*), or null. */
+  def escortOf(gi: GameInstance, id: UUID): com.gridgame.common.model.Player = gi.escortOf(id)
+
   /** The player's kills and deaths, as the world keeps them. */
   def tally(gi: GameInstance, id: UUID): (Int, Int) = (gi.killTracker.getKills(id), gi.killTracker.getDeaths(id))
   def setTally(gi: GameInstance, id: UUID, kills: Int, deaths: Int): Unit = gi.killTracker.set(id, kills, deaths)

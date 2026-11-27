@@ -18,7 +18,11 @@ stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). A
 zone's town has **people of its own walking its streets**, who keep its peace: whoever strikes another
 player there is wanted, and every one of them comes for them (*Townsfolk*); and each town has **a shop, a
 tavern and a bank** to walk into, each building's inside a zone of its own, its peace kept by people
-of its own (*Buildings*). A match is told as it always was: none of this is a match's.
+of its own (*Buildings*). And in each town **a traveller waits to be taken home** to the zone whose ground
+is theirs: one player in the world at a time takes them, and they walk with whoever took them, fight
+the mobs that fight either, come back with them if they die, and if they are killed (by a mob, or by
+anyone else for the mischief of it) the escort has failed and they are back where they waited for
+whoever reaches them first (*Escorts*). A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -402,7 +406,8 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   inventory, each attack's clock and R's (the validator's own: `PacketValidator.carryOut`, `carryIn`),
   when a phase and a barrier were last cast, when they last fought, their kills and deaths
   (`KillTracker.set`: the tally others are shown, from their join, is right), their quests, each
-  taken or handed in with its kills (*Quests*), and the gold in their purse (*Gold*). A time goes as how long
+  taken or handed in with its kills (*Quests*), the gold in their purse (*Gold*), and whoever walks
+  with them on an escort, by their health (*Escorts*: they come out beside their player). A time goes as how long
   before or after the crossing, so it means the same on a server whose clock says another. The zone
   across puts it all back before anyone there sees them (`GameInstance.arrive`, given where an arrival
   through the gate stands, five cells in from the border's face, clear of the pads), and sends them the
@@ -746,7 +751,8 @@ be spread around the world rather than in the city for the zone").
 - **Forty-five people, five a zone, one for each of its lands' mobs, each with one quest**
   (`common/model`: `NpcDef.all`, `QuestDef.all`; `QuestTest` holds them to it): two in the zone's town
   and three out in its wilds, each in the land whose mob they ask for (my picks throughout: who they
-  are, where each of a zone's five stands, what they say, and how many each asks for):
+  are, where each of a zone's five stands, what they say, and how many each asks for). Beside the town's
+  two stands a traveller with another kind of quest, to be taken home (*Escorts*, which has the nine):
 
   | Zone | Who | Where they stand | Their quest | To kill | Pays (*Gold*) |
   |---|---|---|---|---|---|
@@ -919,6 +925,165 @@ be spread around the world rather than in the city for the zone").
   clock, nothing per tick, nothing told to anyone but its player. A mob's death looks its killer's
   log up once.
 
+## Escorts
+
+A traveller in each zone's town, a long way from home, who asks whoever comes by to take them there
+(built 2026-11-27, the owner's ask: "quests to the MMO mode where you have to escort a character from one
+zone to another. The character being escorted should be escorted to the zone which is themeatic for their
+characer. When the player dies while escorting the character both respawn together like usual. The
+character being escorted should help attack mobs and can die - when they do they go back to the point
+where the player picked them up and the player needs to go back to pick them up again"). Then, the same
+day: other players may kill someone's traveller ("that would be fun and full of mischief"), and two
+tweaks: "when the traveler dies it should effectively reset the quest for the player since they failed at
+escorting the character. Only one player should be able to escort the character at once. This encourages
+fighting over trying to escort the character which is fun".
+
+- **Nine travellers, one waiting in each zone's town, each of another zone's ground** (`NpcDef` 45 to 53,
+  each giving one quest, an escort: `QuestDef` 45 to 53, whose `to` is the zone they are taken to;
+  common/model `Escort` has the rules both ends keep). **What makes a zone a character's own is its
+  town's people**: a traveller wears one of the looks the people of their home town wear
+  (`Townsfolk.zones`, the characters of that ground), and none of the town they wait in (`QuestTest` holds
+  every one to it). They go round the world in a ring, so every zone sends one and takes one in; all but
+  the Tundra's are one gate from home (my picks throughout: who, which look, which way the ring runs, what
+  they say):
+
+  | Waits in | Who | Wears | Their escort | Home to | Gates | Pays |
+  |---|---|---|---|---|---|---|
+  | The Citadel | Nessa, Lost Banshee | the Banshee | The Banshee's Way Home | The Necropolis | 1 | 200 |
+  | The Necropolis | Brand, Pyromancer of the Forges | the Pyromancer | Fire in the Damp | The Cinderlands | 1 | 200 |
+  | The Cinderlands | Akhet, Mummy Far From His Tomb | the Mummy | Back to the Tomb | The Dunes | 1 | 200 |
+  | The Dunes | Asterion, Minotaur Without a Maze | the Minotaur | A Maze of Sand | The Acropolis | 1 | 200 |
+  | The Acropolis | Unit Seven, Stray Android | the Android | Signal Lost | The Colony | 1 | 200 |
+  | The Colony | Marina, Tidecaller Far From the Sea | the Tidecaller | Back to the Sea | The Archipelago | 1 | 200 |
+  | The Archipelago | Old Oakheart, Treant Adrift | the Treant | Roots Home | The Wildwood | 1 | 200 |
+  | The Wildwood | Rime, Ice Elemental, Thawing | the Glacier | Before the Thaw | The Tundra | 1 | 200 |
+  | The Tundra | Merriweather, Jester to the Court | the Jester | No Laughing Matter | The Citadel | 2 | 400 |
+
+  The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
+  more of them. **An escort pays 200 a gate between where its traveller waits and home**
+  (`Gold.paidForEscort`, `Gold.EscortGate`: a walk through each zone between, and back for them from
+  wherever they fall; my number), as it is done.
+- **They wait in their town, beside its quest givers** (`scripts/generate_realm.py`, `GIVERS`: each zone's
+  third in its town, placed by the rule the town's second is, which took the right of the first giver, so
+  the traveller has the left; ten to sixteen cells from the first giver). Found where they stand, as a
+  camp is, changing no cell: regenerating the world with them changed only each zone's `npcs` (diffed).
+- **Taken, they walk with whoever took them** (`server/game/Escorts`, `escortBegins`): a player of the
+  zone's match nobody plays, as a mob is, with a traveller's id (`Escort.id`, `Escort.is`: a mob's id, and
+  a lobby's bot's, so nothing scores, counts, journals or seats them, and nothing is picked up by them;
+  never a town's people's), which says which traveller they are (`Escort.whoIs`), so any client names
+  them; wearing their look, **three times as tough as it** (`Escort.HealthTimes`: the mobs set upon them as
+  on a player, and one blow of something that lumbers is most of a ranged look's life), standing up on the
+  cell they waited on. **One walks with a player at a time** (another is refused, `ESCORTING`, with whose
+  company they are in already).
+- **One player in the whole world has each at a time** (the owner's: "Only one player should be able to
+  escort the character at once"): whichever zone the two are in, and whichever copy of a zone. While anyone
+  has them, nobody else can take them (refused, `TAKEN`: "Someone else is taking Nessa home"), and **their
+  spot stands empty for everyone**, so the way to have them is to take them from whoever has them: strike
+  them down (above), and be first to where they wait. Who has whom is kept by the central server's zones'
+  director (`ZoneDirector.travellers`), since a traveller leaves their zone with their player and their
+  own zone can't see where the escort ends: a zone tells it as one of its players takes a traveller and as
+  an escort ends there ("escort": failed, brought home, given up), it tells every zone server as that
+  changes ("travellers"), and each zone holds a take to that and to its own (`Escorts.escortHolderOf`). A
+  player out of the world, or going in afresh, lets theirs go there, so no word of an escort's end that
+  never came keeps a traveller away. **Two copies of the traveller's zone taking them in the same moment**,
+  before either was told of the other's take: the first the director hears of keeps them, and the second's
+  take is called off where its player is ("untaken": the traveller gone, the escort as if never taken,
+  the player told `TAKEN`). Inside one zone the taking is under one lock (`Escorts.escortTakeLock`), so two
+  asking at once there can't both have them. Everyone in the zone the traveller waits in is told whether
+  they are out, and with whom (QUEST AWAY: at the look after it changes, and to every arrival), which is
+  what empties their spot on every screen.
+- **They follow their player** (`tickEscorts`, on the mobs' clock): to within `Escort.FollowCells` (2.5)
+  of them, at `Escort.Pace` (1.15) times the quicker of their character's walk and a player's, so whoever
+  they follow never waits for them, round whatever is between (A\* over a box of the ground 81 cells
+  across round them: `TownWays`, moved to them for each search, `Escorts.SearchCells` a search and
+  `LookBudget` a look for the world's travellers together). Further than `Escort.CatchUpCells` (20) from
+  their player, or further than they follow from and no nearer in `Escort.StuckMs` (3s), **they are put
+  down beside them**: whoever blinked over water, or ran while they were held, hasn't lost them.
+- **They set upon whatever mob is in a fight with them or their player** (the owner's "help attack mobs"):
+  a mob after either of them, or one that struck either or was struck by either within `Escort.EngagedMs`
+  (4s: `escortSawBlow`, told of every blow that lands, as a town's peace is), within `Escort.GuardCells`
+  (14) of their player, the nearest; walking to where they strike from, striking with their look's primary
+  every `Escort.AttackEveryMs` (0.8s, slower than a player's two a second: they help a fight and don't win
+  it), aimed where it is going. **Their last blow is their player's kill**, toward their quests (gold falls
+  where the mob does, as from anyone's kill). A fight further off is no business of theirs: past their
+  reach of their player they let it go and follow.
+- **Anyone but their own player may strike them down** (`GameInstance.isTeammate`, which every place a
+  blow lands asks as whose blow on whom, and which isn't the same both ways round for a traveller): a mob's
+  blow lands on them, and so does any other player's; their own player's doesn't, nor a town's people's,
+  nor another traveller's; and nothing of theirs lands on anyone but a mob, so a shot of theirs at a mob
+  flies through a player in its way. The owner's ruling (2026-11-27), asked whether other players could
+  kill someone's traveller: "that would be fun and full of mischief". Struck down by a player, the escort
+  fails as from a mob's blow (below): the striker scores nothing, nothing falls, and their player's journal
+  names who did it. **Struck in a town, they are a player whose peace was broken**
+  (`Towns.blowLanded`): whoever strikes someone else's traveller while either stands in a town is wanted,
+  as for striking their player. **The mobs set upon them as upon a player** (`Mobs.think`): whoever of the
+  two is nearer a mob is the one it is after. They don't strike back at a player, and look the same to
+  everyone, whoever may strike them (my calls: a traveller who fought players would be one more player
+  for a town to want, and the gold rim says who they are, not whose side they are on).
+- **Killed, the escort has failed** (the owner's: "when the traveler dies it should effectively reset the
+  quest for the player since they failed at escorting the character"; `escortFell`, from
+  `Lives.recordKill`): everyone in sight sees them die (the KILL a mob's death is told by), the escort is
+  no longer their player's at all (`QuestLog.fail`: QUEST STATE not held, `LOST`), they lie where they fell
+  `Escort.FallenMs` (1.5s) and are gone, and **they are back where they waited at once**, free, under the
+  gold `!` of a quest to take, for whoever reaches them first: their player, if they are quicker than
+  whoever struck them down. Taken again, it is a new escort, offered and taken as the first was. Nothing
+  of a fallen traveller is carried anywhere. (Until the owner's tweak a fallen traveller waited at their
+  spot for their own player alone, still theirs, and was taken up again.)
+- **Their player dying, they fall with them** (`escortFallsWith`: dead, and nothing of the escort lost),
+  **and come back with them**, beside them, whole, as their player comes back (`escortBackWith`, from
+  `Lives.respawn`), where the world brings their player back (the owner's "both respawn together like
+  usual").
+- **Home, brought into the town of the zone they are of** (the region named as that zone,
+  `WorldRegistry.mmoZoneTitle`): alive, they are home (`escortHome`), the escort is done (`QuestLog.deliver`:
+  `DELIVERED`) and pays into their player's purse where they stand, and they stand there `Escort.HomeMs`
+  (4s) and are gone. For their player they stand at their old spot no more. A death in the zone they are of
+  brings the two back in its town, which is home too. My call: "to the zone" read as into its town, so the
+  zone is walked too and there is a moment to come home in; a gate's arrival is out in the wilds.
+- **They go wherever their player goes**: through a gate or a door, or moved with a zone whose server
+  drains (`Carried.escort`, their health; the escort walking with them is among the quests carried), out
+  of the zone left with their player as a leaver is, and in the zone across beside where their player
+  arrives, as hurt as they went and safe as long as their player is (`escortArrives`); still theirs, for
+  the director, all the way. **A fight of theirs is their player's**: nobody crosses within three seconds
+  of their traveller taking or dealing damage (`Crossings.crossingRefused`, `IN_A_FIGHT`), as a gate is no
+  way out of a lost fight, and whoever keeps striking someone's traveller keeps them off a gate. Leaving the
+  world, or giving the escort up (from anywhere, its traveller gone back where they wait, free), takes them
+  out of it.
+- **Told to the escort's player by its QUEST STATE** (common/protocol/CLAUDE.md): an escort's progress is
+  `Escort.With` (1) while it is under way, and a STATE of one walking with them says the id they go by in
+  that zone ([27-42]); `LOST` (failed) and `DELIVERED` are what changed. Everyone in sight is told of a
+  traveller as of anyone, and everyone in the zone they wait in whether they are out (QUEST AWAY).
+- **On the client** (`client/game/Quests`: `escortId`, `standsHere`, `escortNextGate`, `escortHome`;
+  client/render/CLAUDE.md, *The MMO's quests*):
+  - **A traveller is drawn as the world's people are**: the gold rim of the quest givers, their own name in
+    gold on a gold-rimmed plate (`WorldOverlayPainter.Traveller`), and, unlike a giver, their health under
+    it.
+  - **Their spot stands empty while anyone has them** (`travellerOut`, from the zone's AWAY, which a
+    crossing's cut forgets and the next zone says again), and so once we have brought them home; nobody
+    is talked to there.
+  - **The tracker** says their way home: the gate out of the zone we are in toward it ("Home to The
+    Necropolis: the west gate", `Escort.nextGate`: across the world east or west first), or into its town
+    once in it, over a bar of their health.
+  - **The talk**: their plea, and the well saying whom to take and where, and how many gates away. **As
+    they come home their thanks come up by themselves** (`QuestPanel.openArrival`: their words as they
+    arrive, what it paid), until put away, walked away from to someone else, or twelve seconds on.
+  - **The log**: "Home to The Necropolis"; given up there as any quest is.
+  - **A notice** for each change: walking with us, fallen and failed (berry: "Nessa fell: escort failed.
+    They went back to The Citadel"), home (with what it paid), someone walking with us already, and them
+    out with someone else.
+- **What it costs a zone's server is next to nothing: nine travellers at most walk in the whole world at
+  once**, one player having each. Each is a look a tenth of a second (the mobs of the awake camps near their
+  player, for whoever is after either; `Mobs.forEachMobAfter` passes over a camp whose mobs couldn't be
+  there) and their steps, on the mobs' clock, their searches for a way capped a look
+  (`Escorts.LookBudget`) and a step (`StepBudget`); a zone's look also asks whether its own traveller is
+  out (one question). **Measured** before there was the one-at-a-time rule, with far more of them than
+  there can now be (a scratch benchmark on the M4, 2026-11-27: the Citadel's real map, told by range as a
+  zone is, players walking the wilds at random, the mobs' clock alone timed, warm, two rounds by turns):
+  six hundred players each with a traveller of their own cost the clock 48 to 52µs a 10ms step against
+  56 to 57 without (the bench's players never strike back, so without travellers every mob that sets
+  upon one chases them for good, which is what the clock costs; the travellers kill theirs). The worst
+  step was 0.6 to 1.9ms: under 0.6% of a core either way. The director's part is a word on the control
+  link as an escort begins and ends, and a small message to every zone server as who has whom changes.
+
 ## Gold
 
 Money, for now only to be gathered and fought over (built 2026-11-25, the owner's ask: "the concept
@@ -971,6 +1136,9 @@ ground which is fun. A player should similarly drop all their gold when they die
   harder mob pays more by itself (*Quests* has the nine: 350 for fifty Scrap Drones to 750 for
   twenty-five Yetis). Straight into the purse of whoever hands it in. Both ends work it out from the
   model, which is how the talk's card can say what a quest pays before it is taken.
+- **An escort pays 200 a gate between where its traveller waits and home** (`Gold.paidForEscort`:
+  *Escorts*), into its player's purse as the traveller comes home: 200 for eight of the nine, 400 for
+  the Tundra's Jester, two gates from the Citadel.
 - **The zone's chest holds 500 to 1,000** (*The chest*): a quest's worth and more, for finding it,
   straight into the purse of whoever opens it.
 - **A purse is told to its player alone, by TCP** (`GOLD` PURSE, 0x1A: common/protocol/CLAUDE.md):
@@ -1130,7 +1298,8 @@ still happen").
   while nobody is near** it (further than its bounds and `WakePastEdgeCells`, 102 more, from everyone),
   as a camp does: its people home and whole, nothing worked out or said about them.
 - **Whoever does damage to another player while either of them stands in the town has broken its
-  peace, and is wanted** (`Towns.blowLanded`, told of every blow that lands in the match, wherever it
+  peace, and is wanted** (and to someone else's traveller walking with them, who is a player in this:
+  *Escorts*) (`Towns.blowLanded`, told of every blow that lands in the match, wherever it
   lands, `ClientRegistry.struck`, and of every bite of a burn or a poison, by whoever put it there,
   `Vitals`): for twenty seconds from the last such blow (`WantedMs`). A blow that does no damage (a
   hold, a pull, a slow alone) breaks nothing (my call: "attacking" read as hurting). **Striking someone
@@ -1930,6 +2099,14 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   stands, the town's beside its first and the wilds' by their ways, and `quest_talk_offer`,
   `_underway`, `_ready`, `_thanks`, `quest_talk_wilds`, `quest_tracker`, `quest_tracker_long`,
   `quest_log`, `quest_log_many`, `quest_log_scrolled` and `quest_log_empty` the HUD's part.
+- **A traveller walking with someone is drawn as the world's people are** (*Escorts*): the givers' gold
+  rim, their own name in gold on a gold-rimmed plate, and their health under it. The golden frames'
+  `quest_giver_nessa` ... `quest_giver_merriweather` are each where they wait; `escort_talk_offer`,
+  `escort_walking` (with us out of the Citadel, her spot empty, the tracker's way home),
+  `escort_fight` (at a camp, a blow of hers in the air), `escort_failed` (fallen: the notice, and her back
+  where she waited under her `!`), `escort_taken` (out with someone else: her spot empty, she beside them,
+  and what we are told asking for her), `escort_home` (her thanks up as she comes home) and `escort_log`
+  are the rest.
 - **Gold is a coin and a number, and the chest a chest** (*Gold*, *The chest*): coins lying on the
   ground where something died, more of them the more there is and a fortune with its sum over it,
   the purse under our score, each gain rising from where it was earned, the chest on its cell, dull
@@ -2010,6 +2187,17 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   the world would do it, or a word from the town's givers; the land's name on the HUD would help); and
   the forty-five counts played and moved (the thirty-six of 2026-11-27 were given theirs by the share
   of their land's mobs, and have been played by nobody).
+- **More of the escorts** (*Escorts*, the first of them): **kept past a visit**, as the quests' log is
+  (a traveller taken home is home for that visit; going in afresh, they wait in their towns again);
+  **the way shown** on a map of the world, where the tracker only names the next gate; more than one a
+  town, escorts that follow one another (taken home, a traveller with an errand for someone there),
+  travellers who walk at their own pace and have to be waited for, and ones that fight back at a player
+  who strikes them; who has a traveller named on their plate (the clients told only that someone has
+  them, and whom by id) and who struck yours down on its notice (the server's journal says it); a
+  traveller's escort held for its player through a lost connection (going in afresh lets them go);
+  their own words as they walk (they say nothing but on the cards) and a sound as they fall and come home;
+  and every number played and moved (three times as tough, 200 a gate, how near they keep, how far they
+  go after a mob, how often they strike).
 - **More of the mobs** (*Mobs*): abilities, which a mob
   has none of; the forty-five played and their numbers moved (the thirty-six that came with the
   lands were given theirs by the two kinds' bands, and have been fought by nobody); sounds and blows
@@ -2091,6 +2279,49 @@ under "Townsfolk" with its look's face; nobody on the scoreboard). Each of 39 ru
 a line at a time, and every one failed a test (four first got through, and their tests were made to
 stand on them: a mob that is really in the town, the last millisecond on the clock alone, a wall between).
 
+Escorts: `EscortTest` (common: a traveller told by their id alone from a player, a lobby's bot, a mob and a
+town's people, the id saying which traveller, a world's numbers coming round; three times as tough as their
+look on both ends; the way home a gate at a time, each step a neighbour nearer, from every zone to every
+other), `QuestTest` (the nine: one waiting in every zone and one taken to every zone, each wearing a look
+of their home town's people and none of the town they wait in, a gate or two from home, no mob, nothing
+said under way, no thanks; an escort picked up, failed as they fall and no longer held, picked up afresh
+and brought home, never taken or handed in as a quest to kill is, one at a time, given up),
+`GoldTest` (200 a gate), `EscortsTest` (server, on a clock of the test's own: taken from where they waited
+by whoever stands by them, a player of the match nobody plays and counts, three times as tough; refused
+from a cell too far, from another zone, dead, and while another walks with them; **one player in the
+world at a time**: refused to anyone else while someone has them, free the moment they fall (their body
+still lying there), are given up or their player leaves, and another traveller anyone's still; everyone in
+the zone told whether they are out at the next look, once, and every arrival as they come; a take held to
+whom the central server says has them, which is told as a take begins and as an escort fails, is given
+up or comes home, and a take it calls off undone and the player told; following, and put down beside a
+player far off; setting upon the rats setting upon their player, their kill their player's quest's; struck
+by a mob's blow and any player's but their own player's (a shot of their player's flying through them,
+another's striking them), their own landing on no player, a town's people or another traveller; struck
+down by another player and the escort failed as from a rat's, the KILL naming who, nobody scoring and
+nothing falling; whoever strikes them in a town wanted, and out in the wilds not; killed by a rat, the
+escort failed and said so, gone after a moment, carried nowhere, and taken afresh whole from where they
+waited; falling with their player and back beside them as they come back, nothing lost; home in their own
+town, the escort done and paid, gone after a moment, and no other zone's town home; through a gate,
+carried by their health, as JSON and back, out beside their player across it as hurt as they went and
+safe, the next zone saying who walks with them; a fight of theirs keeping their player off the pad and
+three seconds on through; gone with an escort given up and with their player leaving; none in a match),
+`ZoneDirectorTest` (who has each traveller, kept by the central server and told every zone server as it
+changes and each as it registers; a second take of one someone has called off where its player is, and
+their word that it is over changing nothing; through a gate still theirs; free as their escort ends, as
+they go in again afresh and as they leave the world; a take by someone out of the world nobody's),
+`PacketRoundTripTest` (an escort's id in a STATE, AWAY both ways, and the new words), `ContentCatalogTest` (the
+travellers' and their escorts' words in every language, nothing under way, no thanks), `WorldMapsTest` (each town's traveller
+in its town, nobody of the wilds one, and the way home between every two zones through the zones' own
+gates), `GameClientEscortsTest` (the client: who walks with us the server's word, each change said, a
+refusal naming who walks with us already, and one that someone else has them; the traveller no longer
+where they waited while they walk with us, are home or are out with anyone the zone says, and talked to
+again once fallen, F offering them afresh; a gate keeping the escort, forgetting which of the zone left's
+travellers are out, and the next zone saying who walks with us; the gate the tracker names; a new match
+forgetting it; the homecoming card's life). End to end, `RealNetworkTest.aPlayerTakesATravellerHomeThroughAGate`
+over real sockets and the real director: Bob told Nessa is out with Alice and refused her, still refused
+once Alice has taken her into the Necropolis, and taking her once she is home. How they look is the golden
+frames' `escort_*` and `quest_giver_<traveller>`.
+
 Quests: `QuestTest` (common: five in every zone with one quest each, a quest for every mob and each
 mob one quest's, the zones' first givers' for the first nine, no look twice nor the Wizard's, the counts
 by the kind of mob and no title too long for the tracker; a log's rules, a quest taken once, counting its own mob while
@@ -2103,7 +2334,7 @@ quest or for another mob; no further than it asks; handed in only with every kil
 given up from anywhere, its kills lost; an arrival told to forget their log, a log carried out through
 a gate, as JSON and back, put back and sent whole by the zone across, and going on from where it was;
 a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest` (every zone's givers:
-the code's five for that zone and nobody else, two in its town, its first straight before the middle of
+the code's six for that zone and nobody else, three in its town (its traveller among them: *Escorts*), its first straight before the middle of
 its region and the other in front of it too, three out in its wilds each in the land whose mob they
 ask for, `ZoneNpcs`' rules, their quest for a mob of the zone's and for no more of it than the zone
 has, nor under two thirds, every camp's middle and chest's spot out of reach of whoever stands talking

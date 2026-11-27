@@ -84,7 +84,8 @@ private[server] final class TownState(val region: Region, val folk: Array[Townsp
  *  - **A town sleeps while nobody is near**, as a mob's camp does: its people home, whole, and
  *    nothing worked out or said about them.
  *  - **Whoever breaks its peace is wanted** (`blowLanded`, told of every blow that lands in the
- *    match): a player whose blow does damage to another player while either stands in the town, for
+ *    match): a player whose blow does damage to another player (or to someone else's traveller:
+ *    Escorts) while either stands in the town, for
  *    Townsfolk.WantedMs from the last such blow. Striking whoever is wanted breaks nothing, so the
  *    one struck first may strike back, and so may anyone coming to help. Told to everyone in sight
  *    as a flag on the player (PlayerSync.playerFlags2: Townsfolk.WantedFlag), until they die, the
@@ -161,9 +162,10 @@ trait Towns { this: GameInstance =>
    * A blow of `by`'s has landed on `victim` for `damage` (ClientRegistry.struck: every place a blow
    * lands says so, on whatever thread it landed; and every bite of a burn or a poison, Vitals). Whoever does damage to another player while
    * either of them stands in a town has broken its peace, and is wanted; unless the one struck is
-   * wanted already, whom anyone may strike. A blow on one of a town's people, which only someone
-   * wanted can land, keeps them wanted. A mob's blow, one of a town's own people's, a blow on a mob
-   * and a shot left behind by someone who has gone are no town's business.
+   * wanted already, whom anyone may strike. A traveller walking with someone is another player in this
+   * (Escorts: anyone but their own player may strike them). A blow on one of a town's people, which only
+   * someone wanted can land, keeps them wanted. A mob's blow, one of a town's own people's, a blow on a
+   * mob and a shot left behind by someone who has gone are no town's business.
    */
   private[game] def blowLanded(by: UUID, victim: Player, damage: Int): Unit = {
     val ts = towns
@@ -171,7 +173,8 @@ trait Towns { this: GameInstance =>
     val struck = victim.getId
     if (by.equals(struck)) return
     val folk = Townsfolk.is(struck)
-    if (!folk && Mob.is(struck)) return
+    // (A traveller walking with someone is struck as a player is: Escorts)
+    if (!folk && Mob.is(struck) && !Escort.is(struck)) return
     val striker = registry.get(by)
     if (striker == null || striker.isDead) return
     val now = GameClock.now()
@@ -826,9 +829,14 @@ object Towns {
  * as far past them as its people go), a step to any of the eight cells round one, straight ones
  * costing 10 and diagonal ones 14, toward the goal by the fewest such steps there could be. Its
  * scratch is the box's size and is the mobs' clock's alone; a cell belongs to a search while it
- * carries that search's number, so nothing is cleared between two.
+ * carries that search's number, so nothing is cleared between two. The box can be moved between two
+ * searches (`moveTo`), which is how the travellers walking with someone find their ways (Escorts):
+ * one box the size of a search, put round whoever is searching.
  */
-private[game] final class TownWays(x0: Int, y0: Int, w: Int, h: Int) {
+private[game] final class TownWays(private var x0: Int, private var y0: Int, w: Int, h: Int) {
+  /** The box's corner from the next search on. */
+  def moveTo(x: Int, y: Int): Unit = { x0 = x; y0 = y }
+
   private val seenIn = new Array[Int](w * h)
   private val doneIn = new Array[Int](w * h)
   private val cost = new Array[Int](w * h)

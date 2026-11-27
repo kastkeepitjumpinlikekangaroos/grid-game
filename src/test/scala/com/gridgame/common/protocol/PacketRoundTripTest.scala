@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.MatchOpening
+import com.gridgame.common.model.{Escort, MatchOpening, NpcDef, QuestState}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -512,7 +512,8 @@ class PacketRoundTripTest {
       assertTrue(QuestAction.isRequest(action))
     }
     // The server's word: where the player is with it, its kills, what changed
-    for (change <- Seq(QuestChange.SYNC, QuestChange.ACCEPTED, QuestChange.PROGRESS, QuestChange.TURNED_IN, QuestChange.ABANDONED);
+    for (change <- Seq(QuestChange.SYNC, QuestChange.ACCEPTED, QuestChange.PROGRESS, QuestChange.TURNED_IN, QuestChange.ABANDONED,
+                       QuestChange.LOST, QuestChange.DELIVERED);
          (state, kills) <- Seq((0.toByte, 0), (1.toByte, 1), (1.toByte, 59), (2.toByte, 60), (1.toByte, 40000))) {
       val said = trip(QuestPacket.state(9, id, 3.toByte, state, kills, change))
       assertEquals(QuestAction.STATE, said.getAction)
@@ -520,15 +521,38 @@ class PacketRoundTripTest {
       assertEquals(state, said.getState)
       assertEquals(kills, said.getProgress)
       assertEquals(change, said.getWord)
+      assertTrue(QuestChange.isOne(change))
       assertFalse(QuestAction.isRequest(said.getAction))
+      assertNull("nobody walking with them", said.getEscortId)
     }
-    for (why <- Seq(QuestRefusal.TOO_FAR, QuestRefusal.ALREADY, QuestRefusal.NOT_HELD, QuestRefusal.NOT_READY, QuestRefusal.DEAD, QuestRefusal.UNKNOWN)) {
+    // An escort's: whose id walks with the player here (design/mmo.md, *Escorts*)
+    val walking = Escort.id(12345, NpcDef.get(45))
+    val withThem = trip(QuestPacket.state(13, id, 45.toByte, QuestState.Active, Escort.With, QuestChange.ACCEPTED, walking))
+    assertEquals(walking, withThem.getEscortId)
+    assertEquals(Escort.With, withThem.getProgress)
+    assertEquals(QuestChange.ACCEPTED, withThem.getWord)
+    assertNull("a request names nobody", trip(new QuestPacket(14, id, QuestAction.ACCEPT, 45.toByte)).getEscortId)
+    assertFalse(QuestChange.isOne(7.toByte))
+    for (why <- Seq(QuestRefusal.TOO_FAR, QuestRefusal.ALREADY, QuestRefusal.NOT_HELD, QuestRefusal.NOT_READY, QuestRefusal.DEAD, QuestRefusal.UNKNOWN,
+                    QuestRefusal.ESCORTING, QuestRefusal.NO_ROOM, QuestRefusal.TAKEN)) {
       val refused = trip(QuestPacket.refused(10, id, 5.toByte, why))
       assertEquals(QuestAction.REFUSED, refused.getAction)
       assertEquals(5, refused.getQuest.toInt)
       assertEquals(why, refused.getWord)
     }
     assertEquals(QuestAction.LOG, trip(QuestPacket.log(11, id)).getAction)
+    // Whether an escort's giver is out, and with whom, to everyone in the zone they wait in; never asked
+    val holder = UUID.randomUUID()
+    val out = trip(QuestPacket.away(15, 45.toByte, holder))
+    assertEquals(QuestAction.AWAY, out.getAction)
+    assertEquals(45, out.getQuest.toInt)
+    assertEquals("whom with", holder, out.getPlayerId)
+    assertEquals(1, out.getWord.toInt)
+    val back = trip(QuestPacket.away(16, 45.toByte, null))
+    assertEquals(QuestAction.AWAY, back.getAction)
+    assertEquals("nobody", QuestPacket.Nobody, back.getPlayerId)
+    assertEquals(0, back.getWord.toInt)
+    assertFalse(QuestAction.isRequest(QuestAction.AWAY))
     // An action there isn't is no packet
     val bytes = new QuestPacket(12, id, QuestAction.ACCEPT, 1.toByte).serialize()
     bytes(21) = 77

@@ -144,14 +144,18 @@ object PacketSerializer {
         new CooldownResetPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, msLeft)
 
       case PacketType.QUEST =>
-        // [21] Action, [22] the quest, [23] its state, [24-25] its kills, [26] what changed or why refused
+        // [21] Action, [22] the quest, [23] its state, [24-25] its kills, [26] what changed or why
+        // refused, [27-42] an escort's giver's id here (zero: none)
         val action = buffer.get()
         val quest = buffer.get()
         val state = buffer.get()
         val progress = buffer.getShort() & 0xFFFF
         val word = buffer.get()
+        val escortMsb = buffer.getLong()
+        val escortLsb = buffer.getLong()
         if (!QuestAction.isOne(action)) throw new IllegalArgumentException(s"Unknown quest action: $action")
-        new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, quest, state, progress, word)
+        val escortId = if (escortMsb == 0L && escortLsb == 0L) null else new UUID(escortMsb, escortLsb)
+        new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, quest, state, progress, word, escortId)
 
       case PacketType.GOLD =>
         // [21] Action, [22] its word, [23-26] the chest, [27-30] the purse, [31-34] the amount, [35-38] where

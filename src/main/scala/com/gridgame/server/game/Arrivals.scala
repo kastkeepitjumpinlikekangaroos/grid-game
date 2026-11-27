@@ -48,6 +48,8 @@ trait Arrivals { this: GameInstance =>
       if (carried != null) killTracker.set(id, carried.kills, carried.deaths) else killTracker.set(id, 0, 0)
       p
     }
+    // Whoever walks with them on an escort comes with them, beside them, before anyone sees either (Escorts)
+    escortArrives(player, carried)
     val spot = player.getPosition
     journal.note(player, s"arrived in the world as ${MatchJournal.characterName(character)}, at (${spot.getX},${spot.getY})" +
       (if (carried != null) s", carrying $carried" else ""))

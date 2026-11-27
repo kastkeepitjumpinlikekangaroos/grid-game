@@ -6,7 +6,8 @@ import com.gridgame.common.model.{Player, QuestLog}
  * What a player takes with them through a gate into the next zone of the MMO's world (design/mmo.md,
  * *Crossing*; plans/mmo-scale-3-regions.md, *What is carried*): their character and health, every timed
  * effect on them, what they carry, each attack's clock and R's, their kills and deaths, their quests
- * (every one taken or handed in, with its kills: design/mmo.md, *Quests*) and their gold (*Gold*). Made by the
+ * (every one taken or handed in, with its kills: design/mmo.md, *Quests*), their gold (*Gold*) and whoever
+ * walks with them on an escort, by their health (*Escorts*). Made by the
  * zone they leave as they step onto its pad (`Crossings.carry`), sent across the control link as JSON
  * (cluster/ZoneSpec), and put back on them by the zone they arrive in (`Carried.restore`).
  *
@@ -53,11 +54,15 @@ final case class Carried(
     // Their quest log: each quest taken or handed in, and its kills
     quests: Seq[QuestLog.Entry] = Nil,
     // The gold in their purse
-    gold: Int = 0) {
+    gold: Int = 0,
+    // The health of the traveller walking with them, taking them home (design/mmo.md, *Escorts*: the
+    // escort itself is among their quests); 0 for nobody
+    escort: Int = 0) {
 
   override def toString: String =
     s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)" +
-      s"${if (quests.nonEmpty) s", ${quests.size} quest(s)" else ""}${if (gold > 0) s", $gold gold" else ""}}"
+      s"${if (quests.nonEmpty) s", ${quests.size} quest(s)" else ""}${if (gold > 0) s", $gold gold" else ""}" +
+      s"${if (escort > 0) s", someone walking with them ($escort health)" else ""}}"
 }
 
 /**
@@ -84,9 +89,10 @@ object Carried {
   /** How long from `now` an effect running until `until` has left (0 if none). */
   private def left(until: Long, now: Long): Long = Math.max(0L, until - now)
 
-  /** What `p` carries through a gate at `now`, with these items, clocks, tally, quests and gold. */
+  /** What `p` carries through a gate at `now`, with these items, clocks, tally, quests, gold and whoever
+    * walks with them (their health). */
   private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int,
-                       quests: Seq[QuestLog.Entry] = Nil, gold: Int = 0): Carried =
+                       quests: Seq[QuestLog.Entry] = Nil, gold: Int = 0, escort: Int = 0): Carried =
     Carried(
       character = p.getCharacterId,
       health = p.getHealth,
@@ -117,7 +123,8 @@ object Carried {
       foughtAgoMs = AttackClocks.ago(p.getLastFoughtAt, now),
       clocks = clocks,
       quests = quests,
-      gold = gold)
+      gold = gold,
+      escort = escort)
 
   /** Put what `c` says back on `p` at `now`: its effects, as long as each had left, on this server's
     * clock. Items, clocks, the tally, the quests and the gold are the zone's to put back (Arrivals.arrive). */

@@ -700,7 +700,8 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   red; `--only` prints where they are.
 - **Where a zone's quest givers stand** (`Block.place_npcs`, `npcs` in a zone's file; design/mmo.md,
   *Quests*): who, and where, is `GIVERS`' (five a zone, by the name the game knows them by:
-  `common/model` `NpcDef`; "town", or the land whose mob they ask for), and each is found, as a camp
+  `common/model` `NpcDef`; "town", or the land whose mob they ask for; and the zone's traveller, a third
+  "town", who waits there to be taken home: design/mmo.md, *Escorts*), and each is found, as a camp
   is, on the block as everything else left it, after its camps and its chest's spots, taking nothing
   and changing no cell (regenerating the world with the thirty-six of 2026-11-27 changed nothing else
   in any file). Every one on open ground two cells all round it (`map_audit.NPC_ROOM`: walked round,
@@ -717,7 +718,9 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   - **The town's second beside them**: the nearest cell to them in front of the middle, as near the
     eye as they are (as many cells along x as back along y from them) where there is room, the right
     before the left; seven to eleven cells across from them, and on the Archipelago's island, which
-    has no room on that line, the nearest a step further back.
+    has no room on that line, the nearest a step further back. **The town's third, its traveller**, by
+    the same rule, which leaves them the left of the first (ten to sixteen cells from them; regenerating
+    the world with the nine of 2026-11-27 changed nothing but each zone's `npcs`).
   - **The rest out in the wilds** (`wild_spot`), each in its land (`own`), beside a road or a trail
     where it runs through it: two to five rings out from a cell of the way (`NPC_BESIDE`,
     `rings_from_ways`), on ground laid as the zone's own land (not the next zone's, which comes in

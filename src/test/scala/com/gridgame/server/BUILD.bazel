@@ -39,6 +39,8 @@ scala_library(
     ("mobs_test", "MobsTest.scala", []),
     # The MMO's quests: taken from its giver, kills counted, handed in, given up, carried through a gate
     ("quests_test", "QuestsTest.scala", []),
+    # The MMO's escorts: a traveller walking with whoever took them, falling, coming back, going home
+    ("escorts_test", "EscortsTest.scala", []),
     # The MMO's gold: what a mob drops and a quest pays, a purse carried through a gate, the zone's chest and its guards
     ("gold_test", "GoldTest.scala", []),
     # The MMO's townsfolk: a town settled, asleep and strolling, its peace broken, the wanted hunted down round walls, forgiven

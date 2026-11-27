@@ -59,15 +59,19 @@ class ContentCatalogTest {
   }
 
   /** The MMO's people and their quests (design/mmo.md, *Quests*): a name and what they are, and a
-    * quest's name and what its giver says of it at each stage. */
+    * quest's name and what its giver says of it at each stage (an escort's traveller says nothing under
+    * way, walking with whoever has them, and has no thanks: they are home, and gone: *Escorts*). */
   private val questText: Map[String, String] =
     NpcDef.all.flatMap(n => Seq(s"npc.${n.id}.name" -> n.name, s"npc.${n.id}.role" -> n.role)).toMap ++
-      QuestDef.all.flatMap(q => Seq(
-        s"quest.${q.id}.title" -> q.title, s"quest.${q.id}.offer" -> q.offer, s"quest.${q.id}.underway" -> q.underway,
-        s"quest.${q.id}.ready" -> q.ready, s"quest.${q.id}.thanks" -> q.thanks))
+      QuestDef.all.flatMap(q => Seq(s"quest.${q.id}.title" -> q.title, s"quest.${q.id}.offer" -> q.offer,
+        s"quest.${q.id}.ready" -> q.ready) ++
+        (if (q.isEscort) Nil else Seq(s"quest.${q.id}.underway" -> q.underway, s"quest.${q.id}.thanks" -> q.thanks)))
 
   @Test def everyQuestGiverAndQuestHasItsEntriesAndTheySayWhatTheGameSays(): Unit = {
-    assertEquals(NpcDef.all.size * 2 + QuestDef.Count * 5, questText.size)
+    val escorts = QuestDef.all.count(_.isEscort)
+    assertTrue("there are escorts", escorts > 0)
+    assertTrue("none says anything under way, nor thanks", QuestDef.all.filter(_.isEscort).forall(q => q.underway == null && q.thanks == null))
+    assertEquals(NpcDef.all.size * 2 + QuestDef.Count * 5 - escorts * 2, questText.size)
     for ((key, text) <- questText.toSeq.sortBy(_._1)) assertEquals(key, Some(text), english.get(key))
     val stale = english.keys.filter(k => k.startsWith("npc.") || k.startsWith("quest.")).filterNot(questText.contains).toSeq.sorted
     assertTrue(s"no longer in the game: ${stale.mkString(", ")}", stale.isEmpty)

@@ -11,6 +11,10 @@ trait WorldState { this: GameClient =>
   private[game] val currentWorld: AtomicReference[WorldData] = new AtomicReference(initialWorld)
   @volatile private var worldFileListener: String => Unit = _
 
+  /** The zone of the MMO's world the server last named our map as (WorldRegistry.MmoAllZones: one of the
+    * nine, or a building's inside), or null for a map that is no zone's. */
+  @volatile var zoneHere: String = _
+
   private[game] def handleTileUpdate(packet: TileUpdatePacket): Unit = {
     val world = currentWorld.get()
     val tile = Tile.fromId(packet.getTileId)
@@ -23,6 +27,7 @@ trait WorldState { this: GameClient =>
     val worldFile = packet.getWorldFile
     println(s"GameClient: Received world info from server: $worldFile")
     noteWorldFile(worldFile)
+    zoneHere = com.gridgame.common.WorldRegistry.mmoZoneOf(worldFile)
 
     if (worldFileListener != null) {
       worldFileListener(worldFile)

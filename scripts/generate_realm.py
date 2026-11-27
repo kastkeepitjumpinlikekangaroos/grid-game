@@ -712,17 +712,28 @@ for _spec in REGIONS:
 # design/mmo.md, *Quests*): "town", in its region, the first straight in front of the middle and the next
 # beside them; or one of the zone's lands, beside a road or a trail where it runs through that land, which
 # is the land whose mob they ask for (WorldMapsTest holds the maps to it). The first asks for the zone's
-# first mob, as before there were more; the second for what lives in the land round the town
+# first mob, as before there were more; the second for what lives in the land round the town; the third,
+# in the town too, is its traveller, a long way from home, who asks to be taken there (design/mmo.md,
+# *Escorts*), and stands where they are picked up
 GIVERS = {
-    "tundra": (("bjorn", "town"), ("ingrid", "town"), ("olaf", "icefield"), ("sigrun", "crags"), ("yuki", "springs")),
-    "wildwood": (("rowan", "town"), ("briony", "town"), ("corwin", "oldwood"), ("pike", "lakes"), ("morwen", "mire")),
-    "archipelago": (("marlo", "town"), ("tobias", "town"), ("quill", "jungle"), ("jan", "coves"), ("pip", "tideflats")),
-    "necropolis": (("mort", "town"), ("anselm", "town"), ("hester", "deadwood"), ("elspeth", "fen"), ("roland", "ruins")),
-    "citadel": (("aldric", "town"), ("hollis", "town"), ("elsie", "pasture"), ("edric", "heath"), ("hew", "woodlot")),
-    "colony": (("kessa", "town"), ("okoro", "town"), ("tamsin", "canyons"), ("rook", "scrub"), ("lin", "crystals")),
-    "cinderlands": (("varga", "town"), ("drogan", "town"), ("sabine", "glass"), ("pyrrha", "lavafield"), ("zoltan", "ashdunes")),
-    "dunes": (("zahir", "town"), ("nefret", "town"), ("wiley", "mesas"), ("azhar", "oases"), ("sekhem", "boneyard")),
-    "acropolis": (("thalia", "town"), ("melissa", "town"), ("theron", "hills"), ("pholus", "ruins"), ("dione", "terraces")),
+    "tundra": (("bjorn", "town"), ("ingrid", "town"), ("merriweather", "town"), ("olaf", "icefield"), ("sigrun", "crags"),
+               ("yuki", "springs")),
+    "wildwood": (("rowan", "town"), ("briony", "town"), ("rime", "town"), ("corwin", "oldwood"), ("pike", "lakes"),
+                 ("morwen", "mire")),
+    "archipelago": (("marlo", "town"), ("tobias", "town"), ("oakheart", "town"), ("quill", "jungle"), ("jan", "coves"),
+                    ("pip", "tideflats")),
+    "necropolis": (("mort", "town"), ("anselm", "town"), ("brand", "town"), ("hester", "deadwood"), ("elspeth", "fen"),
+                   ("roland", "ruins")),
+    "citadel": (("aldric", "town"), ("hollis", "town"), ("nessa", "town"), ("elsie", "pasture"), ("edric", "heath"),
+                ("hew", "woodlot")),
+    "colony": (("kessa", "town"), ("okoro", "town"), ("marina", "town"), ("tamsin", "canyons"), ("rook", "scrub"),
+               ("lin", "crystals")),
+    "cinderlands": (("varga", "town"), ("drogan", "town"), ("akhet", "town"), ("sabine", "glass"), ("pyrrha", "lavafield"),
+                    ("zoltan", "ashdunes")),
+    "dunes": (("zahir", "town"), ("nefret", "town"), ("asterion", "town"), ("wiley", "mesas"), ("azhar", "oases"),
+              ("sekhem", "boneyard")),
+    "acropolis": (("thalia", "town"), ("melissa", "town"), ("unitseven", "town"), ("theron", "hills"), ("pholus", "ruins"),
+                  ("dione", "terraces")),
 }
 
 for _key, _givers in GIVERS.items():
