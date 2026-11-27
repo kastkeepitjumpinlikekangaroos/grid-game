@@ -21,8 +21,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
   MMO's world held to the same, with its nine regions, its hub, and spawn points in every region:
-  design/mmo.md; and so are its nine zones, `worlds/realm/`, each cut cell for cell from the world,
-  one region each, and held to their own rules besides: `ZoneBorders`, scripts/map_audit.py's
+  design/mmo.md; and so are its zones, `worlds/realm/`, each cut cell for cell from the world (but
+  where two zones' margins of sea meet at an empty cell's corner, which nobody walks in either), its own
+  ground its block and the sea's margin on each side with no zone past it (`WorldRegistry.mmoNeighbour`),
+  a gate each way between every two zones side by side, one region each, and held to their own rules besides: `ZoneBorders`, scripts/map_audit.py's
   `gate_problems` and `pair_problems`, every pad open ground against the edge of the zone's own ground,
   an arrival on open ground clear of the pads, nothing walked or shot off that ground but through a pad,
   every gate's pair leading back to it, and its apron (the forty cells of the next zone its map shows
@@ -157,8 +159,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   is one or more), and `ZoneServerTest`'s crossing and drain carry a quest log (`E2EServer.setQuest`,
   `quests`).
 - The MMO's escorts (design/mmo.md, *Escorts*, whose *Tests* lists the cases): `EscortTest` and
-  `QuestTest` (common/model) are a traveller's id, health and way home, the nine as data and an escort's
-  log rules; `EscortsTest` (server/) a `SimMatch` made `persistent` on a map of the test's own with a camp
+  `QuestTest` (common/model) are a traveller's id, health and way home (round a grid's empty cell, never
+  into it), the travellers as data (none yet in a zone whose ring isn't whole: `Escort.ringless`) and an
+  escort's log rules; `EscortsTest` (server/) a `SimMatch` made `persistent` on a map of the test's own with a camp
   of rats, the travellers Nessa and Brand and the Citadel's first giver where it puts them, and a town of
   its own named as Nessa's home is (too small for any townsfolk to settle in), players standing where the
   test puts them; a traveller is struck down by a rat's nip launched from beside them at one health
@@ -218,8 +221,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   after nobody but the town stays awake (`AwayX`). A blow said to have landed can be told straight to
   `registry.struck`, which is where every blow in the match is told from.
 - The MMO's buildings (design/mmo.md, *Buildings*, whose *Tests* lists the cases): `WorldRegistryTest`
-  (common/) is the zones as the registry names them, the insides among them, and the numbers a CROSSING
-  carries; `TownsTest` has a tavern's inside of the test's own (a room of floor in a ring of wall, its
+  (common/) is the zones as the registry names them, the insides among them, the numbers a CROSSING
+  carries (every place there is pinned as a number: nothing moves as the world grows), and where each
+  zone lies on the grid and which zones are beside it; `TownsTest` has a tavern's inside of the test's own (a room of floor in a ring of wall, its
   region named as the Citadel's tavern is) and a door in the middle of its town, crossed by a real step
   onto its step with a `ZoneRules` of the test's; `ZoneDirectorTest` scripts the zone servers an inside
   opens on; `WorldMapsTest` holds the real towns' doors and the twenty-seven insides; and end to end,
@@ -422,7 +426,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   the sixty-fifth used to be refused for good). `render/TerrainTablesTest` is what the terrain's
   painters read of a map (*A map's tables are made by whoever loads it*): what the map's own rules say
   (`Cliffs`, `GroundEdges`), a level's whole tops by the eight cells round each, worked out once a map
-  whoever asks and from however many threads at once.
+  whoever asks and from however many threads at once, and every tile a table's byte can keep read back
+  as itself (ids from 127 were lost, read signed). `render/BackgroundsTest` is the backgrounds as one
+  table (render/CLAUDE.md, *A background is a row*): a row for every name a map may give and no other,
+  each graded, lit, lettered and its weather as before the table, and every sky of the MMO's world (a
+  zone's, a region's, each gate's) one without the tone map.
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by
   the held, the phased, the dead or a ceasefire; what is aimed left aimed; R's minute from the

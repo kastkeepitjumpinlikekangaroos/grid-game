@@ -27,7 +27,8 @@ whoever reaches them first (*Escorts*). A match is told as it always was: none o
 ## The world: The Realm
 
 `worlds/the_realm.json`, 2,220 cells square, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
-*The MMO's world*). Nine zones on a three by three grid of blocks 720 cells across, **each a shape of
+*The MMO's world*). Nine zones on a three by three grid of blocks 720 cells across (a grid that may grow
+past them, cells of it left empty: *The grid*, below), **each a shape of
 its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
 valleys), its region (the ground of a theme of characters, its town) somewhere in it and not always
 in the middle, its wilds several lands that look nothing like one another, and whatever of its block
@@ -196,6 +197,27 @@ still made, since the zones are cut from it and a map of the world would be draw
   border), so dusk falls on the way to the Necropolis before its gate and lifts at the same pace
   beyond it (*How it looks*). Until then a zone was one biome to its wall, and a gate was a door
   between two worlds: meadow and noon on one side, a graveyard at night on the other.
+- **The grid is any rectangle of blocks, with cells left empty** (2026-11-27,
+  plans/mmo-zones-1-groundwork.md: the world is to grow by five zones, a column west of the nine and
+  one east). It is what `generate_realm.REGIONS` says: from the least column a zone has to the most,
+  and the same of rows, and a cell of it no zone has is the sea. The nine are columns and rows 0 to 2;
+  a zone added west of them is in column -1, one east of them in column 3. **The generator's own
+  coordinates never move** (the Tundra's block begins where it always did, and a block of column -1
+  below nought), and nothing the nine are made of is hashed by where the grid begins: each is made
+  exactly as it was wherever no new zone touches it. **Each side of a zone's block is a border or the
+  world's edge**: a border where a zone is past it, and where none is, whether the grid ends there or
+  the cell is empty, the sea's margin of thirty cells beyond the block, no border and no apron (so the
+  Tundra with nobody west of it is the Tundra as it was). A border runs along its line as far as there
+  are zones on both sides of it; past that each side's half runs on into its own margin of sea. Where
+  two zones' margins meet at an empty cell's corner (one beside it along a side, one along the next),
+  each zone's map has its own and the world's file the older zone's: nobody walks in either. **A zone's
+  place is said by the registry** (`WorldRegistry.mmoZoneCell`, its column and row, and
+  `mmoNeighbour`, the zone past a side of it, or none), which the way home goes by (*Escorts*) and
+  `WorldMapsTest` holds the maps to: every two zones side by side have a gate each to the other, and
+  every gate leads to the zone past its side. **A zone's layout is written once, for the world as it will
+  be**: a road or a trail to a gate across which there is no zone yet is left out until there is one
+  (`GATES` has a row a gate, written once both its zones are), and the generator says so. The world's
+  file is the rectangle with its least cell at nought: five columns would be 3,660 cells by 2,220.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`): spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
   nothing of any size behind a way under five). So is each of its zones.
@@ -204,23 +226,26 @@ still made, since the zones are cut from it and a map of the world would be draw
   in none: it is the world's own background (`sky`). It is no map a lobby can pick, so it isn't in
   `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`. It is wider than the empty world a
   client stands in before it is told its map (`Constants.GRID_SIZE`, 1000): what bounds a position
-  is `Constants.MAX_WORLD_SIZE` (2,400 since the world grew to 2,220 across, 2026-11-26: the whole
-  world is loaded by tests and tools only, a zone's map is 800 at the most).
+  is `Constants.MAX_WORLD_SIZE` (3,700 since 2026-11-27, room for five columns of blocks, 3,660; it was
+  2,400 once the world grew to 2,220 across, 2026-11-26: the whole world is loaded by tests and tools
+  only, a zone's map is 800 at the most).
 
 ### Cut into zones
 
 The world is cut on the lines between its blocks into nine **zones**, each a map of its own
 (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
-`necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`; the hub's is the Citadel's,
-`MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
-world's edge, 720 to 750 cells a side, in its own coordinates, cell for cell the world's
-(`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky,
+`necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`, in the order they were added;
+the hub's is the Citadel's, `MmoHubZone`), made with it by the same run of the generator: its block and
+the sea's margin on each side with no zone past it, 720 cells a side and 30 more for each such side, in
+its own coordinates, cell for cell the world's (`WorldMapsTest`; but where two zones' margins meet at an
+empty cell's corner, above). Each has its region and no other, that region's spawn points, its region's sky,
 its mobs' **camps** (`WorldData.camps`: *Mobs*), where its quest givers stand (`WorldData.npcs`: *Quests*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
 its side (`north`, `east`, `south`, `west`), its pad (the zone's half of the gatehouse's way through,
 against the edge of its own ground, which ends in the middle of the border), the zone and gate it
 leads to (the one across the line, whose pad meets it), where someone
 arriving through it stands, on the road five cells in from the border, clear of the pad, and the sky
-of the zone across (`sky`: what its wilds' light turns toward, above). Twelve pairs.
+of the zone across (`sky`: what its wilds' light turns toward, above). A pair for every two zones side
+by side: twelve among the nine.
 
 **A zone's map goes on past its borders: its apron** (2026-11-24). Past each line a zone shares with
 another, its map carries forty cells more (`APRON` in the generator), cut from the world like the
@@ -959,6 +984,11 @@ fighting over trying to escort the character which is fun".
   | The Wildwood | Rime, Ice Elemental, Thawing | the Glacier | Before the Thaw | The Tundra | 1 | 200 |
   | The Tundra | Merriweather, Jester to the Court | the Jester | No Laughing Matter | The Citadel | 2 | 400 |
 
+  A zone added to the world has a traveller too, in a ring of its own with the zones added beside it
+  (a gate or two from home, as these are); until the ring's last zone is built, a zone whose traveller
+  would be taken home to one not there yet has none, nor anyone coming home to it (`Escort.ringless`,
+  which `QuestTest` reads "one in every zone" over the zones not in: empty while every ring is whole).
+
   The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
   more of them. **An escort pays 200 a gate between where its traveller waits and home**
   (`Gold.paidForEscort`, `Gold.EscortGate`: a walk through each zone between, and back for them from
@@ -1061,8 +1091,10 @@ fighting over trying to escort the character which is fun".
     crossing's cut forgets and the next zone says again), and so once we have brought them home; nobody
     is talked to there.
   - **The tracker** says their way home: the gate out of the zone we are in toward it ("Home to The
-    Necropolis: the west gate", `Escort.nextGate`: across the world east or west first), or into its town
-    once in it, over a bar of their health.
+    Necropolis: the west gate", `Escort.nextGate`: the first gate of the fewest between the two zones,
+    found by a search over the zones side by side, `WorldRegistry.mmoNeighbour`, so a way goes round an
+    empty cell of the grid and never into it; where two are as short, east or west first), or into its
+    town once in it, over a bar of their health.
   - **The talk**: their plea, and the well saying whom to take and where, and how many gates away. **As
     they come home their thanks come up by themselves** (`QuestPanel.openArrival`: their words as they
     arrive, what it paid), until put away, walked away from to someone else, or twelve seconds on.
@@ -2282,7 +2314,8 @@ stand on them: a mob that is really in the town, the last millisecond on the clo
 Escorts: `EscortTest` (common: a traveller told by their id alone from a player, a lobby's bot, a mob and a
 town's people, the id saying which traveller, a world's numbers coming round; three times as tough as their
 look on both ends; the way home a gate at a time, each step a neighbour nearer, from every zone to every
-other), `QuestTest` (the nine: one waiting in every zone and one taken to every zone, each wearing a look
+other, and round a grid's empty cell, never into it), `QuestTest` (one waiting in every zone and one taken
+to every zone, but a zone whose ring of travellers isn't whole yet, `Escort.ringless`, each wearing a look
 of their home town's people and none of the town they wait in, a gate or two from home, no mob, nothing
 said under way, no thanks; an escort picked up, failed as they fall and no longer held, picked up afresh
 and brought home, never taken or handed in as a quest to kill is, one at a time, given up),

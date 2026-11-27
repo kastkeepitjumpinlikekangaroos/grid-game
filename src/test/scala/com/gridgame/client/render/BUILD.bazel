@@ -204,6 +204,20 @@ scala_junit_test(
     ],
 )
 
+# The backgrounds as one table: a row for every name a map may give, graded, lit, lettered and its
+# weather as they always were, and every sky of the MMO's world drawn without the tone map
+scala_junit_test(
+    name = "backgrounds_test",
+    srcs = ["BackgroundsTest.scala"],
+    data = ["//worlds:world_files"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 # What the terrain's painters read of a map, worked out once a map and off the render thread
 scala_junit_test(
     name = "terrain_tables_test",

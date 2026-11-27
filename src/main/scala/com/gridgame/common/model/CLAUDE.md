@@ -57,7 +57,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   them and `Townsfolk.is` doesn't; the low byte which traveller, `whoIs`), three times as tough as their
   look (`healthOf`, which `Player.setCharacterId` asks on both ends); where a player is with one (the
   log's progress while it is under way: `With`); the numbers of how one follows and fights; and the way home, a
-  gate at a time across the world's grid (`gatesBetween`, `nextGate`: east or west first).
+  gate at a time across the world's grid (`gatesBetween`, `nextGate`: the fewest gates, by a search over the
+  zones side by side, `WorldRegistry.mmoNeighbour`, worked out once for every two zones, so a way goes round an
+  empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
+  for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is whole).
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past

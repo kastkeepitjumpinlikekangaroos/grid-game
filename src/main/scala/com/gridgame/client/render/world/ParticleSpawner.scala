@@ -19,128 +19,34 @@ private[render] final class ParticleSpawner(ctx: RenderContext) {
   private var prevLocalVY: Double = Double.NaN
   private var footstepAccum: Float = 0f
 
-  def spawnWeather(background: String, dt: Float): Unit = {
+  /** The weather of the background the frame is under (`background.weather`, a row of Backgrounds:
+    * snow falling, embers rising), so many a second at the quality's particle scale, each placed and
+    * moving by the row's numbers. Nothing for a background with none. */
+  def spawnWeather(dt: Float): Unit = {
+    val wt = background.weather
+    if (wt == null) return
     val w = canvasW.toFloat; val h = canvasH.toFloat
-    val rate = (bgType: @scala.annotation.switch) match {
-      case 5 => 26f * RenderQuality.particleScale  // snow: flakes falling in front of everything
-      case 7 => 9f * RenderQuality.particleScale   // volcano: embers rising
-      case 0 => 12f  // sky: gentle leaf/pollen drift
-      case 4 => 20f  // ocean: spray mist
-      case 2 => 4f   // space: drifting dust motes
-      case 3 => 15f  // desert: sand particles
-      case 1 => 8f   // cityscape: dust/ash
-      case _ => 8f
-    }
-    weatherSpawnAccum += rate * dt
+    weatherSpawnAccum += wt.perSecond * RenderQuality.particleScale * dt
     while (weatherSpawnAccum >= 1f) {
       weatherSpawnAccum -= 1f
-      (bgType: @scala.annotation.switch) match {
-        case 5 => spawnSnowParticle(w, h)
-        case 7 => spawnEmberParticle(w, h)
-        case 0 => spawnSkyParticle(w, h)
-        case 4 => spawnOceanParticle(w, h)
-        case 2 => spawnSpaceParticle(w, h)
-        case 3 => spawnDesertParticle(w, h)
-        case 1 => spawnCityParticle(w, h)
-        case _ => spawnSkyParticle(w, h)
-      }
+      spawnWeatherParticle(wt, w, h)
     }
   }
 
-  private def spawnSnowParticle(w: Float, h: Float): Unit = {
-    // A flake anywhere on screen, so a snowfall is already falling when the match starts, drifting
-    // down and a little sideways; small flakes are the far ones, slower and fainter
+  /** One of a weather's particles, anywhere on the screen (Backgrounds.Weather: its draws in the
+    * row's order), the near ones bigger, quicker and brighter. */
+  private def spawnWeatherParticle(wt: Backgrounds.Weather, w: Float, h: Float): Unit = {
     val near = rng.nextFloat()
-    weatherParticles.emit(
-      rng.nextFloat() * (w + 60f) - 30f, rng.nextFloat() * h * 0.9f - 10f,
-      -4f + rng.nextFloat() * 10f, 9f + near * 16f,
-      plife = 3.5f + rng.nextFloat() * 3f,
-      pr = 0.94f, pg = 0.97f, pb = 1f, palpha = 0.6f + near * 0.4f,
-      psize = 1f + near * 1.8f,
-      shrink = false, soft = true
-    )
-  }
-
-  private def spawnEmberParticle(w: Float, h: Float): Unit = {
-    // An ember anywhere on screen, rising and drifting, dying as it goes: few and small, so none is
-    // taken for a shot
-    val near = rng.nextFloat()
-    weatherParticles.emit(
-      rng.nextFloat() * (w + 40f) - 20f, h * 0.15f + rng.nextFloat() * h * 0.9f,
-      -5f + rng.nextFloat() * 10f, -(10f + near * 14f),
-      plife = 2.2f + rng.nextFloat() * 2.2f,
-      pr = 1f, pg = 0.55f + rng.nextFloat() * 0.25f, pb = 0.18f, palpha = 0.35f + near * 0.35f,
-      psize = 0.8f + near * 1.1f,
-      additive = true, shrink = true, soft = true
-    )
-  }
-
-  private def spawnSkyParticle(w: Float, h: Float): Unit = {
-    // Drifting pollen/leaf particles
-    val px = rng.nextFloat() * (w + 40) - 20
-    weatherParticles.emit(
-      px, -5f,
-      rng.nextFloat() * 15f - 5f, 12f + rng.nextFloat() * 8f,
-      plife = 4f + rng.nextFloat() * 3f,
-      pr = 0.95f, pg = 0.95f, pb = 0.85f, palpha = 0.15f + rng.nextFloat() * 0.1f,
-      psize = 1.5f + rng.nextFloat() * 1.5f,
-      soft = true
-    )
-  }
-
-  private def spawnOceanParticle(w: Float, h: Float): Unit = {
-    // Rising spray/mist
-    val px = rng.nextFloat() * w
-    val py = h * 0.6f + rng.nextFloat() * h * 0.4f
-    weatherParticles.emit(
-      px, py,
-      rng.nextFloat() * 6f - 3f, -(4f + rng.nextFloat() * 6f),
-      plife = 2f + rng.nextFloat() * 2f,
-      pr = 0.7f, pg = 0.85f, pb = 0.95f, palpha = 0.08f + rng.nextFloat() * 0.07f,
-      psize = 2f + rng.nextFloat() * 3f,
-      shrink = false, soft = true, pkind = ParticleSystem.KIND_SMOKE
-    )
-  }
-
-  private def spawnSpaceParticle(w: Float, h: Float): Unit = {
-    // Slow-drifting dust motes
-    val px = rng.nextFloat() * w
-    val py = rng.nextFloat() * h
-    weatherParticles.emit(
-      px, py,
-      rng.nextFloat() * 4f - 2f, rng.nextFloat() * 2f - 1f,
-      plife = 5f + rng.nextFloat() * 4f,
-      pr = 0.6f, pg = 0.5f, pb = 0.8f, palpha = 0.06f + rng.nextFloat() * 0.06f,
-      psize = 1f + rng.nextFloat() * 1.5f,
-      additive = true, soft = true, pkind = ParticleSystem.KIND_SPARK
-    )
-  }
-
-  private def spawnDesertParticle(w: Float, h: Float): Unit = {
-    // Wind-blown sand
-    val px = -10f
-    val py = h * 0.3f + rng.nextFloat() * h * 0.6f
-    weatherParticles.emit(
-      px, py,
-      30f + rng.nextFloat() * 20f, rng.nextFloat() * 8f - 4f,
-      plife = 2.5f + rng.nextFloat() * 2f,
-      pr = 0.9f, pg = 0.8f, pb = 0.5f, palpha = 0.08f + rng.nextFloat() * 0.06f,
-      psize = 1f + rng.nextFloat() * 1.5f,
-      soft = true, pkind = ParticleSystem.KIND_STREAK
-    )
-  }
-
-  private def spawnCityParticle(w: Float, h: Float): Unit = {
-    // Floating dust/ash
-    val px = rng.nextFloat() * w
-    weatherParticles.emit(
-      px, h + 5f,
-      rng.nextFloat() * 6f - 3f, -(5f + rng.nextFloat() * 4f),
-      plife = 4f + rng.nextFloat() * 3f,
-      pr = 0.5f, pg = 0.45f, pb = 0.55f, palpha = 0.07f + rng.nextFloat() * 0.06f,
-      psize = 1.2f + rng.nextFloat() * 1.2f,
-      shrink = false, soft = true, pkind = ParticleSystem.KIND_SMOKE
-    )
+    val x = rng.nextFloat() * (w + 2f * wt.padX) - wt.padX
+    val y = h * wt.yFrom + rng.nextFloat() * h * wt.ySpan + wt.yOff
+    val vx = wt.vxFrom + rng.nextFloat() * wt.vxSpan
+    val vy = wt.vy + near * wt.vyNear
+    val life = wt.lifeFrom + rng.nextFloat() * wt.lifeSpan
+    val g = if (wt.gSpan != 0f) wt.g + rng.nextFloat() * wt.gSpan else wt.g
+    weatherParticles.emit(x, y, vx, vy,
+      plife = life, pr = wt.r, pg = g, pb = wt.b, palpha = wt.alpha + near * wt.alphaNear,
+      psize = wt.size + near * wt.sizeNear,
+      additive = wt.additive, shrink = wt.shrink, soft = wt.soft)
   }
 
   private var ambientSpawnAccum: Float = 0f

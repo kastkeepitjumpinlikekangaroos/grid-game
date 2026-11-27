@@ -45,13 +45,23 @@ class TerrainTablesTest {
           assertEquals(s"level $level all round ($x,$y)", all, (t.whole(i) & (1 << (level - 1))) != 0)
         }
         val under = if ((t.levels(i) & Cliffs.Edge) != 0) Cliffs.groundUnder(world, x, y) else null
-        assertEquals(s"the ground under ($x,$y)", if (under == null) 0 else under.id + 1, t.grounds(i).toInt)
+        assertEquals(s"the ground under ($x,$y)", if (under == null) -1 else under.id, TerrainTables.tileIdIn(t.grounds(i)))
         val crown = if ((t.whole(i) & (1 << (top - 1))) != 0) Cliffs.crown(world.tiles(y)(x), top, x, y) else null
-        assertEquals(s"what stands on ($x,$y)", if (crown == null) 0 else crown.id + 1, t.crowns(i).toInt)
+        assertEquals(s"what stands on ($x,$y)", if (crown == null) -1 else crown.id, TerrainTables.tileIdIn(t.crowns(i)))
       }
     }
     assertTrue("the pond has a shore, the road a verge", t.edged.count(identity) > 20)
     assertTrue("ground shows under the rock's rounded corners", t.grounds.exists(_ != 0))
+  }
+
+  @Test def everyTileATableCanKeepIsReadBackAsItself(): Unit = {
+    // What stands on a rock's top and the ground under its corner are kept as a tile's id and one more
+    // in a byte: ids from 127 on are negative bytes, and were read back as no tile at all (no tile of
+    // the nine zones' is past 105; the new zones' start at 106 and pass 127 in the second of them)
+    assertEquals("none", -1, TerrainTables.tileIdIn(0.toByte))
+    for (id <- 0 to 254) assertEquals(s"tile $id", id, TerrainTables.tileIdIn(TerrainTables.keep(id)))
+    for (t <- Tile.all) assertEquals(t.name, t.id, TerrainTables.tileIdIn(TerrainTables.keep(t.id)))
+    assertTrue("every tile there is fits", Tile.all.map(_.id).max <= 254)
   }
 
   @Test def aMapsAreWorkedOutOnce(): Unit = {

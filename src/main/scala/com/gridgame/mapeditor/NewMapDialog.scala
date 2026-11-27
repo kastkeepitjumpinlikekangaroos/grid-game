@@ -1,6 +1,6 @@
 package com.gridgame.mapeditor
 
-import com.gridgame.common.model.Tile
+import com.gridgame.common.model.{Background, Tile}
 import javafx.geometry.{Insets, Pos}
 import javafx.scene.control._
 import javafx.scene.layout.{GridPane, HBox}
@@ -37,8 +37,8 @@ object NewMapDialog {
     heightField.setEditable(true)
     heightField.setStyle("-fx-font-size: 13;")
 
-    // The backgrounds GLGameRenderer draws; any other name is drawn as "sky"
-    val bgChoices = Seq("sky", "sea", "snow", "space", "desert", "volcano", "night", "cityscape", "ocean")
+    // The backgrounds the game draws (common/model Background.Names; any other name is drawn as "sky")
+    val bgChoices = Background.Names
     val bgCombo = new ComboBox[String]()
     bgChoices.foreach(bgCombo.getItems.add)
     bgCombo.setValue("sky")

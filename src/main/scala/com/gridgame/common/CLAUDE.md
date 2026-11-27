@@ -24,9 +24,14 @@ core (Constants, WorldRegistry, BuildInfo, GameClock)  <-  model  <-  protocol  
   a runtime dependency of the binaries, so a new commit recompiles nothing.
 - `Constants.scala` holds the numbers everything agrees on: the tick rates, the packet sizes, the
   display sizes, the opening's length. `WorldRegistry` lists the maps a lobby can pick, and the MMO's
-  world and its nine zones (`MmoZones`, the hub's `MmoHubZone`, a zone's file and title: design/mmo.md),
-  and the insides of their towns' buildings, a zone each (`MmoBuildings`, `MmoInteriors`; `MmoAllZones`,
-  whose places are the numbers a CROSSING names a zone by, `mmoZoneIndex`, `mmoZoneAt`: *Buildings*).
+  world and its zones (`MmoZones`, the hub's `MmoHubZone`, a zone's file and title: design/mmo.md),
+  and the insides of their towns' buildings, a zone each (`MmoBuildings`, `MmoInteriors`), all read off
+  one list written out in the order each was added (`MmoAllZones`, whose places are the numbers a
+  CROSSING names a zone by, `mmoZoneIndex`, `mmoZoneAt`: *Buildings*; it only grows at its end, each zone
+  added followed by its three insides); and where each zone lies on the world's grid of blocks
+  (`mmoZoneCell`, its column and row, the hub's (1, 1)) and the zone past each side of it, or none
+  (`mmoNeighbour`: a cell of the grid may be empty, the sea), which the way home goes by and
+  `WorldMapsTest` holds the maps to (design/mmo.md, *The world*).
 - `GameClock` is the clock the game's rules are timed on: `GameClock.now()` (ms) and
   `GameClock.nanos()`, the system's clocks unless a test has put one of its own in
   (`GameClock.use(new GameClock.Manual)`, which stands still until the test moves it). Everything a

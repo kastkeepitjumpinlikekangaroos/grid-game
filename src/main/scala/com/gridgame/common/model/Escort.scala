@@ -93,33 +93,70 @@ object Escort {
     * a player their character (Player.setCharacterId), so a health bar is drawn against the right whole. */
   def healthOf(look: CharacterDef): Int = look.maxHealth * HealthTimes
 
+  // ── Who may have no traveller yet ──
+
+  /** The zones that wait in no traveller yet, nor take one in: the zones of a ring of travellers that
+    * isn't whole (design/mmo.md, *Escorts*: each zone's traveller is taken home a gate or two away, and
+    * a zone added before the zone its traveller is taken to has none until that zone is built, nor
+    * anyone coming home to it). Empty while every zone has its traveller, as the nine have. */
+  val ringless: Set[String] = Set.empty
+
   // ── The way home ──
 
-  // Where each of the nine zones lies on the world's three by three grid (WorldRegistry.MmoZones is in
-  // rows from the north-west), and a gate between every two side by side (design/mmo.md, *The world*)
-  private def place(zone: String): (Int, Int) = {
-    val i = WorldRegistry.MmoZones.indexOf(zone)
-    if (i < 0) null else (i % 3, i / 3)
+  /** The ways between every two zones of a world's grid, worked out once: how many gates the shortest
+    * way has, and the gate to leave each zone by on it. A step is a gate between two zones side by
+    * side (`neighbour`, a zone and a side: the zone past that side, or null for none), so a way goes
+    * round an empty cell of the grid and never into it. Where two ways are as short, the first gate
+    * on it is east or west before north or south (across the world, the way along a row first). */
+  private[model] final class Ways(zones: Seq[String], neighbour: (String, String) => String) {
+    private val Sides = Array("east", "west", "south", "north")
+    private val n = zones.size
+    private val index: Map[String, Int] = zones.zipWithIndex.toMap
+    // the zone past each side of each zone, by its place in `zones` (-1: none)
+    private val next: Array[Array[Int]] = Array.tabulate(n, Sides.length) { (i, s) =>
+      val there = neighbour(zones(i), Sides(s))
+      if (there == null) -1 else index.getOrElse(there, -1)
+    }
+    // gates(a)(b): the fewest gates from a to b, by a walk out from b a ring at a time (-1: no way)
+    private val gates: Array[Array[Int]] = Array.tabulate(n) { b =>
+      val d = Array.fill(n)(-1)
+      d(b) = 0
+      var ring = List(b)
+      while (ring.nonEmpty) {
+        ring = for (z <- ring; s <- Sides.indices.toList; o = next(z)(s) if o >= 0 && d(o) < 0) yield { d(o) = d(z) + 1; o }
+      }
+      d
+    }.transpose
+    // first(a)(b): the side of a to leave by, toward b
+    private val first: Array[Array[String]] = Array.tabulate(n, n) { (a, b) =>
+      if (a == b || gates(a)(b) < 0) null
+      else Sides.indices.find(s => next(a)(s) >= 0 && gates(next(a)(s))(b) == gates(a)(b) - 1).map(Sides(_)).orNull
+    }
+
+    def gatesBetween(from: String, to: String): Int = {
+      val a = index.getOrElse(from, -1)
+      val b = index.getOrElse(to, -1)
+      if (a < 0 || b < 0) -1 else gates(a)(b)
+    }
+
+    def nextGate(from: String, to: String): String = {
+      val a = index.getOrElse(from, -1)
+      val b = index.getOrElse(to, -1)
+      if (a < 0 || b < 0) null else first(a)(b)
+    }
   }
 
-  /** How many gates lie between the zones `from` and `to` by the shortest way: 0 for one zone, -1 if
-    * either is no zone of the nine. */
-  def gatesBetween(from: String, to: String): Int = {
-    val a = place(from)
-    val b = place(to)
-    if (a == null || b == null) -1 else Math.abs(a._1 - b._1) + Math.abs(a._2 - b._2)
-  }
+  // The world's, on its own grid (WorldRegistry.mmoZoneCell, mmoNeighbour: design/mmo.md, *The world*)
+  private lazy val world = new Ways(WorldRegistry.MmoZones, WorldRegistry.mmoNeighbour)
+
+  /** How many gates lie between the zones `from` and `to` by the shortest way through the world's
+    * gates: 0 for one zone, -1 if either is no zone of the world's grid (a building's inside, or none).
+    * Allocates nothing. */
+  def gatesBetween(from: String, to: String): Int = world.gatesBetween(from, to)
 
   /** The gate to leave the zone `from` by, on the shortest way to the zone `to` (the name of its side:
-    * "north", "east", "south", "west"; across the world east or west first), or null in `to` itself,
-    * or for a zone that is none of the nine (a building's inside: its way out is its door). */
-  def nextGate(from: String, to: String): String = {
-    val a = place(from)
-    val b = place(to)
-    if (a == null || b == null || a == b) null
-    else if (b._1 > a._1) "east"
-    else if (b._1 < a._1) "west"
-    else if (b._2 > a._2) "south"
-    else "north"
-  }
+    * "north", "east", "south", "west"; where two ways are as short, east or west first), or null in
+    * `to` itself, or for a zone that is none of the grid's (a building's inside: its way out is its
+    * door). Allocates nothing. */
+  def nextGate(from: String, to: String): String = world.nextGate(from, to)
 }

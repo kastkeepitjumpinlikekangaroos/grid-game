@@ -66,10 +66,11 @@ frame (see *Performance*).
 | `GLTileRenderer.scala` | Loads `sprites/tiles.png` as a GL texture, filtered and mipmapped, each cell in a slot with a gutter of its own border texels (*The terrain is filtered as the characters are*); returns full or transparent-margin-trimmed TextureRegion per tile ID + frame, and `drawDiamond` draws a flat tile as exactly its diamond |
 | `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas, each read and decoded on a thread of its own in a match and uploaded at the top of a frame (*A character's sheet costs a frame an upload*) |
 | `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
-| `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). `TerrainTablesTest` |
+| `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
 | `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
+| `Backgrounds.scala` | every background a map may be drawn under, a row each (*Grading*, *A background is a row*): its name and id, its grade, its ambient light, the HUD's face for a region of it, its weather as numbers; `BackgroundsTest` |
 
 ## Rendering Pipeline
 ```
@@ -1145,7 +1146,7 @@ walls and nothing past them, so what shows past the walls is a warm dark, deepen
 the screen, with the room's own warmth faint on it (`BackgroundPainter.drawIndoorsBg`): drawn under
 the sky, the room floated in the sky's clouds, and nothing past its walls may look like somewhere to
 go. It is graded as the dark maps are (the art's own colours, no tone map, bloom above 0.9), with an
-ambient of 0.58 (`LightSystem.ambientFor`) that the hearth's fire, the doorway's glow, shots and
+ambient of 0.58 (its row in `Backgrounds`) that the hearth's fire, the doorway's glow, shots and
 players light, and no weather.
 
 `space` is a station's deck floating in the dark, and is graded nearly as the bright maps are:
@@ -1166,6 +1167,24 @@ and at these ambients the scorched rock is 33.9 (27.9, 24.5: the Monk, brown on 
 company, and no lighter than they need be. The desert's grounds measure as the bright maps' do (deep
 sand 64.9, 55.9, 43.0). The other dark backgrounds
 (`cityscape`, `ocean`) keep the old settings; no map uses them.
+
+**A background is a row** (`Backgrounds`, in core, since 2026-11-27: plans/mmo-zones-1-groundwork.md).
+Its name (one of common/model `Background.Names`, which the map editor offers), its id (what the frame
+keeps, `bgType`, and `world/BackgroundPainter` draws its sky by), its grade (`Bright`, the daylight
+settings above; `Lit`, the dark scenes their own lights light; `Toned`, the old ACES grade, which no
+map uses and no sky of the MMO's world may be, since its light is mixed with the next zone's toward a
+gate), its ambient light, the colours `hud/RegionPainter` letters a region of it in, and its weather,
+as numbers (`Backgrounds.Weather`: how many a second, where each is placed, how it moves and lives, its
+colour, how much nearer ones are bigger and brighter; snow and embers are its two rows, drawn by
+`world/ParticleSpawner.spawnWeather`, and the frame lets one fall wherever the background has one). A
+background's name used to be known in six places that had to agree (`setGrade`'s ids and its two lists,
+`gradeOf`'s, `LightSystem.ambientFor`, the painter, the HUD's face, the map editor's list), and a name in
+only some of them was drawn as the sky with a dark ambient; a name no row has is now the sky's
+throughout. A new background is a row, its name in `Background.Names`, and its painter (a method of
+`BackgroundPainter` and a case for its id in `renderBackground`). Moved onto it with every golden frame
+byte for byte and the render thread allocating what it did (the old classes put first on the render
+bench's classpath by turns: 3.5-3.7 KB a frame against 3.6 on a zone of the MMO's world, 3.5-3.6
+against 3.6 on the Snowglobe, its weather falling).
 
 **The terrain's own light** (`TerrainPainter.drawGround`, as it lays each cell). Lava lights the
 ground beside it: one light to every four cells each way, 120 units wide, so a lake's run together.

@@ -49,10 +49,47 @@ class WorldRegistryTest {
     assertEquals("nowhere", WorldRegistry.mmoZoneTitle("nowhere"))
   }
 
+  @Test def everyZoneHasACellOfTheGridAndItsNeighboursAreTheZonesBesideIt(): Unit = {
+    val Facing = Map("north" -> "south", "east" -> "west", "south" -> "north", "west" -> "east")
+    val cells = WorldRegistry.MmoZones.map(z => z -> WorldRegistry.mmoZoneCell(z))
+    assertTrue("a cell each", cells.forall(_._2 != null))
+    assertEquals("no two in one", cells.size, cells.map(_._2).distinct.size)
+    // The hub where it always was, and the nine on the three by three they always were
+    assertEquals((1, 1), WorldRegistry.mmoZoneCell(WorldRegistry.MmoHubZone))
+    assertEquals((0 to 2).flatMap(r => (0 to 2).map(c => (c, r))),
+      WorldRegistry.MmoZones.take(9).map(WorldRegistry.mmoZoneCell))
+    for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
+      val there = WorldRegistry.mmoNeighbour(zone, side)
+      assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
+      if (there != null) assertEquals(s"$zone's $side and back", zone, WorldRegistry.mmoNeighbour(there, Facing(side)))
+    }
+    // An inside, no zone, or no side: none
+    assertNull(WorldRegistry.mmoZoneCell("citadel_tavern"))
+    assertNull(WorldRegistry.mmoNeighbour("citadel_tavern", "north"))
+    assertNull(WorldRegistry.mmoNeighbour("citadel", "up"))
+    assertNull(WorldRegistry.mmoNeighbour(null, "north"))
+  }
+
   @Test def aCrossingNamesEveryZoneByANumberThatFitsItsByte(): Unit = {
-    // The nine keep the numbers they had before there were buildings
-    assertEquals(WorldRegistry.MmoZones, WorldRegistry.MmoAllZones.take(WorldRegistry.MmoZones.size))
+    // Nothing moves as the world grows: the nine keep the numbers they had before there were
+    // buildings, their insides the numbers they had then, and whatever is added comes after them
+    val nine = Seq("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis")
+    for ((zone, i) <- nine.zipWithIndex) assertEquals(zone, i, WorldRegistry.mmoZoneIndex(zone))
+    for ((town, t) <- nine.zipWithIndex; (b, k) <- WorldRegistry.MmoBuildings.zipWithIndex)
+      assertEquals(s"${town}_$b", 9 + 3 * t + k, WorldRegistry.mmoZoneIndex(s"${town}_$b"))
     assertEquals(4, WorldRegistry.mmoZoneIndex("citadel"))
+    assertEquals("the Citadel's tavern", 22, WorldRegistry.mmoZoneIndex("citadel_tavern"))
+    // ...each zone added since right before its town's three insides
+    for (zone <- WorldRegistry.MmoZones.drop(nine.size)) {
+      val i = WorldRegistry.mmoZoneIndex(zone)
+      assertTrue(s"$zone after the nine's insides", i >= 36)
+      assertEquals(s"$zone, then its insides", WorldRegistry.MmoBuildings.map(b => s"${zone}_$b"), WorldRegistry.MmoAllZones.slice(i + 1, i + 4))
+    }
+    // The zones and the insides are read off the one list, in its order
+    assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoZones.contains), WorldRegistry.MmoZones)
+    assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoInteriors.contains), WorldRegistry.MmoInteriors)
+    assertEquals(WorldRegistry.MmoAllZones.toSet, (WorldRegistry.MmoZones ++ WorldRegistry.MmoInteriors).toSet)
+    assertEquals("no zone twice", WorldRegistry.MmoAllZones.size, WorldRegistry.MmoAllZones.distinct.size)
     for ((zone, i) <- WorldRegistry.MmoAllZones.zipWithIndex) {
       assertEquals(zone, i, WorldRegistry.mmoZoneIndex(zone))
       assertEquals(zone, WorldRegistry.mmoZoneAt(i))

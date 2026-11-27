@@ -157,6 +157,36 @@ def load(path):
     return rows, spawns
 
 
+_world_regions = {}
+
+
+def world_origin(path):
+    """Where a zone's own ground (`playable`, its block) begins in the cells of the world it is cut
+    from (the MMO's world drawn whole, `the_realm.json` beside its folder), found by its region, which
+    the two name alike: what lines up two zones' gates across the line between them
+    (`pair_problems`). None if there is no such world, or its region isn't in it."""
+    world = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "the_realm.json")
+    if world not in _world_regions:
+        regions = None
+        if os.path.exists(world):
+            with open(world) as f:
+                named = [(r["name"], (r["x"], r["y"])) for r in json.load(f).get("regions", [])]
+            # (a name two regions have says nothing of where either is)
+            regions = {n: at for (n, at) in named if sum(1 for (m, _) in named if m == n) == 1}
+        _world_regions[world] = regions
+    regions = _world_regions[world]
+    if not regions:
+        return None
+    with open(path) as f:
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    mine = w.get("regions") or []
+    if len(mine) != 1 or mine[0]["name"] not in regions:
+        return None
+    wx, wy = regions[mine[0]["name"]]
+    return wx - (mine[0]["x"] - x0), wy - (mine[0]["y"] - y0)
+
+
 def load_gates(path):
     """A map's gates (a zone of the MMO's world has them; any other map none), in the coordinates
     of the part of it the game is played on, as `load` gives its cells."""
@@ -525,10 +555,13 @@ def gate_problems(rows, spawns, gates, roomy=None):
     return out
 
 
-def pair_problems(zone, gates, size, others):
+def pair_problems(zone, gates, size, others, origin=(0, 0)):
     """`zone`'s gates against the zones they lead to (`others`: a zone's name -> (its gates, its
-    size)): each leads to a gate there that leads back, its pad across the line from this one's
-    (the same rows, or columns, and the other side)."""
+    size), or (its gates, its size, where its coordinates begin in the world's)): each leads to a gate
+    there that leads back, its pad across the line from this one's (the same rows, or columns, of the
+    world, and the other side). `origin` is where `zone`'s coordinates begin in the world's: two zones
+    side by side begin together along their line unless one of them has the sea's margin at an end of
+    it and the other a border (a zone's west empty, the one below it with a neighbour there)."""
     out = []
     w, h = size
     facing = {"east": "west", "west": "east", "north": "south", "south": "north"}
@@ -539,7 +572,9 @@ def pair_problems(zone, gates, size, others):
         if there is None:
             out.append(f"gate {gate['name']}: it leads to {gate['to']}, which isn't a zone")
             continue
-        theirs, (tw, th) = there
+        theirs, (tw, th) = there[0], there[1]
+        # (lined up in the world's cells when both are known, else in their own, as zones always began)
+        (ox, oy), (tx, ty) = (origin, there[2]) if len(there) > 2 else ((0, 0), (0, 0))
         pair = next((g for g in theirs if g["name"] == gate["toGate"]), None)
         if pair is None:
             out.append(f"gate {gate['name']}: {gate['to']} has no gate {gate['toGate']}")
@@ -549,7 +584,8 @@ def pair_problems(zone, gates, size, others):
             continue
         mine, its = side_of(gate, w, h), side_of(pair, tw, th)
         p, q = gate["pad"], pair["pad"]
-        across = (p["y"], p["height"]) == (q["y"], q["height"]) if mine in ("east", "west") else (p["x"], p["width"]) == (q["x"], q["width"])
+        across = (p["y"] + oy, p["height"]) == (q["y"] + ty, q["height"]) if mine in ("east", "west") else \
+            (p["x"] + ox, p["width"]) == (q["x"] + tx, q["width"])
         if mine is None or its != facing[mine] or not across:
             out.append(f"gate {gate['name']}: its pad isn't across the line from {gate['to']}'s gate {gate['toGate']}")
     return out
@@ -1122,12 +1158,15 @@ def main():
             if inside_of(zone) is None:
                 problems += gate_problems(rows, spawns, gates, a.roomy)
             others = {}
+            mine = world_origin(path)
             for gate in gates:
                 there = os.path.join(os.path.dirname(path), gate["to"] + ".json")
                 if os.path.exists(there):
                     their_rows, _ = load(there)
-                    others[gate["to"]] = (load_gates(there), (len(their_rows[0]), len(their_rows)))
-            problems += pair_problems(zone, gates, (len(rows[0]), len(rows)), others)
+                    theirs = world_origin(there)
+                    others[gate["to"]] = (load_gates(there), (len(their_rows[0]), len(their_rows))) + \
+                        ((theirs,) if mine and theirs else ())
+            problems += pair_problems(zone, gates, (len(rows[0]), len(rows)), others, mine or (0, 0))
             problems += door_problems(zone, rows, spawns, gates, regions, a.roomy, others)
         for p in problems:
             print(f"  PROBLEM: {p}")

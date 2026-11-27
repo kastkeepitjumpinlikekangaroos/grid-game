@@ -7,7 +7,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its nine zones, `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its nine zones, `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (27, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's forty-five mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
@@ -442,7 +442,8 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 ## The MMO's world
 
 `scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the MMO's world drawn whole
-(design/mmo.md): 2,220 cells square, nine zones on a three by three grid of blocks 720 cells across,
+(design/mmo.md): 2,220 cells square, nine zones on a three by three grid of blocks 720 cells across
+(a grid that grows as zones are added, cells of it left empty: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. And it
 writes the world's nine zones, a map each (`worlds/realm/<zone>.json`, below), which are what is
@@ -452,6 +453,72 @@ drawn from it. None of it is a lobby's map (not in `WorldRegistry`'s list) or sy
 is held to the same rules as every map (`WorldMapsTest`). `--preview` and `--plan` take Homebrew's
 python3 (Pillow); `--out <dir>` writes the world and its zones there instead of `worlds/`.
 
+- **The grid** (2026-11-27, plans/mmo-zones-1-groundwork.md): it is what `REGIONS` says it is, from
+  the least `col` among its zones to the most and the same of `row` (`regrid`: `COLS`, `ROWS`, and the
+  world's box, `X0` to `X1` and `Y0` to `Y1`, the blocks and the sea's margin round them), and a cell no
+  zone has is empty: the sea. **The generator's own coordinates never move**: the Tundra's block begins at
+  `MARGIN` whatever is added, and a block of column -1 at `MARGIN - BLOCK`, below nought, so every noise
+  and hash the nine read is the one they always read (`Noise.at` floors, which is what `int()` was for
+  every cell of theirs; every clamp and box is the world's, not nought to a size). A line between two
+  columns or rows is at `line_after(i)`, and its border's noise is seeded by its number in `LINE_K` (the
+  nine's four keep 0 and 1 each way; the line west of the Tundra's column is 2 and east of the
+  Archipelago's 3; a fourth row's would need its own, written down before using it). A zone's cell seeds
+  what is hashed by zone (`cell_seed`: `col * 3 + row`, the nine's 0 to 8, -3 to -1 in column -1 and 9 to
+  11 in column 3; a fourth row would meet the next column's). **Each side of a block is a border or the
+  world's edge** (`zone_beyond`, `span_of`): a border where a zone is past it (and an apron in the zone's
+  map), and where none is, whether the grid ends there or the cell is empty, the sea's margin (`MARGIN`
+  more cells), no border and no apron, and the sea round the world measured to that side (`lay_shape`).
+  A border's half runs the length of its block's side, into its margins of sea. Where two zones' margins
+  meet at an empty cell's corner, each zone's map has its own and the world's file the first zone's in
+  `REGIONS` (`the_world`, `zone_json`); `WorldMapsTest` holds a zone's own ground to the world everywhere
+  else. Two zones side by side may begin at different places along their line (one with a margin at an
+  end of it, the other a border), so their gates are lined up in the world's cells
+  (`map_audit.pair_problems`, given each zone's origin; `map_audit.py` finds it from `the_realm.json`
+  beside the zones' folder, by their regions' names). **A way to a gate `GATES` hasn't got is left out**
+  (`Plan.left_out`, and a note in the zone's line): a zone's layout names every gate it will have, and
+  `GATES` has a row once both its zones are in `REGIONS`; the zone's other ways keep their sway (their
+  place in the layout's list seeds it). The world's file is written with its least cell at nought.
+- **Adding a zone changes more than it**: the old neighbour it is beside changes throughout (its block
+  begins somewhere else once its margin there is a border, and its places, camps, chest's spots and wild
+  givers are hashed on its own coordinates), and every zone whose apron shows that neighbour changes in
+  its apron, while its own ground stays as it was. **Compare two runs with `realm_compare.py`**, which
+  says of each zone whether it is the same byte for byte, else what of its own ground and its lists
+  changed and how many cells of its apron, and lines the two worlds up on a region they share:
+  ```bash
+  python3 scripts/generate_realm.py --out /tmp/before && python3 scripts/generate_interiors.py --out /tmp/before
+  # ...the change, then the same into /tmp/after
+  python3 scripts/realm_compare.py /tmp/before /tmp/after
+  ```
+- **Trying a zone out before it is one** (a scratch zone: how the grid's rules were proved, 2026-11-27).
+  A script in a scratch folder adds the rows to the module before it plans anything, and forks the
+  blocks' processes from itself, so nothing in the repo is touched; then `--plan`, a full run into a
+  scratch folder with `--preview`, `realm_compare.py` against a run of the tree, and the script deleted:
+  ```python
+  import multiprocessing, sys
+  sys.path.insert(0, "<repo>/scripts")
+  import generate_realm as gr, realm_places as places
+  gr.REGIONS.append(dict(key="westmark", make=places.acropolis, col=-1, row=1, R=places.ACROPOLIS_R, rim=8,
+                         sky="sky", gate=gr.STONE, half=4, biome="olive", mob=("MarbleColossus", 2)))
+  gr.ZONES["westmark"] = dict(city=(420, 360), ways=("north", "east", "south", "west"), barrier="range",
+      lobes=(("meadows", 420, 360, 205), ("groves", 160, 180, 120), ("hills", 180, 560, 120)),
+      seas=((0, 0, 0, 720, 50),), rivers=(),
+      roads=((("city", "east"), ("gate", "east")), (("city", "north"), ("gate", "north"))),   # north: left out
+      trails=((("city", "west"), (250, 330), (160, 180)), ((250, 400), (180, 560))))
+  gr.GATES += (("westmark", "necropolis", 440),)
+  gr.GIVERS["westmark"] = (("thalia", "town"), ("melissa", "town"), ("unitseven", "town"), ("theron", "hills"))
+  gr.CAMPS_PER_10K["westmark"] = 1.6
+  gr.regrid()                                    # what follows from REGIONS: by key, by cell, the grid
+  if __name__ == "__main__":
+      multiprocessing.set_start_method("fork")   # the blocks' processes see the rows added
+      gr.main()                                  # python3 that.py --plan <dir>, or --out <dir> --preview <dir>
+  ```
+  Borrowing a town that has its doors (the Acropolis's, the Citadel's) keeps the town's checks happy:
+  its doors lead to insides nobody made, which the check passes over. Two scratch zones (that one, and
+  one at column 3, row 0 east of the Archipelago, with a road through its coves to the gate) were made,
+  looked at and taken out again: each with its pass, gatehouse and blend toward its neighbour, the
+  Necropolis and the Archipelago with a border, a pass and a gatehouse where their margin of sea was, the
+  Tundra, the Cinderlands, the Wildwood and the Colony the same on their own ground and changed only in
+  their aprons, the Citadel, the Dunes and the Acropolis byte for byte.
 - **A zone is laid out by hand** (`ZONES`, a table a zone, in the cells of its block from the block's
   corner; design/mmo.md, *The world*, says what each is): where its region stands (`city`) and which
   sides of it have a way in (`ways`); **its lobes**, rounds `(land, x, y, r)` and lengths
@@ -463,7 +530,8 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   each of the twelve roads crosses. **`--plan <dir>` draws a layout in seconds** (`plan_block`: each
   land a colour, the range dark, water blue, the ways, the passes, and what each land comes to in
   cells; `world_plan.png`, the nine side by side), which is what a layout is worked on by; then
-  `--only <zone> --preview`, a quarter of a minute, for what the block makes of it. What drawing
+  `--only <zone> --preview`, a quarter of a minute, for what the block makes of it (`--only` makes a zone
+  with the sea for an apron wherever the zone beside it wasn't made: compare full runs). What drawing
   the nine taught:
   - **A zone reads as a shape by its water and by what is missing**: a bay, a lake in the middle, a
     caldera, straits, a range between two arms. Lobes that only overlap into one blob are the old box

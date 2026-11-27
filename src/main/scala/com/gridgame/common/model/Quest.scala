@@ -404,6 +404,9 @@ object QuestDef {
   /** The quest with this id, or null. */
   def get(id: Int): QuestDef = if (id >= 0 && id < byId.length) byId(id) else null
 
+  /** The escorts, in id order: every quest with a zone to take its giver home to (design/mmo.md, *Escorts*). */
+  val escorts: Seq[QuestDef] = all.filter(_.isEscort)
+
   // Each giver's quests, by the giver's id: the renderer asks every frame which mark hangs over them
   private val byGiver: Array[IndexedSeq[QuestDef]] = NpcDef.all.map(n => all.filter(_.giver eq n).toIndexedSeq).toArray
 

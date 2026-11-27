@@ -28,31 +28,78 @@ object WorldRegistry {
     * scripts/generate_realm.py. Not a map a lobby can pick, so not in the list above. */
   val MmoWorld: String = "the_realm.json"
 
-  /** The MMO's world cut into zones, a map each (`mmoZoneFile`), each the block of its grid a region
-    * stands in, by the name its gates and the zones' director call it: north-west first, by rows
-    * (design/mmo.md, *The world*). Made with the world by scripts/generate_realm.py; the world is
-    * played as these, joined by their gates (*Crossing*), [[MmoWorld]] only cut into them. A zone's
-    * place in this list is what a CROSSING names it by, so the list only ever grows at its end. */
-  val MmoZones: Seq[String] =
-    Seq("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis")
-
-  /** The zone everyone arriving in the world comes into: the Citadel's. */
-  val MmoHubZone: String = "citadel"
-
   /** The buildings every zone's town has a door into, each the inside of it a zone of its own
     * (design/mmo.md, *Buildings*): a shop, a tavern and a bank, by the names their doors are called. */
   val MmoBuildings: Seq[String] = Seq("shop", "tavern", "bank")
 
+  /** Every zone of the world, in the order each was added: the nine cut from it (north-west first, by
+    * rows, as they were made), then the insides of their towns' buildings, then each zone added since,
+    * followed by its town's three insides. A zone's place in this list is what a CROSSING names it by
+    * (`mmoZoneIndex`), so it only ever grows at its end and nothing in it moves (WorldRegistryTest has
+    * every place there is as a number). Where a zone lies in the world is [[mmoZoneCell]]'s to say, not
+    * its place here. */
+  val MmoAllZones: Seq[String] = Seq(
+    "tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
+    "tundra_shop", "tundra_tavern", "tundra_bank", "wildwood_shop", "wildwood_tavern", "wildwood_bank",
+    "archipelago_shop", "archipelago_tavern", "archipelago_bank", "necropolis_shop", "necropolis_tavern", "necropolis_bank",
+    "citadel_shop", "citadel_tavern", "citadel_bank", "colony_shop", "colony_tavern", "colony_bank",
+    "cinderlands_shop", "cinderlands_tavern", "cinderlands_bank", "dunes_shop", "dunes_tavern", "dunes_bank",
+    "acropolis_shop", "acropolis_tavern", "acropolis_bank"
+    // each zone added since: the zone, then its town's shop, tavern and bank
+  )
+
+  /** Is `zone` the name of a building's inside, `<town>_<building>`? */
+  private def namesAnInside(zone: String): Boolean = {
+    val i = zone.lastIndexOf('_')
+    i > 0 && MmoBuildings.contains(zone.substring(i + 1))
+  }
+
+  /** The MMO's world cut into zones, a map each (`mmoZoneFile`), each the block of its grid a region
+    * stands in, by the name its gates and the zones' director call it, in the order they were added
+    * ([[MmoAllZones]]' less the insides). Made with the world by scripts/generate_realm.py; the world is
+    * played as these, joined by their gates (*Crossing*), [[MmoWorld]] only cut into them. */
+  val MmoZones: Seq[String] = MmoAllZones.filterNot(namesAnInside)
+
+  /** The zone everyone arriving in the world comes into: the Citadel's. */
+  val MmoHubZone: String = "citadel"
+
   /** The insides of the towns' buildings, a zone each (`<town>_<building>`: "citadel_tavern"), gone into
     * by a door in the town and left by the door back out: a map of its own each, played as any zone is,
     * on a zone server, with copies when full (design/mmo.md, *Buildings*). Made by
-    * scripts/generate_interiors.py, not cut from the world. */
-  val MmoInteriors: Seq[String] = for (town <- MmoZones; b <- MmoBuildings) yield s"${town}_$b"
+    * scripts/generate_interiors.py, not cut from the world. In [[MmoAllZones]]' order: town by town. */
+  val MmoInteriors: Seq[String] = MmoAllZones.filter(namesAnInside)
 
-  /** Every zone of the world, the nine cut from it and then the insides of their buildings: a zone's
-    * place in this list is what a CROSSING names it by (`mmoZoneIndex`), so it only ever grows at its
-    * end, as [[MmoZones]] does (the buildings after them, so the nine keep their places). */
-  val MmoAllZones: Seq[String] = MmoZones ++ MmoInteriors
+  /** Where each zone lies on the world's grid of blocks (design/mmo.md, *The world*): its column and
+    * row, x east and y south, the Tundra's (0, 0) and the hub's (1, 1). The grid is any rectangle of
+    * them, from the least column a zone has to the most and the same of rows: a zone added west of the
+    * nine is in column -1, one east of them in column 3. A cell no zone has is empty (the sea). As
+    * scripts/generate_realm.py's REGIONS places them: WorldMapsTest holds the two together (two zones
+    * side by side here have a gate each to the other in their maps, and every gate leads to the zone
+    * beside it on its side). */
+  private val cells: Map[String, (Int, Int)] = Map(
+    "tundra" -> (0, 0), "wildwood" -> (1, 0), "archipelago" -> (2, 0),
+    "necropolis" -> (0, 1), "citadel" -> (1, 1), "colony" -> (2, 1),
+    "cinderlands" -> (0, 2), "dunes" -> (1, 2), "acropolis" -> (2, 2)
+    // each zone added since: its cell
+  )
+
+  private val byCell: Map[(Int, Int), String] = cells.map(_.swap)
+
+  /** Which way each side of a zone's block is on the grid. */
+  private val steps: Map[String, (Int, Int)] = Map("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))
+
+  /** A zone's cell on the world's grid of blocks, (column, row); null for no zone of the world (a
+    * building's inside is in its town, whose cell this isn't asked of). */
+  def mmoZoneCell(zone: String): (Int, Int) = cells.getOrElse(zone, null)
+
+  /** The zone past that side ("north", "east", "south", "west") of a zone's block: null where the cell
+    * there is empty or past the grid's end (the sea, the world's edge on that side), and for a side or a
+    * zone of none. Two zones side by side are joined by a gate (design/mmo.md, *Crossing*). */
+  def mmoNeighbour(zone: String, side: String): String = {
+    val at = cells.getOrElse(zone, null)
+    val step = steps.getOrElse(side, null)
+    if (at == null || step == null) null else byCell.getOrElse((at._1 + step._1, at._2 + step._2), null)
+  }
 
   /** Is `zone` the inside of one of the towns' buildings? */
   def isMmoInterior(zone: String): Boolean = zone != null && MmoInteriors.contains(zone)

@@ -1,0 +1,98 @@
+package com.gridgame.client.render
+
+import com.gridgame.client.gl.DisplayFont.Face
+
+/**
+ * Every background a map, a region of one or the zone across a gate is drawn and graded under
+ * (common/model `Background.Names`), a row each: everything the renderer knows of one by its name
+ * (client/render/CLAUDE.md, *Grading*). `GLGameRenderer.setGrade` and `gradeOf` read its grade and its
+ * ambient light, `world/BackgroundPainter` draws its sky by its id, `world/ParticleSpawner` lets its
+ * weather fall, and `hud/RegionPainter` letters a region of it in its face. A name no row has is drawn
+ * as the sky's. A new background is a row here, its name in `Background.Names`, and its painter in
+ * `BackgroundPainter` (a method, and a case for its id in `renderBackground`).
+ */
+object Backgrounds {
+  /** How a background is graded (*Grading*). */
+  sealed abstract class Grade
+  /** Daylight: the art's own colours (no tone map, rolled off above 0.8), bloom only above 0.97 at
+    * 0.16, a light vignette, the lights' gain 0.35, and no light on a shot: in daylight a pool of light
+    * only washed sand and snow toward white. */
+  case object Bright extends Grade
+  /** A dark scene its own lights light: the art's own colours (no tone map), bloom above 0.9 at 0.2,
+    * vignette 0.16, the lights' gain 0.6, shots lit. Space, the volcano, the night and a building's
+    * inside. */
+  case object Lit extends Grade
+  /** The old dark grade, ACES over the art: no map uses one. A sky of the MMO's world is never one,
+    * since a zone's light is mixed with the next zone's toward a gate and the tone map can't be. */
+  case object Toned extends Grade
+
+  /**
+   * What falls, rises or drifts in front of the world under a background, as numbers. So many a
+   * second (by the quality's particle scale); each placed anywhere across the screen and `padX` past
+   * either side (a draw), and down it from `yFrom` of the screen over `ySpan` of it (a draw) and
+   * `yOff` units; moving across at `vxFrom` and up to `vxSpan` more (a draw), and down at `vy` (up if
+   * it is less than nothing) and `vyNear` more the nearer it is; living `lifeFrom` seconds and up to
+   * `lifeSpan` more (a draw); its colour (its green up to `gSpan` more, a draw of its own when that
+   * isn't nought); `alpha` and `size` and `alphaNear`, `sizeNear` more the nearer it is (how near is
+   * the first draw: the near ones bigger, quicker and brighter). The draws are taken in that order.
+   */
+  final case class Weather(perSecond: Float, padX: Float, yFrom: Float, ySpan: Float, yOff: Float,
+                           vxFrom: Float, vxSpan: Float, vy: Float, vyNear: Float, lifeFrom: Float, lifeSpan: Float,
+                           r: Float, g: Float, gSpan: Float, b: Float, alpha: Float, alphaNear: Float,
+                           size: Float, sizeNear: Float, additive: Boolean, shrink: Boolean, soft: Boolean)
+
+  /** Snow: flakes anywhere on the screen, so a snowfall is already falling when the match starts,
+    * drifting down and a little sideways, small ones the far ones, slower and fainter. */
+  val Snowfall: Weather = Weather(perSecond = 26f, padX = 30f, yFrom = 0f, ySpan = 0.9f, yOff = -10f,
+    vxFrom = -4f, vxSpan = 10f, vy = 9f, vyNear = 16f, lifeFrom = 3.5f, lifeSpan = 3f,
+    r = 0.94f, g = 0.97f, gSpan = 0f, b = 1f, alpha = 0.6f, alphaNear = 0.4f, size = 1f, sizeNear = 1.8f,
+    additive = false, shrink = false, soft = true)
+
+  /** Embers: rising and drifting, dying as they go, few and small, so none is taken for a shot. */
+  val Embers: Weather = Weather(perSecond = 9f, padX = 20f, yFrom = 0.15f, ySpan = 0.9f, yOff = 0f,
+    vxFrom = -5f, vxSpan = 10f, vy = -10f, vyNear = -14f, lifeFrom = 2.2f, lifeSpan = 2.2f,
+    r = 1f, g = 0.55f, gSpan = 0.25f, b = 0.18f, alpha = 0.35f, alphaNear = 0.35f, size = 0.8f, sizeNear = 1.1f,
+    additive = true, shrink = true, soft = true)
+
+  /**
+   * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
+   * `ambient` the light everything is lit by before any light of its own (the composite multiplies it by
+   * 1.6: 0.625 is the art's own brightness); `face` the colours a region of it is lettered in on the HUD
+   * (a hub's are gold whatever its background); `weather` null where nothing falls.
+   */
+  final class Background private[Backgrounds] (val name: String, val id: Byte, val grade: Grade, val ambient: Float,
+                                              val face: Face, val weather: Weather) {
+    override def toString: String = name
+  }
+
+  val Sky = new Background("sky", 0, Bright, 0.625f, Face.Leaf, null)
+  // a city by night: no map uses it
+  val Cityscape = new Background("cityscape", 1, Toned, 0.45f, Face.Leaf, null)
+  // the deck's own colours, a little dimmed
+  val Space = new Background("space", 2, Lit, 0.55f, Face.Sky, null)
+  // a bright map, as the sky's are
+  val Desert = new Background("desert", 3, Bright, 0.625f, Face.Gold, null)
+  // no map uses it
+  val Ocean = new Background("ocean", 4, Toned, 0.50f, Face.Leaf, null)
+  val Snow = new Background("snow", 5, Bright, 0.625f, Face.Dusk, Snowfall)
+  val Sea = new Background("sea", 6, Bright, 0.625f, Face.Sky, null)
+  // dimmed: the lava lights what is near it
+  val Volcano = new Background("volcano", 7, Lit, 0.54f, Face.Ember, Embers)
+  // moonlight: the lanterns, shots and players light the rest
+  val Night = new Background("night", 8, Lit, 0.52f, Face.Violet, null)
+  // a building's inside, lamplit: its hearth and its doorway light the rest (design/mmo.md, *Buildings*)
+  val Indoors = new Background("indoors", 9, Lit, 0.58f, Face.Gold, null)
+
+  /** Every background, by id: a row's id is its place here. */
+  val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors)
+
+  private val byName = new java.util.HashMap[String, Background]()
+  all.foreach(b => byName.put(b.name, b))
+
+  /** The background of that name; the sky's for a name no row has (or none). Allocates nothing: a zone
+    * with gates asks every frame (GLGameRenderer.gradeOf). */
+  def of(name: String): Background = {
+    val b = if (name == null) null else byName.get(name)
+    if (b == null) Sky else b
+  }
+}

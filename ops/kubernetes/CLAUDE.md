@@ -159,7 +159,8 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   takes the better part of a minute (an image pulled, the JVM, a TLS key, the first word with the central
   server), so the room is kept ready rather than made on demand. It costs ten pods' request whenever the
   world is up, empty or full; a lower `minCapacity` costs less, and makes the first walk into a closed zone
-  wait.
+  wait. **The floor is the world's zones and a spare** (`WorldRegistry.MmoZones`, its insides not counted):
+  a zone added to the world raises `minCapacity` by one, here and in the kind overlay (*The local cluster*).
 - **`maxCapacity` is what the world holds on Kubernetes**: twenty zones, the nine and eleven copies at
   most, 600 seats each (design/mmo.md, *How many it holds*, *The world with copies*). The hub refuses at
   the door only when every copy of it is full and the fleet has no room for another. To hold more, raise
@@ -581,7 +582,11 @@ loaded into the node (`kind load docker-image`), never pushed anywhere.
 pod), so the nine zones and a spare fit on two pods, and a walk through a gate crosses from one pod to
 the other (the director opens each zone on the one with the most room, so they alternate); a quarter of
 a core and 512Mi requested each, a laptop's share. The match servers keep the other eight ports (their
-autoscaler's most, 128 slots).
+autoscaler's most, 128 slots). **Past nine zones it needs more room** (the world's zones and a spare: ten
+is all two pods of five hold): a third zone server of five (the fleet's `replicas` 3, its autoscaler's
+`minCapacity` the zones and a spare and its `maxCapacity` 15, never a fourth pod), with the match servers'
+autoscaler held to seven pods (`maxCapacity` 112) so the ten ports still hold every GameServer; kind maps
+only the ports it was made with, so an eleventh would mean making the cluster again.
 
 Every client comes into kind through Docker's NAT, from one address, which the central server's
 limit of five connections a minute from an address would hold every player to together: the overlay

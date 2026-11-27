@@ -9,7 +9,8 @@ import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegi
 
 /**
  * The sky, sea, city, desert, space, snowfield, volcano, night or a building's dark behind the map,
- * by the world's `background`. It
+ * by the background the frame is under (its row of Backgrounds, by its id: a new background is a
+ * method here and its case in `renderBackground`). It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
  * few frames while it shows, and blitted behind the ground.
  */
@@ -40,7 +41,8 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     x - x.floor
   }
 
-  private def renderBackground(background: String): Unit = {
+  // Each background's painter, by its id (Backgrounds.all: its place there)
+  private def renderBackground(): Unit = {
     (bgType: @scala.annotation.switch) match {
       case 0 => drawSkyBg()
       case 1 => drawCityscapeBg()
@@ -666,9 +668,10 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     bgCacheValid = false
   }
 
-  /** Draw `background` (the world's, or the region's we stand in) into its cached target again if it
-    * shows and has gone stale: its animation moves on every few frames (RenderQuality.bgCacheInterval). */
-  def refresh(background: String, visible: Boolean): Unit = {
+  /** Draw the frame's background (the world's, or the region's we stand in: `background`) into its
+    * cached target again if it shows and has gone stale: its animation moves on every few frames
+    * (RenderQuality.bgCacheInterval). */
+  def refresh(visible: Boolean): Unit = {
     if (!visible) bgCacheValid = false // stale by the time it next shows
     // and drawn for another view (the window's size, or the camera's zoom, changed)
     if (canvasW != bgCacheCanvasW || canvasH != bgCacheCanvasH) bgCacheValid = false
@@ -679,7 +682,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       glClearColor(0f, 0f, 0f, 1f)
       glClear(GL_COLOR_BUFFER_BIT)
       shapeBatch.begin(projection)
-      renderBackground(background)
+      renderBackground()
       shapeBatch.end()
       bgCacheFBO.unbindTarget()
       bgCacheValid = true; bgCacheTick = animationTick; bgCacheType = bgType

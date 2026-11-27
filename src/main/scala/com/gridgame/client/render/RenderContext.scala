@@ -57,9 +57,12 @@ private[render] final class RenderContext(val client: GameClient, clock: FrameCl
   // over it (name plates, health bars, damage numbers) is drawn in the widest view's units, each at
   // where it is in the world times this, so it keeps its size on the screen as the world grows
   var overlayScale = 1.0
-  // Cached background type ID (avoids per-frame string matching in 3 places): the world's, or in a
-  // world made of regions (the MMO's) the region we stand in's
-  var bgType: Byte = 0 // 0=sky, 1=cityscape, 2=space, 3=desert, 4=ocean, 5=snow, 6=sea, 7=volcano, 8=night, 9=indoors
+  // The background the frame is drawn and graded under (Backgrounds: its row, set with the grade): the
+  // world's, or in a world made of regions (the MMO's) the region we stand in's; and its id, which the
+  // background's painter draws by (0 sky, 1 cityscape, 2 space, 3 desert, 4 ocean, 5 snow, 6 sea,
+  // 7 volcano, 8 night, 9 indoors)
+  var background: Backgrounds.Background = Backgrounds.Sky
+  var bgType: Byte = 0
   // The region of the world we stand in this frame (the MMO's: design/mmo.md), or null: the
   // wilderness between them, or any map a lobby plays
   var currentRegion: com.gridgame.common.model.Region = null

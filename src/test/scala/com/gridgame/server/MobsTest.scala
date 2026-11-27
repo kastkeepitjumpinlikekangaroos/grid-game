@@ -1,5 +1,6 @@
 package com.gridgame.server
 
+import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 import com.gridgame.server.game.MobState
@@ -184,11 +185,11 @@ class MobsTest {
   }
 
   // Every mob there is, one at a time at a camp of its own (design/mmo.md, *Mobs*: one for each land
-  // of each zone, 45 of them, most of which no other case here stands in front of): it sets upon
+  // of each zone, five a zone, most of which no other case here stands in front of): it sets upon
   // whoever comes within its reach, closes to where it strikes from, and lands its own blow again
   // and again, each for that blow's damage and no oftener than it may
   @Test def everyMobThereIsSetsUponWhoeverComesNearAndLandsItsOwnBlow(): Unit = Sim() { clock =>
-    assertEquals(45, CharacterDef.mobs.size)
+    assertEquals(5 * WorldRegistry.MmoZones.size, CharacterDef.mobs.size)
     for (kind <- CharacterDef.mobs) {
       val name = kind.displayName
       val m = zone(clock, kind.id.name)

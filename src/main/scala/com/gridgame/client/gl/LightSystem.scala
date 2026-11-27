@@ -89,8 +89,6 @@ class LightSystem(var width: Int, var height: Int) {
   def addLight(screenX: Float, screenY: Float, radius: Float, r: Float, g: Float, b: Float, intensity: Float): Unit =
     pool.add(screenX, screenY, radius, r, g, b, intensity * gain)
 
-  /** Set ambient light based on background type. */
-  def setAmbientForBackground(background: String): Unit = ambientLevel = LightSystem.ambientFor(background)
 
   /**
    * Render all lights into the light FBO using the given ShapeBatch.
@@ -146,23 +144,5 @@ class LightSystem(var width: Int, var height: Int) {
 
   def dispose(): Unit = {
     lightFBO.dispose()
-  }
-}
-
-object LightSystem {
-  /** The light everything is lit by before any light of its own, for a map's background (its grade:
-    * client/render/CLAUDE.md, *Grading*). The composite multiplies it by 1.6. */
-  def ambientFor(background: String): Float = background match {
-    case "space"     => 0.55f // x1.6: the deck's own colours, a little dimmed
-    case "cityscape" => 0.45f
-    case "ocean"     => 0.50f
-    case "sky"       => 0.625f // x1.6 in the composite: exactly the art's own brightness
-    case "snow"      => 0.625f
-    case "sea"       => 0.625f
-    case "desert"    => 0.625f // a bright map now, as the sky's are
-    case "volcano"   => 0.54f  // dimmed: the lava lights what is near it
-    case "night"     => 0.52f  // moonlight: the lanterns, shots and players light the rest
-    case "indoors"   => 0.58f  // a building's inside, lamplit: its hearth and its doorway light the rest
-    case _           => 0.48f
   }
 }

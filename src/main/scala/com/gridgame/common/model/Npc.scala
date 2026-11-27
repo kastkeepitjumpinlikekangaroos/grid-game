@@ -134,4 +134,10 @@ object NpcDef {
 
   /** Whoever stands in `zone`, in id order. */
   def in(zone: String): Seq[NpcDef] = all.filter(_.zone == zone)
+
+  /** A zone's first giver: the first of its people in id order, who stands straight in front of the
+    * middle of its town and asks for its first mob (design/mmo.md, *Quests*); null for a zone with
+    * nobody. (The nine's are ids 0 to 8, each zone added since has its six in a row, its first giver
+    * first: the question, not the ids, is what holds for both.) */
+  def firstGiverOf(zone: String): NpcDef = all.find(_.zone == zone).orNull
 }

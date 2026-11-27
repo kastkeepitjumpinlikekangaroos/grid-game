@@ -22,16 +22,25 @@ class QuestTest {
   private val Brand = escortOf("brand")
 
   @Test def everyZoneHasSomeoneWithAQuestForEachOfItsMobs(): Unit = {
-    // Five in every zone, one for each of its lands' mobs: the first nine the zones' first givers, in
-    // the order of the zones' quests, then each zone's other four in that order; then a traveller in
-    // each zone's town, in that order too
-    assertEquals("six in every zone", WorldRegistry.MmoZones.flatMap(z => Seq.fill(6)(z)).sorted, NpcDef.all.map(_.zone).sorted)
+    // Five in every zone, one for each of its lands' mobs, the first of them in id order its first
+    // giver, and a traveller in each zone's town, the last of them: six a zone, and five in a zone
+    // whose ring of travellers isn't whole yet (Escort.ringless). The nine's are laid out by kind (their
+    // first givers 0 to 8, the rest 9 to 44, the travellers 45 to 53) and a zone added since has its
+    // six in a row: what is asked here is true of both
+    assertEquals("six in every zone, five in one with no traveller yet",
+      WorldRegistry.MmoZones.flatMap(z => Seq.fill(if (Escort.ringless(z)) 5 else 6)(z)).sorted, NpcDef.all.map(_.zone).sorted)
     assertEquals("ids from 0, in order", NpcDef.all.indices.map(_.toByte), NpcDef.all.map(_.id))
-    assertEquals("the zones' first givers first, one a zone", WorldRegistry.MmoZones.sorted, NpcDef.all.take(9).map(_.zone).sorted)
-    assertEquals("then each zone's four together, in the first nine's order", NpcDef.all.take(9).map(_.zone).flatMap(z => Seq.fill(4)(z)),
-      NpcDef.all.slice(9, 45).map(_.zone))
-    assertEquals("then a traveller a zone", WorldRegistry.MmoZones.sorted, NpcDef.all.drop(45).map(_.zone).sorted)
-    assertTrue("whose quests are the escorts", NpcDef.all.drop(45).forall(n => QuestDef.givenBy(n).forall(_.isEscort)))
+    for (z <- WorldRegistry.MmoZones) {
+      val first = NpcDef.firstGiverOf(z)
+      assertNotNull(s"$z has a first giver", first)
+      assertSame(s"$z's first giver is the first of its people", NpcDef.in(z).head, first)
+      assertFalse(s"$z's first giver asks for a mob", QuestDef.givenBy(first).exists(_.isEscort))
+      val travellers = NpcDef.in(z).filter(n => QuestDef.givenBy(n).exists(_.isEscort))
+      if (Escort.ringless(z)) assertEquals(s"$z waits for its ring before it has a traveller", Nil, travellers)
+      else assertEquals(s"$z has a traveller, the last of its people", Seq(NpcDef.in(z).last), travellers)
+    }
+    assertEquals("whose quests are the escorts", QuestDef.escorts.map(_.giver),
+      NpcDef.all.filter(n => QuestDef.givenBy(n).exists(_.isEscort)))
     assertEquals("nobody's key twice", NpcDef.all.size, NpcDef.all.map(_.key.toLowerCase).distinct.size)
     assertEquals("nobody's name twice", NpcDef.all.size, NpcDef.all.map(_.name).distinct.size)
     assertEquals("nobody's look twice", NpcDef.all.size, NpcDef.all.map(_.look).distinct.size)
@@ -59,13 +68,19 @@ class QuestTest {
     assertEquals("ids from 0, in order", QuestDef.all.indices.map(_.toByte), QuestDef.all.map(_.id))
     assertEquals("no title twice", QuestDef.Count, QuestDef.all.map(_.title).distinct.size)
     // A quest for every mob there is (each of a zone's five lands has a mob of its own), and each
-    // mob one quest's: the first nine for the first nine mobs there were, the zones' first; and after
-    // them the escorts, which are for no mob
+    // mob one quest's; each zone's first giver's for the first of its mobs (by id: the nine's first
+    // mobs were the first nine there were, and a zone added since has its five in a row, its first
+    // mob first); and the escorts, which are for no mob, after every quest to kill of their zones
     assertEquals("a quest for every mob", CharacterDef.mobs.map(_.id).toSet, Kills.map(_.mob).toSet)
     assertEquals("and each one quest's", CharacterDef.mobs.size, Kills.size)
-    assertEquals("the quests to kill first", Kills, QuestDef.all.take(Kills.size))
-    assertEquals("the zones' first givers' for the first nine mobs", CharacterDef.mobs.take(9).map(_.id).toSet,
-      QuestDef.all.take(9).map(_.mob).toSet)
+    for (z <- WorldRegistry.MmoZones) {
+      val its = Kills.filter(_.zone == z)
+      assertEquals(s"$z's five lands' mobs", 5, its.size)
+      assertEquals(s"$z's first giver asks for the first of its mobs", its.map(_.mob.id & 0xFF).min,
+        QuestDef.givenBy(NpcDef.firstGiverOf(z)).head.mob.id & 0xFF)
+      for (e <- QuestDef.escorts if e.zone == z)
+        assertTrue(s"${e.giver.name}'s escort after $z's quests to kill", its.forall(_.id < e.id))
+    }
     assertEquals("each giver's quest has their id", QuestDef.all.map(_.id), QuestDef.all.map(_.giver.id))
     for (q <- Kills) {
       assertFalse(q.isEscort)
@@ -146,15 +161,20 @@ class QuestTest {
   // ── Escorts (design/mmo.md, *Escorts*) ──
 
   @Test def everyZoneHasATravellerToTakeHomeToTheZoneWhoseGroundTheyAreOf(): Unit = {
-    assertEquals("one a zone", WorldRegistry.MmoZones.sorted, Escorts.map(_.zone).sorted)
-    assertEquals("and one to each: every zone sends one and takes one in", WorldRegistry.MmoZones.sorted, Escorts.map(_.to).sorted)
+    // Every zone whose ring of travellers is whole (all of them but those in Escort.ringless, which
+    // wait for the zone their traveller would be taken to)
+    val zones = WorldRegistry.MmoZones.filterNot(Escort.ringless)
+    assertEquals("ringless zones are zones", Set.empty, Escort.ringless -- WorldRegistry.MmoZones)
+    assertEquals(QuestDef.escorts, Escorts)
+    assertEquals("one a zone", zones.sorted, Escorts.map(_.zone).sorted)
+    assertEquals("and one to each: every zone sends one and takes one in", zones.sorted, Escorts.map(_.to).sorted)
     for (q <- Escorts) {
       assertSame(q, QuestDef.get(q.id))
       assertTrue(q.isEscort)
       assertNull("for no mob", q.mob)
       assertNull(q.target)
       assertEquals("one of it", 1, q.count)
-      assertTrue(s"'${q.title}' takes ${q.giver.name} home to a zone of the nine", WorldRegistry.MmoZones.contains(q.to))
+      assertTrue(s"'${q.title}' takes ${q.giver.name} home to a zone of the world", WorldRegistry.MmoZones.contains(q.to))
       assertNotEquals(s"${q.giver.name} isn't home already", q.zone, q.to)
       // Of the ground of the zone they are taken to: wearing one of its town's people's looks (the
       // characters of that ground: Townsfolk.zones), and none of the town's they wait in

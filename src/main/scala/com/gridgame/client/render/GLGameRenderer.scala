@@ -131,7 +131,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private var lastFbWidth = 0
   private var lastFbHeight = 0
 
-  // Cached background name (avoids per-frame string match in setAmbientForBackground), and the world
+  // Cached background name (the grade is set only when it changes: setGrade), and the world
   // it was the background of: crossing into a region of the same world eases the grade over to its
   // look, where a new world's is set at once
   private var _cachedBackground: String = _
@@ -344,7 +344,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // of a match, drawing it was a full-screen redraw every few frames and a full-screen blit
     // every frame — a fifth of the frame's pixels — all of it painted over by the ground.
     val bgVisible = !IsometricTransform.viewInsideWorld(camOffX, camOffY, canvasW, canvasH, world.width, world.height)
-    backgrounds.refresh(bg, bgVisible)
+    backgrounds.refresh(bgVisible)
     gpuMark("bg render")
 
     postProcessor.beginScene()
@@ -512,9 +512,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     beginShapes()
     combatParticles.render(shapeBatch)
 
-    // === Falling snow, in front of everything, over a snowy map; embers rising over a volcano ===
-    if (bgType == 5 || bgType == 7) {
-      particles.spawnWeather(_cachedBackground, dt)
+    // === The background's weather, in front of everything: snow falling over a snowy map, embers
+    // rising over a volcano (Backgrounds.Weather) ===
+    if (background.weather != null) {
+      particles.spawnWeather(dt)
       weatherParticles.render(shapeBatch)
     }
 
@@ -666,16 +667,15 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * and eased toward over a second or so (easeGrade) when the player crosses into another region of
     * the same one, so walking into the graveyard is dusk falling rather than a switch thrown. */
   private def setGrade(bg: String, ease: Boolean = false): Unit = {
-    bgType = bg match {
-      case "sky" => 0; case "cityscape" => 1; case "space" => 2; case "desert" => 3; case "ocean" => 4
-      case "snow" => 5; case "sea" => 6; case "volcano" => 7; case "night" => 8; case "indoors" => 9; case _ => 0
-    }
-    if (!ease) lightSystem.setAmbientForBackground(bg)
+    val sky = Backgrounds.of(bg)
+    background = sky
+    bgType = sky.id
+    if (!ease) lightSystem.ambientLevel = sky.ambient
     // The bright maps show their art's own colours. ACES lifts mid-tones and pulls highlights
     // down, which a dark map wants and a meadow doesn't (it came out pastel), and at the dark
     // maps' threshold sunlit sand and snow bloomed into a haze over everything; here only
     // what really glows blooms.
-    val bright = bgType == 0 || bgType == 5 || bgType == 6 || bgType == 3
+    val bright = sky.grade == Backgrounds.Bright
     // Space is a station's deck floating in the dark, drawn as the bright maps are: its own colours,
     // only a little dimmed, where shots and players still light it. Under the dark maps' grade (ACES,
     // the art at 60%) the deck and everyone on it came out murky. The volcano and the graveyard by
@@ -683,7 +683,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // lava, the lanterns, shots and players light them. A building's inside (`indoors`: design/mmo.md,
     // *Buildings*) is a lamplit room in the dark, graded the same way: its hearth, its doorway's glow,
     // shots and players light it
-    val space = bgType == 2 || bgType == 7 || bgType == 8 || bgType == 9
+    val space = sky.grade == Backgrounds.Lit
     postProcessor.toneMap = if (bright || space) 0f else 1f
     gradeOf(bg, gradeTarget)
     // and a shot carries no light at all: on sand or snow its pool only brightened the ground
@@ -705,9 +705,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * lights' gain and the ambient light (what setGrade eases toward, and what two zones' grades are
     * mixed by). */
   private def gradeOf(bg: String, out: Array[Float]): Unit = {
-    // as setGrade sorts them: the dark ones by name, anything else as the sky's
-    val space = bg == "space" || bg == "volcano" || bg == "night" || bg == "indoors"
-    val bright = !space && bg != "cityscape" && bg != "ocean"
+    // as setGrade sorts them, by the background's row (a name no row has is the sky's)
+    val sky = Backgrounds.of(bg)
+    val space = sky.grade == Backgrounds.Lit
+    val bright = sky.grade == Backgrounds.Bright
     out(0) = if (bright) 0.97f else if (space) 0.9f else 0.80f      // bloom's threshold
     out(1) = if (bright) 0.16f else if (space) 0.2f else 0.22f      // bloom's strength
     // and a lighter vignette, which greys a snowfield's edges
@@ -715,7 +716,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // In daylight a warm pool of light round every player reads as a spotlight on the grass;
     // explosions still flash
     out(3) = if (bright) 0.35f else if (space) 0.6f else 1f
-    out(4) = LightSystem.ambientFor(bg)
+    out(4) = sky.ambient
   }
 
   /** In a zone of the MMO's world, the grade where we stand: the zone's own, turned toward the zone's

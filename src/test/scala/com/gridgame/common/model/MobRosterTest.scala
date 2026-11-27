@@ -1,6 +1,6 @@
 package com.gridgame.common.model
 
-import com.gridgame.common.Constants
+import com.gridgame.common.{Constants, WorldRegistry}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -23,11 +23,12 @@ class MobRosterTest {
   private def blow(m: CharacterDef): ProjectileDef = ProjectileDef.get(m.primaryProjectileType)
 
   @Test def theirIdsFollowTheRosters(): Unit = {
-    // One for each land of each zone: nine zones of five lands (WorldMapsTest holds the maps to it)
-    assertEquals(45, mobs.size)
-    assertEquals((112 to 156).toList, mobs.map(_.id.id & 0xFF).toList)
-    assertEquals("a name each", 45, mobs.map(_.id.name).distinct.size)
-    assertEquals(45, mobs.map(_.displayName).distinct.size)
+    // One for each land of each zone: five lands a zone (WorldMapsTest holds the maps to it), their
+    // ids from the roster's end on with no gap, each zone's five in a row as it was added
+    assertEquals(5 * WorldRegistry.MmoZones.size, mobs.size)
+    assertEquals("ids from 112 with no gap", (112 until 112 + mobs.size).toList, mobs.map(_.id.id & 0xFF).toList)
+    assertEquals("a name each", mobs.size, mobs.map(_.id.name).distinct.size)
+    assertEquals(mobs.size, mobs.map(_.displayName).distinct.size)
     assertEquals("no name the roster has", Set.empty, mobs.map(_.displayName).toSet & roster.map(_.displayName).toSet)
     assertEquals(Set.empty, mobs.map(_.id.name).toSet & roster.map(_.id.name).toSet)
     assertTrue("something to say of each", mobs.forall(_.description.length > 20))
@@ -56,7 +57,8 @@ class MobRosterTest {
     }
     assertNull(CharacterDef.mobNamed("Dragon"))
     assertNull(CharacterDef.mobNamed(null))
-    assertFalse(CharacterDef.isMob(157.toByte) || CharacterDef.isKnown(157.toByte))
+    val past = (112 + mobs.size).toByte
+    assertFalse("the id past the last mob is nobody's", CharacterDef.isMob(past) || CharacterDef.isKnown(past))
     assertFalse(CharacterDef.isMob(-1.toByte) || CharacterDef.isKnown(-1.toByte))
     // Past 127 an id is a negative byte: told from the roster's, and from no id at all, all the same
     assertTrue(CharacterId.SnappingTurtle.id < 0 && CharacterDef.isMob(CharacterId.SnappingTurtle.id))

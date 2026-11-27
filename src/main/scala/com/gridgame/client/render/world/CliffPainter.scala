@@ -60,7 +60,7 @@ private[render] final class CliffPainter(ctx: RenderContext) {
     * for a cell that shows none, which is most of a mass. */
   def groundUnder(world: WorldData, x: Int, y: Int): Tile = {
     ensure(world)
-    val id = grounds(y * w + x) - 1
+    val id = TerrainTables.tileIdIn(grounds(y * w + x))
     if (id >= 0) Tile.byId(id) else null
   }
 
@@ -87,7 +87,7 @@ private[render] final class CliffPainter(ctx: RenderContext) {
           // one would be a lattice over a plateau
           GLTileRenderer.drawTop(spriteBatch, column + Cliffs.TopColumn, Tile.scatteredAt(wx, wy), height, sx, sy - lift, light)
           // and what stands on it, if this is as high as the cell goes
-          val crown = crowns(wy * w + wx) - 1
+          val crown = TerrainTables.tileIdIn(crowns(wy * w + wx))
           if (level == top && crown >= 0) {
             val variant = Tile.scatteredAt(wx, wy) % GLTileRenderer.getNumFrames
             val region = GLTileRenderer.getTrimmedRegion(crown, variant)

@@ -28,7 +28,8 @@ final class TerrainTables private (
   /** For each cell of rock, which of its levels have that level all round it (bit level - 1): its
     * whole top is that level's. */
   val whole: Array[Byte],
-  /** What stands on a cell of rock's top: a tile's id and one more, 0 for nothing. */
+  /** What stands on a cell of rock's top: a tile's id and one more, 0 for nothing
+    * ([[TerrainTables.keep]]; read back with [[TerrainTables.tileIdIn]], unsigned). */
   val crowns: Array[Byte],
   /** The ground that shows under a cell of rock where its corners are rounded off, the same way. */
   val grounds: Array[Byte],
@@ -41,6 +42,14 @@ final class TerrainTables private (
 )
 
 object TerrainTables {
+  /** A tile kept in a byte of a table (what stands on a rock's top, the ground under its corner): its
+    * id and one more, so 0 is none. Ids from 127 are past what a signed byte holds, so... */
+  def keep(tileId: Int): Byte = (tileId + 1).toByte
+
+  /** ...the id a table's byte keeps is read back unsigned: -1 for none. (Read signed, as it was, a tile
+    * of id 127 and past stood on no rock and lay under no corner: the new zones' tiles start at 106.) */
+  def tileIdIn(kept: Byte): Int = (kept & 0xFF) - 1
+
   // By the map itself, and gone with it: a map's tables hold nothing of the map but its tiles' kinds
   private final class Slot { var tables: TerrainTables = _ }
   private val made = new java.util.WeakHashMap[WorldData, Slot]()
@@ -106,11 +115,11 @@ object TerrainTables {
           whole(i) = bits.toByte
           if ((levels(i) & Cliffs.Edge) != 0) {
             val under = Cliffs.groundUnder(world, x, y)
-            if (under != null) grounds(i) = (under.id + 1).toByte
+            if (under != null) grounds(i) = keep(under.id)
           }
           if ((bits & (1 << (top - 1))) != 0) {
             val crown = Cliffs.crown(tile, top, x, y)
-            if (crown != null) crowns(i) = (crown.id + 1).toByte
+            if (crown != null) crowns(i) = keep(crown.id)
           }
         }
         x += 1

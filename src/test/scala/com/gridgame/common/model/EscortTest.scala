@@ -70,25 +70,67 @@ class EscortTest {
     assertNull(Escort.nextGate("citadel_tavern", "dunes"))
     assertNull(Escort.nextGate(null, "dunes"))
     assertEquals(-1, Escort.gatesBetween("citadel_tavern", "dunes"))
-    // From anywhere to anywhere: each step a side's neighbour, nearer by one, home in as many as it says
+    // From anywhere to anywhere: each step to the zone past that side (WorldRegistry.mmoNeighbour),
+    // nearer by one, home in as many as it says
     val zones = WorldRegistry.MmoZones
     for (from <- zones; to <- zones) {
       var at = from
       var steps = 0
       while (at != to) {
-        val i = zones.indexOf(at)
-        val (col, row) = (i % 3, i / 3)
-        val next = Escort.nextGate(at, to) match {
-          case "east" => zones(row * 3 + col + 1)
-          case "west" => zones(row * 3 + col - 1)
-          case "south" => zones((row + 1) * 3 + col)
-          case "north" => zones((row - 1) * 3 + col)
-        }
+        val side = Escort.nextGate(at, to)
+        val next = WorldRegistry.mmoNeighbour(at, side)
+        assertNotNull(s"$at's $side gate, on the way to $to, leads to a zone", next)
         assertEquals(s"$at -> $next is a step nearer $to", Escort.gatesBetween(at, to) - 1, Escort.gatesBetween(next, to))
         at = next
         steps += 1
       }
       assertEquals(s"$from to $to", Escort.gatesBetween(from, to), steps)
+    }
+    // The nine are a whole grid: the fewest gates are as many as the cells between them
+    for (from <- zones; to <- zones) {
+      val ((c1, r1), (c2, r2)) = (WorldRegistry.mmoZoneCell(from), WorldRegistry.mmoZoneCell(to))
+      assertEquals(s"$from to $to", Math.abs(c1 - c2) + Math.abs(r1 - r2), Escort.gatesBetween(from, to))
+    }
+  }
+
+  @Test def theWayHomeGoesRoundAnEmptyCellAndNeverIntoIt(): Unit = {
+    // A grid of the world's kind with its middle empty (the sea), as a cell is east of the Acropolis:
+    //   a b c
+    //   d . e
+    //   f g h
+    val cells = Map("a" -> (0, 0), "b" -> (1, 0), "c" -> (2, 0), "d" -> (0, 1), "e" -> (2, 1), "f" -> (0, 2), "g" -> (1, 2), "h" -> (2, 2))
+    val byCell = cells.map(_.swap)
+    val steps = Map("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))
+    def neighbour(zone: String, side: String): String = {
+      val (c, r) = cells(zone)
+      val (dc, dr) = steps(side)
+      byCell.getOrElse((c + dc, r + dr), null)
+    }
+    val ways = new Escort.Ways(cells.keys.toSeq.sorted, neighbour)
+    // d to e is two cells along a row and four gates round the sea, by either side: the first gate is
+    // never east (into the sea), and where the two ways are as long, south before north
+    assertEquals(4, ways.gatesBetween("d", "e"))
+    assertEquals("south", ways.nextGate("d", "e"))
+    assertEquals(4, ways.gatesBetween("b", "g"))
+    assertEquals("across the world east or west first", "east", ways.nextGate("b", "g"))
+    assertEquals(3, ways.gatesBetween("a", "e"))
+    assertEquals("east", ways.nextGate("a", "e"))
+    assertEquals(0, ways.gatesBetween("h", "h"))
+    assertNull(ways.nextGate("h", "h"))
+    assertEquals(-1, ways.gatesBetween("d", "nowhere"))
+    assertNull(ways.nextGate(null, "e"))
+    // From anywhere to anywhere: every step a gate to a zone, a step nearer
+    for (from <- cells.keys; to <- cells.keys) {
+      var at = from
+      var steps = 0
+      while (at != to) {
+        val next = neighbour(at, ways.nextGate(at, to))
+        assertNotNull(s"$at to $to steps into the sea", next)
+        assertEquals(s"$at -> $next is a step nearer $to", ways.gatesBetween(at, to) - 1, ways.gatesBetween(next, to))
+        at = next
+        steps += 1
+      }
+      assertEquals(s"$from to $to", ways.gatesBetween(from, to), steps)
     }
   }
 }

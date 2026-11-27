@@ -23,6 +23,12 @@ The world is 2220 cells square, the zones on a three-by-three grid of blocks 720
     The Necropolis (night)     The Citadel (the hub)    The Colony (space)
     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)
 
+The grid is what REGIONS says it is (`regrid`): any rectangle of blocks, from the least column and row a
+zone has to the most, a cell no zone has left empty (the sea), and a zone added west of the nine in column
+-1. The generator's own coordinates never move, so the nine come out as they were wherever nothing new
+touches them; each side of a block with no zone past it is the world's edge (the sea's margin, no border,
+no apron), and a way to a gate GATES hasn't got yet is left out (scripts/CLAUDE.md, *The grid*).
+
   * **A zone is laid out by hand** (ZONES): where its region stands, the lobes its ground is made
     of (rounds and lengths of ground, each one of its lands: together they are its shape, a hook
     round a bay, a ring round a lake, islands, a pinwheel), what the rest of its block is (the sea,
@@ -124,8 +130,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CIRCUIT, VOID, TOXIC, PLASMA = 16, 17, 18, 19
 
 BLOCK = 720                    # a zone's block of the grid
-MARGIN = 30                    # the sea round the three-by-three blocks
-SIZE = 3 * BLOCK + 2 * MARGIN  # 2220
+MARGIN = 30                    # the sea beyond a block on each side with no zone past it: the world's edge
 ROAD_HALF = 3                  # a road is seven cells wide
 TRAIL_HALF = 2                 # a trail five
 CLEAR_OF_ROADS = 9             # nothing grows within this of a road's middle
@@ -146,8 +151,9 @@ SHORE = 3                      # ground within this of water is the land's stran
 SHORE_CLEAR = 7                # ...and nothing grows this close to it
 BRIDGE_HALF = 3                # a way over water is seven wide at the least (a trail's bridge is as wide as a road's)
 
-# The zones: the world cut on the lines between its blocks, each a map of its own (worlds/realm/)
-LINES = (MARGIN + BLOCK, MARGIN + 2 * BLOCK)   # 750 and 1470: where one block ends and the next begins, each way
+# The zones: the world cut on the lines between its blocks, each a map of its own (worlds/realm/).
+# The line between column (or row) i and the next is at MARGIN + BLOCK * (i + 1): 750 and 1470 among
+# the nine, 30 west of the Tundra's column, 2190 east of the Archipelago's (`line_after`)
 BAND = 5                       # a zone's half of a border is this deep from the line at the least: it wanders BAND_WANDER either way
 BAND_WANDER = 2
 RANGE = 16                     # ...and this much deeper where the range it is stands thick
@@ -199,10 +205,9 @@ BLEND = 110
 BLEND_WARP = 18
 
 
-def span(i):
-    """The cells of the world a column (or a row) of blocks has as a zone: its block, and the sea
-    beside it at the world's edge."""
-    return (0 if i == 0 else LINES[i - 1], SIZE if i == 2 else LINES[i])
+def line_after(i):
+    """Where the line between column (or row) `i` of blocks and the next is, in the world's cells."""
+    return MARGIN + BLOCK * (i + 1)
 
 
 # ---------------------------------------------------------------------------
@@ -213,9 +218,10 @@ class Noise:
     """Value noise in [0, 1) at (x, y), smooth between lattice points `scale` cells apart, as
     generate_maps.noise is. The lattice is the world's (a point's value depends only on where it
     is), drawn once for the cells from (x0, y0) to (x1, y1), so every block reads the same noise
-    where two of them meet."""
+    where two of them meet. A point west or north of the world's first cell (a block of column -1
+    begins below nought) reads the lattice there as anywhere: the cell it is in is its floor."""
 
-    def __init__(self, scale, salt, x0=0, y0=0, x1=SIZE, y1=SIZE):
+    def __init__(self, scale, salt, x0, y0, x1, y1):
         self.scale = scale
         self.i0, self.j0 = int(x0 // scale), int(y0 // scale)
         ni, nj = int(x1 / scale) + 3 - self.i0, int(y1 / scale) + 3 - self.j0
@@ -223,7 +229,7 @@ class Noise:
 
     def at(self, x, y):
         fx, fy = x / self.scale, y / self.scale
-        ix, iy = int(fx), int(fy)
+        ix, iy = math.floor(fx), math.floor(fy)
         tx, ty = fx - ix, fy - iy
         tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
         ix -= self.i0
@@ -283,7 +289,7 @@ class Woods:
     _cut = None
 
     def __init__(self, grain, salt, x0, y0, x1, y1):
-        box = (max(0, x0 - 12), max(0, y0 - 12), min(SIZE, x1 + 12), min(SIZE, y1 + 12))
+        box = (max(X0, x0 - 12), max(Y0, y0 - 12), min(X1, x1 + 12), min(Y1, y1 + 12))
         self.a = Noise(float(grain), salt, *box)
         self.b = Noise(grain / 2.6, salt + 1, *box)
         self.wx = Noise(grain * 1.7, salt + 2, x0, y0, x1, y1)
@@ -295,8 +301,8 @@ class Woods:
             Woods._cut = [sample[min(len(sample) - 1, int(len(sample) * k / 1000.0))] for k in range(1001)]
 
     def value(self, x, y):
-        px = min(SIZE - 1.0, max(0.0, x + (self.wx.at(x, y) - 0.5) * 2 * self.warp))
-        py = min(SIZE - 1.0, max(0.0, y + (self.wy.at(x, y) - 0.5) * 2 * self.warp))
+        px = min(X1 - 1.0, max(float(X0), x + (self.wx.at(x, y) - 0.5) * 2 * self.warp))
+        py = min(Y1 - 1.0, max(float(Y0), y + (self.wy.at(x, y) - 0.5) * 2 * self.warp))
         return 0.68 * self.a.at(px, py) + 0.32 * self.b.at(px, py)
 
     @staticmethod
@@ -344,8 +350,64 @@ REGIONS = [
     dict(key="acropolis", make=places.acropolis, col=2, row=2, R=places.ACROPOLIS_R, rim=8, sky="sky", gate=STONE,
          half=4, biome="olive", mob=("MarbleColossus", 2)),
 ]
-BY_KEY = {spec["key"]: spec for spec in REGIONS}
-BY_CELL = {(spec["col"], spec["row"]): spec for spec in REGIONS}
+
+
+def regrid():
+    """Work out from REGIONS what follows from it: the zones by key and by cell, and the world's grid.
+
+    The grid is what REGIONS says it is: from the least `col` among its zones to the most, and the same
+    of `row`, every cell of that rectangle a block; a cell no zone has is empty, the sea. The
+    generator's own coordinates never move: the Tundra's block begins at MARGIN whatever is added, and a
+    block of column -1 begins at MARGIN - BLOCK, below nought. So every noise and hash the nine read is
+    the one they always read, and they come out as they were wherever no new zone touches them. The
+    world's box is the blocks and the sea's margin round them, X0 to X1 and Y0 to Y1 (0 to 2220 each way
+    for the nine alone; its file is written with its least cell at nought).
+
+    Run at import; and again by whoever adds a row to REGIONS before planning anything (a scratch zone:
+    scripts/CLAUDE.md, *The MMO's world*)."""
+    global BY_KEY, BY_CELL, COLS, ROWS, X0, X1, Y0, Y1
+    BY_KEY = {spec["key"]: spec for spec in REGIONS}
+    BY_CELL = {(spec["col"], spec["row"]): spec for spec in REGIONS}
+    assert len(BY_KEY) == len(BY_CELL) == len(REGIONS), "a zone a key and a cell, and no two alike"
+    COLS = (min(s["col"] for s in REGIONS), max(s["col"] for s in REGIONS))
+    ROWS = (min(s["row"] for s in REGIONS), max(s["row"] for s in REGIONS))
+    X0, X1 = BLOCK * COLS[0], BLOCK * (COLS[1] + 1) + 2 * MARGIN
+    Y0, Y1 = BLOCK * ROWS[0], BLOCK * (ROWS[1] + 1) + 2 * MARGIN
+
+
+regrid()
+
+# Each line between two columns ("x") or two rows ("y") of blocks, by the column or row on its low
+# side (`line_after`), and the number its border's noise is seeded by (lay_borders: salts 1601 + 4k
+# + 2 by its side + 16 for a row's, which stay apart for k to 3, and the row of its noise, 40k + 20).
+# The nine's four keep the 0 and 1 they always had each way; a line added since takes the next free
+# for its axis. A fourth row's lines would be ("y", -1) and ("y", 3): give them 2 and 3 before building one.
+LINE_K = {("x", 0): 0, ("x", 1): 1, ("y", 0): 0, ("y", 1): 1, ("x", -1): 2, ("x", 2): 3}
+
+# A zone's cell seeds what is hashed by zone (its places, its camps, its chest's spots, where its people
+# stand): `col * 3 + row`, the nine's 0 to 8 as they always were, and their own for the cells added
+# since (-3 to -1 in column -1, 9 to 11 in column 3). A fourth row would meet the next column's (row 3
+# of column c is row 0 of column c + 1): give it a rule of its own before building one.
+
+
+def cell_seed(spec):
+    return spec["col"] * 3 + spec["row"]
+
+
+def zone_beyond(spec, side):
+    """The zone past that side of a zone's block, or None: no zone, the world's edge on that side,
+    whether the grid ends there or the cell is empty (the sea)."""
+    dx, dy = SIDES[side]
+    return BY_CELL.get((spec["col"] + dx, spec["row"] + dy))
+
+
+def span_of(spec):
+    """The cells of the world a zone has as its own, (x0, y0, x1, y1): its block, and the sea's margin
+    on each side with no zone beyond it (MARGIN cells: the world's edge, whether the grid ends there or
+    the cell beyond is empty). The nine's are as they always were, a corner zone 750 square."""
+    bx, by = MARGIN + BLOCK * spec["col"], MARGIN + BLOCK * spec["row"]
+    return (bx - (0 if zone_beyond(spec, "west") else MARGIN), by - (0 if zone_beyond(spec, "north") else MARGIN),
+            bx + BLOCK + (0 if zone_beyond(spec, "east") else MARGIN), by + BLOCK + (0 if zone_beyond(spec, "south") else MARGIN))
 
 # The marked buildings of the towns that are a large map's arena (design/mmo.md, *Buildings*; the
 # Citadel's and the Acropolis's are buildings of their own already, given doors in realm_places): a
@@ -978,11 +1040,14 @@ class Plan:
         self.disc = {s["key"]: s["R"] + s["rim"] for s in REGIONS}
         self.crossings = []    # where each road crosses the line between its two blocks: a gatehouse
         for n, (low, high, at) in enumerate(GATES, 1):
+            missing = [z for z in (low, high) if z not in BY_KEY]
+            if missing:
+                raise ValueError(f"GATES: {' and '.join(missing)} is no zone of REGIONS (a gate is written once both are)")
             a, b = BY_KEY[low], BY_KEY[high]
             if a["row"] == b["row"] and b["col"] == a["col"] + 1:
-                axis, line, at = "x", LINES[a["col"]], self.corner[low][1] + at
+                axis, line, at = "x", line_after(a["col"]), self.corner[low][1] + at
             elif a["col"] == b["col"] and b["row"] == a["row"] + 1:
-                axis, line, at = "y", LINES[a["row"]], self.corner[low][0] + at
+                axis, line, at = "y", line_after(a["row"]), self.corner[low][0] + at
             else:
                 raise ValueError(f"GATES: {low} and {high} are not side by side, low side first")
             # the pass it goes through is this deep either side of the line
@@ -990,14 +1055,22 @@ class Plan:
             self.crossings.append(dict(axis=axis, line=line, at=at, low=low, high=high, length=length, n=n))
         self.passes, self.roads, self.trails, self.rivers = {}, {}, {}, {}
         self.lobes, self.seas, self.lakes = {}, {}, {}
+        self.left_out = {}     # each zone's ways to a gate GATES hasn't yet (no zone across): (what, side)
         for k, s in enumerate(REGIONS):
             key = s["key"]
             z = ZONES[key]
             bx, by = self.corner[key]
             # the last of each road to a gate: down its pass, winding
             self.passes[key] = [(self.approach(key, c), c) for c in self.crossings if key in (c["low"], c["high"])]
-            self.roads[key] = [wander(smooth(self.points(key, way)), ROAD_SWAY, 337 + k, j) for j, way in enumerate(z["roads"])]
-            self.trails[key] = [wander(smooth(self.points(key, way)), TRAIL_SWAY, 347 + k, j) for j, way in enumerate(z["trails"])]
+            # A way to a gate there is no zone across yet is left out (a zone's layout is written once, for
+            # the world as it will be: design/mmo.md, *The world*), and the others keep the sway they have
+            # with it in (their place in the layout's list seeds it)
+            self.left_out[key] = [(what, p[1]) for (what, ways) in (("road", z["roads"]), ("trail", z["trails"]))
+                                  for way in ways for p in way if p[0] == "gate" and not self.has_gate(key, p[1])]
+            self.roads[key] = [wander(smooth(self.points(key, way)), ROAD_SWAY, 337 + k, j)
+                               for j, way in enumerate(z["roads"]) if self.reaches(key, way)]
+            self.trails[key] = [wander(smooth(self.points(key, way)), TRAIL_SWAY, 347 + k, j)
+                                for j, way in enumerate(z["trails"]) if self.reaches(key, way)]
             self.rivers[key] = [self.river(k, j, key, spec) for j, spec in enumerate(z.get("rivers", ()))]
             kit = LANDS[s["biome"]]
             self.lobes[key] = [(kit[lobe[0]], shape(lobe[1:], bx, by)) for lobe in z["lobes"]]
@@ -1020,6 +1093,15 @@ class Plan:
             if key in (c["low"], c["high"]) and self.side_of(key, c) == side:
                 return c
         raise ValueError(f"ZONES: {key} has no gate on its {side} side")
+
+    def has_gate(self, key, side):
+        """Has a zone a gate on that side (a row of GATES, with a zone across)?"""
+        return any(key in (c["low"], c["high"]) and self.side_of(key, c) == side for c in self.crossings)
+
+    def reaches(self, key, way):
+        """Is every gate a way of a zone's layout goes to one GATES has? (A way to one it hasn't yet is
+        left out: `left_out`.)"""
+        return all(p[0] != "gate" or self.has_gate(key, p[1]) for p in way)
 
     @staticmethod
     def side_of(key, c):
@@ -1118,10 +1200,10 @@ class Plan:
         and the sea beside it at the world's edge), or with its apron (what its map shows of the
         zones beside it) the corner of that."""
         spec = BY_KEY[key]
-        x0, y0 = span(spec["col"])[0], span(spec["row"])[0]
+        x0, y0, _, _ = span_of(spec)
         if apron:
-            x0 -= APRON if spec["col"] > 0 else 0
-            y0 -= APRON if spec["row"] > 0 else 0
+            x0 -= APRON if zone_beyond(spec, "west") else 0
+            y0 -= APRON if zone_beyond(spec, "north") else 0
         return x0, y0
 
     def gates_of(self, key, apron=False):
@@ -1153,17 +1235,17 @@ class Plan:
         return gates
 
     def zone_size(self, key):
-        spec = BY_KEY[key]
-        (x0, x1), (y0, y1) = span(spec["col"]), span(spec["row"])
+        x0, y0, x1, y1 = span_of(BY_KEY[key])
         return (x1 - x0, y1 - y0)
 
     def zone_box(self, key):
         """The cells of the world a zone's map shows: its block (and the sea beside it at the
-        world's edge), and APRON cells of whatever lies past each line it ends on."""
+        world's edge), and APRON cells of whatever lies past each line it ends on (each side with a
+        zone beyond it)."""
         spec = BY_KEY[key]
-        (x0, x1), (y0, y1) = span(spec["col"]), span(spec["row"])
-        return (x0 - (APRON if spec["col"] > 0 else 0), y0 - (APRON if spec["row"] > 0 else 0),
-                x1 + (APRON if spec["col"] < 2 else 0), y1 + (APRON if spec["row"] < 2 else 0))
+        x0, y0, x1, y1 = span_of(spec)
+        return (x0 - (APRON if zone_beyond(spec, "west") else 0), y0 - (APRON if zone_beyond(spec, "north") else 0),
+                x1 + (APRON if zone_beyond(spec, "east") else 0), y1 + (APRON if zone_beyond(spec, "south") else 0))
 
 
 _plan = None
@@ -1224,7 +1306,7 @@ class Block:
         self.spec = spec = BY_KEY[key]
         self.plan = plan()
         self.biome = spec["biome"]
-        (self.x0, self.x1), (self.y0, self.y1) = span(spec["col"]), span(spec["row"])
+        self.x0, self.y0, self.x1, self.y1 = span_of(spec)
         self.w, self.h = self.x1 - self.x0, self.y1 - self.y0
         self.cx, self.cy = self.plan.centre[key]
         self.disc = self.plan.disc[key]
@@ -1253,14 +1335,17 @@ class Block:
         self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
         self.chests = []       # where its chest of gold may stand: dict(x, y), in the block's own coordinates
         self.doors = []        # its town's doors into its buildings: dict(name, pad, arrive), in the block's own coordinates
-        # the lines this block ends on, each with the zone either side of it: (axis, line, low, high)
+        # the lines this block ends on, each with the zone either side of it: (axis, line, low, high); a
+        # side with no zone beyond it is the world's edge (its margin of sea), and has no border
         self.borders = []
         col, row = spec["col"], spec["row"]
-        for (axis, i, lo, hi) in (("x", col, (col - 1, row), (col + 1, row)), ("y", row, (col, row - 1), (col, row + 1))):
-            if i > 0:
-                self.borders.append((axis, LINES[i - 1], BY_CELL[lo]["key"], key))
-            if i < 2:
-                self.borders.append((axis, LINES[i], key, BY_CELL[hi]["key"]))
+        for (axis, i, lo, hi) in (("x", col, "west", "east"), ("y", row, "north", "south")):
+            if zone_beyond(spec, lo):
+                self.borders.append((axis, line_after(i - 1), zone_beyond(spec, lo)["key"], key))
+            if zone_beyond(spec, hi):
+                self.borders.append((axis, line_after(i), key, zone_beyond(spec, hi)["key"]))
+        for (what, side) in self.plan.left_out[key]:
+            self.notes.append(f"its {what} to a gate on its {side} side is left out: there is no zone across yet")
         self.box = box = (self.x0, self.y0, self.x1, self.y1)
         self.share = {"x": Share(1711, *box), "y": Share(1721, *box)}
         self.warp = Noise(40.0, 1731, *box)
@@ -1298,6 +1383,8 @@ class Block:
         """Which of a zone's lands (x, y) would be, told to six cells: for a cell none of this
         zone's lobes reaches, and for the next zone's lands, which come in toward the line between
         the two (`zone_at`)."""
+        # (int(), not a floor: the nine's warped cells dip a little below nought in their west and north
+        # margins, where a floor would move them; a bucket a cell narrower there is nothing to the rest)
         k = (key, int(x) // 6, int(y) // 6)
         it = self._near.get(k)
         if it is None:
@@ -1352,8 +1439,8 @@ class Block:
             """Every cell of the block within `reach` of a shape: (gx, gy, how deep in it)."""
             lx1, ly1, lx2, ly2, r = shape
             m = r + reach + LAND_WARP
-            bx0, bx1 = max(x0, int(min(lx1, lx2) - m)), min(x1, int(max(lx1, lx2) + m) + 1)
-            by0, by1 = max(y0, int(min(ly1, ly2) - m)), min(y1, int(max(ly1, ly2) + m) + 1)
+            bx0, bx1 = max(x0, math.floor(min(lx1, lx2) - m)), min(x1, math.floor(max(lx1, lx2) + m) + 1)
+            by0, by1 = max(y0, math.floor(min(ly1, ly2) - m)), min(y1, math.floor(max(ly1, ly2) + m) + 1)
             dx, dy = lx2 - lx1, ly2 - ly1
             L2 = dx * dx + dy * dy
             for y in range(by0, by1):
@@ -1399,7 +1486,13 @@ class Block:
             for gx, gy, f in cells_of(shape, COAST_ROUGH + 1):
                 if f + RO[gy][gx] > 0:
                     sea[gy][gx] = True
-        coastal = self.spec["col"] != 1 or self.spec["row"] != 1
+        # The sides at the world's edge (no zone beyond: the grid ends there, or the cell is empty): the
+        # sea round the world is measured to the nearest of them, from each column and each row
+        far = w + h
+        at_edge = {side: zone_beyond(self.spec, side) is None for side in ("west", "east", "north", "south")}
+        coastal = any(at_edge.values())
+        edge_x = [min(gx if at_edge["west"] else far, w - 1 - gx if at_edge["east"] else far) for gx in range(w)]
+        edge_y = [min(gy if at_edge["north"] else far, h - 1 - gy if at_edge["south"] else far) for gy in range(h)]
         strand, bays = Noise(23.0, 1301, *self.box), Noise(70.0, 1311, *self.box)
         kind, land, own, fixed, hall, ledge = self.kind, self.land, self.own, self.fixed, self.hall, self.ledge
         for gy in range(h):
@@ -1424,7 +1517,7 @@ class Block:
                     kind[gy][gx] = LAND         # the region
                     continue
                 if coastal:
-                    edge = min(x, y, SIZE - 1 - x, SIZE - 1 - y)
+                    edge = min(edge_x[gx], edge_y[gy])
                     if edge < 48 and edge + (strand.at(x, y) - 0.5) * 14 + (bays.at(x, y) - 0.5) * 18 < 17:
                         kind[gy][gx] = SEA      # the sea round the world
                         continue
@@ -1444,7 +1537,7 @@ class Block:
         for (lines, half, what) in ((roads, ROAD_HALF, ROAD), (self.plan.trails[key], TRAIL_HALF, TRAIL)):
             for pts in lines:
                 for (px, py) in pts[::2]:
-                    cx, cy = int(px), int(py)
+                    cx, cy = math.floor(px), math.floor(py)
                     if not self.inside(cx, cy):
                         continue
                     at = was[cy - y0][cx - x0]
@@ -1470,7 +1563,7 @@ class Block:
         # a river goes through a range by a gorge of its own
         for river in self.plan.rivers[key]:
             for (px, py, half, _) in river["pts"][::2]:
-                cx, cy = int(px), int(py)
+                cx, cy = math.floor(px), math.floor(py)
                 if not self.inside(cx, cy) or was[cy - y0][cx - x0] != RANGE:
                     continue
                 k = int(half) + 3
@@ -1690,8 +1783,8 @@ class Block:
             px, py = p[0], p[1]
             if not (self.x0 - clear - 1 <= px < self.x1 + clear + 1 and self.y0 - clear - 1 <= py < self.y1 + clear + 1):
                 continue
-            for y in range(int(py) - clear, int(py) + clear + 2):
-                for x in range(int(px) - clear, int(px) + clear + 2):
+            for y in range(math.floor(py) - clear, math.floor(py) + clear + 2):
+                for x in range(math.floor(px) - clear, math.floor(px) + clear + 2):
                     if self.inside(x, y):
                         d = math.hypot(x - px, y - py)
                         if d <= half + 0.5:
@@ -1720,15 +1813,15 @@ class Block:
         for (pts, c) in self.my_crossings():
             ragged = Noise(5.0, 1651 + c["n"], 0, 0, 120, 8)
             for (px, py) in pts:
-                if not self.inside(int(px), int(py)):
+                if not self.inside(math.floor(px), math.floor(py)):
                     continue
                 s = abs((px if c["axis"] == "x" else py) - (c["line"] - 0.5))
                 if s > c["length"] + 1:
                     continue
                 half = hall_half(s, c["length"]) + (ragged.at(s, 3) - 0.5) * 1.2
                 k = int(half) + 1
-                for y in range(int(py) - k, int(py) + k + 2):
-                    for x in range(int(px) - k, int(px) + k + 2):
+                for y in range(math.floor(py) - k, math.floor(py) + k + 2):
+                    for x in range(math.floor(px) - k, math.floor(px) + k + 2):
                         if self.inside(x, y) and math.hypot(x - px, y - py) <= half:
                             hall[y - self.y0][x - self.x0] = True
                             # the court ends on a line of the grid, square to the gate: its paving is
@@ -1756,10 +1849,12 @@ class Block:
         cells = []
         for (axis, line, low, high) in self.borders:
             side = 1 if (self.x0 if axis == "x" else self.y0) == line else -1     # this block is the high side, or the low
-            k = LINES.index(line)
+            k = LINE_K[(axis, (line - MARGIN) // BLOCK - 1)]
             houses = [(c["at"], c["length"]) for c in self.plan.crossings if c["axis"] == axis and c["line"] == line]
             salt = 1601 + 4 * k + 2 * (side > 0) + (axis == "y") * 16
-            wander, thick = Noise(9.0, salt, 0, 0, SIZE, 100), Noise(38.0, salt + 100, 0, 0, SIZE, 100)
+            # (along the line from end to end of the world, whichever way it runs; its row of the noise, 40k + 20)
+            along = (min(X0, Y0), 0, max(X1, Y1), 40 * k + 60)
+            wander, thick = Noise(9.0, salt, *along), Noise(38.0, salt + 100, *along)
             t0, t1 = (self.y0, self.y1) if axis == "x" else (self.x0, self.x1)
             for t in range(t0, t1):
                 w = int(round((wander.at(t, 40 * k + 20) - 0.5) * 4 * BAND_WANDER))
@@ -1857,8 +1952,8 @@ class Block:
             pts = river["pts"]
             for (px, py, half, s) in pts:
                 k = int(half) + 5
-                for y in range(int(py) - k, int(py) + k + 2):
-                    for x in range(int(px) - k, int(px) + k + 2):
+                for y in range(math.floor(py) - k, math.floor(py) + k + 2):
+                    for x in range(math.floor(px) - k, math.floor(px) + k + 2):
                         if not self.inside(x, y):
                             continue
                         gx, gy = x - self.x0, y - self.y0
@@ -1881,9 +1976,9 @@ class Block:
             # it would run too far without one
             since, last = 30.0, None
             for i, (px, py, half, s) in enumerate(pts):
-                if not self.inside(int(px), int(py)):
+                if not self.inside(math.floor(px), math.floor(py)):
                     continue
-                gx, gy = int(px) - self.x0, int(py) - self.y0
+                gx, gy = math.floor(px) - self.x0, math.floor(py) - self.y0
                 step = 0.0 if last is None else s - last
                 last = s
                 since += step
@@ -1907,8 +2002,8 @@ class Block:
         reach = half + 4.5
         k = int(reach) + 2
         cells = []
-        for y in range(int(py) - k, int(py) + k + 2):
-            for x in range(int(px) - k, int(px) + k + 2):
+        for y in range(math.floor(py) - k, math.floor(py) + k + 2):
+            for x in range(math.floor(px) - k, math.floor(px) + k + 2):
                 along, across = (x - px) * tx + (y - py) * ty, -(x - px) * ty + (y - py) * tx
                 if abs(along) <= 3.5 and abs(across) <= reach:
                     if not self.inside(x, y) or self.fixed[y - self.y0][x - self.x0] or self.hall[y - self.y0][x - self.x0]:
@@ -1960,7 +2055,7 @@ class Block:
         region, the borders and their passes, the water, the roads, the river and each other. The
         first stand at the far ends of the trails, which is what a trail leads to; then every other
         one beside a trail, the rest anywhere."""
-        seed0 = self.spec["col"] * 3 + self.spec["row"]
+        seed0 = cell_seed(self.spec)
         trails = [t for t in self.plan.trails[self.key] if len(t) > 24]
         along = [(t, i) for t in trails for i in range(8, len(t) - 8)]
         kinds = {}
@@ -1976,13 +2071,13 @@ class Block:
                 (ex, ey), (bx, by) = t[-1], t[-9]
                 if any(math.hypot(ex - ox, ey - oy) < orr + 14 for (ox, oy, orr, _) in self.wilds):
                     continue    # that trail has its place
-                x, y = int(ex), int(ey)
+                x, y = math.floor(ex), math.floor(ey)
                 L = math.hypot(ex - bx, ey - by) or 1.0
                 ux, uy = (ex - bx) / L, (ey - by) / L                      # on past its end
             elif beside_trail:
                 t, i = along[int(h01(seed, 1, 3201) * (len(along) - 1))]
                 (tx, ty), (ax, ay), (bx, by) = t[i], t[i - 4], t[i + 4]
-                x, y = int(tx), int(ty)
+                x, y = math.floor(tx), math.floor(ty)
                 L = math.hypot(bx - ax, by - ay) or 1.0
                 ux, uy = -(by - ay) / L, (bx - ax) / L                     # to one side of it
             else:
@@ -2204,9 +2299,9 @@ class Block:
             last = None
             for i in range(0, len(pts) - 2, 4):
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
-                if not self.inside(int(px), int(py)):
+                if not self.inside(math.floor(px), math.floor(py)):
                     continue
-                it = self.land[int(py) - self.y0][int(px) - self.x0]
+                it = self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]
                 L = math.hypot(qx - px, qy - py) or 1.0
                 nx, ny = -(qy - py) / L, (qx - px) / L
                 tile, every = it["light"]
@@ -2220,9 +2315,9 @@ class Block:
             last, marked = None, False
             for i in range(0, len(pts) - 2, 4):
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
-                if not self.inside(int(px), int(py)):
+                if not self.inside(math.floor(px), math.floor(py)):
                     continue
-                it = self.land[int(py) - self.y0][int(px) - self.x0]
+                it = self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]
                 L = math.hypot(qx - px, qy - py) or 1.0
                 nx, ny = -(qy - py) / L, (qx - px) / L
                 s = abs((px if c["axis"] == "x" else py) - (c["line"] - 0.5))
@@ -2453,8 +2548,8 @@ class Block:
         gates = self.plan.gates_of(self.key) + self.door_gates()
         problems += audit.problems()
         problems += map_audit.gate_problems(g, spawns, gates, audit.roomy)
-        others = {s["key"]: (self.plan.gates_of(s["key"]), self.plan.zone_size(s["key"])) for s in REGIONS}
-        problems += map_audit.pair_problems(self.key, gates, (self.w, self.h), others)
+        others = {s["key"]: (self.plan.gates_of(s["key"]), self.plan.zone_size(s["key"]), self.plan.origin(s["key"])) for s in REGIONS}
+        problems += map_audit.pair_problems(self.key, gates, (self.w, self.h), others, self.plan.origin(self.key))
         problems += map_audit.door_problems(self.key, g, spawns, gates, [region], audit.roomy, insides())
         return [f"{self.key}: {p}" for p in problems]
 
@@ -2518,7 +2613,7 @@ class Block:
         disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
         gates = self.plan.gates_of(self.key)
         arrivals = [(gate["arrive"]["x"], gate["arrive"]["y"]) for gate in gates]
-        salt = 4100 + self.spec["col"] * 3 + self.spec["row"]
+        salt = 4100 + cell_seed(self.spec)
         spots = []
         for j in range(CAMP_STEP // 2, h, CAMP_STEP):
             for i in range(CAMP_STEP // 2, w, CAMP_STEP):
@@ -2583,7 +2678,7 @@ class Block:
         disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
         gates = self.plan.gates_of(self.key)
         arrivals = [(gate["arrive"]["x"], gate["arrive"]["y"]) for gate in gates]
-        salt = 5200 + self.spec["col"] * 3 + self.spec["row"]
+        salt = 5200 + cell_seed(self.spec)
         spots = []
         for j in range(CHEST_STEP // 2, h, CHEST_STEP):
             for i in range(CHEST_STEP // 2, w, CHEST_STEP):
@@ -2719,7 +2814,7 @@ class Block:
         no such cell."""
         lo, hi = NPC_BESIDE
         own, land, band, hall = self.own, self.land, self.band, self.hall
-        salt = 6300 + self.spec["col"] * 3 + self.spec["row"]
+        salt = 6300 + cell_seed(self.spec)
         best, best_score = None, None
         for y in range(self.h):
             row, owned, laid = beside[y], own[y], land[y]
@@ -2871,8 +2966,8 @@ def plan_block(args):
             px[gx, gy] = c
     for river in b.plan.rivers[key]:
         for (rx, ry, half, _) in river["pts"]:
-            if b.inside(int(rx), int(ry)):
-                px[int(rx) - b.x0, int(ry) - b.y0] = (0, 230, 255)
+            if b.inside(math.floor(rx), math.floor(ry)):
+                px[math.floor(rx) - b.x0, math.floor(ry) - b.y0] = (0, 230, 255)
     # the lines the block ends on
     for (axis, line, low, high) in b.borders:
         for t in range(b.h if axis == "x" else b.w):
@@ -2894,11 +2989,12 @@ def plan_pictures(keys, jobs, out_dir):
     work = [(key, out_dir) for key in keys]
     with multiprocessing.Pool(min(jobs, len(work))) as pool:
         done = pool.map(plan_block, work, chunksize=1)
-    world = Image.new("RGB", (SIZE // 3, SIZE // 3), (20, 20, 24))
+    world = Image.new("RGB", ((X1 - X0) // 3, (Y1 - Y0) // 3), (20, 20, 24))
     for d in done:
         print(d["line"])
+    for d in reversed(done):        # (the first zone's where two zones' margins meet: `the_world`)
         img = Image.open(d["path"]).resize((d["w"] // 3, d["h"] // 3))
-        world.paste(img, (d["origin"][0] // 3, d["origin"][1] // 3))
+        world.paste(img, ((d["origin"][0] - X0) // 3, (d["origin"][1] - Y0) // 3))
     world.save(os.path.join(out_dir, "world_plan.png"))
 
 
@@ -2908,17 +3004,21 @@ def zone_json(block, world):
     The apron is there to be seen from the zone's side of its borders, so that the land goes on
     past them and a gate is a way through and not the world's edge; nobody stands on it or
     shoots over it (`bounds`: the zone's own ground, which is all the game takes as there:
-    WorldData.playable). Everything in the map's own coordinates, which begin at the apron's corner."""
+    WorldData.playable). Everything in the map's own coordinates, which begin at the apron's corner.
+    Its own ground is its block's, cell for cell: where its sea's margin and another zone's meet at the
+    corner of an empty cell, each zone's map has its own and the world the first's (`the_world`)."""
     key = block["key"]
     p = plan()
     bx0, by0 = p.origin(key)
     zx0, zy0, zx1, zy1 = p.zone_box(key)
     w, h = p.zone_size(key)
+    grid = block["grid"]
     rows = []
     for y in range(zy0, zy1):
         row = []
+        own = grid[y - by0] if by0 <= y < by0 + h else None
         for x in range(zx0, zx1):
-            t = world[y][x]
+            t = own[x - bx0] if own is not None and bx0 <= x < bx0 + w else world[y - Y0][x - X0]
             row.append(DEEP if t is None else t)
         rows.append(" ".join(str(t) for t in row))
     return {
@@ -2939,6 +3039,38 @@ def zone_json(block, world):
         # ...and where its chest of gold may stand
         "chests": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["chests"]],
     }
+
+
+def the_world(blocks):
+    """The world: the blocks side by side, in the world's cells from (X0, Y0) (None wherever this run
+    made none: an empty cell of the grid, or a zone `--only` left out). Where two zones' margins of sea
+    meet (each beside the same empty cell, one along its side and one along the next: the cell's
+    corner), the world has the first's, in REGIONS' order: the older zone's is the world's as it was,
+    and each zone's map has its own (`zone_json`)."""
+    world = [[None] * (X1 - X0) for _ in range(Y1 - Y0)]
+    for b in reversed(blocks):
+        x0, y0 = plan().origin(b["key"])
+        for y, row in enumerate(b["grid"]):
+            world[y0 - Y0 + y][x0 - X0:x0 - X0 + len(row)] = row
+    return world
+
+
+def empty_cells_at_sea(world):
+    """A whole run's world: every cell of a zone's block made, and the empty cells of the grid (and
+    the sea's margin beside them that no zone has) laid as the deep sea. Its faults."""
+    problems = []
+    for y, line in enumerate(world):
+        for x, t in enumerate(line):
+            if t is not None:
+                continue
+            # the block this cell is in, the margin round the grid counted as the block beside it
+            col = min(COLS[1], max(COLS[0], (x + X0 - MARGIN) // BLOCK))
+            row = min(ROWS[1], max(ROWS[0], (y + Y0 - MARGIN) // BLOCK))
+            if (col, row) in BY_CELL:
+                problems.append(f"the cell ({x},{y}) of the world is in {BY_CELL[(col, row)]['key']}'s block and was never made")
+                return problems
+            line[x] = DEEP
+    return problems
 
 
 def build(keys, jobs, preview_dir):
@@ -3051,13 +3183,8 @@ def main():
             print(f"  note: {n}")
         problems += b["problems"]
     print(f"{len(blocks)} zones made and checked in {time.time() - t0:.0f}s")
-    # the world: the blocks side by side (None wherever this run made none)
     by_key = {b["key"]: b for b in blocks}
-    world = [[None] * SIZE for _ in range(SIZE)]
-    for b in blocks:
-        x0, y0 = plan().origin(b["key"])
-        for y, row in enumerate(b["grid"]):
-            world[y0 + y][x0:x0 + len(row)] = row
+    world = the_world(blocks)
     if args.only:
         for p in problems:
             print(f"  PROBLEM: {p}")
@@ -3066,14 +3193,15 @@ def main():
             for b in blocks:
                 write(os.path.join(args.out, "realm", f"{b['key']}.json"), zone_json(b, world))
         sys.exit(1 if problems else 0)
-    spawns = [p for s in REGIONS for p in by_key[s["key"]]["spawns"]]
-    if any(t is None for row in world for t in row):
-        problems.append("the blocks don't make the world's square")
+    # the world's file is written with its least cell at nought
+    spawns = [(x - X0, y - Y0) for s in REGIONS for (x, y) in by_key[s["key"]]["spawns"]]
+    problems += empty_cells_at_sea(world)
     hubs = [s for s in REGIONS if s.get("hub")]
     if len(hubs) != 1:
         problems.append(f"{len(hubs)} hubs: there must be one, where everyone arrives")
+    W, H = X1 - X0, Y1 - Y0
     walk = sum(1 for row in world for t in row if t in WALKABLE)
-    print(f"the_realm.json: {SIZE}x{SIZE}, {walk} open cells ({100.0 * walk / (SIZE * SIZE):.0f}%), "
+    print(f"the_realm.json: {W}x{H}, {walk} open cells ({100.0 * walk / (W * H):.0f}%), "
           f"{len(REGIONS)} regions, {len(spawns)} spawns")
     for p in problems:
         print(f"  PROBLEM: {p}")
@@ -3086,11 +3214,11 @@ def main():
         write(os.path.join(out, "the_realm.json"), {
             "name": "The Realm",
             "background": "sky",
-            "width": SIZE,
-            "height": SIZE,
+            "width": W,
+            "height": H,
             "layers": [{"type": "grid", "data": [" ".join(str(t) for t in row) for row in world]}],
             "spawnPoints": [{"x": x, "y": y} for (x, y) in spawns],
-            "regions": [by_key[s["key"]]["world_region"] for s in REGIONS],
+            "regions": [dict(r, x=r["x"] - X0, y=r["y"] - Y0) for r in (by_key[s["key"]]["world_region"] for s in REGIONS)],
         })
         for s in REGIONS:
             write(os.path.join(out, "realm", f"{s['key']}.json"), zone_json(by_key[s["key"]], world))

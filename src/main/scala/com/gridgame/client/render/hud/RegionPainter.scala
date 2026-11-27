@@ -140,18 +140,11 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     case _ => Face.Leaf
   }
 
-  /** A region's colours, by its theme (its background), the hub's gold. */
+  /** A region's colours, by its theme (its background's: Backgrounds), the hub's gold. */
   private def faceOf(r: Region): Face =
     if (r == null) Face.Leaf
     else if (r.hub) Face.Gold
-    else r.background match {
-      case "volcano" => Face.Ember
-      case "night" => Face.Violet
-      case "sea" | "space" => Face.Sky
-      case "snow" => Face.Dusk
-      case "desert" | "indoors" => Face.Gold
-      case _ => Face.Leaf
-    }
+    else Backgrounds.of(r.background).face
 
   /** Where a match's clock is: a pin in the region's colour, and its name. */
   private def drawPill(screenW: Int): Unit = {

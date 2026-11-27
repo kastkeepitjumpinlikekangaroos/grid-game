@@ -889,7 +889,7 @@ object GoldenFrames {
     val givers = WorldRegistry.MmoZones.map { zone =>
       Scene(s"quest_giver_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, withTwoBeside)
     }
-    val everyoneElse = NpcDef.all.drop(9).map { n =>
+    val everyoneElse = NpcDef.all.filterNot(n => NpcDef.firstGiverOf(n.zone) eq n).map { n =>
       Scene(s"quest_giver_${n.key}", WorldRegistry.mmoZoneFile(n.zone), AtTheGiver, withTwoBeside, giver = n.key)
     }
     val citadel = WorldRegistry.mmoZoneFile("citadel")

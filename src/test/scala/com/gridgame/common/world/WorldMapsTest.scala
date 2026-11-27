@@ -117,12 +117,18 @@ class WorldMapsTest {
     assertEquals(realm.regions.map(_.name).toSet, zones.values.map(_.name).toSet)
     for ((z, w) <- zones) {
       assertTrue(s"$z fits the grid positions can address", w.width <= Constants.MAX_WORLD_SIZE && w.height <= Constants.MAX_WORLD_SIZE)
-      // its own ground is a block of the world, and the sea beside it at the world's edge; its map goes
-      // on past each border it shares with another zone, an apron of that zone's ground to be seen and
-      // not stood on (WorldData.play; scripts/generate_realm.py, APRON)
-      assertTrue(s"$z's ground is a block of the world, 720-750 cells a side", Seq(w.playWidth, w.playHeight).forall(n => n >= 720 && n <= 750))
+      // its own ground is a block of the world, 720 cells square, and the sea's margin (30 cells) on
+      // each side with no zone past it (WorldRegistry.mmoNeighbour: the world's edge, whether the grid
+      // ends there or the cell is empty); its map goes on past each border it shares with another zone,
+      // an apron of that zone's ground to be seen and not stood on (WorldData.play;
+      // scripts/generate_realm.py, APRON)
+      val sides = Seq("west", "north", "east", "south")
+      val beyond = sides.map(s => WorldRegistry.mmoNeighbour(z, s) != null)
       val aprons = Seq(w.playX, w.playY, w.width - w.playX - w.playWidth, w.height - w.playY - w.playHeight)
-      assertTrue(s"$z's apron is 40 cells past each border and none at the sea: $aprons", aprons.forall(a => a == 0 || a == 40))
+      assertEquals(s"$z's ground is a block of the world and the sea's margin where no zone is past it",
+        (720 + 30 * Seq(beyond(0), beyond(2)).count(!_), 720 + 30 * Seq(beyond(1), beyond(3)).count(!_)), (w.playWidth, w.playHeight))
+      assertEquals(s"$z's apron is 40 cells past each side with a zone past it, and none at the sea: $aprons",
+        beyond.map(b => if (b) 40 else 0), aprons)
       assertEquals(s"$z has an apron past each of its gates' borders and no other", w.gates.count(!_.door), aprons.count(_ == 40))
       for (y <- 0 until w.height; x <- 0 until w.width if !w.inPlay(x, y)) {
         if (w.isWalkable(x, y)) fail(s"$z ($x,$y) is on its apron and can be walked on")
@@ -144,16 +150,32 @@ class WorldMapsTest {
     assertEquals("everyone arrives in the Citadel's", Seq(WorldRegistry.MmoHubZone), zones.collect { case (z, w) if w.hub != null => z }.toSeq)
   }
 
+  /** Where each zone's map begins in the world's cells: what a cell of its map is, plus this, is in the world. */
+  private lazy val origins: Map[String, (Int, Int)] = zones.map { case (z, w) =>
+    val r = w.regions.head
+    val inTheWorld = realm.regions.find(_.name == r.name).get
+    z -> (inTheWorld.x - r.x, inTheWorld.y - r.y)
+  }
+
   @Test def eachZoneIsCutFromTheWorldCellForCell(): Unit = {
     // The zones are cut from the_realm.json on the lines between its blocks, each with its apron (what
     // lies past those lines, for as far as its map shows), so the two can't part, and what a zone
-    // shows of the zone beside it is that zone's own ground: made by one run of scripts/generate_realm.py
+    // shows of the zone beside it is that zone's own ground: made by one run of scripts/generate_realm.py.
+    // Where two zones' margins of sea meet (each beside the same empty cell of the grid, one along its
+    // side and one along the next: the cell's corner), each zone's map has its own and the world the
+    // first zone's: there nobody walks in either
+    def ownInTheWorld(z: String): (Int, Int, Int, Int) = {
+      val (w, (ox, oy)) = (zones(z), origins(z))
+      (ox + w.playX, oy + w.playY, ox + w.playX + w.playWidth, oy + w.playY + w.playHeight)
+    }
     for ((z, w) <- zones) {
-      val r = w.regions.head
-      val inTheWorld = realm.regions.find(_.name == r.name).get
-      val (ox, oy) = (inTheWorld.x - r.x, inTheWorld.y - r.y)
+      val (ox, oy) = origins(z)
+      val earlier = WorldRegistry.MmoZones.takeWhile(_ != z).map(ownInTheWorld)
+      def anothers(wx: Int, wy: Int): Boolean = earlier.exists { case (x0, y0, x1, y1) => wx >= x0 && wy >= y0 && wx < x1 && wy < y1 }
       for (y <- 0 until w.height; x <- 0 until w.width)
-        if (w.getTile(x, y) ne realm.getTile(ox + x, oy + y)) fail(s"$z ($x,$y) is ${w.getTile(x, y).name}, the world's ${realm.getTile(ox + x, oy + y).name}")
+        if (w.inPlay(x, y) && anothers(ox + x, oy + y)) {
+          if (w.isTileWalkable(x, y) || realm.isTileWalkable(ox + x, oy + y)) fail(s"$z ($x,$y) is its own and an older zone's, and walked on")
+        } else if (w.getTile(x, y) ne realm.getTile(ox + x, oy + y)) fail(s"$z ($x,$y) is ${w.getTile(x, y).name}, the world's ${realm.getTile(ox + x, oy + y).name}")
       assertEquals(s"$z: the world's spawn points in its block, and no others",
         realm.spawnPoints.map(p => (p.getX - ox, p.getY - oy)).filter { case (x, y) => w.inPlay(x, y) }.toSet,
         w.spawnPoints.map(p => (p.getX, p.getY)).toSet)
@@ -169,11 +191,27 @@ class WorldMapsTest {
 
   @Test def everyGateIsOnOpenGroundWithItsPairInTheZoneItNames(): Unit = {
     for ((z, w) <- zones) {
-      val problems = ZoneBorders.gateProblems(w) ++ ZoneBorders.pairProblems(z, w, zones)
+      val problems = ZoneBorders.gateProblems(w) ++ ZoneBorders.pairProblems(z, w, zones, origins)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
     }
     // a road between every two regions side by side on the grid, and a gate at each end of it
-    assertEquals("twelve pairs", 24, zones.values.map(_.gates.count(!_.door)).sum)
+    val pairs = WorldRegistry.MmoZones.map(z => Seq("east", "south").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum
+    assertEquals("a gate at each end of every road between two zones side by side", 2 * pairs, zones.values.map(_.gates.count(!_.door)).sum)
+  }
+
+  @Test def everyTwoZonesSideBySideHaveAGateEachToTheOther(): Unit = {
+    // The grid as the registry has it (WorldRegistry.mmoZoneCell, mmoNeighbour: what the way home is
+    // found on, Escort.nextGate) is the grid the maps were made on: past each side of a zone with a
+    // zone beside it is a gate of that side's name leading there, and no gate leads anywhere else
+    for ((z, w) <- zones; side <- Seq("north", "east", "south", "west")) {
+      val there = WorldRegistry.mmoNeighbour(z, side)
+      val gate = w.gate(side)
+      if (there == null) assertTrue(s"$z has no zone past its $side side, and no gate there", gate == null || gate.door)
+      else {
+        assertNotNull(s"$z has a gate on its $side side, to $there", gate)
+        assertEquals(s"$z's $side gate leads to the zone past that side", there, gate.to)
+      }
+    }
   }
 
   @Test def aZonesWildsTurnIntoTheNextZonesTowardItsBorder(): Unit = {
@@ -219,7 +257,8 @@ class WorldMapsTest {
         counted += 1
       }
     }
-    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands and the Dunes", 10, counted)
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands and the Dunes: one from each zone beside them",
+      ground.keys.toSeq.map(z => Seq("north", "east", "south", "west").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum, counted)
   }
 
   @Test def theBorderIsUnbrokenButAtItsGates(): Unit = {
@@ -274,7 +313,7 @@ class WorldMapsTest {
       for (c <- w.camps) assertNull(s"$z's camp at (${c.x},${c.y}) is in its region", w.regionAt(c.x, c.y))
       ofLand
     }
-    assertEquals(9, kinds.size)
+    assertEquals(WorldRegistry.MmoZones.size, kinds.size)
     // Every mob there is lives somewhere, and in one land of one zone
     assertEquals("a land for every mob, and every mob its own", CharacterDef.mobs.size, kinds.map(_.size).sum)
     assertEquals(CharacterDef.mobs.toSet, kinds.flatten.toSet)
@@ -290,16 +329,18 @@ class WorldMapsTest {
       assertEquals(s"$z has everyone whose zone it is, once each", NpcDef.in(z).map(_.key).sorted, w.npcs.map(_.npc.toLowerCase).sorted)
       val region = w.regions.head
       val (wild, town) = w.npcs.partition(_.inTheWilds)
-      assertEquals(s"$z: three in its town, its traveller among them", 3, town.size)
+      // (a zone whose ring of travellers isn't whole has none yet: Escort.ringless)
+      val traveller = if (Escort.ringless(z)) 0 else 1
+      assertEquals(s"$z: two in its town, and its traveller", 2 + traveller, town.size)
       assertEquals(s"$z: three out in its wilds", 3, wild.size)
       // Its traveller waits in its town, to be taken home (design/mmo.md, *Escorts*)
       val travellers = town.filter(n => QuestDef.givenBy(n.who).exists(_.isEscort))
-      assertEquals(s"$z: its traveller waits in its town", 1, travellers.size)
+      assertEquals(s"$z: its traveller waits in its town", traveller, travellers.size)
       assertFalse(s"$z: nobody out in its wilds is a traveller", wild.exists(n => QuestDef.givenBy(n.who).exists(_.isEscort)))
       // The zone's first giver straight in front of whatever is at the middle of its region as the game
       // draws it, so nothing built there hides them; the town's other in front of the middle too
       val first = w.npcs.head
-      assertEquals(s"$z's first is its first giver", NpcDef.all.take(9).find(_.zone == z).get, first.who)
+      assertEquals(s"$z's first is its first giver", NpcDef.firstGiverOf(z), first.who)
       assertTrue(s"${first.who.name} stands before the middle of ${region.name}", first.x > region.x && first.x - region.x == first.y - region.y)
       for (n <- town) assertTrue(s"${n.who.name} stands in front of the middle of ${region.name}", n.x + n.y > region.x + region.y)
       for (n <- w.npcs) {
@@ -340,7 +381,7 @@ class WorldMapsTest {
     for (from <- WorldRegistry.MmoZones; to <- WorldRegistry.MmoZones) {
       var at = from
       var gates = 0
-      while (at != to && gates <= 4) {
+      while (at != to && gates <= WorldRegistry.MmoZones.size) {
         val side = Escort.nextGate(at, to)
         val gate = zones(at).gate(side)
         assertNotNull(s"$at has a $side gate, on the way from $from to $to", gate)
@@ -573,7 +614,8 @@ class WorldMapsTest {
   @Test def aGateThatLeadsNowhereOrNotBackIsFound(): Unit = {
     val east = citadel.gate("east")
     def leading(g: Gate): List[String] =
-      ZoneBorders.pairProblems(WorldRegistry.MmoHubZone, copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ()), zones)
+      ZoneBorders.pairProblems(WorldRegistry.MmoHubZone, copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ()), zones,
+        origins)
     assertTrue(leading(east.copy(to = "atlantis")).exists(_.contains("isn't a zone")))
     assertTrue(leading(east.copy(toGate = "east")).exists(_.contains("no gate")))
     assertTrue(leading(east.copy(to = "dunes", toGate = "north")).exists(_.contains("not back")))
@@ -599,7 +641,7 @@ class WorldMapsTest {
     }
 
   @Test def everyBuildingsInsideIsARoomWithOneDoorBackOut(): Unit = {
-    assertEquals(27, insides.size)
+    assertEquals("a shop, a tavern and a bank in every town", WorldRegistry.MmoZones.size * 3, insides.size)
     for ((z, w) <- insides) {
       assertEquals(s"$z is named for its building", WorldRegistry.mmoZoneTitle(z), w.name)
       assertEquals(s"$z: one region, the room", Seq(w.name), w.regions.map(_.name))
@@ -1168,7 +1210,11 @@ object ZoneBorders {
     out.result()
   }
 
-  def pairProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
+  /** Each gate of `zone` against the one it leads to: leading back, and its pad across the line from
+    * this one's, in the world's cells (`origins`: where each zone's map begins in them; two zones
+    * side by side begin together along their line unless one has the sea's margin at an end of it
+    * and the other a border). */
+  def pairProblems(zone: String, w: WorldData, zones: Map[String, WorldData], origins: Map[String, (Int, Int)]): List[String] = {
     val out = List.newBuilder[String]
     for (g <- w.gates if !g.door) zones.get(g.to) match {
       case None => out += s"gate ${g.name}: it leads to ${g.to}, which isn't a zone"
@@ -1179,9 +1225,10 @@ object ZoneBorders {
           out += s"gate ${g.name}: ${g.to}'s gate ${g.toGate} leads to ${pair.to}'s ${pair.toGate}, not back"
         else {
           val mine = sideOf(g, w)
+          val ((ox, oy), (tx, ty)) = (origins(zone), origins(g.to))
           val across = mine match {
-            case Some("east") | Some("west") => (g.padY, g.padHeight) == ((pair.padY, pair.padHeight))
-            case Some(_) => (g.padX, g.padWidth) == ((pair.padX, pair.padWidth))
+            case Some("east") | Some("west") => (oy + g.padY, g.padHeight) == ((ty + pair.padY, pair.padHeight))
+            case Some(_) => (ox + g.padX, g.padWidth) == ((tx + pair.padX, pair.padWidth))
             case None => false
           }
           if (!across || sideOf(pair, there) != mine.map(Facing))
