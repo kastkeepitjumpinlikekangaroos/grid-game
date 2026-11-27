@@ -59,7 +59,7 @@ private[render] final class RenderContext(val client: GameClient, clock: FrameCl
   var overlayScale = 1.0
   // Cached background type ID (avoids per-frame string matching in 3 places): the world's, or in a
   // world made of regions (the MMO's) the region we stand in's
-  var bgType: Byte = 0 // 0=sky, 1=cityscape, 2=space, 3=desert, 4=ocean, 5=snow, 6=sea, 7=volcano, 8=night
+  var bgType: Byte = 0 // 0=sky, 1=cityscape, 2=space, 3=desert, 4=ocean, 5=snow, 6=sea, 7=volcano, 8=night, 9=indoors
   // The region of the world we stand in this frame (the MMO's: design/mmo.md), or null: the
   // wilderness between them, or any map a lobby plays
   var currentRegion: com.gridgame.common.model.Region = null

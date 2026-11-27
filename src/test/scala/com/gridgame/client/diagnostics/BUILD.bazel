@@ -23,4 +23,6 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("diagnostics_test", "DiagnosticsTest.scala"),
     # A report put together: what goes in its zip and report.json; the outbox keeping it until it is sent
     ("report_builder_test", "ReportBuilderTest.scala"),
+    # The collector's timer on in the menus and off while a match's window is up
+    ("heap_tuning_test", "HeapTuningTest.scala"),
 ]]

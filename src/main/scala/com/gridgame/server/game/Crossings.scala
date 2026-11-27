@@ -65,7 +65,7 @@ trait Crossings { this: GameInstance =>
 
   /** The CROSSING `word` about the zone `to`, for `playerId`. */
   private[server] def crossingPacket(playerId: UUID, word: Byte, to: String): GameEventPacket = {
-    val zoneIndex = WorldRegistry.MmoZones.indexOf(to)
+    val zoneIndex = WorldRegistry.mmoZoneIndex(to)
     new GameEventPacket(outbox.nextSeq(), playerId, GameEvent.CROSSING, gameId, 0, 0.toShort, 0.toShort, null,
       word, 0.toShort, 0.toShort, (if (zoneIndex >= 0) zoneIndex else 0).toByte)
   }

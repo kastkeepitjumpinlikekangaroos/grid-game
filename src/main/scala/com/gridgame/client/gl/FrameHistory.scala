@@ -19,10 +19,20 @@ import java.util.concurrent.{ArrayBlockingQueue, TimeUnit}
  *
  * Nothing waits on the GPU and nothing is allocated on the thread that draws. `capture`, called once
  * the frame is drawn and before the swap, does nothing at all most frames; when one is due it blits the
- * window into a small framebuffer and starts reading that into a pixel buffer object without waiting
- * for it, and copies out the one it started a capture ago, long since done, into a buffer from a pool.
- * A thread of its own turns those into JPEGs. The renderer never leaves the scissor test on, which a
- * blit would be clipped by.
+ * window into a small framebuffer, which is the GPU's work alone. `beginFrame`, called at the top of
+ * every frame before anything is drawn, starts reading that small picture into a pixel buffer object
+ * (the frame after the blit) and copies out the one it started three frames ago, long since done,
+ * into a buffer from a pool. A thread of its own turns those into JPEGs. The renderer never leaves the
+ * scissor test on, which a blit would be clipped by.
+ *
+ * **The read is the next frame's, at its top, because a read begun before the swap made the swap wait.**
+ * Started in `capture`, with the frame's drawing still queued, the read into the pixel buffer cost
+ * nothing itself (under a millisecond) and the swap that followed it stood until the GPU had
+ * finished the whole frame: 10.7 ms on average where a swap takes 0.4 (an M4, OpenGL on Metal, High
+ * at 1080 lines), four times a second, and past a refresh whenever the GPU had more to do, which was
+ * a frame skipped: in a fight, most of all (gl/CLAUDE.md, *The history is read back at the top of a
+ * frame*). At the top of a frame the GPU has nothing of ours waiting, so whatever a driver makes of
+ * the read there is nothing for it to wait behind.
  */
 final class FrameHistory(width: Int = FrameHistory.Width, everyMs: Long = FrameHistory.EveryMs,
                          keepMs: Long = FrameHistory.KeepMs, quality: Int = FrameHistory.Quality) {
@@ -41,6 +51,11 @@ final class FrameHistory(width: Int = FrameHistory.Width, everyMs: Long = FrameH
   private var pendingNanos = 0L
   private var lastNanos = 0L
   private var capturedYet = false
+  // A picture blitted into the small framebuffer and not yet read into a pixel buffer, and when it
+  // was drawn; and how many frames ago the read waiting to be copied out was started
+  private var readDue = false
+  private var blitNanos = 0L
+  private var framesSinceRead = 0
 
   // Frames read back, waiting to be squeezed into JPEGs, and the buffers they come back in
   private final class Staging(val buf: ByteBuffer) {
@@ -60,16 +75,49 @@ final class FrameHistory(width: Int = FrameHistory.Width, everyMs: Long = FrameH
   /** How many frames a capture skipped because the JPEG thread was behind. */
   @volatile var skipped = 0
 
+  /** How many captures have been begun (the render thread's own count). */
+  var captures = 0
+
+  /**
+   * At the top of a frame, before anything of it is drawn: the small picture the last capture left
+   * is read into a pixel buffer, and the one read a few frames ago is copied out. Here because here
+   * the GPU has nothing of ours waiting: whatever the driver makes of a read (see the class's note),
+   * there is nothing for it to wait behind.
+   */
+  def beginFrame(): Unit = {
+    if (fbo == 0) return
+    if (pendingPbo >= 0) {
+      framesSinceRead += 1
+      if (framesSinceRead >= CollectAfterFrames) collect()
+    }
+    if (readDue && pendingPbo < 0) {
+      readDue = false
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo)
+      glBindBuffer(GL_PIXEL_PACK_BUFFER, pbos(nextPbo))
+      glReadPixels(0, 0, targetW, targetH, GL_RGBA, GL_UNSIGNED_BYTE, 0L) // into the buffer, not waited for
+      glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+      glBindFramebuffer(GL_FRAMEBUFFER, 0)
+      pendingPbo = nextPbo
+      pendingW = targetW
+      pendingH = targetH
+      pendingNanos = blitNanos
+      framesSinceRead = 0
+      nextPbo = (nextPbo + 1) % pbos.length
+    }
+  }
+
   /**
    * After a frame is drawn, before the swap, with the window's framebuffer size: a capture if one is
-   * due (the window's own default framebuffer is read, as the player sees it).
+   * due (the window's own default framebuffer is read, as the player sees it). Only the blit into the
+   * small framebuffer, which is the GPU's work alone; the read back is the next frame's ([[beginFrame]]).
    */
   def capture(fbWidth: Int, fbHeight: Int, nowNanos: Long): Unit = {
     if (fbWidth <= 0 || fbHeight <= 0 || (capturedYet && nowNanos - lastNanos < everyMs * 1000000L)) return
     lastNanos = nowNanos
     capturedYet = true
+    captures += 1
     if (encoder == null) start()
-    if (pendingPbo >= 0) collect()
+    // The last one not read yet (a frame without a beginFrame): this one takes its place
 
     // Scaled to `width` across, as tall as the window is for that, and even
     val w = width
@@ -79,16 +127,9 @@ final class FrameHistory(width: Int = FrameHistory.Width, everyMs: Long = FrameH
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo)
     glBlitFramebuffer(0, 0, fbWidth, fbHeight, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR)
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo)
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbos(nextPbo))
-    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, 0L) // into the buffer, not waited for
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
     glBindFramebuffer(GL_FRAMEBUFFER, 0)
-    pendingPbo = nextPbo
-    pendingW = w
-    pendingH = h
-    pendingNanos = nowNanos
-    nextPbo = (nextPbo + 1) % pbos.length
+    readDue = true
+    blitNanos = nowNanos
   }
 
   /** The read started a capture ago, done by now: copied out for the JPEG thread. */
@@ -133,6 +174,7 @@ final class FrameHistory(width: Int = FrameHistory.Width, everyMs: Long = FrameH
     targetW = w
     targetH = h
     pendingPbo = -1 // a read of the old size is no good to anyone
+    readDue = false
   }
 
   private def start(): Unit = {
@@ -227,6 +269,8 @@ object FrameHistory {
   val Quality = 70
   /** Frames read back and waiting for the JPEG thread, at most: past that, a capture is skipped. */
   private val Staged = 3
+  /** How many frames after a read into a pixel buffer was started it is copied out: long done. */
+  private val CollectAfterFrames = 3
 
   /** A frame kept: when it was drawn (System.nanoTime) and the JPEG. */
   final case class Frame(nanos: Long, jpeg: Array[Byte])

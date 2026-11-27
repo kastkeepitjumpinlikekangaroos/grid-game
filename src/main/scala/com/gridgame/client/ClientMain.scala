@@ -351,6 +351,8 @@ class ClientMain extends Application with Screens {
     c.knownServers = knownServers
     // The match's packets into its recording, for a problem report (design/diagnostics.md)
     c.packetTap = Diagnostics.packetTap
+    // A zone's map loaded ahead of its gate is made ready to draw on the thread that loads it
+    c.zoneMapLoader = file => com.gridgame.client.render.TerrainTables.loadMap("worlds/" + file)
     c
   }
 
@@ -532,39 +534,12 @@ object ClientMain {
   private[client] val isMac = osName.contains("mac")
   private[client] val isLinux = osName.contains("linux")
 
-  /**
-   * Let the heap give memory back. The JVM's defaults suit a server: the heap grows to
-   * whatever the busiest moment needed and keeps it, since HotSpot only shrinks after a
-   * full GC or a concurrent cycle and G1 rarely runs either in a game this light on
-   * allocation. So a client that had been through a match sat in the menus holding
-   * several hundred MB of heap it wasn't using. These are manageable flags, set here so
-   * they apply however the game was launched (bazel run, the packaged app, java -jar);
-   * a value given on the command line wins.
-   *
-   *  - G1PeriodicGCInterval: when no GC has run for 30s, run a concurrent cycle, which is
-   *    when G1 returns memory (JEP 346). It never fires while a match is allocating.
-   *  - Min/MaxHeapFreeRatio: shrink to at most 30% free rather than 70%.
-   */
-  private def tuneHeap(): Unit = {
-    try {
-      val hotspot = java.lang.management.ManagementFactory
-        .getPlatformMXBean(classOf[com.sun.management.HotSpotDiagnosticMXBean])
-      def setIfDefault(name: String, value: String): Unit =
-        if (hotspot.getVMOption(name).getOrigin == com.sun.management.VMOption.Origin.DEFAULT)
-          hotspot.setVMOption(name, value)
-      setIfDefault("MinHeapFreeRatio", "10") // first: Min may not exceed Max
-      setIfDefault("MaxHeapFreeRatio", "30")
-      setIfDefault("G1PeriodicGCInterval", "30000")
-    } catch {
-      case _: Throwable => // not HotSpot: nothing to tune
-    }
-  }
-
   def main(args: Array[String]): Unit = {
     // First, before anything prints: the log on disk catches it all, and the run before this one is
     // looked at (design/diagnostics.md)
     Diagnostics.install(args.toSeq)
-    tuneHeap()
+    // The heap given back in the menus, and nothing collected on a timer in a match (HeapTuning)
+    com.gridgame.client.diagnostics.HeapTuning.install()
     // Client telemetry is opt-in. Enable with `--telemetry` flag or `GRIDGAME_TELEMETRY=1`.
     val telemetryEnabled = args.contains("--telemetry") ||
       sys.env.get("GRIDGAME_TELEMETRY").exists(v => v == "1" || v.equalsIgnoreCase("true"))

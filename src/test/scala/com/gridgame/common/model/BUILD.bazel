@@ -45,6 +45,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("ability_description_test", "AbilityDescriptionTest.scala", []),
     ("tile_test", "TileTest.scala", ["//sprites:sprite_files"]),
     ("ground_edges_test", "GroundEdgesTest.scala", ["//sprites:sprite_files"]),
+    # The rock that stands in masses: its levels, its pieces, and the pieces in the tile atlas
+    ("cliffs_test", "CliffsTest.scala", ["//sprites:sprite_files"]),
     # What the client picks for a trap, a blink or a shove, the server takes: random ground and every map
     ("placement_agreement_test", "PlacementAgreementTest.scala", ["//worlds:world_files"]),
 ]]

@@ -48,7 +48,7 @@ class GameClientZoneTest {
 
   private def crossing(word: Byte = CrossingWord.GOING, zone: String = "wildwood"): GameEventPacket =
     new GameEventPacket(nextSeq(), t.id, GameEvent.CROSSING, 40.toShort, 0, 0.toShort, 0.toShort, null, word,
-      0.toShort, 0.toShort, WorldRegistry.MmoZones.indexOf(zone).toByte)
+      0.toShort, 0.toShort, WorldRegistry.mmoZoneIndex(zone).toByte)
 
   /** `p` heard on connection `conn`, and the packet thread's queue played. */
   private def heard(conn: AnyRef, p: Packet): Unit = { c.heardFromServer(conn, p); c.processQueued() }
@@ -276,6 +276,20 @@ class GameClientZoneTest {
     assertTrue(entry.byUs)
     assertEquals(com.gridgame.client.i18n.I18n.characterName(CharacterDef.get(CharacterId.Vampire.id)), entry.victimName)
     assertEquals(CharacterId.Vampire.id, entry.victimCharacter)
+  }
+
+  @Test def throughABuildingsDoorTheCutNamesItsInside(): Unit = {
+    // design/mmo.md, *Buildings*: a door is a gate, and the CROSSING names the inside by its number,
+    // which comes after the nine zones'
+    inTheWorld()
+    t.join(other, 25, 12)
+    heard(zoneA, crossing(zone = "citadel_tavern"))
+    assertTrue(c.inNeitherZone)
+    assertEquals("citadel_tavern", c.zoneChange.zone)
+    assertEquals("faded through the building's own name", "The Crown and Tankard", c.zoneChange.title)
+    assertTrue("the town left behind", c.getPlayers.isEmpty)
+    // Every building's inside is called by its own name through the fade
+    assertEquals("The Sandstone Treasury", new ZoneChangeState("dunes_bank", 0L).title)
   }
 
   @Test def theFrameFadesThroughTheZonesName(): Unit = {

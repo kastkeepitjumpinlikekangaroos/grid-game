@@ -17,7 +17,7 @@ import javafx.scene.paint.Color
 import javafx.stage.Screen
 import javafx.stage.Stage
 import com.gridgame.client.game.ClientState
-import com.gridgame.client.render.{FrameClock, GLGameRenderer}
+import com.gridgame.client.render.{FrameClock, GLGameRenderer, GLSpriteGenerator, TerrainTables}
 import com.gridgame.client.ui.screens.{ReportAbout, ScoreboardScreen, Screens}
 import com.gridgame.common.diagnostics.Recording.{FrameFlags, IncidentKind, NoticedKind}
 import org.lwjgl.opengl.{GL11, GL20, GL30}
@@ -65,6 +65,11 @@ private[client] final class MatchWindow(app: Screens) {
     // The renderer, placing everything it moves itself (other players) at the frame's time, as the
     // client places us and the projectiles: on the display's cadence (FramePacer, below)
     glRenderer = new GLGameRenderer(client, FrameClock.onFrames(() => client.frameNanos))
+    // Its characters' sheets read and decoded on a thread of their own, never in a frame
+    GLSpriteGenerator.inBackground = true
+    // and nothing collected on a timer while it is up: the menus' collection every 30 seconds was
+    // two pauses of 2 to 6 ms in a match that fills the heap once a minute or two (HeapTuning)
+    com.gridgame.client.diagnostics.HeapTuning.matchBegins()
     client.setRejoinListener(() => glRenderer.resetVisualPosition())
 
     // Prevent JavaFX from shutting down when we hide the last stage
@@ -131,6 +136,7 @@ private[client] final class MatchWindow(app: Screens) {
     })
     glWindow.onPointerMoved((x, y) => glMouseHandler.onCursorPos(x, y))
     org.lwjgl.glfw.GLFW.glfwSetMouseButtonCallback(glWindow.handle, (_, button, action, mods) => glMouseHandler.onMouseButton(button, action, mods))
+    org.lwjgl.glfw.GLFW.glfwSetScrollCallback(glWindow.handle, (_, _, dy) => glMouseHandler.onScroll(dy))
 
     // Focus callback: clear keys when window loses focus
     var windowFocused = true
@@ -223,6 +229,11 @@ private[client] final class MatchWindow(app: Screens) {
             return
           }
 
+          // The history's last capture read back now, before anything of this frame is drawn and with
+          // nothing of ours left for the GPU to do: read as it was captured, before the swap, the swap
+          // waited for the GPU to finish the frame, four times a second (gl/CLAUDE.md, *The history is
+          // read back at the top of a frame*)
+          if (Diagnostics.recorder != null) frameHistory.beginFrame()
           // The frame, which reads the pointer into the world once it has moved the camera (onCamera)
           glRenderer.render(deltaSec, glWindow.fbWidth, glWindow.fbHeight, glWindow.width, glWindow.height)
           // The pointer, over everything, where the mouse is now: only over this window while it has
@@ -232,13 +243,16 @@ private[client] final class MatchWindow(app: Screens) {
             glRenderer.drawCursor(glWindow.pointerX, glWindow.pointerY, glWindow.fbWidth, glWindow.width, glWindow.height)
           // A moment marked: the frame as the player sees it, pointer and all, before it goes to the screen
           if (markRequested) { markRequested = false; markMoment() }
-          // And a small one now and then for the history, read back without waiting (nothing most frames)
+          // And a small one now and then for the history: blitted here, read back as the next frame
+          // begins (nothing most frames)
           if (Diagnostics.recorder != null) frameHistory.capture(glWindow.fbWidth, glWindow.fbHeight, frameStartNs)
           glWindow.swapBuffers()
 
           // The scoreboard's portraits, cut as the match goes, so it comes up with them; a portrait
-          // that can't be had is no reason to end the match, as anything thrown here would
-          if (frameStartNs - lastPreparedNs >= 2_000_000_000L) {
+          // that can't be had is no reason to end the match, as anything thrown here would. Not in
+          // the MMO's world, which ends in no scoreboard: there it was a sheet decoded and a portrait
+          // kept for every character, mob and townsperson that ever walked into sight
+          if (!client.isMmoMode && frameStartNs - lastPreparedNs >= 2_000_000_000L) {
             lastPreparedNs = frameStartNs
             try ScoreboardScreen.prepare(client)
             catch { case e: Exception => System.err.println(s"MatchWindow: couldn't ready the scoreboard's portraits ($e)") }
@@ -348,6 +362,7 @@ private[client] final class MatchWindow(app: Screens) {
     Diagnostics.matchEnded(how)
     renderLoop.stop()
     renderLoop = null
+    com.gridgame.client.diagnostics.HeapTuning.matchEnds()
     client.gameOverListener = null
     disposeHistory()
     if (glRenderer != null) { glRenderer.dispose(); glRenderer = null }
@@ -470,6 +485,9 @@ private[client] final class MatchWindow(app: Screens) {
       // A zone's map loaded ahead as we neared its gate, on a thread of its own (ZoneChange)
       val ahead = client.preloadedWorld(worldFileName)
       val world = if (ahead != null) ahead else WorldLoader.load(worldPath)
+      // and what its terrain's painters read of it worked out here, on the packet thread, not in the
+      // render thread's first frame of it (render/TerrainTables: a zone's is 60 to 100 ms)
+      TerrainTables.prepare(world)
       client.setWorld(world)
       if (glRenderer != null) glRenderer.resetVisualPosition()
       println(s"Loaded world: ${world.name} (${world.width}x${world.height})")

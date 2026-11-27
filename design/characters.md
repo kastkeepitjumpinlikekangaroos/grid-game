@@ -952,7 +952,7 @@ stop it now as they stop a walk.
 
 ## Mobs are characters nobody picks
 
-The MMO's mobs (design/mmo.md, *Mobs*) are characters too: nine more `CharacterDef`s, ids 112 to 120,
+The MMO's mobs (design/mmo.md, *Mobs*) are characters too: forty-five more `CharacterDef`s, ids 112 to 156,
 in `common/model/roster/Mobs.scala`, each with a sheet, health, a pace and a primary attack, so a
 match draws, strikes, slows and kills one as it does anyone. They are not in the roster:
 `CharacterDef.all` is the 112 a player picks from and `isValid` what the server takes as a pick, and
@@ -961,10 +961,12 @@ file's rules is about them: a mob's health and pace are its own, outside its rol
 at 0.40, a Jackal's 60 at 0.88), it has no abilities, and what it does is the server's (`game/Mobs`),
 not a bot's or a player's. Only the cap on a hit holds for both: no blow over 55. `MobRosterTest` holds
 them to their own rules; `RosterBalanceTest`, `KitTest` and the rest walk `all`, and so never see one.
-A new mob is an id, a blow in `Mobs.variants` (with its look, glow and sound in
-`GLProjectileRenderers` and `AbilitySounds`), a line in `Mobs.characters`, a sheet
-(`scripts/generate_mobs_<row>.py`, scripts/SPRITES.md, *The mobs*), its name in each language's
-catalog, and a zone whose camps name it (`scripts/generate_realm.py`, `REGIONS`' `mob`).
+A new mob is an id (past 127 it is a negative byte: count by `id & 0xFF`), a blow (one of
+`Mobs.variants`' that strikes as it does, or a new one there with its look, glow and sound in
+`GLProjectileRenderers` and `AbilitySounds`: a type's id is a byte and few are left, so mobs that
+strike alike share), a line in `Mobs.characters`, a sheet (`scripts/generate_mobs_<zone>.py`,
+`sprite_roster.MOBS`; scripts/SPRITES.md, *The mobs*), its name in each language's catalog, and a land
+whose camps name it (`scripts/generate_realm.py`, `MOBS`: every land of every zone has one).
 
 ## Adding a new character
 

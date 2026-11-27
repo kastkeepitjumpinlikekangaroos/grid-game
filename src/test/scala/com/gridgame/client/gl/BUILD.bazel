@@ -43,6 +43,17 @@ scala_junit_test(
     ],
 )
 
+# The bloom of a dense scene: which scenes get it, and its glow as wide as the half-size chain's
+scala_junit_test(
+    name = "dense_bloom_test",
+    srcs = ["DenseBloomTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
 # The graphics quality and resolution: the player's choices, kept between runs, the world's lines capped
 scala_junit_test(
     name = "render_quality_test",

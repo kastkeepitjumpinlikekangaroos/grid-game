@@ -32,7 +32,7 @@ object GameEvent {
   val OUT_OF_SIGHT: Byte = 9
   /** In the MMO's world, the packet's player (the one it is sent to) and a gate between two zones
     * (design/mmo.md, *Crossing*): what became of their step onto its pad in `rank` ([[CrossingWord]]),
-    * and the zone the gate leads to in `teamId` (its place in WorldRegistry.MmoZones). By TCP. GOING
+    * and the zone the gate leads to in `teamId` (its place in WorldRegistry.MmoAllZones, a building's inside after the nine: `mmoZoneIndex`). By TCP. GOING
     * comes from the zone they leave, at once: the cut in what it says, nothing of it after this taken;
     * a refusal from that zone too; TO_THE_HUB from the server they are logged in to. */
   val CROSSING: Byte = 10
@@ -77,7 +77,8 @@ object CrossingWord {
  * a server before 2026-11-15, which didn't say), and a SIGHT's cell.
  *
  * rank: a SCORE_ENTRY's place; a KILL's victim's character, plus one (0: not said, from a server before
- * 2026-11-22), for a client that doesn't know the victim (killed in a zone the killer has left); a
+ * 2026-11-22; read it unsigned, `& 0xFF`: a mob's id runs past 127), for a client that doesn't know
+ * the victim (killed in a zone the killer has left); a
  * CROSSING's word (CrossingWord), its zone in teamId.
  */
 class GameEventPacket(

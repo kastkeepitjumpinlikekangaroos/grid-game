@@ -26,8 +26,12 @@ class GroundEdgesTest {
     new WorldData("test", rows.head.length, rows.length, tiles, Seq(new Position(0, 0)))
   }
 
-  private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater, Tile.Water, Tile.Lava, Tile.Ice, Tile.Dirt,
-    Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash, Tile.Grass, Tile.DeadGrass)
+  private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater, Tile.Water, Tile.Lava, Tile.Stone,
+    Tile.Cobblestone, Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
+    Tile.Grass, Tile.DeadGrass)
+  // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
+  // grows spills over a road's edge
+  private val paved = Seq(Tile.Stone, Tile.Cobblestone)
 
   // What a cell shows at a point: its edge over its own ground, which is its layer's colour wherever
   // an edge can reach (its tile's details keep to the middle)
@@ -59,11 +63,19 @@ class GroundEdgesTest {
     assertEquals("each detail ground has one plain ground", detailOf.size, detailOf.map(_._1).distinct.size)
     assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
     // every walkable tile is a layer's own ground, a detail of one, or built in pieces
-    val built = Set[Tile](Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows)
+    val built = Set[Tile](Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows,
+      Tile.Threshold, Tile.Floorboards, Tile.Rug)
     for (t <- Tile.all if t.walkable)
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
-    assertTrue("the shader packs a layer into four bits", Count <= 16)
-    for (t <- Seq(Tile.Planks, Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
+    // the pavings lie under everything that grows, and over the water, the lava and open space
+    for (t <- paved; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
+                                 Tile.Grass, Tile.DeadGrass))
+      assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
+    for (t <- paved; under <- Seq(Tile.Void, Tile.DeepWater, Tile.Water, Tile.Lava))
+      assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
+    assertTrue("the renderer packs a layer into five bits", Bits == 5 && Count <= (1 << Bits))
+    for (t <- Seq(Tile.Planks, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
+                  Tile.Threshold, Tile.Floorboards, Tile.Rug,
                   Tile.Cliff, Tile.Tree, Tile.Fence, Tile.Obsidian, Tile.Toxic, Tile.Crypt, Tile.Mesa, Tile.Basalt))
       assertEquals(t.name, 0, layerOf(t))
     assertEquals("one colour and one look a layer", Count, base.length)
@@ -92,7 +104,9 @@ class GroundEdgesTest {
     val cw = Constants.TILE_ATLAS_CELL_W; val ch = Constants.TILE_ATLAS_CELL_H
     // just inside the diamond's four corners, centred at (40, 92), 80 by 40: top, right, left, bottom
     val corners = Seq((40, 74), (cw - 4, 92), (3, 92), (40, 110))
-    for (t <- layered ++ detailOf.map(_._1); f <- 0 until 4) {
+    // (but a paving's, whose tile is its slabs and the joints between them: what it paints over the
+    // water beside it is its colour without its joints, half a cell of it at most)
+    for (t <- layered.filterNot(paved.contains) ++ detailOf.map(_._1); f <- 0 until 4) {
       // The deck's plates are two cells across, its four frames a plate's quarters (Tile.variantAt):
       // only a quarter's outer corner is the deck's margin, its others the plate's middle, a shade off
       // it. What spills over a deck cell's edge is the margin's colour.

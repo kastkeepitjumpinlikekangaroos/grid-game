@@ -371,6 +371,9 @@ object LoadDriver {
 
 
   /** A player of `--in`: its client, the zone it is going to and the one it is in, its walk and shots. */
+  // A building's door is no way anywhere: the players' ways keep off its step, or one would go inside
+  private def onADoor(w: WorldData, x: Int, y: Int): Boolean = { val g = w.gateAt(x, y); g != null && g.door }
+
   private final class Settler(val c: GameClient, val id: UUID, val rnd: Random, val target: String) {
     @volatile var zoneFile: String = WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone)
     @volatile var dx = 1
@@ -397,7 +400,8 @@ object LoadDriver {
     val dirs = Seq((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
 
     // The way from zone to zone: the gate to take out of each toward each other, by the fewest crossings
-    val gatesOf: Map[String, Seq[Gate]] = WorldRegistry.MmoZones.map(z => z -> load(WorldRegistry.mmoZoneFile(z)).gates).toMap
+    // (The gates between zones: a building's door leads into a room, and nobody walks through one to get anywhere)
+    val gatesOf: Map[String, Seq[Gate]] = WorldRegistry.MmoZones.map(z => z -> load(WorldRegistry.mmoZoneFile(z)).gates.filterNot(_.door)).toMap
     def nextGate(from: String, to: String): String = {
       val firstGate = mutable.Map[String, String]()
       val queue = new java.util.ArrayDeque[String]()
@@ -422,7 +426,7 @@ object LoadDriver {
         val at = queue.poll(); val x = at % w.width; val y = at / w.width
         for ((dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1))) {
           val nx = x + dx; val ny = y + dy
-          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
+          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && !onADoor(w, nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
             dist(ny * w.width + nx) = dist(at) + 1
             queue.add(ny * w.width + nx)
           }
@@ -644,7 +648,7 @@ object LoadDriver {
         val at = queue.poll(); val x = at % w.width; val y = at / w.width
         for ((dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1))) {
           val nx = x + dx; val ny = y + dy
-          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
+          if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && w.isWalkable(nx, ny) && !onADoor(w, nx, ny) && dist(ny * w.width + nx) == Int.MaxValue) {
             dist(ny * w.width + nx) = dist(at) + 1
             queue.add(ny * w.width + nx)
           }

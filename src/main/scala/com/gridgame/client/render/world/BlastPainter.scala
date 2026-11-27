@@ -13,6 +13,9 @@ import com.gridgame.client.render.blasts.GLBlastRenderers
 private[render] final class BlastPainter(ctx: RenderContext) {
   import ctx._
 
+  /** Every blast's style made now, as the window opens, not in the frame of the match's first blast. */
+  def warmUp(): Unit = GLBlastRenderers.hasStyle(0.toByte)
+
   // ── Blasts: every explosion and splash, drawn as whoever threw it (GLBlastRenderers) ──
   // Gathered once a frame into flat arrays (collect), then drawn in two layers (draw), and read
   // again for their lights and the air they shake.

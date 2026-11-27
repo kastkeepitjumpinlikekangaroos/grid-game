@@ -253,14 +253,32 @@ object ProjectileType {
 
   // The MMO's mobs' blows (design/mmo.md, *Mobs*; roster/Mobs.scala): each a type the roster throws
   // already, its flight and look, with a damage of its own: light for the mobs that run, heavy for
-  // the ones that lumber. No character a player picks throws any of them.
-  val RAT_BITE: Byte = -47            // 209: Giant Rat's CLAW_SWIPE
-  val BOAR_GORE: Byte = -46           // 210: Wild Boar's HORN
-  val YETI_SLAM: Byte = -45           // 211: Yeti's HAMMER, a block of ice
-  val CRAB_PINCH: Byte = -44          // 212: Reef Crab's CLAW_SWIPE
-  val SHAMBLER_MAUL: Byte = -43       // 213: Shambler's GHOUL_CLAW, without its poison
-  val DRONE_ZAP: Byte = -42           // 214: Scrap Drone's LASER, a few cells long
-  val MAGMA_SMASH: Byte = -41         // 215: Magma Brute's HAMMER, a fist of fire that burns
-  val JACKAL_BITE: Byte = -40         // 216: Jackal's CLAW_SWIPE
-  val COLOSSUS_FIST: Byte = -39       // 217: Marble Colossus's HAMMER, a fist of stone
+  // the ones that lumber. No character a player picks throws any of them. A blow is named for what
+  // it is, not whose: mobs that strike alike share one (there are forty-five mobs and a type's id is
+  // a byte), and each of the first nine was one mob's own until the lands had mobs of their own.
+  val MOB_NIP: Byte = -47             // 209: CLAW_SWIPE, the smallest bite (the Giant Rat's, the Scarab's)
+  val MOB_GORE: Byte = -46            // 210: HORN, a light gore or butt (the Wild Boar's, the Stag's, the Crag Ram's, the Satyr's)
+  val MOB_ICE_SLAM: Byte = -45        // 211: HAMMER, a block of ice (the Yeti's, the Snowman's)
+  val MOB_PINCH: Byte = -44           // 212: CLAW_SWIPE, a heavy claw (the Reef Crab's)
+  val MOB_MAUL: Byte = -43            // 213: CLAW_SWIPE, heavy, and a second slowed (the Shambler's, the Giant Toad's)
+  val MOB_ZAP: Byte = -42             // 214: LASER, a few cells long (the Scrap Drone's)
+  val MOB_FIRE_SMASH: Byte = -41      // 215: HAMMER, a fist of fire that burns (the Magma Brute's, the Bronze Bull's)
+  val MOB_BITE: Byte = -40            // 216: CLAW_SWIPE, a bite (the Jackal's, the Badger's, the Giant Bat's)
+  val MOB_STONE_FIST: Byte = -39      // 217: HAMMER, a fist of stone (the Marble Colossus's)
+  // The ones that came with the lands' own mobs (2026-11-26)
+  val MOB_PECK: Byte = -38            // 218: TALON, a light jab of a beak (the Goose's, the Penguin's, the Vulture's)
+  val MOB_CLAWS: Byte = -37           // 219: CLAW_SWIPE, a rake of claws (the Panther's, the Scrub Stalker's, the Skeleton's)
+  val MOB_STING: Byte = -36           // 220: STINGER, light, and a little poison (the Giant Bee's)
+  val MOB_SCORCH: Byte = -35          // 221: CLAW_SWIPE, a bite that burns a little (the Salamander's, the Ash Hound's)
+  val MOB_SPORES: Byte = -34          // 222: a puff of spores from a few cells off, which poisons a little (the Sporeling's)
+  val MOB_SPLASH: Byte = -33          // 223: a spit of water from a few cells off (the Mudskipper's)
+  val MOB_SNOWBALL: Byte = -32        // 224: a snowball from a few cells off (the Snow Monkey's)
+  val MOB_WISP: Byte = -31            // 225: a bolt of ghost light from a few cells off (the Wisp's)
+  val MOB_SHARD: Byte = -30           // 226: FROST_SHARD, a sliver of crystal from a few cells off (the Shardling's)
+  val MOB_QUILL: Byte = -29           // 227: ARROW, a bronze feather from a few cells off (the Stymphalian Bird's)
+  val MOB_EMBER: Byte = -28           // 228: EMBER_SHOT, a thrown ember that burns a little (the Cinder Imp's)
+  val MOB_SMASH: Byte = -27           // 229: HAMMER, a club, a flail, a fist (the Ogre's, the Scarecrow's, the Gargoyle's,
+                                      //      the Drill Bot's, the Saguaro's, the Glasshorn's)
+  val MOB_CHOMP: Byte = -26           // 230: CLAW_SWIPE, great jaws (the Snapping Turtle's, the Bull Seal's, the Dustworm's, the Hippo's)
+  val MOB_VENOM_BITE: Byte = -25      // 231: CLAW_SWIPE, heavy, and a poison (the Monitor Lizard's)
 }

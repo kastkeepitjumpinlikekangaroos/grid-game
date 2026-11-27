@@ -78,7 +78,7 @@ scala_binary(
     resources = RESOURCES,
     # Heap: start small and stop at 768MB rather than the JVM's default of a quarter of RAM.
     # The live set is well under 100MB; the rest of the heap tuning (giving memory back when
-    # idle) is set at runtime in ClientMain.tuneHeap so it also applies to java -jar.
+    # idle) is set at runtime in HeapTuning.install (client/diagnostics) so it also applies to java -jar.
     # Keep in step with the Java options in scripts/build_macos_app.sh,
     # scripts/build_windows_exe.ps1 and scripts/build_linux_package.sh, which is where the
     # packaged apps get them.
@@ -147,6 +147,17 @@ scala_binary(
     name = "render_bench",
     main_class = "com.gridgame.client.devtools.RenderBench",
     resources = RESOURCES,
+    deps = ["//src/main/scala/com/gridgame/client/devtools"] + HOST_NATIVES,
+)
+
+# Dev tool: a real session against a running server, walked and fought by an autopilot: how far
+# apart the frames came, what each thread used, and what came with each long frame. With the
+# client's own heap. Not shipped. See LiveBench.
+scala_binary(
+    name = "live_bench",
+    main_class = "com.gridgame.client.devtools.LiveBench",
+    resources = RESOURCES,
+    jvm_flags = ["-Xms64m", "-Xmx768m"],  # see the client target
     deps = ["//src/main/scala/com/gridgame/client/devtools"] + HOST_NATIVES,
 )
 

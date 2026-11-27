@@ -16,17 +16,21 @@ its wilds have **mobs** in them, a kind of creature for each zone, living in cam
 it up, every quest pays some, whoever dies drops all they carry, and somewhere in each zone's wilds
 stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). And since then each
 zone's town has **people of its own walking its streets**, who keep its peace: whoever strikes another
-player there is wanted, and every one of them comes for them (*Townsfolk*). A match is told as it always was: none of this is a match's.
+player there is wanted, and every one of them comes for them (*Townsfolk*); and each town has **a shop, a
+tavern and a bank** to walk into, each building's inside a zone of its own, its peace kept by people
+of its own (*Buildings*). A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
-`worlds/the_realm.json`, 1500 cells square (forty times a large map), made by
-`scripts/generate_realm.py` (scripts/CLAUDE.md, *The MMO's world*). Nine regions on a three by
-three grid, each the ground of a theme of characters in the middle of a block of wilds of its own,
-480 cells across, a border between every two blocks (a range of hills, forest or rock, with a
-gatehouse at the end of a long pass where the road between them crosses it), the sea all round. It is
-played as the nine zones cut from it (*Cut into zones*), not whole: the whole map is still made, since
-the zones are cut from it and a map of the world would be drawn from it.
+`worlds/the_realm.json`, 2,220 cells square, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
+*The MMO's world*). Nine zones on a three by three grid of blocks 720 cells across, **each a shape of
+its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
+valleys), its region (the ground of a theme of characters, its town) somewhere in it and not always
+in the middle, its wilds several lands that look nothing like one another, and whatever of its block
+is not its ground the sea or the range that closes it in. A border runs between every two blocks, with
+a gatehouse at the end of a long pass where the road between them crosses it, and the sea lies all
+round. It is played as the nine zones cut from it (*Cut into zones*), not whole: the whole map is
+still made, since the zones are cut from it and a map of the world would be drawn from it.
 
 | | west | middle | east |
 |---|---|---|---|
@@ -56,23 +60,48 @@ the zones are cut from it and a map of the world would be drawn from it.
     statues and cypresses, and round it are a theatre (arcs of marble seats about its floor), the
     agora (two stoas, stalls, a fountain), a sanctuary of pools in broken colonnades with a round
     shrine, and villas among their vines.
-- **A region is entered by its ways in**: a way nine cells wide through its rim facing each of its
-  neighbours on the grid (seven planks over the Archipelago's sea, a deck seven wide over the
-  Colony's open space, a drawbridge over the Citadel's moat). A road seven wide winds from each to
-  the gatehouse on the border it faces: a ring of roads round the Citadel and four out from it.
-- **Its wilds are most of its zone**: 120 to 130 cells deep from the region's rim to each border and
-  far more toward the corners of its block, four times the ground the region itself has (they were a
-  ring forty cells deep until 2026-11-23, when the owner asked for room to fight in). They are the
-  biome of the region: snow round the Tundra, meadows and woods round the Wildwood, beaches and palms
-  round the Archipelago, dead grass and dead trees round the Necropolis (its roads lit by lanterns),
-  farmland round the Citadel, rocky badlands round the Colony (its roads lit by the Colony's own
-  masts), ash and burnt trees round the Cinderlands, sand and mesas round the Dunes, flowers and
-  cypresses round the Acropolis.
-- **A zone's wilds are five lands, not one country** (the owner's, 2026-11-24: the wilds were "blocky
-  and boring", one ground with noise on it from rim to border; each zone was to have different,
-  interesting parts). Each biome has five (`generate_realm.LANDS`), laid out by hand round each region,
-  eight parts of the ring about it and four out in the corners of its block (`LAYOUT`), the line
-  between two of them wandering and the two lying in patches across one another along it:
+- **A region is entered by its ways in**: a way nine cells wide through its rim on each side its
+  zone's layout says (`ways`: three or four of them; seven planks over the Archipelago's sea, a deck
+  seven wide over the Colony's open space, a drawbridge over the Citadel's moat), for a road or a
+  trail to leave by.
+- **A zone is a shape, not a box** (the owner's, 2026-11-26: each zone was "just a box", a square with
+  its region in the middle and a ring of wilds round it, and all nine were the same box; each was to be
+  a unique shape with several distinct looking sub-areas, larger than it was, its town where it suits
+  the shape). A zone's ground is laid out by hand (`generate_realm.ZONES`): **lobes**, rounds and
+  lengths of ground each one of its lands, which together are its shape, their outline wandering as a
+  coast does; what its block has besides is the sea (the world's edge, and wherever the layout says),
+  a lake cut out of the ground, or **the range that closes it in** (what closes its biome in:
+  mountains behind pines, forest behind a hedge, mesas, basalt), as deep as the block has room for.
+
+  | Zone | Its shape | Its town |
+  |---|---|---|
+  | The Tundra | a hook of land round a frozen bay, the ice out in the bay walked on, the sea north and west | south-east, on the snowfields |
+  | The Wildwood | a ring of country round a great lake, the sea to the north | south-west of the lake |
+  | The Archipelago | six islands round a lagoon and a strip of mainland along its two borders, joined by boardwalks | on islands of its own in the lagoon |
+  | The Necropolis | a long country winding from its north gate to its south, the sea to the west | on its east side |
+  | The Citadel | the hub: four valleys curling out from the town like a pinwheel's arms, forest and hills between | in the middle |
+  | The Colony | a dust plain with three canyons running east from it to the sea, like the fingers of a hand | in the west, on the plain |
+  | The Cinderlands | a ring of burnt country round a caldera full of lava, the sea west and south | north-east, off the ring |
+  | The Dunes | the lost city in the north-east, mesas west of it, the sand sea running down to the coast | in the lost city |
+  | The Acropolis | a headland in the sea, capes and terraces below the temple city on its height | toward the north |
+
+  Each is **larger than it was**: its block is 720 cells across where it was 480, and the ground of
+  its wilds that can be walked is 230,000 to 295,000 cells where it was 136,000 to 171,000 (1.4 times
+  the Archipelago's, most of which is sea, to twice the Citadel's). A way is never stopped by the
+  shape: where a road or a trail crosses a range it goes by a cut through it, and where it crosses
+  water by a bridge seven wide (the Archipelago's islands are joined by boardwalks, and a trail
+  crosses the Citadel's millpond). A shot flies over water and lava as it always did, so a strait or
+  the caldera is somewhere to be shot across, and no range is.
+- **A zone's wilds are five lands, its sub-areas** (the owner's, 2026-11-24: the wilds were "blocky
+  and boring", one ground with noise on it from rim to border; and 2026-11-26: several distinct
+  looking sub-areas to a zone, each with mobs of its own, which they have had since that evening:
+  *Mobs*). Each biome has five
+  (`generate_realm.LANDS`), and each lobe of a zone's shape is one of them, so **a land is a part of
+  the zone with an outline of its own**: the frozen bay, the hot springs on the north coast, the
+  marsh east of the lake, a canyon, an island. A cell is the land of the lobe it is deepest in; the
+  line between two wanders, and within nine cells of it the two lie in patches across one another.
+  A zone's camps each say which land they stand in (`Camp.area`: *Mobs*), every land has camps, and
+  **every land has a mob of its own** (`generate_realm.MOBS`): what lives in a camp is its land's.
 
   | Zone | Its lands |
   |---|---|
@@ -86,6 +115,13 @@ the zones are cut from it and a map of the world would be drawn from it.
   | The Dunes | the sand sea (ripples, nothing else), the mesas, the oases, the boneyard, the lost city (rows of columns, walls) |
   | The Acropolis | the olive groves and vineyards, the cypress hills, the meadows, the fallen temples, the terraces |
 
+  **A land is told from the next by what a screen of it shows**: its ground where the biome has
+  another to give it (the mire and the fen are wet mud with grass in patches, the heath gravel and bare
+  earth under heather, the fallen temples half paved, the ice fields ice), how wooded it is (a wood is
+  two fifths trees and a field one in fifty), what its woods are (trees, giant toadstools, thorns,
+  crags, cliffs in steps), and what is set out in it. Judged in the game, a screen at a time
+  (2026-11-26): told by drifts of long grass and fallen leaves alone, the Citadel's five lands were
+  one green country.
   A land is its own ground (the biome's, with drifts over it of that ground with a little something
   on it: long grass, fallen leaves, moss, drifted snow, cracked ice, shells, ripples, rubble, cracked
   earth, which are tiles like any other and cost a frame nothing: scripts/CLAUDE.md, *Tile Sprites*),
@@ -95,24 +131,30 @@ the zones are cut from it and a map of the world would be drawn from it.
   their lantern, a rick of hay), and for a land that is worked its *plots*, rectangles on a grid with
   lanes between (fields, paddocks, orchards, vineyards, plots of graves, landing pads, halls of fallen
   columns). No land's name is shown yet (*Not built yet*).
-- **A river runs through each zone** (`RIVERS`): rising under a border's range in one corner of the
-  block, round one side of the region inside its trail, and out to the sea (the Citadel's runs in to
-  its moat and out again on the far side). Water in five, bridged in planks or stone wherever a road or
-  the trail crosses it and every sixty cells besides, seven wide, reeds in its edge; **ice in the
-  Tundra, a dry wash in the Colony and a wadi in the Dunes, walked across anywhere; lava in the
-  Cinderlands**, bridged in stone. A shot flies over one as over any water.
-- **A trail five wide rings each region** out in its wilds, crossing every road (nearer the region
-  there, where a pass's mouth is not far beyond), with **a spur off it toward each corner of the
-  block**, a signpost at each fork, and a place at each spur's end. There are **places to find and to
-  fight over**, fifteen to twenty a zone, each of the land it stands in (`realm_places.WILDS`):
+- **A river runs through most zones** (a zone's `rivers`, drawn by hand): the Tundra's from its
+  eastern range down to the bay, the Wildwood's out of the lake to the sea, the Necropolis's across
+  its south to the sea, the Citadel's in to its moat and out again to its millpond, the Cinderlands'
+  of lava from the caldera to the sea, the Acropolis's down its west side. Water in most, bridged in
+  planks or stone wherever a road or a trail crosses it and every sixty cells besides, seven wide,
+  reeds in its edge; **ice in the Tundra, a dry wash in the Colony and a wadi in the Dunes, walked
+  across anywhere; lava in the Cinderlands**, bridged in stone. Where one crosses a range it runs in
+  a gorge of its own. A shot flies over one as over any water. The Archipelago has none: it has the sea.
+- **Roads and trails are drawn by hand, zone by zone** (a zone's `roads` and `trails`): a road seven
+  wide from a way in to its region to the mouth of each of its gates' passes (the Archipelago's are
+  boardwalks over the lagoon), and trails five wide out into every land, a signpost where each leaves
+  a road and a place at its far end; the Cinderlands' is a ring round the caldera, the Wildwood's
+  round the lake. There are **places to find and to fight over**, sixteen to twenty-nine a zone, each
+  of the land it stands in (`realm_places.WILDS`):
   farmsteads with their fenced fields, hamlets round a green, orchards, lakes (frozen in the Tundra's,
   lava in the Cinderlands'), stone circles, groves with one mouth, hunters' camps round a fire, fishing
   hamlets and wrecks, chapels with their graves, crypt courts, outposts and crash sites, ruined forts,
   oases, caravans, obelisk courts, shrines and vineyards. Lights stand along the roads, each country's
-  own (lamps, the graveyard's lanterns, braziers in the south, the Colony's masts).
+  own (lamps, the graveyard's lanterns, braziers in the south, the Colony's masts). Until 2026-11-26 a
+  trail ringed each region with a spur toward each corner of its block, the same in all nine.
 - **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
   hard borders): a border along every line between two blocks, from the sea to the sea, each block's
-  half of it **a range five to twenty cells deep**, its face wandering, of what closes its biome in
+  half of it **a range five to twenty cells deep at the least** (it is as deep as the zone's shape
+  leaves it: the range that closes a zone in runs on from its border to its ground), its face wandering, of what closes its biome in
   (pines and crags, forest behind a hedge with knolls in it, a palm wood, the cemetery's wall and a
   dark wood, crags, basalt, mesas, cliffs behind cypresses; a range of rock has gullies of boulders,
   scrub or cactus in it, or its tops, all one height, are one flat field as wide as the range). Every
@@ -158,7 +200,8 @@ the zones are cut from it and a map of the world would be drawn from it.
   in none: it is the world's own background (`sky`). It is no map a lobby can pick, so it isn't in
   `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`. It is wider than the empty world a
   client stands in before it is told its map (`Constants.GRID_SIZE`, 1000): what bounds a position
-  is `Constants.MAX_WORLD_SIZE`.
+  is `Constants.MAX_WORLD_SIZE` (2,400 since the world grew to 2,220 across, 2026-11-26: the whole
+  world is loaded by tests and tools only, a zone's map is 800 at the most).
 
 ### Cut into zones
 
@@ -166,9 +209,9 @@ The world is cut on the lines between its blocks into nine **zones**, each a map
 (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
 `necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`; the hub's is the Citadel's,
 `MmoHubZone`), made with it by the same run of the generator: its block and the sea beside it at the
-world's edge, 480 to 510 cells a side, in its own coordinates, cell for cell the world's
+world's edge, 720 to 750 cells a side, in its own coordinates, cell for cell the world's
 (`WorldMapsTest`). Each has its region and no other, that region's spawn points, its region's sky,
-its mobs' **camps** (`WorldData.camps`: *Mobs*), where its quest giver stands (`WorldData.npcs`: *Quests*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
+its mobs' **camps** (`WorldData.camps`: *Mobs*), where its quest givers stand (`WorldData.npcs`: *Quests*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
 its side (`north`, `east`, `south`, `west`), its pad (the zone's half of the gatehouse's way through,
 against the edge of its own ground, which ends in the middle of the border), the zone and gate it
 leads to (the one across the line, whose pad meets it), where someone
@@ -178,8 +221,8 @@ of the zone across (`sky`: what its wilds' light turns toward, above). Twelve pa
 **A zone's map goes on past its borders: its apron** (2026-11-24). Past each line a zone shares with
 another, its map carries forty cells more (`APRON` in the generator), cut from the world like the
 rest: the far half of the border's range, the far half of each gate with its towers and court, the
-pass going on, and whatever of the next zone's country lies beyond. So a zone's map is 520 to 560
-cells a side, the zone's own ground 480 to 510 of that, and the map says which (`bounds` in its file;
+pass going on, and whatever of the next zone's country lies beyond. So a zone's map is 790 or 800
+cells a side, the zone's own ground 720 to 750 of that, and the map says which (`bounds` in its file;
 `WorldData.play`, `inPlay`). **The apron is there to be seen and is nothing to the game**: no cell
 of it can be stood on or stepped to whatever its tile (`isTileWalkable`, and so every step, dash,
 blink, push, trap, spawn and item, which all ask that), and a shot ends where the zone's own ground
@@ -497,9 +540,10 @@ Creatures that live in each zone's wilds and set upon whoever comes too near (bu
 owner's ask: mobs as "a sub-set of character", a kind for each zone that fits it, in fixed places,
 asleep while nobody is about, walking round when someone is and attacking who gets too close; some
 slow and hitting very hard, some quick and hitting lightly, "to give players a chance to kill them";
-nothing for killing one, yet).
+nothing for killing one, yet. And 2026-11-26, once each zone was a shape of five lands: "different
+mobs in each sub region of each zone", so a zone's one mob became five, one to a land).
 
-- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 120;
+- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 156;
   `CharacterDef.mobs`): it has a sheet, health, a pace and a primary attack as every character has,
   and in its zone's match it is a `Player` in the registry, as a lobby's bot is. So everything a match
   does to a player it does to a mob with nothing written for it: it is told to whoever is in sight
@@ -510,33 +554,95 @@ nothing for killing one, yet).
   (`Mob.id`, `Mob.is`: `TeamAssignment.isBot` holds for it too, so it picks nothing up and is saved in
   no results). What is a mob's own is its `MobTraits` (how near it lets anyone come, how long between
   its blows, how near it stands to strike) and the rules below (`Mob`; the server's `game/Mobs`).
-- **One for each zone, of two kinds**:
+- **One for each land of each zone, forty-five in all, of two kinds** (which land a mob lives in is
+  the map's to say: `scripts/generate_realm.py`, `MOBS`, a mob and how many to a camp for each of a
+  biome's five lands; what a mob is, is `Mobs.scala`'s). A zone's five lands are fought five ways:
+  every zone has some that lumber and some that run, and most have one that shoots. Each has a quest
+  for it, given by someone in the zone (*Quests*); the first in each zone was the zone's only mob until
+  2026-11-26, and its quest the zone's only one until 2026-11-27.
 
-  | Zone | Mob | Kind | Health | Pace (a player's is 0.94-1.0) | Its blow | To a camp |
-  |---|---|---|---|---|---|---|
-  | The Citadel | Giant Rat | runs | 55 | 0.80 | a bite, 8 | 5 |
-  | The Wildwood | Wild Boar | runs | 75 | 0.85 | a gore, 12 | 4 |
-  | The Tundra | Yeti | lumbers | 200 | 0.40 | a block of ice, 50 | 3 |
-  | The Archipelago | Reef Crab | lumbers | 180 | 0.36 | a pinch, 45 | 3 |
-  | The Necropolis | Shambler | lumbers | 170 | 0.38 | a maul, 46, and a second slowed | 3 |
-  | The Colony | Scrap Drone | runs | 50 | 0.90 | a zap from up to five cells, 9 | 4 |
-  | The Cinderlands | Magma Brute | lumbers | 210 | 0.35 | a fist of fire, 44, and a burn of 12 | 3 |
-  | The Dunes | Jackal | runs | 60 | 0.88 | a bite, 10 | 5 |
-  | The Acropolis | Marble Colossus | lumbers | 230 | 0.33 | a fist of stone, 54 | 2 |
+  | Zone | Its land | Mob | Kind | Health | Pace (a player's is 0.94-1.0) | Its blow | To a camp | Drops (*Gold*) |
+  |---|---|---|---|---|---|---|---|---|
+  | The Citadel | the orchards | Giant Rat | runs | 55 | 0.80 | a nip, 8 | 5 | 7 |
+  | | the fields | Scarecrow | lumbers | 160 | 0.42 | a smash, 48 | 3 | 26 |
+  | | the pastures | Goose | runs | 45 | 0.86 | a peck, 9 | 5 | 6 |
+  | | the woodlots | Badger | runs | 70 | 0.80 | a bite, 10 | 4 | 9 |
+  | | the heath | Ogre | lumbers | 220 | 0.36 | a smash, 48 | 2 | 32 |
+  | The Wildwood | the downs | Wild Boar | runs | 75 | 0.85 | a gore, 12 | 5 | 10 |
+  | | the old wood | Stag | runs | 80 | 0.90 | a gore, 12 | 4 | 10 |
+  | | the mire | Giant Toad | lumbers | 170 | 0.40 | a maul, 46, and a second slowed | 3 | 26 |
+  | | the glades | Sporeling | shoots | 45 | 0.78 | spores from up to five cells, 6, and a poison of 6 | 5 | 6 |
+  | | the lakes | Snapping Turtle | lumbers | 240 | 0.32 | a chomp, 50 | 2 | 34 |
+  | The Tundra | the taiga | Yeti | lumbers | 200 | 0.40 | a block of ice, 50 | 3 | 30 |
+  | | the ice fields | Penguin | runs | 45 | 0.88 | a peck, 9 | 5 | 6 |
+  | | the crags | Crag Ram | runs | 75 | 0.86 | a butt, 12 | 4 | 10 |
+  | | the snowfields | Snowman | lumbers | 180 | 0.38 | a block of ice, 50 | 3 | 28 |
+  | | the hot springs | Snow Monkey | shoots | 55 | 0.84 | a snowball from up to six cells, 9, and 0.7s slowed | 4 | 7 |
+  | The Archipelago | the strand | Reef Crab | lumbers | 180 | 0.36 | a pinch, 45 | 3 | 27 |
+  | | the jungle | Panther | runs | 70 | 0.92 | claws, 11 | 4 | 9 |
+  | | the tide flats | Mudskipper | shoots | 50 | 0.80 | a spit of water from up to six cells, 9 | 5 | 7 |
+  | | the dunes | Monitor Lizard | lumbers | 190 | 0.44 | a bite, 42, and a poison of 12 | 3 | 27 |
+  | | the coves | Bull Seal | lumbers | 220 | 0.36 | a chomp, 50 | 2 | 32 |
+  | The Necropolis | the cypress walks | Shambler | lumbers | 170 | 0.38 | a maul, 46, and a second slowed | 3 | 26 |
+  | | the dead wood | Giant Bat | runs | 40 | 0.92 | a bite, 10 | 5 | 6 |
+  | | the burial fields | Skeleton | runs | 60 | 0.82 | claws, 11 | 4 | 8 |
+  | | the fen | Wisp | shoots | 40 | 0.80 | a ghost light from up to six cells, 9 | 4 | 6 |
+  | | the broken town | Gargoyle | lumbers | 210 | 0.40 | a smash, 48 | 2 | 31 |
+  | The Colony | the salvage fields | Scrap Drone | shoots | 50 | 0.90 | a zap from up to five cells, 9 | 4 | 7 |
+  | | the dust plain | Dustworm | lumbers | 180 | 0.42 | a chomp, 50 | 2 | 28 |
+  | | the canyons | Drill Bot | lumbers | 220 | 0.36 | a smash, 48 | 3 | 32 |
+  | | the scrub | Scrub Stalker | runs | 70 | 0.92 | claws, 11 | 4 | 9 |
+  | | the crystal flats | Shardling | shoots | 50 | 0.78 | a shard from up to six cells, 10 | 4 | 7 |
+  | The Cinderlands | the basalt stands | Magma Brute | lumbers | 210 | 0.35 | a fist of fire, 44, and a burn of 12 | 3 | 30 |
+  | | the burnt forest | Ash Hound | runs | 65 | 0.90 | a bite of fire, 8, and a burn of 6 | 4 | 8 |
+  | | the lava fields | Salamander | runs | 60 | 0.86 | a bite of fire, 8, and a burn of 6 | 4 | 8 |
+  | | the ash dunes | Cinder Imp | shoots | 40 | 0.84 | an ember from up to six cells, 7, and a burn of 5 | 5 | 5 |
+  | | the glass flats | Glasshorn | lumbers | 230 | 0.38 | a smash, 48 | 2 | 33 |
+  | The Dunes | the sand sea | Jackal | runs | 60 | 0.88 | a bite, 10 | 5 | 8 |
+  | | the mesas | Saguaro | lumbers | 200 | 0.34 | a smash, 48 | 3 | 30 |
+  | | the oases | Hippo | lumbers | 240 | 0.40 | a chomp, 50 | 2 | 34 |
+  | | the boneyard | Vulture | runs | 55 | 0.90 | a peck, 9 | 4 | 7 |
+  | | the lost city | Scarab | runs | 35 | 0.82 | a nip, 8 | 5 | 5 |
+  | The Acropolis | the olive groves | Marble Colossus | lumbers | 230 | 0.33 | a fist of stone, 54 | 2 | 34 |
+  | | the cypress hills | Bronze Bull | lumbers | 230 | 0.42 | a breath of fire, 44, and a burn of 12 | 2 | 32 |
+  | | the meadows | Giant Bee | runs | 35 | 0.92 | a sting, 7, and a poison of 6 | 5 | 5 |
+  | | the fallen temples | Stymphalian Bird | shoots | 50 | 0.88 | a bronze feather from up to seven cells, 10 | 4 | 7 |
+  | | the terraces | Satyr | runs | 70 | 0.86 | a butt, 12 | 4 | 9 |
 
-  **The ones that lumber** walk at a little over a third of a player's pace and one blow of theirs is
-  most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and nobody
-  stands and trades with one for long. **The ones that run** keep up with a fighter and nearly with a
-  ranged character, and bite for little every second or so, in fours and fives: they can't simply be
-  walked away from, and each dies to a blow or two. No hit is over 55, as for the roster
-  (design/characters.md). Each blow is a type the roster throws already, its flight and its look, made
-  with a damage of its own (`Mobs.variants`), so it is drawn, heard and judged as any attack is; a mob
-  has no abilities yet. `MobRosterTest` holds the two kinds to their bands.
+  **The ones that lumber** (nineteen) walk at a little over a third of a player's pace and one blow of
+  theirs is most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and
+  nobody stands and trades with one for long. **The ones that run** (twenty-six) keep up with a
+  fighter and nearly with a ranged character, and bite for little every second or so, in fours and
+  fives: they can't simply be walked away from, and each dies to a blow or two. **Eight of those
+  shoot**: they stop a few cells off (`MobTraits.standOffCells`, 3.5 to 4.5) and throw something that
+  flies five to seven cells and no further, most of it slow enough to be stepped out of, so they are
+  fought by closing with them or from past their reach. No hit is over 55, as for the roster
+  (design/characters.md), a burn or a poison left by one counted. A mob has no abilities yet.
+  `MobRosterTest` holds the two kinds to their bands, and the ones that shoot to their reach.
+- **A blow is a type the roster throws already**, its flight and its look, made with a damage of its
+  own (`Mobs.variants`), so it is drawn, heard and judged as any attack is. **Mobs that strike alike
+  share one** (twenty-three blows among the forty-five: a nip, a bite, claws, a gore, a peck, a
+  smash, a chomp...; `ProjectileType.MOB_*`), named for what it is and not whose: a projectile
+  type's id is a byte, 232 of the 256 are taken, and a blow each would have left two (my call,
+  2026-11-26; until then each of the nine had its own). Never across the two kinds: a blow is light
+  or it is heavy. To give one mob a damage of its own again, give it a type of its own.
+  **Which land has which is my call** throughout (the owner asked for different mobs in each
+  sub-area and named none): each a creature of its land's ground (penguins on the ice, a scarecrow
+  in the wheat, a hippo at each oasis), none a character of the roster, and the zone's first mob put
+  in one of its larger lands, so its quest still has a land's worth of them to kill.
 - **They live in camps, which the map fixes** (`camps` in a zone's file; `common/model/Camp`,
-  `WorldData.camps`): a disc of open ground six cells round its middle, the zone's mob and how many of
-  it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
-  world*), twenty to thirty-one a zone (218 in the world, 761 mobs: the owner asked for more than the
-  first eleven to fourteen, 2026-11-24), out in the wilds past the trail: 55 cells or more from one
+  `WorldData.camps`): a disc of open ground six cells round its middle, the mob of the land it stands
+  in and how many of it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
+  world*), thirty-six to forty-six a zone (367 in the world, 1,354 mobs: where a camp stands did not
+  change as the lands took mobs of their own, only what lives in it), out in its wilds: **as thick
+  on the ground as they were when a zone was a square 480 across** (the owner's, 2026-11-26: bigger
+  zones, the mobs spread as they were), which was 1.37 to 1.87 camps to every ten thousand cells of
+  wilds that can be walked, by zone (`CAMPS_PER_10K`, measured on those maps: 20 to 31 a zone, 218 in
+  the world, 761 mobs, after the owner asked for more than the first eleven to fourteen, 2026-11-24);
+  a zone has as many as its wilds come to at its own rate, in an order of their own over the whole of
+  it, so every land has some (two at the least: a fault in the generator otherwise: three to
+  sixteen, as the lands' sizes fall), and each says which land it stands in (`area`: `Camp.area`),
+  which is what says what lives there. They stand 55 cells or more from one
   another, 45 from the region's rim and from where anyone arrives through a gate, 24 from every road
   and trail as the crow flies, on no place, border or pass. A mob that has strolled as far as it goes
   sets upon nobody further than 23 cells from its camp's middle (a home up to six cells out, a stroll
@@ -562,7 +668,8 @@ nothing for killing one, yet).
   that lumbers: a client draws nobody walking slower than three cells a second, `RemoteMotion`'s
   floor, and a Colossus stepping every 395ms was drawn taking a step and standing).
 - **It sets upon a player who comes within its reach** (`aggroCells`: 6 to 8 for the ones that lumber,
-  9 to 11 for the ones that run), the nearest; **or, hurt, upon the nearest within 24 cells**
+  9 to 11 for the ones that run: never more than eleven, which the camps' spacing is worked out
+  from), the nearest; **or, hurt, upon the nearest within 24 cells**
   (`Mob.ProvokedCells`), since most of the roster strikes from further off than a mob looks: shot from
   across the screen, it comes. It walks at them at its character's own pace (`Movement`: a slow
   lengthens its step, a root or a hold stops it, as they do a player's), straight while the straight
@@ -598,8 +705,9 @@ nothing for killing one, yet).
 - **On the client** a mob needs nothing of its own but to be left off the scoreboard
   (`LiveStandings`) and out of the kills (`MatchProgress.handleGameEvent`); its sheet is loaded as a
   character's is as it comes into sight, and its blow's look and sound are the type's it was made from,
-  in the mob's colours (`GLProjectileRenderers`, `AbilitySounds`). Its name is in each language's
-  catalog (`char.<id>.name`).
+  in the colours of what strikes with it (`GLProjectileRenderers`, `AbilitySounds`). Its name is in
+  each language's catalog (`char.<id>.name`, the id as a number from 0 to 255: past 127 a mob's id is
+  a negative byte, and whatever counts by it counts it unsigned).
 - **It runs on a clock of the zone's match** (`GameInstance.clocked`: "mobs", every 10ms, a thread of
   its own, `match-<id>-mobs`): each step taken as it falls due, counted from when the last fell due as
   a bot's are, and a look round every 100ms (who is near each camp, who each mob is after, a blow, the
@@ -626,56 +734,126 @@ nothing for killing one, yet).
 
 ## Quests
 
-Someone in each zone asks whoever comes by to kill so many of the zone's mobs, and to come back when
-it is done (built 2026-11-25, the owner's ask: "NPCs who can give you quests", which "for now ...
+Someone in each zone asks whoever comes by to kill so many of one of the zone's mobs, and to come
+back when it is done (built 2026-11-25, the owner's ask: "NPCs who can give you quests", which "for now ...
 should simply involve killing mobs"; a quest log, accepting quests, managing them, and completing
 one "by going back to the NPC which initially gave the quest to us"; one NPC a zone, with a quest
 to kill X of that zone's mobs, "X ... reasonably large so this takes the player a while"; kept
-simple, to be built on).
+simple, to be built on). And since 2026-11-27, once each of a zone's lands had a mob of its own, someone
+for every one of them (the owner: "more NPCs which give you quests to kill them. Some of these NPCs can
+be spread around the world rather than in the city for the zone").
 
-- **Nine people, one a zone, each with one quest** (`common/model`: `NpcDef.all`, `QuestDef.all`;
-  `QuestTest` holds them to it):
+- **Forty-five people, five a zone, one for each of its lands' mobs, each with one quest**
+  (`common/model`: `NpcDef.all`, `QuestDef.all`; `QuestTest` holds them to it): two in the zone's town
+  and three out in its wilds, each in the land whose mob they ask for (my picks throughout: who they
+  are, where each of a zone's five stands, what they say, and how many each asks for):
 
-  | Zone | Who | Their quest | To kill | Pays (*Gold*) |
-  |---|---|---|---|---|
-  | The Citadel | Captain Aldric, Captain of the Watch | Rats in the Wheat | 60 Giant Rats | 420 |
-  | The Wildwood | Rowan, Forester of the Wildwood | Tusks in the Downs | 50 Wild Boars | 500 |
-  | The Tundra | Bjorn, Hunter of the North | The White Hunters | 25 Yetis | 750 |
-  | The Archipelago | Captain Marlo, Harbourmaster | Claws on the Strand | 25 Reef Crabs | 680 |
-  | The Necropolis | Old Mort, Gravekeeper | The Restless Dead | 25 Shamblers | 650 |
-  | The Colony | Kessa, Colony Foreman | Scrap Run | 50 Scrap Drones | 350 |
-  | The Cinderlands | Varga, Forgemaster | Cooling the Slag | 25 Magma Brutes | 750 |
-  | The Dunes | Zahir, Caravan Master | Jackals on the Road | 60 Jackals | 480 |
-  | The Acropolis | Thalia, Oracle of the Acropolis | Statues That Walk | 20 Marble Colossi | 680 |
+  | Zone | Who | Where they stand | Their quest | To kill | Pays (*Gold*) |
+  |---|---|---|---|---|---|
+  | The Citadel | Captain Aldric, Captain of the Watch | the town, before its fountain | Rats in the Orchards | 50 Giant Rats (of the orchards' 55) | 350 |
+  | | Reeve Hollis, Reeve of the Fields | the town, beside them | Straw Men | 6 Scarecrows (of the fields' 9) | 160 |
+  | | Elsie, Goosegirl | the pastures | A Gaggle Too Many | 35 Geese (of 45) | 210 |
+  | | Sir Edric, Knight Errant | the heath | Ogres on the Heath | 15 Ogres (of 22) | 480 |
+  | | Hew, Woodcutter | the woodlots | Badger Holes | 18 Badgers (of 24) | 160 |
+  | The Wildwood | Rowan, Forester of the Wildwood | the town, before its pond | Tusks in the Downs | 40 Wild Boars (of the downs' 40) | 400 |
+  | | Mother Briony, Herbwife | the town, beside them | Spores in the Glades | 25 Sporelings (of the glades' 30) | 150 |
+  | | Corwin, Warden of the Old Wood | the old wood | The Stags Run Wild | 15 Stags (of 20) | 150 |
+  | | Old Pike, Fisherman | the lakes | Snapping Shallows | 18 Snapping Turtles (of 24) | 610 |
+  | | Morwen, Witch of the Mire | the mire | Toads of the Mire | 12 Giant Toads (of 15) | 310 |
+  | The Tundra | Bjorn, Hunter of the North | the town, by the fir on its frozen pond | The White Hunters | 25 Yetis (of the taiga's 33) | 750 |
+  | | Ingrid, Frost-Seer | the town, beside them | Snowmen on the March | 12 Snowmen (of the snowfields' 15) | 340 |
+  | | Olaf, Ice Fisher | the ice fields | Penguin Trouble | 45 Penguins (of 60) | 270 |
+  | | Sigrun, Guide of the Crags | the crags | Rams on the Ridge | 18 Crag Rams (of 24) | 180 |
+  | | Yuki, Keeper of the Springs | the hot springs | Monkey Business | 24 Snow Monkeys (of 32) | 170 |
+  | The Archipelago | Captain Marlo, Harbourmaster | the town, by the pool on its middle island | Claws on the Strand | 25 Reef Crabs (of the strand's 30) | 680 |
+  | | Tobias, Hide Trader | the town, beside them | Lizards in the Dunes | 18 Monitor Lizards (of the grass dunes' 24) | 490 |
+  | | Professor Quill, Naturalist | the jungle | Shadows in the Jungle | 20 Panthers (of 28) | 180 |
+  | | Salty Jan, Smuggler | the coves | Seals in the Coves | 8 Bull Seals (of 10) | 260 |
+  | | Pip, Mudlark | the tide flats | Spitters on the Flats | 40 Mudskippers (of 50) | 280 |
+  | The Necropolis | Old Mort, Gravekeeper | the town, before its great tomb | The Restless Dead | 20 Shamblers (of the cypress walks' 24) | 520 |
+  | | Brother Anselm, Chaplain of the Barrows | the town, beside them | Bones in the Barrows | 15 Skeletons (of the burial fields' 20) | 120 |
+  | | Hester, Bat Hunter | the dead wood | Wings in the Dead Wood | 40 Giant Bats (of 50) | 240 |
+  | | Lady Elspeth, Ghost of the Fen | the fen | Lights in the Fen | 35 Wisps (of 48) | 210 |
+  | | Sir Roland, Last Knight of the Old Town | the broken town | Stone Wings | 6 Gargoyles (of 8) | 190 |
+  | The Colony | Kessa, Colony Foreman | the town, before its core | Scrap Run | 40 Scrap Drones (of the salvage fields' 40) | 280 |
+  | | Marshal Okoro, Colony Marshal | the town, beside them | Worms Under the Plain | 12 Dustworms (of the dust plain's 16) | 340 |
+  | | Tamsin, Mining Engineer | the canyons | Rogue Drills | 20 Drill Bots (of 27) | 640 |
+  | | Rook, Colony Scout | the scrub | Stalkers in the Scrub | 24 Scrub Stalkers (of 32) | 220 |
+  | | Doctor Lin, Crystallographer | the crystal flats | Living Crystal | 18 Shardlings (of 24) | 130 |
+  | The Cinderlands | Varga, Forgemaster | the town, before its crater | Cooling the Slag | 25 Magma Brutes (of the basalt stands' 33) | 750 |
+  | | Captain Drogan, Captain of the Ashguard | the town, beside them | Hounds of the Forge | 25 Ash Hounds (of the burnt forest's 36) | 200 |
+  | | Sabine, Glasswright | the glass flats | Glass Horns | 12 Glasshorns (of 16) | 400 |
+  | | Pyrrha, Firewalker | the lava fields | Fire Underfoot | 15 Salamanders (of 20) | 120 |
+  | | Zoltan, Demonologist | the ash dunes | Imps in the Ash | 50 Cinder Imps (of 65) | 250 |
+  | The Dunes | Zahir, Caravan Master | the town, before its tomb | Jackals on the Road | 60 Jackals (of the sand sea's 80) | 480 |
+  | | Nefret, Keeper of the Lost City | the town, beside them | Tomb Scarabs | 35 Scarabs (of the lost city's 45) | 180 |
+  | | Old Wiley, Prospector | the mesas | Prickly Neighbours | 10 Saguaros (of 15) | 300 |
+  | | Azhar, Spirit of the Oases | the oases | Hippos at the Water | 10 Hippos (of 14) | 340 |
+  | | Sekhem, Warden of the Boneyard | the boneyard | Vultures Circling | 18 Vultures (of 24) | 130 |
+  | The Acropolis | Thalia, Oracle of the Acropolis | the town, before its temple | Statues That Walk | 20 Marble Colossi (of the olive groves' 30) | 680 |
+  | | Melissa, Beekeeper | the town, beside them | The Swarm | 25 Giant Bees (of the meadows' 35) | 130 |
+  | | Theron, Hero of the Hills | the cypress hills | Bulls of Bronze | 8 Bronze Bulls (of 10) | 260 |
+  | | Pholus, Archer of the Temples | the fallen temples | The Stymphalian Birds | 24 Stymphalian Birds (of 32) | 170 |
+  | | Dione, Vintner of the Terraces | the terraces | Satyrs in the Vines | 15 Satyrs (of 20) | 140 |
 
-  **How many is by the kind of mob** (my numbers, to be played and moved: each is one field of its
-  `QuestDef`): 40 to 60 of the ones that run, which die to a blow or two and come four and five to
-  a camp, 20 to 30 of the ones that lumber, each a fight of its own in twos and threes. Either way
-  about a dozen camps' worth, a walk out past the trail and round the wilds, and never more than the
-  zone has of its mob at once (`WorldMapsTest`), so a quest waits on nothing coming back.
+  **Each quest is for one land's mob, and its giver's words say which land** (`QuestDef`: a mob and a
+  count; the land is the map's, *Mobs*), since "out past the trail" is no longer enough to find them
+  by. **How many is by how many of it its land holds** (my numbers, to be played and moved: each is
+  one field of its `QuestDef`): two thirds of them and more, so a quest is a walk round that land, and
+  never more than the zone has of that mob at once (`WorldMapsTest`), so it waits on nothing coming
+  back. So the ones that run, four and five to a camp and dead to a blow or two, are asked for by the
+  dozen (15 to 60), and the ones that lumber, each a fight of its own in twos and threes, by the
+  handful (6 to 30): a big land's quest is long (45 of the ice fields' Penguins, 50 Cinder Imps) and a
+  small land's short (6 of the fields' 9 Scarecrows, 6 of the broken town's 8 Gargoyles), and what each
+  pays follows (*Gold*). The first nine came down as the mobs were shared out among the lands
+  (2026-11-26: the rats' from 60, the boars' and the drones' from 50, the shamblers' from 25), and the
+  boars went to five a camp from four, so the downs' eight camps still hold forty.
 - **An NPC is someone the map stands in the zone, not a player of its match** (`common/model/Npc`:
-  who, by the name the code knows them by, and the cell; `npcs` in a zone's file, `WorldData.npcs`).
-  Nothing strikes them, nothing is told of them, and they stop no step and no shot: the zone's server
-  spends nothing on one, and knows where they stand only to judge who is near enough to talk to
-  them. Both ends read the same map. **They wear a roster character's look** for now (`NpcDef.look`:
-  the Crusader, the Ranger, the Barbarian, the Pirate, the Gravedigger, the Pilot, the Blacksmith,
-  the Sandstorm, the Cleric: my call, where a mob has a sheet of its own), and are told from a
-  player by everything else about them (*On the client*, below).
-- **They stand before whatever is at the middle of their zone's region** (`scripts/generate_realm.py`,
-  `Block.place_npcs`; scripts/CLAUDE.md, *The MMO's world*): the Citadel's fountain, the Wildwood's
-  pond, the fir on the Tundra's frozen pond, the pool on the Archipelago's middle island, the
-  Necropolis's great tomb, the Colony's core, the Cinderlands' crater, the Dunes' tomb, the
-  Acropolis's temple. Straight in front of the middle as the game draws it (as many cells along x as
-  along y, so nothing built there hides them), as near as there is open ground two cells all round
-  them, three cells or more from every spawn point. So everyone who arrives in the Citadel, or comes
-  back from a death anywhere, is in the region they stand in, and a region's middle is where its
-  roads meet. `WorldMapsTest` (`ZoneNpcs`, map_audit.py's `npc_problems`) holds every zone to it, and
-  to its quest being for the mob in its own camps.
+  who, by the name the code knows them by, the cell, and for someone out in the wilds the land they
+  stand in; `npcs` in a zone's file, `WorldData.npcs`). Nothing strikes them, nothing is told of them,
+  and they stop no step and no shot: the zone's server spends nothing on one, and knows where they
+  stand only to judge who is near enough to talk to them. Both ends read the same map. **They wear a
+  roster character's look** for now (`NpcDef.look`: no two the same, and none the Wizard's, the face of
+  the game and the look a player is likeliest to wear: my call, where a mob has a sheet of its own),
+  and are told from a player by everything else about them (*On the client*, below).
+- **Two stand in the town, before whatever is at the middle of its region** (`scripts/generate_realm.py`,
+  `GIVERS`, `Block.place_npcs`; scripts/CLAUDE.md, *The MMO's world*): the Citadel's fountain, the
+  Wildwood's pond, the fir on the Tundra's frozen pond, the pool on the Archipelago's middle island, the
+  Necropolis's great tomb, the Colony's core, the Cinderlands' crater, the Dunes' tomb, the Acropolis's
+  temple. **The zone's first giver** straight in front of the middle as the game draws it (as many
+  cells along x as along y, so nothing built there hides them), as near as there is open ground two
+  cells all round them, three cells or more from every spawn point. So everyone who arrives in the
+  Citadel, or comes back from a death anywhere, is in the region they stand in, and a region's middle
+  is where its roads meet. **The second beside them**, as near the eye as they are (across the screen
+  from them) and nine cells off or more (two talks' reach: whom a player stands by is never in doubt),
+  the right before the left, or as near that as there is room (on the Archipelago's island, two cells
+  further back); they ask for what lives in the land round the town, whose camps are the nearest any
+  are (the fields round the Citadel's walls, the glades round the Wildwood's village, the snowfields
+  round the Tundra's houses, the grass dunes off the Archipelago's islands, the burial fields past the
+  Necropolis's gates, the dust plain round the Colony, the burnt forest round the Cinderlands' town, the
+  lost city round the Dunes', the meadows round the Acropolis).
+- **Three stand out in the wilds, each in the land whose mob they ask for** (2026-11-27, the owner's
+  "spread around the world"; `Block.wild_spot`): **beside a road or a trail where it runs through that
+  land**, two to five cells off its edge, so whoever walks it sees them, and the mark over their head,
+  from along the way, as a camp is seen from the trail before it is walked into; as deep in their land
+  as such a place is (the one with the most of the land's own ground round it, not where the next zone's
+  lands come in toward a border); forty cells or more past the region's rim; and **35 cells or more from
+  every camp's middle and every spot for the chest**, so whoever stands talking to them (four cells off,
+  at the most) is outside every camp's leash, where no mob sets upon anyone (*Mobs*: a mob goes after
+  nobody further than its leash, 30, from its camp's middle). Their quest's mobs are a short walk off
+  the way they stand by. Where they stand is found as a camp is, on the block as everything else left
+  it, taking nothing and changing no cell: regenerating the world with them changed nothing else in any
+  map (each zone's file diffed against the one before, 2026-11-27).
+- **All five are held to it** (`WorldMapsTest`: `ZoneNpcs`, map_audit.py's `npc_problems`): open ground
+  two cells all round, three from every spawn point, in the town within thirty cells of its region's
+  middle or out in the wilds in none and in a land its camps name, 35 from every camp's middle and
+  chest's spot, nine from each other; and each to their quest being for the mob in their own land's
+  camps, for two thirds of them and more and no more than there are.
 - **A quest is taken from its giver and handed in to them, standing by them** (`Quest.TalkCells`,
   four cells; the server allows two and a half more, `TalkSlackCells`, for where it has a player a
   step or two behind their client), alive, in the zone they stand in. **Given up from anywhere**, its
   kills lost; it is then there to take again. Taken once: handed in, it is done, and its giver has
-  only thanks. There is no limit on how many are held (there are nine).
+  only thanks. There is no limit on how many are held (there are forty-five).
 - **A kill counts for whoever struck the last blow** (`Lives.mobKilled` -> `Quests.questKill`): one
   more toward each quest of theirs that counts that mob, while it is active and short of its count.
   Not for anyone else who fought it, nor for a shot of someone who has since left the zone (through
@@ -720,7 +898,11 @@ simple, to be built on).
     ready.
   - **L is the quest log**: every quest held or handed in, with its giver, their zone and what it
     pays, and for one under way **Abandon**, which takes a second press within three seconds, as
-    leaving does.
+    leaving does. **More than the window holds scroll** (2026-11-27: with forty-five quests in the
+    world, holding more than the six rows a 720-line window has room for is ordinary, and a quest under
+    way past the last row could not be given up): the mouse's wheel over the card, a row a notch, or
+    the arrow keys or the pad down its rows, which bring each row they stop on into view, a thin bar
+    beside the rows saying where in the log they are.
   - **A notice** under the region's name as a quest is taken, made ready, handed in (with what it
     paid) or given up, or
     a request refused that the player can mend (too far from its giver, not done yet).
@@ -756,21 +938,13 @@ ground which is fun. A player should similarly drop all their gold when they die
   stand in front of. Worked out from the mob's own numbers, so one made tougher drops more without
   anyone remembering to say so:
 
-  | Mob | Health | Its blow | Drops |
-  |---|---|---|---|
-  | Scrap Drone | 50 | 9 | 7 |
-  | Giant Rat | 55 | 8 | 7 |
-  | Jackal | 60 | 10 | 8 |
-  | Wild Boar | 75 | 12 | 10 |
-  | Shambler | 170 | 46 | 26 |
-  | Reef Crab | 180 | 45 | 27 |
-  | Yeti | 200 | 50 | 30 |
-  | Magma Brute | 210 | 44 | 30 |
-  | Marble Colossus | 230 | 54 | 34 |
+  5 to 10 for the ones that run (a Scarab's 35 health and nip of 8 are 5, a Wild Boar's 75 and gore
+  of 12 are 10) and 26 to 34 for the ones that lumber (a Scarecrow's 160 and 48 are 26, a Hippo's
+  240 and 50 are 34): each mob's is in its row of the table in *Mobs*.
 
-  The ones that lumber, each a fight of its own, drop three and four times what the ones that run
+  The ones that lumber, each a fight of its own, drop three to six times what the ones that run
   do, which come four and five to a camp and die to a blow or two: a camp of either is worth about
-  the same (35 to 100), a little more where it is harder.
+  the same (25 to 100), a little more where it is harder.
 - **It falls on the ground where the mob fell, and is whoever's walks over it first** (the owner's:
   gold is there to be fought over; `Lives.mobKilled` -> `Gold.dropGold`, `layGold`). Whoever killed
   the mob has no more claim on it than anyone: a ranged character's kill lies a screen away among
@@ -865,15 +1039,18 @@ requires killing them to open it").
 - **A world begins with its chest at one of them, picked at random, holding 500 to 1,000 gold**
   (`server/game/Chests`; `Chest.GoldLeast`, `GoldMost`), numbered from one in its world, so the next
   is told from it. Each copy of a zone has its own.
-- **It is guarded** (`Mobs.standGuard`): a camp of the zone's own mob round it, one more than the
-  map's camps have (six Giant Rats, four Yetis, three Marble Colossi: `Chest.guards`), their homes
+- **It is guarded by what lives where it stands** (`Mobs.standGuard`): a camp of the kind of the
+  map's nearest camp round it (`Chest.guardedLike`: its land's mob, for all but the odd spot by the
+  line between two lands), one more than that camp has (six Giant Rats, four Yetis, three Marble
+  Colossi: `Chest.guards`), so a zone's chest is a different fight from one place to the next; their homes
   within five cells of the chest and none on it or beside it. They are a camp like any other: asleep
   while nobody is near, strolling, setting upon whoever comes within their reach, leashed to the
   chest, back 45 seconds after they are killed, dropping their gold where they fall and counting
   toward a quest as any mob of the zone does. **The chest opens only while every one of them is dead**, so they are
-  all killed, and it is opened, before the first is back. They are the same mobs every time: made as
-  the world's first chest is put down, left dead when it is opened, and brought back at their new
-  homes as the next is.
+  all killed, and it is opened, before the first is back. A kind's guards are the same mobs every
+  time: made as the first chest they guard is put down, left dead when it is opened, and brought
+  back at their new homes when a chest next stands in their land (so a zone has up to five packs of
+  them, four lying dead where they fell).
 - **Opened by whoever asks, standing by it** (`GOLD` OPEN, from `ChestRequests`; F on the client):
   within three cells of it (`Chest.OpenCells`; the server allows two and a half more, as for a talk),
   alive, its guards dead. **All of it is theirs**, straight into their purse (my call: whoever else
@@ -942,7 +1119,7 @@ still happen").
 
 - **Twenty-four a town, spread over it** (`Townsfolk.ToATown`; one to every 400 cells of its open
   ground at the most, `Towns.CellsEach`): each on open ground with open ground all round it, six cells
-  or more inside the town's edge and three from its quest giver, as far from each other as that many
+  or more inside the town's edge and three from its quest givers, as far from each other as that many
   fit, the looks handed out in turn. Picked by where the town is on its map, so the same people stand on
   the same cells every time the zone is opened, on every server and in every copy, each copy with its own.
 - **They stroll about their own streets**: a walk of up to fourteen cells from home (`StrollCells`),
@@ -1002,6 +1179,124 @@ still happen").
   out behind the ring of those who strike from further off. The world bench and the load driver's MMO runs play with nobody in the
   towns (`townsfolk = false`; `GRIDGAME_TOWNSFOLK=off`, which `ops/kubernetes/loadtest.sh` sets for its
   servers unless told `--townsfolk`): their players fight in the regions, which the townsfolk would end.
+
+## Buildings
+
+Every town has a shop, a tavern and a bank whose doors open, each building's inside a zone of its own
+(built 2026-11-25, the owner's ask: "allow players to enter 3 different types of buildings: shops,
+taverns, and banks. Each should basically act as a new zone which players can enter functionally
+speaking. We should have townsfolks in each like how they're in the town so any fights which break
+out result in the aggressor getting killed (this effectively makes these \"safe spaces\" much like the
+city). We'll eventually add more interactions (buying things in shops, depositing money in the bank
+of the given city, and drinking and buying food in the tavern), but for now these should basically be
+new zones which can be entered in marked buildings in each city"; asked which towns, they chose all
+nine, the seven that are arenas getting buildings of their own).
+
+- **Twenty-seven insides, three a town** (`WorldRegistry.MmoInteriors`: `<town>_<building>`, the
+  building one of `MmoBuildings`, "shop", "tavern" and "bank"), each a zone as the nine are: a map of
+  its own (`worlds/realm/<town>_<building>.json`, made by `scripts/generate_interiors.py`: scripts/CLAUDE.md,
+  *The MMO's world*), played as a world that doesn't end on a zone server, with copies when one fills,
+  lingering five minutes after its last player, moved with everyone in it off a server that drains.
+  Each has a name of its own, which its map's one region carries, the HUD names as it is gone into and
+  the fade through its door letters (`WorldRegistry.mmoZoneTitle`: my names, to be changed at will):
+
+  | Town | Its shop | Its tavern | Its bank |
+  |---|---|---|---|
+  | The Citadel | Guildhall Provisions | The Crown and Tankard | The Citadel Treasury |
+  | The Wildwood | The Forester's Store | The Mossy Stump | The Oaken Vault |
+  | The Tundra | The Trapper's Lodge | The Frosted Mead Hall | The Ice Vault |
+  | The Archipelago | The Chandlery | The Salty Gull | The Harbour Strongroom |
+  | The Necropolis | The Bone Market | The Last Rites | The Crypt Vault |
+  | The Colony | The Supply Depot | The Airlock Cantina | The Colony Credit Union |
+  | The Cinderlands | The Forge Goods | The Ember Hearth | The Obsidian Vault |
+  | The Dunes | The Caravan Bazaar | The Thirsty Camel | The Sandstone Treasury |
+  | The Acropolis | The Agora Emporium | The Laurel Cup | The Temple Treasury |
+
+  A CROSSING names them by their place in `WorldRegistry.MmoAllZones`, after the nine, whose numbers
+  are as they were.
+- **The three stand in each town where its heart is** (`scripts/generate_realm.py`, `Block.place_buildings`;
+  scripts/CLAUDE.md, *The MMO's world*), each marked: its door's step (`threshold`, a red mat on a
+  sandstone slab, which the game lights warm) three cells along its wall and two out from it, on a face
+  the game draws (toward +x or +y), its sign beside it against the wall (a tankard, a sack of goods,
+  stacks of gold, each on a board of its own colour in a gold rim) and a lamp on the other side. **The
+  Citadel and the Acropolis use buildings they had**: the Citadel's shop is the market's warehouse nearest
+  the north avenue, its bank the guildhall, its tavern the row of houses facing the market square from the
+  west; the Acropolis's bank is the great temple (its door in its front, the column before it gone), its
+  shop the stoa on the agora's far side, its tavern the villa nearest the temple. **The seven arenas have
+  three built for them**, five to nine cells across in the zone's own materials, where there was open
+  ground near the middle and the map's rules hold: round the Tundra's frozen pond, in the Wildwood's
+  quarters inside the pond's ring path, on three of the Archipelago's islands round the middle one, in
+  the middle of three of the Necropolis's walled grave plots (its graves taken up), on the Colony's deck
+  round its ring of glass, past the Cinderlands' ring road and its arcs of lava, at the corners of the
+  square round the Dunes' great tomb. In the Archipelago and the Necropolis that is 45 to 55 cells from
+  the middle: nothing nearer had room. Nothing else in a zone moved but a few loose rocks, snowmen and
+  graves cleared for them and five of the Acropolis's cypresses.
+- **An inside is a room cut away from its town** (`scripts/generate_interiors.py`): its floor in a ring
+  of its town's walls, one plan for each kind of building, nothing past its walls (the client draws a warm
+  dark there), and its door a gap three wide in the near wall, the step in it. A **tavern** is 28 by 20
+  cells of floor: a bar along the back with barrels behind it, a hearth between two lights with a rug
+  before it, three rows of round tables, barrels in its corners. A **shop** is 20 by 14: shelves along the
+  back wall, a counter standing free (market stalls in the Dunes and the Acropolis), crates and barrels at
+  the walls, two tables. A **bank** is 24 by 16: a counter across the room with a way five wide round each
+  end, strongboxes in a row behind it, a red runner from the door between two pairs of columns, banners on
+  its side walls and statues in its near corners. Each town's three are in its own walls and floors
+  (the Citadel's timber and boards, the Acropolis's marble, the Tundra's bank walled in ice, the
+  Colony's in its energy field, my and the generator's calls). Every inside is held to every map's
+  rules (room to walk and to fight) and its own: one door, its pad against the map's edge, the room
+  left only through it, its one region covering every cell of its floor, five or six spawn points clear
+  of its door.
+- **A building's door is a gate** (`Gate.door`; `door: true` on a gate in a map's file): in a town,
+  the step before a marked building's door, leading into its inside by that inside's gate `door`; in
+  the inside, the doorway back out, leading to the town by the gate named for the building. So it is
+  crossed exactly as a gate between zones is (*Crossing*): a step onto its step from off it is going
+  in, everything a player has is carried, the frame fades through the building's name, and **nobody
+  goes through a door within three seconds of a fight**, so whoever breaks a town's peace can't step
+  into the tavern out of the reach of its people (the townsfolk keep them in a fight until they are
+  dead). Every arrival is safe for two seconds, inside as at a gate. A door's pad lies wherever the
+  door is, against no border: nothing of the zone across is drawn past it, and no light turns toward
+  it (`WorldData.skyShare` says nothing of a door).
+- **A building's inside is played beside the town it is entered from** (`ZoneDirector.buildingFor`):
+  on the server of the copy of the town whose door its player went in by, a copy of its own there (the
+  fullest there with a seat, or one opened there), **taking none of that server's room for zones**,
+  whatever its room. Whoever is inside has left the town, so the server plays the players it did, in
+  two worlds instead of one; and the zone servers' room (a pod of three cores a zone, on Kubernetes)
+  is spent on what was measured to need it, a zone's crowd, not on rooms of a few dozen
+  (ops/kubernetes/CLAUDE.md, *The zone servers*). A zone server takes the "open" of an inside beyond its
+  room (`ZoneHosting.zonesTakingRoom`), and its Agones counter counts only the zones that take room.
+  With its town's server gone or draining, an inside goes where anyone going in would (the fullest copy
+  with a seat), or is opened beside another copy of its town. No copy of an inside is kept open ahead of
+  need: one opens where its first player is, as they come, and a room's map loads in a moment. So **a
+  door never refuses** for want of a seat or of room (the ways shut are only ever the nine's), and
+  coming back out goes where any crossing into the town goes, the fullest copy of it with a seat: with
+  one copy of the town, which is every town short of its 600, the one left.
+- **An inside seats a hundred** (`ZoneDirector.BuildingSeats`; my number, unmeasured: a room of five or
+  six hundred cells of floor, a crowd at a hundred), so a crowd pouring into one tavern fills copies of
+  it a hundred at a time. `--zone-seats` names one to say otherwise ("citadel_tavern=40"); a number for
+  every zone is every zone of the nine's.
+- **Its people keep its peace as a town's do** (*Townsfolk*): an inside's one region is its town (its
+  bounds the room), so its people stand on its floor and whoever does damage to another player inside
+  is wanted, and every one of them goes after them. Fewer than a town's, in less room
+  (`Townsfolk.InABuilding`: eight in a tavern, five in a shop, six in a bank; one to every twelve cells
+  of open floor at the most, `Towns.CellsEachInside`), wearing the looks of its kind of building
+  whichever town it is in (`Townsfolk.buildings`, my picks: a tavern's drinkers and players, the Bard,
+  the Barbarian, the Musician, the Pirate, the Chef, the Berserker, the Gambler and the Jester; a shop's
+  makers and buyers, the Blacksmith, the Alchemist, the Rogue, the Chef and the Gambler; a bank's guards,
+  the Paladin, the Soldier, the Crusader, the Inquisitor, the Gladiator and the Valkyrie), each strolling
+  about the room, twice as tough as its look, some who strike from beside whoever they are after and some
+  from across the room. In a room every one of them is near: whoever is wanted inside is dead in a few
+  seconds (`TownsTest`: under ten).
+- **A death inside brings a player back inside** (`worldSpawn`: the spawn points of the region they
+  fell in, which is the room's), as a death in a town brings them back in the town; and drops their purse
+  there, as anywhere (*Gold*). Nothing else of the world is inside: no mobs, no quest giver, no chest.
+- **Nothing is done inside yet** but being there, and keeping the peace: no buying, banking, eating or
+  drinking (*Not built yet*).
+- **On the client** a building's inside is a zone like any other (`WorldRegistry.mmoZoneAt` reads the
+  CROSSING's number, the fade letters its name in gold), drawn under a background of its own,
+  `indoors`: a warm dark behind the cut-away room, graded as the dark maps are (the art's own colours,
+  an ambient of 0.58 the composite lifts to its full brightness and a little under, a hearth's fire, the
+  doorway's glow, shots and players lighting it). **Over each door is a plate** (`world/DoorPainter`,
+  drawn over the finished frame with the name plates): the kind of building in gold ("Tavern", in the
+  player's language) over its own name, and inside, "Way out" over the town it leads to.
 
 ## Told only what is near
 
@@ -1197,8 +1492,9 @@ and the Tundra's, for the large maps' (every other region is about its size and 
   UDP than handed in and the Tundra less.
 - **Spread evenly over a whole zone**, 4,500 (by UDP) to 5,500 (handed in), 330-440 in sight of each,
   1.7-2.7 cores, 6-9 Gbit/s: what fills is the way in, or datagrams dropped.
-- **The zones measured were 300 to 330 cells a side; since 2026-11-23 they are 480 to 510** (*The
-  world*: wilds four times as wide). `crowd` and `spread` are of a zone's region, which is the size
+- **The zones measured were 300 to 330 cells a side; since 2026-11-23 they were 480 to 510, and since
+  2026-11-26 they are 720 to 750, each a shape of its own** (*The world*: wilds four times as wide,
+  then half as wide again, with 1.7 times the camps in them: nothing here has been measured on them). `crowd` and `spread` are of a zone's region, which is the size
   it was (the Citadel's and the Acropolis's a fifth wider), so those rows and the seats taken from
   them stand. Spread evenly over a whole zone, the same players have two and a half times the ground
   and so about two fifths as many in sight of each: that row would be higher now, and hasn't been
@@ -1611,15 +1907,29 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   doesn't make again.
 - The render bench draws it: `--map=realm/<zone>.json --at=x,y --mmo` (client/CLAUDE.md), or the
   whole world, `--map=the_realm.json`.
+- **The world is first times, and none of them is a frame's to pay for.** A frame of a zone costs
+  what a frame of an arena does; what the world has that a match doesn't is a new map at every gate
+  and door, and someone new in sight every few seconds, for as long as it is played. Each used to be
+  made in the frame that first needed it, and that frame stood: a map's rock and ground tables
+  (78 and 21 ms), a character's sheet (6 to 22 ms). They are made by whoever loads the map, and on
+  a loader's thread, and the live bench (`live_bench --mmo`, client/CLAUDE.md) walks a zone to see
+  that it stays so: render/CLAUDE.md, *Nothing is made in a frame that could have been made before
+  it* (with the screen on, at 1080 lines: 11 frames of a minute late and four of them by two
+  refreshes before, 3 and none now, an arena's 5 and none). The same walk has a shot of ours answered as soon as in a match (15 ms at the middle, 30 at
+  the 90th percentile, on one machine), and the packet thread at a tenth of a percent of a core.
 - **A mob is drawn as a player is** (*Mobs*): its sheet, its shadow, its name and health over its
-  head, its blow as the attack it was made from in the mob's own colours (a block of ice from a Yeti,
-  a fist of fire from a Magma Brute, a boulder from a Colossus, claws and bites from the rest, a cyan
-  bolt from a drone). The golden frames' `mobs_<zone>` scenes are each zone's at a camp.
+  head, its blow as the attack it was made from in the colours of what strikes with it (a block of
+  ice from a Yeti or a Snowman, a fist of fire from a Magma Brute, a boulder from a Colossus, claws,
+  bites and pecks, a cyan bolt from a drone, a snowball, a spit of water, a bronze feather). The
+  golden frames' `mobs_<zone>_<land>` scenes are each land's mob at a camp of its own, forty-five of
+  them.
 - **A quest giver is drawn as the character whose look they wear, and told from one at a glance**
   (*Quests*): the gold rim and ring, the plate with their own name and what they are, the `!` or `?`
-  over it. The golden frames' `quest_giver_<zone>` scenes are each zone's on their own ground, and
-  `quest_talk_offer`, `_underway`, `_ready`, `_thanks`, `quest_tracker`, `quest_log` and
-  `quest_log_empty` the HUD's part.
+  over it. The golden frames' `quest_giver_<zone>` scenes are each zone's first on their own ground,
+  `quest_giver_<key>` (`quest_giver_hollis` … `quest_giver_dione`) the other thirty-six where each
+  stands, the town's beside its first and the wilds' by their ways, and `quest_talk_offer`,
+  `_underway`, `_ready`, `_thanks`, `quest_talk_wilds`, `quest_tracker`, `quest_tracker_long`,
+  `quest_log`, `quest_log_many`, `quest_log_scrolled` and `quest_log_empty` the HUD's part.
 - **Gold is a coin and a number, and the chest a chest** (*Gold*, *The chest*): coins lying on the
   ground where something died, more of them the more there is and a fortune with its sum over it,
   the purse under our score, each gain rising from where it was earned, the chest on its cell, dull
@@ -1629,10 +1939,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 ## Not built yet
 
-- **A land's name on the HUD**: a zone's wilds are five lands (*The world*), each with a name in the
-  generator (the mire, the burnt forest, the lost city), and the HUD still says THE WILDS in all of
-  them. The map would have to say where each lies (a land's edge wanders, so a disc as a region has
-  won't do), and the names want words in each language.
+- **A land's name on the HUD**: a zone's wilds are five lands, its sub-areas
+  (*The world*), each with a name in the generator (the mire, the burnt forest, the lost city), a
+  part of the zone's shape to itself and a mob of its own (*Mobs*), and the HUD still says THE WILDS
+  in all of them. The map says which land each camp stands in (`Camp.area`) and nothing else of
+  where they lie (a land's edge wanders, so a disc as a region has won't do), and the names want
+  words in each language. Until it does, a quest's words are all that say where its mob lives.
 - **The seats and the benches' rows were measured on the maps before 2026-11-24** (*How many it
   holds*, *A zone's seats*): a zone's own ground is the size it was and a region is unchanged, so what
   a zone seats stands; its map is forty cells bigger past each border (the apron, which costs the
@@ -1690,13 +2002,19 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   when they leave: it wants the central server to keep it by account, sent to a zone with an arrival
   and back as it changes, and a say on whether it is the account's or the character's); **a kill
   shared** by everyone who fought the mob, where now it is the last blow's; more than one quest a
-  giver, quests that follow one another, and other kinds than killing (the model has one kind:
-  `QuestDef` is a mob and a count); **sheets of their own** for the nine givers, who wear roster
-  characters' looks; a sound for a quest taken and one handed in; the way to its giver shown (a map
-  of the world would do it); and the nine counts played and moved.
+  giver (a giver's quests are a list already, `QuestDef.givenBy`, and the talk opens on the first not
+  handed in), quests that follow one another, and other kinds than killing (the model has one kind:
+  `QuestDef` is a mob and a count); **sheets of their own** for the forty-five givers, who wear roster
+  characters' looks; a sound for a quest taken and one handed in; **the way to a giver shown**: the
+  twenty-seven out in the wilds are found by walking the trails, and nothing points to them (a map of
+  the world would do it, or a word from the town's givers; the land's name on the HUD would help); and
+  the forty-five counts played and moved (the thirty-six of 2026-11-27 were given theirs by the share
+  of their land's mobs, and have been played by nobody).
 - **More of the mobs** (*Mobs*): abilities, which a mob
-  has none of; more than one kind a zone, or a kind for each land of a zone's wilds; sounds and blows
-  drawn for them alone (each uses the nearest the roster has); a name plate that tells a mob from a
+  has none of; the forty-five played and their numbers moved (the thirty-six that came with the
+  lands were given theirs by the two kinds' bands, and have been fought by nobody); sounds and blows
+  drawn for them alone (each uses the nearest the roster has, and mobs that strike alike share a
+  blow); a name plate that tells a mob from a
   player at a glance (it is the mob's name over a health bar, as a player's is their character's);
   and the yardstick's rows run again with a crowd fighting at the camps (the mobs' own clock is
   measured, *Mobs*, and is under half a percent of a core with every camp awake; what a crowd is sent
@@ -1707,9 +2025,42 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   pulls or slows should break the peace; whether a wanted player should be carried wanted through a gate;
   a sound as a town turns on someone; what they cost a zone's server measured with a crowd in the hub,
   and the yardstick's rows run again with them in it.
+- **More of the buildings** (*Buildings*, the first of them): what each is for, which the owner said
+  comes next: buying in a shop (what gold is to be spent on), depositing gold in the bank of the town
+  (which would make a purse safe from a death: the bank of a town, so whose bank holds what is a
+  question for then), and drinking and buying food in a tavern; someone behind each counter to deal
+  with (the quest givers' cards are the way it would be done); every number played and moved (a
+  hundred seats, eight, five and six people inside); a sound for a door; what an inside costs measured
+  with a crowd in it beside its town on one server.
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
+
+Buildings: `WorldRegistryTest` (common: the three in every town, each inside named `<town>_<building>`,
+its town and kind read back from it, its map's file; every zone a name of its own; the nine's numbers as
+they were and every zone's number fitting a CROSSING's byte, a number of none the hub's), `TownsfolkTest`
+(an inside's people by the name its region has, its kind's looks and count, some who strike from beside and
+some from across the room, and a town no room), `TownsTest` (server: a tavern's inside settled with its
+eight on its floor, the same every time, a fight in it its striker's death within ten seconds and nothing on
+whoever stood by; a door in the middle of a town crossed by a step onto its step as a gate is, the CROSSING
+naming the inside by its number, and refused, put back and told why while the stepper is in a fight, whom
+the town wants), `ZoneDirectorTest` (an inside's seats, and a setting of seats for every zone leaving them
+alone; through the tavern's door into its inside, opened on the server of the town she left though its room
+is the town's, and back out to the town at the tavern's door, opened where there is room; with two copies of
+the town on two servers, the tavern opened beside the copy each comes from, a copy of its own though the
+other's has seats, and none kept ahead; no door ever among the ways shut), `GameClientZoneTest` (the cut
+through a door naming the inside, the fade lettering its name), `WorldMapsTest` (every town's three doors in
+order after its gates, each paired with its inside's door out and back, its step all threshold against a
+wall, unwalked into from no nook, its sign beside it, an arrival clear of it; every inside held to the maps'
+rules and to its own, one door at the map's edge, nothing walked or shot out but through it, its region over
+its floor, its spawn points clear of the door: each broken by hand on copies of the Citadel and its tavern),
+`WorldLoaderTest` and `MapEditorTest` (a door read, and kept by the editor), `ZoneServerTest` (e2e: a zone
+server with room for one zone, the hub's, taking the tavern beside it, and a player walking in and back out
+to the tavern's door) and `RealNetworkTest` (e2e, on the zone server inside a server started alone: a real
+client walking from the Citadel's tavern's door into the Crown and Tankard, standing inside its door among
+its people, and back out where she went in). Each rule was broken by hand to see its test fail. How it looks
+is the golden frames' `doors_<zone>` (each town's tavern door as someone comes out of it) and
+`inside_<town>_<building>` (all twenty-seven rooms).
 
 Townsfolk: `TownsfolkTest` (common: one told from a player, a lobby's bot and a mob by its id alone and
 a mob's id holding for it too; twice as tough as its look, on both ends; every zone's town people of its
@@ -1740,8 +2091,9 @@ under "Townsfolk" with its look's face; nobody on the scoreboard). Each of 39 ru
 a line at a time, and every one failed a test (four first got through, and their tests were made to
 stand on them: a mob that is really in the town, the last millisecond on the clock alone, a wall between).
 
-Quests: `QuestTest` (common: someone in every zone with one quest, each for a mob and every mob one
-quest's, the counts by the kind of mob; a log's rules, a quest taken once, counting its own mob while
+Quests: `QuestTest` (common: five in every zone with one quest each, a quest for every mob and each
+mob one quest's, the zones' first givers' for the first nine, no look twice nor the Wizard's, the counts
+by the kind of mob and no title too long for the tracker; a log's rules, a quest taken once, counting its own mob while
 active and no further than it asks, handed in only with every kill, given up only while active, and a
 log said by someone else kept inside them; who is near enough to talk to), `QuestsTest` (server, on a
 clock of the test's own: taken by whoever stands by its giver and nobody a cell further than the
@@ -1750,11 +2102,15 @@ whoever struck the last blow and nobody else, told as a kill, and nothing for so
 quest or for another mob; no further than it asks; handed in only with every kill, by its giver, once;
 given up from anywhere, its kills lost; an arrival told to forget their log, a log carried out through
 a gate, as JSON and back, put back and sent whole by the zone across, and going on from where it was;
-a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest` (every zone's giver:
-one, the code's for that zone, before the middle of its region, `ZoneNpcs`' rules, their quest for the
-zone's own mob and for no more of it than the zone has, every camp out of reach of whoever stands
-talking; each rule broken by hand on a copy of the Citadel's zone; nobody on a lobby's map),
-`WorldLoaderTest` and `MapEditorTest` (a zone's people read, and kept by the editor),
+a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest` (every zone's givers:
+the code's five for that zone and nobody else, two in its town, its first straight before the middle of
+its region and the other in front of it too, three out in its wilds each in the land whose mob they
+ask for, `ZoneNpcs`' rules, their quest for a mob of the zone's and for no more of it than the zone
+has, nor under two thirds, every camp's middle and chest's spot out of reach of whoever stands talking
+to anyone, the town's second asking for what lives nearest the town; each rule broken by hand on a
+copy of the Citadel's zone, a giver of the town and one of the wilds; nobody on a lobby's map),
+`WorldLoaderTest` and `MapEditorTest` (a zone's people read, which land someone out in its wilds
+stands in among it, and kept by the editor),
 `PacketRoundTripTest` (a QUEST's every action and field, an action there isn't refused),
 `ContentCatalogTest` (every giver's and quest's words in the English catalog as the model has them,
 and all of them in every other language), `GameClientQuestsTest` (the client, through the real
@@ -1764,9 +2120,13 @@ by, and nobody outside the world; asking sent to the zone's server and changing 
 through a gate, forgotten by a new match; F talking and then taking, handing in from the same key, Esc
 closing a card before it brings up the menu, L, a quest given up on a second press, any other key
 closing a card and still doing what it does, a click on a card working it and one off it closing it,
-neither a shot), `QuestPanelTest` (the cards with no window: the talk's four stages and what its
+neither a shot, the wheel over the log scrolling it a row a notch, a trackpad's fractions added up, and
+off it nothing), `QuestPanelTest` (the cards with no window: the talk's four stages and what its
 button asks at each, laid out inside its card and clear of the middle of any window, a press and
-release on one button, the log's rows in order and as many as a short window has room for, giving up
+release on one button, the log's rows in order and as many as a short window has room for, a log
+longer than its window scrolled by the wheel to either end and no further, by the keyboard's way down
+its rows a row at a time into view and up again, from Close to the last row, its buttons giving up the
+quest their row shows, the keyboard's row let go of by the wheel, opened again from the top; giving up
 only on a second press within three seconds, the keyboard about both, a card put away once we are no
 longer by whoever it is with), `TextLinesTest` (a giver's sentences broken at spaces, between the
 characters of a script without them, never before a closing mark), `ZoneDirectorTest` and
@@ -1797,8 +2157,9 @@ nobody else; a quest's pay as it is handed in, after the quest is
 said done, where its giver stands, and nothing for one a kill short or handed in twice; a purse
 carried out through a gate, as JSON and back, put back by the zone across and told quietly, an
 arrival at the hub told they have none, a leaver's forgotten; and the chest: one from the world's
-first moment at one of the map's spots, its hoard in bounds, one more of the zone's mob than a camp
-has round it and none on it; opened only by someone alive standing by it with every guard dead, from
+first moment at one of the map's spots, its hoard in bounds, one more of the nearest camp's mob than
+that camp has round it and none on it, a chest in another camp's land guarded by that land's and the
+last kind's left dead where they fell; opened only by someone alive standing by it with every guard dead, from
 the last cell of the server's slack and not a cell further, once, all of it the opener's and everyone
 told who opened it, its guards' gold lying where each fell; each guard's fall and each one's coming
 back told as how many guard it; an opened
@@ -1850,7 +2211,10 @@ round). How it looks is the golden frames'
 `gold_dropped`.
 
 Mobs: `MobsTest` (server, on a clock of the test's own: a camp filled as its world begins, the same
-cells every time, and none in a lobby's match; asleep while nobody is near and nothing said of it,
+cells every time, and none in a lobby's match; **every one of the forty-five, at a camp of its own,
+setting upon whoever comes within its reach and landing its own blow again and again, for that blow's
+damage and no oftener than it may, the ones that shoot from where they stand off** (broken by hand: a
+Wisp standing off past its throw and a snowball that flies two cells each struck nobody); asleep while nobody is near and nothing said of it,
 awake a cell inside `Mob.WakeCells`; strolling no further than a stroll from home, at a stroll's pace,
 after nobody, every mob's stroll slower than its chase and none slower than a step every 300ms; setting upon whoever comes within its reach and nobody further off, each blow its own
 damage and no sooner than its wait after the last, the first 0.4s after it turned on them even put
@@ -1862,12 +2226,17 @@ a mob killed scoring nothing, told once, back at its home 45s on and not three; 
 while its camp sleeps; a camp going to sleep home and whole; a mob's kill a death on its victim's
 tally; an arrival still safe left alone; rooted, not walking, and stunned, not striking; round a wall
 to its prey; never onto a gate's pad; and whoever is in sight told of a mob as of a player, who is out
-of sight nothing), `MobRosterTest` (common: the nine ids after the roster's, each served by its id and
-nobody's pick, told from a player and from a lobby's bot by its id, the two kinds' bands of pace,
-blow and health, no hit over 55, each blow a type of its own that no character throws, every sheet
-there and inside its tile and its frame), `WorldMapsTest` (every zone's camps: sixteen to forty, one
-kind of mob each and all nine different, few of the ones that lumber to a camp and more of the ones
-that run, out of its region, and `ZoneCamps`' rules, scripts/map_audit.py's `camp_problems`: on the
+of sight nothing), `MobRosterTest` (common: the forty-five ids after the roster's, those past 127 among them, each
+served by its id and nobody's pick, told from a player and from a lobby's bot by its id, the two
+kinds' bands of pace, blow and health, the ones that shoot throwing no further than seven cells and
+standing inside that, no hit over 55, each blow a type no character throws and shared only within a
+kind, every sheet there and inside its tile and its frame), `WorldMapsTest` (every zone's camps:
+sixteen to sixty, as thick over its wilds as they always were (1.3 to 1.95 to ten thousand cells
+walked), each saying which of the zone's lands it stands in and every zone's in five lands with two
+or more in each, **one kind of mob in all of a land's camps and as many to each, five kinds a zone,
+some that lumber and some that run in every zone, and every one of the forty-five living in one land
+of one zone**, few of the ones that lumber to a camp and more of the ones that run, out of its
+region, and `ZoneCamps`' rules, scripts/map_audit.py's `camp_problems`: on the
 zone's own ground, mostly open, room for its mobs, no two overlapping, 45 cells from every spawn
 point and every gate's arrival; and its own, from the mobs' numbers: no two so near that a fight at
 one, kept inside its leash, is in reach of the other; each broken by hand on a copy of the Citadel's
@@ -1880,8 +2249,8 @@ catalog), and `RealNetworkTest` (e2e, over real sockets on the zone's own clocks
 of a camp's rats from 24 cells off, as what they are, and seeing them stroll; one shot dead from out
 of their reach, dead on her screen and no kill of hers; and, put down among them, bitten to death, the
 death on her tally and in her feed under the rat's name, and back in the Citadel). Each rule was
-broken by hand to see its test fail. How they look is the golden frames' `mobs_<zone>`, nine scenes:
-each zone's mob at a camp of its own, on its own ground, a blow of its in the air
+broken by hand to see its test fail. How they look is the golden frames' `mobs_<zone>_<land>`,
+forty-five scenes: each land's mob at a camp of its own, on its own ground, a blow of its in the air
 (client/render/CLAUDE.md, *Golden frames*).
 
 `MmoButtonTest` (the way in on the real screens: the top bar's tab bringing up the world's page and

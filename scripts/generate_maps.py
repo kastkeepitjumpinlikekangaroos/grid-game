@@ -81,6 +81,11 @@ MARSH, GRAVEL = 23, 33
 TALL_GRASS, LEAF_LITTER, SNOW_DRIFT, CRACKED_ICE, SHELLS, RIPPLES, SCORIA, RUBBLE, CRACKED_EARTH = 74, 75, 76, 77, 78, 79, 80, 81, 82
 WHEAT, FURROWS = 83, 84             # a farm's fields: built in rows along x, for rectangles of them
 REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE = 85, 86, 87, 88, 89, 90, 91, 92, 93
+# the MMO's buildings (design/mmo.md, *Buildings*): the step before a marked building's door (a door's
+# pad), the floors inside (boards, a rug), the sign that marks whose door it is, and what stands inside
+THRESHOLD, FLOORBOARDS, RUG = 94, 95, 96
+TAVERN_SIGN, SHOP_SIGN, BANK_SIGN = 97, 98, 99
+TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX = 100, 101, 102, 103, 104, 105
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1422,7 +1427,12 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    WHEAT: (246, 210, 84), FURROWS: (130, 90, 70),
                    REEDS: (98, 132, 60), STUMP: (110, 70, 40), SCARECROW: (160, 110, 50), SIGNPOST: (120, 84, 50),
                    BRAZIER: (224, 92, 30), PYLON: (60, 190, 220), URN: (160, 84, 70), CAMPFIRE: (200, 64, 30),
-                   STANDING_STONE: (96, 98, 110)}
+                   STANDING_STONE: (96, 98, 110),
+                   # the buildings: a door's step bright, the floors, each sign its board's colour, the furniture darker
+                   THRESHOLD: (250, 176, 96), FLOORBOARDS: (198, 136, 86), RUG: (190, 54, 62),
+                   TAVERN_SIGN: (52, 150, 84), SHOP_SIGN: (58, 108, 214), BANK_SIGN: (130, 72, 190),
+                   TABLE: (130, 84, 50), BARREL: (120, 80, 46), COUNTER: (100, 60, 38), SHELF: (90, 58, 36),
+                   HEARTH: (240, 120, 40), STRONGBOX: (70, 74, 100)}
 
 
 def preview(m, out):

@@ -13,6 +13,9 @@ import com.gridgame.client.gl.{RenderQuality, TextureRegion}
 private[render] final class TerrainPainter(ctx: RenderContext) {
   import ctx._
 
+  // Rock that stands in masses is drawn as one rounded solid, not a block a cell
+  private val cliffs = new CliffPainter(ctx)
+
   // Tile overlay collection (parallel primitive arrays, reused each frame)
   private val MAX_SPECIAL_TILES = 512
   private val _specialTileWX = new Array[Int](MAX_SPECIAL_TILES)
@@ -391,9 +394,12 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
       while (wx <= hiX) {
         val cellTile = world.getTile(wx, wy)
         val form = cellTile.form
+        // A cell of a cliff at the edge of its mass shows the ground beside it where its corners are
+        // rounded off; any other block covers its own diamond
         val tile =
           if ((form eq TileForm.Ground) || (form eq TileForm.Pool)) cellTile
           else if (form eq TileForm.Prop) Tile.groundUnder(world, wx, wy)
+          else if (Cliffs.is(cellTile)) cliffs.groundUnder(world, wx, wy)
           else null
         if (tile != null) {
           val tid = tile.id
@@ -455,6 +461,12 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             // grey patch
             val pulse = (0.94 + 0.06 * Math.sin(animationTick * 0.04 + wx * 1.1 + wy * 0.6)).toFloat
             lightSystem.addLight(sx, sy - 18f, 100f, 0.5f, 0.86f, 1f, 0.42f * pulse)
+          } else if (cellTile eq Tile.Hearth) {
+            // a fireplace's fire, low in the wall at the back of its cell: a brazier's, a little wider
+            // and redder, thrown forward into the room
+            val flicker = (0.85 + 0.1 * Math.sin(animationTick * 0.12 + wx * 1.9 + wy * 1.1) +
+              0.05 * Math.sin(animationTick * 0.33 + wx * 0.8 + wy * 2.7)).toFloat
+            lightSystem.addLight(sx, sy - 4f, 96f, 1f, 0.68f, 0.32f, 0.46f * flicker)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
           } else if (cellTile eq Tile.GateFloor) {
@@ -464,6 +476,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
               val breath = (0.82 + 0.18 * Math.sin(animationTick * 0.035)).toFloat
               lightSystem.addLight(sx, sy, 96f, 0.5f, 0.86f, 1f, 0.3f * breath)
             }
+          } else if (cellTile eq Tile.Threshold) {
+            // The step before a marked building's door, lit as a doorway is, warm and steady: a light
+            // on every other cell, as a chessboard's black squares, so any two cells of it side by side
+            // have one and a step of three by two is one pool
+            if (((wx + wy) & 1) == 0) lightSystem.addLight(sx, sy, 76f, 1f, 0.8f, 0.5f, 0.24f)
           }
         }
         wx += 1
@@ -483,9 +500,10 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
       val hiX = rowHi(wy)
       var wx = loX
       while (wx <= hiX) {
-        if (world.getTile(wx, wy).form eq TileForm.Block) {
-          drawElevatedTileShadow(wx, wy, world)
-        }
+        // a cliff's foot is a curve, and its shadow follows it
+        val t = world.getTile(wx, wy)
+        if (Cliffs.is(t)) cliffs.drawFootShadow(world, wx, wy, t)
+        else if (t.form eq TileForm.Block) drawElevatedTileShadow(wx, wy, world)
         wx += 1
       }
       wy += 1
@@ -497,7 +515,8 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
   def drawBlock(world: WorldData, wx: Int, wy: Int): Unit = {
     val tile = world.getTile(wx, wy)
     val form = tile.form
-    if ((form eq TileForm.Block) || (form eq TileForm.Prop)) {
+    if (Cliffs.is(tile)) cliffs.draw(world, wx, wy, tile)
+    else if ((form eq TileForm.Block) || (form eq TileForm.Prop)) {
       // A prop's frames are four variants, picked by position, and so are a block's (a house's four
       // faces; most blocks have one frame four times) unless it animates (the energy field)
       val variantFrame =

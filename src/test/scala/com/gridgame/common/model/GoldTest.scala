@@ -37,7 +37,8 @@ class GoldTest {
     assertTrue(s"${lumber.map(Gold.droppedBy).min} against ${run.map(Gold.droppedBy).max}",
       lumber.map(Gold.droppedBy).min >= 2 * run.map(Gold.droppedBy).max)
     // As they stand (move a mob's health or its blow and this moves with it, on purpose)
-    assertEquals(Seq(7, 10, 30, 27, 26, 7, 30, 8, 34), mobs.map(Gold.droppedBy))
+    assertEquals(Seq(7, 10, 30, 27, 26, 7, 30, 8, 34,
+      26, 6, 9, 32, 10, 6, 26, 34, 6, 10, 7, 28, 9, 7, 27, 32, 6, 8, 6, 31, 9, 7, 32, 28, 8, 8, 5, 33, 5, 7, 30, 34, 5, 9, 7, 32), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -55,7 +56,10 @@ class GoldTest {
       Gold.paidFor(CharacterId.Yeti, 25) > Gold.paidFor(CharacterId.GiantRat, 25))
     assertEquals("nothing for nothing", 0, Gold.paidFor(CharacterId.GiantRat, 0))
     assertEquals(0, Gold.paidFor(CharacterId.Wizard, 50))
-    assertEquals(Seq(420, 500, 750, 680, 650, 350, 750, 480, 680), QuestDef.all.map(_.reward))
+    // As they stand: the zones' first nine, then each zone's other four
+    assertEquals(Seq(350, 400, 750, 680, 520, 280, 750, 480, 680,
+      160, 210, 480, 160, 150, 150, 610, 310, 340, 270, 180, 170, 490, 180, 260, 280, 120, 240, 210, 190,
+      340, 640, 220, 130, 200, 400, 120, 250, 180, 300, 340, 130, 130, 260, 170, 140), QuestDef.all.map(_.reward))
   }
 
   @Test def aPurseOnlyGrowsAndNoFurtherThanItHolds(): Unit = {

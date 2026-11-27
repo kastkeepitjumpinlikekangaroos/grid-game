@@ -89,14 +89,21 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's nine mobs (design/mmo.md, *Mobs*) are characters nobody plays, and each has a sheet as a
-character has, drawn with the same kit to the same rules: `sprites/mob_<name>.png`, from
-`scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world with
-the mobs of its three zones (the Yeti, the Wild Boar, the Reef Crab; the Shambler, the Giant Rat, the
-Scrap Drone; the Magma Brute, the Jackal, the Marble Colossus). `python3 scripts/generate_mobs.py`
-writes all nine; `sprite_roster.MOBS` lists them after the roster, so the gallery and the review
-take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`). `MobRosterTest` holds
-each sheet inside its tile and its frame.
+The MMO's forty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its nine
+zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
+to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
+`scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
+Yeti, the Wild Boar, the Reef Crab; the Shambler, the Giant Rat, the Scrap Drone; the Magma Brute,
+the Jackal, the Marble Colossus); the four that came to each zone's other lands are in a file for the
+zone, `scripts/generate_mobs_<zone>.py` (`generate_mobs_citadel.py`: the Scarecrow, the Goose, the
+Badger, the Ogre). `python3 scripts/generate_mobs.py` writes all forty-five, and a zone's file run by
+itself its four; `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
+`MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
+golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
+zone's light (`golden_frames -- /tmp/g --scenes=mobs_tundra_icefield`: client/render/CLAUDE.md), which
+is where a mob is judged against the ground it really stands on. The review page has five grounds and
+none of them is the volcano's rock, the graveyard's grass or the Colony's earth.
 
 What is a mob's own:
 
@@ -112,6 +119,13 @@ What is a mob's own:
 - **The ones that lumber fill the frame and the ones that run are low and long**: a Yeti is the
   widest and tallest thing a tile allows, a rat about a character's waist high. The frame is the
   frame, as for the roster: a mob is no bigger than a character can be.
+- **A land's mob is told from its land's scenery**: the Sporeling's cap is violet among the glades'
+  red and blue toadstools and it has feet and a face, the Shardling is cyan among magenta crystals,
+  the Snowman is bigger than the snowfields' snowmen, leans, and has a light in its eyes, the Saguaro
+  has a face the mesas' cacti have not.
+- **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee):
+  nothing of it on the foot line, wings up in one stride frame and down in the other; the lint's
+  note that it "hovers" is meant.
 
 ## Style: MapleStory
 

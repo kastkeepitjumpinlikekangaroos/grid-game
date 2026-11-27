@@ -22,7 +22,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 120, a blow each made as the roster's variants are, a `MobTraits`), and
+  defines them (ids 112 to 156, one for each land of each zone: past 127 an id is a negative byte, so
+  whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
+  strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
   `isMob`, `mobNamed` for the name a map gives one). **`all` and `isValid` are what a player may
   be**, and never a mob: whatever lists the characters to pick, or holds a client's pick to the
@@ -30,9 +32,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `isKnown`. `Mob` has the rules every mob keeps (its leash and how far past it it chases, how far a hurt one looks, how long it
   stays dead, how near a player wakes its camp, its stroll) and its ids (`Mob.id`, `Mob.is`: bots'
   ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
-- **The MMO's people and their quests** — `NpcDef.all` (one for each zone: a name, what they are,
-  the roster character whose look they wear, the name a map calls them by) and `QuestDef.all` (one
-  each: its giver, the mob to kill and how many, and what its giver says at each stage), served by id
+- **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs:
+  a name, what they are, the roster character whose look they wear, the name a map calls them by) and
+  `QuestDef.all` (one each, a quest for every mob: its giver, the mob to kill and how many, and what
+  its giver says at each stage), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
@@ -44,7 +47,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   (how near it is taken from, `PickupCells`; how long before it can be, `SettleMs`; how long it
   lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chest
   that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
-  zone is without one, where its guards stand and how many: design/mmo.md, *The chest*).
+  zone is without one, where its guards stand, how many, and which camp they are like, `guardedLike`,
+  the nearest: design/mmo.md, *The chest*).
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past
@@ -84,9 +88,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   (`gate`), and how much of what is at a point is the zone's across each gate (`skyShare`: none
   `Gate.BlendCells` from the border the gate is a door through, a half on it; the wilds are laid to
   that share and the client's light follows it: design/mmo.md, *The world*). And it has `camps` (`Camp`: a disc of
-  open ground in its wilds, the mob that lives there by name and how many), which the server stands
+  open ground in its wilds, the mob that lives there by name and how many, and which of the zone's
+  sub-areas it stands in, `area`: each of a zone's five lands has a mob of its own, which is its
+  camps'), which the server stands
   its mobs in (design/mmo.md, *Mobs*); a lobby's map has none. And `npcs` (`Npc`: who, by the name
-  the code knows them by, and the cell they stand on), which the client draws and the server judges a
+  the code knows them by, the cell they stand on, and for someone out in the zone's wilds rather than
+  its town the land they stand in, `area`, as a camp's), which the client draws and the server judges a
   talk by (`npcNear`, the nearest within so many cells, allocating nothing; `npc`, by name): an NPC is
   the map's, never a player of the match. And `chestSpots` (`ChestSpot`: a cell deep in its wilds),
   the places its chest of gold may stand, of which the server has it at one at a time and tells only
@@ -112,12 +119,29 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   told of the other (`Farthest`, which is what a mob's camp wakes by), and the zoom that fits a window
   inside that (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
-  meets its neighbours that way: the natural ones, lava, and the space maps' deck over open space;
-  ground built in pieces and blocks take none; all fifteen layers the shader has room for are taken,
-  and a ground that is one of them with a little something on it shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
+  meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
+  low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
+  ground built in pieces, and blocks, take none; seventeen layers of the thirty-one the renderer's
+  five bits a layer have room for, and a ground that is one of them with a little something on it
+  shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
   follows line for line (client/render/CLAUDE.md, *Where two kinds of ground meet*). Nothing in it
   is a rule of the game: a cell is walkable or not as its tile is.
+- `Cliffs` — the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls
+  of built stone (`Wall`, `Crypt`), which the game draws as one rounded solid a mass and not a cube a
+  cell (client/render/CLAUDE.md, *A mass of rock is one rounded solid*; scripts/CLAUDE.md, *Rock that
+  stands in masses*): which tiles they are and each one's looks, level by level (`looksById`: the
+  atlas's columns after the tiles' own, seven a look; `heights`, `lift`, `light`); how a mass rises
+  in levels toward its middle (`levels`: a level begins a few cells in from the edge of the one
+  below, how far wandering from place to place, the highest breaking up deep inside a wide mass;
+  the map's edge is a mass's edge, and so is the edge of a picture of part of a map; built stone has
+  one level); which piece each quarter of a cell is, from the three cells that meet it at its
+  corner (`caseOf`), and the order they are drawn in; what stands on a wide top (`crown`: a prop of
+  the map's own, here and there, more together in some places); the line a quarter's foot is drawn
+  to where it faces the camera (`footlines`, for its shadow); and what ground shows under a
+  rounded corner (`groundUnder`, which `GroundEdges.layerAt` asks too). Like `GroundEdges`, nothing
+  in it is a rule of the game: a cell of rock is a block to whoever walks or shoots, wherever its
+  drawn edge runs. `CliffsTest` holds it, and the atlas to it.
 - `Movement` (the one rule that turns a character's pace into a step interval), `Teleport` (the
   landing cell of a star or a blink, picked the same way on both sides), `TrapPlacement`,
   `Barrier` (the shape both sides stop shots on and draw), `TeamAssignment`, `MatchResults`.
@@ -131,9 +155,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    aren't picked at random by position overrides `variantAt` (`Tile.scattered` for a prop a map sets
    out at even steps: the usual rule repeats every four cells). A ground that should meet its neighbours in a soft edge (not one built in
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
-   checks the atlas), and its edge's look there — but the fifteen layers are all taken: it has to
-   share one, as the flowers share the grass's (so be painted that layer's colour at its edge), or
-   the shader's packing has to change (four bits a layer, nine layers in a quad's colour). A ground
+   checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
+   entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
+   seventeen are taken). A ground
    that is another ground with a little something on it (tall grass, snow in drifts, cracked earth:
    the detail grounds a map lays in swathes over the plain one) is meant to share: list it with its
    plain ground in `GroundEdges.detailOf`, which gives it the layer and has `GroundEdgesTest` hold its
@@ -146,6 +170,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 3. Write its draw function in `scripts/generate_tiles.py` and add it to `TILES` with its form. A
    block also needs `BLOCK_HEIGHTS` (and `ANIMATED_BLOCKS` if its frames move, or `VARIED_BLOCKS` if
    they are four variants of it, as a town's walls are; otherwise its one frame is drawn four times).
+   Rock, or a wall of stone, that maps lay in masses is not a block with a draw function but one of
+   the cliffs': a `Look` in `scripts/cliff_art.py` and a line in `Cliffs.looksById` (scripts/CLAUDE.md,
+   *Rock that stands in masses*, has the steps), and a `ground` of its own, for what shows under a
+   rounded corner with no ground beside it.
    Its id goes in `generate_maps.py`'s names and `PREVIEW_COLOURS` for a generator to use it, and
    in `map_audit.py`'s `WALKABLE` if it can be walked on (the generators and the audit take what is
    open ground from there). A small prop can

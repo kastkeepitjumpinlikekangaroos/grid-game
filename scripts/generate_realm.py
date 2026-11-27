@@ -1,47 +1,59 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of nine regions, each
-the ground of a theme of characters in a block of wilderness of its own, walled off from the next
-but at its gatehouses; and the same world cut into its nine zones (worlds/realm/<zone>.json), which
-are what is played.
+"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of nine zones, each a
+shape of its own with its region (the ground of a theme of characters, its town) somewhere in it,
+walled off from the next but at its gatehouses; and the same world cut into its nine zones
+(worlds/realm/<zone>.json), which are what is played.
 
     python3 scripts/generate_realm.py                    # writes worlds/the_realm.json and worlds/realm/
     python3 scripts/generate_realm.py --check            # only checks them, writes nothing
+    python3 scripts/generate_realm.py --plan /tmp/plan   # only draws each zone's layout (its shape, its lands,
+                                                         # its ways) and the world's: seconds, for working on one
     python3 scripts/generate_realm.py --preview /tmp/realm   # also a picture of each, and its audit's
     python3 scripts/generate_realm.py --out /tmp/w       # writes them under /tmp/w instead
     python3 scripts/generate_realm.py --only citadel,dunes --preview /tmp/realm --out /tmp/w
                                                          # only these zones, to look at while working
                                                          # on them: each exactly as the whole run makes it
 
-No dependencies; --preview needs Pillow. The nine blocks are made side by side, a process each
-(--jobs), since nothing in one depends on another: about a minute on an idle machine.
+No dependencies; --preview and --plan need Pillow. The nine blocks are made side by side, a process
+each (--jobs), since nothing in one depends on another: forty seconds on an idle machine.
 
-The world is 1500 cells square, the regions on a three-by-three grid of blocks 480 cells across:
+The world is 2220 cells square, the zones on a three-by-three grid of blocks 720 cells across:
 
     The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)
     The Necropolis (night)     The Citadel (the hub)    The Colony (space)
     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)
 
-  * A region stands in the middle of its block, a disc a little over two hundred cells across. Six
-    are the big maps' own arenas, made by scripts/generate_maps.py's generators and cut out of them
-    with a rim of their own border; the Colony is the_colony.json's deck, floating in its own pit of
-    open space; the Citadel (a walled town, the hub) and the Acropolis (a temple city) are made for
-    the world, in scripts/realm_places.py.
-  * Round it are its wilds, 120 to 130 cells deep to its borders and far more toward the corners of
-    its block: the biome of its region (BIOMES), in five lands (LANDS, LAYOUT: open country and
-    close, wet ground and dry, something worked or ruined), each with its own ground, woods, small
-    things (ponds, outcrops, rings of stones) and plots (fields, paddocks, plots of graves), a river
-    through them (RIVERS), and places to find and to fight over (realm_places.WILDS: farmsteads
-    and hamlets, camps, lakes, stone circles, groves, ruined forts, an oasis), fifteen and more a zone.
-  * A region is entered by its gates, a way nine cells wide through its rim facing each neighbour on
-    the grid, and a road seven wide winds from each to the gatehouse on the border it faces. A trail
-    five wide rings the region out in its wilds, crossing every road, a spur off it toward each
-    corner of the block.
+  * **A zone is laid out by hand** (ZONES): where its region stands, the lobes its ground is made
+    of (rounds and lengths of ground, each one of its lands: together they are its shape, a hook
+    round a bay, a ring round a lake, islands, a pinwheel), what the rest of its block is (the sea,
+    a lake, or the range that closes it in), and its roads, trails and rivers, each through its
+    points. `--plan` draws a layout in seconds. A way is never stopped by the shape: where one
+    crosses a range it has a cut through it, and where it crosses water a bridge (lay_shape).
+  * A region is a disc a little over two hundred cells across. Six are the big maps' own arenas,
+    made by scripts/generate_maps.py's generators and cut out of them with a rim of their own
+    border; the Colony is the_colony.json's deck, floating in its own pit of open space; the
+    Citadel (a walled town, the hub) and the Acropolis (a temple city) are made for the world, in
+    scripts/realm_places.py. It is entered by its ways in, nine cells wide through its rim, on the
+    sides its layout says.
+  * Its wilds are the biome of its region (BIOMES), in five lands (LANDS: open country and close,
+    wet ground and dry, something worked or ruined), which are its sub-areas: each lobe of its shape
+    is one, with its own ground, woods, small things (ponds, outcrops, rings of stones) and plots
+    (fields, paddocks, plots of graves), and places to find and to fight over (realm_places.WILDS:
+    farmsteads and hamlets, camps, lakes, stone circles, groves, ruined forts, an oasis), sixteen and
+    more a zone. Its camps say which land each stands in, and a land may name a mob of its own.
   * A border runs along every line between two blocks, from the sea to the sea: each block's half
-    of it a range five to twenty cells deep of what closes its land in (a land's `wall`), every tile
-    of it stopping a shot. **Round a gate the range is 64 to 72 cells deep, and the road goes through
-    it by a long pass that winds** (PASS, hall_half), a paved court before the gate. Where the road
-    crosses the line is a gatehouse: the way through, paved with the gate's own floor (runes in
-    lines of light), and a tower either side of each mouth (pale stone, red banners).
+    of it a range five to twenty cells deep at the least, of what closes its land in (a land's
+    `wall`), every tile of it stopping a shot, and running on from there to the zone's ground
+    wherever the zone's shape stands back from the line. **Round a gate the range is 64 to 72 cells
+    deep, and the road goes through it by a long pass that winds** (PASS, hall_half, Plan.approach),
+    a paved court before the gate. Where the road crosses the line (GATES: how far along it) is a
+    gatehouse: the way through, paved with the gate's own floor (runes in lines of light), and a
+    tower either side of each mouth (pale stone, red banners).
+  * **Each region is a town with three marked buildings**, a shop, a tavern and a bank, each with a
+    door before it: threshold on the street, its sign beside it, a gate (`door`) into the building's
+    inside, which is a zone of its own (scripts/generate_interiors.py). The Citadel's and the
+    Acropolis's are buildings of the town (realm_places gives them doors); an arena's are built for
+    it near its middle (BUILDINGS, `Block.place_buildings`, `build`).
   * **The wilds turn into the next zone's as they near its border** (`Block.zone_at`): from BLEND
     cells off the line, patches of the neighbour's lands (their ground, trees, rocks, road) appear
     among a block's own and grow until the two are half and half at the border, the same patches
@@ -63,20 +75,25 @@ in its own coordinates with its one region, its spawn points and its gates (`gat
 side, its pad, the zone and gate it leads to, where an arrival through it stands, and the sky of
 the zone across, which the client's light turns toward as its ground does: `sky`), and the camps
 its mobs live in (`camps`: a disc of open ground out in its wilds, the zone's mob and how many of
-it; `Block.place_camps`, design/mmo.md, *Mobs*), where its quest giver stands (`npcs`: who, by
-the name the game knows them by, and the cell; `Block.place_npcs`, design/mmo.md, *Quests*), and
+it, and which of the zone's lands it stands in, `area`; `Block.place_camps`, design/mmo.md, *Mobs*), where its quest givers stand (`npcs`: who,
+by the name the game knows them by, and the cell, and for each of the three out in its wilds the land they stand in, `area`;
+GIVERS, `Block.place_npcs`, design/mmo.md, *Quests*), and
 the spots its chest of gold may stand at, one chest at a time (`chests`: cells deep in its wilds,
-far from every way and camp; `Block.place_chests`, design/mmo.md, *The chest*).
+far from every way and camp; `Block.place_chests`, design/mmo.md, *The chest*). After its gates
+through its borders, its `gates` has its town's doors (`door`: the shop's, the tavern's, the bank's,
+each leading to `<zone>_<building>`'s door out; `Block.door_gates`).
 
 Checked before writing, as WorldMapsTest's rules check the lobby maps: every spawn point on open
 ground with open ground all round it, all open ground one region, and room to walk and to fight
 everywhere (scripts/map_audit.py: no gap or path under three cells wide, nothing of any size
 reached only by a way under five); and each zone besides: its gates on open ground, its border
-unbroken but at them, walked and shot, and every gate paired (map_audit.gate_problems, pair_problems).
+unbroken but at them, walked and shot, and every gate paired (map_audit.gate_problems, pair_problems);
+and its town's three doors, each before its building's wall with its sign beside it, and paired with
+its inside's door out (map_audit.door_problems, against the insides generate_interiors.py makes); and
+where its people stand, in its town or out in its wilds, clear of its camps (map_audit.npc_problems).
 """
 
 import argparse
-import bisect
 import json
 import math
 import os
@@ -84,6 +101,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import generate_interiors as interiors  # noqa: E402
 import generate_maps as gm  # noqa: E402
 import map_audit  # noqa: E402
 import realm_places as places  # noqa: E402
@@ -92,7 +110,8 @@ from generate_maps import (  # noqa: E402
     GRASS, WATER, SAND, STONE, WALL, TREE, PATH, DEEP, SNOW, ICE, FLOWERS, DIRT, COBBLE, CLIFF,
     RUINS, BUSH, ROCK, MUSHROOM, PALM, PINE, SNOWMAN, PLANKS, LAVA, MOUNTAIN, ASH, CINDER,
     CHARRED_TREE, MAGMA_ROCK, DEAD_GRASS, TOMBSTONE, DEAD_TREE, LANTERN, DUNE, CACTUS, MESA, BONES,
-    CYPRESS, CORAL, CRYPT, BASALT, GATE_FLOOR, GATEHOUSE, CASTLE, BANNER, LAMP)
+    CYPRESS, CORAL, CRYPT, BASALT, GATE_FLOOR, GATEHOUSE, CASTLE, BANNER, LAMP,
+    HOUSE, ROOF, HALL, SLATE_ROOF, THATCH)
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
     FENCE, METAL, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
@@ -104,27 +123,31 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CIRCUIT, VOID, TOXIC, PLASMA = 16, 17, 18, 19
 
-BLOCK = 480                    # a region's block of the grid
+BLOCK = 720                    # a zone's block of the grid
 MARGIN = 30                    # the sea round the three-by-three blocks
-SIZE = 3 * BLOCK + 2 * MARGIN  # 1500
+SIZE = 3 * BLOCK + 2 * MARGIN  # 2220
 ROAD_HALF = 3                  # a road is seven cells wide
 TRAIL_HALF = 2                 # a trail five
 CLEAR_OF_ROADS = 9             # nothing grows within this of a road's middle
 CLEAR_OF_TRAILS = 6            # nor this close to a trail's
 CLEAR_OF_REGIONS = 10          # nor this close to a region's rim
-TRAIL_AT = 166                 # a region's trail rings it about this far from its middle: TRAIL_DIP nearer where a road
-TRAIL_DIP = 13                 # crosses it (a pass's mouth is not far beyond) and as much further toward the corners,
-TRAIL_SWAY = 4                 # and wandering this much besides
-SPUR_TO = (264, 282)           # a spur off the trail runs out this far from the middle: to a corner between two borders, to one by the sea
-WILDS = 22                     # places to find in a zone's wilds, at most
+ROAD_SWAY = 5                  # a road wanders this far either side of the line drawn for it (ZONES), a trail TRAIL_SWAY
+TRAIL_SWAY = 4
+WILDS = 34                     # places to find in a zone's wilds, at most
 STAMPS_THICK = 2.4             # ...and are tried this many times as often as a land's chances say (most find no room)
 STAMP_STEP = 14                # the small things of a land stand on a grid this far apart, each a little off it
 PLOT_STEP = 23                 # a worked land's plots on one this far apart: a plot and the lane beside it
-LAND_WARP = 22                 # the line between two lands wanders this far
-LAND_EDGE = 14                 # ...and within this of it the two lie in patches across one another
+LAND_WARP = 22                 # the line between two lands wanders this far, and a zone's outline with it
+LAND_EDGE = 9                  # ...and within this of it the two lie in patches across one another
+COAST_ROUGH = 5                # a zone's outline is rough by this much besides, in bights and points a dozen cells across
+DEFILE = 3.5                   # a way through a range that is no gate's pass goes by a cut this much wider than itself either side
+SHALLOWS = 7                   # water within this of the land is shallow, the rest deep
+SHORE = 3                      # ground within this of water is the land's strand (its `coast`)
+SHORE_CLEAR = 7                # ...and nothing grows this close to it
+BRIDGE_HALF = 3                # a way over water is seven wide at the least (a trail's bridge is as wide as a road's)
 
 # The zones: the world cut on the lines between its blocks, each a map of its own (worlds/realm/)
-LINES = (MARGIN + BLOCK, MARGIN + 2 * BLOCK)   # 510 and 990: where one block ends and the next begins, each way
+LINES = (MARGIN + BLOCK, MARGIN + 2 * BLOCK)   # 750 and 1470: where one block ends and the next begins, each way
 BAND = 5                       # a zone's half of a border is this deep from the line at the least: it wanders BAND_WANDER either way
 BAND_WANDER = 2
 RANGE = 16                     # ...and this much deeper where the range it is stands thick
@@ -143,9 +166,16 @@ PASS_BENDS = (15, 19)          # a pass winds this far either side of its gate (
 PASS_TURN = (44, 52)           # a bend and the next this far apart: so it is half as long again as it is deep, and the
                                # gate is seen only from the last of it
 APRON = 40                     # a zone's map shows this much of the zones beside it past each line: to look at, not to stand on
-NPC_REACH = 30                 # a zone's quest giver stands this near the middle of its region, at the most
-CAMPS = 40                     # camps of mobs in a zone's wilds, at most
+NPC_REACH = 30                 # a zone's quest givers in its town stand this near the middle of its region, at the most
+NPC_BESIDE = (2, 5)            # a giver out in its wilds stands this many cells off the edge of a road or a trail: beside it
+NPC_FROM_REGION = 40           # ...and this far out past its region's rim, out in the wilds
+CAMPS = 60                     # camps of mobs in a zone's wilds, at most
 CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a fault
+# How thick the camps lie: so many to every ten thousand cells of a zone's wilds that can be walked, which is what
+# each zone had when it was a square 480 across with its region in the middle (2026-11-26: measured on those maps
+# before they were redrawn). A zone has as many camps as its wilds, at that, come to, or as many as find room.
+CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
+                     cinderlands=1.866, dunes=1.459, acropolis=1.460)
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
 CAMP_STEP = 10                 # camps are looked for on a grid this far apart, each a little off its point
 CAMP_APART = 55                # two camps' middles are this far apart at the least: a fight kept inside one camp's leash
@@ -169,24 +199,10 @@ BLEND = 110
 BLEND_WARP = 18
 
 
-def centre_of(col, row):
-    return (MARGIN + BLOCK * col + BLOCK // 2, MARGIN + BLOCK * row + BLOCK // 2)
-
-
 def span(i):
     """The cells of the world a column (or a row) of blocks has as a zone: its block, and the sea
     beside it at the world's edge."""
     return (0 if i == 0 else LINES[i - 1], SIZE if i == 2 else LINES[i])
-
-
-def block_at(x, y):
-    """The column and row of the block (x, y) is in."""
-    return (0 if x < LINES[0] else 1 if x < LINES[1] else 2, 0 if y < LINES[0] else 1 if y < LINES[1] else 2)
-
-
-def to_line(x, y):
-    """How far (x, y) is from the nearest line between blocks, either way."""
-    return min(min(abs(x + 0.5 - L), abs(y + 0.5 - L)) for L in LINES)
 
 
 # ---------------------------------------------------------------------------
@@ -311,25 +327,61 @@ class Colony:
 # make: what makes it; R: the radius of its ground and rim: how much of its border is kept round
 # that (its disc is the two together); sky: the background it is graded by; gate: what its gates
 # are made of (a tile, or one for each tile of the rim it passes through, None for any other);
-# npc: who gives the zone's quest (common/model NpcDef's key), standing by the middle of the region;
-# half: half its gates' width; biome: the wilderness round it; mob: what lives in the camps of its
-# wilds, by the name the game knows it by (common/model/roster/Mobs.scala), and how many to a camp:
-# three or fewer of the ones that lumber, four or five of the ones that run
+# half: half its gates' width; biome: the wilderness round it; mob: the zone's first mob, which its
+# first quest is for, by the name the game knows it by (common/model/roster/Mobs.scala), and how many
+# to a camp: what lives in each of its lands is MOBS', below, which this one heads. Who gives its
+# quests, and where each stands, is GIVERS', below MOBS
 REGIONS = [
-    dict(key="tundra", make=gm.tundra, col=0, row=0, R=100, rim=8, sky="snow", gate=SNOW, half=4, biome="snow", mob=("Yeti", 3), npc="bjorn"),
-    dict(key="wildwood", make=gm.wildwood, col=1, row=0, R=100, rim=8, sky="sky", gate=PATH, half=4, biome="meadow", mob=("WildBoar", 4), npc="rowan"),
-    dict(key="archipelago", make=gm.archipelago, col=2, row=0, R=100, rim=8, sky="sea", gate=PLANKS, half=3, biome="beach", mob=("ReefCrab", 3), npc="marlo"),
-    dict(key="necropolis", make=gm.necropolis, col=0, row=1, R=100, rim=8, sky="night", gate=COBBLE, half=4, biome="grave", mob=("Shambler", 3), npc="mort"),
+    dict(key="tundra", make=gm.tundra, col=0, row=0, R=100, rim=8, sky="snow", gate=SNOW, half=4, biome="snow", mob=("Yeti", 3)),
+    dict(key="wildwood", make=gm.wildwood, col=1, row=0, R=100, rim=8, sky="sky", gate=PATH, half=4, biome="meadow", mob=("WildBoar", 5)),
+    dict(key="archipelago", make=gm.archipelago, col=2, row=0, R=100, rim=8, sky="sea", gate=PLANKS, half=3, biome="beach", mob=("ReefCrab", 3)),
+    dict(key="necropolis", make=gm.necropolis, col=0, row=1, R=100, rim=8, sky="night", gate=COBBLE, half=4, biome="grave", mob=("Shambler", 3)),
     dict(key="citadel", make=places.citadel, col=1, row=1, R=places.CITADEL_R, rim=8, sky="sky",
-         gate={WATER: PLANKS, None: COBBLE}, half=4, biome="farm", hub=True, mob=("GiantRat", 5), npc="aldric"),
-    dict(key="colony", make=Colony, col=2, row=1, R=104, rim=10, sky="space", gate=CIRCUIT, half=3, biome="badlands", mob=("ScrapDrone", 4), npc="kessa"),
-    dict(key="cinderlands", make=gm.cinderlands, col=0, row=2, R=100, rim=8, sky="volcano", gate=ASH, half=4, biome="ash", mob=("MagmaBrute", 3), npc="varga"),
-    dict(key="dunes", make=gm.dunes, col=1, row=2, R=100, rim=8, sky="desert", gate=STONE, half=4, biome="desert", mob=("Jackal", 5), npc="zahir"),
+         gate={WATER: PLANKS, None: COBBLE}, half=4, biome="farm", hub=True, mob=("GiantRat", 5)),
+    dict(key="colony", make=Colony, col=2, row=1, R=104, rim=10, sky="space", gate=CIRCUIT, half=3, biome="badlands", mob=("ScrapDrone", 4)),
+    dict(key="cinderlands", make=gm.cinderlands, col=0, row=2, R=100, rim=8, sky="volcano", gate=ASH, half=4, biome="ash", mob=("MagmaBrute", 3)),
+    dict(key="dunes", make=gm.dunes, col=1, row=2, R=100, rim=8, sky="desert", gate=STONE, half=4, biome="desert", mob=("Jackal", 5)),
     dict(key="acropolis", make=places.acropolis, col=2, row=2, R=places.ACROPOLIS_R, rim=8, sky="sky", gate=STONE,
-         half=4, biome="olive", mob=("MarbleColossus", 2), npc="thalia"),
+         half=4, biome="olive", mob=("MarbleColossus", 2)),
 ]
 BY_KEY = {spec["key"]: spec for spec in REGIONS}
 BY_CELL = {(spec["col"], spec["row"]): spec for spec in REGIONS}
+
+# The marked buildings of the towns that are a large map's arena (design/mmo.md, *Buildings*; the
+# Citadel's and the Acropolis's are buildings of their own already, given doors in realm_places): a
+# shop, a tavern and a bank, each a building of the town's kind (realm_places.marked_building: a ring
+# of its wall round its roof a storey higher) near the middle of the region where a town's heart would
+# be, on open ground off the region's axes and its ways in. A site is the building's kind, its low
+# corner as an offset from the middle of the region, its size, the face its door is in (`s` its +y
+# face, `e` its +x face: the faces the camera sees) and how far along that face, and its wall and roof
+# (a bank of stone among houses of timber or thatch); then its sign beside the door and a light
+# (`light`, the town's own) on its other side. Whatever small cover stands within BUILT_CLEAR of
+# one is taken up (`Block.build`); none of it may be near a spawn point.
+BUILDINGS = {
+    "tundra": dict(light=LAMP, sites=[
+        ("tavern", -17, 9, 8, 7, "s", 2, HOUSE, SLATE_ROOF), ("shop", 10, -16, 6, 7, "e", 2, HOUSE, SLATE_ROOF),
+        ("bank", -15, -14, 7, 7, "e", 2, HALL, SLATE_ROOF)]),
+    "wildwood": dict(light=LAMP, sites=[
+        ("tavern", -13, 7, 6, 6, "e", 2, HOUSE, ROOF), ("shop", 7, -13, 6, 6, "s", 2, THATCH, None),
+        ("bank", -13, -12, 6, 6, "e", 1, HALL, SLATE_ROOF)]),
+    "archipelago": dict(light=LAMP, sites=[
+        ("tavern", -34, -36, 7, 6, "s", 1, THATCH, None), ("shop", 28, -36, 7, 6, "s", 3, THATCH, None),
+        ("bank", -36, 28, 6, 7, "e", 3, HALL, SLATE_ROOF)]),
+    "necropolis": dict(light=LANTERN, sites=[
+        ("tavern", -43, -43, 9, 9, "s", 3, CRYPT, SLATE_ROOF), ("shop", 35, -43, 9, 9, "s", 3, CRYPT, SLATE_ROOF),
+        ("bank", -43, 35, 9, 9, "e", 3, CASTLE, SLATE_ROOF)]),
+    "colony": dict(light=places.PYLON, sites=[
+        ("tavern", -19, 8, 8, 7, "s", 2, HALL, SLATE_ROOF), ("shop", 8, -19, 6, 7, "e", 2, HALL, SLATE_ROOF),
+        ("bank", -19, -19, 7, 7, "e", 2, HALL, SLATE_ROOF)]),
+    "cinderlands": dict(light=places.BRAZIER, sites=[
+        ("tavern", -30, -32, 8, 6, "s", 1, BASALT, ROOF), ("shop", 22, -33, 7, 6, "s", 3, BASALT, ROOF),
+        ("bank", -33, 22, 6, 7, "e", 3, BASALT, SLATE_ROOF)]),
+    "dunes": dict(light=places.BRAZIER, sites=[
+        ("tavern", -13, 9, 6, 6, "e", 2, WALL, ROOF), ("shop", 9, -13, 6, 6, "s", 2, WALL, ROOF),
+        ("bank", -14, -13, 6, 6, "s", 1, WALL, SLATE_ROOF)]),
+}
+BUILT_CLEAR = 3        # a marked building, its sign and its light stand this many cells clear of other cover
+BUILT_MOVES = 4        # ...and cover in a piece no bigger than this in the way is taken up; anything bigger is a fault
 
 # ---------------------------------------------------------------------------
 # The wilderness: a biome for each region, and the lands each is made of
@@ -452,53 +504,53 @@ def land(biome, name, **over):
 # little something on it, which costs the game nothing to draw), in drifts of a few sizes.
 LANDS = {
     "meadow": {
-        "downs": land("meadow", "the downs", patches=((TALL_GRASS, 14, 0.26), (FLOWERS, 9, 0.24)), woods=0.05,
-                      loose=((ROCK, 0.003), (BUSH, 0.003), (STANDING_STONE, 0.001)),
-                      stamps=((0.10, lambda s: P.ringlet(s, STANDING_STONE)), (0.10, lambda s: P.pond(s, WATER, None, REEDS)),
-                              (0.08, lambda s: P.copse(s, BUSH, TREE, 2.0, 3.2)))),
-        "oldwood": land("meadow", "the old wood", patches=((LEAF_LITTER, 10, 0.46), (MOSS, 7, 0.20)), woods=0.30, grain=16,
-                        loose=((MUSHROOM, 0.004), (STUMP, 0.004), (ROCK, 0.002), (BUSH, 0.003)),
-                        stamps=((0.12, lambda s: P.ringlet(s, MUSHROOM)), (0.10, lambda s: P.cluster(s, (STUMP,), 2)),
+        "downs": land("meadow", "the downs", patches=((TALL_GRASS, 14, 0.22), (FLOWERS, 12, 0.50)), woods=0.03,
+                      loose=((ROCK, 0.003), (BUSH, 0.002), (STANDING_STONE, 0.002)),
+                      stamps=((0.16, lambda s: P.ringlet(s, STANDING_STONE)), (0.10, lambda s: P.outcrop(s, CLIFF, 1.8, 3.2)),
+                              (0.06, lambda s: P.pond(s, WATER, None, REEDS)))),
+        "oldwood": land("meadow", "the old wood", patches=((LEAF_LITTER, 10, 0.60), (MOSS, 7, 0.25)), woods=0.46, grain=18,
+                        loose=((MUSHROOM, 0.004), (STUMP, 0.006), (ROCK, 0.002), (BUSH, 0.004)),
+                        stamps=((0.12, lambda s: P.ringlet(s, MUSHROOM)), (0.12, lambda s: P.cluster(s, (STUMP,), 2)),
                                 (0.06, lambda s: P.outcrop(s, CLIFF, 1.6, 2.6)))),
-        "mire": land("meadow", "the mire", patches=((TALL_GRASS, 6, 0.20), (MARSH, 9, 0.42)), clump=(BUSH, THORNS), woods=0.08,
-                     grain=8, loose=((REEDS, 0.006), (THORNS, 0.003), (ROCK, 0.002), (STUMP, 0.002)),
-                     stamps=((0.42, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 5.0, 0.45)),
+        "mire": land("meadow", "the mire", ground=MARSH, patches=((GRASS, 8, 0.28), (TALL_GRASS, 6, 0.14)), clump=(BUSH, THORNS),
+                     woods=0.09, grain=8, loose=((REEDS, 0.008), (THORNS, 0.004), (STUMP, 0.003), (ROCK, 0.002)),
+                     stamps=((0.46, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 5.0, 0.45)),
                              (0.08, lambda s: P.copse(s, THORNS, BUSH, 2.0, 3.0)))),
-        "glades": land("meadow", "the glades", patches=((MOSS, 10, 0.35), (FLOWERS, 5, 0.12)), clump=(TREE, MUSHROOM), woods=0.14,
-                       grain=9, loose=((MUSHROOM, 0.008), (BUSH, 0.002), (ROCK, 0.002)),
+        "glades": land("meadow", "the glades", patches=((MOSS, 10, 0.55), (FLOWERS, 5, 0.10)), clump=(MUSHROOM, MUSHROOM), woods=0.15,
+                       grain=7, loose=((MUSHROOM, 0.008), (BUSH, 0.002), (ROCK, 0.002)),
                        stamps=((0.20, lambda s: P.ringlet(s, MUSHROOM, None, 3, 5)), (0.10, lambda s: P.copse(s, MUSHROOM, BUSH, 2.0, 3.0)),
                                (0.06, lambda s: P.ringlet(s, STANDING_STONE, MUSHROOM, 3, 4)))),
-        "lakes": land("meadow", "the lakes", patches=((TALL_GRASS, 12, 0.22), (FLOWERS, 6, 0.08), (SAND, 6, 0.05)), woods=0.08,
-                      loose=((ROCK, 0.003), (BUSH, 0.004), (REEDS, 0.002)),
-                      stamps=((0.38, lambda s: P.pond(s, WATER, SAND, REEDS, 3.0, 7.0, 0.3)),
+        "lakes": land("meadow", "the lakes", patches=((TALL_GRASS, 12, 0.22), (SAND, 7, 0.14)), woods=0.07,
+                      loose=((ROCK, 0.003), (BUSH, 0.004), (REEDS, 0.003)),
+                      stamps=((0.50, lambda s: P.pond(s, WATER, SAND, REEDS, 3.0, 8.0, 0.3)),
                               (0.08, lambda s: P.copse(s, TREE, BUSH, 2.4, 3.6)))),
     },
     "farm": {
-        "fields": land("farm", "the fields", patches=((TALL_GRASS, 11, 0.15), (FLOWERS, 7, 0.06)), woods=0.03,
+        "fields": land("farm", "the fields", patches=((TALL_GRASS, 11, 0.15), (FLOWERS, 7, 0.06)), woods=0.02,
                        loose=((BUSH, 0.002), (ROCK, 0.002)),
                        stamps=((0.08, lambda s: P.cluster(s, (HAYSTACK,))), (0.05, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 3.0)),
                                (0.05, lambda s: P.copse(s, TREE, BUSH, 2.0, 2.8))),
-                       plots=(0.92, ((4, P.wheatfield), (3, P.ploughland), (2, P.paddock), (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS))))),
-        "orchards": land("farm", "the orchards", patches=((TALL_GRASS, 9, 0.20), (FLOWERS, 8, 0.15)), woods=0.04,
+                       plots=(0.94, ((4, P.wheatfield), (3, P.ploughland), (1, P.paddock), (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS))))),
+        "orchards": land("farm", "the orchards", patches=((TALL_GRASS, 9, 0.20), (FLOWERS, 8, 0.15)), woods=0.03,
                          loose=((BUSH, 0.003), (STUMP, 0.002)),
                          stamps=((0.08, lambda s: P.cluster(s, (CRATES, CRATES, HAYSTACK))), (0.06, lambda s: P.copse(s, TREE, BUSH, 2.0, 3.0))),
-                         plots=(0.85, ((4, lambda s, w, h: P.orchard_plot(s, w, h, TREE, None, BUSH)), (2, lambda s, w, h: P.vineyard(s, w, h, BUSH)),
-                                       (1, P.paddock), (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS))))),
-        "pasture": land("farm", "the pastures", patches=((TALL_GRASS, 13, 0.42), (FLOWERS, 6, 0.12), (DIRT, 5, 0.04)), woods=0.04,
-                        loose=((BUSH, 0.004), (ROCK, 0.003), (TREE, 0.002)),
-                        stamps=((0.10, lambda s: P.pond(s, WATER, DIRT, REEDS, 2.2, 3.6)), (0.10, lambda s: P.cluster(s, (HAYSTACK,))),
-                                (0.06, lambda s: P.copse(s, TREE, BUSH, 2.2, 3.2))),
-                        plots=(0.32, ((1, P.paddock),))),
-        "woodlot": land("farm", "the woodlots", patches=((LEAF_LITTER, 10, 0.42), (MOSS, 6, 0.08)), woods=0.26, grain=14,
-                        loose=((STUMP, 0.006), (MUSHROOM, 0.002), (BUSH, 0.003)),
-                        stamps=((0.12, lambda s: P.cluster(s, (STUMP, STUMP, CRATES))), (0.06, lambda s: P.ringlet(s, MUSHROOM)))),
-        "heath": land("farm", "the heath", patches=((DIRT, 9, 0.14), (FLOWERS, 10, 0.22), (MOSS, 7, 0.10)), woods=0.07,
-                      loose=((ROCK, 0.005), (BUSH, 0.005), (STANDING_STONE, 0.001)),
-                      stamps=((0.10, lambda s: P.ringlet(s, STANDING_STONE)), (0.10, lambda s: P.pond(s, WATER, None, REEDS, 2.2, 4.0)),
-                              (0.08, lambda s: P.outcrop(s, CLIFF, 1.6, 2.8)))),
+                         plots=(0.90, ((5, lambda s, w, h: P.orchard_plot(s, w, h, TREE, None, BUSH)), (2, lambda s, w, h: P.vineyard(s, w, h, BUSH)),
+                                       (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS))))),
+        "pasture": land("farm", "the pastures", patches=((TALL_GRASS, 13, 0.60), (FLOWERS, 6, 0.10)), woods=0.02,
+                        loose=((BUSH, 0.003), (ROCK, 0.002), (TREE, 0.002)),
+                        stamps=((0.10, lambda s: P.pond(s, WATER, DIRT, REEDS, 2.2, 3.6)), (0.18, lambda s: P.cluster(s, (HAYSTACK,))),
+                                (0.05, lambda s: P.copse(s, TREE, BUSH, 2.2, 3.2))),
+                        plots=(0.50, ((1, P.paddock),))),
+        "woodlot": land("farm", "the woodlots", patches=((LEAF_LITTER, 10, 0.60), (MOSS, 6, 0.15)), woods=0.44, grain=17,
+                        loose=((STUMP, 0.008), (MUSHROOM, 0.003), (BUSH, 0.004)),
+                        stamps=((0.14, lambda s: P.cluster(s, (STUMP, STUMP, CRATES))), (0.06, lambda s: P.ringlet(s, MUSHROOM)))),
+        "heath": land("farm", "the heath", patches=((FLOWERS, 9, 0.22), (GRAVEL, 10, 0.36), (DIRT, 7, 0.16)), clump=(BUSH, THORNS),
+                      woods=0.07, grain=7, loose=((ROCK, 0.010), (BUSH, 0.005), (STANDING_STONE, 0.002), (THORNS, 0.003)),
+                      stamps=((0.14, lambda s: P.ringlet(s, STANDING_STONE)), (0.06, lambda s: P.pond(s, WATER, None, REEDS, 2.2, 4.0)),
+                              (0.16, lambda s: P.outcrop(s, CLIFF, 1.6, 3.0)))),
     },
     "snow": {
-        "taiga": land("snow", "the taiga", patches=((SNOW_DRIFT, 10, 0.30),), woods=0.30, grain=15,
+        "taiga": land("snow", "the taiga", patches=((SNOW_DRIFT, 10, 0.30),), woods=0.40, grain=16,
                       loose=((PINE, 0.004), (STUMP, 0.004), (ROCK, 0.003)),
                       stamps=((0.10, lambda s: P.cluster(s, (STUMP, STUMP, CRATES))), (0.08, lambda s: P.pond(s, ICE, None, None, 2.4, 4.0)))),
         "icefield": land("snow", "the ice fields", ground=ICE, patches=((CRACKED_ICE, 9, 0.40), (SNOW, 12, 0.30)),
@@ -519,8 +571,8 @@ LANDS = {
         "strand": land("beach", "the strand", patches=((GRASS, 11, 0.10), (SHELLS, 9, 0.30)), woods=0.07,
                        loose=((CORAL, 0.003), (ROCK, 0.003), (PALM, 0.003), (STUMP, 0.002)),
                        stamps=((0.20, lambda s: P.pond(s, WATER, None, CORAL, 2.0, 3.6, 0.35)), (0.08, lambda s: P.copse(s, PALM, BUSH, 2.0, 3.0)))),
-        "jungle": land("beach", "the jungle", ground=GRASS, patches=((TALL_GRASS, 9, 0.35), (LEAF_LITTER, 8, 0.20), (SAND, 7, 0.07)),
-                       woods=0.30, grain=14, loose=((BUSH, 0.006), (PALM, 0.004), (MUSHROOM, 0.002)),
+        "jungle": land("beach", "the jungle", ground=GRASS, patches=((TALL_GRASS, 9, 0.35), (LEAF_LITTER, 8, 0.25), (SAND, 7, 0.05)),
+                       woods=0.42, grain=16, loose=((BUSH, 0.006), (PALM, 0.004), (MUSHROOM, 0.002)),
                        stamps=((0.10, lambda s: P.pond(s, WATER, None, REEDS, 2.2, 4.0)),)),
         "tideflats": land("beach", "the tide flats", patches=((MARSH, 9, 0.20), (SHELLS, 7, 0.25)), woods=0.02, road=PLANKS,
                           loose=((REEDS, 0.004), (ROCK, 0.003), (CORAL, 0.003)),
@@ -533,14 +585,14 @@ LANDS = {
                       stamps=((0.22, lambda s: P.pond(s, WATER, None, CORAL, 2.2, 4.4, 0.4)), (0.10, lambda s: P.outcrop(s, CLIFF, 1.6, 3.0)))),
     },
     "grave": {
-        "deadwood": land("grave", "the dead wood", patches=((RUBBLE, 9, 0.36), (DIRT, 6, 0.08)), woods=0.26, grain=14,
+        "deadwood": land("grave", "the dead wood", patches=((RUBBLE, 9, 0.36), (DIRT, 6, 0.08)), woods=0.38, grain=16,
                          loose=((DEAD_TREE, 0.004), (STUMP, 0.004), (THORNS, 0.003), (ROCK, 0.002)),
                          stamps=((0.08, lambda s: P.cluster(s, (TOMBSTONE, TOMBSTONE, LANTERN))), (0.08, lambda s: P.copse(s, THORNS, DEAD_TREE, 2.0, 3.0)))),
         "barrows": land("grave", "the burial fields", patches=((RUBBLE, 8, 0.20), (DIRT, 7, 0.12)), clump=(CYPRESS, CYPRESS), woods=0.04,
                         loose=((TOMBSTONE, 0.004), (ROCK, 0.002)),
                         plots=(0.60, ((4, P.graveplot), (1, lambda s, w, h: P.colonnade(s, w, h, STATUE, RUINS, COBBLE, LANTERN)))),
                         stamps=((0.10, lambda s: P.outcrop(s, CRYPT, 1.4, 2.4, LANTERN)),)),
-        "fen": land("grave", "the fen", patches=((DIRT, 6, 0.10), (MARSH, 9, 0.42)), clump=(THORNS, DEAD_TREE), woods=0.09, grain=8,
+        "fen": land("grave", "the fen", ground=MARSH, patches=((DEAD_GRASS, 8, 0.30), (DIRT, 6, 0.08)), clump=(THORNS, DEAD_TREE), woods=0.09, grain=8,
                     loose=((REEDS, 0.006), (THORNS, 0.003), (BONES, 0.002)),
                     stamps=((0.40, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 5.0, 0.4)),)),
         "cypresses": land("grave", "the cypress walks", patches=((RUBBLE, 12, 0.15),), clump=(CYPRESS, CYPRESS), woods=0.18, grain=10,
@@ -555,8 +607,8 @@ LANDS = {
                           loose=((ROCK, 0.006), (BUSH, 0.003), (BONES, 0.002))),
         "canyons": land("badlands", "the canyons", patches=((GRAVEL, 9, 0.35),), woods=0.24, grain=12, loose=((ROCK, 0.008),),
                         stamps=((0.14, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.4)),)),
-        "scrub": land("badlands", "the scrub", patches=((CRACKED_EARTH, 8, 0.15), (GRASS, 9, 0.30), (TALL_GRASS, 6, 0.12)),
-                      clump=(BUSH, TREE), woods=0.10, loose=((BUSH, 0.008), (ROCK, 0.004)),
+        "scrub": land("badlands", "the scrub", patches=((CRACKED_EARTH, 8, 0.12), (GRASS, 10, 0.46), (TALL_GRASS, 6, 0.16)),
+                      clump=(BUSH, TREE), woods=0.13, loose=((BUSH, 0.008), (ROCK, 0.004)),
                       stamps=((0.08, lambda s: P.pond(s, WATER, GRASS, REEDS, 2.0, 3.4)),)),
         "salvage": land("badlands", "the salvage fields", patches=((GRAVEL, 8, 0.20),), woods=0.04,
                         loose=((CRATES, 0.003), (OBSIDIAN, 0.003), (ROCK, 0.004)),
@@ -567,7 +619,7 @@ LANDS = {
                          stamps=((0.14, lambda s: P.ringlet(s, CRYSTAL, OBSIDIAN, 3, 4)), (0.10, lambda s: P.copse(s, CRYSTAL, OBSIDIAN, 1.6, 2.6)))),
     },
     "ash": {
-        "burnt": land("ash", "the burnt forest", patches=((SCORIA, 8, 0.20), (ASH, 9, 0.30)), woods=0.28, grain=13,
+        "burnt": land("ash", "the burnt forest", patches=((SCORIA, 8, 0.20), (ASH, 9, 0.30)), woods=0.38, grain=15,
                       loose=((CHARRED_TREE, 0.004), (STUMP, 0.003), (ROCK, 0.003))),
         "lavafield": land("ash", "the lava fields", patches=((SCORIA, 9, 0.42),), clump=(BASALT, BASALT), woods=0.04, grain=7,
                           loose=((MAGMA_ROCK, 0.006),),
@@ -587,7 +639,7 @@ LANDS = {
         "mesas": land("desert", "the mesas", patches=((RIPPLES, 9, 0.20), (CRACKED_EARTH, 9, 0.15)), woods=0.22, grain=12,
                       loose=((ROCK, 0.005), (CACTUS, 0.005)),
                       stamps=((0.12, lambda s: P.outcrop(s, MESA, 1.8, 3.4)),)),
-        "oases": land("desert", "the oases", patches=((SAND, 8, 0.20), (GRASS, 9, 0.18), (TALL_GRASS, 6, 0.08)), clump=(PALM, BUSH), woods=0.09,
+        "oases": land("desert", "the oases", patches=((SAND, 8, 0.20), (GRASS, 10, 0.32), (TALL_GRASS, 6, 0.12)), clump=(PALM, BUSH), woods=0.13,
                       loose=((PALM, 0.004), (CACTUS, 0.003), (ROCK, 0.002)),
                       stamps=((0.26, lambda s: P.pond(s, WATER, GRASS, REEDS, 2.4, 4.6, 0.3)),)),
         "boneyard": land("desert", "the boneyard", patches=((RIPPLES, 8, 0.15), (CRACKED_EARTH, 10, 0.36)), woods=0.03,
@@ -600,261 +652,443 @@ LANDS = {
                           stamps=((0.20, lambda s: P.wallbit(s, WALL, 3, 6, URN)),)),
     },
     "olive": {
-        "groves": land("olive", "the olive groves", patches=((TALL_GRASS, 10, 0.20), (DIRT, 6, 0.06)), woods=0.04,
+        "groves": land("olive", "the olive groves", patches=((TALL_GRASS, 10, 0.20), (DIRT, 6, 0.06)), woods=0.03,
                        loose=((BUSH, 0.003), (ROCK, 0.002)),
-                       plots=(0.72, ((4, lambda s, w, h: P.orchard_plot(s, w, h, TREE, None, BUSH)), (3, lambda s, w, h: P.vineyard(s, w, h, BUSH)),
+                       plots=(0.88, ((4, lambda s, w, h: P.orchard_plot(s, w, h, TREE, None, BUSH)), (3, lambda s, w, h: P.vineyard(s, w, h, BUSH)),
                                      (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS, CYPRESS))))),
-        "hills": land("olive", "the cypress hills", patches=((GRAVEL, 8, 0.12), (FLOWERS, 8, 0.12)), woods=0.20, grain=11,
-                      loose=((ROCK, 0.004), (CYPRESS, 0.004)),
-                      stamps=((0.14, lambda s: P.outcrop(s, CLIFF, 1.8, 3.2)),)),
-        "meadows": land("olive", "the meadows", patches=((TALL_GRASS, 13, 0.25), (FLOWERS, 10, 0.36)), woods=0.04,
+        "hills": land("olive", "the cypress hills", patches=((GRAVEL, 9, 0.34), (DIRT, 7, 0.12)), woods=0.30, grain=12,
+                      loose=((ROCK, 0.008), (CYPRESS, 0.004)),
+                      stamps=((0.20, lambda s: P.outcrop(s, CLIFF, 1.8, 3.4)),)),
+        "meadows": land("olive", "the meadows", patches=((TALL_GRASS, 13, 0.22), (FLOWERS, 11, 0.55)), woods=0.02,
                         loose=((BUSH, 0.004), (ROCK, 0.002)),
-                        stamps=((0.10, lambda s: P.pond(s, WATER, None, REEDS, 2.2, 4.2)), (0.05, lambda s: P.ringlet(s, COLUMN, STATUE, 3, 4)))),
-        "ruins": land("olive", "the fallen temples", patches=((GRAVEL, 8, 0.15), (STONE, 6, 0.10)), woods=0.05,
-                      loose=((RUINS, 0.005), (COLUMN, 0.002), (URN, 0.003)),
-                      plots=(0.36, ((1, P.colonnade),)),
-                      stamps=((0.18, lambda s: P.wallbit(s, MARBLE, 3, 5, URN)),)),
-        "terraces": land("olive", "the terraces", patches=((DIRT, 8, 0.15), (MOSS, 7, 0.12)), clump=(CLIFF, CLIFF), woods=0.12, grain=8,
+                        stamps=((0.14, lambda s: P.pond(s, WATER, None, REEDS, 2.2, 4.2)), (0.05, lambda s: P.ringlet(s, COLUMN, STATUE, 3, 4)))),
+        "ruins": land("olive", "the fallen temples", patches=((GRAVEL, 8, 0.20), (STONE, 7, 0.24)), woods=0.03,
+                      loose=((RUINS, 0.008), (COLUMN, 0.004), (URN, 0.004)),
+                      plots=(0.55, ((1, P.colonnade),)),
+                      stamps=((0.26, lambda s: P.wallbit(s, MARBLE, 3, 5, URN)), (0.08, lambda s: P.ringlet(s, COLUMN, STATUE, 3, 4)))),
+        "terraces": land("olive", "the terraces", patches=((DIRT, 8, 0.30), (MOSS, 7, 0.10)), clump=(CLIFF, CLIFF), woods=0.18, grain=9,
                          loose=((BUSH, 0.006), (CYPRESS, 0.003), (ROCK, 0.003)),
-                         stamps=((0.12, lambda s: P.wallbit(s, CLIFF, 4, 7)),),
-                         plots=(0.28, ((1, lambda s, w, h: P.vineyard(s, w, h, BUSH)),))),
+                         stamps=((0.20, lambda s: P.wallbit(s, CLIFF, 4, 7)),),
+                         plots=(0.45, ((1, lambda s, w, h: P.vineyard(s, w, h, BUSH)),))),
     },
 }
 
-# Where each zone's lands lie: the eight round its region (east, then on round by the south: the
-# way an angle turns on the map), and the four out in the corners of its block (south-east,
-# south-west, north-west, north-east)
-LAYOUT = {
-    "wildwood": (("downs", "glades", "oldwood", "lakes", "oldwood", "mire", "downs", "lakes"), ("oldwood", "mire", "glades", "downs")),
-    "citadel": (("heath", "fields", "pasture", "orchards", "woodlot", "fields", "orchards", "pasture"), ("woodlot", "heath", "pasture", "fields")),
-    "tundra": (("taiga", "springs", "crags", "snowfield", "icefield", "snowfield", "icefield", "taiga"), ("crags", "taiga", "icefield", "crags")),
-    "archipelago": (("strand", "tideflats", "jungle", "grassdunes", "jungle", "coves", "strand", "tideflats"), ("strand", "jungle", "grassdunes", "coves")),
-    "necropolis": (("barrows", "cypresses", "deadwood", "fen", "ruins", "fen", "deadwood", "barrows"), ("ruins", "deadwood", "cypresses", "fen")),
-    "colony": (("salvage", "dustplain", "canyons", "scrub", "scrub", "canyons", "dustplain", "crystals"), ("crystals", "canyons", "salvage", "dustplain")),
-    "cinderlands": (("burnt", "lavafield", "ashdunes", "basalt", "lavafield", "burnt", "ashdunes", "basalt"), ("glass", "ashdunes", "basalt", "lavafield")),
-    "dunes": (("ruinfield", "sandsea", "oases", "mesas", "boneyard", "sandsea", "oases", "mesas"), ("boneyard", "sandsea", "mesas", "ruinfield")),
-    "acropolis": (("meadows", "groves", "hills", "ruins", "groves", "terraces", "meadows", "hills"), ("ruins", "terraces", "hills", "groves")),
+# What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
+# (common/model/roster/Mobs.scala, a CharacterId's name) and how many to a camp, two or three of the
+# ones that lumber and four or five of the ones that run. A land's camps hold its own (place_camps),
+# so a zone's five sub-areas are fought five ways. The first named in each biome is the zone's first
+# mob, which its quest is for (REGIONS' `mob`): it lives in one of the zone's larger lands, so there
+# are as many of it standing at once as its quest asks for (WorldMapsTest).
+MOBS = {
+    "meadow": dict(downs=("WildBoar", 5), oldwood=("Stag", 4), mire=("GiantToad", 3), glades=("Sporeling", 5),
+                   lakes=("SnappingTurtle", 2)),
+    "farm": dict(orchards=("GiantRat", 5), fields=("Scarecrow", 3), pasture=("Goose", 5), woodlot=("Badger", 4), heath=("Ogre", 2)),
+    "snow": dict(taiga=("Yeti", 3), icefield=("Penguin", 5), crags=("CragRam", 4), snowfield=("Snowman", 3),
+                 springs=("SnowMonkey", 4)),
+    "beach": dict(strand=("ReefCrab", 3), jungle=("Panther", 4), tideflats=("Mudskipper", 5), grassdunes=("MonitorLizard", 3),
+                  coves=("BullSeal", 2)),
+    "grave": dict(cypresses=("Shambler", 3), deadwood=("GiantBat", 5), barrows=("Skeleton", 4), fen=("Wisp", 4),
+                  ruins=("Gargoyle", 2)),
+    "badlands": dict(salvage=("ScrapDrone", 4), dustplain=("Dustworm", 2), canyons=("DrillBot", 3), scrub=("ScrubStalker", 4),
+                     crystals=("Shardling", 4)),
+    "ash": dict(basalt=("MagmaBrute", 3), burnt=("AshHound", 4), lavafield=("Salamander", 4), ashdunes=("CinderImp", 5),
+                glass=("Glasshorn", 2)),
+    "desert": dict(sandsea=("Jackal", 5), mesas=("Saguaro", 3), oases=("Hippo", 2), boneyard=("Vulture", 4),
+                   ruinfield=("Scarab", 5)),
+    "olive": dict(groves=("MarbleColossus", 2), hills=("BronzeBull", 2), meadows=("GiantBee", 5), ruins=("StymphalianBird", 4),
+                  terraces=("Satyr", 4)),
 }
 
-# Each zone's river: where it runs, as (the angle from the middle of its region, how far out)
-# points it winds through (east is 0 and south 90; a distance under a hundred is from the region's
-# rim), from where it rises under a border's range, round one side of the region inside the trail
-# (which is where it crosses a road, by a bridge) and out to the sea; what it is, the bank beside
-# it, and what bridges it (nothing, where it is walked across: ice, a dry bed). The Citadel's runs
-# in to its moat and out of it again.
-RIVERS = {
-    "tundra": [dict(way=((45, 312), (55, 226), (72, 34), (90, 26), (112, 32), (130, 200), (148, 300)), tile=ICE, walked=True)],
-    "wildwood": [dict(way=((135, 312), (143, 224), (158, 34), (180, 26), (205, 32), (228, 205), (250, 282)), tile=WATER, reeds=True)],
-    "archipelago": [dict(way=((135, 312), (125, 222), (108, 34), (90, 26), (68, 32), (52, 210), (36, 320)), tile=WATER, reeds=True)],
-    "necropolis": [dict(way=((315, 312), (305, 222), (290, 34), (270, 26), (250, 32), (232, 200), (205, 294)), tile=WATER, bank=DIRT, reeds=True)],
-    "citadel": [dict(way=((228, 312), (222, 236), (229, 172), (225, 122)), tile=WATER, reeds=True),
-                dict(way=((45, 122), (41, 172), (50, 236), (43, 312)), tile=WATER, reeds=True)],
-    "colony": [dict(way=((225, 312), (236, 222), (252, 30), (270, 22), (292, 28), (308, 212), (326, 320)), tile=SAND, walked=True, bridge=None)],
-    "cinderlands": [dict(way=((315, 312), (326, 222), (342, 34), (0, 26), (20, 32), (38, 205), (62, 296)), tile=LAVA, bank=ASH)],
-    "dunes": [dict(way=((225, 312), (212, 222), (196, 34), (180, 26), (160, 32), (143, 205), (118, 296)), tile=CRACKED_EARTH, walked=True, bridge=None)],
-    "acropolis": [dict(way=((225, 312), (238, 222), (254, 30), (270, 22), (290, 28), (306, 210), (328, 314)), tile=WATER, reeds=True)],
+for _biome, _kit in LANDS.items():
+    assert set(MOBS[_biome]) == set(_kit), f"{_biome}: a mob for each of its lands, and no other"
+    for _key, _land in _kit.items():
+        _land["key"] = _key
+        _land["mob"] = MOBS[_biome][_key]
+for _spec in REGIONS:
+    assert _spec["mob"] == next(iter(MOBS[_spec["biome"]].values())), f"{_spec['key']}: its first mob heads its biome's"
+
+# Who gives each zone's quests, by the name the game knows them by (common/model NpcDef's key), one for
+# each of its lands' mobs (QuestDef says which mob each asks for), and where each stands (place_npcs;
+# design/mmo.md, *Quests*): "town", in its region, the first straight in front of the middle and the next
+# beside them; or one of the zone's lands, beside a road or a trail where it runs through that land, which
+# is the land whose mob they ask for (WorldMapsTest holds the maps to it). The first asks for the zone's
+# first mob, as before there were more; the second for what lives in the land round the town
+GIVERS = {
+    "tundra": (("bjorn", "town"), ("ingrid", "town"), ("olaf", "icefield"), ("sigrun", "crags"), ("yuki", "springs")),
+    "wildwood": (("rowan", "town"), ("briony", "town"), ("corwin", "oldwood"), ("pike", "lakes"), ("morwen", "mire")),
+    "archipelago": (("marlo", "town"), ("tobias", "town"), ("quill", "jungle"), ("jan", "coves"), ("pip", "tideflats")),
+    "necropolis": (("mort", "town"), ("anselm", "town"), ("hester", "deadwood"), ("elspeth", "fen"), ("roland", "ruins")),
+    "citadel": (("aldric", "town"), ("hollis", "town"), ("elsie", "pasture"), ("edric", "heath"), ("hew", "woodlot")),
+    "colony": (("kessa", "town"), ("okoro", "town"), ("tamsin", "canyons"), ("rook", "scrub"), ("lin", "crystals")),
+    "cinderlands": (("varga", "town"), ("drogan", "town"), ("sabine", "glass"), ("pyrrha", "lavafield"), ("zoltan", "ashdunes")),
+    "dunes": (("zahir", "town"), ("nefret", "town"), ("wiley", "mesas"), ("azhar", "oases"), ("sekhem", "boneyard")),
+    "acropolis": (("thalia", "town"), ("melissa", "town"), ("theron", "hills"), ("pholus", "ruins"), ("dione", "terraces")),
 }
 
-# The spurs off each zone's trail: the angle each runs out at, toward a corner of its block and
-# aside from where the river runs
-SPURS = {
-    "tundra": (33, 118, 225, 315),
-    "wildwood": (45, 122, 214, 315),
-    "archipelago": (148, 66, 225, 315),
-    "necropolis": (328, 246, 135, 45),
-    "citadel": (135, 315, 62, 242),
-    "colony": (212, 296, 45, 135),
-    "cinderlands": (302, 26, 135, 225),
-    "dunes": (238, 155, 45, 315),
-    "acropolis": (212, 294, 45, 135),
+for _key, _givers in GIVERS.items():
+    assert _givers[0][1] == "town", f"{_key}: its first giver stands in its town"
+    for (_who, _where) in _givers:
+        assert _where == "town" or _where in LANDS[BY_KEY[_key]["biome"]], f"{_key}: {_who} stands in {_where}, no land of its"
+assert sorted(GIVERS) == sorted(BY_KEY), "givers in every zone"
+
+# How each zone is laid out, by hand: every one a shape of its own, with its region somewhere in it
+# (design/mmo.md, *The world*). All of it in the cells of the zone's block, from the block's corner
+# (x east, y south, 0 to BLOCK: the sea round the world lies beyond, at the world's edge).
+#
+#   city     the middle of its region
+#   ways     the sides of its region there is a way in on (cut_gates), for a road or a trail to leave by
+#   lobes    its ground, and which of its lands each part of it is: (land, x, y, r), a round of it, or
+#            (land, x1, y1, x2, y2, r), a length of it that wide either side of a line. The zone's
+#            ground is all of them together, its outline wandering (LAND_WARP, COAST_ROUGH); where two
+#            overlap, a cell is the land of whichever it is deeper in. A land is a sub-area of the zone:
+#            several lobes may be one land, and the zone's camps say which they stand in.
+#   barrier  what whatever is not its ground is: "range" (what closes its biome in, a land's `wall`:
+#            mountains, forest, mesas) or "sea"
+#   seas     where that is the sea all the same, in a zone closed in by ranges: shapes as a lobe's
+#   lakes    water (or lava) cut out of its ground: (tile, x, y, r) or (tile, x1, y1, x2, y2, r)
+#   roads    seven wide, each through its points: ("city", side) is where the way in on that side of
+#            its region comes out, ("gate", side) the mouth of the pass to its gate on that side
+#   trails   five wide, the same; a place stands at the far end of each (place_wilds)
+#   rivers   as roads, with ("city", degrees, cells out from its rim) for a point told from the region
+#
+# A way over water is a bridge and a way through a range a cut (lay_shape), so a road may be drawn
+# across anything.
+ZONES = {
+    # A hook of land round a frozen bay: the ice out in it walked on, the sea north and west
+    "tundra": dict(
+        city=(450, 440), ways=("east", "south", "west"), barrier="range",
+        lobes=(("snowfield", 450, 440, 195), ("taiga", 590, 110, 615, 290, 95), ("taiga", 620, 580, 80),
+               ("springs", 380, 120, 110), ("icefield", 190, 260, 155), ("icefield", 80, 120, 80),
+               ("crags", 110, 520, 260, 610, 100)),
+        seas=((0, 0, 720, 0, 85), (0, 0, 0, 720, 85), (150, 150, 250)),
+        roads=((("city", "east"), ("gate", "east")), (("city", "south"), (385, 598), ("gate", "south"))),
+        trails=((("city", "west"), (270, 410), (200, 300), (150, 200), (90, 120)),
+                ((600, 385), (590, 280), (560, 180), (430, 130)),
+                ((385, 598), (280, 560), (170, 540), (100, 500))),
+        rivers=(dict(way=((690, 60), (610, 210), (520, 280), (400, 270), (300, 150), (290, 60)), tile=ICE, walked=True),)),
+    # A ring of country round a great lake, the sea to the north
+    "wildwood": dict(
+        city=(230, 480), ways=("west", "south", "east", "north"), barrier="range",
+        lobes=(("glades", 230, 480, 190), ("downs", 130, 240, 150), ("lakes", 410, 290, 190), ("lakes", 380, 90, 560, 100, 95),
+               ("mire", 640, 250, 105), ("oldwood", 570, 520, 150), ("oldwood", 430, 610, 80)),
+        seas=((0, 0, 720, 0, 60),),
+        lakes=((WATER, 410, 290, 125),),
+        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south")),
+               (("city", "east"), (450, 480), ("gate", "east"))),
+        trails=((("city", "north"), (250, 280), (300, 130), (440, 70), (580, 110), (640, 250), (590, 400)),
+                ((250, 280), (160, 260), (90, 170)),
+                ((560, 455), (600, 560), (470, 620))),
+        rivers=(dict(way=((400, 170), (420, 100), (450, 20)), tile=WATER, reeds=True),)),
+    # Islands in the sea, joined by boardwalks, off a strip of mainland along the two borders
+    "archipelago": dict(
+        city=(300, 400), ways=("west", "south", "north", "east"), barrier="sea",
+        lobes=(("strand", 70, 230, 70, 640, 70), ("jungle", 70, 650, 400, 655, 70), ("grassdunes", 230, 130, 110),
+               ("tideflats", 480, 110, 105), ("tideflats", 610, 200, 75), ("coves", 620, 420, 110), ("jungle", 560, 610, 95),
+               ("strand", 480, 330, 55)),
+        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south"))),
+        trails=((("city", "north"), (290, 240), (240, 150)),
+                ((240, 150), (360, 100), (480, 110)),
+                ((480, 110), (610, 200), (620, 400)),
+                ((620, 400), (590, 520), (560, 610)),
+                ((560, 610), (440, 650), (380, 655)),
+                (("city", "east"), (480, 330), (610, 400))),
+        rivers=()),
+    # A long country winding from its north gate to its south, the sea to the west
+    "necropolis": dict(
+        city=(480, 330), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("barrows", 480, 330, 195), ("deadwood", 150, 140, 340, 110, 110), ("fen", 110, 340, 130, 560, 105),
+               ("cypresses", 280, 600, 540, 590, 95), ("ruins", 270, 410, 100), ("cypresses", 630, 560, 75)),
+        seas=((0, 0, 0, 720, 60),),
+        roads=((("city", "east"), ("gate", "east")), (("city", "north"), (400, 150), ("gate", "north")),
+               (("city", "south"), ("gate", "south"))),
+        trails=((("city", "west"), (300, 390), (180, 430), (120, 540)),
+                ((400, 150), (250, 140), (140, 210), (100, 310)),
+                ((455, 560), (330, 600), (220, 610)),
+                ((470, 520), (560, 560), (640, 560))),
+        rivers=(dict(way=((700, 650), (610, 560), (520, 505), (380, 490), (250, 520), (140, 600), (40, 640)), tile=WATER, bank=DIRT, reeds=True),)),
+    # The hub: the town in the middle of its fields, four valleys curling out from it like a pinwheel's arms
+    "citadel": dict(
+        city=(350, 375), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("fields", 350, 375, 205),
+               ("orchards", 330, 150, 500, 95, 85), ("orchards", 500, 95, 630, 150, 70),
+               ("pasture", 550, 390, 630, 520, 85), ("pasture", 630, 520, 580, 640, 70),
+               ("heath", 370, 580, 210, 640, 85), ("heath", 210, 640, 90, 590, 70),
+               ("woodlot", 150, 360, 90, 220, 85), ("woodlot", 90, 220, 140, 100, 70)),
+        lakes=((WATER, 600, 610, 42),),
+        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east")),
+               (("city", "south"), ("gate", "south")), (("city", "west"), ("gate", "west"))),
+        trails=(((338, 200), (430, 120), (540, 100), (630, 150)),
+                ((530, 385), (600, 470), (640, 540), (560, 660)),
+                ((375, 560), (290, 620), (200, 645), (90, 590)),
+                ((170, 345), (110, 270), (90, 200), (140, 100))),
+        rivers=(dict(way=(("city", 225, 190), ("city", 222, 112), ("city", 229, 48), ("city", 225, -2)), tile=WATER, reeds=True),
+                dict(way=(("city", 45, -2), ("city", 41, 48), ("city", 50, 112), ("city", 43, 200)), tile=WATER, reeds=True))),
+    # A dust plain with three canyons running east from it to the sea, like the fingers of a hand
+    "colony": dict(
+        city=(290, 380), ways=("north", "west", "south", "east"), barrier="range",
+        lobes=(("dustplain", 290, 380, 205),
+               ("canyons", 400, 250, 610, 140, 62), ("crystals", 620, 130, 100),
+               ("canyons", 440, 390, 650, 400, 62), ("salvage", 640, 400, 95),
+               ("canyons", 400, 510, 600, 640, 62), ("scrub", 600, 640, 100),
+               ("scrub", 110, 610, 95), ("salvage", 120, 150, 95)),
+        seas=((720, 0, 720, 720, 50),),
+        roads=((("city", "west"), ("gate", "west")), (("city", "north"), ("gate", "north")),
+               (("city", "south"), (330, 560), ("gate", "south"))),
+        trails=(((300, 235), (420, 245), (520, 190), (620, 130)),
+                (("city", "east"), (500, 390), (640, 400)),
+                ((330, 560), (430, 520), (520, 590), (600, 640)),
+                ((140, 400), (110, 500), (110, 610)),
+                ((140, 395), (120, 260), (120, 150))),
+        rivers=(dict(way=((50, 220), (140, 280), (170, 380), (150, 500), (60, 560)), tile=SAND, walked=True, bridge=None),)),
+    # A ring of burnt country round a caldera full of lava, the sea west and south
+    "cinderlands": dict(
+        city=(470, 260), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("burnt", 470, 260, 195), ("lavafield", 250, 280, 130), ("basalt", 90, 460, 125), ("basalt", 110, 250, 90),
+               ("ashdunes", 260, 650, 115), ("glass", 450, 510, 125), ("ashdunes", 610, 610, 105), ("glass", 640, 440, 70)),
+        seas=((0, 0, 0, 720, 60), (0, 720, 720, 720, 60)),
+        lakes=((LAVA, 265, 470, 115),),
+        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east"))),
+        trails=((("city", "west"), (300, 250), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
+                ((420, 590), (520, 640), (610, 620))),
+        rivers=(dict(way=((205, 540), (130, 625), (60, 690)), tile=LAVA, bank=ASH),)),
+    # The lost city in the north-east, the mesas west of it, the sand sea running down to the coast
+    "dunes": dict(
+        city=(470, 300), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("ruinfield", 470, 300, 200), ("mesas", 110, 250, 320, 270, 95), ("sandsea", 230, 510, 195),
+               ("oases", 590, 570, 130), ("boneyard", 130, 95, 100)),
+        seas=((0, 720, 720, 720, 60),),
+        roads=((("city", "north"), ("gate", "north")), (("city", "west"), ("gate", "west")),
+               (("city", "east"), (610, 380), ("gate", "east"))),
+        trails=((("city", "south"), (450, 480), (540, 570), (620, 600)),
+                ((450, 480), (330, 520), (200, 520), (100, 610)),
+                ((200, 262), (150, 180), (120, 95))),
+        rivers=(dict(way=((700, 60), (650, 200), (650, 360), (560, 460), (430, 610), (380, 700)), tile=CRACKED_EARTH, walked=True, bridge=None),)),
+    # A headland in the sea: the temple city on its height, capes and terraces below
+    "acropolis": dict(
+        city=(420, 290), ways=("north", "west", "south", "east"), barrier="range",
+        lobes=(("meadows", 420, 290, 205), ("groves", 110, 330, 150, 570, 110), ("hills", 620, 130, 105), ("hills", 650, 330, 65),
+               ("ruins", 520, 520, 650, 640, 85), ("terraces", 320, 610, 115)),
+        seas=((720, 0, 720, 720, 60), (0, 720, 720, 720, 60)),
+        roads=((("city", "north"), ("gate", "north")), (("city", "west"), (200, 400), ("gate", "west"))),
+        trails=((("city", "south"), (400, 520), (320, 610)),
+                ((400, 520), (520, 520), (650, 640)),
+                (("city", "east"), (610, 260), (620, 130)),
+                ((200, 400), (130, 540))),
+        rivers=(dict(way=((40, 60), (170, 190), (240, 420), (240, 560), (200, 700)), tile=WATER, reeds=True),)),
 }
+
+# Where the road between each two zones side by side crosses the line between them (a gatehouse): the
+# zone on the low side of the line (west, or north), the one on the high side, and how far along the
+# line, in cells from the corner of their blocks (the two blocks of a row, or of a column, begin together)
+GATES = (
+    ("tundra", "wildwood", 330), ("wildwood", "archipelago", 430),
+    ("necropolis", "citadel", 300), ("citadel", "colony", 400),
+    ("cinderlands", "dunes", 250), ("dunes", "acropolis", 470),
+    ("tundra", "necropolis", 300), ("necropolis", "cinderlands", 430),
+    ("wildwood", "citadel", 330), ("citadel", "dunes", 410),
+    ("archipelago", "colony", 300), ("colony", "acropolis", 440),
+)
+
+SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}
 
 
 # ---------------------------------------------------------------------------
-# The plan: where everything in the world goes, worked out from the table alone
+# The plan: where everything in the world goes, worked out from the tables alone
 # ---------------------------------------------------------------------------
 
-def curve(pa, pb, u, sway=0.0, turns=1.0, phase=0.0):
-    """A cubic curve from pa to pb that leaves pa going `u` and comes into pb going `u`, a point
-    every half cell, swaying `sway` cells either side of it on the way (none at its ends, where it
-    still runs the way `u`)."""
-    ux, uy = u
-    along = abs((pb[0] - pa[0]) * ux + (pb[1] - pa[1]) * uy)
-    p1 = (pa[0] + ux * along / 3, pa[1] + uy * along / 3)
-    p2 = (pb[0] - ux * along / 3, pb[1] - uy * along / 3)
-    steps = max(1, int(math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * 2))
-    pts = []
-    for i in range(steps + 1):
-        t = i / steps
-        v = 1 - t
-        x = v ** 3 * pa[0] + 3 * v * v * t * p1[0] + 3 * v * t * t * p2[0] + t ** 3 * pb[0]
-        y = v ** 3 * pa[1] + 3 * v * v * t * p1[1] + 3 * v * t * t * p2[1] + t ** 3 * pb[1]
-        w = sway * math.sin(math.pi * t) ** 2 * math.sin(2 * math.pi * turns * t + phase)
-        pts.append((x - uy * w, y + ux * w))
-    return pts
+def smooth(way):
+    """A smooth curve through `way`'s points (a Catmull-Rom spline), a point every half cell."""
+    way = [tuple(p) for p in way]
+    ctl = [way[0]] + way + [way[-1]]
+    line = []
+    for i in range(1, len(ctl) - 2):
+        p0, p1, p2, p3 = ctl[i - 1], ctl[i], ctl[i + 1], ctl[i + 2]
+        steps = max(2, int(math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 2))
+        for n in range(steps):
+            t = n / steps
+            line.append(tuple(0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t
+                                     + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
+    line.append(way[-1])
+    return line
 
 
-def straight(pa, pb):
-    steps = max(1, int(math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * 2))
-    return [(pa[0] + (pb[0] - pa[0]) * i / steps, pa[1] + (pb[1] - pa[1]) * i / steps) for i in range(steps + 1)]
+def lengths(line):
+    """How far along it each point of a line is."""
+    along = [0.0]
+    for i in range(1, len(line)):
+        along.append(along[-1] + math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+    return along
+
+
+def wander(line, sway, salt, k):
+    """A line swaying `sway` cells either side of itself as it goes: none at its ends, where it
+    meets what it joins."""
+    along = lengths(line)
+    total = along[-1]
+    ph = [6.28 * h01(salt, k * 8 + n, 367) for n in range(2)]
+    out = []
+    for i, (x, y) in enumerate(line):
+        (ax, ay), (bx, by) = line[max(0, i - 2)], line[min(len(line) - 1, i + 2)]
+        L = math.hypot(bx - ax, by - ay) or 1.0
+        s = along[i]
+        m = sway * min(1.0, s / 36.0, (total - s) / 36.0) * (0.6 * math.sin(s / 19.0 + ph[0]) + 0.4 * math.sin(s / 43.0 + ph[1]))
+        out.append((x - (by - ay) / L * m, y + (bx - ax) / L * m))
+    return out
+
+
+def shape(p, bx=0, by=0):
+    """A lobe's (or a sea's, or a lake's) shape as (x1, y1, x2, y2, r) in the world's cells: a round
+    is a length of none."""
+    p = (p[0], p[1], p[0], p[1], p[2]) if len(p) == 3 else p
+    return (bx + p[0], by + p[1], bx + p[2], by + p[3], p[4])
+
+
+def depth_in(s, x, y):
+    """How deep inside a shape (x, y) is: under nought, that far outside it."""
+    x1, y1, x2, y2, r = s
+    px, py, dx, dy = x - x1, y - y1, x2 - x1, y2 - y1
+    L2 = dx * dx + dy * dy
+    if L2:
+        t = max(0.0, min(1.0, (px * dx + py * dy) / L2))
+        px, py = px - t * dx, py - t * dy
+    return r - math.hypot(px, py)
 
 
 class Plan:
-    """Where the regions stand, where each road leaves one, where it crosses the line into the next
-    block (a gatehouse, at the end of a pass) and how it winds between, each region's trail and the
-    spurs off it, where each zone's lands lie, and where its river runs. All of it follows from
-    the tables above and a few hashes, so every block's process draws the same plan."""
+    """Where each zone's region stands, where each road crosses the line into the next block (a
+    gatehouse, at the end of a pass) and how the pass winds, each zone's roads and trails, the
+    lobes its ground is made of and which land each is, its seas and lakes, and where its river
+    runs. All of it follows from the tables above (ZONES, GATES) and a few hashes, so every
+    block's process draws the same plan."""
 
     def __init__(self):
-        self.centre = {s["key"]: centre_of(s["col"], s["row"]) for s in REGIONS}
+        self.corner = {s["key"]: (MARGIN + BLOCK * s["col"], MARGIN + BLOCK * s["row"]) for s in REGIONS}
+        self.centre = {key: (bx + ZONES[key]["city"][0], by + ZONES[key]["city"][1]) for key, (bx, by) in self.corner.items()}
         self.disc = {s["key"]: s["R"] + s["rim"] for s in REGIONS}
-        self.exits = {}        # (key, ux, uy) -> where the road from that gate starts, just past its end
-        for s in REGIONS:
-            cx, cy = self.centre[s["key"]]
-            for (ux, uy) in self.directions(s):
-                d = self.disc[s["key"]] + 3
-                self.exits[(s["key"], ux, uy)] = (cx + ux * d, cy + uy * d)
         self.crossings = []    # where each road crosses the line between its two blocks: a gatehouse
-        self.roads = []        # each road's points, a point every half cell
-        done = set()
-        for s in REGIONS:
-            for (ux, uy) in self.directions(s):
-                o = BY_CELL[(s["col"] + ux, s["row"] + uy)]
-                pair = tuple(sorted((s["key"], o["key"])))
-                if pair in done:
-                    continue
-                done.add(pair)
-                n = len(done)
-                p0, p3 = self.exits[(s["key"], ux, uy)], self.exits[(o["key"], -ux, -uy)]
-                # the line between the two blocks, which runs across the road's way
-                line = LINES[min(s["col"], o["col"])] if ux else LINES[min(s["row"], o["row"])]
-                reach0 = abs((line - 0.5) - (p0[0] if ux else p0[1])) - GATE_STRAIGHT
-                reach3 = abs((line - 0.5) - (p3[0] if ux else p3[1])) - GATE_STRAIGHT
-                # where on the line: aside from the middle of the two gates, the same each run, no
-                # further than the shorter curve can turn to
-                swing = (h01(n, 7, 331) - 0.5) * 0.8 * min(reach0, reach3)
-                at = int(round(((p0[1] + p3[1]) / 2 if ux else (p0[0] + p3[0]) / 2) + swing))
-                cross = (line - 0.5, at) if ux else (at, line - 0.5)
-                a = (cross[0] - ux * GATE_STRAIGHT, cross[1] - uy * GATE_STRAIGHT)
-                b = (cross[0] + ux * GATE_STRAIGHT, cross[1] + uy * GATE_STRAIGHT)
-                pts = curve(p0, a, (ux, uy), 7 + 6 * h01(n, 1, 337), 1.0 + h01(n, 2, 337), 6.28 * h01(n, 3, 337)) + \
-                    straight(a, b) + \
-                    curve(b, p3, (ux, uy), 7 + 6 * h01(n, 4, 337), 1.0 + h01(n, 5, 337), 6.28 * h01(n, 6, 337))
-                low, high = (s, o) if ux + uy > 0 else (o, s)
-                # the pass it goes through, this deep either side of the line: there the road winds
-                # from side to side (none at the gate, where it runs straight, nor at the pass's mouth)
-                length = PASS[0] + int(h01(n, 8, 331) * (PASS[1] - PASS[0] + 1))
-                bent = []
-                for (x, y) in pts:
-                    across = (x if ux else y) - (line - 0.5)
-                    d = abs(across)
-                    if GATE_STRAIGHT < d < length:
-                        side = 1 if across > 0 else 0
-                        u = (d - GATE_STRAIGHT) / (length - GATE_STRAIGHT)
-                        amp = PASS_BENDS[0] + h01(n, 10 + side, 331) * (PASS_BENDS[1] - PASS_BENDS[0])
-                        turn = PASS_TURN[0] + h01(n, 12 + side, 331) * (PASS_TURN[1] - PASS_TURN[0])
-                        way = 1 if h01(n, 14 + side, 331) < 0.5 else -1
-                        w = way * amp * math.sin(math.pi * u) ** 0.6 * math.sin(2 * math.pi * (d - GATE_STRAIGHT) / turn)
-                        x, y = (x, y + w) if ux else (x + w, y)
-                    bent.append((x, y))
-                pts = bent
-                self.roads.append(pts)
-                self.crossings.append(dict(axis="x" if ux else "y", line=line, at=at, low=low["key"], high=high["key"],
-                                           length=length, n=n))
-        # the trails: a ring round each region out in its wilds, never quite a circle, and the spurs
-        # off it, each out toward a corner of the block
-        self.trails, self.spurs, self._trail = {}, {}, {}
+        for n, (low, high, at) in enumerate(GATES, 1):
+            a, b = BY_KEY[low], BY_KEY[high]
+            if a["row"] == b["row"] and b["col"] == a["col"] + 1:
+                axis, line, at = "x", LINES[a["col"]], self.corner[low][1] + at
+            elif a["col"] == b["col"] and b["row"] == a["row"] + 1:
+                axis, line, at = "y", LINES[a["row"]], self.corner[low][0] + at
+            else:
+                raise ValueError(f"GATES: {low} and {high} are not side by side, low side first")
+            # the pass it goes through is this deep either side of the line
+            length = PASS[0] + int(h01(n, 8, 331) * (PASS[1] - PASS[0] + 1))
+            self.crossings.append(dict(axis=axis, line=line, at=at, low=low, high=high, length=length, n=n))
+        self.passes, self.roads, self.trails, self.rivers = {}, {}, {}, {}
+        self.lobes, self.seas, self.lakes = {}, {}, {}
         for k, s in enumerate(REGIONS):
             key = s["key"]
-            cx, cy = self.centre[key]
-            self._trail[key] = [6.28 * h01(k, j, 347) for j in range(3)]
-            steps = int(2 * math.pi * TRAIL_AT * 2)
-            pts = []
-            for i in range(steps + 1):
-                a = 2 * math.pi * i / steps
-                r = self.trail_r(key, a)
-                pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-            self.trails[key] = pts
-            self.spurs[key] = []
-            for j, deg in enumerate(SPURS[key]):
-                a = math.radians(deg)
-                r0 = self.trail_r(key, a)
-                r1 = SPUR_TO[1] if self.sea_beyond(s, math.cos(a), math.sin(a)) else SPUR_TO[0]
-                ph, turns = 6.28 * h01(k, j, 349), 1.0 + h01(k, j, 351)
-                n = int((r1 - r0) * 2)
-                spur = []
-                for i in range(n + 1):
-                    t = i / n
-                    r = r0 + (r1 - r0) * t
-                    aa = a + 7.0 / r * math.sin(math.pi * t) * math.sin(2 * math.pi * turns * t + ph)
-                    spur.append((cx + r * math.cos(aa), cy + r * math.sin(aa)))
-                self.spurs[key].append(spur)
-        # the lands: eight round each region and four out in the corners of its block, each where
-        # the layout says, a little off its place
-        self.sites = {}
-        for k, s in enumerate(REGIONS):
-            key = s["key"]
-            cx, cy = self.centre[key]
+            z = ZONES[key]
+            bx, by = self.corner[key]
+            # the last of each road to a gate: down its pass, winding
+            self.passes[key] = [(self.approach(key, c), c) for c in self.crossings if key in (c["low"], c["high"])]
+            self.roads[key] = [wander(smooth(self.points(key, way)), ROAD_SWAY, 337 + k, j) for j, way in enumerate(z["roads"])]
+            self.trails[key] = [wander(smooth(self.points(key, way)), TRAIL_SWAY, 347 + k, j) for j, way in enumerate(z["trails"])]
+            self.rivers[key] = [self.river(k, j, key, spec) for j, spec in enumerate(z.get("rivers", ()))]
             kit = LANDS[s["biome"]]
-            ring, corners = LAYOUT[key]
-            sites = []
-            for j, name in enumerate(ring):
-                a = math.radians(45.0 * j + (h01(k, j, 353) - 0.5) * 16)
-                r = self.disc[key] + 62 + (h01(k, j, 355) - 0.5) * 20
-                sites.append((cx + r * math.cos(a), cy + r * math.sin(a), kit[name]))
-            for j, name in enumerate(corners):
-                a = math.radians(45.0 + 90.0 * j + (h01(k, j, 357) - 0.5) * 12)
-                r = 286 + (h01(k, j, 359) - 0.5) * 24
-                sites.append((cx + r * math.cos(a), cy + r * math.sin(a), kit[name]))
-            self.sites[key] = sites
-        # the rivers
-        self.rivers = {s["key"]: [self.river(k, j, s["key"], spec) for j, spec in enumerate(RIVERS.get(s["key"], ()))]
-                       for k, s in enumerate(REGIONS)}
+            self.lobes[key] = [(kit[lobe[0]], shape(lobe[1:], bx, by)) for lobe in z["lobes"]]
+            self.seas[key] = [shape(p, bx, by) for p in z.get("seas", ())]
+            self.lakes[key] = [(lake[0], shape(lake[1:], bx, by)) for lake in z.get("lakes", ())]
 
-    def trail_r(self, key, a):
-        """How far from the middle of its region a zone's trail is, at the angle `a`."""
-        ph = self._trail[key]
-        sway = TRAIL_SWAY / 10.0
-        return TRAIL_AT - TRAIL_DIP * math.cos(4 * a) + \
-            sway * (5 * math.sin(2 * a + ph[0]) + 3 * math.sin(3 * a + ph[1]) + 2 * math.sin(5 * a + ph[2]))
+    def ways(self, key):
+        """Each way out of a zone's region, as the way it faces."""
+        return [SIDES[side] for side in ZONES[key]["ways"]]
+
+    def exit(self, key, side, out=3):
+        """Where the way in on that side of a zone's region comes out, `out` cells past its rim."""
+        (cx, cy), (ux, uy) = self.centre[key], SIDES[side]
+        d = self.disc[key] + out
+        return (cx + ux * d, cy + uy * d)
+
+    def crossing(self, key, side):
+        """A zone's gate on that side: its crossing."""
+        for c in self.crossings:
+            if key in (c["low"], c["high"]) and self.side_of(key, c) == side:
+                return c
+        raise ValueError(f"ZONES: {key} has no gate on its {side} side")
 
     @staticmethod
-    def sea_beyond(spec, dx, dy):
-        """Is the corner of its block that lies the way (dx, dy) from a region one the sea is at?"""
-        return (spec["col"] == 0 and dx < 0) or (spec["col"] == 2 and dx > 0) or \
-            (spec["row"] == 0 and dy < 0) or (spec["row"] == 2 and dy > 0)
+    def side_of(key, c):
+        low = c["low"] == key
+        return ("east" if low else "west") if c["axis"] == "x" else ("south" if low else "north")
+
+    @staticmethod
+    def off_line(key, c, d, aside=0.0):
+        """The point `d` cells from a crossing's line into a zone, on the gate's own way (or `aside` of it)."""
+        a = c["line"] - 0.5 + (-d if c["low"] == key else d)
+        return (a, c["at"] + aside) if c["axis"] == "x" else (c["at"] + aside, a)
+
+    def approach(self, key, c):
+        """The last of a road to a gate, from the mouth of its pass to the line: straight at the
+        gate, and winding from side to side between (none at the mouth, where the road comes in)."""
+        n, length = c["n"], c["length"]
+        side = 0 if c["low"] == key else 1
+        amp = PASS_BENDS[0] + h01(n, 10 + side, 331) * (PASS_BENDS[1] - PASS_BENDS[0])
+        turn = PASS_TURN[0] + h01(n, 12 + side, 331) * (PASS_TURN[1] - PASS_TURN[0])
+        way = 1 if h01(n, 14 + side, 331) < 0.5 else -1
+        pts = []
+        for i in range(int((length + 6) * 2), -1, -1):
+            d = i / 2.0
+            w = 0.0
+            if GATE_STRAIGHT < d < length:
+                u = (d - GATE_STRAIGHT) / (length - GATE_STRAIGHT)
+                w = way * amp * math.sin(math.pi * u) ** 0.6 * math.sin(2 * math.pi * (d - GATE_STRAIGHT) / turn)
+            pts.append(self.off_line(key, c, d, w))
+        return pts
+
+    def points(self, key, way):
+        """A way's points in the world's cells: a point of the block as it is, ("city", side) where
+        that way in to the region comes out (and a point straight out from it, so the way leaves
+        square), ("gate", side) the mouth of that gate's pass (and a point straight out from it)."""
+        bx, by = self.corner[key]
+        out = []
+        for i, p in enumerate(way):
+            if p[0] == "city":
+                pts = [self.exit(key, p[1]), self.exit(key, p[1], 26)]
+            elif p[0] == "gate":
+                c = self.crossing(key, p[1])
+                pts = [self.off_line(key, c, c["length"] + 6), self.off_line(key, c, c["length"] + 32)]
+            else:
+                pts = [(bx + p[0], by + p[1])]
+            out += pts if i == 0 else pts[::-1]
+        return out
+
+    def nearest(self, key, x, y):
+        """The land of whichever of a zone's lobes (x, y) is deepest in, or nearest to."""
+        best, land = -1e18, None
+        for (it, s) in self.lobes[key]:
+            d = depth_in(s, x, y)
+            if d > best:
+                best, land = d, it
+        return land
 
     def river(self, k, j, key, spec):
-        """A river's points: a smooth curve through its way's points (a Catmull-Rom spline), a
-        point every half cell, winding aside from it (less where it runs between the region and
-        its trail, none at its ends), each with how wide the river is there (half its width: it
-        swells and narrows, and opens toward its mouth)."""
+        """A river's points: a smooth curve through its way's points, a point every half cell,
+        winding aside from it (less where it runs by the region, none at its ends), each with how
+        wide the river is there (half its width: it swells and narrows, and opens toward its
+        mouth)."""
         cx, cy = self.centre[key]
+        bx, by = self.corner[key]
         disc = self.disc[key]
         way = []
-        for (deg, r) in spec["way"]:
-            r = r if r >= 100 else disc + r
-            way.append((cx + r * math.cos(math.radians(deg)), cy + r * math.sin(math.radians(deg))))
-        ctl = [way[0]] + way + [way[-1]]
-        line = []
-        for i in range(1, len(ctl) - 2):
-            p0, p1, p2, p3 = ctl[i - 1], ctl[i], ctl[i + 1], ctl[i + 2]
-            steps = max(2, int(math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 2))
-            for n in range(steps):
-                t = n / steps
-                line.append(tuple(0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t
-                                         + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
-        line.append(way[-1])
-        along = [0.0]
-        for i in range(1, len(line)):
-            along.append(along[-1] + math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+        for p in spec["way"]:
+            if p[0] == "city":
+                r, a = disc + p[2], math.radians(p[1])
+                way.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+            else:
+                way.append((bx + p[0], by + p[1]))
+        line = smooth(way)
+        along = lengths(line)
         total = along[-1]
         ph = [6.28 * h01(k, j * 8 + n, 361) for n in range(3)]
         pts = []
         for i, (x, y) in enumerate(line):
-            (ax, ay), (bx, by) = line[max(0, i - 2)], line[min(len(line) - 1, i + 2)]
-            L = math.hypot(bx - ax, by - ay) or 1.0
-            nx, ny = -(by - ay) / L, (bx - ax) / L
+            (ax, ay), (qx, qy) = line[max(0, i - 2)], line[min(len(line) - 1, i + 2)]
+            L = math.hypot(qx - ax, qy - ay) or 1.0
+            nx, ny = -(qy - ay) / L, (qx - ax) / L
             s = along[i]
             out = math.hypot(x - cx, y - cy) - disc
             amp = max(0.0, min(5.0, (out - 22) * 0.2)) * min(1.0, s / 24.0, (total - s) / 24.0)
@@ -866,20 +1100,12 @@ class Plan:
         out.update(pts=pts, length=total)
         return out
 
-    @staticmethod
-    def directions(spec):
-        """Each way out of a region: toward each of its neighbours on the grid."""
-        out = []
-        for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if 0 <= spec["col"] + ox < 3 and 0 <= spec["row"] + oy < 3:
-                out.append((ox, oy))
-        return out
-
     OPPOSITE = {"east": "west", "west": "east", "north": "south", "south": "north"}
 
     def origin(self, key, apron=False):
-        """Where a zone's own coordinates begin in the world's: its block's corner, or with its
-        apron (what its map shows of the zones beside it) the corner of that."""
+        """Where a zone's own coordinates begin in the world's: the corner of its ground (its block,
+        and the sea beside it at the world's edge), or with its apron (what its map shows of the
+        zones beside it) the corner of that."""
         spec = BY_KEY[key]
         x0, y0 = span(spec["col"])[0], span(spec["row"])[0]
         if apron:
@@ -899,7 +1125,7 @@ class Plan:
             if key not in (c["low"], c["high"]):
                 continue
             low = c["low"] == key
-            name = ("east" if low else "west") if c["axis"] == "x" else ("south" if low else "north")
+            name = self.side_of(key, c)
             # across the line: the zone's half of the way through, against its edge; along it, the road's width
             a0 = c["line"] - GATE_BAND if low else c["line"]
             arrive = c["line"] - GATE_BAND - ARRIVE if low else c["line"] + GATE_BAND - 1 + ARRIVE
@@ -961,8 +1187,24 @@ def hall_half(s, length):
 # A block: a region, its wilds, its halves of its borders; which is a zone
 # ---------------------------------------------------------------------------
 
+_insides = None
+
+
+def insides():
+    """The insides of the towns' buildings (scripts/generate_interiors.py), as pair_problems takes
+    the zones beside one: a zone's name -> (its gates, its size). Each door of a town is paired with
+    its inside's door out."""
+    global _insides
+    if _insides is None:
+        _insides = {z: (m["gates"], (m["width"], m["height"])) for z, m in interiors.all_interiors().items()}
+    return _insides
+
+
 # what a cell is kept for: nothing, to stay open, a road, a trail (or a bridge), a river
 FREE, CLEAR, ROAD, TRAIL, WATERWAY = 0, 1, 2, 3, 4
+
+# what a cell is of its zone's shape: the range that closes the zone in, its ground, the sea, a lake
+RANGE, LAND, SEA, LAKE = 0, 1, 2, 3
 
 
 class Block:
@@ -986,15 +1228,20 @@ class Block:
         self.band = [[False] * w for _ in range(h)]    # the cells of its halves of its borders
         self.riv = [[0] * w for _ in range(h)]         # which river a cell is in, from 1
         self.bank = [[0] * w for _ in range(h)]        # ...or on the bank of
+        self.kind = [[RANGE] * w for _ in range(h)]    # what each cell is of the zone's shape (lay_shape)
+        self.own = [[None] * w for _ in range(h)]      # the land of the zone's own each cell is: its sub-area
+        self.decked = [[False] * w for _ in range(h)]  # the cells of a way that are over water: a bridge's
+        self.shore = None                              # how far each cell is from water, as far as anything asks
         self.spawns = []
         self.faults = []
         self.notes = []
         self.wilds = []        # (x, y, radius, what)
         self.claim = [[False] * w for _ in range(h)]   # the cells a place, a plot or a small thing has taken, and the room it keeps round it
         self.counts = dict(stamps=0, plots=0, bridges=0)
-        self.camps = []        # where its mobs live: dict(x, y, radius, mob, count), in the block's own coordinates
+        self.camps = []        # where its mobs live: dict(x, y, radius, mob, count, area), in the block's own coordinates
         self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
         self.chests = []       # where its chest of gold may stand: dict(x, y), in the block's own coordinates
+        self.doors = []        # its town's doors into its buildings: dict(name, pad, arrive), in the block's own coordinates
         # the lines this block ends on, each with the zone either side of it: (axis, line, low, high)
         self.borders = []
         col, row = spec["col"], spec["row"]
@@ -1009,7 +1256,8 @@ class Block:
         self.crags = Noise(7.0, 1611, *box)
         self.lwx, self.lwy = Noise(45.0, 1741, *box), Noise(45.0, 1743, *box)
         self.ledge = Share(1751, *box)
-        self._patches, self._woods = {}, {}
+        self.rough = Noise(12.0, 1761, *box)
+        self._patches, self._woods, self._near = {}, {}, {}
 
     def inside(self, x, y):
         return self.x0 <= x < self.x1 and self.y0 <= y < self.y1
@@ -1035,40 +1283,249 @@ class Block:
                 best, near = it, abs(t)
         return best
 
-    def land_at(self, key, x, y):
-        """Which of a zone's lands (x, y) is: that of the nearest of its sites (Plan.sites), read a
-        little aside from where the cell is so the line between two lands wanders, and within
-        LAND_EDGE of that line one or the other in patches (one question, asked the same from
-        both sides: is this cell the later site's?)."""
-        wx = x + (self.lwx.at(x, y) - 0.5) * 2 * LAND_WARP
-        wy = y + (self.lwy.at(x, y) - 0.5) * 2 * LAND_WARP
-        i1 = i2 = -1
-        d1 = d2 = 1e18
-        sites = self.plan.sites[key]
-        for i, (sx, sy, _) in enumerate(sites):
-            d = (wx - sx) * (wx - sx) + (wy - sy) * (wy - sy)
-            if d < d1:
-                i2, d2 = i1, d1
-                i1, d1 = i, d
-            elif d < d2:
-                i2, d2 = i, d
-        a, b = sites[i1][2], sites[i2][2]
-        if a is b:
-            return a
-        t = (math.sqrt(d2) - math.sqrt(d1)) / 2        # how far inside the nearest site's land
-        if t >= LAND_EDGE:
-            return a
-        lo, hi = (i1, i2) if i1 < i2 else (i2, i1)
-        toward_hi = -t if i1 == lo else t
-        return sites[hi][2] if self.ledge.below(x, y, 0.5 + 0.5 * toward_hi / LAND_EDGE) else sites[lo][2]
+    def land_far(self, key, x, y):
+        """Which of a zone's lands (x, y) would be, told to six cells: for a cell none of this
+        zone's lobes reaches, and for the next zone's lands, which come in toward the line between
+        the two (`zone_at`)."""
+        k = (key, int(x) // 6, int(y) // 6)
+        it = self._near.get(k)
+        if it is None:
+            it = self._near[k] = self.plan.nearest(key, k[1] * 6 + 3, k[2] * 6 + 3)
+        return it
 
-    def lay_lands(self):
-        """The land every cell of the block is (the region's own cells too: nothing there asks)."""
-        land = self.land
-        for y in range(self.y0, self.y1):
-            row = land[y - self.y0]
-            for x in range(self.x0, self.x1):
-                row[x - self.x0] = self.land_at(self.zone_at(x, y), x, y)
+    def spread(self, src, limit):
+        """How far each cell of the block is from the nearest cell `src` is true of, as far as
+        `limit` (and `limit` for whatever is further): a walk of eight ways out from them, a ring at
+        a time."""
+        w, h = self.w, self.h
+        dist = [[limit] * w for _ in range(h)]
+        ring = [(x, y) for y in range(h) for x in range(w) if src[y][x]]
+        for (x, y) in ring:
+            dist[y][x] = 0
+        for d in range(1, limit):
+            out = []
+            for (x, y) in ring:
+                for yy in (y - 1, y, y + 1):
+                    if 0 <= yy < h:
+                        row = dist[yy]
+                        for xx in (x - 1, x, x + 1):
+                            if 0 <= xx < w and row[xx] > d:
+                                row[xx] = d
+                                out.append((xx, yy))
+            ring = out
+        return dist
+
+    def lay_shape(self):
+        """The zone's shape, and the land every cell of it is (design/mmo.md, *The world*).
+
+        Its ground is its lobes together (Plan.lobes: rounds and lengths of ground laid out by hand,
+        each one of its lands), every cell read a little aside from where it is, so its outline and
+        the line between two lands wander (LAND_WARP), and the outline is rough besides
+        (COAST_ROUGH). A cell is the land of the lobe it is deepest in, and within LAND_EDGE of
+        another's, one or the other in patches (one question, asked the same from both sides).
+        Toward a line between two blocks it is the next zone's land in patches (`zone_at`).
+
+        Whatever is not its ground is the sea (the world's edge always; a zone's `seas`, or all of
+        it for a zone whose barrier is the sea), a lake cut out of the ground (`lakes`), or the
+        range that closes the zone in, which `lay_borders` builds. A way is never stopped: where a
+        road or a trail crosses a range there is a cut through it, and where it crosses water a
+        bridge, seven wide at the least. The water is painted here, shallow by the land and deep
+        beyond, and kept (`fixed`)."""
+        x0, y0, x1, y1, w, h, key = self.x0, self.y0, self.x1, self.y1, self.w, self.h, self.key
+        lwx, lwy, rough = self.lwx, self.lwy, self.rough
+        WX = [[x + 0.5 + (lwx.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
+        WY = [[y + 0.5 + (lwy.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
+        RO = [[(rough.at(x, y) - 0.5) * 2 * COAST_ROUGH for x in range(x0, x1)] for y in range(y0, y1)]
+
+        def cells_of(shape, reach):
+            """Every cell of the block within `reach` of a shape: (gx, gy, how deep in it)."""
+            lx1, ly1, lx2, ly2, r = shape
+            m = r + reach + LAND_WARP
+            bx0, bx1 = max(x0, int(min(lx1, lx2) - m)), min(x1, int(max(lx1, lx2) + m) + 1)
+            by0, by1 = max(y0, int(min(ly1, ly2) - m)), min(y1, int(max(ly1, ly2) + m) + 1)
+            dx, dy = lx2 - lx1, ly2 - ly1
+            L2 = dx * dx + dy * dy
+            for y in range(by0, by1):
+                gy = y - y0
+                wxr, wyr = WX[gy], WY[gy]
+                for gx in range(bx0 - x0, bx1 - x0):
+                    px, py = wxr[gx] - lx1, wyr[gx] - ly1
+                    if L2:
+                        t = (px * dx + py * dy) / L2
+                        if t > 0.0:
+                            if t > 1.0:
+                                t = 1.0
+                            px -= t * dx
+                            py -= t * dy
+                    f = r - math.sqrt(px * px + py * py)
+                    if f > -reach:
+                        yield gx, gy, f
+
+        # the lobe each cell is deepest in, and the next deepest of another land
+        NEG = -1e9
+        f1, f2 = [[NEG] * w for _ in range(h)], [[NEG] * w for _ in range(h)]
+        a1, a2 = [[None] * w for _ in range(h)], [[None] * w for _ in range(h)]
+        for (it, shape) in self.plan.lobes[key]:
+            for gx, gy, f in cells_of(shape, 2 * LAND_EDGE + COAST_ROUGH + 1):
+                if a1[gy][gx] is it:
+                    if f > f1[gy][gx]:
+                        f1[gy][gx] = f
+                elif f > f1[gy][gx]:
+                    f2[gy][gx], a2[gy][gx] = f1[gy][gx], a1[gy][gx]
+                    f1[gy][gx], a1[gy][gx] = f, it
+                elif a2[gy][gx] is it:
+                    if f > f2[gy][gx]:
+                        f2[gy][gx] = f
+                elif f > f2[gy][gx]:
+                    f2[gy][gx], a2[gy][gx] = f, it
+        lake = [[None] * w for _ in range(h)]
+        for (tile, shape) in self.plan.lakes[key]:
+            for gx, gy, f in cells_of(shape, COAST_ROUGH + 1):
+                if f + RO[gy][gx] > 0:
+                    lake[gy][gx] = tile
+        sea = [[ZONES[key].get("barrier") == "sea"] * w for _ in range(h)]
+        for shape in self.plan.seas[key]:
+            for gx, gy, f in cells_of(shape, COAST_ROUGH + 1):
+                if f + RO[gy][gx] > 0:
+                    sea[gy][gx] = True
+        coastal = self.spec["col"] != 1 or self.spec["row"] != 1
+        strand, bays = Noise(23.0, 1301, *self.box), Noise(70.0, 1311, *self.box)
+        kind, land, own, fixed, hall, ledge = self.kind, self.land, self.own, self.fixed, self.hall, self.ledge
+        for gy in range(h):
+            y = y0 + gy
+            for gx in range(w):
+                x = x0 + gx
+                a = a1[gy][gx]
+                if a is None:
+                    it = self.land_far(key, WX[gy][gx], WY[gy][gx])
+                else:
+                    it, b = a, a2[gy][gx]
+                    if b is not None:
+                        t = (f1[gy][gx] - f2[gy][gx]) / 2      # how far inside the deeper lobe's land
+                        if t < LAND_EDGE:
+                            lo, hi = (a, b) if a["key"] < b["key"] else (b, a)
+                            toward_hi = -t if a is lo else t
+                            it = hi if ledge.below(x, y, 0.5 + 0.5 * toward_hi / LAND_EDGE) else lo
+                own[gy][gx] = it
+                zone = self.zone_at(x, y)
+                land[gy][gx] = it if zone == key else self.land_far(zone, WX[gy][gx], WY[gy][gx])
+                if fixed[gy][gx]:
+                    kind[gy][gx] = LAND         # the region
+                    continue
+                if coastal:
+                    edge = min(x, y, SIZE - 1 - x, SIZE - 1 - y)
+                    if edge < 48 and edge + (strand.at(x, y) - 0.5) * 14 + (bays.at(x, y) - 0.5) * 18 < 17:
+                        kind[gy][gx] = SEA      # the sea round the world
+                        continue
+                if hall[gy][gx]:
+                    kind[gy][gx] = LAND
+                elif lake[gy][gx] is not None:
+                    kind[gy][gx] = LAKE
+                elif f1[gy][gx] + RO[gy][gx] > 0:
+                    kind[gy][gx] = LAND
+                elif sea[gy][gx]:
+                    kind[gy][gx] = SEA
+        # the ways: a cut where one crosses a range, a bridge where one crosses water
+        keep, bridge = self.keep, self.decked
+        was = [row[:] for row in kind]
+        ragged = Noise(6.0, 1771, *self.box)
+        roads = self.plan.roads[key] + [pts for (pts, _) in self.plan.passes[key]]
+        for (lines, half, what) in ((roads, ROAD_HALF, ROAD), (self.plan.trails[key], TRAIL_HALF, TRAIL)):
+            for pts in lines:
+                for (px, py) in pts[::2]:
+                    cx, cy = int(px), int(py)
+                    if not self.inside(cx, cy):
+                        continue
+                    at = was[cy - y0][cx - x0]
+                    cut = half + 1.5 + (DEFILE + (ragged.at(px, py) - 0.5) * 2.4 if at == RANGE else 0.0)
+                    over = (max(half, BRIDGE_HALF) if at in (SEA, LAKE) else half) + 0.5
+                    k = int(max(cut, over)) + 1
+                    for yy in range(cy - k, cy + k + 2):
+                        for xx in range(cx - k, cx + k + 2):
+                            if not self.inside(xx, yy):
+                                continue
+                            gx, gy = xx - x0, yy - y0
+                            c = kind[gy][gx]
+                            if c == LAND or fixed[gy][gx]:
+                                continue
+                            d = math.hypot(xx - px, yy - py)
+                            if c == RANGE:
+                                if d <= cut:
+                                    kind[gy][gx] = LAND
+                            elif d <= over:
+                                bridge[gy][gx] = True
+                                if keep[gy][gx] != ROAD:
+                                    keep[gy][gx] = what
+        # a river goes through a range by a gorge of its own
+        for river in self.plan.rivers[key]:
+            for (px, py, half, _) in river["pts"][::2]:
+                cx, cy = int(px), int(py)
+                if not self.inside(cx, cy) or was[cy - y0][cx - x0] != RANGE:
+                    continue
+                k = int(half) + 3
+                for yy in range(cy - k, cy + k + 1):
+                    for xx in range(cx - k, cx + k + 1):
+                        if self.inside(xx, yy) and kind[yy - y0][xx - x0] == RANGE and math.hypot(xx - px, yy - py) <= half + 2.5:
+                            kind[yy - y0][xx - x0] = LAND
+        # ground no way reaches is no ground of the zone's: an islet the outline's wandering cut off
+        # goes under the water beside it, a pocket in a range is the range's
+        gx, gy = self.cx - x0, self.cy - y0
+        seen = [[False] * w for _ in range(h)]
+        seen[gy][gx] = True
+        stack = [(gx, gy)]
+        while stack:
+            gx, gy = stack.pop()
+            for (nx, ny) in ((gx + 1, gy), (gx - 1, gy), (gx, gy + 1), (gx, gy - 1)):
+                if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx] and (kind[ny][nx] == LAND or bridge[ny][nx]):
+                    seen[ny][nx] = True
+                    stack.append((nx, ny))
+        lost = 0
+        for sy in range(h):
+            for sx in range(w):
+                if kind[sy][sx] != LAND or seen[sy][sx]:
+                    continue
+                piece, stack, beside, tile = [(sx, sy)], [(sx, sy)], {}, None
+                seen[sy][sx] = True
+                while stack:
+                    gx, gy = stack.pop()
+                    for (nx, ny) in ((gx + 1, gy), (gx - 1, gy), (gx, gy + 1), (gx, gy - 1)):
+                        if not (0 <= nx < w and 0 <= ny < h):
+                            continue
+                        if kind[ny][nx] == LAND:
+                            if not seen[ny][nx]:
+                                seen[ny][nx] = True
+                                piece.append((nx, ny))
+                                stack.append((nx, ny))
+                        else:
+                            beside[kind[ny][nx]] = beside.get(kind[ny][nx], 0) + 1
+                            if kind[ny][nx] == LAKE and lake[ny][nx] is not None:
+                                tile = lake[ny][nx]
+                to = SEA if beside.get(SEA) else LAKE if tile is not None else RANGE
+                for (px, py) in piece:
+                    kind[py][px] = to
+                    if to == LAKE:
+                        lake[py][px] = tile
+                lost += len(piece)
+        if lost > 4000:
+            self.notes.append(f"{lost} cells of its lobes are reached by no way: under the water, or the range's")
+        # the water: shallow by the land, deep beyond; and how far the ground is from it
+        wet = [[kind[gy][gx] in (SEA, LAKE) and not bridge[gy][gx] and not fixed[gy][gx] for gx in range(w)] for gy in range(h)]
+        off = self.spread([[not wet[gy][gx] for gx in range(w)] for gy in range(h)], SHALLOWS + 4)
+        self.shore = self.spread(wet, SHORE_CLEAR + 2)
+        depth = Noise(9.0, 1781, *self.box)
+        g = self.grid
+        for gy in range(h):
+            for gx in range(w):
+                if fixed[gy][gx] or kind[gy][gx] not in (SEA, LAKE):
+                    continue
+                if bridge[gy][gx]:
+                    g[gy][gx] = land[gy][gx]["bridge"]
+                else:
+                    tile = lake[gy][gx] if kind[gy][gx] == LAKE else WATER
+                    if tile == WATER and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5:
+                        tile = DEEP
+                    g[gy][gx] = tile
+                fixed[gy][gx] = True
 
     def patches(self, scale, k):
         p = self._patches.get((scale, k))
@@ -1106,11 +1563,12 @@ class Block:
         self.made_in = time.time() - t
 
     def cut_gates(self):
-        """A way through the region's rim toward each neighbour: from a little inside its arena out
-        past the rim, nine cells wide (seven over water or space), of the region's own road."""
+        """A way through the region's rim on each side its zone's layout says (ZONES, `ways`), for a
+        road or a trail to leave by: from a little inside its arena out past the rim, nine cells wide
+        (seven over water or space), of the region's own road."""
         spec, R, disc = self.spec, self.spec["R"], self.disc
         gate, half = spec["gate"], spec["half"]
-        for (ux, uy) in Plan.directions(spec):
+        for (ux, uy) in self.plan.ways(self.key):
             for d in range(R - 14, disc + 4):
                 for t in range(-half, half + 1):
                     x, y = self.cx + ux * d - uy * t - self.x0, self.cy + uy * d + ux * t - self.y0
@@ -1120,6 +1578,98 @@ class Block:
                     if d > R or cur not in WALKABLE:
                         self.grid[y][x] = gate.get(cur, gate[None]) if isinstance(gate, dict) else gate
                     self.fixed[y][x] = True
+
+    # -- the town's marked buildings: a shop, a tavern and a bank, each with its door ---------------
+
+    def place_buildings(self):
+        """The doors into the town's three marked buildings (design/mmo.md, *Buildings*): the
+        Citadel's and the Acropolis's are buildings of the town already (realm_places gave them their
+        doors), and an arena's are built here, on its table's sites (BUILDINGS), with their doors
+        (`build`). Each door's pad, threshold before the building's wall, is a gate into the
+        building's inside (`door_gates`)."""
+        cx, cy = self.cx - self.x0, self.cy - self.y0
+        doors = []
+        k = self.made.c
+        for d in getattr(self.made, "doors", []):
+            doors.append(dict(d, pad=dict(d["pad"], x=d["pad"]["x"] - k + cx, y=d["pad"]["y"] - k + cy),
+                              arrive=dict(x=d["arrive"]["x"] - k + cx, y=d["arrive"]["y"] - k + cy)))
+        spec = BUILDINGS.get(self.key)
+        if spec:
+            canvas = places.Canvas()
+            for (kind, x0, y0, w, h, face, at, wall, roof) in spec["sites"]:
+                d = places.marked_building(canvas, kind, x0, y0, w, h, wall, roof, face, at, spec["light"])
+                doors.append(dict(d, pad=dict(d["pad"], x=d["pad"]["x"] + cx, y=d["pad"]["y"] + cy),
+                                  arrive=dict(x=d["arrive"]["x"] + cx, y=d["arrive"]["y"] + cy)))
+            self.build(canvas, cx, cy)
+        order = {b: i for i, b in enumerate(map_audit.BUILDINGS)}
+        self.doors = sorted(doors, key=lambda d: order.get(d["name"], len(order)))
+
+    def build(self, canvas, cx, cy):
+        """Lay what `canvas` has (cells as offsets from (cx, cy), the region's middle in the block's
+        cells) over the region, BUILT_CLEAR cells clear of any other cover: cover in a piece of
+        BUILT_MOVES cells or fewer within that is taken up, its ground laid where it stood (a rock, a
+        snowman, a tree), and anything else there is a fault, as is a spawn point within it, a built
+        cell on water or on one of the region's axes (where its ways in run)."""
+        g = self.grid
+        built = {(cx + x, cy + y): t for (x, y), t in canvas.cells.items()}
+        r = BUILT_CLEAR
+        near = {(x + ox, y + oy) for (x, y) in built for oy in range(-r, r + 1) for ox in range(-r, r + 1)}
+        moved = set()
+        for (x, y) in sorted(near):
+            if (x, y) in moved or g[y][x] in WALKABLE:
+                continue
+            # the piece of cover this is (corner to corner), up to just past what may be moved
+            piece, stack = {(x, y)}, [(x, y)]
+            while stack and len(piece) <= BUILT_MOVES:
+                px, py = stack.pop()
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        q = (px + ox, py + oy)
+                        if q not in piece and 0 <= q[0] < self.w and 0 <= q[1] < self.h and g[q[1]][q[0]] not in WALKABLE:
+                            piece.add(q)
+                            stack.append(q)
+            if len(piece) > BUILT_MOVES or any(g[py][px] in POOLS for (px, py) in piece):
+                self.faults.append(f"a building at ({x},{y}) stands within {r} cells of cover that can't be moved "
+                                   f"({len(piece)} cells and more, or water)")
+                continue
+            count = {}
+            for (px, py) in piece:
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        t = g[py + oy][px + ox]
+                        if t in WALKABLE:
+                            count[t] = count.get(t, 0) + 1
+            if not count:
+                self.faults.append(f"a building at ({x},{y}) stands on cover with no ground round it")
+                continue
+            ground = min(count, key=lambda t: (-count[t], t))
+            for (px, py) in piece:
+                g[py][px] = ground
+            moved |= piece
+        for (x, y) in built:
+            if abs(x - cx) <= ROAD_HALF + 2 or abs(y - cy) <= ROAD_HALF + 2:
+                self.faults.append(f"a building at ({x},{y}) stands on the region's axis, where a way in runs")
+                break
+        for (sx, sy) in self.spawns:
+            sx, sy = sx - self.x0, sy - self.y0
+            if any(max(abs(sx - x), abs(sy - y)) <= r for (x, y) in built):
+                self.faults.append(f"the spawn point at ({sx},{sy}) is within {r} cells of a building")
+        for (x, y), t in built.items():
+            g[y][x] = t
+        if moved:
+            self.notes.append(f"{len(moved)} cells of cover were taken up from round its buildings")
+
+    def door_gates(self, apron=False):
+        """The town's doors as gates (each `door`): named for its building, leading to the building's
+        inside (`<zone>_<building>`, a zone of its own: scripts/generate_interiors.py) and to its door
+        out, its pad and where someone coming out stands, in the block's own coordinates or (with
+        `apron`) its map's."""
+        bx, by = self.plan.origin(self.key)
+        ax, ay = self.plan.origin(self.key, apron)
+        dx, dy = bx - ax, by - ay
+        return [dict(name=d["name"], to=f"{self.key}_{d['name']}", toGate=map_audit.DOOR_OUT, door=True,
+                     pad=dict(d["pad"], x=d["pad"]["x"] + dx, y=d["pad"]["y"] + dy),
+                     arrive=dict(x=d["arrive"]["x"] + dx, y=d["arrive"]["y"] + dy)) for d in self.doors]
 
     # -- the roads, the trail and its spurs, the passes ------------------------------------------
 
@@ -1140,20 +1690,21 @@ class Block:
                             keep[y - self.y0][x - self.x0] = CLEAR
 
     def my_crossings(self):
-        """This block's gates: (the road's points, the crossing) for each."""
-        return [(self.plan.roads[i], c) for i, c in enumerate(self.plan.crossings) if self.key in (c["low"], c["high"])]
+        """This block's gates: (the points of the pass to it, the crossing) for each."""
+        return self.plan.passes[self.key]
 
     def lay_roads(self):
-        """A road from each of the region's gates to the gatehouse on the border it faces, seven
-        wide, winding a little and straight through the border (Plan); the trail, five wide, that
-        rings the region out in its wilds and crosses every road, and the spurs off it toward the
-        corners of the block; and the pass each road goes to its gate by, cut through the range
-        the border is there (`hall_half`: how wide, by how far from the line)."""
-        for pts in self.plan.roads:
+        """The zone's ways, as its layout draws them (Plan): its roads, seven wide, from its
+        region's ways in to the mouths of its gates' passes, winding a little; its trails, five
+        wide, out into each of its lands; and the pass each road goes to its gate by, straight
+        through the border at the gate and winding before it, cut through the range the border is
+        there (`hall_half`: how wide, by how far from the line)."""
+        for pts in self.plan.roads[self.key]:
             self.stamp(pts, ROAD_HALF, CLEAR_OF_ROADS, ROAD)
-        self.stamp(self.plan.trails[self.key], TRAIL_HALF, CLEAR_OF_TRAILS, TRAIL)
-        for spur in self.plan.spurs[self.key]:
-            self.stamp(spur, TRAIL_HALF, CLEAR_OF_TRAILS, TRAIL)
+        for (pts, _) in self.my_crossings():
+            self.stamp(pts, ROAD_HALF, CLEAR_OF_ROADS, ROAD)
+        for trail in self.plan.trails[self.key]:
+            self.stamp(trail, TRAIL_HALF, CLEAR_OF_TRAILS, TRAIL)
         hall, keep = self.hall, self.keep
         for (pts, c) in self.my_crossings():
             ragged = Noise(5.0, 1651 + c["n"], 0, 0, 120, 8)
@@ -1236,9 +1787,17 @@ class Block:
                     if not band[gy][gx]:
                         band[gy][gx] = True
                         cells.append((gx, gy))
-        # how far behind a face each cell of the range is: a face is a cell with open ground (or a
-        # gate's floor) beside it
+        # and whatever of the block is neither the zone's ground nor water: the range that closes
+        # its shape in (lay_shape), as deep as the block has room for
         w, h = self.w, self.h
+        kind = self.kind
+        for gy in range(h):
+            for gx in range(w):
+                if kind[gy][gx] == RANGE and not band[gy][gx] and not fixed[gy][gx]:
+                    band[gy][gx] = True
+                    cells.append((gx, gy))
+        # how far behind a face each cell of the range is: a face is a cell with open ground (or a
+        # gate's floor, or water) beside it
         behind = {}
         ring = []
         for (gx, gy) in cells:
@@ -1387,27 +1946,34 @@ class Block:
     def place_wilds(self):
         """The places to find in the wilds (realm_places.WILDS): each of the land the ground is
         where it stands (so one of the next zone's now and then, toward its border), clear of the
-        region, the borders and their passes, the sea, the roads, the river and each other. The
-        first stand at the ends of the trail's spurs, which is what a spur leads to; then every
-        other one beside the trail, the rest anywhere."""
+        region, the borders and their passes, the water, the roads, the river and each other. The
+        first stand at the far ends of the trails, which is what a trail leads to; then every other
+        one beside a trail, the rest anywhere."""
         seed0 = self.spec["col"] * 3 + self.spec["row"]
-        trail = self.plan.trails[self.key]
-        ends = [spur[-1] for spur in self.plan.spurs[self.key]]
+        trails = [t for t in self.plan.trails[self.key] if len(t) > 24]
+        along = [(t, i) for t in trails for i in range(8, len(t) - 8)]
         kinds = {}
-        for k in range(700):
+        for k in range(1200):
             if len(self.wilds) >= WILDS:
                 break
             seed = seed0 * 1000 + k
-            at_end = k < 8 * len(ends)
-            beside_trail = not at_end and k % 2 == 0
+            at_end = k < 8 * len(trails)
+            beside_trail = not at_end and k % 2 == 0 and bool(along)
+            ux = uy = 0.0
             if at_end:
-                ex, ey = ends[k % len(ends)]
+                t = trails[k % len(trails)]
+                (ex, ey), (bx, by) = t[-1], t[-9]
                 if any(math.hypot(ex - ox, ey - oy) < orr + 14 for (ox, oy, orr, _) in self.wilds):
-                    continue    # that spur has its place
+                    continue    # that trail has its place
                 x, y = int(ex), int(ey)
+                L = math.hypot(ex - bx, ey - by) or 1.0
+                ux, uy = (ex - bx) / L, (ey - by) / L                      # on past its end
             elif beside_trail:
-                tx, ty = trail[int(h01(seed, 1, 3201) * (len(trail) - 1))]
+                t, i = along[int(h01(seed, 1, 3201) * (len(along) - 1))]
+                (tx, ty), (ax, ay), (bx, by) = t[i], t[i - 4], t[i + 4]
                 x, y = int(tx), int(ty)
+                L = math.hypot(bx - ax, by - ay) or 1.0
+                ux, uy = -(by - ay) / L, (bx - ax) / L                     # to one side of it
             else:
                 x = self.x0 + int(h01(seed, 2, 3201) * self.w)
                 y = self.y0 + int(h01(seed, 3, 3201) * self.h)
@@ -1415,15 +1981,13 @@ class Block:
                 continue
             land = self.land[y - self.y0][x - self.x0]
             kind, make = places.pick_wild(land["kit"], seed)
-            if kinds.get((land["kit"], kind), 0) >= 2:
+            if kinds.get((land["kit"], kind), 0) >= 3:
                 continue
             canvas, r = make(seed)
             if at_end or beside_trail:
                 # off the trail's end, or to one side of the trail: its edge a few cells from the trail's
                 out = (r + TRAIL_HALF + 4) * (1 if at_end or h01(seed, 4, 3201) < 0.5 else -1)
-                d = math.hypot(x - self.cx, y - self.cy) or 1.0
                 turn = (h01(seed, 5, 3201) - 0.5) * 1.6 if at_end else 0.0
-                ux, uy = (x - self.cx) / d, (y - self.cy) / d
                 ux, uy = ux * math.cos(turn) - uy * math.sin(turn), ux * math.sin(turn) + uy * math.cos(turn)
                 x, y = int(round(x + ux * out)), int(round(y + uy * out))
             if not self.room_for(x, y, r):
@@ -1433,12 +1997,10 @@ class Block:
             self.lay(canvas, x, y, len(self.wilds))
 
     def room_for(self, x, y, r, apart=10):
-        """Is there room for something `r` cells across about (x, y)? Clear of the region, the sea,
-        the other places, and of everything kept: the roads, the trail, the river, the borders and
-        the passes through them."""
+        """Is there room for something `r` cells across about (x, y)? Clear of the region, the
+        water, the other places, and of everything kept: the roads, the trails, the river, the
+        borders and the passes through them."""
         if self.rim_distance(x, y) < r + 8:
-            return False
-        if min(x, y, SIZE - 1 - x, SIZE - 1 - y) < r + 36:
             return False
         if any(math.hypot(x - ox, y - oy) < r + orr + apart for (ox, oy, orr, _) in self.wilds):
             return False
@@ -1451,7 +2013,7 @@ class Block:
                 if not self.inside(xx, yy):
                     return False
                 gx, gy = xx - self.x0, yy - self.y0
-                if self.band[gy][gx] or self.hall[gy][gx]:
+                if self.band[gy][gx] or self.hall[gy][gx] or self.kind[gy][gx] != LAND:
                     return False
                 if d2 <= (r + 1) * (r + 1) and (self.keep[gy][gx] >= ROAD or self.fixed[gy][gx]):
                     return False
@@ -1460,7 +2022,7 @@ class Block:
     def free_round(self, x, y, r):
         """Is there room for a small thing `r` cells across about (x, y)? Nothing built within
         three cells of it, no way or water, no pass, and clear of every other thing put down."""
-        if self.rim_distance(x, y) < r + CLEAR_OF_REGIONS or min(x, y, SIZE - 1 - x, SIZE - 1 - y) < r + 30:
+        if self.rim_distance(x, y) < r + CLEAR_OF_REGIONS:
             return False
         k = r + 3
         for yy in range(y - k, y + k + 1):
@@ -1519,7 +2081,7 @@ class Block:
 
     def room_for_rect(self, x, y, w, h):
         rad = math.hypot(w, h) / 2
-        if self.rim_distance(x, y) < rad + CLEAR_OF_REGIONS or min(x, y, SIZE - 1 - x, SIZE - 1 - y) < max(w, h) / 2 + 32:
+        if self.rim_distance(x, y) < rad + CLEAR_OF_REGIONS:
             return False
         for yy in range(y - h // 2 - 3, y - h // 2 + h + 3):
             for xx in range(x - w // 2 - 3, x - w // 2 + w + 3):
@@ -1562,17 +2124,17 @@ class Block:
     # -- the wilderness -----------------------------------------------------
 
     def paint_wilderness(self):
-        """Everything nothing else has claimed: the sea round the world and the strip along it;
-        the river, its banks and its bridges; the roads and the trails in the road of the land each
-        cell of them is; and the land's ground, the drifts of other ground over it (`patches`), and
-        its woods in clumps (`Woods`: thick where a slow noise says the country is close and thin
-        where it is open, a clump's edge its second tile and its heart its first), kept clear of the
-        roads, the river, the region, the borders and the places."""
+        """Everything nothing else has claimed (the water is painted already, with the shape): the
+        river, its banks and its bridges; the roads and the trails in the road of the land each
+        cell of them is; the strand along the water (a land's `coast`); and the land's ground, the
+        drifts of other ground over it (`patches`), and its woods in clumps (`Woods`: thick where a
+        slow noise says the country is close and thin where it is open, a clump's edge its second
+        tile and its heart its first), kept clear of the roads, the river, the water, the region,
+        the borders and the places."""
         box = self.box
-        shore, bays, thick = Noise(23.0, 1301, *box), Noise(70.0, 1311, *box), Noise(60.0, 1309, *box)
-        g, keep, fixed, land, riv, bank = self.grid, self.keep, self.fixed, self.land, self.riv, self.bank
+        thick, sand = Noise(60.0, 1309, *box), Noise(5.0, 1303, *box)
+        g, keep, fixed, land, riv, bank, shore = self.grid, self.keep, self.fixed, self.land, self.riv, self.bank, self.shore
         rivers = self.plan.rivers[self.key]
-        coastal = self.spec["col"] != 1 or self.spec["row"] != 1
         paving = BIOMES[self.biome]["paving"]      # a court is all one paving, its zone's own
         for y in range(self.y0, self.y1):
             gy = y - self.y0
@@ -1580,21 +2142,7 @@ class Block:
                 gx = x - self.x0
                 if fixed[gy][gx]:
                     continue
-                edge = 999.0
-                if coastal:
-                    edge = min(x, y, SIZE - 1 - x, SIZE - 1 - y)
-                    if edge < 48:
-                        edge += (shore.at(x, y) - 0.5) * 14 + (bays.at(x, y) - 0.5) * 18
-                        if edge < 9:
-                            g[gy][gx] = DEEP
-                            continue
-                        if edge < 17:
-                            g[gy][gx] = WATER
-                            continue
                 it = land[gy][gx]
-                if edge < 21:
-                    g[gy][gx] = it["coast"]
-                    continue
                 kept = keep[gy][gx]
                 if kept == WATERWAY:
                     g[gy][gx] = rivers[riv[gy][gx] - 1]["tile"]
@@ -1613,11 +2161,15 @@ class Block:
                 if self.court[gy][gx]:
                     g[gy][gx] = paving
                     continue
+                near = shore[gy][gx]
+                if near <= SHORE + 2 and near <= SHORE + (sand.at(x, y) - 0.5) * 3:
+                    g[gy][gx] = it["coast"]
+                    continue
                 ground = it["ground"]
                 for k, (tile, scale, share) in enumerate(it["patches"]):
                     if self.patches(scale, k).over(x, y, share):
                         ground = tile
-                if kept == FREE and edge > 27 and self.rim_distance(x, y) > CLEAR_OF_REGIONS:
+                if kept == FREE and near >= SHORE_CLEAR and self.rim_distance(x, y) > CLEAR_OF_REGIONS:
                     woods = self.woods(it["grain"])
                     v = woods.value(x, y)
                     share = it["woods"] * (0.35 + 1.3 * thick.at(x, y))
@@ -1633,45 +2185,19 @@ class Block:
         on one side and the other (each land's own: lamps, lanterns, braziers, the Colony's masts,
         closer together where it is dark). Down a pass, against its walls: banners both sides
         through the forecourt before the gate, then a light and a marker of the land's own by turns
-        (`dress`), and a pair of markers at its mouth. A signpost where the trail meets a road. And
+        (`dress`), and a pair of markers at its mouth. A signpost where a trail leaves a road. And
         reeds in the edge of a river that has them."""
         g = self.grid
         n = 0
-        mine = {id(pts): c for (pts, c) in self.my_crossings()}
-        for pts in self.plan.roads:
-            c = mine.get(id(pts))
-            last, marked = None, False
+        for pts in self.plan.roads[self.key]:
+            last = None
             for i in range(0, len(pts) - 2, 4):
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
                 if not self.inside(int(px), int(py)):
                     continue
-                gx0, gy0 = int(px) - self.x0, int(py) - self.y0
-                it = self.land[gy0][gx0]
+                it = self.land[int(py) - self.y0][int(px) - self.x0]
                 L = math.hypot(qx - px, qy - py) or 1.0
                 nx, ny = -(qy - py) / L, (qx - px) / L
-                s = abs((px if c["axis"] == "x" else py) - (c["line"] - 0.5)) if c is not None else 999.0
-                if c is not None and s <= c["length"] + 4:
-                    if s < GATE_BAND + TOWER_OUT + 2:
-                        continue
-                    if s > c["length"] - 1:
-                        # the mouth: a marker either side of the road, out in the open
-                        if not marked and s > c["length"] + 2:
-                            marked = True
-                            for side in (1, -1):
-                                self.stand(px + nx * side * (ROAD_HALF + 4), py + ny * side * (ROAD_HALF + 4), it["dress"][1], 2)
-                        continue
-                    forecourt = s < FORECOURT
-                    every = 5 if forecourt else 6
-                    if last is not None and math.hypot(px - last[0], py - last[1]) < every:
-                        continue
-                    tile = BANNER if forecourt else it["dress"][n % 2]
-                    put = False
-                    for side in (1, -1):
-                        put = self.against_wall(px, py, nx * side, ny * side, tile) or put
-                    if put:
-                        last = (px, py)
-                        n += 1
-                    continue
                 tile, every = it["light"]
                 if last is not None and math.hypot(px - last[0], py - last[1]) < every:
                     continue
@@ -1679,22 +2205,46 @@ class Block:
                 if self.stand(px + nx * side * (ROAD_HALF + 3), py + ny * side * (ROAD_HALF + 3), tile, 2):
                     last = (px, py)
                     n += 1
-        # a signpost where the trail meets a road, and where a spur leaves the trail
-        for pts in self.plan.roads + self.plan.spurs[self.key]:
-            for i in range(0, len(pts) - 2, 2):
+        for (pts, c) in self.my_crossings():
+            last, marked = None, False
+            for i in range(0, len(pts) - 2, 4):
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
-                r = math.hypot(px - self.cx, py - self.cy)
-                if not self.inside(int(px), int(py)) or r > TRAIL_AT + 40:
+                if not self.inside(int(px), int(py)):
                     continue
-                at = self.plan.trail_r(self.key, math.atan2(py - self.cy, px - self.cx))
-                if abs(r - at) <= 0.6:
-                    L = math.hypot(qx - px, qy - py) or 1.0
-                    tx, ty = (qx - px) / L, (qy - py) / L
-                    out = 1 if (px - self.cx) * tx + (py - self.cy) * ty > 0 else -1
-                    for side in (1, -1):
-                        if self.stand(px + out * tx * 6 - ty * side * 6, py + out * ty * 6 + tx * side * 6, SIGNPOST, 1):
-                            n += 1
-                            break
+                it = self.land[int(py) - self.y0][int(px) - self.x0]
+                L = math.hypot(qx - px, qy - py) or 1.0
+                nx, ny = -(qy - py) / L, (qx - px) / L
+                s = abs((px if c["axis"] == "x" else py) - (c["line"] - 0.5))
+                if s < GATE_BAND + TOWER_OUT + 2:
+                    continue
+                if s > c["length"] - 1:
+                    # the mouth: a marker either side of the road, out in the open
+                    if not marked and s > c["length"] + 2:
+                        marked = True
+                        for side in (1, -1):
+                            self.stand(px + nx * side * (ROAD_HALF + 4), py + ny * side * (ROAD_HALF + 4), it["dress"][1], 2)
+                    continue
+                forecourt = s < FORECOURT
+                every = 5 if forecourt else 6
+                if last is not None and math.hypot(px - last[0], py - last[1]) < every:
+                    continue
+                tile = BANNER if forecourt else it["dress"][n % 2]
+                put = False
+                for side in (1, -1):
+                    put = self.against_wall(px, py, nx * side, ny * side, tile) or put
+                if put:
+                    last = (px, py)
+                    n += 1
+        # a signpost where a trail leaves a road (or the region's way in)
+        for pts in self.plan.trails[self.key]:
+            for i in (12, 20, 28):
+                if i + 2 >= len(pts):
+                    break
+                (px, py), (qx, qy) = pts[i], pts[i + 2]
+                L = math.hypot(qx - px, qy - py) or 1.0
+                tx, ty = (qx - px) / L, (qy - py) / L
+                if any(self.stand(px - ty * side * (TRAIL_HALF + 3), py + tx * side * (TRAIL_HALF + 3), SIGNPOST, 1) for side in (1, -1)):
+                    n += 1
                     break
         # reeds in the river's edge
         riv = self.riv
@@ -1847,17 +2397,22 @@ class Block:
         return total
 
     def fill(self, piece):
-        """Ground becomes the cover most of the cells round it are."""
+        """Ground becomes the cover most of the cells round it are; or, with nothing but water (or
+        lava) round it and the way it is reached by (a spit out into a lake, a pond in its neck),
+        that."""
         g, inside = self.grid, set(piece)
-        count = {}
+        count, pools = {}, {}
         for (x, y) in piece:
             for oy in (-1, 0, 1):
                 for ox in (-1, 0, 1):
                     p = (x + ox, y + oy)
                     if p not in inside and 0 <= p[0] < self.w and 0 <= p[1] < self.h:
                         t = g[p[1]][p[0]]
-                        if t not in WALKABLE and t not in POOLS:
+                        if t in POOLS:
+                            pools[t] = pools.get(t, 0) + 1
+                        elif t not in WALKABLE:
                             count[t] = count.get(t, 0) + 1
+        count = count or pools
         if not count:
             return 0
         t = min(count, key=lambda t: (-count[t], t))
@@ -1884,11 +2439,12 @@ class Block:
                 problems.append(f"spawn ({x},{y}) is outside its region")
         audit = map_audit.Audit(g, spawns)
         self.audit = audit
-        gates = self.plan.gates_of(self.key)
+        gates = self.plan.gates_of(self.key) + self.door_gates()
         problems += audit.problems()
         problems += map_audit.gate_problems(g, spawns, gates, audit.roomy)
         others = {s["key"]: (self.plan.gates_of(s["key"]), self.plan.zone_size(s["key"])) for s in REGIONS}
         problems += map_audit.pair_problems(self.key, gates, (self.w, self.h), others)
+        problems += map_audit.door_problems(self.key, g, spawns, gates, [region], audit.roomy, insides())
         return [f"{self.key}: {p}" for p in problems]
 
     def far_from_ways(self, reach):
@@ -1940,9 +2496,13 @@ class Block:
         flies, so whoever keeps to a way is left alone; on no place, border or pass; on roomy
         ground, most of its disc open, with room for three times its mobs to stand. Returns its
         faults."""
-        mob, count = self.spec["mob"]
         g, w, h = self.grid, self.w, self.h
         far_from_ways = self.far_from_ways(CAMP_FROM_WAYS)
+        # as many as its wilds come to at the rate the zones always had (CAMPS_PER_10K)
+        wild = sum(1 for gy in range(h) for gx in range(w)
+                   if g[gy][gx] in WALKABLE and self.rim_distance(gx + self.x0, gy + self.y0) > 0)
+        most = min(CAMPS, int(round(CAMPS_PER_10K[self.key] * wild / 10000.0)))
+        self.wild_cells, self.camps_wanted = wild, most
         r = CAMP_RADIUS
         disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
         gates = self.plan.gates_of(self.key)
@@ -1954,7 +2514,7 @@ class Block:
                 spots.append((h01(i, j, salt), i + int((h01(i, j, salt + 10) - 0.5) * 0.8 * CAMP_STEP),
                               j + int((h01(i, j, salt + 20) - 0.5) * 0.8 * CAMP_STEP)))
         for (_, x, y) in sorted(spots):
-            if len(self.camps) >= CAMPS:
+            if len(self.camps) >= most:
                 break
             if not (r + 2 <= x < w - r - 2 and r + 2 <= y < h - r - 2):
                 continue
@@ -1973,15 +2533,24 @@ class Block:
                 continue
             if sum(1 for (cx, cy) in cells if g[cy][cx] in WALKABLE) < 0.85 * len(cells):
                 continue
-            camp = dict(x=x, y=y, radius=r, mob=mob, count=count)
+            # the land it stands in is its sub-area of the zone, which says what lives there (MOBS:
+            # the name and how many)
+            area = self.own[y][x]
+            its, many = area["mob"]
+            camp = dict(x=x, y=y, radius=r, mob=its, count=many, area=area["key"])
             homes = map_audit.camp_homes(g, camp)
-            if (x, y) not in homes or len(homes) < 3 * count:
+            if (x, y) not in homes or len(homes) < 3 * many:
                 continue
             self.camps.append(camp)
         spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
         problems = map_audit.camp_problems(g, spawns, gates, self.camps)
         if len(self.camps) < CAMPS_FEWEST:
             problems.append(f"only {len(self.camps)} camps found room in its wilds")
+        # every sub-area of the zone has something living in it
+        for name in sorted({it["key"] for (it, _) in self.plan.lobes[self.key]}):
+            n = sum(1 for c in self.camps if c["area"] == name)
+            if n < 2:
+                problems.append(f"{n} camps in its {name}: a sub-area has two at the least")
         return [f"{self.key}: {p}" for p in problems]
 
     def place_chests(self):
@@ -2003,7 +2572,6 @@ class Block:
         disc = [(ox, oy) for oy in range(-r, r + 1) for ox in range(-r, r + 1) if ox * ox + oy * oy <= r * r]
         gates = self.plan.gates_of(self.key)
         arrivals = [(gate["arrive"]["x"], gate["arrive"]["y"]) for gate in gates]
-        guards = map_audit.chest_guards(self.camps)
         salt = 5200 + self.spec["col"] * 3 + self.spec["row"]
         spots = []
         for j in range(CHEST_STEP // 2, h, CHEST_STEP):
@@ -2033,7 +2601,7 @@ class Block:
             if sum(1 for (cx, cy) in cells if g[cy][cx] in WALKABLE) < 0.85 * len(cells):
                 continue
             spot = dict(x=x, y=y)
-            if not map_audit.chest_stands(g, x, y) or len(map_audit.chest_homes(g, spot)) < 3 * guards:
+            if not map_audit.chest_stands(g, x, y) or len(map_audit.chest_homes(g, spot)) < 3 * map_audit.chest_guards(self.camps, spot):
                 continue
             self.chests.append(spot)
         spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
@@ -2043,32 +2611,133 @@ class Block:
         return [f"{self.key}: {p}" for p in problems]
 
     def place_npcs(self):
-        """Where the zone's quest giver stands (design/mmo.md, *Quests*): before whatever is at the
-        middle of its region (a fountain, a great tomb, a temple, a frozen pond), which is where
-        anyone would look for them. Straight in front of the middle as the game draws it (the same
-        number of cells along x and along y: nearer the eye, so nothing built there hides them), as
-        near it as there is room: open ground two cells all round, so they are walked round and
-        seen whole, and map_audit.NPC_CLEAR from every spawn point, so nobody comes back from a
-        death standing on them. Takes nothing and changes no cell, as a camp does. Returns its
-        faults."""
-        who = self.spec.get("npc")
-        if not who:
-            return []
+        """Where the zone's people stand, who give its quests (GIVERS: who, and where; design/mmo.md,
+        *Quests*). Each takes nothing and changes no cell, as a camp does, and is found on the block as
+        everything else left it, after its camps and its chest's spots:
+
+          * **the first, before whatever is at the middle of its region** (a fountain, a great tomb, a
+            temple, a frozen pond), where anyone would look for them: straight in front of the middle
+            as the game draws it (the same number of cells along x and along y: nearer the eye, so
+            nothing built there hides them), as near it as there is room;
+          * **anyone else of the town beside them**: in front of the middle too, as near the eye as they
+            are (along the screen's across from them: as many cells along x as back along y) or as near
+            it as there is room, and then as near them as puts two talks' reach between them
+            (map_audit.NPC_APART), the right before the left, no further than NPC_REACH from the
+            middle;
+          * **the rest out in the wilds** (`wild_spot`), each in the land whose mob they ask for,
+            beside a road or a trail where it runs through that land, as deep in it as such a cell is.
+
+        Every one on open ground map_audit.NPC_ROOM cells all round (walked round, and seen whole), on
+        the audit's roomy ground, map_audit.NPC_CLEAR from every spawn point (nobody comes back from a
+        death standing on them), NPC_APART from each other, and map_audit.NPC_FROM_CAMPS from every
+        camp's middle and every spot for the chest, so that whoever stands talking to one is outside
+        every camp's leash. Returns its faults."""
         g = self.grid
         cx, cy = self.cx - self.x0, self.cy - self.y0
         spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
-        for k in range(1, NPC_REACH):
-            x, y = cx + k, cy + k
-            if math.hypot(k, k) > NPC_REACH:
-                break
-            if map_audit.npc_stands(g, spawns, x, y):
-                self.npcs.append(dict(npc=who, x=x, y=y))
-                break
+        roomy = self.audit.roomy
+        apart, from_camps = map_audit.NPC_APART, map_audit.NPC_FROM_CAMPS
+        problems = []
+
+        def clear(x, y):
+            return ((x, y) in roomy and map_audit.npc_stands(g, spawns, x, y)
+                    and all(math.hypot(x - c["x"], y - c["y"]) >= from_camps for c in self.camps)
+                    and all(math.hypot(x - c["x"], y - c["y"]) >= from_camps for c in self.chests)
+                    and all(math.hypot(x - n["x"], y - n["y"]) >= apart for n in self.npcs))
+        beside = None
+        for (who, where) in GIVERS[self.key]:
+            spot = None
+            if where == "town" and not self.npcs:
+                for k in range(1, NPC_REACH):
+                    if math.hypot(k, k) > NPC_REACH:
+                        break
+                    if clear(cx + k, cy + k):
+                        spot = (cx + k, cy + k)
+                        break
+            elif where == "town":
+                # beside the first: in front of the middle, as near the eye as they are, then as near them,
+                # the right before the left (on the screen's across, that is as many cells along x as back
+                # along y from them)
+                x1, y1 = self.npcs[0]["x"], self.npcs[0]["y"]
+                spots = [(x, y) for y in range(cy - NPC_REACH, cy + NPC_REACH + 1) for x in range(cx - NPC_REACH, cx + NPC_REACH + 1)
+                         if math.hypot(x - cx, y - cy) <= NPC_REACH]
+                spots.sort(key=lambda p: (p[0] + p[1] < cx + cy, abs(p[0] + p[1] - x1 - y1), math.hypot(p[0] - x1, p[1] - y1), -p[0]))
+                spot = next((p for p in spots if clear(*p)), None)
+            else:
+                if beside is None:
+                    beside = self.rings_from_ways(NPC_BESIDE[1] + 1)
+                spot = self.wild_spot(where, beside, clear)
+            if spot is None:
+                problems.append(f"no room for {who} " + (f"within {NPC_REACH} cells of its region's middle" if where == "town" else
+                                                         f"beside a way through its {where}"))
+                continue
+            self.npcs.append(dict(npc=who, x=spot[0], y=spot[1], **({} if where == "town" else {"area": where})))
         region = dict(self.region(), x=cx, y=cy)
-        problems = map_audit.npc_problems(g, spawns, [region], self.npcs)
-        if not self.npcs:
-            problems.append(f"no room for {who} within {NPC_REACH} cells of its region's middle")
+        problems += map_audit.npc_problems(g, spawns, [region], self.npcs, self.camps, self.chests)
         return [f"{self.key}: {p}" for p in problems]
+
+    def rings_from_ways(self, reach):
+        """How many rings out from the nearest cell of a road or a trail each cell of the block is (a
+        walk of eight ways out from them, a ring at a time), as far as `reach`; `reach` for every cell
+        further than that."""
+        keep, w, h = self.keep, self.w, self.h
+        dist = [[reach] * w for _ in range(h)]
+        ring = [(x, y) for y in range(h) for x in range(w) if keep[y][x] in (ROAD, TRAIL)]
+        for (x, y) in ring:
+            dist[y][x] = 0
+        for d in range(1, reach):
+            out = []
+            for (x, y) in ring:
+                for yy in (y - 1, y, y + 1):
+                    if 0 <= yy < h:
+                        row = dist[yy]
+                        for xx in (x - 1, x, x + 1):
+                            if 0 <= xx < w and row[xx] > d:
+                                row[xx] = d
+                                out.append((xx, yy))
+            ring = out
+        return dist
+
+    def wild_spot(self, area, beside, clear):
+        """Where someone of the zone's wilds stands (place_npcs): in the land `area`, beside a road or a
+        trail where it runs through it (NPC_BESIDE cells off its edge, where anyone walking it sees
+        them), NPC_FROM_REGION out past the region's rim, on no border or pass, on ground laid as the
+        zone's own land (not as the next zone's, which comes in toward a border), and as deep in that
+        land as any such cell (`depth_in`: the one with the most of the land's own ground round it, a
+        hash of the cell between two as deep), where `clear` says one could stand. None if there is
+        no such cell."""
+        lo, hi = NPC_BESIDE
+        own, land, band, hall = self.own, self.land, self.band, self.hall
+        salt = 6300 + self.spec["col"] * 3 + self.spec["row"]
+        best, best_score = None, None
+        for y in range(self.h):
+            row, owned, laid = beside[y], own[y], land[y]
+            for x in range(self.w):
+                if not lo <= row[x] <= hi:
+                    continue
+                it = owned[x]
+                if it is None or it["key"] != area or laid[x] is not it or band[y][x] or hall[y][x]:
+                    continue
+                if self.rim_distance(x + self.x0, y + self.y0) < NPC_FROM_REGION or not clear(x, y):
+                    continue
+                score = (self.depth_in(area, x, y), h01(x, y, salt))
+                if best_score is None or score > best_score:
+                    best, best_score = (x, y), score
+        return best
+
+    def depth_in(self, area, x, y):
+        """How deep in the land `area` (x, y) is: how many of the points on four rings round it, eight
+        to thirty-two cells out, are that land's own ground (the zone's ground, laid as its own land)."""
+        n = 0
+        for r in (8, 16, 24, 32):
+            for k in range(16):
+                a = k * math.pi / 8
+                xx, yy = int(round(x + r * math.cos(a))), int(round(y + r * math.sin(a)))
+                if 0 <= xx < self.w and 0 <= yy < self.h and self.kind[yy][xx] == LAND:
+                    it = self.own[yy][xx]
+                    if it is not None and it["key"] == area and self.land[yy][xx] is it:
+                        n += 1
+        return n
 
     def region(self, apron=False):
         x0, y0 = self.plan.origin(self.key, apron)
@@ -2078,10 +2747,19 @@ class Block:
     def stats(self):
         walk = sum(1 for row in self.grid for t in row if t in WALKABLE)
         gates = self.plan.gates_of(self.key)
-        return f"{self.w}x{self.h}, {walk} open cells ({100.0 * walk / (self.w * self.h):.0f}%), " \
+        by_area = {}
+        for c in self.camps:
+            n, _, _ = by_area.get(c["area"], (0, None, 0))
+            by_area[c["area"]] = (n + 1, c["mob"], c["count"])
+        ground = sum(1 for row in self.kind for k in row if k == LAND)
+        return f"{self.w}x{self.h}, its ground {ground} cells ({100.0 * ground / (self.w * self.h):.0f}%), {walk} open, " \
                f"{len(self.spawns)} spawns, {len(self.wilds)} places, {self.counts['plots']} plots and " \
-               f"{self.counts['stamps']} small things in its wilds, {len(self.camps)} camps of {self.spec['mob'][1]} " \
-               f"{self.spec['mob'][0]}, {len(self.chests)} spots for its chest, gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
+               f"{self.counts['stamps']} small things in its wilds, {len(self.camps)} camps of " \
+               f"{sum(c['count'] for c in self.camps)} mobs ({self.camps_wanted} wanted for {self.wild_cells} open cells of wilds: " \
+               f"{1e4 * len(self.camps) / max(1, self.wild_cells):.3f} to ten thousand; " \
+               f"{', '.join(f'{a} {n} of {many} {mob}' for a, (n, mob, many) in sorted(by_area.items()))}), " \
+               f"{len(self.chests)} spots for its chest, {len(self.npcs)} people with quests " \
+               f"({sum(1 for n in self.npcs if 'area' not in n)} in its town), gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
 
 
 def build_block(args):
@@ -2099,8 +2777,9 @@ def build_block(args):
     b = Block(key)
     step("region", b.place_region)
     b.cut_gates()
-    step("lands", b.lay_lands)
+    step("buildings", b.place_buildings)
     step("roads", b.lay_roads)
+    step("shape", b.lay_shape)
     step("borders", b.lay_borders)
     step("river", b.lay_rivers)
     step("places", b.place_wilds)
@@ -2112,20 +2791,104 @@ def build_block(args):
     filled = step("open", b.open_up)
     problems = step("check", b.check)
     problems += step("camps", b.place_camps)
-    problems += step("npcs", b.place_npcs)
     problems += step("chests", b.place_chests)
+    problems += step("npcs", b.place_npcs)
     if os.environ.get("REALM_TIMES"):
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:
-        pads = [c for g in b.plan.gates_of(key) for c in map_audit.pad_cells(g)]
-        preview(b.grid, [(x - b.x0, y - b.y0) for (x, y) in b.spawns], os.path.join(preview_dir, f"{key}.png"), pads, b.camps, b.chests)
+        pads = [c for g in b.plan.gates_of(key) + b.door_gates() for c in map_audit.pad_cells(g)]
+        preview(b.grid, [(x - b.x0, y - b.y0) for (x, y) in b.spawns], os.path.join(preview_dir, f"{key}.png"), pads, b.camps, b.chests,
+                b.npcs)
         b.audit.picture(os.path.join(preview_dir, f"{key}_audit.png"), scale=2)
     line = f"realm/{key}.json: {b.stats()}; region {b.made_in:.0f}s, {lights} things along its ways, {props} props, " \
            f"{filled} cells filled, {time.time() - t0:.0f}s"
     return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True), world_region=dict(
         b.region(), x=b.cx, y=b.cy), name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
-        camps=b.camps, npcs=b.npcs, chests=b.chests)
+        camps=b.camps, npcs=b.npcs, chests=b.chests, doors=b.door_gates(apron=True))
+
+
+AREA_COLOURS = ((126, 200, 96), (236, 212, 120), (150, 196, 224), (214, 150, 190), (240, 160, 96), (170, 150, 220),
+                (120, 214, 190), (200, 200, 200))
+
+
+def plan_block(args):
+    """A picture of one zone's plan alone, in a few seconds: its shape (each of its lands a colour
+    of its own, the range dark, the water blue), its region, its roads, trails and river and its
+    passes. What a layout (ZONES) is drawn and judged by, before the whole block is made."""
+    key, out_dir = args
+    from PIL import Image
+    b = Block(key)
+    b.place_region()
+    b.cut_gates()
+    b.lay_roads()
+    b.lay_shape()
+    names = []
+    for (it, _) in b.plan.lobes[key]:
+        if it["key"] not in names:
+            names.append(it["key"])
+    colours = dict(gm.PREVIEW_COLOURS)
+    colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72), 19: (255, 104, 182)})
+    colours.update(places.BUILDING_COLOURS)
+    img = Image.new("RGB", (b.w, b.h))
+    px = img.load()
+    count = {n: 0 for n in names}
+    for gy in range(b.h):
+        for gx in range(b.w):
+            k = b.kind[gy][gx]
+            x, y = gx + b.x0, gy + b.y0
+            if b.rim_distance(x, y) <= 0:
+                c = colours.get(b.grid[gy][gx], (255, 0, 255))
+            elif b.hall[gy][gx]:
+                c = (250, 250, 250)
+            elif b.keep[gy][gx] == ROAD:
+                c = (120, 84, 40)
+            elif b.keep[gy][gx] == TRAIL:
+                c = (250, 240, 200)
+            elif k == RANGE:
+                c = (58, 62, 66)
+            elif k == SEA:
+                c = (40, 96, 190)
+            elif k == LAKE:
+                c = (230, 90, 40) if b.grid[gy][gx] == LAVA else (70, 150, 230)
+            else:
+                name = b.own[gy][gx]["key"]
+                c = AREA_COLOURS[names.index(name) % len(AREA_COLOURS)]
+                count[name] += 1
+                if b.land[gy][gx] is not b.own[gy][gx]:
+                    c = tuple(int(v * 0.8) for v in c)      # the next zone's land coming in
+            px[gx, gy] = c
+    for river in b.plan.rivers[key]:
+        for (rx, ry, half, _) in river["pts"]:
+            if b.inside(int(rx), int(ry)):
+                px[int(rx) - b.x0, int(ry) - b.y0] = (0, 230, 255)
+    # the lines the block ends on
+    for (axis, line, low, high) in b.borders:
+        for t in range(b.h if axis == "x" else b.w):
+            a = line - (b.x0 if axis == "x" else b.y0) - (1 if low == key else 0)
+            if 0 <= a < (b.w if axis == "x" else b.h):
+                px[(a, t) if axis == "x" else (t, a)] = (255, 0, 255)
+    img.save(os.path.join(out_dir, f"{key}_plan.png"))
+    ground = sum(count.values())
+    return dict(key=key, w=b.w, h=b.h, origin=(b.x0, b.y0), path=os.path.join(out_dir, f"{key}_plan.png"),
+                line=f"{key}: its ground {ground} cells ({100.0 * ground / (b.w * b.h):.0f}% of {b.w}x{b.h}); "
+                     + ", ".join(f"{n} {count[n]}" for n in names))
+
+
+def plan_pictures(keys, jobs, out_dir):
+    """`--plan`: a picture of each zone's plan, and of the world's (a third the size)."""
+    import multiprocessing
+    from PIL import Image
+    os.makedirs(out_dir, exist_ok=True)
+    work = [(key, out_dir) for key in keys]
+    with multiprocessing.Pool(min(jobs, len(work))) as pool:
+        done = pool.map(plan_block, work, chunksize=1)
+    world = Image.new("RGB", (SIZE // 3, SIZE // 3), (20, 20, 24))
+    for d in done:
+        print(d["line"])
+        img = Image.open(d["path"]).resize((d["w"] // 3, d["h"] // 3))
+        world.paste(img, (d["origin"][0] // 3, d["origin"][1] // 3))
+    world.save(os.path.join(out_dir, "world_plan.png"))
 
 
 def zone_json(block, world):
@@ -2156,7 +2919,8 @@ def zone_json(block, world):
         "layers": [{"type": "grid", "data": rows}],
         "spawnPoints": [{"x": x - zx0, "y": y - zy0} for (x, y) in block["spawns"]],
         "regions": [block["region"]],
-        "gates": p.gates_of(key, apron=True),
+        # its gates through its borders, then its town's doors into its buildings (shop, tavern, bank)
+        "gates": p.gates_of(key, apron=True) + block["doors"],
         # where its mobs live (the block's own coordinates are the map's less its apron)
         "camps": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["camps"]],
         # ...and where its people stand
@@ -2186,16 +2950,18 @@ EXTRA_COLOURS = {MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160,
                  FENCE: (150, 110, 60), METAL: (178, 192, 208)}
 
 
-def preview(grid, spawns, path, pads=(), camps=(), chests=()):
+def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=()):
     """A pixel a cell, in each tile's colour (generate_maps' table, and the space deck's and the
     gatehouses'); spawn points black, a zone's pads magenta, its camps ringed in red, the spots
-    its chest may stand at crossed in white on black."""
+    its chest may stand at crossed in white on black, and where its people stand a gold square
+    ringed in black."""
     from PIL import Image
     colours = dict(gm.PREVIEW_COLOURS)
     colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72),
                     12: (150, 110, 60), 13: (178, 192, 208), 19: (255, 104, 182), 41: (120, 190, 240)})
     for t, c in EXTRA_COLOURS.items():
         colours.setdefault(t, c)
+    colours.update(places.BUILDING_COLOURS)
     h, w = len(grid), len(grid[0])
     img = Image.new("RGB", (w, h))
     px = img.load()
@@ -2218,6 +2984,11 @@ def preview(grid, spawns, path, pads=(), camps=(), chests=()):
             for (cx, cy) in ((c["x"] + k, c["y"] + k), (c["x"] + k, c["y"] - k)):
                 if 0 <= cx < w and 0 <= cy < h:
                     px[cx, cy] = (255, 255, 255) if abs(k) < 4 else (0, 0, 0)
+    for n in npcs:
+        for oy in range(-4, 5):
+            for ox in range(-4, 5):
+                if 0 <= n["x"] + ox < w and 0 <= n["y"] + oy < h:
+                    px[n["x"] + ox, n["y"] + oy] = (255, 200, 40) if max(abs(ox), abs(oy)) < 3 else (0, 0, 0)
     img.save(path)
 
 
@@ -2237,6 +3008,8 @@ def main():
     ap.add_argument("--only", help="make only these zones (names, with commas): nothing is written but their "
                                    "pictures, and with --out their maps there (never into worlds/: the world is one piece)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="how many blocks to make at once")
+    ap.add_argument("--plan", help="only draw each zone's plan here (its shape, its lands, its ways), and the world's: "
+                                   "seconds a zone, for working on a layout (ZONES)")
     args = ap.parse_args()
     keys = [s["key"] for s in REGIONS]
     if args.only:
@@ -2245,6 +3018,9 @@ def main():
         if unknown:
             ap.error(f"--only names zones ({', '.join(keys)}): {', '.join(unknown)}")
         keys = [k for k in keys if k in wanted]
+    if args.plan:
+        plan_pictures(keys, args.jobs, args.plan)
+        return
     if args.preview:
         os.makedirs(args.preview, exist_ok=True)
     t0 = time.time()
@@ -2256,8 +3032,10 @@ def main():
             # where its places are, to go and look at them
             print("  places: " + ", ".join(f"{what} ({x},{y})" for (x, y, r, what) in b["wilds"]))
             print("  camps: " + ", ".join(f"({c['x']},{c['y']})" for c in b["camps"]))
-            print("  npcs: " + ", ".join(f"{n['npc']} ({n['x']},{n['y']})" for n in b["npcs"]))
+            print("  npcs: " + ", ".join(f"{n['npc']} ({n['x']},{n['y']}{', ' + n['area'] if 'area' in n else ''})" for n in b["npcs"]))
             print("  chests: " + ", ".join(f"({c['x']},{c['y']})" for c in b["chests"]))
+            print("  doors: " + ", ".join(f"{d['name']} pad ({d['pad']['x']},{d['pad']['y']}) arrive ({d['arrive']['x']},{d['arrive']['y']})"
+                                          for d in b["doors"]))
         for n in b["notes"]:
             print(f"  note: {n}")
         problems += b["problems"]

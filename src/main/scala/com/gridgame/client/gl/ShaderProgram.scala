@@ -123,7 +123,47 @@ object ShaderProgram {
       |    + (texture(uTexture, vTexCoord + o2) + texture(uTexture, vTexCoord - o2)) * 0.0702703;
       |}""".stripMargin
 
-  // ── Bloom composite + vignette + lighting + chromatic aberration + distortion ──
+  // ── The bloom of a dense scene (PostProcessor.renderDenseBloom) ──
+  // The extract at a quarter of the scene: the mean of the four texels the half-size extract writes
+  // where this one is, each as it leaves it. That one is the bright pass on a 2x2 mean of the scene
+  // (one bilinear fetch on the corner the four share), drawn with blending on over a target cleared
+  // to uHaze: a bright one comes out its colour by its alpha over the haze, and its alpha blended the
+  // same way over the clear's 1; a dark one the haze. Drawn with blending off, each texel whole.
+  val BLOOM_EXTRACT_DENSE_FRAG: String =
+    """#version 330 core
+      |in vec2 vTexCoord;
+      |uniform sampler2D uTexture;
+      |uniform float uThreshold;
+      |uniform vec2 uTexel; // one texel of the scene
+      |uniform vec3 uHaze;
+      |out vec4 FragColor;
+      |vec4 bright(vec2 uv) {
+      |  vec4 color = texture(uTexture, uv);
+      |  float brightness = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+      |  if (brightness > uThreshold) {
+      |    return vec4(color.rgb * color.a + uHaze * (1.0 - color.a), color.a * color.a + 1.0 - color.a);
+      |  }
+      |  return vec4(uHaze, 1.0);
+      |}
+      |void main() {
+      |  FragColor = 0.25 * (bright(vTexCoord + vec2(-uTexel.x, -uTexel.y)) + bright(vTexCoord + vec2(uTexel.x, -uTexel.y))
+      |    + bright(vTexCoord + vec2(-uTexel.x, uTexel.y)) + bright(vTexCoord + uTexel));
+      |}""".stripMargin
+
+  // Its blur: the centre and a tap on each side, uDirection away, weighed by uWeights (the centre's,
+  // a side's)
+  val BLUR_DENSE_FRAG: String =
+    """#version 330 core
+      |in vec2 vTexCoord;
+      |uniform sampler2D uTexture;
+      |uniform vec2 uDirection;
+      |uniform vec2 uWeights;
+      |out vec4 FragColor;
+      |void main() {
+      |  FragColor = texture(uTexture, vTexCoord) * uWeights.x
+      |    + (texture(uTexture, vTexCoord + uDirection) + texture(uTexture, vTexCoord - uDirection)) * uWeights.y;
+      |}""".stripMargin
+
   // One source, compiled into a program per combination of what is switched on (PostProcessor's
   // composite variants): each `#if` below was a branch on a uniform, and the dead ones still cost
   // every pixel of the display — about 1.8 ms a frame at Low on a 4480x2404 screen, a fifth of the

@@ -592,16 +592,37 @@ object GLProjectileRenderers {
     ProjectileType.CHAIN_BOLT_HEAVY -> chainProj(CHN_SHACKLE, 0.62f, 0.64f, 0.72f, 5.5f),
     // The Gladiator's rope, a type of its own for the hold on its catch: the lasso it always was
     ProjectileType.LASSO           -> chainProj(CHN_LASSO, 0.72f, 0.54f, 0.30f),
-    // The MMO's mobs' blows (design/mmo.md, *Mobs*): the type each was made from, in its mob's colours
-    ProjectileType.RAT_BITE        -> clawRake(2, false, 0f, 7.5f, 0.86f, 0.80f, 0.74f, 1f, 0.96f, 0.9f, 0.16f, 0.1f, 0.08f, RAKE_DUST),
-    ProjectileType.BOAR_GORE       -> asRenderer(drawHorn),
-    ProjectileType.YETI_SLAM       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 19f, ice = true)),
-    ProjectileType.CRAB_PINCH      -> clawRake(2, true, 0f, 13f, 0.98f, 0.46f, 0.22f, 1f, 0.86f, 0.66f, 0.2f, 0.05f, 0.02f, RAKE_SPRAY),
-    ProjectileType.SHAMBLER_MAUL   -> clawRake(3, false, 0.06f, 12f, 0.6f, 0.82f, 0.72f, 0.9f, 1f, 0.92f, 0.08f, 0.14f, 0.12f, RAKE_ICHOR),
-    ProjectileType.DRONE_ZAP       -> laserBolt(BOLT_LASER, 0.35f, 0.9f, 1f, 30f, 7f),
-    ProjectileType.MAGMA_SMASH     -> energyBolt(1f, 0.5f, 0.08f, 16f, ORB_FIRE),
-    ProjectileType.JACKAL_BITE     -> clawRake(2, false, 0f, 8f, 0.95f, 0.72f, 0.4f, 1f, 0.94f, 0.8f, 0.2f, 0.1f, 0.03f, RAKE_DUST),
-    ProjectileType.COLOSSUS_FIST   -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 20f)),
+    // The MMO's mobs' blows (design/mmo.md, *Mobs*): the type each was made from, in the colours of
+    // what strikes with it (a blow is shared by the mobs that strike alike: roster/Mobs.scala)
+    ProjectileType.MOB_NIP         -> clawRake(2, false, 0f, 7.5f, 0.86f, 0.80f, 0.74f, 1f, 0.96f, 0.9f, 0.16f, 0.1f, 0.08f, RAKE_DUST),
+    ProjectileType.MOB_GORE        -> asRenderer(drawHorn),
+    ProjectileType.MOB_ICE_SLAM    -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 19f, ice = true)),
+    ProjectileType.MOB_PINCH       -> clawRake(2, true, 0f, 13f, 0.98f, 0.46f, 0.22f, 1f, 0.86f, 0.66f, 0.2f, 0.05f, 0.02f, RAKE_SPRAY),
+    ProjectileType.MOB_MAUL        -> clawRake(3, false, 0.06f, 12f, 0.6f, 0.82f, 0.72f, 0.9f, 1f, 0.92f, 0.08f, 0.14f, 0.12f, RAKE_ICHOR),
+    ProjectileType.MOB_ZAP         -> laserBolt(BOLT_LASER, 0.35f, 0.9f, 1f, 30f, 7f),
+    ProjectileType.MOB_FIRE_SMASH  -> energyBolt(1f, 0.5f, 0.08f, 16f, ORB_FIRE),
+    ProjectileType.MOB_BITE        -> clawRake(2, false, 0f, 8f, 0.95f, 0.72f, 0.4f, 1f, 0.94f, 0.8f, 0.2f, 0.1f, 0.03f, RAKE_DUST),
+    ProjectileType.MOB_STONE_FIST  -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 20f)),
+    // A beak's jab is one short line in beak orange (the Raptor's kick, a foot as big as the bird
+    // that struck with it, was a penguin throwing a claw); claws three bright lines; a sting the
+    // Scorpion's tail in a wasp's yellow; a bite of fire two lines of it
+    ProjectileType.MOB_PECK        -> clawRake(1, false, 0f, 8f, 0.98f, 0.66f, 0.2f, 1f, 0.95f, 0.8f, 0.3f, 0.14f, 0.02f, RAKE_DUST),
+    ProjectileType.MOB_CLAWS       -> clawRake(3, false, 0f, 10f, 0.82f, 0.86f, 0.95f, 1f, 1f, 1f, 0.1f, 0.1f, 0.18f, RAKE_SPARKS),
+    ProjectileType.MOB_STING       -> scorpionSting(0.98f, 0.82f, 0.2f, paralytic = false),
+    ProjectileType.MOB_SCORCH      -> clawRake(2, false, 0.04f, 9f, 1f, 0.55f, 0.12f, 1f, 0.92f, 0.6f, 0.3f, 0.08f, 0.02f, RAKE_SPARKS),
+    // What is spat and thrown, small: a puff of spores, a gob of water, a snowball, a ghost light, a
+    // sliver of crystal, a bronze feather, an ember
+    ProjectileType.MOB_SPORES      -> energyBolt(0.62f, 0.42f, 0.86f, 11f, ORB_TOXIC),
+    ProjectileType.MOB_SPLASH      -> energyBolt(0.36f, 0.72f, 0.98f, 9.5f, ORB_PLAIN),
+    ProjectileType.MOB_SNOWBALL    -> energyBolt(0.9f, 0.95f, 1f, 9.5f, ORB_PLAIN),
+    ProjectileType.MOB_WISP        -> energyBolt(0.5f, 0.98f, 0.82f, 10.5f, ORB_SPIRIT),
+    ProjectileType.MOB_SHARD       -> flyingShaft(SHF_ICE, 0.86f, 0.5f, 0.98f, 18f),
+    ProjectileType.MOB_QUILL       -> flyingShaft(SHF_DART, 0.86f, 0.6f, 0.26f, 22f),
+    ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_FIRE),
+    // The heavy ones: a club is a boulder of it, great jaws two wide lines crossed, a poisoned bite the Ghoul's green
+    ProjectileType.MOB_SMASH       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 18f)),
+    ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
+    ProjectileType.MOB_VENOM_BITE  -> clawRake(2, true, 0.05f, 12f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
 
     // ── What the volleys became (design/characters.md, *No volleys of more than three*) ──
     // The slams are a ring for the moment they are on the ground; what is seen of them is their
@@ -721,14 +742,28 @@ object GLProjectileRenderers {
   glow(ProjectileType.SHARK_CLAW, 0x61AEFA)
   glow(ProjectileType.MANTIS_SCYTHE, 0x80E052)
   // The mobs' blows
-  glow(ProjectileType.RAT_BITE, 0xE6CDB8)
-  glow(ProjectileType.CRAB_PINCH, 0xFA7538)
-  glow(ProjectileType.SHAMBLER_MAUL, 0x99D1B8)
-  glow(ProjectileType.JACKAL_BITE, 0xF2B866)
-  glow(ProjectileType.YETI_SLAM, 0x9EBDEB)
-  glow(ProjectileType.MAGMA_SMASH, 0xFF8529)
-  glow(ProjectileType.COLOSSUS_FIST, 0xEBE6D6)
-  glow(ProjectileType.DRONE_ZAP, 0x59E6FF)
+  glow(ProjectileType.MOB_NIP, 0xE6CDB8)
+  glow(ProjectileType.MOB_PINCH, 0xFA7538)
+  glow(ProjectileType.MOB_MAUL, 0x99D1B8)
+  glow(ProjectileType.MOB_BITE, 0xF2B866)
+  glow(ProjectileType.MOB_ICE_SLAM, 0x9EBDEB)
+  glow(ProjectileType.MOB_FIRE_SMASH, 0xFF8529)
+  glow(ProjectileType.MOB_STONE_FIST, 0xEBE6D6)
+  glow(ProjectileType.MOB_ZAP, 0x59E6FF)
+  glow(ProjectileType.MOB_PECK, 0xF5A742)
+  glow(ProjectileType.MOB_CLAWS, 0xD1DBF2)
+  glow(ProjectileType.MOB_STING, 0xFAD133)
+  glow(ProjectileType.MOB_SCORCH, 0xFF8C1F)
+  glow(ProjectileType.MOB_SPORES, 0x9E6BDB)
+  glow(ProjectileType.MOB_SPLASH, 0x5CB8FA)
+  glow(ProjectileType.MOB_SNOWBALL, 0xE6F2FF)
+  glow(ProjectileType.MOB_WISP, 0x80FAD1)
+  glow(ProjectileType.MOB_SHARD, 0xDB80FA)
+  glow(ProjectileType.MOB_QUILL, 0xDB9942)
+  glow(ProjectileType.MOB_EMBER, 0xFF8C26)
+  glow(ProjectileType.MOB_SMASH, 0xC7B299)
+  glow(ProjectileType.MOB_CHOMP, 0xFAF2DB)
+  glow(ProjectileType.MOB_VENOM_BITE, 0x8CE04C)
   // The two primaries made from the Dullahan's cursed blade, each in its own thrower's colour
   glow(ProjectileType.DRAIN_BLADE, 0x4FE6F2)      // the Revenant's soul-fire
   glow(ProjectileType.CHILL_BLADE, 0xA88FFF)      // the Death Knight's violet

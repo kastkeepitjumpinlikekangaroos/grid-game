@@ -14,14 +14,16 @@ audio, i18n, net     sound (audio/CLAUDE.md), the UI's text, the connection to t
                      (UploadConnection)
 diagnostics          the client's log on disk, the match it is recording, the moments marked in
                      it, what went wrong, the run before this one if it crashed, and the problem
-                     reports made of them, waiting in the outbox     (design/diagnostics.md)
+                     reports made of them, waiting in the outbox     (design/diagnostics.md); and
+                     how the JVM keeps its heap (HeapTuning: *JVM heap*, below)
 game                 GameClient: everything the client knows and does in a session  (game/CLAUDE.md)
 render/projectiles   how every projectile type is drawn                    (render/projectiles/CLAUDE.md)
 render/blasts        how every explosion and splash is drawn               (render/blasts/CLAUDE.md)
 render               the renderer: core, the painters (world/, hud/), GLGameRenderer (render/CLAUDE.md)
 input                keyboard, mouse, controller
 ui, ui/screens       the menus' theme and widgets, and a class per screen   (ui/CLAUDE.md)
-devtools             the benches, the render audit, the golden frames, the projectile gallery
+devtools             the benches (the render bench, the live bench, the menus'), the render audit, the
+                     golden frames, the projectile gallery
 .                    ClientMain (the JavaFX app, which also logs in and stays logged in:
                      design/networking.md, *Staying logged in*) and MatchWindow (the match's window)
 ```
@@ -51,7 +53,7 @@ reads of the game is the `GameClient`'s, which the packet thread writes (game/CL
 - **JavaFX UI retained** — Login, lobby, character selection, and scoreboard remain in JavaFX. Only in-game rendering uses OpenGL.
 - **The match draws its own pointer** — over the GLFW window the system's is hidden and the renderer draws a crosshair after each frame, where the mouse is, while the window has the focus (render/CLAUDE.md, *The pointer is ours*). The menus keep the system's, and so does the menu Esc brings up in a match.
 - **Esc brings up a menu, Tab holds up the scoreboard** — both drawn by the renderer over the match, which goes on under them: the menu has the graphics settings (the quality, the resolution, the camera's zoom) and the way out of the match, and has the keyboard, mouse and controller while it is up; the scoreboard is up while Tab is held, and the game is played under it (render/CLAUDE.md, *The menu Esc brings up*, *The scoreboard Tab holds up*). `MatchWindow` hands the input handlers the renderer's `menu`, and the renderer whether Tab (or a controller's Back) is held.
-- **In the MMO's world F talks to a quest giver and L brings up the quest log** — two cards the renderer draws over the HUD (render/CLAUDE.md, *The MMO's quests*; design/mmo.md, *Quests*). Unlike the menu they don't take the game away: the match goes on, any key of the game closes a card and does what it does, and only a click is the card's while it is up. `MatchWindow` hands the input handlers the renderer's `quests` as it hands them its `menu`. **With nobody to talk to, F opens the zone's chest of gold** when we stand by it (`GameClient.openChest`; a controller's left stick pressed: render/CLAUDE.md, *The MMO's gold*; design/mmo.md, *The chest*).
+- **In the MMO's world F talks to a quest giver and L brings up the quest log** — two cards the renderer draws over the HUD (render/CLAUDE.md, *The MMO's quests*; design/mmo.md, *Quests*). Unlike the menu they don't take the game away: the match goes on, any key of the game closes a card and does what it does, and only a click is the card's while it is up (and the mouse's wheel, which scrolls the log over it: `MatchWindow` hands the wheel to `GLMouseHandler.onScroll`). `MatchWindow` hands the input handlers the renderer's `quests` as it hands them its `menu`. **With nobody to talk to, F opens the zone's chest of gold** when we stand by it (`GameClient.openChest`; a controller's left stick pressed: render/CLAUDE.md, *The MMO's gold*; design/mmo.md, *The chest*).
 - **The match is recorded, and a failed frame doesn't close the game** — each frame, every key and button, and four times a second what the client thinks of us go into the match's recording for a problem report, allocating nothing; F8 marks the moment with a picture of the frame, read back before the swap (`MatchWindow.markMoment`), and the last fifteen seconds of small ones the window keeps as it goes (`gl/FrameHistory`, read back through pixel buffers without waiting); a frame long after the last is noticed. A frame that throws takes the window down and brings the menus back with the report offered, where it used to quit the app (design/diagnostics.md).
 
 ## Diagnostics
@@ -114,7 +116,7 @@ as anywhere.
 
 ## Memory and performance
 
-The target is an old machine with little RAM. Two dev tools measure it, and any change that
+The target is an old machine with little RAM. Three dev tools measure it, and any change that
 could move these numbers should be checked with them rather than guessed at:
 
 ```bash
@@ -143,7 +145,9 @@ could move these numbers should be checked with them rather than guessed at:
 # the frame (render/CLAUDE.md, *A kill is announced*). The pointer is
 # drawn over every frame, circling the screen, as the match's window draws it. --history keeps the
 # last seconds as a match's window does for a problem report (gl/FrameHistory) and says what capturing
-# cost; --history-out=dir writes the frames kept, to look at. --scoreboard holds the scoreboard Tab
+# cost, the swap after a capture too (with --nofinish: the swap is timed apart, `swap (wall)`, and it
+# is the swap that waits if anything read the window back before it: gl/CLAUDE.md, *The history is
+# read back at the top of a frame*); --history-out=dir writes the frames kept, to look at. --scoreboard holds the scoreboard Tab
 # holds up over every frame, --menu the menu Esc brings up, and --zoom=100..200 is the camera's zoom
 # (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
 # --map=the_realm.json --at=x,y, the region stood in named and announced, and graded as its own
@@ -151,8 +155,43 @@ could move these numbers should be checked with them rather than guessed at:
 # guarded and free by turns, our purse, and gold earned every twenty frames rising round us
 # (render/CLAUDE.md, *The MMO's gold*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
 # of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
-# --at=285,292 --mmo; --at must be open ground, or the client stands us on a random spawn point).
+# --at=285,292 --mmo; --at stands us on the open ground nearest to it, and says so if that is another cell).
+# `GPU's own time` is a timer query round each frame; --nofinish leaves out the glFinish that waits for
+# its end (and the timer with it, which makes the swap wait the same way). **What a part of the frame costs the GPU is only to be read with frames back to back**
+# (`--jvm_flag=-Djavafx.animation.fullspeed=true`, before the bench's own flags): paced at 60 an M4's
+# GPU slows its clock to the work, and a part switched off saves nothing that shows
+# (render/CLAUDE.md, *What the GPU's time goes to*).
 bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
+
+# A real session, played by an autopilot, against a server already running (start one from a
+# scratch directory, where it keeps its accounts: `bazel-bin/.../server/server 25599`, with a
+# `worlds` there): a real GameClient signs up and goes into the MMO's world (--mmo) or a
+# free-for-all against --bots= on map --map= (its number in WorldRegistry), and is walked about by
+# the keyboard handler's own keys, from camp to camp of a zone and through its town, or from place to
+# place of an arena, shooting at whoever comes near; the frame loop is the match's window's. What the
+# render bench can't say, since it stands still in a scene it made up with nothing on the wire: how
+# far apart the frames came and how many came late, what a frame took through its swap (`frame
+# through swap`: what a match's recording calls a frame's making, and where a wait on the GPU shows
+# with --nofinish), what each thread of the client used and
+# allocated (the packet thread's, the loaders'), the collections, how long the server took to answer
+# a shot of ours, how far apart others' steps were heard and the heartbeats' round trips (--host= and
+# --port= for a server elsewhere: the local Kubernetes' is 127.0.0.1:25570), and the frames that took longest to
+# build, each with what came with it (a sheet uploaded, a collection, another map, someone into
+# sight) and where the render thread was while it ran long (its stack, sampled every millisecond
+# from five into a frame, by a thread of its own). --seconds= --warmup= --csv= (every frame, with
+# where we stood), --stand (nowhere), --cross (to the nearest gate and through it, then the next
+# zone's town and on), --doors (in and out of a town's buildings), --hunt (standing to fight at each
+# camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
+# --nohistory (without the last seconds a match's window keeps for a problem report, which the bench
+# keeps as the window does), --nofinish (no glFinish, as a
+# match's window draws), --character=, --lang=, and the settings' own (--quality=, --resolution=:
+# at --resolution=1080 the GPU has room on a big screen, and a late frame is a stall and nothing
+# else). **Compare a match with the world back to back, with the screen on and kept on**: locked, or
+# five minutes idle with the screen saver up, JavaFX's pulse is a timer or the GPU is shared, and how
+# far apart frames came means nothing (what a frame took to build still does); `caffeinate -d -u -t
+# 1500` holds both off. To compare two builds, compile the old classes beside the new and give the
+# launcher `--main_advice_classpath=<dir>` before any other flag (it reads its own flags first).
+bazel run //src/main/scala/com/gridgame/client:live_bench -- --port=25599 --mmo
 
 # The JavaFX menus: the character select screen (the panel on a page as the lobby screens frame
 # it: the world behind it, the top bar), then a match start (stage hidden), a second visit, and
@@ -166,17 +205,21 @@ bench also prints `driver graphics`, the graphics memory the driver owns rather 
 textures and buffers, which is where a window's buffers are counted (gl/CLAUDE.md, *The window
 has no depth or stencil buffer*).
 
-What keeps a frame's CPU and GPU cost down, and what to measure: render/CLAUDE.md (*Performance*);
-the menus: ui/CLAUDE.md.
+What keeps a frame's CPU and GPU cost down, what is made before the frame that would have had to
+make it, and what to measure: render/CLAUDE.md (*Performance*); the menus: ui/CLAUDE.md.
 
 ### JVM heap
 The heap is capped and started small (`-Xms64m -Xmx768m` in the client's `jvm_flags`, and
 passed through `--java-options` by `scripts/build_macos_app.sh` / `build_windows_exe.ps1` /
 `build_linux_package.sh`);
-the live set is well under 100MB. `ClientMain.tuneHeap` sets, at runtime so it applies to
+the live set is well under 100MB. `diagnostics/HeapTuning` sets, at runtime so it applies to
 `java -jar` too, `G1PeriodicGCInterval=30000` and `Min/MaxHeapFreeRatio=10/30`: HotSpot only
 returns memory after a concurrent cycle or full GC, which a game this light on allocation
-rarely triggers, so without them the heap stayed at its high-water mark in the menus.
+rarely triggers, so without them the heap stayed at its high-water mark in the menus. **The
+timer is the menus' only**: `MatchWindow` turns it off as a match's window opens and on again as
+it closes, since in a match, which fills the heap once a minute or two, it was the only thing
+collecting, two pauses of 2 to 6 ms every 30 seconds (render/CLAUDE.md, *In a match nothing is
+collected on a timer*).
 
 ## Packaging the apps
 
@@ -200,6 +243,13 @@ open "dist/macos/Grid Game.app"
 The script builds the target's `_deploy.jar` (already carries `sprites/`, `worlds/`,
 `fonts/`, `i18n/` on its classpath) and wraps it with `sprites/icon_wizard.icns` via
 `jpackage --type app-image`. `dist/` is gitignored — regenerate locally as needed.
+
+The client's bundle says it is a game (`--mac-app-category action-games`, which is
+`LSApplicationCategoryType` in its Info.plist; jpackage's own is utilities): macOS 14 and later
+gives a game in full screen Game Mode, first call on the CPU and the GPU with whatever else is
+running held back. Only a bundle can say so, so `bazel run` never has it. That the key is
+written was checked (2026-11-26); Game Mode coming on (its controller in the menu bar, F11 in
+the packaged app) was not, from a session with no eyes on the screen.
 
 ### Windows: standalone .exe with a bundled runtime
 

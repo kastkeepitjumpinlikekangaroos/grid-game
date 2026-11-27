@@ -441,12 +441,13 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     * lingering one among them), so a fleet scaling down leaves it be; Ready while it plays nothing and
     * the central server has it (registered, not draining); its `matches` counter the slots taken (never
     * over the counter's capacity, which a match bigger than the whole of it would take it past), and its
-    * `zones` counter the zones it hosts. */
+    * `zones` counter the zones it hosts that take its room (not a building's inside: `zonesTakingRoom`). */
   private[cluster] def syncAgones(): Unit = config.agones.foreach { a =>
     try agonesCalls.execute(() => guarded("agones") {
       val used = slotsUsed
       if (agonesCounter) a.setCount(Agones.MatchesCounter, math.min(used, slotCapacity).toLong)
-      if (zonesCounter) a.setCount(Agones.ZonesCounter, math.min(zones.size(), zoneCapacity).toLong)
+      // (Its room's count: a building's inside takes none of it, though it keeps the server Allocated as any zone)
+      if (zonesCounter) a.setCount(Agones.ZonesCounter, math.min(zonesTakingRoom, zoneCapacity).toLong)
       if (used > 0 || !zones.isEmpty) { if (agonesState != "Allocated" && a.allocate()) agonesState = "Allocated" }
       else if (agonesState != "Ready" && link != null && !draining) { if (a.ready()) agonesState = "Ready" }
     }) catch { case _: java.util.concurrent.RejectedExecutionException => }

@@ -30,15 +30,19 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   border, water in it, a corner of it, a pad moved, a gate leading nowhere; and a zone's wilds turning
   into the next zone's toward its border: each gate naming the sky across, and the ground that is the
   next zone's alone a good part of the ground by the border, less of it further in, none past where
-  the two meet; and its mobs' camps, design/mmo.md, *Mobs*: sixteen to forty a zone, one kind of mob in
-  a zone and each zone its own, few of the ones that lumber to a camp and more of the ones that run,
+  the two meet; and its mobs' camps, design/mmo.md, *Mobs*: sixteen to sixty a zone, as thick over its
+  wilds as they always were (1.3 to 1.95 to ten thousand cells walked), each saying which of the zone's
+  lands it stands in, in five lands with two or more in each, one kind of mob in all of a land's
+  camps, five kinds a zone and every mob there is living in one land of one zone, few of the ones
+  that lumber to a camp and more of the ones that run,
   none in its region, and `ZoneCamps`, scripts/map_audit.py's `camp_problems`: on the zone's own
   ground, mostly open, room for its mobs, none overlapping, 45 cells from every spawn point and gate's
   arrival, and one map_audit.py can't measure, knowing nothing of the mobs: no two camps so near that
   a fight at one, kept inside its leash, is in reach of the other's mobs (`ZoneCamps.reach`); each
   broken by hand on a copy of the Citadel's zone). `MobRosterTest` is the mobs as data
-  (the nine ids after the roster's, each served by id and nobody's pick, a mob told from a player and
-  from a lobby's bot by its id, the two kinds' bands, each blow a type of its own, every sheet inside
+  (the forty-five ids after the roster's, those past 127 among them, each served by id and nobody's
+  pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
+  that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
   its tile and its frame). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
@@ -140,7 +144,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   killed by a shot of the player's launched beside it (`kill`: put at one health first, and the
   shooter put back after); a log is carried out through a gate by a real step onto its pad, with a
   `ZoneRules` of the test's that keeps what the zone's server would be told. `WorldMapsTest`'s
-  `ZoneNpcs` holds each zone's quest giver to where the generator stands them. On the client,
+  `ZoneNpcs` holds each zone's five quest givers to where the generator stands them (two in its town,
+  three out in its wilds, each in the land of the mob they ask for and out of every camp's reach). On the client,
   `GameClientQuestsTest` (client/) drives the real `GLKeyboardHandler` and `GLMouseHandler` with a
   `QuestPanel` on the client's own log, as `GameClientMenuTest` does the menu; `QuestPanelTest` and
   `TextLinesTest` (client/render) are the cards and their words with no window. End to end:
@@ -198,6 +203,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   tough (`tough`), and someone it wants left alone is put out of the town's reach, where its people go
   after nobody but the town stays awake (`AwayX`). A blow said to have landed can be told straight to
   `registry.struck`, which is where every blow in the match is told from.
+- The MMO's buildings (design/mmo.md, *Buildings*, whose *Tests* lists the cases): `WorldRegistryTest`
+  (common/) is the zones as the registry names them, the insides among them, and the numbers a CROSSING
+  carries; `TownsTest` has a tavern's inside of the test's own (a room of floor in a ring of wall, its
+  region named as the Citadel's tavern is) and a door in the middle of its town, crossed by a real step
+  onto its step with a `ZoneRules` of the test's; `ZoneDirectorTest` scripts the zone servers an inside
+  opens on; `WorldMapsTest` holds the real towns' doors and the twenty-seven insides; and end to end,
+  `RealNetworkTest` and `ZoneServerTest` walk a real client into the Citadel's tavern and out.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every
@@ -242,7 +254,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   whether the view has run off the map; zoomed in, the middle of the window still the player, the
   cursor aiming where the world was drawn, a shake as far on the screen), the graphics settings
   (`RenderQualityTest`: the quality, the resolution and the camera's zoom kept between runs, only
-  the zooms there are, a flag for the run only), the menu Esc brings up in a match (`MatchMenuTest`:
+  the zooms there are, a flag for the run only), the bloom of a dense scene (`DenseBloomTest`: which
+  scenes get it, a 4.5K display at High and its own resolution and no other; and its glow as wide as
+  the half-size chain's, the two walked along one line of the screen as their passes sample it, the
+  nine taps read out of the shader), the menu Esc brings up in a match (`MatchMenuTest`:
   every control inside its card and apart on any window, a click doing what it says and keeping it,
   the zoom's track dragged, leaving only on a second press within three seconds, the arrow keys about
   it), the scoreboard Tab holds up (`LiveStandingsTest`: everyone's kills and deaths as the KILLs told
@@ -282,7 +297,14 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   every letter of every title in every language drawn by one of its faces, nothing of a letter cut off
   its picture, and the ink all round the face. `TileTest`, in
   `common/model`, also holds the tileset to what the renderer assumes: a flat tile is exactly
-  its diamond, a block covers its whole footprint. `BlastStyleTest` holds the blasts to the roster:
+  its diamond, a block covers its whole footprint. `CliffsTest`, beside it, is the rock that stands
+  in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): which tiles, a mass rising
+  toward its middle a ledge at a time and a small one staying low, two rocks side by side two
+  masses, the map's edge and a picture's edge a mass's edge, which piece a quarter is, what ground
+  shows under a rounded corner and nowhere else, a few things standing on a wide top and none on a
+  wall; and the atlas's pieces: a column for every look, a whole top solid over its diamond at its
+  look's height, the front corner's face and its rounding, every piece inside its own half of the
+  cell. (It found interior cells flagged as a mass's edge the day it was written.) `BlastStyleTest` holds the blasts to the roster:
   every attack that blasts has a look of its own, and no two characters share one.
   `ProjectileLookTest` does the same for projectiles drawn as their thrower's: every attack in the
   roster is drawn, everyone who threw the old crescent has a look no one else has, and a type's own
@@ -378,7 +400,15 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   way in open again). `render/RegionTitlesTest` is what the MMO's HUD names and letters of the region
   we are in, frame by frame as the renderer asks, from a `TestClient` going into the world and through
   gates (`cross`: the cut, the next zone's world set, its join echo): no zone behind ever lettered in
-  the next (it failed with the painter's old way put back).
+  the next (it failed with the painter's old way put back). `render/SheetSlotsTest` is where each
+  character's sheet sits in the character atlas (render/CLAUDE.md, *A character's sheet costs a frame
+  an upload*): a slot for everyone met, the atlas growing with what it held waiting to be moved and
+  not growing again meanwhile, and as tall as it gets the sixty-fifth character taking the slot of
+  whoever was drawn longest ago, never of anyone drawn just now (each rule broken by hand and caught:
+  the sixty-fifth used to be refused for good). `render/TerrainTablesTest` is what the terrain's
+  painters read of a map (*A map's tables are made by whoever loads it*): what the map's own rules say
+  (`Cliffs`, `GroundEdges`), a level's whole tops by the eight cells round each, worked out once a map
+  whoever asks and from however many threads at once.
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by
   the held, the phased, the dead or a ceasefire; what is aimed left aimed; R's minute from the
@@ -439,8 +469,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `ThreadMXBean.getThreadAllocatedBytes` once the measuring itself is warm), `LogFileTest`,
   `DiagnosticsTest` (the run that never closed found with its log, crash file and match; a match
   recorded from GAME_STARTING to its end; the last kept until the next unless pinned; the same trouble
-  counted; ten marks; a second client's folder) and `ReportBuilderTest` (the zip and report.json for a
-  match and a crash; the outbox). `UploadConnectionTest` (client/net) sends a report to a TLS server
+  counted; ten marks; a second client's folder), `ReportBuilderTest` (the zip and report.json for a
+  match and a crash; the outbox) and `HeapTuningTest` (the collector's timer on in the menus and off
+  for as long as a match's window is up). `UploadConnectionTest` (client/net) sends a report to a TLS server
   of the test's own that speaks the upload's side, keys made by keytool: the ticket first, the bytes
   only after the go-ahead, and nothing at all to a server that isn't the one pinned.
   `GameClientReportsTest` is the session's part (BEGIN, the answer, the match named, the snapshot,

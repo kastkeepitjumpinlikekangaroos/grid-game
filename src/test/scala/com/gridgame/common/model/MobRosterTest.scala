@@ -11,9 +11,10 @@ import javax.imageio.ImageIO
  * The MMO's mobs (design/mmo.md, *Mobs*; roster/Mobs.scala) are characters nobody plays, and the
  * game trusts that everywhere: the server takes no mob's id as a player's pick, the character grid
  * lists none, and everything that draws, strikes or names a character finds a mob by its id as it
- * finds anyone. Held here: which ids are theirs and what each lookup says of one, the two kinds
- * they come in (the ones that lumber and hit hard, the ones that run and hit lightly), their blows,
- * and their sheets.
+ * finds anyone. Held here: which ids are theirs and what each lookup says of one (those past 127
+ * too, which are negative bytes), the two kinds they come in (the ones that lumber and hit hard,
+ * the ones that run and hit lightly, some of those from a few cells off), their blows, and their
+ * sheets.
  */
 class MobRosterTest {
   private val mobs = CharacterDef.mobs
@@ -22,11 +23,14 @@ class MobRosterTest {
   private def blow(m: CharacterDef): ProjectileDef = ProjectileDef.get(m.primaryProjectileType)
 
   @Test def theirIdsFollowTheRosters(): Unit = {
-    assertEquals(9, mobs.size)
-    assertEquals((112 to 120).toList, mobs.map(_.id.id.toInt).toList)
-    assertEquals("a name each", 9, mobs.map(_.id.name).distinct.size)
-    assertEquals(9, mobs.map(_.displayName).distinct.size)
+    // One for each land of each zone: nine zones of five lands (WorldMapsTest holds the maps to it)
+    assertEquals(45, mobs.size)
+    assertEquals((112 to 156).toList, mobs.map(_.id.id & 0xFF).toList)
+    assertEquals("a name each", 45, mobs.map(_.id.name).distinct.size)
+    assertEquals(45, mobs.map(_.displayName).distinct.size)
     assertEquals("no name the roster has", Set.empty, mobs.map(_.displayName).toSet & roster.map(_.displayName).toSet)
+    assertEquals(Set.empty, mobs.map(_.id.name).toSet & roster.map(_.id.name).toSet)
+    assertTrue("something to say of each", mobs.forall(_.description.length > 20))
   }
 
   @Test def aMobIsServedByIdAndIsNobodysPick(): Unit = {
@@ -52,8 +56,11 @@ class MobRosterTest {
     }
     assertNull(CharacterDef.mobNamed("Dragon"))
     assertNull(CharacterDef.mobNamed(null))
-    assertFalse(CharacterDef.isMob(121.toByte) || CharacterDef.isKnown(121.toByte))
+    assertFalse(CharacterDef.isMob(157.toByte) || CharacterDef.isKnown(157.toByte))
     assertFalse(CharacterDef.isMob(-1.toByte) || CharacterDef.isKnown(-1.toByte))
+    // Past 127 an id is a negative byte: told from the roster's, and from no id at all, all the same
+    assertTrue(CharacterId.SnappingTurtle.id < 0 && CharacterDef.isMob(CharacterId.SnappingTurtle.id))
+    assertEquals(CharacterId.BronzeBull, CharacterDef.get(156.toByte).id)
   }
 
   @Test def aMobIsToldFromAPlayerAndFromALobbysBotByItsId(): Unit = {
@@ -74,7 +81,7 @@ class MobRosterTest {
     // A player walks at 0.94 (a fighter) to 1.0 (design/characters.md, *Roles, health and pace*)
     val fighter = CombatRole.Melee.speed
     val (lumber, run) = mobs.partition(_.moveSpeed < 0.6f)
-    assertTrue(s"both kinds are there: ${lumber.size} that lumber, ${run.size} that run", lumber.size >= 3 && run.size >= 3)
+    assertTrue(s"both kinds are there: ${lumber.size} that lumber, ${run.size} that run", lumber.size >= 15 && run.size >= 15)
     for (m <- lumber) {
       assertTrue(s"${m.displayName} is walked away from at a stroll: ${m.moveSpeed}", m.moveSpeed <= fighter / 2)
       assertTrue(s"${m.displayName} hits hard: ${blow(m).damage}", blow(m).damage >= 40)
@@ -85,6 +92,17 @@ class MobRosterTest {
       assertTrue(s"${m.displayName} hits lightly: ${blow(m).damage}", blow(m).damage <= 15)
       assertTrue(s"${m.displayName} can be killed in a blow or three: ${m.maxHealth}", m.maxHealth <= 80)
     }
+    // Some of the ones that run stand off and throw something: from a few cells, never from across
+    // the screen, and slow enough to be stepped out of or no harder than a bite
+    val shoot = run.filter(_.mob.standOffCells > 2f)
+    assertTrue(s"${shoot.size} that shoot", shoot.size >= 5)
+    for (m <- shoot) {
+      assertTrue(s"${m.displayName} throws from ${blow(m).maxRange} cells", blow(m).maxRange >= 4 && blow(m).maxRange <= 7)
+      assertTrue(s"${m.displayName} stands ${m.mob.standOffCells} off", m.mob.standOffCells <= blow(m).maxRange - 1)
+      assertEquals(s"${blow(m).name} strikes one and stops", (0, 0), (blow(m).pierceCount, blow(m).ricochetCount))
+      assertTrue(blow(m).name, blow(m).aoeOnHit.isEmpty && blow(m).explosionConfig.isEmpty && !blow(m).passesThroughWalls)
+    }
+    assertTrue("none that lumbers shoots", lumber.forall(_.mob.standOffCells <= 2f))
     // No hit over 55, as for the roster (RosterBalanceTest), a burn or a poison left by it counted
     for (m <- mobs) {
       val after = blow(m).onHitEffects.collect { case Burn(total, _, _) => total; case Poison(total, _, _) => total }.sum
@@ -113,7 +131,13 @@ class MobRosterTest {
 
   @Test def eachBlowIsATypeOfItsOwn(): Unit = {
     val thrownByTheRoster = roster.flatMap(c => Seq(c.primaryProjectileType, c.qAbility.projectileType, c.eAbility.projectileType)).toSet
-    assertEquals("no two mobs' the same", mobs.size, mobs.map(_.primaryProjectileType).distinct.size)
+    // Mobs that strike alike share a blow (a type's id is a byte, and there are 45 of them), but
+    // never across the two kinds: a blow is light or it is heavy
+    val blows = mobs.groupBy(_.primaryProjectileType)
+    assertTrue(s"${blows.size} blows among them", blows.size >= 20 && blows.size <= 30)
+    for ((t, ms) <- blows)
+      assertEquals(s"${ProjectileDef.get(t).name} is thrown by one kind: ${ms.map(_.displayName)}", 1, ms.map(_.moveSpeed < 0.6f).distinct.size)
+    assertEquals("a name each", blows.size, blows.keys.map(t => ProjectileDef.get(t).name).toSet.size)
     for (m <- mobs) {
       val t = m.primaryProjectileType
       assertEquals(s"${m.displayName}'s blow is defined", t, blow(m).id)

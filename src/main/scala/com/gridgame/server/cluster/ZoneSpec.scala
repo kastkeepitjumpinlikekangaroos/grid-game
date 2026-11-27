@@ -25,7 +25,7 @@ private[server] trait RegisteredServer {
 /**
  * A zone of the MMO as the central server has a zone server open it ("open"): which zone (its
  * instance's id, a zone server hosting several by it, and the copies of one zone told apart by it), the
- * zone's name (WorldRegistry.MmoZones), the map it is played on (realm/<name>.json), the central server's
+ * zone's name (WorldRegistry.MmoAllZones: a building's inside among them), the map it is played on (realm/<name>.json), the central server's
  * lobby of the world (`Lobby.Mmo`: its id is what the zone's players are told the match is in), its seats,
  * and which copy of the zone it is (1, 2, ...: the lowest number none of the zone's others open has, for
  * log lines and status lines alone: a copy is a zone as any other). The zone server opens its world as the

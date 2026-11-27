@@ -63,7 +63,7 @@ object ServerMain {
       sys.exit(1)
     }).getOrElse(ZoneDirector.WorldSeats)
     if (zoneSeats.isDefined || worldSeats.isDefined)
-      println(s"The MMO's world: ${WorldRegistry.MmoZones.map(z => s"$z ${seats(z)}").mkString(", ")} seats a copy; " +
+      println(s"The MMO's world: ${WorldRegistry.MmoAllZones.map(z => s"$z ${seats(z)}").mkString(", ")} seats a copy; " +
         s"the world $world at once")
 
     val server = new GameServer(port, zonePort = zonePort, zoneSeats = seats, worldSeats = world)

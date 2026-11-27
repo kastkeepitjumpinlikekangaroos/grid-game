@@ -65,8 +65,38 @@ class TownsfolkTest {
     assertTrue(Townsfolk.looksIn(null).nonEmpty)
   }
 
+  @Test def everyBuildingHasPeopleOfItsKindInside(): Unit = {
+    assertEquals("the three kinds", WorldRegistry.MmoBuildings.toSet, Townsfolk.buildings.keySet)
+    assertEquals(WorldRegistry.MmoBuildings.toSet, Townsfolk.InABuilding.keySet)
+    for ((kind, looks) <- Townsfolk.buildings) {
+      assertTrue(s"$kind: a few kinds of people: ${looks.size}", looks.size >= 4 && looks.size <= 10)
+      assertEquals(s"$kind: nobody twice", looks.size, looks.distinct.size)
+      assertTrue(s"$kind: some who strike from beside whoever they are after and some from across the room",
+        looks.exists(l => Townsfolk.standOffCells(CharacterDef.get(l)) <= 3f) && looks.exists(l => Townsfolk.standOffCells(CharacterDef.get(l)) >= 4f))
+      val n = Townsfolk.InABuilding(kind)
+      assertTrue(s"$kind: enough to keep its peace, fewer than a town's: $n", n >= 4 && n < Townsfolk.ToATown)
+    }
+    // Every building's inside, by the name its region has, is a room with its kind's people
+    for (zone <- WorldRegistry.MmoInteriors) {
+      val title = WorldRegistry.mmoZoneTitle(zone)
+      val kind = WorldRegistry.mmoBuildingOf(zone)
+      assertTrue(title, Townsfolk.isInside(title))
+      assertEquals(title, Townsfolk.buildings(kind), Townsfolk.looksIn(title))
+      assertEquals(title, Townsfolk.InABuilding(kind), Townsfolk.peopleIn(title))
+    }
+    // ...and a town is no room
+    for (zone <- WorldRegistry.MmoZones) {
+      val title = WorldRegistry.mmoZoneTitle(zone)
+      assertFalse(title, Townsfolk.isInside(title))
+      assertEquals(title, Townsfolk.ToATown, Townsfolk.peopleIn(title))
+    }
+    assertFalse(Townsfolk.isInside("Nowhere"))
+    assertFalse(Townsfolk.isInside(null))
+    assertEquals(Townsfolk.ToATown, Townsfolk.peopleIn("Nowhere"))
+  }
+
   @Test def everyoneWhoLivesInATownCanStrikeWhoeverItIsAfter(): Unit = {
-    val everyone = (Townsfolk.zones.values.flatten ++ Townsfolk.looksIn("Nowhere")).toSeq.distinct
+    val everyone = (Townsfolk.zones.values.flatten ++ Townsfolk.buildings.values.flatten ++ Townsfolk.looksIn("Nowhere")).toSeq.distinct
     for (look <- everyone) {
       val kind = CharacterDef.get(look)
       val who = kind.displayName

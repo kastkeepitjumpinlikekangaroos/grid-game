@@ -20,7 +20,8 @@ import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType, NpcDef, Qu
  */
 object I18n {
 
-  def characterName(d: CharacterDef): String = Messages.tOr(s"char.${d.id.id}.name", d.displayName)
+  // By the id as a number from 0 to 255: a mob's can be past 127 (a negative byte)
+  def characterName(d: CharacterDef): String = Messages.tOr(s"char.${d.id.id & 0xFF}.name", d.displayName)
 
   def characterDesc(d: CharacterDef): String = Messages.tOr(s"char.${d.id.id}.desc", d.description)
 

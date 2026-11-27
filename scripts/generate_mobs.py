@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the sheets of the MMO's mobs (sprites/mob_*.png): one for each zone of the world, in a
-file for each row of it (design/mmo.md, *Mobs*; scripts/SPRITES.md, *The mobs*).
+"""Generate the sheets of the MMO's mobs (sprites/mob_*.png): one for each land of each zone of the
+world (design/mmo.md, *Mobs*; scripts/SPRITES.md, *The mobs*). The zones' first mobs, one a zone, are
+in a file for each row of the world; the mobs of a zone's other four lands in a file for the zone.
 
     python3 scripts/generate_mobs.py            # run from the repo's root
 """
@@ -13,12 +14,30 @@ from sprite_base import generate_character
 from generate_mobs_north import MOB_NORTH_DRAW_FUNCTIONS
 from generate_mobs_middle import MOB_MIDDLE_DRAW_FUNCTIONS
 from generate_mobs_south import MOB_SOUTH_DRAW_FUNCTIONS
+from generate_mobs_citadel import MOB_CITADEL_DRAW_FUNCTIONS
+from generate_mobs_wildwood import MOB_WILDWOOD_DRAW_FUNCTIONS
+from generate_mobs_tundra import MOB_TUNDRA_DRAW_FUNCTIONS
+from generate_mobs_archipelago import MOB_ARCHIPELAGO_DRAW_FUNCTIONS
+from generate_mobs_necropolis import MOB_NECROPOLIS_DRAW_FUNCTIONS
+from generate_mobs_colony import MOB_COLONY_DRAW_FUNCTIONS
+from generate_mobs_cinderlands import MOB_CINDERLANDS_DRAW_FUNCTIONS
+from generate_mobs_dunes import MOB_DUNES_DRAW_FUNCTIONS
+from generate_mobs_acropolis import MOB_ACROPOLIS_DRAW_FUNCTIONS
 
-# The world's three rows, each with the mobs of its three zones
+# The world's three rows, each with the first mobs of its three zones, and then each zone's other four
 ROWS = [
-    ("north", MOB_NORTH_DRAW_FUNCTIONS),     # the Tundra, the Wildwood, the Archipelago
-    ("middle", MOB_MIDDLE_DRAW_FUNCTIONS),   # the Necropolis, the Citadel, the Colony
-    ("south", MOB_SOUTH_DRAW_FUNCTIONS),     # the Cinderlands, the Dunes, the Acropolis
+    ("north", MOB_NORTH_DRAW_FUNCTIONS),     # the Tundra's, the Wildwood's, the Archipelago's
+    ("middle", MOB_MIDDLE_DRAW_FUNCTIONS),   # the Necropolis's, the Citadel's, the Colony's
+    ("south", MOB_SOUTH_DRAW_FUNCTIONS),     # the Cinderlands', the Dunes', the Acropolis's
+    ("citadel", MOB_CITADEL_DRAW_FUNCTIONS),
+    ("wildwood", MOB_WILDWOOD_DRAW_FUNCTIONS),
+    ("tundra", MOB_TUNDRA_DRAW_FUNCTIONS),
+    ("archipelago", MOB_ARCHIPELAGO_DRAW_FUNCTIONS),
+    ("necropolis", MOB_NECROPOLIS_DRAW_FUNCTIONS),
+    ("colony", MOB_COLONY_DRAW_FUNCTIONS),
+    ("cinderlands", MOB_CINDERLANDS_DRAW_FUNCTIONS),
+    ("dunes", MOB_DUNES_DRAW_FUNCTIONS),
+    ("acropolis", MOB_ACROPOLIS_DRAW_FUNCTIONS),
 ]
 
 

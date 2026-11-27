@@ -76,9 +76,10 @@ private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val 
  *    stands where another of its camp stands.
  *  - **Killed, it is back at its home Mob.RespawnMs later** (Lives.respawn, which asks `mobHome`).
  *    Nothing is scored for killing one (Lives.recordKill); it drops its gold (Gold.dropGold).
- *  - **The zone's chest has a camp of its own** (`standGuard`, from Chests): the same mobs every
- *    time, stood round wherever the chest is put down, a camp like the map's while the chest stands
- *    and dismissed, its dead left dead, once it is opened.
+ *  - **The zone's chest has a camp of its own** (`standGuard`, from Chests): what lives where the
+ *    chest is put down (the kind of the map's nearest camp, a kind's guards the same mobs every
+ *    time), stood round it, a camp like the map's while the chest stands and dismissed, its dead
+ *    left dead, once it is opened.
  *
  * All of it runs on one clock of the match's (`clocked`: "mobs", every Mobs.StepMs): a step as it
  * falls due, and a look round every Mobs.ThinkMs. A test ticks it by hand (`tickMobs(now)`).
@@ -90,8 +91,9 @@ trait Mobs { this: GameInstance =>
   private var thoughtAt = 0L
   // How many mobs the world has made: the next one's number (Mob.id)
   private var mobsMade = 0
-  // The chest's guards (standGuard): made the first time a chest is guarded, the same ones after
-  private var guards: Array[Player] = Array.empty
+  // The chest's guards (standGuard), by their kind's character id: made the first time a chest is
+  // guarded by that kind, the same ones every time after
+  private var guards: Map[Byte, Array[Player]] = Map.empty
   /** What a mob's stroll and its pauses are drawn from: a test's own, for a world played the same twice. */
   private[server] var mobRandom = new java.util.Random()
 
@@ -148,49 +150,64 @@ trait Mobs { this: GameInstance =>
     }
     byId = states
     camps = made.result()
-    mobsMade = n
+    // (Never back below a number a chest's guard was given: a world begun twice keeps its guards)
+    mobsMade = Math.max(mobsMade, n)
     if (n > 0) journal.note(s"$n mobs at ${camps.length} camps")
   }
 
   /**
-   * The zone's chest stands at `spot` (Chests): its guards round it, a camp of the zone's own mob
-   * with one more to it than the map's camps have (Chest.guards), within Chest.GuardCells of the
-   * chest and none on it. They are the same mobs every time: made as the first chest is put down,
-   * and brought back at their new homes for each one after (they were all dead when the last was
-   * opened). Returns the camp, or null for a zone whose map has no mobs or a spot with no room.
+   * The zone's chest stands at `spot` (Chests): its guards round it, a camp of what lives there (the
+   * kind of the map's nearest camp: Chest.guardedLike) with one more to it than that camp has
+   * (Chest.guards), within Chest.GuardCells of the chest and none on it. A kind's guards are the
+   * same mobs every time: made as the first chest it guards is put down, and brought back at their
+   * new homes for each one after (they were all dead when the last was opened); another kind's lie
+   * dead where they fell until a chest stands in their land again. Returns the camp, or null for a
+   * zone whose map has no mobs or a spot with no room.
    *
    * Called as the world begins, and after that only from the mobs' own clock: the camps are its.
    */
   private[game] def standGuard(spot: ChestSpot): MobCamp = {
     if (world == null) return null
-    val first = world.camps.iterator.map(c => (CharacterDef.mobNamed(c.mob), c.count)).find(_._1 != null).orNull
-    if (first == null) return null
-    val (kind, toACamp) = first
-    val camp = Camp(spot.x, spot.y, Chest.GuardCells, kind.id.name, Chest.guards(toACamp))
+    val like = Chest.guardedLike(world.camps.filter(c => CharacterDef.mobNamed(c.mob) != null), spot.x, spot.y)
+    if (like == null) return null
+    val kind = CharacterDef.mobNamed(like.mob)
+    val camp = Camp(spot.x, spot.y, Chest.GuardCells, kind.id.name, Chest.guards(like.count), like.area)
     val homes = homesOf(camp, Chest.GuardsClearCells).take(camp.count)
     if (homes.length < camp.count)
       println(s"GameInstance[$gameId]: the chest at (${spot.x},${spot.y}) has room for ${homes.length} of its ${camp.count} guards")
     if (homes.isEmpty) return null
     var states = byId
+    var ofKind = guards.getOrElse(kind.id.id, Array.empty[Player])
+    val before = ofKind.length
     val back = Array.newBuilder[Player]
     val mobs = homes.zipWithIndex.map { case (home, i) =>
       val p =
-        if (i < guards.length) guards(i)
+        if (i < before) ofKind(i)
         else {
           val id = Mob.id(mobsMade)
           mobsMade += 1
           val made = new Player(id, kind.displayName, home, Player.generateColorFromUUID(id), kind.maxHealth, kind.maxHealth)
           made.setCharacterId(kind.id.id)
           registry.add(made)
-          guards :+= made
+          ofKind :+= made
           made
         }
       val m = new MobState(p, kind, home.getX, home.getY)
       states += p.getId -> m
-      // One that guarded the last chest: back at its new home (below, once its home is known)
-      if (i < guards.length && (p.isDead || p.getPosition.getX != home.getX || p.getPosition.getY != home.getY)) back += p
+      // One that guarded an earlier chest: back at its new home (below, once its home is known)
+      if (i < before && (p.isDead || p.getPosition.getX != home.getX || p.getPosition.getY != home.getY)) back += p
       m
     }
+    // A guard of the last chest's left alive with no chest to guard (none was opened: a test's, or a
+    // world begun twice) has no camp any more: it falls where it stands, as the rest of its kind did
+    val stood = mobs.iterator.map(_.player.getId).toSet
+    guards.valuesIterator.flatten.foreach { p =>
+      if (!stood(p.getId) && !p.isDead) {
+        p.synchronized { p.setHealth(0) }
+        broadcastToInstance(stateUpdate(p))
+      }
+    }
+    guards += kind.id.id -> ofKind
     val made = new MobCamp(camp, kind, mobs, guard = true)
     byId = states
     camps = camps.filterNot(_.guard) :+ made
@@ -261,7 +278,7 @@ trait Mobs { this: GameInstance =>
   private[game] def forgetMobs(): Unit = {
     camps = Mobs.NoCamps
     byId = Map.empty
-    guards = Array.empty
+    guards = Map.empty
     mobsMade = 0
   }
 

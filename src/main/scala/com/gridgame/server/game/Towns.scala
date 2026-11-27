@@ -292,7 +292,9 @@ trait Towns { this: GameInstance =>
     * over it (each as far from every other as there is room for). */
   private def homesIn(region: Region): Array[Position] = {
     val open = Array.newBuilder[Position]
-    val r = Math.max(1, region.radius - Towns.HomesInsideCells)
+    // A building's inside is a room whose walls are its region's edge: its people live anywhere on its floor
+    val inside = Townsfolk.isInside(region.name)
+    val r = if (inside) region.radius else Math.max(1, region.radius - Towns.HomesInsideCells)
     var y = region.y - r
     while (y <= region.y + r) {
       var x = region.x - r
@@ -305,7 +307,7 @@ trait Towns { this: GameInstance =>
       y += 1
     }
     val cells = open.result()
-    val count = Math.min(Townsfolk.ToATown, cells.length / Towns.CellsEach)
+    val count = Math.min(Townsfolk.peopleIn(region.name), cells.length / (if (inside) Towns.CellsEachInside else Towns.CellsEach))
     if (count <= 0) return Array.empty
     // The town's own order: a shuffle seeded by where it is
     val rnd = new java.util.Random(region.x * 73856093L ^ region.y * 19349663L ^ 0x7046L)
@@ -790,6 +792,10 @@ object Towns {
   private[server] val OnByDefault: Boolean = !"off".equalsIgnoreCase(System.getenv("GRIDGAME_TOWNSFOLK"))
   /** A town has one of its people to every this many cells of its open ground, up to Townsfolk.ToATown. */
   private[server] val CellsEach: Int = 400
+
+  /** ...and a building's inside one to every this many cells of its floor with open floor all round it, up
+    * to Townsfolk.InABuilding: a room is a few hundred cells, and its people are its peace. */
+  private[server] val CellsEachInside: Int = 12
   /** Nobody lives within this of the town's edge, or of where one of the map's people stands. */
   private[server] val HomesInsideCells: Int = 6
   private[server] val ClearOfNpcCells: Double = 3.0

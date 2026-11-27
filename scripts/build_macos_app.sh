@@ -22,6 +22,7 @@ case "$TARGET" in
     BUNDLE_ID="com.gridgame.client"
     # Heap sizing, as the client's jvm_flags in BUILD.bazel (a deploy jar carries none)
     CLIENT_JAVA_OPTIONS="-Xms64m -Xmx768m"
+    APP_CATEGORY="action-games"
     ;;
   mapeditor)
     APP_NAME="Grid Game Map Editor"
@@ -30,6 +31,7 @@ case "$TARGET" in
     DEPLOY_JAR="bazel-bin/src/main/scala/com/gridgame/mapeditor/mapeditor_deploy.jar"
     BUNDLE_ID="com.gridgame.mapeditor"
     CLIENT_JAVA_OPTIONS=""
+    APP_CATEGORY=""
     ;;
   *)
     echo "Usage: $0 [client|mapeditor]" >&2
@@ -66,6 +68,12 @@ JAVA_HOME_FOR_RUNTIME="${JPACKAGE_RUNTIME_HOME:-$(/usr/libexec/java_home)}"
 JAVA_OPTION_ARGS=()
 for opt in $CLIENT_JAVA_OPTIONS; do JAVA_OPTION_ARGS+=(--java-options "$opt"); done
 
+# What kind of app macOS takes it for (LSApplicationCategoryType: jpackage's own is utilities). A
+# game in full screen is given Game Mode (macOS 14 and later): first call on the CPU and the GPU,
+# whatever else is running held back
+CATEGORY_ARGS=()
+if [[ -n "$APP_CATEGORY" ]]; then CATEGORY_ARGS+=(--mac-app-category "$APP_CATEGORY"); fi
+
 jpackage \
   --type app-image \
   --name "$APP_NAME" \
@@ -76,6 +84,7 @@ jpackage \
   --runtime-image "$JAVA_HOME_FOR_RUNTIME" \
   --mac-package-identifier "$BUNDLE_ID" \
   ${JAVA_OPTION_ARGS[@]+"${JAVA_OPTION_ARGS[@]}"} \
+  ${CATEGORY_ARGS[@]+"${CATEGORY_ARGS[@]}"} \
   --dest "$DEST"
 
 echo "Built $DEST/${APP_NAME}.app — launch with: open \"$DEST/${APP_NAME}.app\""

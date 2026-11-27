@@ -90,10 +90,15 @@ class WorldData(
   /** The gate of this name, or null. */
   def gate(name: String): Gate = gates.find(_.name == name).orNull
 
+  /** Its buildings' doors (in a town), or the door out (in a building's inside): the gates that are
+    * doors ([[Gate.door]]). */
+  lazy val doors: Seq[Gate] = gates.filter(_.door)
+
   // The edge of the zone's own ground each gate's pad lies against, which is the border it is a door
   // through: 0 west, 1 east, 2 north, 3 south (-1 a pad against none: no map made by generate_realm.py)
+  // (-1 too for a building's door: it is a way through no border, and the light turns toward nothing)
   private val gateSide: Array[Int] = gateArray.map { g =>
-    if (g.padX == playX0) 0 else if (g.padX + g.padWidth == playX1) 1 else if (g.padY == playY0) 2
+    if (g.door) -1 else if (g.padX == playX0) 0 else if (g.padX + g.padWidth == playX1) 1 else if (g.padY == playY0) 2
     else if (g.padY + g.padHeight == playY1) 3 else -1
   }
 

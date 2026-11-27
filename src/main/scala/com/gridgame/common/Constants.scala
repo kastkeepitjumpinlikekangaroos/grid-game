@@ -4,9 +4,9 @@ object Constants {
   // Grid configuration: the empty world a client stands in until it is told its map
   val GRID_SIZE: Int = 1000
   // The most a map may be across, either way: a Position runs from 0 to one less. The lobbies' maps
-  // are 240 at most and a zone of the MMO's world 510; its whole world, which the zones are cut from
-  // (worlds/the_realm.json, scripts/generate_realm.py), is 1500
-  val MAX_WORLD_SIZE: Int = 1600
+  // are 240 at most and a zone of the MMO's world 830 with its aprons; its whole world, which the
+  // zones are cut from (worlds/the_realm.json, scripts/generate_realm.py), is 2220
+  val MAX_WORLD_SIZE: Int = 2400
   val CELL_SIZE_PX: Int = 20
   val VIEWPORT_CELLS: Int = 50
   val VIEWPORT_SIZE_PX: Int = VIEWPORT_CELLS * CELL_SIZE_PX // 500px

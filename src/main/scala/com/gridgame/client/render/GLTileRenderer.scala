@@ -1,6 +1,7 @@
 package com.gridgame.client.render
 
 import com.gridgame.common.Constants
+import com.gridgame.common.model.Tile
 import com.gridgame.client.gl.{GLTexture, SpriteBatch, TextureRegion}
 
 
@@ -46,6 +47,20 @@ object GLTileRenderer {
   // load time, so it follows whatever generate_tiles.py produces.
   private var trimmed: Array[Array[TextureRegion]] = _
   private var trimTopPx: Array[Array[Float]] = _
+  // The columns after the tiles' own are the cliffs' pieces (Cliffs in common/model): each drawn
+  // where it lies in its cell, as the box round its art and a texel more. Most of a piece's cell is
+  // clear, so only that box is in the texture, the boxes packed on shelves under the tiles' bands:
+  // in cells of their own, as the tiles are, 224 pieces took 12MB of it, and packed they take 5.
+  // (column - firstPiece)(frame): the region, where it goes in the display cell, and where the
+  // corner of its cell would be in the texture (for a whole top, drawn as its diamond)
+  private var firstPiece = 0
+  private var pieces: Array[Array[TextureRegion]] = _
+  private var pieceX: Array[Array[Float]] = _
+  private var pieceY: Array[Array[Float]] = _
+  private var pieceW: Array[Array[Float]] = _
+  private var pieceH: Array[Array[Float]] = _
+  private var pieceCellX: Array[Array[Int]] = _
+  private var pieceCellY: Array[Array[Int]] = _
 
   // One texel in texture coordinates, for drawing a flat tile as exactly its diamond
   private var texelU = 0f
@@ -61,14 +76,53 @@ object GLTileRenderer {
     try {
       // Row of the first non-transparent pixel in each (tile, frame) cell.
       var contentTop: Array[Array[Int]] = null
+      // The box round each piece's art, in its cell's texels: left, top, right and bottom (past them)
+      var box: Array[Array[Array[Int]]] = null
+      // Where each piece's box is put in the texture: its slot's corner
+      var slotAtX: Array[Array[Int]] = null
+      var slotAtY: Array[Array[Int]] = null
       texture = GLTexture.decode("sprites/tiles.png") { (px, w, h) =>
-        val nt = (w / cellW).max(1)
+        val columns = (w / cellW).max(1)
         val nf = (h / cellH).max(1)
+        // the tiles' own columns, then the pieces'
+        val nt = Math.min(columns, Tile.all.size)
         numTiles = nt
         numFrames = nf
         val bands = (nt * slotW + MaxAcross - 1) / MaxAcross
         perBand = (nt + bands - 1) / bands
         contentTop = Array.ofDim[Int](nt, nf)
+        firstPiece = nt
+        box = Array.ofDim[Int](columns - firstPiece, nf, 4)
+        var pc = firstPiece
+        while (pc < columns) {
+          var f = 0
+          while (f < nf) {
+            var l = cellW; var t = cellH; var r = 0; var b = 0
+            var row = 0
+            while (row < cellH) {
+              val y = f * cellH + row
+              var col = 0
+              while (col < cellW) {
+                if (px.get(((y.toLong * w + pc * cellW + col) * 4 + 3).toInt) != 0) {
+                  if (col < l) l = col
+                  if (col + 1 > r) r = col + 1
+                  if (row < t) t = row
+                  if (row + 1 > b) b = row + 1
+                }
+                col += 1
+              }
+              row += 1
+            }
+            val bx = box(pc - firstPiece)(f)
+            if (r > l) {
+              // a texel more all round, where the cell has one: an edge's fade is the piece's own
+              bx(0) = Math.max(0, l - 1); bx(1) = Math.max(0, t - 1)
+              bx(2) = Math.min(cellW, r + 1); bx(3) = Math.min(cellH, b + 1)
+            }
+            f += 1
+          }
+          pc += 1
+        }
         var id = 0
         while (id < nt) {
           var f = 0
@@ -94,9 +148,30 @@ object GLTileRenderer {
         // ground is drawn as exact diamonds with blending off, and a flat tile's edge is a staircase
         // crossing the diamond's true edge, so the pixels just inside it read texels just outside
         GLTexture.padTransparentRings(px, w, h, cellW, cellH, 2 * Gutter)
+        // The pieces' boxes, on shelves under the tiles' bands, the tallest first (a shelf is as tall
+        // as its first): each in a slot with the same gutter round it, its sides whole numbers of the
+        // last halving's texels
+        val texW = perBand * slotW
+        val np = columns - firstPiece
+        @inline def whole(v: Int): Int = (v + Gutter - 1) / Gutter * Gutter
+        slotAtX = Array.ofDim[Int](np, nf)
+        slotAtY = Array.ofDim[Int](np, nf)
+        val order = (for (c <- 0 until np; f <- 0 until nf if box(c)(f)(2) > box(c)(f)(0)) yield (c, f))
+          .sortBy { case (c, f) => (-(box(c)(f)(3) - box(c)(f)(1)), c, f) }
+        var shelfY = bands * nf * slotH
+        var shelfH = 0
+        var penX = 0
+        for ((c, f) <- order) {
+          val b = box(c)(f)
+          val sw = whole(b(2) - b(0) + 2 * Gutter); val sh = whole(b(3) - b(1) + 2 * Gutter)
+          if (penX + sw > texW) { shelfY += shelfH; shelfH = 0; penX = 0 }
+          if (shelfH == 0) shelfH = sh
+          slotAtX(c)(f) = penX; slotAtY(c)(f) = shelfY
+          penX += sw
+        }
         // Each cell into its slot, the gutter round it its own border texels again, and its halvings,
         // a slot at a time: the slots line up with every halving, so a slot's are the atlas's there
-        val tex = GLTexture.allocate(perBand * slotW, bands * nf * slotH, MipLevels)
+        val tex = GLTexture.allocate(texW, shelfY + shelfH, MipLevels)
         val levels = Array.tabulate(MipLevels + 1)(l => GLTexture.allocPixels((slotW >> l) * (slotH >> l) * 4))
         try {
           // in the decoded pixels' byte order, so a texel is copied as an int and comes out as it went in
@@ -127,6 +202,30 @@ object GLTileRenderer {
             }
             f += 1
           }
+          // and each piece's box into its own, the same way
+          for ((c, f) <- order) {
+            val b = box(c)(f)
+            val bw = b(2) - b(0); val bh = b(3) - b(1)
+            val sw = whole(bw + 2 * Gutter); val sh = whole(bh + 2 * Gutter)
+            val slot = levels(0)
+            var sy = 0
+            while (sy < sh) {
+              val cy = b(1) + Math.max(0, Math.min(bh - 1, sy - Gutter))
+              var sx = 0
+              while (sx < sw) {
+                val cx = b(0) + Math.max(0, Math.min(bw - 1, sx - Gutter))
+                slot.putInt((sy * sw + sx) * 4, px.getInt(((f * cellH + cy) * w + (firstPiece + c) * cellW + cx) * 4))
+                sx += 1
+              }
+              sy += 1
+            }
+            var l = 0
+            while (l <= MipLevels) {
+              if (l > 0) GLTexture.halve(levels(l - 1), sw >> (l - 1), sh >> (l - 1), levels(l))
+              GLTexture.upload(tex, l, slotAtX(c)(f) >> l, slotAtY(c)(f) >> l, sw >> l, sh >> l, levels(l))
+              l += 1
+            }
+          }
         } finally levels.foreach(GLTexture.freePixels)
         tex
       }
@@ -151,6 +250,20 @@ object GLTileRenderer {
           top * atlasToDisplay
         }
       }
+      val np = box.length
+      pieces = Array.tabulate(np) { c =>
+        Array.tabulate(numFrames) { frame =>
+          val b = box(c)(frame)
+          if (b(2) <= b(0)) null
+          else texture.region(slotAtX(c)(frame) + Gutter, slotAtY(c)(frame) + Gutter, b(2) - b(0), b(3) - b(1))
+        }
+      }
+      pieceCellX = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => slotAtX(c)(f) + Gutter - box(c)(f)(0)))
+      pieceCellY = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => slotAtY(c)(f) + Gutter - box(c)(f)(1)))
+      pieceX = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => box(c)(f)(0) * atlasToDisplay))
+      pieceY = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => box(c)(f)(1) * atlasToDisplay))
+      pieceW = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => (box(c)(f)(2) - box(c)(f)(0)) * atlasToDisplay))
+      pieceH = Array.tabulate(np)(c => Array.tabulate(numFrames)(f => (box(c)(f)(3) - box(c)(f)(1)) * atlasToDisplay))
     } catch {
       case e: Exception =>
         System.err.println(s"GLTileRenderer: Failed to load tiles.png: ${e.getMessage}")
@@ -159,7 +272,52 @@ object GLTileRenderer {
         regions = Array.empty
         trimmed = Array.empty
         trimTopPx = Array.empty
+        pieces = Array.empty
     }
+  }
+
+  /**
+   * One of the cliffs' pieces (atlas column `column`, frame `frame`: Cliffs in common/model) where it
+   * lies in its cell, the cell's display rectangle having its top left corner at (cellLeft, cellTop).
+   */
+  def drawPiece(batch: SpriteBatch, column: Int, frame: Int, cellLeft: Float, cellTop: Float, light: Float): Unit = {
+    ensureLoaded()
+    val c = column - firstPiece
+    if (c < 0 || c >= pieces.length) return
+    val region = pieces(c)(frame)
+    if (region != null) batch.draw(region, cellLeft + pieceX(c)(frame), cellTop + pieceY(c)(frame), pieceW(c)(frame),
+      pieceH(c)(frame), light, light, light, 1f)
+  }
+
+  // How far a whole top is drawn past its two near edges, in cells: under whatever is drawn after it
+  private val TopUnder = 0.05f
+
+  /**
+   * The whole top of a cell of a cliff (atlas column `column`, frame `frame`), `height` display units
+   * above the middle (sx, sy) of the diamond it stands on: drawn as exactly its diamond, as the
+   * ground is, so a plateau of them covers each pixel once, but a little past its two near edges,
+   * under the pieces and the tops drawn after it. Its art is one flat colour to well past its edge.
+   */
+  def drawTop(batch: SpriteBatch, column: Int, frame: Int, height: Float, sx: Float, sy: Float, light: Float): Unit = {
+    ensureLoaded()
+    val c = column - firstPiece
+    if (c < 0 || c >= pieces.length) return
+    val f = frame % numFrames
+    if (pieces(c)(f) == null) return
+    val hw = Constants.ISO_HALF_W.toFloat; val hh = Constants.ISO_HALF_H.toFloat
+    val cy = sy - height
+    val ex = hw * TopUnder; val ey = hh * TopUnder
+    // the same diamond in the cell's texels: twice the display's units, its middle the height above
+    // the middle of the cell's own
+    val u0 = (pieceCellX(c)(f) + centerCol) * texelU
+    val v0 = (pieceCellY(c)(f) + midRow - 2f * height) * texelV
+    val tu = 2f * hw * texelU; val tv = 2f * hh * texelV
+    batch.drawQuad(texture,
+      sx - hw - ex, cy + ey, u0 - tu * (1 + TopUnder), v0 + tv * TopUnder,
+      sx, cy - hh, u0, v0 - tv,
+      sx + hw + ex, cy + ey, u0 + tu * (1 + TopUnder), v0 + tv * TopUnder,
+      sx, cy + hh + 2 * ey, u0, v0 + tv * (1 + 2 * TopUnder),
+      light, light, light, 1f)
   }
 
   /**
@@ -231,6 +389,7 @@ object GLTileRenderer {
       regions = null
       trimmed = null
       trimTopPx = null
+      pieces = null
     }
   }
 }

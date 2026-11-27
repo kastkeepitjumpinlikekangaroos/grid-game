@@ -137,7 +137,10 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   design/mmo.md, *A zone's seats*), registered with the central server. Ready while it hosts nothing;
   Allocated while it hosts a zone, a lingering one too (an empty zone stays five minutes,
   `ZoneDirector.LingerMs`, keeping its pod Allocated that long), so a fleet scaling down never takes a
-  zone with it. The counter's count is the zones it hosts.
+  zone with it. The counter's count is the zones it hosts. **A building's inside is no zone to the
+  fleet** (design/mmo.md, *Buildings*): a tavern, a shop or a bank is opened on the pod of the copy of
+  the town it is entered from, beyond its room and not on its counter, since whoever is inside has left
+  the town and the pod plays the players it did; so the twenty-seven rooms of the world cost no pod.
 - **Its size: three cores requested and no CPU limit, 1Gi of memory requested and 2Gi at most**, its
   JVM told four processors (`-XX:ActiveProcessorCount=4`) and four UDP sockets
   (`GRIDGAME_UDP_THREADS=4`), a heap of half its memory: what a zone's seats were measured on (the world

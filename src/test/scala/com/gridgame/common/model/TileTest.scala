@@ -84,8 +84,9 @@ class TileTest {
     (atlas.getRGB(tile.id * CellW + x, frame * CellH + y) >>> 24) & 0xFF
 
   @Test def theTilesetHasAColumnForEveryTile(): Unit = {
-    // Adding a tile without rerunning scripts/generate_tiles.py draws it as grass
-    assertEquals("columns", Tile.all.size * CellW, atlas.getWidth)
+    // Adding a tile without rerunning scripts/generate_tiles.py draws it as grass. After the tiles'
+    // own columns come the pieces a mass of rock is drawn from (Cliffs; CliffsTest holds those)
+    assertEquals("columns", Cliffs.atlasColumns * CellW, atlas.getWidth)
     assertEquals("four rows", 4 * CellH, atlas.getHeight)
   }
 
@@ -122,6 +123,19 @@ class TileTest {
       val d = diamondDistance(x, y)
       if (d <= 0.94) assertEquals(s"${t.name} frame $f is solid at ($x, $y)", 255, alpha(t, f, x, y))
       if (d >= 1.06) assertEquals(s"${t.name} frame $f draws nothing at ($x, $y)", 0, alpha(t, f, x, y))
+    }
+  }
+
+  @Test def aCounterRunsOnIntoTheNextCellAlongX(): Unit = {
+    // Counters side by side along x are one counter (a tavern's bar): each reaches the end of its cell
+    // at u = 0, where the next cell's is drawn over the last one's other end, so nothing of its own
+    // may lie past it there. The ring every prop has round it (scripts/generate_tiles.py, add_contour)
+    // did, and was a dark line across the counter at every cell (TOUCHING_PROPS takes it off). The end
+    // of its front face is the upright at x = 12 of the cell, from the top's lip (y 60) to the floor
+    // (y 86); a texel or two of the resampling's ringing is let by.
+    for (f <- 0 until 4; y <- 62 to 84) {
+      assertTrue(s"counter frame $f reaches its end at (12, $y)", alpha(Tile.Counter, f, 12, y) >= 240)
+      assertTrue(s"counter frame $f has nothing past its end at (10, $y)", alpha(Tile.Counter, f, 10, y) < 16)
     }
   }
 

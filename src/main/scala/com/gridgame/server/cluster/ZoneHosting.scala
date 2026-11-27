@@ -1,6 +1,6 @@
 package com.gridgame.server.cluster
 
-import com.gridgame.common.{Constants, GameClock}
+import com.gridgame.common.{Constants, GameClock, WorldRegistry}
 import com.gridgame.common.model.{Gate, Player, Position}
 import com.gridgame.common.protocol._
 import com.gridgame.server.game.{Carried, GameInstance, ZoneRules}
@@ -103,6 +103,11 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
 
   /** Zones it hosts now. */
   def zonesHosted: Int = zones.size()
+
+  /** Zones it hosts now that take its room for zones: all but the insides of the towns' buildings, which
+    * are played beside the town they are entered from and take none of it (design/mmo.md, *Buildings*:
+    * whoever is in one has left the town, so a server hosting both carries no more players than it did). */
+  def zonesTakingRoom: Int = zones.values().asScala.count(z => !WorldRegistry.isMmoInterior(z.spec.name))
 
   /** Players in its zones now. */
   def zonePlayers: Int = zones.values().asScala.iterator.map(_.arrivals.size).sum
@@ -232,8 +237,8 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       System.err.println(s"Zone server: zone ${spec.zone} opened again; it hosts it already")
       return
     }
-    if (zones.size() >= zoneCapacity) {
-      tell(failedZone(spec.zone, s"no room: it hosts ${zones.size()} zone(s) of $zoneCapacity"))
+    if (!WorldRegistry.isMmoInterior(spec.name) && zonesTakingRoom >= zoneCapacity) {
+      tell(failedZone(spec.zone, s"no room: it hosts ${zonesTakingRoom} zone(s) of $zoneCapacity"))
       return
     }
     // A lobby of its own for it, as the central server's world lobby was (its id what its players are

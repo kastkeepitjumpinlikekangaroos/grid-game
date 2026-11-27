@@ -209,6 +209,17 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
       }
       i += 1
     }
+    // More than fit: a scroll bar in the margin beside the rows, its thumb where in the log they are
+    if (panel.hiddenRows > 0) {
+      val total = panel.rows + panel.hiddenRows
+      val tx = px + pw - Pad / 2f - 2f
+      val ty = panel.rowsY
+      val th = panel.rows * RowH - 10f
+      val thumbH = Math.max(18f, th * panel.rows / total)
+      val thumbY = ty + (th - thumbH) * panel.rowsAbove / Math.max(1, total - panel.rows)
+      shapeBatch.fillRoundedRectSmooth(tx, ty, 4f, th, 2f, 1f, 1f, 1f, 0.07f, 1f, 1f, 1f, 0.07f)
+      shapeBatch.fillRoundedRectSmooth(tx, thumbY, 4f, thumbH, 2f, 1f, 1f, 1f, 0.38f, 1f, 1f, 1f, 0.38f)
+    }
     button(Primary, gold = true)
 
     beginSprites()

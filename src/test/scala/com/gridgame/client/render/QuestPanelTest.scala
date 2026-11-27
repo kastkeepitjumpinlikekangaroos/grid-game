@@ -155,6 +155,74 @@ class QuestPanelTest {
     assertTrue(panel.panelY + panel.panelH <= 480f)
   }
 
+  @Test def aLogLongerThanTheWindowScrolls(): Unit = {
+    // Every quest there is under way, in a window with room for a few of them
+    for (q <- QuestDef.all) log.set(q.id, QuestState.Active, 1)
+    panel.openLog()
+    def lay(): Unit = panel.layoutLog(1280f, 480f)
+    lay()
+    val shown = panel.rows
+    assertTrue(shown >= 2 && shown < QuestDef.Count)
+    assertEquals("from the top", (0, QuestDef.Count - shown), (panel.rowsAbove, panel.rowsBelow))
+    assertEquals(0, panel.rowQuest(0).id.toInt)
+    // The wheel: a row a notch, and no further than either end
+    panel.scroll(2)
+    lay()
+    assertEquals((2, QuestDef.Count - shown - 2), (panel.rowsAbove, panel.rowsBelow))
+    assertEquals("the rows are the log's from there", (2 until 2 + shown).toSeq, (0 until shown).map(panel.rowQuest(_).id.toInt))
+    assertEquals("and so is what each row's button gives up", 2 + shown - 1, { click(QuestPanel.AbandonBase + shown - 1); now += 100; click(QuestPanel.AbandonBase + shown - 1); asked.last._2 })
+    asked.clear()
+    panel.scroll(1000)
+    lay()
+    assertEquals("to the last row and no further", (QuestDef.Count - shown, 0), (panel.rowsAbove, panel.rowsBelow))
+    assertEquals(QuestDef.Count - 1, panel.rowQuest(shown - 1).id.toInt)
+    panel.scroll(-1000)
+    lay()
+    assertEquals(0, panel.rowsAbove)
+    // The keyboard's way down the rows brings the row it stops on into view, scrolling no more than
+    // it has to
+    for (_ <- 0 until shown) panel.navigate(0, 1)
+    lay()
+    assertEquals((QuestPanel.AbandonBase + shown - 1, 0), (panel.focus, panel.rowsAbove))
+    panel.navigate(0, 1)
+    lay()
+    assertEquals("one row on, the log one row down", (QuestPanel.AbandonBase + shown - 1, 1), (panel.focus, panel.rowsAbove))
+    assertEquals(shown, panel.rowQuest(shown - 1).id.toInt)
+    // ...and the row it is on gives up the quest it shows
+    panel.activateFocused()
+    panel.activateFocused()
+    assertEquals(Seq(("abandon", shown)), asked.toSeq)
+    // Up again, the first row shown, then the one above it scrolled to
+    for (_ <- 0 until shown - 1) panel.navigate(0, -1)
+    lay()
+    assertEquals((QuestPanel.AbandonBase, 1), (panel.focus, panel.rowsAbove))
+    panel.navigate(0, -1)
+    lay()
+    assertEquals((QuestPanel.AbandonBase, 0), (panel.focus, panel.rowsAbove))
+    // Down past the last row there is, Close; and up from Close, the last row, scrolled to
+    for (_ <- 0 until QuestDef.Count) panel.navigate(0, 1)
+    lay()
+    assertEquals(QuestPanel.Primary, panel.focus)
+    panel.navigate(0, -1)
+    lay()
+    assertEquals((QuestPanel.AbandonBase + shown - 1, QuestDef.Count - shown), (panel.focus, panel.rowsAbove))
+    // The wheel lets go of the row the keyboard was on: the row under it is another quest now
+    panel.scroll(-1)
+    assertEquals(QuestPanel.NoControl, panel.focus)
+    // Opened again, from the top
+    panel.close()
+    panel.openLog()
+    lay()
+    assertEquals(0, panel.rowsAbove)
+    // A log whose rows all fit doesn't scroll, nor does the talk
+    log.clear()
+    log.set(Rats.id, QuestState.Active, 1)
+    lay()
+    panel.scroll(3)
+    lay()
+    assertEquals((0, 0, 1), (panel.rowsAbove, panel.rowsBelow, panel.rows))
+  }
+
   @Test def aQuestIsGivenUpOnlyOnASecondPressWithinThreeSeconds(): Unit = {
     log.set(Rats.id, QuestState.Active, 10)
     log.set(Boars.id, QuestState.Active, 4)

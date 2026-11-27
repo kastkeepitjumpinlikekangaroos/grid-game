@@ -15,9 +15,15 @@ package com.gridgame.common.model
  * into the next zone's as they near the border between them, patches of its ground growing until
  * the two are half and half at the line (scripts/generate_realm.py, `BLEND`), and the light turns
  * with them: [[WorldData.skyShare]], [[Gate.BlendCells]].
+ *
+ * A `door` is a gate that is a building's door (design/mmo.md, *Buildings*): in a town, the step before
+ * a marked building's door, leading into its inside (a zone of its own, WorldRegistry.MmoInteriors); in
+ * that inside, the doorway back out to the town. It is crossed as any gate is, by the same rules, but
+ * its pad lies wherever the door is, against no border, and no light turns toward what is across it
+ * (its `sky` is null, and [[WorldData.skyShare]] has nothing to say of it).
  */
 final case class Gate(name: String, to: String, toGate: String, padX: Int, padY: Int, padWidth: Int, padHeight: Int,
-                      arriveX: Int, arriveY: Int, sky: String = null) {
+                      arriveX: Int, arriveY: Int, sky: String = null, door: Boolean = false) {
   /** Whether (x, y) is on the pad. Allocates nothing. */
   def onPad(x: Int, y: Int): Boolean = x >= padX && x < padX + padWidth && y >= padY && y < padY + padHeight
 }

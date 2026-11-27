@@ -61,8 +61,17 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  * flight, explosions, deaths and teleports going off. No server, no login, no match.
  *
  * Reports: CPU time to build a frame, time until the GPU has finished it (so a fill-rate
- * problem shows instead of hiding behind vsync), bytes allocated on the render thread, GC
- * activity over the run, and on macOS the process footprint as Activity Monitor shows it.
+ * problem shows instead of hiding behind vsync; `--nofinish` leaves that wait out, as a match's
+ * window draws), the GPU's own time on the frame (a timer query round it), bytes allocated on the
+ * render thread, GC activity over the run, and on macOS the process footprint as Activity Monitor
+ * shows it.
+ *
+ * What a part of the frame costs the GPU is read with frames back to back, not at sixty a second,
+ * where a GPU that slows its clock to the work (an M4's) hides it (render/CLAUDE.md, *What the GPU's
+ * time goes to*):
+ *
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- \
+ *     --jvm_flag=-Djavafx.animation.fullspeed=true --quality=high --travelling --at=67,65 --novsync
  */
 object RenderBench {
   def main(args: Array[String]): Unit = {
@@ -117,7 +126,8 @@ class RenderBenchApp extends Application {
     val args = getParameters.getRaw.asScala.toSeq
     val frames = argOf(args, "frames").map(_.toInt).getOrElse(900)
     val warmup = argOf(args, "warmup").map(_.toInt).getOrElse(300)
-    val nPlayers = argOf(args, "players").map(_.toInt).getOrElse(16)
+    // (never none: its shots, deaths and teleports are theirs, and with nobody the bench stood still for good)
+    val nPlayers = Math.max(1, argOf(args, "players").map(_.toInt).getOrElse(16))
     val nProjectiles = argOf(args, "projectiles").map(_.toInt).getOrElse(150)
     val mapFile = argOf(args, "map").getOrElse("the_hive.json")
     val screenshot = argOf(args, "screenshot") // --screenshot=out.png saves the last frame
@@ -137,8 +147,14 @@ class RenderBenchApp extends Application {
     val loaded = WorldLoader.load("worlds/" + mapFile)
     val world = argOf(args, "at").map(_.split(",").map(_.trim.toInt)) match {
       case Some(Array(x, y)) =>
-        new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(x, y)), loaded.background,
-          loaded.regions, loaded.gates, loaded.play)
+        // On the open ground nearest to it: a cell of rock or water there used to stand us on a spawn
+        // point picked at random, a different scene every run and nothing said
+        val at = (0 to 40).iterator.flatMap(r => for (dy <- (-r to r).iterator; dx <- (-r to r).iterator
+          if Math.max(Math.abs(dx), Math.abs(dy)) == r) yield (x + dx, y + dy)).find { case (cx, cy) => loaded.isWalkable(cx, cy) }
+          .getOrElse((x, y))
+        if (at != (x, y)) println(s"render bench: ($x,$y) isn't open ground, standing on (${at._1},${at._2})")
+        new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(at._1, at._2)), loaded.background,
+          loaded.regions, loaded.gates, loaded.play, loaded.camps, loaded.npcs, loaded.chestSpots)
       case _ => loaded
     }
     val client = new GameClient("localhost", 0, world, "Bench")
@@ -550,6 +566,16 @@ class RenderBenchApp extends Application {
     def gcCount = gcs.map(_.getCollectionCount).sum
     def gcMs = gcs.map(_.getCollectionTime).sum
 
+    // --nofinish leaves out the glFinish that times the frame's end, as a match's window draws
+    val finishGpu = !args.contains("--nofinish")
+    // The GPU's own time on each frame: a timer query round the whole of it, read back eight frames on
+    // so nothing waits for it. Not while the GPU profiler has queries of its own open, and not with
+    // --nofinish: a query still open makes the swap wait for the GPU as a glFinish would (0.4 ms a swap
+    // became 11), which is the very thing --nofinish is there to leave out
+    val tq = new Array[Int](8)
+    val tqOn = finishGpu && !GpuProfiler.enabled
+    var tqMade = false
+    val gpuQ = new Array[Long](frames); var gpuQN = 0
     val cpuNs = new Array[Long](frames)
     val gpuNs = new Array[Long](frames)
     val threadCpuNs = new Array[Long](frames)
@@ -558,6 +584,8 @@ class RenderBenchApp extends Application {
     var lastNs = 0L
     var historyNs = 0L
     var historyMaxNs = 0L
+    val swapNs = new Array[Long](frames)
+    var swapAfterCaptureNs = 0L; var swapAfterCaptureMaxNs = 0L; var swapsAfterCapture = 0
 
     // Same loop shape as MatchWindow.open
     val loop: AnimationTimer = new AnimationTimer {
@@ -571,27 +599,47 @@ class RenderBenchApp extends Application {
           alloc0 = threads.getCurrentThreadAllocatedBytes
           gc0 = gcCount; gcMs0 = gcMs; wall0 = System.nanoTime()
         }
+        if (tqOn) {
+          import org.lwjgl.opengl.GL15._; import org.lwjgl.opengl.GL33._
+          if (!tqMade) { var i = 0; while (i < tq.length) { tq(i) = glGenQueries(); i += 1 }; tqMade = true }
+          val slot = frame % tq.length
+          if (frame - tq.length >= warmup && gpuQN < gpuQ.length) { gpuQ(gpuQN) = glGetQueryObjecti64(tq(slot), GL_QUERY_RESULT); gpuQN += 1 }
+          glBeginQuery(GL_TIME_ELAPSED, tq(slot))
+        }
         val c0 = threads.getCurrentThreadCpuTime
         val t0 = System.nanoTime()
+        history.foreach(_.beginFrame())
         renderer.render(dt, window.fbWidth, window.fbHeight, window.width, window.height)
         // and the pointer over it, as MatchWindow draws it: circling the middle of the screen
         val turn = frame * 0.02
         renderer.drawCursor(window.width * (0.5 + 0.25 * Math.cos(turn)), window.height * (0.5 + 0.25 * Math.sin(turn)),
           window.fbWidth, window.width, window.height)
+        var captured = false
         history.foreach { h =>
           val h0 = System.nanoTime()
+          val before = h.captures
           h.capture(window.fbWidth, window.fbHeight, h0)
+          captured = h.captures != before
           val took = System.nanoTime() - h0
           if (frame >= warmup) { historyNs += took; historyMaxNs = Math.max(historyMaxNs, took) }
         }
         val t1 = System.nanoTime()
         val c1 = threads.getCurrentThreadCpuTime
-        glFinish()
+        if (tqOn) org.lwjgl.opengl.GL15.glEndQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED)
+        if (finishGpu) glFinish()
         val t2 = System.nanoTime()
         val idx = frame - warmup
         if (idx >= 0) { cpuNs(idx) = t1 - t0; gpuNs(idx) = t2 - t0; threadCpuNs(idx) = c1 - c0 }
         if (idx == frames - 1) screenshot.foreach(path => saveFrame(path, window.fbWidth, window.fbHeight))
+        val s0 = System.nanoTime()
         window.swapBuffers()
+        // The swap is timed apart: a match's window counts it in a frame's making, and after a capture
+        // for the history it is the swap that would wait, if anything does
+        if (idx >= 0) {
+          val took = System.nanoTime() - s0
+          swapNs(idx) = took
+          if (captured) { swapAfterCaptureNs += took; swapAfterCaptureMaxNs = Math.max(swapAfterCaptureMaxNs, took); swapsAfterCapture += 1 }
+        }
         frame += 1
         if (frame - warmup >= frames) finish(frames)
       }
@@ -619,7 +667,12 @@ class RenderBenchApp extends Application {
         println(f"  frame build (wall):  mean ${mean(cpuNs)}%.2f ms, p50 ${pct(cpuNs, 0.5)}%.2f, p99 ${pct(cpuNs, 0.99)}%.2f, max ${pct(cpuNs, 1.0)}%.2f")
         println(f"  frame build (CPU):   mean ${mean(threadCpuNs)}%.2f ms, p50 ${pct(threadCpuNs, 0.5)}%.2f, p99 ${pct(threadCpuNs, 0.99)}%.2f  (render thread CPU time)")
         println(f"  frame done (GPU):    mean ${mean(gpuNs)}%.2f ms, p50 ${pct(gpuNs, 0.5)}%.2f, p99 ${pct(gpuNs, 0.99)}%.2f, max ${pct(gpuNs, 1.0)}%.2f")
+        println(f"  swap (wall):         mean ${mean(swapNs)}%.2f ms, p50 ${pct(swapNs, 0.5)}%.2f, p99 ${pct(swapNs, 0.99)}%.2f, max ${pct(swapNs, 1.0)}%.2f")
         println(f"  wall:                ${wallMs / n}%.2f ms/frame (includes vsync)")
+        if (gpuQN > 0) {
+          val q = gpuQ.take(gpuQN).sorted
+          println(f"  GPU's own time:      mean ${q.sum / 1e6 / gpuQN}%.2f ms, p50 ${q(gpuQN / 2) / 1e6}%.2f, p99 ${q((gpuQN * 0.99).toInt) / 1e6}%.2f, max ${q.last / 1e6}%.2f  (a timer query round the frame)")
+        }
         println(f"  allocated:           ${allocPerFrame / 1024}%.1f KB/frame on the render thread (${allocPerFrame * 60 / 1048576}%.1f MB/s at 60 fps)")
         println(f"  GC:                  $gcN collections, $gcT ms total during the run")
         println(f"  heap:                ${heap.getUsed / 1048576.0}%.1f MB live after GC, ${heap.getCommitted / 1048576.0}%.1f MB committed")
@@ -628,7 +681,8 @@ class RenderBenchApp extends Application {
         history.foreach { h =>
           val kept = h.frames
           println(f"  history:             ${kept.size} frames kept (${kept.map(_.jpeg.length.toLong).sum / 1024} KB), ${h.skipped} skipped; " +
-            f"capture ${historyNs / 1e3 / n}%.1f us a frame on average, ${historyMaxNs / 1e3}%.0f us at most")
+            f"capture ${historyNs / 1e3 / n}%.1f us a frame on average, ${historyMaxNs / 1e3}%.0f us at most; " +
+            f"the swap after a capture ${swapAfterCaptureNs / 1e6 / Math.max(1, swapsAfterCapture)}%.2f ms on average, ${swapAfterCaptureMaxNs / 1e6}%.2f at most ($swapsAfterCapture)")
           // --history-out=dir: the frames kept, as JPEGs, to look at
           historyOut.foreach { dir =>
             val d = java.nio.file.Paths.get(dir)

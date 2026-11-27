@@ -9,7 +9,7 @@ import com.gridgame.common.world.WorldLoader
 import java.util.concurrent.{CompletableFuture, ConcurrentHashMap, Executors, TimeUnit}
 
 /**
- * A crossing under way (GameClient.zoneChange): the zone it goes to (its name in WorldRegistry.MmoZones),
+ * A crossing under way (GameClient.zoneChange): the zone it goes to (its name in WorldRegistry.MmoAllZones),
  * as its title is lettered, and when it began (System.nanoTime: the zone's cut heard), when the next
  * zone's world was set (its WORLD_INFO) and when it ended (the next zone's join echo placing us), each 0
  * until then. The renderer fades the frame through it by these (render/CLAUDE.md, *Through a gate*):
@@ -107,7 +107,8 @@ trait ZoneChange { this: GameClient =>
   private val shutWays = new ConcurrentHashMap[String, (java.lang.Long, java.lang.Byte)]()
   // The zones' maps loading, or loaded, ahead of a crossing, by file
   private val loadingAhead = new ConcurrentHashMap[String, CompletableFuture[WorldData]]()
-  // What loads a zone's map ahead: WorldLoader, unless a test says
+  // What loads a zone's map ahead: WorldLoader, unless a test says; the app's also makes the map ready
+  // to draw there, on the loader's thread (render/TerrainTables.loadMap, which ClientMain sets)
   @volatile var zoneMapLoader: String => WorldData = file => WorldLoader.load("worlds/" + file)
 
   /** Between the zone we left and the next: input held until the next zone has placed us. */
@@ -118,8 +119,9 @@ trait ZoneChange { this: GameClient =>
 
   /** GAME_EVENT CROSSING: the cut, a refusal, or a crossing sent to the hub instead. */
   private[game] def handleCrossing(packet: GameEventPacket): Unit = {
-    val zones = WorldRegistry.MmoZones
-    val zone = { val i = packet.getTeamId.toInt; if (i >= 0 && i < zones.size) zones(i) else WorldRegistry.MmoHubZone }
+    // (Its number for the zone, a building's inside among them: WorldRegistry.mmoZoneIndex. A byte read as
+    // one, since the insides come after the nine: 36 of them, never past 127)
+    val zone = WorldRegistry.mmoZoneAt(packet.getTeamId.toInt)
     val now = System.currentTimeMillis()
     packet.getRank match {
       case CrossingWord.GOING => zoneChanging(zone)

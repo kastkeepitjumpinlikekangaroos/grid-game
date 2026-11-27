@@ -60,16 +60,23 @@ object GoldenFrames {
     * draws the mouse's pointer where we aim, as the match's window does over every frame. */
   final case class Scene(name: String, map: String, at: (Int, Int), build: Stage => Unit,
                          background: Option[String] = None, character: CharacterId = CharacterId.Wizard,
-                         cursor: Boolean = false, zoom: Int = 0)
+                         cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
 
-  /** `at` for a scene set at the first of its map's camps (a zone of the MMO's world: where its mobs
-    * live), a few cells to one side of its middle. */
+  /** `at` for a scene set at one of its map's camps (a zone of the MMO's world: where its mobs
+    * live; the first, or the scene's `camp`, its place in the map's list), a few cells to one side
+    * of its middle. */
   val AtACamp: (Int, Int) = (-1, -1)
 
-  /** `at` for a scene set beside its map's quest giver (a zone of the MMO's world: design/mmo.md,
-    * *Quests*), near enough to talk to them. */
+  /** `at` for a scene set beside one of its map's quest givers (a zone of the MMO's world: design/mmo.md,
+    * *Quests*), near enough to talk to them: the scene's `giver` by the name the map calls them, or the
+    * map's first. */
   val AtTheGiver: (Int, Int) = (-2, -2)
+
+  /** `at` for a scene set before one of its map's buildings' doors (a zone of the MMO's world, or a
+    * building's inside: design/mmo.md, *Buildings*): where someone coming out of it stands, the door it
+    * names (`Scene.door`) in view. */
+  val AtADoor: (Int, Int) = (-3, -3)
 
   /** What a scene is built on. */
   final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null,
@@ -657,7 +664,50 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ rockScenes
+
+  /** The rock that stands in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): a
+    * mountain range rising in three levels, a mesa in two with what stands on it, a volcano's basalt,
+    * shelves of ice, a town of crypts and an arena's rim and walls at the edge of its map. */
+  private def rockScenes: Seq[Scene] = {
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    Seq(
+      Scene("rock_mountain", WorldRegistry.mmoZoneFile("citadel"), (712, 646), s => inTheWorld(s)),
+      Scene("rock_mesa", WorldRegistry.mmoZoneFile("dunes"), (271, 124), s => inTheWorld(s)),
+      Scene("rock_basalt", WorldRegistry.mmoZoneFile("cinderlands"), (597, 133), s => inTheWorld(s)),
+      Scene("rock_ice", WorldRegistry.mmoZoneFile("tundra"), (285, 333), s => inTheWorld(s)),
+      Scene("rock_crypts", WorldRegistry.mmoZoneFile("necropolis"), (486, 157), s => inTheWorld(s)),
+      Scene("rock_rim", "the_tomb.json", (75, 61), s => ()),
+      Scene("rock_cliff", "the_meadow.json", (34, 34), s => ())
+    )
+  }
+
+  /** The MMO's buildings (design/mmo.md, *Buildings*): in every zone's town, the street before its
+    * tavern's door as someone comes out of it (the door's lit step, its sign, the plates over its shop's,
+    * tavern's and bank's doors, whichever are in view); and every building's inside from where someone
+    * coming in stands, its people about it, the plate over the way out. */
+  private def buildingScenes: Seq[Scene] = {
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    val streets = WorldRegistry.MmoZones.map { zone =>
+      Scene(s"doors_$zone", WorldRegistry.mmoZoneFile(zone), AtADoor, s => inTheWorld(s), door = "tavern")
+    }
+    val insides = WorldRegistry.MmoInteriors.map { zone =>
+      Scene(s"inside_$zone", WorldRegistry.mmoZoneFile(zone), AtADoor, s => {
+        inTheWorld(s)
+        // A few of its people about the room, the nearer cells first left for us to stand in
+        val looks = Townsfolk.buildings(WorldRegistry.mmoBuildingOf(zone))
+        val apart = s.open.filter { case (x, y) => Math.hypot(x - s.home._1, y - s.home._2) >= 4 && (x * 7 + y * 3) % 11 == 0 }
+        apart.take(4).zipWithIndex.foreach { case (at, i) => s.townsperson(i, looks(i % looks.size), at) }
+      }, door = "door")
+    }
+    streets ++ insides
+  }
 
   /** The MMO's townsfolk (design/mmo.md, *Townsfolk*): in every zone, its town's people about its
     * middle by the quest giver, in their sky-blue rims and plates, and a player who broke its peace
@@ -783,25 +833,75 @@ object GoldenFrames {
     )
   }
 
-  /** The MMO's quests (design/mmo.md, *Quests*). Each zone's giver on their own ground, the mark of a
-    * quest to take over their head and the key that talks to them over the tray, two players beside
-    * them for scale; then, in the Citadel, the talk at each of its stages, the tracker with a quest
-    * under way (a kill just counted) and one with every kill made, and the quest log. */
+  /** The MMO's quests (design/mmo.md, *Quests*). Each zone's first giver on their own ground, the mark
+    * of a quest to take over their head and the key that talks to them over the tray, two players beside
+    * them for scale (`quest_giver_<zone>`), and everyone else where they stand, the town's other beside
+    * them and the three out in each zone's wilds by their ways (`quest_giver_<key>`); then, in the
+    * Citadel, the talk at each of its stages, the tracker with a quest under way (a kill just counted)
+    * and one with every kill made, and the quest log; and a talk out in the wilds with one of the
+    * longest offers, the tracker with the longest titles, and a log with more in it than a window
+    * holds. */
   private def questScenes: Seq[Scene] = {
     def inTheWorld(s: Stage): Unit = {
       s.client.isMmoMode = true
       s.beforeFrame = () => ()
     }
     def quest(i: Int): QuestDef = QuestDef.get(i)
+    def withTwoBeside(s: Stage): Unit = {
+      inTheWorld(s)
+      // where there is room for them (out in the wilds there may be none just there: then any open
+      // cell a few off the giver)
+      def near(where: ((Int, Int)) => Boolean, apart: (Int, Int)*): (Int, Int) =
+        s.open.find(where).getOrElse(s.open.find { case (x, y) =>
+          Math.hypot(x - s.giver.x, y - s.giver.y) >= 4 && apart.forall { case (ax, ay) => Math.hypot(x - ax, y - ay) >= 3 } }.get)
+      val one = near { case (x, y) => x - s.giver.x >= 4 && y - s.giver.y >= 3 }
+      s.remote(0, CharacterId.Paladin.id, one)
+      s.remote(1, CharacterId.Ranger.id, near({ case (x, y) => s.giver.x - x >= 5 && Math.abs(y - s.giver.y) <= 1 }, one))
+    }
     val givers = WorldRegistry.MmoZones.map { zone =>
-      Scene(s"quest_giver_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, s => {
-        inTheWorld(s)
-        s.remote(0, CharacterId.Paladin.id, s.open.find { case (x, y) => x - s.giver.x >= 4 && y - s.giver.y >= 3 }.get)
-        s.remote(1, CharacterId.Ranger.id, s.open.find { case (x, y) => s.giver.x - x >= 5 && Math.abs(y - s.giver.y) <= 1 }.get)
-      })
+      Scene(s"quest_giver_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, withTwoBeside)
+    }
+    val everyoneElse = NpcDef.all.drop(9).map { n =>
+      Scene(s"quest_giver_${n.key}", WorldRegistry.mmoZoneFile(n.zone), AtTheGiver, withTwoBeside, giver = n.key)
     }
     val citadel = WorldRegistry.mmoZoneFile("citadel")
-    givers ++ Seq(
+    def by(key: String): QuestDef = QuestDef.givenBy(NpcDef.named(key)).head
+    givers ++ everyoneElse ++ Seq(
+      // Out in the wilds, the talk with someone whose offer is one of the longest: Zoltan in the
+      // Cinderlands' ash dunes
+      Scene("quest_talk_wilds", WorldRegistry.mmoZoneFile("cinderlands"), AtTheGiver, s => {
+        inTheWorld(s)
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }, giver = "zoltan"),
+      // The tracker with the longest titles there are
+      Scene("quest_tracker_long", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.quest(by("hester"), QuestState.Active, 17, QuestChange.PROGRESS)
+        s.quest(by("pholus"), QuestState.Active, 3)
+        s.quest(by("rook"), QuestState.Active, by("rook").count)
+        s.quest(by("okoro"), QuestState.Active, 4)
+        s.quest(by("elsie"), QuestState.Active, 0, QuestChange.ACCEPTED)
+      }),
+      // The quest log with more in it than the window holds: those under way first, then those
+      // handed in, and how many more there are
+      Scene("quest_log_many", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        for (q <- QuestDef.all.take(7)) s.quest(q, QuestState.Active, q.count / 2)
+        for (q <- QuestDef.all.slice(9, 20)) s.quest(q, QuestState.Done, q.count)
+        s.overHud = (r, _, _, _) => r.quests.openLog()
+      }),
+      // ...and scrolled down it by the keyboard, to the last under way, its scroll bar part way
+      Scene("quest_log_scrolled", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        for (q <- QuestDef.all.take(7)) s.quest(q, QuestState.Active, q.count / 2)
+        for (q <- QuestDef.all.slice(9, 20)) s.quest(q, QuestState.Done, q.count)
+        s.overHud = (r, w, h, _) => {
+          val p = r.quests
+          p.openLog()
+          p.layoutLog(w, h)
+          for (_ <- 0 until 7) p.navigate(0, 1)
+        }
+      }),
       // The talk, a quest offered: the pointer on Accept
       Scene("quest_talk_offer", citadel, AtTheGiver, s => {
         inTheWorld(s)
@@ -856,11 +956,16 @@ object GoldenFrames {
     )
   }
 
-  /** The MMO's mobs, each at a camp of its own zone on its own ground (design/mmo.md, *Mobs*): the
+  /** The MMO's mobs, each at a camp of its own land of its own zone, on its own ground (design/mmo.md,
+    * *Mobs*: a mob for each of a zone's five lands, so five scenes a zone, `mobs_<zone>_<land>`): the
     * camp's mobs standing about it facing every way, one of them hurt, and beside us two players for
-    * scale, one struck by a mob's blow in the air. */
-  private def mobScenes: Seq[Scene] = WorldRegistry.MmoZones.map { zone =>
-    Scene(s"mobs_$zone", WorldRegistry.mmoZoneFile(zone), AtACamp, s => {
+    * scale, a blow of the mob's in the air. Which camps there are is the maps' to say, so each zone's
+    * is read for it (a second or two as the tool starts). */
+  private def mobScenes: Seq[Scene] = WorldRegistry.MmoZones.flatMap { zone =>
+    val camps = WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(zone)).camps
+    // The first camp of each land, in the map's order
+    camps.map(_.area).distinct.map { area =>
+    Scene(s"mobs_${zone}_$area", WorldRegistry.mmoZoneFile(zone), AtACamp, camp = camps.indexWhere(_.area == area), build = s => {
       val kind = CharacterDef.mobNamed(s.camp.mob)
       // Round the camp's middle, a few cells apart, every facing among them
       val spots = s.open.filter { case (x, y) =>
@@ -875,6 +980,7 @@ object GoldenFrames {
       blow.moveStep(0.33f)
       s.client.getProjectiles.put(blow.id, blow)
     })
+    }
   }
 
   /** Eight in a match, each with their kills and deaths as the KILLs tell them (each carries its
@@ -928,15 +1034,20 @@ object GoldenFrames {
     (scenes ++ cursorScenes).filter(sc => only.forall(_.contains(sc.name))).foreach { scene =>
       RenderQuality.setZoom(if (scene.zoom > 0) scene.zoom else runZoom)
       val loaded = WorldLoader.load("worlds/" + scene.map)
-      val camp = if (scene.at == AtACamp) loaded.camps.head else null
-      val giver = if (scene.at == AtTheGiver) loaded.npcs.head else null
+      val camp = if (scene.at == AtACamp) loaded.camps(scene.camp) else null
+      val giver = if (scene.at != AtTheGiver) null else if (scene.giver != null) loaded.npc(scene.giver) else loaded.npcs.head
+      val door = if (scene.at == AtADoor) loaded.gate(scene.door) else null
       val home =
-        if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
+        if (door != null) (door.arriveX, door.arriveY)
+        else if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
         else if (giver != null) (giver.x - 2, giver.y + 1)
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
       // (A scene by a quest giver is in the MMO's world: its region named, its people standing in it)
       val world =
-        if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+        // (and one at a door with its gates, which are its doors, and its people)
+        if (door != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+          scene.background.getOrElse(loaded.background), loaded.regions, loaded.gates, loaded.play, Nil, loaded.npcs)
+        else if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, Nil, loaded.npcs)
         else new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background))

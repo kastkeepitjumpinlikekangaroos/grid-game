@@ -314,10 +314,15 @@ class ZoneServerTest {
       E2EServer.putDown(gi, id, at)
       waitUntil(s"put by the $name gate")(c.getLocalPosition == at)
     }
-    val (dx, dy) = Steps(name)
     var steps = 0
     val crossingBefore = c.zoneChange
     while ((c.zoneChange eq crossingBefore) && (c.crossingNotice eq notice) && steps < 12) {
+      // A gate's way is the side it is on; a building's door, wherever its step is from here
+      val (dx, dy) = Steps.getOrElse(name, {
+        val here = c.getLocalPosition
+        (Integer.signum(Math.max(g.padX, Math.min(g.padX + g.padWidth - 1, here.getX)) - here.getX),
+          Integer.signum(Math.max(g.padY, Math.min(g.padY + g.padHeight - 1, here.getY)) - here.getY))
+      })
       c.movePlayer(dx, dy)
       Thread.sleep(c.moveStepIntervalMs + 25L)
       steps += 1
@@ -554,6 +559,29 @@ class ZoneServerTest {
     assertEquals("wildwood", bob.crossingNotice.zone)
     assertNull(bob.zoneChange)
     assertNotNull("still in the hub", hub.registry.get(bobId))
+  }
+
+  @Test def aBuildingsInsideIsPlayedBesideItsTownOnAZoneServerWithNoRoomLeft(): Unit = {
+    // design/mmo.md, *Buildings*: one zone server with room for one zone, the hub's; the Citadel's tavern
+    // opened there beside it all the same, taking none of its room
+    val (port, controlPort) = central(lingerMs = 60000L)
+    val zs = zoneServer(controlPort)
+    val (alice, aliceId) = player(s"zs_inn$run", port)
+    goIn(alice, CharacterId.Ranger.id)
+    val hub = zoneOn(zs, "citadel")
+    assertEquals(1, zs.zonesTakingRoom)
+    walkThrough(alice, hub, aliceId, "tavern")
+    waitUntil("alice inside the tavern")(crossedInto(alice, "citadel_tavern"))
+    val tavern = zoneOn(zs, "citadel_tavern")
+    assertNotNull("on the hub's own server", tavern)
+    assertNotNull(tavern.registry.get(aliceId))
+    assertEquals("both hosted", 2, zs.zonesHosted)
+    assertEquals("and only the town taking room", 1, zs.zonesTakingRoom)
+    // Out of its door, back in the hub at the tavern's door
+    walkThrough(alice, tavern, aliceId, "door")
+    waitUntil("alice back in the Citadel")(crossedInto(alice, "citadel"))
+    val door = hub.world.gate("tavern")
+    assertEquals(new Position(door.arriveX, door.arriveY), alice.getLocalPosition)
   }
 
   // ── Copies of a zone (design/mmo.md, *Copies of a zone*) ────────────────────

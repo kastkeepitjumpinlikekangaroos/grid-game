@@ -26,7 +26,9 @@ object EditorTileRenderer {
 
     val sheet = new Image(stream)
     val reader = sheet.getPixelReader
-    numTiles = (sheet.getWidth.toInt / cellW).max(1)
+    // the tiles' own columns: what comes after them is the pieces the game draws a mass of rock
+    // from (Cliffs), and the editor stands each cell's own art in its cell
+    numTiles = (sheet.getWidth.toInt / cellW).min(com.gridgame.common.model.Tile.all.size).max(1)
     numFrames = (sheet.getHeight.toInt / cellH).max(1)
     tiles = Array.tabulate(numTiles) { id =>
       Array.tabulate(numFrames) { frame =>

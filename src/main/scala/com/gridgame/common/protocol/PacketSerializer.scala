@@ -370,7 +370,8 @@ object PacketSerializer {
             new PlayerStepPacket(sequenceNumber, colorRGB, stepPosition)
 
           case PacketType.WORLD_INFO =>
-            val worldFile = extractString(payload)
+            // The name's first 27 bytes are the payload; the rest of a longer one is in [5-32]
+            val worldFile = extractString(WorldInfoPacket.nameBytes(data))
             new WorldInfoPacket(sequenceNumber, timestamp, worldFile)
 
           case PacketType.HEARTBEAT =>

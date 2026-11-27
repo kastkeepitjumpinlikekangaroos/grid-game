@@ -2,7 +2,7 @@ package com.gridgame.client.render
 package hud
 
 import com.gridgame.client.gl.{GLFontRenderer, TextureRegion}
-import com.gridgame.common.model.Direction
+import com.gridgame.common.model.{CharacterDef, Direction}
 
 /**
  * The HUD's look: the menus' dark glass (ui/theme.css, ui/CLAUDE.md *The look*) in the batches'
@@ -93,10 +93,11 @@ private[render] final class HudStyle(ctx: RenderContext) {
 
   /**
    * A character's head and shoulders, `size` across, its top left at (x, y): who killed whom in the
-   * feed, whom a kill took, who killed us. Nothing for a character we know nothing of (-1).
+   * feed, whom a kill took, who killed us. Nothing for a character we know nothing of (-1: an id
+   * past 127 is a negative byte too, and a mob's can be).
    */
   def bust(characterId: Byte, x: Float, y: Float, size: Float, alpha: Float = 1f): Unit = {
-    if (characterId < 0) return
+    if (!CharacterDef.isKnown(characterId)) return
     val frame = GLSpriteGenerator.getSpriteRegion(Direction.Down, 0, characterId)
     if (frame == null) return
     val i = characterId & 0xFF

@@ -62,22 +62,44 @@ And it has its people, who give its quests (`npcs`: design/mmo.md, *Quests*), he
 (`npc_problems`):
 
   npcs          each stands on the zone's ground, on open ground with open ground NPC_ROOM cells all
-                round them (walked round, and seen whole), in a region and within NPC_REACH cells
-                of its middle (where anyone would look for them), and NPC_CLEAR cells or more from
-                every spawn point (nobody comes back from a death standing on one); no two on one
-                cell
+                round them (walked round, and seen whole), and NPC_CLEAR cells or more from every
+                spawn point (nobody comes back from a death standing on one); in its town, within
+                NPC_REACH cells of a region's middle (where anyone would look for them), or out in
+                its wilds, in no region, saying which of its lands they stand in (`area`, a land its
+                camps name); NPC_FROM_CAMPS cells or more from every camp's middle and every spot for
+                its chest, so whoever stands talking to one is outside every camp's leash; and no two
+                within NPC_APART of each other, so whom a player stands by is never in doubt
 
 And it has the spots its chest of gold may stand at, one chest at a time (`chests`: design/mmo.md,
 *The chest*), held to one more (`chest_problems`):
 
   chests        each spot's disc (CHEST_ROOM cells round it, where the chest's guards live) is on the
                 zone's ground and mostly open (CHEST_OPEN of it), with open ground CHEST_CLEAR cells
-                all round the chest itself and room for its guards beyond that (one more of the
-                zone's mob than a camp of it has); none within CAMP_CLEAR cells of a spawn point or
+                all round the chest itself and room for its guards beyond that (one more than the
+                nearest camp has, of its kind); none within CAMP_CLEAR cells of a spawn point or
                 a gate's arrival, as no camp is; none within CHEST_FROM_CAMPS of a camp's middle, so
                 a fight for the chest is its guards' alone; no two within CHEST_APART of each
                 other, so the next chest is somewhere else; and CHESTS_FEWEST of them at the least
                 in a zone that has any, so nobody learns where it will be
+
+And its town has three buildings with doors into them, a shop, a tavern and a bank, each of which is
+a zone of its own (worlds/realm/<town>_<building>.json, scripts/generate_interiors.py), its inside;
+a door is a gate (`door`) whose pad lies against no border, so `gate_problems` and `pair_problems`
+pass over it but for walking round its pad, and it is held to rules of its own (`door_problems`):
+
+  doors         a town zone's doors are three, named shop, tavern and bank, in that order after its
+                gates through its borders, each leading to its inside's door (`<town>_<building>`'s
+                DOOR_OUT) and that one back to it; each pad is threshold, 3 along the wall it stands
+                before by 2 out from it, that wall the +x or +y face of a building (the faces drawn),
+                on the roomy ground (no pad in a nook) and walked onto from the zone's ground; the
+                building's sign stands beside it; and an arrival through it stands on open ground
+                clear of every pad, on the roomy ground, a few cells (DOOR_ARRIVE) out from it.
+                An inside is a room with one door, DOOR_OUT, leading back to its town's door of the
+                same name, its pad a doorway of threshold 3 wide against an edge of the map, an
+                arrival as a town's; left only by that door (no walk from its floor, and no shot,
+                reaches the map's edge but through it); one region, which covers every cell of its
+                floor; and INSIDE_SPAWNS spawn points or more, each with open floor all round it and
+                INSIDE_SPAWN_CLEAR cells or more from its door
 
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
@@ -99,7 +121,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Tile.scala: the tiles a player can stand on
 WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50, 56,
-            74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84}   # ...the grounds with a little something on them, the fields
+            74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84,   # ...the grounds with a little something on them, the fields
+            94, 95, 96}                                   # ...a door's step, a building's floors
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles)
 POOLS = {1, 7, 10}
 # What a shot flies over: everything else stops it
@@ -167,7 +190,7 @@ def load_chests(path):
 
 
 def load_npcs(path):
-    """A map's people (a zone of the MMO's world has its quest giver), in the coordinates of the part
+    """A map's people (a zone of the MMO's world has its quest givers), in the coordinates of the part
     of it the game is played on, and its regions the same way, as `load` gives its cells."""
     with open(path) as f:
         w = json.load(f)
@@ -180,7 +203,11 @@ def load_npcs(path):
 
 NPC_ROOM = 2        # open ground this many cells all round where one of a zone's people stands
 NPC_CLEAR = 3       # ...who stands this far from every spawn point, at the least
-NPC_REACH = 30      # ...and no further than this from the middle of a region
+NPC_REACH = 30      # ...and, in its town, no further than this from the middle of a region
+NPC_FROM_CAMPS = 35  # ...and this far from every camp's middle and every spot for its chest: whoever stands within a
+                    # talk of them (Quest.TalkCells, 4) is outside every camp's leash (Mob.LeashCells, 30), where no
+                    # mob sets upon anyone
+NPC_APART = 9       # ...and this far from each other: more than two talks' reach, so whom a player stands by is never in doubt
 
 
 def npc_stands(rows, spawns, x, y):
@@ -195,10 +222,11 @@ def npc_stands(rows, spawns, x, y):
     return all(math.hypot(x - sx, y - sy) >= NPC_CLEAR for (sx, sy) in spawns)
 
 
-def npc_problems(rows, spawns, regions, npcs):
+def npc_problems(rows, spawns, regions, npcs, camps=(), chests=()):
     """A zone's people (the module's docstring: npcs)."""
     out = []
     h, w = len(rows), len(rows[0])
+    lands = {c.get("area") for c in camps if c.get("area")}
     for i, n in enumerate(npcs):
         x, y = n["x"], n["y"]
         at = f"{n.get('npc') or 'nobody'} at ({x},{y})"
@@ -214,10 +242,22 @@ def npc_problems(rows, spawns, regions, npcs):
         near = [s for s in spawns if math.hypot(x - s[0], y - s[1]) < NPC_CLEAR]
         if near:
             out.append(f"{at}: {math.hypot(x - near[0][0], y - near[0][1]):.0f} cells from the spawn point at {near[0]}")
-        if not any(math.hypot(x - g["x"], y - g["y"]) <= min(NPC_REACH, g["radius"]) for g in regions):
-            out.append(f"{at}: not within {NPC_REACH} cells of the middle of a region")
-        if any(o["x"] == x and o["y"] == y for o in npcs[:i]):
-            out.append(f"{at}: someone stands there already")
+        if n.get("area") is None:
+            if not any(math.hypot(x - g["x"], y - g["y"]) <= min(NPC_REACH, g["radius"]) for g in regions):
+                out.append(f"{at}: not within {NPC_REACH} cells of the middle of a region")
+        else:
+            if any(math.hypot(x - g["x"], y - g["y"]) <= g["radius"] for g in regions):
+                out.append(f"{at}: says they stand out in the {n['area']}, and stands in a region")
+            if lands and n["area"] not in lands:
+                out.append(f"{at}: stands in the {n['area']}, which no camp of the zone's names")
+        for (what, things) in (("camp", camps), ("spot for its chest", chests)):
+            for c in things:
+                d = math.hypot(x - c["x"], y - c["y"])
+                if d < NPC_FROM_CAMPS:
+                    out.append(f"{at}: {d:.0f} cells from the {what} at ({c['x']},{c['y']})")
+        for o in npcs[:i]:
+            if math.hypot(x - o["x"], y - o["y"]) < NPC_APART:
+                out.append(f"{at}: within {NPC_APART} cells of {o.get('npc') or 'somebody'} at ({o['x']},{o['y']})")
     return out
 
 
@@ -305,10 +345,23 @@ def chest_homes(rows, spot):
     return [(x, y) for (x, y) in chest_cells(spot) if max(abs(x - x0), abs(y - y0)) > CHEST_CLEAR and open_round(x, y)]
 
 
-def chest_guards(camps):
-    """How many guard a zone's chest: one more of its mob than a camp of it has (Chest.guards); none
-    in a zone without camps."""
-    return camps[0].get("count", 0) + 1 if camps else 0
+def chest_guard_camp(camps, spot):
+    """The camp a chest at `spot` takes its guards after: the nearest (the first of two as near), as
+    the game picks it (Chest.guardedLike). A zone's lands each have a mob of their own, and a chest
+    is guarded by what lives where it stands."""
+    best, best_d = None, None
+    for camp in camps:
+        d = (camp["x"] - spot["x"]) ** 2 + (camp["y"] - spot["y"]) ** 2
+        if best is None or d < best_d:
+            best, best_d = camp, d
+    return best
+
+
+def chest_guards(camps, spot):
+    """How many guard a chest at `spot`: one more than the camp they are like has (Chest.guards);
+    none in a zone without camps."""
+    like = chest_guard_camp(camps, spot)
+    return like.get("count", 0) + 1 if like else 0
 
 
 def chest_stands(rows, x, y):
@@ -325,10 +378,10 @@ def chest_problems(rows, spawns, gates, camps, chests):
     h, w = len(rows), len(rows[0])
     keep_off = [(x, y, "a spawn point") for (x, y) in spawns] + \
                [(g["arrive"]["x"], g["arrive"]["y"], f"the {g['name']} gate's arrival") for g in gates]
-    guards = chest_guards(camps)
     for i, spot in enumerate(chests):
         x, y = spot["x"], spot["y"]
         at = f"chest spot at ({x},{y})"
+        guards = chest_guards(camps, spot)
         cells = chest_cells(spot)
         if any(not (0 <= cx < w and 0 <= cy < h) for (cx, cy) in cells):
             out.append(f"{at}: its disc runs off the zone's ground")
@@ -378,9 +431,49 @@ def on_side(x, y, side, w, h):
     return {"west": x == 0, "east": x == w - 1, "north": y == 0, "south": y == h - 1}[side]
 
 
+def walked(rows, spawns, pads):
+    """The ground a walk from the first spawn point on open ground (and on no pad) reaches, past no
+    pad: a set of cells, or None if no spawn point is on open ground."""
+    h, w = len(rows), len(rows[0])
+    start = next(((x, y) for (x, y) in spawns if 0 <= x < w and 0 <= y < h and rows[y][x] in WALKABLE and (x, y) not in pads), None)
+    if start is None:
+        return None
+    seen, stack = {start}, [start]
+    while stack:
+        x, y = stack.pop()
+        for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= p[0] < w and 0 <= p[1] < h and p not in seen and p not in pads and rows[p[1]][p[0]] in WALKABLE:
+                seen.add(p)
+                stack.append(p)
+    return seen
+
+
+def walked_onto(seen, gate):
+    """Can a gate's pad be stepped onto from the ground `seen` (`walked`)?"""
+    return any((x + ox, y + oy) in seen for (x, y) in pad_cells(gate) for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+
+
+def shot_from(rows, seen, pads):
+    """Every cell a shot from the ground `seen` flies to: over whatever a shot flies over, corner to
+    corner too, past no pad."""
+    h, w = len(rows), len(rows[0])
+    flown, stack = set(seen), list(seen)
+    while stack:
+        x, y = stack.pop()
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                p = (x + ox, y + oy)
+                if 0 <= p[0] < w and 0 <= p[1] < h and p not in flown and p not in pads and rows[p[1]][p[0]] in SHOT_THROUGH:
+                    flown.add(p)
+                    stack.append(p)
+    return flown
+
+
 def gate_problems(rows, spawns, gates, roomy=None):
     """A zone's gates and the borders between them (the module's docstring: gates, walked, shot).
-    `roomy`, if given, is the Audit's roomy ground, which an arrival must stand on."""
+    `roomy`, if given, is the Audit's roomy ground, which an arrival must stand on. A building's door
+    (`door`) lies against no border: its pad is one more to walk round here, and the rest of it is
+    `door_problems`'."""
     out = []
     h, w = len(rows), len(rows[0])
     pads, cut, names = set(), set(), set()
@@ -392,6 +485,9 @@ def gate_problems(rows, spawns, gates, roomy=None):
         cells = pad_cells(gate)
         if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE for (x, y) in cells):
             out.append(f"gate {name}: its pad isn't all open ground on the map")
+            continue
+        if gate.get("door"):
+            pads |= set(cells)
             continue
         side = side_of(gate, w, h)
         if side is None:
@@ -409,33 +505,20 @@ def gate_problems(rows, spawns, gates, roomy=None):
     if not gates:
         return out
     # Walked: from the zone's ground, past no pad, nowhere on the map's edge
-    start = next(((x, y) for (x, y) in spawns if rows[y][x] in WALKABLE and (x, y) not in pads), None)
-    if start is None:
+    seen = walked(rows, spawns, pads)
+    if seen is None:
         return out + ["no spawn point on open ground to walk from"]
-    seen, stack = {start}, [start]
-    while stack:
-        x, y = stack.pop()
-        for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= p[0] < w and 0 <= p[1] < h and p not in seen and p not in pads and rows[p[1]][p[0]] in WALKABLE:
-                seen.add(p)
-                stack.append(p)
     leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
     if leaks:
         out.append(f"{len(leaks)} cells of the map's edge are walked to past the pads, e.g. {leaks[:4]}")
     for gate in gates:
-        if not any((x + ox, y + oy) in seen for (x, y) in pad_cells(gate) for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+        if gate.get("door"):
+            continue
+        if not walked_onto(seen, gate):
             out.append(f"gate {gate['name']}: its pad can't be walked onto from the zone's ground")
     # Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad,
     # to no cell of an edge a gate lies against
-    flown, stack = set(seen), list(seen)
-    while stack:
-        x, y = stack.pop()
-        for oy in (-1, 0, 1):
-            for ox in (-1, 0, 1):
-                p = (x + ox, y + oy)
-                if 0 <= p[0] < w and 0 <= p[1] < h and p not in flown and p not in pads and rows[p[1]][p[0]] in SHOT_THROUGH:
-                    flown.add(p)
-                    stack.append(p)
+    flown = shot_from(rows, seen, pads)
     shot = sorted(p for p in flown if any(on_side(p[0], p[1], s, w, h) for s in cut))
     if shot:
         out.append(f"{len(shot)} cells of an edge the zone shares with a neighbour can be shot to past the pads, e.g. {shot[:4]}")
@@ -450,6 +533,8 @@ def pair_problems(zone, gates, size, others):
     w, h = size
     facing = {"east": "west", "west": "east", "north": "south", "south": "north"}
     for gate in gates:
+        if gate.get("door"):
+            continue                    # door_problems pairs a building's door with its inside
         there = others.get(gate["to"])
         if there is None:
             out.append(f"gate {gate['name']}: it leads to {gate['to']}, which isn't a zone")
@@ -467,6 +552,158 @@ def pair_problems(zone, gates, size, others):
         across = (p["y"], p["height"]) == (q["y"], q["height"]) if mine in ("east", "west") else (p["x"], p["width"]) == (q["x"], q["width"])
         if mine is None or its != facing[mine] or not across:
             out.append(f"gate {gate['name']}: its pad isn't across the line from {gate['to']}'s gate {gate['toGate']}")
+    return out
+
+
+# -- a town's buildings, and their insides ---------------------------------------
+
+BUILDINGS = ("shop", "tavern", "bank")      # WorldRegistry.MmoBuildings: a town's doors, in this order
+THRESHOLD = 94                              # a door's step, which is its pad
+SIGNS = {"tavern": 97, "shop": 98, "bank": 99}
+DOOR_OUT = "door"                           # what an inside's one door is called
+DOOR_ARRIVE = 8                             # an arrival through a door stands no further than this from its pad
+INSIDE_SPAWNS = 4                           # an inside has this many spawn points at the least...
+INSIDE_SPAWN_CLEAR = 4                      # ...each this far from its pad
+
+
+def inside_of(zone):
+    """The town and the building a zone is the inside of ('citadel_tavern' is ('citadel', 'tavern')),
+    or None for any other zone."""
+    town, _, building = zone.rpartition("_")
+    return (town, building) if town and building in BUILDINGS else None
+
+
+def door_problems(zone, rows, spawns, gates, regions, roomy=None, others=None):
+    """A town zone's doors into its buildings, or a building's inside and its door back out (the
+    module's docstring: doors). `roomy` is the Audit's roomy ground, which an arrival and a door's
+    pad stand on; `others` (a zone's name -> (its gates, its size), as pair_problems takes) the
+    zones the doors lead to, for their pairs: each one not in it is passed over."""
+    others = others or {}
+    inside = inside_of(zone)
+    doors = [g for g in gates if g.get("door")]
+    if inside is not None:
+        return _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others)
+    out = []
+    h, w = len(rows), len(rows[0])
+    names = [g["name"] for g in doors]
+    if names != list(BUILDINGS):
+        out.append(f"its doors are {names}: a town has {list(BUILDINGS)}, in that order")
+    if any(not g.get("door") for g in gates[next((i for i, g in enumerate(gates) if g.get("door")), len(gates)):]):
+        out.append("a gate through a border comes after its doors: the doors come last")
+    pads = {c for g in gates for c in pad_cells(g)}
+    seen = walked(rows, spawns, pads)
+    for g in doors:
+        name = g["name"]
+        at = f"the {name}'s door"
+        if g.get("to") != f"{zone}_{name}" or g.get("toGate") != DOOR_OUT:
+            out.append(f"{at}: it leads to {g.get('to')}'s {g.get('toGate')}, not {zone}_{name}'s {DOOR_OUT}")
+        if g.get("sky"):
+            out.append(f"{at}: it names a sky, which no light turns toward through a door")
+        cells = pad_cells(g)
+        p = g["pad"]
+        if sorted((p["width"], p["height"])) != [2, 3]:
+            out.append(f"{at}: its pad is {p['width']} by {p['height']}, not 3 along its wall by 2 out from it")
+        if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] != THRESHOLD for (x, y) in cells):
+            out.append(f"{at}: its pad isn't all threshold on the zone's ground")
+            continue
+        # Before a wall that is drawn: the +x or +y face of a building, its back against that face
+        back = [(x, p["y"] - 1) for x in range(p["x"], p["x"] + p["width"])] if p["width"] == 3 else \
+            [(p["x"] - 1, y) for y in range(p["y"], p["y"] + p["height"])]
+        if any(not (0 <= x < w and 0 <= y < h) or rows[y][x] in WALKABLE for (x, y) in back):
+            out.append(f"{at}: its pad lies against no wall facing +x or +y, which is where a door is seen")
+        if roomy is not None and any(c not in roomy for c in cells):
+            out.append(f"{at}: its pad is in a nook, off the roomy ground")
+        if seen is not None and not walked_onto(seen, g):
+            out.append(f"{at}: its pad can't be walked onto from the zone's ground")
+        near = {(x + ox, y + oy) for (x, y) in cells for oy in (-1, 0, 1) for ox in (-1, 0, 1)} - set(cells)
+        if not any(0 <= x < w and 0 <= y < h and rows[y][x] == SIGNS.get(name) for (x, y) in near):
+            out.append(f"{at}: no sign of a {name} beside it")
+        out += _arrival_problems(at, rows, g, pads, roomy)
+        out += _door_pair_problems(at, zone, g, others, g.get("to"), DOOR_OUT)
+    return out
+
+
+def _arrival_problems(at, rows, g, pads, roomy):
+    """Where someone coming through a door stands: open ground all round, clear of every pad, on the
+    roomy ground, a few cells from the door's pad."""
+    h, w = len(rows), len(rows[0])
+    ax, ay = g["arrive"]["x"], g["arrive"]["y"]
+    round_it = [(ax + ox, ay + oy) for oy in (-1, 0, 1) for ox in (-1, 0, 1)]
+    if any(not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE or (x, y) in pads for (x, y) in round_it):
+        return [f"{at}: an arrival at ({ax},{ay}) has no open ground clear of the pads all round it"]
+    if roomy is not None and (ax, ay) not in roomy:
+        return [f"{at}: an arrival at ({ax},{ay}) stands off the roomy ground"]
+    off = min(max(abs(ax - x), abs(ay - y)) for (x, y) in pad_cells(g))
+    if off > DOOR_ARRIVE:
+        return [f"{at}: an arrival at ({ax},{ay}) stands {off} cells from its pad, more than a few"]
+    return []
+
+
+def _door_pair_problems(at, zone, g, others, there, its):
+    """A door against the door it leads to (when `others` has that zone): a door, leading back."""
+    if there not in others:
+        return []
+    pair = next((o for o in others[there][0] if o["name"] == its), None)
+    if pair is None or not pair.get("door"):
+        return [f"{at}: {there} has no door {its}"]
+    if pair.get("to") != zone or pair.get("toGate") != g["name"]:
+        return [f"{at}: {there}'s door {its} leads to {pair.get('to')}'s {pair.get('toGate')}, not back"]
+    return []
+
+
+def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others):
+    town, building = inside
+    out = []
+    h, w = len(rows), len(rows[0])
+    if len(gates) != 1 or not gates[0].get("door") or gates[0]["name"] != DOOR_OUT:
+        out.append(f"its gates are {[g['name'] for g in gates]}: an inside has one, a door called {DOOR_OUT}")
+    doors = [g for g in gates if g.get("door")]
+    pads = {c for g in gates for c in pad_cells(g)}
+    for g in doors:
+        at = "its door out"
+        if g.get("to") != town or g.get("toGate") != building:
+            out.append(f"{at}: it leads to {g.get('to')}'s {g.get('toGate')}, not {town}'s {building}")
+        p = g["pad"]
+        cells = pad_cells(g)
+        if sorted((p["width"], p["height"])) != [1, 3]:
+            out.append(f"{at}: its pad is {p['width']} by {p['height']}, not a doorway 3 wide")
+        if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] != THRESHOLD for (x, y) in cells):
+            out.append(f"{at}: its pad isn't all threshold on the map")
+            continue
+        if side_of(g, w, h) is None:
+            out.append(f"{at}: its pad doesn't lie against one edge of the map")
+        out += _arrival_problems(at, rows, g, pads, roomy)
+        out += _door_pair_problems(at, zone, g, others, town, building)
+    # It is left only by its door: no walk from its floor, and no shot, reaches the map's edge but there
+    seen = walked(rows, spawns, pads)
+    if seen is None:
+        return out + ["no spawn point on open ground to walk from"]
+    leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    if leaks:
+        out.append(f"{len(leaks)} cells of the map's edge are walked to past its door, e.g. {leaks[:4]}")
+    for g in doors:
+        if not walked_onto(seen, g):
+            out.append("its door out: its pad can't be walked onto from the floor")
+    shot = sorted(p for p in shot_from(rows, seen, pads) if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    if shot:
+        out.append(f"{len(shot)} cells of the map's edge can be shot to past its door, e.g. {shot[:4]}")
+    # Its region is its floor, all of it; its spawn points are spread over it
+    if len(regions) != 1:
+        out.append(f"{len(regions)} regions: an inside is one, its floor")
+    else:
+        r = regions[0]
+        outside = [(x, y) for y in range(h) for x in range(w)
+                   if rows[y][x] in WALKABLE and math.hypot(x - r["x"], y - r["y"]) > r["radius"]]
+        if outside:
+            out.append(f"{len(outside)} cells of its floor are outside its region, e.g. {outside[:4]}")
+    if len(spawns) < INSIDE_SPAWNS:
+        out.append(f"{len(spawns)} spawn points: an inside has {INSIDE_SPAWNS} at the least")
+    for (x, y) in spawns:
+        if any(not (0 <= x + ox < w and 0 <= y + oy < h) or rows[y + oy][x + ox] not in WALKABLE or (x + ox, y + oy) in pads
+               for oy in (-1, 0, 1) for ox in (-1, 0, 1)):
+            out.append(f"spawn ({x},{y}) has no open floor all round it")
+        elif pads and min(math.hypot(x - px, y - py) for (px, py) in pads) < INSIDE_SPAWN_CLEAR:
+            out.append(f"spawn ({x},{y}) is under {INSIDE_SPAWN_CLEAR} cells from its door")
     return out
 
 
@@ -875,20 +1112,23 @@ def main():
         print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}"
               f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}"
               f"{f', {len(chests)} chest spots' if chests else ''}")
-        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs) + \
+        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs, camps, chests) + \
             chest_problems(rows, spawns, gates, camps, chests)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
-            # beside it (each the file of that name in the same folder)
-            problems += gate_problems(rows, spawns, gates, a.roomy)
+            # beside it (each the file of that name in the same folder); and a town's doors into its
+            # buildings, or a building's inside and its door out, each paired with the other
+            zone = os.path.basename(path)[:-len(".json")]
+            if inside_of(zone) is None:
+                problems += gate_problems(rows, spawns, gates, a.roomy)
             others = {}
             for gate in gates:
                 there = os.path.join(os.path.dirname(path), gate["to"] + ".json")
                 if os.path.exists(there):
                     their_rows, _ = load(there)
                     others[gate["to"]] = (load_gates(there), (len(their_rows[0]), len(their_rows)))
-            zone = os.path.basename(path)[:-len(".json")]
             problems += pair_problems(zone, gates, (len(rows[0]), len(rows)), others)
+            problems += door_problems(zone, rows, spawns, gates, regions, a.roomy, others)
         for p in problems:
             print(f"  PROBLEM: {p}")
             failed = True

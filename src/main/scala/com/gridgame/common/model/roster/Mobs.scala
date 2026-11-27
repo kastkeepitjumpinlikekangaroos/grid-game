@@ -4,36 +4,66 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-120; design/mmo.md, *Mobs*): one for each zone of the world, a
- * creature of its ground. A mob is a character nobody plays: CharacterDef serves these by id, as it
- * does the roster's, but never lists them among the characters a player picks (CharacterDef.all).
+ * The MMO's mobs (character ids 112-156; design/mmo.md, *Mobs*): one for each land of each zone of
+ * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
+ * CharacterDef serves these by id, as it does the roster's, but never lists them among the
+ * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
+ * (scripts/generate_realm.py, `LANDS`: a land's `mob`), not this file's.
  *
  * Two kinds, by how they are fought. **The ones that lumber** walk at about a third of a player's
  * pace and strike very hard: nobody is caught by one who keeps moving, and nobody trades blows with
  * one for long. **The ones that run** keep up with a fighter and nearly with a ranged character, and
- * bite for little: they can't be walked away from, and are there to be killed.
+ * bite for little: they can't be walked away from, and are there to be killed. Some of the ones that
+ * run stand a few cells off and throw something (`standOff`).
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
- * of its own: no hit over 55, as for the roster (design/characters.md). A mob has no abilities yet:
- * its Q and E are placeholders nothing casts.
+ * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
+ * a blow: there are 45 of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * are placeholders nothing casts.
  */
 private[model] object Mobs {
+  import ProjectileType._
+
   /** The blows: each made from the registered base, as the roster's own variants are. */
-  def variants(base: Byte => ProjectileDef): Seq[ProjectileDef] = Seq(
-    base(ProjectileType.CLAW_SWIPE).copy(id = ProjectileType.RAT_BITE, name = "Rat Bite", damage = 8, onHitEffect = None),
-    base(ProjectileType.HORN).copy(id = ProjectileType.BOAR_GORE, name = "Gore", damage = 12),
-    // The three hardest blows are the Hammer's swing (three cells, a wide circle hung back from it),
-    // each drawn as what its mob strikes with: a block of ice, a fist of fire, a fist of stone
-    base(ProjectileType.HAMMER).copy(id = ProjectileType.YETI_SLAM, name = "Yeti Slam", damage = 50),
-    base(ProjectileType.CLAW_SWIPE).copy(id = ProjectileType.CRAB_PINCH, name = "Pinch", damage = 45, onHitEffect = None),
-    // A blow that leaves whoever it lands on slowed for a moment: the others are never far behind
-    base(ProjectileType.CLAW_SWIPE).copy(id = ProjectileType.SHAMBLER_MAUL, name = "Maul", damage = 46, onHitEffect = Some(Slow(1000, 0.7f))),
-    // The one that shoots: a laser a few cells long, which stops at the first wall
-    base(ProjectileType.LASER).copy(id = ProjectileType.DRONE_ZAP, name = "Zap", damage = 9, maxRange = 5, ricochetCount = 0),
-    base(ProjectileType.HAMMER).copy(id = ProjectileType.MAGMA_SMASH, name = "Magma Smash", damage = 44, onHitEffect = Some(Burn(12, 3000, 750))),
-    base(ProjectileType.CLAW_SWIPE).copy(id = ProjectileType.JACKAL_BITE, name = "Jackal Bite", damage = 10, onHitEffect = None),
-    base(ProjectileType.HAMMER).copy(id = ProjectileType.COLOSSUS_FIST, name = "Stone Fist", damage = 54)
-  )
+  def variants(base: Byte => ProjectileDef): Seq[ProjectileDef] = {
+    // What is thrown from a few cells off: the base's look, a short flight of its own
+    def thrown(from: Byte, id: Byte, name: String, damage: Int, range: Int, speed: Float, effect: Option[OnHitEffect] = None) =
+      base(from).copy(id = id, name = name, damage = damage, maxRange = range, speedMultiplier = speed, onHitEffect = effect,
+        pierceCount = 0, ricochetCount = 0)
+    Seq(
+      // ── light: the ones that run ──
+      base(CLAW_SWIPE).copy(id = MOB_NIP, name = "Nip", damage = 8, onHitEffect = None),
+      base(CLAW_SWIPE).copy(id = MOB_BITE, name = "Bite", damage = 10, onHitEffect = None),
+      base(CLAW_SWIPE).copy(id = MOB_CLAWS, name = "Claws", damage = 11, onHitEffect = None),
+      base(HORN).copy(id = MOB_GORE, name = "Gore", damage = 12),
+      base(TALON).copy(id = MOB_PECK, name = "Peck", damage = 9),
+      // A sting and a bite of fire leave a little more behind them
+      base(STINGER).copy(id = MOB_STING, name = "Sting", damage = 7, onHitEffect = Some(Poison(6, 2000, 500))),
+      base(CLAW_SWIPE).copy(id = MOB_SCORCH, name = "Scorch", damage = 8, onHitEffect = Some(Burn(6, 2000, 500))),
+      // The ones that shoot: a laser a few cells long, which stops at the first wall...
+      base(LASER).copy(id = MOB_ZAP, name = "Zap", damage = 9, maxRange = 5, ricochetCount = 0),
+      // ...and what is spat and thrown: slow enough to be stepped out of, from no further than six or seven cells
+      thrown(MUD_GLOB, MOB_SPORES, "Spores", damage = 6, range = 5, speed = 0.55f, Some(Poison(6, 2000, 500))),
+      thrown(EMBER_SHOT, MOB_SPLASH, "Spit", damage = 9, range = 6, speed = 0.75f),
+      thrown(EMBER_SHOT, MOB_SNOWBALL, "Snowball", damage = 9, range = 6, speed = 0.75f, Some(Slow(700, 0.8f))),
+      thrown(EMBER_SHOT, MOB_WISP, "Ghost Light", damage = 9, range = 6, speed = 0.7f),
+      thrown(FROST_SHARD, MOB_SHARD, "Shard", damage = 10, range = 6, speed = 0.85f),
+      thrown(ARROW, MOB_QUILL, "Bronze Feather", damage = 10, range = 7, speed = 0.9f),
+      thrown(EMBER_SHOT, MOB_EMBER, "Ember", damage = 7, range = 6, speed = 0.8f, Some(Burn(5, 2000, 500))),
+      // ── heavy: the ones that lumber ──
+      // The hardest blows are the Hammer's swing (three cells, a wide circle hung back from it), each
+      // drawn as what its mob strikes with: a block of ice, a fist of fire, a fist of stone, a club
+      base(HAMMER).copy(id = MOB_ICE_SLAM, name = "Ice Slam", damage = 50),
+      base(HAMMER).copy(id = MOB_FIRE_SMASH, name = "Fire Smash", damage = 44, onHitEffect = Some(Burn(12, 3000, 750))),
+      base(HAMMER).copy(id = MOB_STONE_FIST, name = "Stone Fist", damage = 54),
+      base(HAMMER).copy(id = MOB_SMASH, name = "Smash", damage = 48),
+      base(CLAW_SWIPE).copy(id = MOB_PINCH, name = "Pinch", damage = 45, onHitEffect = None),
+      base(CLAW_SWIPE).copy(id = MOB_CHOMP, name = "Chomp", damage = 50, onHitEffect = None),
+      // A blow that leaves whoever it lands on slowed for a moment: the others are never far behind
+      base(CLAW_SWIPE).copy(id = MOB_MAUL, name = "Maul", damage = 46, onHitEffect = Some(Slow(1000, 0.7f))),
+      base(CLAW_SWIPE).copy(id = MOB_VENOM_BITE, name = "Venom Bite", damage = 42, onHitEffect = Some(Poison(12, 3000, 750)))
+    )
+  }
 
   // A mob has no abilities yet: its Q and E are its own blow under no name, so whatever looks an
   // ability's projectile up finds one, and nothing casts either
@@ -46,30 +76,122 @@ private[model] object Mobs {
       qAbility = none("Q", blow), eAbility = none("E", blow), primaryProjectileType = blow, role = Melee,
       maxHealth = health, moveSpeed = pace, mob = traits)
 
-  // The ones that run: a player's pace is 0.94 to 1.0
+  // The ones that run: a player's pace is 0.94 to 1.0. One that shoots stands a few cells off (`standOff`)
   private def runs(aggro: Float, every: Int, standOff: Float = 1.5f) = MobTraits(aggro, every, standOff)
   // The ones that lumber
   private def lumbers(aggro: Float, every: Int) = MobTraits(aggro, every)
 
-  /** Every mob, in id order. */
+  import CharacterId._
+
+  /** Every mob, in id order: the zones' first nine, then four more a zone. */
   val characters: Seq[CharacterDef] = Seq(
-    mob(CharacterId.GiantRat, "Giant Rat", "The Citadel's fields are full of them. Quick, and its bite is small.",
-      "mob_rat", ProjectileType.RAT_BITE, health = 55, pace = 0.80f, runs(aggro = 9f, every = 900)),
-    mob(CharacterId.WildBoar, "Wild Boar", "The Wildwood's own. It charges whoever comes near, and gores for little.",
-      "mob_boar", ProjectileType.BOAR_GORE, health = 75, pace = 0.85f, runs(aggro = 10f, every = 1000)),
-    mob(CharacterId.Yeti, "Yeti", "It lumbers over the Tundra's snow, and one blow of its fist is most of a life.",
-      "mob_yeti", ProjectileType.YETI_SLAM, health = 200, pace = 0.40f, lumbers(aggro = 7f, every = 1700)),
-    mob(CharacterId.ReefCrab, "Reef Crab", "Slow on the Archipelago's sand, armoured, and its claw closes hard.",
-      "mob_crab", ProjectileType.CRAB_PINCH, health = 180, pace = 0.36f, lumbers(aggro = 6f, every = 1500)),
-    mob(CharacterId.Shambler, "Shambler", "The Necropolis's dead, up again. It shambles, and what it catches it mauls.",
-      "mob_shambler", ProjectileType.SHAMBLER_MAUL, health = 170, pace = 0.38f, lumbers(aggro = 8f, every = 1600)),
-    mob(CharacterId.ScrapDrone, "Scrap Drone", "A machine of the Colony's gone astray. It darts in and zaps from a few cells off.",
-      "mob_drone", ProjectileType.DRONE_ZAP, health = 50, pace = 0.90f, runs(aggro = 10f, every = 800, standOff = 3.5f)),
-    mob(CharacterId.MagmaBrute, "Magma Brute", "Slag that walks, in the Cinderlands. Slow, and its fist leaves a burn.",
-      "mob_brute", ProjectileType.MAGMA_SMASH, health = 210, pace = 0.35f, lumbers(aggro = 7f, every = 1800)),
-    mob(CharacterId.Jackal, "Jackal", "The Dunes' packs. Lean, quick, and each bite is small.",
-      "mob_jackal", ProjectileType.JACKAL_BITE, health = 60, pace = 0.88f, runs(aggro = 11f, every = 850)),
-    mob(CharacterId.MarbleColossus, "Marble Colossus", "A statue of the Acropolis that walks. Nothing in the world is slower or hits harder.",
-      "mob_colossus", ProjectileType.COLOSSUS_FIST, health = 230, pace = 0.33f, lumbers(aggro = 7f, every = 2000))
+    mob(GiantRat, "Giant Rat", "The Citadel's orchards are full of them. Quick, and its bite is small.",
+      "mob_rat", MOB_NIP, health = 55, pace = 0.80f, runs(aggro = 9f, every = 900)),
+    mob(WildBoar, "Wild Boar", "The Wildwood's own. It charges whoever comes near, and gores for little.",
+      "mob_boar", MOB_GORE, health = 75, pace = 0.85f, runs(aggro = 10f, every = 1000)),
+    mob(Yeti, "Yeti", "It lumbers through the Tundra's pines, and one blow of its fist is most of a life.",
+      "mob_yeti", MOB_ICE_SLAM, health = 200, pace = 0.40f, lumbers(aggro = 7f, every = 1700)),
+    mob(ReefCrab, "Reef Crab", "Slow on the Archipelago's sand, armoured, and its claw closes hard.",
+      "mob_crab", MOB_PINCH, health = 180, pace = 0.36f, lumbers(aggro = 6f, every = 1500)),
+    mob(Shambler, "Shambler", "The Necropolis's dead, up again. It shambles, and what it catches it mauls.",
+      "mob_shambler", MOB_MAUL, health = 170, pace = 0.38f, lumbers(aggro = 8f, every = 1600)),
+    mob(ScrapDrone, "Scrap Drone", "A machine of the Colony's gone astray. It darts in and zaps from a few cells off.",
+      "mob_drone", MOB_ZAP, health = 50, pace = 0.90f, runs(aggro = 10f, every = 800, standOff = 3.5f)),
+    mob(MagmaBrute, "Magma Brute", "Slag that walks, in the Cinderlands. Slow, and its fist leaves a burn.",
+      "mob_brute", MOB_FIRE_SMASH, health = 210, pace = 0.35f, lumbers(aggro = 7f, every = 1800)),
+    mob(Jackal, "Jackal", "The Dunes' packs. Lean, quick, and each bite is small.",
+      "mob_jackal", MOB_BITE, health = 60, pace = 0.88f, runs(aggro = 11f, every = 850)),
+    mob(MarbleColossus, "Marble Colossus", "A statue of the Acropolis that walks. Nothing in the world is slower or hits harder.",
+      "mob_colossus", MOB_STONE_FIST, health = 230, pace = 0.33f, lumbers(aggro = 7f, every = 2000)),
+
+    // ── The Citadel: the fields, the pastures, the woodlots, the heath ──
+    mob(Scarecrow, "Scarecrow", "It came down off its pole in the Citadel's wheat. Stiff and slow, and its flail threshes whoever it reaches.",
+      "mob_scarecrow", MOB_SMASH, health = 160, pace = 0.42f, lumbers(aggro = 7f, every = 1700)),
+    mob(Goose, "Goose", "The pastures belong to the geese. A gaggle comes hissing at anyone, and each peck is small.",
+      "mob_goose", MOB_PECK, health = 45, pace = 0.86f, runs(aggro = 10f, every = 850)),
+    mob(Badger, "Badger", "Low, grizzled and bad-tempered, in the Citadel's woodlots. It will not be walked away from.",
+      "mob_badger", MOB_BITE, health = 70, pace = 0.80f, runs(aggro = 9f, every = 900)),
+    mob(Ogre, "Ogre", "It sits among the heath's standing stones until someone comes by. Its club is a tree.",
+      "mob_ogre", MOB_SMASH, health = 220, pace = 0.36f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Wildwood: the old wood, the glades, the mire, the lakes ──
+    mob(Stag, "Stag", "The old wood's. It lowers its antlers at whoever comes under its trees, and is quicker than a boar.",
+      "mob_stag", MOB_GORE, health = 80, pace = 0.90f, runs(aggro = 10f, every = 1000)),
+    mob(Sporeling, "Sporeling", "A toadstool of the glades that got up and walked. It puffs spores from a few cells off, and they linger.",
+      "mob_sporeling", MOB_SPORES, health = 45, pace = 0.78f, runs(aggro = 9f, every = 1000, standOff = 3.5f)),
+    mob(GiantToad, "Giant Toad", "It squats in the mire and waits. Its tongue hits like a mallet and leaves its catch slowed.",
+      "mob_toad", MOB_MAUL, health = 170, pace = 0.40f, lumbers(aggro = 7f, every = 1600)),
+    mob(SnappingTurtle, "Snapping Turtle", "Old as the lakes it lives by, and as hard to move. Nothing gets through its shell quickly, and its beak shuts once.",
+      "mob_turtle", MOB_CHOMP, health = 240, pace = 0.32f, lumbers(aggro = 6f, every = 1900)),
+
+    // ── The Tundra: the ice fields, the crags, the hot springs, the snowfields ──
+    mob(Penguin, "Penguin", "They slide over the ice fields in crowds and peck at whatever is not a penguin.",
+      "mob_penguin", MOB_PECK, health = 45, pace = 0.88f, runs(aggro = 10f, every = 850)),
+    mob(CragRam, "Crag Ram", "Sure-footed on the Tundra's crags, and it butts whoever climbs them.",
+      "mob_ram", MOB_GORE, health = 75, pace = 0.86f, runs(aggro = 10f, every = 1000)),
+    mob(SnowMonkey, "Snow Monkey", "The hot springs are theirs. They keep a few cells off and throw snowballs that chill.",
+      "mob_monkey", MOB_SNOWBALL, health = 55, pace = 0.84f, runs(aggro = 10f, every = 900, standOff = 4f)),
+    mob(Snowman, "Snowman", "Somebody built it on the snowfields, and something got into it. It heaves ice at whoever comes close.",
+      "mob_snowman", MOB_ICE_SLAM, health = 180, pace = 0.38f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Archipelago: the jungle, the tide flats, the dunes, the coves ──
+    mob(Panther, "Panther", "The jungle's hunter. Nothing on the islands is quicker, and its claws are light.",
+      "mob_panther", MOB_CLAWS, health = 70, pace = 0.92f, runs(aggro = 11f, every = 900)),
+    mob(Mudskipper, "Mudskipper", "It hops about the tide flats on its fins and spits from a few cells off.",
+      "mob_mudskipper", MOB_SPLASH, health = 50, pace = 0.80f, runs(aggro = 9f, every = 900, standOff = 4f)),
+    mob(MonitorLizard, "Monitor Lizard", "It drags itself through the grass of the dunes. Its bite is slow to come and poisons.",
+      "mob_monitor", MOB_VENOM_BITE, health = 190, pace = 0.44f, lumbers(aggro = 7f, every = 1600)),
+    mob(BullSeal, "Bull Seal", "A ton of it, hauled out in the coves. It moves like a landslide, and lands like one.",
+      "mob_seal", MOB_CHOMP, health = 220, pace = 0.36f, lumbers(aggro = 6f, every = 1800)),
+
+    // ── The Necropolis: the dead wood, the burial fields, the fen, the broken town ──
+    mob(GiantBat, "Giant Bat", "They hang in the dead wood and come down in a cloud. Each bite is small.",
+      "mob_bat", MOB_BITE, health = 40, pace = 0.92f, runs(aggro = 11f, every = 850)),
+    mob(Skeleton, "Skeleton", "The burial fields give them up. Quick for the dead, and their fingers rake.",
+      "mob_skeleton", MOB_CLAWS, health = 60, pace = 0.82f, runs(aggro = 9f, every = 950)),
+    mob(Wisp, "Wisp", "A light over the fen. It keeps its distance and throws a little of itself.",
+      "mob_wisp", MOB_WISP, health = 40, pace = 0.80f, runs(aggro = 10f, every = 1000, standOff = 4.5f)),
+    mob(Gargoyle, "Gargoyle", "It climbed down off the broken town's roofs. Stone, slow, and its fists break walls.",
+      "mob_gargoyle", MOB_SMASH, health = 210, pace = 0.40f, lumbers(aggro = 8f, every = 1700)),
+
+    // ── The Colony: the scrub, the crystal flats, the canyons, the dust plain ──
+    mob(ScrubStalker, "Scrub Stalker", "Six legs and no patience, in the Colony's scrub. It runs its prey down and claws for little.",
+      "mob_stalker", MOB_CLAWS, health = 70, pace = 0.92f, runs(aggro = 11f, every = 900)),
+    mob(Shardling, "Shardling", "A crystal of the flats that moves. It flings slivers of itself from a few cells off.",
+      "mob_shardling", MOB_SHARD, health = 50, pace = 0.78f, runs(aggro = 10f, every = 1000, standOff = 4f)),
+    mob(DrillBot, "Drill Bot", "A mining machine nobody switched off, still working the canyons. Its drill does not care what it bores.",
+      "mob_drillbot", MOB_SMASH, health = 220, pace = 0.36f, lumbers(aggro = 7f, every = 1700)),
+    mob(Dustworm, "Dustworm", "The cracked earth of the dust plain heaves, and it comes up. Slow above ground, and all mouth.",
+      "mob_dustworm", MOB_CHOMP, health = 180, pace = 0.42f, lumbers(aggro = 6f, every = 1700)),
+
+    // ── The Cinderlands: the lava fields, the burnt forest, the ash dunes, the glass flats ──
+    mob(Salamander, "Salamander", "It basks at the edge of the lava and bites whoever disturbs it. The bite burns.",
+      "mob_salamander", MOB_SCORCH, health = 60, pace = 0.86f, runs(aggro = 9f, every = 900)),
+    mob(AshHound, "Ash Hound", "Packs of them run the burnt forest, embers showing through their hides. Each bite leaves a little fire.",
+      "mob_hound", MOB_SCORCH, health = 65, pace = 0.90f, runs(aggro = 11f, every = 900)),
+    mob(CinderImp, "Cinder Imp", "They caper over the ash dunes and pelt whoever passes with embers from a few cells off.",
+      "mob_imp", MOB_EMBER, health = 40, pace = 0.84f, runs(aggro = 10f, every = 900, standOff = 4f)),
+    mob(Glasshorn, "Glasshorn", "Plated in black glass, on the glass flats. It turns slowly, and what its horn meets breaks.",
+      "mob_glasshorn", MOB_SMASH, health = 230, pace = 0.38f, lumbers(aggro = 7f, every = 1900)),
+
+    // ── The Dunes: the lost city, the boneyard, the mesas, the oases ──
+    mob(Scarab, "Scarab", "The lost city's floors crawl with them. Small, many, and each nip is nothing much.",
+      "mob_scarab", MOB_NIP, health = 35, pace = 0.82f, runs(aggro = 9f, every = 800)),
+    mob(Vulture, "Vulture", "They wait in the boneyard for whatever the sands leave, and do not always wait.",
+      "mob_vulture", MOB_PECK, health = 55, pace = 0.90f, runs(aggro = 11f, every = 900)),
+    mob(Saguaro, "Saguaro", "A cactus of the mesas that pulled up its roots. It walks a step at a time and swings its arms like clubs.",
+      "mob_saguaro", MOB_SMASH, health = 200, pace = 0.34f, lumbers(aggro = 6f, every = 1800)),
+    mob(Hippo, "Hippo", "Every oasis has one, and it thinks the water is its own. Its jaws shut on most of a life.",
+      "mob_hippo", MOB_CHOMP, health = 240, pace = 0.40f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Acropolis: the meadows, the terraces, the fallen temples, the cypress hills ──
+    mob(GiantBee, "Giant Bee", "The meadows hum with them. A swarm is on you before you hear it, and each sting leaves a little poison.",
+      "mob_bee", MOB_STING, health = 35, pace = 0.92f, runs(aggro = 10f, every = 900)),
+    mob(Satyr, "Satyr", "Goat-legged, wild, and at home among the terraces' vines. It butts whoever comes for the grapes.",
+      "mob_satyr", MOB_GORE, health = 70, pace = 0.86f, runs(aggro = 10f, every = 1000)),
+    mob(StymphalianBird, "Stymphalian Bird", "Bronze-feathered, and it roosts in the fallen temples. It looses its feathers like arrows from a few cells off.",
+      "mob_stymphalian", MOB_QUILL, health = 50, pace = 0.88f, runs(aggro = 11f, every = 950, standOff = 4.5f)),
+    mob(BronzeBull, "Bronze Bull", "Forged, not born, and loose on the cypress hills. It is slow to turn, and its breath is a furnace.",
+      "mob_bull", MOB_FIRE_SMASH, health = 230, pace = 0.42f, lumbers(aggro = 8f, every = 1800))
   )
 }

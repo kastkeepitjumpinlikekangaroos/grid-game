@@ -130,8 +130,9 @@ object CharacterId {
   val Runesmith: CharacterId = CharacterId(110, "Runesmith")
   val Shapeshifter: CharacterId = CharacterId(111, "Shapeshifter")
 
-  // The MMO's mobs (design/mmo.md, *Mobs*): characters nobody plays, one a zone of the world. They
-  // are defined in roster/Mobs.scala and served by CharacterDef.mobs, never by CharacterDef.all
+  // The MMO's mobs (design/mmo.md, *Mobs*): characters nobody plays, one for each land of each zone
+  // of the world. They are defined in roster/Mobs.scala and served by CharacterDef.mobs, never by
+  // CharacterDef.all. The first nine were the zones' only mobs, one a zone
   val GiantRat: CharacterId = CharacterId(112, "GiantRat")
   val WildBoar: CharacterId = CharacterId(113, "WildBoar")
   val Yeti: CharacterId = CharacterId(114, "Yeti")
@@ -141,6 +142,53 @@ object CharacterId {
   val MagmaBrute: CharacterId = CharacterId(118, "MagmaBrute")
   val Jackal: CharacterId = CharacterId(119, "Jackal")
   val MarbleColossus: CharacterId = CharacterId(120, "MarbleColossus")
+  // ...and four more a zone, in the same order of zones (an id past 127 is a negative byte, as a
+  // projectile type's is: whatever counts by id counts it unsigned, `id & 0xFF`)
+  // The Citadel
+  val Scarecrow: CharacterId = CharacterId(121, "Scarecrow")
+  val Goose: CharacterId = CharacterId(122, "Goose")
+  val Badger: CharacterId = CharacterId(123, "Badger")
+  val Ogre: CharacterId = CharacterId(124, "Ogre")
+  // The Wildwood
+  val Stag: CharacterId = CharacterId(125, "Stag")
+  val Sporeling: CharacterId = CharacterId(126, "Sporeling")
+  val GiantToad: CharacterId = CharacterId(127, "GiantToad")
+  val SnappingTurtle: CharacterId = CharacterId(128.toByte, "SnappingTurtle")
+  // The Tundra
+  val Penguin: CharacterId = CharacterId(129.toByte, "Penguin")
+  val CragRam: CharacterId = CharacterId(130.toByte, "CragRam")
+  val SnowMonkey: CharacterId = CharacterId(131.toByte, "SnowMonkey")
+  val Snowman: CharacterId = CharacterId(132.toByte, "Snowman")
+  // The Archipelago
+  val Panther: CharacterId = CharacterId(133.toByte, "Panther")
+  val Mudskipper: CharacterId = CharacterId(134.toByte, "Mudskipper")
+  val MonitorLizard: CharacterId = CharacterId(135.toByte, "MonitorLizard")
+  val BullSeal: CharacterId = CharacterId(136.toByte, "BullSeal")
+  // The Necropolis
+  val GiantBat: CharacterId = CharacterId(137.toByte, "GiantBat")
+  val Skeleton: CharacterId = CharacterId(138.toByte, "Skeleton")
+  val Wisp: CharacterId = CharacterId(139.toByte, "Wisp")
+  val Gargoyle: CharacterId = CharacterId(140.toByte, "Gargoyle")
+  // The Colony
+  val ScrubStalker: CharacterId = CharacterId(141.toByte, "ScrubStalker")
+  val Shardling: CharacterId = CharacterId(142.toByte, "Shardling")
+  val DrillBot: CharacterId = CharacterId(143.toByte, "DrillBot")
+  val Dustworm: CharacterId = CharacterId(144.toByte, "Dustworm")
+  // The Cinderlands
+  val Salamander: CharacterId = CharacterId(145.toByte, "Salamander")
+  val AshHound: CharacterId = CharacterId(146.toByte, "AshHound")
+  val CinderImp: CharacterId = CharacterId(147.toByte, "CinderImp")
+  val Glasshorn: CharacterId = CharacterId(148.toByte, "Glasshorn")
+  // The Dunes
+  val Scarab: CharacterId = CharacterId(149.toByte, "Scarab")
+  val Vulture: CharacterId = CharacterId(150.toByte, "Vulture")
+  val Saguaro: CharacterId = CharacterId(151.toByte, "Saguaro")
+  val Hippo: CharacterId = CharacterId(152.toByte, "Hippo")
+  // The Acropolis
+  val GiantBee: CharacterId = CharacterId(153.toByte, "GiantBee")
+  val Satyr: CharacterId = CharacterId(154.toByte, "Satyr")
+  val StymphalianBird: CharacterId = CharacterId(155.toByte, "StymphalianBird")
+  val BronzeBull: CharacterId = CharacterId(156.toByte, "BronzeBull")
 
   val DEFAULT: CharacterId = Spaceman
 

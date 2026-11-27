@@ -277,11 +277,65 @@ class PacketRoundTripTest {
     assertEquals((17, 23, 12), (p.getTileX, p.getTileY, p.getTileId))
   }
 
-  @Test def everyRegisteredWorldNameFitsTheWorldInfoPacket(): Unit = {
+  @Test def everyMapAServerNamesComesThroughTheWorldInfoPacketWhole(): Unit = {
+    // A lobby's maps, the MMO's world, and every zone of it with the insides of its towns' buildings:
+    // with room for 27 bytes, the taverns of the Archipelago, the Necropolis and the Cinderlands came
+    // through cut ("realm/cinderlands_tavern.js"), and the client put whoever went in in an empty world
     for (i <- 0 until WorldRegistry.size) {
       val name = WorldRegistry.getFilename(i)
       assertEquals(name, trip(new WorldInfoPacket(1, name)).getWorldFile)
     }
+    assertEquals(WorldRegistry.MmoWorld, trip(new WorldInfoPacket(1, WorldRegistry.MmoWorld)).getWorldFile)
+    for (zone <- WorldRegistry.MmoAllZones) {
+      val name = trip(new WorldInfoPacket(1, WorldRegistry.mmoZoneFile(zone))).getWorldFile
+      assertEquals(WorldRegistry.mmoZoneFile(zone), name)
+      // and as the client takes it: a name with a folder in it only if it is a zone's
+      assertTrue(name, WorldRegistry.isMmoZoneFile(name))
+    }
+  }
+
+  @Test def aWorldNameOf27BytesOrFewerIsWrittenAsItAlwaysWas(): Unit = {
+    val name = "realm/cinderlands_shop.json" // 27
+    val bytes = new WorldInfoPacket(5, 1234, name).serialize()
+    val ascii = name.getBytes(StandardCharsets.UTF_8)
+    assertEquals(27, ascii.length)
+    assertArrayEquals("[5-32] zeros", new Array[Byte](28), bytes.slice(5, 33))
+    assertArrayEquals("[37-63] the name", ascii, bytes.slice(37, 64))
+    val short = new WorldInfoPacket(5, 1234, "the_cell.json").serialize()
+    assertArrayEquals(new Array[Byte](28), short.slice(5, 33))
+    assertArrayEquals("the_cell.json".getBytes(StandardCharsets.UTF_8) ++ new Array[Byte](27 - 13), short.slice(37, 64))
+  }
+
+  @Test def aLongerWorldNameBeginsWhereAnOlderClientReadsIt(): Unit = {
+    val name = "realm/cinderlands_tavern.json" // 29
+    val bytes = new WorldInfoPacket(5, 1234, name).serialize()
+    val utf8 = name.getBytes(StandardCharsets.UTF_8)
+    assertArrayEquals("[37-63] its first 27 bytes", utf8.take(27), bytes.slice(37, 64))
+    assertArrayEquals("[5-32] the rest", utf8.drop(27) ++ new Array[Byte](26), bytes.slice(5, 33))
+    assertEquals("the timestamp where it was", 1234, java.nio.ByteBuffer.wrap(bytes, 33, 4).getInt)
+  }
+
+  @Test def aWorldInfoFromAnOlderServerReadsAsItDid(): Unit = {
+    // Its [5-32] were always zeros, and a name that filled [37-63] stopped there
+    for (name <- Seq("realm/cinderlands_shop.json", "the_cell.json", "")) {
+      val b = java.nio.ByteBuffer.allocate(Constants.PACKET_PAYLOAD_SIZE)
+      b.put(PacketType.WORLD_INFO.id).putInt(9).put(new Array[Byte](28)).putInt(77)
+      b.put(name.getBytes(StandardCharsets.UTF_8))
+      val p = PacketSerializer.deserialize(b.array()).asInstanceOf[WorldInfoPacket]
+      assertEquals(name, p.getWorldFile)
+      assertEquals(77, p.getTimestamp)
+    }
+  }
+
+  @Test def aWorldNameIsCutAtItsLastWholeCharacterWithin55Bytes(): Unit = {
+    // A character of three bytes across the head's end comes back whole
+    val across = "a" * 26 + "가" + ".json"
+    assertEquals(across, trip(new WorldInfoPacket(1, across)).getWorldFile)
+    val long = "realm/" + "x" * 60 + ".json"
+    assertEquals(long.take(55), trip(new WorldInfoPacket(1, long)).getWorldFile)
+    // and one whose 55th byte is inside a character stops before it
+    val korean = "a" * 53 + "가"
+    assertEquals("a" * 53, trip(new WorldInfoPacket(1, korean)).getWorldFile)
   }
 
   @Test def lobbyActionKeepsEveryField(): Unit = {

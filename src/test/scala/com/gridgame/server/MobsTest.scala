@@ -183,6 +183,40 @@ class MobsTest {
     struckAt.zip(struckAt.drop(1)).foreach { case (a, b) => assertTrue(s"${b - a}ms between two blows", b - a >= yeti.kind.mob.attackEveryMs - 40) }
   }
 
+  // Every mob there is, one at a time at a camp of its own (design/mmo.md, *Mobs*: one for each land
+  // of each zone, 45 of them, most of which no other case here stands in front of): it sets upon
+  // whoever comes within its reach, closes to where it strikes from, and lands its own blow again
+  // and again, each for that blow's damage and no oftener than it may
+  @Test def everyMobThereIsSetsUponWhoeverComesNearAndLandsItsOwnBlow(): Unit = Sim() { clock =>
+    assertEquals(45, CharacterDef.mobs.size)
+    for (kind <- CharacterDef.mobs) {
+      val name = kind.displayName
+      val m = zone(clock, kind.id.name)
+      val mob = mobs(m).head
+      assertSame(s"the camp's $name", kind, mob.kind)
+      val blow = ProjectileDef.get(kind.primaryProjectileType)
+      val traits = kind.mob
+      // Just inside its reach of where it stands, on open ground
+      val p = tough(m.join(CharacterId.Spaceman, mob.player.getPosition.getX + traits.aggroCells.toInt - 1, mob.player.getPosition.getY))
+      val blows = blowsOn(m, p)
+      m.advance(300)
+      assertSame(s"$name turned on whoever came within ${traits.aggroCells} cells", p, mob.target)
+      m.advance(15000)
+      assertTrue(s"$name struck, again and again: ${blows.size} blows in fifteen seconds", blows.size >= 4)
+      blows.foreach { case (_, took) => assertEquals(s"$name's ${blow.name} does its own damage", blow.damage, took) }
+      val struckAt = blows.map(_._1).toSeq
+      struckAt.zip(struckAt.drop(1)).foreach { case (a, b) =>
+        assertTrue(s"$name: ${b - a}ms between two blows", b - a >= traits.attackEveryMs - 40) }
+      // Where it ends up: beside them, or for one that shoots a few cells off and within its throw
+      val apart = cells(mob.player, p)
+      if (traits.standOffCells > 2f) {
+        assertTrue(s"$name stands off to shoot: $apart cells from its prey", apart >= 2.0 && apart <= blow.maxRange + 1.0)
+        // and what it leaves behind it, it leaves on its prey
+      } else assertTrue(s"$name came for them: $apart cells", apart <= 2.5)
+      assertFalse(s"$name's blow did nothing to itself", mob.player.isDead || mob.player.getHealth < kind.maxHealth)
+    }
+  }
+
   @Test def itsFirstBlowComesAMomentAfterItTurnsOnSomeone(): Unit = Sim() { clock =>
     val m = zone(clock, "Yeti")
     val yeti = mobs(m).head

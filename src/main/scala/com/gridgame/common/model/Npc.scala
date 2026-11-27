@@ -2,18 +2,27 @@ package com.gridgame.common.model
 
 /**
  * Where one of the world's people stands in a zone of the MMO's world (worlds/realm/<zone>.json,
- * `npcs`; design/mmo.md, *Quests*): on the cell (x, y), in the zone's region. `npc` is who, as the
- * map names them, an [[NpcDef]]'s key ("aldric": [[NpcDef.named]]). The map says where and the code
- * says who, as a [[Camp]] names its mob: someone the code doesn't know stands nowhere.
+ * `npcs`; design/mmo.md, *Quests*): on the cell (x, y). `npc` is who, as the map names them, an
+ * [[NpcDef]]'s key ("aldric": [[NpcDef.named]]). The map says where and the code says who, as a
+ * [[Camp]] names its mob: someone the code doesn't know stands nowhere.
+ *
+ * Some stand in the zone's town, before the middle of its region; the rest out in its wilds, each in
+ * one of its lands, beside a road or a trail through it. `area` is that land, by the name the map's
+ * generator knows it by ("pasture", "icefield": scripts/generate_realm.py, `GIVERS`), as a camp's is,
+ * or null for someone who stands in the town. It is the land their quest's mob lives in
+ * (`WorldMapsTest` holds the maps to it): the game reads none of it.
  *
  * An NPC is no player of the zone's match: nothing strikes them, nothing is told of them, and they
  * stop no step and no shot. Both ends know where they are from the map, the client to draw them and
  * the server to judge whether whoever asks something of them is near enough ([[Quest.inReach]]).
  */
-final case class Npc(npc: String, x: Int, y: Int) {
+final case class Npc(npc: String, x: Int, y: Int, area: String = null) {
   /** Who stands here, or null if the code knows nobody of that name. Looked up once: the renderer
     * asks every frame. */
   val who: NpcDef = NpcDef.named(npc)
+
+  /** Whether they stand out in the zone's wilds, in one of its lands, rather than in its town. */
+  def inTheWilds: Boolean = area != null
 
   /** How far (px, py) is from where they stand, in cells. Allocates nothing. */
   def cellsFrom(px: Double, py: Double): Double = Math.hypot(px - x, py - y)
@@ -35,7 +44,15 @@ final case class NpcDef(id: Byte, key: String, name: String, role: String, zone:
 object NpcDef {
   import CharacterId._
 
-  /** Everyone, in id order: one for each zone of the world. */
+  /**
+   * Everyone, in id order: five in each zone, one for each of its lands' mobs (design/mmo.md, *Mobs*),
+   * each with that mob's quest. The first nine are the zones' first givers, who stand in the towns
+   * and ask for the zones' first mobs; then each zone's other four, in the order of the zones' first
+   * givers: one more in its town, who asks for what lives in the land round the town, and three out
+   * in the zone's wilds, each in the land whose mob they ask for (where each stands is the map's to
+   * say: scripts/generate_realm.py, `GIVERS`). No two wear one look, and none the Wizard's, which is
+   * the face of the game and the look a player is likeliest to be wearing.
+   */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
     NpcDef(1, "rowan", "Rowan", "Forester of the Wildwood", "wildwood", Ranger),
@@ -45,7 +62,52 @@ object NpcDef {
     NpcDef(5, "kessa", "Kessa", "Colony Foreman", "colony", Pilot),
     NpcDef(6, "varga", "Varga", "Forgemaster", "cinderlands", Blacksmith),
     NpcDef(7, "zahir", "Zahir", "Caravan Master", "dunes", Sandstorm),
-    NpcDef(8, "thalia", "Thalia", "Oracle of the Acropolis", "acropolis", Cleric)
+    NpcDef(8, "thalia", "Thalia", "Oracle of the Acropolis", "acropolis", Cleric),
+    // The Citadel: the reeve in the town; the goosegirl, the knight and the woodcutter out in its wilds
+    NpcDef(9, "hollis", "Reeve Hollis", "Reeve of the Fields", "citadel", Druid),
+    NpcDef(10, "elsie", "Elsie", "Goosegirl", "citadel", Musician),
+    NpcDef(11, "edric", "Sir Edric", "Knight Errant", "citadel", Paladin),
+    NpcDef(12, "hew", "Hew", "Woodcutter", "citadel", Berserker),
+    // The Wildwood
+    NpcDef(13, "briony", "Mother Briony", "Herbwife", "wildwood", Alchemist),
+    NpcDef(14, "corwin", "Corwin", "Warden of the Old Wood", "wildwood", Warden),
+    NpcDef(15, "pike", "Old Pike", "Fisherman", "wildwood", Earthshaker),
+    NpcDef(16, "morwen", "Morwen", "Witch of the Mire", "wildwood", Warlock),
+    // The Tundra
+    NpcDef(17, "ingrid", "Ingrid", "Frost-Seer", "tundra", Cryomancer),
+    NpcDef(18, "olaf", "Olaf", "Ice Fisher", "tundra", Chef),
+    NpcDef(19, "sigrun", "Sigrun", "Guide of the Crags", "tundra", Valkyrie),
+    NpcDef(20, "yuki", "Yuki", "Keeper of the Springs", "tundra", Samurai),
+    // The Archipelago
+    NpcDef(21, "tobias", "Tobias", "Hide Trader", "archipelago", Gambler),
+    NpcDef(22, "quill", "Professor Quill", "Naturalist", "archipelago", Astronomer),
+    NpcDef(23, "jan", "Salty Jan", "Smuggler", "archipelago", Rogue),
+    NpcDef(24, "pip", "Pip", "Mudlark", "archipelago", Mudslinger),
+    // The Necropolis
+    NpcDef(25, "anselm", "Brother Anselm", "Chaplain of the Barrows", "necropolis", Inquisitor),
+    NpcDef(26, "hester", "Hester", "Bat Hunter", "necropolis", Assassin),
+    NpcDef(27, "elspeth", "Lady Elspeth", "Ghost of the Fen", "necropolis", Wraith),
+    NpcDef(28, "roland", "Sir Roland", "Last Knight of the Old Town", "necropolis", Deathknight),
+    // The Colony
+    NpcDef(29, "okoro", "Marshal Okoro", "Colony Marshal", "colony", Railgunner),
+    NpcDef(30, "tamsin", "Tamsin", "Mining Engineer", "colony", MechPilot),
+    NpcDef(31, "rook", "Rook", "Colony Scout", "colony", Sentinel),
+    NpcDef(32, "lin", "Doctor Lin", "Crystallographer", "colony", Hacker),
+    // The Cinderlands
+    NpcDef(33, "drogan", "Captain Drogan", "Captain of the Ashguard", "cinderlands", MagmaKnight),
+    NpcDef(34, "sabine", "Sabine", "Glasswright", "cinderlands", Runesmith),
+    NpcDef(35, "pyrrha", "Pyrrha", "Firewalker", "cinderlands", Ember),
+    NpcDef(36, "zoltan", "Zoltan", "Demonologist", "cinderlands", Necromancer),
+    // The Dunes
+    NpcDef(37, "nefret", "Nefret", "Keeper of the Lost City", "dunes", Sphinx),
+    NpcDef(38, "wiley", "Old Wiley", "Prospector", "dunes", Bombardier),
+    NpcDef(39, "azhar", "Azhar", "Spirit of the Oases", "dunes", Djinn),
+    NpcDef(40, "sekhem", "Sekhem", "Warden of the Boneyard", "dunes", Anubis),
+    // The Acropolis
+    NpcDef(41, "melissa", "Melissa", "Beekeeper", "acropolis", Bard),
+    NpcDef(42, "theron", "Theron", "Hero of the Hills", "acropolis", Gladiator),
+    NpcDef(43, "pholus", "Pholus", "Archer of the Temples", "acropolis", Centaur),
+    NpcDef(44, "dione", "Dione", "Vintner of the Terraces", "acropolis", Enchantress)
   )
 
   private val byId: Array[NpcDef] = all.toArray
@@ -56,6 +118,6 @@ object NpcDef {
   /** Whoever a map calls `key` (whatever its case), or null. */
   def named(key: String): NpcDef = if (key == null) null else all.find(_.key.equalsIgnoreCase(key)).orNull
 
-  /** Whoever stands in `zone`. */
+  /** Whoever stands in `zone`, in id order. */
   def in(zone: String): Seq[NpcDef] = all.filter(_.zone == zone)
 }

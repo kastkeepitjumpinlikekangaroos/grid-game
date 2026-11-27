@@ -108,25 +108,27 @@ object WorldLoader {
   }
 
   /** Where the map's people stand, if it has any (`npcs`: a zone of the MMO's world, its quest
-    * giver): each who, by the name the code knows them by, and the cell (design/mmo.md, *Quests*). */
+    * givers): each who, by the name the code knows them by, the cell, and for someone out in its wilds
+    * which of the zone's lands they stand in (`area`; design/mmo.md, *Quests*). */
   private def parseNpcs(root: JsonObject): Seq[Npc] = {
     if (!root.has("npcs")) return Nil
     val arr = root.getAsJsonArray("npcs")
     (0 until arr.size()).map { i =>
       val n = arr.get(i).getAsJsonObject
-      Npc(n.get("npc").getAsString, n.get("x").getAsInt, n.get("y").getAsInt)
+      Npc(n.get("npc").getAsString, n.get("x").getAsInt, n.get("y").getAsInt, if (n.has("area")) n.get("area").getAsString else null)
     }
   }
 
   /** Where the map's mobs live, if it has any (`camps`: a zone of the MMO's world): each a disc of
-    * its wilds, the kind of mob it holds and how many (design/mmo.md, *Mobs*). */
+    * its wilds, the kind of mob it holds and how many, and which of the zone's sub-areas it stands in
+    * if the map says (`area`; design/mmo.md, *Mobs*). */
   private def parseCamps(root: JsonObject): Seq[Camp] = {
     if (!root.has("camps")) return Nil
     val arr = root.getAsJsonArray("camps")
     (0 until arr.size()).map { i =>
       val c = arr.get(i).getAsJsonObject
       Camp(c.get("x").getAsInt, c.get("y").getAsInt, c.get("radius").getAsInt, c.get("mob").getAsString,
-        c.get("count").getAsInt)
+        c.get("count").getAsInt, if (c.has("area")) c.get("area").getAsString else null)
     }
   }
 
@@ -139,7 +141,8 @@ object WorldLoader {
   }
 
   /** A zone's gates, if it is a zone of the MMO's world: each a name, the zone and gate it leads to,
-    * its pad (a rectangle), where an arrival through it stands, and the sky of the zone across. */
+    * its pad (a rectangle), where an arrival through it stands, the sky of the zone across, and
+    * whether it is a building's door (`door`: design/mmo.md, *Buildings*). */
   private def parseGates(root: JsonObject): Seq[Gate] = {
     if (!root.has("gates")) return Nil
     val arr = root.getAsJsonArray("gates")
@@ -150,7 +153,8 @@ object WorldLoader {
       Gate(g.get("name").getAsString, g.get("to").getAsString, g.get("toGate").getAsString,
         pad.get("x").getAsInt, pad.get("y").getAsInt, pad.get("width").getAsInt, pad.get("height").getAsInt,
         arrive.get("x").getAsInt, arrive.get("y").getAsInt,
-        if (g.has("sky")) g.get("sky").getAsString else null)
+        if (g.has("sky")) g.get("sky").getAsString else null,
+        g.has("door") && g.get("door").getAsBoolean)
     }
   }
 

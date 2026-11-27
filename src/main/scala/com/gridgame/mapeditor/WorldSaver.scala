@@ -73,6 +73,7 @@ object WorldSaver {
         arrive.addProperty("y", g.arriveY)
         o.add("arrive", arrive)
         if (g.sky != null) o.addProperty("sky", g.sky)
+        if (g.door) o.addProperty("door", true)
         gates.add(o)
       }
       root.add("gates", gates)
@@ -99,12 +100,13 @@ object WorldSaver {
         o.addProperty("radius", c.radius)
         o.addProperty("mob", c.mob)
         o.addProperty("count", c.count)
+        if (c.area != null) o.addProperty("area", c.area)
         camps.add(o)
       }
       root.add("camps", camps)
     }
 
-    // ...and where its people stand: saved without them, a zone would have nobody to give its quest
+    // ...and where its people stand: saved without them, a zone would have nobody to give its quests
     if (state.world.npcs.nonEmpty) {
       val npcs = new JsonArray()
       state.world.npcs.foreach { n =>
@@ -112,6 +114,7 @@ object WorldSaver {
         o.addProperty("npc", n.npc)
         o.addProperty("x", n.x)
         o.addProperty("y", n.y)
+        if (n.area != null) o.addProperty("area", n.area)
         npcs.add(o)
       }
       root.add("npcs", npcs)

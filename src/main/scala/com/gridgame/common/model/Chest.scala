@@ -34,8 +34,29 @@ object Chest {
   /** ...but none of them on the chest, or beside it. */
   val GuardsClearCells: Int = 2
 
-  /** How many guard a chest: as many of the zone's mob as one of its camps has, and one more. */
+  /** How many guard a chest: as many as a camp of their kind has, and one more. */
   def guards(toACamp: Int): Int = if (toACamp <= 0) 0 else toACamp + 1
+
+  /**
+   * The camp a chest at (x, y) takes its guards after: the nearest of the map's camps (the first of
+   * two as near), or null with none. A zone's lands each have a mob of their own (design/mmo.md,
+   * *Mobs*), and a chest is guarded by what lives where it stands: that camp's kind, one more of
+   * them than it has. The maps' audit asks the same of the same camps (scripts/map_audit.py,
+   * `chest_guard_camp`), which is how it knows there is room for them.
+   */
+  def guardedLike(camps: Iterable[Camp], x: Int, y: Int): Camp = {
+    var best: Camp = null
+    var bestD = Long.MaxValue
+    val it = camps.iterator
+    while (it.hasNext) {
+      val c = it.next()
+      val dx = (c.x - x).toLong
+      val dy = (c.y - y).toLong
+      val d = dx * dx + dy * dy
+      if (d < bestD) { best = c; bestD = d }
+    }
+    best
+  }
 
   /** Is (px, py) near enough to a chest at (x, y) to open it, with `slack` cells to spare? */
   def inReach(x: Int, y: Int, px: Double, py: Double, slack: Double = 0.0): Boolean =

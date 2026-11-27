@@ -5,29 +5,38 @@ import org.junit.Assert._
 import org.junit.Test
 
 /**
- * The MMO's quests as data, and the rules a quest log keeps (design/mmo.md, *Quests*): someone for
- * each zone, each with a quest to kill so many of a mob; a quest taken once, counting kills of its
- * own mob while it is active and no further than it asks, handed in only with them all, given up
- * only while it is active; and a log said by someone else (the server to a client, a zone to the
- * next) kept inside those rules.
+ * The MMO's quests as data, and the rules a quest log keeps (design/mmo.md, *Quests*): five people
+ * in each zone, one for each of its lands' mobs, each with a quest to kill so many of it; a quest
+ * taken once, counting kills of its own mob while it is active and no further than it asks, handed
+ * in only with them all, given up only while it is active; and a log said by someone else (the
+ * server to a client, a zone to the next) kept inside those rules.
  */
 class QuestTest {
   private val Rats = QuestDef.get(0)
 
-  @Test def everyZoneHasSomeoneWithAQuest(): Unit = {
-    assertEquals("someone in every zone, and one each", WorldRegistry.MmoZones.sorted, NpcDef.all.map(_.zone).sorted)
+  @Test def everyZoneHasSomeoneWithAQuestForEachOfItsMobs(): Unit = {
+    // Five in every zone, one for each of its lands' mobs: the first nine the zones' first givers, in
+    // the order of the zones' quests, then each zone's other four in that order
+    assertEquals("five in every zone", WorldRegistry.MmoZones.flatMap(z => Seq.fill(5)(z)).sorted, NpcDef.all.map(_.zone).sorted)
     assertEquals("ids from 0, in order", NpcDef.all.indices.map(_.toByte), NpcDef.all.map(_.id))
+    assertEquals("the zones' first givers first, one a zone", WorldRegistry.MmoZones.sorted, NpcDef.all.take(9).map(_.zone).sorted)
+    assertEquals("then each zone's four together, in the first nine's order", NpcDef.all.take(9).map(_.zone).flatMap(z => Seq.fill(4)(z)),
+      NpcDef.all.drop(9).map(_.zone))
     assertEquals("nobody's key twice", NpcDef.all.size, NpcDef.all.map(_.key.toLowerCase).distinct.size)
     assertEquals("nobody's name twice", NpcDef.all.size, NpcDef.all.map(_.name).distinct.size)
     assertEquals("nobody's look twice", NpcDef.all.size, NpcDef.all.map(_.look).distinct.size)
+    assertFalse("nobody in the Wizard's, the face of the game", NpcDef.all.exists(_.look == CharacterId.Wizard))
     for (n <- NpcDef.all) {
       assertSame(n, NpcDef.get(n.id))
       assertSame("by the name a map gives them, whatever its case", n, NpcDef.named(n.key.toUpperCase))
-      assertEquals(Seq(n), NpcDef.in(n.zone))
+      assertTrue(s"${n.name} is among whoever stands in ${n.zone}", NpcDef.in(n.zone).contains(n))
+      assertTrue(s"${n.name}'s key is a word a map can name them by", n.key.matches("[a-z]+"))
       assertTrue(s"${n.name} wears a character's look, not a mob's", CharacterDef.isValid(n.look.id))
       assertTrue(s"${n.name} is something", n.role.nonEmpty)
       assertEquals(s"${n.name} has a quest", 1, QuestDef.givenBy(n).size)
     }
+    for (z <- WorldRegistry.MmoZones)
+      assertEquals(s"$z's in id order", NpcDef.all.filter(_.zone == z), NpcDef.in(z))
     assertNull(NpcDef.get(99))
     assertNull(NpcDef.get(-1))
     assertNull(NpcDef.named("nobody"))
@@ -39,20 +48,28 @@ class QuestTest {
     assertEquals(QuestDef.Count, QuestDef.all.size)
     assertEquals("ids from 0, in order", QuestDef.all.indices.map(_.toByte), QuestDef.all.map(_.id))
     assertEquals("no title twice", QuestDef.Count, QuestDef.all.map(_.title).distinct.size)
-    assertEquals("a quest for every mob, and each mob one quest's", CharacterDef.mobs.map(_.id).toSet, QuestDef.all.map(_.mob).toSet)
+    // A quest for every mob there is (each of a zone's five lands has a mob of its own), and each
+    // mob one quest's: the first nine for the first nine mobs there were, the zones' first
+    assertEquals("a quest for every mob", CharacterDef.mobs.map(_.id).toSet, QuestDef.all.map(_.mob).toSet)
+    assertEquals("and each one quest's", CharacterDef.mobs.size, QuestDef.Count)
+    assertEquals("the zones' first givers' for the first nine mobs", CharacterDef.mobs.take(9).map(_.id).toSet,
+      QuestDef.all.take(9).map(_.mob).toSet)
+    assertEquals("each giver's quest has their id", QuestDef.all.map(_.id), QuestDef.all.map(_.giver.id))
     for (q <- QuestDef.all) {
       assertSame(q, QuestDef.get(q.id))
       assertTrue(s"'${q.title}' is for a mob", CharacterDef.isMob(q.mob.id))
       assertSame(q.target, CharacterDef.get(q.mob))
       assertEquals(q.giver.zone, q.zone)
-      // "X should be reasonably large so this takes the player a while": by the kind of mob, the
-      // ones that run by the dozen and the ones that lumber one fight at a time
+      // How many is by how many its land holds (WorldMapsTest holds each to its land's mobs): the ones
+      // that run by the dozen, the ones that lumber by the handful, and no quest of a kill or two
       val lumbers = q.target.moveSpeed < 0.6f
       assertTrue(s"'${q.title}' asks for ${q.count} ${q.target.displayName}",
-        if (lumbers) q.count >= 20 && q.count <= 30 else q.count >= 40 && q.count <= 60)
+        if (lumbers) q.count >= 6 && q.count <= 30 else q.count >= 15 && q.count <= 60)
       for ((what, text) <- Seq("offer" -> q.offer, "underway" -> q.underway, "ready" -> q.ready, "thanks" -> q.thanks))
         assertTrue(s"'${q.title}' says something as its $what", text.length > 15)
+      assertTrue(s"'${q.title}' is short enough for the tracker", q.title.length <= 24)
       assertTrue("a kill of its mob counts toward it", QuestDef.countingKillsOf(q.mob.id).contains(q))
+      assertEquals("and toward no other", 1, QuestDef.countingKillsOf(q.mob.id).length)
     }
     assertNull(QuestDef.get(QuestDef.Count))
     assertNull(QuestDef.get(-1))
@@ -144,6 +161,8 @@ class QuestTest {
     val npc = Npc("aldric", 50, 50)
     assertSame(NpcDef.named("aldric"), npc.who)
     assertNull("someone the game doesn't know stands nowhere", Npc("nobody", 1, 1).who)
+    assertFalse("in the town", npc.inTheWilds)
+    assertTrue("out in a land of the zone's", Npc("elsie", 1, 1, "pasture").inTheWilds)
     assertTrue(Quest.inReach(npc, 50, 50))
     assertTrue("at the end of a talk", Quest.inReach(npc, 50 + Quest.TalkCells, 50))
     assertFalse("and a hair past it", Quest.inReach(npc, 50 + Quest.TalkCells + 0.01, 50))

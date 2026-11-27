@@ -664,9 +664,10 @@ object GameServer {
   val RefreshPurgeIntervalMs: Long = 3600000L
 
   /** The zones the zone server inside a server with no control port may host at once: every zone of the
-    * world and a second copy of each (design/mmo.md, *Copies of a zone*). One process holds about one
-    * zone's crowd (*How many it holds*): the room is for zones of a few players each, and for a copy of one
-    * whose seats were set low (`--zone-seats`), not for the world at its seats. */
+    * world and a second copy of each (design/mmo.md, *Copies of a zone*); the insides of the towns'
+    * buildings take none of it (*Buildings*). One process holds about one zone's crowd (*How many it
+    * holds*): the room is for zones of a few players each, and for a copy of one whose seats were set low
+    * (`--zone-seats`), not for the world at its seats. */
   val OwnZoneRoom: Int = WorldRegistry.MmoZones.size * 2
 
   /** The port the zone server inside a server with no control port listens on for players:

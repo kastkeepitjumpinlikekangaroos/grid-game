@@ -72,6 +72,39 @@ class GameClientMobsTest {
     assertEquals("two kills in the feed, and no mob", 2, c.killFeed.size)
   }
 
+  // Mobs' ids run past 127 (design/mmo.md, *Mobs*: one for each land of each zone), which are
+  // negative bytes: a KILL carries its victim's character plus one, and read signed that was "not
+  // said" from the Giant Toad (127) on, a mob's death counted as a player's on every scoreboard
+  @Test def aMobWhoseIdIsPast127IsStillAMob(): Unit = {
+    t.startMatch(spawn = (5, 5))
+    val late = Seq(CharacterId.GiantToad, CharacterId.SnappingTurtle, CharacterId.Penguin, CharacterId.BronzeBull)
+    assertEquals(Seq(127, 128, 129, 156), late.map(_.id & 0xFF))
+    for ((kind, i) <- late.zipWithIndex) {
+      val id = Mob.id(40 + i)
+      val name = CharacterDef.get(kind).displayName
+      t.join(id, 9 + i, 9, name = name, charId = kind.id)
+      val p = c.getPlayers.get(id)
+      assertEquals(kind.id, p.getCharacterId)
+      assertEquals(s"$name's own health", CharacterDef.get(kind).maxHealth, p.getMaxHealth)
+      assertEquals(name, com.gridgame.client.i18n.I18n.characterName(CharacterDef.get(p.getCharacterId)))
+      // Killed by us: a death and nothing else
+      t.gameEvent(GameEvent.KILL, who = t.id, target = id, kills = 0, rank = kind.id + 1, spawn = (9 + i, 9))
+      assertTrue(s"$name dead on our screen", p.isDead)
+      assertEquals(s"$name is no kill of ours", (0, 0, 0), (c.killCount, c.killStreak, c.killFeed.size))
+      assertNull(c.lastKill)
+      assertEquals((0, 0), (c.killsOf(t.id), c.deathsOf(id)))
+    }
+    // And one of them killing us is named for what it is, its face kept for the feed
+    val bull = Mob.id(43)
+    t.gameEvent(GameEvent.RESPAWN, who = bull, spawn = (12, 9))
+    t.gameEvent(GameEvent.KILL, who = bull, target = t.id, kills = 1)
+    assertTrue(c.getIsDead)
+    assertEquals(("Bronze Bull", CharacterId.BronzeBull.id), (c.lastKillerCharacterName, c.lastKillerCharacter))
+    val feed = c.killFeed.get(c.killFeed.size - 1)
+    assertEquals(("Bronze Bull", CharacterId.BronzeBull.id), (feed.killerName, feed.killerCharacter))
+    assertTrue("a character the HUD can draw the face of", CharacterDef.isKnown(feed.killerCharacter))
+  }
+
   @Test def someoneElsesKillOfAMobSaysNothing(): Unit = {
     inAMatch()
     mobKilled(foe)

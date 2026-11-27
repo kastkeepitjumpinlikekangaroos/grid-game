@@ -25,8 +25,9 @@ import com.gridgame.client.gl.{DrawStream, GLTexture, ShaderProgram, SpriteBatch
  *  the GPU within the bench's noise, allocates nothing more, and the ground phase takes 0.65 ms more
  *  in the GPU profiler.
  *
- * The layers are read from the map once, and again round any cell whose tile has changed (a fence
- * put down or gone), looked for among the cells on screen every frame.
+ * The layers are read from the map once, by whoever loads it and on its thread (TerrainTables: for a
+ * zone of the MMO's world it was 20 ms of this one's first frame there), and again round any cell
+ * whose tile has changed (a fence put down or gone), looked for among the cells on screen every frame.
  */
 private[render] final class GroundEdgePainter(ctx: RenderContext) {
   import ctx._
@@ -80,7 +81,7 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
           // the top quarter reaches the patches above too; where all of those are the cell's own
           // ground the shader would draw nothing, so the quarter isn't drawn. Next to a cell an edge
           // only touches at a corner, that is three quarters of it
-          val own = (mid >> 4) & 0xF
+          val own = (mid >> Bits) & Mask
           val flatN = same(top, 0, own) && same(top, 1, own) && same(mid, 0, own)
           val flatE = same(top, 1, own) && same(top, 2, own) && same(mid, 2, own)
           val flatS = same(mid, 2, own) && same(bot, 1, own) && same(bot, 2, own)
@@ -119,19 +120,23 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
     if (begun) batch.end()
   }
 
-  /** The layers of cells (x - 1, y), (x, y), (x + 1, y), off the map the nearest on it, four bits
+  // A layer in a quad's colour: five bits, three layers to a number (GroundEdges.Bits)
+  private val Bits = GroundEdges.Bits
+  private val Mask = (1 << Bits) - 1
+
+  /** The layers of cells (x - 1, y), (x, y), (x + 1, y), off the map the nearest on it, five bits
     * apiece (as a float in the quad's colour, exact). */
   @inline private def row3(x: Int, y: Int): Int = {
     val base = (if (y < 0) 0 else if (y >= h) h - 1 else y) * w
     val x0 = if (x - 1 < 0) 0 else x - 1
     val x2 = if (x + 1 >= w) w - 1 else x + 1
-    (layers(base + x0) & 0xF) | ((layers(base + x) & 0xF) << 4) | ((layers(base + x2) & 0xF) << 8)
+    (layers(base + x0) & Mask) | ((layers(base + x) & Mask) << Bits) | ((layers(base + x2) & Mask) << (2 * Bits))
   }
 
   /** Whether the i-th cell of a row of three reads as `own`, as the shader reads it: a cell that takes
     * no part is read as the cell's own ground. */
   @inline private def same(row: Int, i: Int, own: Int): Boolean = {
-    val l = (row >> (4 * i)) & 0xF
+    val l = (row >> (Bits * i)) & Mask
     l == 0 || l == own
   }
 
@@ -164,19 +169,11 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
   private def load(world: WorldData): Unit = {
     this.world = world
     w = world.width; h = world.height
-    layers = GroundEdges.layers(world)
-    tiles = new Array[Tile](w * h)
-    edged = new Array[Boolean](w * h)
-    var y = 0
-    while (y < h) {
-      var x = 0
-      while (x < w) {
-        tiles(y * w + x) = world.tiles(y)(x)
-        edged(y * w + x) = GroundEdges.hasEdge(layers, w, h, x, y)
-        x += 1
-      }
-      y += 1
-    }
+    // Read from the map by whoever loaded it, off this thread (TerrainTables); ours to keep up from here
+    val tables = TerrainTables.of(world)
+    layers = tables.layers
+    tiles = tables.tiles
+    edged = tables.edged
   }
 
   /** Cell (x, y) is another tile now: its layer and its neighbours' (a prop's ground is one of the
@@ -210,7 +207,7 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
 private object GroundEdgePainter {
   /** The sprite batch's vertices: a corner on the screen, its point of the cell (the cell's centre
     * is 0, its corners 0.5 off it), and the nine layers round the cell, a row of three in each of the
-    * colour's first three channels, four bits a layer (0 for one that takes no part) — the same at
+    * colour's first three channels, five bits a layer (0 for one that takes no part) — the same at
     * every corner, and handed on whole. */
   val VERT: String =
     """#version 330 core
@@ -251,7 +248,7 @@ private object GroundEdgePainter {
       |
       |// The cell (dx, dy) from this one, each -1 to 1: its layer, or this cell's where it takes no part
       |int layerAt(int dx, int dy) {
-      |  int l = (rows[dy + 1] >> (4 * (dx + 1))) & 15;
+      |  int l = (rows[dy + 1] >> (${GroundEdges.Bits} * (dx + 1))) & ${(1 << GroundEdges.Bits) - 1};
       |  return l == 0 ? own : l;
       |}
       |
@@ -279,7 +276,7 @@ private object GroundEdgePainter {
       |void main() {
       |  vec2 p = vCell;
       |  rows = ivec3(vLayers.xyz + 0.5);
-      |  own = (rows.y >> 4) & 15;
+      |  own = (rows.y >> ${GroundEdges.Bits}) & ${(1 << GroundEdges.Bits) - 1};
       |  vec2 f; ivec4 l = corners(p, f);
       |  vec2 fa; ivec4 la = corners(p - vec2(uLiftA), fa);
       |  vec2 fb; ivec4 lb = corners(p - vec2(uLiftB), fb);

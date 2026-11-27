@@ -18,6 +18,9 @@ Writes:
   town.png     a town: its buildings (a ring of walls round a core of roof) and its streets' props
   wilds.png    the detail grounds lying in swathes over their plain ground, a farm's fields, and
                the wilds' props, biome by biome
+  buildings.png  the MMO's buildings players walk into: a street of their doors (each its step
+               and its sign), the step and the signs on every ground, and a tavern, a shop and a
+               bank inside, a room each
   map_*.png    with --map: a window of a real map around --at (default: its centre)
 
 Scenes are composed the way GLGameRenderer draws the world -- ground, pools and
@@ -33,6 +36,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cliff_art  # noqa: E402
 import generate_tiles as gt  # noqa: E402
 from sprite_base import DRAW_SIZE, FOOT_LINE  # noqa: E402
 
@@ -44,7 +48,8 @@ NAMES = {tid: name for (tid, name, form, fn) in gt.TILES}
 PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8,
                43: 42, 44: 42, 46: 45, 47: 45, 49: 45, 51: 50, 52: 50, 54: 50, 55: 45,
                65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22,
-               85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21}
+               85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21,
+               97: 22, 98: 22, 99: 22, 100: 95, 101: 95, 102: 95, 103: 95, 104: 95, 105: 95}
 
 
 def _font(size):
@@ -57,7 +62,8 @@ def _font(size):
 
 
 # Props a map sets out in rows, which pick their variant by Tile.scattered
-SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93}
+SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
+             97, 98, 99, 100, 101, 102, 103, 104, 105}
 
 
 def scattered(x, y):
@@ -94,6 +100,28 @@ def ground_under(grid, x, y):
     return first if first is not None else own
 
 
+def ground_beside(grid, x, y):
+    """Cliffs.groundUnder: the ground or pool that shows under a cell of rock where its corners are
+    rounded off, which is at a corner neither of whose two edge neighbours is its own rock: the first
+    among the neighbours at such corners (south, east, west, north); a prop's own ground for a prop;
+    None where none shows."""
+    own = grid[y][x]
+
+    def open_(nx, ny):
+        return not (0 <= ny < len(grid) and 0 <= nx < len(grid[0])) or grid[ny][nx] != own
+    s_, e_, w_, n_ = open_(x, y + 1), open_(x + 1, y), open_(x - 1, y), open_(x, y - 1)
+    for (dx, dy, at_corner) in ((0, 1, s_ and (e_ or w_)), (1, 0, e_ and (s_ or n_)), (-1, 0, w_ and (s_ or n_)),
+                                (0, -1, n_ and (e_ or w_))):
+        nx, ny = x + dx, y + dy
+        if at_corner and 0 <= ny < len(grid) and 0 <= nx < len(grid[0]):
+            t = grid[ny][nx]
+            if FORMS.get(t) in (gt.GROUND, gt.POOL):
+                return t
+            if FORMS.get(t) == gt.PROP:
+                return PROP_GROUND.get(t, 0)
+    return None
+
+
 def compose(atlas, grid, tick=0, sprites=()):
     """Draw a grid of tile ids ([row][col], row = world y) the way the game does."""
     h, w = len(grid), len(grid[0])
@@ -110,6 +138,8 @@ def compose(atlas, grid, tick=0, sprites=()):
         c = cell(atlas, tid, frame)
         img.alpha_composite(c, (int(sx - 40), int(sy - (CH - 20))))
 
+    # the rock that stands in masses, drawn as the game draws it (Cliffs, cliff_art.py)
+    rock = cliff_art.grid_levels(grid)
     for y in range(h):
         for x in range(w):
             t = grid[y][x]
@@ -121,11 +151,18 @@ def compose(atlas, grid, tick=0, sprites=()):
                 put(t, (tick + x * 7 + y * 13) % 4, x, y)
             elif form == gt.PROP:
                 put(ground_under(grid, x, y), variant, x, y)
+            elif (x, y) in rock:
+                under = ground_beside(grid, x, y)
+                if under is not None:
+                    put(under, (tick + x * 7 + y * 13) % 4 if FORMS[under] == gt.POOL else variant, x, y)
     for y in range(h):
         for x in range(w):
             t = grid[y][x]
             form = FORMS[t]
-            if form == gt.BLOCK:
+            if (x, y) in rock:
+                sx, sy = at(x, y)
+                cliff_art.draw_rock(img, atlas, len(gt.TILES), grid, rock, x, y, sx, sy)
+            elif form == gt.BLOCK:
                 put(t, (tick + x * 7 + y * 13) % 4, x, y)
             elif form == gt.PROP:
                 put(t, variant_at(t, x, y), x, y)
@@ -448,6 +485,86 @@ def wilds(atlas, out):
     img.save(os.path.join(out, "wilds.png"))
 
 
+# The MMO's buildings: a street of doors, each marked by its sign with its step before it (which is
+# where stepping in takes you inside), the step and the signs on every other ground, and a room of
+# each kind inside (the near walls left off, as a doll's house). The two walls behind a room are
+# its back walls; its door out is a gap in the left one, the step in it.
+BUILDINGS = [
+    ("a street of doors", {"c": 22, "1": 58, "2": 59, "3": 60, "4": 61, "5": 62, "T": 94, "S": 97, "s": 98, "b": 99,
+                           "*": 69, "!": 68, "@": 73},
+     ["cccccccccccccccccccc",
+      "c11111cc33333cc5555c",
+      "c12221cc34443cc5555c",
+      "c11111cc33333cc5555c",
+      "cTTTSccsTTTcccTTTbcc",
+      "cTTTcccccTTTccTTTccc",
+      "c*cccc@cccccc!ccc*cc",
+      "cccccccccccccccccccc"], ((5, 6), (9, 7), (16, 6))),
+    ("the step and the signs on snow, sand, a deck and boards", {"n": 8, "u": 2, "#": 16, ".": 95, "T": 94, "S": 97,
+                                                                "s": 98, "b": 99, "N": 38, "P": 37, "X": 18},
+     ["nnnnnnnnnnuuuuuuuuuu",
+      "nNnnnnnnnnuuuuuuuPuu",
+      "nnTTTSnnnnuuTTTsuuuu",
+      "nnTTTnnnnnuuTTTuuuuu",
+      "nnnnnnnnnnuuuuuuuuuu",
+      "##########..........",
+      "##TTTb####..TTTS....",
+      "##TTT#####..TTT.....",
+      "#X########..........",
+      "####################"], ((4, 4), (14, 4), (4, 8), (14, 8))),
+    ("a tavern", {"H": 58, ".": 95, "r": 96, "T": 94, "t": 100, "B": 101, "C": 102, "S": 103, "F": 104, "L": 69},
+     ["HHHHHHHHHHHHHHH",
+      "HBBBBBB..LFL.BH",
+      "H........rrr..H",
+      "H........rrr..H",
+      "HCCCCCC..rrr..H",
+      "H.............H",
+      "H..t...t...t..H",
+      "H.............H",
+      "HB..t...t...t.H",
+      "HHHHHHTTTHHHHHH"], ((4, 1), (6, 5), (10, 7))),
+    ("a shop", {"H": 58, ".": 95, "T": 94, "B": 101, "C": 102, "S": 103, "k": 66, "F": 104, "t": 100},
+     ["HHHHHHHHHHHHHHH",
+      "HSSSSSSSSSSSSkH",
+      "HS...........BH",
+      "HS.....CCCCC..H",
+      "HS............H",
+      "HS...t....t...H",
+      "HS............H",
+      "Hk.........B..H",
+      "Hkk.........BBH",
+      "HHHHHTTTHHHHHHH"], ((5, 2), (6, 5))),
+    ("a bank", {"L": 63, ".": 3, "r": 96, "T": 94, "C": 102, "S": 103, "X": 105, "F": 104, "O": 72, "*": 69},
+     ["LLLLLLLLLLLLLLL",
+      "L.*XXXXXXXXX*.L",
+      "L.............L",
+      "L..CCCCCCCCC..L",
+      "L.....rrr.....L",
+      "L.O...rrr..O..L",
+      "L.....rrr.....L",
+      "L.O...rrr..O..L",
+      "L.....rrr.....L",
+      "LLLLLLTTTLLLLLL"], ((4, 2), (7, 6))),
+]
+
+
+def buildings(atlas, out):
+    people = (character("wizard"), character("druid"))
+    font = _font(14)
+    imgs = []
+    for (name, legend, rows, at) in BUILDINGS:
+        grid = [[legend[ch] for ch in row] for row in rows]
+        im = compose(atlas, grid, sprites=[(x, y, people[i % 2]) for i, (x, y) in enumerate(at)])
+        ImageDraw.Draw(im).text((10, 8), name, font=font, fill=(20, 30, 40))
+        imgs.append(im)
+    w = max(i.width for i in imgs)
+    h = max(i.height for i in imgs)
+    img = Image.new("RGBA", (w * 2, h * ((len(imgs) + 1) // 2)), (150, 200, 240, 255))
+    for k, im in enumerate(imgs):
+        img.alpha_composite(im, ((k % 2) * w, (k // 2) * h))
+    img.save(os.path.join(out, "buildings.png"))
+
+
 def map_window(atlas, out, path, at, radius=14):
     data = json.load(open(path))
     rows = [list(map(int, r.split())) for r in data["layers"][0]["data"]]
@@ -477,10 +594,11 @@ def main():
     scenes(atlas, args.out)
     town(atlas, args.out)
     wilds(atlas, args.out)
+    buildings(atlas, args.out)
     if args.map:
         at = tuple(int(v) for v in args.at.split(",")) if args.at else None
         map_window(atlas, args.out, args.map, at)
-    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png, town.png, wilds.png")
+    print(f"Wrote {args.out}/sheet.png, fields.png, scenes.png, town.png, wilds.png, buildings.png")
 
 
 if __name__ == "__main__":

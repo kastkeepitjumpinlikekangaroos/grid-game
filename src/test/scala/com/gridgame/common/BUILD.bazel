@@ -9,3 +9,15 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The MMO's zones as the registry names them: the nine, the insides of their towns' buildings, and the
+# numbers a CROSSING names each by (design/mmo.md, *Buildings*)
+scala_junit_test(
+    name = "world_registry_test",
+    srcs = ["WorldRegistryTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)

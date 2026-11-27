@@ -285,6 +285,38 @@ class GameClientQuestsTest {
     assertTrue("the log stays up", panel.isLog)
   }
 
+  @Test def theWheelOverTheLogScrollsItAndNothingElse(): Unit = {
+    inTheWorld()
+    for (q <- QuestDef.all) c.questLog.set(q.id, QuestState.Active, 1)
+    press(GLFW_KEY_L)
+    panel.layoutLog(1280f, 480f)
+    val shown = panel.rows
+    assertTrue(shown < QuestDef.Count)
+    // Over the card: a row a notch, down the log as the wheel turns toward us
+    mouse.onCursorPos(panel.panelX + 20f, panel.panelY + 20f)
+    mouse.onScroll(-1.0)
+    panel.layoutLog(1280f, 480f)
+    assertEquals(1, panel.rowsAbove)
+    // A trackpad's fractions add up to a row
+    mouse.onScroll(-0.5)
+    panel.layoutLog(1280f, 480f)
+    assertEquals(1, panel.rowsAbove)
+    mouse.onScroll(-0.5)
+    panel.layoutLog(1280f, 480f)
+    assertEquals(2, panel.rowsAbove)
+    mouse.onScroll(2.0)
+    panel.layoutLog(1280f, 480f)
+    assertEquals(0, panel.rowsAbove)
+    // Off the card, nothing; and nothing went to the game either way
+    mouse.onCursorPos(5f, 5f)
+    mouse.onScroll(-3.0)
+    panel.layoutLog(1280f, 480f)
+    assertEquals(0, panel.rowsAbove)
+    assertTrue(panel.isLog)
+    assertEquals("nothing asked of the server", Nil, asked)
+    assertEquals("no shot", Nil, t.sentSpawns)
+  }
+
   @Test def anyOtherKeyPutsACardAwayAndStillDoesWhatItDoes(): Unit = {
     inTheWorld()
     press(GLFW_KEY_F)

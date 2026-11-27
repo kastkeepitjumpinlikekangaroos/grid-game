@@ -14,6 +14,10 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
 private[render] final class ProjectilePainter(ctx: RenderContext) {
   import ctx._
 
+  /** Every projectile's look made now (GLProjectileRenderers builds them all the first time anything
+    * asks it for one: 15 to 20 ms), as the window opens, not in the frame of the match's first shot. */
+  def warmUp(): Unit = GLProjectileRenderers.getRenderer(0.toByte)
+
   def draw(proj: Projectile): Unit = {
     val px = proj.getX.toDouble
     val py = proj.getY.toDouble

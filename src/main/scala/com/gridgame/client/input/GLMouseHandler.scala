@@ -21,7 +21,8 @@ import com.gridgame.common.diagnostics.Recording.{InputDevice, Keys}
  *
  * While a quest card is up (`quests`, the MMO's: render/QuestPanel) the left button is the card's: a
  * click on it works it, a click off it puts it away, and neither is a shot. The aim still follows the
- * pointer, since the game goes on under a card.
+ * pointer, since the game goes on under a card. The wheel scrolls the quest log, over it, and is
+ * nothing to the game otherwise.
  */
 class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = new MatchMenu(),
                      quests: QuestPanel = null) {
@@ -93,4 +94,23 @@ class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = n
     if (action == GLFW_PRESS) client.pressPrimary()
     else if (action == GLFW_RELEASE) client.releasePrimary()
   }
+
+  /** Called from GLFW scroll callback (`dy` notches, up the positive way): the quest log scrolled, a row
+    * a notch, while it is up and the pointer is over it. A trackpad's fractions are added up until they
+    * come to a notch. */
+  def onScroll(dy: Double): Unit = {
+    if (menu.isOpen || quests == null || !quests.isLog || !quests.overPanel(_cursorX.toFloat, _cursorY.toFloat)) {
+      wheel = 0.0
+      return
+    }
+    wheel -= dy
+    val rows = wheel.toInt
+    if (rows != 0) {
+      wheel -= rows
+      quests.scroll(rows)
+    }
+  }
+
+  // What the wheel has turned that doesn't yet come to a row
+  private var wheel = 0.0
 }

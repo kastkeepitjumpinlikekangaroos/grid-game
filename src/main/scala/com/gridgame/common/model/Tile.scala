@@ -89,6 +89,8 @@ object Tile {
     val name = "wall"
     val walkable = false
     val color = 0xFFCEBC9C // Sandstone bricks
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Sand
   }
 
   case object Tree extends Tile {
@@ -144,7 +146,9 @@ object Tile {
     val id = 11
     val name = "mountain"
     val walkable = false
-    val color = 0xFFA0968C // Grey crag
+    val color = 0xFF9C9AB0 // Slate
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Dirt
   }
 
   case object Fence extends Tile {
@@ -292,7 +296,9 @@ object Tile {
     val id = 29
     val name = "cliff"
     val walkable = false
-    val color = 0xFFB67C4C // Earth under grass
+    val color = 0xFFBE8252 // Earth under grass
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Dirt
   }
 
   case object Ash extends Tile {
@@ -315,7 +321,9 @@ object Tile {
     val id = 32
     val name = "basalt"
     val walkable = false
-    val color = 0xFF56526C // Dark columns
+    val color = 0xFF605A7A // Dark columns
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Cinder
   }
 
   /** Stony ground: dirt with a scatter of pebbles on it, a detail ground of the dirt's (see
@@ -391,7 +399,9 @@ object Tile {
     val id = 41
     val name = "ice_block"
     val walkable = false
-    val color = 0xFFA6DCF6 // Glacier blue
+    val color = 0xFFA6DEFA // Glacier blue
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Snow
   }
 
   // The volcano maps (the Crucible, the Caldera, the Cinderlands): scorched rock, with ash lying on
@@ -456,6 +466,8 @@ object Tile {
     val name = "crypt"
     val walkable = false
     val color = 0xFF6E6C84 // Mausoleum stone
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = DeadGrass
   }
 
   case object Lantern extends Tile {
@@ -528,7 +540,9 @@ object Tile {
     val id = 53
     val name = "mesa"
     val walkable = false
-    val color = 0xFFC8794A // Red rock
+    val color = 0xFFD27C4E // Red rock
+    // What shows under the edge of a mass of it with no ground beside it (Cliffs.groundUnder)
+    override def ground: Tile = Dune
   }
 
   case object Bones extends Tile {
@@ -908,6 +922,146 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The MMO's buildings players walk into (design/mmo.md, *Buildings*; scripts/generate_tiles.py):
+  // the step before a marked building's door, the floors inside, the sign that says whose door it
+  // is, and what stands inside a tavern, a shop and a bank. The three grounds are built in pieces
+  // (GroundEdges takes no part); the furniture stands on the boards, the signs on the cobbles.
+
+  /** The step before a marked building's door, which is where stepping in takes you inside (and, in
+    * a gap in a room's wall, out again): a slab of warm sandstone a cell, a strip of brass round it
+    * and a red mat on it, which the game lights warm, so a doorway reads as one on any ground. */
+  case object Threshold extends Tile {
+    val id = 94
+    val name = "threshold"
+    val walkable = true
+    val color = 0xFFE6A468 // Warm sandstone
+  }
+
+  /** The wooden floor inside a tavern or a shop: oak boards in rows along the world's x, butted
+    * tight end to end, which run on from cell to cell as a boardwalk's do. */
+  case object Floorboards extends Tile {
+    val id = 95
+    val name = "floorboards"
+    val walkable = true
+    val color = 0xFFC68856 // Oak
+  }
+
+  /** A carpet for a bank's or a tavern's floor: deep red panels edged in gold, a medallion in each,
+    * so a rectangle of it is one rug. */
+  case object Rug extends Tile {
+    val id = 96
+    val name = "rug"
+    val walkable = true
+    val color = 0xFFBE363E // Deep red
+  }
+
+  /** The sign standing beside a tavern's door: a big board hung from an arm, a foaming tankard on
+    * green in a gold rim. With the shop's and the bank's (one family, the board's colour and its
+    * picture apart), what marks a building as one to walk into. */
+  case object TavernSign extends Tile {
+    val id = 97
+    val name = "tavern_sign"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFF349654 // Its board's green
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The sign beside a shop's door: a sack of goods on blue. */
+  case object ShopSign extends Tile {
+    val id = 98
+    val name = "shop_sign"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFF3A6CD6 // Its board's blue
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The sign beside a bank's door: stacks of gold coins on purple. */
+  case object BankSign extends Tile {
+    val id = 99
+    val name = "bank_sign"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFF8248BE // Its board's purple
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A tavern's table: round with mugs on it, with a candle and plates, with cards and coins, a
+    * small square one with stools round it. */
+  case object Table extends Tile {
+    val id = 100
+    val name = "table"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFFB87C4C // Table wood
+    // Tables stand in rows across a room
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Barrels and kegs: one barrel, two, a keg on a trestle with its tap, a barrel with a mug on it. */
+  case object Barrel extends Tile {
+    val id = 101
+    val name = "barrel"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFFB87C48 // Barrel oak
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A counter (a tavern's bar, a shop's, a bank's) the whole length of its cell along the world's
+    * x, so counters side by side along x are one long counter: bare, or with mugs and a tap, goods
+    * and scales, a ledger and coins on it. */
+  case object Counter extends Tile {
+    val id = 102
+    val name = "counter"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFF9C623E // Dark panelled wood
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Tall shelves of goods against the wall at the back of the cell (its low-y side), their open
+    * front toward the room's high y: potions, bolts of cloth, tools, jars. */
+  case object Shelf extends Tile {
+    val id = 103
+    val name = "shelf"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFF966440 // Shelf wood
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A stone fireplace against the wall at the back of the cell, a fire burning in it, which sheds
+    * its light on the floor round it as a brazier does. */
+  case object Hearth extends Tile {
+    val id = 104
+    val name = "hearth"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFFB2AAA6 // Hearth stone
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A bank's: an iron-bound strongbox, a safe, sacks of coin, a little vault door on a stone plinth. */
+  case object Strongbox extends Tile {
+    val id = 105
+    val name = "strongbox"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Floorboards
+    val color = 0xFF585C78 // Iron
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -919,11 +1073,14 @@ object Tile {
     House, Roof, Hall, SlateRoof, Thatch, Castle, Marble,
     Stall, Crates, Statue, Banner, Lamp, Haystack, Tent, Column, Well,
     TallGrass, LeafLitter, SnowDrift, CrackedIce, Shells, Ripples, Scoria, Rubble, CrackedEarth,
-    Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone
+    Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone,
+    Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of
     * either, for tiles a map sets out at even steps. */
+  def scatteredAt(x: Int, y: Int): Int = scattered(x, y)
+
   private def scattered(x: Int, y: Int): Int = {
     var h = x * 73856093 ^ y * 19349663
     h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15
@@ -931,6 +1088,10 @@ object Tile {
   }
 
   def fromId(id: Int): Tile = all.find(_.id == id).getOrElse(Grass)
+
+  /** The tile with an id that is one, at once (an id is a tile's place in [[all]]). */
+  def byId(id: Int): Tile = byIds(id)
+  private lazy val byIds: Array[Tile] = all.toArray
 
   def fromName(name: String): Tile = all.find(_.name == name).getOrElse(Grass)
 

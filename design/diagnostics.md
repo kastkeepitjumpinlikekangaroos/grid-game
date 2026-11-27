@@ -146,15 +146,19 @@ of them asks (`mark-N/`, `incident-N/`, each picture named by its millisecond in
 drew (the replay draws with ours).
 
 Nothing waits on the GPU and nothing is allocated on the thread that draws. Most frames `capture` is a
-comparison. When one is due it blits the window's framebuffer into a small one and starts reading that
-into a pixel buffer object without waiting, and maps the buffer it started a capture ago, long done,
-and copies it into one from a pool (`nglMapBufferRange`, no buffer object made); a thread of its own
+comparison. When one is due it blits the window's framebuffer into a small one, before the swap; as
+the next frame begins (`beginFrame`, before anything of it is drawn) that is read into a pixel buffer
+object without waiting, and three frames on the buffer, long done, is mapped
+and copied into one from a pool (`nglMapBufferRange`, no buffer object made); a thread of its own
 flips, encodes (stb) and keeps it, dropping what is older than fifteen seconds. If that thread is behind
 a capture is skipped, never waited for. Measured with the render bench (`--history`, `--history-out=`
 to look at the frames), High at 4480x2404 with sixteen players and 150 projectiles, alternated with
 runs without it: frame CPU, GPU time and bytes allocated a frame moved no more than the machine's own
 drift between runs; `capture` itself took 22-40us a frame on average and at most about 1ms on the
-frame a capture falls on; 58 frames kept, none skipped. The freeze watchdog takes the frames from its
+frame a capture falls on; 58 frames kept, none skipped. (What that didn't time was the swap after a
+capture, which, while the read was begun before it, waited for the GPU to finish the frame, 10 ms and
+more four times a second: client/gl/CLAUDE.md, *The history is read back at the top of a frame*. The
+bench times it now.) The freeze watchdog takes the frames from its
 own thread (`Diagnostics.pastFrames`), so a frozen window still has them.
 
 ## Incidents

@@ -123,6 +123,34 @@ object GLTexture {
     glTexSubImage2D(GL_TEXTURE_2D, level, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels)
   }
 
+  /**
+   * Every level of an [[allocate]]d texture cleared to nothing, on the GPU: a texture's texels are
+   * whatever the driver left there until they are written, and an atlas filled a piece at a time is
+   * read half a texel past the edge of each piece by filtering. Through a framebuffer of its own,
+   * with the framebuffer bindings and the clear colour left as they were found: a frame may be half
+   * drawn, and the bloom's targets are cleared with the colour set last (CLAUDE.md, *The bloom
+   * carries a grey haze*).
+   */
+  def clearLevels(target: GLTexture, mipLevels: Int): Unit = {
+    val drawWas = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING)
+    val readWas = glGetInteger(GL_READ_FRAMEBUFFER_BINDING)
+    val clearWas = new Array[Float](4)
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, clearWas)
+    val fbo = glGenFramebuffers()
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+    glClearColor(0f, 0f, 0f, 0f)
+    var level = 0
+    while (level <= mipLevels) {
+      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.id, level)
+      glClear(GL_COLOR_BUFFER_BIT)
+      level += 1
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawWas)
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, readWas)
+    glDeleteFramebuffers(fbo)
+    glClearColor(clearWas(0), clearWas(1), clearWas(2), clearWas(3))
+  }
+
   /** The halving of RGBA `src`, `w` x `h` (both even), into `dst`: each texel the average of the four
     * under it, channel by channel. Clear texels count with the rest, so they want the colour of the art
     * beside them first ([[padTransparentRings]]). */
@@ -153,6 +181,14 @@ object GLTexture {
   def allocPixels(bytes: Int): ByteBuffer = MemoryUtil.memAlloc(bytes)
 
   def freePixels(buf: ByteBuffer): Unit = MemoryUtil.memFree(buf)
+
+  /** A copy of `pixels` in scratch memory of its own ([[allocPixels]]): for pixels that must outlive
+    * what handed them over ([[decode]] frees its own as it returns). */
+  def copyPixels(pixels: ByteBuffer): ByteBuffer = {
+    val copy = MemoryUtil.memAlloc(pixels.remaining())
+    MemoryUtil.memCopy(pixels, copy)
+    copy
+  }
 
   /**
    * A texture of coverage alone, a byte a texel, which a sprite batch reads as white at that alpha:
@@ -245,31 +281,18 @@ object GLTexture {
     createFBO(width, height)
   }
 
-  /**
-   * Create an empty RGBA texture for use as a texture atlas. With `mipLevels` > 0 it is
-   * trilinear-filtered through that many halvings, which the caller builds with
-   * [[generateMipmaps]] after filling it.
-   */
-  def createEmpty(width: Int, height: Int, nearest: Boolean = false, mipLevels: Int = 0): GLTexture = {
+  /** Create an empty RGBA texture for use as a texture atlas (a font's glyph pages). One with halvings
+    * under it is [[allocate]]'s. */
+  def createEmpty(width: Int, height: Int, nearest: Boolean = false): GLTexture = {
     val texId = glGenTextures()
     glBindTexture(GL_TEXTURE_2D, texId)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0: Long)
     val filter = if (nearest) GL_NEAREST else GL_LINEAR
-    if (mipLevels > 0) {
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
-      glTexParameteri(GL_TEXTURE_2D, org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LEVEL, mipLevels)
-      glGenerateMipmap(GL_TEXTURE_2D) // allocate the chain, so the texture is complete before it is filled
-    } else glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
     new GLTexture(texId, width, height, false)
-  }
-
-  /** Rebuild a texture's mip chain from its top level, after its pixels changed. */
-  def generateMipmaps(target: GLTexture): Unit = {
-    glBindTexture(GL_TEXTURE_2D, target.id)
-    glGenerateMipmap(GL_TEXTURE_2D)
   }
 
   /**
@@ -439,29 +462,6 @@ object GLTexture {
       ny += 1
     }
     false
-  }
-
-  /** Load image pixels from a file and upload as a sub-image into an existing texture, padding
-    * its transparent texels first ([[padTransparent]]) if `padCell` > 0. */
-  def uploadSubImage(target: GLTexture, destX: Int, destY: Int, relativePath: String, padCell: Int = 0,
-                     inspect: (ByteBuffer, Int, Int) => Unit = null): Boolean = {
-    val bytes = loadBytes(relativePath)
-    if (bytes == null) return false
-    val buf = BufferUtils.createByteBuffer(bytes.length)
-    buf.put(bytes)
-    buf.flip()
-    val w = BufferUtils.createIntBuffer(1)
-    val h = BufferUtils.createIntBuffer(1)
-    val channels = BufferUtils.createIntBuffer(1)
-    stbi_set_flip_vertically_on_load(false)
-    val pixels = stbi_load_from_memory(buf, w, h, channels, 4)
-    if (pixels == null) return false
-    if (inspect != null) inspect(pixels, w.get(0), h.get(0))
-    if (padCell > 0) padTransparent(pixels, w.get(0), h.get(0), padCell, padCell, 2)
-    glBindTexture(GL_TEXTURE_2D, target.id)
-    glTexSubImage2D(GL_TEXTURE_2D, 0, destX, destY, w.get(0), h.get(0), GL_RGBA, GL_UNSIGNED_BYTE, pixels)
-    stbi_image_free(pixels)
-    true
   }
 
   private def fromBytes(data: Array[Byte], nearest: Boolean,

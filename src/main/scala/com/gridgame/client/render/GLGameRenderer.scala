@@ -1,7 +1,7 @@
 package com.gridgame.client.render
 
 import com.gridgame.client.game.{FadingProjectile, GameClient}
-import com.gridgame.client.gl.{DisplayFont, DrawStream, GLFontRenderer, GlyphPages, GpuProfiler, LightSystem, Matrix4, PostProcessor, RenderQuality, ShaderProgram, ShapeBatch, SpriteBatch}
+import com.gridgame.client.gl.{DenseBloom, DisplayFont, DrawStream, GLFontRenderer, GlyphPages, GpuProfiler, LightSystem, Matrix4, PostProcessor, RenderQuality, ShaderProgram, ShapeBatch, SpriteBatch}
 import com.gridgame.client.render.blasts.GLBlastRenderers
 import com.gridgame.client.render.hud._
 import com.gridgame.client.render.world._
@@ -60,6 +60,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val overlay = new WorldOverlayPainter(ctx, particles)
   private val players = new PlayerPainter(ctx, barriers, effects, glows, overlay)
   private val npcs = new NpcPainter(ctx)
+  private val doors = new DoorPainter(ctx)
   private val chests = new ChestPainter(ctx)
   private val goldPiles = new GoldPilePainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
@@ -160,6 +161,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     postProcessor = new PostProcessor(width, height)
     lightSystem = new LightSystem(width, height)
     backgrounds.create(width, height)
+    // What is otherwise made the first time it is drawn, in a frame of the match
+    projectiles.warmUp()
+    blasts.warmUp()
     initialized = true
     matchStartTime = clock.nowMs()
   }
@@ -189,6 +193,17 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     fontMedium.prewarm(i18nGlyphs)
     fontTiny.prewarm(i18nGlyphs)
     fontBody.prewarm(i18nGlyphs)
+    // And what no catalog need hold: a name's letters in each of those, and the figures of the two
+    // faces that only write numbers (a blow's damage, a cooldown's seconds, gold). A glyph made the
+    // frame it is first drawn is rasterized and uploaded inside that frame, into a page the frame
+    // before is still being drawn from: 1 to 3 ms each, and in the MMO's world, where a first of
+    // something comes every few seconds (a blow on a mob, gold, a door's plate), frames 7 to 17 ms long
+    fontSmall.prewarm(GLFontRenderer.Ascii)
+    fontMedium.prewarm(GLFontRenderer.Ascii)
+    fontTiny.prewarm(GLFontRenderer.Ascii)
+    fontBody.prewarm(GLFontRenderer.Ascii)
+    fontNumber.prewarm(GLFontRenderer.Figures)
+    fontLarge.prewarm(GLFontRenderer.Figures)
     // Damage numbers are drawn in the overlay over the world, in its units (see render)
     damageNumbers.setFont(fontMedium)
     damageNumbers.setFontLarge(fontLarge)
@@ -214,8 +229,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     val sceneH = Math.max(64, (fbHeight * scale).toInt)
     ensureInitialized(sceneW, sceneH)
     ensureFonts(Math.max(1f, Math.min(4f, fbWidth.toFloat / Math.max(1, windowWidth))))
-    // Safe point to free a character atlas that a grow replaced: no batch has queued work.
-    GLSpriteGenerator.disposeRetired()
+    // Safe point to free a character atlas that a grow replaced, and to put the sheets decoded
+    // since the last frame into theirs: no batch has queued work.
+    GLSpriteGenerator.beginFrame()
     // Every character in the match loaded now, not when it first walks into view: looked over when
     // someone joins or leaves, and twice a second in case one changes character
     if (client.getPlayers.size != _preloadedPlayers || animationTick % 30 == 0) {
@@ -296,6 +312,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       lastFbWidth = sceneW
       lastFbHeight = sceneH
     }
+    // A HiDPI display at its own resolution, two scene pixels or more to a unit of the window: its
+    // bloom is made from targets half the size again (gl/CLAUDE.md, *The bloom of a dense scene*)
+    postProcessor.setDense(DenseBloom.applies(sceneW, sceneH, windowWidth, windowHeight))
 
     // Dynamic lighting: clear lights and set ambient for current background (only recompute on change).
     // In a world made of regions (the MMO's) the background is the region's we stand in: its light,
@@ -350,7 +369,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     val uMin = (-camOffX - HW) * invHW
     val uMax = (canvasW - camOffX + HW) * invHW
     val vMin = (-camOffY - HH) * invHH
-    val vMax = (canvasH - camOffY + (cellH - HH)) * invHH
+    // ...or by the tallest rock there is, a mass of which rises well above a cell's own art
+    // (Cliffs): a cell below the screen's foot whose rock reaches up into it is drawn
+    // and whatever stands on it higher still
+    val vMax = (canvasH - camOffY + (cellH - HH) + Cliffs.Tallest) * invHH
     // Entities hang above their own cell — a player sprite is drawn upward from it, with a
     // name plate and health bar above that — so the pass that interleaves them walks
     // further than the tiles need, or a player just off the bottom edge would pop in.
@@ -585,6 +607,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     overlayAlpha = 1f - postProcessor.overlayA // fade in with the match, as the world does
     overlay.draw()
     npcs.drawOverlay()
+    // What each of a town's marked buildings is, over its door, and inside one the way out (the MMO's)
+    doors.drawOverlay()
     // The sums over the big piles of gold on the ground, and gold just earned rising from where it
     // was (the MMO's)
     goldPiles.drawOverlay()
@@ -644,7 +668,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private def setGrade(bg: String, ease: Boolean = false): Unit = {
     bgType = bg match {
       case "sky" => 0; case "cityscape" => 1; case "space" => 2; case "desert" => 3; case "ocean" => 4
-      case "snow" => 5; case "sea" => 6; case "volcano" => 7; case "night" => 8; case _ => 0
+      case "snow" => 5; case "sea" => 6; case "volcano" => 7; case "night" => 8; case "indoors" => 9; case _ => 0
     }
     if (!ease) lightSystem.setAmbientForBackground(bg)
     // The bright maps show their art's own colours. ACES lifts mid-tones and pulls highlights
@@ -656,8 +680,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // only a little dimmed, where shots and players still light it. Under the dark maps' grade (ACES,
     // the art at 60%) the deck and everyone on it came out murky. The volcano and the graveyard by
     // night are the same kind of dark: their tiles are painted as dark as they should look, and the
-    // lava, the lanterns, shots and players light them.
-    val space = bgType == 2 || bgType == 7 || bgType == 8
+    // lava, the lanterns, shots and players light them. A building's inside (`indoors`: design/mmo.md,
+    // *Buildings*) is a lamplit room in the dark, graded the same way: its hearth, its doorway's glow,
+    // shots and players light it
+    val space = bgType == 2 || bgType == 7 || bgType == 8 || bgType == 9
     postProcessor.toneMap = if (bright || space) 0f else 1f
     gradeOf(bg, gradeTarget)
     // and a shot carries no light at all: on sand or snow its pool only brightened the ground
@@ -680,7 +706,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * mixed by). */
   private def gradeOf(bg: String, out: Array[Float]): Unit = {
     // as setGrade sorts them: the dark ones by name, anything else as the sky's
-    val space = bg == "space" || bg == "volcano" || bg == "night"
+    val space = bg == "space" || bg == "volcano" || bg == "night" || bg == "indoors"
     val bright = !space && bg != "cityscape" && bg != "ocean"
     out(0) = if (bright) 0.97f else if (space) 0.9f else 0.80f      // bloom's threshold
     out(1) = if (bright) 0.16f else if (space) 0.2f else 0.22f      // bloom's strength

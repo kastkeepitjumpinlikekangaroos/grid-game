@@ -174,7 +174,10 @@ trait MatchProgress { this: GameClient =>
         // A fight a gate won't let us out of for a while (ZoneChange)
         if (killerId.equals(localPlayerId) || (victimId != null && victimId.equals(localPlayerId))) fought()
         // Who the victim played, said for a client that doesn't know them: killed in a zone we left
-        val victimCharacter: Byte = if (packet.getRank > 0) (packet.getRank - 1).toByte else -1
+        // (Its character plus one, as a number from 0 to 255: a mob's id can be 127 and more, which
+        // read as a signed byte was "not said", and its death a player's on every scoreboard)
+        val said = packet.getRank & 0xFF
+        val victimCharacter: Byte = if (said > 0) (said - 1).toByte else -1
         // A mob of the MMO's world (design/mmo.md, *Mobs*): it died, where the packet says, and that
         // is all. Nothing is scored for it, so nothing is counted, listed or announced here either;
         // the tally the packet carries is its killer's as it stood. (Its own kill of a player is a

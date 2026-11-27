@@ -1,7 +1,7 @@
 package com.gridgame.client.ui
 
 import com.gridgame.common.Constants
-import com.gridgame.common.model.{GroundEdges, Tile, TileForm, WorldData}
+import com.gridgame.common.model.{Cliffs, GroundEdges, Tile, TileForm, WorldData}
 
 import javafx.scene.image.{Image, PixelFormat, WritableImage}
 
@@ -41,7 +41,8 @@ private[client] object MapArt {
   private final class Atlas(val px: Array[Array[Int]], val w: Array[Int], val tiles: Int, val frames: Int,
                             val groundColour: Array[Int])
 
-  // Read when a picture is drawn and kept until release: 18MB at 94 tiles, the atlas and its halvings
+  // Read when a picture is drawn and kept until release: 31MB, the atlas (106 tiles, and the pieces a
+  // mass of rock is drawn from) and its halvings
   private var loaded: Atlas = _
   private def atlas: Atlas = synchronized {
     if (loaded == null) loaded = load()
@@ -149,6 +150,14 @@ private[client] object MapArt {
     0xFF000000 | (r << 16) | (g << 8) | b
   }
 
+  /** A premultiplied colour at `light` of its brightness. */
+  @inline private def dim(c: Int, light: Float): Int = {
+    val r = (((c >> 16) & 0xFF) * light).toInt
+    val g = (((c >> 8) & 0xFF) * light).toInt
+    val b = ((c & 0xFF) * light).toInt
+    (c & 0xFF000000) | (r << 16) | (g << 8) | b
+  }
+
   /** An opaque colour darkened by `k` (0 to 1) toward the near-black the match's shadows are. */
   @inline private def shade(c: Int, k: Double): Int = {
     val keep = 1 - k
@@ -162,6 +171,7 @@ private[client] object MapArt {
 
   private final val Flat = 1
   private final val Raised = 2 // a block or a prop: drawn in the depth pass
+  private final val Rock = 3   // a cell of a cliff: drawn in the depth pass from its mass's pieces (Cliffs)
 
   /** A picture nobody gives up on. */
   val Never: () => Boolean = () => false
@@ -269,13 +279,26 @@ private[client] object MapArt {
     val raisedId = sc.raisedId
     val raisedFrame = sc.raisedFrame
     val isBlock = sc.isBlock
+    // The rock that stands in masses, as the match draws it: a mass ends where the picture does
+    var rock: Array[Byte] = null
+    for (y <- win.y0 to win.y1; x <- win.x0 to win.x1 if rock == null && Cliffs.is(world.getTile(x, y)))
+      rock = Cliffs.levels(world, win.x0, win.y0, win.x1, win.y1)
     for (y <- 0 until H; x <- 0 until W) {
       val i = y * W + x
       val t = world.getTile(x, y)
       // a picture is a still: a tile that animates as it is at its own frame of the cycle
       val variant = (if (t.animates) (x * 7 + y * 13) & 0x7FFFFFFF else t.variantAt(x, y)) % a.frames
       isBlock(i) = false
-      t.form match {
+      if (rock != null && rock(i) != 0) {
+        // at a rounded corner of its mass, the ground beside it shows; anywhere else nothing under
+        // it does, and it is its own colour there (the slab a model stands on takes its sides'
+        // colour from the cells along its edge)
+        val beside = if ((rock(i) & Cliffs.Edge) != 0) Cliffs.groundUnder(world, x, y) else null
+        val g = if (beside != null) beside else t
+        form(i) = Rock; flatId(i) = g.id
+        flatFrame(i) = (if (g.animates) (x * 7 + y * 13) & 0x7FFFFFFF else g.variantAt(x, y)) % a.frames
+        raisedId(i) = t.id; raisedFrame(i) = variant
+      } else t.form match {
         case TileForm.Ground | TileForm.Pool =>
           form(i) = Flat; flatId(i) = t.id; flatFrame(i) = variant
         case TileForm.Prop =>
@@ -369,8 +392,48 @@ private[client] object MapArt {
 
       // ── Blocks and props, a diagonal at a time, far to near ──
       val top = rowY(0) - unitsPerSample; val bottom = rowY(bh - 1) + unitsPerSample
+      // a cell below the band whose art reaches up into it is drawn: a mass of rock rises well above
+      // a cell's own art, and what stands on it higher still
+      val reach = ArtTop + (if (rock != null) Cliffs.Tallest else 0)
       val vLo = Math.max(win.x0 + win.y0, Math.ceil((top - HH) / HH).toInt)
-      val vHi = Math.min(win.x1 + win.y1, Math.floor((bottom + ArtTop) / HH).toInt)
+      val vHi = Math.min(win.x1 + win.y1, Math.floor((bottom + reach) / HH).toInt)
+      // A cell's art (atlas column `id`, frame `f`) over the band, its cell's top left at
+      // (left, artTop), `light` of its own brightness; with `diamond`, only where it lies on the
+      // diamond whose middle is that far down the cell, and a little past its two near edges (a
+      // whole top, whose art runs well past its own edge)
+      def blit(id: Int, f: Int, left: Double, artTop: Double, light: Float, diamond: Double): Unit = {
+        val i0 = Math.max(0, Math.floor(((left * scale) + view.ox) * ss).toInt)
+        val i1 = Math.min(bw - 1, Math.ceil((((left + 2 * HW) * scale) + view.ox) * ss).toInt)
+        var jj = 0
+        while (jj < bh) {
+          val Y = rowY(jj)
+          val ty = (Y - artTop) * Tpu
+          if (ty >= 0 && ty < CellH) {
+            val dy = (Y - artTop - diamond) / HH
+            var ii = i0
+            while (ii <= i1) {
+              val tx = (colX(ii) - left) * Tpu
+              if (diamond < 0 || Math.abs(tx / Tpu - HW) / HW + Math.abs(dy) <= (if (dy > 0) 1.06 else 1.0)) {
+                var t = texel(a, level, id, f, tx, ty)
+                if (t != 0) {
+                  if (light < 1f) t = dim(t, light)
+                  buf(jj * bw + ii) = over(t, buf(jj * bw + ii))
+                }
+              }
+              ii += 1
+            }
+          }
+          jj += 1
+        }
+      }
+      // whether cell (x, y) of the picture is `t`'s rock at `lv` or above, and whether it has that
+      // all round it
+      def in(x: Int, y: Int, t: Tile, lv: Int): Boolean =
+        x >= win.x0 && y >= win.y0 && x <= win.x1 && y <= win.y1 &&
+          (rock(y * W + x) & Cliffs.LevelMask) >= lv && (world.tiles(y)(x) eq t)
+      def inside(x: Int, y: Int, t: Tile, lv: Int): Boolean =
+        in(x - 1, y - 1, t, lv) && in(x, y - 1, t, lv) && in(x + 1, y - 1, t, lv) && in(x - 1, y, t, lv) &&
+          in(x + 1, y, t, lv) && in(x - 1, y + 1, t, lv) && in(x, y + 1, t, lv) && in(x + 1, y + 1, t, lv)
       var d = vLo
       while (d <= vHi) {
         var x = Math.max(win.x0, d - win.y1)
@@ -378,25 +441,42 @@ private[client] object MapArt {
         while (x <= xEnd) {
           val y = d - x
           val c = y * W + x
-          if (form(c) == Raised) {
-            val xc = (x - y) * HW; val yc = d * HH
-            val left = xc - HW; val artTop = yc - ArtTop
-            val i0 = Math.max(0, Math.floor(((left * scale) + view.ox) * ss).toInt)
-            val i1 = Math.min(bw - 1, Math.ceil((((xc + HW) * scale) + view.ox) * ss).toInt)
-            val id = raisedId(c); val f = raisedFrame(c)
-            var jj = 0
-            while (jj < bh) {
-              val Y = rowY(jj)
-              val ty = (Y - artTop) * Tpu
-              if (ty >= 0 && ty < CellH) {
-                var ii = i0
-                while (ii <= i1) {
-                  val t = texel(a, level, id, f, (colX(ii) - left) * Tpu, ty)
-                  if (t != 0) buf(jj * bw + ii) = over(t, buf(jj * bw + ii))
-                  ii += 1
+          val xc = (x - y) * HW; val yc = d * HH
+          val left = xc - HW; val artTop = yc - ArtTop
+          if (form(c) == Raised) blit(raisedId(c), raisedFrame(c), left, artTop, 1f, -1)
+          else if (form(c) == Rock) {
+            // as the match's CliffPainter draws it: each level that shows, from the ground up, its
+            // whole top or its four pieces, and what stands on the highest
+            val t = world.tiles(y)(x)
+            val high = rock(c) & Cliffs.LevelMask
+            var lv = 1
+            while (lv <= high) {
+              if (lv == high || !inside(x, y, t, lv + 1)) {
+                val look = Cliffs.look(t, lv)
+                val lift = Cliffs.lift(t, lv)
+                val light = Cliffs.light(t, lv)
+                val column = Cliffs.column(look)
+                if (column + Cliffs.TopColumn < a.tiles) {
+                  if (inside(x, y, t, lv)) {
+                    val height = Cliffs.heights(look)
+                    blit(column + Cliffs.TopColumn, Tile.scatteredAt(x, y) % a.frames, left, artTop - lift, light, ArtTop - height)
+                    if (lv == high) {
+                      val crown = Cliffs.crown(t, lv, x, y)
+                      if (crown != null) blit(crown.id, Tile.scatteredAt(x, y) % a.frames, left, artTop - lift - height, light, -1)
+                    }
+                  } else {
+                    var k = 0
+                    while (k < 4) {
+                      val corner = Cliffs.drawOrder(k)
+                      val dx = Cliffs.cornerX(corner); val dy = Cliffs.cornerY(corner)
+                      val piece = Cliffs.caseOf(in(x + dx, y, t, lv), in(x, y + dy, t, lv), in(x + dx, y + dy, t, lv))
+                      blit(column + piece, corner, left, artTop - lift, light, -1)
+                      k += 1
+                    }
+                  }
                 }
               }
-              jj += 1
+              lv += 1
             }
           }
           x += 1

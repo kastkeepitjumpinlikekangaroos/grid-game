@@ -241,11 +241,16 @@ class ZoneDirectorTest {
     // What a zone server was measured to hold of each (design/mmo.md, *A zone's seats*), read as a copy
     // of a zone is opened; the world's lobby seats what the central server takes, not the zones' sum (a
     // zone has as many copies as there are servers with room for them)
-    assertEquals(WorldRegistry.MmoZones.toSet, ZoneDirector.Seats.keySet)
+    assertEquals(WorldRegistry.MmoAllZones.toSet, ZoneDirector.Seats.keySet)
     for (z <- WorldRegistry.MmoZones) {
       assertEquals(z, ZoneDirector.Seats(z), ZoneDirector.seatsOf(z))
       assertTrue(s"$z seats a crowd's worth and less than a zone server held of it", ZoneDirector.seatsOf(z) >= 300 &&
         ZoneDirector.seatsOf(z) < 1000)
+    }
+    // A building's inside seats a room's worth: a crowd in a tavern, a few hundred cells of floor
+    for (z <- WorldRegistry.MmoInteriors) {
+      assertEquals(z, ZoneDirector.BuildingSeats, ZoneDirector.seatsOf(z))
+      assertTrue(s"$z seats a room's worth", ZoneDirector.seatsOf(z) >= 40 && ZoneDirector.seatsOf(z) <= 200)
     }
     assertEquals("the hub is the Citadel's zone", WorldRegistry.MmoHubZone, ZoneDirector.HubZone)
     startDirector()
@@ -257,13 +262,19 @@ class ZoneDirectorTest {
     // GRIDGAME_ZONE_SEATS, --zone-seats: a number for every zone, a zone's own, or both
     val every = ZoneDirector.seatsFrom("800")
     assertEquals(WorldRegistry.MmoZones.map(_ => 800), WorldRegistry.MmoZones.map(every))
+    // ...every zone of the nine: a building's inside keeps its room's worth unless it is named itself
+    assertEquals(ZoneDirector.BuildingSeats, every("citadel_tavern"))
+    val tavern = ZoneDirector.seatsFrom("2,citadel_tavern=3")
+    assertEquals(3, tavern("citadel_tavern"))
+    assertEquals(2, tavern("citadel"))
+    assertEquals(ZoneDirector.BuildingSeats, tavern("dunes_bank"))
     val one = ZoneDirector.seatsFrom("citadel=900")
     assertEquals(900, one("citadel"))
     assertEquals("the rest as they are", ZoneDirector.seatsOf("tundra"), one("tundra"))
     val both = ZoneDirector.seatsFrom(" 700 , citadel = 900 ")
     assertEquals(900, both("citadel"))
     assertEquals(700, both("wildwood"))
-    for (bad <- Seq("none", "0", "-5", "citadle=900", "citadel=", "citadel=lots"))
+    for (bad <- Seq("none", "0", "-5", "citadle=900", "citadel=", "citadel=lots", "citadel_inn=40"))
       try { ZoneDirector.seatsFrom(bad); fail(s"'$bad' taken") }
       catch { case e: IllegalArgumentException => assertNotNull(e.getMessage) }
   }
@@ -551,6 +562,88 @@ class ZoneDirectorTest {
     assertEquals(Some(wild.zone), zones.zoneOf(ann))
   }
 
+  @Test def aBuildingsInsideIsPlayedOnTheServerOfTheTownItIsEnteredFromTakingNoneOfItsRoom(): Unit = {
+    // design/mmo.md, *Buildings*: the Citadel's tavern is a zone of its own, gone into by its door, and
+    // played beside the copy of the town whose door it was: whoever goes in has left the town
+    val port = startDirector()
+    val s = registered(port, zoneRoom = 1)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    // Its one zone's room taken by the hub; another server with room for one comes
+    val other = registered(port, zoneRoom = 1)
+    def through(zone: UUID, arrival: Long, gate: String, to: String, toGate: String): Unit = {
+      val m = ZoneSpec.about("crossing", zone, ann, arrival)
+      m.addProperty("gate", gate)
+      m.addProperty("to", to)
+      m.addProperty("toGate", toGate)
+      m.add("carried", ZoneSpec.carriedJson(carried))
+      s.link.send(m)
+    }
+    // Through the tavern's door: opened on the hub's own server, for all its room is the hub's
+    through(hub.zone, first.arrival, "tavern", "citadel_tavern", "door")
+    val inside = s.open()
+    assertEquals("citadel_tavern", inside.name)
+    assertEquals(WorldRegistry.mmoZoneFile("citadel_tavern"), inside.map)
+    assertEquals("a room's seats", ZoneDirector.BuildingSeats, inside.seats)
+    other.nothing("open")
+    s.say("opened", inside.zone)
+    val e = s.expect()
+    assertEquals(inside.zone, e.zone)
+    assertEquals("by its door", "door", e.at)
+    assertEquals("carrying what she carried", carried, ZoneSpec.carriedFrom(e.carried))
+    assertEquals(Some("citadel_tavern"), zones.zoneNameOf(ann))
+    s.say("expecting", inside.zone, ann, e.arrival)
+    assigned(ann)
+    s.say("arrived", inside.zone, ann, e.arrival)
+    // The hub she left closes (no linger in this test); out of the tavern's door, back into a copy of the
+    // town at the tavern's door, opened on the server with the most room for a zone, the first registered
+    // of equals: hers again, since the tavern on it took none of its room
+    assertEquals(hub.zone, ZoneSpec.zoneOf(s.next("close")))
+    through(inside.zone, e.arrival, "door", "citadel", "tavern")
+    val town = s.open()
+    assertEquals("citadel", town.name)
+    other.nothing("open")
+    s.say("opened", town.zone)
+    val back = s.expect()
+    assertEquals("at the tavern's door", "tavern", back.at)
+    assertEquals(Some("citadel"), zones.zoneNameOf(ann))
+    assertTrue("never out of the world", host.left.isEmpty && host.failed.isEmpty)
+  }
+
+  @Test def aBuildingsInsideOpensBesideTheCopyOfTheTownItIsEnteredFrom(): Unit = {
+    // Two copies of the hub on two servers, each with its one zone's room taken by its copy; the tavern
+    // seating one, so one in it is past nine tenths of its seats: no copy of a building is kept ahead
+    val port = startDirector(seats = z => if (z == "citadel_tavern") 1 else hubSeats(1)(z))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val ann = enter("ann")
+    val one = a.open()
+    a.say("opened", one.zone)
+    val annIn = a.expect()
+    val two = b.open()
+    assertEquals(2, two.copy)
+    b.say("opened", two.zone)
+    val bob = enter("bob")
+    val bobIn = b.expect()
+    assertEquals(two.zone, bobIn.zone)
+    // Bob through the tavern's door in copy two: the tavern opened on copy two's server, not on the server
+    // of the busier copy one
+    cross(b, two.zone, bob, bobIn.arrival, "tavern", "citadel_tavern", "door")
+    val bobs = b.open()
+    assertEquals("citadel_tavern", bobs.name)
+    a.nothing("open")
+    b.say("opened", bobs.zone)
+    assertEquals(bob, b.expect().playerId)
+    // Ann through it in copy one: a copy of the tavern of its own on copy one's server, though Bob's has seats
+    cross(a, one.zone, ann, annIn.arrival, "tavern", "citadel_tavern", "door")
+    val anns = a.open()
+    assertEquals("citadel_tavern", anns.name)
+    assertEquals("the tavern's second copy", 2, anns.copy)
+    b.nothing("open")
+    a.say("opened", anns.zone)
+    assertEquals(ann, a.expect().playerId)
+    assertEquals(2, zones.copiesOf("citadel_tavern"))
+  }
+
   @Test def twoCrossingIntoAZoneAsItOpensShareIt(): Unit = {
     val port = startDirector()
     val s = registered(port, zoneRoom = 2)
@@ -688,6 +781,9 @@ class ZoneDirectorTest {
     val shut = ways()
     assertEquals(com.gridgame.common.protocol.CrossingWord.FULL, shut(ZoneDirector.HubZone))
     for (z <- WorldRegistry.MmoZones if z != ZoneDirector.HubZone) assertEquals(z, noRoom, shut(z))
+    // A building's door is never shut: its inside is opened beside the town it is entered from, whatever
+    // the server's room (design/mmo.md, *Buildings*)
+    for (z <- WorldRegistry.MmoInteriors) assertFalse(z, shut.contains(z))
     // A server with room registers: a second copy of the full hub is opened there at once, ahead of need,
     // so the way into the hub is open, and its room is taken: every other zone still has none. Both told
     val more = registered(port, zoneRoom = 1)

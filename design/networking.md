@@ -566,6 +566,13 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
   expected there too, once it is open. None has room: they wait, 30s at most, for one to register
   (an autoscaler's; the one inside the central server as it starts) or answer.
+- **A building's inside opens beside the town it is entered from** (design/mmo.md, *Buildings*): on
+  the server of the copy of the town whose door its player went in by, a copy of its own there,
+  whatever that server's room, and taking none of it (whoever is inside has left the town, so the
+  server plays the players it did, in two worlds); its zone server takes the "open" beyond its room
+  for zones, and its Agones `zones` counter counts only the zones that take room. With that server
+  gone or draining, the fullest copy elsewhere with a seat, or one opened beside another copy of its
+  town. So a door never refuses for want of a seat or of room, and no pod is ever started for a room.
 - **A full zone has copies** (design/mmo.md, *Copies of a zone*): whoever goes into a zone is sent to
   the fullest copy of it with a seat (or one opened for them), and while every copy anyone is in has
   passed nine tenths of its seats one more is kept open ahead, on the server with the most room; an

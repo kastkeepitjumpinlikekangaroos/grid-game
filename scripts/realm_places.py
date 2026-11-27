@@ -19,6 +19,13 @@ map_audit.fill_tight, which says how much it had to fill: a place that needed an
 A building is a mass of blocks: a ring of its walls (HOUSE, HALL, MARBLE, CASTLE) round a core of
 its roof a storey higher (ROOF, SLATE_ROOF), so its roof steps up from its eaves; THATCH is a
 cottage's, all one height (scripts/CLAUDE.md, *Tile Sprites*).
+
+Three of each town's buildings are marked, a shop, a tavern and a bank, which players walk into
+(design/mmo.md, *Buildings*): `door` puts a door before one (threshold on the street before its +x
+or +y face, its sign beside it, a light on its other side) and says where it is, and
+`marked_building` stands a building with its door (generate_realm.py builds the arenas' with it).
+The Citadel's are its market's warehouse and guildhall and a house across the street from the
+square; the Acropolis's the great temple, a stoa of the agora and a villa (`Place.doors`).
 """
 
 import math
@@ -35,7 +42,8 @@ from generate_maps import (  # noqa: E402
     CHARRED_TREE, MAGMA_ROCK, DEAD_GRASS, TOMBSTONE, DEAD_TREE, LANTERN, DUNE, CACTUS, MESA, BONES,
     CYPRESS, CORAL, CRYPT, BASALT, OBELISK, ICE_BLOCK, OBSIDIAN,
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE,
-    STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL)
+    STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL,
+    THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
@@ -45,6 +53,9 @@ MARSH, CRYSTAL, MOSS, THORNS, GRAVEL = 23, 24, 27, 31, 33
 TALL_GRASS, LEAF_LITTER, SNOW_DRIFT, CRACKED_ICE, SHELLS, RIPPLES, SCORIA, RUBBLE, CRACKED_EARTH = 74, 75, 76, 77, 78, 79, 80, 81, 82
 WHEAT, FURROWS = 83, 84
 REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE = 85, 86, 87, 88, 89, 90, 91, 92, 93
+# A marked building's sign, which stands beside its door (design/mmo.md, *Buildings*)
+SIGNS = {"tavern": TAVERN_SIGN, "shop": SHOP_SIGN, "bank": BANK_SIGN}
+DOOR_ARRIVE = 3     # someone coming out of a building stands this many cells out from its door's pad
 
 
 # ---------------------------------------------------------------------------
@@ -179,13 +190,62 @@ class Canvas:
         return g
 
 
+# ---------------------------------------------------------------------------
+# A marked building's door: a shop's, a tavern's, a bank's
+# ---------------------------------------------------------------------------
+
+def door(c, kind, x, y, face, light=LAMP, sign_high=False):
+    """The door into a marked building (design/mmo.md, *Buildings*), drawn on `c`: its pad, threshold
+    three cells along the building's wall and two out from it, its low corner at (x, y); the wall it
+    stands before is the building's +y face (`face` 's': the wall is the row above the pad) or its +x
+    face ('e': the column before it), the two faces the camera sees, so the door, its step and its
+    sign are seen. The building's sign stands against the wall at one end of the pad (its low end, or
+    with `sign_high` its high one) and a `light` at the other (None: nothing). Returns the door as a
+    zone's file has it, in the canvas's cells: its name (the building's kind), its pad, and where
+    someone coming out stands (DOOR_ARRIVE cells out from the pad, before its middle)."""
+    if face == "s":
+        pad = dict(x=x, y=y, width=3, height=2)
+        ends = [(x - 1, y), (x + 3, y)]
+        arrive = dict(x=x + 1, y=y + 1 + DOOR_ARRIVE)
+    elif face == "e":
+        pad = dict(x=x, y=y, width=2, height=3)
+        ends = [(x, y - 1), (x, y + 3)]
+        arrive = dict(x=x + 1 + DOOR_ARRIVE, y=y + 1)
+    else:
+        raise ValueError(f"a door is on a building's +y face ('s') or its +x face ('e'), not '{face}'")
+    for py in range(pad["y"], pad["y"] + pad["height"]):
+        for px in range(pad["x"], pad["x"] + pad["width"]):
+            c.put(px, py, THRESHOLD)
+    sign, other = ends[::-1] if sign_high else ends
+    c.put(*sign, SIGNS[kind])
+    if light is not None:
+        c.put(*other, light)
+    return dict(name=kind, pad=pad, arrive=arrive)
+
+
+def marked_building(c, kind, x0, y0, w, h, wall, roof, face, at, light=LAMP, sign_high=False):
+    """A building that is a shop, a tavern or a bank, standing on the rectangle (`Canvas.building`),
+    and its door (`door`) on its +y face ('s') or +x face ('e'), `at` cells along that face from its
+    low corner. Returns the door."""
+    c.building(x0, y0, w, h, wall, roof)
+    span = w if face == "s" else h
+    if not 1 <= at <= span - 4:
+        raise ValueError(f"a door {at} cells along a face {span} long leaves no wall for its sign and light either side")
+    if face == "s":
+        return door(c, kind, x0 + at, y0 + h, face, light, sign_high)
+    return door(c, kind, x0 + w, y0 + at, face, light, sign_high)
+
+
 class Place:
     """A region made here, as an Arena's parts (generate_maps.Arena): its grid, its middle, the
-    radius of its ground, its spawn points."""
+    radius of its ground, its spawn points; and its marked buildings' doors (`door`), each in the
+    grid's cells, which generate_realm.py writes into the zone's file."""
 
-    def __init__(self, name, background, radius, canvas, fill, spawn_at, loose=None):
+    def __init__(self, name, background, radius, canvas, fill, spawn_at, loose=None, doors=()):
         self.name, self.background, self.radius = name, background, radius
         half = radius + 12
+        self.doors = [dict(d, pad=dict(d["pad"], x=d["pad"]["x"] + half, y=d["pad"]["y"] + half),
+                           arrive=dict(x=d["arrive"]["x"] + half, y=d["arrive"]["y"] + half)) for d in doors]
         self.c = half
         self.size = 2 * half + 1
         self.grid = canvas.to_grid(half, fill)
@@ -321,9 +381,9 @@ def citadel():
             barracks(c, q, i, j)
             take(q, [(i, j)])
 
-    # -- north-east (to the right): the market --
+    # -- north-east (to the right): the market, the shop and the bank --
     q = (1, -1)
-    market_quarter(c, q)
+    doors = market_quarter(c, q)
     take(q, [(1, 1), (2, 1), (1, 2), (2, 2), (3, 1), (3, 2), (1, 3), (2, 3)])
 
     # -- south-west (to the left): the cathedral and its park --
@@ -347,6 +407,12 @@ def citadel():
                     c.building(*quarter(q[0], q[1], block_origin(i), block_origin(j), 7, 7), THATCH)
                     c.put(*qpoint(q[0], q[1], block_origin(i) + 7, block_origin(j) + 2), HAYSTACK)
                     c.put(*qpoint(q[0], q[1], block_origin(i) + 7, block_origin(j) + 3), CRATES)
+
+    # the tavern (design/mmo.md, *Buildings*): the nearer of the two rows of houses on the block across
+    # the street from the market square, its door in its end toward the square (its +x face)
+    for y in range(-48, -43):
+        assert c.get(20, y) == HOUSE, "the block across the street from the market is no longer two rows of houses"
+    doors.append(door(c, "tavern", 21, -47, "e"))
 
     # the avenues: lamps, trees and banners down both sides: against a block's front where one
     # stands there, and only where the ground behind is open for three cells where none does
@@ -381,7 +447,7 @@ def citadel():
     for k in range(16):
         ang = math.radians(11.25 + 22.5 * k)
         spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
-    return Place("The Citadel", "sky", R, c, WATER, spawn_at)
+    return Place("The Citadel", "sky", R, c, WATER, spawn_at, doors=doors)
 
 
 def castle_quarter(c, q):
@@ -461,7 +527,11 @@ def barracks(c, q, i, j):
 
 def market_quarter(c, q):
     """The market: a square of flagstones four blocks across, rows of stalls on it round a well,
-    crates at the ends of the rows, a guildhall on one side and warehouses on another."""
+    crates at the ends of the rows, a guildhall on one side and warehouses on another. The guildhall
+    is the bank and the warehouse nearest the avenue the shop (design/mmo.md, *Buildings*): each has
+    its door in a face of it the camera sees (the quarter is +x and -y of the plaza, to the right on
+    the screen, so a face toward the plaza is a +y face). Returns the two doors."""
+    assert q == (1, -1), "the market's doors are where its quarter puts them: +x and -y of the plaza"
     sx, sy = q
     lo = block_origin(1)
     span = 2 * BLOCK_W + STREET_W          # 31
@@ -497,6 +567,10 @@ def market_quarter(c, q):
             c.building(*quarter(sx, sy, bx + ox, wy + 2, 5, 9), THATCH)
             for k in (1, 2, 3):
                 c.put(*qpoint(sx, sy, bx + ox + k, wy + 1), CRATES)
+    # the shop: the first shed, its door where its crates stood, toward the square; the bank: the
+    # guildhall, its door in the middle of its wing toward the plaza, between the banners at its mouth
+    return [door(c, "shop", *qpoint(sx, sy, lo + 1, wy + 1), "s"),
+            door(c, "bank", *qpoint(sx, sy, gx + 5, lo + 2), "s")]
 
 
 def cathedral_quarter(c, q):
@@ -690,6 +764,13 @@ def acropolis():
     sanctuary(c, (-1, 1))
     villas(c, (-1, -1))
 
+    # its marked buildings (design/mmo.md, *Buildings*), each door in a face the camera sees: the
+    # bank the great temple, its door in its front toward the south way, the column before it taken
+    # out; the shop the stoa along the agora's far side, its door in its end on the square; the
+    # tavern the villa nearest the temple, its door in its front toward the city
+    c.put(0, 16, STONE)
+    doors = [door(c, "shop", 61, 69, "e"), door(c, "tavern", -50, -43, "s"), door(c, "bank", -1, 13, "s")]
+
     # cypress woods in what is left, clear of everything built, and outcrops of the plateau's rock
     taken = {p for p, t in c.cells.items() if t not in (GRASS, FLOWERS)}
     near = set()
@@ -722,7 +803,7 @@ def acropolis():
         spawn_at.append((int(round((R - 12) * math.cos(ang))), int(round((R - 12) * math.sin(ang)))))
     loose = ({GRASS, FLOWERS}, lambda x, y, r: RUINS if r < 0.005 else ROCK if r < 0.010 else BUSH if r < 0.014 else None,
              947, lambda x, y: 36 < math.hypot(x, y) < R - 4)
-    return Place("The Acropolis", "sky", R, c, CLIFF, spawn_at, loose)
+    return Place("The Acropolis", "sky", R, c, CLIFF, spawn_at, loose, doors)
 
 
 def theatre(c, cx, cy):
@@ -1503,11 +1584,19 @@ def pick_wild(biome, seed):
 # Looking at them
 # ---------------------------------------------------------------------------
 
+# The preview's colours for a marked building's door and sign, and for what stands inside one
+# (generate_interiors.py), which generate_maps' table has none of
+BUILDING_COLOURS = {THRESHOLD: (240, 120, 210), 95: (196, 150, 100), 96: (170, 50, 66), TAVERN_SIGN: (255, 196, 40),
+                    SHOP_SIGN: (60, 200, 255), BANK_SIGN: (255, 240, 80), 100: (128, 76, 36), 101: (150, 96, 44),
+                    102: (96, 56, 26), 103: (116, 84, 54), 104: (255, 96, 20), 105: (226, 186, 50)}
+
+
 def preview(grid, path, scale=4, spawns=()):
     from PIL import Image
     colours = dict(gm.PREVIEW_COLOURS)
     colours.update({CIRCUIT: (36, 114, 110), 17: (24, 20, 62), 28: (66, 56, 104), TOXIC: (146, 232, 72),
                     FENCE: (150, 110, 60), METAL: (178, 192, 208), PLASMA: (255, 104, 182), 41: (120, 190, 240)})
+    colours.update(BUILDING_COLOURS)
     h, w = len(grid), len(grid[0])
     img = Image.new("RGB", (w, h))
     px = img.load()
@@ -1533,6 +1622,9 @@ def main():
         p = make()
         a = map_audit.Audit(p.grid, p.spawns)
         print(f"{p.name}: {p.size}x{p.size}, {len(p.spawns)} spawns, {p.filled} cells filled as too tight; {a.line()}")
+        for d in p.doors:
+            print(f"  the {d['name']}'s door: pad at ({d['pad']['x'] - p.c},{d['pad']['y'] - p.c}) from the middle, "
+                  f"{d['pad']['width']}x{d['pad']['height']}")
         for f in p.faults + a.problems():
             print(f"  PROBLEM: {f}")
         preview(p.grid, os.path.join(args.preview, name + ".png"), 4, p.spawns)

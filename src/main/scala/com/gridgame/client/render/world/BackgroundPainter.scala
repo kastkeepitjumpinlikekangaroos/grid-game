@@ -8,8 +8,8 @@ import org.lwjgl.opengl.GL11._
 import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegion}
 
 /**
- * The sky, sea, city, desert, space, snowfield, volcano or night behind the map, by the world's
- * `background`. It
+ * The sky, sea, city, desert, space, snowfield, volcano, night or a building's dark behind the map,
+ * by the world's `background`. It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
  * few frames while it shows, and blitted behind the ground.
  */
@@ -51,8 +51,21 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 6 => drawSeaBg()
       case 7 => drawVolcanoBg()
       case 8 => drawNightBg()
+      case 9 => drawIndoorsBg()
       case _ => drawSkyBg()
     }
+  }
+
+  /** Behind a building's inside (design/mmo.md, *Buildings*), which is a room cut away from the town
+    * round it: nothing, a warm dark deepening toward the foot of the screen, so the lamplit room stands
+    * in it as on a stage and nothing past its walls is taken for somewhere to go. */
+  private def drawIndoorsBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h, w, 0.085f, 0.060f, 0.045f, 0.030f, 0.020f, 0.018f)
+    // the room's own warmth on the dark round it, a little above the middle where the room stands
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(w * 0.5f, h * 0.45f, w * 0.55f, h * 0.5f, 0.22f, 0.12f, 0.05f, 0.30f, 0f, 40)
+    shapeBatch.setAdditiveBlend(false)
   }
 
   // Ridges of hills for the bright backgrounds, as a ribbon: the ridge left to right, then the

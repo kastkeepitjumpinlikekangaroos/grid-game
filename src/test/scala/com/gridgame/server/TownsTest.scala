@@ -30,15 +30,15 @@ class TownsTest {
   private val AwayX = Cx + Radius + Townsfolk.LeashCells + 20
   private val AwayY = Cy
 
-  private def world(walls: Seq[(Int, Int)] = Nil): WorldData = {
+  private def world(walls: Seq[(Int, Int)] = Nil, gates: Seq[Gate] = Nil): WorldData = {
     val tiles = Array.fill[Tile](Size, Size)(Tile.Grass)
     walls.foreach { case (x, y) => tiles(y)(x) = Tile.Wall }
     val spawns = Seq(new Position(Cx, Cy + 40), new Position(Cx + 40, Cy), new Position(Cx - 40, Cy))
-    new WorldData("towns", Size, Size, tiles, spawns, "sky", Seq(Town))
+    new WorldData("towns", Size, Size, tiles, spawns, "sky", Seq(Town), gates)
   }
 
-  private def zone(clock: com.gridgame.common.GameClock.Manual, walls: Seq[(Int, Int)] = Nil): SimMatch = {
-    val m = new SimMatch(clock, world(walls), persistent = true)
+  private def zone(clock: com.gridgame.common.GameClock.Manual, walls: Seq[(Int, Int)] = Nil, gates: Seq[Gate] = Nil): SimMatch = {
+    val m = new SimMatch(clock, world(walls, gates), persistent = true)
     // A stroll and its pauses the same at every run
     m.instance.townRandom = new java.util.Random(7)
     m
@@ -450,6 +450,90 @@ class TownsTest {
     assertTrue(s"in its time: ${backAt - killedAt}ms", backAt - killedAt >= Townsfolk.RespawnMs && backAt - killedAt <= Townsfolk.RespawnMs + 200)
     assertEquals("at its home", (t.homeX, t.homeY), backOn)
     assertEquals("whole", t.player.getMaxHealth, t.player.getHealth)
+  }
+
+  /** A building's inside (design/mmo.md, *Buildings*): a room of floor in a ring of wall, its one region
+    * the building's, named as the inside of the Citadel's tavern is. */
+  private def tavern(clock: com.gridgame.common.GameClock.Manual): (SimMatch, Region) = {
+    val (w, h) = (28, 22)
+    val tiles = Array.tabulate[Tile](h, w)((y, x) => if (x == 0 || y == 0 || x == w - 1 || y == h - 1) Tile.Wall else Tile.Grass)
+    val room = Region(com.gridgame.common.WorldRegistry.mmoZoneTitle("citadel_tavern"), "indoors", w / 2, h / 2, 18)
+    val spawns = Seq(new Position(4, 4), new Position(w - 5, 4), new Position(4, h - 5))
+    val m = new SimMatch(clock, new WorldData("tavern", w, h, tiles, spawns, "indoors", Seq(room)), persistent = true)
+    m.instance.townRandom = new java.util.Random(7)
+    (m, room)
+  }
+
+  @Test def aBuildingsInsideHasItsKindsPeopleAndTheyKeepItsPeace(): Unit = Sim() { clock =>
+    val (m, room) = tavern(clock)
+    val people = folk(m)
+    // Its kind's few, on its floor, as many as a tavern has: a town's 24 would want ten times the room
+    assertEquals(Townsfolk.InABuilding("tavern"), people.size)
+    val looks = Townsfolk.buildings("tavern").map(_.id.toInt).toSet
+    people.foreach { t =>
+      assertTrue(s"a tavern's look: ${t.player.getCharacterId}", looks(t.player.getCharacterId))
+      assertTrue("on the floor", m.instance.world.isWalkable(t.homeX, t.homeY) && room.contains(t.homeX, t.homeY))
+    }
+    assertEquals("more than one kind of person", true, people.map(_.kind.id).distinct.size > 3)
+    assertEquals("the same people on the same cells every time",
+      people.map(t => (t.homeX, t.homeY)), folk(tavern(clock)._1).map(t => (t.homeX, t.homeY)))
+    // A fight inside is a fight in town: its striker is wanted, and killed, and nothing lands on whoever stands by
+    val (ax, ay) = clearCellNear(m, 10, 10)
+    val a = m.join(CharacterId.Spaceman, ax, ay)
+    val b = m.join(CharacterId.Spaceman, ax + 3, ay)
+    assertTrue(shoot(m, a, b))
+    assertTrue(wanted(m, a))
+    assertFalse(wanted(m, b))
+    at(b, a.getPosition.getX + 2, a.getPosition.getY + 1)
+    val onB = blowsOn(m, b)
+    val start = m.at
+    while (!a.isDead && m.at - start < 30000) m.advance(100)
+    assertTrue(s"killed, and soon: ${m.at - start}ms", a.isDead && m.at - start < 10000)
+    assertTrue(s"nothing landed on the bystander: $onB", onB.isEmpty)
+    assertFalse(wanted(m, a))
+  }
+
+  @Test def aDoorInTownIsCrossedAsAGateIsButNotByWhoeverIsInAFight(): Unit = Sim() { clock =>
+    // design/mmo.md, *Buildings*: a tavern's door in the middle of the town, a step three wide and two
+    // deep, leading into its inside, and what the zone's server hears as someone goes through it
+    val door = Gate("tavern", "citadel_tavern", "door", Cx + 20, Cy + 20, 3, 2, Cx + 21, Cy + 26, door = true)
+    val m = zone(clock, gates = Seq(door))
+    val went = mutable.Buffer[(Player, Gate)]()
+    m.instance.zone = new com.gridgame.server.game.ZoneRules {
+      def shut(zone: String): Byte = 0
+      def crossed(player: Player, g: Gate, carried: com.gridgame.server.game.Carried): Unit = went += player -> g
+      def moved(player: Player, carried: com.gridgame.server.game.Carried): Unit = ()
+      def killedFromAfar(killerId: java.util.UUID, victimId: java.util.UUID, victimCharacter: Byte): Unit = ()
+    }
+    clock.advance(5000)
+    // Someone who has struck another in town is wanted, and in a fight: the step is a wall to them, and
+    // the town's people have them still (nobody gets out of a brawl by walking into the tavern)
+    val (bx, by) = clearCellNear(m, door.padX + 1, door.padY + 6)
+    val b = m.join(CharacterId.Spaceman, bx, by)
+    val a = tough(m.join(CharacterId.Spaceman, bx + 3, by))
+    assertTrue(shoot(m, a, b))
+    assertTrue(wanted(m, a))
+    at(a, door.padX + 1, door.padY + 2)
+    m.clearSent()
+    m.move(a, door.padX + 1, door.padY + 1, gapMs = 100)
+    assertTrue("not through the door", went.isEmpty)
+    assertEquals(door.padX + 1, a.getPosition.getX)
+    assertEquals("put back off the step", door.padY + 2, a.getPosition.getY)
+    assertTrue("told why", m.tcpSent(a).exists {
+      case e: GameEventPacket => e.getEventType == GameEvent.CROSSING && e.getRank == CrossingWord.IN_A_FIGHT
+      case _ => false
+    })
+    // Someone at peace steps onto it and goes in: told they are crossing into the tavern, by its number
+    val (cx, cy) = clearCellNear(m, door.padX - 8, door.padY + 3)
+    val c = m.join(CharacterId.Spaceman, cx, cy)
+    at(c, door.padX + 2, door.padY + 2)
+    m.clearSent()
+    m.move(c, door.padX + 2, door.padY + 1, gapMs = 100)
+    assertEquals("through the door, once", Seq(c -> door), went.toSeq)
+    assertNull("out of the town", m.instance.registry.get(c.getId))
+    val cut = m.tcpSent(c).collect { case e: GameEventPacket if e.getEventType == GameEvent.CROSSING => e }
+    assertEquals(Seq(CrossingWord.GOING), cut.map(_.getRank))
+    assertEquals(com.gridgame.common.WorldRegistry.mmoZoneIndex("citadel_tavern"), cut.head.getTeamId.toInt)
   }
 
   @Test def leavingTheWorldForgetsIt(): Unit = Sim() { clock =>

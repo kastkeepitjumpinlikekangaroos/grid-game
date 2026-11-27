@@ -17,8 +17,9 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano or night behind the map, cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano or night behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
+| `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
 | `world/PlayerPainter` | players (everyone else where RemoteMotion has them, and us): sprite and the effects on them in the depth pass, their shadows and our ring on the ground before it (`drawGroundMarks`); notes their barriers, glows and name plates for later passes; their lights |
 | `world/StatusEffectPainter` | frost, stun stars, poison, roots, a slow, a speed boost, a shield bubble |
@@ -28,6 +29,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*) |
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
+| `world/DoorPainter` | the MMO's marked buildings (design/mmo.md, *Buildings*): over each of a town's doors on screen, a plate naming what is inside, the kind of building in gold ("Tavern") over its own name, and inside one, "Way out" over the town; drawn over the finished frame with the name plates, one size at any zoom, its words made once a world (the door itself, its lit step and its sign, is the map's: scripts/CLAUDE.md, *Tile Sprites*) |
 | `world/BarrierPainter` | raised barriers (design/barriers.md) |
 | `world/OpeningPainter` | the Teams wall (design/match-flow.md); the opening's countdown is the HUD's (`hud/MatchInfoPainter`) |
 | `world/TrapPainter` | traps on the ground and going off (design/traps.md): inked on a seat of darker ground, ours sending a ring over the ground they watch, a glint now and then on every one (*A trap reads on every ground*) |
@@ -55,14 +57,16 @@ frame (see *Performance*).
 |------|---------|
 | `GameCamera.scala` | Holds visualX/Y, smooth lerp, screen shake, and the zoom each frame is drawn at (`playersZoom`: the settings' camera zoom, *The camera's zoom*), which the mouse is read into the world with. Provides camera offsets, on the render target's pixel grid when it is told the grid. |
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
-| `QuestPanel.scala` | The MMO's quests' two cards, the talk with a quest giver and the quest log: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, giving a quest up on a second press, a card put away once we are no longer by whoever it is with (*The MMO's quests*). No GL: `hud/QuestPanelPainter` draws it |
+| `QuestPanel.scala` | The MMO's quests' two cards, the talk with a quest giver and the quest log: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a card put away once we are no longer by whoever it is with (*The MMO's quests*). No GL: `hud/QuestPanelPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
 | `RemoteMotion.scala` | Where another player is drawn: walked along the cells the server has put them on, at their measured pace, never past the newest, and slid by a knockback. See *Other players are walked along the cells they were heard on* |
 | `GLTileRenderer.scala` | Loads `sprites/tiles.png` as a GL texture, filtered and mipmapped, each cell in a slot with a gutter of its own border texels (*The terrain is filtered as the characters are*); returns full or transparent-margin-trimmed TextureRegion per tile ID + frame, and `drawDiamond` draws a flat tile as exactly its diamond |
-| `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas |
+| `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas, each read and decoded on a thread of its own in a match and uploaded at the top of a frame (*A character's sheet costs a frame an upload*) |
+| `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
+| `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). `TerrainTablesTest` |
 | `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
@@ -100,8 +104,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
 
 - **A tile's form decides how it is drawn** (`TileForm` in `Tile.scala`). Walkable *ground* and
   flat *pools* (water, lava, the space maps' open space) are drawn in the ground pass. *Blocks*
-  (walls, cliffs, ice blocks) and *props* (trees, rocks, bushes, snowmen, the space maps' jelly, glass
-  and plasma) are drawn in depth order with the players. A prop's
+  (a town's buildings, a gatehouse, a fence; and rock and stone walls, which are drawn as masses:
+  *A mass of rock is one rounded solid*, below) and *props* (trees, rocks, bushes, snowmen, the space
+  maps' jelly, glass and plasma) are drawn in depth order with the players. A prop's
   sprite leaves the ground round it showing, and the ground pass lays under it whatever it is
   standing in (`Tile.groundUnder`: its own `ground` if a neighbour is that, else the first
   walkable neighbour, else its own). So one palm serves a beach and a meadow, and a tree deep in
@@ -121,7 +126,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   every cell an edge passes through is drawn again, after the ground, by a shader. Grass, snow, sand,
   path, dirt, ice, water, deep water, the space maps' deck and the open space round it, and since
   the volcano, graveyard and desert maps lava, scorched rock, ash, the graveyard's grass and the
-  desert's deep sand each have a layer (fifteen, all the shader's four bits hold), and at each pixel a bilinear blend of the cells' "this layer or higher", a value at each
+  desert's deep sand each have a layer, and so, low among them, do the two pavings (flagstones and
+  cobbles: below); seventeen, five bits each in a quad's colour, with room for thirty-one. At each
+  pixel a bilinear blend of the cells' "this layer or higher", a value at each
   cell's centre, says what shows there: the edge runs where it is one half, so a straight run of
   cells keeps its edge on the cells' own edge, a corner is rounded, and a staircase turns into a
   curve. The higher ground is inked along its edge as the characters are, and stands on a riser
@@ -130,11 +137,20 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   meets it, lava a band of its white heat fading into it under a step of dark crust, and space a
   glow that fades out from the deck's edge, the field that keeps the arena
   in; a pixel showing the cell's own ground is left alone, so its tile shows through. Ground built in
-  pieces (boardwalks, flagstones, metal) and blocks take no part: a cell reads one as its own
-  ground, so they keep their straight edges. A tile has its layer's colour all the way to its edge
-  (`GroundEdgesTest` checks the atlas; the deck's plates, two cells across, are the one exception, a
-  shade off its margin), which is what lets the higher ground spill over a neighbour without a
-  seam.
+  pieces that stands by itself (boardwalks, metal, a gate's floor, a field's rows, a room's floor)
+  and blocks take no part: a cell reads one as its own ground, so they keep their straight edges. A
+  tile has its layer's colour all the way to its edge (`GroundEdgesTest` checks the atlas; the
+  deck's plates, two cells across, are an exception, a shade off its margin, and the pavings
+  another: below), which is what lets the higher ground spill over a neighbour without a seam.
+  - **Whatever grows spills over a paving's edge.** Flagstones and cobbles took no part either,
+    until 2026-11-26: a road laid on a slant (the Tomb's, the Graveyard's) met the sand or the
+    grass in a staircase of slabs, the last of the old blocky look on the ground once rock was
+    drawn in masses. They are layers now, lower than everything that grows and higher than water,
+    lava and open space, so sand and grass lie over a road's edge in their own soft inked line (a
+    square in a town is set into its lawn, the grass's step its kerb), and a paving stands over
+    water as a quay. A paving's tile is its slabs and the joints between them, not one colour: what
+    it paints over the water beside it is its colour without its joints, half a cell of it at most.
+    The pavings beside each other (cobbles over flagstones) meet in the same line.
   - Everything a pixel reads is in its cell and the eight round it, the point a riser's height above
     it included, so each cell's quad carries their nine layers in its colour and the shader reads no
     texture; a pixel with nothing but its cell's own ground round it is let go at once, and a quarter
@@ -149,12 +165,76 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     between, mirrored with the ground, never over the middle of a cell. A change to one is a change
     to the other. Nothing is drawn at a cell's centre, so a player stands on what their cell is; a
     riser and its foam come closest, hanging into a pool in a corner of higher ground.
-  - The layers are read from the map once, and again round any cell whose tile has changed (a fence
+  - The layers are read from the map once, by whoever loads it and on its thread (`TerrainTables`:
+    *A map's tables are made by whoever loads it*), and again round any cell whose tile has changed (a fence
     put down or gone), looked for among the cells on screen every frame.
   - With the restyled tiles (scripts/CLAUDE.md, *Tile Sprites*), the render audit of the three bright
     maps (2026-10-15) has characters, projectiles and traps reading as they did on every ground:
     each median, 10th percentile and minimum within a point or two, but the boardwalk's lowest
     projectile (22 to 20) and trap (91 to 84).
+- **A mass of rock is one rounded solid** (`world/CliffPainter`; `Cliffs` in common/model, which says
+  which tiles, how a mass rises in levels and which piece each quarter of a cell is;
+  scripts/CLAUDE.md, *Rock that stands in masses*, for the pieces' art). The mountain, the cliff, the
+  mesa, basalt and ice, and the two walls of built stone (`wall`, `crypt`), were blocks like any
+  other, a cube a cell: a range was a flat slab a screen wide with a staircase for an outline, the
+  one thing left in a match that looked nothing like the round trees and the ground's soft inked
+  edges beside it (2026-11-26). A mass of one is now a single solid whose outline on the ground runs
+  the way the ground's own edges do (a bilinear blend of the cells' "this rock" at one half), raised
+  to the rock's height, inked round its silhouette and along its foot, its face lit in three flat
+  tones as it turns. The natural ones rise in levels: a few cells in from a level's edge (how far
+  wanders from place to place) the next stands on it, each level below the highest drawn a step
+  darker (`Cliffs.light`), and deep inside a wide mass the highest breaks up into separate heights;
+  here and there on a wide top stands a prop of the map's own (a pine, a boulder, a cactus:
+  `Cliffs.crown`), drawn from its own tile's art.
+  - **It is drawn a cell at a time in the depth pass, where its block was.** A cell with its rock all
+    round it at a level draws that level's whole top, one quad that is exactly its diamond
+    (`GLTileRenderer.drawTop`), as the ground's diamonds are, and a little past its two near edges,
+    under whatever is drawn after it; a cell at a level's edge draws four pieces, one for each
+    corner of its diamond, picked by the three cells that meet it there, the back corner first and
+    the front one last (`GLTileRenderer.drawPiece`: the box round each piece's art, measured at
+    load). A level the next level covers whole isn't drawn. Each piece is the part of the solid
+    that stands over its own quarter of the cell, so it lies inside its cell's column, and two
+    cells' columns that overlap on the screen are on different diagonals, the nearer the later: a
+    mass drawn a diagonal at a time covers whoever stands behind it and is covered by whoever
+    stands in front, exactly as blocks are, with no rule of its own (`DepthOrderTest` still holds).
+    An inside corner is filled a little way into the open cell's corner (two fifths of the way from
+    the corner to the cell's middle at most, where nobody stands: a step never cuts a wall's
+    corner), by the two cells of rock beside that cell, half each.
+  - **Ground shows only under a rounded corner** (`Cliffs.groundUnder`): the first ground or pool
+    beside the cell there, laid in the ground pass as a prop's is, and its layer is what the
+    ground's edges see (`GroundEdges.layerAt`). Along a straight edge and inside a mass the rock
+    covers its cell, nothing is laid under it, and it takes no part in the edges, as a block. At
+    the corner of a map there is nothing to lay, and the sky shows.
+  - **Its shadow follows its foot** (`CliffPainter.drawFootShadow`, with the blocks' shadows): a
+    band as deep and as dark as a block's, below the line the pieces' feet are drawn to
+    (`Cliffs.footlines`), where that faces the camera.
+  - **What stands tall is culled as tall**: the view's lower bound allows for the tallest rock
+    there is and what stands on it (`Cliffs.Tallest`), where it allowed for a cell's own art.
+    A player right behind a mass is hidden no further up than a block hid them: the first level is
+    lower than the old block was (28 units against 34), and each level above it stands at least two
+    cells further in, which on the screen is further down than it is tall.
+  - **What a map's rock needs is worked out once** (its levels, which cells have a level all round
+    them, what stands on each, what ground shows under each: `Cliffs.levels` and four bytes a
+    cell), 40-80ms for a zone of the MMO's world, by whoever loads the map and on its thread, never
+    in a frame (`TerrainTables`: *A map's tables are made by whoever loads it*). A frame reads it
+    and allocates nothing.
+  - **Measured** on the render bench where rock fills most of the frame (the Citadel's zone at
+    464,278, 4480x2404, High, 16 players, 150 projectiles that travel; the same build drawing its
+    rock the old way and the new, alternated, three pairs, the screen locked): a frame took 0.25 ms
+    more CPU to build (2.47 to 2.72 ms: a level's edge is four pieces a cell, and a mountain has
+    three levels), as long on the GPU within the bench's noise (12.8 ms), and allocated what it did
+    (4.8KB). The GPU shaded 6% fewer fragments (84.1 to 78.7 million: a whole top is its diamond,
+    where a block was its cell's rectangle, blended). The pieces are 5MB more of the tile atlas's
+    texture (29MB with its halvings, 24 of it the tiles): only the box round each piece's art is
+    in it, the boxes packed on shelves under the tiles' bands (`GLTileRenderer`). In cells of their
+    own, as the tiles are, most of each clear, they were 12MB.
+  - The hole check (`GRIDGAME_HOLECHECK=1`) finds no pixel uncovered in the Citadel's, the Dunes',
+    the Cinderlands', the Tundra's and the Necropolis's rock or the Tomb's rim; the menus' map
+    pictures draw a mass the same way (ui/MapArt); the map editor stands each cell's own art in its
+    cell, one cell of the rock alone and square. The golden frames `rock_mountain`, `rock_mesa`,
+    `rock_basalt`, `rock_ice`, `rock_crypts`, `rock_rim` and `rock_cliff` hold its look. A dev
+    scene that stands someone on a cell of rock (the golden frames' `edge_*`) now draws them inside
+    it: nobody in a match stands there.
 - **Everything is sorted where it is drawn, diagonal by diagonal** (`EntityCollector`, the depth
   pass in `GLGameRenderer.render`). The blocks and props are drawn a diagonal of the map at a time
   (`v = wx + wy`, how far down the screen), far to near, and after each diagonal's blocks
@@ -242,8 +322,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   shows any gap in magenta. Blocks and props are still trimmed quads (`getTrimmedRegion` /
   `getTrimTopPx`), measured per cell at load, since they rise above their diamond.
 - **The background is only drawn where the map ends** — every cell's ground or block covers its
-  own diamond (`TileTest` checks a block covers its footprint), so mid-map, which is most of a
-  match, the background can't be seen at all. It used to be redrawn every few frames and blitted
+  own diamond (`TileTest` checks a block covers its footprint; a mass of rock covers every cell of
+  it but its rounded corners, which have the ground beside them laid under them), so mid-map, which
+  is most of a match, the background can't be seen at all. It used to be redrawn every few frames and blitted
   every frame anyway: a fifth of the frame's pixels, all painted over.
   `IsometricTransform.viewInsideWorld` decides it from the screen's four corners.
 - **The cached background is flipped on the way out** (`flippedRegion`). It is drawn into its
@@ -411,10 +492,44 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   contour that keeps a character readable broke up and shimmered as it moved.
 - **The character atlas grows instead of reserving every slot** — sized for all 112
   characters it would hold 128MB of texture memory for the whole session however few
-  characters a match uses. It starts at 16 slots (16MB) and doubles to at most 64. A grow
-  re-uploads the sheets already in it, and retires the old texture for `disposeRetired()`
-  to free at the top of the next frame — never mid-frame, where a batch may still hold
-  queued vertices naming it.
+  characters a match uses. It starts at 16 slots (16MB) and doubles to at most 64
+  (`SheetSlots`). The old texture is retired for `GLSpriteGenerator.beginFrame` to free at the
+  top of a later frame — never mid-frame, where a batch may still hold queued vertices naming it.
+- **A character's sheet costs a frame an upload** (`GLSpriteGenerator`). Reading a sheet's file,
+  decoding it, padding its clear texels and halving it twice is 5 to 20 ms on an M4, and it was
+  done on the render thread the first time a character was asked for, followed by the driver
+  rebuilding the whole atlas's halvings (`glGenerateMipmap`). In a match that is the first frames,
+  behind the fade; in the MMO's world someone new walks into sight every few seconds (a zone's
+  mob, a town's eight looks, the players passing), and each was a frame 6 to 22 ms long. So:
+  - **In a match's window a sheet is made ready on a thread of its own** (`inBackground`, which
+    `MatchWindow` sets; the loader's thread, `SpriteSheets`): asked for as its character comes
+    into the match or into sight (`preload`, from `GLGameRenderer`, a sight's reach before they
+    are on the screen), it is read, decoded, padded and halved there, and the render thread
+    uploads its three pictures into its slot at the top of a frame (`beginFrame`: two sheets a
+    frame at most). Until then the character has no picture and whoever draws them draws nothing
+    (`getSpriteRegion` is null, which every caller already took for a sheet that failed).
+  - **A dev tool's renderer loads a sheet where it is first asked for**, by the same steps, on the
+    render thread (`inBackground` unset): the golden frames, the galleries and a test draw one
+    frame and keep it, and every character must be in it.
+  - **A sheet's halvings are its own** (`GLTexture.halve`, as the tile atlas's are), uploaded
+    under it level by level; the atlas is allocated with every level and cleared
+    (`GLTexture.allocate`, `clearLevels`). The golden frames differ from the driver's halvings by
+    one level of 255 (two in eleven frames) in the HUD's small busts and nowhere else.
+  - **A full atlas grows behind the frames.** A texture can't be made bigger, so a bigger one is
+    made and what the smaller held has to get into it. Copied on the GPU (`glCopyTexSubImage2D`,
+    or a blit between two framebuffers) that was 60 to 75 ms of one frame on macOS, and decoded
+    again in that frame, as it used to be, longer. So the smaller atlas goes on being drawn from
+    while its sheets are decoded again on the loader's thread and uploaded into the bigger, two a
+    frame, each character's picture changing over as its own arrives (`SheetSlots.awaitsMove`), and
+    the smaller is retired when the last has. It doesn't grow again while it is still moving: a
+    character who finds no slot meanwhile asks again a third of a second on.
+  - **As tall as it gets, it gives up the sheet drawn longest ago** (`SheetSlots.take`). Sixty-four
+    slots are twice the biggest lobby and fewer than the characters a walk through the MMO's
+    world meets (a sheet is kept for any id a byte holds, `MAX_CHARACTERS` 256: at 128, as it was
+    while no id went past 120, the mobs from the Snapping Turtle on were never drawn at all); the sixty-fifth used to be refused for good and was never drawn. Its slot is the
+    one whose character was drawn longest ago, if that is a second or more (any not in this frame,
+    for a renderer of single frames); with sixty-four different characters all on the screen the
+    next still waits, and is said once.
 - **Everything moving is placed at the frame's time** (`GameClient.frameNanos`). A match's frame is
   timed on the display's cadence (`gl/FramePacer`: gl/CLAUDE.md, *A frame is timed on the
   display's cadence*), and `MatchWindow` gives the client that time as each frame begins
@@ -718,12 +833,24 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     is to be killed and the count, a thin bar, lit for a moment as a kill counts: `questKillAt`), or
     "Return to" its giver in gold; five at the most, and fewer in a short window, with a count of
     the rest. Nothing while we hold no quest.
+  - **The log scrolls** (`QuestPanel.scroll`, `rowsAbove`, `rowsBelow`): as many rows as the window
+    has room for (six in a 720-line one), from the first scrolled to, the rest reached by the mouse's
+    wheel over the card (`GLMouseHandler.onScroll`, a row a notch, a trackpad's fractions added up) or
+    by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
+    no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
+    are, and the count of the rest stays under them. With nine quests in the world it never had to;
+    with forty-five, holding more than six is ordinary, and a quest under way past the last row could
+    not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
     its notices and the tracker's flash are timed on the frame's clock (`frameTimeMs`), so the golden
     frames hold them.
-  The golden frames' `quest_giver_<zone>` (each zone's on their own ground), `quest_talk_offer`,
-  `_underway`, `_ready` (the keyboard's ring on Later), `_thanks`, `quest_tracker`, `quest_log` and
+  The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
+  (the other thirty-six where each stands: the town's second beside the first, the wilds' three by
+  their ways, two players beside each for scale), `quest_talk_offer`, `_underway`, `_ready` (the
+  keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the
+  Cinderlands' ash dunes), `quest_tracker`, `quest_tracker_long` (the longest titles), `quest_log`,
+  `quest_log_many` (more than the window holds), `quest_log_scrolled` (the keyboard down it) and
   `quest_log_empty` are where it is looked at; `--lang=ko` and `zh_CN` for how the words fit.
 - **The MMO's gold** (design/mmo.md, *Gold*, *The chest*; `world/GoldPilePainter`,
   `world/ChestPainter`, `hud/GoldPainter`, `ItemSprites`). What each part is for, and what its first
@@ -995,6 +1122,15 @@ next zone's world, and its grade with it, is set at once, as any new world's: no
 A refused crossing is said over the tray for 2.5s, in a notice's berry
 (`HudPainter.renderCrossingNotice`).
 
+**A building's inside is lamplight in the dark** (`indoors`, the background of every inside's map:
+design/mmo.md, *Buildings*). It is a room cut away from the town round it, its floor in a ring of
+walls and nothing past them, so what shows past the walls is a warm dark, deepening toward the foot of
+the screen, with the room's own warmth faint on it (`BackgroundPainter.drawIndoorsBg`): drawn under
+the sky, the room floated in the sky's clouds, and nothing past its walls may look like somewhere to
+go. It is graded as the dark maps are (the art's own colours, no tone map, bloom above 0.9), with an
+ambient of 0.58 (`LightSystem.ambientFor`) that the hearth's fire, the doorway's glow, shots and
+players light, and no weather.
+
 `space` is a station's deck floating in the dark, and is graded nearly as the bright maps are:
 `toneMap` 0, bloom above 0.9 at 0.2 (shots and blasts still glow in the dark), vignette 0.16,
 `LightSystem.gain` 0.6 and an ambient of 0.55, the art a little dimmed so shots and players still
@@ -1031,10 +1167,75 @@ for a slow pulse, so a colony's badlands are lit as a gate is and not as a town 
 the ground by its own colour times the ground's, so on brown earth a paler cyan (0.62, 0.92, 1 at
 0.36) was a grey patch and no more. The way through a gatehouse between two of the MMO's zones (`gate_floor`)
 is lit by its runes: a cool light to every third cell each way, 96 units wide so they run together,
-breathing slowly; on the bright maps it is the floor's own colours that carry it, at night the light. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
+breathing slowly; on the bright maps it is the floor's own colours that carry it, at night the light.
+The step before a building's door (`threshold`, which is where stepping in takes you inside) is lit as
+a doorway is, warm and steady: (1, 0.8, 0.5) at 0.24, 76 units wide, a light on every other cell as a
+chessboard's black squares are, so any two cells of it side by side have one (a light to every other
+cell each way would leave a step one cell deep on an odd row unlit) and a step of three by two is one
+pool.
+A `hearth` is a brazier's fire a little wider and redder, low in the wall at the back of its cell:
+96 wide, (1, 0.68, 0.32) at 0.46, two flickers over one another. The volcano's embers are weather, as the snow is (`ParticleSpawner`): few,
 small and rising, so none is taken for a shot.
 
 ## Performance
+
+### In game: nothing is made in a frame that could have been made before it
+A frame that takes five times as long as the ones round it is a stall the player sees, however
+low the average. Each of these was one, found with the live bench's watch on the render thread
+(client/CLAUDE.md, *Memory and performance*: a real session in the MMO's world against one in an
+arena, 2026-11-26, M4, 4480x2404, High). Standing still, a frame of a zone costs what a frame of an
+arena does (the render bench, every zone's town, a camp, a gate and a chest's spot: 12 to 15 ms on
+the GPU, 1.3 to 2.8 to build, against 12.8 to 13.9 and 1.4 to 2.0 on three arenas); what the world
+had that a match didn't was first times, which never stop coming there:
+
+| What | When | The frame took | Now |
+|---|---|---|---|
+| The rock's levels and the ground's layers of a map (*A map's tables are made by whoever loads it*) | the first frame of every map: into the world, through a gate, in and out of a building | 78 ms and 21 ms | made on the thread that loads the map |
+| A character's sheet (*A character's sheet costs a frame an upload*) | each character, mob or townsperson first in sight | 6 to 22 ms a sheet; every sheet again when the atlas grew | decoded on the loader's thread, uploaded at a frame's top |
+| The projectiles' looks (`GLProjectileRenderers` builds its whole table the first time it is asked for one; `GLBlastRenderers` its styles the same way, unmeasured) | the match's first shot, its first blast | 17 to 21 ms | made as the window opens (`ProjectilePainter.warmUp`, `BlastPainter.warmUp`, from `ensureInitialized`) |
+| A glyph (gl/CLAUDE.md, *Rules the primitives follow*) | the first time a figure is drawn in one of the two number fonts (a blow's damage, a cooldown's seconds, gold), or a letter no catalog holds | 0.3 to 1 ms a glyph (a dev tool with no catalog loaded made a word's worth at a time: 7 to 17 ms) | printable ASCII made with each text font, the figures with the two number fonts (`ensureFonts`) |
+| A composite program's first draw (gl/CLAUDE.md, *The composite is a program per combination of its parts*) | the first hit taken, the first blast near us, whenever the system's cache of compiled programs had lost it | 55 to 75 ms | each sibling drawn once, into one pixel, in the frame they are made in |
+
+A match had the last three too, once each. The longest frame to build of a minute in the world
+went from 78 and 84 ms to 5 to 9, and what the render thread allocated there from 6.4 to 9.9KB a
+frame to 1.4 to 2.1 (a sheet's padding was 1.8MB of it each time; a match's 1.2 to 1.5).
+
+**What a player sees of it**, with the screen on, the build before and this one alternated (the
+live bench, a minute's walk each, the old classes compiled beside the new and put first on the
+classpath):
+
+| | frames a second | frames late (a refresh missed) | of them two refreshes or more | longest to build |
+|---|---|---|---|---|
+| The world, High at 1080 lines, before | 59.8 | 11 | 4 | 40.7 ms |
+| The world, High at 1080 lines, now | 60.0 | 3 | 0 | 3.2 ms |
+| An arena against 7 bots, the same, now | 59.9 | 5 | 0 | 2.8 ms |
+| The world, High at the display's 2404 lines, before (two runs) | 53.6, 51.3 | 384, 511 | 3, 4 | 44.5, 95.3 ms |
+| The world, High at the display's 2404 lines, now (three) | 55.5, 49.2, 57.0 | 268, 647, 180 | 0, 1, 0 | 4.9, 9.1, 4.8 ms |
+| An arena, the same, before and now | 47.5, 44.3 | 749, 943 | 0, 0 | 4.5, 5.5 ms |
+
+At 1080 lines the GPU has room (8 to 9 ms a frame), every late frame the world had was a stall, and
+it is now as even as a match. At the display's own lines (4480x2404) High sits at the GPU's budget,
+in an arena more than in the world, and a refresh is missed here and there whatever is built (from
+one run to the next by a factor of three: compare the frames that missed two, and the longest to
+build); the player's resolution setting is what answers that (gl/CLAUDE.md, *Graphics quality
+tiers*). **Measure how far apart frames came only with the screen on, and kept on**: locked, JavaFX's
+pulse is a timer and the lock screen's pictures share the GPU, and five minutes after the last key
+the screen saver does the same without locking anything (`caffeinate -d -u -t <seconds>` holds it
+off for a run of benches). The render thread's own times, its stacks and what it allocates hold
+either way.
+
+**A map's tables are made by whoever loads it** (`TerrainTables`). The rock's levels
+(`Cliffs.levels`, and which cells have a level all round them, what stands on each, what ground
+shows under each) and the ground's layers (`GroundEdges.layers`, and where an edge passes) take a
+look at every cell of the map: 300,000 for a zone. The painters worked them out in their first
+frame of a map. Now whoever loads a map makes them, on the thread it loads on
+(`TerrainTables.prepare`, `loadMap`): the packet thread as the server names a match's map
+(`MatchWindow.loadWorld`), and the thread that loads the next zone's ahead of a gate
+(`GameClient.zoneMapLoader`, which `ClientMain` sets). They are kept by the map itself and go with
+it. `TerrainTables.of` is what the painters ask, which works one out only for a map nobody prepared
+(a dev tool's) and waits for one being made; each map's under a lock of its own, so the render
+thread never waits behind another map's. The ground's are the ground painter's to keep up from
+there, as tiles change.
 
 ### In game: the render thread allocates next to nothing
 A busy frame allocated 167KB (10MB/s) and now allocates ~3.5KB, with no GC during a
@@ -1098,6 +1299,79 @@ program per combination (gl/CLAUDE.md, *The composite is a program per combinati
 After that, at High: the 150 projectiles ~1.5 ms, the bloom chain ~0.9, the ground ~0.7, the
 composite's sharpened full-resolution pass the most of what is left; at Low a frame is mostly the
 composite at the display's resolution and the time it takes the GPU to answer a `glFinish`.
+
+### In game: what the GPU's time goes to (the GPU kept flat out, 2026-11-26)
+**At sixty frames a second this GPU isn't trying.** An M4's GPU slows its clock while there is
+slack: the same frame took 1.7 to 2 times as long on the GPU paced at 60 as it did with frames
+coming back to back (High, 4480x2404: an empty scene 7.8 ms against 3.9, a busy one 9.7 against
+5.2, Low 2.8 against 1.5), and with another program drawing beside it every scene alike came out at
+about 10. So at 60 a part switched off can show no saving at all (150 projectiles, 30 million
+fragments, measured as nothing), and a frame's end lies 10 to 13 ms after its start whatever was
+saved, until the GPU is asked for more than its slow clock has. What a part costs has to be read
+with the GPU kept busy:
+
+```bash
+# frames back to back (JavaFX's pulses as fast as they come), and the GPU's own time on each frame
+bazel run //src/main/scala/com/gridgame/client:render_bench -- \
+  --jvm_flag=-Djavafx.animation.fullspeed=true --quality=high --travelling --at=67,65 --novsync
+```
+
+`GPU's own time` is a timer query round the whole frame (`GL_TIME_ELAPSED`, read back eight frames
+on; left out with `--nofinish`, since a query still open makes the swap wait as a `glFinish` would),
+which agrees with the wait for `glFinish` less a couple of milliseconds and, unlike the
+phases' own timers (*Where the GPU's pixels go*), is one number for the frame and so means
+something on a tile-based GPU. Two builds are compared by alternating whole runs; a part of the
+frame by switching it off for forty frames at a time within one run and comparing with the forty
+either side (the switches were a scratch object the painters asked, taken out again after).
+
+What that found, at High on the display's own 4480x2404 (the Hive; 16 players, 150 projectiles of
+the kinds that travel, status effects, barriers, traps, a dozen blasts, hits: 6.2 ms of the GPU's
+time a frame; a quiet scene of 8 players and 10 projectiles 3.95):
+
+| Part | ms of the GPU's frame | |
+|---|---|---|
+| the bloom chain | 2.1 to 2.4, busy or quiet | the extract 1.0, the two blurs 0.6, the wide pair 0.5: bytes moved, not pixels shaded. Now 0.8 to 1.2 (gl/CLAUDE.md, *The bloom of a dense scene*) |
+| 150 projectiles | 1.7 to 1.9 | 0.012 each; a free-for-all against 15 bots has 4 in sight on average and 15 at most |
+| 100 players in a town | 1.4 to 1.6 | 0.015 each: the sprite is drawn five times (four of them its outline) |
+| 16 players, effects on each | 0.3 to 0.7 | |
+| a dozen blasts | 0.55 | |
+| the ground, and its edges | 0.2 and 0.2 | 10.8 million opaque fragments for a fifth of a millisecond |
+| the composite's sharpen, grain, light map and bloom fetches | 0.1 to 0.3 together | |
+| a hit's colour split, a blast's warp (the composite's moment parts) | 0.2, nothing | |
+| name plates, the HUD, particles, traps, blood, barriers, glows | nothing to speak of | |
+| four more render passes of 64x64 | 0.09 | a pass costs by its size, not for being one |
+| a frame kept for the history (gl/FrameHistory), four a second | 0.36 | |
+
+What is left of a quiet frame is the scene written once and read twice (the bloom's extract, the
+composite) and the display written once: 43 MB each at this size, which is what a display this big
+costs at its own resolution, and what the player's resolution setting is for.
+
+### In game: nothing reads the window back with a frame still queued
+Four times a second the match's window keeps a small picture of the frame for a problem report
+(gl/FrameHistory). Read back before the swap, as it was, the swap waited for the GPU to finish the
+frame: a frame of 8 to 16 ms in the making every quarter second, and a refresh skipped whenever the
+GPU had more to do than that, which is what a player hunting mobs in the MMO's world saw as frames
+stalling, at High and at Low alike. It is read at the top of the next frame now, and the same hunt
+went from 427 and 444 frames over 8 ms in two minutes (9 and 17 over 16, 3 and 5 refreshes skipped)
+to 1 and 1 (none, none): gl/CLAUDE.md, *The history is read back at the top of a frame*. **A frame's
+cost is to be read through its swap** (the live bench's `frame through swap`, the render bench's
+`swap (wall)` with `--nofinish`): timed to before it, as both benches timed a frame until then, a
+wait on the GPU inside the swap is nowhere in the numbers.
+
+### In a match nothing is collected on a timer
+The app has G1 collect every 30 seconds when nothing else has (that is when it gives a match's heap
+back, in the menus), and a match allocates so little (2 KB a frame on the render thread, half a
+megabyte a second in all) that nothing else does for a minute or two at a time: so in a match it was
+the timer that collected, and every 30 seconds the world stopped twice, for a young collection and
+for the cycle's remark. In a free-for-all against 15 bots under the app's own settings (the live
+bench, 130 s) there were six pauses of more than a millisecond, 2.2 to 5.6 ms, every one the
+timer's; a frame being built when one falls reaches the GPU that much late. No bench had seen them:
+only the app set the timer. Now it runs in the menus only (`diagnostics/HeapTuning`: off as a
+match's window opens, on again as it closes; `HeapTuningTest`), and the same two minutes had two
+pauses, 2.6 and 3.0 ms, a minute and a half apart: the collections the match filled the heap for.
+The live bench keeps the heap as the app does in a match, and `--jvm_flag=-XX:G1PeriodicGCInterval=30000`
+before its own flags puts the timer back (`-Xlog:gc,safepoint:file=...` says what stopped the world
+and for how long).
 
 ### In game: what building a frame costs
 On that fair mix, after `ShapeBatch` came to share its vertices (gl/CLAUDE.md, *A shape's
@@ -1169,7 +1443,7 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-its mobs at one of their camps (`mobs_tundra` … `mobs_acropolis`: design/mmo.md, *Mobs*) and its quest giver, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

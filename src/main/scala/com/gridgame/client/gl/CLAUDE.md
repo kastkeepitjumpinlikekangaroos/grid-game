@@ -12,8 +12,8 @@ the GPU profiler.
 | `DrawStream.scala` | The vertices and triangles both batches build, staged in order and drawn as one draw call until the projection, the blend state or a sprite's texture changes; its shader draws a shape's vertex (texture coordinate `UNTEXTURED`) in its colour and a sprite's as its texel tinted. Shadows GL's blend state, so a change draws what is waiting under the state it was asked for (see *One stream for shapes and sprites*). |
 | `SpriteBatch.scala` | Batched textured quads with per-vertex tint/alpha, four vertices and two triangles a quad, and `drawQuad` for any four corners (the ground's diamonds), whose colour a batch made with a shader of its own can read as four numbers a quad (the ground's edges carry the layers round their cell in it), and `drawGradient` for part of a texture tinted from one colour along its top to another along its foot (a band of a lettered title's face). Flushes on texture change. `setBlending(false)` for opaque geometry. |
 | `ShaderProgram.scala` | GLSL shader compilation + embedded shader source: BloomExtract, GaussianBlur, Composite (bloom+vignette+overlay, a program per combination of its parts: `compositeFrag`) |
-| `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → Blur H → Blur V → quarter-res pair → Composite. `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
-| `GLTexture.scala` | PNG loading via STB image → GL texture (`loadInspected` lets the caller measure or amend the pixels before upload; `decode` hands them to a texture built out of them). FBO creation for render-to-texture. `padTransparent` (colour into transparent texels, cell by cell; `padTransparentRings` for many rings at once) and mipmapped atlases: `allocate`, `upload` and `halve` build one a piece at a time with halvings of its own, in small scratch buffers (`allocPixels`/`freePixels`), which the tile atlas needs (render/CLAUDE.md, *The terrain is filtered as the characters are*). `fromArgb` makes one of an AWT picture's pixels (the pointer's). `createCoverage`/`uploadCoverage`: a texture of coverage alone, a byte a texel, swizzled so a sprite batch reads it as white at that alpha (DisplayFont's letters, in a quarter of an RGBA atlas's memory); `uploadSubImage` can be handed an `inspect`, which sees a sheet's pixels as it is uploaded (where each character's art begins: render/GLSpriteGenerator). |
+| `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → Blur H → Blur V → quarter-res pair → Composite (the bloom's targets half the size again for a dense scene: *The bloom of a dense scene*, `DenseBloom.scala`, which has its numbers and no GL). `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
+| `GLTexture.scala` | PNG loading via STB image → GL texture (`loadInspected` lets the caller measure or amend the pixels before upload; `decode` hands them to a texture built out of them). FBO creation for render-to-texture. `padTransparent` (colour into transparent texels, cell by cell; `padTransparentRings` for many rings at once) and mipmapped atlases: `allocate`, `upload` and `halve` build one a piece at a time with halvings of its own, in small scratch buffers (`allocPixels`/`freePixels`), which the tile atlas needs (render/CLAUDE.md, *The terrain is filtered as the characters are*). `fromArgb` makes one of an AWT picture's pixels (the pointer's). `clearLevels` clears every level of an allocated one on the GPU (an atlas filled a piece at a time is read half a texel past each piece), and `copyPixels` keeps decoded pixels past `decode` (the character atlas's sheets, made ready on a thread of their own: render/CLAUDE.md, *A character's sheet costs a frame an upload*). `createCoverage`/`uploadCoverage`: a texture of coverage alone, a byte a texel, swizzled so a sprite batch reads it as white at that alpha (DisplayFont's letters, in a quarter of an RGBA atlas's memory). |
 | `GLFontRenderer.scala` | AWT-based font rasterization → GL texture atlas. Rasterized at the display's pixel density (`pixelScale`) so text is sharp on HiDPI screens; metrics and sizes in units; every draw takes a `scale`. Outlined text with drop shadows, and a heavy eight-copy outline for text over the world. Three sizes (14/22/44) for everything, and the HUD's: 12 and 17, and 26 in Exo 2 Black, the numbers' face (a face of its own: `chain`, `style`, derived plain, since its black is its own weight; and a smaller page, `pageDim`). `digitsCentredOn` places a number in a box by its digits' ink (see *Rules*). |
 | `DisplayFont.scala` | Titles lettered as the menus letter theirs (ui/Widgets.displayTitle): Exo 2 Black Italic, each letter inked all round and casting a hard shadow straight down, its face lit from above in three stops (`Face`: the scoreboard's gold, sky, leaf and dusk, and the HUD's ember, berry and violet). A letter is rasterized once at the display's density as two pictures of coverage, its face and its face grown by the ink (stroked as wide as the outline both ways, joined round), and a line is drawn in three passes over its letters, ink dropped by the shadow, ink, face, so one italic capital's ink never covers its neighbour's face; a face is tinted in bands at the gradient's stops, measured from the baseline. `drawGlint` runs light over a line's letters. The HUD's kill titles, FIGHT!, the respawn's seconds, GAME OVER (render/CLAUDE.md, *A kill is announced*) |
 | `GLWindow.scala` | GLFW window create/show/resize, and its end: `retire` (hidden for good) then `GLWindow.destroySettled` once macOS has finished with it, or `destroy` at once for a window macOS can't still be using (see *A window macOS may still be using is retired*); a blank system cursor over it for a game that draws its own pointer (`hideSystemCursor`, not `GLFW_CURSOR_HIDDEN`: see render/CLAUDE.md, *The pointer is ours*), the system's again over a menu of its own (`showSystemCursor`), and whether the mouse is over it with the focus, and where (`readPointer`, `onPointerMoved`); on Linux, the app it belongs to (`windowClass`) and the screen's pixels a unit (`unitScale`) (see *On Linux, GLFW runs on X11*) |
@@ -21,7 +21,7 @@ the GPU profiler.
 | `LightSystem.scala` | The dynamic light map (quarter-res soft blobs, multiplied in by the composite) and `LightPool`, which keeps a busy frame's strongest lights |
 | `GpuProfiler.scala` | Dev tool: fragments shaded and GPU time per frame phase, with `GRIDGAME_GPU_PROFILE=1` |
 | `FramePacer.scala` | When each frame of a window is drawn for: on the display's cadence, not when its loop happened to wake (see *A frame is timed on the display's cadence*) |
-| `FrameHistory.scala` | The last fifteen seconds of what a window showed, small: every quarter second the window blitted into a 480-pixel framebuffer and read into a pixel buffer object without waiting, mapped a capture later (`nglMapBufferRange`, nothing allocated) and copied into a pooled buffer, which a thread of its own encodes as a JPEG (stb). A problem report takes them with a mark, a freeze or a failed frame (design/diagnostics.md, *The seconds before*); the render bench's `--history` measures it. Relies on the renderer never leaving the scissor test on |
+| `FrameHistory.scala` | The last fifteen seconds of what a window showed, small: every quarter second the window blitted into a 480-pixel framebuffer before the swap, that read into a pixel buffer object as the next frame begins (*The history is read back at the top of a frame*), mapped three frames on (`nglMapBufferRange`, nothing allocated) and copied into a pooled buffer, which a thread of its own encodes as a JPEG (stb). A problem report takes them with a mark, a freeze or a failed frame (design/diagnostics.md, *The seconds before*); the render bench's `--history` measures it. Relies on the renderer never leaving the scissor test on |
 | `Matrix4.scala` | Orthographic projection matrix |
 | `TextureRegion.scala` | Case class for (texture, u, v, u2, v2) sub-regions |
 
@@ -62,6 +62,49 @@ takes about as long as the GPU's part of the frame. Only where JavaFX's pulse is
 (QuantumToolkit's `nativeSystemVsync`, read by reflection; it isn't with the screen locked), and only
 on a Mac: elsewhere JavaFX's pulse is a timer of its own, and vsync is what keeps frames on the
 refresh.
+
+## The history is read back at the top of a frame
+
+`FrameHistory.capture` blits the finished frame into its small framebuffer before the swap, and
+`beginFrame` reads that into a pixel buffer object at the top of the *next* frame, before anything
+is drawn. Both used to happen in `capture`: blit, then the read, then the swap. The read itself
+returned at once (the render bench timed the capture at under a millisecond, which is why it was
+taken for free), but **the swap after it waited for the GPU to finish the frame**: 10.7 ms on
+average, 13.4 at most, where a swap otherwise takes 0.4 (M4, OpenGL on Metal, High at 1080 lines;
+`render_bench --nofinish --history`, which times the swap and the swap after a capture apart). So
+four times a second a frame took 8 to 16 ms to make instead of 2, and whenever the GPU had more than
+a refresh's worth still to do, in a fight or beside another program drawing, the next pulse was
+missed: a frame skipped.
+
+That was found in a player's own recording (2026-11-26, the MMO's world, hunting a camp's mobs, High
+and then Low at 1080 lines): 5.3% of frames made in 8 to 16 ms, 250 to 268 ms apart, and every gap
+of 33 ms in five minutes straight after one of them that ran to 16 to 24. No bench had it: the
+render bench times a frame to before its swap, and the live bench kept no history. The live bench
+keeps one now and times a frame through its swap, as a match's recording does (`frame through
+swap`). Hunting in the MMO's world, two minutes each, the old class put first on the classpath and
+the new alternated (`live_bench --mmo --hunt --nofinish`):
+
+| | frames over 8 ms in the making | over 16 | p99 | refreshes skipped (a gap over 25 ms) |
+|---|---|---|---|---|
+| High at 1080 lines, read before the swap (two runs) | 427, 444 | 9, 17 | 15.0, 15.1 ms | 3, 5 |
+| High at 1080 lines, read at the next frame's top (two) | 1, 1 | 0, 0 | 3.7, 3.6 ms | 0, 0 |
+| Low, read before the swap | 104 | 0 | 10.3 ms | 1 |
+| Low, read at the next frame's top | 1 | 0 | 3.5 ms | 2 |
+| On the local Kubernetes (kind: a zone server in Docker's VM), High at 1080 lines, read before the swap | 420 | 21 | 15.3 ms | 17 |
+| The same, read at the next frame's top (two) | 1, 4 | 0, 3 | 3.8, 3.8 ms | 0, 2 |
+
+(The gaps left are 22 to 29 ms after a frame made in a millisecond: a pulse that came late, not a
+frame that ran long.) It was the same stall on the cluster as off it, and nothing of the network's:
+the player's own hour there had every one of 7,319 heartbeats answered (a round trip 2.2 ms at the
+median, 5.8 at the 99th percentile, 34 at most), no datagram landing within 5 ms of the one before
+it (nothing held and let go together), no correction of where they stood, no shot unanswered (23
+ms at the median, 33 at most), and the zone server's own ticks no more than 5 ms late at the 99th
+percentile; the bench's shots, others' steps and round trips came the same from the cluster as from
+a server on the Mac itself. **Anything that reads the window back belongs at the top of a frame**, when
+the GPU has nothing of ours queued: a read, a query's result, a `glFinish`. The render bench's own
+timer query round the frame does the same to the swap (0.4 ms became 11), so it is left out with
+`--nofinish`. F8's picture of the frame (`MatchWindow.markMoment`) still reads the whole window
+before the swap and waits for it: once, at the player's asking.
 
 ## A window macOS may still be using is retired
 
@@ -210,6 +253,15 @@ which on this machine is where the driver spends most of its time.
 - **Fonts are rasterized at the display's pixel density** (`GLFontRenderer`'s `pixelScale`,
   made again if the window moves to another screen): rasterized at 1x and magnified, all text
   on a HiDPI screen — the HUD included — was soft.
+- **A glyph is made before the frame that first draws it** where that can be known. One made on
+  demand is rasterized by AWT and uploaded into its page inside the frame, 0.3 to 1 ms each, into a
+  page the frame is being drawn from. So a font is given what it will write as it is made
+  (`prewarm`): the language's catalog (`Messages.currentCodepoints`), printable ASCII for a name
+  (`GLFontRenderer.Ascii`), and for the two fonts that only write numbers their figures and signs
+  (`Figures`: the damage numbers' and the HUD's had none made, and the first blow, cooldown or
+  gold of a match made them where it fell). `DisplayFont.prewarm` is the titles'. A glyph's place in
+  its page depends on what was made before it, so a change to what is prewarmed moves text's edges
+  by a level or two of 255 in the golden frames, and nothing else.
 - **A number in a box is placed by its ink, not by its line** (`GLFontRenderer.digitsCentredOn`).
   Every font in the chain draws on the tallest one's baseline, Noto's, so a line is much taller
   than Exo 2's digits and they sit low in it: at 44, 7 units lower than Exo 2 alone would put
@@ -272,7 +324,17 @@ ablation (M4, 4480x2404), the shader's arithmetic was ~2.7 ms of a 7.9 ms frame 
 pass that only copies the scene costs 0.3. Now `ShaderProgram.compositeFrag` puts in only what is
 on (`#if`), keyed by `PostProcessor`'s bits, each program made the first time it is wanted together
 with its seven siblings for the moment's effects (8 programs in ~11 ms at the first frame, so a
-first hit doesn't wait on a compile). Back to back against the one-shader build (three pairs each):
+first hit doesn't wait on a compile), **and each sibling is drawn once there and then**, into one
+pixel of the display the frame's composite then covers (`PostProcessor.drawOnce`). Compiling and
+linking a program is not all of making it: the driver finishes the job the first time something is
+drawn with it (on macOS, where OpenGL runs on Metal, that is when it becomes a Metal program), and
+keeps the result in a cache on disk that is small and shared by everything the JVM draws
+(`$DARWIN_USER_CACHE_DIR/<the app>/com.apple.metal`, a megabyte or two, rolled over). Whenever
+that cache had lost a sibling, the frame of the match's first hit taken (or first blast nearby)
+stood 55 to 75 ms in the composite's draw, on an M4 (2026-11-26, the live bench: once each in a
+session in the MMO's world and one in an arena, after a run of the golden frames had filled the
+cache with other programs; with the cache warm the same first draw took 0.4 ms). Drawn once as
+they are made, it is the match's first frame that waits, behind its fade from black. Back to back against the one-shader build (three pairs each):
 Low 7.8 → 6.3 ms a frame, Medium 12.3 → 9.7, High 15.6 → 14.2. Each part's arithmetic is what it
 was, but the compiler rounds the new programs a little differently: of the 102 golden frames, 33
 have 1-3 pixels (43 in all, of 3.7 million each) one level of 255 off in one channel; nothing else
@@ -291,6 +353,42 @@ off: on, the blend read every pixel of the display back only to multiply it by z
 pixels coming out. It is the largest target a frame touches, and at Low on a HiDPI screen,
 where the scene is a third of the display's pixels, the composite is two fifths of the frame's
 fragments (render bench, the Hive: 3.7 of 9.5 million).
+
+**The bloom of a dense scene** (`PostProcessor.renderDenseBloom`, `DenseBloom`). What the bloom
+chain costs is the bytes its targets move, not the pixels it shades: on an M4 at 4480x2404, High,
+with the GPU kept flat out (render/CLAUDE.md, *What the GPU's time goes to*), the five passes were
+2.1 to 2.4 ms of a frame of 4 to 6, the extract 1.0 of it (it reads the whole scene, 43 MB), the two
+half-size blurs 0.6, the wide pair 0.5; four more passes of 64x64 cost 0.09 between them, a hit's
+colour split and a blast's warp in the composite 0.2 and nothing. On a HiDPI display at its own
+resolution the scene has two pixels to every unit of the window, and the "half-size" targets are as
+big as a plain display's whole scene. So a scene that dense (`DenseBloom.applies`: twice the window's
+units or more each way, which is High at the display's own lines and nothing else) has its bloom
+made from targets half the size each way again, a quarter and an eighth of the scene:
+
+- **The extract** writes each quarter-size texel as the mean of the four the half-size extract
+  wrote there, each made as that one made it: the bright pass on a 2x2 mean of the scene, and what
+  the blend left of it over the cleared target (a bright texel's colour by its alpha over the haze,
+  its alpha blended the same way; a dark one the haze). It is drawn with blending off and told the
+  clear colour (`glGetFloatv`, since the haze below is whatever was set last). Thresholding first
+  and averaging after is what keeps a line two pixels wide glowing: a 4x4 mean of it is under any
+  threshold.
+- **The blur** is a five-tap Gaussian of variance 0.6 texels in three fetches, where the half-size
+  chain's nine taps spread 2.85: a texel is twice the size, the extract's mean and the composite's
+  wider stretch have already spread it some, and that much more makes the glow as wide on the
+  screen as it was (12.3 scene pixels of variance against 12.2).
+- **The wide glow** goes across from the extract into an eighth-size target with three taps a
+  texel of its own apart, each taking the two extract texels under it (a tap between them would
+  skip every other one: the half-size chain's pass across does, and its wide glow is a comb across
+  and smooth down), then down with the blur above: 36 and 49 pixels of variance against 37 and 48.
+
+Each pass is blended and cleared as it was, so the haze is the same. Against the half-size chain,
+alternated run for run: 5.8 → 4.9 ms of the GPU's time in a busy fight (16 players, 150 shots, a
+dozen blasts), 4.15 → 3.45 in a quiet one, 6.1 → 5.3 over a town's crowd of a hundred. Of the 146
+golden frames (2560x1440, dense), 144 are within 2 of 255 in every channel of what the half-size
+chain draws and one within 3 (the last is the one the wall clock draws differently every run); the
+mean difference is 0.000 to 0.005. What differs is where the glow of an edge lies, by up to a pixel: its texels are four scene
+pixels across, which is two units of the window, the grid every plain display's bloom already has.
+`DenseBloomTest` holds the kernel to the half-size chain's spread and says which scenes are dense.
 
 **The bloom carries a grey haze.** The bloom passes are drawn with blending on (every batch
 leaves it on) over targets cleared with whatever `glClearColor` was set last, which is the light

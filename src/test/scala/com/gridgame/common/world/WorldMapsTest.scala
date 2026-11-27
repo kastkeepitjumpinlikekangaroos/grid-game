@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Gate, Mob, Npc, NpcDef, Position, QuestDef, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Gate, Mob, Npc, NpcDef, Position, Quest, QuestDef, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -106,19 +106,24 @@ class WorldMapsTest {
   private lazy val zones: Map[String, WorldData] =
     WorldRegistry.MmoZones.map(z => z -> WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(z))).toMap
 
+  /** The insides of the towns' buildings, a zone each (design/mmo.md, *Buildings*; scripts/generate_interiors.py). */
+  private lazy val insides: Map[String, WorldData] =
+    WorldRegistry.MmoInteriors.map(z => z -> WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(z))).toMap
+
   @Test def theZonesAreTheNineRegionsEachAMapOfItsOwn(): Unit = {
     val files = new java.io.File("worlds/realm").list().filter(_.endsWith(".json")).map(_.stripSuffix(".json")).toSet
-    assertEquals("every zone listed has a map, and every map there is a zone", WorldRegistry.MmoZones.toSet, files)
+    assertEquals("every zone listed has a map (the insides of the towns' buildings among them), and every map there is a zone",
+      WorldRegistry.MmoAllZones.toSet, files)
     assertEquals(realm.regions.map(_.name).toSet, zones.values.map(_.name).toSet)
     for ((z, w) <- zones) {
       assertTrue(s"$z fits the grid positions can address", w.width <= Constants.MAX_WORLD_SIZE && w.height <= Constants.MAX_WORLD_SIZE)
       // its own ground is a block of the world, and the sea beside it at the world's edge; its map goes
       // on past each border it shares with another zone, an apron of that zone's ground to be seen and
       // not stood on (WorldData.play; scripts/generate_realm.py, APRON)
-      assertTrue(s"$z's ground is a block of the world, 480-510 cells a side", Seq(w.playWidth, w.playHeight).forall(n => n >= 480 && n <= 510))
+      assertTrue(s"$z's ground is a block of the world, 720-750 cells a side", Seq(w.playWidth, w.playHeight).forall(n => n >= 720 && n <= 750))
       val aprons = Seq(w.playX, w.playY, w.width - w.playX - w.playWidth, w.height - w.playY - w.playHeight)
       assertTrue(s"$z's apron is 40 cells past each border and none at the sea: $aprons", aprons.forall(a => a == 0 || a == 40))
-      assertEquals(s"$z has an apron past each of its gates' borders and no other", w.gates.size, aprons.count(_ == 40))
+      assertEquals(s"$z has an apron past each of its gates' borders and no other", w.gates.count(!_.door), aprons.count(_ == 40))
       for (y <- 0 until w.height; x <- 0 until w.width if !w.inPlay(x, y)) {
         if (w.isWalkable(x, y)) fail(s"$z ($x,$y) is on its apron and can be walked on")
         if (!w.stopsProjectile(x, y)) fail(s"$z ($x,$y) is on its apron and a shot flies over it")
@@ -168,7 +173,7 @@ class WorldMapsTest {
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
     }
     // a road between every two regions side by side on the grid, and a gate at each end of it
-    assertEquals("twelve pairs", 24, zones.values.map(_.gates.size).sum)
+    assertEquals("twelve pairs", 24, zones.values.map(_.gates.count(!_.door)).sum)
   }
 
   @Test def aZonesWildsTurnIntoTheNextZonesTowardItsBorder(): Unit = {
@@ -187,7 +192,7 @@ class WorldMapsTest {
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
       Tile.Wheat, Tile.Furrows)
     var counted = 0
-    for ((z, w) <- zones; g <- w.gates) {
+    for ((z, w) <- zones; g <- w.gates if !g.door) {
       assertEquals(s"$z's ${g.name} gate names the sky across", zones(g.to).background, g.sky)
       for (theirs <- ground.get(g.to)) {
         // the zone's own ground from `from` to `to` cells in from the border the gate is in, all along it
@@ -204,8 +209,11 @@ class WorldMapsTest {
           }
           if (all == 0) 0.0 else of.toDouble / all
         }
-        val (near, mid, far) = (share(8, 30), share(50, 75), share(Gate.BlendCells + 25, Gate.BlendCells + 45))
-        assertTrue(s"$z by its ${g.name} border is a good part ${g.to}'s ground: $near", near > 0.15 && near < 0.8)
+        // (a zone's ground stands back from its borders now, in a shape of its own with a range round
+        // it: by a border there is the pass to its gate, paved, and whatever of its lobes comes that
+        // near, so the strips are deep ones, and the share is of what ground there is)
+        val (near, mid, far) = (share(8, 60), share(60, Gate.BlendCells), share(Gate.BlendCells + 25, Gate.BlendCells + 45))
+        assertTrue(s"$z by its ${g.name} border is a good part ${g.to}'s ground: $near", near > 0.05 && near < 0.8)
         assertTrue(s"$z: no more of it further in ($near, then $mid)", mid > 0.0 && mid <= near)
         assertEquals(s"$z: none of it past where the two meet", 0.0, far, 0.0)
         counted += 1
@@ -224,55 +232,100 @@ class WorldMapsTest {
   // ── Where each zone's mobs live (design/mmo.md, *Mobs*): its camps, held to scripts/map_audit.py's
   // camp_problems on the maps the game loads ──
 
-  @Test def everyZoneHasCampsOfItsOwnMob(): Unit = {
+  @Test def everyZoneHasCampsOfItsLandsOwnMobs(): Unit = {
     val kinds = for ((z, w) <- zones) yield {
       // scripts/generate_realm.py's CAMPS_FEWEST and CAMPS
-      assertTrue(s"$z has ${w.camps.size} camps", w.camps.size >= 16 && w.camps.size <= 40)
-      val named = w.camps.map(_.mob).distinct
-      assertEquals(s"$z has one kind of mob in all its camps: $named", 1, named.size)
-      val kind = CharacterDef.mobNamed(named.head)
-      assertNotNull(s"$z's camps name a mob there is: ${named.head}", kind)
-      // Few of the ones that lumber to a camp, more of the ones that run
-      val count = w.camps.map(_.count).distinct
-      assertEquals(s"$z's camps are all one size: $count", 1, count.size)
-      assertTrue(s"$z: ${count.head} ${kind.displayName} to a camp", if (kind.moveSpeed < 0.6f) count.head >= 2 && count.head <= 3 else count.head >= 4 && count.head <= 5)
+      assertTrue(s"$z has ${w.camps.size} camps", w.camps.size >= 16 && w.camps.size <= 60)
+      // As thick on the ground as they were when a zone was a square with its region in the middle
+      // (the owner's, 2026-11-26: bigger zones, the mobs no thinner and no thicker): 1.37 to 1.87
+      // camps to every ten thousand cells of wilds that can be walked, by zone (CAMPS_PER_10K)
+      val region = w.regions.head
+      val wilds = (for (y <- w.playY until w.playY + w.playHeight; x <- w.playX until w.playX + w.playWidth
+                        if w.isWalkable(x, y) && !region.contains(x, y)) yield 1).size
+      val thick = 10000.0 * w.camps.size / wilds
+      assertTrue(f"$z has $thick%.3f camps to ten thousand cells of its wilds", thick >= 1.3 && thick <= 1.95)
+      // Each says which of the zone's sub-areas it stands in, and every sub-area has some: a zone is
+      // five lands (design/mmo.md, *The world*)...
+      assertTrue(s"$z: every camp says which sub-area it is in", w.camps.forall(c => c.area != null && c.area.nonEmpty))
+      val areas = w.camps.groupBy(_.area)
+      assertTrue(s"$z's camps stand in five sub-areas, two or more in each: ${areas.map { case (a, cs) => a -> cs.size }}",
+        areas.size == 5 && areas.values.forall(_.size >= 2))
+      // ...and each land has a mob of its own (the owner's, 2026-11-26: different mobs in each
+      // sub-area of each zone): one kind in all of a land's camps, as many to each, and no two
+      // lands of the zone the same kind
+      val ofLand = for ((area, camps) <- areas) yield {
+        val named = camps.map(_.mob).distinct
+        assertEquals(s"$z's $area has one kind of mob in all its camps: $named", 1, named.size)
+        val kind = CharacterDef.mobNamed(named.head)
+        assertNotNull(s"$z's $area names a mob there is: ${named.head}", kind)
+        // Few of the ones that lumber to a camp, more of the ones that run
+        val count = camps.map(_.count).distinct
+        assertEquals(s"$z's $area has camps all one size: $count", 1, count.size)
+        assertTrue(s"$z's $area: ${count.head} ${kind.displayName} to a camp",
+          if (kind.moveSpeed < 0.6f) count.head >= 2 && count.head <= 3 else count.head >= 4 && count.head <= 5)
+        kind
+      }
+      assertEquals(s"$z's five lands have five kinds of mob: ${ofLand.map(_.displayName)}", 5, ofLand.toSet.size)
+      // Both kinds to fight in every zone: some that lumber, some that run
+      assertTrue(s"$z has mobs that lumber and mobs that run", ofLand.exists(_.moveSpeed < 0.6f) && ofLand.exists(_.moveSpeed >= 0.6f))
       val problems = ZoneCamps.problems(w)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
       // Out in its wilds: none in its region, where everyone arrives and comes back from a death
       for (c <- w.camps) assertNull(s"$z's camp at (${c.x},${c.y}) is in its region", w.regionAt(c.x, c.y))
-      kind
+      ofLand
     }
-    assertEquals("a mob for each zone, and each zone's its own", CharacterDef.mobs.toSet, kinds.toSet)
     assertEquals(9, kinds.size)
+    // Every mob there is lives somewhere, and in one land of one zone
+    assertEquals("a land for every mob, and every mob its own", CharacterDef.mobs.size, kinds.map(_.size).sum)
+    assertEquals(CharacterDef.mobs.toSet, kinds.flatten.toSet)
   }
 
-  // ── Where each zone's quest giver stands (design/mmo.md, *Quests*): held to scripts/map_audit.py's
+  // ── Where each zone's quest givers stand (design/mmo.md, *Quests*): held to scripts/map_audit.py's
   // npc_problems on the maps the game loads ──
 
-  @Test def everyZoneHasItsQuestGiverByTheMiddleOfItsRegion(): Unit = {
-    val seen = for ((z, w) <- zones) yield {
-      assertEquals(s"$z has one of the world's people", 1, w.npcs.size)
-      val npc = w.npcs.head
-      val who = npc.who
-      assertNotNull(s"$z's is someone the game knows: ${npc.npc}", who)
-      assertEquals(s"${who.name} stands in their own zone", z, who.zone)
+  @Test def everyZoneHasItsQuestGiversInItsTownAndOutInItsWilds(): Unit = {
+    val seen = for ((z, w) <- zones.toSeq) yield {
       val problems = ZoneNpcs.problems(w)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
-      // In front of whatever is at the region's middle as the game draws it: nothing built there hides them
+      assertEquals(s"$z has everyone whose zone it is, once each", NpcDef.in(z).map(_.key).sorted, w.npcs.map(_.npc.toLowerCase).sorted)
       val region = w.regions.head
-      assertTrue(s"${who.name} stands before the middle of ${region.name}", npc.x > region.x && npc.x - region.x == npc.y - region.y)
-      // Their quest is for the mob that lives in this zone's camps, and for no more of it than the
-      // zone has at once: it can be done without waiting on anything to come back
-      val quest = QuestDef.givenBy(who).head
-      assertEquals(s"'${quest.title}' is for $z's mob", CharacterDef.mobNamed(w.camps.head.mob).id, quest.mob)
-      val living = w.camps.map(_.count).sum
-      assertTrue(s"'${quest.title}' asks for ${quest.count} of the $living in $z", quest.count <= living)
-      // and its mobs are out of reach of whoever stands talking to them
-      for (c <- w.camps)
-        assertTrue(s"$z's camp at (${c.x},${c.y}) is far from ${who.name}", Math.hypot(c.x - npc.x, c.y - npc.y) > Mob.LeashCells + ZoneCamps.reach(c))
-      who
+      val (wild, town) = w.npcs.partition(_.inTheWilds)
+      assertEquals(s"$z: two in its town", 2, town.size)
+      assertEquals(s"$z: three out in its wilds", 3, wild.size)
+      // The zone's first giver straight in front of whatever is at the middle of its region as the game
+      // draws it, so nothing built there hides them; the town's other in front of the middle too
+      val first = w.npcs.head
+      assertEquals(s"$z's first is its first giver", NpcDef.all.take(9).find(_.zone == z).get, first.who)
+      assertTrue(s"${first.who.name} stands before the middle of ${region.name}", first.x > region.x && first.x - region.x == first.y - region.y)
+      for (n <- town) assertTrue(s"${n.who.name} stands in front of the middle of ${region.name}", n.x + n.y > region.x + region.y)
+      for (n <- w.npcs) {
+        // Their quest is for a mob that lives in this zone (in one of its lands), and for no more of it
+        // than the zone has at once, so it waits on nothing coming back; and for most of them, so it is
+        // a walk round that land
+        val quest = QuestDef.givenBy(n.who).head
+        val living = w.camps.filter(c => CharacterDef.mobNamed(c.mob).id == quest.mob)
+        val many = living.map(_.count).sum
+        assertTrue(s"'${quest.title}' is for a mob of $z's", many > 0)
+        assertTrue(s"'${quest.title}' asks for ${quest.count} of the $many in $z", quest.count <= many && quest.count >= many * 2 / 3)
+        // Whoever is out in the wilds stands in the land their quest's mob lives in
+        if (n.inTheWilds) assertEquals(s"${n.who.name} stands where their quest's mob lives", Seq(n.area), living.map(_.area).distinct)
+        // ...and whoever stands talking to anyone is outside every camp's leash (a mob sets upon nobody
+        // further than that from its camp's middle) and the chest's guards', wherever it stands
+        for (c <- w.camps)
+          assertTrue(s"$z's camp at (${c.x},${c.y}) is out of reach of whoever talks to ${n.who.name}",
+            Math.hypot(c.x - n.x, c.y - n.y) > Mob.LeashCells + Quest.TalkCells)
+        for (c <- w.chestSpots)
+          assertTrue(s"$z's spot for its chest at (${c.x},${c.y}) is out of reach of whoever talks to ${n.who.name}",
+            Math.hypot(c.x - n.x, c.y - n.y) > Mob.LeashCells + Quest.TalkCells)
+      }
+      // The town's other asks for what lives in the land round the town: its camps are the nearest the
+      // region's rim of any land's
+      val second = QuestDef.givenBy(town(1).who).head
+      val nearest = w.camps.minBy(c => Math.hypot(c.x - region.x, c.y - region.y))
+      assertEquals(s"$z's ${town(1).who.name} asks for what lives nearest the town", second.mob, CharacterDef.mobNamed(nearest.mob).id)
+      w.npcs.map(_.who)
     }
-    assertEquals("everyone, each in a zone", NpcDef.all.toSet, seen.toSet)
+    assertEquals("everyone, each in their zone", NpcDef.all.toSet, seen.flatten.toSet)
   }
 
   @Test def noLobbysMapHasAnyoneStandingInIt(): Unit =
@@ -282,31 +335,46 @@ class WorldMapsTest {
   @Test def aQuestGiverWithNoRoomOrOutOfPlaceIsFound(): Unit = {
     val w = citadel
     val npc = w.npcs.head
+    val wild = w.npcs.find(_.inTheWilds).get
     def at(n: Npc, change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
       val tiles = w.tiles.map(_.clone())
       change(tiles)
-      new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(n))
+      new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(n),
+        w.chestSpots)
     }
     def found(world: WorldData, what: String): Unit = {
       val problems = ZoneNpcs.problems(world)
       assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
     }
     assertEquals(Nil, ZoneNpcs.problems(at(npc)))
+    assertEquals(Nil, ZoneNpcs.problems(at(wild)))
     // A wall two cells from them: not walked round, and half hidden
     found(at(npc, t => t(npc.y + 2)(npc.x - 2) = Tile.Wall), "open ground")
+    found(at(wild, t => t(wild.y - 2)(wild.x + 2) = Tile.Wall), "open ground")
     // Standing on a spawn point's doorstep
     val spawn = w.spawnPoints.head
     found(at(npc.copy(x = spawn.getX + 1, y = spawn.getY)), "spawn point")
-    // Out in the wilds, where nobody would look for them
+    // Someone of the town out in the wilds, where nobody would look for them
     val camp = w.camps.head
     found(at(npc.copy(x = camp.x, y = camp.y)), "middle of a region")
+    // ...and someone of the wilds in the town
+    found(at(wild.copy(x = npc.x, y = npc.y)), "in a region")
+    // ...or in a land no camp of the zone's names
+    found(at(wild.copy(area = "nowhere")), "no camp")
+    // In reach of a camp's mobs, or the chest's guards, as they talk
+    found(at(wild.copy(x = camp.x + 20, y = camp.y)), "cells from the camp")
+    val chest = w.chestSpots.head
+    found(at(wild.copy(x = chest.x, y = chest.y + 20)), "cells from the spot for its chest")
     // On the zone's apron, which is nobody's ground
     found(at(npc.copy(x = 2, y = npc.y)), "off the zone's ground")
     // Someone the game doesn't know
     found(at(npc.copy(npc = "nobody")), "nobody the game knows")
-    // Two on one cell
-    val two = new WorldData(w.name, w.width, w.height, w.tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(npc, npc))
-    assertTrue(ZoneNpcs.problems(two).exists(_.contains("stands there already")))
+    // Two within a talk of each other: whom a player stands by would be in doubt
+    def two(a: Npc, b: Npc) =
+      new WorldData(w.name, w.width, w.height, w.tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, Seq(a, b), w.chestSpots)
+    assertTrue(ZoneNpcs.problems(two(npc, npc)).exists(_.contains("within")))
+    assertTrue(ZoneNpcs.problems(two(npc, npc.copy(npc = "hollis", x = npc.x + 6, y = npc.y - 6))).exists(_.contains("within")))
+    assertEquals(Nil, ZoneNpcs.problems(two(npc, w.npcs(1))))
   }
 
   // ── Where each zone's chest of gold may stand (design/mmo.md, *The chest*): held to
@@ -327,9 +395,16 @@ class WorldMapsTest {
           assertTrue(s"$z's chest spot at (${s.x},${s.y}) is in reach of the camp at (${c.x},${c.y})",
             Math.hypot(c.x - s.x, c.y - s.y) > ZoneCamps.reach(c) + Chest.OpenCells + Chest.OpenSlackCells)
       }
-      // Its guards are a camp of the zone's own mob, one more to it than the map's camps have
-      val guards = Chest.guards(w.camps.head.count)
-      assertEquals(w.camps.head.count + 1, guards)
+      // Its guards are what lives where it stands, the kind of the nearest camp and one more of
+      // them than that camp has: of the land the spot is in, for all but the odd spot on the line
+      // between two lands, and always of this zone
+      val like = w.chestSpots.map(s => s -> Chest.guardedLike(w.camps, s.x, s.y))
+      for ((s, camp) <- like) {
+        assertNotNull(s"$z's chest spot at (${s.x},${s.y}) has a camp to take its guards after", camp)
+        assertTrue(w.camps.forall(c => Math.hypot(c.x - s.x, c.y - s.y) >= Math.hypot(camp.x - s.x, camp.y - s.y)))
+        assertEquals(camp.count + 1, Chest.guards(camp.count))
+      }
+      assertTrue(s"$z's chest is guarded by different kinds at different spots: ${like.map(_._2.mob).distinct}", like.map(_._2.mob).distinct.size >= 2)
     }
 
   @Test def noLobbysMapHasAChest(): Unit =
@@ -479,6 +554,122 @@ class WorldMapsTest {
     assertTrue(leading(east.copy(to = "dunes", toGate = "north")).exists(_.contains("not back")))
     assertTrue(leading(east.copy(padY = east.padY + 2)).exists(_.contains("across the line")))
     assertEquals(Nil, leading(east))
+  }
+
+  // ── The towns' buildings (design/mmo.md, *Buildings*): in every zone's town a shop, a tavern and a
+  // bank, each with a door in the town that is a gate into its inside, a zone of its own: a room with
+  // one door back out. Held to scripts/map_audit.py's door_problems (`ZoneDoors`) on the maps the game
+  // loads, and each rule broken by hand on a copy of the Citadel's zone or of its tavern ──
+
+  @Test def everyTownHasAShopATavernAndABankEachADoorIntoItsInside(): Unit =
+    for ((z, w) <- zones) {
+      assertEquals(s"$z's doors, after its gates through its borders", WorldRegistry.MmoBuildings,
+        w.gates.dropWhile(!_.door).map(_.name))
+      assertEquals(s"$z: its doors are its buildings'", WorldRegistry.MmoBuildings.map(WorldRegistry.mmoInterior(z, _)),
+        w.doors.map(_.to))
+      val problems = ZoneDoors.townProblems(z, w, insides)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      // the town's own: in its region, where its people keep the peace
+      for (d <- w.doors) assertEquals(s"$z's ${d.name}'s door is in its town", w.regions.head, w.regionAt(d.padX, d.padY))
+    }
+
+  @Test def everyBuildingsInsideIsARoomWithOneDoorBackOut(): Unit = {
+    assertEquals(27, insides.size)
+    for ((z, w) <- insides) {
+      assertEquals(s"$z is named for its building", WorldRegistry.mmoZoneTitle(z), w.name)
+      assertEquals(s"$z: one region, the room", Seq(w.name), w.regions.map(_.name))
+      assertEquals(s"$z is indoors", "indoors", w.background)
+      assertEquals(s"$z is indoors all through", Seq("indoors"), w.regions.map(_.background))
+      assertNull(s"$z: nobody arrives in the world there", w.hub)
+      assertNull(s"$z is all its own ground", w.play)
+      assertEquals(s"$z: no camps, people or chests of its own", (Nil, Nil, Nil), (w.camps, w.npcs, w.chestSpots))
+      for (p <- w.spawnPoints) assertTrue(s"$z $p", w.isWalkable(p))
+      assertEquals(s"$z: ${MapRoom.problems(w).mkString("; ")}", Nil, MapRoom.problems(w))
+      assertOneRegion(z, w)
+      val problems = ZoneDoors.insideProblems(z, w, zones)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+    }
+  }
+
+  private lazy val tavern = insides(WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, "tavern"))
+
+  private def withDoors(w: WorldData, gates: Seq[Gate] = null, regions: Seq[com.gridgame.common.model.Region] = null,
+                        spawns: Seq[Position] = null)(change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
+    val tiles = w.tiles.map(_.clone())
+    change(tiles)
+    new WorldData(w.name, w.width, w.height, tiles, if (spawns == null) w.spawnPoints else spawns, w.background,
+      if (regions == null) w.regions else regions, if (gates == null) w.gates else gates, w.play, w.camps, w.npcs, w.chestSpots)
+  }
+
+  private def found(problems: List[String], what: String): Unit =
+    assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
+
+  @Test def aTownsDoorOutOfPlaceOrLeadingAstrayIsFound(): Unit = {
+    val z = WorldRegistry.MmoHubZone
+    val bank = citadel.gate("bank")
+    def town(g: Gate): List[String] = ZoneDoors.townProblems(z, withDoors(citadel, citadel.gates.map(o => if (o.name == "bank") g else o))(), insides)
+    def tiled(change: Array[Array[Tile]] => Unit): List[String] = ZoneDoors.townProblems(z, withDoors(citadel)(change), insides)
+    assertEquals(Nil, town(bank))
+    // Two doors, or out of order, or one before a gate through the border
+    found(ZoneDoors.townProblems(z, withDoors(citadel, citadel.gates.filterNot(_.name == "bank"))(), insides), "a town has")
+    found(ZoneDoors.townProblems(z, withDoors(citadel, citadel.gates.filterNot(_.door) ++ citadel.doors.reverse)(), insides), "a town has")
+    found(ZoneDoors.townProblems(z, withDoors(citadel, citadel.doors ++ citadel.gates.filterNot(_.door))(), insides), "doors come last")
+    // Into the wrong building, or into an inside whose door doesn't lead back
+    found(town(bank.copy(to = "citadel_tavern")), "not citadel_bank's door")
+    found(town(bank.copy(toGate = "back")), "not citadel_bank's door")
+    val astray = insides.updated("citadel_bank", withDoors(insides("citadel_bank"), insides("citadel_bank").gates.map(_.copy(toGate = "tavern")))())
+    found(ZoneDoors.townProblems(z, citadel, astray), "not back")
+    // Its pad off its threshold, or not before a wall, or out in the street
+    found(tiled(t => t(bank.padY)(bank.padX) = Tile.Cobblestone), "threshold")
+    found(town(bank.copy(padY = bank.padY + 1)), "threshold")
+    found(tiled(t => for (x <- bank.padX until bank.padX + bank.padWidth) t(bank.padY - 1)(x) = Tile.Cobblestone), "no wall")
+    found(town(bank.copy(padWidth = 2)), "not 3 along its wall")
+    // Its sign gone from beside it
+    found(tiled(t => for (y <- bank.padY - 1 to bank.padY + bank.padHeight; x <- bank.padX - 1 to bank.padX + bank.padWidth)
+      if (t(y)(x) == Tile.BankSign) t(y)(x) = Tile.Lamp), "no sign of a bank")
+    // Its pad in a nook: walls either side of its outer row too
+    found(tiled { t =>
+      for (y <- bank.padY to bank.padY + 1) { t(y)(bank.padX - 1) = Tile.Hall; t(y)(bank.padX + bank.padWidth) = Tile.Hall }
+      for (x <- bank.padX - 1 to bank.padX + bank.padWidth) t(bank.padY + 2)(x) = if (x == bank.padX + 1) Tile.Cobblestone else Tile.Hall
+    }, "nook")
+    // Where someone coming out stands: on the pad, beside a wall, or across the street
+    found(town(bank.copy(arriveX = bank.padX + 1, arriveY = bank.padY + 1)), "arrival")
+    found(tiled(t => t(bank.arriveY + 1)(bank.arriveX) = Tile.Hall), "arrival")
+    found(town(bank.copy(arriveX = bank.padX + 12)), "more than a few")
+  }
+
+  @Test def anInsideThatLetsAnyoneOutButByItsDoorIsFound(): Unit = {
+    val z = WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, "tavern")
+    val out = tavern.gate("door")
+    def inside(w: WorldData): List[String] = ZoneDoors.insideProblems(z, w, zones)
+    assertEquals(Nil, inside(tavern))
+    // A hole through its back wall: walked out of
+    found(inside(withDoors(tavern)(t => t(0)(15) = Tile.Floorboards)), "walked to")
+    // Water in its wall: nobody walks out, but a shot flies out
+    val wet = inside(withDoors(tavern)(t => t(0)(15) = Tile.Water))
+    assertFalse(wet.mkString("; "), wet.exists(_.contains("walked to")))
+    found(wet, "shot to")
+    // Its door not against the map's edge, off its threshold, or a door too narrow to be one
+    found(inside(withDoors(tavern, Seq(out.copy(padY = out.padY - 1)))(t =>
+      for (x <- out.padX until out.padX + out.padWidth) t(out.padY - 1)(x) = Tile.Threshold)), "edge of the map")
+    found(inside(withDoors(tavern)(t => t(out.padY)(out.padX + 1) = Tile.Floorboards)), "threshold")
+    found(inside(withDoors(tavern, Seq(out.copy(padWidth = 2)))()), "doorway 3 wide")
+    // Leading to the wrong building of the town, or to a door that doesn't lead back here
+    found(inside(withDoors(tavern, Seq(out.copy(toGate = "bank")))()), "not citadel's tavern")
+    found(ZoneDoors.insideProblems(z, tavern, zones.updated("citadel",
+      withDoors(citadel, citadel.gates.map(g => if (g.name == "tavern") g.copy(toGate = "back") else g))())), "not back")
+    // A second way out, or none
+    found(inside(withDoors(tavern, Seq(out, out.copy(name = "window")))()), "an inside has one")
+    found(inside(withDoors(tavern, Seq(out.copy(door = false)))()), "an inside has one")
+    // Its region short of its floor's corners
+    val r = tavern.regions.head
+    found(inside(withDoors(tavern, regions = Seq(r.copy(radius = r.radius - 3)))()), "outside its region")
+    // Too few spawn points, and one on the doorstep
+    found(inside(withDoors(tavern, spawns = tavern.spawnPoints.take(3))()), "spawn points")
+    found(inside(withDoors(tavern, spawns = tavern.spawnPoints :+ new Position(out.padX + 1, out.padY - 2))()), "from its door")
+    // Someone coming in standing in the doorway, or in a corner
+    found(inside(withDoors(tavern, Seq(out.copy(arriveY = out.padY - 1)))()), "arrival")
+    found(inside(withDoors(tavern, Seq(out.copy(arriveX = 1, arriveY = 1)))()), "arrival")
   }
 
   @Test def bothTeamsHaveSpawnPointsInTheirOwnHalf(): Unit = {
@@ -744,17 +935,23 @@ object ZoneCamps {
  * Where a zone's people stand (worlds/realm/: scripts/generate_realm.py's `place_npcs`, whose
  * map_audit.npc_problems these are, measured here on the maps the game loads; design/mmo.md,
  * *Quests*): each is someone the game knows, on the zone's own ground with open ground `Room` cells
- * all round them (walked round, and seen whole), within `Reach` cells of the middle of a region
- * (where anyone would look for them) and `Clear` cells or more from every spawn point (nobody comes
- * back from a death standing on one); no two on one cell.
+ * all round them (walked round, and seen whole) and `Clear` cells or more from every spawn point
+ * (nobody comes back from a death standing on one); in its town, within `Reach` cells of the middle of
+ * a region (where anyone would look for them), or out in its wilds, in no region, in a land its camps
+ * name (`Npc.area`); `FromCamps` cells or more from every camp's middle and every spot for its chest
+ * (whoever stands within a talk of them is outside every camp's leash, `Mob.LeashCells`); and no two
+ * within `Apart` of each other (whom a player stands by is never in doubt).
  */
 object ZoneNpcs {
   val Room = 2
   val Clear = 3
   val Reach = 30
+  val FromCamps = 35
+  val Apart = 9
 
   def problems(w: WorldData): List[String] = {
     val out = List.newBuilder[String]
+    val lands = w.camps.flatMap(c => Option(c.area)).toSet
     for ((n, i) <- w.npcs.zipWithIndex) {
       val at = s"${n.npc} at (${n.x},${n.y})"
       if (n.who == null) out += s"$at: nobody the game knows"
@@ -764,9 +961,20 @@ object ZoneNpcs {
           out += s"$at: no open ground $Room cells all round them"
         w.spawnPoints.find(p => Math.hypot(n.x - p.getX, n.y - p.getY) < Clear).foreach(p =>
           out += s"$at: ${Math.hypot(n.x - p.getX, n.y - p.getY).round} cells from the spawn point at (${p.getX},${p.getY})")
-        if (!w.regions.exists(r => Math.hypot(n.x - r.x, n.y - r.y) <= Math.min(Reach, r.radius)))
-          out += s"$at: not within $Reach cells of the middle of a region"
-        if (w.npcs.take(i).exists(o => o.x == n.x && o.y == n.y)) out += s"$at: someone stands there already"
+        if (!n.inTheWilds) {
+          if (!w.regions.exists(r => Math.hypot(n.x - r.x, n.y - r.y) <= Math.min(Reach, r.radius)))
+            out += s"$at: not within $Reach cells of the middle of a region"
+        } else {
+          if (w.regions.exists(r => Math.hypot(n.x - r.x, n.y - r.y) <= r.radius))
+            out += s"$at: says they stand out in the ${n.area}, and stands in a region"
+          if (lands.nonEmpty && !lands.contains(n.area)) out += s"$at: stands in the ${n.area}, which no camp of the zone's names"
+        }
+        for (c <- w.camps if Math.hypot(n.x - c.x, n.y - c.y) < FromCamps)
+          out += s"$at: ${Math.hypot(n.x - c.x, n.y - c.y).round} cells from the camp at (${c.x},${c.y})"
+        for (c <- w.chestSpots if Math.hypot(n.x - c.x, n.y - c.y) < FromCamps)
+          out += s"$at: ${Math.hypot(n.x - c.x, n.y - c.y).round} cells from the spot for its chest at (${c.x},${c.y})"
+        for (o <- w.npcs.take(i) if Math.hypot(n.x - o.x, n.y - o.y) < Apart)
+          out += s"$at: within $Apart cells of ${o.npc} at (${o.x},${o.y})"
       }
     }
     out.result()
@@ -805,9 +1013,10 @@ object ZoneChests {
     val out = List.newBuilder[String]
     val keepOff = w.spawnPoints.map(p => (p.getX, p.getY, "a spawn point")) ++
       w.gates.map(g => (g.arriveX, g.arriveY, s"the ${g.name} gate's arrival"))
-    val guards = Chest.guards(w.camps.headOption.map(_.count).getOrElse(0))
     for ((s, i) <- w.chestSpots.zipWithIndex) {
       val at = s"chest spot at (${s.x},${s.y})"
+      // One more than the nearest camp has, of its kind (Chest.guardedLike; map_audit.chest_guards)
+      val guards = Chest.guards(Option(Chest.guardedLike(w.camps, s.x, s.y)).map(_.count).getOrElse(0))
       if (cells(s).exists { case (x, y) => !w.inPlay(x, y) }) out += s"$at: off the zone's ground"
       else {
         val share = cells(s).count { case (x, y) => w.isTileWalkable(x, y) }.toDouble / cells(s).size
@@ -845,6 +1054,9 @@ object ZoneChests {
  *    against) but through a pad: no line of cells a shot flies over (open ground, water, lava) joins
  *    them, even corner to corner. The sea at the world's edge is flown over, as it always was
  *  - paired: the gate it leads to leads back to it, its pad across the line from this one's
+ *
+ * A building's door ([[Gate.door]]) is a gate through no border: its pad is one more for a walk to go
+ * round here, and the rest of it is [[ZoneDoors]]'.
  */
 object ZoneBorders {
   private val Facing = Map("east" -> "west", "west" -> "east", "north" -> "south", "south" -> "north")
@@ -865,7 +1077,7 @@ object ZoneBorders {
     val out = List.newBuilder[String]
     val roomy = MapRoom.roomy(w)
     if (w.gates.map(_.name).distinct.size != w.gates.size) out += "two gates of one name"
-    for (g <- w.gates) {
+    for (g <- w.gates if !g.door) {
       if (g.padWidth < 1 || g.padHeight < 1 || padCells(g).exists { case (x, y) => !onMap(w, x, y) || !w.isTileWalkable(x, y) })
         out += s"gate ${g.name}: its pad isn't all open ground on the map"
       else if (sideOf(g, w).isEmpty) out += s"gate ${g.name}: its pad doesn't lie against one edge of the zone's ground"
@@ -906,11 +1118,11 @@ object ZoneBorders {
     def onEdge(x: Int, y: Int): Boolean = x == x0 || y == y0 || x == x1 || y == y1
     val leaks = for (y <- 0 until w.height; x <- 0 until w.width if walked(y)(x) && onEdge(x, y)) yield (x, y)
     if (leaks.nonEmpty) out += s"${leaks.size} cells of the edge of the zone's ground are walked to past the pads, e.g. ${leaks.take(4).mkString(" ")}"
-    for (g <- w.gates if !padCells(g).exists { case (x, y) =>
+    for (g <- w.gates if !g.door && !padCells(g).exists { case (x, y) =>
       Seq((1, 0), (-1, 0), (0, 1), (0, -1)).exists { case (dx, dy) => onMap(w, x + dx, y + dy) && walked(y + dy)(x + dx) } })
       out += s"gate ${g.name}: its pad can't be walked onto from the zone's ground"
     // Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad
-    val cut = w.gates.flatMap(sideOf(_, w)).toSet
+    val cut = w.gates.filterNot(_.door).flatMap(sideOf(_, w)).toSet
     def onCut(x: Int, y: Int): Boolean = (cut("west") && x == x0) || (cut("east") && x == x1) ||
       (cut("north") && y == y0) || (cut("south") && y == y1)
     val flown = walked.map(_.clone())
@@ -933,7 +1145,7 @@ object ZoneBorders {
 
   def pairProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
     val out = List.newBuilder[String]
-    for (g <- w.gates) zones.get(g.to) match {
+    for (g <- w.gates if !g.door) zones.get(g.to) match {
       case None => out += s"gate ${g.name}: it leads to ${g.to}, which isn't a zone"
       case Some(there) =>
         val pair = there.gate(g.toGate)
@@ -950,6 +1162,174 @@ object ZoneBorders {
           if (!across || sideOf(pair, there) != mine.map(Facing))
             out += s"gate ${g.name}: its pad isn't across the line from ${g.to}'s gate ${g.toGate}"
         }
+    }
+    out.result()
+  }
+}
+
+/**
+ * A town's doors into its buildings, and each building's inside (design/mmo.md, *Buildings*;
+ * scripts/map_audit.py's door_problems, measured here on the maps the game loads: scripts/generate_realm.py
+ * stands the buildings and their doors, scripts/generate_interiors.py makes the insides).
+ *
+ *  - a town: its doors ([[Gate.door]]) are three, the shop's, the tavern's and the bank's, in that
+ *    order after its gates through its borders, each leading to its inside's door out (`<town>_<building>`'s
+ *    `Out`) and that one back to it; each pad is threshold, 3 along the wall it stands before by 2 out
+ *    from it, that wall a +x or +y face of a building (the faces drawn), on the roomy ground (no pad in
+ *    a nook) and walked onto from the zone's ground; the building's sign stands beside it; and an
+ *    arrival through it stands on open ground clear of every pad, on the roomy ground, a few cells
+ *    (`Arrive`) out from it
+ *  - an inside: a room with one gate, a door called `Out`, leading back to its town's door of its
+ *    building's name; its pad a doorway of threshold three wide against the map's edge; an arrival as
+ *    a town's; left only by that door (no walk from its floor, and no shot, reaches the map's edge but
+ *    through it); one region, its floor, taking in every cell of it; `Spawns` spawn points or more,
+ *    each with open floor all round it and `SpawnClear` cells or more from its door
+ */
+object ZoneDoors {
+  val Out = "door"
+  val Arrive = 8
+  val Spawns = 4
+  val SpawnClear = 4
+
+  def signOf(building: String): Tile = building match {
+    case "tavern" => Tile.TavernSign
+    case "shop" => Tile.ShopSign
+    case "bank" => Tile.BankSign
+    case _ => null
+  }
+
+  private def padCells(g: Gate): Seq[(Int, Int)] =
+    for (y <- g.padY until g.padY + g.padHeight; x <- g.padX until g.padX + g.padWidth) yield (x, y)
+
+  private val Steps = Seq((1, 0), (-1, 0), (0, 1), (0, -1))
+
+  /** The ground a walk from the first spawn point on open ground reaches, past no pad. */
+  private def walked(w: WorldData): Array[Array[Boolean]] = {
+    val seen = Array.ofDim[Boolean](w.height, w.width)
+    w.spawnPoints.find(p => w.isTileWalkable(p.getX, p.getY) && w.gateAt(p.getX, p.getY) == null).foreach { p =>
+      val queue = mutable.Queue((p.getX, p.getY))
+      seen(p.getY)(p.getX) = true
+      while (queue.nonEmpty) {
+        val (x, y) = queue.dequeue()
+        for ((dx, dy) <- Steps) {
+          val (nx, ny) = (x + dx, y + dy)
+          if (w.isTileWalkable(nx, ny) && !seen(ny)(nx) && w.gateAt(nx, ny) == null) { seen(ny)(nx) = true; queue.enqueue((nx, ny)) }
+        }
+      }
+    }
+    seen
+  }
+
+  private def walkedOnto(w: WorldData, seen: Array[Array[Boolean]], g: Gate): Boolean =
+    padCells(g).exists { case (x, y) => Steps.exists { case (dx, dy) =>
+      val (nx, ny) = (x + dx, y + dy)
+      nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && seen(ny)(nx)
+    } }
+
+  private def arrivalProblems(at: String, w: WorldData, g: Gate, roomy: Array[Array[Boolean]]): List[String] = {
+    val round = for (dy <- -1 to 1; dx <- -1 to 1) yield (g.arriveX + dx, g.arriveY + dy)
+    if (round.exists { case (x, y) => !w.isTileWalkable(x, y) || w.gateAt(x, y) != null })
+      List(s"$at: an arrival at (${g.arriveX},${g.arriveY}) has no open ground clear of the pads all round it")
+    else if (!roomy(g.arriveY)(g.arriveX)) List(s"$at: an arrival at (${g.arriveX},${g.arriveY}) stands off the roomy ground")
+    else {
+      val off = padCells(g).map { case (x, y) => Math.max(Math.abs(x - g.arriveX), Math.abs(y - g.arriveY)) }.min
+      if (off > Arrive) List(s"$at: an arrival at (${g.arriveX},${g.arriveY}) stands $off cells from its pad, more than a few") else Nil
+    }
+  }
+
+  private def pairProblems(at: String, zone: String, g: Gate, others: Map[String, WorldData], there: String, its: String): List[String] =
+    others.get(there) match {
+      case None => List(s"$at: it leads to $there, which isn't a zone")
+      case Some(o) =>
+        val pair = o.gate(its)
+        if (pair == null || !pair.door) List(s"$at: $there has no door $its")
+        else if (pair.to != zone || pair.toGate != g.name) List(s"$at: $there's door $its leads to ${pair.to}'s ${pair.toGate}, not back")
+        else Nil
+    }
+
+  def townProblems(zone: String, w: WorldData, insides: Map[String, WorldData]): List[String] = {
+    val out = List.newBuilder[String]
+    val doors = w.doors
+    if (doors.map(_.name) != WorldRegistry.MmoBuildings)
+      out += s"its doors are ${doors.map(_.name).mkString(", ")}: a town has ${WorldRegistry.MmoBuildings.mkString(", ")}, in that order"
+    if (!w.gates.dropWhile(!_.door).forall(_.door)) out += "a gate through a border comes after its doors: the doors come last"
+    val roomy = MapRoom.roomy(w)
+    val seen = walked(w)
+    for (g <- doors) {
+      val at = s"the ${g.name}'s door"
+      val inside = WorldRegistry.mmoInterior(zone, g.name)
+      if (g.to != inside || g.toGate != Out) out += s"$at: it leads to ${g.to}'s ${g.toGate}, not $inside's $Out"
+      if (g.sky != null) out += s"$at: it names a sky, which no light turns toward through a door"
+      if (Seq(g.padWidth, g.padHeight).sorted != Seq(2, 3)) out += s"$at: its pad is ${g.padWidth} by ${g.padHeight}, not 3 along its wall by 2 out from it"
+      if (padCells(g).exists { case (x, y) => !w.inPlay(x, y) || (w.getTile(x, y) ne Tile.Threshold) })
+        out += s"$at: its pad isn't all threshold on the zone's ground"
+      else {
+        // before a wall the camera sees: a building's +y face (the row before a pad 3 wide) or its +x face
+        val back = if (g.padWidth == 3) (g.padX until g.padX + 3).map(x => (x, g.padY - 1)) else (g.padY until g.padY + g.padHeight).map(y => (g.padX - 1, y))
+        if (back.exists { case (x, y) => w.isTileWalkable(x, y) }) out += s"$at: its pad lies against no wall facing +x or +y, which is where a door is seen"
+        if (padCells(g).exists { case (x, y) => !roomy(y)(x) }) out += s"$at: its pad is in a nook, off the roomy ground"
+        if (!walkedOnto(w, seen, g)) out += s"$at: its pad can't be walked onto from the zone's ground"
+        val beside = (for (y <- g.padY - 1 to g.padY + g.padHeight; x <- g.padX - 1 to g.padX + g.padWidth) yield (x, y)).filterNot(padCells(g).contains)
+        if (!beside.exists { case (x, y) => w.getTile(x, y) eq signOf(g.name) }) out += s"$at: no sign of a ${g.name} beside it"
+        out ++= arrivalProblems(at, w, g, roomy)
+        out ++= pairProblems(at, zone, g, insides, inside, Out)
+      }
+    }
+    out.result()
+  }
+
+  def insideProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
+    val out = List.newBuilder[String]
+    val town = WorldRegistry.mmoTownOf(zone)
+    val building = WorldRegistry.mmoBuildingOf(zone)
+    if (w.gates.size != 1 || !w.gates.head.door || w.gates.head.name != Out)
+      out += s"its gates are ${w.gates.map(_.name).mkString(", ")}: an inside has one, a door called $Out"
+    val roomy = MapRoom.roomy(w)
+    for (g <- w.doors) {
+      val at = "its door out"
+      if (g.to != town || g.toGate != building) out += s"$at: it leads to ${g.to}'s ${g.toGate}, not $town's $building"
+      if (Seq(g.padWidth, g.padHeight).sorted != Seq(1, 3)) out += s"$at: its pad is ${g.padWidth} by ${g.padHeight}, not a doorway 3 wide"
+      if (padCells(g).exists { case (x, y) => w.getTile(x, y) ne Tile.Threshold }) out += s"$at: its pad isn't all threshold on the map"
+      else if (ZoneBorders.sideOf(g, w).isEmpty) out += s"$at: its pad doesn't lie against one edge of the map"
+      out ++= arrivalProblems(at, w, g, roomy)
+      out ++= pairProblems(at, zone, g, zones, town, building)
+    }
+    // It is left only by its door: no walk from its floor, and no shot, reaches the map's edge but there
+    def onEdge(x: Int, y: Int): Boolean = x == 0 || y == 0 || x == w.width - 1 || y == w.height - 1
+    val seen = walked(w)
+    val leaks = for (y <- 0 until w.height; x <- 0 until w.width if seen(y)(x) && onEdge(x, y)) yield (x, y)
+    if (leaks.nonEmpty) out += s"${leaks.size} cells of the map's edge are walked to past its door, e.g. ${leaks.take(4).mkString(" ")}"
+    for (g <- w.doors if !walkedOnto(w, seen, g)) out += "its door out: its pad can't be walked onto from the floor"
+    val flown = seen.map(_.clone())
+    val queue = mutable.Queue[(Int, Int)]()
+    for (y <- 0 until w.height; x <- 0 until w.width if seen(y)(x)) queue.enqueue((x, y))
+    while (queue.nonEmpty) {
+      val (x, y) = queue.dequeue()
+      for (dy <- -1 to 1; dx <- -1 to 1) {
+        val (nx, ny) = (x + dx, y + dy)
+        if (nx >= 0 && ny >= 0 && nx < w.width && ny < w.height && !flown(ny)(nx) && !w.stopsProjectile(nx, ny) && w.gateAt(nx, ny) == null) {
+          flown(ny)(nx) = true
+          queue.enqueue((nx, ny))
+        }
+      }
+    }
+    val shot = for (y <- 0 until w.height; x <- 0 until w.width if flown(y)(x) && onEdge(x, y)) yield (x, y)
+    if (shot.nonEmpty) out += s"${shot.size} cells of the map's edge can be shot to past its door, e.g. ${shot.take(4).mkString(" ")}"
+    // Its region is its floor, all of it; its spawn points are spread over it, clear of its door
+    if (w.regions.size != 1) out += s"${w.regions.size} regions: an inside is one, its floor"
+    else {
+      val r = w.regions.head
+      val outside = for (y <- 0 until w.height; x <- 0 until w.width if w.isTileWalkable(x, y) && !r.contains(x, y)) yield (x, y)
+      if (outside.nonEmpty) out += s"${outside.size} cells of its floor are outside its region, e.g. ${outside.take(4).mkString(" ")}"
+    }
+    if (w.spawnPoints.size < Spawns) out += s"${w.spawnPoints.size} spawn points: an inside has $Spawns at the least"
+    val pads = w.doors.flatMap(padCells)
+    for (p <- w.spawnPoints) {
+      val (x, y) = (p.getX, p.getY)
+      if ((-1 to 1).exists(dy => (-1 to 1).exists(dx => !w.isTileWalkable(x + dx, y + dy) || w.gateAt(x + dx, y + dy) != null)))
+        out += s"spawn ($x,$y) has no open floor all round it"
+      else if (pads.nonEmpty && pads.map { case (px, py) => Math.hypot(x - px, y - py) }.min < SpawnClear)
+        out += s"spawn ($x,$y) is under $SpawnClear cells from its door"
     }
     out.result()
   }

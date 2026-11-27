@@ -264,6 +264,66 @@ class RealNetworkTest {
   }
 
   /**
+   * A town's building from a real client, over real sockets, on the zone server inside a server started
+   * alone (design/mmo.md, *Buildings*): the Citadel's tavern, its door a gate in the town, walked into,
+   * its inside a zone of its own on the same server with its people about it, and walked out of again to
+   * the town, standing at its door.
+   */
+  @Test def aPlayerWalksIntoTheCitadelsTavernAndOutAgain(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"inn_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    val town = alice.getWorld
+    val gi = E2EServer.world(server)
+    val door = town.gate("tavern")
+    assertNotNull("the Citadel's tavern has a door", door)
+    assertTrue(door.door)
+    assertEquals("citadel_tavern", door.to)
+    // Put down where someone coming out of it stands, she walks onto its step
+    E2EServer.putDown(gi, aliceId, new Position(door.arriveX, door.arriveY))
+    waitUntil("alice before the tavern")(alice.getLocalPosition == new Position(door.arriveX, door.arriveY))
+    def placedIn(c: GameClient, zone: String): Boolean = {
+      val z = c.zoneChange
+      z != null && z.zone == zone && z.placedNs != 0L && c.isPlaced && c.onMatchServer
+    }
+    def walkOnto(c: GameClient, g: com.gridgame.common.model.Gate): Unit = {
+      val before = c.zoneChange
+      var steps = 0
+      while ((c.zoneChange eq before) && steps < 20) {
+        val at = c.getLocalPosition
+        val tx = Math.max(g.padX, Math.min(g.padX + g.padWidth - 1, at.getX))
+        val ty = Math.max(g.padY, Math.min(g.padY + g.padHeight - 1, at.getY))
+        c.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+        Thread.sleep(c.moveStepIntervalMs + 30L)
+        steps += 1
+      }
+    }
+    walkOnto(alice, door)
+    waitUntil("alice inside the tavern")(placedIn(alice, "citadel_tavern") && alice.getWorld.name == "The Crown and Tankard")
+    val inside = alice.getWorld
+    val out = inside.gate("door")
+    assertNotNull(out)
+    assertEquals(("citadel", "tavern"), (out.to, out.toGate))
+    assertEquals("standing inside its door", new Position(out.arriveX, out.arriveY), alice.getLocalPosition)
+    val tavern = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertNotSame("a zone of its own", gi, tavern)
+    waitUntil("the tavern's people in her sight") {
+      alice.getPlayers.values().asScala.count(p => Townsfolk.is(p.getId)) >= 4
+    }
+    // Back out of its door: the town again, at the tavern's door
+    walkOnto(alice, out)
+    waitUntil("alice back in the Citadel")(placedIn(alice, "citadel") && alice.getWorld.name == "The Citadel")
+    assertEquals(new Position(door.arriveX, door.arriveY), alice.getLocalPosition)
+    alice.leaveMatch()
+  }
+
+  /**
    * The world's mobs from a real client, over real sockets, on the zone's own clocks (design/mmo.md,
    * *Mobs*): a camp of the Citadel's rats seen from a way off, strolling; one killed from out of their
    * reach, which is a death on her screen and no kill of hers; and, walked in among them, bitten to
@@ -284,13 +344,16 @@ class RealNetworkTest {
     val gi = E2EServer.world(server)
     val world = alice.getWorld
     assertTrue("the zone's map says where its mobs live, to both ends", world.camps.nonEmpty && world.camps == gi.world.camps)
-    val rat = CharacterDef.mobNamed(world.camps.head.mob)
-    assertEquals(CharacterId.GiantRat, rat.id)
+    // Each of the Citadel's five lands has a mob of its own: its rats live in the orchards
+    assertEquals("five kinds of mob in the Citadel's camps", 5, world.camps.map(_.mob).distinct.size)
+    val ratCamps = world.camps.filter(c => CharacterDef.mobNamed(c.mob).id == CharacterId.GiantRat)
+    assertTrue(ratCamps.nonEmpty)
+    val rat = CharacterDef.get(CharacterId.GiantRat)
     // At the hub she is out of sight of every camp, and is told of no mob (a camp may be awake all
     // the same: it wakes a little before anyone could be told of it)
     assertFalse(alice.getPlayers.values().asScala.exists(p => CharacterDef.isMob(p.getCharacterId)))
 
-    val camp = world.camps.head
+    val camp = ratCamps.head
     val rats = E2EServer.mobsNear(gi, camp.x, camp.y)
     val ids = rats.map(_.getId).toSet
     assertEquals(camp.count, rats.size)
@@ -310,14 +373,36 @@ class RealNetworkTest {
     waitUntil("a rat to stroll, on her screen", 20000)(seen.exists(p => p.getPosition != stood(p.getId)))
     assertEquals("left alone at that distance", alice.getSelectedCharacterMaxHealth, alice.getLocalHealth)
 
-    // One of them, a blow from dead, shot from out of their reach: it dies on her screen, and that is all
+    // One of them, a blow from dead, shot from out of their reach: it dies on her screen, and that is all.
+    // (Her arrow flies twenty-two cells and the wilds have cover in them, an orchard's rows, a hedge, a
+    // rock: she is put down for each shot where nothing stands between her and the rat, thirteen cells
+    // and more from every rat of the camp, which is further than any of them sets upon anyone.)
     val prey = rats.head
-    prey.setHealth(1)
-    waitUntil("the rat to fall to an arrow", 20000) {
-      val at = alice.getLocalPosition
+    def shotAt: Option[Position] = {
       val there = prey.getPosition
-      val d = Math.max(1.0, Math.hypot(there.getX - at.getX, there.getY - at.getY))
-      if (!prey.isDead) { alice.shootToward(((there.getX - at.getX) / d).toFloat, ((there.getY - at.getY) / d).toFloat); Thread.sleep(550) }
+      val spots = for (d <- 13 to 19; (dx, dy) <- Seq((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))) yield {
+        val k = if (dx != 0 && dy != 0) d * 0.7071 else d.toDouble
+        (there.getX + Math.round(dx * k).toInt, there.getY + Math.round(dy * k).toInt)
+      }
+      def clear(x: Int, y: Int): Boolean = (0 to 40).forall { i =>
+        world.isWalkable(Math.round(x + (there.getX - x) * i / 40.0).toInt, Math.round(y + (there.getY - y) * i / 40.0).toInt)
+      }
+      def leftAlone(x: Int, y: Int): Boolean = rats.forall(r => r.isDead || Math.hypot(r.getPosition.getX - x, r.getPosition.getY - y) >= 12.5)
+      spots.find { case (x, y) => world.inPlay(x, y) && world.isWalkable(x, y) && clear(x, y) && leftAlone(x, y) }
+        .map { case (x, y) => new Position(x, y) }
+    }
+    waitUntil("the rat to fall to an arrow", 30000) {
+      if (!prey.isDead) shotAt match {
+        case Some(from) =>
+          E2EServer.putDown(gi, aliceId, from)
+          waitUntil("alice put down for the shot")(alice.getLocalPosition == from)
+          prey.setHealth(1)
+          val there = prey.getPosition
+          val d = Math.max(1.0, Math.hypot(there.getX - from.getX, there.getY - from.getY))
+          alice.shootToward(((there.getX - from.getX) / d).toFloat, ((there.getY - from.getY) / d).toFloat)
+          Thread.sleep(700)
+        case None => Thread.sleep(300)      // (until it has strolled to where there is a clear shot at it)
+      }
       prey.isDead
     }
     waitUntil("alice to see it dead")(Option(alice.getPlayers.get(prey.getId)).exists(_.isDead))
@@ -360,7 +445,7 @@ class RealNetworkTest {
     waitUntil("the server to say where it has her")(alice.toldByRange)
     val gi = E2EServer.world(server)
     val world = alice.getWorld
-    assertTrue("the zone's map says where its giver stands, to both ends", world.npcs.size == 1 && world.npcs == gi.world.npcs)
+    assertTrue("the zone's map says where its givers stand, to both ends", world.npcs.size == 5 && world.npcs == gi.world.npcs)
     val npc = world.npcs.head
     val quest = QuestDef.givenBy(npc.who).head
     assertEquals("the Citadel's, for its rats", (CharacterId.GiantRat, "citadel"), (quest.mob, quest.zone))
@@ -421,18 +506,21 @@ class RealNetworkTest {
         prey.isDead
       }
     }
-    kill(world.camps.head)
+    // (The quest's rats live in the orchards: a kill of the pastures' geese would count nothing)
+    val ratCamps = world.camps.filter(c => CharacterDef.mobNamed(c.mob).id == quest.mob)
+    assertTrue("the Citadel's rats have camps enough for the quest", ratCamps.map(_.count).sum >= quest.count)
+    kill(ratCamps.head)
     // (One at least: an arrow goes on through the rat it strikes, and three of them kill one that was whole)
     def counted: Int = E2EServer.quests(gi, aliceId).head.progress
     waitUntil("the kill counted, on the server and on her screen")(counted >= 1 && alice.questLog.progress(quest.id) == counted)
-    assertTrue(s"no more than the camp has: $counted", counted <= world.camps.head.count)
+    assertTrue(s"no more than the camp has: $counted", counted <= ratCamps.head.count)
     assertTrue(alice.questLog.isActive(quest.id) && !alice.questLog.isReady(quest))
     assertEquals("no kill on her tally for a mob, as before", 0, alice.killCount)
     assertNull("nobody to hand it in to out here", alice.npcInReach)
 
     // All but the last of them made (on the server: sixty rats is a while), then the last, at another camp
     E2EServer.setQuest(gi, aliceId, quest.id, QuestState.Active, quest.count - 1)
-    kill(world.camps(1))
+    kill(ratCamps(1))
     waitUntil("every kill made, on her screen")(alice.questLog.isReady(quest))
     waitUntil("and the HUD sending her back")(alice.questNotice.kind == com.gridgame.client.game.Quests.Ready)
     // Not handed in from out here
@@ -491,8 +579,8 @@ class RealNetworkTest {
     def seesGoldAt(where: Position, amount: Int): Boolean =
       alice.goldPiles.values().asScala.exists(p => p.x == where.getX && p.y == where.getY && p.amount == amount)
 
-    // A rat of a camp dies: its gold lies where it fell, in nobody's purse, and she is told nothing of
-    // it from the hub
+    // A mob of a camp dies (whatever lives in the map's first camp): its gold lies where it fell, in
+    // nobody's purse, and she is told nothing of it from the hub
     val rat = E2EServer.mobsNear(gi, world.camps.head.x, world.camps.head.y).head
     val drop = Gold.droppedBy(rat.getCharacterId)
     assertTrue(drop > 0)
@@ -518,7 +606,10 @@ class RealNetworkTest {
 
     // In sight of the chest, out of its guards' reach: told it is there, and how many guard it
     val guards = E2EServer.chestGuards(gi)
-    assertEquals("one more than a camp of the Citadel's has", world.camps.head.count + 1, guards.size)
+    // What lives where the chest stands: the nearest camp's kind, and one more of them than it has
+    val like = Chest.guardedLike(world.camps, at.getX, at.getY)
+    assertEquals("one more than the nearest camp has", like.count + 1, guards.size)
+    assertTrue(s"and of its kind, ${like.mob}", guards.forall(g => CharacterDef.get(g.getCharacterId) eq CharacterDef.mobNamed(like.mob)))
     E2EServer.putDown(gi, aliceId, openBy(at, 24))
     waitUntil("alice told of the chest")(alice.chest != null)
     assertEquals((chestId, at.getX, at.getY), (alice.chest.id, alice.chest.x, alice.chest.y))
@@ -542,8 +633,10 @@ class RealNetworkTest {
     def inHerReach(p: Position): Boolean = Math.hypot(p.getX - beside.getX, p.getY - beside.getY) <= Gold.PickupCells
     waitUntil("the gold in her reach taken")(E2EServer.goldLying(gi).forall { case (p, _) => !inHerReach(p) })
     val had = E2EServer.gold(gi, aliceId)
-    assertTrue(s"some of the guards' gold, or none, and the rat's: $had", had >= drop && had <= drop * (1 + guards.size) && (had - drop) % drop == 0)
-    assertEquals("what she didn't reach still lies there", drop * (1 + guards.size) - had, E2EServer.goldLying(gi).map(_._2).sum)
+    // (Its guards are their own kind, the land's the chest stands in, and drop what that kind is worth)
+    val each = Gold.droppedBy(guards.head.getCharacterId)
+    assertTrue(s"some of the guards' gold, or none, and the first mob's: $had", had >= drop && had <= drop + each * guards.size && (had - drop) % each == 0)
+    assertEquals("what she didn't reach still lies there", drop + each * guards.size - had, E2EServer.goldLying(gi).map(_._2).sum)
     waitUntil(s"her count the server's (${alice.gold})")(alice.gold == had)
 
     // Opened: all of it hers, on both ends, and the chest gone from both

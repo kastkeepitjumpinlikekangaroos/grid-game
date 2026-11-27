@@ -43,7 +43,7 @@ class ContentCatalogTest {
     )
   }.toMap ++
     // A mob of the MMO's world has a name and no more: nothing else of one is ever shown
-    CharacterDef.mobs.map(d => s"char.${d.id.id}.name" -> d.displayName)
+    CharacterDef.mobs.map(d => s"char.${d.id.id & 0xFF}.name" -> d.displayName)
 
   @Test def everyCharacterAndAbilityHasItsEntries(): Unit = {
     assertEquals("six keys per character, and a name for each mob", CharacterDef.all.size * 6 + CharacterDef.mobs.size, expected.size)

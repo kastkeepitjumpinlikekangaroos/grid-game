@@ -625,6 +625,80 @@ class GoldTest {
     assertEquals("nobody but the camp's mobs, the chest's and the player", 3 + first.size + 1, m.instance.registry.size)
   }
 
+  // Two lands: rats, three to a camp, and far off in a corner yetis, two to a camp. Two of the three
+  // spots are nearer the rats and one the yetis (design/mmo.md, *The chest*)
+  private val RatCamp = Camp(Cx, Cy, 6, "GiantRat", 3, "orchards")
+  private val YetiCamp = Camp(380, 300, 6, "Yeti", 2, "taiga")
+  private def twoLands: WorldData =
+    new WorldData("gold", Size, Size, Array.fill[Tile](Size, Size)(Tile.Grass), Seq(new Position(8, 8)), "sky", Nil, Nil, null,
+      Seq(RatCamp, YetiCamp), Seq(Npc("aldric", Nx, Ny)), Spots)
+
+  @Test def aChestIsGuardedByWhatLivesWhereItStands(): Unit = Sim() { clock =>
+    val two = twoLands
+    assertEquals(Seq(RatCamp, RatCamp, YetiCamp), Spots.map(s => Chest.guardedLike(two.camps, s.x, s.y)))
+    assertNull(Chest.guardedLike(Nil, 10, 10))
+    val m = zone(clock, two)
+    m.instance.chestAwayMs = 10000L
+    val p = m.join(CharacterId.Wizard, Away._1, Away._2)
+    var ofKind = Map.empty[CharacterDef, Set[java.util.UUID]]
+    var seen = Set.empty[ChestSpot]
+    for (round <- 1 to 12) {
+      val c = m.instance.chest
+      seen += c.spot
+      val like = Chest.guardedLike(two.camps, c.spot.x, c.spot.y)
+      val kind = CharacterDef.mobNamed(like.mob)
+      val gs = guards(c)
+      assertEquals(s"round $round: one more than a camp of ${like.mob} has, at ${c.spot}", like.count + 1, gs.size)
+      gs.foreach { g =>
+        assertSame(s"round $round: the chest at ${c.spot} is guarded by ${like.mob}", kind, g.kind)
+        assertEquals(kind.id.id, g.player.getCharacterId)
+        assertEquals("whole", kind.maxHealth, g.player.getHealth)
+        assertTrue(c.spot.cellsFrom(g.player.getPosition.getX, g.player.getPosition.getY) <= Chest.GuardCells)
+      }
+      // A kind's guards are the same mobs every time it guards
+      val ids = gs.map(_.player.getId).toSet
+      assertEquals(s"round $round: the same ${like.mob} as before", ofKind.getOrElse(kind, ids), ids)
+      ofKind += kind -> ids
+      // ...and the other kind's, if they have guarded, lie dead meanwhile
+      for ((other, theirs) <- ofKind if other ne kind; id <- theirs)
+        assertTrue(s"round $round: a ${other.displayName} that guarded the last chest is up with none to guard", m.instance.registry.get(id).isDead)
+      by(p, c)
+      killGuards(m, p)
+      assertTrue(refusals(open(m, p, c.id)).isEmpty)
+      at(p, Away._1, Away._2)
+      m.advance(12000)
+    }
+    assertEquals("the chest stood at every spot", Spots.toSet, seen)
+    assertEquals("both kinds guarded it", Set(Rat, Yeti), ofKind.keySet)
+    assertEquals("nobody but the camps' mobs, a pack of guards of each kind and the player",
+      3 + 2 + (3 + 1) + (2 + 1) + 1, m.instance.registry.size)
+  }
+
+  @Test def guardsLeftAliveWithNoChestToGuardFallWhereTheyStand(): Unit = Sim() { clock =>
+    // No server begins a world twice, but a chest put down again with the last never opened leaves
+    // its guards alive, and where the next is guarded by another kind they have no camp any more
+    val m = zone(clock, twoLands)
+    val first = guards(m.instance.chest)
+    val kind = first.head.kind
+    assertTrue(first.forall(!_.player.isDead))
+    var again = 0
+    while (guards(m.instance.chest).head.kind eq kind) {
+      again += 1
+      assertTrue("a chest in the other land, in fifty goes", again < 50)
+      m.instance.begin()
+      // The same kind again: the same mobs, moved and whole
+      if (guards(m.instance.chest).head.kind eq kind) {
+        assertEquals(first.map(_.player.getId).toSet, guards(m.instance.chest).map(_.player.getId).toSet)
+        assertTrue(guards(m.instance.chest).forall(!_.player.isDead))
+      }
+    }
+    val now = guards(m.instance.chest)
+    assertTrue("the other kind's, and all of them up", now.nonEmpty && now.forall(g => (g.kind ne kind) && !g.player.isDead))
+    assertEquals("nobody is two mobs", Set.empty, now.map(_.player.getId).toSet & first.map(_.player.getId).toSet)
+    first.foreach(g => assertTrue(s"a ${kind.displayName} with no chest to guard still stands", m.instance.registry.get(g.player.getId).isDead))
+    assertEquals("the camps' mobs, a pack of guards of each kind, and nobody else", 3 + 2 + first.size + now.size, m.instance.registry.size)
+  }
+
   @Test def guardsOfAnOpenedChestNeverComeBackWithoutOne(): Unit = Sim() { clock =>
     val m = zone(clock)
     val p = m.join(CharacterId.Wizard, Away._1, Away._2)

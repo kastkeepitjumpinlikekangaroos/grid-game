@@ -33,6 +33,7 @@ object PostProcessor {
   private final val MomentBits = DistortBit | HurtBit | OverlayBit
   private final val ToneShift = 8
   private val CompositeVariants = 3 << ToneShift
+
 }
 
 class PostProcessor(var width: Int, var height: Int) {
@@ -42,6 +43,11 @@ class PostProcessor(var width: Int, var height: Int) {
   // composite samples them unconditionally (weighted to zero) rather than needing a
   // second shader.
   private var sceneFBO: GLTexture = GLTexture.createFBO(width, height)
+  // Whether the scene has two pixels or more to a unit of the window each way (a HiDPI display's
+  // own resolution): the bloom is then made at half its size each way again (setDense)
+  private var dense = false
+  // The bloom's targets are the scene's size over this, and the wide glow's over twice it
+  private def bloomDiv: Int = if (dense) 4 else 2
   private var bloomExtractFBO: GLTexture = GLTexture.createFBO(width / 2, height / 2)
   private var blurPingFBO: GLTexture = GLTexture.createFBO(width / 2, height / 2)
   private var blurPongFBO: GLTexture = GLTexture.createFBO(width / 2, height / 2)
@@ -52,6 +58,10 @@ class PostProcessor(var width: Int, var height: Int) {
   // Shaders
   private val bloomExtractShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLOOM_EXTRACT_FRAG)
   private val blurShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_FRAG)
+  // The dense bloom's (renderDenseBloom): made the first time it is wanted
+  private var extractDenseShader: ShaderProgram = _
+  private var blurDenseShader: ShaderProgram = _
+  private val clearColor = BufferUtils.createFloatBuffer(16)
   // The composite, a program per combination of its parts, made the first time it is wanted
   // (`composite`): indexed by its key (endScene)
   private val composites = new Array[ShaderProgram](PostProcessor.CompositeVariants)
@@ -106,8 +116,42 @@ class PostProcessor(var width: Int, var height: Int) {
         if ((m & ~MomentBits) == 0 && composites(base | m) == null) makeComposite(base | m)
         m += DistortBit
       }
+      undrawn = base
     }
     composites(key)
+  }
+
+  // The base of the siblings made and not yet drawn with (-1: none)
+  private var undrawn = -1
+
+  /**
+   * Each of `base`'s siblings but `drawing` drawn once, into one pixel of the display the frame's
+   * composite is about to cover. Compiling and linking a program is not all of making it: the driver
+   * finishes the job the first time something is drawn with it (on macOS, where OpenGL runs on Metal,
+   * that is when the program becomes a Metal one), which for the composite took 55 to 75 ms on an M4
+   * whenever the system's cache of them had lost it, and it is small and shared with everything else
+   * the JVM draws. So the frame a first hit landed in, or a first blast went off in, stood that long.
+   * Drawn here, with the state the composite is drawn with, it is the frame they were made in that
+   * waits: the first of the match, behind its fade from black.
+   */
+  private def drawOnce(base: Int, drawing: Int, light: Boolean, screenWidth: Int, screenHeight: Int): Unit = {
+    glDisable(GL_BLEND)
+    glViewport(0, 0, 1, 1)
+    sceneFBO.bind(0)
+    blurPongFBO.bind(1)
+    if (light) lightMapTexture.bind(2)
+    bloomQPongFBO.bind(3)
+    var m = 0
+    while (m <= MomentBits) {
+      val k = base | m
+      if ((m & ~MomentBits) == 0 && k != drawing && composites(k) != null) {
+        composites(k).use()
+        drawQuad()
+      }
+      m += DistortBit
+    }
+    glViewport(0, 0, screenWidth, screenHeight)
+    glEnable(GL_BLEND)
   }
 
   private def makeComposite(key: Int): ShaderProgram = {
@@ -158,7 +202,13 @@ class PostProcessor(var width: Int, var height: Int) {
    * wide glow) again at quarter resolution. Five off-screen passes, so the quality tiers
    * drop the quarter-res pair first and the whole chain at the lowest tier.
    */
+  /**
+   * Bloom chain: extract bright pixels, then blur them at half resolution and (for the
+   * wide glow) again at quarter resolution. Five off-screen passes, so the quality tiers
+   * drop the quarter-res pair first and the whole chain at the lowest tier.
+   */
   private def renderBloom(wide: Boolean): Unit = {
+    if (dense) { renderDenseBloom(wide); return }
     // All bloom passes use half-resolution — set viewport once
     val halfW = width / 2; val halfH = height / 2
     glViewport(0, 0, halfW, halfH)
@@ -211,6 +261,84 @@ class PostProcessor(var width: Int, var height: Int) {
     bloomQPongFBO.unbindTarget()
   }
 
+  /**
+   * The same glow from targets half the size each way again, for a scene with two pixels or more to
+   * a unit of the window (gl/CLAUDE.md, *The bloom of a dense scene*): what the chain above costs is
+   * the bytes its targets move, and on a HiDPI display at its own resolution they were as big as a
+   * whole plain display's scene.
+   *
+   *  1. The extract, at a quarter of the scene: each texel the mean of the four the half-size extract
+   *     wrote there, each made as it made them (the bright pass on a 2x2 mean of the scene, blended
+   *     over whatever the target was cleared to), so nothing thin goes dark for being averaged first.
+   *  2. The two blurs there, with a kernel as much narrower in texels as the texels are bigger: the
+   *     glow is as wide on the screen as it was.
+   *  3. The wide glow at an eighth, across from the extract and then down.
+   */
+  private def renderDenseBloom(wide: Boolean): Unit = {
+    if (extractDenseShader == null) {
+      extractDenseShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLOOM_EXTRACT_DENSE_FRAG)
+      extractDenseShader.use()
+      extractDenseShader.setUniform1i("uTexture", 0)
+      blurDenseShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_DENSE_FRAG)
+      blurDenseShader.use()
+      blurDenseShader.setUniform1i("uTexture", 0)
+    }
+    // What the bloom's targets are cleared to: whatever glClearColor was set last (gl/CLAUDE.md, *The
+    // bloom carries a grey haze*). The extract writes its texels whole, so it is told
+    clearColor.clear()
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor)
+
+    // 1. The extract: not blended, every texel written as the blend left the four it stands for
+    bloomExtractFBO.bindAsTarget()
+    glClear(GL_COLOR_BUFFER_BIT)
+    extractDenseShader.use()
+    extractDenseShader.setUniform1f("uThreshold", bloomThreshold)
+    extractDenseShader.setUniform2f("uTexel", 1f / width, 1f / height)
+    extractDenseShader.setUniform3f("uHaze", clearColor.get(0), clearColor.get(1), clearColor.get(2))
+    sceneFBO.bind(0)
+    glDisable(GL_BLEND)
+    drawQuad()
+    glEnable(GL_BLEND)
+    bloomExtractFBO.unbindTarget()
+
+    // 2. Across, then down
+    blurDenseShader.use()
+    blurDenseShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
+    blurPingFBO.bindAsTarget()
+    glClear(GL_COLOR_BUFFER_BIT)
+    blurDenseShader.setUniform2f("uDirection", DenseBloom.Offset / blurPingFBO.width, 0f)
+    bloomExtractFBO.bind(0)
+    drawQuad()
+    blurPingFBO.unbindTarget()
+
+    blurPongFBO.bindAsTarget()
+    glClear(GL_COLOR_BUFFER_BIT)
+    blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / blurPongFBO.height)
+    blurPingFBO.bind(0)
+    drawQuad()
+    blurPongFBO.unbindTarget()
+
+    if (!wide) return
+
+    // 3. The wide glow: across from the extract, whose texels are half the size of this target's, so
+    // each tap sits on a texel of the target and takes the two of the extract under it; then down
+    bloomQPingFBO.bindAsTarget()
+    glClear(GL_COLOR_BUFFER_BIT)
+    blurDenseShader.setUniform2f("uWeights", 1f - 2f * DenseBloom.WideSide, DenseBloom.WideSide)
+    blurDenseShader.setUniform2f("uDirection", 1f / bloomQPingFBO.width, 0f)
+    bloomExtractFBO.bind(0)
+    drawQuad()
+    bloomQPingFBO.unbindTarget()
+
+    bloomQPongFBO.bindAsTarget()
+    glClear(GL_COLOR_BUFFER_BIT)
+    blurDenseShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
+    blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / bloomQPongFBO.height)
+    bloomQPingFBO.bind(0)
+    drawQuad()
+    bloomQPongFBO.unbindTarget()
+  }
+
   /** End scene rendering and apply post-processing to the default framebuffer. */
   def endScene(screenWidth: Int, screenHeight: Int): Unit = {
     sceneFBO.unbindTarget()
@@ -242,6 +370,10 @@ class PostProcessor(var width: Int, var height: Int) {
     if (hurt) key |= HurtBit
     if (overlay) key |= OverlayBit
     val compositeShader = composite(key)
+    if (undrawn >= 0) {
+      drawOnce(undrawn, key, light, screenWidth, screenHeight)
+      undrawn = -1
+    }
     compositeShader.use()
     // (a uniform the program doesn't have is skipped by setUniform)
     compositeShader.setUniform1f("uBloomStrength", bloomStrength)
@@ -278,11 +410,22 @@ class PostProcessor(var width: Int, var height: Int) {
     width = newWidth
     height = newHeight
     sceneFBO = GLTexture.resizeFBO(sceneFBO, width, height)
-    bloomExtractFBO = GLTexture.resizeFBO(bloomExtractFBO, width / 2, height / 2)
-    blurPingFBO = GLTexture.resizeFBO(blurPingFBO, width / 2, height / 2)
-    blurPongFBO = GLTexture.resizeFBO(blurPongFBO, width / 2, height / 2)
-    bloomQPingFBO = GLTexture.resizeFBO(bloomQPingFBO, width / 4, height / 4)
-    bloomQPongFBO = GLTexture.resizeFBO(bloomQPongFBO, width / 4, height / 4)
+    resizeBloom()
+  }
+
+  /** Whether the scene has two pixels or more to a unit of the window each way (DenseBloom.applies),
+    * as on a HiDPI display at its own resolution: its bloom is then made from targets half the size
+    * each way again (renderDenseBloom). Told every frame by whoever knows the window; the targets
+    * are made again only when it changes. */
+  def setDense(isDense: Boolean): Unit = if (isDense != dense) { dense = isDense; resizeBloom() }
+
+  private def resizeBloom(): Unit = {
+    val w = Math.max(1, width / bloomDiv); val h = Math.max(1, height / bloomDiv)
+    bloomExtractFBO = GLTexture.resizeFBO(bloomExtractFBO, w, h)
+    blurPingFBO = GLTexture.resizeFBO(blurPingFBO, w, h)
+    blurPongFBO = GLTexture.resizeFBO(blurPongFBO, w, h)
+    bloomQPingFBO = GLTexture.resizeFBO(bloomQPingFBO, Math.max(1, w / 2), Math.max(1, h / 2))
+    bloomQPongFBO = GLTexture.resizeFBO(bloomQPongFBO, Math.max(1, w / 2), Math.max(1, h / 2))
   }
 
   private def drawQuad(): Unit = {
@@ -300,6 +443,7 @@ class PostProcessor(var width: Int, var height: Int) {
     bloomQPongFBO.dispose()
     bloomExtractShader.dispose()
     blurShader.dispose()
+    if (extractDenseShader != null) { extractDenseShader.dispose(); blurDenseShader.dispose() }
     var k = 0
     while (k < composites.length) { if (composites(k) != null) composites(k).dispose(); composites(k) = null; k += 1 }
     glDeleteVertexArrays(quadVao)

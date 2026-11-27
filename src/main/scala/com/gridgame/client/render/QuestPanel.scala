@@ -12,7 +12,9 @@ import com.gridgame.common.model.{Npc, NpcDef, QuestDef, QuestLog, QuestState}
  *    just a way to close it;
  *  - **the quest log** (L): every quest we hold or have handed in, each with its giver and its
  *    kills, and a way to give up one we hold, which takes two presses within three seconds as
- *    leaving a match does.
+ *    leaving a match does. More than the window has room for scroll: the mouse's wheel over the
+ *    card ([[scroll]]), or the keyboard's or the pad's way down the rows, which brings each row it
+ *    stops on into view.
  *
  * Unlike the menu Esc brings up, a card here doesn't take the game away: the world goes on, any key
  * of the game closes it and does what it does (walking away closes it by itself), and only the mouse
@@ -37,6 +39,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   private var _focusVisible = false
   private var abandonArmed = -1
   private var abandonArmedUntil = 0L
+  // The log's first row shown, of every row it has (`_total`): it scrolls when there are more than fit
+  private var _first = 0
+  private var _total = 0
 
   /** Taking a quest, handing one in, giving one up: the client's requests of the server. */
   var onAccept: QuestDef => Unit = _ => ()
@@ -84,6 +89,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     reset()
     _mode = Log
     _focus = NoControl
+    _first = 0
   }
 
   def toggleLog(): Unit = if (_mode == Log) close() else openLog()
@@ -122,7 +128,8 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   /** The talk: where its head (the portrait, the name), the line under it, the quest's title, its
     * body's first line, and the well with its kills go. */
   var headY = 0f; var ruleY = 0f; var titleY = 0f; var bodyY = 0f; var objectiveY = 0f
-  /** The log: its rows, which quest each is, and where each starts. */
+  /** The log: every row it has, which quest each is (those shown are `_first` on), and where the
+    * first shown starts. */
   private val rowQuestOf = new Array[Int](QuestDef.Count)
   private var _rows = 0
   private var _hidden = 0
@@ -132,10 +139,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   def y(id: Int): Float = cy(id)
   def w(id: Int): Float = cw(id)
   def h(id: Int): Float = ch(id)
-  /** How many rows the log shows, the quest each is of, and how many it had no room for. */
+  /** How many rows the log shows, the quest each is of (from the top of what is shown), and how many
+    * it has no room for: those scrolled past above, and those below. */
   def rows: Int = _rows
-  def rowQuest(i: Int): QuestDef = QuestDef.get(rowQuestOf(i))
+  def rowQuest(i: Int): QuestDef = QuestDef.get(rowQuestOf(_first + i))
   def hiddenRows: Int = _hidden
+  def rowsAbove: Int = _first
+  def rowsBelow: Int = _total - _first - _rows
 
   private def place(id: Int, px: Float, py: Float, pw: Float, ph: Float): Unit = {
     cx(id) = px; cy(id) = py; cw(id) = pw; ch(id) = ph
@@ -186,7 +196,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   }
 
   /** Lay the log out: a row for every quest held (those under way first, then those handed in), as
-    * many as the window has room for. */
+    * many as the window has room for, from the first scrolled to. */
   def layoutLog(screenW: Float, screenH: Float): Unit = {
     clearControls()
     panelW = Math.min(LogWidth, screenW - 32f)
@@ -209,6 +219,8 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     val room = Math.max(1, ((screenH - 32f - fixed) / RowH).toInt)
     _rows = Math.min(n, room)
     _hidden = n - _rows
+    _total = n
+    _first = Math.max(0, Math.min(_first, n - _rows))
     var yy = Pad
     headY = yy
     yy += HeadH + 12f
@@ -217,7 +229,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     rowsY = yy
     var i = 0
     while (i < _rows) {
-      if (log.state(rowQuestOf(i)) == QuestState.Active)
+      if (log.state(rowQuestOf(_first + i)) == QuestState.Active)
         place(AbandonBase + i, Pad + contentW - AbandonW, yy + (RowH - 10f - AbandonH) / 2, AbandonW, AbandonH)
       yy += RowH
       i += 1
@@ -307,16 +319,32 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     } else {
       val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
       if (step == 0) return
-      // The stops, top to bottom: each row that can be given up, then Close
-      var at = if (_focus == Primary) _rows else if (_focus >= AbandonBase) _focus - AbandonBase else if (step > 0) -1 else _rows + 1
-      var tries = 0
-      do {
-        at += step
-        tries += 1
-      } while (tries <= _rows + 1 && at >= 0 && at < _rows && cw(AbandonBase + at) <= 0f)
-      if (at >= _rows) _focus = Primary
-      else if (at >= 0) _focus = AbandonBase + at
-      else if (_focus == NoControl) _focus = Primary
+      // The stops, top to bottom: each row that can be given up, of all the log has (shown or
+      // scrolled out of view), then Close
+      val n = _total
+      var at = if (_focus == Primary) n else if (_focus >= AbandonBase) _first + _focus - AbandonBase else if (step > 0) -1 else n + 1
+      do at += step while (at >= 0 && at < n && log.state(rowQuestOf(at)) != QuestState.Active)
+      if (at >= n) _focus = Primary
+      else if (at >= 0) {
+        // into view, the fewest rows scrolled
+        if (at < _first) _first = at
+        else if (at >= _first + _rows) _first = at - _rows + 1
+        _focus = AbandonBase + at - _first
+        laidOut = false
+      } else if (_focus == NoControl) _focus = Primary
+    }
+  }
+
+  /** The mouse's wheel over the log: `rows` further down it (up, if less than none), no further than
+    * its first row or its last in view. Nothing for the talk, or for a log whose rows all fit. A row
+    * the keyboard was on is let go of, the rows under it having moved. */
+  def scroll(rows: Int): Unit = {
+    if (_mode != Log || rows == 0) return
+    val was = _first
+    _first = Math.max(0, Math.min(_first + rows, _total - _rows))
+    if (_first != was) {
+      if (_focus >= AbandonBase) _focus = NoControl
+      laidOut = false
     }
   }
 
@@ -324,7 +352,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
 
   /** Whether the row's Abandon has been pressed once and waits for its second press. */
   def abandonArmedOn(row: Int): Boolean =
-    row >= 0 && row < _rows && abandonArmed == rowQuestOf(row) && clock() < abandonArmedUntil
+    row >= 0 && row < _rows && abandonArmed == rowQuestOf(_first + row) && clock() < abandonArmedUntil
 
   /** Press `id`: what a click on it, or Enter on it, does. */
   def activate(id: Int): Unit = {
@@ -338,7 +366,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     } else if (id == Secondary) close()
     else if (id >= AbandonBase && id < AbandonBase + _rows && _mode == Log) {
       val row = id - AbandonBase
-      val q = rowQuestOf(row)
+      val q = rowQuestOf(_first + row)
       if (log.state(q) != QuestState.Active) return
       if (abandonArmedOn(row)) {
         abandonArmed = -1

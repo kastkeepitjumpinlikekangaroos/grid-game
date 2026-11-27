@@ -3,7 +3,8 @@ package com.gridgame.common.model
 /**
  * A quest of the MMO's world (design/mmo.md, *Quests*): something one of its people asks of a
  * player, taken from them where they stand, done out in the world, and handed in to them again. For
- * now every quest is the same kind: kill `count` of the zone's mob.
+ * now every quest is the same kind: kill `count` of one of the zone's mobs, which lives in one of
+ * its lands.
  *
  * What its giver says is here in English, as a character's description is; the client's catalogs
  * have it in each language (`quest.<id>.title` and the rest: client/i18n `I18n`).
@@ -36,66 +37,304 @@ object QuestDef {
   private def giver(key: String): NpcDef = NpcDef.named(key)
 
   /**
-   * Every quest, in id order: one for each zone, its giver's. How many to kill is by the kind of mob
-   * (design/mmo.md, *Mobs*): the ones that run die to a blow or two and come five to a camp, the
-   * ones that lumber take a fight each and come in twos and threes; either way a quest is a dozen
-   * camps or so, a while out in the wilds, and never more than the zone has of its mob at once.
+   * Every quest, in id order: one for each mob of the world (each of a zone's five lands has a mob of
+   * its own: design/mmo.md, *Mobs*), each its own giver's ([[NpcDef.all]], whose ids these follow),
+   * saying which land it lives in. The first nine are for the zones' first mobs; then each zone's
+   * other four. How many to kill is by how many of it its land holds: most of them (two thirds and
+   * more), so a quest is a walk round that land, and never more than the zone has of that mob at
+   * once (WorldMapsTest), so it waits on nothing coming back. So the ones that run, four and five to
+   * a camp and dead to a blow or two, are asked for by the dozen, and the ones that lumber, a fight
+   * each in twos and threes, by the handful; a big land's quest is long and a small one's short.
    */
   val all: Seq[QuestDef] = Seq(
-    QuestDef(0, "Rats in the Wheat", giver("aldric"), GiantRat, 60,
-      offer = "The fields beyond the walls are overrun. Giant rats, big as hounds, and they have a taste for our wheat. " +
+    QuestDef(0, "Rats in the Orchards", giver("aldric"), GiantRat, 50,
+      offer = "The orchards beyond the walls are overrun. Giant rats, big as hounds, and they have a taste for our apples. " +
         "Take the road out past the trail and thin them out for me.",
-      underway = "The rats nest out in the fields, past the trail. Come back when you have thinned them out.",
+      underway = "The rats nest out in the orchards, past the trail. Come back when you have thinned them out.",
       ready = "The farmers will sleep tonight. You have the thanks of the Watch.",
-      thanks = "The fields are quiet, thanks to you."),
-    QuestDef(1, "Tusks in the Downs", giver("rowan"), WildBoar, 50,
+      thanks = "The orchards are quiet, thanks to you."),
+    QuestDef(1, "Tusks in the Downs", giver("rowan"), WildBoar, 40,
       offer = "The boars have gone mad this season. They charge anything that walks the downs, and they have torn up half the old wood. " +
         "Cull them before they drive everything else out.",
-      underway = "You will hear the boars before you see them, out past the trail. Keep at it.",
+      underway = "You will hear the boars before you see them, out on the downs past the trail. Keep at it.",
       ready = "That is a cull to be proud of. The wood can mend now.",
       thanks = "The downs are peaceful again. Walk them while it lasts."),
     QuestDef(2, "The White Hunters", giver("bjorn"), Yeti, 25,
-      offer = "Yetis. They came down off the crags when the cold deepened, and no trapper has come back from the ice fields since. " +
+      offer = "Yetis. They came down into the taiga when the cold deepened, and no trapper has come back from the pines since. " +
         "One blow from those fists is most of a life, so keep moving. Bring them down.",
-      underway = "The yetis keep to the snow beyond the trail. Do not stand still near one.",
+      underway = "The yetis keep to the taiga, among the pines beyond the trail. Do not stand still near one.",
       ready = "You are still standing, and they are not. The north owes you a drink.",
-      thanks = "The trappers are back on the ice. Good hunting."),
+      thanks = "The trappers are back in the pines. Good hunting."),
     QuestDef(3, "Claws on the Strand", giver("marlo"), ReefCrab, 25,
-      offer = "Reef crabs, the size of a rowing boat. They have taken the beaches and nobody can land a catch. " +
+      offer = "Reef crabs, the size of a rowing boat. They have taken the strand and nobody can land a catch. " +
         "They are slow, but do not let one close its claw on you. Clear the strand.",
-      underway = "The crabs sit on the beaches past the trail. Slow going, I know.",
+      underway = "The crabs sit on the strand past the trail. Slow going, I know.",
       ready = "The boats can land again. You have a berth here whenever you want one.",
       thanks = "The strand is ours again. Fair winds."),
-    QuestDef(4, "The Restless Dead", giver("mort"), Shambler, 25,
-      offer = "I bury them and they get up again. The shamblers wander the burial fields and maul whoever they catch. " +
+    QuestDef(4, "The Restless Dead", giver("mort"), Shambler, 20,
+      offer = "I bury them and they get up again. The shamblers wander the cypress walks and maul whoever they catch. " +
         "Put them back in the ground for me, and I will see that they stay there.",
-      underway = "The shamblers walk the fields past the trail. They are slow. Do not let that fool you.",
+      underway = "The shamblers walk under the cypresses, past the trail. They are slow. Do not let that fool you.",
       ready = "Back in the ground, every one. I will fetch my shovel.",
       thanks = "Quiet graves. That is all I ever wanted."),
-    QuestDef(5, "Scrap Run", giver("kessa"), ScrapDrone, 50,
-      offer = "Half our survey drones have slipped their orders and gone feral out in the badlands. They zap anything that moves. " +
+    QuestDef(5, "Scrap Run", giver("kessa"), ScrapDrone, 40,
+      offer = "Half our survey drones have slipped their orders and gone feral out in the salvage fields. They zap anything that moves. " +
         "Knock them out of the air and I can salvage what is left.",
-      underway = "The drones hunt in packs out past the trail. They are quick, so pick your ground.",
+      underway = "The drones hunt in packs over the salvage fields, out past the trail. They are quick, so pick your ground.",
       ready = "That is a hold full of salvage. The colony runs another month on that.",
       thanks = "The salvage crews are still hauling in what you left. Nice work."),
     QuestDef(6, "Cooling the Slag", giver("varga"), MagmaBrute, 25,
-      offer = "The slag has started walking. Magma brutes, crawling out of the lava fields toward my forge. " +
+      offer = "The slag has started walking. Magma brutes, coming down out of the basalt stands toward my forge. " +
         "Their fists leave a burn that keeps on burning. Break them before they get here.",
-      underway = "The brutes rise from the fields past the trail. Mind the burn.",
+      underway = "The brutes walk among the basalt stands, past the trail. Mind the burn.",
       ready = "Cold slag makes good iron. I will put it to use.",
       thanks = "The forge burns steady. My thanks again."),
     QuestDef(7, "Jackals on the Road", giver("zahir"), Jackal, 60,
       offer = "No caravan has crossed the sands in a week. The jackals hunt in packs now, and they have a taste for my camels. " +
         "Hunt them down and the road is open again.",
-      underway = "The packs roam the sands beyond the trail. Where there is one there are five.",
+      underway = "The packs roam the sand sea beyond the trail. Where there is one there are five.",
       ready = "The road is open. The caravans leave at dawn, thanks to you.",
       thanks = "The caravans are moving. May your road be short."),
     QuestDef(8, "Statues That Walk", giver("thalia"), MarbleColossus, 20,
       offer = "The old statues have woken, and they do not know us. A marble colossus strikes like a falling temple. " +
         "Nothing in the world is slower, so do not be where its fist lands. Lay them to rest.",
-      underway = "The colossi stand among the groves past the trail. Patience, and quick feet.",
+      underway = "The colossi stand among the olive groves past the trail. Patience, and quick feet.",
       ready = "They sleep again. The oracle will remember your name.",
-      thanks = "The marble is still. Go with our blessing.")
+      thanks = "The marble is still. Go with our blessing."),
+
+    // ── The Citadel: the fields round its walls, its pastures, its heath, its woodlots ──
+    QuestDef(9, "Straw Men", giver("hollis"), Scarecrow, 6,
+      offer = "The scarecrows in the fields round the walls have climbed down off their poles, and they flail at anyone who comes to bring the harvest in. " +
+        "They are slow, but one swing will lay you flat. Knock them down for me.",
+      underway = "The scarecrows walk the fields just outside the walls. Mind that swing.",
+      ready = "Straw and sticks again, every one. The harvest can come in.",
+      thanks = "The fields are full of reapers again. The proper kind."),
+    QuestDef(10, "A Gaggle Too Many", giver("elsie"), Goose, 35,
+      offer = "My geese have gone wild out here in the pastures, and big as they are now, they chase off the shepherds and the sheep. " +
+        "I cannot bring them home. Drive them off for good.",
+      underway = "They flock all over the pastures around us. Watch out, they peck harder than they look.",
+      ready = "Quiet at last! The sheep can graze again.",
+      thanks = "Not a honk on the whole hillside. Thank you again."),
+    QuestDef(11, "Ogres on the Heath", giver("edric"), Ogre, 15,
+      offer = "I rode out to rid the heath of its ogres, and found far more of them than one knight can fell. " +
+        "Each one hits like a falling tree, so keep your feet moving. Will you share the glory?",
+      underway = "The ogres keep to the heath, among the gorse and the stones. Strike, and step away.",
+      ready = "A fine day's work. I shall tell the tale in every hall I visit.",
+      thanks = "The heath is safe for travellers. You have a knight's thanks."),
+    QuestDef(12, "Badger Holes", giver("hew"), Badger, 18,
+      offer = "Badgers, grown big and mean, have dug up the woodlots so badly that the trees are falling on their own. " +
+        "They go for my ankles every time I swing the axe. Clear them out.",
+      underway = "They dig in among the stumps of the woodlots. Keep moving, they are quicker than they look.",
+      ready = "I can hear myself chop again. That is a good sound.",
+      thanks = "The woodlots are quiet. Come back for firewood any time."),
+
+    // ── The Wildwood: the glades round its village, its old wood, its lakes, its mire ──
+    QuestDef(13, "Spores in the Glades", giver("briony"), Sporeling, 25,
+      offer = "Something has gone wrong in the glades round the village. The mushrooms have stood up and walked, and they spit spores that sicken whoever breathes them. " +
+        "Clear the glades before it spreads.",
+      underway = "The sporelings creep through the glades just outside the village. Do not stand in their spores.",
+      ready = "The air is clean again. I can go back to gathering my herbs.",
+      thanks = "The glades are green and quiet. Mind your step anyway."),
+    QuestDef(14, "The Stags Run Wild", giver("corwin"), Stag, 15,
+      offer = "The stags of the old wood have gone mad with the rut, and they charge anything that moves under the trees. " +
+        "I cannot keep the paths open. Thin the herd before someone is gored.",
+      underway = "The stags roam the old wood around us. Mind the antlers.",
+      ready = "The herd is thinner and the paths are safe. The wood thanks you.",
+      thanks = "The old wood is calm. Walk it with care."),
+    QuestDef(15, "Snapping Shallows", giver("pike"), SnappingTurtle, 18,
+      offer = "Snapping turtles the size of a cart have taken the shallows of the lakes. They have bitten through every net I own, and very nearly through my leg. " +
+        "They are slow on land. Show them the way out.",
+      underway = "The turtles bask along the lake shores around us. Do not let one get its jaws on you.",
+      ready = "My nets will last a season now. You are welcome in my boat.",
+      thanks = "The shallows are mine again. The fish are biting, and nothing else."),
+    QuestDef(16, "Toads of the Mire", giver("morwen"), GiantToad, 12,
+      offer = "My toads have grown too big for my cauldron, and too big for the mire. One swat from a toad that size knocks the wind out of you and slows you besides. " +
+        "Put them out of their misery, and mine.",
+      underway = "The toads squat in the mire, among the reeds around us. Keep out of their reach.",
+      ready = "Hmph. That will do. The mire is mine again.",
+      thanks = "Come back if you need a curse lifted. Or one laid."),
+
+    // ── The Tundra: the snowfields round its town, its ice fields, its crags, its hot springs ──
+    QuestDef(17, "Snowmen on the March", giver("ingrid"), Snowman, 12,
+      offer = "The children built snowmen on the snowfields round the town, and the cold breathed life into them. Now they hurl blocks of ice at anyone who comes near. " +
+        "Bring them down before they come to the door.",
+      underway = "The snowmen stand out on the snowfields just beyond the houses. Keep moving and their ice will miss you.",
+      ready = "The children may build again, but I will watch them this time.",
+      thanks = "The snowfields are still. The cold is only cold again."),
+    QuestDef(18, "Penguin Trouble", giver("olaf"), Penguin, 45,
+      offer = "The penguins out on the ice fields have taken every fishing hole I cut, and they peck at anyone who comes near one. " +
+        "There are hundreds of them. Well, dozens. Clear me some room.",
+      underway = "The penguins crowd the ice fields around us. They are small, but they come in flocks.",
+      ready = "My holes are my own again. Fish for supper!",
+      thanks = "Not a peck all day. Thank you, friend."),
+    QuestDef(19, "Rams on the Ridge", giver("sigrun"), CragRam, 18,
+      offer = "The crag rams butt anyone who climbs into the crags clean off the ledges. " +
+        "I cannot lead a soul through the high paths until they are dealt with. Clear the way.",
+      underway = "The rams leap about the crags around us. Do not let them get a run at you.",
+      ready = "The ledges are safe. I will have climbers through by morning.",
+      thanks = "The high paths are open. Climb them well."),
+    QuestDef(20, "Monkey Business", giver("yuki"), SnowMonkey, 24,
+      offer = "The snow monkeys have taken over the hot springs, and they pelt anyone who comes to bathe with snowballs packed hard as stone. " +
+        "There is no rest in a bath with ice in your ear. Drive them out.",
+      underway = "The monkeys keep to the hot springs around us. Their snowballs will slow you, so get in close.",
+      ready = "The springs are steaming and quiet. Will you take a bath?",
+      thanks = "The springs are peaceful again. Rest your bones here any time."),
+
+    // ── The Archipelago: the grass dunes nearest its town, its jungle, its coves, its tide flats ──
+    QuestDef(21, "Lizards in the Dunes", giver("tobias"), MonitorLizard, 18,
+      offer = "The monitor lizards on the grass dunes have grown bold, and their bite carries a poison that lingers for hours. " +
+        "They have chased off every trapper I sent. Bring them down and the trade can start again.",
+      underway = "The lizards bask on the grass dunes, out past the trail. Mind the poison.",
+      ready = "Fine hides, every one. The market will be busy tomorrow.",
+      thanks = "Trade is good, thanks to you."),
+    QuestDef(22, "Shadows in the Jungle", giver("quill"), Panther, 20,
+      offer = "Fascinating creatures, the jungle panthers. Quite fascinating. Unfortunately they have chased off my porters and eaten my notes, and now they are eyeing me. " +
+        "Do thin them out before they finish the set.",
+      underway = "The panthers stalk the jungle all around us. They are fast, so keep your back to something.",
+      ready = "Splendid! I can finish my study in peace. A shorter study than I planned.",
+      thanks = "My notes are coming along nicely. Thank you again."),
+    QuestDef(23, "Seals in the Coves", giver("jan"), BullSeal, 8,
+      offer = "Keep your voice down. The bull seals have taken the coves where I land my, er, cargo, and one of them bites like a bear trap. " +
+        "Clear the coves and nobody needs to ask what I keep there.",
+      underway = "The seals lie up in the coves, along the rocks around us. Slow, but do not stand in front of one.",
+      ready = "The coves are clear. You never saw me, and I never saw you.",
+      thanks = "Business is good. You were never here."),
+    QuestDef(24, "Spitters on the Flats", giver("pip"), Mudskipper, 40,
+      offer = "I dig the tide flats for clams, or I did, until the mudskippers came. They spit water hard enough to knock you flat, and there are dozens of them. " +
+        "Chase them back into the sea.",
+      underway = "The mudskippers hop all over the tide flats around us. Close in fast, they spit from a distance.",
+      ready = "Clams for everyone! The flats are mine again.",
+      thanks = "The flats are quiet, apart from the gulls."),
+
+    // ── The Necropolis: the burial fields round its gates, its dead wood, its fen, its broken town ──
+    QuestDef(25, "Bones in the Barrows", giver("anselm"), Skeleton, 15,
+      offer = "The dead of the burial fields will not lie still. Skeletons claw their way out of the barrows every night, and they come at the living with whatever is left of their hands. " +
+        "Lay them to rest.",
+      underway = "The skeletons walk the burial fields just past the gates. Strike quickly, they are not slow.",
+      ready = "May they rest this time. I will say the words over them.",
+      thanks = "The barrows are quiet. Blessings on you."),
+    QuestDef(26, "Wings in the Dead Wood", giver("hester"), GiantBat, 40,
+      offer = "The giant bats roost in the dead wood by the hundred, and at dusk they come down on anyone under the branches. " +
+        "I hunt them for a living, but there are too many even for me. Help me thin them.",
+      underway = "The bats swarm through the dead wood around us. Keep your guard up.",
+      ready = "That is a good night's hunting. The wood will be quieter for a while.",
+      thanks = "Quiet branches. Nothing better."),
+    QuestDef(27, "Lights in the Fen", giver("elspeth"), Wisp, 35,
+      offer = "I followed a light into the fen one night, long ago, and never found my way out. The wisps still lead travellers to their deaths, and their light burns. " +
+        "Put them out, so no one else ends like me.",
+      underway = "The wisps drift over the fen around us. They strike from a distance, so close in fast.",
+      ready = "The fen is dark again. Thank you. I think I can rest now.",
+      thanks = "It is quiet here now. Go safely."),
+    QuestDef(28, "Stone Wings", giver("roland"), Gargoyle, 6,
+      offer = "I swore to guard the old town, and I have kept my oath past death. But the gargoyles have come down off its roofs, and stone does not fall to an old knight's sword. " +
+        "Help me break them.",
+      underway = "The gargoyles crouch among the broken houses of the old town. Strike hard, and step clear.",
+      ready = "Rubble, every one. My watch goes on, but lighter.",
+      thanks = "The old town is guarded. Go in peace."),
+
+    // ── The Colony: the dust plain round it, its canyons, its scrub, its crystal flats ──
+    QuestDef(29, "Worms Under the Plain", giver("okoro"), Dustworm, 12,
+      offer = "Dustworms. They burrow under the plain round the colony and come up under anything that moves, and they have already swallowed two rovers. " +
+        "They are slow above ground. Put them down.",
+      underway = "The worms surface all over the dust plain, just outside the colony. Keep moving.",
+      ready = "No more rovers swallowed. The plain is open again.",
+      thanks = "Patrols report the plain is quiet. Good work."),
+    QuestDef(30, "Rogue Drills", giver("tamsin"), DrillBot, 20,
+      offer = "My drill bots have gone rogue in the canyons. They ignore every shutdown order and they smash anything that gets close. " +
+        "I need them stopped before they drill through the canyon walls.",
+      underway = "The drill bots grind through the canyons around us. Heavy hitters, so keep your distance.",
+      ready = "All offline. I can salvage the parts and start again.",
+      thanks = "The canyons are quiet. Mining starts again tomorrow."),
+    QuestDef(31, "Stalkers in the Scrub", giver("rook"), ScrubStalker, 24,
+      offer = "Scrub stalkers. They hide in the brush and pounce on anyone who walks the scrub. I have lost two patrols to them. " +
+        "Hunt them down before they find their way to the colony.",
+      underway = "The stalkers hide in the scrub around us. They are fast, so watch every bush.",
+      ready = "Good hunting. The patrols can go out again.",
+      thanks = "The scrub is safe to walk. For now."),
+    QuestDef(32, "Living Crystal", giver("lin"), Shardling, 18,
+      offer = "The crystal flats are growing creatures, which I would find thrilling if they did not fling shards at my head. " +
+        "I need samples, and I need them to hold still. Break them for me.",
+      underway = "The shardlings glitter all over the crystal flats around us. Close in, they throw their shards from afar.",
+      ready = "Perfect samples! This will make a fine paper.",
+      thanks = "My research is going well. Thank you again."),
+
+    // ── The Cinderlands: the burnt forest round its town, its glass flats, its lava fields, its ash dunes ──
+    QuestDef(33, "Hounds of the Forge", giver("drogan"), AshHound, 25,
+      offer = "The forge's guard dogs ran into the burnt forest when the fire came, and what came out were ash hounds. " +
+        "Their bite burns, and they hunt in packs right outside the town. Put them down.",
+      underway = "The hounds run through the burnt forest just past the town. Mind the burn.",
+      ready = "A grim job, well done. The Ashguard owes you.",
+      thanks = "The burnt forest is quiet. Stay sharp anyway."),
+    QuestDef(34, "Glass Horns", giver("sabine"), Glasshorn, 12,
+      offer = "I make the finest glass in the Cinderlands from the flats out here, but the glasshorns have taken them. " +
+        "One blow from those beasts shatters anything. Break them before they break me.",
+      underway = "The glasshorns wander the glass flats around us. Slow, but they hit like a landslide.",
+      ready = "Wonderful. And their horns make lovely glass, you know.",
+      thanks = "The flats are mine to work again. Thank you."),
+    QuestDef(35, "Fire Underfoot", giver("pyrrha"), Salamander, 15,
+      offer = "I walk the lava fields to read the fires, but the salamanders have grown bold. They bite with flame, and they are quick across the hot rock. " +
+        "Clear them off, and I can read the fires in peace.",
+      underway = "The salamanders dart over the lava fields around us. Their bite burns, so keep moving.",
+      ready = "The fires speak clearly again. They say you did well.",
+      thanks = "The fires are calm. So am I."),
+    QuestDef(36, "Imps in the Ash", giver("zoltan"), CinderImp, 50,
+      offer = "A small mistake in a summoning circle, nothing more. Fifty or sixty cinder imps, give or take, now loose in the ash dunes and throwing embers at anyone who passes. " +
+        "Send them back where they came from. Quietly.",
+      underway = "The imps flit about the ash dunes around us. They throw embers from afar, so close in.",
+      ready = "Marvellous. Nobody needs to know about any of this, do they?",
+      thanks = "My circle is mended. Mostly."),
+
+    // ── The Dunes: the lost city round its town, its mesas, its oases, its boneyard ──
+    QuestDef(37, "Tomb Scarabs", giver("nefret"), Scarab, 35,
+      offer = "The scarabs have woken in the lost city round us, swarming out of every tomb we open. " +
+        "Their bite is small, but there are hundreds of them. Sweep them back into the dark.",
+      underway = "The scarabs swarm through the ruins of the lost city, just past the walls. Keep moving.",
+      ready = "The tombs are still. The scholars can go back to their work.",
+      thanks = "The lost city sleeps again. As it should."),
+    QuestDef(38, "Prickly Neighbours", giver("wiley"), Saguaro, 10,
+      offer = "Forty years I have prospected these mesas, and I never saw a cactus walk until this spring. Now they walk, and they hit like a mule kicks. " +
+        "I have powder for blasting rock, not cactus. Your turn.",
+      underway = "The cacti lumber about the mesas around us. Stay out of reach of those arms.",
+      ready = "Ha! Firewood for a year. Thank you kindly.",
+      thanks = "The mesas are quiet. Back to digging."),
+    QuestDef(39, "Hippos at the Water", giver("azhar"), Hippo, 10,
+      offer = "I have kept these oases for a thousand years, and never seen beasts so fat or so foul-tempered. " +
+        "The hippos wallow in the water and bite anyone who comes to drink. Drive them off.",
+      underway = "The hippos wallow at the oases around us. Slow on land, but one bite can end you.",
+      ready = "The water runs clear and the caravans may drink. My thanks, mortal.",
+      thanks = "The oases are calm. Drink deep."),
+    QuestDef(40, "Vultures Circling", giver("sekhem"), Vulture, 18,
+      offer = "Every bone in this yard is in my keeping, and the vultures pick at them and peck at anyone who comes near. " +
+        "Drive them from the sky, so the dead may rest.",
+      underway = "The vultures circle over the boneyard around us. They are quick, so strike when they come down.",
+      ready = "The bones lie undisturbed. You have done the dead a service.",
+      thanks = "The boneyard is quiet. Walk softly."),
+
+    // ── The Acropolis: the meadows round its city, its cypress hills, its fallen temples, its terraces ──
+    QuestDef(41, "The Swarm", giver("melissa"), GiantBee, 25,
+      offer = "My bees have grown as big as birds, and they have left the hives for the meadows round the city. " +
+        "One sting leaves a poison that lingers. I love them, but they have to go.",
+      underway = "The bees swarm over the meadows just past the city walls. Mind the stings.",
+      ready = "The meadows are safe. I shall start new hives. Smaller ones.",
+      thanks = "Honey for everyone, thanks to you."),
+    QuestDef(42, "Bulls of Bronze", giver("theron"), BronzeBull, 8,
+      offer = "Bulls of bronze, breathing fire, roam the cypress hills. I came to yoke them, as the heroes of old did, but they would not be yoked. " +
+        "Help me break them instead.",
+      underway = "The bronze bulls roam the cypress hills around us. Their breath burns, so stay out of it.",
+      ready = "A labour worthy of the old heroes! The poets will sing of this.",
+      thanks = "The hills are safe. Let the poets sing."),
+    QuestDef(43, "The Stymphalian Birds", giver("pholus"), StymphalianBird, 24,
+      offer = "The Stymphalian birds nest in the fallen temples, and they shoot feathers of bronze as sharp as arrows. " +
+        "My own arrows are not enough. Bring them down with me.",
+      underway = "The birds nest among the fallen temples around us. Get in close before they shoot.",
+      ready = "The temples are quiet. The gods will be pleased, and so am I.",
+      thanks = "The sky over the temples is clear. Fair hunting."),
+    QuestDef(44, "Satyrs in the Vines", giver("dione"), Satyr, 15,
+      offer = "The satyrs have come down into the terraces, drinking my wine, trampling my vines and butting anyone who tries to stop them. " +
+        "Chase them off before there is nothing left of the harvest.",
+      underway = "The satyrs caper about the terraces around us. They butt hard, so keep your footing.",
+      ready = "My vines can recover. Have a cup of what is left.",
+      thanks = "The terraces are peaceful. The wine will be good this year.")
   )
 
   private val byId: Array[QuestDef] = all.toArray

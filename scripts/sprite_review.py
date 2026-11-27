@@ -103,6 +103,15 @@ CATEGORIES = (
     ("generate_mobs_north", "MOB_NORTH_DRAW_FUNCTIONS"),
     ("generate_mobs_middle", "MOB_MIDDLE_DRAW_FUNCTIONS"),
     ("generate_mobs_south", "MOB_SOUTH_DRAW_FUNCTIONS"),
+    ("generate_mobs_citadel", "MOB_CITADEL_DRAW_FUNCTIONS"),
+    ("generate_mobs_wildwood", "MOB_WILDWOOD_DRAW_FUNCTIONS"),
+    ("generate_mobs_tundra", "MOB_TUNDRA_DRAW_FUNCTIONS"),
+    ("generate_mobs_archipelago", "MOB_ARCHIPELAGO_DRAW_FUNCTIONS"),
+    ("generate_mobs_necropolis", "MOB_NECROPOLIS_DRAW_FUNCTIONS"),
+    ("generate_mobs_colony", "MOB_COLONY_DRAW_FUNCTIONS"),
+    ("generate_mobs_cinderlands", "MOB_CINDERLANDS_DRAW_FUNCTIONS"),
+    ("generate_mobs_dunes", "MOB_DUNES_DRAW_FUNCTIONS"),
+    ("generate_mobs_acropolis", "MOB_ACROPOLIS_DRAW_FUNCTIONS"),
 )
 
 

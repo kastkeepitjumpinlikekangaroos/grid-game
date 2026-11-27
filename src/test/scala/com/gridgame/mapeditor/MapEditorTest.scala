@@ -19,7 +19,7 @@ class MapEditorTest {
   private val rnd = new scala.util.Random(5)
   private val dir: Path = Files.createTempDirectory("gridgame-mapeditor")
 
-  // Every map in worlds/, the MMO's zones in worlds/realm/ among them
+  // Every map in worlds/, the MMO's zones in worlds/realm/ among them (and the insides of their towns' buildings)
   private def maps: Seq[Path] =
     Files.walk(Paths.get("worlds")).iterator.asScala.filter(_.toString.endsWith(".json")).toSeq.sortBy(_.toString)
 
@@ -65,6 +65,8 @@ class MapEditorTest {
   @Test def everyMapTheEditorSavesLoadsBackAsItWas(): Unit = {
     assertTrue("the maps are here", maps.nonEmpty)
     assertTrue("the MMO's zones among them, gates and all", maps.exists(p => WorldLoader.load(p.toString).gates.nonEmpty))
+    assertTrue("...their towns' doors into their buildings", maps.exists(p => WorldLoader.load(p.toString).doors.size == 3))
+    assertTrue("...and the buildings' insides, each with its door out", maps.exists(p => WorldLoader.load(p.toString).background == "indoors"))
     assertTrue("...and their aprons", maps.exists(p => WorldLoader.load(p.toString).play != null))
     assertTrue("...and their mobs' camps", maps.exists(p => WorldLoader.load(p.toString).camps.nonEmpty))
     assertTrue("...and their people", maps.exists(p => WorldLoader.load(p.toString).npcs.nonEmpty))

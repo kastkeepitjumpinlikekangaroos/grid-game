@@ -43,11 +43,24 @@ ROSTER = [
     ("Shapeshifter", "shapeshifter"),
 ]
 
-# The MMO's mobs, in id order (112-120): characters nobody plays, a sheet each as the roster's have
-# (generate_mobs.py). The tools walk them after the roster.
+# The MMO's mobs, in id order (112-156): characters nobody plays, a sheet each as the roster's have
+# (generate_mobs.py). The first nine are the zones' first mobs, one a zone; the rest the mobs of each
+# zone's other four lands, four a zone in the same order of zones. The tools walk them after the roster.
 MOBS = [
     ("GiantRat", "mob_rat"), ("WildBoar", "mob_boar"), ("Yeti", "mob_yeti"),
     ("ReefCrab", "mob_crab"), ("Shambler", "mob_shambler"), ("ScrapDrone", "mob_drone"),
     ("MagmaBrute", "mob_brute"), ("Jackal", "mob_jackal"), ("MarbleColossus", "mob_colossus"),
+    # the Citadel, the Wildwood, the Tundra
+    ("Scarecrow", "mob_scarecrow"), ("Goose", "mob_goose"), ("Badger", "mob_badger"), ("Ogre", "mob_ogre"),
+    ("Stag", "mob_stag"), ("Sporeling", "mob_sporeling"), ("GiantToad", "mob_toad"), ("SnappingTurtle", "mob_turtle"),
+    ("Penguin", "mob_penguin"), ("CragRam", "mob_ram"), ("SnowMonkey", "mob_monkey"), ("Snowman", "mob_snowman"),
+    # the Archipelago, the Necropolis, the Colony
+    ("Panther", "mob_panther"), ("Mudskipper", "mob_mudskipper"), ("MonitorLizard", "mob_monitor"), ("BullSeal", "mob_seal"),
+    ("GiantBat", "mob_bat"), ("Skeleton", "mob_skeleton"), ("Wisp", "mob_wisp"), ("Gargoyle", "mob_gargoyle"),
+    ("ScrubStalker", "mob_stalker"), ("Shardling", "mob_shardling"), ("DrillBot", "mob_drillbot"), ("Dustworm", "mob_dustworm"),
+    # the Cinderlands, the Dunes, the Acropolis
+    ("Salamander", "mob_salamander"), ("AshHound", "mob_hound"), ("CinderImp", "mob_imp"), ("Glasshorn", "mob_glasshorn"),
+    ("Scarab", "mob_scarab"), ("Vulture", "mob_vulture"), ("Saguaro", "mob_saguaro"), ("Hippo", "mob_hippo"),
+    ("GiantBee", "mob_bee"), ("Satyr", "mob_satyr"), ("StymphalianBird", "mob_stymphalian"), ("BronzeBull", "mob_bull"),
 ]
 ROSTER = ROSTER + MOBS

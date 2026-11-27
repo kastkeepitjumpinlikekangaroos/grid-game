@@ -293,6 +293,13 @@ final class GlyphPages(val dim: Int = 1024) {
 }
 
 object GLFontRenderer {
+  /** Every printable character of ASCII: what a player's name, a number and most of a HUD are
+    * written in, for a font to [[GLFontRenderer.prewarm]] whatever the language's own catalog holds. */
+  val Ascii: Array[Int] = (32 to 126).toArray
+
+  /** What a number is written with: the digits, and the signs and letters that go with one (a
+    * minus as it is typeset, a times, a second's s, a thousand's k). */
+  val Figures: Array[Int] = "0123456789 +-\u2212\u00d7%.,:/!?xskKmM".codePoints().toArray
 
   private def loadFont(resource: String): Option[Font] =
     try {

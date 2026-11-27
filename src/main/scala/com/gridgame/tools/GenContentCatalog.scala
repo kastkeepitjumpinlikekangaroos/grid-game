@@ -27,8 +27,9 @@ object GenContentCatalog {
       obj.addProperty(s"char.$id.e.desc", d.eAbility.description)
     }
     // The MMO's mobs: a name each, which is all of one that is ever shown (over its head, in the
-    // kill feed when it kills someone); it has no abilities to name
-    CharacterDef.mobs.foreach(d => obj.addProperty(s"char.${d.id.id}.name", d.displayName))
+    // kill feed when it kills someone); it has no abilities to name. By its id as a number from 0
+    // to 255, as I18n looks it up: past 127 a mob's id is a negative byte
+    CharacterDef.mobs.foreach(d => obj.addProperty(s"char.${d.id.id & 0xFF}.name", d.displayName))
     ItemType.all.foreach(t => obj.addProperty(s"item.${t.id}", t.name))
     // The MMO's people and their quests (design/mmo.md, *Quests*)
     NpcDef.all.foreach { n =>

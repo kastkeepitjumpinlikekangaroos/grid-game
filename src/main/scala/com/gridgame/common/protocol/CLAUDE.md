@@ -113,7 +113,7 @@ otherwise.
 | 0x01 | PLAYER_JOIN       | TCP       | Player enters game             |
 | 0x02 | PLAYER_UPDATE     | UDP       | Position/health updates (from the server, in a tick's datagram; and its own state to a player, by TCP, after a server move) |
 | 0x03 | PLAYER_LEAVE      | TCP       | Player disconnects             |
-| 0x04 | WORLD_INFO        | TCP       | World filename                 |
+| 0x04 | WORLD_INFO        | TCP       | The map's file under worlds/ (a zone's with its folder: `realm/cinderlands_tavern.json`), up to 55 bytes: its first 27 in [37-63], where an older client reads them, and the rest in [5-32] (zeros for a name of 27 or fewer, written as it always was, and from a server before 2026-11-27). With 27 alone, three taverns' names were cut and their clients refused them |
 | 0x05 | HEARTBEAT         | UDP       | Keep-alive signal              |
 | 0x06 | PROJECTILE_UPDATE | UDP       | Projectile movement (from the server, in a tick's datagram) |
 | 0x07 | ITEM_UPDATE       | TCP       | Item spawns/pickups            |
@@ -198,8 +198,9 @@ owner; its layout is in `TrapPacket`.
 | 4 REJECTED | the placement was refused; the placer's client gives the cooldown back |
 
 A `GAME_EVENT` says what happened in byte [21] (`GameEvent`): a KILL (the killer's kills and deaths,
-the victim in [32-47], who the victim played in [53] (their character's id plus one: 0 from a server
-before 2026-11-22), for a client that doesn't know them, the kill made in a zone of the MMO's the
+the victim in [32-47], who the victim played in [53] (their character's id plus one, read as a
+number from 0 to 255: a mob's id runs past 127, and read as a signed byte those were "not said" and
+a mob's death a player's; 0 from a server before 2026-11-22), for a client that doesn't know them, the kill made in a zone of the MMO's the
 killer has left; and where the victim fell in [54-57]: it goes by TCP at once and overtakes the
 tick's datagram with their last steps, which its clients then drop as older; zeros, from a server
 before 2026-11-15, leave the body where the client had it; **a victim whose character is a mob's**
@@ -212,7 +213,8 @@ no longer told of them, with the tick's datagram; there a KILL and a RESPAWN go 
 they concern, and with the datagram to everyone else who saw: design/mmo.md, *Told only what is
 near*), in a zone of the MMO's world CROSSING (to the packet's player alone, by TCP: what became of
 their step onto a gate's pad, `CrossingWord` in [53], the zone the gate leads to in [58], its place in
-`WorldRegistry.MmoZones`: GOING, from the zone they leave as they go, the cut after which the client
+`WorldRegistry.MmoAllZones` (`mmoZoneIndex`: the nine zones 0-8 as they always were, then the insides of
+their towns' buildings, a building's door being a gate: design/mmo.md, *Buildings*): GOING, from the zone they leave as they go, the cut after which the client
 takes nothing that zone says, or, naming the zone they are in, as they are moved with it to its copy on
 another server, theirs draining (design/mmo.md, *A zone server drained*); IN_A_FIGHT, FULL or NO_ROOM,
 the step refused, from the same zone;

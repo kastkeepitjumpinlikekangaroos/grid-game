@@ -162,6 +162,7 @@ object LightSystem {
     case "desert"    => 0.625f // a bright map now, as the sky's are
     case "volcano"   => 0.54f  // dimmed: the lava lights what is near it
     case "night"     => 0.52f  // moonlight: the lanterns, shots and players light the rest
+    case "indoors"   => 0.58f  // a building's inside, lamplit: its hearth and its doorway light the rest
     case _           => 0.48f
   }
 }

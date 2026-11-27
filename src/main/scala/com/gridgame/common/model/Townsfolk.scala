@@ -100,16 +100,44 @@ object Townsfolk {
     "acropolis" -> Seq(Cleric, Gladiator, Centaur, Musician, Medusa, Minotaur, Harpy, Astronomer)
   )
 
+  // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a
+  // tavern's drinkers and players, a shop's makers and buyers, a bank's guards. Some strike from beside
+  // whoever they are after and some from across the room, as a town's do
+  private val byBuilding: Map[String, Seq[CharacterId]] = Map(
+    "tavern" -> Seq(Bard, Barbarian, Musician, Pirate, Chef, Berserker, Gambler, Jester),
+    "shop" -> Seq(Blacksmith, Alchemist, Rogue, Chef, Gambler),
+    "bank" -> Seq(Paladin, Soldier, Crusader, Inquisitor, Gladiator, Valkyrie)
+  )
+
+  /** How many people each kind of building has inside: its peace is kept as a town's is, by fewer in
+    * less room (a town's 24 are one to every 400 cells of its open ground; a room has a few hundred). */
+  val InABuilding: Map[String, Int] = Map("tavern" -> 8, "shop" -> 5, "bank" -> 6)
+
   // A town of no zone's (a test's map): people of no ground in particular
   private val anywhere: Seq[CharacterId] = Seq(Bard, Monk, Ranger, Cleric, Blacksmith, Chef)
 
   private val byTown: Map[String, Seq[CharacterId]] =
-    byZone.map { case (zone, looks) => WorldRegistry.mmoZoneTitle(zone) -> looks }
+    byZone.map { case (zone, looks) => WorldRegistry.mmoZoneTitle(zone) -> looks } ++
+      WorldRegistry.MmoInteriors.map(z => WorldRegistry.mmoZoneTitle(z) -> byBuilding(WorldRegistry.mmoBuildingOf(z)))
+
+  // Each building's inside by its name (its region's: "The Crown and Tankard"), to its kind ("tavern")
+  private val buildingByTitle: Map[String, String] =
+    WorldRegistry.MmoInteriors.map(z => WorldRegistry.mmoZoneTitle(z) -> WorldRegistry.mmoBuildingOf(z)).toMap
 
   /** Every zone with a town, and whose looks its people wear. */
   def zones: Map[String, Seq[CharacterId]] = byZone
 
+  /** Every kind of building, and whose looks the people inside wear. */
+  def buildings: Map[String, Seq[CharacterId]] = byBuilding
+
   /** The characters whose looks the people of the town called `town` wear (a region's name: "The
-    * Citadel"), in the order they are handed out. */
+    * Citadel", or a building's inside, "The Crown and Tankard"), in the order they are handed out. */
   def looksIn(town: String): Seq[CharacterId] = byTown.getOrElse(town, anywhere)
+
+  /** Is the town called `town` the inside of a building (a region's name), a room rather than a town? */
+  def isInside(town: String): Boolean = buildingByTitle.contains(town)
+
+  /** How many people the town called `town` has at the most: a town's [[ToATown]], a building's inside
+    * its kind's ([[InABuilding]]). */
+  def peopleIn(town: String): Int = buildingByTitle.get(town).map(InABuilding).getOrElse(ToATown)
 }

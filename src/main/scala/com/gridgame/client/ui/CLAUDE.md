@@ -26,7 +26,9 @@ can drive a real screen through `app.showLobbyRoom(stage)` and the like.
   passes over the tile atlas (`sprites/tiles.png`) in the match's projection — the ground, with the
   soft edge where two kinds of it meet (`GroundEdges.shade`, which the match's GroundEdgePainter is
   in a shader) and the shadows blocks cast, then blocks and props a diagonal at a time, far to
-  near — for any window of its cells, optionally standing on a slab of its own ground. Small
+  near, a mass of rock as the match's CliffPainter draws it (`Cliffs`: its levels, its pieces,
+  what stands on it; a mass ends where the picture does) — for any window of its cells, optionally
+  standing on a slab of its own ground. Small
   pictures are filtered, not picked: the atlas is halved four times over and each pixel averages a
   grid of samples. A picture can be given up between bands of rows (`stop`), and what it works in
   (a megabyte for a big map's cells) is kept by the thread that draws, from one picture to the next.
@@ -264,9 +266,9 @@ the screens follow:
   off screen through the next match), and `showGameScene` swaps the hidden stage's scene
   for an empty one and drops the sprite cache and the maps' pictures (`MatchWindow.open`), so
   none of the menus stay resident in a match but the world behind (4MB) and the portraits the
-  scoreboard will show (*Coming back from a match*). MapArt lets the tile art (18MB with its
-  halvings, at 94 tiles) go once its thread has had nothing to draw for 15 seconds, and at once as a match
-  starts.
+  scoreboard will show (*Coming back from a match*). MapArt lets the tile art (31MB with its
+  halvings: 106 tiles and the pieces a mass of rock is drawn from) go once its thread has had nothing to
+  draw for 15 seconds, and at once as a match starts.
 
 What none of this fixes: a visible JavaFX window on macOS builds up a pool of about 15
 window-sized IOSurfaces as it keeps presenting — ~650MB on a 5K display, ~120MB at 1080p —

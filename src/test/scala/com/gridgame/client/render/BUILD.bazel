@@ -191,3 +191,27 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# Which character's sheet sits where in the character atlas: growing, and giving up the slot of
+# whoever was drawn longest ago once it is as tall as it gets
+scala_junit_test(
+    name = "sheet_slots_test",
+    srcs = ["SheetSlotsTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
+# What the terrain's painters read of a map, worked out once a map and off the render thread
+scala_junit_test(
+    name = "terrain_tables_test",
+    srcs = ["TerrainTablesTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)

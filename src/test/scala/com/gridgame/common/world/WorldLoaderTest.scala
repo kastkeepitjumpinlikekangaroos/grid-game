@@ -75,13 +75,34 @@ class WorldLoaderTest {
     assertNull(w.gate("south"))
     assertEquals("a lobby's map has none", Nil, world(6, 4)().gates)
     assertNull(world(6, 4)().gateAt(0, 0))
+    assertEquals("a gate through a border is no door", Nil, w.doors)
+  }
+
+  @Test def aTownKnowsItsDoorsAndABuildingsInsideItsDoorOut(): Unit = {
+    // A building's door is a gate (design/mmo.md, *Buildings*): `door` says so, and a town's come after
+    // its gates through its borders; an inside has one, back out to its town's door of the same name
+    val town = world(60, 40)(""", "gates": [
+      {"name": "east", "to": "colony", "toGate": "west", "pad": {"x": 54, "y": 10, "width": 6, "height": 7}, "arrive": {"x": 49, "y": 13}, "sky": "space"},
+      {"name": "tavern", "to": "citadel_tavern", "toGate": "door", "door": true, "pad": {"x": 20, "y": 21, "width": 3, "height": 2}, "arrive": {"x": 21, "y": 26}},
+      {"name": "bank", "to": "citadel_bank", "toGate": "door", "door": false, "pad": {"x": 30, "y": 21, "width": 2, "height": 3}, "arrive": {"x": 35, "y": 22}}]""")
+    val tavern = town.gate("tavern")
+    assertEquals(Gate("tavern", "citadel_tavern", "door", 20, 21, 3, 2, 21, 26, null, door = true), tavern)
+    assertFalse("a gate through a border is no door", town.gate("east").door)
+    assertFalse("nor is one that says it isn't", town.gate("bank").door)
+    assertEquals(Seq(tavern), town.doors)
+    assertSame("its pad is a pad as any gate's is", tavern, town.gateAt(22, 22))
+    val inside = world(30, 22)(""", "background": "indoors", "gates": [
+      {"name": "door", "to": "citadel", "toGate": "tavern", "door": true, "pad": {"x": 14, "y": 21, "width": 3, "height": 1}, "arrive": {"x": 15, "y": 18}}]""")
+    assertEquals(Seq(Gate("door", "citadel", "tavern", 14, 21, 3, 1, 15, 18, null, door = true)), inside.doors)
+    assertEquals("indoors", inside.background)
   }
 
   @Test def aZoneOfTheWorldKnowsWhereItsMobsLive(): Unit = {
     val w = world(60, 40)(""", "camps": [
       {"x": 20, "y": 12, "radius": 6, "mob": "Yeti", "count": 3},
-      {"x": 44, "y": 30, "radius": 5, "mob": "Jackal", "count": 5}]""")
-    assertEquals(Seq(Camp(20, 12, 6, "Yeti", 3), Camp(44, 30, 5, "Jackal", 5)), w.camps)
+      {"x": 44, "y": 30, "radius": 5, "mob": "Jackal", "count": 5, "area": "sandsea"}]""")
+    assertEquals(Seq(Camp(20, 12, 6, "Yeti", 3), Camp(44, 30, 5, "Jackal", 5, "sandsea")), w.camps)
+    assertEquals("which of the zone's sub-areas it stands in, where the map says", Seq(null, "sandsea"), w.camps.map(_.area))
     val camp = w.camps.head
     assertTrue("its middle, and its disc's edge", camp.contains(20, 12) && camp.contains(26, 12) && camp.contains(20, 6))
     assertFalse("a cell past it, and the corner of its square", camp.contains(27, 12) || camp.contains(25, 17))
@@ -92,9 +113,12 @@ class WorldLoaderTest {
   @Test def aZoneOfTheWorldKnowsWhereItsPeopleStand(): Unit = {
     val w = world(60, 40)(""", "npcs": [
       {"npc": "aldric", "x": 20, "y": 12},
-      {"npc": "somebody new", "x": 44, "y": 30}]""")
-    assertEquals(Seq(Npc("aldric", 20, 12), Npc("somebody new", 44, 30)), w.npcs)
-    assertEquals(2, w.npcCount)
+      {"npc": "somebody new", "x": 44, "y": 30},
+      {"npc": "elsie", "x": 50, "y": 8, "area": "pasture"}]""")
+    assertEquals(Seq(Npc("aldric", 20, 12), Npc("somebody new", 44, 30), Npc("elsie", 50, 8, "pasture")), w.npcs)
+    assertEquals("which of the zone's lands someone out in its wilds stands in, where the map says", Seq(null, null, "pasture"),
+      w.npcs.map(_.area))
+    assertEquals(3, w.npcCount)
     assertSame("who they are, by the name the map gives them", NpcDef.named("aldric"), w.npcAt(0).who)
     assertNull("someone the game doesn't know yet is nobody", w.npcAt(1).who)
     assertEquals(Npc("aldric", 20, 12), w.npcNear(22, 13, 4))
@@ -318,12 +342,13 @@ class WorldLoaderTest {
    * An id the tileset doesn't have reads as grass (Tile.fromId), so a map saved against a tile that
    * has since gone, or with a slip of the hand in it, would load with grass where its walls were,
    * and say nothing. Every cell of every map a lobby can pick, of the MMO's world and of its zones (their
-   * gatehouses are tiles of their own) is held to the tiles there are.
+   * gatehouses are tiles of their own, as are their buildings' doors and what stands inside them, whose
+   * insides are zones too) is held to the tiles there are.
    */
   @Test def everyCellOfEveryMapIsATileTheGameHas(): Unit = {
     val known = Tile.all.map(_.id).toSet
     val names = (0 until WorldRegistry.size).map(WorldRegistry.getFilename) ++
-      (WorldRegistry.MmoWorld +: WorldRegistry.MmoZones.map(WorldRegistry.mmoZoneFile))
+      (WorldRegistry.MmoWorld +: WorldRegistry.MmoAllZones.map(WorldRegistry.mmoZoneFile))
     for (name <- names) {
       val reader = new FileReader("worlds/" + name)
       val root = try JsonParser.parseReader(reader).getAsJsonObject finally reader.close()

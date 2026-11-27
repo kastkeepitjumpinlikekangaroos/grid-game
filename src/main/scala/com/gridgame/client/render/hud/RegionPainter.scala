@@ -46,7 +46,7 @@ private[render] final class RegionPainter(ctx: RenderContext) {
   private val pinY = new Array[Float](3)
   // Each zone's name in capitals, and its colours, made once
   private val zoneTitles: Map[String, String] =
-    WorldRegistry.MmoZones.map(z => z -> WorldRegistry.mmoZoneTitle(z).toUpperCase(java.util.Locale.ROOT)).toMap
+    WorldRegistry.MmoAllZones.map(z => z -> WorldRegistry.mmoZoneTitle(z).toUpperCase(java.util.Locale.ROOT)).toMap
   private var zoneTitlesWarm = false
   // What the wanted pill says, made again only when the town it names changes
   private var wantedFor: Region = _
@@ -67,6 +67,9 @@ private[render] final class RegionPainter(ctx: RenderContext) {
         titles.put(r, t)
         display.prewarm(t)
       }
+      // and, in a world with gates, the names of the zones they lead to, which a crossing letters
+      // over its fade: made the frame the first crossing began, they held it 10 ms as the dark came
+      if (!zoneTitlesWarm && w.gateCount > 0) { zoneTitles.values.foreach(t => display.prewarm(t)); zoneTitlesWarm = true }
       shown = null; label = sWilds; face = Face.Leaf
     }
     // Nowhere yet until the server has put us somewhere: where we are drawn until then is a stand-in
@@ -132,6 +135,8 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     case "archipelago" | "colony" => Face.Sky
     case "tundra" => Face.Dusk
     case "dunes" => Face.Gold
+    // A building's inside: lamplight's gold, whichever town it is in
+    case z if WorldRegistry.isMmoInterior(z) => Face.Gold
     case _ => Face.Leaf
   }
 
@@ -144,7 +149,7 @@ private[render] final class RegionPainter(ctx: RenderContext) {
       case "night" => Face.Violet
       case "sea" | "space" => Face.Sky
       case "snow" => Face.Dusk
-      case "desert" => Face.Gold
+      case "desert" | "indoors" => Face.Gold
       case _ => Face.Leaf
     }
 
