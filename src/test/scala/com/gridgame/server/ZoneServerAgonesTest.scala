@@ -50,9 +50,13 @@ class ZoneServerAgonesTest {
   /** What the GameServer's sidecar was told, in order ("POST /ready", "PATCH /v1beta1/counters/zones {...}"). */
   private val told = new ConcurrentLinkedQueue[String]()
 
-  /** A sidecar saying the GameServer has an address and port, and a `zones` counter of capacity 3. */
+  /** A sidecar saying the GameServer has an address and port, and a `zones` counter of capacity 3.
+    * Bound on the wildcard, as the control port is: macOS checks a bind to 127.0.0.1 only against
+    * 127.0.0.1, so a sidecar bound there was sometimes handed the very port another suite's control
+    * listener held on the wildcard, and that suite's control link reached the sidecar instead (its
+    * TLS hello answered "HTTP/1.1 400"). Two wildcard binds can't share a port. */
   private def startSidecar(): Int = {
-    sidecar = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
+    sidecar = HttpServer.create(new InetSocketAddress(0), 0)
     sidecar.createContext("/", (x: HttpExchange) => {
       val body = new String(x.getRequestBody.readAllBytes(), StandardCharsets.UTF_8)
       val path = x.getRequestURI.getPath
