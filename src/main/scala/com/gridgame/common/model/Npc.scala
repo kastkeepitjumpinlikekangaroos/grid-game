@@ -51,7 +51,9 @@ object NpcDef {
    * givers: one more in its town, who asks for what lives in the land round the town, and three out
    * in the zone's wilds, each in the land whose mob they ask for (where each stands is the map's to
    * say: scripts/generate_realm.py, `GIVERS`). Then the nine travellers, one in each zone's town, who
-   * ask to be taken home (design/mmo.md, *Escorts*). No two wear one look, and none the Wizard's, which
+   * ask to be taken home (design/mmo.md, *Escorts*). Then each zone added since, its people in a row,
+   * its first giver first: the Hollow's five, 54 to 58 (its traveller, Hue, comes with the Tangle, the
+   * zone he goes home to: `Escort.ringless`). No two wear one look, and none the Wizard's, which
    * is the face of the game and the look a player is likeliest to be wearing.
    */
   val all: Seq[NpcDef] = Seq(
@@ -121,7 +123,15 @@ object NpcDef {
     NpcDef(50, "marina", "Marina", "Tidecaller Far From the Sea", "colony", Tidecaller),
     NpcDef(51, "oakheart", "Old Oakheart", "Treant Adrift", "archipelago", Treant),
     NpcDef(52, "rime", "Rime", "Ice Elemental, Thawing", "wildwood", Glacier),
-    NpcDef(53, "merriweather", "Merriweather", "Jester to the Court", "tundra", Jester)
+    NpcDef(53, "merriweather", "Merriweather", "Jester to the Court", "tundra", Jester),
+    // Each zone added since the nine has its six in a row: its first giver, its town's second, the three
+    // out in its wilds, and its traveller (whom a zone written before the zone they go home to has not
+    // yet: Escort.ringless). The Hollow (its traveller, Hue, waits on the Tangle)
+    NpcDef(54, "grimm", "Burgomaster Grimm", "Burgomaster of the Hollow", "hollow", Lich),
+    NpcDef(55, "barnaby", "Farmer Barnaby", "Reaper of the Pumpkin Fields", "hollow", Reaper),
+    NpcDef(56, "wren", "Wren", "Scarecrow Maker", "hollow", Puppeteer),
+    NpcDef(57, "graves", "Mr. Graves", "Butler of the Manor", "hollow", Poltergeist),
+    NpcDef(58, "hazel", "Hazel", "Hedge Witch", "hollow", Shade)
   )
 
   private val byId: Array[NpcDef] = all.toArray

@@ -467,6 +467,12 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             val flicker = (0.85 + 0.1 * Math.sin(animationTick * 0.12 + wx * 1.9 + wy * 1.1) +
               0.05 * Math.sin(animationTick * 0.33 + wx * 0.8 + wy * 2.7)).toFloat
             lightSystem.addLight(sx, sy - 4f, 96f, 1f, 0.68f, 0.32f, 0.46f * flicker)
+          } else if (cellTile eq Tile.Cauldron) {
+            // a witch's cauldron on its fire: the green of its brew, the one green light a prop sheds,
+            // swelling and sinking as it bubbles, each in its own time
+            val bubble = (0.86 + 0.09 * Math.sin(animationTick * 0.09 + wx * 1.6 + wy * 2.2) +
+              0.05 * Math.sin(animationTick * 0.27 + wx * 2.4 + wy * 0.8)).toFloat
+            lightSystem.addLight(sx, sy - 10f, 84f, 0.62f, 1f, 0.42f, 0.44f * bubble)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
           } else if (cellTile eq Tile.GateFloor) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A local Kubernetes cluster playing the game (ops/kubernetes/CLAUDE.md): kind, Agones, the central
-# server, a fleet of match servers and one of zone servers (the MMO's world: two, of five zones each).
+# server, a fleet of match servers and one of zone servers (the MMO's world: three, of five zones each).
 # Log in at 127.0.0.1:25570. Run it again after a code change: it rebuilds the image and rolls
 # everything onto it (anyone in the MMO's world moved with their zone to the new zone servers).
 set -euo pipefail
@@ -63,13 +63,13 @@ up() { kubectl -n gridgame get gameservers -l "agones.dev/fleet=$1" --no-headers
        awk '($1 == "Ready" || $1 == "Allocated") && $2 == "<none>" { n++ } END { print n + 0 }'; }
 ready=no
 for _ in $(seq 1 150); do
-  if [ "$(up match-servers)" -ge 1 ] && [ "$(up zone-servers)" -ge 2 ]; then ready=yes; break; fi
+  if [ "$(up match-servers)" -ge 1 ] && [ "$(up zone-servers)" -ge 3 ]; then ready=yes; break; fi
   sleep 2
 done
 kubectl -n gridgame get pods,fleet,gameservers
 echo
 if [ "$ready" != yes ]; then
-  echo "kind-up: no match server and two zone servers up after five minutes (above). What holds them:" >&2
+  echo "kind-up: no match server and three zone servers up after five minutes (above). What holds them:" >&2
   echo "kubectl -n gridgame describe gameservers" >&2
   exit 1
 fi

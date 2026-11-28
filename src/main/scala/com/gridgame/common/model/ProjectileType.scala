@@ -254,7 +254,7 @@ object ProjectileType {
   // The MMO's mobs' blows (design/mmo.md, *Mobs*; roster/Mobs.scala): each a type the roster throws
   // already, its flight and look, with a damage of its own: light for the mobs that run, heavy for
   // the ones that lumber. No character a player picks throws any of them. A blow is named for what
-  // it is, not whose: mobs that strike alike share one (there are forty-five mobs and a type's id is
+  // it is, not whose: mobs that strike alike share one (there are fifty mobs and a type's id is
   // a byte), and each of the first nine was one mob's own until the lands had mobs of their own.
   val MOB_NIP: Byte = -47             // 209: CLAW_SWIPE, the smallest bite (the Giant Rat's, the Scarab's)
   val MOB_GORE: Byte = -46            // 210: HORN, a light gore or butt (the Wild Boar's, the Stag's, the Crag Ram's, the Satyr's)

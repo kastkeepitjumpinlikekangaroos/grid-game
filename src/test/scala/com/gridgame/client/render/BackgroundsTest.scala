@@ -30,19 +30,28 @@ class BackgroundsTest {
     // The grades as setGrade and gradeOf sorted them by name, before the table
     def named(g: Backgrounds.Grade): Set[String] = Backgrounds.all.filter(_.grade == g).map(_.name).toSet
     assertEquals(Set("sky", "snow", "sea", "desert"), named(Backgrounds.Bright))
-    assertEquals(Set("space", "volcano", "night", "indoors"), named(Backgrounds.Lit))
+    assertEquals(Set("space", "volcano", "night", "indoors", "dusk"), named(Backgrounds.Lit))
     assertEquals(Set("cityscape", "ocean"), named(Backgrounds.Toned))
     // The ambient light LightSystem.ambientFor gave each
     assertEquals(Map("space" -> 0.55f, "cityscape" -> 0.45f, "ocean" -> 0.50f, "sky" -> 0.625f, "snow" -> 0.625f, "sea" -> 0.625f,
-      "desert" -> 0.625f, "volcano" -> 0.54f, "night" -> 0.52f, "indoors" -> 0.58f), Backgrounds.all.map(b => b.name -> b.ambient).toMap)
+      "desert" -> 0.625f, "volcano" -> 0.54f, "night" -> 0.52f, "indoors" -> 0.58f,
+      // and each added since (the Hollow's dusk: a shade lighter than the night, its ground warm)
+      "dusk" -> 0.56f), Backgrounds.all.map(b => b.name -> b.ambient).toMap)
     // The HUD's colours for a region of each (RegionPainter.faceOf)
     assertEquals(Map("volcano" -> Face.Ember, "night" -> Face.Violet, "sea" -> Face.Sky, "space" -> Face.Sky, "snow" -> Face.Dusk,
-      "desert" -> Face.Gold, "indoors" -> Face.Gold, "sky" -> Face.Leaf, "cityscape" -> Face.Leaf, "ocean" -> Face.Leaf),
+      "desert" -> Face.Gold, "indoors" -> Face.Gold, "sky" -> Face.Leaf, "cityscape" -> Face.Leaf, "ocean" -> Face.Leaf,
+      "dusk" -> Face.Pumpkin),
       Backgrounds.all.map(b => b.name -> b.face).toMap)
-    // Snow falls over a snowy map and embers rise over a volcano, and nothing else falls anywhere
-    assertEquals(Map("snow" -> Backgrounds.Snowfall, "volcano" -> Backgrounds.Embers),
+    // Snow falls over a snowy map, embers rise over a volcano and leaves fall in the Hollow's dusk,
+    // and nothing else falls anywhere
+    assertEquals(Map("snow" -> Backgrounds.Snowfall, "volcano" -> Backgrounds.Embers, "dusk" -> Backgrounds.Leaves),
       Backgrounds.all.filter(_.weather != null).map(b => b.name -> b.weather).toMap)
     assertTrue("snow falls, embers rise", Backgrounds.Snowfall.vy > 0f && Backgrounds.Embers.vy < 0f)
+    assertTrue("leaves fall, and drift sideways as they do", Backgrounds.Leaves.vy > 0f && Backgrounds.Leaves.vxFrom > 0f)
+    // Snow and embers are dots as they always were; a leaf is a leaf, turning as it falls
+    assertEquals(ParticleSystem.KIND_AUTO, Backgrounds.Snowfall.kind)
+    assertEquals(ParticleSystem.KIND_AUTO, Backgrounds.Embers.kind)
+    assertEquals(ParticleSystem.KIND_LEAF, Backgrounds.Leaves.kind)
   }
 
   @Test def everySkyOfTheMmosWorldIsDrawnWithoutTheToneMap(): Unit = {

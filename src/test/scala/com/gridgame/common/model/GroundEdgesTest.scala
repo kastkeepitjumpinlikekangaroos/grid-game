@@ -28,7 +28,9 @@ class GroundEdgesTest {
 
   private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater, Tile.Water, Tile.Lava, Tile.Stone,
     Tile.Cobblestone, Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
-    Tile.Grass, Tile.DeadGrass)
+    Tile.Grass, Tile.DeadGrass,
+    // each added since on the top, so nothing before it is renumbered: the Hollow's turf
+    Tile.AutumnGrass)
   // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
   // grows spills over a road's edge
   private val paved = Seq(Tile.Stone, Tile.Cobblestone)
@@ -64,12 +66,12 @@ class GroundEdgesTest {
     assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
     // every walkable tile is a layer's own ground, a detail of one, or built in pieces
     val built = Set[Tile](Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows,
-      Tile.Threshold, Tile.Floorboards, Tile.Rug)
+      Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins)
     for (t <- Tile.all if t.walkable)
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings lie under everything that grows, and over the water, the lava and open space
     for (t <- paved; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
-                                 Tile.Grass, Tile.DeadGrass))
+                                 Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
     for (t <- paved; under <- Seq(Tile.Void, Tile.DeepWater, Tile.Water, Tile.Lava))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))

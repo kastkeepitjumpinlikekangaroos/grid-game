@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the two regions
-made for it, the Citadel (a walled town of four quarters) and the Acropolis (a temple city on a
-plateau), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
+"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the three regions
+made for it, the Citadel (a walled town of four quarters), the Acropolis (a temple city on a plateau)
+and the Hollow (a crooked town under a castle), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
 a hunters' camp, a stone circle, a lake, a ruined fort...), so that the wilderness is somewhere to
 go and somewhere to fight rather than noise.
 
@@ -25,7 +25,8 @@ Three of each town's buildings are marked, a shop, a tavern and a bank, which pl
 or +y face, its sign beside it, a light on its other side) and says where it is, and
 `marked_building` stands a building with its door (generate_realm.py builds the arenas' with it).
 The Citadel's are its market's warehouse and guildhall and a house across the street from the
-square; the Acropolis's the great temple, a stoa of the agora and a villa (`Place.doors`).
+square; the Acropolis's the great temple, a stoa of the agora and a villa; the Hollow's the inn on its
+square, a house in a row of the old town and the castle's gatehouse (`Place.doors`).
 """
 
 import math
@@ -43,7 +44,8 @@ from generate_maps import (  # noqa: E402
     CYPRESS, CORAL, CRYPT, BASALT, OBELISK, ICE_BLOCK, OBSIDIAN,
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE,
     STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL,
-    THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN)
+    THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN,
+    AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
@@ -891,6 +893,280 @@ def villas(c, q):
         c.blob(x, y, 3.2, TREE, px * 0.9, wobble=0.2)
 
 
+# ---------------------------------------------------------------------------
+# The Hollow
+# ---------------------------------------------------------------------------
+
+HOLLOW_R = 110
+# The old town's rows of houses: six cells deep, a lane seven wide before each row (a door's step and
+# whoever comes out of it fit in one), the houses six to nine across with an alley five wide or a yard
+# seven wide between two, each row's first house where a hash puts it, so the alleys of one row never
+# line up with the next's: lanes that don't meet square
+ROW_DEEP, ROW_PITCH = 6, 13
+
+
+def hollow():
+    """The Hollow's town (plans/mmo-zones-2-hollow.md): a crooked town under a castle, in its pumpkin
+    fields, a wall of dark stone round it and a ring of maples outside that. Ways in from the four gates
+    to a statue in a dry basin of fallen leaves in the middle; off it to the south-east the square, a clock tower stopped at dusk
+    on it and the inn (the tavern) on its north side; up the screen to the north-west the Count's castle,
+    wings of stone under slate round a court in a bailey of dead lawn railed in black iron, its gatehouse
+    wing the bank; the old town to the east, rows of houses under slate along lanes that don't meet
+    square (the shop among them); the churchyard to the south-west, a chapel and graves in threes behind
+    iron, cypresses along its railing; the harvest market south of the square. Not symmetric: no match is
+    played here, and a town of quarters alike reads as a pattern, not a place."""
+    R = HOLLOW_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                r = h01(dx + 500, dy + 500, 2501)
+                t = MAPLE if r < 0.72 else DEAD_TREE if r < 0.86 else THORNS    # the maples outside the wall
+            elif d >= R:
+                t = CASTLE                        # the town's wall
+            elif d <= 2.6:
+                t = RED_LEAVES                    # the dry fountain's basin, leaves blown into it
+            elif d <= 7.6:
+                t = STONE                         # its kerb
+            elif a <= 4:
+                t = COBBLE                        # the four ways in, from the gates to the fountain
+            elif d > R - 6:
+                t = AUTUMN_GRASS                  # the green under the wall
+            elif d > R - 13:
+                t = COBBLE                        # the ring road
+            elif gm.noise(dx + 500, dy + 500, 6.0, 2513) > 0.66:
+                t = RED_LEAVES                    # commons between the quarters, leaves in drifts on them
+            else:
+                t = AUTUMN_GRASS
+            c.put(dx, dy, t)
+    c.put(0, 0, STATUE)                           # the fountain's figure, with no water about her
+
+    # the wall's towers, at uneven steps round it (a crooked town), standing out from it rather than into
+    # the green (where a tower's round met the wall's it left slivers too narrow to walk); and a pair at
+    # each gate with a lantern inside it, against the wall
+    ang, k = 7.0, 0
+    while ang < 360.0:
+        x, y = (R + 3.2) * math.cos(math.radians(ang)), (R + 3.2) * math.sin(math.radians(ang))
+        if min(abs(x), abs(y)) > 17:
+            c.disc(int(round(x)), int(round(y)), 3.0 + h01(k, 2, 2503) * 0.7, CASTLE)
+        ang += 17.0 + h01(k, 1, 2503) * 13.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 3) - uy * side * 9, uy * (R + 3) + ux * side * 9, 3.6, CASTLE)
+            c.put(ux * (R - 1) - uy * side * 9, uy * (R - 1) + ux * side * 9, LANTERN)
+    # maples along the green, a bare one here and there, standing three cells and more off the wall
+    # (against it, where its staircase stepped away from a tree it left a sliver too narrow to walk)
+    for k in range(80):
+        ang = math.radians(360.0 * (k + 0.5) / 80)
+        x, y = int(round((R - 4.6) * math.cos(ang))), int(round((R - 4.6) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == AUTUMN_GRASS:
+            c.put(x, y, DEAD_TREE if h01(k, 3, 2505) < 0.2 else MAPLE)
+
+    doors =[hollow_old_town(c), hollow_square(c), hollow_castle(c)]
+    hollow_market(c)
+    hollow_churchyard(c)
+
+    # where the ground is still bare for eleven cells each way, a maple (now and then a lantern, or a bare
+    # tree), on a round of autumn grass where it is paving
+    bare = (COBBLE, AUTUMN_GRASS, RED_LEAVES)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2507) * 3), gy + int(h01(gx + 500, gy + 500, 2509) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2511)
+                if c.get(x, y) == COBBLE:
+                    c.disc(x, y, 2.6, AUTUMN_GRASS)
+                c.put(x, y, LANTERN if r < 0.15 else DEAD_TREE if r < 0.3 else MAPLE)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(17 * math.cos(ang))), int(round(17 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Hollow", "dusk", R, c, MAPLE, spawn_at, doors=doors)
+
+
+def hollow_row(c, front, x_from, x_to_far, salt, skip=()):
+    """A row of the Hollow's old town along x, its houses' front walls (their +y faces, which the camera
+    sees) on the row `front` and ROW_DEEP back from it: houses of timber under slate six to nine across,
+    an alley five wide or a yard seven wide (a maple in it) between two, the first where a hash puts it,
+    from `x_from` until a house's far corner would be further from the middle than `x_to_far` allows
+    (a function of y: how far out a row may run there). `skip`: (x0, x1) stretches left empty (the inn).
+    A lantern stands in the lane at every other alley's mouth, against the house before it. Returns the
+    houses, (x0, y0, w, h)."""
+    y0 = front - ROW_DEEP + 1
+    x = x_from + int(h01(front + 500, salt, 2521) * 5)
+    houses = []
+    k = 0
+    while True:
+        w = 6 + int(h01(x + 500, front + 500, 2523 + salt) * 4)
+        far = x_to_far(y0 if y0 < 0 else front)
+        if x + w - 1 > far:
+            break
+        if any(a <= x + w - 1 and x <= b for (a, b) in skip):
+            x = max(b for (a, b) in skip if a <= x + w - 1 and x <= b) + 6
+            continue
+        c.building(x, y0, w, ROW_DEEP, HOUSE, SLATE_ROOF)
+        houses.append((x, y0, w, ROW_DEEP))
+        yard = h01(x + 500, front + 500, 2525 + salt) < 0.3
+        gap = 7 if yard else 5
+        if yard:
+            c.put(x + w + 3, y0 + ROW_DEEP // 2, MAPLE)
+        elif k % 2 == 0:
+            c.put(x + w - 1, front + 1, LANTERN)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def hollow_old_town(c):
+    """The old town, east of the middle: rows of houses along lanes seven wide, north of the east way and
+    east of the square south of it. The shop is a house of the third row up from the square, its door on
+    the lane. Returns the shop's door."""
+    R = HOLLOW_R
+
+    def out_to(y):
+        return int(math.sqrt(max(0.0, (R - 14) ** 2 - y * y)))
+
+    # its lanes are cobbled: the quarter north of the east way, and east of the square south of it
+    for (x0, y0, x1, y1) in ((5, -R, R, -5), (45, 5, R, R)):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if math.hypot(x, y) <= R - 13:
+                    c.put(x, y, COBBLE)
+    shop = None
+    for j in range(7):
+        front = -13 - ROW_PITCH * j
+        houses = hollow_row(c, front, 8, out_to, j, skip=((9, 25),) if j == 0 else ())
+        if j == 2 and houses:
+            # the shop: the first house of the row past thirty cells out, made seven across, its door in
+            # the middle of its front
+            x0, y0, w, h = next((hh for hh in houses if hh[0] >= 30), houses[-1])
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", LANTERN)
+    for j in range(6):
+        hollow_row(c, 13 + ROW_PITCH * j, 48, out_to, 10 + j)
+    return shop
+
+
+def hollow_square(c):
+    """The square, off the middle to the south-east: cobbles from the fountain out, the clock tower on its
+    far corner (a hall of stone under slate, its tower through the roof), a maple on a round of grass on
+    two of its sides; the inn on its north side, a long house under slate, its door on the square (the
+    tavern). Returns the tavern's door."""
+    c.rect(-10, -10, 53, 53, COBBLE)
+    # the fountain again (the square's paving went over the middle), and lanterns round it
+    for dy in range(-8, 9):
+        for dx in range(-8, 9):
+            d = math.hypot(dx, dy)
+            if d <= 2.6:
+                c.put(dx, dy, RED_LEAVES)
+            elif d <= 7.6:
+                c.put(dx, dy, STONE)
+    c.put(0, 0, STATUE)
+    c.ring_of(0, 0, 11, 8, LANTERN, turn=math.radians(22.5))
+    # the clock tower
+    c.building(27, 27, 7, 7, HALL, SLATE_ROOF)
+    c.rect(29, 29, 3, 3, HALL)
+    c.put(34, 33, LANTERN)
+    c.put(33, 34, LANTERN)
+    # maples on rounds of grass
+    for (x, y) in ((33, 10), (10, 33)):
+        c.disc(x, y, 2.6, AUTUMN_GRASS)
+        c.put(x, y, MAPLE)
+    # the inn
+    c.building(10, -18, 15, ROW_DEEP, HOUSE, SLATE_ROOF)
+    return door(c, "tavern", 16, -12, "s", LANTERN)
+
+
+def hollow_castle(c):
+    """The Count's castle, up the screen to the north-west: a bailey of dead lawn railed in black iron, a
+    gate in each of its two near sides, a statue for each post; in it, wings of stone under slate in an L
+    round a court, the keep at their corner with its tower through its roof, a well and two bare trees on
+    the lawn; and in the railing's near side toward the west way the gatehouse wing, whose door is on the
+    street: the bank. Returns the bank's door."""
+    lo, hi = -66, -16
+    c.rect(lo, lo, hi - lo + 1, hi - lo + 1, DEAD_GRASS)
+    for k in range(lo, hi + 1):
+        for (x, y) in ((k, lo), (lo, k), (k, hi), (hi, k)):
+            c.put(x, y, IRON_FENCE)
+    for k in range(-30, -23):
+        c.put(k, hi, COBBLE)                      # the gate toward the west way
+        c.put(hi, k, COBBLE)                      # ...and toward the north way
+    for p in ((-31, hi), (-23, hi), (hi, -31), (hi, -23)):
+        c.put(*p, STATUE)
+    # the keep and its two wings, one building
+    wings = {(x, y) for y in range(-60, -49) for x in range(-60, -49)}
+    wings |= {(x, y) for y in range(-60, -53) for x in range(-49, -28)}
+    wings |= {(x, y) for y in range(-49, -28) for x in range(-60, -53)}
+    c.mass(wings, CASTLE, SLATE_ROOF)
+    c.rect(-56, -56, 3, 3, CASTLE)                # the keep's tower, through its roof
+    c.put(-40, -42, WELL)
+    c.put(-26, -48, DEAD_TREE)
+    c.put(-48, -26, DEAD_TREE)
+    # the gatehouse wing, in the railing's line
+    c.building(-52, -22, 11, 7, CASTLE, SLATE_ROOF)
+    return door(c, "bank", -48, -15, "s", LANTERN)
+
+
+def hollow_market(c):
+    """The harvest market, south of the square: rows of stalls with crates at their ends, a stand of
+    pumpkins before each row, stooks of corn in a row, lanterns at its corners, on flagstones."""
+    for y in range(46, HOLLOW_R):
+        for x in range(6, 45):
+            if math.hypot(x, y) <= HOLLOW_R - 13:
+                c.put(x, y, STONE)
+    for ry in (52, 58, 72, 78):
+        for rx in (12, 26):
+            for k in range(6):
+                c.put(rx + k, ry, STALL)
+            c.put(rx + 6, ry, CRATES)
+    for rx in (12, 26):
+        c.rect(rx, 64, 6, 3, PUMPKINS)
+    for k in range(3):
+        c.put(38 + k, 52, HAYSTACK)
+        c.put(38 + k, 72, HAYSTACK)
+    for (x, y) in ((8, 48), (42, 48), (8, 84)):
+        c.put(x, y, LANTERN)
+
+
+def hollow_churchyard(c):
+    """The churchyard, to the south-west: a lawn railed in black iron with a gate toward each of the two
+    ways beside it, the chapel on it (a nave and its transept, stone under slate), graves in threes with a
+    lantern at the head of each row, and cypresses along the inside of the railing's far sides."""
+    lo, hi = 16, 66
+    for y in range(lo, hi + 1):
+        for x in range(-hi, -lo + 1):
+            c.put(x, y, RED_LEAVES if gm.noise(x + 500, y + 500, 6.0, 2531) > 0.64 else AUTUMN_GRASS)
+    for k in range(lo, hi + 1):
+        for (x, y) in ((-k, lo), (-k, hi), (-lo, k), (-hi, k)):
+            c.put(x, y, IRON_FENCE)
+    for k in range(38, 45):
+        c.put(-lo, k, COBBLE)                     # the gate toward the south way
+        c.put(-k, lo, COBBLE)                     # ...and toward the west way
+    nave = {(x, y) for y in range(24, 47) for x in range(-50, -43)}
+    nave |= {(x, y) for y in range(30, 37) for x in range(-56, -37)}
+    c.mass(nave, HALL, SLATE_ROOF)
+    for y in range(24, 55, 6):
+        c.put(-34, y, LANTERN)
+        for x in (-33, -32, -31, -27, -26, -25):
+            c.put(x, y, TOMBSTONE)
+    for k in range(20, 64, 4):
+        c.put(-hi + 1, k, CYPRESS)
+        c.put(-k, hi - 1, CYPRESS)
+
+
 def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
     """Loose props over a place's open ground, each three cells or more from any other cover."""
     g, n, c = place.grid, place.size, place.c
@@ -1065,19 +1341,20 @@ def hamlet(seed, wall=THATCH, roof=None, floor=PATH, yard=(HAYSTACK,), middle=WE
     return c, 24
 
 
-def farmstead(seed):
+def farmstead(seed, field=None, roof=ROOF):
     """A farm: the house and its barn, a field of turned earth fenced on three sides with its
-    stacks of hay, a well in the yard."""
+    stacks of hay, a well in the yard (`field`: what grows in it, wheat or furrows by the seed if
+    nothing says; `roof`: the house's)."""
     c = Canvas()
     _clear(c, 22)
-    c.building(-16, -11, 9, 5, HOUSE, ROOF)
+    c.building(-16, -11, 9, 5, HOUSE, roof)
     c.building(-16, 2, 5, 9, THATCH)
     c.put(-11, 4, HAYSTACK)
     c.put(-11, 5, CRATES)
     c.rect(-7, -5, 7, 7, PATH)
     c.put(-4, -2, WELL)
     # the field
-    c.rect(2, -13, 15, 25, WHEAT if h01(seed, 1, 3073) < 0.6 else FURROWS)
+    c.rect(2, -13, 15, 25, field if field is not None else WHEAT if h01(seed, 1, 3073) < 0.6 else FURROWS)
     c.frame(1, -14, 17, 27, FENCE, gates=[("w", 13, 4), ("n", 8, 3), ("s", 8, 3)])
     for j in range(5):
         for i in range(3):
@@ -1486,6 +1763,41 @@ def colonnade(seed, w, h, column=COLUMN, fallen=RUINS, floor=STONE, jar=URN):
     return c
 
 
+def pumpkin_patch(seed, w, h):
+    """The wheatfield's twin in the Hollow: pumpkins in rows on dark soil, and the scarecrow that
+    keeps them."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, PUMPKINS)
+    c.put(x0 + w // 2 + int((h01(seed, 1, 3317) - 0.5) * (w - 8)), y0 + h // 2 + int((h01(seed, 2, 3317) - 0.5) * (h - 8)), SCARECROW)
+    return c
+
+
+def ironyard(seed, w, h, floor=None, grave=TOMBSTONE, figure=STATUE):
+    """A yard in black iron railings (a manor's family plot): a gate five wide in the middle of one
+    side, a statue in each corner away from it and a row of graves against the far railing, each
+    touching the iron, so the yard is open ground inside its railing with nothing standing free."""
+    c, x0, y0 = _plot(w, h)
+    if floor is not None:
+        c.rect(x0, y0, w, h, floor)
+    side = "nswe"[int(h01(seed, 5, 3319) * 4)]
+    c.frame(x0, y0, w, h, IRON_FENCE, gates=[(side, (w if side in "ns" else h) // 2, 2)])
+    far = {"n": "s", "s": "n", "w": "e", "e": "w"}[side]
+    # the far side's inner corners and the middle of its railing
+    if far in "ns":
+        y = y0 + 1 if far == "n" else y0 + h - 2
+        for x in (x0 + 1, x0 + w - 2):
+            c.put(x, y, figure)
+        for k in range(-1, 2):
+            c.put(x0 + w // 2 + k, y, grave)
+    else:
+        x = x0 + 1 if far == "w" else x0 + w - 2
+        for y in (y0 + 1, y0 + h - 2):
+            c.put(x, y, figure)
+        for k in range(-1, 2):
+            c.put(x, y0 + h // 2 + k, grave)
+    return c
+
+
 # What stands in each biome's wilds, and how often against the rest (generate_realm.BIOMES names
 # the biomes). Each entry: (weight, maker(seed) -> (canvas, radius)).
 WILDS = {
@@ -1565,6 +1877,19 @@ WILDS = {
         (1, lambda s: grove(s, CYPRESS, RUINS, FLOWERS)),
         (1, lambda s: ruin(s, MARBLE, STONE, COLUMN)),
     ],
+    # The Hollow's: a farm with its pumpkin field, a hamlet under slate, a chapel and its graves, a grove of
+    # maples with one mouth, an outwork of the Count's (ruined), a ring of standing stones about a witch's
+    # cauldron, a watchtower, a tarn in its marsh with bare trees round it
+    "autumn": [
+        (3, lambda s: farmstead(s, PUMPKINS, SLATE_ROOF)),
+        (2, lambda s: hamlet(s, HOUSE, SLATE_ROOF, PATH, (HAYSTACK, CRATES), WELL, LANTERN)),
+        (2, lambda s: chapel(s)),
+        (2, lambda s: grove(s, MAPLE, None, RED_LEAVES)),
+        (1, lambda s: court(s, CASTLE, COBBLE, STATUE, CASTLE, inside=LANTERN)),
+        (2, lambda s: circle(s, STANDING_STONE, CAULDRON)),
+        (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
+        (2, lambda s: lake(s, WATER, MARSH, DEAD_TREE)),
+    ],
 }
 
 
@@ -1611,12 +1936,12 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
-    for name, make in (("citadel", citadel), ("acropolis", acropolis)):
+    for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow)):
         if name not in what:
             continue
         p = make()
@@ -1632,7 +1957,7 @@ def main():
     if "wilds" in what:
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
-                      "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS}[biome]
+                      "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

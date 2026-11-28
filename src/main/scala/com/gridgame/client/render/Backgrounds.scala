@@ -35,11 +35,14 @@ object Backgrounds {
    * `lifeSpan` more (a draw); its colour (its green up to `gSpan` more, a draw of its own when that
    * isn't nought); `alpha` and `size` and `alphaNear`, `sizeNear` more the nearer it is (how near is
    * the first draw: the near ones bigger, quicker and brighter). The draws are taken in that order.
+   * `kind` is the shape each is drawn as (ParticleSystem's: a dot unless it says, KIND_LEAF a leaf
+   * that turns, spins and sways as it falls, its own seed saying how).
    */
   final case class Weather(perSecond: Float, padX: Float, yFrom: Float, ySpan: Float, yOff: Float,
                            vxFrom: Float, vxSpan: Float, vy: Float, vyNear: Float, lifeFrom: Float, lifeSpan: Float,
                            r: Float, g: Float, gSpan: Float, b: Float, alpha: Float, alphaNear: Float,
-                           size: Float, sizeNear: Float, additive: Boolean, shrink: Boolean, soft: Boolean)
+                           size: Float, sizeNear: Float, additive: Boolean, shrink: Boolean, soft: Boolean,
+                           kind: Int = ParticleSystem.KIND_AUTO)
 
   /** Snow: flakes anywhere on the screen, so a snowfall is already falling when the match starts,
     * drifting down and a little sideways, small ones the far ones, slower and fainter. */
@@ -53,6 +56,14 @@ object Backgrounds {
     vxFrom = -5f, vxSpan = 10f, vy = -10f, vyNear = -14f, lifeFrom = 2.2f, lifeSpan = 2.2f,
     r = 1f, g = 0.55f, gSpan = 0.25f, b = 0.18f, alpha = 0.35f, alphaNear = 0.35f, size = 0.8f, sizeNear = 1.1f,
     additive = true, shrink = true, soft = true)
+
+  /** Leaves: maples' leaves in front of the world, seven or so a second, falling slowly and sideways,
+    * turning as they go (ParticleSystem.KIND_LEAF); red through orange to gold (their green a draw),
+    * the near ones bigger and quicker. The Hollow's autumn. */
+  val Leaves: Weather = Weather(perSecond = 7f, padX = 40f, yFrom = 0f, ySpan = 0.9f, yOff = -12f,
+    vxFrom = 5f, vxSpan = 14f, vy = 8f, vyNear = 11f, lifeFrom = 4f, lifeSpan = 3f,
+    r = 0.96f, g = 0.30f, gSpan = 0.46f, b = 0.12f, alpha = 0.8f, alphaNear = 0.2f, size = 2.2f, sizeNear = 1.8f,
+    additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_LEAF)
 
   /**
    * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
@@ -82,9 +93,12 @@ object Backgrounds {
   val Night = new Background("night", 8, Lit, 0.52f, Face.Violet, null)
   // a building's inside, lamplit: its hearth and its doorway light the rest (design/mmo.md, *Buildings*)
   val Indoors = new Background("indoors", 9, Lit, 0.58f, Face.Gold, null)
+  // the Hollow's endless autumn dusk: a shade lighter than the night, its ground warm and to stay warm;
+  // lanterns and cauldrons light it, and its leaves fall (plans/mmo-zones-2-hollow.md)
+  val Dusk = new Background("dusk", 10, Lit, 0.56f, Face.Pumpkin, Leaves)
 
   /** Every background, by id: a row's id is its place here. */
-  val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors)
+  val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

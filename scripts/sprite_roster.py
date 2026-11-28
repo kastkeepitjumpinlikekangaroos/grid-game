@@ -43,9 +43,10 @@ ROSTER = [
     ("Shapeshifter", "shapeshifter"),
 ]
 
-# The MMO's mobs, in id order (112-156): characters nobody plays, a sheet each as the roster's have
-# (generate_mobs.py). The first nine are the zones' first mobs, one a zone; the rest the mobs of each
-# zone's other four lands, four a zone in the same order of zones. The tools walk them after the roster.
+# The MMO's mobs, in id order (from 112): characters nobody plays, a sheet each as the roster's have
+# (generate_mobs.py). The first nine are the nine zones' first mobs, one a zone; then the mobs of each of
+# those zones' other four lands, four a zone in the same order of zones; then each zone added since, its
+# five. The tools walk them after the roster.
 MOBS = [
     ("GiantRat", "mob_rat"), ("WildBoar", "mob_boar"), ("Yeti", "mob_yeti"),
     ("ReefCrab", "mob_crab"), ("Shambler", "mob_shambler"), ("ScrapDrone", "mob_drone"),
@@ -62,5 +63,8 @@ MOBS = [
     ("Salamander", "mob_salamander"), ("AshHound", "mob_hound"), ("CinderImp", "mob_imp"), ("Glasshorn", "mob_glasshorn"),
     ("Scarab", "mob_scarab"), ("Vulture", "mob_vulture"), ("Saguaro", "mob_saguaro"), ("Hippo", "mob_hippo"),
     ("GiantBee", "mob_bee"), ("Satyr", "mob_satyr"), ("StymphalianBird", "mob_stymphalian"), ("BronzeBull", "mob_bull"),
+    # the zones added since the nine, five each: the Hollow
+    ("Werewolf", "mob_werewolf"), ("LanternJack", "mob_lanternjack"), ("CarrionCrow", "mob_crow"), ("HauntedArmour", "mob_armour"),
+    ("Mandrake", "mob_mandrake"),
 ]
 ROSTER = ROSTER + MOBS

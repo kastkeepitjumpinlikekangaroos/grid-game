@@ -7,9 +7,9 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its nine zones, `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its zones (ten), `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the Citadel, the Acropolis and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (27, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
-| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's forty-five mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
+| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's fifty mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | items, and the MMO's coin and chest | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
@@ -36,7 +36,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 106 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 113 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -238,6 +238,27 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     wall of shelves, every case covering the side of the one before it. The hearth's opening faces the
     room's high y (the back wall the plans put it on); it is always alight, and the game lights the
     floor round it, as a brazier's.
+- **The Hollow's tiles** (106-112, 2026-11-27: the first new zone's, design/mmo.md, *The world*),
+  judged in `tile_gallery.py`'s `wilds.png` (its *the hollow* scene) and then in the game. Adding them
+  moved nothing: the 106 columns before them and the rock's pieces after them are the same pixels.
+  - **`autumn_grass`** (106) is the Hollow's plain ground, the grass gone ochre and olive, its tufts to
+    straw, as quiet as the grass. It has a layer of its own (`GroundEdges`, the eighteenth), on the top:
+    a layer added since the nine zones' goes there, so none is renumbered. **`red_leaves`** (107, fallen
+    maple leaves, red over gold, a few to a cell) and **`heather`** (108, low purple cushions) are its
+    detail grounds and share its layer.
+  - **`maple`** (109) is the round tree in the Hollow's colours, the brightest thing on its ground: a
+    crown of pumpkin orange, of russet red, of gold, and the fourth half bare. It stands on
+    `autumn_grass` (`Tile.groundUnder`); the Shogunate's groves take it too. Two leaves of another colour
+    set in a crown, with its shading, were a face: a crown is its colours in patches and nothing set in it.
+  - **`pumpkins`** (110) is a field built in rows as `wheat` is: dark soil in rows along world x, a vine
+    down each row, the pumpkins on it at steps that come round with the cell, so a field of any shape is
+    one field; no layer, straight edges, walked over.
+  - **`iron_fence`** (111) is a block of black wrought-iron railings 40 high on a stone foot, spear
+    points along their top, built a cell at a time as the wooden fence is: the manor's graves and the
+    town's churchyard and castle are railed with it.
+  - **`cauldron`** (112) is a prop on `marsh`, a witch's pot on its fire (on a tripod, on stones,
+    boiling over), a tenth bigger than a prop's scale (`PROP_SCALE`), its variant by `Tile.scattered`;
+    the game lights the ground round it green (`TerrainPainter`).
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a
@@ -442,13 +463,13 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 ## The MMO's world
 
 `scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the MMO's world drawn whole
-(design/mmo.md): 2,220 cells square, nine zones on a three by three grid of blocks 720 cells across
-(a grid that grows as zones are added, cells of it left empty: *The grid*, below),
+(design/mmo.md): 2,940 cells by 2,220, ten zones on a grid of blocks 720 cells across, four columns
+by three rows (a grid that grows as zones are added, cells of it left empty: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. And it
-writes the world's nine zones, a map each (`worlds/realm/<zone>.json`, below), which are what is
+writes the world's zones, a map each (`worlds/realm/<zone>.json`, below), which are what is
 played: a zone is a block (and what its map shows of the blocks beside it), and the world is the
-nine side by side. The whole world is not played, but it is still made: a map of the world would be
+zones side by side. The whole world is not played, but it is still made: a map of the world would be
 drawn from it. None of it is a lobby's map (not in `WorldRegistry`'s list) or symmetric, but all of it
 is held to the same rules as every map (`WorldMapsTest`). `--preview` and `--plan` take Homebrew's
 python3 (Pillow); `--out <dir>` writes the world and its zones there instead of `worlds/`.
@@ -556,10 +577,11 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
   `the_colony.json`'s deck and ten cells of its open space. A change to a large map's generator
   changes its region here too, next time this is run.
-- **Two are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
+- **Three are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
   the middle of what is being built, and the few shapes a town is made of: `rect`, `building`,
   `mass`, `frame`, `disc`, `blob`, `arc`, `ring_of`, `grid_of`), of the town's tiles (*Tile Sprites*,
-  above): `citadel()`, the hub, and `acropolis()` (design/mmo.md, *The world*, says what is in each).
+  above): `citadel()`, the hub, `acropolis()` and `hollow()` (design/mmo.md, *The world*, says what is
+  in each).
   What the building of them taught:
   - **A building is a ring of its walls round a core of its roof** (`Canvas.building`, or `mass` for
     any shape: a cell with a neighbour outside the building is wall, the rest roof), and **it is five
@@ -582,8 +604,15 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   - A region ends on `map_audit.fill_tight`, which makes cover of whatever ground is still too
     narrow, and says how much (`Place.filled`, a note in the generator's output): a few cells along
     the wall's towers; anything more is a place drawn wrong. `python3 scripts/realm_places.py
-    --preview <dir>` draws the two towns and one of every place in the wilds, with their audits, in a
+    --preview <dir>` draws the towns and one of every place in the wilds, with their audits, in a
     few seconds.
+  - **What the Hollow's taught** (2026-11-27): its first drawing filled 79 cells and left two chokes.
+    A round wall is `d >= R` (with `d > R` a ring of single cells stood inside it), its towers stand
+    outward from it (`R + 3.2`, not on it), trees go four or five cells in from the wall, not against it,
+    and whatever stands in a quarter keeps five cells from its fence or wall (the castle's wings, the
+    churchyard's last row of graves): after that, none filled. Rows of houses are `hollow_row`, a front
+    and a run of houses along it with gaps; a door is put on the first house of a row past a given x
+    (`door`), so the shop is wherever the old town's third row starts.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -637,7 +666,8 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   off its point, where the land's `stamps` say (each a chance) and there is room. Most points find
   none (a road, a place, another thing), so chances are tried 2.4 times as often as written
   (`STAMPS_THICK`): 40 to 150 a zone. **Its plots** (`place_plots`: `wheatfield`, `ploughland`,
-  `paddock`, `orchard_plot`, `vineyard`, `hedged`, `graveplot`, `pad`, `colonnade`), for a land that
+  `paddock`, `orchard_plot`, `vineyard`, `hedged`, `graveplot`, `pad`, `colonnade`, and the Hollow's
+  `pumpkin_patch` and `ironyard`, graves in black iron), for a land that
   is worked: rectangles twelve to sixteen cells a side on a grid 23 across (`PLOT_STEP`), so there is
   a lane seven wide between any two, tried a little aside and then smaller before a square is given
   up. What stands at a pool's edge stands *in* its edge (`_rim`: a reed takes one of the pool's
@@ -720,7 +750,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
 - **The zones**: each block with the sea beside it at the world's edge (750 cells a side at the
   corners, 720 by 750 along the edges, 720 square in the middle), **and round that its apron**
   (`APRON`, `zone_json`, `Plan.zone_box`): forty cells of the world past each line the block ends on,
-  cut from the blocks beside it once all nine are made, so a zone's map shows the next zone through
+  cut from the blocks beside it once all of them are made, so a zone's map shows the next zone through
   its gates and over its borders instead of ending on the line. The file says which part is the
   zone's own (`bounds`), which is all the game plays on (`WorldData.play`: design/mmo.md, *Cut into
   zones*); everything in it is in the map's coordinates, which begin at the apron's corner, so a

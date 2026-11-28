@@ -267,7 +267,8 @@ the screens follow:
   for an empty one and drops the sprite cache and the maps' pictures (`MatchWindow.open`), so
   none of the menus stay resident in a match but the world behind (4MB) and the portraits the
   scoreboard will show (*Coming back from a match*). MapArt lets the tile art (31MB with its
-  halvings: 106 tiles and the pieces a mass of rock is drawn from) go once its thread has had nothing to
+  halvings when there were 106 tiles, a twentieth more since the Hollow's seven: 113 tiles and the pieces a
+  mass of rock is drawn from) go once its thread has had nothing to
   draw for 15 seconds, and at once as a match starts.
 
 What none of this fixes: a visible JavaFX window on macOS builds up a pool of about 15

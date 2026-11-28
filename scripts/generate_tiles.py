@@ -4444,6 +4444,201 @@ def _strongbox(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Hollow (106-112: plans/mmo-zones-2-hollow.md): an autumn at dusk that never ends. Its turf gone
+# to straw and the two drifts laid over it (fallen maple leaves, heather: each the turf with a little
+# something on it, its colour to the edge), its maples, a field of pumpkins built in rows as the wheat
+# is, black iron railings, and a witch's cauldron on its fire. The grade it is drawn under (`dusk`) is
+# a dark one: what reads there is the maples' crowns and the lanterns' and the cauldrons' light.
+# ---------------------------------------------------------------------------
+
+AUTUMN = (156, 138, 74)          # the turf: Tile.AutumnGrass.color, its layer's in GroundEdges
+AUTUMN_STRAW = (184, 160, 92)    # its tufts gone to straw
+HEATHER = (140, 94, 134)
+MAPLES = ((232, 131, 42), (196, 66, 40), (226, 179, 60))       # pumpkin orange, russet red, gold leaf
+FALLEN_MAPLE = ((196, 72, 44), (222, 156, 58), (184, 100, 46))  # red over gold
+PUMPKIN = (236, 128, 44)
+PUMPKIN_SOIL = (94, 66, 50)      # Tile.Pumpkins.color
+VINE = (82, 112, 56)
+WROUGHT = (64, 60, 82)           # black iron, a little lifted so it reads in the dusk
+BREW = (155, 232, 106)           # witch green
+
+
+def _autumn_grass(d, f, r):
+    """The Hollow's turf: the grass gone ochre and olive, its tufts to straw. As quiet as the grass:
+    a few tufts a shade darker than it, and a sprig of straw a shade lighter."""
+    ground_fill(d, AUTUMN)
+    dark = mix(shade(AUTUMN, 0.55), (112, 82, 42), 0.3)
+    taken = []
+    for (x, y) in spots(r, (2, 2, 3, 2)[f], 3.4, 4.6, 0.4, gap=15.0, lim=0.84, taken=taken):
+        tuft(d, x, y, dark, r.uniform(0.95, 1.2))
+    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=9.0, lim=0.84, taken=taken):
+        _sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.35), r.uniform(0.9, 1.1))
+
+
+def _red_leaves(d, f, r):
+    """Fallen maple leaves on the autumn turf, red over gold, a few to a cell, near its tone and
+    uninked (a detail of the turf: GroundEdges.detailOf)."""
+    ground_fill(d, AUTUMN)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 4, 4.6, 2.8, 2.8, gap=13.5, lim=0.86, taken=taken)):
+        _fallen(d, x, y, r.uniform(0, 180), r.uniform(7.4, 9.0), mix(FALLEN_MAPLE[(i + f) % 3], AUTUMN, 0.14))
+    for (x, y) in spots(r, 1, 5.0, 3.0, 2.0, gap=11.0, lim=0.84, taken=taken):
+        _twig(d, x, y, r.uniform(-30, 30), r.uniform(7.0, 8.5), (112, 80, 52))
+
+
+def _heather(d, f, r):
+    """The moors' heather on the autumn turf: low cushions of it, purple, a lighter purple where the
+    flowers catch the last of the light (a detail of the turf). Judged by a swathe of it."""
+    ground_fill(d, AUTUMN)
+    taken = []
+    for (x, y) in spots(r, 3, 8.6, 3.2, 2.8, gap=15.0, lim=0.9, taken=taken):
+        k = r.uniform(0.85, 1.1)
+        parts = [Ell(x, y, 5.4 * k, 2.7 * k), Ell(x - 3.5 * k, y + 0.7 * k, 3.1 * k, 1.8 * k),
+                 Ell(x + 3.6 * k, y + 0.6 * k, 2.9 * k, 1.7 * k), Ell(x + 0.5 * k, y - 1.5 * k, 2.8 * k, 1.5 * k)]
+        blob(d, parts, HEATHER, sh=(0.9, 0.9), tone=shade(HEATHER, 0.55), line=False)
+        Poly(arc_pts(x - 0.6 * k, y - 0.6 * k, 3.4 * k, 1.4 * k, 180, 360, 8)).draw(d, fill=lit(HEATHER, 0.3))
+    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=8.0, lim=0.86, taken=taken):
+        _sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.35), r.uniform(0.9, 1.05))
+
+
+def _maple(d, f, r):
+    """A maple: the round tree in the Hollow's colours, the brightest thing on its ground. A crown of
+    pumpkin orange, of russet red, of gold leaf; the fourth half bare, a few clumps left on its
+    branches. The Shogunate's blossom groves take it too."""
+    shadow(d, 40, 94, 22, 8)
+    if f == 3:
+        trunk, limbs = _bare_tree(d, 0, mix(BARK, (110, 82, 70), 0.4))
+        col = MAPLES[0]
+        for k, (pts, ws) in enumerate(limbs[:4]):
+            x, y = pts[-1]
+            rr = (8.0, 7.0, 7.4, 6.2)[k]
+            parts = [Ell(x, y, rr, rr * 0.82), Ell(x - rr * 0.6, y + rr * 0.45, rr * 0.62, rr * 0.55),
+                     Ell(x + rr * 0.6, y + rr * 0.4, rr * 0.58, rr * 0.5)]
+            blob(d, parts, (col, MAPLES[1], MAPLES[2], col)[k], sh=(1.8, 1.8), lw=1.1 * PROP_INK,
+                 regions=[(Ell(x - rr * 0.35, y - rr * 0.35, rr * 0.45, rr * 0.3), lit((col, MAPLES[1], MAPLES[2], col)[k], 0.55))])
+        return
+    trunk = Poly([(34.5, 96), (36.5, 88), (37.5, 66), (42.5, 66), (43.5, 88), (45.5, 96), (40, 97.5)])
+    cel(d, trunk, BARK, sh=(1.8, 0.0), lw=1.1)
+    layouts = (
+        [(40, 44, 26, 21), (24, 52, 13, 11), (56, 52, 13, 11), (30, 30, 15, 13), (50, 29, 16, 14), (40, 18, 12, 10)],
+        [(40, 46, 25, 20), (22, 50, 12, 11), (58, 50, 12, 11), (32, 28, 16, 14), (50, 31, 14, 12), (42, 17, 11, 9)],
+        [(40, 45, 26, 21), (25, 54, 12, 10), (55, 54, 13, 10), (28, 34, 14, 13), (52, 31, 16, 14), (38, 19, 13, 10)],
+    )
+    col = MAPLES[f]
+    # the crown's edge in points, as a maple's leaves are, where a Henesys tree's is a soft ball
+    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
+    for (x, y, rx, ry) in layouts[f][1:]:
+        for a in (200, 250, 300, 340):
+            ax, ay = x + math.cos(math.radians(a)) * rx * 0.92, y + math.sin(math.radians(a)) * ry * 0.92
+            parts.append(Poly([(ax - 2.6, ay + 1.2), (ax + math.cos(math.radians(a)) * 4.2, ay + math.sin(math.radians(a)) * 4.2),
+                               (ax + 2.6, ay + 1.2)]))
+    hi = [(Ell(29, 30, 10, 7), lit(col, 0.6)), (Ell(40, 18, 6, 4), lit(col, 0.6)), (Ell(21, 48, 5, 4), lit(col, 0.45))]
+    blob(d, parts, col, sh=(4.0, 4.0), regions=hi, lw=1.3 * PROP_INK)
+    # (two leaves of another colour among the canopy's marks, as a maple turns unevenly, were a face)
+    _canopy_marks(d, [(47, 40, 5), (34, 48, 5), (55, 53, 4), (43, 26, 4)], shade(col, 1.1))
+
+
+def _pumpkins(d, f, r):
+    """A field of pumpkins (the Hollow's wheat): dark soil in rows along world x, a vine down each row
+    with its leaves, and the pumpkins on it at steps that come round with the cell (each row a third of
+    a step further along than the last), so a field of any shape is one field. Walked over."""
+    ground_fill(d, PUMPKIN_SOIL)
+    furrow = shade(PUMPKIN_SOIL, 0.9)
+    odd = set((r.randrange(0, 3), r.randrange(0, 2)) for _ in range(1))
+    for j in range(-1, FIELD_ROWS + 1):
+        v0 = j / float(FIELD_ROWS)
+        jj = j % FIELD_ROWS
+        stroke(d, _row_pts(v0 + 0.16, 0.008, jj), 2.0, furrow)
+        stroke(d, _row_pts(v0, 0.012, jj), 1.1, VINE)
+        for i in range(-2, 4):
+            u = (i + 0.62 + jj / 3.0) / 2.0
+            x, y = iso(u, v0 + 0.01)
+            leaf(d, x - 1.0, y + 0.6, 205, 4.6, 3.2, mix(VINE, (120, 150, 70), 0.3), vein=False)
+        for i in range(-2, 4):
+            u = (i + 0.12 + jj / 3.0) / 2.0
+            x, y = iso(u, v0 + 0.03)
+            col = (226, 178, 66) if (jj, i % 2) in odd else PUMPKIN
+            body = [Ell(x, y, 3.3, 2.5), Ell(x - 2.2, y + 0.2, 2.2, 2.2), Ell(x + 2.2, y + 0.2, 2.2, 2.2)]
+            blob(d, body, col, sh=(0.9, 0.7), lw=0.55)
+            stroke(d, [(x, y - 2.0), (x + 0.5, y - 3.4)], 0.9, (98, 120, 60))
+
+
+def _iron_fence(d, f, r):
+    """Black wrought-iron railings on a stone foot, spear points along their top: built a cell at a
+    time, as the wooden fence is, a box on the map as every block is (one that leaves its ground
+    showing would leave the sky there). The bars stand light against the dark between them."""
+    h = 40
+    foot = (150, 146, 160)
+    gap = (34, 30, 44)
+    box(d, h, lit(WROUGHT, 0.25), gap, shade(gap, 0.4))
+    # the top: the rail seen from above, a spear point's tip over each bar
+    top(h, grow=0.6).draw(d, fill=lit(WROUGHT, 0.2))
+    for k in range(1, 5):
+        x, y = iso(k / 5.0, 0.5, h)
+        Ell(x, y, 1.3, 0.9).draw(d, fill=lit(WROUGHT, 0.7))
+    for fn, tone in ((lface, 0.0), (rface, 1.1)):
+        iron = WROUGHT if tone == 0.0 else shade(WROUGHT, tone)
+        # the stone foot
+        face_quad(fn, 0.0, 1.0, 0.76, 1.0, h).draw(d, fill=foot if tone == 0.0 else shade(foot, tone))
+        stroke(d, [fn(0, 0.76, h), fn(1, 0.76, h)], 0.8, lit(foot, 0.4) if tone == 0.0 else shade(foot, 0.5))
+        # the rails, top and bottom
+        for (t0, t1) in ((0.16, 0.24), (0.66, 0.74)):
+            face_quad(fn, 0.0, 1.0, t0, t1, h).draw(d, fill=iron)
+        # the bars, each with its spear point
+        for k in range(5):
+            s = (k + 0.5) / 5.0
+            stroke(d, [fn(s, 0.06, h), fn(s, 0.76, h)], 1.5, iron)
+            x, y = fn(s, 0.06, h)
+            Poly([(x - 1.7, y + 2.2), (x, y - 2.0), (x + 1.7, y + 2.2)]).draw(d, fill=lit(iron, 0.35))
+        stroke(d, [fn(0, 0.16, h), fn(1, 0.16, h)], 0.6, lit(iron, 0.6))
+    base_line(d, ink(shade(foot, 1.2)))
+
+
+def _cauldron(d, f, r):
+    """A witch's cauldron on its fire, out in the Hollow's briars, which lights the ground round it
+    green in the game (TerrainPainter): a pot on three legs, one hung from a tripod, one on stones
+    over its embers with a ladle in it, one boiling over. The brew is the green its light is."""
+    pot = (70, 66, 92)
+    stone = (150, 146, 150)
+    shadow(d, 40, 95, 20, 7)
+    if f == 1:
+        pole = (128, 92, 60)
+        for (x, y) in ((22.5, 96.5), (57.5, 96.5)):
+            cel(d, Limb([(40, 50), (x, y)], [1.1, 1.3]), pole, sh=None, lw=0.9)
+    if f == 2:
+        for a in (200, 250, 290, 340):
+            x, y = 40 + 15.5 * math.cos(math.radians(a)), 92 + 5.6 * math.sin(math.radians(a))
+            cel(d, _boulder(x, y, 4.0, 3.0, 700 + a), stone, sh=(1.1, 0.9), lw=0.9)
+    # the fire under it
+    flame(d, 40, 94.5, 17.0, 14.0 if f != 3 else 18.0, colors=TILE_FIRE, sway=(1.0, -1.0, 0.8, 1.4)[f], flip=(1.0, -1.0, 1.0, -1.0)[f])
+    cy = (72.0, 66.0, 74.0, 70.0)[f]
+    rx = (13.0, 11.5, 12.5, 14.0)[f]
+    if f in (0, 3):
+        for (x0, x1) in ((30.5, 27.0), (49.5, 53.0)):
+            cel(d, Limb([(x0, cy + 8), (x1, 95.5)], [1.4, 1.2]), pot, sh=None, lw=0.8)
+    if f == 1:
+        stroke(d, [(40, 51), (40, cy - 9)], 0.9, (60, 58, 70))
+        stroke(d, arc_pts(40, cy - 1.0, rx * 0.8, 7.5, 190, 350, 8), 0.9, pot)
+    # the pot's belly, its rim, and the brew in it
+    belly = Poly(arc_pts(40, cy, rx, rx * 0.95, 0, 180, 16))
+    cel(d, belly, pot, sh=(rx * 0.28, 0.0), hi=(1.2, 0.0), hi_tone=lit(pot, 0.5), lw=1.2)
+    cel(d, Ell(40, cy, rx, rx * 0.32), lit(pot, 0.4), sh=None, lw=1.0)
+    Ell(40, cy + 0.3, rx - 2.2, rx * 0.32 - 1.0).draw(d, fill=BREW)
+    Ell(40 - rx * 0.25, cy - 0.2, (rx - 2.2) * 0.45, (rx * 0.32 - 1.0) * 0.5).draw(d, fill=lit(BREW, 0.5))
+    # bubbles rising out of it
+    for (x, y, k) in (((35.0, cy - 4.0, 1.3), (43.5, cy - 7.5, 1.0), (39.0, cy - 11.0, 0.8)),
+                      ((42.0, cy - 4.5, 1.2), (36.5, cy - 8.0, 0.9), (41.0, cy - 12.5, 0.7)),
+                      ((37.0, cy - 3.6, 1.1), (44.0, cy - 6.5, 0.9), (40.0, cy - 10.5, 0.8)),
+                      ((34.0, cy - 5.0, 1.5), (44.0, cy - 8.0, 1.2), (38.5, cy - 13.0, 1.0)))[f]:
+        cel(d, Ell(x, y, 1.8 * k, 1.8 * k), BREW, sh=None, hi=(0.5, 0.5), hi_tone=lit(BREW, 0.8), line_color=shade(BREW, 1.0), lw=0.5)
+    if f == 2:      # a ladle in it
+        cel(d, Limb([(45.0, cy + 0.5), (55.0, cy - 13.0)], [0.9, 0.9]), (150, 112, 72), sh=None, lw=0.8)
+    if f == 3:      # boiling over: brew down its side
+        for x in (33.5, 45.0):
+            cel(d, Limb([(x, cy + 1.0), (x + 0.4, cy + 5.5)], [1.4, 1.0]), BREW, sh=None, line_color=shade(BREW, 1.0), lw=0.5)
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -4556,6 +4751,13 @@ TILES = [
     (103, "shelf", PROP, _shelf),
     (104, "hearth", PROP, _hearth),
     (105, "strongbox", PROP, _strongbox),
+    (106, "autumn_grass", GROUND, _autumn_grass),
+    (107, "red_leaves", GROUND, _red_leaves),
+    (108, "heather", GROUND, _heather),
+    (109, "maple", PROP, _maple),
+    (110, "pumpkins", GROUND, _pumpkins),
+    (111, "iron_fence", BLOCK, _iron_fence),
+    (112, "cauldron", PROP, _cauldron),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -4568,7 +4770,8 @@ CLIFF_TILES = {4: 6, 11: 0, 29: 2, 32: 4, 41: 5, 48: 7, 53: 3}
 
 # Height of each block's top above the ground, in atlas pixels (twice display pixels).
 BLOCK_HEIGHTS = {12: 30, 15: 44, 57: 70,
-                 58: 48, 59: 72, 60: 54, 61: 72, 62: 46, 63: 66, 64: 56}
+                 58: 48, 59: 72, 60: 54, 61: 72, 62: 46, 63: 66, 64: 56,
+                 111: 40}
 BLOCK_HEIGHTS.update({tid: cliff_art.LOOKS[look].height for tid, look in CLIFF_TILES.items()})
 
 # Blocks whose four frames are an animation (Tile.animates in Tile.scala)
@@ -4588,7 +4791,8 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               43: 1.25, 44: 1.45, 46: 1.55, 47: 1.15, 49: 1.3, 51: 1.3, 52: 1.35, 54: 1.3, 55: 1.2,
               66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
-              97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1}
+              97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
+              112: 1.1}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets

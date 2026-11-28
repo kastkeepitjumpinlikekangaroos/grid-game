@@ -544,7 +544,7 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
 ### The MMO's zones
 
 The MMO's world (design/mmo.md, *Going in, and leaving*, *Crossing*, *Copies of a zone*) is played on
-zone servers, as nine zones joined by gates, each a world of its own, and a full zone as several copies
+zone servers, as zones joined by gates (ten since the Hollow, 2026-11-27), each a world of its own, and a full zone as several copies
 of it, each a world of its own too (plans/mmo-scale-3-regions.md, phases 1-5, built 2026-11-22). A match
 server is told of a match with its players seated; a zone is a world players arrive in and leave while
 it runs, and walk out of into the next, so the control link carries more about one (`ZoneSpec`, every
@@ -619,7 +619,7 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
   ways (`ways`).
 - **A server started alone** (no control port) listens on a control port of its own on loopback,
   with a secret made at its start and never kept, and starts a zone server inside its own process that
-  registers there (`GameServer.startOwnZoneServer`): room for all nine zones, none for matches, on a port the
+  registers there (`GameServer.startOwnZoneServer`): room for every zone twice over, none for matches, on a port the
   system chooses for its players (`--zone-port`, `GRIDGAME_ZONE_PORT`: one of the operator's, opened
   as the server's own is, for a server reached through a firewall or a router; with the system's
   choice, any number of servers run side by side on one machine). Its players are told the address

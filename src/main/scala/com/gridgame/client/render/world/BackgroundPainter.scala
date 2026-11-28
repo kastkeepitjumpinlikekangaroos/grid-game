@@ -8,7 +8,7 @@ import org.lwjgl.opengl.GL11._
 import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegion}
 
 /**
- * The sky, sea, city, desert, space, snowfield, volcano, night or a building's dark behind the map,
+ * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk or a building's dark behind the map,
  * by the background the frame is under (its row of Backgrounds, by its id: a new background is a
  * method here and its case in `renderBackground`). It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
@@ -54,6 +54,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 7 => drawVolcanoBg()
       case 8 => drawNightBg()
       case 9 => drawIndoorsBg()
+      case 10 => drawDuskBg()
       case _ => drawSkyBg()
     }
   }
@@ -582,6 +583,96 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     // mist lying in the hollows
     shapeBatch.fillRectGradient(0f, h * 0.70f, w, h * 0.30f, 0.62f, 0.68f, 0.90f, 0f, 0.62f, 0.68f, 0.90f, 0f,
       0.62f, 0.68f, 0.90f, 0.16f, 0.62f, 0.68f, 0.90f, 0.16f)
+  }
+
+  /** The Hollow's endless autumn dusk (plans/mmo-zones-2-hollow.md): deep violet overhead through rose
+    * to a band of orange at the horizon, a few stars in the violet, a harvest moon big and low and the
+    * colour of a candle, and three ranks of hills near black against it, the far one with a castle's
+    * outline on it, two windows lit, the nearest with bare trees along it. Nothing in it moves (the
+    * sun went behind the hills and stayed there): only its leaves fall, which are the weather. */
+  private def drawDuskBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.40f, w, 0.16f, 0.09f, 0.28f, 0.52f, 0.24f, 0.40f)
+    verticalGradient(h * 0.40f, h * 0.62f, w, 0.52f, 0.24f, 0.40f, 0.96f, 0.56f, 0.28f)
+    verticalGradient(h * 0.62f, h, w, 0.96f, 0.56f, 0.28f, 0.40f, 0.18f, 0.16f)
+    val px = (camOffX * 0.02).toFloat
+    // a few stars in the violet, still
+    var i = 0
+    while (i < 26) {
+      val sx = (((hash(i * 3 + 4100).toFloat * w + px * 0.15f) % w) + w) % w
+      val sy = hash(i * 3 + 4101).toFloat * h * 0.30f
+      val sr = 0.6f + hash(i * 3 + 4103).toFloat * 0.8f
+      shapeBatch.fillOval(sx, sy, sr, sr, 1f, 0.92f, 0.86f, 0.35f + hash(i * 3 + 4102).toFloat * 0.35f, 8)
+      i += 1
+    }
+    // the harvest moon, low and big, a candle's colour, its glow over the horizon's band
+    val moonX = w * 0.30f + px * 0.2f; val moonY = h * 0.50f; val moonR = 56f
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(moonX, moonY, moonR * 3.4f, moonR * 2.6f, 0.60f, 0.34f, 0.12f, 0.22f, 0f, 32)
+    shapeBatch.setAdditiveBlend(false)
+    shapeBatch.fillOval(moonX, moonY, moonR + 2f, moonR + 2f, 0.80f, 0.46f, 0.26f, 1f, 36)
+    shapeBatch.fillOval(moonX, moonY, moonR, moonR, 1f, 0.80f, 0.46f, 1f, 36)
+    shapeBatch.fillOval(moonX - moonR * 0.10f, moonY - moonR * 0.12f, moonR * 0.86f, moonR * 0.84f, 1f, 0.87f, 0.58f, 1f, 36)
+    shapeBatch.fillOval(moonX - moonR * 0.32f, moonY - moonR * 0.22f, moonR * 0.24f, moonR * 0.19f, 0.95f, 0.76f, 0.46f, 1f, 14)
+    shapeBatch.fillOval(moonX + moonR * 0.26f, moonY + moonR * 0.14f, moonR * 0.30f, moonR * 0.22f, 0.95f, 0.76f, 0.46f, 1f, 14)
+    shapeBatch.fillOval(moonX - moonR * 0.06f, moonY + moonR * 0.46f, moonR * 0.15f, moonR * 0.11f, 0.95f, 0.76f, 0.46f, 1f, 12)
+    // the far rank, its rim lit by the last of the sunset, and the castle on it
+    drawHills(w, h, 0.66f, 0.11f, px * 0.5f, 61, 0.15f, 0.08f, 0.19f, 0.46f, 0.20f, 0.26f, 1.6f, sharp = true)
+    i = 1
+    while (i < HILL_PTS - 1) {
+      if (ridgePoint(i, w, h, 0.66f, 0.11f, px * 0.5f, 61, 23, sharp = true)) drawDuskCastle(_ridgeX, _ridgeY + 6f)
+      i += 1
+    }
+    // the middle rank, then the near one with its bare trees
+    drawHills(w, h, 0.78f, 0.06f, px, 67, 0.10f, 0.055f, 0.13f, 0.30f, 0.13f, 0.20f, 1.4f)
+    i = 1
+    while (i < HILL_PTS - 1) {
+      if (ridgePoint(i, w, h, 0.89f, 0.05f, px * 1.6f, 71, 2, sharp = false)) {
+        val x = _ridgeX; val y = _ridgeY + 3f
+        val k = 0.8f + hash(i * 7 + 4200).toFloat * 0.5f
+        val f = if ((i & 2) == 0) 1f else -1f
+        shapeBatch.strokeLine(x, y, x + f * 1f, y - 22f * k, 3f, 0.045f, 0.03f, 0.06f, 1f)
+        shapeBatch.strokeLine(x + f * 0.6f, y - 12f * k, x + f * 11f, y - 24f * k, 1.8f, 0.045f, 0.03f, 0.06f, 1f)
+        shapeBatch.strokeLine(x + f * 1f, y - 17f * k, x - f * 9f, y - 29f * k, 1.8f, 0.045f, 0.03f, 0.06f, 1f)
+        shapeBatch.strokeLine(x + f * 1f, y - 21f * k, x + f * 4f, y - 33f * k, 1.4f, 0.045f, 0.03f, 0.06f, 1f)
+      }
+      i += 1
+    }
+    drawHills(w, h, 0.89f, 0.05f, px * 1.6f, 71, 0.06f, 0.04f, 0.08f, 0.20f, 0.09f, 0.14f, 1.3f)
+    // the warm haze the sunset leaves lying in the hollows
+    shapeBatch.fillRectGradient(0f, h * 0.72f, w, h * 0.28f, 0.95f, 0.50f, 0.25f, 0f, 0.95f, 0.50f, 0.25f, 0f,
+      0.95f, 0.50f, 0.25f, 0.12f, 0.95f, 0.50f, 0.25f, 0.12f)
+  }
+
+  /** The Count's castle against the sunset, on the dusk's far hills: a keep, two towers with their
+    * spires, a curtain wall, all one dark outline, and two windows lit. */
+  private def drawDuskCastle(x: Float, y: Float): Unit = {
+    val r = 0.10f; val g = 0.05f; val b = 0.13f
+    shapeBatch.fillRect(x - 26f, y - 18f, 52f, 18f, r, g, b, 1f)            // the curtain wall
+    shapeBatch.fillRect(x - 12f, y - 40f, 22f, 40f, r, g, b, 1f)            // the keep
+    var k = 0
+    while (k < 4) {                                                         // its battlements
+      shapeBatch.fillRect(x - 12f + k * 6f, y - 44f, 4f, 4f, r, g, b, 1f)
+      k += 1
+    }
+    var s = 0
+    while (s < 2) {                                                         // two towers, their spires
+      val tx = if (s == 0) x - 24f else x + 16f
+      val th = if (s == 0) 30f else 36f
+      shapeBatch.fillRect(tx, y - th, 9f, th, r, g, b, 1f)
+      _fxXs(0) = tx - 2f; _fxYs(0) = y - th
+      _fxXs(1) = tx + 4.5f; _fxYs(1) = y - th - 15f
+      _fxXs(2) = tx + 11f; _fxYs(2) = y - th
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 3, r, g, b, 1f)
+      s += 1
+    }
+    // two windows lit in the keep
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(x - 4f, y - 28f, 8f, 8f, 0.9f, 0.6f, 0.2f, 0.35f, 0f, 12)
+    shapeBatch.fillOvalSoft(x + 4f, y - 20f, 8f, 8f, 0.9f, 0.6f, 0.2f, 0.35f, 0f, 12)
+    shapeBatch.setAdditiveBlend(false)
+    shapeBatch.fillRect(x - 5.2f, y - 30.5f, 2.6f, 4.4f, 1f, 0.84f, 0.45f, 1f)
+    shapeBatch.fillRect(x + 2.8f, y - 22.5f, 2.6f, 4.4f, 1f, 0.84f, 0.45f, 1f)
   }
 
   private def drawOceanBg(): Unit = {

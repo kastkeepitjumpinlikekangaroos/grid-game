@@ -11,6 +11,7 @@ object ParticleSystem {
   val KIND_SPARK  = 2 // twinkling 4-point star flare
   val KIND_SMOKE  = 3 // layered puff that swells and thins as it dies
   val KIND_SHARD  = 4 // small spinning triangular chip of debris
+  val KIND_LEAF   = 5 // a leaf falling: turning about its stem, spinning slowly, swaying side to side
 }
 
 /**
@@ -50,6 +51,9 @@ class ParticleSystem(val maxParticles: Int = 2048) {
   // Scratch triangle for KIND_SHARD (no per-particle allocation)
   private val _triXs = new Array[Float](3)
   private val _triYs = new Array[Float](3)
+  // ...and the four points of a leaf (KIND_LEAF)
+  private val _leafXs = new Array[Float](4)
+  private val _leafYs = new Array[Float](4)
 
   def activeCount: Int = count
 
@@ -215,6 +219,28 @@ class ParticleSystem(val maxParticles: Int = 2048) {
         shapeBatch.fillPolygon(_triXs, _triYs, 3, pr, pg, pb, a)
         shapeBatch.strokeLine(_triXs(0), _triYs(0), _triXs(1), _triYs(1), 1f,
           Math.min(1f, pr * 0.4f + 0.6f), Math.min(1f, pg * 0.4f + 0.6f), Math.min(1f, pb * 0.4f + 0.6f), a * 0.8f)
+
+      case 5 => // KIND_LEAF — a leaf falling (the Hollow's weather): it turns about its stem, so it
+        // thins to an edge and swells again, its underside a shade darker; it spins slowly one way or
+        // the other; and it sways from side to side as it falls. All of it from its age and its seed
+        val age = (1f - t) * maxLife(i)
+        val sd = seed(i)
+        val sp = sd * 6.2831853f
+        val turn = Math.cos(sp * 1.3f + age * (2.2f + sd * 1.6f)).toFloat
+        val ang = sp + age * (0.6f + sd * 0.9f) * (if (sd < 0.5f) 1f else -1f)
+        val lx = x(i) + Math.sin(sp * 0.7f + age * 1.7f).toFloat * s * 2.2f
+        val ly = y(i)
+        val c = Math.cos(ang).toFloat; val sn = Math.sin(ang).toFloat
+        val len = s * 1.7f
+        val wid = s * 0.9f * Math.max(0.18f, Math.abs(turn))
+        _leafXs(0) = lx + c * len;  _leafYs(0) = ly + sn * len
+        _leafXs(1) = lx - sn * wid; _leafYs(1) = ly + c * wid
+        _leafXs(2) = lx - c * len;  _leafYs(2) = ly - sn * len
+        _leafXs(3) = lx + sn * wid; _leafYs(3) = ly - c * wid
+        val k = if (turn < 0f) 0.74f else 1f
+        shapeBatch.fillPolygon(_leafXs, _leafYs, 4, pr * k, pg * k, pb * k, a)
+        shapeBatch.strokeLine(_leafXs(0), _leafYs(0), _leafXs(2), _leafYs(2), Math.max(0.6f, s * 0.22f),
+          pr * 0.62f, pg * 0.55f, pb * 0.5f, a * 0.8f)
 
       case _ =>
         if ((flags(i) & 4) != 0) shapeBatch.fillOvalSoft(x(i), y(i), s, s, pr, pg, pb, a, 0f, 8)

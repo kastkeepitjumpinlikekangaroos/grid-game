@@ -549,6 +549,9 @@ object GoldenFrames {
     Scene("edge_volcano", "the_crucible.json", (4, 30), s => edgeScene(s)),
     Scene("edge_night", "the_crypt.json", (4, 30), s => edgeScene(s)),
     Scene("edge_ocean", "the_cell.json", (4, 30), s => edgeScene(s), background = Some("ocean")),
+    // The Hollow's dusk (design/mmo.md, *How it looks*) over the crypt's graves; its leaves fall only on a
+    // clock that moves, so none here
+    Scene("edge_dusk", "the_crypt.json", (4, 30), s => edgeScene(s), background = Some("dusk")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach

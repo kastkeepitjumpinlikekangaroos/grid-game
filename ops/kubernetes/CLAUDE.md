@@ -45,7 +45,7 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
 | `Dockerfile` | one image for both servers (`gridgame:dev`): the two deploy jars and the worlds (the MMO's zones, `worlds/realm/`, among them: what its world is played as), on Temurin 21's JRE, as uid 10001 |
 | `build.sh` | builds the deploy jars with Bazel and the image from them, for this machine's processor |
 | `base/` | the servers, for any cluster with Agones in it (`kubectl apply -k base`, the secret made first: below): `central.yaml`, `match-servers.yaml`, `zone-servers.yaml` |
-| `overlays/kind/` | the same reached on this machine's localhost, the zone servers two of five zones each |
+| `overlays/kind/` | the same reached on this machine's localhost, the zone servers three of five zones each |
 | `node-tuning/` | a real cluster's nodes' socket buffers raised for the zone servers (*A node's receive buffers*): applied on its own, never on kind |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
@@ -140,7 +140,7 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   zone with it. The counter's count is the zones it hosts. **A building's inside is no zone to the
   fleet** (design/mmo.md, *Buildings*): a tavern, a shop or a bank is opened on the pod of the copy of
   the town it is entered from, beyond its room and not on its counter, since whoever is inside has left
-  the town and the pod plays the players it did; so the twenty-seven rooms of the world cost no pod.
+  the town and the pod plays the players it did; so the thirty rooms of the world cost no pod.
 - **Its size: three cores requested and no CPU limit, 1Gi of memory requested and 2Gi at most**, its
   JVM told four processors (`-XX:ActiveProcessorCount=4`) and four UDP sockets
   (`GRIDGAME_UDP_THREADS=4`), a heap of half its memory: what a zone's seats were measured on (the world
@@ -577,16 +577,17 @@ map ports it is told of, so ten GameServers at once at most). The node image is 
 Kubernetes and has its `matches` and `zones` counters (Counters and Lists, on by default). The image is
 loaded into the node (`kind load docker-image`), never pushed anywhere.
 
-**The MMO's world on kind** (the overlay, since 2026-11-22): two zone servers of five zones each (the
-`zones` counter's capacity 5, the autoscaler held between ten zones' room and fourteen: never a third
-pod), so the nine zones and a spare fit on two pods, and a walk through a gate crosses from one pod to
-the other (the director opens each zone on the one with the most room, so they alternate); a quarter of
-a core and 512Mi requested each, a laptop's share. The match servers keep the other eight ports (their
-autoscaler's most, 128 slots). **Past nine zones it needs more room** (the world's zones and a spare: ten
-is all two pods of five hold): a third zone server of five (the fleet's `replicas` 3, its autoscaler's
-`minCapacity` the zones and a spare and its `maxCapacity` 15, never a fourth pod), with the match servers'
-autoscaler held to seven pods (`maxCapacity` 112) so the ten ports still hold every GameServer; kind maps
-only the ports it was made with, so an eleventh would mean making the cluster again.
+**The MMO's world on kind** (the overlay, since 2026-11-22): three zone servers of five zones each since
+the Hollow made the world ten (2026-11-27; two of five, ten zones' room, held the nine and a spare): the
+`zones` counter's capacity 5, the autoscaler held between eleven zones' room (the world's zones and a
+spare) and fifteen, never a fourth pod; and a walk through a gate crosses from one pod to another (the
+director opens each zone on the one with the most room, so they take turns); a quarter of a core and
+512Mi requested each, a laptop's share. The match servers keep the other seven ports (their autoscaler
+held to seven pods, `maxCapacity` 112: it was eight, 128), so the ten ports still hold every GameServer;
+kind maps only the ports it was made with, so an eleventh would mean making the cluster again. Fifteen
+zones' room holds the world at fourteen and its spare; a fifteenth zone would need a fourth pod, and so a
+port taken from the match servers. `kind-up.sh` waits for the three. (Not run here when it was written:
+no Docker on that machine; the numbers are the groundwork's recipe, plans/mmo-zones-1-groundwork.md.)
 
 Every client comes into kind through Docker's NAT, from one address, which the central server's
 limit of five connections a minute from an address would hold every player to together: the overlay

@@ -5,8 +5,9 @@ object Constants {
   val GRID_SIZE: Int = 1000
   // The most a map may be across, either way: a Position runs from 0 to one less. The lobbies' maps
   // are 240 at most and a zone of the MMO's world 800 with its aprons; its whole world, which the
-  // zones are cut from (worlds/the_realm.json, scripts/generate_realm.py), is 2220 square with the
-  // nine zones and grows by 720 a column or row of zones added (five columns: 3660 by 2220). Nothing
+  // zones are cut from (worlds/the_realm.json, scripts/generate_realm.py), was 2220 square with the
+  // nine zones and grows by 720 a column or row of zones added (four columns since the Hollow: 2940 by
+  // 2220; five: 3660 by 2220). Nothing
   // is sized by it: a Position is checked against it, and goes on the wire as two shorts
   val MAX_WORLD_SIZE: Int = 3700
   val CELL_SIZE_PX: Int = 20

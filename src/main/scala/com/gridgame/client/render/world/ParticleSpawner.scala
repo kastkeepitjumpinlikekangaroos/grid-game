@@ -46,7 +46,7 @@ private[render] final class ParticleSpawner(ctx: RenderContext) {
     weatherParticles.emit(x, y, vx, vy,
       plife = life, pr = wt.r, pg = g, pb = wt.b, palpha = wt.alpha + near * wt.alphaNear,
       psize = wt.size + near * wt.sizeNear,
-      additive = wt.additive, shrink = wt.shrink, soft = wt.soft)
+      additive = wt.additive, shrink = wt.shrink, soft = wt.soft, pkind = wt.kind)
   }
 
   private var ambientSpawnAccum: Float = 0f

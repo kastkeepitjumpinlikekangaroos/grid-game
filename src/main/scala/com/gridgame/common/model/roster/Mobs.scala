@@ -83,7 +83,8 @@ private[model] object Mobs {
 
   import CharacterId._
 
-  /** Every mob, in id order: the zones' first nine, then four more a zone. */
+  /** Every mob, in id order: the nine zones' first nine, then four more of each of them, then each zone
+    * added since, its five. */
   val characters: Seq[CharacterDef] = Seq(
     mob(GiantRat, "Giant Rat", "The Citadel's orchards are full of them. Quick, and its bite is small.",
       "mob_rat", MOB_NIP, health = 55, pace = 0.80f, runs(aggro = 9f, every = 900)),
@@ -192,6 +193,19 @@ private[model] object Mobs {
     mob(StymphalianBird, "Stymphalian Bird", "Bronze-feathered, and it roosts in the fallen temples. It looses its feathers like arrows from a few cells off.",
       "mob_stymphalian", MOB_QUILL, health = 50, pace = 0.88f, runs(aggro = 11f, every = 950, standOff = 4.5f)),
     mob(BronzeBull, "Bronze Bull", "Forged, not born, and loose on the cypress hills. It is slow to turn, and its breath is a furnace.",
-      "mob_bull", MOB_FIRE_SMASH, health = 230, pace = 0.42f, lumbers(aggro = 8f, every = 1800))
+      "mob_bull", MOB_FIRE_SMASH, health = 230, pace = 0.42f, lumbers(aggro = 8f, every = 1800)),
+
+    // ── The Hollow (the first zone added since the nine, all five its own): the moors, the pumpkin
+    // fields, the russet wood, the manor grounds, the briars ──
+    mob(Werewolf, "Werewolf", "The moors are its own after dusk, and in the Hollow it is always after dusk. Nothing here is quicker.",
+      "mob_werewolf", MOB_CLAWS, health = 80, pace = 0.92f, runs(aggro = 11f, every = 900)),
+    mob(LanternJack, "Lantern Jack", "A pumpkin grew too big to carry in, and got up. Slow, and there is a fire in its head.",
+      "mob_lanternjack", MOB_FIRE_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800)),
+    mob(CarrionCrow, "Carrion Crow", "The russet wood is black with them. They come down a murder at a time, and each peck is small.",
+      "mob_crow", MOB_PECK, health = 40, pace = 0.90f, runs(aggro = 11f, every = 850)),
+    mob(HauntedArmour, "Haunted Armour", "The suits in the manor's hall walk its grounds now. Nobody is in them.",
+      "mob_armour", MOB_SMASH, health = 230, pace = 0.34f, lumbers(aggro = 7f, every = 1900)),
+    mob(Mandrake, "Mandrake", "Pull one up and it screams. Leave it and it pulls itself up, and spits.",
+      "mob_mandrake", MOB_SPORES, health = 45, pace = 0.78f, runs(aggro = 9f, every = 1000, standOff = 3.5f))
   )
 }

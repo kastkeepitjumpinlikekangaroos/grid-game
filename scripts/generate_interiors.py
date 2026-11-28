@@ -62,7 +62,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 METAL, ENERGY_FIELD = 13, 15
 
-TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis")
+TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
+         "hollow")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -77,6 +78,7 @@ TITLES = {
     "cinderlands_shop": "The Forge Goods", "cinderlands_tavern": "The Ember Hearth", "cinderlands_bank": "The Obsidian Vault",
     "dunes_shop": "The Caravan Bazaar", "dunes_tavern": "The Thirsty Camel", "dunes_bank": "The Sandstone Treasury",
     "acropolis_shop": "The Agora Emporium", "acropolis_tavern": "The Laurel Cup", "acropolis_bank": "The Temple Treasury",
+    "hollow_shop": "The Curio Cabinet", "hollow_tavern": "The Headless Horseman", "hollow_bank": "The Count's Coffers",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -182,6 +184,8 @@ THEMES = {
     "dunes":       dict(wall=dict(tavern=WALL, shop=WALL, bank=WALL),
                         floor=dict(tavern=SAND, shop=STONE, bank=STONE), light=BRAZIER, banner=URN,
                         instead=dict(shop={COUNTER: STALL})),
+    "hollow":      dict(wall=dict(tavern=HOUSE, shop=HOUSE, bank=CASTLE),
+                        floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=LANTERN),
 }
 
 def interior(town, building):

@@ -58,6 +58,10 @@ class WorldRegistryTest {
     assertEquals((1, 1), WorldRegistry.mmoZoneCell(WorldRegistry.MmoHubZone))
     assertEquals((0 to 2).flatMap(r => (0 to 2).map(c => (c, r))),
       WorldRegistry.MmoZones.take(9).map(WorldRegistry.mmoZoneCell))
+    // ...and the Hollow west of the Necropolis, with the sea north and south of it until its neighbours come
+    assertEquals((-1, 1), WorldRegistry.mmoZoneCell("hollow"))
+    assertEquals("necropolis", WorldRegistry.mmoNeighbour("hollow", "east"))
+    assertEquals("hollow", WorldRegistry.mmoNeighbour("necropolis", "west"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -79,6 +83,9 @@ class WorldRegistryTest {
       assertEquals(s"${town}_$b", 9 + 3 * t + k, WorldRegistry.mmoZoneIndex(s"${town}_$b"))
     assertEquals(4, WorldRegistry.mmoZoneIndex("citadel"))
     assertEquals("the Citadel's tavern", 22, WorldRegistry.mmoZoneIndex("citadel_tavern"))
+    // The first zone added since, and its insides: the numbers they were given, never to move
+    for ((zone, i) <- Seq("hollow", "hollow_shop", "hollow_tavern", "hollow_bank").zipWithIndex)
+      assertEquals(zone, 36 + i, WorldRegistry.mmoZoneIndex(zone))
     // ...each zone added since right before its town's three insides
     for (zone <- WorldRegistry.MmoZones.drop(nine.size)) {
       val i = WorldRegistry.mmoZoneIndex(zone)

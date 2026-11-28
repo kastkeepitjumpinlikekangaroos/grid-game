@@ -97,7 +97,9 @@ object Townsfolk {
     "colony" -> Seq(Pilot, Spaceman, Android, Cyborg, Hacker, Soldier, Chef, Blacksmith),
     "cinderlands" -> Seq(Blacksmith, Pyromancer, Ember, MagmaKnight, Earthshaker, Runesmith, Alchemist, Inferno),
     "dunes" -> Seq(Sandstorm, Anubis, Mummy, Djinn, Gladiator, Gambler, Sphinx, Mudslinger),
-    "acropolis" -> Seq(Cleric, Gladiator, Centaur, Musician, Medusa, Minotaur, Harpy, Astronomer)
+    "acropolis" -> Seq(Cleric, Gladiator, Centaur, Musician, Medusa, Minotaur, Harpy, Astronomer),
+    // ...and each zone added since: the Hollow's, the night's gentry and the dead the Necropolis never housed
+    "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

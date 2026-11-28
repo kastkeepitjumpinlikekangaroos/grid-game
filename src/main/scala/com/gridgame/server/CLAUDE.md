@@ -265,7 +265,7 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   kept long enough, and hourly the refresh tokens of logins that ran out; its zones' director, on the
   control port's servers, or, with no control port, on a zone server it starts inside its own
   process as it starts, `startOwnZoneServer`: a control port of its own on loopback with a secret made
-  then, room for all nine zones and a second copy of each (`OwnZoneRoom`) and no match, its players on
+  then, room for every zone and a second copy of each (`OwnZoneRoom`) and no match, its players on
   `--zone-port` or a port the system chooses and told 0.0.0.0, the host they logged in to), `ChatRelay`, `MatchEnd`
   (the end of a match: standings, on kills less deaths, saved results, ratings; the match comes down
   even if saving them fails — design/match-flow.md; the part that happens where the match is played,

@@ -214,7 +214,8 @@ they concern, and with the datagram to everyone else who saw: design/mmo.md, *To
 near*), in a zone of the MMO's world CROSSING (to the packet's player alone, by TCP: what became of
 their step onto a gate's pad, `CrossingWord` in [53], the zone the gate leads to in [58], its place in
 `WorldRegistry.MmoAllZones` (`mmoZoneIndex`: the nine zones 0-8 as they always were, then the insides of
-their towns' buildings, a building's door being a gate: design/mmo.md, *Buildings*): GOING, from the zone they leave as they go, the cut after which the client
+their towns' buildings, 9-35, a building's door being a gate: design/mmo.md, *Buildings*, then each zone
+added since with its three insides, the Hollow 36-39): GOING, from the zone they leave as they go, the cut after which the client
 takes nothing that zone says, or, naming the zone they are in, as they are moved with it to its copy on
 another server, theirs draining (design/mmo.md, *A zone server drained*); IN_A_FIGHT, FULL or NO_ROOM,
 the step refused, from the same zone;

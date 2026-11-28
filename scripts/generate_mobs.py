@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generate the sheets of the MMO's mobs (sprites/mob_*.png): one for each land of each zone of the
-world (design/mmo.md, *Mobs*; scripts/SPRITES.md, *The mobs*). The zones' first mobs, one a zone, are
-in a file for each row of the world; the mobs of a zone's other four lands in a file for the zone.
+world (design/mmo.md, *Mobs*; scripts/SPRITES.md, *The mobs*). The nine zones' first mobs, one a zone,
+are in a file for each row of the world; the mobs of a zone's other four lands in a file for the zone;
+and a zone added since the nine has all five of its mobs in a file of its own (the Hollow's).
 
     python3 scripts/generate_mobs.py            # run from the repo's root
 """
@@ -23,6 +24,7 @@ from generate_mobs_colony import MOB_COLONY_DRAW_FUNCTIONS
 from generate_mobs_cinderlands import MOB_CINDERLANDS_DRAW_FUNCTIONS
 from generate_mobs_dunes import MOB_DUNES_DRAW_FUNCTIONS
 from generate_mobs_acropolis import MOB_ACROPOLIS_DRAW_FUNCTIONS
+from generate_mobs_hollow import MOB_HOLLOW_DRAW_FUNCTIONS
 
 # The world's three rows, each with the first mobs of its three zones, and then each zone's other four
 ROWS = [
@@ -38,6 +40,8 @@ ROWS = [
     ("cinderlands", MOB_CINDERLANDS_DRAW_FUNCTIONS),
     ("dunes", MOB_DUNES_DRAW_FUNCTIONS),
     ("acropolis", MOB_ACROPOLIS_DRAW_FUNCTIONS),
+    # the zones added since the nine: all five of each's mobs in its own file
+    ("hollow", MOB_HOLLOW_DRAW_FUNCTIONS),
 ]
 
 

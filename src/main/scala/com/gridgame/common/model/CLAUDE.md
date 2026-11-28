@@ -22,7 +22,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 156, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 161, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -137,7 +137,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; seventeen layers of the thirty-one the renderer's
+  ground built in pieces, and blocks, take none; eighteen layers of the thirty-one the renderer's
   five bits a layer have room for, and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
@@ -173,7 +173,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
-   seventeen are taken). A ground
+   eighteen are taken; a layer added since the nine zones' goes on the top, so none is renumbered). A ground
    that is another ground with a little something on it (tall grass, snow in drifts, cracked earth:
    the detail grounds a map lays in swathes over the plain one) is meant to share: list it with its
    plain ground in `GroundEdges.detailOf`, which gives it the layer and has `GroundEdgesTest` hold its

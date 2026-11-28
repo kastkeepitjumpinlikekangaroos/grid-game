@@ -86,6 +86,10 @@ REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE
 THRESHOLD, FLOORBOARDS, RUG = 94, 95, 96
 TAVERN_SIGN, SHOP_SIGN, BANK_SIGN = 97, 98, 99
 TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX = 100, 101, 102, 103, 104, 105
+# the Hollow's (the MMO's autumn at dusk): its grass, and the two drifts laid over it (fallen maple leaves,
+# heather: each shares the grass's layer, GroundEdges.detailOf), its maples, a field of pumpkins (built in
+# rows, as wheat is), black iron railings (a block, as the fence), a witch's cauldron on its fire (lit)
+AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON = 106, 107, 108, 109, 110, 111, 112
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1432,7 +1436,10 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    THRESHOLD: (250, 176, 96), FLOORBOARDS: (198, 136, 86), RUG: (190, 54, 62),
                    TAVERN_SIGN: (52, 150, 84), SHOP_SIGN: (58, 108, 214), BANK_SIGN: (130, 72, 190),
                    TABLE: (130, 84, 50), BARREL: (120, 80, 46), COUNTER: (100, 60, 38), SHELF: (90, 58, 36),
-                   HEARTH: (240, 120, 40), STRONGBOX: (70, 74, 100)}
+                   HEARTH: (240, 120, 40), STRONGBOX: (70, 74, 100),
+                   # the Hollow's: its grass and drifts, its maples orange, its pumpkins, the iron black, the cauldron's green
+                   AUTUMN_GRASS: (156, 138, 74), RED_LEAVES: (178, 98, 52), HEATHER: (140, 94, 134), MAPLE: (226, 110, 34),
+                   PUMPKINS: (196, 112, 40), IRON_FENCE: (40, 38, 50), CAULDRON: (155, 232, 106)}
 
 
 def preview(m, out):

@@ -189,6 +189,13 @@ object CharacterId {
   val Satyr: CharacterId = CharacterId(154.toByte, "Satyr")
   val StymphalianBird: CharacterId = CharacterId(155.toByte, "StymphalianBird")
   val BronzeBull: CharacterId = CharacterId(156.toByte, "BronzeBull")
+  // ...and each zone added since the nine, its five, in the order its lands' mobs are named
+  // (generate_realm.MOBS: its first mob first). The Hollow
+  val Werewolf: CharacterId = CharacterId(157.toByte, "Werewolf")
+  val LanternJack: CharacterId = CharacterId(158.toByte, "LanternJack")
+  val CarrionCrow: CharacterId = CharacterId(159.toByte, "CarrionCrow")
+  val HauntedArmour: CharacterId = CharacterId(160.toByte, "HauntedArmour")
+  val Mandrake: CharacterId = CharacterId(161.toByte, "Mandrake")
 
   val DEFAULT: CharacterId = Spaceman
 

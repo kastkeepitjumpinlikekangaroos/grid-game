@@ -112,6 +112,7 @@ CATEGORIES = (
     ("generate_mobs_cinderlands", "MOB_CINDERLANDS_DRAW_FUNCTIONS"),
     ("generate_mobs_dunes", "MOB_DUNES_DRAW_FUNCTIONS"),
     ("generate_mobs_acropolis", "MOB_ACROPOLIS_DRAW_FUNCTIONS"),
+    ("generate_mobs_hollow", "MOB_HOLLOW_DRAW_FUNCTIONS"),
 )
 
 

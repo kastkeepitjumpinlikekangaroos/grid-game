@@ -89,15 +89,16 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's forty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its nine
+The MMO's fifty mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its ten
 zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
 to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
 `scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
 Yeti, the Wild Boar, the Reef Crab; the Shambler, the Giant Rat, the Scrap Drone; the Magma Brute,
 the Jackal, the Marble Colossus); the four that came to each zone's other lands are in a file for the
 zone, `scripts/generate_mobs_<zone>.py` (`generate_mobs_citadel.py`: the Scarecrow, the Goose, the
-Badger, the Ogre). `python3 scripts/generate_mobs.py` writes all forty-five, and a zone's file run by
-itself its four; `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+Badger, the Ogre); a zone added since has its five in its file (`generate_mobs_hollow.py`: the
+Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake). `python3
+scripts/generate_mobs.py` writes all fifty, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
 the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
 `MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
 golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
@@ -126,6 +127,15 @@ What is a mob's own:
 - **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee):
   nothing of it on the foot line, wings up in one stride frame and down in the other; the lint's
   note that it "hovers" is meant.
+- **What the Hollow's five taught** (2026-11-27, `generate_mobs_hollow.py`, each judged on the
+  Hollow's own grounds in a scratch picture before the golden frames): the lint is right about
+  reach, the Werewolf's head first reaching 26.5 units sideways, a hair inside the tile's 26.6, and
+  set back to 12.6 from its middle; a stride whose frames are alike is a mob sliding (the Carrion
+  Crow's two hops were one picture until the second was drawn lower, its wings and tail moved); a bird
+  drawn a bird's size is a pin from a screen away, so the Crow is drawn a third bigger than it would
+  be (`CROW_K`) and its back view kept dark, a sheen down its middle and no more; a coat in profile
+  opens at its front edge, not down the middle (the Lantern Jack's); and claws and toes a unit or two
+  past the soles, which the lint names, are meant.
 
 ## Style: MapleStory
 

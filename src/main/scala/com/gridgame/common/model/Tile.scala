@@ -1062,6 +1062,77 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Hollow's (plans/mmo-zones-2-hollow.md; scripts/generate_tiles.py, *The Hollow*): an autumn at dusk that
+  // never ends. Its turf gone to straw and the two drifts laid over it, the maples that read from a screen away,
+  // a field of pumpkins, black iron, and a witch's cauldron on its fire.
+
+  /** The Hollow's ground: turf gone ochre and olive, its tufts to straw. A layer of its own in
+    * [[GroundEdges]], above the grass's; its two drifts share it. */
+  case object AutumnGrass extends Tile {
+    val id = 106
+    val name = "autumn_grass"
+    val walkable = true
+    val color = 0xFF9C8A4A // Autumn turf
+  }
+
+  /** Fallen maple leaves on the autumn grass, red over gold, a few to a cell: a detail of [[AutumnGrass]]. */
+  case object RedLeaves extends Tile {
+    val id = 107
+    val name = "red_leaves"
+    val walkable = true
+    val color = 0xFFA37540 // Autumn turf under fallen leaves
+  }
+
+  /** Low heather in purple cushions on the autumn grass: the moors' own drift, a detail of [[AutumnGrass]]. */
+  case object Heather extends Tile {
+    val id = 108
+    val name = "heather"
+    val walkable = true
+    val color = 0xFF977D5C // Turf in heather
+  }
+
+  /** A maple: a round crown of orange, of red, of gold, or one half bare, the brightest thing on the
+    * Hollow's ground. */
+  case object Maple extends Tile {
+    val id = 109
+    val name = "maple"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = AutumnGrass
+    val color = 0xFFE8832A // Pumpkin-orange leaves
+  }
+
+  /** A field of pumpkins in rows along the world's x on dark soil, a vine along each row and the
+    * pumpkins at steps that come round with the cell: built in pieces as [[Wheat]] is (no layer in
+    * [[GroundEdges]]), for a plot's rectangle. */
+  case object Pumpkins extends Tile {
+    val id = 110
+    val name = "pumpkins"
+    val walkable = true
+    val color = 0xFF5E4232 // Dark soil
+  }
+
+  /** Black wrought-iron railings on a stone foot, spear points along their top: built a cell at a
+    * time, as the [[Fence]] is, and it stops a shot as the wooden one does. */
+  case object IronFence extends Tile {
+    val id = 111
+    val name = "iron_fence"
+    val walkable = false
+    val color = 0xFF2E2C38 // Wrought iron
+  }
+
+  /** A witch's cauldron on its fire: an iron pot of green brew, bubbles rising, which sheds a green
+    * light on the ground round it. */
+  case object Cauldron extends Tile {
+    val id = 112
+    val name = "cauldron"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Marsh
+    val color = 0xFF9BE86A // Witch green
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1074,7 +1145,8 @@ object Tile {
     Stall, Crates, Statue, Banner, Lamp, Haystack, Tent, Column, Well,
     TallGrass, LeafLitter, SnowDrift, CrackedIce, Shells, Ripples, Scoria, Rubble, CrackedEarth,
     Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone,
-    Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox
+    Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox,
+    AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

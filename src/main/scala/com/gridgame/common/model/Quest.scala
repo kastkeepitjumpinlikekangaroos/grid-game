@@ -60,7 +60,8 @@ object QuestDef {
    * a camp and dead to a blow or two, are asked for by the dozen, and the ones that lumber, a fight
    * each in twos and threes, by the handful; a big land's quest is long and a small one's short.
    * Then the nine escorts, one for each zone's traveller (ids 45 on, as their givers'), each to the
-   * zone whose ground its traveller is of: a zone sends one and takes one in.
+   * zone whose ground its traveller is of: a zone sends one and takes one in. Then each zone added
+   * since, its quests as its people are (the Hollow's five, 54 to 58).
    */
   val all: Seq[QuestDef] = Seq(
     QuestDef(0, "Rats in the Orchards", giver("aldric"), GiantRat, 50,
@@ -223,7 +224,7 @@ object QuestDef {
       thanks = "The flats are quiet, apart from the gulls."),
 
     // ── The Necropolis: the burial fields round its gates, its dead wood, its fen, its broken town ──
-    QuestDef(25, "Bones in the Barrows", giver("anselm"), Skeleton, 15,
+    QuestDef(25, "Bones in the Barrows", giver("anselm"), Skeleton, 16,
       offer = "The dead of the burial fields will not lie still. Skeletons claw their way out of the barrows every night, and they come at the living with whatever is left of their hands. " +
         "Lay them to rest.",
       underway = "The skeletons walk the burial fields just past the gates. Strike quickly, they are not slow.",
@@ -389,7 +390,41 @@ object QuestDef {
     escort(53, "No Laughing Matter", "merriweather", to = "citadel",
       offer = "I came north to make the jarls laugh. They did not laugh. They are still not laughing. " +
         "Take me home to the Citadel, east and then south, where people at least pretend.",
-      ready = "The Citadel! Laughter, bells, people who appreciate a joke. Here is my purse, friend. Well earned.")
+      ready = "The Citadel! Laughter, bells, people who appreciate a joke. Here is my purse, friend. Well earned."),
+
+    // ── Each zone added since the nine: its quests, its givers' ids. The Hollow: the moors, the pumpkin
+    // fields round its town, the russet wood, the manor grounds, the briars (its traveller's escort, Hue
+    // home to the Tangle, is written with the Tangle) ──
+    QuestDef(54, "Keep Off the Moors", giver("grimm"), Werewolf, 40,
+      offer = "Nobody has come up the south road in a week, and the moors are why. The werewolves have them, and in the Hollow it is always dusk. " +
+        "I have been burgomaster for three hundred years, and I should like the post to stay dull. Thin them out for me.",
+      underway = "The werewolves run the moors, down the south road past the gorge. They are quick, so keep your back to something.",
+      ready = "The south road is open, and the post stays dull. The Hollow is grateful, in its quiet way.",
+      thanks = "Nothing has happened all week. Splendid."),
+    QuestDef(55, "The Great Pumpkins", giver("barnaby"), LanternJack, 25,
+      offer = "I grew them for the fair, the biggest pumpkins the Hollow ever saw. Then the biggest got up and walked off into the fields, with a fire in its head. " +
+        "Bring them down for me. The scythe? It is for the harvest. Only the harvest.",
+      underway = "They lumber about the pumpkin fields round the town. Mind the fire in their heads.",
+      ready = "That is the harvest in, one way or another. The fair will have its pies.",
+      thanks = "Not a pumpkin has walked off since. Have a pie."),
+    QuestDef(56, "A Murder of Crows", giver("wren"), CarrionCrow, 15,
+      offer = "Every scarecrow I string up in the russet wood, the crows have unpicked by morning, stitch by stitch. " +
+        "I have run out of string, and of patience. Drive them off for me.",
+      underway = "The crows come down in murders all over the russet wood around us. Each peck is small, but there are many.",
+      ready = "Quiet branches at last. My scarecrows will hang a whole night now.",
+      thanks = "The wood is quiet. My scarecrows send their regards."),
+    QuestDef(57, "Knights Out", giver("graves"), HauntedArmour, 12,
+      offer = "The suits of armour have left the hall, and they are trampling the hedges. The master would be mortified, were the master in. " +
+        "Kindly return them to their places. In pieces, if need be.",
+      underway = "The suits clank about the manor grounds around us. Slow, but they hit like a falling portcullis.",
+      ready = "The hedges are safe and the hall is tidy. Most satisfactory. The master need never know.",
+      thanks = "The grounds are in order. Do wipe your feet."),
+    QuestDef(58, "Pulling Up Roots", giver("hazel"), Mandrake, 18,
+      offer = "I need mandrakes for the pot, and they have stopped waiting to be picked. They pull themselves up and spit at me. " +
+        "Bring them down, and mind your ears. They scream.",
+      underway = "The mandrakes skulk about the briars around us. They spit from a few cells off, so close in fast.",
+      ready = "A good haul. The pot will bubble for a month.",
+      thanks = "The briars are quiet, and my cauldron is full.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
