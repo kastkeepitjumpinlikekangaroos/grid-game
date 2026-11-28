@@ -61,9 +61,10 @@ object GLProjectileRenderers {
 
   /** The renderer for a projectile of `pType` thrown by character `charId` (a CharacterId's id, or
     * -1 when nobody knows who threw it): the thrower's own look for the type, else the type's.
-    * Null if the type has none. No Option allocation. */
+    * Null if the type has none. No Option allocation. An id past 127 is a negative byte (the mobs from
+    * 128 on): only -1 means nobody knows (it asked `>= 0`, and the Kitsune's foxfire, 175, was the Wisp's). */
   def getRenderer(charId: Byte, pType: Byte): Renderer = {
-    if (charId >= 0) {
+    if (charId != -1) {
       val own = _byChar(pType & 0xFF)
       if (own != null) {
         val r = own(charId & 0xFF)
@@ -691,7 +692,7 @@ object GLProjectileRenderers {
     * its embers in: its look's own, or -1 where the look has none of its own (the thrower's colour).
     * It follows [[getRenderer]]: the thrower's look for the type where they have one, else the type's. */
   def glowOf(charId: Byte, pType: Byte): Int = {
-    if (charId >= 0) {
+    if (charId != -1) {
       val own = _byChar(pType & 0xFF)
       if (own != null && own(charId & 0xFF) != null) {
         val g = _glowByChar(pType & 0xFF)
@@ -758,6 +759,8 @@ object GLProjectileRenderers {
   glow(ProjectileType.MOB_SPLASH, 0x5CB8FA)
   glow(ProjectileType.MOB_SNOWBALL, 0xE6F2FF)
   glow(ProjectileType.MOB_WISP, 0x80FAD1)
+  // the Shogunate's Kitsune throws the fen's ghost light as foxfire, in its tails' blue
+  only(CharacterId.Kitsune, ProjectileType.MOB_WISP, energyBolt(0.42f, 0.70f, 1f, 10.5f, ORB_SPIRIT), 0x6BAEFF)
   glow(ProjectileType.MOB_SHARD, 0xDB80FA)
   glow(ProjectileType.MOB_QUILL, 0xDB9942)
   glow(ProjectileType.MOB_EMBER, 0xFF8C26)

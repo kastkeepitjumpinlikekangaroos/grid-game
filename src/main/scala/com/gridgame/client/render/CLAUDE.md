@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle or clouds behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds or blossom behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -200,7 +200,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   wanders from place to place) the next stands on it, each level below the highest drawn a step
   darker (`Cliffs.light`), and deep inside a wide mass the highest breaks up into separate heights;
   here and there on a wide top stands a prop of the map's own (a pine, a boulder, a cactus:
-  `Cliffs.crown`), drawn from its own tile's art.
+  `Cliffs.crown`), drawn from its own tile's art; never a snowman under the Shogunate's spring, where a boulder
+  stands in its place (`Cliffs.NoSnowmenUnder`, by the sky of the zone whose ground the cell is,
+  `WorldData.skyOfGround`, which `TerrainTables` and the menus' pictures ask as they work out the crowns).
   - **It is drawn a cell at a time in the depth pass, where its block was.** A cell with its rock all
     round it at a level draws that level's whole top, one quad that is exactly its diamond
     (`GLTileRenderer.drawTop`), as the ground's diamonds are, and a little past its two near edges,
@@ -854,7 +856,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
@@ -1217,6 +1219,21 @@ one blue with distance and the nearest white, two far peaks with snow on their t
 far rank; nothing moves in it but the cloud, drifting slowly. It has no weather. The HUD letters its regions
 in brass inked in midnight blue (`Face.Brass`).
 
+`blossom` is the Shogunate's (2026-11-28: design/mmo.md, *How it looks*), graded with the bright ones at the sky's
+own ambient, 0.625 (my call: a clear spring day, its ground grass and fallen petals; the render audit's edges were
+not measured on its grounds). Its sky (`drawBlossomBg`) is a pale clear blue going to peach and pink at the
+horizon in three bands of gradient, a few of the sky's cel clouds drifting; the mountain large and off to one
+side (`drawBlossomMountain`: its outline a cone swept in at the sides and cut flat at the top, laid out as a
+ribbon over its own heightfield as the hills are, its right flank a shade darker, a white cap with a ragged foot);
+and before it three ranks of hills (`drawHills`), the far one blue-grey with a pagoda's outline on it here and
+there (`drawPagoda`: five tiers, each a roof with its ends turned up over a narrower storey, a spire), the middle
+one pink with blossom in clumps along its top, a pale one and a deep one by turns, the nearest a darker
+blue-grey; nothing moves in it but the clouds. Its weather is petals (`Backgrounds.Petals`): ten a second, pink,
+coming down slowly on a breeze in front of the world, more than the Hollow's leaves and fewer than snow, each a
+petal turning as it falls, drawn by the particle system's own case for it with nothing allocated
+(`ParticleSystem.KIND_PETAL`: the leaf's case, but an oval of eight points turned with the petal where the leaf
+is a lozenge with a midrib). The HUD letters its regions in blossom pink inked in midnight (`Face.Blossom`).
+
 **A background is a row** (`Backgrounds`, in core, since 2026-11-27: plans/mmo-zones-1-groundwork.md).
 Its name (one of common/model `Background.Names`, which the map editor offers), its id (what the frame
 keeps, `bgType`, and `world/BackgroundPainter` draws its sky by), its grade (`Bright`, the daylight
@@ -1265,7 +1282,9 @@ its fire, out in its briars) is the one green light a prop sheds: the green of i
 along its roads and in its dark lands) sheds a cool cyan-green (0.49, 0.96, 0.78) at 0.4, 72 wide, low on
 the ground and breathing slowly, each in its own time. The Aerie's `lightning_rod`, its road lights, sheds a
 pale blue (0.62, 0.84, 1) at 0.4, 92 wide, from the crackle at its tip 22 units up: steady but for a flicker
-now and then as the crackle jumps, each rod in its own time. The volcano's embers are weather, as the snow is
+now and then as the crackle jumps, each rod in its own time. The Shogunate's `stone_lantern`, its road light,
+sheds a lamp's warm light from its fire-box 20 units up: (1, 0.82, 0.52) at 0.4, 90 wide, flickering a little,
+each in its own time. The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot.
 
 ## Performance

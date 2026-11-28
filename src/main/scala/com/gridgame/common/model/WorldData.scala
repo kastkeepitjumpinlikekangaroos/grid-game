@@ -108,6 +108,25 @@ class WorldData(
   /** The background of the zone across gate `i`, or null if the map doesn't say. */
   def skyOf(i: Int): String = gateArray(i).sky
 
+  /** The sky of the zone whose ground (x, y) is: the map's own on its own ground, and on its apron, past one of
+    * its borders (past two at a corner: the one it is further past), the sky the gate through that border names;
+    * the map's own wherever it doesn't say. What stands on a mountain's top asks it (`Cliffs.crown`): a zone's
+    * map shows the next zone's range past its border. Allocates nothing. */
+  def skyOfGround(x: Int, y: Int): String = {
+    if (inPlay(x, y)) return background
+    val west = playX0 - x; val east = x - (playX1 - 1); val north = playY0 - y; val south = y - (playY1 - 1)
+    var side = 0; var most = west
+    if (east > most) { side = 1; most = east }
+    if (north > most) { side = 2; most = north }
+    if (south > most) { side = 3; most = south }
+    var i = 0
+    while (i < gateArray.length) {
+      if (gateSide(i) == side && gateArray(i).sky != null) return gateArray(i).sky
+      i += 1
+    }
+    background
+  }
+
   /** How much of what is at (x, y) is the zone's across gate `i`: none [[Gate.BlendCells]] or more
     * from the border that gate is a door through, rising evenly to a half on the border itself, where
     * the zone across takes over with its own half. The ground is laid to the same share

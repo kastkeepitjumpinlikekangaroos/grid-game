@@ -557,6 +557,9 @@ object GoldenFrames {
     Scene("edge_jungle", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("jungle")),
     // The Aerie's sky above its sea of cloud over the meadow's grass (no lobby map has the Aerie's tiles); nothing falls
     Scene("edge_clouds", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("clouds")),
+    // The Shogunate's spring sky over the meadow's grass (no lobby map has the Shogunate's tiles); its petals fall,
+    // which a stopped clock shows none of
+    Scene("edge_blossom", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("blossom")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach
@@ -1098,9 +1101,11 @@ object GoldenFrames {
       spots.zipWithIndex.foreach { case (at, i) => s.mob(i, kind, at, health = if (i == 1) 0.45 else 1.0) }
       s.remote(0, CharacterId.Paladin.id, s.cell(3))
       s.remote(1, CharacterId.Ranger.id, s.cell(9))
-      // A blow of the mob's in flight, from the first of them
+      // A blow of the mob's in flight, from the first of them, knowing whose it is as the client's copy of one does
+      // (NetProjectile): a mob whose shared blow has a look of its own is drawn so (the Kitsune's foxfire, blue)
       val from = spots.head
-      val blow = new Projectile(900, Mob.id(0), from._1 + 0.6f, from._2 + 0.2f, 0.9f, 0.3f, 0xFFCC8844, 0, kind.primaryProjectileType)
+      val blow = new Projectile(900, Mob.id(0), from._1 + 0.6f, from._2 + 0.2f, 0.9f, 0.3f, 0xFFCC8844, 0, kind.primaryProjectileType,
+        kind.id.id)
       blow.moveStep(0.33f)
       blow.moveStep(0.33f)
       s.client.getProjectiles.put(blow.id, blow)

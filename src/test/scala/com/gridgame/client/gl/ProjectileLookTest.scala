@@ -141,4 +141,18 @@ class ProjectileLookTest {
     // and a type nobody has a look of their own for is the type's, whoever throws it
     assertSame(getRenderer(ProjectileType.FIREBALL), getRenderer(CharacterId.Musician.id, ProjectileType.FIREBALL))
   }
+
+  @Test def aThrowerPast127IsDrawnAsTheirOwnToo(): Unit = {
+    // A character's id past 127 is a negative byte (the MMO's mobs from 128 on), and only -1 says nobody knows who
+    // threw it: the Kitsune (175) throws the fen's ghost light in its tails' blue, where the Wisp's is mint
+    val wisp = ProjectileType.MOB_WISP
+    assertTrue(CharacterId.Kitsune.id < 0)
+    assertNotSame(getRenderer(wisp), getRenderer(CharacterId.Kitsune.id, wisp))
+    assertEquals(0x6BAEFF, glowOf(CharacterId.Kitsune.id, wisp))
+    // the Wisp itself (139, past 127 too) and nobody known throw the type's own
+    assertSame(getRenderer(wisp), getRenderer(CharacterId.Wisp.id, wisp))
+    assertSame(getRenderer(wisp), getRenderer(-1.toByte, wisp))
+    assertEquals(glowOf(-1.toByte, wisp), glowOf(CharacterId.Wisp.id, wisp))
+    assertNotEquals(0x6BAEFF, glowOf(-1.toByte, wisp))
+  }
 }

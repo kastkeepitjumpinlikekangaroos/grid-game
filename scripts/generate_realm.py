@@ -120,7 +120,8 @@ from generate_maps import (  # noqa: E402
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH,
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
-    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD)
+    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
+    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS)
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
     FENCE, METAL, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
@@ -186,7 +187,7 @@ CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a
 CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
                      cinderlands=1.866, dunes=1.459, acropolis=1.460,
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
-                     hollow=1.6, tangle=1.6, aerie=1.6)
+                     hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6)
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
 CAMP_STEP = 10                 # camps are looked for on a grid this far apart, each a little off its point
 CAMP_APART = 55                # two camps' middles are this far apart at the least: a fight kept inside one camp's leash
@@ -362,6 +363,8 @@ REGIONS = [
          gate={BLACKWATER: PLANKS, None: PATH}, half=3, biome="jungle", mob=("Caiman", 3)),
     dict(key="aerie", make=places.aerie, col=-1, row=0, R=places.AERIE_R, rim=8, sky="clouds",
          gate={CLOUD: PLANKS, None: STONE}, half=3, biome="peaks", mob=("CloudSheep", 5)),
+    dict(key="shogunate", make=places.shogunate, col=3, row=0, R=places.SHOGUNATE_R, rim=8, sky="blossom",
+         gate={WATER: RED_PLANKS, None: PATH}, half=4, biome="blossom", mob=("Kappa", 3)),
 ]
 
 
@@ -552,6 +555,14 @@ def wall_peak(face, deep, r, q):          # mountain, gullies of pine and boulde
     return MOUNTAIN
 
 
+def wall_bamboo(face, deep, r, q):        # bamboo, pines in it, and the mountain behind, a gully of bamboo here and there
+    if face:
+        return BAMBOO
+    if deep and r > 0.22:                 # (behind the bamboo all of it mountain but its gullies, as the Aerie's peaks are:
+        return MOUNTAIN                   # one mass, which rises in levels to snow; at the plan's 0.45 it was half bamboo)
+    return BAMBOO if q < 0.7 else PINE
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -586,6 +597,9 @@ BIOMES = {
     # rock (the game draws the rock: GroundEdges); its roads lit by the lightning rods that stand along them
     "peaks": dict(paving=STONE, ground=GRASS, clump=(PINE, BUSH), woods=0.05, grain=10, road=STONE, coast=GRAVEL,
                   bridge=PLANKS, light=(LIGHTNING_ROD, 30), wall=wall_peak, dress=(LIGHTNING_ROD, STANDING_STONE), kit="peaks"),
+    # the Shogunate's: its roads lit by stone lanterns, its bridges vermilion planks, torii standing down its passes
+    "blossom": dict(paving=STONE, ground=GRASS, clump=(SAKURA, BUSH), woods=0.10, grain=11, road=PATH, coast=SAND,
+                    bridge=RED_PLANKS, light=(STONE_LANTERN, 24), wall=wall_bamboo, dress=(STONE_LANTERN, TORII), kit="blossom"),
 }
 
 
@@ -866,6 +880,35 @@ LANDS = {
                                     (1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, RUINS, STAR_PAVING, CRYSTAL)))),
                       stamps=((0.16, lambda s: P.wallbit(s, MARBLE, 3, 5, URN)), (0.10, lambda s: P.ringlet(s, COLUMN, CRYSTAL, 3, 4)))),
     },
+    # The Shogunate's (plans/mmo-zones-5-shogunate.md): the far east in spring, a fan of peninsulas. The paddies the
+    # largest, plots of standing water with the rice in rows over nine tenths of it, lanes of grass between, a rick
+    # here and there; the blossom groves round the town, grass strewn pink under cherries in clumps and in rows, koi
+    # ponds with sand at their edge; the bamboo forest, bamboo nearly half of it, fallen leaves and moss underfoot;
+    # the shrine steps, paving and moss in drifts, maples in red, walks of torii with a stone lantern between each
+    # two; the hot springs under the southern crags, grey gravel with old snow lying on it, pines and the odd maple,
+    # pools everywhere among rocks
+    "blossom": {
+        "paddies": land("blossom", "the paddies", patches=((TALL_GRASS, 10, 0.12),), woods=0.02,
+                        loose=((BUSH, 0.002), (HAYSTACK, 0.002), (STONE_LANTERN, 0.001)),
+                        stamps=((0.06, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 3.0)), (0.05, lambda s: P.cluster(s, (HAYSTACK,)))),
+                        plots=(0.92, ((6, P.paddyfield), (1, P.ploughland), (1, lambda s, w, h: P.hedged(s, w, h, FLOWERS))))),
+        "groves": land("blossom", "the blossom groves", patches=((PETALS, 10, 0.42), (TALL_GRASS, 8, 0.12)), woods=0.16, grain=9,
+                       loose=((SAKURA, 0.004), (STONE_LANTERN, 0.002), (ROCK, 0.002)),
+                       stamps=((0.12, lambda s: P.pond(s, WATER, SAND, REEDS, 2.2, 4.0)), (0.10, lambda s: P.copse(s, SAKURA, None, 2.0, 3.0)),
+                               (0.06, lambda s: P.ringlet(s, STONE_LANTERN, None, 3, 4))),
+                       plots=(0.25, ((1, lambda s, w, h: P.orchard_plot(s, w, h, SAKURA, None, BUSH)),))),
+        "bamboo": land("blossom", "the bamboo forest", patches=((LEAF_LITTER, 10, 0.50), (MOSS, 7, 0.15)), clump=(BAMBOO, BAMBOO),
+                       woods=0.46, grain=15, loose=((BAMBOO, 0.006), (ROCK, 0.003), (STUMP, 0.003)),
+                       stamps=((0.08, lambda s: P.cluster(s, (STONE_LANTERN, ROCK))), (0.06, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 3.2)))),
+        "shrines": land("blossom", "the shrine steps", patches=((STONE, 9, 0.30), (MOSS, 8, 0.24), (GRAVEL, 7, 0.10)),
+                        clump=(MAPLE, BUSH), woods=0.10, grain=8,
+                        loose=((TORII, 0.004), (STONE_LANTERN, 0.004), (PINE, 0.003), (STATUE, 0.002)),
+                        plots=(0.34, ((1, lambda s, w, h: P.colonnade(s, w, h, TORII, STONE_LANTERN, STONE, STATUE)),)),
+                        stamps=((0.16, lambda s: P.ringlet(s, STONE_LANTERN, TORII, 3, 4)), (0.10, lambda s: P.copse(s, MAPLE, BUSH, 2.0, 3.0)))),
+        "springs": land("blossom", "the hot springs", ground=GRAVEL, patches=((SNOW, 9, 0.22), (GRASS, 8, 0.18), (STONE, 6, 0.08)),
+                        clump=(PINE, MAPLE), woods=0.10, loose=((ROCK, 0.010), (MAPLE, 0.003), (STONE_LANTERN, 0.002)),
+                        stamps=((0.40, lambda s: P.pond(s, WATER, STONE, ROCK, 2.0, 4.6, 0.25)),)),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -900,6 +943,7 @@ MOBS = {
     # off all but the causeway's far end, and two a camp would be six, the least a quest for one may ask)
     "peaks": dict(meadows=("CloudSheep", 5), steps=("Squall", 4), eyries=("RocHatchling", 3), stormfields=("Thunderling", 4),
                   court=("Orrery", 3)),
+    "blossom": dict(paddies=("Kappa", 3), groves=("Karakasa", 4), bamboo=("Tanuki", 5), shrines=("Kitsune", 4), springs=("Oni", 2)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -945,6 +989,9 @@ GIVERS = {
                ("sura", "temple")),
     "aerie": (("altair", "town"), ("celeste", "town"), ("vesper", "town"), ("aella", "eyries"), ("gale", "steps"),
               ("fulmar", "stormfields")),
+    # (its traveller, Meridian, goes home to the Metropolis, which isn't built yet: written with it, the third in
+    # town, by whoever closes the east column's ring; common/model Escort.ringless)
+    "shogunate": (("daichi", "town"), ("hana", "town"), ("kuma", "bamboo"), ("suzaku", "shrines"), ("shiro", "springs")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1004,19 +1051,20 @@ ZONES = {
                 ((250, 280), (160, 260), (90, 170)),
                 ((560, 455), (600, 560), (470, 620))),
         rivers=(dict(way=((400, 170), (420, 100), (450, 20)), tile=WATER, reeds=True),)),
-    # Islands in the sea, joined by boardwalks, off a strip of mainland along the two borders
+    # Islands in the sea, joined by boardwalks, off a strip of mainland along the three borders (the Shogunate's, east,
+    # since 2026-11-27: a road through the coves to its gate, where a trail ended)
     "archipelago": dict(
         city=(300, 400), ways=("west", "south", "north", "east"), barrier="sea",
         lobes=(("strand", 70, 230, 70, 640, 70), ("jungle", 70, 650, 400, 655, 70), ("grassdunes", 230, 130, 110),
                ("tideflats", 480, 110, 105), ("tideflats", 610, 200, 75), ("coves", 620, 420, 110), ("jungle", 560, 610, 95),
-               ("strand", 480, 330, 55)),
-        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south"))),
+               ("strand", 480, 330, 55), ("coves", 668, 250, 668, 600, 50)),
+        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south")),
+               (("city", "east"), (480, 330), (600, 400), ("gate", "east"))),
         trails=((("city", "north"), (290, 240), (240, 150)),
                 ((240, 150), (360, 100), (480, 110)),
                 ((480, 110), (610, 200), (620, 400)),
                 ((620, 400), (590, 520), (560, 610)),
-                ((560, 610), (440, 650), (380, 655)),
-                (("city", "east"), (480, 330), (610, 400))),
+                ((560, 610), (440, 650), (380, 655))),
         rivers=()),
     # A long country winding from its north gate to its south, the sea to the west where its river comes
     # out, and north of that its fen running on to the pass to the Hollow's gate
@@ -1177,6 +1225,27 @@ ZONES = {
                 ((590, 150), (640, 345), (590, 500)),
                 (("city", "west"), (150, 330), (88, 330))),     # a bridge straight over to the eyries
         rivers=()),
+    # The far east in spring (plans/mmo-zones-5-shogunate.md): a folding fan. The castle town at the pivot, at the foot
+    # of the mountain that fills the block's south-west corner (nothing of the layout comes near it, so the range there
+    # is one mass that rises in levels to snow); four long peninsulas spread from the town north to south-east into
+    # the sea, an inlet between each two, each peninsula a land (the bamboo forest, the paddies, the shrine steps, the
+    # hot springs) and the blossom groves round the town; at their tips a trail goes from one to the next over three
+    # red bridges. Both passes wind through the mountain's flanks to the town: west from the Archipelago, south from
+    # the Metropolis (written for the world as it will be: left out until the Metropolis is built)
+    "shogunate": dict(
+        city=(275, 455), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("groves", 275, 455, 190),
+               ("bamboo", 250, 300, 225, 95, 82), ("paddies", 400, 345, 560, 135, 88), ("paddies", 585, 105, 80),
+               ("shrines", 455, 455, 665, 395, 76), ("springs", 400, 585, 640, 640, 78)),
+        seas=((0, 0, 720, 0, 48), (720, 0, 720, 720, 48),                                     # the north coast, the east
+              (345, 20, 345, 225, 46), (720, 235, 545, 345, 42), (720, 525, 545, 520, 40)),   # the three inlets
+        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south"))),
+        trails=((("city", "north"), (250, 300), (225, 95)),
+                ((300, 330), (400, 345), (560, 135), (585, 105)),
+                (("city", "east"), (455, 455), (665, 395)),
+                ((330, 560), (400, 585), (640, 640)),
+                ((225, 95), (585, 105), (665, 395), (640, 640))),        # tip to tip: the three red bridges
+        rivers=(dict(way=((60, 290), (170, 325), (300, 300), (335, 190), (345, 70)), tile=WATER, reeds=True),)),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1193,6 +1262,7 @@ GATES = (
     ("hollow", "necropolis", 440),
     ("tangle", "cinderlands", 250), ("hollow", "tangle", 500),
     ("aerie", "tundra", 560), ("aerie", "hollow", 480),
+    ("archipelago", "shogunate", 410),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

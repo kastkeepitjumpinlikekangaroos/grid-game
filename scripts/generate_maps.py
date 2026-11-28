@@ -99,6 +99,11 @@ JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP = 113, 114, 115, 116, 1
 # court's midnight paving set with constellations (built in pieces, as a gate's floor is), a roc's nest of
 # sticks, and a lightning rod on its stone foot (lit)
 CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD = 118, 119, 120, 121, 122
+# the Shogunate's (the MMO's far east in spring): a cherry tree in blossom, grass strewn with its fallen petals
+# (a detail of grass), bamboo, a rice paddy's standing water in rows (built in rows, as wheat is, and walked
+# through), a vermilion torii gate, a stone lantern (lit), a white plaster wall between dark timbers (a
+# building's, as a house is) and a bridge's deck of vermilion planks (built in pieces, as planks are)
+SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS = 123, 124, 125, 126, 127, 128, 129, 130
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1456,7 +1461,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Aerie's: the cloud a white with blue in it (snow is whiter), the slate storm blue, the star
                    # paving midnight, a nest's sticks brown, a lightning rod's spark pale blue
                    CLOUD: (210, 220, 240), SLATE: (79, 88, 120), STAR_PAVING: (47, 58, 107), NEST: (150, 112, 70),
-                   LIGHTNING_ROD: (191, 232, 255)}
+                   LIGHTNING_ROD: (191, 232, 255),
+                   # the Shogunate's: the cherry pink, its petals a pinker grass, bamboo green, the paddy jade, the
+                   # torii and the bridges vermilion, the lantern's stone with its light, the plaster white
+                   SAKURA: (246, 183, 200), PETALS: (226, 186, 190), BAMBOO: (125, 181, 72), PADDY: (124, 199, 180),
+                   TORII: (217, 66, 43), STONE_LANTERN: (255, 214, 140), SHOJI: (243, 239, 230), RED_PLANKS: (196, 70, 50)}
 
 
 def preview(m, out):

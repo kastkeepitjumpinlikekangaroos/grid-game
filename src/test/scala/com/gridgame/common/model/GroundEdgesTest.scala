@@ -75,7 +75,7 @@ class GroundEdgesTest {
     assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
     // every walkable tile is a layer's own ground, a detail of one, or built in pieces
     val built = Set[Tile](Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows,
-      Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins, Tile.StarPaving)
+      Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins, Tile.StarPaving, Tile.Paddy, Tile.RedPlanks)
     for (t <- Tile.all if t.walkable)
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings lie under everything that grows, and over the water, the lava and open space
@@ -86,7 +86,7 @@ class GroundEdgesTest {
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
     assertTrue("the renderer packs a layer into five bits", Bits == 5 && Count <= (1 << Bits))
     for (t <- Seq(Tile.Planks, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
-                  Tile.Threshold, Tile.Floorboards, Tile.Rug,
+                  Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Paddy, Tile.RedPlanks,
                   Tile.Cliff, Tile.Tree, Tile.Fence, Tile.Obsidian, Tile.Toxic, Tile.Crypt, Tile.Mesa, Tile.Basalt))
       assertEquals(t.name, 0, layerOf(t))
     assertEquals("one colour and one look a layer", Count, base.length)

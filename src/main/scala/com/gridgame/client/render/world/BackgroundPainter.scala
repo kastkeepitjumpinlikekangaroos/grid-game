@@ -9,7 +9,7 @@ import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegi
 
 /**
  * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk, the Tangle's jungle, the Aerie's sea of
- * cloud or a building's dark behind the map,
+ * cloud, the Shogunate's spring or a building's dark behind the map,
  * by the background the frame is under (its row of Backgrounds, by its id: a new background is a
  * method here and its case in `renderBackground`). It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
@@ -58,6 +58,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 10 => drawDuskBg()
       case 11 => drawJungleBg()
       case 12 => drawCloudsBg()
+      case 13 => drawBlossomBg()
       case _ => drawSkyBg()
     }
   }
@@ -751,6 +752,114 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     drawCloudRank(w, h, horizon + h * 0.05f, 15f, 14, 6200, px * 0.35f, 0.02f, 0.62f, 0.72f, 0.88f, 0.74f, 0.82f, 0.94f)
     drawCloudRank(w, h, h * 0.62f, 24f, 10, 6300, px * 0.7f, 0.035f, 0.70f, 0.78f, 0.92f, 0.86f, 0.91f, 0.98f)
     drawCloudRank(w, h, h * 0.80f, 36f, 8, 6400, px * 1.2f, 0.05f, 0.76f, 0.83f, 0.95f, 0.95f, 0.97f, 1f)
+  }
+
+  /** The Shogunate's spring (plans/mmo-zones-5-shogunate.md): a pale clear blue going to peach and pink at the horizon,
+    * a few soft clouds; the mountain, large and off to one side, blue-violet with a white cap and its right flank in
+    * shade; and before it ranks of low hills, the far one blue-grey with a pagoda's outline on it, the next pink
+    * with blossom in clumps along its top, the nearest a darker blue-grey. Nothing in it moves but the clouds: its
+    * petals fall, which are the weather. */
+  private def drawBlossomBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.36f, w, 0.47f, 0.70f, 0.96f, 0.78f, 0.87f, 0.98f)
+    verticalGradient(h * 0.36f, h * 0.62f, w, 0.78f, 0.87f, 0.98f, 1.0f, 0.86f, 0.84f)
+    verticalGradient(h * 0.62f, h, w, 1.0f, 0.86f, 0.84f, 0.95f, 0.76f, 0.82f)
+    val px = (camOffX * 0.02).toFloat
+    drawCloudBand(w, h, 0.13f, 0.04f, px * 0.3f, 22f, 3, 7311, snowy = false)
+    drawBlossomMountain(w * 0.27f + px * 0.2f, h * 0.71f, Math.max(w * 0.26f, h * 0.42f), h * 0.50f)
+    // the far rank, blue-grey, a pagoda on it here and there
+    drawHills(w, h, 0.68f, 0.08f, px * 0.5f, 81, 0.60f, 0.64f, 0.80f, 0.72f, 0.76f, 0.90f, 1.4f)
+    var i = 1
+    while (i < HILL_PTS - 1) {
+      if (ridgePoint(i, w, h, 0.68f, 0.08f, px * 0.5f, 81, 29, sharp = false)) drawPagoda(_ridgeX, _ridgeY + 6f)
+      i += 1
+    }
+    // the middle rank pink with blossom: clumps of it along its top, a pale one and a deep one by turns
+    i = 1
+    while (i < HILL_PTS - 1) {
+      if (ridgePoint(i, w, h, 0.79f, 0.06f, px, 83, 2, sharp = false)) {
+        val k = 9f + hash(i * 5 + 7400).toFloat * 6f
+        val deep = hash(i * 5 + 7401) < 0.4
+        val r = if (deep) 0.90f else 0.98f
+        val g = if (deep) 0.52f else 0.80f
+        val b = if (deep) 0.66f else 0.86f
+        shapeBatch.fillOval(_ridgeX, _ridgeY + 2f, k * 1.25f, k * 0.85f, r * 0.86f, g * 0.86f, b * 0.9f, 1f, 18)
+        shapeBatch.fillOval(_ridgeX - k * 0.15f, _ridgeY + 1f - k * 0.1f, k * 1.05f, k * 0.7f, r, g, b, 1f, 18)
+      }
+      i += 1
+    }
+    drawHills(w, h, 0.79f, 0.06f, px, 83, 0.93f, 0.70f, 0.78f, 0.99f, 0.86f, 0.90f, 1.6f)
+    // the near rank
+    drawHills(w, h, 0.90f, 0.05f, px * 1.6f, 87, 0.44f, 0.52f, 0.62f, 0.58f, 0.66f, 0.76f, 1.3f)
+  }
+
+  /** The Shogunate's mountain: a broad cone with its sides swept in and its top cut flat, blue-violet, its right
+    * flank a shade darker, and a white cap with a ragged foot. Drawn as ribbons over its own heightfield (a fan from
+    * one corner fills a hollow side wrongly), its foot at `base`, `half` either side of its middle, `tall` high. */
+  private def drawBlossomMountain(mx: Float, base: Float, half: Float, tall: Float): Unit = {
+    val n = 30
+    val flat = 0.06f
+    def profile(u: Float): Float = {
+      val a = Math.abs(u)
+      val f = if (a <= flat) 1f else Math.pow((1f - a) / (1f - flat), 1.55).toFloat
+      base - tall * f
+    }
+    // the whole of it, lit
+    var i = 0
+    while (i < n) {
+      val u = -1f + 2f * i / (n - 1)
+      _bgPolyXs(i) = mx + u * half; _bgPolyYs(i) = profile(u)
+      _bgPolyXs(2 * n - 1 - i) = mx + u * half; _bgPolyYs(2 * n - 1 - i) = base + 6f
+      i += 1
+    }
+    shapeBatch.fillRibbon(_bgPolyXs, _bgPolyYs, 2 * n, 0.55f, 0.56f, 0.78f, 1f)
+    // its right flank in shade: between its outline and a line from the top of that flank to its foot
+    i = 0
+    while (i < n) {
+      val t = i.toFloat / (n - 1)
+      val u = flat + (1f - flat) * t
+      _bgPolyXs(i) = mx + u * half; _bgPolyYs(i) = profile(u)
+      _bgPolyXs(2 * n - 1 - i) = mx + half * (flat + 0.32f * t); _bgPolyYs(2 * n - 1 - i) = base - tall + (tall + 6f) * t
+      i += 1
+    }
+    shapeBatch.fillRibbon(_bgPolyXs, _bgPolyYs, 2 * n, 0.45f, 0.46f, 0.68f, 1f)
+    // the cap: the outline down to where the snow ends, and back along its ragged foot
+    val snow = 0.36f
+    i = 0
+    while (i < n) {
+      val u = -snow + 2f * snow * i / (n - 1)
+      val top = profile(u)
+      val edge = (1f - Math.abs(u) / snow)
+      val jag = if ((i & 1) == 0) 0.07f else -0.02f
+      val foot = Math.max(top, base - tall * (0.62f - (jag + 0.06f) * edge) - 2f)
+      _bgPolyXs(i) = mx + u * half; _bgPolyYs(i) = top
+      _bgPolyXs(2 * n - 1 - i) = mx + u * half; _bgPolyYs(2 * n - 1 - i) = foot
+      i += 1
+    }
+    shapeBatch.fillRibbon(_bgPolyXs, _bgPolyYs, 2 * n, 0.96f, 0.97f, 1f, 1f)
+  }
+
+  /** A pagoda's outline on the far hills: five tiers, each a roof with its eaves turned up over a narrower storey,
+    * a spire on top, all one blue-grey a little darker than its hills. */
+  private def drawPagoda(x: Float, y: Float): Unit = {
+    val r = 0.44f; val g = 0.48f; val b = 0.64f
+    var k = 0
+    var top = y
+    while (k < 5) {
+      val wd = 22f - k * 3.2f
+      val storey = 7f - k * 0.6f
+      shapeBatch.fillRect(x - wd * 0.42f, top - storey, wd * 0.84f, storey, r, g, b, 1f)
+      top -= storey
+      // the roof: a wide flat band, its two ends turned up
+      _fxXs(0) = x - wd * 0.75f; _fxYs(0) = top - 2.6f
+      _fxXs(1) = x + wd * 0.75f; _fxYs(1) = top - 2.6f
+      _fxXs(2) = x + wd * 0.5f; _fxYs(2) = top + 0.6f
+      _fxXs(3) = x - wd * 0.5f; _fxYs(3) = top + 0.6f
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 4, r, g, b, 1f)
+      top -= 2.6f
+      k += 1
+    }
+    shapeBatch.fillRect(x - 0.9f, top - 11f, 1.8f, 11f, r, g, b, 1f)
   }
 
   /** One rank of the Aerie's sea of cloud across the screen: a sheet of its colour from `topY` down to the foot of

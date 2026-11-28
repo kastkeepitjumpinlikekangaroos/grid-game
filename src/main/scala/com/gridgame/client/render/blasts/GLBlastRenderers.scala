@@ -339,9 +339,9 @@ object GLBlastRenderers {
   only(S_BASS, CharacterId.Musician, ProjectileType.SONIC_BOOM)
 
   /** The blast a projectile of `pType` thrown by character `charId` sets off (a CharacterId's id,
-    * or -1 when the thrower isn't known: then the type's own). */
+    * or -1 when the thrower isn't known: then the type's own; an id past 127 is a negative byte, so only -1 is). */
   def styleOf(charId: Byte, pType: Byte): Int = {
-    val own = if (charId >= 0) _byCharType(((charId & 0xFF) << 8) | (pType & 0xFF)) else 0
+    val own = if (charId != -1) _byCharType(((charId & 0xFF) << 8) | (pType & 0xFF)) else 0
     if (own != 0) own else _byType(pType & 0xFF)
   }
 

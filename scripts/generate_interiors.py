@@ -55,7 +55,8 @@ from generate_maps import (  # noqa: E402
     SAND, STONE, WALL, COBBLE, PLANKS, CINDER, BASALT, ICE_BLOCK, CRYPT,
     HOUSE, HALL, THATCH, CASTLE, MARBLE, STALL, CRATES, STATUE, BANNER, LAMP, COLUMN, LANTERN,
     BRAZIER, PYLON, URN,
-    THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP)
+    THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP,
+    SHOJI, STONE_LANTERN)
 from map_audit import WALKABLE  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,7 +64,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 METAL, ENERGY_FIELD = 13, 15
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
-         "hollow", "tangle", "aerie")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
+         "hollow", "tangle", "aerie", "shogunate")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -81,6 +82,7 @@ TITLES = {
     "hollow_shop": "The Curio Cabinet", "hollow_tavern": "The Headless Horseman", "hollow_bank": "The Count's Coffers",
     "tangle_shop": "The Floating Market", "tangle_tavern": "The Croaking Frog", "tangle_bank": "The Sunken Hoard",
     "aerie_shop": "The Fletcher's Loft", "aerie_tavern": "The Thunderhead", "aerie_bank": "The Sky Vault",
+    "shogunate_shop": "The Lantern Market", "shogunate_tavern": "The Jade Teahouse", "shogunate_bank": "The Rice Exchange",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -192,6 +194,8 @@ THEMES = {
                         floor=dict(tavern=PLANKS, shop=PLANKS, bank=STONE), light=GLOWCAP),
     "aerie":       dict(wall=dict(tavern=HALL, shop=HOUSE, bank=MARBLE),
                         floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=LAMP),
+    "shogunate":   dict(wall=dict(tavern=SHOJI, shop=SHOJI, bank=HALL),
+                        floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=STONE_LANTERN),
 }
 
 def interior(town, building):

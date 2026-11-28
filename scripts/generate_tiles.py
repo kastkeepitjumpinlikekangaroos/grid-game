@@ -5027,6 +5027,305 @@ def _lightning_rod(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Shogunate (123-130: plans/mmo-zones-5-shogunate.md): the far east in spring. Its cherries in blossom and the
+# petals fallen under them (a detail of the grass, its colour to the edge), its bamboo, its rice standing in water
+# (built in rows, as the wheat is), the vermilion of its torii and its bridges, the stone lanterns that light its
+# roads, and the white plaster walls of its town under blue-grey tiles. Its colours are named for it: a palette name
+# is the module's, and a second binding of one repaints every tile that used the first (the Aerie's SLATE did).
+# The maple (109, the Hollow's) stands on its shrine steps as it is.
+# ---------------------------------------------------------------------------
+
+SAKURA_PINKS = ((246, 183, 200), (231, 122, 155), (250, 208, 220), (252, 244, 246))   # sakura, deep pink, pale, white
+SAKURA_BARK = (96, 60, 62)
+PETAL_PINK = (246, 183, 200)
+PETAL_DEEP = (234, 146, 172)
+BAMBOO_CULM = (125, 181, 72)     # Tile.Bamboo.color
+BAMBOO_NODE = (78, 120, 50)
+BAMBOO_LEAF = (96, 156, 66)
+PADDY_WATER = (124, 199, 180)    # Tile.Paddy.color
+RICE_GREEN = (126, 192, 74)
+VERMILION = (217, 66, 43)        # Tile.Torii.color
+TORII_BLACK = (52, 44, 50)
+SHIMENAWA = (222, 196, 128)      # a shrine's straw rope
+LANTERN_STONE = (189, 185, 174)
+LANTERN_GLOW = (255, 214, 140)   # Tile.StoneLantern.color, and its light's in TerrainPainter
+SHOJI_WHITE = (243, 239, 230)    # not PLASTER, the town houses' cream
+SHOJI_BEAM = (78, 56, 48)
+SHOJI_PAPER = (250, 244, 224)
+SHOJI_FOOT = (176, 172, 164)
+RED_DECK = (196, 70, 50)         # Tile.RedPlanks.color
+
+
+def _sakura(d, f, r):
+    """A cherry in blossom: the round tree's crown in sakura pink, in deep pink, in pale pink, the fourth white, on a
+    dark trunk, inked as every tree is so that a crown as pale as that holds beside the green ones; blossom picked out
+    over it a step off the crown's pink, its heart a deeper one. Its four looks are scattered (Tile.Sakura.variantAt):
+    by the usual rule an orchard of them was one colour."""
+    col = SAKURA_PINKS[f]
+    shadow(d, 40, 94, 22, 8)
+    trunk = Poly([(34.5, 96), (36.5, 88), (37.5, 66), (42.5, 66), (43.5, 88), (45.5, 96), (40, 97.5)])
+    cel(d, trunk, SAKURA_BARK, sh=(1.8, 0.0), lw=1.1)
+    layouts = (
+        [(40, 46, 27, 20), (23, 53, 13, 10), (57, 53, 13, 10), (29, 33, 15, 12), (51, 31, 16, 13), (40, 21, 12, 9)],
+        [(40, 47, 26, 19), (21, 51, 12, 10), (59, 51, 12, 10), (31, 31, 16, 13), (50, 33, 14, 11), (42, 20, 11, 8)],
+        [(40, 46, 27, 20), (24, 55, 12, 9), (56, 55, 13, 9), (27, 36, 14, 12), (52, 33, 16, 13), (38, 22, 13, 9)],
+        [(40, 47, 25, 19), (23, 54, 13, 9), (58, 50, 12, 10), (30, 33, 15, 12), (49, 28, 15, 12), (40, 19, 10, 7)],
+    )
+    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
+    hi = [(Ell(29, 33, 10, 6.5), lit(col, 0.5)), (Ell(40, 21, 6, 3.6), lit(col, 0.5)), (Ell(21, 50, 5, 3.6), lit(col, 0.35))]
+    blob(d, parts, col, sh=(4.0, 4.0), regions=hi, lw=1.3 * PROP_INK)
+    _canopy_marks(d, [(47, 42, 5), (34, 50, 5), (55, 55, 4), (43, 29, 4)], shade(col, 0.8))
+    bloom_col = mix(col, (255, 255, 255), 0.55) if f != 3 else (255, 255, 255)
+    heart = shade(SAKURA_PINKS[1], 0.3)
+    for (x, y) in ((27, 40), (46, 30), (56, 47), (35, 56), (43, 43), (23, 53), (51, 58), (34, 26)):
+        flower(d, x, y, bloom_col, 0.8, center=heart)
+
+
+def _petal(d, x, y, ang, k, col):
+    """One fallen petal lying on the ground: a small notched oval, uninked."""
+    a = math.radians(ang)
+    ca, sa = math.cos(a), math.sin(a) * 0.5        # it lies on the ground: half as tall as it is across
+    pts = []
+    for (u, v) in ((-1.0, 0.0), (-0.6, -0.55), (0.1, -0.62), (0.75, -0.35), (1.0, -0.12), (0.82, 0.0),
+                   (1.0, 0.12), (0.75, 0.35), (0.1, 0.62), (-0.6, 0.55)):
+        px, py = u * 2.1 * k, v * 2.1 * k
+        pts.append((x + px * ca - py * math.sin(a), y + px * sa + py * math.cos(a) * 0.5))
+    Poly(pts).draw(d, fill=col)
+
+
+def _petals(d, f, r):
+    """Grass strewn with fallen cherry petals: the grass's own green to its edge and a tuft of it, and over the rest of
+    the cell the petals, lying in drifts in two pinks with loose ones between, enough that a swathe of it reads pink
+    from a screen away (a drift or two a cell was a meadow with specks in it); nothing inked, nothing near the cell's
+    edge, and the pinks near each other's tone, as a detail of the grass is (GroundEdges.detailOf). The drifts lie
+    somewhere else in each of the four, so a field of it is no pattern of pink dots. Each mark is placed by what it
+    really reaches (a drift's side lobes and the petals tossed over it, a loose petal's tilt), no further out than
+    0.86 of the way to the edge: placed by its middle alone at 0.9, a petal came to two pixels of the diamond's top
+    corner, and the grass's colour there was a level off what spills over an edge (GroundEdgesTest)."""
+    ground_fill(d, GRASS)
+    taken = []
+    for (x, y) in spots(r, 1, 3.4, 4.6, 0.4, gap=14.0, lim=0.84, taken=taken):
+        tuft(d, x, y, shade(GRASS, 0.55), r.uniform(0.95, 1.1))
+    drift = mix(PETAL_PINK, GRASS, 0.1)
+    for (x, y) in spots(r, 9, 9.2, 3.8, 3.8, gap=10.5, lim=0.86, taken=taken, tries=2400):
+        k = r.uniform(0.8, 1.1)
+        Ell(x, y, 6.8 * k, 2.7 * k).draw(d, fill=drift)
+        Ell(x - 4.2 * k, y + 1.0 * k, 3.8 * k, 1.9 * k).draw(d, fill=drift)
+        Ell(x + 4.4 * k, y - 0.6 * k, 3.4 * k, 1.7 * k).draw(d, fill=drift)
+        for _ in range(4):
+            _petal(d, x + r.uniform(-5.5, 5.5) * k, y + r.uniform(-1.8, 1.8) * k, r.uniform(0, 180), r.uniform(0.7, 0.9),
+                   PETAL_DEEP if r.random() < 0.5 else lit(PETAL_PINK, 0.35))
+    for (x, y) in spots(r, 18, 2.4, 1.8, 1.8, gap=5.5, lim=0.86, taken=taken):
+        _petal(d, x, y, r.uniform(0, 180), r.uniform(0.8, 1.05), PETAL_PINK if r.random() < 0.6 else PETAL_DEEP)
+
+
+def _bamboo(d, f, r):
+    """Bamboo: three or four tall culms standing up out of the ground, jointed at their nodes, leaning a little apart,
+    sprays of narrow leaves hanging off their upper nodes and a crown of them at the top, the ground showing between
+    them. A culm is four pixels and more across at its foot: a stalk under two came out all ink, as the reeds' did."""
+    shadow(d, 40, 94, 17, 5.5)
+    # each culm: where it roots (from the middle), how far its tip leans, how tall, how wide at its foot
+    culms = (
+        ((-8, -4, 84, 4.6), (0, 1, 90, 5.0), (8, 6, 80, 4.4)),
+        ((-11, -7, 78, 4.4), (-4, -1, 88, 4.8), (3, 3, 86, 4.8), (10, 9, 74, 4.2)),
+        ((-7, -6, 86, 4.8), (1, 2, 82, 4.6), (9, 8, 88, 4.8)),
+        ((-11, -9, 80, 4.4), (-4, -3, 90, 5.0), (4, 4, 78, 4.4), (11, 11, 84, 4.6)),
+    )[f]
+
+    def on(c, t):
+        x0, lean, h, _ = c
+        return (40 + x0 + lean * t * t, 95.5 - h * t)
+
+    def sprays(front):
+        for k, c in enumerate(culms):
+            for (t, side, n) in ((0.62, -1, 3), (0.76, 1, 3), (0.9, -1, 4), (1.0, 1, 4)):
+                if (k + int(t * 10)) % 2 == (1 if front else 0):
+                    continue
+                x, y = on(c, t)
+                for j in range(n):
+                    ang = (200 + j * 22 if side < 0 else -20 - j * 22) + (6 if front else -6)
+                    leaf(d, x, y, ang, 10.5 - j * 0.8, 2.6, BAMBOO_LEAF if (j + k) % 2 else lit(BAMBOO_LEAF, 0.25), vein=False)
+    sprays(False)
+    for c in culms:
+        w = c[3]
+        pts = [on(c, t) for t in (0.0, 0.35, 0.7, 1.0)]
+        cel(d, Limb(pts, [w, w * 0.9, w * 0.8, w * 0.65], cap=False), BAMBOO_CULM, sh=(w * 0.32, 0.0), lw=1.0 * PROP_INK)
+        # the lit side of the culm, and its nodes: a dark ring and a pale lip over it, every twelve pixels or so
+        stroke(d, [(x - w * 0.22, y) for (x, y) in pts[:-1]], 0.8, lit(BAMBOO_CULM, 0.45))
+        h = c[2]
+        n = int(h / 12.5)
+        for i in range(1, n + 1):
+            t = i / (n + 0.6)
+            x, y = on(c, t)
+            ww = w * (1.0 - 0.35 * t) * 0.5
+            stroke(d, [(x - ww, y), (x + ww, y)], 1.1, BAMBOO_NODE)
+            stroke(d, [(x - ww, y - 1.1), (x + ww * 0.6, y - 1.1)], 0.6, lit(BAMBOO_CULM, 0.55))
+    sprays(True)
+
+
+def _paddy(d, f, r):
+    """A rice paddy: standing water the colour of jade, the rice planted in it in rows along world x (three a cell, as a
+    field's are), a tuft of young rice at steps along each row that come round with the cell (each row a third of a
+    step further along than the last), its reflection under it, and a glint of the sky on the water between: walked
+    through, as the wheat is (built in rows: GroundEdges takes no part)."""
+    ground_fill(d, PADDY_WATER)
+    n = 5
+    glint = lit(PADDY_WATER, 0.45)
+    for j in range(-1, FIELD_ROWS + 1):
+        v0 = j / float(FIELD_ROWS)
+        jj = j % FIELD_ROWS
+        stroke(d, _row_pts(v0 + 0.17, 0.007, jj), 0.9, glint)
+        for i in range(-2, n + 2):
+            u = (i + 0.3 + jj / 3.0) / n
+            x, y = iso(u, v0 + 0.03)
+            stroke(d, [(x + 0.4, y + 1.0), (x + 0.4, y + 3.4)], 1.4, shade(PADDY_WATER, 0.3))
+            Ell(x, y + 0.6, 2.6, 0.9).draw(d, fill=shade(PADDY_WATER, 0.18))
+            k = 1.25 if (i + jj) % 2 else 1.1
+            Poly([(x - 2.6 * k, y + 0.4), (x - 2.2 * k, y - 3.6 * k), (x - 1.0 * k, y - 0.8 * k), (x - 0.1 * k, y - 5.2 * k),
+                  (x + 0.9 * k, y - 0.8 * k), (x + 2.3 * k, y - 3.9 * k), (x + 2.7 * k, y + 0.4)]).draw(d, fill=RICE_GREEN)
+            stroke(d, [(x - 0.1 * k, y - 0.2), (x - 0.1 * k, y - 4.4 * k)], 0.5, lit(RICE_GREEN, 0.5))
+
+
+def _torii(d, f, r):
+    """A torii, square to the eye, the tallest prop a cell allows: two vermilion posts on black feet, the lower lintel
+    through them with its ends standing out, a strut between it and the upper lintel, which is a vermilion beam under
+    a black cap swept up at both ends. One has a straw rope hung under its lower lintel with paper zigzags, one a
+    plaque on its strut, one a little moss on its feet; all of them a gate from a screen away."""
+    shadow(d, 40, 95, 24, 5.0)
+    for px in (26.0, 54.0):
+        cel(d, Poly([(px - 3.1, 96.5), (px - 2.6, 24), (px + 2.6, 24), (px + 3.1, 96.5)]), VERMILION, sh=(1.7, 0.0), lw=1.1)
+        cel(d, Poly([(px - 3.6, 97.5), (px - 3.3, 88), (px + 3.3, 88), (px + 3.6, 97.5)]), TORII_BLACK, sh=(1.4, 0.0), lw=1.0)
+        if f == 3:
+            blob(d, [Ell(px - 1.6, 89.5, 2.6, 1.8), Ell(px + 1.4, 91.0, 2.2, 1.5)], (110, 150, 80), sh=(0.6, 0.6), lw=0.7)
+    # the lower lintel, its ends standing out past the posts
+    cel(d, RRect(16.5, 33.0, 63.5, 37.6, 0.8), VERMILION, sh=(0.0, 1.2), lw=1.0)
+    # the strut between the lintels, or a plaque on it
+    if f == 2:
+        cel(d, RRect(34.5, 22.5, 45.5, 33.5, 0.8), TORII_BLACK, sh=None, lw=0.9)
+        cel(d, RRect(36.2, 24.2, 43.8, 31.8, 0.5), (66, 52, 58), sh=None, line_color=GOLD, lw=0.8)
+        for yy in (26.0, 28.2, 30.4):
+            stroke(d, [(38.2, yy), (41.8, yy)], 0.8, GOLD)
+    else:
+        cel(d, RRect(37.6, 22.5, 42.4, 33.5, 0.5), VERMILION, sh=(1.0, 0.0), lw=0.9)
+    # the upper lintel: a vermilion beam, and the black cap over it swept up at both ends
+    cel(d, RRect(17.0, 19.8, 63.0, 24.6, 0.6), VERMILION, sh=(0.0, 1.2), lw=1.0)
+    top_edge = [(8.5, 10.5), (14.0, 14.2), (22.0, 15.8), (40.0, 16.6), (58.0, 15.8), (66.0, 14.2), (71.5, 10.5)]
+    low_edge = [(69.5, 15.0), (64.0, 18.4), (40.0, 20.4), (16.0, 18.4), (10.5, 15.0)]
+    cel(d, Poly(top_edge + low_edge), TORII_BLACK, sh=None, lw=1.0)
+    stroke(d, [(14.5, 15.0), (40.0, 17.4), (65.5, 15.0)], 0.7, lit(TORII_BLACK, 0.6))
+    if f == 1:
+        # a straw rope hung under the lower lintel, and its white paper zigzags
+        rope = [(x, 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0)) for x in (23.0, 28.0, 34.0, 40.0, 46.0, 52.0, 57.0)]
+        cel(d, Limb(rope, [1.8] * len(rope), cap=True, cap0=True), SHIMENAWA, sh=(0.0, 0.6), lw=0.8)
+        for x in (31.0, 40.0, 49.0):
+            y = 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0) + 1.4
+            cel(d, Poly([(x - 1.4, y), (x + 1.2, y), (x - 0.2, y + 2.4), (x + 1.4, y + 2.4), (x - 0.4, y + 5.0), (x - 1.8, y + 5.0),
+                         (x - 0.6, y + 2.6), (x - 2.0, y + 2.6)]), (250, 250, 246), sh=None, lw=0.6)
+
+
+def _stone_lantern(d, f, r):
+    """A stone lantern on its post, the Shogunate's road light: a square foot, a round post, a platform, the fire-box
+    with its window lit warm, a roof like a broad hat with its corners turned up, and a jewel on top; it lights the
+    ground round it in the game (TerrainPainter). One has moss on its roof, one a taller post, one a fire-box of two
+    windows. Set out at even steps (Tile.StoneLantern.variantAt)."""
+    stone = LANTERN_STONE
+    shadow(d, 40, 95, 12, 4.6)
+    tall = 6.0 if f == 2 else 0.0
+    _iso_box(d, 0.35, 0.65, 0.35, 0.65, 0, 6, stone)
+    cel(d, Poly([(36.6, 87), (37.2, 64 - tall), (42.8, 64 - tall), (43.4, 87)]), stone, sh=(1.6, 0.0), lw=1.0)
+    for y in (78.0, 70.0 - tall * 0.5):
+        stroke(d, [(37.0, y), (43.0, y)], 0.7, shade(stone, 0.7))
+    py = 64 - tall
+    cel(d, Poly([(31.5, py), (48.5, py), (46.5, py - 4.0), (33.5, py - 4.0)]), stone, sh=(2.0, 0.0), lw=1.0)
+    # the fire-box: its frame of stone, its window (or two) lit
+    by = py - 4.0
+    cel(d, RRect(33.8, by - 15.0, 46.2, by, 0.6), shade(stone, 0.12), sh=(2.0, 0.0), lw=1.0)
+    wins = ((35.6, 40.0), (40.0, 44.4)) if f == 3 else ((36.4, 43.6),)
+    for (a, b) in wins:
+        Poly([(a, by - 2.0), (b, by - 2.0), (b, by - 12.0), (a, by - 12.0)]).draw(d, fill=LANTERN_GLOW)
+        Ell((a + b) / 2.0 - 0.6, by - 7.4, (b - a) * 0.22, 2.6).draw(d, fill=(255, 246, 214))
+    # the roof: a broad hat with its corners turned up, and the jewel on it
+    ry = by - 15.0
+    roof = Poly([(24.0, ry - 1.0), (28.5, ry + 1.4), (40.0, ry + 2.2), (51.5, ry + 1.4), (56.0, ry - 1.0), (49.5, ry - 4.6),
+                 (43.0, ry - 8.6), (37.0, ry - 8.6), (30.5, ry - 4.6)])
+    cel(d, roof, stone, sh=(2.6, 0.0), hi=(1.0, 1.0), hi_tone=lit(stone, 0.4), lw=1.1)
+    if f == 1:
+        blob(d, [Ell(33.5, ry - 4.2, 5.0, 2.0), Ell(40.0, ry - 6.8, 4.6, 1.8), Ell(46.5, ry - 3.4, 3.6, 1.5)], (112, 160, 84),
+             sh=(0.6, 0.6), lw=0.7)
+    cel(d, Ell(40.0, ry - 11.0, 2.6, 2.6), stone, sh=(0.8, 0.8), lw=0.9)
+    cel(d, Poly([(38.6, ry - 12.6), (40.0, ry - 16.0), (41.4, ry - 12.6)]), stone, sh=None, lw=0.8)
+
+
+def _shoji(d, f, r):
+    """The Shogunate's wall (Tile.Shoji): white plaster between dark timbers on a footing of dressed stone, under the
+    eaves of a blue-grey tiled roof, which is what it is from above. A paper screen in its lattice, a sliding door of
+    dark boards, plain plaster with a beam across it, a window of upright slats, by where the cell is."""
+    h = 50
+    box(d, h, SLATE, shade(SHOJI_WHITE, 0.1), shade(SHOJI_WHITE, 1.2))
+    for (P, Q, clip, tone) in _faces(h, 0.1, 1.2):
+        def T(c, k=1.0):
+            return shade(c, tone * k) if tone * k > 0.05 else c
+        wood = T(SHOJI_BEAM, 0.7)
+        foot = T(SHOJI_FOOT)
+        Q(0, HW, 43, h).draw(d, fill=foot)
+        stroke(d, [P(0, 43.5), P(HW, 43.5)], 0.8, lit(foot, 0.6))
+        for a in (11, 26, 37):
+            stroke(d, [P(a, 44.4), P(a, 49.2)], 0.8, shade(foot, 1.3))
+        Q(0, HW, 6, 9.6).draw(d, fill=wood)
+        Q(0, HW, 39.8, 43).draw(d, fill=wood)
+        Q(0, 2.4, 6, 43).draw(d, fill=wood)
+        Q(HW - 2.4, HW, 6, 43).draw(d, fill=wood)
+        if f == 0:      # a paper screen in its lattice
+            Q(8.5, 31.5, 12.5, 38.0).draw(d, fill=wood)
+            Q(10.0, 30.0, 14.0, 36.5).draw(d, fill=T(SHOJI_PAPER, 0.75))
+            for a in (15.0, 20.0, 25.0):
+                Q(a - 0.45, a + 0.45, 14.0, 36.5).draw(d, fill=wood)
+            for b in (19.6, 25.2, 30.8):
+                Q(10.0, 30.0, b - 0.45, b + 0.45).draw(d, fill=wood)
+        elif f == 1:    # a sliding door of dark boards, a step of stone before it
+            Q(9.5, 30.5, 11.5, 43).draw(d, fill=wood)
+            door = T((120, 86, 66), 0.75)
+            Q(11.5, 28.5, 13.5, 42.6).draw(d, fill=door)
+            for a in (15.75, 20.0, 24.25):
+                stroke(d, [P(a, 14.0), P(a, 42.2)], 0.7, shade(door, 1.2))
+            stroke(d, [P(20.0, 13.5), P(20.0, 42.6)], 1.0, wood)
+            Q(8.5, 31.5, 42.6, h).draw(d, fill=lit(foot, 0.5))
+        elif f == 2:    # plain plaster, a beam across it
+            Q(2.4, HW - 2.4, 22.0, 24.6).draw(d, fill=wood)
+        else:           # a window of upright slats
+            Q(9.0, 31.0, 15.0, 33.0).draw(d, fill=T((70, 54, 48), 0.6))
+            for a in range(10, 31, 3):
+                Q(a, a + 1.4, 15.0, 33.0).draw(d, fill=wood)
+            Q(8.0, 32.0, 13.4, 15.0).draw(d, fill=wood)
+            Q(8.0, 32.0, 33.0, 34.6).draw(d, fill=wood)
+        _eaves(d, P, clip, SLATE, "slate", tone)
+    _roof_top(d, h, _eaves_tone(SLATE), "slate", f)
+    base_line(d, ink(shade(SHOJI_WHITE, 1.6)))
+
+
+def _red_planks(d, f, r):
+    """A bridge's deck of vermilion planks (the Shogunate's bridges, and its town's ways over its moat): three boards to
+    a cell running along world x as a boardwalk's do, a split in some, a lit edge and a shadow side to each, and a nail
+    at each end. Built in pieces, as the boardwalk is (GroundEdges takes no part)."""
+    gap = shade(RED_DECK, 1.5)
+    ground_fill(d, gap)
+    tones = (RED_DECK, mix(RED_DECK, (226, 98, 70), 0.7), mix(RED_DECK, (176, 58, 44), 0.7))
+    for j in range(3):
+        v0, v1 = j / 3.0 + 0.025, (j + 1) / 3.0 - 0.025
+        split = (None, 0.55, None, 0.4, 0.62, None)[(j + f * 2) % 6]
+        spans = [(0.0, 1.0)] if split is None else [(0.0, split - 0.012), (split + 0.012, 1.0)]
+        for n, (u0, u1) in enumerate(spans):
+            col = tones[(j + n + f) % 3]
+            Poly([iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)]).draw(d, fill=col)
+            stroke(d, [iso(u0, v0 + 0.035), iso(u1, v0 + 0.035)], 0.9, lit(col, 0.5))
+            stroke(d, [iso(u0, v1 - 0.03), iso(u1, v1 - 0.03)], 0.9, shade(col, 0.6))
+            for uu in (u0 + 0.07, u1 - 0.07):
+                if 0.03 < uu < 0.97:
+                    x, y = iso(uu, (v0 + v1) / 2)
+                    Ell(x, y, 0.8, 0.55).draw(d, fill=shade(col, 1.4))
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -5156,6 +5455,14 @@ TILES = [
     (120, "star_paving", GROUND, _star_paving),
     (121, "nest", PROP, _nest),
     (122, "lightning_rod", PROP, _lightning_rod),
+    (123, "sakura", PROP, _sakura),
+    (124, "petals", GROUND, _petals),
+    (125, "bamboo", PROP, _bamboo),
+    (126, "paddy", GROUND, _paddy),
+    (127, "torii", PROP, _torii),
+    (128, "stone_lantern", PROP, _stone_lantern),
+    (129, "shoji", BLOCK, _shoji),
+    (130, "red_planks", GROUND, _red_planks),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -5169,7 +5476,7 @@ CLIFF_TILES = {4: 6, 11: 0, 29: 2, 32: 4, 41: 5, 48: 7, 53: 3}
 # Height of each block's top above the ground, in atlas pixels (twice display pixels).
 BLOCK_HEIGHTS = {12: 30, 15: 44, 57: 70,
                  58: 48, 59: 72, 60: 54, 61: 72, 62: 46, 63: 66, 64: 56,
-                 111: 40}
+                 111: 40, 129: 50}
 BLOCK_HEIGHTS.update({tid: cliff_art.LOOKS[look].height for tid, look in CLIFF_TILES.items()})
 
 # Blocks whose four frames are an animation (Tile.animates in Tile.scala)
@@ -5177,7 +5484,7 @@ ANIMATED_BLOCKS = {15}
 
 # Blocks whose four frames are four variants of it, picked by position as a prop's are (a house's
 # window, its door, a plain wall); every other block that doesn't animate draws one frame four times.
-VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64}
+VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64, 129}
 
 # Pools whose four frames are variants picked by position, as the ground's are, not an animation
 # (Tile.animates in Tile.scala)
@@ -5190,7 +5497,7 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
-              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3}
+              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets
@@ -5214,7 +5521,7 @@ def without_left_end(contoured, plain, tid):
 # column a little of the left's light), and along a wall, where only one face of each cell shows,
 # that is a faint upright line at every cell: nothing on a wall of rough stone, a seam on a wall
 # of dressed stone or plaster.
-SPLIT_FACES = {58, 59, 60, 61, 62, 63, 64}
+SPLIT_FACES = {58, 59, 60, 61, 62, 63, 64, 129}
 
 _face_masks = {}
 

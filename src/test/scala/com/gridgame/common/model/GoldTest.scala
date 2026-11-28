@@ -41,7 +41,8 @@ class GoldTest {
       26, 6, 9, 32, 10, 6, 26, 34, 6, 10, 7, 28, 9, 7, 27, 32, 6, 8, 6, 31, 9, 7, 32, 28, 8, 8, 5, 33, 5, 7, 30, 34, 5, 9, 7, 32,
       10, 29, 6, 33, 6,
       31, 5, 33, 5, 6,
-      8, 7, 32, 6, 30), mobs.map(Gold.droppedBy))
+      8, 7, 32, 6, 30,
+      28, 7, 9, 7, 33), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -63,15 +64,17 @@ class GoldTest {
     // zone added since, its five (the Hollow's, the Tangle's, the Aerie's and its escort), then the west column's
     // other two escorts, written with the Aerie (Hue's, Skye's). The Cinderlands' brutes, glasshorns and
     // salamanders and the Hollow's crows were asked for again as the Tangle came beside them (their camps moved),
-    // and the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did
+    // the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did, and the Archipelago's seals as the
+    // Shogunate did; then the Shogunate's five
     assertEquals(Seq(350, 400, 750, 680, 520, 280, 600, 480, 680,
-      160, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 180, 260, 280, 130, 240, 210, 190,
+      160, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 180, 320, 280, 130, 240, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 170, 140,
       200, 200, 200, 200, 200, 200, 200, 200, 400,
       400, 730, 120, 400, 160,
       740, 80, 630, 150, 110,
       360, 240, 580, 170, 140, 200,
-      200, 400), QuestDef.all.map(_.reward))
+      200, 400,
+      780, 110, 250, 140, 330), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {

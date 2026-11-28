@@ -210,7 +210,7 @@ object QuestDef {
       underway = "The panthers stalk the jungle all around us. They are fast, so keep your back to something.",
       ready = "Splendid! I can finish my study in peace. A shorter study than I planned.",
       thanks = "My notes are coming along nicely. Thank you again."),
-    QuestDef(23, "Seals in the Coves", giver("jan"), BullSeal, 8,
+    QuestDef(23, "Seals in the Coves", giver("jan"), BullSeal, 10,
       offer = "Keep your voice down. The bull seals have taken the coves where I land my, er, cargo, and one of them bites like a bear trap. " +
         "Clear the coves and nobody needs to ask what I keep there.",
       underway = "The seals lie up in the coves, along the rocks around us. Slow, but do not stand in front of one.",
@@ -505,7 +505,41 @@ object QuestDef {
     escort(71, "Grounded", "skye", to = "aerie",
       offer = "I came down through the canopy with a sprained wing, and I cannot get back up through it. " +
         "Home is the Aerie: north through the Hollow, then north again. I will walk it, if someone walks with me.",
-      ready = "Cloud under my feet and sky over my head. Home, and my wing will mend here. Take this, with my thanks.")
+      ready = "Cloud under my feet and sky over my head. Home, and my wing will mend here. Take this, with my thanks."),
+
+    // The Shogunate: the paddies, the blossom groves round its town, the bamboo forest, the shrine steps, the hot
+    // springs (its traveller, Meridian, is written with the Metropolis, the zone she goes home to)
+    QuestDef(72, "Wrestlers in the Rice", giver("daichi"), Kappa, 28,
+      offer = "The kappa have flooded the wrong paddies, and they wrestle every farmer who goes out to drain them. I sent my students " +
+        "to throw them out. My students keep losing, which is bad for a dojo. Go and teach the kappa some humility.",
+      underway = "The kappa stand in the paddies, past the groves to the north-east of the town. They grapple hard and leave you slow: " +
+        "never let one get hold of you.",
+      ready = "Not a kappa left to wrestle. My students may come out of hiding now.",
+      thanks = "Come and train at the dojo whenever you like. You have passed the first lesson already."),
+    QuestDef(73, "Umbrella Weather", giver("hana"), Karakasa, 15,
+      offer = "Every umbrella anyone ever left under my trees has woken up and hopped off on one leg, and they are scaring away the " +
+        "people who come to see the blossom. Close them for good, would you?",
+      underway = "The umbrellas hop about the blossom groves all round the town. Quick on their one leg, and they jab, so keep moving.",
+      ready = "The groves are quiet again. People can sit under the blossom and not be poked.",
+      thanks = "Stay and watch the petals fall a while. They are lovely this time of year, which is every time of year here."),
+    QuestDef(74, "Teapots with Tails", giver("kuma"), Tanuki, 28,
+      offer = "The tanuki steal my lunch, and when I chase them there is only a teapot sitting in the path. I have smashed a lot of " +
+        "teapots. Thin them out for me before I run out of lunch, or of teapots.",
+      underway = "The tanuki are all over the bamboo around us. Each bite is small, but there is never only one.",
+      ready = "Lunch, uneaten! And not a teapot in sight.",
+      thanks = "Take a bamboo shoot. I have plenty, now that nobody steals them."),
+    QuestDef(75, "Foxfire", giver("suzaku"), Kitsune, 20,
+      offer = "A few foxes on the shrine steps is proper. This many, lighting fires for fun, is not, and a guardian who is a bird of " +
+        "fire is in no position to complain about it himself. Put a few of them out for me, quietly.",
+      underway = "The foxes sit about the shrine steps around us and throw their foxfire from a few cells off, so close in fast.",
+      ready = "The steps are proper again. The shrine thanks you, and so do I, quietly.",
+      thanks = "May the shrine's luck walk with you. Mind the lanterns on your way down."),
+    QuestDef(76, "Bath Time Is Over", giver("shiro"), Oni, 10,
+      offer = "The springs are for everyone, and the oni have been sitting in them for a week. I asked them to leave, politely, " +
+        "and I have the lump to show for it. Get them out of the water.",
+      underway = "The oni lounge in the hot springs around us. Slow, but their clubs are iron: never stand still within reach of one.",
+      ready = "The springs are steaming and empty. Time for a proper soak.",
+      thanks = "The water is lovely. Come and soak whenever you like.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */

@@ -40,8 +40,8 @@ patches:
       - op: replace
         path: /spec/policy/counter/maxCapacity
         value: 112
-  # The MMO's world on a laptop: three zone servers of five zones each (the twelve and a spare, with room
-  # for two more), so a walk through a gate crosses from one pod to another (the director opens each
+  # The MMO's world on a laptop: three zone servers of five zones each (the thirteen and a spare, with room
+  # for one more), so a walk through a gate crosses from one pod to another (the director opens each
   # zone on the one with the most room), on a laptop's share of the cores; reached on 127.0.0.1 as the
   # match servers are
   - target: {kind: Fleet, name: zone-servers}
@@ -66,7 +66,7 @@ patches:
     patch: |
       - op: replace
         path: /spec/policy/counter/minCapacity
-        value: 13
+        value: 14
       - op: replace
         path: /spec/policy/counter/maxCapacity
         value: 15

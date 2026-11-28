@@ -54,9 +54,10 @@ object NpcDef {
    * ask to be taken home (design/mmo.md, *Escorts*). Then each zone added since, its people in a row,
    * its first giver first: the Hollow's five, 54 to 58; the Tangle's five, 59 to 63; the Aerie's six, 64 to
    * 69, its traveller Lady Vesper last; then the west column's other two travellers, written with the Aerie,
-   * which closed their ring (`Escort.ringless`): the Hollow's Hue, 70, and the Tangle's Skye, 71. No two wear
-   * one look, and none the Wizard's, which is the face of the game and the look a player is likeliest to be
-   * wearing.
+   * which closed their ring (`Escort.ringless`): the Hollow's Hue, 70, and the Tangle's Skye, 71; the
+   * Shogunate's five, 72 to 76 (its traveller, Meridian, comes with the Metropolis, the zone she goes home to:
+   * `Escort.ringless`). No two wear one look, and none the Wizard's, which is the face of the game and the look a
+   * player is likeliest to be wearing.
    */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
@@ -152,7 +153,14 @@ object NpcDef {
     // goes home to the Tangle, and the Tangle's Skye, who goes home to the Aerie (each the last of their zone's
     // people in id order, as every traveller is)
     NpcDef(70, "hue", "Hue", "Chameleon, Stuck on Orange", "hollow", Chameleon),
-    NpcDef(71, "skye", "Skye", "Griffin with a Sprained Wing", "tangle", Griffin)
+    NpcDef(71, "skye", "Skye", "Griffin with a Sprained Wing", "tangle", Griffin),
+    // The Shogunate (its traveller, Meridian, waits on the Metropolis, the zone she goes home to: the east column's
+    // ring, whole once its last zone is built)
+    NpcDef(72, "daichi", "Master Daichi", "Master of the Dojo", "shogunate", Monk),
+    NpcDef(73, "hana", "Hana", "Keeper of the Groves", "shogunate", Thornweaver),
+    NpcDef(74, "kuma", "Kuma", "Bamboo Cutter", "shogunate", Bear),
+    NpcDef(75, "suzaku", "Suzaku", "Guardian of the Shrine Steps", "shogunate", Phoenix),
+    NpcDef(76, "shiro", "Shiro", "White Wolf of the Springs", "shogunate", Wolf)
   )
 
   private val byId: Array[NpcDef] = all.toArray

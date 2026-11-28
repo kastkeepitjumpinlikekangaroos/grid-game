@@ -22,7 +22,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 171, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 176, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -38,8 +38,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   kill and how many, and what its giver says at each stage; and the twelve escorts, each a traveller
   taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
   of the nine in a ring of their own and those of the zones added west of them in another, every ring
-  whole since the Aerie, 2026-11-27, so `Escort.ringless` is empty:
-  design/mmo.md, *Escorts*), served by id
+  whole since the Aerie, 2026-11-27, but the east column's, which the Shogunate began (2026-11-28) and the
+  Metropolis will close, so `Escort.ringless` holds the Shogunate: design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
@@ -62,7 +62,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   gate at a time across the world's grid (`gatesBetween`, `nextGate`: the fewest gates, by a search over the
   zones side by side, `WorldRegistry.mmoNeighbour`, worked out once for every two zones, so a way goes round an
   empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
-  for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is whole).
+  for the ring of travellers they belong to before they have one (`ringless`: the Shogunate, until the
+  Metropolis; empty while every ring is whole).
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past
@@ -101,7 +102,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and the sky of the zone across), and says which pad a cell is on (`gateAt`, allocating nothing), which gate a name is
   (`gate`), and how much of what is at a point is the zone's across each gate (`skyShare`: none
   `Gate.BlendCells` from the border the gate is a door through, a half on it; the wilds are laid to
-  that share and the client's light follows it: design/mmo.md, *The world*). And it has `camps` (`Camp`: a disc of
+  that share and the client's light follows it: design/mmo.md, *The world*), and the sky of the zone whose
+  ground a cell is (`skyOfGround`: the map's own on its own ground, on its apron the sky the gate through that
+  border names), which what stands on a mountain's top asks (`Cliffs.crown`). And it has `camps` (`Camp`: a disc of
   open ground in its wilds, the mob that lives there by name and how many, and which of the zone's
   sub-areas it stands in, `area`: each of a zone's five lands has a mob of its own, which is its
   camps'), which the server stands
@@ -155,7 +158,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   the map's edge is a mass's edge, and so is the edge of a picture of part of a map; built stone has
   one level); which piece each quarter of a cell is, from the three cells that meet it at its
   corner (`caseOf`), and the order they are drawn in; what stands on a wide top (`crown`: a prop of
-  the map's own, here and there, more together in some places); the line a quarter's foot is drawn
+  the map's own, here and there, more together in some places, and under a sky nobody builds a snowman
+  under, `NoSnowmenUnder`, the Shogunate's spring, a boulder where a snowman would stand); the line a quarter's foot is drawn
   to where it faces the camera (`footlines`, for its shadow); and what ground shows under a
   rounded corner (`groundUnder`, which `GroundEdges.layerAt` asks too). Like `GroundEdges`, nothing
   in it is a rule of the game: a cell of rock is a block to whoever walks or shoots, wherever its

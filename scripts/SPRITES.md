@@ -89,7 +89,7 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's sixty mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its twelve
+The MMO's sixty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its thirteen
 zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
 to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
 `scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
@@ -99,8 +99,9 @@ zone, `scripts/generate_mobs_<zone>.py` (`generate_mobs_citadel.py`: the Scarecr
 Badger, the Ogre); a zone added since has its five in its file (`generate_mobs_hollow.py`: the
 Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake; `generate_mobs_tangle.py`:
 the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly, the Army Ant; `generate_mobs_aerie.py`: the Cloud
-Sheep, the Squall, the Roc Hatchling, the Thunderling, the Orrery). `python3
-scripts/generate_mobs.py` writes all sixty, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+Sheep, the Squall, the Roc Hatchling, the Thunderling, the Orrery; `generate_mobs_shogunate.py`: the Kappa, the
+Karakasa, the Tanuki, the Kitsune, the Oni). `python3
+scripts/generate_mobs.py` writes all sixty-five, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
 the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
 `MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
 golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
@@ -165,6 +166,18 @@ What is a mob's own:
   needs its arm drawn as seen from the side (`_orrery_side_arm`) or it is the front view moved over. And
   what is pale is pale on its ground's terms: the sheep's fleece has a blue-grey underside so it holds
   against cloud and flagstones, and the Thunderling is lighter than the dark slate it lives on.
+- **What the Shogunate's five taught** (2026-11-28, `generate_mobs_shogunate.py`, judged the same way): **what
+  hops carries its leg up with it**: the Karakasa's one leg, drawn from the ground to the body, came apart from
+  the umbrella at the top of each hop; drawn from the body down by the hop's own height, it goes up with it. A
+  tail drawn before the body is gone in the back view, the one view where it should show most: the Tanuki's
+  ringed tail is drawn after its body when it faces away. **A fox's tails are plumes, not spikes**: three
+  straight ones, white and tipped in blue, were a trident; curved, fat in the middle and drawn to a point
+  (`_fox_tail`), with the body and head made bigger against them, they are a kitsune's. The lint's reach is
+  the ink too: the Oni's legs, `Limb`s whose round end caps hung past its feet, reached y = 56.5, under the
+  foot line, until their ends were drawn a few units up. And a blow shared by mobs of two lands can be drawn
+  as one of them's own (`GLProjectileRenderers.only`): the Kitsune throws the fen's ghost light in its tails'
+  blue. Its id is 175, a negative byte, and the look by thrower took any id under nought for "nobody knows"
+  (only -1 is): a mob past 127 got the type's own look until that was mended (`ProjectileLookTest`).
 
 ## Style: MapleStory
 

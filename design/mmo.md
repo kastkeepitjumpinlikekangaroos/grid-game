@@ -8,7 +8,7 @@ was built on 2026-11-16 as a first version to try out (the capacity research bef
 lets it hold a thousand and more rather than a match's worth (*How many it holds*). Since 2026-11-22
 it is **zones joined by gates** (nine, ten since the Hollow came west of the Necropolis on
 2026-11-27, eleven since the Tangle came south of it and twelve since the Aerie came north of it, the same
-day), each played on a zone server of its own (*Cut into zones*,
+day, and thirteen since the Shogunate came east of the Archipelago, the next), each played on a zone server of its own (*Cut into zones*,
 *Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
 and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
 (*Copies of a zone*), so the world holds as many as its zone servers have room for. Since 2026-11-24
@@ -28,29 +28,29 @@ whoever reaches them first (*Escorts*). A match is told as it always was: none o
 
 ## The world: The Realm
 
-`worlds/the_realm.json`, 2,940 cells by 2,220, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
-*The MMO's world*). Twelve zones on a grid of blocks 720 cells across, four columns by three rows (the nine
-on three by three, and west of them the Aerie, the Hollow and the Tangle: a grid that grows, cells of it
-left empty, *The grid*, below), **each a shape of
+`worlds/the_realm.json`, 3,660 cells by 2,220, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
+*The MMO's world*). Thirteen zones on a grid of blocks 720 cells across, five columns by three rows (the nine
+on three by three, west of them the Aerie, the Hollow and the Tangle, and east of them the Shogunate, the two
+cells south of it the sea: a grid that grows, cells of it left empty, *The grid*, below), **each a shape of
 its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
-valleys, a delta, a spiral of peaks in a sea of cloud), its region (the ground of a theme of characters, its town) somewhere in it and not always
+valleys, a delta, a spiral of peaks in a sea of cloud, a fan of peninsulas under a mountain), its region (the ground of a theme of characters, its town) somewhere in it and not always
 in the middle, its wilds several lands that look nothing like one another, and whatever of its block
 is not its ground the sea (the Aerie's of cloud) or the range that closes it in. A border runs between every two blocks, with
 a gatehouse at the end of a long pass where the road between them crosses it, and the sea lies all
 round. It is played as the zones cut from it (*Cut into zones*), not whole: the whole map is
 still made, since the zones are cut from it and a map of the world would be drawn from it.
 
-| | far west | west | middle | east |
-|---|---|---|---|---|
-| **north** | The Aerie (`clouds`) | The Tundra (`snow`) | The Wildwood (`sky`) | The Archipelago (`sea`) |
-| **middle** | The Hollow (`dusk`) | The Necropolis (`night`) | **The Citadel** (the hub, `sky`) | The Colony (`space`) |
-| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) |
+| | far west | west | middle | east | far east |
+|---|---|---|---|---|---|
+| **north** | The Aerie (`clouds`) | The Tundra (`snow`) | The Wildwood (`sky`) | The Archipelago (`sea`) | The Shogunate (`blossom`) |
+| **middle** | The Hollow (`dusk`) | The Necropolis (`night`) | **The Citadel** (the hub, `sky`) | The Colony (`space`) | the sea (the Metropolis's cell, to come) |
+| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) | the sea |
 
 - **Six are the large maps' own arenas**, made by the same generators, each with a rim of its own
   border round it (the forest, the sea, the pines, the moat of lava, the cemetery's wall, the
   mesas); **the Colony** is the hand-drawn space map's deck in a pit of open space. Each is as big as
   its map is, and plays as it does.
-- **Five are towns, made for the world** (`scripts/realm_places.py`), of the town's own tiles (houses
+- **Six are towns, made for the world** (`scripts/realm_places.py`), of the town's own tiles (houses
   with timbered walls under red roofs, halls of dressed stone under slate, thatched cottages, a
   castle's stone, marble, market stalls, statues, banners, street lamps: scripts/CLAUDE.md, *Tile
   Sprites*). None is symmetric: no match is played there, and a town of four quarters alike read
@@ -101,6 +101,21 @@ still made, since the zones are cut from it and a map of the world would be draw
     Mews** to the north-west, rows of small houses with the rocs' nests in the yards between them (one of
     them the shop); **the Valkyries' hall** to the south-west, the biggest house in town, three wings round
     two courts (the tavern).
+  - **The Shogunate** (2026-11-28) is the Samurai's, the Yokai's, the Assassin's and the Monk's: a castle town
+    at the pivot of its fan, under its mountain, a wall of white plaster under a cap of tiles round it with
+    bastions of stone standing out into the moat outside it, red bridges where its four ways cross the moat,
+    cherries and maples along the green inside, and in the middle a cherry on a round of fallen petals in a
+    square of flagstones, a ring of stone lanterns round it. **The castle** up the screen to the north-west, on
+    an island in a moat, its edge a base of stone, red bridges to it from the north way and the west, cherries
+    along its bank, and in a court of gravel the keep, white walls between dark timbers under blue-grey tile,
+    its upper tier standing in its lower's roof; across the street from its south bridge **the Rice
+    Exchange**, a storehouse of white plaster under slate (the bank). **The temple garden** to the north-east,
+    a pond with a red bridge straight over it, the temple's hall beyond it and a small pagoda, walks in from
+    two ways between torii and stone lanterns. **The market street** down the screen to the south-east, one
+    long street of small shops facing each other, stalls before them and lanterns at the alleys (one of them
+    the shop, the Lantern Market). **The dojo** to the south-west, a hall round a yard of gravel; and down
+    the screen from it **the tea houses**, thatched among cherries, the biggest of them the Jade Teahouse (the
+    tavern).
 - **A region is entered by its ways in**: a way nine cells wide through its rim on each side its
   zone's layout says (`ways`: three or four of them; seven planks over the Archipelago's sea and the
   Tangle's lagoon, a deck seven wide over the Colony's open space, a drawbridge over the Citadel's moat),
@@ -127,6 +142,7 @@ still made, since the zones are cut from it and a map of the world would be draw
   | The Acropolis | a headland in the sea, capes and terraces below the temple city on its height | toward the north |
   | The Tangle | a river's delta: the river in through the north-east range, and at its apex channels of black water about fifty cells wide (flown over, not walked) fanning west and south to the sea; its land what lies between them: the north bank (the canopy, the mangroves in its north-west, both its gates), the middle island (the orchid glades round the town, reached by three bridges and no other way), the west island (more mangroves), the east bank (the sunken temple, and the blackwater below it in the south-east); the sea west and south | on the middle island |
   | The Hollow | two hollows and the gorge between them: a ridge of maples and crags across its middle, the road and the river through it together; north of it the town's pumpkin fields (running on down the border with the Necropolis) and the russet wood, south of it the moors round a tarn and the manor grounds, the briars down the west side by the hill path round the ridge; the sea west | north-east, in its fields |
+  | The Shogunate | a folding fan: the town at its pivot, south-west of the middle, under the mountain that fills the block's south-west corner (the range one mass there behind a fringe of bamboo, rising in levels to snow, gullies of bamboo and pine in it), and four long peninsulas spreading from it into the sea, an inlet between each two: the bamboo forest north, the paddies north-east and on round the north coast, the shrine steps east, the hot springs south-east under the southern crags; at their tips a trail goes from one to the next over three long red bridges, the zone's own sight and its own fight; the blossom groves round the town; the sea north and east, and south until the Metropolis comes | at the pivot, under the mountain |
   | The Aerie | a spiral: the town on the summit in the middle, and one arm of ridge leaving it north as a causeway (the star court), turning west along the windswept steps, south down the eyries and east again through the high meadows to both its gates in the south-east corner; once round, with a moat of cloud twenty to forty cells wide between the arm and the summit all the way (flown over, as water is: the summit and the arm shoot at each other across it); two islands of dark slate off the arm's open side, north-east (the storm fields); both roads leave the town by long bridges straight over the moat, the trail goes the long way round; the cloud west and north, all round the world's edge | on the summit, in the middle |
 
   Each is **larger than it was**: its block is 720 cells across where it was 480, and the ground of
@@ -160,6 +176,7 @@ still made, since the zones are cut from it and a map of the world would be draw
   | The Acropolis | the olive groves and vineyards, the cypress hills, the meadows, the fallen temples, the terraces |
   | The Tangle | the mangroves (wet ground, black pools with mangroves standing in their edges on their stilt roots, clumps of mangroves, reeds, the road a boardwalk), the orchid glades (moss and flowers over the grass, giant flowers alone and in rings, clear pools in reeds, a copse of great trees here and there), the canopy (great trees nearly half of it, leaf litter and long grass under them, glowing toadstools on stumps, black pools, outcrops of rock), the blackwater (wet mud, black pools everywhere, dead trees and thorns, glowing toadstools, bones), the sunken temple (paving through moss, lengths of wall, halls of statues and urns, mounds of rock in levels that were pyramids, rings of statues round an urn) |
   | The Aerie | the high meadows (alpine grass, long grass and flowers in drifts, tarns, copses of pine, rings of standing stones, sheepfolds behind fences), the windswept steps (pale gravel and paving-stone, a little grass in the lee of things, crags in clumps, rings of standing stones hung with banners), the eyries (brown earth and gravel, crags, the rocs' nests in twos and threes with bones about them), the storm fields (dark slate, the space arenas' violet glass standing on it in clumps, rings of lightning rods, pools of rain), the star court (flagstones through grass, colonnades round floors of midnight paving set with stars, columns standing and fallen, crystals, statues, lengths of marble wall) |
+  | The Shogunate | the paddies (plots of standing water with rice in rows over nine tenths of it, lanes of grass between, haystacks, a scarecrow), the blossom groves (grass strewn with fallen petals under cherries in clumps and in orchards, koi ponds edged in sand, rings of stone lanterns), the bamboo forest (bamboo nearly half of it, fallen leaves and moss under it, a lantern and a rock in its clearings), the shrine steps (paving and moss in drifts over the grass, red maples, walks of torii with stone lanterns between them and statues), the hot springs (gravel with old snow lying on it, grass in patches, pools among rocks everywhere, pines and the odd maple) |
   | The Hollow | the pumpkin fields (plots of pumpkins in rows on dark soil, a scarecrow to a plot, ploughland, haystacks), the russet wood (maples, the floor under them fallen leaves, stumps, toadstools, a lantern on a post), the moors (heather and gravel over the grass, tarns in reeds, rings of standing stones, tors), the manor grounds (gravel walks, clipped hedges, graves behind black iron, colonnades, statues and urns, lengths of garden wall), the briars (wet ground, thorns and bare trees, pools in reeds, a cauldron bubbling green here and there) |
 
   **A land is told from the next by what a screen of it shows**: its ground where the biome has
@@ -184,7 +201,8 @@ still made, since the zones are cut from it and a map of the world would be draw
   of lava from the caldera to the sea, the Acropolis's down its west side, the Hollow's from its
   north-east corner past the town and through the gorge to the sea, the Tangle's of black water from its
   north-east range to the apex of its delta, where its channels (lakes cut out of the ground, fifty cells
-  wide) take it on to the sea. Water in most, bridged in
+  wide) take it on to the sea, the Shogunate's from its western range round the north of the town and up into
+  its first inlet. Water in most, bridged in
   planks or stone wherever a road or a trail crosses it and every sixty cells besides, seven wide,
   reeds in its edge; **ice in the Tundra, a dry wash in the Colony and a wadi in the Dunes, walked
   across anywhere; lava in the Cinderlands**, bridged in stone; **black water in the Tangle**, bridged in
@@ -204,9 +222,11 @@ still made, since the zones are cut from it and a map of the world would be draw
   rings of standing stones round a cauldron, and in the Tangle lakes of black water ringed by mangroves,
   courts of its temple, hamlets of thatch on their decks, rings of statues round a giant flower and river
   boats aground, and in the Aerie tarns among boulders, shepherds' hamlets, shrines of columns on star
-  paving and beacon towers. Lights stand along the roads, each country's
+  paving and beacon towers, and in the Shogunate shrines behind a torii, orchards of cherry, ponds edged in
+  sand, farm hamlets under thatch, groves of bamboo with one mouth, rings of stone lanterns and pagodas.
+  Lights stand along the roads, each country's
   own (lamps, the graveyard's lanterns, braziers in the south, the Colony's masts, the Tangle's glowing
-  toadstools, the Aerie's lightning rods). Until 2026-11-26 a
+  toadstools, the Aerie's lightning rods, the Shogunate's stone lanterns). Until 2026-11-26 a
   trail ringed each region with a spur toward each corner of its block, the same in all nine.
 - **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
   hard borders): a border along every line between two blocks, from the sea to the sea, each block's
@@ -214,13 +234,14 @@ still made, since the zones are cut from it and a map of the world would be draw
   leaves it: the range that closes a zone in runs on from its border to its ground), its face wandering, of what closes its biome in
   (pines and crags, forest behind a hedge with knolls in it, a palm wood, the cemetery's wall and a
   dark wood, crags, basalt, mesas, cliffs behind cypresses, maples and thorns before mountains, great trees
-  behind bushes with palms among them and cliffs deep in it, mountain with gullies of pine and boulders; a
+  behind bushes with palms among them and cliffs deep in it, mountain with gullies of pine and boulders, bamboo
+  before a mountain that rises to snow with gullies of bamboo and pine in it; a
   range of rock has gullies of boulders,
   scrub or cactus in it, or its tops, all one height, are one flat field as wide as the range). Every
   one stops a shot as well as a walk: nothing is shot across a border. Until 2026-11-24 it was a hedge
   five cells deep in a straight line, with the sky showing behind it.
 - **A road comes to its gate down a long pass** (the owner's, 2026-11-24: long hallways to walk down
-  before a zone's barrier). Round each of the seventeen gates the border is a range 64 to 72 cells deep
+  before a zone's barrier). Round each of the eighteen gates the border is a range 64 to 72 cells deep
   on each side of the line, and the road goes through it by a way eleven cells wide that **winds from
   side to side** (two bends, fifteen to nineteen cells each way: half as long again as the range is
   deep, about a hundred cells of walking a side, five seconds at a walk), so the gate is seen only
@@ -229,7 +250,7 @@ still made, since the zones are cut from it and a map of the world would be draw
   way; and before the gate **a court**, paved (cobbles, flagstones, the Colony's plating), wider, hung
   with banners, where an arrival stands. A pair of markers stands at its mouth, out by the trail.
   The same again on the far side, through the other zone's half of the range.
-- **Where a road crosses the line is a gatehouse** (seventeen): the way through, the road's width,
+- **Where a road crosses the line is a gatehouse** (eighteen): the way through, the road's width,
   paved with runes in lines of light that glow at night, a tower of pale stone with a red banner down
   each face either side of each mouth, made of tiles of the gate's own so it reads as a door through
   the border from a screen away on any ground. Its way through is where one zone ends and the next
@@ -272,7 +293,7 @@ still made, since the zones are cut from it and a map of the world would be draw
   be**: a road or a trail to a gate across which there is no zone yet is left out until there is one
   (`GATES` has a row a gate, written once both its zones are), and the generator says so. The world's
   file is the rectangle with its least cell at nought: four columns since the Hollow, 2,940 cells by
-  2,220, and five would be 3,660. **The Hollow is the first of the five** (2026-11-27,
+  2,220, and five since the Shogunate, 3,660. **The Hollow is the first of the five** (2026-11-27,
   plans/mmo-zones-2-hollow.md): column -1, row 1, west of the Necropolis, whose west coast became a
   border with a gate in it (a road to it from the town, a trail off that road); the cells
   north and south of it are the sea until the zones there come, and its roads to them are written and
@@ -294,7 +315,15 @@ still made, since the zones are cut from it and a map of the world would be draw
   those two kept its own ground cell for cell, the Necropolis's, the Wildwood's and the Tangle's aprons taking
   the change in (and the Tangle's people Skye, below); the Tundra and the Hollow were made again (so three of
   their quests ask for anew: *Quests*). With it the grid has no empty cell: four columns by three rows, all of
-  them zones.
+  them zones. **The Shogunate is the fourth** (2026-11-28, plans/mmo-zones-5-shogunate.md): column 3, row 0,
+  east of the Archipelago, the world's north-east corner, the sea north and east of it, and south of it until
+  the Metropolis comes (its road south through the mountain to that gate written and left out). The
+  Archipelago's east margin became a border with a gate in it (a road east through its coves from the town,
+  where a trail ended, and a strip of mainland laid along that line as along its other two, so the border's
+  range doesn't stand in the sea), so the Archipelago was made again; every other zone kept its own ground
+  cell for cell, the Wildwood's and the Colony's aprons taking the change in (one of the Archipelago's quests
+  asks for anew: *Quests*). With it the grid is five columns by three rows, the two cells south of the
+  Shogunate the sea.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`): spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
   nothing of any size behind a way under five). So is each of its zones.
@@ -309,10 +338,10 @@ still made, since the zones are cut from it and a map of the world would be draw
 
 ### Cut into zones
 
-The world is cut on the lines between its blocks into **zones**, twelve since 2026-11-27, each a map of its
+The world is cut on the lines between its blocks into **zones**, thirteen since 2026-11-28, each a map of its
 own (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
-`necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`, `hollow`, `tangle`, `aerie`, in the
-order they were added;
+`necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`, `hollow`, `tangle`, `aerie`,
+`shogunate`, in the order they were added;
 the hub's is the Citadel's, `MmoHubZone`), made with it by the same run of the generator: its block and
 the sea's margin on each side with no zone past it, 720 cells a side and 30 more for each such side, in
 its own coordinates, cell for cell the world's (`WorldMapsTest`; but where two zones' margins meet at an
@@ -323,7 +352,7 @@ against the edge of its own ground, which ends in the middle of the border), the
 leads to (the one across the line, whose pad meets it), where someone
 arriving through it stands, on the road five cells in from the border, clear of the pad, and the sky
 of the zone across (`sky`: what its wilds' light turns toward, above). A pair for every two zones side
-by side: seventeen among the twelve.
+by side: eighteen among the thirteen.
 
 **A zone's map goes on past its borders: its apron** (2026-11-24). Past each line a zone shares with
 another, its map carries forty cells more (`APRON` in the generator), cut from the world like the
@@ -639,7 +668,7 @@ the zone's other copies has: `ZoneSpec.copy`).
   49, the Citadel's 40 about its plaza, its avenues and its ring road, the Hollow's 40 about its
   statue, its avenues and under its wall, the Acropolis's 36, the Tangle's 35 about its tree, along its
   ways in and round its outer ring, the Aerie's 40 about its Roost, along its ways in and round its ring
-  road).
+  road, the Shogunate's 40 about its cherry and along its ways in).
 - Everything else is a free-for-all match's: combat, items (forty on the ground at most, as in any
   match), traps, the kill feed and runs of kills, the scoreboard Tab holds up (headed MMO) — of
   what is in sight: the feed is the kills seen (and our own, wherever), the board whoever is in
@@ -654,8 +683,8 @@ slow and hitting very hard, some quick and hitting lightly, "to give players a c
 nothing for killing one, yet. And 2026-11-26, once each zone was a shape of five lands: "different
 mobs in each sub region of each zone", so a zone's one mob became five, one to a land).
 
-- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 171, the
-  Hollow's 157 to 161, the Tangle's 162 to 166, the Aerie's 167 to 171;
+- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 176, the
+  Hollow's 157 to 161, the Tangle's 162 to 166, the Aerie's 167 to 171, the Shogunate's 172 to 176;
   `CharacterDef.mobs`): it has a sheet, health, a pace and a primary attack as every character has,
   and in its zone's match it is a `Player` in the registry, as a lobby's bot is. So everything a match
   does to a player it does to a mob with nothing written for it: it is told to whoever is in sight
@@ -666,7 +695,7 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   (`Mob.id`, `Mob.is`: `TeamAssignment.isBot` holds for it too, so it picks nothing up and is saved in
   no results). What is a mob's own is its `MobTraits` (how near it lets anyone come, how long between
   its blows, how near it stands to strike) and the rules below (`Mob`; the server's `game/Mobs`).
-- **One for each land of each zone, sixty in all, of two kinds** (which land a mob lives in is
+- **One for each land of each zone, sixty-five in all, of two kinds** (which land a mob lives in is
   the map's to say: `scripts/generate_realm.py`, `MOBS`, a mob and how many to a camp for each of a
   biome's five lands; what a mob is, is `Mobs.scala`'s). A zone's five lands are fought five ways:
   every zone has some that lumber and some that run, and most have one that shoots. Each has a quest
@@ -735,12 +764,17 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   | | the eyries | Roc Hatchling | lumbers | 220 | 0.38 | a chomp, 50 | 3 | 32 |
   | | the storm fields | Thunderling | shoots | 45 | 0.82 | a zap from up to five cells, 9 | 4 | 6 |
   | | the star court | Orrery | lumbers | 200 | 0.36 | a smash, 48 | 3 | 30 |
+  | The Shogunate | the paddies | Kappa | lumbers | 190 | 0.42 | a maul, 46, and a second slowed | 3 | 28 |
+  | | the blossom groves | Karakasa | runs | 50 | 0.86 | a peck, 9 | 4 | 7 |
+  | | the bamboo forest | Tanuki | runs | 65 | 0.82 | a bite, 10 | 5 | 9 |
+  | | the shrine steps | Kitsune | shoots | 50 | 0.90 | a ghost light (foxfire, in its tails' blue) from up to six cells, 9 | 4 | 7 |
+  | | the hot springs | Oni | lumbers | 230 | 0.36 | a smash, 48 | 2 | 33 |
 
-  **The ones that lumber** (twenty-five) walk at a little over a third of a player's pace and one blow of
+  **The ones that lumber** (twenty-seven) walk at a little over a third of a player's pace and one blow of
   theirs is most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and
-  nobody stands and trades with one for long. **The ones that run** (thirty-five) keep up with a
+  nobody stands and trades with one for long. **The ones that run** (thirty-eight) keep up with a
   fighter and nearly with a ranged character, and bite for little every second or so, in fours and
-  fives: they can't simply be walked away from, and each dies to a blow or two. **Eleven of those
+  fives: they can't simply be walked away from, and each dies to a blow or two. **Twelve of those
   shoot**: they stop a few cells off (`MobTraits.standOffCells`, 3.5 to 4.5) and throw something that
   flies five to seven cells and no further, most of it slow enough to be stepped out of, so they are
   fought by closing with them or from past their reach. No hit is over 55, as for the roster
@@ -748,7 +782,7 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   `MobRosterTest` holds the two kinds to their bands, and the ones that shoot to their reach.
 - **A blow is a type the roster throws already**, its flight and its look, made with a damage of its
   own (`Mobs.variants`), so it is drawn, heard and judged as any attack is. **Mobs that strike alike
-  share one** (twenty-three blows among the sixty: a nip, a bite, claws, a gore, a peck, a
+  share one** (twenty-three blows among the sixty-five: a nip, a bite, claws, a gore, a peck, a
   smash, a chomp...; `ProjectileType.MOB_*`), named for what it is and not whose: a projectile
   type's id is a byte, 232 of the 256 are taken, and a blow each would have left two (my call,
   2026-11-26; until then each of the nine had its own). Never across the two kinds: a blow is light
@@ -760,13 +794,13 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
 - **They live in camps, which the map fixes** (`camps` in a zone's file; `common/model/Camp`,
   `WorldData.camps`): a disc of open ground six cells round its middle, the mob of the land it stands
   in and how many of it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
-  world*), thirty-six to forty-six a zone (490 in the world, 1,801 mobs, the Hollow's 42 and 151, the
-  Tangle's 42 and 144 and the Aerie's 39 and 158 among them: where a camp stands did not
+  world*), thirty-six to forty-six a zone (529 in the world, 1,932 mobs, the Hollow's 42 and 151, the
+  Tangle's 42 and 144, the Aerie's 39 and 158 and the Shogunate's 38 and 132 among them: where a camp stands did not
   change as the lands took mobs of their own, only what lives in it), out in its wilds: **as thick
   on the ground as they were when a zone was a square 480 across** (the owner's, 2026-11-26: bigger
   zones, the mobs spread as they were), which was 1.37 to 1.87 camps to every ten thousand cells of
   wilds that can be walked, by zone (`CAMPS_PER_10K`, measured on those maps, and the Hollow, the
-  Tangle and the Aerie, which had none, 1.6, the middle of theirs: 20 to 31 a zone, 218 in
+  Tangle, the Aerie and the Shogunate, which had none, 1.6, the middle of theirs: 20 to 31 a zone, 218 in
   the world, 761 mobs, after the owner asked for more than the first eleven to fourteen, 2026-11-24);
   a zone has as many as its wilds come to at its own rate, in an order of their own over the whole of
   it, so every land has some (two at the least: a fault in the generator otherwise: three to
@@ -872,11 +906,12 @@ simple, to be built on). And since 2026-11-27, once each of a zone's lands had a
 for every one of them (the owner: "more NPCs which give you quests to kill them. Some of these NPCs can
 be spread around the world rather than in the city for the zone").
 
-- **Sixty people, five a zone, one for each of its lands' mobs, each with one quest**
+- **Sixty-five people, five a zone, one for each of its lands' mobs, each with one quest**
   (`common/model`: `NpcDef.all`, `QuestDef.all`; `QuestTest` holds them to it): two in the zone's town
   and three out in its wilds, each in the land whose mob they ask for (my picks throughout: who they
   are, where each of a zone's five stands, what they say, and how many each asks for). Beside the town's
-  two stands a traveller with another kind of quest, to be taken home (*Escorts*, which has the twelve):
+  two stands a traveller with another kind of quest, to be taken home (*Escorts*, which has the twelve; the
+  Shogunate's waits for the Metropolis):
 
   | Zone | Who | Where they stand | Their quest | To kill | Pays (*Gold*) |
   |---|---|---|---|---|---|
@@ -898,8 +933,8 @@ be spread around the world rather than in the city for the zone").
   | The Archipelago | Captain Marlo, Harbourmaster | the town, by the pool on its middle island | Claws on the Strand | 25 Reef Crabs (of the strand's 30) | 680 |
   | | Tobias, Hide Trader | the town, beside them | Lizards in the Dunes | 18 Monitor Lizards (of the grass dunes' 24) | 490 |
   | | Professor Quill, Naturalist | the jungle | Shadows in the Jungle | 20 Panthers (of 28) | 180 |
-  | | Salty Jan, Smuggler | the coves | Seals in the Coves | 8 Bull Seals (of 10) | 260 |
-  | | Pip, Mudlark | the tide flats | Spitters on the Flats | 40 Mudskippers (of 50) | 280 |
+  | | Salty Jan, Smuggler | the coves | Seals in the Coves | 10 Bull Seals (of 14) | 320 |
+  | | Pip, Mudlark | the tide flats | Spitters on the Flats | 40 Mudskippers (of 45) | 280 |
   | The Necropolis | Old Mort, Gravekeeper | the town, before its great tomb | The Restless Dead | 20 Shamblers (of the cypress walks' 30) | 520 |
   | | Brother Anselm, Chaplain of the Barrows | the town, beside them | Bones in the Barrows | 16 Skeletons (of the burial fields' 24) | 130 |
   | | Hester, Bat Hunter | the dead wood | Wings in the Dead Wood | 40 Giant Bats (of 40) | 240 |
@@ -940,6 +975,11 @@ be spread around the world rather than in the city for the zone").
   | | Aella, Warden of the Nests | the eyries | Fledglings | 18 Roc Hatchlings (of 24) | 580 |
   | | Gale, Kite Flyer | the windswept steps | Ill Winds | 24 Squalls (of 28) | 170 |
   | | Captain Fulmar, Storm Chaser | the storm fields | Lightning in a Bottle | 24 Thunderlings (of 32) | 140 |
+  | The Shogunate | Master Daichi, Master of the Dojo | the town, before its cherry | Wrestlers in the Rice | 28 Kappa (of the paddies' 39) | 780 |
+  | | Hana, Keeper of the Groves | the town, beside them | Umbrella Weather | 15 Karakasa (of the blossom groves' 20) | 110 |
+  | | Kuma, Bamboo Cutter | the bamboo forest | Teapots with Tails | 28 Tanuki (of 35) | 250 |
+  | | Suzaku, Guardian of the Shrine Steps | the shrine steps | Foxfire | 20 Kitsune (of 24) | 140 |
+  | | Shiro, White Wolf of the Springs | the hot springs | Bath Time Is Over | 10 Oni (of 14) | 330 |
 
   The Necropolis's counts of its lands are as its making again put them (2026-11-27, *The grid*): the
   burial fields' Skeletons twenty where they are now twenty-four, and Brother Anselm asking for sixteen
@@ -953,7 +993,11 @@ be spread around the world rather than in the city for the zone").
   Crag Rams sixteen, since the road to the Aerie's gate runs through them (Sigrun fifteen, from eighteen),
   and the Hollow's briars' Mandrakes thirty-six (Hazel twenty-seven, from eighteen). The star court holds
   three camps of Orreries (the town's rim keeps camps off all but the causeway's far end), so its Orreries
-  are three to a camp, where the plan had two, and Celeste asks for eight of its nine.
+  are three to a camp, where the plan had two, and Celeste asks for eight of its nine. And the Archipelago's
+  as the Shogunate came beside it (2026-11-28): its coves' Bull Seals fourteen (Salty Jan ten, from eight,
+  two thirds of them) and its tide flats' Mudskippers forty-five (Pip's forty still more than two thirds).
+  The Shogunate's own five were fitted to its camps on its first whole run (the plan had 18 Kappa, 24
+  Karakasa, 35 Tanuki and 8 Oni: the groves round the town hold five camps of four, the springs seven of two).
 
   **Each quest is for one land's mob, and its giver's words say which land** (`QuestDef`: a mob and a
   count; the land is the map's, *Mobs*), since "out past the trail" is no longer enough to find them
@@ -991,7 +1035,7 @@ be spread around the world rather than in the city for the zone").
   round the Tundra's houses, the grass dunes off the Archipelago's islands, the burial fields past the
   Necropolis's gates, the dust plain round the Colony, the burnt forest round the Cinderlands' town, the
   lost city round the Dunes', the meadows round the Acropolis, the pumpkin fields round the Hollow, the
-  orchid glades round the Tangle, the star court round the Aerie).
+  orchid glades round the Tangle, the star court round the Aerie, the blossom groves round the Shogunate).
 - **Three stand out in the wilds, each in the land whose mob they ask for** (2026-11-27, the owner's
   "spread around the world"; `Block.wild_spot`): **beside a road or a trail where it runs through that
   land**, two to five cells off its edge, so whoever walks it sees them, and the mark over their head,
@@ -1092,7 +1136,7 @@ tweaks: "when the traveler dies it should effectively reset the quest for the pl
 escorting the character. Only one player should be able to escort the character at once. This encourages
 fighting over trying to escort the character which is fun".
 
-- **Twelve travellers, one waiting in each zone's town, each of another zone's ground** (`NpcDef` 45 to 53
+- **Twelve travellers, one waiting in each zone's town but the Shogunate's, each of another zone's ground** (`NpcDef` 45 to 53
   for the nine and 69 to 71 for the west column's three, each giving one quest, an escort: `QuestDef` of the
   same ids, whose `to` is the zone they are taken to;
   common/model `Escort` has the rules both ends keep). **What makes a zone a character's own is its
@@ -1127,7 +1171,11 @@ fighting over trying to escort the character which is fun".
   Tangle, one gate south; the Tangle's Skye, a Griffin come down through its canopy with a sprained wing,
   home to the Aerie, two gates north (through the Hollow, then north again); and the Aerie's Lady Vesper, a
   Vampire who flew up as a bat to see what was above the clouds and found the sun, home to the Hollow, one
-  gate south. It is empty again: every ring is whole.
+  gate south. It was empty again, every ring whole, until the Shogunate (2026-11-28), the first of the east
+  column's two zones: its traveller, Meridian, a Chronomancer come out of a jump four centuries early, is to
+  be taken home to the Metropolis, one gate south, which isn't built yet, so it is in `Escort.ringless`,
+  has no traveller and takes nobody home; the Metropolis's session writes Meridian, and Kodama, who comes
+  home to the Shogunate, and empties it again.
 
   The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
   more of them. **An escort pays 200 a gate between where its traveller waits and home**
@@ -1433,7 +1481,7 @@ the offending player. This makes the towns in the middle of zones \"safe areas\"
 still happen").
 
 - **A town is a zone's region**, the disc of ground in the middle of it (*The world*: the Citadel, the
-  Acropolis, the Hollow, the Tangle and the Aerie, which are towns, and the large maps' arenas in the other seven), and its bounds are
+  Acropolis, the Hollow, the Tangle, the Aerie and the Shogunate, which are towns, and the large maps' arenas in the other seven), and its bounds are
   the region's. A zone has one; a lobby's map has none, and nor does a match played on a zone's map.
 - **Its people are characters nobody plays, as a mob is** (`common/model/Townsfolk`; the server's
   `game/Towns`): each a `Player` of the zone's match with a townsperson's id (`Townsfolk.is`, which is
@@ -1459,6 +1507,7 @@ still happen").
   | The Hollow | the Vampire, the Dullahan, the Death Knight, the Skeleton King, the Lich, the Reaper, the Shade, the Poltergeist |
   | The Tangle | the Mudslinger, the Hydra, the Serpent, the Chameleon, the Gorilla, the Mantis, the Spider, the Beetle |
   | The Aerie | the Stormcaller, the Cloudrunner, the Windwalker, the Valkyrie, the Griffin, the Harpy, the Hawk, the Raptor |
+  | The Shogunate | the Samurai, the Yokai, the Assassin, the Monk, the Rogue, the Musician, the Chef, the Blacksmith |
 
 - **Twenty-four a town, spread over it** (`Townsfolk.ToATown`; one to every 400 cells of its open
   ground at the most, `Towns.CellsEach`): each on open ground with open ground all round it, six cells
@@ -1558,10 +1607,12 @@ nine, the seven that are arenas getting buildings of their own).
   | The Hollow | The Curio Cabinet | The Headless Horseman | The Count's Coffers |
   | The Tangle | The Floating Market | The Croaking Frog | The Sunken Hoard |
   | The Aerie | The Fletcher's Loft | The Thunderhead | The Sky Vault |
+  | The Shogunate | The Lantern Market | The Jade Teahouse | The Rice Exchange |
 
   A CROSSING names them by their place in `WorldRegistry.MmoAllZones`, after the nine, whose numbers
   are as they were; a zone added since goes on the end with its three (the Hollow 36, its shop, tavern
-  and bank 37 to 39; the Tangle 40, its three 41 to 43; the Aerie 44, its three 45 to 47), so no number moves.
+  and bank 37 to 39; the Tangle 40, its three 41 to 43; the Aerie 44, its three 45 to 47; the Shogunate 48, its
+  three 49 to 51), so no number moves.
 - **The three stand in each town where its heart is** (`scripts/generate_realm.py`, `Block.place_buildings`;
   scripts/CLAUDE.md, *The MMO's world*), each marked: its door's step (`threshold`, a red mat on a
   sandstone slab, which the game lights warm) three cells along its wall and two out from it, on a face
@@ -1576,7 +1627,10 @@ nine, the seven that are arenas getting buildings of their own).
   tavern a longhouse on its deck in the north-west, its shop the floating market's hall, its bank the
   stone vault behind the Great Tree, under its roots. **And the Aerie** (`realm_places.aerie`): its tavern the
   Valkyries' hall, its door on the hall's east court; its shop a small house of the Mews, its door on the
-  lane; its bank the Observatory, its door in its far wing's face on the court of stars. **The seven arenas have
+  lane; its bank the Observatory, its door in its far wing's face on the court of stars. **And the Shogunate**
+  (`realm_places.shogunate`): its tavern the Jade Teahouse, the biggest of the tea houses, its door toward the
+  street; its shop a house of the market street, its door at its end by the alley; its bank the Rice
+  Exchange, across the street from the castle's south bridge. **The seven arenas have
   three built for them**, five to nine cells across in the zone's own materials, where there was open
   ground near the middle and the map's rules hold: round the Tundra's frozen pond, in the Wildwood's
   quarters inside the pond's ring path, on three of the Archipelago's islands round the middle one, in
@@ -1597,7 +1651,8 @@ nine, the seven that are arenas getting buildings of their own).
   (the Citadel's timber and boards, the Acropolis's marble, the Tundra's bank walled in ice, the
   Colony's in its energy field, the Hollow's bank in castle stone, the Tangle's tavern and shop thatch on
   planks and its bank stone, the Aerie's tavern dressed stone and its shop timber, both on boards,
-  its bank marble on flagstones, my and the generator's calls). Every inside is held to every map's
+  its bank marble on flagstones, the Shogunate's tavern and shop white plaster between timbers on boards and
+  its bank dressed stone on flagstones, my and the generator's calls). Every inside is held to every map's
   rules (room to walk and to fight) and its own: one door, its pad against the map's edge, the room
   left only through it, its one region covering every cell of its floor, five or six spawn points clear
   of its door.
@@ -2236,8 +2291,9 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   in** (`GLGameRenderer`: `world.regionAt` each frame, `setGrade`). A region crossed into eases the
   grade over (bloom, vignette, the lights' gain and the ambient light, two thirds of the way in half
   a second, `easeGrade`): walking into the Necropolis is dusk falling, not a switch thrown; snow
-  falls in the Tundra, embers rise in the Cinderlands, leaves drift down through the Hollow and fireflies
-  drift up through the Tangle (nothing falls in the Aerie). A new world's grade is set at once, so
+  falls in the Tundra, embers rise in the Cinderlands, leaves drift down through the Hollow, fireflies
+  drift up through the Tangle and petals come down on a breeze through the Shogunate (nothing falls in the
+  Aerie). A new world's grade is set at once, so
   every map a lobby plays (which has no regions) is drawn exactly as before.
 - **In a zone the light turns toward the next zone's as its ground does** (`blendTowardTheNextZone`,
   `WorldData.skyShare`; *The world*, above): within 110 cells of a border the grade is the zone's own
@@ -2249,7 +2305,7 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   the region's colours, "THE WILDS" between them. Walking into a region announces it, its name
   lettered big where a kill is announced, in its theme's colours (the hub gold, the volcano ember,
   the night violet, the sea and space sky, the snow dusk, the green leaf, the Hollow's pumpkin, the
-  Tangle's firefly green, the Aerie's brass on midnight blue). A
+  Tangle's firefly green, the Aerie's brass on midnight blue, the Shogunate's blossom pink). A
   region left and come
   back to within twenty seconds isn't announced again, nor anything before the server has placed us
   (`hud/RegionTitles` says which is named and which lettered, and when). A new world takes down
@@ -2291,6 +2347,18 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   where its edge faces the camera, as tall as the space deck's hull, whatever riser the ground has of its
   own (grass its soil, gravel none), the cloud carrying a soft blue shade round the foot of it: peaks
   standing out of the cloud. Its lightning rods light the ground round them a pale blue (`TerrainPainter`).
+- **The Shogunate is drawn in spring** (`blossom`, a background's row): a pale clear blue going to peach and
+  pink at the horizon, a few soft clouds; the mountain large and off to one side, blue-violet, its right
+  flank in shade and a white cap with a ragged foot; before it ranks of low hills, the far one blue-grey with
+  a pagoda's outline on it, the next pink with blossom along its top, the nearest a darker blue-grey; graded
+  with the bright ones at the sky's own ambient (0.625); its weather petals, ten a second, pink, coming down
+  slowly on a breeze, each a petal turning as it falls (`Petals`, snow's weather in another colour,
+  `ParticleSystem.KIND_PETAL`); its name lettered in blossom pink inked in midnight (`Face.Blossom`). Its stone
+  lanterns light the ground round them as a lamp does (`TerrainPainter`), and **nobody builds a snowman on
+  its mountain**: where a mountain's snowy tops have a snowman now and then, the Shogunate's have a boulder
+  (`Cliffs.crown` under a sky in `Cliffs.NoSnowmenUnder`, the sky of the zone whose ground a cell is,
+  `WorldData.skyOfGround`, so its range seen from the Archipelago's apron has none either; my call: under
+  blossom a snowman said winter).
 - **The world is first times, and none of them is a frame's to pay for.** A frame of a zone costs
   what a frame of an arena does; what the world has that a match doesn't is a new map at every gate
   and door, and someone new in sight every few seconds, for as long as it is played. Each used to be
@@ -2304,9 +2372,11 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **A mob is drawn as a player is** (*Mobs*): its sheet, its shadow, its name and health over its
   head, its blow as the attack it was made from in the colours of what strikes with it (a block of
   ice from a Yeti or a Snowman, a fist of fire from a Magma Brute, a boulder from a Colossus, claws,
-  bites and pecks, a cyan bolt from a drone, a snowball, a spit of water, a bronze feather). The
-  golden frames' `mobs_<zone>_<land>` scenes are each land's mob at a camp of its own, sixty of
-  them.
+  bites and pecks, a cyan bolt from a drone, a snowball, a spit of water, a bronze feather, the Kitsune's
+  foxfire in its tails' blue: a shared blow is drawn by who strikes with it, and a thrower past 127 is
+  anyone's id but -1, `GLProjectileRenderers.getRenderer`). The golden frames' `mobs_<zone>_<land>` scenes are
+  each land's mob at a camp of its own, sixty-five of them, each blow knowing whose it is as a client's copy
+  does.
 - **A quest giver is drawn as the character whose look they wear, and told from one at a glance**
   (*Quests*): the gold rim and ring, the plate with their own name and what they are, the `!` or `?`
   over it. The golden frames' `quest_giver_<zone>` scenes are each zone's first on their own ground,
@@ -2331,6 +2401,9 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 ## Not built yet
 
+- **The Shogunate's south gate and its traveller wait for the Metropolis** (plans/mmo-zones-6-metropolis.md):
+  its road south through the mountain is in its layout and left out until `GATES` has the row, and
+  `Escort.ringless` holds it until Meridian and Kodama are written.
 - **A land's name on the HUD**: a zone's wilds are five lands, its sub-areas
   (*The world*), each with a name in the generator (the mire, the burnt forest, the lost city), a
   part of the zone's shape to itself and a mob of its own (*Mobs*), and the HUD still says THE WILDS
@@ -2442,7 +2515,7 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 Buildings: `WorldRegistryTest` (common: the three in every town, each inside named `<town>_<building>`,
 its town and kind read back from it, its map's file; every zone a name of its own; the nine's numbers as
-they were, the Hollow's, the Tangle's and the Aerie's and their insides' after them, and every zone's number fitting a CROSSING's byte, a number of none the hub's), `TownsfolkTest`
+they were, the Hollow's, the Tangle's, the Aerie's and the Shogunate's and their insides' after them, and every zone's number fitting a CROSSING's byte, a number of none the hub's), `TownsfolkTest`
 (an inside's people by the name its region has, its kind's looks and count, some who strike from beside and
 some from across the room, and a town no room), `TownsTest` (server: a tavern's inside settled with its
 eight on its floor, the same every time, a fight in it its striker's death within ten seconds and nothing on
@@ -2499,7 +2572,7 @@ Escorts: `EscortTest` (common: a traveller told by their id alone from a player,
 town's people, the id saying which traveller, a world's numbers coming round; three times as tough as their
 look on both ends; the way home a gate at a time, each step a neighbour nearer, from every zone to every
 other, and round a grid's empty cell, never into it), `QuestTest` (one waiting in every zone and one taken
-to every zone, but a zone whose ring of travellers isn't whole yet, `Escort.ringless`, empty since the Aerie, each wearing a look
+to every zone, but a zone whose ring of travellers isn't whole yet, `Escort.ringless`, the Shogunate alone since it came, each wearing a look
 of their home town's people and none of the town they wait in, a gate or two from home, no mob, nothing
 said under way, no thanks; an escort picked up, failed as they fall and no longer held, picked up afresh
 and brought home, never taken or handed in as a quest to kill is, one at a time, given up),

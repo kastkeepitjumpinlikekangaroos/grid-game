@@ -208,6 +208,12 @@ object CharacterId {
   val RocHatchling: CharacterId = CharacterId(169.toByte, "RocHatchling")
   val Thunderling: CharacterId = CharacterId(170.toByte, "Thunderling")
   val Orrery: CharacterId = CharacterId(171.toByte, "Orrery")
+  // The Shogunate
+  val Kappa: CharacterId = CharacterId(172.toByte, "Kappa")
+  val Karakasa: CharacterId = CharacterId(173.toByte, "Karakasa")
+  val Tanuki: CharacterId = CharacterId(174.toByte, "Tanuki")
+  val Kitsune: CharacterId = CharacterId(175.toByte, "Kitsune")
+  val Oni: CharacterId = CharacterId(176.toByte, "Oni")
 
   val DEFAULT: CharacterId = Spaceman
 

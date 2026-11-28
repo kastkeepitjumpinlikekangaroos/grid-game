@@ -479,6 +479,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             val spark = Math.sin(animationTick * 0.31 + wx * 2.7 + wy * 1.9)
             val flicker = (0.92 + 0.05 * Math.sin(animationTick * 0.05 + wx * 1.3 + wy * 0.7) + (if (spark > 0.96) 0.12 else 0.0)).toFloat
             lightSystem.addLight(sx, sy - 22f, 92f, 0.62f, 0.84f, 1f, 0.4f * flicker)
+          } else if (cellTile eq Tile.StoneLantern) {
+            // the Shogunate's stone lanterns, its road lights: a street lamp's pool, a shade warmer, from the window of
+            // its fire-box 20 units up, the flame in it stirring a little, each in its own time
+            val flicker = (0.92 + 0.08 * Math.sin(animationTick * 0.09 + wx * 2.1 + wy * 1.5)).toFloat
+            lightSystem.addLight(sx, sy - 20f, 90f, 1f, 0.82f, 0.52f, 0.4f * flicker)
           } else if (cellTile eq Tile.Glowcap) {
             // the Tangle's glowing toadstools, its lamps: a small pool of their cyan-green, low on the ground,
             // breathing slowly, each in its own time (a road's every 22 cells, and its dark lands' loose ones)

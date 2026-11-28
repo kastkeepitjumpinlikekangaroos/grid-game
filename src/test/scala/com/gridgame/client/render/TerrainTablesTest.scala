@@ -46,7 +46,7 @@ class TerrainTablesTest {
         }
         val under = if ((t.levels(i) & Cliffs.Edge) != 0) Cliffs.groundUnder(world, x, y) else null
         assertEquals(s"the ground under ($x,$y)", if (under == null) -1 else under.id, TerrainTables.tileIdIn(t.grounds(i)))
-        val crown = if ((t.whole(i) & (1 << (top - 1))) != 0) Cliffs.crown(world.tiles(y)(x), top, x, y) else null
+        val crown = if ((t.whole(i) & (1 << (top - 1))) != 0) Cliffs.crown(world.tiles(y)(x), top, x, y, world.skyOfGround(x, y)) else null
         assertEquals(s"what stands on ($x,$y)", if (crown == null) -1 else crown.id, TerrainTables.tileIdIn(t.crowns(i)))
       }
     }

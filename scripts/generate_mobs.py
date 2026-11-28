@@ -3,7 +3,7 @@
 world (design/mmo.md, *Mobs*; scripts/SPRITES.md, *The mobs*). The nine zones' first mobs, one a zone,
 are in a file for each row of the world; the mobs of a zone's other four lands in a file for the zone;
 and a zone added since the nine has all five of its mobs in a file of its own (the Hollow's, the Tangle's,
-the Aerie's).
+the Aerie's, the Shogunate's).
 
     python3 scripts/generate_mobs.py            # run from the repo's root
 """
@@ -28,6 +28,7 @@ from generate_mobs_acropolis import MOB_ACROPOLIS_DRAW_FUNCTIONS
 from generate_mobs_hollow import MOB_HOLLOW_DRAW_FUNCTIONS
 from generate_mobs_tangle import MOB_TANGLE_DRAW_FUNCTIONS
 from generate_mobs_aerie import MOB_AERIE_DRAW_FUNCTIONS
+from generate_mobs_shogunate import MOB_SHOGUNATE_DRAW_FUNCTIONS
 
 # The world's three rows, each with the first mobs of its three zones, and then each zone's other four
 ROWS = [
@@ -47,6 +48,7 @@ ROWS = [
     ("hollow", MOB_HOLLOW_DRAW_FUNCTIONS),
     ("tangle", MOB_TANGLE_DRAW_FUNCTIONS),
     ("aerie", MOB_AERIE_DRAW_FUNCTIONS),
+    ("shogunate", MOB_SHOGUNATE_DRAW_FUNCTIONS),
 ]
 
 

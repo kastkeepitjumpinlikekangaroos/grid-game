@@ -70,7 +70,7 @@ class WorldMapsTest {
       Map("The Tundra" -> "snow", "The Wildwood" -> "sky", "The Archipelago" -> "sea",
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
         "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky",
-        "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds"),
+        "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds", "The Shogunate" -> "blossom"),
       realm.regions.map(r => r.name -> r.background).toMap)
     assertEquals("everyone arrives in the Citadel", Seq("The Citadel"), realm.regions.filter(_.hub).map(_.name))
     assertEquals(realm.regions.find(_.hub).get, realm.hub)
@@ -222,17 +222,20 @@ class WorldMapsTest {
     // world*). Counted where a ground is one zone's alone: snow and ice, the graveyard's grass, scorched
     // rock and ash, deep sand, and the Hollow's autumn grass (each with the quiet variants of it its lands
     // are laid in) are laid by no zone beside theirs; nor the Aerie's grass in flower and its slate (the Tundra and
-    // the Hollow lay grass only by their far borders, where the Wildwood's and the Tangle's comes in).
+    // the Hollow lay grass only by their far borders, where the Wildwood's and the Tangle's comes in); nor the
+    // Shogunate's fallen petals and moss (the Archipelago, beside it, lays neither: its grass, sand and shells are
+    // everyone's).
     val ground: Map[String, Set[Tile]] = Map(
       "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
       "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
       "cinderlands" -> Set(Tile.Cinder, Tile.Scoria, Tile.Ash),
       "dunes" -> Set(Tile.Dune, Tile.Ripples),
       "hollow" -> Set(Tile.AutumnGrass, Tile.RedLeaves, Tile.Heather),
-      "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate))
+      "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate),
+      "shogunate" -> Set(Tile.Petals, Tile.Moss))
     // what is built, not grown: no zone's ground in particular (a field's rows among it, the pumpkins' too)
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
-      Tile.Wheat, Tile.Furrows, Tile.Pumpkins)
+      Tile.Wheat, Tile.Furrows, Tile.Pumpkins, Tile.Paddy, Tile.RedPlanks)
     var counted = 0
     for ((z, w) <- zones; g <- w.gates if !g.door) {
       assertEquals(s"$z's ${g.name} gate names the sky across", zones(g.to).background, g.sky)
@@ -261,8 +264,26 @@ class WorldMapsTest {
         counted += 1
       }
     }
-    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow and the Aerie: one from each zone beside them",
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow, the Aerie and the Shogunate: one from each zone beside them",
       ground.keys.toSeq.map(z => Seq("north", "east", "south", "west").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum, counted)
+  }
+
+  @Test def aZonesApronIsUnderTheSkyOfTheZoneWhoseGroundItIs(): Unit = {
+    // What stands on a mountain's top asks it (Cliffs.crown): the zone's own sky on its own ground, and past each
+    // border, on the apron, the sky its gate there names, the sky of the zone whose ground that is
+    for ((z, w) <- zones) {
+      assertEquals(z, w.background, w.skyOfGround(w.playX + w.playWidth / 2, w.playY + w.playHeight / 2))
+      assertEquals(z, w.background, w.skyOfGround(w.playX, w.playY))
+      for (g <- w.gates if !g.door) {
+        val (x, y) = g.name match {
+          case "west" => (w.playX - 10, g.padY); case "east" => (w.playX + w.playWidth + 9, g.padY)
+          case "north" => (g.padX, w.playY - 10); case _ => (g.padX, w.playY + w.playHeight + 9)
+        }
+        assertEquals(s"$z past its ${g.name} border", g.sky, w.skyOfGround(x, y))
+      }
+    }
+    assertEquals("the Shogunate's range seen from the Archipelago", "blossom", zones("archipelago").skyOfGround(
+      zones("archipelago").playX + zones("archipelago").playWidth + 20, zones("archipelago").playY + 300))
   }
 
   @Test def theBorderIsUnbrokenButAtItsGates(): Unit = {

@@ -1271,6 +1271,95 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Shogunate's (plans/mmo-zones-5-shogunate.md; scripts/generate_tiles.py, *The Shogunate*): the far east in
+  // spring. Its cherries and the petals fallen under them, its bamboo, its rice standing in water, the vermilion of
+  // its torii and its bridges, the stone lanterns that light its roads, and the white walls of its town.
+
+  /** A cherry tree in blossom: the round tree's crown in three pinks and one in white, a dark trunk, inked as every
+    * tree is. Set out in orchards at even steps, so its variant is scattered (by the usual rule an orchard of them was
+    * one colour). */
+  case object Sakura extends Tile {
+    val id = 123
+    val name = "sakura"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFFF6B7C8 // Sakura pink
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Grass strewn with fallen cherry petals: a detail of [[Grass]], its colour to its edge, pink in its middle. */
+  case object Petals extends Tile {
+    val id = 124
+    val name = "petals"
+    val walkable = true
+    val color = 0xFF9ECA6C // Grass under fallen petals
+  }
+
+  /** Bamboo: three or four tall culms with their leaves, the ground showing between, a forest of it the densest thing
+    * in the game. */
+  case object Bamboo extends Tile {
+    val id = 125
+    val name = "bamboo"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFF7DB548 // Bamboo green
+  }
+
+  /** A rice paddy: standing water the colour of jade with the rice in rows along the world's x that run on from cell
+    * to cell, walked through as a field of wheat is: ground built in pieces, as [[Wheat]] is (no layer in
+    * [[GroundEdges]]), for a plot's rectangle. */
+  case object Paddy extends Tile {
+    val id = 126
+    val name = "paddy"
+    val walkable = true
+    val color = 0xFF7CC7B4 // Paddy water
+  }
+
+  /** A torii: a vermilion gate, two posts and two lintels, square to the eye, a cell across. It stands beside a way,
+    * never over it; set out at even steps down a shrine's walk, so its variant is scattered. */
+  case object Torii extends Tile {
+    val id = 127
+    val name = "torii"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFD9422B // Vermilion
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A stone lantern on its post, its window lit warm, which lights the ground round it as a street lamp does: the
+    * Shogunate's road light. Set out at even steps, so its variant is scattered. */
+  case object StoneLantern extends Tile {
+    val id = 128
+    val name = "stone_lantern"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFFFD68C // Lantern light
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The Shogunate's wall: white plaster between dark timbers on a stone footing, a paper screen, a sliding door, a
+    * lattice or plain plaster in a face by where the cell is; its top the eaves of the blue-grey tiled roof over it,
+    * which is what it is from above. A building's ring of wall, as [[House]]'s is, and the town's wall. */
+  case object Shoji extends Tile {
+    val id = 129
+    val name = "shoji"
+    val walkable = false
+    val color = 0xFF4E6C9C // Its eaves: tiles, a shade deeper than the slate roof's
+  }
+
+  /** A bridge's deck of vermilion planks, a rail's shadow along it: the Shogunate's bridges and its town's ways over
+    * its moat. Built in pieces, as [[Planks]] are (no layer in [[GroundEdges]]). */
+  case object RedPlanks extends Tile {
+    val id = 130
+    val name = "red_planks"
+    val walkable = true
+    val color = 0xFFC44632 // Vermilion deck
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1286,7 +1375,8 @@ object Tile {
     Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox,
     AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron,
     JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap,
-    Cloud, Slate, StarPaving, Nest, LightningRod
+    Cloud, Slate, StarPaving, Nest, LightningRod,
+    Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

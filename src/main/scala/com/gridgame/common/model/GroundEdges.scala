@@ -53,7 +53,8 @@ object GroundEdges {
     Tile.SnowDrift -> Tile.Snow, Tile.CrackedIce -> Tile.Ice, Tile.Shells -> Tile.Sand, Tile.Ripples -> Tile.Dune,
     Tile.Scoria -> Tile.Cinder, Tile.Rubble -> Tile.DeadGrass,
     Tile.CrackedEarth -> Tile.Dirt, Tile.Marsh -> Tile.Dirt, Tile.Gravel -> Tile.Dirt,
-    Tile.RedLeaves -> Tile.AutumnGrass, Tile.Heather -> Tile.AutumnGrass)
+    Tile.RedLeaves -> Tile.AutumnGrass, Tile.Heather -> Tile.AutumnGrass,
+    Tile.Petals -> Tile.Grass)
 
   private val layerById: Array[Int] = {
     val a = new Array[Int](Tile.all.map(_.id).max + 1)

@@ -118,7 +118,7 @@ object TerrainTables {
             if (under != null) grounds(i) = keep(under.id)
           }
           if ((bits & (1 << (top - 1))) != 0) {
-            val crown = Cliffs.crown(tile, top, x, y)
+            val crown = Cliffs.crown(tile, top, x, y, world.skyOfGround(x, y))
             if (crown != null) crowns(i) = keep(crown.id)
           }
         }

@@ -42,8 +42,8 @@ private[client] object MapArt {
                             val groundColour: Array[Int])
 
   // Read when a picture is drawn and kept until release: 31MB when there were 106 tiles, a twentieth
-  // more since the Hollow's seven and a little more since the Tangle's five and the Aerie's five, the atlas
-  // (123 tiles, and the pieces a mass of rock is drawn from) and its halvings
+  // more since the Hollow's seven and a little more since the Tangle's five, the Aerie's five and the Shogunate's
+  // eight, the atlas (131 tiles, and the pieces a mass of rock is drawn from) and its halvings
   private var loaded: Atlas = _
   private def atlas: Atlas = synchronized {
     if (loaded == null) loaded = load()
@@ -462,7 +462,7 @@ private[client] object MapArt {
                     val height = Cliffs.heights(look)
                     blit(column + Cliffs.TopColumn, Tile.scatteredAt(x, y) % a.frames, left, artTop - lift, light, ArtTop - height)
                     if (lv == high) {
-                      val crown = Cliffs.crown(t, lv, x, y)
+                      val crown = Cliffs.crown(t, lv, x, y, world.skyOfGround(x, y))
                       if (crown != null) blit(crown.id, Tile.scatteredAt(x, y) % a.frames, left, artTop - lift - height, light, -1)
                     }
                   } else {

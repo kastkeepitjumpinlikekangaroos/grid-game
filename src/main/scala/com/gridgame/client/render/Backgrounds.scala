@@ -65,6 +65,15 @@ object Backgrounds {
     r = 0.96f, g = 0.30f, gSpan = 0.46f, b = 0.12f, alpha = 0.8f, alphaNear = 0.2f, size = 2.2f, sizeNear = 1.8f,
     additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_LEAF)
 
+  /** Petals: cherry blossom coming down in front of the world, ten or so a second, slowly and on a breeze,
+    * each turning and swaying as it falls (ParticleSystem.KIND_PETAL); pink to the palest pink (their green a
+    * draw), the near ones bigger and quicker. The Shogunate's spring: snow's weather in another colour, and a
+    * breeze. */
+  val Petals: Weather = Weather(perSecond = 10f, padX = 50f, yFrom = 0f, ySpan = 0.9f, yOff = -12f,
+    vxFrom = 7f, vxSpan = 12f, vy = 6f, vyNear = 9f, lifeFrom = 4.5f, lifeSpan = 3f,
+    r = 0.98f, g = 0.70f, gSpan = 0.16f, b = 0.80f, alpha = 0.8f, alphaNear = 0.2f, size = 1.4f, sizeNear = 1.2f,
+    additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_PETAL)
+
   /** Fireflies: a few a second under the Tangle's canopy, green-gold motes that rise a little, drift
     * sideways and go out: the embers' weather, slower and another colour. */
   val Fireflies: Weather = Weather(perSecond = 4f, padX = 30f, yFrom = 0.2f, ySpan = 0.75f, yOff = 0f,
@@ -108,10 +117,12 @@ object Backgrounds {
   val Jungle = new Background("jungle", 11, Bright, 0.58f, Face.Jungle, Fireflies)
   // the Aerie's sky above a sea of cloud: as bright as the sky's, nothing falling (plans/mmo-zones-4-aerie.md)
   val Clouds = new Background("clouds", 12, Bright, 0.625f, Face.Brass, null)
+  // the Shogunate's spring sky, as bright as the sky's, its cherry petals falling (plans/mmo-zones-5-shogunate.md)
+  val Blossom = new Background("blossom", 13, Bright, 0.625f, Face.Blossom, Petals)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle, Clouds)
+    Jungle, Clouds, Blossom)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

@@ -135,6 +135,19 @@ object Cliffs {
   private val CrownSparse = 0.04f
   private val CrownGrove = 0.3f
 
+  /** Skies under which nobody builds a snowman: the Shogunate's spring (plans/mmo-zones-5-shogunate.md, my
+    * call: a mountain's snowy tops there are a snowfield in a country of blossom, and a snowman on them said
+    * winter). */
+  val NoSnowmenUnder: Set[String] = Set("blossom")
+
+  /** [[crown]] for a cell drawn under `sky` (the sky of the zone whose ground it is: `WorldData.skyOfGround`):
+    * under a sky in [[NoSnowmenUnder]] a boulder stands where a snowman would, and everything else as it stands
+    * under any other, so no other crown moves. */
+  def crown(t: Tile, level: Int, x: Int, y: Int, sky: String): Tile = {
+    val c = crown(t, level, x, y)
+    if ((c eq Tile.Snowman) && sky != null && NoSnowmenUnder.contains(sky)) Tile.Rock else c
+  }
+
   // ── A cell's four quarters ──
 
   /** The corners of a cell's diamond, in the order their pieces are in the atlas (a frame each): the

@@ -50,7 +50,8 @@ from generate_maps import (  # noqa: E402
     THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN,
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
-    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD)
+    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
+    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
@@ -1587,6 +1588,280 @@ def aerie_hall(c):
     return door(c, "tavern", -44, 37, "s", LAMP)
 
 
+# ---------------------------------------------------------------------------
+# The Shogunate
+# ---------------------------------------------------------------------------
+
+SHOGUNATE_R = 110
+# The market street's shops: six cells deep, the street between the two rows eleven wide (a stall before a
+# shop and a lantern at an alley's mouth leave seven of it), the shops five to seven across with an alley
+# five wide between two
+SHOP_DEEP = 6
+
+
+def shogunate():
+    """The Shogunate's town (plans/mmo-zones-5-shogunate.md): a castle town at the pivot of the zone's fan, a
+    white wall under a cap of tiles round it and a moat outside that, red bridges where the four ways cross it,
+    cherries and maples along the green inside. In the middle a cherry on a round of fallen petals in a square of
+    flagstones, stone lanterns round it. Up the screen to the north-west the castle: a moat round an island of
+    dressed stone, two red bridges over it, cherries along its bank, and in a court of gravel the keep, white
+    walls under blue-grey roofs with its upper tier standing in the lower's roof; the Rice Exchange (the bank), a
+    storehouse of white plaster, by its south bridge. To the north-east the temple garden: a pond with a red bridge
+    over it, torii either side of its ways in, stone lanterns down them, the temple's hall and a small pagoda.
+    Down the screen to the south-east the market street: one long street of small shops facing each other,
+    stalls before them and lanterns at the alleys (the Lantern Market, the shop, among them), and a row of houses
+    behind. To the south-west the dojo, a hall round a yard of gravel with banners at its gate, and the tea
+    houses, thatched among cherries, the biggest of them the Jade Teahouse (the tavern). Not symmetric: no
+    match is played here."""
+    R = SHOGUNATE_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                t = WATER                         # the moat
+            elif d >= R:
+                t = SHOJI                         # the town's wall: white plaster under a cap of tiles
+            elif d <= 2.6:
+                t = PETALS                        # the round under the cherry in the middle
+            elif d <= 22:
+                t = STONE                         # the square
+            elif a <= 4:
+                t = STONE                         # the four ways in, from the gates to the square
+            elif d > R - 6:
+                t = GRASS                         # the green under the wall
+            elif d > R - 13:
+                t = STONE                         # the ring road
+            elif gm.noise(dx + 500, dy + 500, 6.0, 2913) > 0.64:
+                t = PETALS                        # commons between the quarters, blossom fallen on them
+            else:
+                t = GRASS
+            c.put(dx, dy, t)
+    c.put(0, 0, SAKURA)                           # the cherry in the middle of the town
+    c.ring_of(0, 0, 11, 8, STONE_LANTERN, turn=math.radians(22.5))
+
+    # bastions of dressed stone on the wall at uneven steps, standing out into the moat; a pair at each gate
+    # with a stone lantern inside each, against it (`wall`, the built stone drawn as a mass: the castle stone's
+    # battlements and heraldic shields made them a knight's towers)
+    ang, k = 13.0, 0
+    while ang < 360.0:
+        x, y = (R + 3.2) * math.cos(math.radians(ang)), (R + 3.2) * math.sin(math.radians(ang))
+        if min(abs(x), abs(y)) > 17:
+            c.disc(int(round(x)), int(round(y)), 3.0 + h01(k, 2, 2903) * 0.7, WALL)
+        ang += 21.0 + h01(k, 1, 2903) * 14.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 3) - uy * side * 9, uy * (R + 3) + ux * side * 9, 3.6, WALL)
+            c.put(ux * (R - 1) - uy * side * 9, uy * (R - 1) + ux * side * 9, STONE_LANTERN)
+    # cherries along the green, a maple now and then, four and five cells in from the wall (a maple's red,
+    # not a pine: the pine is a snowy fir, and in a town of blossom in spring it said winter)
+    for k in range(80):
+        ang = math.radians(360.0 * (k + 0.5) / 80)
+        x, y = int(round((R - 4.6) * math.cos(ang))), int(round((R - 4.6) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == GRASS:
+            c.put(x, y, MAPLE if h01(k, 3, 2905) < 0.25 else SAKURA)
+
+    doors = [shogunate_market(c), shogunate_teahouses(c), shogunate_castle(c)]
+    shogunate_temple(c)
+    shogunate_dojo(c)
+
+    # where the ground is still bare for eleven cells each way, a cherry (now and then a stone lantern, or a
+    # maple), on a round of grass where it is paving
+    bare = (STONE, GRASS, PETALS)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2907) * 3), gy + int(h01(gx + 500, gy + 500, 2909) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2911)
+                if c.get(x, y) == STONE:
+                    c.disc(x, y, 2.6, GRASS)
+                c.put(x, y, STONE_LANTERN if r < 0.15 else MAPLE if r < 0.3 else SAKURA)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(17 * math.cos(ang))), int(round(17 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Shogunate", "blossom", R, c, WATER, spawn_at, doors=doors)
+
+
+def shogunate_castle(c):
+    """The castle, up the screen to the north-west: a moat four wide round an island, its edge a base of dressed
+    stone two deep (`wall`, the built stone that is drawn as a mass: the castle stone's battlements and heraldic
+    shields made it a knight's), a red bridge seven wide over the moat toward the north way and another toward the west way,
+    cherries along the moat's bank; on the island a court of gravel and the keep, white walls under blue-grey
+    roofs, its upper tier standing in the lower's roof, stone lanterns at its doors. By the south bridge, across
+    the street from it, the Rice Exchange: a storehouse of white plaster under slate, its door on the street
+    (the bank). Returns the bank's door."""
+    lo, hi = -67, -24
+    for y in range(lo, hi + 1):
+        for x in range(lo, hi + 1):
+            edge = min(x - lo, y - lo, hi - x, hi - y)
+            c.put(x, y, WATER if edge < 4 else WALL if edge < 6 else GRAVEL)
+    # the bridges, and the gaps in the base where they come onto the island
+    for k in range(-49, -42):
+        for j in range(hi - 5, hi + 1):
+            t = RED_PLANKS if j > hi - 4 else GRAVEL
+            c.put(j, k, t)                        # toward the north way, the island's +x side
+            c.put(k, j, t)                        # toward the west way, its +y side
+    # the keep: its lower tier a hall of white walls round a roof of slate, and in that roof the upper tier's
+    # white walls and its own roof
+    keep = {(x, y) for y in range(-55, -36) for x in range(-55, -36)}
+    c.mass(keep, SHOJI, SLATE_ROOF)
+    c.building(-50, -50, 9, 9, SHOJI, SLATE_ROOF)
+    for (x, y) in ((-36, -50), (-36, -42), (-50, -36), (-42, -36)):
+        c.put(x, y, STONE_LANTERN)                # at the keep's doors, against its walls
+    # cherries along the moat's bank, against the water; stone lanterns at the bridges' feet
+    for k in (-64, -58, -36, -30):
+        c.put(hi + 1, k, SAKURA)
+        c.put(k, hi + 1, SAKURA)
+        c.put(lo - 1, k, SAKURA)
+        c.put(k, lo - 1, SAKURA)
+    for k in (-50, -42):
+        c.put(hi + 1, k, STONE_LANTERN)
+        c.put(k, hi + 1, STONE_LANTERN)
+    # the Rice Exchange, a storehouse of white plaster under slate across the street from the south bridge
+    c.building(-64, -17, 11, 6, SHOJI, SLATE_ROOF)
+    return door(c, "bank", -60, -11, "s", STONE_LANTERN)
+
+
+def shogunate_temple(c):
+    """The temple garden, up the screen to the north-east: moss and fallen petals, a pond with sand at its edge
+    and a red bridge straight over it, the temple's hall of white walls under slate beyond it, a small pagoda;
+    a walk of flagstones in to it from the north way and another from the east way, a torii either side of
+    each where it leaves the way and stone lanterns down both sides of it."""
+    for y in range(-96, -5):
+        for x in range(6, 97):
+            if math.hypot(x, y) <= SHOGUNATE_R - 14 and min(x, -y) >= 6 and c.get(x, y) in (GRASS, PETALS):
+                c.put(x, y, MOSS if gm.noise(x + 500, y + 500, 7.0, 2921) > 0.6 else c.get(x, y))
+    # the pond, sand round it, the bridge over it along x
+    c.blob(40, -46, 13.5, SAND, 3.1, wobble=0.12)
+    c.blob(40, -46, 11.0, WATER, 3.1, wobble=0.12)
+    for y in range(-49, -42):
+        for x in range(24, 57):
+            if c.get(x, y) == WATER:
+                c.put(x, y, RED_PLANKS)
+    # the walks: from the north way east to the pond's bridge and on from it to the hall, and from the east way
+    # north to the hall
+    for y in range(-48, -43):
+        for x in range(5, 72):
+            if c.get(x, y) != RED_PLANKS:
+                c.put(x, y, STONE)
+    for x in range(64, 69):
+        for y in range(-52, -4):
+            c.put(x, y, STONE)
+    for (x, y) in ((9, -49), (9, -42), (63, -9), (69, -9)):
+        c.put(x, y, TORII)
+    for x in (15, 21):
+        c.put(x, -49, STONE_LANTERN)
+        c.put(x, -42, STONE_LANTERN)
+    for y in range(-16, -40, -7):
+        c.put(63, y, STONE_LANTERN)
+        c.put(69, y, STONE_LANTERN)
+    # the temple's hall, where the two walks meet past the pond, and the pagoda north of the pond
+    c.building(60, -60, 13, 8, SHOJI, SLATE_ROOF)
+    c.building(22, -78, 5, 5, SHOJI, SLATE_ROOF)
+    for (x, y) in ((21, -73), (27, -73)):
+        c.put(x, y, STONE_LANTERN)
+
+
+def shogunate_market(c):
+    """The market street, down the screen to the south-east: one long street along x, eleven wide, the shops in a
+    row either side of it, white walls under slate five to seven across with an alley five wide between two;
+    stalls before some of them, a stone lantern at each alley's mouth; a row of houses behind the far row along a
+    lane of their own. The shop (the Lantern Market) is a shop of the near row, its door on the street. Returns the
+    shop's door."""
+    R = SHOGUNATE_R
+    y_near, y_far = 44, 56                        # the two rows' fronts: the street between, rows 45 to 55
+
+    def out_to(y):
+        return int(math.sqrt(max(0.0, (R - 15) ** 2 - y * y)))
+    for y in range(y_near + 1, y_far):
+        for x in range(5, out_to(y) + 1):
+            c.put(x, y, STONE)
+    shop = None
+    for (front, deep, sgn, salt) in ((y_near, SHOP_DEEP, -1, 0), (y_far, SHOP_DEEP, 1, 1)):
+        x = 9 + int(h01(front, salt, 2931) * 3)
+        k = 0
+        y0 = front - deep + 1 if sgn < 0 else front
+        far_y = y0 if sgn < 0 else y0 + deep - 1
+        while True:
+            w = 5 + int(h01(x + 500, front + 500, 2933 + salt) * 3)
+            if x + w - 1 > out_to(far_y + (0 if sgn < 0 else 1)) - 2:
+                break
+            c.building(x, y0, w, deep, SHOJI, SLATE_ROOF)
+            if sgn < 0 and shop is None and x >= 30:
+                # its door at its far end, so the door's light and the alley's lantern stand side by side
+                shop = door(c, "shop", x + w - 4, front + 1, "s", STONE_LANTERN)
+            elif sgn < 0 and h01(x, front, 2935) < 0.5:
+                for kk in range(1, w):
+                    c.put(x + kk, front + 1, STALL)
+            if k % 2 == 0:
+                c.put(x + w, front + (1 if sgn < 0 else -1), STONE_LANTERN)
+            x += w + 5
+            k += 1
+    # a row of houses behind the far row, facing a lane of their own
+    lane = 80
+    for y in range(lane - 3, lane + 4):
+        for x in range(5, out_to(y) + 1):
+            c.put(x, y, STONE)
+    x = 9
+    while True:
+        w = 6 + int(h01(x + 500, lane, 2937) * 3)
+        if x + w - 1 > out_to(lane - 4) - 2:
+            break
+        c.building(x, lane - 9, w, 6, SHOJI, SLATE_ROOF)
+        x += w + 5
+    return shop
+
+
+def shogunate_dojo(c):
+    """The dojo, to the south-west beside the west way: a hall of white walls under slate in a ring round a yard
+    of gravel, its gate seven wide toward the west way with a banner either side of it, a stone lantern in each
+    of the yard's far corners."""
+    lo_x, hi_x, lo_y, hi_y = -82, -50, 12, 44
+    ring = set()
+    for y in range(lo_y, hi_y + 1):
+        for x in range(lo_x, hi_x + 1):
+            edge = min(x - lo_x, y - lo_y, hi_x - x, hi_y - y)
+            if edge < 6:
+                ring.add((x, y))
+            else:
+                c.put(x, y, GRAVEL)
+    gate_x = (lo_x + hi_x) // 2
+    ring -= {(x, y) for y in range(lo_y, lo_y + 6) for x in range(gate_x - 3, gate_x + 4)}
+    for y in range(lo_y, lo_y + 6):
+        for x in range(gate_x - 3, gate_x + 4):
+            c.put(x, y, GRAVEL)
+    c.mass(ring, SHOJI, SLATE_ROOF)
+    c.put(gate_x - 4, lo_y - 1, BANNER)
+    c.put(gate_x + 4, lo_y - 1, BANNER)
+    c.put(lo_x + 6, hi_y - 6, STONE_LANTERN)
+    c.put(hi_x - 6, hi_y - 6, STONE_LANTERN)
+
+
+def shogunate_teahouses(c):
+    """The tea houses, to the south-west between the dojo and the south way: thatched houses among cherries on
+    grass strewn with petals, and the biggest of them the Jade Teahouse, white walls under slate, its door toward
+    the south way (the tavern). Returns the tavern's door."""
+    c.building(-34, 52, 13, 7, SHOJI, SLATE_ROOF)
+    tavern = door(c, "tavern", -29, 59, "s", STONE_LANTERN)
+    for (x0, y0, w, h) in ((-58, 56, 7, 5), (-46, 70, 5, 7), (-30, 76, 7, 5), (-64, 72, 7, 5), (-20, 64, 5, 7)):
+        c.building(x0, y0, w, h, THATCH)
+    return tavern
+
+
 def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
     """Loose props over a place's open ground, each three cells or more from any other cover."""
     g, n, c = place.grid, place.size, place.c
@@ -2192,6 +2467,44 @@ def pumpkin_patch(seed, w, h):
     return c
 
 
+def paddyfield(seed, w, h):
+    """The wheatfield's twin in the Shogunate: a rice paddy, standing water with the rice in rows, walked through,
+    and in half of them the scarecrow that keeps it."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, PADDY)
+    if h01(seed, 3, 3321) < 0.5:
+        c.put(x0 + w // 2 + int((h01(seed, 1, 3321) - 0.5) * (w - 8)), y0 + h // 2 + int((h01(seed, 2, 3321) - 0.5) * (h - 8)),
+              SCARECROW)
+    return c
+
+
+def jinja(seed):
+    """A shrine in the Shogunate's wilds: a small hall of white walls under slate on a court of flagstones, a torii
+    either side of the court's mouth and stone lanterns down the way in to the hall."""
+    c = Canvas()
+    _clear(c, 17)
+    c.rect(-9, -10, 19, 22, STONE)
+    c.building(-5, -9, 11, 7, SHOJI, SLATE_ROOF)
+    for y in (2, 7):
+        c.put(-4, y, STONE_LANTERN)
+        c.put(4, y, STONE_LANTERN)
+    c.put(-4, 12, TORII)
+    c.put(4, 12, TORII)
+    return c, 17
+
+
+def pagoda(seed):
+    """A pagoda out in the wilds: a tower of white walls under slate five across on its court of flagstones, a stone
+    lantern at each corner of the court."""
+    c = Canvas()
+    _clear(c, 12)
+    c.rect(-6, -6, 13, 13, STONE)
+    c.building(-2, -2, 5, 5, SHOJI, SLATE_ROOF)
+    for (x, y) in ((-6, -6), (6, -6), (-6, 6), (6, 6)):
+        c.put(x, y, STONE_LANTERN)
+    return c, 12
+
+
 def ironyard(seed, w, h, floor=None, grave=TOMBSTONE, figure=STATUE):
     """A yard in black iron railings (a manor's family plot): a gate five wide in the middle of one
     side, a statue in each corner away from it and a row of graves against the far railing, each
@@ -2337,6 +2650,19 @@ WILDS = {
         (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
         (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
     ],
+    # The Shogunate's: a shrine with a torii either side of its mouth, an orchard of cherries on fallen petals, a
+    # koi pond with sand at its edge and stone lanterns round it, a farm hamlet under thatch, a bamboo grove with one
+    # mouth and a lantern in its clearing, a ring of stone lanterns, a pagoda, a camp
+    "blossom": [
+        (3, jinja),
+        (2, lambda s: orchard(s, SAKURA, PETALS)),
+        (2, lambda s: lake(s, WATER, SAND, STONE_LANTERN)),
+        (2, lambda s: hamlet(s, THATCH, None, PATH, (HAYSTACK, CRATES), WELL, STONE_LANTERN)),
+        (2, lambda s: grove(s, BAMBOO, STONE_LANTERN, LEAF_LITTER)),
+        (1, lambda s: circle(s, STONE_LANTERN, None, STONE)),
+        (1, pagoda),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+    ],
 }
 
 
@@ -2383,13 +2709,13 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
-                       ("aerie", aerie)):
+                       ("aerie", aerie), ("shogunate", shogunate)):
         if name not in what:
             continue
         p = make()
@@ -2406,7 +2732,7 @@ def main():
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
-                      "jungle": GRASS, "peaks": GRASS}[biome]
+                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

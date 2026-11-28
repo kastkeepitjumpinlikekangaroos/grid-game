@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-171; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-176; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are sixty of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are sixty-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -230,6 +230,18 @@ private[model] object Mobs {
     mob(Thunderling, "Thunderling", "A scrap of storm with a temper. It keeps a few cells off and lets fly.",
       "mob_thunderling", MOB_ZAP, health = 45, pace = 0.82f, runs(aggro = 10f, every = 900, standOff = 3.5f)),
     mob(Orrery, "Orrery", "The star court's brass heavens, still turning, and walking now. Slow, and its planets are heavy.",
-      "mob_orrery", MOB_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
+      "mob_orrery", MOB_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Shogunate: the paddies, the blossom groves, the bamboo forest, the shrine steps, the hot springs ──
+    mob(Kappa, "Kappa", "It stands in the paddies up to its knees and challenges whoever passes to wrestle. It doesn't ask twice, and whoever it throws gets up slowly.",
+      "mob_kappa", MOB_MAUL, health = 190, pace = 0.42f, lumbers(aggro = 7f, every = 1600)),
+    mob(Karakasa, "Karakasa", "An umbrella left out for a hundred years, on one leg. It hops after anyone, and jabs.",
+      "mob_karakasa", MOB_PECK, health = 50, pace = 0.86f, runs(aggro = 10f, every = 900)),
+    mob(Tanuki, "Tanuki", "Fat, quick and shameless, in the bamboo. There is never one, and each bite is small.",
+      "mob_tanuki", MOB_BITE, health = 65, pace = 0.82f, runs(aggro = 9f, every = 900)),
+    mob(Kitsune, "Kitsune", "A white fox with more tails than it should have. It sits a few cells off and throws foxfire.",
+      "mob_kitsune", MOB_WISP, health = 50, pace = 0.90f, runs(aggro = 11f, every = 950, standOff = 4.5f)),
+    mob(Oni, "Oni", "It has been in the hot spring for a week and means to stay. Its club is iron.",
+      "mob_oni", MOB_SMASH, health = 230, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
   )
 }
