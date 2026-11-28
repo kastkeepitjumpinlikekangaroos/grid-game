@@ -139,6 +139,37 @@ class TileTest {
     }
   }
 
+  @Test def aDetailOneVariantHasAloneIsRareAndScattered(): Unit = {
+    // A detail one variant has alone sits at the same place in every cell of it, so the cells that show it
+    // stand on the cells' grid: the black water's pads on one cell in two (four scattered variants, two with a
+    // pad) were polka dots over a channel, and a great tree's parrot on every fourth tree along every row (the
+    // usual rule) a lattice of red dots over a wood. A pad is one cell in twelve or so, a lotus one in
+    // forty-eight, a parrot one tree in sixteen; and nowhere is one likelier for one being a step away.
+    val n = 240
+    def has(t: Tile, vs: Set[Int])(x: Int, y: Int): Boolean = vs(t.variantAt(x, y))
+    def share(at: (Int, Int) => Boolean): Double = {
+      var c = 0
+      for (x <- 0 until n; y <- 0 until n) if (at(x, y)) c += 1
+      c.toDouble / (n * n)
+    }
+    val pad = has(Tile.Blackwater, Set(1, 3)) _
+    val parrot = has(Tile.JungleTree, Set(3)) _
+    val pads = share(pad)
+    val lotuses = share(has(Tile.Blackwater, Set(3)))
+    val parrots = share(parrot)
+    assertTrue(s"the black water's pads are about one cell in twelve ($pads)", pads > 0.05 && pads < 0.12)
+    assertTrue(s"its lotuses about one in forty-eight ($lotuses)", lotuses > 0.01 && lotuses < 0.035)
+    assertTrue(s"a great tree's parrot about one in sixteen ($parrots)", parrots > 0.03 && parrots < 0.09)
+    for ((what, at, p) <- Seq(("a pad", pad, pads), ("a parrot", parrot, parrots));
+         (dx, dy) <- Seq((1, 0), (0, 1), (1, 1), (2, 0), (4, 0), (0, 4), (4, 4), (8, 0))) {
+      var one = 0
+      var both = 0
+      for (x <- 0 until n; y <- 0 until n if at(x, y)) { one += 1; if (at(x + dx, y + dy)) both += 1 }
+      val near = both.toDouble / one
+      assertTrue(s"$what ($dx, $dy) from another is no likelier than anywhere ($near against $p)", near < p * 1.6)
+    }
+  }
+
   @Test def aBlockCoversItsWholeFootprint(): Unit = {
     // Mid-map the game draws no background at all, since every cell's ground or block covers it; a
     // gap in a block's footprint would show black

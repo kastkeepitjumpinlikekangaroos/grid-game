@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the three regions
-made for it, the Citadel (a walled town of four quarters), the Acropolis (a temple city on a plateau)
-and the Hollow (a crooked town under a castle), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
+"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the four regions
+made for it, the Citadel (a walled town of four quarters), the Acropolis (a temple city on a plateau),
+the Hollow (a crooked town under a castle) and the Tangle (a stilt-town of decks round a great tree on
+a lagoon), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
 a hunters' camp, a stone circle, a lake, a ruined fort...), so that the wilderness is somewhere to
 go and somewhere to fight rather than noise.
 
-    python3 scripts/realm_places.py --preview /tmp/places          # the Citadel, the Acropolis and
-                                                                   # one of every place in the wilds
+    python3 scripts/realm_places.py --preview /tmp/places          # the towns and one of every
+                                                                   # place in the wilds
     python3 scripts/realm_places.py --preview /tmp/places citadel  # only the Citadel
 
 Everything is drawn on a `Canvas`, cells by their offset from its middle, with the few shapes a
@@ -45,7 +46,8 @@ from generate_maps import (  # noqa: E402
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE,
     STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL,
     THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN,
-    AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON)
+    AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
+    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
@@ -1167,6 +1169,197 @@ def hollow_churchyard(c):
         c.put(-k, hi - 1, CYPRESS)
 
 
+# ---------------------------------------------------------------------------
+# The Tangle
+# ---------------------------------------------------------------------------
+
+TANGLE_R = 110
+# The stilt-town's boardwalks round the tree, two rings of them seven wide (the four ways in are seven wide too)
+TANGLE_RINGS = ((44, 51), (96, 103))
+
+
+def tangle():
+    """The Tangle's town (plans/mmo-zones-3-tangle.md): a stilt-town round a great tree on the middle island
+    of the delta, most of it deck over a lagoon of its black water, the jungle standing round the lagoon in a
+    ring of great trees and mangroves. Boardwalks seven wide in from the four ways to the tree, and round it
+    in two rings; water and islands of mangroves between. In the middle the Great Tree, a mass of great
+    trees on a mound of moss with glowing toadstools at its foot, a deck all round it, and behind it under
+    its roots the one stone building, the vault that is the bank; up the screen to the north-west the
+    longhouses, thatched halls each on a deck of its own (the tavern one of them); to the north-east the
+    floating market, stalls in rows on a wide deck, its hall (the shop) and boats moored at its edge; down
+    the screen in front of the tree the landing, crates stacked on it and boats tied up, open water past it;
+    to the south-west the frog pools, lily pools in mangroves with decks between, where the Mudslinger's
+    people are from. Its people are all beasts. Not symmetric: no match is played here."""
+    R = TANGLE_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if a <= 3:
+                t = PLANKS                        # the ways in, through the jungle round the lagoon too
+            elif d > R:
+                r = h01(dx + 500, dy + 500, 2601)
+                t = JUNGLE_TREE if r < 0.6 else MANGROVE if r < 0.88 else PALM     # the jungle round the lagoon
+            elif d <= 21 or any(lo <= d <= hi for (lo, hi) in TANGLE_RINGS):
+                t = PLANKS                        # the ways in, the rings, the deck round the tree
+            else:
+                t = BLACKWATER
+            c.put(dx, dy, t)
+
+    doors = [tangle_market(c), tangle_longhouses(c), tangle_tree(c)]
+    tangle_landing(c)
+    tangle_frog_pools(c)
+    tangle_water(c)
+
+    spawn_at = []
+    for ang in (0, 40, 80, 120, 160, 290, 330):         # round the tree, but where its vault stands
+        spawn_at.append((int(round(16 * math.cos(math.radians(ang)))), int(round(16 * math.sin(math.radians(ang))))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (33, 58, 80):
+            spawn_at.append((ux * d + uy * 1, uy * d + ux * 1))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round(99.5 * math.cos(ang))), int(round(99.5 * math.sin(ang)))))
+    return Place("The Tangle", "jungle", R, c, JUNGLE_TREE, spawn_at, doors=[d for d in doors if d is not None])
+
+
+def _deck(c, cells_of, lo=TANGLE_RINGS[0][0], hi=TANGLE_RINGS[1][1]):
+    """Planks over every cell of `cells_of` (x, y) between the two rings' outer edges."""
+    for (x, y) in cells_of:
+        if lo <= math.hypot(x, y) <= hi:
+            c.put(x, y, PLANKS)
+
+
+def _rect(x0, y0, w, h):
+    return [(x, y) for y in range(y0, y0 + h) for x in range(x0, x0 + w)]
+
+
+def tangle_tree(c):
+    """The Great Tree: a mass of great trees on a mound of moss in the middle of the deck, glowing toadstools
+    at its foot all round but before it (where its first quest giver stands, toward the eye); behind it,
+    under its roots, the vault of stone that is the bank, its door on its face toward the west way. Returns
+    the bank's door."""
+    for dy in range(-8, 9):
+        for dx in range(-8, 9):
+            d = math.hypot(dx, dy)
+            if d <= 4.6:
+                c.put(dx, dy, JUNGLE_TREE)
+            elif d <= 7.4:
+                c.put(dx, dy, MOSS)
+    for ang in (100, 160, 205, 250, 295, 350):
+        x, y = int(round(5.3 * math.cos(math.radians(ang)))), int(round(5.3 * math.sin(math.radians(ang))))
+        c.put(x, y, GLOWCAP)
+    # the vault, on a deck of its own behind the tree, which the plaza's runs into
+    for (x, y) in _rect(-23, -23, 21, 21):
+        if c.get(x, y) == BLACKWATER:
+            c.put(x, y, PLANKS)
+    c.building(-17, -17, 9, 9, HALL, SLATE_ROOF)
+    return door(c, "bank", -15, -8, "s", GLOWCAP)
+
+
+def tangle_longhouses(c):
+    """The longhouses, up the screen to the north-west: thatched halls seven across and nineteen long, each on
+    a deck of its own over the water: one off the north way, one off the west way, and one between them
+    out on the water, a pier seven wide from its deck to the inner ring. The one off the north way is the
+    tavern, its door on its face toward the way. Returns the tavern's door."""
+    _deck(c, _rect(-32, -90, 29, 31))
+    c.building(-26, -84, 7, 19, THATCH)
+    tavern = door(c, "tavern", -19, -77, "e", GLOWCAP)
+    _deck(c, _rect(-90, -32, 31, 29))
+    c.building(-84, -26, 19, 7, THATCH)
+    _deck(c, _rect(-68, -62, 31, 19))
+    _deck(c, _rect(-44, -44, 7, 15))
+    c.building(-62, -56, 19, 7, THATCH)
+    return tavern
+
+
+def tangle_market(c):
+    """The floating market, to the north-east: a wide deck along the east way between the rings, stalls in
+    rows on it with crates at their ends, its hall (the shop, thatched) at its far edge with its door toward
+    the stalls, and two boats moored past the hall, planks with crates in them. Returns the shop's door."""
+    _deck(c, [(x, y) for (x, y) in _rect(4, -46, 93, 43)])
+    c.building(62, -46, 9, 8, THATCH)
+    shop = door(c, "shop", 65, -38, "s", GLOWCAP)
+    for ry in (-28, -20, -12):
+        for (x0, n) in ((54, 6), (70, 6)):
+            for k in range(n):
+                c.put(x0 + k, ry, STALL)
+            c.put(x0 + n, ry, CRATES)
+    for bx in (46, 72):
+        for y in range(-54, -46):
+            for x in range(bx, bx + 5):
+                c.put(x, y, CRATES if y == -54 else PLANKS)
+    return shop
+
+
+def tangle_landing(c):
+    """The landing, down the screen in front of the tree: a deck along the east way's south side, crates
+    stacked at its corners, and boats tied up off its far edge; open water past it."""
+    _deck(c, _rect(52, 4, 30, 17))
+    for (x, y) in ((52, 19), (52, 20), (53, 20), (81, 19), (81, 20), (80, 20)):
+        c.put(x, y, CRATES)
+    for bx in (58, 70):
+        for y in range(21, 31):
+            for x in range(bx, bx + 5):
+                c.put(x, y, CRATES if y == 30 else PLANKS)
+
+
+def tangle_frog_pools(c):
+    """The frog pools, to the south-west: a deck over all of that quarter between the rings, and lily pools
+    let into it, mangroves standing in their edges, decks seven and more wide between them; and the huts of
+    the Mudslinger's people, thatched, here and there between the pools."""
+    _deck(c, [(x, y) for (x, y) in _rect(-96, 4, 93, 93)])
+    pools = []
+    for k in range(200):
+        ang = math.radians(96 + 78 * h01(k, 1, 2611))
+        d = 56 + 36 * h01(k, 2, 2611)
+        x, y = int(round(d * math.cos(ang))), int(round(d * math.sin(ang)))
+        r = 4.6 + 2.8 * h01(k, 3, 2611)
+        if x > -10 or y < 10 or d - r < 53 or d + r > 94:
+            continue
+        if all(math.hypot(x - px, y - py) >= r + pr + 7 for (px, py, pr) in pools):
+            pools.append((x, y, r))
+    for k, (x, y, r) in enumerate(pools):
+        p = Canvas()
+        p.blob(0, 0, r, BLACKWATER, k * 1.7, wobble=0.15)
+        _rim(p, BLACKWATER, k + 31, MANGROVE, 0.3)
+        for (px, py), t in p.cells.items():
+            c.put(x + px, y + py, t)
+    huts = 0
+    for k in range(60):
+        ang, d = math.radians(98 + 74 * h01(k, 4, 2611)), 58 + 30 * h01(k, 5, 2611)
+        x0, y0 = int(round(d * math.cos(ang))) - 3, int(round(d * math.sin(ang))) - 3
+        if huts < 5 and x0 + 6 < -8 and y0 > 8 and all(math.hypot(x0 + 3 - px, y0 + 3 - py) >= pr + 9 for (px, py, pr) in pools) \
+                and all(c.get(x, y) == PLANKS for (x, y) in _rect(x0 - 5, y0 - 5, 16, 16)):
+            c.building(x0, y0, 6, 6, THATCH)
+            huts += 1
+
+
+def tangle_water(c):
+    """The lagoon between the decks: islands of mangroves standing in it, and glowing toadstools on tussocks
+    a cell off the boardwalks' edges, the town's lamps, so the ways are lit across the water."""
+    water = {p for p, t in c.cells.items() if t == BLACKWATER}
+    # glowcaps a cell off the ways in, every dozen cells, by turns either side
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(26, 104, 12)):
+            side = 1 if k % 2 == 0 else -1
+            p = (ux * d - uy * side * 4, uy * d + ux * side * 4)
+            if p in water:
+                c.put(*p, GLOWCAP)
+    # mangroves in clumps out in the water, clear of the decks
+    for k in range(160):
+        ang, d = 6.283 * h01(k, 1, 2621), 24 + 84 * h01(k, 2, 2621)
+        x, y = int(round(d * math.cos(ang))), int(round(d * math.sin(ang)))
+        r = 1.6 + 1.6 * h01(k, 3, 2621)
+        if all(c.get(x + ox, y + oy) == BLACKWATER for oy in range(-6, 7) for ox in range(-6, 7)):
+            clump = Canvas()
+            clump.blob(0, 0, r, MANGROVE, k * 0.7, wobble=0.25)
+            for (px, py), t in clump.cells.items():
+                c.put(x + px, y + py, t)
+
+
 def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
     """Loose props over a place's open ground, each three cells or more from any other cover."""
     g, n, c = place.grid, place.size, place.c
@@ -1890,6 +2083,19 @@ WILDS = {
         (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
         (2, lambda s: lake(s, WATER, MARSH, DEAD_TREE)),
     ],
+    # The Tangle's: a lake of black water in its mangroves, a grove of great trees with one mouth and glowing
+    # toadstools in its clearing, a court of the sunken temple's, what is left of a hall of it, a hunters'
+    # camp, a hamlet of thatch on its deck, a ring of statues about a giant flower, a river boat aground
+    "jungle": [
+        (3, lambda s: lake(s, BLACKWATER, MARSH, MANGROVE)),
+        (2, lambda s: grove(s, JUNGLE_TREE, GLOWCAP, MOSS)),
+        (2, lambda s: court(s, WALL, STONE, STATUE, WALL, inside=URN)),
+        (1, lambda s: ruin(s, WALL, MOSS, STATUE)),
+        (2, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+        (2, lambda s: hamlet(s, THATCH, None, PLANKS, (CRATES,), WELL, GLOWCAP)),
+        (1, lambda s: circle(s, STATUE, GIANT_FLOWER, MOSS)),
+        (1, wreck),
+    ],
 }
 
 
@@ -1936,12 +2142,12 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
-    for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow)):
+    for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle)):
         if name not in what:
             continue
         p = make()
@@ -1957,7 +2163,8 @@ def main():
     if "wilds" in what:
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
-                      "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS}[biome]
+                      "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
+                      "jungle": GRASS}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

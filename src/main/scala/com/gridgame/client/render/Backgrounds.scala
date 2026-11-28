@@ -65,6 +65,13 @@ object Backgrounds {
     r = 0.96f, g = 0.30f, gSpan = 0.46f, b = 0.12f, alpha = 0.8f, alphaNear = 0.2f, size = 2.2f, sizeNear = 1.8f,
     additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_LEAF)
 
+  /** Fireflies: a few a second under the Tangle's canopy, green-gold motes that rise a little, drift
+    * sideways and go out: the embers' weather, slower and another colour. */
+  val Fireflies: Weather = Weather(perSecond = 4f, padX = 30f, yFrom = 0.2f, ySpan = 0.75f, yOff = 0f,
+    vxFrom = -3f, vxSpan = 10f, vy = -3f, vyNear = -3f, lifeFrom = 2.6f, lifeSpan = 2.4f,
+    r = 0.70f, g = 0.92f, gSpan = 0.08f, b = 0.34f, alpha = 0.55f, alphaNear = 0.35f, size = 0.9f, sizeNear = 0.8f,
+    additive = true, shrink = true, soft = true)
+
   /**
    * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
    * `ambient` the light everything is lit by before any light of its own (the composite multiplies it by
@@ -96,9 +103,13 @@ object Backgrounds {
   // the Hollow's endless autumn dusk: a shade lighter than the night, its ground warm and to stay warm;
   // lanterns and cauldrons light it, and its leaves fall (plans/mmo-zones-2-hollow.md)
   val Dusk = new Background("dusk", 10, Lit, 0.56f, Face.Pumpkin, Leaves)
+  // the Tangle's jungle: day, but under the canopy, a shade under the sky's; its glowcaps light its dark
+  // places and its fireflies drift (plans/mmo-zones-3-tangle.md)
+  val Jungle = new Background("jungle", 11, Bright, 0.58f, Face.Jungle, Fireflies)
 
   /** Every background, by id: a row's id is its place here. */
-  val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk)
+  val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
+    Jungle)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

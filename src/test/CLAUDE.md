@@ -20,7 +20,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   (`WorldMapsTest`: spawns on open ground, all open ground one region, and room to walk and to fight
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
-  MMO's world held to the same, with its ten regions, its hub, and spawn points in every region:
+  MMO's world held to the same, with its eleven regions, its hub, and spawn points in every region:
   design/mmo.md; and so are its zones, `worlds/realm/`, each cut cell for cell from the world (but
   where two zones' margins of sea meet at an empty cell's corner, which nobody walks in either), its own
   ground its block and the sea's margin on each side with no zone past it (`WorldRegistry.mmoNeighbour`),
@@ -42,7 +42,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   arrival, and one map_audit.py can't measure, knowing nothing of the mobs: no two camps so near that
   a fight at one, kept inside its leash, is in reach of the other's mobs (`ZoneCamps.reach`); each
   broken by hand on a copy of the Citadel's zone). `MobRosterTest` is the mobs as data
-  (the fifty ids after the roster's, those past 127 among them, each served by id and nobody's
+  (the fifty-five ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
   its tile and its frame). `ProjectileDefRegistryTest`
@@ -226,7 +226,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   zone lies on the grid and which zones are beside it; `TownsTest` has a tavern's inside of the test's own (a room of floor in a ring of wall, its
   region named as the Citadel's tavern is) and a door in the middle of its town, crossed by a real step
   onto its step with a `ZoneRules` of the test's; `ZoneDirectorTest` scripts the zone servers an inside
-  opens on; `WorldMapsTest` holds the real towns' doors and the thirty insides; and end to end,
+  opens on; `WorldMapsTest` holds the real towns' doors and the thirty-three insides; and end to end,
   `RealNetworkTest` and `ZoneServerTest` walk a real client into the Citadel's tavern and out.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
@@ -315,7 +315,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   every letter of every title in every language drawn by one of its faces, nothing of a letter cut off
   its picture, and the ink all round the face. `TileTest`, in
   `common/model`, also holds the tileset to what the renderer assumes: a flat tile is exactly
-  its diamond, a block covers its whole footprint. `CliffsTest`, beside it, is the rock that stands
+  its diamond, a block covers its whole footprint; and a detail one variant has alone (the black
+  water's pads, a great tree's parrot) rare and on no step of the grid, which it failed with the old
+  picking put back. `CliffsTest`, beside it, is the rock that stands
   in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): which tiles, a mass rising
   toward its middle a ledge at a time and a small one staying low, two rocks side by side two
   masses, the map's edge and a picture's edge a mass's edge, which piece a quarter is, what ground
@@ -430,7 +432,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   as itself (ids from 127 were lost, read signed). `render/BackgroundsTest` is the backgrounds as one
   table (render/CLAUDE.md, *A background is a row*): a row for every name a map may give and no other,
   each graded, lit, lettered and its weather as before the table (and each row added since pinned
-  beside them: the Hollow's dusk, its leaves falling, drifting and drawn as leaves), and every sky of the
+  beside them: the Hollow's dusk, its leaves falling, drifting and drawn as leaves; the Tangle's jungle,
+  bright but dimmer than the sky, its fireflies rising slower than embers and fewer), and every sky of the
   MMO's world (a zone's, a region's, each gate's) one without the tone map.
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by

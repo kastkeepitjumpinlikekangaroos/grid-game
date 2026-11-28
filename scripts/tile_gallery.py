@@ -50,7 +50,7 @@ PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8
                65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22,
                85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21,
                97: 22, 98: 22, 99: 22, 100: 95, 101: 95, 102: 95, 103: 95, 104: 95, 105: 95,
-               109: 106, 112: 23}
+               109: 106, 112: 23, 114: 23, 117: 23}
 
 
 def _font(size):
@@ -64,7 +64,7 @@ def _font(size):
 
 # Props a map sets out in rows, which pick their variant by Tile.scattered
 SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
-             97, 98, 99, 100, 101, 102, 103, 104, 105, 112}
+             97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117}   # (113 and 115 pick theirs below)
 
 
 def scattered(x, y):
@@ -76,8 +76,26 @@ def scattered(x, y):
     return (h & 0x7FFFFFFF) % 4
 
 
+def one_in(x, y, n):
+    """Tile.oneIn: whether (x, y) is one cell in n, by a hash of its own (Int arithmetic)."""
+    h = ((x * 83492791) ^ (y * 50331653)) & 0xFFFFFFFF
+    h ^= h >> 15
+    h = (h * 0x2c1b3c6d) & 0xFFFFFFFF
+    h ^= h >> 12
+    h = (h * 0x297a2d39) & 0xFFFFFFFF
+    h ^= h >> 15
+    return (h & 0x7FFFFFFF) % n == 0
+
+
 def variant_at(tid, x, y):
     """Tile.variantAt, for the tiles that pick a variant by position."""
+    if tid == 113:   # the great tree: scattered, its parrot (3) one tree in sixteen
+        v = scattered(x, y)
+        return 2 if v == 3 and not one_in(x, y, 4) else v
+    if tid == 115:   # the black water: a pad one cell in twelve, a lotus one in forty-eight, else a sheen
+        if one_in(x, y, 12):
+            return 3 if one_in(y, x, 4) else 1
+        return scattered(x, y) & 2
     return scattered(x, y) if tid in SCATTERED else ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
 
 
@@ -479,6 +497,18 @@ WILDS = [
       "FpppSpp.mmmmmD.M",
       "Fpppppp..mmm...M",
       "FFFFFFF........M"], ((8, 4), (3, 6), (11, 3))),
+    ("the tangle", {".": 0, "m": 27, "f": 20, "l": 75, "t": 74, "w": 115, "M": 114, "J": 113, "G": 116, "g": 117,
+                    "a": 23, "p": 40, "r": 85, "s": 3, "S": 67},
+     ["JJJJJJJllllJJJJJ",
+      "JlllllJllglllJJJ",
+      "JllgllllllllllJJ",
+      "aaaaaaappaaaaaaa",
+      "aMwwwwwppwwwwMaa",
+      "awwwwwwppwwwwwwa",
+      "aMwwwwwppwwwMwaa",
+      "aaaraaappaaagaaa",
+      "mmGmmmmppffmmGmm",
+      "mmmmfmmppmmfmmmm"], ((8, 2), (8, 8), (4, 8))),
 ]
 
 

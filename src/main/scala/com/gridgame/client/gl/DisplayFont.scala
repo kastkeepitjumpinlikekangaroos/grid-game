@@ -277,8 +277,10 @@ object DisplayFont {
     val Ember: Face = of("#fff1d6", "#ffb34a", "#f2691c", "#1a0802")
     val Berry: Face = of("#ffe9ed", "#ff8fa0", "#e8344f", "#1c0308")
     val Violet: Face = of("#f5f0ff", "#c8b4ff", "#8758ff", "#0d0622")
-    // And the MMO's zones' added since: the Hollow's pumpkin orange, inked in its dusk's violet
+    // And the MMO's zones' added since: the Hollow's pumpkin orange, inked in its dusk's violet; the Tangle's
+    // glowcap cyan-green down to emerald, inked in its deep jungle
     val Pumpkin: Face = of("#fff0da", "#ffa94c", "#ec6e1c", "#1c0a30")
+    val Jungle: Face = of("#effff6", "#8ef0c4", "#22985a", "#041a0e")
   }
 
   /**

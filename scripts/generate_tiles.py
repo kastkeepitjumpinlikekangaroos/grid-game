@@ -4639,6 +4639,222 @@ def _cauldron(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Tangle (113-117: plans/mmo-zones-3-tangle.md): a jungle river's delta, green with no sky in it. The
+# great tree its canopy is a wood of, the mangrove standing on its stilt roots in a pool's edge, the delta's
+# black water (still: its frames are stillnesses picked by position, a lily pad on one and a lotus on
+# another), the giant flowers of its glades (the zone's only warm colours, kept few), and the glowing
+# toadstools that are its lamps. Drawn for a bright grade a shade under the sky's: what reads from a screen
+# away is black water against bright moss, the flowers, and the glowcaps' cyan in the dark lands.
+# ---------------------------------------------------------------------------
+
+JUNGLE = (31, 138, 76)           # emerald: a great tree's crown
+JUNGLE_DEEP = (20, 92, 58)       # deep jungle: the crown's underside
+JUNGLE_LIME = (139, 203, 63)     # lime moss: the sun on the crown, moss on the buttresses
+JUNGLE_BARK = (126, 106, 84)     # a great tree's grey-brown bark
+BLACKWATER = (28, 75, 74)        # Tile.Blackwater.color, its layer's in GroundEdges
+MANGROVE_LEAF = (92, 120, 52)    # a mangrove's olive crown
+MANGROVE_ROOT = (122, 100, 80)
+LILY = (78, 140, 70)
+LOTUS = (242, 166, 200)
+GLOWCAP = (124, 245, 200)        # Tile.Glowcap.color, and its light's in TerrainPainter
+GLOWCAP_STEM = (226, 236, 214)
+GIANT_FLOWERS = ((217, 79, 179), (240, 118, 46), (244, 180, 26), (92, 132, 238))   # orchid, hibiscus, gold, blue
+
+
+def _vine(d, x, y, ln, sway, col, leaves=True):
+    """A vine hanging from (x, y) a crown's underside, `ln` long, swaying `sway` to one side, a leaf or two on it."""
+    pts = [(x, y), (x + sway * 0.4, y + ln * 0.35), (x + sway, y + ln * 0.7), (x + sway * 0.7, y + ln)]
+    cel(d, Limb(pts, [1.3, 1.1, 0.9, 0.6], cap=True), col, sh=None, lw=0.7)
+    if leaves:
+        for t, a in ((0.45, 30 if sway >= 0 else 150), (0.8, 150 if sway >= 0 else 30)):
+            lx, ly = x + sway * (0.4 + 0.6 * t), y + ln * t
+            leaf(d, lx, ly, a, 5.0, 2.8, lit(col, 0.3), vein=False)
+
+
+def _jungle_tree(d, f, r):
+    """A great tree of the jungle, the canopy a wood of: a grey trunk on buttress roots that flare out to the
+    ground, a crown in three masses of deep green lit lime where the sun gets in, vines hanging from it. One
+    has an orchid on its vine, one moss on its buttresses, one a parrot in its crown."""
+    shadow(d, 40, 94, 25, 9)
+    bark = JUNGLE_BARK
+    flip = (1, -1, 1, -1)[f]
+    # the trunk, and the buttresses flaring from it to the ground
+    trunk = Poly([(35.0, 95), (36.2, 80), (36.8, 58), (43.2, 58), (43.8, 80), (45.0, 95), (40, 96.5)])
+    buttresses = [Poly([(37.0, 78), (26.0, 95.5), (31.5, 96.5), (38.5, 88)]),
+                  Poly([(43.0, 78), (54.0, 95.5), (48.5, 96.5), (41.5, 88)]),
+                  Poly([(39.0, 84), (38.0, 98.0), (42.5, 98.0), (41.0, 84)])]
+    blob(d, [trunk] + buttresses, bark, sh=(1.8, 0.4), lw=1.15 * PROP_INK,
+         regions=[(Poly([(37.8, 60), (39.0, 60), (38.6, 92), (37.2, 92)]), lit(bark, 0.4))])
+    if f == 1:   # moss on the buttresses
+        for (x, y) in ((29.5, 93.0), (50.5, 93.0), (36.0, 72.0)):
+            blob(d, [Ell(x, y, 3.6, 1.8), Ell(x + 1.8 * flip, y - 1.0, 2.2, 1.4)], JUNGLE_LIME, sh=None, line=False)
+    # the crown: three masses, the top one over the two
+    layouts = (
+        ((25, 52, 15, 12), (55, 50, 15, 12), (40, 35, 20, 16)),
+        ((26, 50, 15, 12), (54, 53, 15, 11), (41, 34, 21, 15)),
+        ((24, 51, 15, 11), (56, 49, 15, 13), (39, 36, 20, 16)),
+        ((25, 53, 15, 11), (54, 48, 15, 12), (42, 34, 20, 15)),
+    )[f]
+    for k, (x, y, rx, ry) in enumerate(layouts):
+        parts = [Ell(x, y, rx, ry), Ell(x - rx * 0.55, y + ry * 0.35, rx * 0.55, ry * 0.6),
+                 Ell(x + rx * 0.55, y + ry * 0.3, rx * 0.55, ry * 0.6)]
+        # a scalloped edge along the bottom, leaves in clumps
+        for a in (30, 70, 110, 150):
+            ax, ay = x + math.cos(math.radians(a)) * rx * 0.86, y + math.sin(math.radians(a)) * ry * 0.86
+            parts.append(Ell(ax, ay, rx * 0.26, ry * 0.3))
+        col = JUNGLE if k < 2 else lit(JUNGLE, 0.15)
+        hi = [(Ell(x - rx * 0.3, y - ry * 0.45, rx * 0.5, ry * 0.32), mix(col, JUNGLE_LIME, 0.55)),
+              (Ell(x + rx * 0.2, y - ry * 0.6, rx * 0.25, ry * 0.18), mix(col, JUNGLE_LIME, 0.75))]
+        blob(d, parts, col, sh=(4.2, 4.2), tone=JUNGLE_DEEP, regions=hi, lw=1.3 * PROP_INK)
+        _canopy_marks(d, [(x + rx * 0.25, y + ry * 0.1, 4), (x - rx * 0.35, y + ry * 0.25, 3.5)], shade(col, 1.0))
+    # vines hanging from the crown's underside
+    vine = mix(JUNGLE_DEEP, (60, 120, 50), 0.4)
+    for (x, y, ln, sway) in (((18, 59, 19, 2.5), (62, 57, 16, -2.0)), ((20, 57, 15, 2.0), (60, 60, 20, -3.0)),
+                             ((18, 58, 20, 3.0), (63, 56, 13, -1.5)), ((21, 60, 17, 2.0), (61, 56, 18, -2.5)))[f]:
+        _vine(d, x, y, ln, sway, vine)
+    if f == 0:   # an orchid on the left vine
+        x, y = 18 + 2.5 * 0.9, 59 + 19 * 0.62
+        bloom(d, x, y, GIANT_FLOWERS[0], 1.35, center=(255, 236, 160))
+    if f == 3:   # a parrot in the crown
+        x, y = 31, 44
+        body = (226, 52, 44)
+        blob(d, [Ell(x, y, 3.2, 4.4), Ell(x + 0.4, y - 4.4, 2.6, 2.4)], body, sh=(0.6, 0.6), lw=0.8)
+        cel(d, Limb([(x - 0.5, y + 3.0), (x - 1.5, y + 9.5)], [1.6, 0.8], cap=True), (40, 110, 210), sh=None, lw=0.6)
+        Poly([(x + 2.6, y - 4.8), (x + 5.0, y - 3.8), (x + 2.6, y - 3.0)]).draw(d, fill=(250, 214, 80))
+        Ell(x + 1.2, y - 5.2, 0.6, 0.6).draw(d, fill=(255, 255, 255))
+        Ell(x - 1.4, y + 0.6, 1.8, 2.6).draw(d, fill=(244, 180, 26))
+
+
+def _mangrove(d, f, r):
+    """A mangrove: a small round crown on a short trunk raised on a cage of stilt roots, arching down to the
+    mud or into a pool's edge, where it stands (the generator puts it there: realm_places._rim)."""
+    shadow(d, 40, 95, 19, 7)
+    root = MANGROVE_ROOT
+    flip = (1, -1, 1, -1)[f]
+    # the stilt roots: arching from the trunk's foot, high over the ground, down to it all round
+    spans = ((-19, 0.0), (-11, 1.0), (-4, 0.4), (5, 0.8), (12, 0.2), (19, 1.0))
+    parts = [Poly([(37.8, 76), (38.3, 60), (41.7, 60), (42.2, 76)])]
+    for (dx, lift) in spans:
+        dx *= flip
+        top = (40 + dx * 0.1, 75.5)
+        knee = (40 + dx * 0.55, 72.0 - lift * 2.5)
+        foot = (40 + dx, 95.5 - abs(dx) * 0.12)
+        parts.append(Limb([top, knee, foot], [1.4, 1.2, 1.0], cap=True))
+    blob(d, parts, root, sh=(0.8, 0.3), lw=0.85 * PROP_INK)
+    # the crown
+    col = MANGROVE_LEAF
+    layouts = (((40, 45, 18, 14), (28, 51, 9, 7), (52, 50, 10, 8), (40, 33, 12, 9)),
+               ((40, 47, 17, 13), (29, 53, 9, 7), (51, 52, 9, 7), (38, 35, 11, 9)),
+               ((40, 46, 19, 13), (27, 50, 8, 7), (53, 51, 10, 7), (42, 34, 12, 8)),
+               ((40, 45, 17, 14), (30, 52, 10, 7), (51, 49, 9, 8), (39, 32, 11, 9)))[f]
+    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts]
+    hi = [(Ell(33, 36, 8, 5), lit(col, 0.6)), (Ell(46, 32, 4, 3), lit(col, 0.7))]
+    blob(d, parts, col, sh=(3.2, 3.2), regions=hi, lw=1.25 * PROP_INK)
+    _canopy_marks(d, [(46, 46, 4), (34, 50, 3.5)], shade(col, 1.0))
+    if f == 2:   # aerial roots hanging from a limb
+        for (x, ln) in ((26.5, 14.0), (29.0, 18.0)):
+            stroke(d, [(x, 54), (x + 0.4, 54 + ln * 0.5), (x - 0.2, 54 + ln)], 0.9, shade(root, 0.6))
+
+
+def _blackwater(d, f, r):
+    """The delta's black water: still and teal-black, a faint sheen on it where the canopy lets light in.
+    Its four frames are stillnesses, picked by position (Tile.Blackwater.variantAt): a lily pad on one, a
+    lotus in flower on another, the sheen alone on the others. Quiet, and nothing near its edges."""
+    ground_fill(d, BLACKWATER)
+    sheen = mix(BLACKWATER, (96, 150, 140), 0.32)
+    if f in (0, 2):
+        x, y = iso(*((0.42, 0.58) if f == 0 else (0.6, 0.4)))
+        stroke(d, [(x - 7.0, y + 0.6), (x - 2.0, y - 0.4), (x + 6.0, y + 0.2)], 1.1, sheen)
+        stroke(d, [(x - 2.0, y + 3.2), (x + 2.5, y + 2.8)], 0.8, mix(BLACKWATER, sheen, 0.6))
+    if f in (1, 3):
+        x, y = iso(*((0.46, 0.5) if f == 1 else (0.55, 0.47)))
+        pad = Poly(arc_pts(x, y, 6.6, 3.4, 30, 360 - 6, 18) + [(x, y)])
+        cel(d, pad, LILY, sh=(1.2, 0.8), tone=shade(LILY, 0.6), line_color=shade(LILY, 1.3), lw=0.6)
+        stroke(d, [(x, y), (x - 3.6, y + 1.6)], 0.5, shade(LILY, 0.9))
+        stroke(d, [(x, y), (x + 4.0, y + 0.8)], 0.5, shade(LILY, 0.9))
+        if f == 3:   # a lotus on it
+            fx, fy = x - 1.0, y - 1.8
+            for a in (200, 240, 280, 320, 0):
+                ax, ay = fx + math.cos(math.radians(a)) * 2.0, fy + math.sin(math.radians(a)) * 1.2
+                cel(d, Ell(ax, ay - 0.8, 1.6, 2.2), LOTUS if a in (240, 320) else lit(LOTUS, 0.4), sh=None,
+                    line_color=shade(LOTUS, 1.1), lw=0.45)
+            Ell(fx, fy - 1.2, 1.0, 0.8).draw(d, fill=(255, 226, 120))
+        x2, y2 = iso(0.32, 0.36)
+        Ell(x2, y2, 2.2, 1.1).draw(d, fill=mix(BLACKWATER, sheen, 0.5))
+
+
+def _giant_flower(d, f, r):
+    """A flower as tall as a character, in the Tangle's glades: a magenta orchid, an orange hibiscus, a gold
+    one and a blue one, each a big bloom on a stem with two broad leaves; the brightest things in the zone,
+    and few."""
+    shadow(d, 40, 95, 15, 5)
+    col = GIANT_FLOWERS[f]
+    stem = (74, 150, 64)
+    lean = (3.0, -2.5, 2.0, -3.0)[f]
+    top_x, top_y = 40 + lean, 42.0
+    cel(d, Limb([(40, 96), (40 + lean * 0.3, 78), (40 + lean * 0.8, 60), (top_x, top_y + 8)], [2.8, 2.5, 2.2, 2.0], cap=True),
+        stem, sh=(1.0, 0.0), lw=0.9)
+    leaf(d, 40 + lean * 0.3, 84, 205, 19.0, 9.0, mix(stem, JUNGLE, 0.3))
+    leaf(d, 40 + lean * 0.5, 72, -25, 17.0, 8.0, mix(stem, JUNGLE_LIME, 0.25))
+    if f == 0:   # an orchid: three sepals behind, two broad petals, a lip with a pale throat
+        sepals = [Ell(top_x + math.cos(math.radians(a)) * 10.0, top_y + math.sin(math.radians(a)) * 8.0, 7.0, 4.6)
+                  for a in (215, 270, 325)]
+        blob(d, sepals, shade(col, 0.3), sh=(1.0, 1.0), lw=1.0 * PROP_INK)
+        petals = [Ell(top_x - 8.6, top_y + 1.0, 8.4, 6.4), Ell(top_x + 8.6, top_y + 1.0, 8.4, 6.4)]
+        blob(d, petals, col, sh=(1.4, 1.4), regions=[(Ell(top_x - 10.0, top_y - 1.6, 4.0, 2.4), lit(col, 0.5)),
+                                                        (Ell(top_x + 7.4, top_y - 1.6, 4.0, 2.4), lit(col, 0.5))],
+             lw=1.0 * PROP_INK)
+        lip = Poly(arc_pts(top_x, top_y + 3.0, 6.4, 7.6, 0, 180, 12) + [(top_x - 6.4, top_y + 3.0)])
+        cel(d, lip, lit(col, 0.35), sh=(0.8, 0.8), regions=[(Ell(top_x, top_y + 5.6, 3.0, 2.4), (255, 236, 244)),
+                                                           (Ell(top_x, top_y + 4.6, 1.5, 1.2), (255, 214, 90))], lw=0.9)
+    elif f == 1:   # a hibiscus: five broad petals, a dark eye, a long stamen
+        petals = [Ell(top_x + math.cos(math.radians(-90 + k * 72)) * 8.6, top_y + math.sin(math.radians(-90 + k * 72)) * 6.8,
+                      8.0, 6.4) for k in range(5)]
+        blob(d, petals, col, sh=(1.6, 1.6), regions=[(Ell(top_x, top_y, 4.6, 3.6), shade(col, 0.9)),
+                                                    (Ell(top_x - 6.0, top_y - 5.0, 4.0, 2.4), lit(col, 0.5))],
+             lw=1.0 * PROP_INK)
+        cel(d, Limb([(top_x, top_y), (top_x + 6.0, top_y - 8.5)], [1.2, 0.9], cap=True), (255, 222, 120), sh=None, lw=0.6)
+        Ell(top_x + 6.2, top_y - 9.0, 1.8, 1.5).draw(d, fill=(255, 196, 60))
+    elif f == 2:   # a gold one: a ring of round petals about a dark heart, as a sunflower's
+        petals = [Ell(top_x + math.cos(math.radians(k * 36)) * 8.8, top_y + math.sin(math.radians(k * 36)) * 7.0, 4.6, 3.6)
+                  for k in range(10)]
+        blob(d, petals, col, sh=(1.2, 1.2), regions=[(Ell(top_x - 6.0, top_y - 4.6, 4.0, 2.4), lit(col, 0.6))],
+             lw=1.0 * PROP_INK)
+        cel(d, Ell(top_x, top_y, 5.4, 4.4), (128, 74, 34), sh=(1.0, 1.0), regions=[(Ell(top_x - 1.4, top_y - 1.2, 2.0, 1.4),
+                                                                                   (176, 112, 56))], lw=0.8)
+    else:   # a blue bell, its mouth scalloped and its heart gold
+        bell = Poly(arc_pts(top_x, top_y + 2.0, 10.4, 12.0, 180, 360, 16) +
+                    [(top_x + 11.0, top_y + 3.6), (top_x + 6.6, top_y + 6.4), (top_x + 2.2, top_y + 4.0),
+                     (top_x - 2.2, top_y + 6.4), (top_x - 6.6, top_y + 4.0), (top_x - 11.0, top_y + 5.6)])
+        cel(d, bell, col, sh=(2.2, 1.4), hi=(1.2, 1.2), hi_tone=lit(col, 0.6),
+            regions=[(Ell(top_x - 4.0, top_y - 5.0, 3.6, 2.6), lit(col, 0.7))], lw=1.0 * PROP_INK)
+        Ell(top_x + 1.2, top_y + 5.0, 1.8, 1.4).draw(d, fill=(255, 226, 120))
+
+
+def _glowcap(d, f, r):
+    """Glowing toadstools in a cluster, the Tangle's lamps: pale stems under round caps of cyan-green, a
+    paler glow at their tops and spots of white light, which light the ground round them in the game
+    (TerrainPainter). Three together, a fan of them on a rotten stump, two big and a little one, a ring."""
+    shadow(d, 40, 95, 15, 5)
+    cap = GLOWCAP
+    if f == 1:
+        _stump_body(d, 40, 80.0, 9.5, 4.0)
+    sets = (((32, 93, 5.6, 1.0), (43, 91, 7.4, 1.25), (51, 95, 4.4, 0.8)),
+            ((34, 79, 4.6, 0.85), (41, 76, 5.6, 1.0), (47, 80, 4.2, 0.8)),
+            ((35, 92, 7.6, 1.3), (47, 93, 6.4, 1.1), (54, 96, 3.6, 0.7)),
+            ((30, 95, 4.0, 0.75), (38, 90, 5.0, 0.9), (46, 92, 4.6, 0.85), (52, 96, 3.6, 0.7)))[f]
+    for (x, foot, rad, k) in sorted(sets, key=lambda s: s[1]):
+        h = rad * 2.1
+        cel(d, Poly([(x - rad * 0.24, foot), (x - rad * 0.2, foot - h), (x + rad * 0.2, foot - h), (x + rad * 0.24, foot)]),
+            GLOWCAP_STEM, sh=(0.6, 0.0), lw=0.7)
+        dome = Poly(arc_pts(x, foot - h, rad, rad * 0.9, 180, 360, 14) + arc_pts(x, foot - h, rad, rad * 0.26, 0, 180, 8)[1:-1])
+        spots_ = [(Ell(x - rad * 0.35, foot - h - rad * 0.5, rad * 0.22, rad * 0.16), (236, 255, 248)),
+                  (Ell(x + rad * 0.3, foot - h - rad * 0.3, rad * 0.16, rad * 0.12), (236, 255, 248))]
+        cel(d, dome, cap, sh=(rad * 0.18, rad * 0.12), tone=shade(cap, 0.35), hi=(0.6, 0.6), hi_tone=lit(cap, 0.8),
+            regions=spots_, line_color=mix(ink(cap), (20, 80, 70), 0.4), lw=0.9)
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -4758,6 +4974,11 @@ TILES = [
     (110, "pumpkins", GROUND, _pumpkins),
     (111, "iron_fence", BLOCK, _iron_fence),
     (112, "cauldron", PROP, _cauldron),
+    (113, "jungle_tree", PROP, _jungle_tree),
+    (114, "mangrove", PROP, _mangrove),
+    (115, "blackwater", POOL, _blackwater),
+    (116, "giant_flower", PROP, _giant_flower),
+    (117, "glowcap", PROP, _glowcap),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -4783,7 +5004,7 @@ VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64}
 
 # Pools whose four frames are variants picked by position, as the ground's are, not an animation
 # (Tile.animates in Tile.scala)
-STILL_POOLS = {17}
+STILL_POOLS = {17, 115}
 
 
 # Props drawn bigger than they are authored, about their foot (PropDraw)
@@ -4792,7 +5013,7 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
-              112: 1.1}
+              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets

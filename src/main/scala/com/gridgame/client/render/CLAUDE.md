@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night or dusk behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk or jungle behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -128,9 +128,11 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   path, dirt, ice, water, deep water, the space maps' deck and the open space round it, and since
   the volcano, graveyard and desert maps lava, scorched rock, ash, the graveyard's grass and the
   desert's deep sand each have a layer, and so, low among them, do the two pavings (flagstones and
-  cobbles: below), and since the Hollow, on top of them all, its autumn grass (a layer added later goes
-  on the top, so none is renumbered); eighteen, five bits each in a quad's colour, with room for
-  thirty-one. At each
+  cobbles: below), and since the Hollow, on top of them all, its autumn grass, and since the Tangle,
+  under the water, its black water; nineteen, five bits each in a quad's colour, with room for
+  thirty-one. A layer's number is its place in the order they lie over one another and nothing else: a
+  new one goes where it lies, those above it moving up a number, and when the Tangle's went in under the
+  water every golden frame drawn with the old numbers and the new was the same bytes. At each
   pixel a bilinear blend of the cells' "this layer or higher", a value at each
   cell's centre, says what shows there: the edge runs where it is one half, so a straight run of
   cells keeps its edge on the cells' own edge, a corner is rounded, and a staircase turns into a
@@ -842,7 +844,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
@@ -865,7 +867,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     of gold does): the talk with nobody to stand by, up until it is put away, we walk up to someone other
     than whoever we stood by as it came up, or `QuestPanel.ArrivalMs` is over.
   The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
-  (the other forty-nine where each stands: the town's second beside the first, the wilds' three by
+  (the other fifty-three where each stands: the town's second beside the first, the wilds' three by
   their ways, the travellers on the first's other side, two players beside each for scale),
   `escort_talk_offer`, `escort_walking`, `escort_fight`, `escort_failed`, `escort_taken`, `escort_home`, `escort_log`, `quest_talk_offer`, `_underway`, `_ready` (the
   keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the
@@ -929,7 +931,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   - **Its words are made when what they say changes** (the purse's sum, the prompt's count, a
     notice), never per frame; a gain's text is made as it is taken off the log.
   The golden frames' `gold_chest_<zone>` (the chest on each zone's own ground beside one of its
-  camps: guarded in the Wildwood, the Necropolis, the Colony and the Dunes, free in the
+  camps: guarded in the Wildwood, the Necropolis, the Colony, the Dunes and the Hollow, free in the
   rest, the prompt and the purse with it), `gold_chest_opened`, `gold_drops` (piles of 7, 30, 85 and
   1,254, one in the air as it falls, one we took a moment ago with its sparks and its sum rising,
   one someone else took, and a quest's pay) and `gold_dropped` (the notice of what we dropped, the
@@ -1183,6 +1185,18 @@ drawn by the particle system's own case for it with nothing allocated (`Particle
 weather's `kind` says what each of it is, and snow and embers are `KIND_AUTO`, the dots they always
 were). The HUD letters its regions in pumpkin orange on violet (`Face.Pumpkin`).
 
+`jungle` is the Tangle's (2026-11-27: design/mmo.md, *How it looks*), graded with the bright ones (no
+tone map, a shot carries no light) at an ambient of 0.58, under the sky's 0.625 for the shade of its
+canopy and over the dark ones' (my call: its moss and glades are the brightest ground in the world and
+the canopy and the blackwater the darkest of the bright, so a bright grade dimmed a little; the render
+audit's edges were not measured on its grounds). Its sky (`drawJungleBg`) is no sky: three bands of
+green gradient, deep overhead, five shafts of light falling slantwise through it (added light), three
+ranks of great trunks fading into a green haze with the canopy's scalloped underside over them, and
+vines hanging down; nothing in it moves but the weather. Its weather is fireflies
+(`Backgrounds.Fireflies`): four a second, green-gold motes that rise a little, drift sideways and go
+out, the embers' weather fewer and slower (`KIND_AUTO`, added light). The HUD letters its regions in
+mint on a deep green (`Face.Jungle`).
+
 **A background is a row** (`Backgrounds`, in core, since 2026-11-27: plans/mmo-zones-1-groundwork.md).
 Its name (one of common/model `Background.Names`, which the map editor offers), its id (what the frame
 keeps, `bgType`, and `world/BackgroundPainter` draws its sky by), its grade (`Bright`, the daylight
@@ -1227,7 +1241,9 @@ pool.
 A `hearth` is a brazier's fire a little wider and redder, low in the wall at the back of its cell:
 96 wide, (1, 0.68, 0.32) at 0.46, two flickers over one another. The Hollow's `cauldron` (a witch's pot on
 its fire, out in its briars) is the one green light a prop sheds: the green of its brew (0.62, 1, 0.42) at
-0.44, 84 wide, swelling and sinking as it bubbles. The volcano's embers are weather, as the snow is
+0.44, 84 wide, swelling and sinking as it bubbles. The Tangle's `glowcap` (glowing toadstools, its lamps
+along its roads and in its dark lands) sheds a cool cyan-green (0.49, 0.96, 0.78) at 0.4, 72 wide, low on
+the ground and breathing slowly, each in its own time. The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot.
 
 ## Performance

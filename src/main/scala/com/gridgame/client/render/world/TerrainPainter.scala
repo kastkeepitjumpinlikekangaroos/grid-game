@@ -267,7 +267,7 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
       while (wx <= localPX + range && !hasWater) {
         if (wx >= 0 && wx < world.width && wy >= 0 && wy < world.height) {
           val tid = world.getTile(wx, wy).id
-          if (tid == 1 || tid == 7) hasWater = true
+          if (tid == 1 || tid == 7 || tid == 115) hasWater = true   // water, deep water, the Tangle's black water
         }
         wx += 1
       }
@@ -297,7 +297,7 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
       while (wx <= localPX + range) {
         if (wx >= 0 && wx < world.width && wy >= 0 && wy < world.height) {
           val tid = world.getTile(wx, wy).id
-          if (tid == 1 || tid == 7) {
+          if (tid == 1 || tid == 7 || tid == 115) {
             val tileScreenX = worldToScreenX(wx, wy).toFloat
             val tileScreenY = worldToScreenY(wx, wy).toFloat
             val dx = tileScreenX - playerScreenX
@@ -473,6 +473,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             val bubble = (0.86 + 0.09 * Math.sin(animationTick * 0.09 + wx * 1.6 + wy * 2.2) +
               0.05 * Math.sin(animationTick * 0.27 + wx * 2.4 + wy * 0.8)).toFloat
             lightSystem.addLight(sx, sy - 10f, 84f, 0.62f, 1f, 0.42f, 0.44f * bubble)
+          } else if (cellTile eq Tile.Glowcap) {
+            // the Tangle's glowing toadstools, its lamps: a small pool of their cyan-green, low on the ground,
+            // breathing slowly, each in its own time (a road's every 22 cells, and its dark lands' loose ones)
+            val glow = (0.9 + 0.1 * Math.sin(animationTick * 0.05 + wx * 1.3 + wy * 2.1)).toFloat
+            lightSystem.addLight(sx, sy - 8f, 72f, 0.49f, 0.96f, 0.78f, 0.4f * glow)
           } else if (cellTile eq Tile.MagmaRock) {
             lightSystem.addLight(sx, sy - 6f, 44f, 1f, 0.5f, 0.15f, 0.22f)
           } else if (cellTile eq Tile.GateFloor) {

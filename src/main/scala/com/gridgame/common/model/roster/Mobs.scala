@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-156; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-166; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -206,6 +206,18 @@ private[model] object Mobs {
     mob(HauntedArmour, "Haunted Armour", "The suits in the manor's hall walk its grounds now. Nobody is in them.",
       "mob_armour", MOB_SMASH, health = 230, pace = 0.34f, lumbers(aggro = 7f, every = 1900)),
     mob(Mandrake, "Mandrake", "Pull one up and it screams. Leave it and it pulls itself up, and spits.",
-      "mob_mandrake", MOB_SPORES, health = 45, pace = 0.78f, runs(aggro = 9f, every = 1000, standOff = 3.5f))
+      "mob_mandrake", MOB_SPORES, health = 45, pace = 0.78f, runs(aggro = 9f, every = 1000, standOff = 3.5f)),
+
+    // ── The Tangle: the mangroves, the orchid glades, the canopy, the blackwater, the sunken temple ──
+    mob(Caiman, "Caiman", "It lies in the mangroves' roots like a drowned log. It is slow on mud, and its jaws shut once.",
+      "mob_caiman", MOB_CHOMP, health = 210, pace = 0.40f, lumbers(aggro = 6f, every = 1800)),
+    mob(DartFrog, "Dart Frog", "Blue as nothing else in the Tangle, which is the warning. It keeps its distance and spits.",
+      "mob_dartfrog", MOB_SPORES, health = 40, pace = 0.84f, runs(aggro = 10f, every = 950, standOff = 4f)),
+    mob(GiantSloth, "Giant Sloth", "It has all the time there is, and arms that reach further than they look. What it hooks goes slowly afterwards.",
+      "mob_sloth", MOB_MAUL, health = 240, pace = 0.32f, lumbers(aggro = 6f, every = 1900)),
+    mob(Bloodfly, "Bloodfly", "The blackwater breeds them the size of dogs. They come in a whine, and each leaves a little poison.",
+      "mob_bloodfly", MOB_STING, health = 35, pace = 0.92f, runs(aggro = 10f, every = 900)),
+    mob(ArmyAnt, "Army Ant", "The sunken temple's floor moves. Each bite is nothing; there is never one.",
+      "mob_ant", MOB_NIP, health = 40, pace = 0.82f, runs(aggro = 9f, every = 800))
   )
 }

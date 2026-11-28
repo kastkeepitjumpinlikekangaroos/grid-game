@@ -89,7 +89,7 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's fifty mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its ten
+The MMO's fifty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its eleven
 zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
 to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
 `scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
@@ -97,8 +97,9 @@ Yeti, the Wild Boar, the Reef Crab; the Shambler, the Giant Rat, the Scrap Drone
 the Jackal, the Marble Colossus); the four that came to each zone's other lands are in a file for the
 zone, `scripts/generate_mobs_<zone>.py` (`generate_mobs_citadel.py`: the Scarecrow, the Goose, the
 Badger, the Ogre); a zone added since has its five in its file (`generate_mobs_hollow.py`: the
-Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake). `python3
-scripts/generate_mobs.py` writes all fifty, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake; `generate_mobs_tangle.py`:
+the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly, the Army Ant). `python3
+scripts/generate_mobs.py` writes all fifty-five, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
 the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
 `MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
 golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
@@ -124,7 +125,8 @@ What is a mob's own:
   red and blue toadstools and it has feet and a face, the Shardling is cyan among magenta crystals,
   the Snowman is bigger than the snowfields' snowmen, leans, and has a light in its eyes, the Saguaro
   has a face the mesas' cacti have not.
-- **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee):
+- **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee, the
+  Bloodfly):
   nothing of it on the foot line, wings up in one stride frame and down in the other; the lint's
   note that it "hovers" is meant.
 - **What the Hollow's five taught** (2026-11-27, `generate_mobs_hollow.py`, each judged on the
@@ -136,6 +138,16 @@ What is a mob's own:
   be (`CROW_K`) and its back view kept dark, a sheen down its middle and no more; a coat in profile
   opens at its front edge, not down the middle (the Lantern Jack's); and claws and toes a unit or two
   past the soles, which the lint names, are meant.
+- **What the Tangle's five taught** (2026-11-27, `generate_mobs_tangle.py`, judged the same way): a
+  part that lets the frame show through (the Bloodfly's wings) is drawn on a layer of its own
+  (`draw.sub()`) and merged onto the frame, since drawn straight onto it its pixels replace what is under
+  them rather than lying over it; a reach downward is cut by the frame's foot (the Giant Sloth's hooks,
+  which the lint failed, hang from hands raised to its knees); a patch drawn as a box on a body reads as
+  a box (the moss on the Sloth's back is blobs) and an arm drawn as a slab as a plank (its arms are
+  shaggy, `_sloth_arm`); a small creature is drawn bigger than its size, as the Crow is (the Dart Frog
+  `FROG_K` 1.35, the Army Ant `ANT_K` 1.22, its head and jaws bigger again and its legs thin, which is
+  what says ant); and a mob that lies low is long rather than tall (the Caiman, its snout 26 units out
+  from its middle, inside the tile's 26.6, and toes past its soles, both of which the lint names).
 
 ## Style: MapleStory
 

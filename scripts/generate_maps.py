@@ -90,6 +90,10 @@ TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX = 100, 101, 102, 103, 104, 105
 # heather: each shares the grass's layer, GroundEdges.detailOf), its maples, a field of pumpkins (built in
 # rows, as wheat is), black iron railings (a block, as the fence), a witch's cauldron on its fire (lit)
 AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON = 106, 107, 108, 109, 110, 111, 112
+# the Tangle's (the MMO's jungle delta): the great tree of its canopy, the mangrove on its stilt roots (on wet
+# ground, standing in a pool's edge), the delta's black water (a pool, flown over, as water is), the giant
+# flower of its glades, and the glowing toadstools that light its dark lands (lit)
+JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP = 113, 114, 115, 116, 117
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1439,7 +1443,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    HEARTH: (240, 120, 40), STRONGBOX: (70, 74, 100),
                    # the Hollow's: its grass and drifts, its maples orange, its pumpkins, the iron black, the cauldron's green
                    AUTUMN_GRASS: (156, 138, 74), RED_LEAVES: (178, 98, 52), HEATHER: (140, 94, 134), MAPLE: (226, 110, 34),
-                   PUMPKINS: (196, 112, 40), IRON_FENCE: (40, 38, 50), CAULDRON: (155, 232, 106)}
+                   PUMPKINS: (196, 112, 40), IRON_FENCE: (40, 38, 50), CAULDRON: (155, 232, 106),
+                   # the Tangle's: its great trees deep green, the mangroves olive, the black water teal-black, the
+                   # giant flowers orchid, the glowcaps' cyan
+                   JUNGLE_TREE: (20, 92, 58), MANGROVE: (92, 120, 52), BLACKWATER: (28, 75, 74), GIANT_FLOWER: (217, 79, 179),
+                   GLOWCAP: (124, 245, 200)}
 
 
 def preview(m, out):

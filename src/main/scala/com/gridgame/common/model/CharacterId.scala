@@ -196,6 +196,12 @@ object CharacterId {
   val CarrionCrow: CharacterId = CharacterId(159.toByte, "CarrionCrow")
   val HauntedArmour: CharacterId = CharacterId(160.toByte, "HauntedArmour")
   val Mandrake: CharacterId = CharacterId(161.toByte, "Mandrake")
+  // The Tangle
+  val Caiman: CharacterId = CharacterId(162.toByte, "Caiman")
+  val DartFrog: CharacterId = CharacterId(163.toByte, "DartFrog")
+  val GiantSloth: CharacterId = CharacterId(164.toByte, "GiantSloth")
+  val Bloodfly: CharacterId = CharacterId(165.toByte, "Bloodfly")
+  val ArmyAnt: CharacterId = CharacterId(166.toByte, "ArmyAnt")
 
   val DEFAULT: CharacterId = Spaceman
 

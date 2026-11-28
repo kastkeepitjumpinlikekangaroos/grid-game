@@ -131,7 +131,13 @@ object NpcDef {
     NpcDef(55, "barnaby", "Farmer Barnaby", "Reaper of the Pumpkin Fields", "hollow", Reaper),
     NpcDef(56, "wren", "Wren", "Scarecrow Maker", "hollow", Puppeteer),
     NpcDef(57, "graves", "Mr. Graves", "Butler of the Manor", "hollow", Poltergeist),
-    NpcDef(58, "hazel", "Hazel", "Hedge Witch", "hollow", Shade)
+    NpcDef(58, "hazel", "Hazel", "Hedge Witch", "hollow", Shade),
+    // The Tangle (its traveller, Skye, waits on the Aerie)
+    NpcDef(59, "elders", "The Elders", "Three Heads of the Stilt-Town", "tangle", Hydra),
+    NpcDef(60, "orchid", "Madame Orchid", "Flower Seller", "tangle", Mantis),
+    NpcDef(61, "bodo", "Bodo", "Fruit Gatherer", "tangle", Gorilla),
+    NpcDef(62, "fenwick", "Doctor Fenwick", "Fever Doctor", "tangle", PlagueDoctor),
+    NpcDef(63, "sura", "Sura", "Keeper of the Sunken Temple", "tangle", Serpent)
   )
 
   private val byId: Array[NpcDef] = all.toArray

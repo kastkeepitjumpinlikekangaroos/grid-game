@@ -29,23 +29,30 @@ class BackgroundsTest {
   @Test def eachIsGradedLitAndLetteredAsItAlwaysWas(): Unit = {
     // The grades as setGrade and gradeOf sorted them by name, before the table
     def named(g: Backgrounds.Grade): Set[String] = Backgrounds.all.filter(_.grade == g).map(_.name).toSet
-    assertEquals(Set("sky", "snow", "sea", "desert"), named(Backgrounds.Bright))
+    assertEquals(Set("sky", "snow", "sea", "desert", "jungle"), named(Backgrounds.Bright))
     assertEquals(Set("space", "volcano", "night", "indoors", "dusk"), named(Backgrounds.Lit))
     assertEquals(Set("cityscape", "ocean"), named(Backgrounds.Toned))
     // The ambient light LightSystem.ambientFor gave each
     assertEquals(Map("space" -> 0.55f, "cityscape" -> 0.45f, "ocean" -> 0.50f, "sky" -> 0.625f, "snow" -> 0.625f, "sea" -> 0.625f,
       "desert" -> 0.625f, "volcano" -> 0.54f, "night" -> 0.52f, "indoors" -> 0.58f,
-      // and each added since (the Hollow's dusk: a shade lighter than the night, its ground warm)
-      "dusk" -> 0.56f), Backgrounds.all.map(b => b.name -> b.ambient).toMap)
+      // and each added since (the Hollow's dusk: a shade lighter than the night, its ground warm; the Tangle's
+      // jungle a shade under the sky's: day, under the canopy)
+      "dusk" -> 0.56f, "jungle" -> 0.58f), Backgrounds.all.map(b => b.name -> b.ambient).toMap)
     // The HUD's colours for a region of each (RegionPainter.faceOf)
     assertEquals(Map("volcano" -> Face.Ember, "night" -> Face.Violet, "sea" -> Face.Sky, "space" -> Face.Sky, "snow" -> Face.Dusk,
       "desert" -> Face.Gold, "indoors" -> Face.Gold, "sky" -> Face.Leaf, "cityscape" -> Face.Leaf, "ocean" -> Face.Leaf,
-      "dusk" -> Face.Pumpkin),
+      "dusk" -> Face.Pumpkin, "jungle" -> Face.Jungle),
       Backgrounds.all.map(b => b.name -> b.face).toMap)
-    // Snow falls over a snowy map, embers rise over a volcano and leaves fall in the Hollow's dusk,
-    // and nothing else falls anywhere
-    assertEquals(Map("snow" -> Backgrounds.Snowfall, "volcano" -> Backgrounds.Embers, "dusk" -> Backgrounds.Leaves),
+    // Snow falls over a snowy map, embers rise over a volcano, leaves fall in the Hollow's dusk and fireflies
+    // drift under the Tangle's canopy, and nothing else falls anywhere
+    assertEquals(Map("snow" -> Backgrounds.Snowfall, "volcano" -> Backgrounds.Embers, "dusk" -> Backgrounds.Leaves,
+      "jungle" -> Backgrounds.Fireflies),
       Backgrounds.all.filter(_.weather != null).map(b => b.name -> b.weather).toMap)
+    // Fireflies are the embers' kind of weather, slower: dots, glowing, rising a little and going out, fewer
+    assertEquals(ParticleSystem.KIND_AUTO, Backgrounds.Fireflies.kind)
+    assertTrue("they rise, slower than embers", Backgrounds.Fireflies.vy < 0f && Backgrounds.Fireflies.vy > Backgrounds.Embers.vy)
+    assertTrue("glowing, and going out", Backgrounds.Fireflies.additive && Backgrounds.Fireflies.shrink)
+    assertTrue("a few a second", Backgrounds.Fireflies.perSecond < Backgrounds.Embers.perSecond)
     assertTrue("snow falls, embers rise", Backgrounds.Snowfall.vy > 0f && Backgrounds.Embers.vy < 0f)
     assertTrue("leaves fall, and drift sideways as they do", Backgrounds.Leaves.vy > 0f && Backgrounds.Leaves.vxFrom > 0f)
     // Snow and embers are dots as they always were; a leaf is a leaf, turning as it falls

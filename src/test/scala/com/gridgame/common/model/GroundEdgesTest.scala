@@ -26,10 +26,13 @@ class GroundEdgesTest {
     new WorldData("test", rows.head.length, rows.length, tiles, Seq(new Position(0, 0)))
   }
 
-  private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater, Tile.Water, Tile.Lava, Tile.Stone,
+  private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater,
+    // (the Tangle's black water, under the water: every ground spills over it as over water)
+    Tile.Blackwater,
+    Tile.Water, Tile.Lava, Tile.Stone,
     Tile.Cobblestone, Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
     Tile.Grass, Tile.DeadGrass,
-    // each added since on the top, so nothing before it is renumbered: the Hollow's turf
+    // each added since on the top unless it must lie among them: the Hollow's turf
     Tile.AutumnGrass)
   // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
   // grows spills over a road's edge
@@ -73,7 +76,7 @@ class GroundEdgesTest {
     for (t <- paved; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
                                  Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
-    for (t <- paved; under <- Seq(Tile.Void, Tile.DeepWater, Tile.Water, Tile.Lava))
+    for (t <- paved; under <- Seq(Tile.Void, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
     assertTrue("the renderer packs a layer into five bits", Bits == 5 && Count <= (1 << Bits))
     for (t <- Seq(Tile.Planks, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,

@@ -1133,6 +1133,79 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Tangle's (plans/mmo-zones-3-tangle.md; scripts/generate_tiles.py, *The Tangle*): a jungle river's delta.
+  // The great tree its canopy is a wood of, the mangrove that stands in its pools' edges on its stilt roots, the
+  // delta's black water, the giant flowers of its glades, and the glowing toadstools that light its dark lands.
+
+  /** A great tree of the jungle: a trunk on flaring buttress roots, a crown in three masses, vines hanging from
+    * it. Taller and wider than a [[Tree]]: a wood of them is the Tangle's canopy. One variant has an orchid on
+    * its vine, one moss on its buttresses, one a parrot in its crown: scattered, since by the usual rule a wood
+    * of them had a parrot every fourth tree along every row, a lattice of red dots, and the parrot's is one
+    * tree in sixteen (a plain crown otherwise), a bird now and then and not a flock. */
+  case object JungleTree extends Tile {
+    val id = 113
+    val name = "jungle_tree"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFF145C3A // Deep jungle
+    override def variantAt(x: Int, y: Int): Int = {
+      val v = Tile.scattered(x, y)
+      if (v == 3 && !Tile.oneIn(x, y, 4)) 2 else v
+    }
+  }
+
+  /** A mangrove: a small crown on a cage of stilt roots, standing in wet ground or a pool's edge. */
+  case object Mangrove extends Tile {
+    val id = 114
+    val name = "mangrove"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Marsh
+    val color = 0xFF5C7834 // Mangrove olive
+  }
+
+  /** The delta's black water: still and teal-black, flown over as water is. Its four frames are four
+    * stillnesses picked by position, not an animation: a faint sheen on two, a lily pad on one and a pad with a
+    * lotus on another. A pad sits in the middle of its cell, so pads on one cell in two (as four scattered
+    * variants put them) stood on the cells' grid, polka dots over a channel: a pad is one cell in twelve and
+    * a lotus one in forty-eight, the rest sheen. A layer of its own in [[GroundEdges]], just under the water's. */
+  case object Blackwater extends Tile {
+    val id = 115
+    val name = "blackwater"
+    val walkable = false
+    override val form: TileForm = TileForm.Pool
+    override val stopsProjectiles: Boolean = false
+    override def animates: Boolean = false
+    val color = 0xFF1C4B4A // Blackwater
+    override def variantAt(x: Int, y: Int): Int =
+      if (Tile.oneIn(x, y, 12)) (if (Tile.oneIn(y, x, 4)) 3 else 1)
+      else Tile.scattered(x, y) & 2   // 0 or 2: the sheens
+  }
+
+  /** A flower as tall as a character, in the Tangle's glades: a magenta orchid, an orange hibiscus, a yellow
+    * one, a blue one. The only warm colours in the zone. */
+  case object GiantFlower extends Tile {
+    val id = 116
+    val name = "giant_flower"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFFD94FB3 // Orchid
+  }
+
+  /** A cluster of toadstools glowing cyan-green, which light the ground round them in the game: the Tangle's
+    * lamps, along its roads and out in its dark lands. Set out at even steps, so its variant is scattered. */
+  case object Glowcap extends Tile {
+    val id = 117
+    val name = "glowcap"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Marsh
+    val color = 0xFF7CF5C8 // Glowcap
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1146,7 +1219,8 @@ object Tile {
     TallGrass, LeafLitter, SnowDrift, CrackedIce, Shells, Ripples, Scoria, Rubble, CrackedEarth,
     Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone,
     Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox,
-    AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron
+    AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron,
+    JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of
@@ -1157,6 +1231,14 @@ object Tile {
     var h = x * 73856093 ^ y * 19349663
     h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15
     (h & 0x7FFFFFFF) % 4
+  }
+
+  /** Whether cell (x, y) is one of one cell in `n`, by a hash of its own (not [[scattered]]'s): for a detail a
+    * variant has alone that must be rarer than one cell in four (the black water's pads, a great tree's parrot). */
+  private def oneIn(x: Int, y: Int, n: Int): Boolean = {
+    var h = x * 83492791 ^ y * 50331653
+    h ^= h >>> 15; h *= 0x2c1b3c6d; h ^= h >>> 12; h *= 0x297a2d39; h ^= h >>> 15
+    (h & 0x7FFFFFFF) % n == 0
   }
 
   def fromId(id: Int): Tile = all.find(_.id == id).getOrElse(Grass)

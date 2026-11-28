@@ -100,7 +100,7 @@ object QuestDef {
       underway = "The drones hunt in packs over the salvage fields, out past the trail. They are quick, so pick your ground.",
       ready = "That is a hold full of salvage. The colony runs another month on that.",
       thanks = "The salvage crews are still hauling in what you left. Nice work."),
-    QuestDef(6, "Cooling the Slag", giver("varga"), MagmaBrute, 25,
+    QuestDef(6, "Cooling the Slag", giver("varga"), MagmaBrute, 20,
       offer = "The slag has started walking. Magma brutes, coming down out of the basalt stands toward my forge. " +
         "Their fists leave a burn that keeps on burning. Break them before they get here.",
       underway = "The brutes walk among the basalt stands, past the trail. Mind the burn.",
@@ -282,13 +282,13 @@ object QuestDef {
       underway = "The hounds run through the burnt forest just past the town. Mind the burn.",
       ready = "A grim job, well done. The Ashguard owes you.",
       thanks = "The burnt forest is quiet. Stay sharp anyway."),
-    QuestDef(34, "Glass Horns", giver("sabine"), Glasshorn, 12,
+    QuestDef(34, "Glass Horns", giver("sabine"), Glasshorn, 15,
       offer = "I make the finest glass in the Cinderlands from the flats out here, but the glasshorns have taken them. " +
         "One blow from those beasts shatters anything. Break them before they break me.",
       underway = "The glasshorns wander the glass flats around us. Slow, but they hit like a landslide.",
       ready = "Wonderful. And their horns make lovely glass, you know.",
       thanks = "The flats are mine to work again. Thank you."),
-    QuestDef(35, "Fire Underfoot", giver("pyrrha"), Salamander, 15,
+    QuestDef(35, "Fire Underfoot", giver("pyrrha"), Salamander, 20,
       offer = "I walk the lava fields to read the fires, but the salamanders have grown bold. They bite with flame, and they are quick across the hot rock. " +
         "Clear them off, and I can read the fires in peace.",
       underway = "The salamanders dart over the lava fields around us. Their bite burns, so keep moving.",
@@ -407,7 +407,7 @@ object QuestDef {
       underway = "They lumber about the pumpkin fields round the town. Mind the fire in their heads.",
       ready = "That is the harvest in, one way or another. The fair will have its pies.",
       thanks = "Not a pumpkin has walked off since. Have a pie."),
-    QuestDef(56, "A Murder of Crows", giver("wren"), CarrionCrow, 15,
+    QuestDef(56, "A Murder of Crows", giver("wren"), CarrionCrow, 20,
       offer = "Every scarecrow I string up in the russet wood, the crows have unpicked by morning, stitch by stitch. " +
         "I have run out of string, and of patience. Drive them off for me.",
       underway = "The crows come down in murders all over the russet wood around us. Each peck is small, but there are many.",
@@ -424,7 +424,40 @@ object QuestDef {
         "Bring them down, and mind your ears. They scream.",
       underway = "The mandrakes skulk about the briars around us. They spit from a few cells off, so close in fast.",
       ready = "A good haul. The pot will bubble for a month.",
-      thanks = "The briars are quiet, and my cauldron is full.")
+      thanks = "The briars are quiet, and my cauldron is full."),
+
+    // The Tangle: the mangroves, the orchid glades round its town, the canopy, the blackwater, the sunken
+    // temple (its traveller's escort, Skye home to the Aerie, is written with the Aerie)
+    QuestDef(59, "Snappers in the Roots", giver("elders"), Caiman, 24,
+      offer = "We are three heads and one vote, and for once all three of us agree. The caimans have taken to waiting " +
+        "under the boardwalks, and the boardwalks are where we walk. Thin them out in the mangroves for us.",
+      underway = "The caimans lie in the mangroves, over the west bridge and up the north bank. Slow on the mud, but mind the jaws.",
+      ready = "All three of us saw it, so it must be true. The boardwalks are ours again.",
+      thanks = "We have voted, and you are welcome here. All three of us."),
+    QuestDef(60, "Pretty Poison", giver("orchid"), DartFrog, 15,
+      offer = "My pickers come back from the glades sick, when they come back at all. The frogs sit in every bloom, " +
+        "blue as a jewel and twice as deadly, and nobody buys a flower with a frog in it. Clear them out, darling.",
+      underway = "The frogs are all over the orchid glades round the town. They keep their distance and spit, so close in fast.",
+      ready = "Not a frog in a single bloom. My flowers can go to market again.",
+      thanks = "Take a flower, darling. No frog in it, I promise."),
+    QuestDef(61, "In No Hurry", giver("bodo"), GiantSloth, 19,
+      offer = "The sloths have every fruit tree in the canopy, and they will not be hurried off one. I have asked. " +
+        "I have asked nicely, for a week, and they are still thinking about it. Move them on for me.",
+      underway = "The sloths hang about the canopy around us. Slow, but their arms reach further than they look.",
+      ready = "Fruit! Whole trees of it, and nobody on them. You have my thanks, friend.",
+      thanks = "Have a mango. Have two. There are plenty now."),
+    QuestDef(62, "Bad Blood", giver("fenwick"), Bloodfly, 30,
+      offer = "I came to the Tangle to study its fever, and I have found where it comes from: the blackwater breeds " +
+        "bloodflies the size of dogs. I would rather it bred fewer. Thin the swarms for me, in the name of science.",
+      underway = "The bloodflies swarm over the blackwater around us. Each bite is small, and leaves a little poison.",
+      ready = "Fewer fevers already, I am sure of it. My notes will say so.",
+      thanks = "The swamp is quieter. My patients thank you, and so does my notebook."),
+    QuestDef(63, "The Marching Floor", giver("sura"), ArmyAnt, 19,
+      offer = "I have kept this temple a thousand years against floods, thieves and the jungle itself. " +
+        "Not against the ants. Their columns march through its halls day and night. Break them for me.",
+      underway = "The ants march through the sunken temple around us. Each bite is nothing; there is never one.",
+      ready = "The halls are still. A thousand years, and I can hear myself think again.",
+      thanks = "The temple is quiet. Walk its halls whenever you wish.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */

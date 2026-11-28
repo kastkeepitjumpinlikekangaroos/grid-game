@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of zones (ten since the
-Hollow), each a shape of its own with its region (the ground of a theme of characters, its town)
+"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of zones (eleven since the
+Tangle), each a shape of its own with its region (the ground of a theme of characters, its town)
 somewhere in it, walled off from the next but at its gatehouses; and the same world cut into its zones
 (worlds/realm/<zone>.json), which are what is played.
 
@@ -118,7 +118,8 @@ from generate_maps import (  # noqa: E402
     CHARRED_TREE, MAGMA_ROCK, DEAD_GRASS, TOMBSTONE, DEAD_TREE, LANTERN, DUNE, CACTUS, MESA, BONES,
     CYPRESS, CORAL, CRYPT, BASALT, GATE_FLOOR, GATEHOUSE, CASTLE, BANNER, LAMP,
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH,
-    AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON)
+    AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
+    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP)
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
     FENCE, METAL, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
@@ -183,8 +184,8 @@ CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a
 # before they were redrawn). A zone has as many camps as its wilds, at that, come to, or as many as find room.
 CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
                      cinderlands=1.866, dunes=1.459, acropolis=1.460,
-                     # a zone added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
-                     hollow=1.6)
+                     # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
+                     hollow=1.6, tangle=1.6)
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
 CAMP_STEP = 10                 # camps are looked for on a grid this far apart, each a little off its point
 CAMP_APART = 55                # two camps' middles are this far apart at the least: a fight kept inside one camp's leash
@@ -356,6 +357,8 @@ REGIONS = [
     # its roads' sway, so the nine keep theirs
     dict(key="hollow", make=places.hollow, col=-1, row=1, R=places.HOLLOW_R, rim=8, sky="dusk", gate=COBBLE, half=4,
          biome="autumn", mob=("Werewolf", 4)),
+    dict(key="tangle", make=places.tangle, col=-1, row=2, R=places.TANGLE_R, rim=8, sky="jungle",
+         gate={BLACKWATER: PLANKS, None: PATH}, half=3, biome="jungle", mob=("Caiman", 3)),
 ]
 
 
@@ -532,6 +535,14 @@ def wall_hollow(face, deep, r, q):        # the russet wood closing in, bare tre
     return DEAD_TREE if q < 0.3 else MAPLE
 
 
+def wall_jungle(face, deep, r, q):        # great trees, palms among them, mossed bluffs deep inside
+    if face:
+        return JUNGLE_TREE if r < 0.6 else BUSH
+    if deep and r > 0.72:
+        return CLIFF
+    return PALM if q < 0.2 else JUNGLE_TREE
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -559,6 +570,9 @@ BIOMES = {
                   light=(LAMP, 24), wall=wall_olive, dress=(BRAZIER, COLUMN), kit="olive"),
     "autumn": dict(paving=COBBLE, ground=AUTUMN_GRASS, clump=(MAPLE, BUSH), woods=0.10, grain=11, road=PATH, coast=DIRT,
                    bridge=PLANKS, light=(LANTERN, 22), wall=wall_hollow, dress=(LANTERN, STATUE), kit="autumn"),
+    # the Tangle's: its roads lit by the glowing toadstools that grow along them
+    "jungle": dict(paving=STONE, ground=GRASS, clump=(JUNGLE_TREE, BUSH), woods=0.14, grain=13, road=PATH, coast=MARSH,
+                   bridge=PLANKS, light=(GLOWCAP, 22), wall=wall_jungle, dress=(GLOWCAP, STATUE), kit="jungle"),
 }
 
 
@@ -780,6 +794,33 @@ LANDS = {
                        stamps=((0.30, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 4.5, 0.4)),
                                (0.10, lambda s: P.cluster(s, (CAULDRON, STUMP, MUSHROOM))), (0.08, lambda s: P.copse(s, THORNS, DEAD_TREE, 2.0, 3.0)))),
     },
+    # The Tangle's (plans/mmo-zones-3-tangle.md): a jungle river's delta. The mangroves and the blackwater are
+    # both wet ground with black pools, told apart by what stands in them (mangroves on their roots in the
+    # pools' edges, against dead trees and glowing toadstools) and by how much of each is water; the glades
+    # the brightest ground in the world, the canopy nearly dark under its great trees, the temple paving
+    # through moss, lengths of wall, and mounds of the bluffs' rock that were pyramids
+    "jungle": {
+        "mangroves": land("jungle", "the mangroves", ground=MARSH, patches=((GRASS, 8, 0.16), (DIRT, 7, 0.10)),
+                          clump=(MANGROVE, MANGROVE), woods=0.12, grain=8, road=PLANKS,
+                          loose=((REEDS, 0.010), (STUMP, 0.003), (ROCK, 0.002)),
+                          stamps=((0.50, lambda s: P.pond(s, BLACKWATER, None, MANGROVE, 2.4, 6.0, 0.35)),)),
+        "glades": land("jungle", "the orchid glades", patches=((MOSS, 10, 0.40), (FLOWERS, 8, 0.30), (TALL_GRASS, 7, 0.10)), woods=0.05,
+                       loose=((GIANT_FLOWER, 0.010), (BUSH, 0.004), (MUSHROOM, 0.002)),
+                       stamps=((0.20, lambda s: P.ringlet(s, GIANT_FLOWER, None, 3, 5)), (0.10, lambda s: P.copse(s, JUNGLE_TREE, BUSH, 2.0, 3.0)),
+                               (0.08, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 3.6)))),
+        "canopy": land("jungle", "the canopy", patches=((LEAF_LITTER, 10, 0.55), (TALL_GRASS, 8, 0.25)), woods=0.46, grain=18,
+                       loose=((BUSH, 0.008), (STUMP, 0.004), (GLOWCAP, 0.003), (MUSHROOM, 0.003)),
+                       stamps=((0.10, lambda s: P.cluster(s, (STUMP, GLOWCAP, GLOWCAP))), (0.06, lambda s: P.outcrop(s, CLIFF, 1.6, 2.8)),
+                               (0.06, lambda s: P.pond(s, BLACKWATER, None, REEDS, 2.0, 3.4)))),
+        "bog": land("jungle", "the blackwater", ground=MARSH, patches=((DIRT, 8, 0.25),), clump=(DEAD_TREE, THORNS), woods=0.07, grain=7,
+                    loose=((GLOWCAP, 0.008), (REEDS, 0.008), (STUMP, 0.006), (BONES, 0.002)),
+                    stamps=((0.60, lambda s: P.pond(s, BLACKWATER, None, REEDS, 3.0, 8.0, 0.3)),)),
+        "temple": land("jungle", "the sunken temple", patches=((MOSS, 9, 0.34), (STONE, 7, 0.24)), clump=(WALL, WALL), woods=0.06, grain=6,
+                       loose=((RUINS, 0.006), (BUSH, 0.005), (STATUE, 0.003), (URN, 0.003)),
+                       plots=(0.40, ((1, lambda s, w, h: P.colonnade(s, w, h, STATUE, RUINS, STONE, URN)),)),
+                       stamps=((0.20, lambda s: P.wallbit(s, WALL, 3, 6, URN)), (0.10, lambda s: P.outcrop(s, CLIFF, 3.2, 4.6)),
+                               (0.08, lambda s: P.ringlet(s, STATUE, URN, 3, 4)))),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -808,6 +849,8 @@ MOBS = {
                   terraces=("Satyr", 4)),
     "autumn": dict(moors=("Werewolf", 4), fields=("LanternJack", 3), russet=("CarrionCrow", 5), manor=("HauntedArmour", 2),
                    briars=("Mandrake", 4)),
+    "jungle": dict(mangroves=("Caiman", 3), glades=("DartFrog", 4), canopy=("GiantSloth", 2), bog=("Bloodfly", 5),
+                   temple=("ArmyAnt", 5)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -848,6 +891,9 @@ GIVERS = {
     # (its traveller, Hue, goes home to the Tangle, which isn't built yet: written with it, the third in
     # town, by whoever closes the west column's ring; common/model Escort.ringless)
     "hollow": (("grimm", "town"), ("barnaby", "town"), ("wren", "russet"), ("graves", "manor"), ("hazel", "briars")),
+    # (its traveller, Skye, goes home to the Aerie, which isn't built yet: written with it, the third in town,
+    # by whoever closes the west column's ring; common/model Escort.ringless)
+    "tangle": (("elders", "town"), ("orchid", "town"), ("bodo", "canopy"), ("fenwick", "bog"), ("sura", "temple")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -966,15 +1012,17 @@ ZONES = {
                 ((140, 400), (110, 500), (110, 610)),
                 ((140, 395), (120, 260), (120, 150))),
         rivers=(dict(way=((50, 220), (140, 280), (170, 380), (150, 500), (60, 560)), tile=SAND, walked=True, bridge=None),)),
-    # A ring of burnt country round a caldera full of lava, the sea west and south
+    # A ring of burnt country round a caldera full of lava, the sea west (beside the caldera, where its river of
+    # lava comes out) and south; north of the caldera its basalt stands run on to the pass to the Tangle's gate
     "cinderlands": dict(
         city=(470, 260), ways=("north", "east", "south", "west"), barrier="range",
         lobes=(("burnt", 470, 260, 195), ("lavafield", 250, 280, 130), ("basalt", 90, 460, 125), ("basalt", 110, 250, 90),
                ("ashdunes", 260, 650, 115), ("glass", 450, 510, 125), ("ashdunes", 610, 610, 105), ("glass", 640, 440, 70)),
-        seas=((0, 0, 0, 720, 60), (0, 720, 720, 720, 60)),
+        seas=((0, 380, 0, 720, 60), (0, 720, 720, 720, 60)),
         lakes=((LAVA, 265, 470, 115),),
-        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east"))),
-        trails=((("city", "west"), (300, 250), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
+        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east")),
+               (("city", "west"), (300, 250), (170, 250), ("gate", "west"))),
+        trails=(((300, 250), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
                 ((420, 590), (520, 640), (610, 620))),
         rivers=(dict(way=((205, 540), (130, 625), (60, 690)), tile=LAVA, bank=ASH),)),
     # The lost city in the north-east, the mesas west of it, the sand sea running down to the coast
@@ -1025,6 +1073,33 @@ ZONES = {
                 ((370, 560), (440, 630), (545, 610), (645, 640))),
         rivers=(dict(way=((690, 70), (640, 200), (600, 330), (470, 410), (380, 440), (300, 500), (190, 610), (40, 640)),
                      tile=WATER, bank=DIRT, reeds=True),)),
+    # A jungle river's delta (plans/mmo-zones-3-tangle.md): the river comes in through the north-east range and
+    # at the apex splits into channels of black water fifty cells wide, flown over and not walked, which fan to
+    # the west coast and the south. The land is what lies between them: the north bank (the canopy, and the
+    # mangroves in its north-west), the middle island (the orchid glades, the stilt-town on it), the west
+    # island (more mangroves), and the east bank (the sunken temple, and the blackwater below it). The town's
+    # island is reached by three bridges and no other way. Its north gate (the Hollow's) and east (the
+    # Cinderlands') are on the north bank
+    "tangle": dict(
+        city=(300, 425), ways=("north", "east", "south", "west"), barrier="range",
+        lobes=(("canopy", 545, 135, 175), ("canopy", 300, 115, 118), ("mangroves", 105, 205, 108),
+               ("glades", 300, 425, 172), ("glades", 315, 590, 100), ("mangroves", 88, 500, 100), ("mangroves", 75, 640, 78),
+               ("temple", 615, 405, 102), ("temple", 640, 480, 668, 548, 56), ("bog", 540, 615, 125)),
+        seas=((0, 0, 0, 720, 52), (0, 720, 720, 720, 52)),
+        # the channels: from the apex west to the sea, from the apex south to the sea, and one between the islands
+        lakes=((BLACKWATER, 478, 262, 300, 248, 24), (BLACKWATER, 300, 248, 165, 325, 26), (BLACKWATER, 165, 325, 20, 345, 30),
+               (BLACKWATER, 478, 262, 462, 420, 24), (BLACKWATER, 462, 420, 420, 560, 26), (BLACKWATER, 420, 560, 372, 720, 30),
+               (BLACKWATER, 165, 325, 190, 500, 22), (BLACKWATER, 190, 500, 150, 720, 28)),
+        roads=((("city", "north"), (345, 250), (430, 180), (495, 100), ("gate", "north")),
+               (("city", "east"), (470, 400), (525, 351), (560, 320), ("gate", "east"))),
+        # (the trail down the east bank to the blackwater leaves the east road past its bridge, not on it)
+        trails=(((430, 180), (300, 115), (105, 205)),
+                (("city", "west"), (185, 440), (88, 500)),
+                (("city", "south"), (305, 590), (300, 660)),
+                ((88, 500), (75, 640)),
+                ((525, 351), (545, 470), (540, 615), (640, 580)),
+                ((560, 320), (615, 405))),
+        rivers=(dict(way=((700, 40), (610, 110), (540, 200), (478, 262)), tile=BLACKWATER, reeds=True),)),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1039,6 +1114,7 @@ GATES = (
     ("archipelago", "colony", 300), ("colony", "acropolis", 440),
     # ...and since the nine, each on the end (a gate's place here seeds its pass), written once both its zones are
     ("hollow", "necropolis", 440),
+    ("tangle", "cinderlands", 250), ("hollow", "tangle", 500),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

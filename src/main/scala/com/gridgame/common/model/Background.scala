@@ -8,5 +8,6 @@ package com.gridgame.common.model
  * them. A name that isn't one of them is drawn as the sky.
  */
 object Background {
-  val Names: Seq[String] = Seq("sky", "sea", "snow", "space", "desert", "volcano", "night", "cityscape", "ocean", "indoors", "dusk")
+  val Names: Seq[String] = Seq("sky", "sea", "snow", "space", "desert", "volcano", "night", "cityscape", "ocean", "indoors", "dusk",
+    "jungle")
 }

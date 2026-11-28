@@ -8,7 +8,8 @@ import org.lwjgl.opengl.GL11._
 import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegion}
 
 /**
- * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk or a building's dark behind the map,
+ * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk, the Tangle's jungle or a building's
+ * dark behind the map,
  * by the background the frame is under (its row of Backgrounds, by its id: a new background is a
  * method here and its case in `renderBackground`). It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
@@ -55,6 +56,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 8 => drawNightBg()
       case 9 => drawIndoorsBg()
       case 10 => drawDuskBg()
+      case 11 => drawJungleBg()
       case _ => drawSkyBg()
     }
   }
@@ -642,6 +644,81 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     // the warm haze the sunset leaves lying in the hollows
     shapeBatch.fillRectGradient(0f, h * 0.72f, w, h * 0.28f, 0.95f, 0.50f, 0.25f, 0f, 0.95f, 0.50f, 0.25f, 0f,
       0.95f, 0.50f, 0.25f, 0.12f, 0.95f, 0.50f, 0.25f, 0.12f)
+  }
+
+  /** The Tangle's jungle (plans/mmo-zones-3-tangle.md): no sky in it at all, a green-gold haze under the
+    * canopy, shafts of light slanting down through it, the trunks of great trees going back into it at three
+    * depths (the far ones pale in the haze, the near ones dark and buttressed), and along the top the canopy's
+    * dark scalloped underside with vines hanging from it. Nothing in it moves but its fireflies, the weather. */
+  private def drawJungleBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.34f, w, 0.09f, 0.20f, 0.12f, 0.34f, 0.48f, 0.24f)
+    verticalGradient(h * 0.34f, h * 0.70f, w, 0.34f, 0.48f, 0.24f, 0.60f, 0.68f, 0.32f)
+    verticalGradient(h * 0.70f, h, w, 0.60f, 0.68f, 0.32f, 0.24f, 0.36f, 0.19f)
+    val px = (camOffX * 0.02).toFloat
+    // the shafts of light, slanting down from gaps in the canopy
+    shapeBatch.setAdditiveBlend(true)
+    var i = 0
+    while (i < 5) {
+      val span = w * 1.3f
+      val x0 = (((hash(i * 5 + 5100).toFloat * span + px * 0.3f) % span) + span) % span - w * 0.15f
+      val wd = 16f + hash(i * 5 + 5101).toFloat * 34f
+      val slant = h * 0.32f
+      _fxXs(0) = x0; _fxYs(0) = 0f
+      _fxXs(1) = x0 + wd; _fxYs(1) = 0f
+      _fxXs(2) = x0 + wd * 1.8f + slant; _fxYs(2) = h
+      _fxXs(3) = x0 + slant; _fxYs(3) = h
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 4, 0.50f, 0.48f, 0.20f, 0.05f + hash(i * 5 + 5102).toFloat * 0.05f)
+      i += 1
+    }
+    shapeBatch.setAdditiveBlend(false)
+    // three ranks of trunks, each moving a little more with the camera than the one behind it
+    drawTrunks(w, h, 16, 5200, px * 0.4f, 6f, h * 0.82f, 0.42f, 0.54f, 0.30f)
+    drawTrunks(w, h, 10, 5300, px * 0.8f, 12f, h * 0.92f, 0.24f, 0.34f, 0.19f)
+    drawTrunks(w, h, 5, 5400, px * 1.4f, 24f, h * 1.02f, 0.10f, 0.15f, 0.09f)
+    // the canopy's underside along the top: scallops of dark leaves, a lighter one here and there
+    val n = (w / 46f).toInt + 3
+    i = 0
+    while (i < n) {
+      val x = i * (w / (n - 2)) + ((px * 1.2f) % (w / (n - 2))) - w / (n - 2)
+      val rx = 34f + hash(i * 3 + 5500).toFloat * 22f
+      val ry = 22f + hash(i * 3 + 5501).toFloat * 18f
+      shapeBatch.fillOval(x, h * 0.02f, rx, ry + h * 0.04f, 0.05f, 0.14f, 0.08f, 1f, 24)
+      if (hash(i * 3 + 5502) < 0.5) shapeBatch.fillOval(x - rx * 0.3f, h * 0.02f + ry * 0.4f, rx * 0.5f, ry * 0.45f, 0.10f, 0.26f, 0.13f, 1f, 18)
+      i += 1
+    }
+    // vines hanging from it, a leaf or two on each
+    i = 0
+    while (i < 14) {
+      val x = ((hash(i * 4 + 5600).toFloat * w + px * 1.2f) % w + w) % w
+      val ln = h * (0.10f + hash(i * 4 + 5601).toFloat * 0.22f)
+      val top = h * 0.04f + 10f
+      val sway = (hash(i * 4 + 5602).toFloat - 0.5f) * 16f
+      shapeBatch.strokeLine(x, top, x + sway * 0.5f, top + ln * 0.5f, 2f, 0.08f, 0.22f, 0.10f, 1f)
+      shapeBatch.strokeLine(x + sway * 0.5f, top + ln * 0.5f, x + sway, top + ln, 1.6f, 0.08f, 0.22f, 0.10f, 1f)
+      shapeBatch.fillOval(x + sway * 0.5f + 3f, top + ln * 0.55f, 4f, 2.2f, 0.14f, 0.34f, 0.15f, 1f, 10)
+      shapeBatch.fillOval(x + sway - 3f, top + ln * 0.9f, 3.6f, 2f, 0.14f, 0.34f, 0.15f, 1f, 10)
+      i += 1
+    }
+  }
+
+  /** One rank of the jungle's trunks across the screen: `n` of them about `width` wide, standing down to
+    * `footY`, each flaring into buttresses at its foot, in one colour, a darker strip down its right. */
+  private def drawTrunks(w: Float, h: Float, n: Int, seed: Int, parallax: Float, width: Float, footY: Float,
+                         r: Float, g: Float, b: Float): Unit = {
+    var k = 0
+    while (k < n) {
+      val x = ((hash(seed + k * 2).toFloat * w + parallax) % w + w) % w
+      val tw = width * (0.75f + hash(seed + k * 2 + 1).toFloat * 0.5f)
+      shapeBatch.fillRect(x - tw / 2f, 0f, tw, footY, r, g, b, 1f)
+      shapeBatch.fillRect(x + tw * 0.15f, 0f, tw * 0.35f, footY, r * 0.8f, g * 0.8f, b * 0.8f, 1f)
+      _fxXs(0) = x - tw / 2f; _fxYs(0) = footY - tw * 2.2f
+      _fxXs(1) = x + tw / 2f; _fxYs(1) = footY - tw * 2.2f
+      _fxXs(2) = x + tw * 1.4f; _fxYs(2) = footY
+      _fxXs(3) = x - tw * 1.4f; _fxYs(3) = footY
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 4, r, g, b, 1f)
+      k += 1
+    }
   }
 
   /** The Count's castle against the sunset, on the dusk's far hills: a keep, two towers with their

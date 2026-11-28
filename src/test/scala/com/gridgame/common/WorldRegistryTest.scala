@@ -58,10 +58,18 @@ class WorldRegistryTest {
     assertEquals((1, 1), WorldRegistry.mmoZoneCell(WorldRegistry.MmoHubZone))
     assertEquals((0 to 2).flatMap(r => (0 to 2).map(c => (c, r))),
       WorldRegistry.MmoZones.take(9).map(WorldRegistry.mmoZoneCell))
-    // ...and the Hollow west of the Necropolis, with the sea north and south of it until its neighbours come
+    // ...and the Hollow west of the Necropolis, with the sea north of it until its neighbour comes; the Tangle
+    // south of it and west of the Cinderlands, the sea west and south of it
     assertEquals((-1, 1), WorldRegistry.mmoZoneCell("hollow"))
     assertEquals("necropolis", WorldRegistry.mmoNeighbour("hollow", "east"))
     assertEquals("hollow", WorldRegistry.mmoNeighbour("necropolis", "west"))
+    assertEquals((-1, 2), WorldRegistry.mmoZoneCell("tangle"))
+    assertEquals("tangle", WorldRegistry.mmoNeighbour("hollow", "south"))
+    assertEquals("hollow", WorldRegistry.mmoNeighbour("tangle", "north"))
+    assertEquals("cinderlands", WorldRegistry.mmoNeighbour("tangle", "east"))
+    assertEquals("tangle", WorldRegistry.mmoNeighbour("cinderlands", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("tangle", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("tangle", "south"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -86,6 +94,8 @@ class WorldRegistryTest {
     // The first zone added since, and its insides: the numbers they were given, never to move
     for ((zone, i) <- Seq("hollow", "hollow_shop", "hollow_tavern", "hollow_bank").zipWithIndex)
       assertEquals(zone, 36 + i, WorldRegistry.mmoZoneIndex(zone))
+    for ((zone, i) <- Seq("tangle", "tangle_shop", "tangle_tavern", "tangle_bank").zipWithIndex)
+      assertEquals(zone, 40 + i, WorldRegistry.mmoZoneIndex(zone))
     // ...each zone added since right before its town's three insides
     for (zone <- WorldRegistry.MmoZones.drop(nine.size)) {
       val i = WorldRegistry.mmoZoneIndex(zone)

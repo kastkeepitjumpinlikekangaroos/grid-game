@@ -6,10 +6,12 @@ package com.gridgame.common.model
  * CPU ([[shade]], which the shader follows line for line).
  *
  * Every ground that meets its neighbours this way has a layer, low to high: open space (the space
- * maps' void), the space maps' deck, deep water, water, lava, the two pavings (flagstones, then
- * cobbles), ice, dirt, path, sand, the desert's dunes, snow, the volcano's scorched rock, the ash
- * lying on it, grass, the graveyard's grass, the Hollow's autumn grass (each added since on the top, so
- * none before it is renumbered). A
+ * maps' void), the space maps' deck, deep water, the Tangle's black water, water, lava, the two pavings
+ * (flagstones, then cobbles), ice, dirt, path, sand, the desert's dunes, snow, the volcano's scorched rock,
+ * the ash lying on it, grass, the graveyard's grass, the Hollow's autumn grass. A ground added since the nine
+ * zones' goes on the top unless it must lie among the others (the black water, which every ground spills
+ * over as it does over water): only the order is drawn, so the layers above it moving up one in order
+ * changes no frame. A
  * ground that is one of those with a little something on it (the flowers, which are grass; snow in
  * drifts; cracked ice: [[detailOf]]) has that ground's layer, so the two lie side by side with
  * nothing drawn between them. Where layers meet, the higher spills over the lower. The edge runs where
@@ -36,7 +38,7 @@ object GroundEdges {
   /** Layers run 1 to Count - 1; 0 takes no part. The shader packs a layer into five bits ([[Bits]]),
     * the three of a row of cells in one number of a quad's colour, so there is room for 31; a ground
     * that is another with a little something on it still shares that one's layer ([[detailOf]]). */
-  val Count = 19
+  val Count = 20
   /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. */
   val Bits = 5
 
@@ -55,21 +57,22 @@ object GroundEdges {
     a(Tile.Void.id) = 1
     a(Tile.Circuit.id) = 2
     a(Tile.DeepWater.id) = 3
-    a(Tile.Water.id) = 4
-    a(Tile.Lava.id) = 5
-    a(Tile.Stone.id) = 6
-    a(Tile.Cobblestone.id) = 7
-    a(Tile.Ice.id) = 8
-    a(Tile.Dirt.id) = 9
-    a(Tile.Path.id) = 10
-    a(Tile.Sand.id) = 11
-    a(Tile.Dune.id) = 12
-    a(Tile.Snow.id) = 13
-    a(Tile.Cinder.id) = 14
-    a(Tile.Ash.id) = 15
-    a(Tile.Grass.id) = 16
-    a(Tile.DeadGrass.id) = 17
-    a(Tile.AutumnGrass.id) = 18
+    a(Tile.Blackwater.id) = 4
+    a(Tile.Water.id) = 5
+    a(Tile.Lava.id) = 6
+    a(Tile.Stone.id) = 7
+    a(Tile.Cobblestone.id) = 8
+    a(Tile.Ice.id) = 9
+    a(Tile.Dirt.id) = 10
+    a(Tile.Path.id) = 11
+    a(Tile.Sand.id) = 12
+    a(Tile.Dune.id) = 13
+    a(Tile.Snow.id) = 14
+    a(Tile.Cinder.id) = 15
+    a(Tile.Ash.id) = 16
+    a(Tile.Grass.id) = 17
+    a(Tile.DeadGrass.id) = 18
+    a(Tile.AutumnGrass.id) = 19
     for ((detail, plain) <- detailOf) a(detail.id) = a(plain.id)
     a
   }
@@ -134,27 +137,27 @@ object GroundEdges {
 
   /** Each layer's ground, the colour its tile is painted (so what spills over meets its own tiles
     * without a seam), by layer. */
-  val base: Array[Int] = Array(0, Tile.Void.color, Tile.Circuit.color, Tile.DeepWater.color, Tile.Water.color,
+  val base: Array[Int] = Array(0, Tile.Void.color, Tile.Circuit.color, Tile.DeepWater.color, Tile.Blackwater.color, Tile.Water.color,
     Tile.Lava.color, Tile.Stone.color, Tile.Cobblestone.color, Tile.Ice.color, Tile.Dirt.color, Tile.Path.color,
     Tile.Sand.color, Tile.Dune.color, Tile.Snow.color, Tile.Cinder.color, Tile.Ash.color, Tile.Grass.color,
     Tile.DeadGrass.color, Tile.AutumnGrass.color)
   /** The line round each layer's edge, a dark version of its own colour as the characters' are; 0 for
-    * none (water meets deep water softly, and nothing is above space). */
-  val ink: Array[Int] = Array(0, 0, 0xFF0E3A40, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0, 0xFF74472E, 0xFF8C6843,
+    * none (water meets deep water softly, and the black water both, and nothing is above space). */
+  val ink: Array[Int] = Array(0, 0, 0xFF0E3A40, 0, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0, 0xFF74472E, 0xFF8C6843,
     0xFF91744D, 0xFF946C38, 0xFF96ACD6, 0xFF3A2228, 0xFF5C5557, 0xFF1E5B16, 0xFF24403A, 0xFF4A3A18)
   /** The face of the step a layer stands on where its edge faces the camera, which of the
     * [[RiserHeights]] it is (1 or 2; 0 for a layer that lies flat), and the line at its foot. */
-  val riser: Array[Int] = Array(0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
+  val riser: Array[Int] = Array(0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
     0xFFB0784A, 0xFF5C4A54, 0xFF8A5A34)
-  val riserKind: Array[Int] = Array(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1)
-  val riserInk: Array[Int] = Array(0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
+  val riserKind: Array[Int] = Array(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1)
+  val riserInk: Array[Int] = Array(0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
     0xFF4D2214, 0xFF2A2030, 0xFF3C2010)
   /** What a layer carries round anything higher that meets it, how wide, and whether it fades away
     * from the edge (a glow) rather than ending in a line (foam); 0 for nothing. */
-  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreWidth: Array[Double] = Array(0, 2.6, 0, 0, 1.25, 2.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreSoft: Array[Boolean] = Array(false, true, false, false, false, true, false, false, false, false, false,
-    false, false, false, false, false, false, false, false)
+  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreWidth: Array[Double] = Array(0, 2.6, 0, 0, 0, 1.25, 2.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreSoft: Array[Boolean] = Array(false, true, false, false, false, false, true, false, false, false, false,
+    false, false, false, false, false, false, false, false, false)
 
   /** How far above a point, in world units along each axis, is the point a riser's height above it
     * on the screen: a display unit up is half a cell's height less of wx + wy. */
