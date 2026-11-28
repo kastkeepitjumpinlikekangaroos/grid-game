@@ -106,10 +106,12 @@ object Backgrounds {
   // the Tangle's jungle: day, but under the canopy, a shade under the sky's; its glowcaps light its dark
   // places and its fireflies drift (plans/mmo-zones-3-tangle.md)
   val Jungle = new Background("jungle", 11, Bright, 0.58f, Face.Jungle, Fireflies)
+  // the Aerie's sky above a sea of cloud: as bright as the sky's, nothing falling (plans/mmo-zones-4-aerie.md)
+  val Clouds = new Background("clouds", 12, Bright, 0.625f, Face.Brass, null)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle)
+    Jungle, Clouds)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

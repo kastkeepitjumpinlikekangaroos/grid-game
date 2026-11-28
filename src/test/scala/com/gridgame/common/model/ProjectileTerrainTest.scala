@@ -79,8 +79,8 @@ class ProjectileTerrainTest {
     for (tile <- Tile.all) {
       val world = WorldData.createEmpty(8, 8)
       world.setTile(4, 3, tile)
-      // what lies level with the ground: water, the volcano's lava, and the Tangle's black water
-      val flat = tile == Tile.Water || tile == Tile.DeepWater || tile == Tile.Lava || tile == Tile.Blackwater
+      // what lies level with the ground: water, the volcano's lava, the Tangle's black water and the Aerie's cloud
+      val flat = tile == Tile.Water || tile == Tile.DeepWater || tile == Tile.Lava || tile == Tile.Blackwater || tile == Tile.Cloud
       assertEquals(tile.name, !tile.walkable && !flat, proj(4f, 3f, 1f, 0f).hitsTerrain(world))
     }
   }

@@ -98,11 +98,11 @@ object Escort {
   /** The zones that wait in no traveller yet, nor take one in: the zones of a ring of travellers that
     * isn't whole (design/mmo.md, *Escorts*: each zone's traveller is taken home a gate or two away, and
     * a zone added before the zone its traveller is taken to has none until that zone is built, nor
-    * anyone coming home to it). Empty while every zone has its traveller, as the nine have. The Hollow's
-    * traveller (Hue) goes home to the Tangle, the Tangle's (Skye) home to the Aerie, and the Aerie's (Lady
-    * Vesper) home to the Hollow: the west column's ring, whole once its last zone (the Aerie) is built, which
-    * writes all three and takes "hollow" and "tangle" out again. */
-  val ringless: Set[String] = Set("hollow", "tangle")
+    * anyone coming home to it). Empty while every zone has its traveller, as it is now: every ring is whole.
+    * The west column's closed with the Aerie, its last zone, which wrote all three of its travellers (the
+    * Hollow's Hue home to the Tangle, the Tangle's Skye home to the Aerie, the Aerie's Lady Vesper home to the
+    * Hollow); a zone added before the zone its traveller goes home to puts itself in here until then. */
+  val ringless: Set[String] = Set.empty
 
   // ── The way home ──
 

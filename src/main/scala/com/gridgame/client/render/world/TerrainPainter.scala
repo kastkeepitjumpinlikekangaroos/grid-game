@@ -473,6 +473,12 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             val bubble = (0.86 + 0.09 * Math.sin(animationTick * 0.09 + wx * 1.6 + wy * 2.2) +
               0.05 * Math.sin(animationTick * 0.27 + wx * 2.4 + wy * 0.8)).toFloat
             lightSystem.addLight(sx, sy - 10f, 84f, 0.62f, 1f, 0.42f, 0.44f * bubble)
+          } else if (cellTile eq Tile.LightningRod) {
+            // the Aerie's lightning rods, its road lights: a lamp's pool in a pale blue from the crackle at the rod's
+            // tip, steady but for the crackle's flicker now and then, each rod in its own time
+            val spark = Math.sin(animationTick * 0.31 + wx * 2.7 + wy * 1.9)
+            val flicker = (0.92 + 0.05 * Math.sin(animationTick * 0.05 + wx * 1.3 + wy * 0.7) + (if (spark > 0.96) 0.12 else 0.0)).toFloat
+            lightSystem.addLight(sx, sy - 22f, 92f, 0.62f, 0.84f, 1f, 0.4f * flicker)
           } else if (cellTile eq Tile.Glowcap) {
             // the Tangle's glowing toadstools, its lamps: a small pool of their cyan-green, low on the ground,
             // breathing slowly, each in its own time (a road's every 22 cells, and its dark lands' loose ones)

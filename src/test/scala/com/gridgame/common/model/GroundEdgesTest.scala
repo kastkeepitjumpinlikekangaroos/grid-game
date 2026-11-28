@@ -19,18 +19,24 @@ class GroundEdgesTest {
   private val legend = Map[Char, Tile]('.' -> Tile.Grass, 'f' -> Tile.Flowers, 'p' -> Tile.Path, 's' -> Tile.Sand,
     'n' -> Tile.Snow, 'i' -> Tile.Ice, 'w' -> Tile.Water, 'W' -> Tile.DeepWater, 'd' -> Tile.Dirt,
     'k' -> Tile.Planks, '#' -> Tile.Wall, 'T' -> Tile.Tree, 'c' -> Tile.Circuit, 'v' -> Tile.Void,
-    'L' -> Tile.Lava, 'r' -> Tile.Cinder, 'a' -> Tile.Ash, 'u' -> Tile.Dune, 'g' -> Tile.DeadGrass)
+    'L' -> Tile.Lava, 'r' -> Tile.Cinder, 'a' -> Tile.Ash, 'u' -> Tile.Dune, 'g' -> Tile.DeadGrass, 'C' -> Tile.Cloud,
+    'S' -> Tile.Slate)
 
   private def world(rows: String*): WorldData = {
     val tiles: Array[Array[Tile]] = rows.map(row => row.map(legend).toArray[Tile]).toArray
     new WorldData("test", rows.head.length, rows.length, tiles, Seq(new Position(0, 0)))
   }
 
-  private val layered = Seq(Tile.Void, Tile.Circuit, Tile.DeepWater,
+  private val layered = Seq(Tile.Void,
+    // (the Aerie's cloud, the lowest but open space: every ground spills over it, on a drop of bare rock)
+    Tile.Cloud,
+    Tile.Circuit, Tile.DeepWater,
     // (the Tangle's black water, under the water: every ground spills over it as over water)
     Tile.Blackwater,
     Tile.Water, Tile.Lava, Tile.Stone,
     Tile.Cobblestone, Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
+    // (the Aerie's slate, which only grass spills over)
+    Tile.Slate,
     Tile.Grass, Tile.DeadGrass,
     // each added since on the top unless it must lie among them: the Hollow's turf
     Tile.AutumnGrass)
@@ -69,14 +75,14 @@ class GroundEdgesTest {
     assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
     // every walkable tile is a layer's own ground, a detail of one, or built in pieces
     val built = Set[Tile](Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows,
-      Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins)
+      Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins, Tile.StarPaving)
     for (t <- Tile.all if t.walkable)
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings lie under everything that grows, and over the water, the lava and open space
     for (t <- paved; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
-                                 Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass))
+                                 Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
-    for (t <- paved; under <- Seq(Tile.Void, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava))
+    for (t <- paved; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
     assertTrue("the renderer packs a layer into five bits", Bits == 5 && Count <= (1 << Bits))
     for (t <- Seq(Tile.Planks, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
@@ -166,11 +172,13 @@ class GroundEdgesTest {
   @Test def nothingIsDrawnOverTheMiddleOfACell(): Unit = {
     // A cell's own ground shows at its centre, where a player standing on it is drawn: what they
     // stand in is what the cell is. (A riser and its foam come closest, hanging into a pool in a
-    // corner of higher ground: to within a couple of display units of its centre. Open space is the
-    // exception, and nobody stands in it: the deck's hull hangs right over a cell of it in a corner.)
+    // corner of higher ground: to within a couple of display units of its centre. Open space and the cloud
+    // are the exceptions, and nobody stands in either: the deck's hull, and the drop of rock any ground stands on
+    // over the cloud, as tall, hang right over a cell of them in a corner.)
     val e = new Array[Double](4)
     val size = 6
-    for (g <- randomGrids(200, size); y <- 0 until size; x <- 0 until size if g(y * size + x) != layerOf(Tile.Void);
+    for (g <- randomGrids(200, size); y <- 0 until size; x <- 0 until size
+         if g(y * size + x) != layerOf(Tile.Void) && g(y * size + x) != layerOf(Tile.Cloud);
          (dx, dy) <- Seq((0.0, 0.0), (0.05, 0.0), (0.0, 0.05), (-0.05, 0.0), (0.0, -0.05))) {
       shade(g, size, size, x, y, x + dx, y + dy, px, e)
       assertEquals(s"cell ($x, $y)", 0.0, e(3), 0.0)
@@ -221,6 +229,27 @@ class GroundEdgesTest {
     assertTrue(s"a riser below grass that faces the camera: $below", close(below, rgb(riser(layerOf(Tile.Grass))), 0.02))
     val above = composite(inFront, 4, 4, 1, 1, 1.5 - 0.05, 1.0 - 0.05)
     assertTrue(s"the bare path above grass in front of it: $above", close(above, path, 0.02))
+  }
+
+  @Test def anyGroundStandsOnADropOfBareRockWhereItMeetsTheCloud(): Unit = {
+    // The Aerie's peaks over their sea of cloud: whatever ground meets the cloud up the screen from it stands on a
+    // drop of bare rock as tall as the deck's hull, whatever riser it has of its own. Grass over the cloud stands
+    // on rock, not on its soil; dirt, which over water stands on nothing, stands on rock over the cloud; slate,
+    // which has a step of its own, the same
+    def below(rows: String*) = composite(layers(world(rows: _*)), 4, 4, 2, 1, 1.5 + 0.05, 1.0 + 0.05)
+    val rock = rgb(CliffRiser)
+    for (g <- Seq('.', 'd', 'S')) {
+      val c = below(Seq.fill(4)(s"$g${g}CC"): _*)
+      assertTrue(s"${legend(g).name} over the cloud stands on rock: $c", close(c, rock, 0.02))
+    }
+    assertFalse("grass over a path stands on its soil", close(below(Seq.fill(4)("..pp"): _*), rock, 0.1))
+    assertFalse("dirt over water stands on nothing", close(below(Seq.fill(4)("ddww"): _*), rock, 0.1))
+    // as tall as the deck's hull: still rock most of the hull's height down the screen, where a soil step has ended
+    val deep = composite(layers(world(Seq.fill(4)("..CC"): _*)), 4, 4, 2, 1, 1.5 + 0.17, 1.0 + 0.17)
+    assertTrue(s"a drop as tall as the hull: $deep", close(deep, rock, 0.05))
+    // ...and down the screen from the cloud (in front of it) no drop is drawn: the cloud carries its shade there
+    val front = composite(layers(world(Seq.fill(4)("CC.."): _*)), 4, 4, 1, 1, 1.5 - 0.05, 1.0 - 0.05)
+    assertFalse(s"nothing of rock in front: $front", close(front, rock, 0.1))
   }
 
   @Test def spaceGlowsRoundTheDeckFadingAwayFromIt(): Unit = {

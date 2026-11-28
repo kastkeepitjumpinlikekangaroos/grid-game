@@ -50,7 +50,7 @@ PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8
                65: 22, 66: 22, 67: 3, 68: 22, 69: 22, 72: 3, 73: 22,
                85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21,
                97: 22, 98: 22, 99: 22, 100: 95, 101: 95, 102: 95, 103: 95, 104: 95, 105: 95,
-               109: 106, 112: 23, 114: 23, 117: 23}
+               109: 106, 112: 23, 114: 23, 117: 23, 121: 21, 122: 3}
 
 
 def _font(size):
@@ -64,7 +64,7 @@ def _font(size):
 
 # Props a map sets out in rows, which pick their variant by Tile.scattered
 SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
-             97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117}   # (113 and 115 pick theirs below)
+             97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117, 118, 121, 122}   # (113, 115 and 120 pick theirs below)
 
 
 def scattered(x, y):
@@ -96,6 +96,8 @@ def variant_at(tid, x, y):
         if one_in(x, y, 12):
             return 3 if one_in(y, x, 4) else 1
         return scattered(x, y) & 2
+    if tid == 120:   # the star paving: a constellation (2, 3) one flag in three, else plain (0, 1)
+        return 2 + (scattered(x, y) & 1) if one_in(x, y, 3) else scattered(x, y) & 1
     return scattered(x, y) if tid in SCATTERED else ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
 
 
@@ -509,6 +511,18 @@ WILDS = [
       "aaaraaappaaagaaa",
       "mmGmmmmppffmmGmm",
       "mmmmfmmppmmfmmmm"], ((8, 2), (8, 8), (4, 8))),
+    ("the aerie", {".": 0, "t": 74, "f": 20, "g": 33, "d": 21, "c": 118, "s": 119, "*": 120, "n": 121, "R": 122,
+                   "P": 38, "o": 28, "C": 72, "S": 3, "r": 35},
+     ["cccccccccccccccc",
+      "ccggggggccccsssc",
+      "cg..t...gccssRsc",
+      "cg.f..P.gccsosss",
+      "cg......gccsssss",
+      "cgg..f.ggcccsssc",
+      "ccgSSSSgcccccccc",
+      "cdd*****ddddddcc",
+      "cdd*C**CddnddddR",
+      "cdddddddnddrdddc"], ((4, 3), (13, 4), (10, 8))),
 ]
 
 

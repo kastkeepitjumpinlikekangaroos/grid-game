@@ -172,7 +172,7 @@ object QuestDef {
       thanks = "Come back if you need a curse lifted. Or one laid."),
 
     // ── The Tundra: the snowfields round its town, its ice fields, its crags, its hot springs ──
-    QuestDef(17, "Snowmen on the March", giver("ingrid"), Snowman, 12,
+    QuestDef(17, "Snowmen on the March", giver("ingrid"), Snowman, 18,
       offer = "The children built snowmen on the snowfields round the town, and the cold breathed life into them. Now they hurl blocks of ice at anyone who comes near. " +
         "Bring them down before they come to the door.",
       underway = "The snowmen stand out on the snowfields just beyond the houses. Keep moving and their ice will miss you.",
@@ -184,7 +184,7 @@ object QuestDef {
       underway = "The penguins crowd the ice fields around us. They are small, but they come in flocks.",
       ready = "My holes are my own again. Fish for supper!",
       thanks = "Not a peck all day. Thank you, friend."),
-    QuestDef(19, "Rams on the Ridge", giver("sigrun"), CragRam, 18,
+    QuestDef(19, "Rams on the Ridge", giver("sigrun"), CragRam, 15,
       offer = "The crag rams butt anyone who climbs into the crags clean off the ledges. " +
         "I cannot lead a soul through the high paths until they are dealt with. Clear the way.",
       underway = "The rams leap about the crags around us. Do not let them get a run at you.",
@@ -394,7 +394,7 @@ object QuestDef {
 
     // ── Each zone added since the nine: its quests, its givers' ids. The Hollow: the moors, the pumpkin
     // fields round its town, the russet wood, the manor grounds, the briars (its traveller's escort, Hue
-    // home to the Tangle, is written with the Tangle) ──
+    // home to the Tangle, is written with the Aerie, which closed the west column's ring) ──
     QuestDef(54, "Keep Off the Moors", giver("grimm"), Werewolf, 40,
       offer = "Nobody has come up the south road in a week, and the moors are why. The werewolves have them, and in the Hollow it is always dusk. " +
         "I have been burgomaster for three hundred years, and I should like the post to stay dull. Thin them out for me.",
@@ -419,7 +419,7 @@ object QuestDef {
       underway = "The suits clank about the manor grounds around us. Slow, but they hit like a falling portcullis.",
       ready = "The hedges are safe and the hall is tidy. Most satisfactory. The master need never know.",
       thanks = "The grounds are in order. Do wipe your feet."),
-    QuestDef(58, "Pulling Up Roots", giver("hazel"), Mandrake, 18,
+    QuestDef(58, "Pulling Up Roots", giver("hazel"), Mandrake, 27,
       offer = "I need mandrakes for the pot, and they have stopped waiting to be picked. They pull themselves up and spit at me. " +
         "Bring them down, and mind your ears. They scream.",
       underway = "The mandrakes skulk about the briars around us. They spit from a few cells off, so close in fast.",
@@ -457,7 +457,55 @@ object QuestDef {
         "Not against the ants. Their columns march through its halls day and night. Break them for me.",
       underway = "The ants march through the sunken temple around us. Each bite is nothing; there is never one.",
       ready = "The halls are still. A thousand years, and I can hear myself think again.",
-      thanks = "The temple is quiet. Walk its halls whenever you wish.")
+      thanks = "The temple is quiet. Walk its halls whenever you wish."),
+
+    // The Aerie: the high meadows, the star court round its town, the eyries, the windswept steps, the storm
+    // fields; then its traveller's escort, Lady Vesper home to the Hollow
+    QuestDef(64, "Counting Sheep", giver("altair"), CloudSheep, 45,
+      offer = "The flocks have grazed the high meadows down to the rock, and now they butt travellers off the edge. " +
+        "Nobody up here has ever had to herd anything: we fly. Thin the flocks before someone else goes over.",
+      underway = "The sheep graze the high meadows, over the bridges south and east of the town. They come at you in flocks, so keep your feet.",
+      ready = "I counted every one, and for once I stayed awake. The meadows can grow back now.",
+      thanks = "The meadows are greening again. Mind the edge on your way."),
+    QuestDef(65, "Clockwork Heavens", giver("celeste"), Orrery, 8,
+      offer = "The star court's instruments have walked out of the observatory, brass heavens and all, and they are not coming back. " +
+        "I cannot chart a sky whose planets wander off. Stop them, and mind the planets: they are heavier than they look.",
+      underway = "The orreries walk the star court, round the town and up the causeway. Slow, but their planets hit like falling stars.",
+      ready = "The heavens are still at last. Now I can chart them properly.",
+      thanks = "My charts are in order again. Come up to the observatory any clear night, which is every night."),
+    QuestDef(66, "Fledglings", giver("aella"), RocHatchling, 18,
+      offer = "The rocs' young have outgrown the nests and the larder both. When they fledge there will be nothing left up here but them. " +
+        "I hate to ask it of anyone, but thin the hatchlings.",
+      underway = "The hatchlings sit in the eyries all round us. Slow on their feet, but that beak shuts once, and hard.",
+      ready = "The nests are quiet. The rocs will raise fewer, and the rest of us may yet eat.",
+      thanks = "The eyries are calm again. Mind your head when the grown ones fly over."),
+    QuestDef(67, "Ill Winds", giver("gale"), Squall, 24,
+      offer = "The squalls shred every kite I fly and every banner on the steps, and a town that reads the wind by its banners is blind. " +
+        "Blow them out for me.",
+      underway = "The squalls whirl over the windswept steps around us. They are quick and they scratch, so keep your back to a stone.",
+      ready = "The banners are flying straight again. I can read the wind.",
+      thanks = "A fair wind on the steps today. Fancy flying a kite?"),
+    QuestDef(68, "Lightning in a Bottle", giver("fulmar"), Thunderling, 24,
+      offer = "I chase storms for a living, and these ones chase back. The rods out here are meant to draw the lightning, and they are " +
+        "drawing thunderlings by the dozen. Put the little storms out for me.",
+      underway = "The thunderlings crackle over the storm fields around us. They keep their distance and zap, so close in fast.",
+      ready = "The fields are only stormy now, not furious. That I can work with.",
+      thanks = "Clear skies over the storm fields, nearly. You have my thanks, and my lightning rods'."),
+    escort(69, "Too Near the Sun", "vesper", to = "hollow",
+      offer = "I flew up as a bat to see what lay above the clouds, and it was the sun. I will not fly again by day, and up here it is always day. " +
+        "Walk me down to the Hollow, through the south gate, where the dusk never ends. Keep to the shade where you can.",
+      ready = "Dusk, blessed dusk. My skin thanks you, and so do I. Take this for your trouble, and do call on me after dark."),
+
+    // ── The west column's other two travellers, written with the Aerie, which closed their ring: the Hollow's
+    // Hue home to the Tangle, and the Tangle's Skye home to the Aerie ──
+    escort(70, "A Change of Colour", "hue", to = "tangle",
+      offer = "I came north for the colours, and the colours got me: I turned orange among the leaves, and I cannot turn back. " +
+        "Take me home to the Tangle, through the south gate, to something green, before I am orange for good.",
+      ready = "Green! Green everywhere! I can feel it coming back already. Here, take this, and thank you."),
+    escort(71, "Grounded", "skye", to = "aerie",
+      offer = "I came down through the canopy with a sprained wing, and I cannot get back up through it. " +
+        "Home is the Aerie: north through the Hollow, then north again. I will walk it, if someone walks with me.",
+      ready = "Cloud under my feet and sky over my head. Home, and my wing will mend here. Take this, with my thanks.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */

@@ -99,9 +99,11 @@ object Townsfolk {
     "dunes" -> Seq(Sandstorm, Anubis, Mummy, Djinn, Gladiator, Gambler, Sphinx, Mudslinger),
     "acropolis" -> Seq(Cleric, Gladiator, Centaur, Musician, Medusa, Minotaur, Harpy, Astronomer),
     // ...and each zone added since: the Hollow's, the night's gentry and the dead the Necropolis never housed;
-    // the Tangle's, the swamp's and the jungle's beasts (nobody in its stilt-town is a person)
+    // the Tangle's, the swamp's and the jungle's beasts (nobody in its stilt-town is a person); the Aerie's, the
+    // sky's, who had no ground until it (the Valkyrie and the Harpy stay the Tundra's and the Acropolis's too)
     "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist),
-    "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle)
+    "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle),
+    "aerie" -> Seq(Stormcaller, Cloudrunner, Windwalker, Valkyrie, Griffin, Harpy, Hawk, Raptor)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

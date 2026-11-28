@@ -6,12 +6,12 @@ package com.gridgame.common.model
  * CPU ([[shade]], which the shader follows line for line).
  *
  * Every ground that meets its neighbours this way has a layer, low to high: open space (the space
- * maps' void), the space maps' deck, deep water, the Tangle's black water, water, lava, the two pavings
- * (flagstones, then cobbles), ice, dirt, path, sand, the desert's dunes, snow, the volcano's scorched rock,
- * the ash lying on it, grass, the graveyard's grass, the Hollow's autumn grass. A ground added since the nine
- * zones' goes on the top unless it must lie among the others (the black water, which every ground spills
- * over as it does over water): only the order is drawn, so the layers above it moving up one in order
- * changes no frame. A
+ * maps' void), the Aerie's cloud, the space maps' deck, deep water, the Tangle's black water, water, lava, the
+ * two pavings (flagstones, then cobbles), ice, dirt, path, sand, the desert's dunes, snow, the volcano's
+ * scorched rock, the ash lying on it, the Aerie's slate, grass, the graveyard's grass, the Hollow's autumn
+ * grass. A ground added since the nine zones' goes where it lies among the others (the black water, which every
+ * ground spills over as it does over water; the cloud, lower than all of it; the slate, which only grass spills
+ * over): only the order is drawn, so the layers above it moving up one in order changes no frame. A
  * ground that is one of those with a little something on it (the flowers, which are grass; snow in
  * drifts; cracked ice: [[detailOf]]) has that ground's layer, so the two lie side by side with
  * nothing drawn between them. Where layers meet, the higher spills over the lower. The edge runs where
@@ -21,7 +21,10 @@ package com.gridgame.common.model
  * is inked along its edge, as the characters are; where that edge faces the camera it stands on a
  * riser of its own (grass on soil, snow on a bank, scorched rock on its crust, the deck on its hull,
  * over space); water carries a line of foam wherever anything meets it, lava its white heat, and
- * space a glow, the edge of the field that keeps the arena in.
+ * space a glow, the edge of the field that keeps the arena in. **Whatever ground meets the cloud stands on a
+ * drop of bare rock over it** where its edge faces the camera, the deck's hull's height ([[CliffRiser]], whatever
+ * riser the ground has of its own, or none), and the cloud carries a soft shade round it: the Aerie's peaks
+ * standing out of their sea of cloud, which nobody falls into and every shot flies over.
  *
  * The pavings are laid in pieces, but lie low: whatever grows spills over a road's or a square's
  * edge, so a road laid on a slant is not a staircase of slabs against the sand (it was, until
@@ -38,7 +41,7 @@ object GroundEdges {
   /** Layers run 1 to Count - 1; 0 takes no part. The shader packs a layer into five bits ([[Bits]]),
     * the three of a row of cells in one number of a quad's colour, so there is room for 31; a ground
     * that is another with a little something on it still shares that one's layer ([[detailOf]]). */
-  val Count = 20
+  val Count = 22
   /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. */
   val Bits = 5
 
@@ -55,29 +58,34 @@ object GroundEdges {
   private val layerById: Array[Int] = {
     val a = new Array[Int](Tile.all.map(_.id).max + 1)
     a(Tile.Void.id) = 1
-    a(Tile.Circuit.id) = 2
-    a(Tile.DeepWater.id) = 3
-    a(Tile.Blackwater.id) = 4
-    a(Tile.Water.id) = 5
-    a(Tile.Lava.id) = 6
-    a(Tile.Stone.id) = 7
-    a(Tile.Cobblestone.id) = 8
-    a(Tile.Ice.id) = 9
-    a(Tile.Dirt.id) = 10
-    a(Tile.Path.id) = 11
-    a(Tile.Sand.id) = 12
-    a(Tile.Dune.id) = 13
-    a(Tile.Snow.id) = 14
-    a(Tile.Cinder.id) = 15
-    a(Tile.Ash.id) = 16
-    a(Tile.Grass.id) = 17
-    a(Tile.DeadGrass.id) = 18
-    a(Tile.AutumnGrass.id) = 19
+    a(Tile.Cloud.id) = 2
+    a(Tile.Circuit.id) = 3
+    a(Tile.DeepWater.id) = 4
+    a(Tile.Blackwater.id) = 5
+    a(Tile.Water.id) = 6
+    a(Tile.Lava.id) = 7
+    a(Tile.Stone.id) = 8
+    a(Tile.Cobblestone.id) = 9
+    a(Tile.Ice.id) = 10
+    a(Tile.Dirt.id) = 11
+    a(Tile.Path.id) = 12
+    a(Tile.Sand.id) = 13
+    a(Tile.Dune.id) = 14
+    a(Tile.Snow.id) = 15
+    a(Tile.Cinder.id) = 16
+    a(Tile.Ash.id) = 17
+    a(Tile.Slate.id) = 18
+    a(Tile.Grass.id) = 19
+    a(Tile.DeadGrass.id) = 20
+    a(Tile.AutumnGrass.id) = 21
     for ((detail, plain) <- detailOf) a(detail.id) = a(plain.id)
     a
   }
 
   def layerOf(t: Tile): Int = if (t.id >= 0 && t.id < layerById.length) layerById(t.id) else 0
+
+  /** The cloud's layer: whatever meets it stands on a drop of bare rock ([[CliffRiser]]). */
+  val CloudLayer: Int = layerById(Tile.Cloud.id)
 
   /** The layer of the ground cell (x, y) shows: a prop's is that of the ground it stands in, and so
     * is a cell of a cliff at a rounded corner of its mass, where ground shows ([[Cliffs.groundUnder]]);
@@ -137,27 +145,32 @@ object GroundEdges {
 
   /** Each layer's ground, the colour its tile is painted (so what spills over meets its own tiles
     * without a seam), by layer. */
-  val base: Array[Int] = Array(0, Tile.Void.color, Tile.Circuit.color, Tile.DeepWater.color, Tile.Blackwater.color, Tile.Water.color,
-    Tile.Lava.color, Tile.Stone.color, Tile.Cobblestone.color, Tile.Ice.color, Tile.Dirt.color, Tile.Path.color,
-    Tile.Sand.color, Tile.Dune.color, Tile.Snow.color, Tile.Cinder.color, Tile.Ash.color, Tile.Grass.color,
+  val base: Array[Int] = Array(0, Tile.Void.color, Tile.Cloud.color, Tile.Circuit.color, Tile.DeepWater.color, Tile.Blackwater.color,
+    Tile.Water.color, Tile.Lava.color, Tile.Stone.color, Tile.Cobblestone.color, Tile.Ice.color, Tile.Dirt.color, Tile.Path.color,
+    Tile.Sand.color, Tile.Dune.color, Tile.Snow.color, Tile.Cinder.color, Tile.Ash.color, Tile.Slate.color, Tile.Grass.color,
     Tile.DeadGrass.color, Tile.AutumnGrass.color)
   /** The line round each layer's edge, a dark version of its own colour as the characters' are; 0 for
-    * none (water meets deep water softly, and the black water both, and nothing is above space). */
-  val ink: Array[Int] = Array(0, 0, 0xFF0E3A40, 0, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0, 0xFF74472E, 0xFF8C6843,
-    0xFF91744D, 0xFF946C38, 0xFF96ACD6, 0xFF3A2228, 0xFF5C5557, 0xFF1E5B16, 0xFF24403A, 0xFF4A3A18)
+    * none (water meets deep water softly, and the black water both, and nothing is above space, nor the cloud). */
+  val ink: Array[Int] = Array(0, 0, 0, 0xFF0E3A40, 0, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0, 0xFF74472E, 0xFF8C6843,
+    0xFF91744D, 0xFF946C38, 0xFF96ACD6, 0xFF3A2228, 0xFF5C5557, 0xFF262B40, 0xFF1E5B16, 0xFF24403A, 0xFF4A3A18)
   /** The face of the step a layer stands on where its edge faces the camera, which of the
     * [[RiserHeights]] it is (1 or 2; 0 for a layer that lies flat), and the line at its foot. */
-  val riser: Array[Int] = Array(0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
-    0xFFB0784A, 0xFF5C4A54, 0xFF8A5A34)
-  val riserKind: Array[Int] = Array(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1)
-  val riserInk: Array[Int] = Array(0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
-    0xFF4D2214, 0xFF2A2030, 0xFF3C2010)
+  val riser: Array[Int] = Array(0, 0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
+    0xFF363C54, 0xFFB0784A, 0xFF5C4A54, 0xFF8A5A34)
+  val riserKind: Array[Int] = Array(0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1)
+  val riserInk: Array[Int] = Array(0, 0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
+    0xFF1A1E30, 0xFF4D2214, 0xFF2A2030, 0xFF3C2010)
+  /** The drop of bare rock whatever ground meets the cloud stands on, where its edge faces the camera (the
+    * deck's hull's height: [[RiserHeights]]' second), and the line at its foot. */
+  val CliffRiser: Int = 0xFF8D93A6
+  val CliffRiserInk: Int = 0xFF3C4154
+  val CliffKind: Int = 2
   /** What a layer carries round anything higher that meets it, how wide, and whether it fades away
     * from the edge (a glow) rather than ending in a line (foam); 0 for nothing. */
-  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreWidth: Array[Double] = Array(0, 2.6, 0, 0, 0, 1.25, 2.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreSoft: Array[Boolean] = Array(false, true, false, false, false, false, true, false, false, false, false,
-    false, false, false, false, false, false, false, false, false)
+  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0xFFC4CFE4, 0, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreWidth: Array[Double] = Array(0, 2.6, 3.2, 0, 0, 0, 1.25, 2.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreSoft: Array[Boolean] = Array(false, true, true, false, false, false, false, true, false, false, false,
+    false, false, false, false, false, false, false, false, false, false, false)
 
   /** How far above a point, in world units along each axis, is the point a riser's height above it
     * on the screen: a display unit up is half a cell's height less of wx + wy. */
@@ -207,7 +220,9 @@ object GroundEdges {
       if (l00 == k || l10 == k || l01 == k || l11 == k || a00 == k || a10 == k || a01 == k || a11 == k ||
           b00 == k || b10 == k || b01 == k || b11 == k) {
         val d = distance(l00, l10, l01, l11, s, t, k, pxPerUnit)
-        val kind = riserKind(k)
+        // over the cloud, any ground stands on a drop of bare rock, whatever riser it has of its own
+        val cliff = cur == CloudLayer && k != CloudLayer
+        val kind = if (cliff) CliffKind else riserKind(k)
         val da =
           if (kind == 1) distance(a00, a10, a01, a11, as, at, k, pxPerUnit)
           else if (kind == 2) distance(b00, b10, b01, b11, bs, bt, k, pxPerUnit)
@@ -231,8 +246,8 @@ object GroundEdges {
         if (kind != 0) {
           val r = clamp01(da + 0.5) * (1 - cover)
           val foot = clamp01(inkPx - da + 0.5)
-          over(out, riser(k), r * (1 - foot))
-          over(out, riserInk(k), r * foot)
+          over(out, if (cliff) CliffRiser else riser(k), r * (1 - foot))
+          over(out, if (cliff) CliffRiserInk else riserInk(k), r * foot)
           if (r > 0.5) cur = k
         }
         // and its line, inside its edge

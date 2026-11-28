@@ -544,7 +544,7 @@ matches), `ZoneDirector` (the central server's side of the zones), `MatchServer`
 ### The MMO's zones
 
 The MMO's world (design/mmo.md, *Going in, and leaving*, *Crossing*, *Copies of a zone*) is played on
-zone servers, as zones joined by gates (eleven since the Tangle, 2026-11-27), each a world of its own, and a full zone as several copies
+zone servers, as zones joined by gates (twelve since the Aerie, 2026-11-27), each a world of its own, and a full zone as several copies
 of it, each a world of its own too (plans/mmo-scale-3-regions.md, phases 1-5, built 2026-11-22). A match
 server is told of a match with its players seated; a zone is a world players arrive in and leave while
 it runs, and walk out of into the next, so the control link carries more about one (`ZoneSpec`, every

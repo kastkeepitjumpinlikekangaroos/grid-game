@@ -4855,6 +4855,178 @@ def _glowcap(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Aerie (118-122: plans/mmo-zones-4-aerie.md): peaks above a sea of cloud, bright, cold and open. The cloud
+# its peaks stand in (still: its frames are stillnesses picked by position, soft hollows and lit swells), the
+# dark slate of its storm fields, the star court's midnight paving (a flag a cell, one in three set with a
+# constellation in gold), a roc's nest of sticks in the eyries, and the lightning rods that are its lamps. Drawn
+# for the sky's bright grade: what reads from a screen away is the edge, ground ending in a drop of bare rock
+# (the game's: GroundEdges) and then white; the slate dark in a white zone; brass and blue in the town.
+# ---------------------------------------------------------------------------
+
+CLOUD = (232, 238, 248)          # Tile.Cloud.color, its layer's in GroundEdges: a step under white
+CLOUD_HOLLOW = (222, 230, 245)   # a soft hollow in it
+CLOUD_DEEP = (215, 225, 243)
+CLOUD_LIT = (243, 247, 253)      # a swell lit from above
+STORM_SLATE = (79, 88, 120)      # Tile.Slate.color, its layer's in GroundEdges (not SLATE, the towns' blue roofs:
+                                 # a palette name is the module's, and a second SLATE repainted every slate roof)
+STAR_SLAB = (47, 58, 107)        # Tile.StarPaving.color
+STAR_GOLD = (242, 193, 78)
+NEST_STICK = (150, 112, 70)      # Tile.Nest.color
+NEST_DOWN = (214, 196, 166)
+EGG = (240, 232, 210)
+ROD_BRASS = (214, 170, 72)       # not BRASS, the threshold's strip
+LIGHTNING = (191, 232, 255)      # Tile.LightningRod.color, and its light's in TerrainPainter
+ROD_STONE = (168, 172, 186)
+
+
+def _cloud(d, f, r):
+    """The top of a cloud, the sea the Aerie's peaks stand in: a step under white, and on three of its four frames
+    a faint swell lit from above or a soft hollow beside one, as a cloud's top is; the fourth plain. The frames
+    are stillnesses picked by position (Tile.Cloud.variantAt, scattered), each with its swell somewhere else, and
+    all of it a few levels off the cloud's colour: it is most of the zone, so it is as quiet as a ground (marked
+    more, a sea of it was a sprinkle of grey dashes). Nothing inked, and nothing near its edges, which are its
+    colour as every ground's are: the ground that meets it stands on a drop of bare rock the game draws
+    (GroundEdges)."""
+    ground_fill(d, CLOUD)
+    lays = (((0.42, 0.54, 1.1, True, False),),
+            ((0.56, 0.58, 1.0, False, True),),
+            ((0.38, 0.40, 0.9, True, True),),
+            ())[f]
+    for (u, v, k, swell, hollow) in lays:
+        x, y = iso(u, v)
+        if swell:
+            blob(d, [Ell(x - 3.0 * k, y - 1.8 * k, 8.0 * k, 3.0 * k), Ell(x + 4.0 * k, y - 2.2 * k, 5.6 * k, 2.4 * k)],
+                 CLOUD_LIT, sh=None, line=False)
+        if hollow:
+            blob(d, [Ell(x + 1.0 * k, y + 1.8 * k, 8.4 * k, 2.8 * k), Ell(x + 5.6 * k, y + 1.2 * k, 4.6 * k, 1.9 * k)],
+                 CLOUD_HOLLOW, sh=None, line=False)
+            Ell(x + 2.0 * k, y + 2.0 * k, 4.6 * k, 1.5 * k).draw(d, fill=CLOUD_DEEP)
+
+
+def _slate(d, f, r):
+    """The storm fields' ground: dark blue-grey rock lying flat, split by a seam or two, and here and there a
+    flake of it lifted, pale along its broken edge. Nothing near the tile's edges, which are its colour."""
+    ground_fill(d, STORM_SLATE)
+    seam = shade(STORM_SLATE, 1.0)
+    pale = lit(STORM_SLATE, 0.32)
+    if f in (0, 2, 3):
+        pts = (((0.30, 0.62), (0.42, 0.55), (0.52, 0.58), (0.66, 0.46)),
+               ((0.34, 0.40), (0.46, 0.47), (0.58, 0.42), (0.70, 0.52)),
+               ((0.38, 0.70), (0.46, 0.60), (0.44, 0.50), (0.56, 0.40)))[(0, 0, 1, 2)[f]]
+        line = [iso(u, v) for (u, v) in pts]
+        stroke(d, [(x, y + 0.7) for (x, y) in line], 0.9, lit(STORM_SLATE, 0.18))
+        stroke(d, line, 0.9, seam)
+    if f in (1, 3):
+        x, y = iso(*((0.50, 0.50) if f == 1 else (0.38, 0.40)))
+        flake = Poly([(x - 6.0, y + 0.4), (x - 1.8, y - 2.0), (x + 5.4, y - 1.2), (x + 6.4, y + 0.8), (x + 0.4, y + 2.2)])
+        flake.draw(d, fill=pale)
+        stroke(d, [(x - 6.0, y + 0.9), (x + 0.4, y + 2.7), (x + 6.4, y + 1.3)], 0.8, seam)
+
+
+def _constellation(d, stars, k=1.0):
+    """A small constellation in gold let into a flag: the line between its stars, then the stars."""
+    pts = [iso(u, v) for (u, v, _) in stars]
+    stroke(d, pts, 0.7 * k, mix(STAR_GOLD, STAR_SLAB, 0.35))
+    for (x, y), (_, _, big) in zip(pts, stars):
+        sparkle(d, x, y, (2.6 if big else 1.8) * k, STAR_GOLD, core=(255, 248, 214))
+
+
+def _star_paving(d, f, r):
+    """The star court's floors: a midnight-blue flag a cell, built in pieces as a gate's floor is (its joints the
+    tiles' own edges: GroundEdges takes no part), a faint lit bevel along its two far edges. The plain ones (0, 1)
+    have a faint mottle and no more; the others (2, 3) are set with a small constellation in gold line, which is
+    a flag in three, picked by a hash of their own (Tile.StarPaving.variantAt) so a floor of them is no lattice of
+    stars. Not lit."""
+    ground_fill(d, shade(STAR_SLAB, 1.1))
+    g = 0.04
+    Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)]).draw(d, fill=STAR_SLAB)
+    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.8,
+           lit(STAR_SLAB, 0.4))
+    if f == 0:
+        x, y = iso(0.42, 0.58)
+        Ell(x, y, 9.0, 3.0).draw(d, fill=lit(STAR_SLAB, 0.08))
+    elif f == 1:
+        x, y = iso(0.6, 0.4)
+        Ell(x, y, 8.0, 2.6).draw(d, fill=shade(STAR_SLAB, 0.25))
+    elif f == 2:      # a plough of five
+        _constellation(d, ((0.28, 0.62, True), (0.40, 0.58, False), (0.50, 0.48, False), (0.62, 0.44, True),
+                           (0.70, 0.30, False)))
+    else:             # a kite of four, a fifth beside it
+        _constellation(d, ((0.36, 0.40, True), (0.54, 0.34, False), (0.62, 0.52, True), (0.42, 0.60, False),
+                           (0.36, 0.40, True)))
+        x, y = iso(0.70, 0.66)
+        sparkle(d, x, y, 1.6, STAR_GOLD, core=(255, 248, 214))
+
+
+def _nest(d, f, r):
+    """A roc's nest on the eyries' earth, a cell across and low: a ring of sticks laid crossing one another round
+    a hollow lined with down; two great eggs in it, broken shell, nothing, a feather or two caught in it. Hollow
+    and low, its sticks drawn as sticks, so a nest never reads as a bush."""
+    shadow(d, 40, 94, 22, 7)
+    stick = NEST_STICK
+    cx, cy = 40.0, 88.0
+    # the ring, its hollow, the down lining it
+    blob(d, [Ell(cx, cy, 19.0, 8.2), Ell(cx - 6.0, cy + 1.2, 10.0, 6.0), Ell(cx + 6.5, cy + 0.8, 10.0, 6.0)], stick,
+         sh=(1.6, 1.4), tone=shade(stick, 0.6), lw=1.0 * PROP_INK)
+    Ell(cx, cy - 1.2, 13.0, 4.8).draw(d, fill=shade(stick, 1.4))
+    Ell(cx + 0.6, cy - 0.6, 11.0, 3.8).draw(d, fill=NEST_DOWN)
+    Ell(cx - 2.0, cy - 1.6, 6.0, 1.8).draw(d, fill=lit(NEST_DOWN, 0.5))
+    # what is in it
+    if f == 0:      # two great eggs, speckled
+        for (x, y, rx, ry) in ((cx - 4.2, cy - 3.6, 3.8, 4.8), (cx + 3.6, cy - 2.8, 3.5, 4.4)):
+            cel(d, Ell(x, y, rx, ry), EGG, sh=(1.0, 0.8), hi=(0.8, 0.8), hi_tone=(255, 252, 242), lw=0.8)
+            for (ox, oy) in ((-1.2, -1.4), (1.0, 0.6), (-0.4, 1.8)):
+                Ell(x + ox, y + oy, 0.55, 0.45).draw(d, fill=(170, 150, 120))
+    elif f == 1:    # broken shell
+        for (x, y, flip) in ((cx - 4.0, cy - 2.2, 1), (cx + 4.4, cy - 1.6, -1)):
+            shell = Poly([(x - 3.6 * flip, y + 1.2), (x - 3.4 * flip, y - 1.6), (x - 2.0 * flip, y - 0.4), (x - 0.8 * flip, y - 2.6),
+                          (x + 0.6 * flip, y - 0.6), (x + 2.0 * flip, y - 2.2), (x + 3.2 * flip, y + 1.2), (x, y + 2.4)])
+            cel(d, shell, EGG, sh=(0.6, 0.6), lw=0.7)
+    elif f == 3:    # a feather or two
+        for (x, y, a, ln) in ((cx - 3.0, cy - 2.4, -18, 11.0), (cx + 5.0, cy - 1.2, 200, 8.5)):
+            leaf(d, x, y, a, ln, 2.6, (236, 236, 244), vein=True)
+    # the sticks: crossing one another round the ring, in front of the hollow and along its back
+    for (a0, a1, rad) in ((200, 250, 1.0), (235, 285, 0.95), (275, 325, 1.0), (310, 355, 0.95), (345, 25, 1.0),
+                          (20, 70, 0.96), (55, 105, 1.0), (95, 140, 0.95), (130, 175, 1.0), (160, 210, 0.96)):
+        p0 = (cx + math.cos(math.radians(a0)) * 17.0 * rad, cy + math.sin(math.radians(a0)) * 7.0 * rad)
+        p1 = (cx + math.cos(math.radians(a1)) * 17.0 * rad, cy + math.sin(math.radians(a1)) * 7.0 * rad)
+        stroke(d, [p0, p1], 1.1, shade(stick, 1.1))
+        stroke(d, [(p0[0], p0[1] - 0.6), (p1[0], p1[1] - 0.6)], 0.6, lit(stick, 0.4))
+    # a stick or two sticking out of it
+    for (x0, y0, x1, y1) in (((21.5, 86.5, 16.5, 83.0), (58.0, 90.5, 63.5, 88.0)), ((22.0, 90.0, 17.0, 92.0),),
+                             ((57.5, 85.5, 62.5, 82.0), (24.0, 92.5, 19.0, 94.5)), ((59.0, 89.0, 64.5, 90.5),))[f]:
+        stroke(d, [(x0, y0), (x1, y1)], 1.2, shade(stick, 0.9))
+
+
+def _lightning_rod(d, f, r):
+    """A lightning rod, the Aerie's road light: a brass rod on a stone foot, a crackle of pale blue light jumping
+    from its point, which lights the ground round it in the game (TerrainPainter). One has brass coils wound on it,
+    one a brass ball under its point, one a little vane; the crackle jumps another way from each."""
+    shadow(d, 40, 95, 11, 4.6)
+    _iso_box(d, 0.34, 0.66, 0.34, 0.66, 0, 7, ROD_STONE)
+    cel(d, RRect(36.4, 79.5, 43.6, 85.5, 1.2), shade(ROD_BRASS, 0.3), sh=(1.0, 0.0), lw=0.9)
+    cel(d, Poly([(38.6, 82), (39.5, 30), (40.5, 30), (41.4, 82)]), ROD_BRASS, sh=(0.7, 0.0), lw=0.9)
+    stroke(d, [(39.6, 78), (39.9, 34)], 0.6, lit(ROD_BRASS, 0.6))
+    cel(d, Poly([(39.0, 31), (40, 20), (41.0, 31)]), lit(ROD_BRASS, 0.3), sh=None, lw=0.8)
+    if f == 1:      # coils wound on it
+        for y in (52.0, 55.5, 59.0, 62.5):
+            cel(d, Ell(40, y, 3.2, 1.3), shade(ROD_BRASS, 0.2), sh=None, lw=0.7)
+    elif f == 2:    # a brass ball under its point
+        cel(d, Ell(40, 36.5, 3.6, 3.6), ROD_BRASS, sh=(1.0, 1.0), hi=(0.8, 0.8), hi_tone=lit(ROD_BRASS, 0.8), lw=0.9)
+    elif f == 3:    # a little vane
+        cel(d, Poly([(40.6, 44.0), (49.0, 41.5), (47.5, 44.5), (49.0, 47.5), (40.6, 46.5)]), shade(ROD_BRASS, 0.15), sh=None,
+            lw=0.8)
+    # the crackle at its point: a soft glow, and a zigzag of light with a white core
+    Ell(40, 20, 7.5, 7.5).draw(d, fill=LIGHTNING + (90,))
+    Ell(40, 20, 3.6, 3.6).draw(d, fill=LIGHTNING + (170,))
+    arcs = (((40, 20), (44.5, 15.5), (42.5, 13.0), (47.5, 8.5)), ((40, 20), (35.5, 15.0), (37.5, 12.5), (33.0, 8.0)),
+            ((40, 20), (43.5, 14.0), (39.5, 11.5), (42.0, 6.0)), ((40, 20), (36.0, 16.0), (39.0, 13.5), (35.5, 9.5)))[f]
+    stroke(d, list(arcs), 1.5, LIGHTNING)
+    stroke(d, list(arcs), 0.6, (255, 255, 255))
+    Ell(40, 20, 1.5, 1.5).draw(d, fill=(255, 255, 255))
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -4979,6 +5151,11 @@ TILES = [
     (115, "blackwater", POOL, _blackwater),
     (116, "giant_flower", PROP, _giant_flower),
     (117, "glowcap", PROP, _glowcap),
+    (118, "cloud", POOL, _cloud),
+    (119, "slate", GROUND, _slate),
+    (120, "star_paving", GROUND, _star_paving),
+    (121, "nest", PROP, _nest),
+    (122, "lightning_rod", PROP, _lightning_rod),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -5004,7 +5181,7 @@ VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64}
 
 # Pools whose four frames are variants picked by position, as the ground's are, not an animation
 # (Tile.animates in Tile.scala)
-STILL_POOLS = {17, 115}
+STILL_POOLS = {17, 115, 118}
 
 
 # Props drawn bigger than they are authored, about their foot (PropDraw)

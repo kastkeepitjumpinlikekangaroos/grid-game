@@ -40,7 +40,8 @@ class GoldTest {
     assertEquals(Seq(7, 10, 30, 27, 26, 7, 30, 8, 34,
       26, 6, 9, 32, 10, 6, 26, 34, 6, 10, 7, 28, 9, 7, 27, 32, 6, 8, 6, 31, 9, 7, 32, 28, 8, 8, 5, 33, 5, 7, 30, 34, 5, 9, 7, 32,
       10, 29, 6, 33, 6,
-      31, 5, 33, 5, 6), mobs.map(Gold.droppedBy))
+      31, 5, 33, 5, 6,
+      8, 7, 32, 6, 30), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -59,14 +60,18 @@ class GoldTest {
     assertEquals("nothing for nothing", 0, Gold.paidFor(CharacterId.GiantRat, 0))
     assertEquals(0, Gold.paidFor(CharacterId.Wizard, 50))
     // As they stand: the nine zones' first nine, then each one's other four, then their escorts; then each
-    // zone added since, its five (the Hollow's, the Tangle's). The Cinderlands' brutes, glasshorns and
-    // salamanders and the Hollow's crows were asked for again as the Tangle came beside them (their camps moved)
+    // zone added since, its five (the Hollow's, the Tangle's, the Aerie's and its escort), then the west column's
+    // other two escorts, written with the Aerie (Hue's, Skye's). The Cinderlands' brutes, glasshorns and
+    // salamanders and the Hollow's crows were asked for again as the Tangle came beside them (their camps moved),
+    // and the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did
     assertEquals(Seq(350, 400, 750, 680, 520, 280, 600, 480, 680,
-      160, 210, 480, 160, 150, 150, 610, 310, 340, 270, 180, 170, 490, 180, 260, 280, 130, 240, 210, 190,
+      160, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 180, 260, 280, 130, 240, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 170, 140,
       200, 200, 200, 200, 200, 200, 200, 200, 400,
-      400, 730, 120, 400, 110,
-      740, 80, 630, 150, 110), QuestDef.all.map(_.reward))
+      400, 730, 120, 400, 160,
+      740, 80, 630, 150, 110,
+      360, 240, 580, 170, 140, 200,
+      200, 400), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {
@@ -79,6 +84,10 @@ class GoldTest {
     assertEquals("one gate", Gold.EscortGate, Gold.paidForEscort("citadel", "necropolis"))
     assertEquals("two", 2 * Gold.EscortGate, Gold.paidForEscort("tundra", "citadel"))
     assertEquals("corner to corner, four", 4 * Gold.EscortGate, Gold.paidForEscort("tundra", "acropolis"))
+    // the west column's ring: Lady Vesper's and Hue's a gate each, Skye's two (through the Hollow, then north again)
+    assertEquals(Gold.EscortGate, Gold.paidForEscort("aerie", "hollow"))
+    assertEquals(Gold.EscortGate, Gold.paidForEscort("hollow", "tangle"))
+    assertEquals(2 * Gold.EscortGate, Gold.paidForEscort("tangle", "aerie"))
     assertEquals("nothing to stay where they are", 0, Gold.paidForEscort("dunes", "dunes"))
     assertEquals("nor to or from somewhere that is no zone of the nine", 0, Gold.paidForEscort("citadel", "citadel_tavern"))
     assertEquals(0, Gold.paidForEscort(null, "dunes"))

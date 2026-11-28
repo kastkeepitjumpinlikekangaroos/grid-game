@@ -137,6 +137,7 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     case "dunes" => Face.Gold
     case "hollow" => Face.Pumpkin
     case "tangle" => Face.Jungle
+    case "aerie" => Face.Brass
     // A building's inside: lamplight's gold, whichever town it is in
     case z if WorldRegistry.isMmoInterior(z) => Face.Gold
     case _ => Face.Leaf

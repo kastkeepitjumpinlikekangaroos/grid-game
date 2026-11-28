@@ -22,7 +22,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 166, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 171, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -35,8 +35,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 - **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs,
   and a traveller in each town: a name, what they are, the roster character whose look they wear, the
   name a map calls them by) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
-  kill and how many, and what its giver says at each stage; and the nine escorts, each a traveller
-  taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks:
+  kill and how many, and what its giver says at each stage; and the twelve escorts, each a traveller
+  taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
+  of the nine in a ring of their own and those of the zones added west of them in another, every ring
+  whole since the Aerie, 2026-11-27, so `Escort.ringless` is empty:
   design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
@@ -137,7 +139,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; nineteen layers of the thirty-one the renderer's
+  ground built in pieces, and blocks, take none; twenty-one layers of the thirty-one the renderer's
   five bits a layer have room for, and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
@@ -173,7 +175,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
-   nineteen are taken). A new layer goes where it lies among the others, those above it moving up a
+   twenty-one are taken). A new layer goes where it lies among the others, those above it moving up a
    number: a layer's number is its place in that order and nothing else (the Tangle's blackwater went in
    under the water, and every golden frame drawn with the old numbers and the new was the same bytes),
    and each array beside the order takes its entry at the same place. A ground

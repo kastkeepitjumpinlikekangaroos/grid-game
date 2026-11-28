@@ -555,6 +555,8 @@ object GoldenFrames {
     // The Tangle's jungle over the meadow's grass (no lobby map has the jungle's tiles); its fireflies drift
     // only on a clock that moves, so none here
     Scene("edge_jungle", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("jungle")),
+    // The Aerie's sky above its sea of cloud over the meadow's grass (no lobby map has the Aerie's tiles); nothing falls
+    Scene("edge_clouds", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("clouds")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach

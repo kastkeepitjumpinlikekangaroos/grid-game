@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-166; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-171; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are 45 of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are sixty of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -218,6 +218,18 @@ private[model] object Mobs {
     mob(Bloodfly, "Bloodfly", "The blackwater breeds them the size of dogs. They come in a whine, and each leaves a little poison.",
       "mob_bloodfly", MOB_STING, health = 35, pace = 0.92f, runs(aggro = 10f, every = 900)),
     mob(ArmyAnt, "Army Ant", "The sunken temple's floor moves. Each bite is nothing; there is never one.",
-      "mob_ant", MOB_NIP, health = 40, pace = 0.82f, runs(aggro = 9f, every = 800))
+      "mob_ant", MOB_NIP, health = 40, pace = 0.82f, runs(aggro = 9f, every = 800)),
+
+    // ── The Aerie: the high meadows, the windswept steps, the eyries, the storm fields, the star court ──
+    mob(CloudSheep, "Cloud Sheep", "A little cloud on four legs, and there are always more. It butts whoever walks through the flock.",
+      "mob_cloudsheep", MOB_GORE, health = 60, pace = 0.84f, runs(aggro = 9f, every = 1000)),
+    mob(Squall, "Squall", "A gust that never blew out. It is on you before you turn, and what it does is scratch.",
+      "mob_squall", MOB_CLAWS, health = 45, pace = 0.92f, runs(aggro = 11f, every = 900)),
+    mob(RocHatchling, "Roc Hatchling", "Not yet fledged, already the size of a house, and always hungry. Its beak shuts once.",
+      "mob_hatchling", MOB_CHOMP, health = 220, pace = 0.38f, lumbers(aggro = 7f, every = 1800)),
+    mob(Thunderling, "Thunderling", "A scrap of storm with a temper. It keeps a few cells off and lets fly.",
+      "mob_thunderling", MOB_ZAP, health = 45, pace = 0.82f, runs(aggro = 10f, every = 900, standOff = 3.5f)),
+    mob(Orrery, "Orrery", "The star court's brass heavens, still turning, and walking now. Slow, and its planets are heavy.",
+      "mob_orrery", MOB_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
   )
 }

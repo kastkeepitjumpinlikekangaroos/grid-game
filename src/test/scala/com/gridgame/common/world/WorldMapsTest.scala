@@ -70,7 +70,7 @@ class WorldMapsTest {
       Map("The Tundra" -> "snow", "The Wildwood" -> "sky", "The Archipelago" -> "sea",
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
         "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky",
-        "The Hollow" -> "dusk", "The Tangle" -> "jungle"),
+        "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds"),
       realm.regions.map(r => r.name -> r.background).toMap)
     assertEquals("everyone arrives in the Citadel", Seq("The Citadel"), realm.regions.filter(_.hub).map(_.name))
     assertEquals(realm.regions.find(_.hub).get, realm.hub)
@@ -221,13 +221,15 @@ class WorldMapsTest {
     // on the border, and each gate names the sky across for the light to follow (design/mmo.md, *The
     // world*). Counted where a ground is one zone's alone: snow and ice, the graveyard's grass, scorched
     // rock and ash, deep sand, and the Hollow's autumn grass (each with the quiet variants of it its lands
-    // are laid in) are laid by no zone beside theirs.
+    // are laid in) are laid by no zone beside theirs; nor the Aerie's grass in flower and its slate (the Tundra and
+    // the Hollow lay grass only by their far borders, where the Wildwood's and the Tangle's comes in).
     val ground: Map[String, Set[Tile]] = Map(
       "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
       "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
       "cinderlands" -> Set(Tile.Cinder, Tile.Scoria, Tile.Ash),
       "dunes" -> Set(Tile.Dune, Tile.Ripples),
-      "hollow" -> Set(Tile.AutumnGrass, Tile.RedLeaves, Tile.Heather))
+      "hollow" -> Set(Tile.AutumnGrass, Tile.RedLeaves, Tile.Heather),
+      "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate))
     // what is built, not grown: no zone's ground in particular (a field's rows among it, the pumpkins' too)
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
       Tile.Wheat, Tile.Furrows, Tile.Pumpkins)
@@ -259,7 +261,7 @@ class WorldMapsTest {
         counted += 1
       }
     }
-    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes and the Hollow: one from each zone beside them",
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow and the Aerie: one from each zone beside them",
       ground.keys.toSeq.map(z => Seq("north", "east", "south", "west").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum, counted)
   }
 

@@ -1206,6 +1206,71 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Aerie's (plans/mmo-zones-4-aerie.md; scripts/generate_tiles.py, *The Aerie*): peaks above a sea of cloud.
+  // The cloud its peaks stand in, the dark slate of its storm fields, the star court's midnight paving, a roc's nest
+  // and the lightning rods that light its roads.
+
+  /** The top of a cloud, which the Aerie's peaks stand in: a step under white, soft blue hollows in it, flown over
+    * as water is (nobody stands on it). Its four frames are four stillnesses picked by position, not an animation,
+    * and the hollows are soft and scattered, so a sea of it is no lattice. A layer of its own in [[GroundEdges]],
+    * the lowest but open space's: every ground that meets it stands on a drop of bare rock over it. */
+  case object Cloud extends Tile {
+    val id = 118
+    val name = "cloud"
+    val walkable = false
+    override val form: TileForm = TileForm.Pool
+    override val stopsProjectiles: Boolean = false
+    override def animates: Boolean = false
+    val color = 0xFFE8EEF8 // A step under white
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Dark blue-grey rock, flat, a seam or two a cell: the ground of the Aerie's storm fields. A layer of its own in
+    * [[GroundEdges]], high in the order: only grass spills over it. */
+  case object Slate extends Tile {
+    val id = 119
+    val name = "slate"
+    val walkable = true
+    val color = 0xFF4F5878 // Storm slate
+  }
+
+  /** Midnight-blue flags, one in three set with a small constellation in gold line: the floors of the Aerie's star
+    * court. Built in pieces, as a gate's floor is (GroundEdges takes no part); not lit. Which flags have a
+    * constellation is by a hash of their own, so a floor of it is no lattice of stars. */
+  case object StarPaving extends Tile {
+    val id = 120
+    val name = "star_paving"
+    val walkable = true
+    val color = 0xFF2F3A6B // Star paving
+    override def variantAt(x: Int, y: Int): Int =
+      if (Tile.oneIn(x, y, 3)) 2 + (Tile.scattered(x, y) & 1) else Tile.scattered(x, y) & 1
+  }
+
+  /** A roc's nest of sticks, a cell across and low, in the Aerie's eyries: with eggs, with broken shell, empty, with a
+    * feather or two. Set out in twos and threes, so its variant is scattered. */
+  case object Nest extends Tile {
+    val id = 121
+    val name = "nest"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Dirt
+    val color = 0xFF96704A // Sticks
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A brass lightning rod on a stone foot, a crackle of light at its tip, which lights the ground round it a pale blue
+    * in the game: the Aerie's road light, and what stands in rings in its storm fields and round its Storm Spire. Set
+    * out at even steps, so its variant is scattered. */
+  case object LightningRod extends Tile {
+    val id = 122
+    val name = "lightning_rod"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFBFE8FF // Lightning
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1220,7 +1285,8 @@ object Tile {
     Wheat, Furrows, Reeds, Stump, Scarecrow, Signpost, Brazier, Pylon, Urn, Campfire, StandingStone,
     Threshold, Floorboards, Rug, TavernSign, ShopSign, BankSign, Table, Barrel, Counter, Shelf, Hearth, Strongbox,
     AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron,
-    JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap
+    JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap,
+    Cloud, Slate, StarPaving, Nest, LightningRod
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

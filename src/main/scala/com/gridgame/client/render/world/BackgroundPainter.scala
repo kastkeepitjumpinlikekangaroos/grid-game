@@ -8,8 +8,8 @@ import org.lwjgl.opengl.GL11._
 import com.gridgame.client.gl.{GLTexture, RenderQuality, ShapeBatch, TextureRegion}
 
 /**
- * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk, the Tangle's jungle or a building's
- * dark behind the map,
+ * The sky, sea, city, desert, space, snowfield, volcano, night, the Hollow's dusk, the Tangle's jungle, the Aerie's sea of
+ * cloud or a building's dark behind the map,
  * by the background the frame is under (its row of Backgrounds, by its id: a new background is a
  * method here and its case in `renderBackground`). It
  * only shows past the edge of the map, so it is drawn into a cached target of its own, redrawn every
@@ -57,6 +57,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 9 => drawIndoorsBg()
       case 10 => drawDuskBg()
       case 11 => drawJungleBg()
+      case 12 => drawCloudsBg()
       case _ => drawSkyBg()
     }
   }
@@ -698,6 +699,74 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       shapeBatch.strokeLine(x + sway * 0.5f, top + ln * 0.5f, x + sway, top + ln, 1.6f, 0.08f, 0.22f, 0.10f, 1f)
       shapeBatch.fillOval(x + sway * 0.5f + 3f, top + ln * 0.55f, 4f, 2.2f, 0.14f, 0.34f, 0.15f, 1f, 10)
       shapeBatch.fillOval(x + sway - 3f, top + ln * 0.9f, 3.6f, 2f, 0.14f, 0.34f, 0.15f, 1f, 10)
+      i += 1
+    }
+  }
+
+  /** The Aerie's (plans/mmo-zones-4-aerie.md): all sky above the weather, a deep clear blue overhead paling to the
+    * horizon and the sun high with a thin halo; below the horizon not hills but the tops of a sea of cloud in three
+    * ranks, the far one blue with distance and the nearest white, and two far peaks standing out of it, snow on
+    * their tops. Nothing in it moves but the cloud, slowly. */
+  private def drawCloudsBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    val horizon = h * 0.44f
+    verticalGradient(0f, horizon, w, 0.15f, 0.42f, 0.88f, 0.70f, 0.85f, 1f)
+    // the horizon's own blue on down behind the far rank of cloud, whose sheet begins under it (left bare, the
+    // target's dark showed between the sky and the cloud's tops in a band across the screen)
+    shapeBatch.fillRect(0f, horizon, w, h * 0.10f, 0.70f, 0.85f, 1f, 1f)
+    val px = (camOffX * 0.02).toFloat
+    // the sun, high, a thin halo round it
+    val sx = w * 0.74f + px * 0.1f; val sy = h * 0.13f
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(sx, sy, 78f, 78f, 1f, 0.95f, 0.80f, 0.34f, 0f, 40)
+    shapeBatch.setAdditiveBlend(false)
+    shapeBatch.strokeOval(sx, sy, 36f, 36f, 1.4f, 1f, 1f, 1f, 0.40f, 48)
+    shapeBatch.fillOval(sx, sy, 15f, 15f, 1f, 0.98f, 0.88f, 1f, 32)
+    // two far peaks standing out of the cloud, slate with snow on their tops
+    var k = 0
+    while (k < 2) {
+      val span = w + 600f
+      val x = (((hash(6100 + k * 13).toFloat * span + px * 0.25f) % span) + span) % span - 300f
+      val ph = h * (0.16f + 0.06f * k)
+      val pw = ph * (1.05f + 0.25f * hash(6101 + k * 13).toFloat)
+      val base = horizon + h * 0.06f
+      _fxXs(0) = x - pw; _fxYs(0) = base
+      _fxXs(1) = x; _fxYs(1) = base - ph
+      _fxXs(2) = x + pw * 0.85f; _fxYs(2) = base
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 3, 0.48f, 0.56f, 0.72f, 1f)
+      // its shaded side
+      _fxXs(0) = x; _fxYs(0) = base - ph
+      _fxXs(1) = x + pw * 0.85f; _fxYs(1) = base
+      _fxXs(2) = x + pw * 0.15f; _fxYs(2) = base
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 3, 0.40f, 0.47f, 0.62f, 1f)
+      // snow on its top
+      _fxXs(0) = x - pw * 0.30f; _fxYs(0) = base - ph * 0.70f
+      _fxXs(1) = x; _fxYs(1) = base - ph
+      _fxXs(2) = x + pw * 0.25f; _fxYs(2) = base - ph * 0.70f
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 3, 0.94f, 0.96f, 1f, 1f)
+      k += 1
+    }
+    // the cloud: three ranks of tops, each over a sheet of its own colour to the foot of the screen, the far one
+    // blue with distance, the nearest white
+    drawCloudRank(w, h, horizon + h * 0.05f, 15f, 14, 6200, px * 0.35f, 0.02f, 0.62f, 0.72f, 0.88f, 0.74f, 0.82f, 0.94f)
+    drawCloudRank(w, h, h * 0.62f, 24f, 10, 6300, px * 0.7f, 0.035f, 0.70f, 0.78f, 0.92f, 0.86f, 0.91f, 0.98f)
+    drawCloudRank(w, h, h * 0.80f, 36f, 8, 6400, px * 1.2f, 0.05f, 0.76f, 0.83f, 0.95f, 0.95f, 0.97f, 1f)
+  }
+
+  /** One rank of the Aerie's sea of cloud across the screen: a sheet of its colour from `topY` down to the foot of
+    * the screen and over its top edge `n` fat clouds side by side, drifting slowly with the camera, lit on top
+    * (`lr`..: the shaded underside, `br`..: the lit tops). */
+  private def drawCloudRank(w: Float, h: Float, topY: Float, scale: Float, n: Int, seed: Int, parallax: Float, speed: Float,
+                            sr: Float, sg: Float, sb: Float, br: Float, bg: Float, bb: Float): Unit = {
+    shapeBatch.fillRect(0f, topY, w, h - topY, sr, sg, sb, 1f)
+    val span = w + 4f * scale
+    var i = 0
+    while (i < n) {
+      val baseX = (i + hash(seed + i * 7).toFloat * 0.6f) * span / n
+      val x = (((baseX + animationTick * speed + parallax) % span) + span) % span - 2f * scale
+      val y = topY + (hash(seed + i * 7 + 3).toFloat - 0.5f) * scale * 0.5f
+      val s = scale * (0.85f + hash(seed + i * 7 + 5).toFloat * 0.5f)
+      drawCelCloud(x, y, s, sr * 0.86f, sg * 0.88f, sb * 0.94f, sr, sg, sb, br, bg, bb)
       i += 1
     }
   }

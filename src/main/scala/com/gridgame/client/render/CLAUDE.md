@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk or jungle behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle or clouds behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -129,7 +129,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   the volcano, graveyard and desert maps lava, scorched rock, ash, the graveyard's grass and the
   desert's deep sand each have a layer, and so, low among them, do the two pavings (flagstones and
   cobbles: below), and since the Hollow, on top of them all, its autumn grass, and since the Tangle,
-  under the water, its black water; nineteen, five bits each in a quad's colour, with room for
+  under the water, its black water, and since the Aerie its cloud, the lowest of all but open space, and its
+  slate, under the grass; twenty-one, five bits each in a quad's colour, with room for
   thirty-one. A layer's number is its place in the order they lie over one another and nothing else: a
   new one goes where it lies, those above it moving up a number, and when the Tangle's went in under the
   water every golden frame drawn with the old numbers and the new was the same bytes. At each
@@ -138,7 +139,14 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   cells keeps its edge on the cells' own edge, a corner is rounded, and a staircase turns into a
   curve. The higher ground is inked along its edge as the characters are, and stands on a riser
   where the edge faces the camera: a step of soil or snow, or, for the deck over open space, its
-  hull, nearly three times as tall (`GroundEdges.RiserHeights`). Water carries foam where anything
+  hull, nearly three times as tall (`GroundEdges.RiserHeights`). **Whatever ground meets the Aerie's
+  cloud stands on a drop of bare rock**, the hull's height, whichever ground it is and whatever riser it
+  has of its own (`GroundEdges.CliffRiser`: one rule in `shade` and the shader, keyed on the cloud's layer
+  being the lower, not a riser of the cloud's: a layer's riser is the higher ground's, and every ground of
+  the Aerie meets the cloud somewhere, so grass over it was a step of soil a few units tall and gravel
+  nothing at all), and the cloud carries a soft blue-grey shade a little way out from the foot of it (its
+  shore, faded as space's glow is): peaks standing out of a sea of cloud (2026-11-27, my call; the
+  golden frames' scenes in the Aerie hold it). Water carries foam where anything
   meets it, lava a band of its white heat fading into it under a step of dark crust, and space a
   glow that fades out from the deck's edge, the field that keeps the arena
   in; a pixel showing the cell's own ground is left alone, so its tile shows through. Ground built in
@@ -167,7 +175,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     in the ground phase.
   - `GroundEdges.shade` is the same thing on the CPU, line for line, for the menus' map pictures
     (ui/MapArt); `GroundEdgesTest` holds it to one edge, the same drawn from either cell it passes
-    between, mirrored with the ground, never over the middle of a cell. A change to one is a change
+    between, mirrored with the ground, never over the middle of a cell, and holds the cloud's drop: grass,
+    dirt and slate over the cloud each on rock as tall as the hull, grass over a path still on its soil and
+    dirt over water on nothing, and no rock in front of the cloud (it failed with the rule taken out). A change to one is a change
     to the other. Nothing is drawn at a cell's centre, so a player stands on what their cell is; a
     riser and its foam come closest, hanging into a pool in a corner of higher ground.
   - The layers are read from the map once, by whoever loads it and on its thread (`TerrainTables`:
@@ -844,7 +854,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow, fifty-five since the Tangle), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
@@ -867,7 +877,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     of gold does): the talk with nobody to stand by, up until it is put away, we walk up to someone other
     than whoever we stood by as it came up, or `QuestPanel.ArrivalMs` is over.
   The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
-  (the other fifty-three where each stands: the town's second beside the first, the wilds' three by
+  (the other sixty where each stands: the town's second beside the first, the wilds' three by
   their ways, the travellers on the first's other side, two players beside each for scale),
   `escort_talk_offer`, `escort_walking`, `escort_fight`, `escort_failed`, `escort_taken`, `escort_home`, `escort_log`, `quest_talk_offer`, `_underway`, `_ready` (the
   keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the
@@ -1197,6 +1207,16 @@ vines hanging down; nothing in it moves but the weather. Its weather is fireflie
 out, the embers' weather fewer and slower (`KIND_AUTO`, added light). The HUD letters its regions in
 mint on a deep green (`Face.Jungle`).
 
+`clouds` is the Aerie's (2026-11-27: design/mmo.md, *How it looks*), graded with the bright ones at the sky's
+own ambient, 0.625 (my call: it is the sky's light with nothing over it, and its ground is the brightest in
+the world, cloud a step under white; the render audit's edges were not measured on its grounds). Its sky
+(`drawCloudsBg`) is above the weather: a deep clear blue overhead paling to the horizon, the sun high with a
+thin halo, and below the horizon not hills but the tops of a sea of cloud in three ranks (`drawCloudRank`:
+each a sheet of its colour to the foot of the screen with fat cel clouds along its top, lit on top), the far
+one blue with distance and the nearest white, two far peaks with snow on their tops standing out of the
+far rank; nothing moves in it but the cloud, drifting slowly. It has no weather. The HUD letters its regions
+in brass inked in midnight blue (`Face.Brass`).
+
 **A background is a row** (`Backgrounds`, in core, since 2026-11-27: plans/mmo-zones-1-groundwork.md).
 Its name (one of common/model `Background.Names`, which the map editor offers), its id (what the frame
 keeps, `bgType`, and `world/BackgroundPainter` draws its sky by), its grade (`Bright`, the daylight
@@ -1243,7 +1263,9 @@ A `hearth` is a brazier's fire a little wider and redder, low in the wall at the
 its fire, out in its briars) is the one green light a prop sheds: the green of its brew (0.62, 1, 0.42) at
 0.44, 84 wide, swelling and sinking as it bubbles. The Tangle's `glowcap` (glowing toadstools, its lamps
 along its roads and in its dark lands) sheds a cool cyan-green (0.49, 0.96, 0.78) at 0.4, 72 wide, low on
-the ground and breathing slowly, each in its own time. The volcano's embers are weather, as the snow is
+the ground and breathing slowly, each in its own time. The Aerie's `lightning_rod`, its road lights, sheds a
+pale blue (0.62, 0.84, 1) at 0.4, 92 wide, from the crackle at its tip 22 units up: steady but for a flicker
+now and then as the crackle jumps, each rod in its own time. The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot.
 
 ## Performance

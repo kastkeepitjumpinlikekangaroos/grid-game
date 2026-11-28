@@ -119,7 +119,8 @@ from generate_maps import (  # noqa: E402
     CYPRESS, CORAL, CRYPT, BASALT, GATE_FLOOR, GATEHOUSE, CASTLE, BANNER, LAMP,
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH,
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
-    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP)
+    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
+    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD)
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
     FENCE, METAL, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
@@ -185,7 +186,7 @@ CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a
 CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
                      cinderlands=1.866, dunes=1.459, acropolis=1.460,
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
-                     hollow=1.6, tangle=1.6)
+                     hollow=1.6, tangle=1.6, aerie=1.6)
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
 CAMP_STEP = 10                 # camps are looked for on a grid this far apart, each a little off its point
 CAMP_APART = 55                # two camps' middles are this far apart at the least: a fight kept inside one camp's leash
@@ -359,6 +360,8 @@ REGIONS = [
          biome="autumn", mob=("Werewolf", 4)),
     dict(key="tangle", make=places.tangle, col=-1, row=2, R=places.TANGLE_R, rim=8, sky="jungle",
          gate={BLACKWATER: PLANKS, None: PATH}, half=3, biome="jungle", mob=("Caiman", 3)),
+    dict(key="aerie", make=places.aerie, col=-1, row=0, R=places.AERIE_R, rim=8, sky="clouds",
+         gate={CLOUD: PLANKS, None: STONE}, half=3, biome="peaks", mob=("CloudSheep", 5)),
 ]
 
 
@@ -543,6 +546,12 @@ def wall_jungle(face, deep, r, q):        # great trees, palms among them, mosse
     return PALM if q < 0.2 else JUNGLE_TREE
 
 
+def wall_peak(face, deep, r, q):          # mountain, gullies of pine and boulders in it: it rises into snow by itself
+    if r < 0.22 and not face:
+        return PINE if q < 0.5 else ROCK
+    return MOUNTAIN
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -573,6 +582,10 @@ BIOMES = {
     # the Tangle's: its roads lit by the glowing toadstools that grow along them
     "jungle": dict(paving=STONE, ground=GRASS, clump=(JUNGLE_TREE, BUSH), woods=0.14, grain=13, road=PATH, coast=MARSH,
                    bridge=PLANKS, light=(GLOWCAP, 22), wall=wall_jungle, dress=(GLOWCAP, STATUE), kit="jungle"),
+    # the Aerie's: its peaks stand in a sea of cloud (its zone's `sea`), each edge a strand of gravel over a drop of bare
+    # rock (the game draws the rock: GroundEdges); its roads lit by the lightning rods that stand along them
+    "peaks": dict(paving=STONE, ground=GRASS, clump=(PINE, BUSH), woods=0.05, grain=10, road=STONE, coast=GRAVEL,
+                  bridge=PLANKS, light=(LIGHTNING_ROD, 30), wall=wall_peak, dress=(LIGHTNING_ROD, STANDING_STONE), kit="peaks"),
 }
 
 
@@ -821,6 +834,38 @@ LANDS = {
                        stamps=((0.20, lambda s: P.wallbit(s, WALL, 3, 6, URN)), (0.10, lambda s: P.outcrop(s, CLIFF, 3.2, 4.6)),
                                (0.08, lambda s: P.ringlet(s, STATUE, URN, 3, 4)))),
     },
+    # The Aerie's (plans/mmo-zones-4-aerie.md): peaks above a sea of cloud. The high meadows the open country
+    # either gate comes into, alpine grass in flower with tarns and folds of sheep; the windswept steps bare
+    # pale gravel and paving-stone with crags in clumps and rings of stones hung with banners; the eyries brown
+    # earth and crags with the rocs' nests in twos and threes among bones; the storm fields, two islands of dark
+    # slate, the space arenas' violet glass in clumps on it, ringed by lightning rods; the star court round the town and up its
+    # causeway, flagstones through grass, colonnades round floors of midnight paving set with stars. (No old snow
+    # in the meadows, as the plan had: snow is the Tundra's ground alone, and none of it may lie in the Aerie
+    # further in than where the two zones' grounds meet: WorldMapsTest.)
+    "peaks": {
+        "meadows": land("peaks", "the high meadows", patches=((TALL_GRASS, 13, 0.25), (FLOWERS, 10, 0.30)), woods=0.03,
+                        loose=((ROCK, 0.004), (BUSH, 0.003), (PINE, 0.002)),
+                        stamps=((0.10, lambda s: P.pond(s, WATER, None, None, 2.2, 3.8)), (0.08, lambda s: P.copse(s, PINE, BUSH, 2.0, 3.0)),
+                                (0.06, lambda s: P.ringlet(s, STANDING_STONE))),
+                        plots=(0.25, ((1, P.paddock),))),
+        "steps": land("peaks", "the windswept steps", ground=GRAVEL, patches=((STONE, 10, 0.34), (GRASS, 7, 0.12)),
+                      clump=(MOUNTAIN, MOUNTAIN), woods=0.12, grain=9,
+                      loose=((ROCK, 0.008), (STANDING_STONE, 0.004), (BANNER, 0.002)),
+                      stamps=((0.16, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.2)), (0.12, lambda s: P.ringlet(s, STANDING_STONE, BANNER, 3, 4)))),
+        "eyries": land("peaks", "the eyries", ground=DIRT, patches=((GRAVEL, 9, 0.30), (GRASS, 8, 0.18)),
+                       clump=(MOUNTAIN, MOUNTAIN), woods=0.16, grain=10,
+                       loose=((NEST, 0.006), (ROCK, 0.006), (BONES, 0.003), (BUSH, 0.003)),
+                       stamps=((0.22, lambda s: P.cluster(s, (NEST, NEST, BONES))), (0.14, lambda s: P.outcrop(s, MOUNTAIN, 2.0, 3.6)))),
+        "stormfields": land("peaks", "the storm fields", ground=SLATE, patches=((STONE, 7, 0.10),), clump=(OBSIDIAN, OBSIDIAN),
+                            woods=0.05, grain=6, loose=((OBSIDIAN, 0.006), (LIGHTNING_ROD, 0.004), (ROCK, 0.003)),
+                            stamps=((0.14, lambda s: P.ringlet(s, LIGHTNING_ROD, OBSIDIAN, 3, 4)),
+                                    (0.12, lambda s: P.pond(s, WATER, None, OBSIDIAN, 1.8, 3.2, 0.3)))),
+        "court": land("peaks", "the star court", ground=STONE, patches=((GRASS, 9, 0.22), (GRAVEL, 7, 0.12)), woods=0.02,
+                      loose=((COLUMN, 0.005), (RUINS, 0.005), (CRYSTAL, 0.003), (STATUE, 0.002)),
+                      plots=(0.55, ((3, lambda s, w, h: P.colonnade(s, w, h, COLUMN, RUINS, STAR_PAVING, STATUE)),
+                                    (1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, RUINS, STAR_PAVING, CRYSTAL)))),
+                      stamps=((0.16, lambda s: P.wallbit(s, MARBLE, 3, 5, URN)), (0.10, lambda s: P.ringlet(s, COLUMN, CRYSTAL, 3, 4)))),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -851,6 +896,10 @@ MOBS = {
                    briars=("Mandrake", 4)),
     "jungle": dict(mangroves=("Caiman", 3), glades=("DartFrog", 4), canopy=("GiantSloth", 2), bog=("Bloodfly", 5),
                    temple=("ArmyAnt", 5)),
+    # (the Orreries three to a camp, not two: the star court has room for three camps, the town's rim keeping them
+    # off all but the causeway's far end, and two a camp would be six, the least a quest for one may ask)
+    "peaks": dict(meadows=("CloudSheep", 5), steps=("Squall", 4), eyries=("RocHatchling", 3), stormfields=("Thunderling", 4),
+                  court=("Orrery", 3)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -888,12 +937,14 @@ GIVERS = {
               ("sekhem", "boneyard")),
     "acropolis": (("thalia", "town"), ("melissa", "town"), ("unitseven", "town"), ("theron", "hills"), ("pholus", "ruins"),
                   ("dione", "terraces")),
-    # (its traveller, Hue, goes home to the Tangle, which isn't built yet: written with it, the third in
-    # town, by whoever closes the west column's ring; common/model Escort.ringless)
-    "hollow": (("grimm", "town"), ("barnaby", "town"), ("wren", "russet"), ("graves", "manor"), ("hazel", "briars")),
-    # (its traveller, Skye, goes home to the Aerie, which isn't built yet: written with it, the third in town,
-    # by whoever closes the west column's ring; common/model Escort.ringless)
-    "tangle": (("elders", "town"), ("orchid", "town"), ("bodo", "canopy"), ("fenwick", "bog"), ("sura", "temple")),
+    # the zones added since the nine: the west column's travellers are a ring of their own (Hue home to the
+    # Tangle, Skye home to the Aerie, Lady Vesper home to the Hollow), written together with the Aerie, its last
+    "hollow": (("grimm", "town"), ("barnaby", "town"), ("hue", "town"), ("wren", "russet"), ("graves", "manor"),
+               ("hazel", "briars")),
+    "tangle": (("elders", "town"), ("orchid", "town"), ("skye", "town"), ("bodo", "canopy"), ("fenwick", "bog"),
+               ("sura", "temple")),
+    "aerie": (("altair", "town"), ("celeste", "town"), ("vesper", "town"), ("aella", "eyries"), ("gale", "steps"),
+              ("fulmar", "stormfields")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -916,6 +967,8 @@ assert sorted(GIVERS) == sorted(BY_KEY), "givers in every zone"
 #   barrier  what whatever is not its ground is: "range" (what closes its biome in, a land's `wall`:
 #            mountains, forest, mesas) or "sea"
 #   seas     where that is the sea all the same, in a zone closed in by ranges: shapes as a lobe's
+#   sea      what its sea is: (the tile by the land, the tile beyond), (WATER, DEEP) unless it says so (the
+#            Aerie's is cloud): its seas, its share of the sea round the world and its margin are laid in it
 #   lakes    water (or lava) cut out of its ground: (tile, x, y, r) or (tile, x1, y1, x2, y2, r)
 #   roads    seven wide, each through its points: ("city", side) is where the way in on that side of
 #            its region comes out, ("gate", side) the mouth of the pass to its gate on that side
@@ -925,17 +978,18 @@ assert sorted(GIVERS) == sorted(BY_KEY), "givers in every zone"
 # A way over water is a bridge and a way through a range a cut (lay_shape), so a road may be drawn
 # across anything.
 ZONES = {
-    # A hook of land round a frozen bay: the ice out in it walked on, the sea north and west
+    # A hook of land round a frozen bay: the ice out in it walked on, the sea north and west of the bay; south of
+    # it the crags run on west to the pass to the Aerie's gate
     "tundra": dict(
         city=(450, 440), ways=("east", "south", "west"), barrier="range",
         lobes=(("snowfield", 450, 440, 195), ("taiga", 590, 110, 615, 290, 95), ("taiga", 620, 580, 80),
                ("springs", 380, 120, 110), ("icefield", 190, 260, 155), ("icefield", 80, 120, 80),
                ("crags", 110, 520, 260, 610, 100)),
-        seas=((0, 0, 720, 0, 85), (0, 0, 0, 720, 85), (150, 150, 250)),
-        roads=((("city", "east"), ("gate", "east")), (("city", "south"), (385, 598), ("gate", "south"))),
+        seas=((0, 0, 720, 0, 85), (0, 0, 0, 400, 85), (150, 150, 250)),
+        roads=((("city", "east"), ("gate", "east")), (("city", "south"), (385, 598), ("gate", "south")),
+               ((385, 598), (280, 560), (170, 560), ("gate", "west"))),
         trails=((("city", "west"), (270, 410), (200, 300), (150, 200), (90, 120)),
-                ((600, 385), (590, 280), (560, 180), (430, 130)),
-                ((385, 598), (280, 560), (170, 540), (100, 500))),
+                ((600, 385), (590, 280), (560, 180), (430, 130))),
         rivers=(dict(way=((690, 60), (610, 210), (520, 280), (400, 270), (300, 150), (290, 60)), tile=ICE, walked=True),)),
     # A ring of country round a great lake, the sea to the north
     "wildwood": dict(
@@ -1100,6 +1154,29 @@ ZONES = {
                 ((525, 351), (545, 470), (540, 615), (640, 580)),
                 ((560, 320), (615, 405))),
         rivers=(dict(way=((700, 40), (610, 110), (540, 200), (478, 262)), tile=BLACKWATER, reeds=True),)),
+    # Peaks above a sea of cloud (plans/mmo-zones-4-aerie.md): a spiral. The town on the summit in the middle; one
+    # arm of ridge leaving it to the north as a causeway (the star court), turning west along the windswept steps,
+    # south down the eyries and east again through the high meadows to the two gates in the south-east corner:
+    # once round, with a moat of cloud forty cells wide between the arm and the summit all the way. The cloud is
+    # the zone's sea (`sea`: what its seas, its share of the sea round the world and its margin are), flown over
+    # as water is, so the summit and the arm shoot at each other across it. The two roads leave the town by long
+    # bridges straight over the moat; the trail goes the long way round. Off the arm's open side, north-east, two
+    # islands of dark rock stand alone in the cloud, reached by bridges: the storm fields
+    "aerie": dict(
+        city=(335, 330), ways=("north", "east", "south", "west"), barrier="sea", sea=(CLOUD, CLOUD),
+        lobes=(("court", 335, 330, 142), ("court", 335, 215, 335, 80, 70),
+               ("steps", 335, 80, 165, 120, 70), ("steps", 165, 120, 95, 235, 70),
+               ("eyries", 95, 235, 82, 400, 72), ("eyries", 82, 400, 165, 540, 72),
+               ("meadows", 165, 540, 335, 598, 72), ("meadows", 335, 598, 500, 560, 80),
+               ("meadows", 500, 560, 650, 560, 90), ("meadows", 480, 600, 480, 700, 74),
+               ("stormfields", 590, 150, 100), ("stormfields", 640, 345, 70)),
+        roads=((("city", "east"), (520, 420), (590, 500), ("gate", "east")),
+               (("city", "south"), (350, 540), (430, 620), ("gate", "south"))),
+        trails=(((335, 598), (165, 540), (82, 400), (95, 235), (165, 120), (335, 80), ("city", "north")),   # the arm, all the way round
+                ((335, 80), (470, 85), (590, 150)),
+                ((590, 150), (640, 345), (590, 500)),
+                (("city", "west"), (150, 330), (88, 330))),     # a bridge straight over to the eyries
+        rivers=()),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1115,6 +1192,7 @@ GATES = (
     # ...and since the nine, each on the end (a gate's place here seeds its pass), written once both its zones are
     ("hollow", "necropolis", 440),
     ("tangle", "cinderlands", 250), ("hollow", "tangle", 500),
+    ("aerie", "tundra", 560), ("aerie", "hollow", 480),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}
@@ -1465,8 +1543,10 @@ class Block:
         self.w, self.h = self.x1 - self.x0, self.y1 - self.y0
         self.cx, self.cy = self.plan.centre[key]
         self.disc = self.plan.disc[key]
+        # what its sea is laid in: the tile by the land and the one beyond (ZONES' `sea`; water and deep water)
+        self.sea_near, self.sea_far = ZONES[key].get("sea", (WATER, DEEP))
         w, h = self.w, self.h
-        self.grid = [[DEEP] * w for _ in range(h)]
+        self.grid = [[self.sea_far] * w for _ in range(h)]
         self.fixed = [[False] * w for _ in range(h)]   # cells the wilderness leaves alone
         self.keep = [[FREE] * w for _ in range(h)]
         self.place = [[0] * w for _ in range(h)]       # which of the wilds' places a cell is, from 1 (-1: a plot or a small thing)
@@ -1767,11 +1847,13 @@ class Block:
                 lost += len(piece)
         if lost > 4000:
             self.notes.append(f"{lost} cells of its lobes are reached by no way: under the water, or the range's")
-        # the water: shallow by the land, deep beyond; and how far the ground is from it
+        # the water: shallow by the land, deep beyond (a lake of water too); the sea in the zone's own (`sea`:
+        # water and deep water unless it says otherwise, the Aerie's cloud); and how far the ground is from it
         wet = [[kind[gy][gx] in (SEA, LAKE) and not bridge[gy][gx] and not fixed[gy][gx] for gx in range(w)] for gy in range(h)]
         off = self.spread([[not wet[gy][gx] for gx in range(w)] for gy in range(h)], SHALLOWS + 4)
         self.shore = self.spread(wet, SHORE_CLEAR + 2)
         depth = Noise(9.0, 1781, *self.box)
+        near, far = self.sea_near, self.sea_far
         g = self.grid
         for gy in range(h):
             for gx in range(w):
@@ -1779,11 +1861,13 @@ class Block:
                     continue
                 if bridge[gy][gx]:
                     g[gy][gx] = land[gy][gx]["bridge"]
-                else:
-                    tile = lake[gy][gx] if kind[gy][gx] == LAKE else WATER
+                elif kind[gy][gx] == LAKE:
+                    tile = lake[gy][gx]
                     if tile == WATER and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5:
                         tile = DEEP
                     g[gy][gx] = tile
+                else:
+                    g[gy][gx] = far if near != far and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5 else near
                 fixed[gy][gx] = True
 
     def patches(self, scale, k):
@@ -3109,7 +3193,7 @@ def plan_block(args):
             elif k == RANGE:
                 c = (58, 62, 66)
             elif k == SEA:
-                c = (40, 96, 190)
+                c = (40, 96, 190) if b.sea_near == WATER else colours.get(b.sea_near, (40, 96, 190))
             elif k == LAKE:
                 c = (230, 90, 40) if b.grid[gy][gx] == LAVA else (70, 150, 230)
             else:

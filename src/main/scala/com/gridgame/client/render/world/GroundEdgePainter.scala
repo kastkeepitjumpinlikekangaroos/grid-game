@@ -148,6 +148,8 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
     shader.setUniform1f("uLiftA", GroundEdges.riserLift(1).toFloat)
     shader.setUniform1f("uLiftB", GroundEdges.riserLift(2).toFloat)
     shader.setUniform1f("uInkW", GroundEdges.InkWidth.toFloat)
+    colour(shader, "uCliff", GroundEdges.CliffRiser)
+    colour(shader, "uCliffInk", GroundEdges.CliffRiserInk)
     var k = 0
     while (k < GroundEdges.Count) {
       colour(shader, s"uBase[$k]", GroundEdges.base(k))
@@ -239,10 +241,14 @@ private object GroundEdgePainter {
       |uniform vec3 uRiserInk[${GroundEdges.Count}];
       |uniform vec4 uShore[${GroundEdges.Count}];
       |uniform vec4 uHas[${GroundEdges.Count}];
+      |uniform vec3 uCliff;
+      |uniform vec3 uCliffInk;
       |out vec4 FragColor;
       |
       |const float HW = 20.0;
       |const float HH = 10.0;
+      |// whatever ground meets the cloud stands on a drop of bare rock over it, whatever riser it has of its own
+      |const int CLOUD = ${GroundEdges.CloudLayer};
       |ivec3 rows;
       |int own;
       |
@@ -295,7 +301,8 @@ private object GroundEdgePainter {
       |    ivec4 kk = ivec4(k);
       |    if (!(any(equal(l, kk)) || any(equal(la, kk)) || any(equal(lb, kk)))) continue;
       |    float d = dist(l, f, k);
-      |    int kind = int(uHas[k].y + 0.5);
+      |    bool cliff = cur == CLOUD && k != CLOUD;
+      |    int kind = cliff ? ${GroundEdges.CliffKind} : int(uHas[k].y + 0.5);
       |    float da = kind == 1 ? dist(la, fa, k) : (kind == 2 ? dist(lb, fb, k) : d);
       |    float cover = clamp(d + 0.5, 0.0, 1.0);
       |    // what lies below carries round this layer and its riser
@@ -313,8 +320,8 @@ private object GroundEdgePainter {
       |    if (kind != 0) {
       |      float r = clamp(da + 0.5, 0.0, 1.0) * (1.0 - cover);
       |      float foot = clamp(inkPx - da + 0.5, 0.0, 1.0);
-      |      res = over(res, uRiser[k], r * (1.0 - foot));
-      |      res = over(res, uRiserInk[k], r * foot);
+      |      res = over(res, cliff ? uCliff : uRiser[k], r * (1.0 - foot));
+      |      res = over(res, cliff ? uCliffInk : uRiserInk[k], r * foot);
       |      if (r > 0.5) cur = k;
       |    }
       |    if (uHas[k].x > 0.5) res = over(res, uInk[k], cover * clamp(inkPx - d + 0.5, 0.0, 1.0));

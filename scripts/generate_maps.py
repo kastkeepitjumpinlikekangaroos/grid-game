@@ -94,6 +94,11 @@ AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON = 106, 
 # ground, standing in a pool's edge), the delta's black water (a pool, flown over, as water is), the giant
 # flower of its glades, and the glowing toadstools that light its dark lands (lit)
 JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP = 113, 114, 115, 116, 117
+# the Aerie's (the MMO's peaks above a sea of cloud): the cloud its peaks stand in (a pool, flown over, as water
+# is: the sea of a zone that says so), the storm fields' slate (a ground with a layer of its own), the star
+# court's midnight paving set with constellations (built in pieces, as a gate's floor is), a roc's nest of
+# sticks, and a lightning rod on its stone foot (lit)
+CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD = 118, 119, 120, 121, 122
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1447,7 +1452,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Tangle's: its great trees deep green, the mangroves olive, the black water teal-black, the
                    # giant flowers orchid, the glowcaps' cyan
                    JUNGLE_TREE: (20, 92, 58), MANGROVE: (92, 120, 52), BLACKWATER: (28, 75, 74), GIANT_FLOWER: (217, 79, 179),
-                   GLOWCAP: (124, 245, 200)}
+                   GLOWCAP: (124, 245, 200),
+                   # the Aerie's: the cloud a white with blue in it (snow is whiter), the slate storm blue, the star
+                   # paving midnight, a nest's sticks brown, a lightning rod's spark pale blue
+                   CLOUD: (210, 220, 240), SLATE: (79, 88, 120), STAR_PAVING: (47, 58, 107), NEST: (150, 112, 70),
+                   LIGHTNING_ROD: (191, 232, 255)}
 
 
 def preview(m, out):

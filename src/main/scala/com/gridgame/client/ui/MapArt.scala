@@ -42,8 +42,8 @@ private[client] object MapArt {
                             val groundColour: Array[Int])
 
   // Read when a picture is drawn and kept until release: 31MB when there were 106 tiles, a twentieth
-  // more since the Hollow's seven and a little more since the Tangle's five, the atlas (118 tiles, and the
-  // pieces a mass of rock is drawn from) and its halvings
+  // more since the Hollow's seven and a little more since the Tangle's five and the Aerie's five, the atlas
+  // (123 tiles, and the pieces a mass of rock is drawn from) and its halvings
   private var loaded: Atlas = _
   private def atlas: Atlas = synchronized {
     if (loaded == null) loaded = load()

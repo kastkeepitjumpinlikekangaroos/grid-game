@@ -144,7 +144,9 @@ class TileTest {
     // stand on the cells' grid: the black water's pads on one cell in two (four scattered variants, two with a
     // pad) were polka dots over a channel, and a great tree's parrot on every fourth tree along every row (the
     // usual rule) a lattice of red dots over a wood. A pad is one cell in twelve or so, a lotus one in
-    // forty-eight, a parrot one tree in sixteen; and nowhere is one likelier for one being a step away.
+    // forty-eight, a parrot one tree in sixteen; and nowhere is one likelier for one being a step away. The
+    // Aerie's star paving has its constellations on a flag in three, scattered the same way: by the usual rule a
+    // floor of it was a lattice of stars.
     val n = 240
     def has(t: Tile, vs: Set[Int])(x: Int, y: Int): Boolean = vs(t.variantAt(x, y))
     def share(at: (Int, Int) => Boolean): Double = {
@@ -157,10 +159,13 @@ class TileTest {
     val pads = share(pad)
     val lotuses = share(has(Tile.Blackwater, Set(3)))
     val parrots = share(parrot)
+    val stars = has(Tile.StarPaving, Set(2, 3)) _
+    val constellations = share(stars)
     assertTrue(s"the black water's pads are about one cell in twelve ($pads)", pads > 0.05 && pads < 0.12)
     assertTrue(s"its lotuses about one in forty-eight ($lotuses)", lotuses > 0.01 && lotuses < 0.035)
     assertTrue(s"a great tree's parrot about one in sixteen ($parrots)", parrots > 0.03 && parrots < 0.09)
-    for ((what, at, p) <- Seq(("a pad", pad, pads), ("a parrot", parrot, parrots));
+    assertTrue(s"a constellation on about one flag in three ($constellations)", constellations > 0.27 && constellations < 0.40)
+    for ((what, at, p) <- Seq(("a pad", pad, pads), ("a parrot", parrot, parrots), ("a constellation", stars, constellations));
          (dx, dy) <- Seq((1, 0), (0, 1), (1, 1), (2, 0), (4, 0), (0, 4), (4, 4), (8, 0))) {
       var one = 0
       var both = 0

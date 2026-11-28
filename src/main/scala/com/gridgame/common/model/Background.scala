@@ -9,5 +9,5 @@ package com.gridgame.common.model
  */
 object Background {
   val Names: Seq[String] = Seq("sky", "sea", "snow", "space", "desert", "volcano", "night", "cityscape", "ocean", "indoors", "dusk",
-    "jungle")
+    "jungle", "clouds")
 }

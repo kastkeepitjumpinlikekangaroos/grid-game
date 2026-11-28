@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the four regions
+"""What is built in the MMO's world (scripts/generate_realm.py, which lays it out): the five regions
 made for it, the Citadel (a walled town of four quarters), the Acropolis (a temple city on a plateau),
-the Hollow (a crooked town under a castle) and the Tangle (a stilt-town of decks round a great tree on
-a lagoon), and the places out in the wilds of every zone, a kit of them for each biome (a farmstead,
-a hunters' camp, a stone circle, a lake, a ruined fort...), so that the wilderness is somewhere to
-go and somewhere to fight rather than noise.
+the Hollow (a crooked town under a castle), the Tangle (a stilt-town of decks round a great tree on
+a lagoon) and the Aerie (an eyrie-town on a summit above the cloud), and the places out in the wilds
+of every zone, a kit of them for each biome (a farmstead, a hunters' camp, a stone circle, a lake, a
+ruined fort...), so that the wilderness is somewhere to go and somewhere to fight rather than noise.
 
     python3 scripts/realm_places.py --preview /tmp/places          # the towns and one of every
                                                                    # place in the wilds
@@ -27,7 +27,9 @@ or +y face, its sign beside it, a light on its other side) and says where it is,
 `marked_building` stands a building with its door (generate_realm.py builds the arenas' with it).
 The Citadel's are its market's warehouse and guildhall and a house across the street from the
 square; the Acropolis's the great temple, a stoa of the agora and a villa; the Hollow's the inn on its
-square, a house in a row of the old town and the castle's gatehouse (`Place.doors`).
+square, a house in a row of the old town and the castle's gatehouse; the Tangle's the floating market's
+hall, a longhouse and the vault under the Great Tree; the Aerie's a house of the Mews, the Valkyries' hall and
+the Observatory (`Place.doors`).
 """
 
 import math
@@ -47,7 +49,8 @@ from generate_maps import (  # noqa: E402
     STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL,
     THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN,
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
-    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP)
+    JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
+    CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
@@ -1360,6 +1363,230 @@ def tangle_water(c):
                 c.put(x + px, y + py, t)
 
 
+# ---------------------------------------------------------------------------
+# The Aerie
+# ---------------------------------------------------------------------------
+
+AERIE_R = 110
+# The Mews' rows of small houses: five cells deep, a lane seven wide before each row (a door's step and
+# whoever comes out of it fit in one), the houses five to seven across with an alley five wide or a yard seven
+# wide between two (a roc's nest in it)
+MEWS_DEEP, MEWS_PITCH = 5, 12
+
+
+def aerie():
+    """The Aerie's town (plans/mmo-zones-4-aerie.md): an eyrie-town on the summit of the zone's spiral, white
+    stone under blue slate, brass on everything, a balustrade of marble round it and the summit's pines and
+    boulders beyond. Ways in from the four gates to the Roost in the middle, a round perch-tower of marble with
+    columns at its foot on a plaza with a wind-rose let into it in star paving; up the screen to the north-east
+    the Observatory, wings of marble under slate round a court of star paving where crystals stand, its rotunda
+    in the far wing and the bank's door on the court; east of it the Storm Spire, a keep with a ring of
+    lightning rods round it; down the screen to the south-east the Landing, an open field of flagstones hung
+    with banners, stalls along its far side, between the two ways the roads come in by over their bridges; to
+    the north-west the Mews, rows of small houses with the rocs' nests in the yards between them (the shop, the
+    Fletcher's Loft, one of them); to the south-west the Valkyries' hall, the biggest house in town, in three
+    wings round two courts (the tavern, the Thunderhead). Not symmetric: no match is played here."""
+    R = AERIE_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                r = h01(dx + 500, dy + 500, 2701)
+                t = PINE if r < 0.6 else ROCK if r < 0.85 else BUSH      # the summit's edge past the balustrade
+            elif d >= R:
+                t = MARBLE                        # the balustrade round the town
+            elif d <= 24:
+                t = STONE                         # the Roost's plaza
+            elif a <= 4:
+                t = STONE                         # the four ways in, from the gates to the plaza
+            elif d > R - 6:
+                t = GRASS                         # the green under the balustrade
+            elif d > R - 13:
+                t = STONE                         # the ring road
+            else:
+                t = GRASS                         # alpine lawns between the quarters, until something is built
+            c.put(dx, dy, t)
+
+    # towers on the balustrade at uneven steps, standing out from it; a pair at each gate with a lightning rod
+    # inside each, against the balustrade
+    ang, k = 11.0, 0
+    while ang < 360.0:
+        x, y = (R + 3.2) * math.cos(math.radians(ang)), (R + 3.2) * math.sin(math.radians(ang))
+        if min(abs(x), abs(y)) > 17:
+            c.disc(int(round(x)), int(round(y)), 3.0 + h01(k, 2, 2703) * 0.6, MARBLE)
+        ang += 19.0 + h01(k, 1, 2703) * 11.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 3) - uy * side * 9, uy * (R + 3) + ux * side * 9, 3.6, MARBLE)
+            c.put(ux * (R - 1) - uy * side * 9, uy * (R - 1) + ux * side * 9, LIGHTNING_ROD)
+    # pines along the green, a boulder now and then, four and five cells in from the balustrade
+    for k in range(80):
+        ang = math.radians(360.0 * (k + 0.5) / 80)
+        x, y = int(round((R - 4.6) * math.cos(ang))), int(round((R - 4.6) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == GRASS:
+            c.put(x, y, ROCK if h01(k, 3, 2705) < 0.2 else PINE)
+
+    aerie_roost(c)
+    doors = [aerie_mews(c), aerie_hall(c), aerie_observatory(c)]
+    aerie_spire(c)
+    aerie_landing(c)
+
+    # where the ground is still bare for eleven cells each way (but on the Landing, which is meant to be open), a
+    # pine (now and then a statue, or a lightning rod), on a round of grass where it is paving
+    bare = (STONE, GRASS)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2707) * 3), gy + int(h01(gx + 500, gy + 500, 2709) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12 or \
+                    (x > 0 and y > 0 and math.hypot(max(0, x - 54), max(0, y - 54)) <= 18):
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2711)
+                if c.get(x, y) == STONE:
+                    c.disc(x, y, 2.6, GRASS)
+                c.put(x, y, LIGHTNING_ROD if r < 0.15 else STATUE if r < 0.3 else PINE)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(17 * math.cos(ang))), int(round(17 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Aerie", "clouds", R, c, PINE, spawn_at, doors=doors)
+
+
+def aerie_roost(c):
+    """The Roost, in the middle: a round perch-tower of marble under slate, eight columns standing round its foot
+    (none on the diagonal toward the eye, where the zone's first giver stands before it), on the plaza, and let
+    into the plaza in star paving a wind-rose, its four long points along the ways and four short ones between."""
+    for dy in range(-23, 24):
+        for dx in range(-23, 24):
+            d = math.hypot(dx, dy)
+            if d < 9.5 or d > 23:
+                continue
+            ang = math.degrees(math.atan2(dy, dx)) % 360.0
+            k = int(round(ang / 45.0)) % 8
+            off = abs(((ang - 45.0 * k) + 180.0) % 360.0 - 180.0)      # degrees from the nearest point
+            tip = 22.0 if k % 2 == 0 else 15.0
+            if d <= tip - (tip - 9.5) * off / 22.5:
+                c.put(dx, dy, STAR_PAVING)
+    tower = [(x, y) for y in range(-5, 6) for x in range(-5, 6) if math.hypot(x, y) <= 4.6]
+    c.mass(tower, MARBLE, SLATE_ROOF)
+    c.ring_of(0, 0, 8, 8, COLUMN, turn=math.radians(22.5))
+
+
+def aerie_observatory(c):
+    """The Observatory, up the screen to the north-east beside the north way, where the causeway comes in: wings of
+    marble under slate round three sides of a court of star paving (the far wing along x, the two others along y),
+    open toward the middle of the town; a rotunda in the far wing; crystals standing in the court in two rows of
+    three; the bank's door (the Sky Vault) in the far wing's face on the court. Returns the bank's door."""
+    c.rect(19, -71, 27, 26, STAR_PAVING)
+    wings = {(x, y) for y in range(-78, -71) for x in range(12, 53)}
+    wings |= {(x, y) for y in range(-71, -45) for x in range(12, 19)}
+    wings |= {(x, y) for y in range(-71, -45) for x in range(46, 53)}
+    wings |= {(x, y) for y in range(-87, -72) for x in range(25, 40) if math.hypot(x - 32, y + 80) <= 6.5}
+    c.mass(wings, MARBLE, SLATE_ROOF)
+    for y in (-62, -54):
+        for x in (26, 32, 38):
+            c.put(x, y, CRYSTAL)
+    return door(c, "bank", 24, -71, "s", LAMP)
+
+
+def aerie_spire(c):
+    """The Storm Spire, east of the Observatory beside the east way: a keep of dark stone under slate, and round
+    it a ring of ten lightning rods, which draw the storms off the town."""
+    c.building(67, -33, 11, 11, CASTLE, SLATE_ROOF)
+    c.ring_of(72, -28, 12, 10, LIGHTNING_ROD)
+
+
+def aerie_landing(c):
+    """The Landing, down the screen to the south-east between the east way and the south way, which the two roads
+    come into the town by over their bridges: an open field of flagstones from the plaza out to a lawn, banners
+    standing in two lines across it as a field's markers do, a lightning rod at each end of each line, and stalls
+    in two rows along its far side with crates at their ends."""
+    for y in range(5, 67):
+        for x in range(5, 67):
+            if math.hypot(x, y) > 24 and math.hypot(max(0, x - 54), max(0, y - 54)) <= 12:
+                c.put(x, y, STONE)
+    for ly in (30, 46):
+        c.put(12, ly, LIGHTNING_ROD)
+        for x in range(20, 54, 8):
+            c.put(x, ly, BANNER)
+        c.put(58, ly, LIGHTNING_ROD)
+    for y0 in (56, 62):
+        for x0 in (14, 30):
+            for k in range(6):
+                c.put(x0 + k, y0, STALL)
+            c.put(x0 + 6, y0, CRATES)
+
+
+def aerie_row(c, front, salt):
+    """A row of the Mews along x, the houses' front walls (their +y faces, which the camera sees) on the row
+    `front` and MEWS_DEEP back from it: small houses of timber under slate five to seven across, from as far west
+    as the ring road lets the row's far corner come to ten cells short of the north way, an alley five wide or a
+    yard seven wide between two, a roc's nest in a yard; a lamp in the lane at every other alley's mouth, against
+    the house before it. Returns the houses, (x0, y0, w, h)."""
+    R = AERIE_R
+    y0 = front - MEWS_DEEP + 1
+    far = int(math.sqrt(max(0.0, (R - 14) ** 2 - y0 * y0)))
+    x = -far + int(h01(front + 500, salt, 2721) * 4)
+    houses = []
+    k = 0
+    while True:
+        w = 5 + int(h01(x + 500, front + 500, 2723 + salt) * 3)
+        if x + w - 1 > -10:
+            break
+        c.building(x, y0, w, MEWS_DEEP, HOUSE, SLATE_ROOF)
+        houses.append((x, y0, w, MEWS_DEEP))
+        yard = h01(x + 500, front + 500, 2725 + salt) < 0.35
+        gap = 7 if yard else 5
+        if yard and x + w + gap + 4 <= -10:
+            c.put(x + w + 3, y0 + MEWS_DEEP // 2, NEST)
+        elif k % 2 == 0:
+            c.put(x + w - 1, front + 1, LAMP)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def aerie_mews(c):
+    """The Mews, up the screen to the north-west: rows of small houses along lanes seven wide, from the west way
+    up to the ring road, the rocs' nests in the yards between them. The shop (the Fletcher's Loft) is the middle
+    house of the third row up, its door in the middle of its front. Returns the shop's door."""
+    shop = None
+    for j in range(7):
+        front = -14 - MEWS_PITCH * j
+        if front - MEWS_DEEP + 1 < -(AERIE_R - 22):
+            break
+        houses = aerie_row(c, front, j)
+        if j == 2 and houses:
+            x0, y0, w, h = houses[len(houses) // 2]
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", LAMP)
+    return shop
+
+
+def aerie_hall(c):
+    """The Valkyries' hall, down the screen to the south-west: the biggest house in town, a long hall of stone
+    under slate along x with three wings running south from it round two courts open toward the camera, a
+    statue of a Valkyrie in the west court; the tavern (the Thunderhead), its door in the hall's face on the east
+    court. Returns the tavern's door."""
+    hall = {(x, y) for y in range(30, 37) for x in range(-74, -29)}
+    for (x0, x1) in ((-74, -68), (-55, -49), (-36, -30)):
+        hall |= {(x, y) for y in range(37, 61) for x in range(x0, x1 + 1)}
+    c.mass(hall, HALL, SLATE_ROOF)
+    c.put(-62, 50, STATUE)
+    return door(c, "tavern", -44, 37, "s", LAMP)
+
+
 def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
     """Loose props over a place's open ground, each three cells or more from any other cover."""
     g, n, c = place.grid, place.size, place.c
@@ -2096,6 +2323,20 @@ WILDS = {
         (1, lambda s: circle(s, STATUE, GIANT_FLOWER, MOSS)),
         (1, wreck),
     ],
+    # The Aerie's: a tarn among boulders, a ring of standing stones hung with a banner, crags, a grove of pines, a
+    # shrine of columns on star paving, a marble ruin, a shepherds' hamlet lit by a lightning rod, a beacon tower,
+    # a camp
+    "peaks": [
+        (3, lambda s: lake(s, WATER, GRAVEL, ROCK)),
+        (2, lambda s: circle(s, STANDING_STONE, BANNER, GRAVEL)),
+        (2, lambda s: knots(s, MOUNTAIN)),
+        (2, lambda s: grove(s, PINE, None, TALL_GRASS)),
+        (1, lambda s: shrine(s, MARBLE, SLATE_ROOF, COLUMN, STAR_PAVING, STATUE)),
+        (1, lambda s: ruin(s, MARBLE, STONE, COLUMN)),
+        (2, lambda s: hamlet(s, HOUSE, SLATE_ROOF, STONE, (HAYSTACK, CRATES), WELL, LIGHTNING_ROD)),
+        (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+    ],
 }
 
 
@@ -2142,12 +2383,13 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
-    for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle)):
+    for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
+                       ("aerie", aerie)):
         if name not in what:
             continue
         p = make()
@@ -2164,7 +2406,7 @@ def main():
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
-                      "jungle": GRASS}[biome]
+                      "jungle": GRASS, "peaks": GRASS}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

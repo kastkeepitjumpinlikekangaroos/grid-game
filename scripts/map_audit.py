@@ -123,10 +123,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45, 50, 56,
             74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84,   # ...the grounds with a little something on them, the fields
             94, 95, 96,                                   # ...a door's step, a building's floors
-            106, 107, 108, 110}                           # ...the Hollow's grass, its leaves and heather, its pumpkins
+            106, 107, 108, 110,                           # ...the Hollow's grass, its leaves and heather, its pumpkins
+            119, 120}                                     # ...the Aerie's slate and its star paving
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles): water, deep water, lava, the
-# Tangle's black water
-POOLS = {1, 7, 10, 115}
+# Tangle's black water, the Aerie's sea of cloud
+POOLS = {1, 7, 10, 115, 118}
 # What a shot flies over: everything else stops it
 SHOT_THROUGH = WALKABLE | POOLS
 

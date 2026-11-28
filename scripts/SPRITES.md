@@ -89,7 +89,7 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's fifty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its eleven
+The MMO's sixty mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its twelve
 zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
 to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
 `scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
@@ -98,8 +98,9 @@ the Jackal, the Marble Colossus); the four that came to each zone's other lands 
 zone, `scripts/generate_mobs_<zone>.py` (`generate_mobs_citadel.py`: the Scarecrow, the Goose, the
 Badger, the Ogre); a zone added since has its five in its file (`generate_mobs_hollow.py`: the
 Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake; `generate_mobs_tangle.py`:
-the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly, the Army Ant). `python3
-scripts/generate_mobs.py` writes all fifty-five, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly, the Army Ant; `generate_mobs_aerie.py`: the Cloud
+Sheep, the Squall, the Roc Hatchling, the Thunderling, the Orrery). `python3
+scripts/generate_mobs.py` writes all sixty, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
 the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
 `MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
 golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
@@ -148,6 +149,22 @@ What is a mob's own:
   `FROG_K` 1.35, the Army Ant `ANT_K` 1.22, its head and jaws bigger again and its legs thin, which is
   what says ant); and a mob that lies low is long rather than tall (the Caiman, its snout 26 units out
   from its middle, inside the tile's 26.6, and toes past its soles, both of which the lint names).
+- **What the Aerie's five taught** (2026-11-27, `generate_mobs_aerie.py`, judged the same way): **a thing
+  with no legs still walks in four frames whose first and third are one standing picture** (the lint holds
+  frames 0 and 2 the same): the Squall and the Orrery rock, nothing, one way, nothing, the other
+  (`(0, +, 0, -)[frame]`), where a turn that went on round made frame 2 another picture. A wind is not a
+  cone: a funnel drawn as a cone read as a traffic cone, and as a twist of lobes narrowing to its foot with
+  white streaks wound round it, the far half of each streak dimmer than the near, it reads as turning. A
+  chick is down, not feathers: its outline is scallops (`_down`), its wings round lobes (drawn as a slab
+  each was a plank), and what says *roc* is what is too big for it (the hooked beak, the feet, a bit of
+  eggshell on its head); a tail drawn as a small round tuft low on its back read as a navel. A cloud's face
+  is two brows: level ones over a small mouth were worried, and a scowl (`_scowl`, brows down to the middle)
+  makes the Thunderling a storm; its spark is one bolt jumping between arms held well out from the body,
+  with no glow round its middle (a glow there and stubby arms close in made a jellyfish with a stalk). Rings
+  seen edge on are lines: the Orrery's three rings were a tangle, two are its armillary, and its side view
+  needs its arm drawn as seen from the side (`_orrery_side_arm`) or it is the front view moved over. And
+  what is pale is pale on its ground's terms: the sheep's fleece has a blue-grey underside so it holds
+  against cloud and flagstones, and the Thunderling is lighter than the dark slate it lives on.
 
 ## Style: MapleStory
 
