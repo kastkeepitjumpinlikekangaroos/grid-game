@@ -70,6 +70,8 @@ object MatchServerMain {
     )
 
     Telemetry.init("grid-game-match-server")
+    // The MMO's zones it hosts have bots of their own unless told GRIDGAME_WORLD_BOTS=off (design/mmo.md, *Bots*)
+    com.gridgame.server.bots.WorldBots.enabled = com.gridgame.server.bots.WorldBots.fromEnvironment
     val server = new MatchServer(config)
     Runtime.getRuntime.addShutdownHook(new Thread(() => {
       server.drainThenStop(drainMs)

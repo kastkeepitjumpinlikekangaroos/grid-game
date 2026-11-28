@@ -138,4 +138,20 @@ class MovementTest {
     val back = 530L + 1000L
     assertEquals(back, Movement.nextStepFrom(last + 53, back, 53))
   }
+
+  @Test def aStepStraightAcrossTheScreenTakesTwoIntervalsAndNoOtherDoes(): Unit = {
+    // What both input handlers did by hand (A or D alone, a stick held across), and the world's bots now do:
+    // across the screen a step goes twice as far on it, forty units to a step down it's twenty
+    for (dx <- -1 to 1; dy <- -1 to 1 if dx != 0 || dy != 0) {
+      val screenX = (dx - dy) * Constants.ISO_HALF_W
+      val screenY = (dx + dy) * Constants.ISO_HALF_H
+      val across = screenY == 0
+      assertEquals(s"($dx, $dy)", across, Movement.acrossTheScreen(dx, dy))
+      assertEquals(s"($dx, $dy)", if (across) 2 else 1, Movement.intervalsFor(dx, dy))
+      // So on the screen nobody goes further in an interval one way than another, but a little along the
+      // world's axes, at a slant
+      val perInterval = Math.hypot(screenX, screenY) / Movement.intervalsFor(dx, dy)
+      assertTrue(s"($dx, $dy): $perInterval", perInterval >= 2 * Constants.ISO_HALF_H && perInterval <= 2.3 * Constants.ISO_HALF_H)
+    }
+  }
 }

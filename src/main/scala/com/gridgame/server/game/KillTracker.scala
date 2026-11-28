@@ -30,6 +30,13 @@ class KillTracker {
     deaths.put(playerId, new AtomicInteger(d))
   }
 
+  /** Nothing kept of someone who will never be back: one of the world's own bots, gone (server.bots
+    * WorldBots), whose id is never used again. A player's tally is kept for their next visit. */
+  def forget(playerId: UUID): Unit = {
+    kills.remove(playerId)
+    deaths.remove(playerId)
+  }
+
   def getKills(playerId: UUID): Int = {
     val counter = kills.get(playerId)
     if (counter != null) counter.get() else 0

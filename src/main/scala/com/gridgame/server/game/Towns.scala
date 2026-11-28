@@ -830,10 +830,11 @@ object Towns {
  * costing 10 and diagonal ones 14, toward the goal by the fewest such steps there could be. Its
  * scratch is the box's size and is the mobs' clock's alone; a cell belongs to a search while it
  * carries that search's number, so nothing is cleared between two. The box can be moved between two
- * searches (`moveTo`), which is how the travellers walking with someone find their ways (Escorts):
- * one box the size of a search, put round whoever is searching.
+ * searches (`moveTo`), which is how the travellers walking with someone find their ways (Escorts), and
+ * the world's own bots theirs over a short way and in a fight (server.bots WorldBots): one box the size
+ * of a search, put round whoever is searching.
  */
-private[game] final class TownWays(private var x0: Int, private var y0: Int, w: Int, h: Int) {
+private[server] final class TownWays(private var x0: Int, private var y0: Int, w: Int, h: Int) {
   /** The box's corner from the next search on. */
   def moveTo(x: Int, y: Int): Unit = { x0 = x; y0 = y }
 
@@ -980,7 +981,7 @@ private[game] final class TownWays(private var x0: Int, private var y0: Int, w: 
   }
 }
 
-private[game] object TownWays {
+private[server] object TownWays {
   /** The ground a search is over: may a step be taken from (fromX, fromY) to the cell (dx, dy) away? */
   trait Ground {
     def open(fromX: Int, fromY: Int, dx: Int, dy: Int): Boolean

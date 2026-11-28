@@ -324,8 +324,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
 
     // Pure left/right (A or D alone) moves 2x the screen distance of up/down
     // due to the 2:1 isometric tile ratio, so double the delay to equalize visual speed
-    val isHorizontal = dx != 0 && dy != 0 && dx != dy
-    val effectiveRate = (if (isHorizontal) moveRate * 2 else moveRate) * 1000000L
+    val effectiveRate = moveRate * Movement.intervalsFor(dx, dy) * 1000000L
     if (steppedYet && now - lastStepDue < effectiveRate) return
 
     if (dx != 0 || dy != 0) {

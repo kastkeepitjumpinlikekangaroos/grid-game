@@ -3,6 +3,7 @@ package com.gridgame.server.game
 import com.gridgame.common.Constants
 import com.gridgame.common.model.Mob
 import com.gridgame.common.model.Player
+import com.gridgame.common.model.WorldBot
 import com.gridgame.common.observability.Attrs
 import com.gridgame.common.observability.Metrics
 import io.netty.channel.Channel
@@ -25,8 +26,11 @@ class ClientRegistry {
     if (ch != null) channelToPlayer.put(ch.asInstanceOf[Channel], player.getId)
     // Count each fresh entry into an instance registry — covers human joins through
     // LobbyHandler/RankedQueue, bot setup, and (re)connects through ClientHandler.
-    // (not a mob: nobody picked it, and a zone's sixty of them at every opening would bury the roster's)
-    if (isNew && !Mob.is(player.getId)) Metrics.characterPlayed.add(1L, Attrs.character(player.getCharacterId))
+    // (not a mob: nobody picked it, and a zone's sixty of them at every opening would bury the roster's;
+    // nor one of the world's own bots, whose characters are drawn at random, a dozen a zone and more as
+    // they come and go: what the count is for is what players pick)
+    if (isNew && !Mob.is(player.getId) && !WorldBot.is(player.getId))
+      Metrics.characterPlayed.add(1L, Attrs.character(player.getCharacterId))
   }
 
   /** The player's client has come back on another connection: it is theirs now, so a disconnect of
@@ -43,8 +47,9 @@ class ClientRegistry {
     val player = players.remove(playerId)
     if (player != null) {
       // (Not a mob's: a traveller who walked with someone and is gone was never a player of the match,
-      // and a world has thousands of them over its life: Escorts)
-      if (!Mob.is(playerId)) departed.put(playerId, player.getCharacterId)
+      // and a world has thousands of them over its life: Escorts; nor one of the world's own bots, which
+      // come and go by the hundred over a day: server.bots WorldBots)
+      if (!Mob.is(playerId) && !WorldBot.is(playerId)) departed.put(playerId, player.getCharacterId)
       val ch = player.getTcpChannel
       if (ch != null) channelToPlayer.remove(ch.asInstanceOf[Channel])
     }

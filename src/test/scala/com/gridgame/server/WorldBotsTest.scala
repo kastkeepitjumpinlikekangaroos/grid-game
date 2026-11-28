@@ -1,0 +1,625 @@
+package com.gridgame.server
+
+import com.gridgame.common.GameClock
+import com.gridgame.common.model._
+import com.gridgame.common.protocol._
+import com.gridgame.server.bots.{WorldBotNames, WorldBots}
+import org.junit.Assert._
+import org.junit.Test
+
+import scala.collection.mutable
+
+/**
+ * The MMO's own bots (design/mmo.md, *Bots*; server/bots `WorldBots`), each rule on a clock of the
+ * test's own, on a zone of the test's: open grass, a town with Captain Aldric before its middle and his
+ * rats' camp outside it, Sir Edric out in the wilds with his Ogres' camp east of him, and a gate on the
+ * east edge. The world's bots run on its mobs' clock, which the clockwork plays with the rest; a case
+ * stands the bots it wants (`addBot`, `sendOn`) with the zone keeping no numbers of its own
+ * (`populates`), but for the cases about the numbers. WorldBotsZonesTest plays the real zones.
+ */
+class WorldBotsTest {
+  private val Size = 320
+  private val TownX = 60
+  private val TownY = 160
+  private val Town = Region("Testville", "sky", TownX, TownY, 30, hub = true)
+  private val AldricX = TownX
+  private val AldricY = TownY + 12
+  private val RatsX = 120
+  private val RatsY = 80
+  private val EdricX = 150
+  private val EdricY = 160
+  private val OgresX = 230
+  private val OgresY = 160
+  private val East = Gate("east", "wildwood", "west", Size - 1, 150, 1, 5, Size - 6, 152)
+  // Out in the wilds, out of every camp's reach and the town's
+  private val WildX = 180
+  private val WildY = 260
+
+  private def world(trees: Seq[(Int, Int)] = Nil, rats: Int = 5, ogres: Int = 3): WorldData = {
+    val tiles = Array.fill[Tile](Size, Size)(Tile.Grass)
+    trees.foreach { case (x, y) => tiles(y)(x) = Tile.Wall }
+    val spawns = Seq(new Position(TownX, TownY - 10), new Position(TownX + 10, TownY), new Position(TownX - 10, TownY))
+    new WorldData("bots", Size, Size, tiles, spawns, "sky", Seq(Town), Seq(East), null,
+      Seq(Camp(RatsX, RatsY, 6, "GiantRat", rats, "orchard"), Camp(OgresX, OgresY, 6, "Ogre", ogres, "heath")),
+      Seq(Npc("aldric", AldricX, AldricY), Npc("edric", EdricX, EdricY, "heath")))
+  }
+
+  /** Trees here and there, one cell in `oneIn`: none in the camps, the town or by Sir Edric. */
+  private def trees(oneIn: Int, seed: Long = 3): Seq[(Int, Int)] = {
+    val r = new java.util.Random(seed)
+    for {
+      y <- 0 until Size; x <- 0 until Size
+      if r.nextInt(oneIn) == 0 && Math.hypot(x - OgresX, y - OgresY) > 7 && Math.hypot(x - RatsX, y - RatsY) > 7 &&
+        Math.hypot(x - TownX, y - TownY) > Town.radius + 2 && Math.hypot(x - EdricX, y - EdricY) > 3 && x < Size - 8
+    } yield (x, y)
+  }
+
+  /** The zone, begun, its bots run on its mobs' clock: none but the case's own unless `populates`. */
+  private def zone(clock: GameClock.Manual, w: WorldData = world(), populates: Boolean = false,
+                   byRange: Boolean = false): (SimMatch, WorldBots) = {
+    val m = new SimMatch(clock, w, persistent = true, byRange = byRange)
+    m.instance.mobRandom = new java.util.Random(7)
+    m.instance.townRandom = new java.util.Random(7)
+    val bots = new WorldBots(m.instance)
+    bots.random = new java.util.Random(5)
+    bots.populates = populates
+    m.instance.botController = bots
+    m.advance(10)
+    (m, bots)
+  }
+
+  private def cells(a: Player, x: Int, y: Int): Double = Math.hypot(a.getPosition.getX - x, a.getPosition.getY - y)
+  private def cells(a: Player, b: Player): Double = cells(a, b.getPosition.getX, b.getPosition.getY)
+  private def tough(p: Player): Player = { p.setMaxHealth(100000); p.setHealth(100000); p }
+
+  /** Play on in steps of `stepMs` for `ms` at the most, until `done` says so: whether it did. */
+  private def playUntil(m: SimMatch, ms: Long, stepMs: Long = 100)(done: => Boolean): Boolean = {
+    var played = 0L
+    while (played < ms) {
+      m.advance(stepMs)
+      played += stepMs
+      if (done) return true
+    }
+    false
+  }
+
+  /** A shot of `from`'s at `to` from three cells off, flown until it is gone. */
+  private def strike(m: SimMatch, from: Player, to: Player): Unit = {
+    val tp = to.getPosition
+    from.setPosition(new Position(tp.getX - 3, tp.getY))
+    val shot = m.launch(from, ProjectileType.NORMAL, 1f, 0f)
+    m.tickUntilGone(shot, 40)
+  }
+
+  @Test def aZoneHasItsBotsAboutItAsItsWorldBegins(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock, populates = true)
+    val gi = m.instance
+    val them = bots.bots
+    assertEquals("as many as a zone has with nobody else in it", WorldBots.Most, them.size)
+    them.foreach { p =>
+      assertTrue("told by its id", WorldBot.is(p.getId) && TeamAssignment.isBot(p.getId) && !Mob.is(p.getId))
+      assertSame("in the match as a player is", p, gi.registry.get(p.getId))
+      assertTrue(s"a character a player could pick: ${p.getCharacterId}", CharacterDef.isValid(p.getCharacterId))
+      assertEquals("as tough as a player of it", CharacterDef.get(p.getCharacterId).maxHealth, p.getMaxHealth)
+      assertTrue(s"a name an account could have: ${p.getName}", AuthRules.isValidUsername(p.getName))
+      assertNull("no connection", p.getTcpChannel)
+      val at = p.getPosition
+      assertTrue(s"on ground anyone can stand on: $at", gi.world.isWalkable(at.getX, at.getY) && gi.world.gateAt(at.getX, at.getY) == null)
+      assertTrue(s"out of every camp's reach: $at", gi.world.camps.forall(c => Math.hypot(at.getX - c.x, at.getY - c.y) > Mob.LeashCells))
+    }
+    assertEquals("a name each", them.size, them.map(_.getName.toLowerCase).distinct.size)
+    assertTrue("about the zone, not in one spot", them.map(p => (p.getPosition.getX / 40, p.getPosition.getY / 40)).distinct.size >= 3)
+    assertEquals("nobody counts them as players", 0, gi.playerCount)
+    m.join(CharacterId.Spaceman, TownX, TownY)
+    assertEquals(1, gi.playerCount)
+    assertTrue("and they are run on the world's mobs' clock", gi.clocked.exists(_.name == "mobs"))
+  }
+
+  @Test def aWorldWithNoCampsHasNone(): Unit = Sim() { clock =>
+    val tiles = Array.fill[Tile](120, 120)(Tile.Grass)
+    val inside = new WorldData("room", 120, 120, tiles, Seq(new Position(60, 60)), "sky", Seq(Region("Room", "sky", 60, 60, 40, hub = true)))
+    val (m, bots) = zone(clock, inside, populates = true)
+    m.advance(60000)
+    assertEquals(0, bots.bots.size)
+    assertFalse("and none is on until a server's main turns them on", WorldBots.enabled)
+  }
+
+  @Test def aBotWalksAtAPlayersPace(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    // A Spaceman walks at a player's own pace: twenty cells a second; a lobby's bot of him, at half that
+    val bot = bots.addBot(TownX + 20, TownY, CharacterId.Spaceman)
+    bots.sendOn(bot.getId, "edric", hunting = false)
+    m.advance(200)
+    val from = bot.getPosition.getX
+    m.advance(1000)
+    val went = bot.getPosition.getX - from
+    val pace = 1000.0 / Movement.stepIntervalMs(CharacterDef.get(bot.getCharacterId).moveSpeed, false, 0, false, false, false, 1f)
+    assertTrue(s"a player's pace: $went cells in a second, a player's $pace", went >= pace * 0.85)
+  }
+
+  @Test def aBotWalksAcrossTheScreenAtAPlayersPaceOnIt(): Unit = Sim() { clock =>
+    // A step across the screen (the world's anti-diagonal) goes twice as far on it as a step down it, so
+    // a player takes it at twice the interval (Movement.intervalsFor: A or D alone), and everyone walks at
+    // one pace on the screen; the world's bots took every step at the interval, and ran across the screen
+    // at twice anyone's pace. Sir Edric is straight across the screen from here, up and to the right
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(EdricX - 60, EdricY + 60, CharacterId.Spaceman)
+    bots.sendOn(bot.getId, "edric", hunting = false)
+    m.advance(200)
+    val (fromX, fromY) = (bot.getPosition.getX, bot.getPosition.getY)
+    m.advance(2000)
+    val (dx, dy) = (bot.getPosition.getX - fromX, bot.getPosition.getY - fromY)
+    assertEquals(s"straight across the screen: ($dx, $dy)", dx, -dy)
+    val pace = 1000.0 / Movement.stepIntervalMs(CharacterDef.get(bot.getCharacterId).moveSpeed, false, 0, false, false, false, 1f)
+    // Half the cells a second of a walk down the screen: the same distance on it
+    assertTrue(s"half a player's pace in cells: $dx cells in two seconds, a player's ${pace * 2} down the screen",
+      dx >= pace * 0.85 && dx <= pace * 1.1)
+  }
+
+  @Test def aBotTakesAQuestFromItsGiverHuntsItsLandAndHandsItIn(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val bot = tough(bots.addBot(TownX - 10, TownY - 10, CharacterId.Ranger))
+    bots.sendOn(bot.getId, "aldric", hunting = false)
+    assertEquals("Rats in the Orchards", bots.questOf(bot.getId).title)
+    // To him first, to take it, standing by him a moment as a player talking to him does
+    var stoodBy = 0
+    assertTrue("by its giver", playUntil(m, 20000) {
+      if (cells(bot, AldricX, AldricY) <= Quest.TalkCells) stoodBy += 1
+      stoodBy >= 10
+    })
+    assertTrue("off to hunt", playUntil(m, 10000)(bots.doingOf(bot.getId) == WorldBots.Hunting))
+    // Out to its land, its rats fought
+    val rats = gi.mobCamps.find(_.kind.id == CharacterId.GiantRat).get.mobs.map(_.player)
+    assertTrue("at their camp", playUntil(m, 30000)(cells(bot, RatsX, RatsY) < 20))
+    assertTrue("rats killed", playUntil(m, 60000)(rats.count(_.isDead) >= 3))
+    // Their gold walked over, and back to its giver, paid
+    assertTrue(s"the rats' gold picked up: ${gi.goldOf(bot.getId)}", playUntil(m, 30000)(gi.goldOf(bot.getId) > 0))
+    val before = gi.goldOf(bot.getId)
+    assertTrue("handed in", playUntil(m, 90000)(bots.handedIn == 1))
+    assertTrue(s"by its giver: ${cells(bot, AldricX, AldricY)}", cells(bot, AldricX, AldricY) <= Quest.TalkCells + 1)
+    assertTrue(s"paid as a player handing it in is: ${gi.goldOf(bot.getId)} from $before", gi.goldOf(bot.getId) > before)
+    // and on to the next
+    assertTrue(playUntil(m, 60000)(bots.doingOf(bot.getId) != WorldBots.HandingIn))
+  }
+
+  @Test def aBotLeavesAPlayerBeUntilTheyStrikeIt(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 6, WildY))
+    m.advance(20000)
+    assertEquals("left be", alice.getMaxHealth, alice.getHealth)
+    assertNull(bots.fighting(bot.getId))
+    // Struck, it fights back
+    strike(m, alice, bot)
+    assertTrue("struck", bot.getHealth < bot.getMaxHealth)
+    assertTrue("turned on her", playUntil(m, 2000)(bots.fighting(bot.getId) eq alice))
+    assertTrue("striking her", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
+  }
+
+  @Test def aBotThatSetsUponWhoeverItSeesSetsUponThemOutInTheWilds(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger, aggressive = true)
+    // Further off than it sees: left be
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + WorldBots.SeeCells + 8, WildY))
+    m.advance(10000)
+    assertEquals(alice.getMaxHealth, alice.getHealth)
+    assertNull(bots.fighting(bot.getId))
+    // Within sight: set upon at once
+    alice.setPosition(new Position(WildX + WorldBots.SeeCells - 4, WildY))
+    assertTrue("set upon", playUntil(m, 1000)(bots.fighting(bot.getId) eq alice))
+    assertTrue("struck", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
+  }
+
+  @Test def noBotStartsAFightInATown(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    // In the town, beside someone: nothing
+    val bot = bots.addBot(TownX + 8, TownY + 8, CharacterId.Ranger, aggressive = true)
+    val alice = tough(m.join(CharacterId.Spaceman, TownX + 12, TownY + 8))
+    m.advance(15000)
+    assertEquals(alice.getMaxHealth, alice.getHealth)
+    assertNull(bots.fighting(bot.getId))
+    // In it, someone in sight outside it: nothing (a blow from the town breaks its peace)
+    bot.setPosition(new Position(TownX + Town.radius - 4, TownY))
+    alice.setPosition(new Position(TownX + Town.radius + 6, TownY))
+    m.advance(10000)
+    assertEquals(alice.getMaxHealth, alice.getHealth)
+    assertNull(bots.fighting(bot.getId))
+    // Outside it, someone in sight inside it: nothing either
+    bot.setPosition(new Position(TownX + Town.radius + 6, TownY))
+    alice.setPosition(new Position(TownX + Town.radius - 4, TownY))
+    m.advance(10000)
+    assertEquals(alice.getMaxHealth, alice.getHealth)
+    assertNull(bots.fighting(bot.getId))
+    assertFalse("and it breaks no peace", gi.isWanted(bot.getId))
+    // Someone the town wants already is anyone's
+    val bob = m.join(CharacterId.Spaceman, TownX + Town.radius - 4, TownY + 3)
+    gi.registry.struck(alice.getId, bob, 5)
+    assertTrue(gi.isWanted(alice.getId))
+    assertTrue("set upon", playUntil(m, 2000)(bots.fighting(bot.getId) eq alice))
+    // ...but not with Bob, whom nobody wants, in the way of a shot that would fly on through her
+    m.advance(5000)
+    assertEquals("holding its fire", alice.getMaxHealth, alice.getHealth)
+    bob.setPosition(new Position(TownX - 10, TownY - 10))
+    assertTrue("struck", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
+    assertFalse("breaking nothing", gi.isWanted(bot.getId))
+    assertEquals(bob.getMaxHealth, bob.getHealth)
+  }
+
+  @Test def aBotStepsOutOfTheTownToStrikeSomeoneOutsideIt(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    // In the town, fighting someone outside it (one that sets upon whoever it sees, set upon her)
+    val bot = bots.addBot(TownX + Town.radius - 3, TownY, CharacterId.Ranger)
+    val alice = tough(m.join(CharacterId.Spaceman, TownX + Town.radius + 10, TownY))
+    bots.setUpon(bot.getId, alice)
+    var wanted = false
+    var shotFromTown = false
+    m.clockwork.afterEach = _ => {
+      if (gi.isWanted(bot.getId)) wanted = true
+      // (A shot it loosed in the town lands after it has stepped out, and breaks nothing: so a shot of its
+      // in the air while it stands in the town is the rule's breach)
+      if (Town.contains(bot.getPosition.getX, bot.getPosition.getY))
+        gi.projectileManager.forEachProjectile(p => if (p.ownerId == bot.getId) shotFromTown = true)
+    }
+    // Nothing struck from inside the town; out of it, and then struck
+    assertTrue("struck", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
+    assertFalse("from outside the town", wanted || shotFromTown)
+    assertFalse(Town.contains(bot.getPosition.getX, bot.getPosition.getY))
+  }
+
+  @Test def aBotFromRangeBacksOffEveryMobAfterItNotOnlyTheOneItShoots(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs
+    val ranger = bots.addBot(OgresX - 30, OgresY, CharacterId.Ranger)
+    val (a, b) = (ogres(0), ogres(1))
+    // One after it, which it fights...
+    a.player.setPosition(new Position(OgresX - 22, OgresY))
+    a.target = ranger
+    m.advance(300)
+    assertTrue(bots.targetOf(ranger.getId) eq a.player)
+    // ...and another coming up on its other side: it keeps to the first (whose blow is as near), and keeps out
+    // of both
+    val at = ranger.getPosition
+    a.player.setPosition(new Position(at.getX + 7, at.getY))
+    b.player.setPosition(new Position(at.getX - 9, at.getY))
+    b.target = ranger
+    var hits = 0
+    var health = ranger.getHealth
+    m.clockwork.afterEach = { what =>
+      if (what == "projectiles" && ranger.getHealth < health) hits += 1
+      health = ranger.getHealth
+    }
+    m.advance(6000)
+    assertEquals("no blow of either landed", 0, hits)
+  }
+
+  @Test def aBotGoesOnForGoldItSetOffForThoughTheWayRoundTakesItFurtherOff(): Unit = Sim() { clock =>
+    // Gold behind a wall: the way to it round the wall's end goes further from it than the bot looks for
+    // gold, and judged by how near it was each look, it set off for it and gave it up by turns
+    val wall = (WildY - 14 to WildY + 14).map(y => (WildX + 5, y))
+    val (m, bots) = zone(clock, world(wall))
+    val gi = m.instance
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    bots.sendOn(bot.getId, "aldric", hunting = false)
+    gi.layGold(WildX + 10, WildY, 70)
+    assertTrue("taken", playUntil(m, WorldBots.GreedGiveUpMs)(gi.goldOf(bot.getId) == 70))
+  }
+
+  @Test def aBotNeverGivesUpOnAMobAfterIt(): Unit = Sim() { clock =>
+    // A wall from edge to edge between it and the Ogres: none of its shots gets through, and the Ogre
+    // after it can't get round
+    val wall = (0 until Size).map(y => (OgresX - 12, y))
+    val (m, bots) = zone(clock, world(wall))
+    val ogre = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs.minBy(o => o.homeX)
+    val ranger = tough(bots.addBot(OgresX - 16, ogre.homeY, CharacterId.Ranger))
+    ogre.target = ranger
+    var lost = false
+    playUntil(m, 15000) {
+      if (ogre.target eq ranger) { if (bots.targetOf(ranger.getId) ne ogre.player) lost = true }
+      false
+    }
+    assertFalse("kept after: it comes to the bot, whatever the bot's shots can do", lost)
+  }
+
+  @Test def aBotGoingOutWalksOffASlowMobAfterIt(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs
+    val bot = tough(bots.addBot(OgresX + 6, OgresY, CharacterId.Ranger))
+    m.advance(500)
+    assertTrue("an Ogre after it", ogres.exists(_.target eq bot))
+    bots.sendAway(bot.getId)
+    var fought = false
+    assertTrue("gone through the gate", playUntil(m, 20000) {
+      if (ogres.exists(o => bots.targetOf(bot.getId) eq o.player)) fought = true
+      m.instance.registry.get(bot.getId) == null
+    })
+    assertFalse("never stopping to fight it", fought)
+  }
+
+  @Test def aBotOnItsWayToAGiverWalksOnFromASlowMobAfterIt(): Unit = Sim() { clock =>
+    // One walked through a Snapping Turtle's lake to take a quest, stopped to fight the Turtle, and was
+    // chomped to death by it, again and again: a slow mob is walked on from, as a player passing does
+    val (m, bots) = zone(clock)
+    val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs
+    val bot = tough(bots.addBot(OgresX - 8, OgresY, CharacterId.Gladiator))
+    m.advance(500)
+    assertTrue("an Ogre after it", ogres.exists(_.target eq bot))
+    bots.sendOn(bot.getId, "aldric", hunting = false)
+    var fought = false
+    assertTrue("at its giver", playUntil(m, 30000) {
+      if (ogres.exists(o => bots.targetOf(bot.getId) eq o.player)) fought = true
+      cells(bot, AldricX, AldricY) <= Quest.TalkCells
+    })
+    assertFalse("never stopping to fight it", fought)
+  }
+
+  @Test def aBotStepsOffTheCellOfWhatItFights(): Unit = Sim() { clock =>
+    // An Ogre walked onto its cell: from there it has no way to strike it, and stood striking nowhere
+    val (m, bots) = zone(clock)
+    val ogre = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs(0)
+    val bot = tough(bots.addBot(ogre.player.getPosition.getX, ogre.player.getPosition.getY, CharacterId.Gladiator))
+    bots.sendOn(bot.getId, "edric", hunting = true)
+    ogre.target = bot
+    assertTrue("off its cell", playUntil(m, 500, 10) {
+      val (a, b) = (bot.getPosition, ogre.player.getPosition)
+      a.getX != b.getX || a.getY != b.getY
+    })
+    assertTrue("and striking it", playUntil(m, 10000)(ogre.player.getHealth < ogre.player.getMaxHealth))
+  }
+
+  @Test def aBotMendingWalksAwayFromAMobOnItsCell(): Unit = Sim() { clock =>
+    // Hurt, it walks off from the middle of what is after it: with an Ogre on its own cell, that middle
+    // was where it stood, and it stood there until the Ogre killed it (a camp of one Ogre: with more after
+    // it, their middle is somewhere else)
+    val (m, bots) = zone(clock, world(ogres = 1))
+    val ogre = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs(0)
+    // Mending already (hurt past where it walks off any fight), out of the camp's reach while the camp wakes,
+    // so it never fights the Ogre and steps off its cell that way; tough, so no blow of the Ogre's ends it
+    val bot = tough(bots.addBot(OgresX - 60, OgresY, CharacterId.Gladiator))
+    bots.sendOn(bot.getId, "edric", hunting = true)
+    bot.setHealth(bot.getMaxHealth * 3 / 10)
+    m.advance(1000)
+    assertEquals("mending", WorldBots.Resting, bots.doingOf(bot.getId))
+    // The Ogre on its cell, after it
+    bot.setPosition(new Position(ogre.player.getPosition.getX, ogre.player.getPosition.getY))
+    ogre.target = bot
+    m.advance(4000)
+    assertTrue(s"walked off: ${cells(bot, ogre.player)} cells from it", cells(bot, ogre.player) > 10)
+  }
+
+  @Test def aBotHoldsItsFireForWhoeverItsShotsCouldStrayOnto(): Unit = Sim() { clock =>
+    // Its primary strays a little from its aim (BotController.AIM_INACCURACY_RAD), and a fan of its Q's or
+    // E's further: someone a few cells off the line, far down it, is in the way of either (a Ranger's Multi
+    // Shot is three arrows in a fan of twenty degrees)
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    val alice = m.join(CharacterId.Spaceman, WildX + 30, WildY)
+    val bob = m.join(CharacterId.Spaceman, WildX + 18, WildY + 3)
+    assertTrue("its primary held for him three cells off its line", bots.holdsFire(bot.getId, alice, abilities = false))
+    bob.setPosition(new Position(WildX + 18, WildY + 6))
+    assertFalse("not six off", bots.holdsFire(bot.getId, alice, abilities = false))
+    assertTrue("but its fan held for him there", bots.holdsFire(bot.getId, alice, abilities = true))
+    bob.setPosition(new Position(WildX + 18, WildY + 12))
+    assertFalse("and not twelve off", bots.holdsFire(bot.getId, alice, abilities = true))
+  }
+
+  @Test def aBotComesUpToACampSomeoneElseIsAtAndLeavesItThem(): Unit = Sim() { clock =>
+    // A camp is the first comer's, as players leave it them; but a player sees whether anyone is at a
+    // camp only as they come up to it, and so does a bot (it used to know from across the zone, and
+    // never came near anyone hunting: a player at a camp met nobody)
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val alice = tough(m.join(CharacterId.Spaceman, RatsX, RatsY))
+    val rats = gi.mobCamps.find(_.kind.id == CharacterId.GiantRat).get.mobs.map(_.player)
+    assertTrue(playUntil(m, 3000)(rats.forall(r => cells(r, alice) < 10)))
+    val bot = bots.addBot(RatsX - 50, RatsY + 50, CharacterId.Ranger)
+    bots.sendOn(bot.getId, "aldric", hunting = true)
+    var nearest = Double.MaxValue
+    var struck = false
+    def watch(): Unit = {
+      nearest = Math.min(nearest, cells(bot, alice))
+      if (rats.exists(r => r.isDead || r.getHealth < r.getMaxHealth)) struck = true
+    }
+    assertTrue("comes up to it, on her screen", playUntil(m, 15000) { watch(); nearest <= WorldBots.CampLookCells + 4 })
+    assertTrue("and goes off to something else", playUntil(m, 15000) { watch(); cells(bot, RatsX, RatsY) > WorldBots.BusyCells + 20 })
+    assertFalse("leaving her rats hers", struck)
+    assertTrue(s"never into the camp: $nearest", nearest > 8)
+  }
+
+  @Test def aBotHoldsItsFireWhileSomeoneElseStandsInTheWayOutInTheWilds(): Unit = Sim() { clock =>
+    // As in a town: a careful player doesn't shoot through someone who has nothing to do with the fight
+    // (out in the wilds, half the bots that died in a busy zone were struck down by another's stray shots)
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 14, WildY))
+    val bob = m.join(CharacterId.Spaceman, WildX + 7, WildY)
+    bots.setUpon(bot.getId, alice)
+    // (It strafes round her as it fights, behind her too: an arrow that pierces flies on through her)
+    var struck = false
+    playUntil(m, 5000, 10) { if (bob.isDead || bob.getHealth < bob.getMaxHealth) struck = true; false }
+    assertFalse("holding its fire", struck)
+    bob.setPosition(new Position(WildX - 30, WildY + 30))
+    assertTrue("struck once he is out of the way", playUntil(m, 10000, 10) {
+      if (bob.isDead || bob.getHealth < bob.getMaxHealth) struck = true
+      alice.getHealth < alice.getMaxHealth
+    })
+    assertFalse("and never him", struck)
+  }
+
+  @Test def aBotMovesOnFromACampWhoseMobsAreOffAfterSomeoneElse(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    // Someone who led the rats off: further from their camp than the bot looks from its middle, within
+    // what they chase
+    val rats = m.instance.mobCamps.find(_.kind.id == CharacterId.GiantRat).get.mobs
+    val decoy = tough(m.join(CharacterId.Spaceman, RatsX, RatsY))
+    assertTrue(playUntil(m, 3000)(rats.forall(_.target eq decoy)))
+    decoy.setPosition(new Position(RatsX + 45, RatsY))
+    m.advance(3000)
+    val bot = bots.addBot(RatsX - 30, RatsY, CharacterId.Ranger)
+    bots.sendOn(bot.getId, "aldric", hunting = true)
+    assertTrue("at the camp's middle", playUntil(m, 10000)(cells(bot, RatsX, RatsY) <= 3))
+    assertTrue("and on with something else soon", playUntil(m, WorldBots.CampIdleMs + 2000)(cells(bot, RatsX, RatsY) > 6))
+  }
+
+  @Test def aBotTheTownWantsWalksOutOfItsReachAnyWayOpen(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    // West of the town's middle, where straight out is off the map's west edge
+    // (Tough: every one of the town's people is after it)
+    val bot = tough(bots.addBot(TownX - 10, TownY, CharacterId.Ranger))
+    val bob = m.join(CharacterId.Spaceman, TownX - 14, TownY)
+    gi.registry.struck(bot.getId, bob, 5)
+    assertTrue(gi.isWanted(bot.getId))
+    val reach = Town.radius + Townsfolk.LeashCells
+    assertTrue(s"out of the town's reach: ${bot.getPosition}", playUntil(m, 6000)(cells(bot, TownX, TownY) > reach))
+  }
+
+  @Test def aBotStrikesBackOnlyAtAnotherBotThatMeantIt(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val a = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    val b = bots.addBot(WildX + 8, WildY, CharacterId.Ranger)
+    // A stray blow of a bot after someone else (a shot at a mob that caught it): nothing to it
+    m.instance.registry.struck(a.getId, b, 5)
+    m.advance(1000)
+    assertNull(bots.fighting(b.getId))
+    // One of a bot setting upon it: fought back
+    bots.setUpon(a.getId, b)
+    m.instance.registry.struck(a.getId, b, 5)
+    assertTrue(playUntil(m, 1000)(bots.fighting(b.getId) eq a))
+  }
+
+  @Test def aBotPicksUpGoldAndDropsAllItCarriesAsItDies(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    gi.layGold(WildX + 6, WildY + 3, 70)
+    assertTrue("walked over and taken", playUntil(m, 10000)(gi.goldOf(bot.getId) == 70))
+    assertTrue(gi.goldLying.isEmpty)
+    // Killed, all of it on the ground where it fell, for whoever takes it
+    bot.setHealth(1)
+    val alice = m.join(CharacterId.Spaceman, WildX + 30, WildY)
+    strike(m, alice, bot)
+    assertTrue(bot.isDead)
+    assertEquals(0, gi.goldOf(bot.getId))
+    val fell = bot.getPosition
+    assertEquals(Seq(70), gi.goldLying.filter(p => Math.abs(p.x - fell.getX) <= 1 && Math.abs(p.y - fell.getY) <= 1).map(_.amount))
+  }
+
+  @Test def aBotThatFightsFromRangeKeepsOutOfAHeavyMobsReach(): Unit = Seq(3L, 4L, 5L).foreach { layout => Sim() { clock =>
+    // Among trees, one cell in six: backing off a cell at a time had it cornered, another of the camp's
+    // Ogres than the one it was shooting at walked up and struck it, and so did one it had given up on
+    // for want of a shot through the trees
+    val (m, bots) = zone(clock, world(trees(6, layout)))
+    val ranger = bots.addBot(OgresX - 40, OgresY, CharacterId.Ranger)
+    bots.sendOn(ranger.getId, "edric", hunting = true)
+    val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs.map(_.player)
+    var hits = 0
+    var health = ranger.getHealth
+    m.clockwork.afterEach = { what =>
+      if (what == "projectiles" && ranger.getHealth < health) hits += 1
+      health = ranger.getHealth
+    }
+    m.advance(90000)
+    assertEquals(s"no blow of theirs landed (trees $layout)", 0, hits)
+    assertTrue("and it fought them", ogres.exists(o => o.isDead || o.getHealth < o.getMaxHealth))
+  }}
+
+  @Test def aBotMendsOutOfReachBeforeItGoesBackIn(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(OgresX - 50, OgresY, CharacterId.Ranger)
+    bots.sendOn(bot.getId, "edric", hunting = true)
+    // Hurt enough to stay out of a camp of mobs that lumber, not enough to walk off a fight
+    bot.setHealth(bot.getMaxHealth * 6 / 10)
+    m.advance(500)
+    assertEquals("not into a camp of Ogres so hurt", WorldBots.Resting, bots.doingOf(bot.getId))
+    val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs.map(_.player)
+    assertTrue("mended", playUntil(m, 60000)(bot.getHealth >= bot.getMaxHealth * 0.9))
+    assertTrue("and back to its hunt", playUntil(m, 2000)(bots.doingOf(bot.getId) == WorldBots.Hunting))
+    assertTrue("into the camp", playUntil(m, 20000)(ogres.exists(o => cells(bot, o) < 20)))
+  }
+
+  @Test def aBotGoesOutThroughAGate(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val bot = bots.addBot(East.arriveX - 30, East.arriveY + 10, CharacterId.Ranger)
+    val id = bot.getId
+    val alice = m.join(CharacterId.Spaceman, East.arriveX - 20, East.arriveY)
+    m.clearSent()
+    bots.sendAway(id)
+    assertTrue("gone", playUntil(m, 20000)(gi.registry.get(id) == null))
+    assertTrue("from the gate's pad", East.onPad(bot.getPosition.getX, bot.getPosition.getY))
+    assertTrue(gi.journal.lines.exists(l => l.contains(bot.getName) && l.contains("went through the east gate")))
+    assertTrue("seen to go", m.sent(alice).exists { case l: PlayerLeavePacket => l.getPlayerId == id; case _ => false })
+    assertEquals(0, bots.bots.size)
+  }
+
+  @Test def aBotGoesOutByTheShortestWayToItsGate(): Unit = Sim() { clock =>
+    // Further from the gate than a search of its own goes: by the town's ways, both its way and the
+    // gate's run toward the town and meet there, three hundred and more cells; by the gate's own, the
+    // way straight there
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Spaceman)
+    val (dx, dy) = (East.arriveX - WildX, East.arriveY - WildY)
+    val straight = Math.max(Math.abs(dx), Math.abs(dy))
+    assertTrue(straight > WorldBots.NearCells)
+    bots.sendAway(bot.getId)
+    // The straight way's steps, a diagonal one across the screen two intervals (Movement.intervalsFor)
+    val diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+    val intervals = diagonal * Movement.intervalsFor(Integer.signum(dx), Integer.signum(dy)) + (straight - diagonal)
+    val every = Movement.stepIntervalMs(CharacterDef.get(bot.getCharacterId).moveSpeed, false, 0, false, false, false, 1f)
+    assertTrue("gone, by the way straight there", playUntil(m, (intervals + 20).toLong * every)(m.instance.registry.get(bot.getId) == null))
+  }
+
+  @Test def aZoneHasOneFewerBotForEveryPlayerAndNeverFewerThanTheLeast(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock, populates = true)
+    assertEquals(WorldBots.Most, bots.bots.size)
+    // Players come: one bot fewer for each, going out through the gate or logging out
+    val players = (0 until 4).map(i => m.join(CharacterId.Spaceman, TownX + i, TownY - 5))
+    assertTrue(s"fewer: ${bots.bots.size}", playUntil(m, 90000, 1000)(bots.bots.size == WorldBots.Most - 4))
+    val more = (0 until WorldBots.Most).map(i => m.join(CharacterId.Spaceman, TownX + i % 20, TownY + 5 + i / 20))
+    assertTrue(s"the least: ${bots.bots.size}", playUntil(m, 180000, 1000)(bots.bots.size == WorldBots.Fewest))
+    assertEquals(WorldBots.Most - WorldBots.Fewest, bots.departed)
+    m.advance(30000)
+    assertEquals("and never fewer", WorldBots.Fewest, bots.bots.size)
+    // They go: bots come back, about one every ArriveEveryMs, through the gate or where players come in
+    (players ++ more).foreach(p => m.instance.handler.removePlayer(p.getId))
+    val before = bots.bots.toSet
+    assertTrue(playUntil(m, WorldBots.ArriveEveryMs * 2, 10)(bots.bots.size > WorldBots.Fewest))
+    val fresh = bots.bots.filterNot(before).head
+    val at = fresh.getPosition
+    assertTrue(s"come in through the gate or where players come in: $at",
+      (at.getX == East.arriveX && at.getY == East.arriveY) || m.instance.world.spawnPoints.exists(s => s.getX == at.getX && s.getY == at.getY))
+    assertTrue("safe a moment, as every arrival is", fresh.isSafe)
+    // (One every half to one and a half ArriveEveryMs)
+    assertTrue(s"back to as many as it has: ${bots.bots.size}",
+      playUntil(m, WorldBots.ArriveEveryMs * 3 / 2 * (WorldBots.Most - WorldBots.Fewest), 1000)(bots.bots.size == WorldBots.Most))
+  }
+
+  @Test def aBotIsToldToWhoeverIsInSightAsAPlayerIs(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock, byRange = true)
+    val alice = m.join(CharacterId.Spaceman, WildX, WildY)
+    m.advance(100)
+    m.clearSent()
+    val bot = bots.addBot(WildX + 10, WildY, CharacterId.Ranger)
+    m.advance(200)
+    val joins = m.sent(alice).collect { case j: PlayerJoinPacket if j.getPlayerId == bot.getId => j }
+    assertEquals("told who it is, once", 1, joins.size)
+    assertEquals(bot.getName, joins.head.getPlayerName)
+    assertEquals(bot.getCharacterId, joins.head.getCharacterId)
+  }
+
+  @Test def botsHaveTheNamesPlayersGiveThemselves(): Unit = {
+    val r = new java.util.Random(1)
+    val taken = mutable.Set[String]()
+    val names = (0 until 2000).map { _ =>
+      val n = WorldBotNames.next(r, s => taken(s.toLowerCase))
+      taken += n.toLowerCase
+      n
+    }
+    names.foreach(n => assertTrue(s"an account's name: $n", AuthRules.isValidUsername(n)))
+    assertEquals("none twice", names.size, names.map(_.toLowerCase).distinct.size)
+    assertTrue("mostly words, not numbers", names.count(_.exists(_.isDigit)) < names.size / 2)
+  }
+}

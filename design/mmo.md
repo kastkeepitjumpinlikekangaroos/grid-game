@@ -25,7 +25,12 @@ of its own (*Buildings*). And in each town **a traveller waits to be taken home*
 is theirs: one player in the world at a time takes them, and they walk with whoever took them, fight
 the mobs that fight either, come back with them if they die, and if they are killed (by a mob, or by
 anyone else for the mischief of it) the escort has failed and they are back where they waited for
-whoever reaches them first (*Escorts*). A match is told as it always was: none of this is a match's.
+whoever reaches them first (*Escorts*). And since 2026-11-28 **every zone has bots of its own walking it as
+its players do** (*Bots*): taking its quests, clearing its camps, picking up its gold and dropping it all
+when they die, coming and going through its gates, thirty of them while nobody else is in it and fewer as
+players come; most leave everyone be until struck, and one in five sets upon whoever it sees out in the
+wilds. Nothing on a player's screen tells one from a player. A match is told as it always was: none of
+this is a match's.
 
 ## The world: The Realm
 
@@ -1402,7 +1407,7 @@ ground which is fun. A player should similarly drop all their gold when they die
   to the nearest living player within two cells of it (`Gold.PickupCells`, an item's reach), all of
   it, into their purse. **Not for its first 0.4 seconds** (`Gold.SettleMs`): it is seen to fall
   first, and whoever stood on the mob as it died has it no sooner than someone a step away. No mob
-  takes any, nor a lobby's bot, nor the dead (whoever dropped it lies beside it until their next
+  takes any, nor a lobby's bot (the zones' own bots do, as the players they stand in for: *Bots*), nor the dead (whoever dropped it lies beside it until their next
   life), nor anyone nothing can strike just then (a shield, a phase, an arrival's two safe seconds:
   the tick's own list of who can be struck is what it reads). **Gone after a minute** on the ground
   (`Gold.LiesMs`: long enough to come back from a death for it), and no more than 300 piles lie in a
@@ -1770,6 +1775,198 @@ nine, the seven that are arenas getting buildings of their own).
   doorway's glow, shots and players lighting it). **Over each door is a plate** (`world/DoorPainter`,
   drawn over the finished frame with the name plates): the kind of building in gold ("Tavern", in the
   player's language) over its own name, and inside, "Way out" over the town it leads to.
+
+## Bots
+
+Each zone has bots of its own walking it as its players do, so a world with nobody else in it doesn't
+feel empty (built 2026-11-28, the owner's ask: "In MMO mode the world can feel empty when other players
+aren't online. Each zone, at minimum, should have some bots around who are walking around killing mobs as
+if they are doing quests. Players should run into bots regularly but not constantly. Some ratio of the bots
+should be passive, and only look to kill you if you initiate violence but others should be aggressive and
+try to kill you as soon as you see them. These bots are intended to mimic having other players online
+wholistically"), and made thirty a zone the same day, the owner's word on the ten: "The MMO bots
+calculation was wrong in our recent iteration on how often you will see a bot character. We need more bots
+per zone as right now you hardly ever bump into them" (*How many*). Every number here is my call, measured
+where it says so.
+
+- **A bot is a player of the zone's match that nobody plays** (`server/bots/WorldBots`, run by the zone's
+  `GameInstance` as its `botController`): a `Player` in the registry wearing a character a player could
+  pick (`CharacterDef.all`, none twice in a zone where a few tries find another), as tough as a player of
+  it, with a name a player could have given themselves (`WorldBotNames`: an account's letters, a name
+  alone, with a number, two words run together or joined, a handle in lower case, a title, now and then a
+  flourish; none twice in the zone, and nobody's in it). **Nothing on the client tells one from a player,
+  and nothing is meant to**: it is told to whoever is in sight of it as a player is (*Told only what is
+  near*: who it is, its steps as steps), drawn, named and health-barred as a player is, on the scoreboard
+  with its kills and deaths, in the kill feed, struck, killed and scored as anyone. Its id is a lobby's
+  bot's from 2^39 (`WorldBot.id`, `WorldBot.is`: `TeamAssignment.isBot` holds for it and `Mob.is`
+  doesn't), which is how the server tells it apart: `playerCount` leaves it out, the telemetry of which
+  characters are played doesn't count it, and the zone's director never hears of it (it counts the
+  arrivals it sent), so a zone with only bots in it closes as an empty one does. It comes into the world
+  with a few kills and deaths on its tally already (none to two, one that sets upon whoever it sees up to
+  eight; none to four deaths), as someone who had been playing a while would.
+- **It acts out the zone's quests** (an `Errand` a giver of the zone's map has, *Quests*; never a
+  traveller's escort, nor the chest): walks to the quest's giver and stands by them a moment (1.5 to 4.5
+  seconds, within their talking distance), out to the land whose mob they ask for, and clears its camps
+  one after another, the nearest of them, give or take, that has a mob alive, not the one it cleared
+  last; it means to kill a third to two thirds of what the giver asks for, three at the least, and any of
+  that mob that dies while it fights it counts. **A camp is the first comer's**, as players leave it them,
+  **and a bot sees who is at one as a player does, coming up to it**: within twenty cells of its middle
+  (`CampLookCells`: a screen's reach of whoever fights there), anyone else at it (within 24 cells of its
+  middle), and it turns for another of the land's and lets that one be a minute (`LetCampBeMs`); nobody,
+  and it is its own until it moves on. It sets upon none of a camp's mobs before that (`campClaimed`): from
+  further off it set upon a mob of the camp of someone it hadn't yet looked for. (It used to know from
+  across the zone who was at every camp, and so never came near anyone hunting: a player at a camp saw
+  a bot a fiftieth of the time, *How many*.) **It picks up the gold its kills drop**, and any lying
+  within twelve cells of it (a pile it can't get to in six seconds is let be). Back at the giver, it is
+  paid as a player handing the quest in is, its share of the quest's pay by the kills it made (into its
+  purse, *Gold*), and takes another; a third of the time, handing one in in town, it stands about the
+  town a while first (8 to 45 seconds, strolling its streets). With nothing of its land left to hunt
+  (cleared, or someone else's), it takes what it has back, or another quest.
+- **It fights as a careful player does**, with the lobbies' bots' hands (`BotCombat`, `BotItems`, through
+  a `BotController` of its own that never runs: its primary every 0.7 to 1.1 seconds with a little wobble,
+  Q and E where they fit, R, a heart, a shield, a gem, but never a fence: a world's fences never come down)
+  and a walk of its own: **at a player's pace** (Movement: twenty cells a second for a pace of one; a
+  lobby's bot walks at half that), **a step straight across the screen taking two intervals, as a
+  player's does** (`Movement.intervalsFor`: across the screen a step goes twice as far on it as one down
+  it, and a player's A or D alone is taken at twice the interval; the world's bots took every step at one,
+  and ran across the screen at twice anyone's pace, which the owner saw: "bots are moving around the MMO
+  map way faster than their typical move speed"), a step as it falls due, a look round every tenth of a
+  second.
+  - One that fights from range keeps out of reach of every mob after it (a blow's reach and two cells
+    more: a heavy one's blow is most of its life) and whoever it fights over half the range it likes to fight
+    from, looking
+    eight intervals' walk round itself for the way out (`backOff`: a step at a time it was cornered among
+    trees; and each cell by the time it takes to reach, a step across the screen two, since a mob takes
+    every step at one interval and gains on it there: counted in steps, it backed off across the screen
+    from Ogres among trees and was struck); it keeps fighting whatever is after it however hurt, since
+    nothing slow catches it.
+  - One that fights from beside them goes into a camp of mobs that lumber only nearly whole (nine tenths),
+    into any other no less than seven tenths, and walks off a fight with mobs below four tenths or before
+    the next blow of the heaviest after it could kill it (its damage and fifteen), to mend; but never off
+    a quick one (as quick as seven tenths of a player's pace), which would bite it all the way, and walking
+    off, it goes twenty cells from the middle of what is after it first (from the home of the nearest of
+    them, when that middle is where it stands: one with a mob on its own cell walked off to where it stood,
+    and stood there until it was dead).
+  - **A mob on its own cell** (one walked onto it) it steps off first, whatever it fights from: from there
+    it has no way to strike it, and one stood there striking nowhere until it was dead.
+  - **On its way to a giver or back to one, or going out of the zone, it fights only a quick mob after it**
+    and walks on from the rest, as a player passing through would: one stopped to fight a Snapping Turtle
+    on its way to take a quest, and was chomped to death by it again and again (a few of the zone's
+    characters, again and again, were most of its bots' deaths, with ten as with thirty).
+  - Mending, it stands out of reach of every camp until it is nine tenths whole (regeneration, as
+    anyone's: two hundredths a second), then goes back to what it was about.
+  - A mob of a camp it has had no shot at for six seconds (across water, behind rock) it lets be for half
+    a minute; never one after it, which comes to it (let be, one walked up to a bot unwatched and struck
+    it). At a camp's middle with nothing of it to fight for six seconds (its mobs off after someone else),
+    it moves on.
+- **Most leave everyone be unless struck.** Whoever strikes one is fought until one of them is dead, or
+  they have been further than thirty cells for three seconds, have gone, or are standing in a town nobody
+  there wants them in: a player's blow every time, whatever they meant by it ("only look to kill you if you
+  initiate violence"); another bot's only if that bot is after it (a shot at a mob that caught it on the way
+  is nothing to it, or bots fighting side by side would turn on each other). The blow is told by the
+  registry's witness, as the towns are told (`sawBlow`), and held fifteen seconds from the last.
+- **One in five sets upon whoever it sees** (`AggressiveOneIn`): anyone within sixteen cells, about what a
+  screen shows each way, out in the wilds: a player every time, another of the world's bots one time in
+  eighteen (`SetUponBotsOneIn`, rolled as it first sees them, and kept a minute and a half: it is the players
+  it is there for, and a zone whose bots killed each other on sight was a zone of corpses; it sees others as
+  often as there are bots about, so the odds go with `Most`, six for every ten, which keeps a bot's fights
+  with others as few as they were with ten a zone), never anyone safe (an arrival's two
+  seconds) or going through a gate, and not while it is below six tenths of its health, mending, going, or
+  wanted. Below a fifth of its health in a fight with a player, either kind walks off toward its town, where
+  whoever follows it in and strikes it is the town's to deal with.
+- **No bot starts a fight in a town** (*Townsfolk*): it sets upon nobody while it stands in one and nobody
+  standing in one, strikes nobody from one nor anyone in one but someone the town wants already (whom anyone
+  may strike), and steps out of the town to strike someone outside it. A bot wanted all the same (a stray
+  blow) walks out of the town's reach (its bounds and its people's leash) the nearest way there is open
+  ground, or to the nearest gate, and does nothing else until it is.
+- **It holds its fire while someone else stands in the way**, in a town or out of one: anyone but whoever it
+  fights and whoever struck it lately (a player, another of the world's bots, someone's traveller; in a town,
+  anyone but whom the town wants already, whom anyone may strike) as near the line of the shot from it on
+  through whoever it shoots at as the shot strikes across it (its hit circle, 1.8 cells for most) and seven
+  tenths of a cell more (`BystanderCells`), from just behind it to as far past the end of the shot's flight
+  (a shot that pierces flies on through whoever it was at, and its circle reaches past its range: one struck
+  someone a step past it), and as far again as the shot may stray there (its primary's wobble, about seven
+  degrees, `BotController.AIM_INACCURACY_RAD`; its Q and E with the half of a fan of theirs too: its primary
+  is held for whoever its own line would reach, its Q and E for whoever theirs would), or within four and a
+  half cells of whoever it shoots at (a blast spreads). Out in the wilds a stray shot is a fight with whoever
+  it strikes, and with thirty a zone, side by side at its camps and on its ways, half the bots that died were
+  struck down by another's stray shots; in a town it is someone the town keeps the peace for, and would make
+  it wanted.
+- **Its gold is a player's** (*Gold*): a purse, everything it picks up off the ground and every quest it
+  hands in in it, **all of it dropped where it falls**, and gone with it when it leaves. One that has
+  killed players carries theirs: killing one is worth it.
+- **It dies as anyone does**, the death on its tally and its killer's kill, and comes back in its town
+  (`worldSpawn`) to go on with what it was about: a bot dies about every eight minutes (2026-11-28, thirty a
+  zone in every zone, ten minutes each, a player among them), as one did with ten, most of them hunting.
+- **How many**: thirty a zone while nobody but them is in it, **one fewer for every player in it, three at
+  the least** (`Most`, `Fewest`: the zone counts everyone with a connection once a second). A copy of a
+  zone has its own.
+  - **Ten were first measured from the bots' own places, and that was wrong.** Each bot stood in for
+    someone doing quests, and the measure said someone else was on the screen 12.7% of the time and someone
+    new came every 53 seconds; the owner met them hardly ever. The bots walk the same ways (the zone's ways
+    toward the town) to the same givers and lands, so they meet each other on those ways and nobody else;
+    they wait about their town; each one kept away from any camp someone was at, knowing it from across the
+    zone, so nobody hunting at one saw a bot come by; and its "someone new" counted only whoever came within
+    twenty cells between two looks a second apart from further than thirty (one who walked up was never
+    new). Measured from where a player is, the ten were on the screen **4 to 5% of the time, 2% at a camp**.
+  - **Measured from a player's place** (`WorldBotsMeetTest`, and the survey that chose thirty: every zone,
+    ten minutes each after one to set off): a player of the zone, counted as one (the zone keeps a bot
+    fewer), its camp left it by whoever comes up to it, walking out to a land, from camp to camp of it (half a
+    minute to a minute at each, where a player fights) and back to a giver out there or to the town, the
+    shortest way and as straight as it goes, at a player's pace. On the screen is within twenty cells (a
+    window of 1440 by 900 at the camera's widest shows as many cells); someone new, a bot coming onto it who
+    wasn't on it in the last half minute.
+
+    | A zone's bots | On the screen | Someone new | Walking | At a camp | By a giver or in the town |
+    |---|---|---|---|---|---|
+    | ten, as they were | 4.7% | every 76s | 6%, every 27s | 2.1%, every 232s | 36%, every 16s |
+    | thirty | **10 to 15%** | **every 13 to 18s** | 13 to 22%, every 6 to 10s | 6.5 to 10%, every 21 to 43s | 54 to 78%, every 6s |
+
+    A player hunting each camp a minute and a half to three: 2% of the time and someone new every 165s with
+    ten as they were, 7% and every 22s with thirty. **Regularly, not constantly**: a new face every quarter
+    minute or so, most of them passing by (half of them for a second or two at the screen's edge), and most
+    of the time nobody; more in a town, which everyone passes through. Twenty had 12% and every 25 seconds
+    and forty 17% and every 12 (both before the last of the rules above), with forty keeping only three camps
+    in ten whole and twenty five in ten; thirty keeps four in ten whole and half their mobs alive.
+- **They come and go.** As the world begins they are about it already, as though they had been all along:
+  a sixth in its town, a tenth by a giver, more than half out at a camp of their quest's land, a fifth on
+  their way back from one, every one of them out of every camp's reach (a few tries for each, a quest and a
+  place drawn afresh each, the last in its town: with thirty, all of a land's camps too near others for a
+  place out of every camp's reach on their ways left a zone one short). After that, while the zone has fewer
+  than it is to have, one comes in every five to fifteen seconds (`ArriveEveryMs`, well ahead of thirty
+  going at the end of their stays, one every forty seconds or so): through a gate, at its arrival, as
+  from the zone across (with a little gold), or in the hub half the time where players come into the world
+  (with none), safe its two seconds as every arrival is, and off to take a quest. Each stays ten to thirty
+  minutes, then goes as it hands a quest in or stops standing about: out through the nearest of the zone's
+  gates (walking there and onto its pad, seen to go as a player crossing is) or, in its town, two times in
+  five logging out where it stands. Players coming, one goes a second (whichever is due first and not in a
+  fight; one on its way out fights only a quick mob after it, and walks off the rest). One stranded where its
+  town can't be walked to from (a blink over water) logs out after fifteen seconds.
+- **Its ways** (`WorldWays`): from every cell of the zone's ground, the step toward its town, found once as
+  its bots are first run (breadth first over the whole ground, a byte a cell, 640KB a zone); a way between
+  two cells is the two ways toward the town until they meet. Between the town and anywhere that is the
+  shortest there is; out in open country it goes round by the town, so a gate a bot goes out by gets a
+  table of its own (its arrival the source, made as the first goes out by it), a long way takes the shortest
+  of the tables made, and a way of a hundred cells or less is the towns' A* box's (`TownWays`, 129 cells
+  across, put round both ends, its scratch the clock's), as is every step in a fight. It walks straight to
+  the furthest of the next ten cells of its way the straight way to is open, finds it again when it is
+  moved off it, and gives up a goal it has got no further along its way to in twelve seconds (its way found
+  again every three). The lobbies' bots'
+  searches (`BotPaths`) have scratch arrays the world's size: 18MB a zone.
+- **Where it runs**: on the zone's mobs' clock (`Mobs.tickMobs` calls `onMobsClock`, after the mobs, the
+  towns' people and the travellers), so it reads the camps and who their mobs are after on the thread that
+  changes them. It journals a line as each comes and goes, and any error it caught and carried on from.
+  **A zone has them on a server whose main turns them on** (`WorldBots.enabled`: `ServerMain` and
+  `MatchServerMain` set it unless told `GRIDGAME_WORLD_BOTS=off`), and only a zone with camps
+  (`MatchLauncher.openWorld`): a building's inside and a lobby's match have none, and so does every
+  server a test makes unless the test says so, the world bench (which opens no zone by the launcher) and
+  the load test (`ops/kubernetes/loadtest.sh`, unless `--world-bots`).
+- **What it costs a zone's server is nothing that shows**: the Citadel, the Wildwood and the Metropolis
+  each played five minutes on a clock of the test's own (2026-11-28, the M4, warm, three times by turns)
+  took 145 to 165ms of real time without bots, 435 to 565ms with ten and 760 to 865ms with thirty (once
+  1,100), the bots, the camps they wake and the fights they have together: with thirty, two and a third
+  milliseconds of a core every second of the zone's, a quarter of a percent (ten were a tenth). What they
+  cost whoever is in sight of them is what as many players walking and fighting would.
 
 ## Told only what is near
 
@@ -2590,6 +2787,16 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   with (the quest givers' cards are the way it would be done); every number played and moved (a
   hundred seats, eight, five and six people inside); a sound for a door; what an inside costs measured
   with a crowd in it beside its town on one server.
+- **More of the bots** (*Bots*, the first of them): every number played and moved (thirty a zone and one
+  fewer a player, three at the least, after ten were met hardly ever; one in five setting upon whoever it
+  sees, sixteen cells off; a bot in eighteen of those it sees; how hurt before it walks off; how long it
+  stays; how near a camp before it looks who is at it); **words**: they say nothing in
+  the chat, as a player now and then would (a greeting, "gg", a call for help at a camp), which is the one
+  thing left a player could tell them by; crossing for real (a bot going out through a gate is gone, and
+  the one coming in through the zone across is another, where it could be the same one carrying what it
+  had); parties of two or three, as friends play; a chest opened, a traveller taken home, now and then;
+  more character in how each plays (some greedier for gold, some that never leave town, some that hunt
+  the hunters); and bots that know whom they have met (a bot that has killed you may come back for more).
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
@@ -2619,6 +2826,57 @@ client walking from the Citadel's tavern's door into the Crown and Tankard, stan
 its people, and back out where she went in). Each rule was broken by hand to see its test fail. How it looks
 is the golden frames' `doors_<zone>` (each town's tavern door as someone comes out of it) and
 `inside_<town>_<building>` (all thirty rooms).
+
+Bots: `WorldBotTest` (common: one told by its id alone from a player, a lobby's bot, a mob, a town's
+people and a traveller, the id a bot's and no mob's, a server's numbers coming round), `WorldBotsTest`
+(server, on a clock of the test's own, a zone of the test's own with a town, a giver in it and his rats'
+camp outside it, a giver out in the wilds and his Ogres' camp, and a gate: a zone with its bots about it
+as its world begins, as many as it has with nobody else in it, each a player of the match with a character
+a player could pick and a name an account could have, none twice, no connection, on open ground out of
+every camp's reach, about the zone, nobody counting them as players, run on the world's mobs' clock; none
+in a world with no camps, and none until a server's main turns them on; walking at a player's pace (twice
+a lobby's bot's), and straight across the screen at half the cells a second, as a player's A or D (the
+same pace on the screen); a quest taken from its giver standing by him, its rats' camp cleared, their gold picked
+up, handed in by him and paid, and on to the next; a player left be until she strikes it, then fought back
+and struck; one that sets upon whoever it sees leaving her be further off than it sees and setting upon her
+within it; nobody set upon in a town, from one, or across its edge from either side, but someone the town
+wants, and not with someone it doesn't want in the way of the shot, breaking nothing; out of the town to
+strike someone outside it, no shot of its loosed inside; holding its fire out in the wilds too while someone
+stands between it and whoever it fights (it strafes round her, behind her too, where an arrow that pierces
+flies on through her to him), striking her once he has gone and never him; its primary held for someone
+three cells off its line far down it (its wobble) and not six off, its fan for him six off and not twelve;
+coming up to a camp someone is at (within twenty cells of its middle, on her screen), never into it, none
+of her rats struck, and off to something else; on its way to a giver, walking on from a slow Ogre after it
+and never stopping to fight it; off the cell of an Ogre it fights that walked onto it, and striking it;
+mending, walking off an Ogre on its own cell (a camp of one Ogre); struck back only at another bot that is after it,
+not at a stray blow of one that isn't; gold walked over and taken, and all of it dropped where it fell;
+among trees, from range, no blow of a camp of Ogres landing on it over a minute and a half, three
+layouts, nor of a second Ogre coming up on its other side while it fights the first; a mob after it never given up for want of a shot (a wall from edge to edge between them); mending
+out of reach before going back in (hurt enough to stay out of a camp of Ogres and not enough to walk off a fight);
+gold behind a wall gone on for though the way round takes it further off than it looks for gold; going out by a gate, from its pad, seen to go, the shortest way (the
+gate's own table, from further than its own search goes), walking off a slow mob after it on the way; a
+camp whose mobs are off after someone else left for something else; wanted, out of the town's reach the
+way open (straight out being off the map); one fewer bot for every player who comes, never fewer than the
+least, and back again as they go, through the gate or where players come in, safe a moment; told to
+whoever is in sight as a player is, its name and character; names an account could have, none twice, mostly
+words), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
+come: as many as it has as it opens, none in a camp's reach, no error, nobody standing twenty seconds doing
+nothing, quests handed in, few goals given up, none stranded, the least it has once players come and the
+rest gone through its gates, deaths now and then and not every minute), `WorldBotsMeetTest` (a player out
+questing in seven of the zones, five minutes each after one to set off, a player of the zone and counted
+as one, measured from where they are, *How many*: someone on the screen at least 8% of the time and at most
+30%, someone new at least every minute and at most every six seconds, and at a camp at least 4% of the time
+and someone new every minute; over nine runs 10 to 15%, every 13 to 18 seconds, a camp 6.5 to 10% and every
+21 to 43 seconds). Each rule
+was broken by hand to see a test fail (thirty-one: twenty-six caught; the five left are rules another rule
+mostly keeps: the town check in two layers, the keep-out measured against every mob after it where backing
+off already steps away from all of them, two camps both given up on by turns, which no test map has, and two
+of a wanted bot's ways out of town, which the nearest gate rescues); and the ten rules of thirty a zone (a
+camp seen only coming up to it, none of its mobs set upon before, a slow mob walked on from on the way to a
+giver, off a mob's cell, walking off one on its own cell, fire held in the wilds, past a shot's range, for
+its wobble and for its fan) each caught by its own case. The first measure of how often someone meets
+them, each bot a stand-in for someone doing quests, held ten a zone to "someone in sight 6% to 25% of the
+time" and passed, while a player met them hardly ever: what a test measures from is the rule it holds.
 
 Townsfolk: `TownsfolkTest` (common: one told from a player, a lobby's bot and a mob by its id alone and
 a mob's id holding for it too; twice as tough as its look, on both ends; every zone's town people of its

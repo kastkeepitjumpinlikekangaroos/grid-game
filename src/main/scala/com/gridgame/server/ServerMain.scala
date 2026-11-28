@@ -66,6 +66,9 @@ object ServerMain {
       println(s"The MMO's world: ${WorldRegistry.MmoAllZones.map(z => s"$z ${seats(z)}").mkString(", ")} seats a copy; " +
         s"the world $world at once")
 
+    // The MMO's zones have bots of their own unless told GRIDGAME_WORLD_BOTS=off (design/mmo.md, *Bots*)
+    com.gridgame.server.bots.WorldBots.enabled = com.gridgame.server.bots.WorldBots.fromEnvironment
+    if (!com.gridgame.server.bots.WorldBots.enabled) println("The MMO's zones have no bots of their own (GRIDGAME_WORLD_BOTS=off)")
     val server = new GameServer(port, zonePort = zonePort, zoneSeats = seats, worldSeats = world)
     if (statusSeconds > 0) server.logStatusEvery(statusSeconds * 1000L)
     if (controlPort > 0) {

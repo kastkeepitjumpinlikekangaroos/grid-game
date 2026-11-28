@@ -70,9 +70,15 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   val journal = new MatchJournal(matchId)
 
   val registry = new ClientRegistry()
-  // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns), and
-  // to its travellers walking with someone, who join the fights of whoever they walk with (Escorts)
-  registry.witness = (by, victim, damage) => { blowLanded(by, victim, damage); escortSawBlow(by, victim, damage) }
+  // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns), to
+  // its travellers walking with someone, who join the fights of whoever they walk with (Escorts), and to
+  // the world's own bots, who strike back at whoever strikes them (server.bots WorldBots)
+  registry.witness = (by, victim, damage) => {
+    blowLanded(by, victim, damage)
+    escortSawBlow(by, victim, damage)
+    val bots = botController
+    if (bots != null) bots.sawBlow(by, victim, damage)
+  }
   val teamAssignments = new java.util.concurrent.ConcurrentHashMap[UUID, Byte]()
   var gameMode: Byte = 0 // 0=FFA, 1=Teams
   val projectileManager = new ProjectileManager(registry, isTeammate, () => divider)
@@ -136,8 +142,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    * each life starting near where the last one ended. Set before it begins.
    */
   @volatile var persistent: Boolean = false
-  /** The bots playing in this match, if any: they stop with it. */
-  var botController: MatchBots = _
+  /** The bots playing in this match, if any: they stop with it. A zone of the MMO's world has its own
+    * (server.bots WorldBots, run on its mobs' clock), set as it is opened (MatchLauncher.openWorld). */
+  @volatile var botController: MatchBots = _
   // A thread for each of the match's clocks (clocked), one for its respawns and one for its end
   @volatile private var clockExecutors: Seq[ScheduledExecutorService] = Nil
   @volatile private var endExecutor: ScheduledExecutorService = _

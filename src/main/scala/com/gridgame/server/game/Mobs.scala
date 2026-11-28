@@ -101,8 +101,12 @@ trait Mobs { this: GameInstance =>
   def hasMobs: Boolean = camps.length > 0
 
   /** How many players are in the match: everyone in it (its registry) but its mobs, its towns'
-    * people (Towns) and the travellers walking with someone (Escorts). */
-  def playerCount: Int = registry.size - byId.size - folkCount - escortCount
+    * people (Towns), the travellers walking with someone (Escorts) and the world's own bots
+    * (server.bots WorldBots). */
+  def playerCount: Int = {
+    val bots = botController
+    registry.size - byId.size - folkCount - escortCount - (if (bots != null) bots.worldBotCount else 0)
+  }
 
   /** The world's camps with their mobs, as they stand (the tests', and the status line's). */
   private[server] def mobCamps: Array[MobCamp] = camps
@@ -310,6 +314,10 @@ trait Mobs { this: GameInstance =>
     tickTowns(now, look)
     // ...and the travellers walking with someone, after the mobs, whose fights they join (Escorts)
     tickEscorts(now, look)
+    // ...and the world's own bots, who walk it as its players do (server.bots WorldBots): after the mobs,
+    // whose camps and targets they read, on this thread
+    val bots = botController
+    if (bots != null) bots.onMobsClock(now, look)
   }
 
   // ── Looking round: who is near, who each mob is after, a blow, the dead back ──

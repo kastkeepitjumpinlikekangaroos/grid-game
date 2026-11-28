@@ -1,7 +1,7 @@
 package com.gridgame.server.game
 
 import com.gridgame.common.GameClock
-import com.gridgame.common.model.{Player, TeamAssignment, Gold => Coin}
+import com.gridgame.common.model.{Player, TeamAssignment, WorldBot, Gold => Coin}
 import com.gridgame.common.protocol.{GoldPacket, GoldSource}
 
 import java.util.UUID
@@ -22,11 +22,13 @@ private[server] final class GoldPile(val id: Int, val x: Int, val y: Int, val am
  *    `dropGold`): what its kind is worth (common/model `Gold.droppedBy`: more the harder it is to
  *    kill), whoever killed it and however.
  *  - **Whoever dies drops all they carry**, where they fell (`Lives.recordKill` -> `spillGold`):
- *    their purse is empty, and they are told so.
+ *    their purse is empty, and they are told so. The world's own bots too (WorldBot: they carry a
+ *    purse as a player does); no lobby's bot or mob carries one.
  *  - **Gold on the ground is whoever's walks over it first** (`tickGold`, as the projectile tick
  *    ends): the nearest living player within `Gold.PickupCells` of it, once it has lain
- *    `Gold.SettleMs`. Nobody's mob and no bot takes any. It is gone, taken by nobody, once it has
- *    lain `Gold.LiesMs`, or when `Gold.MostPiles` lie in the zone and more falls.
+ *    `Gold.SettleMs`, the world's own bots among them. Nobody's mob and no lobby's bot takes any. It
+ *    is gone, taken by nobody, once it has lain `Gold.LiesMs`, or when `Gold.MostPiles` lie in the
+ *    zone and more falls.
  *  - **A quest pays as it is handed in** (`Quests.questRequest`: `QuestDef.reward`), and **the
  *    zone's chest holds a hoard** for whoever opens it (`Chests`): both straight into the purse.
  *
@@ -59,6 +61,16 @@ trait Gold { this: GameInstance =>
     val purse = purses.get(playerId)
     if (purse == null) 0 else purse.synchronized(purse.gold)
   }
+
+  /** Does `id` carry gold: a player, or one of the world's own bots (WorldBot), and no mob or lobby's
+    * bot? Allocates nothing: the tick asks it of whoever is nearest a pile. */
+  private def carriesGold(id: UUID): Boolean = !TeamAssignment.isBot(id) || WorldBot.is(id)
+
+  /** One of the world's own bots has earned `amount` (a quest it acted out, handed in where (x, y) is,
+    * or what it came into the world carrying): into its purse, as a player's pay is (`earn`), for
+    * whoever kills it to find on the ground (server/bots WorldBots). */
+  private[server] def botEarns(bot: Player, amount: Int, x: Int, y: Int): Unit =
+    if (bot != null && WorldBot.is(bot.getId)) earn(bot, amount, GoldSource.QUEST, x, y)
 
   /** What `playerId` takes of gold through a gate: all of it. */
   private[game] def goldCarried(playerId: UUID): Int = goldOf(playerId)
@@ -114,8 +126,9 @@ trait Gold { this: GameInstance =>
     out.result().sortBy(_.id)
   }
 
-  /** Visit every pile on the ground without building a collection (Nearby). */
-  private[game] def forEachGoldPile(fn: GoldPile => Unit): Unit = {
+  /** Visit every pile on the ground without building a collection (Nearby, and the world's own bots
+    * looking for what lies near them: server/bots WorldBots). */
+  private[server] def forEachGoldPile(fn: GoldPile => Unit): Unit = {
     if (piles.isEmpty) return
     val it = piles.values().iterator()
     while (it.hasNext) fn(it.next())
@@ -147,7 +160,7 @@ trait Gold { this: GameInstance =>
    * their client is told what they dropped. Nothing for someone who carried none.
    */
   private[game] def spillGold(victim: Player): Unit = {
-    if (!persistent || victim == null || TeamAssignment.isBot(victim.getId)) return
+    if (!persistent || victim == null || !carriesGold(victim.getId)) return
     val purse = purses.get(victim.getId)
     if (purse == null) return
     val fell = victim.getPosition
@@ -223,8 +236,9 @@ trait Gold { this: GameInstance =>
     var best: Player = _
     var bestSq = 0
     def apply(p: Player): Unit = {
-      // Nobody's mob and no bot takes gold, nor the dead (the tick's grid has only the living)
-      if (p.isDead || TeamAssignment.isBot(p.getId)) return
+      // Nobody's mob and no lobby's bot takes gold, nor the dead (the tick's grid has only the living);
+      // the world's own bots do, as the players they stand in for
+      if (p.isDead || !carriesGold(p.getId)) return
       val pos = p.getPosition
       val dx = pos.getX - x
       val dy = pos.getY - y

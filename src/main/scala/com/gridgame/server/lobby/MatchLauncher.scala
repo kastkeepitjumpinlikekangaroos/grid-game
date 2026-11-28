@@ -5,6 +5,7 @@ import com.gridgame.common.model.Player
 import com.gridgame.common.model.TeamAssignment
 import com.gridgame.common.protocol._
 import com.gridgame.server.bots.BotController
+import com.gridgame.server.bots.WorldBots
 import com.gridgame.server.game.GameInstance
 
 import java.io.File
@@ -222,6 +223,10 @@ final class MatchLauncher(host: LobbyHost) {
     // Too big, and too full, to tell everyone everything: each player is told what is near them
     instance.tellOnlyWhoIsNear()
     instance.loadWorld()
+    // A zone with camps has bots of its own, walking it as its players do, on its mobs' clock (WorldBots;
+    // design/mmo.md, *Bots*): on a server that says so, which a test's doesn't unless it asks
+    if (WorldBots.enabled && instance.world != null && instance.world.camps.nonEmpty)
+      instance.botController = new WorldBots(instance)
     lobby.gameInstance = instance
     host.registerGameInstance(lobby.id, instance)
     try startMatch(instance) catch {

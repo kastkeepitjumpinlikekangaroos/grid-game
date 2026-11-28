@@ -37,6 +37,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("gold_test", "GoldTest.scala", []),
     # The MMO's townsfolk: told by their ids, tougher than their looks, who lives in each zone's town and what they strike with
     ("townsfolk_test", "TownsfolkTest.scala", []),
+    # The MMO's own bots: told by their ids alone, from players, lobbies' bots and every kind of mob
+    ("world_bot_test", "WorldBotTest.scala", []),
     ("world_data_test", "WorldDataTest.scala", []),
     ("barrier_test", "BarrierTest.scala", []),
     ("roster_balance_test", "RosterBalanceTest.scala", []),

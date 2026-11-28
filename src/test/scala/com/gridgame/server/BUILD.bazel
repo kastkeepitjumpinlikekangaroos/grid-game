@@ -45,6 +45,12 @@ scala_library(
     ("gold_test", "GoldTest.scala", []),
     # The MMO's townsfolk: a town settled, asleep and strolling, its peace broken, the wanted hunted down round walls, forgiven
     ("towns_test", "TownsTest.scala", []),
+    # The MMO's own bots: a zone's about it as it opens, questing, fighting back or setting upon whoever they see, coming and going
+    ("world_bots_test", "WorldBotsTest.scala", []),
+    # The MMO's own bots in every zone of the world, minutes of each: nobody stuck, quests handed in, the numbers kept
+    ("world_bots_zones_test", "WorldBotsZonesTest.scala", ["//worlds:world_files"]),
+    # A player out questing in seven zones, five minutes each: the zone's bots met regularly but not constantly
+    ("world_bots_meet_test", "WorldBotsMeetTest.scala", ["//worlds:world_files"]),
     # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
     ("nearby_threads_test", "NearbyThreadsTest.scala", []),
     # What the server counts of what it sends by UDP, read back from the real OpenTelemetry SDK: every packet, datagram and byte, counted a slab at a time

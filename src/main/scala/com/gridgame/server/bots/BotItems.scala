@@ -16,7 +16,10 @@ trait BotItems { this: BotController =>
     }
   }
 
-  private[bots] def tryUseItems(bot: Player, target: Player): Unit = {
+  /** Its items used as they fit: a heart when hurt, a shield or gem in a fight, and a fence against
+    * whoever it is after, but where `fences` is false (a world that doesn't end, whose fences never come
+    * down: the world's own bots, WorldBots, leave them be). */
+  private[bots] def tryUseItems(bot: Player, target: Player, fences: Boolean = true): Unit = {
     val inventory = instance.itemManager.getInventory(bot.getId)
     if (inventory.isEmpty) return
 
@@ -50,7 +53,7 @@ trait BotItems { this: BotController =>
           }
 
         case ItemType.Fence =>
-          if (target != null) {
+          if (target != null && fences) {
             val botPos = bot.getPosition
             val targetPos = target.getPosition
             val fdx = Integer.signum(targetPos.getX - botPos.getX)

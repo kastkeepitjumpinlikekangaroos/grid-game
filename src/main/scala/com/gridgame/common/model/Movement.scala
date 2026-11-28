@@ -86,4 +86,21 @@ object Movement {
    */
   def nextStepFrom(due: Long, now: Long, freshAfterMs: Long): Long =
     if (now - due < freshAfterMs) due else now
+
+  /**
+   * Does the step (dx, dy) go straight across the screen: along the world's anti-diagonal, a cell each
+   * way with opposite signs? In the isometric view, whose cells are twice as wide as they are high,
+   * such a step goes twice as far on the screen as one down it (forty units to twenty), and a step
+   * along one of the world's axes, at a slant, a little further (twenty-two).
+   */
+  def acrossTheScreen(dx: Int, dy: Int): Boolean = dx != 0 && dy != 0 && dx != dy
+
+  /**
+   * How many of its intervals the step (dx, dy) takes: two straight across the screen, one any other
+   * way, so that everyone walks at one pace on the screen whichever way they go. The keyboard's A or D
+   * alone and a controller's stick held across take it so, and the MMO's own bots (server/bots
+   * WorldBots), which once took every step at one interval and ran across the screen at twice anyone's
+   * pace. The server's speed check allows a step an interval whichever way it goes.
+   */
+  def intervalsFor(dx: Int, dy: Int): Int = if (acrossTheScreen(dx, dy)) 2 else 1
 }

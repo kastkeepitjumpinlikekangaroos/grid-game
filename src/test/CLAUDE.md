@@ -222,6 +222,32 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   tough (`tough`), and someone it wants left alone is put out of the town's reach, where its people go
   after nobody but the town stays awake (`AwayX`). A blow said to have landed can be told straight to
   `registry.struck`, which is where every blow in the match is told from.
+- The MMO's own bots (design/mmo.md, *Bots*, whose *Tests* lists the cases): `WorldBotTest` (common/model)
+  is their ids; `WorldBotsTest` (server/) a `SimMatch` made `persistent` on a zone of the test's own (open
+  grass, a town with Captain Aldric and his rats' camp outside it, Sir Edric out in the wilds with his Ogres'
+  camp, a gate on the east edge), its `WorldBots` the match's `botController`, run by the clockwork on the
+  mobs' clock as a started zone runs them. A case stands the bots it wants (`addBot`: a character and
+  whether it sets upon whoever it sees, standing where it is put until sent: `sendOn` a giver's quest,
+  `sendAway`, `setUpon`), the zone keeping no numbers of its own (`populates = false`) but in the cases
+  about the numbers, and reads what each is about (`doingOf`, `questOf`, `targetOf`, `fighting`, `describe`,
+  and the counts `handedIn`, `arrived`, `departed`, `gaveUp`, `stranded`). The mobs' and the town's strolls
+  are seeded (`mobRandom`, `townRandom`) and so are the bots' choices (`random`); someone a case wants
+  alive through a fight is made tough, and a blow is a shot launched three cells off (`strike`) or told
+  straight to `registry.struck`. `playUntil` plays on until something holds, in steps of the case's
+  choosing (`playUntil(m, ms, 10)` and a flag set as it goes, for a case that must see something never
+  happen: a bystander struck and back at whole health, or a bot killed and come back in its town, looks
+  untouched at the end; `holdsFire` asks whether a bot would hold its fire for someone in the way).
+  `WorldBotsZonesTest` plays every real zone (its data is `//worlds:world_files`) four minutes and more
+  with its thirty bots and then thirty players, holding what the survey that tuned them held (as many as it
+  has as it opens, no error, nobody standing still twenty seconds with nothing to do, quests handed in, the
+  least kept), about thirteen seconds. `WorldBotsMeetTest` is how often a player out questing meets them,
+  **measured from a player's place**: a player of the zone (joined, so counted, and so its camp left it),
+  safe, walked by the test from camp to camp of a land and back to a giver or the town at a player's pace,
+  in seven zones five minutes each (someone on the screen 8% to 30% of the time, someone new every six to
+  sixty seconds, a camp's 4% and every minute; its players' ids are random, so a run varies a little),
+  about thirteen seconds. Its first form measured from the
+  bots' own places, each a stand-in for someone doing quests, and passed ten a zone a player met hardly
+  ever (design/mmo.md, *How many*). No other suite meets a world's bots: `WorldBots.enabled` is the servers' mains' to set, so the end-to-end suites' zones have none.
 - The MMO's buildings (design/mmo.md, *Buildings*, whose *Tests* lists the cases): `WorldRegistryTest`
   (common/) is the zones as the registry names them, the insides among them, the numbers a CROSSING
   carries (every place there is pinned as a number: nothing moves as the world grows), and where each

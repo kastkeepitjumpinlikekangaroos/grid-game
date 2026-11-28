@@ -857,9 +857,13 @@ kit alike, which play will tell.
 
 `common/model/Movement.scala` holds the one rule that turns it into a step interval, and
 everything that moves a player or checks a move reads it: `GLKeyboardHandler` and
-`ControllerHandler` (through `GameClient.moveStepIntervalMs`; the isometric "pure left/right
-takes twice the delay" rule stays in the handlers), `BotController` (bots step at twice a
-player's interval for the same character and state), and `PacketValidator.creditRate`, the pace
+`ControllerHandler` (through `GameClient.moveStepIntervalMs`; and a step straight across the screen,
+the world's anti-diagonal, A or D alone or a stick held across, takes two of those intervals:
+`Movement.intervalsFor`, since in the isometric view it goes twice as far on the screen as a step down
+it, so everyone walks at one pace on the screen whichever way they go), `BotController` (bots step at
+twice a player's interval for the same character and state), the MMO's own bots (`WorldBots`: a
+player's interval, and two across the screen; every step at one, they once ran across the screen at
+twice anyone's pace: design/mmo.md, *Bots*), and `PacketValidator.creditRate`, the pace
 a player's movement credit builds at: twice that character's own rate in the state they are in, and a
 quarter more (design/networking.md, *Bad networks*). The two input handlers
 each used to carry their own copy of the numbers.
@@ -869,7 +873,9 @@ step out to ten times its length at full, a phase halves it, a speed boost takes
 **a slow divides by its own multiplier** — a `Slow(_, 0.3f)` really is 30% of their pace. Only
 the "slowed" bit used to cross the wire, so every slow was a flat half whatever its def said;
 `PlayerUpdatePacket` byte [52] now carries the strength with it. `MovementTest` pins the
-arithmetic, and that at a speed of 1.0 it is exactly what the handlers computed before.
+arithmetic, and that at a speed of 1.0 it is exactly what the handlers computed before; and that a
+step straight across the screen, and no other, takes two intervals, so that no way goes further on the
+screen in an interval than another (but a little, at a slant along the world's axes).
 
 **A step's wait counts from when the last step fell due, not from the frame that took it**
 (`Movement.nextStepFrom`). The input handlers step on 60 fps frames and the bots on a 100ms tick,

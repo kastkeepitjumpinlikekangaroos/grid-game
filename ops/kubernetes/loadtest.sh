@@ -40,14 +40,15 @@
 # each zone seats: a few hundred real clients fill copies of a zone, design/mmo.md, *Copies of a zone*).
 # The world's towns have no people in a load test (GRIDGAME_TOWNSFOLK=off on the servers that play it): the
 # driver's players fight in its regions, which the townsfolk would end (design/mmo.md, *Townsfolk*);
-# --townsfolk leaves them in.
+# --townsfolk leaves them in. Nor do its zones have bots of their own (GRIDGAME_WORLD_BOTS=off): a stage is
+# the driver's players and nobody else (design/mmo.md, *Bots*); --world-bots leaves them in.
 # Leaves match.log (or not, with --mmo alone), central.log, driver.log and stats.csv in <out-dir>, and
 # prints a stage per line (loadtest_report.py). Nothing is kept between runs: the accounts are the
 # central container's own.
 set -euo pipefail
 OUT="$1"; shift
 CPUS=0; PIN=""; OTHERS=""; HOG=0; HOG_PIN=""; MEM=1g; JAVA_OPTS="-XX:MaxRAMPercentage=75"; MATCHES=64; MMO=0; ZONE=0; ZONES=1; CROSS=0
-JARS=""; DRIVER_ARGS=(); UDP=(); SEATS=(); TOWNS=(-e GRIDGAME_TOWNSFOLK=off)
+JARS=""; DRIVER_ARGS=(); UDP=(); SEATS=(); TOWNS=(-e GRIDGAME_TOWNSFOLK=off); BOTS=(-e GRIDGAME_WORLD_BOTS=off)
 while [ $# -gt 0 ]; do
   case "$1" in
     --cpus=*) CPUS="${1#*=}" ;;
@@ -66,6 +67,7 @@ while [ $# -gt 0 ]; do
     --udp-threads=*) UDP=(-e "GRIDGAME_UDP_THREADS=${1#*=}") ;;
     --zone-seats=*) SEATS=(-e "GRIDGAME_ZONE_SEATS=${1#*=}") ;;
     --townsfolk) TOWNS=() ;;
+    --world-bots) BOTS=() ;;
     --) shift; DRIVER_ARGS=("$@"); break ;;
     *) echo "loadtest: unknown $1" >&2; exit 2 ;;
   esac
@@ -122,7 +124,7 @@ if [ "$MMO" = 1 ] && [ "$ZONE" = 0 ]; then
   # The server under test, the world on the zone server inside it: opened from worlds/ under the working
   # directory, which the image keeps in /app (the account database goes in /data)
   docker run -d --name gg-load-central --network "$NET" --ip "$CENTRAL_IP" "${LIMITS[@]}" ${APP[@]+"${APP[@]}"} \
-    -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 ${SEATS[@]+"${SEATS[@]}"} ${TOWNS[@]+"${TOWNS[@]}"} \
+    -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 ${SEATS[@]+"${SEATS[@]}"} ${TOWNS[@]+"${TOWNS[@]}"} ${BOTS[@]+"${BOTS[@]}"} \
     -w /data "$IMAGE" sh -c "ln -sfn /app/worlds /data/worlds && exec java $JAVA_OPTS -jar /app/server.jar 25565 \
       --status-seconds=10" >/dev/null
 elif [ "$MMO" = 1 ]; then
@@ -145,7 +147,7 @@ elif [ "$MMO" = 1 ]; then
       [ "$CPUS" != "0" ] && ZONE_LIMITS+=(--cpus="$CPUS")
     fi
     IP="172.31.250.$((2 + i))"
-    docker run -d --name "$NAME" --network "$NET" --ip "$IP" "${ZONE_LIMITS[@]}" ${APP[@]+"${APP[@]}"} ${UDP[@]+"${UDP[@]}"} ${TOWNS[@]+"${TOWNS[@]}"} \
+    docker run -d --name "$NAME" --network "$NET" --ip "$IP" "${ZONE_LIMITS[@]}" ${APP[@]+"${APP[@]}"} ${UDP[@]+"${UDP[@]}"} ${TOWNS[@]+"${TOWNS[@]}"} ${BOTS[@]+"${BOTS[@]}"} \
       -e GRIDGAME_CLUSTER_SECRET -e OTEL_SDK_DISABLED=true -e GRIDGAME_CONNECTIONS_PER_MINUTE=1000000 \
       -w /app "$IMAGE" sh -c "exec java $JAVA_OPTS -jar /app/match_server.jar --central=$CENTRAL_IP:25575 \
         --public-host=$IP --port=7777 --matches=0 --zones=1 --status-seconds=10" >/dev/null

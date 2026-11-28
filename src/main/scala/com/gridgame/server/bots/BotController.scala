@@ -110,6 +110,24 @@ class BotController(private[bots] val instance: GameInstance, isPractice: Boolea
     routes.put(id, new BotRoute)
   }
 
+  /** A bot gone from the match (one of the world's own leaving it: WorldBots): nothing of it kept. */
+  private[bots] def removeBotId(id: UUID): Unit = {
+    botIds.remove(id)
+    lastShotTime.remove(id)
+    lastQAbilityTime.remove(id)
+    lastEAbilityTime.remove(id)
+    lastCooldownReset.remove(id)
+    lastMoveTime.remove(id)
+    botShootCooldown.remove(id)
+    currentTarget.remove(id)
+    targetSwitchTime.remove(id)
+    strafeDirection.remove(id)
+    barrierShown.remove(id)
+    lastTargetDist.remove(id)
+    routes.remove(id)
+    lastSaid.remove(id)
+  }
+
   // Async gauge for active bots
   private val botsActiveGauge = com.gridgame.common.observability.Telemetry.meter("com.gridgame.bots")
     .gaugeBuilder("gridgame.bots.active")

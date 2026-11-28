@@ -71,6 +71,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   (`healthOf`, which `Player.setCharacterId` asks on both ends); and the numbers of the peace they keep
   (how long whoever breaks it is wanted, how far past the town they go after them, how quick, how often
   they strike, the flag a PLAYER_UPDATE carries it in). The server's `game/Towns` runs them.
+- **The MMO's own bots** — `WorldBot` (design/mmo.md, *Bots*): the characters nobody plays that walk each
+  zone as its players do (server/bots `WorldBots`) are players to everyone but the server, which tells them
+  apart by their ids alone (`WorldBot.id`, `is`: lobbies' bots' ids from 2^39, below every mob's, so
+  `TeamAssignment.isBot` holds for them and `Mob.is` doesn't: struck, scored and counted as players, but
+  never counted in `playerCount` or the characters players pick, and carrying gold, which no lobby's bot
+  or mob does). Nothing else of them is here: the client never needs to know one from a player.
 - **Projectiles** — `ProjectileDef` (what a type does; `ProjectileType` names the ids,
   `OnHitEffect.scala` the effects) is a registry filled by `CharacterDef`; `ProjectileDef.get`
   makes sure `CharacterDef` has initialized, so the first lookup anywhere finds every type.
@@ -165,7 +171,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   rounded corner (`groundUnder`, which `GroundEdges.layerAt` asks too). Like `GroundEdges`, nothing
   in it is a rule of the game: a cell of rock is a block to whoever walks or shoots, wherever its
   drawn edge runs. `CliffsTest` holds it, and the atlas to it.
-- `Movement` (the one rule that turns a character's pace into a step interval), `Teleport` (the
+- `Movement` (the one rule that turns a character's pace into a step interval, and a step into how many
+  of them it takes: two straight across the screen, `intervalsFor`, which the input handlers and the MMO's
+  own bots walk by), `Teleport` (the
   landing cell of a star or a blink, picked the same way on both sides), `TrapPlacement`,
   `Barrier` (the shape both sides stop shots on and draw), `TeamAssignment`, `MatchResults`.
 
