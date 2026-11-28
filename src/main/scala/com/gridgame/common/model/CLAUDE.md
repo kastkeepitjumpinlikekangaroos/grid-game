@@ -22,7 +22,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 176, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 181, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -35,11 +35,11 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 - **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs,
   and a traveller in each town: a name, what they are, the roster character whose look they wear, the
   name a map calls them by) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
-  kill and how many, and what its giver says at each stage; and the twelve escorts, each a traveller
+  kill and how many, and what its giver says at each stage; and the fourteen escorts, each a traveller
   taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
-  of the nine in a ring of their own and those of the zones added west of them in another, every ring
-  whole since the Aerie, 2026-11-27, but the east column's, which the Shogunate began (2026-11-28) and the
-  Metropolis will close, so `Escort.ringless` holds the Shogunate: design/mmo.md, *Escorts*), served by id
+  of the nine in a ring of their own, those of the zones added west of them in another and the east
+  column's two in a third, every ring whole since the Metropolis closed the last, 2026-11-28, so
+  `Escort.ringless` is empty: design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
@@ -62,8 +62,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   gate at a time across the world's grid (`gatesBetween`, `nextGate`: the fewest gates, by a search over the
   zones side by side, `WorldRegistry.mmoNeighbour`, worked out once for every two zones, so a way goes round an
   empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
-  for the ring of travellers they belong to before they have one (`ringless`: the Shogunate, until the
-  Metropolis; empty while every ring is whole).
+  for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is
+  whole, as every one is since the Metropolis).
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past
@@ -142,7 +142,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 - `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; twenty-one layers of the thirty-one the renderer's
+  ground built in pieces, and blocks, take none; twenty-three layers of the thirty-one the renderer's
   five bits a layer have room for, and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
@@ -159,7 +159,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   one level); which piece each quarter of a cell is, from the three cells that meet it at its
   corner (`caseOf`), and the order they are drawn in; what stands on a wide top (`crown`: a prop of
   the map's own, here and there, more together in some places, and under a sky nobody builds a snowman
-  under, `NoSnowmenUnder`, the Shogunate's spring, a boulder where a snowman would stand); the line a quarter's foot is drawn
+  under, `NoSnowmenUnder`, the Shogunate's spring and the Metropolis's city, a boulder where a snowman would
+  stand); the line a quarter's foot is drawn
   to where it faces the camera (`footlines`, for its shadow); and what ground shows under a
   rounded corner (`groundUnder`, which `GroundEdges.layerAt` asks too). Like `GroundEdges`, nothing
   in it is a rule of the game: a cell of rock is a block to whoever walks or shoots, wherever its
@@ -179,7 +180,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
-   twenty-one are taken). A new layer goes where it lies among the others, those above it moving up a
+   twenty-three are taken). A new layer goes where it lies among the others, those above it moving up a
    number: a layer's number is its place in that order and nothing else (the Tangle's blackwater went in
    under the water, and every golden frame drawn with the old numbers and the new was the same bytes),
    and each array beside the order takes its entry at the same place. A ground

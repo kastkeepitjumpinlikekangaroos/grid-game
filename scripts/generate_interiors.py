@@ -56,15 +56,15 @@ from generate_maps import (  # noqa: E402
     HOUSE, HALL, THATCH, CASTLE, MARBLE, STALL, CRATES, STATUE, BANNER, LAMP, COLUMN, LANTERN,
     BRAZIER, PYLON, URN,
     THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP,
-    SHOJI, STONE_LANTERN)
+    SHOJI, STONE_LANTERN, TOWER_WALL)
 from map_audit import WALKABLE  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-METAL, ENERGY_FIELD = 13, 15
+METAL, ENERGY_FIELD, CIRCUIT = 13, 15, 16
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
-         "hollow", "tangle", "aerie", "shogunate")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
+         "hollow", "tangle", "aerie", "shogunate", "metropolis")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -83,6 +83,7 @@ TITLES = {
     "tangle_shop": "The Floating Market", "tangle_tavern": "The Croaking Frog", "tangle_bank": "The Sunken Hoard",
     "aerie_shop": "The Fletcher's Loft", "aerie_tavern": "The Thunderhead", "aerie_bank": "The Sky Vault",
     "shogunate_shop": "The Lantern Market", "shogunate_tavern": "The Jade Teahouse", "shogunate_bank": "The Rice Exchange",
+    "metropolis_shop": "Byte and Bolt", "metropolis_tavern": "The Neon Noodle", "metropolis_bank": "The Data Vault",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -196,6 +197,9 @@ THEMES = {
                         floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=LAMP),
     "shogunate":   dict(wall=dict(tavern=SHOJI, shop=SHOJI, bank=HALL),
                         floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=STONE_LANTERN),
+    # (the Metropolis's bank walled in a force field, as the Colony's is, on the deck's plate)
+    "metropolis":  dict(wall=dict(tavern=TOWER_WALL, shop=TOWER_WALL, bank=ENERGY_FIELD),
+                        floor=dict(tavern=METAL, shop=METAL, bank=CIRCUIT), light=PYLON),
 }
 
 def interior(town, building):
@@ -287,7 +291,7 @@ def furniture_of(m):
 
 
 EXTRA_COLOURS = dict(places.BUILDING_COLOURS)
-EXTRA_COLOURS.update({METAL: (178, 192, 208), ENERGY_FIELD: (178, 116, 240)})
+EXTRA_COLOURS.update({METAL: (178, 192, 208), ENERGY_FIELD: (178, 116, 240), CIRCUIT: (36, 114, 110)})
 
 
 def preview(m, path, scale=14):

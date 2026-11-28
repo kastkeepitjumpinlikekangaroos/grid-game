@@ -214,6 +214,12 @@ object CharacterId {
   val Tanuki: CharacterId = CharacterId(174.toByte, "Tanuki")
   val Kitsune: CharacterId = CharacterId(175.toByte, "Kitsune")
   val Oni: CharacterId = CharacterId(176.toByte, "Oni")
+  // The Metropolis
+  val Bitmite: CharacterId = CharacterId(177.toByte, "Bitmite")
+  val Adbot: CharacterId = CharacterId(178.toByte, "Adbot")
+  val Mowbot: CharacterId = CharacterId(179.toByte, "Mowbot")
+  val CoolantOoze: CharacterId = CharacterId(180.toByte, "CoolantOoze")
+  val Crusher: CharacterId = CharacterId(181.toByte, "Crusher")
 
   val DEFAULT: CharacterId = Spaceman
 

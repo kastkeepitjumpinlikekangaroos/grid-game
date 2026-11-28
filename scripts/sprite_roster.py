@@ -63,7 +63,7 @@ MOBS = [
     ("Salamander", "mob_salamander"), ("AshHound", "mob_hound"), ("CinderImp", "mob_imp"), ("Glasshorn", "mob_glasshorn"),
     ("Scarab", "mob_scarab"), ("Vulture", "mob_vulture"), ("Saguaro", "mob_saguaro"), ("Hippo", "mob_hippo"),
     ("GiantBee", "mob_bee"), ("Satyr", "mob_satyr"), ("StymphalianBird", "mob_stymphalian"), ("BronzeBull", "mob_bull"),
-    # the zones added since the nine, five each: the Hollow, the Tangle, the Aerie, the Shogunate
+    # the zones added since the nine, five each: the Hollow, the Tangle, the Aerie, the Shogunate, the Metropolis
     ("Werewolf", "mob_werewolf"), ("LanternJack", "mob_lanternjack"), ("CarrionCrow", "mob_crow"), ("HauntedArmour", "mob_armour"),
     ("Mandrake", "mob_mandrake"),
     ("Caiman", "mob_caiman"), ("DartFrog", "mob_dartfrog"), ("GiantSloth", "mob_sloth"), ("Bloodfly", "mob_bloodfly"),
@@ -71,5 +71,7 @@ MOBS = [
     ("CloudSheep", "mob_cloudsheep"), ("Squall", "mob_squall"), ("RocHatchling", "mob_hatchling"), ("Thunderling", "mob_thunderling"),
     ("Orrery", "mob_orrery"),
     ("Kappa", "mob_kappa"), ("Karakasa", "mob_karakasa"), ("Tanuki", "mob_tanuki"), ("Kitsune", "mob_kitsune"), ("Oni", "mob_oni"),
+    ("Bitmite", "mob_bitmite"), ("Adbot", "mob_adbot"), ("Mowbot", "mob_mowbot"), ("CoolantOoze", "mob_ooze"),
+    ("Crusher", "mob_crusher"),
 ]
 ROSTER = ROSTER + MOBS

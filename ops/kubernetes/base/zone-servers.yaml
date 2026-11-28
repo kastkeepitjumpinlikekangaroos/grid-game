@@ -1,4 +1,4 @@
-# The zone servers: an Agones Fleet of GameServers that host the MMO's world (design/mmo.md: thirteen zones
+# The zone servers: an Agones Fleet of GameServers that host the MMO's world (design/mmo.md: fourteen zones
 # joined by gates, each played on a zone server), as many zones at once as its `zones` counter's capacity
 # (one here: a zone at its seats is what one server was measured to hold) and no match (`--matches=0`).
 # Each dials the central server's control port as it starts and registers with its room for zones (read
@@ -15,7 +15,7 @@ metadata:
   namespace: gridgame
 spec:
   # The autoscaler's from the first minute (below): every zone and a spare
-  replicas: 14
+  replicas: 15
   template:
     spec:
       ports:
@@ -72,8 +72,8 @@ spec:
                 limits: {memory: 2Gi}
 ---
 # Enough zone servers that a gate into a zone nobody is in finds a server to open it on at once (or it
-# refuses, NO_ROOM: a new pod takes the better part of a minute): fourteen zones' room at least, the world's
-# thirteen and a spare for a zone moved off a server that drains, and one free beyond whatever is open (a
+# refuses, NO_ROOM: a new pod takes the better part of a minute): fifteen zones' room at least, the world's
+# fourteen and a spare for a zone moved off a server that drains, and one free beyond whatever is open (a
 # second copy of a full zone, when there are copies). Twenty at most.
 apiVersion: autoscaling.agones.dev/v1
 kind: FleetAutoscaler
@@ -87,7 +87,7 @@ spec:
     counter:
       key: zones
       bufferSize: 1
-      minCapacity: 14
+      minCapacity: 15
       maxCapacity: 20
   sync:
     type: FixedInterval

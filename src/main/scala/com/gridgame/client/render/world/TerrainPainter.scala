@@ -437,6 +437,26 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
             }
           } else if (tid == 15) { // EnergyField
             lightSystem.addLight(sx, sy, 35f, 0.5f, 0.2f, 0.8f, 0.08f)
+          } else if (tid == 138) { // Coolant
+            // The Metropolis's reactor coolant, lit as lava is but a light to every third cell each way: its pools are
+            // a few cells across where lava's are lakes, and one to every fourth left some of them dark
+            if (wx % 3 == 0 && wy % 3 == 0) {
+              val pulse = (0.85 + 0.15 * Math.sin(animationTick * 0.04 + wx * 0.9 + wy * 1.3)).toFloat
+              lightSystem.addLight(sx, sy, 96f, 0.57f, 0.91f, 0.28f, 0.22f * pulse)
+            }
+          } else if (cellTile eq Tile.NeonSign) {
+            // the Metropolis's neon signs: a pool of the sign's own colour (its variant's, as its panel is: magenta,
+            // cyan, amber, green) from the panel 22 units up, humming a little, each in its own time
+            val hum = (0.93 + 0.07 * Math.sin(animationTick * 0.21 + wx * 2.3 + wy * 1.7)).toFloat
+            (cellTile.variantAt(wx, wy): @scala.annotation.switch) match {
+              case 0 => lightSystem.addLight(sx, sy - 22f, 86f, 1f, 0.25f, 0.64f, 0.44f * hum)
+              case 1 => lightSystem.addLight(sx, sy - 22f, 86f, 0.15f, 0.88f, 0.94f, 0.44f * hum)
+              case 2 => lightSystem.addLight(sx, sy - 22f, 86f, 1f, 0.70f, 0.28f, 0.44f * hum)
+              case _ => lightSystem.addLight(sx, sy - 22f, 86f, 0.57f, 0.91f, 0.28f, 0.44f * hum)
+            }
+          } else if (cellTile eq Tile.Vending) {
+            // a vending machine's lit front: a small pale pool, steady
+            lightSystem.addLight(sx, sy - 12f, 58f, 0.86f, 0.93f, 1f, 0.3f)
           } else if (cellTile eq Tile.Lantern) {
             // a lantern's light on the ground round it, flickering a little, each in its own time
             val flicker = (0.88 + 0.12 * Math.sin(animationTick * 0.11 + wx * 2.3 + wy * 1.7)).toFloat

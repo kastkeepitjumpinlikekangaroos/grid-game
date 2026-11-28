@@ -125,10 +125,11 @@ WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45
             94, 95, 96,                                   # ...a door's step, a building's floors
             106, 107, 108, 110,                           # ...the Hollow's grass, its leaves and heather, its pumpkins
             119, 120,                                     # ...the Aerie's slate and its star paving
-            124, 126, 130}                                # ...the Shogunate's petals, its paddies, its red planks
+            124, 126, 130,                                # ...the Shogunate's petals, its paddies, its red planks
+            131}                                          # ...the Metropolis's asphalt
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles): water, deep water, lava, the
-# Tangle's black water, the Aerie's sea of cloud
-POOLS = {1, 7, 10, 115, 118}
+# Tangle's black water, the Aerie's sea of cloud, the Metropolis's coolant
+POOLS = {1, 7, 10, 115, 118, 138}
 # What a shot flies over: everything else stops it
 SHOT_THROUGH = WALKABLE | POOLS
 

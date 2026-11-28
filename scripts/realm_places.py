@@ -51,10 +51,11 @@ from generate_maps import (  # noqa: E402
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
-    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS)
+    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
+    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT)
 from map_audit import WALKABLE  # noqa: E402
 
-FENCE, METAL, CIRCUIT, TOXIC, PLASMA = 12, 13, 16, 18, 19
+FENCE, METAL, GLASS, ENERGY_FIELD, CIRCUIT, TOXIC, PLASMA = 12, 13, 14, 15, 16, 18, 19
 MARSH, CRYSTAL, MOSS, THORNS, GRAVEL = 23, 24, 27, 31, 33
 # The grounds with a little something on them (each shares the edge of the ground it is: Tile.scala,
 # GroundEdges), the two a field is made of, and the things of the wilds' own
@@ -1862,6 +1863,215 @@ def shogunate_teahouses(c):
     return tavern
 
 
+# ---------------------------------------------------------------------------
+# The Metropolis's town: the Core
+# ---------------------------------------------------------------------------
+
+METROPOLIS_R = 108
+CORE_RING = 6           # the ring of towers round the Core: from R out, this many cells deep
+CORE_PLAZA = 22         # the plaza in the middle, a square: this far out along x and y
+CORE_KEEP = 96          # what stands in a quarter keeps inside this (five cells from the ring road)
+
+
+def metropolis():
+    """The Metropolis's town, the Core (plans/mmo-zones-6-metropolis.md): a disc of the city inside a ring of towers,
+    their walls lit and their roofs of two heights, broken only where its four avenues of steel go out to the strip,
+    and a ring road of asphalt inside them that nothing stands on. In the middle the plaza, a square of steel set with
+    panels of lit glass, a plasma core on a plinth of deck in a ring of masts where a fountain would be. Steel is built
+    in pieces and keeps its cells' edges (nothing spills over it): round, the plaza and a ring road of it had a
+    staircase for an edge, so steel here is laid square to the grid or not at all. Up the screen to the north-east the Exchange: the
+    Data Vault (the bank), a glass tower in three wings round a forecourt of lit glass. Down the screen to the
+    south-east the arcade: two rows of small fronts facing across a street, a sign against every one, the brightest
+    street in the game, Byte and Bolt (the shop) on its corner nearest the plaza and the Neon Noodle (the tavern) along
+    it. Up the screen to the north-west the labs: courts of the deck's teal plate with a small tower at each corner,
+    force fields for fences and a plasma core in each. To the south-west the transit hall: one long hall, a deck of
+    teal plate before it, containers and crates at its end. Elsewhere small towers on the asphalt, a sign against
+    each, and masts. Not symmetric: no match is played here."""
+    R = METROPOLIS_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d >= R:
+                t = ASPHALT                       # under the ring of towers, and the street outside it
+            elif max(abs(dx), abs(dy)) <= CORE_PLAZA:
+                t = METAL                         # the plaza
+            elif a <= 4:
+                t = METAL                         # the four avenues, from the plaza out through the ring
+            else:
+                t = ASPHALT                       # (the ring road inside the towers is kept clear: CORE_KEEP)
+            c.put(dx, dy, t)
+    core_ring(c, R)
+    core_plaza(c)
+    doors = core_arcade(c) + [core_exchange(c)]
+    core_labs(c)
+    core_transit(c)
+    core_infill(c, R)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(45 * k)
+        spawn_at.append((int(round(17 * math.cos(ang))), int(round(17 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 98):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 3.5) * math.cos(ang))), int(round((R - 3.5) * math.sin(ang)))))
+    return Place("The Metropolis", "cityscape", R, c, ASPHALT, spawn_at, doors=doors)
+
+
+def core_ring(c, R):
+    """The ring of towers round the Core, CORE_RING deep from R out, broken nine cells wide where the avenues go out
+    (generate_realm cuts the gates' seven of steel through each break): in each quarter of it, towers of a dozen to
+    sixteen cells along it, each a mass of its own (its wall round its roof a storey higher, so two side by side are a
+    slot of the wall's height between two roofs), one in four a storey lower (all wall)."""
+    quarters = {}
+    k = R + CORE_RING
+    for y in range(-k, k + 1):
+        for x in range(-k, k + 1):
+            if R <= math.hypot(x, y) < R + CORE_RING and min(abs(x), abs(y)) > 4:
+                q = (x > 0, y > 0)
+                quarters.setdefault(q, []).append((x, y))
+    for qi, (q, cells) in enumerate(sorted(quarters.items())):
+        # along the quarter's arc, from one avenue's break to the next
+        def along(p):
+            return math.atan2(abs(p[1]), abs(p[0])) * (R + CORE_RING / 2.0)
+        cells.sort(key=along)
+        length = along(cells[-1]) - along(cells[0])
+        n = max(1, int(round(length / 14.0)))
+        cuts = [along(cells[0]) + length * i / n + (h01(qi, i, 2951) - 0.5) * 4.0 for i in range(1, n)]
+        towers = [[] for _ in range(n)]
+        for p in cells:
+            towers[sum(1 for cut in cuts if along(p) >= cut)].append(p)
+        for i, tower in enumerate(towers):
+            c.mass(tower, TOWER_WALL, None if h01(qi, i, 2953) < 0.25 else ROOFTOP)
+
+
+def core_plaza(c):
+    """The plaza: steel set with panels of lit glass, three cells square, sixteen of them, eight and sixteen cells out
+    along x and y (each whole and the four ways across the plaza between them); the plasma core on its plinth of deck
+    in the middle, and a ring of eight masts round it where a fountain would be."""
+    panel = (7, 8, 9, 15, 16, 17)
+    for y in range(-CORE_PLAZA, CORE_PLAZA + 1):
+        for x in range(-CORE_PLAZA, CORE_PLAZA + 1):
+            if abs(x) in panel and abs(y) in panel:
+                c.put(x, y, GLASS)
+    c.disc(0, 0, 2.6, CIRCUIT)
+    c.put(0, 0, PLASMA)
+    c.ring_of(0, 0, 11, 8, PYLON, turn=math.radians(22.5))
+
+
+def core_exchange(c):
+    """The Exchange, up the screen to the north-east: the Data Vault (the bank), a glass tower in three wings seven
+    across round a forecourt of lit glass that opens to the south, toward the east avenue; its door in the middle of
+    the north wing's face across the forecourt, the bank's sign and a neon sign either side of it, and a mast either
+    side of the forecourt's mouth. Returns the bank's door."""
+    x0, x1, y0, y1 = 30, 66, -66, -30
+    wings = set()
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if x <= x0 + 6 or x >= x1 - 6 or y <= y0 + 6:
+                wings.add((x, y))
+            else:
+                c.put(x, y, GLASS)
+    c.mass(wings, TOWER_WALL, ROOFTOP)
+    c.put(40, y1 + 3, PYLON)
+    c.put(56, y1 + 3, PYLON)
+    return door(c, "bank", (x0 + x1) // 2 - 1, y0 + 7, "s", NEON_SIGN)
+
+
+def core_arcade(c):
+    """The arcade, down the screen to the south-east: one street along x, its two rows of small fronts five to seven
+    across facing across it, a neon sign against every front, so the street between them is five wide at its
+    narrowest and the brightest in the game; an alley five wide after every second or third front, and before and
+    after each with a door. Byte and Bolt (the shop) is the near row's first, on its corner nearest the plaza; the
+    Neon Noodle (the tavern) further along the near row. Returns the shop's door and the tavern's."""
+    near0, near1 = 34, 39          # the near row: its fronts the +y face the camera sees, on the street
+    far0, far1 = 47, 52            # the far row: its fronts face the other way (the street is 40 to 46)
+    doors = []
+    for (y0, y1, sign_y, salt) in ((near0, near1, near1 + 1, 0), (far0, far1, far0 - 1, 1)):
+        def out_to(y):
+            return int(math.sqrt(max(0.0, CORE_KEEP ** 2 - y * y)))
+        x, k, run = 9, 0, 0
+        while True:
+            w = 5 + int(h01(x + 500, y0 + 500, 2961 + salt) * 3)
+            # the shop on the near row's corner, then the tavern four fronts along it
+            kind = "shop" if (salt == 0 and k == 0) else "tavern" if (salt == 0 and k == 4) else None
+            if kind == "tavern" and run:
+                x += 5                    # an alley before a door
+                run = 0
+            if x + w - 1 > out_to(y1 + 1) - 2:
+                break
+            c.building(x, y0, w, y1 - y0 + 1, TOWER_WALL, ROOFTOP)
+            if kind is not None:
+                doors.append(door(c, kind, x + (w - 3) // 2, sign_y, "s", NEON_SIGN))
+            else:
+                c.put(x + w - 2, sign_y, NEON_SIGN)
+            x += w
+            k += 1
+            run += 1
+            if kind is not None or run >= 2 + int(h01(x, y0, 2963 + salt) * 2):
+                x += 5                    # an alley five wide
+                run = 0
+    return doors
+
+
+def core_labs(c):
+    """The labs, up the screen to the north-west: courts of the deck's teal plate, a small tower at each corner of each
+    and force fields between them for a fence, a gate five wide in the middle of the two sides toward the town's
+    middle, a plasma core in each court's middle: Tesla's and the Graviton's."""
+    for (cx, cy, h) in ((-40, -40, 11), (-74, -24, 9)):
+        c.rect(cx - h, cy - h, 2 * h + 1, 2 * h + 1, CIRCUIT)
+        for (sx, sy) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            c.building(cx + (h - 4 if sx > 0 else -h), cy + (h - 4 if sy > 0 else -h), 5, 5, TOWER_WALL, ROOFTOP)
+        for t in range(-h + 5, h - 4):
+            gate = abs(t) <= 2
+            c.put(cx + t, cy - h, ENERGY_FIELD)                               # its north side
+            c.put(cx - h, cy + t, ENERGY_FIELD)                               # its west
+            c.put(cx + t, cy + h, CIRCUIT if gate else ENERGY_FIELD)          # its south, toward the middle
+            c.put(cx + h, cy + t, CIRCUIT if gate else ENERGY_FIELD)          # its east
+        c.put(cx, cy, PLASMA)
+
+
+def core_transit(c):
+    """The transit hall, to the south-west: one long hall along x in three lengths (a slot of the wall's height
+    between each two roofs), its front (its +y face, toward the camera) on a deck of the stacks' teal plate with
+    masts along the deck's far edge; at the hall's west end a stack of containers with crates against it."""
+    y0, y1 = 31, 37
+    for (x0, x1) in ((-72, -56), (-55, -39), (-38, -22)):
+        c.building(x0, y0, x1 - x0 + 1, y1 - y0 + 1, TOWER_WALL, ROOFTOP)
+    c.rect(-72, y1 + 1, 51, 17, CIRCUIT)
+    for x in range(-68, -21, 10):
+        c.put(x, 54, PYLON)
+    c.rect(-80, 31, 3, 5, CONTAINER)
+    c.put(-77, 33, CRATES)
+    c.put(-77, 34, CRATES)
+
+
+def core_infill(c, R):
+    """Wherever the asphalt is still bare round a point of a grid ten cells across, a small tower five or six across
+    (its wall round its roof) with a neon sign against its +y face, five cells clear of anything else, or, one in
+    four, a mast."""
+    for gy in range(-R, R + 1, 10):
+        for gx in range(-R, R + 1, 10):
+            x = gx + int(h01(gx + 500, gy + 500, 2971) * 3)
+            y = gy + int(h01(gx + 500, gy + 500, 2973) * 3)
+            d = math.hypot(x, y)
+            if d < CORE_PLAZA + 8 or d > CORE_KEEP - 5 or min(abs(x), abs(y)) < 11:
+                continue
+            w = 5 + int(h01(gx + 500, gy + 500, 2977) * 2)
+            x0, y0 = x - w // 2, y - w // 2
+            if all(c.get(xx, yy) == ASPHALT for yy in range(y0 - 5, y0 + w + 5) for xx in range(x0 - 5, x0 + w + 5)):
+                if h01(gx + 500, gy + 500, 2975) < 0.25:
+                    c.put(x, y, PYLON)
+                else:
+                    c.building(x0, y0, w, w, TOWER_WALL, ROOFTOP)
+                    c.put(x0 + w // 2, y0 + w, NEON_SIGN)
+
+
 def scatter_loose(place, on, fn, salt, keep=lambda x, y: True, gap=gm.SCATTER_GAP):
     """Loose props over a place's open ground, each three cells or more from any other cover."""
     g, n, c = place.grid, place.size, place.c
@@ -2505,6 +2715,50 @@ def pagoda(seed):
     return c, 12
 
 
+def shopblock(seed, w, h):
+    """The neon strip's shop block: a building five to seven across (a tower's wall round its roof a storey higher)
+    in the middle of its plot on a pavement of steel a cell wide (the rest of the plot is the strip's asphalt: paved
+    whole, the strip was more steel than street), a neon sign against each of the two faces the camera sees (its +y
+    face at its low end, its +x face at its near end) and a vending machine on the corner they meet at, against the
+    +y face."""
+    c, x0, y0 = _plot(w, h)
+    bw = min(w - 4, 5 + int(h01(seed, 1, 3331) * 3))
+    bh = min(h - 4, 5 + int(h01(seed, 2, 3331) * 3))
+    bx, by = -(bw // 2), -(bh // 2)
+    c.rect(bx - 1, by - 1, bw + 2, bh + 2, METAL)
+    c.building(bx, by, bw, bh, TOWER_WALL, ROOFTOP)
+    c.put(bx, by + bh, NEON_SIGN)
+    c.put(bx + bw - 1, by + bh, VENDING)
+    c.put(bx + bw, by, NEON_SIGN)
+    return c
+
+
+def plaza(seed, w, h):
+    """A plaza on the neon strip: a plot of steel, a square of lit glass in its middle with a statue or a plasma core
+    on it, and a mast at each corner."""
+    c, x0, y0 = _plot(w, h)
+    c.rect(x0, y0, w, h, METAL)
+    c.rect(-2, -2, 5, 5, GLASS)
+    c.put(0, 0, STATUE if h01(seed, 3, 3333) < 0.5 else PLASMA)
+    for (x, y) in ((x0, y0), (x0 + w - 1, y0), (x0, y0 + h - 1), (x0 + w - 1, y0 + h - 1)):
+        c.put(x, y, PYLON)
+    return c
+
+
+def landing(seed):
+    """A landing pad out in the Metropolis: a square of the deck's teal plate, a mast at each corner, crates set down
+    against two of them and a vending machine at its edge."""
+    c = Canvas()
+    _clear(c, 13)
+    c.rect(-7, -7, 15, 15, CIRCUIT)
+    for k, (x, y) in enumerate(((-7, -7), (7, -7), (-7, 7), (7, 7))):
+        c.put(x, y, PYLON)
+        if h01(seed, k, 3335) < 0.5:
+            c.put(x + (1 if x < 0 else -1), y, CRATES)
+    c.put(0, 8, VENDING)
+    return c, 13
+
+
 def ironyard(seed, w, h, floor=None, grave=TOMBSTONE, figure=STATUE):
     """A yard in black iron railings (a manor's family plot): a gate five wide in the middle of one
     side, a statue in each corner away from it and a row of graves against the far railing, each
@@ -2663,6 +2917,18 @@ WILDS = {
         (1, pagoda),
         (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
     ],
+    # The Metropolis's: an outpost of steel plate, a crash site, a court walled in towers with a plasma core in it and
+    # taller towers at its corners, a yard of containers, a ring of neon signs about a vending machine, a landing pad,
+    # a camp of tents under a mast
+    "city": [
+        (3, lambda s: outpost(s, METAL, (CRATES, CRATES, VENDING), PYLON, OBSIDIAN)),
+        (2, crash),
+        (2, lambda s: court(s, TOWER_WALL, METAL, PLASMA, ROOFTOP, inside=PYLON)),
+        (2, lambda s: knots(s, CONTAINER)),
+        (2, lambda s: circle(s, NEON_SIGN, VENDING, ASPHALT)),
+        (1, landing),
+        (1, lambda s: camp(s, TENT, (CRATES,), PYLON, None)),
+    ],
 }
 
 
@@ -2693,7 +2959,8 @@ def preview(grid, path, scale=4, spawns=()):
     from PIL import Image
     colours = dict(gm.PREVIEW_COLOURS)
     colours.update({CIRCUIT: (36, 114, 110), 17: (24, 20, 62), 28: (66, 56, 104), TOXIC: (146, 232, 72),
-                    FENCE: (150, 110, 60), METAL: (178, 192, 208), PLASMA: (255, 104, 182), 41: (120, 190, 240)})
+                    FENCE: (150, 110, 60), METAL: (178, 192, 208), PLASMA: (255, 104, 182), 41: (120, 190, 240),
+                    GLASS: (170, 228, 244), ENERGY_FIELD: (178, 116, 240)})
     colours.update(BUILDING_COLOURS)
     h, w = len(grid), len(grid[0])
     img = Image.new("RGB", (w, h))
@@ -2709,13 +2976,13 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
-                       ("aerie", aerie), ("shogunate", shogunate)):
+                       ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis)):
         if name not in what:
             continue
         p = make()
@@ -2732,7 +2999,7 @@ def main():
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
-                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS}[biome]
+                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

@@ -42,7 +42,8 @@ class GoldTest {
       10, 29, 6, 33, 6,
       31, 5, 33, 5, 6,
       8, 7, 32, 6, 30,
-      28, 7, 9, 7, 33), mobs.map(Gold.droppedBy))
+      28, 7, 9, 7, 33,
+      5, 7, 9, 26, 34), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -64,9 +65,10 @@ class GoldTest {
     // zone added since, its five (the Hollow's, the Tangle's, the Aerie's and its escort), then the west column's
     // other two escorts, written with the Aerie (Hue's, Skye's). The Cinderlands' brutes, glasshorns and
     // salamanders and the Hollow's crows were asked for again as the Tangle came beside them (their camps moved),
-    // the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did, and the Archipelago's seals as the
-    // Shogunate did; then the Shogunate's five
-    assertEquals(Seq(350, 400, 750, 680, 520, 280, 600, 480, 680,
+    // the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did, the Archipelago's seals as the
+    // Shogunate did, and the Colony's drones and the Shogunate's oni as the Metropolis did; then the Shogunate's five;
+    // then the Metropolis's five and its escort, and the east column's other escort, Meridian's, written with it
+    assertEquals(Seq(350, 400, 750, 680, 520, 220, 600, 480, 680,
       160, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 180, 320, 280, 130, 240, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 170, 140,
       200, 200, 200, 200, 200, 200, 200, 200, 400,
@@ -74,7 +76,9 @@ class GoldTest {
       740, 80, 630, 150, 110,
       360, 240, 580, 170, 140, 200,
       200, 400,
-      780, 110, 250, 140, 330), QuestDef.all.map(_.reward))
+      780, 110, 250, 140, 400,
+      150, 110, 250, 570, 480, 200,
+      200), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {
@@ -91,6 +95,9 @@ class GoldTest {
     assertEquals(Gold.EscortGate, Gold.paidForEscort("aerie", "hollow"))
     assertEquals(Gold.EscortGate, Gold.paidForEscort("hollow", "tangle"))
     assertEquals(2 * Gold.EscortGate, Gold.paidForEscort("tangle", "aerie"))
+    // and the east column's, Meridian's and Kodama's, a gate each
+    assertEquals(Gold.EscortGate, Gold.paidForEscort("shogunate", "metropolis"))
+    assertEquals(Gold.EscortGate, Gold.paidForEscort("metropolis", "shogunate"))
     assertEquals("nothing to stay where they are", 0, Gold.paidForEscort("dunes", "dunes"))
     assertEquals("nor to or from somewhere that is no zone of the nine", 0, Gold.paidForEscort("citadel", "citadel_tavern"))
     assertEquals(0, Gold.paidForEscort(null, "dunes"))

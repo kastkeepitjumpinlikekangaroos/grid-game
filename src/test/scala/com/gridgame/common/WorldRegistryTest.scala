@@ -60,8 +60,8 @@ class WorldRegistryTest {
       WorldRegistry.MmoZones.take(9).map(WorldRegistry.mmoZoneCell))
     // ...and the Hollow west of the Necropolis; the Tangle south of it and west of the Cinderlands, the sea west
     // and south of it; the Aerie north of the Hollow and west of the Tundra, the world's corner, the sea west and
-    // north of it; and the Shogunate east of the Archipelago, the world's other corner, the sea north and east of it
-    // and south of it too, until the Metropolis comes
+    // north of it; the Shogunate east of the Archipelago, the world's other corner, the sea north and east of it; and the
+    // Metropolis south of the Shogunate and east of the Colony, the sea east of it and south (the open cell)
     assertEquals((-1, 1), WorldRegistry.mmoZoneCell("hollow"))
     assertEquals("necropolis", WorldRegistry.mmoNeighbour("hollow", "east"))
     assertEquals("hollow", WorldRegistry.mmoNeighbour("necropolis", "west"))
@@ -84,7 +84,14 @@ class WorldRegistryTest {
     assertEquals("archipelago", WorldRegistry.mmoNeighbour("shogunate", "west"))
     assertNull(WorldRegistry.mmoNeighbour("shogunate", "north"))
     assertNull(WorldRegistry.mmoNeighbour("shogunate", "east"))
-    assertNull(WorldRegistry.mmoNeighbour("shogunate", "south"))
+    assertEquals((3, 1), WorldRegistry.mmoZoneCell("metropolis"))
+    assertEquals("metropolis", WorldRegistry.mmoNeighbour("shogunate", "south"))
+    assertEquals("shogunate", WorldRegistry.mmoNeighbour("metropolis", "north"))
+    assertEquals("metropolis", WorldRegistry.mmoNeighbour("colony", "east"))
+    assertEquals("colony", WorldRegistry.mmoNeighbour("metropolis", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("metropolis", "east"))
+    assertNull(WorldRegistry.mmoNeighbour("metropolis", "south"))
+    assertNull(WorldRegistry.mmoNeighbour("acropolis", "east"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -115,6 +122,8 @@ class WorldRegistryTest {
       assertEquals(zone, 44 + i, WorldRegistry.mmoZoneIndex(zone))
     for ((zone, i) <- Seq("shogunate", "shogunate_shop", "shogunate_tavern", "shogunate_bank").zipWithIndex)
       assertEquals(zone, 48 + i, WorldRegistry.mmoZoneIndex(zone))
+    for ((zone, i) <- Seq("metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank").zipWithIndex)
+      assertEquals(zone, 52 + i, WorldRegistry.mmoZoneIndex(zone))
     // ...each zone added since right before its town's three insides
     for (zone <- WorldRegistry.MmoZones.drop(nine.size)) {
       val i = WorldRegistry.mmoZoneIndex(zone)

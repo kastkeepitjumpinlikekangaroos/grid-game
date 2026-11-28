@@ -20,7 +20,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   (`WorldMapsTest`: spawns on open ground, all open ground one region, and room to walk and to fight
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
-  MMO's world held to the same, with its thirteen regions, its hub, and spawn points in every region:
+  MMO's world held to the same, with its fourteen regions, its hub, and spawn points in every region:
   design/mmo.md; and so are its zones, `worlds/realm/`, each cut cell for cell from the world (but
   where two zones' margins of sea meet at an empty cell's corner, which nobody walks in either), its own
   ground its block and the sea's margin on each side with no zone past it (`WorldRegistry.mmoNeighbour`),
@@ -42,7 +42,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   arrival, and one map_audit.py can't measure, knowing nothing of the mobs: no two camps so near that
   a fight at one, kept inside its leash, is in reach of the other's mobs (`ZoneCamps.reach`); each
   broken by hand on a copy of the Citadel's zone). `MobRosterTest` is the mobs as data
-  (the sixty-five ids after the roster's, those past 127 among them, each served by id and nobody's
+  (the seventy ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
   its tile and its frame). `ProjectileDefRegistryTest`
@@ -161,8 +161,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
 - The MMO's escorts (design/mmo.md, *Escorts*, whose *Tests* lists the cases): `EscortTest` and
   `QuestTest` (common/model) are a traveller's id, health and way home (round a grid's empty cell, never
   into it), the travellers as data (one waiting in every zone and one taken to every zone, each wearing a look
-  of their home town's people; none in a zone whose ring isn't whole, `Escort.ringless`, the Shogunate's
-  since it came, until the Metropolis closes the east column's) and an
+  of their home town's people; none in a zone whose ring isn't whole, `Escort.ringless`, empty since the
+  Metropolis closed the east column's) and an
   escort's log rules; `EscortsTest` (server/) a `SimMatch` made `persistent` on a map of the test's own with a camp
   of rats, the travellers Nessa and Brand and the Citadel's first giver where it puts them, and a town of
   its own named as Nessa's home is (too small for any townsfolk to settle in), players standing where the
@@ -324,7 +324,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   toward its middle a ledge at a time and a small one staying low, two rocks side by side two
   masses, the map's edge and a picture's edge a mass's edge, which piece a quarter is, what ground
   shows under a rounded corner and nowhere else, a few things standing on a wide top and none on a
-  wall, and under the Shogunate's spring a boulder wherever a snowman would stand and nothing else moved; and the atlas's pieces: a column for every look, a whole top solid over its diamond at its
+  wall, and under the Shogunate's spring and among the Metropolis's towers a boulder wherever a snowman would stand and nothing else moved; and the atlas's pieces: a column for every look, a whole top solid over its diamond at its
   look's height, the front corner's face and its rounding, every piece inside its own half of the
   cell. (It found interior cells flagged as a mass's edge the day it was written.) `BlastStyleTest` holds the blasts to the roster:
   every attack that blasts has a look of its own, and no two characters share one.
@@ -336,7 +336,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   pull to the thrower is tied to them (but the gravity ball and the scythe's swing), and a pull or a
   strike several characters share (the tentacle, the grab, the vine, the rope, the talon, the claws)
   is drawn as each one's own; and a thrower whose id is past 127 (a mob's: a negative byte, which only at -1 is
-  nobody known) is drawn as its own too, the Kitsune's foxfire in blue. `ProjectileThrowerTest`, in `client/`,
+  nobody known) is drawn as its own too, the Kitsune's foxfire in blue and the Adbot's shard in amber. `ProjectileThrowerTest`, in `client/`,
   is the other end: a projectile the server tells us of knows who threw it.
 - `client/` — `ClientTestKit.scala`: `TestClient` is a `GameClient` whose packets go to a
   capture (`GameClient.packetSink`) and which is handed the server's with `processPacket`.
@@ -438,8 +438,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   beside them: the Hollow's dusk, its leaves falling, drifting and drawn as leaves; the Tangle's jungle,
   bright but dimmer than the sky, its fireflies rising slower than embers and fewer; the Aerie's clouds, as
   bright as the sky, nothing falling; the Shogunate's blossom, as bright as the sky, its petals falling slower
-  than snow on a breeze, more than the leaves and fewer than snow, pink, each drawn as a petal), and every sky of the
-  MMO's world (a zone's, a region's, each gate's) one without the tone map.
+  than snow on a breeze, more than the leaves and fewer than snow, pink, each drawn as a petal; the Metropolis's
+  cityscape, moved from the old tone map to the dark scenes' grade, its rain falling faster than anything,
+  slanting, more than the petals and fewer than snow, thinner than snow, never added as light, each drawn as a
+  streak), and every sky of the MMO's world (a zone's, a region's, each gate's) one without the tone map (the
+  ocean's the only row left with it).
   `GameClientResetTest` is R (design/characters.md, *R resets the cooldowns*): both abilities ready
   from the press and the server asked once; nothing done or spent with nothing cooling down, nor by
   the held, the phased, the dead or a ceasefire; what is aimed left aimed; R's minute from the

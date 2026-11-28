@@ -74,6 +74,14 @@ object Backgrounds {
     r = 0.98f, g = 0.70f, gSpan = 0.16f, b = 0.80f, alpha = 0.8f, alphaNear = 0.2f, size = 1.4f, sizeNear = 1.2f,
     additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_PETAL)
 
+  /** Rain: thirty or so drops a second in front of the world, thin pale streaks falling fast on a slight slant and
+    * gone in half a second (ParticleSystem.KIND_RAIN), the near ones longer, quicker and brighter. The Metropolis's
+    * night: kept thin, since it falls over every fight there. */
+  val Rain: Weather = Weather(perSecond = 30f, padX = 60f, yFrom = 0f, ySpan = 0.9f, yOff = -10f,
+    vxFrom = -34f, vxSpan = 10f, vy = 170f, vyNear = 110f, lifeFrom = 0.35f, lifeSpan = 0.3f,
+    r = 0.70f, g = 0.80f, gSpan = 0.06f, b = 0.96f, alpha = 0.22f, alphaNear = 0.22f, size = 0.55f, sizeNear = 0.4f,
+    additive = false, shrink = false, soft = true, kind = ParticleSystem.KIND_RAIN)
+
   /** Fireflies: a few a second under the Tangle's canopy, green-gold motes that rise a little, drift
     * sideways and go out: the embers' weather, slower and another colour. */
   val Fireflies: Weather = Weather(perSecond = 4f, padX = 30f, yFrom = 0.2f, ySpan = 0.75f, yOff = 0f,
@@ -93,8 +101,10 @@ object Backgrounds {
   }
 
   val Sky = new Background("sky", 0, Bright, 0.625f, Face.Leaf, null)
-  // a city by night: no map uses it
-  val Cityscape = new Background("cityscape", 1, Toned, 0.45f, Face.Leaf, null)
+  // the Metropolis's city by night (plans/mmo-zones-6-metropolis.md): lit by its own signs, masts and coolant, a shade
+  // under the night's ambient's and over the graveyard's; rain falls. In the old ACES grade (Toned) until it was a zone's
+  // sky, which no map had used it for, and a zone's light is mixed with its neighbours' at a gate
+  val Cityscape = new Background("cityscape", 1, Lit, 0.50f, Face.Neon, Rain)
   // the deck's own colours, a little dimmed
   val Space = new Background("space", 2, Lit, 0.55f, Face.Sky, null)
   // a bright map, as the sky's are

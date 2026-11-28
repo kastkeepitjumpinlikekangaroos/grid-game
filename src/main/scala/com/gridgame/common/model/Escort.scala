@@ -100,11 +100,10 @@ object Escort {
     * a zone added before the zone its traveller is taken to has none until that zone is built, nor
     * anyone coming home to it). Empty while every zone has its traveller. The west column's ring closed with
     * the Aerie, its last zone, which wrote all three of its travellers (the Hollow's Hue home to the Tangle, the
-    * Tangle's Skye home to the Aerie, the Aerie's Lady Vesper home to the Hollow). The east column's is the
-    * Shogunate's and the Metropolis's: the Shogunate's traveller (Meridian) goes home to the Metropolis and the
-    * Metropolis's (Kodama) home to the Shogunate, so the Shogunate waits here until the Metropolis is built,
-    * which writes both and takes "shogunate" out again. */
-  val ringless: Set[String] = Set("shogunate")
+    * Tangle's Skye home to the Aerie, the Aerie's Lady Vesper home to the Hollow). The east column's closed with the
+    * Metropolis (2026-11-28), which wrote both of its travellers (the Shogunate's Meridian home to the Metropolis, the
+    * Metropolis's Kodama home to the Shogunate): the Shogunate waited here from its building until then. */
+  val ringless: Set[String] = Set.empty
 
   // ── The way home ──
 

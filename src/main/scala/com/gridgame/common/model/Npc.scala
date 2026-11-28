@@ -55,9 +55,10 @@ object NpcDef {
    * its first giver first: the Hollow's five, 54 to 58; the Tangle's five, 59 to 63; the Aerie's six, 64 to
    * 69, its traveller Lady Vesper last; then the west column's other two travellers, written with the Aerie,
    * which closed their ring (`Escort.ringless`): the Hollow's Hue, 70, and the Tangle's Skye, 71; the
-   * Shogunate's five, 72 to 76 (its traveller, Meridian, comes with the Metropolis, the zone she goes home to:
-   * `Escort.ringless`). No two wear one look, and none the Wizard's, which is the face of the game and the look a
-   * player is likeliest to be wearing.
+   * Shogunate's five, 72 to 76; the Metropolis's six, 77 to 82, its traveller Kodama last; then the east column's
+   * other traveller, written with the Metropolis, which closed their ring: the Shogunate's Meridian, 83. No two wear
+   * one look, and none the Wizard's, which is the face of the game and the look a player is likeliest to be
+   * wearing.
    */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
@@ -160,7 +161,16 @@ object NpcDef {
     NpcDef(73, "hana", "Hana", "Keeper of the Groves", "shogunate", Thornweaver),
     NpcDef(74, "kuma", "Kuma", "Bamboo Cutter", "shogunate", Bear),
     NpcDef(75, "suzaku", "Suzaku", "Guardian of the Shrine Steps", "shogunate", Phoenix),
-    NpcDef(76, "shiro", "Shiro", "White Wolf of the Springs", "shogunate", Wolf)
+    NpcDef(76, "shiro", "Shiro", "White Wolf of the Springs", "shogunate", Wolf),
+    // The Metropolis, its traveller Kodama last; then the east column's other traveller, the Shogunate's Meridian, who
+    // goes home to the Metropolis (written with it, the ring's last zone)
+    NpcDef(77, "volta", "Chief Volta", "Chief Engineer of the Grid", "metropolis", Tesla),
+    NpcDef(78, "dax", "Officer Dax", "Street Patrol", "metropolis", Cyborg),
+    NpcDef(79, "juniper", "Juniper", "Groundskeeper", "metropolis", Spaceman),
+    NpcDef(80, "flux", "Doctor Flux", "Reactor Physicist", "metropolis", Graviton),
+    NpcDef(81, "sal", "Big Sal", "Dockmaster", "metropolis", Soldier),
+    NpcDef(82, "kodama", "Kodama", "Spirit Lost in the Lights", "metropolis", Yokai),
+    NpcDef(83, "meridian", "Meridian", "Chronomancer, Four Centuries Early", "shogunate", Chronomancer)
   )
 
   private val byId: Array[NpcDef] = all.toArray

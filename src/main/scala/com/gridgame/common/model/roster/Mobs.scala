@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-176; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-181; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are sixty-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are seventy of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -242,6 +242,19 @@ private[model] object Mobs {
     mob(Kitsune, "Kitsune", "A white fox with more tails than it should have. It sits a few cells off and throws foxfire.",
       "mob_kitsune", MOB_WISP, health = 50, pace = 0.90f, runs(aggro = 11f, every = 950, standOff = 4.5f)),
     mob(Oni, "Oni", "It has been in the hot spring for a week and means to stay. Its club is iron.",
-      "mob_oni", MOB_SMASH, health = 230, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
+      "mob_oni", MOB_SMASH, health = 230, pace = 0.36f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Metropolis: the stacks, the neon strip, the green belt, the reactor park, the docks: machines that
+    // slipped their jobs and are still doing them at people ──
+    mob(Bitmite, "Bitmite", "There are bugs in the stacks. They are the size of cats, there is never one, and each bite is nothing much.",
+      "mob_bitmite", MOB_NIP, health = 35, pace = 0.88f, runs(aggro = 9f, every = 800)),
+    mob(Adbot, "Adbot", "It has something to tell you about, and it will keep a few cells off and tell you until you fall over.",
+      "mob_adbot", MOB_SHARD, health = 50, pace = 0.86f, runs(aggro = 10f, every = 1000, standOff = 4f)),
+    mob(Mowbot, "Mowbot", "It keeps the green belt's lawns to the millimetre, and you are standing on one.",
+      "mob_mowbot", MOB_CLAWS, health = 70, pace = 0.90f, runs(aggro = 10f, every = 900)),
+    mob(CoolantOoze, "Coolant Ooze", "What leaked out of the reactor park, gathered. Slow, and what it touches stays poisoned.",
+      "mob_ooze", MOB_VENOM_BITE, health = 180, pace = 0.38f, lumbers(aggro = 6f, every = 1600)),
+    mob(Crusher, "Crusher", "It was built to flatten scrap on the docks, and it has stopped asking what is scrap.",
+      "mob_crusher", MOB_SMASH, health = 240, pace = 0.34f, lumbers(aggro = 7f, every = 1900))
   )
 }

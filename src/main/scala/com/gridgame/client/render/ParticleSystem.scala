@@ -13,6 +13,7 @@ object ParticleSystem {
   val KIND_SHARD  = 4 // small spinning triangular chip of debris
   val KIND_LEAF   = 5 // a leaf falling: turning about its stem, spinning slowly, swaying side to side
   val KIND_PETAL  = 6 // a petal falling: a leaf's turning, spinning and swaying, rounder, and no midrib
+  val KIND_RAIN   = 7 // a drop of rain falling: a thin pale streak along its fall, no head
 }
 
 /**
@@ -261,6 +262,13 @@ class ParticleSystem(val maxParticles: Int = 2048) {
           shapeBatch.strokeLine(_leafXs(0), _leafYs(0), _leafXs(2), _leafYs(2), Math.max(0.6f, s * 0.22f),
             pr * 0.62f, pg * 0.55f, pb * 0.5f, a * 0.8f)
         }
+
+      case 7 => // KIND_RAIN — a drop of rain (the Metropolis's weather): a thin streak as long as its fall over a
+        // twentieth of a second, soft-edged and pale, fading as it goes; no head, unlike a spark's streak
+        val pvx = vx(i); val pvy = vy(i)
+        val speed = Math.sqrt(pvx * pvx + pvy * pvy).toFloat
+        val k = Math.max(4f, speed * 0.055f) / Math.max(1f, speed)
+        shapeBatch.strokeLineSoft(x(i), y(i), x(i) - pvx * k, y(i) - pvy * k, s, pr, pg, pb, a)
 
       case _ =>
         if ((flags(i) & 4) != 0) shapeBatch.fillOvalSoft(x(i), y(i), s, s, pr, pg, pb, a, 0f, 8)

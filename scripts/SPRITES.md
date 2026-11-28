@@ -89,7 +89,7 @@ twice, a rim close to a ground's colour.
 
 ## The mobs
 
-The MMO's sixty-five mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its thirteen
+The MMO's seventy mobs (design/mmo.md, *Mobs*: one for each of the five lands of each of its fourteen
 zones) are characters nobody plays, and each has a sheet as a character has, drawn with the same kit
 to the same rules: `sprites/mob_<name>.png`. The first nine, one a zone, are in
 `scripts/generate_mobs_north.py`, `_middle.py` and `_south.py`, a file for each row of the world (the
@@ -100,8 +100,9 @@ Badger, the Ogre); a zone added since has its five in its file (`generate_mobs_h
 Werewolf, the Lantern Jack, the Carrion Crow, the Haunted Armour, the Mandrake; `generate_mobs_tangle.py`:
 the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly, the Army Ant; `generate_mobs_aerie.py`: the Cloud
 Sheep, the Squall, the Roc Hatchling, the Thunderling, the Orrery; `generate_mobs_shogunate.py`: the Kappa, the
-Karakasa, the Tanuki, the Kitsune, the Oni). `python3
-scripts/generate_mobs.py` writes all sixty-five, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
+Karakasa, the Tanuki, the Kitsune, the Oni; `generate_mobs_metropolis.py`: the Bitmite, the Adbot, the Mowbot, the
+Coolant Ooze, the Crusher). `python3
+scripts/generate_mobs.py` writes all seventy, and a zone's file run by itself its four (or five); `sprite_roster.MOBS` lists them after the roster, in id order, so the gallery and
 the review take them by name (`sprite_review.py /tmp/review --chars mob_yeti`, `--lint`).
 `MobRosterTest` holds each sheet inside its tile and its frame. **Then look at it in the game**: the
 golden frames have a scene for every land's mob at a camp of its own, on its own ground under its
@@ -178,6 +179,16 @@ What is a mob's own:
   as one of them's own (`GLProjectileRenderers.only`): the Kitsune throws the fen's ghost light in its tails'
   blue. Its id is 175, a negative byte, and the look by thrower took any id under nought for "nobody knows"
   (only -1 is): a mob past 127 got the type's own look until that was mended (`ProjectileLookTest`).
+- **What the Metropolis's five taught** (2026-11-28, `generate_mobs_metropolis.py`, judged the same way), all
+  of them machines, which the kit draws as readily as creatures if each has one thing that says what it is:
+  **legs read from where they leave the body**: the Bitmite's first legs, drawn from beside a body sitting
+  low, were a pink box on brackets (a bus, from the front), and its grid of segments read as windows; raised
+  on thin legs angled out from its underside, a seam down its wing case, it is a beetle. **What is drawn last
+  is what shows**: the Mowbot's wheels drawn before its skirt of blades were gone in profile, and two slots on
+  its back, side by side, were a pair of eyes looking out of the wrong side (a hatch and a grille now). A line
+  in a shade of the body's black is gone at the game's size: the Crusher's grille is steel. The Adbot's blow
+  is the crystal flats' shard drawn as its own, an advertisement's amber flash (`GLProjectileRenderers.only`,
+  a thrower past 127 again).
 
 ## Style: MapleStory
 

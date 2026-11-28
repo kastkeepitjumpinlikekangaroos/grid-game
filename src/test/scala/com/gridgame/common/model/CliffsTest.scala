@@ -176,7 +176,8 @@ class CliffsTest {
 
   @Test def underTheShogunatesSpringNobodyBuildsASnowman(): Unit = {
     // plans/mmo-zones-5-shogunate.md, my call: a boulder where a snowman would stand on a mountain's snowy tops
-    // under its sky (`blossom`), and every other crown, there and under any other sky, as it always was
+    // under its sky (`blossom`), and every other crown, there and under any other sky, as it always was; and the
+    // same under the Metropolis's city by night (`cityscape`: plans/mmo-zones-6-metropolis.md, my call too)
     var snowmen = 0
     for (t <- rocks; lv <- 1 to levelsOf(t); y <- 0 until 200; x <- 0 until 200) {
       val c = crown(t, lv, x, y)
@@ -184,6 +185,7 @@ class CliffsTest {
       assertSame(c, crown(t, lv, x, y, "snow"))
       assertSame(c, crown(t, lv, x, y, null))
       assertSame(s"${t.name} level $lv at ($x,$y) under the blossom", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "blossom"))
+      assertSame(s"${t.name} level $lv at ($x,$y) under the city", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "cityscape"))
     }
     assertTrue(s"$snowmen snowmen on the mountains' snowy tops elsewhere", snowmen > 20)
   }

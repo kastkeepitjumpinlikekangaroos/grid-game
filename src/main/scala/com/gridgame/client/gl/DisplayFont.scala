@@ -279,11 +279,13 @@ object DisplayFont {
     val Violet: Face = of("#f5f0ff", "#c8b4ff", "#8758ff", "#0d0622")
     // And the MMO's zones' added since: the Hollow's pumpkin orange, inked in its dusk's violet; the Tangle's
     // glowcap cyan-green down to emerald, inked in its deep jungle; the Aerie's brass, inked in the midnight blue
-    // of its star court's paving; the Shogunate's cherry blossom down to deep pink, inked in its roofs' indigo
+    // of its star court's paving; the Shogunate's cherry blossom down to deep pink, inked in its roofs' indigo; the
+    // Metropolis's neon, cyan down to magenta, inked in its night's violet
     val Pumpkin: Face = of("#fff0da", "#ffa94c", "#ec6e1c", "#1c0a30")
     val Jungle: Face = of("#effff6", "#8ef0c4", "#22985a", "#041a0e")
     val Brass: Face = of("#fff8e2", "#f2c14e", "#c8842a", "#0c1636")
     val Blossom: Face = of("#fff4f7", "#f6b7c8", "#e06b8e", "#141a30")
+    val Neon: Face = of("#f2fdff", "#5fe9f7", "#ff3fa4", "#120a2a")
   }
 
   /**

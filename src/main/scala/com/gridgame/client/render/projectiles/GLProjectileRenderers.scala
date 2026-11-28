@@ -762,6 +762,8 @@ object GLProjectileRenderers {
   // the Shogunate's Kitsune throws the fen's ghost light as foxfire, in its tails' blue
   only(CharacterId.Kitsune, ProjectileType.MOB_WISP, energyBolt(0.42f, 0.70f, 1f, 10.5f, ORB_SPIRIT), 0x6BAEFF)
   glow(ProjectileType.MOB_SHARD, 0xDB80FA)
+  // the Metropolis's Adbot throws the crystal flats' shard in its screen's amber, so it reads as a pop-up
+  only(CharacterId.Adbot, ProjectileType.MOB_SHARD, flyingShaft(SHF_ICE, 1f, 0.70f, 0.28f, 18f), 0xFFB347)
   glow(ProjectileType.MOB_QUILL, 0xDB9942)
   glow(ProjectileType.MOB_EMBER, 0xFF8C26)
   glow(ProjectileType.MOB_SMASH, 0xC7B299)

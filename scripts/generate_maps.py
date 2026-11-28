@@ -104,6 +104,12 @@ CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD = 118, 119, 120, 121, 122
 # through), a vermilion torii gate, a stone lantern (lit), a white plaster wall between dark timbers (a
 # building's, as a house is) and a bridge's deck of vermilion planks (built in pieces, as planks are)
 SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS = 123, 124, 125, 126, 127, 128, 129, 130
+# the Metropolis's (the MMO's night city on a grid of canals): wet asphalt (a ground with a layer of its own), a
+# tower's wall of dark glass and steel, its windows lit (a building's, as a house is, and the city's range: the tile
+# is "tower", named TOWER_WALL here since generate_realm's TOWER is a gatehouse's), a flat roof a storey higher, a
+# neon sign on its post (lit, in four colours), a vending machine (lit), a server rack (on the deck), a shipping
+# container (a block, in four colours) and the reactor's glowing coolant (a pool, flown over, lit)
+ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT = 131, 132, 133, 134, 135, 136, 137, 138
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1465,7 +1471,12 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Shogunate's: the cherry pink, its petals a pinker grass, bamboo green, the paddy jade, the
                    # torii and the bridges vermilion, the lantern's stone with its light, the plaster white
                    SAKURA: (246, 183, 200), PETALS: (226, 186, 190), BAMBOO: (125, 181, 72), PADDY: (124, 199, 180),
-                   TORII: (217, 66, 43), STONE_LANTERN: (255, 214, 140), SHOJI: (243, 239, 230), RED_PLANKS: (196, 70, 50)}
+                   TORII: (217, 66, 43), STONE_LANTERN: (255, 214, 140), SHOJI: (243, 239, 230), RED_PLANKS: (196, 70, 50),
+                   # the Metropolis's: the asphalt near black, a tower's wall dark glass, its roof a storey up a shade
+                   # paler, the signs magenta, the vending machine's pale light, a rack teal-black, a container red,
+                   # the coolant acid green
+                   ASPHALT: (35, 42, 59), TOWER_WALL: (52, 58, 84), ROOFTOP: (84, 90, 112), NEON_SIGN: (255, 63, 164),
+                   VENDING: (220, 236, 255), SERVER_RACK: (30, 52, 60), CONTAINER: (200, 70, 60), COOLANT: (146, 232, 72)}
 
 
 def preview(m, out):

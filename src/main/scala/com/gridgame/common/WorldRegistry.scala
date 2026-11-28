@@ -24,7 +24,7 @@ object WorldRegistry {
     "the_tundra.json"
   )
 
-  /** The MMO's world (design/mmo.md): one world of regions (thirteen zones' since the Shogunate) joined by wilderness, made by
+  /** The MMO's world (design/mmo.md): one world of regions (fourteen zones' since the Metropolis) joined by wilderness, made by
     * scripts/generate_realm.py. Not a map a lobby can pick, so not in the list above. */
   val MmoWorld: String = "the_realm.json"
 
@@ -49,7 +49,8 @@ object WorldRegistry {
     "hollow", "hollow_shop", "hollow_tavern", "hollow_bank",
     "tangle", "tangle_shop", "tangle_tavern", "tangle_bank",
     "aerie", "aerie_shop", "aerie_tavern", "aerie_bank",
-    "shogunate", "shogunate_shop", "shogunate_tavern", "shogunate_bank"
+    "shogunate", "shogunate_shop", "shogunate_tavern", "shogunate_bank",
+    "metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank"
   )
 
   /** Is `zone` the name of a building's inside, `<town>_<building>`? */
@@ -85,7 +86,7 @@ object WorldRegistry {
     "necropolis" -> (0, 1), "citadel" -> (1, 1), "colony" -> (2, 1),
     "cinderlands" -> (0, 2), "dunes" -> (1, 2), "acropolis" -> (2, 2),
     // each zone added since: its cell
-    "hollow" -> (-1, 1), "tangle" -> (-1, 2), "aerie" -> (-1, 0), "shogunate" -> (3, 0)
+    "hollow" -> (-1, 1), "tangle" -> (-1, 2), "aerie" -> (-1, 0), "shogunate" -> (3, 0), "metropolis" -> (3, 1)
   )
 
   private val byCell: Map[(Int, Int), String] = cells.map(_.swap)
@@ -151,7 +152,8 @@ object WorldRegistry {
     "hollow_shop" -> "The Curio Cabinet", "hollow_tavern" -> "The Headless Horseman", "hollow_bank" -> "The Count's Coffers",
     "tangle_shop" -> "The Floating Market", "tangle_tavern" -> "The Croaking Frog", "tangle_bank" -> "The Sunken Hoard",
     "aerie_shop" -> "The Fletcher's Loft", "aerie_tavern" -> "The Thunderhead", "aerie_bank" -> "The Sky Vault",
-    "shogunate_shop" -> "The Lantern Market", "shogunate_tavern" -> "The Jade Teahouse", "shogunate_bank" -> "The Rice Exchange"
+    "shogunate_shop" -> "The Lantern Market", "shogunate_tavern" -> "The Jade Teahouse", "shogunate_bank" -> "The Rice Exchange",
+    "metropolis_shop" -> "Byte and Bolt", "metropolis_tavern" -> "The Neon Noodle", "metropolis_bank" -> "The Data Vault"
   )
 
   /** Each zone's region by the name its map gives it, which the HUD letters as it is entered: what a
@@ -171,6 +173,7 @@ object WorldRegistry {
     case "tangle" => "The Tangle"
     case "aerie" => "The Aerie"
     case "shogunate" => "The Shogunate"
+    case "metropolis" => "The Metropolis"
     case other => other
   })
 

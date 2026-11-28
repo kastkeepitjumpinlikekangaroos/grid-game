@@ -5326,6 +5326,259 @@ def _red_planks(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Metropolis (131-138: plans/mmo-zones-6-metropolis.md): a night city on a grid of canals, dark, wet and
+# saturated, lit by its own signs. Its asphalt the quietest and darkest ground in the game; its towers' walls dark
+# glass between steel, their windows lit amber and cyan, the roofs a storey over them with a line of neon along their
+# edge; the neon signs and vending machines that light the ground round them in the game; the stacks' server racks;
+# the docks' containers in four colours; and the reactor's coolant, acid green, lit as lava is. Every colour here has a
+# name of its own (a name is the module's: a second binding repaints every tile that read the first).
+# ---------------------------------------------------------------------------
+
+ASPHALT_TONE = (35, 42, 59)      # Tile.Asphalt.color, its layer's in GroundEdges
+ASPHALT_SHEEN = (47, 56, 77)     # wet: a light lying on it
+ASPHALT_SEAM = (27, 32, 46)
+TOWER_GLASS = (52, 58, 84)       # Tile.Tower.color: dark glass
+TOWER_STEEL = (98, 106, 132)     # its mullions, its spandrels, its parapet
+TOWER_TOP = (70, 76, 100)        # the parapet's top
+WINDOW_AMBER = (255, 210, 122)   # a window lit warm
+WINDOW_CYAN = (124, 232, 246)    # ...and cold
+ROOF_FELT = (84, 90, 112)        # Tile.Rooftop.color
+NEON_SIGNS = ((255, 63, 164), (39, 224, 240), (255, 179, 71), (146, 232, 72))   # magenta, cyan, amber, green: their lights'
+NEON_POST = (66, 70, 92)
+VEND_BODY = (64, 80, 122)
+VEND_GLOW = (220, 236, 255)      # Tile.Vending.color, and its light's in TerrainPainter
+RACK_BODY = (30, 52, 60)         # Tile.ServerRack.color
+CONTAINER_COLOURS = ((200, 70, 60), (60, 104, 176), (232, 184, 56), (36, 128, 124))   # red (Tile.Container.color), blue, yellow, teal
+COOLANT_ACID = (146, 232, 72)    # Tile.Coolant.color, its layer's in GroundEdges
+COOLANT_HOT = (222, 255, 146)
+COOLANT_DEEP = (104, 196, 56)
+
+
+def _asphalt(d, f, r):
+    """Wet asphalt, near black, the Metropolis's ground: a faint sheen where a light lies on the wet, a seam, nothing
+    else. The quietest ground in the game and the darkest, so everything reads on it and the city's lights are what
+    colour it. Its own colour to its edge (its layer's, GroundEdges), its marks in the middle."""
+    ground_fill(d, ASPHALT_TONE)
+    if f in (0, 2):     # a sheen
+        x, y = iso(0.40 if f == 0 else 0.58, 0.56 if f == 0 else 0.44)
+        blob(d, [Ell(x - 3.0, y, 7.0, 2.0), Ell(x + 3.6, y + 0.5, 4.6, 1.5)], ASPHALT_SHEEN, sh=None, line=False)
+    if f in (1, 3):     # a seam, mended once
+        a, b = iso(0.30, 0.52 if f == 1 else 0.40), iso(0.70, 0.46 if f == 1 else 0.62)
+        mid = ((a[0] + b[0]) / 2.0 + 1.2, (a[1] + b[1]) / 2.0 + 0.5)
+        stroke(d, [a, mid, b], 0.75, ASPHALT_SEAM)
+    if f == 3:
+        x, y = iso(0.62, 0.36)
+        Ell(x, y, 3.4, 1.1).draw(d, fill=ASPHALT_SHEEN)
+
+
+def _glass_storeys(d, P, Q, tone, h, top_b, panes_lit, door=False):
+    """A tower's face of dark glass between steel from `top_b` down to its foot: storeys of four panes between
+    mullions, a spandrel of steel under each, a plinth at the foot. `panes_lit` says each pane's light, storey by
+    storey from the top, four a storey: 0 dark (a glint on the glass), 1 amber, 2 cyan. With `door`, the lowest
+    storey's middle two panes are a lit lobby door under a canopy. The spandrels, mullions and plinth are at the same
+    heights in every variant and the faces of every height, so a wall of them is one wall."""
+    def T(c, k=1.0):
+        return shade(c, tone * k) if tone * k > 0.05 else c
+    steel = T(TOWER_STEEL, 0.8)
+    glass = T(TOWER_GLASS, 0.6)
+    plinth = h - 6.0
+    Q(0, HW, top_b, plinth).draw(d, fill=steel)
+    Q(0, HW, plinth, h).draw(d, fill=T((58, 62, 82)))
+    stroke(d, [P(0, plinth + 0.5), P(HW, plinth + 0.5)], 0.8, lit(steel, 0.4))
+    rows, b = [], plinth
+    while b - 13.5 >= top_b:          # storeys up from the plinth, so every face's line up with each other's
+        rows.append((b - 11.0, b))
+        b -= 13.5
+    rows.reverse()
+    for j, (b0, b1) in enumerate(rows):
+        for i in range(4):
+            a0, a1 = i * 10.0 + 0.8, (i + 1) * 10.0 - 0.8
+            k = panes_lit[(j * 4 + i) % len(panes_lit)]
+            if door and j == len(rows) - 1 and i in (1, 2):
+                continue
+            if k == 0:
+                Q(a0, a1, b0, b1).draw(d, fill=glass)
+                if (i + j) % 3 == 0:
+                    Poly([P(a0 + 1.0, b0 + 6.0), P(a0 + 4.6, b0 + 1.0), P(a0 + 6.4, b0 + 1.0), P(a0 + 2.8, b0 + 6.0)]).draw(
+                        d, fill=lit(glass, 0.45))
+            else:
+                col = WINDOW_AMBER if k == 1 else WINDOW_CYAN
+                Q(a0, a1, b0, b1).draw(d, fill=shade(col, tone * 0.25) if tone > 0.05 else col)
+                Q(a0, a1, b0, b0 + 1.6).draw(d, fill=lit(col, 0.6))     # its blind's lit edge
+        if door and j == len(rows) - 1:
+            Q(10.8, 29.2, b0 - 1.0, b1).draw(d, fill=T((40, 44, 62)))
+            Q(12.0, 28.0, b0 + 1.2, b1).draw(d, fill=shade(WINDOW_AMBER, tone * 0.25) if tone > 0.05 else WINDOW_AMBER)
+            stroke(d, [P(20.0, b0 + 1.2), P(20.0, b1)], 0.9, T((40, 44, 62)))
+            Q(9.0, 31.0, b0 - 3.6, b0 - 1.4).draw(d, fill=lit(steel, 0.5))      # the canopy over it
+            Q(9.0, 31.0, b0 - 1.4, b0 - 0.6).draw(d, fill=NEON_SIGNS[1] if tone < 0.5 else shade(NEON_SIGNS[1], 0.4))
+
+
+# Which panes of a tower's face are lit, by its variant: amber, cyan, dark (only glints), and the door's
+TOWER_PANES = ((1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1),
+               (0, 2, 2, 0, 2, 0, 0, 2, 2, 0, 2, 2),
+               (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+               (0, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0))
+
+
+def _tower(d, f, r):
+    """A tower's wall (Tile.Tower): dark glass between steel, its storeys' panes lit amber, lit cyan, dark but for a glint,
+    or a lit lobby door at its foot under a canopy edged in neon, by where the cell is; a plinth of dark steel at its foot,
+    a coping of steel along its top, and its top the parapet of the roof over it. A building's ring of wall round a roof a
+    storey higher, and the face of the Metropolis's range of towers. Its windows are painted, not the game's lights."""
+    h = 54
+    box(d, h, TOWER_TOP, shade(TOWER_GLASS, 0.1), shade(TOWER_GLASS, 0.9))
+    for (P, Q, clip, tone) in _faces(h, 0.1, 0.9):
+        Q(0, HW, 0, 4.0).draw(d, fill=shade(TOWER_STEEL, tone * 0.8))      # the coping
+        stroke(d, [P(0, 0.6), P(HW, 0.6)], 0.8, lit(TOWER_STEEL, 0.4))
+        _glass_storeys(d, P, Q, tone, h, 4.0, TOWER_PANES[f], door=(f == 3))
+    x, y = iso(0.5, 0.5, h)
+    stroke(d, [iso(0.06, 0.94, h), iso(0.94, 0.94, h)], 0.7, lit(TOWER_TOP, 0.3))
+    base_line(d, ink(shade(TOWER_GLASS, 0.9)))
+
+
+def _rooftop(d, f, r):
+    """A tower's flat roof a storey over its walls (Tile.Rooftop): grey felt, a seam across it, and in the middle of the
+    cell what one variant has that the others don't (a vent, a water tank's round lid, a skylight, nothing: anything more
+    is a lattice from a screen away); its faces a parapet with a line of neon along its top (magenta on the lit face,
+    cyan on the shaded one, in every variant, so the neon traces the roofline) over storeys of glass as a tower's. Only
+    the top of a face shows over the walls round it, eighteen pixels over a tower's."""
+    h = 72
+    box(d, h, ROOF_FELT, shade(TOWER_GLASS, 0.1), shade(TOWER_GLASS, 0.9))
+    for k, (P, Q, clip, tone) in enumerate(_faces(h, 0.1, 0.9)):
+        Q(0, HW, 0, 5.0).draw(d, fill=shade(TOWER_STEEL, tone * 0.8))      # the parapet
+        Q(0, HW, 1.4, 2.9).draw(d, fill=NEON_SIGNS[k])                     # its neon, which isn't shaded
+        Q(0, HW, 2.9, 3.5).draw(d, fill=lit(NEON_SIGNS[k], 0.6))
+        _glass_storeys(d, P, Q, tone, h, 5.0, TOWER_PANES[(f + 1) % 3])
+    # the felt's seam, and its one thing
+    stroke(d, [iso(0.5, 0.04, h), iso(0.5, 0.96, h)], 0.7, shade(ROOF_FELT, 0.25))
+    x, y = iso(0.5, 0.5, h)
+    if f == 0:      # a vent: a low box, louvred
+        _iso_box(d, 0.36, 0.64, 0.38, 0.62, h, h + 5, shade(ROOF_FELT, 0.2))
+        for t in (0.3, 0.55, 0.8):
+            a, b = iso(0.36, 0.62, h + 5 - t * 5), iso(0.64, 0.62, h + 5 - t * 5)
+            stroke(d, [a, b], 0.6, shade(ROOF_FELT, 1.0))
+    elif f == 1:    # a water tank, seen from above: its round lid on its drum
+        cel(d, Ell(x, y + 1.0, 8.6, 4.4), shade(ROOF_FELT, 0.5), sh=(1.4, 1.0), lw=0.9)
+        cel(d, Ell(x, y - 2.0, 8.0, 4.0), lit(ROOF_FELT, 0.4), sh=(1.2, 0.8), lw=0.9)
+        Ell(x, y - 2.0, 2.0, 1.0).draw(d, fill=shade(ROOF_FELT, 0.8))
+    elif f == 2:    # a skylight, lit from below
+        Poly([iso(0.36, 0.36, h), iso(0.64, 0.36, h), iso(0.64, 0.64, h), iso(0.36, 0.64, h)]).draw(d, fill=TOWER_STEEL)
+        Poly([iso(0.40, 0.40, h), iso(0.60, 0.40, h), iso(0.60, 0.60, h), iso(0.40, 0.60, h)]).draw(d, fill=WINDOW_CYAN)
+        stroke(d, [iso(0.5, 0.40, h), iso(0.5, 0.60, h)], 0.7, TOWER_STEEL)
+    base_line(d, ink(shade(TOWER_GLASS, 0.9)))
+
+
+def _neon_sign(d, f, r):
+    """A neon sign on its post (Tile.NeonSign): a dark panel on a slim steel post, a tube of its colour round its edge and
+    bars of writing in it, magenta, cyan, amber or green by its variant, which is the colour of its light in the game too
+    (TerrainPainter). Set out at even steps (down a pass, against a shop's faces), so its variant is scattered."""
+    col = NEON_SIGNS[f]
+    shadow(d, 40, 95, 10, 4.4)
+    _iso_box(d, 0.40, 0.60, 0.40, 0.60, 0, 4, NEON_POST)
+    cel(d, Poly([(38.7, 88.5), (39.1, 54), (40.9, 54), (41.3, 88.5)]), NEON_POST, sh=(0.7, 0.0), lw=1.0)
+    x0, y0, x1, y1 = 30.0, 21.0, 50.0, 56.0
+    cel(d, RRect(x0, y0, x1, y1, 2.6), (26, 24, 44), sh=(2.2, 0.0), line_color=ink(NEON_POST), lw=1.2)
+    # the tube round its edge, and a lit rim inside it
+    Poly([(x0 + 1.6, y0 + 1.6), (x1 - 1.6, y0 + 1.6), (x1 - 1.6, y1 - 1.6), (x0 + 1.6, y1 - 1.6)]).draw(
+        d, fill=None, outline=col, width=1.3)
+    # bars of writing, a different line of it on each variant
+    lines = ((0.66, 0.40, 0.80), (0.50, 0.78, 0.30), (0.80, 0.56, 0.62), (0.40, 0.70, 0.52))[f]
+    for k, w in enumerate(lines):
+        yy = y0 + 8.0 + k * 9.0
+        xm = (x0 + x1) / 2.0
+        hw = (x1 - x0 - 8.0) * w / 2.0
+        stroke(d, [(xm - hw, yy), (xm + hw, yy)], 2.6, col)
+        stroke(d, [(xm - hw + 0.6, yy - 0.4), (xm + hw - 0.6, yy - 0.4)], 0.9, lit(col, 0.7))
+
+
+def _vending(d, f, r):
+    """A vending machine, corner on (Tile.Vending): a tall box of painted steel, its front (the face toward +y, which the
+    camera sees) a lit panel of rows of cans behind glass in its variant's colours, a slot and a pad beside it; a small pale
+    light of its own in the game. It stands against walls, by turns with a sign down a pass."""
+    shadow(d, 40, 95, 16, 6)
+    body = (VEND_BODY, (150, 40, 60), (40, 110, 90), (110, 70, 150))[f]
+    Tp, L, R = _iso_box(d, 0.30, 0.70, 0.36, 0.66, 0, 40, body, top_col=lit(body, 0.3))
+
+    def Lq(s0, s1, t0, t1):
+        return Poly([L(s0, t0), L(s1, t0), L(s1, t1), L(s0, t1)])
+    Lq(0.08, 0.66, 0.08, 0.62).draw(d, fill=VEND_GLOW)
+    for t in (0.22, 0.36, 0.50):        # rows of cans
+        for s in (0.14, 0.26, 0.38, 0.50, 0.60):
+            x, y = L(s, t)
+            c = NEON_SIGNS[int(s * 10 + t * 7 + f) % 4]
+            Ell(x, y, 1.2, 1.6).draw(d, fill=c)
+    Lq(0.74, 0.92, 0.20, 0.42).draw(d, fill=shade(body, 0.8))          # the pad
+    Lq(0.12, 0.62, 0.70, 0.80).draw(d, fill=shade(body, 1.1))          # the slot
+    stroke(d, [L(0.08, 0.08), L(0.66, 0.08)], 0.8, lit(VEND_GLOW, 0.5))
+
+
+def _server_rack(d, f, r):
+    """A server rack (Tile.ServerRack): a tall cabinet standing in its cell as one object, rounded and inked all round as a
+    prop is, its door a grille of rows of small lights, green and cyan, a few amber, in a pattern by its variant (scattered:
+    the stacks set them out in long rows). Not a light of the game's: rows of them would use the light pool up."""
+    shadow(d, 40, 95, 20, 7.5)
+    h = 46
+    top, hull = rounded_block(d, h, lit(RACK_BODY, 0.35), RACK_BODY, inset=0.18, rad=0.12, top_hi=lit(RACK_BODY, 0.6))
+    for (u0, u1, side) in ((0.24, 0.76, 0), (0.24, 0.76, 1)):
+        for j in range(7):
+            t = 0.16 + j * 0.11
+            for i in range(5):
+                s = u0 + (u1 - u0) * (i + 0.5) / 5.0
+                if side == 0:
+                    x, y = iso(s, 0.82, h * (1.0 - t))
+                else:
+                    x, y = iso(0.82, 1.0 - s, h * (1.0 - t))
+                on = (i * 3 + j * 5 + f * 7 + side) % 5
+                if on < 3:
+                    c = ((110, 240, 120), (90, 230, 240), (255, 196, 90))[min(2, on if on < 2 else (2 if (i + j + f) % 4 == 0 else 0))]
+                    Ell(x, y, 0.9, 0.7).draw(d, fill=c if side == 0 else shade(c, 0.35))
+    Poly(hull).draw(d, fill=None, outline=ink(RACK_BODY), width=1.2)
+
+
+def _container(d, f, r):
+    """A shipping container (Tile.Container): a ribbed steel box lower than a wall, in red, blue, yellow or teal by its
+    variant (scattered: stacked in clumps it is the docks' stack yard, and a clump of one colour read as a block of it),
+    its doors' bars down one face, a stencilled stripe, and its top flat, ribbed across."""
+    h = 34
+    col = CONTAINER_COLOURS[f]
+    box(d, h, lit(col, 0.2), shade(col, 0.1), shade(col, 1.0))
+    for (P, Q, clip, tone) in _faces(h, 0.1, 1.0):
+        face = shade(col, tone) if tone > 0.05 else shade(col, 0.1)
+        Q(0, HW, 0, 2.4).draw(d, fill=lit(face, 0.4))
+        Q(0, HW, h - 2.6, h).draw(d, fill=shade(face, 0.7))
+        for a in range(3, 40, 4):           # the ribs
+            stroke(d, [P(a, 3.0), P(a, h - 3.0)], 0.9, shade(face, 0.45))
+            stroke(d, [P(a + 1.0, 3.0), P(a + 1.0, h - 3.0)], 0.6, lit(face, 0.25))
+    P, Q = _face(lface, h)
+    for a in (13.0, 27.0):                  # the doors' bars, on the face the camera sees lit
+        Q(a - 0.8, a + 0.8, 3.0, h - 3.0).draw(d, fill=shade(col, 0.9))
+    Q(4.0, 36.0, 12.0, 14.2).draw(d, fill=lit(col, 0.7))      # a stencilled stripe
+    for k in range(1, 5):                   # the top's ribs, across
+        stroke(d, [iso(k / 5.0, 0.05, h), iso(k / 5.0, 0.95, h)], 0.7, shade(col, 0.2))
+    base_line(d, ink(shade(col, 1.0)))
+
+
+def _coolant(d, f, r):
+    """The reactor's coolant (Tile.Coolant): acid-green liquid in slow swirls of its brightest, a bubble rising and bursting;
+    lit as lava is in the game. Its own colour to its edge (its layer's, GroundEdges). Four frames of an animation."""
+    ground_fill(d, COOLANT_ACID)
+    for i, (u, v) in enumerate(((0.34, 0.38), (0.64, 0.62))):
+        drift = ((f + i * 2) % 4) * 0.04 - 0.06
+        x, y = iso(u + drift, v - drift)
+        wave(d, x, y, 12.0, COOLANT_HOT, 1.6, 1.0)
+    x, y = iso(0.62, 0.34)
+    blob(d, [Ell(x - 2.0, y, 5.0, 1.6), Ell(x + 3.0, y + 0.4, 3.0, 1.1)], COOLANT_DEEP, sh=None, line=False)
+    bx, by = iso(0.36, 0.66)
+    if f < 3:
+        rad = (1.3, 2.0, 2.7)[f]
+        cel(d, Ell(bx, by - rad * 0.3, rad, rad * 0.75), lit(COOLANT_ACID, 0.3), sh=(0.4, 0.4), line=False)
+        Ell(bx - rad * 0.3, by - rad * 0.55, rad * 0.35, rad * 0.25).draw(d, fill=(246, 255, 220))
+    else:
+        for a in range(0, 360, 60):
+            Ell(bx + math.cos(math.radians(a)) * 3.2, by + math.sin(math.radians(a)) * 1.5, 0.7, 0.5).draw(d, fill=COOLANT_HOT)
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -5463,6 +5716,14 @@ TILES = [
     (128, "stone_lantern", PROP, _stone_lantern),
     (129, "shoji", BLOCK, _shoji),
     (130, "red_planks", GROUND, _red_planks),
+    (131, "asphalt", GROUND, _asphalt),
+    (132, "tower", BLOCK, _tower),
+    (133, "rooftop", BLOCK, _rooftop),
+    (134, "neon_sign", PROP, _neon_sign),
+    (135, "vending", PROP, _vending),
+    (136, "server_rack", PROP, _server_rack),
+    (137, "container", BLOCK, _container),
+    (138, "coolant", POOL, _coolant),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -5476,7 +5737,7 @@ CLIFF_TILES = {4: 6, 11: 0, 29: 2, 32: 4, 41: 5, 48: 7, 53: 3}
 # Height of each block's top above the ground, in atlas pixels (twice display pixels).
 BLOCK_HEIGHTS = {12: 30, 15: 44, 57: 70,
                  58: 48, 59: 72, 60: 54, 61: 72, 62: 46, 63: 66, 64: 56,
-                 111: 40, 129: 50}
+                 111: 40, 129: 50, 132: 54, 133: 72, 137: 34}
 BLOCK_HEIGHTS.update({tid: cliff_art.LOOKS[look].height for tid, look in CLIFF_TILES.items()})
 
 # Blocks whose four frames are an animation (Tile.animates in Tile.scala)
@@ -5484,7 +5745,7 @@ ANIMATED_BLOCKS = {15}
 
 # Blocks whose four frames are four variants of it, picked by position as a prop's are (a house's
 # window, its door, a plain wall); every other block that doesn't animate draws one frame four times.
-VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64, 129}
+VARIED_BLOCKS = {58, 59, 60, 61, 62, 63, 64, 129, 132, 133, 137}
 
 # Pools whose four frames are variants picked by position, as the ground's are, not an animation
 # (Tile.animates in Tile.scala)
@@ -5497,7 +5758,7 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
-              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15}
+              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets
@@ -5521,7 +5782,7 @@ def without_left_end(contoured, plain, tid):
 # column a little of the left's light), and along a wall, where only one face of each cell shows,
 # that is a faint upright line at every cell: nothing on a wall of rough stone, a seam on a wall
 # of dressed stone or plaster.
-SPLIT_FACES = {58, 59, 60, 61, 62, 63, 64, 129}
+SPLIT_FACES = {58, 59, 60, 61, 62, 63, 64, 129, 132, 133}
 
 _face_masks = {}
 

@@ -284,14 +284,18 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     drawHills(w, h, 0.88f, 0.05f, px * 1.6f, 17, 0.90f, 0.93f, 0.99f, 0.64f, 0.72f, 0.88f, 1.5f)
   }
 
+  /** The city by night (the Metropolis's sky, plans/mmo-zones-6-metropolis.md): a violet night, the city's light on
+    * the cloud along the horizon, two ranks of towers with their windows lit, a neon sign down a third of the far ones
+    * in the city's four signs' colours and a red beacon on some roofs, and a haze of rain at its foot. */
   private def drawCityscapeBg(): Unit = {
     val w = canvasW.toFloat; val h = canvasH.toFloat
     // Dark gradient sky
     verticalGradient(0f, h, w, 0.05f, 0.02f, 0.15f, 0.13f, 0.07f, 0.10f)
     var i = 0
-    // Horizon glow
+    // Horizon glow, a band of the signs' magenta low in it
     shapeBatch.fillRect(0, h * 0.55f, w, h * 0.15f, 0.2f, 0.08f, 0.3f, 0.3f)
     shapeBatch.fillRect(0, h * 0.5f, w, h * 0.1f, 0.3f, 0.1f, 0.4f, 0.15f)
+    shapeBatch.fillRect(0, h * 0.6f, w, h * 0.07f, 0.55f, 0.12f, 0.45f, 0.12f)
 
     val px = (camOffX * 0.02).toFloat
     // Buildings
@@ -327,6 +331,20 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
         }
         wy += 8
       }
+      // a neon sign down a third of them, in one of the city's four signs' colours, glowing; a beacon on some roofs
+      if (hash(i * 7 + 3) < 0.34) {
+        val c = (hash(i * 7 + 4) * 4).toInt
+        var sr = 1f; var sg = 0.25f; var sb = 0.64f
+        if (c == 1) { sr = 0.15f; sg = 0.88f; sb = 0.94f }
+        else if (c == 2) { sr = 1f; sg = 0.7f; sb = 0.28f }
+        else if (c >= 3) { sr = 0.57f; sg = 0.91f; sb = 0.28f }
+        val sx = bx + (if (hash(i * 7 + 5) < 0.5) 2f else bw - 6f)
+        val sy = by + bh * 0.12f
+        val sh = bh * 0.34f
+        shapeBatch.fillRect(sx - 3f, sy - 3f, 10f, sh + 6f, sr, sg, sb, 0.16f)
+        shapeBatch.fillRect(sx, sy, 4f, sh, sr, sg, sb, 0.9f)
+      }
+      if (hash(i * 7 + 6) < 0.3) shapeBatch.fillRect(bx + bw * 0.5f - 1.5f, by - 3f, 3f, 3f, 1f, 0.22f, 0.2f, 0.9f)
       i += 1
     }
     // Near buildings
@@ -341,6 +359,9 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     // Near foreground atmospheric overlay (0.15x parallax, very subtle)
     val nearAlpha = 0.04f
     shapeBatch.fillRect(0, h * 0.85f, w, h * 0.15f, 0.05f, 0.02f, 0.12f, nearAlpha)
+    // a haze of rain at its foot, the city's light caught in it
+    shapeBatch.fillRect(0, h * 0.72f, w, h * 0.28f, 0.42f, 0.36f, 0.62f, 0.09f)
+    shapeBatch.fillRect(0, h * 0.86f, w, h * 0.14f, 0.5f, 0.42f, 0.7f, 0.07f)
   }
 
   private def drawSpaceBg(): Unit = {

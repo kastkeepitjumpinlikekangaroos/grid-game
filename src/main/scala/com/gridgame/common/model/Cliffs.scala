@@ -137,8 +137,10 @@ object Cliffs {
 
   /** Skies under which nobody builds a snowman: the Shogunate's spring (plans/mmo-zones-5-shogunate.md, my
     * call: a mountain's snowy tops there are a snowfield in a country of blossom, and a snowman on them said
-    * winter). */
-  val NoSnowmenUnder: Set[String] = Set("blossom")
+    * winter), and the Metropolis's city by night (plans/mmo-zones-6-metropolis.md, my call: its own range is
+    * towers, but the Colony's crags and the Shogunate's mountain come in toward its borders, and a snowman
+    * standing over a city's canals was nothing a city has). */
+  val NoSnowmenUnder: Set[String] = Set("blossom", "cityscape")
 
   /** [[crown]] for a cell drawn under `sky` (the sky of the zone whose ground it is: `WorldData.skyOfGround`):
     * under a sky in [[NoSnowmenUnder]] a boulder stands where a snowman would, and everything else as it stands

@@ -94,7 +94,7 @@ object QuestDef {
       underway = "The shamblers walk under the cypresses, past the trail. They are slow. Do not let that fool you.",
       ready = "Back in the ground, every one. I will fetch my shovel.",
       thanks = "Quiet graves. That is all I ever wanted."),
-    QuestDef(5, "Scrap Run", giver("kessa"), ScrapDrone, 40,
+    QuestDef(5, "Scrap Run", giver("kessa"), ScrapDrone, 32,
       offer = "Half our survey drones have slipped their orders and gone feral out in the salvage fields. They zap anything that moves. " +
         "Knock them out of the air and I can salvage what is left.",
       underway = "The drones hunt in packs over the salvage fields, out past the trail. They are quick, so pick your ground.",
@@ -508,7 +508,7 @@ object QuestDef {
       ready = "Cloud under my feet and sky over my head. Home, and my wing will mend here. Take this, with my thanks."),
 
     // The Shogunate: the paddies, the blossom groves round its town, the bamboo forest, the shrine steps, the hot
-    // springs (its traveller, Meridian, is written with the Metropolis, the zone she goes home to)
+    // springs (its traveller, Meridian, is written with the Metropolis, the zone she goes home to: below)
     QuestDef(72, "Wrestlers in the Rice", giver("daichi"), Kappa, 28,
       offer = "The kappa have flooded the wrong paddies, and they wrestle every farmer who goes out to drain them. I sent my students " +
         "to throw them out. My students keep losing, which is bad for a dojo. Go and teach the kappa some humility.",
@@ -534,12 +534,57 @@ object QuestDef {
       underway = "The foxes sit about the shrine steps around us and throw their foxfire from a few cells off, so close in fast.",
       ready = "The steps are proper again. The shrine thanks you, and so do I, quietly.",
       thanks = "May the shrine's luck walk with you. Mind the lanterns on your way down."),
-    QuestDef(76, "Bath Time Is Over", giver("shiro"), Oni, 10,
+    QuestDef(76, "Bath Time Is Over", giver("shiro"), Oni, 12,
       offer = "The springs are for everyone, and the oni have been sitting in them for a week. I asked them to leave, politely, " +
         "and I have the lump to show for it. Get them out of the water.",
       underway = "The oni lounge in the hot springs around us. Slow, but their clubs are iron: never stand still within reach of one.",
       ready = "The springs are steaming and empty. Time for a proper soak.",
-      thanks = "The water is lovely. Come and soak whenever you like.")
+      thanks = "The water is lovely. Come and soak whenever you like."),
+
+    // The Metropolis: the stacks, the neon strip round its town, the green belt, the reactor park, the docks; then its
+    // traveller's escort, Kodama home to the Shogunate
+    QuestDef(77, "Bugs in the System", giver("volta"), Bitmite, 30,
+      offer = "The city's lights keep flickering. I spent a week looking for the fault in the code before I went down to look, and " +
+        "something is eating the stacks: bugs, the size of cats. Debug them for me.",
+      underway = "The bitmites swarm in the stacks, over the bridges west of the town. Each bite is nothing much; there is never one.",
+      ready = "The lights have stopped flickering. Bugs in the system, all along. Who knew.",
+      thanks = "Steady power all over the grid. You have the thanks of the Chief Engineer, and of everyone with a lamp."),
+    QuestDef(78, "Ad Blocker", giver("dax"), Adbot, 16,
+      offer = "Unlicensed advertising, all over the strip. We explained the forms to them, and they explained a mattress sale back. " +
+        "They follow people about and shout at them until they fall over. Shut them up for me.",
+      underway = "The adbots hover about the neon strip round the Core. They keep a few cells off and shout from there, so close in fast.",
+      ready = "Silence on the strip. I will file the paperwork. All of it.",
+      thanks = "The strip is quiet, by the city's standards. Move along, citizen, and thank you."),
+    QuestDef(79, "Keep Off the Grass", giver("juniper"), Mowbot, 28,
+      offer = "I set the mowbots to keep people off the lawns, and they have decided I am people. I have been hiding in the hedges " +
+        "since Tuesday. Switch them off, would you? Permanently.",
+      underway = "The mowbots trim the green belt's lawns all round us. Quick on their wheels and sharp underneath: keep moving.",
+      ready = "Not a whirr. I can walk on my own lawns again.",
+      thanks = "Mind the flower beds on your way. Everything else here is yours to walk on."),
+    QuestDef(80, "Spill Response", giver("flux"), CoolantOoze, 22,
+      offer = "A small leak in the reactor park, already contained. Well, contained further off than it was. It has gathered itself " +
+        "up, it moves now, and whatever it touches stays poisoned. Clean it up for me, from as far off as you can.",
+      underway = "The ooze creeps about the reactor park around us. Slow, but its touch poisons: never let one reach you.",
+      ready = "Contained, properly this time. I will write a report saying it always was.",
+      thanks = "The coolant is where it should be, glowing quietly. Mostly."),
+    QuestDef(81, "Heavy Lifting", giver("sal"), Crusher, 14,
+      offer = "Three containers, a forklift and a customs shed, flat. The crushers were built to flatten scrap, and they have stopped " +
+        "asking what is scrap. I want my docks back before a ship comes in.",
+      underway = "The crushers work the docks around us, slow as cranes. One blow and you are scrap: never stand still within reach of one.",
+      ready = "The docks are clear. Now I only need a new customs shed. And a forklift.",
+      thanks = "Ships are coming in again. Come and watch them unload: nothing is getting crushed."),
+    escort(82, "Lights Too Bright", "kodama", to = "shogunate",
+      offer = "I am the spirit of a paper lantern. I followed one light south and found ten thousand, and every one of them hums. I " +
+        "cannot tell which way is home. Walk me home to the Shogunate, through the north gate, where the lanterns are paper and quiet.",
+      ready = "Paper lanterns, blossom and quiet! I can hear myself flicker again. Take this, with a lantern's thanks."),
+
+    // ── The east column's other traveller, written with the Metropolis, which closed their ring: the Shogunate's
+    // Meridian home to the Metropolis ──
+    escort(83, "Four Centuries Early", "meridian", to = "metropolis",
+      offer = "I came out of a jump in the right place and the wrong century: four hundred years early. My city is south, through " +
+        "the mountain, and it will be there by the time we arrive. I am nearly sure. Walk me there, through the south gate.",
+      ready = "There it is: glass, lights and noise. The right century, near enough. Take this for your trouble, and never ask me " +
+        "what year it is.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */

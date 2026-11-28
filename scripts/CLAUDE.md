@@ -7,9 +7,9 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its zones (thirteen), `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
-| the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (36, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
-| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's sixty-five mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
+| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its zones (fourteen), `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (42, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
+| character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | items, and the MMO's coin and chest | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
@@ -36,7 +36,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 131 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 139 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -362,6 +362,40 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     apart (`SPLIT_FACES`).
   - **`red_planks`** (130) is a bridge's deck in vermilion built in pieces as `planks` is: the land's `bridge`
     (the three long bridges tip to tip, and every bridge over its river) and the town's ways over its moats.
+- **The Metropolis's tiles** (131-138, 2026-11-28: the fifth new zone's, a night city on canals), judged in
+  `tile_gallery.py`'s `wilds.png` (its *the metropolis* scene: towers, a stack of racks, a canal, containers, a
+  pool of coolant) and then in the game. Adding them moved nothing: the 131 columns before them and the rock's
+  pieces after them are the same pixels as the last commit's atlas, and no name of the module's is bound twice
+  (its colours are `ASPHALT_*`, `TOWER_*`, `WINDOW_*`, `ROOF_FELT`, `NEON_*`, `VEND_*`, `RACK_BODY`,
+  `CONTAINER_COLOURS` and `COOLANT_*`). Drawn for the night: what reads from a screen away is the lit windows and
+  the neon against dark asphalt.
+  - **`asphalt`** (131) is the Metropolis's plain ground, wet, near black: a faint sheen where a light lies on
+    the wet, a seam, nothing else, the quietest and darkest ground in the game, so everything reads on it and the
+    city's own lights colour it. It has a layer of its own (`GroundEdges`), over the two pavings and under ice,
+    with an ink line and no riser or shore: flagstones and cobbles worn through it and the deck's plate under it
+    meet it in the soft edge every ground with a layer has.
+  - **`tower`** (132) is a building's wall and the face of the Metropolis's range, a block 54 high: dark glass
+    between steel in storeys of four panes, lit amber, lit cyan or dark but for a glint, or a lit lobby door under
+    a canopy edged in neon, by where the cell is (`VARIED_BLOCKS`), a plinth of dark steel, a coping along its top,
+    its faces resampled apart (`SPLIT_FACES`). Its windows are painted, never the game's lights.
+  - **`rooftop`** (133) is a tower's flat roof a storey over its walls, a block 72 high: grey felt, a seam, and in
+    one variant each a vent, a tank's lid or a skylight; its faces a parapet with a line of neon along its top,
+    magenta on the lit face and cyan on the shaded one in every variant, so the neon traces every roofline.
+  - **`neon_sign`** (134), a prop on asphalt drawn a seventh bigger: a dark panel on a slim post, a tube of its
+    colour round its edge and bars of writing in it, magenta, cyan, amber or green by `Tile.scattered`, which is
+    the colour of the light the game gives it too (`TerrainPainter`).
+  - **`vending`** (135), a prop on asphalt, corner on: a tall painted box, its +y face a lit panel of cans behind
+    glass; a small cold light of its own in the game.
+  - **`server_rack`** (136), a prop on the deck's plate drawn a quarter bigger: a tall cabinet, its door a grille
+    of small lights, green and cyan and a few amber, in a pattern by its variant. No light of the game's: the
+    stacks set them out in long rows, which would use the light pool up.
+  - **`container`** (137), a block 34 high: a ribbed steel box in red, blue, yellow or teal by `Tile.scattered`
+    (a clump of one colour read as a block of it), its doors' bars down one face, its top ribbed across: the
+    docks' stack yards, the strip's clumps, the stacks' cover.
+  - **`coolant`** (138), the reactor's, a pool (flown over, as water is) in four frames of an animation:
+    acid-green in slow swirls, a bubble rising. It has a layer of its own, a pool's, under the pavings, with a
+    pale acid foam where anything meets it; the game lights it as lava is but a light to every third cell
+    (`TerrainPainter`), and `map_audit.POOLS` counts it as water.
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a
@@ -561,14 +595,15 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
   (it was an orange dusk from before the bright maps, which no map used). `volcano` is a sky black
   with smoke over a glowing horizon, a mountain with fire in its mouth, embers rising in front of
   the world; `night` a big moon in a violet sky over hills with crosses and bare trees along them.
-  Snow and embers are the only weather drawn. `space`, `cityscape` and `ocean` are as they were.
+  Snow and embers are the only weather drawn. `space` and `ocean` are as they were; `cityscape`, which no map
+  uses, is the MMO's Metropolis at night in the rain since 2026-11-28 (client/render/CLAUDE.md, *Grading*).
   See client/render/CLAUDE.md, *Grading*, for how each is graded.
 
 ## The MMO's world
 
 `scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the MMO's world drawn whole
-(design/mmo.md): 3,660 cells by 2,220, thirteen zones on a grid of blocks 720 cells across, five columns
-by three rows, every cell of it a zone but the two south of the Shogunate (a grid that grows as zones are added, a cell of it
+(design/mmo.md): 3,660 cells by 2,220, fourteen zones on a grid of blocks 720 cells across, five columns
+by three rows, every cell of it a zone but the one south of the Metropolis (a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. And it
@@ -648,12 +683,17 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
 - **A zone is laid out by hand** (`ZONES`, a table a zone, in the cells of its block from the block's
   corner; design/mmo.md, *The world*, says what each is): where its region stands (`city`) and which
   sides of it have a way in (`ways`); **its lobes**, rounds `(land, x, y, r)` and lengths
-  `(land, x1, y1, x2, y2, r)` of ground, each one of its biome's lands, which together are its shape;
+  `(land, x1, y1, x2, y2, r)` of ground, and rectangles `("rect", land, x1, y1, x2, y2)`, a cell's depth in one
+  its distance in from the nearest side (`rect_depth`), each one of its biome's lands, which together are its shape;
   what the rest of its block is (`barrier`: the range that closes its biome in, or the sea; `seas`,
   where it is the sea in a zone closed in by ranges; `lakes`, water or lava cut out of the ground);
   its roads, trails and rivers, each through its points, with `("city", side)` for where a way in
   comes out and `("gate", side)` for the mouth of a gate's pass. `GATES` says how far along its line
-  each of the eighteen roads crosses. **`--plan <dir>` draws a layout in seconds** (`plan_block`: each
+  each of the twenty roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
+  rectangles on canals) has none of a shape's wander: no `LAND_WARP` or `COAST_ROUGH`, no patches along the
+  line between two lands, its roads and trails straight lines between their points turning square at each
+  (`polyline`), its quays (`coast`) exactly `SHORE` cells wide and its shallows exactly `SHALLOWS`; its passes
+  still wind, and the blend toward the next zone is as anywhere. **`--plan <dir>` draws a layout in seconds** (`plan_block`: each
   land a colour, the range dark, water blue, the ways, the passes, and what each land comes to in
   cells; `world_plan.png`, the nine side by side), which is what a layout is worked on by; then
   `--only <zone> --preview`, a quarter of a minute, for what the block makes of it (`--only` makes a zone
@@ -682,10 +722,10 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
   `the_colony.json`'s deck and ten cells of its open space. A change to a large map's generator
   changes its region here too, next time this is run.
-- **Six are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
+- **Seven are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
   the middle of what is being built, and the few shapes a town is made of: `rect`, `building`,
   `mass`, `frame`, `disc`, `blob`, `arc`, `ring_of`, `grid_of`), of the town's tiles (*Tile Sprites*,
-  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()` and `shogunate()` (design/mmo.md, *The world*,
+  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()` and `metropolis()` (design/mmo.md, *The world*,
   says what is in each).
   What the building of them taught:
   - **A building is a ring of its walls round a core of its roof** (`Canvas.building`, or `mass` for
@@ -741,6 +781,18 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     and as the castle's base and the wall's bastions it made the Shogunate a knight's town; they are `wall`,
     the built stone drawn as a mass, round and plain. Look at a town's walls and gates in the game, not only
     its middle.
+  - **What the Metropolis's taught** (2026-11-28): its town filled none from the first, and what went wrong
+    was a material. **Steel (and lit glass) is built in pieces**, so it takes no part in the ground's soft
+    edges (`GroundEdges`): a cell of it is drawn as itself to its cell's edge, so laid round or in a drift its
+    edge is a staircase of cells against whatever is beside it, the old blocky look. The Core's plaza was a disc
+    of steel and its ring road a ring of it, and every land had drifts of steel or glass (the reactor park stood
+    on steel), and in the game each was a staircase blob: the plaza is a square now, the ring road the asphalt
+    itself, the drifts grounds that have layers (flagstones and cobbles in the strip, asphalt over the stacks'
+    deck, bare earth in the green belt and the reactor park, which stands on asphalt), a pond's rim stone or
+    nothing, and the roads cobbled (steel winding down a pass was the same staircase). Steel is laid only
+    square to the grid: a quay, a bridge, a court, a plot's pavement, a pad. And no drift of the Shogunate's
+    own grounds (gravel, petals, moss, snow): `WorldMapsTest`'s blend holds the Metropolis by their border to
+    none of them past where the two meet.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -846,7 +898,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   paving's edge now, `GroundEdges`, whichever way it runs). `dress` stands things against
   its walls (the last open cell before the wall, so they touch it): banners through the court, a
   light and a marker by turns beyond, a pair of markers at the mouth.
-- **A gatehouse where each road crosses the line** (eighteen): the way through, the road's width, paved
+- **A gatehouse where each road crosses the line** (twenty): the way through, the road's width, paved
   with `gate_floor` (dark slabs set with runes in lines of light, which the game lights besides) for
   six cells each side (`GATE_BAND`), and a tower either side of each mouth (`gatehouse`: pale dressed
   stone, gold under its top, a red banner down each face), three cells out of the gate's floor and one
@@ -905,7 +957,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   room. Each says which of the zone's lands it stands in (`area`: `Block.own`, `Camp.area`) and holds that
   land's mob and so many of it (`MOBS`: the name the game knows it by,
   `common/model/roster/Mobs.scala`, and how many to a camp, three or fewer of the ones that lumber and
-  four or five of the ones that run; design/mmo.md, *Mobs*, has the sixty-five and where each lives).
+  four or five of the ones that run; design/mmo.md, *Mobs*, has the seventy and where each lives).
   A zone's line in the generator's output says each land's camps and what is in them. A camp takes nothing and changes no cell: it is found on the
   block as everything else left it, once the block is audited, so a zone's map with camps is the map
   without them and a list at its end, and changing where camps go changes nothing else in any file.
@@ -1026,7 +1078,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     all in its region: its spawn points, camps, quest giver and chest's spots were where they were
     (each zone's grid diffed against the one before, 2026-11-25), and a building's door needs nothing
     of the wilds.
-- **The insides** (`scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, 39 in a
+- **The insides** (`scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, 42 in a
   second; design/mmo.md, *Buildings*): each a zone of its own, a cutaway room, its floor inside a ring
   of walls a cell thick and nothing past them (the game draws its `indoors` background there). Its
   doorway is three cells of threshold in its near wall (the map's last row, toward the camera) against
@@ -1053,7 +1105,8 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     flagstones, the Hollow's timber on boards and a bank of castle stone, the Tangle's thatch on planks
     and a bank of dressed stone, the Aerie's dressed stone and timber on boards and a bank of marble on
     flagstones, the Shogunate's white plaster between timbers on boards and a bank of dressed stone on
-    flagstones; and their lights the towns' (lamps, lanterns, braziers, masts, the Tangle's glowcaps, the
+    flagstones, the Metropolis's towers' lit walls on steel and a bank walled in a force field on the deck's
+    plate; and their lights the towns' (lamps, lanterns, braziers, masts, the Tangle's glowcaps, the
     Shogunate's stone lanterns).
   - **Furniture is sparse because of the two rules.** A shelf and the hearth have their backs to the
     low-y side of their cell (their art), so they stand against the back wall; a counter is a row along

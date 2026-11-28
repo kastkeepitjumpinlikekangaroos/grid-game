@@ -116,6 +116,7 @@ CATEGORIES = (
     ("generate_mobs_tangle", "MOB_TANGLE_DRAW_FUNCTIONS"),
     ("generate_mobs_aerie", "MOB_AERIE_DRAW_FUNCTIONS"),
     ("generate_mobs_shogunate", "MOB_SHOGUNATE_DRAW_FUNCTIONS"),
+    ("generate_mobs_metropolis", "MOB_METROPOLIS_DRAW_FUNCTIONS"),
 )
 
 

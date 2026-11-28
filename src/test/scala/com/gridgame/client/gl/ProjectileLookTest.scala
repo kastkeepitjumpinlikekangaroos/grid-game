@@ -154,5 +154,12 @@ class ProjectileLookTest {
     assertSame(getRenderer(wisp), getRenderer(-1.toByte, wisp))
     assertEquals(glowOf(-1.toByte, wisp), glowOf(CharacterId.Wisp.id, wisp))
     assertNotEquals(0x6BAEFF, glowOf(-1.toByte, wisp))
+    // the Metropolis's Adbot (178) throws the crystal flats' shard in its screen's amber, where the Shardling's is violet
+    val shard = ProjectileType.MOB_SHARD
+    assertTrue(CharacterId.Adbot.id < 0)
+    assertNotSame(getRenderer(shard), getRenderer(CharacterId.Adbot.id, shard))
+    assertEquals(0xFFB347, glowOf(CharacterId.Adbot.id, shard))
+    assertSame(getRenderer(shard), getRenderer(CharacterId.Shardling.id, shard))
+    assertNotEquals(0xFFB347, glowOf(CharacterId.Shardling.id, shard))
   }
 }

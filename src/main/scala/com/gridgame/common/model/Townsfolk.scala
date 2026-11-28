@@ -101,11 +101,15 @@ object Townsfolk {
     // ...and each zone added since: the Hollow's, the night's gentry and the dead the Necropolis never housed;
     // the Tangle's, the swamp's and the jungle's beasts (nobody in its stilt-town is a person); the Aerie's, the
     // sky's, who had no ground until it (the Valkyrie and the Harpy stay the Tundra's and the Acropolis's too); the
-    // Shogunate's, the far east's, the Samurai's above all, with the castle town's rogue, musician, cook and smith
+    // Shogunate's, the far east's, the Samurai's above all, with the castle town's rogue, musician, cook and smith; the
+    // Metropolis's, the future's scientists and its strange ones, whom the Colony's pilots and mechanics left out (every
+    // one of them throws from across the street, so the Shapeshifter is its one who strikes from beside, where the
+    // Mech Pilot would have been)
     "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist),
     "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle),
     "aerie" -> Seq(Stormcaller, Cloudrunner, Windwalker, Valkyrie, Griffin, Harpy, Hawk, Raptor),
-    "shogunate" -> Seq(Samurai, Yokai, Assassin, Monk, Rogue, Musician, Chef, Blacksmith)
+    "shogunate" -> Seq(Samurai, Yokai, Assassin, Monk, Rogue, Musician, Chef, Blacksmith),
+    "metropolis" -> Seq(Tesla, Glitcher, Photon, Graviton, Nanoswarm, Chronomancer, Voidwalker, Shapeshifter)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

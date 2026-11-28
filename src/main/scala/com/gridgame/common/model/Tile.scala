@@ -1360,6 +1360,100 @@ object Tile {
     val color = 0xFFC44632 // Vermilion deck
   }
 
+  // The Metropolis's (plans/mmo-zones-6-metropolis.md; scripts/generate_tiles.py, *The Metropolis*): a night city on a
+  // grid of canals. Its wet asphalt, its towers' walls of dark glass with their windows lit and the roofs a storey over
+  // them, the neon signs and vending machines that light it, the stacks' server racks, the docks' shipping containers,
+  // and the reactor park's glowing coolant.
+
+  /** Wet asphalt, near black: a faint sheen, a seam, nothing else. The quietest ground in the game and the darkest,
+    * so everything reads on it and the city's lights are what colour it. A layer of its own in [[GroundEdges]], low
+    * among them with the pavings: grass and dirt spill over it. */
+  case object Asphalt extends Tile {
+    val id = 131
+    val name = "asphalt"
+    val walkable = true
+    val color = 0xFF232A3B // Asphalt
+  }
+
+  /** A tower's wall of dark glass and steel, its windows lit amber, lit cyan, dark, or a door, by where the cell is;
+    * its top the parapet of the roof over it. A building's ring of wall, as [[House]]'s is, and the face of the
+    * Metropolis's range of towers. Its windows are painted, not lights of the game's: there are thousands. */
+  case object Tower extends Tile {
+    val id = 132
+    val name = "tower"
+    val walkable = false
+    val color = 0xFF343A54 // Dark glass
+  }
+
+  /** A tower's flat roof a storey over its walls: a vent, a water tank, a skylight, or bare, by where the cell is, and
+    * a line of neon along its edge. A building's core, as [[Roof]] is, and the field behind the face of the range. */
+  case object Rooftop extends Tile {
+    val id = 133
+    val name = "rooftop"
+    val walkable = false
+    val color = 0xFF545A70 // Roof felt
+  }
+
+  /** A neon sign on its post, its panel lit with bars of writing in magenta, cyan, amber or green: the colour of its
+    * light in the game too. Set out at even steps (along a pass, a shop's faces), so its variant is scattered, and
+    * its light follows its variant. */
+  case object NeonSign extends Tile {
+    val id = 134
+    val name = "neon_sign"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Asphalt
+    val color = 0xFFFF3FA4 // Neon magenta
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A vending machine, corner on, its front lit: a small pale light of its own in the game. It stands against a
+    * wall, by turns with a sign down a pass. */
+  case object Vending extends Tile {
+    val id = 135
+    val name = "vending"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Asphalt
+    val color = 0xFFDCECFF // Its lit front
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A server rack: a tall cabinet, rounded and inked all round, rows of small green and cyan lights down its front,
+    * standing a little over a character. The stacks set them out in long rows on the deck; none sheds light in the
+    * game (rows of them would use the light pool up). */
+  case object ServerRack extends Tile {
+    val id = 136
+    val name = "server_rack"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Circuit
+    val color = 0xFF1E343C // Its cabinet
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A shipping container, ribbed, its doors on one end, in red, blue, yellow or teal: lower than a wall. Stacked in
+    * clumps it is the docks' stack yard; which colour a cell is is scattered, so a clump is no pattern. */
+  case object Container extends Tile {
+    val id = 137
+    val name = "container"
+    val walkable = false
+    val color = 0xFFC8463C // Container red
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The reactor park's coolant: acid-green liquid in slow swirls, flown over as water is, and lit as lava is (a light
+    * to every fourth cell each way). A layer of its own in [[GroundEdges]], over the lava's, with a glow of its own
+    * where anything meets it. */
+  case object Coolant extends Tile {
+    val id = 138
+    val name = "coolant"
+    val walkable = false
+    override val form: TileForm = TileForm.Pool
+    override val stopsProjectiles: Boolean = false
+    val color = 0xFF92E848 // Acid green
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1376,7 +1470,8 @@ object Tile {
     AutumnGrass, RedLeaves, Heather, Maple, Pumpkins, IronFence, Cauldron,
     JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap,
     Cloud, Slate, StarPaving, Nest, LightningRod,
-    Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks
+    Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks,
+    Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

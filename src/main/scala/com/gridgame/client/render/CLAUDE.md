@@ -130,7 +130,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   desert's deep sand each have a layer, and so, low among them, do the two pavings (flagstones and
   cobbles: below), and since the Hollow, on top of them all, its autumn grass, and since the Tangle,
   under the water, its black water, and since the Aerie its cloud, the lowest of all but open space, and its
-  slate, under the grass; twenty-one, five bits each in a quad's colour, with room for
+  slate, under the grass, and since the Metropolis its coolant, a pool under the pavings, and its asphalt, over
+  them and under ice; twenty-three, five bits each in a quad's colour, with room for
   thirty-one. A layer's number is its place in the order they lie over one another and nothing else: a
   new one goes where it lies, those above it moving up a number, and when the Tangle's went in under the
   water every golden frame drawn with the old numbers and the new was the same bytes. At each
@@ -200,7 +201,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   wanders from place to place) the next stands on it, each level below the highest drawn a step
   darker (`Cliffs.light`), and deep inside a wide mass the highest breaks up into separate heights;
   here and there on a wide top stands a prop of the map's own (a pine, a boulder, a cactus:
-  `Cliffs.crown`), drawn from its own tile's art; never a snowman under the Shogunate's spring, where a boulder
+  `Cliffs.crown`), drawn from its own tile's art; never a snowman under the Shogunate's spring or among the
+  Metropolis's towers, where a boulder
   stands in its place (`Cliffs.NoSnowmenUnder`, by the sky of the zone whose ground the cell is,
   `WorldData.skyOfGround`, which `TerrainTables` and the menus' pictures ask as they work out the crowns).
   - **It is drawn a cell at a time in the depth pass, where its block was.** A cell with its rock all
@@ -856,7 +858,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate, seventy since the Metropolis), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
@@ -879,7 +881,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     of gold does): the talk with nobody to stand by, up until it is put away, we walk up to someone other
     than whoever we stood by as it came up, or `QuestPanel.ArrivalMs` is over.
   The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
-  (the other sixty where each stands: the town's second beside the first, the wilds' three by
+  (the other seventy where each stands: the town's second beside the first, the wilds' three by
   their ways, the travellers on the first's other side, two players beside each for scale),
   `escort_talk_offer`, `escort_walking`, `escort_fight`, `escort_failed`, `escort_taken`, `escort_home`, `escort_log`, `quest_talk_offer`, `_underway`, `_ready` (the
   keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the
@@ -1181,8 +1183,8 @@ under the weakest ground there was (the space deck: 41.0, lowest tenth 32.3, wor
 and at these ambients the scorched rock is 33.9 (27.9, 24.5: the Monk, brown on brown), ash 36.2
 (31.1, 28.1), the graveyard's grass 36.5 (31.0, 27.5) and its cobbles 38.0 (32.8, 27.7): the deck's
 company, and no lighter than they need be. The desert's grounds measure as the bright maps' do (deep
-sand 64.9, 55.9, 43.0). The other dark backgrounds
-(`cityscape`, `ocean`) keep the old settings; no map uses them.
+sand 64.9, 55.9, 43.0). `ocean` keeps the old settings; no map uses it. `cityscape`, which no map used
+either, has been the Metropolis's since 2026-11-28 (below).
 
 `dusk` is the Hollow's (2026-11-27: design/mmo.md, *How it looks*), graded with `volcano` and `night`
 (shots carry light, lanterns matter) at an ambient of 0.56, a shade over the night's, since its autumn
@@ -1234,6 +1236,19 @@ petal turning as it falls, drawn by the particle system's own case for it with n
 (`ParticleSystem.KIND_PETAL`: the leaf's case, but an oval of eight points turned with the petal where the leaf
 is a lozenge with a midrib). The HUD letters its regions in blossom pink inked in midnight (`Face.Blossom`).
 
+`cityscape` is the Metropolis's (2026-11-28: design/mmo.md, *How it looks*), re-classed from the old ACES grade,
+which no sky of the MMO's world may have, to the dark scenes' (`Lit`: shots carry light, the terrain's own lights
+matter) at an ambient of 0.50, the night's and a shade under (my call: its asphalt is the darkest ground in the
+world and its signs, masts and coolant are what light it; the render audit's edges were not measured on its
+grounds). Its sky (`drawCityscapeBg`) is the skyline it always was, a night over ranks of towers with lit windows,
+with neon strips on a third of the far towers in four colours (a soft glow under each), red beacons on their tops,
+a magenta band of glow along the horizon and the rain's haze low over the nearest rank. Its weather is rain
+(`Backgrounds.Rain`): thirty drops a second falling fast, slanting a little, each a thin soft streak drawn out
+along its fall (`ParticleSystem.KIND_RAIN`, `strokeLineSoft` back along its velocity, so a quicker drop is a longer
+streak), pale blue at a fifth of full, never blended as light, thinner than any snowflake: rain over a night
+city that brightened it would be fog. The HUD letters its regions in neon, cyan down to magenta, inked in its
+night's violet (`Face.Neon`).
+
 **A background is a row** (`Backgrounds`, in core, since 2026-11-27: plans/mmo-zones-1-groundwork.md).
 Its name (one of common/model `Background.Names`, which the map editor offers), its id (what the frame
 keeps, `bgType`, and `world/BackgroundPainter` draws its sky by), its grade (`Bright`, the daylight
@@ -1284,7 +1299,14 @@ the ground and breathing slowly, each in its own time. The Aerie's `lightning_ro
 pale blue (0.62, 0.84, 1) at 0.4, 92 wide, from the crackle at its tip 22 units up: steady but for a flicker
 now and then as the crackle jumps, each rod in its own time. The Shogunate's `stone_lantern`, its road light,
 sheds a lamp's warm light from its fire-box 20 units up: (1, 0.82, 0.52) at 0.4, 90 wide, flickering a little,
-each in its own time. The volcano's embers are weather, as the snow is
+each in its own time. The Metropolis's `neon_sign` sheds its own colour, the colour of its panel (magenta, cyan,
+amber or green by its variant), from the panel 22 units up: 86 wide at 0.44, humming a little, each in its own
+time; its `vending` machine a little cold white, 58 wide at 0.3, from its glass; and its reactor's `coolant` is lit
+as lava is but a light to every third cell each way (a pool of it is a few cells across where lava's are lakes),
+96 wide, acid green at 0.22, pulsing slowly. The busiest view of the Metropolis on a 4K screen asks for 108 of
+the terrain's lights (in the reactor park, 93 of them its force fields' glows, 35 wide at 0.08, the weakest light
+there is), past the pool's 96, which keeps the strongest: a dozen of those glows go, nothing else; counted from
+its map by these rules over every view. The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot.
 
 ## Performance

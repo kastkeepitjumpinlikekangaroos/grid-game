@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of zones (eleven since the
-Tangle), each a shape of its own with its region (the ground of a theme of characters, its town)
+"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of zones (fourteen since the
+Metropolis), each a shape of its own with its region (the ground of a theme of characters, its town)
 somewhere in it, walled off from the next but at its gatehouses; and the same world cut into its zones
 (worlds/realm/<zone>.json), which are what is played.
 
@@ -14,18 +14,19 @@ somewhere in it, walled off from the next but at its gatehouses; and the same wo
                                                          # only these zones, to look at while working
                                                          # on them: each exactly as the whole run makes it
 
-No dependencies; --preview and --plan need Pillow. The nine blocks are made side by side, a process
+No dependencies; --preview and --plan need Pillow. The blocks are made side by side, a process
 each (--jobs), since nothing in one depends on another: forty seconds on an idle machine.
 
-The world is 2220 cells square, the zones on a three-by-three grid of blocks 720 cells across:
+The world is 3660 cells by 2220, the zones on a five-by-three grid of blocks 720 cells across, the nine
+in the middle three columns and the zones added since west and east of them:
 
-    The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)
-    The Necropolis (night)     The Citadel (the hub)    The Colony (space)
-    The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)
+    The Aerie (clouds)      The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)   The Shogunate (blossom)
+    The Hollow (dusk)       The Necropolis (night)     The Citadel (the hub)    The Colony (space)      The Metropolis (cityscape)
+    The Tangle (jungle)     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)     (the sea)
 
 The grid is what REGIONS says it is (`regrid`): any rectangle of blocks, from the least column and row a
 zone has to the most, a cell no zone has left empty (the sea), and a zone added west of the nine in column
--1. The generator's own coordinates never move, so the nine come out as they were wherever nothing new
+-1 and east of them in column 3. The generator's own coordinates never move, so the nine come out as they were wherever nothing new
 touches them; each side of a block with no zone past it is the world's edge (the sea's margin, no border,
 no apron), and a way to a gate GATES hasn't got yet is left out (scripts/CLAUDE.md, *The grid*).
 
@@ -121,10 +122,11 @@ from generate_maps import (  # noqa: E402
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
-    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS)
+    SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
+    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT)
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
-    FENCE, METAL, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
+    FENCE, METAL, GLASS, ENERGY_FIELD, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
     TALL_GRASS, LEAF_LITTER, SNOW_DRIFT, CRACKED_ICE, SHELLS, RIPPLES, SCORIA, RUBBLE, CRACKED_EARTH,
     WHEAT, FURROWS, REEDS, STUMP, SCARECROW, SIGNPOST, BRAZIER, PYLON, URN, CAMPFIRE, STANDING_STONE,
     ICE_BLOCK, OBSIDIAN, OBELISK, STATUE, CRATES, HAYSTACK, COLUMN, MARBLE, TENT, WELL)
@@ -187,7 +189,7 @@ CAMPS_FEWEST = 16              # ...and fewer than this finding room in one is a
 CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
                      cinderlands=1.866, dunes=1.459, acropolis=1.460,
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
-                     hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6)
+                     hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6)
 CAMP_RADIUS = 6                # a camp is a disc this many cells round its middle
 CAMP_STEP = 10                 # camps are looked for on a grid this far apart, each a little off its point
 CAMP_APART = 55                # two camps' middles are this far apart at the least: a fight kept inside one camp's leash
@@ -365,6 +367,8 @@ REGIONS = [
          gate={CLOUD: PLANKS, None: STONE}, half=3, biome="peaks", mob=("CloudSheep", 5)),
     dict(key="shogunate", make=places.shogunate, col=3, row=0, R=places.SHOGUNATE_R, rim=8, sky="blossom",
          gate={WATER: RED_PLANKS, None: PATH}, half=4, biome="blossom", mob=("Kappa", 3)),
+    dict(key="metropolis", make=places.metropolis, col=3, row=1, R=places.METROPOLIS_R, rim=8, sky="cityscape",
+         gate=METAL, half=3, biome="city", mob=("Bitmite", 5)),
 ]
 
 
@@ -563,6 +567,12 @@ def wall_bamboo(face, deep, r, q):        # bamboo, pines in it, and the mountai
     return BAMBOO if q < 0.7 else PINE
 
 
+def wall_city(face, deep, r, q):          # towers shoulder to shoulder: their walls where a street runs, roofs of two heights behind
+    if face:                              # (a range all one height is a tableland: where the smooth noise runs low the roofs
+        return TOWER_WALL                 # are the walls' own height, a storey under the rest)
+    return TOWER_WALL if r < 0.30 else ROOFTOP
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -600,6 +610,14 @@ BIOMES = {
     # the Shogunate's: its roads lit by stone lanterns, its bridges vermilion planks, torii standing down its passes
     "blossom": dict(paving=STONE, ground=GRASS, clump=(SAKURA, BUSH), woods=0.10, grain=11, road=PATH, coast=SAND,
                     bridge=RED_PLANKS, light=(STONE_LANTERN, 24), wall=wall_bamboo, dress=(STONE_LANTERN, TORII), kit="blossom"),
+    # the Metropolis's: a night city on canals. Its roads cobbled, its quays and bridges steel, a mast every few dozen
+    # cells, its range a skyline of towers, and down its passes neon signs and vending machines. Steel (and glass) is
+    # built in pieces and takes no part in the ground's soft edges (GroundEdges), so it is laid only in what is square
+    # to the grid (a quay, a bridge, a court, a plot): a road of it winding down a pass, or a drift or a pond's rim of
+    # it, had a staircase for an edge (2026-11-28, judged in the game); the roads and the drifts are grounds with
+    # layers of their own
+    "city": dict(paving=METAL, ground=ASPHALT, clump=(CONTAINER, CONTAINER), woods=0.0, grain=6, road=COBBLE, coast=METAL,
+                 bridge=METAL, light=(PYLON, 22), wall=wall_city, dress=(NEON_SIGN, VENDING), kit="city"),
 }
 
 
@@ -909,6 +927,41 @@ LANDS = {
                         clump=(PINE, MAPLE), woods=0.10, loose=((ROCK, 0.010), (MAPLE, 0.003), (STONE_LANTERN, 0.002)),
                         stamps=((0.40, lambda s: P.pond(s, WATER, STONE, ROCK, 2.0, 4.6, 0.25)),)),
     },
+    # The Metropolis's (plans/mmo-zones-6-metropolis.md): a night city on a grid of canals, each land a district of
+    # one block or two. The neon strip round the town, wet asphalt worn through here and there to flagstones and
+    # cobbles, small shop blocks with signs on their faces on pavements of steel, plazas; the stacks, the space maps'
+    # teal deck patched with asphalt, server racks in long rows (a vineyard to the generator) and cooling pools; the
+    # green belt, the one place anything grows, lawn too even to be real, worn bare here and there, trees in rows,
+    # flower beds behind hedges, round pools in stone rims; the reactor park, asphalt and the deck's teal plate and
+    # bare earth, pools of glowing coolant, plasma cores, lengths of force field and rings of masts; the docks,
+    # concrete with containers stacked in ragged clumps, crates, a wreck, puddles. (The plan had steel and glass in
+    # drifts and the reactor on steel: see BIOMES' city row for why not. No gravel, petals, moss or snow anywhere:
+    # those are the Shogunate's alone by their border, WorldMapsTest's blend.)
+    "city": {
+        "strip": land("city", "the neon strip", patches=((STONE, 8, 0.14), (COBBLE, 6, 0.06)),
+                      loose=((NEON_SIGN, 0.004), (VENDING, 0.003), (PYLON, 0.002), (CRATES, 0.002)),
+                      plots=(0.70, ((3, P.shopblock), (1, P.plaza)))),
+        "stacks": land("city", "the stacks", ground=CIRCUIT, patches=((ASPHALT, 8, 0.18),),
+                       loose=((PYLON, 0.003), (CRATES, 0.003), (PLASMA, 0.002)),
+                       plots=(0.70, ((3, lambda s, w, h: P.vineyard(s, w, h, SERVER_RACK)), (1, P.pad))),
+                       stamps=((0.10, lambda s: P.cluster(s, (SERVER_RACK, SERVER_RACK, PYLON))),
+                               (0.06, lambda s: P.pond(s, COOLANT, None, None, 1.8, 3.0)))),
+        "greenbelt": land("city", "the green belt", ground=GRASS, patches=((FLOWERS, 8, 0.18), (TALL_GRASS, 9, 0.12), (DIRT, 6, 0.06)),
+                          clump=(TREE, BUSH), woods=0.08, grain=7, loose=((BUSH, 0.004), (PYLON, 0.003), (STATUE, 0.001)),
+                          plots=(0.45, ((2, lambda s, w, h: P.hedged(s, w, h, FLOWERS)),
+                                        (2, lambda s, w, h: P.orchard_plot(s, w, h, TREE, None, BUSH)), (1, P.pad))),
+                          stamps=((0.14, lambda s: P.pond(s, WATER, STONE, None, 2.2, 4.0)), (0.08, lambda s: P.copse(s, TREE, BUSH, 2.0, 3.0)))),
+        "reactor": land("city", "the reactor park", ground=ASPHALT, patches=((CIRCUIT, 9, 0.22), (DIRT, 7, 0.12)),
+                        clump=(ENERGY_FIELD, ENERGY_FIELD), woods=0.03, grain=5,
+                        loose=((PLASMA, 0.005), (PYLON, 0.004), (OBSIDIAN, 0.002), (CRATES, 0.002)),
+                        stamps=((0.34, lambda s: P.pond(s, COOLANT, None, None, 2.0, 5.0, 0.3)), (0.12, lambda s: P.ringlet(s, PYLON, PLASMA, 3, 4)),
+                                (0.08, lambda s: P.wallbit(s, ENERGY_FIELD, 3, 5)))),
+        "docks": land("city", "the docks", ground=STONE, patches=((ASPHALT, 9, 0.25), (COBBLE, 6, 0.08)), woods=0.16, grain=8,
+                      loose=((CRATES, 0.008), (PYLON, 0.003)),
+                      plots=(0.30, ((1, P.pad),)),
+                      stamps=((0.12, lambda s: P.cluster(s, (CRATES, CRATES, PYLON))), (0.10, P.crash),
+                              (0.06, lambda s: P.pond(s, WATER, None, None, 2.0, 3.0)))),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -943,7 +996,10 @@ MOBS = {
     # off all but the causeway's far end, and two a camp would be six, the least a quest for one may ask)
     "peaks": dict(meadows=("CloudSheep", 5), steps=("Squall", 4), eyries=("RocHatchling", 3), stormfields=("Thunderling", 4),
                   court=("Orrery", 3)),
-    "blossom": dict(paddies=("Kappa", 3), groves=("Karakasa", 4), bamboo=("Tanuki", 5), shrines=("Kitsune", 4), springs=("Oni", 2)),
+    # (the Karakasa five to a camp, not four: the Metropolis's road south through the groves left them room for three camps,
+    # and a quest for one that runs asks for fifteen at the least)
+    "blossom": dict(paddies=("Kappa", 3), groves=("Karakasa", 5), bamboo=("Tanuki", 5), shrines=("Kitsune", 4), springs=("Oni", 2)),
+    "city": dict(stacks=("Bitmite", 5), strip=("Adbot", 4), greenbelt=("Mowbot", 4), reactor=("CoolantOoze", 3), docks=("Crusher", 2)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -989,9 +1045,12 @@ GIVERS = {
                ("sura", "temple")),
     "aerie": (("altair", "town"), ("celeste", "town"), ("vesper", "town"), ("aella", "eyries"), ("gale", "steps"),
               ("fulmar", "stormfields")),
-    # (its traveller, Meridian, goes home to the Metropolis, which isn't built yet: written with it, the third in
-    # town, by whoever closes the east column's ring; common/model Escort.ringless)
-    "shogunate": (("daichi", "town"), ("hana", "town"), ("kuma", "bamboo"), ("suzaku", "shrines"), ("shiro", "springs")),
+    # ...and the east column's another (Meridian home to the Metropolis, Kodama home to the Shogunate), written together
+    # with the Metropolis, its last
+    "shogunate": (("daichi", "town"), ("hana", "town"), ("meridian", "town"), ("kuma", "bamboo"), ("suzaku", "shrines"),
+                  ("shiro", "springs")),
+    "metropolis": (("volta", "town"), ("dax", "town"), ("kodama", "town"), ("juniper", "greenbelt"), ("flux", "reactor"),
+                   ("sal", "docks")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1006,11 +1065,16 @@ assert sorted(GIVERS) == sorted(BY_KEY), "givers in every zone"
 #
 #   city     the middle of its region
 #   ways     the sides of its region there is a way in on (cut_gates), for a road or a trail to leave by
-#   lobes    its ground, and which of its lands each part of it is: (land, x, y, r), a round of it, or
-#            (land, x1, y1, x2, y2, r), a length of it that wide either side of a line. The zone's
-#            ground is all of them together, its outline wandering (LAND_WARP, COAST_ROUGH); where two
+#   lobes    its ground, and which of its lands each part of it is: (land, x, y, r), a round of it,
+#            (land, x1, y1, x2, y2, r), a length of it that wide either side of a line, or ("rect", land,
+#            x1, y1, x2, y2), a rectangle of it (how deep a cell is in it, how far from its nearest side). The
+#            zone's ground is all of them together, its outline wandering (LAND_WARP, COAST_ROUGH); where two
 #            overlap, a cell is the land of whichever it is deeper in. A land is a sub-area of the zone:
 #            several lobes may be one land, and the zone's camps say which they stand in.
+#   straight a zone whose outline and lines between its lands are straight (the Metropolis's blocks): none of
+#            them wanders or is rough, two lands meet on a line, its strand is a quay three cells wide, its
+#            shallows as wide all along, and its roads and trails run through their points as straight
+#            lengths, turning corners (its passes still wind, and its wilds still turn into the next zone's)
 #   barrier  what whatever is not its ground is: "range" (what closes its biome in, a land's `wall`:
 #            mountains, forest, mesas) or "sea"
 #   seas     where that is the sea all the same, in a zone closed in by ranges: shapes as a lobe's
@@ -1097,7 +1161,8 @@ ZONES = {
                 ((170, 345), (110, 270), (90, 200), (140, 100))),
         rivers=(dict(way=(("city", 225, 190), ("city", 222, 112), ("city", 229, 48), ("city", 225, -2)), tile=WATER, reeds=True),
                 dict(way=(("city", 45, -2), ("city", 41, 48), ("city", 50, 112), ("city", 43, 200)), tile=WATER, reeds=True))),
-    # A dust plain with three canyons running east from it to the sea, like the fingers of a hand
+    # A dust plain with three canyons running east from it to the Metropolis's border, like the fingers of a hand (to
+    # the sea, until 2026-11-28): the middle one's way is the road to its gate
     "colony": dict(
         city=(290, 380), ways=("north", "west", "south", "east"), barrier="range",
         lobes=(("dustplain", 290, 380, 205),
@@ -1105,11 +1170,10 @@ ZONES = {
                ("canyons", 440, 390, 650, 400, 62), ("salvage", 640, 400, 95),
                ("canyons", 400, 510, 600, 640, 62), ("scrub", 600, 640, 100),
                ("scrub", 110, 610, 95), ("salvage", 120, 150, 95)),
-        seas=((720, 0, 720, 720, 50),),
         roads=((("city", "west"), ("gate", "west")), (("city", "north"), ("gate", "north")),
-               (("city", "south"), (330, 560), ("gate", "south"))),
+               (("city", "south"), (330, 560), ("gate", "south")),
+               (("city", "east"), (500, 390), (620, 400), ("gate", "east"))),
         trails=(((300, 235), (420, 245), (520, 190), (620, 130)),
-                (("city", "east"), (500, 390), (640, 400)),
                 ((330, 560), (430, 520), (520, 590), (600, 640)),
                 ((140, 400), (110, 500), (110, 610)),
                 ((140, 395), (120, 260), (120, 150))),
@@ -1231,7 +1295,7 @@ ZONES = {
     # the sea, an inlet between each two, each peninsula a land (the bamboo forest, the paddies, the shrine steps, the
     # hot springs) and the blossom groves round the town; at their tips a trail goes from one to the next over three
     # red bridges. Both passes wind through the mountain's flanks to the town: west from the Archipelago, south from
-    # the Metropolis (written for the world as it will be: left out until the Metropolis is built)
+    # the Metropolis (written for the world as it would be, and left out until the Metropolis was built)
     "shogunate": dict(
         city=(275, 455), ways=("north", "east", "south", "west"), barrier="range",
         lobes=(("groves", 275, 455, 190),
@@ -1246,6 +1310,29 @@ ZONES = {
                 ((330, 560), (400, 585), (640, 640)),
                 ((225, 95), (585, 105), (665, 395), (640, 640))),        # tip to tip: the three red bridges
         rivers=(dict(way=((60, 290), (170, 325), (300, 300), (335, 190), (345, 70)), tile=WATER, reeds=True),)),
+    # A night city on a grid of canals (plans/mmo-zones-6-metropolis.md): nine straight-edged blocks, three by three,
+    # canals forty wide between them and the harbour beyond on the east and the south (the open cell's sea). The
+    # middle block, the biggest, is the neon strip round the town; the eight round it are four districts of two
+    # blocks each: the stacks west (where the Colony's road comes in), the green belt north (where the
+    # Shogunate's does), the reactor park east, the docks south. Every way from one block to the next is a bridge,
+    # and a canal is flown over, so every quay is a firing line onto the next block's. Its streets are straight and
+    # turn corners (`straight`): the west road jogs south at the stacks' trail to meet its gate, which is fifteen
+    # cells south of the town's middle
+    "metropolis": dict(
+        city=(360, 385), ways=("north", "east", "south", "west"), barrier="sea", straight=True,
+        lobes=(("rect", "strip", 195, 225, 525, 545),
+               ("rect", "stacks", 45, 225, 155, 545), ("rect", "stacks", 45, 585, 155, 695),
+               ("rect", "greenbelt", 45, 45, 155, 185), ("rect", "greenbelt", 195, 45, 525, 185),
+               ("rect", "reactor", 565, 45, 695, 185), ("rect", "reactor", 565, 225, 695, 545),
+               ("rect", "docks", 195, 585, 525, 695), ("rect", "docks", 565, 585, 695, 695)),
+        roads=((("city", "west"), (100, 385), (100, 400), ("gate", "west")),
+               (("city", "north"), (360, 115), (255, 115), ("gate", "north"))),
+        trails=(((100, 400), (100, 640), (360, 640), (630, 640)),
+                (("city", "south"), (360, 640)),
+                (("city", "east"), (630, 385), (630, 115), (360, 115)),
+                ((255, 115), (100, 115), (100, 385)),
+                ((630, 385), (630, 640))),
+        rivers=()),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1263,6 +1350,7 @@ GATES = (
     ("tangle", "cinderlands", 250), ("hollow", "tangle", 500),
     ("aerie", "tundra", 560), ("aerie", "hollow", 480),
     ("archipelago", "shogunate", 410),
+    ("colony", "metropolis", 400), ("shogunate", "metropolis", 255),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}
@@ -1284,6 +1372,20 @@ def smooth(way):
             t = n / steps
             line.append(tuple(0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t
                                      + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
+    line.append(way[-1])
+    return line
+
+
+def polyline(way):
+    """A line of straight lengths through `way`'s points, a point every half cell: a straight zone's way
+    (ZONES' `straight`), which turns a corner where a curve would sweep round it."""
+    way = [tuple(p) for p in way]
+    line = []
+    for (ax, ay), (bx, by) in zip(way, way[1:]):
+        steps = max(1, int(math.hypot(bx - ax, by - ay) * 2))
+        for n in range(steps):
+            t = n / steps
+            line.append((ax + (bx - ax) * t, ay + (by - ay) * t))
     line.append(way[-1])
     return line
 
@@ -1314,14 +1416,28 @@ def wander(line, sway, salt, k):
 
 def shape(p, bx=0, by=0):
     """A lobe's (or a sea's, or a lake's) shape as (x1, y1, x2, y2, r) in the world's cells: a round
-    is a length of none."""
+    is a length of none; a rectangle, ("rect", x1, y1, x2, y2), has no r (None), its corners
+    (x1, y1) and (x2, y2)."""
+    if p[0] == "rect":
+        return (bx + p[1], by + p[2], bx + p[3], by + p[4], None)
     p = (p[0], p[1], p[0], p[1], p[2]) if len(p) == 3 else p
     return (bx + p[0], by + p[1], bx + p[2], by + p[3], p[4])
+
+
+def rect_depth(x1, y1, x2, y2, x, y):
+    """How deep inside a rectangle (x, y) is, which is how far from its nearest side; under nought,
+    that far outside it."""
+    ox, oy = max(x1 - x, 0.0, x - x2), max(y1 - y, 0.0, y - y2)
+    if ox > 0.0 or oy > 0.0:
+        return -math.hypot(ox, oy)
+    return min(x - x1, x2 - x, y - y1, y2 - y)
 
 
 def depth_in(s, x, y):
     """How deep inside a shape (x, y) is: under nought, that far outside it."""
     x1, y1, x2, y2, r = s
+    if r is None:
+        return rect_depth(x1, y1, x2, y2, x, y)
     px, py, dx, dy = x - x1, y - y1, x2 - x1, y2 - y1
     L2 = dx * dx + dy * dy
     if L2:
@@ -1370,13 +1486,21 @@ class Plan:
             # with it in (their place in the layout's list seeds it)
             self.left_out[key] = [(what, p[1]) for (what, ways) in (("road", z["roads"]), ("trail", z["trails"]))
                                   for way in ways for p in way if p[0] == "gate" and not self.has_gate(key, p[1])]
-            self.roads[key] = [wander(smooth(self.points(key, way)), ROAD_SWAY, 337 + k, j)
-                               for j, way in enumerate(z["roads"]) if self.reaches(key, way)]
-            self.trails[key] = [wander(smooth(self.points(key, way)), TRAIL_SWAY, 347 + k, j)
-                                for j, way in enumerate(z["trails"]) if self.reaches(key, way)]
+            if z.get("straight"):
+                # a straight zone's ways run through their points as straight lengths, and turn corners (its
+                # passes still wind: `approach`)
+                self.roads[key] = [polyline(self.points(key, way)) for way in z["roads"] if self.reaches(key, way)]
+                self.trails[key] = [polyline(self.points(key, way)) for way in z["trails"] if self.reaches(key, way)]
+            else:
+                self.roads[key] = [wander(smooth(self.points(key, way)), ROAD_SWAY, 337 + k, j)
+                                   for j, way in enumerate(z["roads"]) if self.reaches(key, way)]
+                self.trails[key] = [wander(smooth(self.points(key, way)), TRAIL_SWAY, 347 + k, j)
+                                    for j, way in enumerate(z["trails"]) if self.reaches(key, way)]
             self.rivers[key] = [self.river(k, j, key, spec) for j, spec in enumerate(z.get("rivers", ()))]
             kit = LANDS[s["biome"]]
-            self.lobes[key] = [(kit[lobe[0]], shape(lobe[1:], bx, by)) for lobe in z["lobes"]]
+            # a lobe is (land, ...) or, a rectangle, ("rect", land, x1, y1, x2, y2)
+            self.lobes[key] = [(kit[lobe[1]], shape(("rect",) + tuple(lobe[2:]), bx, by)) if lobe[0] == "rect"
+                               else (kit[lobe[0]], shape(lobe[1:], bx, by)) for lobe in z["lobes"]]
             self.seas[key] = [shape(p, bx, by) for p in z.get("seas", ())]
             self.lakes[key] = [(lake[0], shape(lake[1:], bx, by)) for lake in z.get("lakes", ())]
 
@@ -1736,14 +1860,34 @@ class Block:
         beyond, and kept (`fixed`)."""
         x0, y0, x1, y1, w, h, key = self.x0, self.y0, self.x1, self.y1, self.w, self.h, self.key
         lwx, lwy, rough = self.lwx, self.lwy, self.rough
-        WX = [[x + 0.5 + (lwx.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
-        WY = [[y + 0.5 + (lwy.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
-        RO = [[(rough.at(x, y) - 0.5) * 2 * COAST_ROUGH for x in range(x0, x1)] for y in range(y0, y1)]
+        # A straight zone (ZONES' `straight`, the Metropolis's grid of blocks) is read where each cell is: its
+        # outline and the lines between its lands neither wander nor are rough, and two lands meet on a line
+        straight = bool(ZONES[key].get("straight"))
+        warp = 0.0 if straight else LAND_WARP
+        if straight:
+            WX = [[x + 0.5 for x in range(x0, x1)] for y in range(y0, y1)]
+            WY = [[y + 0.5 for x in range(x0, x1)] for y in range(y0, y1)]
+            RO = [[0.0] * w for y in range(y0, y1)]
+        else:
+            WX = [[x + 0.5 + (lwx.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
+            WY = [[y + 0.5 + (lwy.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
+            RO = [[(rough.at(x, y) - 0.5) * 2 * COAST_ROUGH for x in range(x0, x1)] for y in range(y0, y1)]
 
         def cells_of(shape, reach):
             """Every cell of the block within `reach` of a shape: (gx, gy, how deep in it)."""
             lx1, ly1, lx2, ly2, r = shape
-            m = r + reach + LAND_WARP
+            if r is None:       # a rectangle: how far from its nearest side
+                bx0, bx1 = max(x0, math.floor(lx1 - reach - warp)), min(x1, math.floor(lx2 + reach + warp) + 1)
+                by0, by1 = max(y0, math.floor(ly1 - reach - warp)), min(y1, math.floor(ly2 + reach + warp) + 1)
+                for y in range(by0, by1):
+                    gy = y - y0
+                    wxr, wyr = WX[gy], WY[gy]
+                    for gx in range(bx0 - x0, bx1 - x0):
+                        f = rect_depth(lx1, ly1, lx2, ly2, wxr[gx], wyr[gx])
+                        if f > -reach:
+                            yield gx, gy, f
+                return
+            m = r + reach + warp
             bx0, bx1 = max(x0, math.floor(min(lx1, lx2) - m)), min(x1, math.floor(max(lx1, lx2) + m) + 1)
             by0, by1 = max(y0, math.floor(min(ly1, ly2) - m)), min(y1, math.floor(max(ly1, ly2) + m) + 1)
             dx, dy = lx2 - lx1, ly2 - ly1
@@ -1809,7 +1953,7 @@ class Block:
                     it = self.land_far(key, WX[gy][gx], WY[gy][gx])
                 else:
                     it, b = a, a2[gy][gx]
-                    if b is not None:
+                    if b is not None and not straight:
                         t = (f1[gy][gx] - f2[gy][gx]) / 2      # how far inside the deeper lobe's land
                         if t < LAND_EDGE:
                             lo, hi = (a, b) if a["key"] < b["key"] else (b, a)
@@ -1936,6 +2080,9 @@ class Block:
                     if tile == WATER and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5:
                         tile = DEEP
                     g[gy][gx] = tile
+                elif straight:
+                    # a straight zone's canals deepen as dug ones do: the shallows along every quay as wide
+                    g[gy][gx] = far if near != far and off[gy][gx] > SHALLOWS else near
                 else:
                     g[gy][gx] = far if near != far and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5 else near
                 fixed[gy][gx] = True
@@ -2551,6 +2698,8 @@ class Block:
         g, keep, fixed, land, riv, bank, shore = self.grid, self.keep, self.fixed, self.land, self.riv, self.bank, self.shore
         rivers = self.plan.rivers[self.key]
         paving = BIOMES[self.biome]["paving"]      # a court is all one paving, its zone's own
+        # a straight zone's strand is a quay, SHORE cells wide all along the water (anywhere else it wanders)
+        quay = bool(ZONES[self.key].get("straight"))
         for y in range(self.y0, self.y1):
             gy = y - self.y0
             for x in range(self.x0, self.x1):
@@ -2577,7 +2726,7 @@ class Block:
                     g[gy][gx] = paving
                     continue
                 near = shore[gy][gx]
-                if near <= SHORE + 2 and near <= SHORE + (sand.at(x, y) - 0.5) * 3:
+                if near <= SHORE if quay else (near <= SHORE + 2 and near <= SHORE + (sand.at(x, y) - 0.5) * 3):
                     g[gy][gx] = it["coast"]
                     continue
                 ground = it["ground"]
@@ -3243,7 +3392,8 @@ def plan_block(args):
         if it["key"] not in names:
             names.append(it["key"])
     colours = dict(gm.PREVIEW_COLOURS)
-    colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72), 19: (255, 104, 182)})
+    colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72), 19: (255, 104, 182),
+                    METAL: (178, 192, 208), GLASS: (170, 228, 244), ENERGY_FIELD: (178, 116, 240)})
     colours.update(places.BUILDING_COLOURS)
     img = Image.new("RGB", (b.w, b.h))
     px = img.load()
@@ -3399,7 +3549,7 @@ EXTRA_COLOURS = {MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160,
                  CRACKED_EARTH: (172, 132, 92), WHEAT: (236, 200, 84), FURROWS: (140, 96, 60), REEDS: (70, 130, 60),
                  STUMP: (120, 86, 52), SCARECROW: (200, 120, 40), SIGNPOST: (110, 70, 40), BRAZIER: (255, 140, 40),
                  PYLON: (120, 240, 255), URN: (190, 110, 70), CAMPFIRE: (255, 110, 30), STANDING_STONE: (110, 112, 120),
-                 FENCE: (150, 110, 60), METAL: (178, 192, 208)}
+                 FENCE: (150, 110, 60), METAL: (178, 192, 208), GLASS: (170, 228, 244), ENERGY_FIELD: (178, 116, 240)}
 
 
 def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=()):

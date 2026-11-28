@@ -70,7 +70,8 @@ class WorldMapsTest {
       Map("The Tundra" -> "snow", "The Wildwood" -> "sky", "The Archipelago" -> "sea",
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
         "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky",
-        "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds", "The Shogunate" -> "blossom"),
+        "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds", "The Shogunate" -> "blossom",
+        "The Metropolis" -> "cityscape"),
       realm.regions.map(r => r.name -> r.background).toMap)
     assertEquals("everyone arrives in the Citadel", Seq("The Citadel"), realm.regions.filter(_.hub).map(_.name))
     assertEquals(realm.regions.find(_.hub).get, realm.hub)
@@ -224,7 +225,10 @@ class WorldMapsTest {
     // are laid in) are laid by no zone beside theirs; nor the Aerie's grass in flower and its slate (the Tundra and
     // the Hollow lay grass only by their far borders, where the Wildwood's and the Tangle's comes in); nor the
     // Shogunate's fallen petals and moss (the Archipelago, beside it, lays neither: its grass, sand and shells are
-    // everyone's).
+    // everyone's), and its hot springs' gravel and old snow (the springs are the land the Metropolis, beside it to the
+    // south, has nearest that border, and they lay neither petals nor moss; neither neighbour lays gravel or snow). The
+    // Metropolis's own ground alone is asphalt, which its districts by its borders lay little of (the green belt's lawn
+    // none, the stacks' deck in drifts), so too little of it comes over them to count and its borders aren't counted.
     val ground: Map[String, Set[Tile]] = Map(
       "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
       "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
@@ -232,7 +236,7 @@ class WorldMapsTest {
       "dunes" -> Set(Tile.Dune, Tile.Ripples),
       "hollow" -> Set(Tile.AutumnGrass, Tile.RedLeaves, Tile.Heather),
       "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate),
-      "shogunate" -> Set(Tile.Petals, Tile.Moss))
+      "shogunate" -> Set(Tile.Petals, Tile.Moss, Tile.Gravel, Tile.Snow))
     // what is built, not grown: no zone's ground in particular (a field's rows among it, the pumpkins' too)
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
       Tile.Wheat, Tile.Furrows, Tile.Pumpkins, Tile.Paddy, Tile.RedPlanks)
@@ -653,7 +657,8 @@ class WorldMapsTest {
       ZoneBorders.pairProblems(WorldRegistry.MmoHubZone, copyOf(citadel, citadel.gates.map(o => if (o.name == "east") g else o))(_ => ()), zones,
         origins)
     assertTrue(leading(east.copy(to = "atlantis")).exists(_.contains("isn't a zone")))
-    assertTrue(leading(east.copy(toGate = "east")).exists(_.contains("no gate")))
+    // (a gate by no side's name: the Colony has one on every side since the Metropolis came east of it)
+    assertTrue(leading(east.copy(toGate = "up")).exists(_.contains("no gate")))
     assertTrue(leading(east.copy(to = "dunes", toGate = "north")).exists(_.contains("not back")))
     assertTrue(leading(east.copy(padY = east.padY + 2)).exists(_.contains("across the line")))
     assertEquals(Nil, leading(east))

@@ -44,8 +44,9 @@ is always one of its throwers' looks. The client says whose a projectile is when
 it: `NetProjectile` is built with `characterIdOf(owner)` into `Projectile.ownerCharacterId` (-1 when
 the thrower isn't known yet; the server never sets it). **Only -1 means nobody knows**: an id past 127 is a
 negative byte (the MMO's mobs from 128 on), and the lookups asked `>= 0` until a mob had a look of its own (the
-Kitsune, 175, throws the fen's ghost light, `MOB_WISP`, in its tails' blue: `getRenderer`, `glowOf`, and the
-blasts' `styleOf` alike; `ProjectileLookTest` holds it). It is the same shape as the blasts'
+Kitsune, 175, throws the fen's ghost light, `MOB_WISP`, in its tails' blue, and the Adbot, 178, the crystal flats'
+shard, `MOB_SHARD`, as an advertisement's amber flash: `getRenderer`, `glowOf`, and the blasts' `styleOf` alike;
+`ProjectileLookTest` holds both). It is the same shape as the blasts'
 `styleOf` and the sounds' tables. `ProjectileLookTest` holds the table to the roster, and
 `ProjectileThrowerTest` that a projectile the server tells us of knows whose it is.
 
