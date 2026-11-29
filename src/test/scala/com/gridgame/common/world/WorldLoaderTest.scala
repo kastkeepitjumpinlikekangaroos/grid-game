@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.google.gson.JsonParser
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, ChestSpot, Gate, Npc, NpcDef, Playable, Position, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, CharacterId, ChestSpot, Gate, Landmark, Npc, NpcDef, Playable, Position, Region, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -133,6 +133,28 @@ class WorldLoaderTest {
     assertEquals(Seq(ChestSpot(20, 12), ChestSpot(44, 30)), w.chestSpots)
     assertEquals(5.0, w.chestSpots.head.cellsFrom(23, 16), 1e-9)
     assertEquals("a lobby's map has nowhere for one", Nil, world(6, 4)().chestSpots)
+  }
+
+  @Test def aZoneOfTheWorldKnowsItsWondersAndTheLandmarksStandingInThem(): Unit = {
+    val w = world(60, 40)(""", "background": "night", "wonders": [
+      {"name": "The Soul Well", "x": 20, "y": 12, "radius": 6},
+      {"name": "The Wyrm's Rest", "x": 44, "y": 28, "radius": 9}],
+      "landmarks": [{"kind": "soul_well", "x": 21, "y": 13}, {"kind": "wyrm_rib", "x": 44, "y": 28}]""")
+    // a wonder is a place with a name, under its zone's own sky (design/mmo.md, *Wonders*)
+    assertEquals(Seq(Region("The Soul Well", "night", 20, 12, 6), Region("The Wyrm's Rest", "night", 44, 28, 9)), w.wonders)
+    assertSame("the wonder a cell is in", w.wonders.head, w.wonderAt(20, 12))
+    assertSame("to its edge", w.wonders.head, w.wonderAt(26, 12))
+    assertNull("and no further", w.wonderAt(27, 12))
+    assertSame(w.wonders(1), w.wonderAt(40, 30))
+    assertNull("the wilds between them", w.wonderAt(32, 20))
+    assertEquals("it is no region: a town is one, with what a town has", Nil, w.regions)
+    assertNull(w.regionAt(20, 12))
+    assertEquals(Seq(Landmark("soul_well", 21, 13), Landmark("wyrm_rib", 44, 28)), w.landmarks)
+    assertEquals(2, w.landmarkCount)
+    assertEquals(Landmark("wyrm_rib", 44, 28), w.landmarkAt(1))
+    val plain = world(6, 4)()
+    assertEquals("a lobby's map has none", (Nil, Nil, 0), (plain.wonders, plain.landmarks, plain.landmarkCount))
+    assertNull(plain.wonderAt(3, 2))
   }
 
   @Test def aZonesWildsAndItsLightTurnTowardTheZoneAcrossEachGate(): Unit = {

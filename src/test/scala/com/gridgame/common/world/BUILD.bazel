@@ -3,10 +3,15 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
 scala_junit_test(
     name = "world_maps_test",
     srcs = ["WorldMapsTest.scala"],
-    data = ["//worlds:world_files"],
+    # (the landmarks' index, for what cells each of a zone's landmarks stands on)
+    data = [
+        "//sprites:sprite_files",
+        "//worlds:world_files",
+    ],
     suffixes = ["Test"],
     deps = [
         "//src/main/scala/com/gridgame/common",
+        "@maven//:com_google_code_gson_gson",
         "@maven//:junit_junit",
     ],
 )

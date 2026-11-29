@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Mob, Npc, NpcDef, Position, Quest, QuestDef, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Landmark, Mob, Npc, NpcDef, Position, Quest, QuestDef, Region, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -551,6 +551,84 @@ class WorldMapsTest {
     // Too few: whoever found one would know where the next is
     found(at(spots.take(ZoneChests.Fewest - 1)), "spots for its chest")
     assertEquals("none at all is a zone without a chest, and no fault of the map's", Nil, ZoneChests.problems(at(Nil)))
+  }
+
+  // ── Each zone's wonders and the landmarks standing in them (design/mmo.md, *Wonders*): held to
+  // scripts/map_audit.py's wonder_problems on the maps the game loads ──
+
+  @Test def everyZoneHasTwoWondersOutInItsWildsWithLandmarksStandingInThem(): Unit = {
+    val names = mutable.Set[String]()
+    val kindsOf = mutable.Map[String, String]()
+    for ((z, w) <- zones) {
+      assertEquals(s"$z has two wonders: ${w.wonders.map(_.name)}", 2, w.wonders.size)
+      val problems = ZoneWonders.problems(w)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      for (o <- w.wonders) {
+        assertTrue(s"${o.name} is the name of one wonder in the world", names.add(o.name))
+        assertEquals(s"${o.name} is under its zone's sky", w.background, o.background)
+        assertNull(s"${o.name} is out in its zone's wilds, in no region", w.regionAt(o.x, o.y))
+        // something very big stands in each: that is what a wonder is
+        assertTrue(s"${o.name} has a landmark standing in it", w.landmarks.exists(m => o.contains(m.x, m.y)))
+        // and it is left alone: no camp's mobs reach whoever stands looking, nobody with a quest stands in it,
+        // and the zone's chest is hidden somewhere else
+        for (c <- w.camps)
+          assertTrue(s"$z's camp at (${c.x},${c.y}) is in reach of ${o.name}", Math.hypot(c.x - o.x, c.y - o.y) >= o.radius + ZoneWonders.FromCamps)
+        for (n <- w.npcs) assertFalse(s"${n.npc} stands in ${o.name}", o.contains(n.x, n.y))
+        for (c <- w.chestSpots) assertFalse(s"$z's chest may stand in ${o.name}", o.contains(c.x, c.y))
+        // a way leads to it: open ground of the zone's reaches its edge (all of a zone's open ground is one piece)
+        assertTrue(s"${o.name} has open ground in it", (-o.radius to o.radius).exists(d => w.isWalkable(o.x + d, o.y) || w.isWalkable(o.x, o.y + d)))
+      }
+      // a kind of landmark is one zone's: each zone's wonders look like nowhere else
+      for (m <- w.landmarks) assertEquals(s"the landmark ${m.kind} stands in one zone", z, kindsOf.getOrElseUpdate(m.kind, z))
+    }
+    assertEquals("twenty-eight wonders in the world", 2 * WorldRegistry.MmoZones.size, names.size)
+  }
+
+  @Test def noLobbysMapHasAWonderOrALandmarkAndNoInsideEither(): Unit = {
+    for (i <- 0 until WorldRegistry.size) {
+      val w = WorldLoader.load("worlds/" + WorldRegistry.getFilename(i))
+      assertEquals(WorldRegistry.getFilename(i), (Nil, Nil), (w.wonders, w.landmarks))
+      assertFalse(s"${WorldRegistry.getFilename(i)} has no footing", w.tiles.exists(_.contains(Tile.Footing)))
+    }
+    for ((z, w) <- insides) assertEquals(z, (Nil, Nil), (w.wonders, w.landmarks))
+  }
+
+  @Test def aWonderOrALandmarkOutOfPlaceIsFound(): Unit = {
+    val w = zones("necropolis")
+    val wonder = w.wonders.head
+    val mark = w.landmarks.find(m => wonder.contains(m.x, m.y)).get
+    def at(wonders: Seq[Region] = w.wonders, landmarks: Seq[Landmark] = w.landmarks, change: Array[Array[Tile]] => Unit = _ => ()): WorldData = {
+      val tiles = w.tiles.map(_.clone())
+      change(tiles)
+      new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, w.npcs,
+        w.chestSpots, wonders, landmarks)
+    }
+    def found(world: WorldData, what: String): Unit = {
+      val problems = ZoneWonders.problems(world)
+      assertTrue(s"'$what' in ${problems.mkString("; ")}", problems.exists(_.contains(what)))
+    }
+    assertEquals(Nil, ZoneWonders.problems(at()))
+    val town = w.regions.head
+    // In the town, or hard by it: a wonder is out in the wilds, somewhere to walk to
+    found(at(wonders = Seq(wonder, Region("Too Near", w.background, town.x + town.radius + 40, town.y, 20))), "rim")
+    // Two side by side: the second is no walk from the first
+    found(at(wonders = w.wonders :+ Region("Beside It", w.background, wonder.x + 60, wonder.y, 10)), "cells from")
+    // On the zone's apron, which is nobody's ground
+    found(at(wonders = Seq(wonder, Region("Off The Edge", w.background, 8, wonder.y + 200, 20))), "off the zone's ground")
+    // A landmark nobody has drawn, and one standing out in the wilds in no wonder
+    found(at(landmarks = w.landmarks :+ Landmark("a thing nobody drew", mark.x, mark.y)), "no landmark of that kind")
+    val (fx, fy) = ZoneWonders.cellsOf(mark).head
+    val away = (wonder.x + wonder.radius + 30) - mark.x
+    found(at(landmarks = w.landmarks :+ Landmark(mark.kind, mark.x + away, mark.y),
+      change = t => for ((dx, dy) <- ZoneWonders.index(mark.kind)._1) t(mark.y + dy)(mark.x + away + dx) = Tile.Footing), "in no wonder")
+    // A cell it stands on open ground: someone could walk through what is drawn there
+    found(at(change = t => t(fy)(fx) = Tile.DeadGrass), "is not footing")
+    // Footing with nothing standing on it: bare ground nobody can walk onto
+    found(at(change = t => t(wonder.y)(wonder.x + wonder.radius - 2) = Tile.Footing), "with no landmark")
+    // The way under an arch walled up
+    val arch = w.landmarks.find(m => ZoneWonders.index(m.kind)._2.nonEmpty).get
+    val (ux, uy) = ZoneWonders.index(arch.kind)._2.head
+    found(at(change = t => t(arch.y + uy)(arch.x + ux) = Tile.Wall), "passes over is not open ground")
   }
 
   @Test def noLobbysMapHasCamps(): Unit =
@@ -1144,6 +1222,79 @@ object ZoneChests {
       }
     }
     if (w.chestSpots.nonEmpty && w.chestSpots.size < Fewest) out += s"only ${w.chestSpots.size} spots for its chest: $Fewest at the least"
+    out.result()
+  }
+}
+
+/**
+ * A zone's wonders and the landmarks standing in them (scripts/map_audit.py's wonder_problems, on the maps
+ * the game loads; design/mmo.md, *Wonders*): each wonder's disc on the zone's own ground, `FromTown` cells out
+ * past its region's rim and `Apart` from the zone's other; each landmark of a kind the landmarks' index has
+ * (sprites/landmarks/landmarks.json, which scripts/generate_landmarks.py writes and the client draws by), in a
+ * wonder, every cell it stands on [[Tile.Footing]] and every cell it passes over open ground; and no footing
+ * anywhere with no landmark standing on it.
+ */
+object ZoneWonders {
+  val FromTown = 60
+  val Apart = 150
+  /** A camp's middle is this far out from a wonder's edge (generate_realm.py's CAMP_FROM_WONDER): a mob's leash. */
+  val FromCamps = 30
+
+  /** What each kind of landmark stands on and passes over, each cell from its anchor. */
+  lazy val index: Map[String, (Seq[(Int, Int)], Seq[(Int, Int)])] = {
+    val reader = new java.io.FileReader("sprites/landmarks/landmarks.json")
+    try {
+      val marks = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject.getAsJsonObject("landmarks")
+      def cells(o: com.google.gson.JsonObject, key: String): Seq[(Int, Int)] =
+        if (!o.has(key)) Nil
+        else {
+          val a = o.getAsJsonArray(key)
+          (0 until a.size()).map { i => val c = a.get(i).getAsJsonArray; (c.get(0).getAsInt, c.get(1).getAsInt) }
+        }
+      val out = Map.newBuilder[String, (Seq[(Int, Int)], Seq[(Int, Int)])]
+      val it = marks.entrySet().iterator()
+      while (it.hasNext) {
+        val e = it.next()
+        out += e.getKey -> ((cells(e.getValue.getAsJsonObject, "cells"), cells(e.getValue.getAsJsonObject, "under")))
+      }
+      out.result()
+    } finally reader.close()
+  }
+
+  /** The cells of the map a landmark stands on. */
+  def cellsOf(m: Landmark): Seq[(Int, Int)] = index(m.kind)._1.map { case (dx, dy) => (m.x + dx, m.y + dy) }
+
+  def problems(w: WorldData): List[String] = {
+    val out = List.newBuilder[String]
+    for ((o, i) <- w.wonders.zipWithIndex) {
+      val at = s"the wonder ${o.name} at (${o.x},${o.y})"
+      val r = o.radius
+      if (!(w.inPlay(o.x - r, o.y - r) && w.inPlay(o.x + r, o.y + r))) out += s"$at: off the zone's ground"
+      for (reg <- w.regions) {
+        val d = reg.distanceFromEdge(o.x, o.y) - r
+        if (d < FromTown) out += f"$at: $d%.0f cells from ${reg.name}'s rim: $FromTown at the least"
+      }
+      w.wonders.take(i).find(p => Math.hypot(o.x - p.x, o.y - p.y) < Apart).foreach(p =>
+        out += f"$at: ${Math.hypot(o.x - p.x, o.y - p.y)}%.0f cells from ${p.name}: $Apart at the least")
+    }
+    val stood = mutable.Set[(Int, Int)]()
+    for (m <- w.landmarks) {
+      val at = s"the landmark ${m.kind} at (${m.x},${m.y})"
+      index.get(m.kind) match {
+        case None => out += s"$at: no landmark of that kind"
+        case Some((cells, under)) =>
+          if (!w.wonders.exists(_.contains(m.x, m.y))) out += s"$at: in no wonder"
+          val on = cells.map { case (dx, dy) => (m.x + dx, m.y + dy) }
+          stood ++= on
+          on.find { case (x, y) => !w.inPlay(x, y) || (w.getTile(x, y) ne Tile.Footing) }.foreach { case (x, y) =>
+            out += s"$at: the cell ($x,$y) it stands on is not footing" }
+          under.map { case (dx, dy) => (m.x + dx, m.y + dy) }.find { case (x, y) => !w.isTileWalkable(x, y) }.foreach { case (x, y) =>
+            out += s"$at: the cell ($x,$y) it passes over is not open ground" }
+      }
+    }
+    var bare = 0
+    for (y <- 0 until w.height; x <- 0 until w.width if (w.tiles(y)(x) eq Tile.Footing) && !stood((x, y))) bare += 1
+    if (bare > 0) out += s"$bare cells of footing with no landmark standing on them"
     out.result()
   }
 }

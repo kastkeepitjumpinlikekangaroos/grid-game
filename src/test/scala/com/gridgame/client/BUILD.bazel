@@ -121,3 +121,11 @@ scala_junit_test(
     suffixes = ["Test"],
     deps = CLIENT_TEST_DEPS + ["//src/main/scala/com/gridgame/client/devtools:replay"],
 )
+
+scala_junit_test(
+    name = "bot_drawn_pace_probe",
+    srcs = ["BotDrawnPaceProbeTest.scala"],
+    env = AUDIO_OFF,
+    suffixes = ["Test"],
+    deps = CLIENT_TEST_DEPS + ["//src/main/scala/com/gridgame/client/devtools:replay"],
+)

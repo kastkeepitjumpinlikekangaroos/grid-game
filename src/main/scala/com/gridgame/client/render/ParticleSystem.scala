@@ -38,7 +38,7 @@ class ParticleSystem(val maxParticles: Int = 2048) {
   private val size = new Array[Float](maxParticles)
   private val gravity = new Array[Float](maxParticles)
   private val drag = new Array[Float](maxParticles)
-  private val flags = new Array[Byte](maxParticles)    // bit flags: 1=additive, 2=shrink, 4=soft
+  private val flags = new Array[Byte](maxParticles)    // bit flags: 1=additive, 2=shrink, 4=soft, 8=anchored
   private val kind = new Array[Byte](maxParticles)     // ParticleSystem.KIND_*
   // Per-particle phase so shape rotation/twinkle differs between neighbours. Indices are
   // reused by the swap-with-last removal, so this can't be derived from the index.
@@ -62,12 +62,16 @@ class ParticleSystem(val maxParticles: Int = 2048) {
 
   def activeCount: Int = count
 
+  /** Where particle `i` of those alive is on the screen (the order they are kept in is the pool's own). */
+  private[render] def xOf(i: Int): Float = x(i)
+  private[render] def yOf(i: Int): Float = y(i)
+
   /** Emit a single particle. Returns false if pool is full. */
   def emit(px: Float, py: Float, pvx: Float, pvy: Float,
            plife: Float, pr: Float, pg: Float, pb: Float, palpha: Float,
            psize: Float, pgravity: Float = 0f, pdrag: Float = 0f,
            additive: Boolean = false, shrink: Boolean = true, soft: Boolean = false,
-           pkind: Int = KIND_AUTO): Boolean = {
+           pkind: Int = KIND_AUTO, anchored: Boolean = false): Boolean = {
     if (count >= maxParticles) return false
     val i = count
     x(i) = px; y(i) = py
@@ -80,6 +84,7 @@ class ParticleSystem(val maxParticles: Int = 2048) {
     if (additive) f = (f | 1).toByte
     if (shrink) f = (f | 2).toByte
     if (soft) f = (f | 4).toByte
+    if (anchored) f = (f | 8).toByte
     flags(i) = f
     kind(i) = pkind.toByte
     seedPhase += 0.6180339887f
@@ -123,6 +128,20 @@ class ParticleSystem(val maxParticles: Int = 2048) {
         y(i) += vy(i) * dt
         i += 1
       }
+    }
+  }
+
+  /** Every particle anchored to the world (`emit`'s `anchored`: one that came from a place in it, and lives
+    * long enough to be seen leaving it) moved by (dx, dy): how far the camera moved the world on the screen
+    * since the last frame. A particle is where it was put on the screen and knows nothing of the camera,
+    * which is right for weather and nothing anyone notices of a spark that lives half a second; a wisp that
+    * rises for three from a landmark came along with whoever walked past it. */
+  def shiftAnchored(dx: Float, dy: Float): Unit = {
+    if (dx == 0f && dy == 0f) return
+    var i = 0
+    while (i < count) {
+      if ((flags(i) & 8) != 0) { x(i) += dx; y(i) += dy }
+      i += 1
     }
   }
 

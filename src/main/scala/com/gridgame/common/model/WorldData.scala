@@ -32,11 +32,38 @@ class WorldData(
   val npcs: Seq[Npc] = Nil,
   /** Where its chest of gold may stand, if it has one ([[ChestSpot]]: a zone of the MMO's world, which
     * has one chest at a time, at one of these); any other map has none. */
-  val chestSpots: Seq[ChestSpot] = Nil
+  val chestSpots: Seq[ChestSpot] = Nil,
+  /** Its wonders, if it has any (a zone of the MMO's world: design/mmo.md, *Wonders*): the places out in
+    * its wilds made to be found and looked at, each a disc with a name, which the HUD says as it is walked
+    * into. A [[Region]] each for that and for nothing else: a wonder's `background` is its zone's, and none
+    * of what a region is to the game (a town, its people, where anyone arrives) is true of one. */
+  val wonders: Seq[Region] = Nil,
+  /** The very big things standing in it, if it has any ([[Landmark]]: a wonder's colossus, its great tree),
+    * each drawn by a client over the cells of footing the map has under it; any other map has none. */
+  val landmarks: Seq[Landmark] = Nil
 ) {
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray
   private val npcArray: Array[Npc] = npcs.toArray
+  private val wonderArray: Array[Region] = wonders.toArray
+  private val landmarkArray: Array[Landmark] = landmarks.toArray
+
+  /** The wonder (x, y) is in, or null. Allocates nothing: the renderer asks every frame. */
+  def wonderAt(x: Double, y: Double): Region = {
+    var i = 0
+    while (i < wonderArray.length) {
+      val w = wonderArray(i)
+      if (w.contains(x, y)) return w
+      i += 1
+    }
+    null
+  }
+
+  /** How many landmarks stand in the map: [[landmarkAt]] takes 0 until this. */
+  def landmarkCount: Int = landmarkArray.length
+
+  /** The `i`th of the landmarks standing in the map. Allocates nothing. */
+  def landmarkAt(i: Int): Landmark = landmarkArray(i)
 
   /** How many people stand in the map: [[npcAt]] takes 0 until this. */
   def npcCount: Int = npcArray.length

@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Camp, ChestSpot, Gate, Npc, Playable, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, ChestSpot, Gate, Landmark, Npc, Playable, Position, Region, Tile, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -93,7 +93,30 @@ object WorldLoader {
     }
 
     new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
-      parsePlay(root), parseCamps(root), parseNpcs(root), parseChestSpots(root))
+      parsePlay(root), parseCamps(root), parseNpcs(root), parseChestSpots(root), parseWonders(root, background),
+      parseLandmarks(root))
+  }
+
+  /** The map's wonders, if it has any (`wonders`: a zone of the MMO's world): each a disc of its wilds with
+    * a name (design/mmo.md, *Wonders*), under the map's own background. */
+  private def parseWonders(root: JsonObject, background: String): Seq[Region] = {
+    if (!root.has("wonders")) return Nil
+    val arr = root.getAsJsonArray("wonders")
+    (0 until arr.size()).map { i =>
+      val w = arr.get(i).getAsJsonObject
+      Region(w.get("name").getAsString, background, w.get("x").getAsInt, w.get("y").getAsInt, w.get("radius").getAsInt)
+    }
+  }
+
+  /** The very big things standing in the map, if it has any (`landmarks`: a wonder's, in a zone of the
+    * MMO's world): each the name its art goes by and the cell it is anchored to. */
+  private def parseLandmarks(root: JsonObject): Seq[Landmark] = {
+    if (!root.has("landmarks")) return Nil
+    val arr = root.getAsJsonArray("landmarks")
+    (0 until arr.size()).map { i =>
+      val l = arr.get(i).getAsJsonObject
+      Landmark(l.get("kind").getAsString, l.get("x").getAsInt, l.get("y").getAsInt)
+    }
   }
 
   /** Where the map's chest of gold may stand, if it has one (`chests`: a zone of the MMO's world):

@@ -14,6 +14,8 @@ private[server] final class MobState(val player: Player, val kind: CharacterDef,
   var returning = false
   /** When its last step fell due (Movement.nextStepFrom). */
   var lastStep = 0L
+  /** How many of its intervals the step it just took takes (Movement.intervalsFor: two across the screen). */
+  var stepIntervals = 1
   /** Where it is strolling to (strollX is Mobs.Nowhere for nowhere), and when it next sets off. */
   var strollX: Int = Mobs.Nowhere
   var strollY = 0
@@ -606,7 +608,9 @@ trait Mobs { this: GameInstance =>
 
   /** The steps of a mob's that have fallen due by `now`, counted from when the last fell due, as a
     * bot's are (Movement.nextStepFrom): two at once at the most. Held (frozen, rooted, stunned, in
-    * the air) or dead, it takes none and saves none up. */
+    * the air) or dead, it takes none and saves none up. A step straight across the screen takes two
+    * intervals, as anyone's does (Movement.intervalsFor): every step at one, a mob ran across the
+    * screen at twice its pace. */
   private def takeDueSteps(c: MobCamp, m: MobState, now: Long): Unit = {
     val p = m.player
     if (p.isDead || p.isFrozen || p.isRooted || p.isStunned || p.isAirborne) { m.lastStep = now; return }
@@ -614,8 +618,9 @@ trait Mobs { this: GameInstance =>
     var due = m.lastStep
     var steps = 0
     while (steps < 2 && now - due >= every) {
+      m.stepIntervals = 1
       step(c, m, now)
-      due = Movement.nextStepFrom(due + every, now, Mobs.ThinkMs)
+      due = Movement.nextStepFrom(due + every * m.stepIntervals, now, Mobs.ThinkMs)
       steps += 1
     }
     m.lastStep = due
@@ -769,7 +774,10 @@ trait Mobs { this: GameInstance =>
         true
       }
     }
-    if (stepped) broadcastToInstance(stateUpdate(p))
+    if (stepped) {
+      m.stepIntervals = Movement.intervalsFor(dx, dy)
+      broadcastToInstance(stateUpdate(p))
+    }
     stepped
   }
 

@@ -36,16 +36,20 @@ class MapEditorTest {
     assertEquals(s"$what: its camps (where a zone's mobs live)", a.camps, b.camps)
     assertEquals(s"$what: its people (where a zone's quest giver stands)", a.npcs, b.npcs)
     assertEquals(s"$what: where its chest of gold may stand", a.chestSpots, b.chestSpots)
+    assertEquals(s"$what: its wonders (a zone's named places out in its wilds)", a.wonders, b.wonders)
+    assertEquals(s"$what: the landmarks standing in them", a.landmarks, b.landmarks)
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }
 
   /** The map as the editor has it: its tiles, the spawns it keeps apart from them (the spawn tool's),
-    * and a zone's regions, gates, camps, people and chest spots, which it doesn't edit and keeps. */
+    * and a zone's regions, gates, camps, people, chest spots, wonders and landmarks, which it doesn't edit
+    * and keeps. */
   private def asEdited(state: EditorState): WorldData =
     new WorldData(state.world.name, state.mapWidth, state.mapHeight, state.world.tiles,
       state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background,
-      state.world.regions, state.world.gates, state.world.play, state.world.camps, state.world.npcs, state.world.chestSpots)
+      state.world.regions, state.world.gates, state.world.play, state.world.camps, state.world.npcs, state.world.chestSpots,
+      state.world.wonders, state.world.landmarks)
 
   /** Saved by the editor, and read back by the game. */
   private def saveAndLoad(state: EditorState): WorldData = {
@@ -71,6 +75,7 @@ class MapEditorTest {
     assertTrue("...and their mobs' camps", maps.exists(p => WorldLoader.load(p.toString).camps.nonEmpty))
     assertTrue("...and their people", maps.exists(p => WorldLoader.load(p.toString).npcs.nonEmpty))
     assertTrue("...and where their chests may stand", maps.exists(p => WorldLoader.load(p.toString).chestSpots.nonEmpty))
+    assertTrue("...and their wonders, landmarks and all", maps.exists(p => WorldLoader.load(p.toString).landmarks.nonEmpty))
     for (path <- maps) assertSameMap(path.getFileName.toString, WorldLoader.load(path.toString), saveAndLoad(opened(path)))
   }
 

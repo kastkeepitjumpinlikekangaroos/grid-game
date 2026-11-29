@@ -27,6 +27,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/ItemPainter`, `world/ItemTrack` | items on the ground, each a sprite of `ItemSprites`' floating over its shadow in the depth pass, its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), popping into being as it appears and going with a puff when taken (`ItemTrack` says which is which); the items' pictures in the HUD's inventory (`drawIcon`) (*An item is drawn as the characters are*) |
 | `world/ProjectilePainter` | projectiles through GLProjectileRenderers: their lights (in their look's own colour where it has one, `glowOf`, else the thrower's), wall-passers lifted over the terrain, stopped ones fading, pulls reeled back in to their throwers (`drawReeled`: render/projectiles, *Pulls are tied to whoever is pulling*) |
 | `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*) |
+| `world/LandmarkPainter` | the landmarks of the MMO's wonders (design/mmo.md, *Wonders*): each a picture many characters tall, drawn in the depth pass in upright strips, each strip after the blocks of the diagonal its nearest cell of footing is on; fading while it hides us; its glow over it as light, its lights to the light map, what it throws to the particles (*A landmark is drawn in upright strips*) |
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
 | `world/DoorPainter` | the MMO's marked buildings (design/mmo.md, *Buildings*): over each of a town's doors on screen, a plate naming what is inside, the kind of building in gold ("Tavern") over its own name, and inside one, "Way out" over the town; drawn over the finished frame with the name plates, one size at any zoom, its words made once a world (the door itself, its lit step and its sign, is the map's: scripts/CLAUDE.md, *Tile Sprites*) |
@@ -40,7 +41,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*; a traveller walking with someone, their own name in the gold of the world's people: *The MMO's quests*) |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
-| `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes, and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
+| `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes (or the wonder: a place out in the wilds made to be found, named the same way and lettered under DISCOVERED as it is walked into), and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by, the notice of a change; and the two cards over the HUD, the talk with a quest giver and the quest log (`QuestPanel` lays them out and says what each button does) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, or of a request refused |
@@ -67,6 +68,8 @@ frame (see *Performance*).
 | `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas, each read and decoded on a thread of its own in a match and uploaded at the top of a frame (*A character's sheet costs a frame an upload*) |
 | `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
 | `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
+| `LandmarkDefs.scala` | What `sprites/landmarks/landmarks.json` says of each kind of landmark (scripts/generate_landmarks.py writes it): its art's size and anchor, the cells it stands on and passes over, its glow, lights and emitters; and from those the strips its art is drawn in and how deep each is (`LandmarkDef`: no GL, `LandmarkDefTest`) |
+| `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
 | `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
@@ -79,7 +82,8 @@ GLGameRenderer.render()           -- all game drawing into scene FBO
   Background (only if the screen runs off the map) → Ground (opaque diamonds) →
   the edges where two kinds of ground meet → tile overlays, reflections → blood's splats → Traps → Blasts' ground layer → our aim → block shadows →
   the items' shadows and light, the MMO's people's rings, its chest's and its gold's, the players' shadows and our ring →
-  depth pass (a diagonal of the map at a time, far to near: its blocks and props, then the
+  depth pass (a diagonal of the map at a time, far to near: its blocks and props, then the strips
+  of any landmark whose footing is on it, then the
   items, projectiles and players with their effects standing on it, back to front) →
   flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
   a chest being opened, gold being taken →
@@ -295,6 +299,70 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     bench's noise (3.4-4.4 ms either way), and 2.6KB allocated a frame either way over 3600 frames
     on the Colony (900-frame runs differ by a tenth or two of a KB from run to run, a one-off
     spread over the frames, not a cost of each).
+- **A landmark is drawn in upright strips, each at its own depth** (`world/LandmarkPainter`, `LandmarkDef`;
+  design/mmo.md, *Wonders*; scripts/CLAUDE.md, *Landmarks*, for the art). The MMO's wonders have things in
+  them many times a character's height and many cells wide (a dragon's skull, a pair of ribs to walk under,
+  a monolith), where nothing the terrain is made of stands taller than a tree: each one picture
+  (`sprites/landmarks/`), anchored to a cell of the map (`WorldData.landmarks`), standing on cells of
+  `footing` (a tile that draws nothing, stops a step and a shot, and has the ground round it laid under it:
+  `Tile.groundUnder`).
+  - **One picture at one depth would be wrong for everyone beside it**: sorted where its nearest corner is,
+    it covers whoever stands in front of its far end, and sorted further back it is covered by whoever
+    stands behind its near end. So it is cut into strips half a diamond wide, a strip for each column of
+    cells down the screen (`u = x - y`), and each strip is drawn after the blocks of the diagonal its nearest
+    cell of footing in that column is on (`v = x + y`) and before whoever stands on that diagonal, exactly as
+    a block on that cell would be: whoever is on a nearer diagonal is drawn over it, whoever is further back
+    under it. A column with no footing of its own takes the column's beside it (half of whose cells' diamonds
+    it shares), then the nearest strip's that has one, so art that overhangs its footing is as near as the
+    footing's end. **An arch** names the cells it passes over (`under`): they give their columns a depth and
+    block nobody, so whoever walks under it passes from behind its plane to in front of it at the cell they
+    cross it on. Strips side by side at one depth are one quad (a run: a monolith is five, a skull seven
+    cells long nine), filed by diagonal each frame in an array sorted in place and drawn as the depth pass
+    reaches each (`drawThrough`, after a diagonal's blocks; `drawRest` for one standing below the screen's
+    foot that reaches up into it). `LandmarkDefTest` holds the depths.
+  - **It fades while it hides us** (`LandmarkPainter.Faded`, eased over a seventh of a second): what stands
+    that tall covers the ground behind it for a screen's height, and a player who walked behind one was
+    gone. While we are behind the strip over where we stand and its picture is solid over a good part of a
+    box our size (`HideShare`, three tenths: `LandmarkMask`, a grid of four-unit cells over the picture, each
+    solid where most of its texels are, made as the picture is decoded and kept with its texture), it is
+    drawn at a third of itself. Standing in an arch's opening, under the Wooden Horse's belly or between the
+    Colossus's legs, the picture is clear over us and we are seen through it, so it doesn't fade; the first
+    rule, a rectangle round the picture's solid part (`body`, now only a bound), faded the whole arch there,
+    and boxes cut down to avoid that left us hidden with no fade (`LandmarkMaskTest` fails with the rectangle
+    put back). Only for us: everyone's name and health are over the frame as always, and a wonder is laid out
+    so that what is behind a landmark is seldom ground to stand on.
+  - **Its glow is a second picture** (the right half of its file: what is lit in it, a rune, an eye, a
+    column of fire), drawn over each run as light, added, its strength rising and falling, each landmark
+    in its own time (or painted over, for one that says so: added light is lost on a pale ground). **Its
+    lights** go to the light map with the terrain's own (*The terrain's own light*: steady, a slow pulse, a
+    fire's flicker, or lightning's flash now and then), and **what it throws into the air** (sparks, embers,
+    mist, motes, falling water, petals, wisps: a few a second) to the combat particles.
+  - **Its texture is made ready by whoever loads the map** (`LandmarkSprites`, which `TerrainTables.prepare`
+    calls): the file read and decoded, its clear texels given the colour of the art beside them, its two
+    halvings worked out, all off the render thread; the world's first frame hands each of its kinds to the
+    GPU (a copy), and gives back the last world's (a building's inside, which has none, gives back the
+    town's). A zone's landmarks are 8 to 19 MB of graphics memory while it is the zone drawn
+    (scripts/CLAUDE.md, *Landmarks*), and nothing otherwise. **A kind is a slot, changed only under its own
+    lock**, and what the loader made ready for a zone nobody went into is let go of by its next `prepare`,
+    but never a kind of the world being drawn, which the render thread pins as it changes worlds: through a
+    gate, the loader is making ready the zone just left (its gate is a few cells behind) while the render
+    thread hands the new zone's pictures to the GPU, and an early version let the new zone's go before they
+    were handed over, so they weren't drawn that visit (`LandmarkSpritesTest`, which fails with the pin taken
+    out). Let go of in the frame's race before the pin, a picture is read again in the frame that wants it.
+  - **What rises from it stays where it rose**: a particle is a thing of the screen's and knows nothing of
+    the camera, which is right for weather and a spark that lives half a second; a wisp that rises for three
+    seconds from a well walked along with whoever walked past it. A landmark's are anchored to the world
+    (`ParticleSystem.emit`'s `anchored`) and moved by the camera's own move each frame (`shiftAnchored`;
+    `ParticleSystemTest`).
+  - A map with none costs a frame one comparison, and the 32 golden frames of lobby maps and rock compared
+    before and after it (2026-11-28) are byte for byte the same, with the tile atlas a column wider for
+    the footing. The golden frames `wonder_<zone>_1` and `_2` are each zone's wonders with their names up.
+    The painter allocates nothing per frame. **Measured** (2026-11-28) on the render bench standing in the
+    Wyrm's Rest (`--map=realm/necropolis.json --at=150,148 --mmo`, 4480x2404, High, 16 players, 150 shots, its
+    ribs, skull and wings filling the frame), the same map with its landmarks and without them (the footing
+    left, drawn as ground), three pairs alternated: the GPU's own time 10.40 ms a frame against 10.07 (+0.3,
+    each pair the same way), the frame built in the same 1.9 to 2.7 ms either way, 3.5 to 3.8 KB allocated a
+    frame either way. Big quads blended over the ground are the cost, and there are a dozen.
 - **A player stands on the ground** (`PlayerPainter`, `Constants.SPRITE_FOOT_LINE`). A sprite is
   drawn with its soles on the point of the ground its player is at: where its shadow and our ring
   are drawn, where a trap under it lies and where a shot at it arrives. A sheet's frame has room
@@ -1575,7 +1643,7 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*), and each zone's two wonders with their landmarks, walked into, the name up (`wonder_<zone>_1`, `_2`: *A landmark is drawn in upright strips*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

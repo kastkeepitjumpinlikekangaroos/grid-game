@@ -110,6 +110,9 @@ SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS = 123, 12
 # neon sign on its post (lit, in four colours), a vending machine (lit), a server rack (on the deck), a shipping
 # container (a block, in four colours) and the reactor's glowing coolant (a pool, flown over, lit)
 ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT = 131, 132, 133, 134, 135, 136, 137, 138
+# what a landmark of the MMO's wonders stands on: a cell nobody walks or shoots through, with nothing of its own
+# drawn on it (the landmark's art is drawn over it: generate_landmarks.py)
+FOOTING = 139
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3

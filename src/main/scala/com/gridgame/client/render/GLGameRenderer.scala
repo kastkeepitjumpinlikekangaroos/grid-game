@@ -25,7 +25,8 @@ import com.gridgame.common.model._
  *  3. The depth pass: blocks and props, and the entities standing among them, a diagonal of the
  *     map at a time, far to near, each where it is drawn (EntityCollector) — players
  *     (PlayerPainter, StatusEffectPainter), items (ItemPainter), projectiles (ProjectilePainter), the
- *     MMO's people (NpcPainter), its chest of gold (ChestPainter) and the gold lying on its ground (GoldPilePainter)
+ *     MMO's people (NpcPainter), its chest of gold (ChestPainter) and the gold lying on its ground (GoldPilePainter);
+ *     and the landmarks of its wonders, each in upright strips at their own depths (LandmarkPainter)
  *  4. Over the terrain: flying projectiles, raised barriers (BarrierPainter), the opening's wall
  *     (OpeningPainter), the glowing effects deferred from the depth pass (GlowEffectPainter), items
  *     taken a moment ago going (ItemPainter.drawTaken),
@@ -63,6 +64,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val doors = new DoorPainter(ctx)
   private val chests = new ChestPainter(ctx)
   private val goldPiles = new GoldPilePainter(ctx)
+  private val landmarks = new LandmarkPainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
   private val chat = new ChatPainter(ctx)
   private val matchInfo = new MatchInfoPainter(ctx)
@@ -322,6 +324,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     lightSystem.clear()
     val region = world.regionAt(visualPosX, visualPosY)
     currentRegion = region
+    currentWonder = world.wonderAt(visualPosX, visualPosY)
     val bg = if (region != null) region.background else world.background
     if (bg ne _cachedBackground) {
       val ease = world eq _gradedWorld
@@ -401,6 +404,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     )
     // Every hit heard since the last frame spurts blood from where its target is drawn now
     blood.collect()
+    // The landmarks in sight (the MMO's wonders): their lights, and their strips in the depth pass's order
+    landmarks.beginFrame(world, dt, localVX, localVY)
 
     // === Phase 1: Ground tiles, and one soft edge where two kinds of ground meet ===
     terrain.drawGround(world)
@@ -461,6 +466,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         terrain.drawBlock(world, wx, v - wx)
         wx += 1
       }
+      // the strips of a landmark whose footing is on this diagonal, as a block on it would be
+      landmarks.drawThrough(v)
       val standing = entityCollector.takeDiagonal(v)
       if (standing != null) dispatchEntries(standing, localVX, localVY)
       v += 1
@@ -471,6 +478,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       dispatchEntries(leftover, localVX, localVY)
       leftover = entityCollector.takeRemaining()
     }
+    // ...and of a landmark standing below the screen's foot that reaches up into it
+    landmarks.drawRest()
 
     gpuMark("depth pass")
 
@@ -836,6 +845,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       groundEdges.dispose()
       GLTileRenderer.dispose()
       ItemSprites.dispose()
+      LandmarkSprites.dispose()
       GLSpriteGenerator.clearCache()
       initialized = false
     }

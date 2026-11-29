@@ -38,6 +38,9 @@ private[server] final class EscortState(val owner: UUID, val quest: QuestDef, va
   /** When their last step fell due (Movement.nextStepFrom), and when they last struck. */
   var lastStep = 0L
   var struckAt = 0L
+  /** How many of their intervals the step they just took takes (Movement.intervalsFor: two across the
+    * screen). */
+  var stepIntervals = 1
   /** Since when they have been further from their player than they follow from without coming nearer,
     * and the nearest they came meanwhile. */
   var behindSince = 0L
@@ -655,7 +658,8 @@ trait Escorts { this: GameInstance =>
   }
 
   /** The steps of one's that have fallen due by `now`, counted from when the last fell due, as a mob's
-    * are: two at once at the most. Held, dead, fallen, down or home, they take none and save none up. */
+    * are: two at once at the most. Held, dead, fallen, down or home, they take none and save none up. A
+    * step straight across the screen takes two intervals, as their player's does (Movement.intervalsFor). */
   private def takeEscortSteps(e: EscortState, now: Long): Unit = {
     val p = e.player
     if (!e.walking || p.isDead || p.isFrozen || p.isRooted || p.isStunned || p.isAirborne) { e.lastStep = now; return }
@@ -663,8 +667,9 @@ trait Escorts { this: GameInstance =>
     var due = e.lastStep
     var steps = 0
     while (steps < 2 && now - due >= every) {
+      e.stepIntervals = 1
       escortStep(e, now)
-      due = Movement.nextStepFrom(due + every, now, Mobs.ThinkMs)
+      due = Movement.nextStepFrom(due + every * e.stepIntervals, now, Mobs.ThinkMs)
       steps += 1
     }
     e.lastStep = due
@@ -779,6 +784,7 @@ trait Escorts { this: GameInstance =>
       else {
         p.setPosition(new Position(nx, ny))
         p.setDirection(Direction.fromMovement(dx, dy))
+        e.stepIntervals = Movement.intervalsFor(dx, dy)
         broadcastToInstance(stateUpdate(p))
         true
       }

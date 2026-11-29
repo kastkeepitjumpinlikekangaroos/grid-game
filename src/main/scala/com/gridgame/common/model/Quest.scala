@@ -88,7 +88,7 @@ object QuestDef {
       underway = "The crabs sit on the strand past the trail. Slow going, I know.",
       ready = "The boats can land again. You have a berth here whenever you want one.",
       thanks = "The strand is ours again. Fair winds."),
-    QuestDef(4, "The Restless Dead", giver("mort"), Shambler, 20,
+    QuestDef(4, "The Restless Dead", giver("mort"), Shambler, 22,
       offer = "I bury them and they get up again. The shamblers wander the cypress walks and maul whoever they catch. " +
         "Put them back in the ground for me, and I will see that they stay there.",
       underway = "The shamblers walk under the cypresses, past the trail. They are slow. Do not let that fool you.",
@@ -120,7 +120,7 @@ object QuestDef {
       thanks = "The marble is still. Go with our blessing."),
 
     // ── The Citadel: the fields round its walls, its pastures, its heath, its woodlots ──
-    QuestDef(9, "Straw Men", giver("hollis"), Scarecrow, 6,
+    QuestDef(9, "Straw Men", giver("hollis"), Scarecrow, 8,
       offer = "The scarecrows in the fields round the walls have climbed down off their poles, and they flail at anyone who comes to bring the harvest in. " +
         "They are slow, but one swing will lay you flat. Knock them down for me.",
       underway = "The scarecrows walk the fields just outside the walls. Mind that swing.",
@@ -204,7 +204,7 @@ object QuestDef {
       underway = "The lizards bask on the grass dunes, out past the trail. Mind the poison.",
       ready = "Fine hides, every one. The market will be busy tomorrow.",
       thanks = "Trade is good, thanks to you."),
-    QuestDef(22, "Shadows in the Jungle", giver("quill"), Panther, 20,
+    QuestDef(22, "Shadows in the Jungle", giver("quill"), Panther, 24,
       offer = "Fascinating creatures, the jungle panthers. Quite fascinating. Unfortunately they have chased off my porters and eaten my notes, and now they are eyeing me. " +
         "Do thin them out before they finish the set.",
       underway = "The panthers stalk the jungle all around us. They are fast, so keep your back to something.",
@@ -224,13 +224,13 @@ object QuestDef {
       thanks = "The flats are quiet, apart from the gulls."),
 
     // ── The Necropolis: the burial fields round its gates, its dead wood, its fen, its broken town ──
-    QuestDef(25, "Bones in the Barrows", giver("anselm"), Skeleton, 16,
+    QuestDef(25, "Bones in the Barrows", giver("anselm"), Skeleton, 18,
       offer = "The dead of the burial fields will not lie still. Skeletons claw their way out of the barrows every night, and they come at the living with whatever is left of their hands. " +
         "Lay them to rest.",
       underway = "The skeletons walk the burial fields just past the gates. Strike quickly, they are not slow.",
       ready = "May they rest this time. I will say the words over them.",
       thanks = "The barrows are quiet. Blessings on you."),
-    QuestDef(26, "Wings in the Dead Wood", giver("hester"), GiantBat, 40,
+    QuestDef(26, "Wings in the Dead Wood", giver("hester"), GiantBat, 35,
       offer = "The giant bats roost in the dead wood by the hundred, and at dusk they come down on anyone under the branches. " +
         "I hunt them for a living, but there are too many even for me. Help me thin them.",
       underway = "The bats swarm through the dead wood around us. Keep your guard up.",
@@ -340,7 +340,7 @@ object QuestDef {
       underway = "The bronze bulls roam the cypress hills around us. Their breath burns, so stay out of it.",
       ready = "A labour worthy of the old heroes! The poets will sing of this.",
       thanks = "The hills are safe. Let the poets sing."),
-    QuestDef(43, "The Stymphalian Birds", giver("pholus"), StymphalianBird, 24,
+    QuestDef(43, "The Stymphalian Birds", giver("pholus"), StymphalianBird, 26,
       offer = "The Stymphalian birds nest in the fallen temples, and they shoot feathers of bronze as sharp as arrows. " +
         "My own arrows are not enough. Bring them down with me.",
       underway = "The birds nest among the fallen temples around us. Get in close before they shoot.",
@@ -407,13 +407,13 @@ object QuestDef {
       underway = "They lumber about the pumpkin fields round the town. Mind the fire in their heads.",
       ready = "That is the harvest in, one way or another. The fair will have its pies.",
       thanks = "Not a pumpkin has walked off since. Have a pie."),
-    QuestDef(56, "A Murder of Crows", giver("wren"), CarrionCrow, 20,
+    QuestDef(56, "A Murder of Crows", giver("wren"), CarrionCrow, 23,
       offer = "Every scarecrow I string up in the russet wood, the crows have unpicked by morning, stitch by stitch. " +
         "I have run out of string, and of patience. Drive them off for me.",
       underway = "The crows come down in murders all over the russet wood around us. Each peck is small, but there are many.",
       ready = "Quiet branches at last. My scarecrows will hang a whole night now.",
       thanks = "The wood is quiet. My scarecrows send their regards."),
-    QuestDef(57, "Knights Out", giver("graves"), HauntedArmour, 12,
+    QuestDef(57, "Knights Out", giver("graves"), HauntedArmour, 10,
       offer = "The suits of armour have left the hall, and they are trampling the hedges. The master would be mortified, were the master in. " +
         "Kindly return them to their places. In pieces, if need be.",
       underway = "The suits clank about the manor grounds around us. Slow, but they hit like a falling portcullis.",
@@ -428,7 +428,7 @@ object QuestDef {
 
     // The Tangle: the mangroves, the orchid glades round its town, the canopy, the blackwater, the sunken
     // temple (its traveller's escort, Skye home to the Aerie, is written with the Aerie)
-    QuestDef(59, "Snappers in the Roots", giver("elders"), Caiman, 24,
+    QuestDef(59, "Snappers in the Roots", giver("elders"), Caiman, 28,
       offer = "We are three heads and one vote, and for once all three of us agree. The caimans have taken to waiting " +
         "under the boardwalks, and the boardwalks are where we walk. Thin them out in the mangroves for us.",
       underway = "The caimans lie in the mangroves, over the west bridge and up the north bank. Slow on the mud, but mind the jaws.",
@@ -452,7 +452,7 @@ object QuestDef {
       underway = "The bloodflies swarm over the blackwater around us. Each bite is small, and leaves a little poison.",
       ready = "Fewer fevers already, I am sure of it. My notes will say so.",
       thanks = "The swamp is quieter. My patients thank you, and so does my notebook."),
-    QuestDef(63, "The Marching Floor", giver("sura"), ArmyAnt, 19,
+    QuestDef(63, "The Marching Floor", giver("sura"), ArmyAnt, 15,
       offer = "I have kept this temple a thousand years against floods, thieves and the jungle itself. " +
         "Not against the ants. Their columns march through its halls day and night. Break them for me.",
       underway = "The ants march through the sunken temple around us. Each bite is nothing; there is never one.",
@@ -461,13 +461,13 @@ object QuestDef {
 
     // The Aerie: the high meadows, the star court round its town, the eyries, the windswept steps, the storm
     // fields; then its traveller's escort, Lady Vesper home to the Hollow
-    QuestDef(64, "Counting Sheep", giver("altair"), CloudSheep, 45,
+    QuestDef(64, "Counting Sheep", giver("altair"), CloudSheep, 46,
       offer = "The flocks have grazed the high meadows down to the rock, and now they butt travellers off the edge. " +
         "Nobody up here has ever had to herd anything: we fly. Thin the flocks before someone else goes over.",
       underway = "The sheep graze the high meadows, over the bridges south and east of the town. They come at you in flocks, so keep your feet.",
       ready = "I counted every one, and for once I stayed awake. The meadows can grow back now.",
       thanks = "The meadows are greening again. Mind the edge on your way."),
-    QuestDef(65, "Clockwork Heavens", giver("celeste"), Orrery, 8,
+    QuestDef(65, "Clockwork Heavens", giver("celeste"), Orrery, 6,
       offer = "The star court's instruments have walked out of the observatory, brass heavens and all, and they are not coming back. " +
         "I cannot chart a sky whose planets wander off. Stop them, and mind the planets: they are heavier than they look.",
       underway = "The orreries walk the star court, round the town and up the causeway. Slow, but their planets hit like falling stars.",
@@ -528,13 +528,13 @@ object QuestDef {
       underway = "The tanuki are all over the bamboo around us. Each bite is small, but there is never only one.",
       ready = "Lunch, uneaten! And not a teapot in sight.",
       thanks = "Take a bamboo shoot. I have plenty, now that nobody steals them."),
-    QuestDef(75, "Foxfire", giver("suzaku"), Kitsune, 20,
+    QuestDef(75, "Foxfire", giver("suzaku"), Kitsune, 16,
       offer = "A few foxes on the shrine steps is proper. This many, lighting fires for fun, is not, and a guardian who is a bird of " +
         "fire is in no position to complain about it himself. Put a few of them out for me, quietly.",
       underway = "The foxes sit about the shrine steps around us and throw their foxfire from a few cells off, so close in fast.",
       ready = "The steps are proper again. The shrine thanks you, and so do I, quietly.",
       thanks = "May the shrine's luck walk with you. Mind the lanterns on your way down."),
-    QuestDef(76, "Bath Time Is Over", giver("shiro"), Oni, 12,
+    QuestDef(76, "Bath Time Is Over", giver("shiro"), Oni, 13,
       offer = "The springs are for everyone, and the oni have been sitting in them for a week. I asked them to leave, politely, " +
         "and I have the lump to show for it. Get them out of the water.",
       underway = "The oni lounge in the hot springs around us. Slow, but their clubs are iron: never stand still within reach of one.",
@@ -555,7 +555,7 @@ object QuestDef {
       underway = "The adbots hover about the neon strip round the Core. They keep a few cells off and shout from there, so close in fast.",
       ready = "Silence on the strip. I will file the paperwork. All of it.",
       thanks = "The strip is quiet, by the city's standards. Move along, citizen, and thank you."),
-    QuestDef(79, "Keep Off the Grass", giver("juniper"), Mowbot, 28,
+    QuestDef(79, "Keep Off the Grass", giver("juniper"), Mowbot, 29,
       offer = "I set the mowbots to keep people off the lawns, and they have decided I am people. I have been hiding in the hedges " +
         "since Tuesday. Switch them off, would you? Permanently.",
       underway = "The mowbots trim the green belt's lawns all round us. Quick on their wheels and sharp underneath: keep moving.",

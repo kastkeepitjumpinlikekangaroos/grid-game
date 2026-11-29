@@ -26,6 +26,12 @@ class RegionTitlesTest {
       Seq(Gate("north", "x", "south", padX = 27, padY = 0, padWidth = 7, padHeight = 2, arriveX = 30, arriveY = 6),
         Gate("south", "x", "north", padX = 27, padY = 58, padWidth = 7, padHeight = 2, arriveX = 30, arriveY = 53)))
   }
+  /** ...and one with a wonder out in its wilds, a disc south of its town (design/mmo.md, *Wonders*). */
+  private def zoneWithAWonder(title: String, wonder: String): WorldData = {
+    val z = zone(title, "night")
+    new WorldData(title, 60, 60, z.tiles, z.spawnPoints, "night", z.regions, z.gates,
+      wonders = Seq(Region(wonder, "night", 30, 50, 6)))
+  }
   private val citadel = zone("The Citadel", "sky", hub = true)
   private val wildwood = zone("The Wildwood", "sky")
   private val archipelago = zone("The Archipelago", "sea")
@@ -41,7 +47,8 @@ class RegionTitlesTest {
   private def frame(ms: Long = 16): String = {
     now += ms
     val at = c.getLocalPosition
-    said.frame(c.getWorld, c.getWorld.regionAt(at.getX, at.getY), c.isPlaced, c.zoneChange != null, now)
+    said.frame(c.getWorld, c.getWorld.regionAt(at.getX, at.getY), c.getWorld.wonderAt(at.getX, at.getY), c.isPlaced,
+      c.zoneChange != null, now)
     // RegionPainter letters nothing until the server has placed us
     val r = if (c.isPlaced) said.lettered(now) else null
     if (r == null) null else r.name
@@ -90,6 +97,38 @@ class RegionTitlesTest {
     frames(QuietMs + 100)
     walkTo(30, 28)
     assertEquals(Seq("The Citadel"), frames(ShowMs + 500))
+  }
+
+  @Test def aWonderWalkedIntoIsNamedAndLetteredAsFound(): Unit = {
+    val necropolis = zoneWithAWonder("The Necropolis", "The Soul Well")
+    intoTheWorld()
+    frames(ShowMs + 500)
+    walkTo(30, 3)
+    frames(1000)
+    assertEquals(Seq(), cross("necropolis", necropolis, 30, 6))
+    assertEquals("the wilds", named)
+    // Out of the wilds into the wonder's disc: the pill names it, and its name goes up as something found
+    walkTo(30, 46)
+    assertEquals(Seq("The Soul Well"), frames(ShowMs + 500))
+    assertEquals("The Soul Well", named)
+    assertTrue("lettered as found", said.discovered)
+    // Out of it and back in a moment: named again, not lettered again
+    walkTo(30, 42)
+    assertEquals(Seq(), frames(1000))
+    assertEquals("the wilds", named)
+    walkTo(30, 50)
+    assertEquals(Seq(), frames(1000))
+    assertEquals("The Soul Well", named)
+    // Its town walked into long after is lettered as a town is, and is nothing found
+    walkTo(30, 42)
+    frames(QuietMs + 100)
+    walkTo(30, 30)
+    assertEquals(Seq("The Necropolis"), frames(ShowMs + 500))
+    assertFalse("a town is walked into, not found", said.discovered)
+    // ...and the wonder again, long after: found again
+    walkTo(30, 50)
+    assertEquals(Seq("The Soul Well"), frames(ShowMs + 500))
+    assertTrue(said.discovered)
   }
 
   @Test def nothingIsSaidBeforeTheServerPlacesUs(): Unit = {

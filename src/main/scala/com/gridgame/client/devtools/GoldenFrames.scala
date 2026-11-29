@@ -60,7 +60,8 @@ object GoldenFrames {
     * draws the mouse's pointer where we aim, as the match's window does over every frame. */
   final case class Scene(name: String, map: String, at: (Int, Int), build: Stage => Unit,
                          background: Option[String] = None, character: CharacterId = CharacterId.Wizard,
-                         cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null)
+                         cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null,
+                         wonder: Int = 0)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
 
   /** `at` for a scene set at one of its map's camps (a zone of the MMO's world: where its mobs
@@ -77,6 +78,11 @@ object GoldenFrames {
     * building's inside: design/mmo.md, *Buildings*): where someone coming out of it stands, the door it
     * names (`Scene.door`) in view. */
   val AtADoor: (Int, Int) = (-3, -3)
+
+  /** `at` for a scene set in one of its map's wonders (a zone of the MMO's world: design/mmo.md, *Wonders*):
+    * the scene's `wonder`, its place in the map's list, on the open ground nearest a few cells toward us from
+    * its middle, so its heart is up the screen from us. */
+  val AtAWonder: (Int, Int) = (-4, -4)
 
   /** What a scene is built on. */
   final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null,
@@ -703,7 +709,7 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ rockScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ rockScenes ++ wonderScenes
 
   /** The rock that stands in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): a
     * mountain range rising in three levels, a mesa in two with what stands on it, a volcano's basalt,
@@ -717,7 +723,7 @@ object GoldenFrames {
       Scene("rock_mountain", WorldRegistry.mmoZoneFile("citadel"), (712, 646), s => inTheWorld(s)),
       Scene("rock_mesa", WorldRegistry.mmoZoneFile("dunes"), (271, 124), s => inTheWorld(s)),
       Scene("rock_basalt", WorldRegistry.mmoZoneFile("cinderlands"), (597, 133), s => inTheWorld(s)),
-      Scene("rock_ice", WorldRegistry.mmoZoneFile("tundra"), (285, 333), s => inTheWorld(s)),
+      Scene("rock_ice", WorldRegistry.mmoZoneFile("tundra"), (283, 335), s => inTheWorld(s)),
       Scene("rock_crypts", WorldRegistry.mmoZoneFile("necropolis"), (486, 157), s => inTheWorld(s)),
       Scene("rock_rim", "the_tomb.json", (75, 61), s => ()),
       Scene("rock_cliff", "the_meadow.json", (34, 34), s => ())
@@ -1084,6 +1090,21 @@ object GoldenFrames {
     )
   }
 
+  /** The MMO's wonders (design/mmo.md, *Wonders*), each zone's two (`wonder_<zone>_1`, `_2`): us a few cells
+    * toward the eye from its middle, as the server has just placed us there, so its name is up as it is
+    * walked into (DISCOVERED over it) and the pill names it; two players beside us for scale. Which wonders
+    * there are is the maps' to say, so each zone's is read for it. */
+  private def wonderScenes: Seq[Scene] = WorldRegistry.MmoZones.flatMap { zone =>
+    val wonders = WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(zone)).wonders
+    wonders.indices.map { i =>
+      Scene(s"wonder_${zone}_${i + 1}", WorldRegistry.mmoZoneFile(zone), AtAWonder, wonder = i, build = s => {
+        s.client.isMmoMode = true
+        s.remote(0, CharacterId.Paladin.id, s.cell(6))
+        s.remote(1, CharacterId.Ranger.id, s.cell(13))
+      })
+    }
+  }
+
   /** The MMO's mobs, each at a camp of its own land of its own zone, on its own ground (design/mmo.md,
     * *Mobs*: a mob for each of a zone's five lands, so five scenes a zone, `mobs_<zone>_<land>`): the
     * camp's mobs standing about it facing every way, one of them hurt, and beside us two players for
@@ -1167,8 +1188,10 @@ object GoldenFrames {
       val camp = if (scene.at == AtACamp) loaded.camps(scene.camp) else null
       val giver = if (scene.at != AtTheGiver) null else if (scene.giver != null) loaded.npc(scene.giver) else loaded.npcs.head
       val door = if (scene.at == AtADoor) loaded.gate(scene.door) else null
+      val wonder = if (scene.at == AtAWonder) loaded.wonders(scene.wonder) else null
       val home =
         if (door != null) (door.arriveX, door.arriveY)
+        else if (wonder != null) openNear(loaded, wonder.x + 7, wonder.y + 7)
         else if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
         else if (giver != null) (giver.x - 2, giver.y + 1)
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
@@ -1179,6 +1202,10 @@ object GoldenFrames {
           scene.background.getOrElse(loaded.background), loaded.regions, loaded.gates, loaded.play, Nil, loaded.npcs)
         else if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, Nil, loaded.npcs)
+        // (and one in a wonder with its wonders, which the HUD names, and the landmarks standing in them)
+        else if (wonder != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+          scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, wonders = loaded.wonders,
+          landmarks = loaded.landmarks)
         else new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background))
       val client = new GameClient("localhost", 0, world, "Golden")
@@ -1228,6 +1255,12 @@ object GoldenFrames {
     GLFWManager.terminate()
     println(s"wrote golden frames (${RenderQuality.tierName}) to ${outDir.getAbsolutePath}")
     System.exit(0)
+  }
+
+  /** The open cell of a map's own ground nearest (x, y), nearer the eye before further from it. */
+  private def openNear(w: WorldData, x: Int, y: Int): (Int, Int) = {
+    val cells = for (dy <- -12 to 12; dx <- -12 to 12 if w.isWalkable(x + dx, y + dy)) yield (x + dx, y + dy)
+    if (cells.isEmpty) (x, y) else cells.minBy { case (cx, cy) => ((cx - x) * (cx - x) + (cy - y) * (cy - y), -(cx + cy), cx) }
   }
 
   /** The default framebuffer, as it is about to be shown. */

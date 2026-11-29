@@ -5582,8 +5582,14 @@ def _coolant(d, f, r):
 # The tileset
 # ---------------------------------------------------------------------------
 
+def _footing(d, f, r):
+    """What a landmark stands on (Tile.Footing: the MMO's wonders, design/mmo.md): nothing. The game lays the
+    ground round it under it and draws the landmark's own art over its cells (generate_landmarks.py)."""
+
+
 # (id, name, form, draw function). Ids are atlas columns and must match Tile.scala.
 # (a block with no function of its own is one of the cliffs': CLIFF_TILES, cliff_art.py)
+
 TILES = [
     (0, "grass", GROUND, _grass_tile),
     (1, "water", POOL, _water),
@@ -5724,6 +5730,7 @@ TILES = [
     (136, "server_rack", PROP, _server_rack),
     (137, "container", BLOCK, _container),
     (138, "coolant", POOL, _coolant),
+    (139, "footing", PROP, _footing),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game

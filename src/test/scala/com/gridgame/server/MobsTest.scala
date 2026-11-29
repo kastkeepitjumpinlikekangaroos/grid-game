@@ -290,6 +290,25 @@ class MobsTest {
     (went, blow)
   }
 
+  @Test def aMobChasingStraightAcrossTheScreenGoesAtItsPaceOnTheScreen(): Unit = Sim() { clock =>
+    // A step straight across the screen goes twice as far on it as one down it, and takes two intervals, as
+    // a player's does (Movement.intervalsFor): every step at one, a mob ran across the screen at twice its
+    // pace, and a Jackal's at nearly twice a player's
+    val m = zone(clock, "Jackal")
+    val it = mobs(m).head
+    val p = tough(m.join(CharacterId.Spaceman, it.homeX + 16, it.homeY - 16))
+    m.advance(150)
+    provoke(it)
+    m.advance(150)
+    assertSame("after her", p, it.target)
+    val from = it.player.getPosition
+    m.advance(1000)
+    val (dx, dy) = (it.player.getPosition.getX - from.getX, it.player.getPosition.getY - from.getY)
+    assertEquals(s"straight across the screen: ($dx, $dy)", dx, -dy)
+    // A Jackal's 57ms a step: 17.5 steps a second down the screen, half as many across it
+    assertEquals(s"$dx steps across the screen in a second", 8.75, dx.toDouble, 1.0)
+  }
+
   @Test def theOnesThatLumberAreSlowAndHitHardTheOnesThatRunAreQuickAndHitLightly(): Unit = {
     val (yetiWent, yetiBlow) = paceAndBlow("Yeti")
     val (jackalWent, jackalBlow) = paceAndBlow("Jackal")

@@ -29,7 +29,10 @@ whoever reaches them first (*Escorts*). And since 2026-11-28 **every zone has bo
 its players do** (*Bots*): taking its quests, clearing its camps, picking up its gold and dropping it all
 when they die, coming and going through its gates, thirty of them while nobody else is in it and fewer as
 players come; most leave everyone be until struck, and one in five sets upon whoever it sees out in the
-wilds. Nothing on a player's screen tells one from a player. A match is told as it always was: none of
+wilds. Nothing on a player's screen tells one from a player. And since that day **every zone has two
+wonders** out in its wilds (*Wonders*): places made to be found and looked at, each with something very big
+standing in it (a dragon's skeleton to walk under the ribs of, a pit of ghost-fire in a ring of monoliths),
+its name lettered as it is walked into. A match is told as it always was: none of
 this is a match's.
 
 ## The world: The Realm
@@ -416,6 +419,86 @@ standing on open ground clear of the pads, a walk from the zone's ground reachin
 pad, no line of cells a shot flies over joining its ground to an edge it shares with a neighbour, every
 gate's pair leading back to it, and nothing on its apron walked on or flown over. What each zone seats is what a
 zone server was measured to hold of it (*How many it holds*, *A zone's seats*).
+
+## Wonders
+
+The owner's, 2026-11-28: "For each zone in the MMO there should be areas which look more spectacular that
+players would gawk at as they explore. This is generally to encourage exploration". Until then a zone's
+wilds were its five lands and the places set out in them (*The world*), all of them made of the terrain's
+own tiles, none of which stands taller than a tree: a farmstead, a stone circle and a ruined fort are
+somewhere to fight, and nothing to stop and look at.
+
+- **Every zone has two wonders**, each a piece of ground a screen or two across laid out by hand
+  (`scripts/realm_wonders.py`), unlike anything else in its zone, with **landmarks** standing in it: things
+  many times a character's height, each one picture (`scripts/generate_landmarks.py`), which the client
+  draws over the map (`WorldData.wonders`, `landmarks`; *How it is drawn*, below).
+
+  | Zone | Its wonders |
+  |---|---|
+  | The Tundra | **The Frozen Leviathan**, out on the bay's ice in the ice fields, a spur off the trail from the town: a berg of blue ice lying long on the ice, six people tall, and frozen in it whole a sea-beast, its dark bulk seen through the ice, its head at the berg's near end with its jaws open and one eye open with a cold light in it, its fin and its tail's fluke standing out of the berg's top crusted in snow; round it the ice cracked where it heaved, a hole of dark water at its head, and slabs of the bay's ice heaved up on their edges in a broken ring. **The Frostfall**, in the crags under the range, up a spur from the west road: a waterfall frozen as it fell, a curtain of fluted blue ice five people tall hanging in the corner of a cirque of dark rock, icicles fringing its lip and light inside it, the plunge pool frozen across the cirque's floor and out before it, and on the pool columns of ice standing free, to walk between. |
+  | The Wildwood | **The Elder Oak**, in a clearing of the old wood, a spur off its trail: the one colossal tree of the world, its trunk four cells across on a flare of roots, forking low into a crown that spreads wide rather than tall (nearly a screen across), so it is in sight from where people come at it: an arm of it reaches out over the way to its door and another over its pool, sweeping down either side of the trunk with lanterns hung along both, limbs out to either side, the crown's back high behind, motes and falling leaves under it; a doorway in its roots lit by somebody's hearth, a way to it passing under two of its roots that arch up out of the ground, a pool at its foot. **The Fairy Ring**, on the downs, a spur off their trail (the glades it was planned for are the town's own land, all of them within sixty cells of its rim): seven toadstools as tall as houses in a ring round a floor of moss, red capped and spotted white, their gills lit from beneath, clumps of little ones between them, motes rising off them. |
+  | The Archipelago | **The Drowned Galleon**, on the tide flats by the trail across them: a great ship broken in two, its stern half settled and leaning with its castle's windows and the lantern on its taffrail still lit and its red sails torn on its masts, its bow half reared up on its broken end with its gilded figurehead high over the open ground under its keel, five cells of sand between them to walk through and its cargo spilled there, gold gleaming in burst chests; pools the tide left round it. **The Kraken's Reach**, out in the lagoon off the coves, a spur through the coves to it: a deck of planks with boulders on its corner and a ring of the kraken's arms risen out of the water round it, curling over it, one coiled about a ship's anchor, its eye under the water off the deck lighting now and then; a pier five wide from the coves' shore to the deck, passing under a loop of one of its arms. |
+  | The Necropolis | **The Wyrm's Rest**, in the dead wood, far in its north-west: a dragon's skeleton lying along a way one walks under its ribs, eight pairs of them arching over a way seven wide from one length of spine, its skull at the way's end with a light still in its eye, the bones of its wings raised either side of its shoulders, lanterns burning low along its flanks. **The Soul Well**, in the fen: a pit in a round wall of old stone with a column of ghost-fire standing six characters high out of it, and round it a ring of seven monoliths three characters tall, their runes lit by turns, two leaning and one snapped off, the graves of those who came in rings beyond them. |
+  | The Citadel | **The Kingsblade**, on the heath a dozen cells north of its trail: a sword six people tall driven into a heap of old grey stone, broad-bladed, runes down its fuller catching the light, a guard of gold set with a ruby and a pommel with a sapphire, two old banners tied to its quillons (crimson with a crown, blue with a star) blown out to the right, and a shaft of sunlight falling on it, dust drifting in it; round its heap the ground worn bare by those who came to try it, their shields left planted in a ring (a kite shield by a sword, a round one on a helm, a heater against a spear), and an avenue of banners cobbled in to it from the trail's side, so whoever comes up it walks straight at the sword. **The King's Game**, in the pastures a dozen cells west of their trail: a chess board laid in the meadow, eight squares by eight of three cells each, pale flagstone and dark slate, the turf of the meadow round its edge, and on it nineteen pieces of white and black marble in the middle of a game, the kings four people tall with a glint of sun on their crosses, a knight's horse head turned to its rival, rooks with their battlements, bishops with their slit mitres, pawns; Black's queen taken and lying on her side in the grass beside the board, the felt of her base showing; banners at its corners. No two pieces stand on squares side by side, so the ground between them is roomy, and the game is somewhere to fight among. |
+  | The Colony | **The Fallen Ark**, in the salvage fields of the plain's north-west, a spur off the trail up its west side coming round to its east: a starship come down long ago, a broken length of its hull as long as a street lying sunk a third of its depth in the dust across the wonder's middle, turned a little from across the screen so its stern is the nearer end. White plates in their seams, a row of portholes with a few still lit, its faded orange livery, a hatch, scorched along its belly, dust drifted against its side and settled on its back; its fin standing swept from its back near the stern, a ringed star faded on it and its lamp blinking. At the stern the bell of its engine hangs swung round on its mount, banded where the heat tempered it, the core in its throat still burning cyan, looking back down the furrow the ship ploughed coming in from the east: gravel between banks of cracked earth, pieces of its plating stuck in them, salvagers' masts at its mouth toward the spur. Its broken end is torn open, the plating ripped back so its frames show and its dark inside with the dust blown into it, stringers standing out of the break, cables hanging, one sparking, a red lamp still lit in the tear; past it two of its frames stand on their own, arches to walk under, plating and a red lamp still on the first. Deck plates lie in the dust round it, its cargo spilled. **The Singing Shards**, on the crystal flats a dozen cells off their trail: the crater that grew them, a pit with a rim of glassed rubble and its floor the violet and cyan light they came from, small crystals breaking out of it; round it six crystals many characters tall in a ring, bursts of prisms of violet and of cyan as tall as towers and great single ones leaning out from the pit, each lit from inside and pulsing in its own time, clumps of small ones between, motes rising out of the crater. |
+  | The Cinderlands | **The Titan's Forge**, on an island in the caldera's lava off its south-east shore, a spur off the ring trail coming up to its causeway: the island cinder with a floor of pale ash, and on it the Titan's anvil, the size of a house, broadside to whoever comes up, on a plinth of basalt in two steps: black iron, its face worn bright, its horn reaching out over the lava, its heel squared, runes of fire along its side and round its plinth, chained down to rings at the plinth's corners, the Titan's hammer laid along its face, and metal still molten on the face, running down its side to a groove in the plinth and dripping off it; beside it the Titan's hearth, a dome of basalt blocks with the fire in its mouth and embers going up its iron chimney. The causeway runs up the screen from the shore to the island, eight cells of cinder between two kerbs of basalt, braziers burning along it. **The Phoenix Roost**, in the basalt stands by the caldera's west shore, beside the ring trail: a spire of black basalt columns, magma in the cracks between them, a nest of scorched branches on its top as wide as a house with embers in it, and in the nest a phoenix of fire, its wings raised and half spread, its crest streaming back and its tail spilling over the rim, embers coming off it; round the spire's foot the ground burnt to ash and strewn with its feathers of flame, still burning, and a broken ring of the stands' basalt round that. |
+  | The Dunes | **The Sun Pyramid**, in the sand sea, up a spur from its trail: a smooth pyramid of white limestone twelve cells a side and six people high, its face to the sun white and the other tan, a capstone of gold that shines, and at the foot of its lit face a gateway with a dark door, a winged sun of gold inlaid over it; a court of flagstones across its foot and an avenue of them running from the court to the edge of the sand, four pairs of obelisks of red granite along it with tips of gold that catch the sun (the last on the left snapped off), braziers at its mouth; on the court's left a sphinx as long as a house couched on a bed of limestone, its forepaws out toward the avenue, a king's face under a headdress striped lapis and gold, its eyes inlaid. **The Sky Arch**, in the mesas, up a spur from the west road: a natural arch of red sandstone five people high standing across the way, its two legs pinched where the wind has worn them and banded with the rock's beds, grooves cut along the softer ones, streaked dark where the rain runs down, and its span a long beam of pale caprock along the sky, flat on top like a road, dust blowing off it; a way five wide under it on cracked red earth; off its right foot a boulder of the pale rock the size of a house balanced on a neck of the red, and hoodoos round it, spires of the banded rock each with a cap of the pale; outcrops of the mesas' rock and cactus beyond. |
+  | The Acropolis | **The Colossus**, at the water's edge on the terraces' cape, at the end of a trail on down the cape from where the terraces' trail ended: Helios in bronze, nine people high, standing astride the way front on, looking out over the sea, a foot on a plinth of white marble either side of a way five wide, armed as a hoplite: a cuirass cast with a hero's chest, a skirt of straps under it, greaves on his shins, a great round shield on his arm with the sun on it in gilt, a crown of gilt rays on his curls, his cloak gone green with the sea air streaming out behind him, and in his other hand, flung up and out over the trail that comes to him, a torch burning, embers going up from it. Round his feet a court of marble flagstones, square to the world (a diamond on the screen), its far corner on the land and its near corner standing out over the sea as a quay; tripods of bronze two people high with fire in their bowls flank the way in front of him, columns stand at the court's side corners and cypresses on the land behind. He is seen whole coming down the trail to him from behind and to his torch's side (his shield and cloak are on the far side, so nothing of him is over whoever comes until the last steps, between his legs), and from beside his raised arm, where his name comes up. **The Wooden Horse**, in a meadow of flowers and long grass among the olive groves, up a spur from the west road (the meadows it was planned for are the town's round, all of them within sixty cells of its rim): a horse of planks seven people high standing broadside across the screen, its head to the right, each pair of its legs on a trolley of timber with great spoked wheels and a way under its belly between them; planked and nailed, a Greek key painted red along its flank, a mane of slats, a tail of rope, a bridle and a breastplate of bronze, a painted eye; in its belly a hatch hanging open and a rope ladder down from it to the ground. Off its tail the timber crane it was raised with still stands, its hook hanging, its makers' sacks and a cart by it; off its head the camp they left, tents round a fire. |
+  | The Hollow | **Old Jack**, in a clearing of the russet wood, down a spur from its trail that comes round to his face (the pumpkin fields it was planned for are the town's round but for a strip along the Necropolis's border, in its blend and by the east road): a pumpkin the size of a house carved with a sly face, slanted eyes and a jagged grin, the candle inside him coming and going through them and his light pooling round him; his lid cut round his stem, his leaves and vines spread at his foot, a crow on his shoulder and one on his stem. Round him his smaller kin, carved and lit, startled or grinning, and a pair not carved yet; the patch he grew in run wild in two fields either side of the clearing, a scarecrow, haystacks, candles on the ground where the spur comes in, and over him a dead tree full of the russet wood's crows. **The Rose Window**, in the manor grounds, up a spur from their trail to the mouth of its nave: a ruined abbey, its nave running straight up the screen, cobbled and strewn with fallen leaves, under three pointed arches of grey stone on clustered piers (the middle one broken, its stump reaching out over the way, its other pier snapped off, ivy on them), lanterns along it; and at its head its west wall standing alone, front on, its right shoulder broken away, buttresses stepped at its corners, ivy up its left side, a pointed doorway through its foot to the graves behind, and over the door the great rose, still glazed, red and blue and gold and green and violet in its tracery, lit from behind by the dusk, its colours thrown on the nave's floor in front of the door; graves in rows either side of the nave. |
+  | The Tangle | **The Jaguar Gate**, in the sunken temple on the east bank, a spur off the trail down the bank coming over to its forecourt: a jaguar's head of the temple's ochre stone as wide as a house is long, front on, its jaws open down to the ground and the way into a court of the temple through them, under fangs as long as a man; a scowling brow under a carved frieze, eyes of jade lit green, a broad nose over heavy whisker pads, rosettes carved over its brow and down its cheeks, spools of jade in its ears; a strangler fig rooted on its crown between its ears, its roots poured down over the brow and both sides of the face to the ground, vines hanging from its brow, moss on its crown. The court's two front walls run back from the head's ends (a V on the screen with the head at its foot) and its far walls stand broken; inside it flagstones through moss, stelae carved with a jaguar's mask and columns of glyphs at its sides, where they are seen beside the head, jade statues, urns and glowing toadstools; before the jaws a forecourt of flagstones, a leaning stela and a broken one at its corners. **The Moon Lotus**, out on the black water of the channel off the blackwater's west shore, at the end of a spur through the bog to where its boardwalk comes ashore: a lotus as wide as a house open on the water, three rings of petals moon-white inside and pink outside, the near ones of its inner rings showing their pink backs, and in its heart its seed pod, a harvest moon of pale gold with its seeds for craters, all of it lit from within and its light lying on the water; round it its buds standing out of the water on stalks taller than a man, shut and glowing at their tips, two opening on the light inside them, and its pads, three people across, their rims turned up and red beneath; a deck of planks before it and a boardwalk five wide from the deck to the shore, glowing toadstools where it lands. |
+  | The Aerie | **The Great Orrery**, on the tip of the star court's causeway north of the arm's trail, up a spur that comes to it from its left (from in front only its plinth is in sight until one is at its foot): the court's armillary of brass, on a round plinth of marble stepped twice, banded with the midnight star paving and set with stars, a drum of brass and its gears on it; on its column rings within rings, the meridian standing face on, the horizon marked in degrees, the zodiac's band in midnight enamel set with gold stars, a colure, a smaller sphere of three rings inside them, a polar axis through them all, and in the heart of it a sun of gold that shines; round it on long arms of brass from collars on its column its worlds, a red one low on the left and a blue one on the right each with its moon on a wire, a violet one and a ringed gold one high and swung back. Round its plinth a court of the midnight star paving square to the world in a border of flagstones, columns at its corners and banners, the court's great telescope on its left raised to the sky on a pier of marble and its celestial globe on its right, the constellations on it in gold. **The Drifting Isles**, off the outer bend of the windswept steps, at the end of a spur out from the arm's trail: a terrace of flagstones on the very tip of the land, columns either side of its far corner and banners at its side corners, and round it in the sea of cloud islets of rock hanging over the cloud, grass and pines on them and creepers hanging from under their rims, their undersides tapering to points, their shadows on the cloud below: the greatest out to the left, two columns of something built there once still standing on it under their lintel, a stream crossing it and falling off its edge into the cloud; two smaller ones higher out to the right, their water falling too; lumps of bare rock afloat between. |
+  | The Shogunate | **The Nine-Roof Pagoda**, on the shrine steps north of their trail, up a spur off it that comes round to an avenue of flagstones in from the west (walked down it, the pagoda is in sight whole, down the screen ahead; come at from in front, its top is off the screen until one is at its platform): a pagoda of vermilion and white six people high on a platform of stone, nine roofs of dark blue-grey tile one over the other, each a little smaller than the one under it, their eaves swept up at the corners with a fascia of vermilion under each and a red lantern hung at every corner of every roof, a red storey with its railing between each two, a spire of bronze on the top roof, its nine rings on their mast and its water-flame gone green; petals blowing off it. Its court of flagstones in raked gravel, cherries round it with their petals under them, maples and moss; stone lanterns in pairs along the avenue and two great lanterns of bronze at its mouth into the court, lit; and beside the avenue the temple's bell in its tower, four vermilion posts under a roof of tile, the great bell of bronze gone green in its folds, the log that strikes it slung on ropes. **The Sea Gate**, off the shrine steps' tip, where its north-east shore runs straight down the screen with the open sea to its right, a short spur off the trail from tip to tip to a court of flagstones on the shore: a torii of vermilion five people high standing in the sea, its two great pillars black at the foot where the water laps them, each braced by two smaller legs along the pier and tied to them by short beams (the gate of Itsukushima, which stands in the sea on its own feet), the plaque between its lintels, and over all its upper lintel capped black and swept up at both ends against the sea; a pier of red planks five wide out along the world from the court, under the torii and on to a landing past it in the open sea, so whoever walks out has the gate in sight the whole way, down the screen ahead (seen three-quarters on, the planks being square to the world); stone lanterns two people high standing in the water in pairs along the pier, their windows lit, some mossy; and off the pier's south side the wedded rocks, a great rock and a small one roped together with a sacred rope of straw, its paper streamers hanging, a small torii and a pine on the great one; mist off the water at the gate's feet. |
+  | The Metropolis | **The Idol**, in the neon strip's south-west corner (the strip's corners are all of it sixty cells past the town's rim), at the end of a spur straight down from the west road (walked down it, she is ahead, down the screen, in sight whole): on a round dais of dark steel, its emitters and its light strips lit, a singer made of light standing on the beam it throws, five people high and all of her light (the glow, added: she hides nobody, and the plaza under her is open ground to fight across): one arm flung up, the microphone at her lips, her twin tails of magenta streaming, a flared dress and boots, a face singing, scanlines across her and one band of her slipped sideways as a hologram glitches, scan rings round her, notes floating off her song; on masts at the plaza's left and right corners the projectors that throw her, their lenses lit and their cones of light pointed at her. The plaza is the strip's wet asphalt (nothing pale stands or lies up the screen from her: over pale steel, or a mast's light, she burnt out to white), an apron of steel along its near edges and panels of lit glass in its left, right and near corners, a walk of flagstones in to it from the north, neon signs and vending machines round it. **The Sun Engine**, in the reactor park, where the east trail from the town ends at the park's own trail, so whoever walks out of the town to the east walks straight at it: a torus of steel as wide as a house is long lying on four pylons banded black and yellow, its field coils dark round its tube; a cage of four steel ribs rising from it over the pylons and meeting high over it in a crown, a red lamp on its mast; and in the cage, held in the torus's hole, a sun burning, white at its heart, gold, a corona round it, arcs of plasma leaping off it to the ribs, its light warm on the wet asphalt of the yard; round the yard a ring of the reactor's glowing coolant, broken on the west for a walkway of steel in between two capacitor coils as tall as a house is high, arcs crackling off their crowns; masts and plasma cores round the ring. Under the torus between its pylons one walks in under the sun. |
+
+- **They are where a walk through the zone's wilds ends**: each 60 cells and more out past the town's rim
+  and 150 from the other (`map_audit.wonder_problems`), in two different lands but for the Shogunate's (both
+  on its shrine steps' peninsula, one up its slope and one off its tip; the land round a town ends inside
+  those 60 cells, so no wonder stands in one); a trail to each, a spur off one that was there ending short of
+  the wonder's edge or one passing a dozen cells off it. So going to see both is a walk through
+  most of a zone. Six stand in water or cloud, reached by a pier, a causeway or a boardwalk (the Kraken's
+  Reach, the Titan's Forge, the Colossus's quay, the Moon Lotus, the Drifting Isles, the Sea Gate).
+- **A wonder is somewhere to look, and is left alone**: no camp stands within 30 cells of its edge (a
+  mob's leash: whoever stands looking is out of every mob's reach), no spot for the zone's chest within
+  12, and nobody with a quest stands in one. Players are another matter: it is the zone's ground like any
+  other, with cover of its own to fight round.
+- **Its name is lettered as it is walked into**, big across the screen in its zone's colours under a
+  line that says DISCOVERED, and the HUD's pill names it while we stand in it, where it said THE WILDS
+  (*How it looks*): by a region's rules (not again within twenty seconds of leaving it). A wonder is a
+  `Region` to the client for that and for nothing else: it has no people, nobody arrives in it, and a
+  zone's one region is still its town.
+- **A landmark is nothing to the game.** The cells it stands on are `footing` in the map (a tile that
+  nobody walks or shoots through and that draws nothing: `Tile.Footing`), so a server never asks where a
+  landmark is, a shot stops at its foot as at a wall, and the ground under an arch is open ground like any
+  other. What stands above its footing stops nothing: a shot flies under a rib and past a monolith's top.
+- **How it is drawn** (client/render/CLAUDE.md, *A landmark is drawn in upright strips*): in the depth pass
+  with the walls and the players, cut into upright strips each as deep as the cell of its footing under it,
+  so whoever walks round one is in front of the part they are in front of, and whoever walks under an arch
+  passes from behind it to in front of it; **it fades to a third while it hides us**, since what stands
+  that tall covers the ground behind it for a screen's height: only where its picture is solid over us, never
+  in an arch's opening or under a belly, where we are seen through it (and only for us: everyone's name and
+  health are drawn over the frame as always); what is lit in it (a rune, an eye, a column of fire) is a second
+  picture laid over it as light, rising and falling; and it sheds lights of its own and throws a few
+  sparks, wisps or motes into the air. A zone's landmarks are in graphics memory only while it is the zone
+  drawn (8 to 19 MB: 107 kinds of landmark in all, 4 to 16 a zone).
+- **Made as the rest of the world is** (scripts/CLAUDE.md, *The MMO's world*, *Landmarks*): a zone's layout
+  names its wonders and where each stands (`generate_realm.ZONES`' `wonders`), they are laid before
+  anything else is put in the wilds, and the zone's map carries their names and discs and where each
+  landmark is anchored. Adding them made every zone again where it has one (its places, camps, spots for
+  its chest and wild givers are found on the ground as the wonders leave it), so fifteen quests ask for anew
+  (*Quests*: Old Mort's Shamblers 20 to 22, Hollis's Scarecrows 6 to 8, Quill's Panthers 20 to 24, Anselm's
+  Skeletons 16 to 18, Hester's Bats 40 to 35, Pholus's Birds 24 to 26, Wren's Crows 20 to 23, Graves's Armours 12
+  to 10, the Elders' Caimans 24 to 28, Sura's Ants 19 to 15, Altair's Sheep 45 to 46, Celeste's Orreries 8 to 6,
+  Suzaku's Kitsune 20 to 16, Shiro's Oni 12 to 13, Juniper's Mowbots 28 to 29: each still between two thirds and
+  all of what its zone holds), and every quest's table row says what its zone holds now.
+- **Not built** (*Not built yet*): a discovery kept or rewarded (a wonder found is found again every
+  visit, and pays nothing); anything that points the way to one but its trail; a sound.
+- **My calls, which the owner hasn't seen** (2026-11-28 and 29): that spectacle here means size, so a new way
+  to draw things far bigger than a tile, rather than more places made of tiles; two a zone; every name and
+  every wonder (the twenty-eight drawn so that no two are alike: one skeleton, one giant figure, one giant
+  tree, one ring of standing stones); that they are announced as found; that mobs keep off them; the fade.
+  The landmarks were drawn by a run of agents a few zones each (plans/mmo-wonders.md, its progress log), every
+  one looked at in the game; nobody has seen their glows rise and fall or their particles, which stills don't
+  show.
 
 ## Going in, and leaving
 
@@ -877,7 +960,9 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   from), the nearest; **or, hurt, upon the nearest within 24 cells**
   (`Mob.ProvokedCells`), since most of the roster strikes from further off than a mob looks: shot from
   across the screen, it comes. It walks at them at its character's own pace (`Movement`: a slow
-  lengthens its step, a root or a hold stops it, as they do a player's), straight while the straight
+  lengthens its step, a root or a hold stops it, as they do a player's; and a step straight across the
+  screen takes two of its intervals, as anyone's does, `Movement.intervalsFor`: every step at one, a
+  mob ran across the screen at twice its pace, a Jackal's at nearly twice a player's), straight while the straight
   way is open and otherwise round what is in it (a search of the ground within fourteen cells of it,
   breadth first, kept as its route until its prey moves or something new stands in the way), and
   strikes with its primary once they are within its blow's reach and nothing solid is between, every
@@ -957,74 +1042,74 @@ be spread around the world rather than in the city for the zone").
   | Zone | Who | Where they stand | Their quest | To kill | Pays (*Gold*) |
   |---|---|---|---|---|---|
   | The Citadel | Captain Aldric, Captain of the Watch | the town, before its fountain | Rats in the Orchards | 50 Giant Rats (of the orchards' 55) | 350 |
-  | | Reeve Hollis, Reeve of the Fields | the town, beside them | Straw Men | 6 Scarecrows (of the fields' 9) | 160 |
-  | | Elsie, Goosegirl | the pastures | A Gaggle Too Many | 35 Geese (of 45) | 210 |
-  | | Sir Edric, Knight Errant | the heath | Ogres on the Heath | 15 Ogres (of 22) | 480 |
-  | | Hew, Woodcutter | the woodlots | Badger Holes | 18 Badgers (of 24) | 160 |
+  | | Reeve Hollis, Reeve of the Fields | the town, beside them | Straw Men | 8 Scarecrows (of the fields' 12) | 210 |
+  | | Elsie, Goosegirl | the pastures | A Gaggle Too Many | 35 Geese (of 40) | 210 |
+  | | Sir Edric, Knight Errant | the heath | Ogres on the Heath | 15 Ogres (of 20) | 480 |
+  | | Hew, Woodcutter | the woodlots | Badger Holes | 18 Badgers (of 28) | 160 |
   | The Wildwood | Rowan, Forester of the Wildwood | the town, before its pond | Tusks in the Downs | 40 Wild Boars (of the downs' 40) | 400 |
   | | Mother Briony, Herbwife | the town, beside them | Spores in the Glades | 25 Sporelings (of the glades' 30) | 150 |
   | | Corwin, Warden of the Old Wood | the old wood | The Stags Run Wild | 15 Stags (of 20) | 150 |
-  | | Old Pike, Fisherman | the lakes | Snapping Shallows | 18 Snapping Turtles (of 24) | 610 |
-  | | Morwen, Witch of the Mire | the mire | Toads of the Mire | 12 Giant Toads (of 15) | 310 |
-  | The Tundra | Bjorn, Hunter of the North | the town, by the fir on its frozen pond | The White Hunters | 25 Yetis (of the taiga's 30) | 750 |
-  | | Ingrid, Frost-Seer | the town, beside them | Snowmen on the March | 18 Snowmen (of the snowfields' 24) | 500 |
+  | | Old Pike, Fisherman | the lakes | Snapping Shallows | 18 Snapping Turtles (of 26) | 610 |
+  | | Morwen, Witch of the Mire | the mire | Toads of the Mire | 12 Giant Toads (of 12) | 310 |
+  | The Tundra | Bjorn, Hunter of the North | the town, by the fir on its frozen pond | The White Hunters | 25 Yetis (of the taiga's 33) | 750 |
+  | | Ingrid, Frost-Seer | the town, beside them | Snowmen on the March | 18 Snowmen (of the snowfields' 21) | 500 |
   | | Olaf, Ice Fisher | the ice fields | Penguin Trouble | 45 Penguins (of 65) | 270 |
   | | Sigrun, Guide of the Crags | the crags | Rams on the Ridge | 15 Crag Rams (of 16) | 150 |
-  | | Yuki, Keeper of the Springs | the hot springs | Monkey Business | 24 Snow Monkeys (of 28) | 170 |
-  | The Archipelago | Captain Marlo, Harbourmaster | the town, by the pool on its middle island | Claws on the Strand | 25 Reef Crabs (of the strand's 30) | 680 |
+  | | Yuki, Keeper of the Springs | the hot springs | Monkey Business | 24 Snow Monkeys (of 32) | 170 |
+  | The Archipelago | Captain Marlo, Harbourmaster | the town, by the pool on its middle island | Claws on the Strand | 25 Reef Crabs (of the strand's 33) | 680 |
   | | Tobias, Hide Trader | the town, beside them | Lizards in the Dunes | 18 Monitor Lizards (of the grass dunes' 24) | 490 |
-  | | Professor Quill, Naturalist | the jungle | Shadows in the Jungle | 20 Panthers (of 28) | 180 |
-  | | Salty Jan, Smuggler | the coves | Seals in the Coves | 10 Bull Seals (of 14) | 320 |
-  | | Pip, Mudlark | the tide flats | Spitters on the Flats | 40 Mudskippers (of 45) | 280 |
-  | The Necropolis | Old Mort, Gravekeeper | the town, before its great tomb | The Restless Dead | 20 Shamblers (of the cypress walks' 30) | 520 |
-  | | Brother Anselm, Chaplain of the Barrows | the town, beside them | Bones in the Barrows | 16 Skeletons (of the burial fields' 24) | 130 |
-  | | Hester, Bat Hunter | the dead wood | Wings in the Dead Wood | 40 Giant Bats (of 40) | 240 |
-  | | Lady Elspeth, Ghost of the Fen | the fen | Lights in the Fen | 35 Wisps (of 44) | 210 |
+  | | Professor Quill, Naturalist | the jungle | Shadows in the Jungle | 24 Panthers (of 36) | 220 |
+  | | Salty Jan, Smuggler | the coves | Seals in the Coves | 10 Bull Seals (of 12) | 320 |
+  | | Pip, Mudlark | the tide flats | Spitters on the Flats | 40 Mudskippers (of 40) | 280 |
+  | The Necropolis | Old Mort, Gravekeeper | the town, before its great tomb | The Restless Dead | 22 Shamblers (of the cypress walks' 33) | 570 |
+  | | Brother Anselm, Chaplain of the Barrows | the town, beside them | Bones in the Barrows | 18 Skeletons (of the burial fields' 28) | 140 |
+  | | Hester, Bat Hunter | the dead wood | Wings in the Dead Wood | 35 Giant Bats (of 35) | 210 |
+  | | Lady Elspeth, Ghost of the Fen | the fen | Lights in the Fen | 35 Wisps (of 40) | 210 |
   | | Sir Roland, Last Knight of the Old Town | the broken town | Stone Wings | 6 Gargoyles (of 8) | 190 |
   | The Colony | Kessa, Colony Foreman | the town, before its core | Scrap Run | 32 Scrap Drones (of the salvage fields' 32) | 220 |
-  | | Marshal Okoro, Colony Marshal | the town, beside them | Worms Under the Plain | 12 Dustworms (of the dust plain's 16) | 340 |
+  | | Marshal Okoro, Colony Marshal | the town, beside them | Worms Under the Plain | 12 Dustworms (of the dust plain's 18) | 340 |
   | | Tamsin, Mining Engineer | the canyons | Rogue Drills | 20 Drill Bots (of 30) | 640 |
   | | Rook, Colony Scout | the scrub | Stalkers in the Scrub | 24 Scrub Stalkers (of 32) | 220 |
-  | | Doctor Lin, Crystallographer | the crystal flats | Living Crystal | 18 Shardlings (of 24) | 130 |
-  | The Cinderlands | Varga, Forgemaster | the town, before its crater | Cooling the Slag | 20 Magma Brutes (of the basalt stands' 21) | 600 |
-  | | Captain Drogan, Captain of the Ashguard | the town, beside them | Hounds of the Forge | 25 Ash Hounds (of the burnt forest's 28) | 200 |
-  | | Sabine, Glasswright | the glass flats | Glass Horns | 15 Glasshorns (of 22) | 500 |
+  | | Doctor Lin, Crystallographer | the crystal flats | Living Crystal | 18 Shardlings (of 20) | 130 |
+  | The Cinderlands | Varga, Forgemaster | the town, before its crater | Cooling the Slag | 20 Magma Brutes (of the basalt stands' 24) | 600 |
+  | | Captain Drogan, Captain of the Ashguard | the town, beside them | Hounds of the Forge | 25 Ash Hounds (of the burnt forest's 32) | 200 |
+  | | Sabine, Glasswright | the glass flats | Glass Horns | 15 Glasshorns (of 18) | 500 |
   | | Pyrrha, Firewalker | the lava fields | Fire Underfoot | 20 Salamanders (of 28) | 160 |
   | | Zoltan, Demonologist | the ash dunes | Imps in the Ash | 50 Cinder Imps (of 70) | 250 |
   | The Dunes | Zahir, Caravan Master | the town, before its tomb | Jackals on the Road | 60 Jackals (of the sand sea's 80) | 480 |
-  | | Nefret, Keeper of the Lost City | the town, beside them | Tomb Scarabs | 35 Scarabs (of the lost city's 45) | 180 |
-  | | Old Wiley, Prospector | the mesas | Prickly Neighbours | 10 Saguaros (of 15) | 300 |
-  | | Azhar, Spirit of the Oases | the oases | Hippos at the Water | 10 Hippos (of 14) | 340 |
-  | | Sekhem, Warden of the Boneyard | the boneyard | Vultures Circling | 18 Vultures (of 24) | 130 |
-  | The Acropolis | Thalia, Oracle of the Acropolis | the town, before its temple | Statues That Walk | 20 Marble Colossi (of the olive groves' 30) | 680 |
+  | | Nefret, Keeper of the Lost City | the town, beside them | Tomb Scarabs | 35 Scarabs (of the lost city's 50) | 180 |
+  | | Old Wiley, Prospector | the mesas | Prickly Neighbours | 10 Saguaros (of 12) | 300 |
+  | | Azhar, Spirit of the Oases | the oases | Hippos at the Water | 10 Hippos (of 16) | 340 |
+  | | Sekhem, Warden of the Boneyard | the boneyard | Vultures Circling | 18 Vultures (of 20) | 130 |
+  | The Acropolis | Thalia, Oracle of the Acropolis | the town, before its temple | Statues That Walk | 20 Marble Colossi (of the olive groves' 26) | 680 |
   | | Melissa, Beekeeper | the town, beside them | The Swarm | 25 Giant Bees (of the meadows' 35) | 130 |
-  | | Theron, Hero of the Hills | the cypress hills | Bulls of Bronze | 8 Bronze Bulls (of 10) | 260 |
-  | | Pholus, Archer of the Temples | the fallen temples | The Stymphalian Birds | 24 Stymphalian Birds (of 32) | 170 |
-  | | Dione, Vintner of the Terraces | the terraces | Satyrs in the Vines | 15 Satyrs (of 20) | 140 |
-  | The Hollow | Burgomaster Grimm, Burgomaster of the Hollow | the town, before its statue | Keep Off the Moors | 40 Werewolves (of the moors' 40) | 400 |
+  | | Theron, Hero of the Hills | the cypress hills | Bulls of Bronze | 8 Bronze Bulls (of 12) | 260 |
+  | | Pholus, Archer of the Temples | the fallen temples | The Stymphalian Birds | 26 Stymphalian Birds (of 40) | 180 |
+  | | Dione, Vintner of the Terraces | the terraces | Satyrs in the Vines | 15 Satyrs (of 16) | 140 |
+  | The Hollow | Burgomaster Grimm, Burgomaster of the Hollow | the town, before its statue | Keep Off the Moors | 40 Werewolves (of the moors' 44) | 400 |
   | | Farmer Barnaby, Reaper of the Pumpkin Fields | the town, beside them | The Great Pumpkins | 25 Lantern Jacks (of the pumpkin fields' 33) | 730 |
-  | | Wren, Scarecrow Maker | the russet wood | A Murder of Crows | 20 Carrion Crows (of 30) | 120 |
-  | | Mr. Graves, Butler of the Manor | the manor grounds | Knights Out | 12 Haunted Armours (of 12) | 400 |
-  | | Hazel, Hedge Witch | the briars | Pulling Up Roots | 27 Mandrakes (of 36) | 160 |
-  | The Tangle | The Elders, Three Heads of the Stilt-Town | the town, before its great tree | Snappers in the Roots | 24 Caimans (of the mangroves' 33) | 740 |
+  | | Wren, Scarecrow Maker | the russet wood | A Murder of Crows | 23 Carrion Crows (of 35) | 140 |
+  | | Mr. Graves, Butler of the Manor | the manor grounds | Knights Out | 10 Haunted Armours (of 10) | 330 |
+  | | Hazel, Hedge Witch | the briars | Pulling Up Roots | 27 Mandrakes (of 32) | 160 |
+  | The Tangle | The Elders, Three Heads of the Stilt-Town | the town, before its great tree | Snappers in the Roots | 28 Caimans (of the mangroves' 42) | 870 |
   | | Madame Orchid, Flower Seller | the town, beside them | Pretty Poison | 15 Dart Frogs (of the orchid glades' 20) | 80 |
   | | Bodo, Fruit Gatherer | the canopy | In No Hurry | 19 Giant Sloths (of 26) | 630 |
-  | | Doctor Fenwick, Fever Doctor | the blackwater | Bad Blood | 30 Bloodflies (of 40) | 150 |
-  | | Sura, Keeper of the Sunken Temple | the sunken temple | The Marching Floor | 19 Army Ants (of 25) | 110 |
-  | The Aerie | Wingmaster Altair, Wingmaster of the Aerie | the town, before its Roost | Counting Sheep | 45 Cloud Sheep (of the high meadows' 65) | 360 |
-  | | Magister Celeste, Keeper of the Star Court | the town, beside them | Clockwork Heavens | 8 Orreries (of the star court's 9) | 240 |
+  | | Doctor Fenwick, Fever Doctor | the blackwater | Bad Blood | 30 Bloodflies (of 35) | 150 |
+  | | Sura, Keeper of the Sunken Temple | the sunken temple | The Marching Floor | 15 Army Ants (of 15) | 90 |
+  | The Aerie | Wingmaster Altair, Wingmaster of the Aerie | the town, before its Roost | Counting Sheep | 46 Cloud Sheep (of the high meadows' 70) | 370 |
+  | | Magister Celeste, Keeper of the Star Court | the town, beside them | Clockwork Heavens | 6 Orreries (of the star court's 6) | 180 |
   | | Aella, Warden of the Nests | the eyries | Fledglings | 18 Roc Hatchlings (of 24) | 580 |
   | | Gale, Kite Flyer | the windswept steps | Ill Winds | 24 Squalls (of 28) | 170 |
   | | Captain Fulmar, Storm Chaser | the storm fields | Lightning in a Bottle | 24 Thunderlings (of 32) | 140 |
   | The Shogunate | Master Daichi, Master of the Dojo | the town, before its cherry | Wrestlers in the Rice | 28 Kappa (of the paddies' 39) | 780 |
-  | | Hana, Keeper of the Groves | the town, beside them | Umbrella Weather | 15 Karakasa (of the blossom groves' 15) | 110 |
+  | | Hana, Keeper of the Groves | the town, beside them | Umbrella Weather | 15 Karakasa (of the blossom groves' 20) | 110 |
   | | Kuma, Bamboo Cutter | the bamboo forest | Teapots with Tails | 28 Tanuki (of 35) | 250 |
-  | | Suzaku, Guardian of the Shrine Steps | the shrine steps | Foxfire | 20 Kitsune (of 24) | 140 |
-  | | Shiro, White Wolf of the Springs | the hot springs | Bath Time Is Over | 12 Oni (of 18) | 400 |
-  | The Metropolis | Chief Volta, Chief Engineer of the Grid | the town, before its plasma core | Bugs in the System | 30 Bitmites (of the stacks' 30) | 150 |
-  | | Officer Dax, Street Patrol | the town, beside them | Ad Blocker | 16 Adbots (of the neon strip's 24) | 110 |
-  | | Juniper, Groundskeeper | the green belt | Keep Off the Grass | 28 Mowbots (of 40) | 250 |
-  | | Doctor Flux, Reactor Physicist | the reactor park | Spill Response | 22 Coolant Oozes (of 33) | 570 |
+  | | Suzaku, Guardian of the Shrine Steps | the shrine steps | Foxfire | 16 Kitsune (of 16) | 110 |
+  | | Shiro, White Wolf of the Springs | the hot springs | Bath Time Is Over | 13 Oni (of 20) | 430 |
+  | The Metropolis | Chief Volta, Chief Engineer of the Grid | the town, before its plasma core | Bugs in the System | 30 Bitmites (of the stacks' 35) | 150 |
+  | | Officer Dax, Street Patrol | the town, beside them | Ad Blocker | 16 Adbots (of the neon strip's 20) | 110 |
+  | | Juniper, Groundskeeper | the green belt | Keep Off the Grass | 29 Mowbots (of 44) | 260 |
+  | | Doctor Flux, Reactor Physicist | the reactor park | Spill Response | 22 Coolant Oozes (of 30) | 570 |
   | | Big Sal, Dockmaster | the docks | Heavy Lifting | 14 Crushers (of 20) | 480 |
 
   The Necropolis's counts of its lands are as its making again put them (2026-11-27, *The grid*): the
@@ -1272,7 +1357,8 @@ fighting over trying to escort the character which is fun".
   they are out, and with whom (QUEST AWAY: at the look after it changes, and to every arrival), which is
   what empties their spot on every screen.
 - **They follow their player** (`tickEscorts`, on the mobs' clock): to within `Escort.FollowCells` (2.5)
-  of them, at `Escort.Pace` (1.15) times the quicker of their character's walk and a player's, so whoever
+  of them, at `Escort.Pace` (1.15) times the quicker of their character's walk and a player's (a step
+  straight across the screen two of their intervals, as their player's is: `Movement.intervalsFor`), so whoever
   they follow never waits for them, round whatever is between (A\* over a box of the ground 81 cells
   across round them: `TownWays`, moved to them for each search, `Escorts.SearchCells` a search and
   `LookBudget` a look for the world's travellers together). Further than `Escort.CatchUpCells` (20) from
@@ -1594,7 +1680,10 @@ still happen").
   has gone, and a fight out in the wilds are no town's business.
 - **Every one of its people goes after whoever is wanted** within the town's reach (its bounds and
   thirty cells, `LeashCells`), the nearest of them: a little quicker than they walk (`RushPace`, 1.15
-  times its character's pace, so nobody wanted simply walks away), round whatever is in the way, and
+  times its character's pace, so nobody wanted simply walks away; a step straight across the screen two
+  of its intervals, as anyone's, `Movement.intervalsFor`: every step at one, they rushed across the screen
+  at 2.3 times a player's pace, wearing players' looks, and the owner saw them as bots "running around much
+  faster than the typical player speed" as they killed the owner's player nine times in six minutes), round whatever is in the way, and
   strikes with its look's primary every 0.6 seconds (`AttackEveryMs`, a little slower than a player's
   two shots a second) once it is near enough (beside them for a blow that reaches no further, a little
   inside its reach for one that flies) with nothing solid between, aimed where they will be when it
@@ -2561,7 +2650,9 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   numbers only (bloom, vignette, the lights' gain, the ambient light): the weather that falls and the
   sky that shows past the border stay the zone's own, and change behind the fade through the gate.
 - **The HUD names the region** where a match's clock goes (`hud/RegionPainter`): a pill with a pin in
-  the region's colours, "THE WILDS" between them. Walking into a region announces it, its name
+  the region's colours, "THE WILDS" between them, **or the wonder we stand in** (*Wonders*), which is named
+  the same way and, walked into, lettered big under a line of its own, DISCOVERED, in its zone's colours
+  (`RegionTitles.discovered`). Walking into a region announces it, its name
   lettered big where a kill is announced, in its theme's colours (the hub gold, the volcano ember,
   the night violet, the sea and space sky, the snow dusk, the green leaf, the Hollow's pumpkin, the
   Tangle's firefly green, the Aerie's brass on midnight blue, the Shogunate's blossom pink, the Metropolis's
@@ -2682,6 +2773,13 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 ## Not built yet
 
+- **More of the wonders** (*Wonders*, the first of them): **a discovery kept, and worth something** (a
+  wonder walked into is DISCOVERED every visit, and pays nothing: a tally of the twenty-eight, gold or a
+  title for the first time, are the obvious things, and want what a visit keeps to be kept); **the way
+  shown** (a trail leads to each and nothing says so: a map of the world would, a word from the town's
+  people would); a sound as one is found, and for what burns or hums in them; landmarks that move (each is
+  one picture, its glow rising and falling over it); a landmark fading for whoever else it hides, not only
+  us; what stands tall seen from further off than a screen; and the render bench run standing in one.
 - **A land's name on the HUD**: a zone's wilds are five lands, its sub-areas
   (*The world*), each with a name in the generator (the mire, the burnt forest, the lost city), a
   part of the zone's shape to itself and a mob of its own (*Mobs*), and the HUD still says THE WILDS
@@ -2801,6 +2899,15 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 
 ## Tests
 
+Wonders: `WorldMapsTest` (common/world: every zone's two, by name, out in its wilds, each with a landmark
+standing in it and nothing of the zone's in it or in a mob's reach of it; `ZoneWonders`, the map audit's
+rules on the maps the game loads, each broken by hand on a copy of the Necropolis's zone; no lobby's map
+with one), `WorldLoaderTest` (a map's `wonders` and `landmarks` read, which wonder a cell is in),
+`TileTest` (a landmark's footing: cover, nothing drawn, the ground round it under it however far in),
+`LandmarkDefTest` (client/render: the strips a landmark is drawn in and how deep each is; the art against
+its index), `RegionTitlesTest` (a wonder named and lettered as found), and the golden frames'
+`wonder_<zone>_1` and `_2`.
+
 Buildings: `WorldRegistryTest` (common: the three in every town, each inside named `<town>_<building>`,
 its town and kind read back from it, its map's file; every zone a name of its own; the nine's numbers as
 they were, the Hollow's, the Tangle's, the Aerie's, the Shogunate's and the Metropolis's and their insides' after them, and every zone's number fitting a CROSSING's byte, a number of none the hub's), `TownsfolkTest`
@@ -2886,7 +2993,8 @@ and flies, standing off within its reach), `TownsTest` (server, on a clock of th
 its own with players standing where the test puts them: a town settled as its world begins, the same
 people on the same cells every time, spread over it, nobody counting them as players, run on the mobs'
 clock, and none in a match on the same map; asleep while nobody is near, awake as someone comes within
-reach, asleep again; strolling about their homes in the town and after nobody; a blow in town making its
+reach, asleep again; strolling about their homes in the town and after nobody; one rushing at the wanted
+straight across the screen half the cells a second of its rush (a step across it two intervals); a blow in town making its
 striker wanted and nobody else, the striker told by TCP and the one struck seeing it, striking back and
 joining in breaking nothing; a fight out of every town no town's business, a blow from outside at
 someone in it and from inside at someone outside each breaking it; a mob's blow (one strayed into the
@@ -2916,7 +3024,8 @@ of their home town's people and none of the town they wait in, a gate or two fro
 said under way, no thanks; an escort picked up, failed as they fall and no longer held, picked up afresh
 and brought home, never taken or handed in as a quest to kill is, one at a time, given up),
 `GoldTest` (200 a gate), `EscortsTest` (server, on a clock of the test's own: taken from where they waited
-by whoever stands by them, a player of the match nobody plays and counts, three times as tough; refused
+by whoever stands by them, a player of the match nobody plays and counts, three times as tough; following
+straight across the screen at half the cells a second of their walk (a step across it two intervals); refused
 from a cell too far, from another zone, dead, and while another walks with them; **one player in the
 world at a time**: refused to anyone else while someone has them, free the moment they fall (their body
 still lying there), are given up or their player leaves, and another traveller anyone's still; everyone in
@@ -3081,7 +3190,8 @@ awake a cell inside `Mob.WakeCells`; strolling no further than a stroll from hom
 after nobody, every mob's stroll slower than its chase and none slower than a step every 300ms; setting upon whoever comes within its reach and nobody further off, each blow its own
 damage and no sooner than its wait after the last, the first 0.4s after it turned on them even put
 down beside it; five of a camp crowding their prey each on a cell of its own and none on the prey's; a Yeti's eight cells a
-second and fifty a blow against a Jackal's seventeen and ten; hurt, turning on whoever is near enough
+second and fifty a blow against a Jackal's seventeen and ten, and a Jackal straight across the screen half its cells
+a second (its pace on the screen, a step across it two intervals); hurt, turning on whoever is near enough
 to have done it; followed well past its leash, no further than its chase, giving up whoever leaves
 it, home and whole after; nobody outside the leash gone after; no mob's blow landing on another while the same blow from a player does;
 a mob killed scoring nothing, told once, back at its home 45s on and not three; its dead counted back

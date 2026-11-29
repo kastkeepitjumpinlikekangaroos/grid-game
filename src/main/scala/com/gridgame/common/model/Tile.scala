@@ -1454,6 +1454,18 @@ object Tile {
     val color = 0xFF92E848 // Acid green
   }
 
+  /** What a landmark stands on (the MMO's wonders: [[Landmark]], design/mmo.md, *Wonders*): a cell nobody walks
+    * or shoots through, with nothing of its own to draw. The ground round it is laid under it, as under any prop
+    * ([[groundUnder]], which looks further for a cell of it shut in by others), and what is seen standing there is
+    * the landmark's own art, which the client draws over its cells (client/render, `LandmarkPainter`). */
+  case object Footing extends Tile {
+    val id = 139
+    val name = "footing"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    val color = 0xFF8C8A96 // Worked stone
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1471,7 +1483,8 @@ object Tile {
     JungleTree, Mangrove, Blackwater, GiantFlower, Glowcap,
     Cloud, Slate, StarPaving, Nest, LightningRod,
     Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks,
-    Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant
+    Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant,
+    Footing
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of
@@ -1524,6 +1537,39 @@ object Tile {
       }
       i += 1
     }
-    if (first != null) first else own
+    if (first != null) first
+    else if (world.getTile(x, y) eq Footing) footingGround(world, x, y)
+    else own
   }
+
+  /** The ground under a cell of a landmark's footing with no walkable ground beside it (the middle of a wide
+    * footing, or one standing in water): the nearest ground or pool to it, a ring of cells at a time, as far as
+    * a footing is ever wide; grass if there is none. Asked for the few such cells on screen, and allocates nothing. */
+  private def footingGround(world: WorldData, x: Int, y: Int): Tile = {
+    var r = 1
+    while (r <= FootingReach) {
+      var pool: Tile = null
+      var i = -r
+      while (i <= r) {
+        // the ring's four sides, a cell of each at a time
+        var k = 0
+        while (k < 4) {
+          val t = (k: @scala.annotation.switch) match {
+            case 0 => world.getTile(x + i, y + r)
+            case 1 => world.getTile(x + r, y + i)
+            case 2 => world.getTile(x + i, y - r)
+            case _ => world.getTile(x - r, y + i)
+          }
+          if (t.form eq TileForm.Ground) return t
+          if (pool == null && (t.form eq TileForm.Pool)) pool = t
+          k += 1
+        }
+        i += 1
+      }
+      if (pool != null) return pool
+      r += 1
+    }
+    Grass
+  }
+  private val FootingReach = 8
 }

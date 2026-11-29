@@ -187,6 +187,23 @@ class EscortsTest {
     assertTrue(s"beside them, ${cells(p, nessa)} cells off", cells(p, nessa) <= 4)
   }
 
+  @Test def aTravellerFollowingStraightAcrossTheScreenGoesAtTheirPaceOnTheScreen(): Unit = Sim() { clock =>
+    // A step straight across the screen takes two intervals, as their player's does (Movement.intervalsFor)
+    val m = zone(clock)
+    val p = m.join(CharacterId.Wizard, Nx + 2, Ny)
+    val nessa = pickUp(m, p)
+    at(nessa, 100, 120)
+    at(p, 113, 107)
+    m.advance(150)
+    val from = nessa.getPosition
+    m.advance(500)
+    val (dx, dy) = (nessa.getPosition.getX - from.getX, nessa.getPosition.getY - from.getY)
+    assertEquals(s"straight across the screen: ($dx, $dy)", dx, -dy)
+    // A step every 50ms / Escort.Pace, two of them a step across the screen
+    val every = Movement.stepIntervalMs(Math.max(1f, CharacterDef.get(nessa.getCharacterId).moveSpeed), false, 0, false, false, false, 1f) / Escort.Pace
+    assertEquals(s"$dx steps across the screen in half a second", 500.0 / (2 * every), dx.toDouble, 1.5)
+  }
+
   @Test def aTravellerSetsUponTheMobsSettingUponTheirPlayerAndTheirKillsAreTheirPlayers(): Unit = Sim() { clock =>
     val m = zone(clock)
     val p = m.join(CharacterId.Wizard, Nx + 2, Ny)

@@ -21,6 +21,11 @@ import com.gridgame.common.model.Region
  * lightens it as the next zone places us), the zone's name is lettered over the middle of the screen as
  * a region's is announced, in its colours, from the moment we go until a moment after we are there.
  *
+ * **A wonder is named as a region is** (design/mmo.md, *Wonders*: a place out in a zone's wilds made to be found,
+ * the renderer's `currentWonder`): the pill says its name while we stand in it, where it said THE WILDS, and
+ * walking into it letters its name big in its zone's colours under a line of small capitals, DISCOVERED, which is
+ * what tells a find from a town walked into.
+ *
  * While a town wants us (we broke its peace: design/mmo.md, *Townsfolk*), a pill in a notice's berry
  * hangs under the region's, saying whose people are after us, its dot beating, for as long as the
  * server says so (client.wantedByTown).
@@ -40,6 +45,7 @@ private[render] final class RegionPainter(ctx: RenderContext) {
   private var label: String = ""                 // the pill's words
   private var face: Face = Face.Leaf
   private var sWilds: String = _
+  private var sDiscovered: String = _
   // Each region's name in capitals, made once a world, so a frame allocates nothing
   private val titles = new java.util.IdentityHashMap[Region, String]()
   private val pinX = new Array[Float](3)
@@ -54,15 +60,16 @@ private[render] final class RegionPainter(ctx: RenderContext) {
 
   def draw(screenW: Int, screenH: Int): Unit = {
     drawZoneTitle(screenW, screenH)
-    if (sWilds == null) sWilds = Messages.t("THE WILDS")
+    if (sWilds == null) { sWilds = Messages.t("THE WILDS"); sDiscovered = Messages.t("DISCOVERED") }
     val w = client.getWorld
     val placed = client.isPlaced
     // Come through a gate (a crossing's, under way or just over): the zone's name, lettered over the
-    // frame, is its region's announcement (a zone has its region and no other)
-    if (said.frame(w, currentRegion, placed, client.zoneChange != null, frameTimeMs)) {
-      // A new world: its regions' names lettered now, not in the frame that first shows one
+    // frame, is its region's announcement (a zone has its region and no other). Where we are, by name, is
+    // a wonder if we stand in one (they lie out in the wilds, in no region), else our region
+    if (said.frame(w, currentRegion, currentWonder, placed, client.zoneChange != null, frameTimeMs)) {
+      // A new world: its regions' names lettered now, not in the frame that first shows one, and its wonders'
       titles.clear()
-      w.regions.foreach { r =>
+      (w.regions ++ w.wonders).foreach { r =>
         val t = r.name.toUpperCase(java.util.Locale.ROOT)
         titles.put(r, t)
         display.prewarm(t)
@@ -189,5 +196,15 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     shapeBatch.setAdditiveBlend(false)
     beginSprites()
     display.drawCentred(spriteBatch, title, screenW / 2f, cy, titleFace, a, s)
+    // A wonder's, under a line that says it was found
+    if (said.discovered) {
+      val line = sDiscovered
+      val lx = Math.round(screenW / 2f - fontBody.measureWidth(line) / 2f).toFloat
+      val ly = cy - 58f
+      // in its zone's colour over its own shade, so it reads on snow and on a night's ground alike
+      fontBody.drawText(spriteBatch, line, lx + 1.5f, ly + 1.5f, 0.04f, 0.03f, 0.08f, 0.75f * a)
+      fontBody.drawText(spriteBatch, line, lx, ly, Math.min(1f, titleFace.midR * 0.5f + 0.5f),
+        Math.min(1f, titleFace.midG * 0.5f + 0.5f), Math.min(1f, titleFace.midB * 0.5f + 0.5f), a)
+    }
   }
 }

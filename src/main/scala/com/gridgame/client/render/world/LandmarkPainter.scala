@@ -1,0 +1,281 @@
+package com.gridgame.client.render
+package world
+
+import com.gridgame.client.gl.GLTexture
+import com.gridgame.common.model.WorldData
+
+/**
+ * The landmarks of the MMO's wonders (design/mmo.md, *Wonders*; common/model `Landmark`): the very big
+ * things a zone's map has standing in it, a colossus, a great tree, the ribs of a leviathan, each many
+ * times a character's height and many cells wide, where nothing the terrain is made of stands taller than
+ * a tree.
+ *
+ * - **In upright strips, each at its own depth** (LandmarkDef): a run of strips is drawn in the depth pass
+ *   after the blocks of the diagonal its nearest cell of footing is on ([[drawThrough]], which the frame calls
+ *   a diagonal at a time), so whoever walks round a landmark is in front of the part of it they are in front
+ *   of and behind the rest, as round a wall of blocks.
+ * - **It fades while it hides us.** What stands that tall covers the ground behind it for a screen's height:
+ *   while we are behind it and its art covers a good part of us ([[HideShare]] of a box our size, read off
+ *   where its picture is solid: LandmarkMask) it is drawn at [[Faded]] of itself, eased, so we are never lost
+ *   behind it; standing in an arch's opening, under a belly or between legs, where the picture is clear and
+ *   we are seen through it, it doesn't fade. Everyone's name and health are over the frame as always.
+ * - **Its glow** (a second picture, of what is lit in it) is drawn over each run as light, rising and falling;
+ *   **its lights** go to the light map with the terrain's own; and **what it throws into the air** (sparks,
+ *   mist, falling water) goes to the particles, each anchored to the world: it stays where it rose from as we
+ *   walk past (ParticleSystem.shiftAnchored), where a particle is otherwise a thing of the screen's.
+ *
+ * A map with none costs a frame one comparison. Allocates nothing per frame: what a world's landmarks need
+ * is made when the world is first drawn, and their textures handed to the GPU then (LandmarkSprites, which
+ * whoever loaded the map made ready).
+ */
+private[render] final class LandmarkPainter(ctx: RenderContext) {
+  import ctx._
+  import LandmarkPainter._
+
+  // The world these are of, and for each of its landmarks: its kind (null for one no art is known for),
+  // its texture, how opaque it is drawn, and where its emitters' counts begin
+  private var world: WorldData = _
+  private var defs = new Array[LandmarkDef](0)
+  private var textures = new Array[GLTexture](0)
+  private var masks = new Array[LandmarkMask](0)
+  private var fade = new Array[Float](0)
+  private var emitAt = new Array[Int](0)
+  private var emitOwed = new Array[Float](0)
+  // This frame: where each landmark's anchor is on the screen, and the runs to draw, sorted by diagonal
+  // (diagonal, landmark, run in one long each)
+  private var sxs = new Array[Float](0)
+  private var sys = new Array[Float](0)
+  private var runs = new Array[Long](64)
+  private var runCount = 0
+  private var cursor = 0
+  // Where the camera had the world last frame, and which world: what the anchored particles are moved by
+  private var shiftedFor: WorldData = _
+  private var lastCamX = 0.0
+  private var lastCamY = 0.0
+
+  /** A new world drawn: its landmarks' kinds and textures (handed to the GPU now, with its first frame, and
+    * not as each first comes into sight), and the last world's given back, whether this one has any or not. */
+  private def setWorld(w: WorldData): Unit = {
+    world = w
+    val n = w.landmarkCount
+    defs = new Array[LandmarkDef](n)
+    textures = new Array[GLTexture](n)
+    masks = new Array[LandmarkMask](n)
+    fade = Array.fill(n)(1f)
+    emitAt = new Array[Int](n + 1)
+    sxs = new Array[Float](n)
+    sys = new Array[Float](n)
+    LandmarkSprites.keepOnly(w)
+    var i = 0
+    var emitters = 0
+    while (i < n) {
+      val d = LandmarkDefs.of(w.landmarkAt(i).kind)
+      defs(i) = d
+      emitAt(i) = emitters
+      if (d != null) {
+        textures(i) = LandmarkSprites.texture(d)
+        masks(i) = LandmarkSprites.mask(d)
+        if (textures(i) == null) defs(i) = null
+        else emitters += d.emitters.length
+      } else System.err.println(s"LandmarkPainter: no landmark called '${w.landmarkAt(i).kind}'")
+      i += 1
+    }
+    emitAt(n) = emitters
+    emitOwed = new Array[Float](emitters)
+  }
+
+  /** The frame's landmarks: which are in sight, their lights, what they throw into the air, whether each
+    * hides us, and their runs in the order the depth pass will come to them. `(localX, localY)` is where we
+    * are drawn. Before the depth pass, after the frame's camera and the lights' clearing. */
+  def beginFrame(w: WorldData, dt: Float, localX: Double, localY: Double): Unit = {
+    runCount = 0
+    cursor = 0
+    if (w ne world) setWorld(w)
+    if (defs.length == 0) return
+    // what rose from a landmark stays where it rose as the camera moves (a new world's is gone with it)
+    if (w eq shiftedFor) combatParticles.shiftAnchored((camOffX - lastCamX).toFloat, (camOffY - lastCamY).toFloat)
+    shiftedFor = w; lastCamX = camOffX; lastCamY = camOffY
+    val lsx = worldToScreenX(localX, localY).toFloat
+    val lsy = worldToScreenY(localX, localY).toFloat
+    val localDiag = EntityCollector.diagonalOf(localX, localY)
+    val ease = 1f - Math.exp(-Math.max(0f, dt) / FadeS).toFloat
+    var i = 0
+    while (i < defs.length) {
+      val d = defs(i)
+      if (d != null) {
+        val l = w.landmarkAt(i)
+        val sx = worldToScreenX(l.x, l.y).toFloat
+        val sy = worldToScreenY(l.x, l.y).toFloat
+        sxs(i) = sx; sys(i) = sy
+        val left = sx - d.ax; val top = sy - d.ay
+        if (left < canvasW + Margin && left + d.w > -Margin && top < canvasH + Margin && top + d.h > -Margin) {
+          val diag = l.x + l.y
+          val hides = hidesUs(d, masks(i), lsx - left, lsy - top, localDiag - diag)
+          fade(i) += ((if (hides) Faded else 1f) - fade(i)) * ease
+          lights(d, sx, sy, l.x, l.y)
+          if (d.emitters.length > 0) emit(d, i, sx, sy, dt)
+          var r = 0
+          while (r < d.runCount) {
+            if (runCount == runs.length) runs = java.util.Arrays.copyOf(runs, runs.length * 2)
+            runs(runCount) = ((diag + d.runDepth(r) + DiagBias).toLong << 24) | (i.toLong << 8) | r
+            runCount += 1
+            r += 1
+          }
+        } else fade(i) = 1f
+      }
+      i += 1
+    }
+    if (runCount > 1) java.util.Arrays.sort(runs, 0, runCount)
+  }
+
+  /** Every run on diagonal `v` or behind it not drawn yet: after the diagonal's blocks, before whoever stands
+    * on it. */
+  def drawThrough(v: Int): Unit = {
+    if (cursor == runCount) return
+    val through = (v + DiagBias).toLong
+    while (cursor < runCount && (runs(cursor) >> 24) <= through) { drawRun(runs(cursor)); cursor += 1 }
+  }
+
+  /** The runs nearer than every diagonal the depth pass walked (a landmark standing below the screen's foot
+    * that reaches up into it). */
+  def drawRest(): Unit = {
+    while (cursor < runCount) { drawRun(runs(cursor)); cursor += 1 }
+  }
+
+  private def drawRun(run: Long): Unit = {
+    val i = ((run >> 8) & 0xFFFF).toInt
+    val r = (run & 0xFF).toInt
+    val d = defs(i)
+    val tex = textures(i)
+    val left = sxs(i) - d.ax; val top = sys(i) - d.ay
+    val x0 = d.runX0(r); val x1 = d.runX1(r)
+    // The picture is the landmark, and to its right its glow if it has one
+    val across = if (d.glow != null) 0.5f / d.w else 1f / d.w
+    val u0 = x0 * across; val u1 = x1 * across
+    val a = fade(i)
+    beginSprites()
+    spriteBatch.drawQuad(tex,
+      left + x0, top, u0, 0f,
+      left + x1, top, u1, 0f,
+      left + x1, top + d.h, u1, 1f,
+      left + x0, top + d.h, u0, 1f,
+      1f, 1f, 1f, a)
+    val g = d.glow
+    if (g != null) {
+      // each landmark in its own time, by where it stands
+      val phase = (frameTimeMs + i * 977L) % g.periodMs
+      val k = g.lo + (g.hi - g.lo) * (0.5f - 0.5f * Math.cos(phase * (2 * Math.PI / g.periodMs)).toFloat)
+      if (k > 0.004f) {
+        if (g.additive) spriteBatch.setAdditiveBlend(true)
+        spriteBatch.drawQuad(tex,
+          left + x0, top, 0.5f + u0, 0f,
+          left + x1, top, 0.5f + u1, 0f,
+          left + x1, top + d.h, 0.5f + u1, 1f,
+          left + x0, top + d.h, 0.5f + u0, 1f,
+          1f, 1f, 1f, k * a)
+        if (g.additive) spriteBatch.setAdditiveBlend(false)
+      }
+    }
+  }
+
+  /** Its lights, to the light map: each in its own time, by the cell the landmark stands on. */
+  private def lights(d: LandmarkDef, sx: Float, sy: Float, wx: Int, wy: Int): Unit = {
+    var k = 0
+    while (k < d.lights.length) {
+      val l = d.lights(k)
+      val t = animationTick + wx * 2.3 + wy * 1.7 + k * 5.1
+      val move = (l.mode: @scala.annotation.switch) match {
+        case LandmarkDef.Pulse => (0.8 + 0.2 * Math.sin(t * 0.04)).toFloat
+        case LandmarkDef.Flicker => (0.85 + 0.1 * Math.sin(t * 0.13) + 0.05 * Math.sin(t * 0.31 + 1.3)).toFloat
+        case LandmarkDef.Spark => (0.9 + 0.05 * Math.sin(t * 0.05) + (if (Math.sin(t * 0.31) > 0.95) 0.35 else 0.0)).toFloat
+        case _ => 1f
+      }
+      lightSystem.addLight(sx + l.x, sy + l.y, l.width, l.r, l.g, l.b, l.strength * move)
+      k += 1
+    }
+  }
+
+  /** What it throws into the air this frame: each emitter owed `rate` particles a second. */
+  private def emit(d: LandmarkDef, i: Int, sx: Float, sy: Float, dt: Float): Unit = {
+    var k = 0
+    while (k < d.emitters.length) {
+      val e = d.emitters(k)
+      val slot = emitAt(i) + k
+      emitOwed(slot) = Math.min(MostOwed, emitOwed(slot) + e.rate * dt)
+      while (emitOwed(slot) >= 1f) {
+        emitOwed(slot) -= 1f
+        val px = sx + e.x + (rng.nextFloat() - 0.5f) * 2f * e.spreadX
+        val py = sy + e.y + (rng.nextFloat() - 0.5f) * 2f * e.spreadY
+        val light = projectileLights
+        (e.what: @scala.annotation.switch) match {
+          case LandmarkDef.Sparks =>
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 26f, -(22f + rng.nextFloat() * 40f),
+              plife = 0.7f + rng.nextFloat() * 0.7f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.95f,
+              psize = 1.6f + rng.nextFloat() * 1.6f, pgravity = -8f, pdrag = 0.6f, additive = light,
+              pkind = ParticleSystem.KIND_SPARK, anchored = true)
+          case LandmarkDef.Embers =>
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 14f, -(12f + rng.nextFloat() * 22f),
+              plife = 1.1f + rng.nextFloat() * 1.1f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.85f,
+              psize = 1.3f + rng.nextFloat() * 1.2f, pgravity = -6f, pdrag = 0.3f, additive = light,
+              pkind = ParticleSystem.KIND_STREAK, anchored = true)
+          case LandmarkDef.Mist =>
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 10f, -(3f + rng.nextFloat() * 8f),
+              plife = 1.6f + rng.nextFloat() * 1.4f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.22f,
+              psize = 7f + rng.nextFloat() * 7f, pgravity = -2f, pdrag = 0.5f, shrink = false, soft = true,
+              pkind = ParticleSystem.KIND_SMOKE, anchored = true)
+          case LandmarkDef.Falls =>
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 4f, 60f + rng.nextFloat() * 40f,
+              plife = 0.5f + rng.nextFloat() * 0.4f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.6f,
+              psize = 1.4f + rng.nextFloat() * 1.2f, pgravity = 160f, shrink = false,
+              pkind = ParticleSystem.KIND_RAIN, anchored = true)
+          case LandmarkDef.Petals =>
+            combatParticles.emit(px, py, 6f + (rng.nextFloat() - 0.5f) * 14f, 10f + rng.nextFloat() * 12f,
+              plife = 2.2f + rng.nextFloat() * 1.6f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.9f,
+              psize = 2.2f + rng.nextFloat() * 1.4f, pgravity = 3f, pdrag = 0.2f, shrink = false,
+              pkind = ParticleSystem.KIND_PETAL, anchored = true)
+          case LandmarkDef.Wisps =>
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 5f, -(14f + rng.nextFloat() * 14f),
+              plife = 1.4f + rng.nextFloat() * 1.2f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.7f,
+              psize = 2.4f + rng.nextFloat() * 2.2f, pgravity = -3f, pdrag = 0.2f, additive = light, soft = true, anchored = true)
+          case _ => // Motes
+            combatParticles.emit(px, py, (rng.nextFloat() - 0.5f) * 9f, -(2f + rng.nextFloat() * 7f),
+              plife = 1.8f + rng.nextFloat() * 1.8f, pr = e.r, pg = e.g, pb = e.b, palpha = 0.8f,
+              psize = 1.2f + rng.nextFloat() * 1.3f, pgravity = -1f, pdrag = 0.3f, additive = light,
+              pkind = if (rng.nextFloat() < 0.3f) ParticleSystem.KIND_SPARK else ParticleSystem.KIND_AUTO, anchored = true)
+        }
+      }
+      k += 1
+    }
+  }
+}
+
+private[render] object LandmarkPainter {
+  /**
+   * Whether a landmark hides us: we stand at (x, y) in its picture's units (our feet), `behind` diagonals from
+   * its anchor's. We are behind the strip over where we stand, inside the part of its picture that can hide
+   * anyone (`body`), and its picture is solid over a good part of a box our size ([[HideShare]]: `mask`, or
+   * all of `body` for a picture whose mask isn't known). Standing in an arch's opening, under a belly or between
+   * legs, the picture is clear over us: we are seen through it, and it needn't fade.
+   */
+  def hidesUs(d: LandmarkDef, mask: LandmarkMask, x: Float, y: Float, behind: Int): Boolean =
+    x + BodyHalf > d.body(0) && x - BodyHalf < d.body(2) && y > d.body(1) && y - BodyTall < d.body(3) &&
+      behind < d.depthAt(x) &&
+      (mask == null || mask.share(x - BodyHalf, y - BodyTall, x + BodyHalf, y) >= HideShare)
+
+  /** How opaque a landmark is drawn while it hides us. */
+  val Faded = 0.34f
+  /** How much of a box our size its picture has to cover for it to hide us. */
+  val HideShare = 0.3f
+  /** How quickly it fades and comes back: two thirds of the way in this many seconds. */
+  private val FadeS = 0.14f
+  /** How much of us has to be under its art for it to hide us: half our width either side of where we stand,
+    * and our height above it. */
+  private val BodyHalf = 9f
+  private val BodyTall = 40f
+  /** How far past the screen's edge a landmark's art may be and still have its lights and particles made. */
+  private val Margin = 60f
+  /** Added to a diagonal so it sorts as a positive number. */
+  private val DiagBias = 1 << 16
+  /** An emitter owes no more than this many particles at once (a frame after a long one). */
+  private val MostOwed = 6f
+}

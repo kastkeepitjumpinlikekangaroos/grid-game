@@ -67,17 +67,20 @@ class GoldTest {
     // salamanders and the Hollow's crows were asked for again as the Tangle came beside them (their camps moved),
     // the Tundra's snowmen and rams and the Hollow's mandrakes as the Aerie did, the Archipelago's seals as the
     // Shogunate did, and the Colony's drones and the Shogunate's oni as the Metropolis did; then the Shogunate's five;
-    // then the Metropolis's five and its escort, and the east column's other escort, Meridian's, written with it
-    assertEquals(Seq(350, 400, 750, 680, 520, 220, 600, 480, 680,
-      160, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 180, 320, 280, 130, 240, 210, 190,
-      340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 170, 140,
+    // then the Metropolis's five and its escort, and the east column's other escort, Meridian's, written with it.
+    // Fifteen were asked for again as the wonders came into their zones (design/mmo.md, *Wonders*: the camps round
+    // each moved): Mort's, Hollis's, Quill's, Anselm's, Hester's, Pholus's, Wren's, Graves's, the Elders', Sura's,
+    // Altair's, Celeste's, Suzaku's, Shiro's and Juniper's
+    assertEquals(Seq(350, 400, 750, 680, 570, 220, 600, 480, 680,
+      210, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 220, 320, 280, 140, 210, 210, 190,
+      340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 180, 140,
       200, 200, 200, 200, 200, 200, 200, 200, 400,
-      400, 730, 120, 400, 160,
-      740, 80, 630, 150, 110,
-      360, 240, 580, 170, 140, 200,
+      400, 730, 140, 330, 160,
+      870, 80, 630, 150, 90,
+      370, 180, 580, 170, 140, 200,
       200, 400,
-      780, 110, 250, 140, 400,
-      150, 110, 250, 570, 480, 200,
+      780, 110, 250, 110, 430,
+      150, 110, 260, 570, 480, 200,
       200), QuestDef.all.map(_.reward))
   }
 

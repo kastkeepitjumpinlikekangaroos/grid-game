@@ -132,6 +132,32 @@ object WorldSaver {
       root.add("chests", chests)
     }
 
+    // ...and its wonders and the landmarks standing in them: saved without them, their footing would be
+    // bare ground nobody can walk on, with no name
+    if (state.world.wonders.nonEmpty) {
+      val wonders = new JsonArray()
+      state.world.wonders.foreach { w =>
+        val o = new JsonObject()
+        o.addProperty("name", w.name)
+        o.addProperty("x", w.x)
+        o.addProperty("y", w.y)
+        o.addProperty("radius", w.radius)
+        wonders.add(o)
+      }
+      root.add("wonders", wonders)
+    }
+    if (state.world.landmarks.nonEmpty) {
+      val landmarks = new JsonArray()
+      state.world.landmarks.foreach { l =>
+        val o = new JsonObject()
+        o.addProperty("kind", l.kind)
+        o.addProperty("x", l.x)
+        o.addProperty("y", l.y)
+        landmarks.add(o)
+      }
+      root.add("landmarks", landmarks)
+    }
+
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)
     try {

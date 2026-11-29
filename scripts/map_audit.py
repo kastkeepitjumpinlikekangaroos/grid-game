@@ -446,6 +446,80 @@ def chest_problems(rows, spawns, gates, camps, chests):
     return out
 
 
+# -- a zone's wonders ----------------------------------------------------------
+
+FOOTING = 139        # Tile.Footing: what a landmark stands on
+WONDERS_APART = 150  # two of a zone's wonders are this far apart, middle to middle: each is somewhere to walk to
+WONDER_FROM_TOWN = 60  # ...and a wonder's edge this far out from its region's rim: out in the wilds
+
+
+def landmark_index():
+    """What cells each kind of landmark stands on and passes over: sprites/landmarks/landmarks.json, which
+    scripts/generate_landmarks.py writes."""
+    with open(os.path.join(ROOT, "sprites", "landmarks", "landmarks.json")) as f:
+        return json.load(f)["landmarks"]
+
+
+def load_wonders(path):
+    """A map's wonders and the landmarks standing in them (a zone of the MMO's world has them), in the
+    coordinates of the part of it the game is played on, as `load` gives its cells."""
+    with open(path) as f:
+        w = json.load(f)
+    x0, y0, _, _ = playable(w)
+    return ([dict(o, x=o["x"] - x0, y=o["y"] - y0) for o in w.get("wonders", [])],
+            [dict(m, x=m["x"] - x0, y=m["y"] - y0) for m in w.get("landmarks", [])])
+
+
+def wonder_problems(rows, regions, wonders, landmarks, index=None):
+    """A zone's wonders and their landmarks (design/mmo.md, *Wonders*): each wonder's disc on the zone's own
+    ground, out in its wilds (WONDER_FROM_TOWN past its region's rim) and WONDERS_APART from the next; each
+    landmark of a kind the game has art for, in a wonder, every cell it stands on footing (nobody walks
+    through what is drawn there) and every cell it passes over open ground (the way under an arch); and no
+    footing but a landmark's."""
+    out = []
+    if not wonders and not landmarks:
+        return out
+    index = landmark_index() if index is None else index
+    h, w = len(rows), len(rows[0])
+    for i, o in enumerate(wonders):
+        at = f"the wonder {o['name']} at ({o['x']},{o['y']})"
+        r = o["radius"]
+        if not (r <= o["x"] < w - r and r <= o["y"] < h - r):
+            out.append(f"{at}: its disc runs off the zone's ground")
+        for reg in regions:
+            d = math.hypot(o["x"] - reg["x"], o["y"] - reg["y"]) - reg["radius"] - r
+            if d < WONDER_FROM_TOWN:
+                out.append(f"{at}: {d:.0f} cells from {reg['name']}'s rim: {WONDER_FROM_TOWN} at the least")
+        for other in wonders[:i]:
+            d = math.hypot(o["x"] - other["x"], o["y"] - other["y"])
+            if d < WONDERS_APART:
+                out.append(f"{at}: {d:.0f} cells from {other['name']}: {WONDERS_APART} at the least")
+    stood = set()
+    for m in landmarks:
+        at = f"the landmark {m['kind']} at ({m['x']},{m['y']})"
+        e = index.get(m["kind"])
+        if e is None:
+            out.append(f"{at}: no landmark of that kind (scripts/generate_landmarks.py)")
+            continue
+        if not any(math.hypot(m["x"] - o["x"], m["y"] - o["y"]) <= o["radius"] for o in wonders):
+            out.append(f"{at}: in no wonder")
+        for (dx, dy) in e["cells"]:
+            x, y = m["x"] + dx, m["y"] + dy
+            stood.add((x, y))
+            if not (0 <= x < w and 0 <= y < h) or rows[y][x] != FOOTING:
+                out.append(f"{at}: the cell ({x},{y}) it stands on is not footing")
+                break
+        for (dx, dy) in e.get("under", ()):
+            x, y = m["x"] + dx, m["y"] + dy
+            if not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE:
+                out.append(f"{at}: the cell ({x},{y}) it passes over is not open ground")
+                break
+    bare = sum(1 for y in range(h) for x in range(w) if rows[y][x] == FOOTING and (x, y) not in stood)
+    if bare:
+        out.append(f"{bare} cells of footing with no landmark standing on them")
+    return out
+
+
 # -- a zone's gates and borders ------------------------------------------------
 
 def pad_cells(gate):
@@ -1150,11 +1224,13 @@ def main():
         camps = load_camps(path)
         npcs, regions = load_npcs(path)
         chests = load_chests(path)
+        wonders, landmarks = load_wonders(path)
         print(f"{os.path.basename(path)}: {a.line()}{f', {len(gates)} gates' if gates else ''}"
               f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}"
-              f"{f', {len(chests)} chest spots' if chests else ''}")
+              f"{f', {len(chests)} chest spots' if chests else ''}"
+              f"{f', {len(wonders)} wonders of {len(landmarks)} landmarks' if wonders else ''}")
         problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs, camps, chests) + \
-            chest_problems(rows, spawns, gates, camps, chests)
+            chest_problems(rows, spawns, gates, camps, chests) + wonder_problems(rows, regions, wonders, landmarks)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
             # beside it (each the file of that name in the same folder); and a town's doors into its

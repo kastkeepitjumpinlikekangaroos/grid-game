@@ -88,6 +88,57 @@ scala_junit_test(
     ],
 )
 
+# Where a landmark's picture is solid, and so when it fades for hiding us: only where its art is over us
+scala_junit_test(
+    name = "landmark_mask_test",
+    srcs = ["LandmarkMaskTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
+# Which of the landmarks' pictures are decoded and waiting, as the loader and the render thread change them
+scala_junit_test(
+    name = "landmark_sprites_test",
+    srcs = ["LandmarkSpritesTest.scala"],
+    data = ["//sprites:sprite_files"],
+    suffixes = ["Test"],
+    jvm_flags = ["-Djava.awt.headless=true"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
+# A particle anchored to the world moved with it as the camera moves, and no other
+scala_junit_test(
+    name = "particle_system_test",
+    srcs = ["ParticleSystemTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
+# The landmarks of the MMO's wonders: the strips each is drawn in and how deep each is, and the art
+# scripts/generate_landmarks.py draws against the index it writes beside it
+scala_junit_test(
+    name = "landmark_def_test",
+    srcs = ["LandmarkDefTest.scala"],
+    data = ["//sprites:sprite_files"],
+    suffixes = ["Test"],
+    jvm_flags = ["-Djava.awt.headless=true"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 # What the renderer remembers of them between frames: when each was first there, which have gone
 scala_junit_test(
     name = "item_track_test",

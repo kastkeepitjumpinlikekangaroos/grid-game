@@ -154,7 +154,7 @@ class RenderBenchApp extends Application {
           .getOrElse((x, y))
         if (at != (x, y)) println(s"render bench: ($x,$y) isn't open ground, standing on (${at._1},${at._2})")
         new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(at._1, at._2)), loaded.background,
-          loaded.regions, loaded.gates, loaded.play, loaded.camps, loaded.npcs, loaded.chestSpots)
+          loaded.regions, loaded.gates, loaded.play, loaded.camps, loaded.npcs, loaded.chestSpots, loaded.wonders, loaded.landmarks)
       case _ => loaded
     }
     val client = new GameClient("localhost", 0, world, "Bench")

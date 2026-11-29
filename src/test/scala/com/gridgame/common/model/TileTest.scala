@@ -16,7 +16,7 @@ class TileTest {
 
   private def world(rows: String*): WorldData = {
     val legend = Map[Char, Tile]('.' -> Tile.Grass, 's' -> Tile.Sand, 'p' -> Tile.Path, 'n' -> Tile.Snow,
-      'T' -> Tile.Tree, 'P' -> Tile.Palm, 'R' -> Tile.Rock, 'w' -> Tile.Water, '#' -> Tile.Wall)
+      'T' -> Tile.Tree, 'P' -> Tile.Palm, 'R' -> Tile.Rock, 'w' -> Tile.Water, '#' -> Tile.Wall, 'F' -> Tile.Footing)
     val tiles: Array[Array[Tile]] = rows.map(row => row.map(legend).toArray[Tile]).toArray
     new WorldData("test", rows.head.length, rows.length, tiles, Seq(new Position(0, 0)))
   }
@@ -72,6 +72,43 @@ class TileTest {
     assertSame(Tile.Grass, Tile.groundUnder(world("TTT", "TTT", "TTT"), 1, 1))
     assertSame(Tile.Sand, Tile.groundUnder(world("www", "wPw", "www"), 1, 1))
     assertSame(Tile.Grass, Tile.groundUnder(world("TT", "TT"), 0, 0))
+  }
+
+  @Test def aLandmarksFootingIsCoverWithNothingOfItsOwnToDraw(): Unit = {
+    // What a landmark of the MMO's wonders stands on (design/mmo.md, *Wonders*): nobody walks or shoots
+    // through it, and the game draws the ground round it under it, as under a prop, and the landmark over it
+    assertFalse(Tile.Footing.walkable)
+    assertTrue("a shot stops at it", Tile.Footing.stopsProjectiles)
+    assertEquals(TileForm.Prop, Tile.Footing.form)
+    for (f <- 0 until 4; y <- 0 until CellH; x <- 0 until CellW)
+      assertEquals(s"nothing is drawn of it (frame $f, $x, $y)", 0, alpha(Tile.Footing, f, x, y))
+  }
+
+  @Test def aFootingStandsInTheGroundRoundItHoweverFarInItIs(): Unit = {
+    // beside ground, as any prop: the ground beside it
+    assertSame(Tile.Sand, Tile.groundUnder(world("sss", "sFs", "sss"), 1, 1))
+    // shut in by other cells of footing (the middle of a wide one): the nearest ground, a ring at a time
+    val wide = world(
+      "nnnnnnn",
+      "nFFFFFn",
+      "nFFFFFn",
+      "nFFFFFn",
+      "nFFFFFn",
+      "nFFFFFn",
+      "nnnnnnn")
+    for (y <- 1 to 5; x <- 1 to 5) assertSame(s"($x, $y)", Tile.Snow, Tile.groundUnder(wide, x, y))
+    // standing in water (a landmark out in a lake): the water, which any other prop would not take
+    val afloat = world(
+      "wwwww",
+      "wFFFw",
+      "wFFFw",
+      "wFFFw",
+      "wwwww")
+    for (y <- 1 to 3; x <- 1 to 3) assertSame(s"($x, $y)", Tile.Water, Tile.groundUnder(afloat, x, y))
+    // ...but ground before water, where a ring has both
+    assertSame(Tile.Sand, Tile.groundUnder(world("wwwww", "wFFFw", "wFFFs", "wFFFw", "wwwww"), 2, 2))
+    // and with nothing in reach, grass, as a prop with no ground of its own
+    assertSame(Tile.Grass, Tile.groundUnder(world("FF", "FF"), 0, 0))
   }
 
   // -- the tileset --------------------------------------------------------------------------

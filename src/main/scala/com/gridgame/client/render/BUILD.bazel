@@ -15,6 +15,7 @@ scala_library(
         "//src/main/scala/com/gridgame/client/game",
         "//src/main/scala/com/gridgame/client/gl",
         "//src/main/scala/com/gridgame/common",
+        "@maven//:com_google_code_gson_gson",
     ],
 )
 

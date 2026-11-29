@@ -98,9 +98,11 @@ object Movement {
   /**
    * How many of its intervals the step (dx, dy) takes: two straight across the screen, one any other
    * way, so that everyone walks at one pace on the screen whichever way they go. The keyboard's A or D
-   * alone and a controller's stick held across take it so, and the MMO's own bots (server/bots
-   * WorldBots), which once took every step at one interval and ran across the screen at twice anyone's
-   * pace. The server's speed check allows a step an interval whichever way it goes.
+   * alone and a controller's stick held across take it so, and so does everything the MMO's servers walk:
+   * its own bots (server/bots WorldBots), its mobs, its towns' people and its travellers (server/game
+   * Mobs, Towns, Escorts), which once took every step at one interval and ran across the screen at twice
+   * their pace (the town's people, rushing at a wanted player, at 2.3 times a player's). The server's speed
+   * check allows a player a step an interval whichever way it goes.
    */
   def intervalsFor(dx: Int, dy: Int): Int = if (acrossTheScreen(dx, dy)) 2 else 1
 }

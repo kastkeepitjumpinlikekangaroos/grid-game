@@ -1,5 +1,7 @@
 filegroup(
     name = "sprite_files",
-    srcs = glob(["*.png"]) + ["gamecontrollerdb.txt"],
+    # (landmarks/: the MMO's landmarks, a picture each, and the file that says how each stands on the
+    # map: scripts/generate_landmarks.py)
+    srcs = glob(["*.png", "landmarks/*.png"]) + ["gamecontrollerdb.txt", "landmarks/landmarks.json"],
     visibility = ["//visibility:public"],
 )

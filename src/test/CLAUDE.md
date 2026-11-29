@@ -41,7 +41,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   ground, mostly open, room for its mobs, none overlapping, 45 cells from every spawn point and gate's
   arrival, and one map_audit.py can't measure, knowing nothing of the mobs: no two camps so near that
   a fight at one, kept inside its leash, is in reach of the other's mobs (`ZoneCamps.reach`); each
-  broken by hand on a copy of the Citadel's zone). `MobRosterTest` is the mobs as data
+  broken by hand on a copy of the Citadel's zone; and its wonders, design/mmo.md, *Wonders*: two a zone,
+  each a name of its own, out in its wilds 60 cells past its town's rim and 150 from the other, with a
+  landmark standing in it, no camp within a mob's reach of its edge, nobody with a quest and no spot for the
+  chest in it; and `ZoneWonders`, scripts/map_audit.py's `wonder_problems`: every landmark of a kind the
+  landmarks' index has, in a wonder, each cell it stands on footing and each it passes over open ground,
+  and no footing with no landmark on it, each broken by hand on a copy of the Necropolis's zone; no
+  lobby's map with a wonder, a landmark or a cell of footing). `MobRosterTest` is the mobs as data
   (the seventy ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
@@ -341,8 +347,23 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   run heats up through, a title landing on its size and staying there, and every word of it in every
   language). `DisplayFontTest`, in `client/gl`, is the HUD's lettered titles' letters: the menus' face,
   every letter of every title in every language drawn by one of its faces, nothing of a letter cut off
-  its picture, and the ink all round the face. `TileTest`, in
-  `common/model`, also holds the tileset to what the renderer assumes: a flat tile is exactly
+  its picture, and the ink all round the face. `render/LandmarkDefTest` is the landmarks of the MMO's
+  wonders as the renderer takes them (render/CLAUDE.md, *A landmark is drawn in upright strips*): a strip as
+  deep as the nearest cell of footing in its column, what overhangs the footing as deep as its end, an
+  arch as deep as the ground it passes over, whoever stands in front of a column drawn over it and whoever
+  stands behind under it, its runs its art from edge to edge once each (it fails with the furthest cell
+  taken for the nearest); and the art against the index `scripts/generate_landmarks.py` writes: a picture
+  for every kind, as big as it says (twice as wide with a glow), every cell it stands on under its own art.
+  `render/LandmarkMaskTest` is where a landmark's picture is solid, read off its pixels (its glow, solid as it
+  is, no part of it), and so when it fades for hiding us: behind a pillar or a lintel, and never in an arch's
+  opening, where we are seen through it (it fails with the old rectangle put back).
+  `render/LandmarkSpritesTest` is when their pictures are read and let go of, with nothing sent to a GPU: read
+  by whoever loads a map, let go of by the next zone made ready, but never the world being drawn (it fails
+  with the render thread's pin taken out). `render/ParticleSystemTest` is a particle anchored to the world
+  moved with it as the camera moves, and no other, however the pool reorders them.
+  `TileTest`, in
+  `common/model`, also holds the tileset to what the renderer assumes (and a landmark's footing to being
+  cover with nothing drawn of it, standing in the nearest ground or pool however far in it is): a flat tile is exactly
   its diamond, a block covers its whole footprint; and a detail one variant has alone (the black
   water's pads, a great tree's parrot) rare and on no step of the grid, which it failed with the old
   picking put back, as the star paving's constellations are held to one flag in three, scattered. `CliffsTest`, beside it, is the rock that stands
@@ -449,7 +470,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   way in open again). `render/RegionTitlesTest` is what the MMO's HUD names and letters of the region
   we are in, frame by frame as the renderer asks, from a `TestClient` going into the world and through
   gates (`cross`: the cut, the next zone's world set, its join echo): no zone behind ever lettered in
-  the next (it failed with the painter's old way put back). `render/SheetSlotsTest` is where each
+  the next (it failed with the painter's old way put back); and a wonder walked into named and lettered
+  as found, not again within twenty seconds, its town lettered after it as a town is. `render/SheetSlotsTest` is where each
   character's sheet sits in the character atlas (render/CLAUDE.md, *A character's sheet costs a frame
   an upload*): a slot for everyone met, the atlas growing with what it held waiting to be moved and
   not growing again meanwhile, and as tall as it gets the sixty-fifth character taking the slot of
@@ -546,7 +568,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `MatchJournalTest` is what the server keeps of a match for one; `TestSession` takes a `server` of
   the test's own for them.
 - `mapeditor/` — `MapEditorTest`: what the editor saves is the map it has, read back by the game's
-  own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates,
+  own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates, their
+  wonders and the landmarks standing in them,
   maps edited at random with every tool, a new map); undo
   and redo walk its edits back and forth exactly, and keep the last fifty; a flood fill takes exactly
   its region, a rectangle and a brush their cells, a circle its round, and nothing is drawn off the map.

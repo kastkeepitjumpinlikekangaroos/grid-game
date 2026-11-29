@@ -77,6 +77,7 @@ class Canvas:
 
     def __init__(self):
         self.cells = {}
+        self.marks = []     # the landmarks standing on it: (kind, x, y), its anchor's cell (realm_wonders.stand)
 
     def put(self, x, y, t):
         self.cells[(x, y)] = t
@@ -175,7 +176,10 @@ class Canvas:
                     self.cells[(x0 + i * step, y0 + j * step)] = tile
 
     def stamp(self, other, ox, oy, flip_x=False, flip_y=False, swap=False):
-        """Another canvas laid onto this one, its middle at (ox, oy), mirrored or turned."""
+        """Another canvas laid onto this one, its middle at (ox, oy), mirrored or turned (but one with a
+        landmark standing on it only as it is: a landmark's art faces one way)."""
+        assert not other.marks or not (flip_x or flip_y or swap), "a canvas with a landmark on it can't be turned"
+        self.marks += [(kind, ox + x, oy + y) for (kind, x, y) in other.marks]
         for (x, y), t in other.cells.items():
             if swap:
                 x, y = y, x
@@ -2950,7 +2954,7 @@ def pick_wild(biome, seed):
 
 # The preview's colours for a marked building's door and sign, and for what stands inside one
 # (generate_interiors.py), which generate_maps' table has none of
-BUILDING_COLOURS = {THRESHOLD: (240, 120, 210), 95: (196, 150, 100), 96: (170, 50, 66), TAVERN_SIGN: (255, 196, 40),
+BUILDING_COLOURS = {gm.FOOTING: (0, 255, 255), THRESHOLD: (240, 120, 210), 95: (196, 150, 100), 96: (170, 50, 66), TAVERN_SIGN: (255, 196, 40),
                     SHOP_SIGN: (60, 200, 255), BANK_SIGN: (255, 240, 80), 100: (128, 76, 36), 101: (150, 96, 44),
                     102: (96, 56, 26), 103: (116, 84, 54), 104: (255, 96, 20), 105: (226, 186, 50)}
 

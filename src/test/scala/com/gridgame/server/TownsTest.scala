@@ -282,6 +282,31 @@ class TownsTest {
     assertFalse("told so", m.updatesAbout(m.tcpSent(a), a).lastOption.exists(flagged))
   }
 
+  @Test def oneRushingStraightAcrossTheScreenGoesAtItsRushOnTheScreen(): Unit = Sim() { clock =>
+    // A step straight across the screen goes twice as far on it as one down it, and takes two intervals, as
+    // a player's does (Movement.intervalsFor): every step at one, the town's people rushing at someone across
+    // the screen ran at more than twice a player's pace there, and read as bots outrunning anyone
+    val m = zone(clock)
+    val (ax, ay) = clearCellNear(m, Cx, Cy)
+    val a = tough(m.join(CharacterId.Spaceman, ax, ay))
+    val b = m.join(CharacterId.Spaceman, ax + 3, ay)
+    assertTrue(shoot(m, a, b))
+    at(b, AwayX, AwayY)
+    // One of them, and the wanted straight across the screen from it, up and to the right (far enough off that
+    // half a second of its rush doesn't bring it to where it stands off from them)
+    val t = folk(m).filter(!_.player.isDead).minBy(t => cells(t.player, a))
+    val tp = t.player.getPosition
+    at(a, tp.getX + 28, tp.getY - 28)
+    m.advance(150)
+    assertSame("after them", a, t.target)
+    val from = t.player.getPosition
+    m.advance(500)
+    val (dx, dy) = (t.player.getPosition.getX - from.getX, t.player.getPosition.getY - from.getY)
+    assertEquals(s"straight across the screen: ($dx, $dy)", dx, -dy)
+    val rush = m.instance.folkStepMs(t)
+    assertEquals(s"$dx steps across the screen in half a second, rushing a step every ${rush}ms", 500.0 / (2 * rush), dx.toDouble, 1.5)
+  }
+
   @Test def theyAllComeRoundWhateverIsInTheWay(): Unit = Sim() { clock =>
     // A wall across the town, the wanted behind it: everyone from the far side goes round its ends
     val wall = (Cy - 40 to Cy + 40).flatMap(y => Seq((Cx + 8, y), (Cx + 9, y)))

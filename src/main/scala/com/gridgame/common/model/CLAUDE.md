@@ -120,7 +120,15 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   talk by (`npcNear`, the nearest within so many cells, allocating nothing; `npc`, by name): an NPC is
   the map's, never a player of the match. And `chestSpots` (`ChestSpot`: a cell deep in its wilds),
   the places its chest of gold may stand, of which the server has it at one at a time and tells only
-  whoever is in sight (design/mmo.md, *The chest*); a lobby's map has none. `Crossing` is the rules
+  whoever is in sight (design/mmo.md, *The chest*); a lobby's map has none. And its **wonders**
+  (`wonders`, and `wonderAt`, allocating nothing: design/mmo.md, *Wonders*), the places out in its wilds
+  made to be found, each a `Region` for its name and its disc and for nothing else (its background its
+  zone's: no town, nobody arriving), and the **landmarks** standing in them (`landmarks`, `Landmark`: the
+  name its art goes by and the cell it is anchored to). A landmark is nothing to the game: the cells it
+  stands on are `Tile.Footing` in the map, a prop with nothing of its own to draw that nobody walks or
+  shoots through, under which the ground round it is laid (`Tile.groundUnder`, which for a footing shut in
+  by others, or standing in water, takes the nearest ground or pool a ring of cells at a time); a client
+  draws the landmark's art over them (client/render, `LandmarkPainter`). `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act
@@ -172,8 +180,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   in it is a rule of the game: a cell of rock is a block to whoever walks or shoots, wherever its
   drawn edge runs. `CliffsTest` holds it, and the atlas to it.
 - `Movement` (the one rule that turns a character's pace into a step interval, and a step into how many
-  of them it takes: two straight across the screen, `intervalsFor`, which the input handlers and the MMO's
-  own bots walk by), `Teleport` (the
+  of them it takes: two straight across the screen, `intervalsFor`, which the input handlers walk by, and
+  everything the MMO's servers walk: its bots, mobs, towns' people and travellers), `Teleport` (the
   landing cell of a star or a blink, picked the same way on both sides), `TrapPlacement`,
   `Barrier` (the shape both sides stop shots on and draw), `TeamAssignment`, `MatchResults`.
 

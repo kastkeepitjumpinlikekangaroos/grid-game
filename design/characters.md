@@ -863,7 +863,10 @@ the world's anti-diagonal, A or D alone or a stick held across, takes two of tho
 it, so everyone walks at one pace on the screen whichever way they go), `BotController` (bots step at
 twice a player's interval for the same character and state), the MMO's own bots (`WorldBots`: a
 player's interval, and two across the screen; every step at one, they once ran across the screen at
-twice anyone's pace: design/mmo.md, *Bots*), and `PacketValidator.creditRate`, the pace
+twice anyone's pace: design/mmo.md, *Bots*) and everything else the MMO's servers walk, its mobs, its
+towns' people and its travellers (each at its own pace, and two intervals across the screen: their
+steps at one, the town's people rushing at a wanted player across the screen ran at 2.3 times a
+player's pace), and `PacketValidator.creditRate`, the pace
 a player's movement credit builds at: twice that character's own rate in the state they are in, and a
 quarter more (design/networking.md, *Bad networks*). The two input handlers
 each used to carry their own copy of the numbers.

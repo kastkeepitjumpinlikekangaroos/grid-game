@@ -112,6 +112,7 @@ import generate_interiors as interiors  # noqa: E402
 import generate_maps as gm  # noqa: E402
 import map_audit  # noqa: E402
 import realm_places as places  # noqa: E402
+import realm_wonders as wonders  # noqa: E402
 from generate_maps import (  # noqa: E402
     h01,
     GRASS, WATER, SAND, STONE, WALL, TREE, PATH, DEEP, SNOW, ICE, FLOWERS, DIRT, COBBLE, CLIFF,
@@ -124,6 +125,7 @@ from generate_maps import (  # noqa: E402
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT)
+from generate_maps import FOOTING  # noqa: E402
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
     FENCE, METAL, GLASS, ENERGY_FIELD, MARSH, CRYSTAL, MOSS, THORNS, GRAVEL,
@@ -205,6 +207,8 @@ CHEST_STEP = 6                 # ...looked for on a grid this far apart, each a 
 CHEST_FROM_WAYS = 32           # a spot is this far from every cell of a road or a trail, as the crow flies: further than a
                                # camp is, and out of sight of anyone walking one (a screen shows some twenty cells each way)
 CHEST_FROM_REGION = 45         # ...and this far out from its region's rim, as a camp is (its guards are a camp)
+CAMP_FROM_WONDER = 30          # a camp's middle is this far out from a wonder's edge: whoever stands looking is left alone
+CHEST_FROM_WONDER = 12         # ...and a spot for the chest this far (its guards are a camp of their own)
 
 # Where a block's wilds turn into the next block's: from this far off the line between them (the
 # client's light turns with them over the same distance: Gate.BlendCells in Gate.scala), the front
@@ -1100,7 +1104,10 @@ ZONES = {
         roads=((("city", "east"), ("gate", "east")), (("city", "south"), (385, 598), ("gate", "south")),
                ((385, 598), (280, 560), (170, 560), ("gate", "west"))),
         trails=((("city", "west"), (270, 410), (200, 300), (150, 200), (90, 120)),
-                ((600, 385), (590, 280), (560, 180), (430, 130))),
+                ((600, 385), (590, 280), (560, 180), (430, 130)),
+                ((204, 306), (226, 292), (240, 280)),        # a spur out onto the bay's ice, to the Frozen Leviathan
+                ((206, 560), (202, 552), (198, 546))),       # ...and one up from the west road into the crags, to the Frostfall
+        wonders=(("frozen_leviathan", 245, 232), ("frostfall", 196, 505)),
         rivers=(dict(way=((690, 60), (610, 210), (520, 280), (400, 270), (300, 150), (290, 60)), tile=ICE, walked=True),)),
     # A ring of country round a great lake, the sea to the north
     "wildwood": dict(
@@ -1113,7 +1120,10 @@ ZONES = {
                (("city", "east"), (450, 480), ("gate", "east"))),
         trails=((("city", "north"), (250, 280), (300, 130), (440, 70), (580, 110), (640, 250), (590, 400)),
                 ((250, 280), (160, 260), (90, 170)),
-                ((560, 455), (600, 560), (470, 620))),
+                ((560, 455), (600, 560), (470, 620)),
+                ((604, 541), (584, 539), (563, 537)),        # a spur west into the old wood, to the Elder Oak's door
+                ((152, 250), (158, 243), (164, 236))),       # ...and one up onto the downs, to the Fairy Ring
+        wonders=(("elder_oak", 515, 540), ("fairy_ring", 190, 215)),
         rivers=(dict(way=((400, 170), (420, 100), (450, 20)), tile=WATER, reeds=True),)),
     # Islands in the sea, joined by boardwalks, off a strip of mainland along the three borders (the Shogunate's, east,
     # since 2026-11-27: a road through the coves to its gate, where a trail ended)
@@ -1128,7 +1138,10 @@ ZONES = {
                 ((240, 150), (360, 100), (480, 110)),
                 ((480, 110), (610, 200), (620, 400)),
                 ((620, 400), (590, 520), (560, 610)),
-                ((560, 610), (440, 650), (380, 655))),
+                ((560, 610), (440, 650), (380, 655)),
+                ((600, 481), (572, 480), (546, 480))),       # a spur west through the coves to the Kraken's Reach's pier
+        # (the Drowned Galleon lies by the trail across the tide flats, a dozen cells south of where it turns)
+        wonders=(("drowned_galleon", 470, 155), ("krakens_reach", 500, 480)),
         rivers=()),
     # A long country winding from its north gate to its south, the sea to the west where its river comes
     # out, and north of that its fen running on to the pass to the Hollow's gate
@@ -1142,7 +1155,10 @@ ZONES = {
         trails=(((190, 430), (120, 540)),
                 ((400, 150), (250, 140), (140, 210), (100, 310)),
                 ((455, 560), (330, 600), (220, 610)),
-                ((470, 520), (560, 560), (640, 560))),
+                ((470, 520), (560, 560), (640, 560)),
+                ((250, 140), (205, 118), (172, 112)),         # a spur into the dead wood, to the Wyrm's Rest
+                ((150, 470), (150, 420), (150, 400))),        # ...and one up the fen from its trail, to the Soul Well
+        wonders=(("wyrms_rest", 118, 108), ("soul_well", 150, 362)),
         rivers=(dict(way=((700, 650), (610, 560), (520, 505), (380, 490), (250, 520), (140, 600), (40, 640)), tile=WATER, bank=DIRT, reeds=True),)),
     # The hub: the town in the middle of its fields, four valleys curling out from it like a pinwheel's arms
     "citadel": dict(
@@ -1159,6 +1175,9 @@ ZONES = {
                 ((530, 385), (600, 470), (640, 540), (560, 660)),
                 ((375, 560), (290, 620), (200, 645), (90, 590)),
                 ((170, 345), (110, 270), (90, 200), (140, 100))),
+        # (the Kingsblade stands a dozen cells north of the heath's trail, and the King's Game a dozen west of the
+        # pastures': each trail goes by it, and needs no spur)
+        wonders=(("kingsblade", 255, 588), ("kings_game", 575, 505)),
         rivers=(dict(way=(("city", 225, 190), ("city", 222, 112), ("city", 229, 48), ("city", 225, -2)), tile=WATER, reeds=True),
                 dict(way=(("city", 45, -2), ("city", 41, 48), ("city", 50, 112), ("city", 43, 200)), tile=WATER, reeds=True))),
     # A dust plain with three canyons running east from it to the Metropolis's border, like the fingers of a hand (to
@@ -1176,7 +1195,11 @@ ZONES = {
         trails=(((300, 235), (420, 245), (520, 190), (620, 130)),
                 ((330, 560), (430, 520), (520, 590), (600, 640)),
                 ((140, 400), (110, 500), (110, 610)),
-                ((140, 395), (120, 260), (120, 150))),
+                ((140, 395), (120, 260), (120, 150)),
+                ((120, 212), (165, 205), (200, 180), (202, 160))),    # a spur round the Fallen Ark's mouth to its east side,
+                                                                      # where its engine's nozzle points
+        # (the Singing Shards stand a dozen cells off the crystal flats' trail, short of its end)
+        wonders=(("fallen_ark", 162, 158), ("singing_shards", 562, 114)),
         rivers=(dict(way=((50, 220), (140, 280), (170, 380), (150, 500), (60, 560)), tile=SAND, walked=True, bridge=None),)),
     # A ring of burnt country round a caldera full of lava, the sea west (beside the caldera, where its river of
     # lava comes out) and south; north of the caldera its basalt stands run on to the pass to the Tangle's gate
@@ -1189,7 +1212,10 @@ ZONES = {
         roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east")),
                (("city", "west"), (300, 250), (170, 250), ("gate", "west"))),
         trails=(((300, 250), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
-                ((420, 590), (520, 640), (610, 620))),
+                ((420, 590), (520, 640), (610, 620)),
+                ((380, 607), (373, 586), (368, 566))),        # a spur up to the Titan's Forge's causeway, on the caldera's shore
+        # (the Phoenix Roost stands fifteen cells off the ring trail where it runs down the west of the caldera)
+        wonders=(("titans_forge", 334, 530), ("phoenix_roost", 132, 520)),
         rivers=(dict(way=((205, 540), (130, 625), (60, 690)), tile=LAVA, bank=ASH),)),
     # The lost city in the north-east, the mesas west of it, the sand sea running down to the coast
     "dunes": dict(
@@ -1201,7 +1227,10 @@ ZONES = {
                (("city", "east"), (610, 380), ("gate", "east"))),
         trails=((("city", "south"), (450, 480), (540, 570), (620, 600)),
                 ((450, 480), (330, 520), (200, 520), (100, 610)),
-                ((200, 262), (150, 180), (120, 95))),
+                ((200, 262), (150, 180), (120, 95)),
+                ((250, 513), (250, 496), (250, 480)),        # a spur up from the sand sea's trail, to the Sun Pyramid's avenue
+                ((306, 293), (299, 271), (292, 252))),       # ...and one up from the west road into the mesas, to the Sky Arch
+        wonders=(("sun_pyramid", 250, 430), ("sky_arch", 265, 220)),
         rivers=(dict(way=((700, 60), (650, 200), (650, 360), (560, 460), (430, 610), (380, 700)), tile=CRACKED_EARTH, walked=True, bridge=None),)),
     # A headland in the sea: the temple city on its height, capes and terraces below
     "acropolis": dict(
@@ -1213,7 +1242,12 @@ ZONES = {
         trails=((("city", "south"), (400, 520), (320, 610)),
                 ((400, 520), (520, 520), (650, 640)),
                 (("city", "east"), (610, 260), (620, 130)),
-                ((200, 400), (130, 540))),
+                ((200, 400), (130, 540)),
+                ((320, 610), (342, 638), (364, 662)),        # on from the terraces' trail down the cape, to the Colossus
+                ((137, 447), (137, 430), (137, 412))),       # ...and a spur up from the west road into the groves, to the Wooden Horse
+        # (the meadows are the town's round, all of them within sixty cells of its rim: the Wooden Horse stands in a
+        # meadow of its own among the olive groves)
+        wonders=(("colossus", 383, 695), ("wooden_horse", 135, 370)),
         rivers=(dict(way=((40, 60), (170, 190), (240, 420), (240, 560), (200, 700)), tile=WATER, reeds=True),)),
     # Two hollows and the gorge between (plans/mmo-zones-2-hollow.md): the upper round the town in its pumpkin
     # fields, the russet wood beyond; a ridge of dark wood and tors across the zone from the west coast to the
@@ -1236,7 +1270,12 @@ ZONES = {
         trails=((("city", "west"), (350, 190), (235, 150), (160, 90)),
                 ((235, 150), (150, 280), (100, 400), (110, 500), (200, 570)),     # the hill path over the ridge
                 ((370, 560), (200, 570), (140, 660)),
-                ((370, 560), (440, 630), (545, 610), (645, 640))),
+                ((370, 560), (440, 630), (545, 610), (645, 640)),
+                ((300, 172), (300, 200), (298, 228), (291, 258)),    # a spur down into the russet wood, round to Old Jack's face
+                ((590, 619), (590, 597), (589, 575))),               # ...and one up from the manor's trail to the Rose Window's nave
+        # (the pumpkin fields are the town's round but for a strip along the Necropolis's border, in its blend and by
+        # the east road: Old Jack stands in a clearing of the russet wood, in a patch of its own)
+        wonders=(("old_jack", 262, 232), ("rose_window", 560, 545)),
         rivers=(dict(way=((690, 70), (640, 200), (600, 330), (470, 410), (380, 440), (300, 500), (190, 610), (40, 640)),
                      tile=WATER, bank=DIRT, reeds=True),)),
     # A jungle river's delta (plans/mmo-zones-3-tangle.md): the river comes in through the north-east range and
@@ -1264,7 +1303,12 @@ ZONES = {
                 (("city", "south"), (305, 590), (300, 660)),
                 ((88, 500), (75, 640)),
                 ((525, 351), (545, 470), (540, 615), (640, 580)),
-                ((560, 320), (615, 405))),
+                ((560, 320), (615, 405)),
+                ((545, 478), (557, 480), (568, 482)),                       # a spur east off the east bank's trail, to the
+                                                                            # Jaguar Gate's forecourt
+                ((540, 600), (512, 611), (486, 620), (466, 627))),          # ...and one west through the blackwater to the
+                                                                            # shore, where the Moon Lotus's boardwalk lands
+        wonders=(("jaguar_gate", 590, 450), ("moon_lotus", 431, 628)),
         rivers=(dict(way=((700, 40), (610, 110), (540, 200), (478, 262)), tile=BLACKWATER, reeds=True),)),
     # Peaks above a sea of cloud (plans/mmo-zones-4-aerie.md): a spiral. The town on the summit in the middle; one
     # arm of ridge leaving it to the north as a causeway (the star court), turning west along the windswept steps,
@@ -1287,7 +1331,13 @@ ZONES = {
         trails=(((335, 598), (165, 540), (82, 400), (95, 235), (165, 120), (335, 80), ("city", "north")),   # the arm, all the way round
                 ((335, 80), (470, 85), (590, 150)),
                 ((590, 150), (640, 345), (590, 500)),
-                (("city", "west"), (150, 330), (88, 330))),     # a bridge straight over to the eyries
+                (("city", "west"), (150, 330), (88, 330)),      # a bridge straight over to the eyries
+                ((300, 78), (311, 67), (322, 56)),              # a spur up onto the causeway's tip, to the Great Orrery
+                                                                # (from its left, level with it on the screen, where it
+                                                                # is seen whole as one comes)
+                ((141, 144), (133, 124), (126, 104))),          # ...and one out to the steps' outer bend, to the terrace
+                                                                # the Drifting Isles are seen from
+        wonders=(("great_orrery", 350, 30), ("drifting_isles", 106, 76)),
         rivers=()),
     # The far east in spring (plans/mmo-zones-5-shogunate.md): a folding fan. The castle town at the pivot, at the foot
     # of the mountain that fills the block's south-west corner (nothing of the layout comes near it, so the range there
@@ -1308,7 +1358,12 @@ ZONES = {
                 ((300, 330), (400, 345), (560, 135), (585, 105)),
                 (("city", "east"), (455, 455), (665, 395)),
                 ((330, 560), (400, 585), (640, 640)),
-                ((225, 95), (585, 105), (665, 395), (640, 640))),        # tip to tip: the three red bridges
+                ((225, 95), (585, 105), (665, 395), (640, 640)),         # tip to tip: the three red bridges
+                ((518, 437), (519, 418), (521, 400), (528, 391)),       # a spur north off the shrines' trail to the Nine-Roof
+                                                                        # Pagoda's avenue, walked east down it
+                ((658, 323), (663, 319), (667, 316))),                  # ...and one east off the tip-to-tip trail to the
+                                                                        # court at the Sea Gate's pier
+        wonders=(("nine_roof_pagoda", 565, 390), ("sea_gate", 700, 312)),
         rivers=(dict(way=((60, 290), (170, 325), (300, 300), (335, 190), (345, 70)), tile=WATER, reeds=True),)),
     # A night city on a grid of canals (plans/mmo-zones-6-metropolis.md): nine straight-edged blocks, three by three,
     # canals forty wide between them and the harbour beyond on the east and the south (the open cell's sea). The
@@ -1331,7 +1386,12 @@ ZONES = {
                 (("city", "south"), (360, 640)),
                 (("city", "east"), (630, 385), (630, 115), (360, 115)),
                 ((255, 115), (100, 115), (100, 385)),
-                ((630, 385), (630, 640))),
+                ((630, 385), (630, 640)),
+                ((218, 385), (218, 491))),          # a spur south off the west road to the Idol, in the strip's south-west
+                                                    # corner (walked down it, she is in sight whole ahead)
+        # (the Sun Engine stands at the east trail's end, where it meets the reactor park's trail: its walkway carries
+        # the trail's line on into its yard, and needs no spur)
+        wonders=(("idol", 218, 522), ("sun_engine", 664, 385)),
         rivers=()),
 }
 
@@ -1764,6 +1824,8 @@ class Block:
         self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
         self.chests = []       # where its chest of gold may stand: dict(x, y), in the block's own coordinates
         self.doors = []        # its town's doors into its buildings: dict(name, pad, arrive), in the block's own coordinates
+        self.wonders = []      # its wonders: dict(key, name, x, y, radius), in the block's own coordinates
+        self.landmarks = []    # the landmarks standing in them: dict(kind, x, y), the same
         # the lines this block ends on, each with the zone either side of it: (axis, line, low, high); a
         # side with no zone beyond it is the world's edge (its margin of sea), and has no border
         self.borders = []
@@ -2486,9 +2548,11 @@ class Block:
     def rim_distance(self, x, y):
         return math.hypot(x - self.cx, y - self.cy) - self.disc
 
-    def lay(self, canvas, x, y, n):
+    def lay(self, canvas, x, y, n, afloat=False):
         """A place's cells laid over the wilderness at (x, y), which keeps its woods and loose rocks
-        back from them (a cell it sets to None is ground it wants clear and leaves to the land)."""
+        back from them (a cell it sets to None is ground it wants clear and leaves to the land).
+        `afloat`: it stands in water, and what it sets is laid over the sea or a lake too (a wonder's:
+        an islet, a deck, a landmark's footing out in a lagoon)."""
         g, fixed, keep = self.grid, self.fixed, self.keep
         for (dx, dy), t in canvas.cells.items():
             px, py = x + dx, y + dy
@@ -2496,7 +2560,8 @@ class Block:
                 continue
             gx, gy = px - self.x0, py - self.y0
             self.claim[gy][gx] = True
-            if fixed[gy][gx] or keep[gy][gx] >= ROAD:
+            wet = afloat and self.kind[gy][gx] in (SEA, LAKE) and not self.decked[gy][gx]
+            if (fixed[gy][gx] and not wet) or keep[gy][gx] >= ROAD:
                 continue
             if keep[gy][gx] == FREE:
                 keep[gy][gx] = CLEAR
@@ -2504,6 +2569,53 @@ class Block:
                 g[gy][gx] = t
                 fixed[gy][gx] = True
                 self.place[gy][gx] = n
+
+    def place_wonders(self):
+        """The zone's wonders (design/mmo.md, *Wonders*; realm_wonders): the places made to be found and looked
+        at, each where the zone's layout says (ZONES' `wonders`: which, and where in its block), laid before
+        anything else is put in its wilds, so the places, the plots and the small things find their room round
+        them. A wonder is laid by hand, so one with no room where it was put is a fault, and says what is in its
+        way. Its landmarks are kept for the zone's map (`landmarks`: each where its anchor's cell is), with its
+        name and its disc (`wonders`)."""
+        bx, by = self.plan.corner[self.key]
+        for n, (key, wx, wy) in enumerate(ZONES[self.key].get("wonders", ())):
+            it = wonders.WONDERS[key]
+            canvas, r = it["make"](cell_seed(self.spec) * 100 + n)
+            x, y = bx + wx, by + wy
+            why = self.wonder_room(x, y, r, canvas, it["afloat"])
+            if it["zone"] != self.key:
+                why = f"it is {it['zone']}'s"
+            if why:
+                self.faults.append(f"its wonder {key} has no room at ({wx},{wy}): {why}")
+                continue
+            self.wilds.append((x, y, r, f"wonder {key}"))
+            self.lay(canvas, x, y, len(self.wilds), afloat=it["afloat"])
+            self.wonders.append(dict(key=key, name=it["name"], x=x - self.x0, y=y - self.y0, radius=r))
+            self.landmarks += [dict(kind=kind, x=x + dx - self.x0, y=y + dy - self.y0) for (kind, dx, dy) in canvas.marks]
+
+    def wonder_room(self, x, y, r, canvas, afloat):
+        """What is in the way of a wonder `r` cells round at (x, y), or None: its whole disc inside the block
+        and clear of the region, on no border or pass, on the zone's own ground (but one that stands in water:
+        `afloat`), and every cell it sets clear of the roads, the trails and the river."""
+        if self.rim_distance(x, y) < r + 8:
+            return f"it is {self.rim_distance(x, y):.0f} cells from the region's rim, and {r} round"
+        off = border = water = ways = 0
+        for (dx, dy), t in canvas.cells.items():
+            px, py = x + dx, y + dy
+            if not self.inside(px, py):
+                off += 1
+                continue
+            gx, gy = px - self.x0, py - self.y0
+            if self.band[gy][gx] or self.hall[gy][gx]:
+                border += 1
+            elif self.kind[gy][gx] != LAND and not (afloat and self.kind[gy][gx] in (SEA, LAKE)):
+                water += 1
+            elif t is not None and (self.keep[gy][gx] >= ROAD or (self.fixed[gy][gx] and self.kind[gy][gx] == LAND)
+                                    or self.decked[gy][gx]):
+                ways += 1
+        said = [f"{n} of its cells {what}" for (n, what) in ((off, "are off the block"), (border, "are on a border or a pass"),
+                (water, "are off the zone's ground (the sea, a lake, the range)"), (ways, "are on a road, a trail or the river")) if n]
+        return ", ".join(said) or None
 
     def place_wilds(self):
         """The places to find in the wilds (realm_places.WILDS): each of the land the ground is
@@ -3009,6 +3121,7 @@ class Block:
         others = {s["key"]: (self.plan.gates_of(s["key"]), self.plan.zone_size(s["key"]), self.plan.origin(s["key"])) for s in REGIONS}
         problems += map_audit.pair_problems(self.key, gates, (self.w, self.h), others, self.plan.origin(self.key))
         problems += map_audit.door_problems(self.key, g, spawns, gates, [region], audit.roomy, insides())
+        problems += map_audit.wonder_problems(g, [region], self.wonders, self.landmarks)
         return [f"{self.key}: {p}" for p in problems]
 
     def far_from_ways(self, reach):
@@ -3090,6 +3203,9 @@ class Block:
                 continue
             if any(math.hypot(x - ax, y - ay) < map_audit.CAMP_CLEAR for (ax, ay) in arrivals):
                 continue
+            # ...nor within a mob's reach of a wonder: whoever stands looking at one is left alone
+            if any(math.hypot(x - o["x"], y - o["y"]) < o["radius"] + CAMP_FROM_WONDER for o in self.wonders):
+                continue
             if not far_from_ways(x, y):
                 continue
             cells = [(x + ox, y + oy) for (ox, oy) in disc]
@@ -3156,6 +3272,9 @@ class Block:
             if any(math.hypot(x - c["x"], y - c["y"]) < map_audit.CHEST_FROM_CAMPS for c in self.camps):
                 continue
             if any(math.hypot(x - ax, y - ay) < map_audit.CAMP_CLEAR for (ax, ay) in arrivals):
+                continue
+            # ...nor in a wonder or hard by one: a chest is hidden, and its guards are a camp of their own
+            if any(math.hypot(x - o["x"], y - o["y"]) < o["radius"] + CHEST_FROM_WONDER for o in self.wonders):
                 continue
             if not far_from_ways(x, y):
                 continue
@@ -3284,6 +3403,8 @@ class Block:
                     continue
                 if self.rim_distance(x + self.x0, y + self.y0) < NPC_FROM_REGION or not clear(x, y):
                     continue
+                if any(math.hypot(x - o["x"], y - o["y"]) < o["radius"] for o in self.wonders):
+                    continue    # nobody with a quest stands in a wonder: it is somewhere to look at
                 score = (self.depth_in(area, x, y), h01(x, y, salt))
                 if best_score is None or score > best_score:
                     best, best_score = (x, y), score
@@ -3346,6 +3467,7 @@ def build_block(args):
     step("shape", b.lay_shape)
     step("borders", b.lay_borders)
     step("river", b.lay_rivers)
+    step("wonders", b.place_wonders)
     step("places", b.place_wilds)
     step("plots", b.place_plots)
     step("small", b.place_stamps)
@@ -3362,14 +3484,14 @@ def build_block(args):
     if preview_dir:
         pads = [c for g in b.plan.gates_of(key) + b.door_gates() for c in map_audit.pad_cells(g)]
         preview(b.grid, [(x - b.x0, y - b.y0) for (x, y) in b.spawns], os.path.join(preview_dir, f"{key}.png"), pads, b.camps, b.chests,
-                b.npcs)
+                b.npcs, b.wonders)
         b.audit.picture(os.path.join(preview_dir, f"{key}_audit.png"), scale=2)
     line = f"realm/{key}.json: {b.stats()}; region {b.made_in:.0f}s, {lights} things along its ways, {props} props, " \
            f"{filled} cells filled, {time.time() - t0:.0f}s"
     return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True), world_region=dict(
         b.region(), x=b.cx, y=b.cy), name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
-        camps=b.camps, npcs=b.npcs, chests=b.chests, doors=b.door_gates(apron=True))
+        camps=b.camps, npcs=b.npcs, chests=b.chests, doors=b.door_gates(apron=True), wonders=b.wonders, landmarks=b.landmarks)
 
 
 AREA_COLOURS = ((126, 200, 96), (236, 212, 120), (150, 196, 224), (214, 150, 190), (240, 160, 96), (170, 150, 220),
@@ -3433,6 +3555,15 @@ def plan_block(args):
             a = line - (b.x0 if axis == "x" else b.y0) - (1 if low == key else 0)
             if 0 <= a < (b.w if axis == "x" else b.h):
                 px[(a, t) if axis == "x" else (t, a)] = (255, 0, 255)
+    # where its wonders are to stand, each a ring as wide as it is
+    bx, by = b.plan.corner[key]
+    for (wkey, wx, wy) in ZONES[key].get("wonders", ()):
+        _, r = wonders.WONDERS[wkey]["make"](0)
+        for k in range(360):
+            a = math.radians(k)
+            cx, cy = int(round(bx + wx - b.x0 + r * math.cos(a))), int(round(by + wy - b.y0 + r * math.sin(a)))
+            if 0 <= cx < b.w and 0 <= cy < b.h:
+                px[cx, cy] = (255, 255, 255)
     img.save(os.path.join(out_dir, f"{key}_plan.png"))
     ground = sum(count.values())
     return dict(key=key, w=b.w, h=b.h, origin=(b.x0, b.y0), path=os.path.join(out_dir, f"{key}_plan.png"),
@@ -3497,6 +3628,9 @@ def zone_json(block, world):
         "npcs": [dict(n, x=n["x"] + bx0 - zx0, y=n["y"] + by0 - zy0) for n in block["npcs"]],
         # ...and where its chest of gold may stand
         "chests": [dict(c, x=c["x"] + bx0 - zx0, y=c["y"] + by0 - zy0) for c in block["chests"]],
+        # its wonders, each a name and a disc, and the landmarks standing in them, each where its anchor's cell is
+        "wonders": [dict(name=o["name"], x=o["x"] + bx0 - zx0, y=o["y"] + by0 - zy0, radius=o["radius"]) for o in block["wonders"]],
+        "landmarks": [dict(m, x=m["x"] + bx0 - zx0, y=m["y"] + by0 - zy0) for m in block["landmarks"]],
     }
 
 
@@ -3543,7 +3677,7 @@ def build(keys, jobs, preview_dir):
 
 # The preview's colours for the grounds with something on them and the wilds' own things, wherever
 # generate_maps' table has none: a shade off the ground each is, so a land shows as a texture
-EXTRA_COLOURS = {MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160, 136), THORNS: (96, 84, 60), CRYSTAL: (150, 230, 240),
+EXTRA_COLOURS = {FOOTING: (0, 255, 255), MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160, 136), THORNS: (96, 84, 60), CRYSTAL: (150, 230, 240),
                  TALL_GRASS: (108, 192, 70), LEAF_LITTER: (150, 190, 76), SNOW_DRIFT: (226, 236, 250), CRACKED_ICE: (170, 218, 244),
                  SHELLS: (244, 220, 180), RIPPLES: (232, 196, 124), SCORIA: (100, 76, 76), RUBBLE: (118, 138, 120),
                  CRACKED_EARTH: (172, 132, 92), WHEAT: (236, 200, 84), FURROWS: (140, 96, 60), REEDS: (70, 130, 60),
@@ -3552,11 +3686,11 @@ EXTRA_COLOURS = {MARSH: (132, 122, 84), MOSS: (104, 186, 78), GRAVEL: (178, 160,
                  FENCE: (150, 110, 60), METAL: (178, 192, 208), GLASS: (170, 228, 244), ENERGY_FIELD: (178, 116, 240)}
 
 
-def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=()):
+def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=(), sights=()):
     """A pixel a cell, in each tile's colour (generate_maps' table, and the space deck's and the
     gatehouses'); spawn points black, a zone's pads magenta, its camps ringed in red, the spots
-    its chest may stand at crossed in white on black, and where its people stand a gold square
-    ringed in black."""
+    its chest may stand at crossed in white on black, where its people stand a gold square
+    ringed in black, and its wonders ringed in white (a landmark's footing is cyan)."""
     from PIL import Image
     colours = dict(gm.PREVIEW_COLOURS)
     colours.update({CIRCUIT: (36, 114, 110), VOID: (24, 20, 62), 28: (66, 56, 104), 18: (146, 232, 72),
@@ -3575,6 +3709,12 @@ def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=()):
         px[x, y] = (230, 40, 200)
     for (x, y) in spawns:
         px[x, y] = (0, 0, 0)
+    for o in sights:
+        for k in range(360):
+            a = math.radians(k)
+            cx, cy = int(round(o["x"] + o["radius"] * math.cos(a))), int(round(o["y"] + o["radius"] * math.sin(a)))
+            if 0 <= cx < w and 0 <= cy < h:
+                px[cx, cy] = (255, 255, 255)
     for c in camps:
         for k in range(72):
             a = math.radians(k * 5)
@@ -3636,6 +3776,7 @@ def main():
             print("  camps: " + ", ".join(f"({c['x']},{c['y']})" for c in b["camps"]))
             print("  npcs: " + ", ".join(f"{n['npc']} ({n['x']},{n['y']}{', ' + n['area'] if 'area' in n else ''})" for n in b["npcs"]))
             print("  chests: " + ", ".join(f"({c['x']},{c['y']})" for c in b["chests"]))
+            print("  wonders: " + ", ".join(f"{o['name']} ({o['x']},{o['y']}), {o['radius']} round" for o in b["wonders"]))
             print("  doors: " + ", ".join(f"{d['name']} pad ({d['pad']['x']},{d['pad']['y']}) arrive ({d['arrive']['x']},{d['arrive']['y']})"
                                           for d in b["doors"]))
         for n in b["notes"]:

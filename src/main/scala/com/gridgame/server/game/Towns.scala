@@ -20,6 +20,8 @@ private[server] final class Townsperson(val player: Player, val kind: CharacterD
   var targetSeenY = 0
   /** When its last step fell due (Movement.nextStepFrom). */
   var lastStep = 0L
+  /** How many of its intervals the step it just took takes (Movement.intervalsFor: two across the screen). */
+  var stepIntervals = 1
   /** Where it is strolling to (strollX is Towns.Nowhere for nowhere), and when it next sets off. */
   var strollX: Int = Towns.Nowhere
   var strollY = 0
@@ -600,7 +602,9 @@ trait Towns { this: GameInstance =>
 
   /** The steps of one's that have fallen due by `now`, counted from when the last fell due, as a
     * mob's are: two at once at the most. Held (frozen, rooted, stunned, in the air) or dead, it takes
-    * none and saves none up. */
+    * none and saves none up. A step straight across the screen takes two intervals, as anyone's does
+    * (Movement.intervalsFor): every step at one, one rushing at a wanted player across the screen ran at
+    * twice its rush, a player's pace and more than twice again. */
   private def takeDueSteps(town: TownState, t: Townsperson, now: Long): Unit = {
     val p = t.player
     if (p.isDead || p.isFrozen || p.isRooted || p.isStunned || p.isAirborne) { t.lastStep = now; return }
@@ -608,8 +612,9 @@ trait Towns { this: GameInstance =>
     var due = t.lastStep
     var steps = 0
     while (steps < 2 && now - due >= every) {
+      t.stepIntervals = 1
       step(town, t, now)
-      due = Movement.nextStepFrom(due + every, now, Mobs.ThinkMs)
+      due = Movement.nextStepFrom(due + every * t.stepIntervals, now, Mobs.ThinkMs)
       steps += 1
     }
     t.lastStep = due
@@ -758,7 +763,10 @@ trait Towns { this: GameInstance =>
         true
       }
     }
-    if (stepped) broadcastToInstance(stateUpdate(p))
+    if (stepped) {
+      t.stepIntervals = Movement.intervalsFor(dx, dy)
+      broadcastToInstance(stateUpdate(p))
+    }
     stepped
   }
 

@@ -11,6 +11,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (42, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
+| the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
 | items, and the MMO's coin and chest | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
 | readability | (the client's `render_audit`) | `python3 scripts/render_audit.py /tmp/audit` | client/render/CLAUDE.md |
@@ -99,6 +100,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   a grid of dots over a plateau of them: as a mass (*Rock that stands in masses*) two of its four
   whole tops have a mark, and which top a cell has is picked by `Tile.scattered`, which doesn't
   come round along a row.
+- **A landmark's footing** (tile 139, `_footing`) draws nothing: it is what a landmark of the MMO's wonders
+  stands on (*Landmarks*, below), a prop with no art, so the game lays the ground round it under it and
+  draws the landmark's own picture over its cells.
 - **The gatehouses between the MMO's zones** (tiles 56 and 57, `_gate_floor` and `_gatehouse`) are
   made to be seen, not to stay quiet: the way through is dark slabs a cell, each set with one of four
   runes in lines of light (cyan, a hot white core; the game lights the floor besides,
@@ -923,6 +927,112 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   stands. Its cells are laid over the wilderness and it keeps the woods and loose rocks a few cells
   back (a cell it sets to `None` is ground it wants clear and leaves to the land). A new kind is a
   function and a line in `WILDS`; the generator's output notes any place the audit had to fill cells of.
+- **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
+  places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
+  landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
+  where (`ZONES`' `wonders`: `(key, x, y)`, the wonder's middle in the cells of its block), in two different
+  lands, far from its town and from each other, and gives each a way to it (a spur of trail that ends short
+  of its edge, or an existing trail's end: a way may not run into a wonder, whose cells are laid after the
+  ways and never over them). They are laid first of everything put in the wilds, so the places, the plots and
+  the small things find their room round them; one with no room where it was put is a fault that says what is
+  in its way (`wonder_room`: the region, a border or a pass, water, a way), and `--plan` rings each where it
+  will stand. A wonder is a function of a seed that draws on a `Canvas` and says its radius
+  (`@wonder(key, name, zone)` in `realm_wonders.py`), as a place of the wilds is, and stands its landmarks with
+  `stand(c, kind, x, y)`: the landmark's footing becomes `footing` (tile 139), the cells it only passes over
+  are kept clear, and the zone's map says where its anchor is (`landmarks`), with the wonder's name and disc
+  (`wonders`). `afloat=True` is for one that stands in water (or cloud, or lava): it may be put on the sea or a
+  lake, and what it sets is laid over the water. **Nothing else of the zone stands in one**: a camp's middle is
+  30 cells out from a wonder's edge (`CAMP_FROM_WONDER`: whoever stands looking is out of every mob's reach), a
+  spot for the chest 12, and no quest giver stands inside one. `python3 scripts/realm_wonders.py --preview <dir>`
+  draws each alone on its zone's ground with its audit, in a second; `--only <zone> --preview` then shows it in
+  its zone (ringed in white, its footing cyan), and prints where it is. What laying the first two taught:
+  - **A landmark's footing is cover like any other**: it touches other cover or stands three clear cells from
+    it, and a way between two landmarks is five wide (a wing's footing two cells from a lantern was a gap the
+    audit filled).
+  - **Its own grounds are the biome's and the ones that share their edges** (bare earth, gravel, the grounds
+    with a little something on them), laid in blobs: a way of gravel and rubble a cell at a time under the
+    ribs was a patchwork of inked scraps in the game.
+  - **Leave a wonder's rim to the land** (`_clear`, cells of None): it ends in the wilds round it, not on a line.
+  - **What stands tall hides the ground up the screen from it** (toward -x and -y), for its height: the game
+    fades a landmark while it hides the player looking, but put what matters in front of it or beside it.
+  - **The preview is not the zone** (the Tundra's, the Wildwood's and the Archipelago's taught): `--preview`
+    lays a wonder on its zone's plain ground with a seed of its own, so the water round an afloat one isn't
+    there and a blob is another shape. Something a cell or two off water (reeds by a pool, crates by a
+    deck's edge) left a strip of ground too narrow to walk in the zone, which the zone filled and noted
+    ("cells of the wonder ... were filled as too tight"): stand such a thing on the water's edge itself, or
+    three clear of it, and read the zone's notes as well as the preview's count.
+  - **A wonder can't stand in its region's own land** when that land is the town's round (the Wildwood's
+    glades end within the sixty cells past the town's rim): put it in the next land the idea suits (the
+    Fairy Ring went to the downs, where fairy rings grow).
+  - **Every cell a wonder sets keeps off the range, a cleared one (None) too**: `wonder_room` counts a cell on
+    a border's band as on it whatever is laid there, and the range that closes a zone's shape in is band
+    (`lay_borders`), down to a sliver of it on a lake's shore that `--plan` hardly shows. An afloat wonder whose
+    disc takes in a shore clears only round what it lays (the Titan's Forge: its island and its causeway's
+    corridor, where `_clear` of the whole disc put 29 cells on a sliver of the caldera's range).
+  - **A chessboard is the one ground laid as a staircase of squares** (the King's Game): squares of three cells
+    by three, square to the grid, flagstone and slate (a board with squares of turf lost its edge in the
+    meadow; asphalt's black swallowed the black pieces' feet). A piece is a cell of cover in the middle of its
+    square, so no two stand on squares side by side (two cells between them is tight ground), and diagonal
+    neighbours are fine.
+  - **What is long is seen best broadside**, its length across the screen (along x = -y): the Titan's anvil
+    drawn along x was a foreshortened block, across the screen it was an anvil. Its footing is then a band of
+    cells (|x - y| up to so many, x + y from so far back to 0, the anchor on the front row), and its parts solids
+    of flat faces in a turned frame (`landmarks_cinderlands._rot`). And a round thing lying along the camera's
+    own line (along x = y, straight up the screen) reads as standing up: the Fallen Ark's engine laid so was a
+    silo with a lit door until it was laid along x.
+  - **A dusk is not a dark**: the Cinderlands under the volcano's grade, and the Colony under the space grade,
+    leave their ground a mid tone, where lights show well but fire added over the ground burns out to white
+    (the Phoenix Roost's bird was a white blur): paint such a glow over (`blend="over"`) in deep flame colours
+    with only a little white at its heart, and let its `lights` do the lighting.
+  - **The Acropolis's meadows and the Hollow's pumpkin fields are their towns' rounds too** (as the Wildwood's
+    glades): the fields reach sixty cells past the rim only in a strip along the Necropolis's border, in its blend and
+    by the east road. Old Jack went to a clearing of the russet wood with a patch of its own (`PUMPKINS` in rects),
+    the Wooden Horse to a meadow of its own among the olive groves. To find room, ask the plan itself rather than
+    reading its picture: a `Block` with `place_region`, `cut_gates`, `lay_roads` and `lay_shape` run knows every
+    cell's kind, land, blend and way, and `plan.rivers` the river (not yet in `keep`). And **the Hollow's plan
+    picture is thirty cells wider than its layout's coordinates** (its sea's margin, west: `plan.corner` against
+    `x0`), so a point read off it is thirty along.
+  - **A wonder can stand at a shore afloat, to have the sea in front of it** (the Colossus): its court laid out over
+    the water as a quay, the rest of the disc cleared only on the land's side; whatever it leaves None over the sea
+    stays sea. Put it where the shore crosses the screen (along x = -y), so the sea is down the screen from what
+    faces us.
+  - **A spur decides where a wonder is first seen from.** One too tall to be seen whole from in front (the Colossus)
+    is seen whole from behind it, up the screen, six to eight steps back: its spur comes in from there and the way
+    runs down between its legs to the sea. Old Jack's spur comes round to his face, the Rose Window's up its nave's
+    axis. **But only while whoever walks in is outside its picture**: the whole landmark fades while any solid part
+    of it is over them, so the thin parts go on the side the way comes in from and the broad ones on the far side.
+    The Colossus redrawn (2026-11-29) had his shield and his cloak on the trail's side, and faded for the last
+    twenty steps of the walk in; mirrored, the trail passes his raised arm and he stays whole until it turns in
+    between his legs.
+  - **What stands behind a big landmark front on is seen through it, faded** (the court behind the Jaguar Gate's
+    head): hidden from in front, and from inside the court the head is over whoever stands within its picture's
+    height of it, at a third. Put what the court is for beside it, further across the screen than half its width
+    (the stelae), or more than its height behind it (its height in tens of units is how many steps of x + y); and a
+    picture has one side, so from behind it shows its face.
+  - **A tall one is seen whole from level with it** (the Great Orrery): from in front of it, at the corner of its own
+    court, only its plinth was in sight. Bring its spur in level with it on the screen (along x + y = its own), from
+    a side, and it comes into sight whole as one walks up.
+  - **The cloud's edge is the side of a gap as cover is** (the Drifting Isles' terrace; water's and lava's too): columns
+    two cells in from where the land ends left the terrace's corner too tight, and the zone filled it; three in.
+  - **Isles in the cloud want land that points up the screen into it** (the Drifting Isles): a terrace on the tip of a
+    bend, with cloud up the screen and to both sides of it, the isles in it to the left and right of the terrace's far
+    corner and above it; one more than ten steps of x + y up the screen from where one can stand has its top out of
+    sight. An isle's footing is the cells under it in the cloud (cover there touches nothing), its picture the isle
+    hung high and its water falling to them.
+  - **Walk at a tall thing down the screen** (the Nine-Roof Pagoda, the Sea Gate, the Idol, the Sun Engine): a way that
+    comes at it along +x or +y (down the screen to the right or the left) has it ahead and below, seen whole all the way
+    in; one along -x or -y has it ahead and above, its top out of sight until one is at its foot. The pagoda's avenue
+    comes in from the west, the Idol's spur down from the north, the Sun Engine stands at the end of a trail out of the
+    town to the east. **A pier square to the grid puts what spans it three-quarters on** (the Sea Gate's torii across a
+    pier along x is seen corner-on, its far end higher), so lay the pier the way that keeps it down the screen: along
+    y into the inlet north of the tip, the torii's top was out of sight until one stood under it.
+  - **The world's edge is in sight from fifteen cells** (the Sea Gate): a zone's map ends at its sea's margin and the
+    painted sky beyond it showed in a picture's corner from a landing fifteen cells off; keep a wonder's far end thirty
+    from the map's edge.
+  - **Lay a wonder's grounds before its landmarks**: a blob of petals laid after the bell tower stood took a cell of its
+    footing ("the cell it stands on is not footing", and its other cells "footing with no landmark"), and a cherry's
+    blob that fell over the water, the Sea Gate moved, was a scrap of ground the zone filled back to sea (`diffw.py` in
+    group 5's scratch tools says which cells of a wonder the made map changed, with the zone's own seed).
 - **Kept to the rules** (`Block.open_up`): `map_audit.fill_tight`, `fill_side_rooms` and
   `fill_stranded` until they find nothing, then the audit: a meadow the woods closed in, reached
   only by a way under five cells (or only past two corners), becomes wood too (and a spit of ground
@@ -1132,7 +1242,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   reaching its edge only on a pad, no shot flying out across an edge it shares with a neighbour but
   through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
   the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
-  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest givers (`npc_problems`: on the zone's ground with open ground two cells all round, three from every spawn point, in its town within thirty cells of its region's middle or out in its wilds in no region and in a land its camps name, 35 from every camp's middle and chest's spot, nine from each other), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least), and its town's doors (`door_problems`: the three, in order, after its gates; each pad threshold, three along a +x or +y wall and two out, on the roomy ground and walked onto, its sign beside it, an arrival open all round a few cells out, and paired with its inside's door out; `gate_problems` and `pair_problems` pass over a door but for walking round its pad). The world is the blocks side by side,
+  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest givers (`npc_problems`: on the zone's ground with open ground two cells all round, three from every spawn point, in its town within thirty cells of its region's middle or out in its wilds in no region and in a land its camps name, 35 from every camp's middle and chest's spot, nine from each other), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least), and its wonders (`wonder_problems`: each disc on the zone's own ground, 60 cells out past its region's rim and 150 from the zone's other; each landmark of a kind the index has, in a wonder, every cell it stands on footing and every cell it passes over open ground; no footing with no landmark on it), and its town's doors (`door_problems`: the three, in order, after its gates; each pad threshold, three along a +x or +y wall and two out, on the roomy ground and walked onto, its sign beside it, an arrival open all round a few cells out, and paired with its inside's door out; `gate_problems` and `pair_problems` pass over a door but for walking round its pad). The world is the blocks side by side,
   so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
   go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
   and its rim.
@@ -1141,6 +1251,177 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   own (client/CLAUDE.md), which is how every land of every zone and every kind of gate was judged:
   a land that reads as texture in the preview can be bare in the game, and a range that reads as a
   range can be a flat slab.
+
+## Landmarks
+
+```bash
+# Requires Pillow
+python3 scripts/generate_landmarks.py                       # -> sprites/landmarks/<kind>.png and landmarks.json
+python3 scripts/generate_landmarks.py --only wyrm_skull     # just these (commas): the index is written whole
+python3 scripts/generate_landmarks.py --gallery /tmp/lm     # look at them: each on a floor of cells, the cells
+                                                            # it stands on tinted, a character in front and beside
+python3 scripts/realm_wonders.py --preview /tmp/wonders     # each wonder's ground alone, with its audit
+```
+
+The very big things of the MMO's wonders (design/mmo.md, *Wonders*): a dragon's skull, a pair of ribs to
+walk under, a monolith, each one picture several characters tall, where no tile stands taller than a tree.
+`generate_landmarks.py` has the kit, the registry and the gallery; each zone's are drawn in a module of its
+own (`landmarks_<zone>.py`, which registers them with `@landmark(...)` as it is imported: the modules there
+are, are `ZONES` in the script). It writes a picture a kind and **the index, `sprites/landmarks/landmarks.json`**,
+which is the one place that says how a landmark stands on the map: the game reads it for how to draw each
+(client/render `LandmarkDef`), and the world's generator for what cells each stands on (`realm_wonders.stand`,
+`map_audit.wonder_problems`), neither needing Pillow. So **draw a landmark and write the index before a wonder
+stands it**, and after changing what one stands on, make the world again.
+
+- **Units.** A landmark is authored in the world's units: a cell's diamond is 40 across and 20 down, a
+  character stands about 44 tall, and line widths are in units too (1.0 is a display pixel, a prop's outline;
+  a landmark's outer line is 1.3 to 1.6). `m.at(x, y, h)` is the point of the picture at cell (x, y) from the
+  landmark's **anchor** cell and `h` units up: +x runs down the screen to the right, +y down it to the left,
+  and a cell runs half a cell either side of its middle. The picture is written at two texels a unit, as the
+  tiles are (drawn at twice that and resampled), and ringed as the characters and props are (`add_contour`).
+- **What a landmark says of itself** (`@landmark(kind, size, anchor, cells, ...)`): its picture's `size` in
+  units (even each way) and where the middle of its `anchor` cell's diamond is in it; `cells`, the cells it
+  stands on, each from the anchor (`rect(w, h)`: a footing with the anchor its nearest corner); `under`, the
+  cells it passes over without standing on them (the way under an arch); `body`, a box round the part of the
+  picture that may hide whoever stands behind it (all of what is solid above the anchor's line, unless it says;
+  leave it unset: the game fades a landmark only where its picture is solid over whoever is behind it, read off
+  its own pixels, so an arch's opening, a belly or the gap between legs never fades it); `glow`, `lights`,
+  `emit` (below).
+- **The game draws it in upright strips, each as deep as the nearest cell of footing in its column**
+  (render/CLAUDE.md, *A landmark is drawn in upright strips*), so someone walking round it is in front of the
+  part they are in front of. For that to look right: **the anchor is the footing's nearest corner** (or the
+  middle of an arch's way); **what is drawn over a column of the screen stands on that column's cells**; **at
+  ground level the art stays inside its footing** (what overhangs it is over heads, 50 units up and more);
+  and **the footing is no bigger than what the art covers of the ground** (a cell of footing with nothing
+  drawn on it is bare ground nobody can walk onto: the skull's first footing was a cell too wide each way).
+- **In the game's hand** (`sprite_base`: `cel`, `blob`, `Limb`, `Poly`, `ink`, `shade`, `lit`): flat fills, one
+  hard shadow tone away from the light (upper left), outlines in a dark version of each part's own hue, no
+  gradients. The kit adds the big solids as the screen sees them (`box`, `drum`, `courses` of stone, and
+  `lathe`, a round solid turned from its outline, a list of (height, half-width) from its foot up: the King's
+  Game's chess pieces, the Titan's hearth) and `pool`, a round shadow on the ground under a thing. **A shadow is a pool under the thing, not its cells**:
+  the footing's diamonds filled dark (`shadow`) were a square carpet under a skull.
+- **A glow is a second picture of what is lit** (`glow=dict(period=ms, lo=, hi=)`, drawn on `g`: `glow_dot`,
+  `glow_shape`, or any line or shape in a bright colour): the game lays it over the first as light (added),
+  its strength rising and falling between `lo` and `hi`, each landmark in its own time. It is what makes a
+  rune, an eye or a window alive, and it can be the whole of a thing (the Soul Well's column of fire is only
+  on its glow, and hides nobody). In a bright zone added light shows little on pale ground: there
+  `blend="over"` paints the glow instead.
+- **Lights** (`lights=[dict(x=, y=, w=, rgb=, a=, mode=)]`, from the anchor on the screen, up is less) go to
+  the game's light map with the terrain's own (`mode`: `pulse`, `flicker`, `spark`, or steady): they are what
+  shows of a landmark across a dark zone, and nothing on a bright one. **`emit`** is what it throws into the
+  air (`sparks`, `embers`, `mist`, `motes`, `falls`, `petals`, `wisps`; `rate` a second): a few, not a storm,
+  for the particles are the fight's too.
+- **What they cost.** A zone's landmarks are on the GPU only while it is the zone drawn (a texture a kind);
+  the script says what each zone's come to and marks one over 20 MB (`ZONE_MB`): the Necropolis's seven are
+  10 MB. A picture 300 by 340 units with a glow is 4.4 MB.
+- **Judging them.** The gallery is for the drawing (silhouette, size against the character, where the
+  footing is); **the game is the judge**: a zone made with `generate_realm.py --only <zone> --out <dir>` and
+  looked at through the real renderer (the golden frames' `wonder_<zone>_1` and `_2` once it is in `worlds/`;
+  a scratch harness on any cell before that: client/CLAUDE.md), walking round each landmark and under each
+  arch. The gallery shows a glow at its full strength, added: bigger and brighter than the game, where it
+  rises and falls between `lo` and `hi`.
+- **The camera sees 225 to 460 units above us, by the window**: the world is drawn at `Constants.CAMERA_ZOOM`
+  (1.6 window units a world unit, at the settings' zoom of 100%), so a 1280 by 720 window shows 225 units above
+  whoever stands in its middle, a laptop's 1512 by 982 307, 1920 by 1080 338, 2560 by 1440 450, and the MMO zooms
+  a window taller than 1472 in until it shows no more than its player is told of (`Sight.zoomToFit`: 460 at
+  the most). The harness's 1600 by 900 shows 281 (measured 2026-11-28: a picture is about 1000 units across and
+  570 down, the King's Game's board, 24 cells and 960 units across, filling 1420 of a picture's 1500 pixels; the
+  HUD's top bar covers the top 40 of them. It was written here first as 420, from a bigger window), so a tall landmark's
+  top is in sight only from beside it, level with it, or from behind it (where it fades): from in front, its
+  foot is already up the screen. Keep what matters of it under about 270 units over its foot (the Kingsblade's
+  pommel, first at 360, was off the screen even from beside it), and less at its far end, which is ten units
+  further up the screen for every cell further back. The Elder Oak's crown, first drawn up to 540, was off the screen
+  from everywhere in front of the tree, and lowered it was still a cap seen only from beside the trunk; drawn
+  **wide** instead (2026-11-29: 880 units across, limbs forking low from a trunk at 0.6 of its height, an arm out over
+  the way and one over the pool, the lanterns hung from them), it fills the top of the screen from the way in. A
+  thing that has to read as huge from in front grows sideways and toward the viewer over people's heads, not up.
+  The Frozen Leviathan's fluke, at the berg's far end, was out of sight from beside it until the berg came down by a
+  seventh.
+- **Parts don't make a thing: a mass does** (the Fallen Ark, 2026-11-29). An engine, three bare frames and a fin set
+  out in the dust read as scattered parts; one broken length of hull lying between them (plates, portholes, its
+  livery, torn open at one end with its frames showing) made them one ship. A long round thing turned a little off
+  square across the screen (22 degrees) shows its rings as narrow ovals and still reads as long: exactly across, its
+  frames were edge on, upright bars. Where two landmarks' footings meet, close the one- and two-cell gaps along their
+  seam, or the audit fills them.
+- **A figure drawn in parts reads as a doll** (the Colossus's first, 2026-11-28: tubes for limbs, a box for a chest, a
+  slab for a cloak, legs spread from little hips like a pair of compasses; the owner's word was "terrible"). Redrawn,
+  2026-11-29: every mass a smooth outline through a few points (`landmarks_acropolis._cr`, a Catmull-Rom curve), a
+  leg's outer and inner edges each their own (the calf swells high outside and low inside), an arm one `Limb` from
+  shoulder to wrist (an arm of two, or a ball for a shoulder, was a doll's joint), what makes him a kind of figure at
+  a glance (a cuirass cast with a chest, a skirt of straps, greaves, a round shield with a sun on it, a cap of curls
+  under a gilt band) and one mass that ties him together (a cloak streaming out behind). His head is drawn at 1.15 of
+  a man's for him, to read from a screen away.
+- **A point worked out for the decorator's `lights` or `emit` about a zero anchor is moved by `m.ax`, `m.ay` before
+  it is drawn**, or it lands in the picture's corner (the Ark's lamp, spark and fin lamp at first); and the gallery
+  adds a glow at its full strength, which made the Ark's bell a white blob there and was right in the game.
+- **A crown's clumps sit on its limbs, not centred on them** (centred, they hid the limbs), and leaves high over near
+  ground are drawn low on the screen: an arm's tip over the way comes down on the screen to the trunk's foot.
+- **Solids of flat faces** (the kit's `hull`, `solid`, `tones`, `mask_of`, `clip_to`; the Tundra's ice and rock): a
+  mass from a cloud of its corners, each face one of three tones by how it is turned to the light (its top
+  lit, its left face mid, its right in shade, as `box` has them), a line only where the tone changes. Tall
+  and narrow, a hull reads as a crystal: a berg wants broad masses with low peaks, a cliff tiers (a broad one,
+  a narrower one set back on it, snow on the ledge between, strata across their faces); the Frostfall's first
+  crags were blades of crystal.
+- **Something seen inside ice** (the Leviathan's beast): drawn on a layer of its own clipped to the ice's
+  faces (`mask_of` what `solid` returned, `clip_to`) at four fifths, a milky veil over the lit faces after.
+  It reads through the lit and the mid faces and not the shaded ones, so set it behind the side the light is on.
+- **A thing raised off the ground** (the galleon's bow, reared up on its broken end): its footing is the
+  cells it touches, and the cells under its raised part, over heads, are its `under`, open ground drawn in
+  front of it; a footing under art in the air was ground with nothing on it. (And `Limb`'s widths are half
+  its breadth: the toadstools' first stems were twice as thick as meant.)
+- **Pools that overlap add up**: past an alpha of 100 the picture's contour (`add_contour`) rings the overlap, a dark
+  lens on the ground (the Sky Arch's first shadows, a pool under each leg and one under the way). Keep overlapping
+  pools faint enough that together they stay under it (58 and 30).
+- **An arch's opening never fades it** (since 2026-11-29): a landmark fades only where its picture is solid over
+  whoever is behind it (`LandmarkMask`, read off the picture's own pixels as it is decoded). Until then the test was
+  a rectangle (`body`) which took in an arch's opening, so the whole arch faded for anyone walking the nave behind
+  it, whom nothing hid (the Rose Window's), and the boxes cut down to keep clear of the openings (the Colossus's to
+  its torso) left whoever stood behind the parts they cut hidden with no fade. Those boxes are gone: leave `body`
+  unset.
+- **`cel`'s `hi` lights the side away from its shift**: a rim of light down a thing's left, the light's side, is
+  `hi=(+x, 0)`; a negative x put it on the right, over the shade band (the Colossus's first legs).
+- **A broadside arch of rock can be drawn flat** (the Sky Arch): its front is its outline in (u, z) with the opening
+  cut out of it, and the same outline shifted up the screen by its depth, drawn first in its top's tone, shows over
+  the front as its top. Keep that copy to the span: on the legs' sloping flanks it showed as flaps at their feet.
+- **A lit thing at dusk keeps its light in what is lit** (Old Jack): a halo of glow over the whole pumpkin, added,
+  washed it to pale yellow; the light in the cuts and a small deep halo round the face read as a candle inside.
+- **Judge a lit landmark's drawing apart from its glow** (the Moon Lotus): the gallery adds the glow at its full
+  strength, which hides the drawing under it (the lotus was a white blob there). Look at the base alone and with its
+  glow at `lo` and at `hi` over the colour of the ground it stands on (group 4's scratch `view.py` does it). The
+  lotus with every petal lit on its glow was white even at `lo`; the light from its heart, a soft halo and its
+  petals' insides faintly lit kept their pink and their lines, and its pod gold in its own light, not white.
+- **A face front on wants its features low** (the Jaguar Gate): from its forecourt, three cells in front of it, the
+  view reaches about 220 over its foot, and the head's brow and ears were off the screen until everything over its
+  upper lip was drawn at three quarters of its height (`_jz`), its jaws and the way through them as tall as before.
+- **Glyphs in square blocks read as sums** (a stela's first ÷ and ×): rounded blocks, each with a face, a curl, a
+  knot of dots or a shell cut in it, read as writing.
+- **What swings back stands higher on the screen** (the Great Orrery's worlds): a part of a landmark that is Y units
+  behind its middle over the ground is drawn Y / 2 higher. Worlds swung back on arms as high as those out to the sides
+  were over the picture's top and every camera's reach; keep a thing's height plus half how far back it is under
+  about 210 over its middle, and lean on what goes out to the sides (along u) for width.
+- **A round thing seen from above in rings** (the lotus's petals, the orrery's rings and plinth): a ring of radius R in
+  a plane is points `c + R (cos t a + sin t b)`, each drawn at x and up, its depth seen at half (`_proj`); draw the far
+  half of every ring before what is inside it and the near half after (`_runs` splits a ring by depth). A petal is the
+  same: the cupped rings' near petals show their backs.
+- **A tower of many roofs is drawn as if seen from lower down** (the Nine-Roof Pagoda): nine roofs in the camera's reach
+  is a storey every seventeen units, and a pagoda's roofs reach out far past its storeys, so drawn as the camera truly
+  sees it each roof's near corner hung lower than the storey over it and the nine stacked into one cone with red
+  stripes. A storey shows between two roofs by its step less the roof's rise less 20 x its overhang in cells x the depth
+  the tower is drawn at: the tower over its platform is drawn with its depth at a third of the truth (`SQUASH`, its
+  platform true), its roofs nearly flat (a rise of 4) with their eaves swept up at the corners, a fascia of vermilion
+  under each, and the storeys show as red bands.
+- **A figure of light burns out to white over anything pale behind it** (the Idol): her light is added, and wherever the
+  ground up the screen from her was pale (the plaza's steel, a drift of flagstones the land laid in the wonder's rim, a
+  mast standing behind her shoulders and its light) she went white; against wet asphalt she kept her cyan and magenta.
+  Lay the ground up the screen from such a thing dark, as far as it rises (set it: a cell left None takes the land's
+  drifts), and keep lit props off that band. The gallery's floor showed none of it.
+- **A landmark's `lights` light the ground at their own point on the screen**: written at the height of what sheds them
+  (the Idol's middle, the Sun Engine's sun), they lit the ground up the screen behind the landmark, where it burnt its
+  yard of steel and her plaza white. Put them at its foot (`y` a little under 0), as wide as the ground it lights.
+- **A sun in a cage** (the Sun Engine): a glow added over steel shows the steel through it, so its sun is a disc of fire
+  in the picture as well (it hides the torus's far half behind it) and its light on the glow, cut away along the ribs
+  that pass in front of it (a line in CLEAR on the glow). A ring lying flat is drawn in two halves, the far one (its
+  inner wall and top) before what is in it, the near one (its outer wall and top) after.
 
 ## Item Sprites
 ```bash
