@@ -3,7 +3,7 @@ package world
 
 import com.gridgame.client.i18n.I18n
 import com.gridgame.common.Constants
-import com.gridgame.common.model.{Direction, Npc, NpcDef, QuestDef, QuestState}
+import com.gridgame.common.model.{Direction, Npc, NpcDef, QuestDef, QuestLog, QuestState}
 
 /**
  * The world's people (design/mmo.md, *Quests*): each of the zone's NPCs standing where its map says,
@@ -40,25 +40,8 @@ private[render] final class NpcPainter(ctx: RenderContext) {
 
   def beginFrame(): Unit = plates = 0
 
-  /** Which mark hangs over `who`: a shop's keeper's coin, a tavern's barkeep's mug, or by where we are with
-    * the first of their quests not handed in. */
-  private def markOf(who: NpcDef): Byte = {
-    if (who.keepsShop) return Selling
-    if (who.keepsTavern) return Pouring
-    val log = client.questLog
-    val quests = QuestDef.givenBy(who)
-    var i = 0
-    while (i < quests.size) {
-      val q = quests(i)
-      log.state(q.id) match {
-        case QuestState.None => return Offering
-        case QuestState.Active => return if (log.isReady(q)) Returning else Waiting
-        case _ =>
-      }
-      i += 1
-    }
-    NoMark
-  }
+  /** Which mark hangs over `who` (NpcPainter.markOf). */
+  private def markOf(who: NpcDef): Byte = NpcPainter.markOf(who, client.questLog)
 
   /** A soft gold ring on the ground under each of the zone's people on screen: drawn with the ground,
     * so a wall in front covers its part of it. */
@@ -210,6 +193,26 @@ private[render] object NpcPainter {
   final val Returning: Byte = 3
   final val Selling: Byte = 4
   final val Pouring: Byte = 5
+
+  /** Which mark hangs over `who`: a shop's keeper's coin, a tavern's barkeep's mug, or by where we are with
+    * the first of their quests not handed in (`log`, ours). The zone's map marks them the same way
+    * (hud/ZoneMapPainter). Allocates nothing. */
+  def markOf(who: NpcDef, log: QuestLog): Byte = {
+    if (who.keepsShop) return Selling
+    if (who.keepsTavern) return Pouring
+    val quests = QuestDef.givenBy(who)
+    var i = 0
+    while (i < quests.size) {
+      val q = quests(i)
+      log.state(q.id) match {
+        case QuestState.None => return Offering
+        case QuestState.Active => return if (log.isReady(q)) Returning else Waiting
+        case _ =>
+      }
+      i += 1
+    }
+    NoMark
+  }
 
   // The HUD's gold (hud/HudStyle), and its text's
   final val GoldR = 1f; final val GoldG = 0.788f; final val GoldB = 0.247f

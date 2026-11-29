@@ -19,6 +19,7 @@ import com.gridgame.common.model.{CharacterDef, Direction}
  */
 private[render] final class ScoreboardPainter(ctx: RenderContext) {
   import ctx._
+  import ScoreboardPainter._
 
   private val standings = new LiveStandings()
   private var builtAtChange = -1
@@ -97,10 +98,6 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
   private val sectionY = new Array[Float](LiveStandings.MaxTeams)
   private val sectionTeam = new Array[Int](LiveStandings.MaxTeams)
   private var sectionCount = 0
-
-  // How far down from the top, and up from the foot, the HUD's own rows reach, in the window's units
-  private final val TopClear = 84f
-  private final val BottomClear = 100f
 
   // The palette, the menus' own (ui/theme.css): text, body, muted, gold; the columns' green and red are
   // the end-of-match scoreboard's (text-leaf, text-berry)
@@ -458,4 +455,11 @@ private[render] final class ScoreboardPainter(ctx: RenderContext) {
     if (n != moreFor) { moreWords = Messages.t("and {0} more", n.toString); moreFor = n }
     moreWords
   }
+}
+
+private[render] object ScoreboardPainter {
+  /** How far down from the top, and up from the foot, the HUD's own rows reach, in the window's units: the
+    * board's card (and the zone's map's, which Tab holds up in the MMO's world: ZoneMapPainter) lies between. */
+  final val TopClear = 84f
+  final val BottomClear = 100f
 }

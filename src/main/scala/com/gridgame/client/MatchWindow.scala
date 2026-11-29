@@ -194,8 +194,8 @@ private[client] final class MatchWindow(app: Screens) {
           glKeyHandler.update()
           controllerHandler.update()
 
-          // The scoreboard while Tab (or a controller's Back) is held, and the system's pointer over the
-          // menu while it is up, as over the menus; ours, the crosshair, over the match
+          // The scoreboard while Tab (or a controller's Back) is held (the zone's map in the MMO's world), and
+          // the system's pointer over the menu while it is up, as over the menus; ours, the crosshair, over the match
           glRenderer.scoreboardShown = glKeyHandler.tabHeld || controllerHandler.backHeld
           if (menu.isOpen != menuWasOpen) {
             menuWasOpen = menu.isOpen
@@ -274,7 +274,8 @@ private[client] final class MatchWindow(app: Screens) {
             if (client.isCharging) flags |= FrameFlags.Charging
             if (client.getIsMoving) flags |= FrameFlags.Moving
             if (menu.isOpen) flags |= FrameFlags.MenuOpen
-            if (glRenderer.scoreboardShown && !menu.isOpen) flags |= FrameFlags.Scoreboard
+            if (glRenderer.scoreboardShown && !menu.isOpen)
+              flags |= (if (client.isMmoMode) FrameFlags.ZoneMap else FrameFlags.Scoreboard)
             recorder.frame(frameDeltaMs, ((System.nanoTime() - frameStartNs) / 1e6).toFloat,
               pos.getX.toFloat, pos.getY.toFloat, client.visualPosX.toFloat, client.visualPosY.toFloat,
               client.getMouseWorldX.toFloat, client.getMouseWorldY.toFloat,

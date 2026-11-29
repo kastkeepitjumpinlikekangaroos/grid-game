@@ -52,6 +52,9 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=270,290 --mmo
  *                                                                  # the MMO's world (design/mmo.md): its HUD, and
  *                                                                  # the region's light and weather
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=285,292 --mmo --scoreboard
+ *                                                                  # the zone's map, which Tab holds up in the
+ *                                                                  # MMO's world where a match has its scoreboard
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --mmo --gold # the MMO's gold: its chest beside us,
  *                                                                  # guarded and free by turns, a gain a moment
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --drunk      # us smashed (the view swaying,
@@ -172,6 +175,8 @@ class RenderBenchApp extends Application {
     // placed where we stand, as the server's join echo places a player
     if (args.contains("--mmo")) {
       client.isMmoMode = true
+      // the zone the map is (its map's title, with --scoreboard: what Tab holds up in the MMO's world)
+      client.zoneHere = com.gridgame.common.WorldRegistry.mmoZoneOf(mapFile)
       client.clientState = com.gridgame.client.game.ClientState.PLAYING
       val at = client.getLocalPosition
       client.processPacket(new com.gridgame.common.protocol.PlayerJoinPacket(1, client.getLocalPlayerId, at, 0xFF3366CC, "Bench",

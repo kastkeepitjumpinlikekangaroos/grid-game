@@ -31,6 +31,7 @@ import com.gridgame.common.model.Region
  * server says so (client.wantedByTown).
  */
 private[render] final class RegionPainter(ctx: RenderContext) {
+  import RegionPainter.zoneFace
   import ctx._
   import HudStyle._
 
@@ -134,24 +135,6 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     display.drawCentred(spriteBatch, title, screenW / 2f, cy, face, a, 1.05f)
   }
 
-  /** A zone's colours, as its region's are lettered (faceOf, by its theme). */
-  private def zoneFace(zone: String): Face = zone match {
-    case "citadel" => Face.Gold
-    case "cinderlands" => Face.Ember
-    case "necropolis" => Face.Violet
-    case "archipelago" | "colony" => Face.Sky
-    case "tundra" => Face.Dusk
-    case "dunes" => Face.Gold
-    case "hollow" => Face.Pumpkin
-    case "tangle" => Face.Jungle
-    case "aerie" => Face.Brass
-    case "shogunate" => Face.Blossom
-    case "metropolis" => Face.Neon
-    // A building's inside: lamplight's gold, whichever town it is in
-    case z if WorldRegistry.isMmoInterior(z) => Face.Gold
-    case _ => Face.Leaf
-  }
-
   /** A region's colours, by its theme (its background's: Backgrounds), the hub's gold. */
   private def faceOf(r: Region): Face =
     if (r == null) Face.Leaf
@@ -206,5 +189,26 @@ private[render] final class RegionPainter(ctx: RenderContext) {
       fontBody.drawText(spriteBatch, line, lx, ly, Math.min(1f, titleFace.midR * 0.5f + 0.5f),
         Math.min(1f, titleFace.midG * 0.5f + 0.5f), Math.min(1f, titleFace.midB * 0.5f + 0.5f), a)
     }
+  }
+}
+
+private[render] object RegionPainter {
+  /** A zone's colours, as its region's are lettered (faceOf, by its theme): its name over the fade through a
+    * gate, and on its map (ZoneMapPainter). */
+  def zoneFace(zone: String): Face = zone match {
+    case "citadel" => Face.Gold
+    case "cinderlands" => Face.Ember
+    case "necropolis" => Face.Violet
+    case "archipelago" | "colony" => Face.Sky
+    case "tundra" => Face.Dusk
+    case "dunes" => Face.Gold
+    case "hollow" => Face.Pumpkin
+    case "tangle" => Face.Jungle
+    case "aerie" => Face.Brass
+    case "shogunate" => Face.Blossom
+    case "metropolis" => Face.Neon
+    // A building's inside: lamplight's gold, whichever town it is in
+    case z if WorldRegistry.isMmoInterior(z) => Face.Gold
+    case _ => Face.Leaf
   }
 }

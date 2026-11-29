@@ -505,7 +505,16 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   an upload*): a slot for everyone met, the atlas growing with what it held waiting to be moved and
   not growing again meanwhile, and as tall as it gets the sixty-fifth character taking the slot of
   whoever was drawn longest ago, never of anyone drawn just now (each rule broken by hand and caught:
-  the sixty-fifth used to be refused for good). `render/TerrainTablesTest` is what the terrain's
+  the sixty-fifth used to be refused for good). `render/ZoneMapsTest` is the picture the MMO's zone's map is
+  drawn from (render/CLAUDE.md, *The zone's map Tab holds up*): a cell its tile's colour, what stands up lit
+  toward the top left and its lee shaded, the apron fading out to the map's edge (on whichever sides a zone
+  has one), the texture padded clear and halved, made once a map by whoever loads it and only for the
+  world's, every zone and inside with one and every gate on a side of its own ground; and
+  `render/ZoneMapLayoutTest` where the map lies and what it marks, with no window: laid as the match lays
+  the map, inside its box and centred, a room never more than so much a cell, each gate's arrow out across
+  its own border, a camp marked while a quest still wants its mob and not once every kill is made, and an
+  escort's next gate the tracker's, never a door of the same name (both broken by hand and caught).
+  `render/TerrainTablesTest` is what the terrain's
   painters read of a map (*A map's tables are made by whoever loads it*): what the map's own rules say
   (`Cliffs`, `GroundEdges`), a level's whole tops by the eight cells round each, worked out once a map
   whoever asks and from however many threads at once, and every tile a table's byte can keep read back

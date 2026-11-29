@@ -70,10 +70,12 @@ object TerrainTables {
   }
 
   /** Make a map ready to draw, off the render thread: its first frame then reads what is here, and hands
-    * the GPU the pictures of whatever landmarks stand in it, read and decoded here (LandmarkSprites). */
+    * the GPU the pictures of whatever landmarks stand in it, read and decoded here (LandmarkSprites), and
+    * the picture its map is drawn from in the MMO's world (ZoneMaps), made here. */
   def prepare(world: WorldData): Unit = {
     of(world)
     LandmarkSprites.prepare(world)
+    ZoneMaps.prepare(world)
   }
 
   /** A map read from `path` (WorldLoader) and made ready to draw, on the thread that asks. */

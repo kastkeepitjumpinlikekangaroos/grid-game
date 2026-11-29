@@ -35,7 +35,8 @@ import com.gridgame.common.model._
  *  5. The post-processing composite: bloom, the light map, the grade, the vignette
  *  6. Over the finished frame, at the display's full resolution: name plates, health bars and
  *     damage numbers (WorldOverlayPainter), then the HUD (HudPainter), then at the player's asking
- *     the scoreboard Tab holds up (ScoreboardPainter) and the menu Esc brings up (MatchMenuPainter)
+ *     the scoreboard Tab holds up (ScoreboardPainter; in the MMO's world, the zone's map:
+ *     ZoneMapPainter) and the menu Esc brings up (MatchMenuPainter)
  *  7. Last, in a call of its own ([[drawCursor]]): the mouse's pointer (CursorPainter)
  */
 class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.System) {
@@ -99,9 +100,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val goldHud = new GoldPainter(ctx, quests)
   private val questCards = new QuestPanelPainter(ctx, quests)
   private val scoreboard = new ScoreboardPainter(ctx)
+  // What Tab holds up in the MMO's world, where a match has its scoreboard: the zone's map
+  private val zoneMap = new ZoneMapPainter(ctx)
   private val menuPainter = new MatchMenuPainter(ctx, menu)
-  /** Whether the scoreboard is up this frame: Tab or a controller's Back held (MatchWindow). Not under
-    * the menu, which has the screen while it is up. */
+  /** Whether the scoreboard is up this frame (in the MMO's world, the zone's map): Tab or a controller's
+    * Back held (MatchWindow). Not under the menu, which has the screen while it is up. */
   var scoreboardShown = false
 
   /** The camera, which the mouse handler reads to turn the cursor into a world position. */
@@ -288,6 +291,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
 
     GpuProfiler.beginFrame()
     val world = client.getWorld
+    // In the MMO's world, the picture of the zone's map handed to the GPU with the zone's first frame, behind
+    // its fade, and not as Tab first holds it up
+    if (client.isMmoMode) zoneMap.setWorld(world)
 
     // Where we are drawn, between two cells as a step glides us, and every projectile flown to where
     // it is, between the server's ticks, before anything this frame reads where one is: both at the
@@ -674,20 +680,29 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       deathScreens.drawRespawnCountdown(windowWidth, windowHeight)
     }
     endAll()
-    // === Over the HUD, at the player's asking: the scoreboard Tab holds up, the menu Esc brings up ===
+    // === Over the HUD, at the player's asking: the scoreboard Tab holds up (the zone's map in the MMO's
+    // world), the menu Esc brings up ===
     drawOverHud(fbWidth, fbHeight, windowWidth, windowHeight)
     gpuMark("hud")
     GpuProfiler.endFrame()
   }
 
-  /** The scoreboard (while it is held up and the menu isn't) and the menu (while it is up), over
+  /** The scoreboard (while it is held up and the menu isn't; in the MMO's world the zone's map, which has
+    * no scoreboard) and the menu (while it is up), over
     * everything but the pointer, in the window's units as the HUD is. */
   private def drawOverHud(fbWidth: Int, fbHeight: Int, windowWidth: Int, windowHeight: Int): Unit = {
-    val board = scoreboardShown && !menu.isOpen
-    if (!board && !menu.isOpen) { scoreboard.draw(shown = false, windowWidth, windowHeight); return }
+    val held = scoreboardShown && !menu.isOpen
+    val board = held && !client.isMmoMode
+    val map = held && client.isMmoMode
+    if (!held && !menu.isOpen) {
+      scoreboard.draw(shown = false, windowWidth, windowHeight)
+      zoneMap.draw(shown = false, windowWidth, windowHeight)
+      return
+    }
     projection = Matrix4.orthographic(0f, windowWidth.toFloat, windowHeight.toFloat, 0f)
     shapeBatch.pixelsPerUnit = fbWidth.toFloat / Math.max(1, windowWidth)
     scoreboard.draw(board, windowWidth, windowHeight)
+    zoneMap.draw(map, windowWidth, windowHeight)
     menuPainter.draw(windowWidth, windowHeight, fbHeight)
     endAll()
   }
@@ -877,6 +892,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       GLTileRenderer.dispose()
       ItemSprites.dispose()
       LandmarkSprites.dispose()
+      zoneMap.dispose()
       GLSpriteGenerator.clearCache()
       initialized = false
     }

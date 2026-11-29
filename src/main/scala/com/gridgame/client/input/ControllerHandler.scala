@@ -21,7 +21,7 @@ import com.gridgame.client.render.MatchMenu
  * mouse's left button, A and B are Q and E, Y is R, X the burst, the pad the items. Start brings up the
  * match's menu (`menu`, the one Esc brings up) and puts it away; while it is up the pad moves about
  * it, A presses what is picked and B puts it away, and nothing else is done. Back, held, holds the
- * scoreboard up ([[backHeld]]).
+ * scoreboard up, in the MMO's world the zone's map ([[backHeld]]).
  */
 class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
                         quests: com.gridgame.client.render.QuestPanel = null) {
@@ -49,7 +49,7 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
   private var _stickAiming = false
   def stickAiming: Boolean = _stickAiming
 
-  // Back, held: the scoreboard is up for as long as it is
+  // Back, held: the scoreboard (the zone's map in the MMO's world) is up for as long as it is
   private var _backHeld = false
   def backHeld: Boolean = _backHeld
 

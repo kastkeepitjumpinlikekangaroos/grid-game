@@ -293,3 +293,30 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The picture the MMO's zone's map (what Tab holds up there) is drawn from: a texel a cell, what stands up
+# lit and its lee shaded, the apron fading out, made once a map by whoever loads it; every zone and inside has one
+scala_junit_test(
+    name = "zone_maps_test",
+    srcs = ["ZoneMapsTest.scala"],
+    data = ["//worlds:world_files"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
+# Where the zone's map lies and what it marks: laid as the match lays it, gates' arrows out across their
+# borders, a quest's camps, an escort's next gate
+scala_junit_test(
+    name = "zone_map_layout_test",
+    srcs = ["ZoneMapLayoutTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)

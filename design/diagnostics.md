@@ -79,7 +79,7 @@ format, which `ReportTool` reads):
 | Record | What | When |
 |---|---|---|
 | packet in / out | the 64-byte payload, TCP or UDP | every packet, from `NetworkThread`'s handlers and `send` (`PacketTap`) |
-| frame | how long since the last and how long it took, our cell and where we were drawn, where we aimed, the keys and buttons held, focus, chat, dead, full screen, the stick, charging, moving, the menu Esc brings up or the scoreboard Tab holds up being up, the quality tier, the ability being aimed | every frame (`MatchWindow`) |
+| frame | how long since the last and how long it took, our cell and where we were drawn, where we aimed, the keys and buttons held, focus, chat, dead, full screen, the stick, charging, moving, the menu Esc brings up or the scoreboard Tab holds up being up (or, in the MMO's world, the zone's map: `map`), the quality tier, the ability being aimed | every frame (`MatchWindow`) |
 | input | a key, a mouse button: down or up, its code and modifiers | as GLFW reports them |
 | state | the client's idea of us: health, every effect, Q/E/R cooldowns left, charge, items, kills and deaths, the clock, the last round trip, projectiles and players it knows, server moves and knockbacks seen, packets waiting | four times a second (`GameClient.sampleState`) |
 | log, event, meta | each log line as it is written; what the client did or saw ("focus: lost", "quality: low", "zoom: 150%", "menu: open", "window: 2880x1800", "full screen: on"); what it learns of the match (map, mode, our character, the match's id) | as they happen |

@@ -47,6 +47,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, of what we bought at a shop or drank at a tavern, or of a request refused; and while we are drunk a pill beside the purse saying how drunk (*The MMO's taverns*) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
+| `hud/ZoneMapPainter` | what Tab (a controller's Back) holds up in the MMO's world instead: the map of the zone we are in, its card where the scoreboard's is, the zone from above laid as the match lays it, us, its town and buildings, its gates and where they lead, its people with their quests' marks, its wonders, its camps (a quest's beating) and an escort's next gate (*The zone's map Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
 | `hud/CursorPainter` | the mouse's pointer, a crosshair over everything, drawn by `drawCursor` after the frame (*The pointer is ours*) |
 
@@ -63,6 +64,8 @@ frame (see *Performance*).
 | `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
+| `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour, what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept with it, handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
+| `ZoneMapLayout.scala` | Where the zone's map lies in its card and where on it a cell is (laid as the match lays the map: up on the map is up on the screen), which way each gate points out, whether a quest of ours still wants a camp's mob, and the gate an escort goes home by next. No GL: `ZoneMapLayoutTest` |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
 | `RemoteMotion.scala` | Where another player is drawn: walked along the cells the server has put them on, at their measured pace, never past the newest, and slid by a knockback. See *Other players are walked along the cells they were heard on* |
@@ -102,7 +105,8 @@ HUD                               -- drawn after the composite, always at full r
                                      in the MMO's world our purse, the chest's prompt and
                                      notice, the quests' tracker, prompt and notice, and over
                                      them whichever of the quests' cards is up
-Scoreboard, menu                  -- while Tab is held / while Esc has the menu up, over the HUD
+Scoreboard, menu                  -- while Tab is held (in the MMO's world the zone's map) / while
+                                     Esc has the menu up, over the HUD
 GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as the frame is done
                                      (not over the menu: the system's arrow shows there)
 ```
@@ -1128,7 +1132,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its
-  card they read as clutter: `TopClear`, `BottomClear`, to move with them); let go of, it goes, and
+  card they read as clutter: `TopClear`, `BottomClear`, to move with them, which the zone's map shares); let go
+  of, it goes, and
   the game can be played under it. Everyone in the match, us in gold, anyone dead just now with a skull
   and anyone who has left (still scored by the server), each with the character they play, its
   portrait, the player's name, kills, deaths and score (kills less deaths), placed exactly as the
@@ -1139,8 +1144,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     `deathsOf`): each carries its killer's count as the server keeps it, and whoever they killed has
     a death more. The whole run of them comes by TCP from the match's start, so it is the count the
     match's end scores.
-  - A mob of the MMO's world is in sight as a player is and is nobody on the board (`gather` leaves
-    out whoever's character is a mob's: design/mmo.md, *Mobs*).
+  - Not in the MMO's world, where Tab holds up the zone's map (*The zone's map Tab holds up*); a mob would
+    be nobody on the board (`gather` leaves out whoever's character is a mob's: design/mmo.md, *Mobs*).
   - Rebuilt in arrays it keeps when a KILL, a join or a leave changes them, and once a second for the
     rest; nothing allocated as it is drawn. Never left up: the chat, the menu and the window losing the
     focus take it down, and Tab let go of always does.
@@ -1150,6 +1155,47 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     now 0.2-0.3 ms, the CPU about 0.05 ms, allocating nothing more (3.8-3.9 KB a frame either way).
   - `LiveStandingsTest` holds its places to `MatchResults`' over random lines; the golden frames
     `meadow_scoreboard` and `hive_scoreboard_teams` how it looks.
+
+- **The zone's map Tab holds up** (design/mmo.md, *The zone's map*; `hud/ZoneMapPainter`, `ZoneMaps`,
+  `ZoneMapLayout`). In the MMO's world Tab (a controller's Back) holds up a map of the zone we are in where a
+  match holds up its scoreboard (`GLGameRenderer.drawOverHud` picks by `client.isMmoMode`; the window still
+  only says Tab is held, `scoreboardShown`, and the match's recording notes which was up: `FrameFlags.ZoneMap`).
+  Its card is the scoreboard's (`ScoreboardPainter.TopClear`, `BottomClear`), shaded round, opaque.
+  - **The ground is one textured quad**: the zone's picture, a texel a cell seen from straight above, drawn
+    as a diamond with the map's corners at the diamond's (`SpriteBatch.drawQuad`), so the GPU lays it as the
+    match lays the map and filters it through its two halvings. Its picture is the map's tiles' own colours
+    (`Tile.color`), a shade under them and its pools more, lit from the top left by height (a mass of rock's
+    levels from `TerrainTables`, a block one, a prop a little, a pool under the ground), the apron darkened
+    and fading to nothing at the map's edge (its texels' alpha); its texture is the map's size rounded up to
+    four each way, the texels past the map clear in the colour of its edge, halved weighting colour by alpha.
+    A room of a building's inside, magnified a dozen times, is magnified texel for texel
+    (`GLTexture.allocate`'s `magnifyNearest`): filtered, it was a blur.
+  - **Made by whoever loads the map** (`ZoneMaps.prepare`, from `TerrainTables.prepare`: 10 to 32 ms a zone
+    on that thread), and kept with the map in a weak map as its tables are; **handed to the GPU with the
+    world's first frame** (`ZoneMapPainter.setWorld`, which `GLGameRenderer.render` calls every frame in the
+    world: a look, unless the world is new), behind its fade, the last world's texture given back: 3 to 9 ms
+    (30 the first of a run), where uploading it the frame Tab first went down would have been a hitch in
+    play. A world nobody prepared (a dev tool's) has its picture made in that frame.
+  - **The marks are found once a world** (its regions, wonders, gates and which side each is on, doors and
+    what is behind them, people, camps and their mobs' ids) and **what our quests make of them once a
+    change** (`GameClient.questsVersion`: each person's mark, `NpcPainter.markOf`, the one the world hangs
+    over them; whether they stand at their spot, `standsHere`; which camps a quest still wants; an escort's
+    next gate, the tracker's), so a frame of it allocates nothing: the render bench's 3.5 KB a frame with it
+    up, 3.7 without.
+  - **Every mark sits in a well of the HUD's glass** (a dark disc rimmed in its colour) so it reads on grass,
+    sand, snow, cloud and the city's night alike; names are on pills of the glass rimmed in their colour, and
+    **none is laid over another**: each takes the first of its places clear of those placed before it, the
+    gates' zones first (inside the border from the well, as far in as keeps the pill clear of it by which way
+    it points, or further in: a gate's name away from its gate named something else, the town's when it took
+    its place first, 2026-11-29), then the town's (over its ring, under it, a step further each way), the
+    wonders' (under the star, over it, beside it), a building's way out. Every zone's names were looked at,
+    the golden frames' `zone_map_<zone>`: three towns sat on a gate's or a wonder's name before. Us last, over everything: a gold arrow inked in
+    the dark, the way we were last seen going (eased, so a diagonal step's halves don't flick it), a ring
+    beating out from it. The rings that beat (ours, a quest's camps, an escort's gate) beat together, every
+    1.6 s.
+  - The golden frames' `zone_map_<zone>`, `zone_map_escort`, `zone_map_wilds` and `zone_map_inside` are where
+    it is looked at (`Scene.whole`: the map as loaded, all of it, where other scenes take only what they are
+    about); the render bench holds it up with `--mmo --scoreboard` on a zone's map.
 
 - **The HUD is the menus' dark glass** (`hud/HudStyle`, which every HUD painter draws through). The
   menus were made to look like the HUD (ui/CLAUDE.md, *The look*), and then looked better than it: the
@@ -1719,6 +1765,8 @@ Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
+its map Tab holds up there (`zone_map_<zone>`, `zone_map_escort`, `zone_map_wilds`, `zone_map_inside`: *The zone's
+map Tab holds up*),
 each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), its shops and taverns, their keepers, cards and drinkers (`shop_*`, `tavern_*`: *The MMO's taverns*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*), and each zone's two wonders with their landmarks, walked into, the name up (`wonder_<zone>_1`, `_2`: *A landmark is drawn in upright strips*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them

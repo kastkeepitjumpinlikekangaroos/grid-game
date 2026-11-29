@@ -94,11 +94,12 @@ object GLTexture {
 
   /**
    * An RGBA texture `w` x `h`, filtered linearly, trilinearly through `mipLevels` halvings if it has
-   * any, every level of it allocated and none of it filled: for a texture built a piece at a time with
+   * any (magnified texel for texel, `magnifyNearest`, for art drawn many times its size: a building's
+   * inside on its map), every level of it allocated and none of it filled: for a texture built a piece at a time with
    * [[upload]], its halvings made with [[halve]]. Halved by the driver (glGenerateMipmap), the tile
    * atlas's two halvings cost 11MB of graphics memory on macOS rather than the 2MB they hold.
    */
-  def allocate(w: Int, h: Int, mipLevels: Int): GLTexture = {
+  def allocate(w: Int, h: Int, mipLevels: Int, magnifyNearest: Boolean = false): GLTexture = {
     val texId = glGenTextures()
     glBindTexture(GL_TEXTURE_2D, texId)
     var level = 0
@@ -111,7 +112,7 @@ object GLTexture {
       glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
       glTexParameteri(GL_TEXTURE_2D, org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LEVEL, mipLevels)
     } else glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, if (magnifyNearest) GL_NEAREST else GL_LINEAR)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
     new GLTexture(texId, w, h, false)

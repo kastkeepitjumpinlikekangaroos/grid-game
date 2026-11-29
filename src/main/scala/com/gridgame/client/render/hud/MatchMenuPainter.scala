@@ -19,7 +19,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
   // Its words, made once: a match's language doesn't change while it is played
   private var wordsMade = false
   private var sTitle, sBack, sQuality, sResolution, sZoom, sResume, sLeave, sEndPractice, sLeaveAgain,
-    sEndAgain, sScoreboard, sFullScreen, sMark, sLeaveWorld: String = _
+    sEndAgain, sScoreboard, sMap, sFullScreen, sMark, sLeaveWorld: String = _
   private val qualityNames = new Array[String](3)
   private val resolutionNames = new Array[String](MaxResolutions)
   private var resolutionNamesFor = -1
@@ -40,6 +40,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     sLeaveAgain = Messages.t("Press again to leave")
     sEndAgain = Messages.t("Press again to end practice")
     sScoreboard = Messages.t("Scoreboard")
+    sMap = Messages.t("Map")
     sFullScreen = Messages.t("Full screen")
     sMark = Messages.t("Mark a moment")
     qualityNames(0) = Messages.t("High"); qualityNames(1) = Messages.t("Medium"); qualityNames(2) = Messages.t("Low")
@@ -111,7 +112,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     // The keys worth knowing, along the bottom
     val hintW = hintsWidth()
     var hx = px + (pw - hintW) / 2
-    hx = keycapShape(hx, menu.hintMidY, "Tab") + 6f + fontSmall.measureWidth(sScoreboard) + HintGap
+    hx = keycapShape(hx, menu.hintMidY, "Tab") + 6f + fontSmall.measureWidth(tabWords) + HintGap
     hx = keycapShape(hx, menu.hintMidY, "F11") + 6f + fontSmall.measureWidth(sFullScreen) + HintGap
     keycapShape(hx, menu.hintMidY, "F8")
     // and Esc, beside the title
@@ -148,7 +149,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     centred(fontMedium, sResume, Resume, OnGoldR, OnGoldG, OnGoldB)
 
     hx = px + (pw - hintW) / 2
-    hx = hint(hx, "Tab", sScoreboard)
+    hx = hint(hx, "Tab", tabWords)
     hx = hint(hx, "F11", sFullScreen)
     hint(hx, "F8", sMark)
   }
@@ -264,8 +265,11 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
 
   private final val HintGap = 22f
 
+  /** What Tab holds up: the scoreboard, or in the MMO's world the zone's map (ZoneMapPainter). */
+  private def tabWords: String = if (client.isMmoMode) sMap else sScoreboard
+
   private def hintsWidth(): Float =
-    keycapWidth("Tab") + 6f + fontSmall.measureWidth(sScoreboard) + HintGap +
+    keycapWidth("Tab") + 6f + fontSmall.measureWidth(tabWords) + HintGap +
       keycapWidth("F11") + 6f + fontSmall.measureWidth(sFullScreen) + HintGap +
       keycapWidth("F8") + 6f + fontSmall.measureWidth(sMark)
 

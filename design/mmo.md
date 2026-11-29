@@ -791,9 +791,10 @@ the zone's other copies has: `ZoneSpec.copy`).
   road, the Shogunate's 40 about its cherry and along its ways in, the Metropolis's 40 about its plaza, along its
   avenues and round its ring road).
 - Everything else is a free-for-all match's: combat, items (forty on the ground at most, as in any
-  match), traps, the kill feed and runs of kills, the scoreboard Tab holds up (headed MMO) — of
-  what is in sight: the feed is the kills seen (and our own, wherever), the board whoever is in
-  sight, with the kills and deaths the server says each has (*Told only what is near*).
+  match), traps, the kill feed and runs of kills (the feed is the kills seen, and our own wherever:
+  *Told only what is near*), our kills, deaths and score in the corner. **But Tab holds up the zone's
+  map, not a scoreboard** (*The zone's map*): a board of whoever happened to be in sight was no use
+  to anyone (the owner, 2026-11-29).
 
 ## Mobs
 
@@ -2103,8 +2104,8 @@ where it says so.
   alone, with a number, two words run together or joined, a handle in lower case, a title, now and then a
   flourish; none twice in the zone, and nobody's in it). **Nothing on the client tells one from a player,
   and nothing is meant to**: it is told to whoever is in sight of it as a player is (*Told only what is
-  near*: who it is, its steps as steps), drawn, named and health-barred as a player is, on the scoreboard
-  with its kills and deaths, in the kill feed, struck, killed and scored as anyone. Its id is a lobby's
+  near*: who it is, its steps as steps), drawn, named and health-barred as a player is, in the kill feed,
+  struck, killed and scored as anyone. Its id is a lobby's
   bot's from 2^39 (`WorldBot.id`, `WorldBot.is`: `TeamAssignment.isBot` holds for it and `Mob.is`
   doesn't), which is how the server tells it apart: `playerCount` leaves it out, the telemetry of which
   characters are played doesn't count it, and the zone's director never hears of it (it counts the
@@ -2851,6 +2852,60 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   1.06 cores and 1.27 Gbit/s; a step in eleven bytes, 0.86 cores and 838 Mbit/s; a kill and a
   respawn by datagram to bystanders, 0.68 cores (TCP's threads from 0.17 of a core to 0.02).
 
+## The zone's map
+
+**Tab (a controller's Back) holds up a map of the zone we are in**, where a match holds up its
+scoreboard (built 2026-11-29; the owner's ask: "when we press tab it should show an overhead view of the
+present zone map to help players navigate the world", the scoreboard being no use there, our kills and
+deaths staying in the corner). Held, it is up over most of the screen, between the HUD's top row and its
+tray, which stay showing; let go of, it goes; the game goes on under it, as under the scoreboard
+(`hud/ZoneMapPainter`; client/render/CLAUDE.md, *The zone's map Tab holds up*). The Esc menu's hint says
+"Tab: Map" in the world.
+
+- **The zone from above, laid as the match lays it**: a diamond with the map's cell (0, 0) at its top, so
+  up on the map is up on the screen and a way walked on the screen is the same way on the map (a map
+  north-up would have had every player turning it in their head through 45 degrees). The whole zone,
+  fitted to the card (720 cells of its own ground and its apron: a cell about a pixel and a half of a
+  1440x900 window), no zoom and no panning (my call: the zone is the thing to find one's way round, and
+  its town is a hand across). Its ground is its tiles' colours, a texel a cell, a little under them so the
+  marks over it stand out (its pools further: the Aerie's sea of cloud glared off the card), what stands up
+  lit from the top left (rock by its levels, walls, houses and trees a little) and shading its lee, so the
+  ranges and the towns' walls read as standing; its roads, rivers and lakes show as they are. The apron
+  past each border, the next zone's ground, darkened and fading out to nothing, a hairline at the border.
+- **On it**: **us**, a gold arrow the way we last went, a ring beating out from it; **the town**, ringed in
+  gold and named over its ring, and in it the doors of its shop (a coin), tavern (a mug) and bank (a chest);
+  **each gate out**, a well with an arrow pointing out through it, and the name of the zone across, inside
+  the border from it; **everyone of the zone's people**, each where they stand, in a well with the mark the
+  world hangs over them (a gold `!` for a quest to take, a gold `?` for one to hand in, a grey `?` for one
+  under way, a dot for none: the givers out in the wilds, whom nothing else pointed to, as much as the
+  town's), but a traveller out with someone (their spot is empty for us, as in the world: *Escorts*);
+  **the wonders**, a violet star and the name (my call: before they are found too, since a find is lettered
+  every visit and nothing keeps one yet, *Not built yet*); **every camp of mobs**, a small berry dot, and the
+  camps of a mob a quest of ours still wants killed larger, a ring beating out from each (none once every
+  kill is made: then it is the giver's gold `?` to look for); and **an escort's way home**, the gate the
+  traveller with us goes through next (the one the quests' tracker names) ringed in gold and beating, its
+  zone's name in gold, or in their home zone the town.
+- **Never on it: the chest**, whose hiding is for finding (*The chest*), nor gold on the ground, **nor
+  anyone else**: the map is the zone's, not who is in it, and the client knows only who is in sight anyway.
+- **In a building** it is the room, drawn cell by cell (a dozen units a cell at most: the room's few dozen
+  cells, filtered, were a blur), its keeper's coin or mug, and the way out named.
+- **What it costs**: its picture is made by whoever loads the zone's map (`ZoneMaps`, which
+  `TerrainTables.prepare` calls: the zone loaded ahead of a gate on the loader's thread, the first one on the
+  packet thread), 10 to 32 ms of a thread that isn't the render thread, kept with the map; handed to the GPU
+  with the zone's first frame, behind the fade (3 to 9 ms, 30 the first of a run), 3.4 MB of graphics memory
+  with its two halvings, the last zone's given back. Held up over the render bench's fight in the Citadel at
+  High on the 4480x2404 iMac (`--map=realm/citadel.json --at=285,292 --mmo --scoreboard`, alternated with
+  it down), a frame took the CPU 2.46 to 2.53 ms either way and the GPU about 0.2 ms more, allocating
+  nothing more; its marks' states are worked out again only when our quests change.
+- `ZoneMapsTest` (the picture: a cell's tile's colour, what stands up lit and its lee shaded, the apron
+  fading out, its texture's padding and halvings, made once a map by whoever loads it and only for the
+  world's, every zone and inside of it with one and every gate on a side of its own ground) and
+  `ZoneMapLayoutTest` (client/render: the map laid as the match lays it, inside its box and centred, a room
+  never more than so much a cell, each gate's arrow out across its own border, a camp marked while a quest
+  still wants its mob, an escort's next gate the tracker's and never a door of the same name); the golden
+  frames' `zone_map_<zone>` (each zone's from its town, a quest under way and one ready),
+  `zone_map_escort`, `zone_map_wilds` and `zone_map_inside` are how it looks.
+
 ## How it looks
 
 - **The light, the weather and what shows past the world's edge follow the region the player stands
@@ -2994,9 +3049,9 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **More of the wonders** (*Wonders*, the first of them): **a discovery kept, and worth something** (a
   wonder walked into is DISCOVERED every visit, and pays nothing: a tally of the twenty-eight, gold or a
   title for the first time, are the obvious things, and want what a visit keeps to be kept); **the way
-  shown** (a trail leads to each and nothing says so: a map of the world would, a word from the town's
-  people would); a sound as one is found, and for what burns or hums in them; landmarks that move (each is
-  one picture, its glow rising and falling over it); a landmark fading for whoever else it hides, not only
+  shown** in the world itself (the zone's map shows each, named, and the trails to them: *The zone's map*;
+  a word from the town's people would too); a sound as one is found, and for what burns or hums in them;
+  landmarks that move (each is one picture, its glow rising and falling over it); a landmark fading for whoever else it hides, not only
   us; what stands tall seen from further off than a screen; and the render bench run standing in one.
 - **A land's name on the HUD**: a zone's wilds are five lands, its sub-areas
   (*The world*), each with a name in the generator (the mire, the burnt forest, the lost city), a
@@ -3044,7 +3099,10 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in
   it. Since a shop sells them none goes up on or beside a gate's pad or a door (*Shops*), but a pass is
   eleven cells wide, and four fences across one stand there for good.
-- **A map of the world** to find one's way by.
+- **A map of the world** to find one's way by: the zone's map is built (*The zone's map*), the world's
+  fourteen zones together, which way each lies from the next, are not; nor a way to zoom into the zone's or
+  move it about, a mark of our own put on it, the lands' names on it, or anyone else on it (whoever is with
+  us: there are no parties yet).
 - **More of the gold** (*Gold*, *The chest*, the first of it): **somewhere to put it** (it is spent at a
   shop since 2026-11-29: *Shops*): now that a death drops all of it, a purse is only ever what its player
   has kept alive with, and nothing makes it safe but spending it; **kept past a visit** (a purse
@@ -3065,14 +3123,15 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   giver (a giver's quests are a list already, `QuestDef.givenBy`, and the talk opens on the first not
   handed in), quests that follow one another, and other kinds than killing (the model has one kind:
   `QuestDef` is a mob and a count); **sheets of their own** for the sixty givers, who wear roster
-  characters' looks; a sound for a quest taken and one handed in; **the way to a giver shown**: the
-  thirty-six out in the wilds are found by walking the trails, and nothing points to them (a map of
-  the world would do it, or a word from the town's givers; the land's name on the HUD would help); and
+  characters' looks; a sound for a quest taken and one handed in; **the way to a giver shown** in
+  the world itself (the zone's map shows each where they stand, with their mark: *The zone's map*; a word
+  from the town's givers would do it, and the land's name on the HUD would help); and
   the sixty counts played and moved (the thirty-six of 2026-11-27, and the Hollow's five, the Tangle's
   and the Aerie's, were given theirs by the share of their land's mobs, and have been played by nobody).
 - **More of the escorts** (*Escorts*, the first of them): **kept past a visit**, as the quests' log is
   (a traveller taken home is home for that visit; going in afresh, they wait in their towns again);
-  **the way shown** on a map of the world, where the tracker only names the next gate; more than one a
+  **the way shown** further than the next gate (the zone's map rings it, as the tracker names it: *The
+  zone's map*; a map of the world would show the whole way home); more than one a
   town, escorts that follow one another (taken home, a traveller with an errand for someone there),
   travellers who walk at their own pace and have to be waited for, and ones that fight back at a player
   who strikes them; who has a traveller named on their plate (the clients told only that someone has

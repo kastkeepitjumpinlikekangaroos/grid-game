@@ -64,8 +64,10 @@ object GoldenFrames {
   final case class Scene(name: String, map: String, at: (Int, Int), build: Stage => Unit,
                          background: Option[String] = None, character: CharacterId = CharacterId.Wizard,
                          cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null,
-                         wonder: Int = 0, titled: Boolean = true)
+                         wonder: Int = 0, titled: Boolean = true, whole: Boolean = false)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
+  // `whole`: the map as it is loaded, everything in it (the zone's map shows all of it), where a scene is
+  // otherwise drawn on its tiles and only what it is about
 
   /** `at` for a scene set at one of its map's camps (a zone of the MMO's world: where its mobs
     * live; the first, or the scene's `camp`, its place in the map's list), a few cells to one side
@@ -713,7 +715,43 @@ object GoldenFrames {
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
   ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ rockScenes ++
-    wonderScenes
+    wonderScenes ++ zoneMapScenes
+
+  /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard (render/hud/ZoneMapPainter;
+    * design/mmo.md, *The zone's map*): each zone's from beside its first quest giver in its town, its second quest
+    * under way (its mob's camps beating, its giver's mark grey) and its first with every kill made (its giver's
+    * `?` gold), the rest to take (`zone_map_<zone>`); the Citadel's with Nessa walking with us, home to the
+    * Necropolis by its west gate, which beats (`zone_map_escort`); out in the Tangle's wilds at a camp
+    * (`zone_map_wilds`); and inside the Citadel's tavern (`zone_map_inside`). */
+  private def zoneMapScenes: Seq[Scene] = {
+    def held(s: Stage, zone: String): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = zone
+      s.beforeFrame = () => ()
+      s.overHud = (r, _, _, _) => r.scoreboardShown = true
+    }
+    val zones = WorldRegistry.MmoZones.map { zone =>
+      Scene(s"zone_map_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, s => {
+        held(s, zone)
+        val kills = QuestDef.all.filter(q => q.zone == zone && !q.isEscort)
+        if (kills.size >= 2) {
+          s.quest(kills(0), QuestState.Active, kills(0).count)
+          s.quest(kills(1), QuestState.Active, kills(1).count / 3)
+        }
+      }, whole = true)
+    }
+    zones ++ Seq(
+      Scene("zone_map_escort", WorldRegistry.mmoZoneFile("citadel"), AtTheGiver, s => {
+        held(s, "citadel")
+        val nessa = QuestDef.givenBy(NpcDef.named("nessa")).head
+        val her = s.traveller(1, nessa.giver, s.openAt(2, Math.PI * 0.75))
+        s.escort(nessa, QuestState.Active, Escort.With, QuestChange.SYNC, her.getId)
+      }, giver = "nessa", whole = true),
+      Scene("zone_map_wilds", WorldRegistry.mmoZoneFile("tangle"), AtACamp, s => held(s, "tangle"), camp = 7, whole = true),
+      Scene("zone_map_inside", WorldRegistry.mmoZoneFile("citadel_tavern"), AtTheGiver, s => held(s, "citadel_tavern"),
+        whole = true)
+    )
+  }
 
   /** The rock that stands in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): a
     * mountain range rising in three levels, a mesa in two with what stands on it, a volcano's basalt,
@@ -1365,8 +1403,9 @@ object GoldenFrames {
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
       // (A scene by a quest giver is in the MMO's world: its region named, its people standing in it)
       val world =
+        if (scene.whole) loaded
         // (and one at a door with its gates, which are its doors, and its people)
-        if (door != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
+        else if (door != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background), loaded.regions, loaded.gates, loaded.play, Nil, loaded.npcs)
         else if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, Nil, loaded.npcs)

@@ -144,10 +144,12 @@ object Recording {
     final val MenuOpen = 1 << 7
     /** The scoreboard Tab holds up was up. */
     final val Scoreboard = 1 << 8
+    /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard, was up. */
+    final val ZoneMap = 1 << 9
 
     val names: Seq[(Int, String)] = Seq(Focused -> "focused", ChatOpen -> "chat", Dead -> "dead",
       Fullscreen -> "fullscreen", StickAiming -> "stick", Charging -> "charging", Moving -> "moving",
-      MenuOpen -> "menu", Scoreboard -> "scoreboard")
+      MenuOpen -> "menu", Scoreboard -> "scoreboard", ZoneMap -> "map")
   }
 
   /** A key, a mouse button or a controller button. */

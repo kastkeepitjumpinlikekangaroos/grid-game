@@ -20,7 +20,8 @@ import com.gridgame.common.diagnostics.Recording.InputDevice
  *
  * Esc brings up the match's menu (`menu`, render/MatchMenu), and Esc again puts it away; while it is
  * up it has the keyboard (the arrow keys, Enter, Space), and nothing walks or casts. Tab held holds
- * the scoreboard up ([[tabHeld]], which the match's window hands the renderer). F8, F11 and F7 work
+ * the scoreboard up (in the MMO's world the zone's map: [[tabHeld]], which the match's window hands the
+ * renderer, which says which). F8, F11 and F7 work
  * whatever is up.
  *
  * In the MMO's world F talks to whoever of its people we stand by, or opens the zone's chest of gold
@@ -40,7 +41,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
   private var steppedYet = false
   private var lastBurstTime: Long = 0
   private var _f11JustPressed: Boolean = false
-  // Tab, down: the scoreboard is up for as long as it is
+  // Tab, down: the scoreboard (the zone's map in the MMO's world) is up for as long as it is
   private var _tabHeld = false
 
   // Chat input state
@@ -50,7 +51,8 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
   /** Set by the game scene: the player marks this moment for a problem report (F8). */
   var onMarkMoment: () => Unit = () => ()
 
-  /** Whether Tab is held down: the scoreboard is up while it is (not while the menu or the chat is). */
+  /** Whether Tab is held down: the scoreboard (the zone's map in the MMO's world) is up while it is (not while
+    * the menu or the chat is). */
   def tabHeld: Boolean = _tabHeld
 
   override def invoke(window: Long, key: Int, scancode: Int, action: Int, mods: Int): Unit = {
