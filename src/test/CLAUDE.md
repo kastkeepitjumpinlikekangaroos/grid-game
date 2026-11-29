@@ -265,8 +265,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   whether it sets upon whoever it sees, standing where it is put until sent: `sendOn` a giver's quest,
   `sendAway`, `setUpon`), the zone keeping no numbers of its own (`populates = false`) but in the cases
   about the numbers, and reads what each is about (`doingOf`, `questOf`, `targetOf`, `fighting`, `describe`,
-  and the counts `handedIn`, `arrived`, `departed`, `gaveUp`, `stranded`). The mobs' and the town's strolls
-  are seeded (`mobRandom`, `townRandom`) and so are the bots' choices (`random`); someone a case wants
+  `aimOf`, `reactMsOf`, `campOf`, `sightsOf`, `sendExploring`, and the counts `handedIn`, `arrived`,
+  `departed`, `gaveUp`, `stranded`, `explored`). The mobs' and the town's strolls are seeded (`mobRandom`,
+  `townRandom`) and so are the bots' choices (`random`: `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays every
+  case from another, which is how a case that passes on its seed by luck shows; nine passed, 2026-11-29);
+  what a bot looses is read off the projectile tick as it sets off from beside it (`pressesOf`: a press is
+  what it looses of one type on one millisecond, a fan's three bullets one press); someone a case wants
   alive through a fight is made tough, and a blow is a shot launched three cells off (`strike`) or told
   straight to `registry.struck`. `playUntil` plays on until something holds, in steps of the case's
   choosing (`playUntil(m, ms, 10)` and a flag set as it goes, for a case that must see something never
@@ -275,7 +279,14 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `WorldBotsZonesTest` plays every real zone (its data is `//worlds:world_files`) four minutes and more
   with its thirty bots and then thirty players, holding what the survey that tuned them held (as many as it
   has as it opens, no error, nobody standing still twenty seconds with nothing to do, quests handed in, the
-  least kept), about thirteen seconds. `WorldBotsMeetTest` is how often a player out questing meets them,
+  least kept, and some of them off exploring), about thirteen seconds. `WorldBotsRoamTest` plays five real
+  zones five minutes each, a look every 50ms, and holds how the bots go about them: spread over the wilds
+  (how often another is within twelve cells, how much of their time is on blocks five or more walked, how
+  much of the wilds they stand on) and moving in a fight as someone at a keyboard does (sharp turns a
+  second, flicks straight back, steps a run), each bound one the bots broke as they were (the owner,
+  2026-11-29: they reacted and moved "way faster than a human would react" and went "to and from camps
+  where they often overlap with each other"), about ten seconds; it takes `GRIDGAME_BOTS_SEED` too.
+  `WorldBotsMeetTest` is how often a player out questing meets them,
   **measured from a player's place**: a player of the zone (joined, so counted, and so its camp left it),
   safe, walked by the test from camp to camp of a land and back to a giver or the town at a player's pace,
   in seven zones five minutes each (someone on the screen 8% to 30% of the time, someone new every six to

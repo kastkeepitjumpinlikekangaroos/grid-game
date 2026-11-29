@@ -56,6 +56,8 @@ scala_library(
     ("world_bots_zones_test", "WorldBotsZonesTest.scala", ["//worlds:world_files"]),
     # A player out questing in seven zones, five minutes each: the zone's bots met regularly but not constantly
     ("world_bots_meet_test", "WorldBotsMeetTest.scala", ["//worlds:world_files"]),
+    # The MMO's own bots on five real zones: spread over the wilds rather than on each other's ways, and moving in a fight as a player does
+    ("world_bots_roam_test", "WorldBotsRoamTest.scala", ["//worlds:world_files"]),
     # A world's listeners' halves on threads of their own: held back, too far behind, closed, never the tick's
     ("nearby_threads_test", "NearbyThreadsTest.scala", []),
     # What the server counts of what it sends by UDP, read back from the real OpenTelemetry SDK: every packet, datagram and byte, counted a slab at a time

@@ -247,7 +247,7 @@ class ZoneDirectorTest {
       assertTrue(s"$z seats a crowd's worth and less than a zone server held of it", ZoneDirector.seatsOf(z) >= 300 &&
         ZoneDirector.seatsOf(z) < 1000)
     }
-    // A building's inside seats a room's worth: a crowd in a tavern, a few hundred cells of floor
+    // A building's inside seats a room's worth: a crowd in a tavern, a thousand cells or so of floor
     for (z <- WorldRegistry.MmoInteriors) {
       assertEquals(z, ZoneDirector.BuildingSeats, ZoneDirector.seatsOf(z))
       assertTrue(s"$z seats a room's worth", ZoneDirector.seatsOf(z) >= 40 && ZoneDirector.seatsOf(z) <= 200)

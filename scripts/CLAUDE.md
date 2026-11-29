@@ -1194,24 +1194,28 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   doorway is three cells of threshold in its near wall (the map's last row, toward the camera) against
   the map's edge: its one gate, `door`, leading back to its town's door of the same building, and
   stepping onto it from inside is going out. Whoever comes in stands three or four cells inside it (`a`
-  in a plan); a death inside brings them back to one of its spawn points (`s`), five or six, spread over
-  the floor, open all round and four cells and more from the doorway. Its one region is the room, named
+  in a plan, or `A` where it stands on a rug, the bank's runner); a death inside brings them back to one
+  of its spawn points (`s`), eight, spread over the floor, open all round and four cells and more from the
+  doorway. Its one region is the room, named
   for the building (`TITLES`, which `WorldMapsTest` holds to `WorldRegistry.mmoZoneTitle`), its middle
   the room's and its radius out to the farthest cell of its floor: the server stands the building's
   townsfolk on that floor, a cell with open floor all round each.
   - **A plan a kind, the town's own walls, floors and light** (`PLANS`, rows of characters read by
-    `LEGEND`; `THEMES`). The tavern (28 by 20 of floor): a bar counter along the back wall's left half
-    with barrels behind it and its barkeep behind its middle (`k` in the plan, who by `KEEPERS`' taverns:
-    design/mmo.md, *Taverns*; the spawn point that stood behind the bar moved out into the room before it), a
-    hearth on the back wall between two lights with a rug before it, tables in three rows either side of the
-    way in, barrels in the corners. The shop (20 by 14): shelves along
-    the back wall, a counter standing free before them (stalls instead in the Dunes' bazaar and the
+    `LEGEND`; `THEMES`), each a room bigger than the screen (half as big each way until 2026-11-29, when
+    the owner asked for them bigger: design/mmo.md, *Buildings*). The tavern (42 by 30 of floor): a bar
+    counter along the back wall's left third with barrels behind it and its barkeep behind its middle (`k`
+    in the plan, who by `KEEPERS`' taverns: design/mmo.md, *Taverns*), a hearth on the back wall between two
+    lights with a rug before it, lamps on the back and side walls, tables in five rows either side of the way
+    in, barrels in the corners and in pairs against the side walls. The shop (30 by 21): shelves along the
+    back wall, a counter standing free before them (stalls instead in the Dunes' bazaar and the
     Acropolis's emporium), its keeper behind its middle (`k` in the plan, written as the map's one
-    `npcs` entry, who by `KEEPERS`: design/mmo.md, *Shops*; the spawn point that stood there moved to the
-    room's far left), crates and barrels against the side walls and in the corners, two display
-    tables. The bank (24 by 16): a counter across the room with a row of strongboxes behind it against
-    the back wall, a way five wide round each end, a rug down the middle from the doorway to the
-    counter between two pairs of columns, a banner on each side wall, statues in the near corners.
+    `npcs` entry, who by `KEEPERS`: design/mmo.md, *Shops*), a rack of shelves standing free either side of
+    the way in, its goods toward the door, crates and barrels against the side walls and in the corners,
+    three display tables. The bank (36 by 24): a counter across the room with a row of strongboxes behind
+    it against the back wall and the vault between them five deep, a way six wide round each end, a rug
+    down the middle from the doorway to the counter between three pairs of columns, a banner and a light on
+    each side wall, statues in the near corners; nobody's spawn point behind the counter's middle, where a
+    banker would stand.
     Walls and floors are the town's: the Citadel's house, hall and keep, the Acropolis's marble on
     flagstones, the Wildwood's thatch and timber, the Tundra's timber and a bank of ice, the
     Archipelago's thatch on planks, the Necropolis's crypt stone, the Colony's halls on steel plate
@@ -1223,15 +1227,17 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     plate; and their lights the towns' (lamps, lanterns, braziers, masts, the Tangle's glowcaps, the
     Shogunate's stone lanterns).
   - **Furniture is sparse because of the two rules.** A shelf and the hearth have their backs to the
-    low-y side of their cell (their art), so they stand against the back wall; a counter is a row along
-    x; whatever stands free stands three clear cells from anything else (tables four apart), and what
-    is bigger than a table leaves ways five wide round it or shuts off no more than an alcove behind
-    it (the strip behind a counter, three deep, is one: under 48 cells). What did not fit: a rack of
-    shelves standing free in the shop, which cut off whichever corner it stood nearer; lights a cell
-    off the bank's strongboxes (a gap of one), and banners on its side walls where they narrowed the
-    way round the end of its counter to four. Shelves down the shop's side wall fit, and went: they
-    would face along the wall, not into the room. `--preview` draws each room fourteen pixels a cell
-    (spawn points black, the arrival cyan, the region's edge green) beside its audit.
+    low-y side of their cell (their art), so they stand against the back wall, or free with nothing behind
+    them the camera sees (the shop's racks); a counter is a row along x; whatever stands free stands three
+    clear cells from anything else (tables four apart), and what is bigger than a table leaves ways five
+    wide round it or shuts off no more than an alcove behind it (the strip behind the tavern's bar, three
+    deep, is one: under 48 cells; the bank's counter is too long for that, so its vault is five deep and a
+    way of its own). In the rooms half as big a rack of shelves standing free in the shop cut off whichever
+    corner it stood nearer; there is room for two now, each three clear of its side wall, which shuts off
+    only an alcove. What did not fit: lights a cell off the bank's strongboxes (a gap of one). Shelves
+    down the shop's side wall fit, and went: they would face along the wall, not into the room.
+    `--preview` draws each room fourteen pixels a cell (spawn points black, the arrival cyan, the
+    region's edge green) beside its audit.
   - **Checked before writing**, every inside: the maps' two rules, and `map_audit.door_problems`: its
     one door against the map's edge and leading back to its town's door of the same name (and that one
     to it, in the town's zone as written: under `--out` if it is there, else `worlds/realm/`), left only

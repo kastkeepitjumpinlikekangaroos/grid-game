@@ -886,9 +886,9 @@ object ZoneDirector {
   val Seats: Map[String, Int] =
     (WorldRegistry.MmoZones.map(_ -> 600) ++ WorldRegistry.MmoInteriors.map(_ -> BuildingSeats)).toMap
 
-  /** What a copy of a building's inside seats: a hundred, which is a crowd in a room of five or six
-    * hundred cells of floor, where a zone's 600 have a region and its wilds (my call, unmeasured: a room
-    * is a few hundred cells against a zone's quarter of a million, and what a server pays is its
+  /** What a copy of a building's inside seats: a hundred, which is a crowd in a room of six hundred to
+    * twelve hundred cells of floor, where a zone's 600 have a region and its wilds (my call, unmeasured: a
+    * room is a thousand cells or so against a zone's quarter of a million, and what a server pays is its
     * players, not its ground). */
   def BuildingSeats: Int = 100
 

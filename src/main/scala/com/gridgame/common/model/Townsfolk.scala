@@ -122,8 +122,11 @@ object Townsfolk {
   )
 
   /** How many people each kind of building has inside: its peace is kept as a town's is, by fewer in
-    * less room (a town's 24 are one to every 400 cells of its open ground; a room has a few hundred). */
-  val InABuilding: Map[String, Int] = Map("tavern" -> 8, "shop" -> 5, "bank" -> 6)
+    * less room (a town's 24 are one to every 400 cells of its open ground; a room has a thousand or so,
+    * the tavern's 1,185, the shop's 566, the bank's 801). One to every 65 cells of its open floor in a
+    * tavern, 47 in a shop and 57 in a bank, as thick on the floor as they were in rooms half as big each
+    * way (8, 5 and 6 then), so the nearest of them is as near whoever breaks the peace. */
+  val InABuilding: Map[String, Int] = Map("tavern" -> 18, "shop" -> 12, "bank" -> 14)
 
   // A town of no zone's (a test's map): people of no ground in particular
   private val anywhere: Seq[CharacterId] = Seq(Bard, Monk, Ranger, Cleric, Blacksmith, Chef)

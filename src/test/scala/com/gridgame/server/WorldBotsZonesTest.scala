@@ -29,7 +29,17 @@ class WorldBotsZonesTest {
     (m, bots)
   }
 
-  @Test def everyZonesBotsQuestFightComeAndGoWithoutAHitch(): Unit = Zones.foreach { z => Sim() { clock =>
+  private var explored = 0
+
+  @Test def everyZonesBotsQuestFightComeAndGoWithoutAHitch(): Unit = {
+    Zones.foreach(playZone)
+    // ...and now and then off exploring between two quests, as players do (the owner: "explore the world more
+    // randomly when questing"): about one in five times a quest is done, a few times a zone in these minutes
+    // (2026-11-29: 72 in all, one to eight a zone)
+    assertTrue(s"went exploring: $explored times", explored >= Zones.size)
+  }
+
+  private def playZone(z: String): Unit = Sim() { clock =>
     val (m, bots) = zone(clock, z)
     val gi = m.instance
     m.advance(10)
@@ -80,9 +90,10 @@ class WorldBotsZonesTest {
     assertEquals(s"$z: the least it has, with players in it: ${bots.bots.map(b => b.getName + " " + bots.describe(b.getId)).mkString("; ")}",
       WorldBots.Fewest, bots.bots.size)
     val deaths = gi.journal.lines.count(l => l.contains("killed by") || l.contains("died of"))
-    println(s"$z: handed in ${bots.handedIn}, gave up ${bots.gaveUp}, stranded ${bots.stranded}, deaths $deaths")
+    println(s"$z: handed in ${bots.handedIn}, explored ${bots.explored}, gave up ${bots.gaveUp}, stranded ${bots.stranded}, deaths $deaths")
+    explored += bots.explored
     // Four minutes of thirty bots and then three: a player dies now and then, not every minute (2026-11-28:
     // five to twenty-two a zone)
     assertTrue(s"$z: deaths $deaths", deaths <= 2 * WorldBots.Most)
-  }}
+  }
 }

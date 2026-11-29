@@ -35,13 +35,33 @@ class WorldBotsTest {
   private val WildX = 180
   private val WildY = 260
 
-  private def world(trees: Seq[(Int, Int)] = Nil, rats: Int = 5, ogres: Int = 3): WorldData = {
+  private def world(trees: Seq[(Int, Int)] = Nil, rats: Int = 5, ogres: Int = 3, moreRats: Seq[(Int, Int)] = Nil,
+                    wonders: Seq[Region] = Nil): WorldData = {
     val tiles = Array.fill[Tile](Size, Size)(Tile.Grass)
     trees.foreach { case (x, y) => tiles(y)(x) = Tile.Wall }
     val spawns = Seq(new Position(TownX, TownY - 10), new Position(TownX + 10, TownY), new Position(TownX - 10, TownY))
     new WorldData("bots", Size, Size, tiles, spawns, "sky", Seq(Town), Seq(East), null,
-      Seq(Camp(RatsX, RatsY, 6, "GiantRat", rats, "orchard"), Camp(OgresX, OgresY, 6, "Ogre", ogres, "heath")),
-      Seq(Npc("aldric", AldricX, AldricY), Npc("edric", EdricX, EdricY, "heath")))
+      Seq(Camp(RatsX, RatsY, 6, "GiantRat", rats, "orchard"), Camp(OgresX, OgresY, 6, "Ogre", ogres, "heath")) ++
+        moreRats.map { case (x, y) => Camp(x, y, 6, "GiantRat", 3, "orchard") },
+      Seq(Npc("aldric", AldricX, AldricY), Npc("edric", EdricX, EdricY, "heath")), wonders = wonders)
+  }
+
+  /** Every press of `bot`'s that looses something, as it sets off from beside it, noted on the clockwork as
+    * it goes: when, and what it loosed (a fan's are one press, all of one type on one millisecond; a fan, a
+    * strike and a primary on one millisecond, three). */
+  private def pressesOf(m: SimMatch, bot: Player): mutable.Buffer[(Long, Byte)] = {
+    val seen = mutable.Set[Int]()
+    val out = mutable.Buffer[(Long, Byte)]()
+    val before = m.clockwork.afterEach
+    m.clockwork.afterEach = { what =>
+      before(what)
+      m.instance.projectileManager.forEachProjectile { p =>
+        if (p.ownerId == bot.getId && seen.add(p.id) &&
+            Math.hypot(p.getX - bot.getPosition.getX, p.getY - bot.getPosition.getY) <= 1.5 && !out.contains((m.at, p.projectileType)))
+          out += ((m.at, p.projectileType))
+      }
+    }
+    out
   }
 
   /** Trees here and there, one cell in `oneIn`: none in the camps, the town or by Sir Edric. */
@@ -61,7 +81,8 @@ class WorldBotsTest {
     m.instance.mobRandom = new java.util.Random(7)
     m.instance.townRandom = new java.util.Random(7)
     val bots = new WorldBots(m.instance)
-    bots.random = new java.util.Random(5)
+    // (Another seed for their choices: --test_env=GRIDGAME_BOTS_SEED=<seed>, every case played as it falls out)
+    bots.random = new java.util.Random(Option(System.getenv("GRIDGAME_BOTS_SEED")).map(_.toLong).getOrElse(5L))
     bots.populates = populates
     m.instance.botController = bots
     m.advance(10)
@@ -205,9 +226,11 @@ class WorldBotsTest {
     m.advance(10000)
     assertEquals(alice.getMaxHealth, alice.getHealth)
     assertNull(bots.fighting(bot.getId))
-    // Within sight: set upon at once
+    // Within sight: set upon once it has noticed her and made up its mind, as a player glancing over the
+    // screen does; it was the look she came into its sight
     alice.setPosition(new Position(WildX + WorldBots.SeeCells - 4, WildY))
-    assertTrue("set upon", playUntil(m, 1000)(bots.fighting(bot.getId) eq alice))
+    assertFalse("not at once", playUntil(m, WorldBots.ReactLeastMs - 10, 10)(bots.fighting(bot.getId) != null))
+    assertTrue("set upon", playUntil(m, WorldBots.ReactMostMs + WorldBots.NoticeMoreMs + 200, 10)(bots.fighting(bot.getId) eq alice))
     assertTrue("struck", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
   }
 
@@ -233,16 +256,19 @@ class WorldBotsTest {
     assertEquals(alice.getMaxHealth, alice.getHealth)
     assertNull(bots.fighting(bot.getId))
     assertFalse("and it breaks no peace", gi.isWanted(bot.getId))
-    // Someone the town wants already is anyone's
+    // Someone the town wants already is anyone's (its people go after her too, and their blows are theirs:
+    // what is watched from here on is the bot's own shots, every one, not her health at the end, which her
+    // mending puts back within a fifth of a second)
     val bob = m.join(CharacterId.Spaceman, TownX + Town.radius - 4, TownY + 3)
     gi.registry.struck(alice.getId, bob, 5)
     assertTrue(gi.isWanted(alice.getId))
+    val shots = pressesOf(m, bot)
     assertTrue("set upon", playUntil(m, 2000)(bots.fighting(bot.getId) eq alice))
     // ...but not with Bob, whom nobody wants, in the way of a shot that would fly on through her
     m.advance(5000)
-    assertEquals("holding its fire", alice.getMaxHealth, alice.getHealth)
+    assertTrue(s"holding its fire: $shots", shots.isEmpty)
     bob.setPosition(new Position(TownX - 10, TownY - 10))
-    assertTrue("struck", playUntil(m, 10000)(alice.getHealth < alice.getMaxHealth))
+    assertTrue("loosed at her once he is out of the way", playUntil(m, 10000)(shots.nonEmpty))
     assertFalse("breaking nothing", gi.isWanted(bot.getId))
     assertEquals(bob.getMaxHealth, bob.getHealth)
   }
@@ -517,13 +543,16 @@ class WorldBotsTest {
     val ogres = m.instance.mobCamps.find(_.kind.id == CharacterId.Ogre).get.mobs.map(_.player)
     var hits = 0
     var health = ranger.getHealth
+    // (Watched throughout: by the end it may have finished the quest and gone, and the Ogres come back whole)
+    var fought = false
     m.clockwork.afterEach = { what =>
       if (what == "projectiles" && ranger.getHealth < health) hits += 1
       health = ranger.getHealth
+      if (ogres.exists(o => o.isDead || o.getHealth < o.getMaxHealth)) fought = true
     }
     m.advance(90000)
     assertEquals(s"no blow of theirs landed (trees $layout)", 0, hits)
-    assertTrue("and it fought them", ogres.exists(o => o.isDead || o.getHealth < o.getMaxHealth))
+    assertTrue(s"and it fought them (trees $layout)", fought)
   }}
 
   @Test def aBotMendsOutOfReachBeforeItGoesBackIn(): Unit = Sim() { clock =>
@@ -570,6 +599,207 @@ class WorldBotsTest {
     val intervals = diagonal * Movement.intervalsFor(Integer.signum(dx), Integer.signum(dy)) + (straight - diagonal)
     val every = Movement.stepIntervalMs(CharacterDef.get(bot.getCharacterId).moveSpeed, false, 0, false, false, false, 1f)
     assertTrue("gone, by the way straight there", playUntil(m, (intervals + 20).toLong * every)(m.instance.registry.get(bot.getId) == null))
+  }
+
+
+  // ── As a player reacts ─────────────────────────────────────────────────
+
+  @Test def aBotStrikesNothingWhileItIsHeldNorTheMomentItIsFree(): Unit = Sim() { clock =>
+    // One stunned in a fight let fly in the look after the stun as though nothing held it, and again the moment
+    // it was free (the owner, 2026-11-29: "they can attack right as they are stunned"; in their session a Pilot
+    // killed them with three bullets, a napalm strike and a heavy bullet in one instant, 120ms into its stun).
+    // Held, a player's keys do nothing, and they take a moment to come to
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Pilot)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 8, WildY))
+    bots.setUpon(bot.getId, alice)
+    val presses = pressesOf(m, bot)
+    assertTrue("fighting her", playUntil(m, 5000)(presses.size >= 2))
+    // Stunned, with R's minute run and its abilities cooled down meanwhile: everything ready the moment it looks
+    m.advance(60000)
+    val stunAt = m.at
+    assertTrue(bot.tryStun(1500))
+    val at = (bot.getPosition.getX, bot.getPosition.getY)
+    var moved = false
+    var phased = false
+    val from = presses.size
+    playUntil(m, 1500 + WorldBots.ReactLeastMs - 10, 10) {
+      if (bot.getPosition.getX != at._1 || bot.getPosition.getY != at._2) moved = true
+      if (bot.isPhased || bot.hasBarrier) phased = true
+      false
+    }
+    assertEquals(s"nothing loosed while held nor in the moment after: ${presses.drop(from).map(_._1 - stunAt)}", from, presses.size)
+    assertFalse("no step, dash or blink", moved)
+    assertFalse("no phase or barrier", phased)
+    assertTrue("and back at it once it has come to", playUntil(m, 3000, 10)(presses.size > from))
+  }
+
+  @Test def aBotTurnsOnWhoeverStrikesItOnceItHasTakenTheBlowIn(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Pilot)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 8, WildY))
+    val react = bots.reactMsOf(bot.getId)
+    assertTrue(s"a player's reaction: $react", react >= WorldBots.ReactLeastMs && react <= WorldBots.ReactMostMs)
+    val presses = pressesOf(m, bot)
+    m.instance.registry.struck(alice.getId, bot, 5)
+    val struckAt = m.at
+    assertFalse("not in the look after the blow", playUntil(m, react - 10, 10)(bots.fighting(bot.getId) != null))
+    assertTrue("turned on her once it has taken it in", playUntil(m, 200, 10)(bots.fighting(bot.getId) eq alice))
+    assertTrue("and loosing at her", playUntil(m, 3000, 10)(presses.nonEmpty))
+    // (its aim brought round on her first: a reaction for the blow, another to turn and aim)
+    assertTrue(s"no sooner than a player could: ${presses.head._1 - struckAt}ms", presses.head._1 - struckAt >= 2 * react)
+  }
+
+  @Test def aBotPressesOneThingAtATime(): Unit = Sim() { clock =>
+    // Its Q, its E, R and its primary all fit, and a lobby's bot presses them all in one tick: a player's hands
+    // press a key and then the next
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Pilot)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 7, WildY))
+    bots.setUpon(bot.getId, alice)
+    val presses = pressesOf(m, bot)
+    m.advance(70000)
+    assertTrue(s"fighting: ${presses.size} presses", presses.size >= 30)
+    val gaps = presses.map(_._1).sliding(2).map(p => p(1) - p(0)).toSeq
+    assertTrue(s"a moment between any two: shortest ${gaps.min}ms", gaps.min >= WorldBots.PressLeastMs)
+  }
+
+  @Test def aBotAimsWhereItSawItsTargetAMomentAgo(): Unit = Sim() { clock =>
+    // As a player's aim lags their eyes: someone walking straight on is aimed at where they are now (where it saw
+    // them, carried on the way they were going); someone who turns is aimed where they would have been, until it
+    // has seen the turn. Aimed at where they stood that instant, it turned on a dodge the moment it was made
+    val (m, bots) = zone(clock)
+    val bot = bots.addBot(WildX, WildY, CharacterId.Pilot)
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 10, WildY - 12))
+    bots.setUpon(bot.getId, alice)
+    val react = bots.reactMsOf(bot.getId)
+    def walk(dy: Int, ms: Int): Unit = (0 until ms / 50).foreach { _ =>
+      alice.setPosition(new Position(alice.getPosition.getX, alice.getPosition.getY + dy))
+      m.advance(50)
+    }
+    def aimOff: Double = { val a = bots.aimOf(bot.getId); Math.hypot(a.getX - alice.getPosition.getX, a.getY - alice.getPosition.getY) }
+    walk(1, 1200)
+    assertTrue(s"walking straight on: aimed at her, ${aimOff} cells off", aimOff <= 2.5)
+    // She turns back
+    walk(-1, react - 100)
+    val off = bots.aimOf(bot.getId).getY - alice.getPosition.getY
+    assertTrue(s"just after she turned, aimed on down her old way: $off cells", off >= 4)
+    walk(-1, 600)
+    assertTrue(s"once it has seen her turn, at her again: ${aimOff} cells off", aimOff <= 2.5)
+  }
+
+  @Test def aBotHoldsItsMovesInAFightAsAPlayerHoldsAKey(): Unit = Sim() { clock =>
+    // Chosen afresh at every step, a bot in a fight turned twice a second and went two steps one way, in and
+    // out at the edge of where it wanted whoever it fought and back and forth round them; a player at a
+    // keyboard (the owner's own session, 2026-11-29) turned a quarter as often and went six steps
+    val (m, bots) = zone(clock)
+    val bot = tough(bots.addBot(WildX, WildY, CharacterId.Pilot))
+    val alice = tough(m.join(CharacterId.Spaceman, WildX + 9, WildY))
+    bots.setUpon(bot.getId, alice)
+    m.advance(1000)
+    // She sidesteps as a player does: a few steps one way, then another, round where she began
+    val r = new java.util.Random(3)
+    var (lx, ly, dx, dy, steps, runs, turns, at) = (bot.getPosition.getX, bot.getPosition.getY, 0, 0, 0, 0, 0, 0L)
+    (0 until 30000 / 50).foreach { i =>
+      if (i % 8 == 0) {
+        val (cx, cy) = (WildX + 9 - alice.getPosition.getX, WildY - alice.getPosition.getY)
+        val (sx, sy) = (r.nextInt(3) - 1, r.nextInt(3) - 1)
+        dx = if (Math.abs(cx) > 6) Integer.signum(cx) else sx
+        dy = if (Math.abs(cy) > 6) Integer.signum(cy) else sy
+      }
+      alice.setPosition(new Position(alice.getPosition.getX + dx, alice.getPosition.getY + dy))
+      (0 until 5).foreach { _ =>
+        m.advance(10)
+        val (x, y) = (bot.getPosition.getX, bot.getPosition.getY)
+        if (x != lx || y != ly) {
+          val (sx, sy) = (x - lx, y - ly)
+          if (steps > 0 && (sx != lastX || sy != lastY)) {
+            runs += 1
+            if (m.at - at <= 200 && sx * lastX + sy * lastY <= 0) turns += 1
+          }
+          steps += 1; lastX = sx; lastY = sy; at = m.at; lx = x; ly = y
+        }
+      }
+    }
+    val perSecond = turns / 30.0
+    val run = steps.toDouble / Math.max(1, runs + 1)
+    val line = f"$perSecond%.2f sharp turns a second, $run%.1f steps a run"
+    println(s"In a fight with someone sidestepping: $line")
+    assertTrue(s"moving: $steps steps", steps >= 100)
+    // (Every move chosen afresh at each step, over the bots' seeds 1 to 7: 2.03 to 2.10 a second and 2.8 to 2.9
+    // steps; held, 0.90 to 1.30 and 3.8 to 4.5; and 0.7 a second in the real zones' fights, WorldBotsRoamTest)
+    assertTrue(s"turning as a player does: $line", perSecond <= 1.6)
+    assertTrue(s"a few steps one way: $line", run >= 3.4)
+  }
+  private var lastX = 0
+  private var lastY = 0
+
+  // ── Its ways about the zone ────────────────────────────────────────────
+
+  @Test def botsHuntingOneLandSpreadOverItsCamps(): Unit = Sim() { clock =>
+    // Each took the nearest of its land's camps, give or take a fifth, and so a land's bots walked one round of
+    // it on top of each other (the owner: "going to and from camps where they often overlap with each other");
+    // each is likelier the nearer, and seldom one another bot is at or on its way to
+    val (m, bots) = zone(clock, world(moreRats = Seq((WildX, WildY - 50), (WildX - 80, WildY), (WildX + 110, WildY), (WildX, WildY - 140))))
+    val them = (0 until 4).map { _ =>
+      val b = tough(bots.addBot(WildX, WildY, CharacterId.Ranger))
+      bots.sendOn(b.getId, "aldric", hunting = true)
+      m.advance(100)
+      b
+    }
+    val camps = them.map(b => bots.campOf(b.getId))
+    assertTrue(s"camps of their own: $camps", camps.distinct.size >= 3)
+  }
+
+  @Test def aLongWayGoesByPlacesOfItsOwn(): Unit = Sim() { clock =>
+    // Bots setting off from one place for one giver far off all went one way, by the zone's ways toward the
+    // town, and so did every bot going that way: each now goes by places of its own off the straight line, a
+    // leg at a time, and gets there all the same
+    val (m, bots) = zone(clock)
+    val (fromX, fromY) = (TownX - 20, TownY + 75)
+    val them = (0 until 6).map(_ => tough(bots.addBot(fromX, fromY, CharacterId.Spaceman)))
+    them.foreach(b => bots.sendOn(b.getId, "edric", hunting = false))
+    val ways = them.map(_ => mutable.Set[(Int, Int)]())
+    assertTrue("all by him", playUntil(m, 30000, 50) {
+      them.zip(ways).foreach { case (p, w) => w += ((p.getPosition.getX, p.getPosition.getY)) }
+      them.forall(b => cells(b, EdricX, EdricY) <= Quest.TalkCells)
+    })
+    // One way walked six times is as many cells as one of them; six ways of their own, several times as many
+    val longest = ways.map(_.size).max
+    val all = ways.reduce(_ ++ _).size
+    assertTrue(s"ways of their own: $all cells walked, the longest way $longest", all >= 3 * longest)
+  }
+
+  @Test def aBotGoesExploringToTheZonesWondersAndThenTakesAQuest(): Unit = Sim() { clock =>
+    // Now and then between two quests, as players do: a few places to see (a wonder of the zone's more often
+    // than not, a spot out in one of its lands), each looked about a while, and then a quest
+    val wonder = Region("The Standing Stones", "sky", 90, 270, 12)
+    val (m, bots) = zone(clock, world(wonders = Seq(wonder)))
+    val gi = m.instance
+    val them = (0 until 8).map(i => tough(bots.addBot(TownX + 5, TownY + i, CharacterId.Ranger)))
+    them.foreach(b => assertTrue(bots.sendExploring(b.getId)))
+    them.foreach { b =>
+      assertEquals(WorldBots.Exploring, bots.doingOf(b.getId))
+      val sights = bots.sightsOf(b.getId)
+      assertTrue(s"a few places: $sights", sights.size >= WorldBots.SightsLeast && sights.size <= WorldBots.MostSights)
+      sights.foreach { s =>
+        assertTrue(s"on open ground anyone can walk to: $s", gi.world.isWalkable(s.getX, s.getY))
+        assertTrue(s"out of every camp's reach: $s", gi.world.camps.forall(c => Math.hypot(s.getX - c.x, s.getY - c.y) > Mob.LeashCells))
+      }
+    }
+    assertTrue("the wonder among most of theirs",
+      them.count(b => bots.sightsOf(b.getId).exists(s => wonder.contains(s.getX, s.getY))) >= them.size / 2)
+    // One walked through its places: to each in turn, looked about a while, then a quest
+    val bot = them.head
+    bots.sightsOf(bot.getId).foreach { s =>
+      // (There is a square's reach of it, as it walks by)
+      def there(slack: Int) = Math.max(Math.abs(bot.getPosition.getX - s.getX), Math.abs(bot.getPosition.getY - s.getY)) <= WorldBots.ArrivedCells + slack
+      assertTrue(s"at $s", playUntil(m, 60000)(there(0)))
+      var stayed = true
+      playUntil(m, WorldBots.LingerLeastMs - 200) { if (!there(1)) stayed = false; false }
+      assertTrue(s"looked about it a while: $s", stayed)
+    }
+    assertTrue("then off to take a quest", playUntil(m, 20000)(bots.doingOf(bot.getId) == WorldBots.Taking))
   }
 
   @Test def aZoneHasOneFewerBotForEveryPlayerAndNeverFewerThanTheLeast(): Unit = Sim() { clock =>

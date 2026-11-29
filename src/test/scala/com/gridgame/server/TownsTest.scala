@@ -478,11 +478,11 @@ class TownsTest {
   }
 
   /** A building's inside (design/mmo.md, *Buildings*): a room of floor in a ring of wall, its one region
-    * the building's, named as the inside of the Citadel's tavern is. */
+    * the building's, named as the inside of the Citadel's tavern is, as big as a tavern is (42 by 30 of floor). */
   private def tavern(clock: com.gridgame.common.GameClock.Manual): (SimMatch, Region) = {
-    val (w, h) = (28, 22)
+    val (w, h) = (44, 32)
     val tiles = Array.tabulate[Tile](h, w)((y, x) => if (x == 0 || y == 0 || x == w - 1 || y == h - 1) Tile.Wall else Tile.Grass)
-    val room = Region(com.gridgame.common.WorldRegistry.mmoZoneTitle("citadel_tavern"), "indoors", w / 2, h / 2, 18)
+    val room = Region(com.gridgame.common.WorldRegistry.mmoZoneTitle("citadel_tavern"), "indoors", w / 2, h / 2, 26)
     val spawns = Seq(new Position(4, 4), new Position(w - 5, 4), new Position(4, h - 5))
     val m = new SimMatch(clock, new WorldData("tavern", w, h, tiles, spawns, "indoors", Seq(room)), persistent = true)
     m.instance.townRandom = new java.util.Random(7)
@@ -492,7 +492,7 @@ class TownsTest {
   @Test def aBuildingsInsideHasItsKindsPeopleAndTheyKeepItsPeace(): Unit = Sim() { clock =>
     val (m, room) = tavern(clock)
     val people = folk(m)
-    // Its kind's few, on its floor, as many as a tavern has: a town's 24 would want ten times the room
+    // Its kind's few, on its floor, as many as a tavern has: a town's 24 would want eight times the room
     assertEquals(Townsfolk.InABuilding("tavern"), people.size)
     val looks = Townsfolk.buildings("tavern").map(_.id.toInt).toSet
     people.foreach { t =>

@@ -805,7 +805,7 @@ object Towns {
   private[server] val CellsEach: Int = 400
 
   /** ...and a building's inside one to every this many cells of its floor with open floor all round it, up
-    * to Townsfolk.InABuilding: a room is a few hundred cells, and its people are its peace. */
+    * to Townsfolk.InABuilding: a room is a thousand cells or so, and its people are its peace. */
   private[server] val CellsEachInside: Int = 12
   /** Nobody lives within this of the town's edge, or of where one of the map's people stands. */
   private[server] val HomesInsideCells: Int = 6

@@ -88,30 +88,46 @@ trait BotCombat { this: BotController =>
     found
   }
 
-  private[bots] def tryUseAbilities(bot: Player, target: Player): Unit = {
-    if (bot.isPhased) return
+  /**
+   * Its Q and E at `target` where they fit, and R first when it is worth it: whether it pressed anything.
+   * A lobby's bot presses all three in one tick if they fit. The MMO's own bots (WorldBots) press them as
+   * a player's hands do: `oneAtATime` (R, or Q, or E, and the rest at a later call), at `aim` (where they
+   * saw their target a moment ago, not where it stands this instant; null for where it stands), and, with
+   * `seesShotsComing` false, raising a barrier only against someone who can shoot at them from where they
+   * stand, never at the sight of a shot already on its way (a lobby's bot sees one six cells off and has
+   * its barrier up within the tick, which no player's eyes and hands do).
+   */
+  private[bots] def tryUseAbilities(bot: Player, target: Player, oneAtATime: Boolean = false, aim: Position = null,
+                                    seesShotsComing: Boolean = true): Boolean = {
+    if (bot.isPhased) return false
 
     val charDef = CharacterDef.get(bot.getCharacterId)
-    val dist = distanceBetween(bot.getPosition, target.getPosition)
+    val targetPos = if (aim != null) aim else target.getPosition
+    val dist = distanceBetween(bot.getPosition, targetPos)
     val now = GameClock.now()
     // Read and rolled forward once a tick, so both abilities see the same answer
     val closing = isClosing(bot.getId, dist)
 
-    tryResetCooldowns(bot, charDef, dist, now)
+    var pressed = tryResetCooldowns(bot, charDef, dist, now)
+    if (pressed && oneAtATime) return true
 
     val lastQ = lastQAbilityTime.getOrDefault(bot.getId, 0L)
     if (now - lastQ >= charDef.qAbility.cooldownMs) {
-      if (tryFireAbility(bot, target, charDef.qAbility, dist, closing)) {
+      if (tryFireAbility(bot, target, targetPos, charDef.qAbility, dist, closing, seesShotsComing)) {
         lastQAbilityTime.put(bot.getId, now)
+        pressed = true
+        if (oneAtATime) return true
       }
     }
 
     val lastE = lastEAbilityTime.getOrDefault(bot.getId, 0L)
     if (now - lastE >= charDef.eAbility.cooldownMs) {
-      if (tryFireAbility(bot, target, charDef.eAbility, dist, closing)) {
+      if (tryFireAbility(bot, target, targetPos, charDef.eAbility, dist, closing, seesShotsComing)) {
         lastEAbilityTime.put(bot.getId, now)
+        pressed = true
       }
     }
+    pressed
   }
 
   /**
@@ -120,15 +136,16 @@ trait BotCombat { this: BotController =>
    * abilities spent, each with a few seconds still to go, and its target within reach of its
    * primary has both ready again, to use this tick if they fit. A death doesn't give it back.
    */
-  private def tryResetCooldowns(bot: Player, charDef: CharacterDef, dist: Float, now: Long): Unit = {
-    if (dist > getMaxRange(bot.getCharacterId)) return
+  private def tryResetCooldowns(bot: Player, charDef: CharacterDef, dist: Float, now: Long): Boolean = {
+    if (dist > getMaxRange(bot.getCharacterId)) return false
     val id = bot.getId
-    if (lastQAbilityTime.getOrDefault(id, 0L) + charDef.qAbility.cooldownMs - now < RESET_MIN_LEFT_MS) return
-    if (lastEAbilityTime.getOrDefault(id, 0L) + charDef.eAbility.cooldownMs - now < RESET_MIN_LEFT_MS) return
-    if (now - Math.max(instance.firstResetFrom, lastCooldownReset.getOrDefault(id, 0L)) < Constants.COOLDOWN_RESET_MS) return
+    if (lastQAbilityTime.getOrDefault(id, 0L) + charDef.qAbility.cooldownMs - now < RESET_MIN_LEFT_MS) return false
+    if (lastEAbilityTime.getOrDefault(id, 0L) + charDef.eAbility.cooldownMs - now < RESET_MIN_LEFT_MS) return false
+    if (now - Math.max(instance.firstResetFrom, lastCooldownReset.getOrDefault(id, 0L)) < Constants.COOLDOWN_RESET_MS) return false
     lastCooldownReset.put(id, now)
     lastQAbilityTime.put(id, 0L)
     lastEAbilityTime.put(id, 0L)
+    true
   }
 
   /** Is this bot's target nearer than it was, and does it stay noted for next time? */
@@ -137,10 +154,9 @@ trait BotCombat { this: BotController =>
     before != null && dist < before.floatValue()
   }
 
-  private def tryFireAbility(bot: Player, target: Player, ability: AbilityDef, dist: Float,
-                             closing: Boolean): Boolean = {
+  private def tryFireAbility(bot: Player, target: Player, targetPos: Position, ability: AbilityDef, dist: Float,
+                             closing: Boolean, seesShotsComing: Boolean): Boolean = {
     val botPos = bot.getPosition
-    val targetPos = target.getPosition
     val dx = (targetPos.getX - botPos.getX).toFloat
     val dy = (targetPos.getY - botPos.getY).toFloat
     val len = Math.sqrt(dx * dx + dy * dy).toFloat
@@ -281,7 +297,7 @@ trait BotCombat { this: BotController =>
         if (bot.hasBarrier) return false
         val facing = Math.atan2(ndy, ndx).toFloat
         val underFire = firesStoppableShotsAt(target, bot, dist) ||
-          incomingShot(bot, Math.cos(facing).toFloat, Math.sin(facing).toFloat)
+          (seesShotsComing && incomingShot(bot, Math.cos(facing).toFloat, Math.sin(facing).toFloat))
         if (!underFire) return false
         bot.raiseBarrier(GameClock.now(), durationMs, facing)
         barrierShown.add(bot.getId)
@@ -290,27 +306,29 @@ trait BotCombat { this: BotController =>
     }
   }
 
-  private[bots] def tryShoot(bot: Player, target: Player, now: Long): Unit = {
-    if (bot.isPhased) return
-    val dist = distanceBetween(bot.getPosition, target.getPosition)
+  /** Its primary at `target` (at `aim`, where it saw them a moment ago, if given), if its wait since the
+    * last is over and they are in its reach: whether it fired. */
+  private[bots] def tryShoot(bot: Player, target: Player, now: Long, aim: Position = null): Boolean = {
+    if (bot.isPhased) return false
+    val targetPos = if (aim != null) aim else target.getPosition
+    val dist = distanceBetween(bot.getPosition, targetPos)
     val maxRange: Float =
       if (swingsAtFullReach && roleOf(bot.getCharacterId) == CombatRole.Melee) {
         // All a swing strikes ahead of itself: as far as it flies, and its circle past that
         val swing = ProjectileDef.get(CharacterDef.get(bot.getCharacterId).primaryProjectileType)
         swing.maxRange + swing.hitRadius - swing.hitCentreBehind
       } else getMaxRange(bot.getCharacterId).toFloat
-    if (dist > maxRange) return
+    if (dist > maxRange) return false
 
     val lastShot = lastShotTime.getOrDefault(bot.getId, 0L)
     val cooldown = botShootCooldown.getOrDefault(bot.getId, SHOOT_COOLDOWN_MIN_MS)
-    if (now - lastShot < cooldown) return
+    if (now - lastShot < cooldown) return false
 
     lastShotTime.put(bot.getId, now)
     // Randomize next cooldown slightly
     botShootCooldown.put(bot.getId, shootCooldownMs._1 + scala.util.Random.nextLong(shootCooldownMs._2 - shootCooldownMs._1))
 
     val botPos = bot.getPosition
-    val targetPos = target.getPosition
     val dx = (targetPos.getX - botPos.getX).toFloat
     val dy = (targetPos.getY - botPos.getY).toFloat
     val len = Math.sqrt(dx * dx + dy * dy).toFloat
@@ -339,5 +357,6 @@ trait BotCombat { this: BotController =>
       charDef.primaryProjectileType
     )
     if (projectile != null) instance.broadcastProjectileSpawn(projectile)
+    true
   }
 }

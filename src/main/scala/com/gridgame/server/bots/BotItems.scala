@@ -18,13 +18,16 @@ trait BotItems { this: BotController =>
 
   /** Its items used as they fit: a heart when hurt, a shield or gem in a fight, and a fence against
     * whoever it is after, but where `fences` is false (a world that doesn't end, whose fences never come
-    * down: the world's own bots, WorldBots, leave them be). */
-  private[bots] def tryUseItems(bot: Player, target: Player, fences: Boolean = true): Unit = {
+    * down: the world's own bots, WorldBots, leave them be). With `oneAtATime`, one item at the most, as a
+    * player's hands press one key at a time (the world's own bots). Whether it used any. */
+  private[bots] def tryUseItems(bot: Player, target: Player, fences: Boolean = true, oneAtATime: Boolean = false): Boolean = {
     val inventory = instance.itemManager.getInventory(bot.getId)
-    if (inventory.isEmpty) return
+    if (inventory.isEmpty) return false
 
+    val before = inventory.size
+    var used = false
     inventory.foreach { item =>
-      item.itemType match {
+      if (!(oneAtATime && used)) item.itemType match {
         case ItemType.Heart =>
           bot.synchronized {
             if (bot.getHealth.toFloat / bot.getMaxHealth.toFloat < 0.5f) {
@@ -66,7 +69,9 @@ trait BotItems { this: BotController =>
 
         case _ =>
       }
+      used = instance.itemManager.getInventory(bot.getId).size < before
     }
+    used
   }
 
   private def useItem(bot: Player, item: com.gridgame.common.model.Item): Unit = {

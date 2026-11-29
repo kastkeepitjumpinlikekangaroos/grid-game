@@ -166,14 +166,21 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   character and a name an account could have, `WorldBotNames`, and a world bot's id, `WorldBot.is`). Thirty
   a zone with nobody else in it, one fewer a player, three at the least; about the zone as its world
   begins, coming in through its gates (or the hub's spawn points) and going out through them or logging
-  out. Each acts out the zone's quests (to a giver, out to the land, its camps cleared, a camp the first
-  comer's and seen as a player sees it, coming up to it, gold picked up, back and paid), fights with a
+  out. Each acts out the zone's quests (to a giver, out to the land, its camps cleared, the nearer likelier
+  but seldom one another bot is at or going to, a camp the first comer's and seen as a player sees it,
+  coming up to it, the land wandered between camps now and then, gold picked up, back and paid), now and
+  then goes exploring (a few places, the zone's wonders among them), fights with a
   `BotController` of its own that never runs (`fighter`: `BotCombat`'s primary, Q, E and R, `BotItems`
-  but fences), walks at a player's pace (a step straight across the screen two intervals, as a player's:
-  `Movement.intervalsFor`) by its own ways (`WorldWays`: from every
+  but fences, one press at a time and aimed where it saw its target a moment ago: `oneAtATime`, `aim`,
+  `seesShotsComing`, whose defaults leave a lobby's bots as they were), **reacts as a player does**
+  (nothing while held, a stun among it, and a reaction of its own before it turns on a striker, notices
+  someone, aims at something new or comes to after a hold; its moves in a fight held as a key is held,
+  dropped when something comes too near), walks at a player's pace (a step straight across the screen two
+  intervals, as a player's: `Movement.intervalsFor`) by its own ways (`WorldWays`: from every
   cell the step toward the town, or toward a gate a bot has gone out by, a byte a cell, made once; a way
   between two cells by the ways toward the source until they meet; the towns' A* box, `TownWays`, for a
-  hundred cells or less and in a fight), keeps out of what a careful player keeps out of (a heavy mob's
+  hundred cells or less and in a fight; a longer way by places of its own off the straight line, a leg at a
+  time, `pickVia`), keeps out of what a careful player keeps out of (a heavy mob's
   reach, a camp when hurt, a quick mob never walked off, a slow one walked on from on its way to a giver,
   a mob on its own cell stepped off), strikes back at whoever struck it (a player always, another bot only
   one after it: `sawBlow`, from the registry's witness), and one in five sets upon whoever it sees out in

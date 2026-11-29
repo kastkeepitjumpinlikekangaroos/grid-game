@@ -23,18 +23,22 @@ the server stands the building's own townsfolk on it, who keep its peace as a to
 Each kind is one plan (PLANS, drawn as rows of characters: `LEGEND`), and each town builds its three
 of its own walls and floors and lights (THEMES):
 
-  tavern   28 by 20 of floor: a bar counter along the back wall's left half with barrels behind it,
+  tavern   42 by 30 of floor: a bar counter along the back wall's left third with barrels behind it,
            and behind its middle the tavern's barkeep (`npcs`: KEEPERS, who pours a beer for a little
            gold: design/mmo.md, *Taverns*), a hearth on the back wall between two lights with a rug
-           before it, tables in three rows either side of the way in, barrels in the corners.
-  shop     20 by 14: shelves along the back wall (a shelf's goods face the room's +y: SHELF), a
+           before it, lamps on the back and side walls, tables in five rows either side of the way
+           in, barrels in the corners and against the side walls.
+  shop     30 by 21: shelves along the back wall (a shelf's goods face the room's +y: SHELF), a
            counter standing free before them (a market's stalls in the Dunes' and the Acropolis's),
            and behind its middle the shop's keeper (`npcs`: KEEPERS, who sells for gold: design/mmo.md,
-           *Shops*), crates and barrels against the side walls and in the corners, display tables.
-  bank     24 by 16: a long counter across the room with strongboxes in a row behind it against the
-           back wall, a way five wide round each end of it, columns either side of a rug down the
-           middle from the doorway to the counter, a banner on each side wall, statues in the near
-           corners.
+           *Shops*), a rack of shelves standing free either side of the way in, crates and barrels
+           against the side walls and in the corners, display tables.
+  bank     36 by 24: a long counter across the room with the vault behind it five deep and
+           strongboxes in a row against the back wall, a way six wide round each end of it, three
+           pairs of columns either side of a rug down the middle from the doorway to the counter,
+           banners and a light on each side wall, statues in the near corners.
+  (Each was half as big each way until 2026-11-29: a room a screen across, the owner's "make the inside
+  of the shops, taverns and banks bigger overall".)
 
 Held to every map's rules (scripts/map_audit.py: no gap under three, nothing of any size behind a way
 under five; so furniture is sparse, every piece touching a wall or other furniture or standing three
@@ -110,80 +114,108 @@ KEEPERS = {
 
 # A plan's characters. Walls, floor and the light are the town's (THEMES); the rest is the same
 # everywhere. `a`, `s` and `k` are floor: where someone coming in stands, the spawn points, and where the
-# building's keeper stands (a shop's behind its counter, a tavern's behind its bar: KEEPERS).
+# building's keeper stands (a shop's behind its counter, a tavern's behind its bar: KEEPERS); `A` is where
+# someone coming in stands on a rug (the bank's runner, which an `a` left a hole in).
 LEGEND = {
-    "#": "wall", ".": "floor", "a": "floor", "s": "floor", "k": "floor", "~": RUG, "D": THRESHOLD,
+    "#": "wall", ".": "floor", "a": "floor", "A": RUG, "s": "floor", "k": "floor", "~": RUG, "D": THRESHOLD,
     "C": COUNTER, "B": BARREL, "T": TABLE, "S": SHELF, "H": HEARTH, "X": STRONGBOX, "K": CRATES,
     "O": COLUMN, "U": STATUE, "N": "banner", "L": "light",
 }
 
 # The plans, the map's rows top (the back wall) to bottom (the near wall, its doorway). A counter
 # is a row along x (COUNTER's art runs that way, as a stall's does); a shelf and the hearth have
-# their backs to the low-y side of their cell, so they stand against the back wall; whatever stands
-# free stands three clear cells from anything else, and anything bigger than a table or a column
-# leaves ways five wide round it (a rack of shelves standing free in the shop cut its corner off).
+# their backs to the low-y side of their cell, so they stand against the back wall or free with nothing
+# behind them the camera sees (the shop's racks); whatever stands free stands three clear cells from
+# anything else, and anything bigger than a table or a column leaves ways five wide round it or shuts off
+# no more than an alcove (the strip behind the tavern's bar, three deep; the bank's vault is five deep, a
+# way of its own, its counter too long for less).
 PLANS = {
     "tavern": [
-        "##############################",
-        "#BBBBBBBBB..........LHL.....B#",
-        "#..................~~~~~.....#",
-        "#..................~~~~~..s..#",
-        "#....k.............~~~~~.....#",
-        "#CCCCCCCCC...................#",
-        "#............................#",
-        "#.............s..............#",
-        "#............................#",
-        "#...T...T...T....T...T...T...#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#.....T...T.......T...T......#",
-        "#............................#",
-        "#.s........................s.#",
-        "#............................#",
-        "#...T...T...T....T...T...T...#",
-        "#..............a.............#",
-        "#......s...............s.....#",
-        "#B..........................B#",
-        "##############DDD#############",
+        "############################################",
+        "#BBBBBBBBBBBBB...L.........LHL........L...B#",
+        "#........................~~~~~~~...........#",
+        "#........................~~~~~~~...........#",
+        "#......k.................~~~~~~~...........#",
+        "#CCCCCCCCCCCCC...........~~~~~~~...........#",
+        "#..........................................#",
+        "#...s................s..............s......#",
+        "#..........................................#",
+        "#L........................................L#",
+        "#...T...T...T...T.........T...T...T...T....#",
+        "#..........................................#",
+        "#..........................................#",
+        "#..........................................#",
+        "#B....T...T...T.............T...T...T.....B#",
+        "#B........................................B#",
+        "#....................s.....................#",
+        "#..........................................#",
+        "#...T...T...T...T.........T...T...T...T....#",
+        "#..........................................#",
+        "#..s....................................s..#",
+        "#..........................................#",
+        "#B....T...T...T.............T...T...T.....B#",
+        "#..........................................#",
+        "#..........................................#",
+        "#..........................................#",
+        "#...T...T...T...T.........T...T...T...T....#",
+        "#....................a.....................#",
+        "#..........................................#",
+        "#.......s.........................s........#",
+        "#B........................................B#",
+        "####################DDD#####################",
     ],
     "shop": [
-        "######################",
-        "#SSSSSSSSSSSSSSSSSSSK#",
-        "#...................B#",
-        "#...s...............B#",
-        "#..........k.........#",
-        "#........CCCCCC......#",
-        "#K................s..#",
-        "#K...s...............#",
-        "#B...................#",
-        "#....................#",
-        "#.....T.......T......#",
-        "#..........a.........#",
-        "#....s...........s...#",
-        "#K..................B#",
-        "#KB................BK#",
-        "##########DDD#########",
+        "################################",
+        "#SSSSSSSSSSSSSSSSSSSSSSSSSSSKKK#",
+        "#.............................B#",
+        "#.............................B#",
+        "#...s..........................#",
+        "#..............k..........s....#",
+        "#..........CCCCCCCCC...........#",
+        "#K.............................#",
+        "#K............................B#",
+        "#B...s...................s....B#",
+        "#..............T...............#",
+        "#..............................#",
+        "#...SSSSSS...........SSSSSS....#",
+        "#..............................#",
+        "#..............................#",
+        "#..s........................s..#",
+        "#.....T.................T......#",
+        "#..............................#",
+        "#..............a...............#",
+        "#........s............s........#",
+        "#K............................B#",
+        "#KB..........................BK#",
+        "##############DDD###############",
     ],
     "bank": [
-        "##########################",
-        "#...NLXXXXXXXXXXXXXXLN...#",
-        "#........................#",
-        "#..s..................s..#",
-        "#........................#",
-        "#.....CCCCCCCCCCCCCC.....#",
-        "#.........~~~~~..........#",
-        "#.........~~~~~..........#",
-        "#.........~~~~~..........#",
-        "#.....O...~~~~~....O.....#",
-        "#.........~~~~~..........#",
-        "#N......s.~~~~~...s.....N#",
-        "#.........~~~~~..........#",
-        "#.....O...~~~~~....O.....#",
-        "#..s......~~a~~.......s..#",
-        "#.........~~~~~..........#",
-        "#U........~~~~~.........U#",
-        "###########DDD############",
+        "######################################",
+        "#....NLXXXXXXXXXXXXXXXXXXXXXXXXLN....#",
+        "#....................................#",
+        "#..s..............................s..#",
+        "#....................................#",
+        "#....................................#",
+        "#....................................#",
+        "#......CCCCCCCCCCCCCCCCCCCCCCCC......#",
+        "#...............~~~~~................#",
+        "#...............~~~~~................#",
+        "#...............~~~~~................#",
+        "#N.........O....~~~~~....O..........N#",
+        "#...............~~~~~................#",
+        "#......s........~~~~~........s.......#",
+        "#...............~~~~~................#",
+        "#L..............~~~~~...............L#",
+        "#..........O....~~~~~....O...........#",
+        "#...............~~~~~................#",
+        "#......s........~~~~~........s.......#",
+        "#N..............~~~~~...............N#",
+        "#...............~~~~~................#",
+        "#...s......O....~~A~~....O......s....#",
+        "#...............~~~~~................#",
+        "#...............~~~~~................#",
+        "#U..............~~~~~...............U#",
+        "#################DDD##################",
     ],
 }
 
@@ -241,7 +273,7 @@ def interior(town, building):
             row.append(instead.get(t, t))
             if ch == "s":
                 spawns.append((x, y))
-            elif ch == "a":
+            elif ch in "aA":
                 arrive = (x, y)
             elif ch == "k":
                 keeper = (x, y)

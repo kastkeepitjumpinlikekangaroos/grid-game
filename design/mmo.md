@@ -1801,13 +1801,17 @@ nine, the seven that are arenas getting buildings of their own).
   graves cleared for them and five of the Acropolis's cypresses.
 - **An inside is a room cut away from its town** (`scripts/generate_interiors.py`): its floor in a ring
   of its town's walls, one plan for each kind of building, nothing past its walls (the client draws a warm
-  dark there), and its door a gap three wide in the near wall, the step in it. A **tavern** is 28 by 20
-  cells of floor: a bar along the back with barrels behind it, a hearth between two lights with a rug
-  before it, three rows of round tables, barrels in its corners. A **shop** is 20 by 14: shelves along the
-  back wall, a counter standing free (market stalls in the Dunes and the Acropolis), crates and barrels at
-  the walls, two tables. A **bank** is 24 by 16: a counter across the room with a way five wide round each
-  end, strongboxes in a row behind it, a red runner from the door between two pairs of columns, banners on
-  its side walls and statues in its near corners. Each town's three are in its own walls and floors
+  dark there), and its door a gap three wide in the near wall, the step in it. **Each is a room bigger
+  than the screen**, walked about in (since 2026-11-29, the owner's "make the inside of the shops, taverns
+  and banks bigger overall": half as big each way before, a room the widest view held whole). A **tavern**
+  is 42 by 30 cells of floor: a bar along the back wall's left third with barrels behind it, a hearth
+  between two lights with a rug before it, lamps on the walls, five rows of round tables either side of the
+  way in, barrels in its corners and against its side walls. A **shop** is 30 by 21: shelves along the back
+  wall, a counter standing free (market stalls in the Dunes and the Acropolis), a rack of shelves standing
+  free either side of the way in, crates and barrels at the walls, three tables. A **bank** is 36 by 24: a
+  counter across the room with a way six wide round each end and the vault behind it five deep, strongboxes
+  in a row against the back wall, a red runner from the door between three pairs of columns, banners and a
+  light on its side walls and statues in its near corners. Each town's three are in its own walls and floors
   (the Citadel's timber and boards, the Acropolis's marble, the Tundra's bank walled in ice, the
   Colony's in its energy field, the Hollow's bank in castle stone, the Tangle's tavern and shop thatch on
   planks and its bank stone, the Aerie's tavern dressed stone and its shop timber, both on boards,
@@ -1815,7 +1819,7 @@ nine, the seven that are arenas getting buildings of their own).
   its bank dressed stone on flagstones, the Metropolis's tavern and shop a tower's lit walls on steel and its
   bank walled in a force field on the deck's teal plate, my and the generator's calls). Every inside is held to every map's
   rules (room to walk and to fight) and its own: one door, its pad against the map's edge, the room
-  left only through it, its one region covering every cell of its floor, five or six spawn points clear
+  left only through it, its one region covering every cell of its floor, eight spawn points clear
   of its door.
 - **A building's door is a gate** (`Gate.door`; `door: true` on a gate in a map's file): in a town,
   the step before a marked building's door, leading into its inside by that inside's gate `door`; in
@@ -1841,15 +1845,18 @@ nine, the seven that are arenas getting buildings of their own).
   door never refuses** for want of a seat or of room (the ways shut are only ever the nine's), and
   coming back out goes where any crossing into the town goes, the fullest copy of it with a seat: with
   one copy of the town, which is every town short of its 600, the one left.
-- **An inside seats a hundred** (`ZoneDirector.BuildingSeats`; my number, unmeasured: a room of five or
-  six hundred cells of floor, a crowd at a hundred), so a crowd pouring into one tavern fills copies of
+- **An inside seats a hundred** (`ZoneDirector.BuildingSeats`; my number, unmeasured, from when a room
+  was five or six hundred cells of floor and a hundred a crowd; it stayed as the rooms grew to six
+  hundred to twelve hundred), so a crowd pouring into one tavern fills copies of
   it a hundred at a time. `--zone-seats` names one to say otherwise ("citadel_tavern=40"); a number for
   every zone is every zone of the nine's.
 - **Its people keep its peace as a town's do** (*Townsfolk*): an inside's one region is its town (its
   bounds the room), so its people stand on its floor and whoever does damage to another player inside
   is wanted, and every one of them goes after them. Fewer than a town's, in less room
-  (`Townsfolk.InABuilding`: eight in a tavern, five in a shop, six in a bank; one to every twelve cells
-  of open floor at the most, `Towns.CellsEachInside`), wearing the looks of its kind of building
+  (`Townsfolk.InABuilding`: eighteen in a tavern, twelve in a shop, fourteen in a bank, one to every 65,
+  47 and 57 cells of open floor: as thick on it as the eight, five and six were in the rooms half as big,
+  so the nearest is as near; one to every twelve cells with open floor all round at the most,
+  `Towns.CellsEachInside`), wearing the looks of its kind of building
   whichever town it is in (`Townsfolk.buildings`, my picks: a tavern's drinkers and players, the Bard,
   the Barbarian, the Musician, the Pirate, the Chef, the Berserker, the Gambler and the Jester; a shop's
   makers and buyers, the Blacksmith, the Alchemist, the Rogue, the Chef and the Gambler; a bank's guards,
@@ -2094,8 +2101,15 @@ should be passive, and only look to kill you if you initiate violence but others
 try to kill you as soon as you see them. These bots are intended to mimic having other players online
 wholistically"), and made thirty a zone the same day, the owner's word on the ten: "The MMO bots
 calculation was wrong in our recent iteration on how often you will see a bot character. We need more bots
-per zone as right now you hardly ever bump into them" (*How many*). Every number here is my call, measured
-where it says so.
+per zone as right now you hardly ever bump into them" (*How many*). And made to react, move and roam as a
+player does on 2026-11-29, the owner's word after playing it: "There seems to be a bug with bots in the MMO
+mode where they can attack right as they are stunned. Generally too, the bots play too non-human like in that
+they react and move around way faster than a human would react. We can keep the arena mode bots exactly the
+same but MMO bots should be tweaked. They should also explore the world more randomly when questing instead
+of going to and from camps where they often overlap with each other" (*As a player reacts*, *Its ways about
+the zone*; a lobby's bots are as they were: what the world's bots press and how is theirs alone, through
+`BotCombat`'s and `BotItems`' parameters whose defaults are the lobbies'). Every number here is my call,
+measured where it says so.
 
 - **A bot is a player of the zone's match that nobody plays** (`server/bots/WorldBots`, run by the zone's
   `GameInstance` as its `botController`): a `Player` in the registry wearing a character a player could
@@ -2115,8 +2129,18 @@ where it says so.
 - **It acts out the zone's quests** (an `Errand` a giver of the zone's map has, *Quests*; never a
   traveller's escort, nor the chest): walks to the quest's giver and stands by them a moment (1.5 to 4.5
   seconds, within their talking distance), out to the land whose mob they ask for, and clears its camps
-  one after another, the nearest of them, give or take, that has a mob alive, not the one it cleared
-  last; it means to kill a third to two thirds of what the giver asks for, three at the least, and any of
+  one after another, one that has a mob alive and not the one it cleared last: **the nearer the likelier,
+  but far from always the nearest** (each camp's distance taken as anything from 0.6 to 1.4 of itself,
+  `CampPickLeast`, `CampPickMost`), and seldom one another of the zone's bots is at or on its way to (its
+  distance three times over, `CampTakenFactor`): each took the nearest, give or take a fifth, and a land's
+  bots walked one round of it on top of each other ("going to and from camps where they often overlap with
+  each other"). **Four times in ten it is done with a camp it cleared it wanders the land a while first**
+  (`RoamShare`), to a spot of its own (open ground 38 to 64 cells off one of the land's camps, past every
+  camp's reach and out of the town, the straight way there clear of every other camp's reach: wandering, one
+  walked through the camp of someone it had just left it to, `landSpot`), and picks the next camp from there;
+  never on leaving a camp to someone else, which it leaves for another straight away. Of two quests drawn it
+  takes the one fewer of the zone's bots are on, so they spread over its lands rather than crowd one. It means
+  to kill a third to two thirds of what the giver asks for, three at the least, and any of
   that mob that dies while it fights it counts. **A camp is the first comer's**, as players leave it them,
   **and a bot sees who is at one as a player does, coming up to it**: within twenty cells of its middle
   (`CampLookCells`: a screen's reach of whoever fights there), anyone else at it (within 24 cells of its
@@ -2130,6 +2154,13 @@ where it says so.
   purse, *Gold*), and takes another; a third of the time, handing one in in town, it stands about the
   town a while first (8 to 45 seconds, strolling its streets). With nothing of its land left to hunt
   (cleared, or someone else's), it takes what it has back, or another quest.
+- **Now and then it goes exploring**, as players do between quests: one time in five it is done with a
+  quest, or comes into the world (`ExploreShare`; never twice running), it sets off to see two to four
+  places one after another (`explore`, `wander`): one of the zone's wonders six times in ten (*Wonders*: what
+  they are made for), otherwise a spot out in one of its lands, as it wanders a land hunting; each looked
+  about three to nine seconds once it is within three cells of it, and then a quest. It fights whatever comes
+  after it on the way, as anyone does. (Seventy-two times in the zone suite's fourteen zones' four minutes,
+  one to eight a zone.)
 - **It fights as a careful player does**, with the lobbies' bots' hands (`BotCombat`, `BotItems`, through
   a `BotController` of its own that never runs: its primary every 0.7 to 1.1 seconds with a little wobble,
   Q and E where they fit, R, a heart, a shield, a gem, but never a fence: a world's fences never come down)
@@ -2141,8 +2172,9 @@ where it says so.
   map way faster than their typical move speed"), a step as it falls due, a look round every tenth of a
   second.
   - One that fights from range keeps out of reach of every mob after it (a blow's reach and two cells
-    more: a heavy one's blow is most of its life) and whoever it fights over half the range it likes to fight
-    from, looking
+    more, three from one that lumbers: a heavy one's blow is most of its life, and its move held a moment,
+    *As a player reacts*, it was cornered among trees by an Ogre two cells further in) and whoever it fights
+    over half the range it likes to fight from, looking
     eight intervals' walk round itself for the way out (`backOff`: a step at a time it was cornered among
     trees; and each cell by the time it takes to reach, a step across the screen two, since a mob takes
     every step at one interval and gains on it there: counted in steps, it backed off across the screen
@@ -2167,14 +2199,70 @@ where it says so.
     a minute; never one after it, which comes to it (let be, one walked up to a bot unwatched and struck
     it). At a camp's middle with nothing of it to fight for six seconds (its mobs off after someone else),
     it moves on.
+- **As a player reacts.** Each bot takes its own time to see something and act on it, a fifth to two fifths
+  of a second (`ReactLeastMs`, `ReactMostMs`), and nothing it does is quicker than that: the world's bots did
+  everything in the look after it happened, a tenth of a second, and in the owner's own session (their
+  recording, read with the report tool) shot twelve times while stunned and three times a tenth of a second
+  after a stun ended, and a Pilot killed them with three bullets, a napalm strike and a heavy bullet loosed in
+  one instant, 120 milliseconds into its stun.
+  - **Held (frozen, stunned, knocked into the air) it does nothing**: no attack, cast, R or item, no step,
+    no barrier turned, and nothing more until its reaction after the hold ends (`think`: a stun is a freeze by
+    another name, `Player.tryStun`, and the world's bots never asked; a lobby's bot's tick asks, and its
+    match's are as they were).
+  - **Struck, it turns on whoever struck it once it has taken the blow in**: its reaction from the first of
+    their blows (from the last, a striker whose blows came quicker than that would never be turned on).
+  - **One that sets upon whoever it sees notices them first**: its reaction and up to half a second more
+    after they come into its sight (`NoticeMoreMs`), keeping its eye on them while they stay there however
+    someone else comes nearer; it set upon them in the look they came into it.
+  - **Something new to fight, it brings its aim round before it presses anything**: its reaction, half of it
+    from someone it was fighting to someone else; and from fighting nothing it goes on as it was going that
+    long before it moves as the fight has it (`turnedTo`).
+  - **One thing at a time**: R, Q, E, its primary or an item, and its hands busy a sixth to a third of a
+    second after each (`PressLeastMs`, `PressMostMs`; `BotCombat.tryUseAbilities` and `BotItems.tryUseItems`
+    with `oneAtATime`). A lobby's bot presses all that fit in one tick.
+  - **It aims where it saw them its reaction ago**, carried on the way they were going then (`see`: a look's
+    ring of where it saw them, the way read over a fifth of a second, carried no further than six cells):
+    someone walking straight on is aimed at where they are; someone who turns, stops or jumps, where they
+    would have been, until it has seen it. It turned on a dodge the moment it was made. It raises a barrier
+    only against someone who can shoot at it from where they stand, never at the sight of a shot already on
+    its way (`seesShotsComing`): no player's eyes and hands raise one at a shot six cells off.
+  - **Its moves in a fight are held as a player holds a key**: a step one way three tenths to two thirds of
+    a second (`HoldLeastMs`, `HoldMostMs`), standing to strike a fifth to a half (`StandLeastMs`,
+    `StandMostMs`), and only then chosen afresh; chosen afresh at every step, it went two steps one way and
+    turned twice a second, in and out at the edge of where it wanted whoever it fought and back and forth
+    round them. A held move is dropped at once when something comes nearer than it keeps them (held whatever
+    came, the world's bots were struck down by mobs three times as often), or it has drifted further than it
+    fights from; backing off is held only while each step gains ground and no further than three cells past
+    where it keeps them (`RetreatPastCells`); a held step blocked (a tree, a wall's corner) slides an eighth
+    of a turn either side (`slide`). It doesn't walk in at whoever is coming at it while they are within its
+    shot's reach and two cells (`comingAt`): it backed off from a mob past where it wanted it, walked in
+    again, in and out by turns, where a player lets it come and strikes. It sets off round whoever it fights
+    one time in ten it chooses a move in their reach (`StrafeShare`; it was four in a hundred steps), the
+    same way round as the last time two times in three (`StrafeTurnShare`), and by the nearest of the eight
+    ways to straight across the way to them (each axis's sign alone was an eighth of a turn off it as often as
+    not, and held a moment, it walked one out of its reach). On its way about the zone it walks straight at
+    a cell of its way until it is there, and only then picks the next (`walkStep`, `wayK`): picked afresh at
+    every step, it went a step this way and a step that, as no key held down does.
+  - **Measured** (`WorldBotsRoamTest`, five real zones, five minutes each of thirty bots, a look every 50ms;
+    2026-11-29): in their fights they turned at a right angle or more 2.4 times a second, went 2.2 steps one
+    way, and flicked straight back after a step or two half a time a second, as they were; and now 0.9 to 1.1
+    times a second, 4.4 to 4.5 steps, and 0.16 flicks a second (over the bots' seeds). The owner, in the fights
+    of their own session, turned a fifth of a time a second or less and went four to six steps one way (as a
+    fighter from beside them, charging): the bots are calmer than they were, not yet as calm as that.
+  - **What it costs them**: a bot that waits on its reaction and holds its moves is slower to answer what
+    comes at it. Over six zones, four minutes of thirty bots each (2026-11-29), the old rules saw 83 to 90 of
+    them die, and these 86 to 105, every new rule on; the zone suite's fourteen zones, 133 as they were and 167
+    now, its bots handing in 284 quests where they handed in 331, spending more of their time walking ways of
+    their own, wandering their lands and exploring.
 - **Most leave everyone be unless struck.** Whoever strikes one is fought until one of them is dead, or
   they have been further than thirty cells for three seconds, have gone, or are standing in a town nobody
   there wants them in: a player's blow every time, whatever they meant by it ("only look to kill you if you
   initiate violence"); another bot's only if that bot is after it (a shot at a mob that caught it on the way
-  is nothing to it, or bots fighting side by side would turn on each other). The blow is told by the
-  registry's witness, as the towns are told (`sawBlow`), and held fifteen seconds from the last.
-- **One in five sets upon whoever it sees** (`AggressiveOneIn`): anyone within sixteen cells, about what a
-  screen shows each way, out in the wilds: a player every time, another of the world's bots one time in
+  is nothing to it, or bots fighting side by side would turn on each other), once it has taken the blow in
+  (*As a player reacts*). The blow is told by the registry's witness, as the towns are told (`sawBlow`),
+  and held fifteen seconds from the last.
+- **One in five sets upon whoever it sees** (`AggressiveOneIn`), once it has noticed them (*As a player
+  reacts*): anyone within sixteen cells, about what a screen shows each way, out in the wilds: a player every time, another of the world's bots one time in
   eighteen (`SetUponBotsOneIn`, rolled as it first sees them, and kept a minute and a half: it is the players
   it is there for, and a zone whose bots killed each other on sight was a zone of corpses; it sees others as
   often as there are bots about, so the odds go with `Most`, six for every ten, which keeps a bot's fights
@@ -2229,6 +2317,11 @@ where it says so.
     |---|---|---|---|---|---|
     | ten, as they were | 4.7% | every 76s | 6%, every 27s | 2.1%, every 232s | 36%, every 16s |
     | thirty | **10 to 15%** | **every 13 to 18s** | 13 to 22%, every 6 to 10s | 6.5 to 10%, every 21 to 43s | 54 to 78%, every 6s |
+    | thirty, roaming (2026-11-29, three runs of the meet test) | 11.6 to 12.1% | every 17 to 23s | 16 to 18%, every 7 to 9s | 5 to 8%, every 30 to 45s | 33 to 73% |
+
+    Spread over the wilds by ways of their own (*Its ways*), and a fifth of them off exploring at a time,
+    they are about as often on a player's screen as they were, met a little less often by a giver or in the
+    town, where they crowded before.
 
     A player hunting each camp a minute and a half to three: 2% of the time and someone new every 165s with
     ten as they were, 7% and every 22s with thirty. **Regularly, not constantly**: a new face every quarter
@@ -2237,8 +2330,9 @@ where it says so.
     and forty 17% and every 12 (both before the last of the rules above), with forty keeping only three camps
     in ten whole and twenty five in ten; thirty keeps four in ten whole and half their mobs alive.
 - **They come and go.** As the world begins they are about it already, as though they had been all along:
-  a sixth in its town, a tenth by a giver, more than half out at a camp of their quest's land, a fifth on
-  their way back from one, every one of them out of every camp's reach (a few tries for each, a quest and a
+  a sixth in its town, a tenth by a giver, more than half out in their quest's land, each somewhere of its
+  own between its camps (a land spot, as it wanders a land: stood on the ways out from the town to a camp,
+  they began on top of each other), a fifth on their way back from one, every one of them out of every camp's reach (a few tries for each, a quest and a
   place drawn afresh each, the last in its town: with thirty, all of a land's camps too near others for a
   place out of every camp's reach on their ways left a zone one short). After that, while the zone has fewer
   than it is to have, one comes in every five to fifteen seconds (`ArriveEveryMs`, well ahead of thirty
@@ -2256,10 +2350,20 @@ where it says so.
   shortest there is; out in open country it goes round by the town, so a gate a bot goes out by gets a
   table of its own (its arrival the source, made as the first goes out by it), a long way takes the shortest
   of the tables made, and a way of a hundred cells or less is the towns' A* box's (`TownWays`, 129 cells
-  across, put round both ends, its scratch the clock's), as is every step in a fight. It walks straight to
-  the furthest of the next ten cells of its way the straight way to is open, finds it again when it is
-  moved off it, and gives up a goal it has got no further along its way to in twelve seconds (its way found
-  again every three). The lobbies' bots'
+  across, put round both ends, its scratch the clock's), as is every step in a fight. **A way further than
+  a hundred cells (to a giver, a camp, a spot of its land, a place to see) goes by places of its own**
+  (`pickVia`): one 45 to 85 cells on toward the goal and up to nearly half that to one side, on open ground
+  past every camp's reach, a leg the box's, then the next from there while the goal is still that far
+  (one the box finds no way to, across water or round a ridge, given up for the goal itself, never by the
+  ways home, which go round by the town; and one it gets no nearer given up too). By the zone's ways every
+  bot between two places far apart went round by the ways toward the town, and they walked the same few
+  tracks on top of each other. It walks straight at a cell of its way, the furthest of the next ten the
+  straight way to is open, until it is there (or that way shuts), finds its way again when it is moved off
+  it, and gives up a goal it has got no further along its way to in twelve seconds (its way found again
+  every three). **Measured** (`WorldBotsRoamTest`, *As a player reacts*, its other half): out in the wilds
+  a bot had another within twelve cells 19 to 24% of the time and spent 45 to 46% of it on blocks five
+  or more of them walked, and in five minutes they stood on 56 to 57% of the wilds' blocks; now 7 to 8%,
+  17 to 22%, and 74 to 76%. The lobbies' bots'
   searches (`BotPaths`) have scratch arrays the world's size: 18MB a zone.
 - **Where it runs**: on the zone's mobs' clock (`Mobs.tickMobs` calls `onMobsClock`, after the mobs, the
   towns' people and the travellers), so it reads the camps and who their mobs are after on the thread that
@@ -3332,10 +3436,30 @@ camp whose mobs are off after someone else left for something else; wanted, out 
 way open (straight out being off the map); one fewer bot for every player who comes, never fewer than the
 least, and back again as they go, through the gate or where players come in, safe a moment; told to
 whoever is in sight as a player is, its name and character; names an account could have, none twice, mostly
-words), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
+words; and as a player reacts: stunned with everything ready, nothing loosed, no step, dash, blink, phase or
+barrier while held nor in the moment after (a Pilot: it loosed at 200, 500 and 700ms into the stun with the
+rule taken out), and back at it once it has come to; struck, not turned on the striker in its reaction and
+turned on them just after, its first shot no sooner than twice its reaction from the blow; a Pilot with R,
+Q, E and its primary all fitting pressing them a sixth of a second apart at the least, over seventy seconds
+(every press told by what it looses: a fan's three bullets one press, a fan, a strike and a primary on one
+millisecond three); aiming at someone walking straight on, on down their old way just after they turn back,
+and at them again once it has seen it; in a fight with someone sidestepping as a player does, its moves
+held (1.6 sharp turns a second at the most, 3.4 steps a run at the least: 2.0 to 2.1 and 2.8 to 2.9 chosen
+afresh at every step, 0.9 to 1.3 and 3.8 to 4.5 held); and its ways: four bots hunting one land from one
+spot after three camps of their own at the least (all the nearest, as it was); six setting off from one
+place for one giver far off by ways of their own, three times the cells of the longest walked between them
+(one way, six times over, as it was); exploring, a few places each on open ground out of every camp's reach,
+the zone's wonder among most bots', walked to in turn, each looked about a while, then a quest. Every case
+plays the same from its seed; `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays them all from another, and nine
+seeds passed), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
 come: as many as it has as it opens, none in a camp's reach, no error, nobody standing twenty seconds doing
 nothing, quests handed in, few goals given up, none stranded, the least it has once players come and the
-rest gone through its gates, deaths now and then and not every minute), `WorldBotsMeetTest` (a player out
+rest gone through its gates, deaths now and then and not every minute, and bots off exploring, one a zone
+at the least in all), `WorldBotsRoamTest` (five real zones, five minutes each of thirty bots, a look every
+50ms: out in the wilds another bot within twelve cells no more than 12% of the time, no more than 30% of it
+on blocks five or more walked, and 65% of the wilds' blocks stood on at the least; in their fights 1.4
+sharp turns a second at the most, 0.3 flicks straight back after a step or two, 3.6 steps a run at the
+least; each of which the bots as they were broke: *As a player reacts*, *Its ways*), `WorldBotsMeetTest` (a player out
 questing in seven of the zones, five minutes each after one to set off, a player of the zone and counted
 as one, measured from where they are, *How many*: someone on the screen at least 8% of the time and at most
 30%, someone new at least every minute and at most every six seconds, and at a camp at least 4% of the time
@@ -3347,7 +3471,9 @@ off already steps away from all of them, two camps both given up on by turns, wh
 of a wanted bot's ways out of town, which the nearest gate rescues); and the ten rules of thirty a zone (a
 camp seen only coming up to it, none of its mobs set upon before, a slow mob walked on from on the way to a
 giver, off a mob's cell, walking off one on its own cell, fire held in the wilds, past a shot's range, for
-its wobble and for its fan) each caught by its own case. The first measure of how often someone meets
+its wobble and for its fan) each caught by its own case; and the rules of 2026-11-29 (nothing while held, one
+press at a time, its reaction before it turns on a striker, noticing someone first, aiming where it saw them, its
+moves held, the camps spread over, ways of its own) each taken out and caught by its own case. The first measure of how often someone meets
 them, each bot a stand-in for someone doing quests, held ten a zone to "someone in sight 6% to 25% of the
 time" and passed, while a player met them hardly ever: what a test measures from is the rule it holds.
 
