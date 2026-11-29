@@ -18,6 +18,11 @@ object Crossing {
   /** An arrival is safe this long, unless they act first (fire, cast, throw a trap, use an item, R). */
   val SafeMs = 2000L
 
+  /** No fence goes up on a gate's pad or within this many cells of one (WorldData.nearAPad): a building's
+    * door is three cells wide, and one fence across it, which in a world that doesn't end never comes
+    * down, would shut whoever is inside in until the zone closed (design/mmo.md, *Shops*). */
+  val FenceClearCells = 2
+
   /** How near a gate the client loads the zone across it, on a thread of its own, so that crossing
     * waits for nothing of the map's. */
   val LoadAheadCells = 40

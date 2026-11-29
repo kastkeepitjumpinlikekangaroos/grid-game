@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Landmark, Mob, Npc, NpcDef, Position, Quest, QuestDef, Region, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Landmark, Mob, Npc, NpcDef, Position, Quest, QuestDef, Region, Shop, Tavern, TeamDivider, Tile, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -412,7 +412,8 @@ class WorldMapsTest {
         nearestOfItsMob.exists(_ <= nearestOfAny + 10.0))
       w.npcs.map(_.who)
     }
-    assertEquals("everyone, each in their zone", NpcDef.all.toSet, seen.flatten.toSet)
+    // (but the shopkeepers, who stand in their shops: everyShopHasItsKeeperBehindItsCounter)
+    assertEquals("everyone with a quest, each in their zone", NpcDef.all.filter(_.keeps == null).toSet, seen.flatten.toSet)
   }
 
   @Test def everyTravellersWayHomeIsThroughGatesTheZonesHave(): Unit = {
@@ -768,13 +769,59 @@ class WorldMapsTest {
       assertEquals(s"$z is indoors all through", Seq("indoors"), w.regions.map(_.background))
       assertNull(s"$z: nobody arrives in the world there", w.hub)
       assertNull(s"$z is all its own ground", w.play)
-      assertEquals(s"$z: no camps, people or chests of its own", (Nil, Nil, Nil), (w.camps, w.npcs, w.chestSpots))
+      assertEquals(s"$z: no camps or chests of its own", (Nil, Nil), (w.camps, w.chestSpots))
       for (p <- w.spawnPoints) assertTrue(s"$z $p", w.isWalkable(p))
       assertEquals(s"$z: ${MapRoom.problems(w).mkString("; ")}", Nil, MapRoom.problems(w))
       assertOneRegion(z, w)
       val problems = ZoneDoors.insideProblems(z, w, zones)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
     }
+  }
+
+  @Test def everyShopAndTavernHasItsKeeperBehindItsCounter(): Unit = {
+    // design/mmo.md, *Shops*, *Taverns*: the one person in a shop is its keeper, behind its counter, someone to
+    // buy from before it, and in a tavern its barkeep behind its bar; nobody stands in a bank yet
+    val keepers = for ((z, w) <- insides.toSeq) yield {
+      val keeper = NpcDef.keeperOf(z)
+      val building = WorldRegistry.mmoBuildingOf(z)
+      if (building == Shop.Building || building == Tavern.Building) {
+        assertNotNull(s"$z has a keeper", keeper)
+        assertEquals(s"$z: its keeper and nobody else", Seq(keeper.key), w.npcs.map(_.npc.toLowerCase))
+        assertSame(keeper, w.npcs.head.who)
+        assertEquals(s"$z: ${keeper.name} keeps it", building, keeper.keeps)
+      } else assertEquals(s"$z: nobody", Nil, w.npcs)
+      w.npcs.map(_.who)
+    }
+    assertEquals("every keeper in their shop or tavern", NpcDef.keepers.toSet, keepers.flatten.toSet)
+  }
+
+  @Test def aKeeperOutFromBehindTheirCounterIsFound(): Unit = {
+    val z = WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, Shop.Building)
+    val shop = insides(z)
+    val k = shop.npcs.head
+    def inside(npcs: Seq[Npc], spawns: Seq[Position] = shop.spawnPoints)(change: Array[Array[Tile]] => Unit = _ => ()): List[String] = {
+      val tiles = shop.tiles.map(_.clone())
+      change(tiles)
+      ZoneDoors.insideProblems(z, new WorldData(shop.name, shop.width, shop.height, tiles, spawns, shop.background,
+        shop.regions, shop.gates, shop.play, Nil, npcs), zones)
+    }
+    assertEquals(Nil, inside(shop.npcs)())
+    found(inside(Nil)(), "a shop has 1")
+    found(inside(shop.npcs :+ Npc("aldric", 3, 10))(), "a shop has 1")
+    found(inside(Seq(k.copy(y = k.y + 2)))(), "no counter in front of them")
+    found(inside(Seq(k))(t => t(k.y)(k.x) = Tile.Counter), "not on open floor")
+    found(inside(Seq(k), shop.spawnPoints :+ new Position(k.x + 1, k.y - 1))(), "from the spawn point")
+    // Walled off from the room: nowhere before the counter to buy from
+    found(inside(Seq(k))(t => for (y <- k.y + 2 to k.y + Quest.TalkCells.toInt; x <- 0 until shop.width) if (t(y)(x).walkable) t(y)(x) = Tile.Barrel),
+      "nowhere before the counter")
+    // ...a tavern with nobody behind its bar, and a bank with somebody in it
+    val tz = WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, "tavern")
+    found(ZoneDoors.insideProblems(tz, new WorldData(tavern.name, tavern.width, tavern.height, tavern.tiles, tavern.spawnPoints,
+      tavern.background, tavern.regions, tavern.gates, tavern.play, Nil, Nil), zones), "a tavern has 1")
+    val bz = WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, "bank")
+    val bank = insides(bz)
+    found(ZoneDoors.insideProblems(bz, new WorldData(bank.name, bank.width, bank.height, bank.tiles, bank.spawnPoints,
+      bank.background, bank.regions, bank.gates, bank.play, Nil, Seq(Npc("flint", 5, 5))), zones), "a bank has 0")
   }
 
   private lazy val tavern = insides(WorldRegistry.mmoInterior(WorldRegistry.MmoHubZone, "tavern"))
@@ -1454,6 +1501,8 @@ object ZoneDoors {
   val Arrive = 8
   val Spawns = 4
   val SpawnClear = 4
+  /** One of an inside's people stands this far from every spawn point (map_audit.NPC_CLEAR). */
+  val NpcClear = 3
 
   def signOf(building: String): Tile = building match {
     case "tavern" => Tile.TavernSign
@@ -1594,6 +1643,27 @@ object ZoneDoors {
         out += s"spawn ($x,$y) has no open floor all round it"
       else if (pads.nonEmpty && pads.map { case (px, py) => Math.hypot(x - px, y - py) }.min < SpawnClear)
         out += s"spawn ($x,$y) is under $SpawnClear cells from its door"
+    }
+    // Its people (design/mmo.md, *Shops*, *Taverns*): a shop and a tavern have one each, its keeper (the
+    // tavern's its barkeep), on open floor behind its counter or bar (a counter, or a market's stall, in front of
+    // them toward the door), with open floor walked to from the room before it within a talk of them, where a
+    // player buys or orders; three cells from every spawn point. A bank has nobody yet. As map_audit.py's
+    // _keeper_problems
+    val want = if (building == Shop.Building || building == Tavern.Building) 1 else 0
+    if (w.npcs.size != want) out += s"${w.npcs.size} people stand in it: a $building has $want"
+    else for (n <- w.npcs) {
+      val at = s"its keeper ${n.npc} at (${n.x},${n.y})"
+      if (!w.isTileWalkable(n.x, n.y)) out += s"$at: not on open floor"
+      else {
+        val front = w.getTile(n.x, n.y + 1)
+        if ((front ne Tile.Counter) && (front ne Tile.Stall)) out += s"$at: no counter in front of them"
+        val reach = Quest.TalkCells.toInt
+        val before = for (y <- n.y + 2 to Math.min(w.height - 1, n.y + reach); x <- n.x - reach to n.x + reach
+                          if x >= 0 && x < w.width && Math.hypot(x - n.x, y - n.y) <= Quest.TalkCells && seen(y)(x)) yield (x, y)
+        if (before.isEmpty) out += s"$at: nowhere before the counter within a talk of them to buy from"
+      }
+      for (p <- w.spawnPoints if Math.hypot(p.getX - n.x, p.getY - n.y) < NpcClear)
+        out += s"$at: ${Math.hypot(p.getX - n.x, p.getY - n.y).round} cells from the spawn point at (${p.getX},${p.getY})"
     }
     out.result()
   }

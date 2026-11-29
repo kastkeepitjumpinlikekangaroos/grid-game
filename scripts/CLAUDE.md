@@ -12,7 +12,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
-| items, and the MMO's coin and chest | `python3 scripts/generate_items.py` → `sprites/items.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
+| items, the MMO's coin and chest, and its taverns' mug of beer | `python3 scripts/generate_items.py` → `sprites/items.png` and `sprites/tavern.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
 | readability | (the client's `render_audit`) | `python3 scripts/render_audit.py /tmp/audit` | client/render/CLAUDE.md |
 
@@ -1201,10 +1201,14 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   townsfolk on that floor, a cell with open floor all round each.
   - **A plan a kind, the town's own walls, floors and light** (`PLANS`, rows of characters read by
     `LEGEND`; `THEMES`). The tavern (28 by 20 of floor): a bar counter along the back wall's left half
-    with barrels behind it, a hearth on the back wall between two lights with a rug before it, tables
-    in three rows either side of the way in, barrels in the corners. The shop (20 by 14): shelves along
+    with barrels behind it and its barkeep behind its middle (`k` in the plan, who by `KEEPERS`' taverns:
+    design/mmo.md, *Taverns*; the spawn point that stood behind the bar moved out into the room before it), a
+    hearth on the back wall between two lights with a rug before it, tables in three rows either side of the
+    way in, barrels in the corners. The shop (20 by 14): shelves along
     the back wall, a counter standing free before them (stalls instead in the Dunes' bazaar and the
-    Acropolis's emporium), crates and barrels against the side walls and in the corners, two display
+    Acropolis's emporium), its keeper behind its middle (`k` in the plan, written as the map's one
+    `npcs` entry, who by `KEEPERS`: design/mmo.md, *Shops*; the spawn point that stood there moved to the
+    room's far left), crates and barrels against the side walls and in the corners, two display
     tables. The bank (24 by 16): a counter across the room with a row of strongboxes behind it against
     the back wall, a way five wide round each end, a rug down the middle from the doorway to the
     counter between two pairs of columns, a banner on each side wall, statues in the near corners.
@@ -1232,8 +1236,10 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     one door against the map's edge and leading back to its town's door of the same name (and that one
     to it, in the town's zone as written: under `--out` if it is there, else `worlds/realm/`), left only
     by its door (no walk from its floor and no shot reaches the map's edge but there), its region over
-    every cell of its floor, its spawn points. Run it after generate_realm.py whenever a town's doors
-    move.
+    every cell of its floor, its spawn points; and its people (`_keeper_problems`): a shop's one and a
+    tavern's one (`KEPT`), its keeper, on open floor with a counter or a stall in front of them, floor walked
+    to from the room before it within a talk of them (`TALK_CELLS`), three cells from every spawn point; a bank
+    nobody. Run it after generate_realm.py whenever a town's doors move.
 - **Checked before writing**, every zone, on its own ground (a block is audited before it has an
   apron, and `map_audit.py` reads only what is in a file's `bounds`): every spawn point on open
   ground with open ground a cell all round it (the Colony's pods have no more) and in its region, the
@@ -1457,6 +1463,14 @@ python3 scripts/generate_items.py --out /tmp/x       # or write the atlas somewh
   three boards on two rails) and nothing thinner than about two units survive that. The colours
   are each item's own (`ItemType.colorRGB`, which tints its slot in the HUD), a little lighter, so
   its shadow tone and its ink have room under it.
+- **The taverns' mug of beer is an atlas of its own**, `sprites/tavern.png` (`TAVERN_COLS` x `TAVERN_ROWS`
+  cells, `MUG`; `beer_mug`), drawn with the same kit and held to the same checks (centred, clear of its margin):
+  a glass mug seen a little from above, its handle on the right running on into it, the beer amber with bubbles
+  rising and a shine down the glass, a thick glass foot, and a head of foam heaped over the rim and running down
+  its front (design/mmo.md, *Taverns*: over a barkeep's plate, on their card, in a drinker's hand, in the HUD's
+  pill). Its own file so that nothing in items.png moved for it: a fifth row would have changed every cell's
+  place in the texture by a fraction that isn't a power of two. Run, the generator writes items.png the same
+  bytes as before.
 - **The MMO's gold is three cells of it** (design/mmo.md, *Gold*, *The chest*; `coin`, `chest`,
   `chest_open`), in the same hand. **The coin** is a fat disc seen a little from above, its edge
   showing under its face, a raised rim and a star struck in the middle: the HUD's sign for gold at

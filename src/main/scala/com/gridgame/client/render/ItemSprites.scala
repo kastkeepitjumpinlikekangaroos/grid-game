@@ -7,7 +7,9 @@ import com.gridgame.common.model.ItemType
  * The pickups' art on the GPU: sprites/items.png (scripts/generate_items.py) as one texture, and a
  * TextureRegion for each item's frames and for the twinkle. The world's items and the HUD's
  * inventory are both drawn from it (ItemPainter), and the MMO's gold: a coin, and its chest shut and
- * open (ChestPainter, GoldPainter).
+ * open (ChestPainter, GoldPainter). The MMO's taverns' mug of beer is in an atlas of its own,
+ * sprites/tavern.png, made the same way and loaded the same way the first time it is asked for (`mug`):
+ * in items.png every cell would have moved for it.
  *
  * It is filtered as the characters and the terrain are, linearly and through two halvings: an item
  * is a texel a pixel at High on a HiDPI screen and under a third of that at Low, and without the
@@ -63,37 +65,49 @@ object ItemSprites {
   def chestCell: Int = ChestCell
   def chestOpenCell: Int = ChestOpenCell
 
+  /** The tavern's atlas: its cells, and the mug of beer's (generate_items.py's TAVERN_COLS, MUG). */
+  val TavernCols = 1
+  val TavernRows = 1
+  private val MugCell = 0
+
   private var texture: GLTexture = _
   private var regions: Array[TextureRegion] = _
   private var loadFailed = false
+  private var tavernTexture: GLTexture = _
+  private var tavernRegions: Array[TextureRegion] = _
+  private var tavernFailed = false
+
+  /** An atlas of `cols` x `rows` cells, its clear texels padded and its halvings made as the items' are. */
+  private def loadAtlas(path: String, cols: Int, rows: Int): GLTexture =
+    GLTexture.decode(path) { (px, w, h) =>
+      if (w != cols * Cell || h != rows * Cell)
+        throw new RuntimeException(s"$path is ${w}x$h, not ${cols * Cell}x${rows * Cell}")
+      // as far as the last halving and a linear sample of it reach
+      GLTexture.padTransparentRings(px, w, h, Cell, Cell, 2 << MipLevels)
+      val tex = GLTexture.allocate(w, h, MipLevels)
+      GLTexture.upload(tex, 0, 0, 0, w, h, px)
+      var src = px
+      var level = 1
+      var scratch: java.nio.ByteBuffer = null
+      try {
+        while (level <= MipLevels) {
+          val lw = w >> level; val lh = h >> level
+          val dst = GLTexture.allocPixels(lw * lh * 4)
+          GLTexture.halve(src, lw * 2, lh * 2, dst)
+          GLTexture.upload(tex, level, 0, 0, lw, lh, dst)
+          if (scratch != null) GLTexture.freePixels(scratch)
+          scratch = dst
+          src = dst
+          level += 1
+        }
+      } finally if (scratch != null) GLTexture.freePixels(scratch)
+      tex
+    }
 
   private def ensureLoaded(): Unit = {
     if (texture != null || loadFailed) return
     try {
-      texture = GLTexture.decode("sprites/items.png") { (px, w, h) =>
-        if (w != Cols * Cell || h != Rows * Cell)
-          throw new RuntimeException(s"items.png is ${w}x$h, not ${Cols * Cell}x${Rows * Cell}")
-        // as far as the last halving and a linear sample of it reach
-        GLTexture.padTransparentRings(px, w, h, Cell, Cell, 2 << MipLevels)
-        val tex = GLTexture.allocate(w, h, MipLevels)
-        GLTexture.upload(tex, 0, 0, 0, w, h, px)
-        var src = px
-        var level = 1
-        var scratch: java.nio.ByteBuffer = null
-        try {
-          while (level <= MipLevels) {
-            val lw = w >> level; val lh = h >> level
-            val dst = GLTexture.allocPixels(lw * lh * 4)
-            GLTexture.halve(src, lw * 2, lh * 2, dst)
-            GLTexture.upload(tex, level, 0, 0, lw, lh, dst)
-            if (scratch != null) GLTexture.freePixels(scratch)
-            scratch = dst
-            src = dst
-            level += 1
-          }
-        } finally if (scratch != null) GLTexture.freePixels(scratch)
-        tex
-      }
+      texture = loadAtlas("sprites/items.png", Cols, Rows)
       regions = Array.tabulate(Cols * Rows)(i => texture.region((i % Cols) * Cell, (i / Cols) * Cell, Cell, Cell))
     } catch {
       case e: Exception =>
@@ -102,6 +116,29 @@ object ItemSprites {
         texture = null
         regions = null
     }
+  }
+
+  private def ensureTavernLoaded(): Unit = {
+    if (tavernTexture != null || tavernFailed) return
+    try {
+      tavernTexture = loadAtlas("sprites/tavern.png", TavernCols, TavernRows)
+      tavernRegions = Array.tabulate(TavernCols * TavernRows)(i =>
+        tavernTexture.region((i % TavernCols) * Cell, (i / TavernCols) * Cell, Cell, Cell))
+    } catch {
+      case e: Exception =>
+        System.err.println(s"ItemSprites: failed to load sprites/tavern.png: ${e.getMessage}")
+        tavernFailed = true
+        tavernTexture = null
+        tavernRegions = null
+    }
+  }
+
+  /** A glass mug of beer, its head frothing over the rim (design/mmo.md, *Taverns*): over a barkeep's plate,
+    * on their card, in a drinker's hand. Its art is centred on its cell, as an item's is. Null if its atlas
+    * couldn't be loaded. */
+  def mug: TextureRegion = {
+    ensureTavernLoaded()
+    if (tavernRegions == null) null else tavernRegions(MugCell)
   }
 
   /** Frame `frame` of an item (any number: it wraps), or null if the atlas couldn't be loaded. */
@@ -135,5 +172,9 @@ object ItemSprites {
     texture = null
     regions = null
     loadFailed = false
+    if (tavernTexture != null) tavernTexture.dispose()
+    tavernTexture = null
+    tavernRegions = null
+    tavernFailed = false
   }
 }

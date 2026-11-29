@@ -153,6 +153,30 @@ class ItemManager {
     item
   }
 
+  /**
+   * A new item of this kind into `playerId`'s inventory if they have room for it (fewer than
+   * MAX_INVENTORY_SIZE), else null: bought at a shop (design/mmo.md, *Shops*). Whether there is room and
+   * the putting in are one step under the inventory's lock, as a pickup's are, so a pickup on the tick's
+   * thread at the same moment can't make it an eleventh.
+   */
+  def giveIfRoom(playerId: UUID, itemType: ItemType): Item = {
+    val inv = inventories.computeIfAbsent(playerId, _ => new ConcurrentHashMap[Int, Item]())
+    inv.synchronized {
+      if (inv.size() >= Constants.MAX_INVENTORY_SIZE) null
+      else {
+        val item = new Item(nextId.getAndIncrement() & 0x7FFFFFFF, 0, 0, itemType)
+        inv.put(item.id, item)
+        item
+      }
+    }
+  }
+
+  /** How many items `playerId` carries. */
+  def inventorySize(playerId: UUID): Int = {
+    val inv = inventories.get(playerId)
+    if (inv == null) 0 else inv.size()
+  }
+
   /** Add an item back to a player's inventory (e.g. when fence placement fails). */
   def addToInventory(playerId: UUID, item: Item): Unit = {
     val inv = inventories.computeIfAbsent(playerId, _ => new ConcurrentHashMap[Int, Item]())

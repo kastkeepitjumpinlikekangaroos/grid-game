@@ -13,7 +13,8 @@ import com.gridgame.common.model.{Direction, Npc, NpcDef, QuestDef, QuestState}
  * under them; their plate is their own name in gold with what they are under it, and no health; and
  * over it hangs **the mark of their quest**: a gold `!` while they have one for us to take, a grey
  * `?` while we are about it, a gold `?` once every kill is made and it is theirs to take back, and
- * nothing once it is handed in. A traveller out walking with anyone (us or someone else), or home with
+ * nothing once it is handed in; over a shop's keeper, a coin, always (design/mmo.md, *Shops*); over a tavern's
+ * barkeep, a mug of beer, foaming (*Taverns*). A traveller out walking with anyone (us or someone else), or home with
  * us, isn't drawn here at all (GameClient.standsHere): they walk with whoever has them, a player of the
  * match, and their spot stands empty (design/mmo.md, *Escorts*).
  *
@@ -39,8 +40,11 @@ private[render] final class NpcPainter(ctx: RenderContext) {
 
   def beginFrame(): Unit = plates = 0
 
-  /** Which mark hangs over `who`: by where we are with the first of their quests not handed in. */
+  /** Which mark hangs over `who`: a shop's keeper's coin, a tavern's barkeep's mug, or by where we are with
+    * the first of their quests not handed in. */
   private def markOf(who: NpcDef): Byte = {
+    if (who.keepsShop) return Selling
+    if (who.keepsTavern) return Pouring
     val log = client.questLog
     val quests = QuestDef.givenBy(who)
     var i = 0
@@ -171,7 +175,20 @@ private[render] final class NpcPainter(ctx: RenderContext) {
       fontMedium.drawText(spriteBatch, role, cx - fontMedium.measureWidth(role, roleScale) / 2, y + nameH + 2f,
         0.78f, 0.80f, 0.90f, overlayAlpha, roleScale)
       val mark = plateMark(i)
-      if (mark != NoMark) {
+      if (mark == Selling) {
+        // A coin, the items' own, as the purse has it: what is done here is spent
+        val coin = ItemSprites.coin
+        val size = markH * 1.15f
+        if (coin != null) spriteBatch.draw(coin, cx - size / 2, y - 6f - markH / 2 + bob - size / 2, size, size, 1f, 1f, 1f, overlayAlpha)
+      } else if (mark == Pouring) {
+        // A mug of beer, foaming, rocking a little as it bobs: what is done here is drunk
+        val mug = ItemSprites.mug
+        val size = markH * 1.3f
+        if (mug != null) {
+          val tilt = Math.sin(animTickF * 0.05 + who.id).toFloat * 0.12f
+          spriteBatch.drawRotated(mug, cx - size / 2, y - 6f - markH / 2 + bob - size / 2, size, size, tilt, 1f, 1f, 1f, overlayAlpha)
+        }
+      } else if (mark != NoMark) {
         val glyph = if (mark == Offering) "!" else "?"
         val mw = fontLarge.measureWidth(glyph, markScale)
         val my = y - 4f - markH + bob
@@ -186,11 +203,13 @@ private[render] final class NpcPainter(ctx: RenderContext) {
 }
 
 private[render] object NpcPainter {
-  // The marks: none, a quest to take, one under way, one to hand in
+  // The marks: none, a quest to take, one under way, one to hand in, a shop's keeper, a tavern's barkeep
   final val NoMark: Byte = 0
   final val Offering: Byte = 1
   final val Waiting: Byte = 2
   final val Returning: Byte = 3
+  final val Selling: Byte = 4
+  final val Pouring: Byte = 5
 
   // The HUD's gold (hud/HudStyle), and its text's
   final val GoldR = 1f; final val GoldG = 0.788f; final val GoldB = 0.247f

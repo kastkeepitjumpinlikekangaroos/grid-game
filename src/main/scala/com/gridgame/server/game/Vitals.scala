@@ -37,11 +37,12 @@ trait Vitals { this: GameInstance =>
     else DOT_TICKED
   }
 
-  /** Tick player state (burn and poison DoTs + health regen). Runs every 200ms. */
+  /** Tick player state (burn and poison DoTs + health regen, and drink wearing off: Taverns). Runs every 200ms. */
   private[server] def tickPlayers(): Unit = {
     if (!running) return
     val tickStart = System.nanoTime()
     val now = GameClock.now()
+    wearOff()
     registry.forEachPlayer { player =>
       if (!player.isDead) {
         // --- Damage over time: a burn and a poison run side by side ---

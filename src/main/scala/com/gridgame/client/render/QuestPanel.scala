@@ -1,10 +1,10 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{Npc, NpcDef, QuestDef, QuestLog, QuestState}
+import com.gridgame.common.model.{Drink, ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
 
 /**
- * The two cards the MMO's quests bring up over the HUD (drawn by hud/QuestPanelPainter; design/mmo.md,
- * *Quests*), one at a time:
+ * The cards the MMO's people and quests bring up over the HUD (drawn by hud/QuestPanelPainter; design/mmo.md,
+ * *Quests*, *Shops*), one at a time:
  *
  *  - **the talk**, with one of the world's people we stand by (F): who they are, their quest, what
  *    they say of it by where we are with it ([[stage]]: offered, under way, every kill made, handed
@@ -15,17 +15,24 @@ import com.gridgame.common.model.{Npc, NpcDef, QuestDef, QuestLog, QuestState}
  *    kills, and a way to give up one we hold, which takes two presses within three seconds as
  *    leaving a match does. More than the window has room for scroll: the mouse's wheel over the
  *    card ([[scroll]]), or the keyboard's or the pad's way down the rows, which brings each row it
- *    stops on into view.
+ *    stops on into view;
+ *  - **a shop's goods**, from its keeper we stand by (F, as a talk: [[openTalk]] opens it for a keeper):
+ *    who they are and what they say, a row for each item a shop sells with what it does, its price and a
+ *    Buy button, and our purse and how many items we carry under them. It stays up as we buy, one item a
+ *    press, until it is closed or we walk off;
+ *  - **a tavern's bar**, from its barkeep we stand by (F, the same: [[openTavern]]): the shop's card with a
+ *    row for each drink the tavern pours (a beer) and a Drink button, and at its foot our purse and how drunk
+ *    we are. It stays up as we drink, one a press, as the shop's does.
  *
  * Unlike the menu Esc brings up, a card here doesn't take the game away: the world goes on, any key
  * of the game closes it and does what it does (walking away closes it by itself), and only the mouse
  * is the card's while it is up, a click off it closing it and firing nothing. Its own keys: Esc
  * closes; F or Enter presses its main button; the arrows move between its buttons, or the log's rows.
  *
- * What it asks of the server it asks through [[onAccept]], [[onTurnIn]] and [[onAbandon]] (the
- * client's `acceptQuest` and the rest): nothing changes here until the server's word changes the log
- * it reads. Everything is in the window's units, laid out for the window it was last drawn in. Only
- * the render thread touches it; no GL.
+ * What it asks of the server it asks through [[onAccept]], [[onTurnIn]], [[onAbandon]], [[onBuy]] and
+ * [[onDrink]] (the client's `acceptQuest`, `buyItem`, `orderDrink` and the rest): nothing changes here until
+ * the server's word changes the log, the purse or the inventory it reads. Everything is in the window's units, laid out
+ * for the window it was last drawn in. Only the render thread touches it; no GL.
  */
 final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTimeMillis()) {
   import QuestPanel._
@@ -51,15 +58,20 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   private var _first = 0
   private var _total = 0
 
-  /** Taking a quest, handing one in, giving one up: the client's requests of the server. */
+  /** Taking a quest, handing one in, giving one up, buying at a shop, a drink at a tavern: the client's
+    * requests of the server. */
   var onAccept: QuestDef => Unit = _ => ()
   var onTurnIn: QuestDef => Unit = _ => ()
   var onAbandon: QuestDef => Unit = _ => ()
+  var onBuy: ItemType => Unit = _ => ()
+  var onDrink: Drink => Unit = _ => ()
 
   def mode: Int = _mode
   def isOpen: Boolean = _mode != Closed
   def isTalk: Boolean = _mode == Talk
   def isLog: Boolean = _mode == Log
+  def isShop: Boolean = _mode == ShopCard
+  def isTavern: Boolean = _mode == TavernCard
   /** Where whoever we are talking to stands, who they are, and their quest (the talk's). */
   def npc: Npc = _npc
   def who: NpcDef = _who
@@ -82,9 +94,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   /** Is the talk a traveller's thanks as they came home (`openArrival`), with nobody to stand by? */
   def isArrival: Boolean = _mode == Talk && _arrival
 
-  /** Talk to `npc`: whether there was anything to talk about (someone the game knows, with a quest). */
+  /** Talk to `npc`: whether there was anything to talk about (someone the game knows, with a quest, or a
+    * shop's keeper, whose talk is their shop's goods: [[openShop]]; or a tavern's barkeep, whose talk is their
+    * drinks: [[openTavern]]). */
   def openTalk(npc: Npc): Boolean = {
     val who = if (npc == null) null else npc.who
+    if (who != null && who.keepsShop) return openShop(npc)
+    if (who != null && who.keepsTavern) return openTavern(npc)
     val quests = QuestDef.givenBy(who)
     if (quests.isEmpty) return false
     reset()
@@ -116,6 +132,32 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     _first = 0
   }
 
+  /** The goods of the shop `npc` keeps (design/mmo.md, *Shops*): whether they keep one. Nothing is on the
+    * keyboard until it is used, as in the log: F again, or Enter, closes it; the arrows go down its rows. */
+  def openShop(npc: Npc): Boolean = {
+    val who = if (npc == null) null else npc.who
+    if (who == null || !who.keepsShop) return false
+    reset()
+    _npc = npc
+    _who = who
+    _mode = ShopCard
+    _focus = NoControl
+    true
+  }
+
+  /** The drinks of the tavern `npc` keeps the bar of (design/mmo.md, *Taverns*): whether they keep one. As a
+    * shop's card: nothing on the keyboard until it is used, F again or Enter closes it, the arrows go down it. */
+  def openTavern(npc: Npc): Boolean = {
+    val who = if (npc == null) null else npc.who
+    if (who == null || !who.keepsTavern) return false
+    reset()
+    _npc = npc
+    _who = who
+    _mode = TavernCard
+    _focus = NoControl
+    true
+  }
+
   def toggleLog(): Unit = if (_mode == Log) close() else openLog()
 
   def close(): Unit = {
@@ -133,7 +175,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       if (!arrivalByKnown) { arrivalBy = inReach; arrivalByKnown = true }
       if ((inReach != null && inReach != arrivalBy) || clock() >= arrivalUntil) close()
     }
-    else if (_mode == Talk && (inReach == null || inReach != _npc)) close()
+    else if ((_mode == Talk || _mode == ShopCard || _mode == TavernCard) && (inReach == null || inReach != _npc)) close()
   }
 
   private def reset(): Unit = {
@@ -154,6 +196,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   private var laidOut = false
 
   var panelX = 0f; var panelY = 0f; var panelW = 0f; var panelH = 0f
+  /** The shop: where its keeper's words begin, where its rows of goods begin, and where its foot (our
+    * purse, what we carry, Close) is. */
+  var goodsY = 0f; var footY = 0f
   /** The talk: where its head (the portrait, the name), the line under it, the quest's title, its
     * body's first line, and the well with its kills go. */
   var headY = 0f; var ruleY = 0f; var titleY = 0f; var bodyY = 0f; var objectiveY = 0f
@@ -223,6 +268,79 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     if (_focus != Primary && !(_focus == Secondary && hasSecondary)) _focus = Primary
     laidOut = true
   }
+
+  /** Lay a shop's card out for a window `screenW` x `screenH` units, its keeper's words taking `bodyLines`
+    * lines of `lineH` each: as the talk is, against the window's right side, clear of the tray. A row for
+    * each item a shop sells (`Shop.Goods`), its Buy button at its end; Close at its foot. Arithmetic only. */
+  def layoutShop(screenW: Float, screenH: Float, bodyLines: Int, lineH: Float, bottomClear: Float): Unit = {
+    clearControls()
+    panelW = talkWidth(screenW)
+    val contentW = panelW - Pad * 2
+    var yy = Pad
+    headY = yy
+    yy += HeadH + 12f
+    ruleY = yy
+    yy += 14f
+    bodyY = yy
+    yy += Math.max(1, bodyLines) * lineH + 10f
+    goodsY = yy
+    var i = 0
+    while (i < Shop.Goods.size) {
+      place(BuyBase + i, Pad + contentW - BuyW, yy + (GoodsRowH - BuyH) / 2f, BuyW, BuyH)
+      yy += GoodsRowH
+      i += 1
+    }
+    yy += 10f
+    footY = yy
+    place(Primary, Pad + contentW - CloseW, yy, CloseW, ButtonH)
+    yy += ButtonH + Pad
+    panelH = yy
+    panelX = Math.max(16f, Math.round(screenW - panelW - SideGap)).toFloat
+    panelY = Math.max(16f, Math.round(Math.min((screenH - panelH) / 2, screenH - bottomClear - panelH))).toFloat
+    shift()
+    headY += panelY; ruleY += panelY; bodyY += panelY; goodsY += panelY; footY += panelY
+    if (_focus != NoControl && _focus != Primary && !(_focus >= BuyBase && _focus < BuyBase + Shop.Goods.size)) _focus = NoControl
+    laidOut = true
+  }
+
+  /** The item the shop's row `row` sells. */
+  def goodsAt(row: Int): ItemType = Shop.Goods(row)
+
+  /** Lay a tavern's card out, as a shop's ([[layoutShop]]) but with a row for each drink it pours
+    * (`Tavern.Drinks`), each with its Drink button, and Close at its foot. Arithmetic only. */
+  def layoutTavern(screenW: Float, screenH: Float, bodyLines: Int, lineH: Float, bottomClear: Float): Unit = {
+    clearControls()
+    panelW = talkWidth(screenW)
+    val contentW = panelW - Pad * 2
+    var yy = Pad
+    headY = yy
+    yy += HeadH + 12f
+    ruleY = yy
+    yy += 14f
+    bodyY = yy
+    yy += Math.max(1, bodyLines) * lineH + 10f
+    goodsY = yy
+    var i = 0
+    while (i < Tavern.Drinks.size) {
+      place(BuyBase + i, Pad + contentW - BuyW, yy + (DrinkRowH - BuyH) / 2f, BuyW, BuyH)
+      yy += DrinkRowH
+      i += 1
+    }
+    yy += 10f
+    footY = yy
+    place(Primary, Pad + contentW - CloseW, yy, CloseW, ButtonH)
+    yy += ButtonH + Pad
+    panelH = yy
+    panelX = Math.max(16f, Math.round(screenW - panelW - SideGap)).toFloat
+    panelY = Math.max(16f, Math.round(Math.min((screenH - panelH) / 2, screenH - bottomClear - panelH))).toFloat
+    shift()
+    headY += panelY; ruleY += panelY; bodyY += panelY; goodsY += panelY; footY += panelY
+    if (_focus != NoControl && _focus != Primary && !(_focus >= BuyBase && _focus < BuyBase + Tavern.Drinks.size)) _focus = NoControl
+    laidOut = true
+  }
+
+  /** The drink the tavern's row `row` pours. */
+  def drinkAt(row: Int): Drink = Tavern.Drinks(row)
 
   /** Lay the log out: a row for every quest held (those under way first, then those handed in), as
     * many as the window has room for, from the first scrolled to. */
@@ -324,11 +442,12 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
 
   // ── The keyboard and a controller ──────────────────────────────────────
 
-  /** F, Enter or a pad's A: the main button of the talk (take it, hand it in, close); in the log,
-    * whatever the keyboard is on, or close. */
+  /** F, Enter or a pad's A: the main button of the talk (take it, hand it in, close); in the log, a shop and a
+    * tavern, whatever the keyboard is on (a shop's row: buy one; a tavern's: drink one), or close. */
   def activateMain(): Unit = {
     if (_mode == Talk) activate(Primary)
-    else if (_mode == Log) activate(if (_focusVisible && _focus != NoControl) _focus else Primary)
+    else if (_mode == Log || _mode == ShopCard || _mode == TavernCard)
+      activate(if (_focusVisible && _focus != NoControl) _focus else Primary)
   }
 
   /** Enter or Space: the button the keyboard is on. */
@@ -345,6 +464,14 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     if (_mode == Talk) {
       if (dx != 0 && hasSecondary) _focus = if (dx > 0) Primary else Secondary
       else if (_focus == NoControl) _focus = Primary
+    } else if (_mode == ShopCard || _mode == TavernCard) {
+      // Down the rows' Buy (or Drink) buttons and then Close, and back up: the stops, top to bottom
+      val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
+      if (step == 0) return
+      val n = if (_mode == ShopCard) Shop.Goods.size else Tavern.Drinks.size
+      val at = if (_focus == Primary) n else if (_focus >= BuyBase && _focus < BuyBase + n) _focus - BuyBase else if (step > 0) -1 else n + 1
+      val next = Math.max(0, Math.min(n, at + step))
+      _focus = if (next >= n) Primary else BuyBase + next
     } else {
       val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
       if (step == 0) return
@@ -393,6 +520,14 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       }
       close()
     } else if (id == Secondary) close()
+    else if (_mode == ShopCard) {
+      // One of the item a row sells, asked of the server; the card stays up for more
+      if (id >= BuyBase && id < BuyBase + Shop.Goods.size) onBuy(Shop.Goods(id - BuyBase))
+    }
+    else if (_mode == TavernCard) {
+      // One of the drink a row pours, asked of the barkeep; the card stays up for another
+      if (id >= BuyBase && id < BuyBase + Tavern.Drinks.size) onDrink(Tavern.Drinks(id - BuyBase))
+    }
     else if (id >= AbandonBase && id < AbandonBase + _rows && _mode == Log) {
       val row = id - AbandonBase
       val q = rowQuestOf(_first + row)
@@ -413,6 +548,8 @@ object QuestPanel {
   final val Closed = 0
   final val Talk = 1
   final val Log = 2
+  final val ShopCard = 3
+  final val TavernCard = 4
 
   // Where we are with the quest of whoever we talk to
   final val Offer = 0
@@ -428,7 +565,8 @@ object QuestPanel {
   final val Primary = 0
   final val Secondary = 1
   final val AbandonBase = 2     // + the log's row
-  final val ControlCount: Int = AbandonBase + QuestDef.Count
+  final val BuyBase = 2         // + a shop's or a tavern's row: the log's rows' ids, one card being up at a time
+  final val ControlCount: Int = AbandonBase + Math.max(QuestDef.Count, Math.max(Shop.Goods.size, Tavern.Drinks.size))
 
   /** How long a row's Abandon waits for its second press. */
   final val AbandonConfirmMs = 3000L
@@ -448,4 +586,11 @@ object QuestPanel {
   final val AbandonH = 34f
   final val EmptyH = 56f
   final val HintH = 18f
+  // A shop's: a row of goods, its Buy button, and Close at its foot
+  final val GoodsRowH = 58f
+  final val BuyW = 104f
+  final val BuyH = 34f
+  final val CloseW = 150f
+  // A tavern's: a row a drink, taller than a shop's for its mug
+  final val DrinkRowH = 66f
 }

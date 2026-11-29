@@ -3,6 +3,7 @@ package com.gridgame.server.game
 import com.gridgame.common.Constants
 import com.gridgame.common.GameClock
 import com.gridgame.common.model.CharacterDef
+import com.gridgame.common.model.Crossing
 import com.gridgame.common.model.Direction
 import com.gridgame.common.model.ItemType
 import com.gridgame.common.model.Movement
@@ -175,7 +176,10 @@ trait ItemRequests { this: ClientHandler =>
 
     var placed = 0
     positions.foreach { case (tx, ty) =>
-      if (tx >= 0 && tx < w.width && ty >= 0 && ty < w.height && w.isWalkable(tx, ty)) {
+      // Never on or beside a gate's pad or a building's door (Crossing.FenceClearCells): a fence there
+      // could shut a way for good
+      if (tx >= 0 && tx < w.width && ty >= 0 && ty < w.height && w.isWalkable(tx, ty) &&
+          !w.nearAPad(tx, ty, Crossing.FenceClearCells)) {
         if (w.setTile(tx, ty, Tile.Fence)) {
           instance.broadcastTileUpdate(player.getId, tx, ty, Tile.Fence.id)
           placed += 1

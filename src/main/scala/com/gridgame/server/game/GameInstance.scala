@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit
  *  - Quests             the quests of a world that doesn't end: each player's log, taken and handed in by its giver
  *  - Gold               the gold of a world that doesn't end: each player's purse, what a mob drops and a quest pays
  *  - Chests             the zone's chest of gold: where it stands, its guards, who opens it, where the next one goes
+ *  - Shops              a town's shop (the MMO's): its keeper selling, for gold, the items that lie on the ground
  *  - Towns              the towns of a world that doesn't end: their people, and whoever broke their peace wanted by them
  *  - Escorts            the travellers of a world that doesn't end walking with whoever is taking them home
  *
@@ -45,7 +46,7 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Towns with Escorts {
+    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -341,6 +342,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetMobs()
     forgetQuests()
     forgetGold()
+    forgetDrinks()
     forgetChest()
     forgetTowns()
     forgetEscorts()
@@ -421,8 +423,16 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
       }
     }
 
+  /** Is this world a building's inside (the MMO's: design/mmo.md, *Buildings*), its one region the room,
+    * named for the building? Nothing lies on the floor of one for the taking: the shop sells it (*Shops*). */
+  private[server] def insideABuilding: Boolean = {
+    val w = world
+    w != null && w.regions.size == 1 && Townsfolk.isInside(w.regions.head.name)
+  }
+
   private[server] def spawnItemBatch(count: Int): Unit = {
-    if (!running || world == null) return
+    // (No item lies on a building's floor for the taking: inside a shop that is what its keeper sells)
+    if (!running || world == null || insideABuilding) return
     val zeroUUID = new UUID(0L, 0L)
     var spawned = false
     var i = 0

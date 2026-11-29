@@ -134,9 +134,10 @@ class HostileClientFuzzTest {
           if (rnd.nextBoolean()) CooldownResetAction.REQUEST else b(), rnd.nextInt())
         // A quest asked about (the MMO's: nothing here is in its world, and a match says nothing back)
         case 19 => new QuestPacket(seq, id, Packet.getCurrentTimestamp, rnd.nextInt(6).toByte, b(), b(), rnd.nextInt(70000), b())
-        // A chest asked to be opened, or anything else said of gold (the MMO's: no match has either)
-        case 20 => new GoldPacket(seq, id, Packet.getCurrentTimestamp, rnd.nextInt(7).toByte, b(), rnd.nextInt(), rnd.nextInt(),
-          rnd.nextInt(), rnd.nextInt(70000), rnd.nextInt(70000))
+        // A chest asked to be opened, something asked for at a shop, or anything else said of gold (the
+        // MMO's: no match has any of it)
+        case 20 => new GoldPacket(seq, id, Packet.getCurrentTimestamp, rnd.nextInt(9).toByte, b(), rnd.nextInt(), rnd.nextInt(),
+          rnd.nextInt(), rnd.nextInt(70000), rnd.nextInt(70000), b())
         case _ =>
           // What only the server sends, sent to it
           rnd.nextInt(6) match {

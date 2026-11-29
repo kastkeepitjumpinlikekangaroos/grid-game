@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Escort, MatchOpening, NpcDef, QuestState}
+import com.gridgame.common.model.{Escort, ItemType, MatchOpening, NpcDef, QuestState, Tavern}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -620,7 +620,69 @@ class PacketRoundTripTest {
     assertEquals((other, 9, 34, 131, 96), (took.getPlayerId, took.getPile, took.getAmount, took.getX, took.getY))
     assertEquals("by nobody: it lay too long", new UUID(0L, 0L), trip(GoldPacket.taken(16, null, 9, 131, 96, 34)).getPlayerId)
     assertTrue(Seq(GoldSource.GROUND, GoldSource.QUEST, GoldSource.CHEST).forall(GoldSource.isGain))
-    assertFalse(GoldSource.isGain(GoldSource.SYNC) || GoldSource.isGain(GoldSource.DROPPED))
+    assertFalse(GoldSource.isGain(GoldSource.SYNC) || GoldSource.isGain(GoldSource.DROPPED) || GoldSource.isGain(GoldSource.SPENT))
+    // A shop (design/mmo.md, *Shops*): asking for an item at the price shown, the purse as it is bought (what
+    // it cost, what it was, where the keeper stands), and a refusal of it, why and of what
+    for (item <- ItemType.all; price <- Seq(0, 25, 250, Int.MaxValue)) {
+      val buy = trip(GoldPacket.buy(17, id, item.id, price))
+      assertEquals(GoldAction.BUY, buy.getAction)
+      assertTrue("what a client may ask", GoldAction.isRequest(buy.getAction))
+      assertEquals((id, item.id, price), (buy.getPlayerId, buy.getItem, buy.getPrice))
+    }
+    val spent = trip(GoldPacket.spent(18, id, 1004, 250, ItemType.Shield.id, 11, 4))
+    assertEquals(GoldAction.PURSE, spent.getAction)
+    assertEquals(GoldSource.SPENT, spent.getWord)
+    assertTrue(GoldSource.isOne(GoldSource.SPENT))
+    assertEquals((1004, 250, ItemType.Shield.id, 11, 4), (spent.getTotal, spent.getAmount, spent.getItem, spent.getX, spent.getY))
+    val whys = Seq(ShopRefusal.TOO_FAR, ShopRefusal.NOT_SOLD, ShopRefusal.POOR, ShopRefusal.FULL, ShopRefusal.DEAD, ShopRefusal.PRICE)
+    for (why <- whys) {
+      val no = trip(GoldPacket.buyRefused(19, id, ItemType.Star.id, why))
+      assertEquals(GoldAction.BUY_REFUSED, no.getAction)
+      assertFalse(GoldAction.isRequest(no.getAction))
+      assertEquals((why, ItemType.Star.id), (no.getWord, no.getItem))
+      assertTrue(ShopRefusal.isOne(why))
+    }
+    assertEquals("each refusal its own words", whys.size, whys.map(ShopRefusal.nameOf).distinct.size)
+    assertFalse(ShopRefusal.isOne(7))
+    // A tavern (design/mmo.md, *Taverns*): asking for a drink at the price shown, the purse as it is poured (what
+    // it cost, which drink, where the barkeep stands, how long it leaves the drinker drunk), everyone in sight
+    // told it was drunk (by whom, where, how drunk now and for how long), and a refusal of it, why and of what
+    for (drink <- Tavern.Drinks; price <- Seq(0, 5, Int.MaxValue)) {
+      val ask = trip(GoldPacket.drink(21, id, drink.id, price))
+      assertEquals(GoldAction.DRINK, ask.getAction)
+      assertTrue("what a client may ask", GoldAction.isRequest(ask.getAction))
+      assertEquals((id, drink.id, price), (ask.getPlayerId, ask.getItem, ask.getPrice))
+    }
+    for (ms <- Seq(1, 40000, 240000, Int.MaxValue)) {
+      val drank = trip(GoldPacket.drankPurse(22, id, 1249, 5, Tavern.Beer.id, 5, 4, ms))
+      assertEquals(GoldAction.PURSE, drank.getAction)
+      assertEquals(GoldSource.DRANK, drank.getWord)
+      assertTrue(GoldSource.isOne(GoldSource.DRANK))
+      assertFalse("spending is no gain", GoldSource.isGain(GoldSource.DRANK))
+      assertEquals((1249, 5, Tavern.Beer.id, 5, 4, ms), (drank.getTotal, drank.getAmount, drank.getItem, drank.getX, drank.getY,
+        drank.getDrunkMs))
+    }
+    for (level <- Tavern.Sober to Tavern.Smashed) {
+      val seen = trip(GoldPacket.drank(23, other, Tavern.Beer.id, 14, 7, level, 80000))
+      assertEquals(GoldAction.DRANK, seen.getAction)
+      assertFalse(GoldAction.isRequest(seen.getAction))
+      assertEquals((other, Tavern.Beer.id, 14, 7, level, 80000),
+        (seen.getPlayerId, seen.getItem, seen.getX, seen.getY, seen.getWord.toInt, seen.getDrunkMs))
+    }
+    for (why <- whys :+ ShopRefusal.HAD_ENOUGH) {
+      val no = trip(GoldPacket.drinkRefused(24, id, Tavern.Beer.id, why))
+      assertEquals(GoldAction.DRINK_REFUSED, no.getAction)
+      assertFalse(GoldAction.isRequest(no.getAction))
+      assertEquals((why, Tavern.Beer.id), (no.getWord, no.getItem))
+      assertTrue(ShopRefusal.isOne(why))
+    }
+    assertEquals("had enough its own words", whys.size + 1, (whys :+ ShopRefusal.HAD_ENOUGH).map(ShopRefusal.nameOf).distinct.size)
+    // Every action's packet has nothing past [43]: the drunk's time is the last of it
+    val drankBytes = GoldPacket.drank(25, other, Tavern.Beer.id, 14, 7, Tavern.Drunk, 0x01020304).serialize()
+    assertEquals(Seq[Byte](1, 2, 3, 4), drankBytes.slice(40, 44).toSeq)
+    assertTrue(drankBytes.slice(44, 64).forall(_ == 0))
+    // The item byte is read as it was written, whatever it is: an id no shop sells is the server's to refuse
+    assertEquals(-7.toByte, trip(GoldPacket.buy(20, id, -7, 25)).getItem)
     // An action there isn't is no packet
     val bytes = GoldPacket.open(13, id, 1).serialize()
     bytes(21) = 77

@@ -1,6 +1,6 @@
 package com.gridgame.client.i18n
 
-import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType, NpcDef, QuestDef}
+import com.gridgame.common.model.{AbilityDef, CharacterDef, Drink, ItemType, NpcDef, QuestDef}
 
 /**
  * Resolves translated display text for shared game-content models
@@ -14,8 +14,9 @@ import com.gridgame.common.model.{AbilityDef, CharacterDef, ItemType, NpcDef, Qu
  * Key scheme:
  *   char.<charId>.name / .desc
  *   char.<charId>.q.name / .q.desc / .e.name / .e.desc
- *   item.<itemId>
- *   npc.<npcId>.name / .role
+ *   item.<itemId>, item.<itemId>.desc
+ *   drink.<drinkId>.name / .desc
+ *   npc.<npcId>.name / .role / .greeting
  *   quest.<questId>.title / .offer / .underway / .ready / .thanks
  */
 object I18n {
@@ -37,10 +38,18 @@ object I18n {
   def eDesc(d: CharacterDef): String = abilityDesc(d.id.id, "e", d.eAbility)
 
   def itemName(t: ItemType): String = Messages.tOr(s"item.${t.id}", t.name)
+  def itemDesc(t: ItemType): String = Messages.tOr(s"item.${t.id}.desc", t.description)
+
+  // What a tavern pours (design/mmo.md, *Taverns*)
+  def drinkName(d: Drink): String = Messages.tOr(s"drink.${d.id}.name", d.name)
+  def drinkDesc(d: Drink): String = Messages.tOr(s"drink.${d.id}.desc", d.desc)
 
   // The MMO's people and their quests (design/mmo.md, *Quests*)
   def npcName(n: NpcDef): String = Messages.tOr(s"npc.${n.id}.name", n.name)
   def npcRole(n: NpcDef): String = Messages.tOr(s"npc.${n.id}.role", n.role)
+  /** What a shopkeeper or a barkeep says as their card comes up (design/mmo.md, *Shops*, *Taverns*); "" for anyone
+    * who says nothing. */
+  def npcGreeting(n: NpcDef): String = if (n.greeting == null) "" else Messages.tOr(s"npc.${n.id}.greeting", n.greeting)
   def questTitle(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.title", q.title)
   def questOffer(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.offer", q.offer)
   def questUnderway(q: QuestDef): String = Messages.tOr(s"quest.${q.id}.underway", q.underway)

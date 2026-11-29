@@ -1,16 +1,16 @@
 package com.gridgame.client.game
 
 import com.gridgame.client.audio.AudioManager
-import com.gridgame.client.i18n.Messages
-import com.gridgame.common.model.{Chest, Sight}
-import com.gridgame.common.protocol.{ChestRefusal, GoldAction, GoldPacket, GoldSource}
+import com.gridgame.client.i18n.{I18n, Messages}
+import com.gridgame.common.model.{Chest, Drink, ItemType, Npc, Shop, Sight, Tavern}
+import com.gridgame.common.protocol.{ChestRefusal, GoldAction, GoldPacket, GoldSource, ShopRefusal}
 
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Our gold in the MMO's world, and the zone's chest while it is in our sight (design/mmo.md, *Gold*,
- * *The chest*): both as our zone's server says, and nothing else. We ask to open the chest and wait
- * for its word; nothing is counted here ahead of it.
+ * *The chest*): both as our zone's server says, and nothing else. We ask to open the chest, or to buy
+ * at a shop (*Shops*), and wait for its word; nothing is counted here ahead of it.
  *
  *  - **`gold`** is all we have. A zone we arrive in says it (GOLD PURSE, earned nothing), so it
  *    survives a gate as the server's does; a new match, or the world gone into afresh, starts it at
@@ -26,10 +26,18 @@ import java.util.concurrent.ConcurrentHashMap
  *    server says it again when we walk back. **`chestOpened`** is the last we saw opened, for the
  *    renderer to burst.
  *  - **`goldNotice`** is what the HUD says for a moment: a chest opened (by us, with what it held, or
- *    by someone else), what we dropped by dying, or a request the server refused that the player
- *    should hear of.
+ *    by someone else), what we dropped by dying, what we bought and for how much, or a request the
+ *    server refused (or that we didn't send, knowing it would) that the player should hear of.
  *  - **`chestInReach`** is the chest if we stand near enough to open it (`Chest.OpenCells`): the
  *    HUD's prompt, and what the talk key opens when nobody is there to talk to.
+ *  - **`buyItem`** asks the shopkeeper we stand by for one of an item, at the price the shop's card
+ *    showed (`Shop.priceOf`); what we have left comes back in a PURSE that SPENT, and the item as any
+ *    item put in our inventory does (ITEM_UPDATE INVENTORY: Items).
+ *  - **`orderDrink`** asks the barkeep we stand by for a drink, at the price the tavern's card showed
+ *    (design/mmo.md, *Taverns*); what we have left comes back in a PURSE that DRANK (with how long we are
+ *    drunk for now: `drunkUntil`), and everyone in sight, us too, is told we drank it (a DRANK: whoever's
+ *    `drunk.drankAt`, which their drinking is drawn from). How drunk anyone is comes on every update about
+ *    them (`LocalPlayer.heardDrunk`, `OtherPlayers`).
  */
 trait Gold { this: GameClient =>
   /** All our gold, as our zone's server last said. */
@@ -75,6 +83,17 @@ trait Gold { this: GameClient =>
         } else if (amount > 0 && packet.getWord == GoldSource.DROPPED) {
           // We died, and all we carried lies where we fell
           goldNotice = new Gold.Notice(Gold.Dropped, amount, null, now)
+        } else if (packet.getWord == GoldSource.SPENT) {
+          // Bought at a shop: what, and for how much (the item itself comes as an INVENTORY)
+          goldNotice = new Gold.Notice(Gold.Bought, amount, null, now, ItemType.all.find(_.id == packet.getItem).orNull)
+          AudioManager.playCoins()
+        } else if (packet.getWord == GoldSource.DRANK) {
+          // Poured at a tavern, and drunk: cheers. How long it leaves us drunk for, for the HUD's count (the
+          // drinking itself is drawn from the DRANK everyone in sight is told, us too)
+          val drink = Tavern.drinkOf(packet.getItem)
+          goldNotice = new Gold.Notice(Gold.Drank, amount, null, now, drink = drink)
+          if (packet.getDrunkMs > 0) drunkUntil = now + packet.getDrunkMs
+          AudioManager.playCoins()
         }
       case GoldAction.PILE =>
         if (packet.getAmount > 0)
@@ -117,8 +136,94 @@ trait Gold { this: GameClient =>
             if (c != null && c.id == packet.getChest) chestSeen = null
           case _ =>
         }
+      case GoldAction.BUY_REFUSED =>
+        if (!packet.getPlayerId.equals(localPlayerId)) return
+        val item = ItemType.all.find(_.id == packet.getItem).orNull
+        packet.getWord match {
+          case ShopRefusal.POOR => goldNotice = new Gold.Notice(Gold.Poor, Shop.priceOf(item), null, now, item)
+          case ShopRefusal.FULL => goldNotice = new Gold.Notice(Gold.Full, 0, null, now, item)
+          case ShopRefusal.TOO_FAR => goldNotice = new Gold.Notice(Gold.NotByAKeeper, 0, null, now, item)
+          case ShopRefusal.PRICE => goldNotice = new Gold.Notice(Gold.PriceChanged, 0, null, now, item)
+          case _ => // dead, or an item no shop sells: nothing the player could mend
+        }
+      case GoldAction.DRANK =>
+        // Someone in sight (or we) just drank, standing where they are: drawn drinking from now (Taverns)
+        if (packet.getPlayerId.equals(localPlayerId)) drunk.drankAt = now
+        else {
+          val who = players.get(packet.getPlayerId)
+          if (who != null) who.drunk.drankAt = now
+        }
+      case GoldAction.DRINK_REFUSED =>
+        if (!packet.getPlayerId.equals(localPlayerId)) return
+        val drink = Tavern.drinkOf(packet.getItem)
+        val barkeep = barkeepInReach
+        val who = if (barkeep != null && barkeep.who != null) I18n.npcName(barkeep.who) else null
+        packet.getWord match {
+          case ShopRefusal.POOR =>
+            goldNotice = new Gold.Notice(Gold.Poor, if (drink != null) drink.price else 0, null, now, drink = drink)
+          case ShopRefusal.HAD_ENOUGH => goldNotice = new Gold.Notice(Gold.HadEnough, 0, who, now, drink = drink)
+          case ShopRefusal.TOO_FAR => goldNotice = new Gold.Notice(Gold.NotByABarkeep, 0, null, now, drink = drink)
+          case ShopRefusal.PRICE => goldNotice = new Gold.Notice(Gold.PriceChanged, 0, null, now, drink = drink)
+          case _ => // dead, or a drink no tavern pours: nothing the player could mend
+        }
       case _ => // what a client asks: nothing a server says
     }
+  }
+
+  /** The shopkeeper we stand near enough to buy from (whoever of the zone's people we would talk to, if
+    * they keep a shop: design/mmo.md, *Shops*), or null. Allocates nothing. */
+  def shopkeeperInReach: Npc = {
+    val n = npcInReach
+    if (n != null && n.who != null && n.who.keepsShop) n else null
+  }
+
+  /**
+   * Ask the shopkeeper we stand by for one of `item`, at the price its card shows (Shop.priceOf):
+   * whether there was a shopkeeper to ask. Without the gold, or with no room for it, nothing is sent and
+   * the HUD says why: the server would say the same.
+   */
+  def buyItem(item: ItemType): Boolean = {
+    if (item == null || !Shop.sells(item) || localPlayerId == null || shopkeeperInReach == null) return false
+    val price = Shop.priceOf(item)
+    val now = System.currentTimeMillis()
+    if (gold < price) goldNotice = new Gold.Notice(Gold.Poor, price, null, now, item)
+    else if (isInventoryFull) goldNotice = new Gold.Notice(Gold.Full, 0, null, now, item)
+    else send(GoldPacket.buy(sequenceNumber.getAndIncrement(), localPlayerId, item.id, price))
+    true
+  }
+
+  /** The barkeep we stand near enough to order from (whoever of the zone's people we would talk to, if they
+    * keep a tavern: design/mmo.md, *Taverns*), or null. Allocates nothing. */
+  def barkeepInReach: Npc = {
+    val n = npcInReach
+    if (n != null && n.who != null && n.who.keepsTavern) n else null
+  }
+
+  /** How many drinks are in us at `nowMs` (the system's clock: a frame's time), as far as we know (the time the
+    * server said, over `Tavern.MsPerDrink`, up): 0 sober or not known. */
+  def drinksInUs(nowMs: Long): Int = {
+    val until = drunkUntil
+    if (until <= 0L || drunkLevel == Tavern.Sober) 0 else Tavern.drinksIn(until - nowMs)
+  }
+
+  /** Have we had all a barkeep pours anyone (`Tavern.MostDrinks`) at `nowMs`, as far as we know? */
+  def hadEnough(nowMs: Long): Boolean = drinksInUs(nowMs) >= Tavern.MostDrinks
+
+  /**
+   * Ask the barkeep we stand by for one of `drink`, at the price its card shows: whether there was a barkeep
+   * to ask. Without the gold nothing is sent and the HUD says why, and nor once we know we have had enough:
+   * the server would say the same.
+   */
+  def orderDrink(drink: Drink): Boolean = {
+    if (drink == null || Tavern.drinkOf(drink.id) == null || localPlayerId == null) return false
+    val barkeep = barkeepInReach
+    if (barkeep == null) return false
+    val now = System.currentTimeMillis()
+    if (gold < drink.price) goldNotice = new Gold.Notice(Gold.Poor, drink.price, null, now, drink = drink)
+    else if (hadEnough(now)) goldNotice = new Gold.Notice(Gold.HadEnough, 0, if (barkeep.who != null) I18n.npcName(barkeep.who) else null,
+      now, drink = drink)
+    else send(GoldPacket.drink(sequenceNumber.getAndIncrement(), localPlayerId, drink.id, drink.price))
+    true
   }
 
   /** The chest, if we could open it now: it stands within `Chest.OpenCells` of us, and we are alive
@@ -182,6 +287,16 @@ object Gold {
   final val Guarded: Byte = 2
   final val TooFar: Byte = 3
   final val Dropped: Byte = 4
+  // A shop's (design/mmo.md, *Shops*): bought, and why not
+  final val Bought: Byte = 5
+  final val Poor: Byte = 6
+  final val Full: Byte = 7
+  final val NotByAKeeper: Byte = 8
+  final val PriceChanged: Byte = 9
+  // A tavern's (design/mmo.md, *Taverns*): poured and drunk, and why not
+  final val Drank: Byte = 10
+  final val HadEnough: Byte = 11
+  final val NotByABarkeep: Byte = 12
 
   // Who took a pile seen to go (`goldGone`'s source)
   final val TakenByUs: Byte = 0
@@ -224,10 +339,16 @@ object Gold {
   /** A chest seen opened: which, where, when (System.currentTimeMillis), and whether by us. */
   final class Opened(val id: Int, val x: Int, val y: Int, val atMs: Long, val ours: Boolean)
 
-  /** What the HUD says of the chest: what happened, how much gold or how many guards, who (or null), when. */
-  final class Notice(val kind: Byte, val amount: Int, val who: String, val atMs: Long) {
+  /** What the HUD says of the chest, a shop or a tavern: what happened, how much gold or how many guards, who
+    * (or null), when, and the item bought or asked for, or the drink (or null). */
+  final class Notice(val kind: Byte, val amount: Int, val who: String, val atMs: Long, val item: ItemType = null,
+                     val drink: Drink = null) {
     /** A refusal or a loss, said in the berry of one; anything else is news. */
-    def refusal: Boolean = kind == Guarded || kind == TooFar || kind == Dropped
+    def refusal: Boolean = kind == Guarded || kind == TooFar || kind == Dropped || kind == Poor || kind == Full ||
+      kind == NotByAKeeper || kind == PriceChanged || kind == HadEnough || kind == NotByABarkeep
+
+    private def itemName: String =
+      if (item != null) I18n.itemName(item) else if (drink != null) I18n.drinkName(drink) else ""
 
     def text: String = kind match {
       case Opened => Messages.t("Chest opened: +{0} gold", Integer.valueOf(amount))
@@ -236,6 +357,17 @@ object Gold {
       case Guarded => Messages.t("The chest is guarded: defeat its guards first")
       case TooFar => Messages.t("Too far from the chest")
       case Dropped => Messages.t("You dropped {0} gold", Integer.valueOf(amount))
+      case Bought => Messages.t("Bought a {0} for {1} gold", itemName, Integer.valueOf(amount))
+      case Poor => Messages.t("Not enough gold: a {0} costs {1}", itemName, Integer.valueOf(amount))
+      case Full => Messages.t("Inventory full: use an item to make room")
+      case NotByAKeeper => Messages.t("Too far from the shopkeeper")
+      case PriceChanged => Messages.t("The prices have changed: have another look")
+      case Drank => Messages.t("Cheers! A {0} for {1} gold", itemName, Integer.valueOf(amount))
+      case HadEnough =>
+        // (A typographic apostrophe: MessageFormat takes a plain one for a quote)
+        if (who != null) Messages.t("{0} won’t pour you another: you’ve had enough", who)
+        else Messages.t("You’ve had enough for now")
+      case NotByABarkeep => Messages.t("Too far from the barkeep")
       case _ => ""
     }
   }

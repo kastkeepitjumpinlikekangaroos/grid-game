@@ -28,7 +28,9 @@ trait PlayerSync { this: GameInstance =>
     (if (p.hasBarrier) 0x04 else 0) |
     (if (p.isAirborne) 0x08 else 0) |
     // Wanted by a town whose peace they broke (Towns): everyone in sight may strike them
-    (if (isWanted(p.getId)) Townsfolk.WantedFlag else 0)
+    (if (isWanted(p.getId)) Townsfolk.WantedFlag else 0) |
+    // How drunk they are (Taverns): everyone sees them sway
+    Tavern.flagsOf(drunkLevel(p.getId))
 
   /** How slow a slow has this player, as a percentage, so their client steps at the real rate. */
   private def slowPercent(p: Player): Int =

@@ -59,7 +59,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val blood = new BloodPainter(ctx)
   private val deaths = new DeathAndTeleportPainter(ctx, particles)
   private val overlay = new WorldOverlayPainter(ctx, particles)
-  private val players = new PlayerPainter(ctx, barriers, effects, glows, overlay)
+  // Being drunk (the MMO's taverns): everyone's drinking, hiccups and bubbles, and our view's sway and wobble
+  private val drunks = new DrunkPainter(ctx)
+  private val drunkView = new DrunkLook
+  private var lastHiccupJolt = 0L
+  private val players = new PlayerPainter(ctx, barriers, effects, glows, overlay, drunks)
   private val npcs = new NpcPainter(ctx)
   private val doors = new DoorPainter(ctx)
   private val chests = new ChestPainter(ctx)
@@ -79,14 +83,16 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * Tab holds up: both drawn over the HUD, the menu over the scoreboard. The menu's leave waits on the
     * frames' clock (the system's in a match, the golden frames' stopped one). */
   val menu = new MatchMenu(() => clock.nowMs())
-  /** The quests' cards in the MMO's world, the talk with one of its people and the quest log (the
-    * match's window hands it to the input handlers too): drawn over the HUD, under the scoreboard and
-    * the menu. What it asks, it asks the server through the client. */
+  /** The cards of the MMO's world, the talk with one of its people, the quest log, a shop's goods and a
+    * tavern's drinks (the match's window hands it to the input handlers too): drawn over the HUD, under the
+    * scoreboard and the menu. What it asks, it asks the server through the client. */
   val quests: QuestPanel = {
     val panel = new QuestPanel(client.questLog, () => clock.nowMs())
     panel.onAccept = q => client.acceptQuest(q)
     panel.onTurnIn = q => client.turnInQuest(q)
     panel.onAbandon = q => client.abandonQuest(q)
+    panel.onBuy = t => client.buyItem(t)
+    panel.onDrink = d => client.orderDrink(d)
     panel
   }
   private val questHud = new QuestPainter(ctx, quests)
@@ -300,8 +306,21 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       camera.resetVisualPosition()
     }
 
+    // Drunk (the MMO's taverns: design/mmo.md, *Taverns*): our view sways under the HUD, wobbles and doubles,
+    // and jolts as we hiccup. The sway is the camera's own, so the mouse is read into the world where it is drawn
+    val drunk = if (client.getIsDead) 0f else client.drunk.intensity(frameTimeMs)
+    drunkView.view(drunk, frameTimeMs, windowWidth.toFloat / Math.max(1, windowHeight))
+    if (drunk > 0f) {
+      val hic = DrunkLook.hiccupAge(drunk, frameTimeMs, DrunkLook.seedOf(client.getLocalPlayerId))
+      if (hic >= 0 && hic < 60) {
+        val start = DrunkLook.hiccupStart(frameTimeMs, hic)
+        if (start != lastHiccupJolt) { lastHiccupJolt = start; camera.addShake(2.5 + 2.5 * drunk) }
+      }
+    }
+
     // Update camera with smooth interpolation
-    camera.update(visualPosX, visualPosY, deltaSec, canvasW, canvasH, sceneW / canvasW, zoom)
+    camera.update(visualPosX, visualPosY, deltaSec, canvasW, canvasH, sceneW / canvasW, zoom,
+      drunkView.viewX, drunkView.viewY)
     camOffX = camera.camOffX
     camOffY = camera.camOffY
     aimAtPointer = onCamera()
@@ -392,6 +411,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === Collect entities by the diagonal they are drawn on ===
     overlay.beginFrame()
     npcs.beginFrame()
+    drunks.beginFrame()
     goldPiles.beginFrame()
     glows.beginFrame()
     barriers.beginFrame()
@@ -562,6 +582,13 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
 
     // Screen distortion from nearby explosions
     blasts.updateDistortion()
+    // ...and the room wobbling and doubling for us, drunk (the composite's distortion carries both)
+    postProcessor.drunk = drunk
+    postProcessor.drunkWaveX = drunkView.waveX
+    postProcessor.drunkWaveY = drunkView.waveY
+    postProcessor.drunkGhostX = drunkView.ghostX
+    postProcessor.drunkGhostY = drunkView.ghostY
+    postProcessor.drunkPulse = drunkView.pulse
 
     endAll()
 
@@ -617,6 +644,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     overlayAlpha = 1f - postProcessor.overlayA // fade in with the match, as the world does
     overlay.draw()
     npcs.drawOverlay()
+    // The hiccups and bubbles of whoever is drunk (the MMO's taverns)
+    drunks.drawOverlay()
     // What each of a town's marked buildings is, over its door, and inside one the way out (the MMO's)
     doors.drawOverlay()
     // The sums over the big piles of gold on the ground, and gold just earned rising from where it
@@ -629,6 +658,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === HUD (rendered at screen-pixel scale, not zoomed) ===
     projection = Matrix4.orthographic(0f, windowWidth.toFloat, windowHeight.toFloat, 0f)
     shapeBatch.pixelsPerUnit = fbWidth.toFloat / Math.max(1, windowWidth)
+    // Beer's bubbles rising up the sides of our screen, under the HUD, while we are drunk
+    drunks.drawScreen(windowWidth, windowHeight, drunk)
     hud.draw(windowWidth, windowHeight)
     // The MMO's gold (the purse, the chest's prompt and notice) and its quests: the tracker, the
     // prompt and the notice, and whichever card is up

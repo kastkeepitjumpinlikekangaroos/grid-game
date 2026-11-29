@@ -218,6 +218,35 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   what she has, never assuming how much. She is killed with `E2EServer.kill` too, and waits out the
   real three seconds for her next life), and `ZoneServerTest`'s crossing and drain carry a purse
   (`E2EServer.earn`, `gold`).
+- The MMO's shops (design/mmo.md, *Shops*, whose *Tests* lists the cases): `ShopTest` (common/model) is
+  what a shop sells and for how much, held to what gold comes in from the mobs' and the quests' own
+  numbers, and who keeps each town's shop; `ShopsTest` (server/) a `SimMatch` made `persistent` on a room
+  of the test's own named as the Citadel's shop is (so it is an inside to the server: no items fall on its
+  floor), Flint where it stands him and a quest giver across it, gold put in a purse as `GoldTest`'s `give`
+  does (laid under the player, taken once settled), a request sent as a client's bytes
+  (`PacketSerializer.deserialize` of a `GoldPacket.buy`) and the answers read off `tcpSent`; its two
+  racing cases send from two threads of a pool held at a barrier, a hundred and fifty rounds each, and its
+  fence case uses a fence item given straight into the inventory (`ItemManager.giveIfRoom`). On the client,
+  `GameClientShopTest` (client/) drives the real `GLKeyboardHandler` with a `QuestPanel` on the client's own
+  log, the server's words made by hand; `QuestPanelTest` (client/render) has the shop's card with no window.
+  `WorldMapsTest` holds every shop's keeper behind its counter; end to end,
+  `RealNetworkTest.aPlayerWalksIntoTheCitadelsShopAndBuysWithHerGold` walks a real client through the shop's
+  door and buys over real sockets (`E2EServer.earn` for her gold, `putDown` before the counter).
+- The MMO's taverns (design/mmo.md, *Taverns*, whose *Tests* lists the cases): `TavernTest` (common/model) is what
+  a tavern pours and for how much, how drunk so many drinks make someone and for how long, the two bits an update
+  says it in, who pours, and a client's easing of the look; `TavernsTest` (server/) a `SimMatch` made `persistent` on
+  a room of the test's own named as the Citadel's tavern is, Old Garrick at its bar and Flint across it, gold put in
+  a purse as `GoldTest`'s `give` does, an order sent as a client's bytes (`GoldPacket.drink` through
+  `PacketSerializer.deserialize`) and the answers read off `tcpSent`, drink worn off by playing the match on
+  (`advance`: the player tick does it). **Its two racing cases give the drinker no connection** (`join(...,
+  connected = false)`, as a match's bots have none) and read what each round came to off the server's state and its
+  journal: two threads writing one player's `EmbeddedChannel` at once, as connected they did, doubled what it held or
+  hung it now and then (one run in ten, `IllegalReferenceCountException` or a write that never returned), an
+  `EmbeddedChannel` running a write on whoever calls it where a real connection queues it on its own loop. On the
+  client, `GameClientTavernTest` drives the real `GLKeyboardHandler` with a `QuestPanel` on the client's own log, the
+  server's words made by hand; `QuestPanelTest` has the tavern's card; `DrunkLookTest` (client/render) is how it
+  looks, with no window. End to end, `RealNetworkTest.twoWalkIntoTheCitadelsTavernAndOneDrinksAndIsSeenDrunk`: two
+  real clients through the tavern's door, one drinking and seen by the other, and back out into the town drunk.
 - The MMO's townsfolk (design/mmo.md, *Townsfolk*, whose *Tests* lists the cases): `TownsfolkTest`
   (common/model) is them as data; `TownsTest` (server/) a `SimMatch` made `persistent` on a map of the
   test's own with one region, its town, and no camps, players standing where the test puts them. A blow

@@ -3,12 +3,12 @@ package hud
 
 import com.gridgame.client.gl.GLFontRenderer
 import com.gridgame.client.i18n.{I18n, Messages}
-import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Escort, QuestDef, QuestState}
+import com.gridgame.common.{Constants, WorldRegistry}
+import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState, Shop, Tavern}
 
 /**
- * The quests' two cards (QuestPanel, which lays them out and says what each button does; design/mmo.md,
- * *Quests*), drawn over the HUD in the window's units, in the menus' dark glass:
+ * The quests' cards and a shop's (QuestPanel, which lays them out and says what each button does; design/mmo.md,
+ * *Quests*, *Shops*), drawn over the HUD in the window's units, in the menus' dark glass:
  *
  *  - **the talk** is against the window's right side, clear of us and whoever we talk to in the
  *    middle of it: their portrait and name, their quest's
@@ -18,7 +18,16 @@ import com.gridgame.common.model.{Escort, QuestDef, QuestState}
  *    main one gold with the key that presses it;
  *  - **the quest log** is in the middle of the window over a light shade: a row for each quest held
  *    (its name, its giver, their zone and what it pays, its kills or "Return to..." or "Completed") and, for one
- *    under way, the button that gives it up, red and asking for its second press.
+ *    under way, the button that gives it up, red and asking for its second press;
+ *  - **a shop's goods** stand where the talk does: the keeper's portrait, name and words, a row for each
+ *    item a shop sells (its picture in a well, its name and its price beside a coin, what it does under them, and Buy,
+ *    gold while we have the gold and the room, dimmed while we haven't, the price in berry when it is the gold
+ *    we lack), and at its foot our purse and how many items we carry (gold when it is all we may, as the tray's count is);
+ *  - **a tavern's bar** stands there too, the shop's card with the barkeep's portrait, name and words, a row
+ *    for each drink it pours (its mug in a well, its name and its price beside a coin, what it is under them,
+ *    and Drink, gold while we have the gold and haven't had enough), and at its foot our purse and how drunk
+ *    we are (sober, tipsy, drunk or smashed in the beer's amber, and a pip for each drink in us of the most a
+ *    barkeep pours: design/mmo.md, *Taverns*).
  *
  * Where the keyboard is, once it has been used, is ringed in sky blue, as in the menu Esc brings up.
  * Its words are made when what it shows changes, and a giver's sentences broken into lines once
@@ -33,12 +42,41 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private val lines = new TextLines
   private val LineH = 23f
   private val RewardCoin = 20f
+  // A shop's rows: the well an item's picture sits in, and the coin before its price
+  private val GoodsIcon = 44f
+  private val PriceCoin = 18f
+  // A tavern's: the well a drink's mug sits in, and the pips that count the drinks in us
+  private val DrinkIcon = 52f
+  private val PipR = 5f
+  // The beer's amber, what being drunk is said in
+  private val AmberR = 1f; private val AmberG = 0.70f; private val AmberB = 0.20f
+
   private val OnGoldR = 0.10f; private val OnGoldG = 0.07f; private val OnGoldB = 0.02f
 
   // The words every card has, made once
   private var wordsMade = false
   private var sClose, sAccept, sNotNow, sComplete, sLater, sSlay, sCompleted, sAbandon, sAbandonAgain, sLog, sEmpty: String = _
   private var sEscort, sWithYou: String = _
+  private var sBuy: String = _
+  private var sDrink: String = _
+  // A tavern's: each row's drink's name, what it is and its price, made once; the barkeep's words, for the
+  // barkeep they were made for; our purse and how drunk we are, for the numbers they were made for
+  private val drinkNames = new Array[String](Tavern.Drinks.size)
+  private val drinkDescs = new Array[String](Tavern.Drinks.size)
+  private val drinkPrices = new Array[String](Tavern.Drinks.size)
+  private var tavernFor: NpcDef = _
+  private var sBarkeepName, sBarkeepRole, sBarkeepWords = ""
+  private var tavernPurseFor = -1; private var sTavernPurse = ""
+  private var drunkFor = -1; private var sDrunk = ""
+  // A shop's: each row's item's name, what it does and its price, made once; the keeper's words, for the
+  // keeper they were made for; our purse and what we carry, for the numbers they were made for
+  private val goodsNames = new Array[String](Shop.Goods.size)
+  private val goodsDescs = new Array[String](Shop.Goods.size)
+  private val goodsPrices = new Array[String](Shop.Goods.size)
+  private var shopFor: NpcDef = _
+  private var sKeeperName, sKeeperRole, sGreeting = ""
+  private var shopPurseFor = -1; private var sShopPurse = ""
+  private var shopCarryFor = -1; private var sShopCarry = ""
   // The talk's, for the quest and stage they were made for
   private var talkFor: QuestDef = _
   private var talkStage = -1
@@ -70,6 +108,24 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sEmpty = Messages.t("No quests yet. Look for someone with a ! over their head.")
     sEscort = Messages.t("ESCORT")
     sWithYou = Messages.t("With you")
+    sBuy = Messages.t("Buy")
+    sDrink = Messages.t("Drink")
+    var d = 0
+    while (d < Tavern.Drinks.size) {
+      val t = Tavern.Drinks(d)
+      drinkNames(d) = I18n.drinkName(t)
+      drinkDescs(d) = I18n.drinkDesc(t)
+      drinkPrices(d) = GoldPainter.grouped(t.price)
+      d += 1
+    }
+    var i = 0
+    while (i < Shop.Goods.size) {
+      val t = Shop.Goods(i)
+      goodsNames(i) = I18n.itemName(t)
+      goodsDescs(i) = I18n.itemDesc(t)
+      goodsPrices(i) = GoldPainter.grouped(Shop.priceOf(t))
+      i += 1
+    }
     wordsMade = true
   }
 
@@ -91,7 +147,10 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     panel.frame(client.npcInReach, client.isMmoMode && !client.getIsDead && !client.inNeitherZone)
     if (!panel.isOpen) return
     makeWords()
-    if (panel.isTalk) drawTalk(screenW, screenH) else drawLog(screenW, screenH)
+    if (panel.isTalk) drawTalk(screenW, screenH)
+    else if (panel.isShop) drawShop(screenW, screenH)
+    else if (panel.isTavern) drawTavern(screenW, screenH)
+    else drawLog(screenW, screenH)
   }
 
   // ── The talk ───────────────────────────────────────────────────────────
@@ -198,6 +257,212 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     label(Primary, sPrimary, OnGoldR, OnGoldG, OnGoldB, key = "F")
     if (panel.hasSecondary) label(Secondary, sSecondary, TextR, TextG, TextB, key = "Esc")
     else escHint(px + pw - Pad, panel.headY + 14f)
+  }
+
+  // ── A shop ─────────────────────────────────────────────────────────────
+
+  private def drawShop(screenW: Int, screenH: Int): Unit = {
+    val who = panel.who
+    if (who ne shopFor) {
+      shopFor = who
+      sKeeperName = I18n.npcName(who)
+      sKeeperRole = I18n.npcRole(who)
+      sGreeting = I18n.npcGreeting(who)
+    }
+    val gold = client.gold
+    if (gold != shopPurseFor) { shopPurseFor = gold; sShopPurse = GoldPainter.grouped(gold) }
+    // (What we carry, kind by kind: the inventory's own count walks it with an iterator, which a frame mustn't make)
+    var carried = 0
+    var k = 0
+    while (k < Shop.Goods.size) { carried += client.getItemCount(Shop.Goods(k).id); k += 1 }
+    if (carried != shopCarryFor) {
+      shopCarryFor = carried
+      sShopCarry = Messages.t("{0}/{1} items", carried.toString, Constants.MAX_INVENTORY_SIZE.toString)
+    }
+    val full = carried >= Constants.MAX_INVENTORY_SIZE
+    val contentW = panel.talkWidth(screenW.toFloat) - Pad * 2
+    val body = lines.wrap(sGreeting, contentW, fontBody, measureBody)
+    val trayTop = TrayBottom + SlotSize + TrayPadY * 2
+    panel.layoutShop(screenW.toFloat, screenH.toFloat, body.length, LineH, trayTop + 18f)
+    val px = panel.panelX; val py = panel.panelY; val pw = panel.panelW; val ph = panel.panelH
+    val left = px + Pad
+
+    style.glass(px, py, pw, ph, 16f, 1f, solid = true)
+    shapeBatch.strokeRoundedRectSmooth(px, py, pw, ph, 16f, 1.5f, GoldR, GoldG, GoldB, 0.55f, 0.25f)
+    // Who sells: their portrait in a well, their name and what they are
+    style.well(left, panel.headY, HeadH, HeadH, 12f)
+    style.bust(who.look.id, left + 4f, panel.headY + 4f, HeadH - 8f)
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
+    // The goods: a well for each one's picture, a hairline between rows, each Buy gold while it can be had
+    var i = 0
+    while (i < Shop.Goods.size) {
+      val ry = panel.goodsY + i * GoodsRowH
+      if (i > 0) { beginShapes(); shapeBatch.strokeLine(left, ry, px + pw - Pad, ry, 1f, 1f, 1f, 1f, 0.05f) }
+      style.well(left, ry + (GoodsRowH - GoodsIcon) / 2f, GoodsIcon, GoodsIcon, 10f)
+      val region = ItemSprites.region(Shop.Goods(i), 0)
+      if (region != null) {
+        beginSprites()
+        val size = GoodsIcon * 1.04f
+        spriteBatch.draw(region, left + (GoodsIcon - size) / 2f, ry + (GoodsRowH - size) / 2f, size, size)
+      }
+      button(BuyBase + i, gold = !full && gold >= Shop.priceOf(Shop.Goods(i)))
+      i += 1
+    }
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.footY - 6f, px + pw - Pad, panel.footY - 6f, 1f, 1f, 1f, 1f, 0.08f)
+    button(Primary, gold = false)
+
+    beginSprites()
+    val nameX = left + HeadH + 14f
+    fontMedium.drawText(spriteBatch, sKeeperName, nameX, fontMedium.digitsCentredOn(panel.headY + 19f), GoldTextR, GoldTextG, GoldTextB, 1f)
+    fontSmall.drawText(spriteBatch, sKeeperRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f), MutedR, MutedG, MutedB, 1f)
+    i = 0
+    while (i < body.length) {
+      fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
+      i += 1
+    }
+    val coin = ItemSprites.coin
+    i = 0
+    while (i < Shop.Goods.size) {
+      val ry = panel.goodsY + i * GoodsRowH
+      val price = Shop.priceOf(Shop.Goods(i))
+      val poor = gold < price
+      val textX = left + GoodsIcon + 12f
+      // Its price on its name's line, a coin before it, ending short of its Buy: berry when it is the gold we lack
+      val priceRight = panel.x(BuyBase + i) - 14f
+      val pw2 = fontBody.measureWidth(goodsPrices(i))
+      val priceX = priceRight - pw2
+      if (coin != null) spriteBatch.draw(coin, priceX - PriceCoin - 4f, ry + 19f - PriceCoin / 2f, PriceCoin, PriceCoin, 1f, 1f, 1f,
+        if (poor) 0.55f else 1f)
+      fontBody.drawText(spriteBatch, goodsPrices(i), priceX, fontBody.digitsCentredOn(ry + 19f),
+        if (poor) BerryR else GoldTextR, if (poor) BerryG else GoldTextG, if (poor) BerryB else GoldTextB, 1f)
+      // Its name, short of the price, over what it does, which runs on under the price to its Buy; either
+      // made smaller if a translation runs past its room
+      fitted(fontBody, goodsNames(i), textX, ry + 19f, priceX - PriceCoin - 14f - textX, TextR, TextG, TextB)
+      fitted(fontTiny, goodsDescs(i), textX, ry + 40f, priceRight - textX, MutedR, MutedG, MutedB)
+      val can = !full && !poor
+      label(BuyBase + i, sBuy, if (can) OnGoldR else MutedR, if (can) OnGoldG else MutedG, if (can) OnGoldB else MutedB,
+        key = null, font = fontSmall)
+      i += 1
+    }
+    // The foot: our purse, and how many items we carry
+    val fy = panel.footY + ButtonH / 2f
+    if (coin != null) spriteBatch.draw(coin, left, fy - RewardCoin / 2f, RewardCoin, RewardCoin)
+    fontMedium.drawText(spriteBatch, sShopPurse, left + RewardCoin + 7f, fontMedium.digitsCentredOn(fy), GoldTextR, GoldTextG, GoldTextB, 1f)
+    val carryX = left + RewardCoin + 7f + fontMedium.measureWidth(sShopPurse) + 22f
+    fontSmall.drawText(spriteBatch, sShopCarry, carryX, fontSmall.digitsCentredOn(fy),
+      if (full) GoldTextR else MutedR, if (full) GoldTextG else MutedG, if (full) GoldTextB else MutedB, 1f)
+    label(Primary, sClose, TextR, TextG, TextB, key = "Esc")
+  }
+
+  // ── A tavern ───────────────────────────────────────────────────────────
+
+  private def drawTavern(screenW: Int, screenH: Int): Unit = {
+    val who = panel.who
+    if (who ne tavernFor) {
+      tavernFor = who
+      sBarkeepName = I18n.npcName(who)
+      sBarkeepRole = I18n.npcRole(who)
+      sBarkeepWords = I18n.npcGreeting(who)
+    }
+    val gold = client.gold
+    if (gold != tavernPurseFor) { tavernPurseFor = gold; sTavernPurse = GoldPainter.grouped(gold) }
+    val level = client.drunkLevel
+    if (level != drunkFor) { drunkFor = level; sDrunk = QuestPanelPainter.drunkWord(level) }
+    val drinks = client.drinksInUs(frameTimeMs)
+    val enough = drinks >= Tavern.MostDrinks
+    val contentW = panel.talkWidth(screenW.toFloat) - Pad * 2
+    val body = lines.wrap(sBarkeepWords, contentW, fontBody, measureBody)
+    val trayTop = TrayBottom + SlotSize + TrayPadY * 2
+    panel.layoutTavern(screenW.toFloat, screenH.toFloat, body.length, LineH, trayTop + 18f)
+    val px = panel.panelX; val py = panel.panelY; val pw = panel.panelW; val ph = panel.panelH
+    val left = px + Pad
+
+    style.glass(px, py, pw, ph, 16f, 1f, solid = true)
+    shapeBatch.strokeRoundedRectSmooth(px, py, pw, ph, 16f, 1.5f, GoldR, GoldG, GoldB, 0.55f, 0.25f)
+    // Who pours: their portrait in a well, their name and what they are
+    style.well(left, panel.headY, HeadH, HeadH, 12f)
+    style.bust(who.look.id, left + 4f, panel.headY + 4f, HeadH - 8f)
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
+    // The drinks: a well for each one's mug, a hairline between rows, each Drink gold while it can be had
+    val mug = ItemSprites.mug
+    var i = 0
+    while (i < Tavern.Drinks.size) {
+      val ry = panel.goodsY + i * DrinkRowH
+      if (i > 0) { beginShapes(); shapeBatch.strokeLine(left, ry, px + pw - Pad, ry, 1f, 1f, 1f, 1f, 0.05f) }
+      style.well(left, ry + (DrinkRowH - DrinkIcon) / 2f, DrinkIcon, DrinkIcon, 12f)
+      if (mug != null) {
+        beginSprites()
+        val size = DrinkIcon * 1.08f
+        spriteBatch.draw(mug, left + (DrinkIcon - size) / 2f, ry + (DrinkRowH - size) / 2f, size, size)
+      }
+      button(BuyBase + i, gold = !enough && gold >= Tavern.Drinks(i).price)
+      i += 1
+    }
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.footY - 6f, px + pw - Pad, panel.footY - 6f, 1f, 1f, 1f, 1f, 0.08f)
+    button(Primary, gold = false)
+    // How drunk we are, at the foot: a pip for each drink in us, of the most a barkeep pours
+    val fy = panel.footY + ButtonH / 2f
+    val levelX = left + RewardCoin + 7f + fontMedium.measureWidth(sTavernPurse) + 22f
+    val pipsX = levelX + fontSmall.measureWidth(sDrunk) + 12f
+    var p = 0
+    while (p < Tavern.MostDrinks) {
+      val cx = pipsX + p * (PipR * 2f + 4f) + PipR
+      if (p < drinks) shapeBatch.fillOvalSmooth(cx, fy, PipR, PipR, AmberR, AmberG, AmberB, 1f)
+      else shapeBatch.strokeOvalSmooth(cx, fy, PipR - 0.75f, PipR - 0.75f, 1.5f, MutedR, MutedG, MutedB, 0.6f)
+      p += 1
+    }
+
+    beginSprites()
+    val nameX = left + HeadH + 14f
+    fontMedium.drawText(spriteBatch, sBarkeepName, nameX, fontMedium.digitsCentredOn(panel.headY + 19f), GoldTextR, GoldTextG, GoldTextB, 1f)
+    fontSmall.drawText(spriteBatch, sBarkeepRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f), MutedR, MutedG, MutedB, 1f)
+    i = 0
+    while (i < body.length) {
+      fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
+      i += 1
+    }
+    val coin = ItemSprites.coin
+    i = 0
+    while (i < Tavern.Drinks.size) {
+      val ry = panel.goodsY + i * DrinkRowH
+      val price = Tavern.Drinks(i).price
+      val poor = gold < price
+      val textX = left + DrinkIcon + 12f
+      // Its price on its name's line, a coin before it, ending short of its Drink: berry when it is the gold we lack
+      val priceRight = panel.x(BuyBase + i) - 14f
+      val pw2 = fontBody.measureWidth(drinkPrices(i))
+      val priceX = priceRight - pw2
+      if (coin != null) spriteBatch.draw(coin, priceX - PriceCoin - 4f, ry + 22f - PriceCoin / 2f, PriceCoin, PriceCoin, 1f, 1f, 1f,
+        if (poor) 0.55f else 1f)
+      fontBody.drawText(spriteBatch, drinkPrices(i), priceX, fontBody.digitsCentredOn(ry + 22f),
+        if (poor) BerryR else GoldTextR, if (poor) BerryG else GoldTextG, if (poor) BerryB else GoldTextB, 1f)
+      fitted(fontBody, drinkNames(i), textX, ry + 22f, priceX - PriceCoin - 14f - textX, TextR, TextG, TextB)
+      fitted(fontTiny, drinkDescs(i), textX, ry + 45f, priceRight - textX, MutedR, MutedG, MutedB)
+      val can = !enough && !poor
+      label(BuyBase + i, sDrink, if (can) OnGoldR else MutedR, if (can) OnGoldG else MutedG, if (can) OnGoldB else MutedB,
+        key = null, font = fontSmall)
+      i += 1
+    }
+    // The foot: our purse, and how drunk we are
+    if (coin != null) spriteBatch.draw(coin, left, fy - RewardCoin / 2f, RewardCoin, RewardCoin)
+    fontMedium.drawText(spriteBatch, sTavernPurse, left + RewardCoin + 7f, fontMedium.digitsCentredOn(fy), GoldTextR, GoldTextG, GoldTextB, 1f)
+    fontSmall.drawText(spriteBatch, sDrunk, levelX, fontSmall.digitsCentredOn(fy),
+      if (level > Tavern.Sober) AmberR else MutedR, if (level > Tavern.Sober) AmberG else MutedG, if (level > Tavern.Sober) AmberB else MutedB, 1f)
+    label(Primary, sClose, TextR, TextG, TextB, key = "Esc")
+  }
+
+  /** One line of words at (x, centred on cy), drawn smaller if it would run past `room`. */
+  private def fitted(f: GLFontRenderer, words: String, x: Float, cy: Float, room: Float, r: Float, g: Float, b: Float): Unit = {
+    val width = f.measureWidth(words)
+    if (width <= room || room <= 0f) f.drawText(spriteBatch, words, x, f.digitsCentredOn(cy), r, g, b, 1f)
+    else {
+      val scale = room / width
+      f.drawText(spriteBatch, words, x, cy + scale * f.digitsCentredOn(0f), r, g, b, 1f, scale)
+    }
   }
 
   // ── The log ────────────────────────────────────────────────────────────
@@ -367,5 +632,15 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     style.keycap(right - textW - 8f - capW, cy - KeycapH / 2f, "Esc", fontTiny, 0.9f)
     beginSprites()
     fontSmall.drawText(spriteBatch, sClose, right - textW, fontSmall.digitsCentredOn(cy), MutedR, MutedG, MutedB, 1f)
+  }
+}
+
+private[render] object QuestPanelPainter {
+  /** How drunk we are, in a word (design/mmo.md, *Taverns*): what the tavern's card and the HUD say. */
+  def drunkWord(level: Int): String = level match {
+    case Tavern.Tipsy => Messages.t("Tipsy")
+    case Tavern.Drunk => Messages.t("Drunk")
+    case Tavern.Smashed => Messages.t("Smashed")
+    case _ => Messages.t("Sober")
   }
 }

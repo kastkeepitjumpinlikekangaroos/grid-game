@@ -316,6 +316,16 @@ which on this machine is where the driver spends most of its time.
 ## Post-Processing
 Settings in `PostProcessor`: `bloomThreshold`, `bloomStrength`, `vignetteStrength`, `toneMap`.
 
+**The composite's distortion carries a drunk's view too** (design/mmo.md, *Taverns*; render/CLAUDE.md, *The MMO's
+taverns*). The part it is a program for (`DISTORT`, a moment's: a blast's warp) is drawn while a blast shakes the
+air or while the player is drunk (`PostProcessor.drunk` over nothing), and inside it, each under a uniform's branch
+as the warp is, the drunk's: the picture wobbling (two slow sine waves across it), a second image of the scene a
+little way off mixed in (`uDrunkGhost`, which `render/DrunkLook` drifts apart and back together), and after the
+vignette a warmer grade and edges darkening on a beat. No program was added: a frame neither drunk nor shaken is
+drawn by the programs it always was, and one shaken by a blast with nobody drunk has the drunk's branches untaken
+(`uDrunk` is set to nothing whenever the program is drawn). The light map is still read where the scene wasn't
+wobbled, which is a few pixels off at the most and soft anyway.
+
 **The composite is a program per combination of its parts.** It was one shader that branched on
 uniforms for the sharpen, the bloom and its wide half, the light map, the grain, the tone curve
 (ACES, softClip, or a mix), and the moment's effects (an explosion's warp, a hit's colour split and

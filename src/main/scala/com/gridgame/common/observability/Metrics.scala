@@ -239,6 +239,20 @@ object Metrics {
     .setUnit("{item}")
     .build()
 
+  // Bought at a shop of the MMO's world, by item type (server/game Shops)
+  val itemsBought: LongCounter = meter
+    .counterBuilder("gridgame.items.bought")
+    .setDescription("Items bought at a shop of the MMO's world")
+    .setUnit("{item}")
+    .build()
+
+  // Drinks poured, and drunk, at a tavern of the MMO's world (server/game Taverns)
+  val drinksPoured: LongCounter = meter
+    .counterBuilder("gridgame.drinks.poured")
+    .setDescription("Drinks poured at a tavern of the MMO's world")
+    .setUnit("{drink}")
+    .build()
+
   val trapsPlaced: LongCounter = meter
     .counterBuilder("gridgame.traps.placed")
     .setDescription("Traps put on the ground")

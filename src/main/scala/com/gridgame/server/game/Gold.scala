@@ -15,8 +15,8 @@ private[server] final class GoldPile(val id: Int, val x: Int, val y: Int, val am
 /**
  * The gold of a world that doesn't end (the MMO's zones: design/mmo.md, *Gold*). Each player of the
  * world has a purse here from their arrival until they go: empty at the hub, or what they carried
- * through a gate (`Carried.gold`). For now gold is only gathered: nothing is bought with it, and it
- * is gone with the visit.
+ * through a gate (`Carried.gold`). It is spent at a town's shop (`Shops`: design/mmo.md, *Shops*), and is
+ * gone with the visit.
  *
  *  - **A mob drops its gold on the ground as it dies**, where it fell (`Lives.mobKilled` ->
  *    `dropGold`): what its kind is worth (common/model `Gold.droppedBy`: more the harder it is to
@@ -31,6 +31,8 @@ private[server] final class GoldPile(val id: Int, val x: Int, val y: Int, val am
  *    zone and more falls.
  *  - **A quest pays as it is handed in** (`Quests.questRequest`: `QuestDef.reward`), and **the
  *    zone's chest holds a hoard** for whoever opens it (`Chests`): both straight into the purse.
+ *  - **It is spent at a town's shop** (`Shops`, through `pay`): what is bought given and the gold taken
+ *    as one step under the purse's lock.
  *
  * A purse is told to its player alone, by TCP (GOLD PURSE: all they have, what was just earned or
  * dropped, from what and where), and an arrival what they have, so a client's count is the server's.
@@ -113,6 +115,38 @@ trait Gold { this: GameInstance =>
     purse.synchronized {
       purse.gold = Coin.plus(purse.gold, amount)
       tellPurse(player, purse.gold, amount, source, x, y)
+    }
+  }
+
+  /**
+   * `player` pays `price` for what `give` hands them (an item into their inventory: true, or false with no
+   * room for it), bought from whoever sells it standing at (x, y) (`item`, its ItemType id, is what the
+   * word says was bought: design/mmo.md, *Shops*). Under the purse's own lock, so whether the gold is
+   * there, the giving and the taking of it are one step, and the word to the player (a PURSE that SPENT)
+   * goes in its order with every other change of their purse. What came of it: [[Gold.Paid]],
+   * [[Gold.Poor]] (not enough gold: nothing given) or [[Gold.NoRoom]] (`give` gave nothing: nothing
+   * taken). Only in a world that doesn't end.
+   */
+  private[game] def pay(player: Player, price: Int, item: Byte, x: Int, y: Int)(give: => Boolean): Byte =
+    payFor(player, price, give)(left => GoldPacket.spent(outbox.nextSeq(), player.getId, left, price, item, x, y))
+
+  /**
+   * [[pay]]'s step, whatever is paid for: `give` asked once the gold is there, and if it gave, the price
+   * taken and the player told the PURSE `word` makes of all they have left (a drink's, which says how drunk it
+   * left them: `Taverns`). The same lock, the same answers.
+   */
+  private[game] def payFor(player: Player, price: Int, give: => Boolean)(word: Int => GoldPacket): Byte = {
+    if (!persistent || player == null || price < 0) return Gold.Poor
+    val purse = purseOf(player.getId)
+    purse.synchronized {
+      if (purse.gold < price) Gold.Poor
+      else if (!give) Gold.NoRoom
+      else {
+        purse.gold -= price
+        try outbox.sendRaw(word(purse.gold).serialize(), true, player)
+        catch { case _: Exception => }
+        Gold.Paid
+      }
     }
   }
 
@@ -277,4 +311,9 @@ trait Gold { this: GameInstance =>
 object Gold {
   /** A player's gold in a world: read and changed under its own lock. */
   private[game] final class Purse { var gold = 0 }
+
+  // What came of paying for something (`pay`)
+  private[game] final val Paid: Byte = 0
+  private[game] final val Poor: Byte = 1
+  private[game] final val NoRoom: Byte = 2
 }

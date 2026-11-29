@@ -21,7 +21,10 @@ stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). A
 zone's town has **people of its own walking its streets**, who keep its peace: whoever strikes another
 player there is wanted, and every one of them comes for them (*Townsfolk*); and each town has **a shop, a
 tavern and a bank** to walk into, each building's inside a zone of its own, its peace kept by people
-of its own (*Buildings*). And in each town **a traveller waits to be taken home** to the zone whose ground
+of its own (*Buildings*); and since 2026-11-29 **the shop's keeper sells**, behind its counter, the items
+that lie on the ground, for gold: a heart for what a fight drops, the rest for what an errand pays
+(*Shops*), and **the tavern's barkeep pours a cheap beer**, drunk at the bar: the drinker's room sways and
+doubles, and everyone sees them sway and hiccup (*Taverns*). And in each town **a traveller waits to be taken home** to the zone whose ground
 is theirs: one player in the world at a time takes them, and they walk with whoever took them, fight
 the mobs that fight either, come back with them if they die, and if they are killed (by a mob, or by
 anyone else for the mischief of it) the escort has failed and they are back where they waited for
@@ -1453,7 +1456,7 @@ fighting over trying to escort the character which is fun".
 
 ## Gold
 
-Money, for now only to be gathered and fought over (built 2026-11-25, the owner's ask: "the concept
+Money, gathered, fought over and, since 2026-11-29, spent at a town's shop (*Shops*) (built 2026-11-25, the owner's ask: "the concept
 of gold ... unusable, only collectable for now. Every mob should drop gold and should drop more if
 they're harder to kill. Quests similarly should give the player gold and should give them more if the
 quest was harder"; and chests, *The chest*, below; gold "does not need to persist between connections
@@ -1463,8 +1466,9 @@ ground to be picked up when mobs are killed. this incentivizes players to fight 
 ground which is fun. A player should similarly drop all their gold when they die").
 
 - **A purse is a number its zone's server keeps for each player** (`server/game/Gold`), from their
-  arrival until they go: nothing at the hub, or what they carried through a gate. Nothing is bought
-  with it yet.
+  arrival until they go: nothing at the hub, or what they carried through a gate. It is spent at a
+  town's shop (*Shops*), the gold taken and the item given as one step under the purse's own lock
+  (`Gold.pay`).
 - **Every mob drops gold as it dies, more the harder it is to kill** (`common/model` `Gold.droppedBy`):
   a coin for every ten of its health, and one for every five its blow does, which is what it is to
   stand in front of. Worked out from the mob's own numbers, so one made tougher drops more without
@@ -1510,7 +1514,7 @@ ground which is fun. A player should similarly drop all their gold when they die
   straight into the purse of whoever opens it.
 - **A purse is told to its player alone, by TCP** (`GOLD` PURSE, 0x1A: common/protocol/CLAUDE.md):
   all they have, how much of it is news, what the news is (picked up off the ground, a quest's pay,
-  the chest's hoard, or dropped by dying) and where in the world. An arrival is told what they have,
+  the chest's hoard, dropped by dying, or spent at a shop, with what was bought) and where in the world. An arrival is told what they have,
   with no news (so a client's count is its zone's), and nobody else is ever told what anyone
   carries. A purse changes and is said under its own lock, so what a player is sent is in the order
   things happened.
@@ -1854,9 +1858,12 @@ nine, the seven that are arenas getting buildings of their own).
   seconds (`TownsTest`: under ten).
 - **A death inside brings a player back inside** (`worldSpawn`: the spawn points of the region they
   fell in, which is the room's), as a death in a town brings them back in the town; and drops their purse
-  there, as anywhere (*Gold*). Nothing else of the world is inside: no mobs, no quest giver, no chest.
-- **Nothing is done inside yet** but being there, and keeping the peace: no buying, banking, eating or
-  drinking (*Not built yet*).
+  there, as anywhere (*Gold*). Nothing else of the world is inside: no mobs, no quest giver, no chest,
+  and **no item lying on the floor** (`GameInstance.insideABuilding`, its one region named as a building
+  is: the item spawner puts none down there; since 2026-11-29: three a minute up to forty had lain on every
+  room's floor, free for the taking beside the shop's keeper who sells them).
+- **A shop's keeper sells** (*Shops*, below) **and a tavern's barkeep pours a beer** (*Taverns*); **nothing else is
+  done inside yet** but being there and keeping the peace: no banking or eating (*Not built yet*).
 - **On the client** a building's inside is a zone like any other (`WorldRegistry.mmoZoneAt` reads the
   CROSSING's number, the fade letters its name in gold), drawn under a background of its own,
   `indoors`: a warm dark behind the cut-away room, graded as the dark maps are (the art's own colours,
@@ -1864,6 +1871,217 @@ nine, the seven that are arenas getting buildings of their own).
   doorway's glow, shots and players lighting it). **Over each door is a plate** (`world/DoorPainter`,
   drawn over the finished frame with the name plates): the kind of building in gold ("Tavern", in the
   player's language) over its own name, and inside, "Way out" over the town it leads to.
+
+## Shops
+
+A town's shop sells, for gold, the items that lie on the ground (built 2026-11-29, the owner's ask: "make it
+so you can spend your gold to buy items at the shop. We should be able to buy the same items which drop on
+the map. Hearts should be cheap, and the rest should be reasonably expensive so players are mindful that
+items are valuable").
+
+- **Fourteen keepers, one behind each shop's counter** (`common/model` `NpcDef`, ids 84 to 97, each with
+  the building they keep, `keeps`, and a word they say as their card comes up, `greeting`; `NpcDef.keeperOf`,
+  `keepers`). One of the world's people as a quest giver is, drawn as a roster character's look, but with no
+  quest: their talk is their shop's goods. My picks, every one (who, what they are, the look, the word):
+
+  | Town's shop | Keeper | What they are | Wears |
+  |---|---|---|---|
+  | The Trapper's Lodge (the Tundra) | Grizzle | Trapper and Trader | the Avalanche |
+  | The Forester's Store (the Wildwood) | Burdock | Forager and Peddler | the Beetle |
+  | The Chandlery (the Archipelago) | Finn | Ship's Chandler | the Shark |
+  | The Bone Market (the Necropolis) | Old Rattles | Bone Merchant | the Skeleton King |
+  | Guildhall Provisions (the Citadel) | Flint | Provisioner of the Guildhall | the Golem |
+  | The Supply Depot (the Colony) | Nanette | Depot Quartermaster | the Nanoswarm |
+  | The Forge Goods (the Cinderlands) | Kiln | Forge Merchant | the Inferno |
+  | The Caravan Bazaar (the Dunes) | Selket | Bazaar Trader | the Scorpion |
+  | The Agora Emporium (the Acropolis) | Stheno | Merchant of the Agora | the Medusa |
+  | The Curio Cabinet (the Hollow) | Ebenezer | Collector of Curios | the Phantom |
+  | The Floating Market (the Tangle) | Anansi | Trader of the Floating Market | the Spider |
+  | The Fletcher's Loft (the Aerie) | Kestrel | Fletcher | the Hawk |
+  | The Lantern Market (the Shogunate) | Mujina | Lantern Seller | the Shapeshifter |
+  | Byte and Bolt (the Metropolis) | Patch | Parts Dealer | the Glitcher |
+
+  No look is anyone else's of the world's people (`QuestTest`). The taverns have their barkeeps (*Taverns*), and
+  the banks nobody yet.
+- **Where they stand is the shop's map's** (`npcs` in `worlds/realm/<town>_shop.json`;
+  `scripts/generate_interiors.py`, `KEEPERS`, `k` in the shop's plan): behind the middle of its counter, the
+  counter (or, in the Dunes' bazaar and the Acropolis's emporium, a stall) the cell in front of them toward the
+  door, so a buyer stands before it, two or three cells from them, and the counter's top is drawn over the
+  keeper's legs. The spawn point that stood behind the counter moved to the room's far left. `map_audit.py`
+  (`_keeper_problems`) and `WorldMapsTest` (`everyShopHasItsKeeperBehindItsCounter`, `ZoneDoors.insideProblems`)
+  hold every shop to one keeper, who `NpcDef.keeperOf` says it is, on open floor behind its counter, with
+  floor walked to from the room before the counter within a talk of them, three cells from every spawn point;
+  and every tavern and bank to nobody.
+- **What a shop sells, and for how much** (`common/model` `Shop`: `Goods`, `priceOf`; every shop the same,
+  my call): every item that lies on the ground, in the order the tray holds them (the keys 1 to 5):
+
+  | Item | Price | What its row says it does |
+  |---|---|---|
+  | Heart | 25 | Heals you to full health |
+  | Star | 200 | Jumps you to where you aim |
+  | Gem | 150 | Three shots at once, twice as fast, for five seconds |
+  | Shield | 250 | Nothing can hurt you for five seconds |
+  | Fence | 150 | A fence three cells wide where you aim |
+
+  The numbers are mine, set against what gold comes in (*Gold*): a heart costs no more than any mob that
+  lumbers drops (26 to 34), three to five of the ones that run, so one is had after any fight; each of the
+  rest about what a quest pays (80 to 870, most 150 to 500: four hearts and more, at least the least a quest
+  pays, never more than the most), dearer the more it can turn a fight: the gem and the fence, then the star
+  (a way out, carrying a purse that a death drops whole), then the shield, the dearest. `ShopTest` holds the
+  prices to those rules from the mobs' and the quests' own numbers, so a mob or a quest retuned past them
+  says so. What each does is its `ItemType.description`, which the card says beside it (`item.<id>.desc` in
+  the catalogs).
+- **F by the keeper brings up their goods** (`QuestPanel.openTalk`, which opens the shop for a keeper:
+  `openShop`; the prompt over the tray says "F  Buy from Flint"): a card where the talk stands, against the
+  window's right side, clear of us and the keeper in the middle. Their portrait, name and word; a row for each
+  item, its picture in a well, its name and its price beside a coin on one line, what it does under them, and
+  Buy; our purse and how many items we carry at its foot, and Close. **A row we haven't the gold for** has its
+  price in berry, its coin dimmed and its Buy dimmed; **with no room to carry more**, every Buy is dimmed and
+  the count is in the tray's gold (`10/10 items`). It stays up as we buy, one item a press, until it is closed,
+  we walk off, a click lands off it or another key of the game is pressed, as any card. A click on a Buy buys
+  one; the arrows (and a controller's pad) go down the rows' Buy buttons to Close and back, F, Enter or A
+  pressing the one they are on; F or Enter with the keyboard on nothing closes it.
+- **Bought by asking** (`GameClient.buyItem`): a GOLD BUY to the zone's server naming the item and **the price
+  the card showed**. Nothing changes on the client until the server says (its purse, its inventory). Without
+  the gold, or with no room, nothing is sent and the HUD says why ("Not enough gold: a Shield costs 250",
+  "Inventory full: use an item to make room"): the server would say the same.
+- **The server judges it** (`server/game` `Shops.shopRequest`, from `ChestRequests`): an item a shop sells, the
+  player alive and standing within a talk of a keeper of this zone's (`Shop.keeperNear`: `Quest.TalkCells` and
+  the server's `TalkSlackCells`, the nearest who keeps a shop; a quest giver sells nothing), **the price the one
+  the player was shown** (a client whose prices aren't the server's is refused, `PRICE`, rather than charged
+  what they didn't agree to), the gold in their purse and room in their inventory. **The gold taken and the
+  item given are one step** (`Gold.pay`, under the purse's lock, and inside it the inventory's,
+  `ItemManager.giveIfRoom`): two requests at once with the gold for one buy one, a pickup on the tick's thread
+  at the same moment never makes an eleventh item, and the purse's word goes in its order with every other.
+  Bought, the player is told by TCP: their purse (GOLD PURSE, `SPENT`: all they have left, what it cost, what
+  it was, where the keeper stands), then the item, as any item put in an inventory (ITEM_UPDATE INVENTORY,
+  under the server's own number for it, which is what using it names). The journal says what was bought and
+  for how much, `gridgame.items.bought` counts it by item. Refused, the player is told why (GOLD BUY_REFUSED:
+  `ShopRefusal`, TOO_FAR, NOT_SOLD, POOR, FULL, DEAD, PRICE), and so are the journal and
+  `gridgame.validation.failed` (kind `shop`). A match that is no world takes no request and says nothing.
+- **On the client** a purchase is a notice in the gold of news ("Bought a Shield for 250 gold") and the sound of
+  coins changing hands (`coins`, the one gold picked up makes), the purse's sum and the tray's count changing
+  with the server's word; no gain rises from anywhere. A refusal the player can mend (POOR, FULL, TOO_FAR,
+  PRICE) is a notice in a refusal's berry; DEAD and NOT_SOLD say nothing. **Over every keeper's plate hangs a
+  coin**, the items' own, bobbing in a soft gold glow, where a quest giver's mark would be (`NpcPainter`):
+  what is done here is spent.
+- **A fence goes up on no gate's pad, a building's door's among them, nor within two cells of one**
+  (`Crossing.FenceClearCells`, `WorldData.nearAPad`, in `ItemRequests.placeFence`; since 2026-11-29). A shop
+  sells fences, a fence never comes down in a world that doesn't end (*Not built yet*), and an inside's door is
+  three cells wide: one fence across it, or across the floor just inside it, shut whoever was inside in until
+  the zone closed. The cells of a fence that are clear of every pad still go up; one with none is given back,
+  as any fence the server refuses.
+- **Carried and lost as any item**: what is bought is the player's inventory, carried through a gate and
+  emptied by a death (design/combat.md, *Item Types*); gold spent is gone from the purse a death would have
+  dropped.
+- **What it costs a zone's server is a look through its people and a purse's lock a request**: no clock,
+  nothing per tick. A building's inside now spawns no items, which is a little less.
+
+## Taverns
+
+A town's tavern pours a cheap beer, drunk there and then, and whoever drinks it is drunk for a while: the room
+sways and doubles on their own screen, and everyone sees them sway and hiccup (built 2026-11-29, the owner's ask:
+"We just made it so we can buy items from the shop, now we want to make it so you can buy cheap beer from the
+tavern. There should be some fun visuals when you drink to make it fun").
+
+- **Fourteen barkeeps, one behind each tavern's bar** (`common/model` `NpcDef`, ids 98 to 111, each keeping the
+  tavern, `keeps`, `keepsTavern`, and saying a word as their card comes up, `greeting`; `NpcDef.keeperOf`). Drawn
+  and plated as a shop's keeper is, but with a mug of beer over their plate where a keeper has a coin. My picks,
+  every one (who, what they are, the look):
+
+  | Town's tavern | Barkeep | What they are | Wears |
+  |---|---|---|---|
+  | The Frosted Mead Hall (the Tundra) | Ulfa | Keeper of the Mead Hall | the Fenrir |
+  | The Mossy Stump (the Wildwood) | Mother Burl | Brewer of the Stump | the Treant |
+  | The Salty Gull (the Archipelago) | Barnacle | Landlord of the Salty Gull | the Kraken |
+  | The Last Rites (the Necropolis) | Grimsby | Undertaker and Barkeep | the Ghoul |
+  | The Crown and Tankard (the Citadel) | Old Garrick | Landlord, Once a Knight | the Revenant |
+  | The Airlock Cantina (the Colony) | Zed | Cantina Bartender | the Voidwalker |
+  | The Ember Hearth (the Cinderlands) | Ash, Char and Cinder | Keepers of the Hearth | the Cerberus |
+  | The Thirsty Camel (the Dunes) | Zahra | Innkeeper of the Caravans | the Chimera |
+  | The Laurel Cup (the Acropolis) | Brontes | Keeper of the Laurel Cup | the Cyclops |
+  | The Headless Horseman (the Hollow) | Headless Hal | Landlord of the Horseman | the Dullahan |
+  | The Croaking Frog (the Tangle) | Glimmer | Barkeep of the Frog | the Jellyfish |
+  | The Thunderhead (the Aerie) | Hoarfrost | Barkeep of the Thunderhead | the Frostbite |
+  | The Jade Teahouse (the Shogunate) | Kage | Master of the Teahouse | the Shadowfiend |
+  | The Neon Noodle (the Metropolis) | Lumen | Noodle-Bar Cook | the Photon |
+
+  **One look is worn twice**: the world's people are 112 and the roster has 111 looks for them (not the Wizard's),
+  so Mother Burl wears the Treant's, as Old Oakheart does, adrift in the Archipelago. `QuestTest` holds every other
+  look to one wearer, and a barkeep's to nobody else's in their own town (its zone and its buildings' insides) and
+  no other keeper's. The thirteen looks nobody wore went to the other thirteen.
+- **Where they stand is the tavern's map's** (`npcs` in `worlds/realm/<town>_tavern.json`; `scripts/generate_interiors.py`,
+  `KEEPERS`' taverns, `k` in the tavern's plan): behind the middle of the bar, the bar the cell in front of them
+  toward the door, so a drinker stands before it, two or three cells from them. The spawn point that stood behind
+  the bar moved into the room before it. `map_audit.py` (`_keeper_problems`) and `WorldMapsTest` hold every tavern,
+  as every shop, to its one keeper behind its counter, and every bank to nobody.
+- **What a tavern pours, and for how much** (`common/model` `Tavern`: `Drinks`, a `Drink` each; every tavern the
+  same, my call): a beer, five gold. Cheap, the ask: a fifth of a heart, what the least of the mobs drops (a
+  Scarab's five), and six of them, all a barkeep pours anyone at once, for less than the least a quest pays.
+  `TavernTest` holds it to those.
+- **Drunk there and then, not carried** (my call: a drink is to be drunk at the bar, and an item to carry would
+  have taken a slot of the tray and a key of its own, and lain on the ground). Nothing in the game is changed by it:
+  not a step, a shot, a blow or an aim; drunk is something to see (the owner's "fun visuals").
+- **How drunk is a time** (`Tavern`): each drink puts `MsPerDrink`, forty seconds, more of it in its drinker,
+  counted from now or from when the last would wear off, whichever is later; **the drinks in someone** are the
+  time left over forty seconds, up (`drinksIn`); and **how drunk** is told as a level (`levelOf`): tipsy at one
+  drink, drunk at two or three, smashed at four and more. **Six in them is enough** (`MostDrinks`): no barkeep
+  pours a seventh until one has worn off, and says so. Six drinks are four minutes, the first and a half smashed.
+  It wears off as the time passes, **a death takes all of it away** (the next life starts sober, as a town's
+  wanting someone ends at a death), and it is **carried through a gate and a door** (`Carried.drunkMs`, `drunk` in
+  what crosses the control link), so whoever has drunk stumbles out of the tavern into the town still swaying. The
+  world gone into afresh starts sober, as it starts with no gold.
+- **F by the barkeep brings up their drinks** (`QuestPanel.openTalk`, which opens the tavern's card for a barkeep:
+  `openTavern`; the prompt over the tray says "F  Order a drink from Old Garrick"): the shop's card in the same
+  place, the barkeep's portrait, name and word, a row for the beer (its mug in a well, its name and price beside a
+  coin, what it is under them, and Drink), and at its foot our purse and **how drunk we are**, a word in the beer's
+  amber (sober, tipsy, drunk, smashed) and a pip for each drink in us of the six. It stays up as we drink, one a
+  press. Drink is dimmed without the gold, or with six in us.
+- **Poured by asking** (`GameClient.orderDrink`): a GOLD DRINK to the zone's server naming the drink and the price
+  the card showed. Without the gold, or with six in us as far as we know, nothing is sent and the HUD says why
+  ("Not enough gold: a Beer costs 5", "Old Garrick won't pour you another: you've had enough"); the server would
+  say the same.
+- **The server judges it** (`server/game` `Taverns.drinkRequest`, from `ChestRequests`): a drink a tavern pours,
+  the player alive and within a talk of a barkeep of this zone's (`Tavern.barkeepNear`, with the server's slack: a
+  shopkeeper pours nothing and a barkeep sells nothing), the price the one shown (`PRICE` otherwise), fewer than six
+  in them (`HAD_ENOUGH`), and the gold in their purse. **The gold taken and the drink put in them are one step**
+  (`Gold.payFor`, under the purse's lock, and inside it the drink, under the drinkers' map's own lock for them,
+  `pour`): two orders at once with the gold for one, or room for one more, pour one. Poured, the drinker is told
+  their purse by TCP (GOLD PURSE, `DRANK`: what it cost, which drink, where the barkeep stands, how long they are
+  drunk for now); **everyone in sight is told it was drunk** (GOLD DRANK: by whom, where, which, how drunk now and
+  for how long), the drinker too wherever they are; and how drunk they are as that changes. The journal says what
+  was drunk, and `gridgame.drinks.poured` counts it. Refused, the player is told why (GOLD DRINK_REFUSED,
+  `ShopRefusal`), and so are the journal and `gridgame.validation.failed` (kind `tavern`).
+- **How drunk everyone is goes on every update about them** (`PlayerSync.playerFlags2`: bits 5 and 6 of byte [49],
+  `Tavern.flagsOf`), from the server's own list of who has drink in them and until when (`Taverns`); and as a level
+  changes (a drink, one wearing off, carried in), everyone in sight is told their state and they by TCP, as a town's
+  wanting someone is told. It wears off on the player tick (`wearOff`, every 200ms), told once a change; nobody
+  with drink in them, it looks at nobody.
+- **On the client** (render/CLAUDE.md, *The MMO's taverns*; `world/DrunkPainter`, `DrunkLook`):
+  - **Drinking**, as everyone in sight sees it from the DRANK: the tavern's mug comes up from the drinker's hip to
+    their mouth, tips back, three gulps with foam flying off its rim, and down again and gone with a puff of
+    bubbles, a second and a half.
+  - **Drunk**, as everyone sees it from the level on their updates, eased in over a few seconds as it takes hold
+    and out more slowly (`Drunkenness`): their figure sways, leaning from side to side about its feet, the drunker
+    the further; past tipsy they **hiccup** now and then, hopping, "hic!" popping out beside their head (in windows
+    of 3.2 seconds, each their own: in two windows of five drunk, four of five smashed).
+  - **On the drinker's own screen**: the room sways under the HUD (the camera's own sway, so the mouse is read
+    into the world where it is drawn and every aim and shot goes where it always did), wobbles as if seen through
+    the bottom of a glass, doubles past tipsy (a second image drifting apart and back together), goes warmer and
+    rosier, its edges darkening on a slow beat; beer's bubbles rise up the sides of the screen, more the drunker;
+    a hiccup jolts the view. A pill beside the purse says how drunk, with a mug rocking in it and a pip for each
+    drink left in us. The HUD itself never sways or doubles.
+  - A drink is heard as the coins of gold changing hands; nothing else of it is heard yet (*Not built yet*).
+- **What it costs a zone's server** is a look through its people and a purse's lock an order, and on the player
+  tick a look at whoever has drink in them (nobody, nothing). An update about anyone asks one map whether they are
+  drunk, a look that is nothing while nobody is. On the client, drunk, the composite's distortion is drawn (as a
+  blast's warp is) and three things more a pixel, and the figures that sway are drawn as sheared quads: nothing
+  allocated, and sober, every frame drawn as it was. Measured (render bench in the Citadel's tavern at High, its
+  firefight of sixteen, two runs each way back to back, 2026-11-29): building a frame 2.5-2.6 ms drunk or sober, the
+  GPU 9.8-9.9 ms sober and 10.0-10.1 drunk (the second read of the scene), 3.7-3.8 KB allocated a frame either way
+  (the bench's own); and the golden frames drawn with the composite before the drunk's parts went in and after are
+  the same bytes in 389 of the 390 in which we aren't drunk, the last differing only by the wanted pill's dot, whose
+  scene timed it on the wall clock (since put on the frame's).
 
 ## Bots
 
@@ -2824,11 +3042,12 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
 - **A world bigger than 1,000 cells a side**: a `Position` is held to `Constants.GRID_SIZE`
   (1,000), and a step carries two bytes of each (65,535).
 - **Fences never come down**: in a world that doesn't end they gather for as long as anyone is in
-  it.
+  it. Since a shop sells them none goes up on or beside a gate's pad or a door (*Shops*), but a pass is
+  eleven cells wide, and four fences across one stand there for good.
 - **A map of the world** to find one's way by.
-- **More of the gold** (*Gold*, *The chest*, the first of it): **something to spend it on, and
-  somewhere to put it**, which is what it is for: now that a death drops all of it, a purse is only
-  ever what its player has kept alive with, and nothing makes it safe; **kept past a visit** (a purse
+- **More of the gold** (*Gold*, *The chest*, the first of it): **somewhere to put it** (it is spent at a
+  shop since 2026-11-29: *Shops*): now that a death drops all of it, a purse is only ever what its player
+  has kept alive with, and nothing makes it safe but spending it; **kept past a visit** (a purse
   is the zone's while its player is in the world, as a quest log is: the same question, and the same
   answer when it comes); **gold told with the tick's datagram** where many are in sight (a pile is
   two TCP frames to each watcher, falling and going, which in a zone's crowd is what a KILL was
@@ -2879,12 +3098,25 @@ players' packets handed in directly, and no heartbeats): the M4, the server's ow
   a sound as a town turns on someone; what they cost a zone's server measured with a crowd in the hub,
   and the yardstick's rows run again with them in it.
 - **More of the buildings** (*Buildings*, the first of them): what each is for, which the owner said
-  comes next: buying in a shop (what gold is to be spent on), depositing gold in the bank of the town
-  (which would make a purse safe from a death: the bank of a town, so whose bank holds what is a
-  question for then), and drinking and buying food in a tavern; someone behind each counter to deal
-  with (the quest givers' cards are the way it would be done); every number played and moved (a
-  hundred seats, eight, five and six people inside); a sound for a door; what an inside costs measured
-  with a crowd in it beside its town on one server.
+  comes next: depositing gold in the bank of the town (which would make a purse safe from a death: the
+  bank of a town, so whose bank holds what is a question for then), and buying food in a tavern (its drink
+  is built: *Taverns*), someone behind each bank's counter (a keeper, `NpcDef.keeps`, as a shop and a tavern
+  have);
+  every number played and moved (a hundred seats, eight, five and six people inside); a sound for a door;
+  what an inside costs measured with a crowd in it beside its town on one server.
+- **More of the shops** (*Shops*, the first of them): every price played and moved (my numbers, set against
+  gold's, played by nobody); goods of a town's own, or dearer and cheaper from town to town; selling back, and
+  buying more than one at a press; the world's own bots buying (they carry gold, and spend none); sheets of
+  their own for the keepers, who wear roster characters' looks, and words of their own as each sale is made;
+  a sound of its own for a purchase (it is the coins of gold picked up); and the keeper's plate and the shop's
+  card kept from covering each other on a narrow window.
+- **More of the taverns** (*Taverns*, the first of them): every number played and moved (five gold, forty
+  seconds a drink, six at once, the levels' bounds; how far the room sways and doubles, how often anyone
+  hiccups: mine, looked at in still frames and not yet played); more to drink (a drink of a town's own, food,
+  rounds bought for someone else), and whether drink should do anything but look so (an aim that wanders, a
+  step that staggers: the owner asked for visuals, and nothing in the game is changed by it); sounds of their
+  own (a gulp, a hiccup: a drink is heard as coins); sheets of their own for the barkeeps, who wear roster
+  characters' looks (one of them twice); and the world's own bots taking a drink (they carry gold, and spend none).
 - **More of the bots** (*Bots*, the first of them): every number played and moved (thirty a zone and one
   fewer a player, three at the least, after ten were met hardly ever; one in five setting upon whoever it
   sees, sixteen cells off; a bot in eighteen of those it sees; how hurt before it walks off; how long it
@@ -2932,7 +3164,82 @@ to the tavern's door) and `RealNetworkTest` (e2e, on the zone server inside a se
 client walking from the Citadel's tavern's door into the Crown and Tankard, standing inside its door among
 its people, and back out where she went in). Each rule was broken by hand to see its test fail. How it looks
 is the golden frames' `doors_<zone>` (each town's tavern door as someone comes out of it) and
-`inside_<town>_<building>` (all thirty rooms).
+`inside_<town>_<building>` (all forty-two rooms, each shop's keeper behind its counter since 2026-11-29).
+
+Shops: `ShopTest` (common: every item that lies on the ground sold, once, in the tray's order, each with
+a price and words for what it does; a heart the cheapest and no more than any mob that lumbers drops, the
+rest four hearts and more, at least the least a quest pays and no more than the most, the shield the
+dearest; the gem's and the shield's five seconds the constants'; a keeper for every town's shop, in the
+order the insides are, alone in it, with a word and no quest, ids after everyone with a quest, nobody keeping
+a tavern, a bank or a zone; a buyer within a talk of the nearest keeper, the server's slack, a quest giver
+selling nothing), `QuestTest` (a keeper has no quest; the givers six a zone as before), `ContentCatalogTest`
+(each keeper's word and each item's words in English as the model says and in every language), `ShopsTest`
+(server, on a clock of the test's own, a room of the test's own named as the Citadel's shop with Flint at
+its counter and Captain Aldric across it: a shield bought, the purse's word then the item's, its number
+the server's own, the journal's line; everything a shop sells at its price down to the last coin, then
+refused; a coin short refused, nothing taken or given, and bought with it; a full inventory refused,
+nothing taken; six and a half cells off the keeper taken and seven refused, by a quest giver refused; no
+keeper in the zone, the dead, an item no shop sells and every price but the shop's refused, each in the
+journal; nothing said in a match; a heart bought and used; a purse's words in order with gold picked up
+between; two asking at once with the gold for one, a hundred and fifty times, one bought; a pickup at the
+moment of buying, a hundred and fifty times, never an eleventh item and only what was given paid for; no
+item spawned on a building's floor and ten on a town's; no fence on a door's pad or within two cells of it,
+given back, three cells in put up, one off its corner running toward it only its cells clear of the door:
+fifteen rules broken by hand, every one caught), `QuestPanelTest` (render: a keeper's talk their goods, each
+row's Buy asking for one of its item and the card staying up, Close asking nothing, the keyboard down the
+rows to Close and back, F with nothing on the keyboard closing it, laid out on four windows against the
+right and its controls inside it one under another, put away as we walk off, by someone else or a click
+off it), `GameClientShopTest` (the client through the real keyboard handler: F by the keeper their goods,
+the keyboard down to the shield and F buying it at its price, nothing changed until the server says; its
+word our gold, a notice of what was bought, coins heard, no gain rising, someone else's nothing; without the
+gold or the room nothing asked and the HUD saying why, a use making room; nobody to buy from by a quest
+giver or too far from the keeper; a refusal the player can mend said, one they can't or someone else's
+not), `WorldMapsTest` (every shop's keeper the one person in it, behind its counter, someone to buy from
+before it, three cells from every spawn point; nobody in a tavern or a bank; each broken by hand on a copy
+of the Citadel's shop), `PacketRoundTripTest` (a BUY, a PURSE that SPENT, every refusal) and
+`RealNetworkTest` (e2e, on the zone server inside a server started alone: a real client walking through
+the Citadel's shop's door, Flint where both ends' maps stand him, a shield and two hearts bought with 300
+gold, both ends agreeing on her purse and her inventory, a fourth not asked for, a heart used). How it looks
+is the golden frames' `shop_keeper_<town>` (each keeper behind their counter, the coin over their plate, the
+prompt), `shop_card` (the gold for all of it), `shop_card_poor` (the gold for some, the keyboard on a row),
+`shop_card_full` (no room), `shop_bought` and `shop_too_poor`; `--lang=ko` and `zh_CN` for how the words fit.
+
+Taverns: `TavernTest` (common: a beer, the one drink, cheaper than a heart and no dearer than the least a mob
+drops, six for less than the least a quest pays; how many drinks so much time is and each level on the millisecond
+it begins; six enough and a seventh poured once one has worn off; another's time counted from now or from the last;
+the level in two bits of their own, none a town's wanting someone uses; a barkeep for every town's tavern, in the
+order the insides are, alone in it, with a word and no quest, ids after the shopkeepers'; a drinker within a talk
+of the nearest barkeep, the server's slack, a shopkeeper and a quest giver pouring nothing and a barkeep selling
+nothing; the look eased in, out more slowly, from wherever it had got to, and reset), `QuestTest` (no look twice
+but one barkeep's, never someone's of their own town or another keeper's), `TavernsTest` (server, on a clock of
+the test's own, a room of the test's own named as the Citadel's tavern with Old Garrick at its bar and Flint
+across it: a beer poured, the purse's word and then everyone's DRANK and the level, the journal's line; six adding
+up level by level, told only as it changed, a seventh refused until one has worn off, to the millisecond; drink
+wearing off on the player tick, each level told once to the drinker and everyone else, then nothing; every update
+about them saying how drunk and nothing else of it; each refusal and nothing taken; a barkeep selling no items; a
+room with no barkeep; nothing said in a match; a death sobering them, the next life told sober and drinking afresh
+from one; carried out through a door, by the control link and back, into the town and told there, an arrival
+afresh sober; a leaver forgotten; two at once with the gold for one, and with room for one more, a hundred and
+fifty times each, one poured: five rules broken by hand, every one caught), `PacketRoundTripTest` (a DRINK, a
+PURSE that DRANK, a DRANK at every level, every refusal), `QuestPanelTest` (render: a barkeep's talk their drinks,
+Drink asking for one and the card staying up, the keyboard, laid out on four windows, put away as we walk off),
+`DrunkLookTest` (render: nothing of it sober; a figure's lean and sway within bounds, never jumping, each their own;
+hiccups only past tipsy and about as often as meant, the same for anyone drawing them, a room's at many moments;
+the drinker's view swaying and doubling within bounds and not at all tipsy; nothing allocated),
+`GameClientTavernTest` (the client through the real keyboard handler: F by the barkeep their drinks, Drink asked
+at its price and nothing changed until the server says; its word our gold, a "Cheers!", coins heard, how long for;
+the DRANK ours and someone else's; how drunk from the updates, eased; without the gold or with six in us nothing
+asked and the HUD saying why; each refusal the player can mend said; nothing poured by a shopkeeper; our death and
+a new match sobering us), `ContentCatalogTest` and `MessageCatalogTest` (each barkeep's word and the beer's words in
+every language, no plain apostrophe in formatted text), `WorldMapsTest` (every tavern's barkeep the one person in
+it behind its bar; a tavern with nobody and a bank with somebody each found) and `RealNetworkTest` (e2e, two real
+clients walking through the Citadel's tavern's door, Alice drinking two beers and drunk on both screens, Bob seeing
+her drink each, and Alice walking back out into the town still drunk on both ends). How it looks is the golden
+frames' `tavern_keeper_<town>` (each barkeep behind their bar, the mug over their plate, the prompt), `tavern_card`,
+`tavern_card_tipsy` (the pill beside the purse, the notice), `tavern_had_enough`, `tavern_drinking` (the mug at our
+mouth mid-gulp), `tavern_tipsy`, `tavern_drunk` and `tavern_smashed` (the room swaying, wobbling and doubling for us
+more and more, a crowd at the bar, hiccups) and `tavern_crowd` (the same crowd as a sober drinker sees it);
+`--lang=ko` and `zh_CN` for how the words fit.
 
 Bots: `WorldBotTest` (common: one told by its id alone from a player, a lobby's bot, a mob, a town's
 people and a traveller, the id a bot's and no mob's, a server's numbers coming round), `WorldBotsTest`

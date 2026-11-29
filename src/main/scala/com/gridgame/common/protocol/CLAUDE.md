@@ -85,7 +85,7 @@ Its payload:
 | [43] | character id |
 | [44] | team id |
 | [45-48] | server moves (see *Position authority*) |
-| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bit 4 wanted by a town of the MMO's world (`Townsfolk.WantedFlag`: design/mmo.md, *Townsfolk*; from the server only), bits 5-7 free |
+| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bit 4 wanted by a town of the MMO's world (`Townsfolk.WantedFlag`: design/mmo.md, *Townsfolk*; from the server only), bits 5-6 how drunk (`Tavern.flagsOf`, `levelIn`: 0 sober, 1 tipsy, 2 drunk, 3 smashed: design/mmo.md, *Taverns*; from the server only), bit 7 free |
 | [50-51] | aim angle, `angle / 2pi * 65536` (`PlayerUpdatePacket.encodeAimAngle`) |
 | [52] | slow strength as a percentage (0-100): how fast the player moves while slowed |
 | [53-54] | how long a raised barrier has left, in ms (server -> everyone; 0 otherwise) |
@@ -135,7 +135,7 @@ otherwise.
 | 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it, or the MMO's world, which a zone server always does (server -> client; below) |
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
 | 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
-| 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, and a client asking to open it (below) |
+| 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, a client asking to open it, to buy at a shop or to be poured a drink at a tavern, the server refusing, and a drink drunk, to whoever is in sight (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
 sends for an update that changes nothing about a player but where they are. It names them by their
@@ -255,21 +255,30 @@ ahead of the server's STATE.
 | 5 LOG | | server, to an arrival: forget your quest log; every quest you hold follows, a STATE each |
 | 6 AWAY | [5-20] whom the escort's traveller is out with (zero: nobody), [26] 1 out, 0 back where they wait | server, to everyone in the zone the traveller waits in: whether they are out with someone, and their spot empty (said as it changes, and to every arrival, of each traveller of the zone's) |
 
-A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*) carries one of these `GoldAction`s in
-byte [21], by TCP, on a player's connection to the zone they are in. A purse is told to its player
+A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*) carries one of these `GoldAction`s
+in byte [21], by TCP, on a player's connection to the zone they are in. A purse is told to its player
 alone; gold on the ground, the chest and what becomes of them to whoever is in sight (the tick's
-pass, as an item lying there is), and to whoever took or opened it wherever they are. Nothing is
-counted on a client ahead of the server's word.
+pass, as an item lying there is), and to whoever took or opened it wherever they are; a purchase and its
+refusal to the buyer alone; a drink drunk to whoever is in sight of the drinker, and to them wherever they are.
+Nothing is counted on a client ahead of the server's word. Byte [39] is the item (its `ItemType` id) of a BUY, a
+BUY_REFUSED and a PURSE that SPENT, the drink (a `Drink`'s id) of a DRINK, a DRINK_REFUSED, a DRANK and a PURSE
+that DRANK, and zero otherwise (and from a server before 2026-11-29); [40-43] how long the drinker is drunk for
+now, in ms, on a DRANK and a PURSE that DRANK, and zero otherwise.
 
 | Action | Bytes | Meaning |
 |---|---|---|
-| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all), [27-30] all the player's gold, [31-34] how much was just earned, or dropped, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, and takes a SYNC quietly |
+| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all; 5 SPENT, bought at a shop, [39] what; 6 DRANK, a drink poured at a tavern and drunk, [39] which, [40-43] how long drunk for now), [27-30] all the player's gold, [31-34] how much was just earned, dropped or spent, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell, the shopkeeper or the barkeep stands) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, what was bought and what was drunk, and takes a SYNC quietly |
 | 1 CHEST | [22] how many of its guards are alive, [23-26] the chest's number in its zone (from one: the next chest is the next number), [35-36] [37-38] where it stands | server: the zone's chest is here; said again as its guards fall and come back |
 | 2 OPENED | [5-20] who opened it, [23-26] the chest's number, [31-34] what it held, [35-36] [37-38] where it stood | server: it has been opened, and is gone |
 | 3 OPEN | [23-26] the chest's number | client: open the chest I stand by |
 | 4 REFUSED | [22] why (`ChestRefusal`: TOO_FAR; GUARDED, a guard of it alive; GONE, no such chest, opened already; DEAD), [23-26] the chest's number | server: the request wasn't taken |
 | 5 PILE | [23-26] the pile's number in its zone, [27-30] how long ago it fell, in ms, [31-34] how much lies there, [35-36] [37-38] where | server: gold lies on the ground here (a mob dropped it as it died, or a player did); said as it falls, and to whoever comes into sight of it |
 | 6 TAKEN | [5-20] who took it, or nobody (it lay too long), [23-26] the pile's number, [31-34] how much it was, [35-36] [37-38] where it lay | server: that gold is off the ground; whoever took it is told what they now have by a PURSE |
+| 7 BUY | [27-30] the price the player was shown, [39] the item | client: sell me one of this, from the shopkeeper I stand by; bought, the server says a PURSE that SPENT and then the item as an ITEM_UPDATE INVENTORY |
+| 8 BUY_REFUSED | [22] why (`ShopRefusal`: 0 TOO_FAR, by no shopkeeper of this zone; 1 NOT_SOLD; 2 POOR; 3 FULL, the inventory; 4 DEAD; 5 PRICE, not the price the player was shown), [39] the item | server: the purchase wasn't made; nothing was taken or given |
+| 9 DRINK | [27-30] the price the player was shown, [39] the drink | client: pour me one of this, from the barkeep I stand by, and I drink it; poured, the server says a PURSE that DRANK, everyone in sight a DRANK, and how drunk the drinker is on their updates |
+| 10 DRANK | [5-20] who drank, [22] how drunk now (`Tavern`'s level), [35-36] [37-38] where they stand, [39] the drink, [40-43] how long drunk for now | server, to whoever is in sight of the drinker and to the drinker: drawn drinking it from now |
+| 11 DRINK_REFUSED | [22] why (`ShopRefusal`: TOO_FAR, by no barkeep of this zone; NOT_SOLD; POOR; DEAD; PRICE; 6 HAD_ENOUGH, as many in them as a barkeep pours anyone, `Tavern.MostDrinks`), [39] the drink | server: nothing was poured or taken |
 
 A `PROBLEM_REPORT` carries one of these `ProblemReportAction`s in byte [21], and the report's id
 (the client's UUID for it) in [22-37] (design/diagnostics.md; design/networking.md, *A problem

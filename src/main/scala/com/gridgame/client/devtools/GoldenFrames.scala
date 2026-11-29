@@ -14,7 +14,7 @@ import java.util.UUID
 import javax.imageio.ImageIO
 import com.gridgame.client.game.{ClientState, FadingProjectile, GameClient, KillFeedEntry, KillMoment}
 import com.gridgame.client.gl.{GLFWManager, GLWindow, RenderQuality}
-import com.gridgame.client.render.{GLGameRenderer, MatchMenu, QuestPanel}
+import com.gridgame.client.render.{DrunkLook, GLGameRenderer, MatchMenu, QuestPanel}
 import com.gridgame.client.render.projectiles.GLProjectileRenderers
 
 /**
@@ -26,7 +26,8 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   ... -- out/dir --scenes=meadow_menu,meadow_scoreboard --lang=ko --zoom=150
  *
  * (`--scenes=` some of them, `--lang=` the HUD's words in Korean or Chinese, `--zoom=` the camera's
- * zoom for every scene that doesn't set its own.)
+ * zoom for every scene that doesn't set its own, `--later=` every frame's clock that many ms on, a
+ * moment later of whatever moves: never for a comparison of two builds, which the stopped clock is for.)
  *
  * then run it again on the other build and compare the directories (`cmp`, or any image diff).
  * A refactor of the renderer should leave every PNG byte for byte the same.
@@ -57,11 +58,13 @@ object GoldenFrames {
 
   /** One picture: a map, where the local player stands, and what is going on round them.
     * `background` draws the map under another sky than its own; `character` is who we play; `cursor`
-    * draws the mouse's pointer where we aim, as the match's window does over every frame. */
+    * draws the mouse's pointer where we aim, as the match's window does over every frame; `titled` false
+    * draws a frame three seconds before the rest, so the region's name lettered big as it is walked into
+    * has come and gone by the captured one (it covers what hangs over a keeper's plate). */
   final case class Scene(name: String, map: String, at: (Int, Int), build: Stage => Unit,
                          background: Option[String] = None, character: CharacterId = CharacterId.Wizard,
                          cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null,
-                         wonder: Int = 0)
+                         wonder: Int = 0, titled: Boolean = true)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
 
   /** `at` for a scene set at one of its map's camps (a zone of the MMO's world: where its mobs
@@ -709,7 +712,8 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ rockScenes ++ wonderScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ rockScenes ++
+    wonderScenes
 
   /** The rock that stands in masses (render/CLAUDE.md, *A mass of rock is one rounded solid*): a
     * mountain range rising in three levels, a mesa in two with what stands on it, a volcano's basalt,
@@ -752,6 +756,161 @@ object GoldenFrames {
       }, door = "door")
     }
     streets ++ insides
+  }
+
+  /** The MMO's shops (design/mmo.md, *Shops*): in every town's shop its keeper behind its counter, the coin
+    * over their plate and the key that buys from them over the tray, us before the counter with our purse
+    * (`shop_keeper_<town>`); then, in the Citadel's, the shop's card up: with the gold for all of it, with the
+    * gold for some (the dear ones' prices in berry, their Buy dimmed, the keyboard on a row), with no room left
+    * to carry, a purchase just made (its notice, the purse lit), and one we hadn't the gold for. */
+  private def shopScenes: Seq[Scene] = {
+    import com.gridgame.client.game.Gold
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    def carrying(s: Stage, items: ItemType*): Unit = items.zipWithIndex.foreach { case (t, i) =>
+      s.client.processPacket(new ItemPacket(s.nextSeq(), s.me, s.home._1, s.home._2, t.id, 5000 + i, ItemAction.INVENTORY))
+    }
+    val keepers = NpcDef.keepers.filter(_.keepsShop).map { k =>
+      Scene(s"shop_keeper_${WorldRegistry.mmoTownOf(k.zone)}", WorldRegistry.mmoZoneFile(k.zone), AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1254)
+      }, giver = k.key)
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel_shop")
+    val flint = NpcDef.keeperOf("citadel_shop").key
+    def card(s: Stage): Unit = s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+    keepers ++ Seq(
+      Scene("shop_card", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1254)
+        carrying(s, ItemType.Heart, ItemType.Heart, ItemType.Star)
+        card(s)
+      }, giver = flint),
+      // The gold for some: a heart, a gem and a fence, not a star or a shield; the keyboard on the gem's Buy
+      Scene("shop_card_poor", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(180)
+        carrying(s, ItemType.Heart)
+        s.overHud = (r, _, _, _) => { r.quests.openTalk(s.giver); for (_ <- 0 to 2) r.quests.navigate(0, 1) }
+      }, giver = flint),
+      // Carrying all anyone may: every Buy dimmed, the count in gold
+      Scene("shop_card_full", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(2400)
+        carrying(s, Seq.fill(Constants.MAX_INVENTORY_SIZE)(ItemType.Heart): _*)
+        card(s)
+      }, giver = flint),
+      // A shield just bought: the notice, what is left, and the shield in the tray
+      Scene("shop_bought", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1004)
+        carrying(s, ItemType.Heart, ItemType.Shield)
+        s.client.goldNotice = new Gold.Notice(Gold.Bought, Shop.ShieldPrice, null, T - 600L, ItemType.Shield)
+        card(s)
+      }, giver = flint),
+      // One we hadn't the gold for: said in a refusal's berry
+      Scene("shop_too_poor", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(40)
+        s.client.goldNotice = new Gold.Notice(Gold.Poor, Shop.ShieldPrice, null, T - 600L, ItemType.Shield)
+        card(s)
+      }, giver = flint)
+    )
+  }
+
+  /** The MMO's taverns (design/mmo.md, *Taverns*): in every town's tavern its barkeep behind the bar, the mug over
+    * their plate and the key that orders from them over the tray, us before the bar with our purse
+    * (`tavern_keeper_<town>`); then, in the Citadel's, the barkeep's card up (sober, and tipsy with the HUD's pill
+    * beside the purse; and with all a barkeep pours in us, Drink dimmed and the barkeep's refusal said); us drinking,
+    * the mug at our mouth mid-gulp (`tavern_drinking`); us tipsy, drunk and smashed, the room swaying, wobbling and
+    * doubling for us more and more, beer's bubbles up the screen's sides, a hiccup or two; and a crowd at the bar
+    * as a sober drinker sees it, some swaying, one drinking, one hiccupping. */
+  private def tavernScenes: Seq[Scene] = {
+    import com.gridgame.client.game.Gold
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.beforeFrame = () => ()
+    }
+    /** We are `level` drunk with `drinks` in us, eased into it long before the frame; drunk last `drankAgo` ms
+      * before it (none: not drinking). */
+    def drunkUs(s: Stage, level: Int, drinks: Int, drankAgo: Long = -1L): Unit = {
+      s.client.drunk.heard(level, T - 30000L)
+      s.client.drunkUntil = T + (drinks - 1) * Tavern.MsPerDrink + Tavern.MsPerDrink / 2
+      if (drankAgo >= 0L) s.client.drunk.drankAt = T - drankAgo
+    }
+    def place(s: Stage, dx: Int, dy: Int): (Int, Int) =
+      s.open.minBy { case (x, y) => (x - s.home._1 - dx) * (x - s.home._1 - dx) + (y - s.home._2 - dy) * (y - s.home._2 - dy) }
+    val keepers = NpcDef.keepers.filter(_.keepsTavern).map { k =>
+      Scene(s"tavern_keeper_${WorldRegistry.mmoTownOf(k.zone)}", WorldRegistry.mmoZoneFile(k.zone), AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1254)
+      }, giver = k.key, titled = false)
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel_tavern")
+    val garrick = NpcDef.keeperOf("citadel_tavern").key
+    def card(s: Stage): Unit = s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+    // A tavern's evening: drinkers about the bar, at their levels, one drinking and one smashed
+    def crowd(s: Stage): Unit = {
+      val at = Seq((-3, 2), (3, 2), (-5, 4), (5, 5), (0, 5), (-2, 7))
+      val looks = Seq(CharacterId.Barbarian, CharacterId.Pirate, CharacterId.Bard, CharacterId.Gladiator, CharacterId.Monk,
+        CharacterId.Valkyrie)
+      val levels = Seq(Tavern.Smashed, Tavern.Drunk, Tavern.Tipsy, Tavern.Smashed, Tavern.Drunk, Tavern.Sober)
+      at.zipWithIndex.foreach { case ((dx, dy), i) =>
+        val p = s.remote(i, CharacterDef.all.indexWhere(_.id == looks(i)), place(s, dx, dy))
+        p.drunk.heard(levels(i), T - 30000L)
+        p.setDirection(if (i % 2 == 0) Direction.Right else Direction.Down)
+        if (i == 4) p.drunk.drankAt = T - 640L
+      }
+      // And one smashed, hiccupping as the frame is caught: whoever's hiccups fall there (DrunkLook, by their id)
+      val hic = (40 until 4000).find { i =>
+        val age = DrunkLook.hiccupAge(1f, T, DrunkLook.seedOf(new UUID(0L, 1000L + i)))
+        age >= 160 && age < 320
+      }.getOrElse(40)
+      val p = s.remote(hic, CharacterDef.all.indexWhere(_.id == CharacterId.Berserker), place(s, 2, 8))
+      p.drunk.heard(Tavern.Smashed, T - 30000L)
+      p.setDirection(Direction.Down)
+    }
+    keepers ++ Seq(
+      Scene("tavern_card", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1254)
+        card(s)
+      }, giver = garrick, titled = false),
+      Scene("tavern_card_tipsy", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1249)
+        drunkUs(s, Tavern.Tipsy, 1)
+        s.client.goldNotice = new Gold.Notice(Gold.Drank, Tavern.Beer.price, null, T - 900L, drink = Tavern.Beer)
+        card(s)
+      }, giver = garrick),
+      // All a barkeep pours in us: Drink dimmed, every pip full, and the barkeep's word on it
+      Scene("tavern_had_enough", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1224)
+        drunkUs(s, Tavern.Smashed, Tavern.MostDrinks)
+        s.client.goldNotice = new Gold.Notice(Gold.HadEnough, 0, "Old Garrick", T - 900L, drink = Tavern.Beer)
+        card(s)
+      }, giver = garrick),
+      // Mid-gulp: the mug tipped at our mouth, foam flying, the first one just taking hold
+      Scene("tavern_drinking", citadel, AtTheGiver, s => {
+        inTheWorld(s)
+        s.purse(1249)
+        s.client.drunk.drankAt = T - 640L
+        drunkUs(s, Tavern.Tipsy, 1, 640L)
+        s.client.drunk.heard(Tavern.Tipsy, T - 640L)
+      }, giver = garrick, titled = false),
+      Scene("tavern_tipsy", citadel, AtTheGiver, s => { inTheWorld(s); s.purse(1249); drunkUs(s, Tavern.Tipsy, 1); crowd(s) },
+        giver = garrick, titled = false),
+      Scene("tavern_drunk", citadel, AtTheGiver, s => { inTheWorld(s); s.purse(1239); drunkUs(s, Tavern.Drunk, 3); crowd(s) },
+        giver = garrick, titled = false),
+      Scene("tavern_smashed", citadel, AtTheGiver, s => { inTheWorld(s); s.purse(1224); drunkUs(s, Tavern.Smashed, 6); crowd(s) },
+        giver = garrick, titled = false),
+      // The crowd as a sober drinker sees it
+      Scene("tavern_crowd", citadel, AtTheGiver, s => { inTheWorld(s); s.purse(1254); crowd(s) }, giver = garrick,
+        titled = false)
+    )
   }
 
   /** The MMO's townsfolk (design/mmo.md, *Townsfolk*): in every zone, its town's people about its
@@ -802,6 +961,9 @@ object GoldenFrames {
       Scene("townsfolk_wanted_us", citadel, AtTheGiver, s => {
         inTheWorld(s)
         s.localUpdate(flags2 = Townsfolk.WantedFlag, health = 52)
+        // (wanted since a moment on the frame's clock: heard, it is the system's, and the pill's dot beat by
+        // it, a different size every run)
+        s.client.wantedSince = T - 1130L
         val looks = Townsfolk.zones("citadel")
         Seq((4, -3), (-4, -2), (3, 4), (-5, 3), (7, 1)).zipWithIndex.foreach { case ((dx, dy), i) =>
           val t = s.townsperson(i, looks(i % looks.size), place(s, dx, dy))
@@ -906,7 +1068,8 @@ object GoldenFrames {
     val givers = WorldRegistry.MmoZones.map { zone =>
       Scene(s"quest_giver_$zone", WorldRegistry.mmoZoneFile(zone), AtTheGiver, withTwoBeside)
     }
-    val everyoneElse = NpcDef.all.filterNot(n => NpcDef.firstGiverOf(n.zone) eq n).map { n =>
+    // (the shopkeepers and the barkeeps, who have no quests, are the shops' and the taverns' scenes)
+    val everyoneElse = NpcDef.all.filterNot(n => (NpcDef.firstGiverOf(n.zone) eq n) || n.keeps != null).map { n =>
       Scene(s"quest_giver_${n.key}", WorldRegistry.mmoZoneFile(n.zone), AtTheGiver, withTwoBeside, giver = n.key)
     }
     val citadel = WorldRegistry.mmoZoneFile("citadel")
@@ -1173,6 +1336,10 @@ object GoldenFrames {
     val rest = RenderQuality.configure(if (args.exists(_.startsWith("--quality="))) args else args :+ "--quality=high")
     val outDir = new File(rest.headOption.getOrElse("golden"))
     val only = rest.find(_.startsWith("--scenes=")).map(_.substring("--scenes=".length).split(",").toSet)
+    // A moment on: every frame's clock this many ms later than the scene was set for (what was timed against T
+    // stays so), to see what moves (a drunk's sway and second image: render/CLAUDE.md, *The MMO's taverns*). A
+    // frame of a scene that moves differs with it; the golden frames themselves are drawn without it
+    val later = rest.find(_.startsWith("--later=")).map(_.substring("--later=".length).toLong).getOrElse(0L)
     // The HUD's words in another language (en, ko, zh_CN), for this run only: English otherwise
     rest.find(_.startsWith("--lang=")).foreach(l => com.gridgame.client.i18n.Messages.useForThisRun(l.substring("--lang=".length)))
     outDir.mkdirs()
@@ -1193,7 +1360,8 @@ object GoldenFrames {
         if (door != null) (door.arriveX, door.arriveY)
         else if (wonder != null) openNear(loaded, wonder.x + 7, wonder.y + 7)
         else if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
-        else if (giver != null) (giver.x - 2, giver.y + 1)
+        // (before a shopkeeper's counter, or a barkeep's bar: they stand behind it)
+        else if (giver != null) { if (giver.who != null && giver.who.keeps != null) (giver.x, giver.y + 2) else (giver.x - 2, giver.y + 1) }
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
       // (A scene by a quest giver is in the MMO's world: its region named, its people standing in it)
       val world =
@@ -1228,10 +1396,18 @@ object GoldenFrames {
       val renderer = new GLGameRenderer(client, clock)
       renderer.seedRandom(12345L)
       stage.overHud(renderer, window.width.toFloat, window.height.toFloat, window.fbHeight)
+      if (!scene.titled) {
+        // The region's name lettered as it is walked into, gone by the frames that follow (RegionTitles.ShowMs)
+        glfwPollEvents()
+        clock.ms = T + later - 3000L
+        stage.beforeFrame()
+        renderer.render(1.0 / 60, window.fbWidth, window.fbHeight, window.width, window.height)
+        window.swapBuffers()
+      }
       var f = 0
       while (f <= WarmupFrames) {
         glfwPollEvents()
-        clock.ms = T - (WarmupFrames - f) * FrameGapMs
+        clock.ms = T + later - (WarmupFrames - f) * FrameGapMs
         stage.beforeFrame()
         renderer.render(1.0 / 60, window.fbWidth, window.fbHeight, window.width, window.height)
         if (scene.cursor) {

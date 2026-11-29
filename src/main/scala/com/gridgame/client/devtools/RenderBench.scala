@@ -54,6 +54,9 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *                                                                  # the region's light and weather
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --mmo --gold # the MMO's gold: its chest beside us,
  *                                                                  # guarded and free by turns, a gain a moment
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --drunk      # us smashed (the view swaying,
+ *                                                                  # wobbling and doubling, bubbles up the screen)
+ *                                                                  # and everyone drunk, swaying, hiccupping, drinking
  *
  * Drives the real GLGameRenderer the way the client does — a GLFW window at the client's
  * size, frames driven by a JavaFX AnimationTimer on the FX thread — over a fabricated
@@ -248,6 +251,11 @@ class RenderBenchApp extends Application {
     // glints, the prompt, the purse, the sparks and the gains are all drawn. Off by default.
     val withGold = args.contains("--gold") && args.contains("--mmo")
     var goldHad = 0
+    // --drunk has us smashed all through the run (design/mmo.md, *Taverns*; render/CLAUDE.md, *The MMO's taverns*):
+    // the view swaying, wobbling and doubling in the composite's distortion, beer's bubbles up the screen and the
+    // pill beside the purse; and every player drunk at one of the four levels by turns, swaying and hiccupping, one
+    // of them drinking every forty frames and us every 160. Off by default, like the rest.
+    val withDrunk = args.contains("--drunk")
     // The match window's history of the last seconds, read back as it does (design/diagnostics.md)
     val historyOut = argOf(args, "history-out")
     val history = if (args.contains("--history") || historyOut.isDefined) Some(new com.gridgame.client.gl.FrameHistory()) else None
@@ -312,9 +320,14 @@ class RenderBenchApp extends Application {
         p.raiseBarrier(System.currentTimeMillis(), 3600000, (i * 0.7).toFloat)
         p.setTeamId(if (i % 8 == 0) 1 else 2)
       }
+      if (withDrunk) p.drunk.heard(i % 4, System.currentTimeMillis() - 30000L)
       client.getPlayers.put(id, p)
       p
     }.toArray
+    if (withDrunk) {
+      client.drunk.heard(com.gridgame.common.model.Tavern.Smashed, System.currentTimeMillis() - 30000L)
+      client.drunkUntil = System.currentTimeMillis() + 3600000L
+    }
 
     // Items scattered nearby
     val itemTypes = Array[ItemType](ItemType.Gem, ItemType.Heart, ItemType.Star, ItemType.Shield, ItemType.Fence)
@@ -510,6 +523,11 @@ class RenderBenchApp extends Application {
 
       // Blasts going off round us, one every so often so that about blastTarget are going at once
       if (blastTarget > 0 && frame % Math.max(1, 72 / blastTarget) == 0) blastNear(now)
+
+      if (withDrunk) {
+        if (frame % 40 == 0 && players.nonEmpty) players((frame / 40) % players.length).drunk.drankAt = now
+        if (frame % 160 == 0) client.drunk.drankAt = now
+      }
 
       if (withGold) {
         import com.gridgame.common.protocol.{GoldPacket, GoldSource}

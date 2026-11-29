@@ -240,7 +240,12 @@ the `ROPE`. `MeleeKitTest`, `MeleeKitsTest`.
 5 item types (defined in `ItemType.scala`): Gem, Heart, Star, Shield, Fence
 
 What each does is `ItemType` and GameInstance (the server applies it); the client uses one
-(GameClient's Items: a star's jump is picked with `Teleport` so the server agrees with it).
+(GameClient's Items: a star's jump is picked with `Teleport` so the server agrees with it). What each
+does in a line is `ItemType.description`, which a shop's card in the MMO's world says beside it: there
+every item that lies on the ground is also sold, for gold (design/mmo.md, *Shops*), none lies on a
+building's floor, and no fence goes up on or within two cells of a gate's pad or a building's door
+(`Crossing.FenceClearCells`: a fence never comes down in a world that doesn't end, and a door is three
+cells wide); the cells of a fence clear of every pad still go up, and one with none is given back.
 
 - **An item is picked up within reach, while there is room.** It is a player's once they are
   within two cells of it (`ITEM_PICKUP_RADIUS`, from their cell to its cell, as

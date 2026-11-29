@@ -128,16 +128,16 @@ class ClientPacketFuzzTest {
         if (rnd.nextBoolean())
           new QuestPacket(nextSeq(), who(), Packet.getCurrentTimestamp, rnd.nextInt(6).toByte, b(), b(), rnd.nextInt(70000), b())
         // ...or on gold: a purse of any sum, ours or anyone's, gold lying anywhere and taken by
-        // anyone, a chest anywhere with any number of guards, its opening, a refusal, and what only
-        // a client says
-        else new GoldPacket(nextSeq(), who(), Packet.getCurrentTimestamp, rnd.nextInt(7).toByte, b(), rnd.nextInt(6) - 1,
-          rnd.nextInt(), rnd.nextInt(), rnd.nextInt(70000) - 2000, rnd.nextInt(70000) - 2000)
+        // anyone, a chest anywhere with any number of guards, its opening, a refusal, a shop's sale and
+        // its refusal of any item, and what only a client says
+        else new GoldPacket(nextSeq(), who(), Packet.getCurrentTimestamp, rnd.nextInt(9).toByte, b(), rnd.nextInt(6) - 1,
+          rnd.nextInt(), rnd.nextInt(), rnd.nextInt(70000) - 2000, rnd.nextInt(70000) - 2000, b())
       case _ => new WorldInfoPacket(nextSeq(), "the_cell.json")
     }
 
     /** What the player does: walk, aim, fire, cast, use what they carry, raise a barrier, take an
       * ability up to aim it and click it off or put it away, hold the primary down and let it go, press
-      * R, try the MMO's chest, and look at where an aimed one would go and how long R has. */
+      * R, try the MMO's chest and its shops, and look at where an aimed one would go and how long R has. */
     private def act(): Unit = rnd.nextInt(15) match {
       case 0 | 1 => note("walks"); client.movePlayer(rnd.nextInt(3) - 1, rnd.nextInt(3) - 1)
       case 2 => note("aims and fires"); client.setMouseWorldPosition(coord(), coord()); client.shoot()
@@ -160,6 +160,9 @@ class ClientPacketFuzzTest {
         // The MMO's chest, whatever the server has said of one: what the HUD reads of it, and the key that opens it
         note("tries the chest"); client.chest; client.chestInReach; client.openChest(); client.gold; client.goldLog.heard
         client.goldPiles.size(); client.goldGone.heard
+        // ...and a shop: what its card reads, and buying something there is no keeper to sell
+        note("tries to buy"); client.shopkeeperInReach; client.buyItem(com.gridgame.common.model.Shop.Goods(rnd.nextInt(5)))
+        val n = client.goldNotice; if (n != null) n.text
       case 12 =>
         // A run is a few seconds of play, so its minute is let run now and then, or R would never go
         if (rnd.nextInt(3) == 0) { note("lets R's minute run"); t.nanos += Constants.COOLDOWN_RESET_MS * 1000000L }

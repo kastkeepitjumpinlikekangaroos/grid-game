@@ -99,7 +99,11 @@ pass over it but for walking round its pad, and it is held to rules of its own (
                 arrival as a town's; left only by that door (no walk from its floor, and no shot,
                 reaches the map's edge but through it); one region, which covers every cell of its
                 floor; and INSIDE_SPAWNS spawn points or more, each with open floor all round it and
-                INSIDE_SPAWN_CLEAR cells or more from its door
+                INSIDE_SPAWN_CLEAR cells or more from its door. Its people (`_keeper_problems`, not
+                `npc_problems`): a shop and a tavern have one each, its keeper (design/mmo.md, *Shops*;
+                a tavern's barkeep, *Taverns*), on open floor with a counter or a stall (COUNTERS) the
+                cell in front of them, open floor walked to from the room before the counter within
+                TALK_CELLS of them, and NPC_CLEAR cells or more from every spawn point; a bank has nobody
 
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
@@ -679,6 +683,8 @@ DOOR_OUT = "door"                           # what an inside's one door is calle
 DOOR_ARRIVE = 8                             # an arrival through a door stands no further than this from its pad
 INSIDE_SPAWNS = 4                           # an inside has this many spawn points at the least...
 INSIDE_SPAWN_CLEAR = 4                      # ...each this far from its pad
+COUNTERS = (102, 65)                        # what a shop's keeper stands behind: a counter, or a market's stall
+TALK_CELLS = 4                              # how near a keeper a player stands to buy (Quest.TalkCells)
 
 
 def inside_of(zone):
@@ -688,16 +694,17 @@ def inside_of(zone):
     return (town, building) if town and building in BUILDINGS else None
 
 
-def door_problems(zone, rows, spawns, gates, regions, roomy=None, others=None):
+def door_problems(zone, rows, spawns, gates, regions, roomy=None, others=None, npcs=()):
     """A town zone's doors into its buildings, or a building's inside and its door back out (the
-    module's docstring: doors). `roomy` is the Audit's roomy ground, which an arrival and a door's
-    pad stand on; `others` (a zone's name -> (its gates, its size), as pair_problems takes) the
-    zones the doors lead to, for their pairs: each one not in it is passed over."""
+    module's docstring: doors), and an inside's people (a shop's keeper: `npcs`). `roomy` is the Audit's
+    roomy ground, which an arrival and a door's pad stand on; `others` (a zone's name -> (its gates, its
+    size), as pair_problems takes) the zones the doors lead to, for their pairs: each one not in it is
+    passed over."""
     others = others or {}
     inside = inside_of(zone)
     doors = [g for g in gates if g.get("door")]
     if inside is not None:
-        return _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others)
+        return _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, npcs)
     out = []
     h, w = len(rows), len(rows[0])
     names = [g["name"] for g in doors]
@@ -766,7 +773,7 @@ def _door_pair_problems(at, zone, g, others, there, its):
     return []
 
 
-def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others):
+def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, npcs=()):
     town, building = inside
     out = []
     h, w = len(rows), len(rows[0])
@@ -819,6 +826,40 @@ def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others):
             out.append(f"spawn ({x},{y}) has no open floor all round it")
         elif pads and min(math.hypot(x - px, y - py) for (px, py) in pads) < INSIDE_SPAWN_CLEAR:
             out.append(f"spawn ({x},{y}) is under {INSIDE_SPAWN_CLEAR} cells from its door")
+    out += _keeper_problems(building, rows, spawns, seen, npcs)
+    return out
+
+
+KEPT = ("shop", "tavern")                   # the buildings someone keeps (a bank has nobody yet)
+
+
+def _keeper_problems(building, rows, spawns, seen, npcs):
+    """An inside's people: a shop and a tavern have one each, its keeper (the shop's, who sells; the tavern's
+    barkeep, who pours), standing on open floor behind its counter or bar (the cell in front of them, toward
+    the door, a counter or a stall), with open floor walked to from the room before it within a talk of them
+    (TALK_CELLS: where a player buys or orders), NPC_CLEAR from every spawn point; a bank has nobody yet
+    (design/mmo.md, *Shops*, *Taverns*). Who they are is the game's to say (WorldMapsTest: NpcDef.keeperOf)."""
+    want = 1 if building in KEPT else 0
+    if len(npcs) != want:
+        return [f"{len(npcs)} people stand in it: a {building} has {want}"]
+    out = []
+    h, w = len(rows), len(rows[0])
+    for n in npcs:
+        x, y = n["x"], n["y"]
+        at = f"its keeper {n.get('npc') or 'nobody'} at ({x},{y})"
+        if not (0 <= x < w and 0 <= y + 1 < h) or rows[y][x] not in WALKABLE:
+            out.append(f"{at}: not on open floor")
+            continue
+        if rows[y + 1][x] not in COUNTERS:
+            out.append(f"{at}: no counter in front of them")
+        before = [(cx, cy) for cy in range(y + 2, min(h, y + TALK_CELLS + 1)) for cx in range(x - TALK_CELLS, x + TALK_CELLS + 1)
+                  if 0 <= cx < w and math.hypot(cx - x, cy - y) <= TALK_CELLS and rows[cy][cx] in WALKABLE
+                  and (seen is None or (cx, cy) in seen)]
+        if not before:
+            out.append(f"{at}: nowhere before the counter within {TALK_CELLS} cells of them to buy from")
+        near = [sp for sp in spawns if math.hypot(x - sp[0], y - sp[1]) < NPC_CLEAR]
+        if near:
+            out.append(f"{at}: {math.hypot(x - near[0][0], y - near[0][1]):.0f} cells from the spawn point at {near[0]}")
     return out
 
 
@@ -1229,7 +1270,10 @@ def main():
               f"{f', {len(camps)} camps' if camps else ''}{f', {len(npcs)} npc' if npcs else ''}"
               f"{f', {len(chests)} chest spots' if chests else ''}"
               f"{f', {len(wonders)} wonders of {len(landmarks)} landmarks' if wonders else ''}")
-        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + npc_problems(rows, spawns, regions, npcs, camps, chests) + \
+        zone = os.path.basename(path)[:-len(".json")]
+        # (an inside's people are its keeper, standing behind a counter: door_problems holds them)
+        people = npc_problems(rows, spawns, regions, npcs, camps, chests) if inside_of(zone) is None else []
+        problems = a.problems() + camp_problems(rows, spawns, gates, camps) + people + \
             chest_problems(rows, spawns, gates, camps, chests) + wonder_problems(rows, regions, wonders, landmarks)
         if gates:
             # a zone of the MMO's world: its gates, its borders, and its gates' pairs in the zones
@@ -1248,7 +1292,7 @@ def main():
                     others[gate["to"]] = (load_gates(there), (len(their_rows[0]), len(their_rows))) + \
                         ((theirs,) if mine and theirs else ())
             problems += pair_problems(zone, gates, (len(rows[0]), len(rows)), others, mine or (0, 0))
-            problems += door_problems(zone, rows, spawns, gates, regions, a.roomy, others)
+            problems += door_problems(zone, rows, spawns, gates, regions, a.roomy, others, npcs)
         for p in problems:
             print(f"  PROBLEM: {p}")
             failed = True

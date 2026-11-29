@@ -64,6 +64,8 @@ trait Arrivals { this: GameInstance =>
     // and everyone else told where they are, as a match's start tells everyone
     broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
       player.getHealth, character, player.getTeamId), id)
+    // ...and how drunk they came in, still swaying, if they had drunk anything (Taverns)
+    if (carried != null) drunkArrives(player, carried.drunkMs)
     player
   }
 

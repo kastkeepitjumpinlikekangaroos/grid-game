@@ -117,6 +117,17 @@ class WorldData(
   /** The gate of this name, or null. */
   def gate(name: String): Gate = gates.find(_.name == name).orNull
 
+  /** Is (x, y) on a gate's pad (a building's door's among them) or within `cells` of one? What may not
+    * be fenced (Crossing.FenceClearCells). Allocates nothing. */
+  def nearAPad(x: Int, y: Int, cells: Int): Boolean = {
+    var i = 0
+    while (i < gateArray.length) {
+      if (gateArray(i).cellsFromPad(x, y) <= cells) return true
+      i += 1
+    }
+    false
+  }
+
   /** Its buildings' doors (in a town), or the door out (in a building's inside): the gates that are
     * doors ([[Gate.door]]). */
   lazy val doors: Seq[Gate] = gates.filter(_.door)

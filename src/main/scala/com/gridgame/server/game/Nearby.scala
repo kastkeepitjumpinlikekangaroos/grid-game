@@ -166,6 +166,8 @@ private[server] final class Nearby(instance: GameInstance) {
       // took it too, wherever the tick's end finds them
       case GoldAction.PILE => say(g.serialize(), g.getX, g.getY, tcp = true, except)
       case GoldAction.TAKEN => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
+      // A drink drunk (Taverns), to whoever is in sight of the drinker, and to the drinker wherever they are
+      case GoldAction.DRANK => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
       case _ => false
     }
     case e: GameEventPacket => e.getEventType match {

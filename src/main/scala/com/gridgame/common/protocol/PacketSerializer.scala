@@ -158,7 +158,9 @@ object PacketSerializer {
         new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, quest, state, progress, word, escortId)
 
       case PacketType.GOLD =>
-        // [21] Action, [22] its word, [23-26] the chest, [27-30] the purse, [31-34] the amount, [35-38] where
+        // [21] Action, [22] its word, [23-26] the chest, [27-30] the purse (a BUY's or a DRINK's price),
+        // [31-34] the amount, [35-38] where, [39] the item bought, asked for or refused (or the drink),
+        // [40-43] how long a drinker is drunk for now
         val action = buffer.get()
         val word = buffer.get()
         val chest = buffer.getInt()
@@ -166,8 +168,10 @@ object PacketSerializer {
         val amount = buffer.getInt()
         val x = buffer.getShort() & 0xFFFF
         val y = buffer.getShort() & 0xFFFF
+        val item = buffer.get()
+        val drunkMs = buffer.getInt()
         if (!GoldAction.isOne(action)) throw new IllegalArgumentException(s"Unknown gold action: $action")
-        new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, word, chest, total, amount, x, y)
+        new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, word, chest, total, amount, x, y, item, drunkMs)
 
       case PacketType.PROBLEM_REPORT =>
         // [21] Action, [22-37] the report's id, then what the action carries (ProblemReportPacket)

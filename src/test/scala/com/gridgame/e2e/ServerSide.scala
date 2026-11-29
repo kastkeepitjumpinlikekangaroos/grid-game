@@ -85,6 +85,10 @@ object E2EServer {
   /** A player's gold as their zone keeps it (design/mmo.md, *Gold*). */
   def gold(gi: GameInstance, id: UUID): Int = gi.goldOf(id)
 
+  /** How drunk a player is as their zone keeps it (design/mmo.md, *Taverns*), and for how long yet. */
+  def drunkLevel(gi: GameInstance, id: UUID): Int = gi.drunkLevel(id)
+  def drunkMsLeft(gi: GameInstance, id: UUID): Long = gi.drunkMsLeft(id)
+
   /** Gold a player earned, as if they had picked it up where they stand: into their purse, and their
     * client told. */
   def earn(gi: GameInstance, id: UUID, amount: Int): Unit = {

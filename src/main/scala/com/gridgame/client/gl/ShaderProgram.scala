@@ -186,6 +186,10 @@ object ShaderProgram {
       |uniform float uChromaticAberration;
       |uniform vec2 uDistortionCenter;
       |uniform float uDistortionStrength;
+      |uniform float uDrunk;        // how drunk the player is, 0 to 1 (DISTORT: render/DrunkLook)
+      |uniform vec2 uDrunkWave;     // the wobble's two phases, in radians
+      |uniform vec2 uDrunkGhost;    // where the second image is, in the scene's texture's units
+      |uniform float uDrunkPulse;   // 0 to 1: the edges of sight closing in and out
       |uniform float uDamageVignette;
       |uniform vec2 uResolution;
       |uniform float uWideBloom;  // weight of the quarter-res bloom
@@ -212,6 +216,10 @@ object ShaderProgram {
       |    float warp = sin(d * 30.0 - uTime * 0.5) * uDistortionStrength * exp(-d * 5.0);
       |    uv += normalize(toCenter + vec2(0.001)) * warp;
       |  }
+      |  // Drunk: the room wobbles, as if seen through the bottom of a glass
+      |  if (uDrunk > 0.0) {
+      |    uv += vec2(sin(uv.y * 9.0 + uDrunkWave.x), sin(uv.x * 7.0 + uDrunkWave.y)) * (0.0032 * uDrunk);
+      |  }
       |#endif
       |#if HURT
       |  // Chromatic aberration (radial RGB offset on damage)
@@ -229,6 +237,12 @@ object ShaderProgram {
       |  }
       |#else
       |  vec4 scene = texture(uScene, uv);
+      |#endif
+      |#if DISTORT
+      |  // Drunk: seeing double, the scene again a little way off, drifting apart and back together
+      |  if (uDrunk > 0.0) {
+      |    scene = mix(scene, texture(uScene, uv + uDrunkGhost), 0.42 * uDrunk);
+      |  }
       |#endif
       |#if SHARPEN
       |  // Unsharp mask sharpening — sample 4 neighbors, enhance edges.
@@ -291,6 +305,13 @@ object ShaderProgram {
       |  float dist = dot(vigUV, vigUV);
       |  float vignette = 1.0 - smoothstep(0.4, 1.8, dist) * uVignetteStrength;
       |  color *= vignette;
+      |#if DISTORT
+      |  // Drunk: beer goggles, the world warmer and rosier, the edges of sight closing in on a slow beat
+      |  if (uDrunk > 0.0) {
+      |    color = mix(color, color * vec3(1.10, 0.97, 0.78) + vec3(0.03, 0.012, 0.0), 0.55 * uDrunk);
+      |    color *= 1.0 - smoothstep(0.30, 1.6, dist) * uDrunk * (0.30 + 0.22 * uDrunkPulse);
+      |  }
+      |#endif
       |#if OVERLAY
       |  // Overlay (generic color overlay: the match's fade in from black)
       |  color = mix(color, uOverlayColor.rgb, uOverlayColor.a);

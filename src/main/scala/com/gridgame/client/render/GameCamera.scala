@@ -51,10 +51,13 @@ class GameCamera(clock: FrameClock = FrameClock.System) {
    * still move smoothly; they are drawn at their own positions.
    *
    * `zoom` is the frame's (see the class): the view `canvasW` x `canvasH` is the window over it. A
-   * shake moves the view as far on the screen at any zoom.
+   * shake moves the view as far on the screen at any zoom, and so does a sway (`swayX`, `swayY`, in the
+   * widest view's units: the drinker's view drunk, render/DrunkLook), which moves the world under the HUD
+   * and is read into the mouse's place in the world with everything else.
    */
   def update(targetX: Double, targetY: Double, deltaSec: Double, canvasW: Double, canvasH: Double,
-             pixelsPerUnit: Double = 0.0, zoom: Double = Constants.CAMERA_ZOOM): Unit = {
+             pixelsPerUnit: Double = 0.0, zoom: Double = Constants.CAMERA_ZOOM,
+             swayX: Double = 0.0, swayY: Double = 0.0): Unit = {
     _zoom = zoom
     if (visualX.isNaN) {
       visualX = targetX
@@ -84,6 +87,13 @@ class GameCamera(clock: FrameClock = FrameClock.System) {
       // Exponential decay
       shakeIntensity *= Math.exp(-12.0 * deltaSec)
       if (shakeIntensity < 0.3) shakeIntensity = 0.0
+    }
+
+    // A drunk's sway, as far on the screen at any zoom as a shake is
+    if (swayX != 0.0 || swayY != 0.0) {
+      val k = if (zoom == Constants.CAMERA_ZOOM) 1.0 else Constants.CAMERA_ZOOM / zoom
+      _camOffX += swayX * k
+      _camOffY += swayY * k
     }
 
     if (pixelsPerUnit > 0.0) {

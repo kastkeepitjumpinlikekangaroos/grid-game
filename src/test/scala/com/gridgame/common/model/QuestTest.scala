@@ -27,8 +27,10 @@ class QuestTest {
     // whose ring of travellers isn't whole yet (Escort.ringless). The nine's are laid out by kind (their
     // first givers 0 to 8, the rest 9 to 44, the travellers 45 to 53) and a zone added since has its
     // six in a row: what is asked here is true of both
+    // (and the shopkeepers, who have no quests and stand in their shops: ShopTest)
+    val givers = NpcDef.all.filter(_.keeps == null)
     assertEquals("six in every zone, five in one with no traveller yet",
-      WorldRegistry.MmoZones.flatMap(z => Seq.fill(if (Escort.ringless(z)) 5 else 6)(z)).sorted, NpcDef.all.map(_.zone).sorted)
+      WorldRegistry.MmoZones.flatMap(z => Seq.fill(if (Escort.ringless(z)) 5 else 6)(z)).sorted, givers.map(_.zone).sorted)
     assertEquals("ids from 0, in order", NpcDef.all.indices.map(_.toByte), NpcDef.all.map(_.id))
     for (z <- WorldRegistry.MmoZones) {
       val first = NpcDef.firstGiverOf(z)
@@ -43,7 +45,20 @@ class QuestTest {
       NpcDef.all.filter(n => QuestDef.givenBy(n).exists(_.isEscort)))
     assertEquals("nobody's key twice", NpcDef.all.size, NpcDef.all.map(_.key.toLowerCase).distinct.size)
     assertEquals("nobody's name twice", NpcDef.all.size, NpcDef.all.map(_.name).distinct.size)
-    assertEquals("nobody's look twice", NpcDef.all.size, NpcDef.all.map(_.look).distinct.size)
+    // No two wear one look, but where 112 of the world's people outnumber the 111 looks there are for them: a
+    // barkeep may wear the look of someone in another town (Mother Burl, the Treant's, as Old Oakheart does),
+    // never of anyone in their own (its zone and the insides of its buildings), nor another keeper's
+    val barkeeps = NpcDef.all.filter(_.keepsTavern)
+    val others = NpcDef.all.filterNot(_.keepsTavern)
+    assertEquals("nobody's look twice but a barkeep's", others.size, others.map(_.look).distinct.size)
+    assertEquals("no two barkeeps in one look", barkeeps.size, barkeeps.map(_.look).distinct.size)
+    def townOf(zone: String): String = WorldRegistry.mmoTownOf(zone)
+    for (b <- barkeeps; o <- others if o.look == b.look) {
+      assertNull(s"${b.name} wears no other keeper's look (${o.name}'s)", o.keeps)
+      assertNotEquals(s"${b.name} wears the look of ${o.name}, of their own town", townOf(b.zone), townOf(o.zone))
+    }
+    assertTrue("as few barkeeps wearing someone else's look as there are looks short",
+      barkeeps.count(b => others.exists(_.look == b.look)) <= Math.max(0, NpcDef.all.size - (CharacterDef.all.size - 1)))
     assertFalse("nobody in the Wizard's, the face of the game", NpcDef.all.exists(_.look == CharacterId.Wizard))
     for (n <- NpcDef.all) {
       assertSame(n, NpcDef.get(n.id))
@@ -52,11 +67,12 @@ class QuestTest {
       assertTrue(s"${n.name}'s key is a word a map can name them by", n.key.matches("[a-z]+"))
       assertTrue(s"${n.name} wears a character's look, not a mob's", CharacterDef.isValid(n.look.id))
       assertTrue(s"${n.name} is something", n.role.nonEmpty)
-      assertEquals(s"${n.name} has a quest", 1, QuestDef.givenBy(n).size)
+      // A shopkeeper has none: their talk is their shop's goods (ShopTest)
+      assertEquals(s"${n.name} has a quest", if (n.keeps == null) 1 else 0, QuestDef.givenBy(n).size)
     }
     for (z <- WorldRegistry.MmoZones)
       assertEquals(s"$z's in id order", NpcDef.all.filter(_.zone == z), NpcDef.in(z))
-    assertNull(NpcDef.get(99))
+    assertNull(NpcDef.get(NpcDef.all.size.toByte))
     assertNull(NpcDef.get(-1))
     assertNull(NpcDef.named("nobody"))
     assertNull(NpcDef.named(null))

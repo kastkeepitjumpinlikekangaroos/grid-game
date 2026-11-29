@@ -1,6 +1,6 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{Npc, QuestDef, QuestLog, QuestState}
+import com.gridgame.common.model.{ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -11,7 +11,10 @@ import scala.collection.mutable
  * each of its stages and what its main button asks at each; laid out inside its card, clear of the
  * middle of any window; a press and a release on one button pressing it, and no other; the quest
  * log's rows in order, a quest given up only on a second press within three seconds; the keyboard
- * about both; and a card put away once we are no longer by whoever it is with.
+ * about both; and a card put away once we are no longer by whoever it is with. And a shop's card
+ * (design/mmo.md, *Shops*): a keeper's talk is their goods, a row for each with its Buy, each asking for
+ * one of its item and staying up for more, the keyboard down the rows, laid out clear of the window's
+ * middle and inside the card. And a tavern's (*Taverns*): a barkeep's talk is their drinks, the same.
  */
 class QuestPanelTest {
   private val Rats = QuestDef.get(0)
@@ -24,6 +27,8 @@ class QuestPanelTest {
   panel.onAccept = q => asked += (("accept", q.id.toInt))
   panel.onTurnIn = q => asked += (("turn in", q.id.toInt))
   panel.onAbandon = q => asked += (("abandon", q.id.toInt))
+  panel.onBuy = t => asked += (("buy", t.id.toInt))
+  panel.onDrink = d => asked += (("drink", d.id.toInt))
 
   private def layTalk(w: Float = 1280f, h: Float = 720f): Unit = panel.layoutTalk(w, h, bodyLines = 3, lineH = 23f, bottomClear = 104f)
   private def click(id: Int): Unit = {
@@ -313,5 +318,174 @@ class QuestPanelTest {
     assertTrue(panel.isLog)
     panel.toggleLog()
     assertFalse(panel.isOpen)
+  }
+
+  // ── A shop's card ────────────────────────────────────────────────────────
+
+  private val flint = Npc(NpcDef.keeperOf("citadel_shop").key, 11, 4)
+  private def layShop(w: Float = 1280f, h: Float = 720f): Unit = panel.layoutShop(w, h, bodyLines = 2, lineH = 23f, bottomClear = 104f)
+
+  @Test def aKeepersTalkIsTheirShopsGoods(): Unit = {
+    assertTrue(panel.openTalk(flint))
+    assertTrue(panel.isShop)
+    assertFalse(panel.isTalk || panel.isLog)
+    assertEquals(flint, panel.npc)
+    assertSame(flint.who, panel.who)
+    assertNull("no quest", panel.quest)
+    assertFalse(panel.hasSecondary)
+    // Nobody who keeps a shop: no shop
+    panel.close()
+    assertFalse(panel.openShop(giver))
+    assertFalse(panel.openShop(null))
+    assertFalse(panel.isOpen)
+  }
+
+  @Test def eachRowsBuyAsksForOneOfItsItemAndTheCardStaysUp(): Unit = {
+    panel.openTalk(flint)
+    layShop()
+    for (i <- Shop.Goods.indices) click(QuestPanel.BuyBase + i)
+    assertEquals(Shop.Goods.map(t => ("buy", t.id.toInt)), asked.toSeq)
+    assertTrue("up for more: the server's word changes the purse, not the card", panel.isShop)
+    for (i <- Shop.Goods.indices) assertSame(Shop.Goods(i), panel.goodsAt(i))
+    // Close closes it, and asks nothing
+    asked.clear()
+    click(QuestPanel.Primary)
+    assertFalse(panel.isOpen)
+    assertTrue(asked.isEmpty)
+  }
+
+  @Test def theKeyboardGoesDownTheRowsAndBuysWhatItIsOn(): Unit = {
+    panel.openTalk(flint)
+    layShop()
+    assertFalse("nothing on the keyboard until it is used", panel.focusVisible)
+    panel.navigate(0, 1)
+    assertEquals(QuestPanel.BuyBase, panel.focus)
+    panel.activateMain()
+    panel.navigate(0, 1)
+    panel.activateFocused()
+    assertEquals(Seq(("buy", ItemType.Heart.id.toInt), ("buy", ItemType.Star.id.toInt)), asked.toSeq)
+    // Down past the last row is Close, and no further; back up is the last row
+    for (_ <- 1 to 10) panel.navigate(0, 1)
+    assertEquals(QuestPanel.Primary, panel.focus)
+    panel.navigate(0, -1)
+    assertEquals(QuestPanel.BuyBase + Shop.Goods.size - 1, panel.focus)
+    for (_ <- 1 to 10) panel.navigate(0, -1)
+    assertEquals("no further up than the first", QuestPanel.BuyBase, panel.focus)
+    // Without the keyboard, F again closes it, as the log
+    panel.close(); panel.openTalk(flint); layShop()
+    asked.clear()
+    panel.activateMain()
+    assertFalse(panel.isOpen)
+    assertTrue(asked.isEmpty)
+  }
+
+  @Test def theShopsCardIsLaidOutAgainstTheRightClearOfTheMiddleAndItsControlsInsideIt(): Unit = {
+    for ((w, h) <- Seq((1280f, 720f), (1920f, 1080f), (2560f, 1440f), (1024f, 640f))) {
+      panel.openTalk(flint)
+      layShop(w, h)
+      assertTrue(s"$w x $h: against the right", panel.panelX + panel.panelW <= w - 16f)
+      assertTrue(s"$w x $h: clear of the middle, where we and the keeper stand", panel.panelX > w / 2 + 30f || w < 1100f)
+      assertTrue(s"$w x $h: on the window", panel.panelY >= 16f && panel.panelY + panel.panelH <= h)
+      val ids = QuestPanel.Primary +: Shop.Goods.indices.map(QuestPanel.BuyBase + _)
+      for (id <- ids) {
+        assertTrue(s"$w x $h: control $id inside the card",
+          panel.x(id) >= panel.panelX && panel.x(id) + panel.w(id) <= panel.panelX + panel.panelW &&
+            panel.y(id) >= panel.panelY && panel.y(id) + panel.h(id) <= panel.panelY + panel.panelH)
+        assertEquals(id, panel.controlAt(panel.x(id) + 2, panel.y(id) + 2))
+      }
+      // The rows one under another, none over the next
+      for (i <- 1 until Shop.Goods.size)
+        assertTrue(panel.y(QuestPanel.BuyBase + i) >= panel.y(QuestPanel.BuyBase + i - 1) + panel.h(QuestPanel.BuyBase + i - 1))
+      assertTrue("Close under the rows", panel.y(QuestPanel.Primary) > panel.y(QuestPanel.BuyBase + Shop.Goods.size - 1))
+      panel.close()
+    }
+  }
+
+  @Test def theShopIsPutAwayAsWeWalkOffAndAClickOffItClosesIt(): Unit = {
+    panel.openTalk(flint)
+    layShop()
+    panel.frame(flint, inWorld = true)
+    assertTrue(panel.isShop)
+    panel.frame(null, inWorld = true)
+    assertFalse("walked off", panel.isOpen)
+    panel.openTalk(flint); layShop()
+    panel.frame(giver, inWorld = true)
+    assertFalse("by someone else", panel.isOpen)
+    panel.openTalk(flint); layShop()
+    panel.pointerPressed(10f, 10f)
+    assertFalse("a click off it", panel.isOpen)
+    assertTrue(asked.isEmpty)
+  }
+
+  // ── A tavern's card ──────────────────────────────────────────────────────
+
+  private val garrick = Npc(NpcDef.keeperOf("citadel_tavern").key, 5, 4)
+  private def layTavern(w: Float = 1280f, h: Float = 720f): Unit =
+    panel.layoutTavern(w, h, bodyLines = 2, lineH = 23f, bottomClear = 104f)
+
+  @Test def aBarkeepsTalkIsTheirDrinks(): Unit = {
+    assertTrue(panel.openTalk(garrick))
+    assertTrue(panel.isTavern)
+    assertFalse(panel.isTalk || panel.isLog || panel.isShop)
+    assertSame(garrick.who, panel.who)
+    assertNull("no quest", panel.quest)
+    // Nobody who keeps a tavern: no tavern; and a shopkeeper's talk is still their goods
+    panel.close()
+    assertFalse(panel.openTavern(giver))
+    assertFalse(panel.openTavern(flint))
+    assertFalse(panel.openTavern(null))
+    assertTrue(panel.openTalk(flint))
+    assertTrue(panel.isShop)
+  }
+
+  @Test def aDrinkAsksForOneAndTheCardStaysUpForAnother(): Unit = {
+    panel.openTalk(garrick)
+    layTavern()
+    for (i <- Tavern.Drinks.indices) click(QuestPanel.BuyBase + i)
+    click(QuestPanel.BuyBase)
+    assertEquals(Tavern.Drinks.map(d => ("drink", d.id.toInt)) :+ (("drink", Tavern.Beer.id.toInt)), asked.toSeq)
+    assertTrue("up for another", panel.isTavern)
+    for (i <- Tavern.Drinks.indices) assertSame(Tavern.Drinks(i), panel.drinkAt(i))
+    // The keyboard: onto the first row, and down past the last is Close
+    panel.navigate(0, 1)
+    assertEquals(QuestPanel.BuyBase, panel.focus)
+    for (_ <- 1 to 5) panel.navigate(0, 1)
+    assertEquals(QuestPanel.Primary, panel.focus)
+    panel.navigate(0, -1)
+    assertEquals(QuestPanel.BuyBase + Tavern.Drinks.size - 1, panel.focus)
+    asked.clear()
+    panel.activateMain()
+    assertEquals(Seq(("drink", Tavern.Drinks.last.id.toInt)), asked.toSeq)
+    // Close closes it, and asks nothing
+    asked.clear()
+    click(QuestPanel.Primary)
+    assertFalse(panel.isOpen)
+    assertTrue(asked.isEmpty)
+  }
+
+  @Test def theTavernsCardIsLaidOutAgainstTheRightAndPutAwayAsWeWalkOff(): Unit = {
+    for ((w, h) <- Seq((1280f, 720f), (1920f, 1080f), (2560f, 1440f), (1024f, 640f))) {
+      panel.openTalk(garrick)
+      layTavern(w, h)
+      assertTrue(s"$w x $h: against the right", panel.panelX + panel.panelW <= w - 16f)
+      assertTrue(s"$w x $h: clear of the middle", panel.panelX > w / 2 + 30f || w < 1100f)
+      assertTrue(s"$w x $h: on the window", panel.panelY >= 16f && panel.panelY + panel.panelH <= h)
+      for (id <- QuestPanel.Primary +: Tavern.Drinks.indices.map(QuestPanel.BuyBase + _)) {
+        assertTrue(s"$w x $h: control $id inside the card",
+          panel.x(id) >= panel.panelX && panel.x(id) + panel.w(id) <= panel.panelX + panel.panelW &&
+            panel.y(id) >= panel.panelY && panel.y(id) + panel.h(id) <= panel.panelY + panel.panelH)
+        assertEquals(id, panel.controlAt(panel.x(id) + 2, panel.y(id) + 2))
+      }
+      assertTrue("Close under the rows", panel.y(QuestPanel.Primary) > panel.y(QuestPanel.BuyBase + Tavern.Drinks.size - 1))
+      panel.close()
+    }
+    panel.openTalk(garrick); layTavern()
+    panel.frame(garrick, inWorld = true)
+    assertTrue(panel.isTavern)
+    panel.frame(null, inWorld = true)
+    assertFalse("walked off", panel.isOpen)
+    panel.openTalk(garrick); layTavern()
+    panel.frame(garrick, inWorld = false)
+    assertFalse("out of the world", panel.isOpen)
   }
 }

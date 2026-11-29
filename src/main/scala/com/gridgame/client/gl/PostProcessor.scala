@@ -105,6 +105,16 @@ class PostProcessor(var width: Int, var height: Int) {
   var distortionCenterY: Float = 0.5f
   var distortionStrength: Float = 0f
 
+  // Drunk (the MMO's taverns: render/DrunkLook): how drunk, 0 to 1, the wobble's phases, where the second image
+  // is (in the scene's texture's units) and the beat the edges close in on. The composite's distortion carries it,
+  // so a frame neither drunk nor shaken by a blast is drawn by the programs it always was
+  var drunk: Float = 0f
+  var drunkWaveX: Float = 0f
+  var drunkWaveY: Float = 0f
+  var drunkGhostX: Float = 0f
+  var drunkGhostY: Float = 0f
+  var drunkPulse: Float = 0f
+
   /** The composite program for `key`, made now if it hasn't been, with every sibling that differs
     * from it only in the moment's parts: so the first hit or explosion of a match doesn't wait for
     * a shader to compile. */
@@ -356,7 +366,7 @@ class PostProcessor(var width: Int, var height: Int) {
     val light = useLightMap && lightMapTexture != null && RenderQuality.lighting
     val sharpen = RenderQuality.sharpen
     val grain = RenderQuality.grain
-    val distort = distortionStrength > 0f
+    val distort = distortionStrength > 0f || drunk > 0f
     val hurt = chromaticAberration > 0f || damageVignette > 0f
     val overlay = overlayA > 0f
     val tone = if (toneMap >= 1f) 1 else if (toneMap <= 0f) 0 else 2
@@ -391,6 +401,13 @@ class PostProcessor(var width: Int, var height: Int) {
     if (distort) {
       compositeShader.setUniform2f("uDistortionCenter", distortionCenterX, distortionCenterY)
       compositeShader.setUniform1f("uDistortionStrength", distortionStrength)
+      // Both, every time: a blast's warp with nobody drunk, or drunk with no blast, leaves the other's at nothing
+      compositeShader.setUniform1f("uDrunk", drunk)
+      if (drunk > 0f) {
+        compositeShader.setUniform2f("uDrunkWave", drunkWaveX, drunkWaveY)
+        compositeShader.setUniform2f("uDrunkGhost", drunkGhostX, drunkGhostY)
+        compositeShader.setUniform1f("uDrunkPulse", drunkPulse)
+      }
     }
     sceneFBO.bind(0)
     blurPongFBO.bind(1)

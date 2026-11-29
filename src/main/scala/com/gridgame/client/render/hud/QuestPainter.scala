@@ -185,7 +185,14 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
     val npc = client.npcInReach
     val who = if (npc == null) null else npc.who
     if (who == null) return
-    if (who ne promptFor) { promptFor = who; sPrompt = Messages.t("Talk to {0}", I18n.npcName(who)) }
+    if (who ne promptFor) {
+      promptFor = who
+      // A shopkeeper's talk is their shop's goods (design/mmo.md, *Shops*), a barkeep's their drinks (*Taverns*)
+      sPrompt =
+        if (who.keepsShop) Messages.t("Buy from {0}", I18n.npcName(who))
+        else if (who.keepsTavern) Messages.t("Order a drink from {0}", I18n.npcName(who))
+        else Messages.t("Talk to {0}", I18n.npcName(who))
+    }
     val textW = fontBody.measureWidth(sPrompt)
     val capW = style.keycapWidth("F", fontSmall)
     val h = 38f

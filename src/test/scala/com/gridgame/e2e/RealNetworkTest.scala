@@ -324,6 +324,173 @@ class RealNetworkTest {
   }
 
   /**
+   * A town's shop from a real client, over real sockets, on the zone server inside a server started alone
+   * (design/mmo.md, *Shops*): the Citadel's shop walked into by its door, Flint behind its counter, and
+   * gold spent there, the client asking at the price its card shows and the server taking the gold and
+   * giving the item as one: her purse and her inventory, and the server's, agree; what she bought is used
+   * as any item is; and what she can't pay for she isn't sold.
+   */
+  @Test def aPlayerWalksIntoTheCitadelsShopAndBuysWithHerGold(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"shop_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    val gi = E2EServer.world(server)
+    val door = alice.getWorld.gate("shop")
+    assertEquals("citadel_shop", door.to)
+    E2EServer.putDown(gi, aliceId, new Position(door.arriveX, door.arriveY))
+    waitUntil("alice before the shop")(alice.getLocalPosition == new Position(door.arriveX, door.arriveY))
+    val before = alice.zoneChange
+    var steps = 0
+    while ((alice.zoneChange eq before) && steps < 20) {
+      val at = alice.getLocalPosition
+      val tx = Math.max(door.padX, Math.min(door.padX + door.padWidth - 1, at.getX))
+      val ty = Math.max(door.padY, Math.min(door.padY + door.padHeight - 1, at.getY))
+      alice.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+      Thread.sleep(alice.moveStepIntervalMs + 30L)
+      steps += 1
+    }
+    waitUntil("alice inside the shop") {
+      val z = alice.zoneChange
+      z != null && z.zone == "citadel_shop" && z.placedNs != 0L && alice.isPlaced && alice.getWorld.name == "Guildhall Provisions"
+    }
+    val shop = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    // Flint, behind its counter, where both ends' maps stand him
+    val flint = alice.getWorld.npcs.find(n => n.who != null && n.who.keepsShop).get
+    assertEquals(NpcDef.keeperOf("citadel_shop"), flint.who)
+    assertEquals(alice.getWorld.npcs, shop.world.npcs)
+    // Gold to spend, and before the counter
+    E2EServer.earn(shop, aliceId, 300)
+    waitUntil("her gold")(alice.gold == 300)
+    E2EServer.putDown(shop, aliceId, new Position(flint.x, flint.y + 2))
+    waitUntil("alice before the counter")(alice.getLocalPosition == new Position(flint.x, flint.y + 2))
+    assertNotNull(alice.shopkeeperInReach)
+    // A shield: 250 of her 300, and the shield hers, on both ends
+    assertTrue(alice.buyItem(ItemType.Shield))
+    waitUntil("the shield bought")(alice.gold == 50 && alice.getItemCount(ItemType.Shield.id) == 1)
+    assertEquals(50, E2EServer.gold(shop, aliceId))
+    assertEquals(Seq(ItemType.Shield), shop.itemManager.getInventory(aliceId).map(_.itemType).toSeq)
+    assertEquals(com.gridgame.client.game.Gold.Bought, alice.goldNotice.kind)
+    // Two hearts: the last of her gold
+    alice.buyItem(ItemType.Heart)
+    waitUntil("a heart")(alice.gold == 25 && alice.getItemCount(ItemType.Heart.id) == 1)
+    alice.buyItem(ItemType.Heart)
+    waitUntil("another")(alice.gold == 0 && alice.getItemCount(ItemType.Heart.id) == 2)
+    // Nothing left: not asked, and the HUD says why; the server has sold her three things
+    alice.buyItem(ItemType.Heart)
+    assertEquals(com.gridgame.client.game.Gold.Poor, alice.goldNotice.kind)
+    Thread.sleep(300)
+    assertEquals(2, alice.getItemCount(ItemType.Heart.id))
+    assertEquals(3, shop.itemManager.getInventory(aliceId).size)
+    assertEquals(0, E2EServer.gold(shop, aliceId))
+    // What she bought is used as any item is: the server takes the heart she uses
+    alice.useItem(ItemType.Heart.id)
+    waitUntil("the heart used, on the server")(shop.itemManager.getInventory(aliceId).count(_.itemType == ItemType.Heart) == 1)
+    assertEquals(1, alice.getItemCount(ItemType.Heart.id))
+    alice.leaveMatch()
+  }
+
+  /**
+   * A tavern from two real clients, over real sockets (design/mmo.md, *Taverns*): both walk through the Citadel's
+   * tavern's door into its inside, Alice orders two beers from Old Garrick at the bar and pays for them, is
+   * drunk on her own screen and on Bob's, who sees her drink each, and walks back out through the door into the
+   * town still drunk, as both ends say.
+   */
+  @Test def twoWalkIntoTheCitadelsTavernAndOneDrinksAndIsSeenDrunk(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"tavern_a$run", port)
+    val (bob, bobId) = player(s"tavern_b$run", port)
+    for (c <- Seq(alice, bob)) { c.selectCharacter(CharacterId.Ranger.id); c.joinMmo() }
+    waitUntil("both in the world")(Seq(alice, bob).forall(c =>
+      c.clientState == ClientState.PLAYING && c.isPlaced && c.getWorld.regions.nonEmpty))
+    val town = E2EServer.world(server)
+    val door = alice.getWorld.gate("tavern")
+    assertEquals("citadel_tavern", door.to)
+    /** Walked from where an arrival through the door stands onto its step, until the client is through. */
+    def walkIn(c: GameClient, id: java.util.UUID, to: String, title: String): Unit = {
+      E2EServer.putDown(town, id, new Position(door.arriveX, door.arriveY))
+      waitUntil("before the tavern")(c.getLocalPosition == new Position(door.arriveX, door.arriveY))
+      val before = c.zoneChange
+      var steps = 0
+      while ((c.zoneChange eq before) && steps < 20) {
+        val at = c.getLocalPosition
+        val tx = Math.max(door.padX, Math.min(door.padX + door.padWidth - 1, at.getX))
+        val ty = Math.max(door.padY, Math.min(door.padY + door.padHeight - 1, at.getY))
+        c.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+        Thread.sleep(c.moveStepIntervalMs + 30L)
+        steps += 1
+      }
+      waitUntil("inside the tavern") {
+        val z = c.zoneChange
+        z != null && z.zone == to && z.placedNs != 0L && c.isPlaced && c.getWorld.name == title
+      }
+    }
+    walkIn(alice, aliceId, "citadel_tavern", "The Crown and Tankard")
+    walkIn(bob, bobId, "citadel_tavern", "The Crown and Tankard")
+    val tavern = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertTrue("both in one copy of it", tavern.registry.contains(bobId))
+    // Old Garrick, behind the bar, where both ends' maps stand him
+    val garrick = alice.getWorld.npcs.find(n => n.who != null && n.who.keepsTavern).get
+    assertEquals(NpcDef.keeperOf("citadel_tavern"), garrick.who)
+    // Gold to spend, both before the bar, in each other's sight
+    E2EServer.earn(tavern, aliceId, 40)
+    waitUntil("her gold")(alice.gold == 40)
+    E2EServer.putDown(tavern, aliceId, new Position(garrick.x, garrick.y + 2))
+    E2EServer.putDown(tavern, bobId, new Position(garrick.x + 3, garrick.y + 3))
+    waitUntil("alice before the bar")(alice.getLocalPosition == new Position(garrick.x, garrick.y + 2))
+    waitUntil("bob sees her")(bob.findPlayer(aliceId) != null)
+    assertNotNull(alice.barkeepInReach)
+    // A beer: five of her forty; drunk on both ends, and Bob sees her drink it
+    assertTrue(alice.orderDrink(Tavern.Beer))
+    waitUntil("the first poured")(alice.gold == 35 && alice.drunkLevel == Tavern.Tipsy)
+    waitUntil("bob sees her tipsy, and drinking")(bob.findPlayer(aliceId).drunk.current == Tavern.Tipsy &&
+      bob.findPlayer(aliceId).drunk.drankAt > 0L)
+    assertTrue(alice.drunk.drankAt > 0L)
+    assertEquals(com.gridgame.client.game.Gold.Drank, alice.goldNotice.kind)
+    val firstSeen = bob.findPlayer(aliceId).drunk.drankAt
+    assertTrue(alice.orderDrink(Tavern.Beer))
+    waitUntil("the second")(alice.gold == 30 && alice.drunkLevel == Tavern.Drunk && alice.drinksInUs(System.currentTimeMillis()) == 2)
+    waitUntil("bob sees her drunk, and drinking again")(bob.findPlayer(aliceId).drunk.current == Tavern.Drunk &&
+      bob.findPlayer(aliceId).drunk.drankAt > firstSeen)
+    assertEquals(30, E2EServer.gold(tavern, aliceId))
+    assertEquals(Tavern.Drunk, E2EServer.drunkLevel(tavern, aliceId))
+    assertEquals("bob drank nothing", Tavern.Sober, bob.drunkLevel)
+    // Out through the door into the town, a while after: still drunk there, as both ends say
+    val out = alice.getWorld.gate("door")
+    E2EServer.putDown(tavern, aliceId, new Position(out.arriveX, out.arriveY))
+    waitUntil("alice by the door")(alice.getLocalPosition == new Position(out.arriveX, out.arriveY))
+    val inside = alice.zoneChange
+    var steps = 0
+    while ((alice.zoneChange eq inside) && steps < 20) {
+      val at = alice.getLocalPosition
+      val tx = Math.max(out.padX, Math.min(out.padX + out.padWidth - 1, at.getX))
+      val ty = Math.max(out.padY, Math.min(out.padY + out.padHeight - 1, at.getY))
+      alice.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+      Thread.sleep(alice.moveStepIntervalMs + 30L)
+      steps += 1
+    }
+    waitUntil("alice back in the town") {
+      val z = alice.zoneChange
+      z != null && z.zone == "citadel" && z.placedNs != 0L && alice.isPlaced && alice.getWorld.name != "The Crown and Tankard"
+    }
+    val citadel = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    waitUntil("still drunk in the town, on the server")(E2EServer.drunkLevel(citadel, aliceId) == Tavern.Drunk)
+    assertTrue(E2EServer.drunkMsLeft(citadel, aliceId) > Tavern.MsPerDrink)
+    waitUntil("...and on her screen")(alice.drunkLevel == Tavern.Drunk)
+    alice.leaveMatch()
+    bob.leaveMatch()
+  }
+
+  /**
    * The world's mobs from a real client, over real sockets, on the zone's own clocks (design/mmo.md,
    * *Mobs*): a camp of the Citadel's rats seen from a way off, strolling; one killed from out of their
    * reach, which is a death on her screen and no kill of hers; and, walked in among them, bitten to

@@ -21,12 +21,13 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
-| `world/PlayerPainter` | players (everyone else where RemoteMotion has them, and us): sprite and the effects on them in the depth pass, their shadows and our ring on the ground before it (`drawGroundMarks`); notes their barriers, glows and name plates for later passes; their lights |
+| `world/PlayerPainter` | players (everyone else where RemoteMotion has them, and us): sprite and the effects on them in the depth pass, their shadows and our ring on the ground before it (`drawGroundMarks`); notes their barriers, glows and name plates for later passes; their lights; a drunk figure leaning and swaying about its feet and hopping as it hiccups, drawn as a sheared quad (`DrunkLook`; a sober one exactly as before) |
+| `world/DrunkPainter` | being drunk (design/mmo.md, *Taverns*): whoever just drank drawn drinking it in the depth pass after their figure (the tavern's mug raised, tipped, three gulps, foam flying, a puff of bubbles); everyone drunk's hiccups, "hic!" popping out beside the head, over the finished frame with the name plates; and the drinker's own screen's bubbles rising up its sides, under the HUD (*The MMO's taverns*) |
 | `world/StatusEffectPainter` | frost, stun stars, poison, roots, a slow, a speed boost, a shield bubble |
 | `world/GlowEffectPainter` | the glowing effects (a gem, a charge, a phase, a burn, a hit's flash, a cast's flash), deferred to one additive pass |
 | `world/ItemPainter`, `world/ItemTrack` | items on the ground, each a sprite of `ItemSprites`' floating over its shadow in the depth pass, its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), popping into being as it appears and going with a puff when taken (`ItemTrack` says which is which); the items' pictures in the HUD's inventory (`drawIcon`) (*An item is drawn as the characters are*) |
 | `world/ProjectilePainter` | projectiles through GLProjectileRenderers: their lights (in their look's own colour where it has one, `glowOf`, else the thrower's), wall-passers lifted over the terrain, stopped ones fading, pulls reeled back in to their throwers (`drawReeled`: render/projectiles, *Pulls are tied to whoever is pulling*) |
-| `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*) |
+| `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*); a shop's keeper the same, behind their counter, with a coin over their plate (*The MMO's shops*), and a tavern's barkeep behind their bar with a mug of beer over theirs, rocking (*The MMO's taverns*) |
 | `world/LandmarkPainter` | the landmarks of the MMO's wonders (design/mmo.md, *Wonders*): each a picture many characters tall, drawn in the depth pass in upright strips, each strip after the blocks of the diagonal its nearest cell of footing is on; fading while it hides us; its glow over it as light, its lights to the light map, what it throws to the particles (*A landmark is drawn in upright strips*) |
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
@@ -43,8 +44,8 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes (or the wonder: a place out in the wilds made to be found, named the same way and lettered under DISCOVERED as it is walked into), and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
-| `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by, the notice of a change; and the two cards over the HUD, the talk with a quest giver and the quest log (`QuestPanel` lays them out and says what each button does) |
-| `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, or of a request refused |
+| `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*) |
+| `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, of what we bought at a shop or drank at a tavern, or of a request refused; and while we are drunk a pill beside the purse saying how drunk (*The MMO's taverns*) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
 | `hud/CursorPainter` | the mouse's pointer, a crosshair over everything, drawn by `drawCursor` after the frame (*The pointer is ours*) |
@@ -58,7 +59,8 @@ frame (see *Performance*).
 |------|---------|
 | `GameCamera.scala` | Holds visualX/Y, smooth lerp, screen shake, and the zoom each frame is drawn at (`playersZoom`: the settings' camera zoom, *The camera's zoom*), which the mouse is read into the world with. Provides camera offsets, on the render target's pixel grid when it is told the grid. |
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
-| `QuestPanel.scala` | The MMO's quests' two cards, the talk with a quest giver and the quest log: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a card put away once we are no longer by whoever it is with (*The MMO's quests*). No GL: `hud/QuestPanelPainter` draws it |
+| `DrunkLook.scala` | How being drunk looks (design/mmo.md, *Taverns*), each motion a function of how drunk, the frame's time and a seed of whoever it is, never jumping: a figure's lean and sway, its hiccups (when, and their hop), and the drinker's own view's sway, wobble, double image and beat (*The MMO's taverns*). No GL: `DrunkLookTest` |
+| `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
@@ -70,7 +72,7 @@ frame (see *Performance*).
 | `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
 | `LandmarkDefs.scala` | What `sprites/landmarks/landmarks.json` says of each kind of landmark (scripts/generate_landmarks.py writes it): its art's size and anchor, the cells it stands on and passes over, its glow, lights and emitters; and from those the strips its art is drawn in and how deep each is (`LandmarkDef`: no GL, `LandmarkDefTest`) |
 | `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
-| `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame |
+| `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame; and the taverns' mug of beer from an atlas of its own, `sprites/tavern.png`, loaded the same way the first time it is drawn (`mug`) |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
 | `Backgrounds.scala` | every background a map may be drawn under, a row each (*Grading*, *A background is a row*): its name and id, its grade, its ambient light, the HUD's face for a region of it, its weather as numbers; `BackgroundsTest` |
@@ -1031,6 +1033,78 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     map: a dozen of them were another 0.3 to 0.8 ms of the GPU's frame, for a glow the ground marks
     already give the dark maps, so a pile has none. The chest alone, before there were piles,
     measured within the bench's noise.
+- **The MMO's shops** (design/mmo.md, *Shops*; `world/NpcPainter`, `hud/QuestPanelPainter`, `QuestPanel`,
+  `hud/GoldPainter`). A shop's keeper is one of the world's people, drawn as a quest giver is, behind the
+  counter of their town's shop; their talk is their goods.
+  - **Over a keeper's plate hangs a coin**, the items' own, as big as a quest's mark and bobbing as it does in
+    the same soft gold glow (`NpcPainter.Selling`): what is done here is spent, readable from across the room.
+    The prompt over the tray says `F  Buy from Flint`.
+  - **The shop's card is a third card of `QuestPanel`'s** (`openShop`, which `openTalk` opens for a keeper), so
+    the input handlers, which hand every key and click to the panel, needed nothing new. It stands where the
+    talk does, against the window's right side and no wider than the talk: the keeper's portrait, name and word;
+    a row a good (`QuestPanel.GoodsRowH`): its picture in a well, its name and its price beside a coin on one
+    line, what it does under them, running on under the price to its Buy (first drawn beside the price, the
+    longest two lines were shrunk to fit; under it, every line is its full size in English, Korean and Chinese);
+    Buy at the row's end. Our purse and how many items we carry at its foot, and Close. A good we haven't the
+    gold for has its price in berry, its coin dimmed and its Buy dimmed glass; with no room every Buy is dimmed
+    and the count is in the tray's gold. The keyboard's ring is the menus' sky blue.
+  - **Its words are made once** (the goods' names, words and prices, as the card's words are), the keeper's
+    when the keeper changes and the purse's and the count's when their numbers move: nothing per frame.
+  - **A purchase is a notice**, under the region's name with the gold's others (`Gold.Notice`: bought, in the
+    gold of news; or what was refused, in a refusal's berry), and the purse's sum and the tray's count
+    changing; no gain rises from the keeper.
+  The golden frames' `shop_keeper_<town>` (each keeper behind their counter, the coin and the prompt), `shop_card`,
+  `shop_card_poor` (the keyboard on a row), `shop_card_full`, `shop_bought` and `shop_too_poor` are where it is
+  looked at; `--lang=ko` and `zh_CN` for how the words fit.
+- **The MMO's taverns** (design/mmo.md, *Taverns*; `world/DrunkPainter`, `DrunkLook`, `world/PlayerPainter`,
+  `world/NpcPainter`, `hud/QuestPanelPainter`, `hud/GoldPainter`, the composite). A barkeep is one of the world's
+  people as a shopkeeper is, behind their bar; their talk is their drinks; whoever drinks is drunk for a while, which
+  everyone sees and the drinker sees most. What each part is for, and what its first frames taught:
+  - **Over a barkeep's plate hangs a mug of beer**, the tavern's own art (`ItemSprites.mug`, `sprites/tavern.png`:
+    a glass mug, its head of foam heaped over the rim, drawn with the items' kit), as big as a quest's mark, bobbing
+    and rocking a little in the soft gold glow (`NpcPainter.Pouring`). The prompt says `F  Order a drink from Old
+    Garrick`.
+  - **The tavern's card is a fourth of `QuestPanel`'s** (`openTavern`, which `openTalk` opens for a barkeep;
+    `layoutTavern`, `drawTavern`), where the shop's stands: the barkeep's portrait, name and word, a row a drink
+    (its mug in a well, its name and price beside a coin, what it is under them, Drink), and at its foot our purse
+    and how drunk we are, a word in the beer's amber and a pip for each drink in us of the six a barkeep pours.
+    Drink is dimmed without the gold or with six in us. Its words are made once, as the shop's are.
+  - **Drinking** (`DrunkPainter.drawDrinking`, after the drinker's figure in the depth pass, so in front of it):
+    from the DRANK everyone in sight is told, a second and a half: the mug from the hip to the mouth, tipped back,
+    three gulps with foam flying off its rim, and down with a puff of bubbles. On the side the drinker faces.
+  - **A drunk figure sways** (`PlayerPainter.figure`): every copy of the figure (its rim and itself) drawn as a
+    quad sheared about the feet's line, its head out to one side and back, the body a little from side to side
+    behind it (`DrunkLook.lean`, `sway`), each person in their own time; and hops as it hiccups (`hop`). A sober
+    figure is the very `draw` it always was. How drunk a figure looks is eased from the level its updates say
+    (`Drunkenness`: in over 2.6 seconds, out over 4.5), so a level said never switches anything from one frame to
+    the next.
+  - **Hiccups** (`DrunkPainter.note` in the depth pass, `drawOverlay` with the name plates): "hic!" in a warm white
+    with the damage numbers' heavy outline, popping out beside the head (which side, by when it began), rising and
+    fading over 0.9 seconds. When is `DrunkLook.hiccupAge`: in windows of 3.2 seconds, each person's windows their
+    own (by their seed, so a room of drunks doesn't hiccup on one beat; the golden frames' time sits on a window's
+    edge, and with every window on one grid no hiccup could be caught mid-way there), whether and when in each by
+    a hash. Bubbles rising off a drunk head were tried, and were specks on the name plate over it.
+  - **The drinker's own screen**: the view sways under the HUD as the camera's own (`GameCamera.update`'s `swayX`,
+    `swayY`, as far on the screen at any zoom as a shake: the mouse is read into the world with it, so every aim and
+    shot goes where it always did); the composite's distortion carries a wobble (two slow waves across the
+    picture), a second image of the scene drifting apart and back together past tipsy, a warmer, rosier grade and
+    edges darkening on a slow beat (`PostProcessor.drunk`, `drunkWave`, `drunkGhost`, `drunkPulse`; gl/CLAUDE.md,
+    *Post-Processing*); a hiccup jolts the view (a small shake); bubbles rise up the screen's sides under the HUD
+    (`DrunkPainter.drawScreen`: rims of light with a glint, swaying as they rise and bursting short of the top, up to
+    28 smashed); and a pill beside the purse (`GoldPainter.drawDrunk`) says how drunk, a mug rocking in it and the
+    pips. The HUD, the name plates and the pointer never sway or double: they are drawn after the composite.
+  - **Every motion is a function of the frame's time** (`DrunkLook`, each on a period of whole milliseconds), so the
+    golden frames' stopped clock draws one moment of it and nothing is kept from frame to frame but the hiccups'
+    notes, in arrays. Nothing is allocated (`DrunkLookTest` measures it).
+  The golden frames' `tavern_keeper_<town>` (each barkeep behind their bar, the mug and the prompt), `tavern_card`,
+  `tavern_card_tipsy` (the pill, the notice), `tavern_had_enough`, `tavern_drinking` (the mug at our mouth mid-gulp),
+  `tavern_tipsy`, `tavern_drunk` and `tavern_smashed` (our screen at each level, a crowd at the bar swaying, one
+  drinking, hiccups) and `tavern_crowd` (the same crowd seen sober) are where it is looked at; `--lang=ko` and
+  `zh_CN` for how the words fit. Each is drawn with the room's name lettered as it was walked into come and gone
+  (`Scene.titled = false`: a frame three seconds before the rest), since it covers the mug over the barkeep's
+  plate. The sway and the hiccups are motion, and stills only show a moment of them: `--later=<ms>` draws every
+  scene that much later on its clock, a frame of a film (`--scenes=tavern_smashed --later=0`, `200`, `400`...),
+  and `render_bench --drunk` has it all moving, and measured.
 - **The MMO's townsfolk** (design/mmo.md, *Townsfolk*; `world/PlayerPainter`, `world/WorldOverlayPainter`,
   `hud/RegionPainter`). A town's people are players to the renderer, wearing roster characters' looks,
   so everything has to say they are no player, and say who they are after:
@@ -1637,13 +1711,15 @@ bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/golden     
 bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/golden --quality=low   # (or medium)
 bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/golden --scenes=meadow,snow
 bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/golden --scenes=meadow_menu --lang=ko --zoom=150
+bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/g400 --scenes=tavern_smashed --later=400
+                                                     # every frame 400ms on: a moment later of what moves
 ```
 
 Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the HUD (R cooling down
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
 walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
-each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*), and each zone's two wonders with their landmarks, walked into, the name up (`wonder_<zone>_1`, `_2`: *A landmark is drawn in upright strips*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
+each of its five lands' mobs at a camp of that land (`mobs_tundra_taiga` … `mobs_acropolis_terraces`, the land by the generator's name for it, which camps there are read from the zones' maps as the tool starts: design/mmo.md, *Mobs*) and its five quest givers each where they stand, with the quests' HUD and cards (`quest_*`: *The MMO's quests*), its chest of gold and the gold's HUD (`gold_*`: *The MMO's gold*), its shops and taverns, their keepers, cards and drinkers (`shop_*`, `tavern_*`: *The MMO's taverns*), and its town's people with someone wanted among them (`townsfolk_*`: *The MMO's townsfolk*), and each zone's two wonders with their landmarks, walked into, the name up (`wonder_<zone>_1`, `_2`: *A landmark is drawn in upright strips*) — drawn by the real GLGameRenderer on a stopped clock (`FrameClock`) with its randomness seeded
 (`seedRandom`), so the same build draws the same pixels every time. It is the check for a change to
 the renderer that is meant to change nothing: write the frames from both builds and compare them
 byte for byte (`cmp`). A change that is meant to show must be judged by eye, in the galleries and in

@@ -108,6 +108,10 @@ object Attrs {
   val VfCooldownReset: Attributes = kind("cooldown_reset")
   val VfQuest: Attributes = kind("quest")
   val VfChest: Attributes = kind("chest")
+  // Buying at a shop of the MMO's world refused (server/game Shops)
+  val VfShop: Attributes = kind("shop")
+  // A drink at a tavern of the MMO's world refused (server/game Taverns)
+  val VfTavern: Attributes = kind("tavern")
 
   // ---------- Auth outcomes ----------
   val AuthLoginSuccess: Attributes = Attributes.of(Action, "login", Outcome, "success")

@@ -58,6 +58,19 @@ scala_junit_test(
     ],
 )
 
+# Being drunk, as it looks (design/mmo.md, *Taverns*; render/DrunkLook): nothing sober, within bounds, never jumping,
+# each person in their own time, hiccups only past tipsy and about as often as meant, nothing allocated
+scala_junit_test(
+    name = "drunk_look_test",
+    srcs = ["DrunkLookTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 # The blood a hit draws: each drop's arc, which way each kind of hit sprays, splats only on open
 # ground, made once and allocating nothing after, and what the painter takes from the client's hits
 scala_junit_test(

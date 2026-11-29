@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate sprites/items.png -- the pickups, drawn as the characters and the props are.
+"""Generate sprites/items.png -- the pickups, drawn as the characters and the props are -- and
+sprites/tavern.png, the MMO's taverns' mug of beer, drawn the same way.
 
     python3 scripts/generate_items.py                 # needs Pillow
     python3 scripts/generate_items.py --out /tmp/x    # somewhere else, to look at first
@@ -15,6 +16,12 @@ Layout: a 4x4 grid of 128x128 cells, read left to right and top to bottom
     12    a twinkle, white, for the renderer to tint, turn and size
     13    a gold coin: the MMO's gold, on the HUD and rising from what paid it
     14    the MMO's chest of gold, shut       15   the same, its lid up
+
+and sprites/tavern.png, an atlas of its own (TAVERN_COLS x TAVERN_ROWS cells: ItemSprites.scala reads it
+as `mug`), so that nothing already in items.png moves by a texel for it:
+
+    0     a glass mug of beer, its head frothing over its rim: the tavern's sign for a drink, over a
+          barkeep's plate, on their card, and in a drinker's hand as they drink it (design/mmo.md, *Taverns*)
 
 A cell is 64 authoring units across, as a character's frame is, and is drawn
 CELL_UNITS (40) world units across in a match: 3.2 texels a world unit, which
@@ -44,7 +51,7 @@ import sys
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sprite_base import (CLEAR, Ell, Poly, RRect, ScaledDraw, add_contour, arc_pts, bez, cel, clipped,  # noqa: E402
+from sprite_base import (CLEAR, Ell, Poly, RRect, ScaledDraw, add_contour, arc_pts, bez, blob, cel, clipped,  # noqa: E402
                          ink, lit, mix, shade, stroke)
 
 CELL = 128          # a cell of the atlas, in texels
@@ -58,6 +65,9 @@ GEM_FRAMES = 8
 GEM, HEART, STAR, SHIELD, FENCE, TWINKLE = 0, 8, 9, 10, 11, 12
 # The MMO's gold (design/mmo.md, *Gold*): a coin, and the zone's chest shut and open
 COIN, CHEST, CHEST_OPEN = 13, 14, 15
+# The tavern's atlas (design/mmo.md, *Taverns*): a mug of beer
+TAVERN_COLS, TAVERN_ROWS = 1, 1
+MUG = 0
 
 # Lines are this much heavier than the kit draws them: a cell's unit is 0.625 of a world unit
 # where a character's is 0.75, and a pickup wants the weight of the props (generate_tiles.PROP_INK)
@@ -83,6 +93,11 @@ CHEST_WOOD = (176, 108, 58)
 CHEST_LID = (196, 124, 66)
 CHEST_DARK = (70, 44, 34)
 CHEST_LINING = (150, 44, 60)
+# The mug of beer: the beer, its glass where nothing is behind it, its head
+BEER = (248, 178, 46)
+GLASS = (206, 228, 234)
+FOAM = (255, 250, 236)
+FOAM_SHADE = (228, 214, 186)
 
 
 class ItemDraw(ScaledDraw):
@@ -479,6 +494,49 @@ def chest_open(d):
 
 
 # ---------------------------------------------------------------------------
+# The tavern's: a mug of beer
+# ---------------------------------------------------------------------------
+
+def beer_mug(d):
+    """A glass mug of beer seen a little from above, its handle on the right, its head of foam heaped
+    over the rim and running down its front, bubbles rising in the beer: the tavern's sign for a drink.
+    Two colours that carry at any size (the beer's amber, the foam's white) and the glass round them."""
+    ox = 29.5            # the art's middle is a little left of the cell's, the handle being on the right
+    top, foot = 24.0, 52.5
+    # the handle: a thick loop of glass, its inside open
+    # (its ends run on into the mug, which is drawn over them)
+    loop = Poly(arc_pts(ox + 8.0, 37.5, 12.2, 10.6, -100.0, 100.0, 22) +
+                list(reversed(arc_pts(ox + 8.0, 37.5, 6.4, 5.0, -96.0, 96.0, 18))))
+    cel(d, loop, GLASS, sh=(1.6, 1.8), tone=shade(GLASS, 1.2), lw=1.0)
+    # the body: a mug a little narrower at its foot, the beer in it
+    body = Poly([(ox - 13.0, top), (ox + 11.0, top), (ox + 9.6, foot), (ox - 11.6, foot)])
+    cel(d, body, BEER, sh=(3.0, 0.0), tone=shade(BEER, 1.3), lw=1.0)
+    # its thick glass foot, and the glass's walls at its sides, lighter than the beer behind them
+    clipped(d, body, lambda m: (
+        Poly([(ox - 14.0, foot - 5.0), (ox + 12.0, foot - 5.0), (ox + 12.0, foot + 2.0), (ox - 14.0, foot + 2.0)]).draw(
+            m, fill=GLASS),
+        Poly([(ox - 14.0, foot - 5.4), (ox + 12.0, foot - 5.4), (ox + 12.0, foot - 4.4), (ox - 14.0, foot - 4.4)]).draw(
+            m, fill=shade(GLASS, 1.3)),
+        Poly([(ox + 7.6, top), (ox + 12.0, top), (ox + 12.0, foot), (ox + 6.4, foot)]).draw(m, fill=shade(GLASS, 0.9)),
+        # bubbles rising through it, toward the light
+        Ell(ox - 5.5, 44.0, 1.5, 1.5).draw(m, fill=lit(BEER, 1.9)),
+        Ell(ox - 2.6, 38.5, 1.1, 1.1).draw(m, fill=lit(BEER, 1.9)),
+        Ell(ox - 6.4, 33.5, 0.9, 0.9).draw(m, fill=lit(BEER, 1.9)),
+        Ell(ox + 1.8, 45.5, 1.0, 1.0).draw(m, fill=lit(BEER, 1.9)),
+        # the shine down the glass on the side of the light
+        gloss(m, [(ox - 9.6, top + 4.0), (ox - 8.6, foot - 8.0)], 2.4, WHITE)))
+    body.draw(d, fill=None, outline=ink(BEER), width=1.0)
+    # the head: foam heaped over the rim, one run of it down the front
+    head = [Ell(ox - 9.0, top - 1.6, 6.4, 5.6), Ell(ox - 1.6, top - 4.6, 7.4, 6.6), Ell(ox + 6.6, top - 2.2, 6.2, 5.4),
+            Ell(ox + 1.0, top + 0.8, 9.0, 4.2), Ell(ox - 11.2, top + 4.2, 3.0, 5.0)]
+    blob(d, head, FOAM, sh=(1.6, 1.8), tone=FOAM_SHADE, lw=1.0)
+    # the light on the foam, and a bubble or two in it
+    Ell(ox - 3.6, top - 7.6, 2.4, 1.6).draw(d, fill=WHITE)
+    Ell(ox + 4.4, top - 1.2, 1.1, 1.1).draw(d, fill=FOAM_SHADE)
+    Ell(ox - 8.0, top + 0.6, 0.9, 0.9).draw(d, fill=FOAM_SHADE)
+
+
+# ---------------------------------------------------------------------------
 # The twinkle
 # ---------------------------------------------------------------------------
 
@@ -536,6 +594,20 @@ def build_atlas():
     return atlas
 
 
+def tavern_cells():
+    """(index, draw function) for every cell of the tavern's atlas."""
+    return [(MUG, beer_mug)]
+
+
+def build_tavern_atlas():
+    atlas = Image.new("RGBA", (TAVERN_COLS * CELL, TAVERN_ROWS * CELL), CLEAR)
+    for (i, fn) in tavern_cells():
+        cell = render_cell(fn)
+        check(i, cell)
+        atlas.paste(cell, ((i % TAVERN_COLS) * CELL, (i // TAVERN_COLS) * CELL))
+    return atlas
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", help="directory to write items.png to (default: sprites/)")
@@ -546,6 +618,10 @@ def main():
     p = os.path.join(out, "items.png")
     atlas.save(p, optimize=True)
     print(f"Generated {p} ({atlas.width}x{atlas.height}, {len(cells())} cells)")
+    tavern = build_tavern_atlas()
+    p = os.path.join(out, "tavern.png")
+    tavern.save(p, optimize=True)
+    print(f"Generated {p} ({tavern.width}x{tavern.height}, {len(tavern_cells())} cells)")
 
 
 if __name__ == "__main__":

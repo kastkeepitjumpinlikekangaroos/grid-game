@@ -114,6 +114,7 @@ trait JoinRequests { this: ClientHandler =>
       instance.forgetQuestsOf(playerId)
       instance.forgetGoldOf(playerId)
       instance.forgetWantedOf(playerId)
+      instance.forgetDrinksOf(playerId)
       println(s"Player left: ${playerId.toString.substring(0, 8)} ('${player.getName}')")
     }
 

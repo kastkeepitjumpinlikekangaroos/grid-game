@@ -31,6 +31,9 @@ private[render] final class GoldPainter(ctx: RenderContext, panel: QuestPanel) {
   // The purse's number as last made, and when it last rose
   private var purseFor = -1
   private var sPurse = ""
+  // How drunk we are, in a word, for the level it was made for (design/mmo.md, *Taverns*)
+  private var drunkFor = -1
+  private var sDrunk = ""
   private var roseAt = 0L
   // The prompt's words, for how many guards
   private var promptFor = -2
@@ -144,6 +147,43 @@ private[render] final class GoldPainter(ctx: RenderContext, panel: QuestPanel) {
     if (coin != null) spriteBatch.draw(coin, x + 12f + (CoinSize - size) / 2f, y + (h - size) / 2f, size, size)
     fontBody.drawText(spriteBatch, sPurse, x + 12f + CoinSize + 7f, fontBody.digitsCentredOn(y + h / 2f),
       GoldTextR, GoldTextG, GoldTextB, 1f)
+    drawDrunk(x + w + 8f, y)
+  }
+
+  /**
+   * While we are drunk (design/mmo.md, *Taverns*), a pill beside the purse in the beer's amber: the tavern's mug,
+   * rocking, how drunk in a word (tipsy, drunk, smashed) and a pip for each drink still in us, of the most a
+   * barkeep pours (filled as the server last said, emptying as each wears off).
+   */
+  private def drawDrunk(x: Float, y: Float): Unit = {
+    val level = client.drunkLevel
+    if (level <= com.gridgame.common.model.Tavern.Sober || client.getIsDead) return
+    if (level != drunkFor) { drunkFor = level; sDrunk = QuestPanelPainter.drunkWord(level) }
+    val drinks = client.drinksInUs(frameTimeMs)
+    val most = com.gridgame.common.model.Tavern.MostDrinks
+    val h = PurseH
+    val textW = fontSmall.measureWidth(sDrunk)
+    val pipsW = if (drinks > 0) most * (PipR * 2f + 3f) - 3f + 10f else 0f
+    val w = Math.round(10f + MugSize + 6f + textW + pipsW + 14f).toFloat
+    style.tintedGlass(x, y, w, h, h / 2f, AmberR, AmberG, AmberB, 0.9f)
+    if (drinks > 0) {
+      val px = x + 10f + MugSize + 6f + textW + 10f
+      var p = 0
+      while (p < most) {
+        val cx = px + p * (PipR * 2f + 3f) + PipR
+        if (p < drinks) shapeBatch.fillOvalSmooth(cx, y + h / 2f, PipR, PipR, AmberR, AmberG, AmberB, 1f)
+        else shapeBatch.strokeOvalSmooth(cx, y + h / 2f, PipR - 0.6f, PipR - 0.6f, 1.2f, MutedR, MutedG, MutedB, 0.55f)
+        p += 1
+      }
+    }
+    val mug = ItemSprites.mug
+    beginSprites()
+    if (mug != null) {
+      val tilt = Math.sin(frameTimeMs % 2400L / 2400.0 * Math.PI * 2).toFloat * 0.16f
+      spriteBatch.drawRotated(mug, x + 10f, y + (h - MugSize) / 2f, MugSize, MugSize, tilt)
+    }
+    fontSmall.drawText(spriteBatch, sDrunk, x + 10f + MugSize + 6f, fontSmall.digitsCentredOn(y + h / 2f),
+      AmberR, AmberG, AmberB, 1f)
   }
 
   // ── The prompt ─────────────────────────────────────────────────────────
@@ -210,6 +250,10 @@ private[render] object GoldPainter {
   final val PurseTop = 82f
   final val PurseH = 30f
   final val CoinSize = 20f
+  /** The drunk pill's mug, its pips' radius, and the beer's amber it is in (design/mmo.md, *Taverns*). */
+  final val MugSize = 26f
+  final val PipR = 3.5f
+  final val AmberR = 1f; final val AmberG = 0.70f; final val AmberB = 0.20f
   /** How long the purse is lit after gold comes in. */
   final val LitMs = 500L
   /** How many gains are shown at once, how long each rises, and how old one may be and still be shown. */

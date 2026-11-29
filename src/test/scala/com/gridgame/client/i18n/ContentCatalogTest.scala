@@ -1,7 +1,7 @@
 package com.gridgame.client.i18n
 
 import com.google.gson.JsonParser
-import com.gridgame.common.model.{CharacterDef, NpcDef, QuestDef}
+import com.gridgame.common.model.{CharacterDef, ItemType, NpcDef, QuestDef, Tavern}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -58,11 +58,13 @@ class ContentCatalogTest {
     }
   }
 
-  /** The MMO's people and their quests (design/mmo.md, *Quests*): a name and what they are, and a
-    * quest's name and what its giver says of it at each stage (an escort's traveller says nothing under
-    * way, walking with whoever has them, and has no thanks: they are home, and gone: *Escorts*). */
+  /** The MMO's people and their quests (design/mmo.md, *Quests*): a name and what they are (and a
+    * shopkeeper's word as their card comes up: *Shops*), and a quest's name and what its giver says of it at
+    * each stage (an escort's traveller says nothing under way, walking with whoever has them, and has no
+    * thanks: they are home, and gone: *Escorts*). */
   private val questText: Map[String, String] =
     NpcDef.all.flatMap(n => Seq(s"npc.${n.id}.name" -> n.name, s"npc.${n.id}.role" -> n.role)).toMap ++
+      NpcDef.all.filter(_.greeting != null).map(n => s"npc.${n.id}.greeting" -> n.greeting) ++
       QuestDef.all.flatMap(q => Seq(s"quest.${q.id}.title" -> q.title, s"quest.${q.id}.offer" -> q.offer,
         s"quest.${q.id}.ready" -> q.ready) ++
         (if (q.isEscort) Nil else Seq(s"quest.${q.id}.underway" -> q.underway, s"quest.${q.id}.thanks" -> q.thanks)))
@@ -71,7 +73,9 @@ class ContentCatalogTest {
     val escorts = QuestDef.all.count(_.isEscort)
     assertTrue("there are escorts", escorts > 0)
     assertTrue("none says anything under way, nor thanks", QuestDef.all.filter(_.isEscort).forall(q => q.underway == null && q.thanks == null))
-    assertEquals(NpcDef.all.size * 2 + QuestDef.Count * 5 - escorts * 2, questText.size)
+    val greetings = NpcDef.all.count(_.greeting != null)
+    assertEquals("every shopkeeper and barkeep says a word, and nobody else", NpcDef.keepers.size, greetings)
+    assertEquals(NpcDef.all.size * 2 + greetings + QuestDef.Count * 5 - escorts * 2, questText.size)
     for ((key, text) <- questText.toSeq.sortBy(_._1)) assertEquals(key, Some(text), english.get(key))
     val stale = english.keys.filter(k => k.startsWith("npc.") || k.startsWith("quest.")).filterNot(questText.contains).toSeq.sorted
     assertTrue(s"no longer in the game: ${stale.mkString(", ")}", stale.isEmpty)
@@ -86,6 +90,40 @@ class ContentCatalogTest {
       val missing = questText.keys.filterNot(catalog.contains).toSeq.sorted
       assertTrue(s"${lang.tag} has no ${missing.take(8).mkString(", ")}", missing.isEmpty)
       for (key <- questText.keys) assertTrue(s"${lang.tag}: $key says something", catalog(key).trim.nonEmpty)
+    }
+  }
+
+  /** The items: a name each, and what each does, which a shop's card says beside it (design/mmo.md,
+    * *Shops*): in English as the model says, and in every language. */
+  private val itemText: Map[String, String] =
+    ItemType.all.flatMap(t => Seq(s"item.${t.id}" -> t.name, s"item.${t.id}.desc" -> t.description)).toMap
+
+  @Test def everyItemHasItsNameAndWhatItDoesInEveryLanguage(): Unit = {
+    for ((key, text) <- itemText.toSeq.sortBy(_._1)) assertEquals(key, Some(text), english.get(key))
+    val stale = english.keys.filter(_.startsWith("item.")).filterNot(itemText.contains).toSeq.sorted
+    assertTrue(s"no longer in the game: ${stale.mkString(", ")}", stale.isEmpty)
+    for (lang <- Messages.supported if lang.tag != "en") {
+      val in = getClass.getResourceAsStream(s"/i18n/messages_${lang.tag}.json")
+      val catalog = try JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject
+        .entrySet().asScala.map(e => e.getKey -> e.getValue.getAsString).toMap finally in.close()
+      for (key <- itemText.keys) assertTrue(s"${lang.tag} says nothing for $key", catalog.get(key).exists(_.trim.nonEmpty))
+    }
+  }
+
+  /** What a tavern pours: a name each, and what its row on the barkeep's card says of it (design/mmo.md,
+    * *Taverns*): in English as the model says, and in every language. */
+  private val drinkText: Map[String, String] =
+    Tavern.Drinks.flatMap(d => Seq(s"drink.${d.id}.name" -> d.name, s"drink.${d.id}.desc" -> d.desc)).toMap
+
+  @Test def everyDrinkHasItsNameAndWhatItIsInEveryLanguage(): Unit = {
+    for ((key, text) <- drinkText.toSeq.sortBy(_._1)) assertEquals(key, Some(text), english.get(key))
+    val stale = english.keys.filter(_.startsWith("drink.")).filterNot(drinkText.contains).toSeq.sorted
+    assertTrue(s"no longer in the game: ${stale.mkString(", ")}", stale.isEmpty)
+    for (lang <- Messages.supported if lang.tag != "en") {
+      val in = getClass.getResourceAsStream(s"/i18n/messages_${lang.tag}.json")
+      val catalog = try JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject
+        .entrySet().asScala.map(e => e.getKey -> e.getValue.getAsString).toMap finally in.close()
+      for (key <- drinkText.keys) assertTrue(s"${lang.tag} says nothing for $key", catalog.get(key).exists(_.trim.nonEmpty))
     }
   }
 

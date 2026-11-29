@@ -211,6 +211,11 @@ class Player(
   def isWantedByTown: Boolean = wantedByTown
   def setWantedByTown(wanted: Boolean): Unit = wantedByTown = wanted
 
+  /** Client side, the MMO's world: how drunk they look, as the server says (Tavern's level, on every update
+    * about them) and since when they last drank (design/mmo.md, *Taverns*). The server keeps its own (server/game
+    * Taverns), not this. */
+  val drunk: Drunkenness = new Drunkenness
+
   def getLastFoughtAt: Long = lastFoughtAt
   def setLastFoughtAt(at: Long): Unit = { lastFoughtAt = at }
   /** They dealt damage (or took it: [[damage]] notes that itself) now. */

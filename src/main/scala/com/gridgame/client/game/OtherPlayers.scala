@@ -224,6 +224,8 @@ trait OtherPlayers { this: GameClient =>
     }
     // Wanted by a town of the MMO's world: they broke its peace (Townsfolk), and anyone may strike them
     player.setWantedByTown((flags2 & Townsfolk.WantedFlag) != 0)
+    // How drunk they are (Taverns): everyone sees them sway
+    player.drunk.heard(Tavern.levelIn(flags2), System.currentTimeMillis())
     heardBarrierOf(player, packet, now)
     // Heard of: whoever nothing is heard of goes out of sight, in a world told by range (InSight)
     player.updateHeartbeat()

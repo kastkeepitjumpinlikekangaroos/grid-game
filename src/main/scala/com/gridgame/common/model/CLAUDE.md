@@ -34,7 +34,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   ids from 2^40 up, so `TeamAssignment.isBot` holds for a mob too).
 - **The MMO's people and their quests** — `NpcDef.all` (five a zone, one for each of its lands' mobs,
   and a traveller in each town: a name, what they are, the roster character whose look they wear, the
-  name a map calls them by) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
+  name a map calls them by; and after them the fourteen shopkeepers, each in the inside of their town's
+  shop, and the fourteen barkeeps, each behind their town's tavern's bar, who `keeps` their building and say a
+  `greeting` as their card comes up, with no quest: `keepers`, `keeperOf`, `keepsShop`, `keepsTavern`) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
   kill and how many, and what its giver says at each stage; and the fourteen escorts, each a traveller
   taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
   of the nine in a ring of their own, those of the zones added west of them in another and the east
@@ -52,7 +54,17 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chest
   that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
   zone is without one, where its guards stand, how many, and which camp they are like, `guardedLike`,
-  the nearest: design/mmo.md, *The chest*).
+  the nearest: design/mmo.md, *The chest*). `Shop` has the shops' (design/mmo.md, *Shops*): what one sells
+  (`Goods`, every item that lies on the ground, in the tray's order) and for how much (`priceOf`, the same
+  in every town), the item a client's id names if a shop sells it (`goodsOf`), and the nearest keeper
+  within a talk of a point (`keeperNear`, allocating nothing), which the server judges a purchase by and the
+  client offers one by. What each item does, in a line, is its `ItemType.description`, which a shop's card
+  says. `Tavern` has the taverns' (design/mmo.md, *Taverns*): what one pours (`Drinks`, a `Drink` each: a beer)
+  and for how much, the nearest barkeep within a talk of a point (`barkeepNear`), and how drunk: a time a drinker,
+  `MsPerDrink` more a drink (`soberAfterOneMore`), so many drinks in them (`drinksIn`), as one of four levels
+  (`levelOf`) told in two bits of every update (`flagsOf`, `levelIn`, `DrunkShift`), and enough at `MostDrinks`
+  (`mayPour`). `Drunkenness` is how drunk someone looks on a client, eased from the level the server last said,
+  and when they last drank (`Player.drunk`; the client's own).
 - **The MMO's escorts** — `Escort` (design/mmo.md, *Escorts*): a traveller walking with whoever is
   taking them home is a character nobody plays, told by their id alone (`Escort.id`, `is`: mobs' ids
   from 2^29 past the mobs', below a town's people's, so `Mob.is` and `TeamAssignment.isBot` hold for
@@ -131,7 +143,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   draws the landmark's art over them (client/render, `LandmarkPainter`). `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
-  damage (`inAFight`, on `Player.lastFoughtAt`), an arrival is safe for `SafeMs` (2s) or until they act
+  damage (`inAFight`, on `Player.lastFoughtAt`), no fence goes up on a pad or within `FenceClearCells` of
+  one (`WorldData.nearAPad`, `Gate.cellsFromPad`: a building's door is three cells wide, and a fence never
+  comes down: *Shops*), an arrival is safe for `SafeMs` (2s) or until they act
   (`Player.safeUntil`: `isSafe` counts as the shield, `hasShield`), and the client loads the zone across
   within `LoadAheadCells` (40) of a gate (`cellsFrom`). `Player.startCrossing` lets a player go through
   once.

@@ -26,6 +26,14 @@ final case class Gate(name: String, to: String, toGate: String, padX: Int, padY:
                       arriveX: Int, arriveY: Int, sky: String = null, door: Boolean = false) {
   /** Whether (x, y) is on the pad. Allocates nothing. */
   def onPad(x: Int, y: Int): Boolean = x >= padX && x < padX + padWidth && y >= padY && y < padY + padHeight
+
+  /** How many cells (x, y) is from the nearest cell of the pad, along whichever axis is further: 0 on it,
+    * 1 beside it or diagonally off a corner. Allocates nothing. */
+  def cellsFromPad(x: Int, y: Int): Int = {
+    val dx = if (x < padX) padX - x else if (x >= padX + padWidth) x - (padX + padWidth - 1) else 0
+    val dy = if (y < padY) padY - y else if (y >= padY + padHeight) y - (padY + padHeight - 1) else 0
+    Math.max(dx, dy)
+  }
 }
 
 object Gate {

@@ -43,6 +43,8 @@ trait Lives { this: GameInstance =>
       spillGold(victim)
       // And whoever a town wanted has paid for it (Towns)
       pardon(victimId)
+      // And whatever they had drunk is gone: the next life starts sober (Taverns)
+      soberUp(victimId)
       // Whoever walks with them falls with them, to come back with them (Escorts)
       escortFallsWith(victimId)
     }

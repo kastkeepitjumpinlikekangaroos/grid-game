@@ -24,11 +24,13 @@ Each kind is one plan (PLANS, drawn as rows of characters: `LEGEND`), and each t
 of its own walls and floors and lights (THEMES):
 
   tavern   28 by 20 of floor: a bar counter along the back wall's left half with barrels behind it,
-           a hearth on the back wall between two lights with a rug before it, tables in three rows
-           either side of the way in, barrels in the corners.
+           and behind its middle the tavern's barkeep (`npcs`: KEEPERS, who pours a beer for a little
+           gold: design/mmo.md, *Taverns*), a hearth on the back wall between two lights with a rug
+           before it, tables in three rows either side of the way in, barrels in the corners.
   shop     20 by 14: shelves along the back wall (a shelf's goods face the room's +y: SHELF), a
            counter standing free before them (a market's stalls in the Dunes' and the Acropolis's),
-           crates and barrels against the side walls and in the corners, display tables.
+           and behind its middle the shop's keeper (`npcs`: KEEPERS, who sells for gold: design/mmo.md,
+           *Shops*), crates and barrels against the side walls and in the corners, display tables.
   bank     24 by 16: a long counter across the room with strongboxes in a row behind it against the
            back wall, a way five wide round each end of it, columns either side of a rug down the
            middle from the doorway to the counter, a banner on each side wall, statues in the near
@@ -88,10 +90,29 @@ TITLES = {
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
 
+# Who keeps each town's shop and tavern, by the name the game knows them by (common/model NpcDef: a keeper's
+# zone is the inside of the building they keep), standing at `k` in its plan: behind the shop's counter's
+# middle, where a player buys standing before the counter, two or three cells from them (design/mmo.md,
+# *Shops*); behind the middle of the tavern's bar, where a player orders a drink the same way (*Taverns*). A
+# bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf.
+KEEPERS = {
+    "shop": {
+        "tundra": "grizzle", "wildwood": "burdock", "archipelago": "finn", "necropolis": "rattles",
+        "citadel": "flint", "colony": "nanette", "cinderlands": "kiln", "dunes": "selket", "acropolis": "stheno",
+        "hollow": "ebenezer", "tangle": "anansi", "aerie": "kestrel", "shogunate": "mujina", "metropolis": "patch",
+    },
+    "tavern": {
+        "tundra": "ulfa", "wildwood": "burl", "archipelago": "barnacle", "necropolis": "grimsby",
+        "citadel": "garrick", "colony": "zed", "cinderlands": "cinder", "dunes": "zahra", "acropolis": "brontes",
+        "hollow": "hal", "tangle": "glimmer", "aerie": "hoarfrost", "shogunate": "kage", "metropolis": "lumen",
+    },
+}
+
 # A plan's characters. Walls, floor and the light are the town's (THEMES); the rest is the same
-# everywhere. `a` and `s` are floor: where someone coming in stands, and the spawn points.
+# everywhere. `a`, `s` and `k` are floor: where someone coming in stands, the spawn points, and where the
+# building's keeper stands (a shop's behind its counter, a tavern's behind its bar: KEEPERS).
 LEGEND = {
-    "#": "wall", ".": "floor", "a": "floor", "s": "floor", "~": RUG, "D": THRESHOLD,
+    "#": "wall", ".": "floor", "a": "floor", "s": "floor", "k": "floor", "~": RUG, "D": THRESHOLD,
     "C": COUNTER, "B": BARREL, "T": TABLE, "S": SHELF, "H": HEARTH, "X": STRONGBOX, "K": CRATES,
     "O": COLUMN, "U": STATUE, "N": "banner", "L": "light",
 }
@@ -106,11 +127,11 @@ PLANS = {
         "##############################",
         "#BBBBBBBBB..........LHL.....B#",
         "#..................~~~~~.....#",
-        "#.......s..........~~~~~..s..#",
-        "#..................~~~~~.....#",
+        "#..................~~~~~..s..#",
+        "#....k.............~~~~~.....#",
         "#CCCCCCCCC...................#",
         "#............................#",
-        "#............................#",
+        "#.............s..............#",
         "#............................#",
         "#...T...T...T....T...T...T...#",
         "#............................#",
@@ -130,8 +151,8 @@ PLANS = {
         "######################",
         "#SSSSSSSSSSSSSSSSSSSK#",
         "#...................B#",
-        "#..........s........B#",
-        "#....................#",
+        "#...s...............B#",
+        "#..........k.........#",
         "#........CCCCCC......#",
         "#K................s..#",
         "#K...s...............#",
@@ -210,7 +231,7 @@ def interior(town, building):
     h, w = len(plan), len(plan[0])
     assert all(len(row) == w for row in plan), f"{building}'s plan isn't square"
     instead = theme.get("instead", {}).get(building, {})
-    rows, spawns, arrive, pad = [], [], None, []
+    rows, spawns, arrive, pad, keeper = [], [], None, [], None
     for y, line in enumerate(plan):
         row = []
         for x, ch in enumerate(line):
@@ -222,6 +243,8 @@ def interior(town, building):
                 spawns.append((x, y))
             elif ch == "a":
                 arrive = (x, y)
+            elif ch == "k":
+                keeper = (x, y)
             elif ch == "D":
                 pad.append((x, y))
         rows.append(row)
@@ -231,7 +254,7 @@ def interior(town, building):
     radius = int(math.ceil(max(math.hypot(x - cx, y - cy) for (x, y) in floor)))
     px, py = min(x for (x, _) in pad), min(y for (_, y) in pad)
     title = TITLES[zone]
-    return {
+    made = {
         "name": title,
         "background": BACKGROUND,
         "width": w,
@@ -243,6 +266,9 @@ def interior(town, building):
                    "pad": {"x": px, "y": py, "width": max(x for (x, _) in pad) - px + 1, "height": max(y for (_, y) in pad) - py + 1},
                    "arrive": {"x": arrive[0], "y": arrive[1]}}],
     }
+    if keeper is not None:
+        made["npcs"] = [{"npc": KEEPERS[building][town], "x": keeper[0], "y": keeper[1]}]
+    return made
 
 
 def all_interiors():
@@ -261,7 +287,7 @@ def problems_of(zone, m, towns):
     spawns = [(p["x"], p["y"]) for p in m["spawnPoints"]]
     audit = map_audit.Audit(rows, spawns)
     out = audit.problems()
-    out += map_audit.door_problems(zone, rows, spawns, m["gates"], m["regions"], audit.roomy, towns)
+    out += map_audit.door_problems(zone, rows, spawns, m["gates"], m["regions"], audit.roomy, towns, m.get("npcs", []))
     if m["name"] != TITLES[zone] or [r["name"] for r in m["regions"]] != [TITLES[zone]]:
         out.append(f"its map and its region aren't both called {TITLES[zone]}")
     return [f"{zone}: {p}" for p in out], audit
@@ -296,7 +322,7 @@ EXTRA_COLOURS.update({METAL: (178, 192, 208), ENERGY_FIELD: (178, 116, 240), CIR
 
 def preview(m, path, scale=14):
     """A picture of an inside, `scale` pixels a cell, each tile its colour; spawn points black, where an
-    arrival stands cyan, the region's edge drawn round it."""
+    arrival stands cyan, its keeper (a shop's) a gold square, the region's edge drawn round it."""
     from PIL import Image, ImageDraw
     colours = dict(PREVIEW_COLOURS)
     colours.update(EXTRA_COLOURS)
@@ -318,6 +344,9 @@ def preview(m, path, scale=14):
     a = m["gates"][0]["arrive"]
     cx, cy = pad + (a["x"] + 0.5) * scale, pad + (a["y"] + 0.5) * scale
     d.ellipse([cx - scale / 3, cy - scale / 3, cx + scale / 3, cy + scale / 3], fill=(0, 230, 255))
+    for n in m.get("npcs", []):
+        cx, cy = pad + (n["x"] + 0.5) * scale, pad + (n["y"] + 0.5) * scale
+        d.rectangle([cx - scale / 3, cy - scale / 3, cx + scale / 3, cy + scale / 3], fill=(255, 200, 60))
     img.save(path)
 
 

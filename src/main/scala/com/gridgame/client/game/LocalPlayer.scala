@@ -262,6 +262,8 @@ trait LocalPlayer { this: GameClient =>
     else poisonedUntil.set(0)
     // A town of the MMO's world wants us: we broke its peace, and its people are after us (Townsfolk)
     heardWanted((flags2 & Townsfolk.WantedFlag) != 0, now)
+    // How drunk we are (Taverns): the world sways for us as much as we sway for everyone else
+    heardDrunk(Tavern.levelIn(flags2), now)
     // Don't overwrite local phased state from server echo — local timer is authoritative
     // Server echoes phased flag to confirm it, but we don't reset the timer. The same goes
     // for a barrier (flags2 bit 2): we raise, turn and drop our own, and the server's view
@@ -318,10 +320,33 @@ trait LocalPlayer { this: GameClient =>
     * zone's server knows nothing of it, and says nothing). */
   private[game] def forgetWanted(): Unit = { wantedByTown = false; wantedBy = null }
 
+  /**
+   * How drunk we are, and look (design/mmo.md, *Taverns*): the server's word, two bits of every update about us
+   * (`Tavern.levelIn`), eased by `drunk` as everyone else's is; and until when, as the server said as it poured
+   * our last (a PURSE that DRANK: `drunkUntil`, the system's clock, 0 when we don't know), for the HUD's count.
+   * Our death sobers us, and so does a new match; a gate or a door doesn't (the next zone says how drunk we came
+   * in, as it carried it).
+   */
+  val drunk: Drunkenness = new Drunkenness
+  @volatile var drunkUntil = 0L
+
+  private[game] def heardDrunk(level: Int, now: Long): Unit = {
+    drunk.heard(level, now)
+    if (level == Tavern.Sober) drunkUntil = 0L
+  }
+
+  /** How drunk we are now (Tavern's level, 0 sober). */
+  def drunkLevel: Int = drunk.current
+
+  /** Sober at once: a death, a new match. */
+  private[game] def forgetDrunk(): Unit = { drunk.reset(); drunkUntil = 0L }
+
   private[game] def died(): Unit = {
     localHealth.set(0)
     // A town wants us no longer: we have paid
     wantedByTown = false
+    // And whatever we had drunk is gone with the life (Taverns)
+    forgetDrunk()
     if (!isDead) {
       isDead = true
       isRespawning = true

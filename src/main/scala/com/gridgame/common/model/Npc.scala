@@ -30,16 +30,29 @@ final case class Npc(npc: String, x: Int, y: Int, area: String = null) {
 
 /**
  * One of the world's people (design/mmo.md, *Quests*): someone who stands in a zone and has quests
- * to give ([[QuestDef.givenBy]]). `look` is the character whose sheet they are drawn with: they wear
- * a roster character's look, for now, and are told from a player by their plate (their own name in
- * gold, what they are under it, no health) and the mark over their head.
+ * to give ([[QuestDef.givenBy]]), or keeps one of a town's buildings (`keeps`: the shop's keeper,
+ * behind its counter, who sells for gold: *Shops*, [[Shop]]; the tavern's barkeep, behind its bar, who
+ * pours a beer for a little: *Taverns*, [[Tavern]]). `look` is the character whose sheet they are drawn
+ * with: they wear a roster character's look, for now, and are told from a player by their plate (their
+ * own name in gold, what they are under it, no health) and the mark over their head.
  *
- * @param id   their number on the wire and in the catalogs (`npc.<id>.name`)
- * @param key  what a map calls them ([[Npc.npc]])
- * @param role what they are, under their name ("Captain of the Watch")
- * @param zone the zone they stand in (WorldRegistry.MmoZones)
+ * @param id       their number on the wire and in the catalogs (`npc.<id>.name`)
+ * @param key      what a map calls them ([[Npc.npc]])
+ * @param role     what they are, under their name ("Captain of the Watch")
+ * @param zone     the zone they stand in (WorldRegistry.MmoZones; a keeper's, the inside of the building
+ *                 they keep: WorldRegistry.MmoInteriors)
+ * @param keeps    the building they keep (one of WorldRegistry.MmoBuildings: "shop", "tavern"), or null
+ *                 for someone with a quest
+ * @param greeting what a keeper says as their card comes up (`npc.<id>.greeting`), or null
  */
-final case class NpcDef(id: Byte, key: String, name: String, role: String, zone: String, look: CharacterId)
+final case class NpcDef(id: Byte, key: String, name: String, role: String, zone: String, look: CharacterId,
+                        keeps: String = null, greeting: String = null) {
+  /** Do they keep a shop, and sell its goods ([[Shop]])? */
+  def keepsShop: Boolean = keeps == Shop.Building
+
+  /** Do they keep a tavern, and pour its drinks ([[Tavern]])? */
+  def keepsTavern: Boolean = keeps == Tavern.Building
+}
 
 object NpcDef {
   import CharacterId._
@@ -56,9 +69,13 @@ object NpcDef {
    * 69, its traveller Lady Vesper last; then the west column's other two travellers, written with the Aerie,
    * which closed their ring (`Escort.ringless`): the Hollow's Hue, 70, and the Tangle's Skye, 71; the
    * Shogunate's five, 72 to 76; the Metropolis's six, 77 to 82, its traveller Kodama last; then the east column's
-   * other traveller, written with the Metropolis, which closed their ring: the Shogunate's Meridian, 83. No two wear
-   * one look, and none the Wizard's, which is the face of the game and the look a player is likeliest to be
-   * wearing.
+   * other traveller, written with the Metropolis, which closed their ring: the Shogunate's Meridian, 83. Then the
+   * fourteen towns' shopkeepers, 84 to 97, each in the inside of their town's shop (design/mmo.md, *Shops*), in the
+   * order the insides are (WorldRegistry.MmoInteriors); and their fourteen barkeeps, 98 to 111, each behind the bar
+   * of their town's tavern (*Taverns*), in the same order. None wears the Wizard's look, which is the face of the
+   * game and the look a player is likeliest to be wearing, and no two wear one, but for one barkeep: 112 of the
+   * world's people and 111 looks for them, so the Wildwood's Mother Burl wears the Treant's, as her brother Old
+   * Oakheart, adrift in the Archipelago, does (QuestTest: a barkeep's look is nobody else's in their own town).
    */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
@@ -170,7 +187,67 @@ object NpcDef {
     NpcDef(80, "flux", "Doctor Flux", "Reactor Physicist", "metropolis", Graviton),
     NpcDef(81, "sal", "Big Sal", "Dockmaster", "metropolis", Soldier),
     NpcDef(82, "kodama", "Kodama", "Spirit Lost in the Lights", "metropolis", Yokai),
-    NpcDef(83, "meridian", "Meridian", "Chronomancer, Four Centuries Early", "shogunate", Chronomancer)
+    NpcDef(83, "meridian", "Meridian", "Chronomancer, Four Centuries Early", "shogunate", Chronomancer),
+    // The shopkeepers (design/mmo.md, *Shops*): one behind the counter of each town's shop, selling the items
+    // that lie on the ground for gold (Shop), each wearing a look of the town's ground or its legends (my picks)
+    NpcDef(84, "grizzle", "Grizzle", "Trapper and Trader", "tundra_shop", Avalanche, Shop.Building,
+      "Furs, traps and the odd miracle. Gold first, mind."),
+    NpcDef(85, "burdock", "Burdock", "Forager and Peddler", "wildwood_shop", Beetle, Shop.Building,
+      "Everything here was found under a log. Mostly."),
+    NpcDef(86, "finn", "Finn", "Ship's Chandler", "archipelago_shop", Shark, Shop.Building,
+      "Fresh stock off every ship that sinks nearby. Have a look."),
+    NpcDef(87, "rattles", "Old Rattles", "Bone Merchant", "necropolis_shop", SkeletonKing, Shop.Building,
+      "Bones are free. The good stuff costs gold."),
+    NpcDef(88, "flint", "Flint", "Provisioner of the Guildhall", "citadel_shop", Golem, Shop.Building,
+      "Provisions for the road. Fair prices, and no haggling."),
+    NpcDef(89, "nanette", "Nanette", "Depot Quartermaster", "colony_shop", Nanoswarm, Shop.Building,
+      "Requisition approved, pending payment."),
+    NpcDef(90, "kiln", "Kiln", "Forge Merchant", "cinderlands_shop", Inferno, Shop.Building,
+      "Forged hot, sold cold. Mind your fingers."),
+    NpcDef(91, "selket", "Selket", "Bazaar Trader", "dunes_shop", Scorpion, Shop.Building,
+      "Look all you like. Touch, and you pay."),
+    NpcDef(92, "stheno", "Stheno", "Merchant of the Agora", "acropolis_shop", Medusa, Shop.Building,
+      "Look at the goods, darling, not at me."),
+    NpcDef(93, "ebenezer", "Ebenezer", "Collector of Curios", "hollow_shop", Phantom, Shop.Building,
+      "Every curio has a story. And a price."),
+    NpcDef(94, "anansi", "Anansi", "Trader of the Floating Market", "tangle_shop", Spider, Shop.Building,
+      "Eight hands, and every one of them honest. Mostly."),
+    NpcDef(95, "kestrel", "Kestrel", "Fletcher", "aerie_shop", Hawk, Shop.Building,
+      "Light, quick and true, like my arrows. Like my prices."),
+    NpcDef(96, "mujina", "Mujina", "Lantern Seller", "shogunate_shop", Shapeshifter, Shop.Building,
+      "Whatever you need, I am exactly the shop for it."),
+    NpcDef(97, "patch", "Patch", "Parts Dealer", "metropolis_shop", Glitcher, Shop.Building,
+      "New stock. Barely used. Don't ask where from."),
+    // The barkeeps (design/mmo.md, *Taverns*): one behind the bar of each town's tavern, pouring a beer for a little
+    // gold (Tavern), each wearing a look of the tavern's name, its town's ground or its legends (my picks)
+    NpcDef(98, "ulfa", "Ulfa", "Keeper of the Mead Hall", "tundra_tavern", Fenrir, Tavern.Building,
+      "Sit by the fire. The mead's off, but the beer's cold enough to bite."),
+    NpcDef(99, "burl", "Mother Burl", "Brewer of the Stump", "wildwood_tavern", Treant, Tavern.Building,
+      "Brewed it myself, from my own sap. Mostly."),
+    NpcDef(100, "barnacle", "Barnacle", "Landlord of the Salty Gull", "archipelago_tavern", Kraken, Tavern.Building,
+      "Eight arms, no waiting. What'll it be?"),
+    NpcDef(101, "grimsby", "Grimsby", "Undertaker and Barkeep", "necropolis_tavern", Ghoul, Tavern.Building,
+      "Drink up. Nobody here is getting any younger. Or older."),
+    NpcDef(102, "garrick", "Old Garrick", "Landlord, Once a Knight", "citadel_tavern", Revenant, Tavern.Building,
+      "Thirty years a knight and ten a landlord. The ale's kinder than the wars were."),
+    NpcDef(103, "zed", "Zed", "Cantina Bartender", "colony_tavern", Voidwalker, Tavern.Building,
+      "Fresh from the hydroponics vat. Do not ask which vat."),
+    NpcDef(104, "cinder", "Ash, Char and Cinder", "Keepers of the Hearth", "cinderlands_tavern", Cerberus, Tavern.Building,
+      "One of us pours, one froths it, and one keeps an eye on you."),
+    NpcDef(105, "zahra", "Zahra", "Innkeeper of the Caravans", "dunes_tavern", Chimera, Tavern.Building,
+      "Three heads, three opinions, one beer. Drink it before it's warm."),
+    NpcDef(106, "brontes", "Brontes", "Keeper of the Laurel Cup", "acropolis_tavern", Cyclops, Tavern.Building,
+      "I've only the one eye, and it's on your cup. Empty already?"),
+    NpcDef(107, "hal", "Headless Hal", "Landlord of the Horseman", "hollow_tavern", Dullahan, Tavern.Building,
+      "Can't drink it myself, so I pour it for you. Bottoms up."),
+    NpcDef(108, "glimmer", "Glimmer", "Barkeep of the Frog", "tangle_tavern", Jellyfish, Tavern.Building,
+      "Swamp ale, fresh from the swamp. It glows a little. That's normal."),
+    NpcDef(109, "hoarfrost", "Hoarfrost", "Barkeep of the Thunderhead", "aerie_tavern", Frostbite, Tavern.Building,
+      "Ice in every glass. Lightning in some. Pick one."),
+    NpcDef(110, "kage", "Kage", "Master of the Teahouse", "shogunate_tavern", Shadowfiend, Tavern.Building,
+      "The tea is for the monks. You look like you want a beer."),
+    NpcDef(111, "lumen", "Lumen", "Noodle-Bar Cook", "metropolis_tavern", Photon, Tavern.Building,
+      "Noodles are off. The beer is cold and the lights are bright.")
   )
 
   private val byId: Array[NpcDef] = all.toArray
@@ -189,5 +266,12 @@ object NpcDef {
     * nobody. (The nine's are ids 0 to 8, each zone added since has its people in a row, its first giver
     * first, but for a traveller written with the last zone of its ring: the question, not the ids, is what
     * holds for all of them.) */
-  def firstGiverOf(zone: String): NpcDef = all.find(_.zone == zone).orNull
+  def firstGiverOf(zone: String): NpcDef = all.find(n => n.zone == zone && n.keeps == null).orNull
+
+  /** Who keeps the building whose inside is `zone` ("citadel_shop", "citadel_tavern"), or null: nobody keeps
+    * it yet (a bank's: design/mmo.md, *Not built yet*). */
+  def keeperOf(zone: String): NpcDef = all.find(n => n.zone == zone && n.keeps != null).orNull
+
+  /** Everyone who keeps a building, in id order. */
+  val keepers: Seq[NpcDef] = all.filter(_.keeps != null)
 }

@@ -21,10 +21,13 @@ import java.util.UUID
  *
  * In the MMO's world one of a town's people is rimmed in a friend's sky blue, but in red while the
  * town wants us (we broke its peace, and they are after us), and whoever a town wants has their plate
- * lettered WANTED (WorldOverlayPainter; design/mmo.md, *Townsfolk*).
+ * lettered WANTED (WorldOverlayPainter; design/mmo.md, *Townsfolk*). Whoever is drunk sways as they stand
+ * and walk, their figure leaning from side to side about their feet, and hops as they hiccup; whoever has
+ * just drunk is drawn drinking it (DrunkPainter, DrunkLook; design/mmo.md, *Taverns*). A sober figure is
+ * drawn exactly as it always was.
  */
 private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierPainter, effects: StatusEffectPainter,
-                                          glows: GlowEffectPainter, overlay: WorldOverlayPainter) {
+                                          glows: GlowEffectPainter, overlay: WorldOverlayPainter, drunks: DrunkPainter) {
   import ctx._
   import GlowEffectPainter._
 
@@ -100,11 +103,49 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     }
   }
 
+  // The figure being drawn, drunk (DrunkLook): how far it leans (a shear about its feet), sways from side to
+  // side and is off the ground with a hiccup, and its seed. All nothing for someone sober
+  private var drunkLean = 0f
+  private var drunkSway = 0f
+  private var drunkHop = 0f
+  private var drunkSeed = 0
+
+  private def figureDrunk(drunk: Float, seed: Int): Unit = {
+    drunkSeed = seed
+    if (drunk <= 0f) { drunkLean = 0f; drunkSway = 0f; drunkHop = 0f; return }
+    val now = frameTimeMs
+    drunkLean = DrunkLook.lean(drunk, now, seed)
+    drunkSway = DrunkLook.sway(drunk, now, seed)
+    drunkHop = DrunkLook.hop(DrunkLook.hiccupAge(drunk, now, seed))
+  }
+
+  /**
+   * A copy of the figure (its rim or itself) at (x, y), w x h: as it always was, or leaning by the figure's lean,
+   * its soles staying where they are and its head out to the side (DrunkLook.lean, a shear about the foot line).
+   */
+  private def figure(region: com.gridgame.client.gl.TextureRegion, x: Float, y: Float, w: Float, h: Float,
+                     r: Float, g: Float, b: Float, a: Float): Unit = {
+    val lean = drunkLean
+    if (lean == 0f) { spriteBatch.draw(region, x, y, w, h, r, g, b, a); return }
+    val feet = y + h * Constants.SPRITE_FOOT_LINE.toFloat
+    val top = lean * (feet - y)
+    val bottom = lean * (feet - y - h)
+    spriteBatch.drawQuad(region.texture,
+      x + top, y, region.u, region.v,
+      x + w + top, y, region.u2, region.v,
+      x + w + bottom, y + h, region.u2, region.v2,
+      x + bottom, y + h, region.u, region.v2,
+      r, g, b, a)
+  }
+
   def drawPlayer(player: Player, wx: Double, wy: Double): Unit = {
     val screenX = worldToScreenX(wx, wy)
     // Lifted off their shadow while knocked up (a Launch)
     val screenY = worldToScreenY(wx, wy) -
       (if (player.isAirborne) airLift(player.getAirborneFrom, player.getAirborneUntil) else 0.0)
+    // Drunk (the MMO's taverns): how much, and so how far they lean and sway, and whether they hop with a hiccup
+    val drunk = player.drunk.intensity(frameTimeMs)
+    figureDrunk(drunk, DrunkLook.seedOf(player.getId))
     val displaySz = Constants.PLAYER_DISPLAY_SIZE_PX
     val spriteCenter = screenY - Constants.PLAYER_MIDDLE_ABOVE_FEET
 
@@ -188,9 +229,9 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       val hitScale = breathScale + hitFlash * 0.18f
       val spriteW = displaySz.toFloat * hitScale
       val spriteH = displaySz.toFloat * hitScale
-      val drawX = (screenX - spriteW / 2.0).toFloat
-      // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE)
-      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat
+      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway
+      // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE), or a hiccup's hop off it
+      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop
       beginSprites()
       // Movement afterimage — ghost sprite trailing behind nearby moving players
       val aimDx = wx - camera.visualX; val aimDy = wy - camera.visualY
@@ -208,12 +249,15 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       val outB = if (isLocal) 1f else if (traveller) 0.247f else if (friendly) 1f else 0.2f
       val outA = (if (traveller) 0.65f else 0.5f) + hitFlash * 0.3f
       val outOff = 1f + hitFlash * 0.5f
-      spriteBatch.draw(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY - outOff, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY + outOff, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
+      figure(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY - outOff, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY + outOff, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
     }
+    // A drink just drunk, in their hand in front of them; their hiccups and bubbles over the finished frame
+    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, player.drunk.drankAt, player.getDirection == Direction.Left)
+    if (!player.isDead) drunks.note(screenX + drunkSway, screenY - drunkHop, drunkSeed, drunk)
 
     // Post-player non-additive effects. A stun is a freeze underneath (Player.tryStun), so the
     // two flags come together and the stars stand in for the ice.
@@ -249,6 +293,9 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     val screenX = worldToScreenX(wx, wy)
     val screenY = worldToScreenY(wx, wy) -
       (if (client.isAirborne) airLift(client.getAirborneFrom, client.getAirborneUntil) else 0.0)
+    // Drunk (the MMO's taverns): we sway as everyone else sees us sway
+    val drunk = client.drunk.intensity(frameTimeMs)
+    figureDrunk(drunk, DrunkLook.seedOf(client.getLocalPlayerId))
     val displaySz = Constants.PLAYER_DISPLAY_SIZE_PX
     val spriteCenter = screenY - Constants.PLAYER_MIDDLE_ABOVE_FEET
     val localIsPhased = client.isPhased
@@ -299,9 +346,9 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       val hitScale = localBreathScale + localHitFlash * 0.18f
       val spriteW = displaySz.toFloat * hitScale
       val spriteH = displaySz.toFloat * hitScale
-      val drawX = (screenX - spriteW / 2.0).toFloat
-      // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE)
-      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat
+      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway
+      // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE), or a hiccup's hop off it
+      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop
       beginSprites()
       // Movement afterimage — ghost sprite trailing behind moving player
       if (client.getIsMoving && localHitFlash < 0.1f) {
@@ -311,12 +358,15 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       val outR = 1f; val outG = 1f; val outB = 1f
       val outA = 0.5f + localHitFlash * 0.3f
       val outOff = 1f + localHitFlash * 0.5f
-      spriteBatch.draw(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY - outOff, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY + outOff, spriteW, spriteH, outR, outG, outB, outA)
-      spriteBatch.draw(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
+      figure(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY - outOff, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY + outOff, spriteW, spriteH, outR, outG, outB, outA)
+      figure(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
     }
+    // A drink just drunk, in our hand; our hiccups and bubbles over the finished frame
+    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, client.drunk.drankAt, client.getLocalDirection == Direction.Left)
+    if (!client.getIsDead) drunks.note(screenX + drunkSway, screenY - drunkHop, drunkSeed, drunk)
 
     // Small downward-pointing chevron above name area
     {
