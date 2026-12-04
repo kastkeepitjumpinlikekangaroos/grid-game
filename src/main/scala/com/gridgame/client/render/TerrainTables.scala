@@ -76,6 +76,8 @@ object TerrainTables {
     of(world)
     LandmarkSprites.prepare(world)
     ZoneMaps.prepare(world)
+    // ...and the wildlife's pictures, for a map that has any (a zone of the MMO's world)
+    if (Wildlife.Fauna.of(world).homes.length > 0) WildlifeSprites.prepare()
   }
 
   /** A map read from `path` (WorldLoader) and made ready to draw, on the thread that asks. */

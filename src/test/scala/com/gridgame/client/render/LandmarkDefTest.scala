@@ -116,11 +116,51 @@ class LandmarkDefTest {
       assertNotNull(s"$kind: ${d.file}", img)
       // the landmark, and beside it its glow if it has one
       assertEquals(s"$kind is as wide as the index says", d.w * scale * (if (d.glow != null) 2 else 1), img.getWidth)
-      assertEquals(s"$kind is as tall", d.h * scale, img.getHeight)
+      // ...and one that moves, its pictures one under the other
+      assertEquals(s"$kind is as tall", d.h * scale * d.frames, img.getHeight)
+      assertTrue(s"$kind: a few pictures, shown a few a second", d.frames >= 1 && d.frames <= 12 && d.fps > 0f && d.fps <= 20f)
+      assertTrue(s"$kind sways a few units at the most", d.sway >= 0f && d.sway <= 8f)
+      // the game reads a little past a picture's edge where it is filtered and halved: each of them keeps its
+      // top and its foot clear
+      if (d.frames > 1) for (f <- 0 until d.frames; x <- 0 until d.w * scale; row <- Seq(0, 1, 2, 3, d.h * scale - 4, d.h * scale - 3, d.h * scale - 2, d.h * scale - 1))
+        assertTrue(s"$kind: picture $f is clear at its top and foot", (img.getRGB(x, f * d.h * scale + row) >>> 24) < 40)
       assertTrue(s"$kind has an alpha channel", img.getColorModel.hasAlpha)
       // (LandmarkSprites halves it twice)
       assertTrue(s"$kind halves twice", (d.w * scale) % 4 == 0 && (d.h * scale) % 4 == 0)
     }
+  }
+
+  @Test def oneThatMovesShowsItsPicturesInTurnRoundAndRound(): Unit = {
+    def moving(frames: Int, fps: Float) = new LandmarkDef("mill", "mill.png", 80, 120, 40, 100, Array(0, 0), Array.empty,
+      Array(0, 0, 80, 100), null, Array.empty, Array.empty, frames, fps)
+    val still = moving(1, 8f)
+    for (ms <- Seq(0L, 999L, 123456789L)) assertEquals("one that stands still has the one", 0, still.frameAt(ms, 0L))
+    val mill = moving(6, 5f)
+    // five a second: each for a fifth of a second, in order, and round again
+    assertEquals(Seq(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0, 0, 1), (0 until 15).map(k => mill.frameAt(k * 100L, 0L)))
+    // each landmark in its own time
+    assertEquals(mill.frameAt(0L, 400L), mill.frameAt(400L, 0L))
+    assertNotEquals(mill.frameAt(0L, 0L), mill.frameAt(0L, 400L))
+    // a clock at any time, before 1970 too, and over the hour it is taken round: never off its pictures
+    for (ms <- Seq(-1L, -3600001L, 3599999L, 3600000L, Long.MaxValue / 2, 1700000000123L); own <- Seq(0L, 977L, 31L * 977L)) {
+      val f = mill.frameAt(ms, own)
+      assertTrue(s"picture $f at $ms", f >= 0 && f < 6)
+    }
+    // the hour comes round with no picture skipped: the last of it, then the first
+    assertEquals(5, mill.frameAt(3599999L, 0L))
+    assertEquals(0, mill.frameAt(3600000L, 0L))
+  }
+
+  @Test def theIndexSaysWhichMoveAndWhichSway(): Unit = {
+    val text = """{"scale": 2, "landmarks": {
+      "mill": {"file": "mill.png", "w": 80, "h": 120, "ax": 40, "ay": 100, "cells": [[0, 0]], "frames": 6, "fps": 5.0,
+               "curio": {"lands": ["pasture"], "many": 5, "on": "land"}},
+      "kite": {"file": "kite.png", "w": 80, "h": 120, "ax": 40, "ay": 100, "cells": [[0, 0]], "sway": 6.0},
+      "rock": {"file": "rock.png", "w": 80, "h": 120, "ax": 40, "ay": 100, "cells": [[0, 0]]}}}"""
+    val read = LandmarkDefs.read(new java.io.StringReader(text))
+    assertEquals((6, 5f, 0f), (read("mill").frames, read("mill").fps, read("mill").sway))
+    assertEquals((1, 6f), (read("kite").frames, read("kite").sway))
+    assertEquals((1, 0f), (read("rock").frames, read("rock").sway))
   }
 
   @Test def everyLandmarkStandsOnSomethingUnderItsOwnArt(): Unit = {

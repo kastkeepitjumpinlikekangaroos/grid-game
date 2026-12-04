@@ -159,6 +159,8 @@ could move these numbers should be checked with them rather than guessed at:
 # (render/CLAUDE.md, *The MMO's taverns*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
 # of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
 # --at=285,292 --mmo; --at stands us on the open ground nearest to it, and says so if that is another cell).
+# --still draws the MMO's world as it stood before it lived (no wind, no wildlife, no clouds' shadows at any
+# tier), to measure what they cost against: alternate runs with and without it (render/CLAUDE.md, *A world that lives*).
 # `GPU's own time` is a timer query round each frame; --nofinish leaves out the glFinish that waits for
 # its end (and the timer with it, which makes the swap wait the same way). **What a part of the frame costs the GPU is only to be read with frames back to back**
 # (`--jvm_flag=-Djavafx.animation.fullspeed=true`, before the bench's own flags): paced at 60 an M4's
@@ -185,6 +187,7 @@ bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 # where we stood), --stand (nowhere), --cross (to the nearest gate and through it, then the next
 # zone's town and on), --doors (in and out of a town's buildings), --hunt (standing to fight at each
 # camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
+# --still (the MMO's world without its wind, wildlife and clouds' shadows, to measure them against),
 # --nohistory (without the last seconds a match's window keeps for a problem report, which the bench
 # keeps as the window does), --nofinish (no glFinish, as a
 # match's window draws), --character=, --lang=, and the settings' own (--quality=, --resolution=:

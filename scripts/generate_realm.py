@@ -209,6 +209,19 @@ CHEST_FROM_WAYS = 32           # a spot is this far from every cell of a road or
 CHEST_FROM_REGION = 45         # ...and this far out from its region's rim, as a camp is (its guards are a camp)
 CAMP_FROM_WONDER = 30          # a camp's middle is this far out from a wonder's edge: whoever stands looking is left alone
 CHEST_FROM_WONDER = 12         # ...and a spot for the chest this far (its guards are a camp of their own)
+# A zone's curios (design/mmo.md, *Curios*; generate_landmarks.py's `curio`): the small things scattered over its wilds
+CURIO_STEP = 7                 # ...looked for on a grid this far apart, each a little off its point
+CURIO_CLEAR = 5                # open ground this far all round every cell one stands on: nothing by it is a squeeze
+CURIO_APART = 34               # two curios are this far apart at the least, and...
+CURIO_SAME = 110               # ...two of one kind this far: the next of it is a walk away
+CURIO_FROM_REGION = 16         # one stands this far out from its region's rim: the town is its people's
+CURIO_FROM_CAMPS = 16          # ...this far from every camp's middle (a camp is somewhere to fight)
+CURIO_FROM_WONDER = 16         # ...this far out from a wonder's edge (a wonder is laid by hand)
+CURIO_FROM_CHEST = 12          # ...this far from every spot for the chest (its guards stand round it)
+CURIO_FROM_PEOPLE = 9          # ...this far from everyone with a quest
+CURIO_FROM_ARRIVAL = 16        # ...and from where anyone arrives through a gate
+CURIO_BESIDE = (6, 20)         # three in five of a kind stand this many cells off a road or a trail: in sight from it
+CURIO_OFFSHORE = (3, 7)        # one that stands in the water stands this far off the nearest land: in sight from it
 
 # Where a block's wilds turn into the next block's: from this far off the line between them (the
 # client's light turns with them over the same distance: Gate.BlendCells in Gate.scala), the front
@@ -1825,7 +1838,8 @@ class Block:
         self.chests = []       # where its chest of gold may stand: dict(x, y), in the block's own coordinates
         self.doors = []        # its town's doors into its buildings: dict(name, pad, arrive), in the block's own coordinates
         self.wonders = []      # its wonders: dict(key, name, x, y, radius), in the block's own coordinates
-        self.landmarks = []    # the landmarks standing in them: dict(kind, x, y), the same
+        self.landmarks = []    # the landmarks standing in them: dict(kind, x, y), the same; and after them its curios'
+        self.curios = 0        # how many of its landmarks are curios, scattered over its wilds (place_curios)
         # the lines this block ends on, each with the zone either side of it: (axis, line, low, high); a
         # side with no zone beyond it is the world's edge (its margin of sea), and has no border
         self.borders = []
@@ -3359,6 +3373,136 @@ class Block:
         problems += map_audit.npc_problems(g, spawns, [region], self.npcs, self.camps, self.chests)
         return [f"{self.key}: {p}" for p in problems]
 
+    def place_curios(self):
+        """The zone's curios (design/mmo.md, *Curios*): the small things standing about in its wilds to come upon,
+        each a landmark of a kind the landmarks' index marks as one (generate_landmarks.py's `curio`: which of
+        the zone's lands it stands in, how many of it at the most, on the land or out in the water). They are
+        stood last, on the block as everything else left it, and **nothing else moves for them**: each on open
+        ground of one of its lands (the zone's own, not the next zone's coming in toward a border) with
+        CURIO_CLEAR cells of open ground all round what it stands on, so nothing by it is a squeeze and no way
+        is shut; clear of the town, the borders and their passes, the roads and trails, the wilds' places, the
+        wonders, every camp, every spot for the chest, everyone with a quest and where anyone arrives; out of
+        the strip along each border that the zone across shows as its apron (a map has the footing of what
+        stands in its apron, never the landmark); CURIO_APART from the next curio and CURIO_SAME from the next
+        of its kind. Three in five of a kind stand
+        where a road or a trail goes by (CURIO_BESIDE off it), the rest anywhere, for whoever leaves the ways. One
+        that stands in the water (a boat, a buoy) stands a few cells off a shore of one of its lands, all its
+        footing and two cells round it water. Found on a grid, each point a little off itself, the points in an
+        order of their own, as the camps are. Its landmarks join the zone's (`landmarks`); returns its faults."""
+        kinds = wonders.curios_of(self.key)
+        if not kinds:
+            return []
+        w, h = self.w, self.h
+        beside = self.rings_from_ways(CURIO_BESIDE[1] + 2)
+        arrivals = [(gate["arrive"]["x"], gate["arrive"]["y"]) for gate in self.plan.gates_of(self.key)]
+        salt0 = 7400 + cell_seed(self.spec)
+        stood = []
+        first = len(self.landmarks)
+        for n, (kind, e) in enumerate(kinds):
+            cur = e["curio"]
+            lands, afloat = set(cur["lands"]), cur["on"] == "water"
+            cells = [tuple(c) for c in e["cells"]]
+            salt = salt0 + 37 * n
+            near, far = [], []
+            for j in range(CURIO_STEP // 2, h, CURIO_STEP):
+                for i in range(CURIO_STEP // 2, w, CURIO_STEP):
+                    x = i + int((h01(i, j, salt + 1) - 0.5) * 0.8 * CURIO_STEP)
+                    y = j + int((h01(i, j, salt + 2) - 0.5) * 0.8 * CURIO_STEP)
+                    if not (12 <= x < w - 12 and 12 <= y < h - 12):
+                        continue
+                    by_a_way = not afloat and CURIO_BESIDE[0] <= beside[y][x] <= CURIO_BESIDE[1]
+                    (near if by_a_way else far).append((h01(i, j, salt), x, y))
+            near.sort()
+            far.sort()
+            want = cur["many"]
+            by_ways = (want * 3 + 4) // 5
+            many = 0
+            for (spots, most) in ((near, by_ways), (far, want), (near, want)):
+                for (_, x, y) in spots:
+                    if many >= most:
+                        break
+                    if not self.curio_room(kind, cells, x, y, lands, afloat, stood, arrivals):
+                        continue
+                    for (dx, dy) in cells:
+                        self.grid[y + dy][x + dx] = FOOTING
+                        self.fixed[y + dy][x + dx] = True
+                        self.claim[y + dy][x + dx] = True
+                    self.landmarks.append(dict(kind=kind, x=x, y=y))
+                    stood.append((x, y, kind))
+                    many += 1
+            if many == 0:
+                self.notes.append(f"nowhere for its curio {kind} ({', '.join(sorted(lands)) or 'anywhere'})")
+        self.curios = len(self.landmarks) - first
+        # the map's rules again, with the curios standing: room to walk and to fight, all open ground one piece
+        spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
+        problems = map_audit.Audit(self.grid, spawns).problems()
+        problems += map_audit.wonder_problems(self.grid, [self.region()], self.wonders, self.landmarks)
+        return [f"{self.key}: with its curios standing, {p}" for p in problems]
+
+    def curio_room(self, kind, cells, x, y, lands, afloat, stood, arrivals):
+        """Whether a curio of `kind` may stand with its anchor at (x, y) of the block (place_curios's rules)."""
+        w, h, g = self.w, self.h, self.grid
+        if self.rim_distance(x + self.x0, y + self.y0) < CURIO_FROM_REGION:
+            return False
+        for (ox, oy, other) in stood:
+            d = math.hypot(x - ox, y - oy)
+            if d < CURIO_APART or (other == kind and d < CURIO_SAME):
+                return False
+        if any(math.hypot(x - c["x"], y - c["y"]) < CURIO_FROM_CAMPS for c in self.camps):
+            return False
+        if any(math.hypot(x - o["x"], y - o["y"]) < o["radius"] + CURIO_FROM_WONDER for o in self.wonders):
+            return False
+        if any(math.hypot(x - c["x"], y - c["y"]) < CURIO_FROM_CHEST for c in self.chests):
+            return False
+        if any(math.hypot(x - p["x"], y - p["y"]) < CURIO_FROM_PEOPLE for p in self.npcs):
+            return False
+        if any(math.hypot(x - ax, y - ay) < CURIO_FROM_ARRIVAL for (ax, ay) in arrivals):
+            return False
+        foot = [(x + dx, y + dy) for (dx, dy) in cells]
+        # ...and out of the strip of this zone that the zone across each border shows as its apron (APRON cells
+        # of it, to look at): a map has the footing of whatever stands in its apron and not the landmark, which
+        # is the other zone's, so a curio there would be bare ground from across the border and pop up at the gate
+        for (axis, line, _, _) in self.borders:
+            for (fx, fy) in foot:
+                if abs((fx + self.x0 if axis == "x" else fy + self.y0) - line) <= APRON + CURIO_CLEAR:
+                    return False
+        if not afloat:
+            it = self.own[y][x]
+            if it is None or self.land[y][x] is not it or (lands and it["key"] not in lands):
+                return False
+        k = 2 if afloat else CURIO_CLEAR
+        seen = set()
+        for (fx, fy) in foot:
+            for yy in range(fy - k, fy + k + 1):
+                for xx in range(fx - k, fx + k + 1):
+                    if (xx, yy) in seen:
+                        continue
+                    seen.add((xx, yy))
+                    if not (0 <= xx < w and 0 <= yy < h):
+                        return False
+                    if self.band[yy][xx] or self.hall[yy][xx] or self.decked[yy][xx] or self.place[yy][xx] > 0:
+                        return False
+                    if afloat:
+                        if self.kind[yy][xx] not in (SEA, LAKE) or g[yy][xx] not in POOLS or self.riv[yy][xx] or self.claim[yy][xx]:
+                            return False
+                    elif self.kind[yy][xx] != LAND or g[yy][xx] not in WALKABLE or self.keep[yy][xx] >= ROAD:
+                        return False
+        if afloat:
+            # a few cells off a shore of one of its lands, where it is seen from
+            lo, hi = CURIO_OFFSHORE
+            nearest, shore = None, None
+            for yy in range(max(0, y - hi), min(h, y + hi + 1)):
+                for xx in range(max(0, x - hi), min(w, x + hi + 1)):
+                    if self.kind[yy][xx] == LAND and g[yy][xx] in WALKABLE:
+                        d = min(math.hypot(xx - fx, yy - fy) for (fx, fy) in foot)
+                        if nearest is None or d < nearest:
+                            nearest, shore = d, self.own[yy][xx]
+            if nearest is None or not lo <= nearest <= hi:
+                return False
+            if lands and (shore is None or shore["key"] not in lands):
+                return False
+        return True
+
     def rings_from_ways(self, reach):
         """How many rings out from the nearest cell of a road or a trail each cell of the block is (a
         walk of eight ways out from them, a ring at a time), as far as `reach`; `reach` for every cell
@@ -3443,7 +3587,7 @@ class Block:
                f"{sum(c['count'] for c in self.camps)} mobs ({self.camps_wanted} wanted for {self.wild_cells} open cells of wilds: " \
                f"{1e4 * len(self.camps) / max(1, self.wild_cells):.3f} to ten thousand; " \
                f"{', '.join(f'{a} {n} of {many} {mob}' for a, (n, mob, many) in sorted(by_area.items()))}), " \
-               f"{len(self.chests)} spots for its chest, {len(self.npcs)} people with quests " \
+               f"{len(self.chests)} spots for its chest, {self.curios} curios, {len(self.npcs)} people with quests " \
                f"({sum(1 for n in self.npcs if 'area' not in n)} in its town), gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
 
 
@@ -3479,6 +3623,7 @@ def build_block(args):
     problems += step("camps", b.place_camps)
     problems += step("chests", b.place_chests)
     problems += step("npcs", b.place_npcs)
+    problems += step("curios", b.place_curios)
     if os.environ.get("REALM_TIMES"):
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:

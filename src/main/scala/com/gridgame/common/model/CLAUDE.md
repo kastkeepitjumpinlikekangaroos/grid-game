@@ -140,7 +140,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   stands on are `Tile.Footing` in the map, a prop with nothing of its own to draw that nobody walks or
   shoots through, under which the ground round it is laid (`Tile.groundUnder`, which for a footing shut in
   by others, or standing in water, takes the nearest ground or pool a ring of cells at a time); a client
-  draws the landmark's art over them (client/render, `LandmarkPainter`). `Crossing` is the rules
+  draws the landmark's art over them (client/render, `LandmarkPainter`). The zone's **curios** are landmarks
+  too, in the same list after its wonders' (design/mmo.md, *Curios*): the small things scattered over its wilds,
+  in no wonder, which the map tells from the wonders' in no way and the game not at all (the landmarks' index
+  says which kinds are curios, for the generator and the map's tests). `Crossing` is the rules
   of a gate, which both ends keep (design/mmo.md, *Crossing*): a step from a cell on no pad onto one is
   the crossing (`onto`, allocating nothing), nobody crosses within `FightMs` (3s) of taking or dealing
   damage (`inAFight`, on `Player.lastFoughtAt`), no fence goes up on a pad or within `FenceClearCells` of

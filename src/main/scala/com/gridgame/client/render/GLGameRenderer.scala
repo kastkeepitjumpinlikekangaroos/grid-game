@@ -70,6 +70,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val chests = new ChestPainter(ctx)
   private val goldPiles = new GoldPilePainter(ctx)
   private val landmarks = new LandmarkPainter(ctx)
+  // What makes a zone of the MMO's world a place that lives: its wildlife, and the shadows of its clouds
+  private val wildlife = new WildlifePainter(ctx)
+  private val cloudShadows = new CloudShadowPainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
   private val chat = new ChatPainter(ctx)
   private val matchInfo = new MatchInfoPainter(ctx)
@@ -359,6 +362,9 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     }
     if (world.gateCount > 0) blendTowardTheNextZone(world, bg, visualPosX, visualPosY)
     if (gradeEasing) easeGrade(deltaSec.toFloat)
+    // A zone of the MMO's world under the open sky lives: the wind moves what grows in it, its clouds' shadows
+    // cross its ground and it has wildlife. A match's map, and a building's inside, are drawn as they always were
+    living = client.isMmoMode && (background ne Backgrounds.Indoors)
 
     // Update damage numbers
     damageNumbers.update(deltaSec.toFloat)
@@ -432,6 +438,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     blood.collect()
     // The landmarks in sight (the MMO's wonders): their lights, and their strips in the depth pass's order
     landmarks.beginFrame(world, dt, localVX, localVY)
+    // The world's wildlife: a frame of it, and those on the ground filed among the walls and the players
+    wildlife.beginFrame(world, dt)
+    // ...and the shade of the clouds going over
+    cloudShadows.cast()
 
     // === Phase 1: Ground tiles, and one soft edge where two kinds of ground meet ===
     terrain.drawGround(world)
@@ -470,6 +480,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     npcs.drawGroundMarks()
     chests.drawGroundMarks()
     goldPiles.drawGroundMarks()
+    wildlife.drawGround()
     players.drawGroundMarks()
 
     gpuMark("ground marks")
@@ -506,6 +517,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     }
     // ...and of a landmark standing below the screen's foot that reaches up into it
     landmarks.drawRest()
+    // ...and what of the wildlife is in the air, over all that stands
+    wildlife.drawAir()
 
     gpuMark("depth pass")
 
@@ -853,6 +866,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         case EntityCollector.TYPE_NPC => npcs.draw(entry.ref.asInstanceOf[Npc])
         case EntityCollector.TYPE_CHEST => chests.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.ChestSeen])
         case EntityCollector.TYPE_GOLD => goldPiles.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.Pile])
+        case EntityCollector.TYPE_WILDLIFE => wildlife.drawOne(entry.vx.toInt)
         case EntityCollector.TYPE_LOCAL_DEATH => // handled by drawDeaths
         case _ =>
       }
@@ -892,6 +906,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       GLTileRenderer.dispose()
       ItemSprites.dispose()
       LandmarkSprites.dispose()
+      WildlifeSprites.dispose()
       zoneMap.dispose()
       GLSpriteGenerator.clearCache()
       initialized = false

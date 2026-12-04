@@ -2,7 +2,7 @@ package com.gridgame.common.world
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Landmark, Mob, Npc, NpcDef, Position, Quest, QuestDef, Region, Shop, Tavern, TeamDivider, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Chest, ChestSpot, Escort, Gate, Landmark, Mob, Npc, NpcDef, Position, Quest, QuestDef, Region, Shop, Tavern, TeamDivider, Tile, TileForm, WorldData}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -583,6 +583,74 @@ class WorldMapsTest {
       for (m <- w.landmarks) assertEquals(s"the landmark ${m.kind} stands in one zone", z, kindsOf.getOrElseUpdate(m.kind, z))
     }
     assertEquals("twenty-eight wonders in the world", 2 * WorldRegistry.MmoZones.size, names.size)
+  }
+
+  // ── Each zone's curios (design/mmo.md, *Curios*): the small things standing about in its wilds, held to where
+  // scripts/generate_realm.py's place_curios stands them ──
+
+  @Test def everyZoneHasItsCuriosStandingAboutItsWilds(): Unit = {
+    for ((z, w) <- zones) {
+      val its = w.landmarks.filter(m => ZoneWonders.curios.contains(m.kind))
+      assertTrue(s"$z has curios all over its wilds (${its.size})", its.size >= 14 && its.size <= 40)
+      val kinds = its.groupBy(_.kind)
+      assertTrue(s"$z has five kinds of them or more (${kinds.keys.toSeq.sorted.mkString(", ")})", kinds.size >= 5)
+      val town = w.regions.head
+      for ((kind, of) <- kinds) {
+        val curio = ZoneWonders.curios(kind)
+        assertEquals(s"$kind is $z's", z, curio.zone)
+        assertTrue(s"$z has ${of.size} of $kind, ${curio.many} at the most", of.size <= curio.many)
+      }
+      for (m <- its) {
+        val at = s"$z's ${m.kind} at (${m.x},${m.y})"
+        val curio = ZoneWonders.curios(m.kind)
+        // out in the wilds, and in nobody's way: the town is its people's, a wonder is laid by hand, a camp is
+        // somewhere to fight
+        assertTrue(s"$at is out of the town", town.distanceFromEdge(m.x, m.y) >= ZoneWonders.CurioFromRegion)
+        for (o <- w.wonders)
+          assertTrue(s"$at is clear of ${o.name}", o.distanceFromEdge(m.x, m.y) >= ZoneWonders.CurioFromWonder)
+        for (c <- w.camps)
+          assertTrue(s"$at is clear of the camp at (${c.x},${c.y})", Math.hypot(c.x - m.x, c.y - m.y) >= ZoneWonders.CurioFromCamps)
+        for (c <- w.chestSpots) assertTrue(s"$at is clear of the chest's spot", Math.hypot(c.x - m.x, c.y - m.y) >= 10)
+        for (n <- w.npcs) assertTrue(s"$at is clear of ${n.npc}", Math.hypot(n.x - m.x, n.y - m.y) >= 8)
+        for (g <- w.gates) assertTrue(s"$at is clear of where the gate ${g.name} puts people", Math.hypot(g.arriveX - m.x, g.arriveY - m.y) >= 14)
+        for (o <- its if o ne m)
+          assertTrue(s"$at is a walk from the next (${o.kind} at (${o.x},${o.y}))", Math.hypot(o.x - m.x, o.y - m.y) >= ZoneWonders.CurioApart)
+        val foot = ZoneWonders.cellsOf(m).toSet
+        if (curio.afloat) {
+          // out in the water, a few cells off a shore to be seen from
+          for ((fx, fy) <- foot; dy <- -2 to 2; dx <- -2 to 2 if !foot((fx + dx, fy + dy)))
+            assertTrue(s"$at stands in open water", w.inPlay(fx + dx, fy + dy) && (w.getTile(fx + dx, fy + dy).form eq TileForm.Pool))
+          assertTrue(s"$at is in sight of a shore", (for (dy <- -9 to 9; dx <- -9 to 9) yield (m.x + dx, m.y + dy)).exists { case (x, y) => w.isTileWalkable(x, y) })
+        } else {
+          // open ground all round what it stands on: nothing by it is a squeeze, and no way is shut
+          for ((fx, fy) <- foot; dy <- -ZoneWonders.CurioClear to ZoneWonders.CurioClear; dx <- -ZoneWonders.CurioClear to ZoneWonders.CurioClear
+               if !foot((fx + dx, fy + dy)))
+            assertTrue(s"$at has open ground round it (${fx + dx},${fy + dy})", w.isTileWalkable(fx + dx, fy + dy))
+        }
+      }
+    }
+    // every curio there is art for stands somewhere: none is drawn for nothing
+    val stood = zones.values.flatMap(_.landmarks.map(_.kind)).toSet
+    assertEquals("curios drawn that stand nowhere", Set.empty, ZoneWonders.curios.keySet -- stood)
+  }
+
+  @Test def aCurioInAWonderIsFound(): Unit = {
+    val w = zones("necropolis")
+    val wonder = w.wonders.head
+    val curio = w.landmarks.find(m => ZoneWonders.curios.contains(m.kind)).get
+    val (cells, _) = ZoneWonders.index(curio.kind)
+    // the same curio stood in the middle of a wonder, on footing of its own
+    val spot = (for (dy <- -wonder.radius to wonder.radius; dx <- -wonder.radius to wonder.radius
+                     if Math.hypot(dx, dy) <= wonder.radius - 4) yield (wonder.x + dx, wonder.y + dy))
+      .find { case (x, y) => cells.forall { case (cx, cy) => w.isTileWalkable(x + cx, y + cy) } }.get
+    assertTrue(wonder.contains(spot._1, spot._2))
+    val tiles = w.tiles.map(_.clone())
+    for ((cx, cy) <- cells) tiles(spot._2 + cy)(spot._1 + cx) = Tile.Footing
+    val moved = new WorldData(w.name, w.width, w.height, tiles, w.spawnPoints, w.background, w.regions, w.gates, w.play, w.camps, w.npcs,
+      w.chestSpots, w.wonders, w.landmarks :+ Landmark(curio.kind, spot._1, spot._2))
+    val problems = ZoneWonders.problems(moved)
+    assertTrue(problems.mkString("; "), problems.exists(_.contains("a curio standing in a wonder")))
+    assertEquals(Nil, ZoneWonders.problems(w))
   }
 
   @Test def noLobbysMapHasAWonderOrALandmarkAndNoInsideEither(): Unit = {
@@ -1311,6 +1379,38 @@ object ZoneWonders {
   /** The cells of the map a landmark stands on. */
   def cellsOf(m: Landmark): Seq[(Int, Int)] = index(m.kind)._1.map { case (dx, dy) => (m.x + dx, m.y + dy) }
 
+  /** A kind of curio as the index says it (design/mmo.md, *Curios*; scripts/generate_landmarks.py's `curio`): the
+    * zone it is of, how many of it the zone has at the most, and whether it stands out in the water. */
+  final case class Curio(zone: String, many: Int, afloat: Boolean)
+
+  /** The kinds of landmark that are curios: the small things scattered over a zone's wilds, in no wonder. */
+  lazy val curios: Map[String, Curio] = {
+    val reader = new java.io.FileReader("sprites/landmarks/landmarks.json")
+    try {
+      val marks = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject.getAsJsonObject("landmarks")
+      val out = Map.newBuilder[String, Curio]
+      val it = marks.entrySet().iterator()
+      while (it.hasNext) {
+        val e = it.next()
+        val o = e.getValue.getAsJsonObject
+        if (o.has("curio")) {
+          val c = o.getAsJsonObject("curio")
+          out += e.getKey -> Curio(o.get("zone").getAsString, c.get("many").getAsInt, c.get("on").getAsString == "water")
+        }
+      }
+      out.result()
+    } finally reader.close()
+  }
+
+  /** How far a curio stands from things (scripts/generate_realm.py's CURIO_*): open ground this far all round
+    * what it stands on, this far from the next curio, from its region's rim, from a camp's middle and out from
+    * a wonder's edge. */
+  val CurioClear = 5
+  val CurioApart = 34
+  val CurioFromRegion = 16
+  val CurioFromCamps = 16
+  val CurioFromWonder = 16
+
   def problems(w: WorldData): List[String] = {
     val out = List.newBuilder[String]
     for ((o, i) <- w.wonders.zipWithIndex) {
@@ -1330,7 +1430,10 @@ object ZoneWonders {
       index.get(m.kind) match {
         case None => out += s"$at: no landmark of that kind"
         case Some((cells, under)) =>
-          if (!w.wonders.exists(_.contains(m.x, m.y))) out += s"$at: in no wonder"
+          // a curio stands anywhere but in a wonder; anything else, in one
+          val inside = w.wonders.exists(_.contains(m.x, m.y))
+          if (curios.contains(m.kind) && inside) out += s"$at: a curio standing in a wonder"
+          else if (!curios.contains(m.kind) && !inside) out += s"$at: in no wonder"
           val on = cells.map { case (dx, dy) => (m.x + dx, m.y + dy) }
           stood ++= on
           on.find { case (x, y) => !w.inPlay(x, y) || (w.getTile(x, y) ne Tile.Footing) }.foreach { case (x, y) =>

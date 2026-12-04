@@ -168,6 +168,9 @@ class RenderBenchApp extends Application {
     // --scoreboard holds the scoreboard Tab holds up over every frame, and --menu has the menu Esc
     // brings up over it (render/CLAUDE.md, *The scoreboard Tab holds up*, *The menu Esc brings up*);
     // --zoom= is the camera's (RenderQuality.configure took it). Off by default, like the rest.
+    // --still draws the MMO's world as it stood before it lived (no wind, no wildlife, no clouds' shadows), to
+    // measure what they cost against (render/CLAUDE.md, *A world that lives*)
+    if (args.contains("--still")) RenderQuality.still = true
     if (args.contains("--scoreboard")) renderer.scoreboardShown = true
     if (args.contains("--menu")) renderer.menu.open()
     // --mmo draws the HUD as the MMO's world has it (design/mmo.md): the region we stand in named where

@@ -235,6 +235,21 @@ object RenderQuality {
     case _      => 10
   }
 
+  /** The wind (render/CLAUDE.md, *The wind*): the terrain's trees, reeds and crops leaning with its gusts, a
+    * landmark that sways, the clouds' shadows crossing the ground. At Low the world stands still, drawn as it
+    * always was: the lean is worked out for every plant on the screen, every frame. */
+  def wind: Boolean = _tier != LOW && !still
+
+  /** A dev tool's switch (the render bench's `--still`): the MMO's world drawn as it stood before it lived,
+    * with no wind, no wildlife and no clouds' shadows at any tier, to measure what they cost against. The game
+    * never sets it. */
+  @volatile var still: Boolean = false
+
+  /** How much of the world's wildlife there is (render/CLAUDE.md, *The world's wildlife*): all of it at High,
+    * half at Medium, none at Low, where a frame is built and filled exactly as it was before there was any. */
+  def wildlife: Float =
+    if (still || _tier == LOW) 0f else if (_tier == MEDIUM) 0.5f else 1f
+
   /** Scales particle emission rates. */
   def particleScale: Float = (_tier: @scala.annotation.switch) match {
     case HIGH   => 1.0f

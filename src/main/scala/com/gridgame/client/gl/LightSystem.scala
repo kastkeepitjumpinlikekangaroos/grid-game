@@ -81,8 +81,31 @@ class LightSystem(var width: Int, var height: Int) {
   private var _lastAmbient: Float = -1f
   private var _lastLightCount: Int = -1
 
-  /** Clear all lights for a new frame. */
-  def clear(): Unit = pool.clear()
+  // Shade: soft ovals where the ambient light is less this frame (a cloud's shadow passing over the ground).
+  // Laid over the cleared map before the lights are added, so a lamp under a cloud still lights its ground
+  private val ShadeMax = 16
+  private val shadeX = new Array[Float](ShadeMax)
+  private val shadeY = new Array[Float](ShadeMax)
+  private val shadeRX = new Array[Float](ShadeMax)
+  private val shadeRY = new Array[Float](ShadeMax)
+  private val shadeDepth = new Array[Float](ShadeMax)
+  private var shades = 0
+  private var _lastShades = 0
+
+  /** Clear all lights, and all shade, for a new frame. */
+  def clear(): Unit = { pool.clear(); shades = 0 }
+
+  /** Shade over an oval of the screen this frame (the same coordinates as [[addLight]]): the ambient light
+    * less by `depth` of itself at the oval's middle, and a little bluer, fading to nothing at its edge. A
+    * quarter-size oval in the light map, where one drawn over the scene would be blended over a good part of
+    * the screen's own pixels. No more than sixteen a frame; the rest are left out. */
+  def addShade(screenX: Float, screenY: Float, rx: Float, ry: Float, depth: Float): Unit =
+    if (shades < ShadeMax && depth > 0.002f && rx > 0f && ry > 0f) {
+      shadeX(shades) = screenX; shadeY(shades) = screenY
+      shadeRX(shades) = rx; shadeRY(shades) = ry
+      shadeDepth(shades) = Math.min(1f, depth)
+      shades += 1
+    }
 
   /** Add a light source. Coordinates are in screen space (zoomed world space). See [[LightPool]]
     * for what happens when there are more than it holds. */
@@ -97,9 +120,10 @@ class LightSystem(var width: Int, var height: Int) {
    */
   def renderLightMap(shapeBatch: ShapeBatch, canvasW: Float, canvasH: Float): Unit = {
     val lightCount = pool.count
-    if (lightCount == 0 && lightCount == _lastLightCount && ambientLevel == _lastAmbient) return
+    if (lightCount == 0 && lightCount == _lastLightCount && ambientLevel == _lastAmbient && shades == 0 && _lastShades == 0) return
     _lastLightCount = lightCount
     _lastAmbient = ambientLevel
+    _lastShades = shades
 
     lightFBO.bindAsTarget()
     glViewport(0, 0, lightFBO.width, lightFBO.height)
@@ -107,13 +131,21 @@ class LightSystem(var width: Int, var height: Int) {
     glClearColor(ambientLevel, ambientLevel, ambientLevel, 1f)
     glClear(GL_COLOR_BUFFER_BIT)
 
-    if (lightCount > 0) {
+    if (lightCount > 0 || shades > 0) {
       // Use the same coordinate system as the scene renderer
       val lightProj = Matrix4.orthographic(0f, canvasW, canvasH, 0f)
 
       shapeBatch.begin(lightProj)
       val ppu = shapeBatch.pixelsPerUnit
       shapeBatch.pixelsPerUnit = lightFBO.width / canvasW // its blobs are a quarter the size on screen
+      // Shade first, blended over the ambient: toward a darker, bluer level at each oval's middle
+      var sh = 0
+      while (sh < shades) {
+        val less = ambientLevel * (1f - shadeDepth(sh))
+        shapeBatch.fillOvalSoft(shadeX(sh), shadeY(sh), shadeRX(sh), shadeRY(sh),
+          less * 0.96f, less * 0.99f, Math.min(ambientLevel, less * 1.07f), 1f, 0f, 28)
+        sh += 1
+      }
       shapeBatch.setAdditiveBlend(true)
 
       var idx = 0

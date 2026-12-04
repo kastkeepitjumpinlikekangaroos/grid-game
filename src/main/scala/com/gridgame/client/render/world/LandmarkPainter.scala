@@ -1,7 +1,7 @@
 package com.gridgame.client.render
 package world
 
-import com.gridgame.client.gl.GLTexture
+import com.gridgame.client.gl.{GLTexture, RenderQuality}
 import com.gridgame.common.model.WorldData
 
 /**
@@ -24,6 +24,10 @@ import com.gridgame.common.model.WorldData
  *   mist, falling water) goes to the particles, each anchored to the world: it stays where it rose from as we
  *   walk past (ParticleSystem.shiftAnchored), where a particle is otherwise a thing of the screen's.
  *
+ * - **One that moves** (LandmarkDef.frames: a mill's sails, a pump, a boat at anchor) is shown a picture at a
+ *   time from its file, in turn; **one that sways** (LandmarkDef.sway: a balloon on its tether, a banner) is
+ *   sheared about its anchor's line by the wind where it stands (Wind), not at Low, where nothing leans.
+ *
  * A map with none costs a frame one comparison. Allocates nothing per frame: what a world's landmarks need
  * is made when the world is first drawn, and their textures handed to the GPU then (LandmarkSprites, which
  * whoever loaded the map made ready).
@@ -41,6 +45,8 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
   private var fade = new Array[Float](0)
   private var emitAt = new Array[Int](0)
   private var emitOwed = new Array[Float](0)
+  // ...and this frame, how far its top leans with the wind (one that sways: LandmarkDef.sway)
+  private var leans = new Array[Float](0)
   // This frame: where each landmark's anchor is on the screen, and the runs to draw, sorted by diagonal
   // (diagonal, landmark, run in one long each)
   private var sxs = new Array[Float](0)
@@ -63,6 +69,7 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     masks = new Array[LandmarkMask](n)
     fade = Array.fill(n)(1f)
     emitAt = new Array[Int](n + 1)
+    leans = new Array[Float](n)
     sxs = new Array[Float](n)
     sys = new Array[Float](n)
     LandmarkSprites.keepOnly(w)
@@ -99,6 +106,8 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     val lsy = worldToScreenY(localX, localY).toFloat
     val localDiag = EntityCollector.diagonalOf(localX, localY)
     val ease = 1f - Math.exp(-Math.max(0f, dt) / FadeS).toFloat
+    val windy = RenderQuality.wind && living
+    val windT = Wind.seconds(frameTimeMs)
     var i = 0
     while (i < defs.length) {
       val d = defs(i)
@@ -114,6 +123,7 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
           fade(i) += ((if (hides) Faded else 1f) - fade(i)) * ease
           lights(d, sx, sy, l.x, l.y)
           if (d.emitters.length > 0) emit(d, i, sx, sy, dt)
+          leans(i) = if (windy && d.sway != 0f) d.sway * Wind.lean(l.x.toFloat, l.y.toFloat, windT) else 0f
           var r = 0
           while (r < d.runCount) {
             if (runCount == runs.length) runs = java.util.Arrays.copyOf(runs, runs.length * 2)
@@ -153,12 +163,20 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     val across = if (d.glow != null) 0.5f / d.w else 1f / d.w
     val u0 = x0 * across; val u1 = x1 * across
     val a = fade(i)
+    // One that moves: its pictures lie one under the other in its file, shown in turn, each landmark in its
+    // own time
+    val frame = d.frameAt(frameTimeMs, i * 977L)
+    val v0 = frame.toFloat / d.frames; val v1 = (frame + 1).toFloat / d.frames
+    // One that sways: its picture sheared about its anchor's line, the top over by its lean and what is
+    // under the line a little the other way, every run alike so they still meet
+    val lean = leans(i)
+    val topX = lean; val footX = if (lean == 0f) 0f else lean * (1f - d.h.toFloat / d.ay)
     beginSprites()
     spriteBatch.drawQuad(tex,
-      left + x0, top, u0, 0f,
-      left + x1, top, u1, 0f,
-      left + x1, top + d.h, u1, 1f,
-      left + x0, top + d.h, u0, 1f,
+      left + x0 + topX, top, u0, v0,
+      left + x1 + topX, top, u1, v0,
+      left + x1 + footX, top + d.h, u1, v1,
+      left + x0 + footX, top + d.h, u0, v1,
       1f, 1f, 1f, a)
     val g = d.glow
     if (g != null) {
@@ -168,10 +186,10 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
       if (k > 0.004f) {
         if (g.additive) spriteBatch.setAdditiveBlend(true)
         spriteBatch.drawQuad(tex,
-          left + x0, top, 0.5f + u0, 0f,
-          left + x1, top, 0.5f + u1, 0f,
-          left + x1, top + d.h, 0.5f + u1, 1f,
-          left + x0, top + d.h, 0.5f + u0, 1f,
+          left + x0 + topX, top, 0.5f + u0, v0,
+          left + x1 + topX, top, 0.5f + u1, v0,
+          left + x1 + footX, top + d.h, 0.5f + u1, v1,
+          left + x0 + footX, top + d.h, 0.5f + u0, v1,
           1f, 1f, 1f, k * a)
         if (g.additive) spriteBatch.setAdditiveBlend(false)
       }
@@ -201,7 +219,7 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     while (k < d.emitters.length) {
       val e = d.emitters(k)
       val slot = emitAt(i) + k
-      emitOwed(slot) = Math.min(MostOwed, emitOwed(slot) + e.rate * dt)
+      emitOwed(slot) = Math.min(MostOwed, emitOwed(slot) + e.rate * RenderQuality.particleScale * dt)
       while (emitOwed(slot) >= 1f) {
         emitOwed(slot) -= 1f
         val px = sx + e.x + (rng.nextFloat() - 0.5f) * 2f * e.spreadX

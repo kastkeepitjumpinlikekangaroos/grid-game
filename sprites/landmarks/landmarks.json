@@ -568,6 +568,298 @@
     "hi": 0.9
    }
   },
+  "tundra_geyser": {
+   "file": "tundra_geyser.png",
+   "zone": "tundra",
+   "w": 104,
+   "h": 140,
+   "ax": 52,
+   "ay": 120,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    11,
+    76,
+    93,
+    120
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -68,
+     "sx": 8,
+     "sy": 12,
+     "kind": "mist",
+     "rate": 2.5,
+     "rgb": [
+      0.94,
+      0.97,
+      1.0
+     ]
+    }
+   ],
+   "frames": 6,
+   "fps": 5.0,
+   "curio": {
+    "lands": [
+     "springs"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tundra_shanty": {
+   "file": "tundra_shanty.png",
+   "zone": "tundra",
+   "w": 100,
+   "h": 112,
+   "ax": 48,
+   "ay": 96,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    26,
+    14,
+    82,
+    96
+   ],
+   "glow": {
+    "period": 1500,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": 0,
+     "y": -86,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.5,
+     "rgb": [
+      0.78,
+      0.78,
+      0.8
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "icefield"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tundra_sled": {
+   "file": "tundra_sled.png",
+   "zone": "tundra",
+   "w": 130,
+   "h": 116,
+   "ax": 80,
+   "ay": 100,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    27,
+    26,
+    91,
+    100
+   ],
+   "glow": {
+    "period": 1700,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "sway": 2.0,
+   "curio": {
+    "lands": [
+     "taiga"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tundra_igloo": {
+   "file": "tundra_igloo.png",
+   "zone": "tundra",
+   "w": 130,
+   "h": 104,
+   "ax": 70,
+   "ay": 88,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    17,
+    32,
+    106,
+    88
+   ],
+   "glow": {
+    "period": 2200,
+    "lo": 0.5,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": -16,
+     "y": -56,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 1.5,
+     "rgb": [
+      0.86,
+      0.86,
+      0.88
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "snowfield"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tundra_cairn": {
+   "file": "tundra_cairn.png",
+   "zone": "tundra",
+   "w": 92,
+   "h": 112,
+   "ax": 46,
+   "ay": 96,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    9,
+    18,
+    83,
+    96
+   ],
+   "sway": 4.0,
+   "curio": {
+    "lands": [
+     "crags"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "tundra_mast": {
+   "file": "tundra_mast.png",
+   "zone": "tundra",
+   "w": 124,
+   "h": 230,
+   "ax": 56,
+   "ay": 214,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    21,
+    14,
+    118,
+    214
+   ],
+   "sway": 5.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
+  },
   "elder_oak": {
    "file": "elder_oak.png",
    "zone": "wildwood",
@@ -1025,6 +1317,275 @@
     "period": 2600,
     "lo": 0.3,
     "hi": 1.0
+   }
+  },
+  "wildwood_caravan": {
+   "file": "wildwood_caravan.png",
+   "zone": "wildwood",
+   "w": 142,
+   "h": 132,
+   "ax": 80,
+   "ay": 116,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    32,
+    17,
+    101,
+    116
+   ],
+   "emit": [
+    {
+     "x": -28,
+     "y": -96,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.5,
+     "rgb": [
+      0.8,
+      0.8,
+      0.82
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "downs"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "wildwood_rowboat": {
+   "file": "wildwood_rowboat.png",
+   "zone": "wildwood",
+   "w": 112,
+   "h": 84,
+   "ax": 64,
+   "ay": 64,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    9,
+    24,
+    99,
+    64
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "lakes"
+    ],
+    "many": 5,
+    "on": "water"
+   }
+  },
+  "wildwood_stag": {
+   "file": "wildwood_stag.png",
+   "zone": "wildwood",
+   "w": 124,
+   "h": 150,
+   "ax": 66,
+   "ay": 134,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    8,
+    8,
+    87,
+    134
+   ],
+   "glow": {
+    "period": 2600,
+    "lo": 0.45,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "curio": {
+    "lands": [
+     "oldwood"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "wildwood_snail": {
+   "file": "wildwood_snail.png",
+   "zone": "wildwood",
+   "w": 116,
+   "h": 132,
+   "ax": 58,
+   "ay": 116,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    19,
+    12,
+    93,
+    116
+   ],
+   "glow": {
+    "period": 2400,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": 16,
+     "y": -104,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.82,
+      0.82,
+      0.84
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "glades"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "wildwood_jetty": {
+   "file": "wildwood_jetty.png",
+   "zone": "wildwood",
+   "w": 130,
+   "h": 128,
+   "ax": 80,
+   "ay": 108,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    11,
+    35,
+    105,
+    108
+   ],
+   "glow": {
+    "period": 1900,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "sway": 2.0,
+   "curio": {
+    "lands": [
+     "mire"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "wildwood_tinker": {
+   "file": "wildwood_tinker.png",
+   "zone": "wildwood",
+   "w": 128,
+   "h": 160,
+   "ax": 74,
+   "ay": 142,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    25,
+    14,
+    89,
+    142
+   ],
+   "frames": 4,
+   "fps": 8.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
    }
   },
   "galleon_stern": {
@@ -1515,6 +2076,335 @@
      "mode": "pulse"
     }
    ]
+  },
+  "archipelago_boatshelter": {
+   "file": "archipelago_boatshelter.png",
+   "zone": "archipelago",
+   "w": 150,
+   "h": 120,
+   "ax": 84,
+   "ay": 104,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    32,
+    33,
+    106,
+    104
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "grassdunes"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "archipelago_conch": {
+   "file": "archipelago_conch.png",
+   "zone": "archipelago",
+   "w": 140,
+   "h": 100,
+   "ax": 80,
+   "ay": 84,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    9,
+    25,
+    122,
+    84
+   ],
+   "emit": [
+    {
+     "x": 4,
+     "y": -16,
+     "sx": 10,
+     "sy": 4,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      0.96,
+      0.9,
+      0.72
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "tideflats"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "archipelago_castaway": {
+   "file": "archipelago_castaway.png",
+   "zone": "archipelago",
+   "w": 140,
+   "h": 132,
+   "ax": 80,
+   "ay": 112,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    36,
+    0,
+    93,
+    112
+   ],
+   "glow": {
+    "period": 600,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": 6,
+     "y": -34,
+     "sx": 3,
+     "sy": 3,
+     "kind": "mist",
+     "rate": 4.0,
+     "rgb": [
+      0.72,
+      0.72,
+      0.74
+     ]
+    },
+    {
+     "x": 6,
+     "y": -26,
+     "sx": 4,
+     "sy": 3,
+     "kind": "embers",
+     "rate": 1.5,
+     "rgb": [
+      1.0,
+      0.62,
+      0.24
+     ]
+    }
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "strand"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "archipelago_tiki": {
+   "file": "archipelago_tiki.png",
+   "zone": "archipelago",
+   "w": 100,
+   "h": 126,
+   "ax": 50,
+   "ay": 110,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    15,
+    25,
+    85,
+    110
+   ],
+   "glow": {
+    "period": 700,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": -30,
+     "y": -64,
+     "sx": 3,
+     "sy": 3,
+     "kind": "embers",
+     "rate": 1.2,
+     "rgb": [
+      1.0,
+      0.62,
+      0.24
+     ]
+    },
+    {
+     "x": 30,
+     "y": -64,
+     "sx": 3,
+     "sy": 3,
+     "kind": "embers",
+     "rate": 1.2,
+     "rgb": [
+      1.0,
+      0.62,
+      0.24
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "jungle"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "archipelago_buoy": {
+   "file": "archipelago_buoy.png",
+   "zone": "archipelago",
+   "w": 76,
+   "h": 120,
+   "ax": 38,
+   "ay": 100,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    3,
+    33,
+    73,
+    100
+   ],
+   "frames": 6,
+   "fps": 5.0,
+   "curio": {
+    "lands": [
+     "coves"
+    ],
+    "many": 5,
+    "on": "water"
+   }
+  },
+  "archipelago_whale": {
+   "file": "archipelago_whale.png",
+   "zone": "archipelago",
+   "w": 170,
+   "h": 124,
+   "ax": 108,
+   "ay": 96,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    17,
+    55,
+    158,
+    96
+   ],
+   "frames": 5,
+   "fps": 5.0,
+   "curio": {
+    "lands": [],
+    "many": 3,
+    "on": "water"
+   }
   },
   "wyrm_rib": {
    "file": "wyrm_rib.png",
@@ -2012,6 +2902,397 @@
     }
    ]
   },
+  "necropolis_gallows": {
+   "file": "necropolis_gallows.png",
+   "zone": "necropolis",
+   "w": 150,
+   "h": 190,
+   "ax": 72,
+   "ay": 172,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    6,
+    12,
+    136,
+    172
+   ],
+   "glow": {
+    "period": 1800,
+    "lo": 0.4,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 110,
+     "rgb": [
+      1.0,
+      0.7,
+      0.38
+     ],
+     "a": 0.4,
+     "mode": "flicker"
+    }
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "deadwood"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "necropolis_angel": {
+   "file": "necropolis_angel.png",
+   "zone": "necropolis",
+   "w": 96,
+   "h": 130,
+   "ax": 48,
+   "ay": 114,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    9,
+    21,
+    87,
+    114
+   ],
+   "glow": {
+    "period": 1100,
+    "lo": 0.45,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -6,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.72,
+      0.4
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -8,
+     "sx": 22,
+     "sy": 6,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.72,
+      0.8,
+      0.82
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "fen"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "necropolis_digger": {
+   "file": "necropolis_digger.png",
+   "zone": "necropolis",
+   "w": 150,
+   "h": 120,
+   "ax": 86,
+   "ay": 102,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    33,
+    27,
+    100,
+    102
+   ],
+   "glow": {
+    "period": 1600,
+    "lo": 0.4,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 100,
+     "rgb": [
+      1.0,
+      0.7,
+      0.38
+     ],
+     "a": 0.4,
+     "mode": "flicker"
+    }
+   ],
+   "curio": {
+    "lands": [
+     "cypresses"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "necropolis_fountain": {
+   "file": "necropolis_fountain.png",
+   "zone": "necropolis",
+   "w": 112,
+   "h": 120,
+   "ax": 54,
+   "ay": 104,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    27,
+    14,
+    93,
+    104
+   ],
+   "glow": {
+    "period": 2600,
+    "lo": 0.35,
+    "hi": 0.9
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -4,
+     "w": 80,
+     "rgb": [
+      0.45,
+      1.0,
+      0.85
+     ],
+     "a": 0.3,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": -4,
+     "y": -30,
+     "sx": 2,
+     "sy": 6,
+     "kind": "falls",
+     "rate": 3.0,
+     "rgb": [
+      0.66,
+      0.96,
+      0.9
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "ruins"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "necropolis_barrow": {
+   "file": "necropolis_barrow.png",
+   "zone": "necropolis",
+   "w": 150,
+   "h": 110,
+   "ax": 84,
+   "ay": 94,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    15,
+    36,
+    133,
+    94
+   ],
+   "glow": {
+    "period": 3200,
+    "lo": 0.2,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -4,
+     "w": 90,
+     "rgb": [
+      0.55,
+      1.0,
+      0.85
+     ],
+     "a": 0.45,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": -2,
+     "y": -18,
+     "sx": 5,
+     "sy": 4,
+     "kind": "wisps",
+     "rate": 1.0,
+     "rgb": [
+      0.7,
+      1.0,
+      0.88
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "barrows"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "necropolis_organ": {
+   "file": "necropolis_organ.png",
+   "zone": "necropolis",
+   "w": 110,
+   "h": 160,
+   "ax": 56,
+   "ay": 144,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    8,
+    26,
+    79,
+    144
+   ],
+   "glow": {
+    "period": 2800,
+    "lo": 0.3,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -8,
+     "y": -4,
+     "w": 90,
+     "rgb": [
+      0.5,
+      1.0,
+      0.75
+     ],
+     "a": 0.35,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": -14,
+     "y": -110,
+     "sx": 20,
+     "sy": 10,
+     "kind": "motes",
+     "rate": 2.0,
+     "rgb": [
+      0.62,
+      1.0,
+      0.72
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
+  },
   "chess_queen_fallen": {
    "file": "chess_queen_fallen.png",
    "zone": "citadel",
@@ -2472,6 +3753,330 @@
     45,
     56
    ]
+  },
+  "citadel_windmill": {
+   "file": "citadel_windmill.png",
+   "zone": "citadel",
+   "w": 156,
+   "h": 182,
+   "ax": 77,
+   "ay": 165,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    23,
+    10,
+    136,
+    165
+   ],
+   "frames": 6,
+   "fps": 5.0,
+   "curio": {
+    "lands": [
+     "pasture",
+     "fields"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "citadel_balloon": {
+   "file": "citadel_balloon.png",
+   "zone": "citadel",
+   "w": 150,
+   "h": 262,
+   "ax": 75,
+   "ay": 238,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    18,
+    39,
+    132,
+    238
+   ],
+   "glow": {
+    "period": 1300,
+    "lo": 0.25,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -4,
+     "w": 80,
+     "rgb": [
+      1.0,
+      0.8,
+      0.5
+     ],
+     "a": 0.2,
+     "mode": "flicker"
+    }
+   ],
+   "sway": 5.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
+  },
+  "citadel_woodcamp": {
+   "file": "citadel_woodcamp.png",
+   "zone": "citadel",
+   "w": 136,
+   "h": 100,
+   "ax": 76,
+   "ay": 76,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    27,
+    6,
+    113,
+    76
+   ],
+   "glow": {
+    "period": 700,
+    "lo": 0.35,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "lights": [
+    {
+     "x": -28,
+     "y": -12,
+     "w": 96,
+     "rgb": [
+      1.0,
+      0.68,
+      0.32
+     ],
+     "a": 0.4,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": -26,
+     "y": -26,
+     "sx": 3,
+     "sy": 3,
+     "kind": "mist",
+     "rate": 3.0,
+     "rgb": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    {
+     "x": -26,
+     "y": -22,
+     "sx": 4,
+     "sy": 3,
+     "kind": "embers",
+     "rate": 1.2,
+     "rgb": [
+      1.0,
+      0.62,
+      0.24
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "woodlot"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "citadel_shrine": {
+   "file": "citadel_shrine.png",
+   "zone": "citadel",
+   "w": 80,
+   "h": 108,
+   "ax": 40,
+   "ay": 94,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    20,
+    25,
+    61,
+    94
+   ],
+   "glow": {
+    "period": 900,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "curio": {
+    "lands": [
+     "heath"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "citadel_haywain": {
+   "file": "citadel_haywain.png",
+   "zone": "citadel",
+   "w": 140,
+   "h": 130,
+   "ax": 76,
+   "ay": 112,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    22,
+    13,
+    107,
+    112
+   ],
+   "emit": [
+    {
+     "x": -26,
+     "y": -78,
+     "sx": 18,
+     "sy": 6,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      0.93,
+      0.82,
+      0.48
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "fields"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "citadel_apiary": {
+   "file": "citadel_apiary.png",
+   "zone": "citadel",
+   "w": 104,
+   "h": 120,
+   "ax": 62,
+   "ay": 104,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    22,
+    24,
+    82,
+    104
+   ],
+   "emit": [
+    {
+     "x": -20,
+     "y": -34,
+     "sx": 24,
+     "sy": 10,
+     "kind": "motes",
+     "rate": 3.0,
+     "rgb": [
+      0.62,
+      0.46,
+      0.1
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "orchards"
+    ],
+    "many": 5,
+    "on": "land"
+   }
   },
   "ark_hull": {
    "file": "ark_hull.png",
@@ -4022,6 +5627,353 @@
     "hi": 1.0
    }
   },
+  "colony_weather": {
+   "file": "colony_weather.png",
+   "zone": "colony",
+   "w": 72,
+   "h": 162,
+   "ax": 36,
+   "ay": 148,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    15,
+    16,
+    61,
+    148
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 60,
+     "rgb": [
+      1.0,
+      0.3,
+      0.25
+     ],
+     "a": 0.3,
+     "mode": "pulse"
+    }
+   ],
+   "frames": 4,
+   "fps": 6.0,
+   "curio": {
+    "lands": [
+     "scrub"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "colony_rover": {
+   "file": "colony_rover.png",
+   "zone": "colony",
+   "w": 116,
+   "h": 96,
+   "ax": 68,
+   "ay": 80,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    29,
+    20,
+    85,
+    80
+   ],
+   "lights": [
+    {
+     "x": 4,
+     "y": -4,
+     "w": 60,
+     "rgb": [
+      1.0,
+      0.78,
+      0.45
+     ],
+     "a": 0.25
+    }
+   ],
+   "frames": 6,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "dustplain"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "colony_pumpjack": {
+   "file": "colony_pumpjack.png",
+   "zone": "colony",
+   "w": 112,
+   "h": 104,
+   "ax": 66,
+   "ay": 88,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    11,
+    19,
+    103,
+    88
+   ],
+   "frames": 6,
+   "fps": 6.0,
+   "curio": {
+    "lands": [
+     "canyons"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "colony_scanner": {
+   "file": "colony_scanner.png",
+   "zone": "colony",
+   "w": 100,
+   "h": 104,
+   "ax": 62,
+   "ay": 90,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    11,
+    25,
+    73,
+    90
+   ],
+   "glow": {
+    "period": 1600,
+    "lo": 0.2,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -20,
+     "y": -4,
+     "w": 80,
+     "rgb": [
+      0.5,
+      0.85,
+      1.0
+     ],
+     "a": 0.4,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": -22,
+     "y": -24,
+     "sx": 10,
+     "sy": 6,
+     "kind": "motes",
+     "rate": 2.0,
+     "rgb": [
+      0.6,
+      0.9,
+      1.0
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "crystals"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "colony_pod": {
+   "file": "colony_pod.png",
+   "zone": "colony",
+   "w": 116,
+   "h": 96,
+   "ax": 58,
+   "ay": 80,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    13,
+    19,
+    103,
+    80
+   ],
+   "glow": {
+    "period": 900,
+    "lo": 0.0,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -12,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.25,
+      0.2
+     ],
+     "a": 0.45,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 26,
+     "y": -10,
+     "sx": 2,
+     "sy": 2,
+     "kind": "sparks",
+     "rate": 2.0,
+     "rgb": [
+      1.0,
+      0.86,
+      0.55
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "salvage"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "colony_hab": {
+   "file": "colony_hab.png",
+   "zone": "colony",
+   "w": 124,
+   "h": 110,
+   "ax": 62,
+   "ay": 94,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    29,
+    16,
+    96,
+    94
+   ],
+   "glow": {
+    "period": 2600,
+    "lo": 0.55,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -10,
+     "y": -2,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.78,
+      0.45
+     ],
+     "a": 0.4,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 26,
+     "y": -50,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.5,
+     "rgb": [
+      0.78,
+      0.8,
+      0.84
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [],
+    "many": 3,
+    "on": "land"
+   }
+  },
   "titan_anvil": {
    "file": "titan_anvil.png",
    "zone": "cinderlands",
@@ -4529,6 +6481,416 @@
      ]
     }
    ]
+  },
+  "cinderlands_shard": {
+   "file": "cinderlands_shard.png",
+   "zone": "cinderlands",
+   "w": 80,
+   "h": 144,
+   "ax": 40,
+   "ay": 128,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    16,
+    23,
+    63,
+    128
+   ],
+   "glow": {
+    "period": 2600,
+    "lo": 0.0,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 60,
+     "rgb": [
+      0.8,
+      0.6,
+      1.0
+     ],
+     "a": 0.25,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 4,
+     "y": -60,
+     "sx": 8,
+     "sy": 30,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      1.0,
+      0.56,
+      0.24
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "glass"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "cinderlands_fumarole": {
+   "file": "cinderlands_fumarole.png",
+   "zone": "cinderlands",
+   "w": 96,
+   "h": 92,
+   "ax": 48,
+   "ay": 76,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    13,
+    24,
+    83,
+    76
+   ],
+   "glow": {
+    "period": 1700,
+    "lo": 0.3,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -12,
+     "w": 80,
+     "rgb": [
+      1.0,
+      0.55,
+      0.25
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -46,
+     "sx": 4,
+     "sy": 3,
+     "kind": "mist",
+     "rate": 3.0,
+     "rgb": [
+      0.8,
+      0.78,
+      0.62
+     ]
+    },
+    {
+     "x": 0,
+     "y": -42,
+     "sx": 4,
+     "sy": 3,
+     "kind": "embers",
+     "rate": 1.2,
+     "rgb": [
+      1.0,
+      0.6,
+      0.22
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "basalt"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "cinderlands_sentinel": {
+   "file": "cinderlands_sentinel.png",
+   "zone": "cinderlands",
+   "w": 110,
+   "h": 126,
+   "ax": 66,
+   "ay": 110,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    15,
+    0,
+    95,
+    110
+   ],
+   "emit": [
+    {
+     "x": -30,
+     "y": -80,
+     "sx": 10,
+     "sy": 24,
+     "kind": "motes",
+     "rate": 2.0,
+     "rgb": [
+      0.66,
+      0.62,
+      0.62
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "ashdunes"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "cinderlands_spatter": {
+   "file": "cinderlands_spatter.png",
+   "zone": "cinderlands",
+   "w": 80,
+   "h": 124,
+   "ax": 40,
+   "ay": 106,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    13,
+    71,
+    67,
+    106
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -4,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.5,
+      0.2
+     ],
+     "a": 0.45,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -60,
+     "sx": 10,
+     "sy": 14,
+     "kind": "embers",
+     "rate": 2.5,
+     "rgb": [
+      1.0,
+      0.62,
+      0.24
+     ]
+    }
+   ],
+   "frames": 5,
+   "fps": 6.0,
+   "curio": {
+    "lands": [
+     "lavafield"
+    ],
+    "many": 4,
+    "on": "water"
+   }
+  },
+  "cinderlands_hut": {
+   "file": "cinderlands_hut.png",
+   "zone": "cinderlands",
+   "w": 136,
+   "h": 112,
+   "ax": 78,
+   "ay": 96,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    21,
+    12,
+    115,
+    96
+   ],
+   "glow": {
+    "period": 1500,
+    "lo": 0.35,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 16,
+     "y": -8,
+     "w": 80,
+     "rgb": [
+      1.0,
+      0.5,
+      0.22
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": 16,
+     "y": -36,
+     "sx": 4,
+     "sy": 3,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.55,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "x": -40,
+     "y": -30,
+     "sx": 16,
+     "sy": 8,
+     "kind": "embers",
+     "rate": 1.5,
+     "rgb": [
+      1.0,
+      0.56,
+      0.22
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "burnt"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "cinderlands_clutch": {
+   "file": "cinderlands_clutch.png",
+   "zone": "cinderlands",
+   "w": 104,
+   "h": 84,
+   "ax": 62,
+   "ay": 70,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    12,
+    27,
+    95,
+    70
+   ],
+   "glow": {
+    "period": 2000,
+    "lo": 0.6,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -20,
+     "y": -4,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.5,
+      0.2
+     ],
+     "a": 0.4,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": -20,
+     "y": -22,
+     "sx": 14,
+     "sy": 5,
+     "kind": "embers",
+     "rate": 1.5,
+     "rgb": [
+      1.0,
+      0.6,
+      0.22
+     ]
+    }
+   ],
+   "frames": 6,
+   "fps": 4.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
   },
   "sun_pyramid": {
    "file": "sun_pyramid.png",
@@ -5576,6 +7938,309 @@
     138
    ]
   },
+  "dunes_hand": {
+   "file": "dunes_hand.png",
+   "zone": "dunes",
+   "w": 130,
+   "h": 96,
+   "ax": 76,
+   "ay": 80,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    17,
+    23,
+    125,
+    80
+   ],
+   "emit": [
+    {
+     "x": -12,
+     "y": -40,
+     "sx": 20,
+     "sy": 6,
+     "kind": "motes",
+     "rate": 2.0,
+     "rgb": [
+      0.95,
+      0.85,
+      0.6
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "ruinfield"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "dunes_tent": {
+   "file": "dunes_tent.png",
+   "zone": "dunes",
+   "w": 144,
+   "h": 120,
+   "ax": 80,
+   "ay": 104,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    19,
+    29,
+    118,
+    104
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "sandsea"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "dunes_skull": {
+   "file": "dunes_skull.png",
+   "zone": "dunes",
+   "w": 130,
+   "h": 104,
+   "ax": 74,
+   "ay": 88,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    19,
+    26,
+    115,
+    88
+   ],
+   "emit": [
+    {
+     "x": -6,
+     "y": -28,
+     "sx": 10,
+     "sy": 4,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      0.95,
+      0.85,
+      0.6
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "boneyard"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "dunes_noria": {
+   "file": "dunes_noria.png",
+   "zone": "dunes",
+   "w": 120,
+   "h": 132,
+   "ax": 64,
+   "ay": 116,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    20,
+    18,
+    108,
+    116
+   ],
+   "emit": [
+    {
+     "x": -24,
+     "y": -86,
+     "sx": 4,
+     "sy": 2,
+     "kind": "falls",
+     "rate": 3.0,
+     "rgb": [
+      0.7,
+      0.88,
+      0.96
+     ]
+    }
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "oases"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "dunes_windpump": {
+   "file": "dunes_windpump.png",
+   "zone": "dunes",
+   "w": 84,
+   "h": 176,
+   "ax": 42,
+   "ay": 160,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    15,
+    11,
+    81,
+    160
+   ],
+   "frames": 4,
+   "fps": 6.0,
+   "curio": {
+    "lands": [
+     "mesas"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "dunes_yacht": {
+   "file": "dunes_yacht.png",
+   "zone": "dunes",
+   "w": 132,
+   "h": 150,
+   "ax": 76,
+   "ay": 134,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    23,
+    2,
+    101,
+    134
+   ],
+   "sway": 4.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
+  },
   "colossus": {
    "file": "colossus.png",
    "zone": "acropolis",
@@ -5945,6 +8610,294 @@
     146,
     226
    ]
+  },
+  "acropolis_column": {
+   "file": "acropolis_column.png",
+   "zone": "acropolis",
+   "w": 140,
+   "h": 104,
+   "ax": 80,
+   "ay": 88,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    24,
+    36,
+    99,
+    88
+   ],
+   "emit": [
+    {
+     "x": 10,
+     "y": -36,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.86,
+      0.86,
+      0.9
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "ruins"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "acropolis_unfinished": {
+   "file": "acropolis_unfinished.png",
+   "zone": "acropolis",
+   "w": 104,
+   "h": 146,
+   "ax": 52,
+   "ay": 130,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    17,
+    5,
+    87,
+    130
+   ],
+   "emit": [
+    {
+     "x": -4,
+     "y": -60,
+     "sx": 16,
+     "sy": 20,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      0.96,
+      0.95,
+      0.92
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "groves"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "acropolis_bull": {
+   "file": "acropolis_bull.png",
+   "zone": "acropolis",
+   "w": 100,
+   "h": 140,
+   "ax": 60,
+   "ay": 124,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    25,
+    14,
+    88,
+    124
+   ],
+   "glow": {
+    "period": 800,
+    "lo": 0.55,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": -10,
+     "y": -58,
+     "sx": 6,
+     "sy": 4,
+     "kind": "embers",
+     "rate": 2.0,
+     "rgb": [
+      1.0,
+      0.58,
+      0.22
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "hills"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "acropolis_shrine": {
+   "file": "acropolis_shrine.png",
+   "zone": "acropolis",
+   "w": 104,
+   "h": 152,
+   "ax": 52,
+   "ay": 136,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    26,
+    43,
+    78,
+    136
+   ],
+   "sway": 2.0,
+   "curio": {
+    "lands": [
+     "meadows"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "acropolis_winepress": {
+   "file": "acropolis_winepress.png",
+   "zone": "acropolis",
+   "w": 140,
+   "h": 132,
+   "ax": 80,
+   "ay": 116,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    29,
+    14,
+    113,
+    116
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "terraces"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "acropolis_votive": {
+   "file": "acropolis_votive.png",
+   "zone": "acropolis",
+   "w": 132,
+   "h": 156,
+   "ax": 66,
+   "ay": 140,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    5,
+    27,
+    123,
+    140
+   ],
+   "glow": {
+    "period": 1900,
+    "lo": 0.0,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "sway": 4.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
   },
   "old_jack": {
    "file": "old_jack.png",
@@ -6706,6 +9659,416 @@
     375,
     252
    ]
+  },
+  "hollow_scarecrow": {
+   "file": "hollow_scarecrow.png",
+   "zone": "hollow",
+   "w": 100,
+   "h": 140,
+   "ax": 50,
+   "ay": 124,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    26,
+    36,
+    72,
+    124
+   ],
+   "glow": {
+    "period": 1400,
+    "lo": 0.45,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -6,
+     "w": 80,
+     "rgb": [
+      1.0,
+      0.62,
+      0.2
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "curio": {
+    "lands": [
+     "fields"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "hollow_hut": {
+   "file": "hollow_hut.png",
+   "zone": "hollow",
+   "w": 104,
+   "h": 160,
+   "ax": 52,
+   "ay": 144,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    20,
+    16,
+    82,
+    144
+   ],
+   "glow": {
+    "period": 2200,
+    "lo": 0.4,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -6,
+     "w": 80,
+     "rgb": [
+      0.75,
+      1.0,
+      0.45
+     ],
+     "a": 0.3,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 8,
+     "y": -122,
+     "sx": 2,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.55,
+      0.85,
+      0.45
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "briars"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "hollow_wolfstone": {
+   "file": "hollow_wolfstone.png",
+   "zone": "hollow",
+   "w": 124,
+   "h": 130,
+   "ax": 72,
+   "ay": 114,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    9,
+    12,
+    119,
+    114
+   ],
+   "glow": {
+    "period": 5200,
+    "lo": 0.0,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -14,
+     "y": -6,
+     "w": 70,
+     "rgb": [
+      1.0,
+      0.45,
+      0.2
+     ],
+     "a": 0.25,
+     "mode": "pulse"
+    }
+   ],
+   "curio": {
+    "lands": [
+     "moors"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "hollow_cider": {
+   "file": "hollow_cider.png",
+   "zone": "hollow",
+   "w": 140,
+   "h": 132,
+   "ax": 80,
+   "ay": 116,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    21,
+    16,
+    117,
+    116
+   ],
+   "glow": {
+    "period": 1700,
+    "lo": 0.45,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 12,
+     "y": -6,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.68,
+      0.32
+     ],
+     "a": 0.4,
+     "mode": "flicker"
+    }
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "russet"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "hollow_coach": {
+   "file": "hollow_coach.png",
+   "zone": "hollow",
+   "w": 140,
+   "h": 124,
+   "ax": 80,
+   "ay": 108,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    37,
+    27,
+    111,
+    108
+   ],
+   "glow": {
+    "period": 2400,
+    "lo": 0.25,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -8,
+     "y": -4,
+     "w": 80,
+     "rgb": [
+      0.6,
+      1.0,
+      0.9
+     ],
+     "a": 0.35,
+     "mode": "pulse"
+    },
+    {
+     "x": 30,
+     "y": -2,
+     "w": 50,
+     "rgb": [
+      1.0,
+      0.7,
+      0.35
+     ],
+     "a": 0.3,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": -10,
+     "y": -30,
+     "sx": 6,
+     "sy": 10,
+     "kind": "wisps",
+     "rate": 1.0,
+     "rgb": [
+      0.72,
+      0.95,
+      0.9
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "manor"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "hollow_carousel": {
+   "file": "hollow_carousel.png",
+   "zone": "hollow",
+   "w": 108,
+   "h": 140,
+   "ax": 54,
+   "ay": 124,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    16,
+    7,
+    92,
+    124
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -6,
+     "w": 100,
+     "rgb": [
+      1.0,
+      0.72,
+      0.4
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "frames": 6,
+   "fps": 4.0,
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
   },
   "jaguar_gate": {
    "file": "jaguar_gate.png",
@@ -7533,6 +10896,310 @@
     44
    ]
   },
+  "tangle_canoe": {
+   "file": "tangle_canoe.png",
+   "zone": "tangle",
+   "w": 130,
+   "h": 104,
+   "ax": 84,
+   "ay": 80,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    7,
+    4,
+    121,
+    80
+   ],
+   "lights": [
+    {
+     "x": -38,
+     "y": -20,
+     "w": 60,
+     "rgb": [
+      1.0,
+      0.8,
+      0.45
+     ],
+     "a": 0.25,
+     "mode": "flicker"
+    }
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "mangroves"
+    ],
+    "many": 5,
+    "on": "water"
+   }
+  },
+  "tangle_flytrap": {
+   "file": "tangle_flytrap.png",
+   "zone": "tangle",
+   "w": 100,
+   "h": 128,
+   "ax": 50,
+   "ay": 112,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    24,
+    17,
+    79,
+    112
+   ],
+   "frames": 5,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "glades"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tangle_sporepod": {
+   "file": "tangle_sporepod.png",
+   "zone": "tangle",
+   "w": 90,
+   "h": 100,
+   "ax": 46,
+   "ay": 84,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    16,
+    17,
+    73,
+    84
+   ],
+   "glow": {
+    "period": 2400,
+    "lo": 0.25,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "emit": [
+    {
+     "x": 0,
+     "y": -56,
+     "sx": 14,
+     "sy": 10,
+     "kind": "wisps",
+     "rate": 1.5,
+     "rgb": [
+      0.7,
+      1.0,
+      0.86
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "bog"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tangle_camp": {
+   "file": "tangle_camp.png",
+   "zone": "tangle",
+   "w": 140,
+   "h": 120,
+   "ax": 80,
+   "ay": 104,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    42,
+    10,
+    102,
+    104
+   ],
+   "glow": {
+    "period": 1400,
+    "lo": 0.45,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "canopy"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "tangle_head": {
+   "file": "tangle_head.png",
+   "zone": "tangle",
+   "w": 120,
+   "h": 100,
+   "ax": 60,
+   "ay": 86,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    15,
+    11,
+    101,
+    86
+   ],
+   "glow": {
+    "period": 3000,
+    "lo": 0.15,
+    "hi": 0.9,
+    "blend": "over"
+   },
+   "curio": {
+    "lands": [
+     "temple"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "tangle_weeping": {
+   "file": "tangle_weeping.png",
+   "zone": "tangle",
+   "w": 110,
+   "h": 104,
+   "ax": 56,
+   "ay": 88,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    21,
+    18,
+    93,
+    88
+   ],
+   "emit": [
+    {
+     "x": -14,
+     "y": -44,
+     "sx": 3,
+     "sy": 2,
+     "kind": "falls",
+     "rate": 3.0,
+     "rgb": [
+      0.8,
+      0.92,
+      0.96
+     ]
+    },
+    {
+     "x": -12,
+     "y": -6,
+     "sx": 12,
+     "sy": 4,
+     "kind": "mist",
+     "rate": 1.5,
+     "rgb": [
+      0.86,
+      0.92,
+      0.92
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [],
+    "many": 2,
+    "on": "land"
+   }
+  },
   "great_orrery": {
    "file": "great_orrery.png",
    "zone": "aerie",
@@ -7989,6 +11656,250 @@
     202
    ]
   },
+  "aerie_windmast": {
+   "file": "aerie_windmast.png",
+   "zone": "aerie",
+   "w": 72,
+   "h": 168,
+   "ax": 32,
+   "ay": 156,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    5,
+    12,
+    71,
+    156
+   ],
+   "frames": 4,
+   "fps": 8.0,
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "steps"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "aerie_kite": {
+   "file": "aerie_kite.png",
+   "zone": "aerie",
+   "w": 112,
+   "h": 232,
+   "ax": 36,
+   "ay": 218,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    32,
+    15,
+    107,
+    218
+   ],
+   "sway": 6.0,
+   "curio": {
+    "lands": [
+     "meadows"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "aerie_nest": {
+   "file": "aerie_nest.png",
+   "zone": "aerie",
+   "w": 116,
+   "h": 84,
+   "ax": 58,
+   "ay": 72,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    11,
+    17,
+    103,
+    72
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -28,
+     "sx": 18,
+     "sy": 6,
+     "kind": "motes",
+     "rate": 1.5,
+     "rgb": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "eyries"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "aerie_coil": {
+   "file": "aerie_coil.png",
+   "zone": "aerie",
+   "w": 80,
+   "h": 148,
+   "ax": 40,
+   "ay": 134,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    24,
+    11,
+    74,
+    134
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 70,
+     "rgb": [
+      0.7,
+      0.88,
+      1.0
+     ],
+     "a": 0.35,
+     "mode": "spark"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -100,
+     "sx": 6,
+     "sy": 4,
+     "kind": "sparks",
+     "rate": 2.0,
+     "rgb": [
+      0.78,
+      0.92,
+      1.0
+     ]
+    }
+   ],
+   "frames": 4,
+   "fps": 8.0,
+   "curio": {
+    "lands": [
+     "stormfields"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "aerie_compass": {
+   "file": "aerie_compass.png",
+   "zone": "aerie",
+   "w": 96,
+   "h": 124,
+   "ax": 48,
+   "ay": 110,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    11,
+    26,
+    85,
+    110
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "court"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "aerie_skiff": {
+   "file": "aerie_skiff.png",
+   "zone": "aerie",
+   "w": 104,
+   "h": 156,
+   "ax": 60,
+   "ay": 138,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    13,
+    12,
+    94,
+    138
+   ],
+   "lights": [
+    {
+     "x": 6,
+     "y": -6,
+     "w": 60,
+     "rgb": [
+      1.0,
+      0.82,
+      0.5
+     ],
+     "a": 0.2,
+     "mode": "flicker"
+    }
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [],
+    "many": 3,
+    "on": "water"
+   }
+  },
   "pagoda": {
    "file": "pagoda.png",
    "zone": "shogunate",
@@ -8402,6 +12313,277 @@
      ]
     }
    ]
+  },
+  "shogunate_wheel": {
+   "file": "shogunate_wheel.png",
+   "zone": "shogunate",
+   "w": 128,
+   "h": 124,
+   "ax": 70,
+   "ay": 108,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "body": [
+    10,
+    20,
+    113,
+    108
+   ],
+   "emit": [
+    {
+     "x": -52,
+     "y": -34,
+     "sx": 4,
+     "sy": 3,
+     "kind": "falls",
+     "rate": 3.0,
+     "rgb": [
+      0.74,
+      0.9,
+      0.96
+     ]
+    }
+   ],
+   "frames": 4,
+   "fps": 4.0,
+   "curio": {
+    "lands": [
+     "paddies"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "shogunate_fox": {
+   "file": "shogunate_fox.png",
+   "zone": "shogunate",
+   "w": 120,
+   "h": 100,
+   "ax": 64,
+   "ay": 86,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    9,
+    13,
+    79,
+    86
+   ],
+   "glow": {
+    "period": 900,
+    "lo": 0.4,
+    "hi": 1.0,
+    "blend": "over"
+   },
+   "curio": {
+    "lands": [
+     "shrines"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "shogunate_scarer": {
+   "file": "shogunate_scarer.png",
+   "zone": "shogunate",
+   "w": 110,
+   "h": 96,
+   "ax": 64,
+   "ay": 78,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "body": [
+    25,
+    16,
+    79,
+    78
+   ],
+   "emit": [
+    {
+     "x": -34,
+     "y": -52,
+     "sx": 2,
+     "sy": 2,
+     "kind": "falls",
+     "rate": 2.5,
+     "rgb": [
+      0.74,
+      0.9,
+      0.96
+     ]
+    }
+   ],
+   "frames": 6,
+   "fps": 3.0,
+   "curio": {
+    "lands": [
+     "bamboo"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "shogunate_bath": {
+   "file": "shogunate_bath.png",
+   "zone": "shogunate",
+   "w": 124,
+   "h": 108,
+   "ax": 66,
+   "ay": 92,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    37,
+    2,
+    96,
+    92
+   ],
+   "emit": [
+    {
+     "x": -6,
+     "y": -36,
+     "sx": 14,
+     "sy": 5,
+     "kind": "mist",
+     "rate": 3.0,
+     "rgb": [
+      0.94,
+      0.95,
+      0.96
+     ]
+    }
+   ],
+   "sway": 2.0,
+   "curio": {
+    "lands": [
+     "springs"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "shogunate_umbrellas": {
+   "file": "shogunate_umbrellas.png",
+   "zone": "shogunate",
+   "w": 128,
+   "h": 104,
+   "ax": 72,
+   "ay": 90,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    17,
+    14,
+    89,
+    90
+   ],
+   "sway": 3.0,
+   "curio": {
+    "lands": [
+     "groves"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "shogunate_carp": {
+   "file": "shogunate_carp.png",
+   "zone": "shogunate",
+   "w": 108,
+   "h": 186,
+   "ax": 24,
+   "ay": 172,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    16,
+    4,
+    100,
+    172
+   ],
+   "frames": 4,
+   "fps": 5.0,
+   "curio": {
+    "lands": [],
+    "many": 3,
+    "on": "land"
+   }
   },
   "idol": {
    "file": "idol.png",
@@ -8850,6 +13032,372 @@
      ]
     }
    ]
+  },
+  "metropolis_pylon": {
+   "file": "metropolis_pylon.png",
+   "zone": "metropolis",
+   "w": 68,
+   "h": 158,
+   "ax": 34,
+   "ay": 144,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    2,
+    2,
+    66,
+    144
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 90,
+     "rgb": [
+      1.0,
+      0.45,
+      0.85
+     ],
+     "a": 0.4,
+     "mode": "pulse"
+    }
+   ],
+   "frames": 4,
+   "fps": 1.5,
+   "curio": {
+    "lands": [
+     "strip"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "metropolis_kiosk": {
+   "file": "metropolis_kiosk.png",
+   "zone": "metropolis",
+   "w": 76,
+   "h": 128,
+   "ax": 40,
+   "ay": 112,
+   "cells": [
+    [
+     0,
+     0
+    ]
+   ],
+   "body": [
+    18,
+    17,
+    62,
+    112
+   ],
+   "glow": {
+    "period": 700,
+    "lo": 0.2,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": 0,
+     "y": -2,
+     "w": 70,
+     "rgb": [
+      0.45,
+      1.0,
+      0.75
+     ],
+     "a": 0.35,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": 6,
+     "y": -96,
+     "sx": 3,
+     "sy": 2,
+     "kind": "mist",
+     "rate": 2.0,
+     "rgb": [
+      0.62,
+      0.66,
+      0.74
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [
+     "stacks"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "metropolis_vent": {
+   "file": "metropolis_vent.png",
+   "zone": "metropolis",
+   "w": 100,
+   "h": 128,
+   "ax": 50,
+   "ay": 112,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    19,
+    20,
+    81,
+    112
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -4,
+     "w": 100,
+     "rgb": [
+      1.0,
+      0.7,
+      0.2
+     ],
+     "a": 0.4,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -88,
+     "sx": 10,
+     "sy": 4,
+     "kind": "mist",
+     "rate": 3.0,
+     "rgb": [
+      0.78,
+      0.8,
+      0.84
+     ]
+    }
+   ],
+   "frames": 4,
+   "fps": 6.0,
+   "curio": {
+    "lands": [
+     "reactor"
+    ],
+    "many": 4,
+    "on": "land"
+   }
+  },
+  "metropolis_sprinkler": {
+   "file": "metropolis_sprinkler.png",
+   "zone": "metropolis",
+   "w": 104,
+   "h": 96,
+   "ax": 52,
+   "ay": 82,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ]
+   ],
+   "body": [
+    13,
+    20,
+    92,
+    82
+   ],
+   "lights": [
+    {
+     "x": 0,
+     "y": -6,
+     "w": 90,
+     "rgb": [
+      0.45,
+      0.9,
+      1.0
+     ],
+     "a": 0.35,
+     "mode": "pulse"
+    }
+   ],
+   "emit": [
+    {
+     "x": 0,
+     "y": -44,
+     "sx": 20,
+     "sy": 8,
+     "kind": "falls",
+     "rate": 3.0,
+     "rgb": [
+      0.74,
+      0.9,
+      1.0
+     ]
+    }
+   ],
+   "frames": 4,
+   "fps": 8.0,
+   "curio": {
+    "lands": [
+     "greenbelt"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "metropolis_crane": {
+   "file": "metropolis_crane.png",
+   "zone": "metropolis",
+   "w": 128,
+   "h": 180,
+   "ax": 70,
+   "ay": 162,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    17,
+    9,
+    82,
+    162
+   ],
+   "glow": {
+    "period": 1200,
+    "lo": 0.1,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -20,
+     "y": -4,
+     "w": 110,
+     "rgb": [
+      1.0,
+      0.35,
+      0.3
+     ],
+     "a": 0.35,
+     "mode": "pulse"
+    }
+   ],
+   "sway": 4.0,
+   "curio": {
+    "lands": [
+     "docks"
+    ],
+    "many": 5,
+    "on": "land"
+   }
+  },
+  "metropolis_cart": {
+   "file": "metropolis_cart.png",
+   "zone": "metropolis",
+   "w": 128,
+   "h": 116,
+   "ax": 72,
+   "ay": 100,
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "body": [
+    6,
+    2,
+    98,
+    100
+   ],
+   "glow": {
+    "period": 2200,
+    "lo": 0.55,
+    "hi": 1.0
+   },
+   "lights": [
+    {
+     "x": -20,
+     "y": -4,
+     "w": 110,
+     "rgb": [
+      1.0,
+      0.55,
+      0.35
+     ],
+     "a": 0.45,
+     "mode": "flicker"
+    }
+   ],
+   "emit": [
+    {
+     "x": -10,
+     "y": -40,
+     "sx": 8,
+     "sy": 3,
+     "kind": "mist",
+     "rate": 2.5,
+     "rgb": [
+      0.86,
+      0.86,
+      0.88
+     ]
+    }
+   ],
+   "curio": {
+    "lands": [],
+    "many": 4,
+    "on": "land"
+   }
   }
  }
 }

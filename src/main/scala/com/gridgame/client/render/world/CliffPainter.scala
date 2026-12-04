@@ -1,6 +1,7 @@
 package com.gridgame.client.render
 package world
 
+import com.gridgame.client.gl.RenderQuality
 import com.gridgame.common.model.{Cliffs, Tile, WorldData}
 
 /**
@@ -93,8 +94,19 @@ private[render] final class CliffPainter(ctx: RenderContext) {
             val region = GLTileRenderer.getTrimmedRegion(crown, variant)
             if (region != null) {
               val trim = GLTileRenderer.getTrimTopPx(crown, variant)
-              spriteBatch.draw(region, sx - HW, sy - (cellH - HH) + trim - lift - height, tileW, tileCellH - trim,
-                light, light, light, 1f)
+              val x = sx - HW; val y = sy - (cellH - HH) + trim - lift - height
+              val sway = if (RenderQuality.wind && living) Wind.swayOf(crown) else 0f
+              if (sway == 0f) spriteBatch.draw(region, x, y, tileW, tileCellH - trim, light, light, light, 1f)
+              else {
+                // a pine on a mountain's top leans with the wind as one on the ground does (TerrainPainter)
+                val over = sway * Wind.lean(wx.toFloat, wy.toFloat, Wind.seconds(frameTimeMs)) * (tileCellH - trim) / tileCellH
+                spriteBatch.drawQuad(region.texture,
+                  x + over, y, region.u, region.v,
+                  x + tileW + over, y, region.u2, region.v,
+                  x + tileW, y + tileCellH - trim, region.u2, region.v2,
+                  x, y + tileCellH - trim, region.u, region.v2,
+                  light, light, light, 1f)
+              }
             }
           }
         } else {

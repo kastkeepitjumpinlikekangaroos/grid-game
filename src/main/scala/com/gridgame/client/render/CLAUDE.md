@@ -29,6 +29,8 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/ProjectilePainter` | projectiles through GLProjectileRenderers: their lights (in their look's own colour where it has one, `glowOf`, else the thrower's), wall-passers lifted over the terrain, stopped ones fading, pulls reeled back in to their throwers (`drawReeled`: render/projectiles, *Pulls are tied to whoever is pulling*) |
 | `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*); a shop's keeper the same, behind their counter, with a coin over their plate (*The MMO's shops*), and a tavern's barkeep behind their bar with a mug of beer over theirs, rocking (*The MMO's taverns*) |
 | `world/LandmarkPainter` | the landmarks of the MMO's wonders (design/mmo.md, *Wonders*): each a picture many characters tall, drawn in the depth pass in upright strips, each strip after the blocks of the diagonal its nearest cell of footing is on; fading while it hides us; its glow over it as light, its lights to the light map, what it throws to the particles (*A landmark is drawn in upright strips*) |
+| `world/WildlifePainter` | the wildlife of the MMO's world (design/mmo.md, *Wildlife*; `Wildlife` says where each creature is and what it is doing, `WildlifeSprites` has its pictures): those on the ground in the depth pass (`EntityCollector` files them), their shadows, the rings where something went into the water and what swims under it drawn with the ground (`drawGround`), and what is in the air over the depth pass, turned the way it flies, with the lights of those that are lights (`drawAir`) (*A world that lives*) |
+| `world/CloudShadowPainter` | the shadows of clouds crossing a zone of the MMO's world under an open daylight sky: shade in the light map, not paint over the scene (*A world that lives*) |
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
 | `world/DoorPainter` | the MMO's marked buildings (design/mmo.md, *Buildings*): over each of a town's doors on screen, a plate naming what is inside, the kind of building in gold ("Tavern") over its own name, and inside one, "Way out" over the town; drawn over the finished frame with the name plates, one size at any zoom, its words made once a world (the door itself, its lit step and its sign, is the map's: scripts/CLAUDE.md, *Tile Sprites*) |
@@ -75,6 +77,9 @@ frame (see *Performance*).
 | `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
 | `LandmarkDefs.scala` | What `sprites/landmarks/landmarks.json` says of each kind of landmark (scripts/generate_landmarks.py writes it): its art's size and anchor, the cells it stands on and passes over, its glow, lights and emitters; and from those the strips its art is drawn in and how deep each is (`LandmarkDef`: no GL, `LandmarkDefTest`) |
 | `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
+| `Wind.scala` | The wind over the MMO's world: how far something standing at a point leans at a moment (`lean`), in gusts that travel downwind (`gust`), a function of the place and the time alone, its sines from a table; and which of the terrain's tiles lean with it and how far (`swayOf`). No GL: `WindTest` (*A world that lives*) |
+| `Wildlife.scala` | The wildlife of the MMO's world: the kinds there are and how each goes on (`Kind`), what lives on which ground of which zone (`Fauna`), where each plot's home is (a hash of the plot), and the creatures alive now, those of the plots on the screen and a few cells round it, in arrays (`update`: a frame of them all, told who is walking about). No GL: `WildlifeTest` (*A world that lives*) |
+| `WildlifeSprites.scala` | The wildlife's art on the GPU: `sprites/wildlife.png`, a row a look and a column a pose, and `sprites/wildlife.json`, which says which (scripts/generate_wildlife.py writes both); decoded by whoever loads a map that has wildlife (`TerrainTables.prepare`), handed to the GPU in that world's first frame. `WildlifeSpritesTest` |
 | `ItemSprites.scala` | Loads `sprites/items.png` (the five items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame; and the taverns' mug of beer from an atlas of its own, `sprites/tavern.png`, loaded the same way the first time it is drawn (`mug`) |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
 | `FrameClock.scala` | where the renderer reads the time: the system's, a match window's frame (`onFrames`: *Everything moving is placed at the frame's time*), or GoldenFrames' stopped one |
@@ -86,11 +91,12 @@ PostProcessor.beginScene()        -- bind scene FBO (sized by the quality tier)
 GLGameRenderer.render()           -- all game drawing into scene FBO
   Background (only if the screen runs off the map) → Ground (opaque diamonds) →
   the edges where two kinds of ground meet → tile overlays, reflections → blood's splats → Traps → Blasts' ground layer → our aim → block shadows →
-  the items' shadows and light, the MMO's people's rings, its chest's and its gold's, the players' shadows and our ring →
-  depth pass (a diagonal of the map at a time, far to near: its blocks and props, then the strips
-  of any landmark whose footing is on it, then the
-  items, projectiles and players with their effects standing on it, back to front) →
-  flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
+  the items' shadows and light, the MMO's people's rings, its chest's and its gold's, its wildlife's shadows and
+  the rings on its water, the players' shadows and our ring →
+  depth pass (a diagonal of the map at a time, far to near: its blocks and props (what grows leaning with the
+  wind), then the strips of any landmark whose footing is on it, then the
+  items, projectiles, players with their effects and wildlife standing on it, back to front) →
+  the wildlife in the air → flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
   a chest being opened, gold being taken →
   deaths, teleports → Blasts' air layer → blood in the air → particles
 PostProcessor.endScene()          -- bloom extract → blur H → blur V →
@@ -369,6 +375,92 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     left, drawn as ground), three pairs alternated: the GPU's own time 10.40 ms a frame against 10.07 (+0.3,
     each pair the same way), the frame built in the same 1.9 to 2.7 ms either way, 3.5 to 3.8 KB allocated a
     frame either way. Big quads blended over the ground are the cost, and there are a dozen.
+  - **One that moves, and one that sways** (2026-12-04, for the curios: design/mmo.md, *Curios*; scripts/CLAUDE.md,
+    *Curios*). A landmark whose index entry says `frames` has that many pictures in its file, one under the other
+    (each the picture and, to its right, its glow), and is shown one at a time, `fps` a second, round and round
+    (`LandmarkDef.frameAt`: the clock taken round an hour first, which every whole number of pictures a second
+    divides, so nothing skips where it comes round; each landmark in its own time, by its place in the map's
+    list): a mill's sails, a pump nodding, a boat at anchor. It costs a frame nothing but another `v`. Its mask
+    (what hides us) is its first picture's. One that says `sway` is sheared about its anchor's line by the wind
+    where it stands (`Wind.lean`, below), its top over by that many units at the most and what is under the line
+    a little the other way, every run of its strips alike so they still meet: a balloon on its tether, a
+    banner, a kite. Not at Low, where nothing leans. What a landmark throws into the air is now scaled by the
+    tier's particle scale, as the weather is. `LandmarkDefTest` holds the turn and the index's words.
+- **A world that lives** (2026-12-04; design/mmo.md, *Curios*, *Wildlife*, the owner's "The world should feel
+  alive"). A zone of the MMO's world under the open sky (`RenderContext.living`: `client.isMmoMode` and not a
+  building's inside) has three things a match's map doesn't, and a match's map is drawn exactly as it was (the
+  sixty golden frames on lobby maps drawn by the renderer before all this, its classes put first on the
+  classpath, and by this one: byte for byte the same, every one):
+  - **The wind** (`Wind`, in core). Everything that leans with it asks one function, `lean(x, y, t)`: 0 upright
+    to 1 right over, downwind, which is the gust's strength where it stands (two waves along the wind, a long
+    slow one and a shorter one over it, with a slow waver across so a gust's front isn't a ruled line: they
+    travel downwind at about six cells a second) and on top of it a quick shake of its own, each thing in its
+    own time by its cell. So a gust goes over a wood as a wave, the trees it has reached leaning and shaking
+    while those ahead still stand quiet. The terrain's plants are sheared by it as they are drawn
+    (`TerrainPainter.drawBlock`, and `CliffPainter` for a pine on a mountain's top): the art's foot where it
+    was and its top over by `Wind.swayOf(tile)` units at the most (a tree 2.6, bamboo 3.6, a bush 1.2; nothing
+    for anything that isn't a plant or a cloth), as far as its art is tall. It is the same quad with two
+    corners moved: no pixel more for the GPU, and for the CPU a table's sine or three a plant (a `Math.sin`
+    each would have been a tenth of a frame's making over a wood). A function of the place and the time alone:
+    nothing is kept, two clients see the same gust, and the golden frames' stopped clock stops it.
+  - **Clouds' shadows** (`world/CloudShadowPainter`), under an open daylight sky (`Backgrounds`' `cloudShadows`:
+    the sky, the sea, the desert, the snow, the blossom and the Aerie's own; not a night, a dusk, a canopy or
+    a city's rain): the sky is a lattice of plots 44 cells square, most with a cloud by a hash of the plot,
+    drifting downwind at a fifth of a gust's pace, and each cloud in reach of the screen is **shade in the
+    light map** (`LightSystem.addShade`: the ambient less by up to a fifth at its middle, a little bluer,
+    fading to nothing at its edge, laid over the cleared map before the lights are added). So the ground, what
+    stands on it and whoever walks under one are shaded alike, and a patch a third of the screen across is a
+    quarter-size oval in a quarter-size target: 0.04 million fragments a frame. Painted over the scene the same
+    patches would have been a few million blended pixels at a 4K display's own lines. Hence none at Low, which
+    has no light map.
+  - **Wildlife** (`Wildlife`, `WildlifeSprites`, `world/WildlifePainter`). Where each creature lives is the
+    map's (design/mmo.md, *Wildlife*): the map is cut into plots seven cells square, a hash of a plot picks its
+    home cell, and the ground there and the zone's table (`Fauna`) say what lives on it, most plots nothing.
+    Only the plots on the screen and four cells round it are settled; one a plot further out is kept (so
+    walking to and fro across a plot's edge doesn't make its creatures anew) and anything beyond forgotten: a
+    hundred and ninety-two slots in parallel arrays, nothing allocated after the first. A zone's table is
+    written by kinds of ground (green, in bloom, crops, sand, bare, paved, snow, wet, pond, deep), not by its
+    own tiles, since its wilds turn into the next zone's toward a border; what a table doesn't mention has a
+    plain set of its own (`anywhere`). About three plots in ten of a zone's ground have something on them. Each kind has a way
+    of going on (`Hopper`, `Flock`, `Flutter`, `Paddler`, `Leaper`, `Soarer`, `Roller`), and each frame the
+    painter tells them who is walking about (us where the camera draws us, and everyone `EntityCollector`
+    collected: players, mobs, townsfolk). What a creature shows is a pose and a beat of it, which the painter
+    takes round its look's pictures. **Those on the ground are sorted among the walls and the players**
+    (`EntityCollector.fileWildlife`, after `collect`; an entry holds its slot's number, nothing is made to hold
+    it): a rabbit behind a tree is behind it. **Those in the air are drawn over the depth pass** (`drawAir`),
+    turned the way they fly (a bird's flying pictures are drawn from above, flying to the right; a butterfly's
+    head up), their shadows on the ground under them with everyone's (`drawGround`), smaller and fainter the
+    higher they are. One sheet for all of them, 288 by 2448 texels, a row a look (`sprites/wildlife.png`): its
+    pictures are decoded by whoever loads the map and handed to the GPU in the world's first frame, behind its
+    fade (`WildlifeSprites.warm`), 3.8 MB.
+    A wisp is no picture, only a light, and so is a glowing moth's halo and a drone's lamp: added, and in a
+    dark zone a light in the light map too.
+  - **By tier** (gl/CLAUDE.md, *Graphics quality tiers*): High has all of it; Medium half the wildlife (every
+    other plot's) and the rest; **Low none of it**, the frame built and filled as it always was (the curios
+    are the map's and are drawn at every tier, turning; they don't sway there).
+  - **Measured** (2026-12-04, M4 iMac, 1080 lines, the render bench standing by a windmill in the Citadel's
+    pastures with six players and eight shots, `--mmo --map=realm/citadel.json --at=549,400 --nofinish`: the
+    zone with its curios and everything on, against the zone as it was before any of this, its old map and
+    `--still`, which the bench has for this; three pairs alternated a tier, twice over, the second time with
+    the wildlife as thick as it ended up):
+
+    | | a frame built (render thread, ms) | allocated a frame | fragments shaded a frame | graphics memory |
+    |---|---|---|---|---|
+    | High, as it was | 1.85, 1.74, 1.76; then 1.97, 1.97, 2.01 | 3.4 KB | 17.10 million | 144 MB |
+    | High, living | 1.86, 1.83, 1.92; then 2.00, 1.95, 1.99 | 3.4 KB | 17.22 (the depth pass 0.70 against 0.58) | 154 MB |
+    | Medium, as it was | 1.72, 1.85, 1.91; then 1.97, 1.88, 1.89 | 3.4 KB | 16.83 | 142 MB |
+    | Medium, living | 1.70, 1.91, 1.86; then 1.92, 1.93, 1.97 | 3.4 KB | 16.95 | 153 MB |
+    | Low, as it was | 1.87, 1.88, 1.91; then 1.91, 1.95, 1.90 | 3.4 KB | 14.00 | 127 MB |
+    | Low, living (its curios, and nothing else) | 1.80, 1.92, 1.88; then 1.86, 1.93, 1.92 | 3.4 KB | 14.04 | 135 MB |
+
+    So a frame costs the GPU seven parts in a thousand more at High and Medium and three at Low, the render
+    thread nothing that shows over the bench's own run-to-run spread (a twentieth at the most, in the first
+    three pairs at High), nothing more is allocated, and a zone's curios and the wildlife's sheet are 8 to 11
+    MB of graphics memory. **Not read: the GPU's own time, and how far apart frames came.** The owner's own
+    client was drawing on the same GPU all through (with frames back to back to keep the GPU busy the bench
+    would have stuttered their game), and for the second set the screen had locked, when JavaFX's pulse is a
+    timer: what a frame took to build, what it allocated and the fragments it shaded hold either way; whether
+    a refresh is ever missed is theirs to see, with the screen on.
 - **A player stands on the ground** (`PlayerPainter`, `Constants.SPRITE_FOOT_LINE`). A sprite is
   drawn with its soles on the point of the ground its player is at: where its shadow and our ring
   are drawn, where a trap under it lies and where a shot at it arrives. A sheet's frame has room

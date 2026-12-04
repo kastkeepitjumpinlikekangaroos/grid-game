@@ -43,7 +43,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprite_base import (CLEAR, Ell, Limb, Poly, RRect, ScaledDraw, add_contour, arc_pts, bez, blob,  # noqa: E402,F401
-                         cel, clipped, ink, lit, mix, shade, stroke)
+                         cel, clipped, cloud, crystal, flame, ink, leaf, lit, mix, shade, sparkle, star, stroke)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "sprites", "landmarks")
@@ -52,7 +52,7 @@ SCALE = 2          # texels of a picture to a unit of the world, as the tiles' a
 SS = 2             # ...and each drawn this many times as big again and resampled down
 HW, HH = 20.0, 10.0  # half a cell's diamond
 CHARACTER = 44     # how tall a character stands, to judge a landmark's size by
-ZONE_MB = 20.0     # a zone's landmarks come to no more than this in graphics memory together
+ZONE_MB = 26.0     # a zone's landmarks come to no more than this in graphics memory together (its curios 6 of it)
 
 # The modules that draw them, a zone each, in the order the zones were added
 ZONES = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes",
@@ -71,8 +71,16 @@ class Mark:
     """One kind of landmark: how big its picture is, where its anchor cell is in it, what it stands on, and
     the function that draws it."""
 
-    def __init__(self, kind, zone, size, anchor, cells, under, body, glow, lights, emit, draw):
+    def __init__(self, kind, zone, size, anchor, cells, under, body, glow, lights, emit, draw,
+                 frames=1, fps=8.0, sway=0.0, curio=None):
         self.kind, self.zone = kind, zone
+        # a picture that moves: `frames` of it, shown in turn `fps` a second (the frame being drawn is `frame`,
+        # and `phase` how far through the turn it is, 0 to 1); `sway`, how far its top leans in the wind, in units
+        self.frames, self.fps, self.sway = int(frames), float(fps), float(sway)
+        self.frame, self.phase = 0, 0.0
+        # a curio (a small thing the world's generator scatters over a zone's wilds: design/mmo.md, *Curios*):
+        # which lands it stands in, how many of it, whether it stands on the land or out in the water
+        self.curio = curio
         self.w, self.h = size
         self.ax, self.ay = anchor
         self.cells = [tuple(c) for c in cells]
@@ -115,13 +123,20 @@ class Mark:
         if self.emit:
             out["emit"] = [dict(x=e["x"], y=e["y"], sx=e.get("sx", 4), sy=e.get("sy", 4), kind=e["kind"], rate=e["rate"],
                                 rgb=list(e["rgb"])) for e in self.emit]
+        if self.frames > 1:
+            out["frames"], out["fps"] = self.frames, self.fps
+        if self.sway:
+            out["sway"] = self.sway
+        if self.curio:
+            out["curio"] = dict(self.curio)
         return out
 
 
 _zone = None
 
 
-def landmark(kind, size, anchor, cells, under=(), body=None, glow=None, lights=(), emit=()):
+def landmark(kind, size, anchor, cells, under=(), body=None, glow=None, lights=(), emit=(), frames=1, fps=8.0, sway=0.0,
+             curio=None):
     """Register a landmark: `size` its picture's (w, h) in units, `anchor` where the middle of its anchor
     cell's diamond is in it, `cells` what it stands on and `under` what it passes over (each (dx, dy) from the
     anchor), `body` the part of it that hides whoever is behind it (x0, y0, x1, y1; all of it above its anchor
@@ -129,12 +144,33 @@ def landmark(kind, size, anchor, cells, under=(), body=None, glow=None, lights=(
     `lights` dicts(x=, y=, w=, rgb=(r, g, b) each 0..1, a=[, mode="pulse"|"flicker"|"spark"]) from the anchor
     on the screen (up is less), `emit` dicts(x=, y=, sx=, sy=, kind="sparks"|"embers"|"mist"|"motes"|"falls"|
     "petals"|"wisps", rate= a second, rgb=). The function drawn is `fn(d, g, m)`: `d` the picture, `g` its
-    glow's (None without one), `m` the Mark (`m.at`)."""
+    glow's (None without one), `m` the Mark (`m.at`).
+
+    **One that moves** says `frames` (and `fps`, how many of them a second): its function is called once a frame
+    with `m.frame` (0 to frames - 1) and `m.phase` (how far through the turn, 0 to 1: a wheel's angle, a flag's
+    wave), and the game shows them in turn, round and round. `sway` is how far the top of its picture leans
+    with the wind, in units (a tent's, a banner's, a tree's: 1 to 3), its foot staying put: no frames needed."""
     def deco(fn):
         assert kind not in LANDMARKS, f"two landmarks called {kind}"
-        LANDMARKS[kind] = Mark(kind, _zone, size, anchor, cells, under, body, glow, lights, emit, fn)
+        LANDMARKS[kind] = Mark(kind, _zone, size, anchor, cells, under, body, glow, lights, emit, fn,
+                               frames=frames, fps=fps, sway=sway, curio=curio)
         return fn
     return deco
+
+
+CURIO_ON = ("land", "water")
+
+
+def curio(kind, size, anchor, cells, lands=(), many=6, on="land", **more):
+    """Register a curio: a landmark the world's generator scatters over a zone's wilds, something to come upon and
+    look at, with no name and no mark on any map (design/mmo.md, *Curios*; scripts/CLAUDE.md, *Curios*). All a
+    landmark says of itself (`landmark`: `size`, `anchor`, `cells`, `glow`, `lights`, `emit`, `frames`, `fps`,
+    `sway`), and where the generator stands it: `lands`, the zone's lands it may stand in by their keys (ZONES'
+    lobes: the Citadel's "pasture"; none said, anywhere in its wilds), `many`, how many of it the zone has at the
+    most, and `on`: "land" (open ground, every cell of its footing and a ring round it) or "water" (its footing
+    out in the zone's water, lava or cloud, a few cells off a shore: a boat, a rock, a buoy)."""
+    assert on in CURIO_ON, f"{kind}: a curio stands on one of {CURIO_ON}"
+    return landmark(kind, size, anchor, cells, curio=dict(lands=list(lands), many=int(many), on=on), **more)
 
 
 def rect(w, h, x=0, y=0):
@@ -418,8 +454,10 @@ def lathe(d, m, x, y, prof, col, dark=None, top=None, lw=1.4, rings=(), term=0.4
 # Rendering
 # ---------------------------------------------------------------------------
 
-def render(mark):
-    """A landmark's picture at SCALE texels a unit, and its glow's (None without one)."""
+def render(mark, frame=0):
+    """A landmark's picture at SCALE texels a unit, and its glow's (None without one): its `frame`th, for one
+    that moves."""
+    mark.frame, mark.phase = frame, frame / float(max(1, mark.frames))
     s = SCALE * SS
     size = (mark.w * s, mark.h * s)
     img = Image.new("RGBA", size, CLEAR)
@@ -449,23 +487,43 @@ def body_of(mark, base):
     return (x0 // SCALE, y0 // SCALE, -(-x1 // SCALE), mark.ay)
 
 
-def save(mark, base, glow):
+def render_all(mark):
+    """Every frame of a landmark: [(picture, glow)], one for one that stands still. A frame of one that moves
+    keeps its top and bottom rows clear, since the frames lie one over the other in its file and the game reads
+    a little past a frame's edge."""
+    out = [render(mark, f) for f in range(mark.frames)]
+    mark.frame, mark.phase = 0, 0.0
+    if mark.frames > 1:
+        for f, (base, _) in enumerate(out):
+            a = base.getchannel("A")
+            edge = max(a.crop((0, 0, a.width, 4)).getextrema()[1], a.crop((0, a.height - 4, a.width, a.height)).getextrema()[1])
+            assert edge < 24, f"{mark.kind}: frame {f} is drawn into its picture's top or bottom rows (leave two units clear)"
+    return out
+
+
+def save(mark, frames):
+    """Its file: each frame the picture and, to its right, its glow if it has one; the frames one under the
+    other."""
     os.makedirs(OUT, exist_ok=True)
-    if glow is None:
-        pic = base
-    else:
-        pic = Image.new("RGBA", (base.width * 2, base.height), CLEAR)
-        pic.paste(base, (0, 0))
-        pic.paste(glow, (base.width, 0))
+    base = frames[0][0]
+    across = 2 if frames[0][1] is not None else 1
+    pic = Image.new("RGBA", (base.width * across, base.height * len(frames)), CLEAR)
+    for f, (b, g) in enumerate(frames):
+        pic.paste(b, (0, f * base.height))
+        if g is not None:
+            pic.paste(g, (base.width, f * base.height))
     pic.save(os.path.join(OUT, f"{mark.kind}.png"), optimize=True)
 
 
 def load_zones():
     global _zone
+    here = os.path.dirname(os.path.abspath(__file__))
     for z in ZONES:
-        if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"landmarks_{z}.py")):
-            _zone = z
-            importlib.import_module(f"landmarks_{z}")
+        # a zone's wonders' landmarks, then its curios
+        for module in (f"landmarks_{z}", f"curios_{z}"):
+            if os.path.exists(os.path.join(here, f"{module}.py")):
+                _zone = z
+                importlib.import_module(module)
     _zone = None
 
 
@@ -491,6 +549,11 @@ FLOORS = {"tundra": (236, 242, 250), "wildwood": (118, 190, 84), "archipelago": 
           "shogunate": (140, 204, 100), "metropolis": (62, 66, 84)}
 
 
+# ...and what a curio that stands in a zone's water is looked at on: its sea, its lava, its cloud
+WATERS = {"cinderlands": (232, 96, 40), "aerie": (236, 240, 248), "tangle": (38, 54, 60), "metropolis": (40, 60, 96),
+          "necropolis": (52, 84, 110), "hollow": (60, 80, 110)}
+
+
 def _floor(mark, pad):
     """A floor of cells under and round a landmark, at SCALE: its footing tinted, what it passes over
     outlined, and where the anchor is."""
@@ -505,6 +568,8 @@ def _floor(mark, pad):
             if cx < -HW or cy < -HH or cx > mark.w + 2 * pad + HW or cy > mark.h + 2 * pad + HH:
                 continue
             col = FLOORS.get(mark.zone, (126, 178, 96))
+            if mark.curio and mark.curio["on"] == "water":
+                col = WATERS.get(mark.zone, (74, 186, 240))
             if (x + y) % 2:
                 col = tuple(int(c * 0.94) for c in col)
             if (x, y) in mark.cells:
@@ -562,7 +627,21 @@ def gallery(marks, out_dir):
         bx0, by0, bx1, by1 = body_of(mark, base)
         d.rectangle([(pad + bx0) * SCALE, (pad + by0) * SCALE, (pad + bx1) * SCALE, (pad + by1) * SCALE], outline=(255, 255, 255, 90))
         img.save(os.path.join(out_dir, f"{mark.kind}.png"))
-        print(f"  {mark.kind}: {mark.w}x{mark.h} units, {mark.h / CHARACTER:.1f} characters tall, stands on {len(mark.cells)} cells")
+        moves = ""
+        if mark.frames > 1:
+            # one that moves: its frames side by side on its floor's colour, to see the turn
+            frames = render_all(mark)
+            floor = FLOORS.get(mark.zone, (126, 178, 96))
+            if mark.curio and mark.curio["on"] == "water":
+                floor = WATERS.get(mark.zone, (74, 186, 240))
+            strip = Image.new("RGBA", (base.width * len(frames), base.height), floor + (255,))
+            for f, (b, g) in enumerate(frames):
+                strip.alpha_composite(b, (f * base.width, 0))
+            strip.save(os.path.join(out_dir, f"{mark.kind}_frames.png"))
+            moves = f", {mark.frames} frames at {mark.fps:g} a second ({mark.kind}_frames.png)"
+        if mark.sway:
+            moves += f", sways {mark.sway:g}"
+        print(f"  {mark.kind}: {mark.w}x{mark.h} units, {mark.h / CHARACTER:.1f} characters tall, stands on {len(mark.cells)} cells{moves}")
     print(f"gallery in {out_dir}")
 
 
@@ -570,9 +649,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="draw only these kinds (commas)")
     ap.add_argument("--gallery", help="write a picture of each here to look at, and nothing into sprites/")
+    ap.add_argument("--zone", help="draw only these zones' (commas)")
+    ap.add_argument("--curios", action="store_true", help="draw only the curios")
     args = ap.parse_args()
     load_zones()
     marks = list(LANDMARKS.values())
+    if args.zone:
+        marks = [m for m in marks if m.zone in args.zone.split(",")]
+    if args.curios:
+        marks = [m for m in marks if m.curio]
+    partly = bool(args.only or args.zone or args.curios)
     if args.only:
         wanted = args.only.split(",")
         unknown = [k for k in wanted if k not in LANDMARKS]
@@ -583,13 +669,15 @@ def main():
         gallery(marks, args.gallery)
         return
     index = {}
-    if args.only and os.path.exists(index_path()):
+    if partly and os.path.exists(index_path()):
         index = read_index()
     for mark in marks:
-        base, glow = render(mark)
+        frames = render_all(mark)
+        base, glow = frames[0]
         mark.body = body_of(mark, base)
-        save(mark, base, glow)
-        print(f"sprites/landmarks/{mark.kind}.png: {base.width}x{base.height}{' and its glow' if glow else ''}")
+        save(mark, frames)
+        print(f"sprites/landmarks/{mark.kind}.png: {base.width}x{base.height}{' and its glow' if glow else ''}"
+              f"{f', {len(frames)} frames' if len(frames) > 1 else ''}")
     # the index is every landmark there is, in the order they were registered: a kind not drawn this run keeps
     # the entry it had
     entries = {}
@@ -604,9 +692,13 @@ def main():
     for zone in ZONES:
         its = [e for e in entries.values() if e.get("zone") == zone]
         if its:
-            texels = sum(e["w"] * e["h"] * SCALE * SCALE * (2 if "glow" in e else 1) for e in its)
+            texels = sum(e["w"] * e["h"] * SCALE * SCALE * (2 if "glow" in e else 1) * e.get("frames", 1) for e in its)
             mb = texels * 4 * 4 / 3 / 1e6
-            print(f"  {zone}: {len(its)} landmarks, {mb:.1f} MB of textures{' (over ZONE_MB: draw them smaller)' if mb > ZONE_MB else ''}")
+            curios = [e for e in its if "curio" in e]
+            ctexels = sum(e["w"] * e["h"] * SCALE * SCALE * (2 if "glow" in e else 1) * e.get("frames", 1) for e in curios)
+            print(f"  {zone}: {len(its)} landmarks, {mb:.1f} MB of textures"
+                  f"{f' ({len(curios)} of them curios, {ctexels * 4 * 4 / 3 / 1e6:.1f} MB)' if curios else ''}"
+                  f"{' (over ZONE_MB: draw them smaller)' if mb > ZONE_MB else ''}")
 
 
 if __name__ == "__main__":

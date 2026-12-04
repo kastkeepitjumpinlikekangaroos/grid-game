@@ -133,6 +133,11 @@ class EntityCollector(clock: FrameClock = FrameClock.System) {
     head
   }
 
+  /** File one of the world's wildlife (Wildlife's slot `index`), which is where it is at (x, y): after
+    * [[collect]], which begins the frame's filing. */
+  def fileWildlife(x: Double, y: Double, index: Int): Unit =
+    if (inWindow(x, y)) addEntity(x, y, acquireEntry().setWildlife(index))
+
   // Where each other player collected this frame is drawn, for the shadow under them
   // (PlayerPainter.drawGroundMarks): kept here as they are collected rather than walked off the
   // map of them again
@@ -322,6 +327,7 @@ object EntityCollector {
   val TYPE_NPC: Byte = 6
   val TYPE_CHEST: Byte = 7
   val TYPE_GOLD: Byte = 8
+  val TYPE_WILDLIFE: Byte = 9
 
   /** The diagonal of the map a point is on: `wx + wy`, rounded down, so a point between two
     * diagonals is drawn after the blocks of the one behind it and before those of the one in
@@ -347,5 +353,7 @@ object EntityCollector {
     def setNpc(npc: Npc): Entry = { entryType = TYPE_NPC; ref = npc; this }
     def setChest(chest: com.gridgame.client.game.Gold.ChestSeen): Entry = { entryType = TYPE_CHEST; ref = chest; this }
     def setGold(pile: com.gridgame.client.game.Gold.Pile): Entry = { entryType = TYPE_GOLD; ref = pile; this }
+    /** One of the world's wildlife: `index` is its slot (kept in `vx`, so nothing is made to hold it). */
+    def setWildlife(index: Int): Entry = { entryType = TYPE_WILDLIFE; ref = null; vx = index; this }
   }
 }

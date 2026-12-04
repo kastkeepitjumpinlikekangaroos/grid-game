@@ -27,12 +27,37 @@ class RenderQualityTest {
 
   @After def putBack(): Unit = {
     RenderQuality.store = before
+    RenderQuality.still = false
     RenderQuality.setTier(RenderQuality.HIGH)
     RenderQuality.configure(Array("--resolution=native", "--zoom=100"))
   }
 
   // The iMac's window: 2240x1202 points, 4480x2404 pixels
   private def scale: Float = RenderQuality.sceneScale(4480, 2404, 2240)
+
+  @Test def theWorldLivesAtHighLessAtMediumAndStandsStillAtLow(): Unit = {
+    // what makes a zone of the MMO's world live (render/CLAUDE.md, *A world that lives*): the wind in what
+    // grows and the clouds' shadows, and the wildlife. Low is drawn as it always was: none of it
+    RenderQuality.setTier(RenderQuality.HIGH)
+    assertTrue(RenderQuality.wind)
+    assertEquals(1f, RenderQuality.wildlife, 0f)
+    RenderQuality.setTier(RenderQuality.MEDIUM)
+    assertTrue(RenderQuality.wind)
+    assertEquals(0.5f, RenderQuality.wildlife, 0f)
+    RenderQuality.setTier(RenderQuality.LOW)
+    assertFalse(RenderQuality.wind)
+    assertEquals(0f, RenderQuality.wildlife, 0f)
+    // the clouds' shadows are shade in the light map, which Low hasn't got: where there is wind there is one
+    for (t <- Seq(RenderQuality.HIGH, RenderQuality.MEDIUM, RenderQuality.LOW)) {
+      RenderQuality.setTier(t)
+      if (RenderQuality.wind) assertTrue(RenderQuality.lighting)
+    }
+    // a bench's switch stills it at any tier, to measure it against
+    RenderQuality.setTier(RenderQuality.HIGH)
+    RenderQuality.still = true
+    assertFalse(RenderQuality.wind)
+    assertEquals(0f, RenderQuality.wildlife, 0f)
+  }
 
   @Test def theResolutionCapsTheLinesTheWorldIsDrawnAt(): Unit = {
     assertEquals("High, native", 1.0f, scale, 1e-6f)

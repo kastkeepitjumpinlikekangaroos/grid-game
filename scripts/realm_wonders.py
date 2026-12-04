@@ -47,16 +47,29 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _index = None
 
 
-def landmark(kind):
-    """What the landmarks' index says of one (sprites/landmarks/landmarks.json, which generate_landmarks.py
-    writes): the cells it stands on (`cells`) and passes over (`under`), each from its anchor."""
+def _entries():
     global _index
     if _index is None:
         with open(os.path.join(ROOT, "sprites", "landmarks", "landmarks.json")) as f:
             _index = json.load(f)["landmarks"]
-    if kind not in _index:
+    return _index
+
+
+def landmark(kind):
+    """What the landmarks' index says of one (sprites/landmarks/landmarks.json, which generate_landmarks.py
+    writes): the cells it stands on (`cells`) and passes over (`under`), each from its anchor."""
+    index = _entries()
+    if kind not in index:
         raise KeyError(f"no landmark called {kind}: draw it (scripts/generate_landmarks.py) before standing it")
-    return _index[kind]
+    return index[kind]
+
+
+def curios_of(zone):
+    """A zone's curios as the index says them (generate_landmarks.py's `curio`: the small things the world's
+    generator scatters over its wilds, design/mmo.md, *Curios*): [(kind, entry)], in the index's order. An
+    entry's `curio` says which of the zone's lands it stands in, how many of it at the most, and whether it
+    stands on the land or out in the water."""
+    return [(kind, e) for (kind, e) in _entries().items() if e.get("zone") == zone and "curio" in e]
 
 
 def stand(c, kind, x, y):

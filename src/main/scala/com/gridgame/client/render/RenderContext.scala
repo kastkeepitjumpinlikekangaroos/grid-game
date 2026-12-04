@@ -68,6 +68,10 @@ private[render] final class RenderContext(val client: GameClient, clock: FrameCl
   var currentRegion: com.gridgame.common.model.Region = null
   // ...and the wonder we stand in (a named place out in a zone's wilds: design/mmo.md, *Wonders*), or null
   var currentWonder: com.gridgame.common.model.Region = null
+  // Whether the world drawn is one that lives (render/CLAUDE.md, *A world that lives*): a zone of the MMO's
+  // world under the open sky, where the wind moves what grows, clouds' shadows cross the ground and there is
+  // wildlife. Not a map a lobby plays (a match is drawn as it always was), nor a building's inside
+  var living = false
   // Whether projectiles light the ground round them: not in daylight (set with the grade)
   var projectileLights = true
   // Whether our aim is the mouse's pointer, read into the world for this frame's camera

@@ -503,6 +503,110 @@ somewhere to fight, and nothing to stop and look at.
   one looked at in the game; nobody has seen their glows rise and fall or their particles, which stills don't
   show.
 
+## Curios
+
+The owner's, 2026-12-04: "The world zones are looking good but they're quite static which makes exploring
+them not as fun as it could be. Let's add more interesting things to look at similar to the spectacles but
+just random interesting things around the map (no markers are necessary, these should just be decorations).
+The world should feel alive." A wonder is two places a zone; between them a zone's wilds were its ground, its
+props and the places made of them, none of which moves.
+
+- **A curio is a small thing standing out in a zone's wilds to come upon**: a windmill with its sails turning,
+  a tethered balloon leaning with the wind, a woodcutters' camp with its fire going, a whale's back out in a
+  bay with its spout rising and falling, a pumpjack nodding, a deer-scarer of bamboo filling and tipping. A
+  hut, a cart, a statue, a mast: a few characters tall at the most, where a wonder's landmarks are monuments.
+  **Six kinds a zone, eighty-four in the world**, one for each of the zone's five lands (so each land has
+  something that is its own) and one that may stand anywhere in it, a rarer sight; each kind stands in a few
+  places, eighteen to twenty-four curios a zone, 299 in the world.
+
+  | Zone | Its curios (its lands', then the one for anywhere) |
+  |---|---|
+  | The Citadel | a windmill (pasture, fields), a woodcutters' camp (woodlot), a wayside shrine (heath), a hay wain (fields), an apiary (orchards); the surveyor's balloon |
+  | The Tundra | a geyser (springs), an ice-fisher's shanty (icefield), a trapper's sled (taiga), an igloo (snowfield), a cairn strung with flags (crags); a ship's mast standing out of the snow |
+  | The Wildwood | a shepherd's caravan (downs), a rowing boat at anchor (lakes, in the water), the stag stone (oldwood), a snail-shell cottage (glades), an old jetty (mire); a tinker's cart of whirligigs |
+  | The Archipelago | a boat turned over for a shelter (grassdunes), the sounding shell (tideflats), a castaway's camp (strand), a tiki (jungle), a bell buoy (coves, in the water); a whale at the surface (in the water) |
+  | The Necropolis | a gallows tree (deadwood), a weeping angel (fen), a gravedigger's cart (cypresses), a gargoyle fountain (ruins), a barrow door (barrows); a ruined pipe organ |
+  | The Colony | a weather station (scrub), a rover half buried (dustplain), a pumpjack (canyons), a survey scanner (crystals), an escape pod (salvage); a prospector's hab |
+  | The Cinderlands | an obsidian shard (glass), a fumarole (basalt), an ashen sentinel (ashdunes), a spatter cone (lavafield, in the lava), a burnt-out hut (burnt); an ember clutch |
+  | The Dunes | a fallen colossus's hand (ruinfield), a nomad's tent (sandsea), a great beast's skull (boneyard), a water wheel (oases), a wind pump (mesas); a sand yacht |
+  | The Acropolis | a fallen column (ruins), the unfinished god (groves), a bull altar (hills), a shrine to Pan (meadows), a wine press (terraces); a votive tree |
+  | The Hollow | a scarecrow king (fields), a crooked hut on bird's legs (briars), the wolf stone (moors), a cider camp (russet), a haunted coach (manor); a derelict carousel |
+  | The Tangle | a dugout canoe (mangroves, in the black water), a great flytrap (glades), a spore pod (bog), an explorer's camp (canopy), a fallen stone head (temple); the weeping rock |
+  | The Aerie | a wind mast (steps), a kite (meadows), a roc's nest (eyries), a lightning coil (stormfields), a star compass (court); a sky skiff (afloat in the cloud) |
+  | The Shogunate | a water wheel (paddies), a fox shrine (shrines), a deer scarer (bamboo), a bath (springs), an umbrella maker's rack (groves); carp streamers |
+  | The Metropolis | an ad pylon (strip), a server kiosk (stacks), a vent stack (reactor), a sprinkler fountain (greenbelt), a dock crane (docks); a noodle cart |
+
+- **Most of them move**, which is the point of them: by `frames` (a part that turns, pumps, tips or bobs: a
+  few pictures shown in turn), by `sway` (cloth, rigging, a kite, a tree: the picture sheared by the wind
+  where it stands), by what they throw into the air (a chimney's smoke, a fire's embers, bees, falling water)
+  and by what is lit in them rising and falling (a window, a lantern, a beacon). Four of every zone's six, at
+  the least.
+- **A curio is a landmark, and nothing else to the game**: a picture standing on cells of footing, drawn in
+  the depth pass in upright strips, fading while it hides us, exactly as a wonder's are (*Wonders*, *How it is
+  drawn*). So a server never asks where one is, a shot stops at its foot as at a rock, and what moves in it
+  moves on each client by itself. **It has no name and no mark**: nothing is lettered as one is walked up to,
+  the zone's map (*The zone's map*) shows nothing of it, and nothing about it is kept or rewarded.
+- **Where they stand is the generator's** (`scripts/generate_realm.py`, `place_curios`; scripts/CLAUDE.md,
+  *The MMO's world*), stood last on the zone as everything else left it, so **nothing else moved for them**:
+  each on open ground of one of its lands with five cells of open ground all round what it stands on (nothing
+  by one is a squeeze, and no way is shut: the map's rules are run again with them standing), out of the town
+  and its roads, clear of the wilds' places, the wonders, every camp, every spot for the chest, everyone with
+  a quest and where anyone arrives, and out of the strip along each border that the zone across shows past
+  it (its apron shows the ground and never a landmark); thirty-four cells from the next curio and a hundred
+  and ten from the next of its kind. Three in five of a kind stand where a road or a trail goes by, six to twenty cells off it, in
+  sight of whoever walks it; the rest anywhere, for whoever leaves the ways. One that stands in the water
+  stands three to seven cells off a shore.
+- **What they cost** (client/render/CLAUDE.md, *A world that lives*, which has the measurements): a zone's six
+  are 3 to 7 MB of graphics memory while it is the zone drawn; a frame with one in it is a few more quads.
+  With the wildlife, the wind and the clouds, a frame of a zone shades seven parts in a thousand more
+  fragments at High and Medium than it did and three at Low, is built in the same time to within the bench's
+  spread, and allocates nothing more.
+- **Drawn as the wonders were** (scripts/CLAUDE.md, *Curios*): the Citadel's first three by hand as the
+  pattern, the rest by a run of three agents, a group of zones each, to a brief of the eighty-four.
+- **My calls, which the owner hasn't seen** (2026-12-04): that they are landmarks with footing (solid, as the
+  spectacles are) and so part of each zone's map, not something each client scatters for itself; six a zone
+  and every one of the eighty-four ideas; how thick they stand; that they keep clear of the camps.
+
+## Wildlife
+
+The other half of the same ask: "The world should feel alive."
+
+- **A zone's wilds have small creatures in them** (client/render `Wildlife`): rabbits that sit up, hop about
+  and bolt from whoever comes near; birds pecking in a flock, which all go up together when someone walks up
+  and come back when they have gone; butterflies over the flowers, dragonflies over the marsh, moths and bats
+  where it is dark; crabs on the sand and frogs in the bog, both gone into the water if that is where they are
+  chased; rats in the Metropolis's streets and among the Necropolis's graves; ducks and swans on the ponds,
+  which paddle off from whoever comes to the bank; koi under the Shogunate's water; a fish leaping, a fin out
+  at sea; a vulture going round high over the Dunes, an eagle over the Aerie, a drone over the Colony, each
+  with its shadow going round on the ground under it; tumbleweeds that lie still until a gust comes over them
+  and then go with it; wisps over the fens; and every half minute or so a few of the zone's birds crossing
+  the sky over the screen. Fifty-three kinds, each zone its own mix by the kind of ground (a rabbit on grass, a
+  crab on sand, a duck on a pond with a bank near it), about three plots in ten of a zone's own ground with
+  something on them; and where a zone's wilds turn into the next zone's toward a border, the ground that came
+  in has the zone's own creatures for that kind of ground.
+- **They are nothing to the game, and no server knows of them.** Nothing can be hit, caught or spoken to;
+  none has a name or a plate; a shot goes through one. Each client has its own, **worked out from the map
+  alone**: the map is cut into plots seven cells square, a hash of each plot says which of its cells is a
+  home, and the ground there and the zone say what lives on it, if anything. So the same pond has its ducks
+  and the same meadow its rabbits every visit and on every client, and what is out of sight is not kept:
+  only the plots on the screen and a few cells round it are alive, a hundred and ninety-two creatures at
+  the most.
+- **They mind whoever walks about**: us, other players, mobs, a town's people, anyone the frame draws. That is
+  most of what makes the ground feel lived on: a field walked across has things leaving it.
+- **None in a town but what flies or pecks** (its streets are its people's), none in a building, and none in
+  a match's arena: a match is drawn as it always was.
+- **None at Low, half at Medium** (client/gl `RenderQuality.wildlife`): at Low a frame is built and filled
+  exactly as it was before there was any.
+- **With them, the wind and the clouds** (client/render/CLAUDE.md, *A world that lives*): what grows leans
+  with gusts that travel across the zone, and under an open daylight sky the shadows of clouds cross the
+  ground. Not at Low either.
+- **Not built** (*Not built yet*): a sound for any of it; anything bigger than a bird (deer, herds); a
+  creature of a zone's own drawing beyond its colours.
+- **My calls, which the owner hasn't seen** (2026-12-04): that it is each client's own and not the server's
+  (two players side by side don't see the same rabbit); every kind and where it lives; how much of it there
+  is (about three plots in ten of a zone's ground have something on them: a dozen groups on a screen); that mobs frighten it as players do; that
+  a match's arena has none.
+
 ## Going in, and leaving
 
 - **Its page.** `Chrome`'s top bar has the MMO's tab on every page after login, gold, with a globe,
@@ -3124,6 +3228,12 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   108 of the terrain's lights, in the reactor park, 93 of them its force fields' faint glows, the weakest
   light there is: past the 96 a frame keeps, so a dozen of those glows go and nothing stronger (counted from
   its map, every view of it, by `TerrainPainter`'s rules).
+- **A zone lives** (*Curios*, *Wildlife*; client/render/CLAUDE.md, *A world that lives*): its curios turn,
+  smoke and sway; what grows in it leans with gusts of wind that travel across it, a wood going over as a
+  wave; under an open daylight sky (not the Necropolis's night, the Hollow's dusk, the Tangle's canopy, the
+  Cinderlands' ash, the Colony's dark or the Metropolis's rain) the shadows of clouds drift over the ground and
+  everyone on it; and it has wildlife, which minds whoever walks by. All of it only in the MMO's world and not
+  in a building; at Low none of it but the curios themselves, which are the map's.
 - **The world is first times, and none of them is a frame's to pay for.** A frame of a zone costs
   what a frame of an arena does; what the world has that a match doesn't is a new map at every gate
   and door, and someone new in sight every few seconds, for as long as it is played. Each used to be
@@ -3173,8 +3283,15 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   title for the first time, are the obvious things, and want what a visit keeps to be kept); **the way
   shown** in the world itself (the zone's map shows each, named, and the trails to them: *The zone's map*;
   a word from the town's people would too); a sound as one is found, and for what burns or hums in them;
-  landmarks that move (each is one picture, its glow rising and falling over it); a landmark fading for whoever else it hides, not only
+  a wonder's landmarks that move (a curio's do, by `frames` and `sway`: *Curios*; the wonders' are each still one
+  picture, its glow rising and falling over it); a landmark fading for whoever else it hides, not only
   us; what stands tall seen from further off than a screen; and the render bench run standing in one.
+- **More of the life in it** (*Curios*, *Wildlife*): **a sound for any of it** (a mill's creak, birds going
+  up, a frog's plop, the wind itself), which would do as much again as the pictures; creatures bigger than a
+  bird (deer, a herd grazing, which want room and a way of keeping out of fights); wildlife the server knows
+  of, so that two players see the same rabbit bolt (it is each client's own); a curio that answers whoever
+  walks up to it (a bell that rings, a door that opens); things crossing the sky bigger than birds (an
+  airship's shadow, a dragon's); weather that comes and goes; grass that parts round whoever walks through it.
 - **A land's name on the HUD**: a zone's wilds are five lands, its sub-areas
   (*The world*), each with a name in the generator (the mire, the burnt forest, the lost city), a
   part of the zone's shape to itself and a mob of its own (*Mobs*), and the HUD still says THE WILDS
@@ -3311,6 +3428,26 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
+
+Curios and wildlife: `WorldMapsTest` (common/world: every zone's curios, fourteen to forty of five kinds or
+more, none more than its kind's most, each out of the town and clear of the wonders, the camps, the chest's
+spots, the people and the gates' arrivals, a walk from the next, with open ground five cells all round what it
+stands on, or for one in the water open water round it and a shore in sight; every curio drawn standing
+somewhere; `ZoneWonders` telling a curio in a wonder from a landmark in none, broken by hand),
+`render/LandmarkDefTest` (one that moves shows its pictures in turn, each landmark in its own time, round the
+hour with none skipped; the index's `frames`, `fps` and `sway` read; every picture as tall as its frames, each
+clear at its top and foot), `render/WildlifeTest` (a lobby's map has none; a meadow of the Citadel's has what
+lives on each of its grounds; the same every visit and on every client, nothing kept out of sight; only what
+is near alive; half at Medium and none at Low; a rabbit bolting, stopping, hidden when chased, staying gone
+while someone stands on its home and back after; a flock going up together when one bird alone is walked up
+to, gone, and back where it stood; nothing ever standing where nothing could, eight people wandering a
+minute and a half; nothing but what flies or pecks in a town; a frame of it allocating nothing; and every
+real zone with wildlife on its own ground, on between a fortieth and a quarter of its plots: each rule broken
+by hand and caught), `render/WildlifeSpritesTest` (the sheet the grid its index says, every kind's look in
+it and no look nobody wears, every pose drawn in its cell and clear of its edge), `render/WindTest` (a lean
+between upright and right over, the same for everyone and still on a stopped clock, a gust's crest moving
+downwind, two neighbours out of step, only what grows moved) and `gl/RenderQualityTest` (the wind and the
+wildlife by tier).
 
 Wonders: `WorldMapsTest` (common/world: every zone's two, by name, out in its wilds, each with a landmark
 standing in it and nothing of the zone's in it or in a mob's reach of it; `ZoneWonders`, the map audit's

@@ -152,6 +152,44 @@ scala_junit_test(
     ],
 )
 
+# The wildlife of the MMO's world: where each creature lives is the map's, and how each kind goes on
+scala_junit_test(
+    name = "wildlife_test",
+    srcs = ["WildlifeTest.scala"],
+    data = ["//worlds:world_files"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
+# Its sheet against the index scripts/generate_wildlife.py writes, and against the kinds the game has
+scala_junit_test(
+    name = "wildlife_sprites_test",
+    srcs = ["WildlifeSpritesTest.scala"],
+    data = ["//sprites:sprite_files"],
+    suffixes = ["Test"],
+    jvm_flags = ["-Djava.awt.headless=true"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
+
+# The wind: how far a thing leans where it stands, its gusts travelling, what it moves
+scala_junit_test(
+    name = "wind_test",
+    srcs = ["WindTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 # What the renderer remembers of them between frames: when each was first there, which have gone
 scala_junit_test(
     name = "item_track_test",

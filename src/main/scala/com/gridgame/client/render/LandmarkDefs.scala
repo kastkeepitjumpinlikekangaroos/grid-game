@@ -38,7 +38,14 @@ final class LandmarkDef(
   val body: Array[Int],
   val glow: LandmarkDef.Glow,
   val lights: Array[LandmarkDef.Light],
-  val emitters: Array[LandmarkDef.Emitter]
+  val emitters: Array[LandmarkDef.Emitter],
+  /** One that moves (a mill's sails, a pump nodding, a boat bobbing): how many pictures of it its file has, one
+    * under the other, shown in turn `fps` a second, round and round. One for a landmark that stands still. */
+  val frames: Int = 1,
+  val fps: Float = 8f,
+  /** How far the top of its picture leans with the wind, in units, its foot (its anchor's line) staying put:
+    * a balloon on its tether, a banner, a kite. Nought for one the wind doesn't move. */
+  val sway: Float = 0f
 ) {
   import LandmarkDef._
 
@@ -108,12 +115,21 @@ final class LandmarkDef(
     stripDepths(Math.max(0, Math.min(stripDepths.length - 1, k)))
   }
 
+  /** Which of its pictures is shown `ms` into the clock's time by a landmark whose own time is `own` ms off
+    * it (each in its own time, by where it stands): they turn round and round, `fps` a second. */
+  def frameAt(ms: Long, own: Long): Int =
+    if (frames <= 1) 0 else (Math.floorMod(ms + own, LandmarkDef.Turn) * fps / 1000f).toInt % frames
+
   /** The nearest and the furthest diagonal anything of it is drawn on, from its anchor's. */
   val nearest: Int = stripDepths.max
   val furthest: Int = stripDepths.min
 }
 
 object LandmarkDef {
+  /** The clock's time is taken round this many ms before it is turned into a frame: an hour, which every
+    * whole number of frames a second divides, so a turn never skips where it comes round. */
+  final val Turn = 3600000L
+
   /** How wide a strip is: half a cell's diamond, the step from one column of cells to the next. */
   val Strip: Int = Constants.ISO_HALF_W
 
@@ -207,7 +223,10 @@ object LandmarkDef {
             c.get(1).getAsFloat, c.get(2).getAsFloat)
         }
       }
-    new LandmarkDef(kind, o.get("file").getAsString, w, h, ax, ay, cells, under, body, glow, lights, emitters)
+    val frames = if (o.has("frames")) Math.max(1, o.get("frames").getAsInt) else 1
+    val fps = if (o.has("fps")) o.get("fps").getAsFloat else 8f
+    val sway = if (o.has("sway")) o.get("sway").getAsFloat else 0f
+    new LandmarkDef(kind, o.get("file").getAsString, w, h, ax, ay, cells, under, body, glow, lights, emitters, frames, fps, sway)
   }
 }
 

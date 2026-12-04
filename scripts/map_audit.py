@@ -477,9 +477,9 @@ def load_wonders(path):
 def wonder_problems(rows, regions, wonders, landmarks, index=None):
     """A zone's wonders and their landmarks (design/mmo.md, *Wonders*): each wonder's disc on the zone's own
     ground, out in its wilds (WONDER_FROM_TOWN past its region's rim) and WONDERS_APART from the next; each
-    landmark of a kind the game has art for, in a wonder, every cell it stands on footing (nobody walks
-    through what is drawn there) and every cell it passes over open ground (the way under an arch); and no
-    footing but a landmark's."""
+    landmark of a kind the game has art for, in a wonder (or, a curio, out of every one: design/mmo.md,
+    *Curios*), every cell it stands on footing (nobody walks through what is drawn there) and every cell it
+    passes over open ground (the way under an arch); and no footing but a landmark's."""
     out = []
     if not wonders and not landmarks:
         return out
@@ -505,7 +505,11 @@ def wonder_problems(rows, regions, wonders, landmarks, index=None):
         if e is None:
             out.append(f"{at}: no landmark of that kind (scripts/generate_landmarks.py)")
             continue
-        if not any(math.hypot(m["x"] - o["x"], m["y"] - o["y"]) <= o["radius"] for o in wonders):
+        inside = any(math.hypot(m["x"] - o["x"], m["y"] - o["y"]) <= o["radius"] for o in wonders)
+        # a curio (a small thing scattered over the wilds: design/mmo.md, *Curios*) stands anywhere but in one
+        if "curio" in e and inside:
+            out.append(f"{at}: a curio standing in a wonder")
+        elif "curio" not in e and not inside:
             out.append(f"{at}: in no wonder")
         for (dx, dy) in e["cells"]:
             x, y = m["x"] + dx, m["y"] + dy

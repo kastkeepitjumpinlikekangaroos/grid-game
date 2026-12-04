@@ -18,7 +18,7 @@ the GPU profiler.
 | `DisplayFont.scala` | Titles lettered as the menus letter theirs (ui/Widgets.displayTitle): Exo 2 Black Italic, each letter inked all round and casting a hard shadow straight down, its face lit from above in three stops (`Face`: the scoreboard's gold, sky, leaf and dusk, and the HUD's ember, berry and violet). A letter is rasterized once at the display's density as two pictures of coverage, its face and its face grown by the ink (stroked as wide as the outline both ways, joined round), and a line is drawn in three passes over its letters, ink dropped by the shadow, ink, face, so one italic capital's ink never covers its neighbour's face; a face is tinted in bands at the gradient's stops, measured from the baseline. `drawGlint` runs light over a line's letters. The HUD's kill titles, FIGHT!, the respawn's seconds, GAME OVER (render/CLAUDE.md, *A kill is announced*) |
 | `GLWindow.scala` | GLFW window create/show/resize, and its end: `retire` (hidden for good) then `GLWindow.destroySettled` once macOS has finished with it, or `destroy` at once for a window macOS can't still be using (see *A window macOS may still be using is retired*); a blank system cursor over it for a game that draws its own pointer (`hideSystemCursor`, not `GLFW_CURSOR_HIDDEN`: see render/CLAUDE.md, *The pointer is ours*), the system's again over a menu of its own (`showSystemCursor`), and whether the mouse is over it with the focus, and where (`readPointer`, `onPointerMoved`); on Linux, the app it belongs to (`windowClass`) and the screen's pixels a unit (`unitScale`) (see *On Linux, GLFW runs on X11*) |
 | `GLFWManager.scala` | Singleton `ensureInitialized()` shared by ControllerHandler and GLWindow, which on Linux puts GLFW on X11; `terminate` leaves GLFW to the process's exit while a retired window is still waiting |
-| `LightSystem.scala` | The dynamic light map (quarter-res soft blobs, multiplied in by the composite) and `LightPool`, which keeps a busy frame's strongest lights |
+| `LightSystem.scala` | The dynamic light map (quarter-res soft blobs, multiplied in by the composite) and `LightPool`, which keeps a busy frame's strongest lights; and shade (`addShade`: up to sixteen soft ovals a frame where the ambient is less and a little bluer, laid over the cleared map before the lights are added: a cloud's shadow, render/CLAUDE.md, *A world that lives*) |
 | `GpuProfiler.scala` | Dev tool: fragments shaded and GPU time per frame phase, with `GRIDGAME_GPU_PROFILE=1` |
 | `FramePacer.scala` | When each frame of a window is drawn for: on the display's cadence, not when its loop happened to wake (see *A frame is timed on the display's cadence*) |
 | `FrameHistory.scala` | The last fifteen seconds of what a window showed, small: every quarter second the window blitted into a 480-pixel framebuffer before the swap, that read into a pixel buffer object as the next frame begins (*The history is read back at the top of a frame*), mapped three frames on (`nglMapBufferRange`, nothing allocated) and copied into a pooled buffer, which a thread of its own encodes as a JPEG (stb). A problem report takes them with a mark, a freeze or a failed frame (design/diagnostics.md, *The seconds before*); the render bench's `--history` measures it. Relies on the renderer never leaving the scissor test on |
@@ -455,7 +455,12 @@ gives up that free 2x first.
 
 Tiers also gate: bloom, the quarter-res wide bloom, composite sharpen and grain, the
 dynamic light map, water reflections, the animated tile-overlay budget, background cache
-interval, and particle emission rate.
+interval, and particle emission rate; and what makes a zone of the MMO's world live
+(render/CLAUDE.md, *A world that lives*): **the wind** (`wind`: what grows leaning with its gusts, a
+landmark that sways, the clouds' shadows), on at High and Medium, and **the wildlife** (`wildlife`: all of
+it at High, every other plot's at Medium). **At Low there is neither**: the world stands still and a
+frame of it is built and filled as it was before any of this, which is what Low is for. (`still` is a
+dev tool's switch, the render bench's `--still`: neither at any tier, to measure them against.)
 
 Starting at Low (chosen in the settings before, or `--quality=low` / `GRIDGAME_QUALITY=low`) also
 sets `prism.allowhidpi=false`, so the JavaFX menus draw at 1x on a HiDPI screen and the OS scales

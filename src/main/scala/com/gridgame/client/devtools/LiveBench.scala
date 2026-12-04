@@ -348,6 +348,9 @@ class LiveBenchApp extends Application {
     val host = argOf(args, "host").getOrElse("127.0.0.1")
     val port = argOf(args, "port").map(_.toInt).getOrElse(Constants.SERVER_PORT)
     val mmo = args.contains("--mmo")
+    // --still: the MMO's world as it stood before it lived (no wind, no wildlife, no clouds' shadows), to
+    // measure what they cost a session against (render/CLAUDE.md, *A world that lives*)
+    if (args.contains("--still")) RenderQuality.still = true
     val bots = argOf(args, "bots").map(_.toInt).getOrElse(7)
     val mapIndex = argOf(args, "map").map(_.toInt).getOrElse(4)
     val seconds = argOf(args, "seconds").map(_.toDouble).getOrElse(60.0)

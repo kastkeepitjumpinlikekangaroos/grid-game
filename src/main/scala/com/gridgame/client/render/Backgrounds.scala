@@ -96,11 +96,14 @@ object Backgrounds {
    * (a hub's are gold whatever its background); `weather` null where nothing falls.
    */
   final class Background private[Backgrounds] (val name: String, val id: Byte, val grade: Grade, val ambient: Float,
-                                              val face: Face, val weather: Weather) {
+                                              val face: Face, val weather: Weather,
+                                              /** Open daylight sky overhead, whose clouds' shadows cross the ground
+                                                * of a world that lives (world/CloudShadowPainter). */
+                                              val cloudShadows: Boolean = false) {
     override def toString: String = name
   }
 
-  val Sky = new Background("sky", 0, Bright, 0.625f, Face.Leaf, null)
+  val Sky = new Background("sky", 0, Bright, 0.625f, Face.Leaf, null, cloudShadows = true)
   // the Metropolis's city by night (plans/mmo-zones-6-metropolis.md): lit by its own signs, masts and coolant, a shade
   // under the night's ambient's and over the graveyard's; rain falls. In the old ACES grade (Toned) until it was a zone's
   // sky, which no map had used it for, and a zone's light is mixed with its neighbours' at a gate
@@ -108,11 +111,11 @@ object Backgrounds {
   // the deck's own colours, a little dimmed
   val Space = new Background("space", 2, Lit, 0.55f, Face.Sky, null)
   // a bright map, as the sky's are
-  val Desert = new Background("desert", 3, Bright, 0.625f, Face.Gold, null)
+  val Desert = new Background("desert", 3, Bright, 0.625f, Face.Gold, null, cloudShadows = true)
   // no map uses it
   val Ocean = new Background("ocean", 4, Toned, 0.50f, Face.Leaf, null)
-  val Snow = new Background("snow", 5, Bright, 0.625f, Face.Dusk, Snowfall)
-  val Sea = new Background("sea", 6, Bright, 0.625f, Face.Sky, null)
+  val Snow = new Background("snow", 5, Bright, 0.625f, Face.Dusk, Snowfall, cloudShadows = true)
+  val Sea = new Background("sea", 6, Bright, 0.625f, Face.Sky, null, cloudShadows = true)
   // dimmed: the lava lights what is near it
   val Volcano = new Background("volcano", 7, Lit, 0.54f, Face.Ember, Embers)
   // moonlight: the lanterns, shots and players light the rest
@@ -126,9 +129,9 @@ object Backgrounds {
   // places and its fireflies drift (plans/mmo-zones-3-tangle.md)
   val Jungle = new Background("jungle", 11, Bright, 0.58f, Face.Jungle, Fireflies)
   // the Aerie's sky above a sea of cloud: as bright as the sky's, nothing falling (plans/mmo-zones-4-aerie.md)
-  val Clouds = new Background("clouds", 12, Bright, 0.625f, Face.Brass, null)
+  val Clouds = new Background("clouds", 12, Bright, 0.625f, Face.Brass, null, cloudShadows = true)
   // the Shogunate's spring sky, as bright as the sky's, its cherry petals falling (plans/mmo-zones-5-shogunate.md)
-  val Blossom = new Background("blossom", 13, Bright, 0.625f, Face.Blossom, Petals)
+  val Blossom = new Background("blossom", 13, Bright, 0.625f, Face.Blossom, Petals, cloudShadows = true)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,

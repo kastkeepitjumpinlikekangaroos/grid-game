@@ -367,11 +367,17 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
   private var overlayBudget = 0
   private val cellH = Constants.TILE_CELL_HEIGHT
 
+  // The wind this frame (Wind): whether anything leans with it (not at Low), and its time
+  private var windy = false
+  private var windT = 0f
+
   def beginFrame(): Unit = {
     tileFrame = (animationTick / TILE_ANIM_SPEED) % GLTileRenderer.getNumFrames
     numTileFrames = GLTileRenderer.getNumFrames
     overlayBudget = Math.min(MAX_SPECIAL_TILES, RenderQuality.maxOverlayTiles)
     _specialTileCount = 0
+    windy = RenderQuality.wind && living
+    windT = Wind.seconds(frameTimeMs)
   }
 
   /**
@@ -570,7 +576,19 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
         val sx = worldToScreenX(wx, wy).toFloat
         val sy = worldToScreenY(wx, wy).toFloat
         val top = GLTileRenderer.getTrimTopPx(tile.id, variantFrame)
-        spriteBatch.draw(region, sx - HW, sy - (cellH - HH) + top, tileW, tileCellH - top)
+        val sway = if (windy) Wind.swayOf(tile.id) else 0f
+        if (sway == 0f) spriteBatch.draw(region, sx - HW, sy - (cellH - HH) + top, tileW, tileCellH - top)
+        else {
+          // A plant leans with the wind (render/CLAUDE.md, *The wind*): its art sheared, its foot where it
+          // was and its top over by the gust's strength where it stands, as far as its art is tall
+          val x = sx - HW; val y = sy - (cellH - HH) + top
+          val over = sway * Wind.lean(wx.toFloat, wy.toFloat, windT) * (tileCellH - top) / tileCellH
+          spriteBatch.drawQuad(region.texture,
+            x + over, y, region.u, region.v,
+            x + tileW + over, y, region.u2, region.v,
+            x + tileW, y + tileCellH - top, region.u2, region.v2,
+            x, y + tileCellH - top, region.u, region.v2)
+        }
       }
     }
   }

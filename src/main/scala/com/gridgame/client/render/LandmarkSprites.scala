@@ -85,15 +85,16 @@ object LandmarkSprites {
       GLTexture.decode(LandmarkDefs.Dir + d.file) { (px, w, h) =>
         val halves = if (d.glow != null) 2 else 1
         val scale = LandmarkDefs.scale
-        if (w != d.w * scale * halves || h != d.h * scale)
-          throw new RuntimeException(s"${d.file} is ${w}x$h, not ${d.w * scale * halves}x${d.h * scale}")
-        if ((w / halves) % (1 << MipLevels) != 0 || h % (1 << MipLevels) != 0)
+        // one that moves has its pictures one under the other (LandmarkDef.frames)
+        if (w != d.w * scale * halves || h != d.h * scale * d.frames)
+          throw new RuntimeException(s"${d.file} is ${w}x$h, not ${d.w * scale * halves}x${d.h * scale * d.frames}")
+        if ((w / halves) % (1 << MipLevels) != 0 || (h / d.frames) % (1 << MipLevels) != 0)
           throw new RuntimeException(s"${d.file} is ${w}x$h: each picture must halve $MipLevels times")
         val levels = new Array[ByteBuffer](MipLevels + 1)
         levels(0) = GLTexture.copyPixels(px)
         slot.mask = LandmarkMask.of(px, w, h, d.w, d.h, scale)
         // as far as the last halving and a linear sample of it reach; the landmark and its glow each a cell
-        GLTexture.padTransparentRings(levels(0), w, h, w / halves, h, 2 << MipLevels)
+        GLTexture.padTransparentRings(levels(0), w, h, w / halves, h / d.frames, 2 << MipLevels)
         var level = 1
         while (level <= MipLevels) {
           val lw = w >> level; val lh = h >> level

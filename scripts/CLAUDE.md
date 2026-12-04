@@ -12,6 +12,8 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
+| the MMO's curios (the small things scattered over each zone's wilds) | the same script: a module a zone, `curios_<zone>.py`, each registered with `@curio` (`--zone <zones> --curios` draws only them); then `generate_realm.py`, which stands them | `python3 scripts/generate_landmarks.py --gallery <dir> --zone <zone> --curios` (each on its floor, and `<kind>_frames.png` for one that moves) | below, *Curios* |
+| the MMO's wildlife | `python3 scripts/generate_wildlife.py` → `sprites/wildlife.png` (a row a look, a column a pose) and `sprites/wildlife.json` (which is which) | `--gallery <dir>` (every look four times the size) | below, *Wildlife* |
 | items, the MMO's coin and chest, and its taverns' mug of beer | `python3 scripts/generate_items.py` → `sprites/items.png` and `sprites/tavern.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
 | readability | (the client's `render_audit`) | `python3 scripts/render_audit.py /tmp/audit` | client/render/CLAUDE.md |
@@ -927,6 +929,28 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   stands. Its cells are laid over the wilderness and it keeps the woods and loose rocks a few cells
   back (a cell it sets to `None` is ground it wants clear and leaves to the land). A new kind is a
   function and a line in `WILDS`; the generator's output notes any place the audit had to fill cells of.
+- **The curios** (`Block.place_curios`; design/mmo.md, *Curios*; *Curios*, below, for drawing one): the small
+  things standing about in a zone's wilds, each a landmark of a kind the landmarks' index marks as a curio of
+  the zone's (`realm_wonders.curios_of`: which lands, how many at the most, on the land or in the water).
+  **Stood last** (after the camps, the chest's spots and the people), on the block as everything else left it,
+  so nothing else moves for them and a world made again with a curio added or taken away differs only in
+  footing and the zone's `landmarks`. Found as the camps are, on a grid `CURIO_STEP` across, each point a
+  little off itself and the points in an order of their own, a kind at a time in the index's order: on open
+  ground of one of its lands (the zone's own: not the next zone's coming in toward a border) with
+  `CURIO_CLEAR` (5) cells of open ground all round every cell it stands on, off every road and trail, in no
+  place of the wilds, `CURIO_FROM_REGION` (16) out from the town's rim, `CURIO_FROM_WONDER` (16) out from a
+  wonder's edge, `CURIO_FROM_CAMPS` (16) from a camp's middle, 12 from a spot for the chest, 9 from anyone
+  with a quest, 16 from a gate's arrival, `CURIO_APART` (34) from the next curio and `CURIO_SAME` (110) from
+  the next of its kind; **and out of the strip along each border that the zone across shows as its apron**
+  (`APRON` cells and the clear ring: a zone's map has the footing of whatever stands in its apron but not
+  the landmark, which is the other zone's, so one there was bare ground seen from across the border, and
+  `WorldMapsTest` found it as footing with nothing standing on it). Three in five of a kind are taken from the points `CURIO_BESIDE` (6 to 20) rings off a
+  road or a trail, where they are seen from it, the rest from anywhere. One that stands in the water has all
+  its footing and two cells round it water (no bridge, no river, nothing of a wonder's) and is
+  `CURIO_OFFSHORE` (3 to 7) cells off the nearest land, which is one of its lands. Then **the map's rules are
+  run again with them standing** (`map_audit.Audit`, `wonder_problems`: a curio stands in no wonder, anything
+  else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. Eighteen to
+  twenty-four a zone (the summary line says), 299 in the world.
 - **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
   places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
   landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
@@ -1254,7 +1278,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   reaching its edge only on a pad, no shot flying out across an edge it shares with a neighbour but
   through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
   the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
-  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest givers (`npc_problems`: on the zone's ground with open ground two cells all round, three from every spawn point, in its town within thirty cells of its region's middle or out in its wilds in no region and in a land its camps name, 35 from every camp's middle and chest's spot, nine from each other), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least), and its wonders (`wonder_problems`: each disc on the zone's own ground, 60 cells out past its region's rim and 150 from the zone's other; each landmark of a kind the index has, in a wonder, every cell it stands on footing and every cell it passes over open ground; no footing with no landmark on it), and its town's doors (`door_problems`: the three, in order, after its gates; each pad threshold, three along a +x or +y wall and two out, on the roomy ground and walked onto, its sign beside it, an arrival open all round a few cells out, and paired with its inside's door out; `gate_problems` and `pair_problems` pass over a door but for walking round its pad). The world is the blocks side by side,
+  of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest givers (`npc_problems`: on the zone's ground with open ground two cells all round, three from every spawn point, in its town within thirty cells of its region's middle or out in its wilds in no region and in a land its camps name, 35 from every camp's middle and chest's spot, nine from each other), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least), and its wonders (`wonder_problems`: each disc on the zone's own ground, 60 cells out past its region's rim and 150 from the zone's other; each landmark of a kind the index has, in a wonder (a curio in none), every cell it stands on footing and every cell it passes over open ground; no footing with no landmark on it), and its town's doors (`door_problems`: the three, in order, after its gates; each pad threshold, three along a +x or +y wall and two out, on the roomy ground and walked onto, its sign beside it, an arrival open all round a few cells out, and paired with its inside's door out; `gate_problems` and `pair_problems` pass over a door but for walking round its pad). The world is the blocks side by side,
   so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
   go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
   and its rim.
@@ -1434,6 +1458,88 @@ stands it**, and after changing what one stands on, make the world again.
   in the picture as well (it hides the torus's far half behind it) and its light on the glow, cut away along the ribs
   that pass in front of it (a line in CLEAR on the glow). A ring lying flat is drawn in two halves, the far one (its
   inner wall and top) before what is in it, the near one (its outer wall and top) after.
+
+## Curios
+
+```bash
+python3 scripts/generate_landmarks.py --gallery /tmp/c --zone citadel --curios   # look at a zone's
+python3 scripts/generate_landmarks.py --zone citadel --curios                    # -> sprites/landmarks/, the index
+python3 scripts/generate_realm.py                                                # ...and stand them in the world
+```
+
+The small things scattered over each zone's wilds to come upon (design/mmo.md, *Curios*): a windmill, a
+camp, a boat at anchor, six kinds a zone. **A curio is a landmark** (everything above holds: units, footing,
+depth, the hand, glow, lights, `emit`), drawn in a module of its zone's own, `curios_<zone>.py`, and registered
+with `@curio(...)`, which is `@landmark(...)` and where the generator stands it:
+
+```python
+@curio("citadel_windmill", size=(156, 182), anchor=(77, 165), cells=rect(2, 2), lands=("pasture", "fields"), many=5,
+       frames=6, fps=5)
+def citadel_windmill(d, g, m): ...
+```
+
+- **`lands`** are the zone's lands it may stand in, by their keys (`generate_realm.ZONES`' lobes: what a camp's
+  `area` says); none said, anywhere in its wilds. **`many`** is how many of it the zone has at the most.
+  **`on="water"`** stands it out in the zone's water (or lava, or cloud), all its footing in it, a few cells
+  off a shore: a boat, a buoy, a whale. A kind is `<zone>_<name>`, and one zone's.
+- **Small.** Footing of one to six cells, pictures mostly under 170 units each way: a hut, a cart, a statue.
+  They stand many times in a zone, so nothing that would be odd to meet five times in a land, nothing a
+  player could take for a mob, a chest, a door or someone to talk to, and no letters.
+- **What makes them worth standing is that they move**, by the cheapest thing that serves:
+  - **`sway=units`** (free): the game shears the picture about its anchor's line with the wind where it
+    stands, its top over by that much at the most. Cloth, rigging, a kite, a tree, a balloon: whatever
+    should move is high in the picture and what stands on the ground is low.
+  - **`emit`** (free) and **`glow`**, **`lights`**: a chimney's smoke, a fire, a lantern, as any landmark.
+  - **`frames=n, fps=`**: the function is called once a picture with `m.frame` (0 to n - 1) and `m.phase` (how
+    far through the turn, 0 to 1, never 1), and the game shows them in turn, round and round. For a part that
+    must really turn, pump, tip or bob. **It must loop**: draw from `m.phase` so the picture after the last is
+    the first (`angle = m.phase * 2 * math.pi / spokes`: a wheel need only turn through one spoke's angle), and
+    draw everything that doesn't move the same in every picture. Each picture keeps two units clear at its top
+    and foot (the script asserts it: they lie one under the other in the file, and the game reads a little
+    past a picture's edge).
+- **What they cost**: a picture is `w * h * 16 * 4/3` bytes of texture, twice that with a glow, and that for
+  every frame: a zone's six come to 3 to 7 MB (the script says), where 8 frames of 184 by 216 was 6.8 MB by
+  itself. So one that has `frames` is small (under about 150 by 170 with 4 to 6 pictures) and has no glow (what
+  is lit is painted into the pictures, a lamp blinking by being lit in one of four, with a `lights` entry at
+  its foot). A glow has one period for the whole picture: parts that light at different times are `frames`.
+- **Standing them** is the generator's (`Block.place_curios`, the last step of a block, in *The MMO's world*
+  above: after everything, so nothing else moves for them). It reads the index, so **write the index
+  (`--zone ... --curios`, or the whole script) before making the world**, and after adding or taking away a
+  kind, or changing what one stands on, make the world again.
+- **How they were drawn** (2026-12-04): the Citadel's windmill, balloon and camp by hand as the pattern, the
+  other eighty-one by three agents one after another, a group of zones each, to a brief with the rules above
+  and a table of the eighty-four ideas; each zone's six took an agent about three minutes and ten thousand
+  tokens a curio, looked at in the gallery two or three rounds each. What they learned is in the rules above;
+  and: never import one curios module from another (it registers that module's curios under the importing
+  zone, since `load_zones` says whose a module's are as it imports it), and a figure drawn front on in a few
+  shapes reads as a totem (turn it side on, give it one gesture).
+
+## Wildlife
+
+```bash
+python3 scripts/generate_wildlife.py                   # -> sprites/wildlife.png, sprites/wildlife.json
+python3 scripts/generate_wildlife.py --gallery /tmp/w  # look at them: every look four times the size
+```
+
+The small creatures of the MMO's zones (design/mmo.md, *Wildlife*; client/render `Wildlife`, which says what
+lives where and how each goes on, and `WildlifeSprites`, which reads these two files). One sheet: **a row a
+look** (a creature in one zone's colours: `rabbit`, `hare_snow`, `crow`, `butterfly_blue`), **a column a
+pose**, in cells 24 units square at two texels a unit, as the tiles are; and the index, which says which row
+each look is and which columns are its poses standing (`idle`), going (`move`), in the air (`fly`) and with its
+head under (`dip`). The client takes a creature's beat round the columns of its pose.
+
+- **A look is a drawing function and a palette** (`also(name, fn, poses, **colours)`): the same rabbit is the
+  Citadel's brown one, the Tundra's white hare and the Hollow's dusk one. A new creature in a zone's colours
+  is a line; a new creature is a function of a few bold shapes. They are small (a rabbit is nine units tall, a
+  fifth of a character), so no detail: flat fills, one shadow tone, the kit's ink and contour (`sprite_base`).
+- **Drawn facing right**, standing on the line `FOOT` down the cell, the middle of it across: the client
+  turns one over that is going left. **What flies is drawn from above** (a bird's flying columns, a butterfly,
+  a dragonfly, a soaring bird), since the client turns it the way it flies: a bird's flying to the right, a
+  butterfly head up. A bat and a drone are drawn upright and never turned.
+- **Clear of its cell's edge by two texels**, every pose (`WildlifeSpritesTest`): a picture is turned and
+  filtered, and one that touched its edge would show its neighbour's.
+- A look the game doesn't use, or a kind of the game's whose look isn't drawn, fails `WildlifeSpritesTest`:
+  the kinds are `Wildlife.Fauna` in the client, each naming its look.
 
 ## Item Sprites
 ```bash

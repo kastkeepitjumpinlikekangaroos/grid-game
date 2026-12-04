@@ -47,7 +47,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   chest in it; and `ZoneWonders`, scripts/map_audit.py's `wonder_problems`: every landmark of a kind the
   landmarks' index has, in a wonder, each cell it stands on footing and each it passes over open ground,
   and no footing with no landmark on it, each broken by hand on a copy of the Necropolis's zone; no
-  lobby's map with a wonder, a landmark or a cell of footing). `MobRosterTest` is the mobs as data
+  lobby's map with a wonder, a landmark or a cell of footing; and its curios, design/mmo.md, *Curios*:
+  fourteen to forty a zone of five kinds or more, each out of the town, clear of the wonders, the camps, the
+  chest's spots, the people and the gates' arrivals, a walk from the next, open ground five cells all round
+  what it stands on (or open water, and a shore in sight), every curio drawn standing somewhere, and a curio
+  stood in a wonder found). `MobRosterTest` is the mobs as data
   (the seventy ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
@@ -394,6 +398,23 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   stands behind under it, its runs its art from edge to edge once each (it fails with the furthest cell
   taken for the nearest); and the art against the index `scripts/generate_landmarks.py` writes: a picture
   for every kind, as big as it says (twice as wide with a glow), every cell it stands on under its own art.
+  It also holds one that moves to its pictures shown in turn, each landmark in its own time, round the clock's
+  hour with none skipped, and the index's `frames`, `fps` and `sway` (the curios': design/mmo.md, *Curios*), every
+  picture as tall as its frames and each of them clear at its top and foot.
+  `render/WildlifeTest` is the wildlife of the MMO's world with no window (render/CLAUDE.md, *A world that
+  lives*; design/mmo.md, *Wildlife*), on a meadow of the test's own named as the Citadel is (so it has the
+  Citadel's wildlife: a world's is by its name) and walkers the test puts where it wants: none on a lobby's
+  map; what lives on each ground; the same every visit and on every client, nothing kept for what is out of
+  sight; only what is near alive; half at Medium, none at Low; a rabbit's bolting, hiding and coming back, a
+  flock going up together when one bird alone is in reach of whoever walks up (it passed with the rule broken
+  until the walker was stood within reach of one only), nothing standing where nothing could through a
+  minute and a half of eight people wandering, a town with nothing but what flies or pecks, a frame
+  allocating nothing, and every real zone with wildlife on its own ground (its data is `//worlds:world_files`);
+  each rule broken by hand and caught. `render/WildlifeSpritesTest` is its sheet against the index
+  `scripts/generate_wildlife.py` writes and the kinds the game has (every kind's look drawn and no look nobody
+  wears, every pose in its cell and clear of its edge), and `render/WindTest` the wind (a lean between
+  upright and right over, the same for everyone, a gust's crest moving downwind, neighbours out of step, only
+  what grows moved, its table's sines).
   `render/LandmarkMaskTest` is where a landmark's picture is solid, read off its pixels (its glow, solid as it
   is, no part of it), and so when it fades for hiding us: behind a pillar or a lintel, and never in an arch's
   opening, where we are seen through it (it fails with the old rectangle put back).
