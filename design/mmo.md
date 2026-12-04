@@ -1386,7 +1386,9 @@ fighting over trying to escort the character which is fun".
   names who did it. **Struck in a town, they are a player whose peace was broken**
   (`Towns.blowLanded`): whoever strikes someone else's traveller while either stands in a town is wanted,
   as for striking their player. **The mobs set upon them as upon a player** (`Mobs.think`): whoever of the
-  two is nearer a mob is the one it is after. They don't strike back at a player, and look the same to
+  two is nearer a mob is the one it is after. **The world's bots** (*Bots*) never set upon one, but one
+  fighting their player out in the wilds shoots at them whether the traveller is in the way or not, and
+  may strike the traveller down: a player would. They don't strike back at a player, and look the same to
   everyone, whoever may strike them (my calls: a traveller who fought players would be one more player
   for a town to want, and the gold rim says who they are, not whose side they are on).
 - **Killed, the escort has failed** (the owner's: "when the traveler dies it should effectively reset the
@@ -2287,7 +2289,23 @@ measured where it says so.
   half cells of whoever it shoots at (a blast spreads). Out in the wilds a stray shot is a fight with whoever
   it strikes, and with thirty a zone, side by side at its camps and on its ways, half the bots that died were
   struck down by another's stray shots; in a town it is someone the town keeps the peace for, and would make
-  it wanted.
+  it wanted. **But the traveller walking with whoever it fights is nobody in the way out in the wilds** (with
+  neither the bot nor the traveller in a town; in one, striking them would make it wanted, so they are as
+  anyone else there): the fight is with their player already, a step or two from them wherever they go, and
+  anyone but their player may strike a traveller down (*Escorts*), so its shots go at their player whether
+  the traveller is beside them or between and may strike them down. Held for (until 2026-11-29), a bot
+  fighting someone on an escort never loosed a thing at them and followed them about until they killed it
+  (the owner's session: a Serpent at their heels for seventeen seconds, and again once it came back, a Rogue
+  beside them, a Cryomancer standing still, none with a shot; "bots do not know how to act and get stuck when
+  a player is escorting"); someone else's traveller is in the way as anyone is. **A shot held is no shot
+  had**: a mob of its camp it holds its fire at for someone beside it (a player fighting it there, their
+  traveller) is let be once it has had no shot at it for `NoShotMs`, as one across water is, and it goes on
+  to the rest of its camp or the next. Held fire counted as a shot, it stood at its camp holding its fire
+  for as long as they fought there. A probe of a player taking a traveller out camp to camp in the
+  Shogunate, the Citadel and the Wildwood and striking every bot that came near (five minutes each): the
+  bots fighting them went three seconds and more with no shot 82 to 94% of the time before, 12 to 39%
+  after; the travellers struck down went from 0 to 2 a zone (mobs) to 3 to 21, most by those bots' shots,
+  the player in it never fighting back.
 - **Its gold is a player's** (*Gold*): a purse, everything it picks up off the ground and every quest it
   hands in in it, **all of it dropped where it falls**, and gone with it when it leaves. One that has
   killed players carries theirs: killing one is worth it.
@@ -3422,6 +3440,11 @@ strike someone outside it, no shot of its loosed inside; holding its fire out in
 stands between it and whoever it fights (it strafes round her, behind her too, where an arrow that pierces
 flies on through her to him), striking her once he has gone and never him; its primary held for someone
 three cells off its line far down it (its wobble) and not six off, its fan for him six off and not twelve;
+set upon someone taking Nessa home, out in the wilds, loosing at him with her at his side (it never did),
+never held for her lined up between them out there and held for her in a town, and held for her as anyone
+when it fights someone else; a mob of its camp it holds its fire at for someone beside it (its camp's one
+rat, the rat after him) let be within `NoShotMs` and three seconds, never struck past him, and not turned
+on again (it stood there with its fire held as long as he did);
 coming up to a camp someone is at (within twenty cells of its middle, on her screen), never into it, none
 of her rats struck, and off to something else; on its way to a giver, walking on from a slow Ogre after it
 and never stopping to fight it; off the cell of an Ogre it fights that walked onto it, and striking it;

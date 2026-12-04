@@ -1142,17 +1142,22 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val to = t.getPosition
     val primary = CharacterDef.get(p.getCharacterId).primaryProjectileType
     if (!fighter.lineOfFire(from.getX, from.getY, to.getX, to.getY, primary)) return
+    // Nobody in the way, or beside whoever it strikes (a shot that pierces flies on; a blast spreads): its
+    // primary for whoever its own would reach, and its Q and E (which reach as far and further) for whoever
+    // their shots and fans would. Someone in the way of even its primary is no shot from here, and none had:
+    // a mob of its camp that someone else stands beside, fighting it, is let be after a while (NoShotMs, in
+    // pickFight), as one across water is. Counted as a shot, a bot stood at its camp holding its fire for as
+    // long as they fought there (the owner, 2026-11-29: bots stuck where a traveller and their player came)
+    if (bystanderInTheWay(p, t, now, abilities = false)) return
     if (dist(p, t) <= fighter.getMaxRange(p.getCharacterId)) w.shotAt = now
     // Nothing loosed at a wall: where it aims may be behind one where they stand isn't
     if (!fighter.lineOfFire(from.getX, from.getY, w.aimX, w.aimY, primary)) return
     val aim = new Position(w.aimX, w.aimY)
-    // Nobody in the way, or beside whoever it strikes (a shot that pierces flies on; a blast spreads): its
-    // Q and E for whoever their shots and fans would reach, its primary for whoever its own would. A
-    // barrier goes up only against someone who can shoot at it from where they stand: no player's eyes and
-    // hands raise one at the sight of a shot six cells off
+    // A barrier goes up only against someone who can shoot at it from where they stand: no player's eyes
+    // and hands raise one at the sight of a shot six cells off
     if (!bystanderInTheWay(p, t, now, abilities = true) &&
         fighter.tryUseAbilities(p, t, oneAtATime = true, aim = aim, seesShotsComing = false)) { pressed(w, now); return }
-    if (!bystanderInTheWay(p, t, now, abilities = false) && fighter.tryShoot(p, t, now, aim)) pressed(w, now)
+    if (fighter.tryShoot(p, t, now, aim)) pressed(w, now)
   }
 
   /** Would a shot of `p`'s at `t` (its primary, or with `abilities` its Q or E) strike someone else:
@@ -1163,11 +1168,16 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * there: out in the wilds, a stray shot is a fight with whoever it strikes (and, a zone's bots side by
     * side at its camps and on its ways, half of those that died were struck down by another's stray
     * shots); in a town (either of them standing in one), it is someone the town keeps the peace for, and
-    * would make it wanted, unless the town wants them already. */
+    * would make it wanted, unless the town wants them already. **The traveller walking with `t`** is no
+    * bystander out in the wilds (neither of them in a town): the fight is with their player already, a step
+    * or two from them wherever they go, and anyone but their player may strike a traveller down
+    * (design/mmo.md, *Escorts*). Held for, a bot fighting someone on an escort never loosed a thing at them
+    * and followed them about until they killed it (the owner's session, 2026-11-29). */
   private def bystanderInTheWay(p: Player, t: Player, now: Long, abilities: Boolean): Boolean = {
     val from = p.getPosition
     val to = t.getPosition
     val pInTown = inTown(from.getX, from.getY)
+    val withT = if (Mob.is(t.getId)) null else instance.escortOf(t.getId)
     val dx = (to.getX - from.getX).toDouble
     val dy = (to.getY - from.getY).toDouble
     val len = Math.max(0.5, Math.hypot(dx, dy))
@@ -1183,8 +1193,9 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       val q = it.next()
       if ((q ne p) && (q ne t) && !q.isDead && (!Mob.is(q.getId) || Escort.is(q.getId)) && (striker == null || !striker.equals(q.getId))) {
         val at = q.getPosition
-        // (In a town, whom it wants is anyone's to strike)
-        if (!((pInTown || inTown(at.getX, at.getY)) && instance.isWanted(q.getId))) {
+        val qInTown = inTown(at.getX, at.getY)
+        // (In a town, whom it wants is anyone's to strike; out of one, whoever walks with its foe)
+        if (!((pInTown || qInTown) && instance.isWanted(q.getId)) && !((q eq withT) && !pInTown && !qInTown)) {
           val qx = (at.getX - from.getX).toDouble
           val qy = (at.getY - from.getY).toDouble
           val along = (qx * dx + qy * dy) / len

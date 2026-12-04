@@ -34,16 +34,32 @@ class WorldBotsTest {
   // Out in the wilds, out of every camp's reach and the town's
   private val WildX = 180
   private val WildY = 260
+  // Nessa, a traveller waiting to be taken home (design/mmo.md, *Escorts*), out in the wilds: only for a
+  // case that asks for her
+  private val NessaX = WildX
+  private val NessaY = WildY - 40
+  private val Nessa = QuestDef.all.find(q => q.isEscort && q.giver.key == "nessa").get
 
   private def world(trees: Seq[(Int, Int)] = Nil, rats: Int = 5, ogres: Int = 3, moreRats: Seq[(Int, Int)] = Nil,
-                    wonders: Seq[Region] = Nil): WorldData = {
+                    wonders: Seq[Region] = Nil, traveller: Boolean = false): WorldData = {
     val tiles = Array.fill[Tile](Size, Size)(Tile.Grass)
     trees.foreach { case (x, y) => tiles(y)(x) = Tile.Wall }
     val spawns = Seq(new Position(TownX, TownY - 10), new Position(TownX + 10, TownY), new Position(TownX - 10, TownY))
     new WorldData("bots", Size, Size, tiles, spawns, "sky", Seq(Town), Seq(East), null,
       Seq(Camp(RatsX, RatsY, 6, "GiantRat", rats, "orchard"), Camp(OgresX, OgresY, 6, "Ogre", ogres, "heath")) ++
         moreRats.map { case (x, y) => Camp(x, y, 6, "GiantRat", 3, "orchard") },
-      Seq(Npc("aldric", AldricX, AldricY), Npc("edric", EdricX, EdricY, "heath")), wonders = wonders)
+      Seq(Npc("aldric", AldricX, AldricY), Npc("edric", EdricX, EdricY, "heath")) ++
+        (if (traveller) Seq(Npc("nessa", NessaX, NessaY)) else Nil), wonders = wonders)
+  }
+
+  /** `p` picks Nessa up, standing beside where she waits, as a client asks to: who walks with them now. */
+  private def pickUp(m: SimMatch, p: Player): Player = {
+    p.setPosition(new Position(NessaX + 2, NessaY))
+    m.instance.handler.processPacket(
+      PacketSerializer.deserialize(new QuestPacket(1, p.getId, QuestAction.ACCEPT, Nessa.id).serialize()), null, null)
+    val e = m.instance.escortOf(p.getId)
+    assertNotNull("Nessa walks with them", e)
+    e
   }
 
   /** Every press of `bot`'s that looses something, as it sets off from beside it, noted on the clockwork as
@@ -472,6 +488,64 @@ class WorldBotsTest {
       alice.getHealth < alice.getMaxHealth
     })
     assertFalse("and never him", struck)
+  }
+
+  @Test def aBotFightsSomeoneTakingATravellerHomeThoughTheyWalkBesideThem(): Unit = Sim() { clock =>
+    // Someone's traveller walks within a step or two of them wherever they go, so held for as anyone in the
+    // way, a bot that set upon them (or that they struck) never loosed a thing at them: it followed them
+    // about until they killed it (the owner's session, 2026-11-29: a Serpent at their heels for seventeen
+    // seconds and again after it came back, a Rogue, a Cryomancer standing still, none of them with a shot).
+    // Out in the wilds the fight is with their player, and anyone but them may strike a traveller down
+    val (m, bots) = zone(clock, world(traveller = true))
+    val alice = tough(m.join(CharacterId.Spaceman, NessaX, NessaY))
+    val nessa = pickUp(m, alice)
+    m.advance(1000)
+    assertTrue(s"she is at alice's side: ${cells(alice, nessa)} cells", cells(alice, nessa) <= Escort.FollowCells + 1.5)
+    val bot = bots.addBot(alice.getPosition.getX - 12, alice.getPosition.getY + 4, CharacterId.Ranger)
+    val presses = pressesOf(m, bot)
+    bots.setUpon(bot.getId, alice)
+    assertTrue("it strikes at alice", playUntil(m, 6000, 10)(presses.nonEmpty))
+    // Lined up with them: no bystander out in the wilds, but in a town (striking her there would make it
+    // wanted, Towns.blowLanded, as anyone else would) she is
+    bot.setPosition(new Position(WildX, WildY))
+    alice.setPosition(new Position(WildX + 14, WildY))
+    nessa.setPosition(new Position(WildX + 7, WildY))
+    assertFalse("in the wilds, never held for her", bots.holdsFire(bot.getId, alice, abilities = true))
+    bot.setPosition(new Position(TownX - 10, TownY))
+    alice.setPosition(new Position(TownX + 4, TownY))
+    nessa.setPosition(new Position(TownX - 3, TownY))
+    assertTrue("in a town, held for her", bots.holdsFire(bot.getId, alice, abilities = false))
+    // And anyone else's traveller is someone in the way, wherever (no fight with their player)
+    val bob = m.join(CharacterId.Spaceman, WildX + 30, WildY)
+    bot.setPosition(new Position(WildX, WildY))
+    nessa.setPosition(new Position(WildX + 7, WildY))
+    assertTrue("held for someone else's", bots.holdsFire(bot.getId, bob, abilities = false))
+  }
+
+  @Test def aBotLetsBeACampsMobItHoldsItsFireAtForSomeoneBesideIt(): Unit = Sim() { clock =>
+    // Its fire held for whoever stands beside the mob it fights is no shot at it: a while (NoShotMs) and it
+    // lets the mob be, as it does one across water. Counted as a shot, it stood at its camp holding its fire
+    // for as long as they fought there, as the owner met bots doing where a traveller and their player came
+    // to fight (2026-11-29). The camp's one rat, so it has no other of the camp to turn to
+    val (m, bots) = zone(clock, world(rats = 1))
+    val rat = m.instance.mobCamps.find(_.kind.id == CharacterId.GiantRat).get.mobs(0)
+    val bot = tough(bots.addBot(RatsX - 30, RatsY, CharacterId.Ranger))
+    bots.sendOn(bot.getId, "aldric", hunting = true)
+    assertTrue("it comes up to the camp and turns on the rat", playUntil(m, 15000)(bots.targetOf(bot.getId) eq rat.player))
+    // Bob beside it, the rat after him, and the bot's fire held for him
+    val r = rat.player.getPosition
+    val bob = tough(m.join(CharacterId.Spaceman, r.getX + 1, r.getY))
+    rat.target = bob
+    rat.player.setHealth(rat.player.getMaxHealth)
+    m.advance(100)
+    assertTrue("held for him", bots.holdsFire(bot.getId, rat.player, abilities = false))
+    var struck = false
+    assertTrue("it lets the rat be", playUntil(m, WorldBots.NoShotMs + 3000, 10) {
+      if (rat.player.getHealth < rat.player.getMaxHealth - 5) struck = true
+      bots.targetOf(bot.getId) ne rat.player
+    })
+    assertFalse("never shooting past him", struck)
+    assertFalse("and leaves him the camp", playUntil(m, 5000)(bots.targetOf(bot.getId) eq rat.player))
   }
 
   @Test def aBotMovesOnFromACampWhoseMobsAreOffAfterSomeoneElse(): Unit = Sim() { clock =>

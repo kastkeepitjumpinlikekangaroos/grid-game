@@ -185,7 +185,10 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   a mob on its own cell stepped off), strikes back at whoever struck it (a player always, another bot only
   one after it: `sawBlow`, from the registry's witness), and one in five sets upon whoever it sees out in
   the wilds; none starts a fight in a town, and none shoots past anyone in the way, in a town or out of
-  one (its shots' hit circle and how far they stray: `bystanderInTheWay`). Run on the zone's mobs' clock
+  one (its shots' hit circle and how far they stray: `bystanderInTheWay`), but for the traveller walking
+  with whoever it fights, out in the wilds (the fight is with their player; held for, it followed someone
+  on an escort about without a shot), and a mob it holds its fire at for someone beside it is a mob it
+  has no shot at, let be after `NoShotMs`. Run on the zone's mobs' clock
   (`onMobsClock`, from `Mobs.tickMobs`), its state that clock's alone; attached by `MatchLauncher.openWorld`
   to a zone with camps while `WorldBots.enabled`,
   which the servers' mains set unless told `GRIDGAME_WORLD_BOTS=off` (a test's server has none unless the
