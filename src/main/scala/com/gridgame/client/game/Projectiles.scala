@@ -105,6 +105,13 @@ trait Projectiles { this: GameClient =>
           projectiles.put(projectileId, netProjectile(packet, spawn = true, now))
         AudioManager.playAttack(packet.getProjectileType, characterIdOf(packet.getPlayerId),
           distanceFromLocal(packet.getX, packet.getY), panFromLocal(packet.getX, packet.getY))
+        // Whoever threw it is seen to attack: anyone else as their shot is heard of; us as we fired
+        // (Attacks), so ours is only taken from here when nothing of ours said so (a replay)
+        val thrownAt = System.currentTimeMillis()
+        val ours = packet.getPlayerId.equals(localPlayerId)
+        val seen = if (ours) attackSeen(localPlayerId) else null
+        if (!ours || seen == null || thrownAt - seen.at > 400L)
+          recordAttack(packet.getPlayerId, packet.getDx, packet.getDy, thrownAt)
         // Periodic cleanup: evict oldest entries to prevent unbounded growth
         // (incremental eviction avoids clearing all entries which could resurrect projectiles)
         if (recentlyRemovedProjectiles.size() > 500) {

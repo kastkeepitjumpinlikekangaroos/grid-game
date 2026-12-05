@@ -161,14 +161,14 @@ class MobRosterTest {
     for (m <- mobs) {
       assertTrue(m.spriteSheet, new File(m.spriteSheet).isFile)
       val sheet = ImageIO.read(new File(m.spriteSheet))
-      assertEquals(s"${m.spriteSheet}: four facings by four frames", (4 * frame, 4 * frame), (sheet.getWidth, sheet.getHeight))
+      assertEquals(s"${m.spriteSheet}: four facings by eight poses", (SpriteSheet.WidthPx, SpriteSheet.HeightPx), (sheet.getWidth, sheet.getHeight))
       var widest = 0
       for (y <- 0 until sheet.getHeight; x <- 0 until sheet.getWidth) if ((sheet.getRGB(x, y) >>> 24) > 32) {
         val fx = x % frame
         widest = Math.max(widest, Math.max(frame / 2 - fx, fx + 1 - frame / 2))
       }
       assertTrue(s"${m.spriteSheet} reaches ${widest * scale} either side", widest * scale <= Constants.ISO_HALF_W)
-      for (row <- 0 until 4; col <- 0 until 4) {
+      for (row <- 0 until SpriteSheet.Rows; col <- 0 until SpriteSheet.Columns) {
         var drawn = 0
         for (x <- 0 until frame) {
           assertTrue(s"${m.spriteSheet} frame ($col,$row) is cut off by its frame's top", (sheet.getRGB(col * frame + x, row * frame) >>> 24) < 128)

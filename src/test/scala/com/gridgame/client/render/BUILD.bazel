@@ -11,6 +11,18 @@ scala_junit_test(
     ],
 )
 
+# Which pose and facing someone is drawn in: standing breathes, an attack strikes and recovers
+scala_junit_test(
+    name = "sprite_pose_test",
+    srcs = ["SpritePoseTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 scala_junit_test(
     name = "remote_motion_test",
     srcs = ["RemoteMotionTest.scala"],

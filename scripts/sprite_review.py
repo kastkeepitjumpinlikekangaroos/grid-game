@@ -52,6 +52,8 @@ import sprite_base  # noqa: E402
 from sprite_roster import ROSTER  # noqa: E402
 
 FRAME = sprite_base.FRAME_SIZE
+COLS = sprite_base.COLS
+COL_NAMES = ("stand", "stride", "passing", "stride", "idle in", "idle peak", "ready", "strike")
 UNIT = FRAME / float(sprite_base.DRAW_SIZE)      # sheet pixels per authoring unit
 DOWN, UP, LEFT, RIGHT = 0, 1, 2, 3
 DIR_NAMES = ("DOWN", "UP", "LEFT", "RIGHT")
@@ -197,7 +199,7 @@ def union_box(sheets, pad=3):
     x0, y0, x1, y1 = FRAME, FRAME, 0, 0
     for sheet in sheets:
         for d in range(4):
-            for i in range(4):
+            for i in range(min(COLS, sheet.width // FRAME)):
                 box = frame(sheet, d, i).getchannel("A").point(lambda v: 255 if v > 16 else 0).getbbox()
                 if box:
                     x0, y0, x1, y1 = min(x0, box[0]), min(y0, box[1]), max(x1, box[2]), max(y1, box[3])
@@ -226,24 +228,118 @@ def _close_cell(fr, box, k, bg=CLOSE_BG):
 
 
 def close_pages(slug, sheet, out_dir):
+    """Every frame enlarged pixel for pixel: a page a facing pair, a row a facing, the eight
+    columns across (standing, the walk's three, idle's two, ready, strike)."""
     box = union_box([sheet])
-    k = _zoom(box, 4, 2)
+    k = _zoom(box, COLS, 2, limit=1900)
     paths = []
     for tag, dirs in (("a", (DOWN, UP)), ("b", (LEFT, RIGHT))):
         cw, ch = (box[2] - box[0]) * k, (box[3] - box[1]) * k
-        page = Image.new("RGBA", (4 * cw + 5, 2 * (ch + 16) + 1), (20, 20, 24, 255))
+        page = Image.new("RGBA", (COLS * cw + COLS + 1, 2 * (ch + 16) + 1), (20, 20, 24, 255))
         d = ImageDraw.Draw(page)
         for r, direction in enumerate(dirs):
-            for i in range(4):
+            for i in range(COLS):
                 page.alpha_composite(_close_cell(frame(sheet, direction, i), box, k),
                                      (1 + i * (cw + 1), 16 + r * (ch + 16)))
                 d.text((4 + i * (cw + 1), 2 + r * (ch + 16)),
-                       "%s %s  frame %d%s" % (slug, DIR_NAMES[direction], i, "  (idle)" if i == 0 else ""),
+                       "%s %d %s" % (DIR_NAMES[direction], i, COL_NAMES[i]),
                        font=_font(11), fill=(230, 230, 235))
         path = os.path.join(out_dir, "%s_close_%s.png" % (slug, tag))
         page.convert("RGB").save(path)
         paths.append(path)
     return paths
+
+
+def _onion(a, b):
+    """Two frames over one another: where they agree, the picture greyed; what only the first has
+    in cyan and what only the second has in red. How far a pose moves, at a glance."""
+    out = Image.new("RGBA", a.size, CLOSE_BG + (255,))
+    pa, pb = a.load(), b.load()
+    po = out.load()
+    for y in range(a.size[1]):
+        for x in range(a.size[0]):
+            ca, cb = pa[x, y], pb[x, y]
+            sa, sb = ca[3] > 100, cb[3] > 100
+            if sa and sb:
+                same = abs(ca[0] - cb[0]) + abs(ca[1] - cb[1]) + abs(ca[2] - cb[2]) < 60
+                g = (ca[0] + ca[1] + ca[2]) // 3
+                po[x, y] = (g, g, g, 255) if same else (255, 214, 80, 255)
+            elif sa:
+                po[x, y] = (60, 220, 235, 255)
+            elif sb:
+                po[x, y] = (240, 70, 70, 255)
+    return out
+
+
+def motion_page(slug, sheet, out_dir):
+    """What moves: for each facing, standing over idle's peak, ready over strike, and the two
+    strides, each pair laid over one another (cyan the first alone, red the second alone, yellow
+    where both are but differ)."""
+    box = union_box([sheet])
+    k = _zoom(box, 6, 2, limit=1900)
+    pairs = ((0, 5, "stand / idle peak"), (0, 6, "stand / ready"), (6, 7, "ready / strike"),
+             (0, 7, "stand / strike"), (1, 3, "stride / stride"), (0, 2, "stand / passing"))
+    cw, ch = (box[2] - box[0]) * k, (box[3] - box[1]) * k
+    page = Image.new("RGBA", (len(pairs) * (cw + 1) + 1, 4 * (ch + 16) + 1), (20, 20, 24, 255))
+    d = ImageDraw.Draw(page)
+    for r in range(4):
+        for c, (i, j, label) in enumerate(pairs):
+            cell = _onion(frame(sheet, r, i), frame(sheet, r, j)).crop(box)
+            page.alpha_composite(cell.resize((cw, ch), Image.NEAREST), (1 + c * (cw + 1), 16 + r * (ch + 16)))
+            d.text((4 + c * (cw + 1), 2 + r * (ch + 16)), "%s %s" % (DIR_NAMES[r], label), font=_font(11),
+                   fill=(230, 230, 235))
+    path = os.path.join(out_dir, "%s_motion.png" % slug)
+    page.convert("RGB").save(path)
+    return path
+
+
+def pick_page(slug, sheet, picks, out_dir):
+    """Chosen frames, each enlarged five times over and under it as the game shows it, at 154px and
+    77px on grass and on snow: for looking hard at a pose or two (`--pick down:7,right:6`) without
+    cropping pages by hand. `picks` are (facing, column)."""
+    box = union_box([sheet])
+    k = 5
+    cw, ch = (box[2] - box[0]) * k, (box[3] - box[1]) * k
+    grounds = (dict(GROUNDS)["grass"], dict(GROUNDS)["snow"])
+    gh = int(round(154 * (1 + GROUND_PAD)))
+    w = max(cw, 2 * 154 + 77)
+    page = Image.new("RGBA", (len(picks) * (w + 4) + 4, 18 + ch + 2 * gh + 8), (20, 20, 24, 255))
+    d = ImageDraw.Draw(page)
+    for i, (direction, col) in enumerate(picks):
+        x = 4 + i * (w + 4)
+        fr = frame(sheet, direction, col)
+        d.text((x, 2), "%s %s %d %s" % (slug, DIR_NAMES[direction], col, COL_NAMES[col]), font=_font(11),
+               fill=(230, 230, 235))
+        page.alpha_composite(_close_cell(fr, box, k), (x, 18))
+        for g, ground in enumerate(grounds):
+            y = 18 + ch + 4 + g * gh
+            page.alpha_composite(in_game(fr, 154, ground), (x, y))
+            page.alpha_composite(in_game(fr, 154, dict(GROUNDS)["sand" if g == 0 else "deck"]), (x + 154, y))
+            page.alpha_composite(in_game(fr, 77, ground), (x + 2 * 154, y))
+    path = os.path.join(out_dir, "%s_pick.png" % slug)
+    page.convert("RGB").save(path)
+    return path
+
+
+def film(slug, sheet, out_dir, size=154, ground="grass"):
+    """The character as the game plays it, a moving picture to watch (<slug>.gif): in each facing,
+    standing idle for two breaths, an attack, a walk of two strides, and an attack on the move."""
+    colour = dict(GROUNDS)[ground]
+    idle, walk = sprite_base.IDLE_COLS, sprite_base.WALK_COLS
+    # (column, hundredths of a second), as PlayerPainter times them
+    reel = [(c, 26) for c in idle] * 2 + [(7, 12), (6, 12)] + [(c, 26) for c in idle] + \
+           [(c, 14) for c in walk] * 2 + [(7, 12), (6, 12)] + [(c, 14) for c in walk]
+    h = int(round(size * (1 + GROUND_PAD)))
+    frames, times = [], []
+    for col, t in reel:
+        cell = Image.new("RGBA", (4 * size, h), colour + (255,))
+        for c, direction in enumerate((DOWN, LEFT, RIGHT, UP)):
+            cell.alpha_composite(in_game(frame(sheet, direction, col), size, colour), (c * size, 0))
+        frames.append(cell.convert("RGB"))
+        times.append(t * 10)
+    path = os.path.join(out_dir, "%s.gif" % slug)
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=times, loop=0, disposal=1)
+    return path
 
 
 GROUND_PAD = 6.0 / 48.0     # ground shown below the frame, so the shadow is not cut off
@@ -278,7 +374,10 @@ def in_game(fr, size, ground):
     return cell
 
 
-GAME_VIEWS = ((DOWN, 0), (DOWN, 1), (RIGHT, 0), (RIGHT, 1), (UP, 0), (UP, 3), (LEFT, 0), (LEFT, 3))
+# standing, the idle's peak, the strike and a stride, facing us and in profile; then the back and the
+# other profile standing and striking
+GAME_VIEWS = ((DOWN, 0), (DOWN, 5), (DOWN, 6), (DOWN, 7), (DOWN, 1), (RIGHT, 0), (RIGHT, 6), (RIGHT, 7),
+              (RIGHT, 1), (UP, 0), (UP, 7), (LEFT, 0), (LEFT, 7))
 
 
 def game_page(slug, sheet, out_dir):
@@ -287,8 +386,9 @@ def game_page(slug, sheet, out_dir):
     cols = len(GAME_VIEWS)
     page = Image.new("RGBA", (cols * big + 2, len(GROUNDS) * (bh + sh) + 22), (20, 20, 24, 255))
     d = ImageDraw.Draw(page)
-    d.text((4, 3), "%s in game: 154px a frame (a HiDPI screen) on each ground, then 77px "
-                   "(standing and striding: down, right, up, left)" % slug, font=_font(12), fill=(230, 230, 235))
+    d.text((4, 3), "%s in game: 154px a frame (a HiDPI screen) on each ground, then 77px (down: stand, "
+                   "idle peak, ready, strike, stride; right: stand, ready, strike, stride; up and left: "
+                   "stand, strike)" % slug, font=_font(12), fill=(230, 230, 235))
     y = 20
     for size, step in ((big, bh), (small, sh)):
         for _, ground in GROUNDS:
@@ -398,35 +498,42 @@ def lint(slug, sheet):
     notes = []
     alpha = sheet.getchannel("A")
     widest = 0
-    edges = set()
+    where = ""
+    edges = {}
     feet = {}
     for d in range(4):
-        for i in range(4):
+        for i in range(COLS):
             a = frame(alpha, d, i)
             box = a.point(lambda v: 255 if v > 32 else 0).getbbox()
             if not box:
-                notes.append(("FAIL", "%s frame %d is empty" % (DIR_NAMES[d], i)))
+                notes.append(("FAIL", "%s frame %d (%s) is empty" % (DIR_NAMES[d], i, COL_NAMES[i])))
                 continue
-            widest = max(widest, FRAME / 2 - box[0], box[2] - FRAME / 2)
+            reach = max(FRAME / 2 - box[0], box[2] - FRAME / 2)
+            if reach > widest:
+                widest = reach
+                where = "%s %d %s, on its %s" % (DIR_NAMES[d], i, COL_NAMES[i],
+                                                 "left" if FRAME / 2 - box[0] >= box[2] - FRAME / 2 else "right")
+            here = "%s %d %s" % (DIR_NAMES[d], i, COL_NAMES[i])
             if box[1] <= 0:
-                edges.add("top")
+                edges.setdefault("top", []).append(here)
             if box[3] >= FRAME:
-                edges.add("bottom")
+                edges.setdefault("bottom", []).append(here)
             if box[0] <= 0 or box[2] >= FRAME:
-                edges.add("side")
+                edges.setdefault("side", []).append(here)
             if i in (0, 2):
                 solid = a.point(lambda v: 255 if v > 128 else 0).getbbox()
                 # in the draw functions' own y, where the soles are on 54
                 feet[(d, i)] = solid[3] / UNIT - HEADROOM if solid else 0.0
     if widest > TILE_HALF_W:
-        notes.append(("FAIL", "reaches %.1f units either side of its middle (26.6 is its tile: "
-                              "CharacterRosterTest)" % (widest / UNIT)))
+        notes.append(("FAIL", "reaches %.1f units from its middle in %s (26.6 is its tile: "
+                              "CharacterRosterTest)" % (widest / UNIT, where)))
     elif widest > TILE_HALF_W - 2:
-        notes.append(("look", "reaches %.1f units either side, close to the tile's 26.6" % (widest / UNIT)))
+        notes.append(("look", "reaches %.1f units from its middle in %s, close to the tile's 26.6"
+                      % (widest / UNIT, where)))
     limits = {"top": "y = %d" % -HEADROOM, "bottom": "y = %d" % (64 - HEADROOM), "side": "x = 0 or 64"}
     for e in sorted(edges):
-        notes.append(("FAIL", "drawn up to the %s edge of its frame (%s): it is being cut off"
-                      % (e, limits[e])))
+        notes.append(("FAIL", "drawn up to the %s edge of its frame (%s) in %s: it is being cut off"
+                      % (e, limits[e], ", ".join(edges[e][:6]))))
     lows = sorted(set(round(v, 1) for v in feet.values()))
     ground = sprite_base.FEET_Y
     if lows and lows[-1] > ground + 1.6:
@@ -445,8 +552,11 @@ def lint(slug, sheet):
             notes.append(("look", "%s does not move: frame 1 is frame 0" % DIR_NAMES[d]))
         elif f1.tobytes() == f3.tobytes():
             notes.append(("look", "%s strides the same way twice: frame 3 is frame 1" % DIR_NAMES[d]))
-        if f0.tobytes() != f2.tobytes():
-            notes.append(("look", "%s has two different standing frames (0 and 2)" % DIR_NAMES[d]))
+        f4, f5, f6, f7 = (frame(sheet, d, i) for i in range(4, 8))
+        if f5.tobytes() == f0.tobytes():
+            notes.append(("look", "%s stands dead still: idle's peak (5) is the standing frame" % DIR_NAMES[d]))
+        if f7.tobytes() == f0.tobytes() or f7.tobytes() == f6.tobytes():
+            notes.append(("look", "%s has no strike: frame 7 is its standing or its ready frame" % DIR_NAMES[d]))
     # How far the silhouette's rim is from each ground, in the engine's colours: the median
     # colour difference (CIE76) of the outermost pixels. Under ~22 it starts to sink in.
     a = frame(sheet, DOWN, 0).getchannel("A").point(lambda v: 255 if v > 128 else 0)
@@ -477,8 +587,13 @@ def main():
                     help="draw the named characters (default all) a row each as the game shows them, on "
                          "deck, grass, sand, planks or snow; with --against, before beside after")
     ap.add_argument("--size", type=int, default=154, help="--lineup's frame size (154 HiDPI, 77 ordinary)")
-    ap.add_argument("--pages", default="close,game,compare",
-                    help="which pages to draw: close, game, compare (default all; compare needs --against)")
+    ap.add_argument("--pages", default="close,game,motion,film,compare",
+                    help="which pages to draw: close, game, motion, film, compare (default all; compare "
+                         "needs --against)")
+    ap.add_argument("--pick", default=None, metavar="FRAMES",
+                    help="also draw chosen frames big and as the game shows them, on <slug>_pick.png: "
+                         "facing:column pairs, e.g. down:7,right:6,up:7 (columns 0-7: stand, stride, passing, "
+                         "stride, idle in, idle peak, ready, strike)")
     ap.add_argument("--write", default=None, metavar="DIR",
                     help="also write each sheet to DIR/<slug>.png as generate_character would")
     args = ap.parse_args()
@@ -517,6 +632,13 @@ def main():
                 print(p)
         if "game" in pages:
             print(game_page(slug, sheet, args.out_dir))
+        if "motion" in pages:
+            print(motion_page(slug, sheet, args.out_dir))
+        if "film" in pages:
+            print(film(slug, sheet, args.out_dir))
+        if args.pick:
+            picks = [(DIR_NAMES.index(a.split(":")[0].strip().upper()), int(a.split(":")[1])) for a in args.pick.split(",")]
+            print(pick_page(slug, sheet, picks, args.out_dir))
         if args.against and "compare" in pages:
             old = os.path.join(args.against, slug + ".png")
             if os.path.isfile(old):

@@ -3,6 +3,7 @@ package com.gridgame.client.ui
 import com.gridgame.common.Constants
 import com.gridgame.common.model.CharacterDef
 import com.gridgame.common.model.Direction
+import com.gridgame.common.model.SpriteSheet
 
 import javafx.application.Platform
 import javafx.geometry.Rectangle2D
@@ -19,7 +20,8 @@ import java.util.concurrent.{ExecutorService, Executors}
  *    the sheet's own 128-pixel frame, 64KB, 7MB for the roster. They are cut on a thread of their
  *    own and handed over on the FX thread, so opening the grid never stalls it.
  *  - **Sheets**: a character's whole sheet at full resolution, for the few that animate — the one
- *    picked (the detail panel walks it round) and the one under the mouse. Only the last few are
+ *    picked (the detail panel shows it standing a breath, attacking and walking, in each facing:
+ *    [[reelColumn]]) and the one under the mouse. Only the last few are
  *    kept, and they load in the background ([[Image.getProgress]]).
  *
  * The grid used to animate every cell from a sheet each, decoded at the cell's size: 33MB for the
@@ -28,7 +30,7 @@ import java.util.concurrent.{ExecutorService, Executors}
  */
 object SpriteGenerator {
   private val frameSize = Constants.SPRITE_SIZE_PX // 128
-  private val framesPerDirection = 4
+  private val framesPerDirection = SpriteSheet.Columns
 
   /** The size of a portrait: the sheet's own frame, so the login screen's characters can be drawn
     * one for one (or their pixels exactly doubled on a Retina display). */
@@ -117,7 +119,20 @@ object SpriteGenerator {
     if (img.isError) null else img
   }
 
-  /** Where a frame is in a full-resolution sheet, for an ImageView's viewport. */
+  /** The columns a character is shown through in the menus, a step each: standing a breath, an
+    * attack (the strike, then the pose it falls back through), and a walk of two strides. */
+  private val reel = Array(SpriteSheet.idleColumn(0), SpriteSheet.idleColumn(1), SpriteSheet.idleColumn(2),
+    SpriteSheet.idleColumn(3), SpriteSheet.Strike, SpriteSheet.Ready, SpriteSheet.walkColumn(0),
+    SpriteSheet.walkColumn(1), SpriteSheet.walkColumn(2), SpriteSheet.walkColumn(3))
+
+  /** How many steps the menus' reel has: a facing is shown for one turn of it. */
+  val ReelSteps: Int = reel.length
+
+  /** The column of a sheet at `step` of the reel (any number: it comes round). */
+  def reelColumn(step: Int): Int = reel(Math.floorMod(step, reel.length))
+
+  /** Where a frame is in a full-resolution sheet (`frame` a column of it: SpriteSheet), for an
+    * ImageView's viewport. */
   def frame(direction: Direction, frame: Int): Rectangle2D =
     new Rectangle2D((frame % framesPerDirection) * frameSize.toDouble, rowOf(direction) * frameSize.toDouble,
       frameSize, frameSize)

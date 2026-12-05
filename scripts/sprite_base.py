@@ -2,12 +2,14 @@
 """Shared sprite generation framework for character sprite sheets.
 
 Each character script provides a draw function that renders one frame and
-calls generate_character() to produce the 512x512 sprite sheet.
+calls generate_character() to produce the 1024x512 sprite sheet.
 
-Output: 512x512 PNG, 4 columns (frames) x 4 rows (directions).
-Row layout: Down=0, Up=1, Left=2, Right=3. Frame 0 doubles as the idle pose
-(the renderer shows it whenever a player stands still), so it is the standing
-pose and the walk is stand / stride / stand / stride.
+Output: 1024x512 PNG, 8 columns (frames) x 4 rows (directions).
+Row layout: Down=0, Up=1, Left=2, Right=3. The columns are what the character
+is doing (see "Poses" below): standing (0, which is also the portrait every
+menu cuts), the walk (1, 2, 3: a stride, the legs passing, the other stride),
+two frames of standing idle (4 and 5: breathing in, and its peak), and an
+attack (6: drawn back, ready; 7: the strike).
 
 Frame size is 128x128. Draw functions author in 64-unit space with the soles
 on y=54 and a bare crown near y=9, but never draw at that size: every primitive
@@ -20,9 +22,11 @@ for: it shows y = -HEADROOM to 64 - HEADROOM (-6 to 58), so the soles sit on
 FOOT_LINE (60 of the frame's 64) and there are 15 units over a bare crown for a
 hat, a crest or a flame. See HEADROOM below.
 
-The art direction is MapleStory's (see "Style" below): a huge round head on a
-small slim body, big glossy eyes, hair and hats as the silhouette, flat cel
-shading, and every part outlined in a dark version of its own colour.
+The art direction is MapleStory's proportions in the dress of a fantasy MMO
+(see "Style" below): a huge round head on a small sturdy body, big glossy
+eyes, hair and hats as the silhouette, flat cel shading, every part outlined
+in a dark version of its own colour, and gear that is oversized, layered and
+lit: pauldrons, trim, gems and a glow on whatever is magic.
 """
 
 import colorsys
@@ -32,10 +36,17 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 FRAME_SIZE = 128
 DRAW_SIZE = 64     # Coordinate space the draw functions author in
-COLS = 4
+COLS = 8
 ROWS = 4
-IMG_W = FRAME_SIZE * COLS   # 512
+IMG_W = FRAME_SIZE * COLS   # 1024
 IMG_H = FRAME_SIZE * ROWS   # 512
+
+# The columns of a sheet (com.gridgame.common.model.SpriteSheet has the same): see "Poses".
+STAND_COL = 0
+WALK_COLS = (1, 2, 3, 2)    # the walk as the game plays it: stride, passing, the other stride, passing
+IDLE_COLS = (0, 4, 5, 4)    # standing, as the game plays it: out, in, its peak, in
+READY_COL = 6
+STRIKE_COL = 7
 
 # Supersampling: every frame is rendered at RENDER_SIZE and resampled to
 # FRAME_SIZE, so curves, diagonals and thin strokes come out anti-aliased.
@@ -58,6 +69,94 @@ DOWN, UP, LEFT, RIGHT = 0, 1, 2, 3
 HEADROOM = 6
 FEET_Y = 54                       # where a draw function puts the soles
 FOOT_LINE = FEET_Y + HEADROOM     # where that is in the frame: 60 of 64
+
+# ---------------------------------------------------------------------------
+# Poses
+#
+# A sheet's eight columns are eight things a character is seen doing, and a
+# draw function is called once for each, in each facing. It is still called as
+# draw(draw, ox, oy, direction, frame) with `frame` 0 to 3, the walk's own
+# (stand, stride, passing, stride), so one written before there were poses
+# draws its standing frame for the other four columns. What the column is, is
+# in the pose, which `rig` reads for itself and anything else asks for with
+# `pose()`:
+#
+#   column  kind      frame  what
+#   0       "walk"    0      standing: the portrait, and where idle begins
+#   1       "walk"    1      a stride
+#   2       "walk"    2      the legs passing (a function that draws its standing frame here is fine)
+#   3       "walk"    3      the other stride
+#   4       "idle"    0      breathing in       (breath 0.5)
+#   5       "idle"    0      the breath's peak  (breath 1.0)
+#   6       "ready"   0      drawn back to strike: a weapon raised, a spell gathered. Held while a
+#                            shot is charged, and what a strike falls back through
+#   7       "strike"  0      the blow itself: the weapon out, the spell let go
+#
+# The game plays standing as columns 0, 4, 5, 4 round and round, the walk as
+# 1, 2, 3, 2, and an attack as 7 then 6 (the blow at the instant it is thrown,
+# then the recoil), in whichever facing the attack was aimed.
+#
+# What a draw function gets without asking:
+#   - a humanoid on `rig` breathes (shoulders and head rise a unit, feet
+#     planted, `r.wind` for whatever hangs), and reaches for its attack: the
+#     arm of `r.main` (the near one in profile, both head-on, unless the
+#     function says which side holds the weapon) raised for "ready" and thrust
+#     out for "strike", the body leaning into it, and so whatever is drawn at
+#     `hand_at` goes with it;
+#   - anything else (the creatures, which lay themselves out) is drawn
+#     standing and moved as a picture: stretched a little from its feet as it
+#     breathes, squashed back for "ready", thrown forward for "strike"
+#     (`_pose_as_picture`). Asking for `pose()` says the function draws its
+#     poses itself, and switches that off.
+# ---------------------------------------------------------------------------
+
+class Pose(object):
+    """What one column of a sheet shows. `kind` is "walk", "idle", "ready" or "strike"; `frame` the
+    walk's frame (0 standing); `breath` how far through a breath in (0, 0.5, 1); `t` the idle's
+    step round its loop of four (0 standing, 1 in, 2 the peak), for whatever turns or flickers."""
+
+    __slots__ = ("col", "kind", "frame", "breath", "t", "asked", "rigged")
+
+    def __init__(self, col, kind, frame=0, breath=0.0, t=0):
+        self.col, self.kind, self.frame, self.breath, self.t = col, kind, frame, breath, t
+        self.asked = False      # the draw function asked for the pose: it draws its poses itself
+        self.rigged = False     # a rig laid the pose out
+
+    @property
+    def idle(self):
+        return self.kind == "idle"
+
+    @property
+    def ready(self):
+        return self.kind == "ready"
+
+    @property
+    def strike(self):
+        return self.kind == "strike"
+
+    @property
+    def acting(self):
+        return self.kind in ("ready", "strike")
+
+    @property
+    def walking(self):
+        return self.kind == "walk" and self.frame != 0
+
+
+POSES = (Pose(0, "walk", 0), Pose(1, "walk", 1), Pose(2, "walk", 2), Pose(3, "walk", 3),
+         Pose(4, "idle", 0, 0.5, 1), Pose(5, "idle", 0, 1.0, 2), Pose(6, "ready"), Pose(7, "strike"))
+_POSE = POSES[0]
+# Whether a rig lays the pose out by itself. Off while a frame is drawn again as its standing one,
+# to be moved as a picture: what a rig's own pose made too wide for its tile, or too tall for its frame
+_RIG_POSES = True
+
+
+def pose():
+    """The pose being drawn. Asking says this function draws its poses itself: nothing is done to
+    its picture afterwards (see "Poses")."""
+    _POSE.asked = True
+    return _POSE
+
 
 # The legacy "draw a dark outline" colour. ScaledDraw never paints it as
 # given: any dark outline on a filled shape is re-inked from that shape's own
@@ -766,7 +865,23 @@ class Rig(object):
 
     __slots__ = ("cx", "base_y", "d", "back", "frame", "bob", "step", "ph",
                  "hip_y", "waist_y", "sh_y", "neck_y", "chin_y", "head_cy", "hx",
-                 "head_rx", "head_ry", "sh_w", "hip_w", "build")
+                 "head_rx", "head_ry", "sh_w", "hip_w", "build",
+                 "_pose", "act", "breath", "wind", "lean", "main", "attack", "long")
+
+    @property
+    def pose(self):
+        """The pose this frame is of. As with `pose()`, asking says the function places its poses
+        itself: a frame of its that leaves the tile is then its own fault, which the lint names,
+        where one posed by the rig alone is quietly drawn standing and moved as a picture."""
+        _POSE.asked = True
+        return self._pose
+
+    def swings(self, side):
+        """Is this the arm an attack is made with? The one `main` names; with none named, the
+        near arm in profile and both head-on."""
+        if self.main is not None:
+            return side == self.main
+        return self.near(side)
 
     @property
     def front(self):
@@ -779,15 +894,16 @@ class Rig(object):
     def shoulder(self, side):
         """Where an arm leaves the body. `side` is -1 (screen left) or +1."""
         if self.d:
-            return (self.cx + self.d * (0.4 if self.near(side) else -0.8), self.sh_y + 0.2)
+            return (self.cx + self.lean * 0.8 + self.d * (0.4 if self.near(side) else -0.8), self.sh_y + 0.2)
         return (self.cx + side * (self.sh_w - 1.3), self.sh_y + 0.4)
 
     def hand(self, side):
         """Where that arm ends: at the hip, a little outside the body."""
+        ph = 0.0 if self.act else self.ph       # an arm that strikes is not swinging with the walk
         if self.d:
-            fwd = self.ph if not self.near(side) else -self.ph
+            fwd = ph if not self.near(side) else -ph
             return (self.cx + self.d * (0.6 + fwd * 3.2), self.hip_y - 1.4 - abs(fwd) * 0.4)
-        fwd = -self.ph * side
+        fwd = -ph * side
         return (self.cx + side * (self.sh_w + 2.1 - fwd * 0.3), self.hip_y - 1.6 - fwd * 0.6)
 
     def hip(self, side):
@@ -808,17 +924,46 @@ class Rig(object):
         return (float(self.d), 0.0)
 
 
-def rig(ox, oy, direction, frame, build=1.0, bob=None, step=None, head=1.0):
+def rig(ox, oy, direction, frame, build=1.0, bob=None, step=None, head=1.0, main=None, attack=None,
+        long=0.0):
     """Lay out one frame. `build` scales the body's width -- 1.3 is a bruiser,
     0.85 a waif -- and `head` the skull, for the few characters whose hat or
     hair needs headroom (a smaller skull sits lower; the chin never moves).
 
-    The walk is stand / stride / stand / stride, with a one-unit hop on the
-    strides; frame 0 is the idle pose.
+    The walk is stand / stride / passing / stride, with a one-unit hop on the
+    strides; frame 0 is the standing pose. The pose being drawn (see "Poses")
+    is laid out here too: standing idle, the shoulders and head rise with the
+    breath (`r.breath`, up to a unit, the feet where they were); for an attack
+    the body leans back ("ready") or into the blow ("strike", with a step),
+    and the arm that `main` names (a side, -1 or +1; the near arm in profile
+    and both head-on if it names none; 0 for neither, by a function that
+    places its own arms with `rig_arm_to`) is raised or thrust out by
+    `arm_pts`, so whatever is held at `hand_at` goes with it. `attack` says
+    what kind of blow it is (see ATTACKS: "swing", "thrust", "cast", "shoot",
+    "throw"), which is where that hand goes for each pose and how what it
+    holds is turned (`weapon_angle`), and `long` how long that thing is from
+    the hand to its tip, so that a blow in profile keeps it inside the tile
+    (a long blade cuts down steeper, a long gun is held further back). All
+    three can be set on the rig after it is made (`r.main`, `r.attack`,
+    `r.long`), by a function that needs its facing to say which side.
+    `r.wind` is which way what
+    hangs is blown: the stride's phase walking, a little with the breath, back
+    for "ready" and forward hard for "strike".
     """
+    p = _POSE if _RIG_POSES else POSES[0]
+    if _RIG_POSES:
+        _POSE.rigged = True
     r = Rig()
+    r._pose = p
+    r.act = p.kind if p.acting else None
+    r.breath = p.breath
+    r.main = main
+    r.attack = attack
+    r.long = long
     r.frame = frame
     r.ph = [0, 1, 0, -1][frame] if step is None else step / 3.0
+    if step is None and p.strike:
+        r.ph = 1.0                               # a step into the blow
     r.step = r.ph * 3.0
     r.bob = [0, -1, 0, -1][frame] if bob is None else bob
     r.build = build
@@ -826,14 +971,25 @@ def rig(ox, oy, direction, frame, build=1.0, bob=None, step=None, head=1.0):
     r.base_y = oy + 54 + r.bob
     r.d = {DOWN: 0, UP: 0, LEFT: -1, RIGHT: 1}[direction]
     r.back = direction == UP
+    r.wind = r.ph
+    r.lean = 0.0
+    rise = r.breath
+    if p.idle:
+        r.wind = 0.6 * r.breath
+    elif p.ready:
+        r.lean, r.wind = -0.8 * r.d, -0.7
+        rise = 0.7 if not r.d else 0.3
+    elif p.strike:
+        r.lean, r.wind = 1.4 * r.d, 1.8
+        rise = -0.8 if not r.d else -0.3         # down into it
     r.head_ry = HEAD_RY * head
     r.head_rx = HEAD_RX * head
-    r.chin_y = r.base_y - 22.3
+    r.chin_y = r.base_y - 22.3 - rise
     r.head_cy = r.chin_y - r.head_ry
-    r.hx = r.cx + r.d * 1.0
-    r.sh_y = r.base_y - 20.0
+    r.hx = r.cx + r.d * 1.0 + r.lean
+    r.sh_y = r.base_y - 20.0 - rise * 0.8
     r.neck_y = r.sh_y - 1.5
-    r.waist_y = r.base_y - 14.0
+    r.waist_y = r.base_y - 14.0 - rise * 0.3
     r.hip_y = r.base_y - 10.0
     r.sh_w = 6.4 * build
     r.hip_w = 6.9 * build
@@ -874,9 +1030,10 @@ def torso_shape(r, top=None, bottom=None, w=None, hw=None):
     bot = r.hip_y + 0.5 if bottom is None else bottom
     cx, d = r.cx, r.d
     if d:
-        return Poly([(cx - d * 3.6, top), (cx + d * 2.8, top), (cx + d * 4.5, top + 1.7),
+        ln = r.lean * 0.8
+        return Poly([(cx - d * 3.6 + ln, top), (cx + d * 2.8 + ln, top), (cx + d * 4.5 + ln, top + 1.7),
                      (cx + d * 5.0, bot - 1.2), (cx + d * 4.5, bot), (cx - d * 4.3, bot),
-                     (cx - d * 4.8, bot - 1.2), (cx - d * 4.7, top + 1.4)])
+                     (cx - d * 4.8, bot - 1.2), (cx - d * 4.7 + ln, top + 1.4)])
     w = r.sh_w if w is None else w
     hw = r.hip_w if hw is None else hw
     return Poly([(cx - w + 1.8, top), (cx + w - 1.8, top), (cx + w - 0.3, top + 1.1),
@@ -914,6 +1071,20 @@ def arm_pts(r, side, reach=0.0, lift=0.0, out=0.0):
     hand away from the body (something carried at arm's length)."""
     sx, sy = r.shoulder(side)
     hx, hy = r.hand(side)
+    if r.act and r.swings(side) and r.attack in ATTACKS:
+        # the arm an attack of this kind is made with: where its hand is in this pose
+        fwd, up = ATTACKS[r.attack][r.act][0 if r.d else (2 if r.back else 1)]
+        if r.d:
+            fwd = _in_tile(r)[0]
+        return arm_to(r, side, sx + (r.d if r.d else side) * fwd, sy - up)
+    if r.act and r.swings(side):
+        # the arm an attack is made with: raised and drawn back, or thrust out (see "Poses")
+        if r.act == "strike":
+            reach, lift = reach + (1.0 if r.d else 0.9), lift + 0.6
+        else:
+            reach, lift, out = reach - (0.25 if r.d else 0.0), lift + 3.4, out + (0.0 if r.d else 0.8)
+    elif r.breath:
+        lift += 0.5 * r.breath
     if r.d:
         hx += r.d * (reach * 4.0 + out)
     else:
@@ -925,7 +1096,7 @@ def arm_pts(r, side, reach=0.0, lift=0.0, out=0.0):
 
 
 def rig_arms(r, draw, sleeve, glove=None, light=None, reach=0.0, sides=(-1, 1),
-             layer=None, cuff=None, hand_r=2.2, hands=True, out=0.0):
+             layer=None, cuff=None, hand_r=2.2, hands=True, out=0.0, lift=0.0):
     """Thin arms ending in round hands.
 
     `reach` brings the hands in front of the body (a cast, a lunge). `layer`
@@ -940,7 +1111,7 @@ def rig_arms(r, draw, sleeve, glove=None, light=None, reach=0.0, sides=(-1, 1),
             continue
         if layer == "near" and r.d and not near:
             continue
-        s, e, w, h = arm_pts(r, side, reach, 0.0, out)
+        s, e, w, h = arm_pts(r, side, reach, lift, out)
         col = sleeve if near else shade(sleeve, 0.6)
         aw = 2.2 * min(r.build, 1.3)
         cel(draw, Limb([s, e, w], [aw, aw * 0.9, aw * 0.82]), col, sh=(0.8, 0.4))
@@ -964,16 +1135,139 @@ def hand_at(r, side, reach=0.0, lift=0.0, out=0.0):
     return arm_pts(r, side, reach, lift, out)[3]
 
 
+ARM_LEN = 9.0     # shoulder to hand, about; an arm reaches a little further before it looks pulled
+
+# The kinds of attack a rig knows how to pose (rig's `attack`): where the attacking hand is, from
+# its shoulder, drawn back ("ready") and in the blow ("strike"), as (ahead, up) in profile and
+# (out from the body, up) head-on and from behind; and how what it holds lies then (WEAPON_TURNS).
+#   swing   a sword, an axe, a hammer, a claw: up behind the head, then down across in front
+#   thrust  a spear, a rapier, a fist: drawn back at the hip, then straight out
+#   cast    a spell from a hand, a wand or a staff: gathered up by the shoulder, then pushed out
+#   shoot   a gun, a bow, a crossbow: levelled, then kicked back by the shot
+#   throw   a bomb, a knife, a flask: back over the shoulder, then let go low in front
+ATTACKS = {
+    "swing": {"ready": ((-7.0, 3.0), (5.0, 5.0), (5.0, 5.0)), "strike": ((8.6, -3.6), (-4.6, -4.6), (4.6, -2.8))},
+    "thrust": {"ready": ((-4.5, -2.4), (1.6, -1.6), (1.6, -1.0)), "strike": ((10.0, -1.6), (-3.4, -3.6), (-1.6, 2.6))},
+    "cast": {"ready": ((4.6, 3.2), (4.2, 4.4), (4.2, 4.4)), "strike": ((9.6, -0.4), (-1.6, -2.6), (2.6, 4.4))},
+    "shoot": {"ready": ((8.0, -1.4), (-2.2, -3.0), (1.2, 1.4)), "strike": ((6.2, -0.4), (-2.2, -1.8), (1.2, 2.6))},
+    "throw": {"ready": ((-6.6, 3.6), (4.6, 5.4), (4.6, 5.4)), "strike": ((8.8, -2.8), (-4.4, -4.6), (3.2, 3.6))},
+}
+# What the attacking hand holds, for each: its angle (degrees, 0 pointing ahead in profile or out to
+# its own side head-on, 90 down the screen) in profile, head-on and from behind, and how long it is
+# drawn head-on and from behind (pointing at us or away, it is foreshortened)
+WEAPON_TURNS = {
+    "swing": {"ready": (-128, -76, -76, 1.0), "strike": (12, 130, -36, 0.82)},
+    "thrust": {"ready": (-4, 112, -70, 0.74), "strike": (2, 100, -82, 0.7)},
+    "cast": {"ready": (-82, -84, -84, 1.0), "strike": (-48, -112, -100, 0.92)},
+    "shoot": {"ready": (0, 102, -98, 0.72), "strike": (-9, 96, -104, 0.7)},
+    "throw": {"ready": (-120, -70, -70, 1.0), "strike": (20, 120, -40, 0.82)},
+}
+
+
+def _in_tile(r):
+    """In profile, how far ahead of its shoulder the attacking hand is and the angle of what it
+    holds (from straight ahead, down positive), for the pose and the kind of attack, with a thing
+    `r.long` units long kept inside the tile: one swung or thrown is turned further down, one
+    thrust or shot is held further back."""
+    fwd = ATTACKS[r.attack][r.act][0][0]
+    ang = WEAPON_TURNS[r.attack][r.act][0]
+    if not r.long or abs(ang) > 90:
+        return fwd, ang
+    room = TILE_REACH - 1.4 - abs(r.lean) * 0.8 - 0.4      # from the shoulder to the tile's edge, ahead
+    if fwd + r.long * math.cos(math.radians(ang)) <= room:
+        return fwd, ang
+    if r.attack in ("swing", "throw"):
+        c = max(0.3, min(1.0, (room - fwd) / r.long))
+        return fwd, math.copysign(math.degrees(math.acos(c)), ang if ang else 1.0)
+    return max(1.5, room - r.long * math.cos(math.radians(ang))), ang
+
+
+def weapon_angle(r, side, rest, sway=4.0):
+    """The angle to draw what a hand holds at: `rest` (the angle it is held at standing, which
+    the breath lifts by `sway` degrees at its peak) unless this is the hand an attack is being
+    made with and the rig knows what kind (rig's `attack`), when it is that attack's own for the
+    pose, mirrored for the facing or the side."""
+    if r.act and r.swings(side) and r.attack in WEAPON_TURNS:
+        t = WEAPON_TURNS[r.attack][r.act]
+        if r.d:
+            a = _in_tile(r)[1]
+            return a if r.d > 0 else 180.0 - a
+        a = t[2] if r.back else t[1]
+        return a if side > 0 else 180.0 - a
+    k = (r.d if r.d else side)
+    return rest - k * sway * r.breath
+
+
+def second_grip(at, ang, back=2.9):
+    """Where the other hand holds a thing gripped at `at` and pointing along `ang`: `back` units
+    behind the first hand, on the hilt or the haft. For a two-handed weapon: draw the second arm to
+    it with rig_arm_to, then its hand over the hilt."""
+    a = math.radians(ang)
+    return (at[0] - math.cos(a) * back, at[1] - math.sin(a) * back)
+
+
+def weapon_scale(r, side):
+    """How long to draw what a hand holds, of its own length: all of it, but in an attack made
+    toward us or away, where it is seen end on."""
+    if r.act and r.swings(side) and r.attack in WEAPON_TURNS and not r.d:
+        return WEAPON_TURNS[r.attack][r.act][3]
+    return 1.0
+
+
+def arm_to(r, side, x, y, stretch=1.3):
+    """Shoulder, elbow, wrist and hand centre of an arm whose hand is at (x, y): for a pose the
+    rig's own arms don't have (a sword over the head, a hand thrown out to cast). The elbow
+    bends down and away from the body; a hand further off than an arm is long is brought in
+    (`stretch` arm's lengths at the most: 1.3, or up to 1.7 for a hand that has to show past a head
+    wider than the arm is long)."""
+    sx, sy = r.shoulder(side)
+    dx, dy = x - sx, y - sy
+    ln = math.hypot(dx, dy) or 1.0
+    if ln > ARM_LEN * stretch:
+        x, y = sx + dx / ln * ARM_LEN * stretch, sy + dy / ln * ARM_LEN * stretch
+        dx, dy, ln = x - sx, y - sy, ARM_LEN * stretch
+    off = math.sqrt(max(0.0, (ARM_LEN / 2.0) ** 2 - (ln / 2.0) ** 2))
+    nx, ny = -dy / ln, dx / ln
+    away = side if not r.d else -r.d
+    if ny * 2.0 + nx * away < 0:
+        nx, ny = -nx, -ny
+    ex, ey = (sx + x) / 2.0 + nx * off, (sy + y) / 2.0 + ny * off
+    return (sx, sy), (ex, ey), (x - dx / ln, y - dy / ln), (x, y)
+
+
+def rig_arm_to(r, draw, side, x, y, sleeve, glove=None, cuff=None, hand=True, hand_r=2.2, stretch=1.3):
+    """Draw one arm with its hand at (x, y) (see arm_to), and say where the hand ended up. With
+    `hand=False` the hand is left for rig_hand_at, after whatever it holds."""
+    s, e, w, h = arm_to(r, side, x, y, stretch)
+    near = r.near(side)
+    aw = 2.2 * min(r.build, 1.3)
+    cel(draw, Limb([s, e, w], [aw, aw * 0.9, aw * 0.82]), sleeve if near else shade(sleeve, 0.6),
+        sh=(0.8, 0.4))
+    if cuff is not None:
+        cel(draw, Ell(w[0], w[1] + 0.2, aw * 0.95, 1.0), cuff, sh=None)
+    if hand:
+        rig_hand_at(r, draw, side, h, glove if glove is not None else shade(sleeve, 1.5), hand_r)
+    return h
+
+
+def rig_hand_at(r, draw, side, at, glove, hand_r=2.2):
+    """A hand at a point: the grip over whatever an arm drawn with rig_arm_to holds."""
+    cel(draw, Ell(at[0], at[1], hand_r, hand_r), glove if r.near(side) else shade(glove, 0.5),
+        sh=(0.6, 0.6))
+    return at
+
+
 def rig_robe(r, draw, cloth, trim=None, flare=3.0, hem=None, top=None, dark=None, split=False):
     """A robe or dress from the shoulders to just above the feet."""
     cx, d = r.cx, r.d
     top = r.sh_y - 2.4 if top is None else top
     hem = r.base_y - 2.6 if hem is None else hem
-    sway = r.ph * 0.8
+    sway = r.wind * 0.8
     if d:
-        shape = Poly([(cx - d * 3.4, top), (cx + d * 2.6, top), (cx + d * 4.3, top + 1.8),
+        ln = r.lean * 0.8
+        shape = Poly([(cx - d * 3.4 + ln, top), (cx + d * 2.6 + ln, top), (cx + d * 4.3 + ln, top + 1.8),
                       (cx + d * (4.6 + flare * 0.5) + sway * d, hem),
-                      (cx - d * (4.6 + flare * 0.8) - sway * d, hem), (cx - d * 4.5, top + 1.5)])
+                      (cx - d * (4.6 + flare * 0.8) - sway * d, hem), (cx - d * 4.5 + ln, top + 1.5)])
     else:
         w = r.sh_w
         shape = Poly([(cx - w + 1.8, top), (cx + w - 1.8, top), (cx + w - 0.3, top + 1.1),
@@ -1389,7 +1683,7 @@ def rig_cape(r, draw, cloth, lining=None, layer=None, length=None, width=1.0):
         return
     if layer == "over" and not r.back:
         return
-    sway = r.ph * 1.2
+    sway = r.wind * 1.2
     bottom = r.base_y - 1.8 if length is None else length
     cx, d = r.cx, r.d
     w = r.sh_w * width
@@ -1654,6 +1948,247 @@ def leaf(draw, x, y, ang, length, width, color, vein=True):
 
 
 # ---------------------------------------------------------------------------
+# Light and motion
+#
+# What is magic glows, and what is swung leaves an arc: the two things that say
+# "fantasy MMO" from a screen away. Both are see-through, so each is drawn on a
+# layer of its own and laid over the frame (drawn straight onto it, a clear
+# colour replaces what is under it).
+#   - A glow goes on BEFORE the thing that glows when it is a halo round it, and
+#     after it when it is a shine on it. Keep it small (a rune, an eye, a gem, a
+#     blade's edge): a halo the size of the figure is fog.
+#   - An arc belongs to the strike's frame alone, between where the weapon was
+#     (ready) and where it is, and stays inside the tile.
+# ---------------------------------------------------------------------------
+
+def glow(draw, x, y, rad, color, strength=1.0, rings=3, squash=1.0):
+    """A soft light at (x, y): rings of the colour, each wider and fainter, the nearest a cel
+    step lighter. Not inked. Its outermost ring is fainter than what counts as drawn (an alpha of
+    32: the lint's and the tests' line), so a halo's rim near the tile's edge or the frame's top is
+    not the figure reaching there; its inner rings are."""
+    layer = draw.sub()
+    for i in range(rings, 0, -1):
+        k = i / float(rings)
+        a = int(max(0, min(255, (152 - 124 * k) * strength)))
+        if i == rings:
+            a = min(a, 28)
+        Ell(x, y, rad * k, rad * k * squash).draw(layer, fill=tuple(color[:3]) + (a,))
+    draw.merge(layer)
+
+
+def shine(draw, shape, color, strength=0.5):
+    """A wash of light over a shape: an enchanted blade, a lit visor, a spell in a hand."""
+    layer = draw.sub()
+    shape.draw(layer, fill=tuple(color[:3]) + (int(255 * strength),))
+    draw.merge(layer)
+
+
+def _rim_of(color, gain=1.6, lift=0.35, dim=0.72):
+    """The line round an arc or a flash of `color`: a deeper, richer tone of it. For a colour near
+    white (a wind's blade, a frost's flash) that would still be pale, and the mark gone on snow:
+    its rim is a good deal darker, and takes a cool hue if the colour has none of its own."""
+    h, sat, v = _hsv(color)
+    if sat < 0.22:
+        return _from_hsv(h if sat > 0.06 else 0.58, min(1.0, sat * gain + lift + 0.12), v * 0.5)
+    return _from_hsv(h, min(1.0, sat * gain + lift), v * dim)
+
+
+def zigzag(p0, p1, kinks=4, amp=2.2, lead=1.0):
+    """The points of a jagged line from p0 to p1, for `bolt`: `kinks` corners thrown alternately
+    `amp` units to either side of the straight line (`lead` 1 or -1: which side first), each a
+    little off the even step so it is lightning and not a saw."""
+    (x0, y0), (x1, y1) = p0, p1
+    dx, dy = x1 - x0, y1 - y0
+    ln = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / ln, dx / ln
+    pts = [p0]
+    for i in range(1, kinks + 1):
+        t = (i + (0.18 if i % 2 else -0.14)) / float(kinks + 1)
+        k = lead * (1 if i % 2 else -1) * amp * (1.0 if i % 3 else 0.7)
+        pts.append((x0 + dx * t + nx * k, y0 + dy * t + ny * k))
+    return pts + [p1]
+
+
+def slash_pts(cx, cy, rad, a0, a1, width, squash=1.0):
+    """The outline of a swung weapon's arc round (cx, cy), from angle a0 to a1 (degrees, y down,
+    the way arc_pts measures): thin where the swing began, `width` at its widest two thirds of
+    the way round, and to a point at the blade."""
+    n = max(8, int(abs(a1 - a0) / 9.0))
+    outer, inner = [], []
+    for i in range(n + 1):
+        t = i / float(n)
+        w = width * (math.sin(math.pi * min(1.0, t * 1.15) ** 1.6) * 0.92 + 0.08 * (1.0 - t))
+        a = math.radians(a0 + (a1 - a0) * t)
+        outer.append((cx + rad * math.cos(a), cy + rad * math.sin(a) * squash))
+        inner.append((cx + (rad - w) * math.cos(a), cy + (rad - w) * math.sin(a) * squash))
+    return outer + inner[::-1]
+
+
+def slash(draw, cx, cy, rad, a0, a1, color=(255, 255, 255), width=3.2, strength=0.85, squash=1.0, rim=None):
+    """A weapon's arc through the air, for a strike's frame: a see-through crescent in the
+    colour, a brighter core along its leading edge, and a thin line of `rim` (a deeper tone of
+    the colour unless given) round its outside, which is what holds it on snow and sand.
+    `squash` flattens it for a swing seen from above or coming at the camera."""
+    if rim is None:
+        rim = _rim_of(color)
+    layer = draw.sub()
+    Poly(slash_pts(cx, cy, rad + 0.7, a0, a1, width + 1.2, squash)).draw(layer, fill=tuple(rim[:3]) + (int(205 * strength),))
+    Poly(slash_pts(cx, cy, rad, a0, a1, width, squash)).draw(layer, fill=tuple(color[:3]) + (int(215 * strength),))
+    Poly(slash_pts(cx, cy, rad - 0.2, a0 + (a1 - a0) * 0.25, a1, width * 0.45, squash)).draw(
+        layer, fill=tuple(mix(color, (255, 255, 255), 0.75)) + (int(250 * strength),))
+    draw.merge(layer)
+
+
+def burst(draw, x, y, rad, color, points=6, rot=0.0, strength=0.9, core=(255, 255, 255), rim=None, fat=1.0):
+    """A flash: a muzzle's, a spell leaving a hand, a blow landing. A star of long and short
+    rays in the colour, see-through, with a hot core, on a slightly bigger star of `rim` (a
+    deeper tone of the colour unless given; False for none), which is what holds a pale flash on
+    snow, sand and white cloth. `fat` thickens its rays (1.6 for a flash that has a prop drawn
+    over its heart, where thin rays alone are a few stray pixels at the game's size)."""
+    def rays(r0):
+        pts = []
+        for i in range(points * 2):
+            a = math.radians(rot + i * 180.0 / points)
+            rr = r0 * (1.0 if i % 4 == 0 else 0.7) if i % 2 == 0 else r0 * min(0.62, 0.32 * fat)
+            pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
+        return Poly(pts)
+
+    layer = draw.sub()
+    if rim is not False:
+        if rim is None:
+            rim = _rim_of(color, 1.5, 0.3, 0.7)
+        rays(rad + 0.9).draw(layer, fill=tuple(rim[:3]) + (int(190 * strength),))
+    rays(rad).draw(layer, fill=tuple(color[:3]) + (int(225 * strength),))
+    Ell(x, y, rad * 0.36, rad * 0.36).draw(layer, fill=tuple(core[:3]) + (int(245 * strength),))
+    draw.merge(layer)
+
+
+def gout(draw, x, y, ang, length, width, colors=FIRE, strength=0.95, rim=None):
+    """What a strike sends along its aim from (x, y): a tongue of fire, a jet of water, a lance of
+    light, `length` long toward `ang` (degrees, 0 to the right, 90 down the screen) and `width`
+    either side at its fattest, a third of the way out. Three tones, the hottest at its heart
+    (`colors`: outside, middle, heart), on a rim of a deeper tone. It is what tells a caster's
+    strike from its ready: the thing thrown, not the star behind the prop."""
+    def tongue(k):
+        ln, w = length * (0.35 + 0.65 * k), width * k
+        return Poly(xform([(0.0, -0.3 * w), (0.22 * ln, -w), (0.56 * ln, -0.72 * w), (ln, 0.0),
+                           (0.56 * ln, 0.72 * w), (0.22 * ln, w), (0.0, 0.3 * w)], x, y, ang))
+    if rim is None:
+        h, sat, v = _hsv(colors[0])
+        rim = _from_hsv(h, min(1.0, sat * 1.3 + 0.2), v * 0.66)
+    layer = draw.sub()
+    Poly(xform([(-0.6, -0.3 * width - 0.5), (0.22 * length, -width - 0.8), (0.56 * length, -0.72 * width - 0.7),
+                (length + 1.0, 0.0), (0.56 * length, 0.72 * width + 0.7), (0.22 * length, width + 0.8),
+                (-0.6, 0.3 * width + 0.5)], x, y, ang)).draw(layer, fill=tuple(rim[:3]) + (int(200 * strength),))
+    for k, col, a in ((1.0, colors[0], 235), (0.66, colors[1], 245), (0.36, colors[2], 255)):
+        tongue(k).draw(layer, fill=tuple(col[:3]) + (int(a * strength),))
+    draw.merge(layer)
+
+
+def comet(draw, x, y, ang, length, width, colors=FIRE, strength=0.95, rim=None):
+    """A thrown thing in flight, its head at (x, y) and flying along `ang`: fat at the head, its
+    tail streaming `length` back the way it came. A `gout` is fat by the hand and points at the
+    target; this is the shot once it has left, which is what the strike's frame shows of something
+    hurled. Leave a gap between it and the hand that threw it, and keep it clear of the body: level
+    with the mouth it is a mug being drunk from, and in front of the legs a ball at the feet."""
+    gout(draw, x, y, ang + 180.0, length, width, colors, strength, rim)
+
+
+def puff(draw, x, y, rad, color=(226, 226, 232), strength=0.85, drift=0.0):
+    """A puff of smoke, steam or dust at (x, y): three lobes of the colour, see-through, the top
+    one a step lighter and `drift` units off to one side as it rises. For a barrel after its shot,
+    a stack, a vent, a foot that has just come down. Small (a `rad` of 2 to 3.5): a cloud the size
+    of the head is a second head."""
+    layer = draw.sub()
+    a = int(210 * strength)
+    for (dx, dy, k, col) in ((-0.55, 0.25, 0.72, shade(color, 0.5)), (0.5, 0.1, 0.8, color),
+                             (drift * 0.6, -0.55, 0.66, lit(color, 0.6))):
+        Ell(x + dx * rad, y + dy * rad, rad * k, rad * k * 0.9).draw(layer, fill=tuple(col[:3]) + (a,))
+    draw.merge(layer)
+
+
+def flare(draw, x, y, rad, colors=FIRE, strength=0.95, rim=None):
+    """What a strike sends straight at the camera, or straight away from it: the same thing `gout`
+    throws along an aim, seen end on. A round ball of the element in three tones, the hottest at
+    its heart and a little up and to the left of the middle (it is coming at us), on a rim of a
+    deeper tone. Put it low in front of the body head-on, and pick `colors` against the robe behind
+    it; from behind, beside the head (`beside_head`), smaller."""
+    if rim is None:
+        h, sat, v = _hsv(colors[0])
+        rim = _from_hsv(h, min(1.0, sat * 1.3 + 0.2), v * 0.66)
+    layer = draw.sub()
+    Ell(x, y, rad + 0.8, rad + 0.8).draw(layer, fill=tuple(rim[:3]) + (int(200 * strength),))
+    for k, col, a, off in ((1.0, colors[0], 235, 0.0), (0.68, colors[1], 245, 0.12), (0.36, colors[2], 255, 0.22)):
+        Ell(x - rad * off, y - rad * off, rad * k, rad * k).draw(layer, fill=tuple(col[:3]) + (int(a * strength),))
+    draw.merge(layer)
+
+
+def beside_head(r, side, up=0.0, out=3.0):
+    """A point clear of the head on one side (-1 screen left, +1 right), level with the shoulders
+    (`up` units higher): where a blow made away from the camera can be seen. From behind the body
+    and the head, half the figure, hide whatever happens in front of them; what shows of a strike
+    is what reaches out past the head here. `out` is how far past the head's edge."""
+    return (r.hx + side * (r.head_rx + out), r.sh_y - 2.0 - up)
+
+
+def rune(draw, x, y, size, color, kind=0, width=0.7):
+    """A small sigil in lines of light: on a blade, a plate, a banner. Four kinds."""
+    k = size
+    shapes = (
+        [[(0, -1), (0, 1)], [(-0.7, -0.2), (0, -1), (0.7, -0.2)]],                      # an arrow up
+        [[(-0.6, -1), (-0.6, 1)], [(-0.6, -1), (0.6, -0.3), (-0.6, 0.3)]],               # a thorn
+        [[(-0.7, -1), (0.7, 1)], [(0.7, -1), (-0.7, 1)]],                                # a cross
+        [[(0, -1), (0.8, 0), (0, 1), (-0.8, 0), (0, -1)]],                               # a diamond
+    )[kind % 4]
+    for line in shapes:
+        stroke(draw, [(x + u * k, y + v * k) for (u, v) in line], width, color)
+
+
+def pauldron(r, draw, side, color, trim=None, size=1.0, tiers=2, spike=None, lw=1.0, drop=None, out=None):
+    """A shoulder plate, big: a domed cap rimmed in `trim` along its foot, wider than the arm and
+    standing off the shoulder, and plain plates lapping down the arm under it. `spike` is a colour
+    for a horn off its top. `drop` and `out` move it down the arm and away from the body, for a
+    head wide enough to hide it (a helmet, a hood, a bubble: over about 13 units; a rig whose
+    `head` is scaled up gets a little of both unasked, but a helmet drawn wider than the skull
+    needs them said). Draw it after the arm it sits on and before the head."""
+    sx, sy = r.shoulder(side)
+    # (left unsaid, a head scaled up past the rig's own gets the plate a little down and out)
+    wide = max(0.0, r.head_rx - HEAD_RX * 1.04)
+    sy += (wide * 0.6 if drop is None else drop)
+    sx += (side if not r.d else -r.d) * (wide * 0.8 if out is None else out)
+    near = r.near(side)
+    col = color if near else shade(color, 0.6)
+    tr = None if trim is None else (trim if near else shade(trim, 0.6))
+    if r.d:
+        # in profile the shoulder is under the chin: the cap sits on the upper arm, where it shows
+        ox, k = -r.d * 0.8, 0.86 * size
+        sy += 2.4 * size
+    else:
+        ox, k = side * 1.6 * size, size
+    out = side if not r.d else -r.d * 0.3            # which way the plates lap
+    # the plates under the cap, each a little further down the arm and a tone darker
+    for i in range(tiers - 1, 0, -1):
+        w, h = (5.0 - i * 0.6) * k, (3.4 - i * 0.3) * k
+        px, py = sx + ox + out * i * 1.1 * k, sy - 1.5 * k + i * 2.2 * k
+        cel(draw, Poly(arc_pts(px, py, w, h, 180, 360, 12) + [(px + w * 0.9, py + h * 0.5), (px - w * 0.9, py + h * 0.5)]),
+            shade(col, 0.45), sh=(0.9, 0.6), lw=lw)
+    # the cap: a dome, rimmed along its foot, a glint where the light catches it
+    w, h = 5.2 * k, 3.7 * k
+    px, py = sx + ox, sy - 1.5 * k
+    cel(draw, Poly(arc_pts(px, py, w, h, 180, 360, 14) + [(px + w * 0.94, py + h * 0.5), (px - w * 0.94, py + h * 0.5)]),
+        col, sh=(1.0, 0.8), hi=(0.8, 0.7), lw=lw)
+    if tr is not None:
+        cel(draw, Poly([(px - w * 0.97, py + h * 0.14), (px + w * 0.97, py + h * 0.14),
+                        (px + w * 0.93, py + h * 0.52), (px - w * 0.93, py + h * 0.52)]), tr, sh=(0.0, 0.5), lw=0.6)
+    if near:
+        Ell(px - w * 0.36, py - h * 0.5, w * 0.2, h * 0.14).draw(draw, fill=lit(col, 1.6))
+    if spike is not None:
+        cy = py - h
+        cel(draw, Poly([(px - 1.3 * k, cy + 1.0), (px + 1.3 * k, cy + 1.0), (px + out * 1.8 * k, cy - 3.4 * k)]),
+            spike if near else shade(spike, 0.6), sh=(0.5, 0.0), lw=0.7)
+
+
+# ---------------------------------------------------------------------------
 # Creatures
 #
 # The non-humanoids (beasts, monsters, mythological animals) have bodies of
@@ -1662,6 +2197,42 @@ def leaf(draw, x, y, ang, length, width, color, vein=True):
 # ---------------------------------------------------------------------------
 
 TOOTH = (252, 250, 240)
+
+
+class Carry(object):
+    """How a creature's body is carried in the pose being drawn, for one that lays itself out
+    (`carry(direction)`), in the measures a rig uses so the roster moves alike:
+
+      p        the pose (asking for it makes every column the function's own)
+      d        the facing: -1 left, +1 right, 0 head-on or from behind
+      breath   0, 0.5, 1 through a breath (0 outside idle)
+      rise     how far the chest and head are up: with the breath (a unit at its peak), up for
+               "ready" head-on, down into a "strike"
+      crouch   how far the whole body is down on its legs: gathered for "ready"
+      lean     how far the upper body is toward the facing: back for "ready", forward for "strike"
+      lunge    how far the whole body is thrown along the facing in a "strike" (the game throws the
+               figure a little further itself)
+      hop      how far its feet leave the ground in a "strike" head-on or from behind
+      wind     which way what hangs or trails is blown, as a rig's `wind`
+    """
+    __slots__ = ("p", "d", "breath", "rise", "crouch", "lean", "lunge", "hop", "wind")
+
+
+def carry(direction):
+    """See Carry. `m = carry(direction)`; then draw the body at `cx + m.lunge`, `base + m.crouch -
+    m.hop`, its chest `m.rise` higher and `m.lean` further along."""
+    m = Carry()
+    m.p = p = pose()
+    m.d = d = {DOWN: 0, UP: 0, LEFT: -1, RIGHT: 1}[direction]
+    m.breath = p.breath
+    m.rise, m.crouch, m.lean, m.lunge, m.hop, m.wind = p.breath, 0.0, 0.0, 0.0, 0.0, 0.6 * p.breath
+    if p.walking:
+        m.wind = (0, 1, 0, -1)[p.frame]
+    elif p.ready:
+        m.rise, m.crouch, m.lean, m.wind = (0.3 if d else 0.7), 1.6, -1.2 * d, -0.7
+    elif p.strike:
+        m.rise, m.lean, m.lunge, m.hop, m.wind = (-0.3 if d else -0.8), 1.8 * d, 2.6 * d, (0.0 if d else 1.6), 1.8
+    return m
 
 
 def creature_setup(ox, oy, direction, frame, bob=None):
@@ -1756,28 +2327,126 @@ def finish_frame(frame, scale=1):
     return add_contour(frame, scale=scale)
 
 
-def render_frame(draw_func, direction, frame_idx):
-    """One frame, supersampled, resampled to FRAME_SIZE and finished."""
+# How far the widest part of a frame may be from its middle, in authoring units: a character stays
+# inside its tile (CharacterRosterTest holds every frame to 26.6)
+TILE_REACH = 26.0
+
+
+def _moved(img, sx=1.0, sy=1.0, lean=0.0, dx=0.0, dy=0.0):
+    """A frame's picture scaled about the middle of its foot line, leaned (its top `lean` units
+    along x for every unit of height, the soles where they are) and shifted, in authoring units."""
+    k = img.size[0] / float(DRAW_SIZE)
+    x0, y0 = img.size[0] / 2.0, FOOT_LINE * k
+    # where each pixel of the result comes from: undo the shift, the lean, then the scale
+    #   x_in = (x - dx - lean (y0 - y) - x0) / sx + x0,   y_in = (y - dy - y0) / sy + y0
+    # (the lean is measured on the result's own height, which is near enough)
+    a, b = 1.0 / sx, lean / sx
+    c = (-dx * k - lean * y0 - x0) / sx + x0
+    e = 1.0 / sy
+    f = (-dy * k - y0) / sy + y0
+    return img.transform(img.size, Image.AFFINE, (a, b, c, 0.0, e, f), resample=Image.BICUBIC)
+
+
+def _box(img):
+    return img.getchannel("A").point(lambda v: 255 if v > 32 else 0).getbbox()
+
+
+def _fits(img, standing=None):
+    """Is this picture inside its tile and clear of its frame's top? Or, for one whose `standing`
+    picture is already wider or taller than that (a few are, by a hair), no wider and no taller
+    than standing."""
+    k = img.size[0] / float(DRAW_SIZE)
+    box = _box(img)
+    if not box:
+        return True
+    mid = img.size[0] / 2.0
+    left, right, top = mid - TILE_REACH * k, mid + TILE_REACH * k, 1.5 * k
+    was = _box(standing) if standing is not None else None
+    if was:
+        left, right, top = min(left, was[0]), max(right, was[2]), min(top, was[1])
+    return box[1] >= top and box[0] >= left and box[2] <= right
+
+
+def _pose_as_picture(img, pose, direction):
+    """The pose of a draw function that drew its standing frame for it (see "Poses"): the picture
+    breathing (stretched a little up from its feet), drawn back (squashed, leaning away) or
+    thrown forward (stretched and leaning into it, a little off the ground head-on). Whatever
+    would carry it out of its tile or its frame is tried smaller."""
+    d = {DOWN: 0, UP: 0, LEFT: -1, RIGHT: 1}[direction]
+    if pose.idle:
+        tries = [dict(sx=1.0 - 0.012 * pose.breath, sy=1.0 + 0.024 * pose.breath),
+                 dict(sx=1.0 - 0.02 * pose.breath, sy=1.0 - 0.012 * pose.breath)]
+    elif pose.ready:
+        tries = [dict(sx=1.02, sy=0.94, lean=-0.05 * d), dict(sy=0.94, lean=-0.03 * d), dict(sy=0.95),
+                 dict(sx=0.98, sy=0.95)]
+    elif pose.strike:
+        if d:
+            tries = [dict(sx=0.98, sy=1.05, lean=0.09 * d, dx=1.6 * d), dict(sy=1.03, lean=0.06 * d, dx=1.0 * d),
+                     dict(lean=0.05 * d), dict(sx=0.97, sy=1.02, lean=0.03 * d), dict(sx=0.95, sy=0.98, lean=0.03 * d)]
+        else:
+            tries = [dict(sx=0.98, sy=1.05, dy=-1.4), dict(sy=1.03, dy=-0.8), dict(sx=0.97, sy=1.02),
+                     dict(sx=1.03, sy=0.96), dict(sx=0.95, sy=0.97)]
+    else:
+        return img
+    for how in tries:
+        out = _moved(img, **how)
+        if _fits(out, img):
+            return out
+    return _moved(img, **tries[-1])
+
+
+def _draw_frame(draw_func, direction):
     scale = RENDER_SIZE // DRAW_SIZE
-    frame_img = Image.new("RGBA", (RENDER_SIZE, RENDER_SIZE), CLEAR)
-    frame_draw = ScaledDraw(ImageDraw.Draw(frame_img), scale, frame_img)
-    draw_func(frame_draw, 0, HEADROOM, direction, frame_idx)
+    img = Image.new("RGBA", (RENDER_SIZE, RENDER_SIZE), CLEAR)
+    draw_func(ScaledDraw(ImageDraw.Draw(img), scale, img), 0, HEADROOM, direction, _POSE.frame)
+    return img
+
+
+def render_frame(draw_func, direction, col):
+    """One frame, supersampled, resampled to FRAME_SIZE and finished: column `col` of the sheet
+    (see "Poses"), facing `direction`.
+
+    A function that neither asked for the pose nor stands on a rig drew its standing frame, which
+    is moved as a picture. So is one whose rig laid the pose out by itself and carried something
+    out of its tile or its frame doing it (a staff as tall as the frame, thrust forward), or moved
+    nothing at all (a creature that takes a rig for its head alone): it is drawn again standing. A function that asked for the pose answers for where it draws: the
+    lint and the roster's tests hold it to its tile."""
+    global _POSE, _RIG_POSES
+    _POSE = POSES[col]
+    _POSE.asked = _POSE.rigged = False
+    try:
+        frame_img = _draw_frame(draw_func, direction)
+        if not _POSE.asked and not _POSE.rigged:
+            frame_img = _pose_as_picture(frame_img, _POSE, direction)
+        elif not _POSE.asked and _POSE.kind != "walk":
+            _RIG_POSES = False
+            try:
+                standing = _draw_frame(draw_func, direction)
+            finally:
+                _RIG_POSES = True
+            # (or the rig was asked for and what is drawn doesn't hang off it: nothing moved)
+            if not _fits(frame_img, standing) or frame_img.tobytes() == standing.tobytes():
+                frame_img = _pose_as_picture(standing, _POSE, direction)
+    finally:
+        _POSE = POSES[0]
     return finish_frame(frame_img.resize((FRAME_SIZE, FRAME_SIZE), Image.LANCZOS))
 
 
 def render_sheet(draw_func):
     img = Image.new("RGBA", (IMG_W, IMG_H), CLEAR)
     for direction in range(ROWS):
-        for frame_idx in range(COLS):
-            img.paste(render_frame(draw_func, direction, frame_idx),
-                      (frame_idx * FRAME_SIZE, direction * FRAME_SIZE))
+        for col in range(COLS):
+            img.paste(render_frame(draw_func, direction, col),
+                      (col * FRAME_SIZE, direction * FRAME_SIZE))
     return img
 
 
 def generate_character(name, draw_func):
     """Generate a character sprite sheet at sprites/<name>.png.
 
-    draw_func(draw, ox, oy, direction, frame) authors in the DRAW_SIZE (64px)
+    draw_func(draw, ox, oy, direction, frame) is called for each of the sheet's
+    eight columns in each facing (see "Poses": `frame` is the walk's, and the
+    column's pose is `pose()`'s or the rig's). It authors in the DRAW_SIZE (64px)
     space, everything hung off (ox, oy), which is how the frame is placed over
     it (HEADROOM). Each frame is drawn on its own canvas, so nothing bleeds
     between cells, rendered supersampled at RENDER_SIZE through ScaledDraw,

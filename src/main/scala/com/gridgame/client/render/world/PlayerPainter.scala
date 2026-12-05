@@ -23,16 +23,26 @@ import java.util.UUID
  * town wants us (we broke its peace, and they are after us), and whoever a town wants has their plate
  * lettered WANTED (WorldOverlayPainter; design/mmo.md, *Townsfolk*). Whoever is drunk sways as they stand
  * and walk, their figure leaning from side to side about their feet, and hops as they hiccup; whoever has
- * just drunk is drawn drinking it (DrunkPainter, DrunkLook; design/mmo.md, *Taverns*). A sober figure is
- * drawn exactly as it always was.
+ * just drunk is drawn drinking it (DrunkPainter, DrunkLook; design/mmo.md, *Taverns*).
+ *
+ * Nobody is still (render/CLAUDE.md, *A player is never still*): which of its sheet's poses a figure
+ * is drawn in is SpritePose's to say (standing idle, the walk, the pose a shot is charged in, an
+ * attack's strike and recovery), it faces the way it last stepped or attacked as the screen sees it
+ * (SpriteSheet.facing: ours is the client's, everyone else's is kept here from the cells they are
+ * heard on), and it is thrown a little toward its aim at the instant it strikes.
  */
 private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierPainter, effects: StatusEffectPainter,
                                           glows: GlowEffectPainter, overlay: WorldOverlayPainter, drunks: DrunkPainter) {
   import ctx._
   import GlowEffectPainter._
 
-  // Remote player movement detection — Java HashMaps avoid Option wrapping
-  private val lastRemotePositions = new java.util.HashMap[UUID, Position]()
+  // What is kept of everyone else from frame to frame: the cell they were last heard on (a new one
+  // has them walking, and turns them), which way they face on the screen, and the attack last seen
+  private final class Look(var x: Int, var y: Int, var facing: Direction) {
+    var movingUntil = 0L
+    var attackAt = 0L
+  }
+  private val looks = new java.util.HashMap[UUID, Look]()
   // Each traveller's name in the player's language (design/mmo.md, *Escorts*), made as first drawn
   private val travellerNames = new Array[String](NpcDef.all.size)
 
@@ -41,7 +51,21 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     if (s == null) { s = I18n.npcName(who); travellerNames(who.id) = s }
     s
   }
-  private val remoteMovingUntil = new java.util.HashMap[UUID, java.lang.Long]()
+
+  // How far the figure being drawn is thrown toward its aim by a blow (SpritePose.lunge), on the screen
+  private var lungeX = 0f
+  private var lungeY = 0f
+
+  private def lungeToward(amount: Float, aimDx: Float, aimDy: Float): Unit = {
+    if (amount <= 0f || (aimDx == 0f && aimDy == 0f)) { lungeX = 0f; lungeY = 0f; return }
+    // the world lies as a diamond: +x down the screen to the right, +y down it to the left, half as tall
+    val sx = aimDx - aimDy
+    val sy = (aimDx + aimDy) * 0.5f
+    val len = Math.sqrt(sx * sx + sy * sy).toFloat
+    val k = if (len > 1e-4f) amount * SpritePose.LungeUnits / len else 0f
+    lungeX = sx * k
+    lungeY = sy * k
+  }
 
   private def drawShadow(screenX: Double, screenY: Double): Unit = {
     beginShapes()
@@ -149,26 +173,39 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     val displaySz = Constants.PLAYER_DISPLAY_SIZE_PX
     val spriteCenter = screenY - Constants.PLAYER_MIDDLE_ABOVE_FEET
 
-    // Movement detection
+    // Movement detection: a new cell has them walking, and turns them the way they stepped
     val now = frameTimeMs
     val playerId = player.getId
     val pos = player.getPosition
-    val lastPos = lastRemotePositions.get(playerId)
-    if (lastPos == null || lastPos.getX != pos.getX || lastPos.getY != pos.getY) {
-      remoteMovingUntil.put(playerId, now + 200)
-    }
-    lastRemotePositions.put(playerId, pos)
-    val movUntil = remoteMovingUntil.get(playerId)
-    // A knockback sliding them is a shove, not a walk: no stride, dust or afterimage
+    // A knockback sliding them is a shove, not a walk: no stride, dust or afterimage, and no turn
     val motion = entityCollector.remoteVisualPositions.get(playerId)
     val shoved = motion != null && motion.isSliding
-    val isMoving = !shoved && movUntil != null && now < movUntil.longValue()
+    var look = looks.get(playerId)
+    if (look == null) {
+      look = new Look(pos.getX, pos.getY, player.getDirection)
+      look.movingUntil = now + 200
+      looks.put(playerId, look)
+    } else if (look.x != pos.getX || look.y != pos.getY) {
+      look.movingUntil = now + 200
+      if (!shoved) look.facing = SpriteSheet.facing(Integer.signum(pos.getX - look.x), Integer.signum(pos.getY - look.y), look.facing)
+      look.x = pos.getX
+      look.y = pos.getY
+    }
+    val isMoving = !shoved && now < look.movingUntil
 
-    val animSpeed = if (player.getChargeLevel > 0) {
-      val chargePct = player.getChargeLevel / 100.0
-      (FRAMES_PER_STEP * (1.0 + chargePct * 4.0)).toInt
-    } else FRAMES_PER_STEP
-    val frame = if (isMoving) (animationTick / animSpeed) % 4 else 0
+    // The pose: an attack seen (which also turns them to face it, and they go on facing it), a
+    // charge held, the walk, or standing idle in their own time
+    val attack = client.attackSeen(playerId)
+    val attackAt = if (attack != null) attack.at else 0L
+    val aimDx = if (attack != null) attack.dx else 0f
+    val aimDy = if (attack != null) attack.dy else 0f
+    if (attackAt != look.attackAt) {
+      look.attackAt = attackAt
+      if (aimDx != 0f || aimDy != 0f) look.facing = SpriteSheet.facingAim(aimDx, aimDy)
+    }
+    val frame = SpritePose.column(now, attackAt, player.getChargeLevel > 0, isMoving, playerId.hashCode())
+    val facing = SpritePose.facing(now, attackAt, aimDx, aimDy, look.facing)
+    lungeToward(SpritePose.lunge(now, attackAt), aimDx, aimDy)
 
     val playerIsPhased = player.isPhased
 
@@ -218,20 +255,19 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       val el = frameTimeMs - hitTime
       if (el < HIT_ANIMATION_MS) (1.0 - el.toDouble / HIT_ANIMATION_MS).toFloat else 0f
     } else 0f
-    val region = GLSpriteGenerator.getSpriteRegion(player.getDirection, frame, player.getCharacterId)
+    val region = GLSpriteGenerator.getSpriteRegion(facing, frame, player.getCharacterId)
     if (region != null) {
       val alpha = if (playerIsPhased) 0.4f else 1f
       val g = 1f - hitFlash * 0.7f
       val b = 1f - hitFlash * 0.7f
-      // Idle breathing — subtle 2% scale oscillation when standing still
-      val breathScale = if (!isMoving) 1f + 0.02f * Math.sin(animTickF * 0.05 + playerId.hashCode() * 0.1).toFloat else 1f
-      // Hit scale pulse — sprites grow 18% on impact then shrink back
-      val hitScale = breathScale + hitFlash * 0.18f
+      // Hit scale pulse — sprites grow 18% on impact then shrink back (standing, the sheet's own
+      // idle frames breathe: nothing is scaled for that)
+      val hitScale = 1f + hitFlash * 0.18f
       val spriteW = displaySz.toFloat * hitScale
       val spriteH = displaySz.toFloat * hitScale
-      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway
+      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway + lungeX
       // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE), or a hiccup's hop off it
-      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop
+      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop + lungeY
       beginSprites()
       // Movement afterimage — ghost sprite trailing behind nearby moving players
       val aimDx = wx - camera.visualX; val aimDy = wy - camera.visualY
@@ -256,7 +292,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       figure(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
     }
     // A drink just drunk, in their hand in front of them; their hiccups and bubbles over the finished frame
-    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, player.drunk.drankAt, player.getDirection == Direction.Left)
+    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, player.drunk.drankAt, facing == Direction.Left)
     if (!player.isDead) drunks.note(screenX + drunkSway, screenY - drunkHop, drunkSeed, drunk)
 
     // Post-player non-additive effects. A stun is a freeze underneath (Player.tryStun), so the
@@ -266,7 +302,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     if (player.isPoisoned) effects.drawPoisonEffect(screenX, spriteCenter)
     if (player.isRooted) effects.drawRootedEffect(screenX, spriteCenter)
     if (player.isSlowed) effects.drawSlowedEffect(screenX, spriteCenter)
-    if (player.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, player.getDirection.id)
+    if (player.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, facing.id)
 
     // Defer additive effects to batch pass
     var fxFlags = 0
@@ -325,30 +361,35 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
 
     // Our ring and shadow are on the ground already (drawGroundMarks)
 
-    val animSpeed = if (client.isCharging) {
-      (FRAMES_PER_STEP * (1.0 + client.getChargeLevel / 100.0 * 4.0)).toInt
-    } else FRAMES_PER_STEP
-    val frame = if (client.getIsMoving) (animationTick / animSpeed) % 4 else 0
+    // The pose: our attack as we make it (which turns us to face it), a charge held, the walk, or
+    // standing idle
+    val now = frameTimeMs
+    val attack = client.attackSeen(client.getLocalPlayerId)
+    val attackAt = if (attack != null) attack.at else 0L
+    val aimDx = if (attack != null) attack.dx else 0f
+    val aimDy = if (attack != null) attack.dy else 0f
+    val frame = SpritePose.column(now, attackAt, client.isCharging, client.getIsMoving, 0)
+    val facing = SpritePose.facing(now, attackAt, aimDx, aimDy, client.getLocalFacing)
+    lungeToward(SpritePose.lunge(now, attackAt), aimDx, aimDy)
     // Sprite — flash red/white on hit
     val localHitTime = client.getPlayerHitTime(client.getLocalPlayerId)
     val localHitFlash = if (localHitTime > 0) {
       val el = frameTimeMs - localHitTime
       if (el < HIT_ANIMATION_MS) (1.0 - el.toDouble / HIT_ANIMATION_MS).toFloat else 0f
     } else 0f
-    val region = GLSpriteGenerator.getSpriteRegion(client.getLocalDirection, frame, client.selectedCharacterId)
+    val region = GLSpriteGenerator.getSpriteRegion(facing, frame, client.selectedCharacterId)
     if (region != null) {
       val alpha = if (localIsPhased) 0.4f else 1f
       val g = 1f - localHitFlash * 0.7f
       val b = 1f - localHitFlash * 0.7f
-      // Idle breathing — subtle 2% scale oscillation when standing still
-      val localBreathScale = if (!client.getIsMoving) 1f + 0.02f * Math.sin(animTickF * 0.05).toFloat else 1f
-      // Hit scale pulse — sprites grow 18% on impact then shrink back
-      val hitScale = localBreathScale + localHitFlash * 0.18f
+      // Hit scale pulse — sprites grow 18% on impact then shrink back (standing, the sheet's own
+      // idle frames breathe: nothing is scaled for that)
+      val hitScale = 1f + localHitFlash * 0.18f
       val spriteW = displaySz.toFloat * hitScale
       val spriteH = displaySz.toFloat * hitScale
-      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway
+      val drawX = (screenX - spriteW / 2.0).toFloat + drunkSway + lungeX
       // The soles on the ground, whatever size it has swollen to (Constants.SPRITE_FOOT_LINE), or a hiccup's hop off it
-      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop
+      val drawY = (screenY - spriteH * Constants.SPRITE_FOOT_LINE).toFloat - drunkHop + lungeY
       beginSprites()
       // Movement afterimage — ghost sprite trailing behind moving player
       if (client.getIsMoving && localHitFlash < 0.1f) {
@@ -365,7 +406,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       figure(region, drawX, drawY, spriteW, spriteH, 1f, g, b, alpha)
     }
     // A drink just drunk, in our hand; our hiccups and bubbles over the finished frame
-    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, client.drunk.drankAt, client.getLocalDirection == Direction.Left)
+    drunks.drawDrinking(screenX + drunkSway, screenY - drunkHop, client.drunk.drankAt, facing == Direction.Left)
     if (!client.getIsDead) drunks.note(screenX + drunkSway, screenY - drunkHop, drunkSeed, drunk)
 
     // Small downward-pointing chevron above name area
@@ -386,7 +427,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     if (client.isPoisoned) effects.drawPoisonEffect(screenX, spriteCenter)
     if (client.isRooted) effects.drawRootedEffect(screenX, spriteCenter)
     if (client.isSlowed) effects.drawSlowedEffect(screenX, spriteCenter)
-    if (client.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, client.getLocalDirection.id)
+    if (client.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, facing.id)
 
     // Defer additive effects to batch pass
     var fxFlags = 0
@@ -410,8 +451,8 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     val sy0 = client.getSwoopStartY.toDouble
     val sx1 = client.getSwoopTargetX.toDouble
     val sy1 = client.getSwoopTargetY.toDouble
-    val ghostRegion = GLSpriteGenerator.getSpriteRegion(client.getLocalDirection,
-      (animationTick / FRAMES_PER_STEP) % 4, client.selectedCharacterId)
+    val ghostRegion = GLSpriteGenerator.getSpriteRegion(client.getLocalFacing,
+      SpritePose.walking(frameTimeMs), client.selectedCharacterId)
     if (ghostRegion == null) return
 
     beginSprites()
@@ -457,8 +498,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
   }
 
   def reset(): Unit = {
-    lastRemotePositions.clear()
-    remoteMovingUntil.clear()
+    looks.clear()
   }
 }
 

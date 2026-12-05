@@ -9,6 +9,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 
 ## The registries
 
+- **A character's sheet** — `SpriteSheet`: how `sprites/<name>.png` is laid out (a row a facing, eight
+  columns of poses: standing, the walk's three, idle's two, an attack's ready and strike), which the
+  art's generator writes and the client's renderer, menus and tests all read from here; and which way
+  a figure faces on the screen for a step or an aim of the world's (`facing`, `facingAim`), which is
+  not `Direction.fromMovement`, the world's own axes the rules go by (client/render/CLAUDE.md, *A
+  player is never still*; scripts/SPRITES.md, *Poses*).
 - **Characters** — `CharacterDef` (its schema; `Ability.scala` for abilities and their
   `CastBehavior`s; `CombatRole`) serves every character by id from `roster/`, a file per category
   (`Originals` … `Specialists`, and `Retired` for definitions no character throws any more).

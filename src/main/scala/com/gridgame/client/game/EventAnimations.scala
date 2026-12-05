@@ -5,10 +5,22 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What the renderer shows of an event for a moment after it: a player being hit (the colour and
- * heading of what struck them, and every hit in order for the blood it draws: [[hitLog]]), a death, a
- * teleport, and every blast — each recorded here as it is heard, read by the renderer every frame
- * without allocating, and let expire.
+ * heading of what struck them, and every hit in order for the blood it draws: [[hitLog]]), an attack
+ * someone made (when, and which way it was aimed: the pose and the facing they are drawn in while
+ * it lasts, [[attackSeen]]), a death, a teleport, and every blast — each recorded here as it is
+ * heard, read by the renderer every frame without allocating, and let expire.
  */
+/** An attack a player was seen to make (EventAnimations.recordAttack): when, on the wall clock, and
+  * which way in the world it was aimed. Written by whoever heard of it, read by the renderer. */
+final class AttackSeen {
+  @volatile var at = 0L
+  @volatile var dx = 0f
+  @volatile var dy = 0f
+
+  /** Whether it was aimed anywhere (a slam and a burst all round are not). */
+  def aimed: Boolean = dx != 0f || dy != 0f
+}
+
 trait EventAnimations { this: GameClient =>
   /** Every hit heard, in order, for the renderer to bleed (render/world/Blood). */
   val hitLog = new HitLog
@@ -24,6 +36,30 @@ trait EventAnimations { this: GameClient =>
   private val playerHitProjType: ConcurrentHashMap[UUID, java.lang.Byte] = new ConcurrentHashMap()
   private val HIT_EXPIRE_MS = 600L
   private var lastHitCleanupTime: Long = 0L
+
+  // The last attack each player was seen to make: one record a player, made the first time they
+  // attack and written in place after that
+  private val attacksSeen: ConcurrentHashMap[UUID, AttackSeen] = new ConcurrentHashMap()
+
+  /**
+   * `playerId` attacked at `now`, aimed along (dx, dy) of the world (nought and nought for what is
+   * aimed nowhere: a slam, a burst all round): ours as we fire, anyone else's as the server says
+   * their projectile was thrown. What the renderer strikes their pose by, and turns them to face
+   * (render/CLAUDE.md, *A player is never still*).
+   */
+  private[client] def recordAttack(playerId: UUID, dx: Float, dy: Float, now: Long): Unit = {
+    var seen = attacksSeen.get(playerId)
+    if (seen == null) {
+      seen = new AttackSeen
+      attacksSeen.put(playerId, seen)
+    }
+    seen.dx = dx
+    seen.dy = dy
+    seen.at = now
+  }
+
+  /** The last attack `playerId` was seen to make, or null if none was. */
+  def attackSeen(playerId: UUID): AttackSeen = attacksSeen.get(playerId)
 
   // Death animation tracking: (timestamp, worldX, worldY, colorRGB)
   private[game] val deathAnimations: ConcurrentHashMap[UUID, Array[Long]] = new ConcurrentHashMap()
@@ -95,6 +131,7 @@ trait EventAnimations { this: GameClient =>
 
   /** They left the match: no hit on them left to draw. */
   private[game] def forgetHitOn(playerId: UUID): Unit = {
+    attacksSeen.remove(playerId)
     playerHitTimes.remove(playerId)
     playerHitColors.remove(playerId)
     playerHitDx.remove(playerId)
@@ -107,6 +144,7 @@ trait EventAnimations { this: GameClient =>
     deathAnimations.clear()
     teleportAnimations.clear()
     blasts.clear()
+    attacksSeen.clear()
     playerHitTimes.clear()
     playerHitColors.clear()
     playerHitDx.clear()

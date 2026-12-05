@@ -15,9 +15,12 @@ python3 scripts/generate_wizard.py      # -> sprites/wizard.png
 python3 scripts/generate_all_new_characters.py
 ```
 
-Each sprite sheet contains 4 directions x 4 animation frames. Frame 0 of each row is also the idle
-pose (the renderer shows it whenever a player stands still), so the walk is stand / stride / stand /
-stride.
+Each sprite sheet is 4 facings (a row each: down, up, left, right) by 8 poses (a column each),
+1024 x 512: standing (column 0, which is also the portrait every menu cuts), the walk (1, 2, 3: a
+stride, the legs passing, the other stride), standing idle (4 and 5: breathing in, and the breath's
+peak), and an attack (6, drawn back ready; 7, the strike). The game plays standing as 0, 4, 5, 4
+round and round, a walk as 1, 2, 3, 2, and an attack as 7 the instant it is thrown and then 6 as it
+recovers, turned to face where it was aimed. See *Poses*, below: nobody in a match is ever still.
 
 **A character stays inside its tile**: nothing in any frame more than 26.6 of the 64 authoring units
 either side of the frame's middle, which is 20 of the 48 it is drawn at, a tile's half-width. The
@@ -190,10 +193,519 @@ What is a mob's own:
   is the crystal flats' shard drawn as its own, an advertisement's amber flash (`GLProjectileRenderers.only`,
   a thrower past 127 again).
 
-## Style: MapleStory
+## Poses: nobody is still
 
-The roster is drawn in MapleStory's style, and each rule of it lives in one place in
-`sprite_base`, so a new character gets it by using the kit rather than by imitation:
+Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as
+long as it stood, attacking or not: the owner's word was "too static". A sheet's eight columns are
+eight things its character is seen doing (the table in `sprite_base`, *Poses*), and a draw function
+is called for each in each facing: still as `draw(draw, ox, oy, direction, frame)`, `frame` the
+walk's own 0 to 3 (0 for the other four columns), with what the column is in **the pose**: `r.pose`
+on a rig, or `pose()` for a function that lays itself out (`p.kind` is "walk", "idle", "ready" or
+"strike"; `p.idle`, `p.ready`, `p.strike`, `p.acting`; `p.breath` 0, 0.5 or 1; `p.t` idle's step, 0
+to 2).
+
+**What a function gets without asking**, so every sheet has all eight columns from the day the
+layout changed:
+
+- A humanoid on `rig` breathes (shoulders and head up a unit at the peak, the feet where they
+  were), and reaches for its attack: the body leans back for "ready" and into "strike" with a step,
+  and the attacking arm (`main`: a side; the near arm in profile and both head-on if none is named)
+  is raised and then thrust out by `arm_pts`, so whatever is drawn at `hand_at` goes with it.
+- Anything else is drawn standing and moved as a picture (`_pose_as_picture`): stretched up from its
+  feet as it breathes, squashed back for "ready", thrown forward for "strike". So is a rig's own
+  pose that carried something out of its tile or its frame, or that moved nothing (a creature that
+  takes a rig for its head alone).
+
+That is the floor, and it reads as a figure shrugging. **A character is finished when its poses are
+its own**, which is most of what the pass of 2026-12 is (the Gladiator is the pattern,
+`generate_gladiator.py`; the table below has one for each kind of attack):
+
+- **Say what kind of attack it is, and with which hand**: `rig(..., main=side, attack="swing",
+  long=17)` (or set `r.main`, `r.attack`, `r.long` once the facing is known). `attack` is one of
+  `ATTACKS`: "swing" (a sword, an axe, a claw: up behind the head, then down across in front),
+  "thrust" (a spear, a fist), "cast" (a spell from a hand, a wand, a staff), "shoot" (a gun, a bow:
+  levelled, then kicked back), "throw" (a bomb, a knife). The rig then puts that hand where the kind
+  of blow has it in each pose, and `weapon_angle(r, side, rest)` is the angle to draw what it holds
+  at (`rest` standing, lifted a little by the breath), `weapon_scale(r, side)` how long (seen end on
+  in a blow toward the camera or away, it is shorter). `long` is how long that thing is: in profile
+  a swung thing longer than the tile has room for is cut down steeper and a levelled one is held
+  further back, since **nothing may leave the tile** (26 units either side: the lint fails a frame
+  that does, and a rig's pose that would is thrown away for the picture's).
+- **Or place the arms yourself** (`main=0`, then `rig_arm_to(r, draw, side, x, y, sleeve, glove,
+  hand=False)`, the weapon, `rig_hand_at`): what the Gladiator does, for a pose a preset doesn't have
+  (a shield brought across, two hands on one haft, a bow drawn).
+- **The strike changes the silhouette.** At 77px a hand moved three units is nothing: the weapon
+  goes from one side of the figure to the other, the body leans, a foot steps. Ready and strike are
+  two different outlines, and either is told from standing at a glance.
+- **What is swung leaves an arc, what is cast or fired a flash, on the strike's frame only**:
+  `slash(draw, cx, cy, rad, a0, a1, colour)` from where the weapon was to where it is (its thin end
+  where the swing began), in a colour of the character's own with a rim that holds on snow;
+  `burst(draw, x, y, rad, colour)` at a muzzle or a casting hand. Head-on and in profile the arc is
+  in front of everything but the weapon; from behind, the blow lands beyond the body, so the arc is
+  drawn before the body and the weapon ends out to its side, where it can be seen. In profile it is
+  a crescent in front of the face, not a ring round the head (the head is half the figure: an arc
+  from the shoulder crosses the eyes).
+- **Standing, something besides the breath moves**: what hangs or flies (a plume, a cape's hem, hair,
+  a tail: `r.wind`, which is the stride's phase walking, a little with the breath, and hard forward in
+  a strike), what burns or glows (a flame's `sway`, a `glow`'s radius by `p.t`), what floats (bobbing
+  by `r.breath`), a glint that runs up a blade (`p.t`). One or two things, small: idle is played as 0,
+  4, 5, 4, so each frame is a step on from the last and the peak is as far as anything goes.
+- **The feet stay where they are while standing**, and nothing in idle moves more than a unit or
+  two: a crowd of figures hopping on the spot reads as a glitch.
+- **The head is half the figure, so a raised hand is beside the jaw.** A hand "over the head" is
+  inside the skull: ready poses carry the hand out past the cheek head-on and behind the nape in
+  profile, and the weapon rises from there.
+- **A mouth, a brow.** `head_face(..., mouth="open")` in the strike and a set one drawn back cost
+  nothing and are most of what makes an attack look meant.
+- **A creature poses itself with `pose()`**: a bite (the head thrown forward, the jaw open, the body
+  stretched after it), a pounce (crouched for ready: lower and shorter; long and off its back feet in
+  the strike), wings up and then down, a tail lashed. Asking for the pose switches the picture's own
+  motion off, so every column is then the function's to draw, idle too (`p.breath`: a chest that
+  swells, ears that turn, a tail's tip).
+
+What the first batch taught (the Spaceman, the Wraith, the Wizard, the Tidecaller, the Soldier,
+2026-12-04), and which to read as a pattern for what:
+
+| A pattern for | Read | How it attacks |
+|---|---|---|
+| a fighter with a weapon and a shield, every pose placed by hand | `generate_gladiator.py` | sword back over the shoulder, cut down across, the arc |
+| a caster with a staff taller than the frame, and a free hand | `generate_wizard.py`, `generate_tidecaller.py` | the staff tipped at the target and its head dropped, a burst at it; a spell gathered over the free hand and thrown |
+| a gun | `generate_soldier.py`, `generate_spaceman.py` | levelled with a flash; kicked up with smoke |
+| something that floats and lays itself out | `generate_wraith.py` | rises and sinks standing; a claw raised, then thrust out with a burst |
+| a preset (`r.main, r.attack, r.long`, `weapon_angle`) finished by hand: two hands on the hilt, an arc | `generate_samurai.py` | the katana raised, cut down with a step, a crescent |
+| a bird that lays itself out | `generate_raptor.py` | wings thrown up and open; talons forward off the ground, a rake |
+| a thrown weapon, placed by hand | `generate_assassin.py` | a star cocked back by the ear, flung across with an arc |
+| a chain, a lantern: something swung or thrust on a tether | `generate_warden.py`, `generate_plaguedoctor.py` | whirled up, lashed out taut with a flash; a lantern thrust with a tongue of fire (`gout`) |
+| a cloak that is the attack | `generate_vampire.py` | swept up across the face, thrown open like wings |
+| casters in a shared file (`generate_elementals.py`): a bare hand, a two-handed staff, a rod and a cloud, fists and a boulder, a fan | `draw_pyromancer`, `draw_cryomancer`, `draw_stormcaller`, `draw_earthshaker`, `draw_windwalker` | each its own element, thrown its own way |
+
+- **Whatever was keyed on `frame` is dead standing still.** A blink, bubbles or sparkles written as
+  `frame % 2` or `SPARK_AT[frame]` froze, because `frame` is 0 in every idle and attack column. Key
+  them on `frame if p.kind == "walk" else p.t`.
+- **Idle is played 0, 4, 5, 4, so anything that goes one way goes back the same way**: bubbles that
+  rise sink again, souls that circle turn back. What sways, swells, bobs or flickers is right both
+  ways.
+- **A staff planted on the ground and as tall as the frame can be neither raised nor thrust**: there
+  is no room over it or ahead of it, and a preset's pose for it is thrown away for the picture's. It
+  is tipped toward the target and its head dropped, and the blow is the light at its head.
+- **A gun's ready and strike are nearly one pose**: what tells them apart is a flash against a puff of
+  smoke, and a kick of fifteen degrees or so.
+- **From behind, the weapon stays in the hands**, its ends showing either side of the body, and
+  something else is on the back (a slung tube, a mantle's rune, a moon and star on a robe): a rifle
+  slung on the back for that one view changed hands as its owner turned.
+- **A white prop in a white glove is nothing**: the ray gun's body is orange.
+- **Reading `r.pose` (or calling `pose()`) says the poses are the function's own**, and then a frame
+  that leaves the tile fails the lint, as it should. A function that never asks keeps the rig's
+  poses, and one of those that leaves the tile is quietly drawn standing and moved as a picture: a
+  pose that "isn't showing up" is that.
+- **A flash is rimmed, a halo's rim is not the figure**: `burst` lays its star on a slightly bigger
+  one of a deeper tone (pale flashes were gone on snow, sand and white cloth), and `glow`'s outermost
+  ring is fainter than what the lint and the tests count as drawn, so a halo by the tile's edge is
+  not the figure reaching it.
+- **A head wider than about 13 units hides a pauldron head-on** (a bubble, a hood, a broad helmet):
+  `pauldron(..., drop=, out=)` moves it down the arm and out. And an arm is shorter than such a head
+  is wide: `rig_arm_to(..., stretch=1.6)` for a hand that has to show past it.
+
+And the second (the Raptor, the Assassin, the Warden, the Samurai, the Plague Doctor, the Vampire):
+
+- **An arc over the head, seen from behind, is a halo**: put the blow's marks to either side.
+- **An arc's colour is chosen against what it crosses, not only the ground**: pale gold was gone
+  over the Raptor's yellow feet, as crimson would have been over the Vampire's lining.
+- **What tells a caster's strike from its ready is the thing thrown along the aim** (`gout`: a tongue
+  of fire, a jet, a lance of light; a chain pulled taut), not the star behind the prop. A `burst`
+  with a prop drawn over its heart is a few stray rays: `fat=1.6`, a `glow` under it, or the gout.
+- **From behind, an arm drawn back comes toward the camera**: low at the hip, not up by the head.
+- **Plates across a 13-unit chest are a striped box**: shoulder guards go out on the arm, two
+  plates, one rim.
+- **A drape that reaches the feet is a slab**: stop it at the shins with a shaped hem, and turn the
+  lining over along its top edge.
+- **What is strapped to a back is drawn after the arms**, or they hide it.
+- **Two hands on one hilt**: `second_grip(at, angle)` is where the other hand goes; draw that arm to
+  it with `rig_arm_to`. An older private helper that calls `arm_pts` itself (a sleeve, a gauntlet)
+  wants a `pts=None` argument once the arms are placed by hand.
+- **A light can be kept inside a shape**: `clipped(draw, shape, lambda l: glow(l, ...))`.
+- **The kit's "short" hair under a hat drops its fringe over the near eye in profile**: the Samurai
+  has a style of his own with a higher fringe.
+
+And the third (the Pyromancer, the Cryomancer, the Stormcaller, the Earthshaker, the Windwalker:
+five masters of an element in one file):
+
+- **Casters are told apart by what their hands do, not by the colour of one pose**: a bare palm
+  that throws fire, a staff swung in both hands like a great wand, a rod levelled under a cloud,
+  fists raised to a boulder, a fan swept across.
+- **A staff as tall as the frame leaves no room ahead of its head in profile**: what it throws
+  wants about ten units, so its head has to stay within sixteen of the middle. A caster who should
+  point and shoot carries a focus short enough to level (the Stormcaller's rod).
+- **At the camera, a caster's blow is a flash low in front of the body**, and it has to hold
+  against the robe behind it, not only the ground. A `gout` pointed down the screen is a cone.
+- **Thin, pointed, wriggling streamers are tendrils; cloth is a band with a square end and a slow
+  wave.** And a prop in its owner's palest colour reads as something else (a white fan was a leaf):
+  give it the darkest tone and a rim of the trim.
+- **A near-white arc or flash gets a darker rim by itself** (`_rim_of`: the wind's blade was gone on
+  snow with a pastel one). `zigzag(p0, p1)` makes a bolt's points for `bolt`.
+- The lint says which facing and column reaches furthest, and which are cut by the frame.
+
+And the fourth (the Magma Knight, Frostbite, the Sandstorm, the Thornweaver, the Cloudrunner):
+
+- **A blow away from the camera shows only where it clears the head.** From behind, the head and
+  body hide whatever is done in front of them: `beside_head(r, side)` is the clear spot either side,
+  where the weapon's end, a `flare` or the thing thrown belongs. A jet from each hand splayed
+  outward there is a pair of wings (or a T-pose): keep what is thrown near upright.
+- **Straight at the camera, what is thrown is seen end on**: `flare`, a ball of the element with
+  its heart off-centre, low in front of the body, where a `gout` pointed down the screen was a cone.
+- **A closed loop with thorns all round is a cogwheel**: a coiled whip or vine is an open crook
+  with a few thorns. And a whip in a green dress on grass has to be brown: a lash's colour is chosen
+  against the dress and the ground.
+- **Puffs of dust either side of the feet are slippers**: an element on the ground wants a shape of
+  its own (a twist of lobes) set off to one side.
+- **A tail ending in what the hands hold is a third arm with a third weapon.**
+- **A staff carried in the far hand in profile frees the near hand for the attack**, and its lower
+  half is hidden behind the body for nothing.
+- **Three pale rims across a front are three stripes** (a helm's band, the pauldrons', the
+  tassets'): thin or drop the lowest.
+
+And the fifth (the Inferno, the Glacier, the Mudslinger, the Ember, the Avalanche: creatures of
+their element, three of them laying themselves out):
+
+- **Draw the shot as the game draws it in flight.** A crescent "wave" ahead of two hands was a
+  two-headed axe held in them; a head of fire with tongues streaming back (`comet`) is the flame
+  the game then flies. Look up the projectile (render/projectiles) before inventing its start.
+- **A thrown thing level with the mouth is a mug being drunk from, and in front of the legs a ball
+  at the feet**: clear of the body, off to a side, with a gap from the hand.
+- **Something wound back beside more of its own kind is one more of it** (an ice spike by a cluster
+  of crystals): wind back low at the hip, where it is alone.
+- **A pale flat box on a back is a sheet of paper**: a carried thing needs its material (staves,
+  hoops, straps). A rim wider than the limb it rings is a strap across the chest, and a mote beside
+  a glowing tip is a second ember on it.
+- **A creature's trunk in profile is as deep as a trunk**, not as wide as its front: the Glacier
+  side on was a box with three balls on it.
+- **Two creatures of one element are told apart by the count of their outline** (three tongues
+  against one curl), a prop, and what moves standing.
+- A creature that lays itself out can take its carriage from `carry(direction)` (how far up, down,
+  back and forward a body goes in each pose, in the rig's own measures), and `--pick down:7,right:6`
+  draws chosen frames big and as the game shows them, for looking hard at one pose.
+
+And the sixth (the Necromancer, the Skeleton King, the Banshee, the Lich, the Ghoul):
+
+- **Two robed casters are told apart over the head and in the hands**: a crown against a peak, a
+  floating focus against a staff, and which hand is the blow. The Lich gave up its staff so as not
+  to be the Necromancer twice.
+- **The shot can be the limb itself, or the prop's own head**: look the projectile up first (the
+  Lich's leech bolt is its hand; the Necromancer's staff throws its skull, alight).
+- **Lighting a face's eyes for the attack frames (`glow=`) swaps the character for a blank with two
+  dots.** Keep the face; light something beside it.
+- **A cry is shown at the mouth and by what it becomes** (the Banshee's keening ghost): rings of
+  sound over a body are a collar, and either side of a head they are horns.
+- **A band laid across a fringe makes fangs of it. Trim over fur hides the fur, and too low under
+  it is a shelf. A book with a stud at each corner and a stone in its middle is a die.**
+- **From behind, a round thing thrown that touches the head's outline is a bobble**: a gap and a tail.
+- **A thin lined shape in ivory comes out dark violet** (claws, teeth): leave it unlined. And a
+  glint on something already at the tile's edge fails the lint: keep it inside the blade.
+- **An arc in the ground's own hue is lost whatever its rim** (a green cut on grass): a paler body
+  and a rim said outright.
+- The undead need not breathe: a jaw that works, eyes that wander each its own way, a head that
+  lolls, a soul that drifts about a hand and back.
+
+And the seventh (the Reaper, the Shade, the Revenant, the Gravedigger, the Dullahan):
+
+- **A weapon as tall as the frame is not scaled down to be swung**: whole and smaller, the scythe
+  was a sickle. The blade stays full size and the haft foreshortens or passes behind the body.
+- **An attack can be the character's trade**: the Gravedigger drives his spade into the ground,
+  then heaves it up and across with the earth flying, a ready no sword pattern has.
+- **Look the projectile's colour up as well as its shape** (the Dullahan's fire is green, his
+  blades fly crimson).
+- **A thrown thing straight under the face joins the face** (eyes, a round mouth and a flying grin
+  stacked were one screaming skull): off to a side. A round thing on a tail directly over the hand
+  is a hand mirror on a stick: move the hand away and cut the tail.
+- **Tooth gaps right across a crescent grin are a skeleton's bared teeth**: short marks up from
+  the lower lip keep the smile. A level haft with a pale cap and two pale hands on it is a barbell.
+- **A headless figure's fire must not be head-sized and head-shaped**: tongues, with a darker
+  outer tone and enough mass to hold on grass. `pauldron` takes a head between its two caps for
+  granted: without one, `out=` and `drop=` by hand.
+- A helper private to a file that sways by `r.ph` (the undead's `_torn_cape`) is dead standing
+  still: `r.wind`.
+
+And the eighth (the Phantom, the Mummy, the Death Knight, the Shadowfiend, the Poltergeist):
+
+- **A ghost need not float**: among three that drift on tails, legs and a lunge told the fourth
+  apart (the Phantom is a masked duellist now).
+- **When the blow is a part of the creature, it is gone from the creature in the strike** (the
+  Shadowfiend's third eye, shut on its brow because it has flown).
+- **A strike that holds a thing, leaves a gap and shows the thing thrown has about 26 units in
+  profile**, from the body's middle to the tile's edge: hand out to 9 or 10, a gap of 3, and what
+  is thrown in the 12 that are left.
+- **Two plumes standing off a head are a rabbit's ears** (one feather, arched over and drooping).
+  A bow's loop at the back of a head in profile is an ear, and two ends from one knot seen from
+  behind are a hoop: one broad end and a stub.
+- **A loose end hanging from a hand head-on is more arm. Spurs on shoulders under the head are
+  arrowheads stuck on the wings, and a pale hoof is a white shoe.**
+- **A rapier under about 17 units is a dagger**, and a thin white blade wants a mid-blue line at
+  `lw` 0.5, not the kit's ink.
+- `pauldron(spike=)`'s horn is too small to show past a wide helm: draw a bigger spike behind the
+  plate. `ms_eye` has no "wide" mood, whatever its comment says: it draws "bright".
+
+And the ninth (the Paladin, the Ranger, the Berserker, the Crusader, the Druid):
+
+- **A bow is drawn, then loosed** (`_rng_bow`, `_rng_arrow`, `_rng_wake` in `generate_medieval.py`:
+  the kit's own `bow` only stands upright; the next archer starts from these). At full draw the
+  hand cannot reach the cheek in profile, the arm being shorter than the head is wide: draw to the
+  collar at chest height and bend the limbs hard, so the upper tip stops under the chin. Up or down
+  the screen a bow upright stands on the face and one flat across with its arrow square to it is a
+  crossbow: canted about 28 degrees across the body, it is a bow.
+- **A shot flown away from the camera along a canted aim hugs the head's outline and is hidden**:
+  set it three units wide.
+- **Two knights are told apart by the off hand and the face**: two hands on one haft against a
+  shield punched forward, an open face against a closed helm. The Paladin gave up his kite shield
+  so as not to be the Crusader in gold.
+- **A weapon's head beside a pauldron under a helm's wing is three pale things in a heap**: carry
+  it where the silhouette is empty (level at the hips).
+- **A hammer head waisted to its haft is a bow tie, and a slab with a lozenge on it a playing
+  card**: faces of another metal standing proud of the block, and a round boss.
+- **A wash of light over a weapon on top of a flash makes it a ghost**: the flash behind, the
+  weapon solid.
+- **An axe's bit adds its own breadth to the reach on the side it faces**: steepen the haft, or
+  turn the bit up or in.
+- One hue from helm to boot again (a blond paladin in gold plate; a brown-haired druid in a brown
+  robe with a brown staff): the hair or the robe moves to another hue.
+
+And the tenth (the Bard, the Monk, the Cleric, the Rogue, the Barbarian):
+
+- **A blow of the body needs legs of its own**: `rig(bob=)` sinks the feet with the body, so a
+  crouch or a long lunge over planted feet is the function's own legs (`_monk_legs`).
+- **Half-lidded "calm" eyes on a shaven head are a sleepy child**: "sharp" under heavy brows is a
+  fighter. (`ms_eye`'s "closed" is a happy arc: right for a prayer, and there is no level shut eye.)
+- **A levelled staff whose shaft passes behind the body leaves its ring in the hand as a hand
+  mirror**: lay the shaft across the body, under the near arm.
+- **A ringed disc on a back is an archery target**: spokes and one rim line make it a straw hat.
+- **From behind, a tongue of fire or chi standing beside the head is a torch in the hand**: a star
+  flash there.
+- **Two blades held forward from hands close together are a pair of shears**: one up ahead, the
+  other reversed, down and back. Axe bits that fan out from the haft are a bow tie: crescents on
+  narrow necks, their horns swept back.
+- **A braid as thick as an arm is a hose**: about 2.5 units, close to the skull. A note's flag
+  pointing into the hair is clutter: notes are mirrored in profile so the flag flies back.
+- **A raised prop and its flash together can reach the frame's top where the prop alone did not.**
+- `rig_hood` over the kit's hair wants a flattened style of its own, or the spikes come through.
+
+And the eleventh (the Enchantress, the Jester, the Valkyrie, the Warlock, the Inquisitor):
+
+- **What hangs beside a head takes the place a raised hand wants** (twin tails, a hat's brim, a
+  helm's wings): the wind-up goes low or behind.
+- **A spear is thrust on one grip**: drawn back level across the chest with most of it behind, then
+  the full arm with a step, the point travelling a dozen units to the tile's edge. In profile it
+  is drawn as long as that grip keeps inside the tile (about 34 units of an upright 53): not a dart.
+  A flare, thrust lines and a gold collar together at its head are a gold trident: one flare,
+  behind the blade's foot.
+- **A folded wing head-on has its wrist out past the head at cheek height and a nearly smooth
+  outer edge**: a fan of tips by the hips is a skirt of leaves, and blue-white all over an ice
+  crystal (white, shaded blue). `_val_wing` in `generate_medieval.py` spreads and beats: the next
+  winged character starts from it.
+- **A card turned edge on is a dark stick**: flip it to its back. A whoosh that touches the
+  throwing hand is a sickle in it: a gap. Something flown away up the screen on a comet tail is a
+  balloon unless the tail is short and trails outward.
+- **Motley is counter-changed**: each sleeve the other colour from its half, or the arms are lost
+  against the body.
+- The kit's "long", "swept" and "short under a hat" hair all drop a lock over the near eye in
+  profile: four of these five have a profile style of their own. `_inq_chain` draws a chain along
+  a path, and `_inq_cross` a cross at an angle.
+
+And the twelfth (the Cyborg, the Hacker, the Mech Pilot, the Android, the Chronomancer: the first
+of the machines):
+
+- **A machine's idle is its lights**: coils lit in turn, a scan line down a screen and back, a
+  beacon, a stack that puffs (`puff`), a hull that settles on its knees. **And its fight can be a
+  colour**: every light on the Android turns from cyan to the laser's red.
+- **A machine that fires is kicked back**, and the game throws a figure toward its aim as it
+  strikes: the recoil drawn in the frame and the lunge partly cancel, so draw the recoil in the
+  body's lean and the weapon's kick, not as the whole figure moved back.
+- **A pixel icon at sprite size loses its slopes**: the game's data bolt, a three-row head on a
+  one-pixel tail, was a cross, and on the back of a hood a crucifix. A four-row head on a
+  three-wide tail is an arrow.
+- **Two round shells either side of a chest core are a bust**: small, and out on the arm.
+- **What hangs from something must be seen hanging from it** (a pendulum whose top is behind the
+  head was a cane). Lines across a pale band down a robe are a ladder: studs.
+- **Glass over a white helmet is one white ball**: bluer glass, a few units of it showing all round.
+- **A thin pipe on a back is a sword's hilt**: short, fat, a lit mouth and a puff. A gun hanging
+  head-on is a hand with fingers until its mouth is drawn as an oval seen from above, and a ring
+  drawn square to a hanging forearm slants into the belt's line: a level oval.
+- The lint's reach is about 0.8 units past the authored shape (ink and contour): draw to 25.
+
+And the thirteenth and fourteenth (the Graviton, the Tesla, the Nanoswarm, the Voidwalker, the
+Photon; the Railgunner, the Bombardier, the Sentinel, the Pilot, the Glitcher: the rest of the
+machines and the casters of physics):
+
+- **A disc of light between gold hair and gold rays makes them two shapes** (the Photon was one gold
+  ball): keep the rays past the disc in every pose, or it is a parka's hood.
+- **A prop the colour of the suit it crosses disappears**: the rail rifle is paler than the suit.
+  The longest gun is held further back, not shortened; aimed at the camera it is its side view,
+  short and pointed down and out (a tunnel of rings round its mouth was a spring).
+- **A tail or an arc that ends at the throwing hand is a jet from the palm or a bow held in it**:
+  short speed strokes behind the thrown thing, with a gap from the hand.
+- **A character whose kit fires and who holds no gun fires from what it holds** (the Sentinel's
+  shield).
+- **Wings in pairs were a red bar at 77px**: one broad wing a side, with a roundel, reads as a wing.
+- **A pixel arrow on a slant needs each pixel turned with it** (the Glitcher's own helper), or keep
+  it level or upright: the Hacker's square pixels on a slant were a blob.
+- **Glitches keyed on `frame` are the same tear in every idle and attack column**: they follow the
+  pose. And a glitch is a figure first: one or two bold slips.
+- A parameter named `lit` hides the kit's `lit()`.
+
+And the fifteenth (the Wolf, the Serpent, the Spider, the Bear, the Scorpion: the first of the
+beasts, each laying itself out with `pose()`):
+
+- **A beast wears one mark of the genre, small, in one trim colour**: a studded collar with a stone,
+  a glowing rune, woad, a circlet. Never a costume.
+- **A line from the mouth to a round thing thrown is a lollipop on its stick**: short streaks with
+  a gap. A web is thrown as the game draws it, round, spoked and ringed, in white silk.
+- **Front legs raised straight up in profile are a rabbit's ears**: arch them over the head, the
+  feet hooked down.
+- **Two rings over a curve on the back of a hood are a face looking the wrong way** (the cobra's
+  false eyes): a rune there instead.
+- **A pale round belly makes a teddy**, and stripes round a short upper arm are cuffs at the wrist:
+  a grizzly is darker limbs and a ruff over the shoulders.
+- **A tail whipped at the camera is the nearest thing in the frame**: drawn after the body.
+- **Claw marks** are `_wolf_rake` in `generate_beasts.py`, in the colours the game draws each
+  beast's swipe in: the next swiping beast starts from it.
+
+And the sixteenth (the Hawk, the Shark, the Beetle, the Treant, the Phoenix):
+
+- **A falcon stoops where an eagle rakes**: wings folded back to points and talons thrown out, the
+  head bobbing standing. Two birds are two species with two attacks, not two colours.
+- **A row of grit dots behind a thrown rock is a thought's bubbles**: two short strokes with a gap,
+  or nothing. A thrown thing whose tail overlaps the flash behind it is an axe.
+- **A fin in the body's own colour is only its ink line**: a darker tone with a rim of light. And a
+  dorsal fin drawn before the body in profile is hidden unless its tip stands clear of it.
+- **Head-on, wings swept up behind the head in a narrow V are horns**: broad at the wrist, they are
+  wings.
+- **A gold ring with a tooth hanging from it, on a fin, is a flower. A cream thigh with bar strokes
+  is a little face. A hood over the back of a bird's head is a helmet**: a small cup at the nape.
+- **Fire as a creature**: every tongue deep crimson outside, orange, gold at the heart and white
+  only at the core (the Phoenix).
+
+And the seventeenth (the Hydra, the Mantis, the Jellyfish, the Gorilla, the Chameleon):
+
+- **Several heads get one job each in a pose**: one strikes, one rears to follow, one recoils.
+  From behind, side heads turned out in profile read as heads; the backs of three skulls are a lump.
+- **A band right under a head is a muzzle**: put it mid-neck.
+- **Two scarf tails down the middle of a back are a necktie**: knot it at the side, one broad tail
+  over the shoulder.
+- **Raising a lying wing in profile bares the belly band under it as a pale plate**: turn the
+  abdomen and the wing up together.
+- **A tongue's pad peeking at the lips in ready is a clown's nose**, and head-on a long shaft off to
+  the side ending in the pad is a drumstick: seen end on, a stub and a big round pad.
+- **What the attack is comes out of the walk**: a tongue that flicked on a walk frame (played 1, 2,
+  3, 2) flicked every other step, and is the strike's now.
+
+And the eighteenth (the Minotaur, Medusa, the Cerberus, the Centaur, the Kraken: the monsters of
+myth as a fantasy MMO's bosses):
+
+- **Three heads in profile**: the one that throws goes on top, where there is room ahead of it, and
+  the far head a tone darker. A collar drawn square to a neck that runs sideways is a bar or a bone
+  under the jaw: head-on, bow it down at the throat.
+- **Head-on, a centaur is four socked legs**: two legs under a waist are trousers. The haunch behind
+  is wider than the rider, so what it wears shows either side of her.
+- **In profile, an arc that starts at a long muzzle is a tongue**: start it at the brow, ahead of
+  the muzzle's tip, and keep steam off it.
+- **Small snakes with red open jaws are red flowers at 77px**: a forked tongue says "hiss".
+- **A level slab of brow over an eye looks sleepy**: a lid in skin colour with a dark fold, low at
+  the inner corner and flicking up past the outer.
+- **Cream fletchings massed behind a rider are popcorn.**
+- Three archers now draw their bows from the Ranger's `_rng_bow`, `_rng_arrow`, `_rng_wake`
+  (copied into each file): a kit `bow` that draws and looses is owed.
+
+And the nineteenth (the Sphinx, the Cyclops, the Harpy, the Griffin, Anubis):
+
+- **A cobra standing off a head in profile is a cat's ear**: set it into the brow band.
+- **From behind, two round haunches with a line between them are buttocks**: one pear-shaped mass.
+- **A flash behind a rock thrown at the camera is a spiked mace**: dust puffed off its back instead.
+- **An iron band under a club's head is a cuff, and the club a fist. A thin ankh with a lapis line
+  along its bar is a key**: thick gold and a small eye.
+- **A volley either side of a head seen from behind is a pair of horns**: one, off to a side.
+- **A gold torc on gold feathers disappears**: enamel between gold rims.
+- **A "sharp" eye on a bird's head in profile looks sleepy**: round and open under a heavy brow.
+- **A wing raised head-on reads only with its wrist out at about 45 degrees**, or the big head
+  hides it; in profile it is swung back to show.
+- In profile `pauldron` sits on the rig's shoulder, not on an arm placed by hand: under a big head
+  it landed on the chest as a dome.
+
+And the twentieth (the Yokai, the Golem, the Djinn, the Fenrir, the Chimera):
+
+- **A light that runs through a figure standing still**: one part lit an idle step (the core, then
+  the shoulders, then the fists), and the 0, 4, 5, 4 loop carries it out and back.
+- **A line of light across a fist is a smiling mouth**: a fist has finger grooves.
+- **A mane drawn as spikes round one point is a frilled lizard's collar in profile**: locks along
+  the neck from the jaw to the shoulders. From behind, a mane with an even hem is a bowl haircut.
+- **A round ear on a round head in profile is a bear**: a tongue of the mane over the cheek makes it
+  a lion.
+- **Two arrow-shaped runes in a row are arrows pointing up**: runes without arrowheads. From behind,
+  two glowing marks (or a rune with two legs) are eyes.
+- **A pale ball on a dark tail's tip is a club**: shade the tip inside the tail's own outline.
+- **A smoke trail drawn as a tapering jet is an axe blade in the hand**: smoke is puffs, rising away
+  from the face.
+- **A charm drawn as a stroke down and one across is a cross.**
+- **Two beasts of one kind** (the Wolf and the Fenrir) are told apart by bulk, a mane, what binds
+  them and which paws strike: a pounce with one against a slam with both.
+- Claw marks are now copied twice (`_wolf_rake`, `_fnr_rake`), and `carry()` has nothing for rearing
+  up (`_fnr_rot` turns a body about its hips): both are owed to the kit.
+
+And the twenty-first (the Alchemist, the Puppeteer, the Gambler, the Blacksmith, the Pirate: the
+trades, each with its tools):
+
+- **A trade's blow is the trade's own**: the smith brings his hammer down as onto an anvil, sparks
+  off its face; the puppeteer jerks the bar and the puppet lunges on taut strings.
+- **A `comet` tail in the thrown thing's own colour, joined to it, is a green gourd**: speed strokes
+  with a gap. (A helper for them, and for a glowing string, is owed: the Bombardier's, the
+  Alchemist's and `_pup_string` are each hand-rolled.)
+- **A flat sweep arc drawn across the body from the throwing hand is a gold wand head-on and a halo
+  from behind**: let the thrown card's own spin carry the blow.
+- **A control bar tipped up, with two strings spreading to a puppet, is a drawn bow**: level, the
+  strings converging.
+- **A hammer shouldered in profile with its head behind the neck is a box on the back. A glowing
+  bar held in tongs down by the feet is a lit candle**: out at 45 degrees by the knee, and bigger.
+- **A startled parrot's wing thrown up toward its owner's head hides his face**: outward.
+- **A white glove held in front of a pale face in profile vanishes into it.**
+- Two characters of one prop (the Jester's cards, the Gambler's) are told apart by the throw (an
+  overhand flick from the ear against a backhand sweep) and what else is in the hands (a die).
+
+And the twenty-second, the last (the Chef, the Musician, the Astronomer, the Runesmith, the
+Shapeshifter):
+
+- **A small instrument held at the chin is a stick at game size**: a big round one at the waist (a
+  drum) reads from every side. The Musician drums so as not to be the Bard again.
+- **A tool pointed at a floating thing with the thing at its tip is a war hammer**: a gap, or keep
+  them apart.
+- **A band across the back of a ball of hair reads as a belt**: a thin arc with a knot and one broad
+  tail.
+- **A creature showing through a man** (the Shapeshifter's wolf half) is drawn on the near half in
+  profile both ways, so it swaps sides as he turns, as a weapon hand does.
+
+What the pass left owed to the kit, each now copied in more than one generator: claw marks
+(`_wolf_rake`, `_fnr_rake`, `_ss_rake`), speed strokes behind a thrown thing, a glowing string, a
+bow that draws and looses (`_rng_bow`), chain links, a rearing body (`_fnr_rot`), and a high fringe
+in profile (every kit hair style drops a lock over the near eye there, and most characters of the
+pass carry a profile style of their own). And a trap in reading the pose: column 0, the standing
+frame, is the walk's frame 0 (`p.kind == "walk"`, `p.t == 0`) though idle plays it, so idle motion
+keyed `if p.idle:` never shows its first step standing (the Golem's runes never light the core).
+
+**Judging it**: `sprite_review.py --chars x` now draws every column close up (`_close_a/b.png`), the
+standing, idle, ready, strike and stride frames as the game shows them (`_game.png`), what moves
+between each pair of poses laid over one another (`_motion.png`: cyan what only the first frame has,
+red what only the second, yellow where both are but differ) and a film of the character as the game
+plays it, for a person to watch (`<slug>.gif`: a breath or two standing, an attack, a walk, an attack
+on the move, in each facing). `--lint` says of each sheet whether a facing stands dead still or has
+no strike, and fails any column that leaves its tile or its frame, as `CharacterRosterTest` does.
+
+In the game the poses are played by `SpritePose` (client/render/CLAUDE.md, *A player is never
+still*), which also throws a figure a few units toward its aim at the instant it strikes: draw the
+strike as the blow's end, not its middle.
+
+## Style: MapleStory's proportions in a fantasy MMO's dress
+
+The roster keeps MapleStory's proportions and face, and since 2026-12-04 wears what a fantasy MMO's
+characters wear (the owner's reference: World of Warcraft, "an inspiration for aesthetics"): gear
+that is oversized, layered and trimmed, a class read from the silhouette alone, and a glow on
+whatever is magic. Each rule lives in one place in `sprite_base`, so a new character gets it by
+using the kit rather than by imitation:
 
 | Rule | Where it lives |
 |---|---|
@@ -203,10 +715,28 @@ The roster is drawn in MapleStory's style, and each rule of it lives in one plac
 | **Flat cel shading**: every shape is a flat fill, one hard-edged shadow tone on the side away from the light (upper left), an optional hard highlight. No gradients, no noise | `cel` |
 | **Outlines dark but never black**: each part is lined in a dark, slightly richer version of its own hue | `ink`, applied automatically by `ScaledDraw` |
 | **Gear is oversized**: staffs taller than the wearer, hats wider than the shoulders, shields half the body | by convention, and the gear helpers (`blade`, `spear`, `bow`, `round_shield`) |
+| **Armour is layered and trimmed**: a shoulder plate wider than the arm on anyone who fights in armour (`pauldron`: a domed cap rimmed along its foot, plates lapping down the arm, a horn if it suits), bracers, greaves, a belt with a stone in its buckle, a tabard or a half cape with a device on it; every plate rimmed in one pale metal that is the character's trim | `pauldron`, `gem`, `rune`, by convention |
+| **Metal is three tones and a glint**: the fill, the shadow band, a rim of light (`cel(..., hi=)`) and one small bright fleck where the light catches it | `cel` |
+| **What is magic glows**: an enchanted edge, a rune, a staff's stone, eyes under a hood: a small soft light (`glow`), or a wash over the thing (`shine`). Small: a halo the size of the figure is fog | `glow`, `shine`, `rune` |
+| **A class is read from the silhouette**: the plate wearer's shoulders, the caster's hat and staff, the rogue's hood and twin blades, the hunter's bow and beast. If two characters share an outline, one of them changes it | by convention |
 
 **The proportions are deliberately chibi, and that is not a fault to fix.** An earlier pass
 moved the rig to realistic thirds and it was a straight downgrade: the sprites came out small,
-spindly and interchangeable, and the roster lost its charm. Do not shrink the head.
+spindly and interchangeable, and the roster lost its charm. Do not shrink the head. What the
+fantasy MMO's dress adds is on the body the rig already has: a `build` of 1.15 to 1.3 for anyone in
+plate, and gear drawn over it.
+
+What the first redraw taught (the Gladiator, 2026-12-04):
+
+- **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four
+  stripes a shoulder, a stack of burger buns from behind. The cap alone is rimmed; the plates under
+  it are a tone darker and plain.
+- **In profile the shoulder is under the chin**: a cap drawn on it is hidden by the head, and only
+  its rim showed, as a striped collar. `pauldron` seats a profile's cap on the upper arm.
+- **An arc in white is gone on snow and sand.** It is drawn in a colour of the character's own (the
+  Gladiator's pale gold) with a thin rim of a deeper tone of it (`slash`'s `rim`).
+- **A back wants what the front has**: the half cape with its device (a sun, as on the shield), the
+  crest's tail down the helmet. A cape hides the back plate, so it carries the detail instead.
 
 ## The kit (`sprite_base.py`)
 
@@ -224,6 +754,8 @@ its tip.
 | `shade(c)`, `lit(c)`, `ink(c)`, `mix(a, b, t)` | one cel step darker (hue-shifted toward violet, not toward mud), one step lighter, the line colour, a blend |
 | `Fixed(r, g, b)` | an outline colour used exactly as given, never re-inked from the fill |
 | `rig` + `rig_legs` / `rig_torso` / `rig_robe` / `rig_arms` / `rig_hand` / `rig_head` / `rig_hair` / `rig_hood` / `rig_cape` / `rig_belt` | the humanoid, see below |
+| `pose()`, `r.pose`, `r.breath`, `r.wind`, `r.act`; `ATTACKS`, `weapon_angle`, `weapon_scale`; `arm_to`, `rig_arm_to`, `rig_hand_at` | which pose a frame is, and posing an attack: by a preset, or an arm to a point (*Poses*, above) |
+| `glow`, `shine`, `slash`, `burst`, `gout`, `comet`, `flare`, `puff`, `zigzag`, `rune`, `pauldron`, `second_grip`, `beside_head`, `carry` | light and motion: a soft light, a wash of light over a shape, a swung weapon's arc, a flash, what a strike sends along its aim, the shot once it has left and the same seen end on, a bolt's points, a sigil in lines of light, a shoulder plate, where a second hand holds a hilt, where a blow made away from the camera can be seen |
 | `head_skull`, `head_face`, `face_anchor` | a head without the standard face, a face without the skull, and where the eyes sit — for masks, visors, beards and eyepatches |
 | `blade`, `spear`, `bow`, `round_shield`, `gem`, `xform` | gear authored once in a local frame (+x along the object from the grip) and placed with `xform(pts, x, y, angle, scale, flip)` |
 | `flame`, `cloud`, `crystal`, `bolt`, `leaf`, `sparkle`, `star` | effects in flat cel tones |
@@ -274,7 +806,9 @@ Things learned the hard way, all of which the gallery caught:
 - **Similar creatures need different species, not different colours.** The Raptor is a bald eagle
   (white head, brown body), the Hawk a slate-blue falcon with a barred chest, the Griffin a gold
   eagle-lion, the Phoenix a bird made of fire.
-- **`rig(bob=)` takes the bob for this frame**, a number, not the per-frame list.
+- **`rig(bob=)` takes the bob for this frame**, a number, not the per-frame list. And a list of
+  four indexed by `frame` (`[0, 1, 0, -1][frame]`) is still right: `frame` is the walk's own, 0 for
+  the idle and attack columns, whose pose is `pose()`'s.
 - **The kit's profile ear is a ring, and a ring by an eye reads as an eye.** Beside the
   Cyclops's one eye it was a second one, beside the Jester's wink a monocle: leave the ear off
   in profile, or draw it as a C well back from the face.
@@ -334,8 +868,9 @@ and as the game shows it, by `sprite_review.py`):
 Draw functions author in a 64-unit space with the soles on y = 54. They never draw at that size:
 
 ```
-ScaledDraw onto a 256px canvas  →  Lanczos down to 128  →  finish_frame  →  quantize
-   (supersampling)                                          (contour ring)    (255-colour palette)
+ScaledDraw onto a 256px canvas  →  the pose as a picture  →  Lanczos down to 128  →  finish_frame  →  quantize
+   (supersampling)                 (only for a function        (contour ring)                          (255-colour
+                                    that drew it standing)                                              palette)
 ```
 
 - **The frame is y = -6 to 58 of that space** (`HEADROOM` = 6: `render_frame` hands every draw

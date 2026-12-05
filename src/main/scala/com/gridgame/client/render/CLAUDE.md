@@ -21,7 +21,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
-| `world/PlayerPainter` | players (everyone else where RemoteMotion has them, and us): sprite and the effects on them in the depth pass, their shadows and our ring on the ground before it (`drawGroundMarks`); notes their barriers, glows and name plates for later passes; their lights; a drunk figure leaning and swaying about its feet and hopping as it hiccups, drawn as a sheared quad (`DrunkLook`; a sober one exactly as before) |
+| `world/PlayerPainter` | players (everyone else where RemoteMotion has them, and us): sprite, in the pose and the facing `SpritePose` says (*A player is never still*), and the effects on them in the depth pass, their shadows and our ring on the ground before it (`drawGroundMarks`); notes their barriers, glows and name plates for later passes; their lights; a drunk figure leaning and swaying about its feet and hopping as it hiccups, drawn as a sheared quad (`DrunkLook`; a sober one exactly as before) |
 | `world/DrunkPainter` | being drunk (design/mmo.md, *Taverns*): whoever just drank drawn drinking it in the depth pass after their figure (the tavern's mug raised, tipped, three gulps, foam flying, a puff of bubbles); everyone drunk's hiccups, "hic!" popping out beside the head, over the finished frame with the name plates; and the drinker's own screen's bubbles rising up its sides, under the HUD (*The MMO's taverns*) |
 | `world/StatusEffectPainter` | frost, stun stars, poison, roots, a slow, a speed boost, a shield bubble |
 | `world/GlowEffectPainter` | the glowing effects (a gem, a charge, a phase, a burn, a hit's flash, a cast's flash), deferred to one additive pass |
@@ -72,6 +72,7 @@ frame (see *Performance*).
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
 | `RemoteMotion.scala` | Where another player is drawn: walked along the cells the server has put them on, at their measured pace, never past the newest, and slid by a knockback. See *Other players are walked along the cells they were heard on* |
 | `GLTileRenderer.scala` | Loads `sprites/tiles.png` as a GL texture, filtered and mipmapped, each cell in a slot with a gutter of its own border texels (*The terrain is filtered as the characters are*); returns full or transparent-margin-trimmed TextureRegion per tile ID + frame, and `drawDiamond` draws a flat tile as exactly its diamond |
+| `SpritePose.scala` | Which of its sheet's eight poses someone is drawn in at a moment, and which way they face: standing idle, the walk, a charge held, an attack's strike and recovery, the lunge into it (*A player is never still*). No GL: `SpritePoseTest` |
 | `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas, each read and decoded on a thread of its own in a match and uploaded at the top of a frame (*A character's sheet costs a frame an upload*) |
 | `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
 | `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
@@ -461,6 +462,44 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     would have stuttered their game), and for the second set the screen had locked, when JavaFX's pulse is a
     timer: what a frame took to build, what it allocated and the fragments it shaded hold either way; whether
     a refresh is ever missed is theirs to see, with the screen on.
+- **A player is never still** (`SpritePose`, `PlayerPainter`; common/model `SpriteSheet`;
+  scripts/SPRITES.md, *Poses*, for the art). Until 2026-12-04 a character standing was one frame of
+  its sheet for as long as it stood, swollen and shrunk 2% to breathe, whatever it did: it attacked
+  without moving, faced the way it last walked while it shot the other way, and showed its back as
+  it walked to the right (the owner's word: "too static"). A sheet now has eight poses for each
+  facing, and which is drawn is a function of the frame's time and what the client knows of whoever
+  it is (`SpritePose.column`), nothing kept from frame to frame:
+  - **Standing, it breathes**: the sheet's idle frames, columns 0, 4, 5, 4 round and round, 300ms
+    each, each figure in its own time by its id, so a crowd doesn't breathe as one. What breathes is
+    drawn in the art (shoulders up, a plume stirring, a glint up a blade), and nothing is scaled for
+    it any more; the MMO's people who stand where their map puts them do the same (`NpcPainter`).
+  - **Walking, it strides**: columns 1, 2, 3, 2, 85ms each on the frame's clock (it was five
+    rendered frames each, so a walk at 120 Hz was twice as quick as at 60), and the standing frame
+    is no part of a walk.
+  - **An attack is its strike, then its recovery**: the strike's frame for 120ms from the instant
+    the attack is made, then the ready frame (drawn back to strike, which is also where a blow
+    comes back through) until 270ms, walking or not. Ours is from the moment we fire or cast
+    (`Attacks.attacked`), everyone else's from the moment the server says their projectile was
+    thrown (its SPAWN: `EventAnimations.recordAttack`, `attackSeen`; a mob's and a town's people's
+    too, being players to the client). **A charge is held in the ready frame**, and let go as the
+    strike.
+  - **It faces what it is doing, as the screen sees it** (`SpriteSheet.facing`, `facingAim`). The
+    world lies as a diamond, a step up the screen being (-1, -1) and one to the right (1, -1), and a
+    figure's row was picked by `Direction.fromMovement`, the world's own axes, which the game's
+    rules go by: walking right showed the back, walking left the front. Now a step straight up or
+    down the screen shows the back or the front, one straight across a profile, and on a diagonal
+    of the screen a figure keeps whichever of the two it already had (the profile if neither).
+    **An attack turns it to face its aim** while it is drawn, and it goes on facing that way until
+    it next steps another way; a slam or a burst all round, aimed nowhere, turns nobody. Ours is the
+    client's (`LocalPlayer.localFacing`, set by every step and attack); everyone else's is kept
+    here, from the cells they are heard on (a knockback's slide turns nobody). `Direction` itself is
+    untouched: where an unaimed shot goes and which way a fence is laid are the server's too.
+  - **It is thrown toward its aim as it strikes** (`SpritePose.lunge`): 3.2 units along the aim on
+    the screen at the instant, gone by the end of the strike's frame, quickest at first; the shadow
+    stays where it is.
+  `SpritePoseTest` holds the poses' timing and both facings (it fails with `Direction.fromMovement`
+  put back for a step to the right). The menus' picked character is shown through the same frames
+  (ui `SpriteGenerator.reelColumn`: a breath standing, an attack, a walk, in each facing).
 - **A player stands on the ground** (`PlayerPainter`, `Constants.SPRITE_FOOT_LINE`). A sprite is
   drawn with its soles on the point of the ground its player is at: where its shadow and our ring
   are drawn, where a trap under it lies and where a shot at it arrives. A sheet's frame has room
@@ -675,9 +714,11 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   padded like the tiles. A frame is drawn at 77px at High on an ordinary screen and 42px at Low;
   minified that far without a mip chain, bilinear filtering skips texels, and the one-texel
   contour that keeps a character readable broke up and shimmered as it moved.
-- **The character atlas grows instead of reserving every slot** — sized for all 112
-  characters it would hold 128MB of texture memory for the whole session however few
-  characters a match uses. It starts at 16 slots (16MB) and doubles to at most 64
+- **The character atlas grows instead of reserving every slot** — sized for sixty-four
+  characters it holds 128MB of texture memory, which kept for the whole session however few
+  characters a match uses would be a real cost. A sheet is 1024 by 512 (eight poses for each of
+  four facings: *A player is never still*; it was 512 square until 2026-12-04), four to a row of
+  the atlas, which starts at 16 slots (32MB) and doubles to at most 64, 4096 by 8192
   (`SheetSlots`). The old texture is retired for `GLSpriteGenerator.beginFrame` to free at the
   top of a later frame — never mid-frame, where a batch may still hold queued vertices naming it.
 - **A character's sheet costs a frame an upload** (`GLSpriteGenerator`). Reading a sheet's file,

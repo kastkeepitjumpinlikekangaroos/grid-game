@@ -76,10 +76,11 @@ private[render] final class NpcPainter(ctx: RenderContext) {
     val screenY = worldToScreenY(npc.x, npc.y)
     val middle = screenY - Constants.PLAYER_MIDDLE_ABOVE_FEET
     lightSystem.addLight(screenX.toFloat, middle.toFloat, 70f, 1f, 0.86f, 0.5f, 0.22f)
-    val region = GLSpriteGenerator.getSpriteRegion(Direction.Down, 0, who.look.id)
+    // Standing idle, as anyone standing still does (SpritePose), each on a beat of their own
+    val region = GLSpriteGenerator.getSpriteRegion(Direction.Down,
+      SpritePose.column(frameTimeMs, 0L, charging = false, moving = false, who.id * 197), who.look.id)
     if (region != null) {
-      // Breathing, as anyone standing still does, each on a beat of their own
-      val size = Constants.PLAYER_DISPLAY_SIZE_PX * (1f + 0.02f * Math.sin(animTickF * 0.05 + who.id * 1.7).toFloat)
+      val size = Constants.PLAYER_DISPLAY_SIZE_PX.toFloat
       val x = (screenX - size / 2.0).toFloat
       val y = (screenY - size * Constants.SPRITE_FOOT_LINE).toFloat
       beginSprites()

@@ -3,6 +3,7 @@ package com.gridgame.client.render
 import com.gridgame.common.Constants
 import com.gridgame.common.model.CharacterDef
 import com.gridgame.common.model.Direction
+import com.gridgame.common.model.SpriteSheet
 import com.gridgame.client.gl.{GLTexture, TextureRegion}
 
 import java.nio.ByteBuffer
@@ -12,14 +13,15 @@ import java.util.concurrent.{ConcurrentLinkedQueue, ExecutorService, Executors}
  * OpenGL character sprite loader. Packs the character sprite sheets in play into a
  * single texture atlas to eliminate per-character texture bind flushes in SpriteBatch.
  *
- * Atlas layout: 8 sprite sheets per row (each 512×512), rows added as characters appear, each
- * sheet with two halvings of its own under it.
+ * Atlas layout: 4 sprite sheets per row (each 1024×512: eight columns of poses for each of four
+ * facings, common/model SpriteSheet), rows added as characters appear, each sheet with two
+ * halvings of its own under it.
  *
- * The atlas grows rather than reserving every slot up front. Sized for all 112 characters
- * it would be 4096x8192 RGBA = 128MB of texture memory held for the whole session no
- * matter how few characters a match actually uses — a real cost on an integrated GPU
+ * The atlas grows rather than reserving every slot up front. Sized for sixty-four characters
+ * it is 4096x8192 RGBA = 128MB of texture memory, which held for the whole session no
+ * matter how few characters a match actually uses would be a real cost on an integrated GPU
  * sharing system RAM. A typical match touches a handful of characters and never grows
- * past the first 16MB; growth only happens while characters are first coming into view.
+ * past the first 32MB; growth only happens while characters are first coming into view.
  *
  * **It grows behind the frames.** A texture can't be made bigger, so a bigger one is made and what
  * the smaller held has to get into it. Copied across on the GPU (glCopyTexSubImage2D, or a blit from
@@ -50,13 +52,14 @@ import java.util.concurrent.{ConcurrentLinkedQueue, ExecutorService, Executors}
  */
 object GLSpriteGenerator {
   private val frameSize = Constants.SPRITE_SIZE_PX // 128
-  private val framesPerDirection = 4
-  private val sheetSize = frameSize * framesPerDirection // 512
+  private val columns = SpriteSheet.Columns        // the poses across a sheet
+  private val sheetW = SpriteSheet.WidthPx         // 1024
+  private val sheetH = SpriteSheet.HeightPx        // 512
 
-  private val ATLAS_COLS = 8
-  private val INITIAL_ROWS = 2  // 16 slots, 16MB
-  private val MAX_ROWS = 8      // 64 slots, 64MB — twice the biggest lobby
-  private val ATLAS_W = ATLAS_COLS * sheetSize // 4096 (128px frames)
+  private val ATLAS_COLS = 4
+  private val INITIAL_ROWS = 4  // 16 slots, 32MB
+  private val MAX_ROWS = 16     // 64 slots, 128MB — twice the biggest lobby
+  private val ATLAS_W = ATLAS_COLS * sheetW // 4096 (128px frames)
 
   // Direction.id → row index within a spritesheet (identity mapping — Down=0, Up=1, Left=2, Right=3)
   // Direction.id already matches spritesheet row order, so we use it directly
@@ -67,7 +70,7 @@ object GLSpriteGenerator {
   private val MAX_CHARACTERS = 256
   private val slots = new SheetSlots(ATLAS_COLS, INITIAL_ROWS, MAX_ROWS, MAX_CHARACTERS)
 
-  // Per-character: flat array of 16 TextureRegions (4 dirs × 4 frames), indexed by characterId
+  // Per-character: flat array of 32 TextureRegions (4 facings × 8 poses), indexed by characterId
   // Null entry means not yet loaded
   private val regionsByChar = new Array[Array[TextureRegion]](MAX_CHARACTERS)
   // Where each character's sheet is on its way into the atlas
@@ -157,7 +160,7 @@ object GLSpriteGenerator {
     }
   }
 
-  private def atlasHeight: Int = slots.rows * sheetSize
+  private def atlasHeight: Int = slots.rows * sheetH
 
   // Mip levels below the sheets as drawn: 128px frames down to 32px. A frame is drawn at 77px at
   // High on an ordinary screen and 42px at Low; minified that far with no mip chain, bilinear
@@ -234,20 +237,20 @@ object GLSpriteGenerator {
   }
 
   private def regionsOf(slot: Int): Array[TextureRegion] = {
-    val atlasX = (slot % ATLAS_COLS) * sheetSize
-    val atlasY = (slot / ATLAS_COLS) * sheetSize
-    // 16 TextureRegions (4 directions × 4 frames)
-    val regions = new Array[TextureRegion](16)
+    val atlasX = (slot % ATLAS_COLS) * sheetW
+    val atlasY = (slot / ATLAS_COLS) * sheetH
+    // 32 TextureRegions (4 facings × 8 poses)
+    val regions = new Array[TextureRegion](SpriteSheet.Rows * columns)
     val invW = 1f / ATLAS_W
     val invH = 1f / atlasHeight
     var dir = 0
-    while (dir < 4) {
-      var frame = 0
-      while (frame < framesPerDirection) {
-        val px = atlasX + frame * frameSize
+    while (dir < SpriteSheet.Rows) {
+      var col = 0
+      while (col < columns) {
+        val px = atlasX + col * frameSize
         val py = atlasY + dir * frameSize
-        regions(dir * 4 + frame) = TextureRegion(atlas, px * invW, py * invH, (px + frameSize) * invW, (py + frameSize) * invH)
-        frame += 1
+        regions(dir * columns + col) = TextureRegion(atlas, px * invW, py * invH, (px + frameSize) * invW, (py + frameSize) * invH)
+        col += 1
       }
       dir += 1
     }
@@ -288,11 +291,11 @@ object GLSpriteGenerator {
 
   /** A sheet's picture and its halvings into `slot` of the atlas, and its character drawn from there. */
   private def upload(d: Decoded, slot: Int): Unit = {
-    val atlasX = (slot % ATLAS_COLS) * sheetSize
-    val atlasY = (slot / ATLAS_COLS) * sheetSize
+    val atlasX = (slot % ATLAS_COLS) * sheetW
+    val atlasY = (slot / ATLAS_COLS) * sheetH
     var level = 0
     while (level <= MIP_LEVELS) {
-      GLTexture.upload(atlas, level, atlasX >> level, atlasY >> level, sheetSize >> level, sheetSize >> level, d.levels(level))
+      GLTexture.upload(atlas, level, atlasX >> level, atlasY >> level, sheetW >> level, sheetH >> level, d.levels(level))
       level += 1
     }
     regionsByChar(d.id) = regionsOf(slot)
@@ -306,16 +309,17 @@ object GLSpriteGenerator {
     val sheet = CharacterDef.get(id.toByte).spriteSheet
     try {
       GLTexture.decode(sheet) { (px, w, h) =>
-        if (w != sheetSize || h != sheetSize) throw new RuntimeException(s"is ${w}x$h, not ${sheetSize}x$sheetSize")
+        if (w != sheetW || h != sheetH) throw new RuntimeException(s"is ${w}x$h, not ${sheetW}x$sheetH")
         val top = topOfFirstFrame(px, w)
         GLTexture.padTransparent(px, w, h, frameSize, frameSize, 2)
         val levels = new Array[ByteBuffer](MIP_LEVELS + 1)
         levels(0) = GLTexture.copyPixels(px)
         var level = 1
         while (level <= MIP_LEVELS) {
-          val size = sheetSize >> level
-          levels(level) = GLTexture.allocPixels(size * size * 4)
-          GLTexture.halve(levels(level - 1), size * 2, size * 2, levels(level))
+          val lw = sheetW >> level
+          val lh = sheetH >> level
+          levels(level) = GLTexture.allocPixels(lw * lh * 4)
+          GLTexture.halve(levels(level - 1), lw * 2, lh * 2, levels(level))
           level += 1
         }
         new Decoded(id, generation, levels, top, move)
@@ -382,9 +386,10 @@ object GLSpriteGenerator {
     if (id < MAX_CHARACTERS) artTops(id) else -1f
   }
 
-  /** A character's picture facing `direction` at `frame` of its walk, or null while its sheet isn't
-    * in the atlas: on its way there (asked for now, if nobody had), or not to be had. */
-  def getSpriteRegion(direction: Direction, frame: Int, characterId: Byte): TextureRegion = {
+  /** A character's picture facing `direction` in the pose of `column` of its sheet (SpriteSheet:
+    * 0 standing; SpritePose picks it for a player), or null while its sheet isn't in the atlas: on
+    * its way there (asked for now, if nobody had), or not to be had. */
+  def getSpriteRegion(direction: Direction, column: Int, characterId: Byte): TextureRegion = {
     val id = characterId & 0xFF
     if (id >= MAX_CHARACTERS) return null
     var regions = regionsByChar(id)
@@ -395,7 +400,7 @@ object GLSpriteGenerator {
     }
     slots.touch(id, frameNo)
     val dir = direction.id
-    regions(dir * 4 + (frame % framesPerDirection))
+    regions(dir * columns + Math.floorMod(column, columns))
   }
 
   /** Have a character's sheet in the atlas before they are drawn: asked for as soon as they are in

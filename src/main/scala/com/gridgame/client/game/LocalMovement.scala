@@ -79,6 +79,7 @@ trait LocalMovement { this: GameClient =>
     // Check if frozen — still send position so server echoes frozen state back
     if (isFrozen || isRooted) {
       localDirection.set(Direction.fromMovement(dx, dy))
+      localFacing.set(SpriteSheet.facing(dx, dy, localFacing.get()))
       sendPositionUpdate(localPosition.get())
       return
     }
@@ -93,6 +94,7 @@ trait LocalMovement { this: GameClient =>
 
     // Update direction based on movement attempt (even if blocked)
     localDirection.set(Direction.fromMovement(dx, dy))
+    localFacing.set(SpriteSheet.facing(dx, dy, localFacing.get()))
 
     var finalX = current.getX
     var finalY = current.getY
@@ -298,6 +300,7 @@ trait LocalMovement { this: GameClient =>
         Math.max(-1, Math.min(1, dx)),
         Math.max(-1, Math.min(1, dy))
       ))
+      localFacing.set(SpriteSheet.facing(Integer.signum(dx), Integer.signum(dy), localFacing.get()))
     }
   }
 
@@ -412,6 +415,7 @@ trait LocalMovement { this: GameClient =>
     val was = localPosition.get()
     if (was != null && (was.getX != cellX || was.getY != cellY)) {
       localDirection.set(Direction.fromMovement(Integer.signum(cellX - was.getX), Integer.signum(cellY - was.getY)))
+      localFacing.set(SpriteSheet.facing(Integer.signum(cellX - was.getX), Integer.signum(cellY - was.getY), localFacing.get()))
       lastMoveTime.set(System.currentTimeMillis())
     }
     localPosition.set(new Position(cellX, cellY))

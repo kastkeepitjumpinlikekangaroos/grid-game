@@ -190,7 +190,9 @@ is set by how often something on them moves, not by what moves: a 10px square an
 60 fps on an otherwise empty full-screen window burns ~60% of a core on a 5K display. Rules
 the screens follow:
 - **Little moves, and nothing moves when nobody's looking.** The character grid holds still (a
-  portrait per cell) and only the cell under the mouse walks; the picked character walks at 6
+  portrait per cell) and only the cell under the mouse moves; it and the picked character are shown
+  through their sheet's poses as a match plays them (a breath standing, an attack, a walk of two
+  strides, in each facing by turns: `SpriteGenerator.reelColumn`; scripts/SPRITES.md, *Poses*) at 6
   steps a second and the three ability previews run at 30 fps, on the same pulses. `steppedLoop`
   (Theme) runs any looping decoration at 12 fps. All of it holds still while the window is in
   the background or has had no input for 30s (`UiActivity`). A card over the page (the map picker,

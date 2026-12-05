@@ -167,9 +167,10 @@ class CharacterSelectionPanel(
           updateDetailPanel()
         }
         animTick += 1
-        if (animTick % 40 == 0) dirIndex = (dirIndex + 1) % dirs.length
+        // A facing is shown for one turn of the reel: a breath standing, an attack, a walk
+        if (animTick % (10 * SpriteGenerator.ReelSteps) == 0) dirIndex = (dirIndex + 1) % dirs.length
         if ((animTick & 1) == 0) {
-          val step = dirIndex * 4 + (animTick / 10) % 4
+          val step = dirIndex * SpriteGenerator.ReelSteps + (animTick / 10) % SpriteGenerator.ReelSteps
           if (step != shownStep) {
             shownStep = step
             stepSprites()
@@ -249,7 +250,7 @@ class CharacterSelectionPanel(
   /** Step the picked character and the hovered cell to the current frame and facing. */
   private def stepSprites(): Unit = {
     val dir = dirs(dirIndex)
-    val frame = (animTick / 10) % 4
+    val frame = SpriteGenerator.reelColumn(animTick / 10)
     if (heroSheet != null && heroSheet.getProgress >= 1.0 && !heroSheet.isError) {
       if (heroView.getImage ne heroSheet) heroView.setImage(heroSheet)
       heroView.setViewport(SpriteGenerator.frame(dir, frame))

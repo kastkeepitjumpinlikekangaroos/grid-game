@@ -27,6 +27,9 @@ trait LocalPlayer { this: GameClient =>
     initialWorld.getValidSpawnPoint()
   )
   private[game] val localDirection: AtomicReference[Direction] = new AtomicReference(Direction.Down)
+  // Which way we are drawn facing: the way we last stepped or attacked as the screen sees it
+  // (SpriteSheet.facing), which is not localDirection, the world's own axes the rules go by
+  private[game] val localFacing: AtomicReference[Direction] = new AtomicReference(Direction.Down)
   private[game] val localHealth: AtomicInteger = new AtomicInteger(100)
   @volatile var localTeamId: Byte = 0
   @volatile var selectedCharacterId: Byte = CharacterId.DEFAULT.id
@@ -77,6 +80,9 @@ trait LocalPlayer { this: GameClient =>
   def getLocalColorRGB: Int = localColorRGB
   def getLocalPosition: Position = localPosition.get()
   def getLocalDirection: Direction = localDirection.get()
+
+  /** Which way we are drawn facing: the way we last stepped, or attacked, as the screen sees it. */
+  def getLocalFacing: Direction = localFacing.get()
   def getLocalHealth: Int = localHealth.get()
   def getIsDead: Boolean = isDead
   def getLocalDeathTime: Long = localDeathTime.get()
@@ -405,6 +411,7 @@ trait LocalPlayer { this: GameClient =>
     val newSpawn = world.getValidSpawnPoint()
     localPosition.set(newSpawn)
     localDirection.set(Direction.Down)
+    localFacing.set(Direction.Down)
 
     // Nothing of the last life's projectiles and traps, nor of the life itself
     forgetProjectiles()

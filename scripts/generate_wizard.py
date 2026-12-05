@@ -16,6 +16,15 @@ out from under the brim and down over his shoulders in three locks.
 Gold here is drawn with a thin line: under the kit's one-unit ink a band two
 units tall is all line, and his trim was brown.
 
+He is never still (sprite_base, "Poses"). Standing, he breathes, the orb's
+light swells and its sparkles turn about it, and the hat's tip nods. His
+attack is a spell cast through the staff: he gathers it ("ready": the staff
+drawn upright, the orb flaring, a spark of the same light in his raised free
+hand, the brows down) and lets it go ("strike": the staff tipped at the
+target, a burst of arcane light at the orb, the free hand thrust out after
+it, the hat's tip thrown back, a shout out of the beard). From behind the
+robe's back carries a gold moon and star under the mane.
+
 generate_icon.py draws the app icon from draw_wizard, and main() runs it
 after writing the sheet, so the icon is redrawn with him.
 """
@@ -25,8 +34,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprite_base import (
-    DOWN, UP, LEFT, RIGHT, HAIR_STYLES, SKIN, Ell, Limb, Poly, RRect, arm_pts, blob, cel,
-    face_anchor, generate_character, hand_at, head_face, head_skull, ink, lit, rig,
+    CLEAR, DOWN, UP, LEFT, RIGHT, HAIR_STYLES, SKIN, Ell, Limb, Poly, RRect, arm_pts, blob, burst, cel,
+    face_anchor, generate_character, glow, hand_at, head_face, head_skull, ink, lit, ms_mouth, pose, rig,
     rig_arms, rig_belt, rig_hair, rig_hand, rig_legs, rig_robe, shade, sparkle, star,
 )
 
@@ -41,6 +50,7 @@ ORB_CORE = (246, 238, 255)
 SHOE = (126, 82, 62)
 IRIS = (78, 104, 184)
 SASH = shade(ROBE, 1.9)
+FLASH = (150, 108, 236)     # the cast's burst: the orb's violet, deep enough to hold on snow
 SPARKS = ((255, 246, 168), (196, 232, 255), (255, 214, 250))
 TRIM_LW = 0.55          # the line round anything gold
 
@@ -60,7 +70,7 @@ def _hat(r, draw):
         brim = Ell(hx, hy - 7.0 * k, 17.2 * k, 4.4 * k)
     cel(draw, brim, HAT, sh=(0.0, 1.3))
     bx = hx - d * 0.6
-    nod = r.ph * 0.6                 # the tip nods with the stride
+    nod = r.wind * 0.6               # the tip nods with the stride and the breath, and is thrown back by a cast
     pts = [(bx, hy - 7.6 * k), (bx - 0.5 * flop, hy - 13.6 * k), (bx + 1.2 * flop, hy - 18.8 * k),
            (bx + 5.6 * flop, hy - 21.6 * k), (bx + 10.4 * flop, hy - 20.2 * k + nod * 0.5),
            (bx + 13.0 * flop, hy - 16.4 * k + nod)]
@@ -124,17 +134,20 @@ def _back_hair(r, draw):
 
 
 def _brows(r, draw):
+    """Bushy white brows; in an attack their inner ends come down over the eyes."""
     e1, e2, ey, _, _ = face_anchor(r)
     k = r.head_rx / 12.4
+    scowl = 1.1 if r.act else 0.0
     pairs = ((-1, e1), (1, e2)) if not r.d else ((-r.d, e1), (r.d, e2))
     for side, ex in pairs:
         w = 1.0 if (not r.d or side == -r.d) else 0.7
-        blob(draw, [Ell(ex, ey - 4.1 * k, 2.3 * w, 1.05), Ell(ex + side * 1.9 * w, ey - 4.4 * k, 1.3 * w, 0.9)],
+        blob(draw, [Ell(ex - side * 0.5 * scowl, ey - 4.1 * k + scowl, 2.3 * w, 1.05),
+                    Ell(ex + side * 1.9 * w, ey - 4.4 * k - scowl * 0.3, 1.3 * w, 0.9)],
              BEARD, sh=(0.0, 0.5), tone=BEARD_SHADE, lw=0.8)
 
 
-def _sleeve_cuff(r, draw, side, reach, out=0.0):
-    _, e, w, h = arm_pts(r, side, reach, 0.0, out)
+def _sleeve_cuff(r, draw, side, reach, out=0.0, lift=0.0):
+    _, e, w, h = arm_pts(r, side, reach, lift, out)
     dx, dy = w[0] - e[0], w[1] - e[1]
     ln = (dx * dx + dy * dy) ** 0.5 or 1.0
     ux, uy = dx / ln, dy / ln
@@ -151,16 +164,20 @@ def _sleeve_cuff(r, draw, side, reach, out=0.0):
         GOLD if near else shade(GOLD, 0.6), sh=None, lw=TRIM_LW)
 
 
-def _arm(r, draw, side, reach=0.0, out=0.0):
-    rig_arms(r, draw, ROBE, SKIN, sides=(side,), hands=False, reach=reach, out=out)
-    _sleeve_cuff(r, draw, side, reach, out)
+def _arm(r, draw, side, reach=0.0, out=0.0, lift=0.0):
+    rig_arms(r, draw, ROBE, SKIN, sides=(side,), hands=False, reach=reach, out=out, lift=lift)
+    _sleeve_cuff(r, draw, side, reach, out, lift)
 
 
-def _staff(r, draw, grip, lean):
+def _staff(r, draw, grip, lean, drop=0.0, orb_k=1.0):
     """Planted on the ground through the hand at `grip`, its head `lean` units to that side of
-    its foot; the orb rides above the brim."""
+    its foot; the orb rides above the brim (`drop` units lower when the staff is tipped at
+    something). The orb glows, more as he breathes in and most as he casts (`orb_k` is its size
+    then), and its sparkles turn about it. Says where the orb is."""
+    p = r.pose
+    tick = r.frame if p.kind == "walk" else p.t
     gx, gy = grip
-    bot_y, top_y = r.base_y - 1.0, r.head_cy - 14.6
+    bot_y, top_y = r.base_y - 1.0, r.head_cy - 14.6 + drop
     t = (bot_y - gy) / (bot_y - top_y)
     bot = (gx - lean * t, bot_y)
     top = (bot[0] + lean, top_y)
@@ -170,14 +187,21 @@ def _staff(r, draw, grip, lean):
     ux, uy = ux / ln, uy / ln
     px, py = -uy, ux
     ox, oy = top[0] + ux * 3.5, top[1] + uy * 3.5
+    glow(draw, ox, oy, (4.6 + 0.4 * p.t) * orb_k, ORB, 0.8 + 0.15 * p.t + (0.4 if p.acting else 0.0))
     # a gold crescent cradling the orb
     cres = [(-4.0, -0.4), (-1.6, 1.6), (1.6, 1.6), (4.0, -0.4), (2.6, -2.4), (-2.6, -2.4)]
     cel(draw, Poly([(top[0] + px * a + ux * b, top[1] + py * a + uy * b) for (a, b) in cres]),
         GOLD, sh=(0.0, 0.6), lw=TRIM_LW)
-    cel(draw, Ell(ox, oy, 3.6, 3.6), ORB, sh=(1.1, 1.1), hi=(0.8, 0.8))
-    Ell(ox - 1.0, oy - 1.0, 1.3, 1.3).draw(draw, fill=ORB_CORE)
-    for i, (dx, dy) in enumerate(SPARK_AT[r.frame]):
-        sparkle(draw, ox + dx, oy + dy, 1.9 if i == 0 else 1.4, SPARKS[(r.frame + i) % 3])
+    cel(draw, Ell(ox, oy, 3.6 * orb_k, 3.6 * orb_k), lit(ORB, 0.8) if p.acting else ORB, sh=(1.1, 1.1), hi=(0.8, 0.8))
+    Ell(ox - 1.0, oy - 1.0, (1.3 + 0.25 * p.t) * orb_k, (1.3 + 0.25 * p.t) * orb_k).draw(draw, fill=ORB_CORE)
+    if p.ready:
+        # gathering: all of its sparkles at once, drawn in toward it
+        for i, (dx, dy) in enumerate(SPARK_AT[0] + SPARK_AT[2]):
+            sparkle(draw, ox + dx * 0.9, oy + dy * 0.9, 2.1 if i % 2 == 0 else 1.6, SPARKS[i % 3])
+    elif not p.strike:
+        for i, (dx, dy) in enumerate(SPARK_AT[tick % 4]):
+            sparkle(draw, ox + dx, oy + dy, 1.9 if i == 0 else 1.4, SPARKS[(tick + i) % 3])
+    return (ox, oy)
 
 
 def _hem(r, draw, flare, sway, tall=2.1):
@@ -211,7 +235,14 @@ def _sash(r, draw):
 
 def _robe_stars(r, draw):
     if r.back:
-        pts = ((-3.6, 1.0), (3.4, 3.6), (0.2, 6.2))
+        # a gold moon with a star in its arms, on the back of the robe under the mane
+        x, y = r.cx + r.wind * 0.3, r.hip_y + 2.6
+        layer = draw.sub()
+        Ell(x, y, 3.5, 3.5).draw(layer, fill=GOLD, outline=ink(GOLD), width=TRIM_LW)
+        Ell(x + 1.7, y - 1.1, 3.0, 3.0).draw(layer, fill=CLEAR)
+        draw.merge(layer)
+        star(draw, x + 2.0, y - 1.0, 1.7, lit(GOLD, 1.6))
+        pts = ((-4.6, -0.4), (4.8, 5.0))
     elif r.d:
         pts = ((r.d * 1.6, 2.2), (-r.d * 2.4, 5.4))
     else:
@@ -221,50 +252,85 @@ def _robe_stars(r, draw):
 
 
 def draw_wizard(draw, ox, oy, direction, frame):
-    r = rig(ox, oy, direction, frame, head=0.95)
-    rs = rig(ox, oy, direction, frame, head=0.95, step=0)     # the arm that carries does not swing
+    p = pose()                                                 # every pose here is drawn on purpose
+    r = rig(ox, oy, direction, frame, head=0.95, main=0)              # he poses his own arms
+    rs = rig(ox, oy, direction, frame, head=0.95, step=0, main=0)   # the arm that carries does not swing
     d = r.d
     flare = 3.4
     # The staff is in his left hand: screen right head-on, screen left from
-    # behind, and the far hand in profile.
+    # behind, and the far hand in profile. He casts with the other.
     ss = (1 if not r.back else -1) if not d else -d
+    f = -ss
+    free = (0.0, 0.0, 0.0)                                     # the free arm: its reach, out and lift
     reach, out = (0.3, 8.2) if d else (0.8, 4.1)
-    grip = hand_at(rs, ss, reach, 0.0, out)
     lean = d * 5.0 if d else ss * 4.4
+    lift, drop, orb_k = 0.0, 0.0, 1.0
+    if p.ready:
+        # the staff drawn upright and a little off the hip, the orb flaring
+        lean, lift, orb_k = (d * 1.2 if d else ss * 1.0), 1.6, 1.12
+        if d:
+            out = 6.6
+        # and the free hand drawn back with the spell gathering over it: out past his hair
+        # head-on and from behind, behind him in profile
+        free = (0.0, -9.0, 4.6) if d else (0.0, 6.0, 6.5)
+    elif p.strike:
+        # tipped at the target: ahead in profile, out and toward us head-on, out and away from behind
+        # (the free hand goes after it: thrust out ahead, at us, or up beside his head)
+        orb_k = 1.25
+        if d:
+            lean, drop, out, free = d * 10.0, 6.0, 6.4, (2.2, 0.0, -2.0)
+        elif r.back:
+            lean, drop, out, free = ss * 8.0, 4.0, 5.2, (0.0, 4.5, 11.0)
+        else:
+            lean, drop, out, free = ss * 8.4, 10.0, 5.2, (1.2, 0.0, 1.0)
+    grip = hand_at(rs, ss, reach, lift, out)
+    orb = None
     if d:
         # planted well ahead of him, on his far side: only the brim crosses it
-        _staff(r, draw, grip, lean)
-        _arm(rs, draw, -d, reach, out)
-        rig_hand(rs, draw, -d, SKIN, reach, out=out)
+        orb = _staff(r, draw, grip, lean, drop, orb_k)
+        _arm(rs, draw, -d, reach, out, lift)
+        rig_hand(rs, draw, -d, SKIN, reach, lift, out=out)
     rig_legs(r, draw, shade(ROBE, 1.4), SHOE)
     # in profile the hem flares on both strides (the kit's opens on one and closes on the other)
     rr = rig(ox, oy, direction, frame, head=0.95, step=abs(r.step) * 1.7) if d else r
     rig_robe(rr, draw, ROBE, flare=flare)
-    _hem(r, draw, flare, rr.ph * 0.8)
+    _hem(r, draw, flare, rr.wind * 0.8)
     _robe_stars(r, draw)
     _sash(r, draw)
     if not d:
-        _arm(r, draw, -ss)
-        _arm(rs, draw, ss, reach, out)
+        _arm(r, draw, f, free[0], free[1], free[2])
+        _arm(rs, draw, ss, reach, out, lift)
     if r.back:
         # beside him, under his hair and the brim
-        _staff(r, draw, grip, lean)
+        orb = _staff(r, draw, grip, lean, drop, orb_k)
+        if p.strike:
+            burst(draw, orb[0], orb[1], 7.8, FLASH, points=6, rot=-90.0, core=ORB_CORE)
     head_skull(r, draw, SKIN, ears=False)
     if r.back:
         _back_hair(r, draw)
     else:
-        head_face(r, draw, SKIN, iris=IRIS, mouth=None, brows=False)
+        head_face(r, draw, SKIN, iris=IRIS, mood="sharp" if p.acting else "bright", mouth=None, brows=False)
         _mane(r, draw)
+        if p.strike:
+            _, _, _, mx, my = face_anchor(r)
+            ms_mouth(draw, mx, my + 0.6, "open", SKIN, 1.1 if not d else 0.9)
         _brows(r, draw)
     _hat(r, draw)
     if d:
-        _arm(r, draw, d)
-        rig_hand(r, draw, d, SKIN)
-    else:
-        if not r.back:
-            _staff(r, draw, grip, lean)
-        rig_hand(r, draw, -ss, SKIN)
-        rig_hand(rs, draw, ss, SKIN, reach, out=out)
+        _arm(r, draw, f, free[0], free[1], free[2])
+    elif not r.back:
+        orb = _staff(r, draw, grip, lean, drop, orb_k)
+    if not d:
+        rig_hand(rs, draw, ss, SKIN, reach, lift, out=out)
+    h = rig_hand(r, draw, f, SKIN, free[0], free[2], out=free[1])
+    if p.ready:
+        # the spell gathering over his free hand, the orb's own light
+        glow(draw, h[0], h[1] - 3.2, 4.2, ORB, 1.2)
+        cel(draw, Ell(h[0], h[1] - 3.2, 1.7, 1.7), lit(ORB, 0.8), sh=None, lw=0.6)
+        sparkle(draw, h[0], h[1] - 3.2, 3.0, ORB_CORE)
+    elif p.strike and not r.back:
+        burst(draw, orb[0], orb[1], 7.8, FLASH, points=6, rot=-90.0, core=ORB_CORE)
+        sparkle(draw, h[0] + (d * 2.6 if d else 0.0), h[1] + (0.0 if d else 2.6), 2.4, ORB_CORE)
 
 
 def main():

@@ -302,6 +302,14 @@ trait Attacks { this: GameClient =>
 
   // ── Charging, firing, casting ───────────────────────────────────────────
 
+  /** We attack, aimed along (dx, dy) of the world (nought and nought: nowhere): seen at once, as
+    * everyone else's is when the server says so (EventAnimations.recordAttack), and we turn to face
+    * it (LocalPlayer.localFacing), and go on facing it until we next step another way. */
+  private def attacked(dx: Float, dy: Float): Unit = {
+    recordAttack(localPlayerId, dx, dy, System.currentTimeMillis())
+    if (dx != 0f || dy != 0f) localFacing.set(SpriteSheet.facingAim(dx, dy))
+  }
+
   /** Ask the server for a projectile: one datagram, watched until the server's word of the
     * projectile comes back (PendingSpawns). */
   private def requestSpawn(request: ProjectilePacket): Unit = {
@@ -359,6 +367,7 @@ trait Attacks { this: GameClient =>
 
     val pos = localPosition.get()
     val chargeByte = Math.min(100, Math.max(0, chargeLevel)).toByte
+    attacked(dx, dy)
 
     val primaryType = getSelectedCharacterDef.primaryProjectileType
 
@@ -396,6 +405,7 @@ trait Attacks { this: GameClient =>
 
     // Block movement for 500ms
     movementBlockedUntil.set(System.currentTimeMillis() + Constants.BURST_SHOT_MOVEMENT_BLOCK_MS)
+    attacked(0f, 0f)
 
     val primaryType = getSelectedCharacterDef.primaryProjectileType
     AttackSlot.BurstDirections.foreach { case (dx, dy) =>
@@ -433,6 +443,11 @@ trait Attacks { this: GameClient =>
     lastCastDirX = castDx
     lastCastDirY = castDy
     lastCastTime.set(now)
+    // (a slam is aimed nowhere: we strike where we face)
+    abilityDef.castBehavior match {
+      case GroundSlam(_) => attacked(0f, 0f)
+      case _ => attacked(castDx, castDy)
+    }
 
     abilityDef.castBehavior match {
       case DashBuff(maxDistance, durationMs, _) =>

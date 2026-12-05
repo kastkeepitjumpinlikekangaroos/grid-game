@@ -207,6 +207,27 @@ class CharacterRosterTest {
       median >= line && median <= line + 4)
   }
 
+  @Test def everySheetHasEveryPose(): Unit = {
+    // A sheet is eight poses across for each of four facings (SpriteSheet; scripts/SPRITES.md,
+    // *Poses*), and the renderer plays them: standing idle is columns 0, 4, 5, 4 and an attack 7
+    // then 6. A frame left empty is someone vanishing as they strike; idle's peak the same picture
+    // as standing is someone frozen, and a strike the same as standing an attack nobody sees.
+    val frame = Constants.SPRITE_SIZE_PX
+    for (c <- all) {
+      val sheet = ImageIO.read(new File(c.spriteSheet))
+      assertEquals(c.spriteSheet, SpriteSheet.WidthPx, sheet.getWidth)
+      assertEquals(c.spriteSheet, SpriteSheet.HeightPx, sheet.getHeight)
+      def pixels(row: Int, col: Int): Array[Int] = sheet.getRGB(col * frame, row * frame, frame, frame, null, 0, frame)
+      for (row <- 0 until SpriteSheet.Rows) {
+        val standing = pixels(row, SpriteSheet.Stand)
+        for (col <- 0 until SpriteSheet.Columns)
+          assertTrue(s"${c.spriteSheet} has nothing in frame $col of row $row", pixels(row, col).count(p => (p >>> 24) > 128) > 200)
+        assertFalse(s"${c.spriteSheet} stands dead still in row $row", java.util.Arrays.equals(standing, pixels(row, 5)))
+        assertFalse(s"${c.spriteSheet} has no strike in row $row", java.util.Arrays.equals(standing, pixels(row, SpriteSheet.Strike)))
+      }
+    }
+  }
+
   @Test def noCharacterIsCutOffByItsFrame(): Unit = {
     // A frame shows y = -6 to 58 of the space a character is drawn in (scripts/SPRITES.md,
     // *Rendering pipeline*). What is drawn up to its first or last row runs on past it: a hat cut
@@ -215,7 +236,7 @@ class CharacterRosterTest {
     val frame = Constants.SPRITE_SIZE_PX
     for (c <- all) {
       val sheet = ImageIO.read(new File(c.spriteSheet))
-      for (row <- 0 until 4; col <- 0 until 4; x <- 0 until frame) {
+      for (row <- 0 until SpriteSheet.Rows; col <- 0 until SpriteSheet.Columns; x <- 0 until frame) {
         val top = sheet.getRGB(col * frame + x, row * frame) >>> 24
         val bottom = sheet.getRGB(col * frame + x, row * frame + frame - 1) >>> 24
         assertTrue(s"${c.spriteSheet} is cut off by the top of frame $col of row $row", top <= 32)

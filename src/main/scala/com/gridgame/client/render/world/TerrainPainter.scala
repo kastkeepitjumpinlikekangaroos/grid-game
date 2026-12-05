@@ -276,8 +276,8 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
     if (!hasWater) return
 
     // Get local player sprite for reflection
-    val frame = if (client.getIsMoving) (animationTick / FRAMES_PER_STEP) % 4 else 0
-    val region = GLSpriteGenerator.getSpriteRegion(client.getLocalDirection, frame, client.selectedCharacterId)
+    val frame = if (client.getIsMoving) SpritePose.walking(frameTimeMs) else SpriteSheet.Stand
+    val region = GLSpriteGenerator.getSpriteRegion(client.getLocalFacing, frame, client.selectedCharacterId)
     if (region == null) return
 
     // Create flipped region (swap v and v2 for vertical flip) — cached to avoid per-frame allocation

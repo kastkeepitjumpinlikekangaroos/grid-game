@@ -532,7 +532,14 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   we are in, frame by frame as the renderer asks, from a `TestClient` going into the world and through
   gates (`cross`: the cut, the next zone's world set, its join echo): no zone behind ever lettered in
   the next (it failed with the painter's old way put back); and a wonder walked into named and lettered
-  as found, not again within twenty seconds, its town lettered after it as a town is. `render/SheetSlotsTest` is where each
+  as found, not again within twenty seconds, its town lettered after it as a town is. `render/SpritePoseTest` is which pose and
+  facing someone is drawn in (render/CLAUDE.md, *A player is never still*: standing breathes and never jumps from the
+  breath's peak to standing, a crowd doesn't breathe as one, a walk has no standing frame, an attack is its strike and
+  then its recovery, a charge holds the ready frame, a step turns a figure the way the screen sees it and an attack to
+  its aim; it fails with the world's own axes put back for a step to the right), and `CharacterRosterTest` and
+  `MobRosterTest` hold every sheet to the eight poses (1024 by 512, something in every frame, idle's peak and the
+  strike each a different picture from standing, nothing out of its tile or its frame in any of them).
+  `render/SheetSlotsTest` is where each
   character's sheet sits in the character atlas (render/CLAUDE.md, *A character's sheet costs a frame
   an upload*): a slot for everyone met, the atlas growing with what it held waiting to be moved and
   not growing again meanwhile, and as tall as it gets the sixty-fifth character taking the slot of
