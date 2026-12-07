@@ -117,8 +117,10 @@ private[client] final class MatchWindow(app: Screens) {
     val menu = glRenderer.menu
     // and the quests' cards in the MMO's world (the renderer draws them too)
     val quests = glRenderer.quests
-    val glKeyHandler = new GLKeyboardHandler(client, menu, quests)
-    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu, quests)
+    // and a tavern's pit's card (the MMO's), the same way
+    val pit = glRenderer.pit
+    val glKeyHandler = new GLKeyboardHandler(client, menu, quests, pit)
+    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu, quests, pit)
     // The menu's Leave, pressed twice. It fires inside this frame's event poll, so tearing down the
     // window it is drawing to waits for the frame to finish.
     menu.onLeave = () => Platform.runLater(() => leaveMatch(stage))
@@ -396,6 +398,9 @@ private[client] final class MatchWindow(app: Screens) {
   /** The menu's Leave (or End practice), pressed twice, in a match. */
   private def leaveMatch(stage: Stage): Unit = {
     if (renderLoop == null) return
+    // A bout of a tavern's pit, fought or watched: out of it and back to the tavern, the window up all the while (the
+    // central server sends us back there: client/game Pits)
+    if (client.arenaTrip != null) { client.leaveMatch(); return }
     if (client.isPracticeMode) {
       // The server ends the session and sends its results like any finished match. Should
       // they never come, don't leave the player standing in a session nothing is running.

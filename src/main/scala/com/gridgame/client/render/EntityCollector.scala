@@ -308,7 +308,9 @@ class EntityCollector(clock: FrameClock = FrameClock.System) {
     // pushed to; we are drawn a step's glide and the camera's ease behind it (a cell and more as
     // we walk, several in a knockback's slide), and a wall between the two went on the wrong side
     // of us: we were drawn over one in front of us, or under one behind.
-    if (localDeathAnimActive) {
+    // (Watching a bout of a tavern's pit we have no player in it: nobody of ours is drawn)
+    if (client.isWatching) ()
+    else if (localDeathAnimActive) {
       addEntity(lx, ly, acquireEntry().setLocalDeath())
     } else if (!client.getIsDead) {
       addEntity(lx, ly, acquireEntry().setLocalPlayer())

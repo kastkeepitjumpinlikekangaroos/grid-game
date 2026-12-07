@@ -109,8 +109,9 @@ class GameClientGoldTest {
     purse(9999, 9000, GoldSource.CHEST, who = UUID.randomUUID())
     assertEquals(50, c.gold)
     assertEquals(0L, c.goldLog.heard)
-    // A source there isn't: the sum is taken, and nothing shown of it
-    purse(60, 10, 9.toByte)
+    // A source there isn't (9 was one until the taverns' pits made it the book's): the sum is taken, and nothing
+    // shown of it
+    purse(60, 10, 99.toByte)
     assertEquals(60, c.gold)
     assertEquals(0L, c.goldLog.heard)
     // and what only a client says

@@ -65,6 +65,8 @@ trait Arrivals { this: GameInstance =>
     goldArrives(player, if (carried != null) carried.gold else 0)
     // ...and their hirelings, by the id each goes by here (Hires)
     tellHireOnArrival(player, carried)
+    // ...and a tavern's pit as it stands, in a tavern (Arenas)
+    arenaArrives(player)
     // and everyone else told where they are, as a match's start tells everyone
     broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
       player.getHealth, character, player.getTeamId), id)

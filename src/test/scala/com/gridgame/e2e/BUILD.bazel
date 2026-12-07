@@ -66,6 +66,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("zone_server_test", "ZoneServerTest.scala"),
     # The port a test's server is started on: a number held for UDP passed over
     ("free_port_test", "FreePortTest.scala"),
+    # A tavern's pit: a duel challenged, bet on, fought on the zone server's match slots, watched, and paid out
+    ("tavern_pit_test", "TavernPitTest.scala"),
 ]]
 
 # Load from real clients, stage by stage, for measuring what a match server plays at once

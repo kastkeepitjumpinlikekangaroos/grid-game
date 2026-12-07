@@ -120,6 +120,8 @@ scala_library(
     # The central server sending players into the MMO's zones on zone servers it scripts: the most room,
     # told where only once expected, two at once, an expect never answered, a server gone, going in again
     ("zone_director_test", "ZoneDirectorTest.scala", []),
+    # The taverns' pits on the central server: challenges, seats, the book's life, bouts launched, forfeits, refunds
+    ("arena_director_test", "ArenaDirectorTest.scala", []),
     # A zone server's word with Agones (a sidecar of the test's own): its zones counter, Allocated while a
     # zone is open (lingering too), Ready after; its status line's zones
     ("zone_server_agones_test", "ZoneServerAgonesTest.scala", ["//worlds:world_files"]),

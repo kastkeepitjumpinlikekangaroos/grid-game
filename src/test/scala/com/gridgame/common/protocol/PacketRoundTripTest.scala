@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Escort, Hireling, ItemType, MatchOpening, NpcDef, QuestState, Tavern, Townsfolk}
+import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, QuestState, Tavern, Townsfolk}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -909,6 +909,61 @@ class PacketRoundTripTest {
     val bytes = new Array[Byte](Constants.PACKET_PAYLOAD_SIZE)
     bytes(0) = 0x7F
     PacketSerializer.deserialize(bytes)
+  }
+
+  @Test def anArenaPacketCarriesThePitTheBookAndItsRequests(): Unit = {
+    // A client's requests, each with what it asks
+    val post = trip(ArenaPacket.post(30, id, Arena.Brawl))
+    assertEquals(PacketType.ARENA, post.getType)
+    assertTrue("by TCP", post.getType.tcp)
+    assertEquals((ArenaAction.POST, Arena.Brawl, id), (post.getAction, post.getKind, post.getPlayerId))
+    assertEquals(1, trip(ArenaPacket.join(31, id, 1)).getSide)
+    val offer = trip(ArenaPacket.offer(32, id, 4, Arena.Ladder.size - 1, 123456))
+    assertEquals((ArenaAction.OFFER, 4, Arena.Ladder.size - 1, 123456), (offer.getAction, offer.getSide, offer.getOdds, offer.getGold))
+    val back = trip(ArenaPacket.back(33, id, 12, Arena.MostStake))
+    assertEquals((ArenaAction.BACK, 12, Arena.MostStake), (back.getAction, back.getOffer, back.getGold))
+    assertEquals(7, trip(ArenaPacket.withdraw(34, id, 7)).getOffer)
+    for (a <- Seq(ArenaAction.UNSEAT, ArenaAction.CALL_OFF, ArenaAction.BEGIN, ArenaAction.WATCH, ArenaAction.LEAVE)) {
+      assertTrue(ArenaAction.isRequest(a))
+      assertEquals(a, trip(new ArenaPacket(35, id, Packet.getCurrentTimestamp, a)).getAction)
+    }
+    // The pit as it stands: its head, a seat, an offer, a bet, its end
+    val state = trip(ArenaPacket.state(36, Arena.Betting, Arena.Teams, -1, 18, 42000, 77777, 6, 12, 40, watchable = true))
+    assertEquals((Arena.Betting, Arena.Teams, -1, 18, 42000, 77777), (state.getPhase, state.getKind, state.getWinner, state.getMap,
+      state.getMsLeft, state.getVersion))
+    assertEquals((6, 12, 40, true), (state.getSeatCount, state.getOfferCount, state.getBetCount, state.isWatchable))
+    assertEquals(5, trip(ArenaPacket.state(37, Arena.Settled, Arena.Brawl, 5, 0, 0, 1, 0, 0, 0, watchable = false)).getWinner)
+    val other = new UUID(0x5EA7L, 99L)
+    // A mob's id is a byte past 127: read unsigned where it is a character, kept as itself
+    val seat = trip(ArenaPacket.seat(38, other, 5, 5, -76.toByte, ArenaPacket.Challenger | ArenaPacket.GoneFromIt, "아저씨 Jo"))
+    assertEquals((other, 5, 5, -76.toByte, ArenaPacket.Challenger | ArenaPacket.GoneFromIt, "아저씨 Jo"),
+      (seat.getPlayerId, seat.getSeat, seat.getSide, seat.getCharacter, seat.getFlags, seat.getName))
+    val o = trip(ArenaPacket.offerState(39, other, 11, 1, 6, withdrawn = true, 900, 120, 780, "Carol"))
+    assertEquals((other, 11, 1, 6, 1, 900, 120, 780, "Carol"),
+      (o.getPlayerId, o.getOffer, o.getSide, o.getOdds, o.getFlags, o.getPosted, o.getLeft, o.getMatched, o.getName))
+    val bet = trip(ArenaPacket.bet(40, other, 11, 300, 450, "Dave"))
+    assertEquals((other, 11, 300, 450, "Dave"), (bet.getPlayerId, bet.getOffer, bet.getStake, bet.getProfit, bet.getName))
+    assertEquals(77777, trip(ArenaPacket.end(41, 77777)).getVersion)
+    // The book's word to one player, signed: what came of it for them
+    val word = trip(ArenaPacket.word(42, id, Arena.Word.Lost, side = 1, odds = 4, gold = 250, net = -250, name = "Bob"))
+    assertEquals((Arena.Word.Lost.toInt, 1, 4, 250, -250, "Bob"), (word.getWord, word.getSide, word.getOdds, word.getGold, word.getNet, word.getName))
+    val no = trip(ArenaPacket.refused(43, id, Arena.Refusal.Fighter))
+    assertEquals((Arena.Word.Refused.toInt, Arena.Refusal.Fighter.toInt), (no.getWord, no.getWhy))
+    // A name longer than its field is cut at a whole character
+    val long = trip(ArenaPacket.seat(44, other, 0, 0, 1.toByte, 0, "ㅋ" * 30))
+    assertEquals("ㅋ" * 7, long.getName)
+    // An action there isn't is no packet
+    val bytes = ArenaPacket.post(45, id, 0).serialize()
+    bytes(21) = 77
+    try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
+    // The purse's two new words: gold into the book, and from it
+    assertFalse(GoldSource.isGain(GoldSource.STAKED))
+    assertTrue(GoldSource.isGain(GoldSource.BOOK))
+    assertEquals(GoldSource.BOOK, trip(GoldPacket.purse(46, id, 900, 300, GoldSource.BOOK, 3, 4)).getWord)
+    // And the crossing's: out to a bout and back from one
+    for (w <- Seq(CrossingWord.TO_THE_ARENA, CrossingWord.FROM_THE_ARENA))
+      assertEquals(w, trip(new GameEventPacket(47, id, GameEvent.CROSSING, 1.toShort, 0, 0.toShort, 0.toShort, null, w,
+        0.toShort, 0.toShort, 38.toByte)).getRank)
   }
 
   @Test(expected = classOf[IllegalArgumentException])

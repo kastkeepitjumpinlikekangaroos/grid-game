@@ -90,6 +90,9 @@ trait Gold { this: GameClient =>
         } else if (packet.getWord == GoldSource.HIRED) {
           // One of a town's people hired (Hires): what for, and who (the hireling comes in a HIRELING)
           heardHired(amount, packet.getLook, now)
+        } else if (packet.getWord == GoldSource.STAKED) {
+          // Gold into a tavern's pit's book (Pits): the book's word says what for
+          AudioManager.playCoins()
         } else if (packet.getWord == GoldSource.DRANK) {
           // Poured at a tavern, and drunk: cheers. How long it leaves us drunk for, for the HUD's count (the
           // drinking itself is drawn from the DRANK everyone in sight is told, us too)

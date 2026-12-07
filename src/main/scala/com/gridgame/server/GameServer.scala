@@ -9,7 +9,7 @@ import com.gridgame.common.observability.Metrics
 import com.gridgame.common.observability.Telemetry
 import com.gridgame.common.protocol._
 import com.gridgame.server.account.{AccountQueries, AuthDatabase, AuthService}
-import com.gridgame.server.cluster.{DirectorHost, MatchDirector, MatchServer, ZoneDirector, ZoneHost}
+import com.gridgame.server.cluster.{ArenaDirector, ArenaHost, DirectorHost, MatchDirector, MatchServer, ZoneDirector, ZoneHost}
 import com.gridgame.server.game.{GameInstance, MatchJournal, MatchJournals, MatchOutcome, ProcessStatus}
 import com.gridgame.server.lobby._
 import com.gridgame.server.net._
@@ -48,7 +48,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
                  zoneLingerMs: Long = ZoneDirector.LingerMs,
                  zoneSeats: String => Int = ZoneDirector.seatsOf,
                  worldSeats: Int = ZoneDirector.WorldSeats)
-    extends PacketRouter with LobbyHost with DirectorHost with ZoneHost {
+    extends PacketRouter with LobbyHost with DirectorHost with ZoneHost with ArenaHost {
   // Global state: all connected players regardless of lobby/game
   private val connectedPlayers = new ConcurrentHashMap[UUID, Player]()
 
@@ -91,6 +91,10 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
   @volatile private[server] var zones: ZoneDirector = _
   /** The zone server inside this process, when it has no control port of its own (`start`). */
   @volatile private[server] var ownZoneServer: MatchServer = _
+  /** The taverns' pits' director (design/mmo.md, *The tavern's pit*): their challenges, books and bouts, which are
+    * played on the match servers registered on the control port (in a server started alone, on its zone server's
+    * slots for them: `OwnArenaSlots`). Null until there is a control port. */
+  @volatile private[server] var arenas: ArenaDirector = _
 
   /**
    * Play every match on match servers rather than here (design/networking.md, *Match servers*):
@@ -114,6 +118,10 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     d.zones = z
     zones = z
     launcher.zones = z
+    // The taverns' pits, whose bouts the same director hands to match servers
+    val a = new ArenaDirector(z, d, lobbyManager, this)
+    d.arenas = a
+    arenas = a
   }
 
   /**
@@ -133,7 +141,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
       d.bind()
       director = d
       val ms = new MatchServer(MatchServer.Config(gamePort, "127.0.0.1", d.boundPort, secret,
-        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(0), zones = GameServer.OwnZoneRoom,
+        publicHost = Some(MatchServer.SameHostAsCentral), capacity = Some(GameServer.OwnArenaSlots), zones = GameServer.OwnZoneRoom,
         centralIdentity = Some(identity.fingerprint), statusEveryMs = 0L))
       ms.start()
       ownZoneServer = ms
@@ -149,6 +157,10 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
   def leftTheWorld(playerId: UUID): Unit = { lobbyHandler.outOfTheWorld(playerId); () }
 
   override def zonesAllClosed(): Unit = lobbyHandler.worldZonesClosed()
+
+  override def zoneOpened(name: String, zone: UUID): Unit = { val a = arenas; if (a != null) a.zoneOpened(name) }
+
+  override def arrivedInZone(playerId: UUID, name: String): Unit = { val a = arenas; if (a != null) a.arrived(playerId) }
 
   // A login that replaces a session the server still holds open ends that session as leaving would
   sessions.onSessionReplaced = playerId => leaveEverything(playerId, connectedPlayers.get(playerId))
@@ -533,12 +545,24 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   def matchFailed(lobby: Lobby, why: String): Unit = {
     System.err.println(s"Lobby ${lobby.id}'s match failed to start on its match server: $why")
+    // A bout of a tavern's pit: its fighters are the world's, told nothing of a lobby; its pit calls it off
+    if (lobby.isArena) {
+      val a = arenas
+      if (a != null) a.boutLost(lobby, s"it failed to start: $why")
+      lobbyManager.removeLobby(lobby.id)
+      return
+    }
     val closed = new LobbyActionPacket(outbox.nextSeq(), lobby.hostId, LobbyAction.LOBBY_CLOSED, lobby.id)
     lobby.players.asScala.foreach(pid => Option(connectedPlayer(pid)).foreach(p => outbox.send(closed, p)))
     lobbyManager.removeLobby(lobby.id)
   }
 
   def playerLeftMatch(lobby: Lobby, playerId: UUID): Unit = {
+    if (lobby.isArena) {
+      val a = arenas
+      if (a != null) a.leftBout(lobby, playerId)
+      return
+    }
     if (lobbyManager.getPlayerLobby(playerId) ne lobby) return
     val player = connectedPlayer(playerId)
     if (player != null) lobbyHandler.processLobbyAction(new LobbyActionPacket(outbox.nextSeq(), playerId, LobbyAction.LEAVE), player)
@@ -547,11 +571,18 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   def matchEnded(lobby: Lobby, outcome: MatchOutcome, journal: String): Unit = {
     if (journal != null) finishedJournals.keep(MatchJournal.received(outcome.matchId, journal))
+    // A bout of a tavern's pit is kept as any match is, and its book settled on it
+    val a = arenas
+    if (lobby.isArena && a != null) a.boutEnded(lobby, outcome)
     matchEnd.recordRemote(lobby, outcome)
   }
 
+  override def matchStarted(lobby: Lobby): Unit =
+    if (lobby.isArena) { val a = arenas; if (a != null) a.boutStarted(lobby) }
+
   def matchLost(lobby: Lobby): Unit = {
     System.err.println(s"Lobby ${lobby.id}'s match server went away with its match unfinished")
+    if (lobby.isArena) { val a = arenas; if (a != null) a.boutLost(lobby, "its match server went away") }
     lobby.status = LobbyStatus.FINISHED
     lobbyManager.removeLobby(lobby.id)
   }
@@ -638,6 +669,7 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     // Stop all game instances
     gameInstances.values().asScala.foreach(_.stop())
     if (ownZoneServer != null) ownZoneServer.stop()
+    if (arenas != null) arenas.stop()
     if (zones != null) zones.stop()
     if (director != null) director.stop()
 
@@ -669,6 +701,11 @@ object GameServer {
     * holds*): the room is for zones of a few players each, and for a copy of one whose seats were set low
     * (`--zone-seats`), not for the world at its seats. */
   val OwnZoneRoom: Int = WorldRegistry.MmoZones.size * 2
+
+  /** The slots of matches the zone server inside a server with no control port has, for the bouts of the taverns' pits
+    * alone (design/mmo.md, *The tavern's pit*: a lobby's match is played in the server itself there, as it always was):
+    * a pit a tavern, fourteen taverns, a bout at most a slot (`MatchSpec.slotsFor`: six humans, no bots). */
+  val OwnArenaSlots: Int = WorldRegistry.MmoInteriors.count(_.endsWith("_tavern"))
 
   /** The port the zone server inside a server with no control port listens on for players:
     * GRIDGAME_ZONE_PORT (ServerMain's `--zone-port`), or 0, a port the system chooses (its players are

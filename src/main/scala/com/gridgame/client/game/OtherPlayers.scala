@@ -95,6 +95,9 @@ trait OtherPlayers { this: GameClient =>
     players.put(player.getId, player)
     // In the match, whatever we last heard: their updates count again
     departedPlayers.remove(player.getId)
+    // Watching a bout of a tavern's pit, come in after it began: each join carries their kills and deaths so far, as
+    // a world told by range's do (server/game Watchers), so its scoreboard is right from the first (Pits)
+    if (isWatching) heardTally(player.getId, packet.getKills, packet.getDeaths)
 
     println(s"GameClient: Player joined - ${player.getId.toString.substring(0, 8)} ('${player.getName}') at ${player.getPosition} with health ${player.getHealth} team=${packet.getTeamId}")
   }

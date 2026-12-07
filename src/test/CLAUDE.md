@@ -276,6 +276,19 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   told `GameClient.inHireReach`); someone moved about is a PLAYER_UPDATE of theirs (`t.update`). How often a hireling
   strikes is read off their `HireState.struckAt` a step of the clock at a time, which a blow sets as it is thrown
   (their projectiles strike within a tick or two and are gone). `QuestPanelTest` has the hire's card with no window.
+- The MMO's taverns' pits (design/mmo.md, *The tavern's pit*, whose *Tests* lists the cases): `ArenaTest`
+  (common/model) is the kinds, the odds, who may bet on what, a book's every step and four hundred random books
+  settled every way, paying out exactly what was put in, and who won; `ArenaDirectorTest` (server/, in package
+  `server.cluster`) the central server's side on a clock of the test's own (`clocked`, its `tick(now)` run by the
+  test; `bettingMs` and `resultMs` shortened), against a zones' director and match servers of the test's own
+  (`ArenaZones`, `RemoteMatches`: what each was asked is kept for the test to read, a bout started, ended, lost or
+  left by calling the director as the match director would); `GameClientPitTest` (client/) a `TestClient` in a
+  tavern, the server's words made by hand (`ArenaPacket`s, a CROSSING, a GAME_STARTING), the real keyboard and
+  mouse handlers with a `PitPanel`. End to end, `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
+  server's bouts on its own match slots (`GameServer.OwnArenaSlots`), three real clients put in the Citadel's tavern
+  (`E2EServer.putDown`), a duel challenged, offered on and backed, fought on the zone server and watched, ended by
+  the test (`E2EServer.endMatch`, `matchOf`; the betting and the result shortened, `E2EServer.arenas`), paid out
+  and everyone back in the tavern, every purse the same on the server and the client, in about twelve seconds.
 - The MMO's own bots (design/mmo.md, *Bots*, whose *Tests* lists the cases): `WorldBotTest` (common/model)
   is their ids; `WorldBotsTest` (server/) a `SimMatch` made `persistent` on a zone of the test's own (open
   grass, a town with Captain Aldric and his rats' camp outside it, Sir Edric out in the wilds with his Ogres'

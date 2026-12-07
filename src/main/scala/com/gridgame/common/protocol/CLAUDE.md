@@ -106,7 +106,7 @@ it faces and [53-54] how long it has left (see *Barriers*): a client sends its a
 its barrier is up, and the server writes the barrier's facing and its remaining time. All are 0
 otherwise.
 
-## Packet Types (26 total)
+## Packet Types (27 total)
 
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
@@ -135,6 +135,7 @@ otherwise.
 | 0x17 | MATCH_ASSIGN      | TCP       | Where to play the match that is starting, when a match server plays it, or the MMO's world, which a zone server always does (server -> client; below) |
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
 | 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
+| 0x1B | ARENA             | TCP       | A tavern's pit in the MMO's world: a client's requests (a challenge, a seat, odds, a bet, to watch, out of a bout), the pit as it stands to everyone in the tavern, and the book's word to one player (below) |
 | 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, a client asking to open it, to buy at a shop, to be poured a drink at a tavern or to hire one of a town's people (and let them go), the server refusing, a drink drunk, to whoever is in sight, and a hireling as the hire stands, to their hirer (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
@@ -272,7 +273,7 @@ otherwise (and from a server before 2026-12-05); [60] the hireling's place in th
 
 | Action | Bytes | Meaning |
 |---|---|---|
-| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all; 5 SPENT, bought at a shop, [39] what; 6 DRANK, a drink poured at a tavern and drunk, [39] which, [40-43] how long drunk for now; 7 HIRED, one of a town's people hired, [39] the look they wear), [27-30] all the player's gold, [31-34] how much was just earned, dropped or spent, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell, the shopkeeper, the barkeep or the townsperson stands) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, what was bought, what was drunk and whom it hired, and takes a SYNC quietly |
+| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all; 5 SPENT, bought at a shop, [39] what; 6 DRANK, a drink poured at a tavern and drunk, [39] which, [40-43] how long drunk for now; 7 HIRED, one of a town's people hired, [39] the look they wear; 8 STAKED, gold into a tavern's pit's book, a stake or what is behind odds offered; 9 BOOK, gold back from it: a bet's stake with what it won, an offer's gold, everything back from a bout with no winner), [27-30] all the player's gold, [31-34] how much was just earned, dropped or spent, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell, the shopkeeper, the barkeep or the townsperson stands) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, what was bought, what was drunk and whom it hired, and takes a SYNC quietly |
 | 1 CHEST | [22] how many of its guards are alive, [23-26] the chest's number in its zone (from one: the next chest is the next number), [35-36] [37-38] where it stands | server: the zone's chest is here; said again as its guards fall and come back |
 | 2 OPENED | [5-20] who opened it, [23-26] the chest's number, [31-34] what it held, [35-36] [37-38] where it stood | server: it has been opened, and is gone |
 | 3 OPEN | [23-26] the chest's number | client: open the chest I stand by |
@@ -288,6 +289,32 @@ otherwise (and from a server before 2026-12-05); [60] the hireling's place in th
 | 13 HIRE_REFUSED | [22] why (`ShopRefusal`: TOO_FAR, the townsperson further than a talk or dead; NOT_SOLD, nobody of this zone's town; POOR; DEAD; PRICE; 7 PARTY_FULL, every place of their party taken, `Hireling.MostAtOnce` walking with them; 8 WANTED, the town is after them), [44-59] the townsperson | server: nobody was hired, and nothing taken |
 | 14 HIRELING | [22] what changed (`HireChange`: 0 SYNC, the hire told again to an arrival, and with nobody in [44-59] that place empty; 1 HIRED; 2 FELL, killed, the hire over; 3 EXPIRED, the hour up; 4 DISMISSED, let go), [39] the look they wear, [40-43] how long the hire has left, in ms, [44-59] the id they go by in this zone (zero once the hire is over, or nobody in that place), [60] their place in the party | server, to the hirer alone: one of their hirelings as the hire stands; an arrival carrying any is told every place |
 | 15 DISMISS | [60] the place of the one to let go | client: let that hireling go, wherever I am; answered with a HIRELING that DISMISSED, with or without anyone in that place; a place no party has (`Hireling.isPlace`) refused, nothing said |
+
+An `ARENA` (`ArenaPacket`; design/mmo.md, *The tavern's pit*) carries one of these `ArenaAction`s in byte [21], by TCP,
+on a player's connection to the zone they are in (but LEAVE, to the bout's match server). A client's requests are the
+zone's to send on to the central server, which keeps the pit; nothing is taken on a client ahead of the server's word.
+Its four small fields are [22-25], its three numbers [26-29], [30-33], [34-37] (signed), a name [38-58] (21 bytes,
+UTF-8, cut at a whole character) and a fifth small field [59].
+
+| Action | Bytes | Meaning |
+|---|---|---|
+| 0 POST | [22] the kind (`Arena.Duel`, `Teams`, `Brawl`) | client: challenge the room |
+| 1 JOIN | [22] the side (three a side's team) | client: take a seat |
+| 2 UNSEAT, 3 CALL_OFF, 4 BEGIN | | client: give up my seat; call my challenge off; fix my free-for-all's seats |
+| 5 OFFER | [22] the side, [23] the odds (their place on `Arena.Ladder`), [26-29] the gold put up | client: offer odds; the gold leaves the purse as it is asked (a PURSE that STAKED) |
+| 6 BACK | [22] the offer, [26-29] the stake | client: back an offer; the stake the same |
+| 7 WITHDRAW | [22] the offer | client: take my offer off |
+| 8 WATCH, 9 LEAVE | | client: take me to watch the bout; out of the bout I fight or watch, back to the tavern (to the bout's match server) |
+| 10 STATE | [22] the phase, [23] the kind, [24] who won (a side, 255 nobody), [25] the bout's map, [26-29] ms left of the phase, [30-33] the state's number, [34-37] seats << 16 \| offers << 8 \| bets, [59] 1 while the bout can be watched | server, to everyone in the tavern: the pit's head; the rest follows, then END |
+| 11 SEAT | [5-20] the fighter, [22] the seat, [23] its side, [24] their character, [25] flags (1 challenger, 2 in the bout, 4 gone from it), [38-58] their name | server: a taken seat |
+| 12 OFFER_STATE | [5-20] who offered it, [22] its number, [23] the side, [24] the odds, [25] 1 taken off, [26-29] the gold put up, [30-33] what nobody has backed yet, [34-37] the stakes backing it, [38-58] whose name | server: an offer |
+| 13 BET | [5-20] the backer, [22] the offer, [26-29] the stake, [30-33] what it wins, [38-58] whose name | server: a bet |
+| 14 END | [30-33] the state's number | server: the pit is whole, taken at once (a client keeps the last whole one) |
+| 15 WORD | [5-20] the player told, [22] what happened (`Arena.Word`: REFUSED, OFFERED, BACKED, WITHDRAWN, RETURNED, WON, LOST, VOID, EVEN), [23] why (`Arena.Refusal`), [24] the side, [25] the odds, [26-29] gold, [30-33] what it came to (signed), [38-58] a name (whoever won) | server, to one player: the book's word; any gold it pays came in a PURSE from the BOOK before it |
+
+A GAME_EVENT CROSSING's `CrossingWord` has two more: 5 TO_THE_ARENA (from a tavern's zone: the cut, out to a bout of
+its pit, the bout's MATCH_ASSIGN to follow) and 6 FROM_THE_ARENA (from the server the player is logged in to: back to
+the tavern, its MATCH_ASSIGN to follow; the tavern's server sends GAME_STARTING, and the world as an arrival).
 
 A `PROBLEM_REPORT` carries one of these `ProblemReportAction`s in byte [21], and the report's id
 (the client's UUID for it) in [22-37] (design/diagnostics.md; design/networking.md, *A problem

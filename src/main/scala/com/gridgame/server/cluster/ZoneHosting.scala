@@ -3,7 +3,7 @@ package com.gridgame.server.cluster
 import com.gridgame.common.{Constants, GameClock, WorldRegistry}
 import com.gridgame.common.model.{Gate, Player, Position}
 import com.gridgame.common.protocol._
-import com.gridgame.server.game.{Carried, GameInstance, ZoneRules}
+import com.gridgame.server.game.{ArenaAsk, Carried, GameInstance, ZoneRules}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
 import com.google.gson.JsonObject
 import io.netty.channel.Channel
@@ -168,8 +168,44 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
         if (in != null && in.longValue == ZoneSpec.arrivalOf(msg) && instance != null)
           instance.escortCalledOff(pid, msg.get("npc").getAsString)
       }
+    // A tavern's pit (design/mmo.md, *The tavern's pit*), which the central server keeps: the pit as it stands, to
+    // tell everyone in this copy of the tavern; the book's word to one player, with what it pays them; a player to
+    // take out to a bout
+    case "arena-state" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val instance = if (z == null) null else z.instance
+      if (instance != null && !z.closing) instance.tellArena(ArenaSpec.viewFrom(msg))
+    case "arena-word" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      val w = ArenaSpec.wordFrom(msg)
+      val arrival = ZoneSpec.arrivalOf(msg)
+      val in = if (z == null || pid == null) null else z.arrivals.get(pid)
+      val instance = if (z == null) null else z.instance
+      val told = in != null && in.longValue == arrival && instance != null && !z.closing &&
+        instance.arenaWord(pid, wordPacket(pid, w), w.pay)
+      // Not here by that arrival (gone on as it crossed the link): the central server sends it on to where they are now
+      if (!told && pid != null) tell(ArenaSpec.wordJson("arena-unpaid", ZoneSpec.zoneOf(msg), pid, arrival, w))
+    case "arena-out" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      val arrival = ZoneSpec.arrivalOf(msg)
+      val in = if (z == null || pid == null) null else z.arrivals.get(pid)
+      val instance = if (z == null) null else z.instance
+      val went =
+        if (in == null || in.longValue != arrival || instance == null || z.closing) com.gridgame.server.game.Arenas.NotHere
+        else instance.toArena(pid, ArenaSpec.roleOf(msg))
+      if (went == com.gridgame.server.game.Arenas.NotHere && pid != null) tell(ZoneSpec.about("arena-stay", ZoneSpec.zoneOf(msg), pid, arrival))
+    case "arena-calledoff" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      if (z != null && z.instance != null && pid != null) z.instance.arenaCalledOff(pid)
     case kind => System.err.println(s"Zone server: '$kind' about a zone from the central server; ignored")
   }
+
+  /** The book's word to `pid`, as the packet their client is sent (an ARENA WORD). */
+  private def wordPacket(pid: UUID, w: ArenaSpec.Word): ArenaPacket =
+    ArenaPacket.word(outbox.nextSeq(), pid, w.word, w.why, w.side, w.odds, w.gold, w.net, w.name)
 
   /** The central server's word on which ways into zones are shut ("ways": by zone, why). */
   private[cluster] def waysMessage(msg: JsonObject): Unit = {
@@ -249,6 +285,24 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     override def escortEnded(npc: String, player: UUID): Unit = {
       travellersLock.synchronized { if (travellersOut.get(npc).contains(player)) travellersOut = travellersOut - npc }
       tell(escortJson(z, npc, player, taken = false))
+    }
+
+    override def zoneName: String = z.spec.name
+
+    // A tavern's pit is the central server's: a request goes there, by the arrival the player is here by
+    override def arena(player: Player, tavern: String, ask: ArenaAsk): Boolean = {
+      val arrival = z.arrivals.get(player.getId)
+      if (arrival == null || !isRegistered) false
+      else { tell(ArenaSpec.requestJson(z.id, player, arrival.longValue, tavern, ask)); true }
+    }
+
+    override def arenaGone(player: Player, carried: Carried, role: Byte): Unit = {
+      val arrival = goneOut(z, player.getId)
+      if (arrival != null) {
+        tell(ArenaSpec.goneJson(z.id, player.getId, arrival.longValue, carried, role))
+        println(s"Zone server: ${player.getId.toString.take(8)} went out of $z to a bout of its pit " +
+          s"(${if (role == com.gridgame.server.game.Arenas.Watcher) "to watch" else "to fight"}; ${z.arrivals.size()} in it)")
+      }
     }
   }
 
@@ -415,16 +469,20 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     // carrying what they had if a way across couldn't be had and they were sent there instead
     val carried = e.synchronized(ZoneSpec.carriedFrom(a.carried))
     // Through a gate, at its arrival point; moved with the zone from a server that drained, on the cell
-    // they stood on (or the hub's, if that is no ground here: a map changed between the two)
+    // they stood on (or the hub's, if that is no ground here: a map changed between the two); back from a bout of a
+    // tavern's pit, at one of the tavern's spawn points, as the hub's are
     val world = instance.world
     val cell = ZoneSpec.cellOf(a.at)
-    val gate = if (ZoneSpec.AtHub.equals(a.at) || cell != null || world == null) null else world.gate(a.at)
+    val fromArena = ZoneSpec.FromArena.equals(a.at)
+    val gate = if (ZoneSpec.AtHub.equals(a.at) || fromArena || cell != null || world == null) null else world.gate(a.at)
     val at =
       if (gate != null) new Position(gate.arriveX, gate.arriveY)
       else if (cell != null && world != null && world.isWalkable(cell._1, cell._2)) new Position(cell._1, cell._2)
       else null
-    if (at == null && !ZoneSpec.AtHub.equals(a.at)) System.err.println(s"Zone server: $a: $z has no gate or ground '${a.at}'; at the hub")
-    launcher.arrive(z.lobby, connected, at, carried)
+    if (at == null && !ZoneSpec.AtHub.equals(a.at) && !fromArena)
+      System.err.println(s"Zone server: $a: $z has no gate or ground '${a.at}'; at the hub")
+    // Back from a bout, their client starts the world afresh (GAME_STARTING), though they carry what they had
+    launcher.arrive(z.lobby, connected, at, carried, starting = carried == null || a.fresh)
     tell(ZoneSpec.about("arrived", z.id, pid, a.arrival))
     println(s"Zone server: ${pid.toString.take(8)} ('${a.name}') arrived in $z (${z.arrivals.size()} in it)")
   }
@@ -459,6 +517,8 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     zones.values().forEach { z =>
       // Being moved: whoever couldn't go yet (dead then, or arrived since)
       if (z.moving) moveEveryone(z)
+      // A tavern's: whoever was to go to a bout of its pit and was dead then
+      if (!z.closing && z.instance != null) z.instance.arenaSweep()
       if (!z.closing) {
         z.expected.values().forEach { e =>
           if (now - e.since > noShowMs && z.expected.remove(e.arrival.playerId, e))

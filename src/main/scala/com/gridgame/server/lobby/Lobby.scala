@@ -36,7 +36,10 @@ class Lobby(
   @volatile var gameMode: Byte = 0  // 0=FFA, 1=Teams
   @volatile var teamSize: Int = 2   // 2, 3, or 4
   @volatile var matchType: Byte = 0 // 0=Casual FFA, 1=Casual Teams, 2=Ranked FFA, 3=Ranked Duel, 4=Ranked Teams,
-                                    // 5=Practice, 6=the MMO's world (Lobby.Mmo)
+                                    // 5=Practice, 6=the MMO's world (Lobby.Mmo), 7=a bout of a tavern's pit (Lobby.Arena)
+  /** The team each of its players is on, when they chose it rather than being dealt one (a bout of a tavern's pit:
+    * its seats are its teams): the match's teams are these, not `TeamAssignment`'s round robin. Empty: dealt. */
+  val fixedTeams: ConcurrentHashMap[UUID, java.lang.Byte] = new ConcurrentHashMap[UUID, java.lang.Byte]()
 
   // Seats are taken and resized under the lobby's lock (addPlayer, addBot, configure, and the
   // match starting in LobbyHandler.handleStart), each looking at the seats and changing them in one
@@ -101,6 +104,10 @@ class Lobby(
     * players arrive in and leave while its match runs. */
   def isMmo: Boolean = matchType == Lobby.Mmo
 
+  /** A bout of a tavern's pit in the MMO's world (design/mmo.md, *The tavern's pit*): a match of the arenas whose
+    * fighters stay seated in the world's lobby while they fight it, so it is listed nowhere and nobody joins it. */
+  def isArena: Boolean = matchType == Lobby.Arena
+
   /** The file of the world its match is played on: the MMO's own, or the map picked. */
   def worldFileName: String = if (isMmo) WorldRegistry.MmoWorld else WorldRegistry.getFilename(mapIndex)
 
@@ -122,4 +129,7 @@ class Lobby(
 object Lobby {
   /** The MMO's world's match type (Lobby.matchType). */
   val Mmo: Byte = 6
+  /** A bout of a tavern's pit (Lobby.matchType): played on a match server as any lobby's match, its players the
+    * world's still (design/mmo.md, *The tavern's pit*). */
+  val Arena: Byte = 7
 }

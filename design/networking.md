@@ -561,6 +561,9 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
 | `ways`: the ways into zones that are shut, and why (every copy of a zone at its seats and no server with room for another, `FULL`; not open and no server with room to open it, `NO_ROOM`), whenever that changes and to a server as it registers | |
 | `move`: its server is draining, and another copy of the zone, with room for everyone in it, is open on another: everyone in it to be sent there | `moving`: a player of a zone being moved, by their arrival, sent out of it (the cell they stood on, what they carry) |
 | `close` (nobody has been in it for its linger, five minutes; or, moved, nobody is left in it) | `closed` (or of its own accord: lost, as if its server had gone) |
+| `arena-state`: the tavern's pit as it stands (design/mmo.md, *The tavern's pit*), to tell everyone in that copy of the tavern and whoever arrives | `arena`: a player in the tavern asks something of its pit (a challenge, a seat, odds, a bet, to watch), any stake already out of their purse |
+| `arena-word`: the book's word to one player of the zone, and the gold it pays them | `arena-unpaid`: that word found nobody there by that arrival: sent on to wherever they are now |
+| `arena-out`: take this player out of the tavern to its bout, to fight or watch it; `arena-calledoff`: not after all | `arena-gone`: a player taken out to a bout, what they carry (held by the central server while they are away); `arena-stay`: one asked out who isn't there to go |
 
 - **A zone opens on the registered server with the most room for zones** (then the one with the
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
@@ -617,6 +620,17 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
   central server, five: `RateLimiter`), since each crossing into one of its zones is one. A zone server
   judges every gate where the step is, with no round trip, by what the director last told it of the
   ways (`ways`).
+- **A tavern's pit** (design/mmo.md, *The tavern's pit*) is the central server's (`ArenaDirector`, handed every message
+  whose kind begins "arena"): its bouts are matches launched on match servers as a lobby's are (`MatchDirector.launch`,
+  a lobby of the arenas' own), its fighters and watchers out of the world meanwhile, each an arrival **away**, what
+  they carry held by the zones' director until the bout sends them back into the tavern (`backFromArena`: a new
+  arrival there, its client starting the world afresh). **A match takes watchers** (`RemoteMatch.watch`): the match
+  server is told one to expect with a ticket ("watch"; "unwatch" to let them go), says it expects them ("watching"),
+  and only then is the watcher sent `MATCH_ASSIGN`; their login with the ticket admits them as a watcher (a session of
+  the server's own, GAME_STARTING, the match as it stands), told everything the players are and nobody in it; their
+  leaving, an ARENA LEAVE or their connection's loss, is a "left" as a player's is. A bout's fighter's ARENA LEAVE is
+  their leaving it. In a server started alone the zone server inside it has slots of matches for the bouts alone
+  (`GameServer.OwnArenaSlots`).
 - **A server started alone** (no control port) listens on a control port of its own on loopback,
   with a secret made at its start and never kept, and starts a zone server inside its own process that
   registers there (`GameServer.startOwnZoneServer`): room for every zone twice over, none for matches, on a port the

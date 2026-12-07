@@ -715,8 +715,8 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ hireScenes ++
-    rockScenes ++ wonderScenes ++ zoneMapScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ pitScenes ++
+    hireScenes ++ rockScenes ++ wonderScenes ++ zoneMapScenes
 
   /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard (render/hud/ZoneMapPainter;
     * design/mmo.md, *The zone's map*): each zone's from beside its first quest giver in its town, its second quest
@@ -1078,6 +1078,86 @@ object GoldenFrames {
       // The crowd as a sober drinker sees it
       Scene("tavern_crowd", citadel, AtTheGiver, s => { inTheWorld(s); s.purse(1254); crowd(s) }, giver = garrick,
         titled = false)
+    )
+  }
+
+  /** A tavern's pit (design/mmo.md, *The tavern's pit*; render/hud PitPainter): its pane at the top in the Citadel's
+    * tavern with a challenge filling; its card with nothing on (a button a kind of bout), three a side filling, and the
+    * book open (offers, one ours, our bet, our stake, odds of our own); the book's word to us; watching a bout (no
+    * player of ours, the camera on a fighter, the pill naming them); and a bout's end, its scoreboard up by itself and
+    * who won over it. */
+  private def pitScenes: Seq[Scene] = {
+    import com.gridgame.client.game.{ArenaShown, ArenaTrip, Pits}
+    val tavern = WorldRegistry.mmoZoneFile("citadel_tavern")
+    val garrick = NpcDef.keeperOf("citadel_tavern").key
+    def inTheTavern(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = "citadel_tavern"
+      s.beforeFrame = () => ()
+      s.purse(2480)
+    }
+    def seat(who: UUID, seat: Int, side: Int, look: CharacterId, name: String, flags: Int = 0): ArenaShown.Seat =
+      new ArenaShown.Seat(who, seat, side, look.id, flags, name)
+    val Ann = new UUID(0L, 1000L); val Bo = new UUID(0L, 1001L); val Cy = new UUID(0L, 1002L); val Di = new UUID(0L, 1003L)
+    def pit(s: Stage, phase: Int, kind: Int, seats: Seq[ArenaShown.Seat], offers: Seq[ArenaShown.Offer] = Nil,
+            bets: Seq[ArenaShown.Bet] = Nil, msLeft: Long = 42000L, winner: Int = -1): Unit =
+      s.client.arena = new ArenaShown(phase, kind, winner, 7, T + msLeft, 3, phase == Arena.Fighting, seats.toIndexedSeq,
+        offers.toIndexedSeq, bets.toIndexedSeq)
+    def duelSeats(s: Stage): Seq[ArenaShown.Seat] =
+      Seq(seat(Ann, 0, 0, CharacterId.Samurai, "Annika", ArenaPacket.Challenger), seat(Bo, 1, 1, CharacterId.Pirate, "Borro"))
+    def card(s: Stage): Unit = s.overHud = (r, _, _, _) => r.pit.open()
+    Seq(
+      Scene("pit_pane", tavern, AtTheGiver, s => {
+        inTheTavern(s)
+        pit(s, Arena.Gathering, Arena.Duel, Seq(seat(Ann, 0, 0, CharacterId.Samurai, "Annika", ArenaPacket.Challenger)),
+          msLeft = 151000L)
+      }, giver = garrick, titled = false),
+      Scene("pit_card_idle", tavern, AtTheGiver, s => { inTheTavern(s); card(s) }, giver = garrick, titled = false),
+      Scene("pit_card_teams", tavern, AtTheGiver, s => {
+        inTheTavern(s)
+        pit(s, Arena.Gathering, Arena.Teams, Seq(
+          seat(Ann, 0, 0, CharacterId.Samurai, "Annika", ArenaPacket.Challenger), seat(Cy, 1, 0, CharacterId.Monk, "Cyrene"),
+          seat(Bo, 3, 1, CharacterId.Pirate, "Borro"), seat(Di, 4, 1, CharacterId.Bard, "Dimitri")), msLeft = 98000L)
+        card(s)
+      }, giver = garrick, titled = false),
+      Scene("pit_card_betting", tavern, AtTheGiver, s => {
+        inTheTavern(s)
+        val two = Arena.Ladder.indexOf(Arena.Odds(2, 1))
+        pit(s, Arena.Betting, Arena.Duel, duelSeats(s), Seq(
+          new ArenaShown.Offer(1, Cy, 1, two, false, 600, 400, 100, "Cyrene"),
+          new ArenaShown.Offer(2, s.me, 0, Arena.Evens, false, 300, 300, 0, "me"),
+          new ArenaShown.Offer(3, Di, 0, Arena.Ladder.indexOf(Arena.Odds(1, 2)), false, 150, 150, 0, "Dimitri")),
+          Seq(new ArenaShown.Bet(s.me, 1, 100, 200, "me")), msLeft = 37000L)
+        card(s)
+      }, giver = garrick, titled = false),
+      Scene("pit_won", tavern, AtTheGiver, s => {
+        inTheTavern(s)
+        pit(s, Arena.Settled, Arena.Duel, duelSeats(s), winner = 1, msLeft = 20000L)
+        s.client.arenaNotice = new Pits.Notice(Arena.Word.Won, 0, 1, 0, 300, 200, "Borro", T - 800L)
+      }, giver = garrick, titled = false),
+      // At the bout, watching it: two fighters on the Crucible, the camera on one, nobody of ours
+      Scene("pit_watching", "the_crucible.json", (45, 45), s => {
+        s.client.isMmoMode = false
+        val trip = new ArenaTrip(Pits.Watcher, "citadel_tavern")
+        trip.inBout = true
+        s.client.arenaTrip = trip
+        val a = s.remote(0, CharacterDef.all.indexWhere(_.id == CharacterId.Samurai), s.cell(3))
+        s.remote(1, CharacterDef.all.indexWhere(_.id == CharacterId.Pirate), s.cell(9))
+        s.client.watched = a.getId
+        s.beforeFrame = () => s.timer(141)
+      }, titled = false),
+      // A bout's end, as a fighter sees it: its scoreboard up by itself, who won over it, the way back said
+      Scene("pit_bout_over", "the_crucible.json", (45, 45), s => {
+        s.client.isMmoMode = false
+        val trip = new ArenaTrip(Pits.Fighter, "citadel_tavern")
+        trip.inBout = true
+        trip.over = true
+        s.client.arenaTrip = trip
+        val b = s.remote(1, CharacterDef.all.indexWhere(_.id == CharacterId.Pirate), s.cell(9))
+        s.client.scoreboard.add(new ScoreEntry(s.me, 3, 1, 1))
+        s.client.scoreboard.add(new ScoreEntry(b.getId, 1, 3, 2))
+        s.beforeFrame = () => s.timer(0)
+      }, titled = false)
     )
   }
 

@@ -28,7 +28,9 @@ doubles, and everyone sees them sway and hiccup (*Taverns*); and since 2026-12-0
 hired**, for 2,000 gold, to walk with whoever paid them for an hour and fight beside them as a player of their look
 would, up to six at once: the mobs in a fight with any of them or their hirer, and whoever does their hirer or any of
 them harm or whom their hirer strikes, until they are killed, the hour is up or their hirer leaves the world, our party
-a pane of the HUD of its own (*Hirelings*). And in each town **a traveller waits to be taken home** to the zone whose ground
+a pane of the HUD of its own (*Hirelings*); and since 2026-12-07 **each tavern has a pit**: whoever is in it challenges the
+room to a duel, three a side or a free-for-all, the room offers odds and bets on who wins, the bout is fought on a match server
+while anyone else in the tavern may watch it, and the book pays out (*The tavern's pit*). And in each town **a traveller waits to be taken home** to the zone whose ground
 is theirs: one player in the world at a time takes them, and they walk with whoever took them, fight
 the mobs that fight either, come back with them if they die, and if they are killed (by a mob, or by
 anyone else for the mischief of it) the escort has failed and they are back where they waited for
@@ -1983,8 +1985,9 @@ nine, the seven that are arenas getting buildings of their own).
   and **no item lying on the floor** (`GameInstance.insideABuilding`, its one region named as a building
   is: the item spawner puts none down there; since 2026-11-29: three a minute up to forty had lain on every
   room's floor, free for the taking beside the shop's keeper who sells them).
-- **A shop's keeper sells** (*Shops*, below) **and a tavern's barkeep pours a beer** (*Taverns*); **nothing else is
-  done inside yet** but being there and keeping the peace: no banking or eating (*Not built yet*).
+- **A shop's keeper sells** (*Shops*, below), **a tavern's barkeep pours a beer** (*Taverns*) **and its pit has its
+  fights and its book** (*The tavern's pit*); **nothing else is done inside yet** but being there and keeping the peace:
+  no banking or eating (*Not built yet*).
 - **On the client** a building's inside is a zone like any other (`WorldRegistry.mmoZoneAt` reads the
   CROSSING's number, the fade letters its name in gold), drawn under a background of its own,
   `indoors`: a warm dark behind the cut-away room, graded as the dark maps are (the art's own colours,
@@ -2355,6 +2358,126 @@ client*).
   one map whether its striker or its victim is anyone's hireling or hirer, which is nothing in a zone with nobody
   hired, and a step of any player's companion asks whether another of theirs stands where it goes (their party's six
   places and their traveller, allocating nothing). Not measured with a crowd each walking with six (*Not built yet*).
+
+## The tavern's pit
+
+Every town's tavern has a pit: whoever is in the tavern challenges the room to a bout, others take its seats, the room
+bets on who wins, the bout is fought as an arena's match on a match server while anyone else in the tavern may watch
+it, and the book pays out as it ends (built 2026-12-07, the owner's ask: "In MMO mode we want to allow for betting on
+arena matches inside the tavern. Players should be able to offer odds and bet on the outcome. We should allow players
+to challenge each other to 1v1, 3v3 and FFA matches. Each tavern should allow for 1 match type at a time and other
+players should be able to spectate the match while it's on. We should reuse match servers same as a typical arena
+match when these matches are played. After a game is over, players are paid out based on the outcome (i.e. losing
+players lose the money they bet, winning players win what they're owed)"; built while the owner was away: every
+number and most of the shape below are my calls, to be tweaked).
+
+- **One challenge at a time a tavern** (the owner's "1 match type at a time"), whichever copy of the tavern its
+  players are in: the pit is the central server's (`server/cluster/ArenaDirector`), keyed by the tavern's name, and
+  every open copy of the tavern is told it.
+- **Three kinds of bout** (common/model `Arena`): a **duel** (1v1: two seats, a free-for-all of two, three minutes),
+  **three a side** (3v3: six seats, three a team, the match's Teams of three, four minutes) and a **free-for-all**
+  (three to six seats, four minutes). Each is fought on one of the arenas' small maps, picked at random by kind
+  (`Arena.mapsOf`: the Crucible, the Crypt, the Tomb for a duel; the Cell, the Snowglobe, the Crucible for three a
+  side; the four for a free-for-all).
+- **A challenge's life** (`Arena`'s phases):
+  1. **Posted** (GATHERING): its challenger in its first seat, everyone in the tavern told. Three minutes to fill
+     (`Arena.GatherMs`), or it lapses. A seat is taken (a duel's or a free-for-all's first free one; three a side's on
+     the team asked for) and given up; the challenger's seat given up calls it off, and so does the challenger. A
+     fighter who walks out of the tavern gives up their seat (the challenger: called off).
+  2. **The book open** (BETTING): as a duel's or three a side's seats are all taken, or as a free-for-all's
+     challenger says once three or more are seated (Begin; all six begin it by themselves). A minute
+     (`Arena.BettingMs`). **A fighter leaving the tavern now calls everything off**, every coin back: the bets were
+     made on a bout that won't be fought.
+  3. **Out to the pit** (STARTING): the book closes, what nobody backed of each offer goes back to whoever offered it,
+     and every fighter is taken out of the tavern (as through a door: below). Whoever can't be (gone, or dead and not
+     back within fifteen seconds: `ArenaDirector.OutMs`) is out of the bout; fewer than two sides left is called off.
+     The bout is launched as any lobby's match is (`RemoteMatches.launch`: a lobby of the arenas' own,
+     `LobbyManager.createArenaLobby`, matchType `Lobby.Arena`, its players the fighters in seat order, each as the
+     character they play in the world, three a side's on the teams they sat on: `Lobby.fixedTeams`, carried to the
+     match server in its spec).
+  4. **Fought** (FIGHTING): a match like any other, its opening and its clock, on a match server's slots
+     (`MatchSpec.slotsFor`: a slot). **Watched** meanwhile by whoever in the tavern asks (Watch).
+  5. **Settled** (SETTLED): the book paid out, who won shown in the tavern for half a minute (`Arena.SettledMs`) or
+     until a new challenge is posted, which may be at once.
+- **Who won** (`Arena.winnerOf`), from the match's standings as its end places them (design/match-flow.md, *Who
+  wins*): the side placed first alone among the fighters who stayed in it. **A side none of whose fighters stayed has
+  lost**: a duel's fighter who left (or never came) loses whatever the score, and a free-for-all's leaver can't win.
+  Two placed first, a draw, is no winner, nor is nobody staying, and **no winner gives everyone back what they put
+  in**. A bout one side alone is left standing in is ended there and then (`RemoteMatch.endNow`), won by that side.
+- **The book is an exchange** (the owner's "offer odds and bet on the outcome"; common/model `ArenaBook`):
+  - **Offering odds**: a player puts up gold behind odds on a side winning, from a ladder of thirteen (`Arena.Ladder`:
+    1/4, 1/3, 1/2, 4/5, evens, 6/4, 2/1, 5/2, 3/1, 4/1, 5/1, 8/1, 10/1). The gold is what they would pay out.
+  - **Backing**: anyone else stakes gold on an offer, up to what its gold still covers (`Arena.coveredBy`: the biggest
+    stake whose win, rounded down, is no more than what is left). A stake at 2/1 wins twice itself.
+  - **Settled**: a backer of the side that won has their stake back and what it won, out of the offer's gold; an
+    offer on a side that lost keeps its own gold and takes the stakes on it; with no winner everyone has back all they
+    put in. **What is paid out is, to the coin, what was put in** (`ArenaBook.settle`; `ArenaTest` settles four hundred
+    random books every way and counts). An offer can be taken off while the book is open (Take off: what nobody backed
+    of it back), and what nobody backed of any offer comes back as the book closes.
+  - **Between ten gold and a million** a stake or an offer's gold (`Arena.LeastStake`, `MostStake`); **twelve offers
+    and forty bets a bout** (`MostOffers`, `MostBets`: what everyone in the tavern is told at each change).
+  - **A fighter bets only on their own side winning** (`Arena.mayBack`, `mayLay`): they may back their own side, and
+    offer odds on the other side of a bout of two sides (which is backing their own); never on their own side's win
+    (which pays them for losing), and in a free-for-all no odds at all (another's losing can be anyone's winning).
+    Nobody backs their own offer. Two friends throwing a bout to win a stranger's odds is the stranger's risk, as at
+    any bookmaker's: there is no catching it.
+  - No house: the room makes the market (the owner asked for players' odds). Nothing is taken off the top, and no
+    gold comes from nowhere.
+- **Stakes are out of the purse at once** (server/game `Arenas`, `Gold.payFor`: a PURSE that STAKED): a stake, or the
+  gold behind odds, leaves the purse as it is asked, before the central server judges it, so nothing in the book is in
+  a purse a death would drop. **Refused, every coin comes back with the refusal**; and every payout goes back into
+  whoever's purse wherever they are (`ZoneDirector.tellPlayer`): the zone they are in (a PURSE from the BOOK and the
+  book's word), or, on their way somewhere or away at a bout, into what they carry, the word told them as they arrive.
+  Someone who has left the world has left their winnings with it (a purse is the visit's: *Gold*).
+- **Fighters and watchers leave the tavern for the bout and come back to it**, as through a door (`Arenas.toArena`:
+  CROSSING TO_THE_ARENA, the cut; what they carry held by the central server as an arrival **away**,
+  `ZoneDirector.wentToArena`), everything they carry kept as it was (their purse, items, quests, hirelings, a traveller,
+  what they have drunk: a hire's hour and a drink's minutes stand still meanwhile), and nothing of it in the bout,
+  which is a match's own life: full health, no items but what lie on its map. **Back** a moment after the bout ends
+  (`Arena.ResultMs`, six seconds of its scoreboard), or at once for whoever leaves it (`ZoneDirector.backFromArena`:
+  CROSSING FROM_THE_ARENA from the central server, then the tavern as an arrival that starts the client's world
+  afresh, GAME_STARTING with what they carried: `ZoneArrival.fresh`), at one of the tavern's spawn points; a copy of
+  the tavern beside its town opened for them if theirs closed meanwhile. Nobody is away past `Arena.MostAwayMs`
+  (fifteen minutes) whatever becomes of a bout.
+- **Watching**: anyone in the tavern but its fighters, while the bout is fought (Watch). Taken out as a fighter is,
+  given a ticket to the bout's match server (`RemoteMatch.watch`: "watch", "watching", MATCH_ASSIGN) and admitted
+  there as a **watcher** (server/game `Watchers`): told everything the match's players are (every broadcast, both
+  transports), sent the match as it stands as a rejoiner is, with everyone's kills and deaths so far, and nobody in it:
+  not struck, counted, scored or drawn. Leaving (Esc, Stop watching: an ARENA LEAVE to the match server, "left"), and
+  the bout's end, send them back to the tavern.
+- **A fighter leaving the bout** (Esc, Leave the fight; or their connection to it lost, or never coming within 30s) is
+  out of it, a forfeit, and back in the tavern at once.
+- **Bouts are played on match servers**, as a lobby's match is (the owner's "reuse match servers"): with a control
+  port, on the match servers registered there; in a server started alone, on the zone server it starts inside itself,
+  given slots of matches for them (`GameServer.OwnArenaSlots`, fourteen: a pit a tavern), where a lobby's match is
+  still played in the server itself as it always was. A bout's results are kept as any match's (`MatchEnd.recordRemote`,
+  match type 7), rated by nobody; `gridgame.arena.bouts` counts them by how they ended, `gridgame.arena.gold` the gold
+  put into books.
+- **On the client** (client/game `Pits`, render `PitPanel`, hud `PitPainter`):
+  - **A pane at the top** while we are in a tavern: THE PIT, the kind of bout, how it stands (its challenger and seats,
+    the time to fill, bets closing, the fight's time left, who won) and **B**, which brings up its card.
+  - **The card** (B, where the talk stands): the seats (three a side's in their teams' sky blue and berry); with
+    nothing on, a button for each kind of bout; filling, Join (Join Blue, Join Red), Leave seat, Call it off, Begin; the
+    book open, a row for each offer (whose, its odds, on whom, what it still covers) with **Bet** (ours: Take off), our
+    stake's − and + (10 to 100,000), and odds of our own (‹ side ›, ‹ odds ›, Offer, with our stake behind them);
+    fought, **Watch the fight**; and what we have in the book, our purse and Close. Its keys: B and Esc close it, the
+    arrows go through its buttons, Enter and Space press.
+  - **The book's word** a notice under the pane for five seconds: on the book, refused and why, given back, won (with
+    what it paid and came to), lost, no winner.
+  - **At a bout**: a match's HUD and Tab's scoreboard. Watching, nothing of ours is drawn (no tray, score or ring), a
+    pill names whom the camera is on, A and D (or a click) put it on another fighter, and nothing we press is a step, a
+    shot or a cast. As it ends its scoreboard comes up by itself with who won over it ("Back to the tavern in a
+    moment"), never the menus'.
+- **What it costs**: on the central server a look at each pit four times a second (its fighters still in the tavern,
+  its deadlines) and its book's changes; on a tavern's zone server a request's purse lock and the pit told to its
+  room at each change (a STATE, a SEAT a seat, an OFFER_STATE an offer, a BET a bet, an END: eighty packets to each in
+  the room at the very most, a few times a minute); a bout a match server's slot; a watcher one more player's worth of
+  sending in the match. Nothing measured.
+- **Not built yet**: anything a pit's bout carries out of it (nothing of the bout is kept but its gold: no kills, no
+  title); bets on more than who wins (a margin, first blood); the room offered odds by the house when nobody offers
+  any; a challenge naming whom it challenges (it is the room's); in-play betting; the world's own bots in a tavern;
+  someone in a bout told of the book's changes (they are in the bout); sounds of the pit's own (a stake is heard as
+  coins); a crowd of watchers measured.
 
 ## Bots
 
@@ -3598,6 +3721,9 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   step that staggers: the owner asked for visuals, and nothing in the game is changed by it); sounds of their
   own (a gulp, a hiccup: a drink is heard as coins); sheets of their own for the barkeeps, who wear roster
   characters' looks (one of them twice); and the world's own bots taking a drink (they carry gold, and spend none).
+- **More of the pits** (*The tavern's pit*, the first of them): every number played and moved (a minute's book, three
+  minutes to fill, the bouts' lengths and maps, the ladder's odds, ten gold to a million, twelve offers and forty bets);
+  the rest of its *Not built yet*.
 - **More of the hirelings** (*Hirelings*, the first of them): **kept past a visit** (the owner's call for now: a hire
   ends as its hirer leaves the world, its hour up or not, as a purse and a quest log do; keeping one wants the central
   server to keep it by account, and the hour to run on the wall's clock, not the zone's); hirelings of the
@@ -3622,6 +3748,21 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
+
+The taverns' pits (*The tavern's pit*): `ArenaTest` (common/model: the kinds and their seats, the ladder of odds and
+what an offer's gold covers, who may bet on what, the book's seats, offers, bets and closing, four hundred random books
+settled every way paying out exactly what was put in, and who won, a side none of whose fighters stayed losing);
+`ArenaDirectorTest` (server/, the central server's side on a clock of the test's own, against a zones' director and
+match servers of the test's: one challenge at a time, its seats, a lapse, a fighter leaving the tavern, every refusal's
+gold given back, the book closing, the bout launched as a lobby of the arenas' and watched, a forfeit ending a bout one
+side is left standing in, every fighter leaving it or its server lost giving everything back, the book's word to
+someone away kept until they arrive); `GameClientPitTest` (client/: the pit taken whole at its END, asking only in a
+tavern and with the gold, a trip to a bout and back, watching with the keys only changing whom we watch, leaving a bout
+for the tavern, the card through B); `PacketRoundTripTest` (ARENA); and `TavernPitTest` (e2e: a GameServer started
+alone and three real clients in the Citadel's tavern, a duel challenged, refusals with their gold back, odds offered and
+backed, the bout fought on the zone server's match slots and watched, its end paid out, everyone back in the tavern and
+every purse the same on both ends, in about twelve seconds). Six of seven rules broken by hand were caught; the seventh
+(the standing sides' own check in `winnerOf`) changes nothing the standings' filter after it doesn't already.
 
 Curios and wildlife: `WorldMapsTest` (common/world: every zone's curios, fourteen to forty of five kinds or
 more, none more than its kind's most, each out of the town and clear of the wonders, the camps, the chest's

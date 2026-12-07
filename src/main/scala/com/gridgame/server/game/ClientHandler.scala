@@ -96,6 +96,12 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
       case PacketType.GOLD =>
         handleGold(packet.asInstanceOf[GoldPacket])
 
+      // A tavern's pit (the MMO's: Arenas), whose requests go on to the central server
+      case PacketType.ARENA =>
+        val player = registry.get(playerId)
+        if (player != null) instance.arenaRequest(player, packet.asInstanceOf[ArenaPacket])
+        false
+
       case _ =>
         System.err.println(s"Unknown packet type: ${packet.getType}")
         false

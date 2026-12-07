@@ -28,6 +28,10 @@ trait ZoneHost {
   /** The last zone open has closed: the world's lobby may go, once nobody is in it (it stays while any
     * zone lingers: its id is the one every zone's players are told). */
   def zonesAllClosed(): Unit = ()
+  /** A copy of the zone `name` has opened on its server, as `zone` (a tavern's is told its pit: ArenaDirector). */
+  def zoneOpened(name: String, zone: UUID): Unit = ()
+  /** `playerId` has arrived in a zone, `name` (whatever the pits had to tell them while they were on their way, now). */
+  def arrivedInZone(playerId: UUID, name: String): Unit = ()
 }
 
 /**
@@ -106,7 +110,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
                          waitMs: Long = ZoneDirector.WaitMs, lingerMs: Long = ZoneDirector.LingerMs,
                          seatsOf: String => Int = ZoneDirector.seatsOf,
                          val worldSeats: Int = ZoneDirector.WorldSeats)
-    extends WorldZones {
+    extends WorldZones with ArenaZones {
   import ZoneDirector._
 
   /** A copy of a zone opened, or being opened, on a server: who is in it or on their way to it. */
@@ -142,6 +146,11 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     var zone: Zone = _
     // The server of the zone it crossed out of: a building's inside is played there (`buildingFor`)
     var near: RegisteredServer = _
+    // Away at a bout of a tavern's pit (design/mmo.md, *The tavern's pit*), to fight it or watch it (Arenas.Fighter,
+    // Watcher), what they carry held here until it is over for them: -1, not away
+    var away: Byte = -1
+    // Back from a bout: their client starts the world afresh (GAME_STARTING), carrying what they had
+    var fresh = false
     // Its zone's server was told to expect it
     var expectSent = false
     // The player was told where to go (MATCH_ASSIGN): from then on it is for them to come
@@ -227,17 +236,22 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   /** `body` under the lock, then the copies of every zone put as the rules want them (`review`: one kept
     * ahead, the empty closed) and the zone servers told of any way that opened or shut, and of who has
     * which traveller if that changed; what the central server is to be told, after the lock is let go. */
-  private def locked(body: Later => Unit): Unit = {
+  private def locked(body: Later => Unit): Unit = lockedTo[Unit](body)
+
+  /** [[locked]], with what `body` says. */
+  private def lockedTo[T](body: Later => T): T = {
     val later: Later = mutable.Buffer.empty
-    lock.synchronized {
+    val said = lock.synchronized {
       val hadZones = !zones.isEmpty
-      body(later)
+      val t = body(later)
       review(System.currentTimeMillis())
       tellWays()
       tellTravellers()
       if (hadZones && zones.isEmpty) later += (() => host.zonesAllClosed())
+      t
     }
     later.foreach(f => try f() catch { case e: Exception => System.err.println(s"Zones: telling the server: $e") })
+    said
   }
 
   private def who(playerId: UUID): String = playerId.toString.take(8)
@@ -337,6 +351,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
       case "opened" =>
         z.opened = true
         println(s"Zones: $z open (${z.members.size()} on their way)")
+        later += (() => host.zoneOpened(z.name, z.id))
         z.members.values().asScala.toList.foreach(a => if (!a.expectSent) expect(a, z))
         // The destination of a zone being moved: its draining server sends everyone here now
         zones.values().asScala.toList.foreach(m => if (m.moving && (m.destination eq z)) moveIfOpen(m))
@@ -357,7 +372,10 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 
       case "arrived" =>
         val a = current(z, msg)
-        if (a != null) a.arrived = true
+        if (a != null) {
+          a.arrived = true
+          later += (() => host.arrivedInZone(a.playerId, z.name))
+        }
 
       case "left" =>
         val a = current(z, msg)
@@ -544,6 +562,112 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     m
   }
 
+  // ── A tavern's pit (ArenaDirector: design/mmo.md, *The tavern's pit*) ─────
+
+  /** Where `playerId` is, for a tavern's pit: the zone they are in, on their way to, or away at a bout from, and
+    * whether they have arrived there and whether they are away; null if they aren't in the world. */
+  def whereabouts(playerId: UUID): ZoneDirector.Whereabouts = lock.synchronized {
+    val a = arrivals.get(playerId)
+    if (a == null) null
+    else ZoneDirector.Whereabouts(a.zoneName, a.away < 0 && a.arrived && a.zone != null && (zones.get(a.zone.id) eq a.zone),
+      a.away >= 0)
+  }
+
+  /** Take `playerId` out of the tavern `tavern`, which they are in, to a bout of its pit (`role`: Arenas.Fighter,
+    * Watcher): its zone's server told ("arena-out"), which takes them out as through a door and says so ("arena-gone").
+    * Whether they are there to be taken: arrived in that tavern, not on their way anywhere. */
+  def sendToArena(playerId: UUID, tavern: String, role: Byte): Boolean = lock.synchronized {
+    val a = arrivals.get(playerId)
+    if (a == null || a.away >= 0 || !a.arrived || a.zone == null || a.zone.name != tavern || !(zones.get(a.zone.id) eq a.zone)) false
+    else { a.zone.server.link.send(ArenaSpec.outJson(a.zone.id, playerId, a.number, role)); true }
+  }
+
+  /** Nobody is to go from where `playerId` is to a bout after all (one they were to fight was called off as they
+    * waited, dead, to go). */
+  def calledOffArena(playerId: UUID): Unit = lock.synchronized {
+    val a = arrivals.get(playerId)
+    if (a != null && a.away < 0 && a.zone != null && (zones.get(a.zone.id) eq a.zone))
+      a.zone.server.link.send(ZoneSpec.about("arena-calledoff", a.zone.id, playerId, a.number))
+  }
+
+  /**
+   * A player a tavern's zone took out to a bout of its pit ("arena-gone"): out of that zone, and **away** until the
+   * bout is over for them, what they carry held here (an arrival of their own, in no zone, never given up on for
+   * waiting; `backFromArena` sends them back into the tavern with it). Their id, if the message is about their newest
+   * arrival in that zone; else null.
+   */
+  def wentToArena(server: RegisteredServer, msg: JsonObject): UUID = lockedTo { _ =>
+    val id = ZoneSpec.zoneOf(msg)
+    val z = if (id == null) null else zones.get(id)
+    val a = if (z == null || (z.server ne server)) null else current(z, msg)
+    val carried = if (msg.has("carried") && msg.get("carried").isJsonObject) msg.getAsJsonObject("carried") else null
+    if (a == null || carried == null) null
+    else {
+      z.members.remove(a.playerId, a)
+      numbers += 1
+      val character = if (carried.has("character")) carried.get("character").getAsByte else a.characterId
+      val away = new Arrival(a.playerId, numbers, a.name, a.colorRGB, character, a.lobbyId, z.name, ZoneSpec.FromArena, carried)
+      away.near = z.server
+      away.away = ArenaSpec.roleOf(msg)
+      // Never given up on for not coming: they are where they are meant to be
+      away.assigned = true
+      arrivals.put(a.playerId, away)
+      println(s"Zones: ${who(a.playerId)} went out of $z to a bout of its pit")
+      a.playerId
+    }
+  }
+
+  /** `playerId`, away at a bout, back into the tavern they went to it from: whether they were away. */
+  def backFromArena(playerId: UUID): Boolean = lockedTo { _ =>
+    val a = arrivals.get(playerId)
+    if (a == null || a.away < 0) false else { back(a); true }
+  }
+
+  /** An arrival away at a bout, back into its tavern: told so (CROSSING FROM_THE_ARENA, on their session here), and a
+    * new arrival there (a copy of the tavern beside its town, as a door's), carrying what they had, their client
+    * starting the world afresh. */
+  private def back(a: Arrival): Unit = {
+    numbers += 1
+    val next = new Arrival(a.playerId, numbers, a.name, a.colorRGB, a.characterId, a.lobbyId, a.zoneName, ZoneSpec.FromArena,
+      a.carried)
+    next.near = a.near
+    next.fresh = true
+    arrivals.put(a.playerId, next)
+    val p = host.getConnectedPlayer(a.playerId)
+    val index = WorldRegistry.mmoZoneIndex(a.zoneName)
+    if (p != null) host.outbox.send(new GameEventPacket(host.outbox.nextSeq(), a.playerId, GameEvent.CROSSING, a.lobbyId,
+      0, 0.toShort, 0.toShort, null, CrossingWord.FROM_THE_ARENA, 0.toShort, 0.toShort,
+      (if (index >= 0) index else 0).toByte), p)
+    println(s"Zones: ${who(a.playerId)} back from a bout, into ${a.zoneName}")
+    send(next)
+  }
+
+  /**
+   * The book of a tavern's pit has a word for `playerId`, and gold for their purse (`w.pay`), wherever they are: their
+   * zone's server told ("arena-word"), which pays them and tells them, or says it couldn't ("arena-unpaid", and this
+   * is asked again); on their way somewhere, or away at a bout, the gold put in what they carry and the word kept
+   * by whoever asked, for when they have arrived. Not if `notArrival` is the arrival they are still by (it was
+   * there, and they weren't). Where it went: [[ZoneDirector.Told]], [[ZoneDirector.Carried]] (the word not
+   * yet), or [[ZoneDirector.Nowhere]] (someone out of the world, or going in afresh).
+   */
+  def tellPlayer(playerId: UUID, w: ArenaSpec.Word, notArrival: Long): Int = lock.synchronized {
+    val a = arrivals.get(playerId)
+    if (a == null || a.number == notArrival) ZoneDirector.Nowhere
+    else if (a.away < 0 && a.zone != null && a.expectSent && (zones.get(a.zone.id) eq a.zone)) {
+      a.zone.server.link.send(ArenaSpec.wordJson("arena-word", a.zone.id, playerId, a.number, w))
+      ZoneDirector.Told
+    } else if (w.pay <= 0 || ZoneSpec.goldCarried(a.carried, w.pay)) ZoneDirector.Carried
+    else ZoneDirector.Nowhere
+  }
+
+  /** Every open copy of the zone `name` (a tavern's, told its pit) sent `m` of its id. */
+  def tellCopies(name: String, m: UUID => JsonObject): Unit = lock.synchronized {
+    zones.values().asScala.foreach(z => if (z.name == name && z.opened && z.server.link.isOpen) z.server.link.send(m(z.id)))
+  }
+
+  /** The copy of a zone `zone` is, if it is open: its name. */
+  def nameOfZone(zone: UUID): String = lock.synchronized { val z = zones.get(zone); if (z == null) null else z.name }
+
   // ── Copies, placing and leaving ────────────────────────────────────────────
 
   /** The copies of the zone `name` open or opening that players may be sent to (every one but those being
@@ -688,7 +812,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   private def expect(a: Arrival, z: Zone): Unit = {
     a.expectSent = true
     z.server.link.send(new ZoneArrival(z.id, a.playerId, a.number, a.name, a.colorRGB, a.characterId, a.ticket,
-      a.at, if (a.carried != null) a.carried else new JsonObject).toJson)
+      a.at, if (a.carried != null) a.carried else new JsonObject, a.fresh).toJson)
   }
 
   /** `a` is no longer on its way anywhere, nor in its zone (whose server is told, if it was told of it). */
@@ -833,7 +957,11 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   private def tick(): Unit = locked { later =>
     val now = System.currentTimeMillis()
     arrivals.values().asScala.toList.foreach { a =>
-      if (!a.assigned && now - a.since > waitMs) {
+      // Away at a bout of a tavern's pit far longer than any bout lasts: back, whatever became of it
+      if (a.away >= 0 && now - a.since > com.gridgame.common.model.Arena.MostAwayMs) {
+        System.err.println(s"Zones: ${who(a.playerId)} has been away at a bout for ${(now - a.since) / 1000}s: back to ${a.zoneName}")
+        back(a)
+      } else if (a.away < 0 && !a.assigned && now - a.since > waitMs) {
         arrivals.remove(a.playerId, a)
         val z = a.zone
         depart(a)
@@ -862,6 +990,16 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 object ZoneDirector {
   /** The zone everyone going into the world comes into: the Citadel's (WorldRegistry.MmoHubZone). */
   val HubZone: String = WorldRegistry.MmoHubZone
+
+  /** Where a player is, as a tavern's pit asks (`whereabouts`): the zone they are in, on their way to, or away at a bout
+    * from; whether they have arrived in it (and are there now); whether they are away at a bout. */
+  final case class Whereabouts(zone: String, arrived: Boolean, away: Boolean)
+
+  /** Where the book's word went (`tellPlayer`): to the zone the player is in; into what they carry, the word itself
+    * to be told once they have arrived; nowhere. */
+  final val Nowhere = 0
+  final val Told = 1
+  final val Carried = 2
 
   /**
    * What each copy of each zone of the world seats (WorldRegistry.MmoAllZones; design/mmo.md, *A zone's

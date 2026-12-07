@@ -110,11 +110,17 @@ object GoldSource {
   /** The player hired one of a town's people: the packet's amount is what it cost, its item the look they
     * wear (a character's id), and where the townsperson's cell (design/mmo.md, *Hirelings*). */
   val HIRED: Byte = 7
+  /** The player put gold into the pit's book of a tavern: a stake, or the gold behind odds they offered
+    * (design/mmo.md, *The tavern's pit*). The packet's amount is how much, and where the player stood. */
+  val STAKED: Byte = 8
+  /** The pit's book paid the player: their stakes back with what they won, or what was left of an offer, or
+    * everything back from a bout with no winner. The packet's amount is how much, and where they stand. */
+  val BOOK: Byte = 9
 
-  def isOne(source: Byte): Boolean = source >= SYNC && source <= HIRED
+  def isOne(source: Byte): Boolean = source >= SYNC && source <= BOOK
 
   /** Did the purse grow by the packet's amount? */
-  def isGain(source: Byte): Boolean = source == GROUND || source == QUEST || source == CHEST
+  def isGain(source: Byte): Boolean = source == GROUND || source == QUEST || source == CHEST || source == BOOK
 }
 
 /** Why the server refused to open a chest. */

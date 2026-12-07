@@ -47,6 +47,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes (or the wonder: a place out in the wilds made to be found, named the same way and lettered under DISCOVERED as it is walked into), and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
 | `hud/PartyPainter` | our party in the MMO's world (*The MMO's hirelings*): a pane of its own at the top right while anyone walks with us for hire, a row each (face, the look's name, the hire's time left, a bar of their health), the kill feed under it |
+| `hud/PitPainter` | a tavern's pit in the MMO's world (*The MMO's taverns' pits*): its pane at the top while we are in a tavern (THE PIT, the kind of bout, how it stands, B), its card over the HUD (`PitPanel` lays it out), the book's word under the pane; at a bout, whom we watch and the keys, and as it ends who won over its scoreboard |
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink; by one of a town's people, to hire them), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*, *The MMO's hirelings*) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, of what we bought at a shop or drank at a tavern, or of a request refused; and while we are drunk a pill beside the purse saying how drunk (*The MMO's taverns*) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
@@ -65,6 +66,7 @@ frame (see *Performance*).
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
 | `DrunkLook.scala` | How being drunk looks (design/mmo.md, *Taverns*), each motion a function of how drunk, the frame's time and a seed of whoever it is, never jumping: a figure's lean and sway, its hiccups (when, and their hop), and the drinker's own view's sway, wobble, double image and beat (*The MMO's taverns*). No GL: `DrunkLookTest` |
 | `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (ours, Dismiss on a second press): which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
+| `PitPanel.scala` | A tavern's pit's card (design/mmo.md, *The tavern's pit*): open or not, its controls for the pit's phase (a kind of bout to challenge with, a seat to take, our seat given up, called off, begun; each offer's Bet or Take off, our stake, odds of our own and Offer; Watch), their layout in the window's units, the mouse's press, the keyboard's and a controller's focus, and the stake, side and odds chosen; what each does is a callback the renderer points at the client. No GL: `hud/PitPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour, what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept with it, handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
@@ -1311,6 +1313,36 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   `hire_card_own` (Dismiss pressed once) and
   `hire_fight` (at the Citadel's first camp, a blow of theirs in the air) are where it is looked at; `--lang=ko` and
   `zh_CN` for how the words fit.
+- **The MMO's taverns' pits** (design/mmo.md, *The tavern's pit*; `PitPanel`, `hud/PitPainter`, the client's `Pits`).
+  Whoever is in a tavern may challenge the room to a bout, take its seats, bet on it and watch it; the bout is a
+  match like any other, played where a lobby's are:
+  - **A pane at the top while we are in a tavern**, under the region's name (lower while a town wants us, under
+    that pill): THE PIT in gold, the kind of bout, and how it stands in a line (nothing on, a challenge filling
+    and its time, bets closing, the fight's time left, who won), with B's keycap and "The pit" at its right. It is
+    the one thing that says a tavern has a pit at all; its words are made when the pit changes or its seconds
+    do.
+  - **The card** (B, where the talk stands: against the window's right side, a card of the HUD's glass, opaque):
+    THE PIT and the tavern's name, the kind and how it stands, the seats (a duel's two either side of "vs", three
+    a side's in two columns in its teams' sky blue and berry, a free-for-all's in rows; "(open)" where nobody
+    sits, " (gone)" after a fighter out of the bout), then what can be done now: a button for each kind of bout,
+    Join (Join Blue, Join Red), Leave seat, Call it off, Begin; the book open, a row for each offer, six at the
+    most (whose, ours as You, its odds and on whom, what it still covers, and **Bet**, or **Take off** on ours),
+    our stake's − and + (`Arena.StakeSteps`), and odds of our own (‹ side ›, ‹ odds ›, Offer); fought, **Watch the
+    fight**. At its foot what we have in the book, our purse, Close. Its keys: B and Esc close it, the arrows go
+    through its buttons, Enter and Space press, F puts it away for the barkeep. A button that can't be pressed is
+    dimmed glass. Its rows' words are made once a version of the pit (`arenaVersion`), the rest when what they
+    say changes: nothing per frame.
+  - **The book's word** a pill under the pane for five seconds (`Pits.NoticeMs`), gold for what went our way and
+    berry for a refusal or a loss, with the gold it came to.
+  - **At a bout** it is a match's HUD and Tab's scoreboard. **Watching** we are nobody in it: no tray, no score
+    of ours and no ring on the ground (`client.isWatching`, read by `HudPainter`, `MatchInfoPainter` and
+    `PlayerPainter`), the camera on whom we watch (`client.watchedPlayer`, followed as the camera follows us), a
+    pill under the clock naming them ("WATCHING  Annika (Samurai)", the keys under it). **As it ends its
+    scoreboard comes up by itself** (`GLGameRenderer.drawOverHud`, while `arenaTrip.over`), with who won in a
+    pill at its foot over it, and "Back to the tavern in a moment": a bout's end is never the menus' scoreboard,
+    since we go back into the world.
+  The golden frames' `pit_pane`, `pit_card_idle`, `pit_card_teams`, `pit_card_betting`, `pit_won`, `pit_watching`
+  and `pit_bout_over` are where it is looked at; `--lang=ko` and `zh_CN` for how the words fit (every one fits, 2026-12-07).
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its

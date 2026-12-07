@@ -214,6 +214,10 @@ object PacketSerializer {
       case PacketType.MATCH_ASSIGN =>
         MatchAssignPacket.read(sequenceNumber, playerId, buffer)
 
+      case PacketType.ARENA =>
+        // [21] Action, [22-25] four small fields, [26-37] three numbers, [38-58] a name, [59] a fifth (ArenaPacket)
+        ArenaPacket.read(sequenceNumber, playerId, buffer)
+
       case PacketType.RANKED_QUEUE =>
         val action = buffer.get()
         val characterId = buffer.get()

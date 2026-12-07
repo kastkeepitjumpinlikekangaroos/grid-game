@@ -20,6 +20,13 @@ trait RemoteMatch {
 
   /** Everyone has left: stop it without a result. */
   def abandon(): Unit
+
+  /** Have `watcher` watch it (a bout of a tavern's pit: design/mmo.md, *The tavern's pit*), told where once its match
+    * server expects them. Whether they could be: not before its match server has it, nor once it is over. */
+  def watch(watcher: Player): Boolean = false
+
+  /** Let `playerId`, a watcher of it, go. */
+  def unwatch(playerId: UUID): Unit = ()
 }
 
 /** Where a lobby's match is played when it isn't played here: the match servers (server/cluster). */

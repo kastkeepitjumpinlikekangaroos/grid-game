@@ -114,6 +114,12 @@ object Attrs {
   val VfTavern: Attributes = kind("tavern")
   // Hiring one of a town's people in the MMO's world refused (server/game Hires)
   val VfHire: Attributes = kind("hire")
+  // A request about a tavern's pit refused, by its zone (server/game Arenas) or the central server (cluster ArenaDirector)
+  val VfArena: Attributes = kind("arena")
+
+  // ---------- A tavern's pit: how a bout ended (cluster ArenaDirector) ----------
+  val ArenaWon: Attributes = Attributes.of(Outcome, "won")
+  val ArenaVoid: Attributes = Attributes.of(Outcome, "void")
 
   // ---------- Auth outcomes ----------
   val AuthLoginSuccess: Attributes = Attributes.of(Action, "login", Outcome, "success")
@@ -181,10 +187,12 @@ object Attrs {
   val MatchMmo: Attributes = Attributes.of(MatchType, "mmo")
   val MatchRanked: Attributes = Attributes.of(MatchType, "ranked")
   val MatchPractice: Attributes = Attributes.of(MatchType, "practice")
+  val MatchArena: Attributes = Attributes.of(MatchType, "arena")
   def matchTypeOf(byte: Byte): Attributes = byte match {
     case 0 => MatchCasual
     case 1 => MatchRanked
     case 2 => MatchPractice
+    case 7 => MatchArena
     case _ => Attributes.of(MatchType, s"type_$byte")
   }
 

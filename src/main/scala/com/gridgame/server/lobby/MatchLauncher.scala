@@ -66,10 +66,16 @@ final class MatchLauncher(host: LobbyHost) {
     lobby.gameInstance = instance
     host.registerGameInstance(lobby.id, instance)
     try {
-      // Assign teams if in Teams mode, in the order the lobby room previewed them
+      // Assign teams if in Teams mode, in the order the lobby room previewed them; or as its players chose them (a
+      // bout of a tavern's pit, whose seats are its teams)
       if (lobby.gameMode == 1) {
         val humans = lobby.players.asScala.toSeq.filter(pid => host.getConnectedPlayer(pid) != null)
-        TeamAssignment.assign(humans, lobby.botManager.getBots.map(_.id)).foreach { case (pid, teamId) =>
+        if (!lobby.fixedTeams.isEmpty)
+          humans.foreach { pid =>
+            val team = lobby.fixedTeams.get(pid)
+            if (team != null) instance.teamAssignments.put(pid, team.byteValue)
+          }
+        else TeamAssignment.assign(humans, lobby.botManager.getBots.map(_.id)).foreach { case (pid, teamId) =>
           instance.teamAssignments.put(pid, teamId)
         }
       }
@@ -248,9 +254,11 @@ final class MatchLauncher(host: LobbyHost) {
    * keeps), standing `at` the gate's arrival point with what they `carried`.
    */
   def arrive(lobby: Lobby, player: Player, at: com.gridgame.common.model.Position = null,
-             carried: com.gridgame.server.game.Carried = null): Unit = {
+             carried: com.gridgame.server.game.Carried = null, starting: Boolean = false): Unit = {
     val instance = lobby.gameInstance
-    if (carried == null) host.outbox.send(new LobbyActionPacket(
+    // (A crossing is the same life: no GAME_STARTING, `starting` is false. Back from a bout of a tavern's pit is a
+    // world the client starts afresh, carrying what they had)
+    if (carried == null || starting) host.outbox.send(new LobbyActionPacket(
       host.outbox.nextSeq(), lobby.hostId, LobbyAction.GAME_STARTING, lobby.id,
       0.toByte, 0.toByte, Math.min(127, lobby.playerCount).toByte, Math.min(127, lobby.maxPlayers).toByte,
       lobby.status, lobby.name

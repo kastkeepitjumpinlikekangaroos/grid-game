@@ -43,6 +43,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_shop_test", "GameClientShopTest.scala"),
     # The MMO's taverns as the client has them: F by a barkeep their drinks, Drink the server's to answer, how drunk anyone is
     ("game_client_tavern_test", "GameClientTavernTest.scala"),
+    # A tavern's pit: its state taken whole, asking, a trip to a bout and back, watching, leaving a bout
+    ("game_client_pit_test", "GameClientPitTest.scala"),
     # The MMO's hirelings as the client has them: F by one of a town's people their hire, Hire the server's to answer
     ("game_client_hire_test", "GameClientHireTest.scala"),
     # The MMO's townsfolk as the client has them: whoever a town wants by the server's word, us too; their deaths no kills; nobody on the board

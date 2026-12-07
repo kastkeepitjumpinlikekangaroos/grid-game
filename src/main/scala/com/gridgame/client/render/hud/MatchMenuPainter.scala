@@ -19,7 +19,7 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
   // Its words, made once: a match's language doesn't change while it is played
   private var wordsMade = false
   private var sTitle, sBack, sQuality, sResolution, sZoom, sResume, sLeave, sEndPractice, sLeaveAgain,
-    sEndAgain, sScoreboard, sMap, sFullScreen, sMark, sLeaveWorld: String = _
+    sEndAgain, sScoreboard, sMap, sFullScreen, sMark, sLeaveWorld, sStopWatching, sLeaveFight: String = _
   private val qualityNames = new Array[String](3)
   private val resolutionNames = new Array[String](MaxResolutions)
   private var resolutionNamesFor = -1
@@ -37,6 +37,8 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     sLeave = Messages.t("Leave match")
     sLeaveWorld = Messages.t("Leave the world")
     sEndPractice = Messages.t("End practice")
+    sStopWatching = Messages.t("Stop watching")
+    sLeaveFight = Messages.t("Leave the fight")
     sLeaveAgain = Messages.t("Press again to leave")
     sEndAgain = Messages.t("Press again to end practice")
     sScoreboard = Messages.t("Scoreboard")
@@ -142,8 +144,12 @@ private[render] final class MatchMenuPainter(ctx: RenderContext, menu: MatchMenu
     segmentWords(ResolutionBase, menu.resolutionCount, menu.pickedResolution, resolutionNames)
 
     val practice = client.isPracticeMode
+    // At a bout of a tavern's pit, leaving is back to the tavern: a fighter's a forfeit, a watcher's no more watching
+    val trip = client.arenaTrip
     val leaveWords = if (menu.leaveArmed) (if (practice) sEndAgain else sLeaveAgain)
-      else if (practice) sEndPractice else if (client.isMmoMode) sLeaveWorld else sLeave
+      else if (practice) sEndPractice
+      else if (trip != null) (if (trip.watching) sStopWatching else sLeaveFight)
+      else if (client.isMmoMode) sLeaveWorld else sLeave
     centred(fontMedium, leaveWords, Leave, if (menu.leaveArmed) 1f else BerryR, if (menu.leaveArmed) 1f else 0.78f,
       if (menu.leaveArmed) 1f else 0.80f)
     centred(fontMedium, sResume, Resume, OnGoldR, OnGoldG, OnGoldB)

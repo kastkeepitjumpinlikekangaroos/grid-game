@@ -101,6 +101,22 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     panel.onDismiss = who => client.dismissHireling(who)
     panel
   }
+  /** The card of a tavern's pit (the MMO's: design/mmo.md, *The tavern's pit*), B in a tavern (the match's window hands
+    * it to the input handlers too): drawn over the HUD where the talk stands. What it asks, it asks through the client. */
+  val pit: PitPanel = {
+    val panel = new PitPanel
+    panel.onPost = kind => client.postChallenge(kind)
+    panel.onJoin = side => client.joinChallenge(side)
+    panel.onUnseat = () => client.giveUpSeat()
+    panel.onCallOff = () => client.callOffChallenge()
+    panel.onBegin = () => client.beginBrawl()
+    panel.onOffer = (side, odds, gold) => client.offerOdds(side, odds, gold)
+    panel.onBack = (offer, stake) => client.backOffer(offer, stake)
+    panel.onWithdraw = offer => client.withdrawOffer(offer)
+    panel.onWatch = () => client.watchBout()
+    panel
+  }
+  private val pitHud = new PitPainter(ctx, pit)
   private val questHud = new QuestPainter(ctx, quests)
   private val partyHud = new PartyPainter(ctx)
   private val goldHud = new GoldPainter(ctx, quests)
@@ -330,8 +346,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       }
     }
 
-    // Update camera with smooth interpolation
-    camera.update(visualPosX, visualPosY, deltaSec, canvasW, canvasH, sceneW / canvasW, zoom,
+    // Update camera with smooth interpolation: on us, or, watching a bout of a tavern's pit, on whom we watch
+    val watchedNow = if (client.isWatching) client.watchedPlayer else null
+    val camX = if (watchedNow != null) watchedNow.getPosition.getX.toDouble else visualPosX
+    val camY = if (watchedNow != null) watchedNow.getPosition.getY.toDouble else visualPosY
+    camera.update(camX, camY, deltaSec, canvasW, canvasH, sceneW / canvasW, zoom,
       drunkView.viewX, drunkView.viewY)
     camOffX = camera.camOffX
     camOffY = camera.camOffY
@@ -689,8 +708,17 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       goldHud.draw(windowWidth, windowHeight)
       partyHud.draw(windowWidth)
       questHud.draw(windowWidth, windowHeight)
+      // A tavern's pit: its pane, and its card while it is up, where the talk stands (a quests' card up puts it away)
+      pitHud.drawPane(windowWidth, windowHeight)
+      if (quests.isOpen && pit.isOpen) pit.close()
+      pitHud.drawCard(windowWidth, windowHeight)
       questCards.draw(windowWidth, windowHeight)
-    } else if (quests.isOpen) quests.close()
+    } else {
+      if (quests.isOpen) quests.close()
+      if (pit.isOpen) pit.close()
+    }
+    // At a bout of a tavern's pit: whom we watch (its end's word is drawn over the scoreboard, below)
+    if (client.inBout) pitHud.drawBout(windowWidth, windowHeight, over = false)
 
     // === Respawn countdown ===
     if (client.getIsDead && client.isRespawning && !localDeathAnimActive) {
@@ -700,6 +728,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === Over the HUD, at the player's asking: the scoreboard Tab holds up (the zone's map in the MMO's
     // world), the menu Esc brings up ===
     drawOverHud(fbWidth, fbHeight, windowWidth, windowHeight)
+    // A bout of a tavern's pit over: who won and that we go back, over the scoreboard it holds up
+    if (client.inBout) {
+      pitHud.drawBout(windowWidth, windowHeight, over = true)
+      endAll()
+    }
     gpuMark("hud")
     GpuProfiler.endFrame()
   }
@@ -708,7 +741,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     * no scoreboard) and the menu (while it is up), over
     * everything but the pointer, in the window's units as the HUD is. */
   private def drawOverHud(fbWidth: Int, fbHeight: Int, windowWidth: Int, windowHeight: Int): Unit = {
-    val held = scoreboardShown && !menu.isOpen
+    // A bout of a tavern's pit over: its scoreboard up by itself until we are back in the tavern (design/mmo.md, *The
+    // tavern's pit*), where a match's end has the menus' own
+    val boutOver = { val t = client.arenaTrip; t != null && t.inBout && t.over }
+    val held = (scoreboardShown || boutOver) && !menu.isOpen
     val board = held && !client.isMmoMode
     val map = held && client.isMmoMode
     if (!held && !menu.isOpen) {

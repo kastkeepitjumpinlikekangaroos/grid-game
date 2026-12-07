@@ -141,6 +141,22 @@ object E2EServer {
   /** The zone server inside a server with no control port (GameServer.startOwnZoneServer), once started. */
   def ownZoneServer(s: GameServer): com.gridgame.server.cluster.MatchServer = s.ownZoneServer
 
+  /** The taverns' pits' director (design/mmo.md, *The tavern's pit*), with its book open for `bettingMs` and a bout's
+    * end shown for `resultMs`. */
+  def arenas(s: GameServer, bettingMs: Long = -1L, resultMs: Long = -1L): com.gridgame.server.cluster.ArenaDirector = {
+    val a = s.arenas
+    if (a != null && bettingMs >= 0L) a.bettingMs = bettingMs
+    if (a != null && resultMs >= 0L) a.resultMs = resultMs
+    a
+  }
+
+  /** A match played on a match or zone server (a bout of a tavern's pit on the zone server inside a server started
+    * alone), by a player in it: its instance, or null. */
+  def matchOf(ms: com.gridgame.server.cluster.MatchServer, playerId: UUID): GameInstance = ms.instanceOf(playerId)
+
+  /** The match a match or zone server plays for the lobby `lobbyId` over now, scored: as its time running out ends it. */
+  def endMatch(ms: com.gridgame.server.cluster.MatchServer, lobbyId: Short): Unit = ms.endGame(lobbyId)
+
   /** The MMO's world on the zone server inside a server with no control port: its zone's match, or null
     * before anyone has gone in. */
   def world(s: GameServer): GameInstance = {

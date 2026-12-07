@@ -51,6 +51,12 @@ trait Broadcasts { this: GameInstance =>
         }
       }
     }
+    // And whoever watches (Watchers): told all of it
+    forEachWatcher { w =>
+      try {
+        if (isTcp) outbox.sendRaw(data, true, w) else datagrams.keep(w, data)
+      } catch { case _: Exception => }
+    }
   }
 
   /** Buffered broadcast, from a tick: by TCP written without flushing, so call flushTcp() after the
@@ -67,6 +73,11 @@ trait Broadcasts { this: GameInstance =>
         case _: Exception =>
       }
     }
+    forEachWatcher { w =>
+      try {
+        if (isTcp) outbox.sendRawBuffered(data, true, w) else datagrams.keep(w, data)
+      } catch { case _: Exception => }
+    }
   }
 
   /** Flush every player's TCP channel after a batch of buffered broadcasts. (A world told by range
@@ -76,6 +87,7 @@ trait Broadcasts { this: GameInstance =>
     registry.forEachPlayer { player =>
       try { outbox.flush(player) } catch { case _: Exception => }
     }
+    forEachWatcher { w => try { outbox.flush(w) } catch { case _: Exception => } }
   }
 
   /** Send every player of the match what was kept for them by UDP since the last tick: one signed
@@ -85,7 +97,8 @@ trait Broadcasts { this: GameInstance =>
     val near = nearby
     // A world told by range: everything said since the last tick, to whoever is near it (Nearby.pass)
     if (near != null) near.pass()
-    datagrams.flush(id => registry.get(id))
+    // (A watcher's too: Watchers)
+    datagrams.flush(id => { val p = registry.get(id); if (p != null) p else watchers.get(id) })
   }
 
   def broadcastPlayerUpdate(packet: PlayerUpdatePacket): Unit = {

@@ -37,6 +37,9 @@ import java.util.concurrent.TimeUnit
  *  - Escorts            the travellers of a world that doesn't end walking with whoever is taking them home
  *  - Hires              the hirelings of a world that doesn't end: a town's people hired to walk and fight with whoever paid
  *  - Companions         how a traveller and a hireling walk with their player and strike beside them
+ *  - Watchers           whoever watches a match without playing in it (a bout of a tavern's pit), told all of it
+ *  - Arenas             a tavern's pit (the MMO's): its requests sent on to the central server, its state told to
+ *                       everyone in the tavern, a player taken out to a bout, the book's word and gold to a player
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -49,7 +52,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
     with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
-    with Hires with Companions {
+    with Hires with Companions with Watchers with Arenas {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 

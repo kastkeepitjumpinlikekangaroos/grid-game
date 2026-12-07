@@ -11,7 +11,8 @@ import scala.jdk.CollectionConverters._
 
 /** A player as a match server is told of them: who, as which character, and the ticket their client
   * logs in to the match with. */
-final case class SpecPlayer(id: UUID, name: String, colorRGB: Int, characterId: Byte, ticket: Array[Byte])
+final case class SpecPlayer(id: UUID, name: String, colorRGB: Int, characterId: Byte, ticket: Array[Byte],
+                            team: Byte = 0)
 
 /**
  * A match as the central server hands it to a match server ("start"): everything its lobby says of
@@ -44,6 +45,8 @@ final case class MatchSpec(matchId: UUID, lobbyId: Short, name: String, mapIndex
       o.addProperty("color", p.colorRGB)
       o.addProperty("character", p.characterId)
       o.addProperty("ticket", Base64.getEncoder.encodeToString(p.ticket))
+      // A team they chose (a bout of a tavern's pit), not one to be dealt
+      if (p.team != 0) o.addProperty("team", p.team)
       ps.add(o)
     }
     m.add("players", ps)
@@ -72,6 +75,7 @@ final case class MatchSpec(matchId: UUID, lobbyId: Short, name: String, mapIndex
     players.foreach { p =>
       lobby.players.add(p.id)
       lobby.setCharacter(p.id, p.characterId)
+      if (p.team != 0) lobby.fixedTeams.put(p.id, java.lang.Byte.valueOf(p.team))
     }
     bots.foreach(lobby.botManager.seat)
     lobby.status = LobbyStatus.IN_GAME
@@ -114,7 +118,8 @@ object MatchSpec {
       m.get("withBots").getAsBoolean,
       m.getAsJsonArray("players").asScala.map(_.getAsJsonObject).map { o =>
         SpecPlayer(UUID.fromString(o.get("id").getAsString), o.get("name").getAsString, o.get("color").getAsInt,
-          o.get("character").getAsByte, Base64.getDecoder.decode(o.get("ticket").getAsString))
+          o.get("character").getAsByte, Base64.getDecoder.decode(o.get("ticket").getAsString),
+          if (o.has("team")) o.get("team").getAsByte else 0.toByte)
       }.toSeq,
       m.getAsJsonArray("bots").asScala.map(_.getAsJsonObject).map { o =>
         BotSlot(UUID.fromString(o.get("id").getAsString), o.get("name").getAsString, o.get("character").getAsByte)

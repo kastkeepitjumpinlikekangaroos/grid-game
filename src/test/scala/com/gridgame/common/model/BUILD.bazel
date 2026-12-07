@@ -40,6 +40,8 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("shop_test", "ShopTest.scala", []),
     # The MMO's taverns: a cheap beer, how drunk so many make someone and for how long, the bits an update says it in, who pours
     ("tavern_test", "TavernTest.scala", []),
+    # The MMO's taverns' pits: the kinds of bout, the odds, who may bet on what, a book paying out what was put in, who won
+    ("arena_test", "ArenaTest.scala", []),
     # The MMO's townsfolk: told by their ids, tougher than their looks, who lives in each zone's town and what they strike with
     ("townsfolk_test", "TownsfolkTest.scala", []),
     # The MMO's own bots: told by their ids alone, from players, lobbies' bots and every kind of mob

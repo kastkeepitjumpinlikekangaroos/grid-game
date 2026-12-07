@@ -269,9 +269,12 @@ trait MatchProgress { this: GameClient =>
         scoreboard.add(entry)
 
       case GameEvent.SCORE_END =>
+        // A bout of a tavern's pit: its end is shown here, in the match's window, until we are back in the tavern,
+        // never the menus' scoreboard (Pits)
+        if (arenaBoutOver()) ()
         // Only for the match we are in: one we just left can still end before the server
         // has taken us out of it, and must not pull us out of the lobby browser.
-        if (clientState == ClientState.PLAYING) {
+        else if (clientState == ClientState.PLAYING) {
           clientState = ClientState.SCOREBOARD
           if (gameOverListener != null) gameOverListener()
         }
@@ -294,6 +297,8 @@ trait MatchProgress { this: GameClient =>
   /** Leave the match in progress. Practice ends on the server and its results screen still
     * follows; any other match carries on without us, so we are straight back in the browser. */
   def leaveMatch(): Unit = {
+    // A bout of a tavern's pit is left for the tavern, never the world: the central server sends us back there
+    if (arenaTrip != null) { leaveBout(); return }
     val packet = new LobbyActionPacket(
       sequenceNumber.getAndIncrement(), localPlayerId, LobbyAction.LEAVE
     )

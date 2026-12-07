@@ -119,6 +119,10 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     // The scoreboard follows "recorded", or the wait for it running out: whichever comes first
     val shownScoreboard = new AtomicBoolean(false)
     def id: UUID = spec.matchId
+    // Its watchers (a bout of a tavern's pit: design/mmo.md, *The tavern's pit*): those it expects, by their ticket
+    // and since when, and those who have come, each by their connection
+    val expectedWatchers = new ConcurrentHashMap[UUID, MatchServer.ExpectedWatcher]()
+    val watcherChannels = new ConcurrentHashMap[UUID, Channel]()
   }
 
   // Every match it holds, from its start until its players are let go, by its id
@@ -314,6 +318,24 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
         case "abandon" if h != null =>
           lifecycle.execute(() => guarded("abandon")(abandon(h, "everyone has left: the match is stopped without a result")))
         case "recorded" if h != null => lifecycle.execute(() => guarded("scoreboard")(showScoreboard(h, recorded = true)))
+        // A watcher to expect (a bout of a tavern's pit), and one to let go
+        case "watch" if h != null =>
+          val pid = MatchSpec.playerIdOf(msg)
+          if (pid != null && !h.finishing && msg.has("ticket")) {
+            val ticket = java.util.Base64.getDecoder.decode(msg.get("ticket").getAsString)
+            h.expectedWatchers.put(pid, MatchServer.ExpectedWatcher(
+              if (msg.has("name")) msg.get("name").getAsString else "?", if (msg.has("color")) msg.get("color").getAsInt else 0,
+              ticket, System.currentTimeMillis()))
+            tell(MatchSpec.about("watching", h.id, pid))
+          }
+        case "unwatch" if h != null =>
+          val pid = MatchSpec.playerIdOf(msg)
+          if (pid != null) {
+            h.expectedWatchers.remove(pid)
+            val ch = h.watcherChannels.get(pid)
+            watcherGone(h, pid, "let go by the central server", tell = false)
+            if (ch != null) ch.close()
+          }
         case kind => System.err.println(s"Match server: '$kind' from the central server, about no match it plays; ignored")
       }
     }
@@ -414,6 +436,15 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private def release(h: Hosted): Unit =
     try timers.schedule(new Runnable {
       def run(): Unit = guarded("release") {
+        // Its watchers too
+        h.watcherChannels.keySet().asScala.toList.foreach { pid =>
+          val ch = h.watcherChannels.remove(pid)
+          if (sessionIn.remove(pid, h)) {
+            if (ch != null) sessions.channelClosed(ch)
+            sessions.endSession(pid)
+          }
+          if (ch != null) ch.close()
+        }
         h.stubs.keys.foreach { pid =>
           val ch = h.channels.get(pid)
           // A player whose session is another match's by now (they left this one, and the central
@@ -466,9 +497,23 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
   private[cluster] def leavePlace(place: Place, pid: UUID, why: String): Unit = place match {
     case z: HostedZone => leftZone(z, pid, why, tell = true)
     case _ =>
-      // A match of its own (Hosted, the only other kind)
+      // A match of its own (Hosted, the only other kind): one of its players, or one of its watchers
       val h = place.asInstanceOf[Hosted]
       if (h.instance != null && h.instance.registry.contains(pid)) playerGone(h, pid, why)
+      else watcherGone(h, pid, why, tell = true)
+  }
+
+  /** A watcher of the match is out of it (left, lost their connection, never came, let go), and (unless the central
+    * server said so) the central server told, which sends them back to the tavern they came from. */
+  private def watcherGone(h: Hosted, pid: UUID, why: String, tell: Boolean): Unit = {
+    val was = h.expectedWatchers.remove(pid) != null
+    val ch = h.watcherChannels.remove(pid)
+    val w = if (h.instance != null) h.instance.unwatch(pid) else null
+    if (ch != null) sessionIn.remove(pid, h)
+    if ((was || ch != null || w != null) && tell && !h.finishing) {
+      this.tell(MatchSpec.about("left", h.id, pid))
+      println(s"Match server: watcher ${pid.toString.take(8)} out of match ${h.id}: $why")
+    }
   }
 
   private[server] def cleanup(): Unit = {
@@ -482,6 +527,19 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
       pid => { val place = sessionIn.get(pid); if (place == null) null else place.channels.get(pid) },
       (pid, ch, token) => outbox.sendVia(new SessionTokenPacket(outbox.nextSeq(), pid, token), ch))
     cleanupZones(now, config.noShowMs)
+    // Watchers expected who never came, and watchers gone quiet
+    matches.values().forEach { h =>
+      if (!h.finishing) {
+        h.expectedWatchers.forEach { (pid, e) =>
+          if (!h.watcherChannels.containsKey(pid) && now - e.since > config.noShowMs) watcherGone(h, pid, "never came to watch", tell = true)
+        }
+        val instance = h.instance
+        if (instance != null) h.watcherChannels.forEach { (pid, ch) =>
+          val w = instance.watcher(pid)
+          if (w != null && GameClock.now() - w.getLastUpdateTime > Constants.CLIENT_TIMEOUT_MS) ch.close()
+        }
+      }
+    }
     matches.values().forEach { h =>
       if (h.instance != null && !h.finishing) h.spec.players.foreach { sp =>
         if (!h.gone.contains(sp.id)) {
@@ -551,6 +609,29 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
       val p = instance.registry.get(packet.getPlayerId)
       if (p != null) p.updateHeartbeat()
 
+      // A watcher of a bout (a tavern's pit): heard from, told where their datagrams go, out by ARENA LEAVE; their chat is
+      // the match's; nothing else of theirs is anything
+      if (p == null) {
+        val w = instance.watcher(packet.getPlayerId)
+        if (w != null) {
+          w.updateHeartbeat()
+          packet.getType match {
+            case PacketType.HEARTBEAT =>
+              if (udpSender != null) {
+                val expected = sessions.playerTcpAddresses.get(w.getId)
+                if (expected != null && udpSender.getAddress.equals(expected)) w.setUdpAddress(udpSender)
+              }
+              outbox.sendOverTcp(w)(new HeartbeatPacket(outbox.nextSeq(), w.getId))
+            case PacketType.CHAT_MESSAGE => chat(packet.asInstanceOf[ChatMessagePacket], h, instance)
+            case PacketType.ARENA if packet.asInstanceOf[ArenaPacket].getAction == ArenaAction.LEAVE =>
+              leavePlace(h, packet.getPlayerId, "stopped watching")
+            case PacketType.PLAYER_LEAVE => leavePlace(h, packet.getPlayerId, "stopped watching")
+            case _ =>
+          }
+          return
+        }
+      }
+
       packet.getType match {
         case PacketType.HEARTBEAT =>
           if (p != null) {
@@ -564,6 +645,11 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
         case PacketType.CHAT_MESSAGE => chat(packet.asInstanceOf[ChatMessagePacket], h, instance)
 
         case PacketType.PLAYER_LEAVE => leavePlace(h, packet.getPlayerId, "left: its client said so")
+
+        // Out of a bout of a tavern's pit (its fighter forfeits it) and back to the tavern, which the central server
+        // sends them to as it hears they left; in a zone, a request about the pit, the zone's to judge
+        case PacketType.ARENA if !h.isInstanceOf[HostedZone] =>
+          if (packet.asInstanceOf[ArenaPacket].getAction == ArenaAction.LEAVE) leavePlace(h, packet.getPlayerId, "left the bout")
 
         // The central server's: a client that sent one here is mistaken
         case PacketType.LOBBY_ACTION | PacketType.PLAYER_JOIN | PacketType.RANKED_QUEUE | PacketType.MATCH_HISTORY |
@@ -607,6 +693,12 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     }
     val inZone = if (ticket == null) null else zoneTicket(ticket)
     if (inZone != null) return arriveInZone(inZone._1, inZone._2, ch, address, refuse)
+    // A watcher's (a bout of a tavern's pit)
+    var watching: (Hosted, UUID, MatchServer.ExpectedWatcher) = null
+    if (ticket != null) matches.values().forEach { h =>
+      h.expectedWatchers.forEach((pid, e) => if (MessageDigest.isEqual(e.ticket, ticket)) watching = (h, pid, e))
+    }
+    if (watching != null) return admitWatcher(watching._1, watching._2, watching._3, ch, address, refuse)
     if (found == null) return refuse("Not in this match", failure = true)
     val (h, sp) = found
     val instance = h.instance
@@ -640,6 +732,34 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
     ), ch)
     instance.handler.admit(p, ch)
     println(s"Match server: ${p.getId.toString.substring(0, 8)} ('${p.getName}') joined match ${h.id}")
+  }
+
+  /** A watcher of a bout logging in with their ticket (used up as it is taken): given a session, told the match is
+    * starting as far as their client knows (it watches it in its match's window), and sent it as it stands. */
+  private def admitWatcher(h: Hosted, pid: UUID, e: MatchServer.ExpectedWatcher, ch: Channel, address: java.net.InetAddress,
+                           refuse: (String, Boolean) => Unit): Unit = {
+    val instance = h.instance
+    if (instance == null || h.finishing || !h.expectedWatchers.remove(pid, e)) return refuse("Not in this match", false)
+    if (address != null) {
+      sessions.playerTcpAddresses.put(pid, address)
+      rateLimiter.clearAuthFailures(address)
+    }
+    sessions.accountNames.put(pid, e.name)
+    val before = sessionIn.put(pid, h)
+    val token = sessions.generateSessionToken(pid, ch)
+    if (before != null && (before ne h)) leavePlace(before, pid, "logged in to watch another match on this server")
+    outbox.sendVia(new SessionTokenPacket(outbox.nextSeq(), pid, token), ch)
+    outbox.sendVia(new AuthResponsePacket(outbox.nextSeq(), true, pid, "Watching the match"), ch)
+    h.watcherChannels.put(pid, ch)
+    val lobby = h.lobby
+    outbox.sendVia(new LobbyActionPacket(
+      outbox.nextSeq(), lobby.hostId, LobbyAction.GAME_STARTING, lobby.id,
+      lobby.mapIndex.toByte, lobby.durationMinutes.toByte,
+      lobby.playerCount.toByte, lobby.maxPlayers.toByte,
+      lobby.status, lobby.name
+    ), ch)
+    instance.admitWatcher(new Player(pid, e.name, new Position(0, 0), e.colorRGB, Constants.MAX_HEALTH), ch)
+    println(s"Match server: ${pid.toString.take(8)} ('${e.name}') watches match ${h.id} (${h.watcherChannels.size()} watching)")
   }
 
   /** A match's chat (or a zone's, told by range there): to everyone in it, or to the sender's team. */
@@ -706,6 +826,9 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
 }
 
 object MatchServer {
+  /** A watcher a match expects (a bout of a tavern's pit): their name and colour, their ticket, and since when. */
+  final case class ExpectedWatcher(name: String, colorRGB: Int, ticket: Array[Byte], since: Long)
+
   private val RedialMs = 2000L
   private val ReleaseDelayMs = 2000L
 

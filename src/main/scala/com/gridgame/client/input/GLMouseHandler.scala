@@ -25,7 +25,7 @@ import com.gridgame.common.diagnostics.Recording.{InputDevice, Keys}
  * nothing to the game otherwise.
  */
 class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = new MatchMenu(),
-                     quests: QuestPanel = null) {
+                     quests: QuestPanel = null, pit: com.gridgame.client.render.PitPanel = null) {
   private var _cursorX: Double = 0
   private var _cursorY: Double = 0
   // The buttons held, as a match recording's frames keep them (Recording.Keys)
@@ -45,6 +45,7 @@ class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = n
       return
     }
     if (quests != null && quests.isOpen) quests.pointerMoved(x.toFloat, y.toFloat)
+    if (pit != null && pit.isOpen) pit.pointerMoved(x.toFloat, y.toFloat)
     camera.screenToWorldInto(x, y)
     client.setMouseWorldPosition(IsometricTransform.lastWorldX, IsometricTransform.lastWorldY)
   }
@@ -81,6 +82,19 @@ class GLMouseHandler(client: GameClient, camera: GameCamera, menu: MatchMenu = n
         if (action == GLFW_PRESS) quests.pointerPressed(_cursorX.toFloat, _cursorY.toFloat)
         else if (action == GLFW_RELEASE) quests.pointerReleased(_cursorX.toFloat, _cursorY.toFloat)
       } else if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) quests.close()
+      return
+    }
+    // The pit's card the same way (a tavern's, the MMO's)
+    if (pit != null && pit.isOpen) {
+      if (button == GLFW_MOUSE_BUTTON_LEFT) {
+        if (action == GLFW_PRESS) pit.pointerPressed(_cursorX.toFloat, _cursorY.toFloat)
+        else if (action == GLFW_RELEASE) pit.pointerReleased(_cursorX.toFloat, _cursorY.toFloat)
+      } else if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) pit.close()
+      return
+    }
+    // Watching a bout: a click puts the camera on the next fighter, and fires nothing (we have nothing to fire)
+    if (client.isWatching) {
+      if (action == GLFW_PRESS) client.watchNext(if (button == GLFW_MOUSE_BUTTON_RIGHT) -1 else 1)
       return
     }
     if (button == GLFW_MOUSE_BUTTON_RIGHT) {

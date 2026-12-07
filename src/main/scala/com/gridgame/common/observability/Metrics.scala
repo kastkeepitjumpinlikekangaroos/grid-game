@@ -260,6 +260,20 @@ object Metrics {
     .setUnit("{hire}")
     .build()
 
+  // Bouts of a tavern's pit in the MMO's world, by how each ended: won, void (cluster ArenaDirector)
+  val arenaBouts: LongCounter = meter
+    .counterBuilder("gridgame.arena.bouts")
+    .setDescription("Bouts of a tavern's pit in the MMO's world, by outcome")
+    .setUnit("{bout}")
+    .build()
+
+  // Gold put into a tavern's pit's book in the MMO's world: stakes and the gold behind odds offered (cluster ArenaDirector)
+  val arenaGold: LongCounter = meter
+    .counterBuilder("gridgame.arena.gold")
+    .setDescription("Gold put into the books of the taverns' pits")
+    .setUnit("{gold}")
+    .build()
+
   val trapsPlaced: LongCounter = meter
     .counterBuilder("gridgame.traps.placed")
     .setDescription("Traps put on the ground")

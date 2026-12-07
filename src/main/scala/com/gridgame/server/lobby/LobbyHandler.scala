@@ -329,7 +329,8 @@ class LobbyHandler(host: LobbyHost, lobbyManager: LobbyManager, rankedQueue: Ran
 
     // Practice sessions are private; listing them only clutters the browser with games no one can join.
     // Nor is the MMO's world a lobby to list: it has a button of its own.
-    val lobbies = lobbyManager.getActiveLobbies.filterNot(l => l.isPractice || l.isMmo)
+    // Nor a bout of a tavern's pit, which is the world's.
+    val lobbies = lobbyManager.getActiveLobbies.filterNot(l => l.isPractice || l.isMmo || l.isArena)
 
     lobbies.foreach { lobby =>
       val entry = new LobbyActionPacket(

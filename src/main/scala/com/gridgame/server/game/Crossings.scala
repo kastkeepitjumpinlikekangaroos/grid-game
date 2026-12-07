@@ -42,6 +42,18 @@ trait ZoneRules {
 
   /** `player`'s escort of the traveller `npc` is over here (failed, brought home, given up, called off). */
   def escortEnded(npc: String, player: UUID): Unit = ()
+
+  /** The name of the zone this world is ("citadel", "citadel_tavern"), or null where nobody says. */
+  def zoneName: String = null
+
+  /** `player`, in the tavern `tavern`, asks `ask` of its pit (design/mmo.md, *The tavern's pit*), any gold of it taken
+    * from their purse already: sent on to the central server, which keeps the pit and answers. Whether it could be:
+    * not where there is no central server keeping one. */
+  def arena(player: Player, tavern: String, ask: ArenaAsk): Boolean = false
+
+  /** `player` has been taken out of this world to a bout of its pit (`role`: Arenas.Fighter, Watcher), carrying
+    * `carried`: the central server told, which holds it while they are away. */
+  def arenaGone(player: Player, carried: Carried, role: Byte): Unit = ()
 }
 
 /**

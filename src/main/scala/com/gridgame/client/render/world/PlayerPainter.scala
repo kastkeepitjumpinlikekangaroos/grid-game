@@ -110,8 +110,9 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       if (onScreen(sx, sy)) drawShadow(sx, sy)
       i += 1
     }
-    // Us, where the camera draws us, under a pulsing gold ring and its soft glow
-    if (!client.getIsDead) {
+    // Us, where the camera draws us, under a pulsing gold ring and its soft glow (none watching a bout of a tavern's
+    // pit: the camera is on whom we watch, and nobody of ours is in it)
+    if (!client.getIsDead && !client.isWatching) {
       val screenX = worldToScreenX(camera.visualX, camera.visualY)
       val screenY = worldToScreenY(camera.visualX, camera.visualY)
       val sx = screenX.toFloat + 2f

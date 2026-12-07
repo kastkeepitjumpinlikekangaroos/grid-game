@@ -91,8 +91,20 @@ trait MatchConnection { this: GameClient =>
   }
 
   /** Into the world already, a MATCH_ASSIGN is a crossing's: the zone we are in stays until the next has
-    * let us in. Otherwise it is a match's, or the world's as we go in: whatever came before goes first. */
-  private def crossing: Boolean = isMmoMode && matchConn != null && (matchJoined || crossedOut)
+    * let us in. Otherwise it is a match's, or the world's as we go in: whatever came before goes first. A trip to a
+    * bout of a tavern's pit and back is crossings too (Pits), though the bout is a match. */
+  private def crossing: Boolean = (isMmoMode || arenaTrip != null) && matchConn != null && (matchJoined || crossedOut)
+
+  /** The connection we are on is done with, for whatever comes next (a bout left, or over: Pits): nothing more it
+    * says is taken, nor its loss counted, and the next connection takes its place once it lets us in. */
+  private[game] def cutTheMatch(): Unit = crossingLock.synchronized {
+    if (matchConn != null) {
+      crossedOut = true
+      held.forEach(p => enqueuePacket(p))
+      held.clear()
+      if (arrivingIn) takeTheNextZone()
+    }
+  }
 
   private def connectToMatch(address: InetAddress, port: Int, ticket: Array[Byte], fingerprint: String): Unit = {
     val crossingNow = crossing
@@ -115,7 +127,10 @@ trait MatchConnection { this: GameClient =>
         System.err.println(s"GameClient: Couldn't reach the match server at $host:$port: ${e.getMessage}")
         Diagnostics.incident(IncidentKind.Disconnect, s"couldn't reach the match server at $host:$port: ${e.getMessage}")
         thread.shutdown()
-        if (crossingNow) arrivalFailed(thread) else outOfTheMatch()
+        if (crossingNow) arrivalFailed(thread)
+        // Back from a bout to a tavern whose server we couldn't reach: into the world again, as a lost zone server
+        else if (arenaTrip != null) lostTheMatchServer(wasIn = true)
+        else outOfTheMatch()
         return
     }
     if (!crossingNow) { matchThread = thread; matchConn = thread }
@@ -147,7 +162,7 @@ trait MatchConnection { this: GameClient =>
           System.err.println(s"GameClient: The match server refused us: ${answer.getMessage}")
           Diagnostics.incident(IncidentKind.Disconnect, s"the match server refused us: ${answer.getMessage}")
           closeMatchConnection()
-          outOfTheMatch()
+          if (arenaTrip != null) lostTheMatchServer(wasIn = true) else outOfTheMatch()
         }
       case PacketType.SESSION_TOKEN => // taken up by the network thread as it arrived
       case PacketType.HEARTBEAT =>
@@ -256,6 +271,19 @@ trait MatchConnection { this: GameClient =>
   private[client] def lostTheMatchServer(wasIn: Boolean,
                                          notice: String = Messages.t("Lost the connection to the world: back at the hub")): Unit = {
     val now = System.nanoTime()
+    // A bout's server letting us go (after its scores, or gone): the central server sends us back to the tavern,
+    // and the trip's watchdog has us go in again at the hub should it never
+    val trip = arenaTrip
+    if (trip != null && trip.inBout && !trip.returning) return
+    if (trip != null && (trip.returning || !trip.inBout)) {
+      // On the way back, or never there: into the world again at the hub
+      Diagnostics.incident(IncidentKind.Disconnect, "a trip to or from a bout of a tavern's pit came to nothing: going in again")
+      arenaTrip = null
+      isMmoMode = true
+      lastReentryNs = now
+      goBackIntoTheWorld(notice)
+      return
+    }
     if (isMmoMode && wasIn && (lastReentryNs == 0L || now - lastReentryNs > MatchConnection.ReentryEveryMs * 1000000L)) {
       Diagnostics.incident(IncidentKind.Disconnect, "the connection to the world's server dropped: going in again")
       lastReentryNs = now
@@ -360,14 +388,15 @@ object MatchConnection {
   /** Packets about the match we are playing: to its match server, while there is one. */
   def goesToMatch(packet: Packet): Boolean = packet.getType match {
     case PacketType.PLAYER_UPDATE | PacketType.PROJECTILE_UPDATE | PacketType.ITEM_UPDATE | PacketType.TRAP_UPDATE |
-         PacketType.TILE_UPDATE | PacketType.COOLDOWN_RESET | PacketType.QUEST | PacketType.GOLD => true
+         PacketType.TILE_UPDATE | PacketType.COOLDOWN_RESET | PacketType.QUEST | PacketType.GOLD | PacketType.ARENA => true
     case PacketType.CHAT_MESSAGE => packet.asInstanceOf[ChatMessagePacket].getScope != ChatScope.LOBBY
     case _ => false
   }
 
-  /** Is this the zone we are in saying we are going through a gate (the cut)? */
+  /** Is this the zone we are in saying we are going through a gate (the cut), or out to a bout of its pit? */
   def isCrossingOut(packet: Packet): Boolean = packet match {
-    case e: GameEventPacket => e.getEventType == GameEvent.CROSSING && e.getRank == CrossingWord.GOING
+    case e: GameEventPacket => e.getEventType == GameEvent.CROSSING &&
+      (e.getRank == CrossingWord.GOING || e.getRank == CrossingWord.TO_THE_ARENA)
     case _ => false
   }
 }

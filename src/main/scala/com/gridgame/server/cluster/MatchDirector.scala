@@ -34,6 +34,14 @@ trait DirectorHost {
   def matchEnded(lobby: Lobby, outcome: MatchOutcome, journal: String): Unit
   /** Its match server went away with it unfinished: it is over, without a result. */
   def matchLost(lobby: Lobby): Unit
+  /** Its match server has started it, and its players have been told where to play it. */
+  def matchStarted(lobby: Lobby): Unit = ()
+}
+
+/** Where the zone servers' word about the taverns' pits goes (design/mmo.md, *The tavern's pit*): every message
+  * whose kind begins "arena" (ArenaDirector). */
+trait ArenaMessages {
+  def onMessage(server: RegisteredServer, msg: JsonObject): Unit
 }
 
 /**
@@ -87,6 +95,9 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
     * and goes, and handed every message about a zone. Set before `bind`. */
   @volatile private[server] var zones: ZoneDirector = _
 
+  /** The taverns' pits (ArenaDirector), handed every message about one ("arena..."). Set before `bind`. */
+  @volatile private[server] var arenas: ArenaMessages = _
+
   /** The servers registered now, as the zones' director sees them. */
   private[server] def registeredServers: Iterable[RegisteredServer] = servers.values().asScala
 
@@ -119,6 +130,29 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
       val s = server
       if (s != null) s.link.send(MatchSpec.about("abandon", matchId)) else waiting.remove(this)
     }
+
+    // Its watchers (a bout of a tavern's pit): each one's ticket, until they are let go
+    val watchers = new ConcurrentHashMap[UUID, Array[Byte]]()
+
+    override def watch(watcher: Player): Boolean = {
+      val s = server
+      if (over || s == null || watcher == null) return false
+      val t = new Array[Byte](MatchAssignPacket.TicketSize)
+      random.nextBytes(t)
+      watchers.put(watcher.getId, t)
+      val m = MatchSpec.about("watch", matchId, watcher.getId)
+      m.addProperty("name", watcher.getName)
+      m.addProperty("color", watcher.getColorRGB)
+      m.addProperty("ticket", java.util.Base64.getEncoder.encodeToString(t))
+      s.link.send(m)
+      true
+    }
+
+    override def unwatch(playerId: UUID): Unit =
+      if (watchers.remove(playerId) != null) {
+        val s = server
+        if (!over && s != null) s.link.send(MatchSpec.about("unwatch", matchId, playerId))
+      }
   }
 
   // Matches waiting for a match server, oldest first (one given back goes first again)
@@ -235,7 +269,8 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
     }.toMap
     val spec = MatchSpec(h.matchId, lobby.id, lobby.name, lobby.mapIndex, lobby.durationMinutes, lobby.maxPlayers,
       lobby.gameMode, lobby.teamSize, lobby.matchType, lobby.isRanked, h.withBots,
-      humans.map(p => SpecPlayer(p.getId, p.getName, p.getColorRGB, lobby.getCharacter(p.getId), h.tickets(p.getId))),
+      humans.map(p => SpecPlayer(p.getId, p.getName, p.getColorRGB, lobby.getCharacter(p.getId), h.tickets(p.getId),
+        Option(lobby.fixedTeams.get(p.getId)).map(_.byteValue).getOrElse(0.toByte))),
       if (h.withBots) lobby.botManager.getBots else Nil, h.slots)
     server.matches.put(h.matchId, h)
     h.server = server
@@ -297,6 +332,13 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
     case kind =>
       val server = servers.get(link)
       if (server == null) { link.close(); return }
+      // About a tavern's pit: its director's
+      if (kind.startsWith("arena")) {
+        val a = arenas
+        if (a != null) a.onMessage(server, msg)
+        else System.err.println(s"Match servers: '$kind' from $server, and no pits here; ignored")
+        return
+      }
       // About one of the MMO's zones: the zones' director's
       if (msg.has("zone") && kind != "draining") {
         val z = zones
@@ -308,6 +350,18 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
         case "started" => forMatch(server, msg) { (h, lobby) =>
           println(s"Match servers: ${h.matchId} under way on $server")
           tellPlayers(server, h, lobby)
+          host.matchStarted(lobby)
+        }
+
+        // A watcher it expects now (a bout of a tavern's pit): told where to watch it
+        case "watching" => forMatch(server, msg) { (h, _) =>
+          val pid = MatchSpec.playerIdOf(msg)
+          val ticket = if (pid == null) null else h.watchers.get(pid)
+          val p = if (pid == null) null else host.getConnectedPlayer(pid)
+          if (ticket != null && p != null) {
+            host.outbox.send(MatchAssignPacket.address(host.outbox.nextSeq(), pid, server.address, server.port, ticket), p)
+            host.outbox.send(MatchAssignPacket.identity(host.outbox.nextSeq(), pid, server.keyHash), p)
+          }
         }
 
         case "failed" =>
@@ -328,9 +382,12 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
             }
           }
 
-        case "left" => forMatch(server, msg) { (_, lobby) =>
+        case "left" => forMatch(server, msg) { (h, lobby) =>
           val pid = MatchSpec.playerIdOf(msg)
-          if (pid != null) host.playerLeftMatch(lobby, pid)
+          if (pid != null) {
+            h.watchers.remove(pid)
+            host.playerLeftMatch(lobby, pid)
+          }
         }
 
         case "ended" =>

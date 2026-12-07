@@ -57,7 +57,8 @@ final case class ZoneSpec(zone: UUID, name: String, map: String, lobbyId: Short,
  * a gate or moved: ZoneSpec.carriedJson).
  */
 final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, val name: String, val colorRGB: Int,
-                        val characterId: Byte, val ticket: Array[Byte], val at: String, val carried: JsonObject) {
+                        val characterId: Byte, val ticket: Array[Byte], val at: String, val carried: JsonObject,
+                        val fresh: Boolean = false) {
   def toJson: JsonObject = {
     val m = ZoneSpec.about("expect", zone, playerId, arrival)
     m.addProperty("name", name)
@@ -67,6 +68,8 @@ final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, v
     m.addProperty("at", at)
     // Its own JSON: the link writes it on its own thread, and what they carry may yet grow (a kill made behind them)
     m.add("carried", if (carried != null) carried.deepCopy() else new JsonObject)
+    // Back from a bout of a tavern's pit: their client starts the world afresh (GAME_STARTING), carrying what they had
+    if (fresh) m.addProperty("fresh", true)
     m
   }
 
@@ -94,6 +97,10 @@ final class ZoneArrival(val zone: UUID, val playerId: UUID, val arrival: Long, v
 object ZoneSpec {
   /** Where everyone going into the world comes in: the hub (a gate's name, for a crossing). */
   val AtHub = "hub"
+
+  /** Where someone back from a bout of a tavern's pit comes into the tavern: one of its spawn points, as a death there
+    * brings them back to (design/mmo.md, *The tavern's pit*). */
+  val FromArena = "arena"
 
   /** Where someone moved out of a zone (its server draining) comes into the copy of it they are moved to:
     * the cell they stood on, "@x,y". */
@@ -249,6 +256,16 @@ object ZoneSpec {
   def creditCarried(m: JsonObject): Unit =
     if (m != null && m.has("kills")) m.addProperty("kills", m.get("kills").getAsInt + 1)
 
+  /** `gold` more in the purse of what `m` (carriedJson's) says they carry: a tavern's pit paid them while they were on
+    * their way, or away at a bout. Whether there was a purse to put it in (not for someone going in afresh). */
+  def goldCarried(m: JsonObject, gold: Int): Boolean =
+    if (m == null || !m.has("character") || gold <= 0) false
+    else {
+      val had = if (m.has("gold")) m.get("gold").getAsInt else 0
+      m.addProperty("gold", com.gridgame.common.model.Gold.plus(had, gold))
+      true
+    }
+
   /** A message about a zone: `kind`, its id, and a player's (with their arrival) if it is about one. */
   def about(kind: String, zone: UUID, playerId: UUID = null, arrival: Long = -1L): JsonObject = {
     val m = ControlLink.message(kind)
@@ -281,6 +298,7 @@ object ZoneSpec {
       new ZoneArrival(UUID.fromString(m.get("zone").getAsString), UUID.fromString(m.get("playerId").getAsString),
         m.get("arrival").getAsLong, m.get("name").getAsString, m.get("color").getAsInt, m.get("character").getAsByte,
         ticket, if (m.has("at")) m.get("at").getAsString else AtHub,
-        if (m.has("carried") && m.get("carried").isJsonObject) m.getAsJsonObject("carried") else new JsonObject)
+        if (m.has("carried") && m.get("carried").isJsonObject) m.getAsJsonObject("carried") else new JsonObject,
+        m.has("fresh") && m.get("fresh").getAsBoolean)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not an arrival: $e", e) }
 }

@@ -93,6 +93,19 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   held to), how near the townsperson one is hired from (`inReach`), and the numbers of how one follows (a
   traveller's), and `FoeMs`, how long a quarrel with a player lasts after its last blow. The server's `game/Hires`
   runs them.
+- **The MMO's taverns' pits** — `Arena` (design/mmo.md, *The tavern's pit*): the three kinds of bout (`Duel`,
+  `Teams`, `Brawl`: their seats, the fewest that begin one, their sides and which seat is on which, how many
+  minutes, the match's mode, the small maps each is fought on), a pit's phases and how long each lasts, the ladder
+  of odds (`Ladder`, an `Odds` each, `Evens` its place of 1/1), what a stake wins (`profitOf`, rounded down) and
+  the biggest stake an offer's gold still covers (`coveredBy`), the stakes there may be (`LeastStake`,
+  `MostStake`, `StakeSteps`, `MostOffers`, `MostBets`), who may bet on what (`mayBack`, `mayLay`: a fighter only
+  on their own side winning), who won a bout from its standings and who stayed in it (`winnerOf`: a side nobody
+  stayed in loses, a draw is no winner), and the words the wire says it in (`Refusal`, `Word`). `ArenaBook` is a
+  bout's book, the central server's (`server/cluster/ArenaDirector`): its seats (`ArenaSeat`), offers
+  (`ArenaOffer`: the gold put up, what nobody has backed, what is staked on it) and bets (`ArenaBet`), opened,
+  offered, backed, withdrawn and closed (what nobody backed handed back), and settled once (`settle`, an
+  `ArenaPayout` each: what it pays and what each put in), **paying out exactly what was put in**; no clock and no
+  lock of its own, the director's lock its own.
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past

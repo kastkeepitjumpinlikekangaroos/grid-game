@@ -45,13 +45,16 @@ private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBa
       countSlotW = fontBody.measureWidth(Constants.MAX_INVENTORY_SIZE + "/" + Constants.MAX_INVENTORY_SIZE)
     }
     tray.layout(screenW, screenH, AbilityBarPainter.Slots, itemTypes.length, countSlotW)
-    style.glass(tray.x, tray.y, tray.w, tray.h, 18f)
-    shapeBatch.fillRect(tray.dividerX, tray.slotsY + 8f, 1f, SlotSize - 16f, 1f, 1f, 1f, 0.10f)
-
-    renderInventory()
-    abilityBar.draw(tray)
-    renderChargeBar()
-    renderInventoryFull(screenW)
+    // Watching a bout of a tavern's pit, we have no player in it: no tray of ours (render/hud PitPainter says whom
+    // we watch)
+    if (!client.isWatching) {
+      style.glass(tray.x, tray.y, tray.w, tray.h, 18f)
+      shapeBatch.fillRect(tray.dividerX, tray.slotsY + 8f, 1f, SlotSize - 16f, 1f, 1f, 1f, 0.10f)
+      renderInventory()
+      abilityBar.draw(tray)
+      renderChargeBar()
+      renderInventoryFull(screenW)
+    }
     matchInfo.draw(screenW, screenH)
     chat.draw(screenW, screenH)
     if (client.isPracticeMode) practice.draw(screenW, screenH)

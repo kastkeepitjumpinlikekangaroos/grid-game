@@ -79,6 +79,7 @@ object GameClient {
  *  - ProblemReports   which match this is, what its recording is told, and asking the server to take a report
  *  - Quests           our quests in the MMO's world: the log as the server says it, taking, handing in, giving up
  *  - Gold             our gold in the MMO's world, and the zone's chest while it is in sight: opening it
+ *  - Pits             a tavern's pit: its challenge and book as told, asking, a trip to its bout and back, watching
  *
  * What is forgotten when is decided here: a new match, going back to the lobby browser, the
  * connection dropping, a new life, and a gate into the next zone of the MMO's world (ZoneChange),
@@ -89,7 +90,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
     with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports
-    with Quests with Gold with Hires {
+    with Quests with Gold with Hires with Pits {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -121,6 +122,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
       case PacketType.COOLDOWN_RESET => handleCooldownReset(packet.asInstanceOf[CooldownResetPacket])
       case PacketType.QUEST => handleQuest(packet.asInstanceOf[QuestPacket])
       case PacketType.GOLD => handleGold(packet.asInstanceOf[GoldPacket])
+      case PacketType.ARENA => handleArena(packet.asInstanceOf[ArenaPacket])
       case PacketType.PROBLEM_REPORT => handleProblemReport(packet.asInstanceOf[ProblemReportPacket])
       case PacketType.MATCH_ASSIGN => handleMatchAssign(packet.asInstanceOf[MatchAssignPacket])
       // The server's word on a player: on us (LocalPlayer), or on anyone else (OtherPlayers)
@@ -150,6 +152,9 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     * used to come with us: an ability cast as it ended was still cooling down, and a freeze still
     * held us. R starts on its minute, as the server's does, or in practice ready. */
   private[game] def matchStarting(): Unit = {
+    // A bout of a tavern's pit we go to (a match: out of the world's ways while it lasts), or the tavern we come back
+    // to from one (the world's again: Pits)
+    arenaGameStarting()
     clientState = ClientState.PLAYING
     forgetMatch()
     forgetZoneChange()
@@ -172,6 +177,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     clientState = ClientState.LOBBY_BROWSER
     forgetLobby()
     forgetReentry()
+    forgetArenaTrip()
     isPracticeMode = false
     isMmoMode = false
     localTeamId = 0
@@ -197,6 +203,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetHire()
     forgetWanted()
     forgetDrunk()
+    forgetArena()
     isDead = false
     isRespawning = false
     // Nowhere until the next match's join echo says where (LocalPlayer.placed)

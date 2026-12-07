@@ -19,11 +19,12 @@ import java.util.concurrent.{CompletableFuture, ConcurrentHashMap, Executors, Ti
  * wholly dark however far the fade had got (a crossing on a fast network takes a few milliseconds, well
  * inside the fade), until it may come back.
  */
-final class ZoneChangeState(@volatile var zone: String, val startedNs: Long) {
+final class ZoneChangeState(@volatile var zone: String, val startedNs: Long, titled: String = null) {
   @volatile var switchedNs = 0L
   @volatile var placedNs = 0L
 
-  def title: String = WorldRegistry.mmoZoneTitle(zone)
+  /** What is lettered over the fade: the zone's name, or what a trip to a bout of a tavern's pit says (Pits). */
+  def title: String = if (titled != null) titled else WorldRegistry.mmoZoneTitle(zone)
 
   /** When the frame begins to come back: once placed, and never before it would have gone wholly dark. */
   private def lightFromNs: Long = Math.max(placedNs, startedNs + (ZoneChangeState.FadeOutMs * 1000000L).toLong)
@@ -125,6 +126,9 @@ trait ZoneChange { this: GameClient =>
     val now = System.currentTimeMillis()
     packet.getRank match {
       case CrossingWord.GOING => zoneChanging(zone)
+      // Out of a tavern to a bout of its pit, and back to it from one (Pits)
+      case CrossingWord.TO_THE_ARENA => arenaTripBegins(zone)
+      case CrossingWord.FROM_THE_ARENA => arenaTripReturning(zone)
       case CrossingWord.TO_THE_HUB =>
         val z = zoneChange
         if (z != null && z.placedNs == 0L) {
@@ -144,11 +148,13 @@ trait ZoneChange { this: GameClient =>
    * forgotten, ours kept (`zoneChanging`'s list above), input held, and the frame fades through the
    * next zone's name until its join echo places us there (`arrivedThroughGate`).
    */
-  private[game] def zoneChanging(zone: String): Unit = {
+  private[game] def zoneChanging(zone: String, title: String = null, timeoutMs: Long = -1L): Unit = {
     val heard = crossingListener
     if (heard != null) heard(zone)
-    val state = new ZoneChangeState(zone, System.nanoTime())
+    val state = new ZoneChangeState(zone, System.nanoTime(), title)
     zoneChange = state
+    // The tavern's pit is the tavern's: the next zone says its own, if it has one
+    forgetArena()
     crossingNotice = null
     forgetPlayers()
     forgetSight()
@@ -171,10 +177,12 @@ trait ZoneChange { this: GameClient =>
     stopMoving()
     cancelAims()
     cancelCharging()
-    // Never left in neither zone: nothing within the time, and we go in again at the hub
-    ZoneChange.watchdog.schedule(new Runnable {
+    // Never left in neither zone: nothing within the time, and we go in again at the hub (a trip to a bout keeps a
+    // watch of its own, a longer one: Pits)
+    val waitMs = if (timeoutMs >= 0L) timeoutMs else crossingTimeoutMs
+    if (waitMs > 0L) ZoneChange.watchdog.schedule(new Runnable {
       def run(): Unit = if ((zoneChange eq state) && state.placedNs == 0L && isMmoMode) lostOnTheWay()
-    }, crossingTimeoutMs, TimeUnit.MILLISECONDS)
+    }, waitMs, TimeUnit.MILLISECONDS)
   }
 
   /** The next zone's join echo: we are there. What we carried was sent us before it (our health with

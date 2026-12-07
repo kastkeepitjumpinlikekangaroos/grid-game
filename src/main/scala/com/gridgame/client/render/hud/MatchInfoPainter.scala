@@ -66,8 +66,11 @@ private[render] final class MatchInfoPainter(ctx: RenderContext) {
     // Practice's pill and the MMO's region (which has no clock) go where the clock does
     if (!client.isPracticeMode && !client.isMmoMode) drawClock(screenW)
     drawCountdown(screenW, screenH)
-    val right = drawScore()
-    drawStreak(right + 10f, screenW)
+    // Watching a bout of a tavern's pit we have no score of our own in it (the scoreboard has everyone's)
+    if (!client.isWatching) {
+      val right = drawScore()
+      drawStreak(right + 10f, screenW)
+    }
     drawFeed(screenW)
   }
 

@@ -50,6 +50,12 @@ object CrossingWord {
   val NO_ROOM: Byte = 3
   /** On the way, but to the hub instead: the zone across couldn't be had after all. */
   val TO_THE_HUB: Byte = 4
+  /** Out of this zone (a tavern, the packet's zone) to a bout of its pit, to fight it or watch it (design/mmo.md, *The
+    * tavern's pit*): the cut, as GOING is, the bout's MATCH_ASSIGN to follow. */
+  val TO_THE_ARENA: Byte = 5
+  /** From the server the player is logged in to: the bout they fought or watched is over for them, and they go back
+    * into the tavern (the packet's zone), its MATCH_ASSIGN to follow. */
+  val FROM_THE_ARENA: Byte = 6
 
   def isRefusal(word: Byte): Boolean = word == IN_A_FIGHT || word == FULL || word == NO_ROOM
 
@@ -60,6 +66,8 @@ object CrossingWord {
     case FULL => "full"
     case NO_ROOM => "no_room"
     case TO_THE_HUB => "to_the_hub"
+    case TO_THE_ARENA => "to_the_arena"
+    case FROM_THE_ARENA => "from_the_arena"
     case other => s"word $other"
   }
 }
