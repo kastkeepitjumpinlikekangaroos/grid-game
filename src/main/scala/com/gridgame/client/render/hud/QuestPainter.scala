@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.game.Quests
 import com.gridgame.client.i18n.{I18n, Messages}
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState}
+import com.gridgame.common.model.{CharacterDef, Escort, NpcDef, QuestDef, QuestState, Townsfolk}
 
 /**
  * The quests' part of the MMO's HUD (design/mmo.md, *Quests*), in the HUD's glass (hud/HudStyle):
@@ -13,10 +13,11 @@ import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState}
  *    killed and how many of how many, a thin bar of them (lit for a moment as a kill counts), or, once
  *    every kill is made, "Return to" its giver in gold; an escort, the way home of whoever walks with us
  *    (the gate out of the zone we are in toward it, or into its town) over a bar of their health
- *    (design/mmo.md, *Escorts*); the key that brings up the quest log beside its heading. Nothing while
- *    we hold no quest;
+ *    (design/mmo.md, *Escorts*); the key that brings up the quest log beside its heading. Nothing while we
+ *    hold no quest. (Our hirelings are a pane of their own: PartyPainter.)
  *  - **the prompt**, over the tray, while we stand by one of the world's people and no card is up: the
- *    key that talks to them, and their name;
+ *    key that talks to them, and their name; or, with none of them and no chest in reach, by one of a town's
+ *    people, the key that asks about hiring them;
  *  - **the notice**, under the region's name, for a moment after a change: a quest taken, every kill
  *    made, handed in (leaf green), given up, or a request the server refused (berry).
  *
@@ -47,9 +48,11 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
   private var sQuests: String = _
   private var sMore: String = _
   private var moreFor = -1
-  // The prompt's words, for whoever we last stood by
+  // The prompt's words, for whoever we last stood by (one of a town's people: the look they wear)
   private var promptFor: NpcDef = _
   private var sPrompt = ""
+  private var hirePromptFor = -1
+  private var sHirePrompt = ""
   // The notice whose words were made last
   private var noticeFor: Quests.Notice = _
   private var sNotice = ""
@@ -184,16 +187,35 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
     if (panel.isOpen) return
     val npc = client.npcInReach
     val who = if (npc == null) null else npc.who
-    if (who == null) return
-    if (who ne promptFor) {
-      promptFor = who
-      // A shopkeeper's talk is their shop's goods (design/mmo.md, *Shops*), a barkeep's their drinks (*Taverns*)
-      sPrompt =
-        if (who.keepsShop) Messages.t("Buy from {0}", I18n.npcName(who))
-        else if (who.keepsTavern) Messages.t("Order a drink from {0}", I18n.npcName(who))
-        else Messages.t("Talk to {0}", I18n.npcName(who))
-    }
-    val textW = fontBody.measureWidth(sPrompt)
+    val words =
+      if (who != null) {
+        if (who ne promptFor) {
+          promptFor = who
+          // A shopkeeper's talk is their shop's goods (design/mmo.md, *Shops*), a barkeep's their drinks (*Taverns*)
+          sPrompt =
+            if (who.keepsShop) Messages.t("Buy from {0}", I18n.npcName(who))
+            else if (who.keepsTavern) Messages.t("Order a drink from {0}", I18n.npcName(who))
+            else Messages.t("Talk to {0}", I18n.npcName(who))
+        }
+        sPrompt
+      } else {
+        // One of a town's people, with nobody else and no chest in reach: a hire (design/mmo.md, *Hirelings*). Our
+        // own hireling, always beside us, is talked to by the same key, but asks for no prompt. A town's people live
+        // in its region: out of every one, nobody is looked for (a walk through the players in sight a frame)
+        if (client.chestInReach != null) return
+        val w = client.getWorld
+        val at = client.getLocalPosition
+        if (w == null || at == null || w.regionAt(at.getX, at.getY) == null) return
+        val folk = client.hireInReach
+        if (folk == null || !Townsfolk.is(folk.getId)) return
+        val look = folk.getCharacterId & 0xFF
+        if (look != hirePromptFor) {
+          hirePromptFor = look
+          sHirePrompt = Messages.t("Hire the {0}", I18n.characterName(CharacterDef.get(folk.getCharacterId)))
+        }
+        sHirePrompt
+      }
+    val textW = fontBody.measureWidth(words)
     val capW = style.keycapWidth("F", fontSmall)
     val h = 38f
     val w = Math.round(16f + capW + 10f + textW + 18f).toFloat
@@ -203,7 +225,7 @@ private[render] final class QuestPainter(ctx: RenderContext, panel: QuestPanel) 
     style.tintedGlass(x, y, w, h, h / 2f, GoldR, GoldG, GoldB, 0.9f)
     style.keycap(x + 14f, y + (h - KeycapH) / 2f, "F", fontSmall)
     beginSprites()
-    fontBody.drawText(spriteBatch, sPrompt, x + 14f + capW + 10f, fontBody.digitsCentredOn(y + h / 2f), TextR, TextG, TextB, 1f)
+    fontBody.drawText(spriteBatch, words, x + 14f + capW + 10f, fontBody.digitsCentredOn(y + h / 2f), TextR, TextG, TextB, 1f)
   }
 
   // ── The notice ─────────────────────────────────────────────────────────

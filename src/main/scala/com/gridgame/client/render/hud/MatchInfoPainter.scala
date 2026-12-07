@@ -297,7 +297,8 @@ private[render] final class MatchInfoPainter(ctx: RenderContext) {
   private val FeedInMs = 220L
 
   /**
-   * The last kills down the right, newest at the foot: each a pane with who killed whom, each by the
+   * The last kills down the right (in the MMO's world under our party, if we have one), newest at the foot: each
+   * a pane with who killed whom, each by the
    * face and name of the character they play, ours on gold and our death on berry. A row slides in, and
    * when its time is up fades and closes up, so those under it move up rather than jump.
    */
@@ -313,7 +314,8 @@ private[render] final class MatchInfoPainter(ctx: RenderContext) {
   private def drawFeed(screenW: Int): Unit = {
     val now = frameTimeMs
     val right = screenW - 16f
-    var y = 12f
+    // In the MMO's world, under our party's pane (PartyPainter) while anyone walks with us for hire
+    var y = if (client.isMmoMode) PartyPainter.feedTop(client.hireCount) else 12f
     val rowH = 38f
     val bust = 28f
     val teams = client.currentLobbyGameMode == 1

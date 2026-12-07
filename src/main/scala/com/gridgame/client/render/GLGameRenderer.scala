@@ -97,9 +97,12 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     panel.onAbandon = q => client.abandonQuest(q)
     panel.onBuy = t => client.buyItem(t)
     panel.onDrink = d => client.orderDrink(d)
+    panel.onHire = who => { val folk = client.getPlayers.get(who); if (folk != null) client.hireFolk(folk) }
+    panel.onDismiss = who => client.dismissHireling(who)
     panel
   }
   private val questHud = new QuestPainter(ctx, quests)
+  private val partyHud = new PartyPainter(ctx)
   private val goldHud = new GoldPainter(ctx, quests)
   private val questCards = new QuestPanelPainter(ctx, quests)
   private val scoreboard = new ScoreboardPainter(ctx)
@@ -680,10 +683,11 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // Beer's bubbles rising up the sides of our screen, under the HUD, while we are drunk
     drunks.drawScreen(windowWidth, windowHeight, drunk)
     hud.draw(windowWidth, windowHeight)
-    // The MMO's gold (the purse, the chest's prompt and notice) and its quests: the tracker, the
-    // prompt and the notice, and whichever card is up
+    // The MMO's gold (the purse, the chest's prompt and notice), our party (whoever walks with us for hire) and
+    // its quests: the tracker, the prompt and the notice, and whichever card is up
     if (client.isMmoMode) {
       goldHud.draw(windowWidth, windowHeight)
+      partyHud.draw(windowWidth)
       questHud.draw(windowWidth, windowHeight)
       questCards.draw(windowWidth, windowHeight)
     } else if (quests.isOpen) quests.close()

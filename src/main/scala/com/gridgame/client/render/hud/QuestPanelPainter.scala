@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.gl.GLFontRenderer
 import com.gridgame.client.i18n.{I18n, Messages}
 import com.gridgame.common.{Constants, WorldRegistry}
-import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState, Shop, Tavern}
+import com.gridgame.common.model.{CharacterDef, Escort, Hireling, NpcDef, QuestDef, QuestState, Shop, Tavern}
 
 /**
  * The quests' cards and a shop's (QuestPanel, which lays them out and says what each button does; design/mmo.md,
@@ -27,7 +27,12 @@ import com.gridgame.common.model.{Escort, NpcDef, QuestDef, QuestState, Shop, Ta
  *    for each drink it pours (its mug in a well, its name and its price beside a coin, what it is under them,
  *    and Drink, gold while we have the gold and haven't had enough), and at its foot our purse and how drunk
  *    we are (sober, tipsy, drunk or smashed in the beer's amber, and a pip for each drink in us of the most a
- *    barkeep pours: design/mmo.md, *Taverns*).
+ *    barkeep pours: design/mmo.md, *Taverns*);
+ *  - **a hire** stands there too, the talk's card (design/mmo.md, *Hirelings*): one of a town's people's
+ *    portrait and look, what a hire is and what it costs (a coin and the sum at the end of its title's line), a
+ *    well saying whom, for how long, and why not if it can't be had (berry), and Hire (gold while it can be
+ *    had) and Not now; with our own hireling, how long the hire has left over a bar of their health, and Close
+ *    and Dismiss (red, asking for its second press).
  *
  * Where the keyboard is, once it has been used, is ringed in sky blue, as in the menu Esc brings up.
  * Its words are made when what it shows changes, and a giver's sentences broken into lines once
@@ -59,6 +64,14 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private var sEscort, sWithYou: String = _
   private var sBuy: String = _
   private var sDrink: String = _
+  // A hire's: the card's words, made once; whose look and whether ours they were made for; how long is left,
+  // made again as the second changes; and why a hire can't be had, as last made
+  private var sHireTitle, sHireBody, sHireRole, sHireButton, sWithYouTitle, sOwnBody, sOwnRole, sDismiss, sDismissAgain,
+    sHireEyebrow, sHiredEyebrow, sHireTerm, sHirePrice: String = _
+  private var hireLookFor = -2; private var hireOwnFor = false
+  private var sHireName = ""; private var sHireTarget = ""
+  private var hireSecondFor = -1L; private var sHireLeft = ""
+  private var hireWhyFor = -1; private var sHireWhy = ""
   // A tavern's: each row's drink's name, what it is and its price, made once; the barkeep's words, for the
   // barkeep they were made for; our purse and how drunk we are, for the numbers they were made for
   private val drinkNames = new Array[String](Tavern.Drinks.size)
@@ -110,6 +123,21 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sWithYou = Messages.t("With you")
     sBuy = Messages.t("Buy")
     sDrink = Messages.t("Drink")
+    sHireTitle = Messages.t("Hire for an hour")
+    sHireBody = Messages.t("I’ll walk with you for an hour and fight beside you: the mobs that come for you, and " +
+      "anyone who does you harm or whom you strike. Paid now; if I fall, the hire is over.")
+    sHireRole = Messages.t("One of the town’s people")
+    sHireButton = Messages.t("Hire")
+    sWithYouTitle = Messages.t("With you")
+    sOwnBody = Messages.t("I’ll stay at your side until the hour is up. Let me go whenever you like: the gold " +
+      "isn’t given back.")
+    sOwnRole = Messages.t("Your hireling")
+    sDismiss = Messages.t("Dismiss")
+    sDismissAgain = Messages.t("Press again")
+    sHireEyebrow = Messages.t("HIRE")
+    sHiredEyebrow = Messages.t("HIRED")
+    sHireTerm = Messages.t("Gone if you leave the world")
+    sHirePrice = GoldPainter.grouped(Hireling.Price)
     var d = 0
     while (d < Tavern.Drinks.size) {
       val t = Tavern.Drinks(d)
@@ -144,10 +172,12 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
         if (!panel.isOpen && age < com.gridgame.common.model.Escort.HomeMs) panel.openArrival(home.quest)
       }
     }
-    panel.frame(client.npcInReach, client.isMmoMode && !client.getIsDead && !client.inNeitherZone)
+    panel.frame(client.npcInReach, client.isMmoMode && !client.getIsDead && !client.inNeitherZone,
+      panel.isHire && client.inHireReach(panel.hireOf))
     if (!panel.isOpen) return
     makeWords()
     if (panel.isTalk) drawTalk(screenW, screenH)
+    else if (panel.isHire) drawHire(screenW, screenH)
     else if (panel.isShop) drawShop(screenW, screenH)
     else if (panel.isTavern) drawTavern(screenW, screenH)
     else drawLog(screenW, screenH)
@@ -257,6 +287,114 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     label(Primary, sPrimary, OnGoldR, OnGoldG, OnGoldB, key = "F")
     if (panel.hasSecondary) label(Secondary, sSecondary, TextR, TextG, TextB, key = "Esc")
     else escHint(px + pw - Pad, panel.headY + 14f)
+  }
+
+  // ── A hire ─────────────────────────────────────────────────────────────
+
+  /** Why a hire of this townsperson can't be had now (0: it can), as the server would say: every place of our
+    * party taken (1), the town after us (2), not the gold (3). */
+  private def hireBar: Int =
+    if (client.hireCount >= Hireling.MostAtOnce) 1 else if (client.wantedByTown) 2 else if (client.gold < Hireling.Price) 3 else 0
+
+  private def drawHire(screenW: Int, screenH: Int): Unit = {
+    val own = panel.ownHire
+    val look = panel.hireLook
+    if (look != hireLookFor || own != hireOwnFor) {
+      hireLookFor = look; hireOwnFor = own
+      sHireName = I18n.characterName(CharacterDef.get(look.toByte))
+      sHireTarget = Messages.t("{0}, for an hour", sHireName)
+      hireWhyFor = -1
+    }
+    val why = if (own) 0 else hireBar
+    if (why != hireWhyFor) {
+      hireWhyFor = why
+      sHireWhy = why match {
+        case 1 => Messages.t("{0} hirelings at most", Integer.valueOf(Hireling.MostAtOnce))
+        case 2 => Messages.t("The town wants you")
+        case 3 => Messages.t("Not enough gold")
+        case _ => sHireTerm
+      }
+    }
+    val now = frameTimeMs
+    // Ours: which of our party, by the id they go by here (null the moment they fall, until the card closes)
+    val ours = if (own) client.hiredOne(panel.hireOf) else null
+    if (own) {
+      val second = client.hireMsLeft(ours, now) / 1000L
+      if (second != hireSecondFor) { hireSecondFor = second; sHireLeft = Messages.t("{0} left", QuestPanelPainter.clock(second)) }
+    }
+    val contentW = panel.talkWidth(screenW.toFloat) - Pad * 2
+    val body = lines.wrap(if (own) sOwnBody else sHireBody, contentW, fontBody, measureBody)
+    val trayTop = TrayBottom + SlotSize + TrayPadY * 2
+    panel.layoutTalk(screenW.toFloat, screenH.toFloat, body.length, LineH, trayTop + 18f)
+    val px = panel.panelX; val py = panel.panelY; val pw = panel.panelW; val ph = panel.panelH
+    val left = px + Pad
+
+    style.glass(px, py, pw, ph, 16f, 1f, solid = true)
+    shapeBatch.strokeRoundedRectSmooth(px, py, pw, ph, 16f, 1.5f, if (own) LeafR else GoldR, if (own) LeafG else GoldG,
+      if (own) LeafB else GoldB, 0.55f, 0.25f)
+    // Who: their portrait in a well, the look's name and what they are
+    style.well(left, panel.headY, HeadH, HeadH, 12f)
+    style.bust(look.toByte, left + 4f, panel.headY + 4f, HeadH - 8f)
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
+    // The well: whom, and for how long (or why not); ours, how long is left over a bar of their health
+    val oy = panel.objectiveY
+    style.well(left, oy, contentW, ObjectiveH, 10f)
+    style.bust(look.toByte, left + 8f, oy + 6f, ObjectiveH - 12f)
+    val barX = left + ObjectiveH + 4f; val barW = contentW - ObjectiveH - 18f; val barY = oy + ObjectiveH - 12f
+    if (own) {
+      val p = if (ours != null && ours.id != null) client.getPlayers.get(ours.id) else null
+      val share = if (p == null || p.getMaxHealth <= 0) 1f else Math.max(0f, Math.min(1f, p.getHealth.toFloat / p.getMaxHealth))
+      beginShapes()
+      shapeBatch.fillRoundedRectSmooth(barX, barY, barW, 4f, 2f, 1f, 1f, 1f, 0.10f, 1f, 1f, 1f, 0.10f)
+      if (share > 0f) shapeBatch.fillRoundedRectSmooth(barX, barY, Math.max(4f, barW * share), 4f, 2f,
+        LeafR, LeafG, LeafB, 1f, LeafR, LeafG, LeafB, 1f)
+      button(Primary, gold = false)
+      abandonButton(Secondary, panel.dismissArmed)
+    } else {
+      button(Primary, gold = why == 0)
+      button(Secondary, gold = false)
+    }
+
+    beginSprites()
+    val nameX = left + HeadH + 14f
+    fontMedium.drawText(spriteBatch, sHireName, nameX, fontMedium.digitsCentredOn(panel.headY + 19f),
+      if (own) LeafR else SkyR, if (own) LeafG else SkyG, if (own) LeafB else SkyB, 1f)
+    fontSmall.drawText(spriteBatch, if (own) sOwnRole else sHireRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f),
+      MutedR, MutedG, MutedB, 1f)
+    fontMedium.drawText(spriteBatch, if (own) sWithYouTitle else sHireTitle, left, fontMedium.digitsCentredOn(panel.titleY + TitleH / 2f),
+      TextR, TextG, TextB, 1f)
+    // What it costs, at the end of its title's line: a coin and the sum, in berry while we haven't it
+    if (!own) {
+      val poor = why == 3
+      val rw = fontMedium.measureWidth(sHirePrice)
+      val rx = left + contentW - rw
+      val coin = ItemSprites.coin
+      if (coin != null) spriteBatch.draw(coin, rx - RewardCoin - 5f, panel.titleY + (TitleH - RewardCoin) / 2f, RewardCoin, RewardCoin,
+        1f, 1f, 1f, if (poor) 0.5f else 1f)
+      fontMedium.drawText(spriteBatch, sHirePrice, rx, fontMedium.digitsCentredOn(panel.titleY + TitleH / 2f),
+        if (poor) BerryR else GoldTextR, if (poor) BerryG else GoldTextG, if (poor) BerryB else GoldTextB, 1f)
+    }
+    var i = 0
+    while (i < body.length) {
+      fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
+      i += 1
+    }
+    val eyebrow = if (own) sHiredEyebrow else sHireEyebrow
+    fontTiny.drawText(spriteBatch, eyebrow, barX, fontTiny.digitsCentredOn(oy + 13f), MutedR, MutedG, MutedB, 1f)
+    fontSmall.drawText(spriteBatch, if (own) sHireName else sHireTarget, barX + fontTiny.measureWidth(eyebrow) + 8f,
+      fontSmall.digitsCentredOn(oy + 13f), TextR, TextG, TextB, 1f)
+    if (own) fontSmall.drawText(spriteBatch, sHireLeft, left + contentW - 14f - fontSmall.measureWidth(sHireLeft),
+      fontSmall.digitsCentredOn(oy + 13f), LeafR, LeafG, LeafB, 1f)
+    else fontSmall.drawText(spriteBatch, sHireWhy, barX, fontSmall.digitsCentredOn(oy + 33f),
+      if (why != 0) BerryR else MutedR, if (why != 0) BerryG else MutedG, if (why != 0) BerryB else MutedB, 1f)
+    if (own) {
+      label(Primary, sClose, TextR, TextG, TextB, key = "F")
+      label(Secondary, if (panel.dismissArmed) sDismissAgain else sDismiss, TextR, TextG, TextB, key = null)
+    } else {
+      label(Primary, sHireButton, if (why == 0) OnGoldR else MutedR, if (why == 0) OnGoldG else MutedG, if (why == 0) OnGoldB else MutedB, key = "F")
+      label(Secondary, sNotNow, TextR, TextG, TextB, key = "Esc")
+    }
   }
 
   // ── A shop ─────────────────────────────────────────────────────────────
@@ -636,6 +774,15 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
 }
 
 private[render] object QuestPanelPainter {
+  /** A count of seconds as a clock says it: hours, minutes and seconds ("11:42:05"), or minutes and seconds under
+    * an hour ("42:05"). */
+  def clock(seconds: Long): String = {
+    val s = Math.max(0L, seconds)
+    val h = s / 3600L; val m = (s / 60L) % 60L; val sec = s % 60L
+    def two(n: Long): String = if (n < 10L) "0" + n else n.toString
+    if (h > 0L) h + ":" + two(m) + ":" + two(sec) else m + ":" + two(sec)
+  }
+
   /** How drunk we are, in a word (design/mmo.md, *Taverns*): what the tavern's card and the HUD say. */
   def drunkWord(level: Int): String = level match {
     case Tavern.Tipsy => Messages.t("Tipsy")

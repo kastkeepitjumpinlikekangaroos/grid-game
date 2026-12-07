@@ -1,7 +1,8 @@
 package com.gridgame.server.cluster
 
-import com.gridgame.server.game.{AttackClocks, Carried}
-import com.google.gson.JsonObject
+import com.gridgame.common.model.Hireling
+import com.gridgame.server.game.{AttackClocks, Carried, CarriedHire}
+import com.google.gson.{JsonArray, JsonObject}
 
 import java.net.InetAddress
 import java.util.{Base64, UUID}
@@ -161,6 +162,20 @@ object ZoneSpec {
     if (c.escort > 0) m.addProperty("escort", c.escort)
     // ...and how long they are drunk for yet: nothing said for someone sober
     if (c.drunkMs > 0L) m.addProperty("drunk", c.drunkMs)
+    // ...and whoever walks with them for hire, each by their place in the party: the look, how long is left,
+    // their health; nothing for nobody
+    if (c.hires.nonEmpty) {
+      val hires = new JsonArray
+      c.hires.foreach { h =>
+        val o = new JsonObject
+        o.addProperty("place", h.place)
+        o.addProperty("look", h.look)
+        o.addProperty("ms", h.ms)
+        o.addProperty("health", h.health)
+        hires.add(o)
+      }
+      m.add("hires", hires)
+    }
     m
   }
 
@@ -172,6 +187,20 @@ object ZoneSpec {
       def long(k: String, or: Long = 0L): Long = if (m.has(k)) m.get(k).getAsLong else or
       def int(k: String): Int = if (m.has(k)) m.get(k).getAsInt else 0
       def longs(a: com.google.gson.JsonArray): Seq[Long] = (0 until a.size()).map(a.get(_).getAsLong)
+      // Whoever walks with them for hire, each by their place in the party: no more than walk with anyone, each
+      // place once (the zone across holds them to the rest: Hires.hireArrives)
+      val hires =
+        if (!m.has("hires") || !m.get("hires").isJsonArray) Nil
+        else {
+          val a = m.getAsJsonArray("hires")
+          val all = (0 until a.size()).map { i =>
+            val o = a.get(i).getAsJsonObject
+            def at(k: String, or: Long): Long = if (o.has(k)) o.get(k).getAsLong else or
+            CarriedHire(at("place", -1L).toInt, at("look", -1L).toInt, Math.max(0L, at("ms", 0L)),
+              Math.max(0L, at("health", 0L)).toInt)
+          }
+          all.filter(h => Hireling.isPlace(h.place)).distinctBy(_.place).take(Hireling.MostAtOnce)
+        }
       val clocks =
         if (!m.has("clocks") || !m.get("clocks").isJsonObject) AttackClocks.Fresh
         else {
@@ -211,7 +240,8 @@ object ZoneSpec {
         quests = quests,
         gold = if (m.has("gold")) Math.max(0, m.get("gold").getAsInt) else 0,
         escort = if (m.has("escort")) Math.max(0, m.get("escort").getAsInt) else 0,
-        drunkMs = if (m.has("drunk")) Math.max(0L, m.get("drunk").getAsLong) else 0L)
+        drunkMs = if (m.has("drunk")) Math.max(0L, m.get("drunk").getAsLong) else 0L,
+        hires = hires)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not what a player carries: $e", e) }
 
   /** One more kill in what `m` (carriedJson's) says they carry: a shot they left behind killed someone

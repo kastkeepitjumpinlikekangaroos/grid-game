@@ -276,14 +276,16 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       }
       // Player outline: glow brighter on hit. One of a town's people is a friend's sky blue, until
       // the town wants us; a traveller walking with someone is the gold of the world's people, whom
-      // they are (design/mmo.md, *Escorts*)
+      // they are (design/mmo.md, *Escorts*); our hireling is ours, in the leaf of a friend at our side
+      // (*Hirelings*), and anyone else's is red, as the player whose side they are on
       val isLocal = playerId == client.getLocalPlayerId
       val traveller = !isLocal && Escort.is(playerId)
+      val ours = !isLocal && client.isOurHireling(playerId)
       val friendly = !isLocal && !traveller && Townsfolk.is(playerId) && !client.wantedByTown
-      val outR = if (isLocal) 1f else if (traveller) 1f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
-      val outG = if (isLocal) 1f else if (traveller) 0.788f else if (friendly) 0.72f else 0.2f
-      val outB = if (isLocal) 1f else if (traveller) 0.247f else if (friendly) 1f else 0.2f
-      val outA = (if (traveller) 0.65f else 0.5f) + hitFlash * 0.3f
+      val outR = if (isLocal) 1f else if (traveller) 1f else if (ours) 0.29f + hitFlash * 0.2f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
+      val outG = if (isLocal) 1f else if (traveller) 0.788f else if (ours) 0.847f else if (friendly) 0.72f else 0.2f
+      val outB = if (isLocal) 1f else if (traveller) 0.247f else if (ours) 0.51f else if (friendly) 1f else 0.2f
+      val outA = (if (traveller || ours) 0.65f else 0.5f) + hitFlash * 0.3f
       val outOff = 1f + hitFlash * 0.5f
       figure(region, drawX - outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
       figure(region, drawX + outOff, drawY, spriteW, spriteH, outR, outG, outB, outA)
@@ -320,6 +322,13 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     val kind =
       if (traveller != null) WorldOverlayPainter.Traveller
       else if (Townsfolk.is(playerId)) WorldOverlayPainter.Townsperson
+      // A hireling (design/mmo.md, *Hirelings*): ours in leaf (one of a party of them, their health alone),
+      // anyone else's on a steel-rimmed plate, someone's
+      else if (Hireling.is(playerId)) {
+        if (!client.isOurHireling(playerId)) WorldOverlayPainter.HiredByAnother
+        else if (client.hireCount > 1) WorldOverlayPainter.HiredInAParty
+        else WorldOverlayPainter.Hired
+      }
       else if (player.isWantedByTown && !player.isDead) WorldOverlayPainter.Wanted
       else WorldOverlayPainter.Plain
     overlay.deferHealthBar(screenX, screenY - Constants.PLAYER_PLATE_ABOVE_FEET, player.getHealth, player.getMaxHealth, player.getTeamId, player.getId, charName, kind)

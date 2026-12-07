@@ -87,6 +87,9 @@ trait Gold { this: GameClient =>
           // Bought at a shop: what, and for how much (the item itself comes as an INVENTORY)
           goldNotice = new Gold.Notice(Gold.Bought, amount, null, now, ItemType.all.find(_.id == packet.getItem).orNull)
           AudioManager.playCoins()
+        } else if (packet.getWord == GoldSource.HIRED) {
+          // One of a town's people hired (Hires): what for, and who (the hireling comes in a HIRELING)
+          heardHired(amount, packet.getLook, now)
         } else if (packet.getWord == GoldSource.DRANK) {
           // Poured at a tavern, and drunk: cheers. How long it leaves us drunk for, for the HUD's count (the
           // drinking itself is drawn from the DRANK everyone in sight is told, us too)
@@ -166,6 +169,7 @@ trait Gold { this: GameClient =>
           case ShopRefusal.PRICE => goldNotice = new Gold.Notice(Gold.PriceChanged, 0, null, now, drink = drink)
           case _ => // dead, or a drink no tavern pours: nothing the player could mend
         }
+      case GoldAction.HIRELING | GoldAction.HIRE_REFUSED => handleHire(packet)
       case _ => // what a client asks: nothing a server says
     }
   }
@@ -297,6 +301,15 @@ object Gold {
   final val Drank: Byte = 10
   final val HadEnough: Byte = 11
   final val NotByABarkeep: Byte = 12
+  // A hire's (design/mmo.md, *Hirelings*): hired, the hire over, and why not. `who` is the look's name
+  final val Hired: Byte = 13
+  final val HireFell: Byte = 14
+  final val HireOver: Byte = 15
+  final val Dismissed: Byte = 16
+  final val PartyFull: Byte = 17
+  final val NotForHire: Byte = 18
+  final val NotByTownsperson: Byte = 19
+  final val HirePoor: Byte = 20
 
   // Who took a pile seen to go (`goldGone`'s source)
   final val TakenByUs: Byte = 0
@@ -345,7 +358,8 @@ object Gold {
                      val drink: Drink = null) {
     /** A refusal or a loss, said in the berry of one; anything else is news. */
     def refusal: Boolean = kind == Guarded || kind == TooFar || kind == Dropped || kind == Poor || kind == Full ||
-      kind == NotByAKeeper || kind == PriceChanged || kind == HadEnough || kind == NotByABarkeep
+      kind == NotByAKeeper || kind == PriceChanged || kind == HadEnough || kind == NotByABarkeep ||
+      kind == HireFell || kind == PartyFull || kind == NotForHire || kind == NotByTownsperson || kind == HirePoor
 
     private def itemName: String =
       if (item != null) I18n.itemName(item) else if (drink != null) I18n.drinkName(drink) else ""
@@ -368,6 +382,17 @@ object Gold {
         if (who != null) Messages.t("{0} won’t pour you another: you’ve had enough", who)
         else Messages.t("You’ve had enough for now")
       case NotByABarkeep => Messages.t("Too far from the barkeep")
+      case Hired =>
+        if (who != null) Messages.t("Hired the {0} for {1} gold: with you for an hour", who, Integer.valueOf(amount))
+        else Messages.t("Hired for {0} gold: with you for an hour", Integer.valueOf(amount))
+      case HireFell => if (who != null) Messages.t("Your {0} fell: the hire is over", who) else Messages.t("Your hireling fell: the hire is over")
+      case HireOver => if (who != null) Messages.t("Your {0}’s hour is up", who) else Messages.t("Your hireling’s hour is up")
+      case Dismissed => if (who != null) Messages.t("You let your {0} go", who) else Messages.t("You let your hireling go")
+      // (`amount` is how many may walk with anyone)
+      case PartyFull => Messages.t("{0} hirelings walk with you already: let one go first", Integer.valueOf(amount))
+      case NotForHire => Messages.t("The town wants you: nobody here will work for you")
+      case NotByTownsperson => Messages.t("Too far from them to hire")
+      case HirePoor => Messages.t("Not enough gold: a hire costs {0}", Integer.valueOf(amount))
       case _ => ""
     }
   }

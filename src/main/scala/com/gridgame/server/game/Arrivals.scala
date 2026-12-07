@@ -48,8 +48,10 @@ trait Arrivals { this: GameInstance =>
       if (carried != null) killTracker.set(id, carried.kills, carried.deaths) else killTracker.set(id, 0, 0)
       p
     }
-    // Whoever walks with them on an escort comes with them, beside them, before anyone sees either (Escorts)
+    // Whoever walks with them on an escort comes with them, beside them, before anyone sees either (Escorts), and
+    // whoever walks with them for hire, every one of their party (Hires)
     escortArrives(player, carried)
+    hireArrives(player, carried)
     val spot = player.getPosition
     journal.note(player, s"arrived in the world as ${MatchJournal.characterName(character)}, at (${spot.getX},${spot.getY})" +
       (if (carried != null) s", carrying $carried" else ""))
@@ -61,6 +63,8 @@ trait Arrivals { this: GameInstance =>
     questsArrive(player, if (carried != null) carried.quests else Nil)
     // ...and their gold, the same way (Gold)
     goldArrives(player, if (carried != null) carried.gold else 0)
+    // ...and their hirelings, by the id each goes by here (Hires)
+    tellHireOnArrival(player, carried)
     // and everyone else told where they are, as a match's start tells everyone
     broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
       player.getHealth, character, player.getTeamId), id)

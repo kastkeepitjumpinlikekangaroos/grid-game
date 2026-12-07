@@ -162,6 +162,8 @@ trait ZoneChange { this: GameClient =>
     forgetWanted()
     // Whether the zone left's traveller is out is its own: the next says its own as we arrive
     forgetTravellersOut()
+    // ...and the id our hireling went by: the next zone says theirs there (the hire is kept)
+    forgetHirelingHere()
     // Nowhere until the next zone's join echo says where; the next zone counts its own server moves
     placed = false
     serverMovesSeen = 0

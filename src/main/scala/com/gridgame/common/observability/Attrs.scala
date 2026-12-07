@@ -112,6 +112,8 @@ object Attrs {
   val VfShop: Attributes = kind("shop")
   // A drink at a tavern of the MMO's world refused (server/game Taverns)
   val VfTavern: Attributes = kind("tavern")
+  // Hiring one of a town's people in the MMO's world refused (server/game Hires)
+  val VfHire: Attributes = kind("hire")
 
   // ---------- Auth outcomes ----------
   val AuthLoginSuccess: Attributes = Attributes.of(Action, "login", Outcome, "success")

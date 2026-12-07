@@ -14,6 +14,7 @@ import java.util.UUID
 import javax.imageio.ImageIO
 import com.gridgame.client.game.{ClientState, FadingProjectile, GameClient, KillFeedEntry, KillMoment}
 import com.gridgame.client.gl.{GLFWManager, GLWindow, RenderQuality}
+import com.gridgame.client.i18n.I18n
 import com.gridgame.client.render.{DrunkLook, GLGameRenderer, MatchMenu, QuestPanel}
 import com.gridgame.client.render.projectiles.GLProjectileRenderers
 
@@ -714,8 +715,8 @@ object GoldenFrames {
     // The camera zoomed all the way in (200%): the world twice the size it is drawn at by default, the
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
-  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ rockScenes ++
-    wonderScenes ++ zoneMapScenes
+  ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ hireScenes ++
+    rockScenes ++ wonderScenes ++ zoneMapScenes
 
   /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard (render/hud/ZoneMapPainter;
     * design/mmo.md, *The zone's map*): each zone's from beside its first quest giver in its town, its second quest
@@ -865,6 +866,135 @@ object GoldenFrames {
     * the mug at our mouth mid-gulp (`tavern_drinking`); us tipsy, drunk and smashed, the room swaying, wobbling and
     * doubling for us more and more, beer's bubbles up the screen's sides, a hiccup or two; and a crowd at the bar
     * as a sober drinker sees it, some swaying, one drinking, one hiccupping. */
+  /** The MMO's hirelings (design/mmo.md, *Hirelings*), in the Citadel's town before its tavern's door: one of its
+    * people two cells off and the prompt to hire them; their hire's card, with the gold for it and without, and with
+    * every place of our party taken; walking with us, hurt a little, the tracker's row of them and the notice of
+    * their hire, and someone else's hireling by a player of the town; a party of six round us, the tracker's row a
+    * bar each; our own's card with Dismiss waiting for its second press; and at a camp of rats with us, a blow of
+    * theirs in the air. */
+  private def hireScenes: Seq[Scene] = {
+    import com.gridgame.client.game.Gold
+    def inTheWorld(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = "citadel"
+      s.beforeFrame = () => ()
+    }
+    def place(s: Stage, dx: Int, dy: Int): (Int, Int) =
+      s.open.minBy { case (x, y) => (x - s.home._1 - dx) * (x - s.home._1 - dx) + (y - s.home._2 - dy) * (y - s.home._2 - dy) }
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    val Look = CharacterId.Crusader
+    // A party's looks: the Citadel's people's (Townsfolk.looksIn)
+    val PartyLooks = Seq(CharacterId.Crusader, CharacterId.Paladin, CharacterId.Cleric, CharacterId.Bard, CharacterId.Jester,
+      CharacterId.Monk)
+    // Forty-two minutes and five seconds left of a hire, on the frame's clock
+    val Left = (42L * 60L + 5L) * 1000L
+    /** A hireling in sight: a player with a hireling's id wearing `look`, at `health` of their own. Ours, the
+      * server says so (HIRELING, in `place` of our party), the hire `Left` from the frame and `place` minutes
+      * less. */
+    def hireling(s: Stage, n: Int, look: CharacterId, at: (Int, Int), health: Double, ours: Boolean, place: Int = 0): Player = {
+      val id = Hireling.id(n)
+      val p = new Player(id, CharacterDef.get(look).displayName, new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
+      p.setCharacterId(look.id)
+      p.setHealth(Math.round(p.getMaxHealth * health).toInt)
+      p.setDirection(Direction.Down)
+      s.client.getPlayers.put(id, p)
+      if (ours) {
+        s.client.processPacket(GoldPacket.hireling(s.nextSeq(), s.me, place, HireChange.SYNC, id, look.id, Left.toInt))
+        s.client.holdHire(place, id, look.id, T + Left - place * 60000L)
+      }
+      p
+    }
+    /** One of the town's people two cells off, turned to us: whom F asks about a hire. */
+    def folk(s: Stage): Player = {
+      val t = s.townsperson(0, Look, place(s, 2, 0))
+      t.setDirection(Direction.Left)
+      t
+    }
+    def card(s: Stage, who: Player, own: Boolean): Unit =
+      s.overHud = (r, _, _, _) => r.quests.openHire(who.getId, who.getCharacterId & 0xFF, own)
+    Seq(
+      Scene("hire_prompt", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(2640)
+        folk(s)
+      }, door = "tavern", titled = false),
+      Scene("hire_card", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(2640)
+        card(s, folk(s), own = false)
+      }, door = "tavern", titled = false),
+      // Without the gold: its price in berry, Hire dimmed and why
+      Scene("hire_card_poor", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(1240)
+        card(s, folk(s), own = false)
+      }, door = "tavern", titled = false),
+      // With every place of our party taken (behind us, out of the frame's way): Hire dimmed and why
+      Scene("hire_card_full", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(4400)
+        (0 until Hireling.MostAtOnce).foreach { i =>
+          hireling(s, 10 + i, PartyLooks(i), place(s, -3 - i % 3, 2 + i / 3), 1.0, ours = true, place = i)
+        }
+        card(s, folk(s), own = false)
+      }, door = "tavern", titled = false),
+      // Walking with us out of the tavern: their plate in a friend's leaf, our party's pane of one, a quest of ours in
+      // the tracker, the notice of the hire; someone else's hireling by a player of the town, on a steel-rimmed plate
+      Scene("hire_walking", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(340)
+        hireling(s, 1, Look, place(s, -2, 1), 0.82, ours = true)
+        s.client.goldNotice = new Gold.Notice(Gold.Hired, Hireling.Price, I18n.characterName(CharacterDef.get(Look)), T - 900L)
+        s.quest(QuestDef.get(0), QuestState.Active, 23)
+        val them = s.remote(0, CharacterDef.all.indexWhere(_.id == CharacterId.Ranger), place(s, 5, -3))
+        them.setDirection(Direction.Left)
+        hireling(s, 2, CharacterId.Monk, place(s, 6, -1), 1.0, ours = false)
+      }, door = "tavern", titled = false),
+      // A party of six round us, hurt more and less, one of them low: their plates in a friend's leaf, and our
+      // party's pane at the top right, a row each, the kill feed under it (two players' kills a moment ago)
+      Scene("hire_party", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(540)
+        val round = Seq((-2, 1), (2, 1), (-1, 2), (1, 2), (-2, -1), (2, -1))
+        val hurt = Seq(1.0, 0.82, 0.64, 0.25, 0.9, 0.5)
+        (0 until Hireling.MostAtOnce).foreach { i =>
+          hireling(s, 10 + i, PartyLooks(i), place(s, round(i)._1, round(i)._2), hurt(i), ours = true, place = i)
+        }
+        s.quest(QuestDef.get(0), QuestState.Active, 23)
+        s.client.killFeed.add(new KillFeedEntry(T - 2200L, "Ranger", "Monk", CharacterId.Ranger.id, CharacterId.Monk.id,
+          0, 0, byUs = false, onUs = false))
+        s.client.killFeed.add(new KillFeedEntry(T - 700L, "You", "Spaceman", s.client.selectedCharacterId,
+          CharacterId.Spaceman.id, 0, 0, byUs = true, onUs = false))
+      }, door = "tavern", titled = false),
+      // Our own's card: how long is left over their health, Dismiss pressed once and waiting for its second
+      Scene("hire_card_own", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(340)
+        val h = hireling(s, 1, Look, place(s, -2, 1), 0.64, ours = true)
+        s.overHud = (r, _, _, _) => {
+          r.quests.openHire(h.getId, Look.id, own = true)
+          r.quests.activate(QuestPanel.Secondary)
+        }
+      }, door = "tavern", titled = false),
+      // At the Citadel's first camp with us, hurt, a blow of theirs in the air at one of its mobs
+      Scene("hire_fight", citadel, AtACamp, s => {
+        inTheWorld(s)
+        val h = hireling(s, 1, Look, s.openAt(2, Math.PI * 0.6), 0.7, ours = true)
+        val kind = CharacterDef.mobNamed(s.camp.mob)
+        val rats = Seq(s.openAt(4, -0.3), s.openAt(5, 0.4), s.openAt(4, -0.9)).zipWithIndex.map { case (at, i) =>
+          s.mob(i, kind, at, if (i == 0) 0.45 else 1.0)
+        }
+        val from = h.getPosition
+        val to = rats.head.getPosition
+        val dx = to.getX - from.getX; val dy = to.getY - from.getY
+        val d = Math.max(0.01, Math.hypot(dx, dy)).toFloat
+        val blow = new Projectile(903, h.getId, from.getX + dx / d * 1.2f, from.getY + dy / d * 1.2f, dx / d, dy / d,
+          h.getColorRGB, 0, CharacterDef.get(Look).primaryProjectileType)
+        s.client.getProjectiles.put(blow.id, blow)
+      }, titled = false)
+    )
+  }
+
   private def tavernScenes: Seq[Scene] = {
     import com.gridgame.client.game.Gold
     def inTheWorld(s: Stage): Unit = {

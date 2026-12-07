@@ -41,12 +41,13 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/DeathAndTeleportPainter` | deaths and teleports |
 | `world/BlastPainter` | the frame's blasts, in their two layers, their lights and the air they shake (render/blasts) |
 | `world/BloodPainter`, `world/Blood` | the blood a hit draws: its drops in the air over the frame, their splats on the ground (*A hit draws blood*) |
-| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*; a traveller walking with someone, their own name in the gold of the world's people: *The MMO's quests*) |
+| `world/WorldOverlayPainter` | name plates, health bars and damage numbers, over the finished frame; in the MMO's world a plate of a kind (a town's people's sky blue, a wanted player's berry with WANTED over it: *The MMO's townsfolk*; a traveller walking with someone, their own name in the gold of the world's people: *The MMO's quests*; our hireling's leaf, a party of ours their health alone, and anyone else's steel: *The MMO's hirelings*) |
 | `world/ParticleSpawner` | what the frame throws into the particle systems: weather, footsteps, trails (a projectile's embers in its look's colour, as its light), sparks, bursts |
 | `hud/HudPainter`, `hud/HudStyle` | the HUD, in the menus' dark glass (*The HUD is the menus' dark glass*): the tray along the bottom (`HudTray`: the ability slots, the items and how many we carry, the charge's gauge over it), the notice that we are too full to pick up the item within reach (design/combat.md, *Item Types*), the notice that F8 marked a moment for a problem report (`Diagnostics`' for three seconds; design/diagnostics.md; the golden scene `lagoon_moment_marked`), and the parts below; `HudStyle` is the look they all draw with (the palette, panes of glass, wells, keycaps, small capitals, a character's bust) |
 | `hud/RegionPainter`, `hud/RegionTitles` | the MMO's part (design/mmo.md): the region we stand in named where a match's clock goes (or the wonder: a place out in the wilds made to be found, named the same way and lettered under DISCOVERED as it is walked into), and under it, while a town wants us, whose people are after us (*The MMO's townsfolk*), a region walked into announced big in its theme's colours, and the zone a gate leads into lettered over the frame as it fades through it (*Through a gate*); which region is named and which lettered, and when, is `RegionTitles`' to say (no GL: `RegionTitlesTest`), and a new world takes down whatever the last had lettered |
 | `hud/AbilityBarPainter`, `MatchInfoPainter`, `KillBannerPainter`, `ChatPainter`, `PracticePainter`, `DeathScreenPainter` | the ability slots (the one being aimed ringed: *An aimed attack shows where it will go*) and R's beside them, its seconds left over its sweep (design/characters.md, *R resets the cooldowns*), each cooldown swept inside its own slot with its seconds left; the clock, our score and our run of kills in a row beside it, the opening's countdown and FIGHT! as it ends, the kill feed; a kill of ours announced (*A kill is announced*); chat; practice's pill and key; the respawn countdown and game over screen |
-| `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*) |
+| `hud/PartyPainter` | our party in the MMO's world (*The MMO's hirelings*): a pane of its own at the top right while anyone walks with us for hire, a row each (face, the look's name, the hire's time left, a bar of their health), the kill feed under it |
+| `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink; by one of a town's people, to hire them), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*, *The MMO's hirelings*) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, of what we bought at a shop or drank at a tavern, or of a request refused; and while we are drunk a pill beside the purse saying how drunk (*The MMO's taverns*) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
 | `hud/ZoneMapPainter` | what Tab (a controller's Back) holds up in the MMO's world instead: the map of the zone we are in, its card where the scoreboard's is, the zone from above laid as the match lays it, us, its town and buildings, its gates and where they lead, its people with their quests' marks, its wonders, its camps (a quest's beating) and an escort's next gate (*The zone's map Tab holds up*) |
@@ -63,7 +64,7 @@ frame (see *Performance*).
 | `GameCamera.scala` | Holds visualX/Y, smooth lerp, screen shake, and the zoom each frame is drawn at (`playersZoom`: the settings' camera zoom, *The camera's zoom*), which the mouse is read into the world with. Provides camera offsets, on the render target's pixel grid when it is told the grid. |
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
 | `DrunkLook.scala` | How being drunk looks (design/mmo.md, *Taverns*), each motion a function of how drunk, the frame's time and a seed of whoever it is, never jumping: a figure's lean and sway, its hiccups (when, and their hop), and the drinker's own view's sway, wobble, double image and beat (*The MMO's taverns*). No GL: `DrunkLookTest` |
-| `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods and a tavern's drinks: which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
+| `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (ours, Dismiss on a second press): which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour, what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept with it, handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
@@ -110,7 +111,8 @@ World overlay                     -- name plates, health bars, damage numbers, t
                                      the screen at any zoom
 HUD                               -- drawn after the composite, always at full resolution;
                                      in the MMO's world our purse, the chest's prompt and
-                                     notice, the quests' tracker, prompt and notice, and over
+                                     notice, our party's pane, the quests' tracker, prompt and
+                                     notice, and over
                                      them whichever of the quests' cards is up
 Scoreboard, menu                  -- while Tab is held (in the MMO's world the zone's map) / while
                                      Esc has the menu up, over the HUD
@@ -1262,6 +1264,53 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   The golden frames' `townsfolk_<zone>` (each zone's people about its middle, one turned on a wanted
   player with a blow in the air) and `townsfolk_wanted_us` (the notice, our plate, their red rims) are
   where it is looked at; `--lang=ko` and `zh_CN` for how the words fit.
+- **The MMO's hirelings** (design/mmo.md, *Hirelings*; `QuestPanel`'s hire card, `hud/QuestPanelPainter`, `hud/PartyPainter`,
+  `hud/QuestPainter`, `world/PlayerPainter`, `world/WorldOverlayPainter`). One of a town's people, hired, walks
+  with whoever hired them (up to six of them, a party), a player to the renderer as a traveller is; everything has to
+  say whose they are:
+  - **Ours is a friend at our side**: rimmed in leaf (the HUD's `Leaf`, a friend's), their plate the look's name in a
+    pale leaf on a leaf-rimmed pill and their health leaf (`WorldOverlayPainter.Hired`); **two or more of ours have
+    no name over them, their health in leaf alone** (`HiredInAParty`): six full plates within a couple of cells of us
+    overlapped one another and buried our own (`hire_party`, looked at both ways). **Anyone else's** is rimmed
+    red as the player whose side they are on, but on a steel-rimmed plate, the look's name in a pale steel
+    (`HiredByAnother`): told from a player by their plate, which matters, since striking one is someone's hire ended
+    (a quiet difference in the golden frames: whether it is enough is the owner's to judge).
+    Told by their ids (`Hireling.is`, `GameClient.isOurHireling`), allocating nothing.
+  - **The hire's card is a fifth of `QuestPanel`'s** (`openHire`; `layoutTalk`, the talk's own layout, so it
+    stands where the talk does, against the window's right side): the townsperson's portrait and the look's name
+    in a friend's sky blue, "One of the town's people", "Hire for an hour" with a coin and the price at the end
+    of its line (berry while we haven't it), what they say of a hire, a well with their bust, whom and for how long
+    or, in berry, why not ("6 hirelings at most", the town after us, not the gold), and Hire (gold while it can be
+    had, dimmed glass otherwise) and Not now. Our own's (whichever of our party it was opened on, by their id:
+    `GameClient.hiredOne`): their name in leaf, the card rimmed leaf, "With you", how long their hire has left over
+    a bar of their health in the well, Close, and Dismiss in a refusal's red, solid once pressed and waiting for its
+    second (`dismissArmed`, as giving a quest up waits), which lets that one go (`onDismiss` is handed their id).
+    Its words are made once, the time left as its second changes (`QuestPanelPainter.clock`). **It stays on whoever
+    it was opened for while they are within a talk of us** (`QuestPanel.frame` is told `GameClient.inHireReach` of
+    them), whoever walks nearer: it was put away the moment anyone else was the nearest, and with a party walking
+    about us the card asking a townsperson closed as one of ours came nearer (the owner's bug, 2026-12-07).
+  - **The prompt** over the tray, by one of a town's people with nobody of the zone's people and no chest in reach,
+    is the talk's own, "F  Hire the Crusader", made as the look changes; none for our own hirelings, always beside us,
+    whom F talks to only with none of a town's people in reach (`GameClient.hireInReach`: a town's people first, then
+    ours). Finding who is in reach walks the players in sight once a frame (an iterator, as `EntityCollector` makes
+    one), only while we stand in a region (a town, where its people live) with nobody else in reach.
+  - **Our party is a pane of its own** (`hud/PartyPainter`; the owner's ask, 2026-12-07, where it was a row of the
+    quests' tracker), at the top right while anyone walks with us for hire, where nothing else is in the MMO's world
+    but the kill feed, which begins under it (`PartyPainter.feedTop`; anywhere else, and with nobody hired, at the top
+    as it was): PARTY in small capitals and how many of the six places are taken, then a row a hireling in the order
+    of their places, as tall as a kill feed's row and their face as big (`HudStyle.bust` in a well), the look's name,
+    how long their hire has left in the muted grey (`QuestPanelPainter.clock`), and a bar of their health under the
+    name, leaf, berry under a third (whole until they are in sight, empty while they lie fallen with us, their name
+    faint). **It is opaque** (`HudStyle.glass`'s `solid`): in the HUD's glass a town's signs and the name plates over
+    the frame showed through it among its rows (`hire_party`, a shop's sign behind it, looked at both ways). A card
+    standing against the right side covers its foot while it is up. Its words are made as a look, a second of a
+    hire's time or the count changes; a frame of it allocates nothing more. The quests' tracker is the quests' alone.
+  The golden frames' `hire_prompt`, `hire_card`, `hire_card_poor`, `hire_card_full` (every place taken),
+  `hire_walking` (ours beside us and someone else's by a player of the town, the notice, the party's pane of one),
+  `hire_party` (six round us, hurt more and less: their bars, the pane's rows, the kill feed under it),
+  `hire_card_own` (Dismiss pressed once) and
+  `hire_fight` (at the Citadel's first camp, a blow of theirs in the air) are where it is looked at; `--lang=ko` and
+  `zh_CN` for how the words fit.
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its
@@ -1347,7 +1396,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   menus'.
   - Where things are, in the window's units: our score top left (kills, deaths, and kills less deaths,
     what the match is won on: design/match-flow.md), and our run of kills beside it while there is one;
-    the clock top centre, the opening's countdown under it; the kill feed down the right; a kill of ours
+    the clock top centre, the opening's countdown under it; the kill feed down the right (in the MMO's world under our
+    party's pane, if we have one); a kill of ours
     announced big over the top of the screen (*A kill is announced*); one tray of glass along the
     bottom, centred (`HudTray`), the ability slots and, past a hairline, the item slots with how many we
     carry (gold when it is all we may), each slot its key's keycap at its corner, an item's count on a

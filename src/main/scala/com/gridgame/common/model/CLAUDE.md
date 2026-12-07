@@ -82,6 +82,17 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
   for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is
   whole, as every one is since the Metropolis).
+- **The MMO's hirelings** — `Hireling` (design/mmo.md, *Hirelings*): one of a town's people hired to walk with
+  whoever paid them is a character nobody plays, told by their id alone (`Hireling.id`, `is`: mobs' ids from 2^28
+  past the mobs', below the travellers', so `Mob.is` holds for them and `Townsfolk.is` and `Escort.is` don't), **as
+  tough as a player of their look** (`healthOf`, which `Player.setCharacterId` asks on both ends: the townsperson
+  they were is twice that) and striking as often as one's primary (`AttackEveryMs`, `Constants.SHOOT_COOLDOWN_MS`), at
+  their look's own walk after anyone and a traveller's following (`FightPace`, `FollowPace`); what a hire costs and how
+  long it lasts (`Price`, `ForMs`, an hour, and `onTheWire`, how long is left as a GOLD carries it), how many may walk
+  with one hirer at once and the places of their party (`MostAtOnce`, six; `isPlace`, which a client's DISMISS is
+  held to), how near the townsperson one is hired from (`inReach`), and the numbers of how one follows (a
+  traveller's), and `FoeMs`, how long a quarrel with a player lasts after its last blow. The server's `game/Hires`
+  runs them.
 - **The MMO's townsfolk** — `Townsfolk` (design/mmo.md, *Townsfolk*): the people of a zone's town are
   characters nobody plays, as mobs are, but wearing roster characters' looks (`zones`, `looksIn`: eight a
   town, by the region's name). Told by their ids alone (`Townsfolk.id`, `is`: mobs' ids from 2^30 past

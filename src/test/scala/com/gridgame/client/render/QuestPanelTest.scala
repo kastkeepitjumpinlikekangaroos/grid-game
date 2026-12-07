@@ -1,6 +1,6 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
+import com.gridgame.common.model.{CharacterId, Hireling, ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern, Townsfolk}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -14,7 +14,10 @@ import scala.collection.mutable
  * about both; and a card put away once we are no longer by whoever it is with. And a shop's card
  * (design/mmo.md, *Shops*): a keeper's talk is their goods, a row for each with its Buy, each asking for
  * one of its item and staying up for more, the keyboard down the rows, laid out clear of the window's
- * middle and inside the card. And a tavern's (*Taverns*): a barkeep's talk is their drinks, the same.
+ * middle and inside the card. And a tavern's (*Taverns*): a barkeep's talk is their drinks, the same. And a
+ * hire (*Hirelings*): one of a town's people's, Hire asking for them and Not now putting it away; our own
+ * hireling's, Close and a Dismiss that asks only on a second press within three seconds; laid out as the talk
+ * is, and put away once we are by someone else or nobody.
  */
 class QuestPanelTest {
   private val Rats = QuestDef.get(0)
@@ -29,6 +32,8 @@ class QuestPanelTest {
   panel.onAbandon = q => asked += (("abandon", q.id.toInt))
   panel.onBuy = t => asked += (("buy", t.id.toInt))
   panel.onDrink = d => asked += (("drink", d.id.toInt))
+  panel.onHire = who => asked += (("hire", who.getLeastSignificantBits.toInt))
+  panel.onDismiss = who => asked += (("dismiss", who.getLeastSignificantBits.toInt))
 
   private def layTalk(w: Float = 1280f, h: Float = 720f): Unit = panel.layoutTalk(w, h, bodyLines = 3, lineH = 23f, bottomClear = 104f)
   private def click(id: Int): Unit = {
@@ -486,6 +491,69 @@ class QuestPanelTest {
     assertFalse("walked off", panel.isOpen)
     panel.openTalk(garrick); layTavern()
     panel.frame(garrick, inWorld = false)
+    assertFalse("out of the world", panel.isOpen)
+  }
+
+  @Test def aHireAsksForOneOfATownsPeopleAndNotNowPutsItAway(): Unit = {
+    val folk = Townsfolk.id(4)
+    assertFalse("nobody", panel.openHire(null, CharacterId.Monk.id, own = false))
+    assertTrue(panel.openHire(folk, CharacterId.Monk.id, own = false))
+    assertTrue(panel.isHire)
+    assertFalse(panel.ownHire)
+    assertTrue("hire, or not now", panel.hasSecondary)
+    layTalk()
+    assertTrue("laid out as the talk is: clear of the middle", panel.panelX > 1280f / 2)
+    for (id <- Seq(QuestPanel.Primary, QuestPanel.Secondary)) {
+      assertTrue(panel.x(id) >= panel.panelX && panel.x(id) + panel.w(id) <= panel.panelX + panel.panelW)
+      assertTrue(panel.y(id) >= panel.panelY && panel.y(id) + panel.h(id) <= panel.panelY + panel.panelH)
+    }
+    click(QuestPanel.Secondary)
+    assertFalse("not now", panel.isOpen)
+    assertTrue(asked.isEmpty)
+    panel.openHire(folk, CharacterId.Monk.id, own = false); layTalk()
+    click(QuestPanel.Primary)
+    assertEquals(Seq(("hire", folk.getLeastSignificantBits.toInt)), asked.toSeq)
+    assertFalse("asked, and away", panel.isOpen)
+    // F does the same
+    panel.openHire(folk, CharacterId.Monk.id, own = false)
+    panel.activateMain()
+    assertEquals(2, asked.size)
+  }
+
+  @Test def ourHirelingsCardDismissesOnlyOnASecondPress(): Unit = {
+    val ours = Hireling.id(2)
+    panel.openHire(ours, CharacterId.Monk.id, own = true); layTalk()
+    assertTrue(panel.ownHire)
+    click(QuestPanel.Secondary)
+    assertTrue("armed, and nothing asked", panel.dismissArmed && asked.isEmpty)
+    assertTrue(panel.isOpen)
+    now += QuestPanel.AbandonConfirmMs
+    assertFalse("its three seconds are up", panel.dismissArmed)
+    click(QuestPanel.Secondary)
+    assertTrue(asked.isEmpty)
+    now += 1000
+    click(QuestPanel.Secondary)
+    assertEquals("theirs", Seq(("dismiss", ours.getLeastSignificantBits.toInt)), asked.toSeq)
+    assertFalse(panel.isOpen)
+    // Close asks nothing
+    panel.openHire(ours, CharacterId.Monk.id, own = true); layTalk()
+    click(QuestPanel.Primary)
+    assertFalse(panel.isOpen)
+    assertEquals(1, asked.size)
+  }
+
+  @Test def aHireStaysUpWhileWhoeverItIsForIsInReachAndNoLonger(): Unit = {
+    // Whether they are still in reach is the client's to say (GameClient.inHireReach), whoever else is nearer
+    // (GameClientHireTest): the card keeps to it
+    val folk = Townsfolk.id(4)
+    panel.openHire(folk, CharacterId.Monk.id, own = false); layTalk()
+    panel.frame(null, inWorld = true, hireStillInReach = true)
+    assertTrue("still by them", panel.isOpen)
+    assertEquals("and still about them", folk, panel.hireOf)
+    panel.frame(null, inWorld = true, hireStillInReach = false)
+    assertFalse("out of reach", panel.isOpen)
+    panel.openHire(folk, CharacterId.Monk.id, own = false); layTalk()
+    panel.frame(null, inWorld = false, hireStillInReach = true)
     assertFalse("out of the world", panel.isOpen)
   }
 }

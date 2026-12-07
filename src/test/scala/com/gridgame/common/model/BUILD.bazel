@@ -33,6 +33,7 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
     ("quest_test", "QuestTest.scala", []),
     # The MMO's escorts: a traveller told by their id, how tough, and the way home a gate at a time
     ("escort_test", "EscortTest.scala", []),
+    ("hireling_test", "HirelingTest.scala", []),
     # The MMO's gold: what each mob drops and each quest pays, by how hard it is; a purse; the chest's numbers
     ("gold_test", "GoldTest.scala", []),
     # The MMO's shops: what they sell and for how much, against what gold comes in; who keeps each town's

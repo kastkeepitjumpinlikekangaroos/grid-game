@@ -31,6 +31,10 @@ private[server] final class Townsperson(val player: Player, val kind: CharacterD
   var mendedAt = 0L
   /** When it was found dead (0 while it lives): it is back Townsfolk.RespawnMs after. */
   var diedAt = 0L
+  /** Hired away (design/mmo.md, *Hirelings*): whoever hired it has it walking with them now (Hires), and another
+    * of the town takes its place at its home, at the next look. A request's thread sets it, the mobs' clock takes
+    * it. */
+  @volatile var hiredAway = false
 
   // The way it is following round whatever is between it and where it is going: the cells from its
   // next step on, each y * 65536 + x, what they were found for, and the cell the next follows from
@@ -136,6 +140,13 @@ trait Towns { this: GameInstance =>
   /** How many of the match's registry are a town's people. */
   private[game] def folkCount: Int = folkById.size
 
+  /** The townsperson `id` of this world's, or null for anyone who is none (Hires: whoever is hired). */
+  private[game] def townspersonOf(id: UUID): Townsperson = folkById.getOrElse(id, null)
+
+  /** The townsperson `t` has been hired (Hires): another of the town takes their place at their home, at the
+    * next look. Whoever hired them has them walking with them already. */
+  private[game] def hiredAway(t: Townsperson): Unit = t.hiredAway = true
+
   /** Where the townsperson `id` lives, or null for anyone who is none of this world's. */
   private[server] def folkHome(id: UUID): Position = {
     val t = folkById.getOrElse(id, null)
@@ -161,22 +172,26 @@ trait Towns { this: GameInstance =>
   }
 
   /**
-   * A blow of `by`'s has landed on `victim` for `damage` (ClientRegistry.struck: every place a blow
+   * A blow of `blower`'s has landed on `victim` for `damage` (ClientRegistry.struck: every place a blow
    * lands says so, on whatever thread it landed; and every bite of a burn or a poison, Vitals). Whoever does damage to another player while
    * either of them stands in a town has broken its peace, and is wanted; unless the one struck is
    * wanted already, whom anyone may strike. A traveller walking with someone is another player in this
-   * (Escorts: anyone but their own player may strike them). A blow on one of a town's people, which only
-   * someone wanted can land, keeps them wanted. A mob's blow, one of a town's own people's, a blow on a
-   * mob and a shot left behind by someone who has gone are no town's business.
+   * (Escorts: anyone but their own player may strike them), and so is a hireling, who is wanted when their
+   * hirer is (Hires); **a hireling's blow is their hirer's**: a fight they keep up in a town is their hirer's
+   * breaking its peace. A blow on one of a town's people, which only someone wanted can land, keeps them
+   * wanted. A mob's blow, one of a town's own people's, a blow on a mob and a shot left behind by someone who
+   * has gone are no town's business.
    */
-  private[game] def blowLanded(by: UUID, victim: Player, damage: Int): Unit = {
+  private[game] def blowLanded(blower: UUID, victim: Player, damage: Int): Unit = {
     val ts = towns
-    if (ts.length == 0 || damage <= 0 || by == null || victim == null || Mob.is(by)) return
+    if (ts.length == 0 || damage <= 0 || blower == null || victim == null) return
+    val by = if (Hireling.is(blower)) hireOwnerOf(blower) else blower
+    if (by == null || Mob.is(by)) return
     val struck = victim.getId
     if (by.equals(struck)) return
     val folk = Townsfolk.is(struck)
-    // (A traveller walking with someone is struck as a player is: Escorts)
-    if (!folk && Mob.is(struck) && !Escort.is(struck)) return
+    // (A traveller walking with someone, and a hireling, is struck as a player is: Escorts, Hires)
+    if (!folk && Mob.is(struck) && !Escort.is(struck) && !Hireling.is(struck)) return
     val striker = registry.get(by)
     if (striker == null || striker.isDead) return
     val now = GameClock.now()
@@ -185,8 +200,12 @@ trait Towns { this: GameInstance =>
       if (t != null) outlaw(striker, townOf(ts, t), now)
       return
     }
-    if (isWanted(struck, now)) return
-    val a = striker.getPosition
+    // (A hireling is wanted as their hirer is: whoever turns on a wanted player's hireling breaks nothing)
+    val whose = if (Hireling.is(struck)) hireOwnerOf(struck) else struck
+    if (whose != null && isWanted(whose, now)) return
+    // (Where the blow came from: the hireling's cell, for a hireling's)
+    val from = if (blower eq by) striker else registry.get(blower)
+    val a = if (from != null) from.getPosition else striker.getPosition
     val b = victim.getPosition
     var i = 0
     while (i < ts.length) {
@@ -453,6 +472,21 @@ trait Towns { this: GameInstance =>
 
   private def thinkOf(town: TownState, t: Townsperson, now: Long): Unit = {
     val p = t.player
+    // Hired away (Hires): another of the town takes its place, standing at its home, whole
+    if (t.hiredAway) {
+      t.hiredAway = false
+      if (!p.isDead) {
+        t.target = null
+        t.strollX = Towns.Nowhere
+        t.clearRoute()
+        t.lastStep = now
+        t.strollAt = now + townRandom.nextInt(Townsfolk.StrollPauseMs)
+        p.synchronized { if (!p.isDead) p.setHealth(p.getMaxHealth) }
+        placeByServer(p, new Position(t.homeX, t.homeY))
+        broadcastToInstance(stateUpdate(p))
+        return
+      }
+    }
     if (p.isDead) {
       if (t.diedAt == 0L) {
         t.diedAt = now

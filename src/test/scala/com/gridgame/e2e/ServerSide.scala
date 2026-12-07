@@ -169,6 +169,13 @@ object E2EServer {
   /** The traveller walking with `id` on an escort in `gi` (design/mmo.md, *Escorts*), or null. */
   def escortOf(gi: GameInstance, id: UUID): com.gridgame.common.model.Player = gi.escortOf(id)
 
+  /** The hireling walking with `id` in `gi` (design/mmo.md, *Hirelings*), or null. */
+  def hirelingOf(gi: GameInstance, id: UUID): com.gridgame.common.model.Player = gi.hirelingOf(id)
+
+  /** The people of `gi`'s towns, alive, as they stand (design/mmo.md, *Townsfolk*). */
+  def townsfolk(gi: GameInstance): Seq[com.gridgame.common.model.Player] =
+    gi.townStates.toSeq.flatMap(_.folk).map(_.player).filter(!_.isDead)
+
   /** The player's kills and deaths, as the world keeps them. */
   def tally(gi: GameInstance, id: UUID): (Int, Int) = (gi.killTracker.getKills(id), gi.killTracker.getDeaths(id))
   def setTally(gi: GameInstance, id: UUID, kills: Int, deaths: Int): Unit = gi.killTracker.set(id, kills, deaths)

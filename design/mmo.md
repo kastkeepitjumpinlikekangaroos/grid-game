@@ -24,7 +24,11 @@ tavern and a bank** to walk into, each building's inside a zone of its own, its 
 of its own (*Buildings*); and since 2026-11-29 **the shop's keeper sells**, behind its counter, the items
 that lie on the ground, for gold: a heart for what a fight drops, the rest for what an errand pays
 (*Shops*), and **the tavern's barkeep pours a cheap beer**, drunk at the bar: the drinker's room sways and
-doubles, and everyone sees them sway and hiccup (*Taverns*). And in each town **a traveller waits to be taken home** to the zone whose ground
+doubles, and everyone sees them sway and hiccup (*Taverns*); and since 2026-12-05 **any of a town's people may be
+hired**, for 2,000 gold, to walk with whoever paid them for an hour and fight beside them as a player of their look
+would, up to six at once: the mobs in a fight with any of them or their hirer, and whoever does their hirer or any of
+them harm or whom their hirer strikes, until they are killed, the hour is up or their hirer leaves the world, our party
+a pane of the HUD of its own (*Hirelings*). And in each town **a traveller waits to be taken home** to the zone whose ground
 is theirs: one player in the world at a time takes them, and they walk with whoever took them, fight
 the mobs that fight either, come back with them if they die, and if they are killed (by a mob, or by
 anyone else for the mischief of it) the escort has failed and they are back where they waited for
@@ -1468,8 +1472,9 @@ fighting over trying to escort the character which is fun".
   of them, at `Escort.Pace` (1.15) times the quicker of their character's walk and a player's (a step
   straight across the screen two of their intervals, as their player's is: `Movement.intervalsFor`), so whoever
   they follow never waits for them, round whatever is between (A\* over a box of the ground 81 cells
-  across round them: `TownWays`, moved to them for each search, `Escorts.SearchCells` a search and
-  `LookBudget` a look for the world's travellers together). Further than `Escort.CatchUpCells` (20) from
+  across round them: `TownWays`, moved to them for each search, `Companions.SearchCells` a search and
+  `LookBudget` a look for the world's travellers and hirelings together: how they walk and strike is
+  `Companions`', which the hirelings share, *Hirelings*). Further than `Escort.CatchUpCells` (20) from
   their player, or further than they follow from and no nearer in `Escort.StuckMs` (3s), **they are put
   down beside them**: whoever blinked over water, or ran while they were held, hasn't lost them.
 - **They set upon whatever mob is in a fight with them or their player** (the owner's "help attack mobs"):
@@ -1551,7 +1556,7 @@ fighting over trying to escort the character which is fun".
   once**, one player having each. Each is a look a tenth of a second (the mobs of the awake camps near their
   player, for whoever is after either; `Mobs.forEachMobAfter` passes over a camp whose mobs couldn't be
   there) and their steps, on the mobs' clock, their searches for a way capped a look
-  (`Escorts.LookBudget`) and a step (`StepBudget`); a zone's look also asks whether its own traveller is
+  (`Companions.LookBudget`, which the hirelings share) and a step (`StepBudget`); a zone's look also asks whether its own traveller is
   out (one question). **Measured** before there was the one-at-a-time rule, with far more of them than
   there can now be (a scratch benchmark on the M4, 2026-11-27: the Citadel's real map, told by range as a
   zone is, players walking the wilds at random, the mobs' clock alone timed, warm, two rounds by turns):
@@ -1807,6 +1812,8 @@ still happen").
   them, so nobody can start a fight with one (a shot flies through). Whoever is wanted can fight back,
   which keeps them wanted. Killed, one drops nothing and scores nothing (`Lives.mobKilled`: no gold, no
   quest kill, no tally), and is back at its home thirty seconds later (`RespawnMs`).
+- **Any of them may be hired** (*Hirelings*): F by one of them, and for 2,000 gold they walk with whoever paid them
+  for an hour (six at once at the most), another of the town taking their place at their home at once.
 - **A death to them is a death like any other**: on the tally, in the feed under "Townsfolk" with the
   look's face, and whoever dies drops their purse where they fell, as anyone does (*Gold*), for the
   crowd that watched. Nothing is carried through a gate: a town's word on someone is its zone's, and a
@@ -2197,6 +2204,158 @@ tavern. There should be some fun visuals when you drink to make it fun").
   the same bytes in 389 of the 390 in which we aren't drunk, the last differing only by the wanted pill's dot, whose
   scene timed it on the wall clock (since put on the frame's).
 
+## Hirelings
+
+Any of a town's people may be hired, for gold, to walk with whoever paid them and fight beside them for an hour
+(built 2026-12-05 for twelve hours, the owner's ask: "allows the player to pay to hire an NPC to join their party for 12
+hours. The player should be able to start a dialog with any NPC to hire them as part of their team. This is
+pretty similar to an escort mission the difference is it just makes the NPC help you fight mobs and other players
+(they should attack other players after you are damaged by that player or you attack that player)"). Asked, the
+owner settled four things: **the town's people are who may be hired** (not the quest givers, keepers, barkeeps or
+travellers); **each hirer has their own** (nobody's hire takes anyone from anyone else); **killed, the hire is
+over**, the gold spent; and **leaving the world ends it**, as it ends a purse and a quest log (*Not built yet*).
+The same day the owner raised it from one to **up to six at a time a player** ("we want up to 6 hirelings at a time
+per player"). On 2026-12-07 the owner found them "much stronger than typical characters" and asked for three things:
+**the same attributes as a player of their look** ("so fighting them feels the same as a player playing the same
+character"), **an hour instead of twelve**, and **a box of the HUD of its own** for the party and their health,
+rather than a row of the quests' tracker; and found F thrashing between a townsperson and one of the party (*On the
+client*).
+
+- **Who**: any of a town's people (*Townsfolk*), alive, a building's inside's among them, by whoever stands within a
+  talk of them (`Quest.TalkCells`; the server allows its slack, `Quest.TalkSlackCells`). Hired, they leave their
+  streets: **another of the town takes their place at their home at once** (`Towns.hiredAway`, the town's next
+  look: whole, at home, strolling again in a moment), so a town is never short of its people however many are
+  hired, and two players may hire the same one a moment apart, each walking off with their own (common/model
+  `Hireling`; server/game `Hires`).
+- **What it costs, and for how long** (`Hireling.Price`, `ForMs`, both the owner's: "gold should be 2k per hirling
+  per hour", 2026-12-07; it was 300 for twelve hours, then for one): **2,000 gold** for an hour, each hireling of a
+  party paid for on their own: dearer than anything a shop sells and than any one quest pays, so a hire is saved up
+  for over several (`HirelingTest` holds both), and the one thing the world's own bots spend their gold on (*Bots*).
+  Paid as hired, not given back: let go, killed or out of the world, the gold is spent.
+- **Up to six at a time a player, a party** (`Hireling.MostAtOnce`, the owner's number; refused `PARTY_FULL` with
+  all six walking with them), **each hired and paid for on their own**, **and none while the town wants the hirer**
+  (refused `WANTED`: its people won't work for whoever broke its peace). Each of a party has **a place in it** (0 to
+  5, `Hires.Party`): the first free as they are hired, theirs while the hire runs, carried through every gate and
+  door, and what both ends name them by (the id one goes by is a zone's, and changes at a gate); **one who falls
+  gives their place up at once**, lying where they fell all the same, so another may be hired into it.
+- **Hired by asking** (`GameClient.hireFolk`: a GOLD HIRE naming the townsperson and the price the card showed),
+  **judged by the server** (`Hires.hireRequest`, from `ChestRequests`): one of this zone's town's people (else
+  `NOT_SOLD`), the player alive (`DEAD`), the townsperson alive and within a talk (`TOO_FAR`), the price the one
+  there is (`PRICE`), the town not after the player (`WANTED`), a place in their party nobody has (`PARTY_FULL`,
+  under a lock of its own so two of a player's requests at once can't both have the last place), and the gold in
+  their purse (`POOR`). **The gold taken and the hireling made are one step** (`Gold.payFor`, under the purse's
+  lock). Hired, the player is told their purse (GOLD PURSE, `HIRED`: what it cost, the look, where they stood) and
+  their hireling (GOLD HIRELING, `HIRED`: their place, the id they go by here, the look, how long is left); the
+  journal says it and
+  `gridgame.hires` counts it. Refused, the player is told why (HIRE_REFUSED, `ShopRefusal`), and so are the journal
+  and `gridgame.validation.failed` (kind `hire`). A match that is no world takes no request and says nothing.
+- **They are a player of the match nobody plays**, as a traveller on an escort is: a `Player` with a hireling's id
+  (`Hireling.id`, `is`: a mob's, below the travellers', so nothing scores, counts, journals or seats them, and
+  `Townsfolk.is` and `Escort.is` don't hold), **wearing the look the townsperson wore**, standing up where the
+  townsperson stood.
+- **They fight as a player of their look does** (the owner's ask, 2026-12-07): **as tough as one** (`Hireling.healthOf`,
+  the look's own health, which `Player.setCharacterId` asks on both ends; the townsperson they were is twice that, and
+  they were at first), **their primary as often as one's** (`Hireling.AttackEveryMs`, a player's
+  `Constants.SHOOT_COOLDOWN_MS`, half a second, where it was a traveller's 0.8s) and as hard (the look's own blow,
+  uncharged, as a tap of it), and **after anyone at their look's own walk** (`Hireling.FightPace`: a chase with one is
+  a chase with a player of the look, where it was a traveller's 1.15 times it). What a player has and they haven't:
+  the Q, the E and R, which they never cast, and a charged primary. `HiresTest` holds the three to a player's (their
+  blows never sooner than a primary's half second and no later than the next look round, a tenth of a second on).
+- **They walk as a traveller walks** (server/game `Companions`, which the travellers and the hirelings share since
+  2026-12-05: following within `Escort.FollowCells`, at `Hireling.FollowPace` (a traveller's `Escort.Pace`, 1.15) times
+  their look's walk, so their hirer seldom waits for them, round what is between, put down beside their hirer past
+  `Escort.CatchUpCells` or stuck `Escort.StuckMs`; a step of theirs told under their own lock; a companion's pace is
+  its own, `Companion.stepPace`), and go after whoever is in a fight with them as one does: the nearest of whoever is
+  in a fight with the party or their hirer within `Hireling.GuardCells` (14) of their hirer, switching to another only
+  for one a good deal nearer, struck with their look's primary, aimed where it is going.
+- **A party keeps apart** (`Companions.fellowOn`): none of a player's companions (their traveller, their hirelings)
+  steps onto, or is put down on, a cell another of theirs stands on, so six round someone are six people and never
+  one drawn over another. A step another of theirs is in the way of is waited out, the way kept; following, within
+  `Companions.FellowWaitCells` (four cells) of their hirer with only another of theirs in the straight way, they have
+  come near enough and look for no way round (a party gathers round its hirer, not in a queue searching), and that
+  near they are never counted behind and put down beside them.
+- **Who is in a fight with them** (`Hires.hireSawBlow`, which the registry's witness tells of every blow that
+  lands, any thread). **A fight of one of a party is all of theirs** (my call):
+  - **a mob** after them or their hirer, that struck either or was struck by either within `Hireling.EngagedMs`
+    (4s), as a traveller's, or that struck any of the party or was struck by their hirer (`Party.sawMob`: every one
+    of them after it);
+  - **a player** (or another player's hireling) **who struck their hirer or any of the party, or whom their hirer
+    struck**, within `Hireling.FoeMs` (10s, my number) of the last such blow (`Party.foes`, the whole party's): the
+    owner's "after you are damaged by that player or you attack that player", and whoever strikes a hireling
+    itself. **Their own blows keep no quarrel going**: a player who stops fighting is let be ten seconds after the
+    last blow between them and the party or their hirer. None of a party is ever another's quarrel. A town's people
+    and the travellers are nobody's quarrel: a hireling never turns on the town that wants their hirer (my call:
+    the town's peace stays the town's to keep), nor on a traveller.
+- **Whose blows land on whom** (`GameInstance.isTeammate`, asked as whose blow on whom): **theirs on the world's mobs
+  and on whoever is in a fight with them** (`Hires.hireMayStrike`), and on nobody else, so they start no fight of
+  their own and a stray shot of theirs flies through a bystander; on them, a mob's lands, and **anyone's but their
+  hirer's** (another player's hireling's only in a fight with them, by that hireling's own rule), and nothing of a
+  town's people's or a traveller's. The mobs set upon them as upon a player (`Mobs.think`).
+- **A blow of theirs is their hirer's** (my call, which the owner's "part of their team" reads as):
+  - **to a town** (`Towns.blowLanded`): a fight they keep up in a town, where either they or whoever they strike
+    stands, breaks its peace for their hirer, who is wanted for it; their blow on someone wanted breaks nothing.
+    **Struck in a town, they are a player whose peace was broken**, but **wanted as their hirer is**: whoever
+    strikes a wanted player's hireling breaks nothing;
+  - **to the tally** (`Lives.recordKill`): a player they strike down is their hirer's kill, and a mob toward their
+    hirer's quests (gold falls where it does, as from anyone's kill);
+  - **to the world's bots** (`WorldBots.sawBlow`): a bot struck by them turns on their hirer; and none counts a
+    hireling beside the one it fights as someone in the way (`bystanderInTheWay`), nor goes after one as it would a mob.
+- **Killed, the hire is over** (`Hires.hireFell`, from `Lives.recordKill`): that one's, the rest of the party
+  walking on. Everyone in sight sees them die (the KILL a mob's death is told by), their hirer is told (HIRELING,
+  `FELL`, naming their place, which is free at once), and they lie where they fell `Hireling.FallenMs` (1.5s) and are
+  gone. The striker scores nothing, nothing falls, and the hirer's journal names who did it.
+- **Their hirer dying, the whole party falls with them** (dead, and nothing of the hire lost) **and comes back with
+  them**, beside them, whole, each on a cell of their own (`Hires.hireFallsWith`, `hireBackWith`, from
+  `Lives.respawn`), as a traveller does.
+- **The hour up, they go home** (HIRELING, `EXPIRED`), and **let go by their hirer** (GOLD DISMISS, naming
+  their place) the same (`DISMISSED`), each hire on its own; a DISMISS of a place nobody has is answered so all the
+  same, so a client that thought otherwise forgets, and one of a place no party has (past five, or less than none) is
+  refused, nothing said, and journalled.
+- **They go wherever their hirer goes**: through a gate or a door, or moved with a zone whose server drains
+  (`Carried.hires`, each a `CarriedHire`: their place, the look, what is left of the hire and their health; `hires` in
+  what crosses the control link, read back to six at the most and each place once), out of the zone left with their
+  hirer and into the next beside them, each in the place they had and on a cell of their own, as hurt as they went
+  and safe as long as their hirer is (`Hires.hireArrives`), their hirer told every place of their party as it stands
+  there (HIRELING, `SYNC`: the id each goes by there, or nobody, so a client forgets whoever didn't come across). **A
+  fight of any of them is their hirer's** at a gate (`Hires.partyInAFight`: `IN_A_FIGHT`). **Leaving the world, the
+  hire is over**: going in afresh, nobody walks with anyone (the owner's call; *Not built yet*).
+- **On the client** (`client/game/Hires`; client/render/CLAUDE.md, *The MMO's hirelings*):
+  - **F by one of a town's people, with nobody of the zone's people and no chest in reach, asks about a hire**
+    (`GameClient.hireInReach`: the nearest of a town's people within a talk, and only with none of them in reach the
+    nearest of our own hirelings; the prompt over the tray, "F  Hire the Crusader"; a controller's left stick the
+    same). **A card up stays on whoever it was opened for while they are within a talk of us**, alive, whoever else
+    walks nearer (`GameClient.inHireReach`). Both since 2026-12-07, the owner's bug: by the nearest of either, with a
+    party round us one of ours was the nearest by turns as they walked, so the card asking a townsperson closed and F
+    opened one of ours, back and forth. **The hire's card** stands where the talk
+    does: the townsperson's portrait and look, "Hire for an hour" with a coin and 2,000 at its end (berry while
+    we haven't it), what they say of it, a well saying whom and for how long or why not ("6 hirelings at most", the
+    town after us, not the gold), and **Hire** (gold while it can be had) and **Not now**. Without the gold, with
+    every place of our party taken, or wanted, nothing is sent and the HUD says why, as the server would.
+  - **Our hirelings are ours to see**: rimmed in a friend's leaf, their health leaf; one alone with their plate the
+    look's name in leaf on a leaf-rimmed pill (`WorldOverlayPainter.Hired`), **two or more with no name over them,
+    their health alone** (`HiredInAParty`, my call: six full plates round us buried our own, looked at in
+    `hire_party`); anyone else's hireling on a steel-rimmed plate (`HiredByAnother`), so a hireling is told from a
+    player by their plate (a quiet difference: the owner's to judge), and rimmed red as the player whose side they
+    are on. They are nobody on the scoreboard, and their death is no kill (`LiveStandings`, `MatchProgress`).
+  - **Our party is a pane of the HUD of its own** (`hud/PartyPainter`, the owner's ask, 2026-12-07; it was a row of
+    the quests' tracker), at the top right while anyone walks with us for hire: PARTY and how many of the six places
+    are taken, then a row each in the order of their places, their face, the look's name, how long their hire has
+    left, and a bar of their health (leaf, berry under a third; empty while they lie fallen with us). Opaque: a town's
+    signs and the name plates showed through it, among its rows. The kill feed, which has the right, begins under it
+    (`PartyPainter.feedTop`). The quests' tracker is the quests' alone again.
+  - **F with none of a town's people in reach talks to the nearest of our own hirelings** (no prompt: they are always
+    beside us; to let one go in a town, step away from its people):
+    how long their hire has left over their health, **Close**, and **Dismiss**, which takes a second press within
+    three seconds, as giving a quest up does, and lets that one go (by their place).
+  - **A notice** for each change: hired (with what it cost), fallen and the hire over (berry), the hour up,
+    let go, and each refusal the player can mend.
+- **What it costs a zone's server**: a hireling is a traveller's look a tenth of a second and their steps, on the
+  mobs' clock, their searches for a way under the same caps as the travellers' (one budget for both:
+  `Companions.LookBudget`, `StepBudget`), and a look through their quarrels (none, nothing); a blow anywhere asks
+  one map whether its striker or its victim is anyone's hireling or hirer, which is nothing in a zone with nobody
+  hired, and a step of any player's companion asks whether another of theirs stands where it goes (their party's six
+  places and their traveller, allocating nothing). Not measured with a crowd each walking with six (*Not built yet*).
+
 ## Bots
 
 Each zone has bots of its own walking it as its players do, so a world with nobody else in it doesn't
@@ -2413,6 +2572,30 @@ measured where it says so.
 - **Its gold is a player's** (*Gold*): a purse, everything it picks up off the ground and every quest it
   hands in in it, **all of it dropped where it falls**, and gone with it when it leaves. One that has
   killed players carries theirs: killing one is worth it.
+- **It saves its gold for a hireling** (*Hirelings*; the owner's ask, 2026-12-07: "bots should aim to spend their gold
+  on hiring a hirling"), the one thing it spends gold on. Each time it decides what to do next (a quest handed in, a
+  stand about its town or a look round the wilds over, an arrival) with the price of one in its purse
+  (`Hireling.Price`, 2,000) and fewer than `MostHired` walking with it (six, as many as a player may have: the
+  owner's "bots should be allowed to hire up to the same 6 limit as players", 2026-12-07, where it was one, my call),
+  each saved up for and hired on its own, it goes to the nearest of its
+  town's people, alive and in the town, walking on from a slow mob as it does on its way to a giver; stands by them
+  a moment, as it stands by a giver; and hires them (`WorldBots.hireSomeone`, `GameInstance.botHires`: the hire
+  judged on the rules a player's is, but a refusal the journal's alone, since no client asked). Someone else if they
+  stroll off, can't be got to or the hire isn't had; given up after `HireGiveUpMs` (a minute) or as soon as it no
+  longer means to hire (its gold dropped at a death, its town after it, whose people won't work for it), and not
+  tried again for `HireAgainMs` (two minutes). Its hireling walks and fights with it as with anyone, falls and comes
+  back with it, and goes when it goes. **Its own hireling is nobody in the way**: its blows pass through them
+  (`GameInstance.isTeammate`), and held for them, with one always a step or two off, it would hardly have fired.
+  **Measured** (2026-12-07, a one-off probe: the Citadel, the Wildwood and the Hollow, forty minutes each, thirty bots):
+  eleven to thirteen hires a zone, the first seven to twelve minutes in, a dozen to fifteen bots a zone holding the
+  price at some time, one to five walking with a hireling at once; of thirty hires, twenty-two ended with the
+  hireling killed by the mobs of the camps their bot cleared (as tough as a player of their look, and never mending
+  as their bot does), a median of three and a half minutes after the hire (24 seconds to six and a half minutes),
+  and the rest went with their bot or were walking still. Allowed six (the same probe again): eleven to fourteen
+  hires a zone, the biggest party a bot had three, and a zone's hirelings at once six at the most and one or one and
+  a half on average after the first ten minutes: the gold comes slowly and they fall quickly, so a zone's crowd of
+  bots' hirelings stays small (what thirty parties of six would cost a zone's server is unmeasured, and doesn't
+  happen).
 - **It dies as anyone does**, the death on its tally and its killer's kill, and comes back in its town
   (`worldSpawn`) to go on with what it was about: a bot dies about every eight minutes (2026-11-28, thirty a
   zone in every zone, ten minutes each, a player among them), as one did with ten, most of them hunting.
@@ -3415,6 +3598,17 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   step that staggers: the owner asked for visuals, and nothing in the game is changed by it); sounds of their
   own (a gulp, a hiccup: a drink is heard as coins); sheets of their own for the barkeeps, who wear roster
   characters' looks (one of them twice); and the world's own bots taking a drink (they carry gold, and spend none).
+- **More of the hirelings** (*Hirelings*, the first of them): **kept past a visit** (the owner's call for now: a hire
+  ends as its hirer leaves the world, its hour up or not, as a purse and a quest log do; keeping one wants the central
+  server to keep it by account, and the hour to run on the wall's clock, not the zone's); hirelings of the
+  quest givers, keepers and barkeeps (the owner chose the town's people); orders for a party or one of it (stay,
+  follow, hold fire), and a hireling who fights the town that wants their hirer; words of their own (a townsperson's
+  name, a greeting, a line as they fall); the world's own bots hiring one; who hired someone else's on their plate
+  (the clients are told only that they are someone's, by their id); every number played and moved (2,000 gold for
+  the hour, six at once, ten seconds a quarrel, a fight of one the party's); their Q, E and R, and a charged primary, which
+  a player of their look has; letting one go from the party's pane (F by them is the way, and in a town F asks its
+  people first); and what a crowd each walking with six costs a zone's server, measured (a traveller's cost is:
+  *Escorts*).
 - **More of the bots** (*Bots*, the first of them): every number played and moved (thirty a zone and one
   fewer a player, three at the least, after ten were met hardly ever; one in five setting upon whoever it
   sees, sixteen cells off; a bot in eighteen of those it sees; how hurt before it walks off; how long it
@@ -3522,6 +3716,49 @@ is the golden frames' `shop_keeper_<town>` (each keeper behind their counter, th
 prompt), `shop_card` (the gold for all of it), `shop_card_poor` (the gold for some, the keyboard on a row),
 `shop_card_full` (no room), `shop_bought` and `shop_too_poor`; `--lang=ko` and `zh_CN` for how the words fit.
 
+Hirelings: `HirelingTest` (common: a hireling told by their id alone, a mob's and nobody else's of the world's; as
+tough as a player of their look for every look a town wears, on both ends, a blow as often as a player's primary; an
+hour, which the wire carries; a price over every shop's item
+and within what quests pay; hired from within a talk and the server's slack), `HiresTest` (server, on a clock of the
+test's own, a town of the test's own round the hub with a camp of rats out in its wilds and Captain Aldric: one of the
+town's people hired, the purse's word and the hireling's, a player of the match wearing their look and as tough as a
+player of it (half the townsperson), the townsperson home at the next look; fighting as a player of their look does
+(as tough, a blow every half second and no later than the next look round, their look's own walk after anyone and a
+traveller's following); each refusal (poor, too far, another price, nobody for hire, wanted, dead, a full
+party, a dead townsperson) taking nothing; a party of six each in a place of their own, a seventh refused, none on
+another's cell or their hirer's following, stopping or put down, one let go by their place and the place hired again,
+a place no party has refused; a fight of one of the party all of theirs (a player's blow and a rat's), none of their
+blows on one another; one killed, their place free at once; following and put down beside their hirer; the rats fought and their kills
+counting toward their hirer's quest; a player who strikes the hirer gone after and struck and a bystander never, whom
+the hirer strikes and whoever strikes the hireling a fight too, a quarrel over ten seconds after its last blow; whose
+blows land on whom, another's hireling's only in a fight; a hireling's blow in a town the hirer's breaking its peace,
+a blow on one in a town breaking it unless their hirer is wanted; killed, the hire over and nobody scoring, someone new
+hired after; a kill of a player the hirer's; the mobs setting upon them; the party falling with the hirer and back with
+them, each on a cell of their own; the hire's end and letting go by place, every place told an arrival, and one carried
+in never longer than a hire; through a gate carrying each one's place, look, what is left and their health, by the
+control link and back (a place twice or one no party has held to what one may be), into the places they had, their
+fight keeping the hirer off it; gone with a leaver; nothing in a match: twelve rules broken by hand, every one caught,
+the quarrels' time once both its checks were, twelve of the party's since, and on 2026-12-07 the old rules put back
+one at a time (twice as tough, a blow every 0.8s, a traveller's pace in a chase, twelve hours), each caught), `PacketRoundTripTest`
+(a HIRE, a PURSE that HIRED, a HIRELING of every change in every place, every refusal, a DISMISS of every place, whom
+in [44-59] and the place in [60]), `QuestPanelTest`
+(render: the hire's card, Hire asking and Not now putting it away, laid out as the talk is; our own's, Dismiss on a
+second press within three seconds, naming whom; staying up while whoever it is for is in reach and put away once
+they aren't), `GameClientHireTest` (the client
+through the real keyboard handler: F by one of a town's people their hire, Hire asked at its price and nothing changed
+until the server says, Esc and walking off putting it away; its word our gold, a notice, coins heard, who walks with us
+in which place and for how long, a word of a place no party has taken nowhere; a party of six by place, the soonest
+hire's time, one's end leaving the rest; the hire's end said three ways; without the gold, with a full party or wanted
+nothing asked and the HUD saying why; F by our own hireling their card and Dismiss on a second press naming their
+place; each refusal the player can mend said; a gate keeping the party but the ids, which the next zone says, an empty
+place's word forgetting whoever didn't come across, and a new match forgetting it; by a townsperson with two of ours
+walking about us, nearer by turns, F asking the townsperson and the card staying on them, F with none of the town in
+reach talking to ours and that card staying on ours as a townsperson strolls up, put away out of reach (the owner's bug,
+2026-12-07: the old rule put back, the nearest of either and a card closing once another was nearest, caught both
+ways); five of its rules broken by hand, every one caught). The golden frames' `hire_prompt`, `hire_card`,
+`hire_card_poor`, `hire_card_full`, `hire_walking`, `hire_party` (the party's pane with six, the kill feed under it),
+`hire_card_own` and `hire_fight`.
+
 Taverns: `TavernTest` (common: a beer, the one drink, cheaper than a heart and no dearer than the least a mob
 drops, six for less than the least a quest pays; how many drinks so much time is and each level on the millisecond
 it begins; six enough and a seventh poured once one has worn off; another's time counted from now or from the last;
@@ -3609,7 +3846,12 @@ afresh at every step, 0.9 to 1.3 and 3.8 to 4.5 held); and its ways: four bots h
 spot after three camps of their own at the least (all the nearest, as it was); six setting off from one
 place for one giver far off by ways of their own, three times the cells of the longest walked between them
 (one way, six times over, as it was); exploring, a few places each on open ground out of every camp's reach,
-the zone's wonder among most bots', walked to in turn, each looked about a while, then a quest. Every case
+the zone's wonder among most bots', walked to in turn, each looked about a while, then a quest; and its gold:
+short of a hireling's price on with its quests, at the price off to its town's nearest person, by them a moment and
+one hired, the gold spent, the price again and a second hired, and with six walking with it none more (its gold
+kept); wanted by its town, or with nobody of it alive,
+on with its quests, its gold kept; its fire not held for its own hireling on its line and held for someone else
+there, and a player hiring by no bot's way (each rule put back the old way, and caught). Every case
 plays the same from its seed; `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays them all from another, and nine
 seeds passed), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
 come: as many as it has as it opens, none in a camp's reach, no error, nobody standing twenty seconds doing

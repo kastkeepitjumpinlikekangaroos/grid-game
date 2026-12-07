@@ -261,6 +261,21 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   tough (`tough`), and someone it wants left alone is put out of the town's reach, where its people go
   after nobody but the town stays awake (`AwayX`). A blow said to have landed can be told straight to
   `registry.struck`, which is where every blow in the match is told from.
+- The MMO's hirelings (design/mmo.md, *Hirelings*, whose *Tests* lists the cases): `HirelingTest` (common/model)
+  is their ids, health (a player's of their look), how often they strike, price and hour; `HiresTest` (server/) a `SimMatch` made `persistent` on a map of the
+  test's own with a town round its hub (its people settled as a zone's are), a camp of rats out in its wilds and
+  Captain Aldric, gold put in a purse as `GoldTest`'s `give` does, a request sent as a client's bytes
+  (`GoldPacket.hire` through `PacketSerializer.deserialize`) and the answers read off `tcpSent`; a blow said to
+  have landed told straight to `registry.struck`, a fight played a step of the clock at a time; a hire's end is
+  tested by an arrival carrying a second of one (a clock jumped an hour would have the clockwork play every
+  tick between). A party is hired one at a time from the same townsperson (`hired`, which returns whoever is new to
+  `hirelingsOf`), each into the next free place; that none stands on another's cell is read off `hirelingsOf` after
+  a few seconds of the clock (`cellsOf`). `GameClientHireTest` (client/) drives the real `GLKeyboardHandler` with a `QuestPanel` on the
+  client's own log, the server's words made by hand (Space presses the button the keyboard is on, Enter and F the
+  card's main one), and a frame of the cards as the quests' painter has them look (`frameAsDrawn`: `QuestPanel.frame`
+  told `GameClient.inHireReach`); someone moved about is a PLAYER_UPDATE of theirs (`t.update`). How often a hireling
+  strikes is read off their `HireState.struckAt` a step of the clock at a time, which a blow sets as it is thrown
+  (their projectiles strike within a tick or two and are gone). `QuestPanelTest` has the hire's card with no window.
 - The MMO's own bots (design/mmo.md, *Bots*, whose *Tests* lists the cases): `WorldBotTest` (common/model)
   is their ids; `WorldBotsTest` (server/) a `SimMatch` made `persistent` on a zone of the test's own (open
   grass, a town with Captain Aldric and his rats' camp outside it, Sir Edric out in the wilds with his Ogres'
@@ -269,8 +284,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   whether it sets upon whoever it sees, standing where it is put until sent: `sendOn` a giver's quest,
   `sendAway`, `setUpon`), the zone keeping no numbers of its own (`populates = false`) but in the cases
   about the numbers, and reads what each is about (`doingOf`, `questOf`, `targetOf`, `fighting`, `describe`,
-  `aimOf`, `reactMsOf`, `campOf`, `sightsOf`, `sendExploring`, and the counts `handedIn`, `arrived`,
-  `departed`, `gaveUp`, `stranded`, `explored`). The mobs' and the town's strolls are seeded (`mobRandom`,
+  `aimOf`, `reactMsOf`, `campOf`, `sightsOf`, `sendExploring`, `decide` (what it does next, as after a quest handed
+  in), `hiringOf`, and the counts `handedIn`, `arrived`, `departed`, `gaveUp`, `stranded`, `explored`, `hired`); a bot
+  is given gold as its quests' pay comes (`GameInstance.botEarns`). The mobs' and the town's strolls are seeded (`mobRandom`,
   `townRandom`) and so are the bots' choices (`random`: `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays every
   case from another, which is how a case that passes on its seed by luck shows; nine passed, 2026-11-29);
   what a bot looses is read off the projectile tick as it sets off from beside it (`pressesOf`: a press is

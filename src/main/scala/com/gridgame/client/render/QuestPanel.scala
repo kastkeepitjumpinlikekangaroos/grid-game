@@ -2,6 +2,8 @@ package com.gridgame.client.render
 
 import com.gridgame.common.model.{Drink, ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
 
+import java.util.UUID
+
 /**
  * The cards the MMO's people and quests bring up over the HUD (drawn by hud/QuestPanelPainter; design/mmo.md,
  * *Quests*, *Shops*), one at a time:
@@ -22,7 +24,12 @@ import com.gridgame.common.model.{Drink, ItemType, Npc, NpcDef, QuestDef, QuestL
  *    press, until it is closed or we walk off;
  *  - **a tavern's bar**, from its barkeep we stand by (F, the same: [[openTavern]]): the shop's card with a
  *    row for each drink the tavern pours (a beer) and a Drink button, and at its foot our purse and how drunk
- *    we are. It stays up as we drink, one a press, as the shop's does.
+ *    we are. It stays up as we drink, one a press, as the shop's does;
+ *  - **a hire** (design/mmo.md, *Hirelings*), with one of a town's people we stand by (F, with nobody of the
+ *    zone's people and no chest in reach: [[openHire]]): who they are, what a hire is (an hour of them
+ *    walking with us and fighting beside us) and what it costs, and Hire or Not now; or, with our own hireling,
+ *    how long the hire has left, and Close or Dismiss, which takes a second press within three seconds as
+ *    giving a quest up does.
  *
  * Unlike the menu Esc brings up, a card here doesn't take the game away: the world goes on, any key
  * of the game closes it and does what it does (walking away closes it by itself), and only the mouse
@@ -57,6 +64,12 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   // The log's first row shown, of every row it has (`_total`): it scrolls when there are more than fit
   private var _first = 0
   private var _total = 0
+  // A hire's: whom it is with (one of a town's people, or our own hireling, by the id they go by here), the look
+  // they wear, whether they are ours, and until when Dismiss waits for its second press
+  private var _hireOf: UUID = _
+  private var _hireLook = -1
+  private var _ownHire = false
+  private var dismissArmedUntil = 0L
 
   /** Taking a quest, handing one in, giving one up, buying at a shop, a drink at a tavern: the client's
     * requests of the server. */
@@ -65,6 +78,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   var onAbandon: QuestDef => Unit = _ => ()
   var onBuy: ItemType => Unit = _ => ()
   var onDrink: Drink => Unit = _ => ()
+  /** Hiring one of a town's people (by the id they go by here), and letting our hireling go. */
+  var onHire: UUID => Unit = _ => ()
+  var onDismiss: UUID => Unit = _ => ()
 
   def mode: Int = _mode
   def isOpen: Boolean = _mode != Closed
@@ -72,6 +88,11 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   def isLog: Boolean = _mode == Log
   def isShop: Boolean = _mode == ShopCard
   def isTavern: Boolean = _mode == TavernCard
+  def isHire: Boolean = _mode == HireCard
+  /** The hire's: whom it is with, the look they wear, and whether they are ours already. */
+  def hireOf: UUID = _hireOf
+  def hireLook: Int = _hireLook
+  def ownHire: Boolean = _ownHire
   /** Where whoever we are talking to stands, who they are, and their quest (the talk's). */
   def npc: Npc = _npc
   def who: NpcDef = _who
@@ -158,6 +179,18 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     true
   }
 
+  /** A hire, with `who` (one of a town's people, or our own hireling: `own`), who wears `look` (design/mmo.md,
+    * *Hirelings*): whether there was anyone to talk to. Their offer, Hire or Not now; ours, Close or Dismiss. */
+  def openHire(who: UUID, look: Int, own: Boolean): Boolean = {
+    if (who == null || look < 0) return false
+    reset()
+    _hireOf = who
+    _hireLook = look
+    _ownHire = own
+    _mode = HireCard
+    true
+  }
+
   def toggleLog(): Unit = if (_mode == Log) close() else openLog()
 
   def close(): Unit = {
@@ -166,11 +199,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   }
 
   /** Each frame, before it is drawn: the talk is put away once we no longer stand by whoever it is
-    * with (`inReach`: we walked off, died, went through a gate), and either card once there is no
-    * world to have quests in. */
-  def frame(inReach: Npc, inWorld: Boolean): Unit = {
+    * with (`inReach`: we walked off, died, went through a gate; a hire's, `hireStillInReach`, whether whoever it
+    * is up for is still within a talk of us, alive, whoever else has come nearer: GameClient.inHireReach), and
+    * either card once there is no world to have quests in. */
+  def frame(inReach: Npc, inWorld: Boolean, hireStillInReach: Boolean = false): Unit = {
     if (_mode == Closed) return
     if (!inWorld) close()
+    else if (_mode == HireCard) { if (!hireStillInReach) close() }
     else if (_mode == Talk && _arrival) {
       if (!arrivalByKnown) { arrivalBy = inReach; arrivalByKnown = true }
       if ((inReach != null && inReach != arrivalBy) || clock() >= arrivalUntil) close()
@@ -184,6 +219,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     _hover = NoControl; _pressed = NoControl
     _focus = Primary; _focusVisible = false
     abandonArmed = -1; abandonArmedUntil = 0L
+    _hireOf = null; _hireLook = -1; _ownHire = false; dismissArmedUntil = 0L
     laidOut = false
   }
 
@@ -227,8 +263,12 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
 
   private def clearControls(): Unit = { var i = 0; while (i < ControlCount) { cw(i) = 0f; ch(i) = 0f; i += 1 } }
 
-  /** Does the talk have a second button (the offer's "Not now", a finished quest's "Later")? */
-  def hasSecondary: Boolean = _mode == Talk && { val s = stage; s == Offer || s == Ready }
+  /** Does the talk have a second button (the offer's "Not now", a finished quest's "Later"; a hire's "Not now",
+    * or with our own hireling "Dismiss")? */
+  def hasSecondary: Boolean = (_mode == Talk && { val s = stage; s == Offer || s == Ready }) || _mode == HireCard
+
+  /** Whether a hire's Dismiss has been pressed once and waits for its second press. */
+  def dismissArmed: Boolean = _mode == HireCard && _ownHire && clock() < dismissArmedUntil
 
   /** How wide the talk is in a window `screenW` units across: no more than leaves the middle of the
     * window, where we and whoever we talk to stand, clear of it. */
@@ -442,10 +482,11 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
 
   // ── The keyboard and a controller ──────────────────────────────────────
 
-  /** F, Enter or a pad's A: the main button of the talk (take it, hand it in, close); in the log, a shop and a
-    * tavern, whatever the keyboard is on (a shop's row: buy one; a tavern's: drink one), or close. */
+  /** F, Enter or a pad's A: the main button of the talk (take it, hand it in, close) and of a hire (hire them,
+    * or close); in the log, a shop and a tavern, whatever the keyboard is on (a shop's row: buy one; a tavern's:
+    * drink one), or close. */
   def activateMain(): Unit = {
-    if (_mode == Talk) activate(Primary)
+    if (_mode == Talk || _mode == HireCard) activate(Primary)
     else if (_mode == Log || _mode == ShopCard || _mode == TavernCard)
       activate(if (_focusVisible && _focus != NoControl) _focus else Primary)
   }
@@ -461,7 +502,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   def navigate(dx: Int, dy: Int): Unit = {
     if (!isOpen) return
     _focusVisible = true
-    if (_mode == Talk) {
+    if (_mode == Talk || _mode == HireCard) {
       if (dx != 0 && hasSecondary) _focus = if (dx > 0) Primary else Secondary
       else if (_focus == NoControl) _focus = Primary
     } else if (_mode == ShopCard || _mode == TavernCard) {
@@ -518,7 +559,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
         case Ready => onTurnIn(_quest)
         case _ =>
       }
+      // A hire: hire them (ours: close)
+      if (_mode == HireCard && !_ownHire && _hireOf != null) onHire(_hireOf)
       close()
+    } else if (id == Secondary && _mode == HireCard && _ownHire) {
+      // Letting our hireling go: a second press within AbandonConfirmMs, as giving a quest up
+      if (dismissArmed) { onDismiss(_hireOf); close() }
+      else dismissArmedUntil = clock() + AbandonConfirmMs
     } else if (id == Secondary) close()
     else if (_mode == ShopCard) {
       // One of the item a row sells, asked of the server; the card stays up for more
@@ -550,6 +597,7 @@ object QuestPanel {
   final val Log = 2
   final val ShopCard = 3
   final val TavernCard = 4
+  final val HireCard = 5
 
   // Where we are with the quest of whoever we talk to
   final val Offer = 0

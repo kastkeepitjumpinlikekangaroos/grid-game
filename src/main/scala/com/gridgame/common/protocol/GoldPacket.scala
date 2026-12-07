@@ -38,11 +38,53 @@ object GoldAction {
   val DRANK: Byte = 10
   /** Server -> the player whose DRINK it refused, and why ([[ShopRefusal]]: HAD_ENOUGH among them). */
   val DRINK_REFUSED: Byte = 11
+  /** Client -> its zone's server: hire the townsperson [44-59], whom I stand by, for the price I was shown
+    * (design/mmo.md, *Hirelings*). Hired, the server says so with a PURSE that HIRED, and a HIRELING. */
+  val HIRE: Byte = 12
+  /** Server -> the player whose HIRE it refused, and why ([[ShopRefusal]]: PARTY_FULL and WANTED among
+    * them), [44-59] the townsperson they asked for. */
+  val HIRE_REFUSED: Byte = 13
+  /** Server -> the hirer alone: one of their hirelings as the hire stands ([22] what changed, [[HireChange]];
+    * [39] the look they wear, a character's id; [40-43] how long the hire has left, in ms; [44-59] the id they go
+    * by in this zone, zero once the hire is over; [60] their place in the hirer's party, `Hireling.isPlace`). */
+  val HIRELING: Byte = 14
+  /** Client -> its zone's server: let the hireling in [60]'s place of my party go, wherever I am; the hire is
+    * over. */
+  val DISMISS: Byte = 15
 
-  def isOne(action: Byte): Boolean = action >= PURSE && action <= DRINK_REFUSED
+  def isOne(action: Byte): Boolean = action >= PURSE && action <= DISMISS
 
   /** What a client may send. */
-  def isRequest(action: Byte): Boolean = action == OPEN || action == BUY || action == DRINK
+  def isRequest(action: Byte): Boolean =
+    action == OPEN || action == BUY || action == DRINK || action == HIRE || action == DISMISS
+}
+
+/** What a HIRELING says changed (design/mmo.md, *Hirelings*). */
+object HireChange {
+  /** Nothing: the hire as it stands, told again to an arrival through a gate or a door. */
+  val SYNC: Byte = 0
+  /** Hired just now. */
+  val HIRED: Byte = 1
+  /** Killed: the hire is over. */
+  val FELL: Byte = 2
+  /** The hour is up: the hire is over, and they have gone home. */
+  val EXPIRED: Byte = 3
+  /** Let go by their hirer: the hire is over. */
+  val DISMISSED: Byte = 4
+
+  def isOne(change: Byte): Boolean = change >= SYNC && change <= DISMISSED
+
+  /** Is the hire over after a HIRELING that says this? */
+  def isOver(change: Byte): Boolean = change == FELL || change == EXPIRED || change == DISMISSED
+
+  def nameOf(change: Byte): String = change match {
+    case SYNC => "sync"
+    case HIRED => "hired"
+    case FELL => "fell"
+    case EXPIRED => "expired"
+    case DISMISSED => "dismissed"
+    case _ => "unknown"
+  }
 }
 
 /** What a PURSE is the news of: where its gold came from, or went. A client says each differently,
@@ -65,8 +107,11 @@ object GoldSource {
     * drink (a `Drink`'s id), where the barkeep's cell, and [40-43] how long they are drunk for now
     * (design/mmo.md, *Taverns*). */
   val DRANK: Byte = 6
+  /** The player hired one of a town's people: the packet's amount is what it cost, its item the look they
+    * wear (a character's id), and where the townsperson's cell (design/mmo.md, *Hirelings*). */
+  val HIRED: Byte = 7
 
-  def isOne(source: Byte): Boolean = source >= SYNC && source <= DRANK
+  def isOne(source: Byte): Boolean = source >= SYNC && source <= HIRED
 
   /** Did the purse grow by the packet's amount? */
   def isGain(source: Byte): Boolean = source == GROUND || source == QUEST || source == CHEST
@@ -91,8 +136,9 @@ object ChestRefusal {
   }
 }
 
-/** Why the server refused to sell something at a shop (design/mmo.md, *Shops*), or to pour a drink at a
-  * tavern (*Taverns*: its barkeep is the keeper, a drink the thing sold). */
+/** Why the server refused to sell something at a shop (design/mmo.md, *Shops*), to pour a drink at a
+  * tavern (*Taverns*: its barkeep is the keeper, a drink the thing sold), or to have one of a town's people
+  * hired (*Hirelings*: the townsperson the keeper, their hour the thing sold). */
 object ShopRefusal {
   /** The player stands by no shopkeeper of this zone (none here, or too far from them); for a drink, by no
     * barkeep. */
@@ -111,8 +157,13 @@ object ShopRefusal {
   /** A drink: the player has had as many as a barkeep pours anyone at once (`Tavern.MostDrinks`), and gets
     * no more until one wears off. */
   val HAD_ENOUGH: Byte = 6
+  /** A hire: as many walk with the player for hire already as walk with anyone (Hireling.MostAtOnce:
+    * design/mmo.md, *Hirelings*). */
+  val PARTY_FULL: Byte = 7
+  /** A hire: the town wants the player, and none of its people will work for them. */
+  val WANTED: Byte = 8
 
-  def isOne(why: Byte): Boolean = why >= TOO_FAR && why <= HAD_ENOUGH
+  def isOne(why: Byte): Boolean = why >= TOO_FAR && why <= WANTED
 
   def nameOf(why: Byte): String = why match {
     case TOO_FAR => "by no shopkeeper"
@@ -122,24 +173,27 @@ object ShopRefusal {
     case DEAD => "dead"
     case PRICE => "not the price shown"
     case HAD_ENOUGH => "had enough"
+    case PARTY_FULL => "as many hired as walk with anyone"
+    case WANTED => "wanted by the town"
     case _ => "unknown"
   }
 }
 
 /**
- * Gold in the MMO's world (design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*): the server's word on a
- * player's purse, to that player alone; gold lying on the ground and its taking, and where the zone's chest
- * stands and its opening, to whoever is in sight of them; a client asking to open the chest, to buy
- * something at a shop or to be poured a drink at a tavern, and the server refusing; and a drink drunk, to
- * whoever is in sight of the drinker. By TCP.
+ * Gold in the MMO's world (design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*, *Hirelings*): the server's
+ * word on a player's purse, to that player alone; gold lying on the ground and its taking, and where the zone's
+ * chest stands and its opening, to whoever is in sight of them; a client asking to open the chest, to buy
+ * something at a shop, to be poured a drink at a tavern or to hire one of a town's people (and to let them go),
+ * and the server refusing; a drink drunk, to whoever is in sight of the drinker; and a hireling as their hire
+ * stands, to their hirer alone. By TCP.
  *
  * {{{
  * [21]     action (GoldAction)
  * [22]     PURSE: what the gold came from, or went to (GoldSource); CHEST: how many of its guards are
- *          alive; REFUSED: why (ChestRefusal); BUY_REFUSED, DRINK_REFUSED: why (ShopRefusal); DRANK: how
- *          drunk the drinker is now (Tavern's level)
+ *          alive; REFUSED: why (ChestRefusal); BUY_REFUSED, DRINK_REFUSED, HIRE_REFUSED: why (ShopRefusal);
+ *          DRANK: how drunk the drinker is now (Tavern's level); HIRELING: what changed (HireChange)
  * [23-26]  CHEST, OPENED, OPEN, REFUSED: the chest's number in its zone; PILE, TAKEN: the pile's
- * [27-30]  PURSE: all the player's gold now; PILE: how long ago it fell, in ms; BUY, DRINK: the price
+ * [27-30]  PURSE: all the player's gold now; PILE: how long ago it fell, in ms; BUY, DRINK, HIRE: the price
  *          the player was shown
  * [31-34]  PURSE: how much of it was just earned, dropped or spent; OPENED: how much was in the chest;
  *          PILE, TAKEN: how much lies there, or lay
@@ -147,9 +201,15 @@ object ShopRefusal {
  * [37-38]  the player fell, the shopkeeper or the barkeep stands); CHEST, OPENED, PILE, TAKEN: where it
  *          stands or lies; DRANK: where the drinker stands (x, then y)
  * [39]     BUY, BUY_REFUSED, a PURSE that SPENT: the item (its ItemType id); DRINK, DRINK_REFUSED, DRANK,
- *          a PURSE that DRANK: the drink (a Drink's id)
- * [40-43]  DRANK, a PURSE that DRANK: how long the drinker is drunk for now, in ms
- * [44-63]  zero
+ *          a PURSE that DRANK: the drink (a Drink's id); HIRELING, a PURSE that HIRED: the look the hireling
+ *          wears (a character's id)
+ * [40-43]  DRANK, a PURSE that DRANK: how long the drinker is drunk for now, in ms; HIRELING: how long the
+ *          hire has left, in ms
+ * [44-59]  HIRE, HIRE_REFUSED: the townsperson asked for; HIRELING: the id the hireling goes by in this zone
+ *          (zero once the hire is over); zero otherwise
+ * [60]     HIRELING, DISMISS: the hireling's place in their hirer's party (0 to Hireling.MostAtOnce - 1);
+ *          zero otherwise
+ * [61-63]  zero
  * }}}
  */
 class GoldPacket(
@@ -164,7 +224,9 @@ class GoldPacket(
     val x: Int = 0,
     val y: Int = 0,
     val item: Byte = 0,
-    val drunkMs: Int = 0
+    val drunkMs: Int = 0,
+    val who: UUID = null,
+    val place: Byte = 0
 ) extends Packet(PacketType.GOLD, sequenceNumber, playerId, timestamp) {
 
   def getAction: Byte = action
@@ -190,6 +252,16 @@ class GoldPacket(
   def getPrice: Int = total
   /** On a DRANK or a PURSE that DRANK: how long the drinker is drunk for now, in ms. */
   def getDrunkMs: Int = drunkMs
+  /** On a HIRELING: how long the hire has left, in ms. */
+  def getHireMs: Int = drunkMs
+  /** On a HIRELING or a PURSE that HIRED: the look the hireling wears (a character's id). */
+  def getLook: Byte = item
+  /** On a HIRE or a HIRE_REFUSED: the townsperson asked for; on a HIRELING, the id the hireling goes by in this
+    * zone. Null for none. */
+  def getWho: UUID = who
+  /** On a HIRELING or a DISMISS: the hireling's place in their hirer's party (Hireling.isPlace holds for a good
+    * one: a client's is held to it). */
+  def getPlace: Int = place
 
   override def serialize(): Array[Byte] = {
     val buffer = SerializeUtil.acquireBuffer()
@@ -216,11 +288,18 @@ class GoldPacket(
     // [39] the item bought, asked for or refused (or the drink)
     buffer.put(item)
 
-    // [40-43] how long a drinker is drunk for now
+    // [40-43] how long a drinker is drunk for now (or a hire has left)
     buffer.putInt(drunkMs)
 
-    // [44-63] Reserved
-    buffer.put(new Array[Byte](20))
+    // [44-59] the townsperson asked for, or the hireling
+    buffer.putLong(if (who != null) who.getMostSignificantBits else 0L)
+    buffer.putLong(if (who != null) who.getLeastSignificantBits else 0L)
+
+    // [60] the hireling's place in their hirer's party
+    buffer.put(place)
+
+    // [61-63] Reserved
+    buffer.put(new Array[Byte](3))
 
     buffer.array().clone()
   }
@@ -229,6 +308,7 @@ class GoldPacket(
     case GoldAction.PURSE =>
       if (word == GoldSource.SPENT) s"GoldPacket{PURSE $total (-$amount for item $item) at ($x,$y)}"
       else if (word == GoldSource.DRANK) s"GoldPacket{PURSE $total (-$amount for drink $item, drunk ${drunkMs}ms) at ($x,$y)}"
+      else if (word == GoldSource.HIRED) s"GoldPacket{PURSE $total (-$amount for a hireling as $item) at ($x,$y)}"
       else s"GoldPacket{PURSE $total (+$amount) at ($x,$y)}"
     case GoldAction.CHEST => s"GoldPacket{CHEST #$chest at ($x,$y), $word guard(s)}"
     case GoldAction.OPENED => s"GoldPacket{OPENED #$chest at ($x,$y), $amount gold}"
@@ -240,6 +320,10 @@ class GoldPacket(
     case GoldAction.DRINK => s"GoldPacket{DRINK drink $item for $total}"
     case GoldAction.DRANK => s"GoldPacket{DRANK drink $item at ($x,$y): level $word for ${drunkMs}ms}"
     case GoldAction.DRINK_REFUSED => s"GoldPacket{DRINK_REFUSED drink $item: ${ShopRefusal.nameOf(word)}}"
+    case GoldAction.HIRE => s"GoldPacket{HIRE $who for $total}"
+    case GoldAction.HIRE_REFUSED => s"GoldPacket{HIRE_REFUSED $who: ${ShopRefusal.nameOf(word)}}"
+    case GoldAction.HIRELING => s"GoldPacket{HIRELING #$place ${HireChange.nameOf(word)}: $who as $item, ${drunkMs}ms left}"
+    case GoldAction.DISMISS => s"GoldPacket{DISMISS #$place}"
     case _ => s"GoldPacket{REFUSED #$chest: ${ChestRefusal.nameOf(word)}}"
   }
 }
@@ -305,6 +389,31 @@ object GoldPacket {
   def drankPurse(sequenceNumber: Int, playerId: UUID, total: Int, spent: Int, drink: Byte, x: Int, y: Int, drunkMs: Int): GoldPacket =
     new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.PURSE, GoldSource.DRANK, 0, total, spent, x, y,
       drink, drunkMs)
+
+  /** A client asking to hire the townsperson `folk`, whom it stands by, at the `price` it was shown
+    * (design/mmo.md, *Hirelings*). */
+  def hire(sequenceNumber: Int, playerId: UUID, folk: UUID, price: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.HIRE, 0, 0, price, 0, 0, 0, 0, 0, folk)
+
+  /** The server refusing to have `folk` hired, and why (ShopRefusal). */
+  def hireRefused(sequenceNumber: Int, playerId: UUID, folk: UUID, why: Byte): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.HIRE_REFUSED, why, 0, 0, 0, 0, 0, 0, 0, folk)
+
+  /** The server's word on `playerId`'s purse as they hire one of a town's people wearing `look`, standing at
+    * (x, y), for `spent`: all they have left. */
+  def hiredPurse(sequenceNumber: Int, playerId: UUID, total: Int, spent: Int, look: Byte, x: Int, y: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.PURSE, GoldSource.HIRED, 0, total, spent, x, y, look)
+
+  /** One of `playerId`'s hirelings as their hire stands, to them alone: their `place` in the party, what changed
+    * (HireChange), the id they go by in this zone (null once the hire is over), the look they wear and how long
+    * the hire has left. */
+  def hireling(sequenceNumber: Int, playerId: UUID, place: Int, change: Byte, hireling: UUID, look: Byte, msLeft: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.HIRELING, change, 0, 0, 0, 0, 0, look,
+      Math.max(0, msLeft), hireling, place.toByte)
+
+  /** A client letting the hireling in `place` of its party go. */
+  def dismiss(sequenceNumber: Int, playerId: UUID, place: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.DISMISS, place = place.toByte)
 
   /** `playerId` has just drunk `drink` standing at (x, y), and is now `level` drunk (Tavern's) for `drunkMs`:
     * to whoever is in sight of them. */

@@ -957,4 +957,67 @@ class RealNetworkTest {
     waitUntil("the world to close")(!gi.isRunning && server.lobbyManager.worldLobby == null)
   }
 
+
+  @Test def aPlayerHiresOneOfTheTownsPeopleWhoWalksWithHerSeenByAnotherAndLetsThemGo(): Unit = {
+    // design/mmo.md, *Hirelings*: over real sockets, one of the Citadel's people hired for her gold, walking with
+    // her as both ends say, seen by Bob as someone's hireling, and let go
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"hire_a$run", port)
+    val (bob, bobId) = player(s"hire_b$run", port)
+    for (c <- Seq(alice, bob)) { c.selectCharacter(CharacterId.Ranger.id); c.joinMmo() }
+    waitUntil("both in the world")(Seq(alice, bob).forall(c =>
+      c.clientState == ClientState.PLAYING && c.isPlaced && c.getWorld.regions.nonEmpty))
+    val town = E2EServer.world(server)
+    E2EServer.earn(town, aliceId, com.gridgame.common.model.Hireling.Price + 100)
+    waitUntil("her gold")(alice.gold == com.gridgame.common.model.Hireling.Price + 100)
+    // One of the town's people, and Alice put down beside them, where she sees them
+    val folk = E2EServer.townsfolk(town).minBy(f => Math.hypot(f.getPosition.getX - town.world.hub.x, f.getPosition.getY - town.world.hub.y))
+    def besideThem(): Unit = {
+      val at = folk.getPosition
+      val spot = (1 to 3).iterator.flatMap(d => Seq((at.getX + d, at.getY), (at.getX - d, at.getY), (at.getX, at.getY + d)))
+        .find { case (x, y) => town.world.isWalkable(x, y) }.get
+      E2EServer.putDown(town, aliceId, new Position(spot._1, spot._2))
+      waitUntil("alice beside them")(alice.getLocalPosition == new Position(spot._1, spot._2) && alice.findPlayer(folk.getId) != null)
+    }
+    besideThem()
+    // Asked as F would: the nearest of the town's people within a talk, hired for its price
+    var hired = false
+    var tries = 0
+    while (!hired && tries < 5) {
+      besideThem()
+      val near = alice.hireInReach
+      if (near != null && Townsfolk.is(near.getId)) {
+        assertTrue(alice.hireFolk(near))
+        try { waitUntil("hired", 3000)(alice.hasHireling); hired = true } catch { case _: AssertionError => }
+      }
+      tries += 1
+    }
+    assertTrue("hired", hired)
+    waitUntil("her purse and her hireling, by the server's word")(alice.gold == 100 && alice.party(0) != null && alice.party(0).id != null)
+    val them = E2EServer.hirelingOf(town, aliceId)
+    assertNotNull(them)
+    assertEquals("the id both ends know them by, in the first place of her party", them.getId, alice.party(0).id)
+    assertEquals(1, alice.hireCount)
+    assertEquals(100, E2EServer.gold(town, aliceId))
+    assertTrue(Hireling.is(them.getId))
+    assertEquals(com.gridgame.client.game.Gold.Hired, alice.goldNotice.kind)
+    waitUntil("alice sees them, wearing the look")(alice.findPlayer(them.getId) != null &&
+      alice.findPlayer(them.getId).getCharacterId == them.getCharacterId)
+    // Bob, put down near her, sees them as someone's hireling, not his
+    E2EServer.putDown(town, bobId, new Position(alice.getLocalPosition.getX + 4, alice.getLocalPosition.getY + 2))
+    waitUntil("bob sees them")(bob.findPlayer(them.getId) != null)
+    assertFalse(bob.isOurHireling(them.getId))
+    assertFalse(bob.hasHireling)
+    // Let go: gone on both ends, and from Bob's sight
+    assertTrue(alice.dismissHireling(them.getId))
+    waitUntil("the hire over for her")(!alice.hasHireling)
+    assertEquals(com.gridgame.client.game.Gold.Dismissed, alice.goldNotice.kind)
+    waitUntil("gone on the server")(E2EServer.hirelingOf(town, aliceId) == null)
+    waitUntil("and from bob's sight")(bob.findPlayer(them.getId) == null)
+    assertEquals("the gold spent", 100, alice.gold)
+  }
 }

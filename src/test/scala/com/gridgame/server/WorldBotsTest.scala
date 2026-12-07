@@ -447,6 +447,104 @@ class WorldBotsTest {
     assertFalse("and not twelve off", bots.holdsFire(bot.getId, alice, abilities = true))
   }
 
+  @Test def aBotSavesItsGoldForAHirelingAndHiresOneOfItsTown(): Unit = Sim() { clock =>
+    // The owner (2026-12-07): "bots should aim to spend their gold on hiring a hirling"
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    assertTrue("its town has people to hire", gi.townStates.exists(_.folk.nonEmpty))
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    // Short of the price: on with its quests
+    gi.botEarns(bot, Hireling.Price - 1, WildX, WildY)
+    bots.decide(bot.getId)
+    assertNotEquals("short of a hire", WorldBots.Hiring, bots.doingOf(bot.getId))
+    // The price of one in its purse: off to its town, by one of its people a moment, and one walks with it
+    gi.botEarns(bot, 1, WildX, WildY)
+    bots.decide(bot.getId)
+    assertEquals(WorldBots.Hiring, bots.doingOf(bot.getId))
+    m.advance(200)
+    val folk = bots.hiringOf(bot.getId)
+    assertNotNull("the nearest of its town's people", folk)
+    assertTrue(Townsfolk.is(folk.getId))
+    assertTrue(s"hired: ${bots.describe(bot.getId)}", playUntil(m, 90000)(gi.partySize(bot.getId) == 1))
+    assertEquals("once", 1, bots.hired)
+    assertEquals("the gold spent", 0, gi.goldOf(bot.getId))
+    val h = gi.hirelingsOf(bot.getId).head
+    assertTrue(Hireling.is(h.getId))
+    assertNotEquals("and on with its quests", WorldBots.Hiring, bots.doingOf(bot.getId))
+    // Its hireling walks with it
+    m.advance(10000)
+    assertTrue(s"with it: ${cells(h, bot)} cells off", !h.isDead && cells(h, bot) <= Hireling.CatchUpCells)
+    // The price again: another, as a player may have (the owner, 2026-12-07: "bots should be allowed to hire up to
+    // the same 6 limit as players")
+    gi.botEarns(bot, Hireling.Price, WildX, WildY)
+    bots.decide(bot.getId)
+    assertEquals("a second", WorldBots.Hiring, bots.doingOf(bot.getId))
+    assertTrue(s"hired again: ${bots.describe(bot.getId)}", playUntil(m, 90000)(gi.partySize(bot.getId) == 2))
+    assertEquals(2, bots.hired)
+    // Six of them, as many as a player may have: the price again, and it takes a quest
+    val folk2 = gi.townStates.flatMap(_.folk).head.player
+    while (gi.partySize(bot.getId) < Hireling.MostAtOnce) {
+      bot.setPosition(new Position(folk2.getPosition.getX + 2, folk2.getPosition.getY))
+      gi.botEarns(bot, Hireling.Price, WildX, WildY)
+      assertTrue(gi.botHires(bot, folk2.getId))
+    }
+    gi.botEarns(bot, Hireling.Price, WildX, WildY)
+    bots.decide(bot.getId)
+    assertNotEquals("six at the most", WorldBots.Hiring, bots.doingOf(bot.getId))
+    assertEquals(Hireling.MostAtOnce, gi.partySize(bot.getId))
+    // (and whatever it picked up on its walks besides)
+    assertTrue(s"its gold kept: ${gi.goldOf(bot.getId)}", gi.goldOf(bot.getId) >= Hireling.Price)
+  }
+
+  @Test def aBotWhoseTownIsAfterItOrWithNobodyToHireGoesOnWithItsQuests(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val bot = bots.addBot(WildX, WildY, CharacterId.Ranger)
+    gi.botEarns(bot, Hireling.Price, WildX, WildY)
+    // Wanted by its town: its people won't work for it
+    gi.townStates.foreach(_.folk.foreach(t => gi.registry.struck(bot.getId, t.player, 1)))
+    assertTrue(gi.isWanted(bot.getId))
+    bots.decide(bot.getId)
+    assertNotEquals("wanted", WorldBots.Hiring, bots.doingOf(bot.getId))
+    m.advance(Townsfolk.WantedMs + 1000)
+    assertFalse(gi.isWanted(bot.getId))
+    // Its town's people all dead: nobody to hire, given up and on with its quests, not tried again a while
+    gi.townStates.foreach(_.folk.foreach(t => t.player.setHealth(0)))
+    bots.decide(bot.getId)
+    m.advance(500)
+    assertNotEquals("nobody to hire", WorldBots.Hiring, bots.doingOf(bot.getId))
+    assertEquals(0, gi.partySize(bot.getId))
+    assertEquals("its gold kept", Hireling.Price, gi.goldOf(bot.getId))
+  }
+
+  @Test def aBotHoldsNoFireForItsOwnHirelingWhomItsBlowsPassThrough(): Unit = Sim() { clock =>
+    val (m, bots) = zone(clock)
+    val gi = m.instance
+    val folk = gi.townStates.flatMap(_.folk).head.player
+    val fp = folk.getPosition
+    val bot = bots.addBot(fp.getX + 2, fp.getY, CharacterId.Ranger)
+    gi.botEarns(bot, Hireling.Price, fp.getX, fp.getY)
+    // (A bot's way to a hire is a bot's: a player standing there with the gold asks as their client does)
+    val carol = m.join(CharacterId.Monk, fp.getX - 2, fp.getY)
+    gi.layGold(fp.getX - 2, fp.getY, Hireling.Price)
+    clock.advance(com.gridgame.common.model.Gold.SettleMs)
+    m.tick()
+    assertEquals("the gold for it", Hireling.Price, gi.goldOf(carol.getId))
+    assertFalse("no player's", gi.botHires(carol, folk.getId))
+    assertEquals(0, gi.partySize(carol.getId))
+    assertTrue("hired, standing by them", gi.botHires(bot, folk.getId))
+    val h = gi.hirelingsOf(bot.getId).head
+    assertTrue("its blows pass through them", gi.isTeammate(bot.getId, h.getId))
+    // Out in the wilds: someone it fights down the line, its hireling on the line between
+    bot.setPosition(new Position(WildX, WildY))
+    val alice = m.join(CharacterId.Spaceman, WildX + 20, WildY)
+    h.setPosition(new Position(WildX + 10, WildY))
+    assertFalse("its own hireling in the way: it fires", bots.holdsFire(bot.getId, alice, abilities = false))
+    // Anyone else's there, it holds
+    val bob = m.join(CharacterId.Monk, WildX + 10, WildY + 1)
+    assertTrue("a bystander in the way: it holds", bots.holdsFire(bot.getId, alice, abilities = false))
+  }
+
   @Test def aBotComesUpToACampSomeoneElseIsAtAndLeavesItThem(): Unit = Sim() { clock =>
     // A camp is the first comer's, as players leave it them; but a player sees whether anyone is at a
     // camp only as they come up to it, and so does a bot (it used to know from across the zone, and

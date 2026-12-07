@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Escort, ItemType, MatchOpening, NpcDef, QuestState, Tavern}
+import com.gridgame.common.model.{Escort, Hireling, ItemType, MatchOpening, NpcDef, QuestState, Tavern, Townsfolk}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -643,7 +643,7 @@ class PacketRoundTripTest {
       assertTrue(ShopRefusal.isOne(why))
     }
     assertEquals("each refusal its own words", whys.size, whys.map(ShopRefusal.nameOf).distinct.size)
-    assertFalse(ShopRefusal.isOne(7))
+    assertFalse(ShopRefusal.isOne(9))
     // A tavern (design/mmo.md, *Taverns*): asking for a drink at the price shown, the purse as it is poured (what
     // it cost, which drink, where the barkeep stands, how long it leaves the drinker drunk), everyone in sight
     // told it was drunk (by whom, where, how drunk now and for how long), and a refusal of it, why and of what
@@ -677,7 +677,8 @@ class PacketRoundTripTest {
       assertTrue(ShopRefusal.isOne(why))
     }
     assertEquals("had enough its own words", whys.size + 1, (whys :+ ShopRefusal.HAD_ENOUGH).map(ShopRefusal.nameOf).distinct.size)
-    // Every action's packet has nothing past [43]: the drunk's time is the last of it
+    // An action that names nobody has nothing past [43]: the drunk's time is the last of it (a hire's [44-59]
+    // name whom: aGoldPacketCarriesAHire)
     val drankBytes = GoldPacket.drank(25, other, Tavern.Beer.id, 14, 7, Tavern.Drunk, 0x01020304).serialize()
     assertEquals(Seq[Byte](1, 2, 3, 4), drankBytes.slice(40, 44).toSeq)
     assertTrue(drankBytes.slice(44, 64).forall(_ == 0))
@@ -687,6 +688,62 @@ class PacketRoundTripTest {
     val bytes = GoldPacket.open(13, id, 1).serialize()
     bytes(21) = 77
     try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
+  }
+
+  @Test def aGoldPacketCarriesAHire(): Unit = {
+    // design/mmo.md, *Hirelings*: asking to hire one of a town's people (whom, at the price shown), the purse as
+    // they are hired (what it cost, the look they wear, where they stood), a hireling as the hire stands (their
+    // place in the party, what changed, the id they go by, the look, how long is left), a refusal (why, of whom),
+    // and letting one go (by their place)
+    val folk = Townsfolk.id(17)
+    val ask = trip(GoldPacket.hire(30, id, folk, Hireling.Price))
+    assertEquals(GoldAction.HIRE, ask.getAction)
+    assertTrue("what a client may ask", GoldAction.isRequest(ask.getAction))
+    assertEquals((id, folk, Hireling.Price), (ask.getPlayerId, ask.getWho, ask.getPrice))
+    val hiredPurse = trip(GoldPacket.hiredPurse(31, id, 950, Hireling.Price, 47.toByte, 302, 288))
+    assertEquals((GoldAction.PURSE, GoldSource.HIRED), (hiredPurse.getAction, hiredPurse.getWord))
+    assertTrue(GoldSource.isOne(GoldSource.HIRED))
+    assertFalse("spending is no gain", GoldSource.isGain(GoldSource.HIRED))
+    assertEquals((950, Hireling.Price, 47.toByte, 302, 288), (hiredPurse.getTotal, hiredPurse.getAmount, hiredPurse.getLook,
+      hiredPurse.getX, hiredPurse.getY))
+    val hireling = Hireling.id(5)
+    for (change <- HireChange.SYNC to HireChange.DISMISSED; ms <- Seq(0, 1, Hireling.ForMs.toInt, Int.MaxValue);
+         place <- 0 until Hireling.MostAtOnce) {
+      val told = trip(GoldPacket.hireling(32, id, place, change.toByte, if (HireChange.isOver(change.toByte)) null else hireling, 47.toByte, ms))
+      assertEquals(GoldAction.HIRELING, told.getAction)
+      assertFalse(GoldAction.isRequest(told.getAction))
+      assertTrue(HireChange.isOne(change.toByte))
+      assertEquals((place, change.toByte, 47.toByte, ms), (told.getPlace, told.getWord, told.getLook, told.getHireMs))
+      assertEquals("whom, while it runs; nobody once it is over", if (HireChange.isOver(change.toByte)) null else hireling, told.getWho)
+    }
+    assertEquals("each change its own words", 5, (HireChange.SYNC to HireChange.DISMISSED).map(c => HireChange.nameOf(c.toByte)).distinct.size)
+    assertEquals(Seq(HireChange.FELL, HireChange.EXPIRED, HireChange.DISMISSED),
+      (HireChange.SYNC to HireChange.DISMISSED).map(_.toByte).filter(HireChange.isOver))
+    val whys = Seq(ShopRefusal.TOO_FAR, ShopRefusal.NOT_SOLD, ShopRefusal.POOR, ShopRefusal.DEAD, ShopRefusal.PRICE,
+      ShopRefusal.PARTY_FULL, ShopRefusal.WANTED)
+    for (why <- whys) {
+      val no = trip(GoldPacket.hireRefused(33, id, folk, why))
+      assertEquals(GoldAction.HIRE_REFUSED, no.getAction)
+      assertFalse(GoldAction.isRequest(no.getAction))
+      assertEquals((why, folk), (no.getWord, no.getWho))
+      assertTrue(ShopRefusal.isOne(why))
+    }
+    assertEquals("each refusal its own words", whys.size, whys.map(ShopRefusal.nameOf).distinct.size)
+    for (place <- 0 until Hireling.MostAtOnce) {
+      val let = trip(GoldPacket.dismiss(34, id, place))
+      assertEquals((GoldAction.DISMISS, id, null, place), (let.getAction, let.getPlayerId, let.getWho, let.getPlace))
+      assertTrue("what a client may ask", GoldAction.isRequest(let.getAction))
+    }
+    // A place no party has is read as it was written: the server's to refuse
+    assertEquals(-1, trip(GoldPacket.dismiss(34, id, -1)).getPlace)
+    assertFalse(Hireling.isPlace(-1) || Hireling.isPlace(Hireling.MostAtOnce))
+    // Whom, in [44-59], and the place in [60]; nothing past it
+    val bytes = GoldPacket.hire(35, id, new UUID(0x0102030405060708L, 0x090A0B0C0D0E0F10L), 300).serialize()
+    assertEquals((1 to 16).map(_.toByte), bytes.slice(44, 60).toSeq)
+    assertTrue(bytes.slice(60, 64).forall(_ == 0))
+    val placed = GoldPacket.hireling(36, id, 5, HireChange.SYNC, hireling, 47.toByte, 1000).serialize()
+    assertEquals(5.toByte, placed(60))
+    assertTrue(placed.slice(61, 64).forall(_ == 0))
   }
 
   @Test def aProblemReportCarriesWhatEachOfItsStepsNeeds(): Unit = {

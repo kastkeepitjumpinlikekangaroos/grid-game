@@ -320,11 +320,14 @@ class Player(
 
   def setCharacterId(id: Byte): Unit = {
     this.characterId = id
-    // The character's own, but for one of a town's people or a traveller walking with someone, who
-    // wear a character's look and are tougher than it (Townsfolk.healthOf, Escort.healthOf): both ends
-    // ask here, so a health bar has the right whole
+    // The character's own, but for one of a town's people, a traveller walking with someone or a hireling,
+    // who wear a character's look and are tougher than it (Townsfolk.healthOf, Escort.healthOf,
+    // Hireling.healthOf): both ends ask here, so a health bar has the right whole
     val look = CharacterDef.get(id)
-    this.maxHealth = if (Escort.is(this.id)) Escort.healthOf(look) else Townsfolk.healthOf(this.id, look)
+    this.maxHealth =
+      if (Escort.is(this.id)) Escort.healthOf(look)
+      else if (Hireling.is(this.id)) Hireling.healthOf(look)
+      else Townsfolk.healthOf(this.id, look)
   }
 
   def getTeamId: Byte = teamId

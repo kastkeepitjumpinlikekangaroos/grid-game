@@ -58,6 +58,11 @@ private[bots] final class Wanderer(val player: Player, val aggressive: Boolean, 
   var lingerUntil = 0L
   /** Standing (talking to a giver, idling, mending) until then. */
   var waitUntil = 0L
+  /** Hiring (WorldBots.Hiring): the one of its town's people it is walking up to, since when it has been about a
+    * hire, and when it last gave one up (none is tried again for WorldBots.HireAgainMs). */
+  var hireOf: Player = _
+  var hireSince = 0L
+  var hireGaveUpAt = 0L
   /** The quest it is acting out, how many of its mob it has killed and means to kill, the camp it is
     * clearing or walking to, and the last it cleared. */
   var errand: Errand = _
@@ -180,6 +185,12 @@ private[bots] final class Wanderer(val player: Player, val aggressive: Boolean, 
  *    fight, it brings its aim round first; it presses one thing at a time (`oneAtATime`), aims where it saw
  *    its target a moment ago (`see`), and holds each move in a fight as a key is held, dropping it as soon as
  *    something comes too near (`fightStep`), and walks a stretch of its way at a time (`walkStep`).
+ *  - **It saves its gold for a hireling** (design/mmo.md, *Hirelings*; the owner's ask, 2026-12-07): the one thing
+ *    it spends gold on. Deciding what to do next with the price of one in its purse (Hireling.Price) and fewer than
+ *    `MostHired` walking with it, it goes to the nearest of its town's people, stands by them a moment as a player
+ *    talks, and hires them (`hireSomeone`: GameInstance.botHires, judged as a player's hire is), someone else if
+ *    they stroll off or can't be got to, giving up after `HireGiveUpMs`. Its hireling walks and fights with it as
+ *    with anyone, and goes with it.
  *  - **It mends when hurt**, out of reach of the camps, and walks off a fight with a player it is
  *    losing, toward its town, where whoever follows it in and strikes it is the town's to deal with.
  *  - **It dies as anyone does**, dropping all the gold it carried where it fell (Gold), and comes back
@@ -261,6 +272,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   @volatile private[server] var gaveUp = 0
   @volatile private[server] var stranded = 0
   @volatile private[server] var explored = 0
+  /** How many hirelings its bots have hired (the tests' and the benches'). */
+  @volatile private[server] var hired = 0
 
   /** Its bots, as they stand (the tests'). */
   private[server] def bots: Seq[Player] = { val out = Seq.newBuilder[Player]; wanderers.forEach(w => out += w.player); out.result() }
@@ -352,6 +365,18 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     w != null && explore(w, GameClock.now())
   }
 
+  /** The bot `id` decides what to do next, as it does once a quest is handed in (the tests'). */
+  private[server] def decide(id: UUID): Unit = {
+    val w = find(id)
+    if (w != null) takeNext(w, GameClock.now())
+  }
+
+  /** The one of its town's people the bot `id` is walking up to to hire, or null (the tests'). */
+  private[server] def hiringOf(id: UUID): Player = {
+    val w = find(id)
+    if (w == null || w.doing != WorldBots.Hiring) null else w.hireOf
+  }
+
   /** The places the bot `id` means to see exploring, in order (the tests'). */
   private[server] def sightsOf(id: UUID): Seq[Position] = {
     val w = find(id)
@@ -379,6 +404,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       s"${if (w.leaving) " leaving" else ""}${if (w.hasVia) s" via (${w.viaX},${w.viaY})" else ""}" +
       s"${if (w.roaming) s" roaming (${w.roamX},${w.roamY})" else ""}" +
       s"${if (w.doing == WorldBots.Exploring) s" sight ${w.sightNext}/${w.sightCount}" else ""}" +
+      s"${if (w.doing == WorldBots.Hiring) s" hiring ${if (w.hireOf != null) w.hireOf.getName + "@" + w.hireOf.getPosition else "nobody"}" else ""}" +
       s"${if (w.moveUntil > GameClock.now()) s" move ${w.move}${if (w.retreating) " back" else ""} (${w.moveDx},${w.moveDy})" else ""}" +
       s" hp ${w.player.getHealth}/${w.player.getMaxHealth}"
   }
@@ -389,10 +415,12 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     null
   }
 
-  override def sawBlow(by: UUID, victim: Player, damage: Int): Unit = {
-    if (damage <= 0 || by == null || victim == null) return
+  override def sawBlow(blower: UUID, victim: Player, damage: Int): Unit = {
+    if (damage <= 0 || blower == null || victim == null) return
+    // A hireling's blow is their hirer's (design/mmo.md, *Hirelings*): the bot turns on whoever hired them
+    val by = if (Hireling.is(blower)) instance.hirerOf(blower) else blower
     val id = victim.getId
-    if (!WorldBot.is(id) || by.equals(id) || Mob.is(by)) return
+    if (by == null || !WorldBot.is(id) || by.equals(id) || Mob.is(by)) return
     // When the first of their blows landed, which is what it reacts to: timed from the last, a striker
     // whose blows came quicker than it reacts (a burn's bites) would never be turned on
     val now = GameClock.now()
@@ -917,7 +945,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     // only a quick one: it walks on from the rest, as a player passing through would (one stopped to fight
     // a Snapping Turtle on its way to take a quest, and was chomped to death by it again and again)
     val m =
-      if (w.leaving || w.doing == WorldBots.Taking || w.doing == WorldBots.HandingIn) quick
+      if (w.leaving || w.doing == WorldBots.Taking || w.doing == WorldBots.HandingIn || w.doing == WorldBots.Hiring) quick
       else if (w.doing == WorldBots.Resting) (if (ranged) after else quick)
       else mobToFight(w, was, after)
     w.mob = m
@@ -1126,11 +1154,11 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     if (w == null) null else w.foe
   }
 
-  /** May `bot` strike `t`: a mob of the world's (none of its towns' people or travellers); anyone else
-    * only with neither of them in a town, or whoever the town wants already. Not while it is safe
+  /** May `bot` strike `t`: a mob of the world's (none of its towns' people, travellers or hirelings); anyone
+    * else only with neither of them in a town, or whoever the town wants already. Not while it is safe
     * (an arrival strikes nobody). */
   private def mayStrike(bot: Player, t: Player): Boolean =
-    !bot.isSafe && (if (Mob.is(t.getId)) !Townsfolk.is(t.getId) && !Escort.is(t.getId)
+    !bot.isSafe && (if (Mob.is(t.getId)) !Townsfolk.is(t.getId) && !Escort.is(t.getId) && !Hireling.is(t.getId)
     else (!inTown(bot) && !inTown(t)) || instance.isWanted(t.getId))
 
   /** Its primary, or its Q, E or R where they fit (one of them: its hands then busy a moment), at `t`, with
@@ -1172,12 +1200,15 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * bystander out in the wilds (neither of them in a town): the fight is with their player already, a step
     * or two from them wherever they go, and anyone but their player may strike a traveller down
     * (design/mmo.md, *Escorts*). Held for, a bot fighting someone on an escort never loosed a thing at them
-    * and followed them about until they killed it (the owner's session, 2026-11-29). */
+    * and followed them about until they killed it (the owner's session, 2026-11-29). Nor is **any hireling
+    * walking with `t`**, anywhere: they fight beside their hirer (design/mmo.md, *Hirelings*), and in a town a
+    * blow on someone wanted, or on their hireling, breaks nothing. */
   private def bystanderInTheWay(p: Player, t: Player, now: Long, abilities: Boolean): Boolean = {
     val from = p.getPosition
     val to = t.getPosition
     val pInTown = inTown(from.getX, from.getY)
     val withT = if (Mob.is(t.getId)) null else instance.escortOf(t.getId)
+    val hirer = if (Mob.is(t.getId)) null else t.getId
     val dx = (to.getX - from.getX).toDouble
     val dy = (to.getY - from.getY).toDouble
     val len = Math.max(0.5, Math.hypot(dx, dy))
@@ -1191,7 +1222,11 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val it = instance.registry.getPlayerValues.iterator()
     while (it.hasNext) {
       val q = it.next()
-      if ((q ne p) && (q ne t) && !q.isDead && (!Mob.is(q.getId) || Escort.is(q.getId)) && (striker == null || !striker.equals(q.getId))) {
+      if ((q ne p) && (q ne t) && !q.isDead && (!Mob.is(q.getId) || Escort.is(q.getId) || Hireling.is(q.getId)) &&
+          !(hirer != null && Hireling.is(q.getId) && hirer.equals(instance.hirerOf(q.getId))) &&
+          // (Nor its own, whom its blows pass through: GameInstance.isTeammate)
+          !(Hireling.is(q.getId) && p.getId.equals(instance.hirerOf(q.getId))) &&
+          (striker == null || !striker.equals(q.getId))) {
         val at = q.getPosition
         val qInTown = inTown(at.getX, at.getY)
         // (In a town, whom it wants is anyone's to strike; out of one, whoever walks with its foe)
@@ -1291,6 +1326,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
           if (now >= w.leavesAt) leave(w, now) else takeNext(w, now)
         } else stroll(w, now)
       case WorldBots.Exploring => wander(w, now)
+      case WorldBots.Hiring => hireSomeone(w, now)
       case WorldBots.Resting =>
         if (p.getHealth >= p.getMaxHealth * WorldBots.RestUntil) {
           w.doing = w.restFrom
@@ -1401,6 +1437,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * else a quest of the zone's to act out (not the last one), off to take it from its giver: of two drawn,
     * the one fewer of the zone's bots are on, so they spread over its lands rather than crowd one. */
   private def takeNext(w: Wanderer, now: Long): Unit = {
+    // The price of a hireling in its purse, what it saves for: off to hire one first
+    if (wantsToHire(w, now)) { startHiring(w, now); return }
     if (w.doing != WorldBots.Exploring && random.nextInt(100) < WorldBots.ExploreShare && explore(w, now)) return
     val a = drawErrand(w)
     val b = drawErrand(w)
@@ -1419,7 +1457,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     var i = 0
     while (i < wanderers.size) {
       val o = wanderers.get(i)
-      if ((o ne self) && (o.errand eq e) && o.doing != WorldBots.Exploring && !o.leaving) n += 1
+      if ((o ne self) && (o.errand eq e) && o.doing != WorldBots.Exploring && o.doing != WorldBots.Hiring && !o.leaving) n += 1
       i += 1
     }
     n
@@ -1483,6 +1521,93 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       w.hasGoal = false
       w.lingerUntil = now + WorldBots.LingerLeastMs + random.nextInt(WorldBots.LingerMostMs - WorldBots.LingerLeastMs + 1)
     } else walkTo(w, x, y, now, roam = true)
+  }
+
+  /** Does it mean to hire someone of its town now: the price of one in its purse (Hireling.Price, what it saves its
+    * gold for), fewer than `MostHired` walking with it, not going, its town not after it (whose people won't work for
+    * it), and no hire given up on in the last `HireAgainMs`? */
+  private def wantsToHire(w: Wanderer, now: Long): Boolean = {
+    val id = w.player.getId
+    town != null && !w.leaving && instance.goldOf(id) >= Hireling.Price && instance.partySize(id) < WorldBots.MostHired &&
+      (w.hireGaveUpAt == 0L || now - w.hireGaveUpAt >= WorldBots.HireAgainMs) && !instance.isWanted(id)
+  }
+
+  /** Off to hire one of its town's people. */
+  private def startHiring(w: Wanderer, now: Long): Unit = {
+    w.doing = WorldBots.Hiring
+    w.hireOf = null
+    w.hireSince = now
+    w.waitUntil = 0L
+    w.hasGoal = false
+    w.camp = null
+    w.roaming = false
+  }
+
+  /**
+   * Hiring: up to the nearest of its town's people (alive, in the town), stood by them a moment as a player talks
+   * (`TalkLeastMs` to `TalkMostMs`), and hired (GameInstance.botHires, held to a player's rules); someone else if
+   * they stroll off, can't be got to or the hire isn't had. Given up after `HireGiveUpMs`, or as soon as it no
+   * longer means to hire (its gold dropped at a death, its town after it), and on with what it does next.
+   */
+  private def hireSomeone(w: Wanderer, now: Long): Unit = {
+    val p = w.player
+    if (now - w.hireSince > WorldBots.HireGiveUpMs) w.hireGaveUpAt = now
+    if (!wantsToHire(w, now)) { doneHiring(w, now); return }
+    val was = w.hireOf
+    if (was == null || was.isDead || (instance.registry.get(was.getId) ne was) || !inTown(was)) {
+      w.hireOf = nearestOfTown(p)
+      w.waitUntil = 0L
+      w.hasGoal = false
+      if (w.hireOf == null) { w.hireGaveUpAt = now; doneHiring(w, now); return }
+    }
+    val folk = w.hireOf
+    val at = folk.getPosition
+    if (dist(p, folk) <= Quest.TalkCells - 1f) {
+      w.hasGoal = false
+      if (w.waitUntil == 0L) w.waitUntil = now + WorldBots.TalkLeastMs + random.nextInt(WorldBots.TalkMostMs - WorldBots.TalkLeastMs)
+      else if (now >= w.waitUntil) {
+        w.waitUntil = 0L
+        if (instance.botHires(p, folk.getId)) { hired += 1; doneHiring(w, now) }
+        else w.hireOf = null
+      }
+    } else {
+      w.waitUntil = 0L
+      if (!w.hasGoal || distSq(w.goalX, w.goalY, at.getX, at.getY) > 4L) walkTo(w, at.getX, at.getY, now, roam = true)
+      if (w.stuck) { w.stuck = false; w.hasGoal = false; w.hireOf = null }
+    }
+  }
+
+  /** Done hiring (hired, or given up): on with what it does next, or going if its stay is over. */
+  private def doneHiring(w: Wanderer, now: Long): Unit = {
+    w.hireOf = null
+    w.hasGoal = false
+    w.waitUntil = 0L
+    if (now >= w.leavesAt) leave(w, now) else takeNext(w, now)
+  }
+
+  /** The nearest to `p` of its town's people, alive and in the town, or null. */
+  private def nearestOfTown(p: Player): Player = {
+    val ts = instance.townStates
+    val pos = p.getPosition
+    var best: Player = null
+    var bestSq = Long.MaxValue
+    var i = 0
+    while (i < ts.length) {
+      if (ts(i).region.name == town.name) {
+        val folk = ts(i).folk
+        var k = 0
+        while (k < folk.length) {
+          val f = folk(k).player
+          if (!f.isDead && !folk(k).hiredAway && (instance.registry.get(f.getId) eq f) && inTown(f)) {
+            val d = distSq(pos.getX, pos.getY, f.getPosition.getX, f.getPosition.getY)
+            if (d < bestSq) { bestSq = d; best = f }
+          }
+          k += 1
+        }
+      }
+      i += 1
+    }
+    best
   }
 
   private def take(w: Wanderer, e: Errand): Unit = {
@@ -2602,6 +2727,13 @@ object WorldBots {
   val LingerLeastMs: Int = 3000
   val LingerMostMs: Int = 9000
 
+  /** How many hirelings a bot keeps walking with it: as many as a player may (Hireling.MostAtOnce, the owner's
+    * call, 2026-12-07), each saved up for and hired on its own; how long it tries to get to someone of its town to
+    * hire before it gives up, and how long before it tries again. */
+  val MostHired: Int = Hireling.MostAtOnce
+  val HireGiveUpMs: Long = 60000L
+  val HireAgainMs: Long = 120000L
+
   // What it is about
   final val Taking = 0
   final val Hunting = 1
@@ -2610,6 +2742,7 @@ object WorldBots {
   final val Resting = 4
   final val Leaving = 5
   final val Exploring = 6
+  final val Hiring = 7
 
   // Its move in a fight, held (Wanderer.move): a step one way, standing, along its way to them, or going on
   // with what it was doing (just in from fighting nothing)

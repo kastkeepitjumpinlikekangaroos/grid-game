@@ -107,7 +107,7 @@ trait Mobs { this: GameInstance =>
     * (server.bots WorldBots). */
   def playerCount: Int = {
     val bots = botController
-    registry.size - byId.size - folkCount - escortCount - (if (bots != null) bots.worldBotCount else 0)
+    registry.size - byId.size - folkCount - escortCount - hireCount - (if (bots != null) bots.worldBotCount else 0)
   }
 
   /** The world's camps with their mobs, as they stand (the tests', and the status line's). */
@@ -314,8 +314,9 @@ trait Mobs { this: GameInstance =>
     }
     // The towns' people, who are run as the mobs are: their look round, and their steps (Towns)
     tickTowns(now, look)
-    // ...and the travellers walking with someone, after the mobs, whose fights they join (Escorts)
-    tickEscorts(now, look)
+    // ...and the travellers and the hirelings walking with someone, after the mobs, whose fights they join
+    // (Companions: Escorts, Hires)
+    tickCompanions(now, look)
     // ...and the world's own bots, who walk it as its players do (server.bots WorldBots): after the mobs,
     // whose camps and targets they read, on this thread
     val bots = botController
@@ -328,11 +329,11 @@ trait Mobs { this: GameInstance =>
     var i = 0
     while (i < cs.length) { cs(i).someoneNear = false; cs(i).inReach.clear(); i += 1 }
     // Everyone in the world against every camp, once: a zone has a dozen camps or so. A traveller
-    // walking with someone is set upon as a player is (Escorts)
+    // walking with someone is set upon as a player is (Escorts), and so is a hireling (Hires)
     val it = registry.getPlayerValues.iterator()
     while (it.hasNext) {
       val p = it.next()
-      if (!Mob.is(p.getId) || Escort.is(p.getId)) {
+      if (!Mob.is(p.getId) || Escort.is(p.getId) || Hireling.is(p.getId)) {
         val pos = p.getPosition
         i = 0
         while (i < cs.length) {

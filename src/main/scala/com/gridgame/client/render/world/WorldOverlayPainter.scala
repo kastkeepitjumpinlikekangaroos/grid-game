@@ -46,7 +46,7 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
   private val _deferBarTeam = new Array[Byte](MAX_DEFERRED_BARS) // teamId
   private val _deferBarId = new Array[UUID](MAX_DEFERRED_BARS)   // playerId
   private val _deferBarName = new Array[String](MAX_DEFERRED_BARS) // charName
-  private val _deferBarKind = new Array[Byte](MAX_DEFERRED_BARS)  // WorldOverlayPainter.Plain, Townsperson, Wanted, Traveller
+  private val _deferBarKind = new Array[Byte](MAX_DEFERRED_BARS)  // WorldOverlayPainter.Plain, Townsperson, Wanted, Traveller, Hired...
   private var _deferBarCount = 0
   private var sWanted: String = _
 
@@ -84,7 +84,8 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     i = 0
     var anyWanted = false
     while (i < _deferBarCount) {
-      drawNameBackground(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
+      if (_deferBarKind(i) != WorldOverlayPainter.HiredInAParty)
+        drawNameBackground(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
       if (_deferBarKind(i) == WorldOverlayPainter.Wanted) anyWanted = true
       i += 1
     }
@@ -93,7 +94,8 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     beginSprites()
     i = 0
     while (i < _deferBarCount) {
-      drawCharacterNameDirect(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
+      if (_deferBarKind(i) != WorldOverlayPainter.HiredInAParty)
+        drawCharacterNameDirect(_deferBarName(i), _deferBarCX(i), _deferBarTY(i), _deferBarKind(i))
       i += 1
     }
     // WANTED over whoever a town is after, in the same batch
@@ -132,8 +134,10 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
       case 4 => fr = 0.95f; fg = 0.77f; fb = 0.06f
       case _ => fr = 0.2f; fg = 0.8f; fb = 0.2f
     }
-    // One of a town's people: its health in a friend's sky blue (they are nobody's enemy but the wanted's)
+    // One of a town's people: its health in a friend's sky blue (they are nobody's enemy but the wanted's); our
+    // hirelings' in a friend's leaf
     if (kind == WorldOverlayPainter.Townsperson) { fr = 0.36f; fg = 0.74f; fb = 1f }
+    else if (kind == WorldOverlayPainter.Hired || kind == WorldOverlayPainter.HiredInAParty) { fr = 0.29f; fg = 0.847f; fb = 0.51f }
 
     // Smooth drain bar (white ghost segment that shrinks behind the real bar)
     var smoothSlot = smoothHealthMap.get(playerId)
@@ -215,6 +219,8 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     if (kind == WorldOverlayPainter.Townsperson) { r = 0.72f; g = 0.87f; b = 1f }
     else if (kind == WorldOverlayPainter.Wanted) { r = 1f; g = 0.66f; b = 0.70f }
     else if (kind == WorldOverlayPainter.Traveller) { r = 1f; g = 0.831f; b = 0.4f }
+    else if (kind == WorldOverlayPainter.Hired) { r = 0.68f; g = 0.95f; b = 0.76f }
+    else if (kind == WorldOverlayPainter.HiredByAnother) { r = 0.84f; g = 0.87f; b = 0.92f }
     fontMedium.drawText(spriteBatch, name, (screenCenterX - textW / 2).toFloat, nameTop(spriteTopY),
       r, g, b, overlayAlpha, sc)
   }
@@ -252,6 +258,8 @@ private[render] final class WorldOverlayPainter(ctx: RenderContext, particles: P
     if (kind == WorldOverlayPainter.Townsperson) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.30f, 0.72f, 1f, 0.45f)
     else if (kind == WorldOverlayPainter.Wanted) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 1f, 0.365f, 0.459f, 0.75f)
     else if (kind == WorldOverlayPainter.Traveller) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 1f, 0.788f, 0.247f, 0.55f)
+    else if (kind == WorldOverlayPainter.Hired) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.29f, 0.847f, 0.51f, 0.60f)
+    else if (kind == WorldOverlayPainter.HiredByAnother) shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.62f, 0.68f, 0.78f, 0.55f)
     else shapeBatch.strokeRoundedRect(bgX, bgY, bgW, bgH, 4f, 1f, 0.4f, 0.4f, 0.5f, 0.20f)
     // Top edge highlight
     shapeBatch.strokeLine(bgX + 4f, bgY + 0.5f, bgX + bgW - 4f, bgY + 0.5f, 1f, 1f, 1f, 1f, 0.08f)
@@ -329,4 +337,11 @@ private[render] object WorldOverlayPainter {
   /** A traveller walking with someone, on an escort (design/mmo.md, *Escorts*): their own name in the
     * gold of the world's people. */
   final val Traveller: Byte = 3
+  /** Our hireling (design/mmo.md, *Hirelings*): the look's name in a friend's leaf, their health leaf too. */
+  final val Hired: Byte = 4
+  /** Someone else's hireling: the look's name on a steel-rimmed plate, so they are told from a player. */
+  final val HiredByAnother: Byte = 5
+  /** One of a party of our hirelings, two or more: their health in leaf and no name, so a party standing round us
+    * doesn't bury our own plate under theirs (the tracker counts them; F by one names them). */
+  final val HiredInAParty: Byte = 6
 }

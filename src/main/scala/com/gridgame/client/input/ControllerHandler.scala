@@ -317,8 +317,8 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
   }
 
   /** In the MMO's world: the left stick pressed talks to whoever we stand by, or opens the zone's
-    * chest when we stand by that, and the right stick pressed brings up the quest log (design/mmo.md,
-    * *Quests*, *The chest*). */
+    * chest when we stand by that, or talks about a hire by one of a town's people or our hireling, and the
+    * right stick pressed brings up the quest log (design/mmo.md, *Quests*, *The chest*, *Hirelings*). */
   private def processQuestKeys(): Unit = {
     if (quests == null || !client.isMmoMode || client.inNeitherZone) return
     if (justPressed(GLFW_GAMEPAD_BUTTON_LEFT_THUMB)) {
@@ -326,6 +326,12 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
       if (npc != null && quests.openTalk(npc)) client.cancelAims()
       // ...or opens the zone's chest, standing by it with nobody to talk to
       else if (npc == null && client.openChest()) client.cancelAims()
+      // ...or, by one of a town's people or our own hireling, talks about a hire (design/mmo.md, *Hirelings*)
+      else if (npc == null) {
+        val folk = client.hireInReach
+        if (folk != null && quests.openHire(folk.getId, folk.getCharacterId & 0xFF, client.isOurHireling(folk.getId)))
+          client.cancelAims()
+      }
     } else if (justPressed(GLFW_GAMEPAD_BUTTON_RIGHT_THUMB)) {
       quests.openLog()
       client.cancelAims()

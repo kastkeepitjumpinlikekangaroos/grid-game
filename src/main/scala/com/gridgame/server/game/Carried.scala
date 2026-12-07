@@ -59,13 +59,23 @@ final case class Carried(
     // escort itself is among their quests); 0 for nobody
     escort: Int = 0,
     // How long they are drunk for yet (design/mmo.md, *Taverns*); 0, sober
-    drunkMs: Long = 0L) {
+    drunkMs: Long = 0L,
+    // Whoever walks with them for hire (design/mmo.md, *Hirelings*): each by their place in the party, the look
+    // they wear, how long their hire has left and their health; none for nobody
+    hires: Seq[CarriedHire] = Nil) {
 
   override def toString: String =
     s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)" +
       s"${if (quests.nonEmpty) s", ${quests.size} quest(s)" else ""}${if (gold > 0) s", $gold gold" else ""}" +
       s"${if (escort > 0) s", someone walking with them ($escort health)" else ""}" +
-      s"${if (drunkMs > 0) s", drunk for ${drunkMs / 1000}s" else ""}}"
+      s"${if (drunkMs > 0) s", drunk for ${drunkMs / 1000}s" else ""}" +
+      s"${if (hires.nonEmpty) hires.mkString(", ", ", ", "") else ""}}"
+}
+
+/** One of a player's hirelings as they cross with them (design/mmo.md, *Hirelings*): their place in the party
+  * (Hireling.isPlace), the look they wear (a character's id), how long the hire has left and their health. */
+final case class CarriedHire(place: Int, look: Int, ms: Long, health: Int) {
+  override def toString: String = s"a hireling #$place ($health health, ${ms / 60000} minutes of hire left)"
 }
 
 /**
@@ -93,9 +103,10 @@ object Carried {
   private def left(until: Long, now: Long): Long = Math.max(0L, until - now)
 
   /** What `p` carries through a gate at `now`, with these items, clocks, tally, quests, gold, whoever
-    * walks with them (their health) and how long they are drunk for. */
+    * walks with them (their health), how long they are drunk for, and whoever walks with them for hire. */
   private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int,
-                       quests: Seq[QuestLog.Entry] = Nil, gold: Int = 0, escort: Int = 0, drunkMs: Long = 0L): Carried =
+                       quests: Seq[QuestLog.Entry] = Nil, gold: Int = 0, escort: Int = 0, drunkMs: Long = 0L,
+                       hires: Seq[CarriedHire] = Nil): Carried =
     Carried(
       character = p.getCharacterId,
       health = p.getHealth,
@@ -128,7 +139,8 @@ object Carried {
       quests = quests,
       gold = gold,
       escort = escort,
-      drunkMs = drunkMs)
+      drunkMs = drunkMs,
+      hires = hires)
 
   /** Put what `c` says back on `p` at `now`: its effects, as long as each had left, on this server's
     * clock. Items, clocks, the tally, the quests, the gold and the drink are the zone's to put back

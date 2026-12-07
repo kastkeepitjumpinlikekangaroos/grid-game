@@ -18,12 +18,16 @@ trait Lives { this: GameInstance =>
    * (Player.damage), which is what keeps two hits, or a hit and a burn tick on another thread,
    * from scoring one death twice and scheduling two respawns.
    */
-  private[game] def recordKill(killerId: UUID, victimId: UUID, projectileType: Byte,
+  private[game] def recordKill(blower: UUID, victimId: UUID, projectileType: Byte,
                          cause: io.opentelemetry.api.common.Attributes): Unit = {
+    // A hireling's kill is their hirer's, as a traveller's is (Hires): on the tally, toward their quests
+    val killerId = { val hirer = hireOwnerOf(blower); if (hirer != null) hirer else blower }
     val victim = registry.get(victimId)
     if (Mob.is(victimId)) {
-      // A traveller walking with someone goes back to where they were picked up (Escorts)
+      // A traveller walking with someone goes back to where they were picked up (Escorts); a hireling's hire is
+      // over (Hires)
       if (Escort.is(victimId)) escortFell(killerId, victim)
+      else if (Hireling.is(victimId)) hireFell(killerId, victim)
       else mobKilled(killerId, victim)
       return
     }
@@ -45,8 +49,9 @@ trait Lives { this: GameInstance =>
       pardon(victimId)
       // And whatever they had drunk is gone: the next life starts sober (Taverns)
       soberUp(victimId)
-      // Whoever walks with them falls with them, to come back with them (Escorts)
+      // Whoever walks with them falls with them, to come back with them (Escorts, Hires)
       escortFallsWith(victimId)
+      hireFallsWith(victimId)
     }
     if (killerId != null) {
       killTracker.recordKill(killerId, victimId)
@@ -172,7 +177,10 @@ trait Lives { this: GameInstance =>
       val home = {
         val camp = mobHome(playerId)
         if (camp != null) camp
-        else { val folk = folkHome(playerId); if (folk != null) folk else escortHomeFor(playerId) }
+        else {
+          val folk = folkHome(playerId)
+          if (folk != null) folk else { val e = escortHomeFor(playerId); if (e != null) e else hireHomeFor(playerId) }
+        }
       }
       val sp =
         if (home != null) home
@@ -211,8 +219,11 @@ trait Lives { this: GameInstance =>
     // Broadcast updated player state
     broadcastToInstance(stateUpdate(player))
 
-    // Whoever fell with them is back beside them (Escorts)
-    if (!Mob.is(playerId)) escortBackWith(player)
+    // Whoever fell with them is back beside them (Escorts, Hires)
+    if (!Mob.is(playerId)) {
+      escortBackWith(player)
+      hireBackWith(player)
+    }
   }
 
   /**

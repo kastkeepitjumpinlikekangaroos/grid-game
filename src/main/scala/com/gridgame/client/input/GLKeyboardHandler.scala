@@ -102,6 +102,14 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
         if (npc != null && quests.openTalk(npc)) { client.cancelAims(); return }
         // ...or opens the zone's chest, standing by it with nobody to talk to (design/mmo.md, *The chest*)
         if (npc == null && client.openChest()) { client.cancelAims(); return }
+        // ...or, by one of a town's people or our own hireling, talks about a hire (design/mmo.md, *Hirelings*)
+        if (npc == null) {
+          val folk = client.hireInReach
+          if (folk != null && quests.openHire(folk.getId, folk.getCharacterId & 0xFF, client.isOurHireling(folk.getId))) {
+            client.cancelAims()
+            return
+          }
+        }
       } else if (key == GLFW_KEY_L) {
         quests.openLog()
         client.cancelAims()

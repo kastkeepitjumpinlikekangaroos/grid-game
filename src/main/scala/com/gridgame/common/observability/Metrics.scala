@@ -253,6 +253,13 @@ object Metrics {
     .setUnit("{drink}")
     .build()
 
+  // One of a town's people hired in the MMO's world (server/game Hires)
+  val hires: LongCounter = meter
+    .counterBuilder("gridgame.hires")
+    .setDescription("Townsfolk hired in the MMO's world")
+    .setUnit("{hire}")
+    .build()
+
   val trapsPlaced: LongCounter = meter
     .counterBuilder("gridgame.traps.placed")
     .setDescription("Traps put on the ground")

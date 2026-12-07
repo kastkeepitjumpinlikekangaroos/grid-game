@@ -35,6 +35,8 @@ import java.util.concurrent.TimeUnit
  *  - Shops              a town's shop (the MMO's): its keeper selling, for gold, the items that lie on the ground
  *  - Towns              the towns of a world that doesn't end: their people, and whoever broke their peace wanted by them
  *  - Escorts            the travellers of a world that doesn't end walking with whoever is taking them home
+ *  - Hires              the hirelings of a world that doesn't end: a town's people hired to walk and fight with whoever paid
+ *  - Companions         how a traveller and a hireling walk with their player and strike beside them
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -46,7 +48,8 @@ import java.util.concurrent.TimeUnit
 class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes: Int, host: MatchHost,
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
-    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts {
+    with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
+    with Hires with Companions {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -72,11 +75,13 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
 
   val registry = new ClientRegistry()
   // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns), to
-  // its travellers walking with someone, who join the fights of whoever they walk with (Escorts), and to
-  // the world's own bots, who strike back at whoever strikes them (server.bots WorldBots)
+  // its travellers walking with someone, who join the fights of whoever they walk with (Escorts), to its
+  // hirelings, who join their hirers' (Hires), and to the world's own bots, who strike back at whoever strikes
+  // them (server.bots WorldBots)
   registry.witness = (by, victim, damage) => {
     blowLanded(by, victim, damage)
     escortSawBlow(by, victim, damage)
+    hireSawBlow(by, victim, damage)
     val bots = botController
     if (bots != null) bots.sawBlow(by, victim, damage)
   }
@@ -103,14 +108,21 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   /**
    * Does nothing of `id1`'s land on `id2`? Asked as (whose blow, on whom): every place a blow lands asks
    * it so (a shot, a splash, a trap, whose barrier stops whose shot), and with a traveller walking with
-   * someone it is not the same both ways round (Escorts).
+   * someone or a hireling it is not the same both ways round (Escorts, Hires).
    */
   def isTeammate(id1: UUID, id2: UUID): Boolean = {
-    if (hasMobs || hasTowns || escortsEver) {
+    if (hasMobs || hasTowns || escortsEver || hiresEver) {
       // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
       // (a town's people are mobs in this: Townsfolk.is)
       val mob1 = Mob.is(id1)
       val mob2 = Mob.is(id2)
+      // A hireling (Hires): their blows land on the world's mobs, and on a player or another player's
+      // hireling only in a fight with them or their hirer (hireMayStrike), so they start no fight of their own;
+      // on them, a mob's lands and any player's but their hirer's, and nothing of a town's people's or of a
+      // traveller's (another hireling's, as that hireling's own rule says)
+      if (mob1 && Hireling.is(id1))
+        return !(if (mob2 && !Hireling.is(id2)) !Townsfolk.is(id2) && !Escort.is(id2) else hireMayStrike(id1, id2))
+      if (mob2 && Hireling.is(id2)) return if (mob1) Townsfolk.is(id1) || Escort.is(id1) else id1.equals(hireOwnerOf(id2))
       // A traveller walking with someone (Escorts): their blows land on the world's mobs and on nobody
       // else; on them, a mob's lands and any player's but their own player's (whoever likes mischief may
       // strike someone else's down: design/mmo.md, *Escorts*), and nothing of a town's people's or of
@@ -346,6 +358,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetChest()
     forgetTowns()
     forgetEscorts()
+    forgetHires()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")
