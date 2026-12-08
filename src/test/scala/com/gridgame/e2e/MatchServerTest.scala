@@ -305,6 +305,29 @@ class MatchServerTest {
     assertTrue("still logged in", server.getConnectedPlayer(aliceId) != null && server.getConnectedPlayer(bobId) != null)
   }
 
+  @Test def theCentralServerGoingAwayStopsTheMatchServersMatchesWithoutAResult(): Unit = {
+    // MatchServer: if the link to the central server goes, so does every match it was playing (the central server
+    // takes them for lost): their players let go, its slots free, and it dials again
+    val (port, controlPort) = central()
+    val ms = matchServer(controlPort)
+    waitUntil("the match server to register")(director.registered == 1)
+    val (alice, aliceId) = player(s"ms_x$run", port)
+    val (bob, bobId) = player(s"ms_y$run", port)
+    meet(Seq(alice, bob), Seq(aliceId, bobId))
+    waitUntil("both playing")(everyonePlaying(Seq(alice, bob), Seq(aliceId, bobId)))
+    val gi = ms.currentInstance
+    assertNotNull(gi)
+    assertEquals(1, ms.slotsUsed)
+    server.stop()
+    server = null
+    waitUntil("the match server to know")(!ms.isRegistered)
+    waitUntil("its match stopped")(ms.instances.isEmpty)
+    waitUntil("its slots free")(ms.slotsUsed == 0)
+    assertFalse("stopped, not played on", gi.isRunning)
+    assertFalse("nothing taken while it has no central server", ms.isFree)
+    waitUntil("its players let go")(!alice.onMatchServer && !bob.onMatchServer)
+  }
+
   @Test def aMatchWaitsForAMatchServerToComeFree(): Unit = {
     val (port, controlPort) = central()
     val (alice, aliceId) = player(s"ms_l$run", port)

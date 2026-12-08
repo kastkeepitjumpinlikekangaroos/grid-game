@@ -1086,7 +1086,8 @@ The suites:
   and kept by the central server, and a second one on the same match server; practice with its bots,
   left to its results; a ranked duel found by the queue and rated; a leaver and a dropped match
   connection out of the match and the lobby; a match server going away and its players back in the
-  browser; a match waiting for a match server, and giving up; a match server without the secret never
+  browser; the central server going away and the match server's match stopped without a result, its slots
+  free and its players let go; a match waiting for a match server, and giving up; a match server without the secret never
   registered; a made-up ticket refused; two matches at once on one match server, each its own (its
   players, what they see), one ending as the other plays on; a match waiting for room on a full one;
   a player who left one match for another on the same match server playing on as the first lets its
