@@ -52,6 +52,8 @@ final class PitPanel {
   // The controls laid out this frame, in the order the keyboard goes through them
   private val order = new Array[Int](ControlCount)
   private var orderN = 0
+  // A gathering's buttons, laid out each frame the card is up: kept here, so laying them out makes nothing
+  private val gatherIds = new Array[Int](3)
 
   var panelX, panelY, panelW, panelH = 0f
   var headY, seatsY, actionsY, offersY, stakeY, layY, bookY, footY = 0f
@@ -135,8 +137,8 @@ final class PitPanel {
     orderN = 0
     panelW = widthIn(screenW)
     val contentW = panelW - Pad * 2
-    val sides = p.sides
-    if (sides.nonEmpty && !sides.contains(_side)) _side = sides.head
+    // The side chosen for odds of our own, one of those seated (the lowest when it is none of them)
+    if (p.seats.nonEmpty && !p.hasSide(_side)) _side = p.lowestSide
     var yy = Pad
     headY = yy
     yy += HeadH + 10f
@@ -157,38 +159,49 @@ final class PitPanel {
         yy += ButtonH
       case Arena.Gathering =>
         yy += LineH
-        val ids = new scala.collection.mutable.ArrayBuffer[Int]
+        var n = 0
         if (seated == null) {
           if (p.kind == Arena.Teams) {
-            if (p.freeSeats(0) > 0) ids += JoinBase
-            if (p.freeSeats(1) > 0) ids += JoinBase + 1
-          } else if (p.freeSeats(0) > 0) ids += JoinBase
+            if (p.freeSeats(0) > 0) { gatherIds(n) = JoinBase; n += 1 }
+            if (p.freeSeats(1) > 0) { gatherIds(n) = JoinBase + 1; n += 1 }
+          } else if (p.freeSeats(0) > 0) { gatherIds(n) = JoinBase; n += 1 }
         } else {
-          ids += Unseat
+          gatherIds(n) = Unseat; n += 1
           if (seated.challenger) {
-            ids += CallOff
-            if (p.kind == Arena.Brawl && p.seats.size >= Arena.fewestToBegin(Arena.Brawl)) ids += Begin
+            gatherIds(n) = CallOff; n += 1
+            if (p.kind == Arena.Brawl && p.seats.size >= Arena.fewestToBegin(Arena.Brawl)) { gatherIds(n) = Begin; n += 1 }
           }
         }
-        if (ids.nonEmpty) {
-          val bw = (contentW - Gap * (ids.size - 1)) / ids.size
-          ids.zipWithIndex.foreach { case (id, k) => place(id, Pad + k * (bw + Gap), yy, bw, ButtonH) }
+        if (n > 0) {
+          val bw = (contentW - Gap * (n - 1)) / n
+          var k = 0
+          while (k < n) { place(gatherIds(k), Pad + k * (bw + Gap), yy, bw, ButtonH); k += 1 }
           yy += ButtonH
         }
       case Arena.Betting =>
         yy += LineH
         // The offers, as many rows as there are (or as fit), those with something left to back first
         offersY = yy
-        val open = p.offers.filter(o => !o.withdrawn && (o.coverable >= Arena.LeastStake || o.layer.equals(self)))
-        _rows = Math.min(mostRows, open.size)
-        _hiddenOffers = open.size - _rows
+        // (counted and taken in a loop, not filtered: the card is laid out every frame it is up)
+        val offers = p.offers
+        var open = 0
         i = 0
-        while (i < _rows) {
-          rowOffer(i) = open(i).id
-          place(RowBase + i, Pad + contentW - RowButtonW, yy + (OfferRowH - RowButtonH) / 2f, RowButtonW, RowButtonH)
-          yy += OfferRowH
+        _rows = 0
+        while (i < offers.size) {
+          val o = offers(i)
+          if (!o.withdrawn && (o.coverable >= Arena.LeastStake || o.layer.equals(self))) {
+            if (_rows < mostRows) {
+              rowOffer(_rows) = o.id
+              place(RowBase + _rows, Pad + contentW - RowButtonW, yy + (OfferRowH - RowButtonH) / 2f, RowButtonW, RowButtonH)
+              yy += OfferRowH
+              _rows += 1
+            }
+            open += 1
+          }
           i += 1
         }
+        _hiddenOffers = open - _rows
+        i = _rows
         while (i < ShownOffers) { rowOffer(i) = -1; i += 1 }
         if (_rows == 0) yy += LineH
         if (_hiddenOffers > 0) yy += SmallH

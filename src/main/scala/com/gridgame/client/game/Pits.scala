@@ -34,15 +34,45 @@ final class ArenaShown(val phase: Int, val kind: Int, val winner: Int, val map: 
   /** The sides there are to win: every side someone sits on. */
   def sides: IndexedSeq[Int] = seats.map(_.side).distinct.sorted
 
-  def offerOf(id: Int): ArenaShown.Offer = offers.find(_.id == id).orNull
+  /** Whether anyone is seated on `side`, and the lowest side anyone is (-1 with nobody), as [[sides]] says
+    * but making nothing: the pit's card asks every frame it is up. */
+  def hasSide(side: Int): Boolean = {
+    var i = 0
+    while (i < seats.size) { if (seats(i).side == side) return true; i += 1 }
+    false
+  }
+  def lowestSide: Int = {
+    var lo = -1
+    var i = 0
+    while (i < seats.size) { val s = seats(i).side; if (lo < 0 || s < lo) lo = s; i += 1 }
+    lo
+  }
+
+  /** Offer `id`, or null (a loop: the card asks for each of its rows every frame it is up). */
+  def offerOf(id: Int): ArenaShown.Offer = {
+    var i = 0
+    while (i < offers.size) { if (offers(i).id == id) return offers(i); i += 1 }
+    null
+  }
 
   /** How long its phase has left at `nowMs`. */
   def msLeft(nowMs: Long): Long = Math.max(0L, endsAtMs - nowMs)
 
   /** How many seats a side has free: a duel's or a free-for-all's any free seat, three a side's that team's. */
   def freeSeats(side: Int): Int =
-    if (kind == Pit.Teams) Pit.seatsOfSide(kind, side).count(s => !seats.exists(_.seat == s))
-    else Pit.seatsOf(kind) - seats.size
+    if (kind == Pit.Teams) {
+      // (Pit.seatsOfSide's seats, counted in a loop: the card asks every frame it is up)
+      var free = 0
+      var s = side * 3
+      while (s < side * 3 + 3) {
+        var taken = false
+        var i = 0
+        while (i < seats.size && !taken) { taken = seats(i).seat == s; i += 1 }
+        if (!taken) free += 1
+        s += 1
+      }
+      free
+    } else Pit.seatsOf(kind) - seats.size
 
   /** What a side is called: three a side's team ("Blue", "Red"), else the fighter on it. */
   def sideName(side: Int): String =

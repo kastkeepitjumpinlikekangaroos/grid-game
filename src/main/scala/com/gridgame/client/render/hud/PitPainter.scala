@@ -49,6 +49,11 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
   private val rowWords = new Array[String](ShownOffers)
   private val rowCovers = new Array[String](ShownOffers)
   private var sMoreOffers = ""
+  // The status line drawn by itself (a bout fighting, and the phases without buttons), made as the pit or the
+  // second its clock shows changes, not every frame the card is up
+  private var statusOf: ArenaShown = _
+  private var statusVersion = -1; private var statusSecond = -1L; private var statusArena = -1
+  private var sStatus = ""
   // The notice's
   private var noticeFor: Pits.Notice = _
   private var sNotice = ""
@@ -100,6 +105,17 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
       case Arena.Settled => if (p.winner >= 0) Messages.t("{0} won!", p.sideName(p.winner)) else Messages.t("No winner: every bet back")
       case _ => ""
     }
+  }
+
+  /** [[statusLine]] now, made again only when what it says can change (its clock counts whole seconds up:
+    * clockOf), so that the card makes nothing in a frame that changes none of it. */
+  private def statusNow(p: ArenaShown): String = {
+    val second = (p.msLeft(frameTimeMs) + 999) / 1000
+    if ((p ne statusOf) || p.version != statusVersion || second != statusSecond || client.arenaVersion != statusArena) {
+      statusOf = p; statusVersion = p.version; statusSecond = second; statusArena = client.arenaVersion
+      sStatus = statusLine(p, frameTimeMs)
+    }
+    sStatus
   }
 
   // ── The pane ───────────────────────────────────────────────────────────
@@ -176,7 +192,8 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
     shapeBatch.strokeLine(left, panel.footY - 6f, right, panel.footY - 6f, 1f, 1f, 1f, 1f, 0.08f)
 
     // The buttons, gold where they are the thing to do
-    for (id <- 0 until ControlCount if panel.has(id)) button(id, gold = isGold(id, p))
+    var id = 0
+    while (id < ControlCount) { if (panel.has(id)) button(id, gold = isGold(id, p)); id += 1 }
 
     beginSprites()
     // Its head: THE PIT and the tavern, and how it stands
@@ -198,7 +215,8 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
           y += LineH
         }
         fontSmall.drawText(spriteBatch, sChallenge, left, fontSmall.digitsCentredOn(y + LineH / 2f), MutedR, MutedG, MutedB, 1f)
-        for (k <- 0 until 3) label(KindBase + k, kindWords(k), OnGoldR, OnGoldG, OnGoldB)
+        var k = 0
+        while (k < 3) { label(KindBase + k, kindWords(k), OnGoldR, OnGoldG, OnGoldB); k += 1 }
       case Arena.Gathering =>
         fontSmall.drawText(spriteBatch, Messages.t("Take a seat:"), left, fontSmall.digitsCentredOn(panel.actionsY + LineH / 2f),
           MutedR, MutedG, MutedB, 1f)
@@ -209,10 +227,10 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
         if (panel.has(Begin)) label(Begin, sBegin, OnGoldR, OnGoldG, OnGoldB)
       case Arena.Betting => drawBook(p, left, right)
       case Arena.Fighting =>
-        fitted(fontBody, statusLine(p, frameTimeMs), left, panel.actionsY + LineH / 2f, right - left, BodyR, BodyG, BodyB)
+        fitted(fontBody, statusNow(p), left, panel.actionsY + LineH / 2f, right - left, BodyR, BodyG, BodyB)
         if (panel.has(Watch)) label(Watch, sWatch, OnGoldR, OnGoldG, OnGoldB)
       case _ =>
-        fitted(fontBody, statusLine(p, frameTimeMs), left, panel.actionsY + LineH / 2f, right - left, BodyR, BodyG, BodyB)
+        fitted(fontBody, statusNow(p), left, panel.actionsY + LineH / 2f, right - left, BodyR, BodyG, BodyB)
     }
 
     // What we have in the book, our purse, and Close

@@ -279,4 +279,29 @@ class PitPanelTest {
     panel.navigate(1)
     assertEquals(NoControl, panel.focus)
   }
+
+  @Test def layingTheCardOutEachFrameMakesNothing(): Unit = {
+    // The card is laid out every frame it is up (hud/PitPainter.drawCard): a gathering's buttons were an
+    // ArrayBuffer and a tuple each, a book's offers a filtered copy, the sides a sorted copy of the seats'
+    val teams = pit(Arena.Gathering, Arena.Teams, Seq(seat(Bob, 0, 0, challenger = true), seat(Cat, 3, 1)))
+    val brawl = pit(Arena.Gathering, Arena.Brawl, Seq(seat(Me, 0, 0, challenger = true), seat(Bob, 1, 1), seat(Cat, 2, 2)))
+    val book = pit(Arena.Betting, Arena.Teams, Seq(seat(Bob, 0, 0, challenger = true), seat(Cat, 3, 1)),
+      (0 until 9).map(i => offer(i, if (i == 4) Me else Dan, i & 1, if (i == 2) 0 else 40 + i)))
+    val all = Seq(teams, brawl, book)
+    panel.open()
+    def frames(n: Int): Unit = {
+      var i = 0
+      while (i < n) { panel.layout(all(i % 3), Me, 1280f, 720f, 104f); i += 1 }
+    }
+    val bean = java.lang.management.ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
+    val me = Thread.currentThread().getId
+    frames(30000)
+    val before = bean.getThreadAllocatedBytes(me)
+    frames(30000)
+    val made = bean.getThreadAllocatedBytes(me) - before
+    assertTrue(s"30,000 layouts allocated $made bytes", made < 64 * 1024)
+    // and laid out as before: the book shows its open offers, the full one gone and ours among them
+    panel.layout(book, Me, 1280f, 720f, 104f)
+    assertEquals(8, panel.rows + panel.hiddenOffers)
+  }
 }

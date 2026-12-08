@@ -1811,6 +1811,10 @@ A busy frame allocated 167KB (10MB/s) and now allocates ~3.5KB, with no GC durin
   `getOrElseUpdate` builds a closure per character drawn.
 - Per-frame state lives in primitive arrays updated in place: no `java.lang.Float` map
   values, no destructured tuples in a loop.
+- A card laid out every frame it is up lays itself out with loops, not collections: the pit's card
+  (`PitPanel.layout`) made an `ArrayBuffer`, a tuple a button, a filtered copy of the book's offers and a
+  sorted copy of the seats' sides each frame, and its status line a new string (`PitPainter.statusNow`
+  makes it again only when its clock's second changes). `PitPanelTest` lays it out 30,000 times.
 
 The same bench measured frame-build CPU ~20% lower (2.9 vs 3.6ms at Low).
 

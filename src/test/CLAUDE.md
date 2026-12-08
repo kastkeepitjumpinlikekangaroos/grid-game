@@ -315,7 +315,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   shown and the rest counted, a stake on an offer no more than it covers, the choosers kept to what there is, Watch
   for anyone but a fighter; against the right and clear of the tray on every window, a full book on a 720-line one
   showing fewer offers and counting the rest, its controls inside it and apart;
-  a press and a release, a click off it; the keys: seven rules broken by hand, each caught). End to end,
+  a press and a release, a click off it; the keys: seven rules broken by hand, each caught; laid out 30,000 times
+  as each frame lays it out, allocating nothing). End to end,
   `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
   server's bouts on its own match slots (`GameServer.OwnArenaSlots`), three real clients put in the Citadel's tavern
   (`E2EServer.putDown`), a duel challenged, offered on and backed, fought on the zone server and watched, ended by
