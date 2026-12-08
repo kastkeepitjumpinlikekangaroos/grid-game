@@ -1362,7 +1362,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     `PlayerPainter`), the camera on whom we watch (`client.watchedPlayer`, followed as the camera follows us), a
     pill under the clock naming them ("WATCHING  Annika (Samurai)", the keys under it). **As it ends its
     scoreboard comes up by itself** (`GLGameRenderer.drawOverHud`, while `arenaTrip.over`), with who won in a
-    pill at its foot over it (as the book is settled, `GameClient.boutWinner`: a fighter who left lost, wherever the
+    pill at its foot over it (as the book is settled, its words made once a trip, `GameClient.boutWinnerWords`, `boutWinner`: a fighter who left lost, wherever the
     scoreboard places them), and "Back to the tavern in a moment": a bout's end is never the menus' scoreboard,
     since we go back into the world.
   The golden frames' `pit_pane`, `pit_card_idle`, `pit_card_teams`, `pit_card_betting`, `pit_won`, `pit_watching`
