@@ -1988,6 +1988,10 @@ Hive the composite 1.29 of 2.1 (it writes the display, 43 MB, whatever the scene
   golden frame at every tier). Whole runs alternated, four pairs, the old class put ahead of the new: the
   Citadel's town at High 3.59 → 3.31 ms of the GPU a frame (−7.8%, every pair), the Wildwood at Medium 2.60 →
   2.46 (−5.6%); the Hive, which has no such edges, the same within its noise.
+- **The composite's fetches at High** (gl/CLAUDE.md, *Post-Processing*): the sharpen in two bilinear fetches
+  where it was four, and the wide glow added into the bloom's texture by its last pass, so the composite reads
+  one bloom where it read two. The Citadel's town at High 3.29 → 3.10 ms (−5.6%, every pair), the Hive at High
+  with 150 shots 6.14 → 5.88 (−4.2%). Medium and Low are drawn byte for byte as they were.
 
 ## Readability audit (dev tool)
 

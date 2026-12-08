@@ -123,6 +123,29 @@ object ShaderProgram {
       |    + (texture(uTexture, vTexCoord + o2) + texture(uTexture, vTexCoord - o2)) * 0.0702703;
       |}""".stripMargin
 
+  // The blur's pass down with the wide glow added in (PostProcessor.renderBloom, at High): the blur
+  // above, then what blending it over the target cleared to uHaze would have left (it is drawn with
+  // blending off), weighed as the composite weighed the two, and the wide glow under it weighed in too.
+  // The composite reads one texture of bloom where it read two.
+  val BLUR_WIDE_FRAG: String =
+    """#version 330 core
+      |in vec2 vTexCoord;
+      |uniform sampler2D uTexture;
+      |uniform sampler2D uWide;
+      |uniform vec2 uDirection;
+      |uniform vec3 uHaze;
+      |uniform vec2 uMix; // the bloom's weight and the wide glow's
+      |out vec4 FragColor;
+      |void main() {
+      |  vec2 o1 = uDirection * 1.3846154;
+      |  vec2 o2 = uDirection * 3.2307692;
+      |  vec4 b = texture(uTexture, vTexCoord) * 0.2270270
+      |    + (texture(uTexture, vTexCoord + o1) + texture(uTexture, vTexCoord - o1)) * 0.3162162
+      |    + (texture(uTexture, vTexCoord + o2) + texture(uTexture, vTexCoord - o2)) * 0.0702703;
+      |  vec3 c = b.rgb * b.a + uHaze * (1.0 - b.a);
+      |  FragColor = vec4(c * uMix.x + texture(uWide, vTexCoord).rgb * uMix.y, 1.0);
+      |}""".stripMargin
+
   // ── The bloom of a dense scene (PostProcessor.renderDenseBloom) ──
   // The extract at a quarter of the scene: the mean of the four texels the half-size extract writes
   // where this one is, each as it leaves it. That one is the bright pass on a 2x2 mean of the scene
@@ -164,6 +187,24 @@ object ShaderProgram {
       |    + (texture(uTexture, vTexCoord + uDirection) + texture(uTexture, vTexCoord - uDirection)) * uWeights.y;
       |}""".stripMargin
 
+  // Its pass down with the wide glow added in, as BLUR_WIDE_FRAG's
+  val BLUR_DENSE_WIDE_FRAG: String =
+    """#version 330 core
+      |in vec2 vTexCoord;
+      |uniform sampler2D uTexture;
+      |uniform sampler2D uWide;
+      |uniform vec2 uDirection;
+      |uniform vec2 uWeights;
+      |uniform vec3 uHaze;
+      |uniform vec2 uMix;
+      |out vec4 FragColor;
+      |void main() {
+      |  vec4 b = texture(uTexture, vTexCoord) * uWeights.x
+      |    + (texture(uTexture, vTexCoord + uDirection) + texture(uTexture, vTexCoord - uDirection)) * uWeights.y;
+      |  vec3 c = b.rgb * b.a + uHaze * (1.0 - b.a);
+      |  FragColor = vec4(c * uMix.x + texture(uWide, vTexCoord).rgb * uMix.y, 1.0);
+      |}""".stripMargin
+
   // One source, compiled into a program per combination of what is switched on (PostProcessor's
   // composite variants): each `#if` below was a branch on a uniform, and the dead ones still cost
   // every pixel of the display — about 1.8 ms a frame at Low on a 4480x2404 screen, a fifth of the
@@ -177,7 +218,6 @@ object ShaderProgram {
     """in vec2 vTexCoord;
       |uniform sampler2D uScene;
       |uniform sampler2D uBloom;
-      |uniform sampler2D uBloomQ;
       |uniform sampler2D uLightMap;
       |uniform float uBloomStrength;
       |uniform float uVignetteStrength;
@@ -192,7 +232,6 @@ object ShaderProgram {
       |uniform float uDrunkPulse;   // 0 to 1: the edges of sight closing in and out
       |uniform float uDamageVignette;
       |uniform vec2 uResolution;
-      |uniform float uWideBloom;  // weight of the quarter-res bloom
       |uniform float uToneMap;    // TONE 2's mix: 1 = ACES, 0 = softClip
       |// ACES filmic tone mapping
       |vec3 acesToneMap(vec3 x) {
@@ -245,21 +284,21 @@ object ShaderProgram {
       |  }
       |#endif
       |#if SHARPEN
-      |  // Unsharp mask sharpening — sample 4 neighbors, enhance edges.
-      |  // Four extra full-resolution fetches per pixel, so the quality tiers drop it first.
-      |  vec2 texel = 1.0 / uResolution;
-      |  vec3 blurSample = (
-      |    texture(uScene, uv + vec2(texel.x, 0.0)).rgb +
-      |    texture(uScene, uv - vec2(texel.x, 0.0)).rgb +
-      |    texture(uScene, uv + vec2(0.0, texel.y)).rgb +
-      |    texture(uScene, uv - vec2(0.0, texel.y)).rgb
-      |  ) * 0.25;
-      |  scene.rgb += (scene.rgb - blurSample) * 0.15;
+      |  // Unsharp mask sharpening, against the pixel's neighbourhood in two bilinear fetches half a texel
+      |  // off it on a diagonal, each the mean of a 2x2 block with the pixel in it: the eight texels round
+      |  // the pixel but two of its corners, itself twice. It was the four beside it in four fetches, and the
+      |  // composite is bound by its fetches: two fewer are 0.2 ms of the frame at High on a 4K display
+      |  // (gl/CLAUDE.md, *Post-Processing*). 0.2 of the difference keeps the pixel's own gain (1.15), and a
+      |  // flat area is left as it is.
+      |  vec2 halfTexel = 0.5 / uResolution;
+      |  vec3 blurSample = (texture(uScene, uv + halfTexel).rgb + texture(uScene, uv - halfTexel).rgb) * 0.5;
+      |  scene.rgb += (scene.rgb - blurSample) * 0.2;
       |#endif
       |  vec3 color = scene.rgb;
       |#if BLOOM
       |#if WIDE_BLOOM
-      |  vec4 bloom = texture(uBloom, uv) * 0.6 + texture(uBloomQ, uv) * uWideBloom;
+      |  // (the wide glow is in it, weighed: the bloom's last pass adds it, PostProcessor.renderBloom)
+      |  vec4 bloom = texture(uBloom, uv);
       |#else
       |  vec4 bloom = texture(uBloom, uv) * 0.6;
       |#endif

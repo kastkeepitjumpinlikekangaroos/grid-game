@@ -9,7 +9,8 @@ import org.lwjgl.BufferUtils
 /**
  * Post-processing pipeline: renders game to FBO, then applies bloom + vignette + overlay.
  *
- * Pipeline: Scene FBO → Bloom extract → Blur H → Blur V → Composite (scene + bloom + vignette + overlay)
+ * Pipeline: Scene FBO → Bloom extract → (the wide glow's pair) → Blur H → Blur V → Composite (scene + bloom +
+ * vignette + overlay)
  */
 object PostProcessor {
   /**
@@ -33,6 +34,11 @@ object PostProcessor {
   private final val MomentBits = DistortBit | HurtBit | OverlayBit
   private final val ToneShift = 8
   private val CompositeVariants = 3 << ToneShift
+
+  /** How much of the bloom, and of its wide glow, the composite adds (the wide glow's only at High): the
+    * bloom's last pass weighs them in (renderBloom), and the composite reads the one texture. */
+  private final val BloomWeight = 0.6f
+  private final val WideBloom = 0.4f
 
 }
 
@@ -58,9 +64,12 @@ class PostProcessor(var width: Int, var height: Int) {
   // Shaders
   private val bloomExtractShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLOOM_EXTRACT_FRAG)
   private val blurShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_FRAG)
+  // The blur's pass down with the wide glow added in (renderBloom, at High)
+  private val blurWideShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_WIDE_FRAG)
   // The dense bloom's (renderDenseBloom): made the first time it is wanted
   private var extractDenseShader: ShaderProgram = _
   private var blurDenseShader: ShaderProgram = _
+  private var blurDenseWideShader: ShaderProgram = _
   private val clearColor = BufferUtils.createFloatBuffer(16)
   // The composite, a program per combination of its parts, made the first time it is wanted
   // (`composite`): indexed by its key (endScene)
@@ -76,6 +85,9 @@ class PostProcessor(var width: Int, var height: Int) {
   bloomExtractShader.setUniform1i("uTexture", 0)
   blurShader.use()
   blurShader.setUniform1i("uTexture", 0)
+  blurWideShader.use()
+  blurWideShader.setUniform1i("uTexture", 0)
+  blurWideShader.setUniform1i("uWide", 1)
 
   // Post-process parameters (tuned for subtle enhancement, not high contrast)
   var bloomThreshold: Float = 0.80f
@@ -150,7 +162,6 @@ class PostProcessor(var width: Int, var height: Int) {
     sceneFBO.bind(0)
     blurPongFBO.bind(1)
     if (light) lightMapTexture.bind(2)
-    bloomQPongFBO.bind(3)
     var m = 0
     while (m <= MomentBits) {
       val k = base | m
@@ -174,7 +185,6 @@ class PostProcessor(var width: Int, var height: Int) {
     p.setUniform1i("uScene", 0)
     p.setUniform1i("uBloom", 1)
     p.setUniform1i("uLightMap", 2)
-    p.setUniform1i("uBloomQ", 3)
     composites(key) = p
     p
   }
@@ -212,11 +222,12 @@ class PostProcessor(var width: Int, var height: Int) {
    * Bloom chain: extract bright pixels, then blur them at half resolution and (for the
    * wide glow) again at quarter resolution. Five off-screen passes, so the quality tiers
    * drop the quarter-res pair first and the whole chain at the lowest tier.
-   */
-  /**
-   * Bloom chain: extract bright pixels, then blur them at half resolution and (for the
-   * wide glow) again at quarter resolution. Five off-screen passes, so the quality tiers
-   * drop the quarter-res pair first and the whole chain at the lowest tier.
+   *
+   * With the wide glow, its pair is drawn first, and the half-size blur's pass down adds it in, weighed
+   * as the composite weighed the two (0.6 and `WideBloom`), so the composite reads one texture of bloom
+   * where it read two: at High on a 4K display that fetch, at every pixel of it, was 0.2 ms of the frame
+   * (gl/CLAUDE.md, *Post-Processing*). That pass is drawn with blending off and does in its shader what
+   * blending its blur over the target, cleared to the haze, did (*The bloom carries a grey haze*).
    */
   private def renderBloom(wide: Boolean): Unit = {
     if (dense) { renderDenseBloom(wide); return }
@@ -233,43 +244,63 @@ class PostProcessor(var width: Int, var height: Int) {
     drawQuad()
     bloomExtractFBO.unbindTarget()
 
-    // 2. Horizontal blur
+    blurShader.use()
+    if (wide) {
+      // 2. The wide glow at quarter resolution, from the extract: across, then down
+      val quartW = width / 4; val quartH = height / 4
+      glViewport(0, 0, quartW, quartH)
+      bloomQPingFBO.bindAsTarget()
+      glClear(GL_COLOR_BUFFER_BIT)
+      blurShader.setUniform2f("uDirection", 1f / quartW, 0f)
+      bloomExtractFBO.bind(0)
+      drawQuad()
+      bloomQPingFBO.unbindTarget()
+
+      bloomQPongFBO.bindAsTarget()
+      glClear(GL_COLOR_BUFFER_BIT)
+      blurShader.setUniform2f("uDirection", 0f, 1f / quartH)
+      bloomQPingFBO.bind(0)
+      drawQuad()
+      bloomQPongFBO.unbindTarget()
+      glViewport(0, 0, halfW, halfH)
+    }
+
+    // 3. Horizontal blur
     blurPingFBO.bindAsTarget()
     glClear(GL_COLOR_BUFFER_BIT)
-    blurShader.use()
     blurShader.setUniform2f("uDirection", 1f / halfW, 0f)
     bloomExtractFBO.bind(0)
     drawQuad()
     blurPingFBO.unbindTarget()
 
-    // 3. Vertical blur
+    // 4. Vertical blur, and the wide glow added in
     blurPongFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    // blurShader already in use from horizontal pass
-    blurShader.setUniform2f("uDirection", 0f, 1f / halfH)
-    blurPingFBO.bind(0)
-    drawQuad()
+    if (wide) {
+      readHaze()
+      blurWideShader.use()
+      blurWideShader.setUniform2f("uDirection", 0f, 1f / halfH)
+      blurWideShader.setUniform3f("uHaze", clearColor.get(0), clearColor.get(1), clearColor.get(2))
+      blurWideShader.setUniform2f("uMix", BloomWeight, WideBloom)
+      bloomQPongFBO.bind(1)
+      blurPingFBO.bind(0)
+      glDisable(GL_BLEND)
+      drawQuad()
+      glEnable(GL_BLEND)
+    } else {
+      glClear(GL_COLOR_BUFFER_BIT)
+      // blurShader already in use from horizontal pass
+      blurShader.setUniform2f("uDirection", 0f, 1f / halfH)
+      blurPingFBO.bind(0)
+      drawQuad()
+    }
     blurPongFBO.unbindTarget()
+  }
 
-    if (!wide) return
-
-    // 3b. Quarter-res bloom — horizontal blur
-    val quartW = width / 4; val quartH = height / 4
-    glViewport(0, 0, quartW, quartH)
-    bloomQPingFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    blurShader.setUniform2f("uDirection", 1f / quartW, 0f)
-    bloomExtractFBO.bind(0) // re-use bloom extract as input
-    drawQuad()
-    bloomQPingFBO.unbindTarget()
-
-    // 3c. Quarter-res bloom — vertical blur
-    bloomQPongFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    blurShader.setUniform2f("uDirection", 0f, 1f / quartH)
-    bloomQPingFBO.bind(0)
-    drawQuad()
-    bloomQPongFBO.unbindTarget()
+  /** What the bloom's targets are cleared to, whatever glClearColor was set last (*The bloom carries a grey
+    * haze*): a pass drawn with blending off is told it. */
+  private def readHaze(): Unit = {
+    clearColor.clear()
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor)
   }
 
   /**
@@ -293,11 +324,14 @@ class PostProcessor(var width: Int, var height: Int) {
       blurDenseShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_DENSE_FRAG)
       blurDenseShader.use()
       blurDenseShader.setUniform1i("uTexture", 0)
+      blurDenseWideShader = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.BLUR_DENSE_WIDE_FRAG)
+      blurDenseWideShader.use()
+      blurDenseWideShader.setUniform1i("uTexture", 0)
+      blurDenseWideShader.setUniform1i("uWide", 1)
     }
     // What the bloom's targets are cleared to: whatever glClearColor was set last (gl/CLAUDE.md, *The
     // bloom carries a grey haze*). The extract writes its texels whole, so it is told
-    clearColor.clear()
-    glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor)
+    readHaze()
 
     // 1. The extract: not blended, every texel written as the blend left the four it stands for
     bloomExtractFBO.bindAsTarget()
@@ -312,8 +346,28 @@ class PostProcessor(var width: Int, var height: Int) {
     glEnable(GL_BLEND)
     bloomExtractFBO.unbindTarget()
 
-    // 2. Across, then down
     blurDenseShader.use()
+    if (wide) {
+      // 2. The wide glow: across from the extract, whose texels are half the size of this target's, so
+      // each tap sits on a texel of the target and takes the two of the extract under it; then down
+      bloomQPingFBO.bindAsTarget()
+      glClear(GL_COLOR_BUFFER_BIT)
+      blurDenseShader.setUniform2f("uWeights", 1f - 2f * DenseBloom.WideSide, DenseBloom.WideSide)
+      blurDenseShader.setUniform2f("uDirection", 1f / bloomQPingFBO.width, 0f)
+      bloomExtractFBO.bind(0)
+      drawQuad()
+      bloomQPingFBO.unbindTarget()
+
+      bloomQPongFBO.bindAsTarget()
+      glClear(GL_COLOR_BUFFER_BIT)
+      blurDenseShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
+      blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / bloomQPongFBO.height)
+      bloomQPingFBO.bind(0)
+      drawQuad()
+      bloomQPongFBO.unbindTarget()
+    }
+
+    // 3. Across, then down (with the wide glow added in, as renderBloom's)
     blurDenseShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
     blurPingFBO.bindAsTarget()
     glClear(GL_COLOR_BUFFER_BIT)
@@ -323,31 +377,24 @@ class PostProcessor(var width: Int, var height: Int) {
     blurPingFBO.unbindTarget()
 
     blurPongFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / blurPongFBO.height)
-    blurPingFBO.bind(0)
-    drawQuad()
+    if (wide) {
+      blurDenseWideShader.use()
+      blurDenseWideShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
+      blurDenseWideShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / blurPongFBO.height)
+      blurDenseWideShader.setUniform3f("uHaze", clearColor.get(0), clearColor.get(1), clearColor.get(2))
+      blurDenseWideShader.setUniform2f("uMix", BloomWeight, WideBloom)
+      bloomQPongFBO.bind(1)
+      blurPingFBO.bind(0)
+      glDisable(GL_BLEND)
+      drawQuad()
+      glEnable(GL_BLEND)
+    } else {
+      glClear(GL_COLOR_BUFFER_BIT)
+      blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / blurPongFBO.height)
+      blurPingFBO.bind(0)
+      drawQuad()
+    }
     blurPongFBO.unbindTarget()
-
-    if (!wide) return
-
-    // 3. The wide glow: across from the extract, whose texels are half the size of this target's, so
-    // each tap sits on a texel of the target and takes the two of the extract under it; then down
-    bloomQPingFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    blurDenseShader.setUniform2f("uWeights", 1f - 2f * DenseBloom.WideSide, DenseBloom.WideSide)
-    blurDenseShader.setUniform2f("uDirection", 1f / bloomQPingFBO.width, 0f)
-    bloomExtractFBO.bind(0)
-    drawQuad()
-    bloomQPingFBO.unbindTarget()
-
-    bloomQPongFBO.bindAsTarget()
-    glClear(GL_COLOR_BUFFER_BIT)
-    blurDenseShader.setUniform2f("uWeights", DenseBloom.Centre, DenseBloom.Side)
-    blurDenseShader.setUniform2f("uDirection", 0f, DenseBloom.Offset / bloomQPongFBO.height)
-    bloomQPingFBO.bind(0)
-    drawQuad()
-    bloomQPongFBO.unbindTarget()
   }
 
   /** End scene rendering and apply post-processing to the default framebuffer. */
@@ -388,7 +435,6 @@ class PostProcessor(var width: Int, var height: Int) {
     compositeShader.use()
     // (a uniform the program doesn't have is skipped by setUniform)
     compositeShader.setUniform1f("uBloomStrength", bloomStrength)
-    compositeShader.setUniform1f("uWideBloom", 0.4f)
     compositeShader.setUniform1f("uVignetteStrength", vignetteStrength)
     compositeShader.setUniform1f("uToneMap", toneMap)
     compositeShader.setUniform1f("uTime", animationTime)
@@ -412,7 +458,6 @@ class PostProcessor(var width: Int, var height: Int) {
     }
     sceneFBO.bind(0)
     blurPongFBO.bind(1)
-    bloomQPongFBO.bind(3)
     // Every pixel is written whole (alpha 1), so blending would only read the display's pixels
     // back to multiply them by zero: a read of the full-resolution framebuffer every frame, the
     // largest single target the frame touches (at Low on a HiDPI screen this pass is two fifths
@@ -420,7 +465,7 @@ class PostProcessor(var width: Int, var height: Int) {
     glDisable(GL_BLEND)
     drawQuad()
     glEnable(GL_BLEND)
-    // The scene, the bloom and the light map on units 0 to 3: the next draw that names those units
+    // The scene, the bloom and the light map on units 0 to 2: the next draw that names those units
     // unbinds any it doesn't sample, before the light map (or anything) is drawn into again
     DrawStream.texturesBoundElsewhere()
   }

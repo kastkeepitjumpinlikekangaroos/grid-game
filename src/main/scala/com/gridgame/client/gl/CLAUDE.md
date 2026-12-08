@@ -13,7 +13,7 @@ the GPU profiler.
 | `TextureUnits.scala` | Which texture unit each texture the sprites waiting in a stream sample is on, up to four (no GL: `TextureUnitsTest`; *A draw samples up to four textures*) |
 | `SpriteBatch.scala` | Batched textured quads with per-vertex tint/alpha, four vertices and two triangles a quad, and `drawQuad` for any four corners (the ground's diamonds), whose colour a batch made with a shader of its own can read as four numbers a quad (the ground's edges carry the layers round their cell in it), and `drawGradient` for part of a texture tinted from one colour along its top to another along its foot (a band of a lettered title's face). Flushes on texture change. `setBlending(false)` for opaque geometry. |
 | `ShaderProgram.scala` | GLSL shader compilation + embedded shader source: BloomExtract, GaussianBlur, Composite (bloom+vignette+overlay, a program per combination of its parts: `compositeFrag`) |
-| `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → Blur H → Blur V → quarter-res pair → Composite (the bloom's targets half the size again for a dense scene: *The bloom of a dense scene*, `DenseBloom.scala`, which has its numbers and no GL). `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
+| `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → (at High the wide glow's quarter-res pair) → Blur H → Blur V, the wide glow added in → Composite (the bloom's targets half the size again for a dense scene: *The bloom of a dense scene*, `DenseBloom.scala`, which has its numbers and no GL). `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
 | `GLTexture.scala` | PNG loading via STB image → GL texture (`loadInspected` lets the caller measure or amend the pixels before upload; `decode` hands them to a texture built out of them). FBO creation for render-to-texture. `padTransparent` (colour into transparent texels, cell by cell; `padTransparentRings` for many rings at once) and mipmapped atlases: `allocate`, `upload` and `halve` build one a piece at a time with halvings of its own, in small scratch buffers (`allocPixels`/`freePixels`), which the tile atlas needs (render/CLAUDE.md, *The terrain is filtered as the characters are*). `fromArgb` makes one of an AWT picture's pixels (the pointer's). `clearLevels` clears every level of an allocated one on the GPU (an atlas filled a piece at a time is read half a texel past each piece), and `copyPixels` keeps decoded pixels past `decode` (the character atlas's sheets, made ready on a thread of their own: render/CLAUDE.md, *A character's sheet costs a frame an upload*). `createCoverage`/`uploadCoverage`: a texture of coverage alone, a byte a texel, swizzled so a sprite batch reads it as white at that alpha (DisplayFont's letters, in a quarter of an RGBA atlas's memory). |
 | `GLFontRenderer.scala` | AWT-based font rasterization → GL texture atlas. Rasterized at the display's pixel density (`pixelScale`) so text is sharp on HiDPI screens; metrics and sizes in units; every draw takes a `scale`. Outlined text with drop shadows, and a heavy eight-copy outline for text over the world. Three sizes (14/22/44) for everything, and the HUD's: 12 and 17, and 26 in Exo 2 Black, the numbers' face (a face of its own: `chain`, `style`, derived plain, since its black is its own weight; and a smaller page, `pageDim`). `digitsCentredOn` places a number in a box by its digits' ink (see *Rules*). |
 | `DisplayFont.scala` | Titles lettered as the menus letter theirs (ui/Widgets.displayTitle): Exo 2 Black Italic, each letter inked all round and casting a hard shadow straight down, its face lit from above in three stops (`Face`: the scoreboard's gold, sky, leaf and dusk, and the HUD's ember, berry and violet). A letter is rasterized once at the display's density as two pictures of coverage, its face and its face grown by the ink (stroked as wide as the outline both ways, joined round), and a line is drawn in three passes over its letters, ink dropped by the shadow, ink, face, so one italic capital's ink never covers its neighbour's face; a face is tinted in bands at the gradient's stops, measured from the baseline. `drawGlint` runs light over a line's letters. The HUD's kill titles, FIGHT!, the respawn's seconds, GAME OVER (render/CLAUDE.md, *A kill is announced*) |
@@ -231,7 +231,7 @@ carries its sprite's unit as a ninth float. A change of texture is a draw only w
   for byte what the build before drew.
 - **Nothing is drawn into while it is on a unit a program names.** That is GL's feedback loop (what is
   drawn is undefined), and `FRAG_UNITS` names all four units whether a draw samples them or not: the
-  composite leaves the scene, the bloom and the light map on units 0 to 3, and the light map is drawn
+  composite leaves the scene, the bloom and the light map on units 0 to 2, and the light map is drawn
   into again the next frame. A draw made with it unbinds each of units 1 to 3 it doesn't sample that may
   hold a texture (`unitHeld`; the post-processor says it bound them: `texturesBoundElsewhere`), and binds
   unit 0 last, so that the unit left active, which a texture is bound to for an upload, is 0 as before.
@@ -399,10 +399,34 @@ Bloom FBOs run at half resolution, plus a quarter-res pair for the wide glow. Th
 nine-tap Gaussian in five fetches (each pair of taps is one bilinear fetch between them). The
 light map runs at quarter resolution: every light is a soft blob fading to nothing, which
 bilinear upsampling reproduces exactly. Composite shader
-uses screen blending for bloom and smoothstep vignette. The four-tap unsharp mask is the composite's most expensive part — four extra
-full-resolution texture fetches per pixel. The film grain is hashed from the pixel and a frame
+uses screen blending for bloom and smoothstep vignette. The film grain is hashed from the pixel and a frame
 index that wraps: it used `sin()` of a value that grew every frame, and a GPU's `sin()` loses
 its precision on numbers that size within minutes, turning the grain into bands.
+
+**The composite is bound by its texture fetches**, at every pixel of the display: at High on the
+4480x2404 iMac each fetch a pixel was about a tenth of a millisecond of the frame (render/CLAUDE.md,
+*The ground's edges and the post chain*). So since 2026-12-08 it makes as few as it can:
+- **The sharpen reads two texels' worth where it read four**: the unsharp mask (High only) takes its
+  blur from two bilinear fetches half a texel off the pixel on a diagonal, each the mean of a 2x2 block
+  the pixel is in (the eight texels round it but two corners, itself twice), at 0.2 of the difference
+  where it took the four beside it at 0.15: the pixel's own gain is the same 1.15 and a flat area is left
+  alone. A pixel differs from the four-fetch sharpen by a twentieth of how its four neighbours differ from
+  its two diagonal ones.
+- **The wide glow is in the bloom's texture**: at High the wide pair is drawn first, and the half-size
+  blur's pass down adds it in (`BLUR_WIDE_FRAG`, `BLUR_DENSE_WIDE_FRAG`), weighed as the composite weighed
+  the two (0.6 and 0.4), so the composite reads one bloom texture where it read two. That pass is drawn
+  with blending off and does what blending over the cleared target did in its shader, told the haze (the
+  clear colour, as the dense extract is); the wide glow is filtered once more on its way, at the
+  half-size target's texels, which against its spread (36 to 49 scene pixels of variance) is nothing.
+- Measured (frames back to back, the old classes put ahead of the new, whole runs alternated, four pairs):
+  the Citadel's town at High 3.29 → 3.10 ms of the GPU a frame (−5.6%, every pair), the Hive at High with
+  150 shots 6.14 → 5.88 (−4.2%); Medium and Low draw what they drew, byte for byte. Of the 438 golden
+  frames at High (2560x1440) 437 differ from the four-fetch build: a tenth of a frame's pixels on average,
+  by a twentieth of a level of 255 on average (a fifth in the busiest), one pixel in 1,700 by more than two
+  levels, at most 27 (along the hard edges of a thin projectile's ink); at High with the resolution at
+  1080 lines, where the scene is stretched to the display, a fifth of the pixels, at most 21. Looked at
+  old beside new at 1:1 and at 2x where they differ most (the Hive at rest and in a firefight, the Meadow,
+  the Lagoon, the Snowglobe's woods, a tavern): no difference to be seen.
 
 The composite writes every pixel of the display whole (alpha 1), so it is drawn with blending
 off: on, the blend read every pixel of the display back only to multiply it by zero, the same
