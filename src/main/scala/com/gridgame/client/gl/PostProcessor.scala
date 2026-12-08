@@ -162,6 +162,7 @@ class PostProcessor(var width: Int, var height: Int) {
     }
     glViewport(0, 0, screenWidth, screenHeight)
     glEnable(GL_BLEND)
+    DrawStream.texturesBoundElsewhere()
   }
 
   private def makeComposite(key: Int): ShaderProgram = {
@@ -419,6 +420,9 @@ class PostProcessor(var width: Int, var height: Int) {
     glDisable(GL_BLEND)
     drawQuad()
     glEnable(GL_BLEND)
+    // The scene, the bloom and the light map on units 0 to 3: the next draw that names those units
+    // unbinds any it doesn't sample, before the light map (or anything) is drawn into again
+    DrawStream.texturesBoundElsewhere()
   }
 
   /** Resize all FBOs when window size changes. */

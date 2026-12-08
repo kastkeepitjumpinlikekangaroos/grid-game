@@ -1941,8 +1941,23 @@ render thread's Java time and blasts a seventh, their own geometry more than the
 draw it, and of the time in the driver most goes to the 130 or so draw calls a frame (a switch
 between the shape and the sprite batch, or an additive toggle, ends one) and the rest to copying
 the vertices (since 2026-11-08 a switch between shapes and sprites is no longer one: gl/CLAUDE.md,
-*One stream for shapes and sprites*). The GPU shades about 39 million fragments a frame: the depth pass 21, the post chain
+*One stream for shapes and sprites*; since 2026-12-08 nor is a change of texture, up to four: gl/CLAUDE.md,
+*A draw samples up to four textures*). The GPU shades about 39 million fragments a frame: the depth pass 21, the post chain
 6.9, the ground 3.7, the light map 1.9.
+
+### In game: where building a frame goes (2026-12-08)
+Timed phase by phase on the render thread (a scratch copy of `GLGameRenderer` with a clock read between
+its passes, put ahead of the jar; paced at sixty, the last 300 frames of a run, M4, 4480x2404), a frame
+of the Citadel's town at High (16 players, 15 shots) took about 2.6 ms to build and an arena at Low
+(the Hive, 16 players, 15 shots, effects, blasts, hits) 2.3: the depth pass 0.72 to 0.81 ms of it
+(shots 0.28 to 0.33, about 20 µs each; the walls and props 0.19 to 0.23; players 0.09 to 0.19; the
+wildlife 0.05 for sixty-odd), the ground 0.31 to 0.41, the post chain's GL calls 0.10 to 0.17, the
+overlay over the world 0.15 to 0.21, the HUD 0.12 to 0.20, the ground's edges 0.03 to 0.15, and nothing
+else over 0.15. Most of it is vertices written (a shot's few hundred, the ground's four a cell) and what
+the driver does with them. Of a frame's draw calls in the town, 63 of 93 were a change of texture in
+the depth pass and the overlays, now none (gl/CLAUDE.md, *A draw samples up to four textures*); what is
+left is a change of blend (normal to additive and back: a health bar's low-health pulse, a quest giver's
+mark, a death, the particles), about 25 a frame.
 
 ## Readability audit (dev tool)
 

@@ -197,8 +197,10 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private def ensureInitialized(width: Int, height: Int): Unit = {
     if (initialized) return
     // One stream for both batches: a switch between shapes and sprites draws nothing by itself
-    // (gl/CLAUDE.md, *One stream for shapes and sprites*)
-    val stream = new DrawStream(new ShaderProgram(DrawStream.VERT, DrawStream.FRAG))
+    // (gl/CLAUDE.md, *One stream for shapes and sprites*), and its sprites may sample four textures
+    // between them before a change of texture is a draw (*A draw samples up to four textures*)
+    val stream = new DrawStream(new ShaderProgram(DrawStream.VERT, DrawStream.FRAG),
+      new ShaderProgram(DrawStream.VERT, DrawStream.FRAG_UNITS))
     shapeBatch = new ShapeBatch(stream)
     spriteBatch = new SpriteBatch(stream)
     postProcessor = new PostProcessor(width, height)

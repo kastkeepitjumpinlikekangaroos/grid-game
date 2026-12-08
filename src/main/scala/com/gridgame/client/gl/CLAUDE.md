@@ -9,7 +9,8 @@ the GPU profiler.
 | File | Purpose |
 |------|---------|
 | `ShapeBatch.scala` | Batched colored 2D primitives: fillRect, fillOval, fillOvalSoft, fillPolygon (**convex only**), fillFan (star-shaped outline, fanned from an explicit centre — stars, sunbursts, faceted hulls), fillRibbon (a band given as an outer run plus the inner run reversed — crescent blades), fillRibbonGradient (the same band shaded across it, one colour and alpha along its outer run and another along its inner — a cut white-hot at its edge, the smear behind it), fillArcBand (ring segment with an alpha ramp — gauges, crescents, shockwaves), fillStarFlare (4-point glint), fillRoundedRect(Gradient), strokeLine, strokeLineSoft, and the joined strokes — strokeArc, strokeOval, strokePolygon, strokeRect, strokeRoundedRect, strokePolyline, strokePolylineTapered, strokePolylineVar (a width and an alpha of its own at every point — a limb, a comet tail, a bolt's channel) (see *Strokes are one band*); and the smooth shapes, whose edges fade over a pixel — fillOvalSmooth, strokeOvalSmooth, strokePathSmooth (a path stroked, open or closed, an alpha at every point, offset to lie beside it), fillRibbonSmooth (fillRibbon's band with an alpha at every point), and the HUD's panes: fillRoundedRectSmooth (a gradient from top to foot), strokeRoundedRectSmooth (a rim inside the edge, its alpha from top to foot) and shadowRoundedRect (a soft shadow round one) (see *Smooth edges*). Oval segment counts follow the oval's size on screen (`pixelsPerUnit`, set per pass). Every shape writes each vertex once and its triangles as indices (see *A shape's vertices are shared*). Supports additive blend mode toggle, plus an alpha multiplier and a scale-about-pivot applied to every vertex (`setAlphaMultiplier` / `setScaleAbout`; reset by `begin`). |
-| `DrawStream.scala` | The vertices and triangles both batches build, staged in order and drawn as one draw call until the projection, the blend state or a sprite's texture changes; its shader draws a shape's vertex (texture coordinate `UNTEXTURED`) in its colour and a sprite's as its texel tinted. Shadows GL's blend state, so a change draws what is waiting under the state it was asked for (see *One stream for shapes and sprites*). |
+| `DrawStream.scala` | The vertices and triangles both batches build, staged in order and drawn as one draw call until the projection or the blend state changes, or a sprite wants a fifth texture (the main stream; any other, a second); its shader draws a shape's vertex (texture coordinate `UNTEXTURED`) in its colour and a sprite's as its texel tinted, from the texture on the unit its vertex names. Shadows GL's blend state, so a change draws what is waiting under the state it was asked for (see *One stream for shapes and sprites*, *A draw samples up to four textures*). |
+| `TextureUnits.scala` | Which texture unit each texture the sprites waiting in a stream sample is on, up to four (no GL: `TextureUnitsTest`; *A draw samples up to four textures*) |
 | `SpriteBatch.scala` | Batched textured quads with per-vertex tint/alpha, four vertices and two triangles a quad, and `drawQuad` for any four corners (the ground's diamonds), whose colour a batch made with a shader of its own can read as four numbers a quad (the ground's edges carry the layers round their cell in it), and `drawGradient` for part of a texture tinted from one colour along its top to another along its foot (a band of a lettered title's face). Flushes on texture change. `setBlending(false)` for opaque geometry. |
 | `ShaderProgram.scala` | GLSL shader compilation + embedded shader source: BloomExtract, GaussianBlur, Composite (bloom+vignette+overlay, a program per combination of its parts: `compositeFrag`) |
 | `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → Blur H → Blur V → quarter-res pair → Composite (the bloom's targets half the size again for a dense scene: *The bloom of a dense scene*, `DenseBloom.scala`, which has its numbers and no GL). `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
@@ -192,8 +193,8 @@ The renderer's `ShapeBatch` and `SpriteBatch` write into one `DrawStream`: the s
 (position, texture coordinate, colour: a shape's vertex carries `DrawStream.UNTEXTURED`), one
 shader whose fragment is the shape's colour or the sprite's texel times its colour (the very
 expressions the two shaders had), one pair of rings. A draw call is made only when what the GPU
-must know changes: the projection, the blend state, or the texture of a sprite while sprites of
-another wait. The two batches used to be a stream each, so every switch between them was a draw
+must know changes: the projection, the blend state, or a fifth texture for the sprites waiting
+(below, *A draw samples up to four textures*; it was any other texture). The two batches used to be a stream each, so every switch between them was a draw
 call, and the depth pass switches at every wall and shot: a busy frame (the Hive, 16 players, 150
 projectiles that travel) made about 205 draw calls, of which ~105 were switches; it now makes
 60-70. GL's blend state is shadowed (`DrawStream.blendAdditive` / `blendEnabled`): a batch sets it
@@ -207,6 +208,51 @@ frame build CPU 1.88 → 1.74 ms; the GPU slightly less. A shape's vertex is 32 
 24, which is why it isn't more: on a machine where a draw call costs more than here it is. Code
 that sets GL's blend state itself must leave it as it found it (the composite does) or tell the
 stream (`blendChangedElsewhere`); a new context resets the shadow (`GLWindow.create`).
+
+### A draw samples up to four textures
+The depth pass draws a diagonal of the map at a time: its walls and props from the tile atlas, then
+whoever stands on it from the characters' atlas, an item from the items', a rabbit from the
+wildlife's, and back to the tile atlas for the next diagonal. With one texture to a draw, each of those
+changes was a draw call: 63 of the 93 a frame in the Citadel's town at High (16 players, 15 shots), 54 of
+78 in the Wildwood at Medium, 43 of 70 in an arena at Low. So the main stream's sprites may sample four
+textures between them (`DrawStream.UNITS`), each bound to a texture unit of its own as the draw is
+made (`TextureUnits` says which: the unit a texture is on already, or the first free), and a vertex
+carries its sprite's unit as a ninth float. A change of texture is a draw only when a fifth is wanted:
+29, 24 and 27 draws a frame in those three, none of them for a texture.
+
+- **Two programs.** A draw whose sprites sample two textures or more is made with `FRAG_UNITS`, a branch
+  a unit choosing the texture (a sprite's vertices all name one unit, so a 2x2 block of fragments takes
+  one branch, and samples with its derivatives as ever); a draw of one texture, or of shapes alone, is
+  made with `FRAG`, the program every draw was made with, its texture on unit 0. One program for all
+  cost the GPU 2% more in the town than the build before (its branches in every fragment of the ground
+  and the HUD, which are one texture each); with two, it costs less.
+- **The same pixels.** The texel is the same texture's at the same coordinates, times the same colour,
+  and the triangles are drawn in the order they were asked for: every golden frame at every tier is byte
+  for byte what the build before drew.
+- **Nothing is drawn into while it is on a unit a program names.** That is GL's feedback loop (what is
+  drawn is undefined), and `FRAG_UNITS` names all four units whether a draw samples them or not: the
+  composite leaves the scene, the bloom and the light map on units 0 to 3, and the light map is drawn
+  into again the next frame. A draw made with it unbinds each of units 1 to 3 it doesn't sample that may
+  hold a texture (`unitHeld`; the post-processor says it bound them: `texturesBoundElsewhere`), and binds
+  unit 0 last, so that the unit left active, which a texture is bound to for an upload, is 0 as before.
+  `FRAG` names unit 0 alone, as it always did.
+- **A stream made without the second program** (the ground's edges, the projectile gallery's) has one
+  unit, and draws at every change of texture, as before.
+
+Measured back to back (2026-12-08, M4, 4480x2404, frames back to back, four alternated pairs each, the
+old classes against the new):
+
+| Scene | draws a frame | frame build, CPU | GPU's own time |
+|---|---|---|---|
+| The Citadel's town, High (`--map=realm/citadel.json --at=406,422 --mmo --projectiles=15`) | 93 → 29 | 1.19 → 1.11 ms | 5.03 → 4.80 ms |
+| The Wildwood, Medium (`--map=realm/wildwood.json --at=490,470 --mmo --projectiles=15`) | 78 → 24 | 1.13 → 1.03 | 3.88 → 3.70 |
+| The Hive, Low (16 players, 15 shots, effects, 4 blasts, hits, kills) | 70 → 27 | 1.15 → 1.06 | 2.94 → 2.90 |
+| The Hive, High, 150 shots, 12 blasts, barriers, traps | | 2.27 → 2.25 | 8.75 → 8.54 |
+
+The CPU's saving is the driver's work for each draw and each mapping of the rings; the GPU's, what
+a draw costs it to begin. Paced at sixty, as a player plays, neither shows on this machine, which has
+room to spare at either end. On a driver where a draw costs more than Apple's it should be more (not
+measured: only this Mac was at hand). Allocation is what it was.
 
 **Never upload a batch with a plain `glBufferSubData` at offset 0.** `ShapeBatch.flush` /
 `SpriteBatch.flush` append into a GPU ring buffer and map it with
