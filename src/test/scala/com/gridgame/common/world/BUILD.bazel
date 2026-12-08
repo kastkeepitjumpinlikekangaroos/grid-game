@@ -3,6 +3,9 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
 scala_junit_test(
     name = "world_maps_test",
     srcs = ["WorldMapsTest.scala"],
+    # Every map and every zone held to its rules: 77s alone, 236s in a full run with nothing cached (2026-12-08),
+    # where a medium test's 300s is too near, and over it with a coverage agent on
+    timeout = "long",
     # (the landmarks' index, for what cells each of a zone's landmarks stands on)
     data = [
         "//sprites:sprite_files",
