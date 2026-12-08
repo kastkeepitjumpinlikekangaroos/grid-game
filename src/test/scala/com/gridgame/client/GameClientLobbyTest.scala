@@ -83,6 +83,32 @@ class GameClientLobbyTest {
       c.currentLobbyMaxPlayers, found))
   }
 
+  @Test def aRankedMatchThatNeverStartsLeavesUsInTheQueue(): Unit = {
+    def queued: Seq[RankedQueuePacket] = t.sent.collect { case q: RankedQueuePacket => q }
+    c.queueRanked(RankedQueueMode.DUEL)
+    t.receive(new RankedQueuePacket(2, t.id, Packet.getCurrentTimestamp, RankedQueueAction.MATCH_FOUND, 0.toByte,
+      lobbyId = 31.toShort, mapIndex = 2.toByte, durationMinutes = 4.toByte, maxPlayers = 2.toByte, lobbyName = "Duel",
+      mode = RankedQueueMode.DUEL))
+    assertEquals(ClientState.IN_LOBBY, c.clientState)
+    // Its launch failed: the server put us back in the queue and says so as it says it to everyone waiting
+    t.receive(new RankedQueuePacket(3, t.id, Packet.getCurrentTimestamp, RankedQueueAction.QUEUE_STATUS, 0.toByte,
+      queueSize = 2.toByte, elo = 1000.toShort, waitTimeSeconds = 12, mode = RankedQueueMode.DUEL))
+    assertTrue("queued again", c.isInRankedQueue)
+    assertEquals("in no lobby", (ClientState.LOBBY_BROWSER, 0.toShort), (c.clientState, c.currentLobbyId))
+    c.changeRankedCharacter(CharacterId.Samurai.id)
+    assertEquals("a character changed reaches the queue", (RankedQueueAction.CHARACTER_CHANGE, CharacterId.Samurai.id),
+      (queued.last.getAction, queued.last.getCharacterId))
+    // A match found that starts is ours, and the queue's word after it (none comes: it was sent before) changes nothing
+    t.receive(new RankedQueuePacket(4, t.id, Packet.getCurrentTimestamp, RankedQueueAction.MATCH_FOUND, 0.toByte,
+      lobbyId = 32.toShort, mapIndex = 2.toByte, durationMinutes = 4.toByte, maxPlayers = 2.toByte, lobbyName = "Duel",
+      mode = RankedQueueMode.DUEL))
+    t.lobby(LobbyAction.GAME_STARTING, lobbyId = 32)
+    t.receive(new RankedQueuePacket(5, t.id, Packet.getCurrentTimestamp, RankedQueueAction.QUEUE_STATUS, 0.toByte,
+      queueSize = 2.toByte, elo = 1000.toShort, waitTimeSeconds = 0, mode = RankedQueueMode.DUEL))
+    assertFalse(c.isInRankedQueue)
+    assertEquals(32.toShort, c.currentLobbyId)
+  }
+
   @Test def theRosterIsTheServersOrder(): Unit = {
     val host = UUID.randomUUID()
     val other = UUID.randomUUID()

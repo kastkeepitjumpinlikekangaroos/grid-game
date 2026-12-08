@@ -16,6 +16,8 @@ trait Ranked { this: GameClient =>
   @volatile var rankedQueueWaitTime: Int = 0
   @volatile var rankedQueueListener: () => Unit = _
   @volatile var rankedMatchFoundListener: () => Unit = _
+  /** A match found (MATCH_FOUND) whose GAME_STARTING hasn't come: its lobby ours only once it starts. */
+  @volatile private[game] var rankedMatchPending = false
 
   private[game] def handleRankedQueue(packet: RankedQueuePacket): Unit = {
     packet.getAction match {
@@ -23,10 +25,22 @@ trait Ranked { this: GameClient =>
         rankedQueueSize = packet.getQueueSize & 0xFF
         rankedElo = packet.getElo.toInt
         rankedQueueWaitTime = packet.getWaitTimeSeconds
+        // The queue's word after a match found: that match never started (its launch failed, and the server put us
+        // back in the queue, as it does: RankedQueue.startMatch), so we are queued again and in no lobby. Without it
+        // the client sat in the dead lobby, out of the queue, and a character changed meanwhile never reached it
+        if (rankedMatchPending) {
+          rankedMatchPending = false
+          isInRankedQueue = true
+          if (clientState == ClientState.IN_LOBBY) {
+            clientState = ClientState.LOBBY_BROWSER
+            forgetLobby()
+          }
+        }
         fire(rankedQueueListener)
 
       case RankedQueueAction.MATCH_FOUND =>
         isInRankedQueue = false
+        rankedMatchPending = true
         currentLobbyId = packet.getLobbyId
         currentLobbyName = packet.getLobbyName
         currentLobbyMapIndex = packet.getMapIndex & 0xFF

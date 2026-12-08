@@ -132,6 +132,7 @@ trait Lobby { this: GameClient =>
         }
 
       case LobbyAction.GAME_STARTING =>
+        rankedMatchPending = false
         matchStarting()
 
       case LobbyAction.CHARACTER_SELECT =>
