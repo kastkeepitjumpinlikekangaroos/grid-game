@@ -317,8 +317,8 @@ private[render] final class MatchInfoPainter(ctx: RenderContext) {
   private def drawFeed(screenW: Int): Unit = {
     val now = frameTimeMs
     val right = screenW - 16f
-    // In the MMO's world, under our party's pane (PartyPainter) while anyone walks with us for hire
-    var y = if (client.isMmoMode) PartyPainter.feedTop(client.hireCount) else 12f
+    // In the MMO's world, under our party's pane (PartyPainter) while anyone is in it with us
+    var y = if (client.isMmoMode) PartyPainter.feedTop(client, now) else 12f
     val rowH = 38f
     val bust = 28f
     val teams = client.currentLobbyGameMode == 1

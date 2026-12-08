@@ -117,7 +117,7 @@ trait Traps { this: GameClient =>
 
   /** Ours or an ally's — drawn plainly. Everyone else's is drawn faintly, findable if looked for. */
   def isFriendlyTrap(trap: Trap): Boolean =
-    trap.ownerId.equals(localPlayerId) || (localTeamId != 0 && trap.teamId == localTeamId)
+    trap.ownerId.equals(localPlayerId) || (localTeamId != 0 && trap.teamId == localTeamId) || isFellow(trap.ownerId)
 
   /** Is there a trap on the ground at (x, y)? One to a cell: the server refuses a second. */
   private[game] def trapAt(x: Int, y: Int): Boolean = {

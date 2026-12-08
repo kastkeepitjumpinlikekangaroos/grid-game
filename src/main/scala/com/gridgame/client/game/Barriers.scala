@@ -159,7 +159,7 @@ trait Barriers { this: GameClient =>
     val it = players.values().iterator()
     while (it.hasNext) {
       val p = it.next()
-      if (p.hasBarrier && !p.isDead && !p.isPhased && !(localTeamId != 0 && p.getTeamId == localTeamId)) {
+      if (p.hasBarrier && !p.isDead && !p.isPhased && !(localTeamId != 0 && p.getTeamId == localTeamId) && !isFellow(p.getId)) {
         val pos = p.getPosition
         if (Barrier.crosses(pos.getX.toFloat, pos.getY.toFloat, p.getBarrierAngle, ax, ay, bx, by)) return true
       }
@@ -223,7 +223,8 @@ trait Barriers { this: GameClient =>
       var best = -1f
       var i = 0
       while (i < flyBarrierCount) {
-        if (!flyBarrierHolder(i).equals(owner) && !(ownerTeam != 0 && ownerTeam == flyBarrierTeam(i))) {
+        if (!flyBarrierHolder(i).equals(owner) && !(ownerTeam != 0 && ownerTeam == flyBarrierTeam(i)) &&
+            !alliedInParty(owner, flyBarrierHolder(i))) {
           val c = Barrier.crossing(flyBarrierX(i), flyBarrierY(i), flyBarrierCos(i), flyBarrierSin(i), ax, ay, bx, by)
           if (c >= 0f && (best < 0f || c < best)) best = c
         }

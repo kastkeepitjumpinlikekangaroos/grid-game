@@ -111,6 +111,8 @@ trait Companions { this: GameInstance =>
     companionSearchedThisStep = 0
     tickEscorts(now, look)
     tickHires(now, look)
+    // (and an ask of a party the world's own bots answer: Fellows)
+    if (look) tickFellows(now)
   }
 
   // ── Who they go after ──────────────────────────────────────────────────

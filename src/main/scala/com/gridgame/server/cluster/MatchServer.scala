@@ -304,6 +304,9 @@ final class MatchServer(config: MatchServer.Config) extends PacketRouter with Lo
         case "ways" => waysMessage(msg)
         // Who has which of the MMO's travellers out with them: what every zone here holds a take to
         case "travellers" => travellersMessage(msg)
+        // The parties of players in the MMO's world: one as it changes, or every one as this server registers
+        case "party" => partyMessage(msg)
+        case "parties" => partiesMessage(msg)
         case "start" =>
           val spec = MatchSpec.fromJson(msg)
           lifecycle.execute(() => guarded("start")(startMatch(spec)))

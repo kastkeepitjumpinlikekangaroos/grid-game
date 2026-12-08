@@ -122,6 +122,10 @@ scala_library(
     ("zone_director_test", "ZoneDirectorTest.scala", []),
     # The taverns' pits on the central server: challenges, seats, the book's life, bouts launched, forfeits, refunds
     ("arena_director_test", "ArenaDirectorTest.scala", []),
+    # The parties of players on the central server: asks, answers, refusals, leaving, putting out, lapsing
+    ("party_director_test", "PartyDirectorTest.scala", []),
+    # A party of players in a zone: one side, a fellow's hirelings in their fights, asks held and sent on, bots
+    ("parties_test", "PartiesTest.scala", []),
     # A zone server's word with Agones (a sidecar of the test's own): its zones counter, Allocated while a
     # zone is open (lingering too), Ready after; its status line's zones
     ("zone_server_agones_test", "ZoneServerAgonesTest.scala", ["//worlds:world_files"]),

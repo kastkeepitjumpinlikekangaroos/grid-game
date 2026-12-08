@@ -52,7 +52,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
     with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
-    with Hires with Companions with Watchers with Arenas with ItemEffects {
+    with Hires with Companions with Watchers with Arenas with ItemEffects with Fellows {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -115,6 +115,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    * someone or a hireling it is not the same both ways round (Escorts, Hires).
    */
   def isTeammate(id1: UUID, id2: UUID): Boolean = {
+    // Two of a party of the MMO's world, or one and the other's hireling or traveller, or theirs (Fellows): on one
+    // side, whatever else either is
+    if (areFellows(id1, id2)) return true
     if (hasMobs || hasTowns || escortsEver || hiresEver) {
       // Mobs are on one side, whatever the match: no mob's blow, splash or burn lands on another
       // (a town's people are mobs in this: Townsfolk.is)

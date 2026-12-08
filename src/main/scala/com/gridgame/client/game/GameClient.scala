@@ -80,6 +80,7 @@ object GameClient {
  *  - Quests           our quests in the MMO's world: the log as the server says it, taking, handing in, giving up
  *  - Gold             our gold in the MMO's world, and the zone's chest while it is in sight: opening it
  *  - Pits             a tavern's pit: its challenge and book as told, asking, a trip to its bout and back, watching
+ *  - Fellows          our party of players in the MMO's world: as told, asking someone in, answering an ask, leaving
  *
  * What is forgotten when is decided here: a new match, going back to the lobby browser, the
  * connection dropping, a new life, and a gate into the next zone of the MMO's world (ZoneChange),
@@ -90,7 +91,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
     with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports
-    with Quests with Gold with Hires with Pits {
+    with Quests with Gold with Hires with Pits with Fellows {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -123,6 +124,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
       case PacketType.QUEST => handleQuest(packet.asInstanceOf[QuestPacket])
       case PacketType.GOLD => handleGold(packet.asInstanceOf[GoldPacket])
       case PacketType.ARENA => handleArena(packet.asInstanceOf[ArenaPacket])
+      case PacketType.PARTY => handleParty(packet.asInstanceOf[PartyPacket])
       case PacketType.PROBLEM_REPORT => handleProblemReport(packet.asInstanceOf[ProblemReportPacket])
       case PacketType.MATCH_ASSIGN => handleMatchAssign(packet.asInstanceOf[MatchAssignPacket])
       // The server's word on a player: on us (LocalPlayer), or on anyone else (OtherPlayers)
@@ -201,6 +203,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetQuests()
     forgetGold()
     forgetHire()
+    forgetParty()
     forgetWanted()
     forgetDrunk()
     forgetArena()

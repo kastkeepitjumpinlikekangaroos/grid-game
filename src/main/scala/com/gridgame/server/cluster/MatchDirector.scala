@@ -98,6 +98,10 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
   /** The taverns' pits (ArenaDirector), handed every message about one ("arena..."). Set before `bind`. */
   @volatile private[server] var arenas: ArenaMessages = _
 
+  /** The parties of players in the MMO's world (PartyDirector), handed every message about one ("party..."), and told
+    * as each server registers. Set before `bind`. */
+  @volatile private[server] var parties: PartyMessages = _
+
   /** The servers registered now, as the zones' director sees them. */
   private[server] def registeredServers: Iterable[RegisteredServer] = servers.values().asScala
 
@@ -327,6 +331,8 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
         dispatch()
         val z = zones
         if (z != null) z.registered(s)
+        val p = parties
+        if (p != null) p.registered(s)
       }
 
     case kind =>
@@ -337,6 +343,13 @@ final class MatchDirector(port: Int, secret: Array[Byte], identity: TlsProvider.
         val a = arenas
         if (a != null) a.onMessage(server, msg)
         else System.err.println(s"Match servers: '$kind' from $server, and no pits here; ignored")
+        return
+      }
+      // About a party of players: its keeper's
+      if (kind.startsWith("party")) {
+        val p = parties
+        if (p != null) p.onMessage(server, msg)
+        else System.err.println(s"Match servers: '$kind' from $server, and no parties here; ignored")
         return
       }
       // About one of the MMO's zones: the zones' director's

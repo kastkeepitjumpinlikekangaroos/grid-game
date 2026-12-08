@@ -919,6 +919,16 @@ object GoldenFrames {
       }
       p
     }
+    /** Another player in sight, named `name`, playing `look`, at `health` of their own, turned to us. */
+    def player(s: Stage, n: Int, name: String, look: CharacterId, at: (Int, Int), health: Double): Player = {
+      val id = new UUID(0L, 1100L + n)
+      val p = new Player(id, name, new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
+      p.setCharacterId(look.id)
+      p.setHealth(Math.round(p.getMaxHealth * health).toInt)
+      p.setDirection(Direction.Left)
+      s.client.getPlayers.put(id, p)
+      p
+    }
     /** One of the town's people two cells off, turned to us: whom F asks about a hire. */
     def folk(s: Stage): Player = {
       val t = s.townsperson(0, Look, place(s, 2, 0))
@@ -990,6 +1000,31 @@ object GoldenFrames {
           r.quests.openHire(h.getId, Look.id, own = true)
           r.quests.activate(QuestPanel.Secondary)
         }
+      }, door = "tavern", titled = false),
+      // Our party of players (design/mmo.md, *Parties*): two others with us, one beside us hurt and one in the Wildwood,
+      // and two hirelings of ours; their plates by their own names in a friend's leaf, the pane's rows of both kinds
+      Scene("party_pane", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(540)
+        val annika = player(s, 0, "Annika", CharacterId.Samurai, place(s, 2, 1), 0.3)
+        val wildwood = WorldRegistry.mmoZoneIndex("wildwood")
+        val here = WorldRegistry.mmoZoneIndex("citadel")
+        s.client.holdParty(IndexedSeq(Parties.Member(s.me, "You", s.client.selectedCharacterId, here, leads = true),
+          Parties.Member(annika.getId, "Annika", CharacterId.Samurai.id, here, leads = false),
+          Parties.Member(new UUID(0L, 2001L), "Bramwell", CharacterId.Ranger.id, wildwood, leads = false)))
+        hireling(s, 10, PartyLooks(0), place(s, -2, 1), 0.9, ours = true, place = 0)
+        hireling(s, 11, PartyLooks(1), place(s, -1, 2), 0.55, ours = true, place = 1)
+        s.client.goldNotice = new Gold.Notice(Gold.PartyJoined, 0, "Annika", T - 900L)
+      }, door = "tavern", titled = false),
+      // P's card in no party: an ask standing from someone, the nearest we may ask with Ask, and the pane's ask row
+      Scene("party_card", citadel, AtADoor, s => {
+        inTheWorld(s)
+        s.purse(540)
+        val cora = player(s, 0, "Cora", CharacterId.Bard, place(s, 3, 0), 1.0)
+        player(s, 1, "Dunstan", CharacterId.Monk, place(s, -3, 2), 1.0)
+        s.client.holdParty(IndexedSeq.empty, new com.gridgame.client.game.Fellows.Ask(cora.getId, "Cora", CharacterId.Bard.id,
+          T + 40000L))
+        s.overHud = (r, _, _, _) => r.party.open()
       }, door = "tavern", titled = false),
       // At the Citadel's first camp with us, hurt, a blow of theirs in the air at one of its mobs
       Scene("hire_fight", citadel, AtACamp, s => {

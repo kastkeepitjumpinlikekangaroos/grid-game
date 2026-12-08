@@ -116,9 +116,19 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     panel.onWatch = () => client.watchBout()
     panel
   }
+  /** The card of our party of players (the MMO's: design/mmo.md, *Parties*), P in the world (the match's window hands it
+    * to the input handlers too): drawn over the HUD where the talk stands. What it asks, it asks through the client. */
+  val party: PartyPanel = {
+    val panel = new PartyPanel
+    panel.onAnswer = yes => client.answerAsk(yes)
+    panel.onAsk = who => { val p = client.getPlayers.get(who); if (p != null) client.askToParty(p) }
+    panel.onPutOut = who => client.putOutOfParty(who)
+    panel.onLeave = () => client.leaveParty()
+    panel
+  }
   private val pitHud = new PitPainter(ctx, pit)
   private val questHud = new QuestPainter(ctx, quests)
-  private val partyHud = new PartyPainter(ctx)
+  private val partyHud = new PartyPainter(ctx, party)
   private val goldHud = new GoldPainter(ctx, quests)
   private val questCards = new QuestPanelPainter(ctx, quests)
   private val scoreboard = new ScoreboardPainter(ctx)
@@ -703,7 +713,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // Beer's bubbles rising up the sides of our screen, under the HUD, while we are drunk
     drunks.drawScreen(windowWidth, windowHeight, drunk)
     hud.draw(windowWidth, windowHeight)
-    // The MMO's gold (the purse, the chest's prompt and notice), our party (whoever walks with us for hire) and
+    // The MMO's gold (the purse, the chest's prompt and notice), our party (our party of players, whoever walks with
+    // us for hire, an ask standing for us) and
     // its quests: the tracker, the prompt and the notice, and whichever card is up
     if (client.isMmoMode) {
       goldHud.draw(windowWidth, windowHeight)
@@ -713,10 +724,14 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       pitHud.drawPane(windowWidth, windowHeight)
       if (quests.isOpen && pit.isOpen) pit.close()
       pitHud.drawCard(windowWidth, windowHeight)
+      // Our party's card (P), where the talk stands too: a quests' or the pit's card up puts it away
+      if ((quests.isOpen || pit.isOpen) && party.isOpen) party.close()
+      partyHud.drawCard(windowWidth, windowHeight)
       questCards.draw(windowWidth, windowHeight)
     } else {
       if (quests.isOpen) quests.close()
       if (pit.isOpen) pit.close()
+      if (party.isOpen) party.close()
     }
     // At a bout of a tavern's pit: whom we watch (its end's word is drawn over the scoreboard, below)
     if (client.inBout) pitHud.drawBout(windowWidth, windowHeight, over = false)

@@ -68,6 +68,8 @@ trait ItemEffects { this: GameInstance =>
   private[game] def healsAlongside(userId: UUID, other: Player): Boolean = {
     val id = other.getId
     if (id.equals(userId)) return true
+    // A party of the MMO's world is a side (Fellows): its fellows, and their hirelings and travellers
+    if (areFellows(userId, id)) return true
     if (Hireling.is(id)) return userId.equals(hireOwnerOf(id))
     if (Escort.is(id)) return userId.equals(escortOwnerOf(id))
     if (Mob.is(id) || gameMode == 0) return false

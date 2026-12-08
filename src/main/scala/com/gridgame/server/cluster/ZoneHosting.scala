@@ -1,7 +1,7 @@
 package com.gridgame.server.cluster
 
 import com.gridgame.common.{Constants, GameClock, WorldRegistry}
-import com.gridgame.common.model.{Gate, Player, Position}
+import com.gridgame.common.model.{Gate, Parties, Player, Position}
 import com.gridgame.common.protocol._
 import com.gridgame.server.game.{ArenaAsk, Carried, GameInstance, ZoneRules}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
@@ -106,6 +106,14 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   @volatile private[cluster] var travellersOut: Map[String, UUID] = Map.empty
   private val travellersLock = new Object
 
+  /** The parties of players in the MMO's world (design/mmo.md, *Parties*), as the central server last said ("party",
+    * "parties"): each player's, by their id, which every blow in a zone here asks of (`ZoneRules.partyOf`), and each by
+    * its number. Changed under `partiesLock`, read by anyone. */
+  private[cluster] val partyByPlayer = new ConcurrentHashMap[UUID, Parties.Shown]()
+  private val partyByNumber = new ConcurrentHashMap[java.lang.Long, Parties.Shown]()
+  @volatile private var partiesAny = false
+  private val partiesLock = new Object
+
   /** The connections of players who have crossed out of a zone here, by when: their client closes each
     * once it is in the zone across; one still open `noShowMs` on is closed here (cleanupZones). */
   private[cluster] val departed = new ConcurrentHashMap[Channel, java.lang.Long]()
@@ -196,6 +204,15 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
         if (in == null || in.longValue != arrival || instance == null || z.closing) com.gridgame.server.game.Arenas.NotHere
         else instance.toArena(pid, ArenaSpec.roleOf(msg))
       if (went == com.gridgame.server.game.Arenas.NotHere && pid != null) tell(ZoneSpec.about("arena-stay", ZoneSpec.zoneOf(msg), pid, arrival))
+    // A party's word to one of its players (design/mmo.md, *Parties*): a notice, if they are here (lost if they went on)
+    case "party-word" =>
+      val z = zones.get(ZoneSpec.zoneOf(msg))
+      val pid = ZoneSpec.playerOf(msg)
+      val instance = if (z == null) null else z.instance
+      if (instance != null && pid != null && !z.closing) {
+        val w = PartySpec.wordFrom(msg)
+        instance.partyWord(pid, w.word, w.about, w.name, w.why, w.character)
+      }
     case "arena-calledoff" =>
       val z = zones.get(ZoneSpec.zoneOf(msg))
       val pid = ZoneSpec.playerOf(msg)
@@ -212,6 +229,50 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
     val ways = if (msg.has("shut") && msg.get("shut").isJsonObject) msg.getAsJsonObject("shut") else new JsonObject
     shutWays = ways.entrySet().asScala.iterator.map(e => e.getKey -> e.getValue.getAsByte).toMap
   }
+
+  /** The central server's word on one party ("party"): as it stands now (no members: no more), and whoever left it.
+    * The table changed first, then everyone of it in a zone here told it as it stands (an arrival in between reads
+    * the new table, or is told after it is in the world: never left with the old). */
+  private[cluster] def partyMessage(msg: JsonObject): Unit = {
+    val (party, gone) = PartySpec.partyFrom(msg)
+    val told = partiesLock.synchronized {
+      val was = partyByNumber.get(java.lang.Long.valueOf(party.number))
+      val out = (gone ++ (if (was == null) Nil else was.members.map(_.id))).filterNot(party.has).distinct
+      out.foreach(id => partyByPlayer.computeIfPresent(id, (_, p) => if (p.number == party.number) null else p))
+      if (party.isEmpty) partyByNumber.remove(java.lang.Long.valueOf(party.number))
+      else {
+        partyByNumber.put(java.lang.Long.valueOf(party.number), party)
+        party.members.foreach(m => partyByPlayer.put(m.id, party))
+      }
+      partiesAny = !partyByPlayer.isEmpty
+      out ++ party.members.map(_.id)
+    }
+    tellPartiesHere(told)
+  }
+
+  /** The central server's word on every party there is ("parties", as this server registers): the table as it says. */
+  private[cluster] def partiesMessage(msg: JsonObject): Unit = {
+    val all = PartySpec.partiesFrom(msg)
+    val told = partiesLock.synchronized {
+      val before = partyByPlayer.keySet().asScala.toList
+      partyByPlayer.clear()
+      partyByNumber.clear()
+      all.filterNot(_.isEmpty).foreach { p =>
+        partyByNumber.put(java.lang.Long.valueOf(p.number), p)
+        p.members.foreach(m => partyByPlayer.put(m.id, p))
+      }
+      partiesAny = !partyByPlayer.isEmpty
+      (before ++ partyByPlayer.keySet().asScala).distinct
+    }
+    tellPartiesHere(told)
+  }
+
+  /** Each of `ids` who is in a zone here told their party as it stands now. */
+  private def tellPartiesHere(ids: Seq[UUID]): Unit =
+    if (ids.nonEmpty) zones.values().asScala.foreach { z =>
+      val instance = z.instance
+      if (instance != null && !z.closing) ids.foreach(id => instance.tellParty(id))
+    }
 
   /** The central server's word on who has which traveller out with them ("travellers": by the name the
     * code knows each by, whom with). */
@@ -294,6 +355,17 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       val arrival = z.arrivals.get(player.getId)
       if (arrival == null || !isRegistered) false
       else { tell(ArenaSpec.requestJson(z.id, player, arrival.longValue, tavern, ask)); true }
+    }
+
+    // The parties are the central server's: what it last said of them, and a request goes there
+    override def anyParty: Boolean = partiesAny
+
+    override def partyOf(playerId: UUID): Parties.Shown = if (playerId == null) null else partyByPlayer.get(playerId)
+
+    override def party(player: Player, action: Byte, whom: UUID, yes: Boolean): Boolean = {
+      val arrival = z.arrivals.get(player.getId)
+      if (arrival == null || !isRegistered) false
+      else { tell(PartySpec.askJson(z.id, player.getId, arrival.longValue, action, whom, yes)); true }
     }
 
     override def arenaGone(player: Player, carried: Carried, role: Byte): Unit = {

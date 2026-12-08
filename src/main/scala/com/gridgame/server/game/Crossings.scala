@@ -54,6 +54,18 @@ trait ZoneRules {
   /** `player` has been taken out of this world to a bout of its pit (`role`: Arenas.Fighter, Watcher), carrying
     * `carried`: the central server told, which holds it while they are away. */
   def arenaGone(player: Player, carried: Carried, role: Byte): Unit = ()
+
+  /** Is anyone in the world in a party, as the central server last said (design/mmo.md, *Parties*)? Asked of every
+    * blow before `partyOf` is: a volatile read. */
+  def anyParty: Boolean = false
+
+  /** The party `playerId` is one of, as the central server last said, or null. Allocates nothing. */
+  def partyOf(playerId: UUID): com.gridgame.common.model.Parties.Shown = null
+
+  /** `player` asks `action` (a PartyAction request) of their party, about `whom` (`yes`: an ANSWER's): sent on to the
+    * central server, which keeps every party and answers. Whether it could be: not where no central server keeps
+    * them. */
+  def party(player: Player, action: Byte, whom: UUID, yes: Boolean): Boolean = false
 }
 
 /**

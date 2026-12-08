@@ -106,7 +106,7 @@ it faces and [53-54] how long it has left (see *Barriers*): a client sends its a
 its barrier is up, and the server writes the barrier's facing and its remaining time. All are 0
 otherwise.
 
-## Packet Types (27 total)
+## Packet Types (28 total)
 
 | ID   | Name              | Transport | Description                    |
 |------|-------------------|-----------|--------------------------------|
@@ -137,6 +137,7 @@ otherwise.
 | 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
 | 0x1B | ARENA             | TCP       | A tavern's pit in the MMO's world: a client's requests (a challenge, a seat, odds, a bet, to watch, out of a bout), the pit as it stands to everyone in the tavern, and the book's word to one player (below) |
 | 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, a client asking to open it, to buy at a shop, to be poured a drink at a tavern or to hire one of a town's people (and let them go), the server refusing, a drink drunk, to whoever is in sight, and a hireling as the hire stands, to their hirer (below) |
+| 0x1C | PARTY             | TCP       | A party of players in the MMO's world: a client's requests (ask someone in, answer an ask, leave, put someone out), the party as it stands to each of its members, and a notice to one player (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
 sends for an update that changes nothing about a player but where they are. It names them by their
@@ -311,6 +312,22 @@ UTF-8, cut at a whole character) and a fifth small field [59].
 | 13 BET | [5-20] the backer, [22] the offer, [26-29] the stake, [30-33] what it wins, [38-58] whose name | server: a bet |
 | 14 END | [30-33] the state's number | server: the pit is whole, taken at once (a client keeps the last whole one) |
 | 15 WORD | [5-20] the player told, [22] what happened (`Arena.Word`: REFUSED, OFFERED, BACKED, WITHDRAWN, RETURNED, WON, LOST, VOID, EVEN), [23] why (`Arena.Refusal`), [24] the side, [25] the odds, [26-29] gold, [30-33] what it came to (signed), [38-58] a name (whoever won) | server, to one player: the book's word; any gold it pays came in a PURSE from the BOOK before it |
+
+A `PARTY` (`PartyPacket`; design/mmo.md, *Parties*; common/model `Parties`) carries one of these `PartyAction`s in byte
+[21], by TCP, on a player's connection to the zone they are in, to and from the one player it concerns (the packet's).
+A client's requests are the zone's to judge as far as it can and send on to the central server, which keeps every
+party; nothing is taken on a client ahead of the server's word. [22-37] whom (zero: nobody), [38-58] a name (21 bytes,
+UTF-8, cut at a whole character), [59-62] four small fields.
+
+| Action | Bytes | Meaning |
+|---|---|---|
+| 0 ASK | [22-37] whom | client: ask them to join my party (one of my own, if I am in none) |
+| 1 ANSWER | [22-37] who asked, [59] 1 yes, 0 no | client: answer their ask |
+| 2 LEAVE | | client: leave my party |
+| 3 PUT_OUT | [22-37] whom | client: put them out of the party I lead |
+| 4 MEMBER | [22-37] who, [38-58] their name, [59] their character, [60] the zone they are in (its place in `WorldRegistry.MmoAllZones`; 255 on their way), [61] flags (1 they lead it) | server: one of our party; the party is every MEMBER since the last END |
+| 5 END | [62] how many MEMBERs came before it | server: the party whole, taken at once (none: no party) |
+| 6 WORD | [22-37] who it is about, [38-58] their name, [59] what happened (`Parties.Word`: ASKED, ASK_SENT, JOINED, LEFT, PUT_OUT (about nobody: we were), DECLINED, LEADS, REFUSED, YOU_JOINED), [60] why (`Parties.Refusal`: NOBODY, TOO_FAR, IN_A_PARTY, FULL, NOT_LEADER, NO_ASK, ALREADY, NOT_HERE), [61] their character (an ask's) | server: a notice to one player |
 
 A GAME_EVENT CROSSING's `CrossingWord` has two more: 5 TO_THE_ARENA (from a tavern's zone: the cut, out to a bout of
 its pit, the bout's MATCH_ASSIGN to follow) and 6 FROM_THE_ARENA (from the server the player is logged in to: back to

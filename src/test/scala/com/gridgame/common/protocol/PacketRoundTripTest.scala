@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, QuestState, Tavern, Townsfolk}
+import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, Parties, QuestState, Tavern, Townsfolk}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -916,6 +916,40 @@ class PacketRoundTripTest {
     val bytes = new Array[Byte](Constants.PACKET_PAYLOAD_SIZE)
     bytes(0) = 0x7F
     PacketSerializer.deserialize(bytes)
+  }
+
+  @Test def aPartyPacketCarriesItsRequestsThePartyAndItsWords(): Unit = {
+    val other = new UUID(0xFE11L, 7L)
+    // A client's requests, each with whom it names
+    val ask = trip(PartyPacket.ask(50, id, other))
+    assertEquals(PacketType.PARTY, ask.getType)
+    assertTrue("by TCP", ask.getType.tcp)
+    assertEquals((PartyAction.ASK, id, other), (ask.getAction, ask.getPlayerId, ask.getWho))
+    val yes = trip(PartyPacket.answer(51, id, other, yes = true))
+    assertEquals((PartyAction.ANSWER, other, true), (yes.getAction, yes.getWho, yes.isYes))
+    assertFalse(trip(PartyPacket.answer(52, id, other, yes = false)).isYes)
+    val leave = trip(PartyPacket.leave(53, id))
+    assertEquals((PartyAction.LEAVE, null), (leave.getAction, leave.getWho))
+    assertEquals((PartyAction.PUT_OUT, other), { val p = trip(PartyPacket.putOut(54, id, other)); (p.getAction, p.getWho) })
+    for (a <- Seq(PartyAction.ASK, PartyAction.ANSWER, PartyAction.LEAVE, PartyAction.PUT_OUT)) assertTrue(PartyAction.isRequest(a))
+    for (a <- Seq(PartyAction.MEMBER, PartyAction.END, PartyAction.WORD)) assertFalse(PartyAction.isRequest(a))
+    // The party: a member (a mob's id is a byte past 127, kept as itself; a zone past the first nine), on their way, END
+    val m = trip(PartyPacket.member(55, id, other, "아저씨 Jo", -76.toByte, 38, leads = true))
+    assertEquals((id, other, "아저씨 Jo", -76.toByte, 38, true), (m.getPlayerId, m.getWho, m.getName, m.getCharacter, m.getZone, m.leads))
+    val away = trip(PartyPacket.member(56, id, other, "Jo", 3.toByte, -1, leads = false))
+    assertEquals((-1, false), (away.getZone, away.leads))
+    assertEquals(6, trip(PartyPacket.end(57, id, 6)).getCount)
+    // A word: an ask's, with the asker's character, and a refusal's, with why
+    val asked = trip(PartyPacket.word(58, id, Parties.Word.Asked, other, "Bob", character = 9.toByte))
+    assertEquals((Parties.Word.Asked, other, "Bob", 9.toByte), (asked.getWord, asked.getWho, asked.getName, asked.getCharacter))
+    val no = trip(PartyPacket.word(59, id, Parties.Word.Refused, other, "Bob", why = Parties.Refusal.InAParty))
+    assertEquals((Parties.Word.Refused, Parties.Refusal.InAParty), (no.getWord, no.getWhy))
+    // A name longer than its field is cut at a whole character
+    assertEquals("ㅋ" * 7, trip(PartyPacket.word(60, id, Parties.Word.Joined, other, "ㅋ" * 30)).getName)
+    // An action there isn't is no packet
+    val bytes = PartyPacket.leave(61, id).serialize()
+    bytes(21) = 77
+    try { PacketSerializer.deserialize(bytes); fail("read as a packet") } catch { case _: IllegalArgumentException => }
   }
 
   @Test def anArenaPacketCarriesThePitTheBookAndItsRequests(): Unit = {

@@ -9,7 +9,7 @@ import com.gridgame.common.observability.Metrics
 import com.gridgame.common.observability.Telemetry
 import com.gridgame.common.protocol._
 import com.gridgame.server.account.{AccountQueries, AuthDatabase, AuthService}
-import com.gridgame.server.cluster.{ArenaDirector, ArenaHost, DirectorHost, MatchDirector, MatchServer, ZoneDirector, ZoneHost}
+import com.gridgame.server.cluster.{ArenaDirector, ArenaHost, DirectorHost, MatchDirector, MatchServer, PartyDirector, ZoneDirector, ZoneHost}
 import com.gridgame.server.game.{GameInstance, MatchJournal, MatchJournals, MatchOutcome, ProcessStatus}
 import com.gridgame.server.lobby._
 import com.gridgame.server.net._
@@ -95,6 +95,9 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     * played on the match servers registered on the control port (in a server started alone, on its zone server's
     * slots for them: `OwnArenaSlots`). Null until there is a control port. */
   @volatile private[server] var arenas: ArenaDirector = _
+  /** The parties of players in the MMO's world (design/mmo.md, *Parties*), kept here as their members cross from zone
+    * server to zone server. Null until there is a control port. */
+  @volatile private[server] var parties: PartyDirector = _
 
   /**
    * Play every match on match servers rather than here (design/networking.md, *Match servers*):
@@ -122,6 +125,12 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
     val a = new ArenaDirector(z, d, lobbyManager, this)
     d.arenas = a
     arenas = a
+    // The parties of players, whose members cross from zone server to zone server
+    val p = new PartyDirector(z, m => d.registeredServers.foreach(s => if (s.zones > 0 && s.link.isOpen) s.link.send(m)))
+    z.fellowsOf = p.fellowsOf
+    z.onOutOfTheWorld = p.outOfTheWorld
+    d.parties = p
+    parties = p
   }
 
   /**
@@ -160,7 +169,13 @@ class GameServer(port: Int, reportsFolder: java.nio.file.Path = ProblemReports.d
 
   override def zoneOpened(name: String, zone: UUID): Unit = { val a = arenas; if (a != null) a.zoneOpened(name) }
 
-  override def arrivedInZone(playerId: UUID, name: String): Unit = { val a = arenas; if (a != null) a.arrived(playerId) }
+  override def arrivedInZone(playerId: UUID, name: String): Unit = {
+    val a = arenas
+    if (a != null) a.arrived(playerId)
+    // Their party told where they are now
+    val p = parties
+    if (p != null) p.arrived(playerId)
+  }
 
   // A login that replaces a session the server still holds open ends that session as leaving would
   sessions.onSessionReplaced = playerId => leaveEverything(playerId, connectedPlayers.get(playerId))

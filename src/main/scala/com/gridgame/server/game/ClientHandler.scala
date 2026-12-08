@@ -102,6 +102,12 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
         if (player != null) instance.arenaRequest(player, packet.asInstanceOf[ArenaPacket])
         false
 
+      // A party of players (the MMO's: Fellows), whose requests go on to the central server
+      case PacketType.PARTY =>
+        val player = registry.get(playerId)
+        if (player != null) instance.partyRequest(player, packet.asInstanceOf[PartyPacket])
+        false
+
       case _ =>
         System.err.println(s"Unknown packet type: ${packet.getType}")
         false

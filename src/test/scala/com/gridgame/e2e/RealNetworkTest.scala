@@ -491,6 +491,62 @@ class RealNetworkTest {
   }
 
   /**
+   * A party of players over real sockets (design/mmo.md, *Parties*): an ask from one client through her zone server to
+   * the central server and on to the other's, his answer back the same way, the party told to both by their zone, the
+   * zone's server holding them one side (and a third player not), and his leaving told to both.
+   */
+  @Test def twoMakeAPartyAndAreOneSideUntilOneLeaves(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"party_a$run", port)
+    val (bob, bobId) = player(s"party_b$run", port)
+    val (carol, carolId) = player(s"party_c$run", port)
+    for (c <- Seq(alice, bob, carol)) { c.selectCharacter(CharacterId.Ranger.id); c.joinMmo() }
+    waitUntil("all in the world")(Seq(alice, bob, carol).forall(c =>
+      c.clientState == ClientState.PLAYING && c.isPlaced && c.getWorld.regions.nonEmpty))
+    val town = E2EServer.world(server)
+    // Side by side on open ground before the tavern's door, a few cells apart
+    val door = alice.getWorld.gate("tavern")
+    val open = (for (dx <- -6 to 6; dy <- -6 to 6) yield (door.arriveX + dx, door.arriveY + dy))
+      .filter { case (x, y) => alice.getWorld.isTileWalkable(x, y) && alice.getWorld.gateAt(x, y) == null }
+      .sortBy { case (x, y) => Math.abs(x - door.arriveX) + Math.abs(y - door.arriveY) }
+    val Seq(a, b, c) = Seq(open.head, open.find(o => Math.abs(o._1 - open.head._1) + Math.abs(o._2 - open.head._2) >= 3).get,
+      open.find(o => Math.abs(o._1 - open.head._1) + Math.abs(o._2 - open.head._2) >= 5).get)
+    E2EServer.putDown(town, aliceId, new Position(a._1, a._2))
+    E2EServer.putDown(town, bobId, new Position(b._1, b._2))
+    E2EServer.putDown(town, carolId, new Position(c._1, c._2))
+    waitUntil("alice sees bob")(alice.getLocalPosition == new Position(a._1, a._2) && alice.findPlayer(bobId) != null &&
+      alice.findPlayer(bobId).getPosition == new Position(b._1, b._2))
+    assertFalse("strangers to begin with", town.isTeammate(aliceId, bobId))
+    // Alice asks Bob: through her zone, the central server and his zone, to him
+    assertTrue(alice.askToParty(alice.findPlayer(bobId)))
+    waitUntil("bob is asked, by alice")(bob.askStanding(System.currentTimeMillis()) != null)
+    assertEquals(aliceId, bob.askStanding(System.currentTimeMillis()).from)
+    waitUntil("alice told it went")(alice.goldNotice != null && alice.goldNotice.kind == com.gridgame.client.game.Gold.PartyAskSent)
+    // He says yes: a party of the two, Alice leading it, told to both
+    assertTrue(bob.answerAsk(yes = true))
+    waitUntil("both in it")(alice.isFellow(bobId) && bob.isFellow(aliceId))
+    assertEquals(Seq(aliceId, bobId), alice.fellowship.members.map(_.id))
+    assertTrue(alice.leadsParty)
+    assertFalse(bob.leadsParty)
+    assertEquals("each where they are", Seq.fill(2)(com.gridgame.common.WorldRegistry.mmoZoneIndex("citadel")),
+      bob.fellowship.members.map(_.zone))
+    // One side on the server, whichever way round; Carol is nobody's
+    waitUntil("one side on the server")(town.isTeammate(aliceId, bobId) && town.isTeammate(bobId, aliceId))
+    assertFalse(town.isTeammate(aliceId, carolId))
+    assertFalse(carol.inParty)
+    // Bob leaves: a party of one is none, both told
+    assertTrue(bob.leaveParty())
+    waitUntil("neither in one")(!alice.inParty && !bob.inParty)
+    waitUntil("alice told")(alice.goldNotice.kind == com.gridgame.client.game.Gold.PartyLeft)
+    waitUntil("strangers again on the server")(!town.isTeammate(aliceId, bobId))
+    for (c <- Seq(alice, bob, carol)) c.leaveMatch()
+  }
+
+  /**
    * The world's mobs from a real client, over real sockets, on the zone's own clocks (design/mmo.md,
    * *Mobs*): a camp of the Citadel's rats seen from a way off, strolling; one killed from out of their
    * reach, which is a death on her screen and no kill of hers; and, walked in among them, bitten to

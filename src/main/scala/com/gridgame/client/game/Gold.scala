@@ -313,6 +313,25 @@ object Gold {
   final val NotForHire: Byte = 18
   final val NotByTownsperson: Byte = 19
   final val HirePoor: Byte = 20
+  // A party of players (Fellows: design/mmo.md, *Parties*), `who` the name it is about
+  final val PartyAsked: Byte = 21
+  final val PartyAskSent: Byte = 22
+  final val PartyJoined: Byte = 23
+  final val PartyYouJoined: Byte = 24
+  final val PartyLeft: Byte = 25
+  final val PartyPutOut: Byte = 26
+  final val PartyYouPutOut: Byte = 27
+  final val PartyDeclined: Byte = 28
+  final val PartyLeads: Byte = 29
+  final val PartyTooFar: Byte = 30
+  final val PartyInAParty: Byte = 31
+  final val PartyIsFull: Byte = 32
+  final val PartyNotLeader: Byte = 33
+  final val PartyNoAsk: Byte = 34
+  final val PartyAlready: Byte = 35
+  final val PartyNobody: Byte = 36
+  final val PartyNotHere: Byte = 37
+  final val PartyYouLeft: Byte = 38
 
   // Who took a pile seen to go (`goldGone`'s source)
   final val TakenByUs: Byte = 0
@@ -362,7 +381,11 @@ object Gold {
     /** A refusal or a loss, said in the berry of one; anything else is news. */
     def refusal: Boolean = kind == Guarded || kind == TooFar || kind == Dropped || kind == Poor || kind == Full ||
       kind == NotByAKeeper || kind == PriceChanged || kind == HadEnough || kind == NotByABarkeep ||
-      kind == HireFell || kind == PartyFull || kind == NotForHire || kind == NotByTownsperson || kind == HirePoor
+      kind == HireFell || kind == PartyFull || kind == NotForHire || kind == NotByTownsperson || kind == HirePoor ||
+      kind == PartyYouPutOut || kind == PartyDeclined || (kind >= PartyTooFar && kind <= PartyNotHere)
+
+    // A player's name, or "someone" (a word that names nobody)
+    private def name: String = if (who != null && who.nonEmpty) who else Messages.t("Someone")
 
     private def itemName: String =
       if (item != null) I18n.itemName(item) else if (drink != null) I18n.drinkName(drink) else ""
@@ -396,6 +419,25 @@ object Gold {
       case NotForHire => Messages.t("The town wants you: nobody here will work for you")
       case NotByTownsperson => Messages.t("Too far from them to hire")
       case HirePoor => Messages.t("Not enough gold: a hire costs {0}", Integer.valueOf(amount))
+      // A party of players: `who` is the player it is about, `amount` how many a party holds
+      case PartyAsked => Messages.t("{0} asks you to join their party: P to answer", name)
+      case PartyAskSent => Messages.t("Asked {0} to join your party", name)
+      case PartyJoined => Messages.t("{0} joined your party", name)
+      case PartyYouJoined => Messages.t("You joined {0}’s party", name)
+      case PartyLeft => Messages.t("{0} left your party", name)
+      case PartyPutOut => Messages.t("{0} was put out of the party", name)
+      case PartyYouPutOut => Messages.t("You were put out of the party")
+      case PartyDeclined => Messages.t("{0} said no to your party", name)
+      case PartyLeads => Messages.t("You lead the party now")
+      case PartyTooFar => Messages.t("Too far from {0} to ask them", name)
+      case PartyInAParty => Messages.t("{0} is in a party already", name)
+      case PartyIsFull => Messages.t("A party holds {0} at most", Integer.valueOf(amount))
+      case PartyNotLeader => Messages.t("Only the party’s leader can do that")
+      case PartyNoAsk => Messages.t("That ask has run out")
+      case PartyAlready => Messages.t("{0} is in your party already", name)
+      case PartyNobody => Messages.t("There is nobody there to ask")
+      case PartyNotHere => Messages.t("Parties can’t be made here")
+      case PartyYouLeft => Messages.t("You left the party")
       case _ => ""
     }
   }

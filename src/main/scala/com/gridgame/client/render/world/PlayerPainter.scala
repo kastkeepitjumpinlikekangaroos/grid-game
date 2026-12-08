@@ -232,7 +232,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     }
     // A barrier stands in front of them; it is drawn after the entity pass (drawBarriers)
     barriers.note(playerId, wx, wy, player.getBarrierAngle, player.getBarrierRaisedAt, player.getBarrierUntil,
-      client.localTeamId != 0 && player.getTeamId == client.localTeamId)
+      (client.localTeamId != 0 && player.getTeamId == client.localTeamId) || client.isFellow(playerId))
 
     // Their shadow is on the ground already (drawGroundMarks)
 
@@ -281,7 +281,8 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
       // (*Hirelings*), and anyone else's is red, as the player whose side they are on
       val isLocal = playerId == client.getLocalPlayerId
       val traveller = !isLocal && Escort.is(playerId)
-      val ours = !isLocal && client.isOurHireling(playerId)
+      // (one of our party of players, too: a friend at our side, *Parties*)
+      val ours = !isLocal && (client.isOurHireling(playerId) || client.isFellow(playerId))
       val friendly = !isLocal && !traveller && Townsfolk.is(playerId) && !client.wantedByTown
       val outR = if (isLocal) 1f else if (traveller) 1f else if (ours) 0.29f + hitFlash * 0.2f else if (friendly) 0.30f + hitFlash * 0.2f else 0.8f + hitFlash * 0.2f
       val outG = if (isLocal) 1f else if (traveller) 0.788f else if (ours) 0.847f else if (friendly) 0.72f else 0.2f
@@ -320,9 +321,13 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     // Health bar + name (deferred to batch pass): what they are to a town, in the MMO's world; a
     // traveller walking with someone by their own name, in the gold of the world's people
     val traveller = Escort.whoIs(playerId)
-    val charName = if (traveller != null) travellerName(traveller) else I18n.characterName(CharacterDef.get(player.getCharacterId))
+    // One of our party of players by their own name (design/mmo.md, *Parties*)
+    val fellow = client.isFellow(playerId)
+    val charName = if (traveller != null) travellerName(traveller) else if (fellow) player.getName
+                   else I18n.characterName(CharacterDef.get(player.getCharacterId))
     val kind =
       if (traveller != null) WorldOverlayPainter.Traveller
+      else if (fellow) WorldOverlayPainter.Fellow
       else if (Townsfolk.is(playerId)) WorldOverlayPainter.Townsperson
       // A hireling (design/mmo.md, *Hirelings*): ours in leaf (one of a party of them, their health alone),
       // anyone else's on a steel-rimmed plate, someone's

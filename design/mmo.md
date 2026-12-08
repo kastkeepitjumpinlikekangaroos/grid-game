@@ -2243,7 +2243,7 @@ client*).
   for over several (`HirelingTest` holds both), and the one thing the world's own bots spend their gold on (*Bots*).
   Paid as hired, not given back: let go, killed or out of the world, the gold is spent.
 - **Up to six at a time a player, a party** (`Hireling.MostAtOnce`, the owner's number; refused `PARTY_FULL` with
-  all six walking with them), **each hired and paid for on their own**, **and none while the town wants the hirer**
+  all six walking with them; each player's, a party of players having six apiece: *Parties*), **each hired and paid for on their own**, **and none while the town wants the hirer**
   (refused `WANTED`: its people won't work for whoever broke its peace). Each of a party has **a place in it** (0 to
   5, `Hires.Party`): the first free as they are hired, theirs while the hire runs, carried through every gate and
   door, and what both ends name them by (the id one goes by is a zone's, and changes at a gate); **one who falls
@@ -2365,6 +2365,81 @@ client*).
   one map whether its striker or its victim is anyone's hireling or hirer, which is nothing in a zone with nobody
   hired, and a step of any player's companion asks whether another of theirs stands where it goes (their party's six
   places and their traveller, allocating nothing). Not measured with a crowd each walking with six (*Not built yet*).
+
+## Parties
+
+Players may ask one another into a party, and a party is **one side** (built 2026-12-08, the owner's ask: "in the MMO
+mode you can ask another player to join your party which makes it so you're on the same team. Hirlings stay capped to 6
+per player so a party of players can have 6x hirelings per player"). Built from that alone: every number below, and
+most of the shape (who asks, the card, what a fight of one is), are my calls, to be tweaked.
+
+- **Up to six players a party** (common/model `Parties.MostPlayers`, my number), **each with their own hirelings, up to
+  six apiece** (*Hirelings*: `Hireling.MostAtOnce` is still each player's), so a party of six walks with up to
+  thirty-six hirelings besides. Nothing of a hire is shared: each hirer's party of hirelings is their own, paid for by
+  them, let go by them, carried through gates by them.
+- **Kept by the central server** (server/cluster `PartyDirector`), since a party's players cross from zone to zone and
+  from server to server: whoever asks first **leads** it, and only its leader asks anyone in or puts anyone out;
+  anyone leaves it. Every zone server is told each party as it changes (`party`: its number and its members, each
+  their id, name, character, the zone they are in and whether they lead it; with none, it is no more) and all of them as
+  it registers (`parties`), and holds what it was last told (`ZoneHosting.partyByPlayer`), which every blow there asks
+  (*One side*, below). The party is told to each of its members wherever they are, by their zone (PARTY: a MEMBER
+  each, then END), as it changes and as they arrive anywhere.
+- **Asking** (`GameClient.askToParty`, PARTY ASK): someone in sight within `Parties.AskCells` (12 cells, the server
+  allowing `AskSlackCells`, 3, more) who plays a player: never a mob, one of a town's people, a traveller or anyone's
+  hireling. The zone holds an ask to what it can see (server/game `Fellows.partyRequest`: someone it has, not the
+  asker, near enough, not one of the asker's party already, the asker leading theirs if they are in one and it not
+  full), and sends the rest on (`party-ask`), where the central server holds it to the rest (both in the world, the
+  one asked in no party, the asker's party with room and theirs to ask from). **The ask stands a minute**
+  (`Parties.AskStandsMs`): the one asked is told who asks (WORD ASKED, a notice, "P to answer", and a row in the
+  party's pane while it stands), and the asker that it went (ASK_SENT). Several may ask one player at once.
+- **Answered** (PARTY ANSWER, from P's card): no, and the asker is told (DECLINED); yes, while the ask stands and the
+  asker's party has room, and the one asked leaves any party they made meanwhile and joins it (a party of the two of
+  them if the asker was in none, the asker leading it). Everyone in it told who came in (JOINED), the one who came in
+  whose it is (YOU_JOINED).
+- **Leaving** (PARTY LEAVE), **put out by its leader** (PUT_OUT), and **out of the world** (by any way out of it:
+  `ZoneDirector.onOutOfTheWorld`), a player is out of their party, each still in it told who (LEFT, PUT_OUT), whoever
+  was put out told so; a leader's party goes to whoever came in after them first (LEADS); **a party of one is none**.
+  Going in again after a lost zone server is no leaving (the player never left the world). Nothing outlives a visit, as
+  a hire and a purse don't (*Not built yet*).
+- **One side** (`Fellows.areFellows`, which `GameInstance.isTeammate` asks first of every blow): **no blow, splash,
+  burn or trap of a member lands on another, nor on another's hirelings or traveller, nor theirs on them**; their
+  barriers stop nothing of each other's; a cross held up heals them and their hirelings
+  (`ItemEffects.healsAlongside`). Whose side a hireling or a traveller is on is their player's (`Fellows.sideOf`). It
+  asks one map of the zone server's (a volatile read first: nothing for a world nobody in it is in a party).
+- **A fight of one of them is every one's hirelings'** (`Hires.hireSawBlow`, my call, as "a fight of one of a party
+  [of hirelings] is all of theirs"): whoever strikes a member or one of a member's hirelings, and whoever a member
+  strikes, is a quarrel of every member's hirelings in that zone (`fellowsQuarrelWith`); a mob in a fight with any of
+  them is one every member's hirelings go after (`fellowsSawMob`); each still only within `Hireling.GuardCells` of
+  their own hirer. A member is never a quarrel, whatever struck whom before they joined.
+- **Copies of a zone**: whoever goes into a zone open more than once goes to the copy most of their party is in, if it
+  has a seat, before the fullest (`ZoneDirector.fellowsCopy`, by `PartyDirector.fellowsOf`, which the director reads
+  without the parties' lock: their lock is taken before its, never after), so a party walking through a gate together
+  isn't split between two copies of the zone across (*Copies of a zone*). A building's inside the same.
+- **The world's own bots join nobody's party** (my call): asked, one says no a moment later (two to six seconds,
+  `Parties.BotAnswersLeastMs`, `MostMs`, on the mobs' clock: `Fellows.tickFellows`), as a player who didn't want to
+  would, and nothing is sent to the central server, which has never heard of them.
+- **Not where no central server keeps parties**: a world with no zone rules (a match) takes no request and says nothing;
+  one whose zone server has no central server to send it to refuses it (NOT_HERE).
+- **On the client** (client/game `Fellows`, render `PartyPanel`, hud `PartyPainter`):
+  - **Our party** (`fellowship`, us among it) as our zone last said it, taken whole at its END; a crossing keeps it
+    (the next zone says it again as we arrive), a match afresh forgets it. **A member is a friend to see**: rimmed in
+    leaf as our hireling is, their own name on a leaf-rimmed plate and their health leaf (`WorldOverlayPainter.Fellow`),
+    their traps drawn as ours are, their barrier stopping nothing of ours in flight.
+  - **P brings up the party's card** (`PartyPanel`, where the talk stands, against the window's right side): an ask
+    standing for us with **Join** and **Not now**; our party, a row each, its leader's name in gold, with **Put out** on
+    the others' rows while we lead it; the nearest few in sight we may ask (`askable`: four at the most, nearest first)
+    with **Ask**, while we may ask anyone; **Leave party** and **Close**. Its keys: P and Esc close it, the arrows go
+    through its buttons, Enter and Space press; a click off it puts it away.
+  - **The party's pane** (the hirelings' pane at the top right, `PartyPainter`): PARTY and how many of the six of our
+    party of players (or, in none, of our hirelings), a row each for the rest of our party (their face, their name, the
+    leader's in gold, the zone they are in while it is another, a bar of their health while they are in sight), then
+    HIRED and our hirelings' rows as before, then an ask standing for us (who, and P). The kill feed begins under it.
+  - **A notice for each word** (the gold's notices: asked, the ask sent, joined, left, put out, a no, leading now, and
+    each refusal the player can mend), and what is plainly refused said here and not sent (one of ours already, not
+    our party's leader, a full party).
+- **What it costs**: on the central server a map of the parties and a message to every zone server at each change (a
+  few a minute, a few hundred bytes); on a zone server a map lookup a blow (nothing in a world with no party), and a
+  fight's quarrel told to each member's hirelings there.
 
 ## The tavern's pit
 
@@ -3752,6 +3827,15 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   had); parties of two or three, as friends play; a chest opened, a traveller taken home, now and then;
   more character in how each plays (some greedier for gold, some that never leave town, some that hunt
   the hunters); and bots that know whom they have met (a bot that has killed you may come back for more).
+- **More of the parties** (*Parties*, the first of them): every number played and moved (six players, a minute an
+  ask, twelve cells to ask from, a bot's no in two to six seconds); **kept past a visit**, and through a lost zone
+  server's going in again by a client that left; **a member's whereabouts** told to the rest (where they are in the
+  zone, on the zone's map Tab holds up; their health out of sight): a member out of sight is a name and nothing more;
+  kills shared toward a quest, gold shared, a quest taken for the party; a party's chat; the leader handing it on by
+  choice; a controller's way to the card (P only); the key in the menu Esc brings up; the world's own bots in parties
+  of their own (*More of the bots*), and saying yes now and then; asking someone by name from anywhere; a member's
+  hirelings told apart from anyone else's on the client (a fellow's are on someone else's steel plate: the client isn't
+  told whose a hireling is); and what a crowd of parties costs, measured.
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
@@ -3863,6 +3947,31 @@ gold, both ends agreeing on her purse and her inventory, a fourth not asked for,
 is the golden frames' `shop_keeper_<town>` (each keeper behind their counter, the coin over their plate, the
 prompt), `shop_card` (the gold for all of it), `shop_card_poor` (the gold for some, the keyboard on a row),
 `shop_card_full` (no room), `shop_bought` and `shop_too_poor`; `--lang=ko` and `zh_CN` for how the words fit.
+
+Parties (*Parties*): `PartyDirectorTest` (server, in `server.cluster`, on a clock of the test's own, against a zones'
+director of the test's and zone servers that note what they are told: an ask answered making a party, its asker
+leading it, every zone server told it once and each member as who they are and where; every refusal (nobody, ourselves,
+one of ours already, not the leader, one in a party already, no ask standing, a full party, one asked before it filled
+finding it full, putting out by anyone but its leader or of anyone not in it); a no told its asker; an ask standing on
+its last millisecond and lapsed past it; leaving handing a leader's party on, a party of one none; putting out; out of
+the world out of it and its asks lapsing; saying yes out of a party one made meanwhile; a member arriving in another
+zone told again, and nothing told when nothing changed), `PartiesTest` (server, a zone of the test's own with a town
+and a camp of rats, the central server's table given by a `ZoneRules` of the test's: fellows and their hirelings on
+one side every way round and a shot of one flying through another, struck once out of it; a fellow's hirelings after
+whoever strikes any of the party, whom they strike and a rat in a fight with them, and a member never a quarrel; a
+cross healing fellows and their hirelings and no stranger; an ask held here (nobody, ourselves, a mob, too far, one of
+ours, not the leader, full) and the rest sent on; refused with nobody keeping parties; a world's bot saying no in two
+to six seconds and nothing sent on; an arrival and each member told the party), `PacketRoundTripTest` (each request,
+a member, an END, a word with a refusal's why and an ask's character, a name cut at a whole character, an action there
+isn't refused), `GameClientPartyTest` (client: the party taken whole at its END, another's nothing to us; each word a
+notice and an ask standing its minute, answered once; asking sent to the zone and what is plainly refused said here;
+whoever may be asked near, a player, none of ours, nearest first, four at the most; P's card through the real keyboard
+handler, Ask, Join, Leave and Put out sending what they say, Enter pressing the button the arrows are on; a fellow's
+trap drawn as ours, a match afresh forgetting the party). Thirteen rules broken by hand, each caught (*Parties*). How it
+looks is the golden frames' `party_pane` and `party_card`. End to end, `RealNetworkTest.twoMakeAPartyAndAreOneSideUntilOneLeaves`
+(three real clients in the world on the zone server inside a server started alone: an ask from one through her zone
+and the central server to another, his yes back, the party told to both, the zone's server holding them one side and
+the third nobody's, his leaving told to both).
 
 Hirelings: `HirelingTest` (common: a hireling told by their id alone, a mob's and nobody else's of the world's; as
 tough as a player of their look for every look a town wears, on both ends, a blow as often as a player's primary; an

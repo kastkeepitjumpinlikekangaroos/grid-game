@@ -508,27 +508,65 @@ trait Hires { this: GameInstance =>
     if (by.equals(struck)) return
     val now = GameClock.now()
     if (isWorldMob(by)) {
-      val party = partyOf(struck)
-      if (party != null) {
-        val mob = registry.get(by)
-        if (mob != null) party.sawMob(mob, now)
+      val mob = registry.get(by)
+      if (mob != null) {
+        val party = partyOf(struck)
+        if (party != null) party.sawMob(mob, now)
+        // ...and every fellow's of a party of players the struck is on the side of (Fellows)
+        fellowsSawMob(sideOf(struck), mob, now)
       }
       return
     }
     if (isWorldMob(struck)) {
       if (Hireling.is(by)) { val h = hiresById.get(by); if (h != null) { h.foe = victim; h.foeAt = now } }
-      else { val party = parties.get(by); if (party != null) party.sawMob(victim, now) }
+      else {
+        val party = parties.get(by)
+        if (party != null) party.sawMob(victim, now)
+        fellowsSawMob(by, victim, now)
+      }
       return
     }
-    // Between players: a town's people and the travellers are nobody's quarrel
-    if (Townsfolk.is(by) || Townsfolk.is(struck) || Escort.is(by) || Escort.is(struck)) return
+    // Between players: a town's people and the travellers are nobody's quarrel, and nor are two of a party of players
+    if (Townsfolk.is(by) || Townsfolk.is(struck) || Escort.is(by) || Escort.is(struck) || areFellows(by, struck)) return
     // Whoever struck one of a party or their hirer
     val hs = partyOf(struck)
     if (hs != null && !by.equals(hs.owner) && !hs.has(by)) hs.foes.put(by, java.lang.Long.valueOf(now))
-    // ...and whoever their hirer struck
+    // ...or any of a party of players they are on the side of: every fellow's hirelings' (Fellows)
+    fellowsQuarrelWith(sideOf(struck), by, now)
+    // ...and whoever their hirer struck, or a fellow of their hirer's party of players
     if (!Hireling.is(by)) {
       val hb = parties.get(by)
       if (hb != null && !hb.has(struck)) hb.foes.put(struck, java.lang.Long.valueOf(now))
+      fellowsQuarrelWith(by, struck, now)
+    }
+  }
+
+  /** `foe` is in a fight with `side` (a player) or theirs: a quarrel of the hirelings of every other of their party of
+    * players here (Fellows), a fight of one of them being every one's. Allocates nothing for a player in no party. */
+  private def fellowsQuarrelWith(side: UUID, foe: UUID, now: Long): Unit = {
+    val shown = if (side == null) null else partyHere(side)
+    if (shown == null) return
+    var i = 0
+    while (i < shown.members.length) {
+      val m = shown.members(i).id
+      if (!m.equals(side)) {
+        val hp = parties.get(m)
+        if (hp != null && !foe.equals(m) && !hp.has(foe)) hp.foes.put(foe, java.lang.Long.valueOf(now))
+      }
+      i += 1
+    }
+  }
+
+  /** `mob` is in a fight with `side` (a player) or theirs: every other of their party of players here has their
+    * hirelings after it. */
+  private def fellowsSawMob(side: UUID, mob: Player, now: Long): Unit = {
+    val shown = if (side == null) null else partyHere(side)
+    if (shown == null) return
+    var i = 0
+    while (i < shown.members.length) {
+      val m = shown.members(i).id
+      if (!m.equals(side)) { val hp = parties.get(m); if (hp != null) hp.sawMob(mob, now) }
+      i += 1
     }
   }
 
@@ -577,7 +615,8 @@ trait Hires { this: GameInstance =>
         val e = it.next()
         if (now - e.getValue.longValue() < Hireling.FoeMs) {
           val q = registry.get(e.getKey)
-          if (q != null && mayGoAfter(q) && foeWithin(q, gx, gy, Hireling.GuardCells)) considerFoe(h, q)
+          // (one who has joined their hirer's party since is no foe: Fellows)
+          if (q != null && mayGoAfter(q) && !areFellows(h.owner, q.getId) && foeWithin(q, gx, gy, Hireling.GuardCells)) considerFoe(h, q)
         }
       }
     }
@@ -596,7 +635,7 @@ trait Hires { this: GameInstance =>
     if (!foeWithin(m, at.getX, at.getY, Hireling.GuardCells)) return false
     if (isWorldMob(m.getId))
       mobAfter(m, owner, h.player) || ((h.foe eq m) && now - h.foeAt < Hireling.EngagedMs) || now - h.struckAt < Hireling.EngagedMs
-    else mayGoAfter(m) && inAFightWith(h.party, m.getId, now)
+    else mayGoAfter(m) && !areFellows(h.owner, m.getId) && inAFightWith(h.party, m.getId, now)
   }
 
   /** The quarrels nobody has kept up in Hireling.FoeMs are over: forgotten, so the table holds only fights. */

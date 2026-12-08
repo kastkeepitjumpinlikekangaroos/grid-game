@@ -276,6 +276,18 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   told `GameClient.inHireReach`); someone moved about is a PLAYER_UPDATE of theirs (`t.update`). How often a hireling
   strikes is read off their `HireState.struckAt` a step of the clock at a time, which a blow sets as it is thrown
   (their projectiles strike within a tick or two and are gone). `QuestPanelTest` has the hire's card with no window.
+- The MMO's parties of players (design/mmo.md, *Parties*, whose *Tests* lists the cases): `PartyDirectorTest` (server/,
+  in package `server.cluster`) the central server's keeper on a clock of the test's own, against a zones' director of
+  the test's own (`PartyZones`: who is in the world as whom and where, and every word sent to each) and zone servers
+  that note every party they are told (its constructor's `everyServer`); `PartiesTest` (server/) a `SimMatch` made
+  `persistent` on a map of the test's own with a town round its hub and a camp of rats, the central server's table a
+  `ZoneRules` of the test's (`Rules`: `band` puts players in one party, `disband` none, and it notes every request sent
+  on), a request sent as a client's bytes and the answers read off `tcpSent`, hirelings hired from the town's middle as
+  `HiresTest` hires them, a blow said to have landed told straight to `registry.struck`, a world's bot a player with a
+  world bot's id (`WorldBot.id`) and no connection; `GameClientPartyTest` (client/) a `TestClient` in the world, the
+  server's words made by hand (`PartyPacket`s), the real keyboard handler with a `PartyPanel` laid out as the painter
+  lays it. End to end, `RealNetworkTest.twoMakeAPartyAndAreOneSideUntilOneLeaves`: an ask and its answer over
+  real sockets, through the zone server and the central server and back.
 - The MMO's taverns' pits (design/mmo.md, *The tavern's pit*, whose *Tests* lists the cases): `ArenaTest`
   (common/model) is the kinds, the odds, who may bet on what, a book's every step and four hundred random books
   settled every way, paying out exactly what was put in, and who won; `ArenaDirectorTest` (server/, in package

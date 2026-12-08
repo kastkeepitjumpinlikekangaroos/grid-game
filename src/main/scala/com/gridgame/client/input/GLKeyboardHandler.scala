@@ -32,7 +32,8 @@ import com.gridgame.common.diagnostics.Recording.InputDevice
  * does, so nobody is held in a card while a fight comes to them.
  */
 class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(), val quests: QuestPanel = null,
-                        val pit: com.gridgame.client.render.PitPanel = null)
+                        val pit: com.gridgame.client.render.PitPanel = null,
+                        val party: com.gridgame.client.render.PartyPanel = null)
     extends GLFWKeyCallback {
   private val pressedKeys: mutable.Set[Int] = mutable.Set.empty
   // The keys held that a match's recording keeps (Recording.Keys), kept up as they go down and up
@@ -94,6 +95,10 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     if (pit != null && pit.isOpen && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
       if (pitKey(key, action == GLFW_REPEAT)) return
     }
+    // ...and for our party's card
+    if (party != null && party.isOpen && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
+      if (partyKey(key, action == GLFW_REPEAT)) return
+    }
 
     if (action == GLFW_PRESS && key == GLFW_KEY_ESCAPE) {
       openMenu()
@@ -118,7 +123,17 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     // B in a tavern of the MMO's world brings up its pit's card, and puts it away
     if (action == GLFW_PRESS && key == GLFW_KEY_B && pit != null && client.inTavern && !client.getIsDead && !client.inNeitherZone) {
       if (quests != null) quests.close()
+      if (party != null) party.close()
       pit.toggle()
+      client.cancelAims()
+      return
+    }
+
+    // P in the MMO's world brings up our party's card (design/mmo.md, *Parties*), and puts it away
+    if (action == GLFW_PRESS && key == GLFW_KEY_P && party != null && client.isMmoMode && !client.getIsDead && !client.inNeitherZone) {
+      if (quests != null) quests.close()
+      if (pit != null) pit.close()
+      party.toggle()
       client.cancelAims()
       return
     }
@@ -127,6 +142,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     if (action == GLFW_PRESS && quests != null && client.isMmoMode && !client.getIsDead && !client.inNeitherZone) {
       if (key == GLFW_KEY_F) {
         if (pit != null) pit.close()
+        if (party != null) party.close()
         val npc = client.npcInReach
         if (npc != null && quests.openTalk(npc)) { client.cancelAims(); return }
         // ...or opens the zone's chest, standing by it with nobody to talk to (design/mmo.md, *The chest*)
@@ -175,6 +191,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
   private def enterChatMode(): Unit = {
     if (quests != null) quests.close()
     if (pit != null) pit.close()
+    if (party != null) party.close()
     isChatMode = true
     client.isChatOpen = true
     pressedKeys.clear()
@@ -228,11 +245,30 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
       false
   }
 
+  /**
+   * A key while our party's card is up: whether it was the card's. Esc and P put it away; the arrows go through its
+   * buttons in the order they are laid (held, they go on); Enter and Space press the one the keyboard is on. A key held
+   * to walk, or one that does nothing by itself, leaves it be; any other puts it away and is the game's.
+   */
+  private def partyKey(key: Int, repeat: Boolean): Boolean = key match {
+    case GLFW_KEY_ESCAPE | GLFW_KEY_P => if (!repeat) party.close(); true
+    case GLFW_KEY_ENTER | GLFW_KEY_KP_ENTER | GLFW_KEY_SPACE => if (!repeat) party.activateFocused(); true
+    case GLFW_KEY_UP | GLFW_KEY_LEFT => party.navigate(-1); true
+    case GLFW_KEY_DOWN | GLFW_KEY_RIGHT => party.navigate(1); true
+    case GLFW_KEY_LEFT_SHIFT | GLFW_KEY_RIGHT_SHIFT | GLFW_KEY_LEFT_CONTROL | GLFW_KEY_RIGHT_CONTROL |
+         GLFW_KEY_LEFT_ALT | GLFW_KEY_RIGHT_ALT | GLFW_KEY_LEFT_SUPER | GLFW_KEY_RIGHT_SUPER |
+         GLFW_KEY_F7 | GLFW_KEY_F11 => false
+    case _ =>
+      if (!repeat) party.close()
+      false
+  }
+
   /** Esc: the menu up, and everything held let go, as for the chat. What was aimed or held is put away
     * without going off: the next click is the menu's. */
   private def openMenu(): Unit = {
     if (quests != null) quests.close()
     if (pit != null) pit.close()
+    if (party != null) party.close()
     menu.open()
     pressedKeys.clear()
     _heldMask = 0
@@ -295,6 +331,7 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
     if (isChatMode) exitChatMode()
     if (quests != null) quests.close()
     if (pit != null) pit.close()
+    if (party != null) party.close()
   }
 
   /** Called each frame from the game loop. */

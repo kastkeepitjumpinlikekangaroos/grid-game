@@ -564,6 +564,8 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
 | `arena-state`: the tavern's pit as it stands (design/mmo.md, *The tavern's pit*), to tell everyone in that copy of the tavern and whoever arrives | `arena`: a player in the tavern asks something of its pit (a challenge, a seat, odds, a bet, to watch), any stake already out of their purse |
 | `arena-word`: the book's word to one player of the zone, and the gold it pays them | `arena-unpaid`: that word found nobody there by that arrival: sent on to wherever they are now |
 | `arena-out`: take this player out of the tavern to its bout, to fight or watch it; `arena-calledoff`: not after all | `arena-gone`: a player taken out to a bout, what they carry (held by the central server while they are away); `arena-stay`: one asked out who isn't there to go |
+| `party` (to every zone server): one party of players as it stands (design/mmo.md, *Parties*: its number, each member's id, name, character, zone and whether they lead it; none, it is no more; whoever left it), as it changes; `parties`: every one, as a server registers | `party-ask`: a player there asks something of a party (ASK, ANSWER, LEAVE, PUT_OUT), by their arrival |
+| `party-word`: a notice to one player of the zone about their party | |
 
 - **A zone opens on the registered server with the most room for zones** (then the one with the
   fewest slots of matches taken), as its first player is on the way; another arriving as it opens is
@@ -620,6 +622,13 @@ hands them to the `ZoneDirector`, and a copy of a zone from another):
   central server, five: `RateLimiter`), since each crossing into one of its zones is one. A zone server
   judges every gate where the step is, with no round trip, by what the director last told it of the
   ways (`ways`).
+- **The parties of players** (design/mmo.md, *Parties*) are the central server's (`PartyDirector`, handed every message
+  whose kind begins "party"), since their members cross from server to server: every zone server holds the whole table
+  as it was last told it (`party` as one changes, `parties` as it registers, which carry no `zone` and are handled on
+  the link's thread, the table changed before anyone is told it), which every blow in its zones asks of, and tells each
+  member in its zones their party as it changes and as they arrive. A player out of the world is out of their party
+  (the zones' director tells the parties' keeper once its own lock is let go), and one going into a zone open more than
+  once goes to their party's copy of it.
 - **A tavern's pit** (design/mmo.md, *The tavern's pit*) is the central server's (`ArenaDirector`, handed every message
   whose kind begins "arena"): its bouts are matches launched on match servers as a lobby's are (`MatchDirector.launch`,
   a lobby of the arenas' own), its fighters and watchers out of the world meanwhile, each an arrival **away**, what

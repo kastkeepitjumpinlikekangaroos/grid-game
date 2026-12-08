@@ -119,8 +119,8 @@ private[client] final class MatchWindow(app: Screens) {
     val quests = glRenderer.quests
     // and a tavern's pit's card (the MMO's), the same way
     val pit = glRenderer.pit
-    val glKeyHandler = new GLKeyboardHandler(client, menu, quests, pit)
-    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu, quests, pit)
+    val glKeyHandler = new GLKeyboardHandler(client, menu, quests, pit, glRenderer.party)
+    val glMouseHandler = new GLMouseHandler(client, glRenderer.camera, menu, quests, pit, glRenderer.party)
     // The menu's Leave, pressed twice. It fires inside this frame's event poll, so tearing down the
     // window it is drawing to waits for the frame to finish.
     menu.onLeave = () => Platform.runLater(() => leaveMatch(stage))

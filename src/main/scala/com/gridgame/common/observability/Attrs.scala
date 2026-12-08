@@ -114,6 +114,9 @@ object Attrs {
   val VfTavern: Attributes = kind("tavern")
   // Hiring one of a town's people in the MMO's world refused (server/game Hires)
   val VfHire: Attributes = kind("hire")
+  // A request about a party of players in the MMO's world refused, by its zone (server/game Fellows) or the central
+  // server (cluster PartyDirector)
+  val VfParty: Attributes = kind("party")
   // A request about a tavern's pit refused, by its zone (server/game Arenas) or the central server (cluster ArenaDirector)
   val VfArena: Attributes = kind("arena")
 
