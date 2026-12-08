@@ -591,7 +591,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   logged in to (an address of 0.0.0.0) reached as that server is; its connection lost while we play in
   the world, asking again, the window kept and the chat saying why once in, refused or lost again
   within five seconds out to the browser, and a match's server lost out as ever
-  (`lostTheMatchServer`, the connection's own drop); `GameClientZoneTest` is crossing a gate into the
+  (`lostTheMatchServer`, the connection's own drop); and a match server that can't be reached at all (MATCH_ASSIGN
+  to a port of this machine nothing listens on, the real `NetworkThread` refused): a lobby's match out to the
+  browser, a tavern's bout back into the world; `GameClientZoneTest` is crossing a gate into the
   next zone as the client does it (design/mmo.md, *Crossing*; the connections named by objects of the
   test's, `heardFromServer`, `inZoneOn`): the cut forgetting the zone and keeping our own life, nothing
   of the zone left taken after it nor sent to it or anywhere, what the next zone says before the cut

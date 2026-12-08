@@ -13,7 +13,8 @@ import org.junit.Test
  * GAME_STARTING taking the client into the match as any match's do, wherever the server puts it.
  * Played on a zone server: one inside the server we are logged in to is reached as that server is;
  * its connection lost while we play, we ask to go in again (once in a while at most), stay in the
- * match's window, and the chat says why once we are in again; refused, we are out, to the browser.
+ * match's window, and the chat says why once we are in again; refused, we are out, to the browser. And a match server
+ * we can't reach at all: a lobby's match out to the browser, a tavern's bout back into the world.
  */
 class GameClientMmoTest {
   private val t = new TestClient()
@@ -128,5 +129,54 @@ class GameClientMmoTest {
     c.joinMmo(); c.startPractice()
     assertFalse(c.isMmoMode)
     assertTrue(c.isPracticeMode)
+  }
+
+  // ── A match server we can't reach ──────────────────────────────────
+
+  /** A port nothing listens on. */
+  private def deadPort(): Int = { val s = new java.net.ServerSocket(0); val p = s.getLocalPort; s.close(); p }
+
+  /** The server sends us to a match server on `port` of this machine (MATCH_ASSIGN's two parts). */
+  private def sentTo(port: Int): Unit = {
+    t.receive(MatchAssignPacket.address(1, t.id, java.net.InetAddress.getLoopbackAddress, port, new Array[Byte](32)))
+    t.receive(MatchAssignPacket.identity(2, t.id, new Array[Byte](32)))
+  }
+
+  private def waitUntil(what: String)(cond: => Boolean): Unit = {
+    val until = System.nanoTime() + 15000000000L
+    while (!cond) {
+      if (System.nanoTime() > until) fail(s"timed out waiting for $what")
+      Thread.sleep(10)
+    }
+  }
+
+  @Test def aLobbysMatchServerThatCantBeReachedIsOutOfTheMatchToTheBrowser(): Unit = {
+    t.lobby(LobbyAction.JOINED)
+    t.startMatch(spawn = (5, 5))
+    t.clearSent()
+    sentTo(deadPort())
+    waitUntil("out of the match")(c.clientState == ClientState.LOBBY_BROWSER)
+    assertEquals("the lobby told we left", Seq(LobbyAction.LEAVE), t.sentLobbyActions.map(_.getAction))
+    assertEquals("the window told to come down", 1, closed)
+  }
+
+  @Test def aBoutsMatchServerThatCantBeReachedGoesBackIntoTheWorld(): Unit = {
+    // In a tavern, out to a bout of its pit (CROSSING TO_THE_ARENA), its match server nowhere to be had: back into the
+    // world, as a lost zone server is, never out of it to the browser
+    c.joinMmo()
+    t.lobby(LobbyAction.JOINED, lobbyId = 40, status = 1)
+    t.startMatch(spawn = (20, 20))
+    t.receive(new WorldInfoPacket(9, "realm/citadel_tavern.json"))
+    t.receive(new GameEventPacket(10, t.id, GameEvent.CROSSING, 40.toShort, 0, 0.toShort, 0.toShort, null,
+      CrossingWord.TO_THE_ARENA, 0.toShort, 0.toShort, com.gridgame.common.WorldRegistry.mmoZoneIndex("citadel_tavern").toByte))
+    assertNotNull(c.arenaTrip)
+    t.clearSent()
+    sentTo(deadPort())
+    waitUntil("asking to go in again")(t.sentLobbyActions.nonEmpty)
+    assertEquals("in again, as the character selected", Seq(LobbyAction.MMO_JOIN), t.sentLobbyActions.map(_.getAction))
+    assertEquals(ClientState.PLAYING, c.clientState)
+    assertTrue(c.isMmoMode)
+    assertNull("the trip given up", c.arenaTrip)
+    assertEquals("the window stays up", 0, closed)
   }
 }
