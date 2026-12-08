@@ -14,6 +14,7 @@ the GPU profiler.
 | `SpriteBatch.scala` | Batched textured quads with per-vertex tint/alpha, four vertices and two triangles a quad, and `drawQuad` for any four corners (the ground's diamonds), whose colour a batch made with a shader of its own can read as four numbers a quad (the ground's edges carry the layers round their cell in it), and `drawGradient` for part of a texture tinted from one colour along its top to another along its foot (a band of a lettered title's face). Flushes on texture change. `setBlending(false)` for opaque geometry. |
 | `ShaderProgram.scala` | GLSL shader compilation + embedded shader source: BloomExtract, GaussianBlur, Composite (bloom+vignette+overlay, a program per combination of its parts: `compositeFrag`) |
 | `PostProcessor.scala` | Post-processing FBO pipeline: Scene FBO → Bloom extract (half-res) → (at High the wide glow's quarter-res pair) → Blur H → Blur V, the wide glow added in → Composite (the bloom's targets half the size again for a dense scene: *The bloom of a dense scene*, `DenseBloom.scala`, which has its numbers and no GL). `GRIDGAME_HOLECHECK=1` clears the scene to magenta, so any pixel the terrain leaves uncovered shows. |
+| `GradeLut.scala` | The composite's grade (tint, contrast, tone curve, saturation) as a 48^3 table a tone curve, made on the GPU by the composite's own lines and read in one fetch at Low (*Post-Processing*; `GradeLutTest`) |
 | `GLTexture.scala` | PNG loading via STB image → GL texture (`loadInspected` lets the caller measure or amend the pixels before upload; `decode` hands them to a texture built out of them). FBO creation for render-to-texture. `padTransparent` (colour into transparent texels, cell by cell; `padTransparentRings` for many rings at once) and mipmapped atlases: `allocate`, `upload` and `halve` build one a piece at a time with halvings of its own, in small scratch buffers (`allocPixels`/`freePixels`), which the tile atlas needs (render/CLAUDE.md, *The terrain is filtered as the characters are*). `fromArgb` makes one of an AWT picture's pixels (the pointer's). `clearLevels` clears every level of an allocated one on the GPU (an atlas filled a piece at a time is read half a texel past each piece), and `copyPixels` keeps decoded pixels past `decode` (the character atlas's sheets, made ready on a thread of their own: render/CLAUDE.md, *A character's sheet costs a frame an upload*). `createCoverage`/`uploadCoverage`: a texture of coverage alone, a byte a texel, swizzled so a sprite batch reads it as white at that alpha (DisplayFont's letters, in a quarter of an RGBA atlas's memory). |
 | `GLFontRenderer.scala` | AWT-based font rasterization → GL texture atlas. Rasterized at the display's pixel density (`pixelScale`) so text is sharp on HiDPI screens; metrics and sizes in units; every draw takes a `scale`. Outlined text with drop shadows, and a heavy eight-copy outline for text over the world. Three sizes (14/22/44) for everything, and the HUD's: 12 and 17, and 26 in Exo 2 Black, the numbers' face (a face of its own: `chain`, `style`, derived plain, since its black is its own weight; and a smaller page, `pageDim`). `digitsCentredOn` places a number in a box by its digits' ink (see *Rules*). |
 | `DisplayFont.scala` | Titles lettered as the menus letter theirs (ui/Widgets.displayTitle): Exo 2 Black Italic, each letter inked all round and casting a hard shadow straight down, its face lit from above in three stops (`Face`: the scoreboard's gold, sky, leaf and dusk, and the HUD's ember, berry and violet). A letter is rasterized once at the display's density as two pictures of coverage, its face and its face grown by the ink (stroked as wide as the outline both ways, joined round), and a line is drawn in three passes over its letters, ink dropped by the shadow, ink, face, so one italic capital's ink never covers its neighbour's face; a face is tinted in bands at the gradient's stops, measured from the baseline. `drawGlint` runs light over a line's letters. The HUD's kill titles, FIGHT!, the respawn's seconds, GAME OVER (render/CLAUDE.md, *A kill is announced*) |
@@ -403,9 +404,10 @@ uses screen blending for bloom and smoothstep vignette. The film grain is hashed
 index that wraps: it used `sin()` of a value that grew every frame, and a GPU's `sin()` loses
 its precision on numbers that size within minutes, turning the grain into bands.
 
-**The composite is bound by its texture fetches**, at every pixel of the display: at High on the
-4480x2404 iMac each fetch a pixel was about a tenth of a millisecond of the frame (render/CLAUDE.md,
-*The ground's edges and the post chain*). So since 2026-12-08 it makes as few as it can:
+**What the composite costs is its texture fetches at High and its arithmetic at Low**, at every pixel
+of the display: at High on the 4480x2404 iMac each fetch a pixel was about a tenth of a millisecond of the
+frame (render/CLAUDE.md, *The ground's edges and the post chain*), and at Low, where it fetches the scene
+alone, the grade's arithmetic was a third of it. So since 2026-12-08:
 - **The sharpen reads two texels' worth where it read four**: the unsharp mask (High only) takes its
   blur from two bilinear fetches half a texel off the pixel on a diagonal, each the mean of a 2x2 block
   the pixel is in (the eight texels round it but two corners, itself twice), at 0.2 of the difference
@@ -427,6 +429,19 @@ its precision on numbers that size within minutes, turning the grain into bands.
   1080 lines, where the scene is stretched to the display, a fifth of the pixels, at most 21. Looked at
   old beside new at 1:1 and at 2x where they differ most (the Hive at rest and in a firefight, the Meadow,
   the Lagoon, the Snowglobe's woods, a tavern): no difference to be seen.
+- **At Low the grade is read from a table** (`GradeLut`, `GRADE_LUT`). There the composite reads nothing
+  but the scene, and its time is the grade's arithmetic at every pixel of the display (the warm-cool tint,
+  the contrast's S-curve with its division, ACES's three or softClip's exponent, the saturation): a third of
+  the composite. The grade is a function of the colour alone, so it is worked out once at the points of a
+  48x48x48 grid over the colours that can reach it (0 to 1.25 a channel: the scene, the bloom screened over
+  it, the light map's 1.2 at most), by the composite's own lines (`GRADE_STEPS`, drawn into the slices of a
+  3D texture of half floats, 0.9 MB a tone curve, made the first time each is wanted), and read back in one
+  filtered fetch. Within a level of 255 of the arithmetic everywhere (`GradeLutTest`, which fails at 32
+  points a side: 2 levels). The Hive at Low, whole runs alternated: 2.23 → 1.98 ms of the GPU a frame with
+  a 64-point grid (four pairs, every one), 2.13 → 2.02 with this one (six, every one). Not at Medium, where
+  the bloom's and the light map's fetches are there too: no better within the noise (−1.4% and −3.6%, the
+  pairs either way); nor at High, where a fetch more cost more than the arithmetic it saved (+4%). Nor
+  while a grade eases between two maps (TONE 2's mix), which is the arithmetic as before.
 
 The composite writes every pixel of the display whole (alpha 1), so it is drawn with blending
 off: on, the blend read every pixel of the display back only to multiply it by zero, the same

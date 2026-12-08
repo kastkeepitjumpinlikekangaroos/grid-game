@@ -1992,6 +1992,11 @@ Hive the composite 1.29 of 2.1 (it writes the display, 43 MB, whatever the scene
   where it was four, and the wide glow added into the bloom's texture by its last pass, so the composite reads
   one bloom where it read two. The Citadel's town at High 3.29 → 3.10 ms (−5.6%, every pair), the Hive at High
   with 150 shots 6.14 → 5.88 (−4.2%). Medium and Low are drawn byte for byte as they were.
+- **The grade at Low from a table** (gl/CLAUDE.md, *Post-Processing*, `GradeLut`): where the composite fetches
+  the scene alone its time was the grade's arithmetic, at every pixel of the display; read from a 48^3 table
+  made of the same lines, the Hive at Low went 2.13 → 2.02 ms of the GPU a frame (six pairs, every one; 2.23 →
+  1.98 with a 64^3 one), within a level of 255. At Medium it measured no better and at High worse, so there the
+  grade is worked out as before, byte for byte.
 
 ## Readability audit (dev tool)
 

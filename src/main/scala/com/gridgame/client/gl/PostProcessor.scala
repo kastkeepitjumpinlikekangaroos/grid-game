@@ -33,7 +33,10 @@ object PostProcessor {
   private final val OverlayBit = 128
   private final val MomentBits = DistortBit | HurtBit | OverlayBit
   private final val ToneShift = 8
-  private val CompositeVariants = 3 << ToneShift
+  // The grade read from its table (GradeLut) rather than worked out: where the composite reads nothing but
+  // the scene (Low), with the tone curve one or the other (not TONE 2's mix, while a grade eases between maps)
+  private final val LutBit = 1024
+  private val CompositeVariants = 2048
 
   /** How much of the bloom, and of its wide glow, the composite adds (the wide glow's only at High): the
     * bloom's last pass weighs them in (renderBloom), and the composite reads the one texture. */
@@ -74,6 +77,8 @@ class PostProcessor(var width: Int, var height: Int) {
   // The composite, a program per combination of its parts, made the first time it is wanted
   // (`composite`): indexed by its key (endScene)
   private val composites = new Array[ShaderProgram](PostProcessor.CompositeVariants)
+  // The grade as a table, a tone curve each, made the first time each is wanted (GradeLut)
+  private val gradeLut = new GradeLut
 
   // Fullscreen quad VAO
   private val quadVao = glGenVertexArrays()
@@ -162,6 +167,7 @@ class PostProcessor(var width: Int, var height: Int) {
     sceneFBO.bind(0)
     blurPongFBO.bind(1)
     if (light) lightMapTexture.bind(2)
+    if ((base & LutBit) != 0) gradeLut.bind((base >>> ToneShift) & 3, 3)
     var m = 0
     while (m <= MomentBits) {
       val k = base | m
@@ -179,12 +185,14 @@ class PostProcessor(var width: Int, var height: Int) {
   private def makeComposite(key: Int): ShaderProgram = {
     val p = new ShaderProgram(ShaderProgram.FULLSCREEN_VERT, ShaderProgram.compositeFrag(
       bloom = (key & BloomBit) != 0, wideBloom = (key & WideBit) != 0, sharpen = (key & SharpenBit) != 0,
-      grain = (key & GrainBit) != 0, lightMap = (key & LightBit) != 0, tone = key >>> ToneShift,
-      distort = (key & DistortBit) != 0, hurt = (key & HurtBit) != 0, overlay = (key & OverlayBit) != 0))
+      grain = (key & GrainBit) != 0, lightMap = (key & LightBit) != 0, tone = (key >>> ToneShift) & 3,
+      distort = (key & DistortBit) != 0, hurt = (key & HurtBit) != 0, overlay = (key & OverlayBit) != 0,
+      gradeLut = (key & LutBit) != 0))
     p.use()
     p.setUniform1i("uScene", 0)
     p.setUniform1i("uBloom", 1)
     p.setUniform1i("uLightMap", 2)
+    p.setUniform1i("uGrade", 3)
     composites(key) = p
     p
   }
@@ -427,6 +435,11 @@ class PostProcessor(var width: Int, var height: Int) {
     if (distort) key |= DistortBit
     if (hurt) key |= HurtBit
     if (overlay) key |= OverlayBit
+    // The grade from its table where the composite's time is its arithmetic, not its fetches: where it reads
+    // nothing but the scene (Low), a table's one fetch is quicker than the arithmetic; with the bloom's and
+    // the light map's fetches (Medium) it measured no better, and with the sharpen's too (High) worse
+    // (gl/CLAUDE.md, *Post-Processing*)
+    if (!doBloom && !light && !sharpen && tone != 2) key |= LutBit
     val compositeShader = composite(key)
     if (undrawn >= 0) {
       drawOnce(undrawn, key, light, screenWidth, screenHeight)
@@ -456,6 +469,7 @@ class PostProcessor(var width: Int, var height: Int) {
         compositeShader.setUniform1f("uDrunkPulse", drunkPulse)
       }
     }
+    if ((key & LutBit) != 0) gradeLut.bind(tone, 3)
     sceneFBO.bind(0)
     blurPongFBO.bind(1)
     // Every pixel is written whole (alpha 1), so blending would only read the display's pixels
@@ -465,7 +479,7 @@ class PostProcessor(var width: Int, var height: Int) {
     glDisable(GL_BLEND)
     drawQuad()
     glEnable(GL_BLEND)
-    // The scene, the bloom and the light map on units 0 to 2: the next draw that names those units
+    // The scene, the bloom, the light map and the grade's table on units 0 to 3: the next draw that names those units
     // unbinds any it doesn't sample, before the light map (or anything) is drawn into again
     DrawStream.texturesBoundElsewhere()
   }
@@ -508,6 +522,7 @@ class PostProcessor(var width: Int, var height: Int) {
     bloomQPingFBO.dispose()
     bloomQPongFBO.dispose()
     bloomExtractShader.dispose()
+    gradeLut.dispose()
     blurShader.dispose()
     if (extractDenseShader != null) { extractDenseShader.dispose(); blurDenseShader.dispose() }
     var k = 0

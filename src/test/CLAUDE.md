@@ -432,7 +432,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   them, us and anyone who left gathered, placed exactly as `MatchResults` places a free-for-all and
   Teams over random lines, allocating nothing), the light pool (`LightPoolTest`), which unit each texture a
   draw's sprites sample is on (`TextureUnitsTest`: four to a draw, each the first unit free, a fifth waiting
-  for the draw, a stream of one unit drawing at every change), when a frame is drawn for
+  for the draw, a stream of one unit drawing at every change), the grade as a table the composite reads at
+  Low (`GradeLutTest`: its grid's ends on texel centres, the colours it spans, made of the composite's own
+  lines, and read back as the GPU filters it within a level of 255 of the arithmetic; it fails at 32 points
+  a side), when a frame is drawn for
   (`FramePacerTest`: a refresh after the last however its loop wanders, two for a missed one, from
   scratch after a stall, as it comes on another cadence), and how other players
   are drawn (`RemoteMotionTest`: an even pace under jitter, with steps falling unevenly on the

@@ -214,6 +214,7 @@ object ShaderProgram {
   //   TONE  0 = softClip (the bright maps, space), 1 = ACES (the dark maps), 2 = a mix of the two
   //   DISTORT, HURT, OVERLAY  the moment's: an explosion's warp, a hit's colour split and red edge,
   //                           the match's fade in
+  //   GRADE_LUT  the grade read from its table (GradeLut) rather than worked out (Low)
   private val COMPOSITE_BODY: String =
     """in vec2 vTexCoord;
       |uniform sampler2D uScene;
@@ -233,18 +234,10 @@ object ShaderProgram {
       |uniform float uDamageVignette;
       |uniform vec2 uResolution;
       |uniform float uToneMap;    // TONE 2's mix: 1 = ACES, 0 = softClip
-      |// ACES filmic tone mapping
-      |vec3 acesToneMap(vec3 x) {
-      |  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-      |}
-      |// Colours as authored up to 0.8, then rolled off toward 1 instead of clipping. ACES lifts
-      |// mid-tones and pulls highlights down, which a dark map wants and a bright one doesn't:
-      |// it turns a meadow's grass to pastel.
-      |vec3 softClip(vec3 x) {
-      |  vec3 over = max(x - 0.8, 0.0);
-      |  return min(x, vec3(0.8)) + 0.2 * (1.0 - exp(-over * 5.0));
-      |}
-      |out vec4 FragColor;
+      |#if GRADE_LUT
+      |uniform sampler3D uGrade;  // the grade as a table (GradeLut)
+      |#endif
+""".stripMargin + TONE_FNS + """      |out vec4 FragColor;
       |void main() {
       |  vec2 uv = vTexCoord;
       |#if DISTORT
@@ -310,26 +303,11 @@ object ShaderProgram {
       |  vec3 light = texture(uLightMap, vTexCoord).rgb;
       |  color *= min(light * 1.6, vec3(1.2));
       |#endif
-      |  // Warm-cool color grading: teal shadows, warm highlights
-      |  float luma = dot(color, vec3(0.299, 0.587, 0.114));
-      |  vec3 shadows = vec3(0.01, 0.02, 0.05);
-      |  vec3 highlights = vec3(1.03, 1.01, 0.96);
-      |  color = mix(color + shadows * (1.0 - luma), color * highlights, luma);
-      |  // Subtle contrast boost — S-curve in luminance
-      |  float contrastLuma = dot(color, vec3(0.299, 0.587, 0.114));
-      |  float boosted = smoothstep(0.0, 1.0, contrastLuma);
-      |  color *= (boosted / max(contrastLuma, 0.001)) * 0.15 + 0.85;
-      |  // ACES filmic tone mapping — cinematic highlight rolloff (a bright map rolls off with softClip)
-      |#if TONE == 1
-      |  color = acesToneMap(color);
-      |#elif TONE == 0
-      |  color = softClip(color);
+      |#if GRADE_LUT
+      |  // The grade read from its table (GradeLut): one filtered fetch for the arithmetic below
+      |  color = texture(uGrade, color * GRADE_LUT_SCALE + GRADE_LUT_BIAS).rgb;
       |#else
-      |  color = mix(softClip(color), acesToneMap(color), uToneMap);
-      |#endif
-      |  // Slight saturation boost for vibrancy
-      |  float postLuma = dot(color, vec3(0.299, 0.587, 0.114));
-      |  color = mix(vec3(postLuma), color, 0.96);
+""".stripMargin + GRADE_STEPS + """      |#endif
       |#if GRAIN
       |  // Film grain: per-pixel noise. Hashed from the pixel and a frame index that wraps, without
       |  // sin(): uTime counts frames, and sin() of a number that large loses its precision on a GPU
@@ -367,9 +345,64 @@ object ShaderProgram {
       |  FragColor = vec4(color, 1.0);
       |}""".stripMargin
 
+  // The grade (a warm-cool tint, the contrast's S-curve, a tone curve, the saturation): a function of the
+  // colour alone, but for TONE 2's mix. The composite does it at every pixel, or reads it from a table made
+  // of these very lines (GRADE_LUT, at Low: GradeLut, gradeLutFrag)
+  private lazy val TONE_FNS: String =
+    """// ACES filmic tone mapping
+      |vec3 acesToneMap(vec3 x) {
+      |  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      |}
+      |// Colours as authored up to 0.8, then rolled off toward 1 instead of clipping. ACES lifts
+      |// mid-tones and pulls highlights down, which a dark map wants and a bright one doesn't:
+      |// it turns a meadow's grass to pastel.
+      |vec3 softClip(vec3 x) {
+      |  vec3 over = max(x - 0.8, 0.0);
+      |  return min(x, vec3(0.8)) + 0.2 * (1.0 - exp(-over * 5.0));
+      |}
+""".stripMargin
+
+  private lazy val GRADE_STEPS: String =
+    """  // Warm-cool color grading: teal shadows, warm highlights
+      |  float luma = dot(color, vec3(0.299, 0.587, 0.114));
+      |  vec3 shadows = vec3(0.01, 0.02, 0.05);
+      |  vec3 highlights = vec3(1.03, 1.01, 0.96);
+      |  color = mix(color + shadows * (1.0 - luma), color * highlights, luma);
+      |  // Subtle contrast boost — S-curve in luminance
+      |  float contrastLuma = dot(color, vec3(0.299, 0.587, 0.114));
+      |  float boosted = smoothstep(0.0, 1.0, contrastLuma);
+      |  color *= (boosted / max(contrastLuma, 0.001)) * 0.15 + 0.85;
+      |  // ACES filmic tone mapping — cinematic highlight rolloff (a bright map rolls off with softClip)
+      |#if TONE == 1
+      |  color = acesToneMap(color);
+      |#elif TONE == 0
+      |  color = softClip(color);
+      |#else
+      |  color = mix(softClip(color), acesToneMap(color), uToneMap);
+      |#endif
+      |  // Slight saturation boost for vibrancy
+      |  float postLuma = dot(color, vec3(0.299, 0.587, 0.114));
+      |  color = mix(vec3(postLuma), color, 0.96);
+""".stripMargin
+
+  /** The program that writes one slice of the grade's table for tone curve `tone` (0 or 1: GradeLut): each
+    * pixel a point of the grid, its red and green from where it is, its blue the slice's. */
+  def gradeLutFrag(tone: Int): String =
+    s"""#version 330 core
+       |#define TONE $tone
+       |uniform float uBlue;
+       |out vec4 FragColor;
+       |""".stripMargin + TONE_FNS +
+    s"""void main() {
+       |  vec2 i = gl_FragCoord.xy - 0.5;
+       |  vec3 color = vec3(${GradeLut.Lo}f + i.x * ${GradeLut.Step}f, ${GradeLut.Lo}f + i.y * ${GradeLut.Step}f, uBlue);
+       |""".stripMargin + GRADE_STEPS +
+    """  FragColor = vec4(color, 1.0);
+       |}""".stripMargin
+
   /** The composite's source for one combination of its parts (see COMPOSITE_BODY). */
   def compositeFrag(bloom: Boolean, wideBloom: Boolean, sharpen: Boolean, grain: Boolean, lightMap: Boolean,
-                    tone: Int, distort: Boolean, hurt: Boolean, overlay: Boolean): String = {
+                    tone: Int, distort: Boolean, hurt: Boolean, overlay: Boolean, gradeLut: Boolean = false): String = {
     def b(on: Boolean) = if (on) 1 else 0
     s"""#version 330 core
        |#define BLOOM ${b(bloom)}
@@ -381,6 +414,9 @@ object ShaderProgram {
        |#define DISTORT ${b(distort)}
        |#define HURT ${b(hurt)}
        |#define OVERLAY ${b(overlay)}
+       |#define GRADE_LUT ${b(gradeLut)}
+       |#define GRADE_LUT_SCALE ${GradeLut.Scale}
+       |#define GRADE_LUT_BIAS ${GradeLut.Bias}
        |""".stripMargin + COMPOSITE_BODY
   }
 

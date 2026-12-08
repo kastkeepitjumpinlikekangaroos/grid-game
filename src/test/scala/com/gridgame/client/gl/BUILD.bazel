@@ -86,3 +86,15 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The grade as a table (GradeLut): its grid, what it spans, made of the composite's own lines, and within a
+# level of 255 of the arithmetic
+scala_junit_test(
+    name = "grade_lut_test",
+    srcs = ["GradeLutTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "@maven//:junit_junit",
+    ],
+)
