@@ -231,6 +231,28 @@ class GameClientPitTest {
     assertEquals(1, w.client.boutWinner.teamId)
   }
 
+  @Test def eachBoutsEndSaysItsOwnWinner(): Unit = {
+    import com.gridgame.client.i18n.Messages
+    def bout(scores: Seq[(java.util.UUID, Int, Int, Int, Byte)]): String = {
+      tell(Arena.Betting, Arena.Duel, Seq((t.id, 0, "me"), (Bob, 1, "Bob")))
+      outToTheBout()
+      t.startMatch(spawn = (30, 30), others = Seq(Bob -> (34, 30)))
+      boutEnds(scores)
+      val words = c.boutWinnerWords
+      // Back to the tavern
+      t.receive(new GameEventPacket(nextSeq(), t.id, GameEvent.CROSSING, 40.toShort, 0, 0.toShort, 0.toShort, null,
+        CrossingWord.FROM_THE_ARENA, 0.toShort, 0.toShort, com.gridgame.common.WorldRegistry.mmoZoneIndex("citadel_tavern").toByte))
+      t.startMatch(spawn = (20, 20))
+      t.receive(new WorldInfoPacket(nextSeq(), "realm/citadel_tavern.json"))
+      words
+    }
+    inTheTavern()
+    assertEquals(Messages.t("{0} won!", Messages.t("You")), bout(Seq((t.id, 2, 0, 1, 0.toByte), (Bob, 0, 2, 2, 0.toByte))))
+    // A second duel, its scoreboard as long as the first's: its own winner, never the last one's
+    assertEquals(Messages.t("{0} won!", "them"), bout(Seq((Bob, 3, 0, 1, 0.toByte), (t.id, 0, 3, 2, 0.toByte))))
+    assertEquals(Messages.t("A draw: no winner"), bout(Seq((Bob, 1, 1, 1, 0.toByte), (t.id, 1, 1, 1, 0.toByte))))
+  }
+
   @Test def leavingABoutIsForTheTavernNeverTheWorld(): Unit = {
     inTheTavern()
     tell(Arena.Betting, Arena.Duel, Seq((t.id, 0, "me"), (Bob, 1, "Bob")))

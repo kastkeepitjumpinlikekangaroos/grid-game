@@ -86,6 +86,9 @@ final class ArenaTrip(val role: Byte, val tavern: String) {
   @volatile var overAtMs = 0L
   @volatile var leaving = false
   @volatile var returning = false
+  // Who won, in words, and the scoreboard's size they were made for (the render thread's: Pits.boutWinnerWords)
+  private[game] var winnerWords: String = _
+  private[game] var winnerWordsFor = -1
   def watching: Boolean = role == Pits.Watcher
 }
 
@@ -333,6 +336,32 @@ trait Pits { this: GameClient =>
     val side = Pit.winnerOf(kind, sideOf, stayed, results)
     if (side < 0) null
     else entries.find(e => sideOf.exists { case (id, s) => s == side && id.equals(e.playerId) && stayed(id) }).orNull
+  }
+
+  /**
+   * What the HUD says of who won the bout just over (`boutWinner`): a fighter ("You won!", "Annika won!"), a team ("Blue
+   * won!"), a draw, or that the fight is over with nobody on its scoreboard. Made once a trip, and again only as its
+   * scoreboard changes size: the renderer, which lasts from bout to bout in the world's one window, kept them by the
+   * scoreboard's size alone, and showed a second duel the first one's winner. The render thread's; allocates nothing
+   * once made.
+   */
+  def boutWinnerWords: String = {
+    val t = arenaTrip
+    if (t == null) return ""
+    val n = scoreboard.size()
+    if (t.winnerWords == null || t.winnerWordsFor != n) {
+      t.winnerWordsFor = n
+      val w = boutWinner
+      t.winnerWords =
+        if (n == 0) Messages.t("The fight is over")
+        else if (w == null) Messages.t("A draw: no winner")
+        else if (w.teamId != 0) Messages.t("{0} won!", Messages.t(if (w.teamId == 1) "Blue" else "Red"))
+        else {
+          val p = findPlayer(w.playerId)
+          Messages.t("{0} won!", if (w.playerId.equals(localPlayerId)) Messages.t("You") else if (p != null) p.getName else "?")
+        }
+    }
+    t.winnerWords
   }
 
   /** The pit's state forgotten: out of the tavern (a door, a gate, a bout), a new world, the browser. */

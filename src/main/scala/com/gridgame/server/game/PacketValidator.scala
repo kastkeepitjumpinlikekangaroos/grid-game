@@ -259,16 +259,25 @@ class PacketValidator(characterOf: Byte => CharacterDef = id => CharacterDef.get
     credit.cells = available
     if (distance <= available + CreditOverdraft) credit.cells = available - distance
     else {
-      // Allow teleport/dash abilities: check if this player's character has TeleportCast or DashBuff
-      // on either Q or E ability, and the jump is within the ability's reach
-      val abilities = if (charDef != null) Seq(charDef.qAbility, charDef.eAbility) else Seq.empty
-      val isAbilityMovement = !attacksLocked && abilities.exists { ability =>
+      // A jump within the reach of a dash or a blink of the character's, Q or E. A dash's only while it dashes (or
+      // is its landing): its phase is the cast, held to the ability's cooldown as it begins
+      // (StepRequests.activatePhase). A blink is a cast of its own, held to its ability's clock as a shot is
+      // (validateCast: on its cooldown, but for the tolerance every attack has). Until 2026-12-08 either was its
+      // reach alone, whenever: a modified client of a character with one could jump that far every update
+      val slots = if (charDef != null) Seq(AttackSlot.Q -> charDef.qAbility, AttackSlot.E -> charDef.eAbility) else Seq.empty
+      val dashJump = (dashing || dashLanding(player, charDef)) && slots.exists { case (_, ability) =>
         ability.castBehavior match {
-          case TeleportCast(maxDistance) => Teleport.withinReach(dx, dy, maxDistance)
           case DashBuff(maxDistance, _, _) => Teleport.withinReach(dx, dy, maxDistance)
           case _ => false
         }
       }
+      val isAbilityMovement = !attacksLocked && (dashJump || slots.exists { case (slot, ability) =>
+        ability.castBehavior match {
+          case TeleportCast(maxDistance) =>
+            Teleport.withinReach(dx, dy, maxDistance) && validateCast(packet.getPlayerId, slot, ability.cooldownMs)
+          case _ => false
+        }
+      })
       // A star needs no exception here: its item packet moves the player (ClientHandler),
       // so the client's next update starts from the new cell
       if (!isAbilityMovement) {
@@ -277,6 +286,7 @@ class PacketValidator(characterOf: Byte => CharacterDef = id => CharacterDef.get
         Metrics.validationFailed.add(1L, Attrs.VfMovementSpeed)
         journal.refused(player, s"step refused (movement_speed): (${oldPos.getX},${oldPos.getY}) -> ($x,$y) is $distance cells " +
           f"on its credit, at most ${available + CreditOverdraft}%.1f${if (player.isPhased) " (phased)" else ""}" +
+          (if (slots.exists(_._2.castBehavior.isInstanceOf[TeleportCast])) ", its blink not due yet or out of reach" else "") +
           (if (attacksLocked) ", and no blink or dash in the ceasefire" else ""))
         return false
       }

@@ -57,7 +57,6 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
   private var sWatching = ""
   private var sWatchKeys = ""
   private var sBackSoon = ""
-  private var sBoutWinner = ""; private var boutWinnerFor = -2
 
   private def makeWords(): Unit = if (!wordsMade) {
     wordsMade = true
@@ -372,11 +371,9 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
     makeWords()
     if (over) {
       if (trip.over) {
-        // Who won, by the bout's final standings as its end told them
-        val entries = client.scoreboard.size()
-        if (entries != boutWinnerFor) { boutWinnerFor = entries; sBoutWinner = boutWinnerWords() }
+        // Who won, by the bout's final standings as its end told them (made once a trip: GameClient.boutWinnerWords)
         projection = com.gridgame.client.gl.Matrix4.orthographic(0f, screenW.toFloat, screenH.toFloat, 0f)
-        pill(screenW, screenH - ScoreboardPainter.BottomClear - 76f, sBoutWinner, sBackSoon, GoldR, GoldG, GoldB)
+        pill(screenW, screenH - ScoreboardPainter.BottomClear - 76f, client.boutWinnerWords, sBackSoon, GoldR, GoldG, GoldB)
       }
       return
     }
@@ -390,21 +387,6 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
           else Messages.t("WATCHING")
       }
       pill(screenW, y, sWatching, sWatchKeys, SkyR, SkyG, SkyB)
-    }
-  }
-
-  /** Who won the bout, as its book is settled (`GameClient.boutWinner`: a side nobody stayed in has lost, whatever the
-    * scoreboard places them): a fighter, a team ("Blue", "Red"), or nobody. */
-  private def boutWinnerWords(): String = {
-    val w = client.boutWinner
-    if (client.scoreboard.isEmpty) Messages.t("The fight is over")
-    else if (w == null) Messages.t("A draw: no winner")
-    else if (w.teamId != 0) Messages.t("{0} won!", Messages.t(if (w.teamId == 1) "Blue" else "Red"))
-    else {
-      val id = w.playerId
-      val p = client.findPlayer(id)
-      val name = if (id.equals(client.getLocalPlayerId)) Messages.t("You") else if (p != null) p.getName else "?"
-      Messages.t("{0} won!", name)
     }
   }
 

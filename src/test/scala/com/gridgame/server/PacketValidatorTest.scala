@@ -3,6 +3,9 @@ package com.gridgame.server
 import com.gridgame.server.game.PacketValidator
 import com.gridgame.server.net.ReplayGuard
 import com.gridgame.common.Constants
+import com.gridgame.common.GameClock
+import com.gridgame.common.model.DashBuff
+import com.gridgame.common.model.TeleportCast
 import com.gridgame.common.model.CharacterDef
 import com.gridgame.common.model.CharacterId
 import com.gridgame.common.model.Movement
@@ -151,6 +154,57 @@ class PacketValidatorTest {
     val twiceAsQuick = new PacketValidator(id => CharacterDef.get(id).copy(moveSpeed = 2.0f))
     assertEquals("a character twice as quick", 10, keepUp(twiceAsQuick, 6))
     assertTrue("the Soldier at a ranged character's 1.0", keepUp(new PacketValidator(), 6) < 9)
+  }
+
+  /** A validator for whom walking credits as little as it can (every character at a tenth of its pace, the least
+    * `Movement` takes): a jump past that is a blink's or a dash's, or nothing. */
+  private def noWalking = new PacketValidator(id => CharacterDef.get(id).copy(moveSpeed = 0.01f))
+
+  @Test def aBlinkIsHeldToItsAbilitysCooldown(): Unit = Sim() { clock =>
+    // A blink was its reach alone: a modified client could jump that far every update, however often
+    val blinkers = CharacterDef.all.flatMap { c =>
+      Seq(c.qAbility, c.eAbility).collectFirst { case a if a.castBehavior.isInstanceOf[TeleportCast] =>
+        (c, a.castBehavior.asInstanceOf[TeleportCast].maxDistance, a.cooldownMs.toLong) }
+    }
+    assertTrue(blinkers.size >= 3)
+    val rnd = new scala.util.Random(3)
+    for ((c, range, cooldown) <- blinkers) {
+      val w = new Walker(c.id, x = 100, validator = noWalking)
+      // Jumps of its reach, back and forth, all in one moment: how many are taken (its walking credit's, and a blink
+      // if one is due)
+      def burst(): Int = (1 to 12).count(_ => w.take(if (w.p.getPosition.getX > 100) 100 else 100 + range, 20))
+      assertTrue("standing", w.take(100, 20))
+      clock.advance(5000)
+      val due = burst()
+      assertTrue(s"${c.displayName}: a blink and whatever walking credits, not every jump: $due", due >= 1 && due < 12)
+      val soonest = cooldown - PacketValidator.castToleranceMs(cooldown)
+      clock.advance(soonest - 1)
+      val early = burst()
+      assertTrue(s"${c.displayName}: a millisecond before its cooldown less the tolerance, no blink: $early of $due", early < due)
+      clock.advance(1)
+      assertTrue(s"${c.displayName}: on it, a blink", burst() >= 1)
+      // An honest client's, on its cooldown however the network holds each up, every time
+      val from = clock.millis()
+      for (k <- 1 to 6) {
+        clock.advance(from + k * cooldown + rnd.nextInt(Constants.NETWORK_TOLERANCE_MS) - clock.millis())
+        assertEquals(s"${c.displayName}'s honest blink $k", due, burst())
+      }
+    }
+  }
+
+  @Test def aDashsReachIsADashsOnlyWhileItDashes(): Unit = Sim() { clock =>
+    val dashers = CharacterDef.all.filterNot(c => Seq(c.qAbility, c.eAbility).exists(_.castBehavior.isInstanceOf[TeleportCast]))
+      .flatMap { c =>
+        Seq(c.qAbility, c.eAbility).collectFirst { case a if a.castBehavior.isInstanceOf[DashBuff] =>
+          (c, a.castBehavior.asInstanceOf[DashBuff].maxDistance) }
+      }
+    assertTrue(dashers.size >= 3)
+    for ((c, range) <- dashers) {
+      val w = new Walker(c.id, x = 100, validator = noWalking)
+      assertFalse(s"${c.displayName}'s dash's reach with no dash", w.take(100 + range, 20))
+      w.p.setPhasedUntil(GameClock.now() + 300)
+      assertTrue(s"${c.displayName}'s dash", w.take(100 + range, 20))
+    }
   }
 
   @Test def aDiagonalStepPastAWallsCornerIsRefused(): Unit = {
