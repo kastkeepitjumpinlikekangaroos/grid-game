@@ -519,7 +519,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
 - `client/` — `ClientTestKit.scala`: `TestClient` is a `GameClient` whose packets go to a
   capture (`GameClient.packetSink`) and which is handed the server's with `processPacket`.
   The screen tests (`LobbyRoomScreenTest`, `LobbyBrowserScreenTest`, `ScoreboardScreenTest`,
-  `CharacterSelectionPanelTest`, `WelcomeScreenTest`) build the real JavaFX screens, never shown, on the FX thread via `Fx { ... }`,
+  `CharacterSelectionPanelTest`, `WelcomeScreenTest`, `RankedQueueScreenTest`: a mode picked and queued for as the
+  character selected, the others locked while it searches, the queue's word shown, Leave Queue) build the real JavaFX screens, never shown, on the FX thread via `Fx { ... }`,
   and click them. A stage that isn't shown lays nothing out, so a test of where something is lays
   the page out itself (`LobbyRoomScreenTest.placesOf`: sized to 1440x900, `applyCss`, `layout`). They set `GRIDGAME_AUDIO=off`, and they must not call `Messages.setLocale`, which
   would save a language to the player's own settings, nor log in through the app, which would keep

@@ -91,6 +91,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("lobby_room_screen_test", "LobbyRoomScreenTest.scala"),
     # The form for a new lobby: the lobby made on the map picked in its carousel
     ("lobby_browser_screen_test", "LobbyBrowserScreenTest.scala"),
+    # The ranked queue's page: a mode picked and queued for, what the queue says shown, Leave Queue
+    ("ranked_queue_screen_test", "RankedQueueScreenTest.scala"),
     # The way into the MMO on the real screens: the top bar's tab to the world's page (the lobby left first), the world asked
     # for as the character picked there, a refusal's why on the page
     ("mmo_button_test", "MmoButtonTest.scala"),
