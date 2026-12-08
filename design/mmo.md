@@ -1610,7 +1610,8 @@ ground which is fun. A player should similarly drop all their gold when they die
   theirs with them, and it is gone.
 - **Taken by walking over it** (`Gold.tickGold`, as the zone's tick ends, every 30ms): each pile goes
   to the nearest living player within two cells of it (`Gold.PickupCells`, an item's reach; never one on their way out
-  through a gate or a door, whose purse went with them as they stepped onto its pad), all of
+  through a gate or a door, whose purse went with them as they stepped onto its pad, and who, killed in that moment,
+  drops none of it here), all of
   it, into their purse. **Not for its first 0.4 seconds** (`Gold.SettleMs`): it is seen to fall
   first, and whoever stood on the mob as it died has it no sooner than someone a step away. No mob
   takes any, nor a lobby's bot (the zones' own bots do, as the players they stand in for: *Bots*), nor the dead (whoever dropped it lies beside it until their next

@@ -345,6 +345,16 @@ class GoldTest {
     assertTrue(lying(m).isEmpty)
   }
 
+  @Test def whoeverDiesOnTheirWayThroughAGateDropsNothingTheyCarriedThrough(): Unit = Sim() { clock =>
+    // Their purse went with them as they stepped onto its pad: spilled here as well, it was gold twice over
+    val m = zone(clock)
+    val p = m.join(CharacterId.Wizard, 200, 100)
+    give(m, p, 120)
+    assertTrue(p.startCrossing())
+    dies(m, p)
+    assertEquals("nothing dropped", Nil, lying(m))
+  }
+
   @Test def gettingBackToWhereYouFellFirstIsGettingItBack(): Unit = Sim() { clock =>
     val m = zone(clock)
     val p = m.join(CharacterId.Wizard, 200, 100)

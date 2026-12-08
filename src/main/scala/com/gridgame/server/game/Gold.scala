@@ -195,6 +195,9 @@ trait Gold { this: GameInstance =>
    */
   private[game] def spillGold(victim: Player): Unit = {
     if (!persistent || victim == null || !carriesGold(victim.getId)) return
+    // Killed on their way out through a gate or a door (a shot landing in the moment between the step onto its pad
+    // and their going): their purse went with them as they stepped onto it, and spilled here as well it was twice
+    if (victim.isCrossing) return
     val purse = purses.get(victim.getId)
     if (purse == null) return
     val fell = victim.getPosition
