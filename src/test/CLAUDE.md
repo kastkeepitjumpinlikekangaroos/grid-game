@@ -717,7 +717,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   and party word named, each of the gold's, the pit's, the party's packets and a crossing's and a wave's saying what it
   did, a MATCH_ASSIGN's ticket and every token never shown, and bytes that aren't a packet shown as bytes. It found
   MATCH_ASSIGN, ARENA and PARTY shown as their toString, and nine gold actions, five sources and two events as numbers.
-- Problem reports (design/diagnostics.md). `RecordingTest` (common/diagnostics) is a recording's
+- Problem reports (design/diagnostics.md). `client/diagnostics/WatchdogTest` is the freeze watch (*Freezes*) on a
+  thread of the test's own and short times of its own (real ones: a stall of 800ms, a look every 20): answering, no
+  freeze; stuck, a freeze once however long, with every thread's stack and the stuck one's where it waits; a thaw
+  with how long it was out, and the next stall a freeze again; its tick going on throughout; a deadlock named;
+  stopped, nothing more. `RecordingTest` (common/diagnostics) is a recording's
   segment read back as written, and what is kept of one cut short. In `client/diagnostics`, each with
   a `Diagnostics` of its own in a folder of the test's own (`install(Nil, Some(dir), teeConsole =
   false)`, `resetForTest` after): `MatchRecorderTest` (every kind of record back as written, nothing
