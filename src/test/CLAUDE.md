@@ -286,7 +286,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `HiresTest` hires them, a blow said to have landed told straight to `registry.struck`, a world's bot a player with a
   world bot's id (`WorldBot.id`) and no connection; `GameClientPartyTest` (client/) a `TestClient` in the world, the
   server's words made by hand (`PartyPacket`s), the real keyboard handler with a `PartyPanel` laid out as the painter
-  lays it. End to end, `RealNetworkTest.twoMakeAPartyAndAreOneSideUntilOneLeaves`: an ask and its answer over
+  lays it; `PartyPanelTest` (client/render) the card alone, with no window (an ask's Join and Not now, Put out on
+  the others' rows only while we lead, Ask for the nearest four only while we may ask anyone, Leave party only in a
+  party and putting the card away; laid out against the right clear of the tray, its controls inside it and apart; a
+  press and a release, a click off it, the keys: five rules broken by hand, each caught). End to end, `RealNetworkTest.twoMakeAPartyAndAreOneSideUntilOneLeaves`: an ask and its answer over
   real sockets, through the zone server and the central server and back.
 - The MMO's taverns' pits (design/mmo.md, *The tavern's pit*, whose *Tests* lists the cases): `ArenaTest`
   (common/model) is the kinds, the odds, who may bet on what, a book's every step and four hundred random books
@@ -306,7 +309,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   carrying everything; the dead taken once back, but not once called off or past `Arena.StartingMs`. Seven rules of
   each broken by hand, each caught. `GameClientPitTest` (client/) a `TestClient` in a
   tavern, the server's words made by hand (`ArenaPacket`s, a CROSSING, a GAME_STARTING), the real keyboard and
-  mouse handlers with a `PitPanel`. End to end, `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
+  mouse handlers with a `PitPanel`; and `PitPanelTest` (client/render) the card alone, with no window, as
+  `QuestPanelTest` has the quests' (what it offers at each phase, only the seats free, the challenger's own buttons
+  and a free-for-all's Begin once three sit, a row an offer with something left to back or ours to take off, six
+  shown and the rest counted, a stake on an offer no more than it covers, the choosers kept to what there is, Watch
+  for anyone but a fighter; against the right and clear of the tray where it fits, its controls inside it and apart;
+  a press and a release, a click off it; the keys: seven rules broken by hand, each caught). End to end,
+  `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
   server's bouts on its own match slots (`GameServer.OwnArenaSlots`), three real clients put in the Citadel's tavern
   (`E2EServer.putDown`), a duel challenged, offered on and backed, fought on the zone server and watched, ended by
   the test (`E2EServer.endMatch`, `matchOf`; the betting and the result shortened, `E2EServer.arenas`), paid out

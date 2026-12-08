@@ -242,6 +242,31 @@ scala_junit_test(
 
 # The MMO's quests' two cards, with no window: the talk at each stage and what its button asks, laid
 # out clear of the middle of the window, the log's rows, giving a quest up on a second press, the keys
+# A tavern's pit's card with no window: what it offers at each phase, its choosers, laid out against the right
+# clear of the tray, a press and a release, a click off it, the keys
+scala_junit_test(
+    name = "pit_panel_test",
+    srcs = ["PitPanelTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
+# Our party's card with no window: an ask, our party, whoever we may ask, laid out, a press and a release, the keys
+scala_junit_test(
+    name = "party_panel_test",
+    srcs = ["PartyPanelTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 scala_junit_test(
     name = "quest_panel_test",
     srcs = ["QuestPanelTest.scala"],
