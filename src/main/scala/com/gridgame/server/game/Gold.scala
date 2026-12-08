@@ -272,7 +272,9 @@ trait Gold { this: GameInstance =>
     def apply(p: Player): Unit = {
       // Nobody's mob and no lobby's bot takes gold, nor the dead (the tick's grid has only the living);
       // the world's own bots do, as the players they stand in for
-      if (p.isDead || !carriesGold(p.getId)) return
+      // Nor whoever is on their way out through a gate or a door: their purse is carried as they step onto the pad,
+      // and what came into it after was lost with the purse left behind
+      if (p.isDead || p.isCrossing || !carriesGold(p.getId)) return
       val pos = p.getPosition
       val dx = pos.getX - x
       val dy = pos.getY - y

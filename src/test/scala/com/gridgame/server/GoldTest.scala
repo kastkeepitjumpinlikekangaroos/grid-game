@@ -256,6 +256,12 @@ class GoldTest {
     p.setHealth(p.getMaxHealth)
     m.tick()
     assertEquals(25, m.instance.goldOf(p.getId))
+    // Nor does whoever is on their way out through a gate: their purse went as they stepped onto its pad
+    val more = m.instance.layGold(pile.x, pile.y, 40)
+    assertTrue(p.startCrossing())
+    tickAfter(m, Coin.SettleMs)
+    assertEquals(Seq(more.id), lying(m).map(_.id))
+    assertEquals(25, m.instance.goldOf(p.getId))
   }
 
   @Test def goldThatLiesTooLongIsGone(): Unit = Sim() { clock =>
