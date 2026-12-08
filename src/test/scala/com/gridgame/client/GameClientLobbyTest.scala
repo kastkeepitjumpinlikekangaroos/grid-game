@@ -45,6 +45,44 @@ class GameClientLobbyTest {
     assertEquals((CharacterId.Phoenix.id, RankedQueueMode.DUEL), (queue.getCharacterId, queue.getMode))
   }
 
+  @Test def theRankedQueueIsLeftAndOurCharacterChangedInItWhatItSaysTakenAndItsMatchEntered(): Unit = {
+    def queued: Seq[RankedQueuePacket] = t.sent.collect { case q: RankedQueuePacket => q }
+    // Out of the queue, a character picked is ours and nobody else's business
+    c.changeRankedCharacter(CharacterId.Monk.id)
+    assertEquals(CharacterId.Monk.id, c.selectedCharacterId)
+    assertTrue(queued.isEmpty)
+    c.queueRanked(RankedQueueMode.FFA)
+    assertTrue(c.isInRankedQueue)
+    assertEquals((RankedQueueAction.QUEUE_JOIN, CharacterId.Monk.id), (queued.last.getAction, queued.last.getCharacterId))
+    // In it, the queue is told whom we play now
+    c.changeRankedCharacter(CharacterId.Samurai.id)
+    assertEquals((RankedQueueAction.CHARACTER_CHANGE, CharacterId.Samurai.id), (queued.last.getAction, queued.last.getCharacterId))
+    // What the queue says of itself is taken, and the screen told
+    var told = 0
+    c.rankedQueueListener = () => told += 1
+    t.receive(new RankedQueuePacket(1, t.id, Packet.getCurrentTimestamp, RankedQueueAction.QUEUE_STATUS, 0.toByte,
+      queueSize = 5.toByte, elo = 1234.toShort, waitTimeSeconds = 42))
+    assertEquals((5, 1234, 42, 1), (c.rankedQueueSize, c.rankedElo, c.rankedQueueWaitTime, told))
+    // Left: out of it, and the server told
+    c.leaveRankedQueue()
+    assertFalse(c.isInRankedQueue)
+    assertEquals(RankedQueueAction.QUEUE_LEAVE, queued.last.getAction)
+    val before = queued.size
+    c.changeRankedCharacter(CharacterId.Wizard.id)
+    assertEquals("out of it, nothing told", before, queued.size)
+    // A match found: out of the queue and into its lobby, as a lobby's is entered
+    c.queueRanked(RankedQueueMode.DUEL)
+    var found = 0
+    c.rankedMatchFoundListener = () => found += 1
+    t.receive(new RankedQueuePacket(2, t.id, Packet.getCurrentTimestamp, RankedQueueAction.MATCH_FOUND, 0.toByte,
+      lobbyId = 31.toShort, mapIndex = 2.toByte, durationMinutes = 4.toByte, maxPlayers = 2.toByte, lobbyName = "Duel",
+      mode = RankedQueueMode.DUEL))
+    assertFalse(c.isInRankedQueue)
+    assertEquals(ClientState.IN_LOBBY, c.clientState)
+    assertEquals((31.toShort, 2, 4, 2, 1), (c.currentLobbyId, c.currentLobbyMapIndex, c.currentLobbyDuration,
+      c.currentLobbyMaxPlayers, found))
+  }
+
   @Test def theRosterIsTheServersOrder(): Unit = {
     val host = UUID.randomUUID()
     val other = UUID.randomUUID()

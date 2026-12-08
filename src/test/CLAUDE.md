@@ -548,7 +548,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   picture given up between its bands, and a picture the same whatever its thread drew before it.
   `ui/SettingsDialogTest` and `LobbyRoomScreenTest` hold a card's shade (the settings', the map
   picker's) to being whole from its first frame.
-  `HitLogTest` is every hit the client hears kept in order for the renderer to bleed, with where the
+  `GameClientLobbyTest` is the lobby screens' model: lists, rooms, rosters, the character a lobby, practice and the
+  ranked queue are asked with, and the ranked queue (left, our character changed in it and only in it, its status
+  taken, its match entered as a lobby's). `HitLogTest` is every hit the client hears kept in order for the renderer to bleed, with where the
   projectile struck, a reader that falls behind losing only the oldest. `GameClientMatchTest` has, among
   a match's start, deaths and end, the kill feed's characters and teams and which kills are ours, and
   our kills in a row (render/CLAUDE.md, *A kill is announced*): ours and nobody else's, ended by our
