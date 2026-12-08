@@ -40,8 +40,14 @@ class WorldData(
   val wonders: Seq[Region] = Nil,
   /** The very big things standing in it, if it has any ([[Landmark]]: a wonder's colossus, its great tree),
     * each drawn by a client over the cells of footing the map has under it; any other map has none. */
-  val landmarks: Seq[Landmark] = Nil
+  val landmarks: Seq[Landmark] = Nil,
+  /** Where its waves come from, if it is an adventure's hall ([[WaveSpawn]]: design/mmo.md, *Adventures*); null for
+    * any other map. */
+  val waves: WaveSpawn = null
 ) {
+  /** Is it an adventure's hall, whose mobs come in waves? */
+  def isAdventure: Boolean = waves != null
+
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray
   private val npcArray: Array[Npc] = npcs.toArray

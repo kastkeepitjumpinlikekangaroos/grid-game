@@ -157,6 +157,20 @@ object WorldSaver {
       }
       root.add("landmarks", landmarks)
     }
+    // ...and an adventure's hall's waves (design/mmo.md, *Adventures*): saved without them, it would be a room nobody
+    // comes down
+    val waves = state.world.waves
+    if (waves != null) {
+      val o = new JsonObject()
+      val mobs = new JsonArray()
+      waves.mobs.foreach(m => mobs.add(m))
+      o.add("mobs", mobs)
+      o.addProperty("x", waves.x)
+      o.addProperty("y", waves.y)
+      o.addProperty("width", waves.width)
+      o.addProperty("height", waves.height)
+      root.add("waves", o)
+    }
 
     val gson = new GsonBuilder().setPrettyPrinting().create()
     val writer = new FileWriter(filePath)

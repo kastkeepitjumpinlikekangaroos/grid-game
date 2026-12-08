@@ -69,6 +69,8 @@ trait Arrivals { this: GameInstance =>
     arenaArrives(player)
     // ...and their party, as the central server last said (Fellows)
     partyArrives(player)
+    // ...and, in an adventure's hall, how its waves stand (Waves)
+    waveArrives(player)
     // and everyone else told where they are, as a match's start tells everyone
     broadcastToInstanceExcluding(new PlayerJoinPacket(outbox.nextSeq(), id, spot, player.getColorRGB, player.getName,
       player.getHealth, character, player.getTeamId), id)

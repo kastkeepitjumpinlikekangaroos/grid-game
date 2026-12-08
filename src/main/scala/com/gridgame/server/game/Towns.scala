@@ -274,7 +274,8 @@ trait Towns { this: GameInstance =>
    * is opened, on every server.
    */
   private[server] def settleTowns(): Unit = {
-    if (!townsfolk || world == null || world.regions.isEmpty) return
+    // (An adventure's hall has a region, its name, and no people: Waves)
+    if (!townsfolk || world == null || world.regions.isEmpty || world.isAdventure) return
     val made = Array.newBuilder[TownState]
     var states = Map.empty[UUID, Townsperson]
     var n = 0

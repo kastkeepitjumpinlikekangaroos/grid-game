@@ -124,10 +124,10 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
   /** Zones it hosts now. */
   def zonesHosted: Int = zones.size()
 
-  /** Zones it hosts now that take its room for zones: all but the insides of the towns' buildings, which
-    * are played beside the town they are entered from and take none of it (design/mmo.md, *Buildings*:
-    * whoever is in one has left the town, so a server hosting both carries no more players than it did). */
-  def zonesTakingRoom: Int = zones.values().asScala.count(z => !WorldRegistry.isMmoInterior(z.spec.name))
+  /** Zones it hosts now that take its room for zones: all but the insides of the towns' buildings and the adventures,
+    * which are played beside the zone they are entered from and take none of it (design/mmo.md, *Buildings*,
+    * *Adventures*: whoever is in one has left the zone, so a server hosting both carries no more players than it did). */
+  def zonesTakingRoom: Int = zones.values().asScala.count(z => !WorldRegistry.isMmoBeyondADoor(z.spec.name))
 
   /** Players in its zones now. */
   def zonePlayers: Int = zones.values().asScala.iterator.map(_.arrivals.size).sum
@@ -415,7 +415,7 @@ private[cluster] trait ZoneHosting { this: MatchServer =>
       System.err.println(s"Zone server: zone ${spec.zone} opened again; it hosts it already")
       return
     }
-    if (!WorldRegistry.isMmoInterior(spec.name) && zonesTakingRoom >= zoneCapacity) {
+    if (!WorldRegistry.isMmoBeyondADoor(spec.name) && zonesTakingRoom >= zoneCapacity) {
       tell(failedZone(spec.zone, s"no room: it hosts ${zonesTakingRoom} zone(s) of $zoneCapacity"))
       return
     }

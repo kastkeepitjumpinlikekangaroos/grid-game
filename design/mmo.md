@@ -41,8 +41,9 @@ players come; most leave everyone be until struck, and one in five sets upon who
 wilds. Nothing on a player's screen tells one from a player. And since that day **every zone has two
 wonders** out in its wilds (*Wonders*): places made to be found and looked at, each with something very big
 standing in it (a dragon's skeleton to walk under the ribs of, a pit of ghost-fire in a ring of monoliths),
-its name lettered as it is walked into. A match is told as it always was: none of
-this is a match's.
+its name lettered as it is walked into. And since 2026-12-08 **beneath each wonder is an adventure** (*Adventures*):
+a door of rune slabs at the wonder down into a hall of its own, a copy for each party, down which the zone's mobs come
+in waves. A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
@@ -2561,6 +2562,103 @@ number and most of the shape below are my calls, to be tweaked).
   someone in a bout told of the book's changes (they are in the bout); sounds of the pit's own (a stake is heard as
   coins); a crowd of watchers measured.
 
+## Adventures
+
+The owner's, 2026-12-08: "we want to add special enterances to each spectacle similar to how players can enter the
+tavern, bank and shop in each town. These \"adventures\" will contain many mobs and require precise play to complete. In
+most cases the player will either need to amass an army of hirlings or team up with a friend to complete the adventure.
+For now, we'll work on scaffolding - we want to make it so there is an enterence at each spectacle that takes the player
+into a distinct location. For now, we can just make each a long hall where tons of mobs spawn and slowly approach the
+player so they can just mow down mob waves. We'll eventually expand each to fit the theme of the zone, have different
+difficulties, and have multi-part quests inside." What is here is that scaffolding.
+
+- **Twenty-eight adventures, one beneath each wonder** (`WorldRegistry.MmoAdventures`: `<zone>_<wonder>`, the wonder by
+  its key in scripts/realm_wonders.py, "necropolis_wyrms_rest"), each a zone of its own as a building's inside is: a map
+  of its own (`worlds/realm/<zone>_<wonder>.json`, made by `scripts/generate_adventures.py`: scripts/CLAUDE.md, *The
+  MMO's world*), played as a world that doesn't end on a zone server. Each is called beneath its wonder
+  (`WorldRegistry.mmoZoneTitle`: "Beneath the Wyrm's Rest", "Beneath Old Jack"), which its map's one region carries, the
+  HUD names as it is gone into and the fade through its door letters. A CROSSING names them after every zone and inside
+  there was (56 to 83, two a zone in the zones' order: `WorldRegistryTest` pins every place), so no number moves.
+- **The way down is a door at the wonder** (`scripts/generate_realm.py`, `Block.place_adventure_doors`): a pad of the
+  gates' rune floor three cells by two (the slabs set with runes of light a gatehouse is paved with, which the game
+  lights: it reads as a way through from a screen away on any ground), a gate with `door` named for the wonder and leading
+  to its adventure's door out, and over it a plate (`world/DoorPainter`): "Adventure" in gold over the adventure's name,
+  as a building's door says "Tavern" over its own. It is crossed as any door is (*Crossing*, *Buildings*): everything a
+  player has goes with them, **their hirelings among it**, and nobody goes through within three seconds of a fight. Where
+  it stands is found, not laid by hand, and **after everything else in the zone**, on open ground that stays open ground,
+  so nothing else in any zone moved (each zone's map changed in its two pads' twelve cells and its gates' list, checked
+  zone by zone): in its wonder's disc (or, with no room there, no more than ten cells past its edge: the Kraken's Reach's,
+  whose deck is under the kraken's arms but at its pier's mouth, stands where the pier comes ashore), on the roomy
+  ground with a cell of open ground all round it and round where whoever comes back up stands (three cells in front of
+  it, down the screen), out from under every one of the wonder's landmarks' pictures (the ground is drawn before them),
+  45 cells from every camp's middle as every arrival is (and from every spot for the chest where it can be: the Moon
+  Lotus's deck is all within 45 of one, and its arrival is 24 from it, outside its guards' aggro but inside their
+  leash), and **walked round, never through**: with the pad taken as cover, the ground round the wonder held to the
+  maps' rules is no tighter, so a pad never narrows a way anyone walks along to the rest of the wonder (fourteen of the
+  first spots, nearest each wonder's middle, did: the Moon Lotus's, on its boardwalk five wide, would have taken whoever
+  walked out to the lotus down into the hall). Of those places, the nearest the wonder's middle.
+- **A hall is the same for all twenty-eight for now**: a cut-away room as a building's inside is (`indoors` past its
+  walls), 21 cells across and 120 long, running up the screen from its door (a doorway three wide of the same rune floor
+  in its near wall, its one gate, `door`, leading back to the wonder's door), pairs of pillars every 24 cells down it
+  and lights along its side walls, in its zone's stone (the walls, floor and light of its town's bank: the Necropolis's
+  castle stone and lanterns, the Colony's force field on steel). Whoever comes in stands four cells inside the door; a
+  death brings them back at its spawn points near the door (its one region's: `worldSpawn`), as a death anywhere brings
+  them back in the region they fell in. **Nobody of a town is in it** (`Towns.settleTowns` passes over a map with waves),
+  so there is no peace to keep; **no item lies on its floor** (as in a building), and there are no camps, chest or
+  people.
+- **Its waves** (server/game `Waves`; common/model `Adventure`, `WaveSpawn`): the map says what they are (`waves`: the
+  mobs, by name, and the rectangle of the hall's far end, eight rows deep, where each begins), the zone's own mobs, **the
+  land the wonder stands in first** (its nearest camp's) and then the zone's others, nearest camp first, a wave of one
+  kind at a time in that turn and round again.
+  - The first wave begins `Adventure.FirstWaveMs` (6 s) after the first player comes into the hall; each after it
+    `Adventure.BreatherMs` (8 s) after the last is cleared, every one of it dead. There is no last wave: they come until
+    the party leaves or falls.
+  - **A wave is so much health of its kind** (`Adventure.sizeOf`): 600 for the first and 250 more each wave after,
+    divided by what one of its kind has, two at the least and thirty at the most. So the Tundra's Penguins come by the
+    dozen and its Yetis three at a time, and every wave is more than the last of its kind. Stood across the far end,
+    spread over it, on cells with open floor all round.
+  - **They march** (`MobCamp.marching`): a wave's mobs have no camp's leash or reach. Each goes after the nearest player
+    worth going after anywhere in the hall (a hireling or a traveller as a player is), slowly while they are further than
+    `Adventure.MarchCells` (7) off, each step `Adventure.MarchPace` (2.5) times its own, then at its own pace, striking
+    as any mob strikes. With nobody to go after (everyone safe a moment after arriving, or dead) it stands, and mends
+    nothing. Hirelings fight them as they fight any mob in a fight with their party (`Mobs.forEachMobAfter` takes a
+    marching camp wherever it is).
+  - **A wave's mobs stay dead** (they are no camp's to bring back), **drop no gold and count toward no quest**
+    (`Lives.mobKilled`: a hall would otherwise be a mill of both; what an adventure pays is still to be made). A kind's
+    mobs are the same players every wave of it, as a chest's guards are (`Mobs.standWave`): made as a wave first needs
+    more of them than have been made, the rest brought back at their new homes, whole.
+  - **Whenever every player in the hall is dead at once, the party has fallen**: what is left of the wave falls where it
+    stands, and the waves begin again from the first `Adventure.AgainMs` (10 s) later, once they are back by the door.
+    **Nobody left in the hall forgets it all**: a copy lingers its five minutes as any zone does, and whoever comes into
+    it next begins from the first wave.
+  - **Everyone in the hall is told how its waves stand** (GameEvent.WAVE, `WaveWord`: COMING, UNDER_WAY with how many are
+    left, CLEARED, FALLEN, with the seconds to the next), by TCP as each changes and to each arrival. **A pill under the
+    region's name says it** (`hud/RegionPainter`, the client's `AdventureWaves`): "Wave 3: 10 left" in gold, "Wave 4 in
+    6s", "Wave 2 cleared: the next in 8s", and "Your party fell: the waves begin again in 9s" in berry.
+- **A copy a party, never a stranger's** (`ZoneDirector.adventureFor`): whoever goes down goes into the copy their party
+  of players (*Parties*) is in or on its way to, if it has a seat (`ZoneDirector.AdventureSeats`, a party's six; their
+  hirelings take none); else a copy nobody is in on the server of the zone they came from (one lingering since its last
+  left, its waves forgotten), or one opened there. So two who are no party go down into halls of their own, and two who
+  are go down into one. **Played beside the zone it is entered from, taking none of a server's room for zones**, as a
+  building's inside is (`isMmoBeyondADoor`): whoever is in one has left the zone; never a copy kept ahead, never its door
+  shut. Coming back up goes where any crossing into its zone goes.
+- **On the client** an adventure is a building's inside to the renderer (`indoors`: none of the world's wind, wildlife
+  or clouds' shadows), its name lettered as it is gone into in its zone's colours (`RegionPainter.zoneFace`). The zone's
+  map (Tab) words a wonder's door "Adventure" in the wonders' violet, and a hall's door "Way out".
+- **What it costs**: a hall nobody is in is a world on its server's clocks with nothing in it, as a lingering building is;
+  one with a party in it is that party and up to thirty mobs, the mobs' clock's look once every 100 ms, a camp's worth of
+  thinking. With a copy for every party, a server hosting a busy zone may host many halls beside it. Nothing measured.
+- **My calls, which the owner hasn't seen** (2026-12-08): a copy a party, never shared with strangers; the rune floor for
+  the door; the door found by the generator, where it stands at each wonder and that it may stand ten cells off one; the
+  names ("Beneath the ..."); the hall's size, plan and stone; the waves' numbers (6, 8 and 10 seconds; 600 health and 250
+  more a wave; 2 to 30; a march at 2.5 times a step until seven cells off); waves without end; a fallen party starting
+  again from the first wave; no gold, no quest kills and no items in a hall; the waves' mobs the zone's own, its wonder's
+  land first.
+- **Not built yet** (*Not built yet*): each hall in its zone's theme, laid out for its wonder; difficulties; a quest
+  inside, in parts; an end to the waves, and anything an adventure pays; the hall's own sounds; a lobby of the party at
+  the door (it is gone down one at a time); the world's own bots going down (none do); a crowd of halls measured on a
+  zone server.
+
 ## Bots
 
 Each zone has bots of its own walking it as its players do, so a world with nobody else in it doesn't
@@ -3666,6 +3764,10 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
 
 ## Not built yet
 
+- **The adventures themselves** (*Adventures*: the scaffolding is built): each hall in its zone's theme and laid out for
+  its wonder, rather than one long hall in its zone's stone; difficulties; quests inside it, in parts; an end to its
+  waves and what it pays (its mobs drop nothing now, and count toward nothing); the party gathered at the door and gone
+  down together; the hall's sounds; the world's own bots going down; what many halls beside a busy zone cost its server.
 - **More of the wonders** (*Wonders*, the first of them): **a discovery kept, and worth something** (a
   wonder walked into is DISCOVERED every visit, and pays nothing: a tally of the twenty-eight, gold or a
   title for the first time, are the obvious things, and want what a visit keeps to be kept); **the way
@@ -3839,6 +3941,26 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
 - **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
 
 ## Tests
+
+The adventures (*Adventures*): `WorldRegistryTest` (common: two a zone, each `<zone>_<wonder>`, beneath its zone, named
+beneath its wonder, no building's inside and no zone of the grid, its map's name within WORLD_INFO's 55 bytes, and every
+one's number pinned, 56 to 83); `WorldMapsTest` (common/world: every wonder with a door down at it, in it or ten cells
+off its edge, out in the wilds and out of every camp's reach, its pad three by two of rune floor on the roomy ground,
+walked onto, its arrival clear, paired with its hall's door; the buildings' doors before the wonders'; every hall a room
+as an inside is, one door of rune floor back up, left by nothing else, one region over its floor, nobody in it, its
+waves of its zone's mobs, the land its wonder stands in first, beginning half the hall from its door on open floor; each
+broken by hand on a copy of the Necropolis's zone or its hall); `WavesTest` (server, a hall of the test's own on a clock
+of the test's own: nothing while nobody is in it, the first wave a moment after the first comes in, at its far end, of
+its size; marching at whoever is in the hall ninety cells off, slowly, and striking once near; a cleared wave bringing
+the next after a breather, the same mobs back for a kind's next wave; the whole party fallen clearing the hall and wave
+one again; an empty hall forgetting its waves; an arrival told how they stand; a wave's mob killed dropping no gold and
+not coming back; a zone with no waves having none; four rules broken by hand, each caught: the leash, the slow march, no
+gold, no coming back); `ZoneDirectorTest` (a copy of the hall for Ann on the hub's own server whatever its room, a copy
+of her own for Cat, a stranger, Bob into Ann's, his party's, and Dan into the copy Cat left; hosted as a building is,
+the case fails); `RealNetworkTest.aPlayerGoesDownIntoTheHallBeneathTheKingsbladeAndMeetsItsWaves` (e2e: a real client
+through the Kingsblade's door, the hall's first wave said coming and then under way, and back up at the wonder's door);
+and the golden frames `adventure_door_wyrms_rest`, `adventure_door_krakens_reach`, `adventure_wave`,
+`adventure_wave_coming` and `adventure_fallen`.
 
 The taverns' pits (*The tavern's pit*): `ArenaTest` (common/model: the kinds and their seats, the ladder of odds and
 what an offer's gold covers, who may bet on what, the book's seats, offers, bets and closing, four hundred random books

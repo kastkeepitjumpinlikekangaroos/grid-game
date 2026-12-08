@@ -223,6 +223,13 @@ CURIO_FROM_ARRIVAL = 16        # ...and from where anyone arrives through a gate
 CURIO_BESIDE = (6, 20)         # three in five of a kind stand this many cells off a road or a trail: in sight from it
 CURIO_OFFSHORE = (3, 7)        # one that stands in the water stands this far off the nearest land: in sight from it
 
+# A wonder's door into the adventure beneath it (design/mmo.md, *Adventures*; Block.place_adventure_doors): a pad
+# three cells by two of the gates' rune floor, in the wonder's disc, out from under every landmark's picture
+ADVENTURE_PAD = map_audit.ADVENTURE_PAD
+ADVENTURE_ARRIVE = 3          # whoever comes back out stands this many cells in front of the pad (toward +y)
+ADVENTURE_FROM_EDGE = 3       # the pad stands this far in from the wonder's edge if it can...
+ADVENTURE_BEYOND = 10         # ...and no further out than this past it (a wonder with no room: where its way comes to it)
+
 # Where a block's wilds turn into the next block's: from this far off the line between them (the
 # client's light turns with them over the same distance: Gate.BlendCells in Gate.scala), the front
 # wandering BLEND_WARP either way
@@ -2299,7 +2306,8 @@ class Block:
         """The town's doors as gates (each `door`): named for its building, leading to the building's
         inside (`<zone>_<building>`, a zone of its own: scripts/generate_interiors.py) and to its door
         out, its pad and where someone coming out stands, in the block's own coordinates or (with
-        `apron`) its map's."""
+        `apron`) its map's; and after them its wonders' doors, each named for its wonder and leading to the
+        adventure beneath it the same way (`<zone>_<wonder>`: scripts/generate_adventures.py)."""
         bx, by = self.plan.origin(self.key)
         ax, ay = self.plan.origin(self.key, apron)
         dx, dy = bx - ax, by - ay
@@ -3435,9 +3443,124 @@ class Block:
         self.curios = len(self.landmarks) - first
         # the map's rules again, with the curios standing: room to walk and to fight, all open ground one piece
         spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
-        problems = map_audit.Audit(self.grid, spawns).problems()
+        audit = map_audit.Audit(self.grid, spawns)
+        problems = audit.problems()
         problems += map_audit.wonder_problems(self.grid, [self.region()], self.wonders, self.landmarks)
+        # (the ground as they leave it, for the wonders' doors stood after them)
+        self.audit = audit
         return [f"{self.key}: with its curios standing, {p}" for p in problems]
+
+    def walked_round(self, o, px, py, ax, ay):
+        """Is a wonder's door with its pad at (px, py) walked round, never through: with its pad taken as cover, the
+        ground round the wonder held to the maps' rules is no tighter, no more of it behind a choke and none of it
+        out of reach from where whoever comes back up stands (a pad on a boardwalk five wide, the way to the rest of a
+        wonder, would leave a cell either side of it, and whoever walked out to the wonder would be taken down)."""
+        m = o["radius"] + 16
+        x0, y0 = max(0, o["x"] - m), max(0, o["y"] - m)
+        x1, y1 = min(self.w, o["x"] + m + 1), min(self.h, o["y"] + m + 1)
+        crop = [row[x0:x1] for row in self.grid[y0:y1]]
+        at = [(ax - x0, ay - y0)]
+        before = map_audit.Audit(crop, at)
+        for j in range(2):
+            crop[py + j - y0] = list(crop[py + j - y0])
+            for i in range(3):
+                crop[py + j - y0][px + i - x0] = WALL
+        after = map_audit.Audit(crop, at)
+
+        def cost(a):
+            return len(a.tight), sum(len(p) for p in a.cut_off), len(a.stranded)
+        b, c = cost(before), cost(after)
+        # (the pad's own six cells are no longer open: none of them counts against it)
+        return c[0] <= b[0] and c[1] <= b[1] and c[2] <= b[2]
+
+    def place_adventure_doors(self):
+        """Each wonder's door into the adventure beneath it (design/mmo.md, *Adventures*): a pad of the gates' rune
+        floor three cells by two (ADVENTURE_PAD), a gate with `door` leading to the adventure (`<zone>_<wonder>`, a
+        zone of its own: scripts/generate_adventures.py) and named for the wonder. Laid after everything else, on
+        the block as everything else left it, over open ground that stays open ground: **nothing else in the zone
+        moves for it**, nor does a walk or a shot go anywhere it didn't. It stands in the wonder's disc,
+        ADVENTURE_FROM_EDGE in from its edge, or with no room there no further than ADVENTURE_BEYOND past it (the
+        Kraken's Reach: its deck is under the kraken's arms but at its pier's mouth, so its door is where the pier
+        comes ashore), on the roomy ground and on no way, with open ground a cell all round
+        it and where whoever comes back out stands (ADVENTURE_ARRIVE in front of it, toward +y, which is down the
+        screen and in sight; an arrival, so CAMP_CLEAR from every camp's middle as every arrival is, and from every
+        spot for the chest where it can be: a wonder is 12 from one, and the Moon Lotus's deck is all within 45 of
+        one), out from under every one of the wonder's landmarks' pictures (the ground is drawn before them: one
+        standing over the pad would hide it), and **walked round** (`walked_round`: taken as cover, the pad leaves
+        the ground round the wonder no tighter, so it never stands on a way anyone walks along to the rest of the
+        wonder); of those places, the nearest the wonder's middle.
+        A wonder with no such place is a fault. Returns the faults."""
+        index = map_audit.landmark_index()
+        g, w, h = self.grid, self.w, self.h
+        roomy = self.audit.roomy
+        taken = {c for d in self.doors for c in map_audit.pad_cells(d)}
+        problems = []
+        for o in self.wonders:
+            # Each of its landmarks' pictures on the screen (a cell's middle at ((x - y) * 20, (x + y) * 10) units)
+            shown = []
+            for m in self.landmarks:
+                if math.hypot(m["x"] - o["x"], m["y"] - o["y"]) > o["radius"] + 40:
+                    continue
+                e = index.get(m["kind"])
+                if e is None:
+                    continue
+                sx, sy = (m["x"] - m["y"]) * 20, (m["x"] + m["y"]) * 10
+                shown.append((sx - e["ax"], sy - e["ay"], sx - e["ax"] + e["w"], sy - e["ay"] + e["h"]))
+
+            def hidden(x, y):
+                sx, sy = (x - y) * 20, (x + y) * 10
+                return any(x0 - 20 < sx < x1 + 20 and y0 - 10 < sy < y1 + 10 for (x0, y0, x1, y1) in shown)
+
+            def open_round(cells):
+                return all(0 <= x < w and 0 <= y < h and g[y][x] in WALKABLE and (x, y) not in taken
+                           for (cx, cy) in cells for y in (cy - 1, cy, cy + 1) for x in (cx - 1, cx, cx + 1))
+
+            found = []
+            r = o["radius"] + ADVENTURE_BEYOND
+            for py in range(o["y"] - r, o["y"] + r):
+                for px in range(o["x"] - r, o["x"] + r):
+                    pad = [(px + i, py + j) for j in range(2) for i in range(3)]
+                    if any(math.hypot(x - o["x"], y - o["y"]) > r for (x, y) in pad):
+                        continue
+                    if not all(0 <= x < w and 0 <= y < h for (x, y) in pad):
+                        continue
+                    outside = any(math.hypot(x - o["x"], y - o["y"]) > o["radius"] - ADVENTURE_FROM_EDGE for (x, y) in pad)
+                    ax, ay = px + 1, py + 1 + ADVENTURE_ARRIVE
+                    if not open_round(pad) or not open_round([(ax, ay)]):
+                        continue
+                    if any(c not in roomy for c in pad) or (ax, ay) not in roomy:
+                        continue
+                    if any(self.keep[y][x] in (ROAD, TRAIL) for (x, y) in pad):
+                        continue
+                    if any(hidden(x, y) for (x, y) in pad + [(ax, ay)]):
+                        continue
+                    # whoever comes back up is an arrival: out of every camp's reach, as every arrival is, and if it
+                    # can be, of every spot for the chest (whose guards are a camp)
+                    if any(math.hypot(ax - c["x"], ay - c["y"]) < map_audit.CAMP_CLEAR for c in self.camps):
+                        continue
+                    near_chest = any(math.hypot(ax - c["x"], ay - c["y"]) < map_audit.CAMP_CLEAR for c in self.chests)
+                    d = math.hypot(px + 1 - o["x"], py + 0.5 - o["y"])
+                    found.append(((outside, near_chest, round(d, 3), h01(px, py, 5150)), px, py, ax, ay))
+            found.sort()
+            best = next((f for f in found if self.walked_round(o, f[1], f[2], f[3], f[4])), None)
+            if best is None:
+                problems.append(f"{self.key}: its wonder {o['key']} has nowhere for the door into its adventure")
+                continue
+            _, px, py, ax, ay = best
+            for j in range(2):
+                for i in range(3):
+                    g[py + j][px + i] = ADVENTURE_PAD
+                    self.fixed[py + j][px + i] = True
+                    taken.add((px + i, py + j))
+            self.doors.append(dict(name=o["key"], pad=dict(x=px, y=py, width=3, height=2), arrive=dict(x=ax, y=ay)))
+        # Held to the doors' rules with them standing (map_audit.door_problems: the buildings' and the wonders')
+        spawns = [(x - self.x0, y - self.y0) for (x, y) in self.spawns]
+        gates = self.plan.gates_of(self.key) + self.door_gates()
+        problems += [f"{self.key}: {p}" for p in
+                     map_audit.door_problems(self.key, g, spawns, gates, [self.region()], roomy, insides()) +
+                     map_audit.camp_problems(g, spawns, gates, self.camps) +
+                     map_audit.chest_problems(g, spawns, gates, self.camps, self.chests)]
+        return problems
 
     def curio_room(self, kind, cells, x, y, lands, afloat, stood, arrivals):
         """Whether a curio of `kind` may stand with its anchor at (x, y) of the block (place_curios's rules)."""
@@ -3624,6 +3747,7 @@ def build_block(args):
     problems += step("chests", b.place_chests)
     problems += step("npcs", b.place_npcs)
     problems += step("curios", b.place_curios)
+    problems += step("adventures", b.place_adventure_doors)
     if os.environ.get("REALM_TIMES"):
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:

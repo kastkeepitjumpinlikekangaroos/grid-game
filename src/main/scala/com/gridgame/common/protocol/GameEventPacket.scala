@@ -36,6 +36,10 @@ object GameEvent {
     * comes from the zone they leave, at once: the cut in what it says, nothing of it after this taken;
     * a refusal from that zone too; TO_THE_HUB from the server they are logged in to. */
   val CROSSING: Byte = 10
+  /** In an adventure's hall of the MMO's world (design/mmo.md, *Adventures*), how its waves stand, to everyone in it:
+    * what in `rank` (common/model `WaveWord`), the wave in `kills`, how many of it are left in `deaths` and the
+    * seconds until the next begins in `remainingSeconds`. By TCP, as each changes and to each arrival. */
+  val WAVE: Byte = 11
 }
 
 /** What became of a step onto a gate's pad (GameEvent.CROSSING's `rank`). */

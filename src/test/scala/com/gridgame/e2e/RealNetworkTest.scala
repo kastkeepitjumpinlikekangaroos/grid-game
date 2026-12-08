@@ -324,6 +324,70 @@ class RealNetworkTest {
   }
 
   /**
+   * An adventure from a real client, over real sockets, on the zone server inside a server started alone
+   * (design/mmo.md, *Adventures*): the door at the Citadel's Kingsblade walked onto, its hall a zone of its own with
+   * nobody of a town in it, its first wave said coming and then under way, and back up to the wonder by its door.
+   */
+  @Test def aPlayerGoesDownIntoTheHallBeneathTheKingsbladeAndMeetsItsWaves(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"hall_a$run", port)
+    alice.selectCharacter(CharacterId.Ranger.id)
+    alice.joinMmo()
+    waitUntil("alice in the world")(alice.clientState == ClientState.PLAYING && alice.isPlaced && alice.getWorld.regions.nonEmpty)
+    val town = alice.getWorld
+    val gi = E2EServer.world(server)
+    val door = town.gate("kingsblade")
+    assertNotNull("the Kingsblade has a door down", door)
+    assertTrue(door.door)
+    assertEquals("citadel_kingsblade", door.to)
+    assertNotNull("at the wonder", town.wonders.find(o => Math.hypot(door.padX - o.x, door.padY - o.y) <= o.radius + 10).orNull)
+    E2EServer.putDown(gi, aliceId, new Position(door.arriveX, door.arriveY))
+    waitUntil("alice before the door")(alice.getLocalPosition == new Position(door.arriveX, door.arriveY))
+    def placedIn(c: GameClient, zone: String): Boolean = {
+      val z = c.zoneChange
+      z != null && z.zone == zone && z.placedNs != 0L && c.isPlaced && c.onMatchServer
+    }
+    def walkOnto(c: GameClient, g: com.gridgame.common.model.Gate): Unit = {
+      val before = c.zoneChange
+      var steps = 0
+      while ((c.zoneChange eq before) && steps < 20) {
+        val at = c.getLocalPosition
+        val tx = Math.max(g.padX, Math.min(g.padX + g.padWidth - 1, at.getX))
+        val ty = Math.max(g.padY, Math.min(g.padY + g.padHeight - 1, at.getY))
+        c.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+        Thread.sleep(c.moveStepIntervalMs + 30L)
+        steps += 1
+      }
+    }
+    walkOnto(alice, door)
+    waitUntil("alice in the hall")(placedIn(alice, "citadel_kingsblade") && alice.getWorld.name == "Beneath the Kingsblade")
+    assertTrue(alice.inAnAdventure)
+    val hall = alice.getWorld
+    assertTrue("a hall of waves", hall.isAdventure)
+    val out = hall.gate("door")
+    assertEquals(("citadel", "kingsblade"), (out.to, out.toGate))
+    assertEquals("standing inside its door", new Position(out.arriveX, out.arriveY), alice.getLocalPosition)
+    // Its waves: the first said coming, then under way (Adventure.FirstWaveMs, on the server's own clock)
+    waitUntil("the first wave said coming")(alice.waveWord == WaveWord.COMING || alice.waveWord == WaveWord.UNDER_WAY)
+    assertEquals(1, alice.waveNumber)
+    waitUntil("the first wave under way", Adventure.FirstWaveMs + 5000L)(alice.waveWord == WaveWord.UNDER_WAY)
+    assertEquals(1, alice.waveNumber)
+    assertTrue(s"${alice.waveLeft} of it", alice.waveLeft >= Adventure.LeastInAWave)
+    assertFalse("nobody of a town in it", alice.getPlayers.values().asScala.exists(p => Townsfolk.is(p.getId)))
+    // Back up by its door: the Citadel again, at the Kingsblade's door, the waves nothing of hers any more
+    walkOnto(alice, out)
+    waitUntil("alice back in the Citadel")(placedIn(alice, "citadel") && alice.getWorld.name == "The Citadel")
+    assertEquals(new Position(door.arriveX, door.arriveY), alice.getLocalPosition)
+    assertFalse(alice.inAnAdventure)
+    assertEquals(-1, alice.waveWord)
+    alice.leaveMatch()
+  }
+
+  /**
    * A town's shop from a real client, over real sockets, on the zone server inside a server started alone
    * (design/mmo.md, *Shops*): the Citadel's shop walked into by its door, Flint behind its counter, and
    * gold spent there, the client asking at the price its card shows and the server taking the gold and

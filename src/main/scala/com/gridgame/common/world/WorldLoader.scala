@@ -3,7 +3,7 @@ package com.gridgame.common.world
 import com.google.gson.JsonParser
 import com.google.gson.JsonObject
 import com.google.gson.JsonArray
-import com.gridgame.common.model.{Camp, ChestSpot, Gate, Landmark, Npc, Playable, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, ChestSpot, Gate, Landmark, Npc, Playable, Position, Region, Tile, WaveSpawn, WorldData}
 
 import java.io.{File, FileReader, BufferedReader, InputStreamReader}
 import scala.collection.mutable.ArrayBuffer
@@ -94,7 +94,17 @@ object WorldLoader {
 
     new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
       parsePlay(root), parseCamps(root), parseNpcs(root), parseChestSpots(root), parseWonders(root, background),
-      parseLandmarks(root))
+      parseLandmarks(root), parseWaves(root))
+  }
+
+  /** Where an adventure's waves come from, if the map is one's hall (`waves`: design/mmo.md, *Adventures*): the
+    * mobs, by name, and the rectangle at the hall's far end they begin in. */
+  private def parseWaves(root: JsonObject): WaveSpawn = {
+    if (!root.has("waves")) return null
+    val w = root.getAsJsonObject("waves")
+    val mobs = w.getAsJsonArray("mobs")
+    WaveSpawn((0 until mobs.size()).map(i => mobs.get(i).getAsString),
+      w.get("x").getAsInt, w.get("y").getAsInt, w.get("width").getAsInt, w.get("height").getAsInt)
   }
 
   /** The map's wonders, if it has any (`wonders`: a zone of the MMO's world): each a disc of its wilds with

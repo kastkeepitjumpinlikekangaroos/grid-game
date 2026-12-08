@@ -104,6 +104,12 @@ pass over it but for walking round its pad, and it is held to rules of its own (
                 a tavern's barkeep, *Taverns*), on open floor with a counter or a stall (COUNTERS) the
                 cell in front of them, open floor walked to from the room before the counter within
                 TALK_CELLS of them, and NPC_CLEAR cells or more from every spawn point; a bank has nobody
+  adventures    after its buildings' doors, a zone's wonders' doors into their adventures (design/mmo.md,
+                *Adventures*; `adventure_of`): each named for its wonder, leading to its adventure's door
+                (`<zone>_<wonder>`'s DOOR_OUT) and that one back to it; its pad 3 by 2 of the gates' rune
+                floor (ADVENTURE_PAD) on the roomy ground, walked onto, an arrival a few cells off it. An
+                adventure's hall is held as an inside is (one door back, its pad of rune floor, left only
+                by it, one region over its floor, its spawn points clear of its door), and has nobody in it
 
     python3 scripts/map_audit.py --repair worlds/the_hive.json   # rewrite a map drawn by hand
 
@@ -412,11 +418,13 @@ def chest_stands(rows, x, y):
 
 
 def chest_problems(rows, spawns, gates, camps, chests):
-    """The spots a zone's chest may stand at (the module's docstring: chests)."""
+    """The spots a zone's chest may stand at (the module's docstring: chests). (Not held off a wonder's door into its
+    adventure: it is in its wonder, which keeps its own distance from them, `generate_realm.CHEST_FROM_WONDER`.)"""
     out = []
     h, w = len(rows), len(rows[0])
     keep_off = [(x, y, "a spawn point") for (x, y) in spawns] + \
-               [(g["arrive"]["x"], g["arrive"]["y"], f"the {g['name']} gate's arrival") for g in gates]
+               [(g["arrive"]["x"], g["arrive"]["y"], f"the {g['name']} gate's arrival") for g in gates
+                if not (g.get("door") and g["name"] not in BUILDINGS)]
     for i, spot in enumerate(chests):
         x, y = spot["x"], spot["y"]
         at = f"chest spot at ({x},{y})"
@@ -689,6 +697,17 @@ INSIDE_SPAWNS = 4                           # an inside has this many spawn poin
 INSIDE_SPAWN_CLEAR = 4                      # ...each this far from its pad
 COUNTERS = (102, 65)                        # what a shop's keeper stands behind: a counter, or a market's stall
 TALK_CELLS = 4                              # how near a keeper a player stands to buy (Quest.TalkCells)
+# The zones of the world (WorldRegistry.MmoZones), each with its town's buildings and its wonders' adventures
+TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
+         "hollow", "tangle", "aerie", "shogunate", "metropolis")
+ADVENTURE_PAD = 56                          # an adventure's door, at its wonder and in its hall: the gates' rune floor
+
+
+def adventure_of(zone):
+    """The zone and the wonder an adventure is beneath ('necropolis_wyrms_rest' is ('necropolis', 'wyrms_rest'):
+    design/mmo.md, *Adventures*), or None for any other zone."""
+    town, _, wonder = zone.partition("_")
+    return (town, wonder) if town in TOWNS and wonder and wonder not in BUILDINGS else None
 
 
 def inside_of(zone):
@@ -706,18 +725,27 @@ def door_problems(zone, rows, spawns, gates, regions, roomy=None, others=None, n
     passed over."""
     others = others or {}
     inside = inside_of(zone)
-    doors = [g for g in gates if g.get("door")]
     if inside is not None:
         return _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, npcs)
+    adventure = adventure_of(zone)
+    if adventure is not None:
+        return _room_problems(zone, rows, spawns, gates, regions, roomy, others, adventure, ADVENTURE_PAD, "its hall")
     out = []
     h, w = len(rows), len(rows[0])
+    # A town's doors into its buildings, and after them its wonders' doors into their adventures
+    doors = [g for g in gates if g.get("door") and g["name"] in BUILDINGS]
+    ways_down = [g for g in gates if g.get("door") and g["name"] not in BUILDINGS]
     names = [g["name"] for g in doors]
     if names != list(BUILDINGS):
         out.append(f"its doors are {names}: a town has {list(BUILDINGS)}, in that order")
     if any(not g.get("door") for g in gates[next((i for i, g in enumerate(gates) if g.get("door")), len(gates)):]):
         out.append("a gate through a border comes after its doors: the doors come last")
+    if [g["name"] for g in gates if g.get("door")] != names + [g["name"] for g in ways_down]:
+        out.append("a door into an adventure comes before a building's: its buildings' doors come first")
     pads = {c for g in gates for c in pad_cells(g)}
     seen = walked(rows, spawns, pads)
+    for g in ways_down:
+        out += _adventure_door_problems(zone, rows, g, pads, roomy, seen, others)
     for g in doors:
         name = g["name"]
         at = f"the {name}'s door"
@@ -777,12 +805,50 @@ def _door_pair_problems(at, zone, g, others, there, its):
     return []
 
 
+def _adventure_door_problems(zone, rows, g, pads, roomy, seen, others):
+    """A wonder's door into its adventure, in its zone (design/mmo.md, *Adventures*): leading to the adventure's door
+    out, its pad three by two of the gates' rune floor on the roomy ground and walked onto, an arrival a few cells
+    off it, and no sky."""
+    out = []
+    h, w = len(rows), len(rows[0])
+    name = g["name"]
+    at = f"the door into the adventure beneath {name}"
+    if g.get("to") != f"{zone}_{name}" or g.get("toGate") != DOOR_OUT:
+        out.append(f"{at}: it leads to {g.get('to')}'s {g.get('toGate')}, not {zone}_{name}'s {DOOR_OUT}")
+    if g.get("sky"):
+        out.append(f"{at}: it names a sky, which no light turns toward through a door")
+    p = g["pad"]
+    cells = pad_cells(g)
+    if sorted((p["width"], p["height"])) != [2, 3]:
+        out.append(f"{at}: its pad is {p['width']} by {p['height']}, not 3 by 2")
+    if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] != ADVENTURE_PAD for (x, y) in cells):
+        return out + [f"{at}: its pad isn't all rune floor on the zone's ground"]
+    if roomy is not None and any(c not in roomy for c in cells):
+        out.append(f"{at}: its pad is in a nook, off the roomy ground")
+    if seen is not None and not walked_onto(seen, g):
+        out.append(f"{at}: its pad can't be walked onto from the zone's ground")
+    out += _arrival_problems(at, rows, g, pads, roomy)
+    out += _door_pair_problems(at, zone, g, others, g.get("to"), DOOR_OUT)
+    return out
+
+
 def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, npcs=()):
     town, building = inside
+    seen, out = _room_problems(zone, rows, spawns, gates, regions, roomy, others, inside, THRESHOLD, "its floor",
+                               seen_too=True)
+    return out + _keeper_problems(building, rows, spawns, seen, npcs)
+
+
+def _room_problems(zone, rows, spawns, gates, regions, roomy, others, back, pad_tile, floor, seen_too=False):
+    """A place gone into by a door (a building's inside, `THRESHOLD` its doorway; an adventure's hall, its doorway the
+    rune floor): one door, DOOR_OUT, leading back to `back`, (the zone, its door's name there), its pad a doorway 3 wide
+    against an edge of the map, an arrival a few cells in; left only by that door; one region over all its floor; its
+    spawn points clear of the door. With `seen_too`, the floor walked from a spawn point too."""
+    town, building = back
     out = []
     h, w = len(rows), len(rows[0])
     if len(gates) != 1 or not gates[0].get("door") or gates[0]["name"] != DOOR_OUT:
-        out.append(f"its gates are {[g['name'] for g in gates]}: an inside has one, a door called {DOOR_OUT}")
+        out.append(f"its gates are {[g['name'] for g in gates]}: it has one, a door called {DOOR_OUT}")
     doors = [g for g in gates if g.get("door")]
     pads = {c for g in gates for c in pad_cells(g)}
     for g in doors:
@@ -793,8 +859,8 @@ def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, 
         cells = pad_cells(g)
         if sorted((p["width"], p["height"])) != [1, 3]:
             out.append(f"{at}: its pad is {p['width']} by {p['height']}, not a doorway 3 wide")
-        if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] != THRESHOLD for (x, y) in cells):
-            out.append(f"{at}: its pad isn't all threshold on the map")
+        if not cells or any(not (0 <= x < w and 0 <= y < h) or rows[y][x] != pad_tile for (x, y) in cells):
+            out.append(f"{at}: its pad isn't all {'threshold' if pad_tile == THRESHOLD else 'rune floor'} on the map")
             continue
         if side_of(g, w, h) is None:
             out.append(f"{at}: its pad doesn't lie against one edge of the map")
@@ -803,19 +869,20 @@ def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, 
     # It is left only by its door: no walk from its floor, and no shot, reaches the map's edge but there
     seen = walked(rows, spawns, pads)
     if seen is None:
-        return out + ["no spawn point on open ground to walk from"]
+        out.append("no spawn point on open ground to walk from")
+        return (None, out) if seen_too else out
     leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
     if leaks:
         out.append(f"{len(leaks)} cells of the map's edge are walked to past its door, e.g. {leaks[:4]}")
     for g in doors:
         if not walked_onto(seen, g):
-            out.append("its door out: its pad can't be walked onto from the floor")
+            out.append(f"its door out: its pad can't be walked onto from {floor}")
     shot = sorted(p for p in shot_from(rows, seen, pads) if p[0] in (0, w - 1) or p[1] in (0, h - 1))
     if shot:
         out.append(f"{len(shot)} cells of the map's edge can be shot to past its door, e.g. {shot[:4]}")
     # Its region is its floor, all of it; its spawn points are spread over it
     if len(regions) != 1:
-        out.append(f"{len(regions)} regions: an inside is one, its floor")
+        out.append(f"{len(regions)} regions: it is one, {floor}")
     else:
         r = regions[0]
         outside = [(x, y) for y in range(h) for x in range(w)
@@ -830,8 +897,7 @@ def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, 
             out.append(f"spawn ({x},{y}) has no open floor all round it")
         elif pads and min(math.hypot(x - px, y - py) for (px, py) in pads) < INSIDE_SPAWN_CLEAR:
             out.append(f"spawn ({x},{y}) is under {INSIDE_SPAWN_CLEAR} cells from its door")
-    out += _keeper_problems(building, rows, spawns, seen, npcs)
-    return out
+    return (seen, out) if seen_too else out
 
 
 KEPT = ("shop", "tavern")                   # the buildings someone keeps (a bank has nobody yet)
@@ -1276,7 +1342,7 @@ def main():
               f"{f', {len(wonders)} wonders of {len(landmarks)} landmarks' if wonders else ''}")
         zone = os.path.basename(path)[:-len(".json")]
         # (an inside's people are its keeper, standing behind a counter: door_problems holds them)
-        people = npc_problems(rows, spawns, regions, npcs, camps, chests) if inside_of(zone) is None else []
+        people = npc_problems(rows, spawns, regions, npcs, camps, chests) if inside_of(zone) is None and adventure_of(zone) is None else []
         problems = a.problems() + camp_problems(rows, spawns, gates, camps) + people + \
             chest_problems(rows, spawns, gates, camps, chests) + wonder_problems(rows, regions, wonders, landmarks)
         if gates:
@@ -1284,7 +1350,7 @@ def main():
             # beside it (each the file of that name in the same folder); and a town's doors into its
             # buildings, or a building's inside and its door out, each paired with the other
             zone = os.path.basename(path)[:-len(".json")]
-            if inside_of(zone) is None:
+            if inside_of(zone) is None and adventure_of(zone) is None:
                 problems += gate_problems(rows, spawns, gates, a.roomy)
             others = {}
             mine = world_origin(path)

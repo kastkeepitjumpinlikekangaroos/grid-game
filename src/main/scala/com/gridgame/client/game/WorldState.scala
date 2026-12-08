@@ -12,7 +12,7 @@ trait WorldState { this: GameClient =>
   @volatile private var worldFileListener: String => Unit = _
 
   /** The zone of the MMO's world the server last named our map as (WorldRegistry.MmoAllZones: one of the
-    * nine, or a building's inside), or null for a map that is no zone's. */
+    * nine, a building's inside or an adventure's hall), or null for a map that is no zone's. */
   @volatile var zoneHere: String = _
 
   private[game] def handleTileUpdate(packet: TileUpdatePacket): Unit = {
@@ -28,6 +28,8 @@ trait WorldState { this: GameClient =>
     println(s"GameClient: Received world info from server: $worldFile")
     noteWorldFile(worldFile)
     zoneHere = com.gridgame.common.WorldRegistry.mmoZoneOf(worldFile)
+    // (whatever an adventure's waves were, they were the last world's: AdventureWaves)
+    forgetWaves()
 
     if (worldFileListener != null) {
       worldFileListener(worldFile)

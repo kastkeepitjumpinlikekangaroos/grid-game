@@ -818,15 +818,109 @@ class WorldMapsTest {
 
   @Test def everyTownHasAShopATavernAndABankEachADoorIntoItsInside(): Unit =
     for ((z, w) <- zones) {
-      assertEquals(s"$z's doors, after its gates through its borders", WorldRegistry.MmoBuildings,
-        w.gates.dropWhile(!_.door).map(_.name))
+      assertEquals(s"$z's doors, after its gates through its borders: its buildings', then its wonders'",
+        WorldRegistry.MmoBuildings ++ ZoneDoors.waysDown(w).map(_.name), w.gates.dropWhile(!_.door).map(_.name))
       assertEquals(s"$z: its doors are its buildings'", WorldRegistry.MmoBuildings.map(WorldRegistry.mmoInterior(z, _)),
-        w.doors.map(_.to))
+        ZoneDoors.buildingDoors(w).map(_.to))
       val problems = ZoneDoors.townProblems(z, w, insides)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
       // the town's own: in its region, where its people keep the peace
-      for (d <- w.doors) assertEquals(s"$z's ${d.name}'s door is in its town", w.regions.head, w.regionAt(d.padX, d.padY))
+      for (d <- ZoneDoors.buildingDoors(w))
+        assertEquals(s"$z's ${d.name}'s door is in its town", w.regions.head, w.regionAt(d.padX, d.padY))
     }
+
+  // ── The adventures (design/mmo.md, *Adventures*): beneath each zone's two wonders a hall of its own, gone into by
+  // a door at the wonder, a zone of its own (scripts/generate_adventures.py) ──
+
+  /** The adventures' halls, a zone each. */
+  private lazy val halls: Map[String, WorldData] =
+    WorldRegistry.MmoAdventures.map(z => z -> WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(z))).toMap
+
+  @Test def everyWonderHasADoorDownIntoTheAdventureBeneathIt(): Unit =
+    for ((z, w) <- zones) {
+      val downs = ZoneDoors.waysDown(w)
+      assertEquals(s"$z: a door for each of its wonders", w.wonders.size, downs.size)
+      assertEquals(s"$z: its doors lead to its adventures", WorldRegistry.MmoAdventures.filter(a => WorldRegistry.mmoAdventureZoneOf(a) == z),
+        downs.map(_.to))
+      for (d <- downs) {
+        // at the wonder it is beneath (in it, or where its way comes to it), which the adventure is named for
+        val wonder = ZoneDoors.wonderOf(w, d)
+        assertNotNull(s"$z's ${d.name}'s door is at a wonder", wonder)
+        assertEquals(s"$z's ${d.name}", "Beneath " + (if (wonder.name.startsWith("The ")) "the " + wonder.name.substring(4) else wonder.name),
+          WorldRegistry.mmoZoneTitle(d.to))
+        // in no town, and out of every camp's reach (a wonder is left alone: *Wonders*)
+        assertNull(s"$z's ${d.name}'s door is out in the wilds", w.regionAt(d.padX, d.padY))
+        for (c <- w.camps) assertTrue(s"$z's ${d.name}'s door is out of the camp at (${c.x},${c.y})'s reach",
+          Math.hypot(d.padX - c.x, d.padY - c.y) > Mob.LeashCells + c.radius)
+      }
+      val problems = ZoneDoors.adventureDoorProblems(z, w, halls)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+    }
+
+  @Test def everyAdventureIsAHallWithOneDoorBackOutAndItsZonesMobsComingDownItInWaves(): Unit = {
+    assertEquals("two adventures a zone", WorldRegistry.MmoZones.size * 2, halls.size)
+    for ((z, w) <- halls) {
+      val zone = WorldRegistry.mmoAdventureZoneOf(z)
+      assertEquals(s"$z is named for its wonder", WorldRegistry.mmoZoneTitle(z), w.name)
+      assertEquals(s"$z: one region, the hall", Seq(w.name), w.regions.map(_.name))
+      assertEquals(s"$z is indoors", "indoors", w.background)
+      assertNull(s"$z: nobody arrives in the world there", w.hub)
+      assertNull(s"$z is all its own ground", w.play)
+      assertEquals(s"$z: no camps, chests, people or wonders of its own", (Nil, Nil, Nil, Nil), (w.camps, w.chestSpots, w.npcs, w.wonders))
+      for (p <- w.spawnPoints) assertTrue(s"$z $p", w.isWalkable(p))
+      assertEquals(s"$z: ${MapRoom.problems(w).mkString("; ")}", Nil, MapRoom.problems(w))
+      assertOneRegion(z, w)
+      val problems = ZoneDoors.hallProblems(z, w, zones)
+      assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
+      // Its waves: its zone's mobs, each a kind there is and one its zone's camps hold, the land the wonder stands in
+      // first; begun at its far end, half the hall and more from its door, on open floor
+      val v = w.waves
+      assertNotNull(s"$z has waves", v)
+      assertTrue(s"$z's waves are of its zone's mobs", v.mobs.nonEmpty && v.mobs.distinct == v.mobs)
+      for (m <- v.mobs) {
+        assertNotNull(s"$z's $m is a mob", CharacterDef.mobNamed(m))
+        assertTrue(s"$z's $m lives in $zone", zones(zone).camps.exists(_.mob == m))
+      }
+      val wonder = ZoneDoors.wonderOf(zones(zone), zones(zone).gate(WorldRegistry.mmoAdventureWonderOf(z)))
+      val nearest = zones(zone).camps.minBy(c => Math.hypot(c.x - wonder.x, c.y - wonder.y))
+      assertEquals(s"$z's first wave is of the land its wonder stands in", nearest.mob, v.mobs.head)
+      val door = w.gate(ZoneDoors.Out)
+      assertTrue(s"$z's waves begin half the hall from its door", door.padY - (v.y + v.height) >= w.height / 2 - 2)
+      val box = for (y <- v.y until v.y + v.height; x <- v.x until v.x + v.width) yield (x, y)
+      assertTrue(s"$z's waves begin on open floor", box.count { case (x, y) => w.isTileWalkable(x, y) } >= box.size * 9 / 10)
+      assertTrue(s"$z's waves begin clear of its door", box.forall { case (x, y) => w.gateAt(x, y) == null })
+    }
+  }
+
+  @Test def aWondersDoorOrAHallLeadingAstrayIsFound(): Unit = {
+    val z = "necropolis"
+    val necropolis = zones(z)
+    val down = ZoneDoors.waysDown(necropolis).head
+    def town(g: Gate): List[String] =
+      ZoneDoors.adventureDoorProblems(z, withDoors(necropolis, necropolis.gates.map(o => if (o.name == down.name) g else o))(), halls)
+    // (a copy of the zone keeps its wonders, which a door is held to being in)
+    def withWonders(w: WorldData): WorldData = new WorldData(w.name, w.width, w.height, w.tiles, w.spawnPoints, w.background, w.regions,
+      w.gates, w.play, w.camps, w.npcs, w.chestSpots, necropolis.wonders, necropolis.landmarks)
+    def tiled(change: Array[Array[Tile]] => Unit): List[String] = ZoneDoors.adventureDoorProblems(z, withWonders(withDoors(necropolis)(change)), halls)
+    assertEquals(Nil, ZoneDoors.adventureDoorProblems(z, necropolis, halls))
+    // Leading to another adventure, or to a hall whose door doesn't lead back
+    found(town(down.copy(to = "necropolis_soul_well")), "not necropolis_")
+    val hall = WorldRegistry.mmoAdventure(z, down.name)
+    val astray = halls.updated(hall, withDoors(halls(hall), halls(hall).gates.map(_.copy(toGate = "soul_well")))())
+    found(ZoneDoors.adventureDoorProblems(z, necropolis, astray), "not back")
+    // Its pad off its rune floor, or too small, or out of its wonder
+    found(tiled(t => t(down.padY)(down.padX) = Tile.Cobblestone), "rune floor")
+    found(town(down.copy(padWidth = 2)), "not 3 by 2")
+    // Where someone coming back up stands: on the pad
+    found(town(down.copy(arriveX = down.padX + 1, arriveY = down.padY)), "arrival")
+    // Before a building's door, or a hall's door leading back to the wrong wonder
+    found(ZoneDoors.townProblems(z, withDoors(necropolis, necropolis.gates.filterNot(_.door) ++ ZoneDoors.waysDown(necropolis) ++
+      ZoneDoors.buildingDoors(necropolis))(), insides), "its buildings' doors come first")
+    val out = halls(hall).gate(ZoneDoors.Out)
+    found(ZoneDoors.hallProblems(hall, withDoors(halls(hall), Seq(out.copy(toGate = "soul_well")))(), zones), "not necropolis's")
+    found(ZoneDoors.hallProblems(hall, withDoors(halls(hall))(t => t(out.padY)(out.padX) = Tile.Threshold), zones), "rune floor")
+    found(ZoneDoors.hallProblems(hall, withDoors(halls(hall))(t => t(0)(5) = Tile.Stone), zones), "walked to")
+  }
 
   @Test def everyBuildingsInsideIsARoomWithOneDoorBackOut(): Unit = {
     assertEquals("a shop, a tavern and a bank in every town", WorldRegistry.MmoZones.size * 3, insides.size)
@@ -1312,8 +1406,11 @@ object ZoneChests {
 
   def problems(w: WorldData): List[String] = {
     val out = List.newBuilder[String]
+    // (not a wonder's door down into its adventure: it is at its wonder, which keeps its own distance from them,
+    // as map_audit.chest_problems has it)
     val keepOff = w.spawnPoints.map(p => (p.getX, p.getY, "a spawn point")) ++
-      w.gates.map(g => (g.arriveX, g.arriveY, s"the ${g.name} gate's arrival"))
+      w.gates.filterNot(g => g.door && !WorldRegistry.MmoBuildings.contains(g.name))
+        .map(g => (g.arriveX, g.arriveY, s"the ${g.name} gate's arrival"))
     for ((s, i) <- w.chestSpots.zipWithIndex) {
       val at = s"chest spot at (${s.x},${s.y})"
       // One more than the nearest camp has, of its kind (Chest.guardedLike; map_audit.chest_guards)
@@ -1663,12 +1760,26 @@ object ZoneDoors {
         else Nil
     }
 
+  /** A zone's doors into its town's buildings (named for them), apart from its wonders' doors into their adventures. */
+  def buildingDoors(w: WorldData): Seq[Gate] = w.doors.filter(d => WorldRegistry.MmoBuildings.contains(d.name))
+  def waysDown(w: WorldData): Seq[Gate] = w.doors.filterNot(d => WorldRegistry.MmoBuildings.contains(d.name))
+
+  /** How far past a wonder's edge its door may stand, where its way comes to it (generate_realm.ADVENTURE_BEYOND). */
+  val Beyond = 10
+
+  /** The wonder a door down stands at: the nearest, in it or within [[Beyond]] of its edge; null for none. */
+  def wonderOf(w: WorldData, g: Gate): com.gridgame.common.model.Region =
+    w.wonders.filter(o => Math.hypot(g.padX + 1 - o.x, g.padY - o.y) <= o.radius + Beyond)
+      .sortBy(o => Math.hypot(g.padX + 1 - o.x, g.padY - o.y) - o.radius).headOption.orNull
+
   def townProblems(zone: String, w: WorldData, insides: Map[String, WorldData]): List[String] = {
     val out = List.newBuilder[String]
-    val doors = w.doors
+    val doors = buildingDoors(w)
     if (doors.map(_.name) != WorldRegistry.MmoBuildings)
       out += s"its doors are ${doors.map(_.name).mkString(", ")}: a town has ${WorldRegistry.MmoBuildings.mkString(", ")}, in that order"
     if (!w.gates.dropWhile(!_.door).forall(_.door)) out += "a gate through a border comes after its doors: the doors come last"
+    if (w.doors.map(_.name) != doors.map(_.name) ++ waysDown(w).map(_.name))
+      out += "a door into an adventure comes before a building's: its buildings' doors come first"
     val roomy = MapRoom.roomy(w)
     val seen = walked(w)
     for (g <- doors) {
@@ -1694,10 +1805,59 @@ object ZoneDoors {
     out.result()
   }
 
+  /** A zone's wonders' doors down into their adventures (design/mmo.md, *Adventures*), as map_audit.py's
+    * _adventure_door_problems: each named for its wonder and leading to its adventure's door out, standing in that
+    * wonder, its pad three by two of the gates' rune floor on the roomy ground and walked onto, an arrival a few cells
+    * off it, no sky, and paired with its hall's door (in `halls`). */
+  def adventureDoorProblems(zone: String, w: WorldData, halls: Map[String, WorldData]): List[String] = {
+    val out = List.newBuilder[String]
+    val roomy = MapRoom.roomy(w)
+    val seen = walked(w)
+    for (g <- waysDown(w)) {
+      val at = s"the door into the adventure beneath ${g.name}"
+      val hall = WorldRegistry.mmoAdventure(zone, g.name)
+      if (!WorldRegistry.isMmoAdventure(hall)) out += s"$at: $hall is no adventure"
+      if (g.to != hall || g.toGate != Out) out += s"$at: it leads to ${g.to}'s ${g.toGate}, not $hall's $Out"
+      if (g.sky != null) out += s"$at: it names a sky, which no light turns toward through a door"
+      if (Seq(g.padWidth, g.padHeight).sorted != Seq(2, 3)) out += s"$at: its pad is ${g.padWidth} by ${g.padHeight}, not 3 by 2"
+      if (padCells(g).exists { case (x, y) => !w.inPlay(x, y) || (w.getTile(x, y) ne Tile.GateFloor) })
+        out += s"$at: its pad isn't all rune floor on the zone's ground"
+      else {
+        if (wonderOf(w, g) == null) out += s"$at: its pad isn't at a wonder"
+        if (padCells(g).exists { case (x, y) => !roomy(y)(x) }) out += s"$at: its pad is in a nook, off the roomy ground"
+        if (!walkedOnto(w, seen, g)) out += s"$at: its pad can't be walked onto from the zone's ground"
+        out ++= arrivalProblems(at, w, g, roomy)
+        out ++= pairProblems(at, zone, g, halls, hall, Out)
+      }
+    }
+    out.result()
+  }
+
+  /** An adventure's hall (design/mmo.md, *Adventures*): a room as an inside is, its doorway the gates' rune floor,
+    * leading back to its wonder's door, and nobody standing in it. */
+  def hallProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
+    val out = List.newBuilder[String]
+    out ++= roomProblems(zone, w, zones, WorldRegistry.mmoAdventureZoneOf(zone), WorldRegistry.mmoAdventureWonderOf(zone),
+      Tile.GateFloor, "rune floor")
+    if (w.npcs.nonEmpty) out += s"${w.npcs.size} people stand in it: a hall has nobody"
+    out.result()
+  }
+
   def insideProblems(zone: String, w: WorldData, zones: Map[String, WorldData]): List[String] = {
     val out = List.newBuilder[String]
-    val town = WorldRegistry.mmoTownOf(zone)
     val building = WorldRegistry.mmoBuildingOf(zone)
+    out ++= roomProblems(zone, w, zones, WorldRegistry.mmoTownOf(zone), building, Tile.Threshold, "threshold")
+    val seen = walked(w)
+    keeperProblems(w, building, seen, out)
+    out.result()
+  }
+
+  /** A place gone into by a door: one door back out to `back` in `town`, its pad a doorway 3 wide of `padTile` against
+    * the map's edge, an arrival a few cells in, left only by that door, one region over all its floor, its spawn points
+    * clear of the door. */
+  private def roomProblems(zone: String, w: WorldData, zones: Map[String, WorldData], town: String, building: String,
+                           padTile: Tile, padName: String): List[String] = {
+    val out = List.newBuilder[String]
     if (w.gates.size != 1 || !w.gates.head.door || w.gates.head.name != Out)
       out += s"its gates are ${w.gates.map(_.name).mkString(", ")}: an inside has one, a door called $Out"
     val roomy = MapRoom.roomy(w)
@@ -1705,7 +1865,7 @@ object ZoneDoors {
       val at = "its door out"
       if (g.to != town || g.toGate != building) out += s"$at: it leads to ${g.to}'s ${g.toGate}, not $town's $building"
       if (Seq(g.padWidth, g.padHeight).sorted != Seq(1, 3)) out += s"$at: its pad is ${g.padWidth} by ${g.padHeight}, not a doorway 3 wide"
-      if (padCells(g).exists { case (x, y) => w.getTile(x, y) ne Tile.Threshold }) out += s"$at: its pad isn't all threshold on the map"
+      if (padCells(g).exists { case (x, y) => w.getTile(x, y) ne padTile }) out += s"$at: its pad isn't all $padName on the map"
       else if (ZoneBorders.sideOf(g, w).isEmpty) out += s"$at: its pad doesn't lie against one edge of the map"
       out ++= arrivalProblems(at, w, g, roomy)
       out ++= pairProblems(at, zone, g, zones, town, building)
@@ -1747,6 +1907,10 @@ object ZoneDoors {
       else if (pads.nonEmpty && pads.map { case (px, py) => Math.hypot(x - px, y - py) }.min < SpawnClear)
         out += s"spawn ($x,$y) is under $SpawnClear cells from its door"
     }
+    out.result()
+  }
+
+  private def keeperProblems(w: WorldData, building: String, seen: Array[Array[Boolean]], out: mutable.Builder[String, List[String]]): Unit = {
     // Its people (design/mmo.md, *Shops*, *Taverns*): a shop and a tavern have one each, its keeper (the
     // tavern's its barkeep), on open floor behind its counter or bar (a counter, or a market's stall, in front of
     // them toward the door), with open floor walked to from the room before it within a talk of them, where a
@@ -1768,6 +1932,5 @@ object ZoneDoors {
       for (p <- w.spawnPoints if Math.hypot(p.getX - n.x, p.getY - n.y) < NpcClear)
         out += s"$at: ${Math.hypot(p.getX - n.x, p.getY - n.y).round} cells from the spawn point at (${p.getX},${p.getY})"
     }
-    out.result()
   }
 }

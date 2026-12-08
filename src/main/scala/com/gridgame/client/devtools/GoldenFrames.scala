@@ -731,7 +731,7 @@ object GoldenFrames {
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
   ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ pitScenes ++
-    hireScenes ++ rockScenes ++ wonderScenes ++ zoneMapScenes
+    hireScenes ++ rockScenes ++ wonderScenes ++ zoneMapScenes ++ adventureScenes
 
   /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard (render/hud/ZoneMapPainter;
     * design/mmo.md, *The zone's map*): each zone's from beside its first quest giver in its town, its second quest
@@ -1566,6 +1566,52 @@ object GoldenFrames {
     }
   }
 
+  /** The MMO's adventures (design/mmo.md, *Adventures*): a wonder's door down into the one beneath it, from where
+    * whoever comes back up stands, its rune pad and its plate (`adventure_door_wyrms_rest`, in the Wyrm's Rest among its
+    * ribs; `adventure_door_krakens_reach`, where the Kraken's Reach's pier comes ashore); and the hall beneath the Wyrm's
+    * Rest from half way down it: its third wave marching at us and two of our party (`adventure_wave`, the pill under
+    * its name saying how many are left), the hall waiting for its next (`adventure_wave_coming`), and our party fallen
+    * (`adventure_fallen`, the pill in berry). */
+  private def adventureScenes: Seq[Scene] = {
+    val hall = WorldRegistry.mmoAdventure("necropolis", "wyrms_rest")
+    val waves = WorldLoader.load("worlds/" + WorldRegistry.mmoZoneFile(hall)).waves
+    def told(s: Stage, word: Byte, n: Int, left: Int, seconds: Int): Unit =
+      s.client.processPacket(new GameEventPacket(s.nextSeq(), s.me, Packet.getCurrentTimestamp, GameEvent.WAVE, 7.toShort,
+        seconds, n.toShort, left.toShort, null, word, 0.toShort, 0.toShort))
+    def inTheHall(s: Stage): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = hall
+    }
+    val doors = Seq(("necropolis", "wyrms_rest"), ("archipelago", "krakens_reach")).map { case (zone, wonder) =>
+      Scene(s"adventure_door_$wonder", WorldRegistry.mmoZoneFile(zone), AtADoor, s => {
+        s.client.isMmoMode = true
+        s.client.zoneHere = zone
+        s.remote(0, CharacterId.Paladin.id, s.cell(9))
+        // (drawn once its name, lettered as it was walked into, has come and gone: it is over the plate)
+      }, door = wonder, titled = false)
+    }
+    val Mid = (11, 64)
+    doors ++ Seq(
+      Scene("adventure_wave", WorldRegistry.mmoZoneFile(hall), Mid, s => {
+        inTheHall(s)
+        // A wave of the hall's third kind, a loose line across it eight to fourteen cells up from us, marching
+        val kind = CharacterDef.mobNamed(waves.mobs(2 % waves.mobs.size))
+        val line = for (i <- 0 until 10) yield (2 + i * 2, Mid._2 - 8 - (i % 3) * 3)
+        line.zipWithIndex.foreach { case (at, i) => s.mob(i, kind, at, health = if (i % 4 == 1) 0.4 else 1.0) }
+        s.remote(0, CharacterId.Paladin.id, (Mid._1 - 3, Mid._2 + 1))
+        s.remote(1, CharacterId.Ranger.id, (Mid._1 + 3, Mid._2 + 2))
+        told(s, WaveWord.UNDER_WAY, 3, 10, 0)
+      }, titled = false, whole = true),
+      Scene("adventure_wave_coming", WorldRegistry.mmoZoneFile(hall), Mid, s => {
+        inTheHall(s)
+        told(s, WaveWord.CLEARED, 2, 0, 6)
+      }, whole = true),
+      Scene("adventure_fallen", WorldRegistry.mmoZoneFile(hall), (11, 108), s => {
+        inTheHall(s)
+        told(s, WaveWord.FALLEN, 1, 0, 9)
+      }, titled = false, whole = true))
+  }
+
   /** The MMO's mobs, each at a camp of its own land of its own zone, on its own ground (design/mmo.md,
     * *Mobs*: a mob for each of a zone's five lands, so five scenes a zone, `mobs_<zone>_<land>`): the
     * camp's mobs standing about it facing every way, one of them hurt, and beside us two players for
@@ -1665,8 +1711,11 @@ object GoldenFrames {
       val world =
         if (scene.whole) loaded
         // (and one at a door with its gates, which are its doors, and its people)
+        // (a wonder's door down with its wonders, which the HUD names, and the landmarks standing in them)
         else if (door != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
-          scene.background.getOrElse(loaded.background), loaded.regions, loaded.gates, loaded.play, Nil, loaded.npcs)
+          scene.background.getOrElse(loaded.background), loaded.regions, loaded.gates, loaded.play, Nil, loaded.npcs,
+          wonders = if (WorldRegistry.isMmoAdventure(door.to)) loaded.wonders else Nil,
+          landmarks = if (WorldRegistry.isMmoAdventure(door.to)) loaded.landmarks else Nil)
         else if (giver != null) new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(home._1, home._2)),
           scene.background.getOrElse(loaded.background), loaded.regions, Nil, loaded.play, Nil, loaded.npcs)
         // (and one in a wonder with its wonders, which the HUD names, and the landmarks standing in them)

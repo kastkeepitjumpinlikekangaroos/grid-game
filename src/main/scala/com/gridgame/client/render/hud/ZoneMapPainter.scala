@@ -103,7 +103,8 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
       return
     }
     val zone = client.zoneHere
-    interior = zone != null && WorldRegistry.isMmoInterior(zone)
+    // (a building's inside, or an adventure's hall: a room, no town on it to name)
+    interior = zone != null && WorldRegistry.isMmoBeyondADoor(zone)
     val picture = ZoneMaps.of(world)
     // A building's inside is drawn many times its size: crisp, cell by cell, not a blur
     texture = ZoneMaps.upload(picture, crisp = picture.w + picture.h < CrispUnder)
@@ -129,10 +130,13 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
         case "shop" => Shop
         case "tavern" => Tavern
         case "bank" => Bank
-        case _ => WayOut
+        case _ => if (WorldRegistry.isMmoAdventure(g.to)) Below else WayOut
       }
     }
-    doorNames = doors.map(g => if (WorldRegistry.mmoBuildingOf(g.to) == null) Messages.t("Way out") else "")
+    doorNames = doors.map { g =>
+      if (WorldRegistry.isMmoAdventure(g.to)) Messages.t("Adventure")
+      else if (WorldRegistry.mmoBuildingOf(g.to) == null) Messages.t("Way out") else ""
+    }
     // The tavern's mug is an atlas of its own, loaded the first time it is drawn: now, not as the map comes up
     if (doorKind.contains(Tavern)) ItemSprites.mug
     npcs = (0 until world.npcCount).map(world.npcAt).filter(_.who != null).toArray
@@ -275,7 +279,7 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     // The doors' wells, under their pictures
     i = 0
     while (i < doors.length) {
-      if (doorKind(i) != WayOut) {
+      if (doorKind(i) < WayOut) {
         val cx = doorX(i); val cy = doorY(i)
         shapeBatch.fillOvalSmooth(cx, cy, 9.5f, 9.5f, WellR, WellG, WellB, 0.9f)
         shapeBatch.strokeOvalSmooth(cx, cy, 9.5f, 9.5f, 1.2f, GoldR, GoldG, GoldB, 0.7f)
@@ -400,11 +404,13 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     }
     i = 0
     while (i < doors.length) {
-      if (doorKind(i) == WayOut) {
+      if (doorKind(i) >= WayOut) {
         val w = labelWidth(fontTiny, doorNames(i)); val h = LabelH
         val y = if (clear(doorX(i), doorY(i) + 16f, w, h) || !clear(doorX(i), doorY(i) - 16f, w, h)) doorY(i) + 16f else doorY(i) - 16f
         put(doorX(i), y, w, h)
-        label(fontTiny, doorNames(i), doorX(i), y, TextR, TextG, TextB, GoldR, GoldG, GoldB)
+        // (a way down into an adventure in its wonder's violet)
+        if (doorKind(i) == Below) label(fontTiny, doorNames(i), doorX(i), y, TextR, TextG, TextB, VioletR, VioletG, VioletB)
+        else label(fontTiny, doorNames(i), doorX(i), y, TextR, TextG, TextB, GoldR, GoldG, GoldB)
       }
       i += 1
     }
@@ -530,6 +536,8 @@ private[render] object ZoneMapPainter {
   final val Tavern = 1
   final val Bank = 2
   final val WayOut = 3
+  /** A wonder's door down into its adventure (design/mmo.md, *Adventures*): a word, as the way out is. */
+  final val Below = 4
 
   /** How long a beat of the rings going out from us and from what a quest wants is. */
   final val BeatMs = 1600L

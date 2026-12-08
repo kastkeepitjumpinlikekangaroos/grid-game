@@ -51,7 +51,29 @@ object WorldRegistry {
     "aerie", "aerie_shop", "aerie_tavern", "aerie_bank",
     "shogunate", "shogunate_shop", "shogunate_tavern", "shogunate_bank",
     "metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank"
-  )
+  ) ++ adventureList.map { case (zone, wonder, _) => s"${zone}_$wonder" }
+
+  /**
+   * The adventures (design/mmo.md, *Adventures*): beneath each zone's two wonders a place of its own, gone into by
+   * a door at the wonder, each a zone (`<zone>_<wonder>`, the wonder by its key in scripts/realm_wonders.py) played
+   * one copy a party. In the order they were added, two a zone in the zones' order; each zone's in the order its
+   * layout names its wonders. What each is called is its wonder's name, beneath.
+   */
+  private def adventureList: Seq[(String, String, String)] = Seq(
+    ("tundra", "frozen_leviathan", "The Frozen Leviathan"), ("tundra", "frostfall", "The Frostfall"),
+    ("wildwood", "elder_oak", "The Elder Oak"), ("wildwood", "fairy_ring", "The Fairy Ring"),
+    ("archipelago", "drowned_galleon", "The Drowned Galleon"), ("archipelago", "krakens_reach", "The Kraken's Reach"),
+    ("necropolis", "wyrms_rest", "The Wyrm's Rest"), ("necropolis", "soul_well", "The Soul Well"),
+    ("citadel", "kingsblade", "The Kingsblade"), ("citadel", "kings_game", "The King's Game"),
+    ("colony", "fallen_ark", "The Fallen Ark"), ("colony", "singing_shards", "The Singing Shards"),
+    ("cinderlands", "titans_forge", "The Titan's Forge"), ("cinderlands", "phoenix_roost", "The Phoenix Roost"),
+    ("dunes", "sun_pyramid", "The Sun Pyramid"), ("dunes", "sky_arch", "The Sky Arch"),
+    ("acropolis", "colossus", "The Colossus"), ("acropolis", "wooden_horse", "The Wooden Horse"),
+    ("hollow", "old_jack", "Old Jack"), ("hollow", "rose_window", "The Rose Window"),
+    ("tangle", "jaguar_gate", "The Jaguar Gate"), ("tangle", "moon_lotus", "The Moon Lotus"),
+    ("aerie", "great_orrery", "The Great Orrery"), ("aerie", "drifting_isles", "The Drifting Isles"),
+    ("shogunate", "nine_roof_pagoda", "The Nine-Roof Pagoda"), ("shogunate", "sea_gate", "The Sea Gate"),
+    ("metropolis", "idol", "The Idol"), ("metropolis", "sun_engine", "The Sun Engine"))
 
   /** Is `zone` the name of a building's inside, `<town>_<building>`? */
   private def namesAnInside(zone: String): Boolean = {
@@ -59,11 +81,37 @@ object WorldRegistry {
     i > 0 && MmoBuildings.contains(zone.substring(i + 1))
   }
 
+  /** Each adventure by its zone's name: the zone whose wonder it is beneath, the wonder's key, and the wonder's name. */
+  private val adventures: Map[String, (String, String, String)] =
+    adventureList.map(a => s"${a._1}_${a._2}" -> a).toMap
+
   /** The MMO's world cut into zones, a map each (`mmoZoneFile`), each the block of its grid a region
     * stands in, by the name its gates and the zones' director call it, in the order they were added
-    * ([[MmoAllZones]]' less the insides). Made with the world by scripts/generate_realm.py; the world is
-    * played as these, joined by their gates (*Crossing*), [[MmoWorld]] only cut into them. */
-  val MmoZones: Seq[String] = MmoAllZones.filterNot(namesAnInside)
+    * ([[MmoAllZones]]' less the insides and the adventures). Made with the world by scripts/generate_realm.py;
+    * the world is played as these, joined by their gates (*Crossing*), [[MmoWorld]] only cut into them. */
+  val MmoZones: Seq[String] = MmoAllZones.filterNot(z => namesAnInside(z) || adventures.contains(z))
+
+  /** The adventures beneath the wonders, a zone each (`<zone>_<wonder>`: "necropolis_wyrms_rest"), two a zone of
+    * [[MmoZones]], gone into by a door at the wonder and left by the door back out (design/mmo.md, *Adventures*):
+    * a map of its own each (a long hall its zone's mobs come down in waves), played on a zone server beside the
+    * zone it is entered from, a copy a party. Made by scripts/generate_adventures.py. In [[MmoAllZones]]' order. */
+  val MmoAdventures: Seq[String] = adventureList.map { case (zone, wonder, _) => s"${zone}_$wonder" }
+
+  /** Is `zone` an adventure's? */
+  def isMmoAdventure(zone: String): Boolean = zone != null && adventures.contains(zone)
+
+  /** Is `zone` a place gone into by a door, a building's inside or an adventure: played beside the zone it is
+    * entered from, taking none of a zone server's room (design/mmo.md, *Buildings*, *Adventures*)? */
+  def isMmoBeyondADoor(zone: String): Boolean = isMmoInterior(zone) || isMmoAdventure(zone)
+
+  /** The zone an adventure is beneath a wonder of, or null for any other zone. */
+  def mmoAdventureZoneOf(zone: String): String = { val a = adventures.getOrElse(zone, null); if (a == null) null else a._1 }
+
+  /** The key of the wonder an adventure is beneath ("wyrms_rest"), the name of its door in its zone; null for any other. */
+  def mmoAdventureWonderOf(zone: String): String = { val a = adventures.getOrElse(zone, null); if (a == null) null else a._2 }
+
+  /** The adventure beneath `wonder` (its key) in `zone`. */
+  def mmoAdventure(zone: String, wonder: String): String = s"${zone}_$wonder"
 
   /** The zone everyone arriving in the world comes into: the Citadel's. */
   val MmoHubZone: String = "citadel"
@@ -114,9 +162,11 @@ object WorldRegistry {
   def mmoBuildingOf(zone: String): String =
     if (!isMmoInterior(zone)) null else zone.substring(zone.lastIndexOf('_') + 1)
 
-  /** The zone of the town a building stands in ("citadel" for "citadel_tavern"); a zone of the nine is its own. */
+  /** The zone of the town a building stands in ("citadel" for "citadel_tavern"), or of the wonder an adventure is
+    * beneath ("necropolis" for "necropolis_wyrms_rest"); a zone of the nine is its own. */
   def mmoTownOf(zone: String): String =
-    if (!isMmoInterior(zone)) zone else zone.substring(0, zone.lastIndexOf('_'))
+    if (isMmoAdventure(zone)) mmoAdventureZoneOf(zone)
+    else if (!isMmoInterior(zone)) zone else zone.substring(0, zone.lastIndexOf('_'))
 
   /** The inside of `building` in `town`'s zone. */
   def mmoInterior(town: String, building: String): String = s"${town}_$building"
@@ -158,8 +208,12 @@ object WorldRegistry {
 
   /** Each zone's region by the name its map gives it, which the HUD letters as it is entered: what a
     * zone is called before its map is loaded (the fade through a gate, a refusal). A building's inside
-    * is its building's name ("The Crown and Tankard"). */
-  def mmoZoneTitle(zone: String): String = interiorTitles.getOrElse(zone, zone match {
+    * is its building's name ("The Crown and Tankard"); an adventure is beneath its wonder ("Beneath the Wyrm's
+    * Rest", "Beneath Old Jack"). */
+  def mmoZoneTitle(zone: String): String = if (isMmoAdventure(zone)) {
+    val wonder = adventures(zone)._3
+    "Beneath " + (if (wonder.startsWith("The ")) "the " + wonder.substring(4) else wonder)
+  } else interiorTitles.getOrElse(zone, zone match {
     case "tundra" => "The Tundra"
     case "wildwood" => "The Wildwood"
     case "archipelago" => "The Archipelago"

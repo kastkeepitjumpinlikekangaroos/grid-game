@@ -347,6 +347,14 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   onto its step with a `ZoneRules` of the test's; `ZoneDirectorTest` scripts the zone servers an inside
   opens on; `WorldMapsTest` holds the real towns' doors and the thirty-six insides; and end to end,
   `RealNetworkTest` and `ZoneServerTest` walk a real client into the Citadel's tavern and out.
+- The MMO's adventures (design/mmo.md, *Adventures*, whose *Tests* lists the cases): `WorldRegistryTest` has them named
+  and numbered; `WavesTest` (server/) a `SimMatch` made `persistent` on a hall of the test's own (a long room of stone,
+  its door at its near end, its waves of Jackals and then Yetis), players arriving at its door made tough, a wave's mobs
+  read off `instance.waveMobs`, a wave cleared by setting their health to nothing (nothing reads how they died but the
+  gold case, which kills one with a shot from beside it as `QuestsTest` does), the party fallen the same way;
+  `ZoneDirectorTest` the copies of a hall, a party's and a stranger's; `WorldMapsTest` every wonder's door and every
+  hall, and each rule broken by hand; end to end, `RealNetworkTest` walks a real client down through the Kingsblade's
+  door and back.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
   several on one port, a thread each; a player's datagrams all by one socket, in the order sent, every
@@ -687,7 +695,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   the test's own for them.
 - `mapeditor/` — `MapEditorTest`: what the editor saves is the map it has, read back by the game's
   own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates, their
-  wonders and the landmarks standing in them,
+  wonders and the landmarks standing in them, the adventures' halls with their waves,
   maps edited at random with every tool, a new map); undo
   and redo walk its edits back and forth exactly, and keep the last fifty; a flood fill takes exactly
   its region, a rectangle and a brush their cells, a circle its round, and nothing is drawn off the map.

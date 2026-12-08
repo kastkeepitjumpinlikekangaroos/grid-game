@@ -29,6 +29,11 @@ import com.gridgame.common.model.Region
  * While a town wants us (we broke its peace: design/mmo.md, *Townsfolk*), a pill in a notice's berry
  * hangs under the region's, saying whose people are after us, its dot beating, for as long as the
  * server says so (client.wantedByTown).
+ *
+ * In an adventure's hall (design/mmo.md, *Adventures*) a pill under the region's says how its waves stand
+ * (client.waveWord: AdventureWaves): the wave under way and how many of it are left, in gold; the next coming and
+ * its seconds; a wave cleared; and, in berry, the party fallen and when the waves begin again. Its words are made
+ * when what they say changes (a second of a countdown among it), never per frame.
  */
 private[render] final class RegionPainter(ctx: RenderContext) {
   import RegionPainter.zoneFace
@@ -58,6 +63,9 @@ private[render] final class RegionPainter(ctx: RenderContext) {
   // What the wanted pill says, made again only when the town it names changes
   private var wantedFor: Region = _
   private var wantedLabel: String = _
+  // What the waves' pill says, and what it was made for (word, wave, left, seconds)
+  private var waveLabel: String = _
+  private var waveFor: Long = Long.MinValue
 
   def draw(screenW: Int, screenH: Int): Unit = {
     drawZoneTitle(screenW, screenH)
@@ -90,7 +98,42 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     }
     drawPill(screenW)
     if (client.wantedByTown && !client.getIsDead) drawWanted(screenW)
+    else if (client.waveWord >= 0 && client.inAnAdventure) drawWaves(screenW)
     drawTitle(screenW, screenH)
+  }
+
+  /** Under the region's pill in an adventure's hall: how its waves stand. */
+  private def drawWaves(screenW: Int): Unit = {
+    val word = client.waveWord
+    val n = client.waveNumber
+    val left = client.waveLeft
+    val secs = client.waveSecondsLeft(System.currentTimeMillis())
+    val key = (((word.toLong * 4096L + n) * 4096L + left) * 4096L) + secs
+    if (key != waveFor) {
+      waveFor = key
+      waveLabel = word match {
+        case 0 => Messages.t("Wave {0} in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
+        case 1 => Messages.t("Wave {0}: {1} left", Integer.valueOf(n), Integer.valueOf(left))
+        case 2 => Messages.t("Wave {0} cleared: the next in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
+        case _ => Messages.t("Your party fell: the waves begin again in {0}s", Integer.valueOf(secs))
+      }
+    }
+    val fallen = word == 3
+    val textW = fontBody.measureWidth(waveLabel)
+    val h = 38f
+    val w = Math.round(textW + 54f).toFloat
+    val x = Math.round(screenW / 2f - w / 2f).toFloat
+    val y = 12f + 42f + 8f
+    if (fallen) style.tintedGlass(x, y, w, h, h / 2f, BerryR, BerryG, BerryB, 0.85f)
+    else style.tintedGlass(x, y, w, h, h / 2f, GoldR, GoldG, GoldB, 0.55f)
+    // A dot in its colour, whole while a wave is in the hall, a ring while the hall waits for the next
+    val r = if (fallen) BerryR else GoldR
+    val g = if (fallen) BerryG else GoldG
+    val b = if (fallen) BerryB else GoldB
+    if (word == 1) shapeBatch.fillOvalSmooth(x + 22f, y + h / 2f, 5.5f, 5.5f, r, g, b, 1f)
+    else shapeBatch.strokeOvalSmooth(x + 22f, y + h / 2f, 5f, 5f, 1.6f, r, g, b, 1f)
+    beginSprites()
+    fontBody.drawText(spriteBatch, waveLabel, x + 36f, fontBody.digitsCentredOn(y + h / 2f), TextR, TextG, TextB, 1f)
   }
 
   /** Under the region's pill while a town wants us: whose people are after us, in a notice's berry. */
@@ -209,6 +252,8 @@ private[render] object RegionPainter {
     case "metropolis" => Face.Neon
     // A building's inside: lamplight's gold, whichever town it is in
     case z if WorldRegistry.isMmoInterior(z) => Face.Gold
+    // An adventure: its zone's
+    case z if WorldRegistry.isMmoAdventure(z) => zoneFace(WorldRegistry.mmoAdventureZoneOf(z))
     case _ => Face.Leaf
   }
 }

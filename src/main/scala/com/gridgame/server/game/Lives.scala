@@ -93,17 +93,19 @@ trait Lives { this: GameInstance =>
    * carrying its killer's tally as it stood: a client knows a mob by its character and makes nothing
    * of the kill but the death. Its gold falls where it did, for whoever takes it (Gold.dropGold),
    * and it is a kill toward its killer's quests (Quests.questKill). A guard of the zone's chest fallen
-   * is one fewer guarding it, which whoever is in sight of the chest is told (Chests).
+   * is one fewer guarding it, which whoever is in sight of the chest is told (Chests). One of an adventure's waves
+   * (Waves) drops nothing and counts toward no quest: what an adventure pays is still to be made.
    */
   private def mobKilled(killerId: UUID, victim: Player): Unit = {
-    if (victim != null) {
+    val marcher = victim != null && isMarcher(victim.getId)
+    if (victim != null && !marcher) {
       chestGuardChanged(victim)
       dropGold(victim)
     }
     if (killerId == null || victim == null) return
     // A traveller's last blow is the kill of whoever they walk with (Escorts)
     val owner = escortOwnerOf(killerId)
-    questKill(if (owner != null) owner else killerId, victim.getCharacterId)
+    if (!marcher) questKill(if (owner != null) owner else killerId, victim.getCharacterId)
     val fell = victim.getPosition
     broadcastToInstance(new GameEventPacket(
       outbox.nextSeq(),

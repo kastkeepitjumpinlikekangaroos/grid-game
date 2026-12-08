@@ -40,6 +40,8 @@ import java.util.concurrent.TimeUnit
  *  - Watchers           whoever watches a match without playing in it (a bout of a tavern's pit), told all of it
  *  - Arenas             a tavern's pit (the MMO's): its requests sent on to the central server, its state told to
  *                       everyone in the tavern, a player taken out to a bout, the book's word and gold to a player
+ *  - Waves              an adventure's hall (the MMO's): its zone's mobs down it in waves, a wave at a time, again
+ *                       from the first when its party falls
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -52,7 +54,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
     with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
-    with Hires with Companions with Watchers with Arenas with ItemEffects with Fellows {
+    with Hires with Companions with Watchers with Arenas with ItemEffects with Fellows with Waves {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -366,6 +368,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetTowns()
     forgetEscorts()
     forgetHires()
+    forgetWaves()
     if (nearby != null) nearby.clear()
     journal.note("the match stopped")
     println(s"GameInstance[$gameId]: Stopped")
@@ -451,8 +454,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   }
 
   private[server] def spawnItemBatch(count: Int): Unit = {
-    // (No item lies on a building's floor for the taking: inside a shop that is what its keeper sells)
-    if (!running || world == null || insideABuilding) return
+    // (No item lies on a building's floor for the taking: inside a shop that is what its keeper sells; nor on an
+    // adventure's hall's, which is its waves': Waves)
+    if (!running || world == null || insideABuilding || world.isAdventure) return
     val zeroUUID = new UUID(0L, 0L)
     var spawned = false
     var i = 0

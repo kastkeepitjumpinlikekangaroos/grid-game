@@ -35,6 +35,38 @@ class WorldRegistryTest {
     assertNull(WorldRegistry.mmoZoneOf("the_meadow.json"))
   }
 
+  @Test def everyZoneHasTwoAdventuresBeneathItsWonders(): Unit = {
+    // (design/mmo.md, *Adventures*: a zone each, beneath a wonder, named for its zone and its wonder's key)
+    assertEquals(WorldRegistry.MmoZones.size * 2, WorldRegistry.MmoAdventures.size)
+    for (zone <- WorldRegistry.MmoZones)
+      assertEquals(zone, 2, WorldRegistry.MmoAdventures.count(a => WorldRegistry.mmoAdventureZoneOf(a) == zone))
+    for (a <- WorldRegistry.MmoAdventures) {
+      val zone = WorldRegistry.mmoAdventureZoneOf(a)
+      val wonder = WorldRegistry.mmoAdventureWonderOf(a)
+      assertTrue(a, WorldRegistry.isMmoAdventure(a))
+      assertTrue(a, WorldRegistry.isMmoBeyondADoor(a))
+      assertFalse(a, WorldRegistry.isMmoInterior(a))
+      assertNull(a, WorldRegistry.mmoBuildingOf(a))
+      assertFalse(a, WorldRegistry.MmoZones.contains(a))
+      assertEquals(a, WorldRegistry.mmoAdventure(zone, wonder))
+      assertEquals(a, zone, WorldRegistry.mmoTownOf(a))
+      assertNull(a, WorldRegistry.mmoZoneCell(a))
+      assertEquals(a, WorldRegistry.mmoZoneOf(WorldRegistry.mmoZoneFile(a)))
+      assertTrue(a, WorldRegistry.mmoZoneTitle(a).startsWith("Beneath "))
+      // WORLD_INFO carries 55 bytes of its map's name
+      assertTrue(a, WorldRegistry.mmoZoneFile(a).getBytes("UTF-8").length <= 55)
+    }
+    assertEquals("Beneath the Wyrm's Rest", WorldRegistry.mmoZoneTitle("necropolis_wyrms_rest"))
+    assertEquals("Beneath Old Jack", WorldRegistry.mmoZoneTitle("hollow_old_jack"))
+    for (zone <- WorldRegistry.MmoZones ++ WorldRegistry.MmoInteriors) {
+      assertFalse(zone, WorldRegistry.isMmoAdventure(zone))
+      assertNull(zone, WorldRegistry.mmoAdventureZoneOf(zone))
+    }
+    assertTrue(WorldRegistry.isMmoBeyondADoor("citadel_tavern"))
+    assertFalse(WorldRegistry.isMmoBeyondADoor("citadel"))
+    assertFalse(WorldRegistry.isMmoAdventure(null))
+  }
+
   @Test def everyBuildingHasANameOfItsOwn(): Unit = {
     val titles = WorldRegistry.MmoAllZones.map(WorldRegistry.mmoZoneTitle)
     assertEquals("no two zones called the same", titles.size, titles.distinct.size)
@@ -124,6 +156,13 @@ class WorldRegistryTest {
       assertEquals(zone, 48 + i, WorldRegistry.mmoZoneIndex(zone))
     for ((zone, i) <- Seq("metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank").zipWithIndex)
       assertEquals(zone, 52 + i, WorldRegistry.mmoZoneIndex(zone))
+    // The adventures after all of them, two a zone in the zones' order (56 to 83), never to move
+    assertEquals(56, WorldRegistry.mmoZoneIndex("tundra_frozen_leviathan"))
+    assertEquals(62, WorldRegistry.mmoZoneIndex("necropolis_wyrms_rest"))
+    assertEquals(83, WorldRegistry.mmoZoneIndex("metropolis_sun_engine"))
+    for ((a, i) <- WorldRegistry.MmoAdventures.zipWithIndex) assertEquals(a, 56 + i, WorldRegistry.mmoZoneIndex(a))
+    assertEquals(WorldRegistry.MmoZones.flatMap(z => WorldRegistry.MmoAdventures.filter(a => WorldRegistry.mmoAdventureZoneOf(a) == z)),
+      WorldRegistry.MmoAdventures)
     // ...each zone added since right before its town's three insides
     for (zone <- WorldRegistry.MmoZones.drop(nine.size)) {
       val i = WorldRegistry.mmoZoneIndex(zone)
@@ -133,7 +172,9 @@ class WorldRegistryTest {
     // The zones and the insides are read off the one list, in its order
     assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoZones.contains), WorldRegistry.MmoZones)
     assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoInteriors.contains), WorldRegistry.MmoInteriors)
-    assertEquals(WorldRegistry.MmoAllZones.toSet, (WorldRegistry.MmoZones ++ WorldRegistry.MmoInteriors).toSet)
+    assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoAdventures.contains), WorldRegistry.MmoAdventures)
+    assertEquals(WorldRegistry.MmoAllZones.toSet,
+      (WorldRegistry.MmoZones ++ WorldRegistry.MmoInteriors ++ WorldRegistry.MmoAdventures).toSet)
     assertEquals("no zone twice", WorldRegistry.MmoAllZones.size, WorldRegistry.MmoAllZones.distinct.size)
     for ((zone, i) <- WorldRegistry.MmoAllZones.zipWithIndex) {
       assertEquals(zone, i, WorldRegistry.mmoZoneIndex(zone))

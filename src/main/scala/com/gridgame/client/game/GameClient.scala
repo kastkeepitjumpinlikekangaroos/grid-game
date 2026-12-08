@@ -91,7 +91,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
     with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports
-    with Quests with Gold with Hires with Pits with Fellows {
+    with Quests with Gold with Hires with Pits with Fellows with AdventureWaves {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -204,6 +204,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetGold()
     forgetHire()
     forgetParty()
+    forgetWaves()
     forgetWanted()
     forgetDrunk()
     forgetArena()

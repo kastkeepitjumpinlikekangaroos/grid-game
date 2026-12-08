@@ -37,6 +37,8 @@ scala_library(
     ("nearby_test", "NearbyTest.scala", []),
     # The MMO's mobs: a camp asleep, its mobs strolling, after someone, at the end of their leash, killed and back
     ("mobs_test", "MobsTest.scala", []),
+    # The MMO's adventures: a hall's waves, marching, cleared, the party fallen and begun again
+    ("waves_test", "WavesTest.scala", []),
     # The MMO's quests: taken from its giver, kills counted, handed in, given up, carried through a gate
     ("quests_test", "QuestsTest.scala", []),
     # The MMO's escorts: a traveller walking with whoever took them, falling, coming back, going home

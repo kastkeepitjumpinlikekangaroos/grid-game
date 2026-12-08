@@ -36,7 +36,9 @@ private[render] final class DoorPainter(ctx: RenderContext) {
     midY = doors.map(g => g.padY + (g.padHeight - 1) / 2.0)
     heads = doors.map { g =>
       val building = WorldRegistry.mmoBuildingOf(g.to)
-      if (building != null) Messages.t(building.capitalize) else Messages.t("Way out")
+      if (building != null) Messages.t(building.capitalize)
+      else if (WorldRegistry.isMmoAdventure(g.to)) Messages.t("Adventure")
+      else Messages.t("Way out")
     }
     names = doors.map(g => WorldRegistry.mmoZoneTitle(g.to))
   }

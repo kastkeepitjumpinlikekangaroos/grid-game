@@ -644,6 +644,68 @@ class ZoneDirectorTest {
     assertEquals(2, zones.copiesOf("citadel_tavern"))
   }
 
+  @Test def anAdventureIsAPartysCopyNeverAStrangersOpenedBesideTheZoneItIsEnteredFromTakingNoneOfItsRoom(): Unit = {
+    // design/mmo.md, *Adventures*: the hall beneath the Kingsblade is a zone of its own, gone into by a door at the
+    // wonder, a copy a party; Ann and Bob are a party (Parties: the parties' keeper says so), Cat is nobody's
+    val port = startDirector(lingerMs = 600000L)
+    val s = registered(port, zoneRoom = 1)
+    val (ann, hub, a1) = inTheHub(s, "ann")
+    val (bob, _, b1) = inTheHub(s, "bob", open = false)
+    val (cat, _, c1) = inTheHub(s, "cat", open = false)
+    zones.fellowsOf = id => if (id == ann) Seq(bob) else if (id == bob) Seq(ann) else Nil
+    // A server with room for a zone comes: no copy of the hall goes on it, the hub's own server playing them all
+    val other = registered(port, zoneRoom = 1)
+    val hall = WorldRegistry.mmoAdventure("citadel", "kingsblade")
+    // Ann down: a copy of the hall opened on the hub's server, for all its room is the hub's, seating a party
+    cross(s, hub.zone, ann, a1.arrival, "kingsblade", hall, "door")
+    val hers = s.open()
+    assertEquals(hall, hers.name)
+    assertEquals(WorldRegistry.mmoZoneFile(hall), hers.map)
+    assertEquals("a party's seats", ZoneDirector.AdventureSeats, hers.seats)
+    other.nothing("open")
+    s.say("opened", hers.zone)
+    val ae = s.expect()
+    assertEquals((hers.zone, "door"), (ae.zone, ae.at))
+    s.say("expecting", hers.zone, ann, ae.arrival)
+    assigned(ann)
+    s.say("arrived", hers.zone, ann, ae.arrival)
+    // Cat down, a stranger: a copy of her own, though Ann's has seats
+    cross(s, hub.zone, cat, c1.arrival, "kingsblade", hall, "door")
+    val cats = s.open()
+    assertEquals(hall, cats.name)
+    assertEquals("the hall's second copy", 2, cats.copy)
+    other.nothing("open")
+    s.say("opened", cats.zone)
+    val ce = s.expect()
+    assertEquals(cats.zone, ce.zone)
+    s.say("expecting", cats.zone, cat, ce.arrival)
+    assigned(cat)
+    s.say("arrived", cats.zone, cat, ce.arrival)
+    // Bob down, Ann's fellow: into Ann's
+    cross(s, hub.zone, bob, b1.arrival, "kingsblade", hall, "door")
+    val be = s.expect()
+    assertEquals("with his party", hers.zone, be.zone)
+    s.nothing("open")
+    s.say("expecting", hers.zone, bob, be.arrival)
+    assigned(bob)
+    s.say("arrived", hers.zone, bob, be.arrival)
+    assertEquals(2, zones.copiesOf(hall))
+    // Cat back up: her copy left lingering with nobody in it; Dan, a stranger, down into it, not a third
+    cross(s, cats.zone, cat, ce.arrival, "door", "citadel", "kingsblade")
+    val up = s.expect()
+    assertEquals("back up at the wonder's door", (hub.zone, "kingsblade"), (up.zone, up.at))
+    s.say("expecting", hub.zone, cat, up.arrival)
+    assigned(cat)
+    s.say("arrived", hub.zone, cat, up.arrival)
+    val (dan, _, d1) = inTheHub(s, "dan", open = false)
+    cross(s, hub.zone, dan, d1.arrival, "kingsblade", hall, "door")
+    val de = s.expect()
+    assertEquals("the empty copy, its waves begun again for him", cats.zone, de.zone)
+    s.nothing("open")
+    assertEquals(2, zones.copiesOf(hall))
+    assertTrue("never out of the world", host.left.isEmpty && host.failed.isEmpty)
+  }
+
   @Test def twoCrossingIntoAZoneAsItOpensShareIt(): Unit = {
     val port = startDirector()
     val s = registered(port, zoneRoom = 2)

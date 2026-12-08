@@ -1,5 +1,6 @@
 package com.gridgame.mapeditor
 
+import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model.{Tile, WorldData}
 import com.gridgame.common.world.WorldLoader
 import org.junit.Assert._
@@ -38,6 +39,7 @@ class MapEditorTest {
     assertEquals(s"$what: where its chest of gold may stand", a.chestSpots, b.chestSpots)
     assertEquals(s"$what: its wonders (a zone's named places out in its wilds)", a.wonders, b.wonders)
     assertEquals(s"$what: the landmarks standing in them", a.landmarks, b.landmarks)
+    assertEquals(s"$what: its waves (an adventure's hall has them)", a.waves, b.waves)
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }
@@ -49,7 +51,7 @@ class MapEditorTest {
     new WorldData(state.world.name, state.mapWidth, state.mapHeight, state.world.tiles,
       state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background,
       state.world.regions, state.world.gates, state.world.play, state.world.camps, state.world.npcs, state.world.chestSpots,
-      state.world.wonders, state.world.landmarks)
+      state.world.wonders, state.world.landmarks, state.world.waves)
 
   /** Saved by the editor, and read back by the game. */
   private def saveAndLoad(state: EditorState): WorldData = {
@@ -69,7 +71,11 @@ class MapEditorTest {
   @Test def everyMapTheEditorSavesLoadsBackAsItWas(): Unit = {
     assertTrue("the maps are here", maps.nonEmpty)
     assertTrue("the MMO's zones among them, gates and all", maps.exists(p => WorldLoader.load(p.toString).gates.nonEmpty))
-    assertTrue("...their towns' doors into their buildings", maps.exists(p => WorldLoader.load(p.toString).doors.size == 3))
+    assertTrue("...their towns' doors into their buildings",
+      maps.exists(p => WorldLoader.load(p.toString).doors.count(d => WorldRegistry.MmoBuildings.contains(d.name)) == 3))
+    assertTrue("...and their wonders' doors down into their adventures",
+      maps.exists(p => WorldLoader.load(p.toString).doors.exists(d => WorldRegistry.isMmoAdventure(d.to))))
+    assertTrue("...and the adventures' halls, each with its waves", maps.exists(p => WorldLoader.load(p.toString).waves != null))
     assertTrue("...and the buildings' insides, each with its door out", maps.exists(p => WorldLoader.load(p.toString).background == "indoors"))
     assertTrue("...and their aprons", maps.exists(p => WorldLoader.load(p.toString).play != null))
     assertTrue("...and their mobs' camps", maps.exists(p => WorldLoader.load(p.toString).camps.nonEmpty))

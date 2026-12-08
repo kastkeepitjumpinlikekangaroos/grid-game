@@ -217,12 +217,15 @@ near*), in a zone of the MMO's world CROSSING (to the packet's player alone, by 
 their step onto a gate's pad, `CrossingWord` in [53], the zone the gate leads to in [58], its place in
 `WorldRegistry.MmoAllZones` (`mmoZoneIndex`: the nine zones 0-8 as they always were, then the insides of
 their towns' buildings, 9-35, a building's door being a gate: design/mmo.md, *Buildings*, then each zone
-added since with its three insides, the Hollow 36-39): GOING, from the zone they leave as they go, the cut after which the client
+added since with its three insides, the Hollow 36-39, and after them the adventures beneath the wonders, 56-83, two a
+zone: design/mmo.md, *Adventures*): GOING, from the zone they leave as they go, the cut after which the client
 takes nothing that zone says, or, naming the zone they are in, as they are moved with it to its copy on
 another server, theirs draining (design/mmo.md, *A zone server drained*); IN_A_FIGHT, FULL or NO_ROOM,
 the step refused, from the same zone;
 TO_THE_HUB, from the server they are logged in to, the zone across couldn't be had and they go to the
-hub instead: design/mmo.md, *Crossing*), and
+hub instead: design/mmo.md, *Crossing*), in an adventure's hall of the MMO's world WAVE (to everyone in it, by TCP, as it changes and to each arrival:
+`WaveWord` in [53], COMING, UNDER_WAY, CLEARED or FALLEN, the wave in [28-29], how many of it are left in [30-31] and the
+seconds until the next begins in [24-27]: design/mmo.md, *Adventures*), and
 MATCH_INFO, the match's own id in [32-47] (the target's field) and its lobby's in [22-23]: sent as
 a match begins, after GAME_STARTING and before WORLD_INFO, and first of all to anyone joining it, so
 a problem report can name the match it is about (lobby ids are used again; a match's id never is).

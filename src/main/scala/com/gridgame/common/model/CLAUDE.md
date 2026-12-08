@@ -182,6 +182,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   (`Player.safeUntil`: `isSafe` counts as the shield, `hasShield`), and the client loads the zone across
   within `LoadAheadCells` (40) of a gate (`cellsFrom`). `Player.startCrossing` lets a player go through
   once.
+- `Adventure`, `WaveSpawn`, `WaveWord` — the MMO's adventures (design/mmo.md, *Adventures*): an adventure's hall's map
+  says where its waves come from and of what (`WorldData.waves`, a `WaveSpawn`: the mobs by name, and the rectangle of
+  the hall's far end; null for any other map, `isAdventure`), and `Adventure` has the rules both ends keep: when the
+  first wave comes, the breather between two, how long after a party falls the first comes again, how many a wave is
+  (`sizeOf`, so much of its kind's health), which kind wave n is (`kindOf`), and the march (`MarchCells`, `MarchPace`);
+  `WaveWord` what GameEvent.WAVE says of them. The server's `game/Waves` runs them.
 - `Quest`, `QuestState`, `QuestLog` — the rules of a quest that both ends keep (design/mmo.md,
   *Quests*): how near its giver one is taken or handed in (`Quest.TalkCells`, and the server's slack),
   and a player's log, which is where the rules are: a quest taken once (`accept`), a kill of its mob

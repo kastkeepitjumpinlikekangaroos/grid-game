@@ -112,7 +112,8 @@ class ZoneMapsTest {
       assertTrue(zone, ZoneMaps.wanted(world))
       // every way out of a zone lies on a side of its own ground, for the map's arrow to point out through
       for (g <- world.gates if !g.door) assertTrue(s"$zone ${g.name}", ZoneMapLayout.sideOf(world, g) >= 0)
-      if (!WorldRegistry.isMmoInterior(zone)) {
+      // (a building's inside and an adventure's hall are rooms, all their own: no apron)
+      if (!WorldRegistry.isMmoBeyondADoor(zone)) {
         val p = ZoneMaps.paint(world, TerrainTables.of(world))
         assertEquals(zone, 255, a(p.argb(world.playX + world.playWidth / 2, world.playY + world.playHeight / 2)))
         // and out to nothing at the map's edge on each side that has an apron (a zone on the world's edge has

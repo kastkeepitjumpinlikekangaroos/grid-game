@@ -731,6 +731,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
    */
   private def zoneFor(name: String, lobbyId: Short, near: RegisteredServer = null, playerId: UUID = null): Zone = {
     if (WorldRegistry.isMmoInterior(name)) return buildingFor(name, lobbyId, near, playerId)
+    if (WorldRegistry.isMmoAdventure(name)) return adventureFor(name, lobbyId, near, playerId)
     val open = copies(name)
     val withSeat = open.filter(hasSeat)
     val fellows = fellowsCopy(playerId, withSeat)
@@ -770,6 +771,28 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     }
   }
 
+  /**
+   * The copy of an adventure an arrival goes to (design/mmo.md, *Adventures*): **a copy a party**, never a stranger's.
+   * The one their party (of players: Parties) is in or on their way to, if it has a seat; else, on `near` (the server of
+   * the zone they crossed out of, as a building's inside is: `buildingFor`) or, with that gone or draining, anywhere, a
+   * copy nobody is in or on their way to (one lingering since its last left: its waves begin again from the first with
+   * nobody in it, server/game `Waves`), or one opened for them there whatever its room. Coming back up through its door
+   * goes where any crossing into its zone goes. Null only if no zone server will do at all.
+   */
+  private def adventureFor(name: String, lobbyId: Short, near: RegisteredServer, playerId: UUID = null): Zone = {
+    val open = copies(name)
+    val fellows = if (playerId == null) Nil else fellowsOf(playerId)
+    if (fellows.nonEmpty) {
+      val theirs = open.filter(c => hasSeat(c) && fellows.exists(f => c.members.containsKey(f)))
+      if (theirs.nonEmpty) return theirs.maxBy(c => (fellows.count(f => c.members.containsKey(f)), -c.order))
+    }
+    val here = usable(near)
+    val empty = open.filter(c => load(c) == 0 && (!here || (c.server eq near)))
+    if (empty.nonEmpty) empty.minBy(_.order)
+    else if (here) openCopy(name, lobbyId, near)
+    else openCopy(name, lobbyId)
+  }
+
   /** Of `candidates` (copies of one zone, each with a seat), the one most of `playerId`'s party is in or on their way
     * to, the fullest of equals; null if none of their fellows is in any (or there is only one to go to anyway). */
   private def fellowsCopy(playerId: UUID, candidates: Seq[Zone]): Zone = {
@@ -787,9 +810,10 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     until == null || System.currentTimeMillis() >= until.longValue
   }
 
-  /** Where a copy of the building `name` is opened when nobody is coming from a server to open it on (a
-    * draining server's copy moved, a crosser whose server went): a server playing a copy of its town, the
-    * one with the most players there; else the one with the most room for zones; else any that will do. */
+  /** Where a copy of the building `name` (or the adventure: `adventureFor`) is opened when nobody is coming from a
+    * server to open it on (a draining server's copy moved, a crosser whose server went): a server playing a copy of its
+    * town (an adventure's zone), the one with the most players there; else the one with the most room for zones; else
+    * any that will do. */
   private def buildingServer(name: String): RegisteredServer = {
     val town = WorldRegistry.mmoTownOf(name)
     val towns = copies(town).filter(c => usable(c.server))
@@ -805,7 +829,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     * building's inside where `buildingServer` says), numbered the lowest none of its others open has; null
     * if no server has room. */
   private def openCopy(name: String, lobbyId: Short, on: RegisteredServer = null): Zone = {
-    val s = if (on != null) on else if (WorldRegistry.isMmoInterior(name)) buildingServer(name) else serverWithRoom()
+    val s = if (on != null) on else if (WorldRegistry.isMmoBeyondADoor(name)) buildingServer(name) else serverWithRoom()
     if (s == null) return null
     val taken = zones.values().asScala.iterator.filter(_.name == name).map(_.spec.copy).toSet
     val copy = Iterator.from(1).find(n => !taken.contains(n)).get
@@ -818,11 +842,11 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   }
 
   /** The registered server a zone would be opened on now, or null if none has room. Its room is for zones
-    * of the nine: a building's inside takes none of it (`buildingFor`). */
+    * of the nine: a building's inside takes none of it (`buildingFor`), nor does an adventure (`adventureFor`). */
   private def serverWithRoom(): RegisteredServer = {
     val now = System.currentTimeMillis()
     def room(s: RegisteredServer): Int =
-      s.zones - zones.values().asScala.count(z => (z.server eq s) && !WorldRegistry.isMmoInterior(z.name))
+      s.zones - zones.values().asScala.count(z => (z.server eq s) && !WorldRegistry.isMmoBeyondADoor(z.name))
     val candidates = servers().filter { s =>
       val until = refusing.get(s)
       s.link.isOpen && !s.draining && room(s) > 0 && (until == null || now >= until.longValue)
@@ -894,8 +918,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
       val all = copies(name)
       val (empty, busy) = all.partition(load(_) == 0)
       val ahead =
-        // (none for a building's inside: a copy of it opens on the server its comer is on, as they come)
-        if (WorldRegistry.isMmoInterior(name) || busy.isEmpty || !busy.forall(pastNineTenths)) null
+        // (none for a building's inside or an adventure: a copy of it opens on the server its comer is on, as they come)
+        if (WorldRegistry.isMmoBeyondADoor(name) || busy.isEmpty || !busy.forall(pastNineTenths)) null
         else if (empty.nonEmpty) empty.head
         else openCopy(name, lobbyId)
       empty.foreach { z =>
@@ -972,7 +996,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     * no server has room to open (NO_ROOM). */
   private def shutWays(): Map[String, Byte] = {
     val withRoom = serverWithRoom() != null
-    // (Not a building's inside: its door never refuses for want of a seat or of room, `buildingFor`)
+    // (Not a building's inside or an adventure: its door never refuses for want of a seat or of room, `buildingFor`,
+    // `adventureFor`)
     WorldRegistry.MmoZones.iterator.flatMap { name =>
       val open = copies(name)
       if (open.isEmpty) { if (withRoom) None else Some(name -> CrossingWord.NO_ROOM) }
@@ -1076,16 +1101,22 @@ object ZoneDirector {
    * its pad), and carried to the copy's server in "open" (ZoneSpec.seats, its lobby's seats there).
    *
    * The inside of a town's building (WorldRegistry.MmoInteriors: design/mmo.md, *Buildings*) seats
-   * [[BuildingSeats]], a room's worth: a full one has a copy opened beside it as any zone does.
+   * [[BuildingSeats]], a room's worth: a full one has a copy opened beside it as any zone does. An adventure
+   * (WorldRegistry.MmoAdventures: *Adventures*) seats [[AdventureSeats]], a party: a copy is a party's own.
    */
   val Seats: Map[String, Int] =
-    (WorldRegistry.MmoZones.map(_ -> 600) ++ WorldRegistry.MmoInteriors.map(_ -> BuildingSeats)).toMap
+    (WorldRegistry.MmoZones.map(_ -> 600) ++ WorldRegistry.MmoInteriors.map(_ -> BuildingSeats) ++
+      WorldRegistry.MmoAdventures.map(_ -> AdventureSeats)).toMap
 
   /** What a copy of a building's inside seats: a hundred, which is a crowd in a room of six hundred to
     * twelve hundred cells of floor, where a zone's 600 have a region and its wilds (my call, unmeasured: a
     * room is a thousand cells or so against a zone's quarter of a million, and what a server pays is its
     * players, not its ground). */
   def BuildingSeats: Int = 100
+
+  /** What a copy of an adventure seats: a party of players, the most there is (Parties.MostPlayers), each with their
+    * hirelings, who take no seat. Nobody else ever goes into a party's copy (`adventureFor`). */
+  def AdventureSeats: Int = com.gridgame.common.model.Parties.MostPlayers
 
   /** What a copy of the zone of this name seats. */
   def seatsOf(zone: String): Int = Seats.getOrElse(zone, 600)
@@ -1111,9 +1142,10 @@ object ZoneDirector {
           each(z) = number(n, z)
       }
     }
-    // (A number for every zone is every zone of the nine's: a building's inside keeps its own unless named)
+    // (A number for every zone is every zone of the nine's: a building's inside and an adventure keep their own unless
+    // named)
     val seats = WorldRegistry.MmoAllZones.map { z =>
-      z -> each.getOrElse(z, if (WorldRegistry.isMmoInterior(z)) seatsOf(z) else every.getOrElse(seatsOf(z)))
+      z -> each.getOrElse(z, if (WorldRegistry.isMmoBeyondADoor(z)) seatsOf(z) else every.getOrElse(seatsOf(z)))
     }.toMap
     zone => seats.getOrElse(zone, every.getOrElse(seatsOf(zone)))
   }

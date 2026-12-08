@@ -289,6 +289,9 @@ trait MatchProgress { this: GameClient =>
       case GameEvent.SIGHT => heardSight(packet)
       case GameEvent.OUT_OF_SIGHT => heardOutOfSight(packet.getPlayerId, packet.getSequenceNumber)
 
+      // An adventure's waves, as they stand (AdventureWaves)
+      case GameEvent.WAVE => heardWave(packet)
+
       case _ =>
         println(s"GameClient: Unknown game event ${packet.getEventType}")
     }

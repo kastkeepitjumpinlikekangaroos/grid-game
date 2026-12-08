@@ -6,8 +6,10 @@ import com.gridgame.common.model._
 import java.util.UUID
 
 /** One mob of a world: the player it is in the match, where it lives, and what it is doing. All of
-  * it but `player` and its home is the mobs' clock's own (Mobs.tickMobs). */
-private[server] final class MobState(val player: Player, val kind: CharacterDef, val homeX: Int, val homeY: Int) {
+  * it but `player` and its home is the mobs' clock's own (Mobs.tickMobs). `marching`: one of an adventure's
+  * waves (Waves), which drops nothing and counts toward no quest. */
+private[server] final class MobState(val player: Player, val kind: CharacterDef, val homeX: Int, val homeY: Int,
+                                     val marching: Boolean = false) {
   /** Who it is after, or null. */
   var target: Player = _
   /** With nobody to go after and away from home: walking back. */
@@ -45,9 +47,11 @@ private[server] final class MobState(val player: Player, val kind: CharacterDef,
 
 /** A camp of a world's map with its mobs: awake while anyone is near enough to be told of them.
   * `guard` is the camp round the zone's chest (Chests), made as the chest is put down and
-  * `dismissed` as it is opened: nothing more is thought of a dismissed camp, and its dead stay dead. */
+  * `dismissed` as it is opened: nothing more is thought of a dismissed camp, and its dead stay dead.
+  * `marching` is a wave of an adventure's (Waves): it has no leash and no reach, goes after the nearest of
+  * everyone in the world wherever they are, slowly until it is near them, and its dead stay dead. */
 private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val mobs: Array[MobState],
-                                    val guard: Boolean = false) {
+                                    val guard: Boolean = false, val marching: Boolean = false) {
   @volatile var dismissed = false
   var awake = false
   // This look's: is anyone within Mob.WakeCells of its middle, and who is near enough to go after
@@ -96,6 +100,9 @@ trait Mobs { this: GameInstance =>
   // The chest's guards (standGuard), by their kind's character id: made the first time a chest is
   // guarded by that kind, the same ones every time after
   private var guards: Map[Byte, Array[Player]] = Map.empty
+  // An adventure's waves' mobs (standWave), by their kind's character id: made as a wave first needs more of
+  // its kind than have been made, the same ones every wave after
+  private var marchers: Map[Byte, Array[Player]] = Map.empty
   /** What a mob's stroll and its pauses are drawn from: a test's own, for a world played the same twice. */
   private[server] var mobRandom = new java.util.Random()
 
@@ -116,6 +123,9 @@ trait Mobs { this: GameInstance =>
   /** How many of the world's mobs are alive, and how many of its camps are awake. */
   private[server] def mobsAlive: Int = { var n = 0; camps.foreach(_.mobs.foreach(m => if (!m.player.isDead) n += 1)); n }
   private[server] def campsAwake: Int = camps.count(_.awake)
+
+  /** Is `id` one of an adventure's waves' mobs (Waves)? Any thread: a death asks it (Lives.mobKilled). */
+  private[game] def isMarcher(id: UUID): Boolean = { val m = byId.getOrElse(id, null); m != null && m.marching }
 
   /** Where the mob `id` lives, or null for anyone who is no mob of this world. */
   private[server] def mobHome(id: UUID): Position = {
@@ -236,6 +246,70 @@ trait Mobs { this: GameInstance =>
     if (cs.exists(c => c.guard && c.dismissed)) camps = cs.filterNot(c => c.guard && c.dismissed)
   }
 
+  /**
+   * A wave of an adventure's (Waves): `homes.length` of `kind` standing at `homes`, in the hall's far end, a camp of
+   * their own (`camp`, round them) that marches (`MobCamp.marching`), in place of the wave before (every one of which
+   * is dead by now: Waves stands a wave only once the last is cleared, or has had it fall: `dismissWave`). A kind's
+   * mobs are the same every wave: made as a wave first needs more of them than have been made, the rest brought back
+   * at their new homes, whole, as a respawn brings back the dead. Returns the camp. On the mobs' clock.
+   */
+  private[game] def standWave(kind: CharacterDef, camp: Camp, homes: Array[Position]): MobCamp = {
+    var states = byId
+    var ofKind = marchers.getOrElse(kind.id.id, Array.empty[Player])
+    val before = ofKind.length
+    val mobs = homes.zipWithIndex.map { case (home, i) =>
+      val p =
+        if (i < before) ofKind(i)
+        else {
+          val id = Mob.id(mobsMade)
+          mobsMade += 1
+          val made = new Player(id, kind.displayName, home, Player.generateColorFromUUID(id), kind.maxHealth, kind.maxHealth)
+          made.setCharacterId(kind.id.id)
+          registry.add(made)
+          ofKind :+= made
+          made
+        }
+      val m = new MobState(p, kind, home.getX, home.getY, marching = true)
+      states += p.getId -> m
+      m
+    }
+    marchers += kind.id.id -> ofKind
+    val made = new MobCamp(camp, kind, mobs, marching = true)
+    byId = states
+    camps = camps.filterNot(_.marching) :+ made
+    var i = 0
+    while (i < Math.min(before, mobs.length)) {
+      val p = mobs(i).player
+      if (p.isDead) respawn(p.getId)
+      else {
+        // Alive still (a wave stood over one not cleared: a test's): moved, and whole
+        placeByServer(p, mobHome(p.getId))
+        p.synchronized { if (!p.isDead) p.setHealth(p.getMaxHealth) }
+        broadcastToInstance(stateUpdate(p))
+      }
+      i += 1
+    }
+    i = 0
+    while (i < mobs.length) { mobs(i).lastStep = GameClock.now(); mobs(i).healthSeen = mobs(i).player.getHealth; i += 1 }
+    made
+  }
+
+  /** The wave in the hall is done with (its party fell, or left: Waves): every one of it still standing falls where it
+    * stands, and it is no camp of the world's any more. On the mobs' clock. */
+  private[game] def dismissWave(): Unit = {
+    val cs = camps
+    cs.foreach { c =>
+      if (c.marching) c.mobs.foreach { m =>
+        val p = m.player
+        if (!p.isDead) {
+          p.synchronized { p.setHealth(0) }
+          broadcastToInstance(stateUpdate(p))
+        }
+      }
+    }
+    if (cs.exists(_.marching)) camps = cs.filterNot(_.marching)
+  }
+
   /** The cells of a camp its mobs may live on, in the order they are taken: open ground of the
     * zone's own with open ground all round it, on no gate's pad, the first `camp.count` of them as
     * far apart as there is room for (Mobs.HomesApart cells from one another, or failing that fewer,
@@ -285,6 +359,7 @@ trait Mobs { this: GameInstance =>
     camps = Mobs.NoCamps
     byId = Map.empty
     guards = Map.empty
+    marchers = Map.empty
     mobsMade = 0
   }
 
@@ -298,6 +373,8 @@ trait Mobs { this: GameInstance =>
     val look = now - thoughtAt >= Mobs.ThinkMs || now < thoughtAt
     // The zone's chest, which is put down from this clock since its guards are a camp of it (Chests)
     if (look) chestLook(now)
+    // ...and an adventure's waves, each a camp of it (Waves)
+    if (look) waveLook(now)
     val cs = camps
     if (look) {
       thoughtAt = now
@@ -341,7 +418,11 @@ trait Mobs { this: GameInstance =>
           val dx = pos.getX - c.camp.x
           val dy = pos.getY - c.camp.y
           val d2 = dx * dx + dy * dy
-          if (d2 <= Mobs.WakeSq) {
+          // (A wave of an adventure's is after everyone in the world, wherever they are)
+          if (c.marching) {
+            c.someoneNear = true
+            if (worthChasing(p)) c.inReach.add(p)
+          } else if (d2 <= Mobs.WakeSq) {
             c.someoneNear = true
             if (d2 <= Mobs.LeashSq && worthChasing(p)) c.inReach.add(p)
           }
@@ -388,7 +469,7 @@ trait Mobs { this: GameInstance =>
       val c = cs(i)
       val cx = (c.camp.x - x).toLong
       val cy = (c.camp.y - y).toLong
-      if (c.awake && !c.dismissed && cx * cx + cy * cy <= reachSq) {
+      if (c.awake && !c.dismissed && (c.marching || cx * cx + cy * cy <= reachSq)) {
         var k = 0
         while (k < c.mobs.length) {
           val m = c.mobs(k)
@@ -453,7 +534,7 @@ trait Mobs { this: GameInstance =>
         m.returning = false
         m.strollX = Mobs.Nowhere
         m.clearRoute()
-      } else if (now - m.diedAt >= Mob.RespawnMs) {
+      } else if (!c.marching && now - m.diedAt >= Mob.RespawnMs) {
         // A chest's guard comes back only while its chest stands, and whoever is in sight of the
         // chest is told it is guarded again (Chests)
         val back = if (c.guard) guardComesBack(c, p) else { respawn(p.getId); true }
@@ -476,7 +557,7 @@ trait Mobs { this: GameInstance =>
     if (hadTarget && !stillAfter(c, m.target)) m.target = null
     val cx = pos.getX - c.camp.x
     val cy = pos.getY - c.camp.y
-    if (cx * cx + cy * cy > Mobs.ChaseSq) {
+    if (!c.marching && cx * cx + cy * cy > Mobs.ChaseSq) {
       // As far out as it chases anyone (led there, thrown or dragged): it gives up whoever it was after,
       // and goes home
       m.target = null
@@ -484,7 +565,9 @@ trait Mobs { this: GameInstance =>
     } else {
       // The nearest it would set upon: anyone within its own reach, or, hurt, whoever is near enough
       // to have done it. One much nearer than whoever it is after takes their place
-      val reach = if (hurt) Math.max(Mob.ProvokedCells.toFloat, m.kind.mob.aggroCells) else m.kind.mob.aggroCells
+      val reach =
+        if (c.marching) Mobs.Anywhere
+        else if (hurt) Math.max(Mob.ProvokedCells.toFloat, m.kind.mob.aggroCells) else m.kind.mob.aggroCells
       val near = nearestInReach(c, pos, reach)
       if (near != null && (near ne m.target) &&
           (m.target == null || distSq(pos, near.getPosition) < Mobs.SwitchShare * distSq(pos, m.target.getPosition))) {
@@ -499,16 +582,17 @@ trait Mobs { this: GameInstance =>
       m.returning = false
       m.strollX = Mobs.Nowhere
       strike(m, now)
-    } else {
+    } else if (!c.marching) {
       if (hadTarget) { m.returning = true; m.clearRoute() }
       mend(m, now)
-    }
+    } else if (hadTarget) m.clearRoute()
   }
 
   /** Is `t` still someone this camp's mobs go after: in the world as they were, alive, and within
     * as far as its mobs chase anyone from the camp's middle (Mob.ChaseCells)? */
   private def stillAfter(c: MobCamp, t: Player): Boolean = {
     if ((registry.get(t.getId) ne t) || !worthChasing(t)) return false
+    if (c.marching) return true
     val pos = t.getPosition
     val dx = pos.getX - c.camp.x
     val dy = pos.getY - c.camp.y
@@ -603,7 +687,14 @@ trait Mobs { this: GameInstance =>
     val p = m.player
     val pace = Movement.stepIntervalMs(m.kind.moveSpeed, charging = false, chargeLevel = 0, phased = p.isPhased,
       speedBoost = p.hasSpeedBoost, slowed = p.isSlowed, slowMultiplier = p.getSlowMultiplier)
-    if (m.target != null || m.returning) pace.toLong
+    if (m.target != null && m.marching) {
+      // One of a wave marches at whoever it is after, until it is near them (Adventure.MarchCells)
+      val at = p.getPosition
+      val to = m.target.getPosition
+      val dx = (to.getX - at.getX).toLong
+      val dy = (to.getY - at.getY).toLong
+      if (dx * dx + dy * dy > Mobs.MarchSq) Math.round(pace * Adventure.MarchPace) else pace.toLong
+    } else if (m.target != null || m.returning) pace.toLong
     else Math.max(pace.toLong, Math.min(Math.round(pace * Mob.StrollPace), Mob.StrollSlowestMs))
   }
 
@@ -732,6 +823,8 @@ trait Mobs { this: GameInstance =>
   /** How far from its camp's middle (squared) a mob standing at (x, y) may step: a step past where
     * it gives up a chase, or, thrown or dragged further out than that, no further than it is. */
   private def roamSq(c: MobCamp, x: Int, y: Int): Int = {
+    // (A wave of an adventure's goes anywhere in its hall)
+    if (c.marching) return Int.MaxValue
     val dx = x - c.camp.x
     val dy = y - c.camp.y
     Math.max(Mobs.RoamSq, dx * dx + dy * dy)
@@ -894,6 +987,9 @@ object Mobs {
   private[server] val NoWayMs: Long = 400L
 
   private[game] val Nowhere: Int = Int.MinValue
+  /** How far a wave of an adventure's looks for whoever to go after: anywhere (its hall). */
+  private[game] val Anywhere: Float = 100000f
+  private[game] val MarchSq: Long = Adventure.MarchCells.toLong * Adventure.MarchCells
   private[game] val NoCamps: Array[MobCamp] = Array.empty
   private[game] val WakeSq: Int = Mob.WakeCells * Mob.WakeCells
   private[game] val LeashSq: Int = Mob.LeashCells * Mob.LeashCells

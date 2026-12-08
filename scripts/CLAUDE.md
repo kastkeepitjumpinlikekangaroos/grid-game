@@ -9,6 +9,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
 | the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its zones (fourteen), `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (42, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
+| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the twenty-eight wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
@@ -1270,6 +1271,33 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
     tavern's one (`KEPT`), its keeper, on open floor with a counter or a stall in front of them, floor walked
     to from the room before it within a talk of them (`TALK_CELLS`), three cells from every spawn point; a bank
     nobody. Run it after generate_realm.py whenever a town's doors move.
+- **Each wonder's door down into its adventure** (`Block.place_adventure_doors`, the very last step of a block;
+  design/mmo.md, *Adventures*): a pad of the gates' rune floor (`ADVENTURE_PAD`, 56) three cells by two, a gate with
+  `door` named for the wonder's key and leading to `<zone>_<wonder>`'s door out, after the town's three doors in the
+  zone's gates. **Laid last, on open ground that stays open ground, so nothing else in a zone moves for it** (each zone's
+  map, made again with them, differed in its two pads' twelve cells and its gates' list alone). Found, not laid by hand:
+  in the wonder's disc, `ADVENTURE_FROM_EDGE` (3) in from its edge if there is room, else no more than `ADVENTURE_BEYOND`
+  (10) past it; on the roomy ground and on no road or trail, open ground a cell all round it and round its arrival
+  (`ADVENTURE_ARRIVE`, 3 cells toward +y: down the screen, in sight); out from under every landmark's picture of the
+  wonder, its rectangle on the screen from the index (the ground is drawn before them); `CAMP_CLEAR` from every camp's
+  middle, and from every spot for the chest where it can be (`map_audit.chest_problems` passes over a wonder's door, which
+  its wonder keeps apart from them); and **walked round** (`walked_round`: the ground round the wonder audited again with
+  the pad as cover is no tighter, no more of it behind a choke, none of it out of reach of the arrival). Of those, the
+  nearest the wonder's middle. Fourteen of the twenty-eight first spots narrowed a way (the Moon Lotus's on its
+  boardwalk) before that rule, which is why it is there. Then the doors' rules again (`map_audit.door_problems`), and the
+  camps' and the chest's with the new arrivals.
+- **The adventures' halls** (`scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, 28 in a second, after
+  generate_realm.py, whose zones it reads; design/mmo.md, *Adventures*): one plan for now, a cut-away room as an inside
+  is, `HALL_W` (21) cells of floor across and `HALL_L` (120) long, running up the screen from its door (a doorway three
+  wide of rune floor in its near wall, against the map's edge, its one gate `door` leading back to the wonder's door),
+  pairs of pillars every `PILLARS` (24) cells, lights against its side walls every `LIGHTS` (12), in its zone's stone
+  (`generate_interiors.THEMES`, its town's bank's walls, floor and light); arrival four cells in, eight spawn points near
+  the door, its one region the hall named beneath its wonder (`title_of`, as `WorldRegistry.mmoZoneTitle` names it), and
+  `waves`: the mobs (its zone's camps' kinds, its wonder's nearest camp's first, then by their nearest camp) and the
+  rectangle of its far end, `WAVE_ROWS` (8) deep, where each wave begins. Held before writing to the maps' rules and a
+  hall's (`map_audit.door_problems`: an inside's, with rune floor for threshold and nobody in it), its door paired with
+  the wonder's in the zone as written, and its waves' (every mob one its zone's camps hold, where they begin open floor
+  half the hall from the door). A wonder's door is matched to its wonder as the one nearest it.
 - **Checked before writing**, every zone, on its own ground (a block is audited before it has an
   apron, and `map_audit.py` reads only what is in a file's `bounds`): every spawn point on open
   ground with open ground a cell all round it (the Colony's pods have no more) and in its region, the
