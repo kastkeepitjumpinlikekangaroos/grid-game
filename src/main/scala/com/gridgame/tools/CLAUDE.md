@@ -72,7 +72,8 @@ What the tool takes care of:
 
 A new record kind goes in `Recording.scala`, then `ReportRecording.KnownKinds`, `ReportTimeline` and,
 if it is a table's, `ReportTables`; a new packet type in `ReportPackets.fields` (until it is, its
-line is the packet's own `toString`). `ReportToolTest` reads a synthetic report with every kind of
+line is the packet's own `toString`, and `ReportPacketsTest` fails), and a new action, source or word of one in
+its names (`goldAction`, `goldSource`, `gameEvent`, `partyWord`: a bare number until it is). `ReportToolTest` reads a synthetic report with every kind of
 record, two version 1 segments with the ones between them missing, a record cut short, a kind it
 doesn't know, a redacted packet, one that won't decode and a name that climbs out of the folder; and
 one as the client writes them now: compressed segments (one closed, one cut partway through a batch),

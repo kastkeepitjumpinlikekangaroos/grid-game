@@ -3,7 +3,7 @@ package com.gridgame.tools
 import com.gridgame.common.WorldRegistry
 import com.gridgame.common.diagnostics.Recording
 import com.gridgame.common.diagnostics.Recording.{FrameRecord, InputDevice, InputRecord, NoticedKind, NoticedRecord, StateRecord}
-import com.gridgame.common.model.{CharacterDef, ItemType, MatchOpening, ProjectileDef, QuestDef, QuestState, TrapDef}
+import com.gridgame.common.model.{Arena, CharacterDef, ItemType, MatchOpening, Parties, ProjectileDef, QuestDef, QuestState, TrapDef, WaveWord}
 import com.gridgame.common.protocol._
 
 import java.util.{Locale, UUID}
@@ -157,7 +157,8 @@ object ReportPackets {
   def gameEvent(e: Byte): String = named(e, GameEvent.KILL.toInt -> "KILL", GameEvent.TIME_SYNC.toInt -> "TIME_SYNC",
     GameEvent.GAME_OVER.toInt -> "GAME_OVER", GameEvent.SCORE_ENTRY.toInt -> "SCORE_ENTRY", GameEvent.SCORE_END.toInt -> "SCORE_END",
     GameEvent.RESPAWN.toInt -> "RESPAWN", GameEvent.MATCH_OPENING.toInt -> "MATCH_OPENING", GameEvent.MATCH_INFO.toInt -> "MATCH_INFO",
-    GameEvent.SIGHT.toInt -> "SIGHT", GameEvent.OUT_OF_SIGHT.toInt -> "OUT_OF_SIGHT")
+    GameEvent.SIGHT.toInt -> "SIGHT", GameEvent.OUT_OF_SIGHT.toInt -> "OUT_OF_SIGHT", GameEvent.CROSSING.toInt -> "CROSSING",
+    GameEvent.WAVE.toInt -> "WAVE")
 
   def authAction(a: Byte): String = named(a, AuthAction.LOGIN.toInt -> "LOGIN", AuthAction.SIGNUP.toInt -> "SIGNUP",
     AuthAction.REFRESH.toInt -> "REFRESH", AuthAction.LOGOUT.toInt -> "LOGOUT", AuthAction.UPLOAD.toInt -> "UPLOAD")
@@ -189,10 +190,20 @@ object ReportPackets {
 
   def goldAction(a: Byte): String = named(a, GoldAction.PURSE.toInt -> "PURSE", GoldAction.CHEST.toInt -> "CHEST",
     GoldAction.OPENED.toInt -> "OPENED", GoldAction.OPEN.toInt -> "OPEN", GoldAction.REFUSED.toInt -> "REFUSED",
-    GoldAction.PILE.toInt -> "PILE", GoldAction.TAKEN.toInt -> "TAKEN")
+    GoldAction.PILE.toInt -> "PILE", GoldAction.TAKEN.toInt -> "TAKEN", GoldAction.BUY.toInt -> "BUY",
+    GoldAction.BUY_REFUSED.toInt -> "BUY_REFUSED", GoldAction.DRINK.toInt -> "DRINK", GoldAction.DRANK.toInt -> "DRANK",
+    GoldAction.DRINK_REFUSED.toInt -> "DRINK_REFUSED", GoldAction.HIRE.toInt -> "HIRE", GoldAction.HIRE_REFUSED.toInt -> "HIRE_REFUSED",
+    GoldAction.HIRELING.toInt -> "HIRELING", GoldAction.DISMISS.toInt -> "DISMISS")
 
   def goldSource(s: Byte): String = named(s, GoldSource.SYNC.toInt -> "told again", GoldSource.GROUND.toInt -> "picked up off the ground",
-    GoldSource.QUEST.toInt -> "a quest paid it", GoldSource.CHEST.toInt -> "from the chest", GoldSource.DROPPED.toInt -> "dropped by dying")
+    GoldSource.QUEST.toInt -> "a quest paid it", GoldSource.CHEST.toInt -> "from the chest", GoldSource.DROPPED.toInt -> "dropped by dying",
+    GoldSource.SPENT.toInt -> "spent in a shop", GoldSource.DRANK.toInt -> "spent on a drink", GoldSource.HIRED.toInt -> "spent on a hire",
+    GoldSource.STAKED.toInt -> "put into a pit's book", GoldSource.BOOK.toInt -> "paid by a pit's book")
+
+  def partyWord(w: Int): String = named(w, Parties.Word.Asked -> "asked", Parties.Word.AskSent -> "the ask went",
+    Parties.Word.Joined -> "joined", Parties.Word.Left -> "left", Parties.Word.PutOut -> "put out",
+    Parties.Word.Declined -> "said no", Parties.Word.Leads -> "leads now", Parties.Word.Refused -> "refused",
+    Parties.Word.YouJoined -> "you joined")
 
   def chatScope(s: Byte): String = named(s, ChatScope.LOBBY.toInt -> "lobby", ChatScope.GAME.toInt -> "game", ChatScope.TEAM.toInt -> "team")
 
@@ -315,6 +326,13 @@ object ReportPackets {
         case GameEvent.MATCH_INFO => s"match ${Option(g.getTargetId).map(_.toString).getOrElse("-")} (game ${g.getGameId})"
         case GameEvent.SIGHT => s"the server has us in sight cell (${g.getSpawnX},${g.getSpawnY})"
         case GameEvent.OUT_OF_SIGHT => s"$subject is out of our sight"
+        case GameEvent.CROSSING =>
+          val zone = com.gridgame.common.WorldRegistry.MmoAllZones.lift(g.getTeamId & 0xFF).getOrElse(s"zone ${g.getTeamId & 0xFF}")
+          s"crossing: ${CrossingWord.nameOf(g.getRank)} ($zone)"
+        case GameEvent.WAVE =>
+          val word = named(g.getRank, WaveWord.COMING.toInt -> "coming", WaveWord.UNDER_WAY.toInt -> "under way",
+            WaveWord.CLEARED.toInt -> "cleared", WaveWord.FALLEN.toInt -> "the party fell")
+          s"wave ${g.getKills}: $word, ${g.getDeaths} left, the next in ${g.getRemainingSeconds}s"
         case e => s"event $e: game ${g.getGameId} ${g.getRemainingSeconds}s ${g.getKills}/${g.getDeaths} ${names(g.getTargetId)}"
       }
       (gameEvent(g.getEventType), "", "", detail)
@@ -379,6 +397,16 @@ object ReportPackets {
         case GoldAction.CHEST => (goldAction(g.getAction), "", at, s"chest ${g.getChest} stands here, ${g.getWord} of its guards alive")
         case GoldAction.OPENED => (goldAction(g.getAction), "", at, s"chest ${g.getChest} opened: ${g.getAmount} gold in it")
         case GoldAction.REFUSED => (goldAction(g.getAction), "", "", s"chest ${g.getChest}: ${ChestRefusal.nameOf(g.getWord)}")
+        case GoldAction.BUY => (goldAction(g.getAction), "", "", s"asks for ${item(g.getItem)} at ${g.getPrice} gold")
+        case GoldAction.BUY_REFUSED | GoldAction.DRINK_REFUSED | GoldAction.HIRE_REFUSED =>
+          (goldAction(g.getAction), "", "", s"refused: ${ShopRefusal.nameOf(g.getWord)}")
+        case GoldAction.DRINK => (goldAction(g.getAction), "", "", s"asks for drink ${g.getItem} at ${g.getPrice} gold")
+        case GoldAction.DRANK => (goldAction(g.getAction), "", at, s"drank drink ${g.getItem}: drunk for ${g.getDrunkMs}ms")
+        case GoldAction.HIRE => (goldAction(g.getAction), "", "", s"asks to hire ${names(g.getWho)} at ${g.getPrice} gold")
+        case GoldAction.HIRELING =>
+          (goldAction(g.getAction), "", "", s"place ${g.getPlace}: ${HireChange.nameOf(g.getWord)}, ${names(g.getWho)} " +
+            s"as ${character(g.getLook)}, ${g.getHireMs}ms of the hire left")
+        case GoldAction.DISMISS => (goldAction(g.getAction), "", "", s"lets the hireling in place ${g.getPlace} go")
         case _ => (goldAction(g.getAction), "", "", s"chest ${g.getChest}")
       }
 
@@ -394,6 +422,56 @@ object ReportPackets {
         case _ => s"report $id"
       }
       (reportAction(r.getAction), "", "", detail)
+
+    case m: MatchAssignPacket =>
+      if (m.getPart == MatchAssignPart.ADDRESS)
+        ("ADDRESS", "", "", s"to ${Option(m.getAddress).map(_.getHostAddress).getOrElse("-")}:${m.getPort}" +
+          s" (the host we logged in to: ${m.getAddress != null && m.getAddress.isAnyLocalAddress}), its key ${hex(Option(m.getKeyHash).getOrElse(Array.emptyByteArray))}")
+      else ("IDENTITY", "", "", "(the ticket is never shown)")
+
+    case a: ArenaPacket =>
+      val detail = a.getAction match {
+        case ArenaAction.POST => s"challenges the room: kind ${a.getKind}"
+        case ArenaAction.JOIN => s"takes a seat on side ${a.getSide}"
+        case ArenaAction.UNSEAT => "gives up their seat"
+        case ArenaAction.CALL_OFF => "calls the challenge off"
+        case ArenaAction.BEGIN => "begins the free-for-all"
+        case ArenaAction.WATCH => "asks to watch the bout"
+        case ArenaAction.LEAVE => "leaves the bout"
+        case ArenaAction.OFFER => s"offers ${Arena.Ladder.lift(a.getOdds).getOrElse("?")} on side ${a.getSide}, ${a.getGold} gold behind it"
+        case ArenaAction.BACK => s"backs offer #${a.getOffer} with ${a.getGold} gold"
+        case ArenaAction.WITHDRAW => s"takes offer #${a.getOffer} off"
+        case ArenaAction.STATE =>
+          s"the pit: phase ${a.getPhase} kind ${a.getKind} winner ${a.getWinner} map ${a.getMap} ${a.getMsLeft}ms left, version " +
+            s"${a.getVersion}, ${a.getSeatCount} seats ${a.getOfferCount} offers ${a.getBetCount} bets${if (a.isWatchable) ", watchable" else ""}"
+        case ArenaAction.SEAT => s"""seat ${a.getSeat} side ${a.getSide}: "${Clean.line(a.getName)}" ${character(a.getCharacter)} flags ${a.getFlags}"""
+        case ArenaAction.OFFER_STATE =>
+          s"""offer #${a.getOffer} by "${Clean.line(a.getName)}": ${Arena.Ladder.lift(a.getOdds).getOrElse("?")} on side ${a.getSide}, """ +
+            s"${a.getLeft} of ${a.getPosted} left, ${a.getMatched} matched"
+        case ArenaAction.BET => s"""a bet by "${Clean.line(a.getName)}" on offer #${a.getOffer}: ${a.getStake} to win ${a.getProfit}"""
+        case ArenaAction.END => s"the pit's version ${a.getVersion} told whole"
+        case ArenaAction.WORD =>
+          s"the book: ${Arena.Word.nameOf(a.getWord)}${if (a.getWord == Arena.Word.Refused) s" (${Arena.Refusal.nameOf(a.getWhy)})" else ""}, " +
+            s"${a.getGold} gold, net ${a.getNet}"
+        case _ => ""
+      }
+      (ArenaAction.nameOf(a.getAction), "", "", detail)
+
+    case p: PartyPacket =>
+      val detail = p.getAction match {
+        case PartyAction.ASK => s"asks ${names(p.getWho)} to join"
+        case PartyAction.ANSWER => s"answers ${names(p.getWho)}: ${if (p.isYes) "yes" else "no"}"
+        case PartyAction.LEAVE => "leaves the party"
+        case PartyAction.PUT_OUT => s"puts ${names(p.getWho)} out"
+        case PartyAction.MEMBER =>
+          s"""a member: ${names(p.getWho)} "${Clean.line(p.getName)}" ${character(p.getCharacter)} in zone ${p.getZone}"""
+        case PartyAction.END => s"the party told whole: ${p.getCount} in it"
+        case PartyAction.WORD =>
+          s"""${partyWord(p.getWord)}${if (p.getWord == Parties.Word.Refused) s" (${Parties.Refusal.nameOf(p.getWhy)})" else ""}: """ +
+            s"""${names(p.getWho)} "${Clean.line(p.getName)}""""
+        case _ => ""
+      }
+      (PartyAction.nameOf(p.getAction), "", "", detail)
 
     case other => ("", "", "", Clean.line(other.toString))
   }

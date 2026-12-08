@@ -23,3 +23,15 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The report reader's word on every packet a recording can hold: every type described, the MMO's actions named
+scala_junit_test(
+    name = "report_packets_test",
+    srcs = ["ReportPacketsTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/common",
+        "//src/main/scala/com/gridgame/tools:report_tool",
+        "@maven//:junit_junit",
+    ],
+)

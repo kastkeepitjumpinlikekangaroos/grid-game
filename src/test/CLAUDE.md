@@ -705,6 +705,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   health must be what the roster says (see *Website*). `ReportToolTest` reads a problem report made
   for it (segments 0 and 3, every kind of record, a record cut short, a redacted packet) into its
   summary, timeline and tables, its windows round a mark, and a note of the segments left out.
+  `ReportPacketsTest` is its word on every packet: each of the 28 types described in words of its own (never the
+  packet's toString, which a type `ReportPackets.fields` hasn't is shown as), every gold action and source, game event
+  and party word named, each of the gold's, the pit's, the party's packets and a crossing's and a wave's saying what it
+  did, a MATCH_ASSIGN's ticket and every token never shown, and bytes that aren't a packet shown as bytes. It found
+  MATCH_ASSIGN, ARENA and PARTY shown as their toString, and nine gold actions, five sources and two events as numbers.
 - Problem reports (design/diagnostics.md). `RecordingTest` (common/diagnostics) is a recording's
   segment read back as written, and what is kept of one cut short. In `client/diagnostics`, each with
   a `Diagnostics` of its own in a folder of the test's own (`install(Nil, Some(dir), teeConsole =
