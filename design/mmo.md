@@ -3969,7 +3969,11 @@ settled every way paying out exactly what was put in, and who won, a side none o
 match servers of the test's: one challenge at a time, its seats, a lapse, a fighter leaving the tavern, every refusal's
 gold given back, the book closing, the bout launched as a lobby of the arenas' and watched, a forfeit ending a bout one
 side is left standing in, every fighter leaving it or its server lost giving everything back, the book's word to
-someone away kept until they arrive); `GameClientPitTest` (client/: the pit taken whole at its END, asking only in a
+someone away kept until they arrive, a seat given up, a call-off and a begin only the challenger's while it gathers, an
+offer taken off, one asked out who couldn't be taken); `ArenasTest` (server/, the zone's side: a request held to a
+tavern, the living and a kind there is and sent on; a stake out of the purse at once within the book's bounds, and
+every coin back with nobody keeping the pit; the pit told the room and an arrival; the book's word paid before it is
+said; out to a bout as through a door, the dead once they are back); `GameClientPitTest` (client/: the pit taken whole at its END, asking only in a
 tavern and with the gold, a trip to a bout and back, watching with the keys only changing whom we watch, leaving a bout
 for the tavern, the card through B); `PacketRoundTripTest` (ARENA); and `TavernPitTest` (e2e: a GameServer started
 alone and three real clients in the Citadel's tavern, a duel challenged, refusals with their gold back, odds offered and

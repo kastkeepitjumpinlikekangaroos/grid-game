@@ -12,6 +12,7 @@ import org.junit.Test
 
 import java.util.UUID
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 /**
  * The central server's side of the taverns' pits (`ArenaDirector`; design/mmo.md, *The tavern's pit*), on a clock of the
@@ -329,5 +330,118 @@ class ArenaDirectorTest {
       zones.wordsTo(Dave).map(w => (w.word, w.pay)))
     director.arrived(Dave)
     assertEquals("once", 1, zones.wordsTo(Dave).size)
+  }
+
+  @Test def aSeatGivenUpIsFreeAgainAndTheChallengersGivenUpCallsItOff(): Unit = Sim() { _ =>
+    zones.inTavern(Alice, Bob, Carol)
+    ask(Alice, ArenaAction.POST, kind = Arena.Teams)
+    ask(Bob, ArenaAction.JOIN, side = 1)
+    ask(Carol, ArenaAction.UNSEAT)
+    assertEquals("Carol has no seat to give up", Arena.Refusal.NotSeated.toInt, lastWord(Carol).why)
+    ask(Bob, ArenaAction.UNSEAT)
+    assertEquals(Seq(Alice), director.bookOf(Tavern).fighters.map(_.player))
+    assertEquals("still gathering", Arena.Gathering, phase)
+    // Bob sits again, on the other side this time; then the challenger's seat given up calls it all off
+    ask(Bob, ArenaAction.JOIN, side = 0)
+    assertEquals(Seq(0, 0), director.bookOf(Tavern).fighters.map(_.side))
+    ask(Alice, ArenaAction.UNSEAT)
+    assertEquals(Arena.Idle, phase)
+    assertNull(director.bookOf(Tavern))
+    // Nothing to sit in now
+    ask(Bob, ArenaAction.JOIN, side = 1)
+    assertEquals(Arena.Refusal.NoChallenge.toInt, lastWord(Bob).why)
+  }
+
+  @Test def theChallengerCallsItOffWhileItGathersAndNotOnceTheBookIsOpen(): Unit = Sim() { _ =>
+    zones.inTavern(Alice, Bob, Carol, Dave)
+    ask(Alice, ArenaAction.POST, kind = Arena.Brawl)
+    ask(Bob, ArenaAction.JOIN)
+    ask(Alice, ArenaAction.CALL_OFF)
+    assertEquals(Arena.Idle, phase)
+    duel()
+    ask(Alice, ArenaAction.CALL_OFF)
+    assertEquals("the book open, it is past calling off", Arena.Refusal.Closed.toInt, lastWord(Alice).why)
+    ask(Alice, ArenaAction.UNSEAT)
+    assertEquals("nor any seat given up", Arena.Refusal.Closed.toInt, lastWord(Alice).why)
+    ask(Alice, ArenaAction.BEGIN)
+    assertEquals(Arena.Refusal.Closed.toInt, lastWord(Alice).why)
+    ask(Alice, ArenaAction.POST, kind = Arena.Duel)
+    assertEquals(Arena.Refusal.Busy.toInt, lastWord(Alice).why)
+    assertEquals(Arena.Betting, phase)
+  }
+
+  @Test def aFreeForAllBeginsOnItsChallengersWordWithThreeSeated(): Unit = Sim() { _ =>
+    zones.inTavern(Alice, Bob, Carol, Dave, Erin, Frank, Gail)
+    ask(Alice, ArenaAction.POST, kind = Arena.Brawl)
+    ask(Bob, ArenaAction.JOIN)
+    ask(Carol, ArenaAction.JOIN)
+    ask(Bob, ArenaAction.BEGIN)
+    assertEquals("only its challenger begins it", Arena.Refusal.NotYours.toInt, lastWord(Bob).why)
+    assertEquals(Arena.Gathering, phase)
+    ask(Alice, ArenaAction.BEGIN)
+    assertEquals(Arena.Betting, phase)
+    assertEquals("a side each", Seq(0, 1, 2), director.bookOf(Tavern).fighters.map(_.side))
+  }
+
+  @Test def sixSeatedBeginAFreeForAllByThemselvesAndASeventhHasNoSeat(): Unit = Sim() { _ =>
+    zones.inTavern(Alice, Bob, Carol, Dave, Erin, Frank, Gail)
+    ask(Alice, ArenaAction.POST, kind = Arena.Brawl)
+    Seq(Bob, Carol, Dave, Erin).foreach(ask(_, ArenaAction.JOIN))
+    assertEquals(Arena.Gathering, phase)
+    ask(Frank, ArenaAction.JOIN)
+    assertEquals(Arena.Betting, phase)
+    assertEquals(6, director.bookOf(Tavern).fighters.size)
+    ask(Gail, ArenaAction.JOIN)
+    assertEquals(Arena.Refusal.Closed.toInt, lastWord(Gail).why)
+  }
+
+  @Test def anOfferTakenOffGivesBackWhatNobodyBackedAndOnlyItsOwnersMayTakeItOff(): Unit = Sim() { _ =>
+    zones.inTavern(Erin)
+    duel()
+    ask(Carol, ArenaAction.WITHDRAW, offer = 1)
+    assertEquals("no such offer yet", Arena.Refusal.Gone.toInt, lastWord(Carol).why)
+    ask(Carol, ArenaAction.OFFER, side = 1, odds = Arena.Evens, gold = 200)
+    val offer = director.bookOf(Tavern).offers.head.id
+    ask(Dave, ArenaAction.BACK, offer = offer, gold = 50)
+    ask(Dave, ArenaAction.WITHDRAW, offer = offer)
+    assertEquals("not Dave's to take off", Arena.Refusal.Gone.toInt, lastWord(Dave).why)
+    zones.words.clear()
+    ask(Carol, ArenaAction.WITHDRAW, offer = offer)
+    assertEquals("what nobody backed of it back: 200 less the 50 Dave's stake wins at evens",
+      (Arena.Word.Withdrawn.toInt, 150), (lastWord(Carol).word, zones.paidTo(Carol)))
+    // Taken off, it covers nothing more: nobody backs it, and their stake comes back with the word
+    ask(Erin, ArenaAction.BACK, offer = offer, gold = 20)
+    assertEquals((Arena.Word.Refused.toInt, 20), (lastWord(Erin).word, lastWord(Erin).pay))
+    assertEquals("and it is not taken off twice", 150, { ask(Carol, ArenaAction.WITHDRAW, offer = offer); zones.paidTo(Carol) })
+  }
+
+  @Test def oneAskedOutWhoCouldNotBeTakenIsOutOfTheBout(): Unit = Sim() { clock =>
+    // A free-for-all of three: Carol's zone says she couldn't be taken ("arena-stay"), and it is fought by the two
+    zones.inTavern(Alice, Bob, Carol)
+    ask(Alice, ArenaAction.POST, kind = Arena.Brawl)
+    ask(Bob, ArenaAction.JOIN)
+    ask(Carol, ArenaAction.JOIN)
+    ask(Alice, ArenaAction.BEGIN)
+    clock.advance(director.bettingMs + 1)
+    director.tick()
+    assertEquals(Arena.Starting, phase)
+    Seq(Alice, Bob).foreach { p => zones.goneOut(p); director.onMessage(null, gone(p)) }
+    assertTrue("waiting for Carol", bouts.launched.isEmpty)
+    director.onMessage(null, com.gridgame.server.cluster.ZoneSpec.about("arena-stay", Zone, Carol, 1L))
+    assertEquals("launched with whoever went", 1, bouts.launched.size)
+    assertEquals(Set(Alice, Bob), bouts.launched.head._1.players.asScala.toSet)
+  }
+
+  @Test def aDuelOneOfWhomCouldNotBeTakenIsCalledOffAndTheOtherSentBack(): Unit = Sim() { clock =>
+    duel()
+    clock.advance(director.bettingMs + 1)
+    director.tick()
+    zones.goneOut(Alice)
+    director.onMessage(null, gone(Alice))
+    director.onMessage(null, com.gridgame.server.cluster.ZoneSpec.about("arena-stay", Zone, Bob, 1L))
+    assertTrue("one side left: no bout", bouts.launched.isEmpty)
+    assertEquals(Arena.Idle, phase)
+    director.tick()
+    assertEquals("Alice back in the tavern", Seq(Alice), zones.sentBack.toSeq)
   }
 }

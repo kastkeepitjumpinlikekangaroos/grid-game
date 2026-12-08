@@ -294,7 +294,17 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `server.cluster`) the central server's side on a clock of the test's own (`clocked`, its `tick(now)` run by the
   test; `bettingMs` and `resultMs` shortened), against a zones' director and match servers of the test's own
   (`ArenaZones`, `RemoteMatches`: what each was asked is kept for the test to read, a bout started, ended, lost or
-  left by calling the director as the match director would); `GameClientPitTest` (client/) a `TestClient` in a
+  left by calling the director as the match director would), every request's path among them (a seat given up, the
+  challenger's calling it off, a call-off or a begin only the challenger's and only while it gathers, a free-for-all
+  begun on their word with three or by itself with six, an offer taken off giving back what nobody backed and
+  nobody else's to take off, one asked out who couldn't be taken: "arena-stay"); `ArenasTest` (server/) the zone's
+  side, a `SimMatch` made `persistent` on a room said to be the Citadel's tavern (`ZoneRules.zoneName`) with the
+  central server a `ZoneRules` of the test's: a request held to a tavern, its asker alive and a kind there is, the rest
+  sent on as asked; a stake or odds' gold within the book's bounds and on its ladder, out of the purse at once and
+  refused without it; with nobody keeping the pit refused and every coin back; the pit told to the room and to an
+  arrival with its time worked out anew; the book's word paying before it is said; a fighter out as through a door,
+  carrying everything; the dead taken once back, but not once called off or past `Arena.StartingMs`. Seven rules of
+  each broken by hand, each caught. `GameClientPitTest` (client/) a `TestClient` in a
   tavern, the server's words made by hand (`ArenaPacket`s, a CROSSING, a GAME_STARTING), the real keyboard and
   mouse handlers with a `PitPanel`. End to end, `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
   server's bouts on its own match slots (`GameServer.OwnArenaSlots`), three real clients put in the Citadel's tavern

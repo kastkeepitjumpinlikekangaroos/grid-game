@@ -45,6 +45,8 @@ scala_library(
     ("escorts_test", "EscortsTest.scala", []),
     # The MMO's hirelings: one of a town's people hired, walking and fighting with their hirer, the hire's end
     ("hires_test", "HiresTest.scala", []),
+    # A tavern's pit, the zone's side: a request held here and sent on, its stake out of the purse, the pit told, out to a bout
+    ("arenas_test", "ArenasTest.scala", []),
     # The MMO's gold: what a mob drops and a quest pays, a purse carried through a gate, the zone's chest and its guards
     ("gold_test", "GoldTest.scala", []),
     # The MMO's shops: a keeper selling for gold, refused for each reason, two at once buying one; no items on a
