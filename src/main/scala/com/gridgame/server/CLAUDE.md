@@ -217,7 +217,9 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   that a player couldn't be taken in or is out, which leaves be a player it has sent in again since:
   design/mmo.md, *Going in, and leaving*),
   `RankedQueue` (matchmaking for every ranked mode), `MatchLauncher` (starting a lobby's match the
-  same way for a casual lobby, practice and ranked; one that fails to start leaves nothing running:
+  same way for a casual lobby, practice and ranked; one that fails to start leaves nothing running, and one
+  whose map can't be loaded fails to start (`GameInstance.loadWorld` throws: it used to play an empty world of
+  200 by 200 while its clients loaded the real map, `LobbyFlowTest`):
   `start` plays it on a match server when there are any, `remote`, and `launch` here; a zone of the
   MMO's world is opened by `openWorld`, with nobody in it but its own bots (`WorldBots`, while
   `WorldBots.enabled` and its map has camps), and each player put in it by `arrive`, on

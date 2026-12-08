@@ -18,7 +18,7 @@ import scala.collection.mutable
  * join, pick characters, start, leave.
  */
 class LobbyFlowTest {
-  import ServerTestKit.server
+  import ServerTestKit.{quietly, server}
 
   private var seq = 0
   private val started = mutable.Buffer[Short]()
@@ -161,6 +161,24 @@ class LobbyFlowTest {
     } catch { case _: IllegalArgumentException => }
     assertNull(lobby.gameInstance)
     assertFalse("the server has forgotten it", server.gameInstances.containsKey(lobby.id))
+    server.lobbyManager.removeLobby(lobby.id)
+  }
+
+  @Test def aMapThatCannotBeLoadedIsNoMatch(): Unit = {
+    // It used to be played as an empty world of 200 by 200 while the clients loaded the real map
+    val host = new Client("host")
+    host.lobbyAction(LobbyAction.CREATE)
+    val lobby = host.lobby
+    val launcher = new com.gridgame.server.lobby.MatchLauncher(server)
+    try {
+      quietly(launcher.openWorld(lobby, "realm/no_such_zone.json"))
+      fail("a world on a map that isn't there should not open")
+    } catch { case e: IllegalStateException => assertTrue(e.getMessage, e.getMessage.contains("no_such_zone")) }
+    assertNull(lobby.gameInstance)
+    assertFalse("nothing of it registered", server.gameInstances.containsKey(lobby.id))
+    val broken = new com.gridgame.server.game.GameInstance(lobby.id, "worlds/no_such_map.json", 5, server)
+    try { quietly(broken.loadWorld()); fail("loaded a map that isn't there") } catch { case _: IllegalStateException => }
+    assertNull("no world made up in its place", broken.world)
     server.lobbyManager.removeLobby(lobby.id)
   }
 

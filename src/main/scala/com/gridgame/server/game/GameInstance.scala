@@ -204,14 +204,13 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
 
   def loadWorld(): Unit = {
     if (worldFile.nonEmpty) {
-      try {
-        world = WorldLoader.load(worldFile)
-        println(s"GameInstance[$gameId]: Loaded world '${world.name}' (${world.width}x${world.height})")
-      } catch {
-        case e: Exception =>
-          println(s"GameInstance[$gameId]: Failed to load world: ${e.getMessage}")
-          world = WorldData.createEmpty(200, 200)
+      // A map that can't be loaded is no match: it used to be played as an empty world of 200 by 200 while its
+      // players' clients loaded the real map (and a zone of the MMO's world opened with no gates, camps or town),
+      // where now the launch fails, as any other that can't be started does (MatchLauncher)
+      world = try WorldLoader.load(worldFile) catch {
+        case e: Exception => throw new IllegalStateException(s"the map $worldFile couldn't be loaded: ${e.getMessage}", e)
       }
+      println(s"GameInstance[$gameId]: Loaded world '${world.name}' (${world.width}x${world.height})")
     } else {
       world = WorldData.createEmpty(200, 200)
     }
