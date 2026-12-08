@@ -372,7 +372,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   read off `instance.waveMobs`, a wave cleared by setting their health to nothing (nothing reads how they died but the
   gold case, which kills one with a shot from beside it as `QuestsTest` does), the party fallen the same way;
   `ZoneDirectorTest` the copies of a hall, a party's and a stranger's; `WorldMapsTest` every wonder's door and every
-  hall, and each rule broken by hand; end to end, `RealNetworkTest` walks a real client down through the Kingsblade's
+  hall, and each rule broken by hand; `GameClientWavesTest` (client/) the client's side, each word as it comes, the
+  seconds counted down and rounded up, a hall an adventure only in the world, and all of it forgotten with a new
+  WORLD_INFO or match; `render/HudWordsTest` the pill's words (`RegionPainter.waveText`) in every language; end to end, `RealNetworkTest` walks a real client down through the Kingsblade's
   door and back.
 - The network: `UdpSocketsTest` is the server's UDP sockets, real ones on loopback
   (`ServerNetwork.bindUdpSockets`, `Outbox`; design/networking.md, *Several sockets, a thread each*):
