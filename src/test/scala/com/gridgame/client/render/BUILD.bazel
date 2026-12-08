@@ -267,6 +267,19 @@ scala_junit_test(
     ],
 )
 
+# Every notice the MMO's HUD says (the gold's, a shop's, a tavern's, a hire's, a party's, the pit's, the quests',
+# a crossing's, the waves'), in every language's catalog, with nothing missing and every placeholder filled
+scala_junit_test(
+    name = "hud_words_test",
+    srcs = ["HudWordsTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)
+
 scala_junit_test(
     name = "quest_panel_test",
     srcs = ["QuestPanelTest.scala"],

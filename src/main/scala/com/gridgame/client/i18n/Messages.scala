@@ -120,11 +120,27 @@ object Messages {
     set.toArray
   }
 
+  /** A test's ear on the catalogs (HudWordsTest: every word the HUD says, in every language): handed each key the
+    * active catalog has no text for, as it is asked for. Null in the game, where a miss costs nothing more. */
+  @volatile private[client] var onMissing: String => Unit = null
+
   /** Translate a key. Missing keys fall back to English, then to the key text itself. */
-  def t(key: String): String = active.getOrElse(key, english.getOrElse(key, key))
+  def t(key: String): String = {
+    val v = active.getOrElse(key, null)
+    if (v != null) v else missed(key, english.getOrElse(key, key))
+  }
 
   /** Translate a key, falling back to an explicit default (used for generated game-content keys). */
-  def tOr(key: String, default: String): String = active.getOrElse(key, english.getOrElse(key, default))
+  def tOr(key: String, default: String): String = {
+    val v = active.getOrElse(key, null)
+    if (v != null) v else missed(key, english.getOrElse(key, default))
+  }
+
+  private def missed(key: String, fallback: String): String = {
+    val ear = onMissing
+    if (ear != null) ear(key)
+    fallback
+  }
 
   /** Translate a parameterized key, substituting {0},{1},... via MessageFormat (locale-aware word order). */
   def t(key: String, args: Any*): String = {

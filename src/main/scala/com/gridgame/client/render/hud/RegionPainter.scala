@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.gl.DisplayFont.Face
 import com.gridgame.client.i18n.Messages
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.Region
+import com.gridgame.common.model.{Region, WaveWord}
 
 /**
  * The MMO's part of the HUD (design/mmo.md), in the same glass as the rest (hud/HudStyle). Its world
@@ -111,12 +111,7 @@ private[render] final class RegionPainter(ctx: RenderContext) {
     val key = (((word.toLong * 4096L + n) * 4096L + left) * 4096L) + secs
     if (key != waveFor) {
       waveFor = key
-      waveLabel = word match {
-        case 0 => Messages.t("Wave {0} in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
-        case 1 => Messages.t("Wave {0}: {1} left", Integer.valueOf(n), Integer.valueOf(left))
-        case 2 => Messages.t("Wave {0} cleared: the next in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
-        case _ => Messages.t("Your party fell: the waves begin again in {0}s", Integer.valueOf(secs))
-      }
+      waveLabel = RegionPainter.waveText(word, n, left, secs)
     }
     val fallen = word == 3
     val textW = fontBody.measureWidth(waveLabel)
@@ -236,6 +231,16 @@ private[render] final class RegionPainter(ctx: RenderContext) {
 }
 
 private[render] object RegionPainter {
+  /** What the waves' pill says in an adventure's hall (design/mmo.md, *Adventures*): the wave under way and how many of
+    * it are left (`word` UNDER_WAY), the next coming and its seconds (COMING), a wave cleared and the seconds to the
+    * next (CLEARED), and the party fallen and when the waves begin again (FALLEN). */
+  def waveText(word: Int, n: Int, left: Int, secs: Int): String = word match {
+    case WaveWord.COMING => Messages.t("Wave {0} in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
+    case WaveWord.UNDER_WAY => Messages.t("Wave {0}: {1} left", Integer.valueOf(n), Integer.valueOf(left))
+    case WaveWord.CLEARED => Messages.t("Wave {0} cleared: the next in {1}s", Integer.valueOf(n), Integer.valueOf(secs))
+    case _ => Messages.t("Your party fell: the waves begin again in {0}s", Integer.valueOf(secs))
+  }
+
   /** A zone's colours, as its region's are lettered (faceOf, by its theme): its name over the fade through a
     * gate, and on its map (ZoneMapPainter). */
   def zoneFace(zone: String): Face = zone match {

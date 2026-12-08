@@ -657,6 +657,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   and after each, 80% of it taken, kept through a death and a rejoin, refused to the held,
   the phased (but in a phase's last moments), the dead and a ceasefire and said so with what is left,
   and a bot pressing it once both its abilities are spent in a fight.
+  `render/HudWordsTest` is every notice the MMO's HUD says (the gold's, a shop's, a tavern's, a hire's and a party's
+  `Gold.Notice` of every kind, the pit's book's every word and refusal, its kinds and odds, every quest's and escort's
+  notice, a refused crossing's, the waves' pill: `RegionPainter.waveText`) in every language: `Messages.onMissing` is
+  handed every key the active catalog hasn't as it is asked (null in the game), so a word the code says and a catalog
+  lacks (which a player who chose another language reads in English) fails it, and so does a placeholder left unfilled.
+  It found "You dropped {0} gold" in no catalog.
   `ContentCatalogTest` ties `i18n/messages_en.json`
   to `CharacterDef`: the catalog wins over the code (`I18n.tOr`), so renaming an ability in
   `CharacterDef` alone leaves the old name on every screen, silently. Regenerate the entries
