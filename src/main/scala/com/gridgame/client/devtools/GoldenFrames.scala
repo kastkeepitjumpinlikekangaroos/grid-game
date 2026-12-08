@@ -1180,6 +1180,23 @@ object GoldenFrames {
           Seq(new ArenaShown.Bet(s.me, 1, 100, 200, "me")), msLeft = 37000L)
         card(s)
       }, giver = garrick, titled = false),
+      // A full book of three a side on the frames' 720-line window: fewer offers than six shown, the rest counted, so
+      // the card stands clear of the tray (it stood over the tray's top with all six)
+      Scene("pit_card_full_book", tavern, AtTheGiver, s => {
+        inTheTavern(s)
+        val Ed = new UUID(0L, 1004L); val Fi = new UUID(0L, 1005L)
+        val seats = Seq(seat(Ann, 0, 0, CharacterId.Samurai, "Annika", ArenaPacket.Challenger),
+          seat(Cy, 1, 0, CharacterId.Monk, "Cyrene"), seat(Ed, 2, 0, CharacterId.Bard, "Edda"),
+          seat(Bo, 3, 1, CharacterId.Pirate, "Borro"), seat(Di, 4, 1, CharacterId.Bard, "Dimitri"),
+          seat(Fi, 5, 1, CharacterId.Monk, "Fennick"))
+        val names = Seq("Annika", "Borro", "Cyrene", "Dimitri", "Edda", "Fennick", "Gwyn", "Hollis")
+        val offers = names.indices.map { i =>
+          new ArenaShown.Offer(i + 1, new UUID(0L, 1100L + i), i % 2, Arena.Evens + (i % 4), false, 200 + 50 * i,
+            200 + 50 * i, 0, names(i))
+        }
+        pit(s, Arena.Betting, Arena.Teams, seats, offers, msLeft = 37000L)
+        card(s)
+      }, giver = garrick, titled = false),
       Scene("pit_won", tavern, AtTheGiver, s => {
         inTheTavern(s)
         pit(s, Arena.Settled, Arena.Duel, duelSeats(s), winner = 1, msLeft = 20000L)
@@ -1206,6 +1223,20 @@ object GoldenFrames {
         val b = s.remote(1, CharacterDef.all.indexWhere(_.id == CharacterId.Pirate), s.cell(9))
         s.client.scoreboard.add(new ScoreEntry(s.me, 3, 1, 1))
         s.client.scoreboard.add(new ScoreEntry(b.getId, 1, 3, 2))
+        s.beforeFrame = () => s.timer(0)
+      }, titled = false),
+      // A bout's end after the fighter ahead forfeited: placed first on its scoreboard, gone from the bout, and the one
+      // who stayed won, as the book pays (design/mmo.md, *Who won*)
+      Scene("pit_bout_forfeit", "the_crucible.json", (45, 45), s => {
+        s.client.isMmoMode = false
+        val trip = new ArenaTrip(Pits.Fighter, "citadel_tavern")
+        trip.inBout = true
+        trip.over = true
+        s.client.arenaTrip = trip
+        val b = s.remote(1, CharacterDef.all.indexWhere(_.id == CharacterId.Pirate), s.cell(9))
+        s.client.processPacket(new PlayerLeavePacket(s.nextSeq(), b.getId))
+        s.client.scoreboard.add(new ScoreEntry(b.getId, 2, 0, 1))
+        s.client.scoreboard.add(new ScoreEntry(s.me, 0, 2, 2))
         s.beforeFrame = () => s.timer(0)
       }, titled = false)
     )

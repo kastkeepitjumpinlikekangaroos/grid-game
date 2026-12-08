@@ -313,7 +313,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `QuestPanelTest` has the quests' (what it offers at each phase, only the seats free, the challenger's own buttons
   and a free-for-all's Begin once three sit, a row an offer with something left to back or ours to take off, six
   shown and the rest counted, a stake on an offer no more than it covers, the choosers kept to what there is, Watch
-  for anyone but a fighter; against the right and clear of the tray where it fits, its controls inside it and apart;
+  for anyone but a fighter; against the right and clear of the tray on every window, a full book on a 720-line one
+  showing fewer offers and counting the rest, its controls inside it and apart;
   a press and a release, a click off it; the keys: seven rules broken by hand, each caught). End to end,
   `TavernPitTest` (e2e/): a `GameServer` started alone, its zone
   server's bouts on its own match slots (`GameServer.OwnArenaSlots`), three real clients put in the Citadel's tavern

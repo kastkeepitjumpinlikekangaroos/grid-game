@@ -235,8 +235,10 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
   /** The card's words, made as the pit, our purse, the choosers or a second of its countdown change. */
   private def cardWords(p: ArenaShown): Unit = {
     val second = p.msLeft(frameTimeMs) / 1000
-    if (p.version != cardFor || second != cardSecond || client.arenaVersion != cardVersion) {
+    if (p.version != cardFor || second != cardSecond || client.arenaVersion != cardVersion || panel.rows != cardRows ||
+        panel.hiddenOffers != cardHidden) {
       cardFor = p.version; cardSecond = second; cardVersion = client.arenaVersion
+      cardRows = panel.rows; cardHidden = panel.hiddenOffers
       sCardLine = if (p.isIdle) statusLine(p, frameTimeMs) else s"${kindWords(Math.max(0, Math.min(2, p.kind)))}  ·  ${statusLine(p, frameTimeMs)}"
       sResult = if (p.phase == Arena.Settled) statusLine(p, frameTimeMs) else ""
       // The seats' names, with each one's character
@@ -279,6 +281,7 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
     if (panel.odds != oddsFor) { oddsFor = panel.odds; sOdds = Pits.oddsText(panel.odds) }
   }
   private var cardVersion = -1
+  private var cardRows = -1; private var cardHidden = -1
 
   private def drawSeats(p: ArenaShown, left: Float, right: Float): Unit = {
     if (p.isIdle) return
@@ -390,22 +393,18 @@ private[render] final class PitPainter(ctx: RenderContext, panel: PitPanel) {
     }
   }
 
-  /** Who won the bout, from its final standings: a fighter placed first alone, a team ("Blue", "Red"), or nobody. */
+  /** Who won the bout, as its book is settled (`GameClient.boutWinner`: a side nobody stayed in has lost, whatever the
+    * scoreboard places them): a fighter, a team ("Blue", "Red"), or nobody. */
   private def boutWinnerWords(): String = {
-    val firsts = new java.util.ArrayList[com.gridgame.common.model.ScoreEntry]()
-    client.scoreboard.forEach(e => if (e.rank == 1) firsts.add(e))
-    if (firsts.isEmpty) Messages.t("The fight is over")
+    val w = client.boutWinner
+    if (client.scoreboard.isEmpty) Messages.t("The fight is over")
+    else if (w == null) Messages.t("A draw: no winner")
+    else if (w.teamId != 0) Messages.t("{0} won!", Messages.t(if (w.teamId == 1) "Blue" else "Red"))
     else {
-      val teams = new java.util.HashSet[Integer]()
-      firsts.forEach(e => teams.add(Integer.valueOf(e.teamId)))
-      if (firsts.get(0).teamId != 0 && teams.size == 1)
-        Messages.t("{0} won!", Messages.t(if (firsts.get(0).teamId == 1) "Blue" else "Red"))
-      else if (firsts.size == 1) {
-        val id = firsts.get(0).playerId
-        val p = client.findPlayer(id)
-        val name = if (id.equals(client.getLocalPlayerId)) Messages.t("You") else if (p != null) p.getName else "?"
-        Messages.t("{0} won!", name)
-      } else Messages.t("A draw: no winner")
+      val id = w.playerId
+      val p = client.findPlayer(id)
+      val name = if (id.equals(client.getLocalPlayerId)) Messages.t("You") else if (p != null) p.getName else "?"
+      Messages.t("{0} won!", name)
     }
   }
 

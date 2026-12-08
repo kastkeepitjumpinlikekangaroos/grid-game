@@ -1349,7 +1349,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     a side's in two columns in its teams' sky blue and berry, a free-for-all's in rows; "(open)" where nobody
     sits, " (gone)" after a fighter out of the bout), then what can be done now: a button for each kind of bout,
     Join (Join Blue, Join Red), Leave seat, Call it off, Begin; the book open, a row for each offer, six at the
-    most (whose, ours as You, its odds and on whom, what it still covers, and **Bet**, or **Take off** on ours),
+    most, fewer on a window too short for six and the card clear of the tray, the rest counted (whose, ours as You, its odds and on whom, what it still covers, and **Bet**, or **Take off** on ours),
     our stake's − and + (`Arena.StakeSteps`), and odds of our own (‹ side ›, ‹ odds ›, Offer); fought, **Watch the
     fight**. At its foot what we have in the book, our purse, Close. Its keys: B and Esc close it, the arrows go
     through its buttons, Enter and Space press, F puts it away for the barkeep. A button that can't be pressed is
@@ -1362,10 +1362,13 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     `PlayerPainter`), the camera on whom we watch (`client.watchedPlayer`, followed as the camera follows us), a
     pill under the clock naming them ("WATCHING  Annika (Samurai)", the keys under it). **As it ends its
     scoreboard comes up by itself** (`GLGameRenderer.drawOverHud`, while `arenaTrip.over`), with who won in a
-    pill at its foot over it, and "Back to the tavern in a moment": a bout's end is never the menus' scoreboard,
+    pill at its foot over it (as the book is settled, `GameClient.boutWinner`: a fighter who left lost, wherever the
+    scoreboard places them), and "Back to the tavern in a moment": a bout's end is never the menus' scoreboard,
     since we go back into the world.
   The golden frames' `pit_pane`, `pit_card_idle`, `pit_card_teams`, `pit_card_betting`, `pit_won`, `pit_watching`
-  and `pit_bout_over` are where it is looked at; `--lang=ko` and `zh_CN` for how the words fit (every one fits, 2026-12-07).
+  and `pit_bout_over` are where it is looked at, with `pit_card_full_book` (a full book of three a side on the frames'
+  720-line window: fewer offers shown than six, the rest counted, so the card stands clear of the tray, `PitPanel.layout`;
+  with all six it stood over the tray's top) and `pit_bout_forfeit` (the fighter ahead gone: "You won!"); `--lang=ko` and `zh_CN` for how the words fit (every one fits, 2026-12-07).
 - **The scoreboard Tab holds up** (`LiveStandings`, `hud/ScoreboardPainter`). Held, Tab (a
   controller's Back) puts the match's standings over most of the screen, between the HUD's top row
   (the clock, our kills and deaths) and its bar along the bottom, which stay showing (half under its

@@ -114,9 +114,21 @@ final class PitPanel {
   /**
    * Lay the card out for the pit `p` as we (`self`) see it, in a window of `screenW` by `screenH` with `bottomClear`
    * kept clear at its foot (the tray), against the window's right side as the talk is. Arithmetic only. The choosers
-   * are kept to what the pit has: a side it has, the stake no more than we could have.
+   * are kept to what the pit has: a side it has, the stake no more than we could have. **On a short window the book
+   * shows fewer offers** (the rest counted, as past six), so the card stands clear of the tray: a full book of three a
+   * side is 608 tall with its six rows, and on a window 720 tall stood over the tray's top.
    */
   def layout(p: ArenaShown, self: UUID, screenW: Float, screenH: Float, bottomClear: Float): Unit = {
+    lay(p, self, screenW, screenH, bottomClear, ShownOffers)
+    val over = panelY + panelH - (screenH - bottomClear)
+    if (over > 0.5f && _rows > 1) {
+      // Each row taken off is a row's height, less the count of the rest's line where none was hidden
+      val need = over + (if (_hiddenOffers == 0) SmallH else 0f)
+      lay(p, self, screenW, screenH, bottomClear, Math.max(1, _rows - Math.ceil(need / OfferRowH).toInt))
+    }
+  }
+
+  private def lay(p: ArenaShown, self: UUID, screenW: Float, screenH: Float, bottomClear: Float, mostRows: Int): Unit = {
     shown = p; me = self
     var i = 0
     while (i < ControlCount) { cw(i) = 0f; ch(i) = 0f; i += 1 }
@@ -168,7 +180,7 @@ final class PitPanel {
         // The offers, as many rows as there are (or as fit), those with something left to back first
         offersY = yy
         val open = p.offers.filter(o => !o.withdrawn && (o.coverable >= Arena.LeastStake || o.layer.equals(self)))
-        _rows = Math.min(ShownOffers, open.size)
+        _rows = Math.min(mostRows, open.size)
         _hiddenOffers = open.size - _rows
         i = 0
         while (i < _rows) {

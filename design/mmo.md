@@ -2550,7 +2550,10 @@ number and most of the shape below are my calls, to be tweaked).
   - **At a bout**: a match's HUD and Tab's scoreboard. Watching, nothing of ours is drawn (no tray, score or ring), a
     pill names whom the camera is on, A and D (or a click) put it on another fighter, and nothing we press is a step, a
     shot or a cast. As it ends its scoreboard comes up by itself with who won over it ("Back to the tavern in a
-    moment"), never the menus'.
+    moment"), never the menus'. Who won is the book's winner (`GameClient.boutWinner`, by `Arena.winnerOf`: whoever
+    left the bout is no longer in the match), never just the scoreboard's first: a fighter two kills up who forfeits is
+    placed first on it, and was named the winner over the bout's end while the book paid the other side (until
+    2026-12-08).
 - **What it costs**: on the central server a look at each pit four times a second (its fighters still in the tavern,
   its deadlines) and its book's changes; on a tavern's zone server a request's purse lock and the pit told to its
   room at each change (a STATE, a SEAT a seat, an OFFER_STATE an offer, a BET a bet, an END: eighty packets to each in
@@ -3977,7 +3980,8 @@ tavern, the living and a kind there is and sent on; a stake out of the purse at 
 every coin back with nobody keeping the pit; the pit told the room and an arrival; the book's word paid before it is
 said; out to a bout as through a door, the dead once they are back); `GameClientPitTest` (client/: the pit taken whole at its END, asking only in a
 tavern and with the gold, a trip to a bout and back, watching with the keys only changing whom we watch, leaving a bout
-for the tavern, the card through B); `PacketRoundTripTest` (ARENA); and `TavernPitTest` (e2e: a GameServer started
+for the tavern, the card through B, who won as the book is settled: a fighter who left lost however they were
+placed); `PacketRoundTripTest` (ARENA); and `TavernPitTest` (e2e: a GameServer started
 alone and three real clients in the Citadel's tavern, a duel challenged, refusals with their gold back, odds offered and
 backed, the bout fought on the zone server's match slots and watched, its end paid out, everyone back in the tavern and
 every purse the same on both ends, in about twelve seconds). Six of seven rules broken by hand were caught; the seventh

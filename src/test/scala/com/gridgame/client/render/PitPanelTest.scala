@@ -197,10 +197,14 @@ class PitPanelTest {
       assertTrue(s"$where: against the right", panel.panelX + panel.panelW >= w - SideGap - 1f)
       assertTrue(s"$where: on the window", panel.panelX >= 16f && panel.panelY >= 16f)
       assertTrue(s"$where: on the window", panel.panelY + panel.panelH <= h)
-      // Clear of the tray wherever it fits there (a full book of three a side, 608 tall, doesn't on a 720 window:
-      // it stands on the window's top margin, 8 over the tray: the progress log's suspected bugs)
-      if (panel.panelH <= h - 104f - 16f)
-        assertTrue(s"$where: clear of the tray", panel.panelY + panel.panelH <= h - 104f + 0.5f)
+      // Clear of the tray on every window: a full book of three a side, 608 tall with six offers, shows fewer on a
+      // window 720 tall (it stood on the window's top margin, 8 over the tray), the rest counted
+      assertTrue(s"$where: clear of the tray", panel.panelY + panel.panelH <= h - 104f + 0.5f)
+      if (p.phase == Arena.Betting) {
+        assertEquals(s"$where: every offer shown or counted", 9, panel.rows + panel.hiddenOffers)
+        assertTrue(s"$where: as many shown as fit", panel.rows == ShownOffers ||
+          panel.panelY + panel.panelH + OfferRowH > h - 104f + 0.5f)
+      }
       assertTrue(s"$where: no wider than it is meant to be", panel.panelW <= Width && panel.panelW >= Narrowest)
       for (id <- shown) {
         assertTrue(s"$where: control $id inside the card",

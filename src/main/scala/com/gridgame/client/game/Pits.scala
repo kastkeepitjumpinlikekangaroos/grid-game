@@ -2,7 +2,7 @@ package com.gridgame.client.game
 
 import com.gridgame.client.i18n.Messages
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Arena => Pit, Mob, Player, Tavern}
+import com.gridgame.common.model.{Arena => Pit, Mob, Player, PlayerResult, ScoreEntry, Tavern}
 import com.gridgame.common.protocol.{ArenaAction, ArenaPacket}
 
 import java.util.UUID
@@ -313,6 +313,26 @@ trait Pits { this: GameClient =>
     val now = watchedPlayer
     val at = if (now == null) -1 else fighters.indexWhere(_.getId.equals(now.getId))
     watched = fighters(Math.floorMod(at + step, fighters.length)).getId
+  }
+
+  /**
+   * Who won the bout just over, as the central server settles its book on it (`Arena.winnerOf`; design/mmo.md, *Who
+   * won*): from its final standings (the scoreboard its end told) and who stayed in it. A fighter who left it, forfeiting
+   * (or lost their connection to it, or never came), is no longer in the match (`players`): a side none of whose fighters
+   * stayed has lost whatever its score, and the scoreboard, which still places a leaver, can have them first. An entry of
+   * the side that won (a team's has its team id), or null for no winner (a draw). Made once a scoreboard, by the painter.
+   */
+  def boutWinner: ScoreEntry = {
+    val entries = scoreboard.toArray(new Array[ScoreEntry](0)).toIndexedSeq
+    if (entries.isEmpty) return null
+    // A side a team (its team id), else each fighter their own (past the teams' ids)
+    val sideOf = entries.zipWithIndex.map { case (e, i) => e.playerId -> (if (e.teamId != 0) e.teamId else 3 + i) }
+    val kind = if (entries.exists(_.teamId != 0)) Pit.Teams else Pit.Brawl
+    val stayed = (id: UUID) => id.equals(localPlayerId) || players.containsKey(id)
+    val results = entries.map(e => PlayerResult(e.playerId, e.kills, e.deaths, e.rank, e.teamId.toByte))
+    val side = Pit.winnerOf(kind, sideOf, stayed, results)
+    if (side < 0) null
+    else entries.find(e => sideOf.exists { case (id, s) => s == side && id.equals(e.playerId) && stayed(id) }).orNull
   }
 
   /** The pit's state forgotten: out of the tavern (a door, a gate, a bout), a new world, the browser. */

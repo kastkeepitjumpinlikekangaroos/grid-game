@@ -174,6 +174,63 @@ class GameClientPitTest {
     assertTrue(t.sentLobbyActions.isEmpty)
   }
 
+  /** A bout's end as its match server tells it: GAME_OVER, a SCORE_ENTRY each (who, kills, deaths, rank, team), END. */
+  private def boutEnds(scores: Seq[(java.util.UUID, Int, Int, Int, Byte)]): Unit = {
+    t.gameEvent(GameEvent.GAME_OVER)
+    scores.foreach { case (who, k, d, rank, team) => t.gameEvent(GameEvent.SCORE_ENTRY, who = who, kills = k, deaths = d, rank = rank, team = team) }
+    t.gameEvent(GameEvent.SCORE_END)
+  }
+
+  @Test def whoWonABoutIsWhomItsBookPaysAndAFighterWhoLeftHasLost(): Unit = {
+    // design/mmo.md, *Who won*: the side placed first among those who stayed; a side nobody stayed in has lost
+    inTheTavern()
+    tell(Arena.Betting, Arena.Duel, Seq((t.id, 0, "me"), (Bob, 1, "Bob")))
+    outToTheBout()
+    t.startMatch(spawn = (30, 30), others = Seq(Bob -> (34, 30)))
+    // Bob two kills up, then forfeits: the scoreboard still places him first, the book pays us
+    t.leave(Bob)
+    boutEnds(Seq((Bob, 2, 0, 1, 0.toByte), (t.id, 0, 2, 2, 0.toByte)))
+    assertEquals("the one who stayed won", t.id, c.boutWinner.playerId)
+    // Both stayed: the first placed, whoever it is
+    val u = new TestClient(WorldData.createEmpty(60, 60))
+    val Dan = new UUID(0xDA2L, 4L)
+    u.startMatch(spawn = (30, 30), others = Seq(Bob -> (34, 30), Carol -> (36, 30), Dan -> (38, 30)))
+    u.gameEvent(GameEvent.GAME_OVER)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = Bob, kills = 2, rank = 1)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = u.id, kills = 1, rank = 2)
+    assertEquals(Bob, u.client.boutWinner.playerId)
+    // A draw: two placed first is no winner
+    u.gameEvent(GameEvent.GAME_OVER)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = Bob, kills = 1, rank = 1)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = u.id, kills = 1, rank = 1)
+    assertNull(u.client.boutWinner)
+    // A free-for-all's leaver first: the first of those who stayed (a lone first among them)
+    u.leave(Bob)
+    u.gameEvent(GameEvent.GAME_OVER)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = Bob, kills = 5, rank = 1)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = Carol, kills = 3, rank = 2)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = u.id, kills = 1, rank = 3)
+    u.gameEvent(GameEvent.SCORE_ENTRY, who = Dan, kills = 0, rank = 4)
+    assertEquals(Carol, u.client.boutWinner.playerId)
+    // Three a side: Blue ahead, every one of them gone, Red won
+    val v = new TestClient(WorldData.createEmpty(60, 60))
+    val blue = Seq(Bob, Carol, Dan)
+    val red = Seq(v.id, new UUID(0xE1L, 5L), new UUID(0xE2L, 6L))
+    v.startMatch(spawn = (30, 30), others = (blue ++ red.tail).zipWithIndex.map { case (id, i) => id -> (32 + i, 30) }, team = 2)
+    blue.foreach(v.leave(_))
+    v.gameEvent(GameEvent.GAME_OVER)
+    blue.foreach(id => v.gameEvent(GameEvent.SCORE_ENTRY, who = id, kills = 3, rank = 1, team = 1))
+    red.foreach(id => v.gameEvent(GameEvent.SCORE_ENTRY, who = id, kills = 0, rank = 4, team = 2))
+    assertEquals("Red, the team that stayed", 2, v.client.boutWinner.teamId)
+    // ...and with both teams there, Blue's lead stands
+    val w = new TestClient(WorldData.createEmpty(60, 60))
+    w.startMatch(spawn = (30, 30), others = (blue ++ red.tail).zipWithIndex.map { case (id, i) => id -> (32 + i, 30) }, team = 2)
+    w.gameEvent(GameEvent.GAME_OVER)
+    blue.foreach(id => w.gameEvent(GameEvent.SCORE_ENTRY, who = id, kills = 3, rank = 1, team = 1))
+    Seq(w.id, red(1), red(2)).foreach(id => w.gameEvent(GameEvent.SCORE_ENTRY, who = id, kills = 0, rank = 4, team = 2))
+    assertEquals(1, w.client.boutWinner.teamId)
+  }
+
   @Test def leavingABoutIsForTheTavernNeverTheWorld(): Unit = {
     inTheTavern()
     tell(Arena.Betting, Arena.Duel, Seq((t.id, 0, "me"), (Bob, 1, "Bob")))
