@@ -222,6 +222,24 @@ class HiresTest {
     refused(ShopRefusal.TOO_FAR, second.player.getId)
   }
 
+  @Test def aCrossHealsItsUsersHirelingsAndNoOneElses(): Unit = Sim() { clock =>
+    // A cross heals whoever is on its user's side round them (design/combat.md, *Item Types*): their own
+    // hirelings are, someone else's and someone else aren't
+    val m = zone(clock)
+    val p = m.join(CharacterId.Wizard, Wx, Wy)
+    val other = m.join(CharacterId.Spaceman, Wx, Wy + 30)
+    val mine = hired(m, p)
+    val theirs = hired(m, other)
+    at(p, Wx, Wy); at(mine, Wx + 2, Wy); at(other, Wx + 1, Wy + 2); at(theirs, Wx + 3, Wy + 1)
+    for (x <- Seq(p, mine, other, theirs)) x.setHealth(10)
+    m.useItem(p, ItemType.Cross)
+    def healed(x: Player): Int = Math.min(x.getMaxHealth, 10 + Math.round(x.getMaxHealth * Constants.CROSS_HEAL_SHARE))
+    assertEquals("its user", healed(p), p.getHealth)
+    assertEquals("their hireling", healed(mine), mine.getHealth)
+    assertEquals("not someone else's", 10, theirs.getHealth)
+    assertEquals("nor someone else", 10, other.getHealth)
+  }
+
   @Test def aHirelingFollowsTheirHirerAndIsPutDownBesideThemWhenFarBehind(): Unit = Sim() { clock =>
     val m = zone(clock)
     val p = m.join(CharacterId.Wizard, Tx, Ty + 30)

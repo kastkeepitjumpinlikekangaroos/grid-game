@@ -76,6 +76,46 @@ class GameClientMatchTest {
     assertFalse(c.hasGemBoost)
   }
 
+  @Test def theBloodDropTheCrossAndTheArrowAsTheClientUsesAndSeesThem(): Unit = {
+    // (design/combat.md, *Item Types*)
+    val other = UUID.randomUUID()
+    t.startMatch(spawn = (10, 10), others = Seq(other -> (14, 10)))
+    // An arrow is loosed toward where we aim, a unit heading of the world's in the USE
+    c.setMouseWorldPosition(10.0, 4.0)
+    t.item(ItemAction.INVENTORY, 1, ItemType.Arrow)
+    c.useItem(ItemType.Arrow.id)
+    val arrow = t.sent.collect { case i: ItemPacket if i.getAction == ItemAction.USE => i }.last
+    assertEquals(ItemType.Arrow, arrow.getItemType)
+    assertEquals(0f, arrow.getAimDx, 1e-6f)
+    assertEquals(-1f, arrow.getAimDy, 1e-6f)
+    assertEquals(0, c.getItemCount(ItemType.Arrow.id))
+    // and kept, held, as a shot is
+    t.update(t.id, 10, 10, flags = 0x04, heldMs = 2000)
+    t.item(ItemAction.INVENTORY, 2, ItemType.Arrow)
+    val before = t.sent.size
+    c.useItem(ItemType.Arrow.id)
+    assertEquals("nothing sent while held", before, t.sent.size)
+    assertEquals(1, c.getItemCount(ItemType.Arrow.id))
+    t.update(t.id, 10, 10)
+    // A blood drop: drawn on us from its use, and on anyone the server says has one, until it says not
+    t.item(ItemAction.INVENTORY, 3, ItemType.BloodDrop)
+    c.useItem(ItemType.BloodDrop.id)
+    assertTrue(c.hasLifeSteal)
+    t.update(other, 14, 10, flags2 = PlayerUpdatePacket.LifeStealFlag2)
+    assertTrue(c.findPlayer(other).hasLifeSteal)
+    t.update(other, 14, 10)
+    assertFalse("off at the first word without it", c.findPlayer(other).hasLifeSteal)
+    // A cross held up, by anyone: its heal drawn where the server says
+    assertTrue(c.getHealBursts.isEmpty)
+    t.item(ItemAction.USE, 0, ItemType.Cross, who = other, x = 14, y = 10)
+    val burst = c.getHealBursts.get(other)
+    assertNotNull(burst)
+    assertEquals((14L, 10L), (burst(1), burst(2)))
+    // A new life (here a new match's) starts without it, as without a gem or a shield
+    t.startMatch(spawn = (6, 6))
+    assertFalse(c.hasLifeSteal)
+  }
+
   @Test def aChargeOrADashTheLastMatchEndedInEndsWithIt(): Unit = {
     // Its window is gone before the button comes up or the dash is over. The charge went on at
     // full strength, and at a charge's pace; the dash finished on the next match's first frame,

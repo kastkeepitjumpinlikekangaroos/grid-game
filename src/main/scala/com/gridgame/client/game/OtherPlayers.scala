@@ -1,6 +1,7 @@
 package com.gridgame.client.game
 
 import com.gridgame.client.audio.{AbilitySounds, AudioManager}
+import com.gridgame.common.Constants
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 
@@ -229,6 +230,13 @@ trait OtherPlayers { this: GameClient =>
     player.setWantedByTown((flags2 & Townsfolk.WantedFlag) != 0)
     // How drunk they are (Taverns): everyone sees them sway
     player.drunk.heard(Tavern.levelIn(flags2), System.currentTimeMillis())
+    // A blood drop's life steal: for as long as a drop lasts from when we first heard, and off at the first
+    // update without it, which the server sends as it ends (ItemEffects.lifeStealWearsOff)
+    if ((flags2 & PlayerUpdatePacket.LifeStealFlag2) != 0) {
+      if (now >= player.getLifeStealUntil) player.setLifeStealUntil(now + Constants.LIFESTEAL_DURATION_MS)
+    } else {
+      player.setLifeStealUntil(0)
+    }
     heardBarrierOf(player, packet, now)
     // Heard of: whoever nothing is heard of goes out of sight, in a world told by range (InSight)
     player.updateHeartbeat()
@@ -332,6 +340,7 @@ trait OtherPlayers { this: GameClient =>
   private[game] def nothingOn(player: Player): Unit = {
     player.setShieldUntil(0)
     player.setGemBoostUntil(0)
+    player.setLifeStealUntil(0)
     player.setFrozenUntil(0)
     player.setStunnedUntil(0)
     player.setAirborne(0, 0)

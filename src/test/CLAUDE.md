@@ -813,7 +813,10 @@ On it:
 
 And in the suites that were there: `ItemTest` (a fence across the way its builder faces, at the
 map's edge, told to everyone and used up, or given back; reach; a gem's speed; the shield's and the
-gem's five seconds; forty items on the ground), `TrapTest` (armed and gone on the millisecond; a
+gem's five seconds; forty items on the ground; a blood drop healing every point dealt, no further than
+whole, not the dead, for five seconds and everyone told as it ends; a cross healing its team within six cells
+and nobody else, a hireling and a traveller of its user's in `HiresTest` and `EscortsTest`; an arrow along the
+way aimed through the first it strikes, and given back where it can't fly), `TrapTest` (armed and gone on the millisecond; a
 mine's falloff to the cell and whom it spares; a hold as a server move), each request's own suite
 (`SpawnRequestTest`, `TrapTest`, `ItemTest`, `CooldownResetTest`: nothing a client sends is passed
 on to the rest of the match as it came, taken or refused, and `ReconnectTest`: the match takes no

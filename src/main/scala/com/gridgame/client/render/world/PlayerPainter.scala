@@ -306,6 +306,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     if (player.isRooted) effects.drawRootedEffect(screenX, spriteCenter)
     if (player.isSlowed) effects.drawSlowedEffect(screenX, spriteCenter)
     if (player.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, facing.id)
+    if (player.hasLifeSteal && !playerIsPhased) effects.drawLifeStealEffect(screenX, spriteCenter)
 
     // Defer additive effects to batch pass
     var fxFlags = 0
@@ -438,6 +439,7 @@ private[render] final class PlayerPainter(ctx: RenderContext, barriers: BarrierP
     if (client.isRooted) effects.drawRootedEffect(screenX, spriteCenter)
     if (client.isSlowed) effects.drawSlowedEffect(screenX, spriteCenter)
     if (client.hasSpeedBoost) effects.drawSpeedBoostEffect(screenX, spriteCenter, facing.id)
+    if (client.hasLifeSteal && !localIsPhased) effects.drawLifeStealEffect(screenX, spriteCenter)
 
     // Defer additive effects to batch pass
     var fxFlags = 0

@@ -432,17 +432,22 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     style.bust(who.look.id, left + 4f, panel.headY + 4f, HeadH - 8f)
     beginShapes()
     shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
-    // The goods: a well for each one's picture, a hairline between rows, each Buy gold while it can be had
+    // The goods: a well for each one's picture, a hairline between rows, each Buy gold while it can be had.
+    // A row is as tall as the window has room for (QuestPanel.goodsRowH), what is in it placed by its height
+    val rowH = panel.goodsRowH
+    val icon = Math.min(GoodsIcon, rowH - 6f)
+    val nameY = rowH * (19f / GoodsRowH)
+    val descY = rowH * (40f / GoodsRowH)
     var i = 0
     while (i < Shop.Goods.size) {
-      val ry = panel.goodsY + i * GoodsRowH
+      val ry = panel.goodsY + i * rowH
       if (i > 0) { beginShapes(); shapeBatch.strokeLine(left, ry, px + pw - Pad, ry, 1f, 1f, 1f, 1f, 0.05f) }
-      style.well(left, ry + (GoodsRowH - GoodsIcon) / 2f, GoodsIcon, GoodsIcon, 10f)
+      style.well(left, ry + (rowH - icon) / 2f, icon, icon, 10f)
       val region = ItemSprites.region(Shop.Goods(i), 0)
       if (region != null) {
         beginSprites()
-        val size = GoodsIcon * 1.04f
-        spriteBatch.draw(region, left + (GoodsIcon - size) / 2f, ry + (GoodsRowH - size) / 2f, size, size)
+        val size = icon * 1.04f
+        spriteBatch.draw(region, left + (icon - size) / 2f, ry + (rowH - size) / 2f, size, size)
       }
       button(BuyBase + i, gold = !full && gold >= Shop.priceOf(Shop.Goods(i)))
       i += 1
@@ -463,22 +468,22 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     val coin = ItemSprites.coin
     i = 0
     while (i < Shop.Goods.size) {
-      val ry = panel.goodsY + i * GoodsRowH
+      val ry = panel.goodsY + i * rowH
       val price = Shop.priceOf(Shop.Goods(i))
       val poor = gold < price
-      val textX = left + GoodsIcon + 12f
+      val textX = left + icon + 12f
       // Its price on its name's line, a coin before it, ending short of its Buy: berry when it is the gold we lack
       val priceRight = panel.x(BuyBase + i) - 14f
       val pw2 = fontBody.measureWidth(goodsPrices(i))
       val priceX = priceRight - pw2
-      if (coin != null) spriteBatch.draw(coin, priceX - PriceCoin - 4f, ry + 19f - PriceCoin / 2f, PriceCoin, PriceCoin, 1f, 1f, 1f,
+      if (coin != null) spriteBatch.draw(coin, priceX - PriceCoin - 4f, ry + nameY - PriceCoin / 2f, PriceCoin, PriceCoin, 1f, 1f, 1f,
         if (poor) 0.55f else 1f)
-      fontBody.drawText(spriteBatch, goodsPrices(i), priceX, fontBody.digitsCentredOn(ry + 19f),
+      fontBody.drawText(spriteBatch, goodsPrices(i), priceX, fontBody.digitsCentredOn(ry + nameY),
         if (poor) BerryR else GoldTextR, if (poor) BerryG else GoldTextG, if (poor) BerryB else GoldTextB, 1f)
       // Its name, short of the price, over what it does, which runs on under the price to its Buy; either
       // made smaller if a translation runs past its room
-      fitted(fontBody, goodsNames(i), textX, ry + 19f, priceX - PriceCoin - 14f - textX, TextR, TextG, TextB)
-      fitted(fontTiny, goodsDescs(i), textX, ry + 40f, priceRight - textX, MutedR, MutedG, MutedB)
+      fitted(fontBody, goodsNames(i), textX, ry + nameY, priceX - PriceCoin - 14f - textX, TextR, TextG, TextB)
+      fitted(fontTiny, goodsDescs(i), textX, ry + descY, priceRight - textX, MutedR, MutedG, MutedB)
       val can = !full && !poor
       label(BuyBase + i, sBuy, if (can) OnGoldR else MutedR, if (can) OnGoldG else MutedG, if (can) OnGoldB else MutedB,
         key = null, font = fontSmall)

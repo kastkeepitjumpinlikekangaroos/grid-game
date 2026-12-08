@@ -15,8 +15,9 @@ import com.gridgame.common.observability.Attrs
 import com.gridgame.common.observability.Metrics
 import com.gridgame.common.protocol._
 
-/** A player using an item from their inventory: a heart, a shield, a gem, a star's teleport or a
-  * fence. A star or a fence the server refuses is given back. */
+/** A player using an item from their inventory: a heart, a shield, a gem, a star's teleport, a fence, a
+  * blood drop, a cross or an arrow (the last three ItemEffects'). A star, a fence or an arrow the server
+  * refuses is given back. */
 trait ItemRequests { this: ClientHandler =>
   private[game] def handleItemUpdate(packet: ItemPacket): Boolean = {
     if (packet.getAction == ItemAction.USE) {
@@ -56,19 +57,22 @@ trait ItemRequests { this: ClientHandler =>
               journal.refused(player, s"fence refused: at (${packet.getX},${packet.getY}) from " +
                 s"(${player.getPosition.getX},${player.getPosition.getY}); given back")
               // Placement failed — restore item to inventory so player can retry
-              itemManager.addToInventory(playerId, removedItem)
-              // Notify client to re-add item to their local inventory
-              val restorePacket = new ItemPacket(
-                outbox.nextSeq(),
-                playerId,
-                removedItem.x, removedItem.y,
-                removedItem.itemType.id,
-                removedItem.id,
-                ItemAction.INVENTORY
-              )
-              try {
-                outbox.sendRaw(restorePacket.serialize(), true, player)
-              } catch { case _: Exception => }
+              giveBack(player, removedItem)
+            }
+
+          case ItemType.BloodDrop =>
+            instance.startLifeSteal(player)
+
+          case ItemType.Cross =>
+            val reached = instance.crossHeal(player)
+            println(s"ClientHandler: Player ${playerId.toString.substring(0, 8)} held up a cross, $reached healed")
+
+          case ItemType.Arrow =>
+            if (instance.looseArrow(player, packet.getAimDx, packet.getAimDy) == null) {
+              journal.refused(player, s"arrow refused: heading (${packet.getAimDx},${packet.getAimDy})" +
+                (if (player.isFrozen) ", held" else if (player.isPhased) ", phased" else if (instance.attacksLocked) ", in the opening's ceasefire" else "") +
+                "; given back")
+              giveBack(player, removedItem)
             }
 
           case ItemType.Star =>
@@ -99,6 +103,23 @@ trait ItemRequests { this: ClientHandler =>
       }
     }
     false
+  }
+
+  /** An item whose use was refused, back in the player's inventory, and their client told so (it takes it
+    * out of its own as it sends the use). */
+  private def giveBack(player: Player, item: com.gridgame.common.model.Item): Unit = {
+    itemManager.addToInventory(player.getId, item)
+    val restorePacket = new ItemPacket(
+      outbox.nextSeq(),
+      player.getId,
+      item.x, item.y,
+      item.itemType.id,
+      item.id,
+      ItemAction.INVENTORY
+    )
+    try {
+      outbox.sendRaw(restorePacket.serialize(), true, player)
+    } catch { case _: Exception => }
   }
 
   /**

@@ -245,7 +245,14 @@ class PacketRoundTripTest {
       assertEquals(3.toByte, p.getItemTypeId)
       assertEquals(901, p.getItemId)
       assertEquals(action, p.getAction)
+      assertEquals("no heading but an arrow's", 0f, p.getAimDx, 0f)
+      assertEquals(0f, p.getAimDy, 0f)
     }
+    // An arrow's USE carries which way it is loosed
+    val arrow = trip(new ItemPacket(3, id, 40, 50, ItemType.Arrow.id, 902, ItemAction.USE, -0.6f, 0.8f))
+    assertEquals(ItemType.Arrow, arrow.getItemType)
+    assertEquals(-0.6f, arrow.getAimDx, 0f)
+    assertEquals(0.8f, arrow.getAimDy, 0f)
   }
 
   @Test def trapKeepsItsFieldsThroughEveryAction(): Unit = {

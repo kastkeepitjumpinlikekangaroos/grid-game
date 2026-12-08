@@ -152,6 +152,7 @@ trait Lives { this: GameInstance =>
       player.setShieldUntil(0)
       player.setSafeUntil(0)
       player.setGemBoostUntil(0)
+      player.setLifeStealUntil(0)
       player.setPhasedUntil(0)
       // Down, and ready: the client starts every life with its abilities off cooldown, and the
       // clocks the server holds them to are cleared with it (handler.resetAttacks below)

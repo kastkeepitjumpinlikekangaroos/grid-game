@@ -67,6 +67,14 @@ trait EventAnimations { this: GameClient =>
   // Teleport animation tracking: (timestamp, oldX, oldY, newX, newY, colorRGB)
   private[game] val teleportAnimations: ConcurrentHashMap[UUID, Array[Long]] = new ConcurrentHashMap()
 
+  // A cross held up (ItemType.Cross), by whom: (timestamp, worldX, worldY), where its heal is drawn
+  private[game] val healBursts: ConcurrentHashMap[UUID, Array[Long]] = new ConcurrentHashMap()
+
+  /** `playerId` held up a cross at (x, y) at `now` (the server's USE of one): its light, drawn round that
+    * spot for a moment (render DeathAndTeleportPainter.drawHealBursts). One a player at a time, the newest. */
+  private[client] def recordHealBurst(playerId: UUID, x: Int, y: Int, now: Long): Unit =
+    healBursts.put(playerId, Array(now, x.toLong, y.toLong))
+
   // Blasts going off: every explosion and splash, drawn as whoever threw it (GLBlastRenderers).
   // blastKey -> the fields at GameClient.BLAST_*. One map for both: a slam used to put an
   // explosion in one and a splash in another, and was drawn as both at once.
@@ -143,6 +151,7 @@ trait EventAnimations { this: GameClient =>
   private[game] def forgetAnimations(): Unit = {
     deathAnimations.clear()
     teleportAnimations.clear()
+    healBursts.clear()
     blasts.clear()
     attacksSeen.clear()
     playerHitTimes.clear()
@@ -155,6 +164,9 @@ trait EventAnimations { this: GameClient =>
   def getDeathAnimations: ConcurrentHashMap[UUID, Array[Long]] = deathAnimations
 
   def getTeleportAnimations: ConcurrentHashMap[UUID, Array[Long]] = teleportAnimations
+
+  /** Crosses held up lately: who -> (timestamp, worldX, worldY). */
+  def getHealBursts: ConcurrentHashMap[UUID, Array[Long]] = healBursts
 
   /** Blasts going off, for the renderer: blastKey -> the fields at GameClient.BLAST_*. */
   def getBlasts: ConcurrentHashMap[Long, Array[Long]] = blasts

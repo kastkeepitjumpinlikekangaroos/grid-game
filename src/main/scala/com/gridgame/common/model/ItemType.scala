@@ -44,8 +44,34 @@ object ItemType {
     val description = "A fence three cells wide where you aim"
   }
 
-  val all: Seq[ItemType] = Seq(Gem, Heart, Star, Shield, Fence)
-  val spawnable: Seq[ItemType] = Seq(Heart, Star, Gem, Shield, Fence)
+  /** Life steal (design/combat.md, *Item Types*): every point of damage dealt heals whoever dealt it, for
+    * `Constants.LIFESTEAL_DURATION_MS`. */
+  case object BloodDrop extends ItemType {
+    val id: Byte = 6
+    val name = "Blood Drop"
+    val colorRGB = 0xFFC62834 // Crimson
+    val description = "Heals you by the damage you deal, for five seconds"
+  }
+
+  /** A heal round its user: them and everyone on their side within `Constants.CROSS_HEAL_RADIUS`, their
+    * traveller and their hirelings among them, each a share of their own health. */
+  case object Cross extends ItemType {
+    val id: Byte = 7
+    val name = "Cross"
+    val colorRGB = 0xFF5FD38A // Healing green
+    val description = "Heals you and your side near you by half their health"
+  }
+
+  /** An arrow loosed in a straight line where its user aims (ProjectileType.ITEM_ARROW). */
+  case object Arrow extends ItemType {
+    val id: Byte = 8
+    val name = "Arrow"
+    val colorRGB = 0xFFFF7A45 // Its fletching's orange
+    val description = "Looses a heavy arrow in a straight line where you aim"
+  }
+
+  val all: Seq[ItemType] = Seq(Gem, Heart, Star, Shield, Fence, BloodDrop, Cross, Arrow)
+  val spawnable: Seq[ItemType] = Seq(Heart, Star, Gem, Shield, Fence, BloodDrop, Cross, Arrow)
 
   def fromId(id: Byte): ItemType = all.find(_.id == id).getOrElse(Heart)
 }

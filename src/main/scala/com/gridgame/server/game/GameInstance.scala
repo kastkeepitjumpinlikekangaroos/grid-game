@@ -52,7 +52,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
     with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
-    with Hires with Companions with Watchers with Arenas {
+    with Hires with Companions with Watchers with Arenas with ItemEffects {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -80,8 +80,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
   // Every blow that lands in the match is told to its towns, which keep their peace by it (Towns), to
   // its travellers walking with someone, who join the fights of whoever they walk with (Escorts), to its
   // hirelings, who join their hirers' (Hires), and to the world's own bots, who strike back at whoever strikes
-  // them (server.bots WorldBots)
+  // them (server.bots WorldBots); and whoever struck it heals by it if a blood drop runs in them (ItemEffects)
   registry.witness = (by, victim, damage) => {
+    drinkBlood(by, victim, damage)
     blowLanded(by, victim, damage)
     escortSawBlow(by, victim, damage)
     hireSawBlow(by, victim, damage)

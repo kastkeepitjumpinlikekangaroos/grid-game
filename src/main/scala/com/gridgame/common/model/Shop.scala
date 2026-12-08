@@ -22,8 +22,9 @@ object Shop {
   final val Building = "shop"
 
   /** What a shop sells, in the order its card lists them: every item that lies on the ground
-    * (ItemType.spawnable), in the order the HUD's tray holds them and the keys 1 to 5 use them. */
-  val Goods: IndexedSeq[ItemType] = IndexedSeq(ItemType.Heart, ItemType.Star, ItemType.Gem, ItemType.Shield, ItemType.Fence)
+    * (ItemType.spawnable), in the order the HUD's tray holds them and the keys 1 to 8 use them. */
+  val Goods: IndexedSeq[ItemType] = IndexedSeq(ItemType.Heart, ItemType.Star, ItemType.Gem, ItemType.Shield, ItemType.Fence,
+    ItemType.BloodDrop, ItemType.Cross, ItemType.Arrow)
 
   /** A heart: cheap, the ask. About what a camp of the mobs that run drops. */
   final val HeartPrice = 25
@@ -35,6 +36,12 @@ object Shop {
   final val ShieldPrice = 250
   /** A fence: three cells of fence where it is aimed, which in a world that doesn't end never comes down. */
   final val FencePrice = 150
+  /** A blood drop: five seconds of every blow healing its striker, which can turn a fight as a shield can. */
+  final val BloodDropPrice = 200
+  /** A cross: half of everyone's health on our side round us, a heart for a party. */
+  final val CrossPrice = 150
+  /** An arrow: one heavy shot, the cheapest of the rest. */
+  final val ArrowPrice = 100
 
   /** What `item` costs at a shop, in gold; nothing for what no shop sells. */
   def priceOf(item: ItemType): Int = item match {
@@ -43,6 +50,9 @@ object Shop {
     case ItemType.Gem => GemPrice
     case ItemType.Shield => ShieldPrice
     case ItemType.Fence => FencePrice
+    case ItemType.BloodDrop => BloodDropPrice
+    case ItemType.Cross => CrossPrice
+    case ItemType.Arrow => ArrowPrice
     case _ => 0
   }
 

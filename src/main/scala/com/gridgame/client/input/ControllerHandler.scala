@@ -450,18 +450,20 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
   }
 
   private def processItems(): Unit = {
-    // D-pad -> items
+    // D-pad -> items: a heart, a star, a gem and a shield; with the right bumper held, a cross, an arrow,
+    // a blood drop and a fence
+    val second = state.buttons(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER) == GLFW_PRESS.toByte
     if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_UP)) {
-      client.useItem(ItemType.Heart.id)
+      client.useItem(if (second) ItemType.Cross.id else ItemType.Heart.id)
     }
     if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)) {
-      client.useItem(ItemType.Star.id)
+      client.useItem(if (second) ItemType.Arrow.id else ItemType.Star.id)
     }
     if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_DOWN)) {
-      client.useItem(ItemType.Gem.id)
+      client.useItem(if (second) ItemType.BloodDrop.id else ItemType.Gem.id)
     }
     if (justPressed(GLFW_GAMEPAD_BUTTON_DPAD_LEFT)) {
-      client.useItem(ItemType.Shield.id)
+      client.useItem(if (second) ItemType.Fence.id else ItemType.Shield.id)
     }
   }
 

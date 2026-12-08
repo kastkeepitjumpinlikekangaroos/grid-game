@@ -163,7 +163,8 @@ class PlayerUpdatePacket(
     // [45-48] Server moves
     buffer.putInt(serverMoves)
 
-    // [49] Second effect flags byte (bit 0: stunned, bit 1: poisoned, bit 2: barrier up, bit 3: knocked up)
+    // [49] Second effect flags byte (bit 0: stunned, bit 1: poisoned, bit 2: barrier up, bit 3: knocked up,
+    // bit 4 wanted, bits 5-6 how drunk, bit 7 a blood drop's life steal)
     buffer.put(effectFlags2.toByte)
 
     // [50-51] Aim angle, angle / 2pi * 65536
@@ -195,6 +196,10 @@ class PlayerUpdatePacket(
 }
 
 object PlayerUpdatePacket {
+  /** Byte [49]'s bit 7: a blood drop's life steal runs in them (ItemType.BloodDrop), from the server only.
+    * Said for as long as it lasts, and an update without it sent as it ends (server/game ItemEffects). */
+  final val LifeStealFlag2 = 0x80
+
   /** An angle in radians as the 16-bit value byte [50-51] carries. */
   def encodeAimAngle(radians: Double): Int = {
     val turns = radians / (2 * Math.PI)

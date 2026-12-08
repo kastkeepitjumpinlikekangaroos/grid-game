@@ -399,7 +399,10 @@ object PacketSerializer {
             val itemId = payloadBuffer.getInt
             val action = payloadBuffer.get()
             val itemTypeId = payloadBuffer.get()
-            new ItemPacket(sequenceNumber, playerId, timestamp, x, y, itemTypeId, itemId, action)
+            // [43-50] an arrow's heading (zeros from a client before 2026-12-07, and for every other item)
+            val aimDx = payloadBuffer.getFloat
+            val aimDy = payloadBuffer.getFloat
+            new ItemPacket(sequenceNumber, playerId, timestamp, x, y, itemTypeId, itemId, action, aimDx, aimDy)
 
           case PacketType.TILE_UPDATE =>
             val payloadBuffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)

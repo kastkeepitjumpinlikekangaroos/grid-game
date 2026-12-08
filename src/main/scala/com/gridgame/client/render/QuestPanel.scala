@@ -235,6 +235,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   /** The shop: where its keeper's words begin, where its rows of goods begin, and where its foot (our
     * purse, what we carry, Close) is. */
   var goodsY = 0f; var footY = 0f
+  /** How tall each of a shop's rows is as last laid out: `GoodsRowH`, or less where the window hasn't room for
+    * every good at that (eight in a window 720 tall), but never under `MinGoodsRowH`. */
+  var goodsRowH: Float = GoodsRowH
   /** The talk: where its head (the portrait, the name), the line under it, the quest's title, its
     * body's first line, and the well with its kills go. */
   var headY = 0f; var ruleY = 0f; var titleY = 0f; var bodyY = 0f; var objectiveY = 0f
@@ -324,10 +327,13 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     bodyY = yy
     yy += Math.max(1, bodyLines) * lineH + 10f
     goodsY = yy
+    // As many rows as the shop has goods, as tall as the room between the card's head and its foot allows
+    val room = screenH - bottomClear - 16f - yy - (10f + ButtonH + Pad)
+    goodsRowH = Math.max(MinGoodsRowH, Math.min(GoodsRowH, Math.floor(room / Shop.Goods.size).toFloat))
     var i = 0
     while (i < Shop.Goods.size) {
-      place(BuyBase + i, Pad + contentW - BuyW, yy + (GoodsRowH - BuyH) / 2f, BuyW, BuyH)
-      yy += GoodsRowH
+      place(BuyBase + i, Pad + contentW - BuyW, yy + (goodsRowH - BuyH) / 2f, BuyW, BuyH)
+      yy += goodsRowH
       i += 1
     }
     yy += 10f
@@ -636,6 +642,7 @@ object QuestPanel {
   final val HintH = 18f
   // A shop's: a row of goods, its Buy button, and Close at its foot
   final val GoodsRowH = 58f
+  final val MinGoodsRowH = 44f
   final val BuyW = 104f
   final val BuyH = 34f
   final val CloseW = 150f

@@ -571,6 +571,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     // === Overlay animations ===
     deaths.drawDeaths()
     deaths.drawTeleports()
+    deaths.drawHealBursts()
     blasts.draw(GLBlastRenderers.AIR)
     // A hit's blood in the air, over its flash
     blood.drawAir()

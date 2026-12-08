@@ -470,6 +470,175 @@ class ItemTest {
     assertEquals(Tile.Fence, m.world.getTile(10, 12))
   }
 
+  // --- A blood drop, a cross and an arrow (design/combat.md, *Item Types*; server/game ItemEffects) ---
+
+  @Test def aBloodDropHealsItsUserByEveryPointOfDamageTheyDeal(): Unit = {
+    val soldier = m.join(CharacterId.Soldier, 10, 30)
+    val target = tough(m.join(CharacterId.Gladiator, 14, 30))
+    val other = m.join(CharacterId.Soldier, 40, 40)
+    soldier.setHealth(10)
+    m.clearSent()
+    val drop = m.useItem(soldier, ItemType.BloodDrop)
+    assertFalse("used up", m.hasItem(soldier, drop))
+    assertTrue(soldier.hasLifeSteal)
+    assertTrue("everyone sees it on them",
+      m.updatesAbout(m.sent(other), soldier).exists(u => (u.getEffectFlags2 & PlayerUpdatePacket.LifeStealFlag2) != 0))
+    val before = target.getHealth
+    m.tickUntilGone(m.launch(soldier, ProjectileType.BULLET, 1f, 0f))
+    val dealt = before - target.getHealth
+    assertTrue(s"struck: $dealt", dealt > 0)
+    assertEquals("every point of it back", 10 + dealt, soldier.getHealth)
+    assertTrue("and everyone told", m.updatesAbout(m.sent(other), soldier).exists(_.getHealth == 10 + dealt))
+    // Without one, a blow heals nobody
+    val plain = m.join(CharacterId.Soldier, 10, 50)
+    val struck = tough(m.join(CharacterId.Gladiator, 14, 50))
+    plain.setHealth(10)
+    m.tickUntilGone(m.launch(plain, ProjectileType.BULLET, 1f, 0f))
+    assertTrue(struck.getHealth < struck.getMaxHealth)
+    assertEquals(10, plain.getHealth)
+  }
+
+  @Test def aBloodDropHealsNoFurtherThanWholeAndNotTheDead(): Unit = {
+    val soldier = m.join(CharacterId.Soldier, 10, 30)
+    val target = tough(m.join(CharacterId.Gladiator, 14, 30))
+    m.useItem(soldier, ItemType.BloodDrop)
+    soldier.setHealth(soldier.getMaxHealth - 3)
+    m.tickUntilGone(m.launch(soldier, ProjectileType.BULLET, 1f, 0f))
+    assertTrue(target.getHealth < target.getMaxHealth)
+    assertEquals("whole, and no more", soldier.getMaxHealth, soldier.getHealth)
+    // A shot that lands after its shooter has fallen heals nobody
+    val shot = m.launch(soldier, ProjectileType.BULLET, 1f, 0f)
+    soldier.setHealth(0)
+    val before = target.getHealth
+    m.tickUntilGone(shot)
+    assertTrue("it struck", target.getHealth < before)
+    assertEquals(0, soldier.getHealth)
+  }
+
+  @Test def aBloodDropLastsFiveSecondsAndEveryoneIsToldAsItEnds(): Unit = Sim() { clock =>
+    val sim = new SimMatch(clock)
+    val p = sim.join(CharacterId.Soldier, 10, 30)
+    val other = sim.join(CharacterId.Soldier, 40, 40)
+    ServerTestKit.quietly { sim.useItem(p, ItemType.BloodDrop) }
+    assertEquals(5000, Constants.LIFESTEAL_DURATION_MS)
+    sim.advance(4999)
+    assertTrue(p.hasLifeSteal)
+    sim.clearSent()
+    // Out at five seconds, and the player tick after it says so: nothing else is said of someone whole,
+    // standing still, whose drop runs out
+    sim.advance(Constants.PLAYER_TICK_MS + 1)
+    assertFalse("five seconds on", p.hasLifeSteal)
+    val told = sim.updatesAbout(sim.sent(other), p)
+    assertTrue("told as it ends", told.nonEmpty)
+    assertTrue("without it", told.forall(u => (u.getEffectFlags2 & PlayerUpdatePacket.LifeStealFlag2) == 0))
+  }
+
+  @Test def aCrossHealsItsUserAndTheirTeamWithinSixCellsByHalfTheirHealth(): Unit = {
+    val t = new TestMatch(gameMode = 1)
+    val user = t.join(CharacterId.Gladiator, 10, 10, team = 1)
+    val near = t.join(CharacterId.Wizard, 16, 10, team = 1)     // six cells off
+    val far = t.join(CharacterId.Wizard, 17, 10, team = 1)      // seven
+    val down = t.join(CharacterId.Wizard, 10, 12, team = 1)
+    val enemy = t.join(CharacterId.Wizard, 11, 10, team = 2)
+    val watcher = t.join(CharacterId.Soldier, 40, 40, team = 2)
+    for (p <- Seq(user, near, far, enemy)) p.setHealth(10)
+    down.setHealth(0)
+    t.clearSent()
+    val cross = t.useItem(user, ItemType.Cross)
+    assertFalse("used up", t.hasItem(user, cross))
+    def healed(p: Player): Int = Math.min(p.getMaxHealth, 10 + Math.round(p.getMaxHealth * Constants.CROSS_HEAL_SHARE))
+    assertEquals("its user", healed(user), user.getHealth)
+    assertEquals("their team, six cells off", healed(near), near.getHealth)
+    assertEquals("not seven", 10, far.getHealth)
+    assertEquals("not the fallen", 0, down.getHealth)
+    assertEquals("not the other team, beside them", 10, enemy.getHealth)
+    val told = t.sent(watcher)
+    assertTrue("each told to everyone", t.updatesAbout(told, near).exists(_.getHealth == healed(near)))
+    assertTrue("and where it was held up", told.exists {
+      case i: ItemPacket => i.getAction == ItemAction.USE && i.getItemTypeId == ItemType.Cross.id &&
+        i.getPlayerId == user.getId && i.getX == 10 && i.getY == 10
+      case _ => false
+    })
+  }
+
+  @Test def inAFreeForAllACrossHealsItsUserAlone(): Unit = {
+    val user = m.join(CharacterId.Gladiator, 10, 10)
+    val beside = m.join(CharacterId.Wizard, 11, 10)
+    user.setHealth(10)
+    beside.setHealth(10)
+    m.useItem(user, ItemType.Cross)
+    assertEquals(10 + Math.round(user.getMaxHealth * Constants.CROSS_HEAL_SHARE), user.getHealth)
+    assertEquals(10, beside.getHealth)
+  }
+
+  @Test def anArrowFliesInAStraightLineWhereItsUserAimsThroughTheFirstItStrikes(): Unit = {
+    val p = m.join(CharacterId.Gladiator, 10, 30)
+    val first = tough(m.join(CharacterId.Wizard, 16, 30))
+    val second = tough(m.join(CharacterId.Wizard, 24, 30))
+    val aside = tough(m.join(CharacterId.Wizard, 20, 34))
+    val arrow = loose(p, 1f, 0f)
+    assertFalse("used up", m.hasItem(p, arrow))
+    val shots = shotsOf(p)
+    assertEquals(1, shots.size)
+    val shot = shots.head
+    assertEquals(ProjectileType.ITEM_ARROW, shot.projectileType)
+    assertEquals("straight along the way aimed", 0f, shot.dy, 1e-6f)
+    assertEquals(1f, shot.dx, 1e-6f)
+    m.tickUntilGone(shot)
+    val dmg = ProjectileDef.get(ProjectileType.ITEM_ARROW).damage
+    assertEquals("the first it strikes", first.getMaxHealth - dmg, first.getHealth)
+    assertEquals("and the one behind them", second.getMaxHealth - dmg, second.getHealth)
+    assertEquals("nobody off its line", aside.getMaxHealth, aside.getHealth)
+    // Aimed any way, along that way, at its own pace
+    val diagonal = loose(p, 3f, 3f)
+    val d = shotsOf(p).head
+    assertEquals(0.70710677f, d.dx, 1e-5f)
+    assertEquals(0.70710677f, d.dy, 1e-5f)
+    assertFalse(m.hasItem(p, diagonal))
+  }
+
+  @Test def anArrowThatCannotFlyIsGivenBack(): Unit = {
+    val p = m.join(CharacterId.Gladiator, 10, 30)
+    m.clearSent()
+    // No heading, or none that is a number
+    for ((dx, dy) <- Seq((0f, 0f), (Float.NaN, 1f), (1f, Float.PositiveInfinity))) {
+      val a = ServerTestKit.quietly(loose(p, dx, dy))
+      assertTrue(s"($dx, $dy) kept", m.hasItem(p, a))
+      assertTrue(s"($dx, $dy) given back", givenBack(m, p, a))
+    }
+    // Held, as a shot is
+    assertTrue(p.tryFreeze(1000))
+    val held = ServerTestKit.quietly(loose(p, 1f, 0f))
+    assertTrue(m.hasItem(p, held))
+    assertTrue(shotsOf(p).isEmpty)
+    // In a free-for-all's opening ceasefire
+    val opening = new TestMatch(opening = true)
+    val q = opening.join(CharacterId.Gladiator, 10, 30)
+    val ceasefire = ServerTestKit.quietly(loose(q, 1f, 0f, opening))
+    assertTrue(opening.hasItem(q, ceasefire))
+    assertTrue(shotsOf(q, opening).isEmpty)
+  }
+
+  private def tough(p: Player): Player = { p.setMaxHealth(1000); p.setHealth(1000); p }
+
+  private var arrowSeq = 0
+  /** `p` looses an arrow along (dx, dy), as their client sends one. */
+  private def loose(p: Player, dx: Float, dy: Float, in: TestMatch = m): Item = {
+    arrowSeq += 1
+    val item = new Item(90000 + arrowSeq, 0, 0, ItemType.Arrow)
+    in.instance.itemManager.addToInventory(p.getId, item)
+    in.instance.handler.processPacket(
+      new ItemPacket(arrowSeq, p.getId, 0, 0, ItemType.Arrow.id, item.id, ItemAction.USE, dx, dy), null, null)
+    item
+  }
+
+  /** `p`'s projectiles in flight. */
+  private def shotsOf(p: Player, in: TestMatch = m): Seq[Projectile] = {
+    val out = scala.collection.mutable.ArrayBuffer[Projectile]()
+    in.instance.projectileManager.forEachProjectile(pr => if (pr.ownerId == p.getId) out += pr)
+    out.toSeq
+  }
+
   private var nextItemId = 500
   /** ItemManager spawns items at random; this puts one exactly where the test wants it. */
   private def spawnAt(x: Int, y: Int): Item = {

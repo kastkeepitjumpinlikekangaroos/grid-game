@@ -2037,7 +2037,7 @@ items are valuable").
   floor walked to from the room before the counter within a talk of them, three cells from every spawn point;
   and every tavern and bank to nobody.
 - **What a shop sells, and for how much** (`common/model` `Shop`: `Goods`, `priceOf`; every shop the same,
-  my call): every item that lies on the ground, in the order the tray holds them (the keys 1 to 5):
+  my call): every item that lies on the ground, in the order the tray holds them (the keys 1 to 8):
 
   | Item | Price | What its row says it does |
   |---|---|---|
@@ -2046,12 +2046,19 @@ items are valuable").
   | Gem | 150 | Three shots at once, twice as fast, for five seconds |
   | Shield | 250 | Nothing can hurt you for five seconds |
   | Fence | 150 | A fence three cells wide where you aim |
+  | Blood Drop | 200 | Heals you by the damage you deal, for five seconds |
+  | Cross | 150 | Heals you and your side near you by half their health |
+  | Arrow | 100 | Looses a heavy arrow in a straight line where you aim |
 
   The numbers are mine, set against what gold comes in (*Gold*): a heart costs no more than any mob that
   lumbers drops (26 to 34), three to five of the ones that run, so one is had after any fight; each of the
   rest about what a quest pays (80 to 870, most 150 to 500: four hearts and more, at least the least a quest
   pays, never more than the most), dearer the more it can turn a fight: the gem and the fence, then the star
-  (a way out, carrying a purse that a death drops whole), then the shield, the dearest. `ShopTest` holds the
+  (a way out, carrying a purse that a death drops whole), then the shield, the dearest; of the three added
+  2026-12-07 (design/combat.md, *Item Types*), the arrow the cheapest (one shot), the cross a gem's (a heal
+  for a party), the blood drop a star's. Eight rows are taller than a 720-line window has room for at the
+  card's row height, so a row is as tall as the room allows, down to 44 units (`QuestPanel.goodsRowH`,
+  `MinGoodsRowH`), what is in it placed by its height. `ShopTest` holds the
   prices to those rules from the mobs' and the quests' own numbers, so a mob or a quest retuned past them
   says so. What each does is its `ItemType.description`, which the card says beside it (`item.<id>.desc` in
   the catalogs).

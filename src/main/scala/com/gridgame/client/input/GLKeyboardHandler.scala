@@ -348,6 +348,9 @@ class GLKeyboardHandler(client: GameClient, val menu: MatchMenu = new MatchMenu(
       case GLFW_KEY_3 => ItemType.Gem.id
       case GLFW_KEY_4 => ItemType.Shield.id
       case GLFW_KEY_5 => ItemType.Fence.id
+      case GLFW_KEY_6 => ItemType.BloodDrop.id
+      case GLFW_KEY_7 => ItemType.Cross.id
+      case GLFW_KEY_8 => ItemType.Arrow.id
       case _ => -1
     }
     if (itemTypeId >= 0) client.useItem(itemTypeId)

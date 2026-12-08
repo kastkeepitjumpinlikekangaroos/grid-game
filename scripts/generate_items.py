@@ -6,7 +6,7 @@ sprites/tavern.png, the MMO's taverns' mug of beer, drawn the same way.
     python3 scripts/generate_items.py --out /tmp/x    # somewhere else, to look at first
     python3 scripts/item_gallery.py /tmp/itemgallery  # then look at it (see that script)
 
-Layout: a 4x4 grid of 128x128 cells, read left to right and top to bottom
+Layout: a 4x5 grid of 128x128 cells, read left to right and top to bottom
 (ItemSprites.scala reads the same numbers):
 
     0-7   the gem, turning: eight steps of the 45 degrees that bring an
@@ -16,6 +16,10 @@ Layout: a 4x4 grid of 128x128 cells, read left to right and top to bottom
     12    a twinkle, white, for the renderer to tint, turn and size
     13    a gold coin: the MMO's gold, on the HUD and rising from what paid it
     14    the MMO's chest of gold, shut       15   the same, its lid up
+    16    the blood drop    17  the cross
+    18    the arrow         (19 free)
+
+The last row came with the three items of 2026-12-07; nothing above it moved.
 
 and sprites/tavern.png, an atlas of its own (TAVERN_COLS x TAVERN_ROWS cells: ItemSprites.scala reads it
 as `mug`), so that nothing already in items.png moves by a texel for it:
@@ -56,7 +60,7 @@ from sprite_base import (CLEAR, Ell, Poly, RRect, ScaledDraw, add_contour, arc_p
 
 CELL = 128          # a cell of the atlas, in texels
 UNITS = 64          # the space a cell is authored in
-COLS, ROWS = 4, 4
+COLS, ROWS = 4, 5
 SS = 4              # supersampling: a cell is drawn at 4x and resampled down
 # World units a cell is drawn across in a match (ItemPainter.CELL)
 CELL_UNITS = 40
@@ -65,6 +69,8 @@ GEM_FRAMES = 8
 GEM, HEART, STAR, SHIELD, FENCE, TWINKLE = 0, 8, 9, 10, 11, 12
 # The MMO's gold (design/mmo.md, *Gold*): a coin, and the zone's chest shut and open
 COIN, CHEST, CHEST_OPEN = 13, 14, 15
+# The items of 2026-12-07 (design/combat.md, *Item Types*)
+BLOOD_DROP, CROSS, ARROW = 16, 17, 18
 # The tavern's atlas (design/mmo.md, *Taverns*): a mug of beer
 TAVERN_COLS, TAVERN_ROWS = 1, 1
 MUG = 0
@@ -98,6 +104,12 @@ BEER = (248, 178, 46)
 GLASS = (206, 228, 234)
 FOAM = (255, 250, 236)
 FOAM_SHADE = (228, 214, 186)
+# The blood drop, the cross (green as a heal is, in a rim of silver) and the arrow (steel, ash, its fletching)
+BLOOD_COL = (214, 34, 52)
+CROSS_COL = (88, 206, 128)
+STEEL = (196, 206, 222)
+ASH = (214, 170, 112)
+FLETCH_COL = (255, 120, 66)
 
 
 class ItemDraw(ScaledDraw):
@@ -400,6 +412,107 @@ def fence(d):
 
 
 # ---------------------------------------------------------------------------
+# The blood drop
+# ---------------------------------------------------------------------------
+
+def drop_pts(a, kx, n=72, ox=CX, oy=CY):
+    """A teardrop `2a` tall, its point up and its belly round, `kx` across the widest of a unit one."""
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        pts.append((ox + kx * math.sin(t) * math.sin(t / 2.0), oy - a * math.cos(t)))
+    return pts
+
+
+def blood_drop(d):
+    """A fat drop of blood, its point up, glossy: deep crimson, its shadow side toward wine, a long shine
+    down its upper left and a dot of light under it."""
+    oy = CY + 0.5
+    body = Poly(drop_pts(21.5, 22.5, oy=oy))
+    cel(d, body, BLOOD_COL, sh=(3.0, 2.6), tone=shade(BLOOD_COL, 1.3), lw=1.0)
+    # a darker belly where it is deepest, and the shine
+    clipped(d, body, lambda m: (
+        Ell(CX + 3.0, oy + 12.5, 13.5, 8.0).draw(m, fill=shade(BLOOD_COL, 0.7)),
+        gloss(m, bez((CX - 11.0, oy + 7.0), (CX - 12.0, oy - 2.0), (CX - 4.2, oy - 12.6), 8), 4.0),
+        Ell(CX - 9.2, oy + 12.2, 2.0, 2.0).draw(m, fill=WHITE)))
+    body.draw(d, fill=None, outline=ink(BLOOD_COL), width=1.0)
+
+
+# ---------------------------------------------------------------------------
+# The cross
+# ---------------------------------------------------------------------------
+
+def cross_pts(w, top, bottom, arm, bar_top, bar_bottom, ox=CX, oy=CY):
+    """A cross, clockwise on screen: its upright `w` either side of `ox` from `top` to `bottom`, its bar
+    out to `arm` either side between `bar_top` and `bar_bottom` (each from `oy`)."""
+    return [(ox - w, oy + top), (ox + w, oy + top), (ox + w, oy + bar_top), (ox + arm, oy + bar_top),
+            (ox + arm, oy + bar_bottom), (ox + w, oy + bar_bottom), (ox + w, oy + bottom), (ox - w, oy + bottom),
+            (ox - w, oy + bar_bottom), (ox - arm, oy + bar_bottom), (ox - arm, oy + bar_top), (ox - w, oy + bar_top)]
+
+
+def cross(d):
+    """A cross of green stone in a rim of silver, its upright longer below the bar, a pale gem where the
+    two cross: the heal's own colour, so it reads as a heal on the ground and in a slot (a rim of gold was
+    half of it, and the slot's green light was round a golden thing)."""
+    oy = CY - 1.0
+    outer = Poly(rounded(cross_pts(5.6, -17.4, 19.4, 15.4, -8.6, 2.6, oy=oy), 2.4, 3))
+    face = Poly(rounded(cross_pts(3.2, -15.0, 17.0, 13.0, -6.2, 0.2, oy=oy), 1.2, 3))
+    # the rim: pale silver, its lower right in shade
+    cel(d, outer, SHIELD_RIM, sh=(2.2, 2.4), lw=1.0)
+    # the face: green, the half away from the light darker
+    right_half = Poly([(CX + 1.0, oy - 30), (CX + 30, oy - 30), (CX + 30, oy + 30), (CX + 1.0, oy + 30)])
+    lower = Poly([(CX - 30, oy + 1.5), (CX + 30, oy + 1.5), (CX + 30, oy + 30), (CX - 30, oy + 30)])
+    cel(d, face, CROSS_COL, sh=None, regions=[(right_half, shade(CROSS_COL, 0.9)), (lower, shade(CROSS_COL, 0.9))],
+        lw=0.75)
+    clipped(d, face, lambda m: (
+        gloss(m, [(CX - 1.6, oy + 13.0), (CX - 1.6, oy - 12.2)], 1.8, lit(CROSS_COL, 1.9)),
+        gloss(m, [(CX - 11.0, oy - 4.4), (CX - 4.0, oy - 4.4)], 1.6, lit(CROSS_COL, 1.9))))
+    face.draw(d, fill=None, outline=ink(CROSS_COL), width=0.75)
+    # the gem where they cross
+    gem_y = oy - 3.0
+    cel(d, Poly([(CX, gem_y - 4.6), (CX + 4.0, gem_y), (CX, gem_y + 4.6), (CX - 4.0, gem_y)]), (236, 252, 240),
+        sh=(1.0, 1.0), tone=(176, 232, 196), line_color=shade(CROSS_COL, 1.6), lw=0.7)
+    Ell(CX - 1.2, gem_y - 1.6, 1.0, 1.0).draw(d, fill=WHITE)
+
+
+# ---------------------------------------------------------------------------
+# The arrow
+# ---------------------------------------------------------------------------
+
+def arrow(d):
+    """An arrow flying up to the right: a steel broadhead, an ash shaft and its fletching in the item's
+    orange, a white band across the feathers."""
+    al = (math.sqrt(0.5), -math.sqrt(0.5))   # along it, tail to point
+    ac = (math.sqrt(0.5), math.sqrt(0.5))    # across it
+    sx = 2.2                                 # so the whole of it is centred on the cell
+
+    def at(u, v):
+        u += sx
+        return (CX + u * al[0] + v * ac[0], CY + u * al[1] + v * ac[1])
+
+    def part(pts):
+        return Poly([at(u, v) for (u, v) in pts])
+
+    # the fletching, either side of the shaft's tail, each vane swept back
+    vanes = [part([(-21.0, 1.6), (-7.0, 1.6), (-11.0, 9.4), (-23.4, 10.4)]),
+             part([(-21.0, -1.6), (-7.0, -1.6), (-11.0, -9.4), (-23.4, -10.4)])]
+    for k, vane in enumerate(vanes):
+        cel(d, vane, FLETCH_COL, sh=(1.2, 1.2) if k == 0 else None, tone=shade(FLETCH_COL, 1.2), lw=0.85)
+        clipped(d, vane, lambda m: part([(-17.8, -12.0), (-15.0, -12.0), (-15.0, 12.0), (-17.8, 12.0)]).draw(m, fill=WHITE))
+        vane.draw(d, fill=None, outline=ink(FLETCH_COL), width=0.85)
+    # the shaft, and its nock
+    shaft = part([(-23.0, -2.4), (14.0, -2.4), (14.0, 2.4), (-23.0, 2.4)])
+    cel(d, shaft, ASH, sh=(0.0, 1.0), tone=shade(ASH, 1.2), lw=0.85)
+    cel(d, part([(-26.4, -3.0), (-22.6, -3.0), (-22.6, 3.0), (-26.4, 3.0)]), shade(ASH, 1.8), sh=None, lw=0.7)
+    # the broadhead: barbs swept back from its point, its face lit on the light's side
+    head = part([(9.0, -8.0), (27.6, 0.0), (9.0, 8.0), (13.4, 0.0)])
+    cel(d, head, STEEL, sh=None, regions=[(part([(10.0, 0.0), (28.0, 0.0), (28.0, 8.0), (10.0, 8.0)]), shade(STEEL, 1.1))],
+        lw=0.9)
+    clipped(d, head, lambda m: gloss(m, [at(14.6, -3.0), at(24.2, -0.6)], 1.5, WHITE))
+    head.draw(d, fill=None, outline=ink(STEEL), width=0.9)
+
+
+# ---------------------------------------------------------------------------
 # The MMO's gold: a coin, and the chest it is found in
 # ---------------------------------------------------------------------------
 
@@ -558,6 +671,7 @@ def cells():
     out = [(GEM + f, (lambda d, f=f: gem(d, f))) for f in range(GEM_FRAMES)]
     out += [(HEART, heart), (STAR, star), (SHIELD, shield), (FENCE, fence), (TWINKLE, twinkle)]
     out += [(COIN, coin), (CHEST, chest), (CHEST_OPEN, chest_open)]
+    out += [(BLOOD_DROP, blood_drop), (CROSS, cross), (ARROW, arrow)]
     return out
 
 

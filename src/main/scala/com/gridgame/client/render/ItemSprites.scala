@@ -23,7 +23,7 @@ object ItemSprites {
   /** A cell of the atlas, in texels, and how many of them a row holds. */
   val Cell = 128
   val Cols = 4
-  val Rows = 4
+  val Rows = 5
 
   /** The gem's frames: a turn of 45 degrees, which brings an eight-sided stone back to where it
     * began, so they loop. Every other item is one frame. */
@@ -43,6 +43,10 @@ object ItemSprites {
   private val CoinCell = 13
   private val ChestCell = 14
   private val ChestOpenCell = 15
+  // The items added since (2026-12-07): a blood drop, a cross, an arrow
+  private val BloodDropCell = 16
+  private val CrossCell = 17
+  private val ArrowCell = 18
 
   private val MipLevels = 2
 
@@ -53,6 +57,9 @@ object ItemSprites {
     case ItemType.Star => StarCell
     case ItemType.Shield => ShieldCell
     case ItemType.Fence => FenceCell
+    case ItemType.BloodDrop => BloodDropCell
+    case ItemType.Cross => CrossCell
+    case ItemType.Arrow => ArrowCell
   }
 
   def frames(itemType: ItemType): Int = if (itemType == ItemType.Gem) GemFrames else 1

@@ -281,4 +281,6 @@ object ProjectileType {
                                       //      the Drill Bot's, the Saguaro's, the Glasshorn's)
   val MOB_CHOMP: Byte = -26           // 230: CLAW_SWIPE, great jaws (the Snapping Turtle's, the Bull Seal's, the Dustworm's, the Hippo's)
   val MOB_VENOM_BITE: Byte = -25      // 231: CLAW_SWIPE, heavy, and a poison (the Monitor Lizard's)
+  // What an item looses (2026-12-07): the server throws it for whoever used the item, whatever they play
+  val ITEM_ARROW: Byte = -24          // 232: ARROW, a heavy one in a straight line (ItemType.Arrow)
 }

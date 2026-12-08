@@ -234,6 +234,62 @@ private[render] final class DeathAndTeleportPainter(ctx: RenderContext, particle
     }
   }
 
+  /** How long a cross's heal is drawn for. */
+  private val HEAL_BURST_MS = 900L
+
+  /**
+   * Crosses held up lately (design/combat.md, *Item Types*): from where each was, a ring of green light
+   * going out over the ground as far as its heal reaches, the ground lit inside it, a cross of light rising
+   * over its holder and sparks of it rising round. Drawn once its USE is heard, for as long as it lasts.
+   */
+  def drawHealBursts(): Unit = {
+    val now = frameTimeMs
+    val iter = client.getHealBursts.entrySet().iterator()
+    while (iter.hasNext) {
+      val data = iter.next().getValue
+      val age = now - data(0)
+      if (age > HEAL_BURST_MS) iter.remove()
+      else drawHealBurst(data(1).toFloat, data(2).toFloat, Math.max(0L, age).toFloat / HEAL_BURST_MS)
+    }
+  }
+
+  private def drawHealBurst(wx: Float, wy: Float, t: Float): Unit = {
+    beginShapes()
+    val sx = worldToScreenX(wx, wy).toFloat
+    val sy = worldToScreenY(wx, wy).toFloat
+    // A circle of the heal's reach on the ground, as the screen has it
+    val k = Constants.CROSS_HEAL_RADIUS * 0.70710677f
+    val rx = worldToScreenX(wx + k, wy - k).toFloat - sx
+    val ry = worldToScreenY(wx + k, wy + k).toFloat - sy
+    val grown = Math.min(1f, t / 0.45f)
+    val grow = 1f - (1f - grown) * (1f - grown) * (1f - grown)
+    val fade = if (t < 0.6f) 1f else (1f - t) / 0.4f
+    shapeBatch.fillOvalSoft(sx, sy, rx * grow, ry * grow, 0.45f, 1f, 0.62f, 0.24f * fade, 0.05f * fade, 40)
+    shapeBatch.strokeOval(sx, sy, rx * grow, ry * grow, 3.2f, 0.40f, 0.95f, 0.58f, 0.85f * fade, 48)
+    shapeBatch.strokeOval(sx, sy, rx * grow * 0.97f, ry * grow * 0.97f, 1.4f, 0.92f, 1f, 0.88f, 0.65f * fade, 48)
+    // The cross of light, rising over its holder from above their name plate (which is over the frame, and hid
+    // it at the height of a head)
+    val a = (if (t < 0.12f) t / 0.12f else 1f) * fade
+    val cy = sy - Constants.PLAYER_PLATE_ABOVE_FEET.toFloat - 34f - 24f * t
+    shapeBatch.fillOvalSoft(sx, cy, 22f, 24f, 0.5f, 1f, 0.66f, 0.35f * a, 0f, 20)
+    shapeBatch.fillRect(sx - 3.4f, cy - 15f, 6.8f, 32f, 0.18f, 0.55f, 0.32f, 0.9f * a)
+    shapeBatch.fillRect(sx - 11.4f, cy - 8.4f, 22.8f, 6.8f, 0.18f, 0.55f, 0.32f, 0.9f * a)
+    shapeBatch.fillRect(sx - 2f, cy - 13.6f, 4f, 29.2f, 0.88f, 1f, 0.9f, a)
+    shapeBatch.fillRect(sx - 10f, cy - 7f, 20f, 4f, 0.88f, 1f, 0.9f, a)
+    // Sparks of it, little crosses rising round the ring
+    var i = 0
+    while (i < 10) {
+      val ang = i * 0.62831855 + 0.3
+      val rr = (0.35f + 0.55f * ((i * 7) % 10) / 10f) * grow
+      val px = sx + Math.cos(ang).toFloat * rx * rr
+      val py = sy + Math.sin(ang).toFloat * ry * rr - (8f + 44f * t) * (2 + i % 3) / 3f
+      val s = 3.4f
+      shapeBatch.fillRect(px - s, py - 1f, s * 2f, 2f, 0.62f, 1f, 0.76f, 0.9f * fade)
+      shapeBatch.fillRect(px - 1f, py - s, 2f, s * 2f, 0.62f, 1f, 0.76f, 0.9f * fade)
+      i += 1
+    }
+  }
+
   def drawTeleports(): Unit = {
     val now = frameTimeMs
     val iter = client.getTeleportAnimations.entrySet().iterator()

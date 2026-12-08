@@ -181,7 +181,7 @@ class ShopsTest {
   @Test def nothingIsSoldThatNoShopSellsNorAtAPriceThePlayerWasNotShown(): Unit = Sim() { clock =>
     val m = shop(clock)
     val p = buyer(m, 1000)
-    for (id <- Seq(0, 6, 77, -1)) {
+    for (id <- Seq(0, 9, 77, -1)) {
       val sent = buyId(m, p, id.toByte, 25)
       assertEquals(s"item $id", Seq(ShopRefusal.NOT_SOLD), refusals(sent))
       assertEquals("said of the item asked for", Seq(id.toByte), golds(sent).map(_.getItem))

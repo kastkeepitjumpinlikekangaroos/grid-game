@@ -132,6 +132,7 @@ object ZoneSpec {
     ms("ccImmune", c.ccImmuneMs); ms("rooted", c.rootedMs); ms("slowed", c.slowedMs)
     if (c.slowedMs > 0L) m.addProperty("slow", c.slowMultiplier)
     ms("speedBoost", c.speedBoostMs); ms("shield", c.shieldMs); ms("gemBoost", c.gemBoostMs)
+    ms("lifeSteal", c.lifeStealMs)
     if (c.burnMs > 0L) {
       m.addProperty("burn", c.burnMs); m.addProperty("burnPerTick", c.burnPerTick)
       m.addProperty("burnTick", c.burnTickMs); m.addProperty("burnTickAgo", c.burnTickAgoMs)
@@ -237,6 +238,7 @@ object ZoneSpec {
         airborneAgoMs = long("airborneAgo", -1L), ccImmuneMs = long("ccImmune"), rootedMs = long("rooted"),
         slowedMs = long("slowed"), slowMultiplier = if (m.has("slow")) m.get("slow").getAsFloat else 1f,
         speedBoostMs = long("speedBoost"), shieldMs = long("shield"), gemBoostMs = long("gemBoost"),
+        lifeStealMs = long("lifeSteal"),
         burnMs = long("burn"), burnPerTick = int("burnPerTick"), burnTickMs = int("burnTick"),
         burnTickAgoMs = long("burnTickAgo"),
         poisonTicks = int("poisonTicks"), poisonDamage = int("poisonDamage"), poisonTickMs = int("poisonTick"),

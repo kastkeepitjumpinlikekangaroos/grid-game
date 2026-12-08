@@ -624,6 +624,8 @@ object GLProjectileRenderers {
     ProjectileType.MOB_SMASH       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 18f)),
     ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
     ProjectileType.MOB_VENOM_BITE  -> clawRake(2, true, 0.05f, 12f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
+    // What an item looses (ItemType.Arrow): the Ranger's arrow, bigger, its fletching the item's orange
+    ProjectileType.ITEM_ARROW      -> flyingShaft(SHF_ARROW, 1f, 0.5f, 0.27f, 31f),
 
     // ── What the volleys became (design/characters.md, *No volleys of more than three*) ──
     // The slams are a ring for the moment they are on the ground; what is seen of them is their
@@ -769,6 +771,7 @@ object GLProjectileRenderers {
   glow(ProjectileType.MOB_SMASH, 0xC7B299)
   glow(ProjectileType.MOB_CHOMP, 0xFAF2DB)
   glow(ProjectileType.MOB_VENOM_BITE, 0x8CE04C)
+  glow(ProjectileType.ITEM_ARROW, 0xFF7A45)
   // The two primaries made from the Dullahan's cursed blade, each in its own thrower's colour
   glow(ProjectileType.DRAIN_BLADE, 0x4FE6F2)      // the Revenant's soul-fire
   glow(ProjectileType.CHILL_BLADE, 0xA88FFF)      // the Death Knight's violet

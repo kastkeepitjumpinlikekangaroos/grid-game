@@ -29,9 +29,14 @@ trait Vitals { this: GameInstance =>
     }
   }
 
+  // What the last poison tick took (the player tick's own): whoever put it on them heals by it if a blood
+  // drop runs in them (ItemEffects.drinkBlood)
+  private var poisonBite = 0
+
   /** One tick of a player's poison, if it is due, under the same lock. */
   private def tickPoison(player: Player, now: Long): Int = player.synchronized {
     val dmg = player.takePoisonTick(now)
+    poisonBite = Math.max(0, dmg)
     if (dmg < 0) DOT_NOT_DUE
     else if (player.damage(dmg)) DOT_KILLED
     else DOT_TICKED
@@ -44,14 +49,19 @@ trait Vitals { this: GameInstance =>
     val now = GameClock.now()
     wearOff()
     registry.forEachPlayer { player =>
+      // A blood drop run out: everyone told (ItemEffects)
+      lifeStealWearsOff(player, now)
       if (!player.isDead) {
         // --- Damage over time: a burn and a poison run side by side ---
         val burn = tickBurn(player, now)
         // A bite of a burn or a poison is a blow of whoever put it on them, to a town keeping its peace (Towns)
         if (burn != DOT_NOT_DUE) blowLanded(player.getBurnOwnerId, player, Math.max(1, player.getBurnDamagePerTick))
+        // and whoever put it on them heals by it with a blood drop in them (ItemEffects)
+        if (burn != DOT_NOT_DUE) drinkBlood(player.getBurnOwnerId, player, player.getBurnDamagePerTick)
         if (burn == DOT_KILLED) recordKill(player.getBurnOwnerId, player.getId, 0.toByte, Attrs.CauseBurn)
         val poison = if (player.isDead) DOT_NOT_DUE else tickPoison(player, now)
         if (poison != DOT_NOT_DUE) blowLanded(player.getPoisonOwnerId, player, 1)
+        if (poison != DOT_NOT_DUE) drinkBlood(player.getPoisonOwnerId, player, poisonBite)
         if (poison == DOT_KILLED) recordKill(player.getPoisonOwnerId, player.getId, 0.toByte, Attrs.CausePoison)
         if (burn != DOT_NOT_DUE || poison != DOT_NOT_DUE) {
           // Broadcast updated health. No regen on a tick a DoT took a bite out of them. The update

@@ -13,6 +13,8 @@ object ItemAction {
   // Server -> the player whose USE it refused: the item is back in their inventory, and (x, y)
   // is where the server has them, to undo what the client already did (a star's teleport)
   val USE_REJECTED: Byte = 4
+  // (USE from the server, to whoever is in sight: someone used the item where (x, y) says, as a bot's use
+  // always was told and a cross's heal is told, for every client to draw it there)
 }
 
 class ItemPacket(
@@ -23,13 +25,29 @@ class ItemPacket(
     val y: Int,
     val itemTypeId: Byte,
     val itemId: Int,
-    val action: Byte
+    val action: Byte,
+    // Which way an arrow is loosed (a USE of ItemType.Arrow: the world's own axes, a unit heading from
+    // where its user stands toward where they aim); nought otherwise
+    val aimDx: Float,
+    val aimDy: Float
 ) extends Packet(PacketType.ITEM_UPDATE, sequenceNumber, playerId, timestamp) {
+
+  def this(sequenceNumber: Int, playerId: UUID, timestamp: Int, x: Int, y: Int, itemTypeId: Byte,
+           itemId: Int, action: Byte) = {
+    this(sequenceNumber, playerId, timestamp, x, y, itemTypeId, itemId, action, 0f, 0f)
+  }
 
   def this(sequenceNumber: Int, playerId: UUID, x: Int, y: Int, itemTypeId: Byte,
            itemId: Int, action: Byte) = {
     this(sequenceNumber, playerId, Packet.getCurrentTimestamp, x, y, itemTypeId,
-         itemId, action)
+         itemId, action, 0f, 0f)
+  }
+
+  /** A USE aimed along (aimDx, aimDy): an arrow's. */
+  def this(sequenceNumber: Int, playerId: UUID, x: Int, y: Int, itemTypeId: Byte,
+           itemId: Int, action: Byte, aimDx: Float, aimDy: Float) = {
+    this(sequenceNumber, playerId, Packet.getCurrentTimestamp, x, y, itemTypeId,
+         itemId, action, aimDx, aimDy)
   }
 
   def getX: Int = x
@@ -43,6 +61,8 @@ class ItemPacket(
   def getItemId: Int = itemId
 
   def getAction: Byte = action
+  def getAimDx: Float = aimDx
+  def getAimDy: Float = aimDy
 
   override def serialize(): Array[Byte] = {
     val buffer = SerializeUtil.acquireBuffer()
@@ -78,8 +98,12 @@ class ItemPacket(
     // [42] Item Type ID
     buffer.put(itemTypeId)
 
-    // [43-63] Reserved (21 bytes)
-    buffer.put(new Array[Byte](21))
+    // [43-46] [47-50] Which way an arrow is loosed (a unit heading of the world's), nought for anything else
+    buffer.putFloat(aimDx)
+    buffer.putFloat(aimDy)
+
+    // [51-63] Reserved (13 bytes)
+    buffer.put(new Array[Byte](13))
 
     buffer.array().clone()
   }

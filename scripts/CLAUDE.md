@@ -1548,10 +1548,18 @@ python3 scripts/item_gallery.py /tmp/itemgallery     # look at it, from the draw
 python3 scripts/generate_items.py --out /tmp/x       # or write the atlas somewhere else first
 ```
 
-- **Output**: `sprites/items.png`, a 4x4 grid of 128x128 cells: the gem's eight frames (0-7), the
-  heart, the star, the shield and the fence (8-11), a twinkle (12), and the MMO's gold (13-15: a
-  coin, its chest shut, its chest open; below). `ItemSprites.scala` reads the same numbers, and
-  `ItemSpritesTest` holds the atlas to them.
+- **Output**: `sprites/items.png`, a 4x5 grid of 128x128 cells: the gem's eight frames (0-7), the
+  heart, the star, the shield and the fence (8-11), a twinkle (12), the MMO's gold (13-15: a
+  coin, its chest shut, its chest open; below), and on a row of its own the items of 2026-12-07 (16-18:
+  a blood drop, a cross, an arrow; 19 free), added under the rest so nothing above them moved by a texel.
+  `ItemSprites.scala` reads the same numbers, and `ItemSpritesTest` holds the atlas to them.
+- **The three of 2026-12-07**: a fat drop of blood, point up, deep crimson with a long shine down its
+  upper left (its colour beside the heart's pink, and its shape, tell the two reds apart); a cross of green
+  stone in a rim of pale silver, the upright longer below the bar, a pale gem where they cross (a rim of gold
+  was half of it, and `ItemSpritesTest` holds an item's coloured texels to its own colour: the green has to
+  be most of it); an arrow flying up to the right, a steel broadhead, an ash shaft, orange fletching with a
+  white band, drawn thicker than an arrow is so it weighs what the others do in a slot. Drawn in a frame
+  along and across the arrow (`arrow`'s `at`), shifted along itself so its box is centred on the cell.
 - **Drawn with the characters' kit, as the props are**: `cel`, `ink`, `shade`, `lit`, flat tones
   with one hard shadow away from the upper-left light, supersampled 4x, the lines 1.5 times the
   kit's weight (`ITEM_INK`: a cell's unit is a little smaller than a character's) and the

@@ -18,8 +18,9 @@ class ShopTest {
   @Test def aShopSellsEveryItemThatLiesOnTheGroundInTheTraysOrder(): Unit = {
     assertEquals("the items that lie on the ground, each once", ItemType.spawnable.toSet, Shop.Goods.toSet)
     assertEquals(Shop.Goods.size, Shop.Goods.distinct.size)
-    // The keys 1 to 5 use them in this order, and the tray holds them so (GLKeyboardHandler.processUseItem)
-    assertEquals(Seq(ItemType.Heart, ItemType.Star, ItemType.Gem, ItemType.Shield, ItemType.Fence), Shop.Goods)
+    // The keys 1 to 8 use them in this order, and the tray holds them so (GLKeyboardHandler.processUseItem)
+    assertEquals(Seq(ItemType.Heart, ItemType.Star, ItemType.Gem, ItemType.Shield, ItemType.Fence,
+      ItemType.BloodDrop, ItemType.Cross, ItemType.Arrow), Shop.Goods)
     for (t <- Shop.Goods) {
       assertTrue(s"${t.name} is sold", Shop.sells(t))
       assertSame(t, Shop.goodsOf(t.id))
@@ -27,7 +28,7 @@ class ShopTest {
       assertTrue(s"${t.name} says what it does", t.description.trim.nonEmpty)
     }
     assertFalse(Shop.sells(null))
-    for (id <- Seq(0, 6, 99, -1)) assertNull(s"no item $id", Shop.goodsOf(id.toByte))
+    for (id <- Seq(0, 9, 99, -1)) assertNull(s"no item $id", Shop.goodsOf(id.toByte))
     assertEquals(0, Shop.priceOf(null))
   }
 
@@ -63,6 +64,11 @@ class ShopTest {
     assertTrue(ItemType.Shield.description.contains("five seconds"))
     assertTrue(ItemType.Gem.description.contains("twice as fast"))
     assertEquals(2.0f, Constants.GEM_PROJECTILE_SPEED_MULTIPLIER, 0f)
+    // A blood drop's five seconds, and a cross's half of everyone's health
+    assertEquals(5000, Constants.LIFESTEAL_DURATION_MS)
+    assertTrue(ItemType.BloodDrop.description.contains("five seconds"))
+    assertEquals(0.5f, Constants.CROSS_HEAL_SHARE, 0f)
+    assertTrue(ItemType.Cross.description.contains("half their health"))
   }
 
   @Test def everyTownsShopHasItsKeeperAndNoOtherBuildingHasOne(): Unit = {

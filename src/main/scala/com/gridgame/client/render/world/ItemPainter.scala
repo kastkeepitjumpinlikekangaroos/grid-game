@@ -84,6 +84,10 @@ private[render] final class ItemPainter(ctx: RenderContext) {
         _scale = _pop * (1f + beat)
       case ItemType.Star =>
         _angle = STAR_ROCK * Math.sin(2 * Math.PI * cycle(now, id, STAR_ROCK_MS)).toFloat
+      case ItemType.BloodDrop =>
+        // quivering, as something wet does: a slow swell, and a rock half the others'
+        _scale = _pop * (1f + 0.05f * Math.sin(2 * Math.PI * cycle(now, id, DROP_MS)).toFloat)
+        _angle = ROCK * 0.5f * Math.sin(2 * Math.PI * cycle(now, id + 31, ROCK_MS)).toFloat
       case _ =>
         _angle = ROCK * Math.sin(2 * Math.PI * cycle(now, id, ROCK_MS)).toFloat
     }
@@ -324,6 +328,8 @@ private[render] object ItemPainter {
   private val STAR_ROCK_MS = 2300L
   private val ROCK = 0.07f
   private val ROCK_MS = 3100L
+  // The blood drop's slow swell
+  private val DROP_MS = 1400L
   // Its light: how long a pulse of it takes, how strong it is on the ground and behind the item, how
   // far that reaches, and how much of the disc behind it is left in daylight (the ground gets none)
   private val PULSE_MS = 1900L
@@ -356,6 +362,9 @@ private[render] object ItemPainter {
     set(ItemType.Star, 1.00f, 0.88f, 0.35f)
     set(ItemType.Shield, 0.74f, 0.42f, 1.00f)
     set(ItemType.Fence, 1.00f, 0.78f, 0.46f)
+    set(ItemType.BloodDrop, 1.00f, 0.22f, 0.26f)
+    set(ItemType.Cross, 0.45f, 1.00f, 0.62f)
+    set(ItemType.Arrow, 1.00f, 0.60f, 0.35f)
     g
   }
 

@@ -1,5 +1,6 @@
 package com.gridgame.server
 
+import com.gridgame.common.Constants
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 import com.gridgame.server.cluster.ZoneSpec
@@ -231,6 +232,24 @@ class EscortsTest {
     assertTrue("she struck at them", fired.nonEmpty)
     assertTrue("and what she killed counted toward her player's quest", log(m, p).progress(Rats.id) > 0)
     assertTrue("nothing of a kill is hers", m.instance.questLogOf(nessa.getId).isEmpty)
+  }
+
+  @Test def aCrossHealsTheTravellerWalkingWithItsUserAndNoOneElsesNorAnotherPlayer(): Unit = Sim() { clock =>
+    // A cross heals whoever is on its user's side round them (design/combat.md, *Item Types*): the traveller
+    // walking with them is, someone else's traveller and someone else aren't
+    val m = zone(clock)
+    val p = m.join(CharacterId.Wizard, Nx + 2, Ny)
+    val other = m.join(CharacterId.Spaceman, Bx + 2, By)
+    val nessa = pickUp(m, p)
+    val brand = pickUp(m, other, Brand, Bx + 2, By)
+    at(p, 100, 100); at(nessa, 102, 100); at(other, 101, 102); at(brand, 103, 101)
+    for (x <- Seq(p, nessa, other, brand)) x.setHealth(10)
+    m.useItem(p, ItemType.Cross)
+    def healed(x: Player): Int = Math.min(x.getMaxHealth, 10 + Math.round(x.getMaxHealth * Constants.CROSS_HEAL_SHARE))
+    assertEquals("its user", healed(p), p.getHealth)
+    assertEquals("the traveller walking with them", healed(nessa), nessa.getHealth)
+    assertEquals("not someone else's", 10, brand.getHealth)
+    assertEquals("nor someone else", 10, other.getHealth)
   }
 
   @Test def anyoneButTheirOwnPlayerMayStrikeATravellerAndTheyStrikeNoPlayer(): Unit = Sim() { clock =>

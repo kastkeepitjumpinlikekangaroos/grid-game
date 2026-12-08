@@ -202,7 +202,7 @@ object AbilitySounds {
   set("atk_splash", ProjectileType.MOB_SPLASH)
   set("atk_frost_shard", ProjectileType.MOB_SNOWBALL, ProjectileType.MOB_SHARD)
   set("atk_soul_bolt", ProjectileType.MOB_WISP)
-  set("atk_arrow_shot", ProjectileType.MOB_QUILL)
+  set("atk_arrow_shot", ProjectileType.MOB_QUILL, ProjectileType.ITEM_ARROW)
   set("atk_ember_shot", ProjectileType.MOB_EMBER)
   set("atk_bear_maul", ProjectileType.MAUL)
   set("atk_talon_swipe", ProjectileType.TALON)

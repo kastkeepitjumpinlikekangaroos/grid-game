@@ -85,7 +85,7 @@ Its payload:
 | [43] | character id |
 | [44] | team id |
 | [45-48] | server moves (see *Position authority*) |
-| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bit 4 wanted by a town of the MMO's world (`Townsfolk.WantedFlag`: design/mmo.md, *Townsfolk*; from the server only), bits 5-6 how drunk (`Tavern.flagsOf`, `levelIn`: 0 sober, 1 tipsy, 2 drunk, 3 smashed: design/mmo.md, *Taverns*; from the server only), bit 7 free |
+| [49] | effect flags 2: bit 0 stunned, bit 1 poisoned, bit 2 barrier up, bit 3 knocked up (only with bit 0), bit 4 wanted by a town of the MMO's world (`Townsfolk.WantedFlag`: design/mmo.md, *Townsfolk*; from the server only), bits 5-6 how drunk (`Tavern.flagsOf`, `levelIn`: 0 sober, 1 tipsy, 2 drunk, 3 smashed: design/mmo.md, *Taverns*; from the server only), bit 7 a blood drop's life steal (`PlayerUpdatePacket.LifeStealFlag2`: design/combat.md, *Item Types*; from the server only) |
 | [50-51] | aim angle, `angle / 2pi * 65536` (`PlayerUpdatePacket.encodeAimAngle`) |
 | [52] | slow strength as a percentage (0-100): how fast the player moves while slowed |
 | [53-54] | how long a raised barrier has left, in ms (server -> everyone; 0 otherwise) |
@@ -116,7 +116,7 @@ otherwise.
 | 0x04 | WORLD_INFO        | TCP       | The map's file under worlds/ (a zone's with its folder: `realm/cinderlands_tavern.json`), up to 55 bytes: its first 27 in [37-63], where an older client reads them, and the rest in [5-32] (zeros for a name of 27 or fewer, written as it always was, and from a server before 2026-11-27). With 27 alone, three taverns' names were cut and their clients refused them |
 | 0x05 | HEARTBEAT         | UDP       | Keep-alive signal              |
 | 0x06 | PROJECTILE_UPDATE | UDP       | Projectile movement (from the server, in a tick's datagram) |
-| 0x07 | ITEM_UPDATE       | TCP       | Item spawns/pickups            |
+| 0x07 | ITEM_UPDATE       | TCP       | Item spawns, pickups and uses: [21-28] x, y, [37-40] the item's id, [41] the action (`ItemAction`), [42] its type, [43-50] an arrow's heading (two floats, a unit heading of the world's; zeros for anything else). A USE from the server, to whoever is in sight, is someone's use of an item where (x, y) says (a bot's every item, anyone's cross), for the client to draw |
 | 0x08 | TILE_UPDATE       | TCP       | Tile changes                   |
 | 0x09 | LOBBY_ACTION      | TCP       | Lobby operations               |
 | 0x0A | GAME_EVENT        | TCP       | Kills, the clock, the match's opening |

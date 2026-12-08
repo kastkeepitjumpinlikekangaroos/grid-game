@@ -305,7 +305,7 @@ trait Attacks { this: GameClient =>
   /** We attack, aimed along (dx, dy) of the world (nought and nought: nowhere): seen at once, as
     * everyone else's is when the server says so (EventAnimations.recordAttack), and we turn to face
     * it (LocalPlayer.localFacing), and go on facing it until we next step another way. */
-  private def attacked(dx: Float, dy: Float): Unit = {
+  private[game] def attacked(dx: Float, dy: Float): Unit = {
     recordAttack(localPlayerId, dx, dy, System.currentTimeMillis())
     if (dx != 0f || dy != 0f) localFacing.set(SpriteSheet.facingAim(dx, dy))
   }

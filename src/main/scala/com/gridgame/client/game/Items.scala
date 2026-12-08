@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Items: those lying on the ground, the ones we carry (a queue per kind), and using one — a star's
- * jump, a gem's doubled fire, a shield, a heart, a fence. The server says what we picked up, and
+ * jump, a gem's doubled fire, a shield, a heart, a fence, a blood drop's life steal, a cross's heal, an
+ * arrow loosed where we aim. The server says what we picked up, and
  * gives an item back when it refuses its use (ItemAction.USE_REJECTED). It hands us whatever lies
  * within our reach while we carry fewer than Constants.MAX_INVENTORY_SIZE; full, it leaves it on
  * the ground, and the HUD says so ([[isInventoryFull]], [[itemWithinReach]]).
@@ -29,10 +30,17 @@ trait Items { this: GameClient =>
   // What a gem and a shield do for us, until
   private val fastProjectilesUntil: AtomicLong = new AtomicLong(0)
   private val shieldUntil: AtomicLong = new AtomicLong(0)
+  // A blood drop's life steal (the server heals us by the damage we deal: ItemEffects), drawn on us until
+  private val lifeStealUntil: AtomicLong = new AtomicLong(0)
 
   def hasGemBoost: Boolean = System.currentTimeMillis() < fastProjectilesUntil.get()
 
   def hasShield: Boolean = System.currentTimeMillis() < shieldUntil.get()
+
+  def hasLifeSteal: Boolean = System.currentTimeMillis() < lifeStealUntil.get()
+
+  /** The dev tools' and the tests': a blood drop's life steal drawn on us until `untilMs` (the system's clock). */
+  private[client] def holdLifeSteal(untilMs: Long): Unit = lifeStealUntil.set(untilMs)
 
   /** No match: nothing on the ground, nothing carried. */
   private[game] def forgetItems(): Unit = {
@@ -62,11 +70,12 @@ trait Items { this: GameClient =>
     * it sends next; ours goes, but for what a gem or a shield is still doing for us. */
   private[game] def loseInventoryForTheNextZone(): Unit = inventory.clear()
 
-  /** A death takes everything we carry, and what a gem or a shield was doing for us. */
+  /** A death takes everything we carry, and what a gem, a shield or a blood drop was doing for us. */
   private[game] def loseItems(): Unit = {
     inventory.clear()
     fastProjectilesUntil.set(0)
     shieldUntil.set(0)
+    lifeStealUntil.set(0)
   }
 
   private[game] def handleItemUpdate(packet: ItemPacket): Unit = {
@@ -89,6 +98,12 @@ trait Items { this: GameClient =>
           val item = new Item(packet.getItemId, packet.getX, packet.getY, packet.getItemType)
           addToInventory(item)
         }
+
+      case ItemAction.USE =>
+        // Someone used an item where the server says (a bot's every item, anyone's cross): a cross's heal is
+        // drawn there, round them, ours as much as anyone's (EventAnimations.recordHealBurst)
+        if (packet.getItemType == ItemType.Cross)
+          recordHealBurst(packet.getPlayerId, packet.getX, packet.getY, System.currentTimeMillis())
 
       case ItemAction.USE_REJECTED =>
         if (packet.getPlayerId.equals(localPlayerId)) {
@@ -124,6 +139,27 @@ trait Items { this: GameClient =>
     // teleport the server then undoes. Nowhere to go keeps the star, and so does being held: a
     // freeze or a root keeps us where we are, a star's jump as much as a step.
     var starTarget: Position = null
+    // An arrow is loosed from where we stand toward where we aim, and held as a shot is: frozen, phased or in
+    // the opening's ceasefire we keep it (the server would only give it back)
+    var arrowDx = 0f
+    var arrowDy = 0f
+    if (itemTypeId == ItemType.Arrow.id) {
+      if (isFrozen || isPhased || attacksLocked) return
+      val pos = localPosition.get()
+      val ax = (mouseWorldX - pos.getX).toFloat
+      val ay = (mouseWorldY - pos.getY).toFloat
+      val len = Math.sqrt(ax * ax + ay * ay).toFloat
+      if (len > 0.01f) { arrowDx = ax / len; arrowDy = ay / len }
+      else {
+        // The pointer on us: the way we face
+        localDirection.get() match {
+          case Direction.Up => arrowDy = -1f
+          case Direction.Down => arrowDy = 1f
+          case Direction.Left => arrowDx = -1f
+          case Direction.Right => arrowDx = 1f
+        }
+      }
+    }
     if (itemTypeId == ItemType.Star.id) {
       if (isFrozen || isRooted) return
       val pos = localPosition.get()
@@ -152,7 +188,8 @@ trait Items { this: GameClient =>
       packetX, packetY,
       item.itemType.id,
       item.id,
-      ItemAction.USE
+      ItemAction.USE,
+      arrowDx, arrowDy
     )
     send(packet)
 
@@ -170,6 +207,14 @@ trait Items { this: GameClient =>
         // Server heals
       case ItemType.Fence =>
         // Server handles
+      case ItemType.BloodDrop =>
+        // The server heals us by what we deal; we draw it on us meanwhile
+        lifeStealUntil.set(now + Constants.LIFESTEAL_DURATION_MS)
+      case ItemType.Cross =>
+        // The server heals, and says where it was held up (a USE), which is where its light is drawn
+      case ItemType.Arrow =>
+        // The server looses it, and we hear of it as any shot of ours (its SPAWN): we draw ourselves loosing it
+        attacked(arrowDx, arrowDy)
       case _ =>
     }
   }
@@ -183,6 +228,7 @@ trait Items { this: GameClient =>
     val at = System.currentTimeMillis() - agoMs
     if (itemTypeId == ItemType.Gem.id) fastProjectilesUntil.set(at + Constants.GEM_DURATION_MS)
     else if (itemTypeId == ItemType.Shield.id) shieldUntil.set(at + Constants.SHIELD_DURATION_MS)
+    else if (itemTypeId == ItemType.BloodDrop.id) lifeStealUntil.set(at + Constants.LIFESTEAL_DURATION_MS)
   }
 
   def getItems: ConcurrentHashMap[Int, Item] = items

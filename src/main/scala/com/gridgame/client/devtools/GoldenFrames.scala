@@ -436,14 +436,14 @@ object GoldenFrames {
     }, character = who)
   }
 
-  /** The five items lying round us (render/CLAUDE.md, *An item is drawn as the characters are*):
+  /** Every item lying round us (render/CLAUDE.md, *An item is drawn as the characters are*):
     * each kind near us and again further off, at another moment of its own motion, with a player
-    * among them for their size and one of each kind in our inventory, the rest of it empty. */
+    * among them for their size and a few kinds in our inventory, the rest of it empty. */
   private def itemScene(name: String, map: String, at: (Int, Int)): Scene = Scene(name, map, at, s => {
-    val kinds = Array[ItemType](ItemType.Gem, ItemType.Heart, ItemType.Star, ItemType.Shield, ItemType.Fence)
+    val kinds = ItemType.all.toArray
     kinds.indices.foreach { i =>
-      val near = s.openAt(3.2, 0.5 + i * 2 * Math.PI / 5)
-      val far = s.openAt(6.5, 1.1 + i * 2 * Math.PI / 5)
+      val near = s.openAt(3.2, 0.5 + i * 2 * Math.PI / kinds.length)
+      val far = s.openAt(6.5, 1.1 + i * 2 * Math.PI / kinds.length)
       s.client.getItems.put(100 + i, new Item(100 + i, near._1, near._2, kinds(i)))
       s.client.getItems.put(300 + i * 7, new Item(300 + i * 7, far._1, far._2, kinds(i)))
     }
@@ -451,6 +451,8 @@ object GoldenFrames {
     s.inventory(ItemType.Heart, 1)
     s.inventory(ItemType.Gem, 1)
     s.inventory(ItemType.Shield, 1)
+    s.inventory(ItemType.Cross, 1)
+    s.inventory(ItemType.Arrow, 2)
   })
 
   /** Players round us struck a moment apart, each at another stage of the blood a hit draws
@@ -630,11 +632,24 @@ object GoldenFrames {
       val (hx, hy) = s.home
       s.client.getItems.put(1, new Item(1, hx + 1, hy, ItemType.Gem))
     }),
-    // The five items on the ground: on grass and a path, on snow, on sand and on the Hive's dark deck
+    // The items on the ground: on grass and a path, on snow, on sand and on the Hive's dark deck
     itemScene("meadow_items", "the_meadow.json", (60, 30)),
     itemScene("snowglobe_items", "the_snowglobe.json", (50, 14)),
     itemScene("lagoon_items", "the_lagoon.json", (65, 18)),
     itemScene("hive_items", "the_hive.json", (66, 84)),
+    // What the blood drop and the cross do (design/combat.md, *Item Types*): life steal on us and on another
+    // player, and a cross just held up by a third, its heal going out over the ground round them; one of
+    // each of the three newest items in the tray
+    Scene("meadow_item_effects", "the_meadow.json", (60, 30), s => {
+      s.client.holdLifeSteal(System.currentTimeMillis() + 3600000L)
+      s.remote(0, 20, s.openAt(3.6, 2.6)).setLifeStealUntil(T + 3600000L)
+      val at = s.openAt(4.6, 0.4)
+      val healer = s.remote(1, 31, at)
+      s.client.recordHealBurst(healer.getId, at._1, at._2, T - 260L)
+      s.inventory(ItemType.BloodDrop, 1)
+      s.inventory(ItemType.Cross, 1)
+      s.inventory(ItemType.Arrow, 1)
+    }),
     // R pressed 23 seconds ago (design/characters.md, *R resets the cooldowns*): its slot beside Q's
     // and E's sweeping round its minute, with the seconds still to go
     Scene("meadow_reset_cooling", "the_meadow.json", (60, 30), s => s.resetPressed(23000L)),

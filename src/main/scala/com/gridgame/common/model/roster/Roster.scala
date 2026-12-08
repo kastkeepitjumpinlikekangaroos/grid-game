@@ -27,5 +27,5 @@ private[model] object Roster {
   def variants(base: Byte => ProjectileDef): Seq[ProjectileDef] =
     Originals.variants(base) ++ Elementals.variants(base) ++ Undead.variants(base) ++
       Medieval.variants(base) ++ SciFi.variants(base) ++ Beasts.variants(base) ++
-      Mythological.variants(base) ++ Specialists.variants(base) ++ Mobs.variants(base)
+      Mythological.variants(base) ++ Specialists.variants(base) ++ Mobs.variants(base) ++ ItemShots.variants(base)
 }

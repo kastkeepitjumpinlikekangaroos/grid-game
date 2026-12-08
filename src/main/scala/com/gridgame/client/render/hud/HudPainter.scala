@@ -25,14 +25,14 @@ private[render] final class HudPainter(ctx: RenderContext, abilityBar: AbilityBa
   private val style = new HudStyle(ctx)
   private val tray = new HudTray
 
-  // The item slots, with the key each is used by
-  private val itemTypes = Array(ItemType.Heart, ItemType.Star, ItemType.Gem, ItemType.Shield, ItemType.Fence)
-  private val itemKeys = Array("1", "2", "3", "4", "5")
+  // The item slots, with the key each is used by: the shop's goods' order (Shop.Goods)
+  private val itemTypes = Shop.Goods.toArray
+  private val itemKeys = Array.tabulate(itemTypes.length)(i => (i + 1).toString)
 
   // Made again only when they change: the HUD is drawn every frame
   private var _cachedChargeLevel = -1; private var _cachedChargeStr = ""
-  private val _cachedSlotCounts = Array.fill(5)(-1)
-  private val _cachedSlotCountStrs = new Array[String](5)
+  private val _cachedSlotCounts = Array.fill(itemTypes.length)(-1)
+  private val _cachedSlotCountStrs = new Array[String](itemTypes.length)
   private var _cachedTotal = -1; private var _cachedTotalStr = ""
   private var _cachedMark = -1; private var _cachedMarksFull = false; private var _cachedMarkStr = ""
   private var sInventoryFull: String = _

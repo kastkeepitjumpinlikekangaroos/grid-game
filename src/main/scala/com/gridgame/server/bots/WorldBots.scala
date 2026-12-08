@@ -811,7 +811,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     if (!held && now >= w.handsFreeAt) {
       // One thing at a time, as a player's hands press one key and then the next
       if (t != null) fight(w, t, now)
-      if (now >= w.handsFreeAt && fighter.tryUseItems(p, t, fences = false, oneAtATime = true)) pressed(w, now)
+      if (now >= w.handsFreeAt && fighter.tryUseItems(p, t, fences = false, oneAtATime = true,
+          arrows = t != null && !bystanderInTheWay(p, t, now, abilities = false))) pressed(w, now)
     }
     // A barrier faces whoever it fights while it is up, and its end is told as it runs out
     if (p.hasBarrier) { if (t != null && !held) fighter.faceBarrier(p, t) }

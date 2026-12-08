@@ -237,7 +237,48 @@ the `ROPE`. `MeleeKitTest`, `MeleeKitsTest`.
   between, as Reap's always has through walls.
 
 ## Item Types
-5 item types (defined in `ItemType.scala`): Gem, Heart, Star, Shield, Fence
+8 item types (defined in `ItemType.scala`): Gem, Heart, Star, Shield, Fence, and since 2026-12-07 the
+Blood Drop, the Cross and the Arrow (the keys 1 to 8 use them in that order: Heart, Star, Gem, Shield,
+Fence, Blood Drop, Cross, Arrow; a controller's D-pad the first four, and with its right bumper held the
+cross, the arrow, the blood drop and the fence). All eight lie on the ground and are sold in the MMO's
+shops. The last three's rules are `server/game/ItemEffects`', for a player's use (`ItemRequests`) and a
+bot's (`BotItems`) alike:
+
+- **A blood drop is life steal for five seconds** (`Constants.LIFESTEAL_DURATION_MS`): every point of
+  damage its user deals heals them as much, up to their health. Every blow that lands is told to the
+  registry's witness (`ClientRegistry.struck`), and the witness heals whoever struck if a drop runs in them
+  (`drinkBlood`); a burn's or a poison's bite heals whoever put it on (`Vitals`). It is the user's own blows
+  only: a hireling's or a traveller's heal nobody. The dead heal nothing, a shot that lands after its
+  shooter fell included. Everyone sees it on them (byte [49] bit 7 of an update,
+  `PlayerUpdatePacket.LifeStealFlag2`: a crimson pool at their feet and drops of blood drawn in to them,
+  `StatusEffectPainter.drawLifeStealEffect`), and is told as it runs out (`lifeStealWearsOff`, on the
+  player tick), since nothing else is said of someone whole standing still: each client keeps it from when
+  it first heard for as long as a drop lasts, and takes it off at the first update without it. A respawn
+  ends it (`Lives`), a gate carries it (`Carried.lifeStealMs`).
+- **A cross heals its user and their side round them**: everyone within `Constants.CROSS_HEAL_RADIUS` (six
+  cells) of where the server has them who is on their side (`healsAlongside`: themselves; their team in a
+  match of teams, none in a free-for-all; in the MMO's world the traveller walking with them and their
+  hirelings, never someone else's, a mob or a town's people), each healed `Constants.CROSS_HEAL_SHARE` (half)
+  of their own health, the dead not at all. Through walls, as a splash reaches. Each healed is told to
+  everyone, and the cross's use to whoever is in sight as an ITEM_UPDATE USE where it was held up, which
+  every client draws there: a ring of green light going out over the ground as far as it heals, a cross of
+  light rising over its holder, little crosses rising round (`DeathAndTeleportPainter.drawHealBursts`). A
+  heart is all of one's own health; a cross half of everyone's.
+- **An arrow is a heavy shot in a straight line where its user aims**: a projectile of its own
+  (`ProjectileType.ITEM_ARROW`, made from the Ranger's `ARROW` in `roster/ItemShots`: 40 damage, 26 cells,
+  a little quicker, through the first it strikes to the next), loosed by the server from where it has its
+  user along the heading the client sends with the use (ITEM_UPDATE bytes [43-50], a unit heading of the
+  world's toward the pointer; the way they face with the pointer on them), whatever they play. It is refused
+  and given back as a shot is: no heading, held (frozen or stunned), phased, in the opening's ceasefire, or
+  as many of theirs in flight as anyone may have; the client keeps it while held, phased or in the
+  ceasefire and sends nothing. It is drawn as the Ranger's arrow, bigger and in the item's orange, and heard
+  as his shot; a gem doubles its pace as any shot's.
+
+A bot drinks a blood drop with whoever it fights within eight cells, holds up a cross under half its health,
+and looses an arrow at whoever it fights within eighteen cells with a clear line to them (a world's own bot
+only where it would hold any shot's fire for a bystander: `WorldBots.bystanderInTheWay`). The numbers
+(five seconds, six cells, half, 40 damage) are my calls, unconfirmed. `ItemTest` (each rule, broken by hand
+and caught), `HiresTest`, `EscortsTest` and `GameClientMatchTest` pin them.
 
 What each does is `ItemType` and GameInstance (the server applies it); the client uses one
 (GameClient's Items: a star's jump is picked with `Teleport` so the server agrees with it). What each

@@ -282,6 +282,40 @@ private[render] final class StatusEffectPainter(ctx: RenderContext) {
     }
   }
 
+  /**
+   * A blood drop's life steal (design/combat.md, *Item Types*): a crimson pool beating under them, and drops of
+   * blood drawn in to them from round about, each in its own turn, drawn out behind as it goes. Timed on the
+   * frame's clock; allocates nothing.
+   */
+  def drawLifeStealEffect(cx: Double, cy: Double): Unit = {
+    beginShapes()
+    val x = cx.toFloat; val y = cy.toFloat
+    val secs = (frameTimeMs % 60000L) / 1000f
+    val pulse = 0.65f + 0.35f * Math.sin(secs * 2.0 * Math.PI / 1.1).toFloat
+    // The pool at their feet (16.5 units under the middle of the figure), and a ring of it beating
+    val fy = y + 16f
+    shapeBatch.fillOvalSoft(x, fy, 27f, 11.5f, 0.55f, 0.02f, 0.08f, 0.32f * pulse, 0f, 16)
+    shapeBatch.strokeOval(x, fy, 20f + 3f * pulse, 8f + 1.2f * pulse, 1.8f, 0.95f, 0.16f, 0.22f, 0.55f * pulse, 18)
+    // Drops drawn in toward them, rimmed dark so each stands off the sprite and the ground
+    var i = 0
+    while (i < 6) {
+      val ph = ((secs / 1.6f) + i / 6f) % 1f   // nought far out, one at them
+      val ang = i * (2.0 * Math.PI / 6.0) + secs * 0.9
+      val r = 26f * (1f - ph) + 4f
+      val dx = (Math.cos(ang) * r).toFloat
+      val dy = (Math.sin(ang) * r * 0.55).toFloat
+      val px = x + dx
+      val py = y + 6f + dy
+      val fade = if (ph < 0.15f) ph / 0.15f else if (ph > 0.85f) (1f - ph) / 0.15f else 1f
+      val sz = 2.2f - ph * 0.9f
+      shapeBatch.strokeLineSoft(px, py, px + dx * 0.25f, py + dy * 0.25f, sz * 1.3f, 0.5f, 0.02f, 0.06f, 0.55f * fade)
+      shapeBatch.fillOval(px, py, sz + 1.1f, sz + 1.1f, 0.30f, 0.0f, 0.04f, 0.65f * fade, 8)
+      shapeBatch.fillOval(px, py, sz, sz, 0.92f, 0.12f, 0.18f, 0.9f * fade, 8)
+      shapeBatch.fillOval(px - sz * 0.3f, py - sz * 0.35f, sz * 0.3f, sz * 0.3f, 1f, 0.75f, 0.78f, 0.75f * fade, 5)
+      i += 1
+    }
+  }
+
   def drawRootedEffect(cx: Double, cy: Double): Unit = {
     beginShapes()
     val x = cx.toFloat; val y = cy.toFloat

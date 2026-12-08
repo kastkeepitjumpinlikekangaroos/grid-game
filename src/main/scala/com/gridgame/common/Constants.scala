@@ -104,6 +104,11 @@ object Constants {
   val SHIELD_DURATION_MS: Int = 5000           // Shield lasts 5s
   val GEM_DURATION_MS: Int = 5000             // Fast projectiles last 5s
   val GEM_PROJECTILE_SPEED_MULTIPLIER: Float = 2.0f
+  // The blood drop: every point of damage dealt heals its user, for this long
+  val LIFESTEAL_DURATION_MS: Int = 5000
+  // The cross: how far round its user it heals, in cells, and how much of each one's own health
+  val CROSS_HEAL_RADIUS: Float = 6.0f
+  val CROSS_HEAL_SHARE: Float = 0.5f
 
   // Charge shot configuration
   val CHARGE_MAX_MS: Int = 4000                // Time to reach full charge

@@ -34,6 +34,8 @@ final case class Carried(
     speedBoostMs: Long = 0L,
     shieldMs: Long = 0L,
     gemBoostMs: Long = 0L,
+    // A blood drop's life steal (ItemEffects), how long it has left
+    lifeStealMs: Long = 0L,
     // A burn: how long it has left, what a tick takes, how often, and when its last tick was
     burnMs: Long = 0L,
     burnPerTick: Int = 0,
@@ -124,6 +126,7 @@ object Carried {
       speedBoostMs = left(p.getSpeedBoostUntil, now),
       shieldMs = left(p.getShieldUntil, now),
       gemBoostMs = left(p.getGemBoostUntil, now),
+      lifeStealMs = left(p.getLifeStealUntil, now),
       burnMs = left(p.getBurnUntil, now),
       burnPerTick = p.getBurnDamagePerTick,
       burnTickMs = p.getBurnTickMs,
@@ -158,6 +161,7 @@ object Carried {
     p.setSpeedBoostUntil(until(c.speedBoostMs))
     p.setShieldUntil(until(c.shieldMs))
     p.setGemBoostUntil(until(c.gemBoostMs))
+    p.setLifeStealUntil(until(c.lifeStealMs))
     if (c.burnMs > 0L && c.burnTickMs > 0) p.restoreBurn(now + c.burnMs, c.burnPerTick, c.burnTickMs, now - c.burnTickAgoMs)
     if (c.poisonTicks > 0) p.restorePoison(c.poisonTicks, c.poisonDamage, c.poisonTickMs, now + c.poisonNextMs)
     p.setPhasedUntil(if (c.phasedMs == Long.MinValue) 0L else now + c.phasedMs)

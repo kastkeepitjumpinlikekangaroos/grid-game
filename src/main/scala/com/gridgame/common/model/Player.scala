@@ -25,6 +25,8 @@ class Player(
   private var direction: Direction = Direction.Down
   private var shieldUntil: Long = 0
   private var gemBoostUntil: Long = 0
+  // A blood drop's life steal (ItemType.BloodDrop): every point of damage they deal heals them, until
+  @volatile private var lifeStealUntil: Long = 0
   private var _chargeLevel: Int = 0
   private var frozenUntil: Long = 0
   // A stun is a freeze that is drawn differently: frozenUntil holds it, this only says which
@@ -232,6 +234,15 @@ class Player(
   }
 
   def hasGemBoost: Boolean = GameClock.now() < gemBoostUntil
+
+  def getLifeStealUntil: Long = lifeStealUntil
+
+  def setLifeStealUntil(until: Long): Unit = {
+    this.lifeStealUntil = until
+  }
+
+  /** Does every point of damage they deal heal them (a blood drop)? */
+  def hasLifeSteal: Boolean = GameClock.now() < lifeStealUntil
 
   def getChargeLevel: Int = _chargeLevel
 
