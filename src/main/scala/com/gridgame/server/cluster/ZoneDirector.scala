@@ -119,12 +119,17 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     extends WorldZones with ArenaZones with PartyZones {
   import ZoneDirector._
 
+  /** The clock everything here is timed on (an arrival's wait, a zone's opening and linger, a server refused a while,
+    * someone away at a bout): the system's wall clock, or a test's (ZoneDirectorTest moves it on past a quarter of an
+    * hour rather than wait one). */
+  @volatile private[cluster] var clock: () => Long = () => System.currentTimeMillis()
+
   /** A copy of a zone opened, or being opened, on a server: who is in it or on their way to it. */
   private final class Zone(val spec: ZoneSpec, val server: RegisteredServer, val order: Long) {
     def id: UUID = spec.zone
     def name: String = spec.name
     def seats: Int = spec.seats
-    val since: Long = System.currentTimeMillis()
+    val since: Long = clock()
     var opened = false
     // By player: the arrival they are in it by, or on their way to it by
     val members = new java.util.HashMap[UUID, Arrival]()
@@ -147,7 +152,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
                               val characterId: Byte, val lobbyId: Short, var zoneName: String, var at: String,
                               val carried: JsonObject) {
     val ticket: Array[Byte] = { val t = new Array[Byte](MatchAssignPacket.TicketSize); random.nextBytes(t); t }
-    val since: Long = System.currentTimeMillis()
+    val since: Long = clock()
     // The copy it goes to (null: waiting for a server with room)
     var zone: Zone = _
     // The server of the zone it crossed out of: a building's inside is played there (`buildingFor`)
@@ -273,7 +278,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     val said = lock.synchronized {
       val hadZones = !zones.isEmpty
       val t = body(later)
-      review(System.currentTimeMillis())
+      review(clock())
       tellWays()
       tellTravellers()
       if (hadZones && zones.isEmpty) later += (() => host.zonesAllClosed())
@@ -329,7 +334,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     // A zone being moved waiting for room: there may be some now
     zones.values().asScala.toList.foreach(z => if (z.moving && !z.moveSent) moveIfOpen(z))
     // What every gate there is to refuse: with every other server if that changed, else on its own
-    review(System.currentTimeMillis())
+    review(clock())
     if (!tellWays() && server.zones > 0) server.link.send(waysJson(toldWays))
     if (!tellTravellers() && server.zones > 0) server.link.send(travellersJson(toldTravellers))
   }
@@ -392,7 +397,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
         // It couldn't open it: whoever was on their way waits for another server, and this one is
         // offered no zone for a while
         System.err.println(s"Zones: $z failed to open: ${if (msg.has("why")) msg.get("why").getAsString else "?"}")
-        refusing.put(server, System.currentTimeMillis() + RefusedForMs)
+        refusing.put(server, clock() + RefusedForMs)
         zones.remove(z.id)
         forget(z)
         requeue(z)
@@ -807,7 +812,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     * draining, and not one that failed to open one a moment ago. */
   private def usable(s: RegisteredServer): Boolean = s != null && s.zones > 0 && s.link.isOpen && !s.draining && {
     val until = refusing.get(s)
-    until == null || System.currentTimeMillis() >= until.longValue
+    until == null || clock() >= until.longValue
   }
 
   /** Where a copy of the building `name` (or the adventure: `adventureFor`) is opened when nobody is coming from a
@@ -844,7 +849,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   /** The registered server a zone would be opened on now, or null if none has room. Its room is for zones
     * of the nine: a building's inside takes none of it (`buildingFor`), nor does an adventure (`adventureFor`). */
   private def serverWithRoom(): RegisteredServer = {
-    val now = System.currentTimeMillis()
+    val now = clock()
     def room(s: RegisteredServer): Int =
       s.zones - zones.values().asScala.count(z => (z.server eq s) && !WorldRegistry.isMmoBeyondADoor(z.name))
     val candidates = servers().filter { s =>
@@ -1032,7 +1037,7 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
     * given somewhere to go if there is room now, anyone waiting placed if a server has room now; then (as
     * after anything, `locked`) the copies kept as the rules want them, empty ones closed after their linger. */
   private def tick(): Unit = locked { later =>
-    val now = System.currentTimeMillis()
+    val now = clock()
     arrivals.values().asScala.toList.foreach { a =>
       // Away at a bout of a tavern's pit far longer than any bout lasts: back, whatever became of it
       if (a.away >= 0 && now - a.since > com.gridgame.common.model.Arena.MostAwayMs) {

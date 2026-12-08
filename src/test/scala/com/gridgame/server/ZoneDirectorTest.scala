@@ -2,7 +2,7 @@ package com.gridgame.server.cluster
 
 import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model.{CharacterId, ItemType, Player, Position, QuestLog, QuestState}
-import com.gridgame.common.protocol.{LobbyFailure, MatchAssignPacket, MatchAssignPart, Packet}
+import com.gridgame.common.protocol.{CrossingWord, GameEvent, GameEventPacket, LobbyFailure, MatchAssignPacket, MatchAssignPart, Packet}
 import com.gridgame.server.ServerTestKit
 import com.gridgame.server.game.{Carried, MatchOutcome}
 import com.gridgame.server.lobby.{Lobby, LobbyStatus}
@@ -609,6 +609,48 @@ class ZoneDirectorTest {
     assertTrue("never out of the world", host.left.isEmpty && host.failed.isEmpty)
   }
 
+  @Test def nobodyIsAwayAtABoutPastAQuarterOfAnHourWhateverBecameOfIt(): Unit = {
+    // design/mmo.md, *The tavern's pit*: nobody is away past Arena.MostAwayMs whatever becomes of a bout. On a clock
+    // of the test's (ZoneDirector.clock), moved on rather than waited
+    val skew = new java.util.concurrent.atomic.AtomicLong(0L)
+    val port = startDirector()
+    zones.clock = () => System.currentTimeMillis() + skew.get
+    val s = registered(port, zoneRoom = 1)
+    val (ann, hub, first) = inTheHub(s, "ann")
+    val m = ZoneSpec.about("crossing", hub.zone, ann, first.arrival)
+    m.addProperty("gate", "tavern"); m.addProperty("to", "citadel_tavern"); m.addProperty("toGate", "door")
+    m.add("carried", ZoneSpec.carriedJson(carried))
+    s.link.send(m)
+    val inside = s.open()
+    s.say("opened", inside.zone)
+    val e = s.expect()
+    s.say("expecting", inside.zone, ann, e.arrival)
+    assigned(ann)
+    s.say("arrived", inside.zone, ann, e.arrival)
+    // Out to a bout, as the tavern's server says ("arena-gone", what she carries with it)
+    val gone = ZoneSpec.about("arena-gone", inside.zone, ann, e.arrival)
+    gone.add("carried", ZoneSpec.carriedJson(carried))
+    gone.addProperty("role", 0)
+    assertEquals(ann, zones.wentToArena(director.registeredServers.head, gone))
+    def backWord: Boolean = sent(ann).exists {
+      case g: GameEventPacket => g.getEventType == GameEvent.CROSSING && g.getRank == CrossingWord.FROM_THE_ARENA; case _ => false }
+    // A minute short of the quarter hour: away still, a few of the director's looks on
+    skew.set(com.gridgame.common.model.Arena.MostAwayMs - 60000L)
+    Thread.sleep(700)
+    assertFalse("away still", backWord)
+    s.nothing("expect", 100)
+    // Past it: back into the tavern, carrying what she had
+    skew.set(com.gridgame.common.model.Arena.MostAwayMs + 1000L)
+    waitUntil("her word that she is back")(backWord)
+    val again = if (s.has("open", 500)) { val sp = s.open(); s.say("opened", sp.zone); sp.zone } else inside.zone
+    val back = s.expect()
+    assertEquals(ann, back.playerId)
+    assertEquals(again, back.zone)
+    assertEquals("carrying what she carried", carried, ZoneSpec.carriedFrom(back.carried))
+    assertEquals(Some("citadel_tavern"), zones.zoneNameOf(ann))
+    assertTrue("never out of the world", host.left.isEmpty)
+  }
+
   @Test def aBuildingsInsideOpensBesideTheCopyOfTheTownItIsEnteredFrom(): Unit = {
     // Two copies of the hub on two servers, each with its one zone's room taken by its copy; the tavern
     // seating one, so one in it is past nine tenths of its seats: no copy of a building is kept ahead
@@ -1149,6 +1191,40 @@ class ZoneDirectorTest {
     assertTrue(more.forall(id => zones.zoneOf(id).contains(one.zone)))
     val last = enter("s")
     assertEquals(Some(two.zone), zones.zoneOf(last))
+  }
+
+  @Test def goingIntoAZoneOpenTwiceGoesToTheCopyOnesPartyIsInWhileItHasASeat(): Unit = {
+    // design/mmo.md, *Parties*: whoever goes into a zone open more than once goes to the copy most of their party is
+    // in, if it has a seat, before the fullest
+    val port = startDirector(seats = hubSeats(20))
+    val a = registered(port, zoneRoom = 1)
+    val b = registered(port, zoneRoom = 1)
+    val ones = enterMany("p", 20)
+    val one = a.open(); a.say("opened", one.zone)
+    val two = b.open(); b.say("opened", two.zone)
+    expects(a, 20)
+    val twos = enterMany("q", 3)
+    expects(b, 3)
+    // Copy one fifteen strong, copy two three
+    ones.take(5).foreach(zones.leave)
+    // Ann's party: two in copy two and one in copy one; she goes to copy two, the emptier
+    val ann = UUID.randomUUID()
+    val party = Seq(twos(0), twos(1), ones(10))
+    zones.fellowsOf = id => if (id == ann) party else Nil
+    val annIn = { host.players.put(ann, new Player(ann, "ann", new Position(0, 0), 0, 100)); val ch = new ServerTestKit.PeerChannel()
+      host.players.get(ann).setTcpChannel(ch); host.channels.put(ann, ch); again(ann); zones.zoneOf(ann) }
+    assertEquals("with most of her party", Some(two.zone), annIn)
+    // Dan, nobody's fellow: the fullest copy with a seat, as ever
+    assertEquals(Some(one.zone), zones.zoneOf(enter("dan")))
+    // A party all in a copy with no seat left goes to the fullest that has one
+    val more = enterMany("r", 4)
+    assertTrue("copy one full again", more.forall(id => zones.zoneOf(id).contains(one.zone)))
+    val eve = UUID.randomUUID()
+    zones.fellowsOf = id => if (id == eve) ones.drop(5).take(3) else Nil
+    host.players.put(eve, new Player(eve, "eve", new Position(0, 0), 0, 100))
+    val ch = new ServerTestKit.PeerChannel(); host.players.get(eve).setTcpChannel(ch); host.channels.put(eve, ch)
+    again(eve)
+    assertEquals("no seat beside them: the copy with one", Some(two.zone), zones.zoneOf(eve))
   }
 
   @Test def anEmptyCopyClosesALingerAfterButNeverWhileItIsTheOneKeptAhead(): Unit = {

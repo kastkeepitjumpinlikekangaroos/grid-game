@@ -1132,7 +1132,10 @@ The suites:
   going back in after a lost server each to the fullest copy with a seat, an empty copy closed a linger
   after it emptied but never while it is the one kept ahead, a full hub opening a copy of itself as a
   server with room registers and refusing at the door only with none, a draining server's copy moved into
-  another copy with room for everyone in it (their seats kept for them) or into one opened for them; and
+  another copy with room for everyone in it (their seats kept for them) or into one opened for them, and the copy most
+  of one's party is in before the fullest while it has a seat (design/mmo.md, *Parties*); someone away at a tavern's
+  bout back in the tavern past `Arena.MostAwayMs` and not before, on a clock of the test's (`ZoneDirector.clock`,
+  the system's in the game, moved on a quarter of an hour rather than waited); and
   crossing: every zone's seats (a setting of them read, or refused) and the world's the central server's
   cap, a crossing expected across the gate
   carrying what it carried and sent there only once expected, two crossing into a zone as it opens, one
