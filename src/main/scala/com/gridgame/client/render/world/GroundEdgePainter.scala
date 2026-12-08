@@ -20,6 +20,11 @@ import com.gridgame.client.gl.{DrawStream, GLTexture, ShaderProgram, SpriteBatch
  *    touched (a third of the screen round the Meadow's pond), cost the GPU 2 ms a frame.
  *  - A pixel with nothing but its cell's own ground round it, and round the point a riser above it,
  *    is let go at once, and a quarter of a cell all of whose pixels are like that isn't drawn at all.
+ *  - The pixels left are shaded a layer at a time, only the layers among the twelve corners read, from
+ *    the lowest up (`nextAbove`). The loop used to step through every layer from the lowest there to the
+ *    highest there and pass over the ones not there: grass (21) by cobbles (10) was twelve turns for
+ *    two layers, and that was most of the shader's time (2026-12-08: the Citadel's town at High on
+ *    4480x2404, the edges 0.77 ms of the GPU's frame, of which this 0.44; the same pixels, byte for byte).
  *  Measured on the render bench (the Meadow, a 2560x1600 frame at High, 16 players and 150
  *  projectiles, back to back with the build before it), a frame takes as long to build on the CPU and
  *  the GPU within the bench's noise, allocates nothing more, and the ground phase takes 0.65 ms more
@@ -277,6 +282,14 @@ private object GroundEdgePainter {
       |  return (F - 0.5) / gl;
       |}
       |
+      |// The lowest layer above k among the twelve corners read (one past every layer when there is none)
+      |int nextAbove(int k, ivec4 l, ivec4 la, ivec4 lb) {
+      |  ivec4 kk = ivec4(k);
+      |  ivec4 t = min(min(l + ivec4(lessThanEqual(l, kk)) * 64, la + ivec4(lessThanEqual(la, kk)) * 64),
+      |    lb + ivec4(lessThanEqual(lb, kk)) * 64);
+      |  return min(min(t.x, t.y), min(t.z, t.w));
+      |}
+      |
       |vec4 over(vec4 dst, vec3 col, float a) { return vec4(col * a, a) + dst * (1.0 - a); }
       |
       |void main() {
@@ -297,9 +310,9 @@ private object GroundEdgePainter {
       |  float inkPx = uInkW * uPxPerUnit;
       |  vec4 res = vec4(0.0);
       |  int cur = 0;
-      |  for (int k = lo; k <= hi; k++) {
-      |    ivec4 kk = ivec4(k);
-      |    if (!(any(equal(l, kk)) || any(equal(la, kk)) || any(equal(lb, kk)))) continue;
+      |  // Only the layers round the point, from the lowest up: stepping through every layer between the
+      |  // lowest and the highest, and passing over those not there, cost most of the shader's time
+      |  for (int k = lo; k <= hi; k = nextAbove(k, l, la, lb)) {
       |    float d = dist(l, f, k);
       |    bool cliff = cur == CLOUD && k != CLOUD;
       |    int kind = cliff ? ${GroundEdges.CliffKind} : int(uHas[k].y + 0.5);

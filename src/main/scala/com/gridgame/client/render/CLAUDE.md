@@ -195,7 +195,13 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     cost 2-3 ms of GPU a frame at 2560x1600. Now, on the render bench (the Meadow, 16 players, 150
     projectiles, back to back with the build before), a frame takes as long to build on the CPU and
     the GPU within the bench's noise and allocates nothing more; the GPU profiler puts 0.65 ms more
-    in the ground phase.
+    in the ground phase. **The shader visits only the layers there** (`nextAbove`: the lowest among
+    the twelve corners above the last): it stepped through every layer between the lowest there and the
+    highest there, passing over those not there, and grass over a paving's edge was twelve turns for
+    two layers. That was 0.44 of the edges' 0.77 ms of a frame in the Citadel's town at High on the
+    4480x2404 iMac, for the same pixels byte for byte (*Performance*, *The ground's edges and the post
+    chain*). Of the 1.2 million pixels a frame there that reach the loop, 0.13 million come out other
+    than clear.
   - `GroundEdges.shade` is the same thing on the CPU, line for line, for the menus' map pictures
     (ui/MapArt); `GroundEdgesTest` holds it to one edge, the same drawn from either cell it passes
     between, mirrored with the ground, never over the middle of a cell, and holds the cloud's drop: grass,
@@ -1962,6 +1968,26 @@ the driver does with them. Of a frame's draw calls in the town, 63 of 93 were a 
 the depth pass and the overlays, now none (gl/CLAUDE.md, *A draw samples up to four textures*); what is
 left is a change of blend (normal to additive and back: a health bar's low-health pulse, a quest giver's
 mark, a death, the particles), about 25 a frame.
+
+### In game: the ground's edges and the post chain (2026-12-08)
+Where the GPU's time goes was read part by part **inside one run**: a part switched off for forty frames
+and on for forty, over and over, each block of forty compared with the blocks either side of it (the
+median of a dozen such pairs). Whole runs alternated land on one of two speed levels about a tenth apart,
+which hid anything smaller; blocks within a run don't. Frames back to back (the GPU kept busy), M4,
+4480x2404. What a part cost at High in the Citadel's town (`--map=realm/citadel.json --at=406,422 --mmo
+--projectiles=15`, 3.6 ms of the GPU's time a frame): the composite 1.0 ms (its sharpen's four fetches 0.35,
+the two blooms' fetches 0.29, the light map's 0.14, grain and the tone curve nothing to speak of), **the
+ground's edges 0.77**, the bloom 0.69 (its extract 0.55 of it: reading the whole scene, and no cheaper for
+reading a quarter of the texels), the depth pass 0.47, the overlay and the HUD 0.3, the ground's diamonds 0.28,
+the light map 0.03. At Medium in the Wildwood the composite was 0.94 of 2.55 and the edges 0.30; at Low on the
+Hive the composite 1.29 of 2.1 (it writes the display, 43 MB, whatever the scene's size).
+
+- **The ground's edges** (*Where two kinds of ground meet*): the shader's loop stepped through every layer
+  between the lowest and the highest round a pixel, passing over those not there (grass over cobbles is
+  twelve turns for two layers); it visits only the layers there now, the same pixels byte for byte (every
+  golden frame at every tier). Whole runs alternated, four pairs, the old class put ahead of the new: the
+  Citadel's town at High 3.59 → 3.31 ms of the GPU a frame (−7.8%, every pair), the Wildwood at Medium 2.60 →
+  2.46 (−5.6%); the Hive, which has no such edges, the same within its noise.
 
 ## Readability audit (dev tool)
 
