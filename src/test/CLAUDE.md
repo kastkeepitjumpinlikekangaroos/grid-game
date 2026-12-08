@@ -586,6 +586,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   scoreboard, the dead doing nothing, and in the MMO's world the sticks pressed the talk and the log, a card worked
   by the pad and closed by B while the left stick still walks; and the mapping made for a joystick GLFW knows no
   mapping for (`ControllerHandler.autoMapping`). Seven rules broken by hand, each caught.
+  `GameClientKeysTest` is the rest of a match's keys through the real keyboard handler: 1 to 8 the items in their
+  order (design/combat.md, *Item Types*), Shift and Space the burst once a cooldown, none of it in the chat or dead.
   `SlamReachTest` (server) holds every slam in the roster to what the model says it
   reaches: an enemy whose cell is within `AbilityDef.slamRadius` is hit, and nobody past it.
   `GameClientMmoTest` is asking for the MMO's world: one MMO_JOIN as the character selected, MMO

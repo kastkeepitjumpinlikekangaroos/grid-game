@@ -33,6 +33,8 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_match_test", "GameClientMatchTest.scala"),
     # A controller, a frame of the pad at a time (ControllerHandler.applyPad): sticks, trigger, buttons, the menu, the cards
     ("controller_handler_test", "ControllerHandlerTest.scala"),
+    # The keys of a match through the real keyboard handler: 1 to 8 the items in order, Shift and Space the burst
+    ("game_client_keys_test", "GameClientKeysTest.scala"),
     # The MMO's mobs as the client has them: a mob's death scoring nothing, its kill of us our death, nobody on the board
     ("game_client_mobs_test", "GameClientMobsTest.scala"),
     # The MMO's quests as the client has them: its log the server's word, F and L, a card's keys and clicks
