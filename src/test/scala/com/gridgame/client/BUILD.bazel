@@ -132,10 +132,14 @@ scala_junit_test(
     deps = CLIENT_TEST_DEPS + ["//src/main/scala/com/gridgame/client/devtools:replay"],
 )
 
+# A probe, not a test: a problem report's recording played into a client and where a bot was drawn moving
+# fast, for a report named by hand (it fails without one, so it is kept out of //src/test/...):
+#   bazel test //src/test/scala/com/gridgame/client:bot_drawn_pace_probe --test_env=PROBE_REPORT=<report>
 scala_junit_test(
     name = "bot_drawn_pace_probe",
     srcs = ["BotDrawnPaceProbeTest.scala"],
     env = AUDIO_OFF,
     suffixes = ["Test"],
+    tags = ["manual"],
     deps = CLIENT_TEST_DEPS + ["//src/main/scala/com/gridgame/client/devtools:replay"],
 )
