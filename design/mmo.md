@@ -3957,7 +3957,9 @@ one again; an empty hall forgetting its waves; an arrival told how they stand; a
 not coming back; a zone with no waves having none; four rules broken by hand, each caught: the leash, the slow march, no
 gold, no coming back); `ZoneDirectorTest` (a copy of the hall for Ann on the hub's own server whatever its room, a copy
 of her own for Cat, a stranger, Bob into Ann's, his party's, and Dan into the copy Cat left; hosted as a building is,
-the case fails); `RealNetworkTest.aPlayerGoesDownIntoTheHallBeneathTheKingsbladeAndMeetsItsWaves` (e2e: a real client
+the case fails); `GameClientWavesTest` (client: each word as it comes, the seconds to the next counted down and
+rounded up, a hall an adventure only in the world, forgotten with a new world or match) and `HudWordsTest` (render: the
+pill's words in every language); `RealNetworkTest.aPlayerGoesDownIntoTheHallBeneathTheKingsbladeAndMeetsItsWaves` (e2e: a real client
 through the Kingsblade's door, the hall's first wave said coming and then under way, and back up at the wonder's door);
 and the golden frames `adventure_door_wyrms_rest`, `adventure_door_krakens_reach`, `adventure_wave`,
 `adventure_wave_coming` and `adventure_fallen`.
