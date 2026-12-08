@@ -553,7 +553,17 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   nothing walks, aims, fires or casts while the menu is up, what was aimed is put away as it opens,
   a click it took fires nothing even let go of after it has gone, Esc twice no longer leaves (Leave
   pressed twice does), Esc in the chat only closes the chat, and Tab never left holding the board up
-  by the chat, the menu or the focus going. `SlamReachTest` (server) holds every slam in the roster to what the model says it
+  by the chat, the menu or the focus going. `ControllerHandlerTest` is a controller the same way, with no pad:
+  `ControllerHandler.applyPad` is everything a frame of the pad does, below the GLFW calls that read one, and the
+  test hands it a `GLFWGamepadState` of its own a frame at a time on the test's clock (`TestClient.nanos`). The left
+  stick walking as WASD do (a step across the screen two intervals, nothing in its dead zone), the right aiming ten
+  cells off, the trigger the left button (the primary held and fired as it comes up, or the Q or E aimed cast), A, B,
+  the left bumper, Y and X, the D-pad's four items and the right bumper's four (design/combat.md, *Item Types*), a
+  button held pressed once, Start's menu worked by the pad with nothing else done meanwhile, Back held the
+  scoreboard, the dead doing nothing, and in the MMO's world the sticks pressed the talk and the log, a card worked
+  by the pad and closed by B while the left stick still walks; and the mapping made for a joystick GLFW knows no
+  mapping for (`ControllerHandler.autoMapping`). Seven rules broken by hand, each caught.
+  `SlamReachTest` (server) holds every slam in the roster to what the model says it
   reaches: an enemy whose cell is within `AbilityDef.slamRadius` is hit, and nobody past it.
   `GameClientMmoTest` is asking for the MMO's world: one MMO_JOIN as the character selected, MMO
   mode from the asking to the lobby browser, a lobby or practice; a zone server inside the server we

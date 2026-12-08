@@ -124,44 +124,9 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
                    else if (os.contains("win")) "Windows"
                    else "Linux"
 
-    // Classify each axis by its rest value: triggers rest near -1.0, sticks rest near 0.0
-    // Then assign stick axes as LX,LY,RX,RY and trigger axes as LT,RT in order.
-    val stickAxes = new java.util.ArrayList[Int]()
-    val triggerAxes = new java.util.ArrayList[Int]()
-    if (axes != null) {
-      for (i <- 0 until numAxes) {
-        if (Math.abs(axes.get(i)) > 0.5) triggerAxes.add(i)
-        else stickAxes.add(i)
-      }
-    }
-    println(s"ControllerHandler: Stick axes: $stickAxes, Trigger axes: $triggerAxes")
-
-    val sb = new StringBuilder()
-    sb.append(s"$guid,$name,platform:$platform")
-    if (stickAxes.size() >= 1) sb.append(s",leftx:a${stickAxes.get(0)}")
-    if (stickAxes.size() >= 2) sb.append(s",lefty:a${stickAxes.get(1)}")
-    if (stickAxes.size() >= 3) sb.append(s",rightx:a${stickAxes.get(2)}")
-    if (stickAxes.size() >= 4) sb.append(s",righty:a${stickAxes.get(3)}")
-    if (triggerAxes.size() >= 1) sb.append(s",lefttrigger:a${triggerAxes.get(0)}")
-    if (triggerAxes.size() >= 2) sb.append(s",righttrigger:a${triggerAxes.get(1)}")
-    if (numButtons >= 1)  sb.append(",a:b0")
-    if (numButtons >= 2)  sb.append(",b:b1")
-    if (numButtons >= 3)  sb.append(",x:b2")
-    if (numButtons >= 4)  sb.append(",y:b3")
-    if (numButtons >= 5)  sb.append(",leftshoulder:b4")
-    if (numButtons >= 6)  sb.append(",rightshoulder:b5")
-    if (numButtons >= 7)  sb.append(",back:b6")
-    if (numButtons >= 8)  sb.append(",start:b7")
-    if (numButtons >= 9)  sb.append(",leftstick:b8")
-    if (numButtons >= 10) sb.append(",rightstick:b9")
-    if (numButtons >= 11) sb.append(",guide:b10")
-    if (numButtons >= 12) sb.append(",dpup:b11")
-    if (numButtons >= 13) sb.append(",dpdown:b12")
-    if (numButtons >= 14) sb.append(",dpleft:b13")
-    if (numButtons >= 15) sb.append(",dpright:b14")
-    sb.append(",")
-
-    val mapping = sb.toString()
+    val rest = new Array[Float](numAxes)
+    if (axes != null) for (i <- 0 until numAxes) rest(i) = axes.get(i)
+    val mapping = ControllerHandler.autoMapping(guid, name, platform, rest, numButtons)
     println(s"ControllerHandler: Auto-mapping: $mapping")
 
     val mappingBytes = mapping.getBytes("UTF-8")
@@ -252,6 +217,18 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
       }
     }
 
+    applyPad(state)
+  }
+
+  /**
+   * One frame of the pad as `pad` has it: what [[update]] reads from GLFW each frame, and what a test hands in
+   * (ControllerHandlerTest), so everything the pad does in the game is the same code whether a pad or a test
+   * pressed it. Edges (a button just pressed, the trigger just pulled or let go) are against the last frame's.
+   */
+  private[client] def applyPad(pad: GLFWGamepadState): Unit = {
+    state = pad
+    _stickAiming = false
+    _backHeld = false
     // Start: the menu up, or away
     if (justPressed(GLFW_GAMEPAD_BUTTON_START)) {
       if (menu.isOpen) menu.close()
@@ -472,5 +449,47 @@ class ControllerHandler(client: GameClient, menu: MatchMenu = new MatchMenu(),
       // Don't terminate GLFW here — GLFWManager owns the lifecycle
       initialized = false
     }
+  }
+}
+
+object ControllerHandler {
+  /**
+   * The SDL mapping a joystick GLFW knows no mapping for is given (an Xbox's layout): each axis taken by where it
+   * rests (`rest`), a trigger resting near an end (-1) and a stick near the middle, the sticks then the left stick's
+   * X and Y and the right's, the triggers the left's and the right's, in the joystick's order; and the buttons an
+   * Xbox pad's in its order, as many as it has (A, B, X, Y, the bumpers, Back, Start, the sticks, the guide, the pad).
+   */
+  def autoMapping(guid: String, name: String, platform: String, rest: Array[Float], numButtons: Int): String = {
+    val stickAxes = new java.util.ArrayList[Int]()
+    val triggerAxes = new java.util.ArrayList[Int]()
+    for (i <- rest.indices) {
+      if (Math.abs(rest(i)) > 0.5) triggerAxes.add(i)
+      else stickAxes.add(i)
+    }
+    val sb = new StringBuilder()
+    sb.append(s"$guid,$name,platform:$platform")
+    if (stickAxes.size() >= 1) sb.append(s",leftx:a${stickAxes.get(0)}")
+    if (stickAxes.size() >= 2) sb.append(s",lefty:a${stickAxes.get(1)}")
+    if (stickAxes.size() >= 3) sb.append(s",rightx:a${stickAxes.get(2)}")
+    if (stickAxes.size() >= 4) sb.append(s",righty:a${stickAxes.get(3)}")
+    if (triggerAxes.size() >= 1) sb.append(s",lefttrigger:a${triggerAxes.get(0)}")
+    if (triggerAxes.size() >= 2) sb.append(s",righttrigger:a${triggerAxes.get(1)}")
+    if (numButtons >= 1)  sb.append(",a:b0")
+    if (numButtons >= 2)  sb.append(",b:b1")
+    if (numButtons >= 3)  sb.append(",x:b2")
+    if (numButtons >= 4)  sb.append(",y:b3")
+    if (numButtons >= 5)  sb.append(",leftshoulder:b4")
+    if (numButtons >= 6)  sb.append(",rightshoulder:b5")
+    if (numButtons >= 7)  sb.append(",back:b6")
+    if (numButtons >= 8)  sb.append(",start:b7")
+    if (numButtons >= 9)  sb.append(",leftstick:b8")
+    if (numButtons >= 10) sb.append(",rightstick:b9")
+    if (numButtons >= 11) sb.append(",guide:b10")
+    if (numButtons >= 12) sb.append(",dpup:b11")
+    if (numButtons >= 13) sb.append(",dpdown:b12")
+    if (numButtons >= 14) sb.append(",dpleft:b13")
+    if (numButtons >= 15) sb.append(",dpright:b14")
+    sb.append(",")
+    sb.toString()
   }
 }
