@@ -2393,8 +2393,9 @@ most of the shape (who asks, the card, what a fight of one is), are my calls, to
   one asked in no party, the asker's party with room and theirs to ask from). **The ask stands a minute**
   (`Parties.AskStandsMs`): the one asked is told who asks (WORD ASKED, a notice, "P to answer", and a row in the
   party's pane while it stands), and the asker that it went (ASK_SENT). Several may ask one player at once.
-- **Answered** (PARTY ANSWER, from P's card): no, and the asker is told (DECLINED); yes, while the ask stands and the
-  asker's party has room, and the one asked leaves any party they made meanwhile and joins it (a party of the two of
+- **Answered** (PARTY ANSWER, from P's card): no, and the asker is told (DECLINED); yes, while the ask stands, the
+  asker may still ask anyone in (in no party, or leading theirs: an ask made from no party by someone who has joined
+  another since asks nobody into that one, whose leader never asked) and their party has room, and the one asked leaves any party they made meanwhile and joins it (a party of the two of
   them if the asker was in none, the asker leading it). Everyone in it told who came in (JOINED), the one who came in
   whose it is (YOU_JOINED).
 - **Leaving** (PARTY LEAVE), **put out by its leader** (PUT_OUT), and **out of the world** (by any way out of it:

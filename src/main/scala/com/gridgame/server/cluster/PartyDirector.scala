@@ -131,6 +131,9 @@ final class PartyDirector(zones: PartyZones, everyServer: JsonObject => Unit) ex
     }
     val theirs = bandOf.get(asker).orNull
     if (theirs != null && theirs.members.contains(me)) return
+    // An ask is its asker's party's leader's word: one made from no party by someone who has joined another since (or
+    // led one and doesn't now) asks nobody into that one, whose leader never asked them
+    if (theirs != null && !asker.equals(theirs.leader)) { refuse(me, Parties.Refusal.NoAsk, asker, them.name); return }
     if (theirs != null && theirs.members.size >= Parties.MostPlayers) { refuse(me, Parties.Refusal.Full, asker, them.name); return }
     // Out of any party they are in, into the asker's (made for the two of them, the asker leading it)
     if (bandOf.contains(me)) leave(me, why = Parties.Word.Left)

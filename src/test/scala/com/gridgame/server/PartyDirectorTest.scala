@@ -77,6 +77,21 @@ class PartyDirectorTest {
     assertEquals(Nil, keeper.fellowsOf(Carol))
   }
 
+  @Test def anAskStandsOnlyWhileItsAskerMayAskAnyoneIn(): Unit = Sim() { _ =>
+    zones.enter(Alice, Bob, Carol, Dave)
+    // Alice, in no party, asks Bob; then joins Carol's party, which she doesn't lead
+    ask(Alice, Bob)
+    party(Carol, Dave)
+    ask(Carol, Alice)
+    answer(Alice, Carol)
+    assertEquals(Seq(Carol, Dave, Alice), members(Carol))
+    // Bob saying yes to her ask doesn't put him in Carol's party, whose leader never asked him
+    answer(Bob, Alice)
+    assertEquals(Parties.Refusal.NoAsk, refusal(Bob))
+    assertEquals(Seq(Carol, Dave, Alice), members(Carol))
+    assertTrue("Bob is in no party", keeper.partyOf(Bob).isEmpty)
+  }
+
   @Test def everyRefusal(): Unit = Sim() { _ =>
     zones.enter(Alice, Bob, Carol, Dave, Erin, Frank, Gail, Hank)
     // Nobody: out of the world, or ourselves
