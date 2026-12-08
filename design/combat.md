@@ -295,7 +295,8 @@ cells wide); the cells of a fence clear of every pad still go up, and one with n
   (`GameInstance.pickUpItemsInReach`). Only a step used to: an item that appeared beside someone
   standing still lay there until they moved, and so did one they had had no room for after they
   used an item to make some. Bots pick up on their own tick (`BotItems`), practice's passive ones
-  never. A full inventory leaves the item where it lies, and the HUD says so (`HudPainter`): how
+  never, and nobody on their way out through a gate or a door of the MMO's world (their inventory was carried as
+  they stepped onto its pad: one handed them after went nowhere). A full inventory leaves the item where it lies, and the HUD says so (`HudPainter`): how
   many we carry beside the slots ("7/10", amber at ten) and, while an item is within reach,
   "Inventory full: use an item to make room". Nothing said it, and an item a full player stood on
   looked like an item that couldn't be picked up — the cap is reached in a minute or two of

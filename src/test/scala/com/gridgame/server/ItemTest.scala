@@ -89,6 +89,16 @@ class ItemTest {
     assertEquals("still on the ground", 1, items.getAll.size)
   }
 
+  @Test def whoeverIsOnTheirWayThroughAGateIsHandedNothing(): Unit = {
+    // Their inventory was carried as they stepped onto the pad: an item handed them after went nowhere
+    val p = m.join(CharacterId.Gladiator, 10, 10)
+    val gem = spawnAt(11, 10)
+    assertTrue(p.startCrossing())
+    m.tick()
+    assertFalse(m.hasItem(p, gem))
+    assertEquals("still on the ground", 1, items.getAll.size)
+  }
+
   @Test def practiceBotsAreHandedNothing(): Unit = {
     // Bots pick up on a tick of their own (BotItems), and practice's, passive targets, not at all
     val practice = new TestMatch(practice = true)

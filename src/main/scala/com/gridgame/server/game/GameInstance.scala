@@ -438,7 +438,9 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    */
   private def pickUpItemsInReach(): Unit =
     registry.forEachPlayer { p =>
-      if (!p.isDead && !TeamAssignment.isBot(p.getId)) {
+      // (Nor anyone on their way out through a gate or a door: what they carry was taken as they stepped onto its pad,
+      // and an item put in their inventory after went nowhere)
+      if (!p.isDead && !p.isCrossing && !TeamAssignment.isBot(p.getId)) {
         val pos = p.getPosition
         val taken = itemManager.checkPickup(p.getId, pos.getX, pos.getY)
         if (taken.isDefined) broadcastItemPickup(taken.get.item, p.getId)
