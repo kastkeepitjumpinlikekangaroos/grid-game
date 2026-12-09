@@ -421,8 +421,8 @@ object GLProjectileRenderers {
     // ── Elemental (31-52) ──
     ProjectileType.FLAME_BOLT   -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_FIRE),
     ProjectileType.FROST_SHARD  -> flyingShaft(SHF_ICE, 0.55f, 0.85f, 1f, 22f),
-    ProjectileType.LIGHTNING    -> lightningBolt(1f, 0.90f, 0.30f),
-    ProjectileType.CHAIN_LIGHTNING -> lightningBolt(0.95f, 0.85f, 0.35f, heavy = true),
+    ProjectileType.LIGHTNING    -> lightningBolt(1f, 0.86f, 0.16f),
+    ProjectileType.CHAIN_LIGHTNING -> lightningBolt(1f, 0.86f, 0.16f, heavy = true),
     ProjectileType.THUNDER_STRIKE -> asRenderer(drawThunderStrike),
     ProjectileType.BOULDER      -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f)),
     ProjectileType.SEISMIC_SLAM -> asRenderer(drawRocketFist),
@@ -463,23 +463,23 @@ object GLProjectileRenderers {
 
     // ── Medieval/Fantasy (70-79) ──
     ProjectileType.HOLY_BLADE   -> bladeSpinner(WPN_SWORD, 1f, 0.92f, 0.45f, 31f),
-    ProjectileType.HOLY_BOLT    -> asRenderer(drawHolyBolt),
+    ProjectileType.HOLY_BOLT    -> holyBolt(HOLY_CROSS),
     ProjectileType.ARROW        -> flyingShaft(SHF_ARROW, 0.95f, 0.72f, 0.32f, 26f),
     ProjectileType.POISON_ARROW -> flyingShaft(SHF_PARROW, 0.4f, 0.9f, 0.32f, 27f),
     ProjectileType.SONIC_WAVE   -> asRenderer(drawLuteNote),
     ProjectileType.SONIC_BOOM   -> asRenderer(drawLyre),
     ProjectileType.FIST         -> fistProj(0.75f, 0.6f, 0.45f, 28f),
-    ProjectileType.SMITE        -> asRenderer(drawHolyBolt),
+    ProjectileType.SMITE        -> holyBolt(HOLY_SUN),
     ProjectileType.CHARM        -> energyBolt(1f, 0.38f, 0.62f, 18f, ORB_HEART),
     ProjectileType.CARD         -> bladeSpinner(WPN_CARD, 0.92f, 0.25f, 0.32f, 26f, 0.22),
 
     // ── Sci-Fi/Tech (80-89) ──
-    ProjectileType.DATA_BOLT    -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawDataBolt(proj, sx, sy, sb, tick, isVirus = false)),
-    ProjectileType.VIRUS        -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawDataBolt(proj, sx, sy, sb, tick, isVirus = true)),
+    ProjectileType.DATA_BOLT    -> dataBolt(DATA_HACKER),
+    ProjectileType.VIRUS        -> asRenderer(drawVirus),
     ProjectileType.LASER        -> laserBolt(BOLT_LASER, 1f, 0.25f, 0.2f, 40f, 9f),
     ProjectileType.GRAVITY_BALL -> asRenderer(drawGravityCubes),
-    ProjectileType.GRAVITY_WELL -> asRenderer(drawGravityBall),
-    ProjectileType.TESLA_COIL   -> lightningBolt(0.35f, 0.85f, 1f),
+    ProjectileType.GRAVITY_WELL -> asRenderer(drawTemporalRift),
+    ProjectileType.TESLA_COIL   -> lightningBolt(0.38f, 0.82f, 1f, style = ZAP_TESLA),
     ProjectileType.NANO_BOLT    -> energyBolt(0.25f, 0.85f, 0.65f, 16f, ORB_SWARM),
     ProjectileType.VOID_BOLT    -> asRenderer(drawVoidBolt),
     ProjectileType.RAILGUN      -> railSlug(0.35f, 0.65f, 1f, 14f),
@@ -516,7 +516,7 @@ object GLProjectileRenderers {
     // ── Roster audit: new differentiation projectiles (112+) ──
     ProjectileType.BOOMERANG_BLADE -> bladeSpinner(WPN_CURSED, 0.90f, 0.18f, 0.28f, 30f),
     ProjectileType.VORTEX_BOMB     -> asRenderer(drawBlackHole),
-    ProjectileType.CHAIN_LIGHTNING_FORK -> lightningBolt(1f, 0.92f, 0.42f, heavy = true),
+    ProjectileType.CHAIN_LIGHTNING_FORK -> lightningBolt(0.38f, 0.82f, 1f, heavy = true, style = ZAP_TESLA),
     ProjectileType.SNIPER_BEAM     -> railSlug(0.40f, 0.70f, 1f, 11f),
     ProjectileType.MOMENTUM_STRIKE -> asRenderer(drawSpiritWolf),
     ProjectileType.LEECH_BOLT      -> asRenderer(drawLichHand),
@@ -553,7 +553,7 @@ object GLProjectileRenderers {
     ProjectileType.LASER_LIGHT       -> laserBolt(BOLT_LASER, 0.3f, 0.95f, 0.9f, 34f, 7.5f),
     ProjectileType.ARROW_HEAVY       -> flyingShaft(SHF_ARROW, 0.95f, 0.72f, 0.32f, 29f),
     ProjectileType.ARROW_LIGHT       -> flyingShaft(SHF_CARROW, 0.95f, 0.72f, 0.32f, 25f),
-    ProjectileType.HOLY_BOLT_HEAVY   -> asRenderer(drawHolyBolt),
+    ProjectileType.HOLY_BOLT_HEAVY   -> holyBolt(HOLY_STAR),
     ProjectileType.VENOM_BOLT_LIGHT  -> asRenderer(drawVenomBraid),
 
     // ── Plan 5a: melee and skirmisher kits (150-169), on existing looks ──
@@ -569,7 +569,7 @@ object GLProjectileRenderers {
     ProjectileType.HAMMER_THROW    -> lobbed(LOB_HAMMER, 0.60f, 0.62f, 0.70f, 30f),
     ProjectileType.MEAT_HOOK       -> chainProj(CHN_HOOK, 0.80f, 0.80f, 0.84f, 6f),
     ProjectileType.FLAMBE          -> energyBolt(1f, 0.55f, 0.15f, 22f, ORB_FLAMBE),
-    ProjectileType.HOLY_NOVA       -> asRenderer(drawHolyBolt),
+    ProjectileType.HOLY_NOVA       -> holyBolt(HOLY_LANCE),
     ProjectileType.AXE_SPIN        -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f),
     ProjectileType.VENOM_DART      -> flyingShaft(SHF_DART, 0.4f, 0.9f, 0.35f, 26f),
     ProjectileType.TOXIC_SHURIKEN  -> shuriken(0.45f, 0.78f, 0.40f, 30f, cut = 0x7CE06A),
@@ -645,11 +645,11 @@ object GLProjectileRenderers {
     ProjectileType.HAILSTORM       -> asRenderer(drawCloudPuff),
     ProjectileType.SHADOW_BIND     -> asRenderer(drawShadeGrin),
     ProjectileType.LULLABY         -> asRenderer(drawLuteNote),
-    ProjectileType.DIVINE_JUDGMENT -> asRenderer(drawHolyBolt),
+    ProjectileType.DIVINE_JUDGMENT -> holyBolt(HOLY_WINGS),
     ProjectileType.PINNING_SPEAR   -> flyingShaft(SHF_SPEAR, 0.95f, 0.82f, 0.42f, 28f),
     ProjectileType.SHACKLES        -> chainProj(CHN_LOCK, 0.52f, 0.54f, 0.62f, 6f),
     ProjectileType.ION_SHOT        -> laserBolt(BOLT_LASER, 0.35f, 0.82f, 1f, 40f, 9f),
-    ProjectileType.LAG_SPIKE       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawDataBolt(proj, sx, sy, sb, tick, isVirus = false)),
+    ProjectileType.LAG_SPIKE       -> asRenderer(drawLagSpike),
     ProjectileType.PIN_DOWN        -> talonKick(0.42f, 0.5f, 0.64f, 0.9f, 0.86f, 0.74f, 0.75f, 0.88f, 1f),
     ProjectileType.RIDDLE          -> asRenderer(drawRiddleEye),
     ProjectileType.BINDING_TALISMAN -> asRenderer(drawOfuda),
@@ -820,6 +820,31 @@ object GLProjectileRenderers {
   glow(ProjectileType.GRAVITY_BALL, 0xA56BFF)     // the Graviton's violet
   only(CharacterId.Pirate, ProjectileType.BULLET, asRenderer(drawMusketBall), 0xFFA54F)
   only(CharacterId.Pilot, ProjectileType.BULLET, asRenderer(drawBiplane), 0xFF6B4F)
+
+  // ── Lightning (Electricity): the Stormcaller's yellow, Tesla's arc blue, the Chronomancer's gold ──
+  glow(ProjectileType.LIGHTNING, 0xFFDB29)
+  glow(ProjectileType.CHAIN_LIGHTNING, 0xFFDB29)
+  glow(ProjectileType.THUNDER_STRIKE, 0xFFDB29)
+  glow(ProjectileType.CHAIN_LIGHTNING_FORK, 0x61D1FF)
+  glow(ProjectileType.TESLA_COIL, 0x61D1FF)
+  only(CharacterId.Tesla, ProjectileType.LIGHTNING, lightningBolt(0.38f, 0.82f, 1f, style = ZAP_TESLA), 0x61D1FF)
+  only(CharacterId.Tesla, ProjectileType.CHAIN_LIGHTNING, lightningBolt(0.38f, 0.82f, 1f, heavy = true, style = ZAP_TESLA), 0x61D1FF)
+  only(CharacterId.Chronomancer, ProjectileType.LIGHTNING, lightningBolt(1f, 0.64f, 0.2f, style = ZAP_CLOCK), 0xFFA333)
+
+  // ── Magic bolts of their own (Bolts): the void, time, data, holy light ──
+  glow(ProjectileType.VOID_BOLT, 0xE052FF)        // the Voidwalker's magenta
+  glow(ProjectileType.GRAVITY_WELL, 0x9C7AFF)     // the Chronomancer's rift
+  glow(ProjectileType.GRAVITY_LOCK, 0x8C5CFF)
+  glow(ProjectileType.DATA_BOLT, 0x38FF75)        // the Hacker's terminal green
+  glow(ProjectileType.VIRUS, 0xFF3850)
+  glow(ProjectileType.LAG_SPIKE, 0xFF4FD9)        // the Glitcher's magenta
+  only(CharacterId.Glitcher, ProjectileType.DATA_BOLT, dataBolt(DATA_GLITCH), 0xFF4FD9)
+  glow(ProjectileType.HOLY_BOLT, 0xFFD45C)
+  glow(ProjectileType.HOLY_BOLT_HEAVY, 0xFFD45C)
+  glow(ProjectileType.SMITE, 0xFFC23D)
+  glow(ProjectileType.DIVINE_JUDGMENT, 0xFFE58C)
+  glow(ProjectileType.HOLY_NOVA, 0xFFE070)
+  glow(ProjectileType.ACID_BOMB, 0x7FE62E)
 
   // ── The elementalists (Elements) and the vortex bomb's three (Vortices) ──
   glow(ProjectileType.SPLASH, 0x4FA0FF)           // the Tidecaller's water

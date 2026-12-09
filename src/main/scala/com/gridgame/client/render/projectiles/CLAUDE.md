@@ -11,9 +11,9 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
 | `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, point-first shafts, lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
 | `AoeRings` | ground blasts |
-| `Missiles`, `Bolts`, `Beams` | fists (the rounds are `Arsenal`'s); magic bolts with a shape of their own (void, gravity, data, holy light, the acid bomb's venom); laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
+| `Missiles`, `Bolts`, `Beams` | fists (the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
 | `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's hands |
-| `Electricity` | lightning and thunder |
+| `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, and the band, the smear and the swoosh the claw marks and the swung blades draw theirs with |
 | `Heavies`, `Undead`, `Bites` | the rocket, the boulders (rock, ice, rooting), the geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's |
@@ -300,6 +300,73 @@ What was tried and thrown out, each for a reason worth keeping:
 - **A lump of twelve corners pulled in and out by an eighth is a rock**, not mud or goo: a glob is sixteen
   corners at a twentieth, drawn out behind.
 
+## Bolts and lightning: each its thrower's
+
+`Bolts` and `Electricity` draw seventeen types thrown by nine characters (and three retired types). Until the
+sprite quality pass (2026-12-09) the holy light of three characters' five attacks was one star under a halo; the
+Hacker's data bolt, his virus and the Glitcher's lag spike were two pixel shapes (a five-pixel arrowhead that read
+as a plus, and a red snowflake); the Voidwalker's void bolt and the Chronomancer's rift were dark discs in rings and
+rubble, records lying on the ground beside the Graviton's black hole; and the lightning of all three who throw it a
+thin pale zigzag. Each is now its thrower's own, inked round its whole silhouette, flat tones lit from the upper
+left with a hard shine:
+
+- **Lightning** is a cartoon bolt, thick and inked, its head whose it is (see *Electricity is fixed to the
+  ground*): the Stormcaller's yellow burst, Tesla's plasma globe (`only` rows for his lightning and chain
+  lightning), the Chronomancer's clock face (an `only` row). **Thunder Strike** is the Stormcaller's scowling storm
+  cloud, raining, its bolt striking a burst onto the ground.
+- **The Voidwalker's void bolt** is a tear of the void he is made of: black-violet, its rim a crescent of his eyes'
+  magenta along its front (the void set back in the rim), inked outside that so it reads on the dark floors and on
+  sand alike, stars drifting back through it and left behind it.
+- **The Chronomancer's Temporal Rift** (`GRAVITY_WELL`) is a clock face lying on the ground over a whirlpool of
+  time: an inked gold rim marked with the hours, its hands racing backwards, sand from his hourglass spiralling into
+  its dark heart, arms of violet light turning in toward it. It stands where it is drawn (`_plain`). The retired
+  gravity lock keeps a dark ball with rubble orbiting it, inked.
+- **The Hacker's data bolt** (`dataBolt(DATA_HACKER)`) is a chunky pixel arrow, its head a triangle of pixels on a
+  shaft, laid as a quad a row of pixels (`ARROW_RUNS`) so its edge is a staircase and its ink one silhouette, its
+  spine lit, a stream of bits blinking behind it. **The Glitcher's** (`DATA_GLITCH`, an `only` row) is the same
+  arrow coming apart, a magenta and a cyan copy pulling away either side of a pale one, a row torn sideways, dead
+  pixels. **The Hacker's virus** is a germ: round, wobbling, dark knobbed spikes turning, glossy red, scowling whichever way
+  it flies, shedding corrupted pixels. **The Glitcher's lag spike** is the wheel a stuck screen spins, eight pixels
+  round a torn one, the lit one going round and the rest fading after it, hanging for nine ticks in every
+  twenty-four and jumping on, a cyan ghost split off it.
+- **Holy light** (`holyBolt(kind)`), every one gold inked in a deep gold with a tail of its light: the Cleric's holy
+  bolt (`HOLY_STAR`) an eight-pointed star under a halo, plump, faceted so it glints as it rocks; his smite
+  (`HOLY_SUN`) a sun in twelve rays turning; his divine judgment (`HOLY_WINGS`) an orb of light on two angel's wings
+  beating (three feathers a wing, fanned from its root), haloed; the Inquisitor's (`HOLY_CROSS`) a gold cross,
+  upright and rocking, a ruby where its arms cross, rays between them; the Paladin's judgment (`HOLY_LANCE`) a lance
+  of light, its point on the hitbox, little white wings swept back off its guard like his helm's.
+
+Each type's look and its light are registered together (`glow` rows: yellow, arc blue, gold, magenta, green), so
+the ground and the embers are lit in the look's colour, not the thrower's random one.
+
+**Measured** back to back (the old `Bolts`, `Electricity` and `GLProjectileRenderers` compiled against the new jar
+and put ahead of it on the classpath; `render_bench --types=` the seventeen, 150 in flight on the Meadow at
+`--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 95.1 → 89.8
+million fragments a frame (the depth pass 40.8 → 37.2, the wall-passers 3.1 → 1.9), frame building 3.53/3.82/3.93 →
+3.49/3.65/3.71 ms of CPU, the GPU's frame 14.3-14.9 either way; at Low (two pairs) 21.8 → 21.3 million fragments,
+3.01/3.08 → 2.81/2.78 ms; 3.3 KB a frame allocated either way. Counted (a counting `DrawStream` first on the
+classpath for both builds) the seventeen together write 31% fewer vertices and 32% fewer indices; one at a time,
+every type writes fewer vertices than it did and all but the virus fewer indices (it was nine squares; it is a
+germ with a face, 15% more indices of its own). The void bolt, the rift, the gravity lock and the acid bomb were
+the dearest of them (rings of strokes, a dozen inked particles each) and are a fifth to a quarter of what they were.
+What keeps it there:
+- **Shapes from tables and fans**: a disc is the unit circle's table (`Glyphs.unitC`) fanned, a ball's ink its
+  outline pushed out and fanned behind it (`inkOut`), its body one `fillFanShaded`; a cloud is a table of radii
+  made once; a feather is seven points.
+- **No glow strokes along a channel**: a stroke three times a bolt's width is most of its fill and folds at the
+  corners. The bloom lights a bolt.
+- **`sparkArc`'s four points fold at a head's size** (`[FOLDED]`); a three-point `zap` (one kink) doesn't. A spark of
+  four points as short as a head's folds too: bend it once.
+- A Scala tuple of four floats out of a `match` allocates a frame: assign each with an `if`.
+
+Tried and thrown out:
+- **Light a void's front with a dot and it is an eye**: the rim set off as a crescent along its front says where it
+  tears through.
+- **A light tail tapering behind a lance is a second blade** (a double-ended spear): light streaming off it is a
+  soft `fadeLine`.
+- **Brows that rise toward the middle are worried, not angry**: the inner end low.
+- **A loading wheel whose pixels touch, round a big middle, is a blob**: small pixels, gaps between them.
+
 ## Pulls are tied to whoever is pulling (tethers)
 
 A grab that flies free reads as a glove somebody threw — the Bear's and Gorilla's was a brown
@@ -459,7 +526,8 @@ of a focus sheet did not show it. `--compass=` (below) draws a look at sixteen h
 
 Redrawn in the same pass, as weak rather than wrong: the holy bolt (an inked eight-pointed star
 under a halo with a tail of light, for the five types that share it), the data bolt and the virus
-(an arrow and a spiked cell in inked pixels that turn with them), `bulletProj` (a slug and a
+(an arrow and a spiked cell in inked pixels that turn with them; all three each their thrower's own since:
+*Bolts and lightning*), `bulletProj` (a slug and a
 tracer), the ice shard, the lobbed hammer and spade, and the spirit orb (solid, with a wailing
 face). `[FOLDED]` still names eleven call sites, each looked at and left: short thick fingers, the
 Eye of Horus's paint, sparks, the genie's smoke.
@@ -592,6 +660,22 @@ flash off it forward and out, and the head is a ball of light with arcs cracklin
 Thunder Strike is a storm cloud rolling over the target spot and striking it fifteen times a
 second, onto the hitbox.
 
+Since the sprite quality pass (2026-12-09) the channel is a cartoon bolt: three mitred bands (ink in
+the bolt's own colour pulled toward indigo, the colour, a white-hot core), thick at the head and
+drawn down to a point where it has been, solid for most of its length and fading only over its last
+stretch, its core flaring every fourth strike; a barb of light jumps off a corner or two of the
+zigzag, out the way it bends; forks are kinked once and inked, drawn before the channel so its ink
+covers their roots; sparks are little bent strokes flung off it. The head says whose it is
+(`lightningBolt(r, g, b, heavy, style)`): the Stormcaller's (`ZAP_STORM`, yellow) a burst of six
+jagged spikes struck anew with the channel, inked round a white-hot heart; Tesla's (`ZAP_TESLA`,
+arc blue: his lightning, chain lightning and fork, and the retired Tesla coil) a plasma globe,
+violet inside, its filaments struck anew; the Chronomancer's (`ZAP_CLOCK`, gold) a clock face with
+its hands spinning. Thunder Strike's cloud is the union of seven puffs worked out once as a radius
+for each of 36 rays (`CLOUD_R`), inked and fanned as one shape, lit toward its top and from under
+by its strike, scowling (eyes under heavy brows), rain falling from it; where its bolt lands a
+burst lies on the ground. The old wide glow stroke under the channel is gone (it was the fold
+`GRIDGAME_POLYCHECK` named, and a haze); the bloom lights a bolt.
+
 The bolt it replaced was a zigzag built relative to the head and re-rolled whole every three
 frames, with kinks up to 23px either side of segments 7px long: a sawtooth stick carried along
 by the head, jumping to a new shape twenty times a second, every hairpin mitred into a needle,
@@ -649,8 +733,9 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
 - `bulletProj`, `fistProj` — small fast round; gauntleted punch.
 
 **Specialized `draw*` renderers** for one-off projectiles (the scythe, Devour and the bat swarm among them: *The last of the hazes*; Reap and the Crescent Cut: *A cut is a blade of light*): lightning (`lightningBolt(r, g,
-b, heavy)` — colour is a parameter so a storm reads yellow and a tesla coil reads arc-cyan;
-`heavy` is chain lightning's thicker bolt), thunder strike, grasping dead, frost comet (ice
+b, heavy, style)` — the colour and the head (`ZAP_*`) are its thrower's: see *Electricity is fixed to
+the ground*; `heavy` is chain lightning's thicker bolt), thunder strike, the holy bolts (`holyBolt(HOLY_*)`),
+the data bolts (`dataBolt(DATA_*)`), grasping dead, frost comet (ice
 beam), boulder (a rock rolling and bouncing on its shadow; of ice, and rooting), the rocket, the
 Vampire's bite, bat swarm, geyser, wail, raise dead, and more. The fireball is an `ORB_FIRE` orb.
 And **76 characters' own looks**: 17 from the crescents (`Songs`, `Winds`, `Surges`, and the Wolf's
