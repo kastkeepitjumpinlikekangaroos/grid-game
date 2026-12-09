@@ -68,13 +68,20 @@ flag 0x01) already has the name; the player-facing ability can still say shield.
   alt-tab on the weak machine this targets), a burst of lost datagrams, or a run of updates the
   server refused after a knockback took a barrier that was still up, and still stopping shots, off
   every other screen for the rest of its life.
-- **Drawn** by `BarrierPainter.draw`, after the flying projectiles: a translucent sheet
-  22px tall along the polyline and a glowing strip on the ground under it, blue for ours and our
-  allies', red for everyone else's. It grows out of the ground as it goes up, sinks and fades as
-  it drops, and ripples for 300ms where a shot struck it. A ripple is kept as how far along the
-  barrier it struck (`GameClient.getBarrierImpact*`), so it moves with a barrier that is carried
-  on. The strip is what shows a barrier aimed straight left or right, whose sheet this projection
-  sees edge-on.
+- **Drawn** by `BarrierPainter.draw`, after the flying projectiles: a wall of light 22 units tall
+  along the polyline, blue for ours and our allies', red for everyone else's (render/CLAUDE.md, *A
+  barrier is a wall of light*). Its sheet is deepest at its foot and lit again under its crest, a
+  diamond lattice of light shimmering across it as a sheen runs along it; its crest is a glowing band,
+  inked so it shows on snow, white-hot along its middle; at each end an edge of light runs from the
+  ground to the crest with a crystal in the team's colour bobbing over it, so how far it reaches is
+  plain from any side; and a strip glows on the ground along its foot, the line it stands on inked.
+  It grows out of the ground as it goes up, flaring, and as it drops it sinks, fades and breaks up
+  into shards. Where a shot struck it, for 320ms: a flash, cracks running out in its plane, sparks
+  thrown off its face and a ring spreading over it, the whole wall flaring; and for 520ms a ripple
+  running out along its crest. An impact is kept as how far along the barrier it struck
+  (`GameClient.getBarrierImpact*`), so it moves with a barrier that is carried on. The strip and the
+  two edges are what show a barrier aimed straight left or right, whose sheet this projection sees
+  edge-on.
 - **Bots** raise it against what it will stop: a target who shoots from further off than a blade
   (a ranged character or a skirmisher) with shots that don't fly over walls, from within reach and
   with nothing solid between them, or such a shot coming at its front and still out beyond it —

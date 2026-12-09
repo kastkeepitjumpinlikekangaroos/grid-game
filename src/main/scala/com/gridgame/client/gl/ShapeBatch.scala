@@ -631,6 +631,37 @@ class ShapeBatch(val stream: DrawStream) {
   }
 
   /**
+   * [[fillFan]] shaded in three: the outline star-shaped about (cx, cy), the centre in one colour
+   * blending to a second at `inner` of the way out to each point, and from there to a third at the
+   * outline — a splat glossy at its heart and darkening to an ink at its edge, in one layer and 2n + 1
+   * vertices, where an ink fan, the fill over it and a gloss over that were three layers, each blended
+   * in turn. The centre need not be the outline's middle: put it toward the light for a gloss there.
+   */
+  def fillFanShaded(cx: Float, cy: Float, xs: Array[Float], ys: Array[Float], n: Int, inner: Float,
+                    r0: Float, g0: Float, b0: Float, a0: Float,
+                    r1: Float, g1: Float, b1: Float, a1: Float,
+                    r2: Float, g2: Float, b2: Float, a2: Float): Unit = {
+    if (n < 3) return
+    ensureCapacity(2 * n + 1, n * 9)
+    val c = vertexCount
+    vertex(cx, cy, r0, g0, b0, a0)
+    var i = 0
+    // each point's inner vertex, then its outer, so the band's quads share them
+    while (i < n) {
+      vertex(cx + (xs(i) - cx) * inner, cy + (ys(i) - cy) * inner, r1, g1, b1, a1)
+      vertex(xs(i), ys(i), r2, g2, b2, a2)
+      i += 1
+    }
+    i = 0
+    while (i < n) {
+      val j = if (i == n - 1) 0 else i + 1
+      tri(c, c + 1 + 2 * i, c + 1 + 2 * j)
+      quadTris(c + 1 + 2 * i, c + 2 + 2 * i, c + 2 + 2 * j, c + 1 + 2 * j)
+      i += 1
+    }
+  }
+
+  /**
    * Fill a band given as an outer run followed by the inner run reversed — the layout the
    * crescent renderers build, where vertex i pairs with vertex n-1-i. One quad per
    * segment, so the concave side stays open and the inner and outer edges may have

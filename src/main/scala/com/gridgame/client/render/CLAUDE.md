@@ -35,7 +35,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
 | `world/DoorPainter` | the MMO's marked buildings (design/mmo.md, *Buildings*): over each of a town's doors on screen, a plate naming what is inside, the kind of building in gold ("Tavern") over its own name, and inside one, "Way out" over the town; over a wonder's door down, "Adventure" over the adventure's name ("Beneath the Wyrm's Rest": *Adventures*); drawn over the finished frame with the name plates, one size at any zoom, its words made once a world (the door itself, its lit step and its sign, is the map's: scripts/CLAUDE.md, *Tile Sprites*) |
-| `world/BarrierPainter` | raised barriers (design/barriers.md) |
+| `world/BarrierPainter` | raised barriers (design/barriers.md): walls of light in their team's colour, a lattice shimmering across them, a crystal at each end, flashing, cracking and rippling where shots strike (*A barrier is a wall of light*) |
 | `world/OpeningPainter` | the Teams wall (design/match-flow.md); the opening's countdown is the HUD's (`hud/MatchInfoPainter`) |
 | `world/TrapPainter` | traps on the ground and going off (design/traps.md): inked on a seat of darker ground, ours sending a ring over the ground they watch, a glint now and then on every one (*A trap reads on every ground*) |
 | `world/AimArrowPainter`, `world/AimGeometry` | our attack's aim while we aim it, in one hand (*An aim is drawn in one hand*): a charged shot's lane on the ground to its whole reach, walls or not (*A charged shot's aim is a lane on the ground*), and any other attack being aimed, a shot, a fan, a dash, a blink or a trap, where it will go (*An aimed attack shows where it will go*); where it lies, which moves with us as our sprite does (`AimGeometry`: *An aim moves with us*) |
@@ -618,7 +618,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
 - **A hit draws blood** (`world/BloodPainter`, which draws it, and `world/Blood`, which works it out;
   `HitLog` in client/game). Every hit the server tells us of (a HIT or a PIERCE: a shot, a splash, a
   slam or an explosion catching someone; never a shielded or phased player, whom nothing strikes)
-  spurts a few drops of blood from the middle of the struck figure, where it is drawn: 5 for the
+  splashes a star of red out of the wound for a moment and spurts a few drops of blood from the
+  middle of the struck figure, where it is drawn: 5 for the
   lightest blow, more the harder the type can strike, 12 at most (`Blood.dropsFor`; an arrow's 25 is
   8), and none for a type that can hurt nobody (a haste). They fly away from the projectile: from
   where a blast went off, and the way a shot was going, since a shot's hit circle can find a figure
@@ -627,9 +628,13 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   units a second each second; a figure is 48 units), slowing as it flies out, and lands within two
   cells, leaving a splat where it lands on ground anyone can walk on (none in water, a
   wall or off the map): spreading for 60ms as it lands, darkening as it dries, fading out between
-  2.3 and 3.5 seconds after the hit. A drop in the air is a red teardrop with a dark rim, drawn out
-  behind it the faster it goes, drawn over the frame after the blasts' air layer, so it shows over
-  the hit's own flash; a splat is drawn with the ground before the traps, so a trap still reads where
+  2.3 and 3.5 seconds after the hit. A drop in the air is a glossy crimson teardrop (the blood drop
+  item's crimson, `generate_items.blood_drop`) with a dark wine rim and a shine on its lit side,
+  drawn out behind it the faster it goes, drawn over the frame after the blasts' air layer, so it
+  shows over the hit's own flash; a splat is a cartoon puddle, its edge in lobes, splashing out a
+  little past its size as it lands, glossy at its heart up toward the light while it is wet, darkening
+  to the wine of its rim at its edge, a fleck or two thrown past a big one; it is drawn with the
+  ground before the traps, so a trap still reads where
   a fight has been, and under the players' shadows and whatever stands in front of it. Blood is
   opaque and deep red, never added as light: the hit's flash (`GlowEffectPainter`) is a glow in the
   colour of what struck, which on sand and snow adds next to nothing, and in a firefight is one glow
@@ -653,7 +658,16 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     the GPU shaded 0.07 million more fragments of 66.5 million. Taking hits and making spurts allocate
     nothing (`BloodTest`, which also holds every drop's arc, which way each kind of hit sprays, what
     bleeds and how much, and where a splat may lie); the golden frames `meadow_blood`,
-    `snowglobe_blood` and `hive_blood` hold its look, players struck 20ms to 2.9s before the frame.
+    `snowglobe_blood`, `hive_blood`, `oasis_blood` and `caldera_blood` hold its look, players struck
+    20ms to 2.9s before the frame.
+  - **Redrawn juicier in the sprite quality pass (2026-12-09)**: a drop 1.4 times as big, glossy; the
+    wound's splash, a star of red for 120ms; and a splat a puddle twice as wide, lobed, shaded in one fan
+    (`ShapeBatch.fillFanShaded`: a glossy heart toward the light while it is wet, its body, a rim
+    darkening to its ink at its edge), where a fan, a fleck and a sheen were each a layer of their own;
+    a second fleck and a drop's shine only on the biggest. Against the old, with `--hits` it writes about
+    as many vertices a frame and a tenth to a fifth more indices (counted, as for the traps), shades 0.08
+    million more fragments (the splats are bigger), and builds a frame in the same time (48 players
+    struck, three pairs: 3.11, 3.17, 3.12 ms old against 3.07, 3.04, 3.03 new), allocating nothing more.
 - **In daylight a shot carries no light** (`RenderContext.projectileLights`, off for `sky`, `sea` and
   `snow`): its pool only brightened the sand or snow round it toward white, washing out the pale
   projectiles in exactly the place they were hardest to see.
@@ -676,6 +690,47 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   within the bench's noise (1.7-2.4 ms against 1.8-2.0), allocates nothing more (3.1-4.2KB a frame
   either way, no GC), and the pass the traps are drawn in shades about half a million fragments
   more of the frame's 70 million. Every golden frame with no trap in it is byte for byte as it was.
+  - **Redrawn bolder in the sprite quality pass (2026-12-09)**, the way the items are drawn: each kind
+    inked round its whole silhouette, its parts in flat tones lit from the upper left with a hard white
+    shine, and more of its own (design/traps.md, *Drawn*): the bear trap's iron jaws, the near one a
+    step darker, fangs big and small by turns, coiled springs, a chain to a stake, a shiver now and
+    then; the mine's shaded casing, rivets and steel fuse; the pod's three glossy lobes and warts, its
+    breath a squash and stretch, a puff of spores now and then; the runes' band between two inked rings,
+    marks long and short, a flame or two locked squares at the heart; the web trembling, its spider at
+    the hub. Each pops onto the ground as it lands with a puff of dust, ours click (a star) as they arm,
+    and each goes off with a cartoon burst of the moment and something of its own. What doesn't move (a
+    tooth, a sigil, a spring's coils, the chain) is a table in the companion, moved to the trap each
+    frame. Judged with the golden frames `traps_<map>` (every kind, ours, an enemy's, arming and going
+    off, on grass and a path, snow and ice, sand, the Hive's deck, scorched rock and the graveyard by
+    night) and the render audit's traps: ours' weakest ground went from 47 strong to 71 (the snare on
+    snow) and 72-115 to 104-131 for the others, every median up 16 to 34; an enemy's is still drawn at
+    half strength with its glint, and is found where it was hardest to (the snare's weakest 19 to 40,
+    the bear trap's 29 to 46). It costs a trap about a quarter more vertices (313 to 393, counted by a
+    counting `DrawStream` put first on the bench's classpath for both builds: a count holds on a busy
+    machine where times don't), its pass 0.2 million more fragments of the frame's 62.6 with 30 traps
+    (+0.3%) and nothing more allocated; a frame took as long to build and to draw within the bench's
+    noise (the Hive, `--traps --barriers --hits`, three alternated pairs: High 7.25 ms against 7.31 of
+    build on a machine another program was loading, the GPU's frame 19.2 against 19.0; Low 4.60
+    against 4.73 and 12.5 against 12.7). **Use plain ovals for its parts**: `fillOvalSmooth` is four
+    times a hard oval's vertices at a trap's size, and three smooth silhouettes were most of the first
+    draft's pod.
+- **A barrier is a wall of light, its ends plain** (`world/BarrierPainter`; design/barriers.md,
+  *Drawn*; redrawn 2026-12-09). Its sheet is two ribbons, one over the other and never over each
+  other (`fillRibbonGradient`): deepest at its foot fading up to a belt a little past halfway, then lit
+  again in its team's light under its crest, where it was three translucent bands laid over one
+  another. Up its height it is on average as opaque as those three were (about 0.24), so nothing behind
+  it is hidden more than it was. A diamond lattice of light across it (two ways of slanted lines,
+  drifting, a sheen running along them) is what makes it read as a force field and not a pane of
+  glass; its crest is a polyline with a point every half cell (`CREST`), a soft glow, an ink line (its
+  pale edges were lost on snow), its colour and a white-hot core, shimmering, and a ripple runs out
+  along it from where a shot struck (`wave`, 520ms). At each end an edge of light and a crystal bobbing
+  over it say how far it reaches. A first draft had posts at the ends and studs where its pieces meet,
+  and read as a fence: nothing on it may look like a post or a rail. A shot's mark (320ms) is a flash,
+  cracks in its plane, sparks off its face and a ring; going up it flares, going down it breaks into
+  shards. It costs about 210 more vertices a barrier and 0.01 million more fragments a frame for the
+  bench's four, and no more time within the noise (eight barriers, two pairs: 3.08 and 3.03 ms of build
+  old against 2.96 and 2.76 new). The golden frames `barriers_<map>` hold it, facing every way on five
+  grounds, going up, coming down and struck.
 - **An item is drawn as the characters are** (`world/ItemPainter`, `ItemSprites`;
   `scripts/generate_items.py`, scripts/CLAUDE.md, *Item Sprites*). The items are sprites,
   drawn with the characters' own kit: flat cel tones, a hard shadow away from the light with the light
@@ -2140,7 +2195,7 @@ bazel run //src/main/scala/com/gridgame/client:golden_frames -- /tmp/g400 --scen
 
 Fixed scenes — players, projectiles, blasts, barriers, traps, the divider, the HUD (R cooling down
 among it; a kill announced and a run of them; practice's), the edges of the maps, a charged shot's aim, every kind of attack being aimed, the pointer,
-walls in front of and beside us, a hit's blood at every stage, the five items on four grounds, the
+walls in front of and beside us, a hit's blood at every stage (on grass, snow, the Hive's deck, sand and scorched rock: `*_blood`), every kind of trap, ours, an enemy's, arming and going off, on six grounds (`traps_<map>`), barriers facing every way, going up, coming down and struck, on five (`barriers_<map>`), the five items on four grounds, the
 menu Esc brings up, the scoreboard Tab holds up, the camera zoomed all the way in, and each zone of the MMO's world with
 its map Tab holds up there (`zone_map_<zone>`, `zone_map_escort`, `zone_map_wilds`, `zone_map_inside`: *The zone's
 map Tab holds up*),

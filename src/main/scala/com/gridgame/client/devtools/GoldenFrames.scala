@@ -473,6 +473,82 @@ object GoldenFrames {
     }
   })
 
+  /** The open cell nearest (x, y), or (x, y) itself if it is open. */
+  private def openNear(s: Stage, x: Int, y: Int): (Int, Int) =
+    if (s.world.isWalkable(x, y)) (x, y)
+    else s.open.minBy { case (ox, oy) => (ox - x) * (ox - x) + (oy - y) * (oy - y) }
+
+  /** The cell `du` half-cells across the screen and `dv` down it from home (a cell to the right on the
+    * screen is du 2: x - y and x + y are the screen's two axes), opened as [[openNear]] does. */
+  private def onScreen(s: Stage, du: Int, dv: Int): (Int, Int) = {
+    val (hx, hy) = s.home
+    openNear(s, hx + (du + dv) / 2, hy + (dv - du) / 2)
+  }
+
+  /** Every kind of trap on one ground, with nothing round them but us for their size (design/traps.md,
+    * *Drawn*; render/CLAUDE.md, *A trap reads on every ground*): a row of ours, armed, one of each kind,
+    * across the screen over us; the same row an enemy's under it, at half strength; a row arming, ours
+    * and an enemy's by turns, two of them running out; and each kind going off a moment ago, each at
+    * another moment of it. */
+  private def trapScene(name: String, map: String, at: (Int, Int)): Scene = Scene(name, map, at, s => {
+    val kinds = TrapDef.all.toIndexedSeq
+    val enemy = new UUID(0L, 1001L)
+    val c = s.client
+    kinds.indices.foreach { k =>
+      val d = kinds(k)
+      val du = (k - 3) * 4 + 2
+      def lay(id: Int, dv: Int, owner: UUID, placed: Long, expires: Long): Unit = {
+        val (x, y) = onScreen(s, du, dv)
+        c.getTraps.put(id, new Trap(id, owner, 0.toByte, x, y, d.id, placed, placed + d.armDelayMs, expires))
+      }
+      lay(k, -10, s.me, T - 4000L - k * 450L, T + 20000L)
+      lay(10 + k, -4, enemy, T - 4000L - k * 450L, T + 20000L)
+      lay(20 + k, 4, if (k % 2 == 0) s.me else enemy, T - 150L - k * 100L,
+        if (k == 1 || k == 4) T + 350L else T + 20000L)
+      val (x, y) = onScreen(s, du, 10)
+      if (d.kind != TrapKind.MINE) c.getTrapEffects.put(100 + k, Array(T - 40L - k * 90L, x * 1000L, y * 1000L, d.id.toLong))
+    }
+  })
+
+  /** Barriers held up round us (design/barriers.md, *Drawn*), allies' and enemies' by turns, facing each
+    * way one can on the screen: down it and up it (seen across), to either side (edge on, where the strip
+    * on the ground is what shows it) and on the diagonals; one going up a moment ago, one coming down,
+    * two struck a moment ago, and shots in front of and behind them. */
+  private def barrierScene(name: String, map: String, at: (Int, Int)): Scene = Scene(name, map, at, s => {
+    val c = s.client
+    c.localTeamId = 1
+    val q = Math.PI.toFloat / 4f
+    // (across the screen, down it, facing, ally?, raised how long ago, down how long ago or not yet)
+    val holders = Seq(
+      (-14, -10, q, true, 900L, -1L),
+      (0, -8, -3 * q, false, 900L, -1L),
+      (14, -10, -q, true, 70L, -1L),
+      (-14, 8, 3 * q, false, 900L, -1L),
+      (0, 10, 0f, false, 900L, -1L),
+      (14, 8, 2 * q, true, 1800L, 90L))
+    holders.zipWithIndex.foreach { case ((du, dv, face, ally, raised, down), i) =>
+      val p = s.remote(i, i * 17 + 3, onScreen(s, du, dv), team = (if (ally) 1 else 2).toByte)
+      val until = if (down >= 0L) T - down else T + 3600000L
+      p.raiseBarrier(T - raised, (until - (T - raised)).toInt, face)
+      if (i == 1 || i == 4) {
+        val pos = p.getPosition
+        Seq(-1.4f, 0.9f).zipWithIndex.foreach { case (a, j) =>
+          val fx = Barrier.forwardAt(a)
+          val (co, si) = (Math.cos(face).toFloat, Math.sin(face).toFloat)
+          c.recordBarrierImpact(p.getId, pos.getX + fx * co - a * si, pos.getY + fx * si + a * co, T - 50L - j * 130L)
+        }
+      }
+    }
+    // Shots in front of an enemy's barrier and behind it, and one beside an ally's
+    val shots = Seq((-2, 10, 0), (2, 6, 1), (-12, 10, 2), (12, -8, 3))
+    shots.foreach { case (du, dv, k) =>
+      val (x, y) = onScreen(s, du, dv)
+      val t = projectileTypes((k * 23 + 7) % projectileTypes.size)
+      val p = new Projectile(500 + k, new UUID(0L, 1003L), x + 0.2f, y - 0.1f, 1f, 0f, 0xFFAA66FF, 0, t)
+      c.getProjectiles.put(500 + k, p)
+    }
+  })
+
   /** Looking out over the edge of the map, with a player and a shot or two in front of it. */
   private def edgeScene(s: Stage): Unit = {
     val (hx, hy) = s.home
@@ -621,6 +697,22 @@ object GoldenFrames {
     bloodScene("meadow_blood", "the_meadow.json", (60, 30)),
     bloodScene("snowglobe_blood", "the_snowglobe.json", (50, 14)),
     bloodScene("hive_blood", "the_hive.json", (66, 84)),
+    bloodScene("oasis_blood", "the_oasis.json", (70, 59)),
+    bloodScene("caldera_blood", "the_caldera.json", (70, 58)),
+    // Every kind of trap, ours, an enemy's, arming and going off, on grass, snow, sand, the Hive's dark
+    // deck, the volcano's scorched rock and the graveyard by night
+    trapScene("traps_meadow", "the_meadow.json", (60, 30)),
+    trapScene("traps_snowglobe", "the_snowglobe.json", (46, 53)),
+    trapScene("traps_oasis", "the_oasis.json", (52, 69)),
+    trapScene("traps_hive", "the_hive.json", (66, 84)),
+    trapScene("traps_caldera", "the_caldera.json", (46, 69)),
+    trapScene("traps_graveyard", "the_graveyard.json", (45, 81)),
+    // Barriers facing every way, allies' and enemies', going up, coming down and struck, over the same
+    barrierScene("barriers_meadow", "the_meadow.json", (60, 30)),
+    barrierScene("barriers_snowglobe", "the_snowglobe.json", (46, 53)),
+    barrierScene("barriers_oasis", "the_oasis.json", (52, 69)),
+    barrierScene("barriers_hive", "the_hive.json", (66, 84)),
+    barrierScene("barriers_caldera", "the_caldera.json", (46, 69)),
     // Carrying all we may with an item at our feet: the count beside the inventory in amber, and
     // above the bar the notice that the item stays on the ground until we use one of ours
     Scene("meadow_inventory_full", "the_meadow.json", (60, 30), s => {

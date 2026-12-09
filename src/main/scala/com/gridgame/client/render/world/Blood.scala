@@ -49,11 +49,11 @@ private[render] final class Blood {
   // it, worked out once (the projection is linear, so they are the same wherever the camera is)
   private val outlineXs = new Array[Float](MaxSpurts * MaxDrops * SplatPoints)
   private val outlineYs = new Array[Float](MaxSpurts * MaxDrops * SplatPoints)
-  // A fleck thrown on past a big drop's splat: where, on the screen and relative to the splat, and how
-  // big (0: none)
-  private val fleckXs = new Array[Float](MaxSpurts * MaxDrops)
-  private val fleckYs = new Array[Float](MaxSpurts * MaxDrops)
-  private val fleckRs = new Array[Float](MaxSpurts * MaxDrops)
+  // Two flecks thrown on past a big drop's splat, one well past it and one beside it: where, on the
+  // screen and relative to the splat, and how big (0: none)
+  private val fleckXs = new Array[Float](MaxSpurts * MaxDrops * 2)
+  private val fleckYs = new Array[Float](MaxSpurts * MaxDrops * 2)
+  private val fleckRs = new Array[Float](MaxSpurts * MaxDrops * 2)
 
   private var rand = 0L
 
@@ -136,30 +136,38 @@ private[render] final class Blood {
       landXs(i) = lx.toFloat; landYs(i) = ly.toFloat
       onGround(i) = world != null && world.isTileWalkable(Math.floor(lx + 0.5).toInt, Math.floor(ly + 0.5).toInt)
 
-      // Its splat: an ellipse on the ground, stretched the way it was going by how fast it still was,
-      // its edge ragged
+      // Its splat: a puddle on the ground, stretched the way it was going by how fast it still was,
+      // its edge in lobes, a cartoon's splash
       val landSpeed = speed * Math.exp(-Drag * tl)
-      val across = (1.2 + r * 1.3) * lerp(0.85, 1.2, next01()) / UnitsPerCell
-      val along = across * (1.0 + Math.min(1.3, landSpeed * 0.3))
+      val across = (2.0 + r * 2.0) * lerp(0.9, 1.15, next01()) / UnitsPerCell
+      val along = across * (1.0 + Math.min(1.0, landSpeed * 0.22))
       val turn = next01() * TwoPi
+      val lobes = next01() * TwoPi
       var k = 0
       while (k < SplatPoints) {
         val th = turn + k * TwoPi / SplatPoints
-        val rag = lerp(0.8, 1.15, next01())
+        val rag = lerp(0.9, 1.06, next01()) * (1.0 + 0.15 * Math.cos(3.0 * th + lobes) + 0.07 * Math.cos(2.0 * th + lobes * 1.7))
         val ox = (Math.cos(th) * along * ca - Math.sin(th) * across * sa) * rag
         val oy = (Math.cos(th) * along * sa + Math.sin(th) * across * ca) * rag
         outlineXs(i * SplatPoints + k) = ((ox - oy) * HalfW).toFloat
         outlineYs(i * SplatPoints + k) = ((ox + oy) * HalfH).toFloat
         k += 1
       }
-      if (r > 1.0) {
-        val past = along * lerp(1.6, 2.2, next01())
+      if (r > 0.9) {
+        val past = along * lerp(1.5, 2.0, next01())
         val side = across * (next01() - 0.5)
         val ox = ca * past - sa * side; val oy = sa * past + ca * side
-        fleckXs(i) = ((ox - oy) * HalfW).toFloat
-        fleckYs(i) = ((ox + oy) * HalfH).toFloat
-        fleckRs(i) = (0.5 + r * lerp(0.25, 0.35, next01())).toFloat
-      } else fleckRs(i) = 0f
+        fleckXs(2 * i) = ((ox - oy) * HalfW).toFloat
+        fleckYs(2 * i) = ((ox + oy) * HalfH).toFloat
+        fleckRs(2 * i) = (0.6 + r * lerp(0.3, 0.42, next01())).toFloat
+        val past2 = along * lerp(1.1, 1.35, next01())
+        val side2 = across * (if (next01() < 0.5) -0.85 else 0.85)
+        val ox2 = ca * past2 - sa * side2; val oy2 = sa * past2 + ca * side2
+        fleckXs(2 * i + 1) = ((ox2 - oy2) * HalfW).toFloat
+        fleckYs(2 * i + 1) = ((ox2 + oy2) * HalfH).toFloat
+        // the second only beside the biggest
+        fleckRs(2 * i + 1) = if (r > 1.25) (0.45 + r * 0.2).toFloat else 0f
+      } else { fleckRs(2 * i) = 0f; fleckRs(2 * i + 1) = 0f }
       d += 1
     }
   }
@@ -211,9 +219,10 @@ private[render] final class Blood {
   /** Point k of its splat's outline, on the screen, relative to where it landed. */
   def outlineX(i: Int, k: Int): Float = outlineXs(i * SplatPoints + k)
   def outlineY(i: Int, k: Int): Float = outlineYs(i * SplatPoints + k)
-  def fleckX(i: Int): Float = fleckXs(i)
-  def fleckY(i: Int): Float = fleckYs(i)
-  def fleckR(i: Int): Float = fleckRs(i)
+  /** Fleck `f` (0 or 1) of its splat, on the screen relative to where it landed, and how big (0: none). */
+  def fleckX(i: Int, f: Int): Float = fleckXs(2 * i + f)
+  def fleckY(i: Int, f: Int): Float = fleckYs(2 * i + f)
+  def fleckR(i: Int, f: Int): Float = fleckRs(2 * i + f)
 
   @inline private def lerp(a: Double, b: Double, k: Double): Double = a + (b - a) * k
 

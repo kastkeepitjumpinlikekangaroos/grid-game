@@ -89,21 +89,32 @@ spun across the ground for a hunter to blunder into.
   reads on every ground*). A player leaving takes their traps with them.
 - **Drawn** by `TrapPainter.draw` in the ground pass, so a wall in front of one covers it
   in the depth pass that follows, with nothing asked of `EntityCollector`. Every kind fills most of
-  its cell, inked in a dark version of its own colour on a seat of darker ground, with something
-  bright on it, so it reads on every map. Per kind: a bear trap's jaws open in a ring of white
-  teeth round a rust-red plate, a spring either side; a mine's squat casing, a yellow-and-black
-  hazard band round it and a diode that blinks; a spore pod breathing on its slick, spores rising
-  off it; a rune's circle, its marks turning round a glyph, flames licking round a fire rune's rim
-  and violet motes rising off the Binding Rune, which turns the other way round a lattice glyph; a
-  web of silk over its own shadow, dew on it. Ours and our allies' send a ring out over the ground
-  they watch (`triggerRadius`) as they arm and every three seconds after, and every armed trap
-  catches a glint now and then (a mine's is its blink). A ring closes on one that is still arming,
-  and it fades over its last 800ms. A trap going off is a flash, a ring out over the ground it
-  watched and something of its own (the jaws snapping shut tooth to tooth, spores rising, the rune
-  going up in licks of its flame, strands whipping back); a mine's blast goes into the client's
-  blasts, keyed past `GameClient.TRAP_BLAST_KEYS` so a trap and a projectile can never collide, and
-  is drawn as a mine's (`GLBlastRenderers.trapStyle`). The character panel's preview draws the same
-  traps (`AbilityPreviewRenderer.drawTrapTop`). The ability slot carries the count ("2/3").
+  its cell, drawn as the items are (render/CLAUDE.md, *A trap reads on every ground*): inked in a
+  dark version of its own colour, each part in flat tones lit from the upper left with a hard white
+  shine on what is hard or wet, on a seat of darker ground, with something bright on it, so it reads
+  on every map. Per kind: a bear trap's iron ring of jaws, the near one a step darker, white fangs big
+  and small by turns round a rust-red plate, a coiled spring either side and a chain to a stake, the
+  whole of it giving a shiver now and then; a mine's squat casing lit on its top and shaded down its
+  side, a yellow-and-black hazard band, rivets round its rim and a steel fuse whose diode blinks; a
+  spore pod of three glossy lobes with warts on them, breathing (swelling up and settling) on its
+  slick, spores rising off it and every few seconds a puff of them out of its glowing split; a rune's
+  band of flame or light between two inked rings, its marks (long and short by turns) turning round a
+  sigil, flames and embers round a fire rune's rim and a flame at its heart, and the Binding Rune
+  turning the other way round two locked squares, violet motes circling up off it; a web of silk over
+  its own shadow, trembling, dew on it, and its spider at the hub, eyes out and legs twitching. Each
+  pops onto the ground as it lands, a little past its size and back, kicking up a puff of dust. Ours
+  and our allies' send a ring out over the ground they watch (`triggerRadius`) as they arm and every
+  three seconds after, with a star of light the moment they arm, and every armed trap catches a
+  glint now and then (a mine's is its blink). A ring closes on one that is still arming, and it fades
+  over its last 800ms. A trap going off is a flash, a ring out over the ground it watched, a cartoon
+  burst of the moment and something of its own (the jaws snapping shut tooth to tooth and jumping as
+  they bite, chips of steel; a puff of spore clouds, spores flung through it; the fire rune going up
+  in licks of its flame, embers flung up; rings of violet light rising out of the Binding Rune and
+  closing in; a web's strands whipping back as loops of silk wind up round whoever it caught); a
+  mine's blast goes into the client's blasts, keyed past `GameClient.TRAP_BLAST_KEYS` so a trap and a
+  projectile can never collide, and is drawn as a mine's (`GLBlastRenderers.trapStyle`). The
+  character panel's preview draws a simpler copy of the same traps, as they were before the redraw
+  of 2026-12-09 (`AbilityPreviewRenderer.drawTrapTop`). The ability slot carries the count ("2/3").
 - **Bots** lay one for a target within 8 cells that is closing in, and treat armed enemy traps as
   cells to walk round — in `canMoveTo` and in the BFS — unless their target is standing on one.
 - **Sounds**: set down, a trap sounds as whoever set it — the Warden's bear trap rattles and
