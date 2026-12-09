@@ -2,7 +2,8 @@ filegroup(
     name = "sprite_files",
     # (landmarks/: the MMO's landmarks, a picture each, and the file that says how each stands on the
     # map: scripts/generate_landmarks.py; wildlife.png and wildlife.json: the world's wildlife, a row a look,
-    # and which row and columns each is: scripts/generate_wildlife.py)
-    srcs = glob(["*.png", "landmarks/*.png"]) + ["gamecontrollerdb.txt", "landmarks/landmarks.json", "wildlife.json"],
+    # and which row and columns each is: scripts/generate_wildlife.py; pets.png and pets.json: the MMO's pets, a row a
+    # pet, and which row each is: scripts/generate_pets.py)
+    srcs = glob(["*.png", "landmarks/*.png"]) + ["gamecontrollerdb.txt", "landmarks/landmarks.json", "wildlife.json", "pets.json"],
     visibility = ["//visibility:public"],
 )

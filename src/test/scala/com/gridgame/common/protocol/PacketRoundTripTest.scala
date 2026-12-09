@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, Parties, QuestState, Tavern, Townsfolk}
+import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, Parties, Pet, QuestState, Tavern, Townsfolk}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -650,7 +650,7 @@ class PacketRoundTripTest {
       assertTrue(ShopRefusal.isOne(why))
     }
     assertEquals("each refusal its own words", whys.size, whys.map(ShopRefusal.nameOf).distinct.size)
-    assertFalse(ShopRefusal.isOne(9))
+    assertFalse(ShopRefusal.isOne((ShopRefusal.PETS_FULL + 1).toByte))
     // A tavern (design/mmo.md, *Taverns*): asking for a drink at the price shown, the purse as it is poured (what
     // it cost, which drink, where the barkeep stands, how long it leaves the drinker drunk), everyone in sight
     // told it was drunk (by whom, where, how drunk now and for how long), and a refusal of it, why and of what
@@ -751,6 +751,48 @@ class PacketRoundTripTest {
     val placed = GoldPacket.hireling(36, id, 5, HireChange.SYNC, hireling, 47.toByte, 1000).serialize()
     assertEquals(5.toByte, placed(60))
     assertTrue(placed.slice(61, 64).forall(_ == 0))
+  }
+
+  @Test def aGoldPacketCarriesAPetsAdoptionAndThePetsFollowingSomeone(): Unit = {
+    // Asking for a pet at the price shown, and the purse as it is adopted (what it cost, which pet, the keeper's cell)
+    for (pet <- Pet.all; price <- Seq(0, Pet.Price, Int.MaxValue)) {
+      val ask = trip(GoldPacket.adopt(40, id, pet.id, price))
+      assertEquals((GoldAction.ADOPT, pet.id, price), (ask.getAction, ask.getPet, ask.getPrice))
+      assertTrue("what a client may ask", GoldAction.isRequest(ask.getAction))
+    }
+    val paid = trip(GoldPacket.adoptedPurse(41, id, 754, Pet.Price, 13.toByte, 15, 8))
+    assertEquals((GoldAction.PURSE, GoldSource.ADOPTED), (paid.getAction, paid.getWord))
+    assertTrue(GoldSource.isOne(GoldSource.ADOPTED))
+    assertFalse("spent, not earned", GoldSource.isGain(GoldSource.ADOPTED))
+    assertEquals((754, Pet.Price, 13.toByte, 15, 8), (paid.getTotal, paid.getAmount, paid.getPet, paid.getX, paid.getY))
+    // A refusal, why and of what
+    for (why <- Seq(ShopRefusal.TOO_FAR, ShopRefusal.NOT_SOLD, ShopRefusal.POOR, ShopRefusal.DEAD, ShopRefusal.PRICE,
+                    ShopRefusal.PETS_FULL)) {
+      val no = trip(GoldPacket.adoptRefused(42, id, 4.toByte, why))
+      assertEquals((GoldAction.ADOPT_REFUSED, why, 4.toByte), (no.getAction, no.getWord, no.getPet))
+      assertFalse(GoldAction.isRequest(no.getAction))
+    }
+    assertNotEquals(ShopRefusal.nameOf(ShopRefusal.PARTY_FULL), ShopRefusal.nameOf(ShopRefusal.PETS_FULL))
+    // The pets following someone: each place's pet in [61-63], what changed, the place, the pet, where they stand
+    for (places <- Seq(Array[Byte](0, 0, 0), Array[Byte](1, 0, 0), Array[Byte](14, 7, 1), Array[Byte](0, 0, 12));
+         change <- Seq(PetChange.SYNC, PetChange.ADOPTED, PetChange.LET_GO); place <- 0 until Pet.MostAtOnce) {
+      val told = trip(GoldPacket.pets(43, other, Pet.pack(places), change, place, 7.toByte, 300, 412))
+      assertEquals((GoldAction.PETS, other, change, place, 7.toByte, 300, 412),
+        (told.getAction, told.getPlayerId, told.getWord, told.getPlace, told.getPet, told.getX, told.getY))
+      assertArrayEquals(places, Pet.unpack(told.getPets))
+      assertTrue(PetChange.isOne(change))
+      assertFalse(GoldAction.isRequest(told.getAction))
+    }
+    // ...in [61-63], a byte a place, and nothing else of the packet moved for them
+    val bytes = GoldPacket.pets(44, id, Pet.pack(Array[Byte](3, 9, 14)), PetChange.SYNC, 0, 0, 0, 0).serialize()
+    assertEquals(Seq[Byte](3, 9, 14), bytes.slice(61, 64).toSeq)
+    for (place <- 0 until Pet.MostAtOnce) {
+      val let = trip(GoldPacket.letGo(45, id, place))
+      assertEquals((GoldAction.LET_GO, place), (let.getAction, let.getPlace))
+      assertTrue("what a client may ask", GoldAction.isRequest(let.getAction))
+    }
+    assertFalse(PetChange.isOne((PetChange.LET_GO + 1).toByte))
+    assertFalse(GoldAction.isOne((GoldAction.LET_GO + 1).toByte))
   }
 
   @Test def aProblemReportCarriesWhatEachOfItsStepsNeeds(): Unit = {

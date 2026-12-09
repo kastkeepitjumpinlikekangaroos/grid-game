@@ -156,7 +156,8 @@ could move these numbers should be checked with them rather than guessed at:
 # (render/CLAUDE.md, *The MMO's gold*). --drunk has us smashed all through the run (the view swaying, wobbling and
 # doubling in the composite's distortion, beer's bubbles up the screen, the pill beside the purse) and every player
 # drunk at one of the four levels by turns, swaying and hiccupping, one of them drinking every forty frames
-# (render/CLAUDE.md, *The MMO's taverns*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
+# (render/CLAUDE.md, *The MMO's taverns*). --pets (with --mmo) has us and every player followed by three of the MMO's
+# pets, walked after them as they step about (render/CLAUDE.md, *The MMO's pets*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
 # of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
 # --at=285,292 --mmo; --at stands us on the open ground nearest to it, and says so if that is another cell).
 # --still draws the MMO's world as it stood before it lived (no wind, no wildlife, no clouds' shadows at any

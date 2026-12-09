@@ -1,6 +1,6 @@
 package com.gridgame.tools
 
-import com.gridgame.common.model.{Arena, ItemType, Parties}
+import com.gridgame.common.model.{Arena, ItemType, Parties, Pet}
 import com.gridgame.common.protocol._
 import org.junit.Assert._
 import org.junit.Test
@@ -47,11 +47,11 @@ class ReportPacketsTest {
 
   @Test def theMmosActionsEventsSourcesAndWordsAreNamed(): Unit = {
     def notANumber(what: String, s: String): Unit = assertFalse(s"$what is named: '$s'", s.matches("-?\\d+"))
-    (0 to 15).foreach(a => notANumber(s"gold action $a", ReportPackets.goldAction(a.toByte)))
-    (0 to 9).foreach(s => notANumber(s"gold source $s", ReportPackets.goldSource(s.toByte)))
+    (0 to GoldAction.LET_GO).foreach(a => notANumber(s"gold action $a", ReportPackets.goldAction(a.toByte)))
+    (0 to GoldSource.ADOPTED).foreach(s => notANumber(s"gold source $s", ReportPackets.goldSource(s.toByte)))
     (0 to 11).foreach(e => notANumber(s"game event $e", ReportPackets.gameEvent(e.toByte)))
     (Parties.Word.Asked to Parties.Word.YouJoined).foreach(w => notANumber(s"party word $w", ReportPackets.partyWord(w)))
-    assertTrue("past the last is a number still", ReportPackets.goldAction(16.toByte).matches("\\d+"))
+    assertTrue("past the last is a number still", ReportPackets.goldAction((GoldAction.LET_GO + 1).toByte).matches("\\d+"))
   }
 
   @Test def eachOfTheMmosPacketsSaysWhatItDid(): Unit = {
@@ -71,8 +71,12 @@ class ReportPacketsTest {
       GoldPacket.hire(13, Me, Bob, 2000),
       GoldPacket.hireRefused(14, Me, Bob, ShopRefusal.POOR),
       GoldPacket.hireling(15, Me, 2, HireChange.HIRED, Bob, 5.toByte, 3600000),
-      GoldPacket.dismiss(16, Me, 2))
-    assertEquals("every gold action", (0 to 15).toSet, gold.map(_.getAction.toInt).toSet)
+      GoldPacket.dismiss(16, Me, 2),
+      GoldPacket.adopt(17, Me, 1.toByte, Pet.Price),
+      GoldPacket.adoptRefused(18, Me, 1.toByte, ShopRefusal.PETS_FULL),
+      GoldPacket.pets(19, Bob, Pet.pack(Array[Byte](1, 0, 5)), PetChange.ADOPTED, 2, 5.toByte, 3, 4),
+      GoldPacket.letGo(20, Me, 1))
+    assertEquals("every gold action", (0 to GoldAction.LET_GO).toSet, gold.map(_.getAction.toInt).toSet)
     val arena = Seq(
       ArenaPacket.post(20, Me, Arena.Duel), ArenaPacket.join(21, Me, 1), ArenaPacket.unseat(22, Me), ArenaPacket.callOff(23, Me),
       ArenaPacket.begin(24, Me), ArenaPacket.offer(25, Me, 1, Arena.Evens, 100), ArenaPacket.back(26, Me, 3, 40),
@@ -99,6 +103,10 @@ class ReportPacketsTest {
       assertFalse(s"$p: an action of its own, not a number (${v.action})", v.action.matches("-?\\d+"))
     }
     assertTrue(read(gold.head).detail.contains("paid by a pit's book"))
+    // A pet's (design/mmo.md, *Pets*): the pets following someone by name, an empty place as nobody
+    val pets = read(gold(18)).detail
+    assertTrue(pets, pets.contains("Corgi Pup(1), nobody, Ghostling(5)") && pets.contains("adopted place 2: Ghostling(5)"))
+    assertTrue(read(gold(17)).detail.contains("as many pets as follow anyone"))
     assertTrue(read(party(6)).detail.contains("TOO_FAR"))
     assertTrue(read(arena.last).detail.contains("not the gold"))
     assertTrue(read(events.head).detail, read(events.head).detail.contains(s"going (${com.gridgame.common.WorldRegistry.MmoAllZones(3)})"))

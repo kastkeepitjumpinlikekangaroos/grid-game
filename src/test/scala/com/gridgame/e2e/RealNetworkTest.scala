@@ -460,6 +460,74 @@ class RealNetworkTest {
   }
 
   /**
+   * A pet from two real clients, over real sockets (design/mmo.md, *Pets*): both walk through the Citadel's shop's door,
+   * Alice adopts a corgi from Flint and pays for it, followed by it on her screen, the server's and Bob's, who stands by;
+   * she walks out through the door into the town still followed by it, and Bob, coming out after her, is told it with who
+   * she is.
+   */
+  @Test def twoWalkIntoTheCitadelsShopAndOneAdoptsAPetTheOtherSees(): Unit = {
+    val port = FreePort()
+    server = new GameServer(port, zoneLingerMs = 0L)
+    val serving = new Thread(() => server.start(), "GameServer")
+    serving.setDaemon(true)
+    serving.start()
+    val (alice, aliceId) = player(s"pet_a$run", port)
+    val (bob, bobId) = player(s"pet_b$run", port)
+    for (c <- Seq(alice, bob)) { c.selectCharacter(CharacterId.Ranger.id); c.joinMmo() }
+    waitUntil("both in the world")(Seq(alice, bob).forall(c =>
+      c.clientState == ClientState.PLAYING && c.isPlaced && c.getWorld.regions.nonEmpty))
+    val town = E2EServer.world(server)
+    /** Walked from where an arrival through the gate `name` stands onto its pad, until the client is through. */
+    def through(c: GameClient, id: java.util.UUID, gi: com.gridgame.server.game.GameInstance, name: String, to: String): Unit = {
+      val gate = c.getWorld.gate(name)
+      E2EServer.putDown(gi, id, new Position(gate.arriveX, gate.arriveY))
+      waitUntil(s"by the $name")(c.getLocalPosition == new Position(gate.arriveX, gate.arriveY))
+      val before = c.zoneChange
+      var steps = 0
+      while ((c.zoneChange eq before) && steps < 20) {
+        val at = c.getLocalPosition
+        val tx = Math.max(gate.padX, Math.min(gate.padX + gate.padWidth - 1, at.getX))
+        val ty = Math.max(gate.padY, Math.min(gate.padY + gate.padHeight - 1, at.getY))
+        c.movePlayer(Integer.signum(tx - at.getX), Integer.signum(ty - at.getY))
+        Thread.sleep(c.moveStepIntervalMs + 30L)
+        steps += 1
+      }
+      waitUntil(s"into $to") { val z = c.zoneChange; z != null && z.zone == to && z.placedNs != 0L && c.isPlaced }
+    }
+    through(alice, aliceId, town, "shop", "citadel_shop")
+    through(bob, bobId, town, "shop", "citadel_shop")
+    val shop = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertTrue("both in one copy of it", shop.registry.contains(bobId))
+    val flint = alice.getWorld.npcs.find(n => n.who != null && n.who.keepsShop).get
+    E2EServer.earn(shop, aliceId, Pet.Price + 100)
+    waitUntil("her gold")(alice.gold == Pet.Price + 100)
+    E2EServer.putDown(shop, aliceId, new Position(flint.x, flint.y + 2))
+    E2EServer.putDown(shop, bobId, new Position(flint.x + 3, flint.y + 3))
+    waitUntil("alice before the counter")(alice.getLocalPosition == new Position(flint.x, flint.y + 2))
+    waitUntil("bob sees her")(bob.findPlayer(aliceId) != null)
+    // The Citadel's shop's pet, a corgi: 500 of her 600, followed by it on every end
+    val corgi = Pet.soldIn("citadel")
+    assertSame(corgi, alice.petForSale)
+    assertTrue(alice.adoptPet(corgi))
+    waitUntil("adopted")(alice.gold == 100 && alice.ourPets.toSeq == Seq(corgi.id, 0.toByte, 0.toByte))
+    assertEquals(Seq(corgi.id, 0.toByte, 0.toByte), E2EServer.pets(shop, aliceId))
+    assertEquals(com.gridgame.client.game.Gold.Adopted, alice.goldNotice.kind)
+    waitUntil("bob sees it follow her")(Option(bob.petsOf(aliceId)).exists(_.toSeq == Seq(corgi.id, 0.toByte, 0.toByte)))
+    assertNull("bob has none", bob.petsOf(bobId))
+    // Out through the door into the town: still hers, on both ends
+    through(alice, aliceId, shop, "door", "citadel")
+    val citadel = E2EServer.ownZoneServer(server).zoneInstances.find(_.registry.contains(aliceId)).get
+    assertEquals(Seq(corgi.id, 0.toByte, 0.toByte), E2EServer.pets(citadel, aliceId))
+    waitUntil("still followed by it on her screen")(alice.ourPets.toSeq == Seq(corgi.id, 0.toByte, 0.toByte))
+    // ...and Bob, out after her, is told it with who she is
+    through(bob, bobId, shop, "door", "citadel")
+    E2EServer.putDown(citadel, bobId, new Position(alice.getLocalPosition.getX + 3, alice.getLocalPosition.getY))
+    waitUntil("bob sees her pet in the town")(Option(bob.petsOf(aliceId)).exists(_.toSeq == Seq(corgi.id, 0.toByte, 0.toByte)))
+    alice.leaveMatch()
+    bob.leaveMatch()
+  }
+
+  /**
    * A tavern from two real clients, over real sockets (design/mmo.md, *Taverns*): both walk through the Citadel's
    * tavern's door into its inside, Alice orders two beers from Old Garrick at the bar and pays for them, is
    * drunk on her own screen and on Bob's, who sees her drink each, and walks back out through the door into the

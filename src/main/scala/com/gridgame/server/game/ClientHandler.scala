@@ -167,6 +167,7 @@ class ClientHandler(private[game] val instance: GameInstance, private[game] val 
     instance.forgetGoldOf(playerId)
     instance.forgetWantedOf(playerId)
     instance.forgetDrinksOf(playerId)
+    instance.forgetPetsOf(playerId)
     // Whoever walked with them on an escort goes with them (Escorts), and whoever walked with them for hire (Hires)
     instance.dismissEscortOf(playerId, why)
     instance.dismissHireOf(playerId, why)

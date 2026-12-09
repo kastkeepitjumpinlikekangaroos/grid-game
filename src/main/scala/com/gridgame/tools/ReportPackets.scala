@@ -3,7 +3,7 @@ package com.gridgame.tools
 import com.gridgame.common.WorldRegistry
 import com.gridgame.common.diagnostics.Recording
 import com.gridgame.common.diagnostics.Recording.{FrameRecord, InputDevice, InputRecord, NoticedKind, NoticedRecord, StateRecord}
-import com.gridgame.common.model.{Arena, CharacterDef, ItemType, MatchOpening, Parties, ProjectileDef, QuestDef, QuestState, TrapDef, WaveWord}
+import com.gridgame.common.model.{Arena, CharacterDef, ItemType, MatchOpening, Parties, Pet, ProjectileDef, QuestDef, QuestState, TrapDef, WaveWord}
 import com.gridgame.common.protocol._
 
 import java.util.{Locale, UUID}
@@ -117,6 +117,9 @@ object ReportPackets {
 
   def item(id: Byte): String = ItemType.all.find(_.id == id).map(t => s"${t.name}(${id & 0xFF})").getOrElse(s"item ${id & 0xFF}")
 
+  /** A pet by its id (design/mmo.md, *Pets*): its name, or "nobody" for an empty place. */
+  def pet(id: Byte): String = if (id == 0) "nobody" else Option(Pet.get(id)).map(p => s"${p.name}(${id & 0xFF})").getOrElse(s"pet ${id & 0xFF}")
+
   def trap(id: Byte): String = Option(TrapDef.get(id)).map(d => s"${d.name}(${id & 0xFF})").getOrElse(s"trap ${id & 0xFF}")
 
   def map(index: Int): String =
@@ -193,12 +196,14 @@ object ReportPackets {
     GoldAction.PILE.toInt -> "PILE", GoldAction.TAKEN.toInt -> "TAKEN", GoldAction.BUY.toInt -> "BUY",
     GoldAction.BUY_REFUSED.toInt -> "BUY_REFUSED", GoldAction.DRINK.toInt -> "DRINK", GoldAction.DRANK.toInt -> "DRANK",
     GoldAction.DRINK_REFUSED.toInt -> "DRINK_REFUSED", GoldAction.HIRE.toInt -> "HIRE", GoldAction.HIRE_REFUSED.toInt -> "HIRE_REFUSED",
-    GoldAction.HIRELING.toInt -> "HIRELING", GoldAction.DISMISS.toInt -> "DISMISS")
+    GoldAction.HIRELING.toInt -> "HIRELING", GoldAction.DISMISS.toInt -> "DISMISS", GoldAction.ADOPT.toInt -> "ADOPT",
+    GoldAction.ADOPT_REFUSED.toInt -> "ADOPT_REFUSED", GoldAction.PETS.toInt -> "PETS", GoldAction.LET_GO.toInt -> "LET_GO")
 
   def goldSource(s: Byte): String = named(s, GoldSource.SYNC.toInt -> "told again", GoldSource.GROUND.toInt -> "picked up off the ground",
     GoldSource.QUEST.toInt -> "a quest paid it", GoldSource.CHEST.toInt -> "from the chest", GoldSource.DROPPED.toInt -> "dropped by dying",
     GoldSource.SPENT.toInt -> "spent in a shop", GoldSource.DRANK.toInt -> "spent on a drink", GoldSource.HIRED.toInt -> "spent on a hire",
-    GoldSource.STAKED.toInt -> "put into a pit's book", GoldSource.BOOK.toInt -> "paid by a pit's book")
+    GoldSource.STAKED.toInt -> "put into a pit's book", GoldSource.BOOK.toInt -> "paid by a pit's book",
+    GoldSource.ADOPTED.toInt -> "spent on a pet")
 
   def partyWord(w: Int): String = named(w, Parties.Word.Asked -> "asked", Parties.Word.AskSent -> "the ask went",
     Parties.Word.Joined -> "joined", Parties.Word.Left -> "left", Parties.Word.PutOut -> "put out",
@@ -398,7 +403,7 @@ object ReportPackets {
         case GoldAction.OPENED => (goldAction(g.getAction), "", at, s"chest ${g.getChest} opened: ${g.getAmount} gold in it")
         case GoldAction.REFUSED => (goldAction(g.getAction), "", "", s"chest ${g.getChest}: ${ChestRefusal.nameOf(g.getWord)}")
         case GoldAction.BUY => (goldAction(g.getAction), "", "", s"asks for ${item(g.getItem)} at ${g.getPrice} gold")
-        case GoldAction.BUY_REFUSED | GoldAction.DRINK_REFUSED | GoldAction.HIRE_REFUSED =>
+        case GoldAction.BUY_REFUSED | GoldAction.DRINK_REFUSED | GoldAction.HIRE_REFUSED | GoldAction.ADOPT_REFUSED =>
           (goldAction(g.getAction), "", "", s"refused: ${ShopRefusal.nameOf(g.getWord)}")
         case GoldAction.DRINK => (goldAction(g.getAction), "", "", s"asks for drink ${g.getItem} at ${g.getPrice} gold")
         case GoldAction.DRANK => (goldAction(g.getAction), "", at, s"drank drink ${g.getItem}: drunk for ${g.getDrunkMs}ms")
@@ -407,6 +412,12 @@ object ReportPackets {
           (goldAction(g.getAction), "", "", s"place ${g.getPlace}: ${HireChange.nameOf(g.getWord)}, ${names(g.getWho)} " +
             s"as ${character(g.getLook)}, ${g.getHireMs}ms of the hire left")
         case GoldAction.DISMISS => (goldAction(g.getAction), "", "", s"lets the hireling in place ${g.getPlace} go")
+        case GoldAction.ADOPT => (goldAction(g.getAction), "", "", s"asks for ${pet(g.getPet)} at ${g.getPrice} gold")
+        case GoldAction.PETS =>
+          val places = (0 until Pet.MostAtOnce).map(i => pet(Pet.placeIn(g.getPets, i))).mkString(", ")
+          (goldAction(g.getAction), "", at, s"${names(g.getPlayerId)}'s pets: $places (${PetChange.nameOf(g.getWord)}" +
+            (if (g.getWord != PetChange.SYNC) s" place ${g.getPlace}: ${pet(g.getPet)})" else ")"))
+        case GoldAction.LET_GO => (goldAction(g.getAction), "", "", s"lets the pet in place ${g.getPlace} go")
         case _ => (goldAction(g.getAction), "", "", s"chest ${g.getChest}")
       }
 

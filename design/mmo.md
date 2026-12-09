@@ -2369,6 +2369,105 @@ client*).
   hired, and a step of any player's companion asks whether another of theirs stands where it goes (their party's six
   places and their traveller, allocating nothing). Not measured with a crowd each walking with six (*Not built yet*).
 
+## Pets
+
+A town's shop sells a pet, a small creature that follows whoever bought it about the world (built 2026-12-09, the
+owner's ask: "In MMO mode in the shop we want players to be able to buy pets which follow them around. Similar to other
+mechanics if the player leaves MMO mode the pet can disappear for now, we'll eventually make it so things like this
+persist but not yet. The pets should be cute to make players want to have a collection of them following. They can have
+up to 3 pets at a time"). Nothing to the game: a pet strikes nothing and nothing strikes it, it stands on no cell and
+blocks nobody; it is there to be seen, by its owner and everyone in sight of them.
+
+- **Fourteen, each town's shop its own** (common/model `Pet`: `Pet.all`, `soldIn`, `soldBy`; my call: a collection
+  is gathered by travelling, and someone followed by a pet of a far town has been there). The creature of each land,
+  drawn as a chibi is (`scripts/generate_pets.py`; scripts/CLAUDE.md, *Pets*), how each goes along its `gait`:
+
+  | Town | Pet | Goes |
+  |---|---|---|
+  | the Citadel | Corgi Pup | trots |
+  | the Tundra | Penguin Chick | waddles |
+  | the Wildwood | Hedgehog | trots |
+  | the Archipelago | Sea Turtle | waddles |
+  | the Necropolis | Ghostling | floats |
+  | the Colony | Beep, a little drone | floats |
+  | the Cinderlands | Dragonling | flutters |
+  | the Dunes | Fennec Fox | trots |
+  | the Acropolis | Owlet | flutters |
+  | the Hollow | Black Kitten | trots |
+  | the Tangle | Tree Frog | hops |
+  | the Aerie | Cloud Lamb | floats |
+  | the Shogunate | Red Panda | trots |
+  | the Metropolis | Axolotl | waddles |
+
+- **Up to three follow anyone at once** (`Pet.MostAtOnce`, the owner's number), each in a place of their own (0 to 2)
+  that both ends name it by; the same pet twice is allowed (three corgis is a collection too). **500 gold each**
+  (`Pet.Price`, every shop the same; my number): a quest's pay or two, dearer than any item and a quarter of a
+  hireling's hour (`PetTest` holds it there from the quests' own numbers), so the first is had after an errand or two
+  and three are something to show. Paid as adopted; let go, the gold isn't given back.
+- **Bought at the shop** (`QuestPanel`'s pet card, `openPets`): the shop's card has **Pets** at its head, beside the
+  keeper's name, a paw before the word, which turns it to the pets: the keeper's portrait and name, the pet their shop
+  sells big in a well (breathing, blinking, sitting now and then, happy as one is adopted), its name, its price beside
+  a coin (berry while we haven't it), what it is, and **Adopt** (gold while we have the gold and a place); then **YOUR
+  PETS** and how many of the three (gold when all are), that each town's shop has its own, and a row a place, its pet's
+  face and name and **Let go** (red, asking for a second press within three seconds, as giving a quest up does), or an
+  empty place said so; at its foot our purse, **Goods** back to the shop's card, and Close. The keyboard goes Adopt,
+  each Let go there is, Goods, Close; on the shop's card the first Down is still its first Buy, and Up from there its
+  Pets. It stays up while we stand by the keeper, as the shop's card does.
+- **Adopted by asking** (`GameClient.adoptPet`: a GOLD ADOPT naming the pet the card showed and its price). Without the
+  gold, with every place taken, or for another town's pet, nothing is sent and the HUD says why ("Not enough gold: a pet
+  costs 500", "3 pets follow you already: let one go first", "That pet is sold in another town"), as the server would.
+- **The server judges it** (`server/game` `Pets.petRequest`, from `ChestRequests`): a pet there is (else `NOT_SOLD`), the
+  player alive (`DEAD`), standing within a talk of a shop's keeper of this zone and the server's slack (`Shop.keeperNear`:
+  `TOO_FAR`), the pet the one that keeper's shop sells (`NOT_SOLD`), the price the one shown (`PRICE`), a place free
+  (`PETS_FULL`, `ShopRefusal` 9) and the gold (`POOR`). **The gold taken and the place taken are one step**
+  (`Gold.payFor`, under the purse's lock, and inside it the pets' own: two requests at once with the gold or a place for
+  one adopt one). Adopted, the player is told their purse (GOLD PURSE, `ADOPTED`: what it cost, which pet, where the
+  keeper stands), and they and everyone in sight of them the pets that follow them now (GOLD PETS, `ADOPTED`, naming the
+  place and the pet); the journal says it and `gridgame.pets.adopted` counts it. Refused, the player is told why (GOLD
+  ADOPT_REFUSED), and the journal and `gridgame.validation.failed` (kind `pet`).
+- **Let go from anywhere** (GOLD LET_GO, naming the place: dead or alive, by a shop or not), told as an adoption is
+  (PETS, `LET_GO`), and the client says goodbye to it ("Said goodbye to your Corgi Pup"). One of an empty place is
+  answered with the pets as they stand (a SYNC, to them alone), so a client that thought otherwise forgets; one of a
+  place there is none of is refused, nothing said, and journalled.
+- **Who sees them** (*Told only what is near*): whoever is in sight of their owner. A PETS (`SYNC`: the three places
+  in its last three bytes, `Pet.pack`) goes with who they are (`PlayerJoinPacket.inWorld`) wherever the pass introduces
+  them, by TCP to an arrival and in the tick's datagram otherwise, and again with who they are now and then; a change
+  goes to whoever is in sight and to the owner wherever they are. Nobody with none has anything said of them, and a
+  zone where nobody has any costs a map lookup an introduction.
+- **Kept through a death**: a pet waits where it was, sitting, until its owner is back. **Carried through a gate and a
+  door** (`Carried.pets`; `pets` in what crosses the control link, read back to three places, an id that is no pet's
+  an empty one: `Pet.cleaned`), each in the place it had; the owner is told their pets as they arrive (a SYNC, nobody
+  too, so a client that kept some through the crossing has the zone's word on them), and whoever is in sight with who
+  they are. **Leaving the world, they are gone** (`forgetPetsOf`, with the purse and the quests), as the owner asked:
+  going in afresh, nobody has any (*Not built yet*).
+- **The world's own bots have them too** (`WorldBots.petsOf`): one in three comes into the world followed by one to
+  three pets of any town's, picked by its id (no draw of the bots' own random, so nothing else of theirs moves), so a
+  player sees pets about the world they could have. A bot never adopts or lets one go.
+- **On the client** (client/game `Pets`; client/render/CLAUDE.md, *The MMO's pets*): ours as the server last said
+  (`ourPets`), kept through a gate, gone with the match; everyone else's in sight as said (`petsOf`), gone with the zone.
+  **Where a pet walks is each client's** (`PetFollow`, from where its owner is drawn: us where the camera draws us,
+  anyone else where `RemoteMotion` walks them), nothing of it the server's, so no step of a pet is ever sent:
+  - **Following**: a pet walks the trail its owner was drawn along, the first a cell and a fifth behind and each after it
+    a cell further, so it goes round whatever its owner went round, and three in a line are a little procession;
+  - **Gathering**: its owner still a moment, it goes to a spot beside them (one to the left of them on the screen, one to
+    the right, one in front), passing over any that isn't open ground, isn't reached from them in a straight line over
+    open ground, or has something standing in front of it down the screen that would hide it; still a while longer, one
+    that walks sits down, facing its owner;
+  - **too far from where it should be** (a gate, a star, its owner back from a death far away), it is put there with a puff;
+  - **alive**: it blinks now and then, and standing by its owner is happy now and then, a heart going up over it; as it
+    is adopted, ours or anyone's in sight, it pops in with a puff and is happy, three hearts going up; let go, it goes in
+    a puff;
+  - **its gait**: a trot bounces a little a stride, a frog hops high and lands between, a waddle leans from side to side,
+    a float bobs over the ground and never touches it, a flutter beats its wings at a head's height.
+  A pet is drawn among the walls and the players by where it stands (a corgi behind a tree is behind it), its shadow on
+  the ground under it (smaller and fainter the higher it floats), at every tier: it is something its owner paid for, not
+  the world's look.
+- **What it costs**: on the zone's server, a map lookup an introduction and two locks a request, nothing per tick; on
+  the wire, a 64-byte packet with who someone is when they have pets; on a client, a few arrays for up to 48 owners in
+  sight, a sheet of 1.8 MB of graphics memory (`sprites/pets.png`: 14 pets of 6 poses), and a frame's walk of everyone's
+  pets allocating nothing (`PetFollowTest`): fifty-one pets in a busy frame of the Citadel at High cost its making a
+  tenth of a millisecond at the most and the GPU nothing past the bench's own spread (render/CLAUDE.md, *The MMO's pets*).
+
 ## Parties
 
 Players may ask one another into a party, and a party is **one side** (built 2026-12-08, the owner's ask: "in the MMO
@@ -3015,6 +3114,8 @@ world tells each player what happens **in sight of them** and nothing of the res
   one wider or taller than that is zoomed in until it fits, or its edges would show ground where
   someone stands and nobody is drawn. A 1080p or 1440p window is as it is in a match; 2560x1600 is
   109%, an ultrawide 3440x1440 117%, a 4K one at 100% scaling 147%.
+- **Who someone is comes with the pets that follow them** (*Pets*): wherever the pass introduces a player with any,
+  a GOLD PETS goes after their join and state, and again with their join now and then; nothing for anyone with none.
 - **Everything said waits for the tick's end, and is decided in one place, in one order.** A
   broadcast is kept with where it happened (`Nearby.tell`: an update where its player is, a shot's
   packets where the shot is, an item, trap or fence where it lies, a kill where the victim fell, chat
@@ -3944,7 +4045,15 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   of their own (*More of the bots*), and saying yes now and then; asking someone by name from anywhere; a member's
   hirelings told apart from anyone else's on the client (a fellow's are on someone else's steel plate: the client isn't
   told whose a hireling is); and what a crowd of parties costs, measured.
-- **Nothing is kept** between visits: health, items, kills, quests and gold start afresh each time.
+- **More of the pets** (*Pets*, the first of them): **kept past a visit**, a collection kept by account (the owner's
+  "we'll eventually make it so things like this persist but not yet": the central server would keep it, as it would a
+  purse); every number played and moved (500 gold, three at once, a pet a town, the same pet twice); names of a player's
+  own for theirs, and over them; a way to let one go from anywhere but the shop's card (F by one of ours, or the party's
+  pane); their sounds (a yip, a hoot, a beep); a pet that does something (fetches gold off the ground, cheers a kill,
+  cowers in a fight); pets for the world's own bots that they adopt in a shop, not come in with; and what a zone's crowd
+  each followed by three costs a client (`--pets --spread=screen` with a hundred players), and the server's word on them
+  with a crowd, measured.
+- **Nothing is kept** between visits: health, items, kills, quests, gold and pets start afresh each time.
 
 ## Tests
 
@@ -4107,6 +4216,38 @@ looks is the golden frames' `party_pane` and `party_card`. End to end, `RealNetw
 (three real clients in the world on the zone server inside a server started alone: an ask from one through her zone
 and the central server to another, his yes back, the party told to both, the zone's server holding them one side and
 the third nobody's, his leaving told to both).
+
+Pets: `PetTest` (common: fourteen, one a zone, each town's shop's its own and every keeper selling theirs; three at
+once; a price within what quests pay, over every item and under a hireling's hour; three places packed in three bytes and
+made good), `PetsTest` (server, on a clock of the test's own, a shop of the test's own: a town's pet adopted, the purse's
+word then the pets'; three of one kind and a fourth refused, one let go and its place the next one's; each refusal
+(another town's pet, an id that is none, another price, too far, dead, poor) taking nothing; two at once with the gold
+for one adopting one, a hundred and fifty rounds; let go from anywhere, dead, an empty place answered and a made-up one
+refused; kept through a death and its life after, carried out through a gate and across the control link and back,
+told to the owner as they arrive, none too; gone with a leaver; nothing in a match; whoever is in sight told an adoption
+and nobody out of sight, someone walking into sight told the pets after who they are, said again, and an owner walking
+up to someone introduced with theirs; a third of the world's own bots with pets: eight rules broken by hand, each caught),
+`RealNetworkTest.twoWalkIntoTheCitadelsShopAndOneAdoptsAPetTheOtherSees` (e2e, two real clients over real sockets: a
+corgi adopted at Flint's counter, followed by it on her screen, the server's and the other's standing by, carried out
+through the door into the town, and the other, out after her, told it with who she is), `HudWordsTest` (render: the pet
+card's words, every pet's name and row and every notice of a pet's, in every language; a key taken out of the Korean
+caught), `GameClientPetTest` (client, through the real keyboard handler: the shop's card's Pets, Adopt asking and nothing changed
+until the server's word, its purse said and heard as coins, its pets ours; nothing asked without the gold, a place or at
+another town's shop, and why; Let go on a second press; each refusal said; everyone else's pets theirs, ours kept through
+a gate's cut and everyone else's forgotten, all of it with a new match), `QuestPanelTest` (the pet card: Pets and Goods,
+Adopt asking for each keeper's own pet, Let go only on a second press within three seconds, the keyboard, laid out
+against the right with its controls apart at every size with nought to three pets, put away walking off),
+`PetFollowTest` (render, frame by frame with no window: three behind their owner round a wall's corner, on open ground,
+in order and apart; gathered beside them, each a spot of its own, either side, facing them, sitting later; a spot in a
+wall, across a stall or hidden behind one passed over; put down with a puff far off; one adopted popping in happy, one
+let go puffing out; an owner out of sight forgotten; each gait; blinks and hearts, each pet in its own time; waiting
+while its owner is down; ten thousand frames of twenty owners allocating nothing: four rules and the stall's broken by
+hand, each caught), `PetSpritesTest` (the sheet the index's grid, a row a pet, every pose drawn clear of its cell's edge,
+on its feet and a picture of its own: it found the turtle's flippers and the owlet sitting below the line, and the
+frog's landing and sitting the same picture as its standing), `PacketRoundTripTest` (an ADOPT of every pet, a PURSE
+that ADOPTED, each refusal, a PETS of every change in every place, a LET_GO of every place), `ReportPacketsTest` (each
+named), and the golden frames `pets_gathered`, `pets_floating`, `pets_all`, `shop_card_pets`, `pet_card`,
+`pet_card_full`, `pet_adopted`.
 
 Hirelings: `HirelingTest` (common: a hireling told by their id alone, a mob's and nobody else's of the world's; as
 tough as a player of their look for every look a town wears, on both ends, a blow as often as a player's primary; an

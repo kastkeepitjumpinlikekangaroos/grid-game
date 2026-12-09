@@ -90,6 +90,9 @@ trait Gold { this: GameClient =>
         } else if (packet.getWord == GoldSource.HIRED) {
           // One of a town's people hired (Hires): what for, and who (the hireling comes in a HIRELING)
           heardHired(amount, packet.getLook, now)
+        } else if (packet.getWord == GoldSource.ADOPTED) {
+          // A pet bought at a shop (Pets): what for, and which (the pet itself comes in a PETS)
+          heardAdopted(amount, packet.getPet, now)
         } else if (packet.getWord == GoldSource.STAKED) {
           // Gold into a tavern's pit's book (Pits): the book's word says what for
           AudioManager.playCoins()
@@ -173,6 +176,7 @@ trait Gold { this: GameClient =>
           case _ => // dead, or a drink no tavern pours: nothing the player could mend
         }
       case GoldAction.HIRELING | GoldAction.HIRE_REFUSED => handleHire(packet)
+      case GoldAction.PETS | GoldAction.ADOPT_REFUSED => handlePets(packet)
       case _ => // what a client asks: nothing a server says
     }
   }
@@ -332,6 +336,12 @@ object Gold {
   final val PartyNobody: Byte = 36
   final val PartyNotHere: Byte = 37
   final val PartyYouLeft: Byte = 38
+  // A pet's (Pets: design/mmo.md, *Pets*), `who` the pet's name: adopted, let go, and why not
+  final val Adopted: Byte = 39
+  final val PetPoor: Byte = 40
+  final val PetsFull: Byte = 41
+  final val PetNotSoldHere: Byte = 42
+  final val PetLetGo: Byte = 43
 
   // Who took a pile seen to go (`goldGone`'s source)
   final val TakenByUs: Byte = 0
@@ -382,7 +392,8 @@ object Gold {
     def refusal: Boolean = kind == Guarded || kind == TooFar || kind == Dropped || kind == Poor || kind == Full ||
       kind == NotByAKeeper || kind == PriceChanged || kind == HadEnough || kind == NotByABarkeep ||
       kind == HireFell || kind == PartyFull || kind == NotForHire || kind == NotByTownsperson || kind == HirePoor ||
-      kind == PartyYouPutOut || kind == PartyDeclined || (kind >= PartyTooFar && kind <= PartyNotHere)
+      kind == PartyYouPutOut || kind == PartyDeclined || (kind >= PartyTooFar && kind <= PartyNotHere) ||
+      kind == PetPoor || kind == PetsFull || kind == PetNotSoldHere
 
     // A player's name, or "someone" (a word that names nobody)
     private def name: String = if (who != null && who.nonEmpty) who else Messages.t("Someone")
@@ -438,6 +449,14 @@ object Gold {
       case PartyNobody => Messages.t("There is nobody there to ask")
       case PartyNotHere => Messages.t("Parties can’t be made here")
       case PartyYouLeft => Messages.t("You left the party")
+      // A pet: `who` is its name, `amount` what it cost or how many may follow anyone
+      case Adopted =>
+        if (who != null) Messages.t("Adopted a {0} for {1} gold!", who, Integer.valueOf(amount))
+        else Messages.t("Adopted a pet for {0} gold!", Integer.valueOf(amount))
+      case PetPoor => Messages.t("Not enough gold: a pet costs {0}", Integer.valueOf(amount))
+      case PetsFull => Messages.t("{0} pets follow you already: let one go first", Integer.valueOf(amount))
+      case PetNotSoldHere => Messages.t("That pet is sold in another town")
+      case PetLetGo => if (who != null) Messages.t("Said goodbye to your {0}", who) else Messages.t("Said goodbye to your pet")
       case _ => ""
     }
   }

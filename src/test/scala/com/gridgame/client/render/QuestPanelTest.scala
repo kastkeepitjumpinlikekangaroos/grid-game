@@ -1,6 +1,6 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{CharacterId, Hireling, ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern, Townsfolk}
+import com.gridgame.common.model.{CharacterId, Hireling, ItemType, Npc, NpcDef, Pet, QuestDef, QuestLog, QuestState, Shop, Tavern, Townsfolk}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -17,7 +17,9 @@ import scala.collection.mutable
  * middle and inside the card. And a tavern's (*Taverns*): a barkeep's talk is their drinks, the same. And a
  * hire (*Hirelings*): one of a town's people's, Hire asking for them and Not now putting it away; our own
  * hireling's, Close and a Dismiss that asks only on a second press within three seconds; laid out as the talk
- * is, and put away once we are by someone else or nobody.
+ * is, and put away once we are by someone else or nobody. And a shop's pets (*Pets*): its card's Pets turning it to
+ * them and Goods back, Adopt asking for the pet that shop sells, a Let go on each place with a pet in it asking only on
+ * a second press within three seconds, the keyboard down them, laid out against the right and put away as we walk off.
  */
 class QuestPanelTest {
   private val Rats = QuestDef.get(0)
@@ -34,6 +36,8 @@ class QuestPanelTest {
   panel.onDrink = d => asked += (("drink", d.id.toInt))
   panel.onHire = who => asked += (("hire", who.getLeastSignificantBits.toInt))
   panel.onDismiss = who => asked += (("dismiss", who.getLeastSignificantBits.toInt))
+  panel.onAdopt = p => asked += (("adopt", p.id.toInt))
+  panel.onLetGo = place => asked += (("let go", place))
 
   private def layTalk(w: Float = 1280f, h: Float = 720f): Unit = panel.layoutTalk(w, h, bodyLines = 3, lineH = 23f, bottomClear = 104f)
   private def click(id: Int): Unit = {
@@ -374,8 +378,11 @@ class QuestPanelTest {
     assertEquals(QuestPanel.Primary, panel.focus)
     panel.navigate(0, -1)
     assertEquals(QuestPanel.BuyBase + Shop.Goods.size - 1, panel.focus)
+    for (_ <- 1 to Shop.Goods.size - 1) panel.navigate(0, -1)
+    assertEquals("up to the first row", QuestPanel.BuyBase, panel.focus)
+    // ...and up past it is its Pets, at its head (design/mmo.md, *Pets*), and no further
     for (_ <- 1 to 10) panel.navigate(0, -1)
-    assertEquals("no further up than the first", QuestPanel.BuyBase, panel.focus)
+    assertEquals("no further up than its Pets", QuestPanel.Secondary, panel.focus)
     // Without the keyboard, F again closes it, as the log
     panel.close(); panel.openTalk(flint); layShop()
     asked.clear()
@@ -420,6 +427,126 @@ class QuestPanelTest {
     panel.pointerPressed(10f, 10f)
     assertFalse("a click off it", panel.isOpen)
     assertTrue(asked.isEmpty)
+  }
+
+  // ── A shop's pets ────────────────────────────────────────────────────────
+
+  private def layPets(ours: Array[Byte], w: Float = 1280f, h: Float = 720f): Unit =
+    panel.layoutPets(w, h, descLines = 2, lineH = 23f, bottomClear = 104f, ours)
+  private val Corgi = Pet.all.find(_.key == "corgi").get
+  private def pets(ids: Int*): Array[Byte] = { val a = Pet.none; ids.zipWithIndex.foreach { case (p, i) => a(i) = p.toByte }; a }
+
+  @Test def aShopsPetsAreAButtonAtTheHeadOfItsCardAndGoodsTakesItBack(): Unit = {
+    panel.openTalk(flint)
+    layShop()
+    assertTrue("its Pets at its head, over the rows", panel.y(QuestPanel.Secondary) + panel.h(QuestPanel.Secondary) <= panel.y(QuestPanel.BuyBase))
+    click(QuestPanel.Secondary)
+    assertTrue("its pets", panel.isPets)
+    assertEquals(flint, panel.npc)
+    assertSame("the pet this keeper's shop sells: the Citadel's", Corgi, panel.petForSale)
+    assertTrue(asked.isEmpty)
+    layPets(pets())
+    click(QuestPanel.Secondary)
+    assertTrue("Goods: back to the shop's", panel.isShop)
+    assertEquals(flint, panel.npc)
+    // A barkeep has no pets, nor anyone who keeps no shop
+    assertFalse(panel.openPets(Npc(NpcDef.keeperOf("citadel_tavern").key, 5, 4)))
+    assertFalse(panel.openPets(giver))
+    assertFalse(panel.openPets(null))
+  }
+
+  @Test def adoptAsksForThePetThatShopSellsAndTheCardStaysUp(): Unit = {
+    // Each keeper's shop its own town's pet
+    for (k <- NpcDef.keepers.filter(_.keepsShop)) {
+      asked.clear()
+      val npc = Npc(k.key, 11, 4)
+      assertTrue(panel.openPets(npc))
+      layPets(pets(1))
+      click(QuestPanel.BuyBase)
+      assertEquals(Seq(("adopt", Pet.soldBy(k).id.toInt)), asked.toSeq)
+      assertTrue(s"${k.name}'s: up for more", panel.isPets)
+      panel.close()
+    }
+    assertEquals("fourteen shops, fourteen pets", Pet.all.size, NpcDef.keepers.filter(_.keepsShop).map(Pet.soldBy).distinct.size)
+  }
+
+  @Test def letGoIsOnEachPlaceWithAPetAndAsksOnlyOnASecondPressWithinThreeSeconds(): Unit = {
+    panel.openPets(flint)
+    layPets(pets(1, 0, 11))
+    assertTrue("a Let go for each pet", panel.w(QuestPanel.BuyBase + 1) > 0f && panel.w(QuestPanel.BuyBase + 3) > 0f)
+    assertEquals("none for an empty place", 0f, panel.w(QuestPanel.BuyBase + 2), 0f)
+    click(QuestPanel.BuyBase + 3)
+    assertTrue("pressed once: nothing yet", asked.isEmpty)
+    assertTrue(panel.letGoArmedOn(2))
+    assertFalse(panel.letGoArmedOn(0))
+    click(QuestPanel.BuyBase + 3)
+    assertEquals(Seq(("let go", 2)), asked.toSeq)
+    assertFalse(panel.letGoArmedOn(2))
+    asked.clear()
+    // Three seconds and the first press is forgotten
+    click(QuestPanel.BuyBase + 1)
+    now += QuestPanel.AbandonConfirmMs
+    assertFalse(panel.letGoArmedOn(0))
+    click(QuestPanel.BuyBase + 1)
+    assertTrue("a first press again", asked.isEmpty)
+    now += QuestPanel.AbandonConfirmMs - 1
+    click(QuestPanel.BuyBase + 1)
+    assertEquals(Seq(("let go", 0)), asked.toSeq)
+    assertTrue("the card stays up", panel.isPets)
+  }
+
+  @Test def theKeyboardGoesDownAdoptEachLetGoGoodsAndClose(): Unit = {
+    panel.openPets(flint)
+    layPets(pets(0, 5, 0))
+    assertFalse(panel.focusVisible)
+    panel.navigate(0, 1)
+    assertEquals("Adopt first", QuestPanel.BuyBase, panel.focus)
+    panel.navigate(0, 1)
+    assertEquals("the one Let go there is", QuestPanel.BuyBase + 2, panel.focus)
+    panel.navigate(0, 1)
+    assertEquals(QuestPanel.Secondary, panel.focus)
+    panel.navigate(0, 1)
+    assertEquals(QuestPanel.Primary, panel.focus)
+    panel.navigate(0, 1)
+    assertEquals("no further", QuestPanel.Primary, panel.focus)
+    for (_ <- 1 to 3) panel.navigate(0, -1)
+    assertEquals(QuestPanel.BuyBase, panel.focus)
+    panel.activateFocused()
+    assertEquals(Seq(("adopt", Corgi.id.toInt)), asked.toSeq)
+    panel.activateMain()
+    assertEquals("F presses what the keyboard is on", Seq(("adopt", Corgi.id.toInt), ("adopt", Corgi.id.toInt)), asked.toSeq)
+  }
+
+  @Test def thePetsCardIsLaidOutAgainstTheRightItsControlsInsideItAndPutAwayAsWeWalkOff(): Unit = {
+    for ((w, h) <- Seq((1280f, 720f), (1920f, 1080f), (2560f, 1440f), (1024f, 640f)); have <- 0 to Pet.MostAtOnce) {
+      panel.openPets(flint)
+      val ours = pets(Seq(1, 7, 13).take(have): _*)
+      layPets(ours, w, h)
+      assertTrue(s"$w x $h: against the right", panel.panelX + panel.panelW <= w - 16f)
+      assertTrue(s"$w x $h: clear of the middle", panel.panelX > w / 2 + 30f || w < 1100f)
+      assertTrue(s"$w x $h: on the window, clear of the tray", panel.panelY >= 16f && panel.panelY + panel.panelH <= h - 104f + 0.5f)
+      val ids = Seq(QuestPanel.Primary, QuestPanel.Secondary, QuestPanel.BuyBase) ++ (0 until have).map(QuestPanel.BuyBase + 1 + _)
+      for (id <- ids) {
+        assertTrue(s"$w x $h: control $id inside the card",
+          panel.x(id) >= panel.panelX && panel.x(id) + panel.w(id) <= panel.panelX + panel.panelW &&
+            panel.y(id) >= panel.panelY && panel.y(id) + panel.h(id) <= panel.panelY + panel.panelH)
+        assertEquals(id, panel.controlAt(panel.x(id) + 2, panel.y(id) + 2))
+      }
+      for (a <- ids; b <- ids if a < b)
+        assertFalse(s"$w x $h: $a and $b apart",
+          panel.x(a) < panel.x(b) + panel.w(b) && panel.x(b) < panel.x(a) + panel.w(a) &&
+            panel.y(a) < panel.y(b) + panel.h(b) && panel.y(b) < panel.y(a) + panel.h(a))
+      panel.close()
+    }
+    panel.openPets(flint)
+    layPets(pets(1))
+    panel.frame(flint, inWorld = true)
+    assertTrue(panel.isPets)
+    panel.frame(null, inWorld = true)
+    assertFalse("walked off", panel.isOpen)
+    panel.openPets(flint); layPets(pets(1))
+    panel.frame(giver, inWorld = true)
+    assertFalse("by someone else", panel.isOpen)
   }
 
   // ── A tavern's card ──────────────────────────────────────────────────────

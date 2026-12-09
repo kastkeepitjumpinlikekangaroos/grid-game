@@ -649,6 +649,9 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     fighter.addBotId(id)
     instance.registry.add(p)
     if (gold > 0) instance.botEarns(p, gold, x, y)
+    // Some come in with pets, as a player who has been about the world may (design/mmo.md, *Pets*): picked by the bot's
+    // own id, not the bots' random, so no other choice of theirs moves for it; a test's own bot has none
+    if (wearing == null) instance.givePets(id, WorldBots.petsOf(id))
     val stay = WorldBots.StayLeastMs + (random.nextDouble() * (WorldBots.StayMostMs - WorldBots.StayLeastMs)).toLong
     val react = WorldBots.ReactLeastMs + random.nextInt(WorldBots.ReactMostMs - WorldBots.ReactLeastMs + 1)
     val w = new Wanderer(p, aggressive, now + stay, react)
@@ -2505,6 +2508,19 @@ object WorldBots {
 
   /** One in this many sets upon whoever it sees; the rest leave everyone be but whoever strikes them. */
   val AggressiveOneIn: Int = 5
+
+  /** One in this many comes into the world followed by pets (one to three, of any town's), as someone who has been
+    * about it may be (design/mmo.md, *Pets*): so a player sees pets about the world they could have. */
+  val PetsOneIn: Int = 3
+
+  /** The pets the bot `id` is followed by (a pet's id a place, none for most), picked by its id alone. */
+  def petsOf(id: UUID): Seq[Byte] = {
+    var h = id.getLeastSignificantBits * 0x9E3779B97F4A7C15L
+    h ^= h >>> 29
+    def next(n: Int): Int = { h *= 0xBF58476D1CE4E5B9L; h ^= h >>> 31; Math.floorMod(h, n.toLong).toInt }
+    if (next(PetsOneIn) != 0) Nil
+    else Seq.fill(1 + next(Pet.MostAtOnce))(Pet.all(next(Pet.all.size)).id)
+  }
 
   /** How near one that sets upon whoever it sees sees them: about what a screen shows each way. */
   val SeeCells: Int = 16

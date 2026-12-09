@@ -93,6 +93,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   held to), how near the townsperson one is hired from (`inReach`), and the numbers of how one follows (a
   traveller's), and `FoeMs`, how long a quarrel with a player lasts after its last blow. The server's `game/Hires`
   runs them.
+- **The MMO's pets** — `Pet` (design/mmo.md, *Pets*): the fourteen (`all`, a `PetDef` each: its id from 1, the key its
+  art goes by, its name, the zone whose town's shop sells it, how it goes along, `gait`, and what its row on a shop's
+  card says), which town's shop sells which (`soldIn`, `soldBy` a keeper), what one costs (`Price`), how many follow
+  anyone at once and their places (`MostAtOnce`, three; `isPlace`, `freePlace`, `count`), and three places as the wire
+  carries them in three bytes (`pack`, `unpack`, `placeIn`) and made good from whatever a client or a link says
+  (`cleaned`). The server's `game/Pets` keeps who has which; each client walks them (render `PetFollow`).
 - **The MMO's taverns' pits** — `Arena` (design/mmo.md, *The tavern's pit*): the three kinds of bout (`Duel`,
   `Teams`, `Brawl`: their seats, the fewest that begin one, their sides and which seat is on which, how many
   minutes, the match's mode, the small maps each is fought on), a pit's phases and how long each lasts, the ladder

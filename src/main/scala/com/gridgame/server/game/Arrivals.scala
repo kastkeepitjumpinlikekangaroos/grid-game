@@ -52,6 +52,8 @@ trait Arrivals { this: GameInstance =>
     // whoever walks with them for hire, every one of their party (Hires)
     escortArrives(player, carried)
     hireArrives(player, carried)
+    // ...and the pets that follow them, theirs before anyone is told who they are (Pets)
+    if (carried != null) petsArrive(player, carried.pets)
     val spot = player.getPosition
     journal.note(player, s"arrived in the world as ${MatchJournal.characterName(character)}, at (${spot.getX},${spot.getY})" +
       (if (carried != null) s", carrying $carried" else ""))
@@ -65,6 +67,8 @@ trait Arrivals { this: GameInstance =>
     goldArrives(player, if (carried != null) carried.gold else 0)
     // ...and their hirelings, by the id each goes by here (Hires)
     tellHireOnArrival(player, carried)
+    // ...and their pets, whatever came across with them (Pets)
+    if (carried != null) tellPetsOnArrival(player)
     // ...and a tavern's pit as it stands, in a tavern (Arenas)
     arenaArrives(player)
     // ...and their party, as the central server last said (Fellows)

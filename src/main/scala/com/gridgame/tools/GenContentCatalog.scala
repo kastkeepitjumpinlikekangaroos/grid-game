@@ -1,7 +1,7 @@
 package com.gridgame.tools
 
 import com.google.gson.{GsonBuilder, JsonObject}
-import com.gridgame.common.model.{CharacterDef, ItemType, NpcDef, QuestDef, Tavern}
+import com.gridgame.common.model.{CharacterDef, ItemType, NpcDef, Pet, QuestDef, Tavern}
 
 /**
  * Dev tool: emits the English i18n catalog entries for shared game content
@@ -39,6 +39,11 @@ object GenContentCatalog {
     Tavern.Drinks.foreach { d =>
       obj.addProperty(s"drink.${d.id}.name", d.name)
       obj.addProperty(s"drink.${d.id}.desc", d.desc)
+    }
+    // The pets a town's shop sells, and what each one's row on its card says of it (design/mmo.md, *Pets*)
+    Pet.all.foreach { p =>
+      obj.addProperty(s"pet.${p.id}.name", p.name)
+      obj.addProperty(s"pet.${p.id}.desc", p.desc)
     }
     // The MMO's people and their quests (design/mmo.md, *Quests*), and its shopkeepers (*Shops*) and barkeeps
     // (*Taverns*), who say a word as their card comes up

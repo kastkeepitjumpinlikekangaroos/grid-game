@@ -1,0 +1,68 @@
+{
+ "cell": 32,
+ "scale": 2,
+ "cols": 6,
+ "foot": 29.0,
+ "poses": {
+  "idle": [
+   0
+  ],
+  "blink": [
+   1
+  ],
+  "move": [
+   2,
+   3
+  ],
+  "sit": [
+   4
+  ],
+  "happy": [
+   5
+  ]
+ },
+ "pets": {
+  "corgi": {
+   "row": 0
+  },
+  "penguin": {
+   "row": 1
+  },
+  "hedgehog": {
+   "row": 2
+  },
+  "turtle": {
+   "row": 3
+  },
+  "ghost": {
+   "row": 4
+  },
+  "bot": {
+   "row": 5
+  },
+  "dragon": {
+   "row": 6
+  },
+  "fennec": {
+   "row": 7
+  },
+  "owlet": {
+   "row": 8
+  },
+  "kitten": {
+   "row": 9
+  },
+  "frog": {
+   "row": 10
+  },
+  "lamb": {
+   "row": 11
+  },
+  "red_panda": {
+   "row": 12
+  },
+  "axolotl": {
+   "row": 13
+  }
+ }
+}

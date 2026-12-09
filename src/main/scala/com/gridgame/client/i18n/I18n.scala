@@ -1,6 +1,6 @@
 package com.gridgame.client.i18n
 
-import com.gridgame.common.model.{AbilityDef, CharacterDef, Drink, ItemType, NpcDef, QuestDef}
+import com.gridgame.common.model.{AbilityDef, CharacterDef, Drink, ItemType, NpcDef, PetDef, QuestDef}
 
 /**
  * Resolves translated display text for shared game-content models
@@ -43,6 +43,10 @@ object I18n {
   // What a tavern pours (design/mmo.md, *Taverns*)
   def drinkName(d: Drink): String = Messages.tOr(s"drink.${d.id}.name", d.name)
   def drinkDesc(d: Drink): String = Messages.tOr(s"drink.${d.id}.desc", d.desc)
+
+  // The pets a town's shop sells (design/mmo.md, *Pets*)
+  def petName(p: PetDef): String = Messages.tOr(s"pet.${p.id}.name", p.name)
+  def petDesc(p: PetDef): String = Messages.tOr(s"pet.${p.id}.desc", p.desc)
 
   // The MMO's people and their quests (design/mmo.md, *Quests*)
   def npcName(n: NpcDef): String = Messages.tOr(s"npc.${n.id}.name", n.name)

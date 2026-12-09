@@ -260,6 +260,13 @@ object Metrics {
     .setUnit("{hire}")
     .build()
 
+  // A pet adopted at a shop of the MMO's world (server/game Pets)
+  val petsAdopted: LongCounter = meter
+    .counterBuilder("gridgame.pets.adopted")
+    .setDescription("Pets adopted at a shop of the MMO's world")
+    .setUnit("{pet}")
+    .build()
+
   // Bouts of a tavern's pit in the MMO's world, by how each ended: won, void (cluster ArenaDirector)
   val arenaBouts: LongCounter = meter
     .counterBuilder("gridgame.arena.bouts")

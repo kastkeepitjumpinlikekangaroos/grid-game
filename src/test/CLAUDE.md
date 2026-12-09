@@ -276,6 +276,16 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   told `GameClient.inHireReach`); someone moved about is a PLAYER_UPDATE of theirs (`t.update`). How often a hireling
   strikes is read off their `HireState.struckAt` a step of the clock at a time, which a blow sets as it is thrown
   (their projectiles strike within a tick or two and are gone). `QuestPanelTest` has the hire's card with no window.
+- The MMO's pets (design/mmo.md, *Pets*, whose *Tests* lists the cases): `PetTest` (common/model) is them as data;
+  `PetsTest` (server/) a `SimMatch` made `persistent` on a room of the test's own named as the Citadel's shop is, Flint at
+  its counter and Captain Aldric across it, big enough that a corner of it is out of sight of the counter (its range case
+  is `byRange`), gold put in a purse as `GoldTest`'s `give` does, a request sent as a client's bytes (`GoldPacket.adopt`,
+  `letGo` through `PacketSerializer.deserialize`) and the answers read off `tcpSent`, a death as `GoldTest`'s `dies` does
+  it and a gate crossed by a real step onto its pad with a `ZoneRules` of the test's; its racing case gives the adopter no
+  connection, as `TavernsTest`'s do. `GameClientPetTest` (client/) drives the real `GLKeyboardHandler` with a
+  `QuestPanel` on the client's own log, the server's words made by hand; `QuestPanelTest` has the pet card with no window;
+  `PetFollowTest` (client/render) walks pets after owners frame by frame at 60 a second on a clock of the test's own, on
+  grass with walls where it wants them; `PetSpritesTest` holds the sheet to its index and every pose to its cell.
 - The MMO's parties of players (design/mmo.md, *Parties*, whose *Tests* lists the cases): `PartyDirectorTest` (server/,
   in package `server.cluster`) the central server's keeper on a clock of the test's own, against a zones' director of
   the test's own (`PartyZones`: who is in the world as whom and where, and every word sent to each) and zone servers

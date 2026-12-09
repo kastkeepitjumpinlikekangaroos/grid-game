@@ -42,6 +42,8 @@ import java.util.concurrent.TimeUnit
  *                       everyone in the tavern, a player taken out to a bout, the book's word and gold to a player
  *  - Waves              an adventure's hall (the MMO's): its zone's mobs down it in waves, a wave at a time, again
  *                       from the first when its party falls
+ *  - Pets               the pets of a world that doesn't end: bought at a town's shop, who follows whom, told to
+ *                       whoever is in sight of their owner
  *
  * What its players send it is ClientHandler's to judge. `start` schedules its ticks; a test calls
  * `begin` instead and runs them itself.
@@ -54,7 +56,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
                    val matchId: UUID = UUID.randomUUID())
     extends Opening with Broadcasts with PlayerSync with ProjectileEffects with TrapEffects with Vitals with Lives
     with Arrivals with Crossings with Mobs with Quests with Gold with Chests with Shops with Taverns with Towns with Escorts
-    with Hires with Companions with Watchers with Arenas with ItemEffects with Fellows with Waves {
+    with Hires with Companions with Watchers with Arenas with ItemEffects with Fellows with Waves with Pets {
   /** Where the match's packets go out. */
   def outbox: Outbox = host.outbox
 
@@ -363,6 +365,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     forgetQuests()
     forgetGold()
     forgetDrinks()
+    forgetPets()
     forgetChest()
     forgetTowns()
     forgetEscorts()

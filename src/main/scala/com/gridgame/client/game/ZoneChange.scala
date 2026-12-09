@@ -170,6 +170,8 @@ trait ZoneChange { this: GameClient =>
     forgetTravellersOut()
     // ...and the id our hireling went by: the next zone says theirs there (the hire is kept)
     forgetHirelingHere()
+    // ...and the pets of everyone in it: the next zone says everyone's (ours are kept, and said again)
+    forgetOthersPets()
     // Nowhere until the next zone's join echo says where; the next zone counts its own server moves
     placed = false
     serverMovesSeen = 0

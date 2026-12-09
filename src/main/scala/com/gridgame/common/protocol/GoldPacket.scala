@@ -51,12 +51,46 @@ object GoldAction {
   /** Client -> its zone's server: let the hireling in [60]'s place of my party go, wherever I am; the hire is
     * over. */
   val DISMISS: Byte = 15
+  /** Client -> its zone's server: sell me the pet [39], for the price I was shown, from the shopkeeper I stand by
+    * (design/mmo.md, *Pets*). Bought, the server says so with a PURSE that ADOPTED, and a PETS to whoever is in
+    * sight of me, me too. */
+  val ADOPT: Byte = 16
+  /** Server -> the player whose ADOPT it refused, and why ([[ShopRefusal]]: PETS_FULL among them), [39] the pet. */
+  val ADOPT_REFUSED: Byte = 17
+  /** Server -> the packet's player and whoever is in sight of them: the pets following them ([61-63], a pet's id a
+    * place, 0 for an empty one), what changed ([22], [[PetChange]]), which place ([60]) and which pet ([39]), and
+    * where they stand ([35-38]). Said as it changes, to whoever they come into sight of, and again now and then
+    * with who they are (design/mmo.md, *Told only what is near*). */
+  val PETS: Byte = 18
+  /** Client -> its zone's server: let the pet in [60]'s place of mine go, wherever I am. */
+  val LET_GO: Byte = 19
 
-  def isOne(action: Byte): Boolean = action >= PURSE && action <= DISMISS
+  def isOne(action: Byte): Boolean = action >= PURSE && action <= LET_GO
 
   /** What a client may send. */
   def isRequest(action: Byte): Boolean =
-    action == OPEN || action == BUY || action == DRINK || action == HIRE || action == DISMISS
+    action == OPEN || action == BUY || action == DRINK || action == HIRE || action == DISMISS || action == ADOPT ||
+      action == LET_GO
+}
+
+/** What a PETS says changed (design/mmo.md, *Pets*). */
+object PetChange {
+  /** Nothing: the pets as they stand, told to whoever they come into sight of, again now and then, and to their
+    * owner as they arrive through a gate or a door. */
+  val SYNC: Byte = 0
+  /** Bought just now, into [60]'s place: [39]. */
+  val ADOPTED: Byte = 1
+  /** Let go just now, from [60]'s place: [39] was there. */
+  val LET_GO: Byte = 2
+
+  def isOne(change: Byte): Boolean = change >= SYNC && change <= LET_GO
+
+  def nameOf(change: Byte): String = change match {
+    case SYNC => "sync"
+    case ADOPTED => "adopted"
+    case LET_GO => "let go"
+    case _ => "unknown"
+  }
 }
 
 /** What a HIRELING says changed (design/mmo.md, *Hirelings*). */
@@ -116,8 +150,11 @@ object GoldSource {
   /** The pit's book paid the player: their stakes back with what they won, or what was left of an offer, or
     * everything back from a bout with no winner. The packet's amount is how much, and where they stand. */
   val BOOK: Byte = 9
+  /** The player bought a pet at a shop: the packet's amount is what it cost, its item the pet (a `PetDef`'s id),
+    * and where the shopkeeper's cell (design/mmo.md, *Pets*). */
+  val ADOPTED: Byte = 10
 
-  def isOne(source: Byte): Boolean = source >= SYNC && source <= BOOK
+  def isOne(source: Byte): Boolean = source >= SYNC && source <= ADOPTED
 
   /** Did the purse grow by the packet's amount? */
   def isGain(source: Byte): Boolean = source == GROUND || source == QUEST || source == CHEST || source == BOOK
@@ -168,8 +205,10 @@ object ShopRefusal {
   val PARTY_FULL: Byte = 7
   /** A hire: the town wants the player, and none of its people will work for them. */
   val WANTED: Byte = 8
+  /** A pet: as many follow the player already as follow anyone (Pet.MostAtOnce: design/mmo.md, *Pets*). */
+  val PETS_FULL: Byte = 9
 
-  def isOne(why: Byte): Boolean = why >= TOO_FAR && why <= WANTED
+  def isOne(why: Byte): Boolean = why >= TOO_FAR && why <= PETS_FULL
 
   def nameOf(why: Byte): String = why match {
     case TOO_FAR => "by no shopkeeper"
@@ -181,41 +220,46 @@ object ShopRefusal {
     case HAD_ENOUGH => "had enough"
     case PARTY_FULL => "as many hired as walk with anyone"
     case WANTED => "wanted by the town"
+    case PETS_FULL => "as many pets as follow anyone"
     case _ => "unknown"
   }
 }
 
 /**
- * Gold in the MMO's world (design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*, *Hirelings*): the server's
+ * Gold in the MMO's world (design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*, *Hirelings*, *Pets*): the server's
  * word on a player's purse, to that player alone; gold lying on the ground and its taking, and where the zone's
  * chest stands and its opening, to whoever is in sight of them; a client asking to open the chest, to buy
  * something at a shop, to be poured a drink at a tavern or to hire one of a town's people (and to let them go),
- * and the server refusing; a drink drunk, to whoever is in sight of the drinker; and a hireling as their hire
- * stands, to their hirer alone. By TCP.
+ * and the server refusing; a drink drunk, to whoever is in sight of the drinker; a hireling as their hire
+ * stands, to their hirer alone; a pet bought at a shop or let go; and the pets following a player, to them and
+ * whoever is in sight of them. By TCP (a PETS that says who someone in sight is again, by datagram too).
  *
  * {{{
  * [21]     action (GoldAction)
  * [22]     PURSE: what the gold came from, or went to (GoldSource); CHEST: how many of its guards are
  *          alive; REFUSED: why (ChestRefusal); BUY_REFUSED, DRINK_REFUSED, HIRE_REFUSED: why (ShopRefusal);
- *          DRANK: how drunk the drinker is now (Tavern's level); HIRELING: what changed (HireChange)
+ *          DRANK: how drunk the drinker is now (Tavern's level); HIRELING: what changed (HireChange);
+ *          ADOPT_REFUSED: why (ShopRefusal); PETS: what changed (PetChange)
  * [23-26]  CHEST, OPENED, OPEN, REFUSED: the chest's number in its zone; PILE, TAKEN: the pile's
- * [27-30]  PURSE: all the player's gold now; PILE: how long ago it fell, in ms; BUY, DRINK, HIRE: the price
+ * [27-30]  PURSE: all the player's gold now; PILE: how long ago it fell, in ms; BUY, DRINK, HIRE, ADOPT: the price
  *          the player was shown
  * [31-34]  PURSE: how much of it was just earned, dropped or spent; OPENED: how much was in the chest;
  *          PILE, TAKEN: how much lies there, or lay
  * [35-36]  PURSE: where it was earned, dropped or spent (the gold lay, the giver stands, the chest stood,
  * [37-38]  the player fell, the shopkeeper or the barkeep stands); CHEST, OPENED, PILE, TAKEN: where it
- *          stands or lies; DRANK: where the drinker stands (x, then y)
+ *          stands or lies; DRANK, PETS: where the drinker or the pets' owner stands (x, then y)
  * [39]     BUY, BUY_REFUSED, a PURSE that SPENT: the item (its ItemType id); DRINK, DRINK_REFUSED, DRANK,
  *          a PURSE that DRANK: the drink (a Drink's id); HIRELING, a PURSE that HIRED: the look the hireling
- *          wears (a character's id)
+ *          wears (a character's id); ADOPT, ADOPT_REFUSED, a PURSE that ADOPTED: the pet (a PetDef's id); PETS:
+ *          the pet that changed
  * [40-43]  DRANK, a PURSE that DRANK: how long the drinker is drunk for now, in ms; HIRELING: how long the
  *          hire has left, in ms
  * [44-59]  HIRE, HIRE_REFUSED: the townsperson asked for; HIRELING: the id the hireling goes by in this zone
  *          (zero once the hire is over); zero otherwise
  * [60]     HIRELING, DISMISS: the hireling's place in their hirer's party (0 to Hireling.MostAtOnce - 1);
- *          zero otherwise
- * [61-63]  zero
+ *          PETS, LET_GO: the pet's place (0 to Pet.MostAtOnce - 1); zero otherwise
+ * [61-63]  PETS: the pets following the packet's player, a place a byte (a PetDef's id, 0 for an empty place:
+ *          Pet.pack); zero otherwise
  * }}}
  */
 class GoldPacket(
@@ -232,7 +276,8 @@ class GoldPacket(
     val item: Byte = 0,
     val drunkMs: Int = 0,
     val who: UUID = null,
-    val place: Byte = 0
+    val place: Byte = 0,
+    val pets: Int = 0
 ) extends Packet(PacketType.GOLD, sequenceNumber, playerId, timestamp) {
 
   def getAction: Byte = action
@@ -268,6 +313,10 @@ class GoldPacket(
   /** On a HIRELING or a DISMISS: the hireling's place in their hirer's party (Hireling.isPlace holds for a good
     * one: a client's is held to it). */
   def getPlace: Int = place
+  /** On a PETS: the pets following the packet's player, packed a place a byte (Pet.pack: Pet.unpack reads them). */
+  def getPets: Int = pets
+  /** On an ADOPT, an ADOPT_REFUSED, a PETS or a PURSE that ADOPTED: the pet (a PetDef's id). */
+  def getPet: Byte = item
 
   override def serialize(): Array[Byte] = {
     val buffer = SerializeUtil.acquireBuffer()
@@ -304,8 +353,10 @@ class GoldPacket(
     // [60] the hireling's place in their hirer's party
     buffer.put(place)
 
-    // [61-63] Reserved
-    buffer.put(new Array[Byte](3))
+    // [61-63] a player's pets, a place a byte
+    buffer.put(((pets >>> 16) & 0xFF).toByte)
+    buffer.put(((pets >>> 8) & 0xFF).toByte)
+    buffer.put((pets & 0xFF).toByte)
 
     buffer.array().clone()
   }
@@ -315,6 +366,7 @@ class GoldPacket(
       if (word == GoldSource.SPENT) s"GoldPacket{PURSE $total (-$amount for item $item) at ($x,$y)}"
       else if (word == GoldSource.DRANK) s"GoldPacket{PURSE $total (-$amount for drink $item, drunk ${drunkMs}ms) at ($x,$y)}"
       else if (word == GoldSource.HIRED) s"GoldPacket{PURSE $total (-$amount for a hireling as $item) at ($x,$y)}"
+      else if (word == GoldSource.ADOPTED) s"GoldPacket{PURSE $total (-$amount for pet $item) at ($x,$y)}"
       else s"GoldPacket{PURSE $total (+$amount) at ($x,$y)}"
     case GoldAction.CHEST => s"GoldPacket{CHEST #$chest at ($x,$y), $word guard(s)}"
     case GoldAction.OPENED => s"GoldPacket{OPENED #$chest at ($x,$y), $amount gold}"
@@ -330,6 +382,10 @@ class GoldPacket(
     case GoldAction.HIRE_REFUSED => s"GoldPacket{HIRE_REFUSED $who: ${ShopRefusal.nameOf(word)}}"
     case GoldAction.HIRELING => s"GoldPacket{HIRELING #$place ${HireChange.nameOf(word)}: $who as $item, ${drunkMs}ms left}"
     case GoldAction.DISMISS => s"GoldPacket{DISMISS #$place}"
+    case GoldAction.ADOPT => s"GoldPacket{ADOPT pet $item for $total}"
+    case GoldAction.ADOPT_REFUSED => s"GoldPacket{ADOPT_REFUSED pet $item: ${ShopRefusal.nameOf(word)}}"
+    case GoldAction.PETS => s"GoldPacket{PETS ${PetChange.nameOf(word)} #$place ($item) at ($x,$y): ${(pets >>> 16) & 0xFF}/${(pets >>> 8) & 0xFF}/${pets & 0xFF}}"
+    case GoldAction.LET_GO => s"GoldPacket{LET_GO #$place}"
     case _ => s"GoldPacket{REFUSED #$chest: ${ChestRefusal.nameOf(word)}}"
   }
 }
@@ -420,6 +476,30 @@ object GoldPacket {
   /** A client letting the hireling in `place` of its party go. */
   def dismiss(sequenceNumber: Int, playerId: UUID, place: Int): GoldPacket =
     new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.DISMISS, place = place.toByte)
+
+  /** A client asking the shopkeeper it stands by for `pet` (a PetDef's id), at the `price` it was shown
+    * (design/mmo.md, *Pets*). */
+  def adopt(sequenceNumber: Int, playerId: UUID, pet: Byte, price: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.ADOPT, 0, 0, price, 0, 0, 0, pet)
+
+  /** The server refusing to sell `pet`, and why (ShopRefusal). */
+  def adoptRefused(sequenceNumber: Int, playerId: UUID, pet: Byte, why: Byte): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.ADOPT_REFUSED, why, 0, 0, 0, 0, 0, pet)
+
+  /** The server's word on `playerId`'s purse as they buy `pet` for `spent` from the shopkeeper standing at (x, y):
+    * all they have left. */
+  def adoptedPurse(sequenceNumber: Int, playerId: UUID, total: Int, spent: Int, pet: Byte, x: Int, y: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.PURSE, GoldSource.ADOPTED, 0, total, spent, x, y, pet)
+
+  /** The pets following `playerId`, standing at (x, y) (`places` packed by Pet.pack), and what changed: `change`
+    * (PetChange) of `pet` in `place`. To them and whoever is in sight of them. */
+  def pets(sequenceNumber: Int, playerId: UUID, places: Int, change: Byte, place: Int, pet: Byte, x: Int, y: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.PETS, change, 0, 0, 0, x, y, pet,
+      place = place.toByte, pets = places)
+
+  /** A client letting the pet in `place` go. */
+  def letGo(sequenceNumber: Int, playerId: UUID, place: Int): GoldPacket =
+    new GoldPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, GoldAction.LET_GO, place = place.toByte)
 
   /** `playerId` has just drunk `drink` standing at (x, y), and is now `level` drunk (Tavern's) for `drunkMs`:
     * to whoever is in sight of them. */

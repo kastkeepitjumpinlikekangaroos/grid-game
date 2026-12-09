@@ -72,6 +72,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
   private val landmarks = new LandmarkPainter(ctx)
   // What makes a zone of the MMO's world a place that lives: its wildlife, and the shadows of its clouds
   private val wildlife = new WildlifePainter(ctx)
+  // The MMO's pets, ours and everyone's in sight, following whoever they belong to
+  private val pets = new PetPainter(ctx)
   private val cloudShadows = new CloudShadowPainter(ctx)
   private val abilityBar = new AbilityBarPainter(ctx)
   private val chat = new ChatPainter(ctx)
@@ -99,6 +101,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     panel.onDrink = d => client.orderDrink(d)
     panel.onHire = who => { val folk = client.getPlayers.get(who); if (folk != null) client.hireFolk(folk) }
     panel.onDismiss = who => client.dismissHireling(who)
+    panel.onAdopt = pet => client.adoptPet(pet)
+    panel.onLetGo = place => client.letGoPet(place)
     panel
   }
   /** The card of a tavern's pit (the MMO's: design/mmo.md, *The tavern's pit*), B in a tavern (the match's window hands
@@ -474,6 +478,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     landmarks.beginFrame(world, dt, localVX, localVY)
     // The world's wildlife: a frame of it, and those on the ground filed among the walls and the players
     wildlife.beginFrame(world, dt)
+    // ...and the pets in sight, each walked after its owner and filed among the walls and the players
+    pets.beginFrame(world, dt)
     // ...and the shade of the clouds going over
     cloudShadows.cast()
 
@@ -515,6 +521,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     chests.drawGroundMarks()
     goldPiles.drawGroundMarks()
     wildlife.drawGround()
+    pets.drawGround()
     players.drawGroundMarks()
 
     gpuMark("ground marks")
@@ -553,6 +560,8 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
     landmarks.drawRest()
     // ...and what of the wildlife is in the air, over all that stands
     wildlife.drawAir()
+    // ...and the pets' puffs, and the hearts over the happy ones
+    pets.drawOver()
 
     gpuMark("depth pass")
 
@@ -925,6 +934,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
         case EntityCollector.TYPE_CHEST => chests.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.ChestSeen])
         case EntityCollector.TYPE_GOLD => goldPiles.draw(entry.ref.asInstanceOf[com.gridgame.client.game.Gold.Pile])
         case EntityCollector.TYPE_WILDLIFE => wildlife.drawOne(entry.vx.toInt)
+        case EntityCollector.TYPE_PET => pets.drawOne(entry.vx.toInt)
         case EntityCollector.TYPE_LOCAL_DEATH => // handled by drawDeaths
         case _ =>
       }
@@ -965,6 +975,7 @@ class GLGameRenderer(val client: GameClient, clock: FrameClock = FrameClock.Syst
       ItemSprites.dispose()
       LandmarkSprites.dispose()
       WildlifeSprites.dispose()
+      PetSprites.dispose()
       zoneMap.dispose()
       GLSpriteGenerator.clearCache()
       initialized = false

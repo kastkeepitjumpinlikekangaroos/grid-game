@@ -52,6 +52,9 @@ scala_library(
     # The MMO's shops: a keeper selling for gold, refused for each reason, two at once buying one; no items on a
     # building's floor, no fence across a door
     ("shops_test", "ShopsTest.scala", []),
+    # The MMO's pets: a town's pet adopted at its shop, refused for each reason, three at once, let go; kept through a
+    # death, carried through a gate and across the control link; told to whoever is in sight of their owner
+    ("pets_test", "PetsTest.scala", []),
     # The MMO's taverns: a beer poured and drunk, how drunk adding up and wearing off, a death sobering, a door carrying it
     ("taverns_test", "TavernsTest.scala", []),
     # The MMO's townsfolk: a town settled, asleep and strolling, its peace broken, the wanted hunted down round walls, forgiven

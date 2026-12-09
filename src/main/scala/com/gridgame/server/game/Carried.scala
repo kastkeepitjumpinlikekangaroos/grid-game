@@ -7,7 +7,8 @@ import com.gridgame.common.model.{Player, QuestLog}
  * *Crossing*; plans/mmo-scale-3-regions.md, *What is carried*): their character and health, every timed
  * effect on them, what they carry, each attack's clock and R's, their kills and deaths, their quests
  * (every one taken or handed in, with its kills: design/mmo.md, *Quests*), their gold (*Gold*), whoever
- * walks with them on an escort, by their health (*Escorts*), and what they have drunk (*Taverns*). Made by the
+ * walks with them on an escort, by their health (*Escorts*), what they have drunk (*Taverns*), whoever walks
+ * with them for hire (*Hirelings*), and the pets that follow them (*Pets*). Made by the
  * zone they leave as they step onto its pad (`Crossings.carry`), sent across the control link as JSON
  * (cluster/ZoneSpec), and put back on them by the zone they arrive in (`Carried.restore`).
  *
@@ -64,14 +65,18 @@ final case class Carried(
     drunkMs: Long = 0L,
     // Whoever walks with them for hire (design/mmo.md, *Hirelings*): each by their place in the party, the look
     // they wear, how long their hire has left and their health; none for nobody
-    hires: Seq[CarriedHire] = Nil) {
+    hires: Seq[CarriedHire] = Nil,
+    // The pets following them (design/mmo.md, *Pets*): a pet's id a place (Pet.MostAtOnce of them), 0 for an empty
+    // one; none for nobody
+    pets: Seq[Byte] = Nil) {
 
   override def toString: String =
     s"Carried{character $character, health $health, ${kills}k/${deaths}d, ${items.size} item(s)" +
       s"${if (quests.nonEmpty) s", ${quests.size} quest(s)" else ""}${if (gold > 0) s", $gold gold" else ""}" +
       s"${if (escort > 0) s", someone walking with them ($escort health)" else ""}" +
       s"${if (drunkMs > 0) s", drunk for ${drunkMs / 1000}s" else ""}" +
-      s"${if (hires.nonEmpty) hires.mkString(", ", ", ", "") else ""}}"
+      s"${if (hires.nonEmpty) hires.mkString(", ", ", ", "") else ""}" +
+      s"${if (pets.exists(_ != 0)) s", pets ${pets.mkString("/")}" else ""}}"
 }
 
 /** One of a player's hirelings as they cross with them (design/mmo.md, *Hirelings*): their place in the party
@@ -105,10 +110,11 @@ object Carried {
   private def left(until: Long, now: Long): Long = Math.max(0L, until - now)
 
   /** What `p` carries through a gate at `now`, with these items, clocks, tally, quests, gold, whoever
-    * walks with them (their health), how long they are drunk for, and whoever walks with them for hire. */
+    * walks with them (their health), how long they are drunk for, whoever walks with them for hire, and their
+    * pets. */
   private[game] def of(p: Player, now: Long, items: Seq[Byte], clocks: AttackClocks, kills: Int, deaths: Int,
                        quests: Seq[QuestLog.Entry] = Nil, gold: Int = 0, escort: Int = 0, drunkMs: Long = 0L,
-                       hires: Seq[CarriedHire] = Nil): Carried =
+                       hires: Seq[CarriedHire] = Nil, pets: Seq[Byte] = Nil): Carried =
     Carried(
       character = p.getCharacterId,
       health = p.getHealth,
@@ -143,7 +149,8 @@ object Carried {
       gold = gold,
       escort = escort,
       drunkMs = drunkMs,
-      hires = hires)
+      hires = hires,
+      pets = pets)
 
   /** Put what `c` says back on `p` at `now`: its effects, as long as each had left, on this server's
     * clock. Items, clocks, the tally, the quests, the gold and the drink are the zone's to put back

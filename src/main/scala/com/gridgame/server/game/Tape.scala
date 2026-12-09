@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * | `Left(player)` | `place`, `standDownTheGone`: a listener gone | forgets them: out of their cell's row, told nothing more |
  * | `Turned(player, from, cell)` | `place`: a listener's cell changed (`from` Nowhere: they arrived) | moves them to `cell`, notes they turned this tick |
  * | `ToPlayer(player, bytes, tcp)` | `showWhatCameIntoSight`: a turned listener's SIGHT, then what came into their sight (who stands there, what lies there); and `alsoTo` | sends it to them by the transport named |
- * | `Introduce(subject, here, was, who, how)` | `makeKnown`: `subject` stepped from `was` to `here` | `who` then `how` (a join, a state) to whoever is in sight of `here` and not `was`, and to whoever turned this tick from a cell that didn't see `was` and now sees both |
+ * | `Introduce(subject, here, was, who, how, pets)` | `makeKnown`: `subject` stepped from `was` to `here` | `who` then `how` (a join, a state), and `pets` if any follow them (a GOLD PETS), to whoever is in sight of `here` and not `was`, and to whoever turned this tick from a cell that didn't see `was` and now sees both |
  * | `Gone(subject, was, here, bytes)` | `makeKnown`: the OUT_OF_SIGHT | to whoever is in sight of `was` and not `here`, unless they turned this tick from a cell that didn't see `was` |
  * | `ToCell(cell, bytes, tcp, except, notTo, notTo2)` | `sayAgain`, `handOut`: everything said, where it was said | to whoever is in sight of `cell` but `except`; by datagram never to `notTo` or `notTo2`, who have it by TCP (`ToPlayer`) |
  *
@@ -63,6 +63,7 @@ private[server] final class Tape {
   private[game] var notTo2 = new Array[UUID](Start)
   private[game] var data = new Array[Array[Byte]](Start)
   private[game] var data2 = new Array[Array[Byte]](Start)
+  private[game] var data3 = new Array[Array[Byte]](Start)
   private[game] var tcp = new Array[Boolean](Start)
   private[game] var player = new Array[Player](Start)
 
@@ -114,15 +115,16 @@ private[server] final class Tape {
     toOne += 1 + 16
   }
 
-  /** `subject` stepped from `was` into `here`: who and how they are. */
-  def introduce(subject: UUID, here: Int, was: Int, who: Array[Byte], how: Array[Byte]): Unit = {
+  /** `subject` stepped from `was` into `here`: who and how they are, and the pets that follow them (null: none). */
+  def introduce(subject: UUID, here: Int, was: Int, who: Array[Byte], how: Array[Byte], pets: Array[Byte] = null): Unit = {
     val i = next(Introduce)
     id(i) = subject
     cell(i) = here
     other(i) = was
     data(i) = who
     data2(i) = how
-    toEvery += 1 + 16 + 4 + 4 + 2 + who.length + 2 + how.length
+    data3(i) = pets
+    toEvery += 1 + 16 + 4 + 4 + 2 + who.length + 2 + how.length + (if (pets != null) 2 + pets.length else 0)
   }
 
   /** `subject` stepped out of `was` into `here`: that they are out of sight. */
@@ -155,6 +157,7 @@ private[server] final class Tape {
     notTo2 = java.util.Arrays.copyOf(notTo2, n)
     data = java.util.Arrays.copyOf(data, n)
     data2 = java.util.Arrays.copyOf(data2, n)
+    data3 = java.util.Arrays.copyOf(data3, n)
     tcp = java.util.Arrays.copyOf(tcp, n)
     player = java.util.Arrays.copyOf(player, n)
   }
@@ -184,6 +187,7 @@ private[server] final class Tape {
     java.util.Arrays.fill(notTo2.asInstanceOf[Array[AnyRef]], 0, size, null)
     java.util.Arrays.fill(data.asInstanceOf[Array[AnyRef]], 0, size, null)
     java.util.Arrays.fill(data2.asInstanceOf[Array[AnyRef]], 0, size, null)
+    java.util.Arrays.fill(data3.asInstanceOf[Array[AnyRef]], 0, size, null)
     java.util.Arrays.fill(player.asInstanceOf[Array[AnyRef]], 0, size, null)
     size = 0
     toEvery = 0L

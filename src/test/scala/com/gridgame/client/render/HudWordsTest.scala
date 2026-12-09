@@ -3,7 +3,7 @@ package com.gridgame.client.render
 import com.gridgame.client.game.{ArenaShown, Gold, Pits, Quests, ZoneChange}
 import com.gridgame.client.i18n.Messages
 import com.gridgame.client.render.hud.RegionPainter
-import com.gridgame.common.model.{Arena, ItemType, QuestDef, Tavern, WaveWord}
+import com.gridgame.common.model.{Arena, ItemType, Pet, QuestDef, Tavern, WaveWord}
 import com.gridgame.common.protocol.{ArenaPacket, CrossingWord}
 import org.junit.Assert._
 import org.junit.Test
@@ -37,13 +37,23 @@ class HudWordsTest {
   }
 
   @Test def everyNoticeOfTheGoldAShopATavernAHireAndAPartyIsInEveryLanguage(): Unit = inEvery {
-    val kinds = (Gold.Opened to Gold.PartyYouLeft).map(_.toByte)
+    val kinds = (Gold.Opened to Gold.PetLetGo).map(_.toByte)
     kinds.flatMap { k =>
       Seq(
         s"gold notice $k with a name" -> new Gold.Notice(k, 250, "Bob", 0L, ItemType.Shield, null).text,
         s"gold notice $k with nobody's" -> new Gold.Notice(k, 250, null, 0L, ItemType.Heart, null).text,
         s"gold notice $k of a drink" -> new Gold.Notice(k, 5, "Old Tom", 0L, null, Tavern.Drinks.head).text)
     }
+  }
+
+  @Test def everyPetAndThePetCardsWordsAreInEveryLanguage(): Unit = inEvery {
+    // (design/mmo.md, *Pets*: what a shop's pet card says, and each pet's name and what its row says of it)
+    val card = Seq("Pets", "Adopt", "Let go", "Press again", "Goods", "An empty place", "Each town’s shop has its own", "Close")
+      .map(k => s"the pet card's '$k'" -> Messages.t(k)) :+ ("your pets" -> Messages.t("YOUR PETS {0}/{1}", "2", "3"))
+    val pets = Pet.all.flatMap(p => Seq(s"pet ${p.key}" -> com.gridgame.client.i18n.I18n.petName(p),
+      s"pet ${p.key}'s row" -> com.gridgame.client.i18n.I18n.petDesc(p)))
+    // (a pet's words are content, looked up with the English to fall back on: `tOr` tells the ear of a miss too)
+    card ++ pets
   }
 
   @Test def everyWordOfThePitsBookEveryRefusalKindAndOddsIsInEveryLanguage(): Unit = inEvery {

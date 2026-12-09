@@ -60,6 +60,8 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --drunk      # us smashed (the view swaying,
  *                                                                  # wobbling and doubling, bubbles up the screen)
  *                                                                  # and everyone drunk, swaying, hiccupping, drinking
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --mmo --pets # the MMO's pets: us and every
+ *                                                                  # player followed by three, walked as they go
  *
  * Drives the real GLGameRenderer the way the client does — a GLFW window at the client's
  * size, frames driven by a JavaFX AnimationTimer on the FX thread — over a fabricated
@@ -335,6 +337,15 @@ class RenderBenchApp extends Application {
     if (withDrunk) {
       client.drunk.heard(com.gridgame.common.model.Tavern.Smashed, System.currentTimeMillis() - 30000L)
       client.drunkUntil = System.currentTimeMillis() + 3600000L
+    }
+    // --pets, with --mmo, puts the MMO's pets in the frame (design/mmo.md, *Pets*; render/CLAUDE.md, *The MMO's pets*):
+    // us and every player followed by three, the fourteen by turns, walked after them as they step about (their
+    // trails, their gaits, gathering as they stand, puffs and hearts). Off by default, like the rest.
+    if (args.contains("--pets") && args.contains("--mmo")) {
+      import com.gridgame.common.model.Pet
+      def three(i: Int): Array[Byte] = Array.tabulate(Pet.MostAtOnce)(k => Pet.all((i * Pet.MostAtOnce + k) % Pet.all.size).id)
+      client.holdPets(three(0))
+      players.zipWithIndex.foreach { case (p, i) => client.holdPetsOf(p.getId, three(i + 1)) }
     }
 
     // Items scattered nearby

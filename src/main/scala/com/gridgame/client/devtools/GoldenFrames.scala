@@ -731,7 +731,7 @@ object GoldenFrames {
     // HUD, the name plates, health bars and damage numbers as they were
     Scene("meadow_zoomed", "the_meadow.json", (60, 30), s => everything(s, withEffects = true), zoom = 200)
   ) ++ mobScenes ++ questScenes ++ goldScenes ++ townScenes ++ buildingScenes ++ shopScenes ++ tavernScenes ++ pitScenes ++
-    hireScenes ++ rockScenes ++ wonderScenes ++ zoneMapScenes ++ adventureScenes
+    hireScenes ++ petScenes ++ rockScenes ++ wonderScenes ++ zoneMapScenes ++ adventureScenes
 
   /** The zone's map Tab holds up in the MMO's world, where a match has its scoreboard (render/hud/ZoneMapPainter;
     * design/mmo.md, *The zone's map*): each zone's from beside its first quest giver in its town, its second quest
@@ -887,6 +887,87 @@ object GoldenFrames {
     * their hire, and someone else's hireling by a player of the town; a party of six round us, the tracker's row a
     * bar each; our own's card with Dismiss waiting for its second press; and at a camp of rats with us, a blow of
     * theirs in the air. */
+  /** The MMO's pets (design/mmo.md, *Pets*): three of ours gathered round us before the Citadel's tavern; another
+    * player's three that float and flutter beside them; every one of the fourteen, three to a player, round us in the
+    * town; and in the Citadel's shop, its keeper's card turned to its pets (one of ours, and all three places taken with
+    * a Let go pressed once), and a pet just adopted (its puff and hearts, the notice). */
+  private def petScenes: Seq[Scene] = {
+    import com.gridgame.client.game.Gold
+    def inTheWorld(s: Stage, zone: String): Unit = {
+      s.client.isMmoMode = true
+      s.client.zoneHere = zone
+      s.beforeFrame = () => ()
+    }
+    def place(s: Stage, dx: Int, dy: Int): (Int, Int) =
+      s.open.minBy { case (x, y) => (x - s.home._1 - dx) * (x - s.home._1 - dx) + (y - s.home._2 - dy) * (y - s.home._2 - dy) }
+    def pets(keys: String*): Array[Byte] = keys.map(k => Pet.all.find(_.key == k).get.id).toArray
+    /** Another player in sight, named `name`, playing `look`, followed by these pets. */
+    def owner(s: Stage, n: Int, name: String, look: CharacterId, at: (Int, Int), kept: Array[Byte]): Player = {
+      val id = new UUID(0L, 1300L + n)
+      val p = new Player(id, name, new Position(at._1, at._2), Player.generateColorFromUUID(id), 100)
+      p.setCharacterId(look.id)
+      p.setDirection(Direction.Left)
+      s.client.getPlayers.put(id, p)
+      s.client.holdPetsOf(id, kept)
+      p
+    }
+    val citadel = WorldRegistry.mmoZoneFile("citadel")
+    val shop = WorldRegistry.mmoZoneFile("citadel_shop")
+    val flint = NpcDef.keeperOf("citadel_shop").key
+    def card(s: Stage, pressLetGo: Int = -1): Unit = s.overHud = (r, _, _, _) => {
+      r.quests.openPets(s.giver)
+      if (pressLetGo >= 0) r.quests.activate(QuestPanel.BuyBase + 1 + pressLetGo)
+    }
+    Seq(
+      Scene("pets_gathered", citadel, AtADoor, s => {
+        inTheWorld(s, "citadel")
+        s.purse(640)
+        s.client.holdPets(pets("corgi", "kitten", "red_panda"))
+      }, door = "tavern", titled = false),
+      Scene("pets_floating", citadel, AtADoor, s => {
+        inTheWorld(s, "citadel")
+        s.purse(640)
+        s.client.holdPets(pets("ghost", "owlet", "dragon"))
+        owner(s, 0, "Annika", CharacterId.Samurai, place(s, 4, -1), pets("bot", "lamb", "axolotl"))
+      }, door = "tavern", titled = false),
+      Scene("pets_all", citadel, AtADoor, s => {
+        inTheWorld(s, "citadel")
+        s.purse(640)
+        s.client.holdPets(pets("corgi", "penguin", "hedgehog"))
+        owner(s, 0, "Annika", CharacterId.Samurai, place(s, 5, -2), pets("turtle", "ghost", "bot"))
+        owner(s, 1, "Bram", CharacterId.Ranger, place(s, -5, 2), pets("dragon", "fennec", "owlet"))
+        owner(s, 2, "Cass", CharacterId.Monk, place(s, 3, 4), pets("kitten", "frog", "lamb"))
+        owner(s, 3, "Dov", CharacterId.Bard, place(s, -3, -4), pets("red_panda", "axolotl", "corgi"))
+      }, door = "tavern", titled = false),
+      Scene("pet_card", shop, AtTheGiver, s => {
+        inTheWorld(s, "citadel_shop")
+        s.purse(1254)
+        s.client.holdPets(pets("kitten"))
+        card(s)
+      }, giver = flint, titled = false),
+      Scene("pet_card_full", shop, AtTheGiver, s => {
+        inTheWorld(s, "citadel_shop")
+        s.purse(320)
+        s.client.holdPets(pets("corgi", "frog", "ghost"))
+        card(s, pressLetGo = 1)
+      }, giver = flint, titled = false),
+      Scene("pet_adopted", shop, AtTheGiver, s => {
+        inTheWorld(s, "citadel_shop")
+        s.purse(754)
+        s.client.holdPets(pets("kitten", "corgi"))
+        s.client.petAdopted = new com.gridgame.client.game.Pets.Adoption(s.me, 1, T - 500L)
+        s.client.goldNotice = new Gold.Notice(Gold.Adopted, Pet.Price, "Corgi Pup", T - 500L)
+        card(s)
+      }, giver = flint, titled = false),
+      Scene("shop_card_pets", shop, AtTheGiver, s => {
+        inTheWorld(s, "citadel_shop")
+        s.purse(1254)
+        s.client.holdPets(pets("kitten"))
+        s.overHud = (r, _, _, _) => r.quests.openTalk(s.giver)
+      }, giver = flint, titled = false)
+    )
+  }
+
   private def hireScenes: Seq[Scene] = {
     import com.gridgame.client.game.Gold
     def inTheWorld(s: Stage): Unit = {

@@ -78,6 +78,8 @@ object TerrainTables {
     ZoneMaps.prepare(world)
     // ...and the wildlife's pictures, for a map that has any (a zone of the MMO's world)
     if (Wildlife.Fauna.of(world).homes.length > 0) WildlifeSprites.prepare()
+    // ...and the pets', for a map of the MMO's world (every zone of it has a gate, a building's inside its door)
+    if (world.gateCount > 0) PetSprites.prepare()
   }
 
   /** A map read from `path` (WorldLoader) and made ready to draw, on the thread that asks. */

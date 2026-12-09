@@ -81,6 +81,7 @@ object GameClient {
  *  - Gold             our gold in the MMO's world, and the zone's chest while it is in sight: opening it
  *  - Pits             a tavern's pit: its challenge and book as told, asking, a trip to its bout and back, watching
  *  - Fellows          our party of players in the MMO's world: as told, asking someone in, answering an ask, leaving
+ *  - Pets             the pets of the MMO's world: ours and everyone else's in sight, as told; adopting, letting go
  *
  * What is forgotten when is decided here: a new match, going back to the lobby browser, the
  * connection dropping, a new life, and a gate into the next zone of the MMO's world (ZoneChange),
@@ -91,7 +92,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     extends Connection with MatchConnection with Lobby with Chat with Ranked with Records with MatchProgress with Opening
     with WorldState with LocalPlayer with LocalMovement with Attacks with Barriers with OtherPlayers
     with InSight with ZoneChange with Projectiles with Items with Traps with EventAnimations with ProblemReports
-    with Quests with Gold with Hires with Pits with Fellows with AdventureWaves {
+    with Quests with Gold with Hires with Pits with Fellows with AdventureWaves with Pets {
 
   @volatile var clientState: Int = ClientState.CONNECTING
 
@@ -203,6 +204,7 @@ class GameClient(private[game] val serverHost: String, private[game] val serverP
     forgetQuests()
     forgetGold()
     forgetHire()
+    forgetPets()
     forgetParty()
     forgetWaves()
     forgetWanted()

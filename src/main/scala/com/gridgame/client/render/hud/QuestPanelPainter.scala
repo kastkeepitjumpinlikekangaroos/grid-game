@@ -4,7 +4,7 @@ package hud
 import com.gridgame.client.gl.GLFontRenderer
 import com.gridgame.client.i18n.{I18n, Messages}
 import com.gridgame.common.{Constants, WorldRegistry}
-import com.gridgame.common.model.{CharacterDef, Escort, Hireling, NpcDef, QuestDef, QuestState, Shop, Tavern}
+import com.gridgame.common.model.{CharacterDef, Escort, Hireling, NpcDef, Pet, PetDef, QuestDef, QuestState, Shop, Tavern}
 
 /**
  * The quests' cards and a shop's (QuestPanel, which lays them out and says what each button does; design/mmo.md,
@@ -23,6 +23,12 @@ import com.gridgame.common.model.{CharacterDef, Escort, Hireling, NpcDef, QuestD
  *    item a shop sells (its picture in a well, its name and its price beside a coin, what it does under them, and Buy,
  *    gold while we have the gold and the room, dimmed while we haven't, the price in berry when it is the gold
  *    we lack), and at its foot our purse and how many items we carry (gold when it is all we may, as the tray's count is);
+ *    and Pets at its head, beside the keeper's name;
+ *  - **a shop's pets** stand there too (design/mmo.md, *Pets*): the keeper's portrait and name, the pet their shop sells
+ *    big in a well, breathing and blinking (happy as it is adopted), its name and price beside a coin, what it is, and
+ *    Adopt (gold while we have the gold and a place); then YOUR PETS and how many of the three, that each town's shop
+ *    has its own, and a row a place, its pet's face and name and Let go (red, asking for its second press), or an
+ *    empty place said so; at its foot our purse, Goods and Close;
  *  - **a tavern's bar** stands there too, the shop's card with the barkeep's portrait, name and words, a row
  *    for each drink it pours (its mug in a well, its name and its price beside a coin, what it is under them,
  *    and Drink, gold while we have the gold and haven't had enough), and at its foot our purse and how drunk
@@ -64,6 +70,14 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
   private var sEscort, sWithYou: String = _
   private var sBuy: String = _
   private var sDrink: String = _
+  // A shop's pets': the card's words, made once; the pet it was made for and its words; our pets' names, for the
+  // pets they were made for; how many we have, for the number it was made for
+  private var sPets, sAdopt, sLetGo, sLetGoAgain, sGoods, sEmptyPlace, sEachTown, sPetPrice: String = _
+  private var petFor: PetDef = _
+  private var sPetName, sPetDesc = ""
+  private val ourNames = new Array[String](Pet.MostAtOnce)
+  private val ourNamesFor = new Array[Byte](Pet.MostAtOnce)
+  private var petsCountFor = -1; private var sYourPets = ""
   // A hire's: the card's words, made once; whose look and whether ours they were made for; how long is left,
   // made again as the second changes; and why a hire can't be had, as last made
   private var sHireTitle, sHireBody, sHireRole, sHireButton, sWithYouTitle, sOwnBody, sOwnRole, sDismiss, sDismissAgain,
@@ -138,6 +152,14 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     sHiredEyebrow = Messages.t("HIRED")
     sHireTerm = Messages.t("Gone if you leave the world")
     sHirePrice = GoldPainter.grouped(Hireling.Price)
+    sPets = Messages.t("Pets")
+    sAdopt = Messages.t("Adopt")
+    sLetGo = Messages.t("Let go")
+    sLetGoAgain = Messages.t("Press again")
+    sGoods = Messages.t("Goods")
+    sEmptyPlace = Messages.t("An empty place")
+    sEachTown = Messages.t("Each town’s shop has its own")
+    sPetPrice = GoldPainter.grouped(Pet.Price)
     var d = 0
     while (d < Tavern.Drinks.size) {
       val t = Tavern.Drinks(d)
@@ -180,6 +202,7 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     else if (panel.isHire) drawHire(screenW, screenH)
     else if (panel.isShop) drawShop(screenW, screenH)
     else if (panel.isTavern) drawTavern(screenW, screenH)
+    else if (panel.isPets) drawPets(screenW, screenH)
     else drawLog(screenW, screenH)
   }
 
@@ -455,11 +478,16 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
     beginShapes()
     shapeBatch.strokeLine(left, panel.footY - 6f, px + pw - Pad, panel.footY - 6f, 1f, 1f, 1f, 1f, 0.08f)
     button(Primary, gold = false)
+    // ...and its pets, at its head
+    button(Secondary, gold = false)
+    pawPrint(panel.x(Secondary) + 18f, panel.y(Secondary) + panel.h(Secondary) / 2f, 1f)
 
     beginSprites()
     val nameX = left + HeadH + 14f
-    fontMedium.drawText(spriteBatch, sKeeperName, nameX, fontMedium.digitsCentredOn(panel.headY + 19f), GoldTextR, GoldTextG, GoldTextB, 1f)
-    fontSmall.drawText(spriteBatch, sKeeperRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f), MutedR, MutedG, MutedB, 1f)
+    val nameRoom = panel.x(Secondary) - 10f - nameX
+    fitted(fontMedium, sKeeperName, nameX, panel.headY + 19f, nameRoom, GoldTextR, GoldTextG, GoldTextB)
+    fitted(fontSmall, sKeeperRole, nameX, panel.headY + 42f, nameRoom, MutedR, MutedG, MutedB)
+    label(Secondary, sPets, TextR, TextG, TextB, key = null, font = fontSmall, inset = 12f)
     i = 0
     while (i < body.length) {
       fontBody.drawText(spriteBatch, body(i), left, fontBody.digitsCentredOn(panel.bodyY + i * LineH + LineH / 2f), BodyR, BodyG, BodyB, 1f)
@@ -498,6 +526,176 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
       if (full) GoldTextR else MutedR, if (full) GoldTextG else MutedG, if (full) GoldTextB else MutedB, 1f)
     label(Primary, sClose, TextR, TextG, TextB, key = "Esc")
   }
+
+  // ── A shop's pets ──────────────────────────────────────────────────────
+
+  private def drawPets(screenW: Int, screenH: Int): Unit = {
+    val who = panel.who
+    if (who ne shopFor) {
+      shopFor = who
+      sKeeperName = I18n.npcName(who)
+      sKeeperRole = I18n.npcRole(who)
+      sGreeting = I18n.npcGreeting(who)
+    }
+    val pet = panel.petForSale
+    if (pet ne petFor) {
+      petFor = pet
+      sPetName = if (pet != null) I18n.petName(pet) else ""
+      sPetDesc = if (pet != null) I18n.petDesc(pet) else ""
+    }
+    val gold = client.gold
+    if (gold != shopPurseFor) { shopPurseFor = gold; sShopPurse = GoldPainter.grouped(gold) }
+    val ours = client.ourPets
+    val have = Pet.count(ours)
+    if (have != petsCountFor) {
+      petsCountFor = have
+      sYourPets = Messages.t("YOUR PETS {0}/{1}", have.toString, Pet.MostAtOnce.toString)
+    }
+    var i = 0
+    while (i < Pet.MostAtOnce) {
+      if (ours(i) != ourNamesFor(i) || ourNames(i) == null) {
+        ourNamesFor(i) = ours(i)
+        val p = Pet.get(ours(i))
+        ourNames(i) = if (p != null) I18n.petName(p) else ""
+      }
+      i += 1
+    }
+    val full = have >= Pet.MostAtOnce
+    val poor = gold < Pet.Price
+    val contentW = panel.talkWidth(screenW.toFloat) - Pad * 2
+    val heroWell = PetHeroH - 8f
+    val textX0 = Pad + heroWell + 14f
+    val desc = lines.wrap(sPetDesc, contentW - (textX0 - Pad), fontBody, measureBody)
+    val trayTop = TrayBottom + SlotSize + TrayPadY * 2
+    panel.layoutPets(screenW.toFloat, screenH.toFloat, desc.length, LineH, trayTop + 18f, ours)
+    val px = panel.panelX; val py = panel.panelY; val pw = panel.panelW; val ph = panel.panelH
+    val left = px + Pad
+
+    style.glass(px, py, pw, ph, 16f, 1f, solid = true)
+    shapeBatch.strokeRoundedRectSmooth(px, py, pw, ph, 16f, 1.5f, GoldR, GoldG, GoldB, 0.55f, 0.25f)
+    style.well(left, panel.headY, HeadH, HeadH, 12f)
+    style.bust(who.look.id, left + 4f, panel.headY + 4f, HeadH - 8f)
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.ruleY, px + pw - Pad, panel.ruleY, 1f, 1f, 1f, 1f, 0.08f)
+    // The pet for sale: big in its well, breathing, blinking now and then, happy as we adopt one
+    val heroH = panel.petHeroH
+    val wy = panel.goodsY + (heroH - heroWell) / 2f
+    style.well(left, wy, heroWell, heroWell, 14f)
+    if (pet != null) {
+      val adoption = client.petAdopted
+      val happy = adoption != null && adoption.owner == client.getLocalPlayerId && frameTimeMs - adoption.atMs < 2200L &&
+        frameTimeMs >= adoption.atMs
+      val pose = if (happy) PetSprites.Happy
+        else if (frameTimeMs % 3400L < 140L) PetSprites.Blink
+        else if (frameTimeMs % 9000L > 6000L) PetSprites.Sit
+        else PetSprites.Stand
+      portrait(pet, pose, left, wy, heroWell, (frameTimeMs % 1800L) / 1800f)
+    }
+    button(BuyBase, gold = !full && !poor && pet != null)
+    // Our places: a hairline over each, Let go on each with a pet in it
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.bodyY - 6f, px + pw - Pad, panel.bodyY - 6f, 1f, 1f, 1f, 1f, 0.08f)
+    i = 0
+    while (i < Pet.MostAtOnce) {
+      val ry = panel.bodyY + PetsHeadH + i * PetRowH
+      val icon = PetRowH - 10f
+      style.well(left, ry + 5f, icon, icon, 10f)
+      val p = Pet.get(ours(i))
+      if (p != null) {
+        portrait(p, if (frameTimeMs % 4100L < 140L + i * 30L && frameTimeMs % 4100L > i * 30L) PetSprites.Blink else PetSprites.Stand,
+          left, ry + 5f, icon, 0f)
+        if (panel.letGoArmedOn(i)) armedButton(BuyBase + 1 + i) else abandonButton(BuyBase + 1 + i, armed = false)
+      } else {
+        beginShapes()
+        pawPrint(left + icon / 2f, ry + 5f + icon / 2f, 0.35f)
+      }
+      i += 1
+    }
+    beginShapes()
+    shapeBatch.strokeLine(left, panel.footY - 6f, px + pw - Pad, panel.footY - 6f, 1f, 1f, 1f, 1f, 0.08f)
+    button(Primary, gold = false)
+    button(Secondary, gold = false)
+
+    beginSprites()
+    val nameX = left + HeadH + 14f
+    fitted(fontMedium, sKeeperName, nameX, panel.headY + 19f, px + pw - Pad - nameX, GoldTextR, GoldTextG, GoldTextB)
+    fontSmall.drawText(spriteBatch, sKeeperRole, nameX, fontSmall.digitsCentredOn(panel.headY + 42f), MutedR, MutedG, MutedB, 1f)
+    // the pet's name, and its price on its line beside a coin (berry when it is the gold we lack); what it is under them
+    val coin = ItemSprites.coin
+    val textX = left + heroWell + 14f
+    val priceRight = px + pw - Pad
+    val pw2 = fontBody.measureWidth(sPetPrice)
+    val priceX = priceRight - pw2
+    val nameY = panel.goodsY + PetNameH / 2f + 4f
+    if (coin != null) spriteBatch.draw(coin, priceX - PriceCoin - 4f, nameY - PriceCoin / 2f, PriceCoin, PriceCoin, 1f, 1f, 1f,
+      if (poor) 0.55f else 1f)
+    fontBody.drawText(spriteBatch, sPetPrice, priceX, fontBody.digitsCentredOn(nameY),
+      if (poor) BerryR else GoldTextR, if (poor) BerryG else GoldTextG, if (poor) BerryB else GoldTextB, 1f)
+    fitted(fontMedium, sPetName, textX, nameY, priceX - PriceCoin - 14f - textX, TextR, TextG, TextB)
+    i = 0
+    while (i < desc.length) {
+      fontBody.drawText(spriteBatch, desc(i), textX, fontBody.digitsCentredOn(panel.goodsY + PetNameH + 4f + i * LineH + LineH / 2f),
+        MutedR, MutedG, MutedB, 1f)
+      i += 1
+    }
+    val can = !full && !poor && pet != null
+    label(BuyBase, sAdopt, if (can) OnGoldR else MutedR, if (can) OnGoldG else MutedG, if (can) OnGoldB else MutedB, key = null,
+      font = fontSmall)
+    // YOUR PETS n/3, and that each town has its own
+    val headCy = panel.bodyY + PetsHeadH / 2f - 2f
+    fontTiny.drawText(spriteBatch, sYourPets, left, fontTiny.digitsCentredOn(headCy),
+      if (full) GoldTextR else MutedR, if (full) GoldTextG else MutedG, if (full) GoldTextB else MutedB, 1f)
+    val eachW = fontTiny.measureWidth(sEachTown)
+    fontTiny.drawText(spriteBatch, sEachTown, px + pw - Pad - eachW, fontTiny.digitsCentredOn(headCy), MutedR, MutedG, MutedB, 0.8f)
+    i = 0
+    while (i < Pet.MostAtOnce) {
+      val ry = panel.bodyY + PetsHeadH + i * PetRowH
+      val icon = PetRowH - 10f
+      val tx = left + icon + 12f
+      if (ours(i) != 0) {
+        fitted(fontBody, ourNames(i), tx, ry + PetRowH / 2f, panel.x(BuyBase + 1 + i) - 12f - tx, TextR, TextG, TextB)
+        val armed = panel.letGoArmedOn(i)
+        label(BuyBase + 1 + i, if (armed) sLetGoAgain else sLetGo, if (armed) 1f else BerryR, if (armed) 1f else BerryG,
+          if (armed) 1f else BerryB, key = null, font = fontSmall)
+      } else fontBody.drawText(spriteBatch, sEmptyPlace, tx, fontBody.digitsCentredOn(ry + PetRowH / 2f), MutedR, MutedG, MutedB, 0.7f)
+      i += 1
+    }
+    // The foot: our purse, Goods and Close
+    val fy = panel.footY + ButtonH / 2f
+    if (coin != null) spriteBatch.draw(coin, left, fy - RewardCoin / 2f, RewardCoin, RewardCoin)
+    fontMedium.drawText(spriteBatch, sShopPurse, left + RewardCoin + 7f, fontMedium.digitsCentredOn(fy), GoldTextR, GoldTextG, GoldTextB, 1f)
+    label(Secondary, sGoods, TextR, TextG, TextB, key = null)
+    label(Primary, sClose, TextR, TextG, TextB, key = "Esc")
+  }
+
+  /** `pet` in pose `column` filling a well `size` square at (x, y), standing on its floor, bobbing by `beat` (0 to 1
+    * round). */
+  private def portrait(pet: PetDef, column: Int, x: Float, y: Float, size: Float, beat: Float): Unit = {
+    val region = PetSprites.region(pet, column)
+    if (region == null) return
+    beginSprites()
+    val l = PetSprites.layout
+    // the cell drawn so the pet fills most of the well, its feet a little over the well's floor
+    val k = size / l.cell * 1.08f
+    val w = l.cell * k
+    val bob = if (beat > 0f) Math.abs(Math.sin(beat * Math.PI * 2).toFloat) * size * 0.012f else 0f
+    val feetY = y + size * 0.9f - bob
+    spriteBatch.draw(region, x + (size - w) / 2f + size * 0.04f, feetY - l.foot * k, w, w)
+  }
+
+  /** A paw print at (x, y), `a` strong: four toes over a pad, the pets' mark. */
+  private def pawPrint(x: Float, y: Float, a: Float): Unit = {
+    beginShapes()
+    val r = 0.95f
+    shapeBatch.fillOval(x, y + 2.2f, 4.2f * r, 3.4f * r, 1f, 0.66f, 0.74f, 0.95f * a, 14)
+    shapeBatch.fillOval(x - 4.4f * r, y - 1.4f, 1.6f * r, 1.9f * r, 1f, 0.66f, 0.74f, 0.95f * a, 10)
+    shapeBatch.fillOval(x - 1.6f * r, y - 3.9f, 1.6f * r, 1.9f * r, 1f, 0.66f, 0.74f, 0.95f * a, 10)
+    shapeBatch.fillOval(x + 1.6f * r, y - 3.9f, 1.6f * r, 1.9f * r, 1f, 0.66f, 0.74f, 0.95f * a, 10)
+    shapeBatch.fillOval(x + 4.4f * r, y - 1.4f, 1.6f * r, 1.9f * r, 1f, 0.66f, 0.74f, 0.95f * a, 10)
+  }
+
+  /** A Let go pressed once and waiting for its second: solid red. */
+  private def armedButton(id: Int): Unit = abandonButton(id, armed = true)
 
   // ── A tavern ───────────────────────────────────────────────────────────
 
@@ -753,15 +951,16 @@ private[render] final class QuestPanelPainter(ctx: RenderContext, panel: QuestPa
 
   /** A button's words in its middle, the key that presses it before them if it has one; made
     * smaller if they would run past its sides (a long translation). */
-  private def label(id: Int, words: String, r: Float, g: Float, b: Float, key: String, font: GLFontRenderer = null): Unit = {
+  private def label(id: Int, words: String, r: Float, g: Float, b: Float, key: String, font: GLFontRenderer = null,
+                    inset: Float = 0f): Unit = {
     val f = if (font != null) font else fontBody
     val down = if (id == Primary && panel.pressed == id) 2f else 0f
     val cy = panel.y(id) + panel.h(id) / 2f + down - (if (id == Primary) 1.5f else 0f)
     val capW = if (key != null) style.keycapWidth(key, fontTiny) + 8f else 0f
-    val room = panel.w(id) - 20f - capW
+    val room = panel.w(id) - 20f - capW - inset
     val width = f.measureWidth(words)
     val scale = if (width <= room) 1f else room / width
-    val x0 = panel.x(id) + (panel.w(id) - capW - width * scale) / 2f
+    val x0 = panel.x(id) + inset + (panel.w(id) - inset - capW - width * scale) / 2f
     if (key != null) style.keycap(x0, cy - KeycapH / 2f, key, fontTiny, 0.95f)
     beginSprites()
     if (scale == 1f) f.drawText(spriteBatch, words, x0 + capW, f.digitsCentredOn(cy), r, g, b, 1f)

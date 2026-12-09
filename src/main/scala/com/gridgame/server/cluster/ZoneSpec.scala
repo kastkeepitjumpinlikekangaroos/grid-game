@@ -184,6 +184,12 @@ object ZoneSpec {
       }
       m.add("hires", hires)
     }
+    // ...and the pets that follow them, a pet's id a place (0 for an empty one): nothing for none
+    if (c.pets.exists(_ != 0)) {
+      val pets = new JsonArray
+      c.pets.foreach(p => pets.add(p & 0xFF))
+      m.add("pets", pets)
+    }
     m
   }
 
@@ -208,6 +214,14 @@ object ZoneSpec {
               Math.max(0L, at("health", 0L)).toInt)
           }
           all.filter(h => Hireling.isPlace(h.place)).distinctBy(_.place).take(Hireling.MostAtOnce)
+        }
+      // The pets that follow them, a place each: no more than follow anyone, and an id that is no pet's an empty place
+      // (Pet.cleaned; the zone across holds them to it again: Pets.petsArrive)
+      val pets: Seq[Byte] =
+        if (!m.has("pets") || !m.get("pets").isJsonArray) Nil
+        else {
+          val a = m.getAsJsonArray("pets")
+          com.gridgame.common.model.Pet.cleaned((0 until a.size()).map(i => (a.get(i).getAsInt & 0xFF).toByte)).toSeq
         }
       val clocks =
         if (!m.has("clocks") || !m.get("clocks").isJsonObject) AttackClocks.Fresh
@@ -250,7 +264,8 @@ object ZoneSpec {
         gold = if (m.has("gold")) Math.max(0, m.get("gold").getAsInt) else 0,
         escort = if (m.has("escort")) Math.max(0, m.get("escort").getAsInt) else 0,
         drunkMs = if (m.has("drunk")) Math.max(0L, m.get("drunk").getAsLong) else 0L,
-        hires = hires)
+        hires = hires,
+        pets = pets)
     } catch { case e: Exception => throw new IllegalArgumentException(s"not what a player carries: $e", e) }
 
   /** One more kill in what `m` (carriedJson's) says they carry: a shot they left behind killed someone

@@ -223,16 +223,17 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
     if (lastEar eq ear) { lastId = null; lastEar = null }
   }
 
-  /** Who and how `subject` is, to whoever it is new to: in sight of where they stepped and not of
-    * where they were, or turned this tick from a cell that didn't see where they were. */
+  /** Who and how `subject` is (and the pets that follow them), to whoever it is new to: in sight of where they
+    * stepped and not of where they were, or turned this tick from a cell that didn't see where they were. */
   private def introduce(t: Tape, i: Int): Unit = {
     val subject = t.id(i)
     val here = t.cell(i)
     val was = t.other(i)
     val who = t.data(i)
     val how = t.data2(i)
+    val pets = t.data3(i)
     forEachSeeing(here, butNot = was) { ear =>
-      if (!ear.id.equals(subject)) { keep(ear, who); keep(ear, how) }
+      if (!ear.id.equals(subject)) { keep(ear, who); keep(ear, how); if (pets != null) keep(ear, pets) }
     }
     if (was != Sight.Nowhere) {
       var k = 0
@@ -241,6 +242,7 @@ private[server] final class Listeners(val index: Int, halves: Int, outbox: Outbo
         if (!ear.id.equals(subject) && Sight.sees(ear.cell, here) && Sight.sees(ear.cell, was) && !Sight.sees(ear.from, was)) {
           keep(ear, who)
           keep(ear, how)
+          if (pets != null) keep(ear, pets)
         }
         k += 1
       }

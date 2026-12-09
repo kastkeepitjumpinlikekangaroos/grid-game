@@ -89,6 +89,9 @@ object E2EServer {
   def drunkLevel(gi: GameInstance, id: UUID): Int = gi.drunkLevel(id)
   def drunkMsLeft(gi: GameInstance, id: UUID): Long = gi.drunkMsLeft(id)
 
+  /** The pets following a player as their zone keeps them (design/mmo.md, *Pets*): a pet's id a place, all empty for none. */
+  def pets(gi: GameInstance, id: UUID): Seq[Byte] = Option(gi.petsOf(id)).map(_.toSeq).getOrElse(Seq.fill(3)(0.toByte))
+
   /** Gold a player earned, as if they had picked it up where they stand: into their purse, and their
     * client told. */
   def earn(gi: GameInstance, id: UUID, amount: Int): Unit = {

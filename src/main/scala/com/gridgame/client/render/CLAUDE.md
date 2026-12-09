@@ -30,6 +30,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `world/NpcPainter` | the MMO's people (design/mmo.md, *Quests*): each of the zone's quest givers standing where its map says, as the character whose look they wear, in the depth pass (`EntityCollector` files them, and their shadow is on the ground with the players'), a gold ring under them, their plate (their own name in gold over what they are, no health) and the mark of their quest over it drawn over the finished frame with the players' plates (*The MMO's quests*); a shop's keeper the same, behind their counter, with a coin over their plate (*The MMO's shops*), and a tavern's barkeep behind their bar with a mug of beer over theirs, rocking (*The MMO's taverns*) |
 | `world/LandmarkPainter` | the landmarks of the MMO's wonders (design/mmo.md, *Wonders*): each a picture many characters tall, drawn in the depth pass in upright strips, each strip after the blocks of the diagonal its nearest cell of footing is on; fading while it hides us; its glow over it as light, its lights to the light map, what it throws to the particles (*A landmark is drawn in upright strips*) |
 | `world/WildlifePainter` | the wildlife of the MMO's world (design/mmo.md, *Wildlife*; `Wildlife` says where each creature is and what it is doing, `WildlifeSprites` has its pictures): those on the ground in the depth pass (`EntityCollector` files them), their shadows, the rings where something went into the water and what swims under it drawn with the ground (`drawGround`), and what is in the air over the depth pass, turned the way it flies, with the lights of those that are lights (`drawAir`) (*A world that lives*) |
+| `world/PetPainter` | the MMO's pets (design/mmo.md, *Pets*), ours and everyone's in our sight, at every tier: each walked by `PetFollow` after where its owner is drawn, in the depth pass among the walls and the players (`EntityCollector.filePet`), its shadow with the ground (`drawGround`), and over the depth pass the puffs as one is put down or let go and the hearts over a happy one (`drawOver`) (*The MMO's pets*) |
 | `world/CloudShadowPainter` | the shadows of clouds crossing a zone of the MMO's world under an open daylight sky: shade in the light map, not paint over the scene (*A world that lives*) |
 | `world/ChestPainter` | the MMO's chest of gold while it stands in our sight (design/mmo.md, *The chest*): a sprite of `ItemSprites`' sitting on its cell in the depth pass (`EntityCollector` files it), its shadow and the light it sheds drawn with the ground (`drawGroundMarks`), still and dull red while a guard of it lives, breathing and glinting gold once it can be opened, and shown a second with its lid up in a burst of coins when it is opened in front of us (`drawOpened`) (*The MMO's gold*) |
 | `world/GoldPilePainter` | the gold lying on the MMO's ground (design/mmo.md, *Gold*): each pile a few of `ItemSprites`' coins lying flat on its cell in the depth pass (`EntityCollector` files it), more of them the more it is worth, its shadow and light drawn with the ground (`drawGroundMarks`), tossed up as it falls, a glint on it while it lies, a few sparks as it goes (`drawGone`), and a big one's sum written over it with the name plates (`drawOverlay`) (*The MMO's gold*) |
@@ -65,7 +66,7 @@ frame (see *Performance*).
 | `GameCamera.scala` | Holds visualX/Y, smooth lerp, screen shake, and the zoom each frame is drawn at (`playersZoom`: the settings' camera zoom, *The camera's zoom*), which the mouse is read into the world with. Provides camera offsets, on the render target's pixel grid when it is told the grid. |
 | `MatchMenu.scala` | The menu Esc brings up in a match: open or not, its layout in the window's units, what each control does, the mouse's press and drag, the keyboard's and a controller's focus, leaving on a second press (*The menu Esc brings up*). No GL: `hud/MatchMenuPainter` draws it |
 | `DrunkLook.scala` | How being drunk looks (design/mmo.md, *Taverns*), each motion a function of how drunk, the frame's time and a seed of whoever it is, never jumping: a figure's lean and sway, its hiccups (when, and their hop), and the drinker's own view's sway, wobble, double image and beat (*The MMO's taverns*). No GL: `DrunkLookTest` |
-| `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (ours, Dismiss on a second press): which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
+| `QuestPanel.scala` | The MMO's cards, the talk with a quest giver, the quest log, a shop's goods (and its pets: *The MMO's pets*), a tavern's drinks and a hire (ours, Dismiss on a second press): which is up, the talk's stage by where we are with the quest, their layout in the window's units, the mouse's press and release, the keyboard's and a controller's focus, the log scrolled by the wheel and by the keyboard's way down it, giving a quest up on a second press, a shop's Buy asking for one of its row's item, a card put away once we are no longer by whoever it is with (*The MMO's quests*, *The MMO's shops*). No GL: `hud/QuestPanelPainter` draws it |
 | `PartyPanel.scala` | Our party's card (design/mmo.md, *Parties*), P in the MMO's world: open or not, its controls (an ask standing for us, Join and Not now; Put out on each of the others' rows while we lead it; Ask on a row each for the nearest four we may ask; Leave party; Close), their layout in the window's units, the mouse's press, the keyboard's and a controller's focus; what each does is a callback the renderer points at the client. No GL: `hud/PartyPainter` draws it |
 | `PitPanel.scala` | A tavern's pit's card (design/mmo.md, *The tavern's pit*): open or not, its controls for the pit's phase (a kind of bout to challenge with, a seat to take, our seat given up, called off, begun; each offer's Bet or Take off, our stake, odds of our own and Offer; Watch), their layout in the window's units, the mouse's press, the keyboard's and a controller's focus, and the stake, side and odds chosen; what each does is a callback the renderer points at the client. No GL: `hud/PitPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
@@ -84,6 +85,8 @@ frame (see *Performance*).
 | `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
 | `Wind.scala` | The wind over the MMO's world: how far something standing at a point leans at a moment (`lean`), in gusts that travel downwind (`gust`), a function of the place and the time alone, its sines from a table; and which of the terrain's tiles lean with it and how far (`swayOf`). No GL: `WindTest` (*A world that lives*) |
 | `Wildlife.scala` | The wildlife of the MMO's world: the kinds there are and how each goes on (`Kind`), what lives on which ground of which zone (`Fauna`), where each plot's home is (a hash of the plot), and the creatures alive now, those of the plots on the screen and a few cells round it, in arrays (`update`: a frame of them all, told who is walking about). No GL: `WildlifeTest` (*A world that lives*) |
+| `PetFollow.scala` | Where each pet in sight is and what it is doing (design/mmo.md, *Pets*): told each frame who has pets and where they are drawn, it walks them along their owner's trail, gathers them beside their owner on open ground they can be seen on, puts one far off down with a puff, and works out each one's pose, gait (a trot, a hop, a waddle, a float, a flutter), blinks and happy moments with their hearts; arrays for 48 owners, nothing allocated a frame. No GL: `PetFollowTest` (*The MMO's pets*) |
+| `PetSprites.scala` | The pets' art on the GPU: `sprites/pets.png`, a row a pet and a column a pose (standing, a blink, two steps, sitting, happy), and `sprites/pets.json`, which says which row (scripts/generate_pets.py writes both); decoded by whoever loads a map of the MMO's world (`TerrainTables.prepare`), handed to the GPU the first frame anyone with a pet is drawn in. `PetSpritesTest` |
 | `WildlifeSprites.scala` | The wildlife's art on the GPU: `sprites/wildlife.png`, a row a look and a column a pose, and `sprites/wildlife.json`, which says which (scripts/generate_wildlife.py writes both); decoded by whoever loads a map that has wildlife (`TerrainTables.prepare`), handed to the GPU in that world's first frame. `WildlifeSpritesTest` |
 | `ItemSprites.scala` | Loads `sprites/items.png` (the eight items, the gem's eight frames of turning, a twinkle, and the MMO's coin and its chest shut and open) as a GL texture, filtered through two halvings of its own, its clear texels given the colour of the art beside them; a TextureRegion per item and frame; and the taverns' mug of beer from an atlas of its own, `sprites/tavern.png`, loaded the same way the first time it is drawn (`mug`) |
 | `ParticleSystem.scala`, `DamageNumberSystem.scala` | pooled particles and damage numbers |
@@ -100,8 +103,8 @@ GLGameRenderer.render()           -- all game drawing into scene FBO
   the rings on its water, the players' shadows and our ring →
   depth pass (a diagonal of the map at a time, far to near: its blocks and props (what grows leaning with the
   wind), then the strips of any landmark whose footing is on it, then the
-  items, projectiles, players with their effects and wildlife standing on it, back to front) →
-  the wildlife in the air → flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
+  items, projectiles, players with their effects, pets and wildlife standing on it, back to front) →
+  the wildlife in the air → the pets' puffs and hearts → flying projectiles → Barriers → the opening's wall → deferred glows → items being taken,
   a chest being opened, gold being taken →
   deaths, teleports → Blasts' air layer → blood in the air → particles
 PostProcessor.endScene()          -- bloom extract → blur H → blur V →
@@ -1320,6 +1323,47 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   `hire_card_own` (Dismiss pressed once) and
   `hire_fight` (at the Citadel's first camp, a blow of theirs in the air) are where it is looked at; `--lang=ko` and
   `zh_CN` for how the words fit.
+- **The MMO's pets** (design/mmo.md, *Pets*; `PetFollow`, `PetSprites`, `world/PetPainter`, `QuestPanel`'s pet card,
+  `hud/QuestPanelPainter.drawPets`). A pet is the client's own to walk: the server says only who has which (the client's
+  `Pets`), and each frame the painter tells `PetFollow` who in sight has pets and where they are drawn (us where the camera
+  draws us, anyone else where `RemoteMotion` walks them, a dead owner where they lie) and files every pet among the walls
+  and the players, where the depth pass draws it, as a player there is drawn.
+  - **It goes where its owner went.** An owner leaves a trail of where they were drawn, a point every quarter of a cell
+    (32 kept), and each pet walks to the point of it so far back: the first a cell and a fifth, each after it a cell
+    more, closing on it at eleven cells a second for every cell it is off (up to 32), so three are a little procession
+    round whatever corner their owner took, and never cut through a wall. Further than seven cells off where it should
+    be (a gate, a star, a respawn far away, an owner come into sight), it is put there with a puff: a soft ring and six
+    sparks, the pet grown from small over a quarter second.
+  - **Still, it gathers where it can be seen.** Its owner still most of a second, each pet goes to a spot of its own
+    beside them (one to their left on the screen and a little down it, one to their right, one in front, and further
+    ones where those won't do), passing over any spot that isn't open ground, isn't reached from them in a straight
+    line over open ground, or has open ground missing in front of it down the screen, where a stall, a tree or a wall
+    would be drawn over it: filmed walking a loop of the Citadel's market, a Samurai who stopped at the end of a row of
+    stalls had her three gathered on the far side of it, hidden, until both of the last two rules went in. A pet
+    standing faces its owner; still four and a half seconds, those that walk sit.
+  - **Each goes by its gait** (`PetDef.gait`): a trot's bounce of 1.8 units a stride, a frog's hops of 5.5 units landing
+    between, a waddle leaning 1.6 units side to side, a float bobbing six units over the ground, a flutter eleven up with
+    its wings beating (its two steps by turns, quicker on the move). Drawn on the move in its two steps, by how far it has
+    gone; standing, a blink now and then; sitting; and happy (its eyes shut in a smile) as it is adopted and now and then
+    standing by its owner, a pink heart going up over it, swaying and fading (three as it is adopted), each pet in its own
+    time by a hash of its owner and place.
+  - **Drawn a fifth bigger than its sheet's cell** (`PetPainter.PetScale`: at the sheet's own size a corgi was a third
+    of a character's height beside it in the game, too small to read as cute), its feet on the sheet's line, turned over
+    to go left, its top sheared over on a waddle; its shadow with the players' (`drawGround`), smaller and fainter the
+    higher it floats. At every tier, and in a building's inside too.
+  - **What it costs**: no draw call of its own but its sprites in the depth pass's batches and a shadow each; nothing
+    allocated a frame but the iterator over whoever else has pets (`PetFollowTest`: ten thousand frames of twenty owners
+    with three each). The sheet is 1.8 MB of graphics memory once the first pet is drawn. **Measured** (2026-12-09, M4
+    iMac, the screen on, the render bench in the Citadel at High, `--mmo --map=realm/citadel.json --at=285,292`, its
+    sixteen players and 150 shots, frames paced at 60; without and with `--pets`, fifty-one pets in the frame, alternated
+    twice): a frame built in 2.35 and 2.40 ms without, 2.40 and 2.51 with (a tenth of a millisecond at the most); the
+    GPU's own time 9.55 and 9.63 ms without, 9.51 and 9.75 with (the bench's own spread); 3.9 KB allocated a frame
+    either way (the bench's); graphics memory 319 MB and 321.
+  - **The pet card** (`QuestPanel.openPets`, `layoutPets`; `QuestPanelPainter.drawPets`): the shop's card's Pets, at its
+    head with a paw before it, turns the card to the keeper's pets; the pet their shop sells in a big well, breathing,
+    blinking and sitting now and then (the card's own clock), happy as ours is adopted; our three places below it, a Let
+    go each that asks on a second press; Goods takes it back. Looked at in the golden frames `shop_card_pets`, `pet_card`,
+    `pet_card_full` and `pet_adopted`; the pets in the world in `pets_gathered`, `pets_floating` and `pets_all`.
 - **The MMO's parties** (design/mmo.md, *Parties*; `PartyPanel`, `hud/PartyPainter`, the client's `Fellows`). Players
   ask one another into a party, which is one side; everything has to say who is in it:
   - **One of our party is a friend at our side**, as our hireling is: rimmed in leaf, and on a leaf-rimmed plate, but

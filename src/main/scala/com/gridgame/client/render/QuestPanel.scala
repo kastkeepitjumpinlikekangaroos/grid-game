@@ -1,6 +1,6 @@
 package com.gridgame.client.render
 
-import com.gridgame.common.model.{Drink, ItemType, Npc, NpcDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
+import com.gridgame.common.model.{Drink, ItemType, Npc, NpcDef, Pet, PetDef, QuestDef, QuestLog, QuestState, Shop, Tavern}
 
 import java.util.UUID
 
@@ -21,7 +21,10 @@ import java.util.UUID
  *  - **a shop's goods**, from its keeper we stand by (F, as a talk: [[openTalk]] opens it for a keeper):
  *    who they are and what they say, a row for each item a shop sells with what it does, its price and a
  *    Buy button, and our purse and how many items we carry under them. It stays up as we buy, one item a
- *    press, until it is closed or we walk off;
+ *    press, until it is closed or we walk off; and **Pets** at its head, which turns it to
+ *  - **a shop's pets** (design/mmo.md, *Pets*: [[openPets]]): the keeper's, the pet their shop sells with what it
+ *    is, its price and Adopt, and our three places, each pet in one with Let go (a second press within three seconds,
+ *    as giving a quest up), an empty one said so; our purse, Goods back to the shop's card, and Close;
  *  - **a tavern's bar**, from its barkeep we stand by (F, the same: [[openTavern]]): the shop's card with a
  *    row for each drink the tavern pours (a beer) and a Drink button, and at its foot our purse and how drunk
  *    we are. It stays up as we drink, one a press, as the shop's does;
@@ -70,6 +73,10 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   private var _hireLook = -1
   private var _ownHire = false
   private var dismissArmedUntil = 0L
+  // The pets' card: which place's Let go waits for its second press, and until when; our pets as it was laid out for
+  private var letGoArmed = -1
+  private var letGoArmedUntil = 0L
+  private val petsShown = new Array[Byte](Pet.MostAtOnce)
 
   /** Taking a quest, handing one in, giving one up, buying at a shop, a drink at a tavern: the client's
     * requests of the server. */
@@ -81,6 +88,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   /** Hiring one of a town's people (by the id they go by here), and letting our hireling go. */
   var onHire: UUID => Unit = _ => ()
   var onDismiss: UUID => Unit = _ => ()
+  /** Adopting the pet a shop sells, and letting the pet in a place of ours go (design/mmo.md, *Pets*). */
+  var onAdopt: PetDef => Unit = _ => ()
+  var onLetGo: Int => Unit = _ => ()
 
   def mode: Int = _mode
   def isOpen: Boolean = _mode != Closed
@@ -89,6 +99,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
   def isShop: Boolean = _mode == ShopCard
   def isTavern: Boolean = _mode == TavernCard
   def isHire: Boolean = _mode == HireCard
+  def isPets: Boolean = _mode == PetCard
+  /** The pet the shop whose pets are up sells (null for none: Pet.soldBy). */
+  def petForSale: PetDef = if (_mode == PetCard) Pet.soldBy(_who) else null
   /** The hire's: whom it is with, the look they wear, and whether they are ours already. */
   def hireOf: UUID = _hireOf
   def hireLook: Int = _hireLook
@@ -166,6 +179,19 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     true
   }
 
+  /** The pets of the shop `npc` keeps (design/mmo.md, *Pets*), from its card's Pets: whether they keep one. As the shop's
+    * card: nothing on the keyboard until it is used. */
+  def openPets(npc: Npc): Boolean = {
+    val who = if (npc == null) null else npc.who
+    if (who == null || !who.keepsShop) return false
+    reset()
+    _npc = npc
+    _who = who
+    _mode = PetCard
+    _focus = NoControl
+    true
+  }
+
   /** The drinks of the tavern `npc` keeps the bar of (design/mmo.md, *Taverns*): whether they keep one. As a
     * shop's card: nothing on the keyboard until it is used, F again or Enter closes it, the arrows go down it. */
   def openTavern(npc: Npc): Boolean = {
@@ -210,7 +236,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       if (!arrivalByKnown) { arrivalBy = inReach; arrivalByKnown = true }
       if ((inReach != null && inReach != arrivalBy) || clock() >= arrivalUntil) close()
     }
-    else if ((_mode == Talk || _mode == ShopCard || _mode == TavernCard) && (inReach == null || inReach != _npc)) close()
+    else if ((_mode == Talk || _mode == ShopCard || _mode == TavernCard || _mode == PetCard) && (inReach == null || inReach != _npc)) close()
   }
 
   private def reset(): Unit = {
@@ -220,6 +246,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     _focus = Primary; _focusVisible = false
     abandonArmed = -1; abandonArmedUntil = 0L
     _hireOf = null; _hireLook = -1; _ownHire = false; dismissArmedUntil = 0L
+    letGoArmed = -1; letGoArmedUntil = 0L
     laidOut = false
   }
 
@@ -327,6 +354,8 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     bodyY = yy
     yy += Math.max(1, bodyLines) * lineH + 10f
     goodsY = yy
+    // Its pets, at its head's right, beside the keeper's name
+    place(Secondary, Pad + contentW - PetsW, Pad + (HeadH - BuyH) / 2f, PetsW, BuyH)
     // As many rows as the shop has goods, as tall as the room between the card's head and its foot allows
     val room = screenH - bottomClear - 16f - yy - (10f + ButtonH + Pad)
     goodsRowH = Math.max(MinGoodsRowH, Math.min(GoodsRowH, Math.floor(room / Shop.Goods.size).toFloat))
@@ -345,7 +374,8 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     panelY = Math.max(16f, Math.round(Math.min((screenH - panelH) / 2, screenH - bottomClear - panelH))).toFloat
     shift()
     headY += panelY; ruleY += panelY; bodyY += panelY; goodsY += panelY; footY += panelY
-    if (_focus != NoControl && _focus != Primary && !(_focus >= BuyBase && _focus < BuyBase + Shop.Goods.size)) _focus = NoControl
+    if (_focus != NoControl && _focus != Primary && _focus != Secondary && !(_focus >= BuyBase && _focus < BuyBase + Shop.Goods.size))
+      _focus = NoControl
     laidOut = true
   }
 
@@ -384,6 +414,53 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     if (_focus != NoControl && _focus != Primary && !(_focus >= BuyBase && _focus < BuyBase + Tavern.Drinks.size)) _focus = NoControl
     laidOut = true
   }
+
+  /** Lay a shop's pets out (design/mmo.md, *Pets*), as its card is: its head (the keeper's portrait and name), the pet
+    * it sells in a row of its own ([[PetHeroH]]: its picture big, its name and price, what it is in `descLines` lines
+    * of `lineH`, Adopt), then our places (`ours`, a pet's id a place), a row each with Let go on one with a pet in it;
+    * Goods and Close at its foot. Arithmetic only. */
+  def layoutPets(screenW: Float, screenH: Float, descLines: Int, lineH: Float, bottomClear: Float, ours: Array[Byte]): Unit = {
+    clearControls()
+    panelW = talkWidth(screenW)
+    val contentW = panelW - Pad * 2
+    var yy = Pad
+    headY = yy
+    yy += HeadH + 12f
+    ruleY = yy
+    yy += 14f
+    goodsY = yy
+    val heroH = Math.max(PetHeroH, PetNameH + Math.max(1, descLines) * lineH + 8f)
+    place(BuyBase, Pad + contentW - AdoptW, yy + heroH - BuyH - 6f, AdoptW, BuyH)
+    yy += heroH + 12f
+    bodyY = yy
+    yy += PetsHeadH
+    var i = 0
+    while (i < Pet.MostAtOnce) {
+      petsShown(i) = if (ours != null && i < ours.length) ours(i) else 0
+      if (petsShown(i) != 0) place(BuyBase + 1 + i, Pad + contentW - LetGoW, yy + (PetRowH - AbandonH) / 2f, LetGoW, AbandonH)
+      yy += PetRowH
+      i += 1
+    }
+    yy += 10f
+    footY = yy
+    place(Primary, Pad + contentW - CloseW, yy, CloseW, ButtonH)
+    place(Secondary, Pad + contentW - CloseW - 12f - GoodsW, yy, GoodsW, ButtonH)
+    yy += ButtonH + Pad
+    panelH = yy
+    panelX = Math.max(16f, Math.round(screenW - panelW - SideGap)).toFloat
+    panelY = Math.max(16f, Math.round(Math.min((screenH - panelH) / 2, screenH - bottomClear - panelH))).toFloat
+    shift()
+    headY += panelY; ruleY += panelY; bodyY += panelY; goodsY += panelY; footY += panelY
+    if (_focus != NoControl && _focus != Primary && _focus != Secondary && !(_focus >= BuyBase && cw(_focus) > 0f)) _focus = NoControl
+    if (letGoArmed >= 0 && (letGoArmed >= Pet.MostAtOnce || petsShown(letGoArmed) == 0)) letGoArmed = -1
+    laidOut = true
+  }
+
+  /** How tall the pet a shop sells has its row, as last laid out (goodsY to it, and Adopt in its foot). */
+  def petHeroH: Float = bodyY - 12f - goodsY
+
+  /** Whether the Let go of our place `place` has been pressed once and waits for its second press. */
+  def letGoArmedOn(place: Int): Boolean = _mode == PetCard && letGoArmed == place && clock() < letGoArmedUntil
 
   /** The drink the tavern's row `row` pours. */
   def drinkAt(row: Int): Drink = Tavern.Drinks(row)
@@ -493,7 +570,7 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     * drink one), or close. */
   def activateMain(): Unit = {
     if (_mode == Talk || _mode == HireCard) activate(Primary)
-    else if (_mode == Log || _mode == ShopCard || _mode == TavernCard)
+    else if (_mode == Log || _mode == ShopCard || _mode == TavernCard || _mode == PetCard)
       activate(if (_focusVisible && _focus != NoControl) _focus else Primary)
   }
 
@@ -511,14 +588,30 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
     if (_mode == Talk || _mode == HireCard) {
       if (dx != 0 && hasSecondary) _focus = if (dx > 0) Primary else Secondary
       else if (_focus == NoControl) _focus = Primary
-    } else if (_mode == ShopCard || _mode == TavernCard) {
-      // Down the rows' Buy (or Drink) buttons and then Close, and back up: the stops, top to bottom
+    } else if (_mode == ShopCard || _mode == TavernCard || _mode == PetCard) {
+      // Down the card's buttons and back up: the stops, top to bottom (a shop's Pets first, its rows' Buy, Close; a
+      // tavern's rows' Drink, Close; the pets' Adopt, each Let go there is, Goods, Close)
       val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
       if (step == 0) return
-      val n = if (_mode == ShopCard) Shop.Goods.size else Tavern.Drinks.size
-      val at = if (_focus == Primary) n else if (_focus >= BuyBase && _focus < BuyBase + n) _focus - BuyBase else if (step > 0) -1 else n + 1
-      val next = Math.max(0, Math.min(n, at + step))
-      _focus = if (next >= n) Primary else BuyBase + next
+      var n = 0
+      if (_mode == ShopCard) { stops(n) = Secondary; n += 1 }
+      if (_mode == PetCard) {
+        var i = 0
+        while (i <= Pet.MostAtOnce) { if (cw(BuyBase + i) > 0f || !laidOut && i == 0) { stops(n) = BuyBase + i; n += 1 }; i += 1 }
+        stops(n) = Secondary; n += 1
+      } else {
+        val rows = if (_mode == ShopCard) Shop.Goods.size else Tavern.Drinks.size
+        var i = 0
+        while (i < rows) { stops(n) = BuyBase + i; n += 1; i += 1 }
+      }
+      stops(n) = Primary; n += 1
+      var at = -1
+      var i = 0
+      while (i < n) { if (stops(i) == _focus) at = i; i += 1 }
+      // (down from nothing is a shop's first Buy, as it always was: its Pets, over the rows, is up from there)
+      val first = if (_mode == ShopCard) 1 else 0
+      val next = if (at < 0) (if (step > 0) first else n - 1) else Math.max(0, Math.min(n - 1, at + step))
+      _focus = stops(next)
     } else {
       val step = if (dy != 0) Integer.signum(dy) else Integer.signum(dx)
       if (step == 0) return
@@ -537,6 +630,9 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       } else if (_focus == NoControl) _focus = Primary
     }
   }
+
+  // The keyboard's stops down a card, as navigate last listed them
+  private val stops = new Array[Int](ControlCount)
 
   /** The mouse's wheel over the log: `rows` further down it (up, if less than none), no further than
     * its first row or its last in view. Nothing for the talk, or for a log whose rows all fit. A row
@@ -572,7 +668,25 @@ final class QuestPanel(log: QuestLog, clock: () => Long = () => System.currentTi
       // Letting our hireling go: a second press within AbandonConfirmMs, as giving a quest up
       if (dismissArmed) { onDismiss(_hireOf); close() }
       else dismissArmedUntil = clock() + AbandonConfirmMs
+    } else if (id == Secondary && _mode == ShopCard) {
+      // the shop's pets
+      val npc = _npc
+      openPets(npc)
+      _focusVisible = false
+    } else if (id == Secondary && _mode == PetCard) {
+      // back to its goods
+      val npc = _npc
+      openShop(npc)
     } else if (id == Secondary) close()
+    else if (_mode == PetCard) {
+      if (id == BuyBase) { val pet = petForSale; if (pet != null) onAdopt(pet) }
+      else if (id > BuyBase && id <= BuyBase + Pet.MostAtOnce) {
+        // Letting one go: a second press within AbandonConfirmMs, as giving a quest up
+        val place = id - BuyBase - 1
+        if (letGoArmedOn(place)) { letGoArmed = -1; onLetGo(place) }
+        else { letGoArmed = place; letGoArmedUntil = clock() + AbandonConfirmMs }
+      }
+    }
     else if (_mode == ShopCard) {
       // One of the item a row sells, asked of the server; the card stays up for more
       if (id >= BuyBase && id < BuyBase + Shop.Goods.size) onBuy(Shop.Goods(id - BuyBase))
@@ -604,6 +718,7 @@ object QuestPanel {
   final val ShopCard = 3
   final val TavernCard = 4
   final val HireCard = 5
+  final val PetCard = 6
 
   // Where we are with the quest of whoever we talk to
   final val Offer = 0
@@ -648,4 +763,14 @@ object QuestPanel {
   final val CloseW = 150f
   // A tavern's: a row a drink, taller than a shop's for its mug
   final val DrinkRowH = 66f
+  // A shop's pets: its Pets at the card's head; the pet it sells, big, its name's line, Adopt; the head over our places,
+  // a row each, Let go; Goods at the foot
+  final val PetsW = 112f
+  final val PetHeroH = 104f
+  final val PetNameH = 30f
+  final val AdoptW = 120f
+  final val PetsHeadH = 28f
+  final val PetRowH = 52f
+  final val LetGoW = 120f
+  final val GoodsW = 130f
 }

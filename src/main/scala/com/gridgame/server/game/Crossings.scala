@@ -132,13 +132,13 @@ trait Crossings { this: GameInstance =>
   }
 
   /** What `player` carries through a gate at `now`: their state, items, attack clocks, tally, quests, gold,
-    * whoever walks with them on an escort (Escorts), what they have drunk (Taverns), and whoever walks with them
-    * for hire (Hires). */
+    * whoever walks with them on an escort (Escorts), what they have drunk (Taverns), whoever walks with them
+    * for hire (Hires), and the pets that follow them (Pets). */
   private[game] def carry(player: Player, now: Long): Carried = {
     val id = player.getId
     Carried.of(player, now, itemManager.getInventory(id).map(_.itemType.id).toSeq, handler.validator.carryOut(id, now),
       killTracker.getKills(id), killTracker.getDeaths(id), questsCarried(id), goldCarried(id), escortCarried(id),
-      drunkMsLeft(id), hiresCarried(id))
+      drunkMsLeft(id), hiresCarried(id), petsCarried(id))
   }
 
   /**

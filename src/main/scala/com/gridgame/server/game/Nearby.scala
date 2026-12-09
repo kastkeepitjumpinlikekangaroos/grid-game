@@ -168,6 +168,9 @@ private[server] final class Nearby(instance: GameInstance) {
       case GoldAction.TAKEN => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
       // A drink drunk (Taverns), to whoever is in sight of the drinker, and to the drinker wherever they are
       case GoldAction.DRANK => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
+      // The pets following someone, as they change (Pets): to whoever is in sight of them, and to them wherever
+      // they are. Whoever they come into sight of later is told with their join (petsOf)
+      case GoldAction.PETS => say(g.serialize(), g.getX, g.getY, tcp = true, except, g.getPlayerId)
       case _ => false
     }
     case e: GameEventPacket => e.getEventType match {
@@ -452,6 +455,8 @@ private[server] final class Nearby(instance: GameInstance) {
               if ((other ne seat) && other.steppedIn != round) {
                 tape.toPlayer(seat.id, seat.half, whoIs(other), byTcp = arriving)
                 tape.toPlayer(seat.id, seat.half, howIs(other), byTcp = arriving)
+                val pets = petsOf(other)
+                if (pets != null) tape.toPlayer(seat.id, seat.half, pets, byTcp = arriving)
               }
               k += 1
             }
@@ -512,7 +517,7 @@ private[server] final class Nearby(instance: GameInstance) {
     // them as it moved, their old place being out of its sight now, so it is told again: whoever's
     // reaches both, having itself moved this pass from one that didn't reach them
     if (anyoneSeeing(here, butNot = was, seat) || (was != Sight.Nowhere && anyTurnedToMeet(seat, here, was)))
-      tape.introduce(seat.id, here, was, whoIs(seat), howIs(seat))
+      tape.introduce(seat.id, here, was, whoIs(seat), howIs(seat), petsOf(seat))
     if (was != Sight.Nowhere && anyoneToTellGone(seat, was, here))
       tape.gone(seat.id, was, here, new GameEventPacket(outbox.nextSeq(), seat.player.getId, GameEvent.OUT_OF_SIGHT,
         instance.gameId, 0, 0.toShort, 0.toShort, null, 0.toByte, 0.toShort, 0.toShort).serialize())
@@ -524,7 +529,12 @@ private[server] final class Nearby(instance: GameInstance) {
     seat.saidTimes += 1
     val who = seat.saidTimes % 2 == 0
     if (anyoneSeeing(seat.here, butNot = Sight.Nowhere, seat)) {
-      if (who) tape.toCell(seat.here, whoIs(seat), byTcp = false, except = seat.id, null, null)
+      if (who) {
+        tape.toCell(seat.here, whoIs(seat), byTcp = false, except = seat.id, null, null)
+        // ...and the pets that follow them, with who they are
+        val pets = petsOf(seat)
+        if (pets != null) tape.toCell(seat.here, pets, byTcp = false, except = seat.id, null, null)
+      }
       tape.toCell(seat.here, howIs(seat), byTcp = false, except = seat.id, null, null)
     }
   }
@@ -676,6 +686,16 @@ private[server] final class Nearby(instance: GameInstance) {
       seat.whoRound = round
     }
     seat.who
+  }
+
+  /** The pets that follow a player (design/mmo.md, *Pets*), for whoever they come into sight of, beside who they are:
+    * a GOLD PETS, or null for someone with none (nothing made). */
+  private def petsOf(seat: Seat): Array[Byte] = {
+    if (seat.petsRound != round) {
+      seat.pets = instance.petsSaid(seat.player)
+      seat.petsRound = round
+    }
+    seat.pets
   }
 
   /** How a player is: their state as the server has it. Built after their join, so numbered after it. */
@@ -848,6 +868,9 @@ private[server] object Nearby {
     var whoRound = 0
     var how: Array[Byte] = _
     var howRound = 0
+    /** The pets that follow them (a GOLD PETS; null for none), as built in the pass `petsRound`. */
+    var pets: Array[Byte] = _
+    var petsRound = 0
     /** The short number their steps name them by (0: none to give), their last whole update told,
       * and how many steps have been told as steps since. */
     var alias = 0

@@ -45,6 +45,7 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     ("game_client_gold_test", "GameClientGoldTest.scala"),
     # The MMO's shops as the client has them: F by a keeper their goods, Buy the server's to answer, its word our gold
     ("game_client_shop_test", "GameClientShopTest.scala"),
+    ("game_client_pet_test", "GameClientPetTest.scala"),
     # The MMO's taverns as the client has them: F by a barkeep their drinks, Drink the server's to answer, how drunk anyone is
     ("game_client_tavern_test", "GameClientTavernTest.scala"),
     # A tavern's pit: its state taken whole, asking, a trip to a bout and back, watching, leaving a bout

@@ -136,7 +136,7 @@ otherwise.
 | 0x18 | PLAYER_STEP       | UDP       | A step in a world told by range: where a player is now, in eleven bytes of a tick's datagram (server -> client; below) |
 | 0x19 | QUEST             | TCP       | A quest of the MMO's world: taken, handed in or given up by a client, and the server's word on it (below) |
 | 0x1B | ARENA             | TCP       | A tavern's pit in the MMO's world: a client's requests (a challenge, a seat, odds, a bet, to watch, out of a bout), the pit as it stands to everyone in the tavern, and the book's word to one player (below) |
-| 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, a client asking to open it, to buy at a shop, to be poured a drink at a tavern or to hire one of a town's people (and let them go), the server refusing, a drink drunk, to whoever is in sight, and a hireling as the hire stands, to their hirer (below) |
+| 0x1A | GOLD              | TCP       | Gold in the MMO's world: the server's word on a player's purse, gold lying on the ground and its taking, the zone's chest and its opening, a client asking to open it, to buy at a shop, to be poured a drink at a tavern, to hire one of a town's people (and let them go) or to adopt a pet (and let it go), the server refusing, a drink drunk, to whoever is in sight, a hireling as the hire stands, to their hirer, and the pets following a player, to them and whoever is in sight of them (below) |
 | 0x1C | PARTY             | TCP       | A party of players in the MMO's world: a client's requests (ask someone in, answer an ask, leave, put someone out), the party as it stands to each of its members, and a notice to one player (below) |
 
 A `PLAYER_STEP` (`PlayerStepPacket`; design/mmo.md, *A step is eleven bytes*) is what the MMO's world
@@ -260,24 +260,29 @@ ahead of the server's STATE.
 | 5 LOG | | server, to an arrival: forget your quest log; every quest you hold follows, a STATE each |
 | 6 AWAY | [5-20] whom the escort's traveller is out with (zero: nobody), [26] 1 out, 0 back where they wait | server, to everyone in the zone the traveller waits in: whether they are out with someone, and their spot empty (said as it changes, and to every arrival, of each traveller of the zone's) |
 
-A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*, *Hirelings*) carries one of these
+A `GOLD` (`GoldPacket`; design/mmo.md, *Gold*, *The chest*, *Shops*, *Taverns*, *Hirelings*, *Pets*) carries one of these
 `GoldAction`s in byte [21], by TCP, on a player's connection to the zone they are in. A purse is told to its player
 alone; gold on the ground, the chest and what becomes of them to whoever is in sight (the tick's
 pass, as an item lying there is), and to whoever took or opened it wherever they are; a purchase and its
 refusal to the buyer alone; a drink drunk to whoever is in sight of the drinker, and to them wherever they are; a
-hire, its refusal and the hireling as it stands to the hirer alone.
+hire, its refusal and the hireling as it stands to the hirer alone; an adoption's refusal to the adopter alone, and the pets
+following a player (a PETS) to them wherever they are and to whoever is in sight of them, with who they are as the pass
+introduces them (by TCP to an arrival, in the tick's datagram otherwise: design/mmo.md, *Told only what is near*).
 Nothing is counted on a client ahead of the server's word. Byte [39] is the item (its `ItemType` id) of a BUY, a
 BUY_REFUSED and a PURSE that SPENT, the drink (a `Drink`'s id) of a DRINK, a DRINK_REFUSED, a DRANK and a PURSE
-that DRANK, the look a hireling wears (a character's id) of a HIRELING and a PURSE that HIRED, and zero otherwise
+that DRANK, the look a hireling wears (a character's id) of a HIRELING and a PURSE that HIRED, the pet (a `PetDef`'s id)
+of an ADOPT, an ADOPT_REFUSED, a PETS and a PURSE that ADOPTED, and zero otherwise
 (and from a server before 2026-11-29); [40-43] how long the drinker is drunk for now, in ms, on a DRANK and a PURSE
 that DRANK, how long a hire has left on a HIRELING, and zero otherwise; [44-59] whom: the townsperson asked for on a
 HIRE and a HIRE_REFUSED, the id a hireling goes by in the zone on a HIRELING (zero once the hire is over), and zero
 otherwise (and from a server before 2026-12-05); [60] the hireling's place in their hirer's party (0 to 5,
-`Hireling.MostAtOnce` places) on a HIRELING and a DISMISS, and zero otherwise.
+`Hireling.MostAtOnce` places) on a HIRELING and a DISMISS, a pet's place (0 to 2, `Pet.MostAtOnce`) on a PETS and a
+LET_GO, and zero otherwise; [61-63] the pets following the packet's player on a PETS, a place a byte (a `PetDef`'s id, 0
+for an empty place: `Pet.pack`), and zero otherwise (and from a server before 2026-12-09).
 
 | Action | Bytes | Meaning |
 |---|---|---|
-| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all; 5 SPENT, bought at a shop, [39] what; 6 DRANK, a drink poured at a tavern and drunk, [39] which, [40-43] how long drunk for now; 7 HIRED, one of a town's people hired, [39] the look they wear; 8 STAKED, gold into a tavern's pit's book, a stake or what is behind odds offered; 9 BOOK, gold back from it: a bet's stake with what it won, an offer's gold, everything back from a bout with no winner), [27-30] all the player's gold, [31-34] how much was just earned, dropped or spent, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell, the shopkeeper, the barkeep or the townsperson stands) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, what was bought, what was drunk and whom it hired, and takes a SYNC quietly |
+| 0 PURSE | [22] what the news is (`GoldSource`: 0 SYNC, none, the purse told again to an arrival; 1 GROUND, picked up off the ground; 2 QUEST; 3 CHEST; 4 DROPPED, the player died and dropped it all; 5 SPENT, bought at a shop, [39] what; 6 DRANK, a drink poured at a tavern and drunk, [39] which, [40-43] how long drunk for now; 7 HIRED, one of a town's people hired, [39] the look they wear; 8 STAKED, gold into a tavern's pit's book, a stake or what is behind odds offered; 9 BOOK, gold back from it: a bet's stake with what it won, an offer's gold, everything back from a bout with no winner; 10 ADOPTED, a pet adopted at a shop, [39] which), [27-30] all the player's gold, [31-34] how much was just earned, dropped or spent, [35-36] [37-38] where (x, y: the gold lay, the giver stands, the chest stood, the player fell, the shopkeeper, the barkeep or the townsperson stands) | server: the purse as it stands; a client shows a gain rising from where it was earned, says what a death dropped, what was bought, what was drunk and whom it hired, and takes a SYNC quietly |
 | 1 CHEST | [22] how many of its guards are alive, [23-26] the chest's number in its zone (from one: the next chest is the next number), [35-36] [37-38] where it stands | server: the zone's chest is here; said again as its guards fall and come back |
 | 2 OPENED | [5-20] who opened it, [23-26] the chest's number, [31-34] what it held, [35-36] [37-38] where it stood | server: it has been opened, and is gone |
 | 3 OPEN | [23-26] the chest's number | client: open the chest I stand by |
@@ -293,6 +298,10 @@ otherwise (and from a server before 2026-12-05); [60] the hireling's place in th
 | 13 HIRE_REFUSED | [22] why (`ShopRefusal`: TOO_FAR, the townsperson further than a talk or dead; NOT_SOLD, nobody of this zone's town; POOR; DEAD; PRICE; 7 PARTY_FULL, every place of their party taken, `Hireling.MostAtOnce` walking with them; 8 WANTED, the town is after them), [44-59] the townsperson | server: nobody was hired, and nothing taken |
 | 14 HIRELING | [22] what changed (`HireChange`: 0 SYNC, the hire told again to an arrival, and with nobody in [44-59] that place empty; 1 HIRED; 2 FELL, killed, the hire over; 3 EXPIRED, the hour up; 4 DISMISSED, let go), [39] the look they wear, [40-43] how long the hire has left, in ms, [44-59] the id they go by in this zone (zero once the hire is over, or nobody in that place), [60] their place in the party | server, to the hirer alone: one of their hirelings as the hire stands; an arrival carrying any is told every place |
 | 15 DISMISS | [60] the place of the one to let go | client: let that hireling go, wherever I am; answered with a HIRELING that DISMISSED, with or without anyone in that place; a place no party has (`Hireling.isPlace`) refused, nothing said |
+| 16 ADOPT | [27-30] the price the player was shown, [39] the pet | client: sell me this pet, from the shopkeeper I stand by (design/mmo.md, *Pets*: each town's shop its own); adopted, the server says a PURSE that ADOPTED, then a PETS to me and whoever is in sight of me |
+| 17 ADOPT_REFUSED | [22] why (`ShopRefusal`: TOO_FAR, by no shopkeeper of this zone; NOT_SOLD, no pet, or not this shop's; POOR; DEAD; PRICE; 9 PETS_FULL, `Pet.MostAtOnce` following them already), [39] the pet | server: nothing was adopted or taken |
+| 18 PETS | [5-20] whose, [22] what changed (`PetChange`: 0 SYNC, the pets as they stand, with who they are, to an arrival, and to whoever asked to let go of an empty place; 1 ADOPTED; 2 LET_GO), [35-36] [37-38] where they stand, [39] the pet that changed, [60] its place, [61-63] every place's pet | server, to them wherever they are and to whoever is in sight of them: the pets that follow them |
+| 19 LET_GO | [60] the place of the one to let go | client: let that pet go, wherever I am; answered with a PETS that LET_GO, or a SYNC for an empty place; a place there is none of (`Pet.isPlace`) refused, nothing said |
 
 An `ARENA` (`ArenaPacket`; design/mmo.md, *The tavern's pit*) carries one of these `ArenaAction`s in byte [21], by TCP,
 on a player's connection to the zone they are in (but LEAVE, to the bout's match server). A client's requests are the
