@@ -421,8 +421,10 @@ alone, the grade's arithmetic was a third of it. So since 2026-12-08:
   clear colour, as the dense extract is); the wide glow is filtered once more on its way, at the
   half-size target's texels, which against its spread (36 to 49 scene pixels of variance) is nothing.
 - Measured (frames back to back, the old classes put ahead of the new, whole runs alternated, four pairs):
-  the Citadel's town at High 3.29 → 3.10 ms of the GPU a frame (−5.6%, every pair), the Hive at High with
-  150 shots 6.14 → 5.88 (−4.2%); Medium and Low draw what they drew, byte for byte. Of the 438 golden
+  the Citadel's town at High 3.29 → 3.10 ms of the GPU a frame (−5.6%, every pair); the Hive at High with
+  150 shots 6.14 → 5.88 (−4.2%) in four pairs and 6.12 → 6.07 (−0.9%) in eight more, within that scene's
+  noise (a hundred and fifty shots and a dozen blasts are most of its frame); Medium and Low draw what they
+  drew, byte for byte. Of the 438 golden
   frames at High (2560x1440) 437 differ from the four-fetch build: a tenth of a frame's pixels on average,
   by a twentieth of a level of 255 on average (a fifth in the busiest), one pixel in 1,700 by more than two
   levels, at most 27 (along the hard edges of a thin projectile's ink); at High with the resolution at

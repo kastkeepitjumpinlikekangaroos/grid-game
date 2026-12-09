@@ -1990,13 +1990,25 @@ Hive the composite 1.29 of 2.1 (it writes the display, 43 MB, whatever the scene
   2.46 (−5.6%); the Hive, which has no such edges, the same within its noise.
 - **The composite's fetches at High** (gl/CLAUDE.md, *Post-Processing*): the sharpen in two bilinear fetches
   where it was four, and the wide glow added into the bloom's texture by its last pass, so the composite reads
-  one bloom where it read two. The Citadel's town at High 3.29 → 3.10 ms (−5.6%, every pair), the Hive at High
-  with 150 shots 6.14 → 5.88 (−4.2%). Medium and Low are drawn byte for byte as they were.
+  one bloom where it read two. The Citadel's town at High 3.29 → 3.10 ms (−5.6%, every pair); the Hive at High
+  with 150 shots within its noise (−4.2% in four pairs, −0.9% in eight more). Medium and Low are drawn byte for
+  byte as they were.
 - **The grade at Low from a table** (gl/CLAUDE.md, *Post-Processing*, `GradeLut`): where the composite fetches
   the scene alone its time was the grade's arithmetic, at every pixel of the display; read from a 48^3 table
   made of the same lines, the Hive at Low went 2.13 → 2.02 ms of the GPU a frame (six pairs, every one; 2.23 →
   1.98 with a 64^3 one), within a level of 255. At Medium it measured no better and at High worse, so there the
   grade is worked out as before, byte for byte.
+- **Together**, against the renderer before both FPS passes (bb7bd26) and before this one (9f40c9b), the three
+  alternated whole runs at a time, four rounds, GPU's own time a frame: the Citadel's town at High 3.56 / 3.61 /
+  3.19 ms, the Wildwood at Medium 2.67 / 2.50 / 2.44, the Hive at Low 2.42 / 2.22 / 2.01, the Hive at High
+  with 150 shots 6.09 / 6.14 / 6.21 (that scene's spread is ±0.3). Medium's and Low's runs spread ±0.2 too:
+  each change's own pairs above are the firmer numbers.
+- **Not done: a figure's outline in one pass.** A figure is drawn five times, four of them its outline (and a
+  damage number's glyph nine). With the four copies simply left out, in blocks inside one run, the frame was
+  4.5% quicker in the Citadel's town (16 players) and 12% with a crowd of a hundred on the screen
+  (`--players=100 --spread=screen`); the text's outline copies 5%. That is the most there is to win: one pass
+  that samples the five places still makes the five fetches, and saves only the blends and the fragments, so
+  it would be less, and it needs the frame's bounds in every vertex. Worth measuring for a crowd.
 
 ## Readability audit (dev tool)
 
