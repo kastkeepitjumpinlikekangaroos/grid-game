@@ -468,7 +468,7 @@ object GLProjectileRenderers {
     ProjectileType.POISON_ARROW -> flyingShaft(SHF_PARROW, 0.4f, 0.9f, 0.32f, 27f),
     ProjectileType.SONIC_WAVE   -> asRenderer(drawLuteNote),
     ProjectileType.SONIC_BOOM   -> asRenderer(drawLyre),
-    ProjectileType.FIST         -> fistProj(0.75f, 0.6f, 0.45f, 28f),
+    ProjectileType.FIST         -> fistProj(0.66f, 0.64f, 0.74f, 28f, FST_BEAST),
     ProjectileType.SMITE        -> holyBolt(HOLY_SUN),
     ProjectileType.CHARM        -> energyBolt(1f, 0.38f, 0.62f, 18f, ORB_HEART),
     ProjectileType.CARD         -> bladeSpinner(WPN_CARD, 0.92f, 0.25f, 0.32f, 26f, 0.22),
@@ -520,7 +520,7 @@ object GLProjectileRenderers {
     ProjectileType.SNIPER_BEAM     -> railSlug(0.40f, 0.70f, 1f, 11f),
     ProjectileType.MOMENTUM_STRIKE -> asRenderer(drawSpiritWolf),
     ProjectileType.LEECH_BOLT      -> asRenderer(drawLichHand),
-    ProjectileType.RICOCHET_SHARD  -> flyingShaft(SHF_ICE, 0.62f, 0.90f, 1f, 21f),
+    ProjectileType.RICOCHET_SHARD  -> flyingShaft(SHF_CHUNK, 0.62f, 0.90f, 1f, 21f),
     ProjectileType.FLAME_WAVE      -> asRenderer(drawLivingFlame),
     ProjectileType.POISON_CLOUD    -> asRenderer(drawSwampGas),
     ProjectileType.BONE_BOOMERANG  -> bladeSpinner(WPN_BONE, 0.94f, 0.92f, 0.84f, 24f, 0.34),
@@ -541,14 +541,14 @@ object GLProjectileRenderers {
     // ── DPS balance variants (the base type's look, but for the Banshee's and the Harpy's sonic
     // waves: each variant is only one character's, so it is drawn as theirs) ──
     ProjectileType.SOUL_BOLT_HEAVY   -> asRenderer(drawPhantomBlade),
-    ProjectileType.FROST_SHARD_LIGHT -> flyingShaft(SHF_ICE, 0.55f, 0.85f, 1f, 20f),
+    ProjectileType.FROST_SHARD_LIGHT -> flyingShaft(SHF_CHUNK, 0.55f, 0.85f, 1f, 20f),
     ProjectileType.FLAME_BOLT_HEAVY  -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_PHOENIX),
     ProjectileType.FLAME_BOLT_LIGHT  -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_FIRE),
     ProjectileType.BULLET_HEAVY      -> asRenderer(drawTwinTracers),
     ProjectileType.BULLET_LIGHT      -> asRenderer(drawSteelRound),
     ProjectileType.SONIC_WAVE_HEAVY  -> asRenderer(drawKeeningGhost),
     ProjectileType.SONIC_WAVE_MED    -> asRenderer(drawScreechFeather),
-    ProjectileType.THORN_LIGHT       -> flyingShaft(SHF_THORN, 0.42f, 0.75f, 0.28f, 24f),
+    ProjectileType.THORN_LIGHT       -> flyingShaft(SHF_STAKE, 0.62f, 0.46f, 0.26f, 24f),
     ProjectileType.LASER_HEAVY       -> laserBolt(BOLT_PRISM, 1f, 0.9f, 0.55f, 44f, 10f),
     ProjectileType.LASER_LIGHT       -> laserBolt(BOLT_LASER, 0.3f, 0.95f, 0.9f, 34f, 7.5f),
     ProjectileType.ARROW_HEAVY       -> flyingShaft(SHF_ARROW, 0.95f, 0.72f, 0.32f, 29f),
@@ -571,7 +571,7 @@ object GLProjectileRenderers {
     ProjectileType.FLAMBE          -> energyBolt(1f, 0.55f, 0.15f, 22f, ORB_FLAMBE),
     ProjectileType.HOLY_NOVA       -> holyBolt(HOLY_LANCE),
     ProjectileType.AXE_SPIN        -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f),
-    ProjectileType.VENOM_DART      -> flyingShaft(SHF_DART, 0.4f, 0.9f, 0.35f, 26f),
+    ProjectileType.VENOM_DART      -> flyingShaft(SHF_KUNAI, 0.4f, 0.9f, 0.35f, 26f),
     ProjectileType.TOXIC_SHURIKEN  -> shuriken(0.45f, 0.78f, 0.40f, 30f, cut = 0x7CE06A),
     ProjectileType.BLOOD_FRENZY    -> clawRake(2, true, 0f, 12.5f, 0.92f, 0.12f, 0.16f, 1f, 0.7f, 0.6f, 0.12f, 0.01f, 0.02f, RAKE_BLOOD),
     ProjectileType.FLURRY          -> fistProj(0.75f, 0.6f, 0.45f, 28f),
@@ -617,15 +617,15 @@ object GLProjectileRenderers {
     ProjectileType.MOB_SPLASH      -> energyBolt(0.36f, 0.72f, 0.98f, 9.5f, ORB_WATER),
     ProjectileType.MOB_SNOWBALL    -> energyBolt(0.9f, 0.95f, 1f, 9.5f, ORB_SNOW),
     ProjectileType.MOB_WISP        -> energyBolt(0.5f, 0.98f, 0.82f, 10.5f, ORB_SPIRIT),
-    ProjectileType.MOB_SHARD       -> flyingShaft(SHF_ICE, 0.86f, 0.5f, 0.98f, 18f),
-    ProjectileType.MOB_QUILL       -> flyingShaft(SHF_DART, 0.86f, 0.6f, 0.26f, 22f),
+    ProjectileType.MOB_SHARD       -> flyingShaft(SHF_CRYSTAL, 0.86f, 0.5f, 0.98f, 18f),
+    ProjectileType.MOB_QUILL       -> flyingShaft(SHF_QUILL, 0.86f, 0.6f, 0.26f, 22f),
     ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_EMBER),
     // The heavy ones: a club is a boulder of it, great jaws two wide lines crossed, a poisoned bite the Ghoul's green
     ProjectileType.MOB_SMASH       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 18f)),
     ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
     ProjectileType.MOB_VENOM_BITE  -> clawRake(2, true, 0.05f, 12f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
     // What an item looses (ItemType.Arrow): the Ranger's arrow, bigger, its fletching the item's orange
-    ProjectileType.ITEM_ARROW      -> flyingShaft(SHF_ARROW, 1f, 0.5f, 0.27f, 31f),
+    ProjectileType.ITEM_ARROW      -> flyingShaft(SHF_IARROW, 1f, 0.5f, 0.27f, 31f),
 
     // ── What the volleys became (design/characters.md, *No volleys of more than three*) ──
     // The slams are a ring for the moment they are on the ground; what is seen of them is their
@@ -641,7 +641,7 @@ object GLProjectileRenderers {
     ProjectileType.HORN_FLIP       -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 44f),
     // The rest are variants drawn as their thrower draws the type they were made from
     ProjectileType.GALE            -> asRenderer(drawWindSwirl),
-    ProjectileType.FROSTBITE       -> flyingShaft(SHF_ICE, 0.55f, 0.85f, 1f, 22f),
+    ProjectileType.FROSTBITE       -> flyingShaft(SHF_FANG, 0.55f, 0.85f, 1f, 22f),
     ProjectileType.HAILSTORM       -> asRenderer(drawCloudPuff),
     ProjectileType.SHADOW_BIND     -> asRenderer(drawShadeGrin),
     ProjectileType.LULLABY         -> asRenderer(drawLuteNote),
@@ -765,7 +765,7 @@ object GLProjectileRenderers {
   only(CharacterId.Kitsune, ProjectileType.MOB_WISP, energyBolt(0.42f, 0.70f, 1f, 10.5f, ORB_SPIRIT), 0x6BAEFF)
   glow(ProjectileType.MOB_SHARD, 0xDB80FA)
   // the Metropolis's Adbot throws the crystal flats' shard in its screen's amber, so it reads as a pop-up
-  only(CharacterId.Adbot, ProjectileType.MOB_SHARD, flyingShaft(SHF_ICE, 1f, 0.70f, 0.28f, 18f), 0xFFB347)
+  only(CharacterId.Adbot, ProjectileType.MOB_SHARD, flyingShaft(SHF_AMBER, 1f, 0.70f, 0.28f, 18f), 0xFFB347)
   glow(ProjectileType.MOB_QUILL, 0xDB9942)
   glow(ProjectileType.MOB_EMBER, 0xFF8C26)
   glow(ProjectileType.MOB_SMASH, 0xC7B299)
@@ -820,6 +820,30 @@ object GLProjectileRenderers {
   glow(ProjectileType.GRAVITY_BALL, 0xA56BFF)     // the Graviton's violet
   only(CharacterId.Pirate, ProjectileType.BULLET, asRenderer(drawMusketBall), 0xFFA54F)
   only(CharacterId.Pilot, ProjectileType.BULLET, asRenderer(drawBiplane), 0xFF6B4F)
+
+  // ── Shafts: each lit in its own colour; the Centaur's javelin, the Serpent's spit, the Thornweaver's rose ──
+  glow(ProjectileType.ARROW, 0xE8503A)            // the Ranger's red feathers
+  glow(ProjectileType.ARROW_HEAVY, 0xE8503A)
+  glow(ProjectileType.POISON_ARROW, 0x7CE04F)
+  glow(ProjectileType.ARROW_LIGHT, 0xE8A04F)      // the Centaur's bronze
+  glow(ProjectileType.SPEAR, 0xF2D27A)            // the Valkyrie's gold and steel
+  glow(ProjectileType.PINNING_SPEAR, 0xF2D27A)
+  glow(ProjectileType.POISON_DART, 0x8CE04C)      // the Chameleon's poison
+  glow(ProjectileType.VENOM_DART, 0x7CE04F)
+  glow(ProjectileType.THORN, 0x9CC85A)
+  glow(ProjectileType.THORN_LIGHT, 0xB48C54)      // the Treant's wood
+  glow(ProjectileType.FROST_SHARD, 0x8CD8FF)
+  glow(ProjectileType.FROST_SHARD_LIGHT, 0x8CD8FF)
+  glow(ProjectileType.RICOCHET_SHARD, 0x8CD8FF)
+  glow(ProjectileType.FROSTBITE, 0x7CC8FF)
+  glow(ProjectileType.GLACIER_SPIKE, 0x8CD8FF)
+  glow(ProjectileType.GRAVITY_LANCE, 0xE05CF0)    // the Voidwalker's magenta rim
+  glow(ProjectileType.FIST, 0xCC70FF)             // the Shapeshifter's wild violet
+  glow(ProjectileType.CHARGE_FIST, 0xFFD24F)      // the Monk's chi
+  glow(ProjectileType.FLURRY, 0xFFD24F)
+  only(CharacterId.Centaur, ProjectileType.SPEAR, flyingShaft(SHF_JAVELIN, 0.95f, 0.66f, 0.30f, 28f), 0xE89A4A)
+  only(CharacterId.Serpent, ProjectileType.POISON_DART, asRenderer(drawVenomSpit), 0x5CD94F)
+  only(CharacterId.Thornweaver, ProjectileType.THORN, flyingShaft(SHF_ROSE, 0.92f, 0.45f, 0.60f, 26f), 0xFF8EC0)
 
   // ── Lightning (Electricity): the Stormcaller's yellow, Tesla's arc blue, the Chronomancer's gold ──
   glow(ProjectileType.LIGHTNING, 0xFFDB29)

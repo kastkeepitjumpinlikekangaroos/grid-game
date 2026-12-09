@@ -9,9 +9,9 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `ProjectileKit` | what every renderer shares: the maths, `fadeLine`, glows, trails, ink |
 | `Silhouettes` | the local-frame `Part` system for objects with a real-world shape |
 | `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
-| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, point-first shafts, lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
+| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons; point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
 | `AoeRings` | ground blasts |
-| `Missiles`, `Bolts`, `Beams` | fists (the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
+| `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
 | `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's hands |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, and the band, the smear and the swoosh the claw marks and the swung blades draw theirs with |
@@ -19,7 +19,7 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
-| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's tracer, the Pirate's musket ball, the Pilot's twin tracers and biplane, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire; the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
+| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire; the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
 | `Critters`, `Booms` | the Jellyfish's jellyfish, the Spider's web and its web trap, the Mantis's strike, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
 | `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
 
@@ -537,30 +537,103 @@ Measured as before (old and new interleaved, three pairs, 16 of these types, 150
 3.4–3.9 → 3.5–4.2 ms CPU (the same within the run-to-run spread, the new a little the higher in
 each pair), 5.1 KB a frame allocated either way, no GC.
 
-## Arrows, darts, the spear and rounds (2026-11-13)
+## Arrows, darts, the spear and rounds
 
-`flyingShaft` drew every shaft inside speed lines, a ribbon, two afterimages, a halo on its head and
-a star on its point, and the shaft itself was a plank: an arrow's feathers were two tiles wider than
-its head. Now a shaft has a ground shadow and a wake of three lines (one off its tail, a thinner one
-off each side) and nothing else; only the spear keeps a flare on its point, which carries its
-distance-damage ramp.
+`flyingShaft` used to draw every shaft inside speed lines, a ribbon, two afterimages, a halo on its head
+and a star on its point, and the shaft itself as a plank (2026-11-13 took those away); in the sprite
+quality pass (2026-12-09) each was redrawn as its thrower's, bolder and inked, and cheaper. A shaft is
+authored once in a local frame (+x its point) as convex `Part`s (`Shafts.Look`): the first `inkN` are its
+silhouette, pushed out by the ink's width and filled in its own dark ink first (`Shafts.fillFat`, a
+polygon's mitred offset: n vertices where a stroke round it is 2n, and a third of the indices), then every
+part is filled over them, so the whole is inked as one. Parts before `fillFrom` are ink only (a blade's or
+a crystal's whole outline), filled by faces laid side by side, never one over another. It is lit from the
+upper left at every heading: the frame is mirrored across the flight (`flipOf`) so its -y side faces the
+light. Under it, a shadow along it (`rotEllipsePts`, not an oval lying flat whichever way it flies);
+behind it, the air it parts, a wake off its tail and off each side, each a tapered stroke (four vertices,
+where a `fadeLine` was forty).
 
-- **Arrows** are built by `Shafts.arrowParts`: a slim shaft with a nock, three feathers (one edge on),
-  a binding and a broadhead with a lit face, inked as one (`drawPartsDirUnion`), the feathers swapping
-  sides as it spins and a glint running down the head. The Ranger's are red and white on steel
-  (heavier for the primary), the poisoned one green; the Centaur's (`SHF_CARROW`, `ARROW_LIGHT`) hawk
-  feathers on a dark shaft with a bronze head.
-- **The blowpipe dart** is a needle on a slim shaft with a bound tuft of down; **the spear** an ash
-  shaft with a grip, a butt spike and a winged leaf blade.
-- **Rounds** are all `Arsenal.tracerRound`: a jacketed bullet with a rounded nose, a shaded underside,
-  a base, a groove and a turning glint, on an inked tracer, the air peeling off its nose as two hard
-  tapered strokes (a soft `fadeLine` that thin does not show). The Soldier's copper on red, the
-  Pilot's pair on yellow, and the Cyborg's and Mech Pilot's steel on blue (`drawSteelRound`, which
-  replaced `Missiles.bulletProj`).
+- **Arrows** (`arrowLook`, `broadhead`, `leafhead`): a slim shaft lit along its top, a nock with its
+  notch, thread lashing at both ends, a head whose two faces are lit and shaded with a ridge and a shine,
+  and three feathers **turning about the shaft as it spins** (`vanes`: those turned away drawn in shade
+  before the shaft, those toward us lit after it), the air curling off them in a spiral, a glint running
+  down the head's edge. The Ranger's (`ARROW`, `ARROW_HEAVY`) have red hens like his cap's feather, a white
+  cock feather and his green lashing on a steel broadhead; his poisoned one green feathers and a head wet
+  with it, dripping; the Centaur's (`SHF_CARROW`) hawk feathers barred brown and cream on a dark shaft and a
+  bronze leaf point; the arrow item's (`SHF_IARROW`) the item's own (`generate_items.arrow`): orange with a
+  white band, an ash shaft, red lashing, a blue-steel broadhead.
+- **The spears**: the Valkyrie's (`SPEAR`, `PINNING_SPEAR`) an ash shaft, a leather grip, a gold socket
+  with two white feathers a side swept back like her helm's wings, a steel leaf blade; the Centaur's own
+  (`SHF_JAVELIN`, an `only` row: his Lance) a dark javelin, a long bronze point, a red horsehair tassel
+  streaming from its socket. Both keep the flare on the point that carries the distance-damage ramp. Their
+  ink is a fifth finer: on a long pole a head's ink is most of what is drawn.
+- **Darts**: the Chameleon's blowpipe dart (`SHF_DART`), a needle green with poison, a bamboo shaft, a
+  cone of down whose colour goes round the chameleon's (green, gold, orange, pink, teal) as it flies; the
+  Assassin's kunai (`SHF_KUNAI`), dark steel, a grip wrapped navy and red, a ring with his scarf's red
+  ribbon streaming off it, venom at its point; the Stymphalian Bird's bronze feather (`SHF_QUILL`), its
+  narrow vane lit gold and its broad one in shade, split twice, barbs scored back. The Serpent's Venom Spit
+  (`POISON_DART@Serpent`, `drawVenomSpit`) is no dart: a gob of venom drawn out behind, droplets flung off
+  it, a drip stretching off its foot.
+- **Thorns** (`thornLook`): a thorn broad at its foot and hooked up at its point (three spans), on a sprig
+  of stem with a leaf: the Druid's a briar thorn, wine-brown going pale; the Thornweaver's (`SHF_ROSE`, an
+  `only` row) a rose's, green going red, a pink bud on its end shedding petals; the Treant's (`SHF_STAKE`) a
+  stake of his own wood, grooved, knotted, whittled to a point in two facets, a twig with a leaf.
+- **Ice and crystal** (`icicle`): the Cryomancer's icicle in three facets side by side and two splinters, a
+  snowflake's glint twinkling in it, frost shed behind; the Shardling's the same in violet crystal
+  (`SHF_CRYSTAL`), the Adbot's in amber (`SHF_AMBER`); the Glacier's (`SHF_CHUNK`, his shard and his
+  ricochet) a broad chunk with a crust of snow, cracks and his blue gem set in it; the Frostbite's bite
+  (`SHF_FANG`, `FROSTBITE`) two jagged icicles hinged at their back, white teeth inward over a dark mouth,
+  opening slowly and snapping shut.
+- **The void lance** (`GRAVITY_LANCE`): a long tear of starry void, a magenta rim along its front, stars
+  drifting back through it, a white-hot point, wisps and two rings of bent space closing on it.
+- **Rounds** are all `Arsenal.tracerRound`: a bullet with a rounded nose, inked, its top lit and its
+  underside in shade (side by side), a groove and a darker base, a glint sweeping over it from top to foot
+  as it spins; behind it a tracer that is ink, its colour and a white-hot core, each one tapered stroke,
+  flickering hot where it leaves the base; speed lines either side; the air peeling off its nose. The
+  Soldier's copper with a **tracer round's red-painted tip** on red; the Pilot's pair brass on yellow; the
+  Cyborg's and Mech Pilot's a steel slug with a **band of cyan light** beating round its waist, on blue.
+- **The fists** (`Missiles.fistProj`): a fist end on, inked as one, its thumb inked over it, four knuckles
+  each inked and lit, its fingers' grooves in ink, a comet of its thrower's aura behind it, impact lines
+  flaring off its knuckles. The Monk's (`CHARGE_FIST`, `FLURRY`) bare and bound in cream wraps out of his
+  orange sleeve, his chi gold; the Shapeshifter's (`FIST`, `FST_BEAST`) a paw of grey fur out of his purple
+  sleeve, claws out, wild violet, tufts torn loose behind. (They were a beige block in a soft halo with
+  two see-through copies of itself behind it.)
 
-Measured (interleaved, three pairs, 14 of these types, 150 in flight): 88.4 → 81.2 million fragments
-a frame (depth pass 36.1 → 28.9), frame build 2.70–2.88 → 2.66–2.68 ms CPU, 4.1–4.3 KB a frame
-allocated (old 4.3–5.9), no GC.
+The machines in `Arsenal` went the same way: the Pirate's musket ball inked and shining, its wadding still
+burning behind it, the powder smoke in round lit puffs (`fillFanShaded`, one layer each, so they fade
+cleanly); the biplane inked, its wings lit along their leading edges, guns flashing, the Pilot's scarf
+streaming; the Spaceman's zap an inked bolt of plasma ringed by three rings rippling back (it was a capsule
+in a haze of corkscrew); the rocket fist's flame the house fire (`ORB_FIRE`'s tones) and its smoke inked
+puffs; the Graviton's cubes each inked round its outline as one (their convex hull, `cubeHull`).
+
+Measured back to back (the old `Arsenal`, `Shafts`, `Missiles` and `GLProjectileRenderers` compiled against
+the new jar and put ahead of it on the classpath; `render_bench --types=` the 28 types, 150 in flight on
+the Meadow at `--at=60,16 --effects`, 4480x2404, 900-frame warm-up, alternated): at High (three pairs)
+78.44 → 77.93 million fragments a frame (the depth pass 32.18 → 31.68), frame building 3.34/3.44/3.37 →
+3.32/3.32/3.33 ms, the GPU's frame 13.71-13.79 → 13.62-13.74 ms, 3.2 KB a frame either way; at Low (two
+pairs) 19.95 → 19.89 million fragments, 2.60/2.54 → 2.59/2.56 ms. Counted (a counting `DrawStream`), every
+type writes fewer vertices and indices: all 28 together 32% fewer vertices and 40% fewer indices (an arrow
+328 → 189 vertices an instance, a round 306 → 236, the ray zap 490 → 294, a fist 514 → 330). By groups of
+types (150 of a group in flight) the fists shade 55% fewer fragments of their own, the machines 5% and the
+darts 1% fewer, while the rounds and the shards shade 1% more of theirs and the arrows, the spears, the
+thorns and the lance 3-4% more (the bolder ink, filled behind; a fifth of a percent of the frame): what to
+watch.
+
+What was tried and thrown out, each for a reason worth keeping:
+- **Ink filled behind costs fragments where a stroke costs vertices.** A fat copy is the part's whole area
+  shaded again, so faces drawn one over another (a base, then its lit half over it) on top of it were
+  three times a crystal's area: faces side by side over an ink-only outline brought the shafts back to
+  about what they cost.
+- **Thick ink on a long thin pole is most of the pole**: the spears' ink is a fifth finer than a head's.
+- **An orange spike with leaves at its back is a carrot**: the briar thorn is wine-brown going pale, its
+  leaf hung off the stem's side. A pale cone on a square-ended log is a pencil: the stake's point is cut in
+  two facets of tan, its end broken pale.
+- **A feather the shape of a leaf is a leaf**: the bronze feather's vanes are uneven, split, with barbs
+  scored back across them.
+- **Six white feathers either side of a socket are a cross-guard** unless they sweep back: two a side,
+  swept, are wings.
+- **A cone of down drawn as a puffball is a lollipop**: the dart's tuft is a teardrop, round at its back.
+- **Lumpy grey with a dark rim is a rock**: smoke is a round lump of twelve corners pulled in a
+  fourteenth, shaded to a soft grey rim.
 
 ## Every flier is lively (2026-11-13)
 
@@ -714,8 +787,9 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   chef's knife, sword, femur, cursed blade, playing card). Sells the rotation with the cuts its
   edge leaves round it (*A cut is a blade of light*; a pale swept band for the femur and the card)
   and silhouette ghosts rather than by smearing the shape.
-- `flyingShaft(kind, …)` — shaft flying point-first (spear, arrow, poison arrow, blowdart,
-  thorn, ice spike, void lance).
+- `flyingShaft(kind, …)` — shaft flying point-first, a `SHF_*` kind each its thrower's (the
+  arrows, the spears, the dart, the kunai, the bronze feather, the thorns, the shards, the void
+  lance: *Arrows, darts, the spear and rounds*).
 - `shuriken(r, g, b, size)` — four-bladed throwing star, one swept blade stamped at exact
   quarter turns, with a rimmed centre hole. Spin reads from two cuts swept round the blade
   tips; nothing is drawn on a radius out from the hub.
@@ -730,7 +804,7 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   links; a loop of links spinning around a padlock.
 - `talonKick(…)`, `clawRake(n, cross, …)`, `scorpionSting(…)` — a bird's foot kicking, claw
   marks, the Scorpion's tail striking (see *Kicks, claws, bites and stings*).
-- `bulletProj`, `fistProj` — small fast round; gauntleted punch.
+- `fistProj(…, kind)` — a punch, the Monk's (`FST_MONK`) or the Shapeshifter's paw (`FST_BEAST`).
 
 **Specialized `draw*` renderers** for one-off projectiles (the scythe, Devour and the bat swarm among them: *The last of the hazes*; Reap and the Crescent Cut: *A cut is a blade of light*): lightning (`lightningBolt(r, g,
 b, heavy, style)` — the colour and the head (`ZAP_*`) are its thrower's: see *Electricity is fixed to

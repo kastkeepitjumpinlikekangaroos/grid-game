@@ -271,7 +271,8 @@ bot's (`BotItems`) alike:
   world's toward the pointer; the way they face with the pointer on them), whatever they play. It is refused
   and given back as a shot is: no heading, held (frozen or stunned), phased, in the opening's ceasefire, or
   as many of theirs in flight as anyone may have; the client keeps it while held, phased or in the
-  ceasefire and sends nothing. It is drawn as the Ranger's arrow, bigger and in the item's orange, and heard
+  ceasefire and sends nothing. It is drawn as the arrow lying on the ground is: the Ranger's arrow, bigger, in the item's
+  own orange feathers with a white band, red lashing and a blue-steel head, and heard
   as his shot; a gem doubles its pace as any shot's.
 
 A bot drinks a blood drop with whoever it fights within eight cells, holds up a cross under half its health,
