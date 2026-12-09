@@ -297,8 +297,8 @@ final class Wildlife {
       case _ =>
         zs(i) = 0f
         poses(i) = PoseIdle
-        // listening, an ear down or its head up, now and then
-        beats(i) = if ((clock(i) * 0.8f + (seeds(i) & 7)) % 3.2f < 0.4f) 1 else 0
+        // its life at rest (an ear flicked, sat up to look about...), as its look's idle pictures say, each its own
+        beats(i) = (clock(i) * IdleBeats).toInt + (seeds(i) & 63)
         timer(i) -= dt
         if (timer(i) <= 0f) {
           val a = rnd(i) * 6.2831855f; val r = 0.6f + rnd(i) * k.roam
@@ -328,7 +328,8 @@ final class Wildlife {
         clock(i) += far * k.strides
         poses(i) = PoseMove
         val phase = clock(i) - Math.floor(clock(i)).toFloat
-        beats(i) = if (phase < 0.5f) 0 else 1
+        // four pictures a stride: pushing off, stretched out, gathered, landing
+        beats(i) = (phase * 4f).toInt
         zs(i) = if (k.hops) Math.sin(phase * Math.PI).toFloat * k.height else 0f
         return true
       }
@@ -401,8 +402,8 @@ final class Wildlife {
       case _ =>
         poses(i) = PoseIdle
         zs(i) = 0f
-        // its head down to peck, most of a second in every two
-        beats(i) = if ((clock(i) * 1.3f + (seeds(i) & 15) * 0.21f) % 2f < 0.7f) 1 else 0
+        // pecking, looking about, singing, as its look's idle pictures say, each its own
+        beats(i) = (clock(i) * IdleBeats).toInt + (seeds(i) & 63)
         if (nearest2(xs(i), ys(i), tx, ty, tn) < k.shy * k.shy) startle(i, tx(nearestAt), ty(nearestAt))
         else {
           timer(i) -= dt
@@ -668,6 +669,9 @@ object Wildlife {
   final val PoseFly: Byte = 2
   final val PoseDip: Byte = 3
 
+  /** How many beats a second a hopper and a flock at rest go through their look's idle pictures (the sheet's lists
+    * are their life at rest in these beats: scripts/generate_wildlife.py's IDLE_BEATS). */
+  final val IdleBeats = 4f
   /** How long a hopper runs from someone who keeps coming before it is gone. */
   final val ChasedS = 2.4f
   /** How fast a bird climbs as it goes up, in units a second. */
@@ -718,8 +722,9 @@ object Wildlife {
    * that is only a light), how it goes on (`way`), and its numbers. `least` to `most` of it share a home, each
    * up to `spread` cells off it; it keeps within `roam` cells of it; it goes at `pace` cells a second, and at
    * `bolt` from whoever comes within `shy` cells; `size` is how big its picture is drawn (1 is its own size);
-   * `height` is how high it hops, flies or leaps, in units; `strides` how many beats of its picture there are
-   * to a cell gone (or to a second, for one in the air).
+   * `height` is how high it hops, flies or leaps, in units; `strides` how many strides it takes to a cell gone
+   * (a hopper's four pictures each: push, stretch, gather, land), or for one in the air how many beats of its
+   * picture there are to a second.
    */
   final class Kind(val name: String, val look: String, val way: Int, val least: Int, val most: Int,
                    val spread: Float, val roam: Float, val pace: Float, val bolt: Float, val shy: Float,
@@ -835,17 +840,17 @@ object Wildlife {
 
     // ── The kinds ──
     private def hopper(name: String, look: String, most: Int, pace: Float, bolt: Float, shy: Float, hops: Boolean,
-                       swims: Boolean = false, size: Float = 1f) =
+                       swims: Boolean = false, size: Float = 1.2f) =
       new Kind(name, look, Hopper, 1, most, spread = 1.3f, roam = 2.4f, pace = pace, bolt = bolt, shy = shy, size = size,
-        height = if (hops) 3.5f else 0f, strides = if (hops) 1.6f else 3.2f, hops = hops, swims = swims)
-    private def birds(name: String, look: String, least: Int, most: Int, size: Float = 1f) =
+        height = if (hops) 3.5f else 0f, strides = 1.6f, hops = hops, swims = swims)
+    private def birds(name: String, look: String, least: Int, most: Int, size: Float = 1.2f) =
       new Kind(name, look, Flock, least, most, spread = 1.5f, roam = 1.8f, pace = 0f, bolt = 7.5f, shy = 4.2f, size = size,
         height = 95f, strides = 12f, turns = TurnRight)
     private def flutters(name: String, look: String, most: Int, roam: Float, pace: Float, rest: Float, height: Float,
-                         flaps: Float, turns: Int, glow: Int = 0, size: Float = 0.9f) =
+                         flaps: Float, turns: Int, glow: Int = 0, size: Float = 1.05f) =
       new Kind(name, look, Flutter, 1, most, spread = 0.8f, roam = roam, pace = pace, bolt = 0f, shy = 0f, size = size,
         height = height, strides = flaps, rest = rest, turns = turns, glow = glow)
-    private def paddler(name: String, look: String, most: Int, size: Float = 1f) =
+    private def paddler(name: String, look: String, most: Int, size: Float = 1.2f) =
       new Kind(name, look, Paddler, 1, most, spread = 1.2f, roam = 2.6f, pace = 0.55f, bolt = 1.7f, shy = 4f, size = size,
         height = 0f, strides = 1.6f, afloat = true, dips = true)
     private def soarer(name: String, look: String, roam: Float, pace: Float, height: Float, turns: Int = TurnRight,
@@ -865,22 +870,22 @@ object Wildlife {
     val Skitter = hopper("skitter", "skitter", 2, 2.2f, 7.5f, 3.8f, hops = false)
     val Rat = hopper("rat", "rat", 2, 1.9f, 6.4f, 3.6f, hops = false)
     val DarkRat = hopper("dark rat", "rat_dark", 2, 1.9f, 6.4f, 3.6f, hops = false)
-    val Frog = hopper("frog", "frog", 2, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 0.9f)
-    val BlueFrog = hopper("blue frog", "frog_blue", 1, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 0.9f)
-    val RedFrog = hopper("red frog", "frog_red", 1, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 0.9f)
+    val Frog = hopper("frog", "frog", 2, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 1.1f)
+    val BlueFrog = hopper("blue frog", "frog_blue", 1, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 1.1f)
+    val RedFrog = hopper("red frog", "frog_red", 1, 1f, 5.2f, 3.1f, hops = true, swims = true, size = 1.1f)
 
-    val Sparrows = birds("sparrows", "sparrow", 3, 5, 0.9f)
-    val Crows = birds("crows", "crow", 2, 4, 1.1f)
-    val Gulls = birds("gulls", "gull", 2, 4, 1.1f)
+    val Sparrows = birds("sparrows", "sparrow", 3, 5, 1.1f)
+    val Crows = birds("crows", "crow", 2, 4, 1.3f)
+    val Gulls = birds("gulls", "gull", 2, 4, 1.3f)
     val Doves = birds("doves", "dove", 3, 5)
     val Pigeons = birds("pigeons", "pigeon", 3, 6)
-    val Parrots = birds("parrots", "parrot", 2, 3, 1.1f)
-    val SnowFinches = birds("snow finches", "finch_snow", 3, 5, 0.9f)
+    val Parrots = birds("parrots", "parrot", 2, 3, 1.3f)
+    val SnowFinches = birds("snow finches", "finch_snow", 3, 5, 1.1f)
     val Ashbirds = birds("ashbirds", "ashbird", 2, 4)
-    val Bluebirds = birds("bluebirds", "bluebird", 2, 4, 0.9f)
+    val Bluebirds = birds("bluebirds", "bluebird", 2, 4, 1.1f)
 
     private def butterfly(name: String, look: String, glow: Int = 0) =
-      flutters(name, look, 3, roam = 1.8f, pace = 1.6f, rest = 0.9f, height = 12f, flaps = 9f, turns = TurnUp, glow = glow)
+      flutters(name, look, 3, roam = 1.8f, pace = 1.6f, rest = 0.9f, height = 12f, flaps = 13.5f, turns = TurnUp, glow = glow)
     val YellowButterflies = butterfly("yellow butterflies", "butterfly_yellow")
     val WhiteButterflies = butterfly("white butterflies", "butterfly_white")
     val OrangeButterflies = butterfly("orange butterflies", "butterfly_orange")
@@ -893,36 +898,36 @@ object Wildlife {
       flaps = 20f, turns = TurnRight)
     val RedDragonflies = flutters("red dragonflies", "dragonfly_red", 2, roam = 2.6f, pace = 7f, rest = 1.6f, height = 10f,
       flaps = 20f, turns = TurnRight)
-    val Bats = flutters("bats", "bat", 3, roam = 4.5f, pace = 2.6f, rest = 0.7f, height = 34f, flaps = 11f, turns = TurnNone, size = 1f)
+    val Bats = flutters("bats", "bat", 3, roam = 4.5f, pace = 2.6f, rest = 0.7f, height = 34f, flaps = 11f, turns = TurnNone, size = 1.15f)
     val GreenWisps = flutters("green wisps", null, 2, roam = 2.2f, pace = 0.7f, rest = 2.4f, height = 14f, flaps = 1f,
       turns = TurnNone, glow = 0x9CFF8A)
     val BlueWisps = flutters("blue wisps", null, 2, roam = 2.2f, pace = 0.7f, rest = 2.4f, height = 14f, flaps = 1f,
       turns = TurnNone, glow = 0x8AD8FF)
 
     val Ducks = paddler("ducks", "duck", 3)
-    val Swans = paddler("swans", "swan", 2, 1.15f)
+    val Swans = paddler("swans", "swan", 2, 1.3f)
     val Mandarins = paddler("mandarin ducks", "duck_mandarin", 2)
-    val Koi = new Kind("koi", "koi", Paddler, 1, 3, spread = 1.2f, roam = 2.2f, pace = 0.5f, bolt = 0f, shy = 0f, size = 1f,
+    val Koi = new Kind("koi", "koi", Paddler, 1, 3, spread = 1.2f, roam = 2.2f, pace = 0.5f, bolt = 0f, shy = 0f, size = 1.15f,
       height = 0f, strides = 2f, afloat = true, under = true)
     val WhiteKoi = new Kind("white koi", "koi_white", Paddler, 1, 2, spread = 1.2f, roam = 2.2f, pace = 0.5f, bolt = 0f, shy = 0f,
-      size = 1f, height = 0f, strides = 2f, afloat = true, under = true)
-    val Fins = new Kind("a fin", "fin", Paddler, 1, 1, spread = 0f, roam = 5f, pace = 1.1f, bolt = 0f, shy = 0f, size = 1.2f,
+      size = 1.15f, height = 0f, strides = 2f, afloat = true, under = true)
+    val Fins = new Kind("a fin", "fin", Paddler, 1, 1, spread = 0f, roam = 5f, pace = 1.1f, bolt = 0f, shy = 0f, size = 1.3f,
       height = 0f, strides = 1.2f, afloat = true, deep = true)
-    val Fish = new Kind("fish", "fish", Leaper, 1, 1, spread = 0f, roam = 2.2f, pace = 0f, bolt = 0f, shy = 0f, size = 0.95f,
+    val Fish = new Kind("fish", "fish", Leaper, 1, 1, spread = 0f, roam = 2.2f, pace = 0f, bolt = 0f, shy = 0f, size = 1.1f,
       height = 15f, strides = 1f, afloat = true)
     val GoldFish = new Kind("gold fish", "fish_gold", Leaper, 1, 1, spread = 0f, roam = 2.2f, pace = 0f, bolt = 0f, shy = 0f,
-      size = 0.95f, height = 15f, strides = 1f, afloat = true)
+      size = 1.1f, height = 15f, strides = 1f, afloat = true)
 
     val Vultures = soarer("a vulture", "vulture", roam = 6.5f, pace = 2.6f, height = 150f)
     val Eagles = soarer("an eagle", "eagle", roam = 7.5f, pace = 3.2f, height = 160f)
     val Albatrosses = soarer("an albatross", "albatross", roam = 8f, pace = 3.4f, height = 150f)
     val Cranes = soarer("a crane", "crane", roam = 7f, pace = 3f, height = 140f)
-    val Drones = soarer("a drone", "drone", roam = 4.5f, pace = 1.7f, height = 52f, turns = TurnNone, glow = 0x6EF0FA, size = 1f)
+    val Drones = soarer("a drone", "drone", roam = 4.5f, pace = 1.7f, height = 52f, turns = TurnNone, glow = 0x6EF0FA, size = 1.15f)
     val CityDrones = soarer("a city drone", "drone_city", roam = 4.5f, pace = 1.9f, height = 52f, turns = TurnNone,
-      glow = 0xFF5ABE, size = 1f)
+      glow = 0xFF5ABE, size = 1.15f)
 
     private def tumble(name: String, look: String) =
-      new Kind(name, look, Roller, 1, 1, spread = 0f, roam = 0f, pace = 0f, bolt = 0f, shy = 0f, size = 1f, height = 3f,
+      new Kind(name, look, Roller, 1, 1, spread = 0f, roam = 0f, pace = 0f, bolt = 0f, shy = 0f, size = 1.15f, height = 3f,
         strides = 1.6f)
     val Tumbleweeds = tumble("tumbleweed", "tumbleweed")
     val RustTumbleweeds = tumble("rust tumbleweed", "tumbleweed_rust")

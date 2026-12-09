@@ -14,7 +14,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
 | the MMO's curios (the small things scattered over each zone's wilds) | the same script: a module a zone, `curios_<zone>.py`, each registered with `@curio` (`--zone <zones> --curios` draws only them); then `generate_realm.py`, which stands them | `python3 scripts/generate_landmarks.py --gallery <dir> --zone <zone> --curios` (each on its floor, and `<kind>_frames.png` for one that moves) | below, *Curios* |
-| the MMO's wildlife | `python3 scripts/generate_wildlife.py` → `sprites/wildlife.png` (a row a look, a column a pose) and `sprites/wildlife.json` (which is which) | `--gallery <dir>` (every look four times the size) | below, *Wildlife* |
+| the MMO's wildlife | `python3 scripts/generate_wildlife.py` → `sprites/wildlife.png` (a row a look, a column a pose) and `sprites/wildlife.json` (which is which) | `--gallery <dir>` (every pose three times the size, and every look at the game's size beside a character on a ground it lives on; `--only`) | below, *Wildlife* |
 | the MMO's pets | `python3 scripts/generate_pets.py` → `sprites/pets.png` (a row a pet, a column a pose) and `sprites/pets.json` (which row each is) | `--gallery <dir>` (every pose twice the size, and each at the game's size beside a character on grass, snow and cobbles; `--only`) | below, *Pets* |
 | items, the MMO's coin and chest, and its taverns' mug of beer | `python3 scripts/generate_items.py` → `sprites/items.png` and `sprites/tavern.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
@@ -1547,28 +1547,59 @@ def citadel_windmill(d, g, m): ...
 
 ```bash
 python3 scripts/generate_wildlife.py                   # -> sprites/wildlife.png, sprites/wildlife.json
-python3 scripts/generate_wildlife.py --gallery /tmp/w  # look at them: every look four times the size
+python3 scripts/generate_wildlife.py --gallery /tmp/w  # every pose three times the size, and every look at the game's
+                                                       # size beside a character on its ground (--only rabbit,crab)
 ```
 
 The small creatures of the MMO's zones (design/mmo.md, *Wildlife*; client/render `Wildlife`, which says what
 lives where and how each goes on, and `WildlifeSprites`, which reads these two files). One sheet: **a row a
 look** (a creature in one zone's colours: `rabbit`, `hare_snow`, `crow`, `butterfly_blue`), **a column a
-pose**, in cells 24 units square at two texels a unit, as the tiles are; and the index, which says which row
-each look is and which columns are its poses standing (`idle`), going (`move`), in the air (`fly`) and with its
-head under (`dip`). The client takes a creature's beat round the columns of its pose.
+pose** (seven), in cells 24 units square at **three texels a unit**; and the index, which says which row each
+look is and which columns are its poses standing (`idle`), going (`move`), in the air (`fly`) and with its head
+under (`dip`).
 
+- **A pose's list is a sequence the client's beat goes round**, so it says how long each picture is held: a
+  bird's `fly` is `[3, 4, 5, 6]` (out, down, folded, up), a butterfly's `[0, 1, 2, 3, 2, 1]`. At rest a hopper's
+  and a flock's beat goes four a second (`IDLE_BEATS`, the client's `Wildlife.IdleBeats`, each creature from a
+  beat of its own), so their `idle` is their life at rest in quarter seconds, written with `seq((column, beats),
+  ...)`: a rabbit sits, flicks an ear and blinks, sits up to look about; a bird pecks, looks up and sings; a crab
+  snaps its claws; a lizard does a push-up and flicks its tongue; a rat sits up; a frog croaks. A hopper's run is
+  four pictures a stride (push off, stretched out, gathered, landing), its look's `move`, in that order.
+- **Three texels a unit**: the game draws a unit of a creature a canvas pixel across times its kind's `size`
+  (about 1.2), which at High on a HiDPI screen at the camera's widest is about four of the screen's: at two
+  texels a unit the sheet was blown up near twice there, soft beside the characters. A fourth texel would be
+  twice the graphics memory again for nothing at the widest view.
 - **A look is a drawing function and a palette** (`also(name, fn, poses, **colours)`): the same rabbit is the
-  Citadel's brown one, the Tundra's white hare and the Hollow's dusk one. A new creature in a zone's colours
-  is a line; a new creature is a function of a few bold shapes. They are small (a rabbit is nine units tall, a
-  fifth of a character), so no detail: flat fills, one shadow tone, the kit's ink and contour (`sprite_base`).
-- **Drawn facing right**, standing on the line `FOOT` down the cell, the middle of it across: the client
-  turns one over that is going left. **What flies is drawn from above** (a bird's flying columns, a butterfly,
-  a dragonfly, a soaring bird), since the client turns it the way it flies: a bird's flying to the right, a
-  butterfly head up. A bat and a drone are drawn upright and never turned.
+  Citadel's brown one, the Tundra's white hare (its ears tipped dark, as an arctic hare's) and the Hollow's dusk
+  one. **In the characters' hand, chibi**: a big head and a big glossy eye (`eye`: dark, a catchlight toward
+  the light and a fleck away from it; a frog's with a gold iris), a blush, each part a `mass` (a flat fill, one
+  hard shadow band down and right, a rim of light up and left, patches of other colours clipped to it and
+  shaded in its band, a gloss on what is round, and one line round several shapes drawn as one, `_ring`, so a
+  body and its head have no line across their seam), ringed as the characters are (`add_contour`).
+- **Drawn facing right**, standing on the line `FOOT` down the cell, the middle of it across: the client turns
+  one over that is going left. **What flies is drawn from above** (a bird's flying columns, a butterfly, a
+  dragonfly, a soaring bird, a koi under the water), since the client turns it the way it flies: a bird flying
+  to the right, a butterfly head up. A bat and a drone are drawn upright and never turned.
+- **A bird from above is its wings' shape** (`_top_wing`): a wrist forward of the root, a tip swept back, a
+  trailing edge scalloped by its feathers (a raptor's broken into spread fingers), a band of lighter coverts
+  along the leading edge, a round head with an eye each side. Wings straight out with even depth, a rectangle
+  for a tail, were an aeroplane. The beat is four shapes of the wing (out, swept down, folded back along the
+  body, rising forward), not one wing at four spans.
+- **What is afloat is cut at the water** (`_cut`, `WATER`), a bright broken line along it; the client draws the
+  ring round it. Glass is see-through (a dragonfly's wings at about half, tinted with its body; under about 100
+  of alpha it gets no ring and reads as sticks).
 - **Clear of its cell's edge by two texels**, every pose (`WildlifeSpritesTest`): a picture is turned and
-  filtered, and one that touched its edge would show its neighbour's.
+  filtered, and one that touched its edge would show its neighbour's. A soaring bird's fingers and a lizard's
+  tongue are what reach it first.
 - A look the game doesn't use, or a kind of the game's whose look isn't drawn, fails `WildlifeSpritesTest`:
   the kinds are `Wildlife.Fauna` in the client, each naming its look.
+- What the redraw taught (2026-12-09): judge them at the game's size first (`wildlife_scale_2x.png`, then the
+  render bench standing in a zone): a part that reads at three times the size (a crab's claw as a pointed
+  lozenge, a koi's fins out square, a swan's neck shaded in a band) is noise at the game's; what reads there is
+  a silhouette (a pac-man claw, googly eyes on stalks, a dabbling duck's round rear and orange feet). A patch on
+  a thin part (a gull's black wingtip) wants to be a third of the part, or the line round it eats it. `curve`
+  cuts the corners of the points it is given (a shape comes out thinner than its points); `spline` goes
+  through them.
 
 ## Pets
 

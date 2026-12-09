@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets
  * `TerrainTables.prepare` calls): the file decoded, its clear texels given the colour of the art beside them
  * (so nothing dark fringes a creature where it is filtered, turned or halved), and its two halvings worked
  * out. The render thread only hands those to the GPU. A sheet nobody made
- * ready (a dev tool's map) is read then, in that frame. 3.8 MB of graphics memory, from then until the
+ * ready (a dev tool's map) is read then, in that frame. 9.7 MB of graphics memory, from then until the
  * renderer goes. It is handed over in the first frame of a world that has wildlife ([[warm]]), behind the
  * world's fade, not in the frame a creature is first drawn.
  */

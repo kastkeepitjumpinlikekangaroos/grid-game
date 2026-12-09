@@ -440,14 +440,24 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     of going on (`Hopper`, `Flock`, `Flutter`, `Paddler`, `Leaper`, `Soarer`, `Roller`), and each frame the
     painter tells them who is walking about (us where the camera draws us, and everyone `EntityCollector`
     collected: players, mobs, townsfolk). What a creature shows is a pose and a beat of it, which the painter
-    takes round its look's pictures. **Those on the ground are sorted among the walls and the players**
+    takes round its look's list of pictures, a sequence (scripts/CLAUDE.md, *Wildlife*): at rest a hopper's and a
+    flock's beat goes `IdleBeats` (four) a second from a beat of its own, so a rabbit's list is its life at rest
+    in quarter seconds (sitting, an ear flicked, sat up), and a hopper's run is four pictures a stride. **Those on the ground are sorted among the walls and the players**
     (`EntityCollector.fileWildlife`, after `collect`; an entry holds its slot's number, nothing is made to hold
     it): a rabbit behind a tree is behind it. **Those in the air are drawn over the depth pass** (`drawAir`),
     turned the way they fly (a bird's flying pictures are drawn from above, flying to the right; a butterfly's
     head up), their shadows on the ground under them with everyone's (`drawGround`), smaller and fainter the
-    higher they are. One sheet for all of them, 288 by 2448 texels, a row a look (`sprites/wildlife.png`): its
-    pictures are decoded by whoever loads the map and handed to the GPU in the world's first frame, behind its
-    fade (`WildlifeSprites.warm`), 3.8 MB.
+    higher they are. A kind's picture is drawn its `size` times a canvas pixel a unit, about 1.2 (a fifth bigger
+    than they were until 2026-12-09, when the owner found them tiny; a soaring bird 1.4, as it was). One sheet for
+    all of them, 504 by 3672 texels, three texels a unit, a row a look and seven poses (`sprites/wildlife.png`):
+    its pictures are decoded (43 ms) by whoever loads the map and handed to the GPU in the world's first frame,
+    behind its fade (`WildlifeSprites.warm`, 1.6 ms), 9.7 MB with its two halvings. It was 288 by 2448 at two
+    texels a unit, 3.8 MB, until the redraw of 2026-12-09, which measured (render bench, Citadel's pastures,
+    `--at=549,400`, six players, eight shots, three alternated pairs a tier, the old sheet and classes against
+    the new): the frame's build 2.63-2.74 against 2.69-2.73 ms at High and 2.35-2.41 against 2.36-2.55 at Medium,
+    the GPU's frame 13.48-13.57 against 13.48-13.57 ms, 4.7 KB allocated a frame either way, fragments 30.33 against
+    30.41 million at High (the depth pass 3.52 to 3.62: the pictures a fifth bigger) and 18.28 against 18.30 at
+    Medium, graphics memory 231 against 236 MB.
     A wisp is no picture, only a light, and so is a glowing moth's halo and a drone's lamp: added, and in a
     dark zone a light in the light map too.
   - **By tier** (gl/CLAUDE.md, *Graphics quality tiers*): High has all of it; Medium half the wildlife (every
