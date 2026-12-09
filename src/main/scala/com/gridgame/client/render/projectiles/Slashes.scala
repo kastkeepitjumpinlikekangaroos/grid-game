@@ -174,6 +174,59 @@ private[render] object Slashes {
     if (edgeW > 0f) sb.strokePolyline(gx, gy, m, edgeW, 1f, 1f, 1f, 0.97f * a)
   }
 
+  // How deep a swoosh is at each station of `segs` (up to 16), t^0.75 of the way to its point: made once, where
+  // comma takes a pow a point
+  private val SW_PROF: Array[Array[Float]] =
+    Array.tabulate(17)(segs => Array.tabulate(segs + 1)(i => Math.max(0.05, Math.pow(i / Math.max(1.0, segs), 0.75)).toFloat))
+  private val _sx = new Array[Float](40); private val _sy = new Array[Float](40)
+  private val _hx = new Array[Float](40); private val _hy = new Array[Float](40)
+
+  /**
+   * The cut a turning edge leaves (the wheel round every tumbling blade, the throwing stars, the cards): the
+   * [[comma]] behind a point turning about (cx, cy) in the ground plane (`thick` deep where the point is, at
+   * `tipAng`, `rOut` out, drawn to nothing `sweep` radians back), `segs` (up to 16) stations, drawn in three
+   * bands where [[paint]] draws five: its ink (the band fattened by `inkW`, filled behind it; none for 0), its
+   * body from (mr, mg, mb) at its leading edge to (dr, dg, db) at its back, and a hot band over the leading
+   * `hotK` of it, white at the rim. Its arc is turned by one sine a station, not two, and its depth read from a
+   * table: it is drawn twice or three times for every weapon in the air.
+   */
+  private[projectiles] def swoosh(sb: ShapeBatch, cx: Float, cy: Float, tipAng: Float, sweep: Float, rOut: Float,
+                                  thick: Float, flat: Float, segs: Int, inkW: Float,
+                                  ir: Float, ig: Float, ib: Float, dr: Float, dg: Float, db: Float,
+                                  mr: Float, mg: Float, mb: Float, a: Float, hotK: Float): Unit = {
+    if (a <= 0.01f) return
+    val prof = SW_PROF(segs)
+    val n = 2 * (segs + 1)
+    val step = sweep / segs
+    var c = Math.cos(tipAng - sweep).toFloat; var s = Math.sin(tipAng - sweep).toFloat
+    val cs = Math.cos(step).toFloat; val ss = Math.sin(step).toFloat
+    val gx = Glyphs._gx; val gy = Glyphs._gy
+    var i = 0
+    while (i <= segs) {
+      val p = prof(i)
+      val ri = rOut - thick * p
+      val rh = rOut - thick * p * hotK * (0.35f + 0.65f * p)
+      val j = n - 1 - i
+      gx(i) = cx + c * rOut; gy(i) = cy + s * rOut * flat
+      gx(j) = cx + c * ri; gy(j) = cy + s * ri * flat
+      _hx(i) = gx(i); _hy(i) = gy(i)
+      _hx(j) = cx + c * rh; _hy(j) = cy + s * rh * flat
+      if (inkW > 0f) {
+        // The ink thins out with the band toward its tail, so the tail is no dark stub
+        val w = inkW * Math.min(1f, p * 2.5f)
+        val ro = rOut + w; val rn = ri - w
+        _sx(i) = cx + c * ro; _sy(i) = cy + s * ro * flat
+        _sx(j) = cx + c * rn; _sy(j) = cy + s * rn * flat
+      }
+      val c1 = c * cs - s * ss; s = s * cs + c * ss; c = c1
+      i += 1
+    }
+    if (inkW > 0f) sb.fillRibbon(_sx, _sy, n, ir, ig, ib, 0.94f * a)
+    sb.fillRibbonGradient(gx, gy, n, mr, mg, mb, a, dr, dg, db, a)
+    sb.fillRibbonGradient(_hx, _hy, n, mix(mr, 1f, 0.85f), mix(mg, 1f, 0.85f), mix(mb, 1f, 0.85f), a,
+      mix(mr, 1f, 0.35f), mix(mg, 1f, 0.35f), mix(mb, 1f, 0.35f), a)
+  }
+
   private val _wa = new Array[Float](64)
 
   /**
@@ -203,7 +256,8 @@ private[render] object Slashes {
     sb.strokePolylineTapered(gx, gy, m, 0.3f, 1.8f, 1f, 1f, 1f, 0f, a)
   }
 
-  /** A petal, or a scrap of anything, turned over as it falls: an inked diamond `s` long at (x, y). */
+  /** A petal, or a scrap of anything, turned over as it falls: an inked diamond `s` long at (x, y), its ink
+    * filled behind it (four vertices where a stroke round it is eight). */
   private def petal(sb: ShapeBatch, x: Float, y: Float, rot: Double, s: Float,
                     ir: Float, ig: Float, ib: Float, r: Float, g: Float, b: Float, a: Float): Unit = {
     if (a <= 0.02f) return
@@ -212,17 +266,88 @@ private[render] object Slashes {
     _polyXs4(1) = x - sn * 0.5f; _polyYs4(1) = y + c * 0.3f
     _polyXs4(2) = x - c; _polyYs4(2) = y - sn * 0.6f
     _polyXs4(3) = x + sn * 0.5f; _polyYs4(3) = y - c * 0.3f
-    sb.strokePolygon(_polyXs4, _polyYs4, 4, 1.4f, ir, ig, ib, 0.85f * a)
+    Shafts.fillFat(sb, _polyXs4, _polyYs4, 4, 0.8f, ir, ig, ib, 0.85f * a)
     sb.fillPolygon(_polyXs4, _polyYs4, 4, r, g, b, a)
   }
 
+  // A cut's stations, every other one of fang's: its leading edge, its back, and the inks of both
+  private val _cOx = new Array[Float](40); private val _cOy = new Array[Float](40)
+  private val _cBx = new Array[Float](40); private val _cBy = new Array[Float](40)
+
   /**
-   * The Samurai's Crescent Cut: one great cut of blue-white light flying broadside, as wide as it
-   * strikes, held off the ground over its own shadow. It is swung open from one horn as it leaves
-   * the sword; its back is torn into tongues of light and smears out behind it; a glint runs along
-   * its edge; its horns score the ground and peel the air back; and cherry blossom is turned over
-   * all through its wake. It was a thin flat crescent in one blue, with four streaks and three
-   * petals behind it.
+   * Paint a great cut of light from the [[fang]] of `n` points in Glyphs._gx/_gy (its leading run an arc of
+   * radius `r` about (cx, cy), `thick` deep, its back torn into tongues): behind it, the tongues alone, streaming
+   * back from its smooth back in its colour and fading to nothing (light, not ink: inked, a torn back was a comb,
+   * and flying up the screen a jellyfish); then the blade itself over every other station, smooth, inked round
+   * as one (its band fattened, filled behind it), its body from (mr, mg, mb) at its leading edge to the deep
+   * (dr, dg, db) at its back, a hot band over its leading `hotK` white at the rim, and its edge a white line.
+   */
+  private def cut(sb: ShapeBatch, n: Int, cx: Float, cy: Float, r: Float, thick: Float, inkW: Float,
+                  ir: Float, ig: Float, ib: Float, dr: Float, dg: Float, db: Float, mr: Float, mg: Float, mb: Float,
+                  hr: Float, hg: Float, hb: Float, a: Float, hotK: Float, tongueA: Float): Unit = {
+    if (a <= 0.01f || n < 8) return
+    val gx = Glyphs._gx; val gy = Glyphs._gy
+    val m = n / 2
+    // The tongues: from the smooth back (the leading edge drawn in by the blade's depth) to their torn ends
+    var i = 0
+    while (i < m) {
+      val j = n - 1 - i
+      val k = 1f - thick * _th(i) / r
+      _wx(i) = cx + (gx(i) - cx) * k; _wy(i) = cy + (gy(i) - cy) * k
+      _wx(j) = gx(j); _wy(j) = gy(j)
+      i += 1
+    }
+    sb.fillRibbonGradient(_wx, _wy, n, mr, mg, mb, tongueA * a, dr, dg, db, 0f)
+    // The blade at every other station
+    val q = (m + 1) / 2
+    val nq = 2 * q
+    var s = 0
+    while (s < q) {
+      val i0 = Math.min(m - 1, s * 2)
+      val ri = r - thick * _th(i0)
+      val ko = 1f + inkW / r; val kb = 1f - thick * _th(i0) / r; val kbi = kb * (1f - inkW / Math.max(1f, ri))
+      _cOx(s) = gx(i0); _cOy(s) = gy(i0)
+      _cBx(s) = cx + (gx(i0) - cx) * kb; _cBy(s) = cy + (gy(i0) - cy) * kb
+      // Ink: out past the leading edge and in past the back
+      _sx(s) = cx + (gx(i0) - cx) * ko; _sy(s) = cy + (gy(i0) - cy) * ko
+      _sx(nq - 1 - s) = cx + (gx(i0) - cx) * kbi; _sy(nq - 1 - s) = cy + (gy(i0) - cy) * kbi
+      s += 1
+    }
+    // ...and past each horn, along the arc
+    var e = 0
+    while (e < 2) {
+      val a0 = if (e == 0) 0 else q - 1; val a1 = if (e == 0) 1 else q - 2
+      var tx = _cOx(a0) - _cOx(a1); var ty = _cOy(a0) - _cOy(a1)
+      val tl = Math.max(1e-3f, Math.sqrt(tx * tx + ty * ty).toFloat)
+      tx = tx / tl * inkW * 1.4f; ty = ty / tl * inkW * 1.4f
+      _sx(a0) += tx; _sy(a0) += ty; _sx(nq - 1 - a0) += tx; _sy(nq - 1 - a0) += ty
+      e += 1
+    }
+    sb.fillRibbon(_sx, _sy, nq, ir, ig, ib, 0.94f * a)
+    s = 0
+    while (s < q) {
+      _hx(s) = _cOx(s); _hy(s) = _cOy(s)
+      _hx(nq - 1 - s) = _cBx(s); _hy(nq - 1 - s) = _cBy(s)
+      s += 1
+    }
+    sb.fillRibbonGradient(_hx, _hy, nq, mr, mg, mb, a, dr, dg, db, a)
+    s = 0
+    while (s < q) {
+      val i0 = Math.min(m - 1, s * 2)
+      val k = hotK * (0.35f + 0.65f * _th(i0))
+      _hx(nq - 1 - s) = _cOx(s) + (_cBx(s) - _cOx(s)) * k; _hy(nq - 1 - s) = _cOy(s) + (_cBy(s) - _cOy(s)) * k
+      s += 1
+    }
+    sb.fillRibbonGradient(_hx, _hy, nq, 1f, 1f, 1f, a, hr, hg, hb, a)
+    sb.strokePolyline(_cOx, _cOy, q, 1.8f, 1f, 1f, 1f, 0.95f * a)
+  }
+
+  /**
+   * The Samurai's Crescent Cut: one great cut of blue-white light flying broadside, as wide as it strikes, held
+   * off the ground over its own shadow. It is swung open from one horn as it leaves the sword; it is a blade of
+   * light with a white-hot leading edge, deepening to indigo at its back, inked round; tongues of its light stream
+   * back off its back and fade; a glint runs along its edge; its horns score the ground and peel the air back;
+   * two arcs of cut air hang behind it, and cherry blossom is turned over all through its wake.
    */
   private[projectiles] def drawSwordWave(proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int): Unit = {
     val phase = (tick + proj.id * 37) * 0.4
@@ -242,38 +367,37 @@ private[render] object Slashes {
     val half = 1.28f * (0.3f + 0.7f * ease)
     val ang = Math.atan2(ndy, ndx).toFloat - (1f - ease) * 0.75f
     val lift = 10f * ds
-    val thick = 21f * ds
+    val thick = 26f * ds
     val by = sy - lift
 
     // Its shadow on the ground under it
     var n = Glyphs.crescentPts(sx, sy + 2f, ang, r * 0.96f, flat, half, thick * 0.7f, 0f, 12)
     sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.02f, 0.04f, 0.12f, 0.3f * a)
-    // What its horns do: score the ground, and peel the air back in a long streak each
+    // What its horns do: score the ground, and peel the air back, short and leaning in
     var side = -1
     while (side <= 1) {
       val ha = ang + side * half
       val hx = sx + Math.cos(ha).toFloat * r; val hy = sy + Math.sin(ha).toFloat * r * flat
-      // Drawn in toward the middle of the wake as they go, as the arcs behind are
-      var tx = ndx + (sx - hx) / r * 0.3f; var ty = ndy + (sy - hy) / r * 0.3f
+      var tx = ndx + (sx - hx) / r * 0.45f; var ty = ndy + (sy - hy) / r * 0.45f
       val tl = Math.sqrt(tx * tx + ty * ty).toFloat
       tx /= tl; ty /= tl
-      peel(sb, hx, hy + 2f, tx, ty, 40f * ds, 3f * ds, 0.03f, 0.06f, 0.2f, 0.34f * a * ease)
-      peel(sb, hx - ndx * 2f, hy - lift, tx, ty, 32f * ds, 5f * ds, 0.82f, 0.93f, 1f, 0.62f * a * ease)
+      peel(sb, hx, hy + 2f, tx, ty, 13f * ds, 3f * ds, 0.03f, 0.06f, 0.2f, 0.3f * a * ease)
+      peel(sb, hx - ndx * 2f, hy - lift, tx, ty, 13f * ds, 4.4f * ds, 0.82f, 0.93f, 1f, 0.6f * a * ease)
       side += 2
     }
     // The air it has cut: two thin arcs of it left hanging behind
     var g = 2
     while (g >= 1) {
-      val back = (16f + g * 15f) * ds
+      val back = (18f + g * 15f) * ds
       n = Glyphs.crescentPts(sx - ndx * back, by - ndy * back, ang, r * (1f - g * 0.07f), flat, half * (1f - g * 0.1f),
         (6.5f - g * 1.6f) * ds, 0f, 12)
-      sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.74f, 0.88f, 1f, (0.6f - g * 0.2f) * a * ease)
+      sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.74f, 0.88f, 1f, (0.62f - g * 0.2f) * a * ease)
       g -= 1
     }
     // Cherry blossom turned over all through its wake
     var i = 0
-    while (i < 8) {
-      val t = Glyphs.loop(tick, 0.03, i / 8.0 + proj.id * 0.29)
+    while (i < 7) {
+      val t = Glyphs.loop(tick, 0.03, i / 7.0 + proj.id * 0.29)
       val lat = hash2(proj.id + 3, i) * r * 0.9f
       val back = (4f + t * 72f) * ds
       val flutter = Math.sin(phase * 0.9 + i * 1.9).toFloat * 4f * ds
@@ -281,44 +405,44 @@ private[render] object Slashes {
       val cy = by - ndy * back + py * lat * flat - (1f - t) * 7f * ds + t * t * 12f * ds
       val pa = Math.min(1f, t * 6f) * (1f - t * t) * a
       val pale = (i & 1) == 0
-      petal(sb, cx, cy, phase * 0.7 + i * 2.3, (4.4f + 1.6f * Glyphs.hash01(proj.id, i + 20)) * ds, 0.5f, 0.1f, 0.26f,
+      petal(sb, cx, cy, phase * 0.7 + i * 2.3, (4.8f + 1.6f * Glyphs.hash01(proj.id, i + 20)) * ds, 0.5f, 0.1f, 0.26f,
         1f, if (pale) 0.8f else 0.62f, if (pale) 0.88f else 0.78f, pa)
       i += 1
     }
     // The cut itself
-    n = fang(sx, by, ang, r, flat, half, thick, 0f, 5, ndx, ndy, 1.5f * ease, phase, proj.id)
-    paint(sb, n, ndx, ndy, 36f * ds * ease, 3.4f, 0.04f, 0.07f, 0.3f, 0.14f, 0.28f, 0.9f,
-      0.3f, 0.66f, 1f, 0.8f, 0.94f, 1f, a, 0.26f, 2f)
+    n = fang(sx, by, ang, r, flat, half, thick, 0f, 5, ndx, ndy, 1.9f * ease, phase, proj.id)
+    cut(sb, n, sx, by, r, thick, 2.6f, 0.04f, 0.07f, 0.3f, 0.12f, 0.24f, 0.78f, 0.3f, 0.68f, 1f, 0.72f, 0.92f, 1f,
+      a, 0.3f, 0.9f)
     // A glint running along its edge, and one that stays at its horn
     val gt = Glyphs.loop(tick, 0.024, proj.id * 0.37)
     val ga = ang + (gt * 2f - 1f) * half * 0.86f
     val gs = Math.sin(gt * Math.PI).toFloat
-    sb.fillStarFlare(sx + Math.cos(ga).toFloat * r, by + Math.sin(ga).toFloat * r * flat, 17f * ds * gs, 2.8f,
-      0.55f, 0.45f, 1f, 1f, 1f, 0.95f * a)
+    Shafts.glint(sb, sx + Math.cos(ga).toFloat * r, by + Math.sin(ga).toFloat * r * flat, 15f * ds * gs, 1f, 1f, 1f, 0.95f * a)
     val tw = 0.6f + 0.4f * Math.sin(phase * 2.1).toFloat
     val ta = ang - half * 0.97f
-    sb.fillStarFlare(sx + Math.cos(ta).toFloat * r, by + Math.sin(ta).toFloat * r * flat, 9f * ds * tw, 2f,
-      0.2f, 0.5f, 1f, 1f, 1f, 0.9f * a)
+    Shafts.glint(sb, sx + Math.cos(ta).toFloat * r, by + Math.sin(ta).toFloat * r * flat, 8f * ds * tw, 1f, 1f, 1f, 0.9f * a)
     drawChargeCrackle(sx, by, 22f * ds, 0.62f, 0.76f, 1f, a, sb, phase, proj.chargeLevel)
     drawReturnGhosts(sx, by, 22f * ds, 0.62f, 0.76f, 1f, a, sb, proj)
   }
 
-  /** A soul dragged along: a pale teardrop with two dark eyes, its tail behind it. */
+  /** A soul dragged along: a pale teardrop with two dark eyes, its tail behind it, inked (its ink a fattened
+    * copy filled behind it). */
   private def soul(sb: ShapeBatch, x: Float, y: Float, ndx: Float, ndy: Float, s: Float, phase: Double, a: Float): Unit = {
     if (a <= 0.03f) return
-    val n = Glyphs.flamePts(x, y, s, -ndx, -ndy, s * 3.4f, s * 3.4f, s * 0.5f, s * 0.5f, phase, 7)
-    sb.strokePolygon(Glyphs._gx, Glyphs._gy, n, 1.5f, 0.14f, 0.05f, 0.3f, 0.8f * a)
-    sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.9f, 0.84f, 1f, a)
+    var n = Glyphs.teardropPts(x, y, s * 1.3f, -ndx, -ndy, s * 3.8f, s * 3.8f, 0f, s * 0.6f, phase, false)
+    sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.14f, 0.05f, 0.3f, 0.85f * a)
+    n = Glyphs.teardropPts(x, y, s, -ndx, -ndy, s * 3.4f, s * 3.8f, 0f, s * 0.6f, phase, false)
+    sb.fillRibbon(Glyphs._gx, Glyphs._gy, n, 0.92f, 0.86f, 1f, a)
     val qx = -ndy; val qy = ndx
-    sb.fillOval(x + qx * s * 0.42f, y + qy * s * 0.42f, s * 0.24f, s * 0.3f, 0.14f, 0.05f, 0.3f, a, 6)
-    sb.fillOval(x - qx * s * 0.42f, y - qy * s * 0.42f, s * 0.24f, s * 0.3f, 0.14f, 0.05f, 0.3f, a, 6)
+    sb.fillOval(x + qx * s * 0.4f, y + qy * s * 0.4f - s * 0.1f, s * 0.24f, s * 0.32f, 0.14f, 0.05f, 0.3f, a, 6)
+    sb.fillOval(x - qx * s * 0.4f, y - qy * s * 0.4f - s * 0.1f, s * 0.24f, s * 0.32f, 0.14f, 0.05f, 0.3f, a, 6)
   }
 
   /**
-   * The Reaper's Reap: the scythe's blade alone, spectral, sweeping broadside through walls: a great
-   * violet crescent deepest toward its heel, swung open as it leaves, its back burning away in
-   * tongues of ghost-fire, and the souls it has reaped dragged along behind it, each with its eyes.
-   * It was a thin crescent in one violet with five streaks behind it.
+   * The Reaper's Reap: the scythe's blade alone, spectral, sweeping broadside through walls: a great violet
+   * crescent deepest toward its heel, swung open as it leaves, white-hot along its edge and inked round, tongues
+   * of ghost-fire streaming off its back and fading, and the souls it has reaped dragged along behind it, each
+   * with its eyes.
    */
   private[projectiles] def drawReap(proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int): Unit = {
     val phase = (tick + proj.id * 31) * 0.4
@@ -334,22 +458,22 @@ private[render] object Slashes {
     val ang = Math.atan2(ndy, ndx).toFloat + (1f - ease) * 0.7f
     val r = 48f * ds
     val flat = 0.55f
-    val thick = 24f * ds
-    // The air it parts, off each horn
+    val thick = 28f * ds
+    // The air it parts, off each horn, short and leaning in
     var side = -1
     while (side <= 1) {
       val ha = ang + side * half
       val hx = sx + Math.cos(ha).toFloat * r; val hy = sy + Math.sin(ha).toFloat * r * flat
-      var tx = ndx + (sx - hx) / r * 0.3f; var ty = ndy + (sy - hy) / r * 0.3f
+      var tx = ndx + (sx - hx) / r * 0.45f; var ty = ndy + (sy - hy) / r * 0.45f
       val tl = Math.sqrt(tx * tx + ty * ty).toFloat
       tx /= tl; ty /= tl
-      peel(sb, hx - ndx * 2f, hy, tx, ty, 32f * ds, 5f * ds, 0.82f, 0.7f, 1f, 0.6f * a * ease)
+      peel(sb, hx - ndx * 2f, hy, tx, ty, 13f * ds, 4.4f * ds, 0.82f, 0.7f, 1f, 0.58f * a * ease)
       side += 2
     }
     // Where it was: two arcs of it left hanging
     var g = 2
     while (g >= 1) {
-      val back = (18f + g * 16f) * ds
+      val back = (20f + g * 16f) * ds
       val gn = Glyphs.crescentPts(sx - ndx * back, sy - ndy * back, ang, r * (1f - g * 0.07f), flat, half * (1f - g * 0.1f),
         (7f - g * 1.8f) * ds, 0.35f, 12)
       sb.fillRibbon(Glyphs._gx, Glyphs._gy, gn, 0.7f, 0.52f, 1f, (0.58f - g * 0.2f) * a * ease)
@@ -357,22 +481,22 @@ private[render] object Slashes {
     }
     // The souls it drags, streaming back out of its hollow
     var i = 0
-    while (i < 5) {
-      val t = Glyphs.loop(tick, 0.026, i / 5.0 + proj.id * 0.23)
+    while (i < 4) {
+      val t = Glyphs.loop(tick, 0.026, i / 4.0 + proj.id * 0.23)
       val lat = hash2(proj.id + 5, i) * r * 0.7f
-      val back = (10f + t * 66f) * ds
+      val back = (12f + t * 66f) * ds
       val bob = Math.sin(phase * 1.1 + i * 2.2).toFloat * 3.5f * ds
       soul(sb, sx - ndx * back + px * (lat + bob), sy - ndy * back + py * (lat + bob) * flat - t * 9f * ds,
-        ndx, ndy, (4.6f - t * 1.6f) * ds, phase + i, Math.min(1f, t * 5f) * (1f - t * t) * a * ease)
+        ndx, ndy, (4.8f - t * 1.6f) * ds, phase + i, Math.min(1f, t * 5f) * (1f - t * t) * a * ease)
       i += 1
     }
-    val n = fang(sx, sy, ang, r, flat, half, thick, 0.35f, 5, ndx, ndy, 1.9f * ease, phase * 0.8, proj.id)
-    paint(sb, n, ndx, ndy, 40f * ds * ease, 3.6f, 0.08f, 0.03f, 0.22f, 0.26f, 0.1f, 0.6f,
-      0.6f, 0.36f, 0.98f, 0.9f, 0.8f, 1f, a, 0.26f, 2f)
+    val n = fang(sx, sy, ang, r, flat, half, thick, 0.35f, 5, ndx, ndy, 2.0f * ease, phase * 0.8, proj.id)
+    cut(sb, n, sx, sy, r, thick, 2.8f, 0.08f, 0.03f, 0.22f, 0.24f, 0.08f, 0.56f, 0.62f, 0.38f, 1f, 0.88f, 0.78f, 1f,
+      a, 0.3f, 0.85f)
     val gt = Glyphs.loop(tick, 0.02, proj.id * 0.41)
     val ga = ang + (gt * 2f - 1f) * half * 0.86f
-    sb.fillStarFlare(sx + Math.cos(ga).toFloat * r, sy + Math.sin(ga).toFloat * r * flat,
-      16f * ds * Math.sin(gt * Math.PI).toFloat, 2.6f, 0.55f, 0.45f, 1f, 0.96f, 1f, 0.95f * a)
+    Shafts.glint(sb, sx + Math.cos(ga).toFloat * r, sy + Math.sin(ga).toFloat * r * flat,
+      15f * ds * Math.sin(gt * Math.PI).toFloat, 0.96f, 0.92f, 1f, 0.95f * a)
     drawChargeCrackle(sx, sy, r * 0.5f, 0.62f, 0.42f, 0.95f, a, sb, phase, proj.chargeLevel)
   }
 }

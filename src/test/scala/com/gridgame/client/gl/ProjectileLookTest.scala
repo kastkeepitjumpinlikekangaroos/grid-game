@@ -132,6 +132,26 @@ class ProjectileLookTest {
     Seq(Pirate, Puppeteer).foreach(c => assertNotSame(s"the lasso and ${c.name}'s rope", getRenderer(Gladiator.id, LASSO), getRenderer(c.id, ROPE)))
   }
 
+  @Test def aSharedWeaponIsDrawnAsEachThrowersOwn(): Unit = {
+    import CharacterId._
+    import ProjectileType._
+    // Each was one look in every thrower's hands: the Berserker's axe the Barbarian's, the Paladin's holy blade the
+    // Crusader's, one rocket for three and one boulder for four. Each is lit in a colour of its own
+    val shared = Seq(
+      AXE -> Seq(Berserker, Barbarian), HOLY_BLADE -> Seq(Paladin, Crusader), ROCKET -> Seq(Soldier, Cyborg, Bombardier),
+      BOULDER -> Seq(Earthshaker, Gorilla, Beetle, Golem))
+    shared.foreach { case (t, who) =>
+      who.foreach { c =>
+        assertTrue(s"${c.name} doesn't throw type $t", attacks.exists { case (d, u) => d.id == c && u == t })
+        assertTrue(s"${c.name}'s type $t has no colour of its own", glowOf(c.id, t) >= 0)
+      }
+      for (a <- who; b <- who if a != b)
+        assertNotSame(s"${a.name} and ${b.name} draw type $t alike", getRenderer(a.id, t), getRenderer(b.id, t))
+      // and the type's own look is one of theirs
+      assertTrue(s"type $t's own look is none of its throwers'", who.exists(c => getRenderer(c.id, t) eq getRenderer(t)))
+    }
+  }
+
   @Test def aThrowerWithNoLookOfTheirOwnGetsTheTypes(): Unit = {
     val sonic = ProjectileType.SONIC_WAVE
     assertSame(getRenderer(sonic), getRenderer(-1.toByte, sonic))

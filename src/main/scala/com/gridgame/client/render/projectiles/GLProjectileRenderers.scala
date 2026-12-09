@@ -401,7 +401,7 @@ object GLProjectileRenderers {
     ProjectileType.GEYSER       -> asRenderer(drawGeyser),
     ProjectileType.BULLET       -> asRenderer(drawRifleTracer),
     ProjectileType.GRENADE      -> lobbed(LOB_BOMB, 0.95f, 0.62f, 0.25f, 17f),
-    ProjectileType.ROCKET       -> asRenderer(drawRocket),
+    ProjectileType.ROCKET       -> rocket(RKT_SOLDIER),
     ProjectileType.TALON        -> talonKick(0.40f, 0.26f, 0.14f, 0.68f, 0.5f, 0.32f, 1f, 0.86f, 0.5f),
     ProjectileType.GUST         -> asRenderer(drawSpiritEagle),  // the Raptor's, its one thrower
     ProjectileType.SHURIKEN     -> shuriken(0.72f, 0.74f, 0.82f, 30f, cut = 0x8FC4FF),
@@ -424,7 +424,7 @@ object GLProjectileRenderers {
     ProjectileType.LIGHTNING    -> lightningBolt(1f, 0.86f, 0.16f),
     ProjectileType.CHAIN_LIGHTNING -> lightningBolt(1f, 0.86f, 0.16f, heavy = true),
     ProjectileType.THUNDER_STRIKE -> asRenderer(drawThunderStrike),
-    ProjectileType.BOULDER      -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f)),
+    ProjectileType.BOULDER      -> boulder(24f, ROCK_EARTH),
     ProjectileType.SEISMIC_SLAM -> asRenderer(drawRocketFist),
     ProjectileType.WIND_BLADE   -> asRenderer(drawWindPinwheel),
     ProjectileType.MAGMA_BALL   -> energyBolt(1f, 0.45f, 0.05f, 24f, ORB_MAGMA),
@@ -535,7 +535,7 @@ object GLProjectileRenderers {
     ProjectileType.SOUL_HARVEST    -> aoeRing(AOE_VOID, 0.34f, 0.90f, 0.40f, 42f),
     ProjectileType.OVERCLOCK_BEAM  -> aoeRing(AOE_SONIC, 0.22f, 0.95f, 0.75f, 40f),
     ProjectileType.NAPALM_STRIKE   -> lobbed(LOB_BOMB, 1f, 0.5f, 0.12f, 20f),
-    ProjectileType.THROWN_BOULDER  -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 28f)),
+    ProjectileType.THROWN_BOULDER  -> boulder(28f, ROCK_SAND),
     ProjectileType.EYE_BEAM        -> laserBolt(BOLT_EYE, 1f, 0.35f, 0.15f, 42f, 11f),
 
     // ── DPS balance variants (the base type's look, but for the Banshee's and the Harpy's sonic
@@ -572,24 +572,24 @@ object GLProjectileRenderers {
     ProjectileType.HOLY_NOVA       -> holyBolt(HOLY_LANCE),
     ProjectileType.AXE_SPIN        -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f),
     ProjectileType.VENOM_DART      -> flyingShaft(SHF_KUNAI, 0.4f, 0.9f, 0.35f, 26f),
-    ProjectileType.TOXIC_SHURIKEN  -> shuriken(0.45f, 0.78f, 0.40f, 30f, cut = 0x7CE06A),
+    ProjectileType.TOXIC_SHURIKEN  -> shuriken(0.45f, 0.78f, 0.40f, 30f, cut = 0x7CE06A, kind = STAR_TOXIC),
     ProjectileType.BLOOD_FRENZY    -> clawRake(2, true, 0f, 12.5f, 0.92f, 0.12f, 0.16f, 1f, 0.7f, 0.6f, 0.12f, 0.01f, 0.02f, RAKE_BLOOD),
     ProjectileType.FLURRY          -> fistProj(0.75f, 0.6f, 0.45f, 28f),
-    ProjectileType.ROOTING_BOULDER -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f, roots = true)),
+    ProjectileType.ROOTING_BOULDER -> boulder(24f, ROCK_ROOT),
     ProjectileType.EMBER_FAN       -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_EMBER),
     // ── Plan 5a: primaries with an identity of their own (170-175): the base type's look, in its
     // thrower's colours ──
     ProjectileType.FENRIR_CLAW     -> clawRake(3, false, 0f, 12f, 0.88f, 0.14f, 0.14f, 1f, 0.78f, 0.62f, 0.1f, 0.01f, 0.02f, RAKE_BLOOD),
     ProjectileType.GHOUL_CLAW      -> clawRake(3, false, 0.06f, 11.5f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
     ProjectileType.SHARK_CLAW      -> clawRake(3, false, 0f, 11.5f, 0.38f, 0.68f, 0.98f, 0.95f, 1f, 1f, 0.04f, 0.12f, 0.26f, RAKE_SPRAY),
-    ProjectileType.ICE_BOULDER     -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f, ice = true)),
-    ProjectileType.DRAIN_BLADE     -> bladeSpinner(WPN_CURSED, 0.3f, 0.9f, 0.95f, 30f),
-    ProjectileType.CHILL_BLADE     -> bladeSpinner(WPN_CURSED, 0.66f, 0.56f, 1f, 30f),
+    ProjectileType.ICE_BOULDER     -> boulder(24f, ROCK_ICE),
+    ProjectileType.DRAIN_BLADE     -> bladeSpinner(WPN_RUNE, 0.3f, 0.9f, 0.95f, 30f),
+    ProjectileType.CHILL_BLADE     -> bladeSpinner(WPN_RUNE, 0.66f, 0.56f, 1f, 30f),
     // Of their own for their numbers, drawn as the type they were made from
-    ProjectileType.ARENA_AXE       -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f, cut = 0xFFC23D),
-    ProjectileType.THROWING_STAR   -> shuriken(0.72f, 0.74f, 0.82f, 30f, cut = 0xC79BFF),
+    ProjectileType.ARENA_AXE       -> bladeSpinner(WPN_ARENA, 0.78f, 0.70f, 0.55f, 30f, cut = 0xFFC23D),
+    ProjectileType.THROWING_STAR   -> shuriken(0.72f, 0.74f, 0.82f, 30f, cut = 0xC79BFF, kind = STAR_ASSASSIN),
     ProjectileType.MANTIS_SCYTHE   -> clawRake(1, true, 0f, 13f, 0.5f, 0.88f, 0.32f, 0.92f, 1f, 0.8f, 0.06f, 0.18f, 0.04f, RAKE_SPARKS),
-    ProjectileType.CARD_HEAVY      -> bladeSpinner(WPN_CARD, 0.92f, 0.25f, 0.32f, 26f, 0.22),
+    ProjectileType.CARD_HEAVY      -> bladeSpinner(WPN_SPADE, 0.92f, 0.25f, 0.32f, 26f, 0.22),
     ProjectileType.CHAIN_BOLT_HEAVY -> chainProj(CHN_SHACKLE, 0.62f, 0.64f, 0.72f, 5.5f),
     // The Gladiator's rope, a type of its own for the hold on its catch: the lasso it always was
     ProjectileType.LASSO           -> chainProj(CHN_LASSO, 0.72f, 0.54f, 0.30f),
@@ -597,13 +597,13 @@ object GLProjectileRenderers {
     // what strikes with it (a blow is shared by the mobs that strike alike: roster/Mobs.scala)
     ProjectileType.MOB_NIP         -> clawRake(2, false, 0f, 7.5f, 0.86f, 0.80f, 0.74f, 1f, 0.96f, 0.9f, 0.16f, 0.1f, 0.08f, RAKE_DUST),
     ProjectileType.MOB_GORE        -> asRenderer(drawHorn),
-    ProjectileType.MOB_ICE_SLAM    -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 19f, ice = true)),
+    ProjectileType.MOB_ICE_SLAM    -> boulder(19f, ROCK_ICE),
     ProjectileType.MOB_PINCH       -> clawRake(2, true, 0f, 13f, 0.98f, 0.46f, 0.22f, 1f, 0.86f, 0.66f, 0.2f, 0.05f, 0.02f, RAKE_SPRAY),
     ProjectileType.MOB_MAUL        -> clawRake(3, false, 0.06f, 12f, 0.6f, 0.82f, 0.72f, 0.9f, 1f, 0.92f, 0.08f, 0.14f, 0.12f, RAKE_ICHOR),
     ProjectileType.MOB_ZAP         -> laserBolt(BOLT_LASER, 0.35f, 0.9f, 1f, 30f, 7f),
     ProjectileType.MOB_FIRE_SMASH  -> energyBolt(1f, 0.5f, 0.08f, 16f, ORB_FIRE),
     ProjectileType.MOB_BITE        -> clawRake(2, false, 0f, 8f, 0.95f, 0.72f, 0.4f, 1f, 0.94f, 0.8f, 0.2f, 0.1f, 0.03f, RAKE_DUST),
-    ProjectileType.MOB_STONE_FIST  -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 20f)),
+    ProjectileType.MOB_STONE_FIST  -> boulder(20f, ROCK_MARBLE),
     // A beak's jab is one short line in beak orange (the Raptor's kick, a foot as big as the bird
     // that struck with it, was a penguin throwing a claw); claws three bright lines; a sting the
     // Scorpion's tail in a wasp's yellow; a bite of fire two lines of it
@@ -621,7 +621,7 @@ object GLProjectileRenderers {
     ProjectileType.MOB_QUILL       -> flyingShaft(SHF_QUILL, 0.86f, 0.6f, 0.26f, 22f),
     ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_EMBER),
     // The heavy ones: a club is a boulder of it, great jaws two wide lines crossed, a poisoned bite the Ghoul's green
-    ProjectileType.MOB_SMASH       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 18f)),
+    ProjectileType.MOB_SMASH       -> boulder(18f, ROCK_CLUB),
     ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
     ProjectileType.MOB_VENOM_BITE  -> clawRake(2, true, 0.05f, 12f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
     // What an item looses (ItemType.Arrow): the Ranger's arrow, bigger, its fletching the item's orange
@@ -655,7 +655,7 @@ object GLProjectileRenderers {
     ProjectileType.BINDING_TALISMAN -> asRenderer(drawOfuda),
     ProjectileType.SERPENT_STRIKE  -> asRenderer(drawFireVenomHelix),
     ProjectileType.MARIONETTE      -> chainProj(CHN_STRING, 0.8f, 0.6f, 1f),
-    ProjectileType.WILD_CARD       -> bladeSpinner(WPN_CARD, 0.95f, 0.78f, 0.25f, 28f, 0.22),
+    ProjectileType.WILD_CARD       -> bladeSpinner(WPN_JOKER, 0.95f, 0.78f, 0.25f, 28f, 0.22),
     ProjectileType.DEATH_COIL      -> energyBolt(0.45f, 0.85f, 0.35f, 24f, ORB_COIL),
     ProjectileType.METEOR          -> energyBolt(1f, 0.55f, 0.2f, 30f, ORB_METEOR),
     ProjectileType.FLING           -> asRenderer(drawPoltergeistThrow),
@@ -775,6 +775,38 @@ object GLProjectileRenderers {
   // The two primaries made from the Dullahan's cursed blade, each in its own thrower's colour
   glow(ProjectileType.DRAIN_BLADE, 0x4FE6F2)      // the Revenant's soul-fire
   glow(ProjectileType.CHILL_BLADE, 0xA88FFF)      // the Death Knight's violet
+
+  // ── Thrown weapons, each its thrower's, lit in the colour of the cut it turns in (Blades) ──
+  glow(ProjectileType.AXE, 0xFF7A2E)              // the Berserker's rage
+  only(CharacterId.Barbarian, ProjectileType.AXE, bladeSpinner(WPN_LABRYS, 0.72f, 0.72f, 0.76f, 30f, cut = 0xE8402A), 0xE8402A)
+  glow(ProjectileType.ARENA_AXE, 0xFFC23D)
+  glow(ProjectileType.BONE_AXE, 0xB8F27A)         // the Skeleton King's corpse-light
+  glow(ProjectileType.BONE_THROW, 0x9ED86A)
+  glow(ProjectileType.BONE_BOOMERANG, 0x9ED86A)
+  glow(ProjectileType.KATANA, 0x4FA8FF)
+  glow(ProjectileType.HOLY_BLADE, 0xFFDB66)       // the Paladin's gold
+  only(CharacterId.Crusader, ProjectileType.HOLY_BLADE, bladeSpinner(WPN_CRUSADER, 0.9f, 0.2f, 0.2f, 31f, cut = 0xFF4A3A), 0xFF4A3A)
+  glow(ProjectileType.KNIFE, 0xFFD9A0)
+  glow(ProjectileType.CURSED_BLADE, 0xE52E47)
+  glow(ProjectileType.BOOMERANG_BLADE, 0xE52E47)
+  glow(ProjectileType.CARD, 0xEB4052)
+  glow(ProjectileType.CARD_HEAVY, 0xEB4052)
+  glow(ProjectileType.SHURIKEN, 0x8FC4FF)
+  glow(ProjectileType.TOXIC_SHURIKEN, 0x7CE06A)
+  glow(ProjectileType.THROWING_STAR, 0xC79BFF)
+
+  // ── Heavy things, each its thrower's (Heavies) ──
+  glow(ProjectileType.ROCKET, 0xFF9C3F)           // the Soldier's, its flame
+  only(CharacterId.Cyborg, ProjectileType.ROCKET, rocket(RKT_CYBORG), 0x59E6FF)
+  only(CharacterId.Bombardier, ProjectileType.ROCKET, rocket(RKT_BOMB), 0xFFB03F)
+  glow(ProjectileType.BOULDER, 0xC79A66)          // the Earthshaker's clod of earth
+  only(CharacterId.Gorilla, ProjectileType.BOULDER, boulder(24f, ROCK_GRANITE), 0xC0C0CC)
+  only(CharacterId.Beetle, ProjectileType.BOULDER, boulder(24f, ROCK_DUNG), 0xA67C4C)
+  only(CharacterId.Golem, ProjectileType.BOULDER, boulder(24f, ROCK_RUNE), 0x66E6F2)
+  glow(ProjectileType.THROWN_BOULDER, 0xE6BF8C)   // the Cyclops's sandstone
+  glow(ProjectileType.ROOTING_BOULDER, 0xA6CC66)
+  glow(ProjectileType.ICE_BOULDER, 0xB8E0FF)
+  glow(ProjectileType.GEYSER, 0x6BB8FF)
 
   // ── Ghosts (Spirits) ──
   glow(ProjectileType.SOUL_BOLT, 0x3FC9BC)        // the Wraith's teal

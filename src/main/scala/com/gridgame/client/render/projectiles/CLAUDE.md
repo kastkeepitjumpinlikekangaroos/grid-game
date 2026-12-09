@@ -9,13 +9,13 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `ProjectileKit` | what every renderer shares: the maths, `fadeLine`, glows, trails, ink |
 | `Silhouettes` | the local-frame `Part` system for objects with a real-world shape |
 | `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
-| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons; point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
+| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
 | `AoeRings` | ground blasts |
 | `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
 | `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's hands |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
-| `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, and the band, the smear and the swoosh the claw marks and the swung blades draw theirs with |
-| `Heavies`, `Undead`, `Bites` | the rocket, the boulders (rock, ice, rooting), the geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
+| `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh the claw marks draw theirs with, and the cheaper `swoosh` every tumbling blade, star and card turns in |
+| `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
@@ -143,7 +143,7 @@ convex `Part`s, then stamped through one of two transforms:
 
 | Transform | Used by | What it does |
 |---|---|---|
-| `drawParts` / `blitPart` | tumbling objects (`bladeSpinner`, `lobbed`) | rotate by the spin angle, squash y by `ISO_Y` into the ground plane, scale |
+| `drawParts` / `blitPart` | tumbling objects (`lobbed`; `Blades` has its own pieces, inked filled behind, below) | rotate by the spin angle, squash y by `ISO_Y` into the ground plane, scale |
 | `drawPartsDir` / `blitPartDir` | objects flying point-first (`flyingShaft`, `fistProj`) | pure screen rotation onto the travel vector, narrowing only the cross-axis by `FLAT_Y` |
 
 The direction-aligned transform deliberately does **not** apply `ISO_Y`: the travel
@@ -153,9 +153,9 @@ spear thrown "north" to two thirds of one thrown "east".
 `Part`s must be convex — `ShapeBatch.fillPolygon` fan-triangulates from vertex 0 — so a
 curved blade is split into two convex spans rather than described in one loop. Each part
 carries a material colour plus a `tint` weight toward the projectile's registered colour,
-so steel stays steel while the energy parts take the character's palette. Round details a
-polygon list cannot express (bone knobs, card pips, a cursed blade's aura) live in
-`weaponDetail`.
+so steel stays steel while the energy parts take the character's palette. The tumbling weapons
+in `Blades` have pieces of their own (`Pc`: a tone each, lit by how they have turned, and bevels as
+bands) and are inked by fattened copies filled behind them: *Blades, rockets and boulders*.
 
 This exists because the previous `spinner` built its outline from a polar radius per
 vertex, which can only ever describe a star: an axe, a katana, a femur and a playing card
@@ -435,13 +435,14 @@ sting a stick with a green arrowhead run out ahead of its hitbox. Now:
   and its lit back, the venom bulb and a hooked black stinger onto the hitbox, venom beading on it;
   the paralytic one crackling with sparks.
 
-**Solid things are drawn solid.** The rocket's body was three strokes, its alpha pulsing down to
+**Solid things are drawn solid** (and since the sprite quality pass each its thrower's: *Blades, rockets and
+boulders*). The rocket's body was three strokes, its alpha pulsing down to
 0.64: the ground showed through a wireframe of a rocket. It is a cartoon rocket now, a red warhead
 and fins on a steel body with a yellow band, inked, flame roaring out of its nozzle and smoke
 billowing behind. The boulder (the Beetle's, the Gorilla's, the Golem's, the Earthshaker's and the
 Cyclops's primary, the Cyclops's rooting one and the Avalanche's ice one) was fanned from a hull
 whose corners swung between half and the whole of its radius, with eight cracks radiating from its
-middle and highlights spinning round it: a crumpled star. It is a lumpy rock now (`ROCK_R`: no
+middle and highlights spinning round it: a crumpled star. It is a lumpy rock now (no
 corner pulled in far enough to dent it), rolling about once a second, lit from the upper left and
 shaded on its far side, a crack or two across it, bouncing on its shadow; the Avalanche's pale blue
 ice, glinting, and the rooting one trailing roots. The laser bolts (the Android's, the Photon's,
@@ -635,6 +636,80 @@ What was tried and thrown out, each for a reason worth keeping:
 - **Lumpy grey with a dark rim is a rock**: smoke is a round lump of twelve corners pulled in a
   fourteenth, shaded to a soft grey rim.
 
+## Blades, rockets and boulders: each its thrower's
+
+`Blades` and `Heavies` draw twenty-seven types and seven own looks. Until the sprite quality pass (2026-12-09) the
+tumbling weapons were flat polygons, each part stroked round on its own, in a haze, with three see-through copies of
+themselves behind; the Barbarian threw the Berserker's axe and the Crusader the Paladin's sword; three characters threw
+one rocket and four one boulder; and the Tidecaller's geyser was sixteen stacked rings of ovals, a vase. Each is now its
+thrower's, bolder, inked and cheaper:
+
+- **A tumbling weapon is authored once** (`Blades.Pc`, convex pieces in a frame with +x its head and +y the side
+  it leads with, turned by its spin and squashed into the ground plane): the first `ink` pieces its silhouette, each
+  filled fattened behind it in its ink (`Shafts.fillFat`), then its faces in flat tones side by side, the bevels along
+  a curved edge as bands (`Band`, `bevelIn`: the edge drawn in toward the eye by a depth that runs out at the toe and
+  the heel, so the cheek inside it stays convex). A face tilted to one side (`T_NEG`, `T_POS`) is lit or shaded by how
+  far that side has turned to the light, so the steel flashes once a turn and a glint (`Shafts.glint`) fires off its
+  edge as it does; a bevel shades less than a face, which keeps it off the cheek; a glowing part takes the look's own
+  colour (`T_LOOK`). Under it, its shadow; round it, the wheel of its cuts (`Slashes.swoosh`, *A cut is a blade of
+  light*). The Berserker's bearded axe (a dark cheek, a white bevel, his war paint's blue on its grip); the Barbarian's
+  labrys (`WPN_LABRYS`, an `only` row: two bits, a spike, a fur grip, cut crimson); the Gladiator's bronze axe with a
+  gold edge and his helm's red crest; the Skeleton King's jawbone axe, teeth for an edge, gold lashing, and his femur;
+  the Samurai's katana, curved, its spine, its ridge and its hamon three bands, a red-bound hilt and a gold guard; the
+  Paladin's sword with gold wings for a guard and a sapphire, and the Crusader's longsword (`WPN_CRUSADER`, an `only`
+  row: a gold cross-guard, a red grip, a red cross on its pommel, cut red); the Chef's cleaver, a hole in its blade,
+  brass rivets; the Dullahan's falchion, black, widening to a clipped point, its edge burning red with runes down it;
+  the Death Knight's and the Revenant's runeblade (`WPN_RUNE`), its fuller burning violet or cyan, a skull for a
+  pommel. **A card** flips about its short axis, its face and its back by turns and a glint as it goes edge on: the
+  Jester's a red diamond in a red rim, a purple back; the Gambler's ace of spades (`WPN_SPADE`) with a wine back, and
+  his wild card (`WPN_JOKER`) gold with a gold star.
+- **A throwing star** is four blades each in two faces either side of its ridge, lit a quarter turn apart, so light
+  runs round it as it spins and a glint fires off the tip that has it; a hub with a hole: the Rogue's bright steel on
+  a teal cord, his toxic one coated green and flinging drips, the Assassin's hooked gunmetal on violet with his
+  scarf's red ribbon streaming off it.
+- **The rocket** (`rocket(RKT_*)`) is side on, nose on the hitbox, its lit side up toward the light at every heading
+  (`Shafts.flipOf`): its hull and warhead one inked outline, filled in three bands lit to shaded and two, a hard shine,
+  the far fin in shade, the near one lit, the one toward us a dark sliver; the house fire roaring out of its nozzle in
+  four tongues; inked puffs of smoke swelling and rising behind it. The Soldier's olive drab with a red warhead, a
+  yellow band and a white star; the Cyborg's gunmetal in bands of his cyan light, its flame cyan at heart (an `only`
+  row); the Bombardier's blue-grey with a shark's grin, teeth and eye on its nose and a band of hazard stripes (one too).
+- **A boulder** (`boulder(r, ROCK_*)`) rolls the way it flies and bounces on its shadow, squashed as it lands and drawn
+  up as it leaves the ground, a thump of dust where it lands and two inked puffs of it kicked up behind. A rock is
+  nine corners turned by its roll, in planes laid side by side, each a flat tone with a hard edge: its ink a ring round
+  it, its shade a ring left on its far side, its body, its lit top plane; a crack or two and its flecks turning with it.
+  The Earthshaker's a clod of brown earth with a tuft of grass on its crown, the Gorilla's grey granite, the Beetle's a
+  dung ball (round, shaded as one, straw stuck in it), the Golem's grey stone with moss on its crown and a rune glowing
+  cyan (`only` rows, those three); the Cyclops's great lump of sandstone, and his rooting one trailing roots; the
+  Avalanche's (and the yeti's and the snowman's) blue ice under a cap of snow, glinting; the Colossus's white marble,
+  veined; the mobs' clubs grey-brown stone. What sits on its crown (grass, moss, snow) stays on its crown whichever way
+  it has rolled: turning with it, it was a green or a white spot coming and going.
+- **The Tidecaller's geyser** is a column of water bursting up out of a pool where it stands as it rolls on: inked as
+  one, lit down its left side and deep blue down its right, a white streak up it and foam spiralling up it; a splash
+  thrown up off its top in five tongues fanned out, white at heart, a drop flung off each, spray arcing off and falling;
+  a pool ringed with foam at its foot, a ripple going out.
+
+Each type's look and its light are registered together (`glow` rows; `only`'s last argument), so the ground and the
+embers are lit in the look's colour.
+
+**Measured** back to back (the old `Blades`, `Slashes`, `Heavies` and `GLProjectileRenderers` compiled against the new
+jar and put ahead of it on the classpath; `render_bench --types=` the twenty-nine, 150 in flight on the Meadow at
+`--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 100.6 → 83.8 million fragments a frame (the depth pass 51.7 → 35.0, the wall-passers 0.47 → 0.37), frame building 3.59/3.60/3.62 → 3.32/3.43/3.50 ms of CPU, the GPU's frame 14.06-14.14 → 13.69-13.87 ms; at Low (two pairs) 22.6 → 20.6 million fragments, 3.01/2.98 → 2.90/2.73 ms; 3.6 KB a frame allocated either way. Counted (a counting
+`DrawStream`), every type writes fewer vertices and fewer or as many indices: all twenty-nine together 38% fewer vertices and 38% fewer indices (an axe 567 → 386 vertices an instance, a throwing star 571 → 334, the Crescent Cut 666 → 418, Reap 844 → 498, the rocket 473 → 372, a boulder 275 → 238, the geyser 2,621 → 825). By
+groups of types (150 of a group in flight, the depth pass) the axes 63.1 → 38.6 million, the swords 59.9 → 34.9, the femurs and cards 48.1 → 29.4, the stars 45.6 → 33.2, the cuts 39.3 → 36.8 (with the wall-passers' pass, Reap's), the rocket 37.6 → 35.9, the boulders 39.1 → 33.3, the geyser 119.6 → 52.2 (25.1 with nothing in flight). What keeps it there:
+- **No ghosts and no haze**: three see-through copies of a weapon and a soft disc half again its reach were most of
+  what a tumbling weapon cost, and the cuts already sell the spin.
+- **Ink as a ring, not a fan, under a big thing**: a boulder's ink filled behind it shaded its whole area again, and
+  its first draft shaded 5% more than the old; its ink and its shade as rings round it (`ringBand`) and its planes side
+  by side shade 40% less.
+- **A swoosh in three bands** (`Slashes.swoosh`): `paint`'s stroked ink and edge are four vertices a station where a
+  ribbon is two.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A rock shaded in one smooth fan is a potato** (or a cookie, flecked): planes with hard edges make it stone.
+- **Teeth standing out of a jawbone's edge are a crown**: they are stubs, five of them, on the edge.
+- **A geyser's crown as a cap of white on its column is a mushroom**, as round lobes a tree; arcs of water falling
+  off either side are legs, and jets out of the top horns: it is a splash thrown up in tongues, a drop off each.
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -680,22 +755,29 @@ with it:
   `ShapeBatch.fillRibbonGradient`.
 - **The Crescent Cut** (`drawSwordWave`) is as wide as it strikes still, nearly twice as deep, and
   held 10 units off the ground over its own shadow. It is swung open from one horn over its first
-  sixth; its back is torn into five tongues of light, each flickering in its own time; a glint runs
-  along its edge; each horn peels the air back and scores the ground; two arcs of cut air hang behind
-  it; and eight petals of cherry blossom turn over through its wake.
+  sixth. Since the sprite quality pass (2026-12-09) it is painted by `cut`, not `paint`: the blade is
+  smooth and inked round as one (its band fattened and filled behind it, past each horn too), white-hot
+  along its leading edge and deepening to indigo at its back, and its five tongues are light alone,
+  streaming back off that smooth back in its colour and fading to nothing, each flickering in its own
+  time; a glint (`Shafts.glint`) runs along its edge; each horn peels the air back and scores the
+  ground, briefly; two arcs of cut air hang behind it; and seven petals of cherry blossom turn over
+  through its wake, each inked by a fattened copy filled behind it.
 - **Reap** (`drawReap`) is the same blade in the Reaper's violet, deepest toward its heel, its
-  tongues longer (ghost-fire), dragging five souls behind it, each a pale teardrop with its eyes.
+  tongues longer (ghost-fire), dragging four souls behind it, each a pale teardrop with its eyes.
 - **Claw marks** (`Bites.clawRake`) are 1.65 times the size they were authored at and wider for
   their length, a cut each: the claw's colour deepening to its back, white-hot along its leading
   edge, a smear 2.3 of its size behind it, the middle one of three the longest, a flare as the
   swipe begins. They are spaced so that none lies on the next.
 - **A swung blade turns in a wheel of its own cuts** (`Blades.bladeSpinner`, for every kind with an
-  edge: not the femur or the playing card): a swoosh swept 2.9 radians round behind its point and a
-  smaller one behind its butt, inked, in a colour the registry gives it (`cut =`: the katana's blue,
-  the Berserker's and Barbarian's axe orange, the Gladiator's gold, the Skeleton King's corpse green,
-  the Chef's knife cream) or the weapon's own (holy gold, the cursed red, the Revenant's cyan, the
-  Death Knight's violet). The throwing stars have two, opposite one another (steel blue, the
-  Assassin's violet, the Rogue's toxic green).
+  edge: not the femur or the playing card): a swoosh swept 2.9 radians round behind the point that
+  leads it and a smaller one behind its butt, in a colour the registry gives it (`cut =`: the katana's
+  blue, the Berserker's axe orange and the Barbarian's crimson, the Gladiator's gold, the Skeleton
+  King's corpse green, the Chef's cleaver cream, the Crusader's red) or the weapon's own (holy gold,
+  the cursed red, the Revenant's cyan, the Death Knight's violet). The throwing stars have two,
+  opposite one another (steel blue, the Assassin's violet, the Rogue's toxic green); the femur and the
+  cards one, faint and uninked. Each is `Slashes.swoosh`: the comma in three bands (its ink a fattened
+  copy filled behind it and thinning out toward its tail, its body, a hot band white at its rim) where
+  `paint` lays five, its arc turned by one sine a station and its depth read from a table.
 - **The scythe's swing** is `Slashes.smear`: the swoosh with no ink, fading in from nothing, since
   its own blade is already the biggest thing on it.
 
@@ -713,6 +795,9 @@ Tried and thrown out on the way, each for a reason worth keeping:
   middle, and its horns stick out either side.
 - **A cut's hot band wider than a third of it makes the whole thing white**, a leaf or a feather;
   the colour has to be most of what shows.
+- **A torn back inked round its tongues is a comb**, and flying up the screen, with a streak off each
+  horn, a jellyfish: the Crescent Cut and Reap ink only their smooth blade, and their tongues are
+  light behind it, fading out (2026-12-09). The streaks off the horns are half as long as they were.
 
 Measured back to back (the old renderers compiled against the new jar and put ahead of it on the
 classpath; `render_bench --types=` the 21 types, 150 in flight on the Meadow at `--at=60,16`,
@@ -783,16 +868,20 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge.
 - `gorgonEye(petrify)` — Medusa's gaze as a blinking almond eye with a slit pupil, ringed
   by crumbling stone.
-- `bladeSpinner(kind, …, cut)` — thrown weapon tumbling end over end (axe, bone axe, katana,
-  chef's knife, sword, femur, cursed blade, playing card). Sells the rotation with the cuts its
-  edge leaves round it (*A cut is a blade of light*; a pale swept band for the femur and the card)
-  and silhouette ghosts rather than by smearing the shape.
+- `bladeSpinner(kind, …, cut)` — a thrown weapon tumbling, each its thrower's (`WPN_*`: the
+  Berserker's axe, the Barbarian's labrys, the Gladiator's, the Skeleton King's jawbone axe and femur,
+  the katana, the Paladin's and the Crusader's swords, the cleaver, the Dullahan's falchion, the
+  runeblade, three cards: *Blades, rockets and boulders*). Sells the rotation with the cuts its edge
+  leaves round it (*A cut is a blade of light*; a faint uninked swoosh for the femur and the cards) and
+  its bevels flashing as they turn to the light, never ghosts of the shape or a haze.
 - `flyingShaft(kind, …)` — shaft flying point-first, a `SHF_*` kind each its thrower's (the
   arrows, the spears, the dart, the kunai, the bronze feather, the thorns, the shards, the void
   lance: *Arrows, darts, the spear and rounds*).
-- `shuriken(r, g, b, size)` — four-bladed throwing star, one swept blade stamped at exact
-  quarter turns, with a rimmed centre hole. Spin reads from two cuts swept round the blade
-  tips; nothing is drawn on a radius out from the hub.
+- `shuriken(r, g, b, size, cut, kind)` — four-bladed throwing star, one blade stamped at exact
+  quarter turns, each in two faces either side of its ridge lit by how they have turned, a corded hub
+  with a hole (`STAR_ROGUE`, `STAR_TOXIC` dripping, `STAR_ASSASSIN` hooked with a red ribbon). Spin
+  reads from two cuts swept round the blade tips and the light going round the faces; nothing is drawn
+  on a radius out from the hub.
 - `lobbed(kind, …)` — object on an arc (bomb, flask, shovel, hammer, horn, spiked mine,
   ice chunk, mud glob) with landing shadow, target ring and bounce.
 - `aoeRing(kind, …)` — ground blast as filled shockwave bands over a darkened scorch.
@@ -810,8 +899,8 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
 b, heavy, style)` — the colour and the head (`ZAP_*`) are its thrower's: see *Electricity is fixed to
 the ground*; `heavy` is chain lightning's thicker bolt), thunder strike, the holy bolts (`holyBolt(HOLY_*)`),
 the data bolts (`dataBolt(DATA_*)`), grasping dead, frost comet (ice
-beam), boulder (a rock rolling and bouncing on its shadow; of ice, and rooting), the rocket, the
-Vampire's bite, bat swarm, geyser, wail, raise dead, and more. The fireball is an `ORB_FIRE` orb.
+beam), the boulders (`boulder(r, ROCK_*)`: a rock of its thrower's rolling and bouncing on its shadow),
+the rocket (`rocket(RKT_*)`), the Vampire's bite, bat swarm, the geyser, wail, raise dead, and more. The fireball is an `ORB_FIRE` orb.
 And **76 characters' own looks**: 17 from the crescents (`Songs`, `Winds`, `Surges`, and the Wolf's
 in `Bites`) and 51 from the orbs and rings (`Spirits`, `Necromancy`, `Relics`, `Venoms`, `Arsenal`,
 `Elements`, `Vortices`, `Critters`, `Booms`, and two tethers), each a `draw*` of its own, listed in
