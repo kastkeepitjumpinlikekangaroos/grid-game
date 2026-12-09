@@ -18,8 +18,8 @@ import java.nio.charset.StandardCharsets
  * **Read and made ready off the render thread, by whoever loads a map of the MMO's world** ([[prepare]], which
  * `TerrainTables.prepare` calls, as the wildlife's): the file decoded, its clear texels given the colour of the art
  * beside them, and its two halvings worked out. The render thread only hands those to the GPU, the first time a pet is
- * drawn or [[warm]] is asked. 1.8 MB of graphics memory, from then until the renderer goes. A sheet nobody made ready
- * (a dev tool's) is read then, in that frame.
+ * drawn or [[warm]] is asked. 7.2 MB of graphics memory (four texels a unit), from then until the renderer goes. A
+ * sheet nobody made ready (a dev tool's) is read then, in that frame.
  */
 object PetSprites {
   val Sheet = "sprites/pets.png"

@@ -1353,12 +1353,24 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     higher it floats. At every tier, and in a building's inside too.
   - **What it costs**: no draw call of its own but its sprites in the depth pass's batches and a shadow each; nothing
     allocated a frame but the iterator over whoever else has pets (`PetFollowTest`: ten thousand frames of twenty owners
-    with three each). The sheet is 1.8 MB of graphics memory once the first pet is drawn. **Measured** (2026-12-09, M4
+    with three each). The sheet is 7.2 MB of graphics memory once the first pet is drawn (four texels a unit: *The
+    sheet at four texels a unit*, below). **Measured** (2026-12-09, M4
     iMac, the screen on, the render bench in the Citadel at High, `--mmo --map=realm/citadel.json --at=285,292`, its
     sixteen players and 150 shots, frames paced at 60; without and with `--pets`, fifty-one pets in the frame, alternated
     twice): a frame built in 2.35 and 2.40 ms without, 2.40 and 2.51 with (a tenth of a millisecond at the most); the
     GPU's own time 9.55 and 9.63 ms without, 9.51 and 9.75 with (the bench's own spread); 3.9 KB allocated a frame
     either way (the bench's); graphics memory 319 MB and 321.
+  - **The sheet at four texels a unit** (the sprite quality pass, 2026-12-09; scripts/CLAUDE.md, *Pets*). A pet's cell is
+    drawn 1.2 of its units on the canvas where a character's 64-unit frame is drawn at 48, so a pet is shown 1.6 times
+    bigger a unit than a character; at the characters' two texels a unit, a HiDPI screen blew the sheet up nearly twice
+    in the world and nearly three times in the card's well, soft beside the crisp figure it follows. At four, a pet's
+    cell is 128 texels and the code is as it was (it reads the cell and the texels a unit from `pets.json`). What it
+    cost, measured old sheet against new on the same build (the bench as above, alternated three times): a frame built
+    in 2.45, 2.51, 2.46 ms with the old sheet and 2.35, 2.45, 2.50 with the new; the GPU's own time 9.62, 9.66, 9.77 and
+    9.57, 9.64, 9.56; 4.0 KB allocated a frame either way; graphics memory 319 to 321 MB and 326. Off the frame: the
+    sheet decoded and halved in 34 ms where it was 10 (whoever loads the map's thread), and handed to the GPU in 1.3 ms
+    where it was 0.3 (5.8 ms where it was 4.8 the first time in a run: the render thread's, once, in the first frame a
+    pet is drawn in).
   - **The pet card** (`QuestPanel.openPets`, `layoutPets`; `QuestPanelPainter.drawPets`): the shop's card's Pets, at its
     head with a paw before it, turns the card to the keeper's pets; the pet their shop sells in a big well, breathing,
     blinking and sitting now and then (the card's own clock), happy as ours is adopted; our three places below it, a Let

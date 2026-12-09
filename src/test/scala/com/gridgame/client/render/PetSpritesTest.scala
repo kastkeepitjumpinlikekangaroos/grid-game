@@ -47,9 +47,11 @@ class PetSpritesTest {
         }
         assertTrue(s"${p.key}: pose $col is drawn ($solid texels)", solid >= 300)
         assertEquals(s"${p.key}: pose $col is clear of its cell's edge", 0, onEdge)
-        // Its feet on the line (those that float are drawn standing on it all the same: the client lifts them)
+        // Its feet on the line, a unit under it at the most and three over it (a step's spring, happy's jump); those that
+        // float are drawn standing on it all the same: the client lifts them. In units, whatever the sheet's texels a unit
         val foot = layout.foot * layout.scale
-        assertTrue(s"${p.key}: pose $col stands on the line ($lowest against $foot)", lowest <= foot + 2 && lowest >= foot - 6)
+        assertTrue(s"${p.key}: pose $col stands on the line ($lowest against $foot)",
+          lowest <= foot + layout.scale && lowest >= foot - 3 * layout.scale)
         px.toSeq
       }
       assertEquals(s"${p.key}: each pose its own picture", PetSprites.Columns, pictures.distinct.size)

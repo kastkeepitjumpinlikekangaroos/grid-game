@@ -15,7 +15,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
 | the MMO's curios (the small things scattered over each zone's wilds) | the same script: a module a zone, `curios_<zone>.py`, each registered with `@curio` (`--zone <zones> --curios` draws only them); then `generate_realm.py`, which stands them | `python3 scripts/generate_landmarks.py --gallery <dir> --zone <zone> --curios` (each on its floor, and `<kind>_frames.png` for one that moves) | below, *Curios* |
 | the MMO's wildlife | `python3 scripts/generate_wildlife.py` → `sprites/wildlife.png` (a row a look, a column a pose) and `sprites/wildlife.json` (which is which) | `--gallery <dir>` (every look four times the size) | below, *Wildlife* |
-| the MMO's pets | `python3 scripts/generate_pets.py` → `sprites/pets.png` (a row a pet, a column a pose) and `sprites/pets.json` (which row each is) | `--gallery <dir>` (every pose four times the size, and each at the game's size beside a character) | below, *Pets* |
+| the MMO's pets | `python3 scripts/generate_pets.py` → `sprites/pets.png` (a row a pet, a column a pose) and `sprites/pets.json` (which row each is) | `--gallery <dir>` (every pose twice the size, and each at the game's size beside a character on grass, snow and cobbles; `--only`) | below, *Pets* |
 | items, the MMO's coin and chest, and its taverns' mug of beer | `python3 scripts/generate_items.py` → `sprites/items.png` and `sprites/tavern.png` | `python3 scripts/item_gallery.py /tmp/itemgallery` | below |
 | the app icon | `python3 scripts/generate_icon.py` (`generate_wizard.py` runs it too) | | below |
 | readability | (the client's `render_audit`) | `python3 scripts/render_audit.py /tmp/audit` | client/render/CLAUDE.md |
@@ -1574,29 +1574,68 @@ head under (`dip`). The client takes a creature's beat round the columns of its 
 
 ```bash
 python3 scripts/generate_pets.py                   # -> sprites/pets.png, sprites/pets.json
-python3 scripts/generate_pets.py --gallery /tmp/p  # look at them: every pose four times the size on a town's ground,
-                                                   # and each at the game's own size beside a character (pets_scale.png)
+python3 scripts/generate_pets.py --gallery /tmp/p  # look at them: every pose twice the size (pets.png), and each pet
+                                                   # beside a character on grass, snow and cobbles at the game's own
+                                                   # ratio, a 1x screen's size and a HiDPI one's (pets_scale*.png)
+python3 scripts/generate_pets.py --gallery /tmp/p --only corgi,kitten   # just those, every pose in the scale strips
 ```
 
 The pets a town's shop sells (design/mmo.md, *Pets*; common/model `Pet`, whose keys are the rows' names; client/render
 `PetSprites`, which reads these two files, and `PetFollow`, which says which pose is drawn when). One sheet: **a row a
 pet**, in `Pet.all`'s order, **a column a pose**: standing, standing with its eyes shut (a blink), a step and the next
-(legs apart and under, or wings up and down, a hem rippling, jets flickering), sitting, and happy (its eyes shut in a
-smile, its mouth open, a little off the ground), in cells 32 units square at two texels a unit, as the characters are.
+(legs reaching out and gathered under, or wings up and down, a hem rippling, jets flickering), sitting (its head tilted),
+and happy (its eyes shut in a smile, its mouth open, a little off the ground, paws or flippers or wings up), in cells 32
+units square at **four texels a unit**, twice the characters'.
 
-- **Made to be cute** (the owner's ask): a chibi's proportions (a head as big as the body or bigger), big round glossy
-  eyes with two catchlights (`eye`), a blush on the cheek (`blush`), a small mouth (`smile`: a cat's "w", or a plain
-  smile, open with its tongue out when happy), stubby legs (`stub`), and the kit's flat fills, one shadow tone, ink and
-  contour (`sprite_base`). Each is a function registered with `@pet(key, **colours)`.
+- **Four texels a unit, because of how the game draws them** (render/CLAUDE.md, *The sheet at four texels a unit*): a
+  pet's cell is drawn 1.2 of its units where a character's 64-unit frame is drawn at 48, so a pet is shown 1.6 times
+  bigger a unit than a character. At two texels a unit a HiDPI screen blew the sheet up nearly twice (and the shop
+  card's well nearly three times): soft and plain beside the figure it follows, which no redrawing at that size could
+  fix. The gallery's scale strips are at the game's own ratio (`PET_TO_FRAME`); the old one stood pets at the
+  characters' size a unit, five eighths of what the game shows.
+- **Made to be cute** (the owner's ask): a chibi's proportions (a head bigger than the body), big glossy eyes (`eye`: a
+  coloured iris darker at its top and lit at its foot, a pupil, a big catchlight toward the light and a small one under
+  it, a lid's line; the far eye of a three-quarter head narrower), a blush with a fleck of light (`blush`), a button nose
+  (`nose`), a small mouth (`mouth_w`, a cat's "w"; `mouth_smile`; `mouth_open`, a D with its tongue, a fang for the
+  kitten and the dragon), stubby legs that are one mass with their paws (`leg`). **Each wears something of its town**,
+  which is also a colour of its own: the corgi a blue kerchief, the penguin a red scarf, the hedgehog an apple caught on
+  its spines, the turtle a starfish on its shell, Beep a heart for its antenna's lamp, the fennec turquoise beads and a
+  gold charm, the kitten an orange collar and a bell, the lamb its blue ribbon and bell, the red panda a cherry blossom;
+  the axolotl's gill tips glow (its description's neon).
+- **Shaded as the characters are, with more of it** (`part`): a flat fill, one hard shadow band down and right, a rim of
+  light along the upper left (`hi`), patches of other colours on it (a white bib, a belly, a blaze) clipped to it and
+  darkened where they lie in its band, a soft gloss on what is round (a head, a shell, a hull), then its line in its own
+  hue. `fluff` is `sprite_base.blob` (a ruff, a tail, a cloud of wool as one mass with one line). Lines are 0.7 units
+  outside and 0.5 inside (`LW`, `LW_IN`): at the game's 1.6 the old 0.9 was heavier than the characters' own line.
+- **Poses are turns, not redrawings** (`Turned`): a ScaledDraw seen through a turn, a scale and a shift about a point,
+  everything the kit draws landing turned (`cel`'s bands and `blob`'s line too). A head tilts as it sits and as it is
+  happy, a body squashes as it lands and stretches as it springs, a wing beats about its root, the dragon's spade turns
+  with its tail. `bound` is a trotting pet's pose (its body's spring, its legs' reach and lift, its head's tilt, its
+  tail's swing): a step is a bound, legs reaching out and then gathered under, which reads as a bounce at the game's size
+  where a trot's crossed legs read as nothing.
+- **Each pet has a size of its own** (`@pet(..., size=)`, drawn scaled about its foot): what one low and small to the
+  ground has of its cell to grow into (the turtle 1.22, the frog 1.18, the owlet 1.16, the lamb 1.15, the hedgehog 1.14);
+  the tall ones (the fennec's ears, the corgi's) fill their cells already. "Small" was half the owner's complaint.
 - **Drawn facing right, three quarters to us**, its feet on the line `FOOT` down its cell, the client turning one over
   that goes left. **What floats or flutters is drawn standing on the line all the same**: the client lifts it off the
   ground by its gait (`PetDef.gait`), and puts its shadow under it.
-- **Each pose a picture of its own, on its feet and clear of its cell's edge** (`PetSpritesTest`): the test found the
-  turtle's front flippers and the owlet sitting three units under the line, and the frog's landing and sitting drawn as
-  its standing (now a squash and a settle), the axolotl's sitting too (its legs tucked under).
-- **Judge them at the game's size** (`pets_scale.png`, then the golden frames `pets_all`): at four times the size the
-  first drawings were fine, and in the game a pet a third of a character tall read as a speck; the client draws them a
-  fifth bigger than the cell (render/CLAUDE.md, *The MMO's pets*).
+- **Each pose a picture of its own, on its feet and clear of its cell's edge** (`PetSpritesTest`, which measures the
+  foot in units: a unit under the line at the most and three over it): the test found the turtle's front flippers and
+  the owlet sitting three units under the line, and the frog's landing and sitting drawn as its standing (now a squash
+  and a settle), the axolotl's sitting too (its legs tucked under); in the 2026-12 redraw, a scarf's end hanging below
+  the line once the penguin was drawn bigger. The shop card's well is drawn so a pet whose top is within two and a half
+  units of its cell's top pokes out of it (`QuestPanelPainter.portrait`): keep a standing, sitting or happy pet lower.
+- **What the redraw taught** (the sprite quality pass, 2026-12-09):
+  - **Draw order hides what you add**: a white ruff and a fluffy rear drawn before the body and head they belong to
+    showed only as their dark outline, a grey smudge; a collar under the chin was hidden by the head. Whatever is a
+    feature goes after what would cover it, or low enough to show below it.
+  - **A dark cap that ends in a line across the body is a helmet**: the penguin chick's hood runs down its back to its
+    scarf and its white face sits in it, big; a tuft of grey down on its crown makes it a chick.
+  - **A bat's wing is a bone along its front to three fingers with the skin scalloped between them**; a polygon of
+    straight sides was a box on the dragon's back. Drawn in a turn about its root, one shape gives every beat.
+  - **A pale detail needs a dark ground under it**: the hedgehog's pale spine tips are patches clipped to the dome at
+    each spike's point; strokes of them on its back read as scratches.
+  - **A collar on a black kitten is orange, not purple**: in its own hue's family it disappears.
 - A new pet is a `PetDef` in `Pet.all` (its town, its gait), a function here under its key, a line each in the catalogs
   (`pet.<id>.name`, `.desc`: `gencontent` writes the English), and the script run.
 

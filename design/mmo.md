@@ -2380,7 +2380,10 @@ blocks nobody; it is there to be seen, by its owner and everyone in sight of the
 
 - **Fourteen, each town's shop its own** (common/model `Pet`: `Pet.all`, `soldIn`, `soldBy`; my call: a collection
   is gathered by travelling, and someone followed by a pet of a far town has been there). The creature of each land,
-  drawn as a chibi is (`scripts/generate_pets.py`; scripts/CLAUDE.md, *Pets*), how each goes along its `gait`:
+  drawn as a chibi is, with something of its town on it (the corgi's blue kerchief, the penguin's red scarf, an apple on
+  the hedgehog's spines, a starfish on the turtle's shell, a heart for Beep's lamp, the fennec's turquoise beads, the
+  kitten's collar and bell, the red panda's blossom: `scripts/generate_pets.py`; scripts/CLAUDE.md, *Pets*), how each
+  goes along its `gait`:
 
   | Town | Pet | Goes |
   |---|---|---|
@@ -2464,7 +2467,8 @@ blocks nobody; it is there to be seen, by its owner and everyone in sight of the
   the world's look.
 - **What it costs**: on the zone's server, a map lookup an introduction and two locks a request, nothing per tick; on
   the wire, a 64-byte packet with who someone is when they have pets; on a client, a few arrays for up to 48 owners in
-  sight, a sheet of 1.8 MB of graphics memory (`sprites/pets.png`: 14 pets of 6 poses), and a frame's walk of everyone's
+  sight, a sheet of 7.2 MB of graphics memory (`sprites/pets.png`: 14 pets of 6 poses, at four texels a unit since the
+  sprite quality pass, 1.8 MB before it), and a frame's walk of everyone's
   pets allocating nothing (`PetFollowTest`): fifty-one pets in a busy frame of the Citadel at High cost its making a
   tenth of a millisecond at the most and the GPU nothing past the bench's own spread (render/CLAUDE.md, *The MMO's pets*).
 
