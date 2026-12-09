@@ -678,8 +678,11 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   more of the frame's 70 million. Every golden frame with no trap in it is byte for byte as it was.
 - **An item is drawn as the characters are** (`world/ItemPainter`, `ItemSprites`;
   `scripts/generate_items.py`, scripts/CLAUDE.md, *Item Sprites*). The items are sprites,
-  drawn with the characters' own kit: flat cel tones, one hard shadow away from the light, every
-  part inked in a dark version of its own colour, the contour ring round the whole. A cell of their
+  drawn with the characters' own kit: flat cel tones, a hard shadow away from the light with the light
+  thrown back along its edge, what is cut or struck (the gem, the star, the coin's star, the cross)
+  faceted a flat tone a face, every part inked in a dark version of its own colour, the contour ring
+  round the whole (redrawn richer in the sprite quality pass, 2026-12-09: the same cells, the same
+  size, the same draws, so a frame costs what it did). A cell of their
   atlas is 128 texels for the 40 units it is drawn across (a texel a pixel at High on a HiDPI screen
   at the camera's widest; a character's frame is 128 for 48), filtered linearly through two halvings
   as the characters' and the terrain's atlases are, so at every tier an item is exactly as smooth as
@@ -695,7 +698,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     a life of its own: the gem turns (eight frames are an eighth of a turn of an eight-sided stone,
     so they loop, 90ms each), the heart beats, the star rocks ten degrees either way and the shield
     and the fence four, and a glint comes and goes on each every 1.7 seconds at one of three places
-    (the atlas's twinkle, white with a thin line round it, which is what shows on snow). All of it
+    (the atlas's twinkle, white, four needle rays and a shorter cross between them, with a thin line
+    round it, which is what shows on snow). All of it
     is placed by the frame's clock, each item in its own time (its id). The old ones moved by
     counting frames, twice as fast at 120 Hz as at 60.
   - **What lies under it is drawn with the ground** (`drawGroundMarks`, before the players'
@@ -1222,7 +1226,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   people as a shopkeeper is, behind their bar; their talk is their drinks; whoever drinks is drunk for a while, which
   everyone sees and the drinker sees most. What each part is for, and what its first frames taught:
   - **Over a barkeep's plate hangs a mug of beer**, the tavern's own art (`ItemSprites.mug`, `sprites/tavern.png`:
-    a glass mug, its head of foam heaped over the rim, drawn with the items' kit), as big as a quest's mark, bobbing
+    a dimpled glass mug, its head of foam heaped over the rim, drawn with the items' kit), as big as a quest's mark, bobbing
     and rocking a little in the soft gold glow (`NpcPainter.Pouring`). The prompt says `F  Order a drink from Old
     Garrick`.
   - **The tavern's card is a fourth of `QuestPanel`'s** (`openTavern`, which `openTalk` opens for a barkeep;

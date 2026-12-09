@@ -1682,62 +1682,107 @@ python3 scripts/generate_items.py --out /tmp/x       # or write the atlas somewh
   coin, its chest shut, its chest open; below), and on a row of its own the items of 2026-12-07 (16-18:
   a blood drop, a cross, an arrow; 19 free), added under the rest so nothing above them moved by a texel.
   `ItemSprites.scala` reads the same numbers, and `ItemSpritesTest` holds the atlas to them.
-- **The three of 2026-12-07**: a fat drop of blood, point up, deep crimson with a long shine down its
-  upper left (its colour beside the heart's pink, and its shape, tell the two reds apart); a cross of green
-  stone in a rim of pale silver, the upright longer below the bar, a pale gem where they cross (a rim of gold
-  was half of it, and `ItemSpritesTest` holds an item's coloured texels to its own colour: the green has to
-  be most of it); an arrow flying up to the right, a steel broadhead, an ash shaft, orange fletching with a
-  white band, drawn thicker than an arrow is so it weighs what the others do in a slot. Drawn in a frame
-  along and across the arrow (`arrow`'s `at`), shifted along itself so its box is centred on the cell.
-- **Drawn with the characters' kit, as the props are**: `cel`, `ink`, `shade`, `lit`, flat tones
-  with one hard shadow away from the upper-left light, supersampled 4x, the lines 1.5 times the
-  kit's weight (`ITEM_INK`: a cell's unit is a little smaller than a character's) and the
-  characters' contour ring round each (`add_contour`). An item lies among the characters and has to
-  look as if it belongs to them; the renderer filters it as it filters them
-  (client/render/CLAUDE.md, *An item is drawn as the characters are*).
+- **Drawn with the characters' kit, as the props are, pushed toward a treasure's shine** (the sprite
+  quality pass, 2026-12-09). The generator's own kit, over `sprite_base`:
+  - `form`, a lit solid: its colour flat, a shadow band down and right (`sh`), a narrower band of
+    light thrown back along its very edge inside that shadow (`bounce`, which is what makes a round
+    thing round), a rim of light up and left (`rim`), `regions` clipped under the light, a hard white
+    `shine` on top, and **one line round the whole mass** worked out on its alpha (`line_round`).
+  - `facets` and `bevel_star`, for what is cut or struck: a low pyramid, a face from its apex to each
+    edge of its rim, each face one flat tone by how it faces the light (`tones`). The star, the coin's
+    star, the shield's and the cross's stones are faceted, and the gem is modelled (below). Faceting,
+    more than anything, is what turned flat yellow into gold and a flat green into cut stone.
+  - `glint` (a four-pointed light, its sides drawn in), `_rivet` (a domed head), `outline_only` (the
+    line alone, round a mass whose faces were drawn another way).
+  - Lines are `ITEM_INK` (1.5) times the kit's weight (a cell's unit is a little smaller than a
+    character's), and every line is worn in from the edge by turns with a square and a cross
+    (`_erode`): a square alone wore a slanting edge back half as far again, and the arrow's diagonal
+    shaft came out all line. Supersampled 4x, and the characters' contour ring round each
+    (`add_contour`): an item lies among the characters and has to look as if it belongs to them, and
+    the renderer filters it as it filters them (client/render/CLAUDE.md, *An item is drawn as the
+    characters are*).
+- **What each is.** The **heart** plump and glossy, a paler heart set in it toward the light and a broad
+  crescent of shadow down its right lobe and under its point (`sh` of six units, not two: at the game's
+  size a band of two was invisible and the heart read as flat); the **star** struck in ten facets, a
+  ridge up each point, its lit side near white; the **gem** a brilliant seen from 29 degrees down, its
+  crown in seven tones from a flash to a deep blue, its pavilion's facets a step darker by turns (its
+  fire: what keeps it sparkling as it turns), two stripes of light across its table, a lit girdle and a
+  big glint fixed where the light is; the **shield** a steel rim of rivets round a purple field lit down
+  its left, a lilac chevron, a gold boss set with a faceted purple stone; the **fence** three boards
+  each leaning its own way, lit down their left, grain and a knot a shade off the wood, iron nails, the
+  boards' shadows on the rails; the **blood drop** its tip curling over, a deep belly, the light thrown
+  back pink along its lower edge, a little drop falling off its right; the **cross** a cross pattee of
+  green stone, each arm bevelled along its length (lit and shaded halves, mitred at the crossing), in a
+  rim of silver studded at each end, a faceted pale gem where the arms cross; the **arrow** flying up to the
+  right, a steel broadhead with a ridge, lashed on with red thread, an ash shaft with its grain, the
+  fletching notched, barbed and banded white, the far vane in shade, a nock: drawn thicker than an arrow
+  is so it weighs what the others do in a slot, in a frame along and across it (`arrow`'s `at`), shifted
+  along itself so its box is centred on the cell. Each keeps its colour (the cross's
+  green is most of it, and a rim of gold was half of it once: `ItemSpritesTest` holds an item's
+  coloured texels to its own colour) and its silhouette.
 - **A cell is 64 authoring units, drawn 40 world units across** (`CELL_UNITS`; `ItemPainter.CELL`),
   and an item's art is about 45 of the 64, centred on the cell's middle: the renderer floats, turns
   and swells an item about that point, and the HUD sizes its picture by the cell. The art keeps six
   texels clear of its cell's edge (`MARGIN`), so the texture's halvings never mix one cell with the
-  next. `build_atlas` refuses art that is off centre or in the margin.
+  next. `build_atlas` refuses art that is off centre or in the margin. 3.2 texels a world unit is a
+  texel a pixel at High on a HiDPI screen at the camera's widest, so density is not what limits an
+  item (as it was the pets'); only the chest, drawn 58 units across from a 40-unit cell, is shown at
+  1.45 texels a pixel.
 - **The gem is modelled, not drawn**: an eight-sided brilliant (a table, a crown of sixteen facets,
   a pavilion of eight) seen from a little above, each facet a flat tone by how it faces the light,
   the edges between them thin and pale, the outline inked. Its eight frames are eight steps of the
   45 degrees that bring it back to where it began, so the renderer loops them and the stone turns
-  for ever. The other four are one picture each, moved by the renderer (the heart's beat, the star's
-  rocking); the twinkle is white, for the renderer to turn and size, with a thin line round it,
-  which is what shows on snow.
+  for ever. The other items are one picture each, moved by the renderer (the heart's beat, the star's
+  rocking); the **twinkle** is white, for the renderer to tint, turn and size (the glint on every
+  item, pile of gold and free chest): four needle rays with their sides drawn in, a shorter cross of
+  rays between them, a thin line round it, which is what shows on snow.
 - **Big shapes, two or three colours each.** At Low on an ordinary screen an item is under 30
   pixels across: a silhouette nobody else has (a cut stone, a heart, a fat star, a heater shield,
   three boards on two rails) and nothing thinner than about two units survive that. The colours
   are each item's own (`ItemType.colorRGB`, which tints its slot in the HUD), a little lighter, so
-  its shadow tone and its ink have room under it.
+  its shadow tone and its ink have room under it. **Detail is a shade off what it sits in** (grain,
+  rivets, a coin's milling and beads, the mug's dimples): it enriches the picture at High and melts
+  into it at Low; the reads at Low are the big tones (a star's lit and shaded halves, a heart's
+  crescent).
 - **The taverns' mug of beer is an atlas of its own**, `sprites/tavern.png` (`TAVERN_COLS` x `TAVERN_ROWS`
   cells, `MUG`; `beer_mug`), drawn with the same kit and held to the same checks (centred, clear of its margin):
-  a glass mug seen a little from above, its handle on the right running on into it, the beer amber with bubbles
-  rising and a shine down the glass, a thick glass foot, and a head of foam heaped over the rim and running down
-  its front (design/mmo.md, *Taverns*: over a barkeep's plate, on their card, in a drinker's hand, in the HUD's
-  pill). Its own file so that nothing in items.png moved for it: a fifth row would have changed every cell's
-  place in the texture by a fraction that isn't a power of two. Run, the generator writes items.png the same
-  bytes as before.
+  a dimpled glass mug seen a little from above, its thick handle on the right running on into it, the beer
+  amber and lighter under the foam, the dimples' hollows lit on their lower right, bubbles rising, glass walls
+  and a thick foot, a shine down the glass, and a head of foam heaped high over the rim with bubbles in it and
+  runs down its front (design/mmo.md, *Taverns*: over a barkeep's plate, on their card, in a drinker's hand, in
+  the HUD's pill). Its own file so that nothing in items.png moved for it: a fifth row would have changed every
+  cell's place in the texture by a fraction that isn't a power of two.
 - **The MMO's gold is three cells of it** (design/mmo.md, *Gold*, *The chest*; `coin`, `chest`,
-  `chest_open`), in the same hand. **The coin** is a fat disc seen a little from above, its edge
-  showing under its face, a raised rim and a star struck in the middle: the HUD's sign for gold at
-  twenty units and what rises from a mob that dropped some, so it is one shape and two tones.
-  **The chest** is a barrel-lidded box of two boards, a gold strap near each end carried over the
-  lid, a gold lip where the lid closes and a lock on its front; **open**, its lid stands back
-  behind the box showing its lining, gold heaped over the brim with three coins lying on it, the
-  lock hanging lower. The box is in the same place in both (`_BOX_L`, `_BOX_TOP`, `_BOX_FOOT`), and
-  both are as tall (the open lid's top is the shut one's), so the renderer swaps one for the other
-  where it sat and neither moves: it stands the chest's foot on the ground by how far down the cell
-  that is (`ChestPainter.Foot`, 51 of 64), and `ItemSpritesTest` holds both pictures to one foot.
-  A chest sits; it doesn't float, turn or beat, so it is drawn bigger than an item (58 world units
-  a cell for 40) and its art needs no more of its cell than an item's.
-- **Judge it in `item_gallery.py`'s game sheet** (`items_game.png`): the five beside a character,
+  `chest_open`), in the same hand. **The coin** is a fat disc seen a little from above, its milled edge
+  showing under its face, a raised rim lit on its upper left round a sunk field with a ring of beads,
+  and a star struck in facets in the middle: the HUD's sign for gold at twenty units, what rises from
+  a mob that dropped some, and, squashed to an oval, each coin of a pile on the ground
+  (`GoldPilePainter`), so it stays bright gold (its edge and field a step or so under the face, not
+  two). **The chest** is a barrel-lidded box of boards, its lid's joins curving round it and its crown
+  lit, a gold strap near each end carried over the lid and riveted, a gold lip where the lid closes,
+  iron caps on its foot's corners, and a little shield of a lock on its front with a ruby in it;
+  **open**, its lid stands back behind the box showing its red lining, gold heaped over the brim (coins
+  lying every way and two stood on their edges, a sapphire and a ruby among them) and a string of pearls
+  hung over the front, the lock hanging lower. The box is in the same place in both (`_BOX_L`,
+  `_BOX_TOP`, `_BOX_FOOT`), and both are as tall (the open lid's top is the shut one's), so the renderer
+  swaps one for the other where it sat and neither moves: it stands the chest's foot on the ground by
+  how far down the cell that is (`ChestPainter.Foot`, 51 of 64), and `ItemSpritesTest` holds both
+  pictures to one foot. A chest sits; it doesn't float, turn or beat, so it is drawn bigger than an
+  item (58 world units a cell for 40) and its art needs no more of its cell than an item's.
+- **What the quality pass taught**: judge at the game's size first (`item_gallery.py`'s game sheet,
+  then the golden frames). At four times the size a two-unit shadow band, a ring of beads or a grain
+  line looked like a richer item; at the size the player sees it only the big tones moved, so the bold
+  moves are the ones that read: facets with a near-white lit side, a shadow crescent a sixth of the
+  item wide, a glint fixed where the light is. And a darker, richer coin squashed into a pile went
+  brown: anything also drawn small (the coin in the purse, the shop card's prices) keeps its main
+  tone light.
+- **Judge it in `item_gallery.py`'s game sheet** (`items_game.png`): the eight, the gold and the mug beside a character,
   floating over their shadows on the maps' five grounds in the engine's colours, at High and at Low
   on a HiDPI and an ordinary screen (at Low drawn small and scaled back up, as the display does).
   `items_close.png` is every cell enlarged, for faults. Then in the game: the golden frames'
-  `meadow_items`, `snowglobe_items`, `lagoon_items` and `hive_items`, at `--quality=low` too.
+  `meadow_items`, `snowglobe_items`, `lagoon_items` and `hive_items` (the HUD's tray in each),
+  `gold_chest_<zone>`, `gold_chest_opened`, `gold_drops`, `shop_card` and `tavern_card`, at
+  `--quality=low` too.
 
 ## Application Icon
 ```bash

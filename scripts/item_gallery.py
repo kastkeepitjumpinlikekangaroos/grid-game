@@ -8,8 +8,9 @@ Nothing has to be written to sprites/ to look at an edit. It writes
 
     items_close.png   every cell enlarged pixel for pixel (the gem's eight steps in a row), on a
                       neutral ground and on snow, with its cell's middle marked
-    items_game.png    the five items, and the MMO's coin and chest (shut and open: the chest sits on the
-                      ground in the game, and is drawn half as big again), as the game shows them: floating over their shadow beside a
+    items_game.png    the eight items, and the MMO's coin and chest (shut and open: the chest sits on the
+                      ground in the game, and is drawn half as big again) and the taverns' mug, as the game
+                      shows them: floating over their shadow beside a
                       character for scale, on the maps' five grounds, in the engine's colours
                       (sprite_review's ENGINE and GROUNDS), at High on a HiDPI screen (a cell 128
                       pixels across), at High on an ordinary one (64), and at Low on each, where the
@@ -34,7 +35,8 @@ from sprite_review import GROUNDS, _font, engine_graded, in_game  # noqa: E402
 
 CELL = gi.CELL
 ITEMS = (("gem", gi.GEM), ("heart", gi.HEART), ("star", gi.STAR), ("shield", gi.SHIELD), ("fence", gi.FENCE),
-         ("coin", gi.COIN), ("chest", gi.CHEST), ("chest, open", gi.CHEST_OPEN))
+         ("blood drop", gi.BLOOD_DROP), ("cross", gi.CROSS), ("arrow", gi.ARROW),
+         ("coin", gi.COIN), ("chest", gi.CHEST), ("chest, open", gi.CHEST_OPEN), ("mug", "mug"))
 # How far over the ground the middle of an item floats, in world units (ItemPainter.HOVER)
 HOVER = 16.0
 # World units to a screen pixel at the camera's widest: High on a HiDPI screen, High on an ordinary
@@ -43,14 +45,21 @@ VIEWS = (("High, HiDPI", 3.2, 3.2), ("High", 1.6, 1.6), ("Low, HiDPI", 3.2 * 0.3
 
 
 def cell_of(atlas, i):
+    if i == "mug":
+        return TAVERN[0].crop((0, 0, CELL, CELL))
     x, y = (i % gi.COLS) * CELL, (i // gi.COLS) * CELL
     return atlas.crop((x, y, x + CELL, y + CELL))
+
+
+# the tavern's atlas, beside the items' (main sets it)
+TAVERN = [None]
 
 
 def close_page(atlas, path):
     k = 4
     order = list(range(gi.GEM, gi.GEM + gi.GEM_FRAMES)) + [gi.HEART, gi.STAR, gi.SHIELD, gi.FENCE, gi.TWINKLE,
-                                                             gi.COIN, gi.CHEST, gi.CHEST_OPEN]
+                                                             gi.COIN, gi.CHEST, gi.CHEST_OPEN, gi.BLOOD_DROP,
+                                                             gi.CROSS, gi.ARROW, "mug"]
     cols = 8
     rows = (len(order) + cols - 1) // cols
     page = Image.new("RGBA", (cols * CELL * k, rows * 2 * CELL * k), (20, 20, 24, 255))
@@ -148,10 +157,12 @@ def game_page(atlas, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out")
-    ap.add_argument("--atlas", help="an items.png to show, rather than drawing one now")
+    ap.add_argument("--atlas", help="an items.png to show, rather than drawing one now (and the tavern.png beside it)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     atlas = Image.open(args.atlas).convert("RGBA") if args.atlas else gi.build_atlas()
+    tavern = os.path.join(os.path.dirname(args.atlas), "tavern.png") if args.atlas else None
+    TAVERN[0] = Image.open(tavern).convert("RGBA") if tavern and os.path.exists(tavern) else gi.build_tavern_atlas()
     close_page(atlas, os.path.join(args.out, "items_close.png"))
     game_page(atlas, os.path.join(args.out, "items_game.png"))
     print("wrote %s/items_close.png, items_game.png" % args.out)
