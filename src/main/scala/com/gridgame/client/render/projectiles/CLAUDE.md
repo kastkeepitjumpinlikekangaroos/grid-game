@@ -8,7 +8,7 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 |---|---|
 | `ProjectileKit` | what every renderer shares: the maths, `fadeLine`, glows, trails, ink |
 | `Silhouettes` | the local-frame `Part` system for objects with a real-world shape |
-| `Orbs` | `energyBolt` and its `ORB_*` styles |
+| `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
 | `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, point-first shafts, lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
 | `AoeRings` | ground blasts |
 | `Missiles`, `Bolts`, `Beams` | fists (the rounds are `Arsenal`'s); magic bolts with a shape of their own (void, gravity, data, holy light, the acid bomb's venom); laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
@@ -21,7 +21,7 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
 | `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's tracer, the Pirate's musket ball, the Pilot's twin tracers and biplane, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire; the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
 | `Critters`, `Booms` | the Jellyfish's jellyfish, the Spider's web and its web trap, the Mantis's strike, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
-| `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues |
+| `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
 
 The renderer (client/render, `ProjectilePainter`) calls in with each projectile's hitbox in screen
 space.
@@ -218,24 +218,87 @@ so no wall block can slice through them. Their shadow goes down *in* the depth p
 surface below: `surfaceLift` raises it onto the top face of an elevated tile, so the shadow
 climbs over the wall the projectile clears. Their particle trails spawn at the same height.
 
-## Orbs: a lit sphere, a comet tail, and a shape outside both
+## Orbs: each a ball of what it is
 
-About fifteen characters' primaries are an `energyBolt` (nearly thirty were, before the
-characters' own looks above), so the orb is still a thing seen often in a match. Every style shares one anatomy: `cometTail` (a band of light as wide as the orb where it
-leaves it, narrowing to a wisp — and straight, since a tail swung side to side behind a round
-head is a tadpole), a modest glow, `orbBody` (an inked rim, the colour at full strength at the
-edge lightening to a hot core that breathes: it glows from inside), and `shedMotes` off its back.
-A style is whatever it adds *outside* that sphere.
+`energyBolt` draws what is thrown as a ball of something: twenty-five types and the Kitsune's own,
+about twenty characters' attacks and six of the mobs'. Until the sprite quality pass (2026-12-09) every
+style was one anatomy — a comet tail of light, a soft glow, a lit sphere (`orbBody`) and specks shed off
+its back — told apart by what stood outside the sphere, and at the size a player sees them that was not
+enough: eleven fire attacks of seven characters (the Wizard's and the Pyromancer's fireballs, their flame
+bolts, the Magma Knight's and Cerberus's magma, Ember's embers, the Phoenix's two, the Chimera's lion,
+the Chef's flambé, two mobs') were one orange disc with eighteen spikes stood round its back, an egg yolk
+in a ruff; the Wraith's haunt a ball with a face; the Wizard's and the Warlock's bolts two planets in
+rings; the star bolt and the meteor one star in a tyre; the mobs' splash and snowball a pale dot. Each
+style is now drawn as what it is, the way the newer looks are (inked round its whole silhouette, flat
+tones lit from the upper left with a hard shine, and moving as it does):
 
-What it replaced, and why, since each was tried: the whole orb pulsed between 100% and 30% alpha
-three times a second (a strobe, and on pale ground its dim frames weren't there); a dozen white
-specks orbited *inside* the body and read as dirt on a flat disc; `orbBody`'s first pass, lit
-from outside with a hard specular spot and a rim light, made every orb a glass marble (and put a
-smile under the soul bolt's eye sockets); and a halo 3.2 times its size tinted the ground for no
-read, about 0.7 million fragments an orb at 4K. Measured back to back against the old renderer
-(`render_bench --types=`, 150 of them at 4480x2404), the orbs' depth pass went from 106 to 73
-million fragments and frame building from 8.5 to 7.0 ms; the tethered grabs cost what the
-free-flying ones did, and the whole roster's mix is 5% fewer fragments at the same CPU.
+- **Fire is a flame** (`flame`): one teardrop (`Glyphs.teardropPts`) with its round head on the hitbox
+  and its tail streaming back and a little up, wavering; inked round, then three tones each inside the
+  last on the one spine and a white-hot heart toward its front; licks of flame peeling back off its
+  sides, each tucked under the body's ink, flickering longer and shorter; embers rising off it. The
+  fireball is that in the type's own orange. The **Chef's flambé** burns orange with a blue heart, as
+  brandy does, sugar glinting round it. The **Magma Knight's and Cerberus's magma ball** is a lump of dark
+  rock rolling in a wreath of that fire, glowing red at its rim and through three cracks that turn with
+  it, dripping lava, trailing smoke. **Ember's embers** are a live coal tumbling, yellow-hot at its heart,
+  a small flame licking up off it and sparks fanned out behind. The **Astronomer's meteor** is a cratered
+  pale-violet stone in a sheath of gold fire with stars twinkling in its wake. The **Phoenix's two** are
+  a bird of flame from above (`BIRD_HALF`: an authored outline, turned on screen to fly along the
+  heading, wings beating, inked as one and filled in two tones toward its middle), its head the flame
+  with a glowing eye, plumes of fire off its tail.
+- **A soul is a little ghost** (the Wraith's haunt, the fen's ghost light, the Kitsune's foxfire in its
+  blue): a teardrop body, its tail fluttering, its far side shaded, hollow eyes looking where it flies
+  and its mouth open in a wail, wisps shed off its tail.
+- **The Warlock's death coil** is a dark orb, black at its heart and lit green at its rim, a swirl of its
+  fire turning on its face, two strands of green fire twisted round each other behind it (the half turns
+  nearer us over the orb, the far ones under). **His death bolt** is an eclipse: dark at its heart, lit
+  violet at its rim and a crescent of light on its edge, inside its orbit (`orbitHalf`), trailing smoke.
+- **The Wizard's arcane bolt** is a violet orb with a star twinkling in its heart, sitting in a magic
+  circle that turns in the ground plane (inked rings, runes round it, a triangle inscribed), sparkles left
+  glittering behind it. **A charm** is a glossy heart beating lub-dub, little hearts floating off it.
+  **The star bolt** is a plump five-pointed star struck in ten facets, each a flat tone by how it faces
+  the light, so it glints as it turns, little stars left in its gold tail.
+- **Stuff is a lump of itself** (`Glyphs.lumpPts`, `gooPts`): the Alchemist's plague bolt a glob of
+  bubbling poison drawn out behind, drips hanging off its foot and stretching; the Mudslinger's mud a
+  wet glob with duckweed on it, flinging drops; a puffball's spores a puff of four lobes inked as one; the
+  Nanoswarm's bolt a hexagonal chip with a lens, nanites as inked cubes on orbits round it, threads of
+  light to the near ones; the mobs' splash a drop of water and their snowball packed snow, rolling.
+
+`cometTail` and `shedMotes`, which other families draw with, are as they were; `Glyphs` gained helpers
+and changed none, and every other family's look in the gallery is the same bytes as before.
+
+**Measured** back to back (the old `Orbs`, `Glyphs` and `GLProjectileRenderers` compiled against the new
+jar and put ahead of it on the classpath; `render_bench --types=` the twenty-five types, 150 in flight on
+the Meadow at `--at=60,16`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs)
+139.0 → 114.9 million fragments a frame (the depth pass 83.1 → 62.6, the wall-passers 9.6 → 5.8), frame
+building 4.43/4.62/4.57 → 3.98/3.94/3.95 ms of CPU, the GPU's frame 16.0/16.2/16.3 → 15.6/15.7/15.8 ms;
+at Low (two pairs) 27.4 → 24.5 million fragments, 2.90/3.09 → 2.90/2.81 ms; 3.2 KB a frame allocated
+either way; and, counted (a counting `DrawStream` first on the classpath for both builds), 9.6% fewer
+vertices and 9.4% fewer indices a frame, and no type more than it was. The projectile gallery's
+`--bench` (its first page, three of these among sixteen): 0.184/0.189 → 0.169/0.179 ms. What keeps it
+there:
+- **Shapes from tables**: a flame's outline is read from `Glyphs.teardropPts`' tables, not worked out
+  with `flamePts`' two `pow`s a point, and a lump's corners from `lumpPts`' unit circles.
+- **Ink filled behind, not stroked round**: a teardrop's ink is a copy of it fattened by half the ink's
+  width filled behind it (`inkTeardrop`), a ball's its outline pushed out from its middle and fanned
+  (`inkFan`); a stroke round an outline is twice the vertices and indices of either.
+- **A ball is one `fillFanShaded`** inside its ink (`ball`), where the old orb was an ink oval, a body
+  oval and two soft ones; a soft glow fading to nothing is nine segments (its facets don't show).
+- `fillFanShaded` is nine indices a point: give a small lump few corners (a snowball's chunk is a
+  plain fan).
+
+What was tried and thrown out, each for a reason worth keeping:
+- **Flames for a bird's wings are a squid**, then a fish (their tips swept back, beside the body), then a
+  beetle (a crescent across its back, its middle under the body and only its thin horns showing). Only a
+  bird's outline, authored, is a bird. And laid in the ground plane (squashed up the screen) its wings
+  were fins whenever it flew across the screen: it is drawn on screen, the same bird at every heading.
+- **Gold eyes on a phoenix's plumes are a squid's suckers.**
+- **Arms on a ghost are ears**, out at its sides, then a seal's flippers, hung under its face: at this
+  size a ghost is its head, its tail and its face.
+- **A coil drawn as one stroke round a helix seen at a slant folds** at every tight turn
+  (`GRIDGAME_POLYCHECK=1` named it): two strands, each half turn a stroke of its own ending where it turns
+  back, never fold.
+- **A lump of twelve corners pulled in and out by an eighth is a rock**, not mud or goo: a glob is sixteen
+  corners at a twentieth, drawn out behind.
 
 ## Pulls are tied to whoever is pulling (tethers)
 
@@ -536,21 +599,19 @@ three prongs out ahead of the head like the legs of a bug. Two tries on the way 
 a smooth meander is a worm, and kinks small beside the stroke's width are a noodle.
 
 **17 pattern factories** (configurable colour + size, most also taking a `kind`):
-- `energyBolt(r, g, b, size, style)` — glowing orb (see *Orbs* above). `style` picks what
-  stands outside the sphere, named by the `ORB_*` constants: `ORB_PLAIN` (the bare orb),
-  `ORB_FIRE` (a flame teardrop with tongues peeling off its edges), `ORB_RUNE` (a magic circle
-  in the ground plane, the orb inside it), `ORB_ORBIT` (a tilted, precessing ring the orb passes
-  through, with motes riding it), `ORB_HEART` (a heart beating lub-dub — charms),
-  `ORB_ASTRAL` (a five-point star in an orbit of stars — the Astronomer), `ORB_SPIRIT` (a thin
-  ghostly orb with wisps peeling off it), `ORB_TOXIC` (bubbles bursting on it, drops falling),
-  `ORB_SWARM` (nanites on orbits of their own round a small core) and `ORB_MUD` (a lumpy wet glob
-  flinging drops, with no light at all). (`ORB_SAND` and `ORB_SHOCK` went with the Sandstorm's,
-  the Mummy's and the Jellyfish's orbs.) The outer shape is what distinguishes
-  bolts; inner detail is invisible at the size a projectile is actually displayed. **Whatever
-  the style draws has to stand outside the body** — a feature inside the 0.90 x 0.68 sz ellipse
-  is painted over and the bolt comes out plain. That is what happened to the old rune ring (at
-  0.88 x 0.64 sz) and cloud lobes (the body's own colour at half alpha, behind an inked
-  ellipse): four bolts each, all reading as featureless eggs.
+- `energyBolt(r, g, b, size, style)` — a ball of something (see *Orbs* above). `style` picks
+  what, named by the `ORB_*` constants: `ORB_FIRE` (a fireball), `ORB_FLAMBE` (the Chef's, blue
+  at its heart), `ORB_MAGMA` (rock in fire), `ORB_EMBER` (a live coal), `ORB_PHOENIX` (a bird of
+  flame), `ORB_METEOR` (a stone in gold fire), `ORB_SPIRIT` (a little ghost), `ORB_COIL` (the death
+  coil), `ORB_ORBIT` (an eclipse in its orbit), `ORB_RUNE` (an orb in a magic circle),
+  `ORB_HEART` (a charm), `ORB_ASTRAL` (a faceted star), `ORB_TOXIC` (a glob of poison),
+  `ORB_SPORE` (a puff of spores), `ORB_MUD` (wet mud, with no light at all), `ORB_SWARM`
+  (nanites round a chip), `ORB_WATER`, `ORB_SNOW`, and `ORB_PLAIN` (the bare lit orb, which no
+  type draws now). (`ORB_SAND` and `ORB_SHOCK` went with the Sandstorm's, the Mummy's and the
+  Jellyfish's orbs.) Inner detail is invisible at the size a projectile is displayed: what tells
+  one from another is its silhouette and its few big tones. The old rune ring, drawn inside a
+  disc, and cloud lobes in the body's own colour behind an inked ellipse were four bolts each,
+  all reading as featureless eggs.
 - `laserBolt(kind, …)` — blaster bolt: a short capsule, round at the hitbox and drawn to a
   point behind, with a dissolving afterglow. Kinds: plain, prismatic fringes (Photon),
   rings of force pulsing off the head (Cyclops).
@@ -717,26 +778,21 @@ To add a new projectile renderer:
 - **A bolt's channel is fixed to the ground** — its kinks stay where they were drawn as the head
   flies on (see *Electricity is fixed to the ground*); built relative to the head and re-rolled
   every few frames, it was a sawtooth stick jumping about.
-- **An orb glows from inside and streams a comet tail** — the colour strongest at its rim,
-  lightening to a hot core, and a tail as wide as it is (see *Orbs*). Lit from outside it was a
-  glass marble; pulsing its alpha, a strobe.
+- **An orb is a ball of what it is** — a flame, a ghost, a lump of rock or goo, a star, a heart
+  (see *Orbs*). One lit sphere told apart by what stood outside it was an egg yolk in a ruff for
+  eleven fire attacks; lit from outside it was a glass marble; pulsing its alpha, a strobe.
 - **A projectile's head sits on its hitbox** — nothing is drawn ahead of `(sx, sy)`; trails,
   tethers and wakes stream out behind it and fade (`fadeLine`). Beams, tethers, lightning,
   the rocket and the jaw used to run a line several tiles ahead of the hitbox to a disc,
   which both looked like a snake and showed the head arriving 100–150px before the damage.
   The talon and the blood fang ran their claws and fangs forward the same way; they now
   close on the hitbox with the foot and the gum trailing behind.
-- **An energy bolt's identity is whatever stands outside the orb** — every `energyBolt`
-  draws the same 0.90 x 0.68 sz ellipse, so a style's shape only exists where it clears
-  that ellipse, and only if it is not a uniform-width stroke. Three of the five styles
-  failed one of those tests at once: the rune ring was drawn *inside* the body, the cloud's
-  lobes were the body's own colour behind an inked ellipse, and the fire tongues were
-  9px-wide soft strokes. Eleven bolts across nine characters came out as plain orbs or as
-  a disc with paddles. The fourth, the soul wisp, failed differently — a tapering tail two
-  and a half diameters long, swung side to side by a sine, which with a round head in front
-  of it is a tadpole swimming, and which five characters' primaries all shared. Those bolts
-  now sit inside a tilted ring they pass through (`ORB_ORBIT`), which reads as an orbit
-  precisely *because* the orb occludes half of it.
+- **An energy bolt's identity is its silhouette** — when every `energyBolt` drew the same
+  0.90 x 0.68 sz ellipse, a style's shape only existed where it cleared that ellipse, and only if
+  it was not a uniform-width stroke: the rune ring drawn *inside* the body, the cloud's lobes in
+  the body's own colour and the fire's 9px-wide soft strokes made eleven bolts across nine
+  characters plain orbs or a disc with paddles, and a soul's tail swung by a sine was a tadpole.
+  Each style is now its own silhouette, inked whole.
 - **Standard alpha blending for projectiles** — additive blending (`GL_SRC_ALPHA, GL_ONE`) makes projectiles invisible on bright terrain and removes all visual distinction. Standard blending with high alpha (0.7-0.95) produces solid, visible, distinct shapes. Bloom post-processor handles glow naturally.
 
 ## Projectile gallery (dev tool)

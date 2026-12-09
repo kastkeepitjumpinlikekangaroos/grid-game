@@ -248,6 +248,85 @@ private[render] object Glyphs {
     n
   }
 
+  // ── Shapes from tables made once (the orbs': no pow or trig per point) ──
+
+  // A teardrop's stations: its round front as an arc (along -cos φ, across sin φ of its radius), then its
+  // tail at fractions of its length, narrowing as (1 - s)^1.2. `fine` for a body, coarse for a lick or a drop.
+  private val TD_FC = Array(Math.cos(0.16), Math.cos(0.62), Math.cos(1.05), Math.cos(Math.PI / 2)).map(_.toFloat)
+  private val TD_FS = Array(Math.sin(0.16), Math.sin(0.62), Math.sin(1.05), 1.0).map(_.toFloat)
+  private val TD_TS = Array(0.14f, 0.3f, 0.47f, 0.64f, 0.81f, 1f)
+  private val TD_TW = TD_TS.map(s => Math.max(0.035, Math.pow(1.0 - s, 1.2)).toFloat)
+  private val TD_CFC = Array(Math.cos(0.3), Math.cos(1.0), 0.0).map(_.toFloat)
+  private val TD_CFS = Array(Math.sin(0.3), Math.sin(1.0), 1.0).map(_.toFloat)
+  private val TD_CTS = Array(0.3f, 0.62f, 1f)
+  private val TD_CTW = TD_CTS.map(s => Math.max(0.035, Math.pow(1.0 - s, 1.2)).toFloat)
+
+  /**
+   * A teardrop as one shape, quick: its round head `r` across on (x, y), its tail `len` along the unit
+   * (dx, dy), bending `curl` across itself by its tip and wavering `wave` (a travelling sine, by `phase`),
+   * both measured along `spine` (so a smaller one laid inside with the larger one's `spine` follows its
+   * curve, as [[flamePts]]). Into _gx/_gy as a `fillRibbon` band, one side then the other reversed (the
+   * same points its outline, and a fan about (x, y) while it bends no more than a flame does). `fine`
+   * gives 11 stations a side, else 6. Its sides are set off across the tail's own line, so they never
+   * cross. What [[flamePts]] draws with two `pow`s a point is read from a table here: an orb's flames are
+   * drawn by the hundred. Returns how many points.
+   */
+  private[projectiles] def teardropPts(x: Float, y: Float, r: Float, dx: Float, dy: Float, len: Float,
+                                       spine: Float, curl: Float, wave: Float, phase: Double,
+                                       fine: Boolean = true): Int = {
+    val fc = if (fine) TD_FC else TD_CFC; val fs = if (fine) TD_FS else TD_CFS
+    val ts = if (fine) TD_TS else TD_CTS; val tw = if (fine) TD_TW else TD_CTW
+    val nf = fc.length; val nt = ts.length
+    val m = nf + nt
+    val n = 2 * m
+    val qx = -dy; val qy = dx
+    val inv = 1f / Math.max(1f, spine)
+    var i = 0
+    while (i < m) {
+      var along = 0f; var h = 0f; var sway = 0f
+      if (i < nf) { along = -r * fc(i); h = Math.max(0.05f, r * fs(i)) }
+      else {
+        along = len * ts(i - nf); h = Math.max(0.05f, r * tw(i - nf))
+        val u = along * inv
+        sway = curl * u * u + (if (wave != 0f) wave * Math.sin(phase - u * 3.2).toFloat * u else 0f)
+      }
+      val cx = x + dx * along + qx * sway; val cy = y + dy * along + qy * sway
+      _gx(i) = cx + qx * h; _gy(i) = cy + qy * h
+      _gx(n - 1 - i) = cx - qx * h; _gy(n - 1 - i) = cy - qy * h
+      i += 1
+    }
+    n
+  }
+
+  // The unit circle at n points, for n up to 24, made once
+  private val UNIT_C: Array[Array[Float]] = Array.tabulate(25)(n => Array.tabulate(n)(i => Math.cos(2 * Math.PI * i / Math.max(1, n)).toFloat))
+  private val UNIT_S: Array[Array[Float]] = Array.tabulate(25)(n => Array.tabulate(n)(i => Math.sin(2 * Math.PI * i / Math.max(1, n)).toFloat))
+
+  /**
+   * A lump (a rock, a glob, a snowball) as `n` points (up to 24) round (cx, cy) on screen into _gx/_gy:
+   * an ellipse `rx` by `ry` turned by `rot`, each corner pushed in or out by up to `amp` of its radius by
+   * a hash of (`seed`, the corner), and `wob` of that again swelling and settling with `phase` (a glob
+   * that wobbles; 0 for a rock). Star-shaped about (cx, cy), so a fan fills it. Keep `amp` under about
+   * 0.2: pulled in further, a corner dents the outline and a hull of dents is a crumpled star.
+   */
+  private[projectiles] def lumpPts(cx: Float, cy: Float, rx: Float, ry: Float, n: Int, rot: Float, seed: Int,
+                                   amp: Float, wob: Float = 0f, phase: Double = 0.0): Int = {
+    val uc = UNIT_C(n); val us = UNIT_S(n)
+    val cr = Math.cos(rot).toFloat; val sr = Math.sin(rot).toFloat
+    var i = 0
+    while (i < n) {
+      val c = uc(i) * cr - us(i) * sr; val s = us(i) * cr + uc(i) * sr
+      val bump = amp * ProjectileKit.hash2(seed, i) * (if (wob != 0f) 1f + wob * Math.sin(phase + i * 2.1).toFloat else 1f)
+      _gx(i) = cx + c * rx * (1f + bump); _gy(i) = cy + s * ry * (1f + bump)
+      i += 1
+    }
+    n
+  }
+
+  /** The unit circle's `i`th of `n` points (n up to 24), from the table. */
+  @inline private[projectiles] def unitC(n: Int, i: Int): Float = UNIT_C(n)(i)
+  @inline private[projectiles] def unitS(n: Int, i: Int): Float = UNIT_S(n)(i)
+
   /** An ellipse in screen space with semi-axis `a` along the unit vector (mx, my) and `b` across it,
     * as `n` points in _gx/_gy, to be stroked as one band (strokePolygon): a ring standing across a
     * flight path turns with it. */

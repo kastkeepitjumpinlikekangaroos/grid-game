@@ -427,7 +427,7 @@ object GLProjectileRenderers {
     ProjectileType.BOULDER      -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f)),
     ProjectileType.SEISMIC_SLAM -> asRenderer(drawRocketFist),
     ProjectileType.WIND_BLADE   -> asRenderer(drawWindPinwheel),
-    ProjectileType.MAGMA_BALL   -> energyBolt(1f, 0.45f, 0.05f, 24f, ORB_FIRE),
+    ProjectileType.MAGMA_BALL   -> energyBolt(1f, 0.45f, 0.05f, 24f, ORB_MAGMA),
     ProjectileType.ERUPTION     -> aoeRing(AOE_FIRE, 1f, 0.45f, 0.05f, 46f),
     ProjectileType.FROST_TRAP   -> lobbed(LOB_ICE, 0.62f, 0.85f, 1f, 17f),
     ProjectileType.SAND_SHOT    -> asRenderer(drawSandBlade),
@@ -439,7 +439,7 @@ object GLProjectileRenderers {
     ProjectileType.GLACIER_SPIKE -> flyingShaft(SHF_ICE, 0.60f, 0.88f, 1f, 27f),
     ProjectileType.MUD_GLOB     -> energyBolt(0.4f, 0.3f, 0.15f, 22f, ORB_MUD),
     ProjectileType.MUD_BOMB     -> lobbed(LOB_GLOB, 0.40f, 0.30f, 0.14f, 18f),
-    ProjectileType.EMBER_SHOT   -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_FIRE),
+    ProjectileType.EMBER_SHOT   -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_EMBER),
     ProjectileType.AVALANCHE_CRUSH -> lobbed(LOB_ICE, 0.72f, 0.85f, 0.98f, 40f),
 
     // ── Undead/Dark (53-69) ──
@@ -529,7 +529,7 @@ object GLProjectileRenderers {
     ProjectileType.CHARGE_FIST     -> fistProj(0.85f, 0.65f, 0.35f, 28f),
     ProjectileType.ACID_SPRAY      -> asRenderer(drawAcidSpray),
     ProjectileType.ECHO_BOLT       -> asRenderer(drawBansheeTear),
-    ProjectileType.FLAME_TRAIL     -> energyBolt(1f, 0.6f, 0.15f, 22f, ORB_FIRE),
+    ProjectileType.FLAME_TRAIL     -> energyBolt(1f, 0.6f, 0.15f, 22f, ORB_PHOENIX),
     ProjectileType.STAR_BOLT       -> energyBolt(1f, 0.78f, 0.22f, 22f, ORB_ASTRAL),
     ProjectileType.RUNE_BOLT       -> asRenderer(drawRunestone),
     ProjectileType.SOUL_HARVEST    -> aoeRing(AOE_VOID, 0.34f, 0.90f, 0.40f, 42f),
@@ -542,7 +542,7 @@ object GLProjectileRenderers {
     // waves: each variant is only one character's, so it is drawn as theirs) ──
     ProjectileType.SOUL_BOLT_HEAVY   -> asRenderer(drawPhantomBlade),
     ProjectileType.FROST_SHARD_LIGHT -> flyingShaft(SHF_ICE, 0.55f, 0.85f, 1f, 20f),
-    ProjectileType.FLAME_BOLT_HEAVY  -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_FIRE),
+    ProjectileType.FLAME_BOLT_HEAVY  -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_PHOENIX),
     ProjectileType.FLAME_BOLT_LIGHT  -> energyBolt(1f, 0.5f, 0.1f, 20f, ORB_FIRE),
     ProjectileType.BULLET_HEAVY      -> asRenderer(drawTwinTracers),
     ProjectileType.BULLET_LIGHT      -> asRenderer(drawSteelRound),
@@ -568,7 +568,7 @@ object GLProjectileRenderers {
     ProjectileType.PARALYTIC_STING -> scorpionSting(1f, 0.88f, 0.3f, paralytic = true),
     ProjectileType.HAMMER_THROW    -> lobbed(LOB_HAMMER, 0.60f, 0.62f, 0.70f, 30f),
     ProjectileType.MEAT_HOOK       -> chainProj(CHN_HOOK, 0.80f, 0.80f, 0.84f, 6f),
-    ProjectileType.FLAMBE          -> energyBolt(1f, 0.55f, 0.15f, 22f, ORB_FIRE),
+    ProjectileType.FLAMBE          -> energyBolt(1f, 0.55f, 0.15f, 22f, ORB_FLAMBE),
     ProjectileType.HOLY_NOVA       -> asRenderer(drawHolyBolt),
     ProjectileType.AXE_SPIN        -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f),
     ProjectileType.VENOM_DART      -> flyingShaft(SHF_DART, 0.4f, 0.9f, 0.35f, 26f),
@@ -576,7 +576,7 @@ object GLProjectileRenderers {
     ProjectileType.BLOOD_FRENZY    -> clawRake(2, true, 0f, 12.5f, 0.92f, 0.12f, 0.16f, 1f, 0.7f, 0.6f, 0.12f, 0.01f, 0.02f, RAKE_BLOOD),
     ProjectileType.FLURRY          -> fistProj(0.75f, 0.6f, 0.45f, 28f),
     ProjectileType.ROOTING_BOULDER -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 24f, roots = true)),
-    ProjectileType.EMBER_FAN       -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_FIRE),
+    ProjectileType.EMBER_FAN       -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_EMBER),
     // ── Plan 5a: primaries with an identity of their own (170-175): the base type's look, in its
     // thrower's colours ──
     ProjectileType.FENRIR_CLAW     -> clawRake(3, false, 0f, 12f, 0.88f, 0.14f, 0.14f, 1f, 0.78f, 0.62f, 0.1f, 0.01f, 0.02f, RAKE_BLOOD),
@@ -613,13 +613,13 @@ object GLProjectileRenderers {
     ProjectileType.MOB_SCORCH      -> clawRake(2, false, 0.04f, 9f, 1f, 0.55f, 0.12f, 1f, 0.92f, 0.6f, 0.3f, 0.08f, 0.02f, RAKE_SPARKS),
     // What is spat and thrown, small: a puff of spores, a gob of water, a snowball, a ghost light, a
     // sliver of crystal, a bronze feather, an ember
-    ProjectileType.MOB_SPORES      -> energyBolt(0.62f, 0.42f, 0.86f, 11f, ORB_TOXIC),
-    ProjectileType.MOB_SPLASH      -> energyBolt(0.36f, 0.72f, 0.98f, 9.5f, ORB_PLAIN),
-    ProjectileType.MOB_SNOWBALL    -> energyBolt(0.9f, 0.95f, 1f, 9.5f, ORB_PLAIN),
+    ProjectileType.MOB_SPORES      -> energyBolt(0.62f, 0.42f, 0.86f, 11f, ORB_SPORE),
+    ProjectileType.MOB_SPLASH      -> energyBolt(0.36f, 0.72f, 0.98f, 9.5f, ORB_WATER),
+    ProjectileType.MOB_SNOWBALL    -> energyBolt(0.9f, 0.95f, 1f, 9.5f, ORB_SNOW),
     ProjectileType.MOB_WISP        -> energyBolt(0.5f, 0.98f, 0.82f, 10.5f, ORB_SPIRIT),
     ProjectileType.MOB_SHARD       -> flyingShaft(SHF_ICE, 0.86f, 0.5f, 0.98f, 18f),
     ProjectileType.MOB_QUILL       -> flyingShaft(SHF_DART, 0.86f, 0.6f, 0.26f, 22f),
-    ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_FIRE),
+    ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_EMBER),
     // The heavy ones: a club is a boulder of it, great jaws two wide lines crossed, a poisoned bite the Ghoul's green
     ProjectileType.MOB_SMASH       -> asRenderer((proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int) => drawBoulder(proj, sx, sy, sb, tick, 18f)),
     ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
@@ -656,8 +656,8 @@ object GLProjectileRenderers {
     ProjectileType.SERPENT_STRIKE  -> asRenderer(drawFireVenomHelix),
     ProjectileType.MARIONETTE      -> chainProj(CHN_STRING, 0.8f, 0.6f, 1f),
     ProjectileType.WILD_CARD       -> bladeSpinner(WPN_CARD, 0.95f, 0.78f, 0.25f, 28f, 0.22),
-    ProjectileType.DEATH_COIL      -> energyBolt(0.45f, 0.85f, 0.35f, 24f, ORB_SPIRIT),
-    ProjectileType.METEOR          -> energyBolt(1f, 0.55f, 0.2f, 30f, ORB_ASTRAL),
+    ProjectileType.DEATH_COIL      -> energyBolt(0.45f, 0.85f, 0.35f, 24f, ORB_COIL),
+    ProjectileType.METEOR          -> energyBolt(1f, 0.55f, 0.2f, 30f, ORB_METEOR),
     ProjectileType.FLING           -> asRenderer(drawPoltergeistThrow),
     ProjectileType.WHIRLWIND       -> asRenderer(drawGenieLamp)
   )
