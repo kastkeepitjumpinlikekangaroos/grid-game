@@ -20,6 +20,8 @@ scala_library(
         # (and its client is a GameClient of its own, whose connection is net's)
         "//src/main/scala/com/gridgame/client/net",
         "//src/main/scala/com/gridgame/client/render",
+        # (the render bench's --blasts-of= picks blasts by their style's name)
+        "//src/main/scala/com/gridgame/client/render/blasts",
         "//src/main/scala/com/gridgame/client/render/projectiles",
         "//src/main/scala/com/gridgame/client/ui",
         "//src/main/scala/com/gridgame/common",

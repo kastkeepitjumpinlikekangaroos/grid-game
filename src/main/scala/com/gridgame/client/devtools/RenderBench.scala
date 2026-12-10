@@ -18,6 +18,7 @@ import com.gridgame.client.game.GameClient
 import com.gridgame.client.gl.{GLFWManager, GLWindow, GpuProfiler, RenderQuality}
 import com.gridgame.client.render.GLGameRenderer
 import com.gridgame.client.render.projectiles.GLProjectileRenderers
+import com.gridgame.client.render.blasts.GLBlastRenderers
 
 /**
  * Dev tool: what a busy match costs the client. Not shipped — run with
@@ -38,6 +39,7 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *                                                                  # no ground slams, which pile up otherwise
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --blasts=12
  *                                                                  # every character's blasts going off round us
+ *                                                                  # (--blasts-of=frag,tesla_fork: only those styles)
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --aim        # us charging a shot, its lane drawn
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --hits       # every blow a projectile's hit: its
  *                                                                  # flash and its blood drawn
@@ -407,6 +409,9 @@ class RenderBenchApp extends Application {
     // --blasts=N keeps about N blasts going off round us, every character's in turn (each thrown
     // by its own character, so each is drawn as it is in a match). Off by default, like the rest.
     val blastTarget = argOf(args, "blasts").map(_.toInt).getOrElse(if (args.contains("--blasts")) 12 else 0)
+    // --blasts-of=frag,tesla_fork keeps to those styles (by name, as the gallery's --blasts= takes them)
+    val blastsOf: Set[String] = argOf(args, "blasts-of").map(_.split(",").map(_.trim.toLowerCase.replace('_', ' ')).toSet)
+      .getOrElse(Set.empty)
     val blastRoster: Array[(Byte, Byte, Float)] = CharacterDef.all.flatMap { c =>
       Seq(c.primaryProjectileType, c.qAbility.projectileType, c.eAbility.projectileType).flatMap { t =>
         if (t >= -4 && t < 0) None
@@ -416,7 +421,10 @@ class RenderBenchApp extends Application {
             .map(r => (c.id.id, t, r))
         }
       }
-    }.distinct.toArray
+    }.distinct.filter { case (who, t, _) =>
+      blastsOf.isEmpty || blastsOf.contains(GLBlastRenderers.name(GLBlastRenderers.styleOf(who, t)))
+    }.toArray
+    if (blastTarget > 0 && blastRoster.isEmpty) throw new IllegalArgumentException(s"no blast is named any of $blastsOf")
     var blastCursor = 0
     var nextBlastKey = 1L
     def blastNear(now: Long): Unit = {

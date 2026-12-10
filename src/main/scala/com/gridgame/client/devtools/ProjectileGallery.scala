@@ -40,9 +40,15 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *   ... -- out/dir --blasts=WAIL,SEISMIC
  *
  * writes blasts_NN.png instead: every blast (GLBlastRenderers) a row, at five moments of its life
- * across, at its real size over the three grounds, with a stand-in player in the middle of it so
- * what lies under them and what goes over them can be told apart. blasts_NN.txt names each row:
- * the style, who sets it off, and its radius.
+ * across, at its real size over four grounds (dark stone, grass, sand, snow), with a stand-in player
+ * in the middle of it so what lies under them and what goes over them can be told apart.
+ * blasts_NN.txt names each row: the style, who sets it off, and its radius.
+ *
+ *   ... -- out/dir --blasts --cover
+ *
+ * writes cover.txt instead: how much of a player each blast's air layer hides, the share of seven
+ * stand-ins' pixels the layer changes, at forty moments of its life and with two seeds (its mean, its most,
+ * and each moment's), to hold a redrawn blast to hiding a player no more than the old one did.
  */
 object ProjectileGallery {
 
@@ -140,7 +146,8 @@ object ProjectileGallery {
     args.find(a => a == "--blasts" || a.startsWith("--blasts=")).foreach { a =>
       val only = if (a.startsWith("--blasts=")) a.substring("--blasts=".length).split(",").map(_.trim.toLowerCase).toSet
                  else Set.empty[String]
-      renderBlasts(sb, post, outDir, only)
+      if (args.contains("--cover")) renderCover(sb, post, outDir, only)
+      else renderBlasts(sb, post, outDir, only)
       println(s"wrote blast sheets to ${outDir.getAbsolutePath}")
       glfwDestroyWindow(win)
       glfwTerminate()
@@ -547,7 +554,100 @@ object ProjectileGallery {
     }
   }
 
-  /** A cell of ground for a blast: diamonds banded dark stone, grass and sand across it. */
+  /**
+   * How much of a player each blast's air layer hides: each blast drawn at forty moments of its life with seven stand-ins
+   * in it (one where the sheets put it, six round it half way out), twice over with two seeds, once without its air
+   * layer and once with it, and the share of each stand-in's box (22 by 55 units round it) whose pixels the layer
+   * changes by more than a little. A line a blast in cover.txt: its mean over its life and the stand-ins, its most at
+   * any moment, and each moment's.
+   */
+  private def renderCover(sb: ShapeBatch, post: PostProcessor, outDir: File, only: Set[String]): Unit = {
+    val all = blastCatalogue.filter(e => only.isEmpty || only.contains(GLBlastRenderers.name(e.style).replace(' ', '_')) ||
+      only.contains(GLBlastRenderers.name(e.style)))
+    val out = new StringBuilder
+    val n = 40
+    val seeds = Array(97, 211)
+    all.sortBy(_.radius).foreach { e =>
+      val w = GLBlastRenderers.footprintW(e.radius); val h = GLBlastRenderers.footprintH(e.radius)
+      val cellW = Math.max(200f, w * 2.25f); val cellH = Math.max(180f, w * 1.2f + 110f)
+      val cx = cellW * 0.5f; val cy = cellH * 0.62f
+      // the stand-ins, far to near
+      val spots = (Seq((cx + w * 0.3f, cy + h * 0.12f)) ++ (0 until 6).map { i =>
+        val a = i * Math.PI / 3 + 0.3
+        (cx + (Math.cos(a) * 0.45 * w).toFloat, cy + (Math.sin(a) * 0.45 * h).toFloat)
+      }).sortBy(_._2)
+      val bw = Math.round(22f * Zoom); val bh = Math.round(55f * Zoom)
+      var sum = 0.0; var most = 0.0
+      val each = new StringBuilder
+      var i = 0
+      while (i < n) {
+        val t = (i + 0.5f) / n
+        val ms = t * GLBlastRenderers.durationMs(e.style)
+        var moment = 0.0
+        seeds.foreach { sd =>
+          val shots = new Array[Array[Array[Int]]](2)
+          var pass = 0
+          while (pass < 2) {
+            post.beginScene()
+            sb.begin(Matrix4.orthographic(0f, W / Zoom, H / Zoom, 0f))
+            drawGroundCell(sb, 0f, 0f, cellW, cellH)
+            GLBlastRenderers.draw(sb, e.style, GLBlastRenderers.GROUND, cx, cy, w, h, t, ms, sd, 1f, 0.55f, 0.7f, 0.95f)
+            spots.foreach { case (px, py) => drawStandIn(sb, px, py) }
+            if (pass == 1) GLBlastRenderers.draw(sb, e.style, GLBlastRenderers.AIR, cx, cy, w, h, t, ms, sd, 1f, 0.55f, 0.7f, 0.95f)
+            sb.flush()
+            sb.end()
+            post.endScene(W, H)
+            shots(pass) = spots.map { case (px, py) =>
+              readRegion(Math.round((px - 11f) * Zoom), Math.round((py - 53f) * Zoom), bw, bh)
+            }.toArray
+            pass += 1
+          }
+          var b = 0
+          while (b < spots.size) {
+            var changed = 0
+            var j = 0
+            while (j < bw * bh) {
+              val a = shots(0)(b)(j); val c = shots(1)(b)(j)
+              val d = Math.abs(((a >> 16) & 0xFF) - ((c >> 16) & 0xFF)) + Math.abs(((a >> 8) & 0xFF) - ((c >> 8) & 0xFF)) +
+                Math.abs((a & 0xFF) - (c & 0xFF))
+              if (d > 90) changed += 1
+              j += 1
+            }
+            moment += changed.toDouble / (bw * bh)
+            b += 1
+          }
+        }
+        val share = moment / (seeds.length * spots.size)
+        sum += share; most = Math.max(most, share)
+        each.append(' ').append(Math.round(share * 100))
+        i += 1
+      }
+      out.append(f"${GLBlastRenderers.name(e.style).replace(' ', '_')}%-14s mean ${sum / n * 100}%5.1f%%  most ${most * 100}%5.1f%%  |$each\n")
+    }
+    java.nio.file.Files.write(new File(outDir, "cover.txt").toPath, out.toString.getBytes("UTF-8"))
+    print(out)
+  }
+
+  /** The window's pixels in a box (x, y down from its top left, w by h), as 0xRRGGBB, row by row from the top. */
+  private def readRegion(x: Int, y: Int, w: Int, h: Int): Array[Int] = {
+    val buf = BufferUtils.createByteBuffer(w * h * 4)
+    glBindFramebuffer(GL_FRAMEBUFFER, 0)
+    glReadPixels(x, H - y - h, w, h, GL_RGBA, GL_UNSIGNED_BYTE, buf)
+    val px = new Array[Int](w * h)
+    var row = 0
+    while (row < h) {
+      var col = 0
+      while (col < w) {
+        val o = ((h - 1 - row) * w + col) * 4
+        px(row * w + col) = ((buf.get(o) & 0xFF) << 16) | ((buf.get(o + 1) & 0xFF) << 8) | (buf.get(o + 2) & 0xFF)
+        col += 1
+      }
+      row += 1
+    }
+    px
+  }
+
+  /** A cell of ground for a blast: diamonds banded dark stone, grass, sand and snow across it. */
   private def drawGroundCell(sb: ShapeBatch, ox: Float, oy: Float, cw: Float, ch: Float): Unit = {
     sb.fillRect(ox, oy, cw, ch, 0.30f, 0.42f, 0.26f, 1f)
     val hw = 20f; val hh = 10f
@@ -560,11 +660,11 @@ object ProjectileGallery {
         val dx = ox + (col - row) * hw + cw * 0.5f
         val dy = oy + (col + row) * hh
         if (dx > ox - hw && dx < ox + cw + hw && dy > oy - hh && dy < oy + ch + hh) {
-          val band = ((dx - ox) / (cw / 3f)).toInt
+          val band = ((dx - ox) / (cw / 4f)).toInt
           val v = if (((row + col) & 1) == 0) 1f else 0.92f
-          val r = if (band == 0) 0.17f else if (band == 1) 0.29f else 0.74f
-          val g = if (band == 0) 0.19f else if (band == 1) 0.45f else 0.66f
-          val b = if (band == 0) 0.23f else if (band == 1) 0.27f else 0.48f
+          val r = if (band == 0) 0.17f else if (band == 1) 0.29f else if (band == 2) 0.74f else 0.9f
+          val g = if (band == 0) 0.19f else if (band == 1) 0.45f else if (band == 2) 0.66f else 0.93f
+          val b = if (band == 0) 0.23f else if (band == 1) 0.27f else if (band == 2) 0.48f else 0.97f
           _polyXs(0) = dx; _polyYs(0) = dy - hh
           _polyXs(1) = dx + hw; _polyYs(1) = dy
           _polyXs(2) = dx; _polyYs(2) = dy + hh

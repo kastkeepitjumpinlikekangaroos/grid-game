@@ -71,15 +71,99 @@ Rules learned making them, in the spirit of the projectile ones:
   a half, a vine or a tentacle bows over into a croquet hoop.
 
 **Judge a change in the gallery**: `projectile_gallery -- out --blasts` (or `--blasts=wail,web`,
-by style name) writes one row per style at five moments of its life, at its real size over the
-three grounds, with a stand-in player in the middle so the two layers can be told apart;
-`blasts_NN.txt` names each row and who sets it off. Then look at it in a match: `render_bench
---blasts --screenshot=out.png`, on a bright map and a dark one.
+by style name) writes one row per style at five moments of its life, at its real size over four
+grounds (dark stone, grass, sand, snow), with a stand-in player in the middle so the two layers can
+be told apart; `blasts_NN.txt` names each row and who sets it off. `--blasts=... --cover` writes
+`cover.txt` instead: how much of a player each blast's air layer hides (the share of seven
+stand-ins' pixels it changes, at forty moments, two seeds), to hold a redraw to hiding nobody more
+than the old one did; run it with the old classes first on `--main_advice_classpath` (the
+gallery's FIRST argument) and compare. Then look at it in a match: `render_bench --blasts
+--screenshot=out.png`, on a bright map and a dark one; `--blasts-of=frag,tesla_fork` keeps the
+bench to those styles, for an A/B of a family's own blasts.
 
 To give an attack a blast: add a style constant and its `style(...)` line (name, duration, light,
 heaviness), draw it in its family's engine (or add an engine), and map it with `byType`, or with
 `only` for one character's take on a shared type. `BlastStyleTest` fails until every attack that
 blasts has a style of its own.
+
+## Bold and inked: the cartoon kit (2026-12-10)
+
+The sprite quality pass redrew the thirty-one blasts of `Explosions`, `Fire`, `Electric`, `Sonic`
+and `Nanites` on a kit of their own (`Toon`), so that each reads as the end of its thrower's new
+projectile and as a cartoon blast: a flash, a pop, a peak, a clean fade. Every shape in it is read
+from a table made once, turned by one sine and cosine a shape, inked by its own outline pushed out
+and filled behind it, and shaded in one fan: a cloud lit from a point toward the upper left to its
+shade at its edge (`ShapeBatch.fillFanGradient`, a third of `fillFanShaded`'s indices; the burst
+stars keep `fillFanShaded`, whose middle band is their yellow):
+- **The flash** (`flashStar`): the first 40-55ms, a white-hot inked burst over where it went off,
+  its points in the style's colour. It replaced a soft disc the size of the footprint.
+- **The fireball** (`Explosions.fireball`): five to seven clouds of fire (`cloudInk`, `cloudBody`: a
+  scalloped outline of six bumps, lit toward the upper left) popping out past their size over a
+  twelfth of the blast (`popBack`), rolling, running down the heat ramp from white-hot to smoke
+  outer ones first, drifting apart, rising and shrinking away; inked as one mass, every ink before
+  any body. About as big as the old lobes, which were three ovals a lobe.
+- **What it throws** (`chunks`): pieces of what blew up, each its thrower's (the frag's olive casing
+  and its pull ring, the rocket's red fins, the comic bomb's black shell, the cluster's red strap,
+  the shark rocket's teeth, gunmetal, copper coils, splinters, hazard plates, lava and crust), on
+  arcs that fall with their weight, a shadow under them while they fly, bouncing once and lying
+  there. **Sparks** (`sparks`) are solid inked streaks, not added light: no blend switch.
+- **Smoke** (`smoke`): clouds rolling up off the fireball and above the heads in it, swelling, then
+  shrinking away and thinning: the comic bomb's black, the cannon's white powder bank, napalm's oil,
+  the eruption's ash; its eyes peer out of the Bombardier's. A rocket's ring of smoke rolls out
+  along the ground (`puffRing`).
+- **On the ground**: a scorch, a ragged star of soot fading to its tips in one fan (`soot`); and the
+  ring (`shock`: two ribbons, its ink and its band white-hot along its front) racing out to the edge of what was hit by two fifths of the
+  way through and thinning there, which is the hit area to read.
+- **Fire** (`flame`, `flameField`): a tongue of ten points round a point a third of the way up it,
+  its tip leaning, a lick curling up off one side, inked, a hotter teardrop of six inside it.
+- **Electricity** (`zap`): fat cartoon bolts of few kinks (they don't fold), ink toward indigo, a hot
+  core, struck afresh as they fade, **lying on the ground under whoever stands in them**; Tesla's
+  plasma globe at his blasts' heart, the Stormcaller's scowling storm cloud over his thunder, the
+  Jellyfish's bell of light with its little face and lightning for tentacles, the Cyborg's hexagons
+  turning out over the ground (`hexBand`) with data cubes (`cube`) flung off them.
+- **Sound**: a boom bursting at its heart and rings of it as bold ribbons, broken into arcs
+  (`ringArc`), waving (the Wolf's, `shapedRing`) or jagged (the roar's and the shriek's); the
+  Musician's equaliser; claw marks gouged in three bands; the Wolf's moon an inked crescent.
+
+**Hiding nobody more**: the air layer of twenty-three of the thirty-one hides as much of a player as
+it did or less (`--cover`, above), the other eight (the sounds' and the nanites', each with a boom or
+cubes at its heart where there was a soft flash) a tenth to three tenths of a point of a player's box
+more over their lives, and the most at any moment is lower for most. A fast pop hides more for its first tenth, which is paid for by a fireball that
+cools and shrinks sooner and smoke that rises over the heads in it; arcs and the Pyromancer's racing
+wall of fire went into the ground layer, where fat bolts drawn over players had hidden them.
+
+**Measured** against the old (the old engines compiled against the new jar and put first on the
+classpath). Counted with a counting `DrawStream`, each blast's two layers drawn once a moment as a
+frame draws them, eighty moments and two seeds: all thirty-one together 22% fewer vertices and 21%
+fewer indices at a 4K screen's density (2.8 pixels a unit), 22% and 21% at 1.6, 21% and 20% at 1.0
+(Low's), and every one of them fewer at all three. On the render bench (`--blasts=16
+--blasts-of=` the family, no projectiles, the Meadow, 4480x2404, alternated pairs) the air layer
+shades 0.48 million fragments a frame where it shaded 1.17-1.22 and the ground layer as many as it
+did (1.23-1.27 against 1.20-1.27) at High, the frame 71.7-71.8 million against 72.4-72.6; at Low
+0.06 against 0.14 (19.12 against 19.20 in all), at Medium 0.12 against 0.29; a frame built in
+3.55/3.45/3.39 ms against 3.16/3.56/3.44 at High and 2.01/2.06 against 2.09/1.97 at Low, within the
+bench's noise. In the ordinary busy scene (`--blasts`, 150 projectiles, every family's blasts) the
+air layer 1.76 against 2.14, 86.7 against 87.0 in all, 3.37/3.44 ms against 3.43/3.53. Nothing more
+allocated (2.4 KB a frame either way, 2.7 in the busy scene).
+
+**What a table costs follows its size on the screen**, or it doesn't hold at every tier: an oval's
+segments follow how big it is on the screen (`curveSegments`), and a table of points doesn't. Drawn
+at a 4K screen's density the first tables were cheaper than the old ovals and at Low's dearer; a
+cloud is now twenty-four points, eighteen under 34 pixels across or twelve under 20, and a ring
+twenty-eight stations or twenty under 150 (`sb.pixelsPerUnit`). Count at more than one density.
+
+Rules learned making them:
+- **A blue flame is a drop of water**: the Chef's flames are orange round a blue heart, as his
+  projectile is.
+- **A plain teardrop is a candle flame**; a lick curling off one side makes it fire. Keep the lick on
+  one side for a flame's life (its sign is the flame's, not its flicker's), or it flips.
+- **A smoke ring drawn as a band is a tyre**: a ring of puffs rolls.
+- **Opaque smoke held to its end sits on whoever is in it**: let it rise over their heads and thin.
+- **Blasts cool from the outside in**: a fireball whose outer clouds go to smoke first reads hot at
+  its heart to the end.
+- **One stand-in measures the hash, not the blast**: where three chunks happen to land decides one
+  box. `--cover` takes seven stand-ins and two seeds. It draws the ground layer twice (with the air
+  and without), so don't count vertices through it: count with each layer drawn once a moment.
 
 ## The files
 
@@ -88,7 +172,10 @@ heaviness), who throws what (`byType`, `only`, `styleOf`, `trapStyle`), the foot
 which sends each style to its engine. `BlastKit` is the blast being drawn (where, how big, how far
 through its life, its seed and layer), its timing arithmetic and hashes; `Pieces` the building
 blocks the engines share (flashes, rings, scorches, cracks, debris, smoke, flames, spikes,
-tendrils, bolts, motes, splats, and the cards and coins of luck). Each engine is a file:
+tendrils, bolts, motes, splats, and the cards and coins of luck); `Toon` the cartoon kit the
+explosions, fire, electricity, sound and nanites are drawn with (*Bold and inked*, above: flashes,
+fireball and smoke clouds, comic bursts, rings as ribbons, flames, sparks, chunks, bolts, cubes,
+scorches). Each engine is a file:
 `Explosions`, `Fire`, `Liquids`, `Water`, `Electric`, `Earth`, `Ice`, `Nature`, `Dark`, `Inward`,
 `Holy`, `Sonic`, `Nanites`, `Stone`, `Luck`. The frame's blasts are gathered and drawn by
 `BlastPainter` (client/render/world).

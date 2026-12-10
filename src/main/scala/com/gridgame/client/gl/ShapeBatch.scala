@@ -662,6 +662,31 @@ class ShapeBatch(val stream: DrawStream) {
   }
 
   /**
+   * [[fillFan]] shaded from one colour at its centre to another at its outline: n + 1 vertices and n triangles, where
+   * [[fillFanShaded]]'s band through a third colour is 2n + 1 and 3n. A cloud lit toward the centre put near its light,
+   * a scorch fading out to its edge.
+   */
+  def fillFanGradient(cx: Float, cy: Float, xs: Array[Float], ys: Array[Float], n: Int,
+                      r0: Float, g0: Float, b0: Float, a0: Float,
+                      r1: Float, g1: Float, b1: Float, a1: Float): Unit = {
+    if (n < 3) return
+    ensureCapacity(n + 1, n * 3)
+    val c = vertexCount
+    vertex(cx, cy, r0, g0, b0, a0)
+    var i = 0
+    while (i < n) {
+      vertex(xs(i), ys(i), r1, g1, b1, a1)
+      i += 1
+    }
+    i = 0
+    while (i < n) {
+      val j = if (i == n - 1) 0 else i + 1
+      tri(c, c + 1 + i, c + 1 + j)
+      i += 1
+    }
+  }
+
+  /**
    * Fill a band given as an outer run followed by the inner run reversed — the layout the
    * crescent renderers build, where vertex i pairs with vertex n-1-i. One quad per
    * segment, so the concave side stays open and the inner and outer edges may have

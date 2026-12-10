@@ -471,8 +471,8 @@ private[blasts] object Pieces {
         y += sinf(ang) * step * H
         j += 1
       }
-      sb.strokePolylineTapered(_px, _py, 6, 3.4f * k, 0.6f, 0.08f, 0.07f, 0.06f, 0.55f * al, 0.25f * al)
-      if (glow > 0.01f) sb.strokePolylineTapered(_px, _py, 6, 1.4f * k, 0.3f, r, g, b, glow, 0.2f * glow)
+      sb.strokePolylineTapered(_px, _py, 6, 4.4f * k, 0.8f, 0.08f, 0.07f, 0.06f, 0.6f * al, 0.25f * al)
+      if (glow > 0.01f) sb.strokePolylineTapered(_px, _py, 6, 2f * k, 0.4f, r, g, b, glow, 0.2f * glow)
       // Two twigs off it
       var f = 0
       while (f < 2) {
@@ -480,8 +480,8 @@ private[blasts] object Pieces {
         val fa = ang + (if ((f & 1) == 0) 0.9f else -0.9f) + hash(s0, 20 + f) * 0.3f
         val fl = step * 1.3f
         val ex = _px(at) + cosf(fa) * fl * W; val ey = _py(at) + sinf(fa) * fl * H
-        sb.strokeLine(_px(at), _py(at), ex, ey, 1.8f * k, 0.08f, 0.07f, 0.06f, 0.45f * al)
-        if (glow > 0.01f) sb.strokeLine(_px(at), _py(at), ex, ey, 0.8f * k, r, g, b, 0.7f * glow)
+        sb.strokeLine(_px(at), _py(at), ex, ey, 2.4f * k, 0.08f, 0.07f, 0.06f, 0.5f * al)
+        if (glow > 0.01f) sb.strokeLine(_px(at), _py(at), ex, ey, 1.1f * k, r, g, b, 0.7f * glow)
         f += 1
       }
       i += 1
