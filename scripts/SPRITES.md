@@ -151,10 +151,11 @@ What is a mob's own:
   them rather than lying over it; a reach downward is cut by the frame's foot (the Giant Sloth's hooks,
   which the lint failed, hang from hands raised to its knees); a patch drawn as a box on a body reads as
   a box (the moss on the Sloth's back is blobs) and an arm drawn as a slab as a plank (its arms are
-  shaggy, `_sloth_arm`); a small creature is drawn bigger than its size, as the Crow is (the Dart Frog
-  `FROG_K` 1.35, the Army Ant `ANT_K` 1.22, its head and jaws bigger again and its legs thin, which is
-  what says ant); and a mob that lies low is long rather than tall (the Caiman, its snout 26 units out
-  from its middle, inside the tile's 26.6, and toes past its soles, both of which the lint names).
+  shaggy, `_sl_arm`); a small creature is drawn bigger than its size, as the Crow is (the Dart Frog
+  `FROG_K` 1.5 since 2026-12-10, the Army Ant `ANT_K` 1.2 with its head bigger again, `ANT_HEAD_K`, and
+  its legs thin, which is what says ant); and a mob that lies low is long rather than tall (the Caiman,
+  its snout 26 units out from its middle, inside the tile's 26.6, and toes past its soles, both of which
+  the lint names). Redrawn with poses of their own since: *What the Tangle's five taught, redrawn*, below.
 - **What the Aerie's five taught** (2026-11-27, `generate_mobs_aerie.py`, judged the same way): **a thing
   with no legs still walks in four frames whose first and third are one standing picture** (the lint holds
   frames 0 and 2 the same): the Squall and the Orrery rock, nothing, one way, nothing, the other
@@ -200,7 +201,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's and the Hollow's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's and the Tangle's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -480,6 +481,34 @@ Armour and the Mandrake, all in `generate_mobs_hollow.py`), on the same kit:
 - **A plant on a head is a rosette of broad wavy leaves** (`_md_leaf`), and a mark of its own in it (the Mandrake's purple
   flower, in its spores' violet) is what tells it from the leaf tufts round it; it screams with its mouth wide and its
   leaves flung up, the puff of spores at its mouth (head-on under it, so the scream shows).
+
+**What the Tangle's five taught, redrawn** (2026-12-10: the Caiman, the Dart Frog, the Giant Sloth, the Bloodfly and the
+Army Ant, all in `generate_mobs_tangle.py`), on the same kit:
+
+- **A rider is a touch that reads from a screen away, if it is white and a size up**: the egret on the Caiman's back
+  (`_egret`) was a grey-blue blob at the kit's weights; at `EGRET_K` 1.36, lined 0.6 in a pale slate and shaded a step
+  off white, it is a white bird in every camp, and it moves with the mob (looks down, stretches, wings up in alarm, flung
+  off its back at the strike).
+- **A lid is clipped to its eye** (`_cai_eye`, `_frog_eye`): a lid drawn as a box of the head's colour over the eye was a
+  hat; drawn on a layer clipped to the eye's ring, its edge one line across, it is a heavy lazy lid (or a smug one).
+- **A crocodile head-on is a long snout down the screen** from a broad skull, the eyes up on bumps at its back corners, a
+  grin of teeth up and down by turns along the snout's edge (`_cai_face`): round and wide it was a frog. From behind, a
+  dome with spots on it was a turtle: a long back running up the screen, chevrons of scutes down its spine.
+- **A hop is three pictures**: crouched to spring (1), aloft and stretched out, the highest (2), landing on its hands (3).
+  Index a pose table by the walk's frame with standing first, `(stand, 1, 2, 3)[g.frame]`: mine were one off and the
+  take-off came out highest.
+- **An arm crossing a chibi face in profile is a hood**: the Sloth's reaching arm is drawn before its head. **A face turned
+  to look back over a shoulder sits at the head's edge**, clipped to it: a little off the middle, the Sloth's back read as
+  its front.
+- **A scowl cut over a compound eye in a dark head is a visor** (the Bloodfly's first, a grey box on its head): a heavy
+  brow only. White bands all along thin legs are a barcode (one ring at each joint); a drop on a needle's tip is a
+  lollipop unless it is a small teardrop; a belly behind a head-on head peeks over it as a cap (it hangs low behind,
+  between the legs).
+- **Legs from under a body to knees over its back cross the body in an X**: in profile an ant's knees go below and beyond
+  its body (a running λ), and head-on the fore pair comes forward beside the head while the others splay out to the sides
+  (all six out either side were bars, a cage).
+- **A whole mob a size up about its feet** is a `ScaledDraw` that maps its points (`_Grown`, the Sloth at 1.12, its line
+  weights as they are, as the tiles' `PropDraw`), rather than every coordinate edited: a lumberer fills the frame.
 
 ## Poses: nobody is still
 
