@@ -198,8 +198,8 @@ What is a mob's own:
 Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, the standing picture
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
-`generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's and the
-Tundra's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+`generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
+Tundra's and the Archipelago's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -296,6 +296,30 @@ the Snow Monkey and the Snowman in `generate_mobs_tundra.py`), on the same kit:
   and the hat sat lower on it.
 - A dark saddle in the middle of a back read as a hole again (the Monkey's, as agent 20 found on rumps): a back is
   its coat and its lobes, the head and what it holds.
+
+**What the Archipelago's five taught** (2026-12-10: the Reef Crab in `generate_mobs_north.py`, the Panther, the
+Mudskipper, the Monitor Lizard and the Bull Seal in `generate_mobs_archipelago.py`), on the same kit:
+
+- **A crab's claw is a round palm and two fingers closing in a C**, the ground showing in the gap between their tips
+  (`_crab_claw`): a palm with two fingers side by side and a pale stripe down one of them was a paddle, a mitten.
+  The crab's change at a glance was its eyes two sizes up (`CRAB_EYE_K` 1.36) under lids drawn down in a scowl and
+  the crusher half again the little claw (1.56 against 0.86) with barnacles on it; its shell and its legs were the
+  old crab's.
+- **A pale throat or chin under a dark body is a brown bowl at the game's size** (the Monitor's dewlap, as the toad's
+  throat was a plate): draw it in the body's colour with a pale strip along its underside.
+- **A chibi head in front of a low body hides the fore legs**: the Monitor's body was raised a unit and a half so its
+  legs show under its jaw, and its head-on view is the head, wedge-shaped and long down the screen with the eyes
+  bulging from its sides at the back: round, with a wide grin, it was a frog.
+- **A back view wants one thing of the front**: the Bull Seal looks over its shoulder (its trunk of a nose, a whisker
+  pad and one eye past the head's edge); the Monitor's head is on a neck at the far end of a long back, its snout
+  pointing away. Two pale marks on the back of a head are a pair of eyes (the Monitor's speckle: one, off to a side).
+- **A fin seen edge on is a crystal shard**, and a sail whose rays end in deep notches is a crystal too: the
+  Mudskipper's sail is a rounded fan with a short spine past its edge at each ray (`_mud_sail`), and from behind it is
+  laid over to one side so its face shows.
+- **What hangs from a mouth is thin**: venom drawn a unit wide hung under the Monitor's jaw like a third leg (it is
+  0.55 on a 1.2 rim, with a drop). A tongue flicks down, not out: out, it leaves the tile.
+- **A small mob a size up is one argument where it is laid out in a frame** (`frame_at(..., k)`: the Mudskipper's body
+  at 1.12) and a scale about the head's middle where it is laid out in page units (its head-on sail, `S`).
 
 ## Poses: nobody is still
 

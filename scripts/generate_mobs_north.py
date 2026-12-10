@@ -16,8 +16,10 @@ Three here, each made to hold on its own zone's ground and to be nobody in the r
   snout between two pale tusks. It lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
   poses*): it roots and snorts standing, gallops, paws the ground with its head down, and charges
   with its head tossed up and its tusks thrown forward;
-- the Reef Crab, slow and heavy: a wide red shell with dark spots, cream underneath, eyes on
-  stalks, one claw much bigger than the other. It walks sideways.
+- the Reef Crab, slow and heavy: a wide red shell with dark spots and spines along its rim, cream
+  underneath, big angry eyes on stalks, one claw much bigger than the other and crusted with
+  barnacles. It lays its poses out itself (`mob_kit`): it scuttles sideways, clicks its claws and
+  froths bubbles standing, throws both claws up open to threaten, and brings the crusher down snapping.
 
 None of the three has the roster's big eye (`ms_eye`): two cold lights, two small hot eyes under
 a brow, two balls on stalks. That, as much as the shapes, is what says nobody is playing them.
@@ -38,41 +40,6 @@ from sprite_base import (
     sparkle, star, stroke, xform,
 )
 from mob_kit import Gait, bead, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
-
-
-class _MarkShade(object):
-    """A region: the shadow band of a mass (what a copy moved up and left by `sh` leaves
-    uncovered) where it crosses `mark`."""
-
-    def __init__(self, shapes, sh, mark):
-        self.shapes, self.sh, self.mark = shapes, sh, mark
-
-    def draw(self, d, fill=None, outline=None, width=1):
-        band, clip = d.sub(), d.sub()
-        for s in self.shapes:
-            s.draw(band, fill=fill)
-        for s in self.shapes:
-            s.shift(-self.sh[0], -self.sh[1]).draw(band, fill=(0, 0, 0, 0))
-        self.mark.draw(clip, fill=fill)
-        d.merge(band, clip=clip)
-
-
-def _marks(shapes, marks, sh=(1.2, 1.2)):
-    """Regions for a mass of `shapes` shaded by `sh`: each (shape, colour) marking on it, and that
-    colour's own shadow tone where the mass's shadow band crosses it (a region is laid flat over
-    the shading, so a marking on the shadow side would otherwise come out unshaded)."""
-    out = []
-    for mark, col in marks:
-        out += [(mark, col), (_MarkShade(shapes, sh, mark), shade(col))]
-    return out
-
-
-def _tuft(x, y, dx, dy, w):
-    """A lock of fur or a bristle: a spike rooted at (x, y), `w` either side of it, its point at
-    (x + dx, y + dy). One of a mass's shapes, so a coat's edge is ragged and its line unbroken."""
-    ln = math.hypot(dx, dy) or 1.0
-    nx, ny = -dy / ln * w, dx / ln * w
-    return Poly([(x + nx, y + ny), (x + dx, y + dy), (x - nx, y - ny)])
 
 
 # ===================================================================
@@ -791,8 +758,9 @@ def draw_mob_boar(draw, ox, oy, direction, frame):
 
 
 # ===================================================================
-# REEF CRAB (115) -- the Archipelago's mob: a wide red shell spotted dark, cream underneath, eyes
-# on stalks, one claw much bigger than the other. It walks sideways.
+# REEF CRAB (115) -- the Archipelago's mob: a wide red shell spotted dark, spiked at its rim, cream
+# underneath, angry eyes on stalks, one claw much bigger than the other and crusted with barnacles.
+# It walks sideways.
 # ===================================================================
 
 # Red where the Scorpion is orange, and wide where it is long. The big claw is its own right one in
@@ -800,135 +768,221 @@ def draw_mob_boar(draw, ox, oy, direction, frame):
 # since a crab going left or right is still facing you), on the camera's right from behind. What
 # tells the sideways rows from the DOWN row and from each other: the shell tips up on the side it
 # is going, that side's claw is raised and reaching out, the other is drawn in, and both eyes lean
-# and look that way.
+# and look that way. A chibi of a crab (2026-12-10, `mob_kit`): the shell a dome with three spines
+# along each side of its rim, the eyes a size up on their stalks under lids drawn down in a scowl, the
+# big claw a crusher half the crab's size **with barnacles crusted on it**, a little frowning mouth that
+# froths bubbles. It scuttles (the legs in two sets, the shell bobbing over them), clicks its claws and
+# froths standing, throws both claws up open to threaten, and brings the crusher down snapping.
 CRAB = (232, 80, 56)
 CRAB_DK = (160, 40, 52)
+CRAB_FAR = (184, 56, 52)
 CRAB_LEG = (196, 56, 50)
 CRAB_LT = (255, 212, 168)
 CRAB_PUPIL = (40, 28, 48)
-
-# Three legs a side as (hip, knee, foot) from the middle of the shell on the ground, the pair
-# furthest from the camera first: knees up and out, feet pointed.
-_CRAB_LEGS = (((13.0, -13.4), (18.2, -18.0), (19.8, -8.8)), ((14.0, -10.8), (19.0, -12.8), (20.4, -3.2)), ((12.0, -8.2), (15.8, -9.0), (16.8, -1.0)))
-_CRAB_UP = 14.4     # the middle of the shell over the ground
-
-
-def _crab_claw(draw, x, y, ang, k, flip, gape, col=CRAB, pale=CRAB_LT):
-    """One claw, its wrist at (x, y), pointing along `ang`: a fat round hand running out into a
-    hooked finger over a straight one, `gape` units apart at their points. The lower finger and
-    the heel of the hand are the underside's colour."""
-    g = gape
-    pts = arc_pts(3.6, 0.0, 4.4, 4.2, 100, 280, 12) + [(6.6, -4.5), (9.6, -4.0), (12.2, -1.4), (9.4, -1.5), (7.4, -0.9), (6.4, 0.5), (8.8, 1.3 + g * 0.4),
-                                                      (11.6, 0.8 + g), (10.0, 3.0 + g), (7.0, 4.2 + g * 0.4)]
-    hand = Poly(xform(pts, x, y, ang, k, flip))
-    under = Poly(xform([(6.4, 0.5), (14.0, -0.2 + g), (14.0, 9.0), (1.0, 9.0), (2.6, 2.4)], x, y, ang, k, flip))
-    cel(draw, hand, col, sh=(0.8, 0.8), hi=(0.6, 0.6), regions=_marks([hand], [(under, pale)], (0.8, 0.8)))
+CRAB_BARNACLE = (236, 226, 204)
+CRAB_BUBBLE = (226, 244, 255)
+CRAB_K = 1.0        # the shell
+CRAB_EYE_K = 1.36   # the eyes two sizes up: a crab is read by its eyes on stalks and its claws
+CRAB_BIG = 1.56     # the crusher against the little claw's 0.86
 
 
-def _crab_eye(draw, root, ball, look, side, back=False):
-    """An eye on its stalk: `look` is where the pupil sits in the ball, `side` which eye it is on
-    screen, for the lid that slants down toward the other one."""
-    cel(draw, Limb([root, ball], [1.8, 1.6]), CRAB_LEG, sh=None)
+def _crab_claw(draw, x, y, ang, k, flip, gape, big=False, far=False):
+    """One claw, its wrist at (x, y), pointing along `ang`: a fat palm running out into a fixed finger with the
+    movable finger hinged over it, `gape` (0 shut, 1 wide) opening them; the palm's underside and the fixed finger
+    pale; barnacles on the crusher's back."""
+    def at(pts):
+        return xform(pts, x, y, ang, k, flip)
+
+    col = CRAB_FAR if far else CRAB
+    hinge = (7.2, -2.4)
+    turn = -gape * 30.0
+    dac = _rot(spline([(5.8, -4.0), (9.6, -5.0), (12.8, -3.4), (14.0, -1.0), (12.4, -1.4), (9.6, -2.0), (7.4, -1.6)], n=3), hinge[0], hinge[1], turn)
+    mass(draw, Poly(at(dac)), col, sh=(0.8, 0.8), hi=(0.5, 0.5), lw=1.1)
+    for u in (9.6, 11.8):
+        (rx, ry), (tx, ty) = at(_rot([(u, -1.9 + (u - 9.6) * 0.1), (u + 0.2, -0.9 + (u - 9.6) * 0.1)], hinge[0], hinge[1], turn))
+        fang(draw, rx, ry, tx - rx, ty - ry, 0.5 * k, CRAB_LT)
+    palm = oval(4.4, 0.0, 5.4, 4.6)
+    pollex = spline([(6.6, 3.8), (10.6, 3.2), (13.4, 1.2), (14.0, -0.8), (12.2, 0.0), (9.2, 0.6), (7.0, 0.4)], n=3)
+    (gx, gy), = at([(2.6, -2.4)])
+    mass(draw, [Poly(at(palm)), Poly(at(pollex))], col, sh=(1.4, 1.4), hi=(0.9, 0.9), lw=1.2, gloss=(gx, gy, 1.8 * k, 0.9 * k),
+         patches=[(Poly(at([(7.6, 0.2), (16.0, -1.6), (16.0, 6.0), (7.6, 6.0)])), CRAB_LT)])
+    # the teeth on the fixed finger's edge
+    for u in (9.4, 11.6):
+        (rx, ry), (tx, ty) = at([(u, 0.4 - (u - 9.4) * 0.2), (u + 0.2, -0.6 - (u - 9.4) * 0.2)])
+        fang(draw, rx, ry, tx - rx, ty - ry, 0.5 * k, CRAB_LT)
+    if big:
+        for (u, v, r) in ((2.0, -3.0, 1.3), (4.6, -3.6, 1.05), (3.0, -0.8, 0.9), (6.0, -1.8, 0.75)):
+            (bx, by), = at([(u, v)])
+            rr = r * k
+            Ell(bx, by, rr + 0.45, rr * 0.9 + 0.45).draw(draw, fill=shade(CRAB_BARNACLE, 2.2))
+            Ell(bx, by, rr, rr * 0.9).draw(draw, fill=CRAB_BARNACLE)
+            Ell(bx + 0.15, by + 0.1, rr * 0.42, rr * 0.36).draw(draw, fill=(120, 96, 92))
+
+
+def _crab_eye(draw, root, ball, look, side, k=1.0, back=False, up=0.0):
+    """An eye on its stalk: `look` is where the pupil sits in the ball, `side` which eye it is on screen, for the
+    lid drawn down toward the other one (raised by `up`, wide-eyed to threaten)."""
+    mass(draw, Limb([root, ball], [1.9 * k, 1.6 * k]), CRAB_LEG, sh=None, hi=None, lw=1.0)
     bx, by = ball
-    eye = Ell(bx, by, 3.1, 3.2)
+    r = 3.5 * k
+    eye = Ell(bx, by, r, r * 1.04)
     if back:
-        cel(draw, eye, CRAB_LEG, sh=(0.6, 0.6))
+        mass(draw, eye, CRAB_LEG, sh=(0.8, 0.8), hi=(0.5, 0.5), lw=1.0)
         return
     eye.draw(draw, fill=(252, 252, 255))
 
     def inside(layer):
-        Ell(bx + look[0], by + 0.6 + look[1], 1.8, 2.0).draw(layer, fill=CRAB_PUPIL)
-        Ell(bx + look[0] - 0.6, by + look[1] - 0.1, 0.6, 0.6).draw(layer, fill=(255, 255, 255))
-        Poly([(bx - side * 3.6, by - 0.2), (bx + side * 3.6, by - 2.6), (bx + side * 3.6, by - 4.0), (bx - side * 3.6, by - 4.0)]).draw(layer, fill=CRAB)
-        stroke(layer, [(bx - side * 3.6, by - 0.2), (bx + side * 3.6, by - 2.6)], 0.8, CRAB_DK)
+        Ell(bx + look[0] * k, by + 0.6 * k + look[1] * k, 1.9 * k, 2.1 * k).draw(layer, fill=CRAB_PUPIL)
+        Ell(bx + look[0] * k - 0.7 * k, by + look[1] * k - 0.2 * k, 0.65 * k, 0.65 * k).draw(layer, fill=(255, 255, 255))
+        lo, hi_ = (0.6 - up * 2.0) * k, (-2.6 - up * 1.0) * k
+        Poly([(bx - side * 4.0 * k, by + lo), (bx + side * 4.0 * k, by + hi_), (bx + side * 4.0 * k, by - 4.4 * k),
+              (bx - side * 4.0 * k, by - 4.4 * k)]).draw(layer, fill=CRAB)
+        stroke(layer, [(bx - side * 4.0 * k, by + lo), (bx + side * 4.0 * k, by + hi_)], 0.9, CRAB_DK)
 
     clipped(draw, eye, inside)
-    eye.draw(draw, fill=None, outline=ink(CRAB), width=1.0)
+    eye.draw(draw, fill=None, outline=ink(CRAB), width=1.1)
+
+
+def _crab_bubbles(draw, x, y, n, k=1.0):
+    """Froth at the mouth: `n` bubbles over (x, y), each a pale disc lined in blue with a glint."""
+    for (u, v, r) in ((-1.8, -0.6, 1.3), (1.6, -1.4, 1.0), (-0.2, -2.8, 0.85), (2.8, -3.4, 0.7))[:n]:
+        bx, by, rr = x + u * k, y + v * k, r * k
+        Ell(bx, by, rr + 0.4, rr + 0.4).draw(draw, fill=(70, 120, 170))
+        Ell(bx, by, rr, rr).draw(draw, fill=CRAB_BUBBLE)
+        Ell(bx - rr * 0.35, by - rr * 0.35, rr * 0.3, rr * 0.3).draw(draw, fill=(255, 255, 255))
 
 
 def draw_mob_crab(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame, bob=[0, 0, 0, 0])
-    step = [0.0, 1.0, 0.0, -1.0][frame]
-    rock = [0.0, -0.8, 0.0, -0.8][frame]        # the shell rides the stride; the feet stay down
-    scx = cx - d * 2.5 + (0.0 if d else step * 0.6)
-    sy = base - _CRAB_UP + rock
-    tilt = -d * 7.0 + (0.0 if d else step * 2.0)
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=[0, 0, 0, 0])
+    g = Gait(frame)
+    step = g.step
+    k = CRAB_K
+    # the scuttle: the shell bobs over its legs and shifts toward the side it goes (or sways, head-on)
+    bob = g.k(0.0, -0.3, -0.6, ready=-2.4, strike=0.6, walk=-1.2 if g.passing else 0.0)
+    shift = (d * step * 0.9) if d else step * 0.8
+    scx = cx - d * 2.0 + shift
+    sy = base - 15.2 + bob
+    tilt = -d * 7.0 + (0.0 if d else step * 2.6) + g.k(0.0, ready=0.0, strike=(4.0 if back else -4.0) if not d else -d * 2.0)
 
-    def at(u, v):
-        """A point of the shell's own frame (its middle at 0, 0) on the page."""
-        return xform([(u, v)], scx, sy, tilt)[0]
-
-    def shape(pts):
-        return Poly(xform(pts, scx, sy, tilt))
+    def at(pts):
+        """Points of the shell's own frame (its middle at 0, 0) on the page."""
+        return xform([(u * k, v * k) for (u, v) in pts], scx, sy, tilt)
 
     def leg(i, s):
-        hip, knee, foot = _CRAB_LEGS[i]
-        k = 1 if (i + (s > 0)) % 2 else -1
-        sw = k * step
-        lift = 1.4 if sw > 0 else 0.0
-        reach = (1.4 if s == d else -2.6) if d else 0.0      # sideways: the leading legs reach, the trailing ones are drawn in
-        pts = [at(s * hip[0], hip[1] + _CRAB_UP), (scx + s * (knee[0] + reach * 0.6), base + knee[1] + rock - abs(sw) * 0.8),
-               (scx + s * (foot[0] + reach + sw * 1.2), base + foot[1] - lift)]
-        cel(draw, Limb(pts, [2.8, 2.4, 1.0]), CRAB_LEG if i else shade(CRAB_LEG, 0.8), sh=None)
+        hip = at([(s * 12.4, 0.4 + i * 1.2)])[0]
+        group = 1 if (i + (s > 0)) % 2 else -1          # two sets of three, stepping in turn
+        sw = group * step
+        lift = 1.8 if (sw > 0 and g.walking) else 0.0
+        reach = (1.6 if s == d else -2.0) if d else 0.0
+        spread = g.k(0.0, ready=1.4, strike=0.6)
+        knee = (scx + s * (17.2 + i * 0.6 + reach * 0.5 + spread), base - 17.4 + i * 3.6 + bob * 0.6 - abs(sw) * 0.8)
+        foot = (scx + s * (19.0 - i * 1.4 + reach + spread) + sw * 1.0, base - 7.6 + i * 3.4 - lift)
+        col = shade(CRAB_LEG, 0.9) if i == 0 else CRAB_LEG
+        mass(draw, Limb([hip, knee, foot], [2.8, 2.4, 0.9]), col, sh=(0.6, 0.6), hi=(0.4, 0.4) if i else None, lw=1.0)
 
-    def claw(s, pose="up", far=False):
-        """The claw on the camera's side `s`. The big one is the crab's own right; the two snap in turn."""
-        big = (s > 0) if back else (s < 0)
-        k = 1.4 if big else 1.1
-        snap = (1 if big else -1) * step
-        gape, flip = 1.5 + snap * 1.1, -s
-        if pose == "lead":          # going this way: raised and reaching out, open
-            wrist, elbow = at(s * (14.8 if big else 15.6), -7.6 - snap * 0.6), at(s * 17.4, 0.8)
-            ang, gape, flip = -90.0 + s * (20.0 if big else 34.0), 2.2 + snap * 0.6, s
-        elif pose == "trail":       # coming from this way: drawn in before the shell, shut
-            wrist, elbow = at(s * (13.0 if big else 14.0), 3.0), at(s * 16.6, 5.6)
-            ang, gape = -90.0 + s * 8.0, 0.7
+    # which claw is which, and what each is doing
+    big_side = 1 if back else -1                      # the crab's own right
+
+    def claw(s, far=False):
+        big = s == big_side
+        ck = CRAB_BIG if big else 0.86
+        click = g.k(0.0, 0.4, 0.0) * (1 if big else -1)
+        if g.ready:
+            wrist, elbow = at([(s * (11.4 if big else 12.4), -8.8)])[0], at([(s * 17.2, -1.6)])[0]
+            ang, gape = -90.0 + s * (-2.0 if big else 12.0), 1.0
+        elif g.strike and big:
+            # the crusher brought down and across in front, snapping shut
+            if back:
+                wrist, elbow = at([(s * 11.4, -6.8)])[0], at([(s * 16.8, 0.6)])[0]
+                ang, gape = -90.0 + s * 16.0, 0.0
+            else:
+                wrist, elbow = at([(s * 12.6, -4.4)])[0], at([(s * 17.4, 1.6)])[0]
+                ang, gape = 90.0 + s * 52.0, 0.0
+        elif g.strike:
+            wrist, elbow = at([(s * 14.4, -7.6)])[0], at([(s * 18.0, -0.6)])[0]
+            ang, gape = -90.0 + s * 14.0, 0.8
+        elif d and s == d:        # going this way: raised and reaching out, open
+            wrist, elbow = at([(s * (13.4 if big else 14.6), -6.6 - step * 0.6)])[0], at([(s * 17.6, 1.2)])[0]
+            ang, gape = -90.0 + s * (10.0 if big else 38.0), 0.4 + abs(step) * 0.2
+        elif d:                   # coming from this way: drawn in before the shell, shut
+            wrist, elbow = at([(s * 12.6, 3.4)])[0], at([(s * 16.6, 5.6)])[0]
+            ang, gape = -90.0 + s * 10.0, 0.2
         else:
-            wrist, elbow = at(s * 16.4, (-6.0 if big else -5.0) - snap * 0.8), at(s * 18.0, 1.6)
-            ang = -90.0 - s * (5.0 if big else 12.0)
-        col = shade(CRAB, 0.8) if far else CRAB
-        cel(draw, Limb([at(s * 13.0, 3.6), elbow, wrist], [2.8, 2.6, 2.3]), shade(col, 0.5), sh=(0.5, 0.5))
-        _crab_claw(draw, wrist[0], wrist[1], ang, k, flip, gape, col, col if far else CRAB_LT)
+            wrist, elbow = at([(s * (14.2 if big else 15.0), -5.0 - (step * s) * 0.8)])[0], at([(s * 18.0, 1.6)])[0]
+            ang, gape = -90.0 + s * (4.0 if big else 20.0), 0.55 + max(0.0, click) - (0.35 if (g.walking and step * s > 0) else 0.0)
+        col = CRAB_FAR if far else CRAB_LEG
+        shoulder = at([(s * 12.2, 3.0)])[0]
+        mass(draw, Limb([shoulder, elbow, wrist], [2.9, 2.7, 2.4]), shade(col, 0.3), sh=(0.6, 0.6), hi=None, lw=1.0)
+        _crab_claw(draw, wrist[0], wrist[1], ang, ck, -s, gape, big=big, far=far)
+        return big, wrist, ang, ck
 
-    dome = arc_pts(0.0, 1.5, 17.2, 12.4, 180, 360, 22) + arc_pts(0.0, 1.5, 17.2, 6.6, 0, 180, 18)[1:-1]
-    shell = [shape(dome)]
+    dome = arc_pts(0.0, 1.6, 17.0, 13.4, 180, 360, 24) + arc_pts(0.0, 1.6, 17.0, 6.4, 0, 180, 20)[1:-1]
+    shell = [Poly(at(dome))]
     for s in (-1, 1):
-        shell += [_tuft(*(at(s * 16.0, -1.8) + (s * 2.6, -1.4, 1.5))), _tuft(*(at(s * 16.8, 1.8) + (s * 2.6, -0.2, 1.5)))]
-    gloss = (shape(arc_pts(0.0, 1.5, 15.0, 10.2, 198, 248, 10) + arc_pts(0.0, 1.5, 13.0, 8.2, 248, 198, 10)), lit(CRAB, 1.6))
-
-    def spotted(spots):
-        return [(shape(arc_pts(u, v, a, b, 0, 360, 10)), CRAB_DK) for (u, v, a, b) in spots]
+        for (a, ln) in ((196.0, 3.8), (212.0, 3.4), (228.0, 2.6)):
+            ang = math.radians(a if s < 0 else 540.0 - a)
+            ux, uy = 17.0 * math.cos(ang) * 0.98, 1.6 + 13.4 * math.sin(ang) * 0.98
+            nx_, ny_ = math.cos(ang), math.sin(ang)
+            shell.append(Poly(at(lock(ux - nx_ * 0.8, uy - ny_ * 0.8, nx_ * ln + s * 0.8, ny_ * ln - 0.6, 1.6, 0.2))))
+    (gx, gy), = at([(-6.4, -6.6)])
+    spots = [(Poly(at(oval(u, v, a, b, r))), CRAB_DK) for (u, v, a, b, r) in ((-8.6, -5.4, 3.0, 2.2, -10), (6.0, -6.8, 3.4, 2.4, 8), (11.6, -1.6, 2.2, 1.6, 20),
+                                                                          (-1.4, -9.4, 2.0, 1.4, 0), (-12.4, 0.0, 1.8, 1.3, -20))]
 
     if back:
-        # walking away: the claws and the eyes beyond the shell, the whole spotted back, the legs
-        # nearest fanned out under its rim
+        # walking away: the claws and the eyes beyond the shell, the whole spotted back, the legs fanned out under its rim
+        big_w = None
         for s in (-1, 1):
-            claw(s, far=True)
-            _crab_eye(draw, at(s * 4.8, -8.4), at(s * 5.4, -15.2), (0.0, 0.0), s, back=True)
+            b, w, a, ck = claw(s, far=True)
+            if b:
+                big_w = (w, a, ck)
+        for s in (-1, 1):
+            _crab_eye(draw, at([(s * 4.8, -8.4)])[0], at([(s * 5.8, -16.4 + g.k(0.0, ready=-1.0))])[0], (0.0, 0.0), s, CRAB_EYE_K, back=True)
         for i in range(3):
             for s in (-1, 1):
                 leg(i, s)
-        spots = spotted(((-8.4, -4.2, 3.1, 2.4), (6.0, -5.6, 3.5, 2.6), (-1.6, 1.6, 2.4, 1.8), (11.0, 0.6, 2.2, 1.7), (-12.0, 1.8, 1.8, 1.5)))
-        blob(draw, shell, CRAB, sh=(1.4, 1.2), regions=_marks(shell, spots, (1.4, 1.2)) + [gloss])
-        stroke(draw, [at(-10.0, 5.6), at(0.0, 6.8), at(10.0, 5.6)], 0.8, shade(CRAB, 1.8))
+        mass(draw, shell, CRAB, sh=(2.2, 2.0), hi=(1.2, 1.2), gloss=(gx, gy, 4.0, 1.6), patches=spots + [
+            (Poly(at([(-20.0, 4.0), (20.0, 4.0), (20.0, 12.0), (-20.0, 12.0)])), shade(CRAB, 0.6))])
+        stroke(draw, at([(-10.0, 5.6), (0.0, 6.8), (10.0, 5.6)]), 0.9, shade(CRAB, 1.8))
+        if g.strike and big_w:
+            (wx, wy), a, ck = big_w
+            snap(draw, wx + math.cos(math.radians(a)) * 12.0 * ck, wy + math.sin(math.radians(a)) * 12.0 * ck, a, r=2.8, col=(255, 248, 228))
+        if g.ready or g.strike:
+            dust(draw, scx + (10.0 if g.strike else -12.0), base - 0.4, k=0.4, col=(236, 226, 186))
         return
 
     for i in range(3):
         for s in (-1, 1):
             leg(i, s)
-    look = (d * 0.9, 0.0) if d else (0.0, 0.4)
+    apron = Poly(at([(-19.0, 2.4)] + _bez((-16.4, 2.4), (0.0, 6.4), (16.4, 2.4), 8) + [(19.0, 2.4), (19.0, 13.0), (-19.0, 13.0)]))
+    mass(draw, shell, CRAB, sh=(2.2, 2.0), hi=(1.2, 1.2), gloss=(gx, gy, 4.0, 1.6), patches=spots + [(apron, CRAB_LT, shade(CRAB_LT, 1.0))])
+    # the mouth: a little frown under the shell's front edge, a mandible either side; froth when it idles
+    stroke(draw, at([(-2.8, 7.2), (0.0, 6.2), (2.8, 7.2)]), 1.0, CRAB_DK)
     for s in (-1, 1):
-        _crab_eye(draw, at(s * 4.8, -8.4), at(s * 5.4 + d * 1.6, -15.6), look, s)
-    apron = shape([(-19.0, 2.4)] + _bez((-16.4, 2.4), (0.0, 6.2), (16.4, 2.4), 8) + [(19.0, 2.4), (19.0, 13.0), (-19.0, 13.0)])
-    spots = spotted(((-8.2, -5.0, 3.0, 2.2), (6.2, -6.2, 3.4, 2.4), (11.6, -1.4, 2.1, 1.6)))
-    blob(draw, shell, CRAB, sh=(1.4, 1.2), regions=_marks(shell, spots + [(apron, CRAB_LT)], (1.4, 1.2)) + [gloss])
-    stroke(draw, [at(-3.0, 6.3), at(0.0, 5.5), at(3.0, 6.3)], 0.8, CRAB_DK)
-    if d:
-        claw(-d, "trail")
-        claw(d, "lead")
-    else:
-        for s in (-1, 1):
-            claw(s)
+        stroke(draw, at([(s * 1.2, 6.6), (s * 1.6, 8.0)]), 0.8, CRAB_DK)
+    froth = int(g.k(0, 2, 4, ready=0, strike=0))
+    if froth:
+        (mx, my), = at([(0.4, 6.0)])
+        _crab_bubbles(draw, mx, my, froth, k)
+    # the eyes on their stalks, leaning and looking the way it goes; up and wide to threaten
+    up = g.k(0.0, 0.0, 0.3, ready=1.0, strike=0.2)
+    look = (d * 1.0, -0.4) if d else ((0.0, 0.6) if not g.acting else (0.0, 0.2))
+    if g.idle and g.t == 2:
+        look = (0.6, -0.8)
+    for s in (-1, 1):
+        lean = d * 1.6 + g.k(0.0, ready=s * 1.0)
+        _crab_eye(draw, at([(s * 4.6, -8.8)])[0], at([(s * 5.8 + lean, -16.6 - up * 1.4)])[0], look, s, CRAB_EYE_K, up=up)
+    # the claws, before the shell
+    big_w = None
+    order = (-d, d) if d else (-1, 1)
+    for s in order:
+        b, w, a, ck = claw(s)
+        if b:
+            big_w = (w, a, ck)
+    if g.strike and big_w:
+        (wx, wy), a, ck = big_w
+        snap(draw, wx + math.cos(math.radians(a)) * 12.4 * ck, wy + math.sin(math.radians(a)) * 12.4 * ck, a, r=2.8, col=(255, 248, 228))
+    if g.ready or g.strike:
+        dust(draw, scx + (-12.0 if g.strike else 12.0), base - 0.4, k=0.4, col=(236, 226, 186))
 
 
 MOB_NORTH_DRAW_FUNCTIONS = {
