@@ -165,6 +165,98 @@ Rules learned making them:
   box. `--cover` takes seven stand-ins and two seeds. It draws the ground layer twice (with the air
   and without), so don't count vertices through it: count with each layer drawn once a moment.
 
+## Wet, frozen, stony and growing: the kit's matter (2026-12-10)
+
+The sprite quality pass then redrew the thirty blasts of `Liquids`, `Water`, `Ice`, `Earth`,
+`Nature` and `Stone` (and the generic) on `Toon` and a second kit beside it, `Matter`: what those
+elements burst into, drawn the same way (tables, ink pushed out and filled behind, one gradient fan
+lit from the upper left). Each reads as the end of its thrower's projectile, in its palette:
+- **A splat** (`splat`): a lobed puddle, inked, glossy toward the upper left, a glint, drops lying
+  round it; **its pop** (`splatPop`): a flower of goo bursting out past its size for the first tenth
+  and slumping into it, white at its heart. Both lie on the ground: the pop first stood up in the air
+  and hid whoever it struck.
+- **Drops with weight** (`drops`, `teardrop`): flung on arcs, each pointing the way it flies, its tail
+  stretched by its speed (shorter for goo and mud than for water, or a lime drop is a leaf), a small
+  splat where it lands; from a height (`z0`) for the geyser's rain.
+- **A crown of water** (`crown`): a wall popping up round the splash and flaring, its rim scalloped
+  to points with a ball of water sitting on each that leaves it and falls; its far half in the ground
+  layer seen from inside, its near half in the air, lit at its rim and see-through toward its foot.
+  Thin jets with balls on them read as icicles. Mud's is the same wall in mud.
+- **A column** (`column`, `streak`): the geyser's water and Anubis's sand spouts, a band lit across
+  from its left edge to its right, foam or a puff of sand off its top.
+- **Cracks** (`cracks`): a star of tapered inked lines with a lit lip along their far side, a fork
+  each, a glow down the middle where the style has one (the Golem's cyan rune, Anubis's gold, the
+  meteor's fire); a crack kinks by a share of its own length, so a short one is straight, and is never
+  wider than its steps carry: it never folds. The lip only where it is three pixels wide.
+- **Dust rolling out** (`dust`, `puff`): flat puffs of four round bumps along the ground, turning as
+  they roll, swelling and thinning, barely inked, **in the ground layer**: dust at everyone's feet that
+  hides nobody (the quakes', the avalanche's snow, the miasma's and the swamp gas's fog). What rises is
+  still `Toon.smoke`, and rises over the heads in it.
+- **Crystals and rock spikes** (`crystal`, `crystalRing`): popping up past their height on a ring, a
+  lit face and a shaded one meeting on a ridge with a band of body up the lit one, a glint up its
+  edge; sinking back, or with `shatter` gone at once and thrown as shards (`shatter`, off the ring
+  they stood on).
+- **Leaves and petals** (`leaves`, `leaf`): burst up fast, then drifting down slowly, swaying and
+  tumbling (their width with a turn), lying where they land; a petal rounder, with a light heart.
+- **Bubbles** (`bubbles`) rising and popping into a ring; **a star** (`star`) for the Astronomer; a
+  **frost star** (`frostStar`) of six long points and six short with a chevron across each arm; a
+  **bowl** (`bowl`) for a crater, dark at its far wall; a **swoosh** (`swoosh`), a crescent cut drawn to
+  a point at both ends, white-hot along its outer edge (the Berserker's); and `burstG`, `Toon.burst` in
+  two tones (a flare behind the Gorgon's eye and Anubis's ankh).
+
+The styles, each its thrower's: the Plague Doctor's goo (its flies buzzing out, its stink rising),
+his bottle (glass, the label with the plague's red cross, its cork, pus, purple gas welling at the
+feet) and his miasma (a fog with a skull laughing up out of it, jaw working); the Alchemist's potion
+(bubbles pink, cyan and lime) and his flask (glass, acid fizzing, holes burnt, steam); the Scorpion's
+venom spattered and sizzling; the Mudslinger's mud (a crown of it, globs, his lily pad flung spinning
+with its bud); the Kraken's ink and his navy tentacles spotted white; the Hydra's swamp gas with its
+heads of gas rising out of it, slit-eyed; the Tidecaller's splash and geyser; the Avalanche's ice
+quake (a frost star, crystals in two rings shattering) and his crush (boulder chunks, snow-cap clumps,
+snow rolling out); the Cryomancer's nova (crystals popping up behind the ring); the Cloudrunner's
+storm cloud and hail (a star of frost where each stone strikes); the Earthshaker's spikes and rubble;
+the Beetle's dirt and bronze chitin; the Golem's stone blocks round his cyan rune; the Gorilla's crater
+and torn turf; the Mech Pilot's hex shock, sparks, plates and steam; Anubis's gold runes, sand spouts
+and ankh; the Berserker's three swooshes; the Astronomer's KA-BOOM of gold fire, crater, purple stone
+and stars flung out; the Thornweaver's thorns and rose petals, and her vines blooming roses; the
+Druid's leaves, some gold; the Treant's splinters and sap, and his roots, which now bow up and away
+from their run on the screen (a root running up the screen was a post going up and down its own line,
+and folded); Medusa's eye opening between green lids in a flare of gold over a wave of stone leaving
+the ground grey and cracked. The retired Spider's web is as it was.
+
+**Hiding nobody more**: every one of the thirty hides as much of a player as it did or less over its
+life (`--cover`: summed 175.8 → 117.8 points; the avalanche 11.8 → 2.4, the venom cloud 12.9 → 6.8,
+the miasma 12.1 → 5.4, the quakes about half), the most at any moment lower for nineteen: the rest
+are a pop's first frames. Liquid pops, dust and fog went to the ground layer; smoke rises higher and
+thinner; a crown's near wall is see-through toward its foot.
+
+**Measured** with the counting harness (each blast's two layers once a moment, eighty moments, two
+seeds): the thirty together 16% fewer vertices and indices at Low's density (1.0 pixel a unit), 18% at
+1.6, 22-23% at 2.8, and every one of them fewer of both at all three. On the render bench
+(`--blasts=16 --blasts-of=` the thirty, no projectiles, the Meadow, 4480x2404, the old engines first on
+the classpath, alternated) the air layer shades 0.65-0.66 million fragments a frame where it shaded
+2.41-2.47 at High, and the ground layer 2.83-2.88 where it shaded 2.47-2.52 (the pops, dust and fog
+moved there), the frame 73.8 million against 75.2-75.3; at Medium 28.8 against 29.2 (air 0.16 against
+0.59, ground 0.71 against 0.64); at Low 19.33 against 19.48 (air 0.08 against 0.26-0.27, ground 0.34
+against 0.31). A frame built in 3.12/2.97/3.11 ms against 3.23/2.91/3.34 at High, within the bench's
+noise; 2.4 KB allocated a frame either way. In the busy scene (`--blasts`, 150 projectiles) the frame
+85.9 million against 86.7, air 0.77-0.79 against 1.77-1.78, ground 2.34-2.37 against 2.17-2.18.
+
+**`Pieces.cracks` no longer folds** (it did for every caller, the explosions' and the lava pools', in
+the frames its cracks grow): a growing crack kinks by its share of its grown length and is no wider than
+its steps, the same rule as `Matter.cracks`. Grown, every crack is what it was, pixel for pixel (the
+gallery's cells after growing are byte-identical; only the growing frames moved).
+
+Rules learned making them:
+- **A thin spike with a ball on its tip is an icicle**: a water crown is a wall with a scalloped rim.
+- **A pointed drop in lime is a leaf**: goo's drops are round, their tails short.
+- **A scalloped puff of two points a bump is a hexagon** at a puff's size: give a bump three or four.
+- **Anything that bursts up over where it struck hides whoever it struck**: lay a liquid's pop on the
+  ground, and keep dust and fog there; only what rises goes in the air, and it rises over the heads.
+- **A root along a ray toward the top of the screen is a post**: bow arches sideways on the screen.
+- **Count at Low's density first**: tables don't thin as ovals do, so a style under budget at 4K can be
+  over at Low (`fillFanShaded` is three times a gradient fan's indices; use it only where its middle
+  band is the look).
+
 ## The files
 
 `GLBlastRenderers` is the facade: the styles (`S_*`) and their table (name, duration, light,
@@ -175,7 +267,10 @@ blocks the engines share (flashes, rings, scorches, cracks, debris, smoke, flame
 tendrils, bolts, motes, splats, and the cards and coins of luck); `Toon` the cartoon kit the
 explosions, fire, electricity, sound and nanites are drawn with (*Bold and inked*, above: flashes,
 fireball and smoke clouds, comic bursts, rings as ribbons, flames, sparks, chunks, bolts, cubes,
-scorches). Each engine is a file:
+scorches); `Matter` the kit's matter the liquids, water, ice, earth, nature and stone are drawn with
+(*Wet, frozen, stony and growing*, above: splats and their pops, drops, a crown, columns, cracks,
+dust, crystals, shards, leaves and petals, bubbles, stars, a frost star, a bowl, a swoosh). Each
+engine is a file:
 `Explosions`, `Fire`, `Liquids`, `Water`, `Electric`, `Earth`, `Ice`, `Nature`, `Dark`, `Inward`,
 `Holy`, `Sonic`, `Nanites`, `Stone`, `Luck`. The frame's blasts are gathered and drawn by
 `BlastPainter` (client/render/world).
