@@ -2,7 +2,7 @@
 """The MMO's mobs of the north row: the Tundra's, the Wildwood's and the Archipelago's (design/mmo.md, *Mobs*).
 
 A mob is a character nobody plays (common/model/roster/Mobs.scala): it has a sheet as every
-character has, four facings by four frames, drawn with the same kit and held to the same rules
+character has, four facings by eight poses, drawn with the same kit and held to the same rules
 (scripts/SPRITES.md), and is read at a glance as a creature of its zone and not as a player.
 
 Three here, each made to hold on its own zone's ground and to be nobody in the roster:
@@ -10,7 +10,9 @@ Three here, each made to hold on its own zone's ground and to be nobody in the r
 - the Yeti, slow and heavy: a hulk of slate-blue shag as wide as its tile, a dark bare face under
   ram's horns, arms to its knees. Blue, because it stands on snow;
 - the Wild Boar, fast and light: low and long, dark brown under a black crest of bristles, a pink
-  snout between two pale tusks;
+  snout between two pale tusks. It lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
+  poses*): it roots and snorts standing, gallops, paws the ground with its head down, and charges
+  with its head tossed up and its tusks thrown forward;
 - the Reef Crab, slow and heavy: a wide red shell with dark spots, cream underneath, eyes on
   stalks, one claw much bigger than the other. It walks sideways.
 
@@ -32,6 +34,7 @@ from sprite_base import (
     leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
     sparkle, star, stroke, xform,
 )
+from mob_kit import Gait, bead, brow, dust, frame_at, lock, mass, oval, snap, spline
 
 
 class _Band(object):
@@ -276,162 +279,356 @@ def draw_mob_yeti(draw, ox, oy, direction, frame):
 # bristles, a pink snout between two pale tusks
 # ===================================================================
 
-# Lower than the Wolf and longer than it is tall, with no neck: a head that is a third of the
-# animal, carried under the shoulder, which is the highest thing on it. Four values: the black
-# crest and hooves, the brown coat (darker along the back), the tan jowl and belly, and the two
-# things seen first, the pink snout and the white tusks.
-BOAR = (116, 78, 60)
-BOAR_DK = (80, 54, 52)
-BOAR_MANE = (44, 34, 46)
-BOAR_LT = (170, 124, 92)
-BOAR_SNOUT = (236, 160, 144)
+# Lower than the Wolf and longer than it is tall, with no neck: a big head carried low before the
+# shoulder, which is the highest thing on it but for the crest. Four values: the black crest and
+# hooves, the brown coat (darker along the back), the tan jowls and belly, and the two things seen
+# first, the pink snout and the white tusks. A chibi of a boar (2026-12-10, `mob_kit`): its head a
+# size up on a short barrel, a scowl of black brow over each small red eye, the tusks long enough
+# to read at a glance, scruffy tan cheeks, and a crest that stands up as it squares up. It snorts as
+# it stands (rooting, then its snout up and steam out of it), gallops, paws the ground with its head
+# down, and charges with its head tossed up, the tusks thrown forward.
+BOAR = (124, 82, 60)
+BOAR_DK = (82, 54, 50)
+BOAR_FAR = (70, 48, 50)
+BOAR_MANE = (44, 32, 44)
+BOAR_LT = (194, 146, 104)
+BOAR_SNOUT = (244, 164, 150)
+BOAR_NOSTRIL = (120, 52, 62)
+BOAR_EAR = (232, 140, 132)
 BOAR_TUSK = (255, 250, 232)
-BOAR_EYE = (226, 60, 44)
-BOAR_LASH = (36, 26, 34)
+BOAR_EYE = (240, 54, 40)
+BOAR_EYE_HOT = (255, 226, 150)
+BOAR_MOUTH = (120, 34, 48)
+BOAR_STEAM = (248, 250, 255)
+BOAR_K = 1.18       # the head a size up on the body: a boar is read by its face
 
 
-def _boar_hoof(draw, x, y, near=True, r=2.3):
-    cel(draw, Ell(x, y, r, r * 0.68), BOAR_MANE if near else shade(BOAR_MANE, 0.6), sh=None)
+def _boar_tusk(draw, at, root, bend, tip, w=1.9, far=False):
+    """A tusk from its root in the jaw, curving out and up to its point: thick, ivory, lined in a warm grey.
+    `at` lays its points out (a head's frame)."""
+    pts = at(_bez(root, bend, tip, 6))
+    col = shade(BOAR_TUSK, 1.2) if far else BOAR_TUSK
+    cel(draw, Limb(pts, [w, w, w * 0.94, w * 0.8, w * 0.6, w * 0.38, 0.2], cap=False), col, sh=None,
+        line_color=(118, 92, 84), lw=0.9)
+    if not far:
+        stroke(draw, pts[1:4], 0.7, (255, 255, 255))
 
 
-def _boar_tusk(draw, root, bend, tip, far=False):
-    cel(draw, Limb(_bez(root, bend, tip, 5), [1.7, 1.7, 1.6, 1.4, 1.0, 0.4], cap=False), shade(BOAR_TUSK, 1.0) if far else BOAR_TUSK, sh=None,
-        line_color=mix(ink(BOAR_TUSK), BOAR_DK, 0.5), lw=0.6)
+def _boar_hoof(draw, x, y, d=0, far=False, r=2.6):
+    """A black hoof, split at its toe (a notch of the coat's tone); `d` the way it points, 0 head-on."""
+    col = shade(BOAR_MANE, 0.5) if far else BOAR_MANE
+    mass(draw, Ell(x + d * 0.6, y, r, r * 0.72), col, sh=None, hi=None, lw=0.9)
+    if d:
+        stroke(draw, [(x + d * (r * 0.9), y - 0.6), (x + d * (r * 0.4), y + r * 0.5)], 0.6, (96, 80, 96))
+    else:
+        stroke(draw, [(x, y - 0.4), (x, y + r * 0.6)], 0.6, (96, 80, 96))
 
 
-def _boar_tail(draw, root, bend, tip, col=BOAR_MANE):
-    """A thin tail ending in a dark brush. In profile it is thin enough to be all line, and meant
-    to be: a dark flick behind the rump. Over the rump, from behind, it is `col`, paler and wider,
-    so it shows against the coat."""
-    pts = _bez(root, bend, tip, 5)
-    (ax, ay), (ex, ey) = pts[-2], pts[-1]
+def _boar_eye(draw, x, y, side, k=1.0, glare=0.0):
+    """A small hot eye under a heavy black brow drawn down toward the snout (`side`: which way the snout is
+    from it on screen, 0 head-on with the other eye's side given by the sign of `glare`'s caller). Not the
+    roster's: a red bead with a white-hot glint."""
+    bead(draw, x, y, 1.45 * k, col=BOAR_EYE, ring=(255, 236, 196), glint=BOAR_EYE_HOT)
+    Ell(x + side * 0.25 * k, y + 0.15 * k, 0.55 * k, 0.75 * k).draw(draw, fill=(40, 16, 24))
+    brow(draw, x - side * 2.9 * k, y - (2.6 + glare * 0.3) * k, x + side * 2.8 * k, y - (1.0 - glare * 0.5) * k, 1.4 * k, 0.5 * k, BOAR_MANE)
+
+
+def _boar_crest(u0, u1, top, h, lean, n, k=1.0):
+    """Points for a crest of bristles along a back: `n` locks from u0 to u1 (each at the back's height
+    `top(u)`), `h(i)` tall and swept back by `lean`; one shape list, for one black mass."""
+    out = []
+    for i in range(n):
+        t = i / float(max(1, n - 1))
+        u = u0 + (u1 - u0) * t
+        hh = h(i, t)
+        out.append(lock(u, top(u) + 1.6, -lean * hh, -hh, 1.9 * k, 0.45))
+    return out
+
+
+def _boar_head_side(draw, g, hx, hy, d, tilt, gape, k, perk, snort, bristle=1.0):
+    """The head in profile about (hx, hy), the snout toward `d`: a big round skull, a short muzzle to a pink disc,
+    the tan cheek with a scruff of locks at the jaw, a scowl over the red eye, a laid-back ear, a tuft of the crest
+    on its crown, and the tusk up from the jaw past the snout. `gape` opens the jaw (charging), `perk` lifts the
+    ear, `snort` blows steam."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    # the crest's front on the crown, the far ear and the far tusk: behind the skull
+    tuft = [Poly(at(lock(u, -6.4 - u * 0.12, -2.0 - 0.4 * bristle, -(3.6 + 0.8 * i) * bristle, 1.9, 0.4))) for i, u in enumerate((2.4, -0.6, -3.6))]
+    mass(draw, tuft, BOAR_MANE, sh=None, hi=(0.6, 0.6), hi_tone=(96, 84, 108), lw=1.1)
+    mass(draw, Poly(at(lock(-3.0, -5.6, -5.4 - perk * 1.6, -4.4 - perk * 2.6, 2.4, 0.3))), BOAR_FAR, sh=None, hi=None, lw=1.0)
+    _boar_tusk(draw, at, (5.4, 4.6), (10.0, 5.0), (9.2, -1.4), 1.6, far=True)
+    if gape > 0.3:
+        # the open mouth, the lower jaw swung down under the snout
+        Poly(at([(0.6, 2.8), (9.8, 2.6), (9.6, 4.4 + gape * 1.4), (1.0, 4.8 + gape)])).draw(draw, fill=BOAR_MOUTH)
+        jaw = Poly(at([(-3.6, 3.6), (3.0, 4.2 + gape * 0.6), (9.0, 4.2 + gape * 1.6), (8.8, 6.0 + gape * 1.7), (2.0, 7.6 + gape * 0.7),
+                       (-3.6, 7.2)]))
+        mass(draw, jaw, BOAR_LT, sh=(1.2, 1.2), hi=None, lw=1.1)
+    skull = [Poly(at(oval(0.0, 0.0, 8.4, 7.8))),
+             Poly(at(spline([(0.6, -6.6), (6.0, -5.0), (9.4, -3.0), (10.8, 0.2), (10.4, 3.6), (7.0, 5.6), (1.0, 7.2), (-3.4, 6.6)],
+                            closed=False, n=4)))]
+    # a scruff of tan locks at the back of the jaw: the cheek is what widens the face
+    for (v, du, dv) in ((1.0, -4.4, 1.0), (3.8, -3.8, 2.8), (6.0, -2.0, 3.6)):
+        skull.append(Poly(at(lock(-6.2, v, du, dv, 2.0, 0.3))))
+    cheek = Poly(at([(-14.0, 1.0), (-5.0, 0.6), (1.0, 2.2), (6.0, 3.2), (14.0, 2.6), (14.0, 12.0), (-14.0, 12.0)]))
+    (gx, gy), = at([(-2.0, -4.6)])
+    mass(draw, skull, BOAR, sh=(2.0, 2.0), hi=(1.1, 1.1), gloss=(gx, gy, 3.0, 1.4), patches=[(cheek, BOAR_LT, shade(BOAR_LT, 1.0))])
+    # the snout's pink disc, seen edge on, and its nostril
+    (sx, sy), = at([(10.8, 0.6)])
+    disc = Poly(oval(sx, sy, 2.4 * k, 3.9 * k, d * tilt))
+    mass(draw, disc, BOAR_SNOUT, sh=(0.8, 0.9), hi=None, lw=1.0)
+    (nx_, ny_), = at([(11.3, 0.2)])
+    Ell(nx_, ny_, 0.75 * k, 1.3 * k).draw(draw, fill=BOAR_NOSTRIL)
+    # the mouth's line back from the tusk, a frown
+    if gape <= 0.3:
+        stroke(draw, at([(7.8, 4.4), (4.6, 5.0), (1.8, 4.4)]), 0.9, ink(BOAR_LT))
+    (ex, ey), = at([(3.6, -1.8)])
+    _boar_eye(draw, ex, ey, d, k * 1.1, glare=max(0.0, gape))
+    # the near ear, laid back, pink inside
+    ear = Poly(at(lock(-1.4, -6.4, -6.4 - perk * 1.4, -4.6 - perk * 3.0, 2.8, 0.35)))
+    mass(draw, ear, BOAR_DK, sh=(0.8, 0.8), hi=None, lw=1.1,
+         patches=[(Poly(at(lock(-2.0, -6.6, -4.6 - perk * 1.0, -3.4 - perk * 2.2, 1.3, 0.3))), BOAR_EAR, shade(BOAR_EAR, 0.6))])
+    lift = 1.6 if gape > 0.3 else 0.0
+    _boar_tusk(draw, at, (6.2, 5.0), (12.0, 6.0 + lift), (11.8, -2.8), 2.3)
+    if snort:
+        # two puffs of steam blown out of the snout
+        for (u, v, r) in ((12.4, 3.4, 1.3), (14.0, 2.2, 1.6)):
+            (px, py), = at([(u, v)])
+            r *= snort
+            Ell(px, py, r + 0.6, r * 0.9 + 0.6).draw(draw, fill=(150, 156, 180))
+            Ell(px, py, r, r * 0.9).draw(draw, fill=BOAR_STEAM)
+    return at
+
+
+def _boar_top(u):
+    """How high the back is over the body's middle at `u` along it: the shoulder the highest, the rump lower."""
+    return -7.0 - 2.6 * math.exp(-((u - 3.0) / 6.0) ** 2) + (0.3 * (-9.0 - u) if u < -9.0 else 0.0)
+
+
+def _boar_side(draw, g, cx, base, d):
+    step = g.step
+    # the gallop: stretched out (frame 1), legs under it and up (2), gathered in (3); hunched to charge, then thrown
+    stretch = g.k(0.0, ready=-1.4, strike=2.0, walk=1.4 * step)
+    crouch = g.k(0.0, 0.3, -0.3, ready=1.8, strike=-0.4, walk=-1.4 if g.passing else (0.0 if step > 0 else 0.4))
+    lean = g.k(0.0, 2.0, -3.0, ready=6.0, strike=-7.0, walk=-3.0 * step)
+    bristle = g.k(1.0, 1.0, 1.25, ready=1.8, strike=1.35, walk=1.0 + 0.15 * abs(step))
+    bx = cx - d * (4.2 - (1.0 if g.strike else 0.0))
+    by = base - 13.8 + crouch
+    at = frame_at(bx, by, d * lean, d)
+
+    # the tail, a thin flick with a black tuft
+    flick = g.k(0.0, 1.0, -1.4, ready=1.8, strike=-1.0, walk=step * 1.4)
+    tail = at(_bez((-13.4, -3.6), (-16.8, -6.0 - flick), (-16.4, -10.0 + flick * 0.6), 5))
+    (ax, ay), (ex, ey) = tail[-2], tail[-1]
     ln = math.hypot(ex - ax, ey - ay) or 1.0
     tx, ty = (ex - ax) / ln, (ey - ay) / ln
-    if col != BOAR_MANE:
-        cel(draw, Limb(pts, 1.5, cap=False), col, sh=None, lw=0.6)
-        cel(draw, _tuft(ex - tx * 0.8, ey - ty * 0.8, tx * 4.2, ty * 4.2, 1.7), BOAR_MANE, sh=None, lw=0.6)
-        return
-    blob(draw, [Limb(pts, 1.0, cap=False), _tuft(ex - tx * 0.8, ey - ty * 0.8, tx * 4.0, ty * 4.0, 1.6)], BOAR_MANE, sh=None, lw=0.6)
+    mass(draw, [Limb(tail, [1.2, 1.1, 1.0, 0.9, 0.9, 0.8], cap=False), Poly(lock(ex - tx * 0.6, ey - ty * 0.6, tx * 4.2, ty * 4.2, 1.9, 0.3))],
+         BOAR_MANE, sh=None, hi=None, lw=0.9)
+
+    def leg(near, front):
+        col = BOAR_DK if near else BOAR_FAR
+        u0 = (4.6 + stretch * 0.7 if front else -8.4 - stretch * 0.3) + (0.0 if near else 1.8)
+        (hx0, hy0), = at([(u0, 3.6)])
+        if g.strike:
+            if front:
+                fx, fy = hx0 + d * (5.0 if near else 3.6), base - (4.6 if near else 3.4)
+            else:
+                fx, fy = hx0 - d * (6.0 if near else 4.4), base
+        elif g.ready:
+            if front and near:
+                fx, fy = hx0 + d * 3.0, base - 3.8           # a fore hoof raised to paw the ground
+            else:
+                fx, fy = hx0 + d * (-1.0 if front else -2.6), base
+        else:
+            sw = (stretch * 2.6 if front else -stretch * 2.4) + (0.9 if near else -0.9) * (1.0 if front else -1.0) * abs(step)
+            fx = hx0 + d * sw
+            lift = 1.8 if (g.passing and front != near) else 0.0
+            fy = base - lift - (0.0 if near else 0.6)
+        if front:
+            knee = ((hx0 + fx) / 2.0 + d * 0.7, (hy0 + fy) / 2.0)
+            cel(draw, Limb([(hx0, hy0), knee, (fx, fy - 2.0)], [3.4, 2.6, 2.3]), col, sh=(0.8, 0.0), lw=1.0)
+        else:
+            knee = ((hx0 + fx) / 2.0 - d * 1.8, (hy0 + fy) / 2.0 + 0.4)
+            cel(draw, Limb([(hx0, hy0), knee, (fx, fy - 2.0)], [4.2, 2.7, 2.3]), col, sh=(0.8, 0.0), lw=1.0)
+        _boar_hoof(draw, fx + d * 0.4, fy - 1.4, d, far=not near)
+
+    # the legs under the barrel (it covers their tops): the far pair darker
+    leg(False, False)
+    leg(False, True)
+    leg(True, False)
+    leg(True, True)
+    # the crest: black bristles along the back, tallest over the shoulder
+    crest = _boar_crest(-12.6, 6.6, _boar_top, lambda i, t: (2.0 + 3.6 * math.sin(math.pi * (0.2 + 0.8 * t)) + (0.5 if i % 2 else -0.3)) * bristle,
+                        0.55 - 0.15 * stretch, 8)
+    mass(draw, [Poly(at(c)) for c in crest], BOAR_MANE, sh=None, hi=(0.7, 0.7), hi_tone=(96, 84, 108), lw=1.1)
+    breath = g.breath * 0.5
+    body = [Poly(at(oval(-3.0 + stretch * 0.4, 0.0, 10.4 + stretch * 0.4, 8.0 + breath))), Poly(at(oval(3.4 + stretch * 0.7, -1.0, 7.6, 8.8 + breath))),
+            Poly(at(oval(-9.6, 0.6, 5.8, 7.2)))]
+    saddle = Poly(at([(-20.0, -18.0), (14.0, -18.0), (12.0, -5.0), (5.0, -6.0), (-2.0, -4.8), (-9.0, -3.4), (-20.0, -2.4)]))
+    belly = Poly(at([(14.0, 5.2), (5.0, 5.8), (-3.0, 5.4), (-10.0, 4.4), (-10.0, 14.0), (14.0, 14.0)]))
+    (gx, gy), = at([(-5.6, -4.8)])
+    mass(draw, body, BOAR, sh=(2.0, 2.0), hi=(1.0, 1.2), gloss=(gx, gy, 3.6, 1.4),
+         patches=[(saddle, BOAR_DK, shade(BOAR_DK, 0.8)), (belly, BOAR_LT, shade(BOAR_LT, 1.0))])
+    # the head: low before the shoulder; rooting, then snorting; down to charge; tossed up as it gores
+    hdx = 10.4 + stretch * 1.0
+    hdy = g.k(1.8, 3.4, 0.0, ready=3.2, strike=0.6) + (0.5 if g.walking and not g.passing else 0.0)
+    tilt = g.k(0.0, 12.0, -10.0, ready=10.0, strike=-18.0, walk=2.0 * step)
+    gape = g.k(0.0, ready=0.0, strike=1.6)
+    perk = g.k(0.0, 0.0, 1.0, ready=-0.6, strike=-0.4)
+    snort = g.k(0.0, 0.0, 1.0)
+    (hx, hy), = at([(hdx, hdy)])
+    hat = _boar_head_side(draw, g, hx, hy, d, tilt + lean, gape, BOAR_K, perk, snort, bristle)
+    if g.strike:
+        (sx, sy), = hat([(9.8, -3.0)])
+        snap(draw, sx, sy, -40.0 if d > 0 else 220.0, r=2.8, col=(255, 248, 228))
+    if g.ready:
+        dust(draw, bx + d * 13.0, base - 0.6, k=0.42, col=(226, 210, 170))
 
 
-def _boar_eye(draw, ex, ey, side, look=0.0, k=1.0):
-    """A small hot eye under a heavy brow. `side` is which eye it is on screen: the brow comes down
-    toward the other one (in profile, toward the snout). Not the roster's big eye: this is an animal."""
-    Ell(ex, ey, 1.9 * k, 1.6 * k).draw(draw, fill=(255, 238, 196))
-    Ell(ex + look * 0.5, ey + 0.1, 1.1 * k, 1.3 * k).draw(draw, fill=BOAR_EYE)
-    Ell(ex + look * 0.5, ey + 0.2, 0.55 * k, 0.7 * k).draw(draw, fill=BOAR_LASH)
-    Poly([(ex - side * 2.6 * k, ey - 0.3 * k), (ex + side * 2.8 * k, ey - 2.3 * k), (ex + side * 2.6 * k, ey - 3.5 * k), (ex - side * 2.9 * k, ey - 1.7 * k)]).draw(
-        draw, fill=BOAR_LASH)
+def _boar_face(draw, g, hx, hy, k, gape, perk, snort, bristle):
+    """The face coming at the camera: a big round head, ears out to the sides, a scruff of tan cheeks, the pink disc
+    of the snout in the middle, the tusks up either side of it, two red eyes under a scowl, the crest over the brow."""
+    crest = [lock(hx + u * k, hy - 6.6 * k + abs(u) * 0.12, u * 0.18, -(4.8 - abs(u) * 0.35) * bristle * k, 1.9 * k, 0.3)
+             for u in (-4.2, -2.1, 0.0, 2.1, 4.2)]
+    mass(draw, [Poly(c) for c in crest], BOAR_MANE, sh=None, hi=(0.6, 0.6), hi_tone=(96, 84, 108), lw=1.1)
+    for s in (-1, 1):
+        ear = Poly(lock(hx + s * 6.0 * k, hy - 5.0 * k, s * (6.4 + perk * 0.6) * k, -(3.2 + perk * 1.6) * k, 2.6 * k, 0.3))
+        inner = Poly(lock(hx + s * 6.6 * k, hy - 5.0 * k, s * (4.8 + perk * 0.5) * k, -(2.4 + perk * 1.2) * k, 1.2 * k, 0.3))
+        mass(draw, ear, BOAR_DK, sh=(0.8, 0.8), hi=None, lw=1.1, patches=[(inner, BOAR_EAR, shade(BOAR_EAR, 0.6))])
+    skull = [Poly(oval(hx, hy, 9.6 * k, 8.4 * k))]
+    for s in (-1, 1):
+        for (v, du, dv) in ((0.6, 4.2, 0.8), (3.4, 3.6, 2.6), (5.8, 2.2, 3.2)):
+            skull.append(Poly(lock(hx + s * 7.8 * k, hy + v * k, s * du * k, dv * k, 1.9 * k, 0.3)))
+    cheeks = Poly([(hx - 14.0 * k, hy + 0.4 * k), (hx - 5.0 * k, hy + 1.6 * k), (hx, hy + 0.2 * k), (hx + 5.0 * k, hy + 1.6 * k),
+                   (hx + 14.0 * k, hy + 0.4 * k), (hx + 14.0 * k, hy + 14.0 * k), (hx - 14.0 * k, hy + 14.0 * k)])
+    mass(draw, skull, BOAR, sh=(1.9, 1.7), hi=(1.0, 1.0), gloss=(hx - 4.2 * k, hy - 4.4 * k, 2.8 * k, 1.3 * k),
+         patches=[(cheeks, BOAR_LT, shade(BOAR_LT, 1.0))])
+    if gape > 0.3:
+        Poly(oval(hx, hy + 7.2 * k + gape * 0.6, 3.6 * k, 1.2 * k + gape * 1.0)).draw(draw, fill=BOAR_MOUTH)
+        Ell(hx, hy + 7.8 * k + gape * 1.1, 2.0 * k, 0.6 * k + gape * 0.4).draw(draw, fill=(232, 110, 128))
+    else:
+        stroke(draw, [(hx - 3.4 * k, hy + 7.4 * k), (hx, hy + 6.8 * k), (hx + 3.4 * k, hy + 7.4 * k)], 0.8, ink(BOAR_LT))
+    for s in (-1, 1):
+        def at(pts, s=s):
+            return [(hx + s * u * k, hy + v * k) for (u, v) in pts]
+        _boar_tusk(draw, at, (3.4, 6.4), (9.8, 8.0 + gape * 0.4), (10.4, -1.0), 2.0)
+    disc = Poly(oval(hx, hy + 3.6 * k, 4.8 * k, 3.6 * k))
+    mass(draw, disc, BOAR_SNOUT, sh=(1.0, 1.0), hi=(0.6, 0.6), lw=1.1, gloss=(hx - 1.8 * k, hy + 2.2 * k, 1.4 * k, 0.6 * k))
+    for s in (-1, 1):
+        Ell(hx + s * 1.7 * k, hy + 3.9 * k, 0.85 * k, 1.3 * k).draw(draw, fill=BOAR_NOSTRIL)
+        _boar_eye(draw, hx + s * 4.6 * k, hy - 2.6 * k, -s, k * 1.05, glare=g.k(0.0, ready=1.0, strike=1.0))
+    if snort:
+        for s in (-1, 1):
+            for (u, v, r) in ((4.6, 7.4, 1.3), (6.6, 9.4, 1.7)):
+                r *= snort
+                Ell(hx + s * u * k, hy + v * k, r + 0.6, r * 0.9 + 0.6).draw(draw, fill=(150, 156, 180))
+                Ell(hx + s * u * k, hy + v * k, r, r * 0.9).draw(draw, fill=BOAR_STEAM)
+
+
+def _boar_front(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.4, -0.3, ready=1.6, strike=0.6, walk=-1.2 if g.passing else 0.0)
+    bristle = g.k(1.0, 1.0, 1.2, ready=1.7, strike=1.4)
+    by = base - 13.0 + crouch
+    # the haunches beyond, dark, their hooves showing either side
+    for s in (-1, 1):
+        lift = 1.2 if step * s > 0 else 0.0
+        cel(draw, Limb([(cx + s * 9.4, by + 3.0), (cx + s * 10.4, base - 2.0 - lift)], [2.6, 2.2]), BOAR_FAR, sh=None, lw=0.9)
+        _boar_hoof(draw, cx + s * 10.4, base - 1.6 - lift, far=True, r=2.2)
+    # the shoulders and the crest down the back, over the head's top
+    back = [Poly(oval(cx, by - 1.0, 13.0, 8.4 + g.breath * 0.4))]
+    mass(draw, back, BOAR_DK, sh=(1.6, 1.6), hi=(0.8, 0.8))
+    crest = [lock(cx + u, by - 7.6 + abs(u) * 0.2, u * 0.22, -(5.6 - abs(u) * 0.38) * bristle, 2.0, 0.3) for u in (-8.0, -4.0, 0.0, 4.0, 8.0)]
+    mass(draw, [Poly(c) for c in crest], BOAR_MANE, sh=None, hi=(0.6, 0.6), hi_tone=(96, 84, 108), lw=1.1)
+    # the fore legs, stocky; one pawing the ground as it squares up; tucked up either side of the head as it charges
+    for s in (-1, 1):
+        fwd = step * s
+        lift = 1.6 if fwd < 0 else 0.0
+        fx = cx + s * 6.8
+        if g.ready and s > 0:
+            lift = 3.2
+        if g.strike:
+            lift, fx = 4.4, cx + s * 8.4
+        fy = base - lift
+        cel(draw, Limb([(cx + s * 6.0, by + 4.0), (fx, fy - 2.2)], [3.4, 2.8]), BOAR_DK, sh=(0.7, 0.0), lw=1.0)
+        _boar_hoof(draw, fx, fy - 1.6, r=2.8)
+    k = g.k(BOAR_K, ready=BOAR_K, strike=BOAR_K * 1.1)
+    hx = cx + step * 0.7
+    hy = by - 1.4 + g.k(0.0, 1.4, -1.0, ready=2.4, strike=2.2) + (0.5 if g.walking and not g.passing else 0.0)
+    _boar_face(draw, g, hx, hy, k, g.k(0.0, ready=0.0, strike=1.6), g.k(0.0, 0.0, 1.0, ready=-0.6, strike=-0.4), g.k(0.0, 0.0, 1.0),
+               bristle)
+    if g.strike:
+        snap(draw, hx - 9.0 * k, hy - 1.6 * k, -120.0, r=2.6, col=(255, 248, 228))
+    if g.ready:
+        dust(draw, cx + 9.0, base - 0.4, k=0.4, col=(226, 210, 170))
+
+
+def _boar_back(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.3, -0.3, ready=0.6, strike=-0.4, walk=-1.2 if g.passing else 0.0)
+    bristle = g.k(1.0, 1.0, 1.2, ready=1.7, strike=1.4)
+    by = base - 13.2 + crouch
+    # beyond the back: the ears and the crest's front on the crown, down to root, up to snort; lowered, then tossed up
+    hy = by - 8.4 + g.k(0.0, 1.6, -0.8, ready=2.2, strike=-1.6) + (0.4 if g.walking and not g.passing else 0.0)
+    hx = cx + step * 0.6
+    perk = g.k(0.0, 0.0, 1.0, ready=-0.6, strike=-0.4)
+    for s in (-1, 1):
+        ear = Poly(lock(hx + s * 4.4, hy + 0.6, s * (6.2 + perk * 0.6), -(3.4 + perk * 1.8), 2.6, 0.3))
+        mass(draw, ear, BOAR_DK, sh=(0.8, 0.8), hi=(0.6, 0.6), lw=1.1)
+    mass(draw, Poly(oval(hx, hy + 1.6, 7.2, 5.0)), BOAR, sh=(1.4, 1.4), hi=(0.8, 0.8))
+    if g.strike:
+        # the tusks tossed up either side of the crown, the blow beyond it
+        for s in (-1, 1):
+            def at(pts, s=s):
+                return [(hx + s * u, hy + v) for (u, v) in pts]
+            _boar_tusk(draw, at, (4.2, 0.6), (8.6, 0.0), (8.8, -4.8), 1.7)
+        snap(draw, hx + 10.6, hy - 5.8, -70.0, r=2.6, col=(255, 248, 228))
+    # the fore legs beyond, dark
+    for s in (-1, 1):
+        lift = 1.4 if step * s > 0 else 0.0
+        cel(draw, Limb([(cx + s * 8.8, by + 3.0), (cx + s * 10.0, base - 2.2 - lift)], [2.7, 2.3]), BOAR_FAR, sh=None, lw=0.9)
+        _boar_hoof(draw, cx + s * 10.0, base - 1.6 - lift, far=True, r=2.3)
+    # the hind legs, nearest: short and stout under the hams; one kicking back as it paws, both braced in the charge
+    for s in (-1, 1):
+        lift = 1.6 if step * s < 0 else 0.0
+        if g.ready and s < 0:
+            lift = 3.0
+        if g.strike:
+            lift = 0.0
+        fx = cx + s * g.k(6.2, ready=7.0, strike=7.4)
+        cel(draw, Limb([(cx + s * 5.8, by + 3.0), (fx, base - 2.2 - lift)], [3.8, 3.1]), BOAR_DK, sh=(0.8, 0.0), lw=1.0)
+        _boar_hoof(draw, fx, base - 1.6 - lift, r=3.0)
+    # the crest: bristles standing along the spine where the back runs away over the shoulders, their roots under the rump
+    crest = [lock(cx + u, by - 5.6 + abs(u) * 0.25, u * 0.45, -(9.4 - abs(u) * 0.8) * bristle, 2.2, 0.3) for u in (-4.6, -2.3, 0.0, 2.3, 4.6)]
+    mass(draw, [Poly(c) for c in crest], BOAR_MANE, sh=None, hi=(0.6, 0.6), hi_tone=(96, 84, 108), lw=1.1)
+    breath = g.breath * 0.4
+    rump = [Poly(oval(cx, by, 12.4, 8.8 + breath)), Poly(oval(cx - 6.0, by + 2.8, 6.4, 6.6)), Poly(oval(cx + 6.0, by + 2.8, 6.4, 6.6))]
+    saddle = Poly([(cx - 4.0, by - 14.0), (cx + 4.0, by - 14.0), (cx + 2.6, by - 3.6), (cx + 1.0, by - 0.6), (cx - 1.0, by - 0.6), (cx - 2.6, by - 3.6)])
+    mass(draw, rump, BOAR, sh=(2.2, 2.0), hi=(1.2, 1.2), gloss=(cx - 6.0, by - 4.4, 3.6, 1.4), patches=[(saddle, BOAR_DK, shade(BOAR_DK, 0.8))])
+    # the cleft between the hams, a short line low down (nothing round in the middle of the rump)
+    stroke(draw, [(cx, by + 4.4), (cx, by + 8.6)], 0.9, ink(BOAR))
+    # a few bristles of the crest lying down the middle of the back
+    crest = [lock(cx + s * 0.6, by - 6.4 + i * 2.4, s * 2.4, -2.0 * bristle, 1.5, 0.3) for i in range(2) for s in (-1, 1)]
+    mass(draw, [Poly(c) for c in crest], BOAR_MANE, sh=None, hi=None, lw=0.9)
+    # the tail, off the top of the rump to one side, swinging, its black tuft at its end
+    swing = g.k(0.0, 0.6, 1.2, ready=1.6, strike=-0.6, walk=step * 1.0)
+    tail = _bez((cx + 1.0, by - 5.6), (cx + 6.0 + swing * 0.8, by - 8.4 - swing * 0.6), (cx + 7.6 + swing * 1.2, by - 2.4 - swing * 1.4), 5)
+    (ax, ay), (ex, ey) = tail[-2], tail[-1]
+    ln = math.hypot(ex - ax, ey - ay) or 1.0
+    tx, ty = (ex - ax) / ln, (ey - ay) / ln
+    mass(draw, [Limb(tail, [1.2, 1.1, 1.0, 0.9, 0.9, 0.8], cap=False), Poly(lock(ex - tx * 0.6, ey - ty * 0.6, tx * 3.8, ty * 3.8, 1.9, 0.3))],
+         BOAR_MANE, sh=None, hi=None, lw=0.9)
+    if g.ready:
+        dust(draw, cx - 8.0, base - 0.4, k=0.4, col=(226, 210, 170))
 
 
 def draw_mob_boar(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame)
-    step = float(ph)
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=(0, 0, 0, 0))
+    g = Gait(frame)
     if d:
-        # trotting in profile: the shoulder the highest point, the back falling away to a small
-        # rump, the head low before it; the crest stands from the brow to the middle of the back,
-        # tallest over the shoulder; short dark legs in diagonal pairs
-        bx = cx - d * 2.2
-        _boar_tail(draw, (bx - d * 14.6, base - 15.4), (bx - d * 19.2, base - 16.4), (bx - d * 17.8, base - 20.6 - step * 0.8))
-        crest = ((13.6, -19.2, 3.4), (10.8, -21.6, 4.2), (8.0, -23.4, 4.8), (5.2, -24.4, 5.2), (2.4, -24.6, 5.0), (-0.4, -23.8, 4.6), (-3.2, -21.6, 4.0),
-                 (-6.0, -20.3, 3.4), (-8.8, -19.6, 2.8))
-        ridge = [_tuft(bx + d * rx, base + ry + 1.6, -d * h * 0.55, -h - 1.6 + (0.6 * step if i % 2 else -0.6 * step), 1.9) for i, (rx, ry, h) in enumerate(crest)]
-        blob(draw, ridge, BOAR_MANE, sh=None)
-        for near in (False, True):
-            # the far pair stand a little ahead and higher up the screen, so all four show at a stand
-            off, up = (0.0, 0.0) if near else (1.9, 0.8)
-            col = BOAR_DK if near else shade(BOAR_DK, 0.9)
-            for (lx, phase, hind) in ((5.4, 1.0, False), (-9.4, -1.0, True)):
-                sw = step * phase * (1.0 if near else -1.0) * 3.8
-                lift = 1.4 if sw < 0 else 0.0
-                x0 = bx + d * (lx + off)
-                x1 = x0 + d * sw
-                fy = base - up - lift
-                if hind:
-                    pts, w = [(x0, base - 11.0), (x0 - d * (1.6 - sw * 0.3), base - 5.8 - up), (x1 - d * 0.2, fy - 1.8)], [3.4, 2.3, 1.9]
-                else:
-                    pts, w = [(x0, base - 11.0), (x0 + d * sw * 0.45, base - 5.8 - up), (x1, fy - 1.8)], [2.9, 2.3, 2.0]
-                cel(draw, Limb(pts, w), col, sh=(0.6, 0.0))
-                _boar_hoof(draw, x1 + d * 0.5, fy - 1.3, near)
-        body = [Ell(bx - d * 3.0, base - 13.6, 11.0, 7.0), Ell(bx + d * 3.5, base - 15.6, 9.6, 9.0), Ell(bx - d * 9.6, base - 12.8, 6.0, 6.6),
-                Ell(bx + d * 12.5, base - 12.6, 7.2, 7.0),
-                Poly([(bx + d * 11.0, base - 18.6), (bx + d * 20.8, base - 14.2), (bx + d * 21.4, base - 6.6), (bx + d * 11.0, base - 5.8)])]
-        under = Poly([(bx - d * 18.0, base - 10.6), (bx - d * 6.0, base - 9.2), (bx + d * 4.0, base - 9.8), (bx + d * 9.0, base - 11.8), (bx + d * 13.0, base - 9.6),
-                      (bx + d * 24.0, base - 9.2), (bx + d * 24.0, base), (bx - d * 18.0, base)])
-        saddle = Poly([(bx - d * 18.0, base - 30.0), (bx + d * 13.0, base - 30.0), (bx + d * 12.0, base - 19.0), (bx + d * 8.0, base - 19.8), (bx + d * 3.0, base - 21.2),
-                       (bx - d * 3.0, base - 18.8), (bx - d * 10.0, base - 16.6), (bx - d * 18.0, base - 14.0)])
-        blob(draw, body, BOAR, sh=(1.2, 1.2), regions=_marks(body, [(saddle, BOAR_DK), (under, BOAR_LT)], (1.2, 1.2)))
-        # the ear, laid back along the crest
-        cel(draw, Poly([(bx + d * 7.6, base - 17.4), (bx + d * 7.4, base - 24.4), (bx + d * 12.4, base - 18.6)]), BOAR_DK, sh=(0.5, 0.5))
-        Poly([(bx + d * 8.6, base - 18.6), (bx + d * 8.4, base - 22.2), (bx + d * 11.0, base - 19.0)]).draw(draw, fill=shade(BOAR_SNOUT, 1.6))
-        stroke(draw, [(bx + d * 13.6, base - 7.6), (bx + d * 17.0, base - 7.0), (bx + d * 20.0, base - 7.2)], 0.7, BOAR_MANE)
-        stroke(draw, _bez((bx + d * 8.2, base - 17.4), (bx + d * 5.8, base - 12.0), (bx + d * 8.8, base - 7.2), 6), 0.7, ink(BOAR))
-        cel(draw, Ell(bx + d * 21.4, base - 10.4, 2.7, 3.8), BOAR_SNOUT, sh=(0.5, 0.6))
-        Ell(bx + d * 22.0, base - 10.8, 0.7, 1.1).draw(draw, fill=shade(BOAR_SNOUT, 3.4))
-        _boar_eye(draw, bx + d * 14.6, base - 13.8, -d, d)
-        _boar_tusk(draw, (bx + d * 16.2, base - 7.4), (bx + d * 20.4, base - 7.6), (bx + d * 19.2, base - 14.2))
-        return
-    if back:
-        # running away: the round hams and the hind legs nearest, the crest running up the back to
-        # where the ears stand over the shoulders, the tail curled over the rump
-        for s in (-1, 1):
-            cel(draw, Poly([(cx + s * 5.4, base - 22.4), (cx + s * 11.6, base - 27.4), (cx + s * 10.0, base - 20.4)]), BOAR_DK, sh=(0.5, 0.5))
-        cel(draw, Ell(cx, base - 20.6, 8.0, 5.6), shade(BOAR, 1.0), sh=(1.0, 0.8))
-        for s in (-1, 1):
-            lift = 1.2 if step * s < 0 else 0.0
-            cel(draw, Limb([(cx + s * 9.0, base - 9.0), (cx + s * 9.8, base - 5.0 - lift)], [2.4, 2.0]), shade(BOAR_DK, 0.9), sh=None)
-            _boar_hoof(draw, cx + s * 9.8, base - 4.2 - lift, False, 2.2)
-        cel(draw, Ell(cx, base - 16.4, 11.4, 8.4), shade(BOAR, 0.7), sh=(1.2, 1.0))
-        for s in (-1, 1):
-            lift = 1.4 if step * s > 0 else 0.0
-            cel(draw, Limb([(cx + s * 6.2, base - 8.0), (cx + s * 6.4, base - 2.4 - lift)], [3.0, 2.5]), BOAR_DK, sh=(0.6, 0.0))
-            _boar_hoof(draw, cx + s * 6.4, base - 1.5 - lift, True, 2.6)
-        rump = [Ell(cx, base - 12.0, 11.6, 8.2), Ell(cx - 6.4, base - 9.4, 5.8, 6.2), Ell(cx + 6.4, base - 9.4, 5.8, 6.2)]
-        saddle = Poly([(cx - 5.6, base - 24.0), (cx + 5.6, base - 24.0), (cx + 4.4, base - 17.0), (cx + 2.0, base - 12.6), (cx - 2.0, base - 12.6), (cx - 4.4, base - 17.0)])
-        blob(draw, rump, BOAR, sh=(1.2, 1.2), regions=_marks(rump, [(saddle, BOAR_DK)], (1.2, 1.2)))
-        stroke(draw, [(cx, base - 11.0), (cx, base - 4.6)], 0.8, ink(BOAR))
-        ridge = [Poly([(cx - 2.4, base - 26.0), (cx + 2.4, base - 26.0), (cx + 1.2, base - 16.0), (cx - 1.2, base - 16.0)])]
-        ridge += [_tuft(cx + k * 2.0, base - 25.0, k * 1.4, -4.4 + abs(k) * 0.8 + step * k * 0.5, 1.9) for k in (-1, 0, 1)]
-        for y in (-22.0, -18.4):
-            ridge += [_tuft(cx + s * 1.4, base + y, s * 3.2, -2.2, 1.7) for s in (-1, 1)]
-        blob(draw, ridge, BOAR_MANE, sh=None)
-        _boar_tail(draw, (cx, base - 13.6), (cx + 5.2 + step * 1.0, base - 15.6), (cx + 4.2 + step * 1.6, base - 9.6), BOAR_LT)
-        return
-    # coming at the camera: the head is most of it, ears out to the sides, the snout and tusks
-    # lowest and nearest; the shoulders and the crest stand over it, the haunches beyond are darker
-    hind = shade(BOAR, 1.0)
-    for s in (-1, 1):
-        lift = 1.0 if step * s > 0 else 0.0
-        cel(draw, Limb([(cx + s * 9.6, base - 8.0), (cx + s * 10.2, base - 4.8 - lift)], [2.2, 1.9]), shade(BOAR_DK, 0.8), sh=None)
-        _boar_hoof(draw, cx + s * 10.2, base - 4.0 - lift, False, 2.1)
-        cel(draw, Ell(cx + s * 8.4, base - 10.8, 4.6, 5.6), hind, sh=(0.6, 0.6))
-    ridge = [_tuft(cx + k * 2.7, base - 21.4 + abs(k) * 0.5, k * 1.0, -5.8 + abs(k) * 0.9 + step * (0.5 if k % 2 else -0.5), 2.2) for k in (-2, -1, 0, 1, 2)]
-    blob(draw, ridge, BOAR_MANE, sh=None)
-    cel(draw, Ell(cx, base - 14.6, 12.0, 8.8), shade(BOAR, 0.5), sh=(1.2, 1.0))
-    for s in (-1, 1):
-        fwd = step * s
-        fy = base - (1.5 if fwd < 0 else 0.0) + (0.4 if fwd > 0 else 0.0)
-        cel(draw, Limb([(cx + s * 5.6, base - 9.0), (cx + s * 5.6, fy - 2.2)], [2.9, 2.5]), BOAR_DK, sh=(0.6, 0.0))
-        _boar_hoof(draw, cx + s * 5.6, fy - 1.5, True, 2.7)
-    hx, hy = cx, base - 12.4
-    for s in (-1, 1):
-        ear = Poly([(hx + s * 5.4, hy - 6.4), (hx + s * 13.2, hy - 10.4), (hx + s * 9.6, hy - 2.6)])
-        cel(draw, ear, BOAR_DK, sh=(0.5, 0.5))
-        Poly([(hx + s * 7.2, hy - 6.0), (hx + s * 11.4, hy - 8.8), (hx + s * 9.2, hy - 4.2)]).draw(draw, fill=shade(BOAR_SNOUT, 1.6))
-    skull = [Ell(hx, hy, 9.4, 8.0)]
-    for s in (-1, 1):
-        skull.append(Poly([(hx + s * 7.6, hy - 0.6), (hx + s * 11.6, hy + 2.6), (hx + s * 8.6, hy + 4.2), (hx + s * 8.4, hy + 6.8), (hx + s * 4.6, hy + 7.2)]))
-    muzzle = Poly(arc_pts(hx, hy + 5.0, 7.6, 6.4, 180, 360, 12) + [(hx + 14.0, hy + 12.0), (hx - 14.0, hy + 12.0)])
-    blob(draw, skull, BOAR, sh=(1.2, 1.0), regions=_marks(skull, [(muzzle, BOAR_LT)], (1.2, 1.0)))
-    for s in (-1, 1):
-        _boar_tusk(draw, (hx + s * 3.8, hy + 5.8), (hx + s * 8.4, hy + 6.6), (hx + s * 7.8, hy + 0.2))
-    cel(draw, Ell(hx, hy + 4.2, 4.8, 3.6), BOAR_SNOUT, sh=(0.6, 0.7))
-    for s in (-1, 1):
-        Ell(hx + s * 1.7, hy + 4.2, 0.9, 1.2).draw(draw, fill=shade(BOAR_SNOUT, 3.4))
-    crest = [_tuft(hx + k * 2.2, hy - 6.4, k * 0.8, -3.6 + abs(k) * 0.8, 1.7) for k in (-1, 0, 1)]
-    blob(draw, crest, BOAR_MANE, sh=None)
-    for s in (-1, 1):
-        _boar_eye(draw, hx + s * 4.9, hy - 1.2, s, 0.0, 1.1)
+        _boar_side(draw, g, cx, base, d)
+    elif back:
+        _boar_back(draw, g, cx, base)
+    else:
+        _boar_front(draw, g, cx, base)
 
 
 # ===================================================================

@@ -128,7 +128,7 @@ What is a mob's own:
   widest and tallest thing a tile allows, a rat about a character's waist high. The frame is the
   frame, as for the roster: a mob is no bigger than a character can be.
 - **A land's mob is told from its land's scenery**: the Sporeling's cap is violet among the glades'
-  red and blue toadstools and it has feet and a face, the Shardling is cyan among magenta crystals,
+  red, blue, green and orange toadstools, its brim wavy, and it has feet, arms and a face, the Shardling is cyan among magenta crystals,
   the Snowman is bigger than the snowfields' snowmen, leans, and has a light in its eyes, the Saguaro
   has a face the mesas' cacti have not.
 - **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee, the
@@ -198,8 +198,9 @@ What is a mob's own:
 Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, the standing picture
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
-`generate_mobs_citadel.py`) were the first redrawn with poses of their own, on a kit of their own,
-`scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet moved). What it taught:
+`generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's the next
+(below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
   then the function's own), and `g.k(stand, idle_in, idle_peak, ready=, strike=, walk=)` is a value a pose: a
@@ -235,6 +236,37 @@ Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `
 - **Judge at the game's size**: `sprite_review.py --chars mob_x --against <old sheets>`, `--lint` (read every
   line: piped through `tail`, a FAIL scrolls past), and the golden frames' `mobs_<zone>_<land>` for each land
   (the camp's `area`: the Citadel's are `orchards`, `fields`, `pasture`, `woodlot`, `heath`).
+
+**What the Wildwood's five taught** (2026-12-10: the Wild Boar in `generate_mobs_north.py`, the Stag, the
+Sporeling, the Giant Toad and the Snapping Turtle in `generate_mobs_wildwood.py`), on the same kit:
+
+- **Push the drawing, not only the poses**: a head a size up (`BOAR_K` 1.18, `STAG_K` 1.28 and a tenth more
+  head-on, the turtle's face 1.3 head-on) and one thing on the silhouette that wasn't there (the boar's crest
+  over a big round head, the stag's ruff and the ivy caught in its rack, the turtle's keel spikes and saw-edged
+  shell, the toad's warts on its outline) is what a player who knew the old mob sees standing still. Detail
+  inside the outline alone (lids, blotches) read as the old mob in the golden frame.
+- **`mass`'s line is drawn inside the silhouette**, so a part under about 2.5 units across is all line at its
+  1.3: the stag's antlers came out muddy brown until lined at 0.6 (bone and horn: 0.6; toes and arms of 2 to
+  4 units: 1.0).
+- **A part lined on its own over a body is a separate thing**: the toad's thigh, a mass of its own over its
+  flank, was a wheel, and the boar's near legs drawn over its barrel were dark slabs. Put such a part in the
+  body's mass (one line round both) with a crease drawn across it, or draw the legs before the body so it
+  covers their tops.
+- **A round head-on face with two eyes over a beak in its middle is an owl**: the turtle is a wide, flat,
+  warty wedge, its eyes at the top corners, the snout coming at us with the horn's hook a small point under it,
+  a mouth across the whole head, the horn a dull tone (a bright yellow beak was a bird's).
+- **A mob among its land's look-alikes** (the Sporeling among the glades' toadstools of every colour) is told
+  by what the scenery hasn't got: a wavy brim, a face on its stalk (MapleStory's mushroom mobs are the pattern:
+  two dark ovals under cross brows, pink cheeks, a small frown), stubby arms and feet, spores drifting; and a
+  size up, since a sporeling smaller than the toadstools round it was one of them.
+- **A marking that says which kind** changes the read more than detail does: a natterjack's yellow stripe down
+  the toad's back and the glands behind its eyes say toad and not frog; a pale throat drawn as a whole oval
+  inside the body was a plate, so it is a pale chin patch standing and a bubble only as it breathes.
+- **A shooter draws back and puffs**: the Sporeling squats with its cap pulled down over its eyes, then springs
+  up with a ring of spores round its brim and a small puff toward its aim (the game draws the spores' flight).
+  A tongue is a fat club on a limb (the toad's), head-on a big pink disc coming at us over the chin.
+- **The golden frames read the sheets in `sprites/` as they run** (no rebuild): regenerate, then run the
+  scenes (the Wildwood's are `downs`, `oldwood`, `mire`, `glades`, `lakes`).
 
 ## Poses: nobody is still
 
