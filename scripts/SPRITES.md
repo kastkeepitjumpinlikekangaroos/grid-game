@@ -141,7 +141,8 @@ What is a mob's own:
   set back to 12.6 from its middle; a stride whose frames are alike is a mob sliding (the Carrion
   Crow's two hops were one picture until the second was drawn lower, its wings and tail moved); a bird
   drawn a bird's size is a pin from a screen away, so the Crow is drawn a third bigger than it would
-  be (`CROW_K`) and its back view kept dark, a sheen down its middle and no more; a coat in profile
+  be (`CROW_K`) and its back view kept dark, a sheen down its middle and no more (since 2026-12-10 its wings
+  crossing over its tail: *What the Hollow's five taught, redrawn*, below); a coat in profile
   opens at its front edge, not down the middle (the Lantern Jack's); and claws and toes a unit or two
   past the soles, which the lint names, are meant.
 - **What the Tangle's five taught** (2026-11-27, `generate_mobs_tangle.py`, judged the same way): a
@@ -199,7 +200,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes' and the Acropolis's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's and the Hollow's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -448,6 +449,37 @@ Satyr, the Stymphalian Bird and the Bronze Bull in `generate_mobs_acropolis.py`)
   and down, the outer up. Standing, a Stymphalian's wings are half open (its identity), not folded.
 - **Tilting a head down swings what is on top of it forward**: the Bull's horns reached past the tile once its head
   hung nose down; and a lumberer as long as its tile in profile has room for a chibi head only if its body shortens.
+
+**What the Hollow's five taught, redrawn** (2026-12-10: the Werewolf, the Lantern Jack, the Carrion Crow, the Haunted
+Armour and the Mandrake, all in `generate_mobs_hollow.py`), on the same kit:
+
+- **A bird head-on with its beak down the middle of a round head between two eyes is an owl** (the Crow's first, red
+  eyes and all): its head is turned three-quarters (`_cw_face`), the heavy beak out and down to one side, the near eye
+  big and the far one small by the beak's root. And two strokes of sheen over two eyes on a black head were goggles: a
+  brow on black is the head's own colour cutting the eye's top, with one thin line of sheen over the near eye at most.
+- **A black wing is one blade, not its feathers** (`_cw_wing`): feathers drawn one by one, lined black on black, were a
+  hedgehog; a blade (shoulder, wrist, five fingered tips with notches between, a scalloped trailing edge) with the
+  coverts a band of the body's own blue-black along its leading edge, by pose tables (`_CW_SIDE`, `_CW_FRONT`). **From
+  behind a folded bird is its two wings crossing over its tail**, wide and low: tucked in close it was an egg with a
+  cleft and legs.
+- **A scowl in a helm is two slots slanting down to the ridge between them**: one band across the face in a V was a
+  grin (the Cinderlands' pumpkin lesson, in steel). In profile the slot runs down toward the front.
+- **What stands on a head eats the frame's top**: the Armour's plume of ghost-fire, and the helm lifting off its empty
+  neck at idle's peak, went over the -6 line until the figure came down 3.4 units (shorter legs: chibi anyway), the
+  plume shrank and the lift was capped at 3. Measure every frame's top (`tops.py`).
+- **The thing a mob is named for is its second brightest thing**: the Lantern Jack's iron lantern at 1.0 was a dark
+  speck at 77 px; at 1.3 with its panes lit and a warm halo it reads swinging in every frame, and its strike is the
+  lantern smashed on the ground in a burst of fire (its blow is a fist of fire).
+- **A shadow patch laid in a head's own frame mirrors with the facing**: the pumpkin's patch on its right put its face in
+  shade facing right. Lay patches on the screen's right head-on and from behind, and none in profile, where the face's
+  side has to be lit; `mass`'s band already shades it.
+- **A pale ruff under a chibi head head-on is hidden by the head**: the Werewolf's was gone until it was widened to show
+  either side of the chin and the head went up a unit; in profile it sticks out past the near arm, which hung over it as
+  a plank. Its touch is the man it was: ragged breeches on a rope belt, torn off at the knee, its tail out through them.
+- **A patch on a coat is a box** (the Tangle's lesson again): tilted and a step off the coat's tone, it is a patch.
+- **A plant on a head is a rosette of broad wavy leaves** (`_md_leaf`), and a mark of its own in it (the Mandrake's purple
+  flower, in its spores' violet) is what tells it from the leaf tufts round it; it screams with its mouth wide and its
+  leaves flung up, the puff of spores at its mouth (head-on under it, so the scream shows).
 
 ## Poses: nobody is still
 
