@@ -257,20 +257,108 @@ Rules learned making them:
   over at Low (`fillFanShaded` is three times a gradient fan's indices; use it only where its middle
   band is the look).
 
+## Light, the dark, the pull and luck: the kit's arcana (2026-12-10)
+
+The sprite quality pass then redrew the sixteen blasts of `Holy`, `Dark`, `Inward` and `Luck` on `Toon`,
+`Matter` and a third kit beside them, `Arcana`, each the end of its thrower's projectile and in its palette:
+a pop, a peak, a clean fade, and a ring or a sigil on the ground the size of what was hit. The kit:
+- **A beam** (`beam`): light driven down out of the sky, inked down both sides, pale at its edges going
+  white down its middle, solid low down and fading out above; eight quads. Where it stands behind the
+  middle of its blast it is the ground layer's (`mine`, as anything standing on the ground is), so whoever
+  stands in front of it is drawn over it.
+- **A pop lying flat** (`popFlat`): a burst on the ground bursting past its size and gone, white at its
+  heart; it hides nobody, so the blasts whose air layer must hide almost nothing (the black hole, the
+  repulse, the maw) pop on the ground.
+- **A sigil** (`sigil`): a band inked as `Toon.ring` draws one, a hairline ring inside it, runes cut into
+  it as small inked wedges. **An arm of a whirlpool** (`spiralArm`): a crescent drawn to a point at both
+  ends, built in the ground's own polar frame (each station's two edges on one ray from the middle), so it
+  never folds however tight it winds; the old arms were strokes as wide as the spiral was tight and folded.
+  **A disc** (`disc`): a hole's floor, a whirlpool, a clock's face. **A twinkle**: a four-pointed star.
+- **A ghost** (`ghost`): a sheet ghost, round over its top, its hem scalloped and trailing the way it came
+  from, inked, lit, two eyes and a wailing mouth. A teardrop with its point down and two eyes was a map
+  pin. **An eye** (`eye`): an almond inked, a ringed iris, a slit, a glint, blinking. **A bone** (`bone`):
+  a shaft and two knobs at each end, inked as one.
+
+The styles, each its thrower's: the Cleric's smite, a beam of his gold out of the sky onto a sun of
+twelve rays burnt into the ground with a white cross at its heart, feathers drifting; his judgment, a
+golden sigil, a crown of beams driven down round it one after another, each striking a burst where it
+lands, the feathers of the wings that carried it; the Crusader's shield bash, his shield (gold, white,
+his red cross) flashing up over a quake of gold cracks, a gold ring and dust; the Gambler's jackpot,
+coins flipping and falling with their weight to lie gold on the ground, his cards (the ace of spades, a
+heart, their backs his wine) fluttering down, two dice tumbling, bouncing and coming to rest, gold stars;
+the Necromancer's harvest, souls popping up out of the ground round her green sigil, rising over the heads
+and streaming in to her as her fire flares; her raised dead, hands of bone clawing up out of their graves
+(the grave-light green in each) and closing, souls rising out of the graves furthest back, clods and
+bones flung; the Skeleton King's bones bursting out of a pop of corpse-light, his skull hopping out of it;
+the Banshee's echo, her tear splashing in silver-lilac, rings of sound echoing out fainter each time, a
+ghost wailing up; her wail, her face screaming in a mass of white hair (her projectile's) over waving rings,
+the scream ringing off her in arcs, ghosts flung out; the Shadowfiend's burst, a pool of void with his
+pink eyes opening and blinking in it, tendrils of shadow lashing out over the ground, its smoke rising;
+his void pull, his maw opening on the ground, arms of shadow spiralling in to its lips, fangs round the
+dark, his third eye, snapping shut into a burst; Fenrir's frenzy, claw slashes torn three at a time all
+round, blood flung, the life drawn up to him; the Graviton's black hole, a disk white-hot at its edges
+whirling in, his cubes dragged in over the ground, rings of bent light closing, collapsing into a flash;
+his repulse, a pop and rings shoving out over the ground, his cubes flung out along it, nothing over the
+heads; the Inferno's whirl, arms of the house fire turning in and flames dragged round at its rim, going
+up as a fireball as it ends; the Chronomancer's rift, a gold clock over a violet whirlpool (his
+projectile's, where the old blast was teal; its light too), its hands racing backwards, sand spiralling
+in, his hourglass turning over above it and running again.
+
+**Hiding nobody more**: every one of the sixteen hides as much of a player as it did or less over its life
+(`--cover`: summed 48.0 → 33.2 points; the maw 4.4 → 0.1, the shield bash 5.0 → 1.4, the fire whirl 4.6 → 2.7, the
+smite 3.0 → 2.4), the most at any moment lower for twelve of them (the raise dead, the judgment, the frenzy and the wail
+are up 0.2-1.1 points at their peak, and down or level over their lives). What did it: the pops on the
+ground, beams behind the middle drawn with the ground, what is flung up arcing over the heads, souls rising
+over the heads before they stream in, the fire whirl's flames kept out at its rim, past whoever is in it,
+until the last of the pull.
+
+**Measured** against the old (its engines, and `Grabs` and `GLProjectileRenderers` as they were, compiled against
+the new jar and put first on the classpath; they draw HEAD's gallery byte for byte). Counted with the counting harness
+(each blast's two layers once a moment, eighty moments, two seeds): the sixteen together 16% fewer vertices and 14% fewer
+indices at Low's density (1.0 pixel a unit), 19% and 17% at 1.6, 22% and 21% at 2.8, and every one of them fewer of both at
+all three (the tightest the shield bash at Low, 60,702 vertices against 60,664). On the render bench (`--blasts=16
+--blasts-of=` the sixteen, no projectiles, the Meadow, 4480x2404, alternated) the air layer shades 0.38-0.39 million
+fragments a frame where it shaded 0.99-1.00 at High, and the ground layer 1.98-2.05 where it shaded 2.24-2.26, the frame
+72.5-72.6 million against 73.4-73.5; at Medium 28.52 against 28.72 (air 0.10 against 0.25), at Low 19.21 against 19.31 (air
+0.05 against 0.12, ground 0.26 against 0.28). A frame built in 3.45/3.13/3.27 ms against 3.15/3.56/3.47 at High,
+level within a speed level of the bench (its runs fall on two: 3.13-3.27 against 3.15 on the faster, 3.45 against
+3.47-3.56 on the slower; a first build that worked out a sine, a cosine and a `pow` a station of every whirlpool's arm in
+both its passes was a few hundredths of a millisecond up: an arm's stations are turned on from one sine now, its width
+from a table), 1.92/1.96 against 1.98/1.99 at Low, 2.79 against 2.97 at Medium; 2.4 KB allocated a frame either way. In the busy scene (`--blasts`,
+150 projectiles, every family's blasts) the frame 85.70-85.76 million against 85.85-85.87, air 0.64 against 0.77-0.78,
+3.37/3.35 ms against 3.40/3.44.
+
+Rules learned making them:
+- **A teardrop with its point down is a map pin**, even with eyes: a ghost is a sheet, round on top and
+  scalloped at its hem.
+- **A flame-shaped mass on top of a head is a hat** (the projectiles found it too): the Banshee's hair falls
+  round her face, bigger than it, and her scream is arcs off its sides.
+- **Two long tapered locks off a head are antlers**; **three small flames round a point a crown of
+  spikes**; **a ring of many small fangs a watch's dial** (eight, broad, are teeth); **claw marks white
+  along their edge are rashers of bacon on sand** (red to a deep red).
+- **A vertical beam covers everything in its column above its foot**: draw the ones behind the middle with
+  the ground, keep them narrow, and short-lived.
+- **Thin strokes are cheap in vertices and dear in indices**: a three-point tapered line is six and twelve,
+  a small oval's eight and eighteen; a pip a quad. Count at Low first.
+- **Seeded spots decide cover**: put things where the old put them (its hashes) before comparing.
+
 ## The files
 
 `GLBlastRenderers` is the facade: the styles (`S_*`) and their table (name, duration, light,
 heaviness), who throws what (`byType`, `only`, `styleOf`, `trapStyle`), the footprint, and `draw`,
 which sends each style to its engine. `BlastKit` is the blast being drawn (where, how big, how far
 through its life, its seed and layer), its timing arithmetic and hashes; `Pieces` the building
-blocks the engines share (flashes, rings, scorches, cracks, debris, smoke, flames, spikes,
-tendrils, bolts, motes, splats, and the cards and coins of luck); `Toon` the cartoon kit the
+blocks the older engines still share (a point on the ground, cracks, Sonic's notes, leaves, feathers
+and flecks, tendrils, a burnt scar, motes, swirls, glints, a splat and a pool of lava, streaks, a
+crown; the rest went when no engine called it any more); `Toon` the cartoon kit the
 explosions, fire, electricity, sound and nanites are drawn with (*Bold and inked*, above: flashes,
 fireball and smoke clouds, comic bursts, rings as ribbons, flames, sparks, chunks, bolts, cubes,
 scorches); `Matter` the kit's matter the liquids, water, ice, earth, nature and stone are drawn with
 (*Wet, frozen, stony and growing*, above: splats and their pops, drops, a crown, columns, cracks,
-dust, crystals, shards, leaves and petals, bubbles, stars, a frost star, a bowl, a swoosh). Each
-engine is a file:
+dust, crystals, shards, leaves and petals, bubbles, stars, a frost star, a bowl, a swoosh); `Arcana`
+the kit's arcana the holy, the dark, the inward and luck are drawn with (*Light, the dark, the pull
+and luck*, above: a beam, a pop lying flat, a sigil, a whirlpool's arm, a disc, a twinkle, a ghost, an
+eye, a bone). Each engine is a file:
 `Explosions`, `Fire`, `Liquids`, `Water`, `Electric`, `Earth`, `Ice`, `Nature`, `Dark`, `Inward`,
 `Holy`, `Sonic`, `Nanites`, `Stone`, `Luck`. The frame's blasts are gathered and drawn by
 `BlastPainter` (client/render/world).
@@ -284,7 +372,7 @@ Streak (cards and coins thrown up on a gold ring), the Berserker's Axe Spin (cut
 the Bear's Maul (claw marks raked all round), Fenrir's Blood Frenzy (red slashes, blood drawn up to
 him) and the Astronomer's Meteor (a crater, glowing cracks, rubble and stars). The Cryomancer's
 Frost Nova took the frost the retired frost traps went off in, with a ring racing out added; the
-smite's beam is shared with the judgment (`Holy.lightBeam`), pixel for pixel as it was.
+smite's beam and the judgment's are one (`Arcana.beam`).
 
 ## Design decision
 

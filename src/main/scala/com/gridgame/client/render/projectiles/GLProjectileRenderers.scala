@@ -89,10 +89,6 @@ object GLProjectileRenderers {
   def setHead(wx: Float, wy: Float, holding: Boolean): Unit = Tethers.setHead(wx, wy, holding)
   def clearHead(): Unit = Tethers.clearHead()
 
-  /** A skeletal hand clawing up out of the ground: the Grasping Dead's, and a blast's. */
-  private[render] def deadHand(sb: ShapeBatch, x: Float, y: Float, rise: Float, lean: Float, open: Float,
-                               a: Float, s: Float): Unit = Grabs.deadHand(sb, x, y, rise, lean, open, a, s)
-
   /** Draw a projectile with its thrower's renderer for its type, or the generic fallback. */
   def draw(proj: Projectile, sx: Float, sy: Float, sb: ShapeBatch, tick: Int,
            r: Float, g: Float, b: Float): Unit = {

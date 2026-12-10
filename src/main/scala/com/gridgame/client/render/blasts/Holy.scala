@@ -2,140 +2,149 @@ package com.gridgame.client.render.blasts
 
 import GLBlastRenderers._
 import BlastKit._
-import Pieces._
+import Pieces.{gx, gy}
+import Toon.{pal, flashStar, shock, chunks, popBack, K_CHIP, INK, SHADE, BODY, LIGHT, HOT}
+import Arcana.{beam, twinkles}
 
-/** Holy light: a smite's sunburst, the Cleric's judgment and the Crusader's shield emblem. */
+/**
+ * Holy light, each its thrower's, in the gold of their projectiles (agent 06's: ink 0.4/0.22/0.03, body 1/0.8/0.22, pale
+ * 1/0.94/0.6, white 1/1/0.92): the Cleric's smite, a beam of light driven down out of the sky onto a sun lying on the
+ * ground with a cross at its heart; the Cleric's judgment, a golden glyph and a crown of beams driven down round its edge
+ * one after another, feathers of the wings that carried it drifting down; and the Crusader's shield bash, his shield
+ * (gold, white, a red cross) flashing up over a gold quake racing out.
+ */
 private[blasts] object Holy {
-  /** A beam of light driven down onto (x, y), `bw` half-wide, `a` its strength: a soft glow round
-    * a bright shaft with a white core, inked down its sides. */
-  private def lightBeam(x: Float, y: Float, bw: Float, a: Float): Unit = {
-    if (a <= 0.01f) return
-    val top = y - 260f * k
-    val ht = y - top
-    sb.fillRectGradient(x - bw * 2f, top, bw * 4f, ht,
-      1f, 0.9f, 0.55f, 0f, 1f, 0.9f, 0.55f, 0f, 1f, 0.9f, 0.55f, 0.35f * a, 1f, 0.9f, 0.55f, 0.35f * a)
-    sb.fillRectGradient(x - bw, top, bw * 2f, ht,
-      1f, 0.92f, 0.6f, 0.2f * a, 1f, 0.92f, 0.6f, 0.2f * a, 1f, 0.92f, 0.6f, 0.95f * a, 1f, 0.92f, 0.6f, 0.95f * a)
-    sb.fillRect(x - bw * 0.36f, top, bw * 0.72f, ht, 1f, 1f, 0.96f, a)
-    sb.strokeLine(x - bw, top, x - bw, y, 1.4f, 0.8f, 0.55f, 0.15f, 0.7f * a)
-    sb.strokeLine(x + bw, top, x + bw, y, 1.4f, 0.8f, 0.55f, 0.15f, 0.7f * a)
+  // ink, shade, body, light, hot
+  private val HOLY = pal(0x66380A, 0xCC8A1F, 0xFFCC38, 0xFFF099, 0xFFFFEB)
+  private val PALE = pal(0x66380A, 0xE6B84A, 0xFFE68C, 0xFFF6C8, 0xFFFFFF)
+  private val FEATHER = pal(0x4A3A1C, 0xC8BFA8, 0xFFFCF2, 0xF2D27A, 0xFFFFFF)
+  private val ROCK = pal(0x2A1E10, 0x6B5A48, 0x96826A, 0xEADCB8, 0xFFF6DC)
+  private val DUST = pal(0x4A402E, 0x9A8E76, 0xC8BCA4, 0xEAE2D0, 0xFFFFFF)
+  private val SHIELD_RED = pal(0x40080A, 0x8A1418, 0xD8262A, 0xFF6A5E, 0xFFFFFF)
+
+  /** A sun lying on the ground: `rays` long points and short between, `size` of the footprint out, turned `rot`, inked,
+    * white at its heart going to gold. */
+  private def sun(size: Float, rays: Int, rot: Float, a: Float): Unit = {
+    if (layer != GROUND || a <= 0.01f || size <= 0.01f) return
+    Matter.burstG(cx, cy, W * size, H / W, rays, 0.56f, rot, seed + 2201, 2.2f * k, HOLY, a)
   }
 
-  /** A sunburst on the ground: a ring, rays out of it, and a cross in the middle. */
-  private def sunburst(a: Float): Unit = {
-    if (layer != GROUND || a <= 0.01f) return
-    val r = 1f; val g = 0.86f; val b = 0.36f
-    sb.strokeOval(cx, cy, W * 0.72f, H * 0.72f, 3f * k + 2.4f, ink(r), ink(g), ink(b), 0.45f * a, 24)
-    sb.strokeOval(cx, cy, W * 0.72f, H * 0.72f, 3f * k, r, g, b, a, 24)
+  /** A cross lying on the ground at the heart of it, upright on the screen (along the ground's own axes it was an X),
+    * `s` units across: inked, white-gold. */
+  private def cross(s: Float, a: Float): Unit = {
+    if (layer != GROUND || a <= 0.01f || s < 2f) return
+    val bw = s * 0.15f; val e = 1.4f * k
+    val top = cy - s * 0.62f; val bot = cy + s * 0.38f; val arm = cy - s * 0.3f
+    sb.fillRect(cx - bw - e, top - e, 2f * (bw + e), bot - top + 2f * e, HOLY(INK), HOLY(INK + 1), HOLY(INK + 2), 0.9f * a)
+    sb.fillRect(cx - s * 0.42f - e, arm - bw - e, s * 0.84f + 2f * e, 2f * (bw + e), HOLY(INK), HOLY(INK + 1), HOLY(INK + 2), 0.9f * a)
+    sb.fillRect(cx - bw, top, 2f * bw, bot - top, HOLY(HOT), HOLY(HOT + 1), HOLY(HOT + 2), a)
+    sb.fillRect(cx - s * 0.42f, arm - bw, s * 0.84f, 2f * bw, HOLY(HOT), HOLY(HOT + 1), HOLY(HOT + 2), a)
+  }
+
+  /** A small burst of light lying on the ground at (x, y) where a beam struck, `r` out, over [t0, t0 + len]. */
+  private def strike(x: Float, y: Float, r: Float, t0: Float, len: Float, sd: Int): Unit = {
+    if (layer != GROUND || T < t0 || T >= t0 + len) return
+    val u = (T - t0) / len
+    Matter.burstG(x, y, r * popBack(Math.min(1f, u * 3f)), H / W, 8, 0.45f, hash(seed, sd) * 0.6f, seed + sd, 1.8f * k,
+      HOLY, 1f - smooth(seg(u, 0.4f, 1f)))
+  }
+
+  // The Crusader's heater shield, a unit high: its outline, a point at its foot
+  private val SX = Array(-0.9f, 0.9f, 0.94f, 0.62f, 0f, -0.62f, -0.94f)
+  private val SY = Array(-1f, -1f, -0.18f, 0.58f, 1.16f, 0.58f, -0.18f)
+  private val _hx = new Array[Float](7)
+  private val _hy = new Array[Float](7)
+
+  private def shieldPts(x: Float, y: Float, s: Float, grow: Float): Unit = {
     var i = 0
-    while (i < 12) {
-      val th = i * TWO_PI / 12 + hash(seed, 2200) * 0.3f
-      val out = if ((i & 1) == 0) 1f else 0.9f
-      _xs(0) = gx(cosf(th), 0.78f); _ys(0) = gy(sinf(th), 0.78f)
-      _xs(1) = gx(cosf(th), out); _ys(1) = gy(sinf(th), out)
-      sb.strokePolylineTapered(_xs, _ys, 2, 4f * k, 0.6f, r, g, b, a, 0.3f * a)
-      i += 1
-    }
-    // The cross, upright on the screen and lying on the ground. Along the ground's own axes it
-    // was an X
-    val l = W * 0.42f
-    var pass = 0
-    while (pass < 2) {
-      val lw = 4.4f * k + (if (pass == 0) 2.4f else 0f)
-      val cr = if (pass == 0) ink(r) else 1f; val cg = if (pass == 0) ink(g) else 0.95f; val cb = if (pass == 0) ink(b) else 0.7f
-      val ca = if (pass == 0) 0.5f * a else a
-      sb.strokeLine(cx - l * 0.55f, cy - l * 0.1f, cx + l * 0.55f, cy - l * 0.1f, lw, cr, cg, cb, ca)
-      sb.strokeLine(cx, cy - l * 0.32f, cx, cy + l * 0.46f, lw, cr, cg, cb, ca)
-      pass += 1
-    }
+    while (i < 7) { _hx(i) = x + SX(i) * s + Math.signum(SX(i)) * grow; _hy(i) = y + SY(i) * s + Math.signum(SY(i)) * grow; i += 1 }
   }
 
-  /** A heater shield of gold at (x, y), `s` half its height, with a white cross on it. */
-  private def shieldEmblem(x: Float, y: Float, s: Float, a: Float): Unit = {
-    if (a <= 0.02f || s < 1f) return
-    var pass = 0
-    while (pass < 2) {
-      val grow = if (pass == 0) 2.2f else 0f
-      _xs(0) = x - 0.9f * s - grow; _ys(0) = y - s - grow
-      _xs(1) = x + 0.9f * s + grow; _ys(1) = y - s - grow
-      _xs(2) = x + 0.9f * s + grow; _ys(2) = y + 0.15f * s
-      _xs(3) = x; _ys(3) = y + 1.3f * s + grow * 1.4f
-      _xs(4) = x - 0.9f * s - grow; _ys(4) = y + 0.15f * s
-      if (pass == 0) sb.fillPolygon(_xs, _ys, 5, 0.3f, 0.2f, 0.05f, 0.9f * a)
-      else sb.fillPolygon(_xs, _ys, 5, 1f, 0.8f, 0.28f, a)
-      pass += 1
-    }
-    _xs(0) = x - 0.78f * s; _ys(0) = y - 0.88f * s
-    _xs(1) = x; _ys(1) = y - 0.88f * s
-    _xs(2) = x; _ys(2) = y + 1.1f * s
-    _xs(3) = x - 0.78f * s; _ys(3) = y + 0.1f * s
-    sb.fillPolygon(_xs, _ys, 4, 1f, 0.92f, 0.55f, a)
-    sb.strokeLine(x, y - 0.72f * s, x, y + 0.92f * s, 0.3f * s, 1f, 1f, 1f, a)
-    sb.strokeLine(x - 0.6f * s, y - 0.18f * s, x + 0.6f * s, y - 0.18f * s, 0.3f * s, 1f, 1f, 1f, a)
+  /** The Crusader's shield at (x, y), `s` half its height: inked, a gold rim, a white field with his red cross, a shine. */
+  private def shield(x: Float, y: Float, s: Float, a: Float): Unit = {
+    if (a <= 0.02f || s < 2f) return
+    shieldPts(x, y, s, 2.2f * k)
+    sb.fillPolygon(_hx, _hy, 7, HOLY(INK), HOLY(INK + 1), HOLY(INK + 2), 0.95f * a)
+    shieldPts(x, y, s, 0f)
+    sb.fillPolygon(_hx, _hy, 7, HOLY(BODY), HOLY(BODY + 1), HOLY(BODY + 2), a)
+    shieldPts(x, y + s * 0.02f, s * 0.78f, 0f)
+    sb.fillPolygon(_hx, _hy, 7, 0.98f, 0.97f, 0.93f, a)
+    // the red cross, inked
+    val bw = s * 0.15f
+    sb.fillRect(x - bw - 1f, y - s * 0.7f - 1f, 2f * bw + 2f, s * 1.48f + 2f, SHIELD_RED(INK), SHIELD_RED(INK + 1), SHIELD_RED(INK + 2), a)
+    sb.fillRect(x - s * 0.6f - 1f, y - s * 0.32f - bw - 1f, s * 1.2f + 2f, 2f * bw + 2f, SHIELD_RED(INK), SHIELD_RED(INK + 1),
+      SHIELD_RED(INK + 2), a)
+    sb.fillRect(x - bw, y - s * 0.7f, 2f * bw, s * 1.48f, SHIELD_RED(BODY), SHIELD_RED(BODY + 1), SHIELD_RED(BODY + 2), a)
+    sb.fillRect(x - s * 0.6f, y - s * 0.32f - bw, s * 1.2f, 2f * bw, SHIELD_RED(BODY), SHIELD_RED(BODY + 1), SHIELD_RED(BODY + 2), a)
+    // a shine down its left, and the rim lit along its top
+    sb.strokeLine(x - s * 0.62f, y - s * 0.62f, x - s * 0.46f, y + s * 0.28f, s * 0.12f, 1f, 1f, 1f, 0.85f * a)
+    sb.strokeLine(x - s * 0.84f, y - s * 0.93f, x + s * 0.84f, y - s * 0.93f, s * 0.1f, HOLY(LIGHT), HOLY(LIGHT + 1), HOLY(LIGHT + 2), a)
   }
 
   private[blasts] def holy(st: Int): Unit = {
     if (st == S_SMITE) {
-      scorch(0.55f, 1f, 0.95f, 0.7f, 0.25f, 0.5f)
-      sunburst(0.95f * life(T, 0.1f, 0.6f))
+      // The Cleric's smite: a beam out of the sky driven down onto the sun it burns into the ground, a cross at its heart
+      val sp = popBack(seg(T, 0f, 0.1f))
+      sun(0.6f * sp, 12, hash(seed, 2200) * 0.3f + T * 0.5f, 0.92f * (1f - smooth(seg(T, 0.5f, 0.85f))))
+      cross(34f * k * sp, 1f - smooth(seg(T, 0.55f, 0.85f)))
+      shock(0f, 0.45f, 7f, HOLY)
       if (layer != AIR) return
-      // The beam of light driven down onto it
-      val bp = seg(T, 0f, 0.45f)
-      if (bp < 1f) lightBeam(cx, cy, W * 0.13f * (1f - 0.55f * bp), 1f - smooth(bp))
-      flash(0.1f, 0.6f, 1f, 0.95f, 0.7f)
-      debris(D_FEATHER, 5, 0.05f, 1f, 0.8f, 60f, 3.4f, 1f, 0.97f, 0.88f, 1)
-      glints(6, 0.05f, 0.8f, 0.8f, 30f, 10f, 1f, 0.95f, 0.6f, 1f)
+      val bp = seg(T, 0f, 0.34f)
+      if (bp < 1f) {
+        val foot = cy - (1f - easeOut(Math.min(1f, T / 0.035f))) * 200f * k
+        beam(cx, foot, W * 0.15f * (1f - smooth(seg(bp, 0.25f, 1f))), 240f * k - (cy - foot), HOLY, 1f, 1.8f * k)
+      }
+      flashStar(0.1f, 0.3f, 8, HOLY, lift = 0.06f)
+      Matter.leaves(4, 0.04f, 0.98f, 0.85f, 54f, 3.6f, FEATHER, 2210)
+      twinkles(5, 0.08f, 0.85f, 0.75f, 40f, 5f, HOLY, 2220)
     } else if (st == S_JUDGMENT) {
-      // The Cleric's judgment: a golden glyph burnt round everyone it caught, and a crown of beams
-      // driven down round its edge one after another, where a smite is one beam on one target
-      scorch(0.7f, 1f, 0.95f, 0.75f, 0.22f, 0.5f)
-      runeCircle(0.82f, 12, T * 0.5f, 3f, 1f, 0.86f, 0.4f, 0.9f * life(T, 0.06f, 0.6f))
-      shockRing(0f, 0.36f, 8f, 1f, 0.9f, 0.5f, 0.9f)
-      if (layer != AIR) return
+      // The Cleric's judgment: a golden glyph burnt round everyone it caught, and a crown of beams driven down round its
+      // edge one after another, the wings that carried it bursting into feathers
+      val ga = life(T, 0.06f, 0.62f)
+      Arcana.sigil(0.84f * popBack(seg(T, 0f, 0.12f)), T * 0.6f + hash(seed, 2250) * 0.4f, 5.2f * k, 12, HOLY, ga)
+      sun(0.26f * popBack(seg(T, 0.02f, 0.14f)), 8, -T * 0.8f, 0.9f * ga)
+      shock(0f, 0.4f, 6f, HOLY)
       var i = 0
       while (i < 5) {
-        val th = (i + 0.25f) * TWO_PI / 5 + hash(seed, 2250) * 0.6f
-        val t0 = 0.03f * i
-        val bp = seg(T, t0, t0 + 0.4f)
-        if (bp > 0f && bp < 1f) {
-          val bx = gx(cosf(th), 0.62f); val by = gy(sinf(th), 0.62f)
-          lightBeam(bx, by, W * 0.06f * (1f - 0.5f * bp), (1f - smooth(bp)) * Math.min(1f, bp * 12f))
+        val th = (i + 0.25f) * TWO_PI / 5 + hash(seed, 2251) * 0.6f
+        val t0 = 0.03f + 0.07f * i
+        val bx = gx(cosf(th), 0.6f); val by = gy(sinf(th), 0.6f)
+        strike(bx, by, W * 0.16f, t0 + 0.02f, 0.24f, 2260 + i)
+        // a beam stands where it strikes: behind the middle it is the ground layer's, and whoever stands in front of it
+        // is drawn over it
+        if (mine(by)) {
+          val bp = seg(T, t0, t0 + 0.22f)
+          if (bp > 0f && bp < 1f) {
+            val foot = by - (1f - easeOut(Math.min(1f, bp * 8f))) * 180f * k
+            beam(bx, foot, W * 0.05f * (1f - smooth(seg(bp, 0.25f, 1f))), 210f * k - (by - foot), HOLY, 1f, 1.5f * k)
+          }
         }
         i += 1
       }
-      flash(0.1f, 0.75f, 1f, 0.95f, 0.7f)
-      glints(8, 0.05f, 0.8f, 0.9f, 34f, 10f, 1f, 0.95f, 0.6f, 1f)
-      motes(10, 0.08f, 0.95f, 0.8f, 50f, 1.5f, 1f, 0.9f, 0.5f, 1f, 2)
-    } else {
-      // S_SHIELD_BASH: a golden ring driving everyone back, and the Crusader's shield
-      shockRing(0f, 0.45f, 12f, 1f, 0.82f, 0.35f, 0.95f)
-      shockRing(0.06f, 0.5f, 5f, 1f, 0.95f, 0.75f, 0.8f)
-      if (layer == GROUND) {
-        val p = seg(T, 0f, 0.45f)
-        if (p > 0f && p < 1f) {
-          val q = easeOut3(p)
-          val a = (1f - p) * Math.min(1f, p * 10f)
-          var i = 0
-          while (i < 10) {
-            val th = (i + 0.5f) * TWO_PI / 10 + hash(seed, 2300) * 0.5f
-            _xs(0) = gx(cosf(th - 0.09f), q - 0.05f); _ys(0) = gy(sinf(th - 0.09f), q - 0.05f)
-            _xs(1) = gx(cosf(th), q + 0.03f); _ys(1) = gy(sinf(th), q + 0.03f)
-            _xs(2) = gx(cosf(th + 0.09f), q - 0.05f); _ys(2) = gy(sinf(th + 0.09f), q - 0.05f)
-            sb.strokePolyline(_xs, _ys, 3, 3.6f * k + 2.4f, 0.3f, 0.2f, 0.05f, 0.6f * a)
-            sb.strokePolyline(_xs, _ys, 3, 3.6f * k, 1f, 0.9f, 0.55f, a)
-            i += 1
-          }
-        }
-      }
       if (layer != AIR) return
-      flash(0.08f, 0.5f, 1f, 0.9f, 0.6f)
-      val sp = seg(T, 0f, 0.5f)
+      flashStar(0.08f, 0.28f, 8, HOLY, lift = 0.15f)
+      Matter.leaves(7, 0f, 0.98f, 0.9f, 60f, 3.8f, FEATHER, 2270)
+      twinkles(6, 0.06f, 0.9f, 0.85f, 46f, 5f, HOLY, 2280)
+    } else {
+      // S_SHIELD_BASH: the Crusader's shield flashing up over a gold quake racing out over the ground
+      Matter.cracks(5, 0.72f, 0f, 0.12f, 5.2f, ROCK, 1f, 1f, 0.9f, 0.55f, 0.95f, out = 0.6f, sd = 2300, lip = false)
+      shock(0f, 0.44f, 11f, HOLY)
+      shock(0.07f, 0.52f, 5f, PALE)
+      Matter.dust(4, 0.02f, 0.85f, 0.3f, 0.96f, 13f, DUST, 0.85f, 2310)
+      if (layer != AIR) return
+      val sp = seg(T, 0f, 0.55f)
       if (sp < 1f) {
-        val pop = if (sp < 0.2f) { val q = easeOut3(sp / 0.2f); q * (1f + 0.5f * (1f - q)) } else 1f
-        shieldEmblem(cx, cy - 28f * k - 10f * k * easeOut(sp), 17f * k * pop, 1f - smooth(seg(sp, 0.55f, 1f)))
+        val pop = popBack(Math.min(1f, sp * 5f))
+        val sy = cy - (60f + 10f * easeOut(sp)) * k
+        val fa = 1f - smooth(seg(sp, 0.6f, 1f))
+        // a flare of gold behind it as it flashes up
+        val fl = seg(sp, 0f, 0.45f)
+        if (fl < 1f) Matter.burstG(cx, sy, 24f * k * popBack(Math.min(1f, fl * 4f)), 1f, 8, 0.5f, sp, seed + 2320, 2f * k,
+          HOLY, 1f - smooth(seg(fl, 0.4f, 1f)))
+        shield(cx, sy, 15f * k * pop, fa)
       }
-      puffs(8, 0.05f, 0.85f, 0.85f, 10f, 12f, 22f, 0.8f, 0.72f, 0.58f, 0.45f, 1, outward = 0.15f, flat = 0.56f, inkK = 0.4f)
-      glints(3, 0.05f, 0.5f, 0.6f, 24f, 9f, 1f, 0.92f, 0.6f, 0.9f)
+      chunks(K_CHIP, 5, 0f, 0.8f, 0.85f, 32f, 3.2f, ROCK, 2330, shadow = false)
+      twinkles(2, 0.05f, 0.6f, 0.4f, 60f, 5f, HOLY, 2340)
     }
   }
 }

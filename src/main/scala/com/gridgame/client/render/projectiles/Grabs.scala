@@ -6,7 +6,7 @@ import ProjectileKit._
 import Shafts.fillFat
 
 /** Grabs that aren't tethered: the Grasping Dead's hands clawing up out of their graves along its path
-  * (graveHand; deadHand is the blasts', untouched). The Mummy's bandage and the Chameleon's tongue pull, so they are
+  * (graveHand). The Mummy's bandage and the Chameleon's tongue pull, so they are
   * tethers now (Tethers). */
 private[render] object Grabs {
   // The hands of the grasping dead, sorted far to near before they are drawn
@@ -261,63 +261,5 @@ private[render] object Grabs {
     _pvX(0) = bx; _pvY(0) = by
     _pvX(1) = bx + dx * l1; _pvY(1) = by + dy * l1
     _pvX(2) = _pvX(1) + ex * l2; _pvY(2) = _pvY(1) + ey * l2
-  }
-
-  /** One of the dead: a mound of turned earth with a skeletal hand and forearm `rise` of the way
-   *  up out of it, leaning `lean` (screen x per unit of height), fingers open by `open`. */
-  private[render] def deadHand(sb: ShapeBatch, x: Float, y: Float, rise: Float, lean: Float, open: Float,
-                       a: Float, s: Float): Unit = {
-    if (a <= 0.01f) return
-    sb.fillOval(x, y + 1f, 9f * s + 1.6f, 3.8f * s + 1.6f, 0.1f, 0.07f, 0.04f, 0.85f * a, 12)
-    sb.fillOval(x, y + 1f, 9f * s, 3.8f * s, 0.36f, 0.26f, 0.15f, a, 12)
-    sb.fillOval(x - 1.6f * s, y, 6f * s, 2.2f * s, 0.5f, 0.38f, 0.23f, a, 10)
-    sb.fillOval(x, y + 0.6f * s, 4.6f * s, 1.7f * s, 0.07f, 0.05f, 0.03f, 0.9f * a, 10)
-    if (rise < 0.06f) return
-    if (rise < 0.8f) {
-      // Sinking back: only the fingers still out of the ground, curled like a claw
-      var f = 0
-      while (f < 4) {
-        val fx = x + (f - 1.5f) * 2.4f * s
-        val up = (5f + 3f * (1 - Math.abs(f - 1.5f) / 1.5f)) * s * (0.4f + 0.6f * rise)
-        val bend = (if (f < 2) 1f else -1f) * 2.6f * s * rise
-        sb.strokeLine(fx, y, fx + bend * 0.3f, y - up, 2.6f * s, 0.12f, 0.1f, 0.08f, 0.9f * a)
-        sb.strokeLine(fx + bend * 0.3f, y - up, fx + bend, y - up * 0.72f, 2.3f * s, 0.12f, 0.1f, 0.08f, 0.9f * a)
-        sb.strokeLine(fx, y, fx + bend * 0.3f, y - up, 1.4f * s, 0.93f, 0.9f, 0.8f, a)
-        sb.strokeLine(fx + bend * 0.3f, y - up, fx + bend, y - up * 0.72f, 1.2f * s, 0.93f, 0.9f, 0.8f, a)
-        f += 1
-      }
-      return
-    }
-    val h = 16f * s * rise
-    val wx = x + lean * h; val wy = y - h
-    val br = 0.93f; val bg = 0.9f; val bb = 0.8f
-    val ir = 0.12f; val ig = 0.1f; val ib = 0.08f
-    sb.strokeLine(x, y, wx, wy, 4.8f * s, ir, ig, ib, 0.9f * a)
-    sb.strokeLine(x, y, wx, wy, 3f * s, br, bg, bb, a)
-    // Fingers: four spread up and out, each in two joints, the tips curling in as it closes
-    var pass = 0
-    while (pass < 2) {
-      var f = 0
-      while (f < 5) {
-        val thumb = f == 4
-        val base = if (thumb) -Math.PI / 2 - 1.05 else -Math.PI / 2 + (f - 1.5) * 0.38 * (0.55 + 0.45 * open)
-        val seg1 = (if (thumb) 4f else 6f) * s * rise
-        val seg2 = (if (thumb) 3f else 5f) * s * rise
-        val curl = (0.35 + 0.8 * (1 - open)) * (if (f < 2 || thumb) 1.0 else -1.0)
-        val kx = wx + Math.cos(base).toFloat * seg1; val ky = wy + Math.sin(base).toFloat * seg1
-        val tx = kx + Math.cos(base + curl).toFloat * seg2; val ty = ky + Math.sin(base + curl).toFloat * seg2
-        if (pass == 0) {
-          sb.strokeLine(wx, wy, kx, ky, 2.9f * s, ir, ig, ib, 0.9f * a)
-          sb.strokeLine(kx, ky, tx, ty, 2.5f * s, ir, ig, ib, 0.9f * a)
-        } else {
-          sb.strokeLine(wx, wy, kx, ky, 1.6f * s, br, bg, bb, a)
-          sb.strokeLine(kx, ky, tx, ty, 1.3f * s, br, bg, bb, a)
-        }
-        f += 1
-      }
-      if (pass == 0) sb.fillOval(wx, wy, 3.2f * s + 1.3f, 2.6f * s + 1.3f, ir, ig, ib, 0.9f * a, 10)
-      else sb.fillOval(wx, wy, 3.2f * s, 2.6f * s, br, bg, bb, a, 10)
-      pass += 1
-    }
   }
 }

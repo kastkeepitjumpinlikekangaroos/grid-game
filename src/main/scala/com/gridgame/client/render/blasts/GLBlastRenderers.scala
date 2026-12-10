@@ -111,20 +111,20 @@ object GLBlastRenderers {
   final val S_ROOTS = 46        // Treant's root growth: great roots arching out of the ground
   final val S_WEB = 47          // Spider: a web spreading over the ground
   // Dark
-  final val S_SOUL_HARVEST = 48 // Necromancer: souls rising and streaming in to him
-  final val S_RAISE_DEAD = 49   // Necromancer: hands clawing up out of the ground
-  final val S_BONES = 50        // Skeleton King: a burst of bones
-  final val S_ECHO = 51         // Banshee's echo bolt: ghostly echoes
-  final val S_WAIL = 52         // Banshee's wail: a screaming face and spectral rings
-  final val S_SHADOW_BURST = 53 // Shadowfiend's burst: tendrils of shadow lashing out
+  final val S_SOUL_HARVEST = 48 // Necromancer: a green sigil, souls rising out of it and streaming in to her
+  final val S_RAISE_DEAD = 49   // Necromancer: hands clawing up out of their graves, souls rising
+  final val S_BONES = 50        // Skeleton King: a burst of bones, his skull bouncing out of it
+  final val S_ECHO = 51         // Banshee's echo bolt: her tear splashing, sound echoing out, a ghost wailing
+  final val S_WAIL = 52         // Banshee's wail: her face screaming over waving rings, ghosts flung out
+  final val S_SHADOW_BURST = 53 // Shadowfiend's burst: a pool of void, eyes opening in it, tendrils lashing out
   // Inward
-  final val S_VOID_PULL = 54    // Shadowfiend's void pull: shadow sucked into a black hole
-  final val S_GRAVITY = 55      // Graviton: a spiral falling in, lensing rings, a pop
-  final val S_FIRE_VORTEX = 56  // Inferno's fire vortex: a whirl of flame
-  final val S_TEMPORAL = 57     // Chronomancer: a clock face turning back, a rift
+  final val S_VOID_PULL = 54    // Shadowfiend's void pull: his maw opening on the ground, snapping shut
+  final val S_GRAVITY = 55      // Graviton: a black hole's disk whirling in, his cubes after it, a collapse
+  final val S_FIRE_VORTEX = 56  // Inferno's fire vortex: a whirl of flame going up as a fireball
+  final val S_TEMPORAL = 57     // Chronomancer: a clock over a whirlpool of time, his hourglass turning over
   // Holy
-  final val S_SMITE = 58        // Cleric: a beam of light and a sunburst
-  final val S_SHIELD_BASH = 59  // Crusader: a golden shield and a ring pushing out
+  final val S_SMITE = 58        // Cleric: a beam of light driven down onto a sun and a cross
+  final val S_SHIELD_BASH = 59  // Crusader: his shield flashing up over a gold quake
   // Sound
   final val S_LUTE = 60         // Bard: notes riding rings of sound
   final val S_BASS = 61         // Musician: neon bass rings and a bouncing equaliser
@@ -141,10 +141,10 @@ object GLBlastRenderers {
   final val S_JUDGMENT = 70     // Cleric's Divine Judgment: a crown of beams round a golden glyph
   final val S_REPULSE = 71      // Graviton's Repulse: violet rings shoving out, its cubes flung away
   final val S_JELLY_SHOCK = 72  // Jellyfish's Electric Burst: pink arcs and a crackling rim
-  final val S_LUCKY = 73        // Gambler's Lucky Streak: cards and coins flung up, a gold ring
+  final val S_LUCKY = 73        // Gambler's Lucky Streak: coins, cards and dice flung up, a gold ring
   final val S_AXE_WHIRL = 74    // Berserker's Axe Spin: axe-cut arcs whirling round, dust and chips
   final val S_MAUL = 75         // Bear's Maul: claw marks raked all round, dust and fur
-  final val S_FRENZY = 76       // Fenrir's Blood Frenzy: red slashes and blood drawn up to him
+  final val S_FRENZY = 76       // Fenrir's Blood Frenzy: claw slashes all round, blood drawn up to him
   final val S_METEOR = 77       // Astronomer's Meteor: a crater, glowing cracks, rubble and stars
   final val STYLE_COUNT = 78
 
@@ -221,7 +221,7 @@ object GLBlastRenderers {
   style(S_VOID_PULL, "void pull", 1150, 0.55f, 0.3f, 1f, 0.4f, 0.7f)
   style(S_GRAVITY, "gravity", 1150, 0.6f, 0.45f, 1f, 0.5f, 0.9f)
   style(S_FIRE_VORTEX, "fire vortex", 1250, 1f, 0.55f, 0.2f, 0.6f, 0.6f)
-  style(S_TEMPORAL, "temporal", 1250, 0.4f, 1f, 0.9f, 0.45f)
+  style(S_TEMPORAL, "temporal", 1250, 0.78f, 0.62f, 1f, 0.45f)  // the rift's violet (it was the old blast's teal)
   style(S_SMITE, "smite", 1050, 1f, 0.92f, 0.6f, 0.85f)
   style(S_SHIELD_BASH, "shield bash", 1050, 1f, 0.85f, 0.45f, 0.5f, 1f)
   style(S_LUTE, "lute", 950, 0.9f, 0.7f, 1f, 0.4f)
