@@ -132,7 +132,7 @@ What is a mob's own:
   the Snowman is bigger than the snowfields' snowmen, leans, and has a light in its eyes, the Saguaro
   has a face the mesas' cacti have not.
 - **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee, the
-  Bloodfly, the Squall, the Thunderling):
+  Bloodfly, the Squall, the Thunderling, the Adbot):
   nothing of it on the foot line, wings up in one stride frame and down in the other; the lint's
   note that it "hovers" is meant.
 - **What the Hollow's five taught** (2026-11-27, `generate_mobs_hollow.py`, each judged on the
@@ -193,10 +193,11 @@ What is a mob's own:
   low, were a pink box on brackets (a bus, from the front), and its grid of segments read as windows; raised
   on thin legs angled out from its underside, a seam down its wing case, it is a beetle. **What is drawn last
   is what shows**: the Mowbot's wheels drawn before its skirt of blades were gone in profile, and two slots on
-  its back, side by side, were a pair of eyes looking out of the wrong side (a hatch and a grille now). A line
+  its back, side by side, were a pair of eyes looking out of the wrong side (a hatch off to one side now). A line
   in a shade of the body's black is gone at the game's size: the Crusher's grille is steel. The Adbot's blow
   is the crystal flats' shard drawn as its own, an advertisement's amber flash (`GLProjectileRenderers.only`,
-  a thrower past 127 again).
+  a thrower past 127 again). Redrawn with poses of their own since: *What the Metropolis's five taught,
+  redrawn*, below.
 
 ### A mob's own poses (`mob_kit.py`)
 
@@ -204,7 +205,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's, the Tangle's, the Aerie's and the Shogunate's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's, the Tangle's, the Aerie's, the Shogunate's and the Metropolis's the next (below), so that all seventy draw their own, on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -571,6 +572,36 @@ Oni, all in `generate_mobs_shogunate.py`), on the same kit:
 - **A touch a mob is known by is a thing of its land's life**: the Kappa's sumo belt and its salt thrown over the
   ring, the Tanuki's sake flask (the shop statues' tanuki always has one) and its belly drum, the Kitsune's shrine
   bib, the Oni's bath towel folded on its head and the steam off it (it has been in the hot spring a week).
+
+**What the Metropolis's five taught, redrawn** (2026-12-10: the Bitmite, the Adbot, the Mowbot, the Coolant Ooze and
+the Crusher, all in `generate_mobs_metropolis.py`, the last of the seventy), on the same kit:
+
+- **Three machines with faces on a box are one family**: the Adbot's screen, the Crusher's press and the Bitmite's first
+  head (a block with a faceplate) read alike, a pink robot among the bugs. Keep them apart by shape before face: the
+  screen square with ears and rotors, the press wide with a jaw, the bug's head round with curved pincers.
+- **A box in profile is a fridge with a light**: turned three-quarters toward the way it goes, its face (two eyes, the
+  grin) on a front face and a side face a tone darker behind it, the Crusher walks with its face showing.
+- **A crusher's jaw is a bulldog's**: a few big teeth over a dark maw, the plate wider than the box (an underbite), its
+  teeth before the box's and a tusk at each corner. Seven small teeth in a row were a dotted line, and a V brow drawn as
+  a filled plate a slab: a band of steel in a V, notched into the visor so its light is two slanted eyes.
+- **A rider and its smoke eat the frame's top** (the gull on the Crusher's lid, the stacks' puffs): its alarm spreads
+  its wings back, not up, the puffs stay low, the heave is small. `tops.py` found the smoke, not the gull.
+- **A screen's face is the screen**: pixel eyes under brows and a grin in the screen's own dark on its amber, a ticker of
+  bars under it, a glitch keyed on the pose (a band slipped, its edges magenta and cyan) and a wink at idle's peak, a
+  white flash and blaring speakers at the strike. From behind, a cover with a screw at each corner and a vent low in it:
+  a barcode beside a vent was two marks, a face.
+- **A slime is a dome, not a cone** (a cone was an onion); its eyes of light want a dark socket ring, or their halos wash
+  to white blobs; and from behind its eyes' light seen through the jelly is its back's one thing of the front. What it
+  swallowed, inside it and mixed a third toward its green (a worker's hard hat), says jelly better than gloss. Drips
+  drawn inside its outline were little shields: it drools from its maw instead.
+- **A wheeled thing tips about whichever wheel stays down**: the Mowbot rears about its back wheel and slams about its
+  front one; tipped about the back both ways, its front wheel sank through the ground at the strike.
+- **A bug's wing case from behind is one dome**: two lobes with a seam down them were a rump. Its legs head-on are three
+  kinds, not three of one: the fore pair over the head's lower corners (drawn after it, or the head hides them), the
+  middle splayed wide, the hind up behind, their lower parts diverging (parallel, they were a ladder: the Tangle's cage
+  again). In profile its knees stand up past its body, or the legs are a table's.
+- **At night a lit part carries a mob**: the Mowbot's lens has a small halo standing, the Bitmite's feelers blink, the
+  Adbot's rim is neon; the Crusher's yellow and the Ooze's acid green carry themselves.
 
 ## Poses: nobody is still
 
