@@ -193,6 +193,49 @@ What is a mob's own:
   is the crystal flats' shard drawn as its own, an advertisement's amber flash (`GLProjectileRenderers.only`,
   a thrower past 127 again).
 
+### A mob's own poses (`mob_kit.py`)
+
+Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, the standing picture
+stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
+Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
+`generate_mobs_citadel.py`) were the first redrawn with poses of their own, on a kit of their own,
+`scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet moved). What it taught:
+
+- **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
+  then the function's own), and `g.k(stand, idle_in, idle_peak, ready=, strike=, walk=)` is a value a pose: a
+  crouch, a stretch, a lean, a head's tilt, a jaw's gape, a wing's angle. One drawing, moved by six numbers, is
+  what keeps the four facings and eight columns one creature; drawing code branched by pose drifts apart.
+- **Lay a body out in its own frame** (`frame_at(x, y, d * lean, d, k)`: turned, mirrored for the facing,
+  scaled), and **the head in a frame of its own at the neck**, so a tilt, a loll, a gape or a size up is one
+  argument. A fixed weapon (the Scarecrow's crossbar) swings about the chest in a frame of its own: the whole
+  figure turned about its hips to swing it looked like falling over.
+- **The walk is 1, 2, 3, 2**: frames 1 and 3 the two extremes (a runner's bound stretched out, then gathered in;
+  a lumberer's weight over one foot, then the other), frame 2 the passing frame, drawn a unit higher.
+- **Idle is one or two small things**, as for the roster: a sniff (the head dips, then lifts and the ears
+  perk), a honk with the head thrown back, a belly that swells and a club tapped on the shoulder, a head that
+  lolls and embers that flare, a tail's tip, a crow looking down and then cawing.
+- **Ready is another silhouette**: crouched, the striking part drawn back (a head pulled down to snarl, a neck
+  coiled over the back, a club heaved up behind the head), hackles and fur stood up (`lock`s that grow), the
+  mouth open. **The strike throws that part out** to its reach (jaws, a bill on a straight neck, the bar swung
+  down, the club on the ground), with the kit's mark at the end of the blow: `snap` for a bite or a peck,
+  `slash` for a swing, `dust` where a club lands. The game lunges the figure 3.2 units toward its aim itself.
+- **Head-on a strike cannot go forward**: the head comes nearer (a size bigger, lower), the jaws wide, paws or
+  wings thrown up either side of it. **From behind**, the mark goes up the screen beside the head, and the head
+  ducks out of sight to bite.
+- **Reach is the commonest fail, and it is the back that fails**: a runner lunging forward swings its tail out
+  behind (the rat's reached 28 units in its strike). Keep a mark's middle within 21 of the frame's middle and
+  its radius under 3. And a hat, a crow on it and a lolling head reach the frame's top: measure every frame.
+- **From behind, nothing round in the middle of a round rump**: a tail stub pointing at the camera from its
+  middle read as a tooth, then as worse; dark marks on a rump read as a face. A brush off to one side.
+- **What makes it clearly better at the game's size is weight, not detail**: the kit's `mass` is lined 1.3
+  units (the kit's `cel` is 1.0) with a shadow band 2 units deep a quarter step darker than `shade`, a rim of
+  light, and a gloss; a head a size up; and **one touch of personality a mob**: the rat's bitten ear and scruffy
+  cheeks, the goose's scowl and the teeth in its bill, the crow on the scarecrow's hat, the ogre's gold earring
+  and studded club, the badger's hackles. At 4x such weights look heavy; at 150 pixels they are right.
+- **Judge at the game's size**: `sprite_review.py --chars mob_x --against <old sheets>`, `--lint` (read every
+  line: piped through `tail`, a FAIL scrolls past), and the golden frames' `mobs_<zone>_<land>` for each land
+  (the camp's `area`: the Citadel's are `orchards`, `fields`, `pasture`, `woodlot`, `heath`).
+
 ## Poses: nobody is still
 
 Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as

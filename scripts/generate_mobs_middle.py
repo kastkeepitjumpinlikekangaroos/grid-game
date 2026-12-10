@@ -9,7 +9,9 @@ Three of them here, none on the humanoid rig and none with the roster's face:
 
 - the Shambler, a risen corpse twice a player's width: a hump higher than its head, the head
   hanging off its chest with its jaw open, arms to its knees, the top of a tombstone in its back;
-- the Giant Rat, low and long: round pink ears, a pink tail in the air, buck teeth, red eyes;
+- the Giant Rat, low and long: round pink ears (a bite out of one), a pink tail in the air, buck teeth,
+  red eyes under a scowl, scruffy cheeks; it lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
+  poses*), sniffing and sitting up as it stands, bounding as it runs, and nipping with a lunge;
 - the Scrap Drone, a hull the size of a head hanging in the air under a rotor: one red eye,
   a hazard stripe, a patch of rust, a claw dangling under it.
 
@@ -28,6 +30,7 @@ from sprite_base import (
     leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
     sparkle, star, stroke, xform,
 )
+from mob_kit import Gait, bead, brow, fang, frame_at, lock, mass, oval, snap, spline
 
 
 class _ShadeOf(object):
@@ -54,16 +57,6 @@ def _coat(shapes, marks, sh=(1.2, 1.0)):
     out = []
     for mark, col in marks:
         out += [(mark, col), (_ShadeOf(shapes, sh, mark), shade(col))]
-    return out
-
-
-def _cubic(p0, p1, p2, p3, n=9):
-    """Points along a curve from p0 to p3 pulled toward p1 and then p2: a tail with two bends in it."""
-    out = []
-    for i in range(n + 1):
-        t = i / float(n)
-        a, b, c, e = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3
-        out.append((a * p0[0] + b * p1[0] + c * p2[0] + e * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + e * p3[1]))
     return out
 
 
@@ -301,143 +294,294 @@ def draw_mob_shambler(draw, ox, oy, direction, frame):
 # low, the rump beyond it and darker) and leaving it (the rump and the tail nearest, the ears
 # over the back). A warm mid grey with a dark back and a pale belly holds on the Citadel's
 # grass, its wheat and its ploughed earth; the pink of the ears, the tail and the paws is what
-# says rat.
-RAT = (146, 134, 140)
-RAT_DK = (102, 92, 108)
-RAT_BELLY = (234, 224, 216)
-RAT_PINK = (248, 164, 176)
-RAT_NOSE = (232, 96, 122)
-RAT_EYE = (232, 40, 52)
+# says rat. Drawn chibi: a head as big as its body, two great round ears (a bite out of the near
+# one), a scowl over a red eye, two yellow buck teeth, its hackles a crest of tufts. It sniffs and
+# sits up when it stands; it scurries in a bound, stretched out and gathered in turn; drawn back,
+# it crouches with its hackles up, its ears flat and its teeth bared, its tail stiff in the air;
+# and it nips with a lunge, jaws wide and fore paws thrown out.
+RAT = (150, 138, 146)
+RAT_DK = (86, 76, 98)
+RAT_BELLY = (236, 226, 218)
+RAT_PINK = (250, 166, 178)
+RAT_PINK_DK = (214, 112, 134)
+RAT_NOSE = (236, 92, 122)
+RAT_EYE = (236, 36, 52)
 RAT_LID = (52, 30, 46)
+RAT_TOOTH = (252, 236, 186)
+RAT_MOUTH = (124, 34, 56)
 
 
-def _rat_tail(draw, pts, w0=2.0, w1=0.8):
+def _rat_tail(draw, pts, w0=2.2, w1=0.7):
+    """The tail, pink, tapering, ringed with darker scales along it."""
+    pts = spline(pts, closed=False, n=4)
     n = len(pts)
-    cel(draw, Limb(pts, [w0 + (w1 - w0) * i / (n - 1.0) for i in range(n)]), RAT_PINK, sh=(0.5, 0.5), lw=0.7)
+    ws = [w0 + (w1 - w0) * i / (n - 1.0) for i in range(n)]
+    cel(draw, Limb(pts, ws), RAT_PINK, sh=(0.5, 0.6), lw=0.7)
+    for i in range(2, n - 2, 2):
+        (x0, y0), (x1, y1) = pts[i - 1], pts[i + 1]
+        tx, ty = x1 - x0, y1 - y0
+        ln = math.hypot(tx, ty) or 1.0
+        nx, ny = -ty / ln * ws[i] * 0.9, tx / ln * ws[i] * 0.9
+        x, y = pts[i]
+        stroke(draw, [(x + nx, y + ny), (x - nx, y - ny)], 0.45, RAT_PINK_DK)
 
 
-def _rat_ear(draw, x, y, k=1.0, far=False, back=False):
-    """A round ear, pink all through: darker in its cup, or greyed on its back."""
-    pink = RAT_PINK if not far else shade(RAT_PINK, 1.0)
+def _rat_ear(draw, x, y, k=1.0, far=False, back=False, notch=False, flat=0.0, d=1):
+    """A great round ear, pink all through: darker in its cup, or the coat's grey on its back. `notch`: a bite
+    out of its rim (it has been in fights). `flat` lays it back along the head (ready)."""
+    rx, ry = 5.3 * k * (1.0 + flat * 0.25), 5.7 * k * (1.0 - flat * 0.35)
+    pts = oval(x, y, rx, ry, d * flat * 30.0, n=28)
+    if notch:
+        i = 21 + (2 if d > 0 else -2)                    # a V bitten out of the rim, up and toward the face
+        pts[i] = (x + (pts[i][0] - x) * 0.5, y + (pts[i][1] - y) * 0.5)
+    shape = [Poly(pts)]
     if back:
-        cel(draw, Ell(x, y, 5.3 * k, 5.7 * k), mix(RAT_PINK, RAT, 0.45), sh=(0.8, 0.8))
+        mass(draw, shape, mix(RAT_PINK, RAT, 0.5), sh=(1.28, 1.28), hi=None, line_col=ink(RAT), lw=1.04)
         return
-    cel(draw, Ell(x, y, 5.3 * k, 5.7 * k), pink, sh=None)
-    Ell(x + 0.3, y + 0.5, 3.4 * k, 3.8 * k).draw(draw, fill=shade(pink, 1.1))
+    pink = RAT_PINK if not far else shade(RAT_PINK, 1.0)
+    cup = Poly(oval(x + 0.4 * d, y + 0.6, rx * 0.62, ry * 0.66, d * flat * 30.0))
+    mass(draw, shape, pink, sh=None, hi=None, lw=1.04, line_col=ink(RAT), patches=[(cup, RAT_PINK_DK, shade(RAT_PINK_DK))])
 
 
-def _rat_eye(draw, x, y, r=1.6):
-    Ell(x, y, r + 0.7, r + 0.7).draw(draw, fill=RAT_LID)
-    Ell(x, y, r, r).draw(draw, fill=RAT_EYE)
-    Ell(x - r * 0.35, y - r * 0.4, r * 0.4, r * 0.4).draw(draw, fill=(255, 236, 236))
+def _rat_eye(draw, x, y, r=1.6, side=1, glare=1.0):
+    """A small red eye in a dark lid, a hot glint in it, and a brow drawn down over it toward the snout (`side`)."""
+    bead(draw, x, y, r, RAT_EYE, ring=RAT_LID, glint=(255, 236, 236))
+    Ell(x + r * 0.4, y + r * 0.4, r * 0.18, r * 0.18).draw(draw, fill=(255, 190, 190))
+    brow(draw, x - side * 2.4, y - 2.8 * glare, x + side * 2.2, y - 1.0, 1.0, 0.35, RAT_LID)
 
 
 def _rat_foot(draw, x, y, d=0, r=2.5, far=False):
-    cel(draw, Ell(x + d * 1.0, y, r, r * 0.58), RAT_PINK if not far else shade(RAT_PINK, 1.0), sh=(0.0, 0.5), lw=0.7)
+    """A pink paw, its toes splayed."""
+    col = RAT_PINK if not far else shade(RAT_PINK, 1.0)
+    cel(draw, Ell(x + d * 1.0, y, r, r * 0.6), col, sh=(0.0, 0.5), lw=0.7)
+    for k in ((-1, 0, 1) if not d else (0, 1)):
+        tx = x + (k * r * 0.6 if not d else d * (r + 0.6 - k * 1.0))
+        Ell(tx, y + r * 0.35, 0.55, 0.45).draw(draw, fill=shade(col, 1.2))
 
 
-def _rat_hackles(pts):
-    """Tufts of fur standing off its back, each (root, tip, root): a rat with its hackles up is
-    not a pet mouse."""
-    return [Poly(list(t)) for t in pts]
+def _rat_head_side(draw, hx, hy, d, tilt, gape, k=1.0):
+    """The head in profile about (hx, hy): a big round skull and a long snout, the dark cap down its back, its
+    jaw pale; the buck teeth under the tip of the snout and the lower jaw swung open `gape`."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    if gape > 0.3:
+        Poly(at([(2.6, 2.6), (9.4, 2.8), (9.0, 4.2 + gape * 1.4), (2.6, 5.0 + gape)])).draw(draw, fill=RAT_MOUTH)
+        jaw = Poly(at([(-2.0, 3.6), (4.0, 3.8 + gape * 0.6), (8.6, 3.6 + gape * 1.6), (8.4, 5.2 + gape * 1.8), (2.6, 6.8 + gape * 0.8),
+                       (-2.4, 6.0)]))
+        mass(draw, jaw, RAT_BELLY, sh=(0.96, 0.96), hi=None, lw=1.04, line_col=ink(RAT))
+        (fx, fy), (tx, ty) = at([(7.6, 3.6 + gape * 1.6), (7.8, 1.4 + gape * 1.6)])
+        fang(draw, fx, fy, tx - fx, ty - fy, 0.75, RAT_TOOTH)
+    skull = [Poly(at(oval(0.0, 0.0, 7.0, 6.2))),
+             Poly(at(spline([(0.6, -5.8), (5.6, -3.8), (9.2, -1.2), (10.6, 1.0), (9.8, 2.8), (6.0, 3.6), (0.0, 5.8)], closed=False, n=4))),
+             Poly(at(lock(-3.6, 3.0, -3.6, 2.4, 1.9, 0.3))), Poly(at(lock(-1.0, 4.6, -2.6, 3.4, 1.7, 0.3)))]
+    cap = Poly(at([(-8.0, -9.0), (12.0, -9.0), (12.0, -0.6), (6.0, -2.6), (0.0, -2.8), (-8.0, -1.6)]))
+    cheek = Poly(at([(-3.0, 2.6), (4.0, 2.0), (12.0, 2.0), (12.0, 9.0), (-3.0, 9.0)]))
+    (gx, gy), = at([(-1.8, -3.6)])
+    mass(draw, skull, RAT, sh=(1.6, 1.6), hi=(0.84, 0.84), gloss=(gx, gy, 2.4, 1.2),
+         patches=[(cap, RAT_DK, shade(RAT_DK, 0.8)), (cheek, RAT_BELLY, shade(RAT_BELLY, 0.9))])
+    # the buck teeth, two long yellow chisels under the snout's tip
+    (rx, ry), (tx, ty) = at([(8.2, 2.8), (8.3, 5.2 + gape * 0.2)])
+    cel(draw, Limb([(rx, ry), (tx, ty)], [1.3, 1.15]), RAT_TOOTH, sh=None, lw=0.5)
+    stroke(draw, [((rx + tx) / 2.0 + 0.1, ry + 0.4), ((rx + tx) / 2.0 + 0.1, ty - 0.2)], 0.35, shade(RAT_TOOTH, 1.6))
+    for (u, v) in ((-1.0, 6.0), (0.8, 7.8), (-2.4, 3.4)):
+        (w0x, w0y), (w1x, w1y) = at([(7.6, 1.8), (u, v)])
+        stroke(draw, [(w0x, w0y), (w1x + (w0x - w1x) * 0.0, w1y)], 0.45, RAT_LID)
+    (nx_, ny_), = at([(10.4, 0.8)])
+    cel(draw, Ell(nx_, ny_, 1.8 * k, 1.5 * k), RAT_NOSE, sh=None, lw=0.6)
+    Ell(nx_ - 0.5, ny_ - 0.5, 0.6, 0.4).draw(draw, fill=(255, 210, 220))
+    (ex, ey), = at([(3.4, -1.0)])
+    _rat_eye(draw, ex, ey, 1.85 * k, d)
+
+
+def _rat_side(draw, g, cx, base, d):
+    step = g.step
+    # the bound: stretched out (frame 1), passing over (2, up), gathered in (3); crouched to nip, then thrown out
+    stretch = g.k(0.0, 0.0, -0.8, ready=-2.2, strike=1.8, walk=1.8 * step)
+    crouch = g.k(0.0, 0.0, -0.4, ready=2.2, strike=-0.6, walk=-1.0 if g.passing else (0.4 if step < 0 else 0.0))
+    lean = g.k(0.0, -4.0, -12.0, ready=5.0, strike=-6.0, walk=-4.0 * step)       # rearing up to sniff at idle's peak
+    arch = g.k(1.0, 1.0, 1.1, ready=1.9, strike=1.3, walk=1.0 - 0.5 * step)
+    bx = cx - d * (3.0 + (1.0 if g.strike else 0.0))
+    by = base - 10.6 + crouch
+    at = frame_at(bx, by, d * lean, d)
+    # the tail, up behind in a whip: stiff and high drawn back, lashed flat in the strike
+    whip = g.k(0.0, 0.6, 1.2, ready=-1.0, strike=1.6, walk=step)
+    if g.ready:
+        tail = [(-12.0, -1.0), (-16.6, -6.0), (-17.4, -13.0), (-15.6, -19.0 - whip), (-12.6, -22.0)]
+    elif g.strike:
+        tail = [(-12.0, 0.0), (-15.6, -2.0), (-17.6, -6.4), (-17.6, -11.0), (-15.4, -15.2)]
+    else:
+        tail = [(-12.0, 0.0), (-16.4, 1.4 + whip), (-18.4, -4.0), (-17.4, -10.2 + whip), (-14.0 - whip, -15.4)]
+    _rat_tail(draw, at(tail))
+
+    def leg(near, front):
+        col = RAT if near else shade(RAT, 0.9)
+        u0 = (6.0 + stretch * 0.6 if front else -6.8 - stretch * 0.3) + (0.0 if near else 1.6)
+        (hx0, hy0), = at([(u0, 3.0)])
+        if g.strike and front:
+            fx, fy = hx0 + d * (5.6 if near else 4.0), base - (5.6 if near else 4.4)
+        elif g.strike:
+            fx, fy = hx0 - d * (5.0 if near else 3.6), base
+        elif g.ready:
+            fx, fy = hx0 + d * (1.2 if front else -1.8), base
+        elif g.idle and front and g.t == 2:
+            fx, fy = hx0 + d * 2.0, base - (3.4 if near else 2.8)          # sat up, its fore paws lifted
+        else:
+            sw = (stretch * 1.6 if front else -stretch * 1.4) + (0.6 * step if near else -0.6 * step)
+            fx = hx0 + d * sw
+            fy = base - (1.2 if (g.passing and front == near) else 0.0) - (0.0 if near else 0.6)
+        if front:
+            cel(draw, Limb([(hx0, hy0), (fx, fy - 1.6)], [2.4, 1.8]), col, sh=(0.6, 0.0), lw=0.8)
+            _rat_foot(draw, fx, fy - 1.0, d, r=2.5, far=not near)
+        else:
+            knee = (hx0 - d * 1.6, (hy0 + fy) / 2.0 + 0.4)
+            cel(draw, Limb([(hx0, hy0 - 1.0), knee, (fx, fy - 1.6)], [3.4, 2.4, 1.8]), col, sh=(0.6, 0.0), lw=0.8)
+            _rat_foot(draw, fx, fy - 1.0, d, r=3.0, far=not near)
+
+    leg(False, False)
+    leg(False, True)
+    body = [Poly(at(oval(-5.4, 0.4, 9.4 + stretch * 0.3, 8.0 + g.breath * 0.3))), Poly(at(oval(4.0 + stretch * 0.6, 1.4, 7.4, 6.6)))]
+    for (u, h) in ((-9.0, 2.6), (-4.6, 3.6), (-0.4, 3.0)):
+        top = -7.6 if u < -2.0 else -6.6
+        body.append(Poly(at(lock(u, top + 1.4, -1.6 - h * 0.3 * arch, -h * arch, 1.9, 0.4))))
+    saddle = Poly(at([(-18.0, -24.0), (16.0, -24.0), (16.0, -3.6), (6.0, -4.2), (-4.0, -4.6), (-12.0, -2.4), (-18.0, 0.0)]))
+    under = Poly(at([(14.0, 3.6), (4.0, 4.6), (-6.0, 4.8), (-11.0, 4.0), (-11.0, 14.0), (14.0, 14.0)]))
+    (gx, gy), = at([(-7.6, -4.4)])
+    mass(draw, body, RAT, sh=(1.92, 2.08), hi=(0.84, 1.12), gloss=(gx, gy, 3.6, 1.4),
+         patches=[(saddle, RAT_DK, shade(RAT_DK, 0.8)), (under, RAT_BELLY, shade(RAT_BELLY, 0.9))])
+    leg(True, False)
+    leg(True, True)
+    hdx = 11.2 + stretch * 1.1
+    hdy = g.k(-1.4, -2.0, -3.0, ready=0.4, strike=-0.6) + (0.6 if g.walking and not g.passing else 0.0)
+    tilt = g.k(0.0, -6.0, -8.0, ready=6.0, strike=-4.0)
+    gape = g.k(0.0, ready=1.0, strike=2.2)
+    (hx, hy), = at([(hdx, hdy)])
+    flat = g.k(0.0, ready=1.0, strike=0.6)
+    perk = g.k(0.0, -0.4, -1.0)
+    hat = frame_at(hx, hy, d * (tilt + lean), d)
+    (fx_, fy_), (nx_, ny_) = hat([(-0.8 - flat * 2.4, -7.4 + perk + flat * 2.0), (-5.0 - flat * 3.0, -6.8 + perk + flat * 2.4)])
+    _rat_ear(draw, fx_, fy_, 0.96, far=True, flat=flat, d=d)
+    _rat_head_side(draw, hx, hy, d, tilt + lean, gape, 1.12)
+    _rat_ear(draw, nx_, ny_, 1.12, notch=True, flat=flat, d=d)
+    if g.strike:
+        (sx, sy), = hat([(10.2, 4.2)])
+        snap(draw, sx, sy, 0.0 if d > 0 else 180.0, r=2.6, col=(255, 244, 226))
+
+
+def _rat_face(draw, g, hx, hy, k, gape, flat):
+    """The head coming at the camera: a big round skull with the dark stripe down its crown, a pale muzzle tapering
+    down at us, the pink nose on its tip and the buck teeth under it, red eyes scowling either side."""
+    for s in (-1, 1):
+        _rat_ear(draw, hx + s * (8.2 + flat * 2.6) * k, hy - (6.2 - flat * 2.4) * k, k, notch=(s < 0), flat=flat, d=s)
+    skull = [Poly(oval(hx, hy, 9.4 * k, 7.6 * k)),
+             Poly(spline([(hx - 6.6 * k, hy + 1.6 * k), (hx - 3.0 * k, hy + 7.4 * k), (hx, hy + 8.8 * k), (hx + 3.0 * k, hy + 7.4 * k),
+                          (hx + 6.6 * k, hy + 1.6 * k)], closed=False, n=4))]
+    # scruffy cheeks: tufts of fur standing out either side of the jaw, which widen the face
+    for s in (-1, 1):
+        for (v, dx, dy) in ((0.8, 4.0, 0.6), (3.4, 3.4, 2.4)):
+            skull.append(Poly(lock(hx + s * 8.0 * k, hy + v * k, s * dx * k, dy * k, 1.8 * k, 0.3)))
+    stripe = Poly([(hx - 4.4 * k, hy - 9.0 * k), (hx + 4.4 * k, hy - 9.0 * k), (hx + 2.4 * k, hy - 2.6 * k), (hx + 1.0 * k, hy + 2.6 * k),
+                   (hx - 1.0 * k, hy + 2.6 * k), (hx - 2.4 * k, hy - 2.6 * k)])
+    muzzle = Poly([(hx - 12.0 * k, hy + 3.2 * k), (hx - 4.4 * k, hy + 2.6 * k), (hx, hy + 3.8 * k), (hx + 4.4 * k, hy + 2.6 * k),
+                   (hx + 12.0 * k, hy + 3.2 * k), (hx + 12.0 * k, hy + 12.0 * k), (hx - 12.0 * k, hy + 12.0 * k)])
+    if gape > 0.3:
+        Poly(oval(hx, hy + 8.6 * k + gape * 0.8, 2.8 * k, 1.4 * k + gape * 0.9)).draw(draw, fill=RAT_MOUTH)
+        fang(draw, hx - 1.4 * k, hy + 9.6 * k + gape * 1.6, 0.1, -1.6, 0.6, RAT_TOOTH)
+        fang(draw, hx + 1.4 * k, hy + 9.6 * k + gape * 1.6, -0.1, -1.6, 0.6, RAT_TOOTH)
+    mass(draw, skull, RAT, sh=(1.92, 1.6), hi=(0.84, 0.84), gloss=(hx - 4.0 * k, hy - 3.6 * k, 2.6 * k, 1.2 * k),
+         patches=[(stripe, RAT_DK, shade(RAT_DK, 0.8)), (muzzle, RAT_BELLY, shade(RAT_BELLY, 0.9))])
+    teeth = Poly([(hx - 2.0 * k, hy + 7.0 * k), (hx + 2.0 * k, hy + 7.0 * k), (hx + 1.8 * k, hy + 10.0 * k + gape * 0.3),
+                  (hx - 1.8 * k, hy + 10.0 * k + gape * 0.3)])
+    cel(draw, teeth, RAT_TOOTH, sh=None, lw=0.5)
+    stroke(draw, [(hx, hy + 7.6 * k), (hx, hy + 9.6 * k + gape * 0.3)], 0.4, shade(RAT_TOOTH, 1.8))
+    for s in (-1, 1):
+        for (u, v) in ((11.8, 3.4), (11.4, 7.0), (9.4, 9.6)):
+            stroke(draw, [(hx + s * 3.0 * k, hy + 5.6 * k), (hx + s * u * k, hy + v * k)], 0.45, RAT_LID)
+    cel(draw, Ell(hx, hy + 6.2 * k, 2.2 * k, 1.7 * k), RAT_NOSE, sh=None, lw=0.6)
+    Ell(hx - 0.6 * k, hy + 5.6 * k, 0.7 * k, 0.45 * k).draw(draw, fill=(255, 210, 220))
+    for s in (-1, 1):
+        _rat_eye(draw, hx + s * 4.6 * k, hy - 0.4 * k, 1.8 * k, -s)
+
+
+def _rat_front(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.0, -0.6, ready=1.6, strike=-0.4, walk=-0.8 if g.passing else 0.0)
+    arch = g.k(1.0, 1.0, 1.1, ready=1.9, strike=1.3)
+    # the tail whipping in the air over it all, beyond the back
+    whip = g.k(0.0, 0.8, 1.6, ready=-2.0, strike=2.0, walk=step * 1.4)
+    _rat_tail(draw, [(cx + 5.0, base - 20.0), (cx + 13.0, base - 17.4), (cx + 18.0, base - 23.0 + whip), (cx + 14.6 + whip, base - 30.0 - whip * 0.5),
+                     (cx + 9.0 + whip, base - 33.0 + abs(whip) * 0.4)])
+    by = base - 17.0 + crouch
+    rump = [Poly(oval(cx, by, 11.4, 9.4))]
+    rump += [Poly(lock(cx + u, by - 7.4 + abs(u) * 0.12, u * 0.12, -h * arch, 1.9, 0.3)) for (u, h) in ((-5.0, 2.8), (-0.6, 3.6), (3.8, 2.8))]
+    mass(draw, rump, RAT_DK, sh=(1.92, 1.6), hi=(0.84, 0.84))
+    for s in (-1, 1):
+        _rat_foot(draw, cx + s * 11.4, base - 3.9, r=2.7, far=True)
+        cel(draw, Ell(cx + s * 9.0, base - 8.4 + crouch * 0.5, 4.8, 5.8), shade(RAT, 0.7), sh=(0.6, 0.6))
+    mass(draw, [Poly(oval(cx, base - 7.4 + crouch * 0.5, 8.4, 6.2))], RAT, sh=(1.6, 1.6), hi=None,
+         patches=[(Poly(oval(cx, base - 5.6 + crouch * 0.5, 5.6, 4.8)), RAT_BELLY)])
+    for s in (-1, 1):
+        if g.strike:
+            px, py = cx + s * 13.4, base - 15.4
+            cel(draw, Limb([(cx + s * 6.4, base - 8.0), (cx + s * 11.0, base - 11.0), (px, py)], [2.6, 2.4, 2.1]), RAT, sh=None, lw=0.8)
+            _rat_foot(draw, px + s * 0.4, py - 0.8, r=3.0)
+            for kk in (-1, 0, 1):
+                fang(draw, px + s * 0.4 + kk * 1.3, py - 1.6, kk * 0.4, -1.6, 0.4, RAT_TOOTH)
+            continue
+        fwd = step * s
+        lift = 1.4 if fwd < 0 else 0.0
+        if g.idle and g.t == 2:
+            lift = 2.4
+        _rat_foot(draw, cx + s * 5.8, base - 1.5 - lift, r=2.8)
+    k = g.k(1.08, ready=1.08, strike=1.2)
+    hx = cx + step * 0.6
+    hy = base - 12.6 + g.k(0.0, -0.6, -1.4, ready=1.6, strike=-1.6) + (0.6 if g.walking and not g.passing else 0.0)
+    _rat_face(draw, g, hx, hy, k, g.k(0.0, ready=1.2, strike=2.6), g.k(0.0, ready=1.0, strike=0.5))
+    if g.strike:
+        snap(draw, hx + 6.4, hy + 11.4, 70.0, r=2.6, col=(255, 244, 226))
+
+
+def _rat_back(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.0, -0.4, ready=1.4, strike=-0.4, walk=-0.8 if g.passing else 0.0)
+    arch = g.k(1.0, 1.0, 1.1, ready=1.9, strike=1.3)
+    # beyond the back: the head's crown and its two great ears, laid back to nip and down to bite
+    flat = g.k(0.0, ready=1.0, strike=0.6)
+    hy = base - 21.2 + g.k(0.0, -0.4, -1.0, ready=1.8, strike=3.2) + (0.4 if g.walking and not g.passing else 0.0)
+    hx = cx + step * 0.6
+    for s in (-1, 1):
+        _rat_ear(draw, hx + s * (7.6 + flat * 2.4), hy - 2.4 + flat * 2.0, 0.94, back=True, flat=flat, d=s)
+    mass(draw, [Poly(oval(hx, hy, 7.6, 6.0))], RAT_DK, sh=(1.6, 1.28), hi=None)
+    if g.strike:
+        snap(draw, cx + 12.4, base - 30.6, -70.0, r=2.6, col=(255, 244, 226))
+    for s in (-1, 1):
+        lift = 1.4 if step * s < 0 else 0.0
+        if g.strike:
+            lift = 2.2
+        _rat_foot(draw, cx + s * 10.6, base - 1.3 - lift, r=3.2)
+    by = base - 12.0 + crouch
+    body = [Poly(oval(cx, by, 12.2, 9.6 + g.breath * 0.3))]
+    body += [Poly(lock(cx + u, by - 8.6 + abs(u) * 0.14, u * 0.1, -h * arch, 1.9, 0.3)) for (u, h) in ((-4.4, 2.8), (0.0, 3.6), (4.4, 2.8))]
+    saddle = Poly(spline([(cx - 7.0, by - 12.0), (cx + 7.0, by - 12.0), (cx + 5.4, by - 2.0), (cx + 2.4, by + 4.0), (cx - 2.4, by + 4.0),
+                          (cx - 5.4, by - 2.0)], n=4))
+    mass(draw, body, RAT, sh=(1.92, 1.92), hi=(0.84, 0.84), gloss=(cx - 5.0, by - 5.0, 3.0, 1.2), patches=[(saddle, RAT_DK, shade(RAT_DK, 0.8))])
+    # the tail nearest, out from under the rump and along the ground, lashing; stiff in the air drawn back
+    whip = g.k(0.0, 0.8, 1.6, strike=2.0, walk=step * 1.6)
+    if g.ready:
+        tail = [(cx, by + 6.0), (cx + 4.0, by + 7.4), (cx + 9.0, by + 2.0), (cx + 9.6, by - 6.0), (cx + 7.0, by - 12.0)]
+    else:
+        tail = [(cx, by + 6.0), (cx + whip * 1.4, base - 1.4), (cx + 8.0, base - 0.8), (cx + 14.0 + whip, base - 3.2),
+                (cx + 17.4 + whip, base - 8.0 - whip)]
+    _rat_tail(draw, tail, w0=2.4)
 
 
 def draw_mob_rat(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame)
-    wag = [0.0, 1.0, 0.0, -1.0][frame]
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=(0, 0, 0, 0))
+    g = Gait(frame)
     if d:
-        # scurrying in profile: a fat rump and a low back with its hackles up, the head held low
-        # and reaching, the tail up behind in a whip, the diagonal pairs of legs moving together
-        bx = cx - d * 2.5
-        _rat_tail(draw, _cubic((bx - d * 11.0, base - 10.0), (bx - d * 19.5, base - 6.0 + wag * 1.5), (bx - d * 20.5, base - 18.0 + wag),
-                               (bx - d * 14.0, base - 24.0 - wag * 2.0)))
-        for near in (False, True):
-            off, up = (0.0, 0.0) if near else (1.6, 0.7)
-            for (lx, phase, hind) in ((6.8, 1.0, False), (-6.6, -1.0, True)):
-                sw = ph * phase * (1.0 if near else -1.0) * 2.8
-                lift = 1.0 if sw > 0 else 0.0
-                x0 = bx + d * (lx + off)
-                x1 = x0 + d * sw
-                fy = base - up - lift
-                if hind:
-                    pts, w = [(x0, base - 7.8), (x0 - d * (1.2 - sw * 0.3), base - 4.4 - up), (x1, fy - 1.6)], [2.6, 2.0, 1.6]
-                else:
-                    pts, w = [(x0, base - 8.0), (x1, fy - 1.6)], [2.1, 1.7]
-                cel(draw, Limb(pts, w), RAT if near else shade(RAT, 0.9), sh=(0.6, 0.0))
-                _rat_foot(draw, x1, fy - 1.1, d, r=3.0 if hind else 2.5, far=not near)
-        body = [Ell(bx - d * 3.6, base - 11.8, 10.2, 8.6), Ell(bx + d * 5.0, base - 10.6, 7.8, 6.8)]
-        body += _rat_hackles((((bx - d * 9.4, base - 16.6), (bx - d * 11.2, base - 21.6), (bx - d * 6.2, base - 19.6)),
-                              ((bx - d * 5.4, base - 19.4), (bx - d * 5.8, base - 23.6), (bx - d * 1.6, base - 20.2)),
-                              ((bx - d * 0.6, base - 19.6), (bx + d * 0.2, base - 22.8), (bx + d * 3.4, base - 18.2))))
-        saddle = Poly([(bx - d * 16.0, base - 32.0), (bx + d * 14.0, base - 32.0), (bx + d * 14.0, base - 14.4), (bx + d * 4.0, base - 14.6),
-                       (bx - d * 6.0, base - 15.4), (bx - d * 16.0, base - 11.6)])
-        under = Poly([(bx + d * 13.0, base - 8.4), (bx + d * 4.0, base - 6.6), (bx - d * 6.0, base - 6.0), (bx - d * 10.6, base - 7.0),
-                      (bx - d * 10.6, base), (bx + d * 13.0, base)])
-        blob(draw, body, RAT, sh=(1.2, 1.2), regions=_coat(body, [(saddle, RAT_DK), (under, RAT_BELLY)], (1.2, 1.2)))
-        hx, hy = bx + d * 11.6, base - 11.6 + (0.6 if ph else 0.0)
-        _rat_ear(draw, hx + d * 0.8, hy - 6.4, 0.9, far=True)
-        skull = [Ell(hx, hy, 6.8, 6.2), Poly([(hx + d * 2.0, hy - 5.0), (hx + d * 10.6, hy + 0.9), (hx + d * 10.2, hy + 3.4), (hx + d * 2.0, hy + 5.8)])]
-        cap = Poly([(hx - d * 8.0, hy - 10.0), (hx + d * 12.0, hy - 10.0), (hx + d * 12.0, hy + 0.2), (hx + d * 4.0, hy - 2.4), (hx - d * 8.0, hy - 3.2)])
-        jaw = Poly([(hx - d * 3.0, hy + 3.4), (hx + d * 4.0, hy + 2.4), (hx + d * 12.0, hy + 2.2), (hx + d * 12.0, hy + 9.0), (hx - d * 3.0, hy + 9.0)])
-        # the buck teeth hang under the tip of the snout
-        cel(draw, Poly([(hx + d * 7.6, hy + 2.8), (hx + d * 9.8, hy + 2.8), (hx + d * 9.3, hy + 6.2), (hx + d * 7.9, hy + 6.2)]), TOOTH, sh=None, lw=0.6)
-        blob(draw, skull, RAT, sh=(1.0, 1.0), regions=_coat(skull, [(cap, RAT_DK), (jaw, RAT_BELLY)], (1.0, 1.0)))
-        for (u, v) in ((-1.0, 6.4), (0.4, 8.0)):
-            stroke(draw, [(hx + d * 7.4, hy + 2.2), (hx + d * u, hy + v)], 0.45, RAT_LID)
-        cel(draw, Ell(hx + d * 10.6, hy + 1.7, 1.8, 1.6), RAT_NOSE, sh=None, lw=0.6)
-        _rat_eye(draw, hx + d * 3.4, hy - 1.0)
-        stroke(draw, [(hx + d * 0.8, hy - 3.6), (hx + d * 5.4, hy - 2.2)], 0.9, RAT_LID)
-        _rat_ear(draw, hx - d * 2.8, hy - 6.8)
-        return
-    if back:
-        # running away: the round rump and the tail nearest, the hackles down its back, the head
-        # and the ears beyond the top of it
-        for s in (-1, 1):
-            _rat_ear(draw, cx + s * 7.6, base - 23.4, 0.92, back=True)
-        cel(draw, Ell(cx, base - 20.6, 7.4, 5.8), RAT_DK, sh=(1.0, 0.8))
-        for s in (-1, 1):
-            lift = 1.2 if ph * s < 0 else 0.0
-            _rat_foot(draw, cx + s * 10.6, base - 1.3 - lift, r=3.2)
-        body = [Ell(cx, base - 12.0, 12.0, 9.6), Ell(cx - 7.4, base - 7.2, 5.4, 5.8), Ell(cx + 7.4, base - 7.2, 5.4, 5.8)]
-        body += _rat_hackles((((cx - 4.6, base - 20.0), (cx - 3.6, base - 24.6), (cx - 0.8, base - 21.0)),
-                              ((cx - 0.6, base - 21.2), (cx + 1.4, base - 25.4), (cx + 3.8, base - 20.4))))
-        saddle = Poly([(cx - 7.0, base - 27.0), (cx + 7.0, base - 27.0), (cx + 5.4, base - 14.0), (cx + 2.4, base - 8.0), (cx - 2.4, base - 8.0),
-                       (cx - 5.4, base - 14.0)])
-        blob(draw, body, RAT, sh=(1.2, 1.2), regions=_coat(body, [(saddle, RAT_DK)], (1.2, 1.2)))
-        _rat_tail(draw, _cubic((cx, base - 9.0), (cx + wag * 2.0, base - 0.6), (cx + 12.0, base + 1.0), (cx + 17.5 + wag, base - 8.0 - wag * 2.0)), w0=2.2)
-        return
-    # coming at the camera: the head low and biggest, ears wide either side of it, the snout
-    # pointing down at the lens with the teeth under it; the back rises beyond it, darker, its
-    # hackles up, the haunches either side, and the tail whips in the air over it all
-    _rat_tail(draw, _cubic((cx + 5.0, base - 21.0), (cx + 15.0, base - 16.0), (cx + 19.0, base - 25.0 + wag), (cx + 12.0 + wag * 1.5, base - 31.0 - wag)))
-    rump = [Ell(cx, base - 17.0, 11.2, 9.6)]
-    rump += _rat_hackles((((cx - 5.4, base - 24.4), (cx - 4.6, base - 29.0), (cx - 1.6, base - 26.0)),
-                          ((cx - 1.4, base - 26.0), (cx + 0.6, base - 30.2), (cx + 2.8, base - 25.6))))
-    blob(draw, rump, RAT_DK, sh=(1.2, 1.0))
-    for s in (-1, 1):
-        _rat_foot(draw, cx + s * 11.4, base - 3.9, r=2.7, far=True)
-        cel(draw, Ell(cx + s * 9.0, base - 8.6, 4.6, 5.6), shade(RAT, 0.7), sh=(0.6, 0.6))
-    cel(draw, Ell(cx, base - 7.4, 8.2, 6.0), RAT, sh=(1.0, 1.0), regions=[(Ell(cx, base - 5.6, 5.4, 4.8), RAT_BELLY)])
-    for s in (-1, 1):
-        fwd = ph * s
-        fy = base - (1.3 if fwd < 0 else 0.0) + (0.4 if fwd > 0 else 0.0)
-        _rat_foot(draw, cx + s * 5.8, fy - 1.5, r=2.8)
-    hx, hy = cx, base - 12.4 + (0.6 if ph else 0.0)
-    for s in (-1, 1):
-        _rat_ear(draw, hx + s * 8.4, hy - 6.4)
-    skull = [Ell(hx, hy, 9.4, 7.4), Poly([(hx - 6.4, hy + 2.0), (hx + 6.4, hy + 2.0), (hx + 2.8, hy + 8.4), (hx - 2.8, hy + 8.4)])]
-    stripe = Poly([(hx - 4.4, hy - 9.0), (hx + 4.4, hy - 9.0), (hx + 2.4, hy - 2.4), (hx + 1.0, hy + 3.4), (hx - 1.0, hy + 3.4), (hx - 2.4, hy - 2.4)])
-    muzzle = Poly([(hx - 12.0, hy + 3.4), (hx - 4.4, hy + 2.8), (hx, hy + 4.0), (hx + 4.4, hy + 2.8), (hx + 12.0, hy + 3.4), (hx + 12.0, hy + 12.0), (hx - 12.0, hy + 12.0)])
-    cel(draw, Poly([(hx - 1.8, hy + 7.2), (hx + 1.8, hy + 7.2), (hx + 1.6, hy + 10.8), (hx - 1.6, hy + 10.8)]), TOOTH, sh=None, lw=0.6)
-    blob(draw, skull, RAT, sh=(1.2, 1.0), regions=_coat(skull, [(stripe, RAT_DK), (muzzle, RAT_BELLY)], (1.2, 1.0)))
-    stroke(draw, [(hx, hy + 7.4), (hx, hy + 10.6)], 0.4, ink(TOOTH))
-    for s in (-1, 1):
-        for (u, v) in ((11.6, 3.6), (11.0, 7.4)):
-            stroke(draw, [(hx + s * 3.0, hy + 5.6), (hx + s * u, hy + v)], 0.45, RAT_LID)
-    cel(draw, Ell(hx, hy + 6.2, 2.1, 1.7), RAT_NOSE, sh=None, lw=0.6)
-    for s in (-1, 1):
-        _rat_eye(draw, hx + s * 4.6, hy - 0.4)
-        stroke(draw, [(hx + s * 7.2, hy - 3.8), (hx + s * 2.4, hy - 2.0)], 0.9, RAT_LID)
+        _rat_side(draw, g, cx, base, d)
+    elif back:
+        _rat_back(draw, g, cx, base)
+    else:
+        _rat_front(draw, g, cx, base)
 
 
 # ===================================================================
