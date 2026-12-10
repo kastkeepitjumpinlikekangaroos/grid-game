@@ -11,6 +11,27 @@ import Glyphs._
  * on the ground. (Their songs, the sonic waves, are in Songs.)
  */
 private[render] object Booms {
+  private final val RN = 16
+  private val _rx = new Array[Float](2 * (RN + 1))
+  private val _ry = new Array[Float](2 * (RN + 1))
+
+  /** A ring of sound lying round (cx, cy) on the ground (squashed 0.86, as the boom's own), `rOut` to `rIn`, one
+    * ribbon: a ring stroked round was twice its vertices. */
+  private def ring(sb: ShapeBatch, cx: Float, cy: Float, rOut: Float, rIn0: Float, r: Float, g: Float, b: Float,
+                   a: Float): Unit = {
+    if (a <= 0.02f) return
+    val rIn = Math.max(0.5f, rIn0)
+    val n = 2 * (RN + 1)
+    var i = 0
+    while (i <= RN) {
+      val j = if (i == RN) 0 else i
+      val c = unitC(RN, j); val s = unitS(RN, j)
+      _rx(i) = cx + c * rOut; _ry(i) = cy + s * rOut * 0.86f
+      _rx(n - 1 - i) = cx + c * rIn; _ry(n - 1 - i) = cy + s * rIn * 0.86f
+      i += 1
+    }
+    sb.fillRibbon(_rx, _ry, n, r, g, b, a)
+  }
 
   // ── The Bard ──
   // The lyre's right arm, from the sound box up to its scroll; the left is its mirror
@@ -34,16 +55,20 @@ private[render] object Booms {
     val k = 1.35f * ds
     val cx = sx; val cy = sy - 6f * ds + Math.sin(phase * 0.6).toFloat * 1.2f * ds
 
-    // The boom rippling off it
+    // The boom: a burst of gold behind it beating, and two rings of it rippling out over the ground
+    val beat = loop(tick, 0.06, proj.id * 0.21)
+    val bk = if (beat < 0.25f) 1f + 0.3f * Math.sin(beat / 0.25f * Math.PI).toFloat else 1f
     var r = 0
     while (r < 2) {
       val t = loop(tick, 0.03, r * 0.5 + proj.id * 0.13)
-      val rr = (14f + 24f * t) * ds
-      sb.strokeOval(cx, cy, rr, rr * 0.86f, 4f * (1f - t) + 1.6f, 0.3f, 0.2f, 0.05f, 0.4f * (1f - t) * a, 22)
-      sb.strokeOval(cx, cy, rr, rr * 0.86f, 2.4f * (1f - t) + 0.6f, 1f, 0.9f, 0.55f, 0.8f * (1f - t) * a, 22)
+      val rr = (19f + 22f * t) * ds
+      val w = (4.2f - 2.6f * t) * ds
+      val ra = (1f - t * t) * a
+      ring(sb, cx, cy + 4f * ds, rr + w * 0.5f + 1.6f, rr - w * 0.5f - 1.6f, 0.22f, 0.06f, 0.32f, 0.9f * ra)
+      ring(sb, cx, cy + 4f * ds, rr + w * 0.5f, rr - w * 0.5f, 1f, 0.86f, 0.42f, ra)
       r += 1
     }
-    sb.fillOvalSoft(cx, cy, 26f * ds * dynGlow, 28f * ds * dynGlow, 1f, 0.85f, 0.4f, 0.26f * a, 0f, 16)
+    Bites.burst(sb, cx, cy - 1f * ds, 23f * ds * bk, 9, (phase * 0.1).toFloat, proj.id, 0.22f, 0.06f, 0.32f, 0.8f, 0.62f, 1f, a)
     frame(cx, cy, Math.sin(phase * 0.5).toFloat * 0.12f, k)
     // The ribbon tied to its right arm, streaming back
     val rn = 6
@@ -52,24 +77,21 @@ private[render] object Booms {
     sb.strokePolylineVar(_pvX, _pvY, _pvW, _pvA, rn, 0.2f, 0.04f, 0.08f)
     trailLayer(rn, 1f, 0f, 1f)
     sb.strokePolylineVar(_pvX, _pvY, _pvW, _pvA, rn, 0.82f, 0.14f, 0.2f)
-    trailLayer(rn, 0.35f, 0f, 1f)
-    sb.strokePolylineVar(_pvX, _pvY, _pvW, _pvA, rn, 0.5f, 0.25f, 0.7f)
     // The sound box
-    var n = ovalPts(0f, 6.4f, 6.6f, 3.6f, 0f, 16)
-    sb.strokePolygon(_gx, _gy, n, 2.6f, 0.25f, 0.14f, 0.03f, 0.94f * a)
+    var n = ovalPts(0f, 6.4f, 6.6f, 3.6f, 0f, 14)
+    Shafts.fillFat(sb, _gx, _gy, n, 2f, 0.22f, 0.06f, 0.32f, 0.94f * a)
     sb.fillPolygon(_gx, _gy, n, 0.74f, 0.48f, 0.2f, a)
-    n = ovalPts(0f, 5.8f, 4.6f, 2f, 0f, 14)
+    n = ovalPts(0f, 5.8f, 4.6f, 2f, 0f, 10)
     sb.fillPolygon(_gx, _gy, n, 0.55f, 0.32f, 0.12f, a)
     // The strings, ringing: each bowed out by its own blur
     var s = 0
-    while (s < 5) {
-      val x = -3.2f + s * 1.6f
+    while (s < 4) {
+      val x = -2.7f + s * 1.8f
       val blur = Math.sin(phase * 9.0 + s * 1.3).toFloat * 0.8f
       _pvX(0) = fx(x, -10.4f); _pvY(0) = fy(x, -10.4f)
       _pvX(1) = fx(x + blur, -2.6f); _pvY(1) = fy(x + blur, -2.6f)
       _pvX(2) = fx(x, 5.2f); _pvY(2) = fy(x, 5.2f)
-      sb.strokePolyline(_pvX, _pvY, 3, 1.4f, 0.35f, 0.25f, 0.1f, 0.5f * a)
-      sb.strokePolyline(_pvX, _pvY, 3, 0.7f * k, 1f, 0.98f, 0.88f, a)
+      sb.strokePolyline(_pvX, _pvY, 3, 0.8f * k, 1f, 0.98f, 0.88f, a)
       s += 1
     }
     // Its arms and the yoke across them: ink, gold, a lit edge
@@ -80,15 +102,15 @@ private[render] object Booms {
         var i = 0
         while (i < LYRE_N) { _armX(i) = fx(LYRE_ARM(i * 2) * side, LYRE_ARM(i * 2 + 1)); _armY(i) = fy(LYRE_ARM(i * 2) * side, LYRE_ARM(i * 2 + 1)); i += 1 }
         (pass: @scala.annotation.switch) match {
-          case 0 => sb.strokePolyline(_armX, _armY, LYRE_N, 2.6f * k + 2.6f, 0.25f, 0.14f, 0.03f, 0.94f * a)
-          case 1 => sb.strokePolyline(_armX, _armY, LYRE_N, 2.6f * k, 0.95f, 0.75f, 0.28f, a)
+          case 0 => sb.strokePolyline(_armX, _armY, LYRE_N, 2.8f * k + 3.2f, 0.22f, 0.06f, 0.32f, 0.96f * a)
+          case 1 => sb.strokePolyline(_armX, _armY, LYRE_N, 2.8f * k, 1f, 0.78f, 0.2f, a)
           case _ => sb.strokePolyline(_armX, _armY, LYRE_N - 1, 0.8f * k, 1f, 0.95f, 0.7f, 0.85f * a)
         }
         side += 2f
       }
       (pass: @scala.annotation.switch) match {
-        case 0 => gLine(sb, -6.2f, -10.4f, 6.2f, -10.4f, 2.4f + 2.6f / k, 0.25f, 0.14f, 0.03f, 0.94f * a)
-        case 1 => gLine(sb, -6.2f, -10.4f, 6.2f, -10.4f, 2.4f, 0.95f, 0.75f, 0.28f, a)
+        case 0 => gLine(sb, -6.2f, -10.4f, 6.2f, -10.4f, 2.6f + 3.2f / k, 0.22f, 0.06f, 0.32f, 0.96f * a)
+        case 1 => gLine(sb, -6.2f, -10.4f, 6.2f, -10.4f, 2.6f, 1f, 0.78f, 0.2f, a)
         case _ => ()
       }
       pass += 1
@@ -99,9 +121,10 @@ private[render] object Booms {
       val t = loop(tick, 0.035, q * 0.5 + proj.id * 0.29)
       val nx = cx - ndx * (12f + t * 26f) * ds + (q * 2 - 1) * 9f * ds; val ny = cy - ndy * (12f + t * 26f) * ds - t * 14f * ds
       val na = (1f - t) * a
-      sb.fillOval(nx, ny, 2.4f * ds + 1f, 1.9f * ds + 1f, 0.25f, 0.14f, 0.03f, 0.8f * na, 8)
-      sb.fillOval(nx, ny, 2.4f * ds, 1.9f * ds, 1f, 0.85f, 0.4f, na, 8)
-      sb.strokeLine(nx + 2f * ds, ny, nx + 2f * ds, ny - 7f * ds, 1.4f * ds, 1f, 0.85f, 0.4f, na)
+      sb.strokeLine(nx + 2f * ds, ny, nx + 2f * ds, ny - 7f * ds, 1.4f * ds + 2f, 0.22f, 0.06f, 0.32f, 0.9f * na)
+      sb.fillOval(nx, ny, 2.6f * ds + 1.2f, 2f * ds + 1.2f, 0.22f, 0.06f, 0.32f, 0.9f * na, 8)
+      sb.fillOval(nx, ny, 2.6f * ds, 2f * ds, 1f, 0.82f, 0.3f, na, 8)
+      sb.strokeLine(nx + 2f * ds, ny, nx + 2f * ds, ny - 7f * ds, 1.4f * ds, 1f, 0.82f, 0.3f, na)
       q += 1
     }
   }
@@ -130,18 +153,22 @@ private[render] object Booms {
     val dir = if (ndx < 0f) -1f else 1f
     val cx = sx; val cy = sy - 4f * ds
 
-    // Rings pumping off it, pink and cyan in turn
+    // Rings pumping off it, pink and cyan in turn, over a burst of the beat behind it
     var r = 0
-    while (r < 3) {
-      val t = loop(tick, 0.04, r / 3.0 + proj.id * 0.17)
-      val rr = (12f + 26f * t) * ds
-      val ex = cx - ndx * t * 10f * ds; val ey = cy - ndy * t * 10f * ds
-      sb.strokeOval(ex, ey, rr, rr * 0.86f, 3.6f * (1f - t) + 1.4f, 0.05f, 0.02f, 0.06f, 0.4f * (1f - t) * a, 22)
-      if ((r & 1) == 0) sb.strokeOval(ex, ey, rr, rr * 0.86f, 2.2f * (1f - t) + 0.6f, 1f, 0.38f, 0.72f, 0.85f * (1f - t) * a, 22)
-      else sb.strokeOval(ex, ey, rr, rr * 0.86f, 2.2f * (1f - t) + 0.6f, 0.35f, 0.95f, 1f, 0.85f * (1f - t) * a, 22)
+    while (r < 2) {
+      val t = loop(tick, 0.04, r * 0.5 + proj.id * 0.17)
+      val rr = (18f + 22f * t) * ds
+      val ex = cx - ndx * t * 10f * ds; val ey = cy + 3f * ds - ndy * t * 10f * ds
+      val w = (4f - 2.4f * t) * ds
+      val ra = (1f - t * t) * a
+      ring(sb, ex, ey, rr + w * 0.5f + 1.6f, rr - w * 0.5f - 1.6f, 0.08f, 0.02f, 0.08f, 0.9f * ra)
+      if (r == 0) ring(sb, ex, ey, rr + w * 0.5f, rr - w * 0.5f, 1f, 0.38f, 0.72f, ra)
+      else ring(sb, ex, ey, rr + w * 0.5f, rr - w * 0.5f, 0.35f, 0.95f, 1f, ra)
       r += 1
     }
-    sb.fillOvalSoft(cx, cy, 26f * ds * dynGlow, 24f * ds * dynGlow, 1f, 0.4f, 0.75f, 0.28f * a, 0f, 16)
+    val onBeat = bt < 0.5f
+    Bites.burst(sb, cx, cy, 22f * ds * thump, 8, (phase * 0.1).toFloat, proj.id, 0.08f, 0.02f, 0.08f,
+      if (onBeat) 0.35f else 1f, if (onBeat) 0.95f else 0.4f, if (onBeat) 1f else 0.74f, a)
     // Flipping as it spins: its width the cosine of the flip, its back a darker pink
     val flip = Math.cos(phase * 0.8).toFloat
     val wx = 0.3f + 0.7f * Math.abs(flip)
@@ -149,7 +176,7 @@ private[render] object Booms {
     var i = 0
     while (i < 12) { _pick(i * 2) = PICK(i * 2) * wx; _pick(i * 2 + 1) = PICK(i * 2 + 1); i += 1 }
     var n = pts(_pick)
-    sb.strokePolygon(_gx, _gy, n, 3f, 0.05f, 0.02f, 0.06f, 0.95f * a)
+    Shafts.fillFat(sb, _gx, _gy, n, 2.4f, 0.08f, 0.02f, 0.08f, 0.96f * a)
     if (flip >= 0f) {
       sb.fillPolygon(_gx, _gy, n, 1f, 0.36f, 0.7f, a)
       // The bolt on its face
@@ -176,8 +203,8 @@ private[render] object Booms {
       val t = loop(tick, 0.07, s / 3.0 + proj.id * 0.23)
       val ang = s * 2.1 + proj.id + t
       val d = (10f + t * 14f) * ds
-      sb.fillStarFlare(cx + Math.cos(ang).toFloat * d - ndx * t * 12f * ds, cy + Math.sin(ang).toFloat * d * 0.8f - ndy * t * 12f * ds,
-        5f * ds * (1f - t), 1.4f, ang.toFloat, 0.6f, 0.45f, 1f, 1f, (1f - t) * a)
+      Shafts.glint(sb, cx + Math.cos(ang).toFloat * d - ndx * t * 12f * ds, cy + Math.sin(ang).toFloat * d * 0.8f - ndy * t * 12f * ds,
+        5f * ds * (1f - t), 0.55f, 1f, 1f, (1f - t) * a)
       s += 1
     }
   }

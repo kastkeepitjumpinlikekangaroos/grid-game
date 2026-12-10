@@ -173,6 +173,27 @@ class ProjectileLookTest {
     }
   }
 
+  @Test def aSharedLobOrSlamIsDrawnAsEachThrowersOwn(): Unit = {
+    import CharacterId._
+    import ProjectileType._
+    // Each was one look in every thrower's hands until the sprite quality pass: the grenade the same grey bomb for
+    // the Soldier, the Railgunner, the Bombardier and the Pirate, and a slam the same ring for its throwers. Each is
+    // lit in a colour of its own
+    val shared = Seq(GRENADE -> Seq(Soldier, Railgunner, Bombardier, Pirate),
+      TREMOR_SLAM -> Seq(Banshee, Shadowfiend, Nanoswarm, Harpy, Golem), SEISMIC_ROOT -> Seq(Earthshaker, Anubis))
+    shared.foreach { case (t, who) =>
+      who.foreach { c =>
+        assertTrue(s"${c.name} doesn't throw type $t", attacks.exists { case (d, u) => d.id == c && u == t })
+        assertTrue(s"${c.name}'s type $t has no colour of its own", glowOf(c.id, t) >= 0)
+      }
+      for (a <- who; b <- who if a != b) {
+        assertNotSame(s"${a.name} and ${b.name} draw type $t alike", getRenderer(a.id, t), getRenderer(b.id, t))
+        assertNotEquals(s"${a.name} and ${b.name} light type $t alike", glowOf(a.id, t), glowOf(b.id, t))
+      }
+      assertTrue(s"type $t's own look is none of its throwers'", who.exists(c => getRenderer(c.id, t) eq getRenderer(t)))
+    }
+  }
+
   @Test def aThrowerWithNoLookOfTheirOwnGetsTheTypes(): Unit = {
     val sonic = ProjectileType.SONIC_WAVE
     assertSame(getRenderer(sonic), getRenderer(-1.toByte, sonic))

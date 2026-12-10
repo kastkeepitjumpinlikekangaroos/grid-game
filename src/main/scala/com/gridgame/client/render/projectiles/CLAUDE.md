@@ -9,8 +9,8 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `ProjectileKit` | what every renderer shares: the maths, `fadeLine`, glows, trails, ink |
 | `Silhouettes` | the local-frame `Part` system for objects with a real-world shape |
 | `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
-| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects; restraints, each its thrower's (see *Tethers, chains and beams*): the pulls on a rope or a chain (the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook) and what flies free (the Warden's manacle and padlock, the Inquisitor's cross on its chain and his irons, the Sentinel's lock of hexagons, the Puppeteer's wooden soldier and her marionette's cross) |
-| `AoeRings` | ground blasts |
+| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, each its thrower's (see *Lobbed, slams and booms*: the Soldier's frag grenade, the Bombardier's comic bomb and its cluster, the Railgunner's EMP charge, the Pirate's cannonball, the Pilot's napalm bomb, the Plague Doctor's blight bottle, the Mudslinger's mud, the Kraken's ink, the Avalanche's ice boulder, the Gravedigger's spade, the Blacksmith's hammer, the Minotaur's horn); restraints, each its thrower's (see *Tethers, chains and beams*): the pulls on a rope or a chain (the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook) and what flies free (the Warden's manacle and padlock, the Inquisitor's cross on its chain and his irons, the Sentinel's lock of hexagons, the Puppeteer's wooden soldier and her marionette's cross) |
+| `AoeRings` | the ground slams, each its thrower's, as a cartoon shockwave (see *Lobbed, slams and booms*): cracks, a burst, a bold inked ring, dust, and what each throws off |
 | `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; beams, each its thrower's (see *Tethers, chains and beams*): the laser bolts (the Android's, his ion shot, the Photon's prism and rainbow, the Sentinel's, the Cyclops's searing beam), the Railgunner's slug and needle, the Cryomancer's frost comet and the Spaceman's freeze ray, Medusa's eye, the retired blood siphon |
 | `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in (see *Tethers, chains and beams*): the tentacles, the vines, the Treant's root, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's skeletal hands out of their graves (`graveHand`; `deadHand`, the blasts') |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
@@ -146,8 +146,14 @@ convex `Part`s, then stamped through one of two transforms:
 
 | Transform | Used by | What it does |
 |---|---|---|
-| `drawParts` / `blitPart` | tumbling objects (`lobbed`; `Blades` has its own pieces, inked filled behind, below) | rotate by the spin angle, squash y by `ISO_Y` into the ground plane, scale |
-| `drawPartsDir` / `blitPartDir` | objects flying point-first (`flyingShaft`, `fistProj`) | pure screen rotation onto the travel vector, narrowing only the cross-axis by `FLAT_Y` |
+| `blitPartDir`, `dirPoint`, `drawPartsDirUnion` | objects flying point-first (`flyingShaft`, `fistProj`, the rail slug) | pure screen rotation onto the travel vector, narrowing only the cross-axis by `FLAT_Y` |
+
+Since the sprite quality pass (2026-12-09) `drawPartsDirUnion` inks every part by a copy of it fattened by half
+the outline's width and filled behind (`Shafts.fillFat`: n vertices where a stroke round it was 2n), all the ink
+before any body, so a shape in spans is inked as one; the rail slug, its one user, is the same to the eye and
+cheaper. The tumbling stamp (`drawParts`, `blitPart`) went with the old lobbed weapons, which are authored in
+`Glyphs`' frame now (*Lobbed, slams and booms*); `Blades` and `Lobbed` turn their pieces themselves, and the
+families that fly a shaft point-first author `Part`s here (`Shafts.Look`, `Missiles`, `Tethers`, `Beams`).
 
 The direction-aligned transform deliberately does **not** apply `ISO_Y`: the travel
 vector handed to a renderer is already in screen space, and squashing it again shortens a
@@ -595,7 +601,7 @@ pairs after a 900-frame warm-up): 108.3 → 100.4 million fragments a frame (the
 allocated either way, no GC. Left as they are, and the weakest of what remains: the ground rings
 (`aoeRing`, twenty-one slams: pale and all alike, but a slam goes off as it is cast, so its ring is
 on screen for a tick before its blast), the Wail (retired from the roster; redrawn since), the lobbed hammer and
-shovel.
+shovel (the rings and the lobbed redrawn since: *Lobbed, slams and booms*).
 
 ## Every heading, not four (2026-11-13)
 
@@ -1379,6 +1385,114 @@ Tried and thrown out, each for a reason worth keeping:
   turned out, a tongue.
 - **A tether of three points bowed as wide as a limb folds** (`[FOLDED]` at every launch): a short one is laid straight.
 
+## Lobbed, slams and booms: each its thrower's
+
+`Lobbed`, `AoeRings` and `Booms` draw forty-four looks: thirteen lobbed types and the grenade's three throwers' own,
+twenty-one slams and five throwers' own, and the sonic boom two ways. Until the sprite quality pass (2026-12-09) the
+grenade was one grey disc for four characters (and the cluster bomb and the napalm strike the same disc), bouncing up
+and down over a pulsing target ring in a soft halo, three ghosts of itself and sparkle stars round it; the lobbed
+hammer and spade were pale parts each stroked round on its own, spinning flat in the ground plane; the mud and the ink
+plain balls; the Avalanche's crush a flat blue diamond; and every slam the same pale ring of three bands over a soft
+scorch, told apart by its colour alone (*The last of the hazes* left them so). Each is now its thrower's, inked round its
+whole silhouette in flat tones lit from the upper left with a hard shine, with nothing soft under it:
+
+- **One arc over its reach** (`drawLob`): what is lobbed rises off the hand (`HAND`, ten units up) and comes down on its
+  shadow at the end of its reach, `u` of the way through it (`_lifePct`) at `HAND·(1−u) + peak·4u(1−u)` (the peak 1.7
+  units a cell of reach, 14 to 28, a heavy thing's a little over half that); a swing of a few cells (the spade, the
+  hammer's primary) is a hop. **The shadow is the hitbox**, on the ground where it was, smaller and fainter the higher the
+  thing is, so where it lands is read off the ground; a bomb's carries a drop zone, a ring in its colour closing in as it
+  comes down. The arc it came along is swept behind it, one pale tapered stroke through five points of its own path. It
+  tumbles the way it flies (a bomb rocks, heavy), drawn on screen in `Glyphs`' frame, the side toward the light lit
+  whichever way it has turned. Lobbed types stay in `_plain` (no launch stretch, no poof), and a bomb comes down whole
+  on its shadow (its burn-out held at 0.8) where a weapon burns out as a shot does.
+- **The grenade four ways**: the Soldier's frag (`LOB_FRAG`, the type's own look) a ribbed egg of olive drab, its grooves
+  in a grid, a steel fuse with its spoon down its side and its pull ring swinging off it, a wisp of the fuse's smoke; the
+  Bombardier's comic bomb (`LOB_BOMB`, an `only` row) black and glossy, glaring the way it goes out of two white eyes under
+  a scowl, its fuse curling out of its collar fizzing and burning shorter as it flies; the Railgunner's EMP charge
+  (`LOB_EMP`) a gunmetal drum with a window of his blue light round its middle and copper coils, arcs crackling off it;
+  the Pirate's cannonball (`LOB_CANNON`) pitted black iron in the powder smoke it was fired in, burning powder spitting
+  off it. **The cluster bomb** is the Bombardier's bomb with two bomblets strapped to it by a red strap, each fizzing;
+  **the napalm strike** the Pilot's finned bomb, olive with a red nose and hot-rod flames painted down its side, its
+  arming vane spinning, its nose following its arc down.
+- **The Plague Doctor's blight bomb** a stoppered bottle of yellow-green pus, a dirty rag tied round its neck, the plague's
+  red cross daubed on it, bubbles rising, flies buzzing round it in figure eights and a wisp of blight off its cork; **the
+  Mudslinger's mud** a wobbling wet glob with a lily pad on its crown (a pink bud on it), duckweed, drops flung off;
+  **the Kraken's ink** a glossy navy-black glob with one of his white-spotted tentacles rising out of it and curling
+  back; **the Avalanche's crush** a great boulder of blue ice rolling (in planes, as `Heavies`' boulders are: an ink ring,
+  a shade ring, its body, its lit top plane), a heavy cap of snow on its crown whichever way it has rolled, icicles under
+  it, snow shaken off and chips of ice falling.
+- **The weapons**: the Gravedigger's spade swung in a swoosh of his grave-light green (`Slashes.swoosh` in the screen's
+  plane), its iron blade lit on the face toward the light with a clod of grave-earth stuck to it, clods falling off; the
+  Blacksmith's forge hammer in a forge-orange swoosh, its striking face still glowing, sparks flying off it, and his
+  primary's swing a clang (`Bites.burst`) over the end of its reach; the Minotaur's horn flung end over end, ivory
+  darkening to its point, his gold band round its root, dust shaken off. The retired spiked mine and frost crystal are
+  inked too.
+- **A slam is a cartoon shockwave** (`drawSlam`), drawn so that any moment of it is the moment, since a match sees it for
+  a frame or two before its blast takes over: the ground cracked open in a star of seven (glowing where something shines
+  out of the cracks: `glow`, the Golem's rune cyan, lava, Anubis's gold), a dark pit at its heart and a burst of the
+  moment over it beating (`Bites.burst`), and a bold inked ring racing out over the ground (two ribbons from the unit
+  circle's table: its ink, then its band white-hot along its front into its colour), solid over most of its wave; dust
+  thrown up off its front in inked puffs; and what it throws off, by `kind`: rubble (`AOE_QUAKE`, `AOE_SAND`), tongues of
+  the house fire round its front (`AOE_FIRE`, `Spirits.fire`), a ring of sound before it and arcs of it racing out
+  (`AOE_SONIC`, `Spirits.soundArc`), the ring falling in to a hole as motes or souls are drawn in (`AOE_VOID`,
+  `AOE_SOUL`, `Spirits.soul`), roots bursting up thorned with a leaf or a rose (`AOE_NATURE`), spikes of ice (`AOE_FROST`),
+  claw marks raked round it in threes (`AOE_CLAW`), lightning out to its front (`AOE_SHOCK`), cards and coins flung up
+  (`AOE_LUCK`), an axe's cuts whirling round (`AOE_SPIN`, `Slashes.swoosh` in the ground plane), nanites spiralling out
+  (`AOE_SWARM`). What stands up (roots, spikes) is drawn in two halves, the far half before the ring and the near after.
+  **Each slam is its thrower's**: the Tremor Slam the Golem's quake in stone with his rune glowing in its cracks (the
+  type's own), the Banshee's a wail in her silver-lilac, the Shadowfiend's the dark falling in to a hole in its magenta,
+  the Nanoswarm's its nanites, the Harpy's a shriek in her magenta (`only` rows); the Seismic Root the Earthshaker's earth
+  and Anubis's sand with gold in its cracks (an `only` row); the rest one each, the Magma Knight's lava, the Pyromancer's
+  fire, the Avalanche's and the Cryomancer's ice, the Wolf's and the Shapeshifter's howl and roar, the Graviton's violet
+  push, the Necromancer's souls, the Cyborg's and the Jellyfish's lightning, the Berserker's axe, the Bear's and Fenrir's
+  claws, the Gambler's luck, the Treant's roots, the Thornweaver's roses, the Crusader's gold, the Beetle's earth.
+- **The sonic boom** two ways, each over a burst of the boom beating behind it and two rings of it rippling out over the
+  ground (each one ribbon, inked): the Bard's lyre, its gold arms inked in his tunic's purple, four strings ringing, his
+  ribbon streaming, notes shaken loose; the Musician's hot-pink pick with its black bolt, flipping and thumping to the
+  beat, its burst pink and cyan by turns, sparks off it.
+
+Each type's look and its light are registered together (`glow` rows, `only`'s colours: a light for each, where all but the
+booms had the thrower's random one), so the ground and the embers are lit in the look's colour; `ProjectileLookTest` holds the
+grenade's four, the Tremor Slam's five and the Seismic Root's two to a look and a light of their own
+(`aSharedLobOrSlamIsDrawnAsEachThrowersOwn`).
+
+**Measured** back to back (the old `Lobbed`, `AoeRings`, `Booms`, `Silhouettes` and `GLProjectileRenderers` compiled
+against the new jar and put ahead of it on the classpath; `render_bench --types=`, each type thrown by each of its throwers
+in turn, 150 in flight on the Meadow at `--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up; the
+slams in a group of their own, since the bench never retires a slam and they would swamp the rest). **The lobbed and the
+booms** (and the railgun and the sniper's beam, through `Silhouettes`): at High (three pairs) 113.9 → 89.4 million fragments
+a frame (the depth pass 59.0 → 34.4), frame building 3.67/3.74/3.73 → 3.65/3.60/3.60 ms of CPU, the GPU's frame
+14.36-14.38 → 13.83-13.85 ms; at Low (two pairs) 24.1 → 21.1 million, 3.26/3.27 → 3.13/3.08 ms; 3.3 KB a frame allocated
+either way. **The slams**: at High (three pairs) 100.2 → 83.2 million (the depth pass 55.1 → 38.0), 3.50/3.64/3.68 →
+3.43/3.65/3.54 ms, the GPU's frame 13.60-13.94 either way; at Low (two pairs) 22.5 → 20.5 million, 3.15/3.12 → 3.00/3.18
+ms. Counted (a counting `DrawStream`, 150 of one look, `--types=TYPE@Character`), every look writes fewer vertices and
+fewer indices than it did: all forty-eight measured together 41% fewer vertices and 40% fewer indices (a slam 788 → 377
+vertices an instance, the Wolf's howl 1,146 → 421, the hammer thrown 475 → 247, the grenade 594 → 388; the cluster bomb
+590 → 539 and the Magma Knight's eruption 933 → 832 the tightest, after a bomblet's spark became one glint and the fire
+four tongues). Each look alone shades fewer fragments of its own (150 in flight, the depth pass less its 25.1 million with
+nothing in flight): all of them 1,513 → 540 million (−64%), each between 27% (the Bard's lyre) and 79% (the retired mine)
+fewer, the Avalanche's boulder 116 → 26; but the railgun 7.9 → 8.1 (+1.6%: a fattened copy filled behind shades the part's
+area again where a stroke shaded a band, for 5% fewer vertices and 8% fewer indices).
+
+What keeps it there:
+- **No soft glow, no ghosts, no sparkle stars**: the lob's halo, its three afterimages and its three sparkles, and the
+  slam's soft scorch and its soft glow, were most of what each shaded.
+- **A ring is a ribbon from the unit circle's table** (its ink and its band two ribbons, where three stroked ovals were
+  three bands each), at twenty-four stations.
+- **Ink filled behind** (`Shafts.fillFat` for every convex part, a disc or a fan pushed out for a ball or a glob), and
+  `Silhouettes.drawPartsDirUnion` the same now.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A glob with a drip hanging off its foot is a maraca** (or a microphone, a lollipop): drops flung off behind it say
+  wet without a handle.
+- **A tentacle drawn behind a glob shows only its tip, a fuse**: it rises out of the ink in front, spotted, and curls
+  back over it.
+- **A slam's ring faded over its wave is a ghost of a ring at whichever moment a match catches it**: it holds solid over
+  most of its wave and goes only at the end.
+- **Fire licks round a hole are a crown of spikes** (the Necromancer's): her souls drawn in say it.
+- **A lob arcing as high as a cell's height is out of its cell**: the peak is 1.7 units a cell of reach, at most 28, a
+  heavy thing's half of that.
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -1556,11 +1670,14 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   with a hole (`STAR_ROGUE`, `STAR_TOXIC` dripping, `STAR_ASSASSIN` hooked with a red ribbon). Spin
   reads from two cuts swept round the blade tips and the light going round the faces; nothing is drawn
   on a radius out from the hub.
-- `lobbed(kind, …)` — object on an arc (bomb, flask, shovel, hammer, horn, spiked mine,
-  ice chunk, mud glob) with landing shadow, target ring and bounce.
-- `aoeRing(kind, …)` — ground blast as filled shockwave bands over a darkened scorch.
-  `kind` picks what it throws off: quake rubble, flame, pressure rings, inward-falling motes,
-  roots.
+- `lobbed(kind, …)` — what is thrown on an arc, each its thrower's (`LOB_*`: the frag grenade, the comic bomb
+  and its cluster, the EMP charge, the cannonball, the napalm bomb, the blight bottle, mud, ink, the ice boulder,
+  the spade, the forge hammer, the horn, the retired mine and crystal), rising off the hand and coming down on its
+  shadow at the end of its reach (*Lobbed, slams and booms*).
+- `aoeRing(kind, …, glow, dust)` — a ground slam as a cartoon shockwave: cracks, a burst at its heart, a bold
+  inked ring racing out, dust thrown up, and what its `kind` throws off (`AOE_*`: rubble, fire, rings of sound, the
+  dark falling in, roots, spikes of ice, claw marks, lightning, cards and coins, an axe's cuts, souls, nanites,
+  sand); `glow` what shines out of its cracks (*Lobbed, slams and booms*).
 - `chainProj(kind, …)` — thrown restraint: a pull on a rope or a chain all the way back to the
   thrower's hand — a grappling hook (`CHN_ROPE`), a lasso (`CHN_LASSO`), puppet strings
   (`CHN_STRING`), a butcher's hook on a chain (`CHN_HOOK`); and what flies free, each its thrower's:

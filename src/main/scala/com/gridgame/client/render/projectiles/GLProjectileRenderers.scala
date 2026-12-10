@@ -400,7 +400,7 @@ object GLProjectileRenderers {
     ProjectileType.TIDAL_WAVE   -> asRenderer(drawBreakingWave),
     ProjectileType.GEYSER       -> asRenderer(drawGeyser),
     ProjectileType.BULLET       -> asRenderer(drawRifleTracer),
-    ProjectileType.GRENADE      -> lobbed(LOB_BOMB, 0.95f, 0.62f, 0.25f, 17f),
+    ProjectileType.GRENADE      -> lobbed(LOB_FRAG, 0.62f, 0.7f, 0.36f, 17f),
     ProjectileType.ROCKET       -> rocket(RKT_SOLDIER),
     ProjectileType.TALON        -> talonKick(0.40f, 0.26f, 0.14f, 0.68f, 0.5f, 0.32f, 1f, 0.86f, 0.5f),
     ProjectileType.GUST         -> asRenderer(drawSpiritEagle),  // the Raptor's, its one thrower
@@ -428,19 +428,19 @@ object GLProjectileRenderers {
     ProjectileType.SEISMIC_SLAM -> asRenderer(drawRocketFist),
     ProjectileType.WIND_BLADE   -> asRenderer(drawWindPinwheel),
     ProjectileType.MAGMA_BALL   -> energyBolt(1f, 0.45f, 0.05f, 24f, ORB_MAGMA),
-    ProjectileType.ERUPTION     -> aoeRing(AOE_FIRE, 1f, 0.45f, 0.05f, 46f),
+    ProjectileType.ERUPTION     -> aoeRing(AOE_FIRE, 1f, 0.45f, 0.05f, 46f, glow = 0xFF8A1E, dust = 0x5A4640),
     ProjectileType.FROST_TRAP   -> lobbed(LOB_ICE, 0.62f, 0.85f, 1f, 17f),
     ProjectileType.SAND_SHOT    -> asRenderer(drawSandBlade),
     ProjectileType.SAND_BLAST   -> asRenderer(drawDustCloud),
     ProjectileType.THORN        -> flyingShaft(SHF_THORN, 0.42f, 0.75f, 0.28f, 26f),
     ProjectileType.VINE_WHIP    -> tether(TETH_VINE, 0.30f, 0.62f, 0.20f),
-    ProjectileType.THORN_WALL   -> aoeRing(AOE_NATURE, 0.30f, 0.62f, 0.18f, 34f),
+    ProjectileType.THORN_WALL   -> aoeRing(AOE_NATURE, 0.30f, 0.62f, 0.18f, 34f, dust = 0x8C7A5A),
     ProjectileType.INFERNO_BLAST -> asRenderer(drawFireWheel),
     ProjectileType.GLACIER_SPIKE -> flyingShaft(SHF_ICE, 0.60f, 0.88f, 1f, 27f),
     ProjectileType.MUD_GLOB     -> energyBolt(0.4f, 0.3f, 0.15f, 22f, ORB_MUD),
     ProjectileType.MUD_BOMB     -> lobbed(LOB_GLOB, 0.40f, 0.30f, 0.14f, 18f),
     ProjectileType.EMBER_SHOT   -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_EMBER),
-    ProjectileType.AVALANCHE_CRUSH -> lobbed(LOB_ICE, 0.72f, 0.85f, 0.98f, 40f),
+    ProjectileType.AVALANCHE_CRUSH -> lobbed(LOB_AVALANCHE, 0.72f, 0.85f, 0.98f, 40f),
 
     // ── Undead/Dark (53-69) ──
     ProjectileType.DEATH_BOLT   -> energyBolt(0.36f, 0.16f, 0.52f, 22f, ORB_ORBIT),
@@ -483,7 +483,7 @@ object GLProjectileRenderers {
     ProjectileType.NANO_BOLT    -> energyBolt(0.25f, 0.85f, 0.65f, 16f, ORB_SWARM),
     ProjectileType.VOID_BOLT    -> asRenderer(drawVoidBolt),
     ProjectileType.RAILGUN      -> railSlug(0.35f, 0.65f, 1f, 14f),
-    ProjectileType.CLUSTER_BOMB -> lobbed(LOB_BOMB, 0.9f, 0.66f, 0.3f, 19f),
+    ProjectileType.CLUSTER_BOMB -> lobbed(LOB_CLUSTER, 1f, 0.7f, 0.24f, 19f),
 
     // ── Nature/Beast (90-93) ──
     ProjectileType.VENOM_BOLT   -> asRenderer(drawVenomSnake),
@@ -492,13 +492,13 @@ object GLProjectileRenderers {
     ProjectileType.ACID_BOMB    -> asRenderer(drawVenomBolt),
 
     // ── AoE Root (94-101) ──
-    ProjectileType.SEISMIC_ROOT -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 38f),
-    ProjectileType.ROOT_GROWTH  -> aoeRing(AOE_NATURE, 0.30f, 0.66f, 0.18f, 36f),
+    ProjectileType.SEISMIC_ROOT -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 38f, dust = 0xA88A62),
+    ProjectileType.ROOT_GROWTH  -> aoeRing(AOE_NATURE, 0.56f, 0.4f, 0.22f, 36f, dust = 0x9C8460),
     ProjectileType.WEB_TRAP     -> asRenderer(drawWebTrap),
-    ProjectileType.TREMOR_SLAM  -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 46f),
-    ProjectileType.ENTANGLE     -> aoeRing(AOE_NATURE, 0.26f, 0.60f, 0.18f, 36f),
+    ProjectileType.TREMOR_SLAM  -> aoeRing(AOE_QUAKE, 0.6f, 0.62f, 0.68f, 46f, glow = 0x4FE6FF, dust = 0xA4A8AE),
+    ProjectileType.ENTANGLE     -> aoeRing(AOE_NATURE, 0.26f, 0.60f, 0.18f, 36f, glow = 0xDB4D8A, dust = 0x8C7A5A),
     ProjectileType.STONE_GAZE   -> gorgonEye(petrify = false),
-    ProjectileType.INK_SNARE    -> lobbed(LOB_GLOB, 0.16f, 0.14f, 0.24f, 19f),
+    ProjectileType.INK_SNARE    -> lobbed(LOB_INK, 0.42f, 0.36f, 0.7f, 19f),
     ProjectileType.GRAVITY_LOCK -> asRenderer(drawGravityBall),
 
     // ── Character-specific (102-111) ──
@@ -532,9 +532,9 @@ object GLProjectileRenderers {
     ProjectileType.FLAME_TRAIL     -> energyBolt(1f, 0.6f, 0.15f, 22f, ORB_PHOENIX),
     ProjectileType.STAR_BOLT       -> energyBolt(1f, 0.78f, 0.22f, 22f, ORB_ASTRAL),
     ProjectileType.RUNE_BOLT       -> asRenderer(drawRunestone),
-    ProjectileType.SOUL_HARVEST    -> aoeRing(AOE_VOID, 0.34f, 0.90f, 0.40f, 42f),
-    ProjectileType.OVERCLOCK_BEAM  -> aoeRing(AOE_SONIC, 0.22f, 0.95f, 0.75f, 40f),
-    ProjectileType.NAPALM_STRIKE   -> lobbed(LOB_BOMB, 1f, 0.5f, 0.12f, 20f),
+    ProjectileType.SOUL_HARVEST    -> aoeRing(AOE_SOUL, 0.34f, 0.90f, 0.40f, 42f),
+    ProjectileType.OVERCLOCK_BEAM  -> aoeRing(AOE_SHOCK, 0.3f, 0.84f, 1f, 40f),
+    ProjectileType.NAPALM_STRIKE   -> lobbed(LOB_NAPALM, 1f, 0.5f, 0.12f, 20f),
     ProjectileType.THROWN_BOULDER  -> boulder(28f, ROCK_SAND),
     ProjectileType.EYE_BEAM        -> laserBolt(BOLT_EYE, 1f, 0.35f, 0.15f, 42f, 11f),
 
@@ -557,9 +557,9 @@ object GLProjectileRenderers {
     ProjectileType.VENOM_BOLT_LIGHT  -> asRenderer(drawVenomBraid),
 
     // ── Plan 5a: melee and skirmisher kits (150-169), on existing looks ──
-    ProjectileType.SHOCKWAVE       -> aoeRing(AOE_SONIC, 1f, 0.90f, 0.55f, 44f),
-    ProjectileType.ICE_QUAKE       -> aoeRing(AOE_QUAKE, 0.62f, 0.85f, 1f, 46f),
-    ProjectileType.HOWL            -> aoeRing(AOE_SONIC, 0.72f, 0.78f, 0.90f, 60f),
+    ProjectileType.SHOCKWAVE       -> aoeRing(AOE_QUAKE, 1f, 0.84f, 0.42f, 44f, glow = 0xFFE68C, dust = 0xC8BCA4),
+    ProjectileType.ICE_QUAKE       -> aoeRing(AOE_FROST, 0.62f, 0.85f, 1f, 46f, dust = 0xDCEBFA),
+    ProjectileType.HOWL            -> aoeRing(AOE_SONIC, 0.72f, 0.8f, 0.95f, 60f),
     ProjectileType.FERAL_ROAR      -> aoeRing(AOE_SONIC, 0.95f, 0.62f, 0.25f, 44f),
     ProjectileType.EARTHSPLITTER   -> asRenderer(drawFissure),
     ProjectileType.GRASPING_DEAD   -> asRenderer(drawGraspingDead),
@@ -629,15 +629,15 @@ object GLProjectileRenderers {
     // ── What the volleys became (design/characters.md, *No volleys of more than three*) ──
     // The slams are a ring for the moment they are on the ground; what is seen of them is their
     // blast (render/blasts), and the three that were rings of eight thrown things are slams now
-    ProjectileType.AXE_SPIN        -> aoeRing(AOE_QUAKE, 0.78f, 0.70f, 0.55f, 44f),
-    ProjectileType.MAUL            -> aoeRing(AOE_QUAKE, 0.98f, 0.5f, 0.22f, 40f),
-    ProjectileType.BLOOD_FRENZY    -> aoeRing(AOE_VOID, 0.92f, 0.12f, 0.16f, 40f),
-    ProjectileType.COMBUST         -> aoeRing(AOE_FIRE, 1f, 0.5f, 0.12f, 36f),
-    ProjectileType.FROST_NOVA      -> aoeRing(AOE_QUAKE, 0.6f, 0.88f, 1f, 46f),
-    ProjectileType.REPULSE         -> aoeRing(AOE_VOID, 0.65f, 0.42f, 1f, 46f),
-    ProjectileType.SHOCK_BURST     -> aoeRing(AOE_SONIC, 1f, 0.55f, 0.88f, 40f),
-    ProjectileType.LUCKY_STREAK    -> aoeRing(AOE_SONIC, 1f, 0.84f, 0.3f, 34f),
-    ProjectileType.HORN_FLIP       -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 44f),
+    ProjectileType.AXE_SPIN        -> aoeRing(AOE_SPIN, 1f, 0.56f, 0.2f, 44f, dust = 0xB49C7C),
+    ProjectileType.MAUL            -> aoeRing(AOE_CLAW, 0.98f, 0.6f, 0.26f, 40f, dust = 0xB49A78),
+    ProjectileType.BLOOD_FRENZY    -> aoeRing(AOE_CLAW, 0.92f, 0.12f, 0.16f, 40f, dust = 0x8C4444),
+    ProjectileType.COMBUST         -> aoeRing(AOE_FIRE, 1f, 0.5f, 0.12f, 36f, glow = 0xFFB43C, dust = 0x5A4A44),
+    ProjectileType.FROST_NOVA      -> aoeRing(AOE_FROST, 0.6f, 0.88f, 1f, 46f, dust = 0xDCEBFA),
+    ProjectileType.REPULSE         -> aoeRing(AOE_SONIC, 0.65f, 0.42f, 1f, 46f),
+    ProjectileType.SHOCK_BURST     -> aoeRing(AOE_SHOCK, 1f, 0.55f, 0.88f, 40f),
+    ProjectileType.LUCKY_STREAK    -> aoeRing(AOE_LUCK, 1f, 0.84f, 0.3f, 34f, dust = 0xE6D2A0),
+    ProjectileType.HORN_FLIP       -> aoeRing(AOE_QUAKE, 0.62f, 0.48f, 0.28f, 44f, dust = 0xA88A62),
     // The rest are variants drawn as their thrower draws the type they were made from
     ProjectileType.GALE            -> asRenderer(drawWindSwirl),
     ProjectileType.FROSTBITE       -> flyingShaft(SHF_FANG, 0.55f, 0.85f, 1f, 22f),
@@ -964,6 +964,50 @@ object GLProjectileRenderers {
   only(CharacterId.Mantis, ProjectileType.SHADOW_HAUNT, asRenderer(drawMantisStrike), 0x7AE64F)
   only(CharacterId.Gorilla, ProjectileType.SEISMIC_SLAM, asRenderer(drawGroundPound), 0xC29C5C)
   only(CharacterId.Musician, ProjectileType.SONIC_BOOM, asRenderer(drawGuitarPick), 0xFF5CB4)
+
+  // ── What is lobbed (Lobbed): the grenade four ways, each a light of its own ──
+  glow(ProjectileType.GRENADE, 0xE0A040)          // the Soldier's frag: its fuse's spark
+  glow(ProjectileType.CLUSTER_BOMB, 0xFFB43C)     // the Bombardier's fuses
+  glow(ProjectileType.NAPALM_STRIKE, 0xFF8A2E)    // the Pilot's napalm
+  glow(ProjectileType.BLIGHT_BOMB, 0xC8D84A)      // the Plague Doctor's pus
+  glow(ProjectileType.MUD_BOMB, 0x8C6A3A)         // the Mudslinger's mud
+  glow(ProjectileType.INK_SNARE, 0x6A5CB4)        // the Kraken's ink
+  glow(ProjectileType.AVALANCHE_CRUSH, 0x9CD2FF)  // the Avalanche's ice
+  glow(ProjectileType.SHOVEL, 0x62F07A)           // the Gravedigger's grave-light
+  glow(ProjectileType.HAMMER, 0xFF9C30)           // the Blacksmith's forge
+  glow(ProjectileType.HAMMER_THROW, 0xFF9C30)
+  glow(ProjectileType.HEAD_THROW, 0xFFE6B4)       // the Minotaur's ivory
+  only(CharacterId.Bombardier, ProjectileType.GRENADE, lobbed(LOB_BOMB, 1f, 0.7f, 0.24f, 17f), 0xFFB43C)
+  only(CharacterId.Railgunner, ProjectileType.GRENADE, lobbed(LOB_EMP, 0.35f, 0.65f, 1f, 17f), 0x5AA8FF)
+  only(CharacterId.Pirate, ProjectileType.GRENADE, lobbed(LOB_CANNON, 0.9f, 0.6f, 0.3f, 17f), 0xFFA040)
+
+  // ── The slams (AoeRings), each its thrower's: TREMOR_SLAM five ways, SEISMIC_ROOT two ──
+  glow(ProjectileType.ERUPTION, 0xFF7A1E)
+  glow(ProjectileType.THORN_WALL, 0x6CC24A)
+  glow(ProjectileType.SEISMIC_ROOT, 0xB48C5A)
+  glow(ProjectileType.ROOT_GROWTH, 0x8CC85A)
+  glow(ProjectileType.TREMOR_SLAM, 0x4FE6FF)
+  glow(ProjectileType.ENTANGLE, 0xFF7AB4)
+  glow(ProjectileType.SOUL_HARVEST, 0x62F07A)
+  glow(ProjectileType.OVERCLOCK_BEAM, 0x4CD6FF)
+  glow(ProjectileType.SHOCKWAVE, 0xFFDC70)
+  glow(ProjectileType.ICE_QUAKE, 0x9CD8FF)
+  glow(ProjectileType.HOWL, 0xC0D4FF)
+  glow(ProjectileType.FERAL_ROAR, 0xFFA040)
+  glow(ProjectileType.AXE_SPIN, 0xFF8C34)
+  glow(ProjectileType.MAUL, 0xFFA040)
+  glow(ProjectileType.BLOOD_FRENZY, 0xFF2E3A)
+  glow(ProjectileType.COMBUST, 0xFF8A26)
+  glow(ProjectileType.FROST_NOVA, 0x9CE0FF)
+  glow(ProjectileType.REPULSE, 0xB07AFF)
+  glow(ProjectileType.SHOCK_BURST, 0xFF8CE0)
+  glow(ProjectileType.LUCKY_STREAK, 0xFFD24C)
+  glow(ProjectileType.HORN_FLIP, 0xB48C5A)
+  only(CharacterId.Banshee, ProjectileType.TREMOR_SLAM, aoeRing(AOE_SONIC, 0.82f, 0.8f, 1f, 46f), 0xD2CCFF)
+  only(CharacterId.Shadowfiend, ProjectileType.TREMOR_SLAM, aoeRing(AOE_VOID, 0.94f, 0.36f, 0.78f, 46f), 0xF25CB4)
+  only(CharacterId.Nanoswarm, ProjectileType.TREMOR_SLAM, aoeRing(AOE_SWARM, 0.25f, 0.85f, 0.65f, 46f), 0x40D8A6)
+  only(CharacterId.Harpy, ProjectileType.TREMOR_SLAM, aoeRing(AOE_SONIC, 1f, 0.46f, 0.92f, 46f), 0xFF76EB)
+  only(CharacterId.Anubis, ProjectileType.SEISMIC_ROOT, aoeRing(AOE_SAND, 0.97f, 0.77f, 0.26f, 38f, glow = 0xFFD24A, dust = 0xE6C27A), 0xF7C442)
 
   // ── What the volleys became: each in the colour of the look it was made from ──
   glow(ProjectileType.SHADOW_BIND, 0x9A5CFF)      // the Shade's lilac
