@@ -7,8 +7,11 @@ character has, four facings by eight poses, drawn with the same kit and held to 
 
 Three here, each made to hold on its own zone's ground and to be nobody in the roster:
 
-- the Yeti, slow and heavy: a hulk of slate-blue shag as wide as its tile, a dark bare face under
-  ram's horns, arms to its knees. Blue, because it stands on snow;
+- the Yeti, slow and heavy: a hulk of slate-blue shag as wide as its tile, a big head sunk between
+  its shoulders, a dark bare face under a shelf of pale brow, two cold lights burning, ram's horns
+  (its left one snapped), arms to its knees. Blue, because it stands on snow. It lays its poses out
+  itself (`mob_kit`): it huffs frost standing, stamps, heaves both fists up over its head roaring
+  and hammers them down onto the ground before it;
 - the Wild Boar, fast and light: low and long, dark brown under a black crest of bristles, a pink
   snout between two pale tusks. It lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
   poses*): it roots and snorts standing, gallops, paws the ground with its head down, and charges
@@ -31,27 +34,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 from sprite_base import (
     DOWN, UP, LEFT, RIGHT, FIRE, TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, blob, bolt, cel, clipped, cloud,
     creature_setup as _setup, crystal, eye_pair as _eyes, flame, flame_pts, generate_character, ink,
-    leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
+    glow, leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
     sparkle, star, stroke, xform,
 )
-from mob_kit import Gait, bead, brow, dust, frame_at, lock, mass, oval, snap, spline
-
-
-class _Band(object):
-    """A region for `blob` and `cel`: the band of a mass that a copy of it moved by `by` no longer
-    covers. By (1.6, 1.6) it is the lit rim along the upper left; by (0, -1.6) the strip along its
-    lower edge."""
-
-    def __init__(self, shapes, by):
-        self.shapes, self.by = shapes, by
-
-    def draw(self, d, fill=None, outline=None, width=1):
-        band = d.sub()
-        for s in self.shapes:
-            s.draw(band, fill=fill)
-        for s in self.shapes:
-            s.shift(self.by[0], self.by[1]).draw(band, fill=(0, 0, 0, 0))
-        d.merge(band)
+from mob_kit import Gait, bead, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
 
 
 class _MarkShade(object):
@@ -89,189 +75,362 @@ def _tuft(x, y, dx, dy, w):
     return Poly([(x + nx, y + ny), (x + dx, y + dy), (x - nx, y - ny)])
 
 
-def _claws(draw, px, py, pts, col=TOOTH):
-    """Claws rooted behind a hand at (px, py): each of `pts` is (root offset, tip offset). Drawn
-    before the hand, so they come out of it. No ink line: a claw this thin would be all line."""
-    for (rx, ry), (tx, ty) in pts:
-        nx, ny = -(ty - ry), tx - rx
-        ln = math.hypot(nx, ny) or 1.0
-        nx, ny = nx / ln * 1.05, ny / ln * 1.05
-        Poly([(px + rx + nx, py + ry + ny), (px + rx - nx, py + ry - ny), (px + tx, py + ty)]).draw(draw, fill=col)
-
-
 # ===================================================================
-# YETI (114) -- the Tundra's mob: a hulk of slate-blue shag, a dark bare face under a pale brow,
-# ram's horns, arms that hang to its knees
+# YETI (114) -- the Tundra's mob: a hulk of slate-blue shag, a big head sunk between its shoulders,
+# a dark bare face under a shelf of pale brow, two cold lights burning, ram's horns (one snapped),
+# arms that hang to its knees
 # ===================================================================
 
 # It stands on snow, so nothing of it is white: the coat is three blues (a dark mantle over the
 # shoulders and down the back, the coat, a pale bib, brow and beard), the bare skin of the face,
 # hands and feet the darkest thing on it, the horns the colour of old bone. Upright, horned and
 # ragged at every edge, its fists hanging clear of the ground, where the roster's Gorilla is a
-# smooth dark knuckle-walker with a silver back and the Bear a brown barrel with a pale belly.
+# smooth dark knuckle-walker with a silver back and the Bear a brown barrel with a pale belly. A
+# chibi of a yeti (2026-12-10, `mob_kit`): its head a size up and sunk between shoulders as wide as
+# its tile, the cold lights burning with a halo under a shelf of brow, a jaw with two fangs up out of
+# it, a shaggy pale beard, and its left horn snapped off short. Standing, its chest swells and it
+# huffs frost; it stamps from foot to foot; it heaves both fists up over its head roaring, and
+# hammers them down onto the ground before it, snow and ice flying.
 YETI = (70, 100, 160)
 YETI_DK = (46, 64, 120)
 YETI_LT = (152, 192, 228)
 YETI_SKIN = (40, 44, 76)
 YETI_HORN = (228, 198, 142)
 YETI_EYE = (140, 238, 255)
+YETI_MOUTH = (34, 22, 48)
+YETI_TONGUE = (196, 84, 120)
 YETI_INK = ink(YETI)
+YETI_FROST = (226, 244, 255)
+YETI_FROST_RIM = (78, 118, 190)
+YETI_K = 1.16       # the head a size up: a yeti is read by its face and its horns
 
 
-def _yeti_horn(draw, pts, col):
-    cel(draw, Limb(pts, [2.8, 2.7, 2.5, 2.1, 1.7, 1.2, 0.5], cap=False), col, sh=(0.7, 0.2))
+def _yeti_horn(draw, at, root, bend, tip, w=2.9, far=False, broken=False):
+    """A horn from its root at the temple out and up to its tip (`at` lays the points out): bone, ridged across, lit
+    along its top; `broken` snaps it off two thirds of the way, a jagged end showing the paler bone inside."""
+    pts = at(_bez(root, bend, tip, 8))
+    widths = [w, w * 0.97, w * 0.9, w * 0.8, w * 0.68, w * 0.54, w * 0.38, w * 0.22, 0.2]
+    if broken:
+        pts, widths = pts[:6], widths[:6]
+    col = shade(YETI_HORN, 1.3) if far else YETI_HORN
+    horn = Limb(pts, widths, cap=False)
+    mass(draw, horn, col, sh=(1.0, 1.0), hi=None if far else (0.7, 0.7), lw=1.1, line_col=ink(shade(YETI_HORN, 0.6)))
+    ridges = []
+    for i in range(1, len(pts) - 1, 1):
+        (x0, y0), (x1, y1) = pts[i - 1], pts[i + 1]
+        ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+        nx, ny = -(y1 - y0) / ln * widths[i] * 1.1, (x1 - x0) / ln * widths[i] * 1.1
+        ridges.append([(pts[i][0] + nx, pts[i][1] + ny), (pts[i][0] - nx, pts[i][1] - ny)])
+    clipped(draw, horn, lambda layer: [stroke(layer, r, 0.6, shade(YETI_HORN, 1.6)) for r in ridges])
+    if broken:
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+        tx, ty = (x1 - x0) / ln, (y1 - y0) / ln
+        nx, ny = -ty * widths[-1], tx * widths[-1]
+        Poly([(x1 + nx, y1 + ny), (x1 + tx * 0.9 + nx * 0.4, y1 + ty * 0.9 + ny * 0.4), (x1 + tx * 0.2, y1 + ty * 0.2),
+              (x1 + tx * 1.1 - nx * 0.3, y1 + ty * 1.1 - ny * 0.3), (x1 - nx, y1 - ny)]).draw(draw, fill=lit(YETI_HORN, 1.2))
 
 
-def _yeti_fist(draw, kx, ky, near=True):
-    cel(draw, Ell(kx, ky, 4.8, 3.9), YETI_SKIN if near else shade(YETI_SKIN, 0.8), sh=(0.7, 0.8))
+def _yeti_eye(draw, x, y, k=1.0, flare=1.0, squash=1.0):
+    """One cold light in its socket, burning, a halo spilling out."""
+    glow(draw, x, y, 3.4 * flare * k, YETI_EYE, strength=0.85)
+    Ell(x, y, 1.9 * k, 1.5 * k * squash).draw(draw, fill=YETI_EYE)
+    Ell(x - 0.3 * k, y - 0.2 * k, 0.8 * k, 0.65 * k * squash).draw(draw, fill=(255, 255, 255))
 
 
-def _yeti_cape(x, s, base, hem):
-    """The mantle where it lies over an arm on the side `s`: everything above a ragged hem at
-    about `hem` over the ground."""
-    zig = ((-4.0, 1.0), (0.0, -1.6), (2.6, 1.4), (5.0, -2.0), (7.6, 1.4), (10.0, -1.4), (13.0, 1.0))
-    return Poly([(x - s * 4.0, base - 48.0), (x + s * 13.0, base - 48.0)] + [(x + s * u, base - hem - v) for (u, v) in zig[::-1]])
+def _yeti_frost(draw, x, y, side, k=1.0):
+    """A huff of frost from its mouth, curling away to one side (`side`)."""
+    for (u, v, r) in ((1.6, 0.6, 1.4), (3.6, -0.2, 1.9), (5.8, -1.4, 1.5)):
+        px, py = x + side * u * k, y + v * k
+        Ell(px, py, r * k + 0.6, r * k * 0.9 + 0.6).draw(draw, fill=YETI_FROST_RIM)
+    for (u, v, r) in ((1.6, 0.6, 1.4), (3.6, -0.2, 1.9), (5.8, -1.4, 1.5)):
+        Ell(x + side * u * k, y + v * k, r * k, r * k * 0.9).draw(draw, fill=YETI_FROST)
 
 
-def _yeti_head(draw, hx, hy, d, back=False):
-    """A small head set low between the shoulders: horns out and up from behind the temples, a
-    bare dark face with a shelf of pale brow over two cold lights, two fangs up from the jaw."""
-    if d:
-        _yeti_horn(draw, _bez((hx + d * 2.4, hy - 5.0), (hx - d * 2.4, hy - 12.2), (hx + d * 4.8, hy - 15.2), 6), shade(YETI_HORN, 1.4))
-        skull = [Ell(hx, hy, 8.4, 7.8), _tuft(hx - d * 2.8, hy - 6.2, -d * 2.6, -3.6, 2.0), _tuft(hx + d * 1.0, hy - 7.2, -d * 0.6, -3.8, 2.0),
-                 _tuft(hx - d * 6.6, hy + 2.0, -d * 3.6, 2.4, 2.2)]
-        blob(draw, skull, YETI, sh=(1.1, 1.0))
-        # the beard: the bib's pale shag, seen from the side
-        blob(draw, [Ell(hx + d * 2.2, hy + 5.6, 4.4, 2.6), _tuft(hx + d * 0.6, hy + 6.2, -d * 0.4, 5.4, 2.6), _tuft(hx + d * 4.0, hy + 6.4, d * 0.6, 4.2, 2.1)],
-             YETI_LT, sh=(0.6, 0.8))
-        blob(draw, [Ell(hx + d * 4.2, hy + 0.2, 4.8, 4.4), Ell(hx + d * 6.4, hy + 3.3, 4.4, 3.2)], YETI_SKIN, sh=(0.6, 0.7), line_color=YETI_INK)
-        Poly([(hx + d * 6.6, hy + 4.3), (hx + d * 8.4, hy + 4.3), (hx + d * 7.8, hy + 1.4)]).draw(draw, fill=TOOTH)
-        Ell(hx + d * 5.4, hy + 0.3, 2.0, 1.6).draw(draw, fill=YETI_EYE)
-        Ell(hx + d * 5.8, hy + 0.3, 0.9, 0.8).draw(draw, fill=(255, 255, 255))
-        cel(draw, Poly([(hx + d * 0.4, hy - 4.2), (hx + d * 5.2, hy - 5.2), (hx + d * 9.4, hy - 2.2), (hx + d * 9.0, hy - 0.2), (hx + d * 5.0, hy - 1.1),
-                        (hx + d * 0.6, hy - 1.5)]), YETI_LT, sh=None)
-        _yeti_horn(draw, _bez((hx - d * 1.6, hy - 5.0), (hx - d * 6.8, hy - 12.0), (hx + d * 1.2, hy - 16.0), 6), YETI_HORN)
-        return
+def _yeti_shards(draw, x, y, k=1.0):
+    """Chips of ice thrown up where its fists land."""
+    for (u, v, a, ln) in ((-8.0, -3.0, -130.0, 3.4), (-4.4, -6.4, -105.0, 3.0), (4.6, -6.0, -75.0, 3.2), (8.4, -2.6, -50.0, 3.6)):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        px, py = x + u * k, y + v * k
+        pts = [(px - sa * 0.9 * k, py + ca * 0.9 * k), (px + ca * ln * k, py + sa * ln * k), (px + sa * 0.9 * k, py - ca * 0.9 * k)]
+        mass(draw, Poly(pts), YETI_FROST, sh=None, hi=None, lw=0.7, line_col=YETI_FROST_RIM)
+
+
+def _yeti_fist(draw, x, y, k=1.0, far=False, claws=True, d=0):
+    col = shade(YETI_SKIN, 0.7) if far else YETI_SKIN
+    if claws:
+        for i in ((-1, 0, 1) if not d else (0, 1, 2)):
+            if d:
+                rx, ry, tx, ty = d * (2.4 - i * 1.4), 2.0 + i * 0.6, d * (5.0 - i * 2.0), 4.0 + i * 1.0
+            else:
+                rx, ry, tx, ty = i * 2.4, 2.6, i * 2.9, 5.8
+            fang(draw, x + rx * k, y + ry * k, (tx - rx) * k, (ty - ry) * k, 1.0 * k, shade(YETI_HORN, 0.6) if far else YETI_HORN)
+    mass(draw, Poly(oval(x, y, 4.9 * k, 4.1 * k)), col, sh=(1.2, 1.2), hi=None if far else (0.8, 0.8), hi_tone=lit(YETI_SKIN, 1.8), lw=1.1)
+    if not far:
+        for i in (-1, 0, 1):
+            stroke(draw, [(x + i * 1.9 * k, y - 0.6 * k), (x + i * 2.0 * k, y + 1.6 * k)], 0.55, ink(YETI_SKIN))
+
+
+def _yeti_arm(draw, pts, d_out, far=False, cape=None):
+    """An arm through `pts` (shoulder to wrist), shaggy along its outer side (`d_out`: which way that is on the page),
+    as one mass with the mantle's dark cap over its top."""
+    shapes = [Limb(pts, [5.4, 5.6, 5.9, 6.1, 6.0, 5.4][:len(pts)], cap0=True)]
+    for i in (2, 3, 4):
+        if i < len(pts):
+            x, y = pts[i]
+            shapes.append(Poly(lock(x + d_out * 4.6, y - 0.4, d_out * 2.2, 3.4, 2.0, 0.4)))
+    col = shade(YETI, 1.3) if far else YETI
+    mass(draw, shapes, col, sh=(1.9, 1.6), hi=None if far else (1.0, 1.0), hi_tone=lit(YETI, 0.9),
+         patches=[(cape, YETI_DK, shade(YETI_DK, 0.8))] if (cape is not None and not far) else ())
+
+
+def _yeti_face(draw, g, hx, hy, k, roar=0.0, flare=1.0, back=False):
+    """The head coming at the camera (or going away): horns out and up from the temples (its left one snapped: the
+    camera's right head-on, its left from behind), a shaggy skull, a shelf of pale brow over two cold lights, a dark
+    bare face, a jaw with two fangs up out of it (open on a maw when it roars), a pale beard."""
     for s in (-1, 1):
-        _yeti_horn(draw, _bez((hx + s * 5.6, hy - 3.6), (hx + s * 13.4, hy - 4.6), (hx + s * 12.0, hy - 13.8), 6), YETI_HORN)
-    skull = [Ell(hx, hy, 8.4, 7.4), _tuft(hx - 3.4, hy - 6.0, -1.6, -3.4, 1.9), _tuft(hx, hy - 6.8, 0.3, -4.0, 2.0), _tuft(hx + 3.4, hy - 6.0, 1.8, -3.2, 1.9)]
+        def at(pts, s=s):
+            return [(hx + s * u * k, hy + v * k) for (u, v) in pts]
+        broken = (s > 0) != back
+        _yeti_horn(draw, at, (5.4, -4.2), (14.6, -5.4), (13.2, -15.0), 3.0, broken=broken)
+    skull = [Poly(oval(hx, hy, 9.6 * k, 9.0 * k))]
+    for (u, v, du, dv) in ((-4.0, -7.2, -1.6, -3.4), (0.0, -8.2, 0.2, -4.0), (4.0, -7.2, 1.8, -3.2)):
+        skull.append(Poly(lock(hx + u * k, hy + v * k, du * k, dv * k, 2.1 * k, 0.4)))
     for s in (-1, 1):
-        skull += [_tuft(hx + s * 7.2, hy + 1.6, s * 3.4, 2.4, 2.2), _tuft(hx + s * 5.6, hy + 4.8, s * 2.4, 3.2, 2.0)]
+        for (v, du, dv) in ((0.0, 3.6, 2.0), (3.6, 3.0, 3.2)):
+            skull.append(Poly(lock(hx + s * 8.6 * k, hy + v * k, s * du * k, dv * k, 2.2 * k, 0.4)))
     if back:
-        # the mantle runs up the back of the head as a crest, between the paler cheeks
-        crest = Poly([(hx - 4.2, hy - 13.0), (hx + 4.2, hy - 13.0), (hx + 5.0, hy - 2.0), (hx + 2.6, hy + 0.6), (hx + 3.6, hy + 4.4), (hx + 1.2, hy + 3.4),
-                      (hx, hy + 10.0), (hx - 1.2, hy + 3.4), (hx - 3.6, hy + 4.4), (hx - 2.6, hy + 0.6), (hx - 5.0, hy - 2.0)])
-        blob(draw, skull, YETI, sh=(1.1, 1.0), regions=_marks(skull, [(crest, YETI_DK)], (1.1, 1.0)))
+        crest = Poly([(hx - 4.0 * k, hy - 14.0 * k), (hx + 4.0 * k, hy - 14.0 * k), (hx + 4.6 * k, hy - 1.4 * k), (hx + 2.4 * k, hy + 1.0 * k),
+                      (hx + 3.0 * k, hy + 4.6 * k), (hx + 1.0 * k, hy + 3.6 * k), (hx, hy + 10.0 * k), (hx - 1.0 * k, hy + 3.6 * k),
+                      (hx - 3.0 * k, hy + 4.6 * k), (hx - 2.4 * k, hy + 1.0 * k), (hx - 4.6 * k, hy - 1.4 * k)])
+        mass(draw, skull, YETI, sh=(1.9, 1.7), hi=(1.0, 1.0), gloss=(hx - 4.4 * k, hy - 4.4 * k, 2.4 * k, 1.1 * k),
+             patches=[(crest, YETI_DK, shade(YETI_DK, 0.8))])
         return
-    blob(draw, skull, YETI, sh=(1.1, 1.0))
-    blob(draw, [Ell(hx, hy + 0.2, 6.4, 4.4), Ell(hx, hy + 3.4, 4.8, 3.4)], YETI_SKIN, sh=(0.6, 0.7), line_color=YETI_INK)
-    cel(draw, Ell(hx, hy + 4.7, 3.6, 1.6), lit(YETI_SKIN, 1.8), sh=None, line=False)
+    mass(draw, skull, YETI, sh=(1.9, 1.7), hi=(1.0, 1.0), gloss=(hx - 5.0 * k, hy - 5.0 * k, 2.4 * k, 1.1 * k))
+    # the bare face and its jaw
+    face = [Poly(oval(hx, hy + 1.6 * k, 6.8 * k, 5.6 * k)), Poly(oval(hx, hy + 4.8 * k + roar * 0.8, 6.0 * k, 3.6 * k + roar * 0.6))]
+    mass(draw, face, YETI_SKIN, sh=(1.0, 1.0), hi=(0.6, 0.6), hi_tone=lit(YETI_SKIN, 1.8), lw=1.1)
+    my = hy + 5.0 * k
+    if roar > 0.3:
+        maw = Poly(oval(hx, my + roar * 0.6, 4.4 * k, (1.2 + roar * 1.2) * k))
+        maw.draw(draw, fill=YETI_MOUTH)
+        Ell(hx, my + (1.0 + roar * 1.3) * k, 2.4 * k, (0.7 + roar * 0.4) * k).draw(draw, fill=YETI_TONGUE)
+        for s in (-1, 1):
+            fang(draw, hx + s * 2.0 * k, my - (0.4 + roar * 0.4) * k, 0.0, 1.8 * k, 0.7 * k)
+    else:
+        stroke(draw, [(hx - 4.6 * k, my - 0.4 * k), (hx - 1.6 * k, my + 0.4 * k), (hx + 1.6 * k, my + 0.4 * k), (hx + 4.6 * k, my - 0.4 * k)], 0.9,
+               YETI_MOUTH)
     for s in (-1, 1):
-        Poly([(hx + s * 1.5, hy + 4.5), (hx + s * 3.1, hy + 4.5), (hx + s * 2.5, hy + 2.0)]).draw(draw, fill=TOOTH)
-        Ell(hx + s * 3.1, hy + 0.7, 1.9, 1.5).draw(draw, fill=YETI_EYE)
-        Ell(hx + s * 2.9, hy + 0.8, 0.8, 0.7).draw(draw, fill=(255, 255, 255))
-    cel(draw, Poly([(hx - 7.4, hy - 3.4), (hx - 3.6, hy - 4.6), (hx, hy - 3.2), (hx + 3.6, hy - 4.6), (hx + 7.4, hy - 3.4), (hx + 7.0, hy - 0.8),
-                    (hx + 3.4, hy - 0.4), (hx, hy + 1.2), (hx - 3.4, hy - 0.4), (hx - 7.0, hy - 0.8)]), YETI_LT, sh=None)
+        fang(draw, hx + s * 3.6 * k, my + (0.8 + roar * 1.2) * k, s * 0.3 * k, -3.2 * k, 1.0 * k)
+    # the beard: pale shag under the jaw
+    beard = [Poly(oval(hx, hy + 9.4 * k + roar * 1.2, 5.6 * k, 2.4 * k))]
+    for (u, dv) in ((-4.0, 3.6), (-1.4, 4.6), (1.4, 4.6), (4.0, 3.6)):
+        beard.append(Poly(lock(hx + u * k, hy + (9.6 + roar * 1.2) * k, u * 0.18 * k, dv * k, 1.9 * k, 0.4)))
+    mass(draw, beard, YETI_LT, sh=(1.0, 1.0), hi=None, lw=1.0)
+    for s in (-1, 1):
+        _yeti_eye(draw, hx + s * 3.2 * k, hy + 0.4 * k, k, flare)
+    # the brow: a shaggy pale shelf drawn down to the middle over the eyes
+    brow_pts = [(-8.0, -3.6), (-4.0, -5.0), (0.0, -3.4), (4.0, -5.0), (8.0, -3.6), (7.6, -0.8), (4.0, -1.2 - roar * 0.3), (0.0, 0.6),
+                (-4.0, -1.2 - roar * 0.3), (-7.6, -0.8)]
+    shelf = [Poly([(hx + u * k, hy + v * k) for (u, v) in brow_pts])]
+    for s in (-1, 1):
+        shelf.append(Poly(lock(hx + s * 7.0 * k, hy - 2.0 * k, s * 2.8 * k, 1.8 * k, 1.5 * k, 0.4)))
+    mass(draw, shelf, YETI_LT, sh=(0.8, 0.8), hi=None, lw=1.0)
+    if g.idle and g.t == 2:
+        for s in (-1, 1):
+            _yeti_frost(draw, hx + s * 4.6 * k, my + 1.2 * k, s, k * 0.9)
 
 
-def _yeti_side(draw, cx, base, d, step):
-    # lumbering in profile: a great hump behind the head, the head low and forward of it, the arms
-    # hanging before the knees and swinging against the legs
-    bx = cx - d * 2.5
-    arm_sw, leg_sw = step * 3.2, -step * 3.4
+def _yeti_head_side(draw, g, hx, hy, d, k, roar=0.0, flare=1.0, tilt=0.0):
+    """The head in profile about (hx, hy), the face toward `d`: the far horn beyond, a shaggy skull, a bare dark face
+    with its jaw thrust out and a fang up from it, a cold light under the pale brow, the pale beard, the near horn up
+    from behind the brow (its left: snapped when it goes left)."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    _yeti_horn(draw, at, (1.6, -5.6), (-1.6, -13.2), (4.4, -16.4), 2.6, far=True, broken=d > 0)
+    skull = [Poly(at(oval(0.0, 0.0, 8.8, 8.4)))]
+    for (u, v, du, dv) in ((-3.0, -6.6, -2.6, -3.6), (1.0, -7.6, -0.8, -4.0), (-6.8, 2.0, -3.8, 2.4), (-6.0, 5.4, -2.8, 3.2)):
+        skull.append(Poly(at(lock(u, v, du, dv, 2.2, 0.4))))
+    (gx, gy), = at([(-3.0, -4.4)])
+    mass(draw, skull, YETI, sh=(1.9, 1.7), hi=(1.0, 1.0), gloss=(gx, gy, 2.4, 1.1))
+    face = [Poly(at(oval(4.6, 0.6, 5.0, 4.6))), Poly(at(oval(6.4, 3.8 + roar * 0.6, 4.6, 3.4 + roar * 0.4)))]
+    mass(draw, face, YETI_SKIN, sh=(1.0, 1.0), hi=(0.6, 0.6), hi_tone=lit(YETI_SKIN, 1.8), lw=1.1)
+    if roar > 0.3:
+        Poly(at([(10.6, 2.6), (5.0, 3.2), (5.6, 5.0 + roar * 1.6), (10.0, 5.6 + roar * 1.2)])).draw(draw, fill=YETI_MOUTH)
+        fang(draw, *at([(9.0, 2.8)])[0], 0.0, 1.6 * k, 0.6 * k)
+    else:
+        stroke(draw, at([(10.4, 3.6), (7.6, 4.4), (4.6, 3.8)]), 0.9, YETI_MOUTH)
+    (fx, fy), = at([(8.6, 5.0 + roar * 1.4)])
+    fang(draw, fx, fy, d * 0.4 * k, -3.0 * k, 0.95 * k)
+    beard = [Poly(at(oval(3.6, 7.2 + roar, 4.4, 2.4)))] + [Poly(at(lock(u, 7.6 + roar, du, 4.2, 1.9, 0.4))) for (u, du) in ((1.0, -0.6), (4.0, 0.2), (6.6, 1.0))]
+    mass(draw, beard, YETI_LT, sh=(1.0, 1.0), hi=None, lw=1.0)
+    (ex, ey), = at([(6.0, -0.2)])
+    _yeti_eye(draw, ex, ey, k, flare)
+    shelf = [Poly(at([(0.4, -4.4), (5.0, -5.6), (9.6, -2.6), (9.2, -0.4), (5.0, -1.4 - roar * 0.3), (0.6, -1.6)])),
+             Poly(at(lock(1.0, -2.6, -3.4, 1.6, 1.6, 0.4)))]
+    mass(draw, shelf, YETI_LT, sh=(0.8, 0.8), hi=None, lw=1.0)
+    _yeti_horn(draw, at, (-1.4, -5.2), (-6.8, -12.6), (1.0, -16.6), 3.0, broken=d < 0)
+    if g.idle and g.t == 2:
+        (mx, my), = at([(8.4, 5.4)])
+        _yeti_frost(draw, mx, my, d, k * 0.5)
+    return at
+
+
+def _yeti_front(draw, g, cx, base, back):
+    """Head-on and from behind: as wide as its tile, the shoulders higher than the chin, the arms bowed out and hanging
+    to the knees; each stride the weight goes over onto the planted foot. Head-on it is the face, the bib under it and
+    the mantle's dark caps on the shoulders; from behind the mantle is the whole upper back, ragged along its hem, and
+    a crest up the skull. Ready, both fists go up over its head; at the strike they come down on the ground before it."""
+    step = g.step
+    sway = g.k(0.0, walk=-step * 0.9)
+    sink = g.k(0.0, 0.0, -0.6, ready=-1.4, strike=2.4, walk=(-1.0 if g.passing else 0.6))
+    bx = cx + sway
+    breath = g.breath
+    for s in (-1, 1):
+        lift = 2.0 if (g.walking and step * s > 0) else 0.0
+        lx = cx + s * 7.6
+        mass(draw, [Limb([(lx - s * 0.6 + sway * 0.5, base - 14.0), (lx, base - 3.6 - lift)], [5.4, 4.8], cap=False),
+                    Poly(lock(lx + s * 3.6, base - 9.4 - lift, s * 2.0, 3.2, 1.8, 0.4))], YETI_DK, sh=(1.0, 0.0), hi=None, lw=1.2)
+        mass(draw, Poly(oval(lx + s * 0.8, base - 2.2 - lift, 5.6, 2.6)), YETI_SKIN, sh=(0.0, 0.8), hi=None, lw=1.1)
+        if not back:
+            for t in (-1.8, 0.0, 1.8):
+                fang(draw, lx + s * 0.8 + t, base - 1.4 - lift, t * 0.1, 1.6, 0.6, YETI_HORN)
+    ty = base - 22.4 + sink
+    trunk = [Poly(oval(bx, ty, 14.8, 13.4 + breath * 0.6)), Poly(oval(bx - 9.6, ty - 8.6 - breath * 0.4, 9.0, 7.8)),
+             Poly(oval(bx + 9.6, ty - 8.6 - breath * 0.4, 9.0, 7.8))]
+    for u in (-10.0, -5.0, 0.0, 5.0, 10.0):
+        trunk.append(Poly(lock(bx + u, ty + 13.4 * math.sqrt(1.0 - (u / 15.0) ** 2) - 1.6, u * 0.08, 4.6, 2.6, 0.4)))
+    for s in (-1, 1):
+        trunk.append(Poly(lock(bx + s * 14.4, ty - 14.0, s * 3.0, -2.8, 2.3, 0.4)))
+    if back:
+        mantle = Poly([(bx - 20.0, base - 46.0), (bx + 20.0, base - 46.0), (bx + 15.0, ty - 2.4), (bx + 11.6, ty + 2.0), (bx + 9.4, ty - 1.0),
+                       (bx + 6.2, ty + 5.2), (bx + 3.4, ty + 1.2), (bx, ty + 8.0), (bx - 3.4, ty + 1.2), (bx - 6.2, ty + 5.2), (bx - 9.4, ty - 1.0),
+                       (bx - 11.6, ty + 2.0), (bx - 15.0, ty - 2.4)])
+        mass(draw, trunk, YETI, sh=(2.4, 2.2), hi=(1.2, 1.2), gloss=(bx - 9.0, ty - 12.0, 3.4, 1.3), patches=[(mantle, YETI_DK, shade(YETI_DK, 0.8))])
+    else:
+        bib = Poly([(bx - 8.0, ty - 11.0), (bx + 8.0, ty - 11.0), (bx + 7.6, ty - 2.0), (bx + 5.2, ty + 0.6), (bx + 3.8, ty + 4.2), (bx + 1.8, ty + 2.2),
+                    (bx, ty + 7.2), (bx - 1.8, ty + 2.2), (bx - 3.8, ty + 4.2), (bx - 5.2, ty + 0.6), (bx - 7.6, ty - 2.0)])
+        caps = [Poly(oval(bx + s * 11.4, ty - 11.0, 7.4, 4.6, s * 10.0)) for s in (-1, 1)]
+        mass(draw, trunk, YETI, sh=(2.4, 2.2), hi=(1.2, 1.2), gloss=(bx - 9.6, ty - 12.6, 3.4, 1.3),
+             patches=[(bib, YETI_LT, shade(YETI_LT, 0.9))] + [(c, YETI_DK, shade(YETI_DK, 0.8)) for c in caps])
+    k = YETI_K * g.k(1.0, strike=1.06)
+    hy = base - 36.6 + sink + g.k(0.0, -0.4, -1.0, ready=1.4, strike=3.4)
+    roar = g.k(0.0, 0.0, 0.5, ready=1.6, strike=1.8)
+    flare = g.k(1.0, 1.1, 1.3, ready=1.4, strike=1.3)
+    if g.ready:
+        # both fists heaved up over the head, the face roaring between the arms
+        _yeti_face(draw, g, bx, hy, k, roar, flare, back)
+        for s in (-1, 1):
+            pts = _bez((bx + s * 12.6, ty - 9.0), (bx + s * 18.6, ty - 24.0), (bx + s * 6.2, base - 51.0), 5)
+            _yeti_arm(draw, pts, s, cape=Poly(oval(bx + s * 13.0, ty - 12.0, 7.0, 6.0)))
+            _yeti_fist(draw, bx + s * 5.0, base - 51.6, 1.0, claws=False)
+        return
+    if g.strike:
+        # brought down together onto the ground before it, the face hunched over them
+        if not back:
+            _yeti_face(draw, g, bx, hy, k, roar, flare, back)
+        for s in (-1, 1):
+            pts = _bez((bx + s * 12.6, ty - 9.0), (bx + s * 17.0, ty + 2.0), (bx + s * 6.0, base - 7.4), 5)
+            _yeti_arm(draw, pts, s, cape=Poly(oval(bx + s * 13.0, ty - 12.0, 7.0, 6.0)))
+            if not back:
+                _yeti_fist(draw, bx + s * 5.4, base - 5.6, 1.08, claws=False)
+        if back:
+            _yeti_face(draw, g, bx, hy, k, roar, flare, back)
+            _yeti_shards(draw, bx, base - 40.0, 1.0)
+        else:
+            dust(draw, bx, base - 1.6, k=0.8, col=YETI_FROST, rim=YETI_FROST_RIM, spread=1.3)
+            _yeti_shards(draw, bx, base - 6.0, 1.1)
+        return
+    for s in (-1, 1):
+        sw = -step * s * (-1.0 if back else 1.0)        # toward the camera: lower on the screen
+        drop = 1.0 if sw > 0 else (-1.4 if sw < 0 else 0.0)
+        heave = g.k(0.0, 0.4, 1.0)
+        kx, ky = bx + s * 17.0, base - 10.4 + drop - heave
+        pts = _bez((bx + s * 12.8, ty - 9.0 - heave), (bx + s * 19.6, ty + 2.4 + drop * 0.5), (kx, ky - 2.6), 5)
+        _yeti_arm(draw, pts, s, cape=Poly(oval(bx + s * 13.0, ty - 12.0 - heave, 7.0, 6.0)))
+        _yeti_fist(draw, kx, ky, claws=not back)
+    _yeti_face(draw, g, bx, hy, k, roar, flare, back)
+
+
+def _yeti_side(draw, g, cx, base, d):
+    """Lumbering in profile: a great hump behind the head, the head low and forward of it, the arms hanging before the
+    knees and swinging against the legs. Ready, both fists heaved up behind its head; at the strike they come down onto
+    the ground before it."""
+    step = g.step
+    lean = g.k(6.0, 6.0, 3.0, ready=-6.0, strike=14.0, walk=7.0)
+    sink = g.k(0.0, 0.0, -0.6, ready=-0.8, strike=2.0, walk=(-1.0 if g.passing else 0.6))
+    bx = cx - d * g.k(3.0, ready=1.6, strike=5.4)
+    at = frame_at(bx, base - 22.0 + sink, d * lean, d)
+    arm_sw, leg_sw = step * 3.4, -step * 3.4
 
     def leg(near):
         sw = leg_sw if near else -leg_sw
-        off = 0.0 if near else 3.2
-        lift = 1.6 if sw < 0 else 0.0
-        hipx = bx - d * (5.4 - off)
+        if g.strike:
+            sw = 2.4 if near else -3.0
+        off = 0.0 if near else 3.0
+        lift = 1.8 if (g.walking and sw < 0) else 0.0
+        hipx = bx - d * (3.4 - off)
         fx = hipx + d * sw
-        knee = (hipx + d * (sw * 0.5 + 1.8), base - 8.6)
-        shag = [Limb([(hipx, base - 14.0), knee, (fx, base - 3.4 - lift)], [5.6, 4.6, 3.5], cap=False),
-                _tuft(knee[0] - d * 3.6, knee[1] + 0.6, -d * 2.4, 3.4, 1.9)]
-        blob(draw, shag, shade(YETI, 0.9) if near else shade(YETI, 1.7), sh=(0.9, 0.4))
-        cel(draw, Ell(fx + d * 1.9, base - 2.0 - lift, 5.4, 2.5), YETI_SKIN if near else shade(YETI_SKIN, 0.8), sh=(0.0, 0.6))
+        knee = (hipx + d * (sw * 0.5 + 2.0), base - 8.6)
+        shag = [Limb([(hipx, base - 15.0), knee, (fx, base - 3.6 - lift)], [6.0, 4.8, 3.8], cap=False),
+                Poly(lock(knee[0] - d * 3.8, knee[1] + 0.6, -d * 2.4, 3.4, 1.9, 0.4))]
+        mass(draw, shag, YETI_DK if near else shade(YETI_DK, 0.9), sh=(1.0, 0.4), hi=None, lw=1.2)
+        mass(draw, Poly(oval(fx + d * 2.0, base - 2.2 - lift, 5.8, 2.6)), YETI_SKIN if near else shade(YETI_SKIN, 0.7), sh=(0.0, 0.7), hi=None, lw=1.1)
+        if near:
+            for t in (0.0, 1.6):
+                fang(draw, fx + d * (6.4 - t * 1.4), base - 2.2 - lift + t * 0.3, d * 1.4, 0.8, 0.55, YETI_HORN)
 
     def arm(near):
         sw = arm_sw if near else -arm_sw
-        off = 0.0 if near else 2.8
-        lift = 1.2 if sw < 0 else 0.0
-        kx, ky = bx + d * (9.6 + off + sw), base - 10.4 - lift
-        pts = _bez((bx + d * (2.2 + off), base - 30.0), (bx + d * (9.0 + off + sw * 0.3), base - 21.0), (kx - d * 0.4, ky - 2.8), 5)
-        shapes = [Limb(pts, [5.0, 5.2, 5.6, 6.0, 6.0, 5.4], cap0=True),
-                  _tuft(pts[3][0] - d * 4.6, pts[3][1] - 0.4, -d * 2.2, 3.6, 2.0), _tuft(pts[4][0] - d * 4.6, pts[4][1] - 0.4, -d * 1.8, 3.6, 2.0)]
-        _claws(draw, kx, ky, [((d * (2.6 - k * 1.4), 1.6 + k * 0.5), (d * (5.6 - k * 2.0), 3.4 + k * 1.0)) for k in (0, 1, 2)],
-               YETI_HORN if near else shade(YETI_HORN, 1.2))
-        if near:
-            blob(draw, shapes, YETI, sh=(1.2, 0.9),
-                 regions=[(_Band(shapes, (1.6, 1.4)), lit(YETI, 0.9))] + _marks(shapes, [(_yeti_cape(bx + d * 1.0, d, base, 25.6), YETI_DK)], (1.2, 0.9)))
+        off = 0.0 if near else 3.0
+        (sx, sy), = at([(1.6 + off * 0.4, -8.0)])
+        cape = Poly(at(oval(1.4, -9.4, 6.8, 6.4)))
+        if g.ready:
+            pts = _bez((sx, sy), (sx - d * (6.0 - off * 0.6), sy - 10.0), (sx - d * (2.4 - off), sy - 19.6), 5)
+            fist = (pts[-1][0], pts[-1][1] - 1.4)
+        elif g.strike:
+            pts = _bez((sx, sy), (sx + d * (12.0 - off * 0.4), sy + 2.0), (sx + d * (15.4 - off), base - 8.6), 5)
+            fist = (pts[-1][0] + d * 0.6, base - 5.4)
         else:
-            blob(draw, shapes, shade(YETI, 1.4), sh=(1.2, 0.9))
-        _yeti_fist(draw, kx, ky, near)
+            lift = 1.2 if sw < 0 else 0.0
+            heave = g.k(0.0, 0.4, 1.0)
+            kx, ky = bx + d * (13.6 + off * 0.4 + sw), base - 10.0 - lift - heave
+            pts = _bez((sx, sy - heave), (bx + d * (17.0 + off * 0.4 + sw * 0.3), base - 22.0), (kx - d * 0.4, ky - 2.8), 5)
+            fist = (kx, ky)
+        _yeti_arm(draw, pts, -d, far=not near, cape=cape)
+        _yeti_fist(draw, fist[0], fist[1], 1.0, far=not near, claws=not (g.ready or g.strike), d=d)
 
     leg(False)
     arm(False)
-    trunk = [Ell(bx - d * 3.0, base - 23.0, 11.0, 13.6), Ell(bx - d * 6.0, base - 30.6, 9.2, 8.4), Ell(bx - d * 0.5, base - 17.0, 9.8, 8.0),
-             _tuft(bx - d * 14.0, base - 31.0, -d * 3.4, 2.4, 2.3), _tuft(bx - d * 13.6, base - 24.0, -d * 3.4, 3.0, 2.4),
-             _tuft(bx - d * 12.0, base - 17.0, -d * 3.2, 3.4, 2.4)]
-    trunk += [_tuft(bx + d * k, base - y, -d * 0.6, 4.4, 2.4) for (k, y) in ((-9.0, 12.6), (-4.0, 10.8), (1.0, 10.4), (6.0, 11.8))]
-    mantle = Poly([(bx - d * 24.0, base - 46.0), (bx + d * 4.0, base - 46.0), (bx + d * 2.0, base - 30.0), (bx - d * 1.6, base - 26.4), (bx - d * 3.4, base - 29.4),
-                   (bx - d * 5.6, base - 23.4), (bx - d * 8.0, base - 26.6), (bx - d * 10.0, base - 20.4), (bx - d * 12.4, base - 23.6), (bx - d * 24.0, base - 18.0)])
-    belly = Poly([(bx + d * 3.0, base - 23.0), (bx + d * 14.0, base - 23.0), (bx + d * 14.0, base - 8.0), (bx + d * 4.6, base - 8.0), (bx + d * 6.0, base - 13.6),
-                  (bx + d * 3.8, base - 15.4), (bx + d * 5.0, base - 19.0)])
-    blob(draw, trunk, YETI, sh=(1.4, 1.2), regions=_marks(trunk, [(mantle, YETI_DK), (belly, YETI_LT)], (1.4, 1.2)))
+    trunk = [Poly(at(oval(-3.0, -1.0, 11.6, 14.0))), Poly(at(oval(-5.6, -9.0, 9.8, 8.8))), Poly(at(oval(0.0, 5.0, 10.0, 8.4)))]
+    for (u, v, du, dv) in ((-14.8, -9.0, -3.4, 2.4), (-14.4, -2.0, -3.4, 3.0), (-12.6, 5.0, -3.2, 3.4)):
+        trunk.append(Poly(at(lock(u, v, du, dv, 2.5, 0.4))))
+    for (u, v) in ((-9.0, 9.4), (-4.0, 11.6), (1.0, 11.8), (6.0, 10.4)):
+        trunk.append(Poly(at(lock(u, v, -0.6, 4.6, 2.5, 0.4))))
+    mantle = Poly(at([(-24.0, -24.0), (4.0, -24.0), (2.0, -8.0), (-1.6, -4.4), (-3.4, -7.4), (-5.6, -1.4), (-8.0, -4.6), (-10.0, 1.6), (-12.4, -1.6),
+                      (-24.0, 4.0)]))
+    belly = Poly(at([(3.0, -1.0), (14.0, -1.0), (14.0, 14.0), (4.6, 14.0), (6.0, 8.4), (3.8, 6.6), (5.0, 3.0)]))
+    (gx, gy), = at([(-8.0, -11.0)])
+    mass(draw, trunk, YETI, sh=(2.4, 2.2), hi=(1.2, 1.2), gloss=(gx, gy, 3.2, 1.3),
+         patches=[(mantle, YETI_DK, shade(YETI_DK, 0.8)), (belly, YETI_LT, shade(YETI_LT, 0.9))])
     leg(True)
-    _yeti_head(draw, bx + d * 8.6, base - 33.4, d)
+    roar = g.k(0.0, 0.0, 0.5, ready=1.6, strike=1.8)
+    flare = g.k(1.0, 1.1, 1.3, ready=1.4, strike=1.3)
+    tilt = g.k(0.0, 0.0, -6.0, ready=-14.0, strike=12.0, walk=2.0 * step) + lean * 0.5
+    (hx, hy), = at([(10.4, -10.4 + g.k(0.0, -0.4, -1.0, ready=0.0, strike=2.0))])
     arm(True)
+    _yeti_head_side(draw, g, hx, hy, d, YETI_K * g.k(1.1, strike=1.14), roar, flare, tilt)
+    if g.strike:
+        dust(draw, bx + d * 14.4, base - 1.6, k=0.66, col=YETI_FROST, rim=YETI_FROST_RIM)
+        _yeti_shards(draw, bx + d * 14.4, base - 5.0, 0.9)
 
 
 def draw_mob_yeti(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame)
-    step = float(ph)
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=(0, 0, 0, 0))
+    g = Gait(frame)
     if d:
-        _yeti_side(draw, cx, base, d, step)
-        return
-    # head-on and from behind: as wide as its tile, the shoulders higher than the chin, the arms
-    # bowed out and hanging to the knees. Each stride the weight goes over onto the planted foot.
-    # Head-on it is the face, the bib under it and the mantle's dark caps on the shoulders; from
-    # behind the mantle is the whole upper back, ragged along its hem, and a crest up the skull.
-    bx = cx - step * 0.4
-    for s in (-1, 1):
-        lift = 1.8 if step * s > 0 else 0.0
-        lx = cx + s * 7.2
-        cel(draw, Limb([(lx - s * 0.8, base - 13.0), (lx, base - 3.4 - lift)], [5.0, 4.6], cap=False), shade(YETI, 1.0), sh=(0.9, 0.0))
-        cel(draw, Ell(lx + s * 0.8, base - 2.0 - lift, 5.2, 2.5), YETI_SKIN, sh=(0.0, 0.7))
-        if not back:
-            for k in (-1.6, 1.6):
-                stroke(draw, [(lx + s * 0.8 + k, base - 2.4 - lift), (lx + s * 0.8 + k, base - 0.4 - lift)], 0.6, lit(YETI_SKIN, 2.4))
-    ty = base - 22.5
-    trunk = [Ell(bx, ty, 14.2, 13.4), Ell(bx - 8.8, ty - 8.4, 8.4, 7.6), Ell(bx + 8.8, ty - 8.4, 8.4, 7.6)]
-    for k in (-10.0, -5.0, 0.0, 5.0, 10.0):
-        trunk.append(_tuft(bx + k, ty + 13.4 * math.sqrt(1.0 - (k / 14.2) ** 2) - 1.4, k * 0.08, 4.6, 2.5))
-    for s in (-1, 1):
-        trunk.append(_tuft(bx + s * 13.0, ty - 13.6, s * 3.0, -3.0, 2.2))
-    if back:
-        # the mantle: darker shag over the shoulders and down the spine, ragged along its hem
-        mantle = Poly([(bx - 20.0, base - 44.0), (bx + 20.0, base - 44.0), (bx + 15.0, base - 25.0), (bx + 11.6, base - 20.6), (bx + 9.4, base - 23.6),
-                       (bx + 6.2, base - 17.4), (bx + 3.4, base - 21.4), (bx, base - 14.6), (bx - 3.4, base - 21.4), (bx - 6.2, base - 17.4),
-                       (bx - 9.4, base - 23.6), (bx - 11.6, base - 20.6), (bx - 15.0, base - 25.0)])
-        blob(draw, trunk, YETI, sh=(1.6, 1.4), regions=_marks(trunk, [(mantle, YETI_DK)], (1.6, 1.4)))
+        _yeti_side(draw, g, cx, base, d)
     else:
-        bib = Poly([(bx - 8.0, base - 33.6), (bx + 8.0, base - 33.6), (bx + 7.6, base - 24.6), (bx + 5.2, base - 22.0), (bx + 3.8, base - 18.4), (bx + 1.8, base - 20.4),
-                    (bx, base - 15.4), (bx - 1.8, base - 20.4), (bx - 3.8, base - 18.4), (bx - 5.2, base - 22.0), (bx - 7.6, base - 24.6)])
-        blob(draw, trunk, YETI, sh=(1.6, 1.4), regions=_marks(trunk, [(bib, YETI_LT)], (1.6, 1.4)))
-    for s in (-1, 1):
-        sw = -step * s * (-1.0 if back else 1.0)        # toward the camera: lower on the screen
-        drop = 1.0 if sw > 0 else (-1.6 if sw < 0 else 0.0)
-        kx, ky = bx + s * 16.2, base - 9.4 + drop
-        pts = _bez((bx + s * 12.8, base - 31.0), (bx + s * 17.2, base - 20.4 + drop * 0.5), (kx, ky - 2.4), 5)
-        shapes = [Limb(pts, [5.4, 5.7, 6.0, 6.2, 6.0, 5.4], cap0=True),
-                  _tuft(pts[3][0] + s * 4.4, pts[3][1] + 0.5, s * 1.4, 3.8, 2.0), _tuft(pts[4][0] + s * 4.6, pts[4][1], s * 1.0, 3.6, 2.0)]
-        _claws(draw, kx, ky, [((k * 2.4 + s * 0.5, 2.2), (k * 2.9 + s * 0.8, 5.6)) for k in (-1, 0, 1)], YETI_HORN)
-        cape = _yeti_cape(bx + s * 9.0, s, base, 24.0 if back else 29.4)
-        blob(draw, shapes, YETI, sh=(1.2, 0.9), regions=[(_Band(shapes, (1.6, 1.4)), lit(YETI, 0.9))] + _marks(shapes, [(cape, YETI_DK)], (1.2, 0.9)))
-        _yeti_fist(draw, kx, ky)
-    _yeti_head(draw, bx, base - 34.4, 0, back)
+        _yeti_front(draw, g, cx, base, back)
 
 
 # ===================================================================

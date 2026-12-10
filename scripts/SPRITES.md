@@ -198,8 +198,8 @@ What is a mob's own:
 Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, the standing picture
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
-`generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's the next
-(below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+`generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's and the
+Tundra's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -267,6 +267,35 @@ Sporeling, the Giant Toad and the Snapping Turtle in `generate_mobs_wildwood.py`
   A tongue is a fat club on a limb (the toad's), head-on a big pink disc coming at us over the chin.
 - **The golden frames read the sheets in `sprites/` as they run** (no rebuild): regenerate, then run the
   scenes (the Wildwood's are `downs`, `oldwood`, `mire`, `glades`, `lakes`).
+
+**What the Tundra's five taught** (2026-12-10: the Yeti in `generate_mobs_north.py`, the Penguin, the Crag Ram,
+the Snow Monkey and the Snowman in `generate_mobs_tundra.py`), on the same kit:
+
+- **A head-on trot in diagonal pairs is one picture twice**: each side has a near and a far leg and one of them
+  is up in both strides, so the Ram's frames 1 and 3 head-on differed in 1% of their pixels. Sway the body over
+  the planted fore hoof (`step * 1.3`) and lift the near pair more than the far. A profile waddle the same: a lean
+  of `base + abs(step)` is one lean for both strides (the Penguin's 19%); `base + step * k` rocks it (50%).
+  Measure it: the share of a figure's pixels that differ between columns 1 and 3, 0 and 6, 6 and 7, per facing
+  (agent 22's `tools/diffs.py`).
+- **A chibi head hides what is drawn near it**: an arm drawn after it crosses the face, drawn before it is gone.
+  The Monkey throws overarm, its arm whipping forward just over its crown; the Yeti's near arm is drawn before its
+  head and bowed out ahead of its belly, so the fist hangs clear under the chin and the profile is a hump, a face
+  and an arm, not a block with a column down it.
+- **Two pale round things side by side are one blob or a pair of eyes**: the Monkey's snowball and the snow on its
+  crown, both white lined in blue, read as two balls on its head until the ball was held back over its rump and
+  the cap moved forward on the crown and flattened (a cap is wide and low, a ball round).
+- **A cold light burns when it has a halo** (`glow`) a size wider than its socket: the Yeti's and the Snowman's
+  eyes, the one thing in their faces seen from a screen away. **Asymmetry reads at 77 px** where detail does not:
+  the Yeti's snapped horn is its touch of personality.
+- **Fleece is a few big lobes** (radius 3 and more, six along a back, `_fluff`) and a few cupped strokes for curls
+  (`_ram_curls`): nine small lobes ran together into a smooth bean, a pig.
+- **A strike's arc round a head is a halo**: head-on, a lumberer bringing both arms down (the Snowman) leaves dust
+  at its feet and a frost burst at each claw; in profile the arc is a crescent ahead of it, below the face. And
+  the Snowman, a tile tall with its hat, its branches up and its hat jumping, has the frame's top to budget: every
+  frame's top is under -5 (no higher up the frame than that; its edge is -6: `tops.py`), the head the biggest ball
+  and the hat sat lower on it.
+- A dark saddle in the middle of a back read as a hole again (the Monkey's, as agent 20 found on rumps): a back is
+  its coat and its lobes, the head and what it holds.
 
 ## Poses: nobody is still
 
