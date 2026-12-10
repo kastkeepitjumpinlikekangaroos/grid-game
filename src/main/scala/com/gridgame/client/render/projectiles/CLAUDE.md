@@ -18,9 +18,9 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
-| `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
+| `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison (see *Venom and the beasts*): the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's cobra, the Hydra's three spits, head and swamp gas, the Chimera's venom in a coil of fire, Medusa's ouroboros turning to stone |
 | `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw (*Wind and vortices*) |
-| `Critters`, `Booms` | the Jellyfish's jellyfish, the Spider's web and its web trap, the Mantis's strike, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
+| `Critters`, `Booms` | the beasts' own (see *Venom and the beasts*): the Jellyfish's jellyfish with its face, the Spider's web with the spider riding it and its web trap, the Mantis lunging, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
 | `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
 
 The renderer (client/render, `ProjectilePainter`) calls in with each projectile's hitbox in screen
@@ -887,6 +887,97 @@ Tried and thrown out, each for a reason worth keeping:
   of wind down its middle behind its white tail was an arrow's fletching.
 - **A curl off a cloudlet's back is a mouse's ear**, and curls off a storm cloud's flanks a cage when it flies up or
   down the screen: clouds trail streaks.
+
+## Venom and the beasts: each its thrower's
+
+`Venoms` and `Critters` draw thirteen looks: the Plague Doctor's plague bolt (an `only` row) and miasma, the Serpent's,
+the Hydra's (an `only` row) and Medusa's (one too) venom bolt, the Hydra's three spits (`VENOM_BOLT_LIGHT`) and swamp gas
+(`POISON_CLOUD`), the Chimera's Serpent Strike, the Jellyfish's sting, the Spider's web and its retired web trap, the
+Mantis's strike (`SHADOW_HAUNT@Mantis`) and the Gorilla's ground pound (`SEISMIC_SLAM@Gorilla`). Until the sprite quality
+pass (2026-12-09) each sat in a soft glow, the venoms were globs and strokes in flat greens, the critters faceless: a
+jellyfish of see-through strokes, a mantis that was a green block with two eyes, the ground pound a row of flower pots.
+Each is now inked as one silhouette, glossy where it is wet (a fan shaded from the light, `Venoms.gloss`, and a hard
+shine), with a face where its thrower has one, and nothing soft under it:
+
+- **The Plague Doctor's glob** is one lumpy shape of pus (`Glyphs.lumpPts`, sixteen corners wobbling) drawn out behind,
+  glossy, blotched, a bubble swelling on it and bursting, drips stretching off its belly and falling behind (`drip`),
+  six flies (two pale wings beating over a black body) buzzing round it, the near ones over it, and the stink rising off
+  it in inked wavy lines. **His miasma** is a skull of fog as one inked shape (`SKULL_R`: the union of its cranium, its
+  cheeks and the puffs on its crown, a radius on each of 24 rays, made once) churning at its edge, its jaw a lump of its
+  own working under its teeth, its sockets dark and uneven and glowing green, three wisps of fog curling off it.
+- **The Serpent's cobra** swims in an S, glossy (a lit ridge toward the light, his yellow belly down the side away from
+  it, dark chevrons), its hood spread behind its head with a dark band bent round its back, its eyes yellow under
+  glaring brows, its red tongue flicking, venom dripping off its fangs. **The Hydra's head** keeps its jaws and gains its
+  sprite's purple: purple horns, purple spines down an inked neck, the head glossy teal, its eye glaring under a brow.
+  **Its three spits** are three drops of venom, each with two slit yellow eyes near its front, three little heads of it
+  wheeling round each other, the far ones darker, their braids inked behind them. **Medusa's ouroboros** is one of her
+  hair's snakes, glossy, a pale belly round its inside, dark scales down its back, and its tail turned to stone where
+  it is in its own mouth: grey, lit, cracked across, the stone creeping up and back, flakes of it falling behind.
+- **The Hydra's swamp gas** is one cloud from a table (`GAS_R`, the union of six puffs) churning as it rolls, lit lime on
+  its crown and going deep green at its edge, violet swirls of the thicker gas turning in it, glossy bubbles swelling on
+  its crown and bursting, small ones rising, its shadow under it.
+- **The Chimera's Serpent Strike** is its serpent's venom with its lion's fire wound round it: a glossy drop, a coil of
+  the house fire (`Orbs`' tones) a turn and three fifths round it, its half behind the drop drawn before the drop and the
+  half in front after, streaming back into a flame; embers off the fire, drops off the venom.
+- **The Jellyfish's sting** is a little one of itself, bell first: a glossy pink bell squeezing and opening, scalloped at
+  its rim, the yellow spots and the gem the Jellyfish has, and its face (big glossy eyes, a blush, a smile, a blink now
+  and then) upright on the screen whichever way it swims; four tentacles and two frilled arms inked, and a jagged yellow
+  bolt jumping across them twenty times a second.
+- **The Spider's web** turns as it flies, its silk inked so it reads on snow, beaded with dew, a dragline paying out; the
+  spider rides its hub facing us, as its sprite does: a glossy purple body with the red hourglass, its head under it with
+  four red eyes shining and its fangs, eight legs stepping. **The web trap** (no thrower now) is the same web lying open
+  over the ground, spreading as it flies, beaded with glue.
+- **The Mantis's strike** is the mantis itself lunging, side on and mirrored flying left (`faceFrame`), the right way up
+  at every heading: its long abdomen, its wings buzzing up off its back, its thorax reared, its head a triangle with a big
+  red eye glaring under its brow and its feelers swept back, its spined raptorial arms snapping out to the hitbox and
+  folding back (the far one darker, before its body; the near one lit, after), streaks behind it where it lunged from,
+  leaves fluttering in its wake. Its claws' reach is on the hitbox.
+- **The Gorilla's ground pound** heaves a bow of earth across its path: chunks inked, leaning the way the shock runs,
+  peaked off their middles, the face toward the light lit and the other in shade, a crack down the lit one, turf on every
+  other one's top; a wave of dust along their foot, inked puffs behind them, clods flying, a crack along its front; and
+  behind it the Gorilla's fists printed in the ground, four knuckles each, left, right, with a crack run out of each.
+
+Each look's light was already registered with it (`glow` rows and `only`'s colours: the Plague Doctor's sickly green, the
+Hydra's and Medusa's greens, the Jellyfish's pink, the web's white, the Mantis's green, the Gorilla's earth).
+
+**Measured** back to back (the old `Venoms`, `Critters` and `GLProjectileRenderers` compiled against the new jar and put
+ahead of it on the classpath; `render_bench --types=` the eleven types, the venom bolt thrown by each of its three in turn,
+150 in flight on the Meadow at `--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High
+(three pairs) 105.4 → 93.6 million fragments a frame (the depth pass 42.6 → 32.0, the wall-passers 1.61 → 0.47), frame
+building 3.81/3.81/3.76 → 3.64/3.64/3.71 ms of CPU, the GPU's frame 14.18-14.22 → 13.87-13.91 ms; at Low (two pairs) 22.8
+→ 21.4 million fragments, 3.02/3.08 → 2.86/2.92 ms; 3.2 KB a frame allocated either way. Counted (a counting
+`DrawStream`, 150 of one look, `--types=TYPE@Character`), every look writes fewer vertices and fewer indices than it
+did: all thirteen together 22% fewer vertices and 21% fewer indices (the swamp gas 727 → 416 vertices an instance, the
+miasma 718 → 444, the web trap 791 → 477, the Chimera's 450 → 323, the Gorilla's 749 → 671, the web 578 → 509, the
+Serpent's 302 → 285, its indices 733 → 728). By look (150 in flight, the depth pass, 25.1 million fragments with nothing in flight; the
+Mantis's in the wall-passers' pass), every look shades fewer of its own: the Chimera's 25.1 → 4.6 million, the miasma
+38.4 → 9.8, the plague bolt 23.2 → 5.3, Medusa's 21.6 → 5.7, the sting 19.4 → 6.8, the Mantis's 17.3 → 5.1, the swamp
+gas 15.9 → 8.2, the Hydra's head 15.0 → 7.3, its spits 13.7 → 4.4, the web 13.9 → 5.9, the Serpent's 13.3 → 5.6, the
+Gorilla's 13.2 → 12.3, the web trap 5.3 → 4.7. What keeps it there:
+- **No soft glow under any of them**: a disc of glow two to three times a look's size was most of what each shaded.
+- **Ink filled behind, gloss in one fan**: an outline pushed out from its middle and fanned (`Venoms.inkFan`), then one
+  `fillFanShaded` from a point toward the light (`gloss`), where a look was an ink oval, a body oval and a soft one.
+- **Few stations where a stroke is long**: the cobra's body nine, the ouroboros fourteen, a braid seven; a helix five a
+  half turn.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A helix stroked as one folds**, and split at its half turns (where it passes behind) still folds: what is seen turns
+  back across the flight where its depth lifts it, a little past each half turn (`atan(0.42 * how much of up the screen
+  lies across the flight)`). Split there, each half turn thinned toward its ends as a band is seen edge on, and stopped
+  a little short of each turn (`coilPass`), and `GRIDGAME_POLYCHECK=1` names nothing.
+- **Two pale dots on a round hood are a face**: the cobra was a turtle, then a ladybird. A dark band bent round its
+  back is a hood's mark.
+- **A teardrop shaded across is a lemon**; a lump of sixteen corners wobbling, glossy, is pus.
+- **Three drops with long tails are tadpoles**; short-tailed, with two slit eyes each, three little heads.
+- **A cloud whose edge goes violet is a rock**: its edge stays green, and the violet is its swirls.
+- **Chunks of earth with peaked tops and green caps are houses** (and the old ones' narrow feet flower pots): peaked off
+  their middles, leaning, turf on a few.
+- **Knuckles printed less than a third of a cell apart are a worm**.
+- **A spark across two tentacles side by side is a chevron** (and four points of it folded): one across the outermost,
+  kinked twice, is lightning.
+- **A mantis seen face on is a frog**; side on, a long thorax reared under a triangle of a head with a big eye, and arms
+  that fold, is a mantis. Its arm as one stroke round the knee folds as it folds: femur and tibia each a tapered stroke.
+- **A blink keyed on `(tick + id) % n` is always shut for a negative id**: `Math.floorMod`.
 
 ## Every flier is lively (2026-11-13)
 
