@@ -73,25 +73,30 @@ private[blasts] object Pieces {
     while (i < n) {
       val th = (i + 0.5f * hash(s0, i * 7 + 1)) * TWO_PI / n
       val c = cosf(th); val s = sinf(th)
-      val len = reach * (0.65f + 0.35f * h01(s0, i * 7 + 2)) * grow
+      val full = reach * (0.65f + 0.35f * h01(s0, i * 7 + 2))
+      val len = full * grow
+      // A growing crack kinks as much for its length as the grown one does, and is no wider than its steps can carry:
+      // its kinks a fixed size while it was short, it zigzagged back on itself and the stroke folded. Grown, the same.
+      val kink = if (full > 0.08f) clamp01((len - 0.08f) / (full - 0.08f)) else 1f
       var j = 0
       while (j < 5) {
         val u = j / 4f
         val rho = 0.08f + (len - 0.08f) * u
-        val off = if (j == 0) 0f else hash(s0 + i * 13, j) * 0.06f
+        val off = if (j == 0) 0f else hash(s0 + i * 13, j) * 0.06f * kink
         _px(j) = cx + (c * rho - s * off) * W
         _py(j) = cy + (s * rho + c * off) * H
         j += 1
       }
       if (len > 0.1f) {
-        sb.strokePolylineTapered(_px, _py, 5, width * k, 0.7f, r, g, b, al, al * 0.6f)
+        val wk = Math.min(width * k, (len - 0.08f) * 0.25f * Math.min(W, H * 2f) * 1.6f)
+        sb.strokePolylineTapered(_px, _py, 5, wk, 0.7f, r, g, b, al, al * 0.6f)
         if (ga > 0f) sb.strokePolylineTapered(_px, _py, 5, width * 0.34f * k, 0.3f, glowR, glowG, glowB, ga * al, 0.2f * ga * al)
         // A fork off the third point, out to one side
         val side = if (hash(s0, i * 7 + 3) > 0f) 1f else -1f
         val fa = th + side * 0.6f
         val fl = len * 0.35f
         _xs(0) = _px(2); _ys(0) = _py(2)
-        _xs(1) = _px(2) + (cosf(fa) * fl * 0.5f) * W + hash(s0, i * 7 + 4) * 2f
+        _xs(1) = _px(2) + (cosf(fa) * fl * 0.5f) * W + hash(s0, i * 7 + 4) * 2f * kink
         _ys(1) = _py(2) + (sinf(fa) * fl * 0.5f) * H
         _xs(2) = _px(2) + cosf(fa + side * 0.2f) * fl * W
         _ys(2) = _py(2) + sinf(fa + side * 0.2f) * fl * H
