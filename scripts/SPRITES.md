@@ -180,12 +180,13 @@ What is a mob's own:
   tail drawn before the body is gone in the back view, the one view where it should show most: the Tanuki's
   ringed tail is drawn after its body when it faces away. **A fox's tails are plumes, not spikes**: three
   straight ones, white and tipped in blue, were a trident; curved, fat in the middle and drawn to a point
-  (`_fox_tail`), with the body and head made bigger against them, they are a kitsune's. The lint's reach is
+  (`_fox_tail`, `_fx_tail` since), with the body and head made bigger against them, they are a kitsune's. The lint's reach is
   the ink too: the Oni's legs, `Limb`s whose round end caps hung past its feet, reached y = 56.5, under the
   foot line, until their ends were drawn a few units up. And a blow shared by mobs of two lands can be drawn
   as one of them's own (`GLProjectileRenderers.only`): the Kitsune throws the fen's ghost light in its tails'
   blue. Its id is 175, a negative byte, and the look by thrower took any id under nought for "nobody knows"
-  (only -1 is): a mob past 127 got the type's own look until that was mended (`ProjectileLookTest`).
+  (only -1 is): a mob past 127 got the type's own look until that was mended (`ProjectileLookTest`). Redrawn with
+  poses of their own since: *What the Shogunate's five taught, redrawn*, below.
 - **What the Metropolis's five taught** (2026-11-28, `generate_mobs_metropolis.py`, judged the same way), all
   of them machines, which the kit draws as readily as creatures if each has one thing that says what it is:
   **legs read from where they leave the body**: the Bitmite's first legs, drawn from beside a body sitting
@@ -203,7 +204,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's, the Tangle's and the Aerie's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's, the Tangle's, the Aerie's and the Shogunate's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -537,6 +538,39 @@ and the Orrery, all in `generate_mobs_aerie.py`), on the same kit:
   a pair of gold brows (out over the ears). From behind, a low head is lost behind the fleece: it looks back over
   its shoulder, its dark face in profile at the rump's edge.
 - **A flier's rain stays short**: drizzle falling to the foot line reads as legs and takes the hover away.
+
+**What the Shogunate's five taught, redrawn** (2026-12-10: the Kappa, the Karakasa, the Tanuki, the Kitsune and the
+Oni, all in `generate_mobs_shogunate.py`), on the same kit:
+
+- **A yokai of a thing reads by the thing at its most itself**: the Karakasa shut was a red stick; half open, a cone
+  wide at a scalloped hem with the ribs' tips under it, pleats lit and shaded by turns and a tan ring under its tip
+  (`_ks_cone`), it is an umbrella from a screen away. Opening and shutting it is its attack (snapped shut and leant
+  back for "ready", popped open to twice its width at the strike, the tongue lashed out): a change of silhouette no
+  arm makes.
+- **A red half-moon under a white muzzle head-on is an open mouth**: the Kitsune's shrine bib was a gaping maw until
+  it was a kerchief, a band round the neck and a point down the chest, lower, a gold hem along the point
+  (`_fx_bib`); from behind its knot at the nape is the front's one thing.
+- **A cap of hair that comes down past the eyes is a helmet**: the Kappa's bob is a cap over the crown, a short
+  fringe and long locks down the sides outside the eyes; from behind it stops above a band of green nape, or the head
+  was a dark bowl. Its bill head-on is a duck's, wide and flat across the bottom of the face with its corners turned
+  down: a beak between the eyes would be the owl again.
+- **Palms shoving at the camera go beside the face**: two palms over a chibi face hid it (and read as a leaf on its
+  belly); either side of the bill, fingers up, the flashes outside them, the open mouth shows between.
+- **Tails fanned from behind bow away from the middle** (`bend` signed away from it), or their roots cross into a bow
+  and the back is a bundle of plumes; bowed out, the head, its ears and the bib's knot show between them. **Rings on
+  a tail are turned across it** (`oval(..., deg)` along the tail's own direction): ovals square to the page were dark
+  blots (the Tanuki's).
+- **A body that tips up takes its points with it**: the Tanuki sitting up to drum had its paws at the shoulder's
+  `u`, which turned up over its face; they go at the belly's `u`. And a head placed in a leaning body's frame swings
+  out past the tile (the Kappa's bill at 31 units leaning into the charge): place it off the neck point, unturned.
+- **A sitter walks as a trotter**: the Kitsune sitting with a paw lifted was a slide; walking it gets up, level and
+  long on four legs with its tails streaming (a second body pose by `g.walking`), and sits again to stand.
+- **What stands on a head eats the frame's top again** (the Oni's horns, its towel and the steam off it): the
+  figure came down 1.8 and the steam stays under its horns. A wind-up in profile goes behind the chibi head (the
+  Cinderlands' lesson): the Oni's near arm and club drawn before its head, its fist after.
+- **A touch a mob is known by is a thing of its land's life**: the Kappa's sumo belt and its salt thrown over the
+  ring, the Tanuki's sake flask (the shop statues' tanuki always has one) and its belly drum, the Kitsune's shrine
+  bib, the Oni's bath towel folded on its head and the steam off it (it has been in the hot spring a week).
 
 ## Poses: nobody is still
 
