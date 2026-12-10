@@ -13,7 +13,10 @@ Three of them here, each drawn against the ground it lives on:
   a hump, smoking. It lays its poses out itself (`mob_kit`): its chest swells and its vent puffs
   standing, it stamps, heaves both fists up beside its head wreathed in fire, and slams them down;
 - the Jackal, on the desert's tan sand: a black-backed jackal, a black and silver saddle over rust
-  flanks and a cream belly, so it is never one sand colour from nose to tail;
+  flanks and a cream belly, so it is never one sand colour from nose to tail; its head a size up
+  under great ears, amber eyes lined in black, a sly grin with a fang, a scrap of a pharaoh's gold
+  collar. It lays its poses out itself (`mob_kit`): it lopes, cocks its head and grins with its
+  tongue out, crouches snarling with its ears pinned and its hackles up, and lunges with jaws wide;
 - the Marble Colossus, on the temple city's grass and pale paving: a statue walking, white marble
   with a statue's proportions (a small head on a huge trunk, fists at its knees), bronze bands and
   a verdigris crest to carry it where the paving is as pale as it is.
@@ -28,60 +31,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from sprite_base import (
-    DOWN, UP, LEFT, RIGHT, FIRE, TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, blob, bolt, cel, cloud,
-    creature_setup as _setup, crystal, eye_pair as _eyes, flame, flame_pts, generate_character, ink,
-    leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
-    sparkle, star, stroke, xform, glow, burst,
+    Ell, Limb, Poly, RRect, arc_pts, bez as _bez, burst, cel, creature_setup as _setup, flame, generate_character, glow, ink,
+    lit, shade, stroke,
 )
-from mob_kit import Gait, dust, fang, frame_at, lock, mass, oval, spline
+from mob_kit import Gait, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
 
-# No bob from the kit, which lifts the feet with the body: the two giants are too heavy to bounce and
-# sink onto each stride instead, and the Jackal's paws stay on the ground under a body that rises.
+# No bob from the kit, which lifts the feet with the body: the Colossus is too heavy to bounce and sinks onto
+# each stride instead, and the Brute and the Jackal lay their poses out themselves (`mob_kit`).
 STILL = (0, 0, 0, 0)
-
-
-class _Band(object):
-    """A region for `blob` and `cel`: the band of a mass that a copy of it moved by `by` no longer
-    covers. By (1.6, 1.6) it is the lit rim along the upper left, by (0, -1.6) the strip along its
-    lower edge, by (0, 1.6) the one along its top."""
-
-    def __init__(self, shapes, by):
-        self.shapes, self.by = shapes, by
-
-    def draw(self, d, fill=None, outline=None, width=1):
-        band = d.sub()
-        for s in self.shapes:
-            s.draw(band, fill=fill)
-        for s in self.shapes:
-            s.shift(self.by[0], self.by[1]).draw(band, fill=(0, 0, 0, 0))
-        d.merge(band)
-
-
-class _CoatShade(object):
-    """A region for `blob` and `cel`: the shadow band of a mass (the part of `shapes` that a copy
-    moved up and left by `sh` leaves uncovered) where it crosses `mark`."""
-
-    def __init__(self, shapes, sh, mark):
-        self.shapes, self.sh, self.mark = shapes, sh, mark
-
-    def draw(self, d, fill=None, outline=None, width=1):
-        band, clip = d.sub(), d.sub()
-        for s in self.shapes:
-            s.draw(band, fill=fill)
-        for s in self.shapes:
-            s.shift(-self.sh[0], -self.sh[1]).draw(band, fill=(0, 0, 0, 0))
-        self.mark.draw(clip, fill=fill)
-        d.merge(band, clip=clip)
-
-
-def _coat(shapes, marks, sh=(1.2, 1.0)):
-    """Regions for a mass of `shapes` shaded by `sh`: each (shape, colour) marking of its coat, and
-    that colour's own shadow tone where the mass's shadow band crosses it. (A region is laid flat
-    over the shading, so a marking on the shadow side would otherwise come out unshaded.)"""
-    out = []
-    for mark, col in marks:
-        out += [(mark, col), (_CoatShade(shapes, sh, mark), shade(col))]
-    return out
 
 
 def _at(pts, x, y, flip=1.0, k=1.0):
@@ -438,178 +395,397 @@ def draw_mob_brute(draw, ox, oy, direction, frame):
 # ===================================================================
 
 # A tan dog on tan sand is nothing at all, so it is the black-backed kind, and more of it black
-# than the animal's: the saddle runs from between the ears to the tip of the tail and half way
-# down the flank, the darkest thing on the sand, with rust under it and cream only where the
-# rust or the ink borders it. With less black it was a fox. Kept apart from the Wolf (grey,
-# stocky, ruffed) by its build (a thin barrel on long legs, no ruff), its ears (half as tall
-# again) and its lope: where the Wolf trots, this stretches out and gathers.
+# than the animal's: the saddle runs from the nape to the tip of the tail and half way down the
+# flank, the darkest thing on the sand, frosted silver along its lower edge, with rust under it and
+# cream only where the rust or the ink borders it. With less black it was a fox. Kept apart from
+# the Wolf (grey, stocky, ruffed) by its build (a thin barrel on long legs, no ruff), its ears (half
+# as tall again) and its lope: where the Wolf trots, this stretches out and gathers. A chibi of the
+# tomb jackal (2026-12-10, `mob_kit`): its head a size up (`JK_K`) under ears nearly as tall again,
+# amber eyes lined in black under a scowl, a sly grin with a fang over its lip, cream cheeks fluffed
+# out, and **a scrap of a pharaoh's collar round its neck, gold and lapis** (Anubis's beast, out of the
+# tombs). It lopes (stretched out, gathered under itself); for idle an ear turns, then it cocks its
+# head and grins with its tongue out, its brush wagging; it crouches with its ears pinned and its
+# hackles up, snarling, and lunges with its jaws wide.
 JK_RUST = (210, 116, 54)
+JK_RUST_DK = (156, 72, 40)
+JK_FAR = (176, 92, 48)
 JK_BACK = (50, 44, 60)
+JK_BACK_DK = (30, 26, 38)
 JK_SILVER = (214, 214, 224)
 JK_CREAM = (252, 238, 206)
 JK_EAR_IN = (250, 212, 188)
-JK_NOSE = (44, 38, 50)
-JK_EYE = (255, 208, 60)
-JK_LOW = 1.4     # how far the body is let down on its legs: it stands lower than the Wolf, and long
+JK_NOSE = (34, 28, 40)
+JK_EYE = (255, 200, 50)
+JK_INK = (46, 26, 30)
+JK_MOUTH = (150, 40, 52)
+JK_TONGUE = (255, 128, 140)
+JK_GOLD = (252, 204, 70)
+JK_GOLD_DK = (176, 116, 30)
+JK_LAPIS = (40, 84, 206)
+JK_K = 1.42         # the head a size up: a jackal is read by its ears and its grin
 
 
-def _jk_ear(draw, ex, ey, lean, h, w, col=JK_RUST, inner=True):
-    """A tall pointed ear standing on (ex, ey)."""
-    shape = Poly([(ex - w, ey), (ex - w * 0.8, ey - h * 0.42), (ex + lean, ey - h), (ex + w * 0.8, ey - h * 0.42), (ex + w, ey)])
-    cel(draw, shape, col, sh=(0.6, 0.4))
-    if inner:
-        Poly([(ex - w * 0.52, ey - h * 0.08), (ex + lean * 0.62, ey - h * 0.7), (ex + w * 0.52, ey - h * 0.08)]).draw(draw, fill=JK_EAR_IN)
+def _jk_mass(draw, shapes, far=False, patches=(), sh=(1.4, 1.4), lw=1.2):
+    """Rust as one mass, the jackal's own ink round it."""
+    mass(draw, shapes, JK_FAR if far else JK_RUST, patches=patches, sh=sh, tone=JK_RUST_DK if not far else shade(JK_RUST_DK, 0.6),
+         hi=None if far else (1.0, 1.0), line_col=JK_INK, lw=lw)
 
 
-def _jk_tail(draw, root, bend, tip, hang=False):
-    """The brush: fullest past its middle, black along its top and all its last half."""
+def _jk_eye(draw, x, y, s, k=1.0, shut=0.0):
+    """An amber eye lined in black, its line running back and down from its outer corner (`s` the outer side), cut
+    down toward the snout by a scowl; `shut` narrows it to a sly slit."""
+    h = 1.25 * (1.0 - 0.6 * shut)
+    stroke(draw, [(x + s * 1.2 * k, y + 0.2 * k), (x + s * 2.4 * k, y + 0.9 * k)], 0.55 * k, JK_NOSE)
+    Ell(x, y, 1.55 * k, h * k).draw(draw, fill=JK_NOSE)
+    Ell(x, y, 1.15 * k, (h - 0.35) * k).draw(draw, fill=JK_EYE)
+    Ell(x - s * 0.15 * k, y + 0.05 * k, 0.45 * k, max(0.25, h - 0.45) * k).draw(draw, fill=JK_NOSE)
+    Ell(x + s * 0.45 * k, y - 0.3 * k, 0.32 * k, 0.32 * k).draw(draw, fill=(255, 250, 230))
+    brow(draw, x + s * 2.2 * k, y - 2.4 * k, x - s * 1.9 * k, y - 1.0 * k, 0.95 * k, 0.35 * k, JK_NOSE)
+
+
+def _jk_collar(draw, pts, w=1.5, jewel=None):
+    """The scrap of a pharaoh's collar along `pts`: a band of gold lit along its top, a drop of lapis hung from it at
+    `jewel` (an index into `pts`)."""
+    stroke(draw, pts, w + 1.1, JK_INK)
+    stroke(draw, pts, w, JK_GOLD)
+    stroke(draw, [(x, y - w * 0.3) for (x, y) in pts], w * 0.35, (255, 240, 170))
+    if jewel is not None:
+        x, y = pts[jewel]
+        Ell(x, y + w * 0.9, w * 0.95, w * 1.1).draw(draw, fill=JK_INK)
+        Ell(x, y + w * 0.9, w * 0.6, w * 0.75).draw(draw, fill=JK_LAPIS)
+        Ell(x - w * 0.2, y + w * 0.6, w * 0.22, w * 0.22).draw(draw, fill=(180, 210, 255))
+
+
+def _jk_tail(draw, root, bend, tip, far=False, z=1.0):
+    """The brush: fullest past its middle, rust at its root, black over all its last half and along its top."""
     pts = _bez(root, bend, tip, 7)
-    shapes = [Limb(pts, [1.6, 2.4, 3.1, 3.5, 3.5, 3.0, 2.0, 0.4], cap=False)]
-    mid = pts[4]
-    marks = [(Ell((mid[0] + tip[0]) / 2.0, (mid[1] + tip[1]) / 2.0, 5.6, 5.6), JK_BACK)]
-    if not hang:
-        marks.append((_Band(shapes, (0.0, 2.2)), JK_BACK))
-    blob(draw, shapes, JK_RUST, sh=(0.8, 0.8), regions=_coat(shapes, marks, (0.8, 0.8)))
+    shape = Limb(pts, [1.6 * z, 2.6 * z, 3.4 * z, 3.8 * z, 3.8 * z, 3.2 * z, 2.0 * z, 0.4], cap=False)
+    tx, ty = tip
+    mx, my = pts[3]
+    black = Poly([(mx + (mx - tx) * 0.2 - (ty - my) * 1.2, my + (my - ty) * 0.2 + (tx - mx) * 1.2),
+                  (mx + (mx - tx) * 0.2 + (ty - my) * 1.2, my + (my - ty) * 0.2 - (tx - mx) * 1.2),
+                  (tx + (tx - mx) * 0.6 + (ty - my) * 1.2, ty + (ty - my) * 0.6 - (tx - mx) * 1.2),
+                  (tx + (tx - mx) * 0.6 - (ty - my) * 1.2, ty + (ty - my) * 0.6 + (tx - mx) * 1.2)])
+    _jk_mass(draw, shape, far=far, patches=[(black, JK_BACK, JK_BACK_DK)], sh=(0.9, 0.9), lw=1.1)
 
 
-def _jk_paw(draw, x, y, col, d=0, r=2.0):
-    cel(draw, Ell(x + d * 0.8, y, r, r * 0.62), col, sh=(0.0, 0.5))
+def _jk_head_side(draw, g, hx, hy, d, tilt, k, gape=0.0, ears=0.0, tongue=0.0, shut=0.0, turned=0.0):
+    """The head in profile about (hx, hy), the nose toward `d`: a round skull, the long narrow muzzle to a black nose,
+    the cream jaw on a hinge (`gape`), a fang over the lip, the eye lined in black under its scowl, and the two great
+    ears (`ears` -1 pinned flat back, `turned` the near one swung round); `tongue` lolls out of a grin."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    hinge = (0.4, 1.6)
+    a = math.radians(gape * 30.0)
+    c, s = math.cos(a), math.sin(a)
+
+    def turn(pts):
+        return [(hinge[0] + (u - hinge[0]) * c - (v - hinge[1]) * s, hinge[1] + (u - hinge[0]) * s + (v - hinge[1]) * c) for (u, v) in pts]
+
+    # the far ear beyond the skull, a little ahead of the near one
+    far_ear = Poly(at(lock(0.8, -3.2, -1.4 + ears * 5.0, -9.0 - ears * 5.0, 2.3, 0.2)))
+    _jk_mass(draw, far_ear, far=True, sh=None, lw=1.0)
+    if gape > 0.15 or tongue > 0.1:
+        inside = Poly(at([(0.4, 0.8), (7.8, 1.0)] + turn([(7.2, 2.2), (1.0, 2.8)])))
+        mass(draw, inside, JK_MOUTH, sh=None, hi=None, lw=0.6, line_col=JK_INK)
+    if tongue > 0.1:
+        tg = turn(spline([(3.0, 2.2), (6.6, 2.4), (7.6, 2.6 + 2.6 * tongue), (6.8, 4.0 + 2.8 * tongue), (5.6, 3.4 + 2.2 * tongue), (4.4, 3.0)], n=3))
+        mass(draw, Poly(at(tg)), JK_TONGUE, sh=(0.0, 0.6), hi=None, lw=0.7, line_col=JK_MOUTH)
+    jaw = Poly(at(turn(spline([(-2.4, 1.4), (7.2, 1.8), (7.8, 2.6), (6.4, 3.4), (0.4, 3.8), (-2.8, 2.8)], n=3))))
+    mass(draw, jaw, JK_CREAM, sh=(0.6, 0.8), hi=None, lw=1.0, line_col=JK_INK)
+    if gape > 0.3:
+        for (u, ln) in ((7.0, 1.3), (4.4, 0.9)):
+            (rx, ry), (tx, ty) = at(turn([(u, 1.8), (u + 0.2, 1.8 - ln)]))
+            fang(draw, rx, ry, tx - rx, ty - ry, 0.5 * k)
+    skull = [Poly(at(oval(0.0, -0.8, 4.8, 4.4))), Poly(at(spline([(0.4, -3.6), (4.4, -2.4), (8.2, -0.8), (8.8, 0.4), (7.8, 1.4), (0.6, 1.8)], n=3)))]
+    cheek = Poly(at(spline([(-3.6, 1.0), (-1.0, 0.4), (3.4, 1.0), (8.4, 1.2), (8.6, 2.6), (1.0, 4.6), (-3.8, 3.6)], n=3)))
+    tufts = [Poly(at(lock(-3.0, 2.0, -2.6, 1.6, 1.2, 0.2))), Poly(at(lock(-1.6, 2.6, -1.6, 2.4, 1.0, 0.2)))]
+    nape = Poly(at([(-6.0, -6.4), (-1.6, -5.4), (-3.0, -2.0), (-6.0, 1.0)]))
+    (gx, gy), = at([(-0.6, -3.0)])
+    _jk_mass(draw, skull + tufts, sh=(1.2, 1.1), patches=[(cheek, JK_CREAM, shade(JK_CREAM, 1.0)), (nape, JK_BACK, JK_BACK_DK)])
+    gl = draw.sub()
+    Ell(gx, gy, 1.6 * k, 0.8 * k).draw(gl, fill=lit(JK_RUST, 1.6) + (150,))
+    draw.merge(gl)
+    stroke(draw, at([(8.6, 0.3), (6.6, 1.0)]), 0.5 * k, JK_INK)       # the lip's line under the nose
+    if gape <= 0.3:
+        # a sly grin: the mouth's line turned up at the cheek, a fang over the lip
+        stroke(draw, at([(7.4, 1.6), (4.6, 1.9), (2.4, 1.4), (1.6, 0.6)]), 0.55 * k, JK_INK)
+        (rx, ry), = at([(5.0, 1.8)])
+        fang(draw, rx, ry, 0.0, 1.5 * k, 0.5 * k)
+    (nx, ny), = at([(8.5, -0.3)])
+    Ell(nx, ny, 1.3 * k, 1.05 * k).draw(draw, fill=JK_NOSE)
+    Ell(nx - 0.4 * k, ny - 0.35 * k, 0.4 * k, 0.3 * k).draw(draw, fill=(150, 140, 160))
+    (ex, ey), = at([(2.6, -1.4)])
+    _jk_eye(draw, ex, ey, -d, k * 0.95, shut)
+    sw = turned
+    ear = Poly(at(lock(-1.2, -3.4, -2.2 + ears * 5.2 - sw * 1.6, -9.6 - ears * 5.4 + sw * 0.8, 2.7 - sw * 0.6, 0.25)))
+    inner = Poly(at(lock(-1.0, -3.6, -1.8 + ears * 4.2 - sw * 1.2, -7.4 - ears * 4.2 + sw * 0.6, 1.4 - sw * 0.5, 0.2)))
+    _jk_mass(draw, ear, sh=(0.8, 0.8), lw=1.1)
+    inner.draw(draw, fill=JK_EAR_IN)
+    return at
 
 
-def _jk_head(draw, hx, hy, d, back=False):
-    if d:
-        # the far ear a little ahead of the near one
-        _jk_ear(draw, hx + d * 1.4, hy - 2.6, d * 0.8, 10.0, 2.5, shade(JK_RUST, 0.8), inner=False)
-        skull = [Ell(hx, hy, 5.4, 4.8), Poly([(hx + d * 1.0, hy - 2.6), (hx + d * 9.6, hy + 0.2), (hx + d * 10.2, hy + 1.8),
-                                               (hx + d * 9.2, hy + 3.4), (hx + d * 1.0, hy + 4.6)])]
-        jaw = Poly([(hx - d * 6.0, hy + 3.0), (hx + d * 2.0, hy + 2.0), (hx + d * 11.0, hy + 1.5), (hx + d * 11.0, hy + 8.0),
-                    (hx - d * 6.0, hy + 8.0)])
-        # the saddle's point: over the crown from the nape to the brow
-        cap = Poly([(hx - d * 8.0, hy - 8.0), (hx + d * 3.4, hy - 8.0), (hx + d * 2.6, hy - 3.4), (hx - d * 1.0, hy - 2.6), (hx - d * 8.0, hy + 1.0)])
-        blob(draw, skull, JK_RUST, sh=(1.0, 0.9), regions=_coat(skull, [(jaw, JK_CREAM), (cap, JK_BACK)], (1.0, 0.9)))
-        cel(draw, Ell(hx + d * 9.7, hy + 1.3, 1.6, 1.4), JK_NOSE, sh=None, line=False)
-        stroke(draw, [(hx + d * 4.4, hy + 3.2), (hx + d * 8.6, hy + 2.8)], 0.6, JK_NOSE)
-        _eyes(draw, hx + d * 1.6, hx + d * 4.6, hy - 0.4, d, JK_EYE, skin=JK_RUST, w=3.2, h=3.8)
-        _jk_ear(draw, hx - d * 1.8, hy - 2.4, -d * 0.6, 11.0, 2.8)
-        return
+# the lope in profile, each leg as its joints from the middle of the body (the last is the paw, from the ground):
+# standing, stretched out, gathered; crouched to spring; thrown out in the lunge
+_JK_FORE = {"0": ((6.2, -11.0), (6.6, -6.0), (6.4, -1.6)), "1": ((6.6, -11.0), (10.8, -7.4), (14.0, -3.8)),
+            "pass": ((6.2, -11.4), (9.2, -8.4), (6.4, -5.0)),
+            "-1": ((5.8, -11.0), (5.0, -6.0), (1.8, -2.8)), "ready": ((6.0, -8.6), (9.2, -4.6), (10.4, -1.6)),
+            "strike": ((6.8, -11.6), (11.6, -10.6), (15.0, -9.4))}
+_JK_HIND = {"0": ((-8.8, -12.4), (-6.4, -8.6), (-10.4, -5.4), (-9.2, -1.6)), "1": ((-9.2, -12.4), (-10.6, -9.0), (-14.6, -6.8), (-16.6, -3.6)),
+            "pass": ((-8.8, -12.4), (-4.6, -10.2), (-9.0, -7.6), (-6.0, -4.4)),
+            "-1": ((-8.4, -12.4), (-4.2, -9.0), (-6.2, -5.0), (-2.4, -1.6)), "ready": ((-8.4, -10.4), (-4.6, -7.6), (-9.0, -4.6), (-7.2, -1.6)),
+            "strike": ((-9.2, -12.4), (-11.8, -9.0), (-15.0, -5.6), (-16.4, -2.4))}
+
+
+def _jackal_side(draw, g, cx, base, d):
+    step = g.step
+    key = "ready" if g.ready else ("strike" if g.strike else (("pass" if g.passing else "%d" % step) if g.walking else "0"))
+    rise = g.k(0.0, ready=-2.6, strike=1.4, walk={0.0: 1.6, 1.0: 0.8, -1.0: -1.0}[step])
+    lean = g.k(0.0, 0.0, 0.0, ready=5.0, strike=-3.0, walk=step * 1.6)
+    bx = cx - d * 3.4
+    by = base - rise
+    at = frame_at(bx, by, d * lean, d)
+    run = max(0.0, step) if g.walking else (0.3 if g.strike else 0.0)
+
+    def leg(table, near):
+        off, up = (0.0, 0.0) if near else (2.0, 0.9)
+        joints = table[key]
+        pts = []
+        for i, (u, v) in enumerate(joints):
+            if i == len(joints) - 1 and not g.strike:
+                pts.append((bx + d * (u + off), base + v - up))
+            else:
+                (px, py), = at([(u + off, v - up)])
+                pts.append((px, py))
+        w = [3.2, 2.2, 1.7, 1.6] if len(pts) == 4 else [2.7, 1.9, 1.6]
+        px, py = pts[-1]
+        paw = Poly(oval(px + d * 0.9, py + 0.2, 2.3, 1.45))
+        mass(draw, [Limb(pts, w), paw], JK_FAR if not near else JK_RUST, sh=(0.8, 0.4), tone=JK_RUST_DK, hi=None, line_col=JK_INK, lw=1.0,
+             patches=[(Poly(oval(px + d * 0.9, py + 0.2, 2.6, 1.6)), JK_BACK if not near else shade(JK_BACK, 0.4), JK_BACK_DK)])
+
+    # the brush: streaming back as it lopes; up and stiff as it crouches; swinging as it grins
+    wag = g.k(0.0, 0.4, 1.0) * (1.0 if g.t == 2 else 0.0)
+    (t0x, t0y), = at([(-12.4, -16.6)])
+    if g.ready:
+        mid, tip = (-17.6, -19.6), (-20.8, -19.6)
+    elif g.strike:
+        mid, tip = (-17.4, -17.4), (-21.0, -16.0)
+    elif g.walking:
+        mid, tip = (-17.4, -17.6 + run * 0.6), (-20.0 - run * 0.8, -14.6 + run * 1.0)
+    else:
+        mid, tip = (-17.8, -16.6 - wag * 2.6), (-19.6 + wag * 0.6, -9.6 - wag * 6.4)
+    _jk_tail(draw, (t0x, t0y), at([mid])[0], at([tip])[0])
+    leg(_JK_FORE, False)
+    leg(_JK_HIND, False)
+    # the head's place: high on the neck, lowered and thrust out to snarl, out ahead in the lunge
+    hdx = g.k(12.6, 12.8, 12.2, ready=13.4, strike=14.2)
+    hdy = g.k(-21.6, -21.4, -22.4, ready=-16.8, strike=-18.6) + (0.6 if g.walking and not g.passing else 0.0)
+    breath = g.breath * 0.4
+    hack = g.k(0.0, ready=1.0, strike=0.6)
+    body = [Poly(at(oval(5.6, -15.4, 5.8, 6.2 + breath))), Limb(at([(-9.6, -15.6), (-2.6, -16.4 - breath * 0.5), (4.6, -16.0)]), [4.6, 3.6, 5.4]),
+            Poly(at(oval(-9.0, -15.6, 5.0, 5.2))), Limb(at([(7.6, -18.0), (hdx - 1.6, hdy + 2.8)]), [4.4, 3.4])]
+    # hackles: the saddle's fur standing up along the back as it crouches
+    for i, u in enumerate((5.4, 2.0, -1.4, -4.8, -8.2)):
+        if hack > 0.05:
+            body.append(Poly(at(lock(u, -20.4 + abs(u) * 0.02, -1.6, -2.6 * hack - (0.6 if i % 2 else 0.0), 1.6, 0.2))))
+    saddle = Poly(at([(hdx - 1.0, hdy - 6.0), (hdx + 0.4, hdy + 1.0), (9.6, -17.4), (6.0, -15.6), (1.0, -15.0), (-4.0, -15.2), (-9.0, -14.6),
+                      (-15.0, -14.0), (-16.0, -28.0), (hdx - 1.0, -30.0)]))
+    frost = Poly(at([(hdx + 1.4, hdy + 2.6), (10.4, -15.4), (7.6, -14.2), (5.0, -13.0), (2.6, -13.8), (0.0, -12.8), (-2.6, -13.8), (-5.2, -12.8),
+                     (-8.0, -13.4), (-10.6, -12.4), (-14.0, -12.6), (-14.0, -28.0), (hdx + 1.4, -30.0)]))
+    belly = Poly(at([(hdx + 2.0, hdy + 4.0), (10.6, -15.0), (8.6, -10.6), (4.0, -10.6), (-2.0, -12.2), (-6.0, -12.0), (-6.0, -4.0), (hdx + 2.0, -4.0)]))
+    _jk_mass(draw, body, sh=(1.6, 1.6), patches=[(belly, JK_CREAM, shade(JK_CREAM, 1.0)), (frost, JK_SILVER, shade(JK_SILVER, 1.2)),
+                                                 (saddle, JK_BACK, JK_BACK_DK)])
+    # the collar, at the root of the neck
+    _jk_collar(draw, at([(8.4, -20.6), (9.6, -18.4), (10.6, -16.2), (11.2, -14.0)]), 1.7, jewel=3)
+    leg(_JK_FORE, True)
+    leg(_JK_HIND, True)
+    tilt = g.k(0.0, 4.0, -16.0, ready=10.0, strike=-6.0, walk=1.6 * step) + lean
+    gape = g.k(0.0, 0.0, 0.5, ready=0.55, strike=1.2, walk=0.35 if step > 0 else 0.0)
+    ears = g.k(0.0, 0.0, 0.0, ready=-1.0, strike=-0.7, walk=-0.25 * run)
+    (hx, hy), = at([(hdx, hdy)])
+    hat = _jk_head_side(draw, g, hx, hy, d, tilt, JK_K, gape, ears, tongue=g.k(0.0, 0.0, 1.0), shut=g.k(0.0, 0.0, 0.6),
+                        turned=g.k(0.0, 1.0, 0.0))
+    if g.ready:
+        # the snarl: lips drawn back off the teeth
+        for (u, ln) in ((6.8, 1.6), (4.6, 1.2)):
+            (rx, ry), = hat([(u, 1.6)])
+            fang(draw, rx, ry, 0.0, ln * JK_K, 0.55 * JK_K)
+        dust(draw, bx + d * 10.6, base - 0.6, k=0.42, col=(240, 222, 168), rim=(186, 150, 90))
+    if g.strike:
+        (sx, sy), = hat([(8.2, 2.0)])
+        snap(draw, sx, sy, 0.0 if d > 0 else 180.0, r=2.6, col=(255, 250, 236), rim=JK_RUST_DK)
+
+
+def _jk_face(draw, g, hx, hy, k, gape=0.0, ears=0.0, tongue=0.0, shut=0.0, cock=0.0, turned=0.0):
+    """The face coming at the camera: a round skull under two great ears, cream cheeks fluffed out to the sides, the
+    muzzle foreshortened down the middle of it to a black nose, the amber eyes lined in black, the jaw under it
+    opening (`gape`), a sly grin with a fang; `cock` tilts the whole head."""
+    def H(u, v):
+        a = math.radians(cock)
+        c, s = math.cos(a), math.sin(a)
+        return (hx + (u * c - v * s) * k, hy + (u * s + v * c) * k)
+
+    def P(pts):
+        return Poly([H(u, v) for (u, v) in pts])
+
+    for sd in (-1, 1):
+        tw = turned if sd > 0 else 0.0
+        ear = P(lock(sd * 3.4, -3.0, sd * (2.4 - ears * 4.6 + tw * 1.4), -10.0 - ears * 5.0 + tw * 1.0, 2.9 - tw * 0.6, 0.25))
+        _jk_mass(draw, ear, sh=(0.8, 0.8), lw=1.1)
+        P(lock(sd * 3.5, -3.6, sd * (2.0 - ears * 3.6 + tw * 1.0), -7.6 - ears * 3.8 + tw * 0.8, 1.5 - tw * 0.5, 0.2)).draw(draw, fill=JK_EAR_IN)
+    jaw = 0.4 + gape * 3.0
+    if gape > 0.15 or tongue > 0.1:
+        mass(draw, P(spline([(-2.6, 3.4), (2.6, 3.4), (2.2, 4.8 + jaw), (0.0, 5.6 + jaw), (-2.2, 4.8 + jaw)], n=3)), JK_MOUTH, sh=None, hi=None, lw=0.6,
+             line_col=JK_INK)
+    if tongue > 0.1:
+        mass(draw, P(spline([(-1.4, 4.4), (1.4, 4.4), (1.5, 6.0 + tongue * 2.6), (0.0, 7.0 + tongue * 2.8), (-1.5, 6.0 + tongue * 2.6)], n=3)),
+             JK_TONGUE, sh=(0.0, 0.6), hi=None, lw=0.7, line_col=JK_MOUTH)
+    mass(draw, P(oval(0.0, 5.6 + jaw, 2.6, 1.4)), JK_CREAM, sh=(0.0, 0.8), hi=None, lw=1.0, line_col=JK_INK)
+    if gape > 0.3:
+        for sd in (-1, 1):
+            rx, ry = H(sd * 1.4, 5.0 + jaw)
+            fang(draw, rx, ry, 0.0, -1.4 * k, 0.5 * k)
+    skull = [P(oval(0.0, -0.4, 5.4, 4.6))]
+    tufts = [P(lock(sd * 4.0, 1.2, sd * 3.2, 1.8, 1.4, 0.2)) for sd in (-1, 1)] + [P(lock(sd * 3.4, 2.6, sd * 2.2, 2.4, 1.1, 0.2)) for sd in (-1, 1)]
+    cheeks = P(spline([(-7.0, -0.8), (-3.2, -0.2), (0.0, 0.8), (3.2, -0.2), (7.0, -0.8), (7.0, 6.0), (0.0, 7.0), (-7.0, 6.0)], n=3))
+    _jk_mass(draw, skull + tufts, sh=(1.2, 1.1), patches=[(cheeks, JK_CREAM, shade(JK_CREAM, 1.0))])
+    muzzle = P(spline([(-2.2, -0.4), (2.2, -0.4), (2.4, 2.6), (1.4, 4.0), (0.0, 4.4), (-1.4, 4.0), (-2.4, 2.6)], n=3))
+    mass(draw, muzzle, JK_CREAM, sh=(0.8, 0.8), tone=shade(JK_CREAM, 1.0), hi=None, lw=0.9, line_col=JK_INK,
+         patches=[(P([(-1.1, -5.0), (1.1, -5.0), (0.9, 1.8), (-0.9, 1.8)]), JK_RUST, JK_RUST_DK)])
+    Ell(*H(0.0, 2.7), 1.5 * k, 1.1 * k).draw(draw, fill=JK_NOSE)
+    Ell(*H(-0.5, 2.3), 0.45 * k, 0.3 * k).draw(draw, fill=(150, 140, 160))
+    if gape <= 0.3:
+        stroke(draw, [H(-2.6, 3.6), H(-1.2, 4.4), H(0.0, 4.0), H(1.2, 4.4), H(2.8, 3.4)], 0.55 * k, JK_INK)
+        rx, ry = H(1.3, 4.3)
+        fang(draw, rx, ry, 0.0, 1.4 * k, 0.5 * k)
+    for sd in (-1, 1):
+        _jk_eye(draw, *H(sd * 2.7, -1.0), sd, k * 0.9, shut)
+
+
+def _jackal_front(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.0, 0.0, ready=2.6, strike=-1.0, walk=(-1.0 if g.passing else 0.0))
+    by = base + crouch
+    lean = g.k(0.0, walk=step * 0.8)
+    wag = g.k(0.0, 0.5, 1.0)
+    # the brush beyond, out to one side, wagging up at idle's peak
+    _jk_tail(draw, (cx + 4.0, by - 12.6), (cx + 11.0 + wag * 0.8, by - 13.6 - wag * 2.0), (cx + 13.4 + step * 0.8 + wag * 2.0, base - 3.0 - wag * 8.0),
+             far=True, z=0.8)
+    # the hind legs beyond, close under it
     for s in (-1, 1):
-        _jk_ear(draw, hx + s * 4.6, hy - 2.6, s * 1.8, 11.0 if back else 12.0, 3.3, inner=not back)
-    skull = [Ell(hx, hy, 6.6, 5.8)]
-    if back:
-        cap = Poly([(hx - 2.6, hy - 8.0), (hx + 2.6, hy - 8.0), (hx + 3.0, hy + 0.5), (hx + 5.4, hy + 8.0), (hx - 5.4, hy + 8.0), (hx - 3.0, hy + 0.5)])
-        blob(draw, skull, JK_RUST, sh=(1.1, 1.0), regions=_coat(skull, [(cap, JK_BACK)], (1.1, 1.0)))
-        return
-    cap = Poly([(hx - 3.4, hy - 8.0), (hx + 3.4, hy - 8.0), (hx + 3.0, hy - 4.0), (hx, hy - 1.8), (hx - 3.0, hy - 4.0)])
-    cheeks = Poly([(hx - 10.0, hy + 1.8), (hx - 4.4, hy + 2.0), (hx - 2.0, hy - 0.2), (hx + 2.0, hy - 0.2), (hx + 4.4, hy + 2.0), (hx + 10.0, hy + 1.8),
-                   (hx + 10.0, hy + 9.0), (hx - 10.0, hy + 9.0)])
-    blob(draw, skull, JK_RUST, sh=(1.1, 1.0), regions=_coat(skull, [(cheeks, JK_CREAM), (cap, JK_BACK)], (1.1, 1.0)))
-    cel(draw, Ell(hx, hy + 3.8, 3.2, 3.5), JK_CREAM, sh=(0.5, 0.6), line_color=mix(ink(JK_CREAM), JK_CREAM, 0.3))
-    cel(draw, Ell(hx, hy + 2.3, 1.9, 1.5), JK_NOSE, sh=None, line=False)
-    stroke(draw, [(hx - 1.8, hy + 5.2), (hx, hy + 5.8), (hx + 1.8, hy + 5.2)], 0.6, JK_NOSE)
-    _eyes(draw, hx - 3.6, hx + 3.6, hy - 1.0, 0, JK_EYE, skin=JK_RUST, w=3.4, h=4.0)
+        lift = 1.2 if (g.walking and step * s < 0) else 0.0
+        fx, fy = cx + s * 3.0, base - 3.8 - lift
+        mass(draw, [Limb([(cx + s * 3.2, by - 11.0), (fx, fy)], [1.9, 1.6]), Poly(oval(fx, fy + 0.3, 1.8, 1.2))], JK_FAR, sh=None, hi=None, lw=0.9,
+             line_col=JK_INK)
+    chest = [Poly(oval(cx + lean, by - 15.4, 7.6, 6.8 + g.breath * 0.4))]
+    hack = g.k(0.0, ready=1.0, strike=0.6)
+    if hack > 0.05:
+        chest += [Poly(lock(cx + lean + s * 6.0, by - 20.0, s * 1.6, -2.4 * hack, 1.5, 0.2)) for s in (-1, 1)]
+    bib = Poly(oval(cx + lean, by - 13.0, 5.4, 6.4))
+    patches = [(bib, JK_CREAM, shade(JK_CREAM, 1.0))]
+    for s in (-1, 1):
+        # the saddle's black shows only over each shoulder, frosted along its edge
+        patches.append((Poly([(cx + s * 14.0, by - 26.0), (cx + s * 14.0, by - 14.0), (cx + s * 7.2, by - 16.2), (cx + s * 5.4, by - 26.0)]), JK_SILVER,
+                        shade(JK_SILVER, 1.2)))
+        patches.append((Poly([(cx + s * 14.0, by - 26.0), (cx + s * 14.0, by - 15.6), (cx + s * 8.0, by - 17.6), (cx + s * 6.4, by - 26.0)]), JK_BACK,
+                        JK_BACK_DK))
+    _jk_mass(draw, chest, sh=(1.6, 1.4), patches=patches)
+    for s in (-1, 1):
+        fwd = step * s
+        lift = 1.6 if (g.walking and fwd > 0) else 0.0
+        spread = g.k(0.0, ready=1.8, strike=-0.4)
+        fx, fy = cx + s * (5.2 + spread), base - 1.8 - lift
+        if g.strike:
+            pts = [(cx + s * 5.0, by - 12.4), (cx + s * 8.6, by - 14.4), (cx + s * 10.4, by - 11.0)]
+            fx, fy = pts[-1]
+        else:
+            pts = [(cx + s * 5.0, by - 12.4), (cx + s * (5.6 + spread * 0.5), by - 6.6 - lift * 0.5), (fx, fy)]
+        mass(draw, [Limb(pts, [2.6, 2.0, 1.7]), Poly(oval(fx + s * 0.2, fy + 0.3, 2.4, 1.5))], JK_RUST, sh=(0.6, 0.4), tone=JK_RUST_DK, hi=None, lw=1.0,
+             line_col=JK_INK, patches=[(Poly(oval(fx, fy + 0.2, 2.6, 1.4)), shade(JK_BACK, 0.4), JK_BACK_DK)])
+    k = JK_K * g.k(1.0, strike=1.12)
+    hx = cx + lean * 1.6
+    hy = by - 21.0 + g.k(0.0, 0.0, 0.4, ready=3.8, strike=2.4) + (0.6 if g.walking and not g.passing else 0.0)
+    _jk_collar(draw, [(hx - 5.0, hy + 5.6), (hx - 2.6, hy + 7.0), (hx, hy + 7.4), (hx + 2.6, hy + 7.0), (hx + 5.0, hy + 5.6)], 1.8, jewel=2)
+    _jk_face(draw, g, hx, hy, k, gape=g.k(0.0, 0.0, 0.5, ready=0.5, strike=1.1, walk=0.3 if step > 0 else 0.0),
+             ears=g.k(0.0, 0.0, 0.0, ready=-1.0, strike=-0.7), tongue=g.k(0.0, 0.0, 1.0), shut=g.k(0.0, 0.0, 0.6), cock=g.k(0.0, 0.0, -14.0),
+             turned=g.k(0.0, 1.0, 0.0))
+    if g.ready:
+        for s in (-1, 1):
+            rx, ry = hx + s * 1.6 * k, hy + 3.8 * k
+            fang(draw, rx, ry, 0.0, 1.6 * k, 0.55 * k)
+        dust(draw, cx + 9.0, base - 0.6, k=0.42, col=(240, 222, 168), rim=(186, 150, 90))
+    if g.strike:
+        snap(draw, hx, hy + 6.8 * k, 90.0, r=2.6, col=(255, 250, 236), rim=JK_RUST_DK)
 
 
-def _jk_fringe(pts, drop):
-    """The saddle's lower edge moved down by `drop`, hung with teeth: the silver under the black."""
-    out = []
-    for i, (x, y) in enumerate(pts):
-        out.append((x, y + drop))
-        if i + 1 < len(pts):
-            nx, ny = pts[i + 1]
-            out.append(((x + nx) / 2.0, (y + ny) / 2.0 + drop + 1.1))
-    return out
+def _jackal_back(draw, g, cx, base):
+    step = g.step
+    crouch = g.k(0.0, 0.0, 0.0, ready=2.4, strike=-1.0, walk=(-1.0 if g.passing else 0.0))
+    by = base + crouch
+    lean = g.k(0.0, walk=step * 0.6)
+    hy = by - 25.0 + g.k(0.0, 0.0, 0.4, ready=3.4, strike=1.8)
+    ears = g.k(0.0, 0.0, 0.0, ready=-1.0, strike=-0.8)
+    turned = g.k(0.0, 1.0, 0.0)
+    cock = g.k(0.0, 0.0, 14.0)
+    # beyond: the head, the backs of its great ears, the nape's black and the collar's ring
+    ca, sa = math.cos(math.radians(cock)), math.sin(math.radians(cock))
+
+    def H(u, v):
+        return (cx + lean + (u * ca - v * sa) * JK_K, hy + (u * sa + v * ca) * JK_K)
+
+    for s in (-1, 1):
+        tw = turned if s < 0 else 0.0
+        ear = Poly([H(u, v) for (u, v) in lock(s * 3.4, -3.0, s * (2.4 - ears * 4.6 + tw * 1.6), -10.0 - ears * 5.0 + tw * 1.0, 2.9, 0.25)])
+        _jk_mass(draw, ear, far=True, sh=(0.6, 0.6), lw=1.1)
+        if tw > 0.5:
+            Poly([H(u, v) for (u, v) in lock(s * 3.6, -3.6, s * (2.2 + tw * 1.4), -7.4 + tw * 0.8, 1.3, 0.2)]).draw(draw, fill=JK_EAR_IN)
+    head = Poly([H(u, v) for (u, v) in oval(0.0, -0.4, 5.2, 4.4)])
+    nape = Poly([H(u, v) for (u, v) in [(-2.6, -6.0), (2.6, -6.0), (3.4, 0.4), (5.8, 6.0), (-5.8, 6.0), (-3.4, 0.4)]])
+    _jk_mass(draw, [head] + [Poly([H(u, v) for (u, v) in lock(s * 4.4, 1.6, s * 2.6, 1.4, 1.3, 0.2)]) for s in (-1, 1)], far=True, sh=(1.0, 1.0),
+             patches=[(nape, JK_BACK, JK_BACK_DK)])
+    if g.strike:
+        snap(draw, cx + lean, hy - 7.0, -90.0, r=2.4, col=(255, 250, 236), rim=JK_RUST_DK)
+    _jk_collar(draw, [(cx + lean - 5.2, hy + 4.4), (cx + lean - 2.6, hy + 5.4), (cx + lean, hy + 5.6), (cx + lean + 2.6, hy + 5.4),
+                      (cx + lean + 5.2, hy + 4.4)], 1.6)
+    for s in (-1, 1):
+        lift = 1.3 if (g.walking and step * s > 0) else 0.0
+        fx, fy = cx + s * 3.0, base - 3.8 - lift
+        mass(draw, [Limb([(cx + s * 3.2, by - 11.0), (fx, fy)], [1.9, 1.6]), Poly(oval(fx, fy + 0.3, 1.8, 1.2))], JK_FAR, sh=None, hi=None, lw=0.9,
+             line_col=JK_INK)
+    # the back: the saddle broad down it from the nape to the root of the tail, frosted along its edges
+    hack = g.k(0.0, ready=1.0, strike=0.6)
+    back = [Poly(oval(cx + lean, by - 16.6, 7.4, 6.4)), Poly(oval(cx - 4.4, by - 11.6, 4.4, 5.2)), Poly(oval(cx + 4.4, by - 11.6, 4.4, 5.2))]
+    if hack > 0.05:
+        back += [Poly(lock(cx + lean + u, by - 22.0, u * 0.3, -2.6 * hack, 1.5, 0.2)) for u in (-3.6, 0.0, 3.6)]
+    saddle = Poly([(cx + lean - 3.6, by - 26.0), (cx + lean + 3.6, by - 26.0), (cx + 4.2, by - 16.0), (cx + 2.6, by - 9.4), (cx - 2.6, by - 9.4),
+                   (cx - 4.2, by - 16.0)])
+    frost = Poly([(cx + lean - 5.4, by - 26.0), (cx + lean + 5.4, by - 26.0), (cx + 6.2, by - 16.0), (cx + 4.0, by - 8.0), (cx - 4.0, by - 8.0),
+                  (cx - 6.2, by - 16.0)])
+    _jk_mass(draw, back, sh=(1.4, 1.4), patches=[(frost, JK_SILVER, shade(JK_SILVER, 1.2)), (saddle, JK_BACK, JK_BACK_DK)])
+    # the brush, off to one side and swinging (a tail out of the middle of a rump reads as something else)
+    wag = g.k(0.0, 0.6, 1.0)
+    side = 1.0 if g.k(0.0, 0.0, 1.0) < 0.5 else -1.0
+    tx = cx + side * (9.0 + step * 0.6 + wag * 1.4)
+    _jk_tail(draw, (cx + side * 2.6, by - 12.6), (cx + side * 7.4, by - 13.0 - wag * 2.0), (tx, base - 3.6 - wag * 7.0 - (5.0 if g.ready else 0.0)))
+    for s in (-1, 1):
+        lift = 1.5 if (g.walking and step * s < 0) else 0.0
+        spread = g.k(0.0, ready=1.4, strike=0.8)
+        fx, fy = cx + s * (5.6 + spread), base - 1.8 - lift
+        mass(draw, [Limb([(cx + s * 4.8, by - 10.5), (cx + s * (6.2 + spread * 0.5), by - 5.6 - lift * 0.5), (fx, fy)], [3.2, 2.0, 1.7]),
+                    Poly(oval(fx, fy + 0.3, 2.3, 1.5))], JK_RUST, sh=(0.6, 0.4), tone=JK_RUST_DK, hi=None, lw=1.0, line_col=JK_INK,
+             patches=[(Poly(oval(fx, fy + 0.2, 2.6, 1.4)), shade(JK_BACK, 0.4), JK_BACK_DK)])
+    if g.ready:
+        dust(draw, cx - 9.0, base - 0.6, k=0.42, col=(240, 222, 168), rim=(186, 150, 90))
 
 
 def draw_mob_jackal(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame, bob=STILL)
-    wag = [0.0, 1.0, 0.0, -1.0][frame]
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=STILL)
+    g = Gait(frame)
     if d:
-        # the lope in profile: stand, stretch out (forelegs reaching, hind legs kicked back, head
-        # and brush level with the back), stand, gather (all four under an arched back)
-        stretch, gather = ph > 0, ph < 0
-        bx = cx - d * 2.5
-        bb = base + JK_LOW
-        arch = 1.2 if gather else (-0.5 if stretch else 0.0)
-        if stretch:
-            hx, hy = bx + d * 13.6, bb - 20.6
-            _jk_tail(draw, (bx - d * 11.0, bb - 17.6), (bx - d * 16.0, bb - 19.8), (bx - d * 20.0, bb - 16.8))
-        elif gather:
-            hx, hy = bx + d * 12.6, bb - 23.4
-            _jk_tail(draw, (bx - d * 10.6, bb - 17.8), (bx - d * 17.6, bb - 21.2), (bx - d * 18.6, bb - 12.0))
-        else:
-            hx, hy = bx + d * 13.0, bb - 22.2
-            _jk_tail(draw, (bx - d * 11.0, bb - 17.2), (bx - d * 18.4, bb - 17.8), (bx - d * 18.6, base - 5.4))
-        for near in (False, True):
-            # the far pair stand a little ahead and higher up the screen, so all four show at a stand
-            off, up = (0.0, 0.0) if near else (1.8, 0.8)
-            col = JK_RUST if near else shade(JK_RUST, 0.9)
-            paw = JK_CREAM if near else shade(JK_CREAM, 1.0)
-            fx0, hx0 = bx + d * (6.4 + off), bx + d * (-8.2 + off)
-            if stretch:
-                fore = [(fx0, bb - 12.6), (fx0 + d * 3.6, base - 7.8 - up), (fx0 + d * 6.8, base - 3.8 - up)]
-                hind = [(hx0, bb - 12.4), (hx0 - d * 4.0, base - 7.4 - up), (hx0 - d * 7.0, base - 2.0 - up)]
-            elif gather:
-                fore = [(fx0, bb - 12.4), (fx0 - d * 0.4, base - 6.6 - up), (fx0 - d * 3.4, base - 1.8 - up)]
-                hind = [(hx0, bb - 12.0), (hx0 + d * 1.2, base - 7.0 - up), (hx0 + d * 5.4, base - 3.2 - up)]
-            else:
-                fore = [(fx0, bb - 12.6), (fx0, base - 6.2 - up), (fx0, base - 1.8 - up)]
-                hind = [(hx0, bb - 12.2), (hx0 - d * 1.5, base - 6.0 - up), (hx0 - d * 0.2, base - 1.8 - up)]
-            for pts, w in ((hind, [3.0, 2.1, 1.7]), (fore, [2.5, 2.0, 1.7])):
-                cel(draw, Limb(pts, w), col, sh=(0.6, 0.0))
-                _jk_paw(draw, pts[-1][0], pts[-1][1] + 0.7, paw, d, r=2.2)
-        # barrel, chest, haunch and neck as one mass
-        body = [Ell(bx, bb - 15.8 - arch, 10.2, 4.9), Ell(bx + d * 7.0, bb - 16.4, 5.2, 6.0), Ell(bx - d * 8.0, bb - 15.4, 4.9, 5.4),
-                Limb([(bx + d * 7.6, bb - 17.6), (hx - d * 2.0, hy + 1.6)], [4.4, 3.3], cap=False)]
-        edge = [(bx - d * 16.0, bb - 12.6), (bx - d * 10.0, bb - 15.0), (bx - d * 4.0, bb - 16.0 - arch), (bx + d * 3.0, bb - 16.4 - arch),
-                (bx + d * 8.4, bb - 17.6), (hx - d * 1.4, hy + 1.6), (hx - d * 2.0, hy - 2.0)]
-        top = [(hx - d * 2.0, bb - 40.0), (bx - d * 16.0, bb - 40.0)]
-        under = Poly([(hx + d * 3.0, hy + 2.0), (bx + d * 10.4, bb - 15.6), (bx + d * 5.0, bb - 12.6), (bx - d * 4.0, bb - 12.4 - arch * 0.5),
-                      (bx - d * 9.0, bb - 11.8), (bx - d * 9.0, bb - 5.0), (hx + d * 3.0, bb - 5.0)])
-        blob(draw, body, JK_RUST, sh=(1.1, 1.1),
-             regions=_coat(body, [(under, JK_CREAM), (Poly(_jk_fringe(edge, 1.2) + top), JK_SILVER), (Poly(edge + top), JK_BACK)], (1.1, 1.1)))
-        _jk_head(draw, hx, hy, d)
-        return
-    by = base + JK_LOW - abs(ph) * 1.0   # head-on and from behind the body bounces on each stride; the planted paws stay down
-    if back:
-        # running away: the rump and the hanging brush nearest, the saddle broad down the back
-        # from the crown to the root of the tail, the ears from behind
-        for s in (-1, 1):
-            lift = 2.0 if ph * s < 0 else 0.0
-            cel(draw, Limb([(cx + s * 4.9, by - 9.0), (cx + s * 5.1, base - 2.0 - lift)], [2.5, 1.8]), JK_RUST, sh=(0.5, 0.0))
-            _jk_paw(draw, cx + s * 5.1, base - 1.2 - lift, JK_CREAM, r=2.2)
-        body = [Ell(cx, by - 13.6, 7.6, 7.2), Ell(cx - 4.9, by - 10.4, 4.0, 5.0), Ell(cx + 4.9, by - 10.4, 4.0, 5.0)]
-        edge = [(cx - 6.2, by - 23.0), (cx - 5.8, by - 14.4), (cx - 3.0, by - 9.4), (cx + 3.0, by - 9.4), (cx + 5.8, by - 14.4),
-                (cx + 6.2, by - 23.0)]
-        silver = [(cx - 7.8, by - 23.0), (cx - 7.2, by - 16.0), (cx - 6.6, by - 12.6), (cx - 4.4, by - 11.2), (cx - 3.6, by - 7.8),
-                  (cx + 3.6, by - 7.8), (cx + 4.4, by - 11.2), (cx + 6.6, by - 12.6), (cx + 7.2, by - 16.0), (cx + 7.8, by - 23.0)]
-        blob(draw, body, JK_RUST, sh=(1.1, 1.1), regions=_coat(body, [(Poly(silver), JK_SILVER), (Poly(edge), JK_BACK)], (1.1, 1.1)))
-        _jk_head(draw, cx, by - 22.8, 0, back=True)
-        _jk_tail(draw, (cx, by - 12.6), (cx + wag * 1.2, by - 7.6), (cx + wag * 2.6, base - 1.4), hang=True)
-        return
-    # coming at the camera: the head and its ears biggest, the cream chest under it, the forelegs
-    # close together; the shoulders of the saddle show black either side of the narrow jaw, the
-    # haunches stand beyond, darker, and the brush hangs out to one side
-    _jk_tail(draw, (cx + 4.6, by - 12.4), (cx + 13.6, by - 13.6), (cx + 12.8 + wag * 0.8, base - 2.8 + wag * 1.2))
-    hind = shade(JK_RUST, 0.9)
-    for s in (-1, 1):
-        lift = 1.4 if ph * s > 0 else 0.0
-        cel(draw, Limb([(cx + s * 6.6, by - 8.0), (cx + s * 7.0, base - 4.4 - lift)], [2.0, 1.7]), hind, sh=None)
-        _jk_paw(draw, cx + s * 7.0, base - 3.8 - lift, shade(JK_CREAM, 1.0), r=2.0)
-        cel(draw, Ell(cx + s * 6.0, by - 10.4, 3.4, 4.6), hind, sh=(0.6, 0.6))
-    trunk = [Ell(cx, by - 13.4, 9.2, 6.6)]
-    blob(draw, trunk, JK_RUST, sh=(1.1, 1.0),
-         regions=_coat(trunk, [(Poly([(cx - 12.0, by - 22.0), (cx + 12.0, by - 22.0), (cx + 12.0, by - 12.0), (cx - 12.0, by - 12.0)]), JK_SILVER),
-                               (Poly([(cx - 12.0, by - 22.0), (cx + 12.0, by - 22.0), (cx + 12.0, by - 13.4), (cx - 12.0, by - 13.4)]), JK_BACK)],
-                       (1.1, 1.0)))
-    for s in (-1, 1):
-        fwd = ph * s
-        fy = base - (2.2 if fwd < 0 else 0.0) + (0.4 if fwd > 0 else 0.0)
-        cel(draw, Limb([(cx + s * 3.4, by - 12.0), (cx + s * 3.3, fy - 1.8)], [2.4, 1.9]), JK_RUST, sh=(0.5, 0.0))
-        _jk_paw(draw, cx + s * 3.3, fy - 1.3, JK_CREAM, r=2.3)
-    blob(draw, [Ell(cx, by - 14.4, 5.0, 4.0),
-                Poly([(cx - 4.4, by - 13.6), (cx - 2.4, by - 9.6), (cx, by - 8.0), (cx + 2.4, by - 9.6), (cx + 4.4, by - 13.6)])],
-         JK_CREAM, sh=(0.6, 0.8))
-    _jk_head(draw, cx, by - 20.6, 0)
+        _jackal_side(draw, g, cx, base, d)
+    elif back:
+        _jackal_back(draw, g, cx, base)
+    else:
+        _jackal_front(draw, g, cx, base)
 
 
 # ===================================================================

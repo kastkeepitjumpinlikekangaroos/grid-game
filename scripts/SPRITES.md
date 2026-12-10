@@ -199,7 +199,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's and the Cinderlands' the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands' and the Dunes' the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -397,6 +397,32 @@ Hound, the Cinder Imp and the Glasshorn in `generate_mobs_cinderlands.py`), on t
   further, so judge it in the golden frame, not the pose sheet.
 - **A wind-up in profile goes behind the chibi head**: the Imp's throwing arm drawn after its head covered its face; drawn
   before it, the ember peeks out behind its horns, swollen.
+
+**What the Dunes' five taught** (2026-12-10: the Jackal in `generate_mobs_south.py`, the Scarab, the Vulture, the Saguaro
+and the Hippo in `generate_mobs_dunes.py`), on the same kit:
+
+- **A crown is a mass of its own in a bright colour, drawn before the head** (the Scarab's toothed shovel fanned out like
+  a sun's rays, `_sc_crown`): teeth in the head's own dark were spikes at 77 px; gold, lined dark, the head covering their
+  roots, they are what a player sees first. And a near-black head over a jewel of a body hides the jewel head-on: the
+  head is a deep tone of the body's own lapis, so the camp stays blue.
+- **A broad body seen from in front or behind slides if only its legs move**: the Scarab's strides from behind were 11%
+  apart until the whole beetle swayed a unit and a half to the side of the leg that steps (38%). A lean of
+  `base + abs(step)` in profile is one lean twice (the Saguaro's 10%): lean by `step` and swing the arms against it (78%).
+- **A pinned ear goes out and down**: the lock's tip moves back (profile) or out (head-on) and its height shrinks; with
+  the signs the other way the Jackal's ears grew taller as it crouched. Check a pose's numbers by its picture.
+- **Ink round black fur is near black**: the Jackal's warm brown ink read as a rust strip along the top of its black
+  saddle. Head-on, a dark cap and long eye lines were a mask, dark and busy in the camp: a cream lower face with a rust
+  bridge down the muzzle and short flicks at the eyes' corners reads as a jackal's.
+- **A folded wing head-on is a cloak only if it hangs**: at the arm's own length the Vulture's brown coverts were two arms
+  raised to its head; its primaries hang half as long again (`flen` 1.55) and the brown is a cape over the shoulder, and
+  its idle's peak, wings spread wide to sun, is the biggest silhouette it has.
+- **A tuft hung under an arm's root shuts a hole of ground in** between the arm, the tuft and the trunk: a dark notch
+  like a letter B at the game's size (the Saguaro's). Hang it from further along the arm. From behind the Saguaro looks
+  over its shoulder: one hollow and its light at the edge of its head, clipped to it.
+- **A mob whose mouth is its blow shuts it to walk**: the Hippo's mouth gaped on every stride before, so its walk and its
+  chomp were one picture; it plods shut, yawns at idle's peak (jaws up, eyes shut), parts them to stamp, and chomps wide.
+  A wet gloss along its back and brow, and a strand of the oasis's pondweed over its head, say where it lives; green
+  over grass is lost, so the weed lies over the body.
 
 ## Poses: nobody is still
 
