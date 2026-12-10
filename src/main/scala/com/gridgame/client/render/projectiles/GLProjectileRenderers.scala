@@ -414,7 +414,7 @@ object GLProjectileRenderers {
     ProjectileType.PLAGUE_BOLT  -> energyBolt(0.52f, 0.82f, 0.12f, 20f, ORB_TOXIC),
     ProjectileType.MIASMA       -> asRenderer(drawMiasmaSkull),
     ProjectileType.BLIGHT_BOMB  -> lobbed(LOB_FLASK, 0.45f, 0.8f, 0.2f, 17f),
-    ProjectileType.BLOOD_FANG   -> asRenderer(drawBloodFang),
+    ProjectileType.BLOOD_FANG   -> jaws(JAW_VAMP, 0.85f, 0.12f, 0.1f),
     ProjectileType.BLOOD_SIPHON -> siphonVortex(SIPH_BLOOD, 0.88f, 0.12f, 0.14f, 19f),
     ProjectileType.BAT_SWARM    -> asRenderer(drawBatSwarm),
 
@@ -449,7 +449,7 @@ object GLProjectileRenderers {
     ProjectileType.BONE_THROW   -> bladeSpinner(WPN_BONE, 0.94f, 0.92f, 0.84f, 24f, 0.38),
     ProjectileType.WAIL         -> asRenderer(drawWail),
     ProjectileType.SOUL_DRAIN   -> asRenderer(drawPhylactery),
-    ProjectileType.CLAW_SWIPE   -> clawRake(3, false, 0f, 11.5f, 0.6f, 0.78f, 1f, 1f, 1f, 1f, 0.06f, 0.1f, 0.22f, RAKE_SPARKS),
+    ProjectileType.CLAW_SWIPE   -> clawRake(3, false, 0f, 11.5f, 0.6f, 0.78f, 1f, 1f, 1f, 1f, 0.06f, 0.1f, 0.22f, RAKE_FROST),
     ProjectileType.DEVOUR       -> asRenderer(drawDevour),
     ProjectileType.SCYTHE       -> asRenderer(drawScythe),
     ProjectileType.REAP         -> asRenderer(drawReap),
@@ -488,7 +488,7 @@ object GLProjectileRenderers {
     // ── Nature/Beast (90-93) ──
     ProjectileType.VENOM_BOLT   -> asRenderer(drawVenomSnake),
     ProjectileType.WEB_SHOT     -> asRenderer(drawSpiderWeb),
-    ProjectileType.STINGER      -> scorpionSting(0.45f, 0.95f, 0.22f, paralytic = false),
+    ProjectileType.STINGER      -> scorpionSting(0.45f, 0.95f, 0.22f),
     ProjectileType.ACID_BOMB    -> asRenderer(drawVenomBolt),
 
     // ── AoE Root (94-101) ──
@@ -505,7 +505,7 @@ object GLProjectileRenderers {
     ProjectileType.KNIFE        -> bladeSpinner(WPN_KNIFE, 0.84f, 0.86f, 0.92f, 25f, 0.36, cut = 0xFFD9A0),
     ProjectileType.STING        -> asRenderer(drawBabyJelly),
     ProjectileType.HAMMER       -> lobbed(LOB_HAMMER, 0.60f, 0.62f, 0.70f, 27f),
-    ProjectileType.HORN         -> asRenderer(drawHorn),
+    ProjectileType.HORN         -> goreHorn(HORN_MINOTAUR),
     ProjectileType.MYSTIC_BOLT  -> asRenderer(drawFoxfire),
     ProjectileType.PETRIFY      -> gorgonEye(petrify = true),
     ProjectileType.GRAB         -> tether(TETH_PAW, 0.98f, 0.64f, 0.26f),
@@ -565,7 +565,7 @@ object GLProjectileRenderers {
     ProjectileType.GRASPING_DEAD   -> asRenderer(drawGraspingDead),
     ProjectileType.DEATH_GRIP      -> tether(TETH_DEATH, 0.46f, 0.2f, 0.64f),
     ProjectileType.TALON_GRAB      -> tether(TETH_TALON, 1f, 0.8f, 0.34f),
-    ProjectileType.PARALYTIC_STING -> scorpionSting(1f, 0.88f, 0.3f, paralytic = true),
+    ProjectileType.PARALYTIC_STING -> asRenderer(drawFlungBarb),
     ProjectileType.HAMMER_THROW    -> lobbed(LOB_HAMMER, 0.60f, 0.62f, 0.70f, 30f),
     ProjectileType.MEAT_HOOK       -> chainProj(CHN_HOOK, 0.80f, 0.80f, 0.84f, 6f),
     ProjectileType.FLAMBE          -> energyBolt(1f, 0.55f, 0.15f, 22f, ORB_FLAMBE),
@@ -573,7 +573,6 @@ object GLProjectileRenderers {
     ProjectileType.AXE_SPIN        -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f),
     ProjectileType.VENOM_DART      -> flyingShaft(SHF_KUNAI, 0.4f, 0.9f, 0.35f, 26f),
     ProjectileType.TOXIC_SHURIKEN  -> shuriken(0.45f, 0.78f, 0.40f, 30f, cut = 0x7CE06A, kind = STAR_TOXIC),
-    ProjectileType.BLOOD_FRENZY    -> clawRake(2, true, 0f, 12.5f, 0.92f, 0.12f, 0.16f, 1f, 0.7f, 0.6f, 0.12f, 0.01f, 0.02f, RAKE_BLOOD),
     ProjectileType.FLURRY          -> fistProj(0.75f, 0.6f, 0.45f, 28f),
     ProjectileType.ROOTING_BOULDER -> boulder(24f, ROCK_ROOT),
     ProjectileType.EMBER_FAN       -> energyBolt(1f, 0.55f, 0.15f, 18f, ORB_EMBER),
@@ -595,22 +594,22 @@ object GLProjectileRenderers {
     ProjectileType.LASSO           -> chainProj(CHN_LASSO, 0.72f, 0.54f, 0.30f),
     // The MMO's mobs' blows (design/mmo.md, *Mobs*): the type each was made from, in the colours of
     // what strikes with it (a blow is shared by the mobs that strike alike: roster/Mobs.scala)
-    ProjectileType.MOB_NIP         -> clawRake(2, false, 0f, 7.5f, 0.86f, 0.80f, 0.74f, 1f, 0.96f, 0.9f, 0.16f, 0.1f, 0.08f, RAKE_DUST),
-    ProjectileType.MOB_GORE        -> asRenderer(drawHorn),
+    ProjectileType.MOB_NIP         -> jaws(JAW_NIP, 0.86f, 0.80f, 0.74f),
+    ProjectileType.MOB_GORE        -> goreHorn(HORN_BEAST),
     ProjectileType.MOB_ICE_SLAM    -> boulder(19f, ROCK_ICE),
-    ProjectileType.MOB_PINCH       -> clawRake(2, true, 0f, 13f, 0.98f, 0.46f, 0.22f, 1f, 0.86f, 0.66f, 0.2f, 0.05f, 0.02f, RAKE_SPRAY),
+    ProjectileType.MOB_PINCH       -> jaws(JAW_PINCER, 0.98f, 0.46f, 0.22f),
     ProjectileType.MOB_MAUL        -> clawRake(3, false, 0.06f, 12f, 0.6f, 0.82f, 0.72f, 0.9f, 1f, 0.92f, 0.08f, 0.14f, 0.12f, RAKE_ICHOR),
     ProjectileType.MOB_ZAP         -> laserBolt(BOLT_LASER, 0.35f, 0.9f, 1f, 30f, 7f),
     ProjectileType.MOB_FIRE_SMASH  -> energyBolt(1f, 0.5f, 0.08f, 16f, ORB_FIRE),
-    ProjectileType.MOB_BITE        -> clawRake(2, false, 0f, 8f, 0.95f, 0.72f, 0.4f, 1f, 0.94f, 0.8f, 0.2f, 0.1f, 0.03f, RAKE_DUST),
+    ProjectileType.MOB_BITE        -> jaws(JAW_BITE, 0.95f, 0.72f, 0.4f),
     ProjectileType.MOB_STONE_FIST  -> boulder(20f, ROCK_MARBLE),
-    // A beak's jab is one short line in beak orange (the Raptor's kick, a foot as big as the bird
-    // that struck with it, was a penguin throwing a claw); claws three bright lines; a sting the
-    // Scorpion's tail in a wasp's yellow; a bite of fire two lines of it
-    ProjectileType.MOB_PECK        -> clawRake(1, false, 0f, 8f, 0.98f, 0.66f, 0.2f, 1f, 0.95f, 0.8f, 0.3f, 0.14f, 0.02f, RAKE_DUST),
+    // A beak's jab is a beak snapping (the Raptor's kick, a foot as big as the bird that struck with it,
+    // was a penguin throwing a claw); claws three bright claw marks; a sting a bee's; a bite of fire a
+    // salamander's jaws with fire in its throat (Bites.jaws: render/projectiles/CLAUDE.md)
+    ProjectileType.MOB_PECK        -> jaws(JAW_BEAK, 0.98f, 0.66f, 0.2f),
     ProjectileType.MOB_CLAWS       -> clawRake(3, false, 0f, 10f, 0.82f, 0.86f, 0.95f, 1f, 1f, 1f, 0.1f, 0.1f, 0.18f, RAKE_SPARKS),
-    ProjectileType.MOB_STING       -> scorpionSting(0.98f, 0.82f, 0.2f, paralytic = false),
-    ProjectileType.MOB_SCORCH      -> clawRake(2, false, 0.04f, 9f, 1f, 0.55f, 0.12f, 1f, 0.92f, 0.6f, 0.3f, 0.08f, 0.02f, RAKE_SPARKS),
+    ProjectileType.MOB_STING       -> asRenderer(drawBeeSting),
+    ProjectileType.MOB_SCORCH      -> jaws(JAW_SCORCH, 1f, 0.55f, 0.12f),
     // What is spat and thrown, small: a puff of spores, a gob of water, a snowball, a ghost light, a
     // sliver of crystal, a bronze feather, an ember
     ProjectileType.MOB_SPORES      -> energyBolt(0.62f, 0.42f, 0.86f, 11f, ORB_SPORE),
@@ -620,10 +619,10 @@ object GLProjectileRenderers {
     ProjectileType.MOB_SHARD       -> flyingShaft(SHF_CRYSTAL, 0.86f, 0.5f, 0.98f, 18f),
     ProjectileType.MOB_QUILL       -> flyingShaft(SHF_QUILL, 0.86f, 0.6f, 0.26f, 22f),
     ProjectileType.MOB_EMBER       -> energyBolt(1f, 0.55f, 0.15f, 10.5f, ORB_EMBER),
-    // The heavy ones: a club is a boulder of it, great jaws two wide lines crossed, a poisoned bite the Ghoul's green
+    // The heavy ones: a club is a boulder of it, great jaws snapping, a poisoned bite the monitor's jaws dripping venom
     ProjectileType.MOB_SMASH       -> boulder(18f, ROCK_CLUB),
-    ProjectileType.MOB_CHOMP       -> clawRake(2, true, 0f, 14f, 0.98f, 0.95f, 0.86f, 1f, 1f, 0.96f, 0.22f, 0.12f, 0.1f, RAKE_DUST),
-    ProjectileType.MOB_VENOM_BITE  -> clawRake(2, true, 0.05f, 12f, 0.55f, 0.88f, 0.3f, 0.92f, 1f, 0.72f, 0.08f, 0.16f, 0.04f, RAKE_ICHOR),
+    ProjectileType.MOB_CHOMP       -> jaws(JAW_CHOMP, 0.98f, 0.95f, 0.86f),
+    ProjectileType.MOB_VENOM_BITE  -> jaws(JAW_VENOM, 0.55f, 0.88f, 0.3f),
     // What an item looses (ItemType.Arrow): the Ranger's arrow, bigger, its fletching the item's orange
     ProjectileType.ITEM_ARROW      -> flyingShaft(SHF_IARROW, 1f, 0.5f, 0.27f, 31f),
 
@@ -650,7 +649,7 @@ object GLProjectileRenderers {
     ProjectileType.SHACKLES        -> chainProj(CHN_LOCK, 0.52f, 0.54f, 0.62f, 6f),
     ProjectileType.ION_SHOT        -> laserBolt(BOLT_LASER, 0.35f, 0.82f, 1f, 40f, 9f),
     ProjectileType.LAG_SPIKE       -> asRenderer(drawLagSpike),
-    ProjectileType.PIN_DOWN        -> talonKick(0.42f, 0.5f, 0.64f, 0.9f, 0.86f, 0.74f, 0.75f, 0.88f, 1f),
+    ProjectileType.PIN_DOWN        -> talonKick(0.36f, 0.44f, 0.6f, 0.9f, 0.88f, 0.8f, 0.75f, 0.88f, 1f, barred = true),
     ProjectileType.RIDDLE          -> asRenderer(drawRiddleEye),
     ProjectileType.BINDING_TALISMAN -> asRenderer(drawOfuda),
     ProjectileType.SERPENT_STRIKE  -> asRenderer(drawFireVenomHelix),
@@ -726,7 +725,7 @@ object GLProjectileRenderers {
 
   // ── Birds of prey: each one's kick in its own feathers (Bites) ──
   glow(ProjectileType.TALON, 0xFFDB8C)            // the Raptor's
-  only(CharacterId.Hawk, ProjectileType.TALON, talonKick(0.42f, 0.5f, 0.64f, 0.9f, 0.86f, 0.74f, 0.75f, 0.88f, 1f), 0xBFE0FF)
+  only(CharacterId.Hawk, ProjectileType.TALON, talonKick(0.36f, 0.44f, 0.6f, 0.9f, 0.88f, 0.8f, 0.75f, 0.88f, 1f, barred = true), 0xBFE0FF)
   only(CharacterId.Griffin, ProjectileType.TALON, talonKick(0.92f, 0.7f, 0.26f, 1f, 0.9f, 0.6f, 1f, 0.8f, 0.35f), 0xFFCC59)
 
   // ── Pulls, each tied to its own thrower (Tethers) ──

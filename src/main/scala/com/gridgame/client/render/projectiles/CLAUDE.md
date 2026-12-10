@@ -12,10 +12,10 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
 | `AoeRings` | ground blasts |
 | `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
-| `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's hands |
+| `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's skeletal hands out of their graves (`graveHand`; `deadHand`, the blasts') |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
-| `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh the claw marks draw theirs with, and the cheaper `swoosh` every tumbling blade, star and card turns in |
-| `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
+| `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh, and the cheaper `swoosh` every tumbling blade, star and card turns in (the claw marks paint their own: *Kicks, claws, bites and stings*) |
+| `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the short strikes, each its thrower's (see *Kicks, claws, bites and stings*): the birds' kicks (`birdFoot`), jaws snapping (the Vampire's on a bat's wings, and the mobs' bites, beaks and pincer: `jaws`), claw marks with their claws, the Scorpion's sting and his flung barb, the bee's sting, the horns, the Wolf's spirit, the Shark lunging |
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison (see *Venom and the beasts*): the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's cobra, the Hydra's three spits, head and swamp gas, the Chimera's venom in a coil of fire, Medusa's ouroboros turning to stone |
@@ -418,23 +418,105 @@ Griffin's) was a brown ball with three white sticks springing off it, red at the
 matchstick, not a foot. Every claw (the Wolf's, the Bear's and its Maul, Fenrir's two, the Ghoul's,
 the Shark's, the Mantis's) was four straight red bars side by side, uniformly thick: a bundle of
 dynamite. The Vampire's bite was a red ball with two fangs on it, a drawing pin, and the Scorpion's
-sting a stick with a green arrowhead run out ahead of its hitbox. Now:
-- `talonKick` — a bird of prey's foot side on (`birdFoot`): its feathered thigh, the scaled leg,
-  three toes forward and the hind toe back, a black talon hooking off each, all meeting on the
-  hitbox; struck out wide as it leaves and clenching shut over the end of its reach, a rush of air
-  and a feather or two shaken loose behind it. The Raptor's in brown, the Hawk's slate blue, the
-  Griffin's gold, each lit in its own colour.
-- `clawRake` — `n` slashes pointed at both ends and widest in the middle, slanting across the way
-  they fly side by side (`///`), swept out one after another as the swipe begins; inked, a white-hot
-  core in the claw's colour; or two sets crossed in an X (Fenrir's frenzy, the Mantis's scythe).
-  Each in its own colour with what it tears off streaming back: the Wolf's ice-blue with sparks, the
-  Bear's amber with dust and fur, Fenrir's red with blood, the Ghoul's ragged green with ichor, the
-  Shark's blue with spray.
-- The Vampire's bite: its jaws side on, snapping shut on the hitbox over the end of its reach,
-  crimson gums, two long fangs among its teeth, a dark mouth, blood flicked off behind.
-- `scorpionSting` — the Scorpion's tail side on, arched over, one armoured length with its joints
-  and its lit back, the venom bulb and a hooked black stinger onto the hitbox, venom beading on it;
-  the paralytic one crackling with sparks.
+sting a stick with a green arrowhead run out ahead of its hitbox. They became a foot, claw marks, jaws and a tail
+(2026-11); and in the sprite quality pass (2026-12-09), where the kick was still a thin foot in a glow, every claw mark
+a lens trailing a smear in a glow, the Vampire's bite a red lens of lips, the Scorpion's sting a smooth striped tube
+(a shrimp) and his paralytic sting the same tail flying free, the bee's sting his tail in yellow, every mob's bite,
+beak and pincer claw marks (the great jaws an X of white slashes), the horn a horn among three ghosts of itself in a
+haze, and the grasping dead a white stick with a glove on it, each was redrawn its thrower's, bolder and cheaper. Every
+one is inked round its whole silhouette, its ink filled behind it (`fillFat`, a fan pushed out, a band fattened), in
+flat tones lit from the upper left, with nothing soft under it; and **a strike bursts a cartoon star where it lands**
+(`Bites.burst`: an inked star of uneven points, its colour going white at its heart), over the first half of its reach
+or as it snaps shut, since a short strike mostly lands early (a melee swing's circle is wide and hangs back toward its
+thrower: design/characters.md, *A melee swing strikes wide*). Now:
+- `talonKick` — a bird of prey's foot side on (`birdFoot`): four leaf-shaped feathers fanned back off the knee (the
+  upper half of each lit, a quill down it; the Hawk's barred pale across, `barred`), the scaled yellow leg with a lit
+  stripe, three toes forward and the hind toe back, each hooked into a long slate talon with a glint down its back, all
+  meeting on the hitbox; struck out wide as it leaves and clenching shut over the end of its reach, the star bursting
+  round its talons, streaks of air and a feather or two shaken loose behind it. The Raptor's in brown, the Hawk's slate
+  barred cream (his kick and his Pin Down), the Griffin's gold, each lit in its own colour. The Griffin's grab
+  (`Tethers`) ties its leash to the same foot.
+- `jaws(JAW_*)` — jaws snapping side on, on the hitbox, turned along the heading (mirrored flying left so the top stays
+  up): the upper and the lower on one hinge, swung open as they leave and snapping shut over the end of the bite, each
+  inked, glossy toward the light and deep at its rim, its gum along its edge and its teeth into the mouth (their roots
+  under the jaw), the gullet between them going to black down the throat (`fillFanShaded` from the throat), a tongue
+  on the lower; snap lines flying off the tips as they shut. **The Vampire's** (`JAW_VAMP`) wine-black with crimson
+  gums, small teeth and two long fangs, blood dripping off them and flicked behind, flying on a bat's wings (`batWing`:
+  a scalloped wing fanned from a point inside it, the near one over the jaws, the far one in shade behind, beating).
+  The mobs': **a rat's nip** grey, two big yellow incisors, whiskers; **a jackal's, a badger's, a bat's bite** tan, a
+  fang top and bottom; **the great jaws** (the turtle's, the seal's, the hippo's, the caiman's, the dustworm's) olive and
+  big, rows of teeth, dust kicked up; **the monitor's venom bite** dark green with yellow spots, a forked tongue
+  flicking out, venom dripping off its fang; **the salamander's and the ash hound's scorch** dark red-brown with orange
+  spots, its teeth and throat glowing, its head on fire (three tongues of the house fire licking up off it, inked,
+  embers); **a beak's peck** (the goose's, the penguin's, the vulture's, the crow's) an orange hooked beak, no teeth;
+  **the reef crab's pinch** a red claw, its glossy palm behind the hinge, its finger snapping on its thumb, small teeth
+  along both, spray.
+- `clawRake` — `n` slashes pointed at both ends and widest toward their head, slanting across the way they fly side by
+  side (`///`), swept out one after another as the swipe begins, each a band inked by itself fattened and drawn out past
+  both ends (`clawBand`, three ribbons: ink, its colour deepening to its back, white-hot along its leading edge), **the
+  claw that cuts it hooked at its head** (slate, a glint down its back); or two sets crossed in an X (the Mantis's
+  scythes, with no claws on them); a streak of the swipe behind each, the star as it begins. Each in its own colour
+  with what it tears off streaming back: the Wolf's ice-blue with frost glinting (`RAKE_FROST`), the Bear's amber with
+  tufts of fur, Fenrir's red with blood, the Ghoul's ragged green with ichor, the Shark's blue with spray; the mobs'
+  claws (the panther's, the skeleton's, the werewolf's) steel, the shambler's and the toad's maul ragged and slimy.
+- `scorpionSting` — the Scorpion's tail side on, arched over: five armoured segments, capsules along the tail growing
+  toward its root, each inked over the one behind it and lit on its top, the venom bulb lit and shining, and a big
+  hooked stinger onto the hitbox, green toward its point as his is, venom dripping off it; arcs of its swing outside the
+  arch. **His Paralytic Sting** (`drawFlungBarb`, sixteen cells) is the barb alone, flicked point first: the glossy bulb
+  with a band of its yellow venom glowing round it, the big hooked stinger on the hitbox, sparks jumping off it all
+  round, drops of venom flung behind. **The bee's** (`drawBeeSting`) is its rear jabbing in: a glossy striped abdomen
+  pointing down onto a black stinger, a fuzzy thorax, its wings a blur beating over it.
+- `goreHorn(HORN_*)` — a horn goring point first, its point on the hitbox and bowing up the screen whichever way it
+  flies: one curved band from a round root to its point, inked round, lit along its top and shaded under, darkening
+  toward its point, three growth rings round its root and a glint at its point; arcs of the toss over it, dust kicked
+  up behind, the star ahead of its point. The Minotaur's (`HORN_MINOTAUR`) ivory with his gold band round its root; the
+  mobs' gore (the boar's, the stag's, the ram's, the satyr's: `HORN_BEAST`) dark horn, smaller.
+- The Wolf's spirit (`drawSpiritWolf`) — a steel-blue wolf's head in profile, inked as one, its skull glossy, four
+  tufts of mane swept back in its own blues streaming into wisps of spirit, a pink inner ear, its jaws opening as it
+  leaps (dark inside, fangs top and bottom) and snapping shut with a star at the end, its gold eye glaring under a brow.
+- The Shark (`sharkHead`, on its surge in `Tethers`) — its fins, body, jaw and snout each inked by a fattened copy behind,
+  its snout glossy, its teeth white and big over a red mouth going dark down its throat, its eye glaring under a brow.
+- The Grasping Dead (`Grabs.drawGraspingDead`, `graveHand`; the blasts' `deadHand` is untouched) — each grave a lumpy
+  mound of fresh earth, inked, lit on its top, its dark hole with green grave-light in it; out of the one at the head
+  a skeletal forearm in a ragged sleeve and a hand a size up from it, its palm and its fingers bones inked under them,
+  knuckles at every joint, the fingers spread and curling in as it grasps, green wisps rising round it; behind it the
+  ones it has passed, only their fingertips still out of the ground, each finger two bones (bent back over in one
+  stroke, a finger folds at its knuckle: `[FOLDED]`).
+
+**Measured** back to back (the old `Bites`, `Grabs` and `GLProjectileRenderers` compiled against the new jar and put
+ahead of it on the classpath; `render_bench --types=` the twenty-six types, 150 in flight on the Meadow at `--at=60,16
+--effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 89.4 → 78.7 million fragments a
+frame (the depth pass 44.4 → 33.7), frame building 3.48/3.50/3.52 → 3.42/3.38/3.43 ms of CPU, the GPU's frame
+13.61-13.64 → 13.46-13.65 ms; at Low (two pairs) 21.3 → 20.0 million fragments, 2.85/2.87 → 2.74/2.84 ms; 4.5 KB a frame
+allocated either way. Counted (a counting `DrawStream`, 150 of one look, `--types=TYPE@Character`), every look writes
+fewer vertices and fewer indices than it did: all twenty-nine together 30% fewer vertices and 34% fewer indices (a kick
+497 → 356 vertices an instance, the Wolf's claws 563 → 302, the great jaws 622 → 370, the Vampire's bite 437 → 395, the
+horn 424 → 300, the Scorpion's sting 321 → 319 and its indices 786 → 755, the tightest; the grasping dead 831 → 800). By
+group (150 in flight, the depth pass, 25.1 million fragments with nothing in flight): the kicks 19.7 → 7.1 million of
+their own, the jaws 28.0 → 5.9, the stings 16.0 → 3.0, the horns 30.0 → 8.1, the claws 29.5 → 11.0, the Wolf's spirit 15.4
+→ 6.9, the grasping dead 15.3 → 12.8. What keeps it there:
+- **No soft glow under any of them**, the claws' smear gone with it: they were most of what each shaded.
+- **A claw paints itself in three ribbons** (`clawBand`): its ink a band fattened behind it, where `Slashes.paint` drew a
+  smear, a stroked outline, a body, a hot band and an edge line (and its outline folded on a short claw).
+- **Ink filled behind** (`fillFat` for every convex part, a fan pushed out for a wing), a stroke round a part is twice the
+  vertices.
+- **Few corners where a part is small**: the sting's segments nine, their light six; a mound ten.
+- **What turns is worked out once a draw**: a jaw's swing is one cosine and sine for the frame, not one for each point
+  laid; a claw's and a horn's profile from tables made once.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A thigh as a round puff of feathers is a drumstick**, or an acorn with its spiky skirt; feathers hanging down over the
+  knee as kites are a stack of cards. Leaf-shaped feathers fanned back off the knee, each half lit, are feathers.
+- **Ivory claws at the heads of claw marks are candy corn**, or tusks; dark slate claws with a glint are claws.
+- **A flame whose head is behind a head shows only its tail: a horn.** The salamander's fire is three tongues licking up
+  off its head, their heads tucked behind its top.
+- **A barb trailing a long streak is a tadpole**: the paralytic barb throws sparks all round instead.
+- **White mane tufts radiating from a head are a star**, and a white burst over them a bigger one: the Wolf's mane is in
+  its own blues, swept back, and it bursts only as it snaps shut.
+- **A scorpion's tail as a smooth tube with stripes is a shrimp**, and as round beads a caterpillar: capsules along it,
+  each inked over the one behind and lit on its top.
+- **A default parameter added to a shared method breaks the A/B**: the new caller calls `method$default$N`, which the old
+  classes haven't got (`NoSuchMethodError`). `birdFoot` takes `barred` through an overload.
 
 **Solid things are drawn solid** (and since the sprite quality pass each its thrower's: *Blades, rockets and
 boulders*). The rocket's body was three strokes, its alpha pulsing down to
@@ -487,7 +569,8 @@ round it, none of it inked. Each is its thrower's own now, drawn as the newer lo
   redrawn since: *A cut is a blade of light*).
 - **The Minotaur's horn** (its primary and its Horn Toss) was a tube in three joints: its spans were
   each inked (`drawParts`). It is one curved horn drawn to a point, ivory darkening to its tip, inked
-  as one (`drawPartsUnion`, `drawPartsDirUnion`), bowing up the screen whichever way it flies.
+  as one (`drawPartsUnion`, `drawPartsDirUnion`), bowing up the screen whichever way it flies (its
+  primary since redrawn: *Kicks, claws, bites and stings*, `goreHorn`; the Horn Toss is `Lobbed`'s).
 - **The fists** were a beige block 64 units long beside a 48-unit player: a fifth smaller, a rounder
   fist shaded underneath, the thumb across it, hand wraps at the wrist. **The axes** have a bright
   bevel on a darker cheek, and the Skeleton King's is old yellowed bone with white teeth.
@@ -1035,8 +1118,10 @@ with it:
   tongues longer (ghost-fire), dragging four souls behind it, each a pale teardrop with its eyes.
 - **Claw marks** (`Bites.clawRake`) are 1.65 times the size they were authored at and wider for
   their length, a cut each: the claw's colour deepening to its back, white-hot along its leading
-  edge, a smear 2.3 of its size behind it, the middle one of three the longest, a flare as the
-  swipe begins. They are spaced so that none lies on the next.
+  edge, the middle one of three the longest. They are spaced so that none lies on the next. Since the
+  sprite quality pass (2026-12-09) they paint themselves (`clawBand`: three ribbons, their ink a band
+  fattened behind them, no smear, the claw that cuts each at its head: *Kicks, claws, bites and stings*),
+  not with `paint`, whose stroked outline folded on a short claw (`[FOLDED]`).
 - **A swung blade turns in a wheel of its own cuts** (`Blades.bladeSpinner`, for every kind with an
   edge: not the femur or the playing card): a swoosh swept 2.9 radians round behind the point that
   leads it and a smaller one behind its butt, in a colour the registry gives it (`cut =`: the katana's
@@ -1160,8 +1245,10 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   thrower's hand — a grappling hook (`CHN_ROPE`), a lasso (`CHN_LASSO`), puppet strings
   (`CHN_STRING`), a butcher's hook on a chain (`CHN_HOOK`); a tumbling manacle trailing swinging
   links; a loop of links spinning around a padlock.
-- `talonKick(…)`, `clawRake(n, cross, …)`, `scorpionSting(…)` — a bird's foot kicking, claw
-  marks, the Scorpion's tail striking (see *Kicks, claws, bites and stings*).
+- `talonKick(…, barred)`, `jaws(JAW_*, …)`, `clawRake(n, cross, …)`, `scorpionSting(…)`, `goreHorn(HORN_*)` — a
+  bird's foot kicking, jaws snapping (the Vampire's, a rat's, a jackal's, the great jaws, the monitor's, the
+  salamander's, a beak, a crab's pincer), claw marks, the Scorpion's tail striking, a horn goring (see *Kicks, claws,
+  bites and stings*); and `drawFlungBarb`, `drawBeeSting`, `drawSpiritWolf`.
 - `fistProj(…, kind)` — a punch, the Monk's (`FST_MONK`) or the Shapeshifter's paw (`FST_BEAST`).
 
 **Specialized `draw*` renderers** for one-off projectiles (the scythe, Devour and the bat swarm among them: *The last of the hazes*; Reap and the Crescent Cut: *A cut is a blade of light*): lightning (`lightningBolt(r, g,
@@ -1334,6 +1421,9 @@ up, down on screen) and four moments down, the projectile further along each row
 loop for anything drawn along or behind the flight path — a tail, a tether, a bolt's channel —
 which the contact sheets only ever show flying one way. A character's own look for a type is
 named `TYPE@Character`; the contact sheets draw every type's own look, then every character's.
+A short strike (a kick, a bite, a claw, two or three cells of reach) has flown three quarters of it
+by the focus sheet's first row (1.5 cells) and is burning out further down: judge one on `--launch=`,
+which shows it from the throw.
 
 Renders every registered projectile type into contact-sheet PNGs (10 pages x 4 animation
 ticks) plus an `index.txt` naming each cell. It also writes `impacts_NN.png` (projectiles sinking
