@@ -199,7 +199,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's and the Archipelago's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's and the Necropolis's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -320,6 +320,32 @@ Mudskipper, the Monitor Lizard and the Bull Seal in `generate_mobs_archipelago.p
   0.55 on a 1.2 rim, with a drop). A tongue flicks down, not out: out, it leaves the tile.
 - **A small mob a size up is one argument where it is laid out in a frame** (`frame_at(..., k)`: the Mudskipper's body
   at 1.12) and a scale about the head's middle where it is laid out in page units (its head-on sail, `S`).
+
+**What the Necropolis's five taught** (2026-12-10: the Shambler in `generate_mobs_middle.py`, the Giant Bat, the
+Skeleton, the Wisp and the Gargoyle in `generate_mobs_necropolis.py`), on the same kit:
+
+- **In a camp, half the mobs face away**: the golden frames' camps had more backs than faces, and the backs I had
+  left alone were the old mob in the engine. A back wants one thing of the front, drawn big: the Shambler's head
+  lolling over its shoulder with its stitches and hairs, the tear over its ribs and a sewn patch; the Gargoyle's
+  horns over wings half open; the Skeleton's cracked dome. Pale marks low on a back read as a face (the
+  Gargoyle's spine knobs were buttons, its pale back under its head a blank face): darken a back, mark its spine
+  with a groove.
+- **A ghost of fire is a round head with one curling tongue on top and a hem of round scallops** (`_wisp_body`):
+  three tongues and locks all round made a burr, and a crest as wide as the head made an onion. Its arms are
+  stubby round nubs; lined on their own over the body they were boxes (in profile a mug at its mouth), so in
+  profile the near arm is part of the body's mass, one line round both, and only a reaching arm is lined apart.
+  A `glow` round the whole of it was a soap bubble: halos are for small lights (sockets, eyes, a crack).
+- **A head-on grab is hands beside the head with the fingers toward us**; hands raised over the head were a cheer.
+  In profile a reaching arm crossing a big head is a hood over it: throw the head back and draw the arm before it,
+  the hands coming out past the jaw (the Shambler's ready).
+- **A flier's wings are what meet the tile's edge**: the Bat's body went a size up (`BAT_K` 1.24) only once its wings
+  were scaled apart from it (`BAT_WING_K`, and head-on `kk * 0.75`). A thin far ear and a far wing's dark arm beside
+  the near ear were three antennae: in profile it has one ear, leaf-shaped (`_tongue`), and the far wing is membrane.
+- **A light inside stone says alive**: the Gargoyle's crack down its chest with its eyes' amber in it (`_gar_crack_lit`)
+  is what reads from a screen away, more than lichen or carving; its horns a mid stone with ridges (white horns
+  drowned its face).
+- **A dragged foot is one stride drawn differently, not a second step**: the Shambler's far foot trails tipped on its
+  toes with a puff of dust while the near one steps (strides 1 and 3 still differ by half their pixels).
 
 ## Poses: nobody is still
 

@@ -7,8 +7,10 @@ character has, four facings by four frames, drawn with the same kit and held to 
 
 Three of them here, none on the humanoid rig and none with the roster's face:
 
-- the Shambler, a risen corpse twice a player's width: a hump higher than its head, the head
-  hanging off its chest with its jaw open, arms to its knees, the top of a tombstone in its back;
+- the Shambler, a risen corpse twice a player's width: a hump higher than its head, the big head
+  hanging off its chest with its jaw open and its tongue out, stitches across its brow, arms to its
+  knees, the top of a tombstone in its back; it lays its poses out itself (`mob_kit`), shuffling with
+  one foot dragged, groaning as it stands, reaching to grab and lurching down with both hands;
 - the Giant Rat, low and long: round pink ears (a bite out of one), a pink tail in the air, buck teeth,
   red eyes under a scowl, scruffy cheeks; it lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
   poses*), sniffing and sitting up as it stands, bounding as it runs, and nipping with a lunge;
@@ -25,12 +27,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from sprite_base import (
-    DOWN, UP, LEFT, RIGHT, FIRE, TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, blob, bolt, cel, cloud,
+    DOWN, UP, LEFT, RIGHT, FIRE, TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, bolt, cel, cloud,
     creature_setup as _setup, crystal, eye_pair as _eyes, flame, flame_pts, generate_character, ink,
-    leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade,
+    glow, leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade, slash,
     sparkle, star, stroke, xform,
 )
-from mob_kit import Gait, bead, brow, fang, frame_at, lock, mass, oval, snap, spline
+from mob_kit import Gait, bead, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
+
+STILL = (0, 0, 0, 0)     # no bob of the setup's own: a mob that lays its poses out moves itself
 
 
 class _ShadeOf(object):
@@ -62,226 +66,391 @@ def _coat(shapes, marks, sh=(1.2, 1.0)):
 
 # ===================================================================
 # SHAMBLER (116) -- the Necropolis's mob: a great risen corpse, hunched under a hump higher
-# than its head, the head hanging off its chest slack-jawed, arms to its knees, burial rags,
-# a broken chain on one wrist and the top of a tombstone stuck in its back
+# than its head, the big head hanging off its chest slack-jawed with its tongue out, arms to its
+# knees, burial rags, a broken chain on one wrist and the top of a tombstone stuck in its back
 # ===================================================================
 
 # Slow and heavy, and the one humanoid of the mobs, so it is built to be nobody's character: no
-# rig, a head half the size of a player's set low on shoulders twice as wide, no eyes but a blank
-# light in each socket. Its ground is the graveyard's grey-green grass by night, on which a
-# grey-green corpse (the Ghoul's colour) is gone, and a pale teal one, tried first, was the
-# grass's own hue a few steps lighter: the skin is a pale dead mauve, lighter than the grass and
-# the lilac cobbles both and no colour that grows there, and the rags a dark brown, so the head,
-# the arms and the feet are pale shapes on a dark one. The stone is the graveyard's own (the
-# tiles' GRAVE, a little bluer to stand off the skin).
+# rig, its head hung low on shoulders twice as wide, no eyes but a blank light in each socket. Its
+# ground is the graveyard's grey-green grass by night, on which a grey-green corpse (the Ghoul's
+# colour) is gone, and a pale teal one, tried first, was the grass's own hue a few steps lighter:
+# the skin is a pale dead mauve, lighter than the grass and the lilac cobbles both and no colour
+# that grows there, and the rags a dark brown, so the head, the arms and the feet are pale shapes
+# on a dark one. The stone is the graveyard's own (the tiles' GRAVE, a little bluer to stand off
+# the skin). A chibi of a zombie (2026-12-10, `mob_kit`), cute-creepy rather than gory: the head a
+# size up and lolling, a big socket and a small one under brows drawn down to the nose, a sickly
+# light in each with a halo, **stitches across its brow**, three lank hairs, the jaw hanging on a
+# few teeth and **its tongue lolling out**. It shuffles, stepping with one foot and dragging the
+# other with a scuff of dust; standing, its head lolls and it groans with its jaw dropped; it
+# rears with both hands raised to grab, and lurches down on whoever is in front of it with both.
 SH_SKIN = (206, 190, 228)
 SH_SKIN_FAR = shade(SH_SKIN, 1.2)
+SH_SKIN_SH = (150, 128, 184)
+SH_SKIN_LT = (234, 224, 248)
 SH_RAG = (92, 66, 60)
 SH_RAG_LT = (134, 102, 86)
 SH_SOCKET = (44, 32, 56)
 SH_GLOW = (226, 255, 132)
 SH_MAW = (74, 26, 52)
+SH_TONGUE = (196, 96, 150)
+SH_STITCH = (70, 48, 82)
 SH_STONE = (158, 168, 190)
 SH_IRON = (92, 94, 118)
 SH_NAIL = (72, 60, 88)
 SH_BONE = (236, 232, 212)
+SH_ARC = (226, 255, 170)
+SH_DUST = (198, 190, 176)
+SH_K = 1.26         # the head a size up
 
 
 def _sh_stone(draw, x, y, ang, k=1.0, w=5.0, cross=True):
     """The top of a headstone, standing out of its back along `ang` from where it went in at
-    (x, y): a slab with a round top and a cross cut in it."""
+    (x, y): a slab with a round top and a cross cut in it, and a crack."""
     length, hw = 15.0 * k, w * k
     local = [(0.0, -hw), (length - hw, -hw)]
     local += [(length - hw + hw * math.cos(math.radians(a)), hw * math.sin(math.radians(a))) for a in range(-70, 71, 20)]
     local += [(length - hw, hw), (0.0, hw)]
-    cel(draw, Poly(xform(local, x, y, ang)), SH_STONE, sh=(1.0, 0.8), hi=(0.6, 0.6))
+    mass(draw, Poly(xform(local, x, y, ang)), SH_STONE, sh=(1.4, 1.2), hi=(0.8, 0.8), lw=1.1)
     if cross:
         cut = shade(SH_STONE, 2.4)
-        stroke(draw, xform([(length * 0.36, 0.0), (length * 0.84, 0.0)], x, y, ang), 1.1 * k, cut)
-        stroke(draw, xform([(length * 0.66, -hw * 0.55), (length * 0.66, hw * 0.55)], x, y, ang), 1.1 * k, cut)
+        stroke(draw, xform([(length * 0.36, 0.0), (length * 0.84, 0.0)], x, y, ang), 1.2 * k, cut)
+        stroke(draw, xform([(length * 0.66, -hw * 0.55), (length * 0.66, hw * 0.55)], x, y, ang), 1.2 * k, cut)
+    stroke(draw, xform([(length * 0.2, hw * 0.9), (length * 0.3, hw * 0.3), (length * 0.24, -hw * 0.2)], x, y, ang), 0.6, shade(SH_STONE, 1.8))
 
 
-def _sh_hand(draw, x, y, col, d=0, k=1.0):
-    """A hand as big as its face: a mitt and three thick fingers hanging off it, dark-nailed."""
-    shapes = [Ell(x, y, 4.0 * k, 3.5 * k)]
+def _sh_hand(draw, x, y, col, d=0, k=1.0, spread=0.0, up=False):
+    """A hand as big as its face: a mitt and three thick fingers off it, dark-nailed, hanging (or raised
+    `up`, the fingers to the sky), spread apart by `spread`."""
+    sgn = -1.0 if up else 1.0
+    shapes = [Ell(x, y, 4.0 * k, 3.6 * k)]
     tips = []
     for i in (-1, 0, 1):
-        fx = x + (i * 2.5 + d * 1.0) * k
-        tip = (fx + (i * 0.5 + d * 1.6) * k, y + 5.4 * k)
-        shapes.append(Limb([(fx, y + 1.0 * k), tip], [1.5 * k, 1.25 * k]))
+        fx = x + (i * (2.5 + spread) + d * 1.0) * k
+        tip = (fx + (i * (0.5 + spread) + d * 1.6) * k, y + sgn * 5.6 * k)
+        shapes.append(Limb([(fx, y + sgn * 1.0 * k), tip], [1.55 * k, 1.3 * k]))
         tips.append(tip)
-    blob(draw, shapes, col, sh=(0.8, 0.8))
+    mass(draw, shapes, col, sh=(1.0, 1.0), hi=None, lw=1.1, tone=SH_SKIN_SH if col == SH_SKIN else shade(col, 1.0))
     for (px, py) in tips:
-        Ell(px, py + 0.6 * k, 0.95 * k, 0.8 * k).draw(draw, fill=SH_NAIL)
+        Ell(px, py + sgn * 0.6 * k, 0.95 * k, 0.8 * k).draw(draw, fill=SH_NAIL)
 
 
 def _sh_chain(draw, x, y, swing, n=3):
     """The broken chain hanging from its cuff at (x, y): a few links, each big enough to be one."""
     for i in range(n):
         lx, ly = x + swing * (i + 1) * 0.5, y + 1.6 + i * 2.9
-        cel(draw, Ell(lx, ly, 1.5, 1.9), SH_IRON, sh=None, lw=0.6)
+        cel(draw, Ell(lx, ly, 1.5, 1.9), SH_IRON, sh=None, lw=0.7)
         Ell(lx, ly, 0.5, 0.8).draw(draw, fill=ink(SH_IRON))
-
-
-def _sh_head_front(draw, hx, hy, tilt):
-    """The head seen head-on, lolling to one side: a long skull, a big socket and a small one
-    under heavy lids, a blank light in each (one of them nearly out), a hole for a nose, the jaw
-    hanging open on a few teeth."""
-    def turned(shape):
-        return Poly(_rot(shape.pts, hx, hy, tilt))
-
-    blob(draw, [turned(Ell(hx, hy - 1.8, 8.2, 6.8)), turned(RRect(hx - 6.6, hy - 2.0, hx + 6.6, hy + 8.6, 3.2))], SH_SKIN, sh=(1.3, 1.1))
-    # a socket is the lower part of a round hole: the lid is a straight edge across it, lower at
-    # the outer corner, which is what keeps these from being a pair of round cartoon eyes
-    for (u, v, r, g, glow, s) in ((-3.5, -2.2, 3.1, 1.25, SH_GLOW, -1.0), (3.7, -1.8, 2.5, 0.8, mix(SH_GLOW, SH_SOCKET, 0.35), 1.0)):
-        hole = [(hx + u - s * r * 0.98, hy + v - r * 0.75), (hx + u + s * r * 0.98, hy + v - r * 0.05)] + \
-            arc_pts(hx + u, hy + v, r, r, 0.0 if s > 0 else 180.0, 180.0 if s > 0 else 0.0, 8)[1:-1]
-        turned(Poly(hole)).draw(draw, fill=SH_SOCKET)
-        (ex, ey), = _rot([(hx + u, hy + v + r * 0.35)], hx, hy, tilt)
-        Ell(ex, ey, g, g).draw(draw, fill=glow)
-    turned(Poly([(hx - 0.9, hy + 2.1), (hx + 0.9, hy + 2.1), (hx, hy + 0.5)])).draw(draw, fill=SH_SOCKET)
-    turned(RRect(hx - 4.4, hy + 3.2, hx + 4.4, hy + 7.8, 1.8)).draw(draw, fill=SH_MAW)
-    for (u, v, h) in ((-2.6, 3.2, 1.9), (1.4, 3.2, 1.6), (-0.6, 7.8, -1.7), (2.8, 7.8, -1.5)):
-        turned(Poly([(hx + u - 0.9, hy + v), (hx + u + 0.9, hy + v), (hx + u + 0.6, hy + v + h), (hx + u - 0.6, hy + v + h)])).draw(draw, fill=TOOTH)
-
-
-def _sh_head_side(draw, hx, hy, d, gape):
-    """The head in profile: thrust forward off the chest, a brow over a sunk socket, a blunt
-    upper jaw and the lower one, shorter, hanging `gape` further open under it (level with the
-    upper it was a grin)."""
-    Poly([(hx - d * 2.0, hy + 2.0), (hx + d * 7.4, hy + 2.4), (hx + d * 5.6, hy + 8.0 + gape), (hx - d * 2.0, hy + 7.0)]).draw(draw, fill=SH_MAW)
-    for u in (1.8, 4.2):
-        Poly([(hx + d * (u - 0.8), hy + 7.6 + gape), (hx + d * (u + 0.8), hy + 7.6 + gape), (hx + d * (u + 0.5), hy + 5.4 + gape),
-              (hx + d * (u - 0.5), hy + 5.4 + gape)]).draw(draw, fill=TOOTH)
-    jaw = Poly([(hx - d * 4.6, hy + 1.5), (hx - d * 0.6, hy + 6.6 + gape * 0.6), (hx + d * 5.4, hy + 7.0 + gape), (hx + d * 6.2, hy + 9.0 + gape),
-                (hx + d * 4.2, hy + 10.8 + gape), (hx - d * 2.4, hy + 10.0 + gape * 0.6), (hx - d * 5.8, hy + 5.6)])
-    cel(draw, jaw, shade(SH_SKIN, 0.6), sh=(0.8, 0.8))
-    skull = [Ell(hx - d * 0.6, hy - 2.0, 7.6, 6.6),
-             Poly([(hx + d * 1.0, hy - 6.6), (hx + d * 7.6, hy - 4.4), (hx + d * 8.2, hy + 1.4), (hx + d * 6.8, hy + 2.9), (hx - d * 2.0, hy + 3.6)])]
-    brow = Poly([(hx + d * 0.4, hy - 5.6), (hx + d * 8.4, hy - 4.6), (hx + d * 8.6, hy - 3.2), (hx + d * 1.0, hy - 3.6)])
-    blob(draw, skull, SH_SKIN, sh=(1.2, 1.0), regions=[(brow, shade(SH_SKIN, 1.7))])
-    for u in (4.0, 6.4):
-        Poly([(hx + d * (u - 0.8), hy + 2.5), (hx + d * (u + 0.8), hy + 2.5), (hx + d * (u + 0.5), hy + 4.4), (hx + d * (u - 0.5), hy + 4.4)]).draw(draw, fill=TOOTH)
-    Poly([(hx + d * 1.2, hy - 3.6), (hx + d * 6.6, hy - 3.2)] + arc_pts(hx + d * 3.9, hy - 3.0, 2.7, 2.9, 0.0, 180.0, 8)[1:-1]).draw(draw, fill=SH_SOCKET)
-    Ell(hx + d * 4.2, hy - 1.7, 1.15, 1.15).draw(draw, fill=SH_GLOW)
-    Ell(hx + d * 7.3, hy + 0.3, 0.7, 0.6).draw(draw, fill=SH_SOCKET)
 
 
 def _sh_manacle(draw, a, b, w):
     """The iron cuff on its right wrist: a band across the arm from `a` to `b` along it, a little
     wider than the arm is there."""
-    cel(draw, Limb([a, b], [w, w], cap=False), SH_IRON, sh=(0.5, 0.5), hi=(0.5, 0.5))
+    mass(draw, Limb([a, b], [w, w], cap=False), SH_IRON, sh=(0.6, 0.6), hi=(0.5, 0.5), lw=0.9)
 
 
-def _shambler_side(draw, cx, base, d, ph):
-    # lumbering in profile: bent double under its hump, the head hanging forward of the chest and
-    # lower than the hump, both arms held out ahead of it, short thick legs shuffling
-    bx = cx - d * 2.0
-    sw = ph * 2.8
+def _sh_socket(draw, x, y, r, s, glow_k=1.0, dim=False):
+    """A socket: the lower part of a round hole under a lid that comes down toward the nose (`s`, the nose's
+    side), and a blank light in it with a halo; `dim`, the light nearly out."""
+    hole = [(x - s * r * 1.0, y - r * 0.1), (x + s * r * 1.0, y - r * 0.8)] + \
+        arc_pts(x, y, r, r, 180.0 if s > 0 else 0.0, 0.0 if s > 0 else 180.0, 9)[1:-1]
+    Poly(hole).draw(draw, fill=SH_SOCKET)
+    col = mix(SH_GLOW, SH_SOCKET, 0.35) if dim else SH_GLOW
+    gx, gy = x, y + r * 0.3
+    glow(draw, gx, gy, r * 1.6 * glow_k, col, 0.8)
+    Ell(gx, gy, r * 0.42 * glow_k, r * 0.42 * glow_k).draw(draw, fill=col)
+
+
+def _sh_hair(draw, at, pts):
+    for p in pts:
+        stroke(draw, at(p), 0.7, SH_STITCH)
+
+
+def _sh_head_front(draw, hx, hy, tilt, gape, k=SH_K, tongue=1.0, glow_k=1.0):
+    """The head seen head-on, lolling to one side: a long skull with stitches across its brow and three lank
+    hairs, a big socket and a small one under heavy lids, a blank light in each (one nearly out), a hole for a
+    nose, the jaw hanging `gape` open on a few teeth and the tongue lolling out of it."""
+    at = frame_at(hx, hy, tilt, 1, k)
+    head = [Poly(at(oval(0.0, -1.8, 8.2, 6.8))), Poly(at(spline([(-6.6, -1.0), (-6.8, 5.0), (-4.6, 8.8 + gape), (4.6, 8.8 + gape), (6.8, 5.0),
+                                                                  (6.6, -1.0)], n=4)))]
+    mass(draw, head, SH_SKIN, sh=(1.8, 1.6), hi=(1.0, 1.0), tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+    _sh_hair(draw, at, [[(-1.6, -8.2), (-2.6, -10.4), (-4.0, -10.6)], [(0.4, -8.6), (0.8, -11.0), (-0.2, -12.4)], [(2.4, -8.2), (4.0, -9.8)]])
+    stroke(draw, at([(-5.4, -4.6), (-1.0, -5.6), (3.4, -4.8)]), 0.7, SH_STITCH)
+    for u in (-4.2, -2.4, -0.6, 1.2, 2.8):
+        stroke(draw, at([(u - 0.3, -6.4), (u + 0.3, -3.8)]), 0.55, SH_STITCH)
+    for (u, v, r, s, dim) in ((-3.5, -1.6, 3.0, 1, False), (3.6, -1.2, 2.4, -1, True)):
+        (ex, ey), = at([(u, v)])
+        _sh_socket(draw, ex, ey, r * k, s, glow_k, dim)
+        # the brow drawn down to the nose
+        brow(draw, *at([(u - s * 3.6, v - 3.4)])[0], *at([(u + s * 2.4, v - 1.8)])[0], 1.0, 0.4, SH_STITCH)
+    Poly(at([(-0.9, 2.3), (0.9, 2.3), (0.0, 0.7)])).draw(draw, fill=SH_SOCKET)
+    Poly(at(spline([(-4.6, 3.4), (4.6, 3.4), (4.0, 6.0 + gape), (0.0, 7.6 + gape), (-4.0, 6.0 + gape)], n=3))).draw(draw, fill=SH_MAW)
+    for (u, v, h) in ((-2.6, 3.4, 1.8), (1.4, 3.4, 1.5), (-0.6, 7.0 + gape, -1.6), (2.8, 6.4 + gape, -1.4)):
+        Poly(at([(u - 0.9, v), (u + 0.9, v), (u + 0.6, v + h), (u - 0.6, v + h)])).draw(draw, fill=TOOTH)
+    if tongue > 0:
+        tl = 2.0 + tongue * 1.8
+        mass(draw, Poly(at(spline([(-0.6, 5.0 + gape * 0.6), (2.8, 5.0 + gape * 0.6), (3.0, 5.0 + gape * 0.6 + tl), (1.2, 6.4 + gape * 0.6 + tl),
+                                   (-0.6, 5.0 + gape * 0.6 + tl * 0.8)], n=3))), SH_TONGUE, sh=(0.6, 0.6), hi=None, lw=0.7)
+        stroke(draw, at([(1.2, 5.6 + gape * 0.6), (1.2, 5.0 + gape * 0.6 + tl * 0.7)]), 0.45, shade(SH_TONGUE, 1.4))
+
+
+def _sh_head_side(draw, hx, hy, d, gape, k=SH_K, tilt=0.0, tongue=1.0, glow_k=1.0):
+    """The head in profile: thrust forward off the chest, stitches over a brow drawn down over a sunk socket,
+    a blunt upper jaw and the lower one, shorter, hanging `gape` further open under it, the tongue lolling
+    out over it."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    Poly(at([(-2.0, 2.0), (7.4, 2.4), (5.6, 8.0 + gape), (-2.0, 7.0)])).draw(draw, fill=SH_MAW)
+    for u in (1.8, 4.2):
+        Poly(at([(u - 0.8, 7.6 + gape), (u + 0.8, 7.6 + gape), (u + 0.5, 5.4 + gape), (u - 0.5, 5.4 + gape)])).draw(draw, fill=TOOTH)
+    jaw = Poly(at([(-4.6, 1.5), (-0.6, 6.6 + gape * 0.6), (5.4, 7.0 + gape), (6.2, 9.0 + gape), (4.2, 10.8 + gape), (-2.4, 10.0 + gape * 0.6),
+                   (-5.8, 5.6)]))
+    mass(draw, jaw, shade(SH_SKIN, 0.6), sh=(0.8, 0.8), hi=None, lw=1.1, tone=SH_SKIN_SH)
+    if tongue > 0:
+        tl = 1.8 + tongue * 1.8
+        mass(draw, Poly(at(spline([(3.0, 5.6 + gape * 0.8), (7.6, 6.0 + gape * 0.8), (8.2, 6.8 + gape * 0.8 + tl), (6.8, 7.6 + gape * 0.8 + tl),
+                                   (5.6, 7.0 + gape * 0.8)], n=3))), SH_TONGUE, sh=(0.6, 0.6), hi=None, lw=0.7)
+    skull = [Poly(at(oval(-0.6, -2.0, 7.6, 6.6))),
+             Poly(at([(1.0, -6.6), (7.6, -4.4), (8.2, 1.4), (6.8, 2.9), (-2.0, 3.6)]))]
+    mass(draw, skull, SH_SKIN, sh=(1.8, 1.6), hi=(1.0, 1.0), tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+    _sh_hair(draw, at, [[(-2.6, -8.2), (-5.0, -9.4), (-6.6, -8.4)], [(-0.6, -8.6), (-2.4, -11.0), (-4.6, -11.4)], [(1.6, -8.2), (0.8, -10.4)]])
+    stroke(draw, at([(-4.6, -5.6), (-1.6, -6.8), (1.8, -6.6)]), 0.7, SH_STITCH)
+    for u in (-3.6, -1.8, 0.0):
+        stroke(draw, at([(u - 0.4, -7.6), (u + 0.4, -4.8)]), 0.55, SH_STITCH)
+    for u in (4.0, 6.4):
+        Poly(at([(u - 0.8, 2.5), (u + 0.8, 2.5), (u + 0.5, 4.4), (u - 0.5, 4.4)])).draw(draw, fill=TOOTH)
+    (ex, ey), = at([(3.9, -2.4)])
+    _sh_socket(draw, ex, ey, 2.8 * k, d, glow_k)
+    brow(draw, *at([(0.2, -6.0)])[0], *at([(7.8, -3.6)])[0], 1.2, 0.5, SH_STITCH)
+    Ell(*at([(7.3, 0.3)])[0], 0.7, 0.6).draw(draw, fill=SH_SOCKET)
+
+
+def _shambler_side(draw, g, cx, base, d):
+    # lumbering in profile: bent double under its hump, the head hanging forward of the chest and lower than
+    # the hump, both arms held out ahead of it, short thick legs shuffling, one stepping and the other dragging
+    step = g.step
+    lean = g.k(0.0, 0.0, 2.0, ready=-11.0, strike=8.0, walk=3.0 if step > 0 else 0.0)
+    bx = cx - d * 2.0 + d * g.k(0.0, ready=0.6, strike=0.0)
+    hip = (bx, base - 13.0)
     chained = d > 0          # the manacle is on its right wrist: the near one walking right
+    gape = g.k(1.0, 1.8, 3.2, ready=3.4, strike=3.0, walk=1.9 if g.passing else 1.0)
+    tongue = g.k(1.0, 1.2, 1.8, ready=0.0, strike=0.6)
+    glow_k = g.k(1.0, ready=1.3, strike=1.3)
+
+    def body(u, v):
+        a = math.radians(lean)
+        uu, vv = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+        return (hip[0] + d * uu, hip[1] + vv)
 
     def leg(near):
-        s = sw if near else -sw
-        lift = 1.0 if s > 0 else 0.0
-        hip = bx - d * (2.0 if near else -1.5)
-        fx = hip + d * s
-        cel(draw, Limb([(hip, base - 13.0), (hip + d * (0.8 + s * 0.4), base - 8.0), (fx, base - 3.6 - lift)], [4.2, 3.8, 3.4]),
-            shade(SH_SKIN, 0.9 if near else 1.9), sh=(0.8, 0.0))
-        cel(draw, Ell(fx + d * 1.8, base - 2.0 - lift, 4.8, 2.3), SH_SKIN if near else SH_SKIN_FAR, sh=(0.0, 0.7))
+        # the near leg steps, the far one drags: frame 1 the near foot comes up and forward, frame 3 the far one
+        # trails behind, its toe on the ground
+        if g.walking:
+            sw = (3.4 if near else -3.0) * step
+        else:
+            sw = g.k(0.0, ready=(-1.6 if near else 1.4), strike=(3.0 if near else -2.6))
+        lift = 1.6 if g.walking and near and step > 0 else 0.0
+        drag = g.walking and not near and step < 0
+        h = hip[0] - d * (2.0 if near else -1.5)
+        fx = h + d * sw
+        col = shade(SH_SKIN, 0.9 if near else 1.9)
+        mass(draw, Limb([(h, base - 13.0), (h + d * (0.8 + sw * 0.4), base - 8.0), (fx, base - 3.6 - lift)], [4.4, 4.0, 3.6]), col, sh=(1.0, 0.0), hi=None,
+             lw=1.1, tone=SH_SKIN_SH)
+        if drag:
+            # the dragged foot tipped onto its toes, a scuff of dust behind it
+            mass(draw, Poly(oval(fx + d * 1.4, base - 2.6, 4.4, 2.2, d * 24.0)), SH_SKIN_FAR, sh=(0.0, 0.7), hi=None, lw=1.1)
+            dust(draw, fx - d * 4.4, base - 0.6, 0.42, SH_DUST)
+        else:
+            mass(draw, Poly(oval(fx + d * 1.8, base - 2.0 - lift, 4.8, 2.3)), SH_SKIN if near else SH_SKIN_FAR, sh=(0.0, 0.7), hi=None, lw=1.1,
+                 tone=SH_SKIN_SH)
 
     def arm(near):
         col = SH_SKIN if near else SH_SKIN_FAR
-        if near:
-            # the near arm hangs, bent back at the elbow, its knuckles at its knees; the rags of
-            # the chest are dark between it and the head
-            s = -sw * 0.7
-            wx, wy = bx + d * (3.2 + s), base - 15.0
-            pts, w = _bez((bx - d * 3.4, base - 32.0), (bx - d * 7.6, base - 21.0), (wx, wy), 5), [5.2, 5.1, 4.9, 4.5, 4.1, 3.8]
-            hand = (wx + d * 0.8, wy + 3.0)
+        sw = (-step * 1.6 if near else step * 1.2) if g.walking else 0.0
+        twitch = g.k(0.0, 0.6, 1.2)
+        if g.ready:
+            sh_ = body(3.0 if near else 5.0, -19.0)
+            # reached out ahead under its chin, the hands dangling (drawn behind the head, which it has thrown back)
+            wx, wy = hip[0] + d * (15.0 if near else 16.6), base - (25.0 if near else 27.6)
+            ctrl = (hip[0] + d * 8.0, base - (30.0 if near else 32.0))
+            hand, up = (wx + d * 1.6, wy + 2.6), False
+        elif g.strike:
+            sh_ = body(3.0 if near else 5.0, -18.0)
+            wx, wy = cx + d * (15.0 if near else 12.4), base - (11.0 if near else 13.0)
+            ctrl = (bx + d * 12.0, base - 24.0)
+            hand, up = (wx + d * 1.6, wy + 3.0), False
+        elif near:
+            # the near arm hangs, bent back at the elbow, its knuckles at its knees
+            sh_ = body(-3.4, -19.0)
+            wx, wy = bx + d * (3.2 + sw), base - 15.0 - twitch
+            ctrl = body(-7.6, -8.0)
+            hand, up = (wx + d * 0.8, wy + 3.0), False
         else:
-            # the far one is held out ahead of it, under the chin
-            s = sw * 0.5
-            wx, wy = bx + d * (13.4 + s), base - 13.6
-            pts, w = _bez((bx + d * 5.0, base - 31.0), (bx + d * 7.0, base - 15.0), (wx, wy), 5), [5.0, 4.8, 4.5, 4.2, 3.9, 3.7]
-            hand = (wx + d * 2.6, wy + 1.4)
-        cel(draw, Limb(pts, w, cap0=True), col, sh=(1.2, 0.8))
+            # the far one held out ahead of it, under the chin
+            sh_ = body(5.0, -18.0)
+            wx, wy = bx + d * (13.4 + sw), base - 13.6 - twitch
+            ctrl = body(7.0, -2.0)
+            hand, up = (wx + d * 2.6, wy + 1.4), False
+        pts = _bez(sh_, ctrl, (wx, wy), 5)
+        mass(draw, Limb(pts, [5.2, 5.1, 4.9, 4.5, 4.1, 3.8], cap0=True), col, sh=(1.4, 1.0), hi=(0.8, 0.8) if near else None, lw=1.2,
+             tone=SH_SKIN_SH if near else shade(SH_SKIN_FAR, 1.0), hi_tone=SH_SKIN_LT)
         if near == chained:
             (ax, ay), (ex, ey) = pts[4], pts[5]
-            if near:
-                _sh_chain(draw, wx - d * 3.6, wy - 0.6, -d * (0.5 + abs(ph) * 0.8))
-            else:
-                _sh_chain(draw, wx - d * 1.0, wy + 2.6, -d * (0.5 + abs(ph) * 0.8), n=2)
-            _sh_manacle(draw, (ax + (ex - ax) * 0.3, ay + (ey - ay) * 0.3), (ex, ey), w[5] + 0.3)
-        _sh_hand(draw, hand[0], hand[1], col, d)
+            if not up:
+                _sh_chain(draw, wx - d * (3.6 if near else 1.0), wy + (-0.6 if near else 2.6), -d * (0.5 + abs(step) * 0.8), n=3 if near else 2)
+            _sh_manacle(draw, (ax + (ex - ax) * 0.3, ay + (ey - ay) * 0.3), (ex, ey), 4.3)
+        _sh_hand(draw, hand[0], hand[1], col, d, spread=0.6 if g.ready else 0.0, up=up)
 
     arm(False)
     leg(False)
-    _sh_stone(draw, bx - d * 6.0, base - 36.0, -90.0 - d * 22.0, w=3.6)
+    _sh_stone(draw, *body(-6.0, -23.0), -90.0 - d * 22.0 + d * lean, w=3.6)
     leg(True)
-    hem = Poly([(bx - d * 10.5, base - 17.0), (bx - d * 11.0, base - 9.0), (bx - d * 8.0, base - 11.0), (bx - d * 5.5, base - 7.5),
-                (bx - d * 2.5, base - 10.5), (bx + d * 0.5, base - 7.0), (bx + d * 3.5, base - 10.5), (bx + d * 6.5, base - 8.0), (bx + d * 8.0, base - 17.0)])
-    trunk = [Ell(bx - d * 3.0, base - 31.0, 11.5, 10.5), Ell(bx + d * 2.5, base - 26.0, 9.5, 9.0), Ell(bx - d * 1.5, base - 17.0, 9.5, 7.5), hem]
-    sash = Poly([(bx + d * 1.0, base - 43.0), (bx + d * 6.5, base - 41.0), (bx - d * 6.0, base - 9.0), (bx - d * 11.5, base - 11.0)])
-    blob(draw, trunk, SH_RAG, sh=(1.6, 1.4), regions=_coat(trunk, [(sash, SH_RAG_LT)], (1.6, 1.4)))
-    _sh_head_side(draw, bx + d * 13.0, base - 28.6 + (0.8 if ph else 0.0), d, 1.0 + (0.9 if ph else 0.0))
-    arm(True)
+    hem = Poly([body(-10.5, -4.0), body(-11.0, 4.0), body(-8.0, 2.0), body(-5.5, 5.5), body(-2.5, 2.5), body(0.5, 6.0), body(3.5, 2.5), body(6.5, 5.0),
+                body(8.0, -4.0)])
+    trunk = [Poly(oval(*body(-3.0, -18.0), 11.5, 10.5)), Poly(oval(*body(2.5, -13.0), 9.5, 9.0)), Poly(oval(*body(-1.5, -4.0), 9.5, 7.5)), hem]
+    sash = Poly([body(1.0, -30.0), body(6.5, -28.0), body(-6.0, 4.0), body(-11.5, 2.0)])
+    mass(draw, trunk, SH_RAG, sh=(2.2, 2.0), hi=(1.0, 1.0), tone=shade(SH_RAG, 1.1), hi_tone=SH_RAG_LT,
+         patches=[(sash, SH_RAG_LT, shade(SH_RAG_LT, 1.0))])
+    head = body(13.0, -15.6 + (0.8 if g.passing else 0.0)) if not g.ready else body(9.4, -18.0)
+    if g.strike:
+        slash(draw, cx + d * 8.0, base - 20.0, 13.0, -60.0 if d > 0 else 240.0, 70.0 if d > 0 else 110.0, SH_ARC, width=3.2, rim=SH_STITCH)
+    if g.ready:
+        arm(True)
+    _sh_head_side(draw, head[0], head[1], d, gape, tilt=g.k(0.0, 4.0, 10.0, ready=-12.0, strike=6.0), tongue=tongue, glow_k=glow_k)
+    if not g.ready:
+        arm(True)
+    if g.strike:
+        dust(draw, cx + d * 16.0, base - 0.6, 0.7, SH_DUST)
 
 
-def draw_mob_shambler(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame)
-    if d:
-        _shambler_side(draw, cx, base, d, ph)
-        return
-    # head-on and from behind: shoulders twice a player's width that roll from side to side as it
-    # steps, the head hung in front of the chest (from behind, only its crown over the hump)
-    tx = cx + ph * 1.5
+def _shambler_front(draw, g, cx, base, back):
+    # head-on and from behind: shoulders twice a player's width that roll from side to side as it steps, the
+    # head hung in front of the chest (from behind, only its crown over the hump)
+    step = g.step
+    roll = g.k(0.0, walk=step * 1.5)
+    tx = cx + roll
+    rise = g.k(0.0, 0.0, 0.4, ready=-2.2, strike=1.6)
+    m = -1.0 if back else 1.0       # its right shoulder is the camera's left head-on, the camera's right from behind
+    gape = g.k(1.0, 1.8, 3.2, ready=3.4, strike=3.0, walk=1.9 if g.passing else 1.0)
+    tongue = g.k(1.0, 1.2, 1.8, ready=0.0, strike=0.6)
+    glow_k = g.k(1.0, ready=1.3, strike=1.3)
+    tilt = g.k(13.0, 16.0, 20.0, ready=4.0, strike=6.0, walk=13.0 + step * 5.0)
+    near = g.k(1.0, ready=1.0, strike=1.1)
+    hy = base - 28.6 + (0.6 if g.passing else 0.0) + rise + g.k(0.0, strike=2.4)
     if back:
-        cel(draw, Ell(tx + 4.0, base - 41.4, 7.4, 6.4), shade(SH_SKIN, 0.6), sh=(1.0, 0.8))
+        # the back of its big head lolling over its left shoulder, the stitches round it and its three hairs
+        at = frame_at(tx + 6.4, base - 43.2, tilt * 0.8, 1, SH_K)
+        mass(draw, Poly(at(oval(0.0, 0.0, 7.6, 6.6))), shade(SH_SKIN, 0.4), sh=(1.6, 1.4), hi=(0.8, 0.8), lw=1.2, tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+        stroke(draw, at([(-6.0, 0.4), (-1.0, 2.0), (5.0, 0.6)]), 0.7, SH_STITCH)
+        for u in (-4.6, -2.6, -0.6, 1.4, 3.4):
+            stroke(draw, at([(u - 0.3, -0.6 + abs(u) * 0.1), (u + 0.3, 2.4 - abs(u) * 0.1)]), 0.55, SH_STITCH)
+        _sh_hair(draw, at, [[(-1.8, -6.0), (-3.0, -8.6), (-4.6, -8.8)], [(0.6, -6.4), (1.2, -9.2), (0.0, -10.6)], [(2.8, -5.8), (4.6, -7.6)]])
     else:
-        _sh_stone(draw, tx + 7.5, base - 37.0, -76.0)
+        _sh_stone(draw, tx + 7.5, base - 37.0 + rise, -76.0)
     for s in (-1, 1):
-        lift = 1.3 if ph * s > 0 else 0.0
+        # the leg that steps comes up off the ground; the other drags, its foot tipped on its toes
+        lift = 2.0 if g.walking and step * s > 0 else 0.0
+        drag = g.walking and step * s < 0
         lx = cx + s * 5.8
-        cel(draw, Limb([(lx - s * 0.4, base - 13.0), (lx + s * 0.6, base - 3.6 - lift)], [4.2, 3.6]), shade(SH_SKIN, 0.9), sh=(0.8, 0.0))
-        cel(draw, Ell(lx + s * 1.0, base - 2.0 - lift, 4.6, 2.3), SH_SKIN if not back else shade(SH_SKIN, 0.6), sh=(0.0, 0.7))
+        mass(draw, Limb([(lx - s * 0.4, base - 13.0), (lx + s * 0.6, base - 3.6 - lift)], [4.4, 3.8]), shade(SH_SKIN, 0.9), sh=(1.0, 0.0), hi=None,
+             lw=1.1, tone=SH_SKIN_SH)
+        foot = Poly(oval(lx + s * 1.0, base - 2.0 - lift, 4.6, 2.3 if not drag else 1.7))
+        mass(draw, foot, SH_SKIN if not back else shade(SH_SKIN, 0.6), sh=(0.0, 0.7), hi=None, lw=1.1, tone=SH_SKIN_SH)
+        if drag and not back:
+            dust(draw, lx + s * 3.0, base - 0.4, 0.4, SH_DUST)
     hem = Poly([(tx - 10.5, base - 15.0), (tx - 11.5, base - 8.0), (tx - 8.5, base - 10.5), (tx - 6.0, base - 7.0), (tx - 3.0, base - 10.0),
                 (tx, base - 6.5), (tx + 3.0, base - 10.5), (tx + 6.0, base - 7.5), (tx + 8.5, base - 10.5), (tx + 11.0, base - 8.5), (tx + 10.5, base - 15.0)])
-    trunk = [Ell(tx, base - 33.0, 15.0, 10.5), Ell(tx, base - 22.0, 13.0, 10.0), Ell(tx, base - 14.5, 10.5, 5.5), hem]
-    m = -1.0 if back else 1.0       # its right shoulder is the camera's left head-on, the camera's right from behind
-    sash = Poly([(tx - m * 16.0, base - 40.0), (tx - m * 11.0, base - 45.0), (tx + m * 12.5, base - 15.0), (tx + m * 8.0, base - 11.0)])
-    blob(draw, trunk, SH_RAG, sh=(1.6, 1.4), regions=_coat(trunk, [(sash, SH_RAG_LT)], (1.6, 1.4)))
+    trunk = [Poly(oval(tx, base - 33.0 + rise, 15.0, 10.5)), Poly(oval(tx, base - 22.0 + rise * 0.6, 13.0, 10.0)), Poly(oval(tx, base - 14.5, 10.5, 5.5)), hem]
+    sash = Poly([(tx - m * 16.0, base - 40.0 + rise), (tx - m * 11.0, base - 45.0 + rise), (tx + m * 12.5, base - 15.0), (tx + m * 8.0, base - 11.0)])
+    patches = [(sash, SH_RAG_LT, shade(SH_RAG_LT, 1.0))]
+    if not back:
+        # a tear over the ribs
+        patches.append((Poly(oval(tx - 6.4, base - 17.0, 3.4, 3.9)), SH_MAW, SH_MAW))
+    mass(draw, trunk, SH_RAG, sh=(2.2, 2.0), hi=(1.0, 1.0), tone=shade(SH_RAG, 1.1), hi_tone=SH_RAG_LT, patches=patches)
     if back:
-        # the rags split down the spine, and the stone in the middle of the hump
+        # the rags split down the spine, a tear over its ribs (as in front), a patch sewn on, the stone in the hump
         Poly([(tx + 1.0, base - 29.0), (tx + 3.0, base - 21.0), (tx + 1.6, base - 13.0), (tx - 0.6, base - 21.0)]).draw(draw, fill=shade(SH_SKIN, 1.6))
         for v in (26.0, 22.6, 19.2, 15.8):
             Ell(tx + 1.2, base - v, 1.25, 1.1).draw(draw, fill=SH_SKIN)
-        Ell(tx - 5.6, base - 33.4, 6.2, 2.2).draw(draw, fill=shade(SH_RAG, 2.0))
-        _sh_stone(draw, tx - 6.0, base - 33.0, -102.0, k=1.1)
+        Poly(oval(tx + 7.4, base - 18.0, 3.4, 3.9)).draw(draw, fill=SH_MAW)
+        for v in (20.0, 18.0, 16.0):
+            stroke(draw, [(tx + 5.0, base - v + 0.5), (tx + 7.4, base - v - 0.3), (tx + 9.6, base - v + 0.5)], 1.0, SH_BONE)
+        patch = Poly([(tx - 10.6, base - 26.6), (tx - 4.6, base - 27.4), (tx - 4.0, base - 21.4), (tx - 10.0, base - 20.6)])
+        mass(draw, patch, SH_RAG_LT, sh=(0.8, 0.8), hi=None, lw=0.9, tone=shade(SH_RAG_LT, 1.0))
+        for (a, b) in (((tx - 10.4, base - 25.0), (tx - 9.0, base - 26.0)), ((tx - 4.6, base - 25.8), (tx - 6.0, base - 26.6)),
+                       ((tx - 4.4, base - 22.4), (tx - 5.8, base - 21.4)), ((tx - 10.0, base - 22.0), (tx - 8.6, base - 21.0))):
+            stroke(draw, [a, b], 0.5, SH_STITCH)
+        _sh_stone(draw, tx - 6.0, base - 33.0 + rise, -102.0, k=1.1)
     else:
-        # a tear over the ribs
-        Ell(tx - 6.4, base - 17.0, 3.4, 3.9).draw(draw, fill=SH_MAW)
         for v in (19.0, 17.0, 15.0):
             stroke(draw, [(tx - 8.8, base - v + 0.5), (tx - 6.4, base - v - 0.3), (tx - 4.2, base - v + 0.5)], 1.0, SH_BONE)
-        _sh_head_front(draw, tx + 1.6, base - 29.0 + (0.6 if ph else 0.0), 13.0 + ph * 5.0)
-    for s in (-1, 1):
-        swing = ph * s * 1.0
-        reach = (s == -1) if back else (s == 1)      # its left arm is the one held out
-        sx, sy = tx + s * 13.0, base - 35.0
-        if reach and not back:
-            # toward the camera: the forearm foreshortened, the hand the biggest thing on it
-            wx, wy = cx + s * 14.0, base - 21.0 + swing
-            cel(draw, Limb(_bez((sx, sy), (cx + s * 20.5, base - 26.0), (wx, wy), 5), [5.0, 4.9, 4.8, 4.8, 4.9, 5.1], cap0=True), SH_SKIN, sh=(1.2, 0.8))
-            _sh_hand(draw, wx - s * 0.5, wy + 3.0, SH_SKIN, k=1.25)
-        elif reach:
-            # away from the camera: the upper arm and the elbow, the rest beyond them
-            cel(draw, Limb(_bez((sx, sy), (cx + s * 19.5, base - 30.0), (cx + s * 17.4, base - 21.0 + swing), 4), [5.0, 4.9, 4.8, 4.7, 4.6], cap0=True),
-                shade(SH_SKIN, 0.6), sh=(1.2, 0.8))
-        else:
-            wx, wy = cx + s * 16.0, base - 13.0 + swing
-            cel(draw, Limb(_bez((sx, sy), (cx + s * 19.5, base - 24.0), (wx, wy), 5), [5.0, 4.9, 4.7, 4.4, 4.1, 3.8], cap0=True), SH_SKIN, sh=(1.2, 0.8))
-            _sh_hand(draw, wx, wy + 3.2, SH_SKIN)
-            _sh_chain(draw, wx + s * 2.4, wy - 0.4, ph * 1.0)       # over the hand: beside it, the hand hid it
-            _sh_manacle(draw, (wx + s * 0.5, wy - 3.2), (wx, wy), 4.6)
+    if g.strike and not back:
+        slash(draw, tx, base - 22.0, 14.0, 200.0, 340.0, SH_ARC, width=3.0, rim=SH_STITCH, squash=0.6)
+
+    def arms(head_drawn):
+        for s in (-1, 1):
+            sw = step * s * 1.0 if g.walking else 0.0
+            twitch = g.k(0.0, 0.6, 1.2)
+            reach = (s == -1) if back else (s == 1)      # its left arm is the one held out
+            sx, sy = tx + s * 13.0, base - 35.0 + rise
+            chained = s == -m
+            if g.ready:
+                # both raised up and out to grab, the hands spread beside its head
+                wx, wy = tx + s * 15.6, base - 37.6 + rise
+                pts = _bez((sx, sy), (tx + s * 21.0, base - 30.0), (wx, wy), 5)
+                mass(draw, Limb(pts, [5.0, 4.9, 4.7, 4.4, 4.1, 3.8], cap0=True), SH_SKIN if not back else shade(SH_SKIN, 0.6), sh=(1.4, 1.0),
+                     hi=(0.8, 0.8), lw=1.2, tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+                if chained:
+                    _sh_manacle(draw, pts[4], pts[5], 4.3)
+                _sh_hand(draw, wx, wy + 2.4, SH_SKIN if not back else shade(SH_SKIN, 0.6), k=1.2 if not back else 1.0, spread=0.7)
+                continue
+            if g.strike:
+                # brought down together before it, the hands slammed low
+                wx, wy = tx + s * 8.6, base - 12.6
+                pts = _bez((sx, sy), (tx + s * 20.0, base - 26.0), (wx, wy), 5)
+                mass(draw, Limb(pts, [5.0, 5.0, 4.9, 4.8, 4.8, 4.9], cap0=True), SH_SKIN if not back else shade(SH_SKIN, 0.6), sh=(1.4, 1.0),
+                     hi=(0.8, 0.8), lw=1.2, tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+                if chained:
+                    _sh_manacle(draw, pts[4], pts[5], 4.6)
+                _sh_hand(draw, wx, wy + 3.0, SH_SKIN if not back else shade(SH_SKIN, 0.6), k=1.25 * near)
+                continue
+            if reach and not back:
+                # toward the camera: the forearm foreshortened, the hand the biggest thing on it
+                wx, wy = cx + s * 14.0, base - 21.0 + sw - twitch
+                mass(draw, Limb(_bez((sx, sy), (cx + s * 20.5, base - 26.0), (wx, wy), 5), [5.0, 4.9, 4.8, 4.8, 4.9, 5.1], cap0=True), SH_SKIN,
+                     sh=(1.4, 1.0), hi=(0.8, 0.8), lw=1.2, tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+                _sh_hand(draw, wx - s * 0.5, wy + 3.0, SH_SKIN, k=1.25)
+            elif reach:
+                # away from the camera: the upper arm and the elbow, the rest beyond them
+                mass(draw, Limb(_bez((sx, sy), (cx + s * 19.5, base - 30.0), (cx + s * 17.4, base - 21.0 + sw), 4), [5.0, 4.9, 4.8, 4.7, 4.6], cap0=True),
+                     shade(SH_SKIN, 0.6), sh=(1.4, 1.0), hi=None, lw=1.2, tone=SH_SKIN_SH)
+            else:
+                wx, wy = cx + s * 16.0, base - 13.0 + sw - twitch
+                mass(draw, Limb(_bez((sx, sy), (cx + s * 19.5, base - 24.0), (wx, wy), 5), [5.0, 4.9, 4.7, 4.4, 4.1, 3.8], cap0=True), SH_SKIN,
+                     sh=(1.4, 1.0), hi=(0.8, 0.8), lw=1.2, tone=SH_SKIN_SH, hi_tone=SH_SKIN_LT)
+                _sh_hand(draw, wx, wy + 3.2, SH_SKIN)
+                _sh_chain(draw, wx + s * 2.4, wy - 0.4, step * 1.0)       # over the hand: beside it, the hand hid it
+                _sh_manacle(draw, (wx + s * 0.5, wy - 3.2), (wx, wy), 4.6)
+
+    if back:
+        arms(False)
+        return
+    if g.ready:
+        arms(False)
+        _sh_head_front(draw, tx + 1.6, hy, tilt, gape, tongue=tongue, glow_k=glow_k)
+        return
+    _sh_head_front(draw, tx + 1.6, hy, tilt, gape, k=SH_K * near, tongue=tongue, glow_k=glow_k)
+    arms(True)
+    if g.strike:
+        dust(draw, tx - 8.0, base - 0.4, 0.7, SH_DUST)
+        dust(draw, tx + 8.0, base - 0.4, 0.7, SH_DUST)
+
+
+def draw_mob_shambler(draw, ox, oy, direction, frame):
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=STILL)
+    g = Gait(frame)
+    if d:
+        _shambler_side(draw, g, cx, base, d)
+    else:
+        _shambler_front(draw, g, cx, base, back)
 
 
 # ===================================================================
