@@ -16,10 +16,10 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh the claw marks draw theirs with, and the cheaper `swoosh` every tumbling blade, star and card turns in |
 | `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
-| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's |
+| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
-| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire; the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
+| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
 | `Critters`, `Booms` | the Jellyfish's jellyfish, the Spider's web and its web trap, the Mantis's strike, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
 | `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
 
@@ -710,6 +710,94 @@ Tried and thrown out, each for a reason worth keeping:
 - **A geyser's crown as a cap of white on its column is a mushroom**, as round lobes a tree; arcs of water falling
   off either side are legs, and jets out of the top horns: it is a splash thrown up in tongues, a drop off each.
 
+## Water, sand, fire, acid and earth: each its thrower's
+
+`Elements` and `Surges` draw eight looks, one character's each: the Tidecaller's splash and tidal wave, the Sandstorm's
+sand shot and sand blast, the Inferno's flame wave and inferno blast, the Scorpion's acid spray and the Barbarian's
+earthsplitter. Until the sprite quality pass (2026-12-09) the trident was a thin stick in a thin stream, the sand blast
+a beige blob, the acid a lime dot with a trail of balls, the fissure grey spikes, and the fire's tongues and the
+wheel's rim stacks of stroked layers. Each is now inked round its whole silhouette in flat tones lit from the upper
+left, with what it is made of moving as it does:
+
+- **The Tidecaller's trident** (`drawWaterTrident`): points first on the hitbox, a spear point between two barbed side
+  prongs on a fork bowed forward, inked as one (each convex piece's ink filled behind it, `Shafts.fillFat`), lit down
+  the side toward the light and shaded down the other (which side is worked out from the heading), her coral on its
+  socket and the pearl of her staff glowing in its fork; its shaft runs back into a curling stream of water, a band
+  inked round, lit along one bank and deep along the other, foam on its lit bank; drops flung off its points, bubbles
+  in the stream, a glint on its point. **Her tidal wave** (`drawBreakingWave`) keeps its model (below, *Something
+  standing up off the ground*), in seven columns where it was nine, and gains a **lip**: a band hung forward and down off
+  the crest, as long as the face is seen (none from behind, where the crest hides it; less far down from in front,
+  where the face is short on the screen), so side on it is a hook, from in front a lip over the dark of the tube (the
+  band under the crest is the deepest blue now). Its foam is one inked cap (all five lumps' ink, then their white),
+  riding the lip's edge side on and heaped on the crest from in front and behind; drops fall off the lip.
+- **The Sandstorm's sand shot** (`drawSandBlade`): a crescent of packed gold sand, his scimitar's curve, whirling flat
+  (squashed 0.78, a little nearer the screen than the ground plane's 0.55, so it is a crescent at every turn), pale along its cutting edge
+  and deepening to its back, a band of darker grit along it, inked by the band pushed out across itself and drawn to
+  a point past each horn; the gap behind its trailing horn swept by an uninked swirl of sand (`Slashes.swoosh`, no ink:
+  inked, the swirl closed the crescent into a plate), the sun glinting off it, grains flung off. **His sand blast**
+  (`drawDustCloud`): a cloud rolling over the ground in five billows that roll over its top the way it goes (a radius
+  per ray, `|sin(2.5θ − roll)|`: five scallops meeting in notches), a flatter belly, inked as one and lit in one fan
+  (`fillFanShaded`: cream at its top, tan at its belly), two swirls of grit churning in it, a shine, the sun glinting
+  off it, puffs torn off its back thinning behind, streaks of wind off its sides, grit flung off. It was 32 ovals.
+- **The Inferno's flame wave** (`drawLivingFlame`): a small one of himself, as his sprite is: a flame whose round head
+  is on the hitbox and whose fire streams back and up in the house fire's tones (`Orbs`' fireball: ink, deep, middle,
+  light, a white-hot heart behind the face), its spiky crown four licks swept back off its sides, inked as one; and his
+  face (`livingFace`): big white eyes inked round with dark pupils glaring where it flies, a brow of ink cut down across
+  each eye's top, low at its inner end, a grin with two fangs, a blink now and then. **His inferno blast**
+  (`drawFireWheel`): the wanyūdō's wheel of fire, wreathed in a flame streaming back and up, five licks off its rim
+  turning with it (longest where they face back), its rim a ring of fire orange to yellow inked inside and out, six
+  dark spokes turning, and in its hub his face again. A dark rim was a cartwheel but no fire; a bright rim with no
+  spokes a target.
+- **The Scorpion's acid spray** (`drawAcidSpray`): a gob of chartreuse acid, its head on the hitbox and its jet wavering
+  out behind, one teardrop inked round, lit along the side toward the light and deep along the other
+  (`fillRibbonGradient` across it, its two runs ordered by the heading), a light core, a hard shine; bubbles boiling up
+  and popping (pale discs with a glint: with a dark ring they were eyes), drops breaking off the jet and falling point
+  up, fumes in inked puffs curling up behind, two wisps hissing off its top.
+- **The Barbarian's earthsplitter** (`drawFissure`): the crack keeps its lattice fixed to the ground; its lips of torn
+  earth, the split in ink, his fury glowing red down it where it is freshest, yellow-hot at its head, branch cracks
+  kinked once and thinning out; at the head slabs of rock heaving up and leaning out of the split, each a chunky
+  five-sided block, inked, its two faces side by side (the one toward the light lit), over a red glow on the ground;
+  chips of rock tumbling off as quads; inked puffs of dust; slabs left behind sinking back.
+
+Each type's look and its light are registered together (`glow` rows: water blue, sand gold, the house fire's orange,
+the acid's chartreuse, the fissure's red), so the ground and the embers are lit in the look's colour.
+
+**Measured** back to back (the old `Elements`, `Surges` and `GLProjectileRenderers` compiled against the new jar and
+put ahead of it on the classpath; `render_bench --types=` the eight, 150 in flight on the Meadow at `--at=60,16
+--effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 91.6 → 89.9 million
+fragments a frame (the depth pass 38.7 → 37.5, the wall-passers 2.7 → 2.1), frame building 3.40/3.60/3.54 →
+3.20/3.14/3.26 ms of CPU, the GPU's frame 14.07-14.14 → 13.84-14.00 ms; at Low (two pairs) 21.5 → 21.3 million
+fragments, 2.52/2.47 → 2.17/2.25 ms of CPU; about 3.0-3.3 KB a frame allocated either way (1,800-frame runs: 3.0
+against 3.1). Counted (a counting `DrawStream`, 150 of one type), every type writes fewer vertices and indices than it
+did: all eight together 21% fewer of each (the sand blast 727 → 378 vertices an instance, the flame wave 659 → 427,
+the wheel 814 → 678, the wave 763 → 606, the trident 347 → 340, the fissure 363 → 359). By type (150 in flight, the
+depth pass, 25.1 million fragments with nothing in flight, or the wall-passers' pass for the flame wave): the sand
+blast 17.3 → 7.0 million, the wheel 27.1 → 24.8, the flame wave 21.7 → 17.2, the acid 5.4 → 4.5, the trident 12.6 →
+12.4, the sand shot 9.3 → 9.4, the fissure 6.6 → 6.9, and the wave 16.8 → 18.9 (its lip and its foam: the one look
+that shades a good deal more of its own, 12%, where the eight together shade 13% less, 116.8 → 101.1). What keeps it
+there:
+- **One inked shape, not layers of ovals or strokes**: the sand blast's 32 ovals are one outline inked by a fan behind
+  it and lit in one `fillFanShaded`; the flame's five tongues in four layers each are one teardrop and four licks; the
+  wheel's four stroked rings are two ribbons.
+- **A lip's ink is a line along its edge**: inked as a band filled behind it, it shaded its whole area twice (the
+  crest's ink is its root's).
+- **Ink a slab with a stroke and its faces side by side**: its ink filled behind it and a lit face over a whole dark
+  one was the slab's area two and a half times.
+- **Ask an oval for ten segments or more if it is bigger than a speck** (`curveSegments` leaves a request under ten
+  alone): the foam's lumps asked for at eight were octagons at High on a HiDPI screen; at twelve they take what they
+  need, fewer at Low.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A crescent's two runs must pair horn with horn**: the inner arc laid with its angle the other way round paired
+  each outer point with the inner point across the blade, and the band filled the crescent's hollow, a half disc.
+- **An inked swirl in a crescent's own colour closes it into a plate**; uninked and gold, it is the sand it whirls in.
+- **Fingers of foam clawing forward off a crest are horns** flying away and teeth from in front: foam is lumps, inked
+  as one cap.
+- **A lip whiter than the water makes the wave a white loaf from in front**: the lip is blue, deepening to its edge,
+  and the foam is the white.
+- **Eyes with a dark ring and a dark pupil are googly** (`©`): an angry eye is a white oval with its top cut by a brow
+  of ink.
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -954,7 +1042,8 @@ on the ground, where it strikes.
   screen, whose width runs up the screen, came out a sliver. It is now a profile (a long back
   slope, a steep face) swept across its width in the world and projected (`Surges.drawBreakingWave`),
   drawn far side first, and holds its shape at every heading. Check a modelled shape in all four
-  columns of `--focus=`.
+  columns of `--focus=`. What hangs off a modelled shape and isn't modelled (the wave's lip) is sized by
+  how much of the face is seen, and gone where the model would hide it.
 - **A band of a modelled surface folds into a dart at some heading**, and a dart fanned from the
   wrong corner fills outside itself. Draw each band as two triangles split along the diagonal
   inside it (`Surges.waveQuad`); `GRIDGAME_POLYCHECK=1` over the focus sheets finds the ones that

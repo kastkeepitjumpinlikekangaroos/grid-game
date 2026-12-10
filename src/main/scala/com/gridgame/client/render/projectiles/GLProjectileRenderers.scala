@@ -902,10 +902,15 @@ object GLProjectileRenderers {
   glow(ProjectileType.HOLY_NOVA, 0xFFE070)
   glow(ProjectileType.ACID_BOMB, 0x7FE62E)
 
-  // ── The elementalists (Elements) and the vortex bomb's three (Vortices) ──
+  // ── The elementalists (Elements), what surges along the ground (Surges) and the vortex bomb's three (Vortices) ──
   glow(ProjectileType.SPLASH, 0x4FA0FF)           // the Tidecaller's water
+  glow(ProjectileType.TIDAL_WAVE, 0x5CAEFF)
   glow(ProjectileType.SAND_SHOT, 0xE6C27A)        // the Sandstorm's sand
-  glow(ProjectileType.INFERNO_BLAST, 0xFF7A1F)
+  glow(ProjectileType.SAND_BLAST, 0xEBC47F)
+  glow(ProjectileType.INFERNO_BLAST, 0xFF7A1F)    // the Inferno's house fire
+  glow(ProjectileType.FLAME_WAVE, 0xFF8526)
+  glow(ProjectileType.ACID_SPRAY, 0xA8F03A)       // the Scorpion's acid
+  glow(ProjectileType.EARTHSPLITTER, 0xF0602E)    // the Barbarian's fury glowing in the split
   glow(ProjectileType.VORTEX_BOMB, 0xC77AFF)      // the Graviton's black hole
   only(CharacterId.Inferno, ProjectileType.VORTEX_BOMB, asRenderer(drawFireTornado), 0xFF7A1F)
   only(CharacterId.Shadowfiend, ProjectileType.VORTEX_BOMB, asRenderer(drawVoidMaw), 0xF25CB4)
