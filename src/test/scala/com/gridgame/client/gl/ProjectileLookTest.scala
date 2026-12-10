@@ -68,11 +68,13 @@ class ProjectileLookTest {
       Hydra -> POISON_CLOUD, Mantis -> SHADOW_HAUNT, Jellyfish -> STING, Gorilla -> SEISMIC_SLAM,
       Chameleon -> TONGUE, Medusa -> VENOM_BOLT, Anubis -> DEATH_BOLT, Anubis -> CURSE, Yokai -> MYSTIC_BOLT,
       Yokai -> BINDING_TALISMAN, Djinn -> MYSTIC_BOLT, Chimera -> SERPENT_STRIKE, Alchemist -> FIREBALL, Alchemist -> ACID_FLASK,
-      Pirate -> BULLET, Musician -> SONIC_BOOM, Runesmith -> RUNE_BOLT)
+      Pirate -> BULLET, Musician -> SONIC_BOOM, Runesmith -> RUNE_BOLT,
+      // the Musician's and the Sphinx's charms were the Enchantress's heart until 2026-12-09
+      Musician -> CHARM, Sphinx -> CHARM)
   }
 
   @Test def everyOneOfThemIsAnAttackWithALookAndAColourOfItsOwn(): Unit = {
-    assertEquals(51, ownLooks.size)
+    assertEquals(53, ownLooks.size)
     ownLooks.foreach { case (c, t) =>
       assertTrue(s"${c.name} doesn't throw type $t", attacks.exists { case (d, u) => d.id == c && u == t })
       assertNotNull(s"${c.name}'s type $t has no renderer", getRenderer(c.id, t))

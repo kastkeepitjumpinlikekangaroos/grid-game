@@ -16,9 +16,9 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh, and the cheaper `swoosh` every tumbling blade, star and card turns in (the claw marks paint their own: *Kicks, claws, bites and stings*) |
 | `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the Necromancer's dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe (see *Ghosts and the undead*); the short strikes, each its thrower's (see *Kicks, claws, bites and stings*): the birds' kicks (`birdFoot`), jaws snapping (the Vampire's on a bat's wings, and the mobs' bites, beaks and pincer: `jaws`), claw marks with their claws, the Scorpion's sting and his flung barb, the bee's sting, the horns, the Wolf's spirit, the Shark lunging |
-| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
+| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound (see *Relics and songs*) — the Bard's quaver on its stave and his lullaby under a moon, the Musician's chord over its waveform and his snare drum with a hypnotic head (his charm), the Sphinx's Eye of Horus and its golden question mark (its charm), the Harpy's razor feather, the Banshee's screaming face; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
 | `Spirits`, `Necromancy` | the ghosts' own (see *Ghosts and the undead: each its thrower's*): the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist riding its crockery, the Banshee's tear, the Shade's grin and its chain; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye; and what the ghosts and the undead are drawn with (`Spirits.ghost`, `fire`, `soul`, `soundArc`, `inkTear`) |
-| `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison (see *Venom and the beasts*): the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's cobra, the Hydra's three spits, head and swamp gas, the Chimera's venom in a coil of fire, Medusa's ouroboros turning to stone |
+| `Relics`, `Venoms` | things with a shape of their own (see *Relics and songs*): the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's fox of foxfire and ofuda, the Djinn's lamp and his twister of smoke, the Runesmith's runestones, the Alchemist's potion with its fuse and his acid flask; poison (see *Venom and the beasts*): the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's cobra, the Hydra's three spits, head and swamp gas, the Chimera's venom in a coil of fire, Medusa's ouroboros turning to stone |
 | `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw (*Wind and vortices*) |
 | `Critters`, `Booms` | the beasts' own (see *Venom and the beasts*): the Jellyfish's jellyfish with its face, the Spider's web with the spider riding it and its web trap, the Mantis lunging, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
 | `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
@@ -69,9 +69,10 @@ the hitbox, where they strike (`ProjectileDef.hitCentreBehind`, design/combat.md
 When the volleys went (design/characters.md, *No volleys of more than three*), the attacks that
 replaced them were drawn with the looks their throwers already had: the Windwalker's Gale is her
 curls of wind, the Cloudrunner's Hailstorm its storm cloud, the Bard's Lullaby and the Sphinx's
-Riddle their own sonic waves, the Shade's Shadow Bind its grin, the Yokai's Binding Talisman its
+Riddle their own sonic waves (the Lullaby a look of its own since: *Relics and songs*), the Shade's Shadow Bind its grin, the Yokai's Binding Talisman its
 ofuda, the Chimera's Serpent Strike its fire and venom, the Puppeteer's Marionette its strings, the
-Poltergeist's Fling its crockery, the Djinn's Whirlwind its lamp, the Hawk's Pin Down its kick. The
+Poltergeist's Fling its crockery, the Djinn's Whirlwind its lamp (a twister of his smoke since: *Relics and
+songs*), the Hawk's Pin Down its kick. The
 Raptor's eagle is the Gust's own look now, the one thrower it has left, and the Hawk's whirlwind of
 feathers went with its Wind Wall. The Tidal Wave and the Sword Wave are each one wide projectile
 where a fan or a ring of them was, and are drawn as wide as they strike: the wave across its
@@ -121,7 +122,8 @@ it is registered (`glow(type, rgb)`, or `only`'s last argument), `GLProjectileRe
 type)` follows `getRenderer`, and `ProjectilePainter` and `ParticleSpawner` light it and trail its
 embers in that colour, both lights; a look with none (-1, every older one) keeps the thrower's.
 `ProjectileLookTest` holds each of the fifty-one to a look and a colour of its own, and every
-character who shares a type with one of them to a different look.
+character who shares a type with one of them to a different look; and since the sprite quality pass the
+Musician's and the Sphinx's charms too (fifty-three), which were the Enchantress's heart.
 
 Measured back to back against the build before (`render_bench --types=` the 34 types, 150 of them
 on the Meadow at `--at=60,16`, 4480x2404, High, five interleaved pairs), the new looks are cheaper:
@@ -616,7 +618,8 @@ under a halo with a tail of light, for the five types that share it), the data b
 *Bolts and lightning*), `bulletProj` (a slug and a
 tracer), the ice shard, the lobbed hammer and spade, and the spirit orb (solid, with a wailing
 face). `[FOLDED]` still names eleven call sites, each looked at and left: short thick fingers, the
-Eye of Horus's paint, sparks, the genie's smoke.
+Eye of Horus's paint, sparks, the genie's smoke (the last two, and the Musician's waveform, fold no longer
+since the sprite quality pass: *Relics and songs*).
 
 Measured as before (old and new interleaved, three pairs, 16 of these types, 150 in flight, Meadow,
 4480x2404, High): 111.5 → 100.4 million fragments a frame (depth pass 48.6 → 38.2), frame build
@@ -1164,6 +1167,104 @@ Tried and thrown out, each for a reason worth keeping:
 - **A sleeve as a teardrop with a lighter one inside it is a party hat**: lit down one side by the heading
   (`fillRibbonGradient`), wavering, it is cloth.
 
+## Relics and songs: each its thrower's
+
+`Relics` and `Songs` draw nineteen looks of eleven characters: the Mummy's curse (`CURSE`) and scarab (`SAND_SHOT@Mummy`),
+Anubis's ankh (`DEATH_BOLT@Anubis`) and jackal (`CURSE@Anubis`), the Yokai's foxfire (`MYSTIC_BOLT`) and ofuda
+(`BINDING_TALISMAN`), the Djinn's lamp (`MYSTIC_BOLT@Djinn`) and whirlwind (`WHIRLWIND`), the Runesmith's runestone, the
+Alchemist's potion (`FIREBALL@Alchemist`) and acid flask; the Bard's song (`SONIC_WAVE`) and lullaby, the Musician's chord
+(`SONIC_WAVE@Musician`) and charm, the Sphinx's riddle and charm, the Harpy's screech (`SONIC_WAVE_MED`) and the Banshee's
+keening (`SONIC_WAVE_HEAVY`). Until the sprite quality pass (2026-12-09) each sat in a soft glow two or three times its size
+and was inked by strokes round it; the Lullaby was the Bard's song again, the Whirlwind the Djinn's lamp again, and the
+Musician's and the Sphinx's charms the Enchantress's heart (`only` rows of their own now, with their colours). Each is now
+inked round its whole silhouette by a fattened copy filled behind it, in flat tones lit from the upper left with a hard
+shine, and its sound drawn the cartoon way, with nothing soft under it:
+
+- **The Mummy**: its death mask bigger and inked as one (crown, lappets, beard and face each `Shafts.fillFat`), the face one
+  `fillFanShaded` lit high on its near cheek, the nemes banded in lapis (its far lappet in shade), the eyes burning jade, its
+  curse's jade fire licking up either side of it (jade, so not the Necromancer's green); its scarab from above
+  (`Spirits.litHeadingFrame`), its wing cases lifted off its abdomen, glossy teal to lapis rimmed in gold, its wings beating
+  out from under them, two pairs of legs tucked, the gold rake of its head, inked sand streaming off.
+- **Anubis**: the ankh chunky, its loop a ring (`ringPts`, one ribbon) and its arms and shaft flaring, inked, turning about
+  its upright with its near half lit and its far half in shade (its back darker), lapis inlaid, a hard shine and a glint; the
+  jackal's head snarling (its jaw snapping open on white fangs about its hinge), black inked twice (dark, then his gold rim),
+  ears pricked, a scowling gold eye, his collar, violet-black smoke streaming off it as one `Spirits.ghost`.
+- **The Yokai**: the foxfire a fox spirit of blue flame (`Spirits.fire`), two ears pricked up off its head, two sly slits of
+  eyes and a red kitsune mark, two lesser flames after it; the ofuda bigger, inked as a ribbon pushed out, its paper lit down
+  its near edge (`fillRibbonGradient`), a vermilion band across its top, its charm brushed bold, a square red seal.
+- **The Djinn**: the lamp bigger and glossy (its body one `fillFanShaded`, lit toward the light on screen whichever way it
+  faces), a ruby on its lid, its handle a ring; his smoke a plume narrowing to the spout and billowing into a cloud of three
+  puffs in flat tones, inked as one; the **Whirlwind** a twister of the same smoke (`twisterPts`: stations up an S-sway,
+  wide at its top), lit down its near side, its dark mouth at the top, three swirls wound round it travelling up it, wind
+  whipping round it, gold sparkles going round (those behind first).
+- **The Runesmith**: his tablet of dark blue slate (his sprite's), inked, bevelled (the bevels toward the light lit, whichever
+  way up it has tumbled), cracked, its rune blazing cyan in two strokes (halo, white-hot heart).
+- **The Alchemist**: the explosive potion a round flask with a short fat neck brimming with glowing orange (a lump sloshing,
+  one `fillFanShaded`), corked, its fuse fizzing, a shine on the glass up toward the light; the acid flask an inked
+  Erlenmeyer, the acid higher in it and lit at its surface, a skull and crossbones, fumes and drips.
+- **The Bard**: his quaver glossy (`noteGlyph`'s heads `fillFanShaded`) and inked in his tunic's purple on a bolder stave;
+  his **Lullaby** a pale blue quaver nodding on three slow lines of stave, a gold crescent moon rocking behind it
+  (`moonPts`: `Glyphs.crescentPts`' shape from a table), Zs rising off it as it snores (`zee`: three strokes each), slower in all it does.
+- **The Musician**: his chord's notes bigger and glossy, thumping on the beat (two inked arcs of the thump popping off them,
+  `Spirits.soundArc`), the waveform inked without its old 12-wide glow; his charm (**Hypnotic Melody**) his marching snare,
+  red with his white zigzag between silver rims (`drumPts`: one convex fan for its silhouette), a hot-pink spiral turning on
+  its head, its sticks drumming by turns.
+- **The Sphinx**: the Eye of Horus painted in lapis outlined in gold and inked (three tapered strokes a line), its almond
+  ringed ink, gold, lapis, its spiral wider (it folded), the riddle ringing out behind in bold gold arcs; its charm a golden
+  question mark banded in lapis like its headdress, inked, lit along its upper side, rocking.
+- **The Harpy**: one razor feather point first (a broad vane and a narrow one, split, its bare quill behind), two shaken
+  loose tumbling about it, the shriek ringing out behind in bold magenta arcs.
+- **The Banshee**: her face screaming (an egg inked, lit, weeping blue), her white hair streaming back in one mass
+  (`Spirits.ghost`) with strands drawn down it, the scream ringing off her either side in bold arcs.
+
+Each type's light is registered with it (`glow` rows for the songs, which had none, and the whirlwind; the charms' `only` rows).
+
+**Measured** back to back (the old `Relics`, `Songs` and `GLProjectileRenderers` compiled against the new jar and put ahead of
+it on the classpath; `render_bench --types=` the nineteen, the shared ones as their own thrower's, 150 in flight on the Meadow
+at `--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 88.2 → 78.9 million
+fragments a frame (the depth pass 37.6 → 30.6, the wall-passers 5.0 → 2.7), frame building 3.18/3.25/3.25 → 3.19/3.20/3.24 ms of
+CPU, the GPU's frame 13.58/13.66/13.69 → 13.36/13.34/13.53 ms; at Low (three pairs) 21.1 → 20.0 million fragments,
+2.47/2.53/2.72 → 2.37/2.41/2.60 ms; 3.0-3.3 KB a frame allocated either way. Counted (a counting `DrawStream`, 150 of one look,
+`--types=TYPE@Character`), every look writes fewer vertices and fewer indices than it did: all nineteen together 23% fewer
+vertices and 24% fewer indices (the Harpy's 427 → 256 vertices an instance, the Banshee's 544 → 362, the lullaby 484 → 332, the
+foxfire 424 → 276, the scarab 448 → 334; the acid flask 314 → 311 and the potion 313 → 285, with 759 → 721 and 744 → 731
+indices, the tightest, after their smoke's shaded puffs went flat). Each look alone shades fewer fragments of its own (150 in
+flight, the depth pass less its 25.1 million with nothing in flight, and the wall-passers' pass): all nineteen 330 → 149
+million, every one between 10% (the scarab, the jackal) and 92% (the Sphinx's charm, which was the heart in its glow) fewer.
+What keeps it there:
+- **No soft glow under any of them** (the heart's two charms shaded 36 million fragments of their own each; the drum and the
+  question mark 7 and 3).
+- **Ink filled behind** (`Shafts.fillFat` for convex parts, a ring's ribbon pushed out, a silhouette's fan, a fattened oval
+  for a glass bulb): a stroke round an outline is twice the vertices.
+- **Flat tones for smoke**: a puff a dark lump and a smaller lit one over it (`puff`), the lamp's cloud three flat puffs back
+  to front; shaded fans (nine indices a point) put the potion, the flask and the lamp over their old indices at first.
+- **Fewer things**: one feather and two loose ones, not three and two; one mass of hair with strands, not eight stroked locks;
+  the drum's silhouette one convex fan of 18 points (`drumPts`) for its ink and one for its shell.
+- **Shapes from tables, turned by one sine**: a note's head (`headPts`), the moon (`moonPts`), the drum's spiral, the twister's
+  stations, the ofuda's rows, the scarab's wing cases and the eye's almond are worked out once and turned or swayed by a sum of
+  angles; the jackal's crown once a frame, not three times; no waver on what is too small to show it (the lesser foxfires, the
+  potion's brim). With them worked out by sines a point, the first build cost the render thread 0.02 to 0.07 ms (three pairs)
+  more a frame than the old.
+
+What they are drawn with: `Relics.fat` (`Shafts.fillFat` on the outline in `_gx`), `ringPts` (a ring as one ribbon: a loop,
+a handle), `puff` (a lump of smoke in a cel's two flat tones, inked), `mote`; `Songs.note` (ink fattened behind, glossy
+heads, a shine), `stave`/`staveLines`, `zee`, `feather`/`notch`, `drumPts`.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A flame whose head is hidden behind what burns shows only its tail**, and a tail is a spike, a hat, a wing or a bib:
+  tongues fanned round the mask's crown were a crown of jade spikes, one big one behind it a wizard's hat, one under its chin
+  a bib. Only a tongue as wide as the mask's whole head would stand out round it (the rule *Ghosts and the undead* found
+  for a skull), and that is a projectile half as big again; the tongues either side of it read best of what fits.
+- **Fire streaming back off the eyes over the face is tears.**
+- **A smooth teardrop of smoke is a balloon on a string**; a plume narrowing to the spout into a cloud of three puffs is smoke.
+- **A twister is not a teardrop** (a balloon, a carrot) **nor a cone with puffs on its lip** (soft-serve ice cream): an
+  S-swaying funnel, its open mouth at the top, dark swirls round it and wind whipping round it.
+- **A round flask on a long neck is a magnifying glass** (or a lollipop): a short fat neck and a fuse make it a potion.
+- **An arc of sound laid across a feather's back pokes out either side of it as fins**; three feathers splayed from one point
+  are a rocket's, side by side a trident of darts, streaks behind them its exhaust. Keep the arcs behind the quill.
+- **A fox's ears behind its flame vanish when its tail rises across them** (flying down the screen): drawn after the body then.
+- A Scala tuple out of an `if` allocates every frame (as *Bolts and lightning* found): a table of offsets instead (`CLOUD_*`).
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -1362,7 +1463,7 @@ the rocket (`rocket(RKT_*)`), the Vampire's bite, bat swarm, the geyser, wail, r
 And **76 characters' own looks**: 17 from the crescents (`Songs`, `Winds`, `Surges`, and the Wolf's
 in `Bites`) and 51 from the orbs and rings (`Spirits`, `Necromancy`, `Relics`, `Venoms`, `Arsenal`,
 `Elements`, `Vortices`, `Critters`, `Booms`, and two tethers), each a `draw*` of its own, listed in
-*A projectile is drawn as its thrower's*; and 8 for a pull or a strike they shared (`tether`,
+*A projectile is drawn as its thrower's*, and two charms (`Songs`: *Relics and songs*); and 8 for a pull or a strike they shared (`tether`,
 `chainProj`, `talonKick`, `clawRake` in their colours and kinds).
 
 **The characters' own looks are drawn in a frame** (`Glyphs`): a shape is authored once in glyph

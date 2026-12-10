@@ -643,7 +643,7 @@ object GLProjectileRenderers {
     ProjectileType.FROSTBITE       -> flyingShaft(SHF_FANG, 0.55f, 0.85f, 1f, 22f),
     ProjectileType.HAILSTORM       -> asRenderer(drawCloudPuff),
     ProjectileType.SHADOW_BIND     -> asRenderer(drawShadeBind),
-    ProjectileType.LULLABY         -> asRenderer(drawLuteNote),
+    ProjectileType.LULLABY         -> asRenderer(drawLullaby),
     ProjectileType.DIVINE_JUDGMENT -> holyBolt(HOLY_WINGS),
     ProjectileType.PINNING_SPEAR   -> flyingShaft(SHF_SPEAR, 0.95f, 0.82f, 0.42f, 28f),
     ProjectileType.SHACKLES        -> chainProj(CHN_LOCK, 0.52f, 0.54f, 0.62f, 6f),
@@ -658,7 +658,7 @@ object GLProjectileRenderers {
     ProjectileType.DEATH_COIL      -> energyBolt(0.45f, 0.85f, 0.35f, 24f, ORB_COIL),
     ProjectileType.METEOR          -> energyBolt(1f, 0.55f, 0.2f, 30f, ORB_METEOR),
     ProjectileType.FLING           -> asRenderer(drawPoltergeistThrow),
-    ProjectileType.WHIRLWIND       -> asRenderer(drawGenieLamp)
+    ProjectileType.WHIRLWIND       -> asRenderer(drawDjinnWhirl)
   )
 
   // Flat lookup table for O(1) renderer access without Option allocation.
@@ -715,7 +715,16 @@ object GLProjectileRenderers {
   /** The colour of a type's own look (the registry's), for a look that has one. */
   private def glow(t: Byte, rgb: Int): Unit = _glowLUT(t & 0xFF) = rgb
 
-  only(CharacterId.Musician, ProjectileType.SONIC_WAVE, asRenderer(drawPowerChord))
+  // ── Sound (Songs): each lit and trailing in its own colour ──
+  only(CharacterId.Musician, ProjectileType.SONIC_WAVE, asRenderer(drawPowerChord), 0xFF4FB4)
+  glow(ProjectileType.SONIC_WAVE, 0xFFC94A)       // the Bard's gold
+  glow(ProjectileType.LULLABY, 0xA6C4FF)          // his lullaby's moon blue
+  glow(ProjectileType.RIDDLE, 0xFFD24F)           // the Sphinx's gold
+  glow(ProjectileType.SONIC_WAVE_MED, 0xE066FF)   // the Harpy's magenta
+  glow(ProjectileType.SONIC_WAVE_HEAVY, 0xC8C4FF) // the Banshee's silver lilac
+  // The Musician's and the Sphinx's charms were the Enchantress's heart
+  only(CharacterId.Musician, ProjectileType.CHARM, asRenderer(drawHypnoDrum), 0xFF4FB4)
+  only(CharacterId.Sphinx, ProjectileType.CHARM, asRenderer(drawRiddleMark), 0xF5CC45)
   // ── Wind (Winds): each lit and trailing in its own wind's colour ──
   glow(ProjectileType.WIND_BLADE, 0x7FEBD0)       // the Windwalker's mint
   glow(ProjectileType.GALE, 0x8CF2D2)
@@ -829,7 +838,8 @@ object GLProjectileRenderers {
   only(CharacterId.Shadowfiend, ProjectileType.DEATH_BOLT, asRenderer(drawFiendEye), 0xF25CB4)
 
   // ── Relics ──
-  glow(ProjectileType.CURSE, 0x5CF27A)            // the Mummy's curse, green in a mask of gold
+  glow(ProjectileType.CURSE, 0x4FE6A6)            // the Mummy's curse, jade fire off a mask of gold
+  glow(ProjectileType.WHIRLWIND, 0x9C80FF)        // the Djinn's violet smoke
   glow(ProjectileType.MYSTIC_BOLT, 0x4F8CFF)      // the Yokai's foxfire
   glow(ProjectileType.ACID_FLASK, 0x7CF240)
   glow(ProjectileType.RUNE_BOLT, 0x4FD9FF)        // the Runesmith's runes
