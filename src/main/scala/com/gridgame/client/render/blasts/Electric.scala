@@ -14,19 +14,21 @@ import Toon._
  * of light.
  */
 private[blasts] object Electric {
-  // ink, shade, body, light, hot: each bolt inked toward indigo, as the projectiles' lightning is
-  private val STORM = pal(0x161A4E, 0xC89410, 0xFFD21E, 0xFFF08A, 0xFFFFF0)
-  private val TESLA = pal(0x0A1448, 0x2A6ACC, 0x40B8FF, 0xA6E6FF, 0xF4FCFF)
+  // ink, shade, body, light, hot: each its projectile's lightning (agent 06's: ink c*0.1 + (0.08, 0.05, 0.2), core
+  // mix(c, 1, 0.82)), the Stormcaller's yellow 1/0.86/0.16, Tesla's 0.38/0.82/1
+  private val STORM = pal(0x2E2337, 0xC89410, 0xFFDB29, 0xFFEE94, 0xFFF9D9)
+  private val TESLA = pal(0x1E224C, 0x2E7ACC, 0x61D1FF, 0xB0EAFF, 0xE3F7FF)
   private val FORK = pal(0x140C4C, 0x4A4ACC, 0x7AA8FF, 0xC6D8FF, 0xFFFFFF)
   private val GLOBE = pal(0x1C0640, 0x5A1EA8, 0x9A4CFF, 0xD2A8FF, 0xFFFFFF)
-  private val JELLY = pal(0x3A0632, 0xC0408E, 0xFF78D8, 0xFFC8F0, 0xFFF4FC)
+  // the Jellyfish's own pink, 0.97/0.6/0.88 inked 0.36/0.07/0.32, with yellow sparks (agent 11's)
+  private val JELLY = pal(0x5C1252, 0xC0489A, 0xF799E0, 0xFFD0F2, 0xFFF4FC)
   private val CYBER = pal(0x04283A, 0x1A86A8, 0x4CD6FF, 0xB0F2FF, 0xFFFFFF)
   private val DATA = pal(0x04283A, 0x147A8A, 0x34C8C8, 0xA8FFF2, 0xFFFFFF)
   private val CLOUD = pal(0x14141E, 0x3A3C4C, 0x575A6E, 0x7E8298, 0xFFE24A)
 
   private val SPARK_STORM = pal(0x2A2008, 0, 0, 0xFFE860, 0xFFFFE0)
   private val SPARK_TESLA = pal(0x0A1A48, 0, 0, 0x8ADCFF, 0xF0FCFF)
-  private val SPARK_JELLY = pal(0x3A0632, 0, 0, 0xFFA8E8, 0xFFF0FA)
+  private val SPARK_JELLY = pal(0x5C1252, 0, 0, 0xFFF273, 0xFFFBD0)
   private val SPARK_CYBER = pal(0x04283A, 0, 0, 0x7AE8FF, 0xF0FFFF)
 
   /** `n` bolts out of the middle to `reach` of the footprint, struck afresh every `every` ms until `t1`: its shape
