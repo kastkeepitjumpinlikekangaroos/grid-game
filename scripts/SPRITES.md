@@ -132,7 +132,7 @@ What is a mob's own:
   the Snowman is bigger than the snowfields' snowmen, leans, and has a light in its eyes, the Saguaro
   has a face the mesas' cacti have not.
 - **A flier hovers over its shadow** (the Scrap Drone, the Giant Bat, the Wisp, the Giant Bee, the
-  Bloodfly):
+  Bloodfly, the Squall, the Thunderling):
   nothing of it on the foot line, wings up in one stride frame and down in the other; the lint's
   note that it "hovers" is meant.
 - **What the Hollow's five taught** (2026-11-27, `generate_mobs_hollow.py`, each judged on the
@@ -159,19 +159,21 @@ What is a mob's own:
 - **What the Aerie's five taught** (2026-11-27, `generate_mobs_aerie.py`, judged the same way): **a thing
   with no legs still walks in four frames whose first and third are one standing picture** (the lint holds
   frames 0 and 2 the same): the Squall and the Orrery rock, nothing, one way, nothing, the other
-  (`(0, +, 0, -)[frame]`), where a turn that went on round made frame 2 another picture. A wind is not a
+  (`(0, +, 0, -)[frame]`), where a turn that went on round made frame 2 another picture (redrawn with poses of
+  their own, every mob's passing frame is its own picture, drawn a little higher). A wind is not a
   cone: a funnel drawn as a cone read as a traffic cone, and as a twist of lobes narrowing to its foot with
   white streaks wound round it, the far half of each streak dimmer than the near, it reads as turning. A
-  chick is down, not feathers: its outline is scallops (`_down`), its wings round lobes (drawn as a slab
+  chick is down, not feathers: its outline is scallops (`_roc_down`), its wings round lobes (drawn as a slab
   each was a plank), and what says *roc* is what is too big for it (the hooked beak, the feet, a bit of
   eggshell on its head); a tail drawn as a small round tuft low on its back read as a navel. A cloud's face
-  is two brows: level ones over a small mouth were worried, and a scowl (`_scowl`, brows down to the middle)
+  is two brows: level ones over a small mouth were worried, and a scowl (brows down to the middle: `_th_eye`)
   makes the Thunderling a storm; its spark is one bolt jumping between arms held well out from the body,
   with no glow round its middle (a glow there and stubby arms close in made a jellyfish with a stalk). Rings
   seen edge on are lines: the Orrery's three rings were a tangle, two are its armillary, and its side view
-  needs its arm drawn as seen from the side (`_orrery_side_arm`) or it is the front view moved over. And
+  needs its arm drawn as seen from the side (`_orrery`'s profile arm) or it is the front view moved over. And
   what is pale is pale on its ground's terms: the sheep's fleece has a blue-grey underside so it holds
-  against cloud and flagstones, and the Thunderling is lighter than the dark slate it lives on.
+  against cloud and flagstones, and the Thunderling is lighter than the dark slate it lives on. Redrawn with
+  poses of their own since: *What the Aerie's five taught, redrawn*, below.
 - **What the Shogunate's five taught** (2026-11-28, `generate_mobs_shogunate.py`, judged the same way): **what
   hops carries its leg up with it**: the Karakasa's one leg, drawn from the ground to the body, came apart from
   the umbrella at the top of each hop; drawn from the body down by the hop's own height, it goes up with it. A
@@ -201,7 +203,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's and the Tangle's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes', the Acropolis's, the Hollow's, the Tangle's and the Aerie's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -509,6 +511,32 @@ Army Ant, all in `generate_mobs_tangle.py`), on the same kit:
   (all six out either side were bars, a cage).
 - **A whole mob a size up about its feet** is a `ScaledDraw` that maps its points (`_Grown`, the Sloth at 1.12, its line
   weights as they are, as the tiles' `PropDraw`), rather than every coordinate edited: a lumberer fills the frame.
+
+**What the Aerie's five taught, redrawn** (2026-12-10: the Cloud Sheep, the Squall, the Roc Hatchling, the Thunderling
+and the Orrery, all in `generate_mobs_aerie.py`), on the same kit:
+
+- **A whirlwind is its funnel, and its mouth seen from above**: a round head with a face on a funnel was a teardrop or
+  an onion; wisps at its upper corners were a cat's ears, then (curled) a ram's horns; one wisp swept back was a
+  pompadour. A stack of lumpy rings of storm wide at the top and twisting to a point, its mouth a cup with a white
+  spiral going round in it and a white lip, is a whirlwind from a screen away; the face sits on its upper rings and
+  the streaks wound round it skip the face's rings (the Squall).
+- **A brow's slope is read before the face**: the Thunderling's first brows, their inner ends high, came out sad, a
+  sign wrong in the helper. Hand an eye `toward` (which way the middle of the face is) rather than which side it is, and look.
+- **A spark between two fists is a mouth if it crosses the face**: thin (a unit) and sagging under the cloud's
+  underside, the fists a size up and well out, it is the Thunderling's spark; and its "ready" draws the fists in
+  under its chin with the ball between them (fists raised round its crown merged with its cowlick of lightning).
+- **A crescent with its horns up on a head is a pair of horns**, and one under ~3 units across is all line: turned
+  on its side, fat, pale and lined a mid blue, it is the Orrery's moon. A ring standing up in an armillary has its
+  near half on one side, not below its middle (`_orr_ring`'s `upright`): chosen by y it cut the sun's face in two.
+- **A machine's face can be the thing it is built round**: the Orrery's sun with slit eyes under a V and a hard
+  mouth is its glare; its enamel a brighter blue than the court's midnight paving, or the sphere was gone there.
+- **What it hatched from says hatchling**: the bottom half of its egg round its hips (a zigzag edge, cool shade,
+  a dark-blue line) as well as the cap on its head, its head as big as its body, its beak three-quarters head-on.
+- **A fleece is a cloud when it is heaped**: two big lobes piled over the back make the Cloud Sheep a cumulus; a horn
+  curled round the eye in profile was a gold ring round it (behind and above the eye), and head-on, inside the face,
+  a pair of gold brows (out over the ears). From behind, a low head is lost behind the fleece: it looks back over
+  its shoulder, its dark face in profile at the rump's edge.
+- **A flier's rain stays short**: drizzle falling to the foot line reads as legs and takes the hover away.
 
 ## Poses: nobody is still
 
