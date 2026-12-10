@@ -15,9 +15,9 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's skeletal hands out of their graves (`graveHand`; `deadHand`, the blasts') |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh, and the cheaper `swoosh` every tumbling blade, star and card turns in (the claw marks paint their own: *Kicks, claws, bites and stings*) |
-| `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the short strikes, each its thrower's (see *Kicks, claws, bites and stings*): the birds' kicks (`birdFoot`), jaws snapping (the Vampire's on a bat's wings, and the mobs' bites, beaks and pincer: `jaws`), claw marks with their claws, the Scorpion's sting and his flung barb, the bee's sting, the horns, the Wolf's spirit, the Shark lunging |
+| `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the Necromancer's dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe (see *Ghosts and the undead*); the short strikes, each its thrower's (see *Kicks, claws, bites and stings*): the birds' kicks (`birdFoot`), jaws snapping (the Vampire's on a bat's wings, and the mobs' bites, beaks and pincer: `jaws`), claw marks with their claws, the Scorpion's sting and his flung barb, the bee's sting, the horns, the Wolf's spirit, the Shark lunging |
 | `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
-| `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
+| `Spirits`, `Necromancy` | the ghosts' own (see *Ghosts and the undead: each its thrower's*): the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist riding its crockery, the Banshee's tear, the Shade's grin and its chain; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye; and what the ghosts and the undead are drawn with (`Spirits.ghost`, `fire`, `soul`, `soundArc`, `inkTear`) |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison (see *Venom and the beasts*): the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's cobra, the Hydra's three spits, head and swamp gas, the Chimera's venom in a coil of fire, Medusa's ouroboros turning to stone |
 | `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw (*Wind and vortices*) |
 | `Critters`, `Booms` | the beasts' own (see *Venom and the beasts*): the Jellyfish's jellyfish with its face, the Spider's web with the spider riding it and its web trap, the Mantis lunging, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
@@ -550,7 +550,8 @@ A pass over every look in all four headings (`--focus=` for all 236, with `GRIDG
 nothing misdrawn, no fill folding) found the looks still built the oldest way: a flat shape under a
 dark or pale haze, with speed lines, a ribbon, afterimages, a ring, blobs and sparkle stars heaped
 round it, none of it inked. Each is its thrower's own now, drawn as the newer looks are:
-- **The Reaper's scythe** (`drawScythe`) was a grey pie wedge on a stub of handle. It is the scythe
+- **The Reaper's scythe** (`drawScythe`; it, Devour and the bats since redrawn again: *Ghosts and the undead*) was a
+  grey pie wedge on a stub of handle. It is the scythe
   off the Reaper's shoulder, tumbling: the long snath with its two grips, the blade curving off its
   head to a point (a band, `SCY_BLADE`, spine and cutting edge), the violet of the swing swept round
   behind the point. **Reap** was three translucent arcs and a row of dots: it is the blade alone,
@@ -582,7 +583,7 @@ pairs after a 900-frame warm-up): 108.3 → 100.4 million fragments a frame (the
 47.5, the wall-passers 3.8 → 0.7), frame building 2.0-3.1 ms either way, 4.2-5.9 KB a frame
 allocated either way, no GC. Left as they are, and the weakest of what remains: the ground rings
 (`aoeRing`, twenty-one slams: pale and all alike, but a slam goes off as it is cast, so its ring is
-on screen for a tick before its blast), the Wail (retired from the roster), the lobbed hammer and
+on screen for a tick before its blast), the Wail (retired from the roster; redrawn since), the lobbed hammer and
 shovel.
 
 ## Every heading, not four (2026-11-13)
@@ -1061,6 +1062,107 @@ Tried and thrown out, each for a reason worth keeping:
 - **A mantis seen face on is a frog**; side on, a long thorax reared under a triangle of a head with a big eye, and arms
   that fold, is a mantis. Its arm as one stroke round the knee folds as it folds: femur and tibia each a tapered stroke.
 - **A blink keyed on `(tick + id) % n` is always shut for a negative id**: `Math.floorMod`.
+
+## Ghosts and the undead: each its thrower's
+
+`Spirits`, `Undead` and `Necromancy` draw nineteen looks of fourteen characters: the Wraith's soul bolt, the Phantom's
+ghost-blade (`SOUL_BOLT_HEAVY`) and shadow haunt, the Poltergeist's crockery (its `SOUL_BOLT_HEAVY`, an `only` row, and
+its Fling), the Banshee's echo bolt, the Shade's shadow bolt and its Shadow Bind (`drawShadeBind`, a look of its own since
+the sprite quality pass), the Vampire's bat swarm, the Necromancer's Raise Dead and death bolt (an `only` row), the
+Ghoul's Devour, the Reaper's scythe, the Revenant's life drain, the Lich's leech bolt, frost shard (`only`) and soul
+drain, the Shadowfiend's death bolt (`only`), and the retired Wail. Until the sprite quality pass (2026-12-09) each sat
+in a soft glow and was inked by strokes round it; Raise Dead and the Wail were the last of the oldest kind (a haze over
+a ground ring with five sticks of bone, eight wisps, ten clods and sparkle stars: 1,210 vertices); the Revenant's and
+the Necromancer's fire were tongues stroked in three layers, spiky as grass; the Wraith's cloak a stroked sock; the
+grave-ice a dart with fins; the phylactery a thin capsule. Each is now inked round its whole silhouette by a fattened
+copy filled behind it, in flat tones lit from the upper left, with nothing soft under it:
+
+- **What they are drawn with** (`Spirits`, `private[projectiles]`): `ghost` (one inked teardrop, its shade, and its
+  light laid over it toward the key light and shorter), `inkTear` (a teardrop's ink, a fattened copy filled behind),
+  `fire` (a tongue of fire the house fire's way in any colour: ink, deep, middle and light on one spine, one shape),
+  `soul` (a little ghost with two eyes, for what drains souls), `soundArc` (an inked arc of sound, `)`, two tapered
+  strokes), `tailDir`, `frameDir` (a direction of the frame on screen) and `litHeadingFrame` (a heading frame mirrored
+  so its local -y faces the light, `Shafts.flipOf`'s rule). To light a teardrop across by its heading with
+  `fillRibbonGradient`: its first run is the side (-dy, dx) of its tail (dx, dy), so for a tail straight behind the
+  flight the first run is lit when `ndy * KEY_LIGHT_X - ndx * KEY_LIGHT_Y > 0` (got backwards twice: look at two headings).
+- **The Wraith** (`drawWraithHood`): its teal hood one shape, round over the dark of its face and drawn up behind it to
+  a point that flops, two cold slits of eyes; its cloak streaming back from under it, wavering, two tatters curling off
+  its sides lit with its teal fire.
+- **The Phantom**: her dagger point first, inked as one, its blade in two faces either side of its ridge (the one toward
+  the light bright), sheathed in pale blue ghost-fire streaming back past its hilt, a glint running down its edge; her
+  shadow haunt the white half-mask, its far side in shade, her fringe across it and her white plume, on the head of a
+  cape of shadow streaming back, her eye glowing in it.
+- **The Poltergeist** (`drawPoltergeistThrow`): its crockery by the projectile's id (a teacup, a plate, a book, a fork)
+  bigger and inked as one, and the Poltergeist itself riding behind it, a little white sheet ghost with its tongue out
+  and its blush, its face upright whichever way it goes.
+- **The Banshee's tear**: one glassy teardrop, lit down the side toward the light and deep down the other, a pale heart,
+  a hard shine; the echoes of her cry as bold inked arcs of sound behind it (`soundArc`), drops shaken off it.
+- **The Shade**: a shadow of itself, one inked shape streaming back, lit violet on its upper left, two horned tufts; its
+  grin inked by itself grown (three ribbons: the ink, the glowing lips, the dark of its mouth, where the ink and the
+  lips were strokes round it), its teeth and its round lilac eyes. Its Shadow Bind drags a chain of shadow, three links
+  flat and edge on by turns, each three fans (its ink, its lilac, the dark through it), a third cheaper than two strokes.
+- **The Vampire's bats** (`drawBatSwarm`, a fan of three): a big bat on the hitbox and two little ones behind it (it was
+  five a projectile), each facing us, a glossy round body, ears pink inside, red eyes, fangs and a drop of blood on the
+  big one, crimson wings scalloped between three fingers and inked by their fan pushed out, the bones down them lit.
+- **The Necromancer's Raise Dead** (`drawRaiseDead`, fixed to the ground: `_plain`): one of her dead clawing its way
+  along through the earth, a skeleton side on and the right way up whichever way it goes, risen to its ribs out of a
+  mound of churned earth lit on top over a grave glowing green, its skull glossy with green burning sockets and a
+  chattering jaw, one arm reaching ahead and clawing, the other flung up behind, her green fire licking up round it,
+  clods flung back. **Her death bolt**: the skull alight, one inked tongue of her green fire roaring back off its crown
+  and a lick either side (`fire`), its sockets black and burning green, sparks and a breath of her purple.
+- **The Revenant's helm**: inked as one, its steel lit and shaded, the ridge down its face, rust, rivets and a dent, its
+  visor's slit burning cyan; its crown of soul-fire one inked tongue and two licks; the life it drains as drops of red
+  drawn out along their way in to the slit.
+- **The Lich**: its bony hand bigger, inked, out of a navy sleeve lit down one side and wavering, from a gold cuff, the
+  life it leeches in drops of red; its grave-ice a faceted crystal (a lit face and a deep one) with two lesser crystals
+  grown unevenly off its foot and leaning after it, a gold band carved with its rune, cold light down its heart, the
+  cold it parts streaming off its foot, frost glittering; its phylactery a fat soul-gem in three facets in a gold cage
+  under a gold crown, a soul turning in it, the souls it drinks little ghosts with two eyes each (`soul`) spiralling in.
+- **The Shadowfiend's eye**: its wings inked by their fan pushed out and lit along their bones, the eye glossy, its pink
+  iris ringed deep, its horns and its tail inked by fattened copies.
+- **The Ghoul's head**: inked by fattened copies, glossy on its crown, its ragged black hair, its eye under a brow,
+  drops of ichor. **The Reaper's scythe**: its swing a `Slashes.swoosh` with no ink in its violet (it was `smear`,
+  `fillRibbonSmooth`, three times a hard ribbon's vertices), no ghost copies of its blade; its snath, collar and blade
+  inked as one (the blade's ink the band pushed out, `SCY_INK`), dark steel deepening from a pale edge to its spine, the
+  edge white, and the little red-eyed skull it wears at its head. **The Wail** (no thrower): a ghost wailing, its
+  mouth wide open, its cry ringing out either side.
+
+Each look's light was already registered with it (`glow` rows and `only`'s colours); the Shadow Bind keeps the Shade's.
+
+**Measured** back to back (the old `Spirits`, `Undead`, `Necromancy` and `GLProjectileRenderers` compiled against the new
+jar and put ahead of it on the classpath; `render_bench --types=` the eighteen, the shared ones as their own thrower's, 150 in
+flight on the Meadow at `--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs)
+92.5 → 80.9 million fragments a frame (the depth pass 37.7 → 31.6, the wall-passers 9.8 → 4.2), frame building 3.69/3.51/3.58
+→ 3.41/3.42/3.28 ms of CPU, the GPU's frame 13.55-13.61 → 13.42-13.67 ms; at Low (two pairs) 21.6 → 20.2 million fragments,
+2.69/2.61 → 2.47/2.45 ms; 3.1 KB a frame allocated either way. Counted (a counting `DrawStream`, 150 of one look,
+`--types=TYPE@Character`), every look writes fewer vertices and fewer indices than it did: all nineteen together 34% fewer
+vertices and 35% fewer indices (Raise Dead 1,210 → 603 vertices an instance, the Wail 1,219 → 221, the bats 638 → 490, the
+Necromancer's skull 543 → 396, the Revenant's helm 542 → 380, the scythe 450 → 285, the Banshee's tear 397 → 210; the Shadow
+Bind 394 → 361 with its chain, the Phantom's blade 253 → 239 and the grave-ice 191 → 179 the tightest). Each look alone shades
+fewer fragments of its own (150 in flight, the depth pass less its 25.6 million with nothing of it in flight, and the wall-passers'
+pass): all nineteen 393 → 182 million, every one between 11% (the scythe) and 80% (the Wail) fewer. What keeps it there:
+- **No soft glow under any of them**: a disc of glow two or three times a look's size was most of what each shaded.
+- **Fire as one shape** (`Spirits.fire`): one tongue and two licks, each three or four ribbons on a spine, where seven tongues
+  were each stroked in three layers.
+- **Ink filled behind** (`Shafts.fillFat` for convex parts, a fan pushed out for wings and skulls, a fattened teardrop for every
+  ghost): a stroke round an outline is twice the vertices.
+- **Fewer things**: three bats a projectile, not five; two tatters, not three; no ghost copies of a blade.
+- **A ring as three fans** (the chain's links): its ink, its colour and the dark through it, a third cheaper than two strokes.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A round hood with a point stuck on it is a pufferfish**, its tatters spines: the hood is one teardrop, round over
+  the face and drawn up to its point, and the cloak behind it long and wavering with two tatters, not three spikes.
+- **A dagger's afterimages at the size a player sees it are pale blocks behind it**: sheathed in ghost-fire it is a
+  ghost's blade.
+- **Lesser crystals swept back off a shard either side are fins** (a rocket), and leaning forward either side wings (a
+  jet): grown off its foot unevenly, one bigger, they are a crystal.
+- **A tongue of fire stroked along a spine is a blade of grass or a spike**: a teardrop on one spine, three tones inside
+  it, is fire, and one big one with two licks reads where seven little ones were a crown of spikes.
+- **An arc of sound touching a tear's tail is a whale's flukes**: the arcs start clear of the tail.
+- **A dark disc behind a white half-mask is a yin-yang**, or the moon: the dark is the head of the cape of shadow.
+- **The Poltergeist small and close behind its teacup is hidden by it**: further back and bigger, its face carries it.
+- **A sleeve as a teardrop with a lighter one inside it is a party hat**: lit down one side by the heading
+  (`fillRibbonGradient`), wavering, it is cloth.
 
 ## Every flier is lively (2026-11-13)
 

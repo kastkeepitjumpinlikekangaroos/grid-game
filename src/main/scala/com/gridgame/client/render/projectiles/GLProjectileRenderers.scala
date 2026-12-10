@@ -642,7 +642,7 @@ object GLProjectileRenderers {
     ProjectileType.GALE            -> asRenderer(drawWindSwirl),
     ProjectileType.FROSTBITE       -> flyingShaft(SHF_FANG, 0.55f, 0.85f, 1f, 22f),
     ProjectileType.HAILSTORM       -> asRenderer(drawCloudPuff),
-    ProjectileType.SHADOW_BIND     -> asRenderer(drawShadeGrin),
+    ProjectileType.SHADOW_BIND     -> asRenderer(drawShadeBind),
     ProjectileType.LULLABY         -> asRenderer(drawLuteNote),
     ProjectileType.DIVINE_JUDGMENT -> holyBolt(HOLY_WINGS),
     ProjectileType.PINNING_SPEAR   -> flyingShaft(SHF_SPEAR, 0.95f, 0.82f, 0.42f, 28f),
