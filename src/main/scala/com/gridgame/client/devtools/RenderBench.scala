@@ -32,6 +32,8 @@ import com.gridgame.client.render.projectiles.GLProjectileRenderers
  *                                                                  # another map, standing on one cell of it
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --types=LIGHTNING,SOUL_BOLT
  *                                                                  # only these projectile types in flight
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --types=VORTEX_BOMB@Inferno
+ *                                                                  # only that character's look of the type
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --travelling
  *                                                                  # no ground slams, which pile up otherwise
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --blasts=12
@@ -379,11 +381,29 @@ class RenderBenchApp extends Application {
     // are never retired here: without it, a few seconds in, 120 of the 150 are slams (render/CLAUDE.md,
     // *The render bench's projectiles are mostly ground slams*). Off by default, like the rest.
     val travelling = args.contains("--travelling")
-    val types = (argOf(args, "types") match {
-      case Some(list) => list.split(",").map(_.trim).filter(_.nonEmpty).map(n =>
-        named.getOrElse(n, throw new IllegalArgumentException(s"no projectile type named $n")))
+    // A name may say whose look it is (VORTEX_BOMB@Inferno): that character throws every one of it, so a
+    // look of a type several characters throw can be measured alone
+    val typeNames = argOf(args, "types").map(_.split(",").map(_.trim).filter(_.nonEmpty))
+    val types = (typeNames match {
+      case Some(list) => list.map { n =>
+        val tn = n.takeWhile(_ != '@')
+        named.getOrElse(tn, throw new IllegalArgumentException(s"no projectile type named $tn"))
+      }
       case None => (0 until 256).map(_.toByte).filter(t => GLProjectileRenderers.getRenderer(t) != null).toArray
     }).filter(t => !travelling || (ProjectileDef.get(t).speedMultiplier > 0f && ProjectileDef.get(t).maxRange > 0))
+    // Each type's thrower, where its name said one (-1: each of its throwers in turn)
+    val typeWho: Array[Byte] = typeNames match {
+      case Some(list) if !travelling => list.map { n =>
+        val at = n.indexOf('@')
+        if (at < 0) -1.toByte
+        else {
+          val who = n.substring(at + 1)
+          CharacterDef.all.find(_.id.name.equalsIgnoreCase(who))
+            .getOrElse(throw new IllegalArgumentException(s"no character named $who")).id.id
+        }
+      }
+      case _ => Array.fill(types.length)(-1.toByte)
+    }
     // --blasts=N keeps about N blasts going off round us, every character's in turn (each thrown
     // by its own character, so each is drawn as it is in a match). Off by default, like the rest.
     val blastTarget = argOf(args, "blasts").map(_.toInt).getOrElse(if (args.contains("--blasts")) 12 else 0)
@@ -419,7 +439,9 @@ class RenderBenchApp extends Application {
       val sp = shooter.getPosition
       val ang = rng.nextDouble() * Math.PI * 2
       val t = types(typeCursor % types.length)
-      val who = throwers.get(t).map(cs => cs((typeCursor / types.length) % cs.length)).getOrElse(-1.toByte)
+      val forced = typeWho(typeCursor % types.length)
+      val who = if (forced != -1) forced
+        else throwers.get(t).map(cs => cs((typeCursor / types.length) % cs.length)).getOrElse(-1.toByte)
       typeCursor += 1
       val p = new Projectile(nextProjId, shooter.getId, sp.getX + 0.5f, sp.getY + 0.5f,
         Math.cos(ang).toFloat, Math.sin(ang).toFloat, shooter.getColorRGB, rng.nextInt(100), t, who)

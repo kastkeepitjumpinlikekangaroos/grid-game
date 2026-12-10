@@ -717,7 +717,12 @@ object GLProjectileRenderers {
   private def glow(t: Byte, rgb: Int): Unit = _glowLUT(t & 0xFF) = rgb
 
   only(CharacterId.Musician, ProjectileType.SONIC_WAVE, asRenderer(drawPowerChord))
-  only(CharacterId.Cloudrunner, ProjectileType.WIND_BLADE, asRenderer(drawCloudlet))
+  // ── Wind (Winds): each lit and trailing in its own wind's colour ──
+  glow(ProjectileType.WIND_BLADE, 0x7FEBD0)       // the Windwalker's mint
+  glow(ProjectileType.GALE, 0x8CF2D2)
+  glow(ProjectileType.GUST, 0xFFE6A6)             // the Raptor's golden wind
+  glow(ProjectileType.HAILSTORM, 0xB3DBFF)        // the Cloudrunner's ice
+  only(CharacterId.Cloudrunner, ProjectileType.WIND_BLADE, asRenderer(drawCloudlet), 0xD6EBFF)
 
   // ── Birds of prey: each one's kick in its own feathers (Bites) ──
   glow(ProjectileType.TALON, 0xFFDB8C)            // the Raptor's

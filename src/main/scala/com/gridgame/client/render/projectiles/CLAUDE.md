@@ -16,10 +16,10 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh the claw marks draw theirs with, and the cheaper `swoosh` every tumbling blade, star and card turns in |
 | `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe; the birds' kicks (`birdFoot`), claw marks, the Vampire's bite, the Scorpion's sting, the Shark lunging, the Minotaur's horn, the Wolf's spirit |
-| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's; what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
+| `Songs`, `Winds`, `Surges` | one character's own look for an attack (see *A projectile is drawn as its thrower's*): sound — the Bard's, the Musician's, the Sphinx's, the Harpy's, the Banshee's; wind — the Windwalker's, the Cloudrunner's, the Raptor's (see *Wind and vortices*); what surges along the ground — the Tidecaller's, the Sandstorm's, the Inferno's, the Scorpion's, the Barbarian's (see *Water, sand, fire, acid and earth*) |
 | `Spirits`, `Necromancy` | the ghosts' own: the Wraith's hood, the Phantom's ghost-blade and half-mask, the Poltergeist's crockery, the Banshee's tear, the Shade's grin; the undead's: the Revenant's helm, the Necromancer's skull, the Lich's hand, grave-ice and phylactery, the Shadowfiend's winged eye |
 | `Relics`, `Venoms` | things with a shape of their own: the Mummy's scarab and death mask, Anubis's ankh and jackal, the Yokai's foxfire and ofuda, the Djinn's lamp, the Runesmith's runestones, the Alchemist's flasks; poison: the Plague Doctor's fly-blown glob and skull of miasma, the Serpent's snake, the Hydra's braid, head and swamp gas, the Chimera's fire-and-venom, Medusa's ouroboros |
-| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw |
+| `Arsenal`, `Elements`, `Vortices` | guns and machines: the Soldier's red-tipped tracer round, the Pirate's musket ball in powder smoke, the Pilot's twin brass rounds and biplane, the Cyborg's and Mech Pilot's banded steel slug, the Spaceman's ray-gun zap, the Mech Pilot's rocket fist, the Graviton's cubes; the Tidecaller's trident, the Sandstorm's sand blade, the Inferno's wheel of fire (*Water, sand, fire, acid and earth*); the vortex bomb three ways — the Graviton's black hole, the Inferno's fire tornado, the Shadowfiend's maw (*Wind and vortices*) |
 | `Critters`, `Booms` | the Jellyfish's jellyfish, the Spider's web and its web trap, the Mantis's strike, the Gorilla's ground pound; the sonic boom two ways — the Bard's lyre, the Musician's pick |
 | `Glyphs` | what the characters' own looks are drawn with: a frame to author a shape in (turned, mirrored, squashed into the ground plane), inked outlines, trails in layers, flame tongues; and shapes read from tables made once, a teardrop (`teardropPts`) and a lump (`lumpPts`), for what is drawn by the hundred |
 
@@ -57,9 +57,10 @@ nothing about who threw it. Three characters fire a SONIC_WAVE, four a GUST and 
 so a look per type couldn't fix it. Each is now drawn as its thrower's: the Bard's quaver on a
 ribbon of stave, the Musician's hot-pink beamed quavers over the waveform they leave hanging, the
 Sphinx's Eye of Horus, the Harpy's volley of razor feathers, the Banshee's own keening face with
-her hair streaming behind; the Windwalker's pinwheel of wind trailing her ribbon and her curls of
-wind carrying leaves, the Cloudrunner's cloudlet on its contrails and billow of cloud, the Hawk's
-whirlwind with its feathers spiralling up it, the Raptor's eagle of wind; the Tidecaller's ridge
+her hair streaming behind; the Windwalker's whirl of wind trailing her ribbon and her curls of
+wind carrying leaves, the Cloudrunner's goggled cloudlet on its contrails and storm cloud of hail, the
+Hawk's whirlwind with its feathers spiralling up it, the Raptor's eagle at the head of its gust (all of
+them since redrawn: *Wind and vortices*); the Tidecaller's ridge
 of water, the Sandstorm's rolling dust, the Inferno's living flame (a small one of itself), the
 Scorpion's squirt of acid, the Barbarian's fissure with rock bursting up at its head, and the
 Wolf's spirit lunging with its jaws open. A gust and the tidal wave still carry their bulk behind
@@ -67,7 +68,7 @@ the hitbox, where they strike (`ProjectileDef.hitCentreBehind`, design/combat.md
 
 When the volleys went (design/characters.md, *No volleys of more than three*), the attacks that
 replaced them were drawn with the looks their throwers already had: the Windwalker's Gale is her
-curls of wind, the Cloudrunner's Hailstorm its billow of cloud, the Bard's Lullaby and the Sphinx's
+curls of wind, the Cloudrunner's Hailstorm its storm cloud, the Bard's Lullaby and the Sphinx's
 Riddle their own sonic waves, the Shade's Shadow Bind its grin, the Yokai's Binding Talisman its
 ofuda, the Chimera's Serpent Strike its fire and venom, the Puppeteer's Marionette its strings, the
 Poltergeist's Fling its crockery, the Djinn's Whirlwind its lamp, the Hawk's Pin Down its kick. The
@@ -798,6 +799,95 @@ Tried and thrown out, each for a reason worth keeping:
 - **Eyes with a dark ring and a dark pupil are googly** (`©`): an angry eye is a white oval with its top cut by a brow
   of ink.
 
+## Wind and vortices: each its thrower's
+
+`Winds` and `Vortices` draw eight looks: the Windwalker's wind blade and gale, the Cloudrunner's wind blade (an `only`
+row) and hailstorm, the Raptor's gust, and the vortex bomb three ways. Until the sprite quality pass (2026-12-09) the wind
+was a pale haze: a thin pinwheel in a soft glow, curls one stroke thick, clouds of four ovals a puff, a flat eagle in a glow;
+the Inferno's fire tornado was an ice cream cone, the Shadowfiend's maw a wheel of fangs in thick rings of shadow. Each is
+now inked and bold, in the cartoon convention of moving air:
+
+- **A curl of wind** (`Winds.curl`) is a streak rolling up into a spiral (read from a table, a turn and four fifths),
+  thickest where the two meet, thin at its tail and in the spiral's heart; three strokes on one spine: its ink, its body,
+  and a stripe of light shifted toward the light, so it is a lit tube. All of a look's curls are inked before any is
+  filled. `dir` rolls it up toward the light or away (the eagle's two roll outward, one off each wingtip). **Its width
+  falls with its radius** (to 0.3 of itself as the spiral tightens to 0.4): a spiral stroked at one width folds at its
+  heart, and `GRIDGAME_POLYCHECK=1` names it.
+- **The Windwalker's wind blade** (`drawWindPinwheel`) is a mitsudomoe of wind spinning flat over the ground (squashed
+  0.68): three fat commas of her mint, each a teardrop whose spine is bent round the middle and runs outward as it goes
+  back, so each tail sweeps round outside the next comma's head (`commaLocal`: laid out once in units of the blade's
+  radius, then only turned and squashed); inked deep teal by a fattened copy filled behind, white along its rim deepening
+  to mint at its inner edge, a white-hot heart in its head; an inked eye in the middle, her teal ribbon streaming behind,
+  two inked streaks either side. **Her gale** (`drawWindSwirl`) is three fat curls (the front one lit) over two streaks,
+  three leaves inked as one tumbling round it (both halves' ink filled behind, `Shafts.fillFat`; the half toward the
+  light lit, the other in shade).
+- **The Cloudrunner's wind blade** (`drawCloudlet`) is a cloudlet wearing her goggles (inked brass rims, sky-blue glass,
+  a glint, the strap round its middle), its front reaching the hitbox whichever way it flies and mirrored to face it,
+  on inked contrails, her yellow scarf flying off its back, puffs shed behind. A cloud is one inked shape: the union of
+  its puffs as a radius a ray, from a table made once (`cloudRadii`, its belly cut flat), fanned and shaded in one layer,
+  white toward the light to blue-grey at its rim. **Her hailstorm** (`drawCloudPuff`) is a storm cloud riding high over its
+  own shadow, where it strikes, icy white along its heaped top to slate-blue, a band of deep slate along its belly
+  fading up into it (`fillRibbonGradient` between the lower rim and a copy drawn in); eight hailstones, each inked with a
+  shine, streaking as they fall and bouncing where they land; frost glinting; two streaks trailing it.
+- **The Raptor's gust** (`drawSpiritEagle`) is a bald eagle from above, its beak on the hitbox: an authored outline
+  (`EAGLE_HALF`, five primaries splayed at each wingtip and a fanned tail; star-shaped about a point behind its middle,
+  which it is fanned from), turned exactly along the heading, the same bird at every heading, its wings beating; inked
+  as one, brown with its coverts a golden brown (a copy of the outline drawn in toward its middle), its head and tail
+  white, its beak yellow; and its golden wind behind it, where the gust strikes: a fat curl rolling out off each wingtip.
+- **The Graviton's black hole** (`drawBlackHole`): a hole of black, a ring of light hugging it, its disk whirling round
+  it in four bands (an inked rim, violet, magenta, white-hot at its inner edge) with streaks of gas spiralling in as it
+  spins, the far half behind the hole and the near half over it; the far side's light bent up over the top of the hole
+  into a halo, inked; his own cubes, pink and cyan (`cube`: an inked hexagon, a lit top face, a face in its colour and
+  one in shade), tumbling in round it, in front of the disk or behind by where they are; a violet shade on the ground.
+- **The Inferno's fire tornado** (`drawFireTornado`): a funnel of the house fire flaring up from a point (its radius
+  1.8 + 17 h^1.5 at height h), swaying in an S and leaning back from where it goes, its sides flickering, inked as one (a
+  fattened copy behind) with crimson, orange and a yellow-hot core nested in it; swirls of fire rising across its front
+  as it spins, bright and dark by turns, each a swoosh drawn to a point at both ends; flames flung off its sides, curling
+  up, their roots behind its edge; his face (`Surges.livingFace`) glaring out of it; a cap of smoke churning up behind
+  its lip, lit from under by its fire, a flame licking up through it and smoke rolling off; lumps of burning rock and
+  embers whirling round it, in front or behind; the ground scorched under it.
+- **The Shadowfiend's maw** (`drawVoidMaw`): a whirlpool of shadow lying on the ground (squashed 0.62), four arms inked
+  as one, lit violet along their outer edge and deep along their inner, spiralling in as it turns; lips of violet round
+  the void, pink light turning deep in it, ten fangs inked as one round the lips pointing in, short, so the dark stays
+  open; the third eye upright, glaring out of the dark; rubble tumbling in along its arms.
+
+Each look's colour is registered with it (`glow`): the Windwalker's mint, the Raptor's golden wind, the Cloudrunner's ice
+and her cloudlet's white, beside the vortex bomb's three, which had theirs.
+
+**Measured** back to back (the old `Winds`, `Vortices` and `GLProjectileRenderers` compiled against the new jar and put
+ahead of it on the classpath; `render_bench --types=` the five, 150 in flight on the Meadow at `--at=60,16 --effects`,
+4480x2404, alternated pairs after a 900-frame warm-up): at High (three pairs) 95.0 → 87.0 million
+fragments a frame (the depth pass 42.5 → 34.5), frame building 3.64/3.61/3.73 → 3.58/3.47/3.54 ms of CPU, the GPU's frame
+14.58-14.60 → 14.37-14.39 ms; at Low (two pairs) 21.7 → 20.8 million fragments, 3.12/3.11 → 3.13/2.98 ms, the GPU 12.23/12.13 →
+12.20/11.88 ms; 3.4-3.6 KB a frame allocated either way. Counted (a counting `DrawStream`, 150 of one
+look, `--types=TYPE@Character` for each look of a shared type), every look writes fewer vertices and fewer indices than it did: all eight
+together 15% fewer vertices and 13% fewer indices (the Cloudrunner's wind blade 574 → 317 vertices an instance, the
+hailstorm 741 → 604, the Windwalker's wind blade 398 → 308, the gust 334 → 288, the gale 359 → 320, the black hole 635
+→ 632, the fire tornado 680 → 646, the maw 531 → 506). By look (150 in flight, the depth pass,
+25.1 million fragments with nothing in flight): the maw 26.7 → 7.7 million of its own, the hailstorm 19.8 → 9.2, the
+black hole 19.2 → 10.0, the Windwalker's wind blade 15.3 → 6.4, the gust 13.9 → 8.6, the Cloudrunner's 10.6 → 6.8, the
+fire tornado 13.0 → 12.8, the gale 8.2 → 7.8; the eight 126.7 → 69.3. What keeps it there:
+- **No soft glows under them**: the wind blade's, the gust's, the cloudlet's and the gale's, the maw's halo and comet
+  tail, the black hole's; the ink and the bloom carry them.
+- **A cloud is one shape from a table**, inked by its fan pushed out and shaded in one fan: the hailstorm's four ovals a
+  puff were 741 vertices.
+- **Shapes laid out once**: a comma in units of the blade, a cube's hexagon, a curl's spiral; a frame only turns and
+  scales them.
+- **The tornado's smoke and rocks flat**, its embers specks of six corners: it shades as much as the cone did.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A thin arc of light over a black hole is a dome**, and the hole a UFO: bent up over the top as a band of the disk's
+  own colours, inked, it is a halo.
+- **A straight cone with spiral stripes is an ice cream cone**; flared into a trumpet with flames round its rim, a torch or
+  a goblet; with puffs of smoke sitting on its lip, a cornet of scoops. A tornado is tall, thin at its foot, swaying in an
+  S, with swirls across it, flames flung off its sides and its smoke behind its lip.
+- **Fangs reaching the middle of a maw are spokes**: a wheel. Short, the dark stays open. Shards as triangles round it
+  were arrowheads; rubble is lumps.
+- **An eagle shaded in one fan from its middle streaks radially**: flat tones, a copy drawn in, are its coverts. A streak
+  of wind down its middle behind its white tail was an arrow's fletching.
+- **A curl off a cloudlet's back is a mouse's ear**, and curls off a storm cloud's flanks a cage when it flies up or
+  down the screen: clouds trail streaks.
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -1166,6 +1256,10 @@ and drawn in its dissipation, at 30% alpha and 130% scale, which is not a state 
 ever aims at. This is the loop to use for any
 projectile art change; it needs no server, no login and no match. Its target compiles only the
 ten GL files it needs, so it keeps building while unrelated client code is mid-edit.
+
+To measure one look of a type several characters throw, alone, name it as the gallery does:
+`render_bench --types=VORTEX_BOMB@Inferno` throws every one of the type as that character (`--types=` the type alone
+throws each as each of its throwers in turn).
 
 `--bench` times a screenful of projectiles against a ground-only baseline, so an art
 change can be checked against the frame budget instead of guessed at. Measured on this
