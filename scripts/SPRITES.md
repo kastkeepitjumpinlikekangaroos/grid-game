@@ -199,7 +199,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's and the Colony's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's and the Cinderlands' the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -372,6 +372,31 @@ Shardling, the Drill Bot and the Dustworm in `generate_mobs_colony.py`), on the 
   its fingers sideways, past the tile, so measure every frame's reach (`tops.py`).
 - **What changes a worm at a glance is its mouth**: four pointed pink lips round the round toothed maw, flared as it
   opens and drawn in to a bud as it rears (`_dw_mouth`), and one gold tooth in the ring.
+
+**What the Cinderlands' five taught** (2026-12-10: the Magma Brute in `generate_mobs_south.py`, the Salamander, the Ash
+Hound, the Cinder Imp and the Glasshorn in `generate_mobs_cinderlands.py`), on the same kit:
+
+- **A halo over a dark body is a grey or brown ring**: on obsidian, charcoal or a black salamander the kit's `glow` round an
+  eye read as a pair of goggles. There the halo is tight (2.4 to 2.6 units, half strength, the eye's hot tone) and the eye
+  itself bigger, with a hot core; on a molten body or grey crust the full halo burns, as the Yeti's does on its dark face.
+- **A rhino is its head low**: a big head held up with a tall ear, over a back of spikes, was a spiky wolf in the camp.
+  Carried at its knees, the horn on its snout leaning back over its brow and the ears small, it is a rhino. And a horn
+  that stands straight up swings out past the tile as the head dips: lean it back, and let "ready" lower the head
+  rather than tilt it (`_glasshorn_side`).
+- **Smoke in a column of puffs is a horn** (the Brute's vent, head-on and from behind, over its skull): a cloud with a
+  lobe either side, drifting off to one side (`_bru_smoke`); and two crags at a skull's top corners are a cat's ears, so
+  its crown is four low crags.
+- **Flames standing along a spine seen from above stack into a stripe** (the Salamander's crest): two flames, apart,
+  leaning opposite ways. In profile the same crest is its new silhouette.
+- **Glowing cracks are few and bold**: many thin ones over grey plates were decals at 77 px; 1.3 units wide (a dark lip,
+  the fire, a hot thread), one or two a plate, a jagged seam with a fork across a body of black glass.
+- **A smiling seam head-on is a pumpkin's grin**: a mouth of fire across a face reads by its curve, so a mob that scowls
+  has its ends turned down.
+- **A dark mob among look-alikes stays dark**: the Glasshorn's lit facets near the glass flats' violet columns merged with
+  them; its body is black glass and only its facets, seams, eye and horn are light. The engine darkens such a body
+  further, so judge it in the golden frame, not the pose sheet.
+- **A wind-up in profile goes behind the chibi head**: the Imp's throwing arm drawn after its head covered its face; drawn
+  before it, the ember peeks out behind its horns, swollen.
 
 ## Poses: nobody is still
 
