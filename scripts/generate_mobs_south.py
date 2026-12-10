@@ -18,8 +18,11 @@ Three of them here, each drawn against the ground it lives on:
   collar. It lays its poses out itself (`mob_kit`): it lopes, cocks its head and grins with its
   tongue out, crouches snarling with its ears pinned and its hackles up, and lunges with jaws wide;
 - the Marble Colossus, on the temple city's grass and pale paving: a statue walking, white marble
-  with a statue's proportions (a small head on a huge trunk, fists at its knees), bronze bands and
-  a verdigris crest to carry it where the paving is as pale as it is.
+  with a statue's proportions (a small helmeted head on a slab of a trunk, boulders of fists at its
+  knees), a strong blue-grey shadow side, bronze bands and a verdigris crest to carry it where the
+  paving is as pale as it is, the gods' gold ichor glowing in its cracks and its eyes, an olive sprig
+  growing out of its broken shoulder. It lays its poses out itself (`mob_kit`): it stamps, flexes
+  like a hero's statue, heaves its right fist up over its head and hammers it down onto the ground.
 
     python3 scripts/generate_mobs_south.py      # -> sprites/mob_*.png for these three (run from the repo's root)
     python3 scripts/generate_mobs.py            # every mob
@@ -31,19 +34,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from sprite_base import (
-    Ell, Limb, Poly, RRect, arc_pts, bez as _bez, burst, cel, creature_setup as _setup, flame, generate_character, glow, ink,
+    Ell, Limb, Poly, arc_pts, bez as _bez, burst, creature_setup as _setup, flame, generate_character, glow, ink,
     lit, shade, stroke,
 )
 from mob_kit import Gait, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
 
-# No bob from the kit, which lifts the feet with the body: the Colossus is too heavy to bounce and sinks onto
-# each stride instead, and the Brute and the Jackal lay their poses out themselves (`mob_kit`).
-STILL = (0, 0, 0, 0)
-
-
-def _at(pts, x, y, flip=1.0, k=1.0):
-    """A shape authored round (0, 0), placed at (x, y), mirrored by `flip`."""
-    return Poly([(x + px * flip * k, y + py * k) for (px, py) in pts])
+STILL = (0, 0, 0, 0)     # no bob of the setup's own: the three lay their poses out themselves (`mob_kit`)
 
 
 # ===================================================================
@@ -789,191 +785,420 @@ def draw_mob_jackal(draw, ox, oy, direction, frame):
 
 
 # ===================================================================
-# MARBLE COLOSSUS (120) -- the Acropolis's mob: a temple statue walking, white marble cracked
-# and chipped, a crested helmet carved in one with its head, blank eyes of gold light
+# MARBLE COLOSSUS (120) -- the Acropolis's mob: a temple statue walking, white marble cracked and
+# chipped with the gods' gold ichor glowing in its cracks, a crested helmet carved in one with its
+# head, blank eyes of gold light
 # ===================================================================
 
-# A humanoid, so it is kept from reading as a player by its build: the roster is two heads tall
-# with the head the biggest thing on it, and this is over four with the head the smallest, the
-# trunk as wide as the tile, fists at the knees. One stone from crest to foot would be one white shape, and on the temple's
-# paving not even that: its shadow side is a strong blue-grey (the engine closes up the pale end,
-# so it is darker here than it looks in the game), its belt and wrists are bronze, its crest
-# verdigris, the slots of its helmet dark with the eyes alight in them.
-MARBLE = (240, 240, 246)
-MARBLE_SH = (148, 158, 192)
-MARBLE_DK = (110, 120, 160)
-MARBLE_LINE = (84, 90, 126)      # carved lines and cracks
-BRONZE = (196, 130, 60)
-BRONZE_LT = (240, 190, 96)
-VERDIGRIS = (70, 168, 148)
-HELM_DARK = (44, 46, 70)
-EYE_GOLD = (255, 222, 84)
-
-_COL_PAULDRON = ((-5.6, 3.6), (-5.2, -2.0), (-2.4, -4.2), (3.2, -3.6), (6.0, 0.0), (5.8, 4.8), (-4.0, 5.4))
-# the same with a piece broken out of its top: the break's two faces, and the shard of shadow in it
-_COL_BROKEN = ((-5.6, 3.6), (-5.2, -2.0), (-2.4, -4.2), (-0.2, -1.0), (2.2, -1.8), (2.8, 1.0), (6.0, 1.6), (5.8, 4.8), (-4.0, 5.4))
-_COL_BREAK = ((-2.4, -4.2), (-0.2, -1.0), (2.2, -1.8), (2.8, 1.0), (6.0, 1.6), (1.0, 2.2), (-1.8, -0.4))
-
-
-def _stone(draw, shape, near=True, sh=(1.6, 1.6)):
-    if near:
-        cel(draw, shape, MARBLE, tone=MARBLE_SH, sh=sh)
-    else:
-        cel(draw, shape, MARBLE_SH, tone=MARBLE_DK, sh=sh, line_color=ink(MARBLE))
-
-
-def _crack(draw, pts, w=1.0):
-    stroke(draw, pts, w, MARBLE_LINE)
-
-
-def _col_skirt(draw, x0, x1, top, bottom, tabs):
-    """The carved kilt: a row of long tabs, in the trunk's shadow."""
-    step = (x1 - x0) / float(tabs)
-    pts = [(x0 + 0.8, top), (x0, bottom - 1.0)]
-    for i in range(tabs):
-        a, b = x0 + i * step, x0 + (i + 1) * step
-        pts += [(a + 0.5, bottom), (b - 0.5, bottom)] + ([(b, bottom - 1.6)] if i + 1 < tabs else [])
-    pts += [(x1, bottom - 1.0), (x1 - 0.8, top)]
-    cel(draw, Poly(pts), MARBLE_SH, tone=MARBLE_DK, sh=(1.4, 0.0), line_color=ink(MARBLE))
-    for i in range(1, tabs):
-        stroke(draw, [(x0 + i * step, top + 3.0), (x0 + i * step, bottom - 1.8)], 0.7, MARBLE_LINE)
+# A humanoid, so it is kept from reading as a player by its build: the roster is two heads tall with the
+# head the biggest thing on it, and this is over four with the head the smallest, the trunk a slab as
+# wide as the tile, fists like boulders at its knees. One stone from crest to foot would be one white
+# shape, and on the temple's paving not even that: its shadow side is a strong blue-grey (the engine
+# closes up the pale end, so it is darker here than it looks in the game), lined in a deep slate; its
+# belt, wrists and greaves are bronze, its crest a great plume of verdigris, the slot of its helmet dark
+# with the eyes alight in it. A chibi of a living statue (2026-12-10, `mob_kit`): **the gods' ichor
+# glows gold in its cracks** (a crack across its chest from the broken shoulder, one down its back), the
+# same gold as its eyes, which burn with a halo; **an olive sprig grows out of its broken shoulder**, its
+# grove's. It stamps, sinking onto each stride; for idle it turns its head, then **flexes both arms like a
+# statue of a hero showing off**, the ichor flaring; it heaves its right fist up over its head, the
+# other braced before it, and hammers it down onto the ground before it, dust and chips flying.
+MARBLE = (234, 236, 248)
+MARBLE_LT = (255, 255, 255)
+MARBLE_SH = (136, 146, 196)      # the shadow side: a strong blue-grey
+MARBLE_FAR = (198, 204, 226)     # the far arm and leg
+MARBLE_INK = (56, 60, 104)       # its line, a deep slate: on pale paving the white needs it
+MARBLE_LINE = (110, 118, 166)    # carved lines
+ICHOR = (255, 196, 48)           # the gold in its cracks and its eyes
+ICHOR_HOT = (255, 248, 200)
+ICHOR_DK = (168, 96, 28)
+BRONZE = (206, 136, 58)
+BRONZE_LT = (250, 200, 104)
+BRONZE_DK = (140, 80, 40)
+BRONZE_INK = (90, 46, 34)
+VERDIGRIS = (62, 178, 156)
+VERD_DK = (34, 122, 116)
+VERD_LT = (150, 230, 204)
+VERD_INK = (20, 72, 78)
+HELM_DARK = (36, 36, 62)
+OLIVE = (98, 146, 64)
+OLIVE_DK = (60, 102, 52)
+OLIVE_FRUIT = (72, 52, 96)
+COL_DUST = (232, 230, 226)
+COL_DUST_RIM = (150, 156, 186)
+COL_HEAD = 1.0       # the head stays small: a statue's proportions no player has
 
 
-def _col_shoulder(draw, sx, sy, flip, broken, k=1.0):
-    if broken:
-        _stone(draw, _at(_COL_BROKEN, sx, sy, flip=flip, k=k), sh=(1.6, 1.6))
-        cel(draw, _at(_COL_BREAK, sx, sy, flip=flip, k=k), MARBLE_DK, sh=None, line_color=ink(MARBLE), lw=0.7)
-    else:
-        _stone(draw, _at(_COL_PAULDRON, sx, sy, flip=flip, k=k), sh=(1.6, 1.6))
+def _marble(draw, shapes, far=False, patches=(), sh=(1.8, 1.6), lw=1.3, gloss=None):
+    """A mass of marble: white, its shadow band the strong blue-grey, a rim of pure white, lined in slate."""
+    mass(draw, shapes, MARBLE_FAR if far else MARBLE, patches=patches, sh=sh, tone=MARBLE_SH if not far else shade(MARBLE_SH, 0.6),
+         hi=None if far else (1.0, 1.0), hi_tone=MARBLE_LT, line_col=MARBLE_INK, lw=lw, gloss=gloss)
 
 
-def _col_helm(draw, hx, hy, d, back):
-    """The helmet, which is the head: a dome with cheek pieces to the chin, the eyes alight in its
-    slot (blank: a light and nothing in it), and a crest fore and aft over it."""
+def _bronze(draw, shapes, far=False, sh=(0.0, 1.2), lw=1.0):
+    mass(draw, shapes, BRONZE_DK if far else BRONZE, sh=sh, tone=BRONZE_DK if not far else shade(BRONZE_DK, 0.6), hi=None if far else (0.8, 0.8),
+         hi_tone=BRONZE_LT, line_col=BRONZE_INK, lw=lw)
+
+
+def _ichor(draw, pts, w=1.1, flare=1.0):
+    """A crack with the gods' gold glowing in it: a dark lip, the gold, a hot thread; a tight halo when it flares."""
+    if flare > 1.15:
+        (mx, my) = pts[len(pts) // 2]
+        glow(draw, mx, my, 3.4 * flare, ICHOR, 0.45)
+    stroke(draw, pts, w + 1.0, ICHOR_DK)
+    stroke(draw, pts, w, ICHOR)
+    stroke(draw, pts, w * 0.42, ICHOR_HOT)
+
+
+def _col_eye(draw, x, y, flare=1.0, k=1.0):
+    """An eye of gold light in the helmet's dark slot: a halo, a bar of gold, a hot core (no pupil: a statue's)."""
+    glow(draw, x, y, 3.0 * k * flare, ICHOR, 0.85)
+    Ell(x, y, 1.9 * k, 1.15 * k).draw(draw, fill=ICHOR)
+    Ell(x, y - 0.1 * k, 1.0 * k, 0.55 * k).draw(draw, fill=ICHOR_HOT)
+
+
+def _col_fist(draw, x, y, s=1, k=1.0, far=False, d=0, down=False):
+    """A fist like a boulder: a squared ball of marble, its knuckles carved across it (toward the camera head-on,
+    along its front in profile), a bronze cuff over the wrist."""
+    shape = Poly(spline([(x - 5.2 * k, y - 1.6 * k), (x - 3.6 * k, y - 4.6 * k), (x + 3.6 * k, y - 4.6 * k), (x + 5.2 * k, y - 1.6 * k),
+                         (x + 4.8 * k, y + 3.4 * k), (x, y + 4.8 * k), (x - 4.8 * k, y + 3.4 * k)], n=3))
+    _marble(draw, shape, far=far, sh=(2.8, 2.2), lw=1.2)
+    if far:
+        return
     if d:
-        # the crest first: an arc from over the brow to behind the head, tallest over the crown
-        ax, ay = hx - d * 0.6, hy - 0.4
-        outer = arc_pts(ax, ay, 10.0, 12.0, 306, 168, 16)
-        inner = arc_pts(ax, ay, 5.6, 5.4, 168, 306, 10)
-        pts = [(ax + (x - ax) * d, y) for (x, y) in outer] + [(ax - d * 10.2, hy + 5.6), (ax - d * 6.4, hy + 5.0)] + \
-              [(ax + (x - ax) * d, y) for (x, y) in inner]
-        cel(draw, Poly(pts), VERDIGRIS, sh=(1.2, 1.0))
-        helm = Poly([(hx + d * 6.2, hy + 1.2), (hx + d * 5.2, hy + 6.4), (hx - d * 1.0, hy + 6.6), (hx - d * 5.0, hy + 5.0), (hx - d * 7.6, hy + 6.0),
-                     (hx - d * 6.8, hy + 0.6)] + [(hx + (x - hx) * d, y) for (x, y) in arc_pts(hx, hy - 0.4, 6.4, 6.2, 190, 350, 10)])
-        _stone(draw, helm, sh=(1.2, 1.2))
-        Poly([(hx + d * 1.0, hy - 2.0), (hx + d * 6.3, hy - 1.6), (hx + d * 6.3, hy + 1.4), (hx + d * 4.2, hy + 1.6), (hx + d * 3.8, hy + 6.2),
-              (hx + d * 2.2, hy + 6.2), (hx + d * 2.0, hy + 1.6), (hx + d * 1.0, hy + 1.4)]).draw(draw, fill=HELM_DARK)
-        Ell(hx + d * 3.8, hy - 0.2, 1.9, 1.3).draw(draw, fill=EYE_GOLD)
-        return
-    crest = Poly([(hx - 2.6, hy - 4.6), (hx - 3.2, hy - 8.0), (hx - 3.4, hy - 10.8), (hx - 1.8, hy - 12.4), (hx + 1.8, hy - 12.4), (hx + 3.4, hy - 10.8),
-                  (hx + 3.2, hy - 8.0), (hx + 2.6, hy - 4.6)])
+        for i in (-1, 0, 1):
+            stroke(draw, [(x + d * 2.6 * k, y + i * 1.9 * k - 0.6 * k), (x + d * 4.4 * k, y + i * 1.9 * k - 0.6 * k)], 0.7 * k, MARBLE_LINE)
+    else:
+        for i in (-1, 0, 1):
+            stroke(draw, [(x + i * 2.2 * k, y + (0.6 if down else 1.0) * k), (x + i * 2.2 * k, y + (2.8 if down else 3.4) * k)], 0.7 * k, MARBLE_LINE)
+
+
+def _col_arm(draw, pts, far=False):
+    """An arm of marble from the shoulder through `pts` to the wrist, a bronze cuff round the wrist."""
+    _marble(draw, Limb(pts, [5.2] + [5.0] * (len(pts) - 2) + [4.6], cap=False), far=far, sh=(3.4, 1.0), lw=1.2)
+    (ax, ay), (bx, by) = pts[-2], pts[-1]
+    ln = math.hypot(bx - ax, by - ay) or 1.0
+    a = (bx - (bx - ax) / ln * 3.0, by - (by - ay) / ln * 3.0)
+    _bronze(draw, Limb([a, (bx, by)], [4.9, 4.7], cap=False), far=far, sh=(0.8, 0.8))
+
+
+def _col_crest(draw, pts, locks, far=False):
+    """The helmet's crest of horsehair, verdigris: a mass through `pts` with locks along its top edge."""
+    shapes = [Poly(pts)] + [Poly(lk) for lk in locks]
+    mass(draw, shapes, VERD_DK if far else VERDIGRIS, sh=(1.2, 1.0), tone=VERD_DK if not far else shade(VERD_DK, 0.6), hi=None if far else (0.9, 0.9),
+         hi_tone=VERD_LT, line_col=VERD_INK, lw=1.1)
+
+
+def _col_sprig(draw, x, y, s, sway=0.0):
+    """The olive sprig growing out of the broken shoulder: a twig, four leaves, two olives."""
+    tip = (x + s * (3.4 + sway), y - 6.6)
+    stroke(draw, [(x, y), (x + s * (1.6 + sway * 0.5), y - 3.4), tip], 0.8, OLIVE_DK)
+    for (t, side, ln) in ((0.35, 1, 3.6), (0.55, -1, 3.8), (0.8, 1, 3.4), (1.0, 0, 3.2)):
+        px = x + (tip[0] - x) * t
+        py = y + (tip[1] - y) * t
+        a = math.radians(-90.0 + s * side * 52.0 + s * 14.0)
+        mass(draw, Poly(lock(px, py, math.cos(a) * ln, math.sin(a) * ln, 0.95, 0.2)), OLIVE, sh=None, hi=None, line_col=OLIVE_DK, lw=0.6)
+    for (u, v) in ((0.4, 0.6), (-0.6, 1.2)):
+        px, py = x + (tip[0] - x) * 0.5 + s * u * 2.0, y + (tip[1] - y) * 0.5 + v
+        Ell(px, py, 0.95, 1.05).draw(draw, fill=OLIVE_FRUIT)
+        Ell(px - 0.3, py - 0.35, 0.3, 0.3).draw(draw, fill=(200, 180, 220))
+
+
+def _col_pauldron(draw, x, y, s, broken=False, far=False, sprig=0.0, k=1.0):
+    """A shoulder of stone, round and heavy; the broken one has a piece knocked out of its top, the break's faces in
+    shadow, and the olive sprig growing out of it."""
+    def P(pts):
+        return [(x + s * u * k, y + v * k) for (u, v) in pts]
+
+    _marble(draw, Poly(spline(P([(-6.6, 3.0), (-6.2, -2.6), (-2.4, -5.4), (3.0, -5.0), (6.8, -1.0), (6.8, 4.4), (1.0, 6.2), (-4.6, 5.6)]), n=3)),
+            far=far, sh=(3.0, 2.6), lw=1.2)
+    if broken and not far:
+        mass(draw, Poly(P([(-1.6, -5.6), (-0.2, -2.0), (2.2, -2.8), (2.6, -0.2), (6.4, 0.6), (6.9, -1.4), (3.0, -5.4)])), MARBLE_SH, sh=None, hi=None,
+             line_col=MARBLE_INK, lw=0.8)
+        stroke(draw, P([(0.4, -1.6), (2.2, -2.0)]), 0.6, MARBLE_INK)
+        (sx, sy), = P([(1.4, -2.4)])
+        _col_sprig(draw, sx, sy, s, sprig)
+
+
+def _col_helm_front(draw, hx, hy, back, flare=1.0, k=1.0, locks_up=0.0):
+    """The helmet, which is the head, head-on or from behind: a dome with cheek pieces to the chin and a T of a slot
+    with the eyes alight in it; the crest standing over it edge on, its locks along its top."""
+    def H(u, v):
+        return (hx + u * k, hy + v * k)
+
+    crest = [H(-2.6, -4.6), H(-4.2, -7.6), H(-4.4, -9.8), H(-2.0, -10.8), H(2.0, -10.8), H(4.4, -9.8), H(4.2, -7.6), H(2.6, -4.6)]
+    locks = [lock(*H(u, v), du * k, dv * k - locks_up, 1.3 * k, 0.2) for (u, v, du, dv) in ((-3.6, -9.2, -2.0, -1.2), (-1.4, -10.2, -0.6, -2.0), (1.4, -10.2, 0.6, -2.0),
+                                                                                      (3.6, -9.2, 2.0, -1.2))]
     if back:
-        helm = Poly([(hx - 7.2, hy + 6.2), (hx - 6.4, hy + 0.6)] + arc_pts(hx, hy - 0.4, 6.4, 6.2, 180, 360, 10) + [(hx + 6.4, hy + 0.6), (hx + 7.2, hy + 6.2)])
-        _stone(draw, helm, sh=(1.2, 1.2))
-        # from behind the crest comes down the back of the helmet to its rim
-        cel(draw, Poly(crest.pts[1:-1] + [(hx + 2.8, hy + 5.4), (hx, hy + 6.8), (hx - 2.8, hy + 5.4)]), VERDIGRIS, sh=(1.0, 0.9))
+        dome = [Poly([H(u, v) for (u, v) in [(-7.0, 6.4), (-6.6, 0.8)] + arc_pts(0.0, -0.4, 6.6, 6.4, 180, 360, 12)[1:-1] + [(6.6, 0.8), (7.0, 6.4)]])]
+        _marble(draw, dome, sh=(1.2, 1.2), lw=1.2)
+        stroke(draw, [H(-6.0, 3.0), H(0.0, 4.2), H(6.0, 3.0)], 0.8, MARBLE_LINE)
+        _col_crest(draw, crest + [H(2.8, 4.4), H(0.0, 6.4), H(-2.8, 4.4)], locks)
         return
-    helm = Poly([(hx - 5.4, hy + 6.6), (hx - 6.4, hy + 0.6)] + arc_pts(hx, hy - 0.4, 6.4, 6.2, 180, 360, 10) + [(hx + 6.4, hy + 0.6), (hx + 5.4, hy + 6.6)])
-    _stone(draw, helm, sh=(1.2, 1.2))
-    # the crest comes down the front of the dome to the brow
-    cel(draw, Poly(crest.pts[1:-1] + [(hx + 2.2, hy - 4.0), (hx + 1.2, hy - 2.2), (hx - 1.2, hy - 2.2), (hx - 2.2, hy - 4.0)]), VERDIGRIS, sh=(1.0, 0.9))
+    _col_crest(draw, crest, locks)
+    dome = Poly([H(u, v) for (u, v) in [(-5.4, 6.8), (-6.6, 0.6)] + arc_pts(0.0, -0.4, 6.6, 6.4, 180, 360, 12)[1:-1] + [(6.6, 0.6), (5.4, 6.8)]])
+    _marble(draw, dome, sh=(1.3, 1.2), lw=1.2)
+    # the crest's foot runs down the front of the dome to the brow
+    mass(draw, Poly([H(-2.2, -5.4), H(2.2, -5.4), H(1.4, -2.6), H(-1.4, -2.6)]), VERDIGRIS, sh=None, hi=None, line_col=VERD_INK, lw=0.8)
     # the slot: an eye either side of the nose guard, the gap between the cheek pieces under it
     for s in (-1, 1):
-        Poly([(hx + s * 5.2, hy - 2.2), (hx + s * 1.0, hy - 1.2), (hx + s * 1.0, hy + 1.8), (hx + s * 4.8, hy + 1.6)]).draw(draw, fill=HELM_DARK)
-    Poly([(hx - 1.2, hy + 2.8), (hx + 1.2, hy + 2.8), (hx + 1.7, hy + 6.6), (hx - 1.7, hy + 6.6)]).draw(draw, fill=HELM_DARK)
+        Poly([H(s * 5.4, -2.0), H(s * 1.1, -1.0), H(s * 1.1, 1.8), H(s * 5.0, 1.4)]).draw(draw, fill=HELM_DARK)
+    Poly([H(-1.3, 2.6), H(1.3, 2.6), H(1.8, 6.9), H(-1.8, 6.9)]).draw(draw, fill=HELM_DARK)
     for s in (-1, 1):
-        Ell(hx + s * 3.0, hy + 0.1, 1.8, 1.3).draw(draw, fill=EYE_GOLD)
+        _col_eye(draw, *H(s * 3.1, 0.2), flare=flare, k=k)
+
+
+def _col_helm_side(draw, hx, hy, d, flare=1.0, k=1.0, tilt=0.0, locks_up=0.0):
+    """The helmet in profile, facing `d`: the crest an arc from over the brow to behind the nape, its locks along its
+    top, the dome, the cheek piece forward to the chin, the slot with its eye of gold."""
+    at = frame_at(hx, hy, d * tilt, d, k)
+    outer = arc_pts(-0.8, -0.2, 10.2, 10.6, 306, 168, 18)
+    inner = arc_pts(-0.8, -0.6, 5.8, 5.6, 168, 306, 10)
+    crest = at(outer + [(-11.0, 5.6), (-7.0, 5.0)] + inner)
+    locks = []
+    for a in (290, 262, 234, 206, 186):
+        r = math.radians(a)
+        px, py = -0.8 + 9.8 * math.cos(r), -0.2 + 10.0 * math.sin(r)
+        locks.append(at(lock(px, py, math.cos(r) * (2.2 + locks_up), math.sin(r) * (2.2 + locks_up) - 0.4, 1.3, 0.2)))
+    _col_crest(draw, crest, locks)
+    helm = Poly(at([(6.4, 1.2), (5.4, 6.6), (-1.0, 6.8), (-5.0, 5.2), (-7.6, 6.2), (-6.8, 0.6)] + arc_pts(0.0, -0.4, 6.6, 6.4, 190, 350, 12)))
+    _marble(draw, helm, sh=(1.2, 1.2), lw=1.2)
+    stroke(draw, at([(-5.0, 1.2), (-2.4, 3.0), (-3.4, 6.4)]), 0.7, MARBLE_LINE)
+    Poly(at([(1.0, -2.0), (6.5, -1.6), (6.5, 1.4), (4.2, 1.6), (3.8, 6.4), (2.2, 6.4), (2.0, 1.6), (1.0, 1.4)])).draw(draw, fill=HELM_DARK)
+    (ex, ey), = at([(4.0, -0.2)])
+    _col_eye(draw, ex, ey, flare=flare, k=k)
+
+
+def _col_skirt(draw, x0, x1, top, bottom, tabs, far=False, flap=0.0):
+    """The carved kilt of straps (pteruges): a row of long tabs under the belt, in the trunk's shadow, swinging by `flap`."""
+    step = (x1 - x0) / float(tabs)
+    shapes = [Poly([(x0 + 0.8, top), (x1 - 0.8, top), (x1, top + 3.0), (x0, top + 3.0)])]
+    for i in range(tabs):
+        a, b = x0 + i * step + 0.3, x0 + (i + 1) * step - 0.3
+        sw = flap * (i - (tabs - 1) / 2.0) * 0.25
+        tab = Poly([(a, top + 1.0), (b, top + 1.0), (b + sw * 0.5, bottom - 0.6), (b - 0.6 + sw, bottom), (a + 0.6 + sw, bottom), (a + sw * 0.5, bottom - 0.6)])
+        mass(draw, tab, shade(MARBLE, 0.6) if not far else MARBLE_FAR, sh=(1.6, 0.0), tone=MARBLE_SH, hi=None, line_col=MARBLE_INK, lw=1.0)
+    mass(draw, shapes[:1], shade(MARBLE, 0.7) if not far else MARBLE_FAR, sh=(1.4, 0.0), tone=MARBLE_SH, hi=None, line_col=MARBLE_INK, lw=1.1)
+
+
+def _col_leg(draw, hip, ankle, foot, d=0, far=False):
+    """A leg like a column, a carved knee, a squared foot like a plinth's with a sandal's bronze strap over it."""
+    (hx, hy), (ax, ay) = hip, ankle
+    _marble(draw, Limb([hip, ankle], [5.6, 4.8], cap=False), far=far, sh=(3.6, 0.0), lw=1.2)
+    if not far:
+        ky = hy + (ay - hy) * 0.5
+        kx = hx + (ax - hx) * 0.5
+        stroke(draw, [(kx - 2.6, ky - 0.4), (kx, ky + 0.8), (kx + 2.6, ky - 0.4)], 0.8, MARBLE_LINE)
+    fx, fy = foot
+    if d:
+        shape = Poly([(fx - d * 4.8, fy), (fx - d * 4.8, fy - 4.8), (fx + d * 3.0, fy - 5.2), (fx + d * 7.2, fy - 2.8), (fx + d * 7.4, fy)])
+    else:
+        shape = Poly(spline([(fx - 5.8, fy), (fx - 5.6, fy - 4.4), (fx, fy - 5.6), (fx + 5.6, fy - 4.4), (fx + 5.8, fy)], n=3))
+    _marble(draw, shape, far=far, sh=(1.2, 1.0), lw=1.1)
+    _bronze(draw, Limb([(ax - 4.6, fy - 4.4), (ax + 4.6, fy - 4.4)] if not d else [(ax - d * 3.6, fy - 4.6), (ax + d * 3.4, fy - 4.6)], [1.0, 1.0], cap=False),
+            far=far, sh=None, lw=0.7)
+
+
+def _colossus_front(draw, g, cx, base, back):
+    """Head-on and from behind: a slab of a trunk as wide as the tile on two columns of legs, the small helmeted head
+    between shoulders each as big as it is, the arms hanging to boulders of fists at its knees."""
+    step = g.step
+    m = -1.0 if back else 1.0           # its left: the camera's right head-on, its left from behind
+    hit = -m                             # its right arm strikes
+    sway = g.k(0.0, walk=-step * 1.0, strike=hit * 1.2)
+    sink = g.k(0.0, 0.0, -0.6, ready=-0.8, strike=2.6, walk=(-1.0 if g.passing else 0.8))
+    bx = cx + sway
+    by = base + sink
+    breath = g.breath + g.k(0.0, 0.4, 1.2, ready=0.6)
+    flare = g.k(1.0, 1.15, 1.7, ready=1.6, strike=1.4)
+    flex = g.k(0.0, 0.25, 1.0)
+    hy = by - 45.4 + g.k(0.0, 0.0, 0.0, ready=0.0, strike=2.0)
+    hxo = g.k(0.0, m * 0.8, 0.0, strike=hit * 0.8)
+    for s in (-1, 1):
+        lift = 2.0 if (g.walking and step * s > 0) else 0.0
+        lx = cx + s * 7.8
+        _col_leg(draw, (lx + sway * 0.5 - s * 1.2, by - 17.0), (lx, base - 4.4 - lift), (lx, base - lift), far=back)
+    _col_skirt(draw, bx - 12.2, bx + 12.2, by - 28.6, by - 15.6, 4, flap=g.k(0.0, walk=step * 2.0, strike=hit * 2.0))
+    if back:
+        _col_helm_front(draw, bx + hxo, hy, True, flare, COL_HEAD, locks_up=g.k(0.0, 0.0, 0.3, ready=0.2))
+    trunk = Poly(spline([(-18.0, -41.4 - breath * 0.4), (-9.0, -44.4 - breath * 0.5), (9.0, -44.4 - breath * 0.5), (18.0, -41.4 - breath * 0.4),
+                         (17.6, -36.0), (11.2, -28.6), (0.0, -27.6), (-11.2, -28.6), (-17.6, -36.0)], n=4))
+    trunk = Poly([(bx + u, by + v) for (u, v) in trunk.pts])
+    carve = []
+    if back:
+        # the shoulder blades and the groove of the spine, in shadow
+        for t in (-1, 1):
+            carve.append((Poly(_bez((bx + t * 2.2, by - 36.4), (bx + t * 8.0, by - 32.0), (bx + t * 13.6, by - 37.0), 6) +
+                               _bez((bx + t * 12.6, by - 35.0), (bx + t * 8.0, by - 34.0), (bx + t * 3.0, by - 37.6), 6)), MARBLE_SH))
+        carve.append((Poly([(bx - 1.0, by - 43.0), (bx + 1.0, by - 43.0), (bx + 0.8, by - 29.0), (bx - 0.8, by - 29.0)]), MARBLE_SH))
+    else:
+        # the pecs, each a mass with its shadow under it, and the shadow of the ribs at the flank
+        for t in (-1, 1):
+            carve.append((Poly(_bez((bx + t * 0.8, by - 35.4), (bx + t * 6.4, by - 29.4), (bx + t * 13.2, by - 36.4), 7) +
+                               _bez((bx + t * 12.0, by - 35.0), (bx + t * 6.4, by - 32.6), (bx + t * 1.2, by - 37.2), 7)), MARBLE_SH))
+        carve.append((Poly([(bx - 0.9, by - 43.6), (bx + 0.9, by - 43.6), (bx + 0.7, by - 36.0), (bx - 0.7, by - 36.0)]), MARBLE_SH))
+    side = Poly(_bez((bx + 9.6, by - 46.0), (bx + 4.4, by - 37.0), (bx + 6.4, by - 27.0), 8) + [(bx + 20.0, by - 27.0), (bx + 20.0, by - 46.0)])
+    _marble(draw, trunk, sh=(3.0, 2.6), patches=[(side, MARBLE_SH)] + carve)
+    if back:
+        _ichor(draw, [(bx + m * 13.0, by - 40.4), (bx + m * 8.4, by - 37.0), (bx + m * 9.6, by - 34.0), (bx + m * 4.4, by - 31.0), (bx + m * 5.4, by - 28.8)],
+               1.1, flare)
+        _ichor(draw, [(bx + m * 9.4, by - 34.6), (bx + m * 12.8, by - 32.4)], 0.8, 1.0)
+    else:
+        # the gold crack from the broken shoulder down across the chest to the other hip
+        _ichor(draw, [(bx + m * 14.4, by - 41.6), (bx + m * 9.6, by - 38.6), (bx + m * 10.4, by - 35.6), (bx + m * 4.0, by - 33.0), (bx + m * 3.4, by - 30.4)],
+               1.3, flare)
+        _ichor(draw, [(bx + m * 10.2, by - 36.6), (bx + m * 14.0, by - 33.6)], 0.9, 1.0)
+    belt = Poly([(bx - 12.8, by - 30.4), (bx + 12.8, by - 30.4), (bx + 12.4, by - 26.8), (bx - 12.4, by - 26.8)])
+    _bronze(draw, belt)
+    if not back:
+        mass(draw, Ell(bx, by - 28.6, 2.6, 2.4), BRONZE_LT, sh=(0.6, 0.6), tone=BRONZE, hi=None, line_col=BRONZE_INK, lw=0.8)
+        Ell(bx, by - 28.6, 1.0, 0.9).draw(draw, fill=ICHOR_HOT)
+
+    def arm(s):
+        """An arm by pose: hanging (swinging against the stride), flexed, heaved up, hammered down."""
+        sh_ = (bx + s * 17.2, by - 38.2 - breath * 0.4)
+        if g.ready and s == hit:
+            pts = [sh_, (bx + s * 21.0, by - 44.6), (bx + s * 17.6, by - 50.4)]
+            fist = (bx + s * 15.6, by - 52.4)
+            return pts, fist, 0.98, True
+        if g.ready:
+            pts = [sh_, (bx + s * 19.4, by - 30.0), (bx + s * 13.6, by - 24.0)]
+            return pts, (bx + s * 11.8, by - 21.6), 1.0, False
+        if g.strike and s == hit:
+            pts = [sh_, (bx + s * 16.0, by - 26.0), (bx + s * 9.6, base - 10.6)]
+            return pts, (bx + s * 8.6, base - 6.2), 1.12, False
+        if g.strike:
+            pts = [sh_, (bx + s * 20.4, by - 29.0), (bx + s * 20.6, by - 20.6)]
+            return pts, (bx + s * 20.6, by - 16.2), 1.0, False
+        sw = -step * s * m
+        drop = 1.0 if sw > 0 else (-1.4 if sw < 0 else 0.0)
+        hang_el, hang_wr = (bx + s * 20.0, by - 29.4 + drop * 0.5), (bx + s * 19.6, by - 20.4 + drop)
+        flex_el, flex_wr = (bx + s * 21.2, by - 35.6), (bx + s * 19.8, by - 42.6)
+        el = (hang_el[0] + (flex_el[0] - hang_el[0]) * flex, hang_el[1] + (flex_el[1] - hang_el[1]) * flex)
+        wr = (hang_wr[0] + (flex_wr[0] - hang_wr[0]) * flex, hang_wr[1] + (flex_wr[1] - hang_wr[1]) * flex)
+        fist = (wr[0], wr[1] + 4.0 * (1.0 - flex) - 2.2 * flex)
+        return [sh_, el, wr], fist, 1.0 - 0.06 * flex, False
+
+    for s in (-1, 1):
+        pts, fist, kf, over = arm(s)
+        down = g.strike and s == hit
+        if down:
+            continue
+        _col_arm(draw, pts, far=False)
+        _col_fist(draw, fist[0], fist[1], s, kf, far=False, down=over or back)
+    for s in (-1, 1):
+        _col_pauldron(draw, bx + s * 16.4, by - 40.4 - breath * 0.4, s, broken=(s == m), sprig=g.k(0.0, walk=step * 0.6, idle_peak=0.6, strike=-0.8))
+    if not back:
+        _col_helm_front(draw, bx + hxo, hy, False, flare, COL_HEAD, locks_up=g.k(0.0, 0.0, 0.3, ready=0.2))
+    if g.strike:
+        pts, fist, kf, _ = arm(hit)
+        _col_arm(draw, pts)
+        dust(draw, fist[0], base - 1.4, k=0.8, col=COL_DUST, rim=COL_DUST_RIM, spread=1.2)
+        _col_fist(draw, fist[0], fist[1], hit, kf, down=True)
+        burst(draw, fist[0], base - 3.0, 4.6, ICHOR, points=7, rot=-90.0, rim=ICHOR_DK, fat=1.4)
+        for (u, v, r) in ((-6.0, -8.6, 1.2), (5.4, -9.6, 1.0), (8.6, -5.2, 0.9)):
+            mass(draw, Poly(oval(fist[0] + u, base + v, r * 1.3, r, 30.0)), MARBLE, sh=None, hi=None, line_col=MARBLE_INK, lw=0.7)
+
+
+def _colossus_side(draw, g, cx, base, d):
+    """In profile: a barrel of a chest standing out over a skirt of straps, the small head forward of the shoulders
+    under the arc of its crest, the near arm hanging before the legs to a fist at the knee. It flexes its near arm
+    with its fist up before its face; heaves it up behind its head; hammers it down onto the ground ahead."""
+    step = g.step
+    lean = g.k(7.0, 6.0, 1.0, ready=-8.0, strike=15.0, walk=8.0)
+    sink = g.k(0.0, 0.0, -0.6, ready=-0.6, strike=2.2, walk=(-1.0 if g.passing else 0.8))
+    tx = cx - d * g.k(1.0, ready=2.2, strike=-0.6)
+    by = base + sink
+    at = frame_at(tx, by - 17.0, d * lean, d)
+    flare = g.k(1.0, 1.15, 1.7, ready=1.6, strike=1.4)
+    flex = g.k(0.0, 0.25, 1.0)
+    breath = g.breath + g.k(0.0, 0.4, 1.2, ready=0.6)
+    leg_sw = -step * 3.6
+
+    def leg(near):
+        sw = leg_sw if near else -leg_sw
+        if g.strike:
+            sw = 3.4 if near else -3.6
+        if g.ready:
+            sw = -1.6 if near else 2.6
+        lift = 1.8 if (g.walking and sw < 0) else 0.0
+        (hx, hy), = at([(-1.4 if near else 1.6, 0.0)])
+        ax = tx + d * (sw + (-0.6 if near else 1.6))
+        _col_leg(draw, (hx, hy), (ax, base - 4.4 - lift), (ax, base - lift), d=d, far=not near)
+
+    def arm(near):
+        (sx, sy), = at([(1.6 if near else 3.6, -22.4 - breath * 0.4)])
+        sw = (step if near else -step) * 3.0
+        if g.ready and near:
+            pts = [(sx, sy), (sx - d * 7.0, sy + 1.4), (sx - d * 9.4, sy - 5.6)]
+            return pts, (sx - d * 9.6, sy - 8.4), 1.0, True
+        if g.strike and near:
+            pts = [(sx, sy), (sx + d * 7.6, sy + 7.0), (sx + d * 10.4, base - 11.0)]
+            return pts, (sx + d * 10.8, base - 6.2), 1.1, False
+        if g.ready or g.strike:
+            pts = [(sx, sy), (sx - d * 2.0, sy + 8.6), (sx + d * 2.4, sy + 16.0)]
+            return pts, (sx + d * 3.0, sy + 19.6), 0.96, False
+        hang = [(sx + d * sw * 0.4, sy + 9.6), (sx + d * (sw + 1.0), sy + 18.6)]
+        flexd = [(sx + d * 2.6, sy + 3.0), (sx + d * 1.6, sy - 6.0)]
+        el = (hang[0][0] + (flexd[0][0] - hang[0][0]) * flex, hang[0][1] + (flexd[0][1] - hang[0][1]) * flex)
+        wr = (hang[1][0] + (flexd[1][0] - hang[1][0]) * flex, hang[1][1] + (flexd[1][1] - hang[1][1]) * flex)
+        return [(sx, sy), el, wr], (wr[0] + d * 0.2, wr[1] + 4.0 * (1.0 - flex) - 2.4 * flex), 1.0 - 0.06 * flex, False
+
+    pts, fist, kf, _ = arm(False)
+    _col_arm(draw, pts, far=True)
+    _col_fist(draw, fist[0], fist[1], d, kf, far=True, d=d)
+    leg(False)
+    leg(True)
+    (s0x, s0y), (s1x, _) = at([(-10.6, -11.8), (11.2, -11.8)])
+    lo, hi = sorted((s0x, s1x))
+    _col_skirt(draw, lo, hi, s0y - 0.6, by - 15.4, 4, flap=g.k(0.0, walk=step * 2.0, strike=d * 2.0))
+    trunk = Poly(at(spline([(-10.4, -11.0), (-12.0, -18.0), (-9.8, -25.0), (-2.0, -28.0), (8.4, -27.4), (14.4, -22.4 - breath * 0.6), (14.0, -16.0),
+                            (9.8, -11.0)], n=4)))
+    pec = Poly(at(_bez((14.6, -19.0), (9.0, -14.4), (4.2, -18.6), 6) + _bez((5.4, -20.0), (9.6, -17.4), (14.6, -21.2), 6)))
+    # its shadow side is the screen's right: its chest facing right, its back facing left
+    if d > 0:
+        side = Poly(at([(16.0, -30.0), (7.0, -30.0)] + _bez((7.0, -28.4), (3.4, -19.0), (6.0, -10.0), 8) + [(16.0, -10.0)]))
+    else:
+        side = Poly(at([(-16.0, -30.0), (-4.0, -30.0)] + _bez((-4.0, -28.4), (-8.4, -20.0), (-4.0, -10.0), 8) + [(-16.0, -10.0)]))
+    _marble(draw, trunk, sh=(3.0, 2.6), patches=[(side, MARBLE_SH), (pec, MARBLE_SH)])
+    if d > 0:
+        _ichor(draw, at([(-2.0, -27.6), (1.0, -24.0), (-0.4, -20.6), (3.6, -17.6), (2.6, -14.0)]), 1.1, flare)
+    else:
+        _ichor(draw, at([(12.0, -24.4), (8.0, -22.0), (9.2, -19.0), (5.0, -16.0), (6.0, -13.0)]), 1.1, flare)
+    belt = Poly(at([(-10.8, -14.0), (11.0, -14.0), (10.4, -10.6), (-10.2, -10.6)]))
+    _bronze(draw, belt)
+    (hx, hy), = at([(6.6, -28.6 + g.k(0.0, 0.0, 0.0, ready=0.6, strike=1.6))])
+    tilt = g.k(0.0, 0.0, -3.0, ready=-6.0, strike=8.0, walk=step * 1.5) - lean * 0.5
+    pts, fist, kf, over = arm(True)
+    over = over or (flex > 0.5 and not g.walking)
+    if over:
+        # heaved up behind its head, or flexed beside it: drawn before it
+        _col_arm(draw, pts)
+        _col_fist(draw, fist[0], fist[1], d, kf, d=d)
+    (px, py), = at([(-0.6, -22.4 - breath * 0.4)])
+    _col_helm_side(draw, hx, hy, d, flare, COL_HEAD, tilt, locks_up=g.k(0.0, 0.0, 0.3, ready=0.2))
+    sprig = g.k(0.0, walk=step * 0.6, idle_peak=0.6, strike=-0.8)
+    if over:
+        _col_pauldron(draw, px, py, -d, broken=d < 0, sprig=sprig, k=0.86)
+        return
+    if g.strike:
+        dust(draw, fist[0] - d * 1.4, base - 1.4, k=0.66, col=COL_DUST, rim=COL_DUST_RIM)
+    _col_arm(draw, pts)
+    # its left shoulder is the broken one: the near one walking left; over the arm's root
+    _col_pauldron(draw, px, py, -d, broken=d < 0, sprig=sprig, k=0.86)
+    _col_fist(draw, fist[0], fist[1], d, kf, d=d)
+    if g.strike:
+        burst(draw, fist[0] + d * 1.0, base - 3.0, 4.2, ICHOR, points=7, rot=-90.0, rim=ICHOR_DK, fat=1.4)
+        for (u, v, r) in ((-6.0, -8.0, 1.1), (6.0, -9.0, 1.0)):
+            mass(draw, Poly(oval(fist[0] + d * u, base + v, r * 1.3, r, 30.0)), MARBLE, sh=None, hi=None, line_col=MARBLE_INK, lw=0.7)
 
 
 def draw_mob_colossus(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame, bob=STILL)
-    by = base + abs(ph) * 0.6        # the body's own ground: it settles onto each step
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=STILL)
+    g = Gait(frame)
     if d:
-        # in profile: a barrel of a chest standing out in front of an arm that hangs straight to
-        # the knee, the head small over it, its crest an arc from brow to nape
-        tx = cx - d * 0.5
-        leg_sw, arm_sw = ph * 3.4, -ph * 2.6
-
-        def leg(near):
-            sw = leg_sw if near else -leg_sw
-            lift = 1.5 if sw < 0 else 0.0
-            hip = tx + d * (-2.4 if near else 2.2)
-            ax = hip + d * sw
-            _stone(draw, Limb([(hip, by - 18.0), (hip + d * sw * 0.5, by - 11.0), (ax, base - 3.6 - lift)], [5.6, 5.0, 4.4], cap=False), near,
-                   sh=(2.0, 0.0))
-            _stone(draw, Poly([(ax - d * 4.4, base - lift), (ax - d * 4.6, base - 4.8 - lift), (ax + d * 3.4, base - 5.2 - lift),
-                               (ax + d * 7.2, base - 2.8 - lift), (ax + d * 7.4, base - lift)]), near, sh=(1.0, 1.0))
-
-        def arm(near):
-            sw = arm_sw if near else -arm_sw
-            sx = tx + d * (-1.6 if near else 3.0)
-            el = (sx + d * sw * 0.4, by - 28.4)
-            wr = (sx + d * sw, by - 18.0)
-            _stone(draw, Limb([(sx, by - 38.0), el, wr], [4.6, 4.4, 4.2], cap=False), near, sh=(1.8, 0.6))
-            a = (el[0] + (wr[0] - el[0]) * 0.52, el[1] + (wr[1] - el[1]) * 0.52)
-            cel(draw, Limb([a, (wr[0], wr[1] + 0.4)], [5.0, 4.9], cap=False), BRONZE if near else shade(BRONZE, 1.4), sh=(1.4, 0.6))
-            _stone(draw, RRect(wr[0] - 5.0, wr[1] + 0.2, wr[0] + 5.0, wr[1] + 8.8, 2.2), near, sh=(1.4, 1.4))
-
-        arm(False)
-        leg(False)
-        leg(True)
-        lo, hi = sorted((tx - d * 10.2, tx + d * 10.8))
-        _col_skirt(draw, lo, hi, by - 27.6, by - 14.4, 4)
-        trunk = Poly([(tx - d * 10.5, by - 40.4), (tx + d * 8.0, by - 41.6), (tx + d * 12.6, by - 37.6), (tx + d * 13.2, by - 33.0),
-                      (tx + d * 10.4, by - 27.0), (tx - d * 9.4, by - 27.0), (tx - d * 11.6, by - 34.0)])
-        _stone(draw, trunk, sh=(3.0, 2.4))
-        stroke(draw, [(tx + d * 12.8, by - 33.4), (tx + d * 8.6, by - 32.2), (tx + d * 5.4, by - 33.6)], 0.7, MARBLE_LINE)
-        _crack(draw, [(tx + d * 12.0, by - 38.4), (tx + d * 8.2, by - 36.6), (tx + d * 9.2, by - 34.4)])
-        cel(draw, Poly([(tx - d * 9.8, by - 30.0), (tx + d * 11.0, by - 30.0), (tx + d * 10.8, by - 26.4), (tx - d * 9.6, by - 26.4)]), BRONZE,
-            sh=(0.0, 1.2))
-        _col_helm(draw, tx + d * 3.4, by - 44.6, d, False)
-        arm(True)
-        # its left shoulder is the broken one, and the near one walking left
-        _col_shoulder(draw, tx - d * 1.6, by - 39.8, -d, d < 0, k=1.2)
-        return
-    # head-on and from behind: a slab of a trunk on two columns of legs, the head small between
-    # shoulders each as big as it is
-    sway = ph * 0.8
-    tx = cx + sway
-    chip_side = -1 if back else 1    # its left shoulder is the broken one: the camera's right head-on
-    for s in (-1, 1):
-        lift = 1.6 if ph * s > 0 else 0.0
-        lx = cx + s * 6.4
-        _stone(draw, Poly([(lx - 4.8, by - 17.0), (lx + 4.8, by - 17.0), (lx + 4.0, base - 3.6 - lift), (lx - 4.0, base - 3.6 - lift)]), sh=(2.4, 0.0))
-        stroke(draw, [(lx - 3.4, base - 10.8 - lift), (lx, base - 11.8 - lift), (lx + 3.4, base - 10.8 - lift)], 0.7, MARBLE_LINE)
-        if s == -chip_side:
-            _crack(draw, [(lx + 3.8, base - 9.6 - lift), (lx + 0.8, base - 8.2 - lift), (lx + 1.8, base - 6.2 - lift)])
-        _stone(draw, RRect(lx - 5.2, base - 5.0 - lift, lx + 5.2, base - lift, 1.6), sh=(1.0, 1.0))
-    _col_skirt(draw, tx - 12.0, tx + 12.0, by - 27.6, by - 14.2, 5)
-    trunk = Poly([(tx - 14.6, by - 41.6), (tx + 14.6, by - 41.6), (tx + 16.0, by - 37.4), (tx + 11.4, by - 27.0), (tx - 11.4, by - 27.0),
-                  (tx - 16.0, by - 37.4)])
-    _stone(draw, trunk, sh=(3.6, 2.6))
-    if back:
-        _crack(draw, [(tx, by - 39.0), (tx, by - 31.0)], 0.7)
-        _crack(draw, [(tx - 12.4, by - 36.6), (tx - 7.4, by - 34.6), (tx - 8.4, by - 31.6), (tx - 4.6, by - 30.4)], 1.2)
-        _crack(draw, [(tx - 8.0, by - 33.4), (tx - 11.2, by - 31.4)], 0.9)
+        _colossus_side(draw, g, cx, base, d)
     else:
-        # the chest, carved: a line under each breast, and the crack from the broken shoulder
-        for s in (-1, 1):
-            stroke(draw, [(tx + s * 1.2, by - 33.6), (tx + s * 5.6, by - 32.4), (tx + s * 10.4, by - 34.2)], 0.7, MARBLE_LINE)
-        _crack(draw, [(tx + 12.6, by - 37.6), (tx + 8.0, by - 35.8), (tx + 8.8, by - 32.8), (tx + 5.0, by - 30.6)], 1.2)
-        _crack(draw, [(tx + 8.4, by - 34.4), (tx + 11.4, by - 32.0)], 0.9)
-    cel(draw, RRect(tx - 11.8, by - 30.0, tx + 11.8, by - 26.4, 0.8), BRONZE, sh=(0.0, 1.2))
-    if not back:
-        cel(draw, Ell(tx, by - 28.2, 2.7, 2.7), BRONZE_LT, sh=(0.6, 0.6), line_color=ink(BRONZE))
-    for s in (-1, 1):
-        fwd = -ph * s
-        drop = 0.6 if fwd > 0 else (-1.4 if fwd < 0 else 0.0)
-        ax = cx + s * 17.4
-        _stone(draw, Limb([(tx + s * 16.0, by - 38.0), (ax + s * 0.5, by - 28.4 + drop * 0.5), (ax, by - 18.0 + drop)], [4.5, 4.3, 4.1], cap=False),
-               sh=(2.0, 0.6))
-        cel(draw, RRect(ax - 4.8, by - 23.2 + drop * 0.9, ax + 4.8, by - 18.4 + drop, 0.8), BRONZE, sh=(1.2, 0.8))
-        _stone(draw, RRect(ax - 4.7, by - 17.8 + drop, ax + 4.7, by - 9.4 + drop, 2.2), sh=(1.2, 1.2))
-        if not back:
-            for k in (-1.5, 1.5):
-                stroke(draw, [(ax + k, by - 12.2 + drop), (ax + k, by - 9.8 + drop)], 0.6, MARBLE_LINE)
-        _col_shoulder(draw, tx + s * 15.6, by - 39.6, s, s == chip_side)
-    _col_helm(draw, tx, by - 44.6, 0, back)
+        _colossus_front(draw, g, cx, base, back)
 
 
 MOB_SOUTH_DRAW_FUNCTIONS = {

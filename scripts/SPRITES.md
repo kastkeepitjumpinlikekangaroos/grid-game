@@ -199,7 +199,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands' and the Dunes' the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's, the Colony's, the Cinderlands', the Dunes' and the Acropolis's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -423,6 +423,31 @@ and the Hippo in `generate_mobs_dunes.py`), on the same kit:
   chomp were one picture; it plods shut, yawns at idle's peak (jaws up, eyes shut), parts them to stamp, and chomps wide.
   A wet gloss along its back and brow, and a strand of the oasis's pondweed over its head, say where it lives; green
   over grass is lost, so the weed lies over the body.
+
+**What the Acropolis's five taught** (2026-12-10: the Marble Colossus in `generate_mobs_south.py`, the Giant Bee, the
+Satyr, the Stymphalian Bird and the Bronze Bull in `generate_mobs_acropolis.py`), on the same kit:
+
+- **A white mass needs its shadow side painted in**: the Colossus's trunk is overlapped at its sides by its arms and
+  shoulders, so `mass`'s band down its right edge was hidden and the trunk read flat white. Its shadow side is a patch,
+  the third of the trunk away from the light curved round the chest, and its pecs and shoulder blades are shadow patches
+  under them, not carved lines (lines on marble were mush). In profile the shadow side is the screen's right: the chest
+  facing right, the back facing left.
+- **A head-on face has to cover the body behind it**: the Bee's head drawn too small let its banded tail show under
+  the chin, and the bands with the mandibles read as a skull's teeth. The head a size up and low, a cream ruff its own
+  mass under it, and only the tail's tip and sting below. Locks on a round head poke out as shoulders: fuzz is a collar
+  of its own.
+- **Horns as big as the head either side are the Satyr**, and the face between them is ruddier than the horns' pale
+  bone (a tan face between ivory horns was one blob). In profile the horn's curl sits on the back half of the head, or
+  it hides the face; the face comes forward with a snub nose, the eye and a grin.
+- **Seams round a barrel body are hoops**: the Bull's three verdigris seams with rivets made it a barrel, and head-on a
+  seam across the muzzle or beside the face was a cage. One seam at the shoulder, a furnace grate on the flank. **A line
+  down the middle of a round rump is a cleft** (its glowing spine seam): the back has the horns, smoke rising beyond
+  them and the tail swung off to the side with a flame for its tuft. Grey puffs beside a face are rivets or whiskers:
+  put the smoke above the head.
+- **Knives fanned from a wing's wrist are a hand** (a cheer, head-on): fan them along the whole arm, the inner ones out
+  and down, the outer up. Standing, a Stymphalian's wings are half open (its identity), not folded.
+- **Tilting a head down swings what is on top of it forward**: the Bull's horns reached past the tile once its head
+  hung nose down; and a lumberer as long as its tile in profile has room for a chibi head only if its body shortens.
 
 ## Poses: nobody is still
 
