@@ -199,7 +199,7 @@ Until 2026-12-10 no mob drew its poses: each fell back on `_pose_as_picture`, th
 stretched to breathe and squashed and thrown to attack, which at the game's size is a figure shrugging. The
 Citadel's five (the Giant Rat, the Scarecrow, the Goose, the Badger, the Ogre: `generate_mobs_middle.py`,
 `generate_mobs_citadel.py`) were the first redrawn with poses of their own, and the Wildwood's, the
-Tundra's, the Archipelago's and the Necropolis's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
+Tundra's, the Archipelago's, the Necropolis's and the Colony's the next (below), on a kit of their own, `scripts/mob_kit.py` (nothing in `sprite_base` changed, so no other sheet
 moved). What it taught:
 
 - **Read the pose once and drive a few numbers with it**: `g = Gait(frame)` asks `pose()` (every column is
@@ -346,6 +346,32 @@ Skeleton, the Wisp and the Gargoyle in `generate_mobs_necropolis.py`), on the sa
   drowned its face).
 - **A dragged foot is one stride drawn differently, not a second step**: the Shambler's far foot trails tipped on its
   toes with a puff of dust while the near one steps (strides 1 and 3 still differ by half their pixels).
+
+**What the Colony's five taught** (2026-12-10: the Scrap Drone in `generate_mobs_middle.py`, the Scrub Stalker, the
+Shardling, the Drill Bot and the Dustworm in `generate_mobs_colony.py`), on the same kit:
+
+- **A machine glares with a brow plate cut in a V over its lens** (the Drone's visor, the Drill Bot's bumper over its
+  slot): the lens alone was a target. Mid steel, darker than the hull, with a lit edge: in the hull's own pale steel
+  it was gone. A machine's idle is still its lights (the lens looks along its slot, a beacon goes round in a halo, an
+  aerial's lamp blinks), and one that fires hunches forward with its lens charging in a halo for "ready" and is kicked
+  back, nose up, for the strike.
+- **A single eye under a V is a beak** if it points down: the Shardling's kite of a facet with a V over it was an
+  owl's beak, and a brow wider than the eye a pair of sunglasses. Wider than tall (a hexagon) with a dark slit down
+  it, under a V a little wider than itself, it glares; a jagged crack of its core's light under it grins.
+- **A round thing's back is a face if it has two marks or a band across it** (the Drone's grille slot was a visor):
+  a plate askew over its top and its nozzle under its belly, blue jet and all, say back. A worm's back has no front
+  thing to give: its lips' points past its head were a cat's ears and their rim over it a halo, so it is plates.
+- **Six legs run as an insect's do**, in two sets of three (the near fore and hind with the far middle): strides 1
+  and 3 then differ in 42% and more of their pixels in profile.
+- **A crest of quills is thicker than it looks**: 1.9 units either side of the root, lined 1.0 in the body's ink,
+  they were dark spikes; 2.7 either side, lined 0.9 in a dark pink of their own, they are the pink crest.
+- **Claw marks are three short pale strokes on dark rims** (`_st_rake`); a `slash` arc beside a head-on head was a
+  tusk or a horn. Put them ahead of the claws, not over the head.
+- **A lumbering machine wants a dark line on hazard yellow** over brown earth (the Drill Bot's ink mixed three
+  quarters toward its dark steel) and a domed top, which makes its hull a head; and an open claw pointed up spreads
+  its fingers sideways, past the tile, so measure every frame's reach (`tops.py`).
+- **What changes a worm at a glance is its mouth**: four pointed pink lips round the round toothed maw, flared as it
+  opens and drawn in to a bud as it rears (`_dw_mouth`), and one gold tooth in the ring.
 
 ## Poses: nobody is still
 

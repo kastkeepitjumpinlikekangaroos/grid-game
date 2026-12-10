@@ -14,8 +14,11 @@ Three of them here, none on the humanoid rig and none with the roster's face:
 - the Giant Rat, low and long: round pink ears (a bite out of one), a pink tail in the air, buck teeth,
   red eyes under a scowl, scruffy cheeks; it lays its poses out itself (`mob_kit`: SPRITES.md, *A mob's own
   poses*), sniffing and sitting up as it stands, bounding as it runs, and nipping with a lunge;
-- the Scrap Drone, a hull the size of a head hanging in the air under a rotor: one red eye,
-  a hazard stripe, a patch of rust, a claw dangling under it.
+- the Scrap Drone, a ball of a hull hanging in the air under a rotor: one big red lens glaring from
+  under a steel visor drawn down in a V, a hazard band, a plate of rust, a thruster pod either side, a
+  claw dangling under it; it lays its poses out itself (`mob_kit`), bobbing and rocking as it flies, its
+  lens looking about and its aerial's lamp blinking as it hangs, hunching to aim with its lens charging
+  and kicked back nose up by its zap.
 
     python3 scripts/generate_mobs_middle.py      # -> sprites/mob_*.png for these three (run from the repo's root)
     python3 scripts/generate_mobs.py            # every mob
@@ -27,41 +30,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from sprite_base import (
-    DOWN, UP, LEFT, RIGHT, FIRE, TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, bolt, cel, cloud,
-    creature_setup as _setup, crystal, eye_pair as _eyes, flame, flame_pts, generate_character, ink,
-    glow, leaf, lit, mix, ms_eye, ms_mouth, draw_paw as _paw, quad_legs as _quad_legs, rot_pts as _rot, shade, slash,
-    sparkle, star, stroke, xform,
+    TOOTH, Ell, Limb, Poly, RRect, arc_pts, bez as _bez, burst, cel, creature_setup as _setup, generate_character, glow,
+    ink, mix, puff, shade, slash, stroke, xform,
 )
 from mob_kit import Gait, bead, brow, dust, fang, frame_at, lock, mass, oval, snap, spline
 
 STILL = (0, 0, 0, 0)     # no bob of the setup's own: a mob that lays its poses out moves itself
-
-
-class _ShadeOf(object):
-    """A region for `blob` and `cel`: the shadow band of a mass (what a copy of `shapes` moved up
-    and left by `sh` leaves uncovered) where it crosses `mark`."""
-
-    def __init__(self, shapes, sh, mark):
-        self.shapes, self.sh, self.mark = shapes, sh, mark
-
-    def draw(self, d, fill=None, outline=None, width=1):
-        band, clip = d.sub(), d.sub()
-        for s in self.shapes:
-            s.draw(band, fill=fill)
-        for s in self.shapes:
-            s.shift(-self.sh[0], -self.sh[1]).draw(band, fill=(0, 0, 0, 0))
-        self.mark.draw(clip, fill=fill)
-        d.merge(band, clip=clip)
-
-
-def _coat(shapes, marks, sh=(1.2, 1.0)):
-    """Regions for a mass of `shapes` shaded by `sh`: each (shape, colour) marking on it, and that
-    colour's own shadow tone where the mass's shadow band crosses it (a region is laid flat over
-    the shading, so a marking on the shadow side would otherwise come out unshaded)."""
-    out = []
-    for mark, col in marks:
-        out += [(mark, col), (_ShadeOf(shapes, sh, mark), shade(col))]
-    return out
 
 
 # ===================================================================
@@ -755,145 +729,253 @@ def draw_mob_rat(draw, ox, oy, direction, frame):
 
 # ===================================================================
 # SCRAP DRONE (117) -- the Colony's mob: a round hull of salvage hanging in the air under a
-# rotor, one red eye in a dark bezel, a hazard stripe, a plate of rust, a claw dangling
+# rotor, one big red lens in a dark bezel glaring from under a visor, a hazard band, a plate of
+# rust, a thruster pod either side, a claw dangling
 # ===================================================================
 
-# Fast and weak, and not a robot with arms and legs as the roster's machines are: a hull about
-# the size of a player's head, its underside a dozen units over the ground, which rides up and
-# down through the four frames instead of striding while the rotor turns and the claw sways.
-# Pale steel on the Colony's brown earth, a white panel and a plate of rust bolted on where
-# its own were lost, the eye its one hot colour; from behind there is no eye but the plate of
-# rust and the thruster's grille, three bars of blue fire, and in profile the eye is a lens
-# bulging off the nose and the thruster's flame trails off the tail.
+# Fast and weak, and not a robot with arms and legs as the roster's machines are: a ball of a hull
+# (2026-12-10, `mob_kit`: drawn a size up, as big as a player's head and shoulders), its underside a
+# dozen units over the ground, riding up and down through the walk instead of striding while the rotor
+# turns (a blur of a disc and two blades) and the claw swings. Pale steel on the Colony's brown earth, a
+# white panel and a plate of rust bolted on where its own were lost, a dent, a bent aerial with a lamp
+# on its tip; the eye is its face and its one hot colour, a red lens in a dark bezel with a steel visor
+# drawn down over it in a V (a machine can still glare). Two stubby thruster pods off its sides, each
+# with a little blue jet under it, make its outline a drone's and not an egg's. From behind there is no
+# eye but the plate of rust and the thruster's grille, three bars of blue fire; in profile the lens
+# bulges off its nose under the visor's peak and the thruster's flame trails off its tail.
+# A machine's idle is its lights: the lens looks one way and then the other and the aerial's lamp
+# blinks. It hunches forward to aim, its lens charging white-hot in a halo, and the zap kicks it back,
+# nose up, with a flash at the lens (the game draws the zap).
 DR_HULL = (204, 212, 228)
-DR_WHITE = (244, 246, 250)
+DR_HULL_SH = (140, 148, 182)
+DR_WHITE = (246, 248, 252)
 DR_DARK = (66, 72, 96)
+DR_DARK_LT = (112, 120, 150)
 DR_BLADE = (232, 236, 244)
 DR_CLAW = (150, 158, 182)
-DR_RUST = (198, 112, 70)
+DR_RUST = (204, 114, 66)
 DR_HAZ = (252, 204, 48)
-DR_EYE = (255, 88, 40)
+DR_EYE = (255, 74, 44)
 DR_EYE_HOT = (255, 226, 124)
+DR_EYE_RING = (255, 150, 70)
+DR_INK = (40, 44, 72)
 DR_JET = ((84, 184, 255), (170, 232, 255), (255, 255, 255))
+DR_ZAP = (255, 96, 64)
+DR_K = 1.08        # the hull a size up
+DR_VISOR = (150, 158, 190)
 
 
-def _dr_rotor(draw, x, top, frame):
-    """The rotor on its mast over the hull's top: two blades seen edge on, long when they lie
-    across the view and short a quarter turn later."""
-    by = top - 4.6
-    cel(draw, RRect(x - 1.1, by, x + 1.1, top + 1.0, 0.4), DR_DARK, sh=None, lw=0.6)
-    span = 12.0 if frame % 2 == 0 else 5.2
-    for s in (-1, 1):
-        cel(draw, Ell(x + s * (span * 0.5 + 0.6), by, span * 0.5, 1.5), DR_BLADE, sh=(0.0, 0.5), lw=0.6)
-    cel(draw, Ell(x, by, 1.8, 1.5), DR_DARK, sh=None, lw=0.6)
-
-
-def _dr_claw(draw, x, y, sway):
-    """The claw under the hull: a jointed arm and two hooked fingers, swaying as it flies."""
-    jx, jy = x + sway * 0.7, y + 2.8
-    px, py = x + sway * 1.6, y + 4.8
-    cel(draw, Limb([(x, y - 1.2), (jx, jy), (px, py)], [1.3, 1.1, 1.0]), DR_DARK, sh=None, lw=0.6)
-    for s in (-1, 1):
-        cel(draw, Limb(_bez((px + s * 0.4, py), (px + s * 3.8, py + 1.0), (px + s * 1.2, py + 3.8), 4), [1.1, 1.1, 1.0, 0.8, 0.45], cap=False),
-            DR_CLAW, sh=None, lw=0.6)
-    cel(draw, Ell(px, py, 1.4, 1.3), DR_DARK, sh=None, lw=0.6)
-
-
-def _dr_aerial(draw, x, y, lean, frame, rise=4.6):
-    """A bent aerial off the hull's shoulder, a lamp on its tip that is lit while the drone is
-    level and out as it rides up or down: clear of the rotor, or the blades hide the lamp."""
-    tip = (x + lean, y - rise)
-    stroke(draw, [(x, y), (x + lean * 0.3, y - rise * 0.55), tip], 0.9, DR_DARK)
-    cel(draw, Ell(tip[0], tip[1], 1.3, 1.3), DR_EYE if frame % 2 == 0 else shade(DR_EYE, 2.5), sh=None, lw=0.5)
-
-
-def _dr_jet(draw, x, y, dirn, length, w=4.8):
-    """A thruster's flame from its nozzle at (x, y), blown along `dirn` (-1 left, 1 right): the
-    kit's flame laid on its side."""
-    outer, mid, core = DR_JET
-
-    def pts(ww, hh):
-        return [(x + dirn * (y - py), y + (px - x)) for (px, py) in flame_pts(x, y, ww, hh)]
-
-    cel(draw, Poly(pts(w, length)), outer, sh=None, lw=0.6)
-    Poly(pts(w * 0.6, length * 0.62)).draw(draw, fill=mid)
-    Poly(pts(w * 0.3, length * 0.32)).draw(draw, fill=core)
-
-
-def _dr_hazard(x0, x1, y0, y1, step=4.8, slant=1.6):
-    """Regions for a hazard stripe: a yellow band and the dark bars slanting across it."""
-    out = [(Poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), DR_HAZ)]
-    x = x0
-    while x < x1 + slant:
-        out.append((Poly([(x, y0), (x + step * 0.5, y0), (x + step * 0.5 - slant, y1), (x - slant, y1)]), DR_DARK))
-        x += step
+def _dr_hazard(at, u0, u1, v0, v1, step=4.4, slant=1.7):
+    """Patches for a hazard band across the hull from u0 to u1 between v0 and v1: yellow, and dark bars
+    slanting across it."""
+    out = [(Poly(at([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])), DR_HAZ)]
+    u = u0 - step
+    while u < u1 + slant:
+        out.append((Poly(at([(u, v0), (u + step * 0.5, v0), (u + step * 0.5 - slant, v1), (u - slant, v1)])), DR_DARK))
+        u += step
     return out
 
 
-def _dr_rivets(draw, pts, col=DR_RUST):
-    for (x, y) in pts:
-        Ell(x, y, 0.6, 0.6).draw(draw, fill=shade(col, 2.6))
+def _dr_rivets(draw, at, pts, col=DR_RUST):
+    for (x, y) in at(pts):
+        Ell(x, y, 0.65, 0.65).draw(draw, fill=shade(col, 2.6))
+
+
+def _dr_rotor(draw, at, top, frame, k=1.0):
+    """The rotor on its mast over the hull: a pale blur of a disc (its blades going round), and two blades
+    across it, long one frame and short the next."""
+    hub = at([(0.0, top - 4.8)])[0]
+    mast = Poly(at([(-1.3, top - 4.8), (1.3, top - 4.8), (1.5, top + 1.2), (-1.5, top + 1.2)]))
+    cel(draw, mast, DR_DARK, sh=None, lw=0.6, line_color=DR_INK)
+    disc = draw.sub()
+    Poly(oval(hub[0], hub[1], 16.0 * k, 3.0 * k)).draw(disc, fill=DR_BLADE + (84,))
+    Poly(oval(hub[0], hub[1], 16.0 * k, 3.0 * k)).draw(disc, fill=None, outline=DR_HULL_SH + (150,), width=0.5)
+    draw.merge(disc)
+    span = (15.2 if frame % 2 == 0 else 7.0) * k
+    for s in (-1, 1):
+        mass(draw, Poly(oval(hub[0] + s * (span * 0.5 + 0.8), hub[1] + s * 0.25, span * 0.5, 1.45 * k, s * 2.0)), DR_BLADE,
+             sh=(0.0, 0.6), hi=None, lw=0.6, line_col=DR_INK)
+    mass(draw, Poly(oval(hub[0], hub[1], 2.4 * k, 1.9 * k)), DR_RUST, sh=(0.4, 0.5), hi=None, lw=0.6, line_col=DR_INK)
+
+
+def _dr_aerial(draw, at, root, lean, lamp_on, rise=6.0):
+    """A bent aerial off the hull's shoulder, a lamp on its tip that blinks."""
+    pts = at([root, (root[0] + lean * 0.25, root[1] - rise * 0.55), (root[0] + lean, root[1] - rise * 0.8),
+              (root[0] + lean * 1.25, root[1] - rise)])
+    stroke(draw, pts, 1.5, DR_INK)
+    stroke(draw, pts, 0.7, DR_DARK_LT)
+    tx, ty = pts[-1]
+    if lamp_on:
+        glow(draw, tx, ty, 3.6, DR_EYE, 0.8)
+    cel(draw, Ell(tx, ty, 1.5, 1.5), DR_EYE if lamp_on else shade(DR_EYE, 2.4), sh=None, lw=0.5, line_color=DR_INK)
+    if lamp_on:
+        Ell(tx - 0.45, ty - 0.45, 0.55, 0.55).draw(draw, fill=(255, 240, 220))
+
+
+def _dr_jet(draw, x, y, ang, length, w=2.6):
+    """A thruster's little flame from its nozzle at (x, y) along `ang` (degrees, 90 straight down)."""
+    outer, mid, core = DR_JET
+    layer = draw.sub()
+    for kk, col in ((1.0, outer), (0.62, mid), (0.32, core)):
+        ln, ww = length * (0.4 + 0.6 * kk), w * kk
+        Poly(xform([(0.0, -ww), (ln * 0.45, -ww * 0.85), (ln, 0.0), (ln * 0.45, ww * 0.85), (0.0, ww)], x, y, ang)).draw(layer, fill=col + (235,))
+    draw.merge(layer)
+
+
+def _dr_pod(draw, at, u, v, frame, jet=1.0, far=False, side=False):
+    """A stubby thruster pod off the hull's side at (u, v): a dark can, a band of the hazard's yellow round
+    its middle, a lamp, its jet under it."""
+    x, y = at([(u, v + 4.6)])[0]
+    _dr_jet(draw, x, y, 90.0, (3.6 + (1.0 if frame % 2 else 0.0)) * jet, 2.0)
+    rx, ry = (3.6, 4.6) if not side else (3.2, 4.4)
+    body = Poly(at(oval(u, v, rx, ry)))
+    band = Poly(at([(u - 6.0, v - 1.2), (u + 6.0, v - 1.2), (u + 6.0, v + 0.8), (u - 6.0, v + 0.8)]))
+    mass(draw, body, shade(DR_DARK, 0.4) if far else DR_DARK_LT, patches=[(band, shade(DR_HAZ, 0.8) if far else DR_HAZ)],
+         sh=(1.2, 1.2), hi=(0.7, 0.7), lw=1.0, line_col=DR_INK, tone=DR_DARK)
+
+
+def _dr_claw(draw, at, root, sway, gape, reach=1.0, up=0.0):
+    """The claw under the hull: a jointed arm from `root` and two hooked prongs, swinging by `sway` and
+    `up` (raised toward the hull's front), opening by `gape`."""
+    ru, rv = root
+    ju, jv = ru + sway * 0.6 + up * 0.5, rv + 3.2 * reach - up * 0.4
+    pu, pv = ru + sway * 1.4 + up * 1.6, rv + 6.0 * reach - up * 1.6
+    arm = Limb(at([(ru, rv - 1.0), (ju, jv), (pu, pv)]), [1.5, 1.3, 1.2])
+    cel(draw, arm, DR_DARK, sh=None, lw=0.6, line_color=DR_INK)
+    ang = math.degrees(math.atan2(pv - jv, pu - ju))
+    for s in (-1, 1):
+        pts = xform(spline([(0.0, s * 0.6), (2.6, s * (2.8 + gape)), (5.2, s * (1.6 + gape * 0.6)), (5.8, s * (0.2 + gape * 0.2))], closed=False, n=3),
+                    0.0, 0.0, ang)
+        cel(draw, Limb(at([(pu + a, pv + b) for (a, b) in pts]), [1.25, 1.2, 1.05, 0.8, 0.5, 0.35, 0.3, 0.3, 0.3, 0.3][:len(pts)], cap=False),
+            DR_CLAW, sh=None, lw=0.6, line_color=DR_INK)
+    x, y = at([(pu, pv)])[0]
+    cel(draw, Ell(x, y, 1.6, 1.5), DR_DARK, sh=None, lw=0.6, line_color=DR_INK)
+    return at([(pu + math.cos(math.radians(ang)) * 5.6, pv + math.sin(math.radians(ang)) * 5.6)])[0]
+
+
+def _dr_eye_front(draw, at, look, charge, brow, k=1.0):
+    """The eye head-on: a dark bezel ringed in steel, the red lens in it (its hot middle `look`ing aside),
+    a glint, and the visor drawn down over its top in a V (`brow` lower is angrier). `charge` lights it
+    white-hot in a halo, drawing back to fire."""
+    ex, ey = at([(0.0, -0.4)])[0]
+    if charge:
+        glow(draw, ex, ey, 11.0 * k, DR_EYE_RING, 0.55 + 0.35 * charge)
+    mass(draw, Poly(oval(ex, ey, 8.2 * k, 8.0 * k)), DR_DARK_LT, sh=(1.0, 1.0), hi=(0.7, 0.7), lw=1.0, line_col=DR_INK, tone=DR_DARK)
+    Poly(oval(ex, ey, 6.6 * k, 6.4 * k)).draw(draw, fill=DR_INK)
+    lens = mix(DR_EYE, DR_EYE_HOT, 0.35 * charge)
+    Poly(oval(ex, ey, 5.4 * k, 5.2 * k)).draw(draw, fill=lens)
+    Poly(oval(ex + 1.0 * k, ey + 1.0 * k, 5.0 * k, 4.8 * k)).draw(draw, fill=shade(lens, 0.9))
+    Poly(oval(ex - 0.2 * k, ey - 0.2 * k, 4.6 * k, 4.4 * k)).draw(draw, fill=lens)
+    hx, hy = ex + look * 1.6 * k, ey + 0.3 * k
+    Poly(oval(hx, hy, (2.6 + charge * 1.0) * k, (2.6 + charge * 1.0) * k)).draw(draw, fill=mix(DR_EYE_HOT, (255, 255, 255), charge * 0.7))
+    Poly(oval(hx, hy, (1.2 + charge * 0.8) * k, (1.2 + charge * 0.8) * k)).draw(draw, fill=(255, 252, 236))
+    Ell(ex - 2.6 * k, ey - 2.4 * k, 1.3 * k, 1.0 * k).draw(draw, fill=(255, 250, 240))
+    # the visor: a steel plate over the bezel's top, drawn down to a V in the middle
+    vis = [(-9.6, -8.6), (-4.0, -9.4), (0.0, -8.4), (4.0, -9.4), (9.6, -8.6), (9.0, -6.2 + brow * 0.3), (0.0, -3.6 + brow), (-9.0, -6.2 + brow * 0.3)]
+    mass(draw, Poly(at([(u * k, v * k) for (u, v) in vis])), DR_VISOR, sh=(0.0, 1.4), hi=(0.0, 0.9), lw=1.0, line_col=DR_INK, tone=DR_DARK_LT,
+         hi_tone=DR_WHITE)
+
+
+def _drone_body(draw, g, cx, base, d, back, frame):
+    step = g.step
+    ch = g.k(0.0, 0.0, 0.0, ready=1.0, strike=0.0)                              # the lens charging
+    bob = g.k(0.0, -0.4, -0.9, ready=0.8, strike=-1.6, walk=-1.8 * step + (-0.8 if g.passing else 0.0))
+    hy = base - 28.4 + bob                                                        # the hull's middle
+    rx, ry = 12.6, 11.2
+    look = g.k(0.0, -1.0, 1.0, ready=0.0, strike=0.0)
+    lamp = (frame % 2 == 0) if not g.idle else g.t == 2
+    brow = g.k(0.0, 0.0, 0.6, ready=1.6, strike=0.8)
+    sway = g.k(0.0, 0.6, -0.4, ready=-1.4, strike=2.2, walk=-step * 1.6)
+    gape = g.k(0.6, 0.6, 1.0, ready=0.2, strike=1.8, walk=0.6 + step * 0.3)
+    if d:
+        lean = g.k(0.0, 0.0, 2.0, ready=12.0, strike=-16.0, walk=7.0 + step * 3.0)
+        x = cx - d * 0.6
+        at = frame_at(x, hy, d * lean, d, DR_K)
+        # its tail: the thruster's nozzle and flame, behind everything
+        tail = at([(-14.6, 0.6)])[0]
+        jl = g.k(3.8, 3.8, 4.4, ready=3.0, strike=7.0, walk=5.6 + (1.4 if frame % 2 else 0.0))
+        _dr_jet(draw, tail[0], tail[1], (180.0 if d > 0 else 0.0) + d * lean, jl, 3.0)
+        _dr_aerial(draw, at, (-7.6, -7.6), -3.6, lamp)
+        _dr_claw(draw, at, (-1.0, ry - 1.2), -1.2 + sway, gape, up=g.k(0.0, ready=-1.0, strike=4.0))
+        hull = [Poly(at(oval(0.0, 0.0, rx + 0.8, ry - 0.6))),
+                Poly(at([(-11.0, -4.4), (-15.2, -4.0), (-15.2, 5.0), (-11.0, 5.6)]))]
+        white = Poly(at([(3.4, -14.0), (16.0, -14.0), (16.0, 14.0), (2.0, 14.0)]))
+        plate = Poly(at(xform(RRect(-3.4, -2.6, 3.4, 2.6, 0.9).pts, -6.4, -6.6, -24.0)))
+        belly = Poly(at([(-16.0, 6.6), (16.0, 6.6), (16.0, 14.0), (-16.0, 14.0)]))
+        mass(draw, hull, DR_HULL, tone=DR_HULL_SH, line_col=DR_INK, gloss=None,
+             patches=[(white, DR_WHITE, DR_HULL)] + _dr_hazard(at, -17.0, 17.0, 3.4, 6.6) + [(belly, DR_DARK), (plate, DR_RUST)])
+        _dr_rivets(draw, at, [xform([(a, b)], -6.4, -6.6, -24.0)[0] for (a, b) in ((-2.4, -1.4), (2.4, 1.4))])
+        stroke(draw, at([(-1.0, -9.2), (0.2, -6.6), (-1.2, -5.4)]), 0.6, shade(DR_HULL, 2.4))          # the dent
+        # the near pod on its side
+        _dr_pod(draw, at, -1.6, 3.6, frame, jet=g.k(1.0, ready=0.7, strike=1.6), side=True)
+        # the lens bulging off its nose: a short barrel of bezel, the red lens on its end, the visor's peak
+        bez = Poly(at(oval(10.8, -0.6, 3.6, 6.6)))
+        mass(draw, bez, DR_DARK_LT, sh=(0.8, 1.0), hi=(0.6, 0.6), lw=1.0, line_col=DR_INK, tone=DR_DARK)
+        ex, ey = at([(13.0, -0.6)])[0]
+        if ch:
+            glow(draw, ex, ey, 10.0, DR_EYE_RING, 0.9)
+        lens = mix(DR_EYE, DR_EYE_HOT, 0.35 * ch)
+        cel(draw, Poly(at(oval(13.0, -0.6, 2.6, 5.4))), lens, sh=(0.5, 0.5), lw=0.7, line_color=DR_INK)
+        Poly(at(oval(13.6 + look * 0.3, -0.8 + look * 1.2, 1.3 + ch * 0.4, 2.6 + ch * 0.6))).draw(draw, fill=mix(DR_EYE_HOT, (255, 255, 255), ch * 0.7))
+        Ell(*at([(12.6, -3.2)])[0], 0.7, 0.9).draw(draw, fill=(255, 250, 240))
+        visor = [(4.0, -11.6), (12.4, -9.8), (16.6, -6.6 + brow * 0.6), (14.8, -5.4 + brow * 0.6), (9.0, -6.4), (4.6, -6.8)]
+        mass(draw, Poly(at(visor)), DR_VISOR, sh=(0.0, 1.4), hi=(0.0, 0.9), lw=1.0, line_col=DR_INK, tone=DR_DARK_LT, hi_tone=DR_WHITE)
+        _dr_rotor(draw, at, -ry + 1.0, frame)
+        if g.strike:
+            (fx, fy), = at([(19.6, -0.4)])
+            burst(draw, fx, fy, 4.8, DR_ZAP, points=6, rot=d * -lean, rim=DR_INK, fat=1.4)
+            puff(draw, *at([(-17.0, -2.0)])[0], 2.6, (214, 214, 226), drift=-d * 1.0)
+        return
+    m = -1.0 if back else 1.0           # its left side: the camera's right head-on, the camera's left from behind
+    rock = g.k(0.0, walk=step * 5.0, ready=0.0, strike=0.0)
+    kk = g.k(1.0, ready=1.04, strike=1.0)
+    x = cx + g.k(0.0, walk=step * 0.6)
+    at = frame_at(x, hy, rock, m, DR_K * kk)
+    _dr_aerial(draw, at, (8.6, -8.0), 3.6, lamp)
+    jet = g.k(1.0, ready=0.7, strike=1.7)
+    for s in (-1, 1):
+        _dr_pod(draw, at, s * 13.2, 3.4, frame + (1 if s > 0 else 0), jet=jet, far=back)
+    up = g.k(0.0, ready=-1.2, strike=3.0)
+    _dr_claw(draw, at, (0.0, ry - 1.2), sway * (0.6 if not g.acting else 0.0), gape, reach=g.k(1.0, ready=0.7, strike=1.25), up=0.0)
+    hull = Poly(at(oval(0.0, 0.0, rx, ry)))
+    white = Poly(at([(-14.0, -13.0), (-4.6, -13.0), (-6.2, 13.0), (-14.0, 13.0)]))
+    belly = Poly(at([(-14.0, 6.8), (14.0, 6.8), (14.0, 13.0), (-14.0, 13.0)]))
+    haz = _dr_hazard(at, -14.0, 14.0, 3.6, 6.8)
+    if back:
+        # going away: no eye, no face. A plate of rust bolted on askew over its back, a dent, and the
+        # thruster's nozzle under its belly with its blue jet (a grille or a round mouth on the back was a
+        # second eye, a slot a visor)
+        plate = Poly(at(xform(RRect(-5.6, -4.0, 5.6, 4.0, 1.0).pts, -2.4, -3.6, -12.0)))
+        noz = at([(-3.6, 9.4), (3.6, 9.4), (2.6, 13.4), (-2.6, 13.4)])
+        nx, ny = at([(0.0, 13.0)])[0]
+        _dr_jet(draw, nx, ny, 90.0, g.k(4.6, ready=3.4, strike=7.6, walk=5.6 + (1.2 if frame % 2 else 0.0)), 2.6)
+        cel(draw, Poly(noz), DR_DARK, sh=None, lw=0.7, line_color=DR_INK)
+        mass(draw, hull, DR_HULL, tone=DR_HULL_SH, line_col=DR_INK,
+             patches=[(white, DR_WHITE, DR_HULL)] + haz + [(belly, DR_DARK), (plate, DR_RUST)])
+        _dr_rivets(draw, at, [xform([(a, b)], -2.4, -3.6, -12.0)[0] for (a, b) in ((-4.5, -2.9), (4.5, -2.9), (-4.5, 2.9), (4.5, 2.9))])
+        stroke(draw, at(xform([(-1.6, -0.6), (0.6, 1.2)], -2.4, -3.6, -12.0)), 0.7, shade(DR_RUST, 2.0))
+        stroke(draw, at([(7.0, -6.6), (8.6, -4.6), (7.6, -2.8)]), 0.6, shade(DR_HULL, 2.4))      # a dent
+        _dr_rotor(draw, at, -ry + 0.6, frame)
+        if g.strike:
+            (fx, fy), = at([(-15.0, -15.0)])
+            burst(draw, fx, fy, 4.4, DR_ZAP, points=6, rot=-60.0, rim=DR_INK, fat=1.4)
+        return
+    plate = Poly(at(xform(RRect(-3.6, -2.6, 3.6, 2.6, 1.0).pts, 7.8, -6.4, 16.0)))
+    mass(draw, hull, DR_HULL, tone=DR_HULL_SH, line_col=DR_INK,
+         patches=[(white, DR_WHITE, DR_HULL)] + haz + [(belly, DR_DARK), (plate, DR_RUST)])
+    _dr_rivets(draw, at, [xform([(a, b)], 7.8, -6.4, 16.0)[0] for (a, b) in ((-2.5, -1.5), (2.5, -1.5), (2.5, 1.5))])
+    stroke(draw, at([(-10.2, 1.6), (-9.0, 3.2), (-10.0, 4.6)]), 0.6, shade(DR_HULL, 2.4))      # the dent
+    _dr_eye_front(draw, at, look, ch, brow)
+    _dr_rotor(draw, at, -ry + 0.6, frame)
+    if g.strike:
+        (fx, fy), = at([(0.0, 0.6)])
+        burst(draw, fx, fy, 8.6, DR_ZAP, points=8, rot=-90.0, rim=DR_INK, fat=1.5)
 
 
 def draw_mob_drone(draw, ox, oy, direction, frame):
-    d, back, base, cx, ph = _setup(ox, oy, direction, frame, bob=[0.0, -1.4, 0.0, 1.4])
-    rx, ry = 11.4, 8.8
-    hy = base - 21.4        # the hull's middle: its underside is a dozen units over the ground
-    seam = shade(DR_HULL, 2.4)
-    if d:
-        # in profile: the eye a lens on its nose, the thruster and its flame at its tail, the
-        # claw trailing behind as it goes
-        x = cx - d * 0.5
-        _dr_jet(draw, x - d * 13.6, hy + 0.2, -d, 4.4 + (1.4 if frame % 2 else 0.0))
-        cel(draw, Poly([(x - d * 9.0, hy - 3.2), (x - d * 14.0, hy - 4.2), (x - d * 14.0, hy + 4.4), (x - d * 9.0, hy + 3.4)]), DR_DARK, sh=(0.0, 0.8))
-        _dr_aerial(draw, x - d * 7.4, hy - 6.0, -d * 3.4, frame)
-        _dr_claw(draw, x - d * 1.0, hy + ry - 0.6, -d * (1.0 + abs(ph) * 1.0))
-        hull = Ell(x, hy, rx - 0.4, ry - 0.2)
-        belly = Poly([(x - 13.0, hy + 6.4), (x + 13.0, hy + 6.4), (x + 13.0, hy + 11.0), (x - 13.0, hy + 11.0)])
-        nose = Poly([(x + d * 2.6, hy - 11.0), (x + d * 13.0, hy - 11.0), (x + d * 13.0, hy + 11.0), (x + d * 1.4, hy + 11.0)])
-        plate = Poly(_rot(RRect(x - d * 3.6 - 3.6, hy - 6.4, x - d * 3.6 + 3.6, hy - 0.8, 1.0).pts, x - d * 3.6, hy - 3.6, d * 8.0))
-        cel(draw, hull, DR_HULL, sh=(1.5, 1.5),
-            regions=_coat([hull], [(nose, DR_WHITE)], (1.5, 1.5)) + [(belly, DR_DARK)] + _dr_hazard(x - 13.0, x + 13.0, hy + 3.2, hy + 6.4) + [(plate, DR_RUST)])
-        stroke(draw, [(x + d * 2.6, hy - ry + 0.9), (x + d * 1.7, hy + 3.0)], 0.5, seam)
-        _dr_rivets(draw, [(x - d * 3.6 + u, hy - 3.6 + v) for (u, v) in ((-2.6, -1.8), (2.6, -1.8), (-2.6, 1.8), (2.6, 1.8))])
-        cel(draw, Ell(x + d * 8.2, hy - 0.6, 3.8, 6.0), DR_DARK, sh=None)
-        cel(draw, Ell(x + d * 10.0, hy - 0.6, 2.8, 4.6), DR_EYE, sh=(0.5, 0.5), lw=0.6)
-        Ell(x + d * 10.7, hy - 0.9, 1.4, 2.6).draw(draw, fill=DR_EYE_HOT)
-        _dr_rotor(draw, x, hy - ry + 0.4, frame)
-        return
-    m = -1.0 if back else 1.0       # its left side: the camera's right head-on, the camera's left from behind
-    _dr_aerial(draw, cx + m * 8.8, hy - 5.0, m * 3.6, frame)
-    _dr_claw(draw, cx, hy + ry - 0.6, ph * 1.2)
-    hull = Ell(cx, hy, rx, ry)
-    belly = Poly([(cx - 13.0, hy + 6.4), (cx + 13.0, hy + 6.4), (cx + 13.0, hy + 11.0), (cx - 13.0, hy + 11.0)])
-    hazard = _dr_hazard(cx - 13.0, cx + 13.0, hy + 3.2, hy + 6.4)
-    # a panel off some whiter machine down its right side, and a plate of rust on its left
-    white = Poly([(cx - m * 13.0, hy - 11.0), (cx - m * 4.2, hy - 11.0), (cx - m * 5.6, hy + 11.0), (cx - m * 13.0, hy + 11.0)])
-    if back:
-        # the back plate: a sheet of rust riveted on askew, and beside it the thruster's grille,
-        # three bars of its blue fire (round, the thruster's mouth was a second eye, a blue one)
-        px, py = cx - 3.4, hy - 2.4
-        plate = Poly(_rot(RRect(px - 5.0, py - 3.8, px + 5.0, py + 3.8, 1.2).pts, px, py, -5.0))
-        cel(draw, hull, DR_HULL, sh=(1.5, 1.5), regions=_coat([hull], [(white, DR_WHITE)], (1.5, 1.5)) + [(belly, DR_DARK)] + hazard + [(plate, DR_RUST)])
-        _dr_rivets(draw, _rot([(px + u, py + v) for (u, v) in ((-3.8, -2.6), (3.8, -2.6), (-3.8, 2.6), (3.8, 2.6))], px, py, -5.0))
-        stroke(draw, _rot([(px - 2.2, py + 1.2), (px + 0.2, py - 1.4), (px + 2.0, py + 0.2)], px, py, -5.0), 0.6, shade(DR_RUST, 2.2))
-        cel(draw, RRect(cx + 2.8, hy - 6.0, cx + 8.8, hy + 1.4, 1.0), DR_DARK, sh=None)
-        for i, v in enumerate((-4.2, -2.3, -0.4)):
-            hot = (i + frame) % 2 == 0
-            stroke(draw, [(cx + 4.3, hy + v), (cx + 7.3, hy + v)], 1.1, DR_JET[2] if hot else DR_JET[0])
-    else:
-        px, py = cx + 6.9, hy - 4.9
-        plate = Poly(_rot(RRect(px - 3.3, py - 2.4, px + 3.3, py + 2.4, 1.0).pts, px, py, 14.0))
-        cel(draw, hull, DR_HULL, sh=(1.5, 1.5), regions=_coat([hull], [(white, DR_WHITE)], (1.5, 1.5)) + [(belly, DR_DARK)] + hazard + [(plate, DR_RUST)])
-        _dr_rivets(draw, _rot([(px + u, py + v) for (u, v) in ((-2.2, -1.3), (2.2, -1.3), (2.2, 1.3))], px, py, 14.0))
-        # the eye: a red lens in a dark bezel, a hot middle, a glint
-        ey = hy - 1.2
-        cel(draw, Ell(cx, ey, 6.1, 6.1), DR_DARK, sh=None)
-        cel(draw, Ell(cx, ey, 4.5, 4.5), DR_EYE, sh=(0.7, 0.7), lw=0.6)
-        Ell(cx, ey, 2.4, 2.4).draw(draw, fill=DR_EYE_HOT)
-        Ell(cx - 1.8, ey - 1.9, 1.05, 0.85).draw(draw, fill=(255, 250, 240))
-    stroke(draw, [(cx - m * 4.3, hy - ry + 0.8), (cx - m * 5.1, hy + 3.0)], 0.5, seam)
-    _dr_rotor(draw, cx, hy - ry + 0.2, frame)
+    d, back, base, cx, _ = _setup(ox, oy, direction, frame, bob=STILL)
+    g = Gait(frame)
+    _drone_body(draw, g, cx, base, d, back, g.frame)
 
 
 MOB_MIDDLE_DRAW_FUNCTIONS = {
