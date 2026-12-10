@@ -918,6 +918,22 @@ class ShapeBatch(val stream: DrawStream) {
     polyStroke(xs, ys, n, closed = false, 0f, 0f, r, g, b, 0f, 0f, ws, as)
   }
 
+  /** [[strokePolylineVar]] lit across: the band's edge on the side of (−dy, dx), the normal of the way its
+    * points run, in (r1, g1, b1) and its other edge in (r0, g0, b0), each quad blending from one to the
+    * other. A limb lit along one side and in shade along the other is one band, where a body with a stripe
+    * of light and one of shade laid over it was three. */
+  def strokePolylineVarShaded(xs: Array[Float], ys: Array[Float], ws: Array[Float], as: Array[Float], n: Int,
+                              r0: Float, g0: Float, b0: Float, r1: Float, g1: Float, b1: Float): Unit = {
+    if (n < 2) return
+    _crossOn = true; _crossR = r1; _crossG = g1; _crossB = b1
+    polyStroke(xs, ys, n, closed = false, 0f, 0f, r0, g0, b0, 0f, 0f, ws, as)
+    _crossOn = false
+  }
+
+  // The colour of a shaded band's (−dy, dx) edge, while one is being laid (strokePolylineVarShaded)
+  private var _crossOn = false
+  private var _crossR = 0f; private var _crossG = 0f; private var _crossB = 0f
+
   // Per-point mitre offsets for polyStroke, grown as needed
   private var _mitX = new Array[Float](32)
   private var _mitY = new Array[Float](32)
@@ -989,7 +1005,8 @@ class ShapeBatch(val stream: DrawStream) {
     while (i < n) {
       val ai = if (as != null) as(i) else if (closed) a0 else a0 + (a1 - a0) * i * invLast
       vertex(xs(i) - _mitX(i), ys(i) - _mitY(i), r, g, b, ai)
-      vertex(xs(i) + _mitX(i), ys(i) + _mitY(i), r, g, b, ai)
+      if (_crossOn) vertex(xs(i) + _mitX(i), ys(i) + _mitY(i), _crossR, _crossG, _crossB, ai)
+      else vertex(xs(i) + _mitX(i), ys(i) + _mitY(i), r, g, b, ai)
       i += 1
     }
     i = 0

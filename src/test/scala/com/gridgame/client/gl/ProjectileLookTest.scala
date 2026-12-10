@@ -122,7 +122,7 @@ class ProjectileLookTest {
     // grab the Bear's paw, the Gladiator's and the Puppeteer's the Pirate's grappling hook, every bird's
     // kick the same brown ball with three sticks, and the Bear's claws the Wolf's
     val shared = Seq(
-      TENTACLE -> Seq(Spaceman, Kraken), GRAB -> Seq(Bear, Gorilla), VINE_WHIP -> Seq(Druid, Thornweaver),
+      TENTACLE -> Seq(Spaceman, Kraken), GRAB -> Seq(Bear, Gorilla), VINE_WHIP -> Seq(Druid, Thornweaver, Treant),
       ROPE -> Seq(Pirate, Puppeteer), TALON -> Seq(Raptor, Hawk, Griffin), CLAW_SWIPE -> Seq(Wolf, Bear))
     shared.foreach { case (t, who) =>
       who.foreach(c => assertTrue(s"${c.name} doesn't throw type $t", attacks.exists { case (d, u) => d.id == c && u == t }))
@@ -132,6 +132,25 @@ class ProjectileLookTest {
     // The Gladiator's rope is a type of its own now (the Lasso, which holds its catch), and still his lasso
     assertTrue(attacks.exists { case (d, u) => d.id == Gladiator && u == LASSO })
     Seq(Pirate, Puppeteer).foreach(c => assertNotSame(s"the lasso and ${c.name}'s rope", getRenderer(Gladiator.id, LASSO), getRenderer(c.id, ROPE)))
+  }
+
+  @Test def aSharedBeamOrRestraintIsDrawnAsEachThrowersOwn(): Unit = {
+    import CharacterId._
+    import ProjectileType._
+    // Each was one look in every thrower's hands until the sprite quality pass: the Photon's Prism the Android's red
+    // laser, the Inquisitor's chain bolt the Warden's manacle, the Sentinel's Suppress the Warden's padlock, the
+    // Spaceman's ice beam the Cryomancer's frost comet. Each is lit in a colour of its own
+    val shared = Seq(LASER -> Seq(Android, Photon), CHAIN_BOLT -> Seq(Warden, Inquisitor),
+      LOCKDOWN_CHAIN -> Seq(Warden, Sentinel), ICE_BEAM -> Seq(Cryomancer, Spaceman))
+    shared.foreach { case (t, who) =>
+      who.foreach { c =>
+        assertTrue(s"${c.name} doesn't throw type $t", attacks.exists { case (d, u) => d.id == c && u == t })
+        assertTrue(s"${c.name}'s type $t has no colour of its own", glowOf(c.id, t) >= 0)
+      }
+      for (a <- who; b <- who if a != b)
+        assertNotSame(s"${a.name} and ${b.name} draw type $t alike", getRenderer(a.id, t), getRenderer(b.id, t))
+      assertTrue(s"type $t's own look is none of its throwers'", who.exists(c => getRenderer(c.id, t) eq getRenderer(t)))
+    }
   }
 
   @Test def aSharedWeaponIsDrawnAsEachThrowersOwn(): Unit = {

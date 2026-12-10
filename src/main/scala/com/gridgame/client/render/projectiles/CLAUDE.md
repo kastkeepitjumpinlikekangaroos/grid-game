@@ -9,10 +9,10 @@ the terrain or sinking into what stopped it. The renderers themselves are in a f
 | `ProjectileKit` | what every renderer shares: the maths, `fadeLine`, glows, trails, ink |
 | `Silhouettes` | the local-frame `Part` system for objects with a real-world shape |
 | `Orbs` | `energyBolt` and its `ORB_*` styles: whatever is thrown as a ball of something — fire (the fireball, the Phoenix's bird, the Chef's flambé, the magma ball, Ember's coal, the meteor), a soul, the death coil and the death bolt, the Wizard's arcane bolt, a charm, the star bolt, goo, spores, mud, nanites, water, snow |
-| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects, restraints, and the pulls on a rope or a chain: the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook |
+| `Blades`, `Shafts`, `Lobbed`, `Chains` | thrown weapons, each its thrower's (see *Blades, rockets and boulders*: the Berserker's bearded axe and the Barbarian's labrys, the Gladiator's bronze axe, the Skeleton King's jawbone axe and femur, the Samurai's katana, the Paladin's winged sword and the Crusader's longsword, the Chef's cleaver, the Dullahan's falchion, the Death Knight's and the Revenant's runeblade, the Jester's and the Gambler's cards, the Rogue's and the Assassin's throwing stars); point-first shafts, each its thrower's (see *Arrows, darts, the spear and rounds*: the Ranger's, the Centaur's and the item's arrows, the Valkyrie's winged spear and the Centaur's javelin, the Chameleon's dart, the Assassin's kunai, the Stymphalian Bird's bronze feather, the Serpent's spit, three thorns, four shards of ice and crystal, the void lance); lobbed objects; restraints, each its thrower's (see *Tethers, chains and beams*): the pulls on a rope or a chain (the Pirate's grappling hook, the Gladiator's lasso, the Puppeteer's strings, the Chef's meat hook) and what flies free (the Warden's manacle and padlock, the Inquisitor's cross on its chain and his irons, the Sentinel's lock of hexagons, the Puppeteer's wooden soldier and her marionette's cross) |
 | `AoeRings` | ground blasts |
-| `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; laser bolts, rail slugs, the blood siphon, the gorgon eye, beam-like one-offs |
-| `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in: the tentacles, the vines, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's skeletal hands out of their graves (`graveHand`; `deadHand`, the blasts') |
+| `Missiles`, `Bolts`, `Beams` | fists, each its thrower's (the Monk's wrapped fist in golden chi, the Shapeshifter's clawed paw; the rounds are `Arsenal`'s); magic bolts with a shape of their own, each its thrower's (see *Bolts and lightning*): the Voidwalker's tear of starry void, the Chronomancer's temporal rift, the Hacker's pixel arrow and virus, the Glitcher's split arrow and lag spike, holy light five ways (the Cleric's star, sun and winged orb, the Inquisitor's cross, the Paladin's lance), the retired gravity lock and acid bomb; beams, each its thrower's (see *Tethers, chains and beams*): the laser bolts (the Android's, his ion shot, the Photon's prism and rainbow, the Sentinel's, the Cyclops's searing beam), the Railgunner's slug and needle, the Cryomancer's frost comet and the Spaceman's freeze ray, Medusa's eye, the retired blood siphon |
+| `Tethers`, `Grabs` | pulls tied to their thrower and reeled back in (see *Tethers, chains and beams*): the tentacles, the vines, the Treant's root, the Bear's and the Gorilla's arms, the Griffin's leash of feathers, the Death Knight's chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge; the Grasping Dead's skeletal hands out of their graves (`graveHand`; `deadHand`, the blasts') |
 | `Electricity` | lightning and thunder: the Stormcaller's bolt with a crackling burst for a head and his scowling storm cloud, Tesla's arc blue with a plasma globe, the Chronomancer's gold with a clock face |
 | `Slashes` | cuts, and what every one of them is painted with (see *A cut is a blade of light*): the Samurai's Crescent Cut, the Reaper's Reap, the band, the smear and the swoosh, and the cheaper `swoosh` every tumbling blade, star and card turns in (the claw marks paint their own: *Kicks, claws, bites and stings*) |
 | `Heavies`, `Undead`, `Bites` | the rocket and the boulders, each its thrower's (see *Blades, rockets and boulders*), the Tidecaller's geyser; the Vampire's bats, the Necromancer's dead raised, the wail, the Ghoul's head (Devour), the Reaper's scythe (see *Ghosts and the undead*); the short strikes, each its thrower's (see *Kicks, claws, bites and stings*): the birds' kicks (`birdFoot`), jaws snapping (the Vampire's on a bat's wings, and the mobs' bites, beaks and pincer: `jaws`), claw marks with their claws, the Scorpion's sting and his flung barb, the bee's sting, the horns, the Wolf's spirit, the Shark lunging |
@@ -376,14 +376,14 @@ A grab that flies free reads as a glove somebody threw — the Bear's and Gorill
 mitten on an empty box-shaped cuff, and seven characters shared a knot with three sausage fingers.
 Every pull is drawn tied back to its thrower, out of what the thrower is: the Spaceman's green
 tentacle and the Kraken's own, navy and spotted white (suckers down the underside toward the camera,
-a tip curling round what it caught); the Druid's and the Treant's thorned vine, and the
-Thornweaver's in flower; the Bear's furred arm reaching out with its paw open and claws out, and the
+a tip curling round what it caught); the Druid's thorned vine, the
+Thornweaver's in flower and the Treant's gnarled root; the Bear's furred arm reaching out with its paw open and claws out, and the
 Gorilla's black one with its hand open; the Griffin's leash of golden feathers to an eagle's foot
 (its kick's, `Bites.birdFoot`); a spectral chain to the Death Knight's sickle hook; the Pirate's
 grappling hook on a rope, the Gladiator's lasso, the Puppeteer's three strings ending in finger
 rings and the Chef's butcher's hook on a steel chain (`Chains`); the Chameleon's tongue with its
-sticky pad; the Mummy's bandage, twisting to show its stained face and its back by turns, wrapped
-round what it caught; and the Shark itself lunging out of a surge of water that runs back to it.
+sticky pad; the Mummy's bandage, twisting to show its stained face and its back by turns, cracking as
+it lashes out and wrapped round what it caught; and the Shark itself lunging out of a surge of water that runs back to it.
 `ProjectilePainter.anchorToThrower` says where the thrower stands (`setAnchor`, looked up only for
 `wantsAnchor` types: our camera position, or anyone else's smoothed one), and without one (they
 died, or a dev tool has no players) the tether runs back to `Projectile.originX/Y`. `layTether`
@@ -412,6 +412,15 @@ someone (`FadingProjectile.caught`, from its HIT) holds on to them with its grip
 reeled in from wherever they are (`HOLD_MS`, 340 ms). `GameClientCombatTest` and `ProjectileLookTest`
 pin which are kept and which are tied; the in-game look was judged through the real renderer, the
 thrower, the catch and a bystander on the Meadow, in six headings, in flight, missing and reeling.
+
+**Slack in flight, taut on a catch.** `layTether` bows, sags and ripples a tether while it flies out and
+comes back empty, and lays it straight once it has hold of someone (`_holding`), a twang of a couple of
+units running across it: the pull is what draws it tight. A short one (under five of its spacings) is
+laid straight whatever it is doing: a bow across three or four points as wide as a tentacle folds it
+(`[FOLDED]`, at the launch). Each limb is its ink (a wider stroke under it) and one band lit across
+(`shadeTether`, `ShapeBatch.strokePolylineVarShaded`: its edge toward the light lit, its far edge in
+shade), where a body, a stripe of light and one of shade were three strokes its whole length; `_lit`
+says which side of the laid tether faces the light. See *Tethers, chains and beams*.
 
 ## Kicks, claws, bites and stings
 
@@ -619,7 +628,8 @@ under a halo with a tail of light, for the five types that share it), the data b
 tracer), the ice shard, the lobbed hammer and spade, and the spirit orb (solid, with a wailing
 face). `[FOLDED]` still names eleven call sites, each looked at and left: short thick fingers, the
 Eye of Horus's paint, sparks, the genie's smoke (the last two, and the Musician's waveform, fold no longer
-since the sprite quality pass: *Relics and songs*).
+since the sprite quality pass: *Relics and songs*; nor the Gorilla's fingers and the grappling hook's tines:
+*Tethers, chains and beams*).
 
 Measured as before (old and new interleaved, three pairs, 16 of these types, 150 in flight, Meadow,
 4480x2404, High): 111.5 → 100.4 million fragments a frame (depth pass 48.6 → 38.2), frame build
@@ -1265,6 +1275,110 @@ Tried and thrown out, each for a reason worth keeping:
 - **A fox's ears behind its flame vanish when its tail rises across them** (flying down the screen): drawn after the body then.
 - A Scala tuple out of an `if` allocates every frame (as *Bolts and lightning* found): a table of offsets instead (`CLOUD_*`).
 
+## Tethers, chains and beams: each its thrower's
+
+`Tethers`, `Chains` and `Beams` draw thirty-seven looks: every pull on a limb, a rope or a chain, every restraint that
+flies free, and every beam. Until the sprite quality pass (2026-12-09) the tethers were thin strokes in three layers
+their whole length, the Griffin's leash a string of diamonds, the Death Knight's chain a violet band with dashes on it;
+the restraints grey rings and loops in a haze, the Warden's for four characters (the Inquisitor's chain bolt and
+shackles, the Sentinel's Suppress, the Puppeteer's primary); the lasers thin capsules in glowing bricks, the Photon's
+Prism the Android's red laser; the rail slug a small dart shedding faint rings; the ice beam a thin snowflake in seven
+soft puffs, the Spaceman's the Cryomancer's; Medusa's gaze a small almond in a ring of chips. Each is now its thrower's,
+bolder, inked round its whole silhouette, in flat tones lit from the upper left, with nothing soft under it:
+
+- **A limb is one band lit across** (`shadeTether`, `ShapeBatch.strokePolylineVarShaded`) over its ink, slack in flight
+  and taut on a catch (*Pulls are tied to whoever is pulling*). **The tentacles** a third wider, a stripe of light down
+  their back, their pale underside with a sucker at every point (a ring round a dark hollow; the Kraken's spotted
+  white along its back), a fatter curl at the tip. **The Druid's vine** its stem lit across, a paler strand wound round
+  it, inked thorns raked back, leaves with a lit half and a shaded half either side of the midrib (`leaf`), two leaves
+  splayed off its head behind a bud; **the Thornweaver's** roses along it and one at its head (`rose`, her pink 0.86/0.30/
+  0.54 lit 1/0.66/0.82, a swirl of petals turning in it). **The Treant's root** (`TETH_ROOT`, an `only` row: it was the
+  Druid's vine) knobbly bark lit across, a groove twisting down it, eyes of knots, hair-roots raked back, moss on its back,
+  three rootlets clawing open at its head and clenching on a catch. **The arms** lit across under their tufts (the tufts
+  on the lit side in the light fur, the others in the dark), the Bear's paw glossy (`Venoms.gloss`) and his blue war paint across his forearm, the Gorilla's fingers
+  one straight stroke each (bent at the knuckle they folded). **The Griffin's leash** a braided golden cord bound with
+  real feathers (`feather`: a bare quill, two vanes widening to a rounded tip, one lit, a dark tip). **The Death Knight's
+  chain** links of spectral steel (`chainLinks`: flat a ring of three fans, on edge a bar), two souls drifting back along
+  it to him (`Spirits.soul`), the hook inked filled behind (`fillFat`, a stroke round each span was twice the vertices),
+  made fast to a skull whose sockets burn. **The Chameleon's tongue** glossy across with a groove and a wet shine, its pad
+  one shaded fan. **The Mummy's bandage** wider, its face lit across, wrapped across where its face shows, jade glints of
+  its curse running out along it, its end frayed into three tails cracking a star (`Bites.burst`) over its first three
+  cells, and wrapped round a catch. **The Shark's surge** lit across, a crest of foam along its lit side.
+- **Ropes and chains** (`Chains`): the rope lit across with the lay of its strands slanting over it; the Pirate's
+  grappling hook bigger, its tines arcs of six points (four folded); the Gladiator's lasso bolder, lit along its far rim;
+  the Puppeteer's strings without the haze of violet round each (most of what they shaded), a violet glint running out
+  along each; the Chef's hook on a chain of links (`chainLinks`).
+- **What flies free** (`restraint`): **the Warden's manacle** a ring as one band (`ring`: its ink, its iron, its light
+  along its upper left) tumbling, his gold lock plate with its keyhole (`lockPlate`), four links of chain swinging behind
+  (`link`); **his padlock** gold and inked in a ring of eight links spinning round it in the ground plane, those behind
+  drawn before it and those in front after. **The Inquisitor's chain bolt** (`CHN_CROSS`, an `only` row) the gold cross off
+  his rosary, rocking, a ruby where its arms cross, holy lightning crackling off it, on its chain; **his shackles**
+  (`CHN_IRONS`) two irons rimmed in his gold on a short chain, whirling round each other in the ground plane: one for each of
+  the two they catch. **The Sentinel's Suppress** (`CHN_HEX`, an `only` row) a lock of his shield's light: a hexagon glowing
+  at its heart, six small ones orbiting it on a ring of light. **The Puppeteer's chain bolt** (`CHN_PUPPET`) her wooden
+  soldier flung tumbling, blue coat, gold buttons and epaulettes, painted face under a shako, limbs flailing, strings
+  trailing loose; **her Marionette** (`CHN_CONTROL`) her control cross of pale wood turning over its catch, four strings
+  hanging off it to little gold hooks, the thread back to her.
+- **The lasers** (`laserBolt`) are an inked capsule (`capsulePts`: a round head, nearly as wide for most of its length, drawn
+  to a point; a teardrop narrowed too soon and was a dart), its colour deepening to its tail, a pale core and a white-hot
+  one down it, a four-pointed flare on its head and streaks of its speed either side; each its thrower's mark: the
+  Android's red with a ring of force running back down it, his ion shot with lightning crackling round its head
+  (`BOLT_ION`), the Sentinel's teal turning a hexagon of his shield's light round its head (`BOLT_HEX`), the Photon's white
+  gold splitting into a rainbow behind it (`BOLT_PRISM`) and his Prism's three a colour of the rainbow each by which they
+  are (`BOLT_SPECTRUM`, an `only` row: it was the Android's laser), the Cyclops's fat searing beam with rings of heat and
+  flames licking back off it (`Spirits.fire`).
+- **The Railgunner's railgun** a slug inked as one driven down a rail of light that runs straight back off it, coils of
+  force widening behind it (one band each, where a ring was fourteen strokes) and sparks jumping off the rail; **his
+  sniper's beam** a needle on a hairline of light, a scope's glint flashing on its point.
+- **The Cryomancer's ice beam** a big snowflake turning in the ground plane (each arm inked, lit on its upper half, two
+  branches and a white core; a faceted hexagon at its heart; a flare), on a beam of frost narrowing behind it, crystals
+  of ice left glittering; **the Spaceman's** (`drawFreezeRay`, an `only` row) his ray gun's freeze ray, an inked cyan bolt with
+  rings of frost rippling back down it as his zap's do and a small snowflake on its head.
+- **Medusa's gaze** one of her eyes, an inked almond, lids of her green skin, a golden iris with a black slit, blinking under
+  a scowling brow, three of her snakes rearing up off it in an S, wedge heads turned out, tongues flicking; **Petrify** the
+  eye turning to stone (grey lids cracked, stone snakes, a lime iris), chips of stone breaking away. **The blood siphon**
+  (retired) three inked arms of blood spiralling into a dark core.
+
+Each type's look and its light are registered together (`glow` rows and `only`'s colours: the Android's red, the Photon's
+white gold, the Sentinel's teal, the Cyclops's orange, the Railgunner's blue, the Cryomancer's frost, the Spaceman's cyan,
+Medusa's gold and Petrify's lime, the Warden's steel and gold, the Inquisitor's gold, the Sentinel's cyan, the puppet's
+blue), so the ground and the embers are lit in the look's colour; `ProjectileLookTest` holds the four shared types
+(`aSharedBeamOrRestraintIsDrawnAsEachThrowersOwn`) and the Treant's root.
+
+**Measured** back to back (the old `Tethers`, `Chains`, `Beams` and `GLProjectileRenderers` compiled against the new jar and
+put ahead of it on the classpath; `render_bench --types=` the twenty-eight types, each thrown by each of its throwers in turn,
+150 in flight on the Meadow at `--at=60,16 --effects`, 4480x2404, alternated pairs after a 900-frame warm-up): at High (three
+pairs) 83.3 → 77.4 million fragments a frame (the depth pass 38.1 → 32.2, the wall-passers 0.24 → 0.19), frame building
+3.27/3.29/3.40 → 3.23/3.40/3.35 ms of CPU, the GPU's frame 13.40-13.47 → 13.32-13.47 ms; at Low (three pairs) 20.5 → 19.8
+million fragments, 2.81/2.86/3.04 → 2.66/2.78/2.78 ms, the GPU 11.61-12.03 → 11.51-11.77 ms; 2.7-2.8 KB a frame allocated
+either way. Counted (a counting `DrawStream`, 150 of one look, `--types=TYPE@Character`), no look writes more vertices than
+it did and every one fewer indices: all thirty-seven together 38% fewer vertices and 33% fewer indices (the Warden's padlock
+1,106 → 350 vertices an instance, the meat hook 802 → 395, the Bear's arm 736 → 462, the Android's laser 297 → 157, the
+tentacle 695 → 601; the Treant's root as many as the vine it was, 325, the Death Knight's chain 477 → 470 and the Griffin's
+leash 478 → 472 the tightest). By look (150 in flight, the depth pass less its 25.1 million with nothing in flight), all
+thirty-seven shade 487 → 261 million fragments of their own (−46%), the beams and the restraints 21% (the railgun) to 82%
+fewer each; **but the limbs drawn bolder shade more of their own**: the tentacles 8.2 → 11.0 million (+34%), the vines and
+the root +22 to +26%, the Griffin's leash +28%, the tongue +23%, the bandage +13% (a limb's fragments go with its width:
+what to watch). What keeps it there:
+- **No soft glow under any of them**: a laser's three soft strokes and its soft oval, the frost comet's seven soft puffs, a
+  restraint's haze and the strings' violet haze were most of what each shaded. The bloom lights a beam.
+- **A limb is two bands** (its ink, and its body lit across) where it was three or four strokes its whole length, its
+  details at every second or third point, the vine's strand laid on every other point.
+- **Ink filled behind** (`Shafts.fillFat`, a ring's fans, the death hook's spans): a stroke round each part is twice the vertices.
+- **Shapes from tables**: a bolt's capsule (16 points), an eye's almond, a feather's outline, the siphon's spiral.
+
+Tried and thrown out, each for a reason worth keeping:
+- **A limb lit as a gradient from a pale lit edge is washed out**: its lit side is its own colour a little lifted, its
+  shade a half of it, and a thin stripe of light down its back; the pale underside is narrower than a third of it.
+- **Feathers pointed at both ends strung on a cord are diamonds**, then paddles: a feather has a bare quill and vanes
+  widening to a rounded tip, a dark tip.
+- **Links as round discs with a hole are beads** (or buttons with eyes): a link is half again as long as it is wide.
+- **A blossom on a root is a spot**, and knots near its head are eyes: the root's knots stay back from its head.
+- **A beam's flare bigger than the bolt is a star with a tail**: the flare is under the bolt's width.
+- **Snakes standing straight up off an eye with round heads are antennae**, and on stone a snail's: an S, a wedge head
+  turned out, a tongue.
+- **A tether of three points bowed as wide as a limb folds** (`[FOLDED]` at every launch): a short one is laid straight.
+
 ## Every flier is lively (2026-11-13)
 
 `GLProjectileRenderers.draw` gives everything that flies free a cartoon's motion, whatever its
@@ -1411,20 +1525,23 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   one from another is its silhouette and its few big tones. The old rune ring, drawn inside a
   disc, and cloud lobes in the body's own colour behind an inked ellipse were four bolts each,
   all reading as featureless eggs.
-- `laserBolt(kind, …)` — blaster bolt: a short capsule, round at the hitbox and drawn to a
-  point behind, with a dissolving afterglow. Kinds: plain, prismatic fringes (Photon),
-  rings of force pulsing off the head (Cyclops).
-- `railSlug(…)` — a dense dart shedding electromagnetic coil rings that widen and fade
-  behind it (Railgunner).
-- `siphonVortex(kind, …)` — the Vampire's blood siphon as a travelling whirlpool, motes spiralling
-  *into* a dark core, blood dripping off it. (The life and soul drains it also drew are the
-  Revenant's helm and the Lich's phylactery now.)
+- `laserBolt(kind, …)` — blaster bolt: an inked capsule of light, round at the hitbox and drawn to a
+  point behind (`capsulePts`), a white-hot core down it and a flare on its head (*Tethers, chains and
+  beams*). Kinds: a ring of force running back down it (`BOLT_LASER`), lightning round its head
+  (`BOLT_ION`), a hexagon of the Sentinel's light (`BOLT_HEX`), its light splitting into a rainbow
+  behind it (`BOLT_PRISM`), a colour of the rainbow each (`BOLT_SPECTRUM`), rings of heat and flames
+  off it (`BOLT_EYE`).
+- `railSlug(…, sniper)` — the Railgunner's slug driven down a rail of light, coils of force widening
+  behind it and sparks off the rail; `sniper`, a needle on a hairline of light with a scope's glint.
+- `siphonVortex(kind, …)` — the retired blood siphon as a travelling whirlpool, three inked arms of
+  blood spiralling *into* a dark core. (The life and soul drains it also drew are the Revenant's helm
+  and the Lich's phylactery now.)
 - `tether(kind, …)` — a pull tied back to its thrower (see *Pulls are tied to whoever is
-  pulling*): the tentacle (and the Kraken's), the vine (and the Thornweaver's in flower), the
-  Bear's and the Gorilla's arms, the Griffin's leash of feathers to its talons, the death hook on a
+  pulling*): the tentacle (and the Kraken's), the vine (and the Thornweaver's in flower, and the
+  Treant's root, `TETH_ROOT`), the Bear's and the Gorilla's arms, the Griffin's leash of feathers to its talons, the death hook on a
   chain, the Chameleon's tongue, the Mummy's bandage, the Shark on its surge.
-- `gorgonEye(petrify)` — Medusa's gaze as a blinking almond eye with a slit pupil, ringed
-  by crumbling stone.
+- `gorgonEye(petrify)` — Medusa's gaze as one of her eyes, golden with a slit pupil, blinking, three
+  of her snakes rearing off it; `petrify` the eye turning to stone, chips breaking away.
 - `bladeSpinner(kind, …, cut)` — a thrown weapon tumbling, each its thrower's (`WPN_*`: the
   Berserker's axe, the Barbarian's labrys, the Gladiator's, the Skeleton King's jawbone axe and femur,
   the katana, the Paladin's and the Crusader's swords, the cleaver, the Dullahan's falchion, the
@@ -1446,8 +1563,11 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
   roots.
 - `chainProj(kind, …)` — thrown restraint: a pull on a rope or a chain all the way back to the
   thrower's hand — a grappling hook (`CHN_ROPE`), a lasso (`CHN_LASSO`), puppet strings
-  (`CHN_STRING`), a butcher's hook on a chain (`CHN_HOOK`); a tumbling manacle trailing swinging
-  links; a loop of links spinning around a padlock.
+  (`CHN_STRING`), a butcher's hook on a chain (`CHN_HOOK`); and what flies free, each its thrower's:
+  the Warden's manacle trailing its chain (`CHN_SHACKLE`) and his padlock in a ring of links
+  (`CHN_LOCK`), the Inquisitor's cross on its chain crackling (`CHN_CROSS`) and his two irons whirling
+  (`CHN_IRONS`), the Sentinel's lock of hexagons (`CHN_HEX`), the Puppeteer's wooden soldier
+  (`CHN_PUPPET`) and her marionette's control cross (`CHN_CONTROL`).
 - `talonKick(…, barred)`, `jaws(JAW_*, …)`, `clawRake(n, cross, …)`, `scorpionSting(…)`, `goreHorn(HORN_*)` — a
   bird's foot kicking, jaws snapping (the Vampire's, a rat's, a jackal's, the great jaws, the monitor's, the
   salamander's, a beak, a crab's pincer), claw marks, the Scorpion's tail striking, a horn goring (see *Kicks, claws,
@@ -1457,14 +1577,15 @@ a smooth meander is a worm, and kinks small beside the stroke's width are a nood
 **Specialized `draw*` renderers** for one-off projectiles (the scythe, Devour and the bat swarm among them: *The last of the hazes*; Reap and the Crescent Cut: *A cut is a blade of light*): lightning (`lightningBolt(r, g,
 b, heavy, style)` — the colour and the head (`ZAP_*`) are its thrower's: see *Electricity is fixed to
 the ground*; `heavy` is chain lightning's thicker bolt), thunder strike, the holy bolts (`holyBolt(HOLY_*)`),
-the data bolts (`dataBolt(DATA_*)`), grasping dead, frost comet (ice
-beam), the boulders (`boulder(r, ROCK_*)`: a rock of its thrower's rolling and bouncing on its shadow),
+the data bolts (`dataBolt(DATA_*)`), grasping dead, frost comet (the Cryomancer's ice beam) and the
+Spaceman's freeze ray, the boulders (`boulder(r, ROCK_*)`: a rock of its thrower's rolling and bouncing on its shadow),
 the rocket (`rocket(RKT_*)`), the Vampire's bite, bat swarm, the geyser, wail, raise dead, and more. The fireball is an `ORB_FIRE` orb.
 And **76 characters' own looks**: 17 from the crescents (`Songs`, `Winds`, `Surges`, and the Wolf's
 in `Bites`) and 51 from the orbs and rings (`Spirits`, `Necromancy`, `Relics`, `Venoms`, `Arsenal`,
 `Elements`, `Vortices`, `Critters`, `Booms`, and two tethers), each a `draw*` of its own, listed in
 *A projectile is drawn as its thrower's*, and two charms (`Songs`: *Relics and songs*); and 8 for a pull or a strike they shared (`tether`,
-`chainProj`, `talonKick`, `clawRake` in their colours and kinds).
+`chainProj`, `talonKick`, `clawRake` in their colours and kinds); and since the sprite quality pass five beams and
+restraints that were someone else's (*Tethers, chains and beams*).
 
 **The characters' own looks are drawn in a frame** (`Glyphs`): a shape is authored once in glyph
 units about its own centre, and `frame` stamps it — turned, mirrored, scaled, and squashed up the

@@ -388,7 +388,7 @@ object GLProjectileRenderers {
     // ── Original (0-30) ──
     ProjectileType.NORMAL       -> asRenderer(drawRayZap),
     ProjectileType.TENTACLE     -> tether(TETH_TENTACLE, 0.24f, 0.74f, 0.44f),
-    ProjectileType.ICE_BEAM     -> (drawFrostComet _),
+    ProjectileType.ICE_BEAM     -> asRenderer(drawFrostComet),
     ProjectileType.AXE          -> bladeSpinner(WPN_AXE, 0.78f, 0.70f, 0.55f, 30f, cut = 0xFF7A2E),
     ProjectileType.ROPE         -> chainProj(CHN_ROPE, 0.72f, 0.54f, 0.30f, 6f),
     ProjectileType.SPEAR        -> flyingShaft(SHF_SPEAR, 0.95f, 0.82f, 0.42f, 28f),
@@ -517,7 +517,7 @@ object GLProjectileRenderers {
     ProjectileType.BOOMERANG_BLADE -> bladeSpinner(WPN_CURSED, 0.90f, 0.18f, 0.28f, 30f),
     ProjectileType.VORTEX_BOMB     -> asRenderer(drawBlackHole),
     ProjectileType.CHAIN_LIGHTNING_FORK -> lightningBolt(0.38f, 0.82f, 1f, heavy = true, style = ZAP_TESLA),
-    ProjectileType.SNIPER_BEAM     -> railSlug(0.40f, 0.70f, 1f, 11f),
+    ProjectileType.SNIPER_BEAM     -> railSlug(0.40f, 0.70f, 1f, 11f, sniper = true),
     ProjectileType.MOMENTUM_STRIKE -> asRenderer(drawSpiritWolf),
     ProjectileType.LEECH_BOLT      -> asRenderer(drawLichHand),
     ProjectileType.RICOCHET_SHARD  -> flyingShaft(SHF_CHUNK, 0.62f, 0.90f, 1f, 21f),
@@ -550,7 +550,7 @@ object GLProjectileRenderers {
     ProjectileType.SONIC_WAVE_MED    -> asRenderer(drawScreechFeather),
     ProjectileType.THORN_LIGHT       -> flyingShaft(SHF_STAKE, 0.62f, 0.46f, 0.26f, 24f),
     ProjectileType.LASER_HEAVY       -> laserBolt(BOLT_PRISM, 1f, 0.9f, 0.55f, 44f, 10f),
-    ProjectileType.LASER_LIGHT       -> laserBolt(BOLT_LASER, 0.3f, 0.95f, 0.9f, 34f, 7.5f),
+    ProjectileType.LASER_LIGHT       -> laserBolt(BOLT_HEX, 0.3f, 0.95f, 0.9f, 34f, 7.5f),
     ProjectileType.ARROW_HEAVY       -> flyingShaft(SHF_ARROW, 0.95f, 0.72f, 0.32f, 29f),
     ProjectileType.ARROW_LIGHT       -> flyingShaft(SHF_CARROW, 0.95f, 0.72f, 0.32f, 25f),
     ProjectileType.HOLY_BOLT_HEAVY   -> holyBolt(HOLY_STAR),
@@ -589,7 +589,7 @@ object GLProjectileRenderers {
     ProjectileType.THROWING_STAR   -> shuriken(0.72f, 0.74f, 0.82f, 30f, cut = 0xC79BFF, kind = STAR_ASSASSIN),
     ProjectileType.MANTIS_SCYTHE   -> clawRake(1, true, 0f, 13f, 0.5f, 0.88f, 0.32f, 0.92f, 1f, 0.8f, 0.06f, 0.18f, 0.04f, RAKE_SPARKS),
     ProjectileType.CARD_HEAVY      -> bladeSpinner(WPN_SPADE, 0.92f, 0.25f, 0.32f, 26f, 0.22),
-    ProjectileType.CHAIN_BOLT_HEAVY -> chainProj(CHN_SHACKLE, 0.62f, 0.64f, 0.72f, 5.5f),
+    ProjectileType.CHAIN_BOLT_HEAVY -> chainProj(CHN_PUPPET, 0.62f, 0.64f, 0.72f, 5.5f),
     // The Gladiator's rope, a type of its own for the hold on its catch: the lasso it always was
     ProjectileType.LASSO           -> chainProj(CHN_LASSO, 0.72f, 0.54f, 0.30f),
     // The MMO's mobs' blows (design/mmo.md, *Mobs*): the type each was made from, in the colours of
@@ -646,14 +646,14 @@ object GLProjectileRenderers {
     ProjectileType.LULLABY         -> asRenderer(drawLullaby),
     ProjectileType.DIVINE_JUDGMENT -> holyBolt(HOLY_WINGS),
     ProjectileType.PINNING_SPEAR   -> flyingShaft(SHF_SPEAR, 0.95f, 0.82f, 0.42f, 28f),
-    ProjectileType.SHACKLES        -> chainProj(CHN_LOCK, 0.52f, 0.54f, 0.62f, 6f),
-    ProjectileType.ION_SHOT        -> laserBolt(BOLT_LASER, 0.35f, 0.82f, 1f, 40f, 9f),
+    ProjectileType.SHACKLES        -> chainProj(CHN_IRONS, 0.52f, 0.54f, 0.62f, 6f),
+    ProjectileType.ION_SHOT        -> laserBolt(BOLT_ION, 0.35f, 0.82f, 1f, 40f, 9f),
     ProjectileType.LAG_SPIKE       -> asRenderer(drawLagSpike),
     ProjectileType.PIN_DOWN        -> talonKick(0.36f, 0.44f, 0.6f, 0.9f, 0.88f, 0.8f, 0.75f, 0.88f, 1f, barred = true),
     ProjectileType.RIDDLE          -> asRenderer(drawRiddleEye),
     ProjectileType.BINDING_TALISMAN -> asRenderer(drawOfuda),
     ProjectileType.SERPENT_STRIKE  -> asRenderer(drawFireVenomHelix),
-    ProjectileType.MARIONETTE      -> chainProj(CHN_STRING, 0.8f, 0.6f, 1f),
+    ProjectileType.MARIONETTE      -> chainProj(CHN_CONTROL, 0.8f, 0.6f, 1f),
     ProjectileType.WILD_CARD       -> bladeSpinner(WPN_JOKER, 0.95f, 0.78f, 0.25f, 28f, 0.22),
     ProjectileType.DEATH_COIL      -> energyBolt(0.45f, 0.85f, 0.35f, 24f, ORB_COIL),
     ProjectileType.METEOR          -> energyBolt(1f, 0.55f, 0.2f, 30f, ORB_METEOR),
@@ -741,6 +741,32 @@ object GLProjectileRenderers {
   only(CharacterId.Kraken, ProjectileType.TENTACLE, tether(TETH_KRAKEN, 0.2f, 0.27f, 0.62f), 0x6B8CFF)
   only(CharacterId.Gorilla, ProjectileType.GRAB, tether(TETH_HAND, 0.3f, 0.3f, 0.34f), 0xB8B8C8)
   only(CharacterId.Thornweaver, ProjectileType.VINE_WHIP, tether(TETH_BLOSSOM, 0.30f, 0.62f, 0.20f), 0xFF9ECC)
+  // the Treant's Root Pull is a root of its own bark, where it was the Druid's vine
+  only(CharacterId.Treant, ProjectileType.VINE_WHIP, tether(TETH_ROOT, 0.5f, 0.34f, 0.18f), 0xC79A5C)
+
+  // ── Beams and restraints, each its thrower's (Beams, Chains) ──
+  glow(ProjectileType.LASER, 0xFF4433)            // the Android's red
+  only(CharacterId.Photon, ProjectileType.LASER, laserBolt(BOLT_SPECTRUM, 1f, 0.9f, 0.55f, 40f, 9f), 0xFFF0C0) // his Prism, a colour each
+  glow(ProjectileType.LASER_HEAVY, 0xFFE8A6)       // the Photon's white gold
+  glow(ProjectileType.LASER_LIGHT, 0x4DF2E6)       // the Sentinel's
+  glow(ProjectileType.EYE_BEAM, 0xFF7A26)          // the Cyclops's searing beam
+  glow(ProjectileType.RAILGUN, 0x66B3FF)
+  glow(ProjectileType.SNIPER_BEAM, 0x7AC2FF)
+  glow(ProjectileType.ICE_BEAM, 0xB8E6FF)          // the Cryomancer's frost
+  only(CharacterId.Spaceman, ProjectileType.ICE_BEAM, asRenderer(drawFreezeRay), 0x66E6FF) // his ray gun's freeze ray
+  glow(ProjectileType.STONE_GAZE, 0xFFD133)        // Medusa's golden eye
+  glow(ProjectileType.PETRIFY, 0xCCFF66)
+  glow(ProjectileType.CHAIN_BOLT, 0xD6DAE6)        // the Warden's steel
+  only(CharacterId.Inquisitor, ProjectileType.CHAIN_BOLT, chainProj(CHN_CROSS, 1f, 0.78f, 0.22f), 0xFFC94A) // his cross
+  glow(ProjectileType.LOCKDOWN_CHAIN, 0xFAC238)    // the Warden's gold padlock
+  only(CharacterId.Sentinel, ProjectileType.LOCKDOWN_CHAIN, chainProj(CHN_HEX, 0.4f, 0.86f, 1f), 0x66DBFF) // his shield's light
+  glow(ProjectileType.SHACKLES, 0xFFC94A)          // the Inquisitor's gold
+  glow(ProjectileType.CHAIN_BOLT_HEAVY, 0x6B8CF0)  // the Puppeteer's soldier's blue coat
+  glow(ProjectileType.MEAT_HOOK, 0xDDE3EE)
+  glow(ProjectileType.ROPE, 0xD9B880)              // the Pirate's
+  glow(ProjectileType.TENTACLE, 0x5CE0A0)          // the Spaceman's
+  glow(ProjectileType.VINE_WHIP, 0x8CE05C)         // the Druid's
+  glow(ProjectileType.DEATH_GRIP, 0xB38CFF)
   glow(ProjectileType.LASSO, 0xD9B880)            // the Gladiator's
   only(CharacterId.Puppeteer, ProjectileType.ROPE, chainProj(CHN_STRING, 0.8f, 0.6f, 1f), 0xB880FF)
   glow(ProjectileType.GRAB, 0xD9A066)             // the Bear's
