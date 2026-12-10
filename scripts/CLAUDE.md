@@ -78,8 +78,29 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     it. The first pass sprinkled little flowers and light flecks on every grass tile, and in game
     the meadow read as confetti. No crumbs either: specks of a pixel or two (on the path, the sand,
     the snow) read as noise beside the characters' clean shapes; a few pebbles or ripples a tile do
-    the job. And a detail that one variant has alone sits at the same spot in every tile of it, which
-    the renderer picks by position: a lone white flower on a grass variant was a grid of dots.
+    the job. And a detail that one variant has alone sits at the same spot in every tile of it: a
+    lone white flower on a grass variant was a grid of dots.
+  - **A ground's variants are scattered** (`Tile.variantAt` for every ground, and open space's
+    skies: `Tile.scattered`, which `tile_gallery.py` mirrors; 2026-12-10). By the rule a town's
+    walls keep, a cell and the one a step down the screen from it, (x + 1, y + 1), were always the
+    same variant, so a field of any ground was its four tiles in upright stripes, each mark of one
+    repeated straight down the screen at every cell (a beach's starfish stood in columns).
+    `TileTest` holds it. The deck's plates and the star paving pick theirs as before.
+  - **What a ground is drawn with** (the ground's kit in `generate_tiles.py`, 2026-12-10: new helpers
+    beside the old `tuft` and `pebble`, which props still draw with): *lays* (`_lay`,
+    `_lays`), a few big soft patches a few levels off the ground's own tone, one lit where the sun
+    falls and one deeper where it is worn, damp or lusher, somewhere else in each variant, which is
+    what makes it read as a painted surface rather than a flat fill; and what lies or grows in it
+    drawn whole, as a prop is but smaller and uninked: a clump of grass (`_clump`: its shadow, the
+    blades behind a shade darker than those in front), a stone or a clod (`_stone_lying`: its
+    shadow, its lit top, its shaded side), a leaf or a maple leaf lying with its fold and its shadow,
+    a cushion of moss or heather lit on its crown (`_cushion`), a ripple of sand or snow (`_wind_ripple`:
+    a lit crest over its lee, tapering), a crack with its far lip lit (`_crackline`), a posy of
+    flowers in its leaves (`_posy`). What that taught: a clump with its contact shadow reads as
+    standing in the ground where the old tuft read as a mark on it; two or three a cell is enough
+    (five, with lays, was busy round the characters); a lay's edge is cel-hard, so it is lobed and
+    only a few levels off, or it is a pale ellipse; pebbles a pixel or two lighter than the dirt were
+    a sprinkle of dots in game, so they are few, the size of a clod and near the dirt's own tone.
 - Props can be drawn bigger than they are authored (`PROP_SCALE`, through `PropDraw`), which scales
   about the prop's foot but leaves line weights alone, so every prop is inked at the same weight.
 - **The space maps' tiles** follow the same rules. The deck (`circuit`) is plates two cells across:
@@ -313,9 +334,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   `STORM_SLATE` and `ROD_BRASS`; hold the old columns to the last commit's atlas (`git show
   HEAD:sprites/tiles.png`) byte for byte once everything is drawn, not to a copy taken partway.
   - **`cloud`** (118) is the sea the Aerie's peaks stand in, a pool flown over as water is, still (its four
-    frames four stillnesses picked by position, `STILL_POOLS`): a step under white, a faint swell lit from
-    above or a soft hollow beside one on three of them, the fourth plain, all of it a few levels off its
-    colour, nothing inked and nothing near its edges. It is most of its zone, so it is as quiet as a ground:
+    frames four stillnesses picked by position, `STILL_POOLS`): a step under white, billows of it lit along
+    their crowns with a soft hollow of shade under their far side on three of them, a faint swell on the
+    fourth, all of it a few levels off its colour, nothing inked and nothing near its edges. It is most of its zone, so it is as quiet as a ground:
     with its hollows darker and more of them, a sea of it was a sprinkle of grey dashes. It has a layer of
     its own (`GroundEdges`), the lowest but open space's, and **whatever ground meets it stands on a drop of
     bare rock** that the game draws (render/CLAUDE.md, *Where two kinds of ground meet*): the tile has no edge
@@ -344,8 +365,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **`sakura`** (123) is the round tree in blossom, a prop on grass: its crown sakura pink, deep pink, pale
     pink or white on a dark trunk, inked as every tree is so that a crown as pale as that holds beside the
     green ones, its four looks scattered (`Tile.Sakura.variantAt`): by the usual rule an orchard was one colour.
-  - **`petals`** (124) is grass strewn with fallen petals, a detail of grass (`GroundEdges.detailOf`): nine drifts
-    in two pinks, loose petals between them and a tuft of grass, uninked, a fifth to a quarter of the diamond
+  - **`petals`** (124) is grass strewn with fallen petals, a detail of grass (`GroundEdges.detailOf`): six or
+    seven drifts, each a soft pink with petals of two pinks heaped on it and its shadow on the grass, loose petals
+    between them and a clump of grass, uninked, a fifth to a quarter of the diamond
     pink, so a swathe of it is pink from a screen away (a drift or two a cell was a meadow with specks in it).
     **Each mark is placed by what it really reaches** (`spots`' box round a drift's side lobes and the petals
     tossed over it, a petal's tilt), no further out than 0.86 of the way to the edge: placed by its middle at
@@ -377,8 +399,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   (its colours are `ASPHALT_*`, `TOWER_*`, `WINDOW_*`, `ROOF_FELT`, `NEON_*`, `VEND_*`, `RACK_BODY`,
   `CONTAINER_COLOURS` and `COOLANT_*`). Drawn for the night: what reads from a screen away is the lit windows and
   the neon against dark asphalt.
-  - **`asphalt`** (131) is the Metropolis's plain ground, wet, near black: a faint sheen where a light lies on
-    the wet, a seam, nothing else, the quietest and darkest ground in the game, so everything reads on it and the
+  - **`asphalt`** (131) is the Metropolis's plain ground, wet, near black: a sheen where a light lies on the
+    wet, a puddle faintly the colour of a sign (magenta, cyan) on two of its four and a seam mended with a strip
+    of tar on the others, nothing else, the quietest and darkest ground in the game, so everything reads on it and the
     city's own lights colour it. It has a layer of its own (`GroundEdges`), over the two pavings and under ice,
     with an ink line and no riser or shore: flagstones and cobbles worn through it and the deck's plate under it
     meet it in the soft edge every ground with a layer has.
@@ -479,6 +502,28 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   (a vent blistering and bursting), on about a cell in five: a lake of it is more cells than there
   are overlays to go round, and its tile is calmer for the same reason, slow swirls and one plate of
   crust (two plates and a hot spot a cell were confetti over a lake).
+- **A pool that animates has nothing on it that stays put** (2026-12-10). Its four frames are a
+  cycle each cell is at its own place in (`TerrainPainter`), and a 4-frame cycle is a second, a frame
+  a quarter of a second with no blend between: whatever is in all four frames is on every cell of a
+  lake, so a lay on water was a lattice of blots, and whatever moves far between frames flickers. So
+  water's and the deep's crests each rise, stand, break and go flat in turn, a crest a step behind
+  the last, drifting a pixel a frame, with a glint winking on the lake's first (none on the deep: a
+  glint a cell was static; and the deep's crests at six tenths of the lake's contrast, since at the
+  lake's, projectiles over it measured 4 to 6 points weaker in the render audit); the coolant's swirls drift and curl over their own shade and its bubble
+  rises and bursts; and lava's plate of crust has a cycle of its own (its crack dim, glowing, the
+  plate broken in two along it, the halves sinking apart), so a lake shows every stage of it at once
+  instead of one plate stamped on every cell. The still pools (open space, the black water, the
+  cloud) are variants picked by position, and may have lays.
+- **Cobbles are setts laid in courses that run on into the next cell** (`_cobble`, 2026-12-10):
+  four courses a cell along world x, each half a sett along from the last, a sett crossing a cell's
+  edge the same in all four variants (its tone by where it lies in its course) and only the setts
+  wholly inside a cell changing with the variant, as a field's rows do. Kept off the cell's edge,
+  as they were, each cell's nine stones sat in a margin of mortar, a grid of doubled joints over a
+  square; and pale stones in dark mortar were the busiest ground in the game, so the setts are a
+  shade under the paving's colour and the mortar only a step under them. They keep the old cobbles'
+  mean tone: a step paler, projectiles on them under a bright sky measured 4 points weaker in the
+  render audit (and traps under the night's grade stronger). A paving's tile is held to no colour at its edge (`GroundEdgesTest`'s
+  `paved`), which is what lets a sett cross it.
 - **Judge a change in the gallery, then in the game.** `tile_gallery.py` writes a contact sheet,
   each tile as a patch in a field (seams and grids show up here; a patch of rock is drawn as the
   game draws a mass of it), little scenes with characters

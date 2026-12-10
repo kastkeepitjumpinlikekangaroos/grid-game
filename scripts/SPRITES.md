@@ -1136,6 +1136,12 @@ spindly and interchangeable, and the roster lost its charm. Do not shrink the he
 fantasy MMO's dress adds is on the body the rig already has: a `build` of 1.15 to 1.3 for anyone in
 plate, and gear drawn over it.
 
+**The ground they stand on is the same style turned down** (scripts/CLAUDE.md, *Tile Sprites*, *What a
+ground is drawn with*): flat tones and one hard shadow, the light from the upper left, but uninked, a few
+levels off its own colour, and what stands in it (a clump of grass, a stone, a leaf) small and whole with its
+contact shadow, a few to a cell. A figure reads on it by its ink and its silhouette, so the ground keeps its
+darks and its brights well inside the figures' and its marks under their size.
+
 What the first redraw taught (the Gladiator, 2026-12-04):
 
 - **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four

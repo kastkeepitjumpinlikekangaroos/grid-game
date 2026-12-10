@@ -13,7 +13,8 @@ What the four rows are depends on the tile's form (TileForm in Tile.scala,
 mirrored in TILES below):
 
 - GROUND  walkable floor. Four *variants*; the renderer picks one by position,
-          so a field of grass isn't one tuft stamped over and over.
+          scattered (Tile.variantAt), so a field of grass isn't one tuft stamped
+          over and over, nor four tiles in upright stripes.
 - POOL    water, lava: level with the ground, can't be walked on. Four
           *animation frames*, cycled with a per-cell offset.
 - BLOCK   walls, cliffs, the void: a solid box that fills its cell. Four
@@ -234,18 +235,6 @@ def hard_mask(h):
     return _masks[h]
 
 
-def scatter(r, n, lo=0.2, hi=0.8, gap=0.24, tries=400):
-    """Up to n points on a tile's square, kept `gap` apart and off its edges."""
-    pts = []
-    for _ in range(tries):
-        if len(pts) >= n:
-            break
-        u, v = r.uniform(lo, hi), r.uniform(lo, hi)
-        if all((u - a) ** 2 + (v - b) ** 2 >= gap * gap for a, b in pts):
-            pts.append((u, v))
-    return pts
-
-
 def spots(r, n, rx, up, down, gap=10.0, lim=0.74, taken=None, tries=600):
     """Up to n places on a tile's diamond, in cell pixels, for details that reach rx either side of
     their point, `up` above it and `down` below it: each wholly inside the diamond (no nearer its
@@ -311,15 +300,62 @@ def pebble(d, x, y, rx, ry, col, line=True):
         line=line, lw=0.7)
 
 
-def twinkle(d, x, y, rad, col=(255, 255, 255)):
-    if rad > 0.3:
-        sparkle(d, x, y, rad, col)
+# ---------------------------------------------------------------------------
+# The ground's kit (2026-12-10): what every ground and pool is drawn with
+# ---------------------------------------------------------------------------
+#
+# A ground covers most of the screen and everyone has to read on it, so it is drawn quiet but finished:
+# - lays: a few big soft patches a few levels off its own tone (where the sun falls, where it is worn, damp or
+#   lusher), a size bigger than anything standing on it, which is what makes it read as a painted surface rather
+#   than a flat fill, and its marks as lying in it rather than stamped on it;
+# - a few things lying or growing in it, each drawn whole, as the props are but smaller and uninked: a lit side
+#   and a shaded one, a contact shadow under whatever stands up out of it, three pixels and more across (crumbs
+#   of a pixel or two were noise beside the characters' clean shapes);
+# - its own colour to its edge: nothing nearer the diamond's edge than `spots`' `lim` of the way out to it.
+# These are new helpers beside the old `tuft` and `pebble`, which props still draw with.
+
+def _lay(d, x, y, rx, ry, col, r, lobes=2):
+    """A soft patch of a tone lying on the ground: an oval and lobes off it, flattened as the ground is seen,
+    uninked, reaching no further than (rx, ry) from (x, y)."""
+    Ell(x, y, rx * 0.66, ry * 0.7).draw(d, fill=col)
+    a0 = r.uniform(0, math.pi * 2)
+    for i in range(lobes):
+        a = a0 + i * (math.pi * 2 / lobes) + r.uniform(-0.5, 0.5)
+        k = r.uniform(0.75, 1.0)
+        Ell(x + math.cos(a) * rx * 0.44, y + math.sin(a) * ry * 0.38, rx * 0.54 * k, ry * 0.58 * k).draw(d, fill=col)
 
 
-def wave(d, x, y, w, col, lw=1.2, amp=0.9):
-    """A short ~ stroke lying on the surface of water."""
-    pts = [(x - w * 0.5 + w * i / 8.0, y + math.sin(i / 8.0 * math.pi * 2) * amp) for i in range(9)]
-    stroke(d, pts, lw, col)
+def _lays(d, r, base, n_lit, n_deep, lit_k=0.3, deep_k=0.28, size=1.0, taken=None, lim=0.8):
+    """A ground's lays: `n_lit` a little lighter than `base` (toward its own lit tone) and `n_deep` a little
+    deeper (toward its shade), each somewhere else, kept apart. Returns where they lie."""
+    taken = [] if taken is None else taken
+    out = []
+    for (n, col) in ((n_lit, mix(base, lit(base, 1.0), lit_k)), (n_deep, mix(base, shade(base, 1.0), deep_k))):
+        for (x, y) in spots(r, n, 15.0 * size, 6.2 * size, 6.2 * size, gap=22.0 * size, lim=lim, taken=taken):
+            _lay(d, x, y, 14.0 * size * r.uniform(0.85, 1.05), 5.8 * size * r.uniform(0.85, 1.05), col, r, lobes=3)
+            out.append((x, y))
+    return out
+
+
+def _clump(d, x, y, base, k=1.0, lean=0.0, flip=1, tall=1.0, back_k=0.72, front_k=0.36):
+    """A clump of grass standing out of the ground: a contact shadow, three blades behind a shade darker than
+    `base`, three in front a little darker, all tapering and leaning apart. About 11 by 8 pixels at k = 1."""
+    Ell(x + 0.6 * k, y + 0.5 * k, 5.4 * k, 1.6 * k).draw(d, fill=mix(base, shade(base, 1.0), 0.5))
+    back, front = shade(base, back_k), shade(base, front_k)
+    for (blades, col) in ((((-3.0, -2.6, 5.6), (-0.4, -0.6, 8.2), (2.6, 2.8, 6.2)), back),
+                          (((-1.8, -1.8, 6.4), (1.0, 1.2, 7.4), (3.6, 3.4, 4.4)), front)):
+        for (bx, dx, h) in blades:
+            h *= tall
+            Limb([(x + flip * bx * k, y), (x + flip * (bx + dx * 0.3) * k, y - h * 0.55 * k),
+                  (x + flip * (bx + dx + lean) * k, y - h * k)], [1.25 * k, 0.95 * k, 0.2], cap=False).draw(d, fill=col)
+
+
+def _stone_lying(d, x, y, rx, ry, col, k=1.0):
+    """A stone lying in the ground, drawn whole and uninked: a contact shadow along its foot, its body, its lit
+    top toward the light (upper left) and its shaded side away from it."""
+    Ell(x + 0.5 * k, y + ry * 0.45, rx * 1.02, ry * 0.8).draw(d, fill=shade(col, 1.25))
+    cel(d, Ell(x, y, rx, ry), col, sh=(rx * 0.32, ry * 0.5), tone=shade(col, 0.75), line=False)
+    Ell(x - rx * 0.28, y - ry * 0.32, rx * 0.5, ry * 0.38).draw(d, fill=lit(col, 0.6))
 
 
 # ---------------------------------------------------------------------------
@@ -331,166 +367,251 @@ def ground_fill(d, col):
 
 
 def _grass(d, f, r, base=GRASS):
+    """A meadow's turf: its own green to its edge, a lay of it lit by the sun and a lay a shade lusher, somewhere
+    else in each of the four, and a few clumps of grass standing in it, each with its shadow. Nothing in flower,
+    no pale fleck: a detail that bright was a grid of dots across a field."""
     ground_fill(d, base)
-    dark = shade(base, 0.55)
-    # Tufts only. A flower or a pale fleck on one variant sits at the same spot in every tile
-    # of it, and the renderer picks variants by position: in game they were a grid of dots
-    n = (2, 2, 3, 2)[f]
-    for (u, v) in scatter(r, n, gap=0.34):
-        x, y = iso(u, v)
-        tuft(d, x, y, dark, r.uniform(0.95, 1.2))
+    _lays(d, r, base, 1, 1, lit_k=0.26, deep_k=0.26)
+    for i, (x, y) in enumerate(spots(r, (2, 2, 3, 2)[f], 6.0, 8.6, 1.8, gap=19.0, lim=0.86)):
+        _clump(d, x, y, base, r.uniform(0.75, 1.05), r.uniform(-0.8, 0.8), (1, -1)[i % 2])
 
 
 def _grass_tile(d, f, r):
     _grass(d, f, r)
 
 
+def _posy(d, x, y, col, k, n=3, base=GRASS, center=(255, 206, 80)):
+    """A clump of flowers in the grass: its shadow, a few leaves, and `n` blooms of one colour in a posy, inked as
+    the characters' flowers are."""
+    Ell(x + 0.6 * k, y + 1.6 * k, 6.2 * k, 1.8 * k).draw(d, fill=mix(base, shade(base, 1.0), 0.5))
+    for (lx, ly, ang) in ((-3.4, 1.4, 196), (3.2, 1.2, 344), (0.6, 1.8, 268)):
+        leaf(d, x + lx * k, y + ly * k, ang, 4.4 * k, 2.3 * k, shade(base, 0.45), vein=False)
+    for (bx, by) in ((-2.4, -0.2), (2.3, -0.8), (0.1, -2.6), (0.5, 1.0))[:n]:
+        bloom(d, x + bx * k, y + by * k, col, 1.18 * k, center)
+
+
+FLOWER_POSIES = ((FLOWER_PINK, FLOWER_YELLOW), (FLOWER_WHITE, FLOWER_LILAC), (FLOWER_YELLOW, FLOWER_BLUE),
+                 (FLOWER_ORANGE, FLOWER_PINK))
+
+
+def _leaf_lying(d, x, y, ang, ln, col, ground):
+    """A leaf lying on the ground: the shadow it casts, a pointed oval, the half away from the light a shade darker
+    (the fold of its midrib), uninked (that small, inked, it is a ring)."""
+    w = ln * 0.52
+    upper = [(ln * (t - 0.5), -w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.2, 0.4, 0.6, 0.8)]
+    lower = [(ln * (t - 0.5), w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.8, 0.6, 0.4, 0.2)]
+
+    def lying(pts, dx=0.0, dy=0.0):
+        return Poly([(x + px + dx, y + py * 0.62 + dy) for (px, py) in xform(pts, 0.0, 0.0, ang)])
+    outline = [(-ln / 2.0, 0.0)] + upper + [(ln / 2.0, 0.0)] + lower
+    lying(outline, 0.7, 0.8).draw(d, fill=mix(ground, shade(ground, 1.0), 0.5))
+    lying(outline).draw(d, fill=col)
+    lying([(-ln / 2.0, 0.0), (ln / 2.0, 0.0)] + lower).draw(d, fill=shade(col, 0.6))
+
+
+def _cushion(d, x, y, col, k, r, lit_k=0.35, shade_k=0.55, ground=None):
+    """A low cushion of something growing (moss, heather): its shadow, a mass of round lobes, its lee a shade darker,
+    its crown lit."""
+    if ground is not None:
+        Ell(x + 0.8 * k, y + 1.2 * k, 7.2 * k, 2.2 * k).draw(d, fill=mix(ground, shade(ground, 1.0), 0.5))
+    parts = [Ell(x, y, 4.6 * k, 2.5 * k), Ell(x - 3.6 * k, y + 0.6 * k, 3.0 * k, 1.8 * k),
+             Ell(x + 3.7 * k, y + 0.5 * k, 2.9 * k, 1.7 * k), Ell(x - 1.4 * k, y - 1.5 * k, 2.8 * k, 1.6 * k),
+             Ell(x + 1.8 * k, y - 1.2 * k, 2.6 * k, 1.5 * k)]
+    blob(d, parts, col, sh=(1.0 * k, 1.1 * k), tone=shade(col, shade_k), line=False)
+    for (cx, cy, rx, ry) in ((-1.6, -1.8, 1.7, 0.8), (1.6, -1.5, 1.5, 0.7), (-3.9, 0.1, 1.3, 0.6)):
+        Ell(x + cx * k, y + cy * k, rx * k, ry * k).draw(d, fill=lit(col, lit_k))
+
+
 def _flowers(d, f, r):
+    """A meadow in flower: the grass's own green to its edge (a detail of it: GroundEdges.detailOf), a lay of it lit,
+    a clump of grass, and two posies of flowers of two colours, each three or four blooms in its own leaves. Posies,
+    not single flowers: a flower a spot was confetti from a screen away."""
     ground_fill(d, GRASS)
-    dark = shade(GRASS, 0.55)
-    palettes = ((FLOWER_PINK, FLOWER_YELLOW, FLOWER_WHITE), (FLOWER_YELLOW, FLOWER_ORANGE, FLOWER_WHITE),
-                (FLOWER_BLUE, FLOWER_WHITE, FLOWER_LILAC), (FLOWER_PINK, FLOWER_LILAC, FLOWER_YELLOW))[f]
-    for (u, v) in scatter(r, 2, gap=0.3):
-        x, y = iso(u, v)
-        tuft(d, x, y, dark, 0.9)
-    pts = scatter(r, (2, 2, 3, 2)[f], lo=0.25, hi=0.75, gap=0.36)
-    for i, (u, v) in enumerate(pts):
-        x, y = iso(u, v)
-        # a pair of leaves under each flower
-        Ell(x - 2.6, y + 1.8, 2.6, 1.2).draw(d, fill=shade(GRASS, 0.9))
-        Ell(x + 2.6, y + 1.8, 2.6, 1.2).draw(d, fill=shade(GRASS, 0.9))
-        bloom(d, x, y - 0.8, palettes[i % 3], r.uniform(1.35, 1.55))
+    _lays(d, r, GRASS, 1, 0, lit_k=0.34)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 2, 7.4, 6.0, 3.4, gap=24.0, lim=0.82, taken=taken)):
+        _posy(d, x, y, FLOWER_POSIES[f][i], r.uniform(0.95, 1.1), (3, 4)[(i + f) % 2])
+    for (x, y) in spots(r, 1, 6.0, 8.6, 1.8, gap=16.0, lim=0.86, taken=taken):
+        _clump(d, x, y, GRASS, r.uniform(0.85, 1.0))
+
+
+def _pebbles(d, r, n, taken, tones, size=1.0, lim=0.86, gap=13.0):
+    """A few stones lying in the ground (`_stone_lying`), kept apart and off the edge, in turn of `tones`."""
+    for i, (x, y) in enumerate(spots(r, n, 3.4 * size, 2.2 * size, 2.8 * size, gap=gap, lim=lim, taken=taken)):
+        k = size * r.uniform(0.85, 1.15)
+        _stone_lying(d, x, y, 2.9 * k, 1.8 * k, tones[i % len(tones)], k)
+
+
+def _crackline(d, r, x, y, ln, col, lit_col=None, lw=0.9, a=None, forks=1):
+    """A crack lying in the ground: a jagged line, its lip lit along the side toward the light, a fork off it."""
+    a = r.uniform(-0.45, 0.45) if a is None else a
+    ca, sa = math.cos(a), math.sin(a)
+    pts = []
+    for i in range(6):
+        t = i / 5.0 - 0.5
+        j = 0.0 if i in (0, 5) else r.uniform(0.05, 0.11) * ln * (1 if i % 2 else -1)
+        pts.append((x + ca * ln * t - sa * j, y + (sa * ln * t + ca * j) * 0.5))
+    if lit_col is not None:
+        stroke(d, [(px, py + 0.75) for (px, py) in pts], lw * 0.9, lit_col)
+    stroke(d, pts, lw, col)
+    for k in range(forks):
+        px, py = pts[(2, 3, 1)[k % 3]]
+        b = a + (1 if k % 2 == 0 else -1) * r.uniform(0.7, 1.1)
+        bl = ln * r.uniform(0.22, 0.3)
+        stroke(d, [(px, py), (px + math.cos(b) * bl, py + math.sin(b) * bl * 0.5)], lw * 0.8, col)
 
 
 def _path(d, f, r):
+    """A trodden path, packed earth: its own colour to its edge, a lay of it worn paler and one a shade deeper,
+    somewhere else in each of the four, two or three pebbles lying in it, each with its lit top and its shadow, and a
+    crack across one of the four. Specks of a pixel or two were crumbs beside the characters."""
     ground_fill(d, PATH)
-    for (u, v) in scatter(r, (2, 3, 2, 2)[f], gap=0.32):
-        x, y = iso(u, v)
-        pebble(d, x, y, r.uniform(1.9, 2.6), r.uniform(1.2, 1.6), mix(PATH, (186, 150, 108), 0.6), line=False)
+    _lays(d, r, PATH, 1, 1, lit_k=0.42, deep_k=0.34)
+    taken = []
+    _pebbles(d, r, (2, 3, 2, 2)[f], taken, (mix(PATH, (172, 146, 120), 0.6), mix(PATH, (204, 176, 140), 0.6)))
     if f == 3:
-        x, y = iso(0.45, 0.5)
-        stroke(d, [(x - 5, y + 1), (x - 1, y - 0.5), (x + 4, y + 0.6)], 0.9, shade(PATH, 0.6))
+        for (x, y) in spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.8, taken=taken):
+            _crackline(d, r, x, y, 15.0, shade(PATH, 0.75), lit(PATH, 0.35), 0.85)
 
 
 def _dirt(d, f, r):
+    """Bare earth: its own brown to its edge, a damp lay a shade deeper and a dry one paler, clods of it lying in it
+    (its own colour, lit on top), a grey pebble, and a crack in one of the four."""
     ground_fill(d, DIRT)
-    for (u, v) in scatter(r, (3, 2, 2, 3)[f], gap=0.3):
-        x, y = iso(u, v)
-        pebble(d, x, y, r.uniform(1.8, 2.6), r.uniform(1.2, 1.6), mix(DIRT, (150, 140, 132), 0.55), line=False)
+    _lays(d, r, DIRT, 1, 1, lit_k=0.32, deep_k=0.34)
+    taken = []
+    for (x, y) in spots(r, (2, 2, 3, 2)[f], 3.6, 2.4, 2.6, gap=12.0, lim=0.86, taken=taken):
+        k = r.uniform(0.9, 1.2)
+        _stone_lying(d, x, y, 3.0 * k, 1.9 * k, mix(DIRT, lit(DIRT, 1.0), 0.25), k)
+    _pebbles(d, r, 1, taken, (mix(DIRT, (150, 140, 132), 0.55),))
     if f == 2:
-        x, y = iso(0.5, 0.45)
-        stroke(d, [(x - 6, y), (x - 2, y - 1.2), (x + 1, y - 0.2), (x + 5, y - 1.4)], 1.0, shade(DIRT, 0.9))
+        for (x, y) in spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.8, taken=taken):
+            _crackline(d, r, x, y, 15.0, shade(DIRT, 0.8), lit(DIRT, 0.3), 0.9)
+
+
+def _wind_ripple(d, x, y, w, base, k=1.0, amp=1.4, crest_k=0.6, lee_k=0.42):
+    """A ripple the wind left in sand or snow: an arch lying across the ground, its crest lit and the lee under it in
+    shade, both tapering to nothing at its ends."""
+    n = 10
+    pts = [(x - w / 2.0 + w * i / float(n), y - amp * k * math.sin(math.pi * i / float(n))) for i in range(n + 1)]
+    taper = [0.15 + 0.85 * math.sin(math.pi * i / float(n)) ** 0.6 for i in range(n + 1)]
+    Limb([(px, py + 1.05 * k) for (px, py) in pts], [t * 0.95 * k for t in taper], cap=False).draw(
+        d, fill=mix(base, shade(base, 1.0), lee_k))
+    Limb(pts, [t * 0.62 * k for t in taper], cap=False).draw(d, fill=mix(base, lit(base, 1.0), crest_k))
 
 
 def _sand(d, f, r):
+    """Beach sand: pale to its edge, a damp lay a shade deeper and a dry one paler, two ripples the wind left (a lit
+    crest, a shaded lee), and in one of the four a small pink shell. A starfish on a cell in four stood in a grid
+    across a beach: what the tide leaves is the shells' own ground."""
     ground_fill(d, SAND)
-    light = lit(SAND, 0.9)
-    for (u, v) in scatter(r, 2, gap=0.34):
-        x, y = iso(u, v)
-        pts = arc_pts(x, y + 3.5, 6.0, 3.0, 205, 335, 8)
-        stroke(d, pts, 0.9, light)
+    _lays(d, r, SAND, 1, 1, lit_k=0.5, deep_k=0.3)
+    taken = []
+    for (x, y) in spots(r, 2, 9.0, 2.2, 2.0, gap=11.0, lim=0.84, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(15.0, 18.0), SAND, r.uniform(0.9, 1.1), crest_k=0.75, lee_k=0.32)
     if f == 1:
-        x, y = iso(0.58, 0.42)
-        _shell(d, x, y)
-    elif f == 3:
-        x, y = iso(0.4, 0.58)
-        _starfish(d, x, y)
-
-
-def _shell(d, x, y):
-    col = (255, 196, 186)
-    fan = Poly(arc_pts(x, y, 3.2, 2.4, 180, 360, 10) + [(x + 1.0, y + 1.4), (x - 1.0, y + 1.4)])
-    cel(d, fan, col, sh=(0.5, 0.5), lw=0.6)
-    for a in (220, 270, 320):
-        stroke(d, [(x, y + 0.8), (x + math.cos(math.radians(a)) * 2.4, y + math.sin(math.radians(a)) * 1.8)],
-               0.35, shade(col, 0.9))
-
-
-def _starfish(d, x, y):
-    col = (255, 150, 110)
-    pts = []
-    for i in range(10):
-        a = math.radians(-90 + i * 36)
-        rr = 3.2 if i % 2 == 0 else 1.3
-        pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr * 0.72))
-    cel(d, Poly(pts), col, sh=(0.4, 0.4), lw=0.6)
-    Ell(x, y, 0.6, 0.45).draw(d, fill=lit(col, 1.0))
+        for (x, y) in spots(r, 1, 3.8, 3.0, 2.4, gap=10.0, lim=0.8, taken=taken):
+            _scallop(d, x, y, mix((246, 196, 182), SAND, 0.25), 0.9, r.uniform(-25, 25))
 
 
 def _snow(d, f, r):
+    """Snow: white to its edge, a lay of blue shade where it lies lower, and soft drifts on it, each a mound lit on
+    top with its lee in pale blue under it, two or three a cell and each somewhere else. A sparkle on it was a crumb."""
     ground_fill(d, SNOW)
-    blue = (214, 228, 250)
-    for (u, v) in scatter(r, (2, 3, 2, 2)[f], gap=0.32):
-        x, y = iso(u, v)
-        # a soft drift: a crescent of shade under a little mound
-        Poly(arc_pts(x, y, 6.5, 2.6, 0, 180, 10) + arc_pts(x, y + 0.2, 6.5, 1.4, 180, 0, 10)).draw(d, fill=blue)
-    if f in (1, 3):
-        x, y = iso(*scatter(r, 1)[0])
-        twinkle(d, x, y - 1, 2.2, (255, 255, 255))
+    _lays(d, r, SNOW, 0, 1, deep_k=0.22)
+    lee, core = (224, 234, 251), (212, 225, 249)
+    for (x, y) in spots(r, (2, 3, 2, 3)[f], 8.0, 2.4, 2.6, gap=13.0, lim=0.84):
+        k = r.uniform(0.85, 1.15)
+        w = 7.4 * k
+        Poly(arc_pts(x, y, w, 2.8 * k, 0, 180, 12) + arc_pts(x, y + 0.3 * k, w, 1.1 * k, 180, 0, 12)).draw(d, fill=lee)
+        Poly(arc_pts(x + 1.2 * k, y + 0.5 * k, w * 0.62, 1.9 * k, 10, 170, 10)
+             + arc_pts(x + 1.2 * k, y + 0.7 * k, w * 0.62, 0.7 * k, 170, 10, 10)).draw(d, fill=core)
 
 
 def _ice(d, f, r):
+    """Ice: pale blue to its edge, a lay of it frosted paler and one clear and deeper, two long streaks of shine lying
+    along it, and a fine crack in two of the four. Pale on pale: bright flecks on it were a flock of white birds."""
     ground_fill(d, ICE)
-    shine = (238, 250, 255)
-    x, y = iso(0.35 + 0.1 * (f % 2), 0.4)
-    # two parallel streaks of shine, lying along the ice
-    for off in (0.0, 3.4):
-        stroke(d, [(x - 6 + off, y + 3 - off * 0.2), (x + 5 + off, y - 2.5 - off * 0.2)], 1.3 - off * 0.15, shine)
-    crack = shade(ICE, 0.8)
+    _lays(d, r, ICE, 1, 1, lit_k=0.45, deep_k=0.36)
+    shine = mix(ICE, (255, 255, 255), 0.72)
+    taken = []
+    for (x, y) in spots(r, 1, 9.0, 4.0, 4.0, gap=10.0, lim=0.8, taken=taken):
+        for off in (0.0, 3.6):
+            stroke(d, [(x - 7 + off, y + 3.2 - off * 0.25), (x + 6 + off, y - 2.8 - off * 0.25)], 1.4 - off * 0.12, shine)
     if f in (1, 2):
-        cx, cy = iso(0.62, 0.62)
-        stroke(d, [(cx - 5, cy - 1), (cx - 1, cy + 0.5), (cx + 2, cy - 1.5), (cx + 6, cy)], 0.55, crack)
-        stroke(d, [(cx - 1, cy + 0.5), (cx, cy + 3)], 0.5, crack)
-    for (u, v) in scatter(r, 2, gap=0.3):
-        x, y = iso(u, v)
-        Ell(x, y, 0.9, 0.7).draw(d, fill=shine)
+        for (x, y) in spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.8, taken=taken):
+            _crackline(d, r, x, y, 15.0, shade(ICE, 0.55), mix(ICE, (255, 255, 255), 0.6), 0.6)
 
 
 def _stone(d, f, r):
-    """Flagstones: four slabs to a tile, the joints running the tile's own axes."""
-    mortar = shade(STONE, 1.0)
+    """Flagstones: four slabs to a tile, the joints running the tile's own axes, where a slab is cut somewhere else in
+    each of the four. Each slab a tone of its own, its bevel lit along its far edges, a lay of wear on one, and in two
+    of the four a crack across a slab with its lip lit. The mortar is a shade under the stone, no darker: a paving of it
+    stays quiet under everyone on it (a shaded near edge to each slab as well made traps on it measure weaker)."""
+    mortar = shade(STONE, 0.85)
     ground_fill(d, mortar)
-    tones = [STONE, mix(STONE, (226, 216, 200), 0.6), mix(STONE, (196, 196, 204), 0.6)]
-    g = 0.035
-    cuts = ((0.0, 0.5, 1.0), (0.0, 0.45, 1.0), (0.0, 0.55, 1.0), (0.0, 0.5, 1.0))[f]
+    tones = [STONE, mix(STONE, (228, 218, 200), 0.6), mix(STONE, (198, 198, 206), 0.6), mix(STONE, (220, 206, 186), 0.5)]
+    g = 0.03
+    cuts = ((0.0, 0.5, 1.0), (0.0, 0.42, 1.0), (0.0, 0.58, 1.0), (0.0, 0.5, 1.0))[f]
+    vcuts = ((0.0, 0.5, 1.0), (0.0, 0.5, 1.0), (0.0, 0.46, 1.0), (0.0, 0.55, 1.0))[f]
+    worn = r.randrange(4)
+    cracked = r.randrange(4) if f in (1, 3) else -1
     k = 0
     for i in range(2):
         for j in range(2):
-            u0, u1 = cuts[i], cuts[i + 1]
-            v0, v1 = (0.0, 0.5, 1.0)[j], (0.0, 0.5, 1.0)[j + 1]
-            slab = Poly([iso(u0 + g, v0 + g), iso(u1 - g, v0 + g), iso(u1 - g, v1 - g), iso(u0 + g, v1 - g)])
-            col = tones[(k + f) % 3]
-            slab.draw(d, fill=col)
-            # lit rim along the slab's far edges
-            stroke(d, [iso(u0 + g + 0.02, v1 - g - 0.02), iso(u0 + g + 0.02, v0 + g + 0.02),
-                       iso(u1 - g - 0.02, v0 + g + 0.02)], 0.7, lit(col, 0.5))
+            u0, u1 = cuts[i] + g, cuts[i + 1] - g
+            v0, v1 = vcuts[j] + g, vcuts[j + 1] - g
+            col = tones[(k + f) % 4]
+            Poly([iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)]).draw(d, fill=col)
+            e = 0.026
+            # the bevel: lit along the far edges (low u, low v), where the light catches it
+            Poly([iso(u0, v0), iso(u1, v0), iso(u1 - e, v0 + e), iso(u0 + e, v0 + e), iso(u0 + e, v1 - e), iso(u0, v1)]).draw(
+                d, fill=lit(col, 0.4))
+            cx, cy = iso((u0 + u1) / 2.0 + r.uniform(-0.05, 0.05), (v0 + v1) / 2.0 + r.uniform(-0.05, 0.05))
+            if k == worn:
+                _lay(d, cx, cy, 8.0, 3.2, mix(col, shade(col, 1.0), 0.28), r)
+            if k == cracked:
+                _crackline(d, r, cx, cy, 11.0, shade(col, 0.9), lit(col, 0.5), 0.7)
             k += 1
 
 
+COBBLE_ROWS = 4          # courses of setts a cell along world x, each half a sett along from the last
+COBBLE_ALONG = 3
+
+
 def _cobble(d, f, r):
-    """Round cobbles set in mortar."""
-    mortar = shade(COBBLE, 1.3)
+    """Cobbles: rounded setts laid in courses along world x, four to a cell, each course half a sett along from the last
+    (a sett at a cell's edge runs on into the next cell, as a field's rows do, and is the same in all four variants:
+    only setts wholly inside a cell change with the variant). Each sett lit on its far side and shaded on its near one,
+    its own tone among four close greys, in mortar a step darker. Setts kept off the cell's edge made a grid of
+    doubled mortar across a square; and dark mortar round pale stones was the busiest ground in the game."""
+    sett = shade(COBBLE, 0.7)
+    mortar = shade(COBBLE, 1.35)
     ground_fill(d, mortar)
-    rows = 3
-    for j in range(rows):
-        for i in range(3):
-            u = (i + 0.5 + (0.5 if j % 2 else 0.0)) / 3.0
-            v = (j + 0.5) / rows
-            if u > 1.0:
-                u -= 1.0
-            u = min(max(u, 0.17), 0.83)
-            x, y = iso(u, v)
-            col = mix(COBBLE, (206, 196, 190) if (i + j + f) % 3 == 0 else (168, 172, 190), 0.5)
-            cel(d, Ell(x, y, 6.2, 3.0), col, sh=(1.2, 1.1), line=False)
-            Ell(x - 1.6, y - 0.9, 2.2, 0.8).draw(d, fill=lit(col, 0.7))
+    tones = (sett, mix(sett, (196, 188, 184), 0.45), mix(sett, (156, 160, 182), 0.45), mix(sett, (182, 176, 168), 0.45))
+    gu, gv = 0.022, 0.03
+    for j in range(-1, COBBLE_ROWS + 1):
+        v0, v1 = j / float(COBBLE_ROWS) + gv, (j + 1) / float(COBBLE_ROWS) - gv
+        off = 0.5 * (j % 2) / COBBLE_ALONG
+        for i in range(-1, COBBLE_ALONG + 1):
+            u0, u1 = i / float(COBBLE_ALONG) + off + gu, (i + 1) / float(COBBLE_ALONG) + off - gu
+            inside = u0 > 0.0 and u1 < 1.0 and v0 > 0.0 and v1 < 1.0
+            # a sett crossing the edge is the same in every cell it is drawn in: its tone by where it lies in the course
+            pick = (((i % COBBLE_ALONG) * 7 + (j % COBBLE_ROWS) * 3) % 4) if not inside else ((i * 5 + j * 3 + f * 3 + r.randrange(2)) % 4)
+            col = tones[pick]
+            shrink = r.uniform(0.0, 0.02) if inside else 0.0
+            quad = _rounded_quad(u0 + shrink, u1 - shrink, v0 + shrink, v1 - shrink, 0.06, n=3)
+            Poly([(x + 0.4, y + 0.7) for (x, y) in quad]).draw(d, fill=shade(mortar, 0.35))
+            cel(d, Poly(quad), col, sh=(1.1, 0.9), tone=shade(col, 0.42), hi=(0.9, 0.7), hi_tone=lit(col, 0.4), line=False)
 
 
-def _planks(d, f, r):
-    """A boardwalk: three wide boards to a tile, running along world x, a nail at each end.
-    Four thin ones read as pinstripes from a few tiles away."""
-    gap = shade(PLANK, 1.6)
+def _boards(d, f, r, base, gap, lit_k=0.45, grain=True, nails=True):
+    """Three boards to a cell along world x over a gap of `gap` (a boardwalk's water, a bridge's), a split in some, a
+    lit edge and a shadow side to each, the grain running along it in long faint lines, a knot in one, and a nail with
+    its glint at each end. A board runs on into the next cell along x: its ends are where the variants put them."""
     ground_fill(d, gap)
-    tones = (PLANK, mix(PLANK, (228, 178, 116), 0.7), mix(PLANK, (196, 142, 88), 0.7))
+    tones = (base, mix(base, lit(base, 1.0), 0.28), mix(base, shade(base, 1.0), 0.3))
+    knot_at = r.randrange(3)
     for j in range(3):
         v0, v1 = j / 3.0 + 0.025, (j + 1) / 3.0 - 0.025
         split = (None, 0.55, None, 0.4, 0.62, None)[(j + f * 2) % 6]
@@ -498,53 +619,82 @@ def _planks(d, f, r):
         for n, (u0, u1) in enumerate(spans):
             col = tones[(j + n + f) % 3]
             Poly([iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)]).draw(d, fill=col)
-            # the board's lit edge and its shadow side, as the characters' parts have
-            stroke(d, [iso(u0, v0 + 0.035), iso(u1, v0 + 0.035)], 0.9, lit(col, 0.6))
-            stroke(d, [iso(u0, v1 - 0.03), iso(u1, v1 - 0.03)], 0.9, shade(col, 0.6))
-            if u1 - u0 > 0.5:
-                gx0 = u0 + (u1 - u0) * 0.3
-                stroke(d, [iso(gx0, (v0 + v1) / 2), iso(gx0 + (u1 - u0) * 0.3, (v0 + v1) / 2)], 0.5,
-                       shade(col, 0.4))
-            for uu in (u0 + 0.07, u1 - 0.07):
-                if 0.03 < uu < 0.97:
-                    x, y = iso(uu, (v0 + v1) / 2)
-                    Ell(x, y, 0.8, 0.55).draw(d, fill=shade(col, 1.6))
+            stroke(d, [iso(u0, v0 + 0.035), iso(u1, v0 + 0.035)], 1.0, lit(col, lit_k))
+            stroke(d, [iso(u0, v1 - 0.035), iso(u1, v1 - 0.035)], 1.1, shade(col, 0.55))
+            if grain:
+                for (gv, a0, a1) in ((0.36, 0.12, 0.58), (0.62, 0.34, 0.86), (0.5, 0.66, 0.92)):
+                    ga, gb = u0 + (u1 - u0) * a0, u0 + (u1 - u0) * a1
+                    if gb - ga > 0.08:
+                        vv = v0 + (v1 - v0) * gv
+                        stroke(d, [iso(ga, vv), iso((ga + gb) / 2.0, vv + 0.012), iso(gb, vv)], 0.55, shade(col, 0.22))
+            if j == knot_at and n == 0 and u1 - u0 > 0.4:
+                x, y = iso(u0 + (u1 - u0) * 0.42, (v0 + v1) / 2.0)
+                Ell(x, y, 2.0, 0.95).draw(d, fill=shade(col, 0.5))
+                Ell(x + 0.3, y + 0.1, 1.1, 0.5).draw(d, fill=shade(col, 0.95))
+            if nails:
+                for uu in (u0 + 0.07, u1 - 0.07):
+                    if 0.03 < uu < 0.97:
+                        x, y = iso(uu, (v0 + v1) / 2)
+                        Ell(x + 0.2, y + 0.3, 0.95, 0.65).draw(d, fill=shade(col, 1.0))
+                        Ell(x, y, 0.85, 0.6).draw(d, fill=shade(col, 1.5))
+                        Ell(x - 0.25, y - 0.2, 0.4, 0.25).draw(d, fill=lit(col, 0.9))
+
+
+def _planks(d, f, r):
+    """A boardwalk over the water: three wide boards to a tile along world x over the dark of the gap between them,
+    each with its lit edge, its shadow side, its grain and a nail at each end. Four thin ones read as pinstripes from a
+    few tiles away. Built in pieces: GroundEdges takes no part."""
+    _boards(d, f, r, PLANK, shade(PLANK, 1.6))
 
 
 def _ash(d, f, r):
+    """Ash: grey to its edge, soft drifts of it paler where it has blown, a lay a shade deeper, and lumps of cinder
+    lying in it, each with its lit top and its shadow. Embers on it were orange specks: the lava is what glows."""
     ground_fill(d, ASH)
-    for (u, v) in scatter(r, 4, gap=0.2):
-        x, y = iso(u, v)
-        Ell(x, y, 1.3, 0.7).draw(d, fill=shade(ASH, 0.5))
-    for (u, v) in scatter(r, (1, 2, 1, 0)[f], gap=0.3):
-        x, y = iso(u, v)
-        Ell(x, y, 1.0, 0.7).draw(d, fill=(255, 150, 70))
-        Ell(x, y, 0.45, 0.35).draw(d, fill=(255, 226, 140))
+    _lays(d, r, ASH, 1, 1, lit_k=0.45, deep_k=0.3)
+    taken = []
+    for (x, y) in spots(r, 1, 8.0, 2.4, 2.6, gap=10.0, lim=0.84, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(14.0, 17.0), ASH, 1.0, crest_k=0.55, lee_k=0.4)
+    _pebbles(d, r, (1, 2, 1, 2)[f], taken, (shade(ASH, 0.7), mix(ASH, (110, 98, 98), 0.5)), size=1.1)
 
 
 def _metal(d, f, r):
+    """The space maps' plating: a steel plate a cell in a seam of its own, lit along its far edges and shaded along its
+    near ones, brushed in long faint streaks, a rivet at each corner with its glint, a scuff of it a shade deeper, and
+    a welded seam across two of the four. Built in pieces: GroundEdges takes no part."""
     seam = shade(METAL, 1.2)
     ground_fill(d, seam)
     g = 0.03
-    plate = Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)])
-    plate.draw(d, fill=METAL)
-    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.8, lit(METAL, 0.8))
+    Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)]).draw(d, fill=METAL)
+    x, y = iso(*((0.4, 0.6), (0.62, 0.42), (0.55, 0.55), (0.4, 0.4))[f])
+    _lay(d, x, y, 11.0, 4.2, mix(METAL, shade(METAL, 1.0), 0.3), r)
+    for (u0, v, u1) in ((0.18, 0.3, 0.62), (0.4, 0.52, 0.86), (0.14, 0.74, 0.5)):
+        stroke(d, [iso(u0, v + 0.02 * f), iso(u1, v + 0.02 * f)], 0.6, lit(METAL, 0.35))
+    stroke(d, [iso(1 - g - 0.03, g + 0.03), iso(1 - g - 0.03, 1 - g - 0.03), iso(g + 0.03, 1 - g - 0.03)], 0.9, shade(METAL, 0.45))
+    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.9, lit(METAL, 0.8))
     for (u, v) in ((0.12, 0.12), (0.88, 0.12), (0.88, 0.88), (0.12, 0.88)):
         x, y = iso(u, v)
-        Ell(x, y, 1.2, 0.8).draw(d, fill=shade(METAL, 0.9))
-        Ell(x - 0.3, y - 0.25, 0.5, 0.3).draw(d, fill=lit(METAL, 1.0))
+        Ell(x + 0.3, y + 0.4, 1.4, 0.9).draw(d, fill=shade(METAL, 0.8))
+        Ell(x, y, 1.3, 0.85).draw(d, fill=mix(METAL, shade(METAL, 1.0), 0.4))
+        Ell(x - 0.35, y - 0.3, 0.6, 0.35).draw(d, fill=lit(METAL, 1.0))
     if f in (1, 3):
-        stroke(d, [iso(0.3, 0.5), iso(0.7, 0.5)], 0.6, shade(METAL, 0.5))
+        stroke(d, [iso(0.26, 0.5), iso(0.74, 0.5)], 1.0, shade(METAL, 0.5))
+        stroke(d, [iso(0.26, 0.47), iso(0.74, 0.47)], 0.5, lit(METAL, 0.6))
 
 
 def _glass(d, f, r):
+    """A floor of glass panes over the deep: a pane a cell in a frame of its own, the light lying in it as two broad
+    bands of shine across it, somewhere else in each of the four, and its far edges lit. Built in pieces."""
     ground_fill(d, shade(GLASS, 0.6))
     g = 0.035
     Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)]).draw(d, fill=GLASS)
-    shine = (240, 252, 255)
+    x, y = iso(*((0.62, 0.62), (0.4, 0.66), (0.66, 0.4), (0.5, 0.56))[f])
+    _lay(d, x, y, 10.0, 3.8, mix(GLASS, shade(GLASS, 1.0), 0.3), r)
+    shine = (236, 250, 255)
     x, y = iso(0.3 + 0.08 * f, 0.3)
-    stroke(d, [(x - 4, y + 3), (x + 4, y - 1)], 1.3, shine)
-    stroke(d, [(x - 1, y + 5), (x + 5, y + 2)], 0.8, shine)
+    stroke(d, [(x - 5, y + 3.4), (x + 5, y - 1.4)], 2.0, mix(GLASS, shine, 0.6))
+    stroke(d, [(x - 1, y + 5.6), (x + 5.6, y + 2.4)], 1.0, mix(GLASS, shine, 0.75))
+    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.8, lit(GLASS, 0.8))
 
 
 def _circuit(d, f, r):
@@ -629,14 +779,31 @@ def _rounded_quad(u0, u1, v0, v1, rad, n=4):
 # Pools: level with the ground, animated
 # ---------------------------------------------------------------------------
 
-def _water_pool(d, f, r, base=WATER, crest=(172, 228, 255), n=3):
+def _swell(s):
+    """How big a crest is at step s of its four (0 rising, 1 at its height, 2 breaking, 3 gone flat)."""
+    return (0.55, 1.0, 0.85, 0.35)[s % 4]
+
+
+def _water_pool(d, f, r, base=WATER, crest=(172, 228, 255), n=3, deep=(30, 108, 196), glint=True, calm=1.0):
+    """Open water, four frames of an animation (each cell its own place in the cycle, TerrainPainter): its own blue to
+    its edge and `n` crests each rising, at its height, breaking and gone flat in turn, each a step behind the last,
+    drifting a pixel or two down the screen as it goes, its trough under it; a glint of the sun winking on the first.
+    Nothing stays put on it: a mark that is in every frame is on every cell of a lake, and a lay a cell was a lattice
+    of blots. Calm: from frame to frame a crest's size and a pixel or two of where it is change, so a lake doesn't
+    flicker under everyone on it."""
     ground_fill(d, base)
-    for i, (u, v) in enumerate(scatter(r, n, lo=0.25, hi=0.75, gap=0.3)):
-        drift = ((f + i) % 4) * 0.05 - 0.075
-        x, y = iso(u + drift, v - drift)
-        wave(d, x, y, 10.0, crest, 1.5, 1.0)
-    x, y = iso(0.62, 0.38)
-    twinkle(d, x, y, (0.0, 2.0, 3.0, 1.4)[f])
+    anchors = spots(r, n, 8.0, 3.0, 3.2, gap=14.0, lim=0.88, taken=[], tries=1600)
+    for i, (x, y) in enumerate(anchors):
+        s = (f + i * 3) % 4
+        k = _swell(s)
+        w = r.uniform(11.0, 14.0) * (0.7 + 0.3 * k)
+        x2, y2 = x + (s - 1.5) * 1.1, y + (s - 1.5) * 0.55
+        pts = [(x2 - w / 2.0 + w * j / 8.0, y2 - 1.3 * k * math.sin(math.pi * j / 8.0)) for j in range(9)]
+        taper = [0.2 + 0.8 * math.sin(math.pi * j / 8.0) for j in range(9)]
+        Limb([(px, py + 1.4) for (px, py) in pts], [t * 0.9 * k for t in taper], cap=False).draw(d, fill=mix(base, deep, 0.55 * calm))
+        Limb(pts, [t * 0.8 * (0.5 + 0.5 * k) for t in taper], cap=False).draw(d, fill=mix(base, crest, (0.45 + 0.55 * k) * calm))
+        if glint and i == 0 and s in (1, 2):
+            sparkle(d, x2 - w * 0.12, y2 - 1.8, (2.6, 1.7)[s - 1], mix(crest, (255, 255, 255), 0.6))
 
 
 def _water(d, f, r):
@@ -644,35 +811,70 @@ def _water(d, f, r):
 
 
 def _deep_water(d, f, r):
-    _water_pool(d, f, r, base=DEEP, crest=(110, 180, 245), n=2)
+    """Deep water: the lake's blue gone to the deep's, two crests, no glint (a glint on every cell of a sea was
+    static)."""
+    _water_pool(d, f, r, base=DEEP, crest=(112, 182, 246), n=2, deep=(24, 84, 170), glint=False, calm=0.6)
 
 
 def _lava(d, f, r):
-    """Molten rock: bright, slow swirls of its hottest running through it, a plate of crust adrift,
-    a bubble swelling and bursting. Two plates and a hot spot a cell read as confetti over a lake."""
+    """Molten rock, four frames of an animation: its orange to its edge, a plate of black crust adrift on it (its
+    crack dim, then glowing, then the plate broken in two along it, then the halves sinking apart, then whole again), two
+    swirls of its hottest drifting and curling, and a bubble swelling and bursting. One plate a cell: two plates and a hot
+    spot a cell were confetti over a lake (and its vents, a cell in five, are TerrainPainter's). Each cell is at its own
+    place in the cycle, so a lake shows every stage of the crust at once rather than one plate stamped on every cell."""
     ground_fill(d, LAVA)
-    hot = (255, 214, 92)
-    crust = (190, 72, 40)
-    for i, (u, v) in enumerate(((0.36, 0.34), (0.62, 0.66))):
-        drift = ((f + i * 2) % 4) * 0.04 - 0.06
-        x, y = iso(u + drift, v - drift)
-        wave(d, x, y, 12.0, hot, 1.7, 1.1)
-    x, y = iso(0.66, 0.34)
-    k = 0.9
-    plate = Poly([(x - 6 * k, y), (x - 2 * k, y - 2.6 * k), (x + 4 * k, y - 2.2 * k),
-                  (x + 7 * k, y + 0.4 * k), (x + 2 * k, y + 2.8 * k), (x - 4 * k, y + 2.2 * k)])
-    cel(d, plate, crust, sh=(1.0, 1.0), lw=0.8)
-    # a bubble swelling and popping
-    bx, by = iso(0.34, 0.66)
-    if f < 3:
-        rad = (1.4, 2.2, 3.0)[f]
-        cel(d, Ell(bx, by - rad * 0.3, rad, rad * 0.75), (255, 170, 60), sh=(0.5, 0.5), line=False)
-        Ell(bx - rad * 0.3, by - rad * 0.6, rad * 0.35, rad * 0.25).draw(d, fill=hot)
+    hot, core = (255, 206, 84), (255, 244, 190)
+    cool, crust = (214, 82, 36), (112, 46, 38)
+    # the crust: a plate of it adrift, its crack glowing, then breaking in two along it and the halves sinking, then
+    # whole again (each cell at its own place in the cycle, so a lake shows every stage of it at once)
+    pl = spots(r, 1, 8.0, 3.4, 3.4, gap=8.0, lim=0.74)
+    px, py = pl[0] if pl else iso(0.66, 0.34)
+    swirls = spots(r, 2, 7.0, 3.0, 3.2, gap=19.0, lim=0.88, taken=[(px, py)])
+    for i, (x, y) in enumerate(swirls):
+        s = (f + i * 2) % 4
+        x2, y2 = x + (s - 1.5) * 0.9, y - (s - 1.5) * 0.4
+        w = 11.0
+        pts = [(x2 - w / 2.0 + w * j / 10.0, y2 + math.sin(j / 10.0 * math.pi * 2 + s * 0.8) * 1.3) for j in range(11)]
+        taper = [0.2 + 0.8 * math.sin(math.pi * j / 10.0) for j in range(11)]
+        Limb(pts, [t * 1.0 for t in taper], cap=False).draw(d, fill=hot)
+        Limb(pts[3:8], [0.45] * 5, cap=False).draw(d, fill=core)
+    k = 0.95
+    shape = [(-6, 0), (-2, -2.8), (4, -2.4), (7, 0.4), (2, 3.0), (-4, 2.4)]
+    crack = [(-4.4, 0.6), (-0.6, -0.4), (1.4, 1.6), (5.0, 0.4)]
+    halves = ([(-6, 0), (-2, -2.8), (-0.6, -0.4), (1.4, 1.6), (2, 3.0), (-4, 2.4)],
+              [(-2, -2.8), (4, -2.4), (7, 0.4), (2, 3.0), (1.4, 1.6), (-0.6, -0.4)])
+
+    def plate_at(pts, dx, dy, sc=1.0):
+        cx = sum(p[0] for p in pts) / len(pts)
+        cy = sum(p[1] for p in pts) / len(pts)
+        return Poly([(px + (cx + (x - cx) * sc) * k + dx, py + (cy + (y - cy) * sc) * k + dy) for (x, y) in pts])
+
+    def crust_piece(poly):
+        poly.shift(0.0, 1.0).draw(d, fill=cool)
+        cel(d, poly, crust, sh=(1.0, 1.0), tone=shade(crust, 0.5), hi=(0.8, 0.8), hi_tone=mix(crust, cool, 0.45), line=False)
+    if f in (0, 1):
+        crust_piece(plate_at(shape, 0.0, 0.0))
+        glow = (mix(hot, cool, 0.55), hot)[f]
+        stroke(d, [(px + x * k, py + y * k) for (x, y) in crack], 0.8 + 0.3 * f, glow)
+        stroke(d, [(px - 0.6 * k, py - 0.4), (px + 0.6 * k, py - 2.2 * k)], 0.6, glow)
     else:
+        apart, sc = (1.0, 1.0) if f == 2 else (1.9, 0.78)
+        Ell(px + 0.4, py + 0.3, 6.4 * k, 2.4 * k).draw(d, fill=mix(LAVA, hot, 0.55))
+        stroke(d, [(px + x * k, py + y * k) for (x, y) in crack], 1.6, core if f == 2 else hot)
+        crust_piece(plate_at(halves[0], -apart, -apart * 0.4, sc))
+        crust_piece(plate_at(halves[1], apart, apart * 0.4, sc))
+    # a bubble swelling and bursting
+    bx, by = spots(r, 1, 3.6, 3.0, 2.0, gap=12.0, lim=0.74, taken=list(swirls) + [(px, py)])[0]
+    if f < 3:
+        rad = (1.5, 2.3, 3.1)[f]
+        cel(d, Ell(bx, by - rad * 0.3, rad, rad * 0.75), (255, 170, 60), sh=(0.5, 0.5), tone=(234, 112, 40), line=False)
+        Ell(bx - rad * 0.3, by - rad * 0.6, rad * 0.38, rad * 0.26).draw(d, fill=core)
+    else:
+        Ell(bx, by, 3.6, 1.6).draw(d, fill=mix(LAVA, hot, 0.6))
         for a in range(0, 360, 60):
-            x2 = bx + math.cos(math.radians(a)) * 3.4
-            y2 = by + math.sin(math.radians(a)) * 1.6
-            Ell(x2, y2, 0.8, 0.6).draw(d, fill=hot)
+            x2 = bx + math.cos(math.radians(a)) * 3.8
+            y2 = by + math.sin(math.radians(a)) * 1.8
+            Ell(x2, y2 - 0.6, 0.9, 0.7).draw(d, fill=hot)
 
 
 # ---------------------------------------------------------------------------
@@ -717,24 +919,21 @@ def _obsidian(d, f, r):
 
 
 def _void(d, f, r):
-    """Open space below the edge of the space maps' arena: deep indigo, a few stars. Flat, as a pool
-    is: the floor (circuit) spills over it with a rim and a hull of its own where the two meet
-    (GroundEdges). Its four frames are four skies, picked by position, not an animation, so the
-    stars of a field of it don't stand in a lattice."""
+    """Open space below the edge of the space maps' arena: deep indigo, flat, as a pool is (the floor, circuit, spills
+    over it with a rim and a hull of its own where the two meet: GroundEdges). Its four frames are four skies, scattered
+    by position (Tile.Void.variantAt), not an animation, each a few stars of three sizes in three tints, a bright one
+    with its four points on two of them and a wisp of nebula, barely lighter than the dark, on the others."""
     ground_fill(d, VOID)
-    tones = ((236, 240, 255), (196, 210, 255), (255, 240, 200))
-    for i, (u, v) in enumerate(scatter(r, (4, 3, 5, 4)[f], lo=0.18, hi=0.82, gap=0.22)):
-        x, y = iso(u, v)
-        rad = r.uniform(0.55, 0.95)
-        Ell(x, y, rad, rad * 0.9).draw(d, fill=mix(tones[i % 3], VOID, r.uniform(0.15, 0.45)))
+    tones = ((236, 240, 255), (196, 210, 255), (255, 236, 200))
+    if f in (0, 2):
+        for (x, y) in spots(r, 1, 14.0, 5.0, 5.0, gap=20.0, lim=0.8):
+            _lay(d, x, y, 13.0, 4.6, mix(VOID, (92, 64, 160) if f == 0 else (52, 84, 150), 0.2), r, lobes=3)
+    for i, (x, y) in enumerate(spots(r, (4, 3, 5, 4)[f], 2.0, 2.0, 2.0, gap=11.0, lim=0.84)):
+        rad = r.uniform(0.7, 1.05)
+        Ell(x, y, rad, rad * 0.9).draw(d, fill=mix(tones[i % 3], VOID, r.uniform(0.1, 0.35)))
     if f in (1, 3):
-        x, y = iso(*((0.4, 0.55) if f == 1 else (0.6, 0.4)))
-        sparkle(d, x, y, 2.6, (226, 234, 255))
-    if f == 2:
-        # a wisp of nebula, barely lighter than the dark
-        x, y = iso(0.5, 0.5)
-        blob(d, [Ell(x - 4, y, 9, 2.6), Ell(x + 5, y + 1, 7, 2.2)], mix(VOID, (92, 64, 160), 0.22), sh=None,
-             line=False)
+        x, y = spots(r, 1, 3.4, 3.4, 3.4, gap=8.0, lim=0.74)[0]
+        sparkle(d, x, y, 2.8, (226, 234, 255))
 
 
 def _toxic(d, f, r):
@@ -1115,17 +1314,21 @@ RED_ROCK = (206, 124, 78)
 
 
 def _cinder(d, f, r):
-    """Scorched rock, the volcano's floor: dark and warm, a few flat scales of rock lying in it and
-    a crack here and there. Nothing glows on it: the lava beside it is what glows."""
+    """Scorched rock, the volcano's floor: dark and warm to its edge, a lay of it a shade deeper, flat scales of rock
+    lying in it, each lit along its top edge, and a crack with its lip catching the light in two of the four. Nothing
+    glows on it: the lava beside it is what glows."""
     ground_fill(d, CINDER)
-    for (u, v) in scatter(r, (2, 2, 3, 2)[f], gap=0.32):
-        x, y = iso(u, v)
+    _lays(d, r, CINDER, 0, 1, deep_k=0.32)
+    taken = []
+    for (x, y) in spots(r, (2, 1, 2, 2)[f], 6.0, 2.6, 2.8, gap=14.0, lim=0.84, taken=taken):
         k = r.uniform(0.85, 1.15)
-        Ell(x, y + 0.7, 4.8 * k, 2.1 * k).draw(d, fill=shade(CINDER, 0.9))
-        Ell(x - 0.4, y, 4.5 * k, 1.8 * k).draw(d, fill=lit(CINDER, 0.3))
+        scale = Poly([(x - 5.2 * k, y + 0.6 * k), (x - 2.6 * k, y - 1.8 * k), (x + 2.8 * k, y - 2.0 * k),
+                      (x + 5.4 * k, y + 0.2 * k), (x + 2.2 * k, y + 2.0 * k), (x - 3.0 * k, y + 1.8 * k)])
+        Poly([(px + 0.6, py + 0.9) for (px, py) in scale.pts]).draw(d, fill=shade(CINDER, 0.9))
+        cel(d, scale, mix(CINDER, lit(CINDER, 1.0), 0.16), sh=(1.0 * k, 1.0 * k), tone=CINDER, line=False)
     if f in (1, 3):
-        x, y = iso(0.5, 0.5) if f == 1 else iso(0.42, 0.6)
-        stroke(d, [(x - 6, y + 0.4), (x - 2, y - 1.0), (x + 1, y + 0.5), (x + 5, y - 0.8)], 0.8, shade(CINDER, 1.6))
+        for (x, y) in spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.8, taken=taken):
+            _crackline(d, r, x, y, 15.0, shade(CINDER, 1.3), lit(CINDER, 0.3), 0.9)
 
 
 def _dead_grass(d, f, r):
@@ -1134,15 +1337,12 @@ def _dead_grass(d, f, r):
 
 
 def _dune(d, f, r):
-    """Deep desert sand: long ripples the wind left, lit along their crests."""
+    """Deep desert sand: its gold to its edge, a lay of it paler where the wind has scoured it and one a shade deeper,
+    and long ripples the wind left, each a lit crest over its lee, two or three a cell and each somewhere else."""
     ground_fill(d, DUNE)
-    crest = lit(DUNE, 0.7)
-    trough = shade(DUNE, 0.45)
-    for i, (u, v) in enumerate(scatter(r, (2, 3, 2, 2)[f], lo=0.26, hi=0.74, gap=0.3)):
-        x, y = iso(u, v)
-        w = r.uniform(9.0, 12.0)
-        wave(d, x, y + 1.0, w, trough, 1.0, 0.8)
-        wave(d, x, y, w, crest, 1.0, 0.8)
+    _lays(d, r, DUNE, 1, 1, lit_k=0.4, deep_k=0.3)
+    for (x, y) in spots(r, (2, 3, 2, 3)[f], 10.0, 2.4, 2.2, gap=11.0, lim=0.84):
+        _wind_ripple(d, x, y, r.uniform(17.0, 21.0), DUNE, r.uniform(0.95, 1.15), crest_k=0.6, lee_k=0.42)
 
 
 def _skeleton_tree(f, tall):
@@ -2815,33 +3015,6 @@ WHEAT = (238, 200, 96)
 FURROW = (150, 104, 72)
 
 
-def _long_tuft(d, x, y, col, k=1.0, lean=0.0):
-    """Grass grown long: five blades out of one root, their tips bending apart."""
-    for (bx, dx, h) in ((-2.3, -3.0, 5.4), (-1.1, -1.3, 8.2), (0.0, 0.4, 9.4), (1.2, 1.9, 7.4), (2.3, 3.4, 4.8)):
-        Limb([(x + bx * k, y), (x + (bx + dx * 0.3) * k, y - h * 0.55 * k), (x + (bx + dx + lean) * k, y - h * k)],
-             [0.95 * k, 0.8 * k, 0.15], cap=False).draw(d, fill=col)
-
-
-def _sprig(d, x, y, col, k=1.0):
-    """A few thin dry blades standing out of the ground, one bent over."""
-    for (bx, dx, h) in ((-0.8, -3.4, 4.2), (0.0, 0.6, 7.2), (0.8, 3.0, 5.4)):
-        Limb([(x + bx * k, y), (x + (bx + dx * 0.35) * k, y - h * 0.6 * k), (x + (bx + dx) * k, y - h * k)],
-             [0.6 * k, 0.5 * k, 0.15], cap=False).draw(d, fill=col)
-
-
-def _fallen(d, x, y, ang, ln, col):
-    """A leaf lying on the ground: a pointed oval, half of it a shade darker, and uninked (that
-    small, inked, it is a ring)."""
-    w = ln * 0.52
-    upper = [(ln * (t - 0.5), -w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.2, 0.4, 0.6, 0.8)]
-    lower = [(ln * (t - 0.5), w / 2.0 * math.sin(math.pi * t) ** 0.8) for t in (0.8, 0.6, 0.4, 0.2)]
-
-    def lying(pts):
-        return Poly([(x + px, y + py * 0.62) for (px, py) in xform(pts, 0.0, 0.0, ang)])
-    lying([(-ln / 2.0, 0.0)] + upper + [(ln / 2.0, 0.0)] + lower).draw(d, fill=col)
-    lying([(-ln / 2.0, 0.0), (ln / 2.0, 0.0)] + lower).draw(d, fill=shade(col, 0.7))
-
-
 def _twig(d, x, y, ang, ln, col):
     """A twig lying on the ground, one fork off it."""
     a = math.radians(ang)
@@ -2854,79 +3027,55 @@ def _twig(d, x, y, ang, ln, col):
     stroke(d, [p1, (p1[0] + math.cos(b) * ln * 0.34, p1[1] + math.sin(b) * 0.6 * ln * 0.34)], 0.9, col)
 
 
-def _crack(d, r, x, y, ln, col, lw=0.8, forks=1, a=None):
-    """A crack through (x, y): a jagged line lying on the ground, a fork or two off it."""
-    a = r.uniform(-0.5, 0.5) if a is None else a
-    ca, sa = math.cos(a), math.sin(a)
-    pts = []
-    for i in range(5):
-        t = i / 4.0 - 0.5
-        j = 0.0 if i in (0, 4) else r.uniform(0.07, 0.13) * ln * (1 if i % 2 else -1)
-        pts.append((x + ca * ln * t - sa * j, y + (sa * ln * t + ca * j) * 0.5))
-    stroke(d, pts, lw, col)
-    for k in range(forks):
-        px, py = pts[(1, 3, 2)[k % 3]]
-        b = a + (1 if k % 2 == 0 else -1) * r.uniform(0.7, 1.1)
-        bl = ln * r.uniform(0.24, 0.34)
-        stroke(d, [(px, py), (px + math.cos(b) * bl, py + math.sin(b) * bl * 0.5)], lw * 0.85, col)
-
-
-def _ripple(d, x, y, w, crest, trough, lw=1.0, amp=0.7, waves=1.5):
-    """A long ripple the wind left: a lit crest over the line of its shade."""
-    for (dy, col) in ((1.0, trough), (0.0, crest)):
-        if col is not None:
-            stroke(d, [(x - w * 0.5 + w * i / 12.0, y + dy + math.sin(i / 12.0 * math.pi * 2 * waves) * amp)
-                       for i in range(13)], lw, col)
-
-
-def _patch(d, x, y, rx, ry, col, k=1.0, flip=1):
-    """A flat patch of something lying on the ground: a wet place, a drift, a film of ash."""
-    Ell(x, y, rx * k, ry * k).draw(d, fill=col)
-    Ell(x + flip * rx * 0.62 * k, y + ry * 0.42 * k, rx * 0.56 * k, ry * 0.62 * k).draw(d, fill=col)
-
-
 def _tall_grass(d, f, r):
-    """Grass grown long: the meadow's own green under tufts of longer, darker blades."""
+    """Grass grown long: the meadow's own green to its edge, a lay of it a shade lusher, and clumps of longer blades,
+    the ones behind darker, each with its shadow, four or five a cell."""
     ground_fill(d, GRASS)
-    col = shade(GRASS, 0.85)
-    for (x, y) in spots(r, (4, 5, 4, 5)[f], 5.6, 9.8, 0.6, gap=15.0, lim=0.9):
-        _long_tuft(d, x, y, col, r.uniform(0.9, 1.1), r.uniform(-1.2, 1.2))
+    _lays(d, r, GRASS, 0, 1, deep_k=0.34)
+    for i, (x, y) in enumerate(spots(r, (3, 4, 3, 4)[f], 6.0, 12.0, 1.8, gap=16.0, lim=0.9)):
+        _clump(d, x, y, GRASS, r.uniform(0.9, 1.1), r.uniform(-1.2, 1.2), (1, -1)[i % 2], tall=1.45,
+               back_k=0.95, front_k=0.55)
 
 
 def _leaf_litter(d, f, r):
-    """A wood's floor: grass with a few fallen leaves on it, ochre and rust, and a twig."""
+    """A wood's floor: grass with fallen leaves on it, ochre, rust and brown, each lying with its fold and its
+    shadow, a twig and a clump of grass, and a lay of it a shade deeper under the trees."""
     ground_fill(d, GRASS)
+    _lays(d, r, GRASS, 0, 1, deep_k=0.3)
     taken = []
-    for i, (x, y) in enumerate(spots(r, 3, 4.6, 2.8, 2.8, gap=15.0, lim=0.86, taken=taken)):
-        _fallen(d, x, y, r.uniform(0, 180), r.uniform(7.6, 9.2), mix(LITTER[(i + f) % 3], GRASS, 0.16))
-    for (x, y) in spots(r, 1, 5.0, 3.0, 2.0, gap=11.0, lim=0.84, taken=taken):
-        _twig(d, x, y, r.uniform(-30, 30), r.uniform(7.5, 9.0), (150, 112, 68))
-    for (x, y) in spots(r, 1, 3.4, 4.6, 0.4, gap=10.0, lim=0.84, taken=taken):
-        tuft(d, x, y, shade(GRASS, 0.55), 1.0)
+    for i, (x, y) in enumerate(spots(r, 3, 5.4, 3.2, 3.4, gap=15.0, lim=0.86, taken=taken)):
+        _leaf_lying(d, x, y, r.uniform(0, 180), r.uniform(8.6, 10.0), mix(LITTER[(i + f) % 3], GRASS, 0.12), GRASS)
+    for (x, y) in spots(r, 1, 5.6, 3.0, 2.4, gap=11.0, lim=0.84, taken=taken):
+        a = r.uniform(-30, 30)
+        _twig(d, x + 0.6, y + 0.8, a, 8.6, mix(GRASS, shade(GRASS, 1.0), 0.5))
+        _twig(d, x, y, a, 8.6, (150, 112, 68))
+    for (x, y) in spots(r, 1, 6.0, 8.6, 1.8, gap=10.0, lim=0.84, taken=taken):
+        _clump(d, x, y, GRASS, r.uniform(0.8, 0.95))
 
 
 def _snow_drift(d, f, r):
-    """Snow the wind has been over: long ripples in pale blue, a few blades of dry grass through it."""
+    """Snow the wind has been over (a detail of the snow): long drifts each with its lee in pale blue, and a few dry
+    blades standing through it."""
     ground_fill(d, SNOW)
     taken = []
-    for (x, y) in spots(r, 3, 9.0, 1.6, 1.6, gap=13.0, lim=0.84, taken=taken):
-        _ripple(d, x, y, r.uniform(14.0, 18.0), SNOW_BLUE, None, lw=1.4, amp=0.8, waves=1.0)
-    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=7.0, lim=0.88, taken=taken):
-        _sprig(d, x, y, mix(DRY_GRASS, SNOW, 0.2), r.uniform(0.9, 1.1))
+    for (x, y) in spots(r, 3, 10.0, 2.6, 2.4, gap=13.0, lim=0.84, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(16.0, 20.0), SNOW, r.uniform(1.0, 1.25), amp=1.6, crest_k=0.0, lee_k=0.9)
+    for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=7.0, lim=0.88, taken=taken):
+        _dry_sprig(d, x, y, mix(DRY_GRASS, SNOW, 0.15), SNOW, r.uniform(0.9, 1.1))
 
 
 def _cracked_ice(d, f, r):
-    """Ice that has cracked: fine pale cracks across it, a dusting of snow blown onto it. Pale on
-    pale, and little of it: brighter, a pond of it was a flock of white birds."""
+    """Ice that has cracked (a detail of the ice): cracks across it, each a fine blue line with a pale lip, and a
+    dusting of snow blown onto it. Pale on pale, and little of it: brighter, a pond of it was a flock of white birds."""
     ground_fill(d, ICE)
-    pale = mix(ICE, (255, 255, 255), 0.55)
+    blue, pale = shade(ICE, 0.6), mix(ICE, (255, 255, 255), 0.6)
     taken = []
     for (x, y) in spots(r, 1, 10.5, 4.6, 4.6, gap=10.0, lim=0.84, taken=taken):
-        _crack(d, r, x, y, r.uniform(17.0, 20.0), pale, 0.8, forks=2)
+        _crackline(d, r, x, y, r.uniform(18.0, 21.0), blue, pale, 0.75, forks=2)
     for (x, y) in spots(r, 1, 5.5, 3.0, 3.0, gap=13.0, lim=0.86, taken=taken):
-        _crack(d, r, x, y, r.uniform(8.5, 10.0), pale, 0.7, forks=1, a=r.uniform(0.8, 2.2))
-    for (x, y) in spots(r, 1, 8.5, 2.4, 3.2, gap=13.0, lim=0.86, taken=taken):
-        _patch(d, x, y, 5.6, 2.1, mix(ICE, SNOW, 0.6), r.uniform(0.9, 1.1), r.choice((-1, 1)))
+        _crackline(d, r, x, y, r.uniform(9.0, 10.5), blue, pale, 0.65, a=r.uniform(0.8, 2.2))
+    for (x, y) in spots(r, 1, 8.5, 2.6, 3.2, gap=13.0, lim=0.86, taken=taken):
+        _lay(d, x, y, 7.6, 2.6, mix(ICE, SNOW, 0.6), r)
 
 
 def _scallop(d, x, y, col, k=1.0, tilt=0.0):
@@ -2949,147 +3098,179 @@ def _sea_star(d, x, y, col, k=1.0, rot=0.0):
     Ell(x, y, 0.9 * k, 0.65 * k).draw(d, fill=lit(col, 0.8))
 
 
+def _dry_sprig(d, x, y, col, ground, k=1.0):
+    """A few dry blades standing out of the ground, one bent over: a contact shadow, the blades behind a shade
+    darker than the ones in front."""
+    Ell(x + 0.6 * k, y + 0.5 * k, 4.2 * k, 1.3 * k).draw(d, fill=mix(ground, shade(ground, 1.0), 0.45))
+    for (blades, c) in ((((-0.9, -3.8, 4.6), (0.9, 3.4, 5.8)), shade(col, 0.5)), (((0.0, 0.8, 7.6), (-0.3, -1.6, 6.0)), col)):
+        for (bx, dx, h) in blades:
+            Limb([(x + bx * k, y), (x + (bx + dx * 0.35) * k, y - h * 0.6 * k), (x + (bx + dx) * k, y - h * k)],
+                 [0.75 * k, 0.6 * k, 0.15], cap=False).draw(d, fill=c)
+
+
 def _shells(d, f, r):
-    """A beach the tide has left things on: a shell or two, a starfish, smooth pebbles."""
+    """A beach the tide has left things on: the sand's own colour to its edge, a damp lay, a ripple, a scallop's shell
+    and a starfish or a second shell, each drawn whole with its shadow, and smooth pebbles."""
     ground_fill(d, SAND)
-    pink, lilac, star_col = (248, 190, 178), (226, 204, 214), (246, 170, 130)
+    _lays(d, r, SAND, 0, 1, deep_k=0.32)
+    pink, lilac, star_col = (248, 190, 178), (226, 204, 214), (246, 166, 128)
     taken = []
-    for i, (x, y) in enumerate(spots(r, 2, 4.4, 3.4, 3.0, gap=17.0, lim=0.86, taken=taken)):
+    for (x, y) in spots(r, 1, 9.0, 2.2, 2.0, gap=11.0, lim=0.84, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(14.0, 17.0), SAND, 1.0, crest_k=0.75, lee_k=0.32)
+    for i, (x, y) in enumerate(spots(r, 2, 4.8, 3.6, 3.4, gap=17.0, lim=0.86, taken=taken)):
+        sh = mix(SAND, shade(SAND, 1.0), 0.55)
         if i == 0:
-            _scallop(d, x, y, pink if f % 2 == 0 else lilac, r.uniform(1.05, 1.2), r.uniform(-30, 30))
+            k = r.uniform(1.1, 1.25)
+            tilt = r.uniform(-30, 30)
+            _scallop(d, x + 0.6, y + 0.8, sh, k, tilt)
+            _scallop(d, x, y, pink if f % 2 == 0 else lilac, k, tilt)
         elif f % 2 == 0:
-            _sea_star(d, x, y, star_col, r.uniform(1.0, 1.15), r.uniform(0, 72))
+            k, rot = r.uniform(1.05, 1.2), r.uniform(0, 72)
+            _sea_star(d, x + 0.6, y + 0.8, sh, k, rot)
+            _sea_star(d, x, y, star_col, k, rot)
         else:
-            _scallop(d, x, y, pink, r.uniform(0.85, 1.0), r.uniform(-30, 30))
-    for i, (x, y) in enumerate(spots(r, 2, 3.0, 2.0, 2.0, gap=13.0, lim=0.86, taken=taken)):
-        pebble(d, x, y, r.uniform(2.0, 2.8), r.uniform(1.3, 1.7), ((212, 196, 166), (198, 190, 180))[(i + f) % 2], line=False)
+            k, tilt = r.uniform(0.9, 1.0), r.uniform(-30, 30)
+            _scallop(d, x + 0.6, y + 0.8, sh, k, tilt)
+            _scallop(d, x, y, pink, k, tilt)
+    _pebbles(d, r, 1, taken, ((214, 198, 170), (200, 192, 184)))
 
 
 def _ripples(d, f, r):
-    """Deep sand the wind has combed: long ripples, a small stone, a dry tuft."""
+    """Deep sand the wind has combed: ripples close together across most of the cell, a small stone half buried, a dry
+    tuft (a detail of the dune: GroundEdges.detailOf)."""
     ground_fill(d, DUNE)
-    crest, trough = lit(DUNE, 0.7), shade(DUNE, 0.45)
     taken = []
-    for (x, y) in spots(r, 4, 9.0, 1.8, 2.6, gap=12.5, lim=0.86, taken=taken):
-        _ripple(d, x, y, r.uniform(15.0, 18.0), crest, trough, lw=1.0, amp=0.75, waves=1.5)
-    for (x, y) in spots(r, 1, 3.0, 2.0, 2.0, gap=7.0, lim=0.86, taken=taken):
-        pebble(d, x, y, r.uniform(2.1, 2.7), r.uniform(1.3, 1.6), (206, 168, 118), line=False)
-    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=7.0, lim=0.86, taken=taken):
-        _sprig(d, x, y, (190, 160, 96), r.uniform(0.9, 1.1))
+    for (x, y) in spots(r, 4, 10.0, 2.4, 2.2, gap=12.0, lim=0.86, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(17.0, 21.0), DUNE, r.uniform(1.0, 1.2), crest_k=0.65, lee_k=0.5)
+    _pebbles(d, r, 1, taken, ((206, 168, 118),))
+    for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=7.0, lim=0.86, taken=taken):
+        _dry_sprig(d, x, y, (196, 166, 100), DUNE, r.uniform(0.95, 1.1))
 
 
 def _scoria(d, f, r):
-    """The volcano's rock where it broke as it cooled: cracks, clinker, a film of pale ash lying
-    in it. Nothing glowing: the lava beside it is what glows."""
+    """The volcano's rock where it broke as it cooled (a detail of the cinder): cracks with their lips lit, clinker
+    lying in them, and a film of pale ash. Nothing glowing: the lava beside it is what glows."""
     ground_fill(d, CINDER)
     dark = shade(CINDER, 1.4)
     taken = []
     for (x, y) in spots(r, 1, 9.0, 4.4, 4.4, gap=10.0, lim=0.84, taken=taken):
-        _crack(d, r, x, y, r.uniform(15.0, 17.5), dark, 0.95, forks=2)
+        _crackline(d, r, x, y, r.uniform(16.0, 18.0), dark, lit(CINDER, 0.3), 1.0, forks=2)
     for (x, y) in spots(r, 1, 5.0, 2.8, 2.8, gap=13.0, lim=0.86, taken=taken):
-        _crack(d, r, x, y, r.uniform(8.0, 9.5), dark, 0.85, forks=1, a=r.uniform(0.8, 2.2))
-    for i, (x, y) in enumerate(spots(r, 2, 3.4, 2.2, 2.2, gap=13.0, lim=0.86, taken=taken)):
-        pebble(d, x, y, r.uniform(2.4, 3.2), r.uniform(1.5, 1.9), shade(CINDER, 0.9 if i == 0 else 0.4), line=False)
-    for (x, y) in spots(r, 1, 6.6, 2.0, 2.6, gap=12.0, lim=0.86, taken=taken):
-        _patch(d, x, y, 4.4, 1.7, mix(CINDER, (196, 180, 176), 0.42), r.uniform(0.9, 1.1), r.choice((-1, 1)))
+        _crackline(d, r, x, y, r.uniform(8.5, 10.0), dark, lit(CINDER, 0.3), 0.9, a=r.uniform(0.8, 2.2))
+    _pebbles(d, r, 2, taken, (shade(CINDER, 0.5), mix(CINDER, (90, 70, 72), 0.5)), size=1.1)
+    for (x, y) in spots(r, 1, 7.0, 2.4, 2.8, gap=12.0, lim=0.86, taken=taken):
+        _lay(d, x, y, 6.6, 2.4, mix(CINDER, (196, 180, 176), 0.4), r)
 
 
 def _rubble(d, f, r):
-    """The graveyard's ground where nothing is tended: dead leaves, a root, a chip of stone or of
-    bone, by moonlight."""
+    """The graveyard's ground where nothing is tended, by moonlight: a lay of it a shade deeper, a root breaking the
+    turf, dead leaves lying with their shadows, a chip of stone or of bone, and a tuft of its grey grass."""
     ground_fill(d, DEAD_GRASS)
+    _lays(d, r, DEAD_GRASS, 0, 1, deep_k=0.3)
     taken = []
-    for (x, y) in spots(r, 1, 6.6, 3.6, 2.0, gap=10.0, lim=0.84, taken=taken):
+    for (x, y) in spots(r, 1, 7.0, 4.0, 2.4, gap=10.0, lim=0.84, taken=taken):
         a = r.uniform(-25, 25)
-        col = shade(DEAD_GRASS, 1.5)
-        pts = xform([(-6.2, 0.7), (-2.0, -1.1), (2.0, 0.5), (6.2, -0.9)], x, y, a)
-        Limb(pts, [1.3, 1.1, 1.0, 0.4]).draw(d, fill=col)
-        stroke(d, [pts[1], xform([(-0.6, -3.4)], x, y, a)[0]], 0.9, col)
-    for i, (x, y) in enumerate(spots(r, 3, 4.2, 2.6, 2.6, gap=13.5, lim=0.86, taken=taken)):
-        _fallen(d, x, y, r.uniform(0, 180), r.uniform(6.6, 8.0), MOONLIT_LITTER[(i + f) % 3])
-    for (x, y) in spots(r, 1, 3.4, 2.2, 2.2, gap=11.0, lim=0.86, taken=taken):
+        col = mix(DEAD_GRASS, (112, 98, 96), 0.55)
+        pts = xform([(-6.4, 0.7), (-2.0, -1.2), (2.0, 0.5), (6.4, -0.9)], x, y, a)
+        Limb([(px + 0.5, py + 0.9) for (px, py) in pts], [1.4, 1.2, 1.1, 0.5]).draw(d, fill=shade(DEAD_GRASS, 0.7))
+        Limb(pts, [1.4, 1.2, 1.1, 0.5]).draw(d, fill=col)
+        Limb([(px - 0.3, py - 0.5) for (px, py) in pts[:3]], [0.5, 0.45, 0.4]).draw(d, fill=lit(col, 0.4))
+    for i, (x, y) in enumerate(spots(r, 3, 4.8, 3.0, 3.2, gap=13.5, lim=0.86, taken=taken)):
+        _leaf_lying(d, x, y, r.uniform(0, 180), r.uniform(7.4, 8.6), MOONLIT_LITTER[(i + f) % 3], DEAD_GRASS)
+    for (x, y) in spots(r, 1, 3.6, 2.4, 2.8, gap=11.0, lim=0.86, taken=taken):
         if f % 2 == 0:
-            pebble(d, x, y, 2.7, 1.7, mix(GRAVE, DEAD_GRASS, 0.3), line=False)
+            _stone_lying(d, x, y, 2.9, 1.8, mix(GRAVE, DEAD_GRASS, 0.3))
         else:
             bone = mix(BONE, DEAD_GRASS, 0.42)
             a = r.uniform(-30, 30)
-            stroke(d, xform([(-2.4, 0), (2.4, 0)], x, y, a), 1.2, bone)
-            for (bx, by) in xform([(-2.7, -0.6), (-2.7, 0.6), (2.7, -0.6), (2.7, 0.6)], x, y, a):
-                Ell(bx, by, 0.9, 0.75).draw(d, fill=bone)
+            ends = xform([(-2.7, -0.6), (-2.7, 0.6), (2.7, -0.6), (2.7, 0.6)], x, y, a)
+            stroke(d, xform([(-2.4, 0.9), (2.4, 0.9)], x + 0.4, y, a), 1.3, shade(DEAD_GRASS, 0.7))
+            stroke(d, xform([(-2.4, 0), (2.4, 0)], x, y, a), 1.3, bone)
+            for (bx, by) in ends:
+                Ell(bx, by, 1.0, 0.8).draw(d, fill=bone)
+    for (x, y) in spots(r, 1, 6.0, 8.6, 1.8, gap=10.0, lim=0.84, taken=taken):
+        _clump(d, x, y, DEAD_GRASS, r.uniform(0.8, 0.95))
 
 
 def _cracked_earth(d, f, r):
-    """Earth dried hard: a web of cracks across the mud, a pebble. One web a cell, most of the cell
-    wide: little ones were scratches."""
+    """Earth dried hard: a web of cracks across the mud, most of the cell wide, each crack's far lip lit, the plates
+    between them a little paler than the dirt, a short crack or two beyond the web and a pebble. One web a cell: little
+    ones were scratches."""
     ground_fill(d, DIRT)
-    col = shade(DIRT, 0.9)
+    col, lip = shade(DIRT, 0.95), lit(DIRT, 0.3)
     x, y = CX + r.uniform(-6.0, 6.0), BASE_Y + r.uniform(-3.0, 3.0)
+    _lay(d, x, y, 15.0, 6.0, mix(DIRT, lit(DIRT, 1.0), 0.22), r, lobes=3)
     a0 = r.uniform(0.0, math.pi * 2)
+    lines = []
     for k in range(3):
         a = a0 + k * math.pi * 2 / 3 + r.uniform(-0.3, 0.3)
         l1 = r.uniform(9.0, 12.0)
         p1 = (x + math.cos(a) * l1, y + math.sin(a) * l1 * 0.5)
         mid = (x + math.cos(a + 0.25) * l1 * 0.5, y + math.sin(a + 0.25) * l1 * 0.25)
-        stroke(d, [(x, y), mid, p1], 1.1, col)
+        lines.append(([(x, y), mid, p1], 1.2))
         for sgn in (-1, 1):
             b = a + sgn * r.uniform(0.5, 0.95)
             l2 = r.uniform(5.5, 8.5)
             p2 = (p1[0] + math.cos(b) * l2, p1[1] + math.sin(b) * l2 * 0.5)
-            stroke(d, [p1, p2], 0.9, col)
+            lines.append(([p1, p2], 1.0))
             if sgn == 1:
                 c = b - r.uniform(0.7, 1.0)
-                stroke(d, [p2, (p2[0] + math.cos(c) * 3.4, p2[1] + math.sin(c) * 1.7)], 0.8, col)
-    # a short crack or two out where the web doesn't reach, and the pebble
+                lines.append(([p2, (p2[0] + math.cos(c) * 3.4, p2[1] + math.sin(c) * 1.7)], 0.85))
+    for (pts, w) in lines:
+        stroke(d, [(px, py + 0.8) for (px, py) in pts], w * 0.9, lip)
+    for (pts, w) in lines:
+        stroke(d, pts, w, col)
     taken = [(x, y)]
     for (px, py) in spots(r, 2, 4.4, 2.4, 2.4, gap=19.0, lim=0.86, taken=taken):
-        _crack(d, r, px, py, r.uniform(6.5, 8.0), col, 0.9, forks=1, a=r.uniform(0.0, math.pi))
-    for (px, py) in spots(r, 1, 3.0, 2.0, 2.0, gap=9.0, lim=0.84, taken=taken):
-        pebble(d, px, py, r.uniform(2.0, 2.6), r.uniform(1.3, 1.6), mix(DIRT, (150, 140, 132), 0.55), line=False)
+        _crackline(d, r, px, py, r.uniform(7.0, 8.5), col, lip, 0.95, a=r.uniform(0.0, math.pi))
+    _pebbles(d, r, 1, taken, (mix(DIRT, (150, 140, 132), 0.55),), lim=0.84, gap=9.0)
 
 
 def _marsh(d, f, r):
-    """Wet ground, the dirt's own colour: dark where it is sodden, a small puddle catching the
-    light, the stub of a reed."""
+    """Wet ground, the dirt's own colour to its edge: dark where it is sodden, a puddle in it catching the sky with a
+    lit rim on its far side, and reed stubs standing in it, each with its shadow."""
     ground_fill(d, DIRT)
     wet = shade(DIRT, 0.5)
     taken = []
-    for i, (x, y) in enumerate(spots(r, 3, 11.0, 3.4, 4.6, gap=17.0, lim=0.9, taken=taken)):
+    for i, (x, y) in enumerate(spots(r, 3, 11.0, 3.6, 4.6, gap=17.0, lim=0.9, taken=taken)):
         k = r.uniform(0.9, 1.15)
-        flip = r.choice((-1, 1))
-        _patch(d, x, y, 7.0, 2.9, wet, k, flip)
+        _lay(d, x, y, 9.6 * k, 3.6 * k, wet, r, lobes=3)
         if i == 0:      # the puddle lying in it
             water = mix(wet, (116, 180, 196), 0.62)
-            Ell(x - flip * 0.6 * k, y + 0.1, 5.0 * k, 1.9 * k).draw(d, fill=water)
-            stroke(d, [(x - (flip * 0.6 + 2.4) * k, y - 0.5 * k), (x - (flip * 0.6 - 0.4) * k, y - 1.0 * k)], 0.8, lit(water, 1.5))
-    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=6.0, lim=0.88, taken=taken):
-        _sprig(d, x, y, shade(MARSH, 0.6), r.uniform(1.0, 1.15))
+            Ell(x, y + 0.2, 5.4 * k, 2.0 * k).draw(d, fill=shade(water, 0.6))
+            Ell(x + 0.3, y + 0.5 * k, 4.8 * k, 1.6 * k).draw(d, fill=water)
+            stroke(d, [(x - 2.8 * k, y - 0.2 * k), (x + 0.6 * k, y - 0.7 * k)], 0.8, lit(water, 1.2))
+    for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=6.0, lim=0.88, taken=taken):
+        _dry_sprig(d, x, y, mix(MARSH, (110, 150, 70), 0.4), wet, r.uniform(1.0, 1.15))
 
 
 def _moss(d, f, r):
-    """Grass with moss in it: cushions of it, and of clover, a tone deeper than the grass."""
+    """Grass with moss in it: cushions of it a tone deeper than the grass, lit on their crowns, each with its shadow,
+    and a patch of clover, three leaves to a stem."""
     ground_fill(d, GRASS)
+    _lays(d, r, GRASS, 0, 1, deep_k=0.3)
     taken = []
-    for (x, y) in spots(r, 3, 8.4, 3.0, 2.8, gap=16.0, lim=0.9, taken=taken):
-        k = r.uniform(0.85, 1.1)
-        parts = [Ell(x, y, 5.4 * k, 2.6 * k), Ell(x - 3.4 * k, y + 0.7 * k, 3.0 * k, 1.7 * k),
-                 Ell(x + 3.6 * k, y + 0.5 * k, 2.8 * k, 1.6 * k)]
-        blob(d, parts, MOSS, sh=(0.9, 0.9), tone=shade(MOSS, 0.6), line=False)
-        Poly(arc_pts(x - 0.8 * k, y - 0.5 * k, 3.2 * k, 1.3 * k, 180, 360, 8)).draw(d, fill=lit(MOSS, 0.3))
-    for (x, y) in spots(r, 1, 5.4, 2.6, 2.6, gap=9.0, lim=0.88, taken=taken):
-        # clover: three round leaves to a stem, a few stems together
-        for (cx, cy) in ((-2.8, 0.4), (1.6, -0.9), (2.6, 1.3)):
+    for (x, y) in spots(r, (2, 3, 3, 2)[f], 8.4, 3.6, 3.6, gap=16.0, lim=0.88, taken=taken):
+        _cushion(d, x, y, MOSS, r.uniform(0.85, 1.1), r, ground=GRASS)
+    for (x, y) in spots(r, 1, 6.4, 3.0, 3.0, gap=9.0, lim=0.86, taken=taken):
+        for (cx, cy) in ((-3.0, 0.4), (1.6, -1.0), (2.8, 1.4)):
             for a in (-90, 30, 150):
-                Ell(x + cx + math.cos(math.radians(a)) * 1.3, y + cy + math.sin(math.radians(a)) * 0.9, 1.25, 0.95).draw(d, fill=MOSS)
-            Ell(x + cx, y + cy, 0.5, 0.4).draw(d, fill=shade(MOSS, 0.8))
+                Ell(x + cx + math.cos(math.radians(a)) * 1.4, y + cy + math.sin(math.radians(a)) * 0.95, 1.35, 1.0).draw(
+                    d, fill=shade(GRASS, 0.5))
+            Ell(x + cx - 0.4, y + cy - 0.5, 0.8, 0.45).draw(d, fill=lit(shade(GRASS, 0.5), 0.5))
 
 
 def _gravel(d, f, r):
-    """Stony ground, the dirt's own colour: a scatter of round pebbles in greys and tans, none
-    much lighter than the dirt (pale ones were a sprinkle of white dots)."""
+    """Stony ground, the dirt's own colour to its edge: a lay of it a shade deeper and pebbles lying in it in greys and
+    tans, each with its lit top and its shadow, none much lighter than the dirt (pale ones were a sprinkle of white
+    dots)."""
     ground_fill(d, DIRT)
-    tones = ((174, 162, 152), (202, 170, 130), (160, 142, 128), (198, 180, 154))
-    for i, (x, y) in enumerate(spots(r, 7, 3.2, 2.0, 2.0, gap=10.0, lim=0.9)):
-        pebble(d, x, y, r.uniform(2.1, 3.1), r.uniform(1.4, 1.9), tones[(i + f) % 4], line=False)
+    _lays(d, r, DIRT, 0, 1, deep_k=0.3)
+    tones = tuple(mix(t, DIRT, 0.3) for t in ((174, 162, 152), (202, 170, 130), (160, 142, 128), (190, 174, 150)))
+    taken = []
+    for i, (x, y) in enumerate(spots(r, (4, 3, 4, 4)[f], 4.0, 2.6, 3.0, gap=13.0, lim=0.88, taken=taken)):
+        k = r.uniform(0.95, 1.3)
+        _stone_lying(d, x, y, 2.9 * k, 1.8 * k, tones[(i + f) % 4], k)
 
 
 # A field's rows run along world x, three to a cell and at the same places in every cell and every
@@ -3131,7 +3312,10 @@ def _wheat(d, f, r):
             # a stalk's shade down the row, and its ear standing over the dark behind it
             stroke(d, [(x + 1.3, y + 2.0), (x + 1.3, y + 4.8)], 0.7, stalk)
             col = shade(WHEAT, 0.3) if (jj, i % n) in odd else ear
-            Poly([(x - 1.6, y + 1.5), (x - 1.3, y - 1.8), (x, y - 3.8), (x + 1.3, y - 1.8), (x + 1.6, y + 1.5)]).draw(d, fill=col)
+            # an ear: its grains in two rows, the row away from the light a shade deeper, a notch between grains
+            Poly([(x - 1.7, y + 1.5), (x - 1.4, y - 1.8), (x, y - 4.0), (x + 1.4, y - 1.8), (x + 1.7, y + 1.5)]).draw(d, fill=col)
+            Poly([(x, y - 4.0), (x + 1.4, y - 1.8), (x + 1.7, y + 1.5), (x + 0.1, y + 1.5)]).draw(d, fill=shade(col, 0.35))
+            stroke(d, [(x - 1.3, y - 0.6), (x - 0.2, y - 0.1)], 0.45, shade(col, 0.5))
 
 
 def _furrows(d, f, r):
@@ -3150,11 +3334,11 @@ def _furrows(d, f, r):
             u = (i + 0.15 + 0.4 * jj) / 4.0 + (0.03 if i % 2 else 0.0)
             k = 1.0 if (i + jj) % 2 else 0.78
             x, y = iso(u, v0 + 0.03)
+            Ell(x + 0.5, y + 0.9, 2.9 * k, 1.2 * k).draw(d, fill=shade(FURROW, 0.7))
             Ell(x, y + 0.2, 2.9 * k, 1.5 * k).draw(d, fill=FURROW)
             Ell(x - 0.5, y - 0.3, 2.0 * k, 0.9 * k).draw(d, fill=back)
     for (x, y) in extra:
-        Ell(x, y + 0.5, 2.7, 1.5).draw(d, fill=shade(FURROW, 0.8))
-        Ell(x - 0.4, y - 0.1, 2.3, 1.1).draw(d, fill=lit(FURROW, 0.5))
+        _stone_lying(d, x, y, 2.7, 1.6, mix(FURROW, lit(FURROW, 1.0), 0.3))
 
 
 # -- props ---------------------------------------------------------------------------------
@@ -3759,32 +3943,36 @@ def _threshold(d, f, r):
 
 
 def _floorboards(d, f, r):
-    """The wooden floor inside a tavern or a shop: oak boards in the rows a farm's fields have,
-    three to a cell along world x, butted tight end to end (a boardwalk's boards lie apart over
-    the water, a dark gap between each two), so a floor of any shape is one floor. A row's line is
-    the same in every cell; a board ends in one row of a cell in two, never in the same place, and
-    nothing on it is much darker or lighter than the wood, so a floor of it stays quiet under the
-    tables and everyone on it (an end in every row of every cell was a brick pavement)."""
+    """The wooden floor inside a tavern or a shop: oak boards in the rows a farm's fields have, three to a cell along
+    world x, butted tight end to end (a boardwalk's boards lie apart over the water, a dark gap between each two), so
+    a floor of any shape is one floor. A row's line is the same in every cell; a board ends in one row of a cell in two,
+    never in the same place; each board a tone of its own and its grain in long faint lines, a knot here and there.
+    Nothing on it is much darker or lighter than the wood, so a floor of it stays quiet under the tables and everyone
+    on it (an end in every row of every cell was a brick pavement)."""
     ground_fill(d, OAK)
     joint = shade(OAK, 0.95)
+    ends = (((0, 0.62),), ((1, 0.3), (2, 0.82)), ((2, 0.45),), ((0, 0.2), (1, 0.7)))[f]
+    # between two ends a board a shade off its row's
+    for (j, u) in ends:
+        v0, v1 = j / float(FIELD_ROWS) + 0.012, (j + 1) / float(FIELD_ROWS) - 0.012
+        a, b = (u, 1.0) if (j + f) % 2 else (0.0, u)
+        Poly([iso(a, v0), iso(b, v0), iso(b, v1), iso(a, v1)]).draw(d, fill=mix(OAK, shade(OAK, 1.0), 0.18))
+    for j in range(FIELD_ROWS):
+        v0, v1 = j / float(FIELD_ROWS), (j + 1) / float(FIELD_ROWS)
+        for (gv, a0, a1) in ((0.34, 0.08 + 0.1 * ((j + f) % 3), 0.5), (0.66, 0.42, 0.9 - 0.08 * ((j + f) % 2))):
+            vv = v0 + (v1 - v0) * gv
+            stroke(d, [iso(a0, vv), iso((a0 + a1) / 2.0, vv + 0.01), iso(a1, vv)], 0.55, shade(OAK, 0.22))
     for j in range(-1, FIELD_ROWS + 1):
         v0 = j / float(FIELD_ROWS)
         stroke(d, _row_pts(v0), 0.85, joint)
         stroke(d, _row_pts(v0 + 0.028), 0.7, lit(OAK, 0.25))
-    # where a board ends: (row, u) for each variant; between two ends a board a shade off its row's
-    ends = (((0, 0.62),), ((1, 0.3), (2, 0.82)), ((2, 0.45),), ((0, 0.2), (1, 0.7)))[f]
     for (j, u) in ends:
         v0, v1 = j / float(FIELD_ROWS), (j + 1) / float(FIELD_ROWS)
         stroke(d, [iso(u, v0 + 0.012), iso(u, v1 - 0.012)], 0.75, joint)
-    # a knot and a line of grain, low and few
-    for (j, u, kind) in (((1, 0.3, 0), (2, 0.7, 1)), ((0, 0.62, 1),), ((0, 0.25, 0), (1, 0.66, 1)), ((2, 0.42, 1),))[f]:
-        v = (j + 0.5) / float(FIELD_ROWS)
-        if kind == 0:
-            x, y = iso(u, v)
-            Ell(x, y, 1.6, 0.8).draw(d, fill=shade(OAK, 0.35))
-            Ell(x - 0.3, y - 0.1, 0.7, 0.35).draw(d, fill=shade(OAK, 0.7))
-        else:
-            stroke(d, [iso(u - 0.14, v - 0.02), iso(u + 0.14, v - 0.02)], 0.5, shade(OAK, 0.3))
+    for (j, u) in (((1, 0.3),), ((0, 0.62),), ((0, 0.25),), ((2, 0.42),))[f]:
+        x, y = iso(u, (j + 0.5) / float(FIELD_ROWS))
+        Ell(x, y, 1.8, 0.85).draw(d, fill=shade(OAK, 0.35))
+        Ell(x - 0.3, y - 0.1, 0.8, 0.4).draw(d, fill=shade(OAK, 0.7))
 
 
 def _rug(d, f, r):
@@ -4464,41 +4652,57 @@ BREW = (155, 232, 106)           # witch green
 
 
 def _autumn_grass(d, f, r):
-    """The Hollow's turf: the grass gone ochre and olive, its tufts to straw. As quiet as the grass:
-    a few tufts a shade darker than it, and a sprig of straw a shade lighter."""
+    """The Hollow's turf: the grass gone ochre and olive to its edge, a lay of it lit and one a shade deeper, clumps of
+    its grass in olive, each with its shadow, and a sprig of straw. As quiet as the grass."""
     ground_fill(d, AUTUMN)
-    dark = mix(shade(AUTUMN, 0.55), (112, 82, 42), 0.3)
+    _lays(d, r, AUTUMN, 1, 1, lit_k=0.32, deep_k=0.3)
     taken = []
-    for (x, y) in spots(r, (2, 2, 3, 2)[f], 3.4, 4.6, 0.4, gap=15.0, lim=0.84, taken=taken):
-        tuft(d, x, y, dark, r.uniform(0.95, 1.2))
-    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=9.0, lim=0.84, taken=taken):
-        _sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.35), r.uniform(0.9, 1.1))
+    for i, (x, y) in enumerate(spots(r, (2, 2, 3, 2)[f], 6.0, 8.6, 1.8, gap=17.0, lim=0.86, taken=taken)):
+        _clump(d, x, y, mix(AUTUMN, (120, 118, 52), 0.35), r.uniform(0.85, 1.05), r.uniform(-0.8, 0.8), (1, -1)[i % 2],
+               back_k=0.8, front_k=0.45)
+    for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=9.0, lim=0.84, taken=taken):
+        _dry_sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.2), AUTUMN, r.uniform(0.9, 1.1))
+
+
+def _maple_leaf(d, x, y, ang, ln, col, ground):
+    """A fallen maple leaf lying on the ground: the shadow it casts, five pointed lobes, the half away from the light
+    a shade darker, its stem. Uninked."""
+    rad = ((-90, 1.0), (-54, 0.42), (-18, 0.88), (18, 0.4), (54, 0.62), (90, 0.26), (126, 0.62), (162, 0.4),
+           (198, 0.88), (234, 0.42))
+    a = math.radians(ang)
+
+    def pt(t, rr, dx=0.0, dy=0.0):
+        px, py = math.cos(math.radians(t)) * rr * ln / 2.0, math.sin(math.radians(t)) * rr * ln / 2.0
+        return (x + dx + px * math.cos(a) - py * math.sin(a), y + dy + (px * math.sin(a) + py * math.cos(a)) * 0.62)
+    Poly([pt(t, rr, 0.7, 0.8) for (t, rr) in rad]).draw(d, fill=mix(ground, shade(ground, 1.0), 0.5))
+    Poly([pt(t, rr) for (t, rr) in rad]).draw(d, fill=col)
+    Poly([pt(-90, 0.0)] + [pt(t, rr) for (t, rr) in rad if -90 <= t <= 90]).draw(d, fill=shade(col, 0.55))
+    stroke(d, [pt(90, 0.0), pt(90, 0.62)], 0.55, shade(col, 1.0))
 
 
 def _red_leaves(d, f, r):
-    """Fallen maple leaves on the autumn turf, red over gold, a few to a cell, near its tone and
-    uninked (a detail of the turf: GroundEdges.detailOf)."""
+    """Fallen maple leaves on the autumn turf (a detail of it): red over gold, three or four to a cell, each a maple's
+    five lobes lying with its fold and its shadow, near the turf's tone, and a twig."""
     ground_fill(d, AUTUMN)
+    _lays(d, r, AUTUMN, 0, 1, deep_k=0.28)
     taken = []
-    for i, (x, y) in enumerate(spots(r, 4, 4.6, 2.8, 2.8, gap=13.5, lim=0.86, taken=taken)):
-        _fallen(d, x, y, r.uniform(0, 180), r.uniform(7.4, 9.0), mix(FALLEN_MAPLE[(i + f) % 3], AUTUMN, 0.14))
-    for (x, y) in spots(r, 1, 5.0, 3.0, 2.0, gap=11.0, lim=0.84, taken=taken):
-        _twig(d, x, y, r.uniform(-30, 30), r.uniform(7.0, 8.5), (112, 80, 52))
+    for i, (x, y) in enumerate(spots(r, (3, 4, 3, 4)[f], 5.6, 3.6, 3.6, gap=14.0, lim=0.86, taken=taken)):
+        _maple_leaf(d, x, y, r.uniform(-60, 60), r.uniform(9.6, 11.0), mix(FALLEN_MAPLE[(i + f) % 3], AUTUMN, 0.12), AUTUMN)
+    for (x, y) in spots(r, 1, 5.6, 3.0, 2.4, gap=11.0, lim=0.84, taken=taken):
+        a = r.uniform(-30, 30)
+        _twig(d, x + 0.6, y + 0.8, a, 8.0, mix(AUTUMN, shade(AUTUMN, 1.0), 0.5))
+        _twig(d, x, y, a, 8.0, (112, 80, 52))
 
 
 def _heather(d, f, r):
-    """The moors' heather on the autumn turf: low cushions of it, purple, a lighter purple where the
-    flowers catch the last of the light (a detail of the turf). Judged by a swathe of it."""
+    """The moors' heather on the autumn turf (a detail of it): low cushions of it, purple, their crowns a lighter purple
+    where the flowers catch the last of the light, each with its shadow, and a sprig of straw. Judged by a swathe."""
     ground_fill(d, AUTUMN)
     taken = []
-    for (x, y) in spots(r, 3, 8.6, 3.2, 2.8, gap=15.0, lim=0.9, taken=taken):
-        k = r.uniform(0.85, 1.1)
-        parts = [Ell(x, y, 5.4 * k, 2.7 * k), Ell(x - 3.5 * k, y + 0.7 * k, 3.1 * k, 1.8 * k),
-                 Ell(x + 3.6 * k, y + 0.6 * k, 2.9 * k, 1.7 * k), Ell(x + 0.5 * k, y - 1.5 * k, 2.8 * k, 1.5 * k)]
-        blob(d, parts, HEATHER, sh=(0.9, 0.9), tone=shade(HEATHER, 0.55), line=False)
-        Poly(arc_pts(x - 0.6 * k, y - 0.6 * k, 3.4 * k, 1.4 * k, 180, 360, 8)).draw(d, fill=lit(HEATHER, 0.3))
-    for (x, y) in spots(r, 1, 3.6, 7.4, 0.4, gap=8.0, lim=0.86, taken=taken):
-        _sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.35), r.uniform(0.9, 1.05))
+    for (x, y) in spots(r, 3, 8.6, 3.6, 3.6, gap=15.0, lim=0.9, taken=taken):
+        _cushion(d, x, y, HEATHER, r.uniform(0.85, 1.1), r, lit_k=0.7, shade_k=0.6, ground=AUTUMN)
+    for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=8.0, lim=0.86, taken=taken):
+        _dry_sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.2), AUTUMN, r.uniform(0.9, 1.05))
 
 
 def _maple(d, f, r):
@@ -4558,9 +4762,14 @@ def _pumpkins(d, f, r):
             u = (i + 0.12 + jj / 3.0) / 2.0
             x, y = iso(u, v0 + 0.03)
             col = (226, 178, 66) if (jj, i % 2) in odd else PUMPKIN
+            Ell(x + 0.6, y + 2.0, 4.6, 1.3).draw(d, fill=shade(PUMPKIN_SOIL, 0.6))
             body = [Ell(x, y, 3.3, 2.5), Ell(x - 2.2, y + 0.2, 2.2, 2.2), Ell(x + 2.2, y + 0.2, 2.2, 2.2)]
             blob(d, body, col, sh=(0.9, 0.7), lw=0.55)
-            stroke(d, [(x, y - 2.0), (x + 0.5, y - 3.4)], 0.9, (98, 120, 60))
+            # its ribs and the shine on its lit lobe
+            for (rx_, a0, a1) in ((1.2, 110, 250), (1.2, -70, 70)):
+                stroke(d, arc_pts(x, y + 0.2, rx_, 2.0, a0, a1, 6), 0.4, shade(col, 0.7))
+            Ell(x - 2.4, y - 0.7, 0.9, 0.55).draw(d, fill=lit(col, 0.9))
+            stroke(d, [(x, y - 2.0), (x + 0.5, y - 3.4), (x + 1.4, y - 3.7)], 0.9, (98, 120, 60))
 
 
 def _iron_fence(d, f, r):
@@ -4757,21 +4966,27 @@ def _mangrove(d, f, r):
 
 
 def _blackwater(d, f, r):
-    """The delta's black water: still and teal-black, a faint sheen on it where the canopy lets light in.
-    Its four frames are stillnesses, picked by position (Tile.Blackwater.variantAt): a lily pad on one, a
-    lotus in flower on another, the sheen alone on the others. Quiet, and nothing near its edges."""
+    """The delta's black water: still and teal-black to its edge, a sheen on it where the canopy lets light in. Its four
+    frames are stillnesses, picked by position (Tile.Blackwater.variantAt): a lily pad on one, a lotus in flower on its
+    pad on another (rare), the sheen alone on the others. Quiet, and nothing near its edges."""
     ground_fill(d, BLACKWATER)
     sheen = mix(BLACKWATER, (96, 150, 140), 0.32)
+    deep = mix(BLACKWATER, (8, 30, 34), 0.5)
+    for (x, y) in spots(r, 1, 14.0, 5.4, 5.4, gap=20.0, lim=0.8):
+        _lay(d, x, y, 13.0, 5.0, deep, r, lobes=3)
     if f in (0, 2):
         x, y = iso(*((0.42, 0.58) if f == 0 else (0.6, 0.4)))
+        _lay(d, x, y, 9.0, 2.6, mix(BLACKWATER, sheen, 0.45), r)
         stroke(d, [(x - 7.0, y + 0.6), (x - 2.0, y - 0.4), (x + 6.0, y + 0.2)], 1.1, sheen)
         stroke(d, [(x - 2.0, y + 3.2), (x + 2.5, y + 2.8)], 0.8, mix(BLACKWATER, sheen, 0.6))
     if f in (1, 3):
         x, y = iso(*((0.46, 0.5) if f == 1 else (0.55, 0.47)))
-        pad = Poly(arc_pts(x, y, 6.6, 3.4, 30, 360 - 6, 18) + [(x, y)])
-        cel(d, pad, LILY, sh=(1.2, 0.8), tone=shade(LILY, 0.6), line_color=shade(LILY, 1.3), lw=0.6)
-        stroke(d, [(x, y), (x - 3.6, y + 1.6)], 0.5, shade(LILY, 0.9))
-        stroke(d, [(x, y), (x + 4.0, y + 0.8)], 0.5, shade(LILY, 0.9))
+        Ell(x + 0.8, y + 1.0, 6.8, 3.2).draw(d, fill=deep)
+        pad = Poly(arc_pts(x, y, 6.8, 3.4, 30, 360 - 6, 20) + [(x, y)])
+        cel(d, pad, LILY, sh=(1.2, 0.8), tone=shade(LILY, 0.6), hi=(1.0, 0.6), hi_tone=lit(LILY, 0.35),
+            line_color=shade(LILY, 1.3), lw=0.6)
+        for a in (110, 160, 210, 250, 300, 340):
+            stroke(d, [(x, y), (x + math.cos(math.radians(a)) * 5.0, y + math.sin(math.radians(a)) * 2.5)], 0.45, shade(LILY, 0.5))
         if f == 3:   # a lotus on it
             fx, fy = x - 1.0, y - 1.8
             for a in (200, 240, 280, 320, 0):
@@ -4880,47 +5095,46 @@ ROD_STONE = (168, 172, 186)
 
 
 def _cloud(d, f, r):
-    """The top of a cloud, the sea the Aerie's peaks stand in: a step under white, and on three of its four frames
-    a faint swell lit from above or a soft hollow beside one, as a cloud's top is; the fourth plain. The frames
-    are stillnesses picked by position (Tile.Cloud.variantAt, scattered), each with its swell somewhere else, and
-    all of it a few levels off the cloud's colour: it is most of the zone, so it is as quiet as a ground (marked
-    more, a sea of it was a sprinkle of grey dashes). Nothing inked, and nothing near its edges, which are its
-    colour as every ground's are: the ground that meets it stands on a drop of bare rock the game draws
-    (GroundEdges)."""
+    """The top of a cloud, the sea the Aerie's peaks stand in: a step under white to its edge, and on three of its four
+    frames billows of it, each lit along its crown with a soft hollow of shade under its far side, as a cloud's top is;
+    the fourth a faint swell alone. The frames are stillnesses picked by position (Tile.Cloud.variantAt, scattered),
+    each with its billows somewhere else, and all of it a few levels off the cloud's colour: it is most of the zone, so
+    it is as quiet as a ground (marked more, a sea of it was a sprinkle of grey dashes). Nothing inked, and nothing near
+    its edges, which are its colour as every ground's are: the ground that meets it stands on a drop of bare rock the
+    game draws (GroundEdges)."""
     ground_fill(d, CLOUD)
-    lays = (((0.42, 0.54, 1.1, True, False),),
-            ((0.56, 0.58, 1.0, False, True),),
-            ((0.38, 0.40, 0.9, True, True),),
-            ())[f]
-    for (u, v, k, swell, hollow) in lays:
-        x, y = iso(u, v)
-        if swell:
-            blob(d, [Ell(x - 3.0 * k, y - 1.8 * k, 8.0 * k, 3.0 * k), Ell(x + 4.0 * k, y - 2.2 * k, 5.6 * k, 2.4 * k)],
+    for (x, y) in spots(r, (1, 2, 1, 1)[f], 15.0, 6.0, 6.0, gap=20.0, lim=0.8):
+        k = r.uniform(0.85, 1.05)
+        if f == 3:
+            blob(d, [Ell(x - 3.0 * k, y - 1.4 * k, 9.0 * k, 3.2 * k), Ell(x + 4.0 * k, y - 1.8 * k, 6.0 * k, 2.6 * k)],
                  CLOUD_LIT, sh=None, line=False)
-        if hollow:
-            blob(d, [Ell(x + 1.0 * k, y + 1.8 * k, 8.4 * k, 2.8 * k), Ell(x + 5.6 * k, y + 1.2 * k, 4.6 * k, 1.9 * k)],
-                 CLOUD_HOLLOW, sh=None, line=False)
-            Ell(x + 2.0 * k, y + 2.0 * k, 4.6 * k, 1.5 * k).draw(d, fill=CLOUD_DEEP)
+            continue
+        Ell(x + 2.0 * k, y + 2.2 * k, 9.4 * k, 2.6 * k).draw(d, fill=CLOUD_HOLLOW)
+        Ell(x + 3.2 * k, y + 2.4 * k, 5.6 * k, 1.5 * k).draw(d, fill=CLOUD_DEEP)
+        blob(d, [Ell(x - 3.6 * k, y, 6.4 * k, 2.8 * k), Ell(x + 2.2 * k, y - 1.2 * k, 6.6 * k, 3.1 * k),
+                 Ell(x + 7.0 * k, y + 0.4 * k, 4.4 * k, 2.2 * k)], CLOUD, sh=(1.4 * k, 1.2 * k), tone=CLOUD_HOLLOW, line=False)
+        for (cx, cy, rx, ry) in ((-4.4, -0.9, 3.6, 1.2), (1.4, -2.4, 4.0, 1.3), (6.4, -0.6, 2.4, 0.9)):
+            Ell(x + cx * k, y + cy * k, rx * k, ry * k).draw(d, fill=CLOUD_LIT)
 
 
 def _slate(d, f, r):
-    """The storm fields' ground: dark blue-grey rock lying flat, split by a seam or two, and here and there a
-    flake of it lifted, pale along its broken edge. Nothing near the tile's edges, which are its colour."""
+    """The storm fields' ground: dark blue-grey rock lying flat to its edge, a lay of it a shade lighter, flakes of it
+    lifted, each a plate lit along its broken far edge with its shadow under its near one, and a seam with its lip lit.
+    Nothing near the tile's edges, which are its colour."""
     ground_fill(d, STORM_SLATE)
-    seam = shade(STORM_SLATE, 1.0)
-    pale = lit(STORM_SLATE, 0.32)
+    _lays(d, r, STORM_SLATE, 1, 1, lit_k=0.3, deep_k=0.3)
+    taken = []
+    for (x, y) in spots(r, (2, 1, 2, 2)[f], 8.0, 3.0, 3.2, gap=14.0, lim=0.84, taken=taken):
+        k = r.uniform(0.85, 1.1)
+        flip = r.choice((-1, 1))
+        flake = Poly([(x - flip * 7.0 * k, y + 0.6 * k), (x - flip * 2.4 * k, y - 2.4 * k), (x + flip * 5.6 * k, y - 1.6 * k),
+                      (x + flip * 7.2 * k, y + 0.6 * k), (x + flip * 1.0 * k, y + 2.4 * k)])
+        flake.shift(0.6, 1.1).draw(d, fill=shade(STORM_SLATE, 0.8))
+        cel(d, flake, lit(STORM_SLATE, 0.22), sh=(1.1 * k, 1.2 * k), tone=STORM_SLATE, line=False)
+        stroke(d, [flake.pts[0], flake.pts[1], flake.pts[2]], 0.7, lit(STORM_SLATE, 0.55))
     if f in (0, 2, 3):
-        pts = (((0.30, 0.62), (0.42, 0.55), (0.52, 0.58), (0.66, 0.46)),
-               ((0.34, 0.40), (0.46, 0.47), (0.58, 0.42), (0.70, 0.52)),
-               ((0.38, 0.70), (0.46, 0.60), (0.44, 0.50), (0.56, 0.40)))[(0, 0, 1, 2)[f]]
-        line = [iso(u, v) for (u, v) in pts]
-        stroke(d, [(x, y + 0.7) for (x, y) in line], 0.9, lit(STORM_SLATE, 0.18))
-        stroke(d, line, 0.9, seam)
-    if f in (1, 3):
-        x, y = iso(*((0.50, 0.50) if f == 1 else (0.38, 0.40)))
-        flake = Poly([(x - 6.0, y + 0.4), (x - 1.8, y - 2.0), (x + 5.4, y - 1.2), (x + 6.4, y + 0.8), (x + 0.4, y + 2.2)])
-        flake.draw(d, fill=pale)
-        stroke(d, [(x - 6.0, y + 0.9), (x + 0.4, y + 2.7), (x + 6.4, y + 1.3)], 0.8, seam)
+        for (x, y) in spots(r, 1, 9.0, 2.6, 2.6, gap=12.0, lim=0.82, taken=taken):
+            _crackline(d, r, x, y, 17.0, shade(STORM_SLATE, 0.9), lit(STORM_SLATE, 0.22), 0.9)
 
 
 def _constellation(d, stars, k=1.0):
@@ -4933,21 +5147,23 @@ def _constellation(d, stars, k=1.0):
 
 def _star_paving(d, f, r):
     """The star court's floors: a midnight-blue flag a cell, built in pieces as a gate's floor is (its joints the
-    tiles' own edges: GroundEdges takes no part), a faint lit bevel along its two far edges. The plain ones (0, 1)
-    have a faint mottle and no more; the others (2, 3) are set with a small constellation in gold line, which is
-    a flag in three, picked by a hash of their own (Tile.StarPaving.variantAt) so a floor of them is no lattice of
-    stars. Not lit."""
+    tiles' own edges: GroundEdges takes no part), lit along its two far edges and shaded along its near ones, a lay of
+    it a shade off. The plain ones (0, 1) have that and no more; the others (2, 3) are set with a small constellation in
+    gold line, which is a flag in three, picked by a hash of their own (Tile.StarPaving.variantAt) so a floor of them is
+    no lattice of stars. Not lit."""
     ground_fill(d, shade(STAR_SLAB, 1.1))
     g = 0.04
     Poly([iso(g, g), iso(1 - g, g), iso(1 - g, 1 - g), iso(g, 1 - g)]).draw(d, fill=STAR_SLAB)
-    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.8,
-           lit(STAR_SLAB, 0.4))
+    stroke(d, [iso(1 - g - 0.03, g + 0.03), iso(1 - g - 0.03, 1 - g - 0.03), iso(g + 0.03, 1 - g - 0.03)], 0.9,
+           shade(STAR_SLAB, 0.45))
+    stroke(d, [iso(g + 0.03, 1 - g - 0.03), iso(g + 0.03, g + 0.03), iso(1 - g - 0.03, g + 0.03)], 0.9,
+           lit(STAR_SLAB, 0.45))
     if f == 0:
         x, y = iso(0.42, 0.58)
-        Ell(x, y, 9.0, 3.0).draw(d, fill=lit(STAR_SLAB, 0.08))
+        _lay(d, x, y, 12.0, 4.6, lit(STAR_SLAB, 0.1), r)
     elif f == 1:
         x, y = iso(0.6, 0.4)
-        Ell(x, y, 8.0, 2.6).draw(d, fill=shade(STAR_SLAB, 0.25))
+        _lay(d, x, y, 11.0, 4.2, shade(STAR_SLAB, 0.25), r)
     elif f == 2:      # a plough of five
         _constellation(d, ((0.28, 0.62, True), (0.40, 0.58, False), (0.50, 0.48, False), (0.62, 0.44, True),
                            (0.70, 0.30, False)))
@@ -5094,29 +5310,27 @@ def _petal(d, x, y, ang, k, col):
 
 
 def _petals(d, f, r):
-    """Grass strewn with fallen cherry petals: the grass's own green to its edge and a tuft of it, and over the rest of
-    the cell the petals, lying in drifts in two pinks with loose ones between, enough that a swathe of it reads pink
-    from a screen away (a drift or two a cell was a meadow with specks in it); nothing inked, nothing near the cell's
-    edge, and the pinks near each other's tone, as a detail of the grass is (GroundEdges.detailOf). The drifts lie
-    somewhere else in each of the four, so a field of it is no pattern of pink dots. Each mark is placed by what it
-    really reaches (a drift's side lobes and the petals tossed over it, a loose petal's tilt), no further out than
-    0.86 of the way to the edge: placed by its middle alone at 0.9, a petal came to two pixels of the diamond's top
-    corner, and the grass's colour there was a level off what spills over an edge (GroundEdgesTest)."""
+    """Grass strewn with fallen cherry petals (a detail of the grass: GroundEdges.detailOf): the grass's own green to its
+    edge and a clump of it, and over the rest of the cell the petals, lying in drifts of a soft pink with petals of two
+    pinks heaped in each and loose ones between, a fifth to a quarter of the diamond pink, so a swathe of it is pink
+    from a screen away (a drift or two a cell was a meadow with specks in it). Each mark is placed by what it really
+    reaches (a drift's lobes and the petals tossed over it), no further out than 0.86 of the way to the edge: placed by
+    its middle alone at 0.9, a petal came to two pixels of the diamond's top corner, and the grass's colour there was a
+    level off what spills over an edge (GroundEdgesTest)."""
     ground_fill(d, GRASS)
     taken = []
-    for (x, y) in spots(r, 1, 3.4, 4.6, 0.4, gap=14.0, lim=0.84, taken=taken):
-        tuft(d, x, y, shade(GRASS, 0.55), r.uniform(0.95, 1.1))
-    drift = mix(PETAL_PINK, GRASS, 0.1)
-    for (x, y) in spots(r, 9, 9.2, 3.8, 3.8, gap=10.5, lim=0.86, taken=taken, tries=2400):
+    for (x, y) in spots(r, 1, 6.0, 8.6, 1.8, gap=14.0, lim=0.84, taken=taken):
+        _clump(d, x, y, GRASS, r.uniform(0.85, 1.0))
+    drift = mix(PETAL_PINK, GRASS, 0.12)
+    for (x, y) in spots(r, (6, 7, 6, 7)[f], 9.4, 4.0, 4.0, gap=11.0, lim=0.86, taken=taken, tries=2400):
         k = r.uniform(0.8, 1.1)
-        Ell(x, y, 6.8 * k, 2.7 * k).draw(d, fill=drift)
-        Ell(x - 4.2 * k, y + 1.0 * k, 3.8 * k, 1.9 * k).draw(d, fill=drift)
-        Ell(x + 4.4 * k, y - 0.6 * k, 3.4 * k, 1.7 * k).draw(d, fill=drift)
-        for _ in range(4):
-            _petal(d, x + r.uniform(-5.5, 5.5) * k, y + r.uniform(-1.8, 1.8) * k, r.uniform(0, 180), r.uniform(0.7, 0.9),
-                   PETAL_DEEP if r.random() < 0.5 else lit(PETAL_PINK, 0.35))
-    for (x, y) in spots(r, 18, 2.4, 1.8, 1.8, gap=5.5, lim=0.86, taken=taken):
-        _petal(d, x, y, r.uniform(0, 180), r.uniform(0.8, 1.05), PETAL_PINK if r.random() < 0.6 else PETAL_DEEP)
+        Ell(x + 0.8 * k, y + 1.2 * k, 6.8 * k, 2.4 * k).draw(d, fill=mix(GRASS, shade(GRASS, 1.0), 0.4))
+        _lay(d, x, y, 8.6 * k, 3.2 * k, drift, r)
+        for _ in range(6):
+            _petal(d, x + r.uniform(-5.4, 5.4) * k, y + r.uniform(-1.6, 1.6) * k, r.uniform(0, 180), r.uniform(0.75, 0.95),
+                   PETAL_DEEP if r.random() < 0.45 else lit(PETAL_PINK, 0.4))
+    for (x, y) in spots(r, 12, 2.4, 1.8, 1.8, gap=6.0, lim=0.86, taken=taken):
+        _petal(d, x, y, r.uniform(0, 180), r.uniform(0.85, 1.05), PETAL_PINK if r.random() < 0.6 else PETAL_DEEP)
 
 
 def _bamboo(d, f, r):
@@ -5181,6 +5395,9 @@ def _paddy(d, f, r):
             stroke(d, [(x + 0.4, y + 1.0), (x + 0.4, y + 3.4)], 1.4, shade(PADDY_WATER, 0.3))
             Ell(x, y + 0.6, 2.6, 0.9).draw(d, fill=shade(PADDY_WATER, 0.18))
             k = 1.25 if (i + jj) % 2 else 1.1
+            # the blades behind a shade deeper, then the tuft in front
+            Poly([(x - 1.6 * k, y + 0.2), (x - 0.4 * k, y - 4.4 * k), (x + 0.6 * k, y - 0.6 * k), (x + 1.8 * k, y - 4.6 * k),
+                  (x + 3.0 * k, y + 0.2)]).draw(d, fill=shade(RICE_GREEN, 0.55))
             Poly([(x - 2.6 * k, y + 0.4), (x - 2.2 * k, y - 3.6 * k), (x - 1.0 * k, y - 0.8 * k), (x - 0.1 * k, y - 5.2 * k),
                   (x + 0.9 * k, y - 0.8 * k), (x + 2.3 * k, y - 3.9 * k), (x + 2.7 * k, y + 0.4)]).draw(d, fill=RICE_GREEN)
             stroke(d, [(x - 0.1 * k, y - 0.2), (x - 0.1 * k, y - 4.4 * k)], 0.5, lit(RICE_GREEN, 0.5))
@@ -5304,25 +5521,9 @@ def _shoji(d, f, r):
 
 
 def _red_planks(d, f, r):
-    """A bridge's deck of vermilion planks (the Shogunate's bridges, and its town's ways over its moat): three boards to
-    a cell running along world x as a boardwalk's do, a split in some, a lit edge and a shadow side to each, and a nail
-    at each end. Built in pieces, as the boardwalk is (GroundEdges takes no part)."""
-    gap = shade(RED_DECK, 1.5)
-    ground_fill(d, gap)
-    tones = (RED_DECK, mix(RED_DECK, (226, 98, 70), 0.7), mix(RED_DECK, (176, 58, 44), 0.7))
-    for j in range(3):
-        v0, v1 = j / 3.0 + 0.025, (j + 1) / 3.0 - 0.025
-        split = (None, 0.55, None, 0.4, 0.62, None)[(j + f * 2) % 6]
-        spans = [(0.0, 1.0)] if split is None else [(0.0, split - 0.012), (split + 0.012, 1.0)]
-        for n, (u0, u1) in enumerate(spans):
-            col = tones[(j + n + f) % 3]
-            Poly([iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)]).draw(d, fill=col)
-            stroke(d, [iso(u0, v0 + 0.035), iso(u1, v0 + 0.035)], 0.9, lit(col, 0.5))
-            stroke(d, [iso(u0, v1 - 0.03), iso(u1, v1 - 0.03)], 0.9, shade(col, 0.6))
-            for uu in (u0 + 0.07, u1 - 0.07):
-                if 0.03 < uu < 0.97:
-                    x, y = iso(uu, (v0 + v1) / 2)
-                    Ell(x, y, 0.8, 0.55).draw(d, fill=shade(col, 1.4))
+    """A bridge's deck of vermilion planks (the Shogunate's bridges, and its town's ways over its moat): the boardwalk's
+    three boards to a cell, lacquered, their grain fainter. Built in pieces, as the boardwalk is."""
+    _boards(d, f, r, RED_DECK, shade(RED_DECK, 1.5), lit_k=0.4)
 
 
 # ---------------------------------------------------------------------------
@@ -5355,20 +5556,26 @@ COOLANT_DEEP = (104, 196, 56)
 
 
 def _asphalt(d, f, r):
-    """Wet asphalt, near black, the Metropolis's ground: a faint sheen where a light lies on the wet, a seam, nothing
-    else. The quietest ground in the game and the darkest, so everything reads on it and the city's lights are what
-    colour it. Its own colour to its edge (its layer's, GroundEdges), its marks in the middle."""
+    """Wet asphalt, near black, the Metropolis's ground, its own colour to its edge (its layer's, GroundEdges): a sheen
+    lying on the wet where the sky's light falls (bluer than it), a puddle in two of the four catching a sign's colour
+    faintly, a seam mended with a strip of tar. The quietest ground in the game and the darkest, so everything reads on
+    it and the city's own lights are what colour it."""
     ground_fill(d, ASPHALT_TONE)
-    if f in (0, 2):     # a sheen
-        x, y = iso(0.40 if f == 0 else 0.58, 0.56 if f == 0 else 0.44)
-        blob(d, [Ell(x - 3.0, y, 7.0, 2.0), Ell(x + 3.6, y + 0.5, 4.6, 1.5)], ASPHALT_SHEEN, sh=None, line=False)
-    if f in (1, 3):     # a seam, mended once
-        a, b = iso(0.30, 0.52 if f == 1 else 0.40), iso(0.70, 0.46 if f == 1 else 0.62)
-        mid = ((a[0] + b[0]) / 2.0 + 1.2, (a[1] + b[1]) / 2.0 + 0.5)
-        stroke(d, [a, mid, b], 0.75, ASPHALT_SEAM)
-    if f == 3:
-        x, y = iso(0.62, 0.36)
-        Ell(x, y, 3.4, 1.1).draw(d, fill=ASPHALT_SHEEN)
+    taken = []
+    for (x, y) in spots(r, 1, 14.0, 5.4, 5.4, gap=12.0, lim=0.8, taken=taken):
+        _lay(d, x, y, 13.0, 5.0, ASPHALT_SHEEN, r, lobes=3)
+    if f in (1, 2):
+        tint = ((176, 70, 150), (52, 170, 186))[f - 1]
+        for (x, y) in spots(r, 1, 7.0, 2.6, 2.6, gap=14.0, lim=0.82, taken=taken):
+            Ell(x, y, 6.4, 2.3).draw(d, fill=mix(ASPHALT_TONE, (18, 22, 32), 0.5))
+            Ell(x - 0.4, y - 0.1, 5.4, 1.8).draw(d, fill=mix(ASPHALT_SHEEN, tint, 0.14))
+            stroke(d, [(x - 3.2, y - 0.6), (x + 0.4, y - 1.0)], 0.7, mix(ASPHALT_SHEEN, (200, 210, 230), 0.25))
+    if f in (0, 3):
+        for (x, y) in spots(r, 1, 9.0, 2.4, 2.4, gap=12.0, lim=0.82, taken=taken):
+            a, b = (x - 8.0, y + 1.6), (x + 8.0, y - 1.6)
+            mid = ((a[0] + b[0]) / 2.0 + 1.2, (a[1] + b[1]) / 2.0 + 0.6)
+            stroke(d, [a, mid, b], 2.2, ASPHALT_SEAM)
+            stroke(d, [(a[0], a[1] - 0.9), (mid[0], mid[1] - 0.9), (b[0], b[1] - 0.9)], 0.6, ASPHALT_SHEEN)
 
 
 def _glass_storeys(d, P, Q, tone, h, top_b, panes_lit, door=False):
@@ -5559,23 +5766,28 @@ def _container(d, f, r):
 
 
 def _coolant(d, f, r):
-    """The reactor's coolant (Tile.Coolant): acid-green liquid in slow swirls of its brightest, a bubble rising and bursting;
-    lit as lava is in the game. Its own colour to its edge (its layer's, GroundEdges). Four frames of an animation."""
+    """The reactor's coolant (Tile.Coolant): acid-green liquid, four frames of an animation, its own colour to its edge
+    (its layer's, GroundEdges): two swirls of its brightest drifting and curling over their own shade, and a bubble
+    rising, swelling and bursting; lit as lava is in the game."""
     ground_fill(d, COOLANT_ACID)
-    for i, (u, v) in enumerate(((0.34, 0.38), (0.64, 0.62))):
-        drift = ((f + i * 2) % 4) * 0.04 - 0.06
-        x, y = iso(u + drift, v - drift)
-        wave(d, x, y, 12.0, COOLANT_HOT, 1.6, 1.0)
-    x, y = iso(0.62, 0.34)
-    blob(d, [Ell(x - 2.0, y, 5.0, 1.6), Ell(x + 3.0, y + 0.4, 3.0, 1.1)], COOLANT_DEEP, sh=None, line=False)
-    bx, by = iso(0.36, 0.66)
+    swirls = spots(r, 2, 8.0, 3.0, 3.2, gap=16.0, lim=0.86, taken=[])
+    for i, (x, y) in enumerate(swirls):
+        s = (f + i * 2) % 4
+        x2, y2 = x + (s - 1.5) * 0.9, y - (s - 1.5) * 0.4
+        w = 12.0
+        pts = [(x2 - w / 2.0 + w * j / 10.0, y2 + math.sin(j / 10.0 * math.pi * 2 + s * 0.6) * 1.0) for j in range(11)]
+        taper = [0.2 + 0.8 * math.sin(math.pi * j / 10.0) for j in range(11)]
+        Limb([(px, py + 1.2) for (px, py) in pts], [t * 0.8 for t in taper], cap=False).draw(d, fill=COOLANT_DEEP)
+        Limb(pts, [t * 0.9 for t in taper], cap=False).draw(d, fill=COOLANT_HOT)
+    bx, by = spots(r, 1, 3.6, 3.0, 2.0, gap=12.0, lim=0.74, taken=list(swirls))[0]
     if f < 3:
-        rad = (1.3, 2.0, 2.7)[f]
-        cel(d, Ell(bx, by - rad * 0.3, rad, rad * 0.75), lit(COOLANT_ACID, 0.3), sh=(0.4, 0.4), line=False)
-        Ell(bx - rad * 0.3, by - rad * 0.55, rad * 0.35, rad * 0.25).draw(d, fill=(246, 255, 220))
+        rad = (1.3, 2.1, 2.9)[f]
+        cel(d, Ell(bx, by - rad * 0.3, rad, rad * 0.75), lit(COOLANT_ACID, 0.3), sh=(0.4, 0.4), tone=COOLANT_DEEP, line=False)
+        Ell(bx - rad * 0.3, by - rad * 0.55, rad * 0.38, rad * 0.26).draw(d, fill=(246, 255, 220))
     else:
+        Ell(bx, by, 3.4, 1.5).draw(d, fill=mix(COOLANT_ACID, COOLANT_HOT, 0.6))
         for a in range(0, 360, 60):
-            Ell(bx + math.cos(math.radians(a)) * 3.2, by + math.sin(math.radians(a)) * 1.5, 0.7, 0.5).draw(d, fill=COOLANT_HOT)
+            Ell(bx + math.cos(math.radians(a)) * 3.4, by + math.sin(math.radians(a)) * 1.6 - 0.5, 0.8, 0.6).draw(d, fill=COOLANT_HOT)
 
 
 # ---------------------------------------------------------------------------

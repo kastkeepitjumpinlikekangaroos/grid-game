@@ -212,6 +212,31 @@ class TileTest {
     }
   }
 
+  @Test def aGroundsVariantsAreScatteredNotStackedDownTheScreen(): Unit = {
+    // A cell and the one a step down the screen from it are (x, y) and (x + 1, y + 1). By the rule a town's walls
+    // keep (a variant every four cells along a row or a column), those two were always the same variant, and a field
+    // of any ground was four tiles in upright stripes, each mark of one repeated straight down the screen at every
+    // cell (a beach's starfish in columns). Ground and open space's skies are scattered: a step down the screen, or
+    // along a row, is another variant about three times in four, and each variant is about a quarter of a field.
+    val n = 200
+    for (t <- Tile.all if (t.form eq TileForm.Ground) && (t ne Tile.Circuit) && (t ne Tile.StarPaving) || (t eq Tile.Void)) {
+      val counts = new Array[Int](4)
+      var down = 0; var along = 0
+      for (x <- 0 until n; y <- 0 until n) {
+        val v = t.variantAt(x, y)
+        counts(v) += 1
+        if (t.variantAt(x + 1, y + 1) == v) down += 1
+        if (t.variantAt(x + 1, y) == v) along += 1
+      }
+      val cells = (n * n).toDouble
+      assertTrue(s"${t.name}: the same a step down the screen in ${down / cells} of cells", down / cells < 0.32)
+      assertTrue(s"${t.name}: the same a step along a row in ${along / cells} of cells", along / cells < 0.32)
+      for (v <- 0 until 4) assertTrue(s"${t.name}: variant $v on ${counts(v) / cells}", counts(v) / cells > 0.2 && counts(v) / cells < 0.3)
+    }
+    // and a town's walls still show their four faces in turn along a wall
+    for (x <- 0 until 8) assertEquals(Set(0, 1, 2, 3), (x until x + 4).map(Tile.House.variantAt(_, 5)).toSet)
+  }
+
   @Test def aBlockCoversItsWholeFootprint(): Unit = {
     // Mid-map the game draws no background at all, since every cell's ground or block covers it; a
     // gap in a block's footprint would show black

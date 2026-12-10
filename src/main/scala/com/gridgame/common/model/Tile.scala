@@ -24,8 +24,13 @@ sealed trait Tile {
   def animates: Boolean = form eq TileForm.Pool
 
   /** Which of its four variants cell (x, y) shows, by where it is, so a field of it isn't one tile
-    * stamped over and over. */
-  def variantAt(x: Int, y: Int): Int = ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
+    * stamped over and over. Ground is scattered ([[Tile.scattered]]): by the rule the rest keep, which comes
+    * round every four cells along a row or a column, a cell and the one a step down the screen from it
+    * (x + 1, y + 1) are the same variant, and a field of any ground was four tiles in upright stripes, each
+    * mark of one repeated straight down the screen at every cell (a beach's starfish in columns). Blocks keep
+    * it: a town's walls show their four faces in turn along a wall. */
+  def variantAt(x: Int, y: Int): Int =
+    if (form eq TileForm.Ground) Tile.scattered(x, y) else ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
 }
 
 /**
@@ -198,6 +203,8 @@ object Tile {
     override val form: TileForm = TileForm.Pool
     override def animates: Boolean = false
     val color = 0xFF18143E // Deep space
+    /** Its four skies scattered, as the ground's variants are: by the blocks' rule its stars stood in columns. */
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
   case object Toxic extends Tile {

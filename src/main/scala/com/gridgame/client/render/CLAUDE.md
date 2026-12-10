@@ -139,11 +139,15 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   a forest still has grass under it. Only blocks cast the edge shadows; a prop carries its own
   round shadow. Water used to be a raised 14px block, which read as an aquarium, not a pond.
   Frames mean different things per form: ground, props and blocks have four variants picked by
-  position (`Tile.variantAt`: the space maps' deck picks a quarter of a plate two cells across by
+  position (`Tile.variantAt`: every ground's scattered, `Tile.scattered`, since by the blocks' rule a
+  cell and the one a step down the screen from it were the same variant and a field was four tiles in
+  upright stripes; the space maps' deck picks a quarter of a plate two cells across by
   where a cell is; most blocks have one frame four times, and a town's walls four faces, a window, a
   door, a plain wall, so a street isn't one house stamped along it), a tile that animates four
-  frames of it (`Tile.animates`: pools, but open space, which shows four skies by position, or its
-  stars would stand in a lattice; and the one block that moves, the energy field).
+  frames of it (`Tile.animates`: pools, but open space, which shows four skies scattered by position, or its
+  stars would stand in a lattice; and the one block that moves, the energy field). An animated pool's
+  cycle is a cell's own by `(tileFrame + 7x + 13y)`, so a lake shows every frame of it at once, and
+  whatever is in all four frames is on every cell (scripts/CLAUDE.md, *Tile Sprites*).
   The map editor draws the same passes, but for the edges between kinds of ground.
 - **Where two kinds of ground meet** (`world/GroundEdgePainter`, `GroundEdges` in common/model,
   which says which ground spills over which and how its edge looks). The tiles meet in a staircase
@@ -2181,6 +2185,17 @@ whatever its art, since the rim at its feet now lies over the shadow: the same a
 the old placement and the new differed by that much on every ground, and the new art under the
 new placement measured the same as the old art or better (the lowest tenth on grass 67.8 to 69.7).
 Compare a change to the art between two audits made with the same renderer.
+
+Two things in its numbers are the audit's own, found redrawing the ground (2026-12-10). **A field's `min` for
+characters is the Spaceman's first shot of it** (slot one, `px` about 40: his sheet not yet drawn), so read the
+medians and tenth percentiles. **On an animated pool `strong` counts the pool's own change** between the two
+captures, which are frames apart: old deep water's glints winking added about 6 per 1000 to every projectile over
+it, and calmer water read 6 points "weaker" with its projectiles exactly as strong once each shot's change outside
+the boxes was taken off. With the ground and pools redrawn (scripts/CLAUDE.md, *Tile Sprites*), every map's
+characters and projectiles held within a point of their medians and tenth percentiles but for the cobbles (+1, and
++3.4 in the first draft, which was paler and cost projectiles under a bright sky 4), and traps the same but on
+flagstones (median 139 to 134, the tenth percentile and the least up 2) and scorched rock (the tenth percentile 52
+to 50); a picture is about 4 MB, so the fourteen zones' pictures are 18 GB at once: audit them a map at a time.
 
 ## Golden frames (dev tool)
 

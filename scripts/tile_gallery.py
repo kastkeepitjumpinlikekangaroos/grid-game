@@ -100,6 +100,10 @@ def variant_at(tid, x, y):
         return scattered(x, y) & 2
     if tid == 120:   # the star paving: a constellation (2, 3) one flag in three, else plain (0, 1)
         return 2 + (scattered(x, y) & 1) if one_in(x, y, 3) else scattered(x, y) & 1
+    if tid == 16:    # the deck: a quarter of a plate two cells across (Tile.Circuit.variantAt)
+        return (x & 1) + 2 * (y & 1)
+    if FORMS.get(tid) == gt.GROUND or tid == 17:   # every ground, and open space's skies: scattered
+        return scattered(x, y)
     return scattered(x, y) if tid in SCATTERED else ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
 
 
@@ -169,15 +173,16 @@ def compose(atlas, grid, tick=0, sprites=()):
             form = FORMS[t]
             variant = ((x * 7 + y * 13) & 0x7FFFFFFF) % 4
             if form == gt.GROUND:
-                put(t, variant, x, y)
+                put(t, variant_at(t, x, y), x, y)
             elif form == gt.POOL:
-                put(t, (tick + x * 7 + y * 13) % 4, x, y)
+                put(t, variant_at(t, x, y) if t in gt.STILL_POOLS else (tick + x * 7 + y * 13) % 4, x, y)
             elif form == gt.PROP:
-                put(ground_under(grid, x, y), variant, x, y)
+                g = ground_under(grid, x, y)
+                put(g, variant_at(g, x, y), x, y)
             elif (x, y) in rock:
                 under = ground_beside(grid, x, y)
                 if under is not None:
-                    put(under, (tick + x * 7 + y * 13) % 4 if FORMS[under] == gt.POOL else variant, x, y)
+                    put(under, (tick + x * 7 + y * 13) % 4 if FORMS[under] == gt.POOL else variant_at(under, x, y), x, y)
     for y in range(h):
         for x in range(w):
             t = grid[y][x]

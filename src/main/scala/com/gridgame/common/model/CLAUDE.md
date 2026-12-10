@@ -251,7 +251,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    overrides `animates`, as does a block whose frames are one (the energy field's: any other block's
    four frames are four variants of it, picked by position as a prop's are), and a tile whose variants
    aren't picked at random by position overrides `variantAt` (`Tile.scattered` for a prop a map sets
-   out at even steps: the usual rule repeats every four cells). A ground that should meet its neighbours in a soft edge (not one built in
+   out at even steps: the usual rule repeats every four cells, and a cell and the one a step down the
+   screen from it are the same variant by it; every ground is scattered already, by the trait's own
+   `variantAt`). A ground that should meet its neighbours in a soft edge (not one built in
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
