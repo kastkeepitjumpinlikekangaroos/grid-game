@@ -1723,6 +1723,29 @@ kit added to `generate_landmarks.py` (nothing that was there changed, so no othe
   moved, which edge and where its pixel is.
 - A polygon's `outline` width is drawn inside it (PIL): a bolder outline doesn't widen a silhouette; moving its points
   does.
+- **The Necropolis's, the Colony's and the Cinderlands'** (the same pass, after): the wyrm's skull redrawn as a solid
+  (a lit top running back from its profile, narrowing to nothing at the snout so the snout's reach is kept, its side, its
+  underside and jaw in a cold lilac, a window of bone, holes lit on their far wall), its ribs and wing as finished bone
+  and torn leather, the monoliths on plinths, the Soul Well's wall in toned stones with skulls set in it; the anvil
+  given a pinched waist (broadside, its ends are edge on: only its near face is drawn) and a red-hot horn; the shards
+  and the Ark finished. What they taught:
+  - **In a dark or molten zone the light comes from below**: `landmarks_cinderlands._put_lit` draws a solid on a layer
+    and bands its regions with the lava's orange along the foot of what faces us and, stronger, of what is turned away
+    (`_lit_from_below`); it is what makes the Cinderlands' iron and basalt read as standing in fire. Hot iron is rings of
+    colour clipped to the solid's faces, eight steps from the iron's own violet to orange at the hot point; five steps
+    showed as a target.
+  - **`solid` under `done` keeps its own outline** (`lw` 1.5): its lines are centred on the edges and its tips reach half
+    a line past them; with a thin one and only `done`'s ring (which is inside) every crystal's reach shrank a unit and
+    moved the index. Likewise a `lathe` drawn with no line under `done` is half a unit narrower each side than one with
+    its own: widen its profile half a unit (the hearth, the hab).
+  - **What moves the index is a small thing at an extreme**: a rag knotted round a rib, moss at a monolith's foot, a
+    line three wide along a wall's foot (half its width past the edge), a windsock's tail, a bellows' nozzle, a boss on a
+    beam's end. `rk.py` names the edge and the height; pull the thing in rather than the part it sits on.
+  - **A moving curio's index is its first frame's**: its beat can be re-timed freely as long as frame 0 reaches what the
+    old one did (the spatter cone's five frames now swell, burst, top out, fall back and land, frame 0 the low swell the
+    old frame 0 was).
+  - **Judge a lit thing without its glow**: the Soul Well's wall under its column at the glow's middle strength is a
+    white wash; the stones and skulls are seen only with the glow off, which is how they read when the column is low.
 
 ## Curios
 
@@ -1785,7 +1808,14 @@ def citadel_windmill(d, g, m): ...
   sled's pelts, stacked as folded slabs); **an upturned boat shows its bottom** (red antifouling up, a white boot-top,
   blue topsides); a moving one's extra (the bell buoy's ring, drawn only at the ends of its swing; the geyser's spray)
   goes in frames that already move, and drawn steam with an alpha over 100 is ringed by the contour, so steam is the
-  `emit`'s.
+  `emit`'s. The Necropolis's, the Colony's and the Cinderlands' eighteen after (each with its touch: a skull in a gibbet
+  cage, a lily laid by the angel's candles, a wreath on the coffins, coins in the gargoyle's basin, a skull looking out of
+  the barrow, a candelabra on the organ; a windsock flapping, a rover holding up a crystal, a pool of oil round the
+  wellhead, the surveyor's case, a parachute collapsed by the pod, a garden under a glass bell; a quarrier's pick in the
+  obsidian, a sack of sulphur, a crown on the sentinel, a chimney standing over the burnt hut, eggs that rock as they
+  glow): **a figure drawn in one layer reads as a slab** (the angel's head and hands drawn with her robe were one
+  silhouette; on a layer of their own, inked, they read), and **an inked ring round something thin and pale turns it to
+  ink** (the hab's glass bell): thin pale things are drawn after the ring, unringed.
 
 ## Wildlife
 

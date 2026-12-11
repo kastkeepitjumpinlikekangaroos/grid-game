@@ -16,6 +16,7 @@ degrees round its axis from the side toward us (0) over its top (90), r units ou
 
 import math
 
+from generate_landmarks import band, done  # noqa: E402
 from generate_landmarks import (SHADOW, Ell, Limb, Poly, arc_pts, bez, blob, cel, clip_to, clipped, glow_dot,  # noqa: F401
                                 glow_shape, hull, ink, landmark, lit, mask_of, mix, over, pool, rect, shade, solid,
                                 solid_faces, stroke, tones, HW, HH)
@@ -417,6 +418,26 @@ def ark_hull(d, g, m):
             pts += [P(s + ln * i / 8.0, a - 0.6 * w_ * math.sin(math.pi * i / 8.0)) for i in range(8, -1, -1)]
             Poly(pts).draw(l, fill=mix(PLATE_LIT, DUST_LIT, 0.55))
     clipped(d, body, skin)
+
+    # (the sprite quality pass, 2026-12-11) the round of it in light and shade: its lowest side deep in its own
+    # shadow over the dust, a rim of the sky's light along its top edge; dents knocked in it coming down, each dark on
+    # its upper left and lit on its lower right; grime run down from under its portholes; one bold line round it
+    def round_(l):
+        _patch(m, o, -1, L + 1, A_LOW - 1, 0.5 * (A_LOW + A_MID) + 2, R, 8).draw(l, fill=mix(PLATE_DARK, FRAME, 0.35) + (200,))
+        _patch(m, o, -1, L + 1, A_TOP - 7, A_TOP + 0.5, R, 4).draw(l, fill=(250, 251, 255))
+        for (s, a, rad) in ((250, 52, 13), (330, 74, 10), (420, 40, 11), (170, 64, 9), (470, 86, 8)):
+            x_, y_ = P(s, a)
+            Ell(x_, y_, rad, rad * 0.62).draw(l, fill=mix(PLATE, PLATE_DARK, 0.5))
+            Ell(x_ + rad * 0.25, y_ + rad * 0.2, rad * 0.8, rad * 0.5).draw(l, fill=mix(PLATE, PLATE_LIT, 0.4))
+            Ell(x_ + rad * 0.1, y_ + rad * 0.05, rad * 0.72, rad * 0.44).draw(l, fill=mix(PLATE, PLATE_DARK, 0.15))
+        for k in PORTS:
+            s = _port_at(k)
+            if s < _tear(PORT_A) + 26 or HATCH[0] <= s <= HATCH[1]:
+                continue
+            for (ds, ln) in ((-3, 16), (4, 10)):
+                l.line([P(s + ds, PORT_A - 4), P(s + ds - 1, PORT_A - 4 - ln * 0.6)], fill=(150, 120, 110, 110), width=1.6)
+    clipped(d, body, round_)
+    body.draw(d, fill=None, outline=ink(PLATE), width=1.8)
     # the hatch in its side, shut, its handle and its stencilled arrows
     s0, s1 = HATCH
     hatch = _patch(m, o, s0, s1, -4, 27, R, 6)
@@ -533,6 +554,13 @@ def ark_hull(d, g, m):
         a = math.radians(-90 + i * 36)
         star.append((sx + r_ * math.cos(a), sy + r_ * math.sin(a)))
     Poly(star).draw(d, fill=(240, 240, 246))
+    # a settler's flag planted on its back where they climbed it: a claim staked on the wreck
+    fx_, fy_ = P(250, A_TOP - 3)
+    stroke(d, [(fx_, fy_), (fx_ + 1, fy_ - 40)], 3.0, ink(FRAME))
+    stroke(d, [(fx_, fy_), (fx_ + 1, fy_ - 40)], 1.6, FRAME_LIT)
+    flag = Poly([(fx_ + 1, fy_ - 40), (fx_ + 19, fy_ - 37), (fx_ + 16, fy_ - 32), (fx_ + 20, fy_ - 27), (fx_ + 1, fy_ - 29)])
+    cel(d, flag, (70, 150, 110), sh=(0, 1.4), tone=(46, 110, 84), lw=1.1, line_color=(24, 56, 44))
+    d.line([(fx_ + 4, fy_ - 34.5), (fx_ + 14, fy_ - 33)], fill=(240, 236, 220), width=1.2)
     tx, ty = _FIN_TIP[0] + m.ax, _FIN_TIP[1] + m.ay
     d.line([(tx, ty + 6), (tx, ty)], fill=FRAME_DARK, width=1.8)
     cel(d, Ell(tx, ty - 3, 4.4, 4.0), RED_LAMP, sh=(1.2, 1.0), tone=shade(RED_LAMP), lw=1.0)
@@ -603,13 +631,29 @@ def ark_engine(d, g, m):
             r = r0 + (rm - r0) * f ** 1.6
             l.line(_bell_ring(m, c, b, r + 1, None, 140, 18), fill=col, width=4.0)
     clipped(d, outside, skin)
+
+    # (the sprite quality pass, 2026-12-11) rows of rivets round it, soot blown back from its lip, a band of the sky's
+    # light along its top edge, and a bolder line round it
+    def finish_(l):
+        for f in (0.2, 0.47, 0.72):
+            b = b0 + (bm - b0) * f
+            r = r0 + (rm - r0) * f ** 1.6
+            for i in range(14):
+                a = 10 + i * 11
+                x_, y_ = _bell_pt(m, c, b, a, r + 0.5)
+                Ell(x_, y_, 1.3, 1.1).draw(l, fill=BELL_DARK if a < 60 else BELL_LIT)
+        Poly(_bell_ring(m, c, bm - 22, rm - 12, None, None, 20) + _bell_ring(m, c, bm, rm, None, None, 20)[::-1]).draw(l, fill=SOOT + (110,))
+        l.line(_bell_ring(m, c, b0 + 6, r0 + 1, 100, 160, 10) + _bell_ring(m, c, bm - 4, rm - 0.5, 160, 100, 10)[::-1][:1],
+               fill=(196, 188, 214), width=1.6)
+    clipped(d, outside, finish_)
+    band(d, mask_of(d, [outside]), (-0.6, -0.8), 2.2, (196, 188, 214, 255))
     # its collar, where it hangs
     cel(d, _hull2(_bell_ring(m, c, -6, r0 + 6) + _bell_ring(m, c, 8, r0 + 6)), GUN, sh=None, lw=1.3)
     for a in range(-10, 200, 24):
         if ARK_ZC + (r0 + 4) * math.sin(math.radians(a)) > 3:
             x_, y_ = _bell_pt(m, c, 8, a, r0 + 4)
             Ell(x_, y_, 1.6, 1.6).draw(d, fill=GUN_LIT)
-    outside.draw(d, fill=None, outline=ink(BELL_MID), width=1.5)
+    outside.draw(d, fill=None, outline=ink(BELL_MID), width=1.9)
     # its mouth: a lip, its inside dark, rings of it going in to the throat, and in the throat the core
     mouth = Poly(_bell_ring(m, c, bm, rm, k=40))
     cel(d, mouth, (30, 36, 60), sh=None, lw=1.6, line_color=ink(BELL_MID))
@@ -653,9 +697,16 @@ def _rib(d, g, m, c, plates, lamp):
         stroke(d, [a_, b_], 4.6, FRAME)
     # the flange's face round its outside, then its web
     flange = Poly(_ring(m, c, 0, lo, hi, R + 2, 30) + _ring(m, c, -9, hi, lo, R + 2, 30))
-    flange.draw(d, fill=FRAME_LIT, outline=ink(FRAME), width=1.0)
+    flange.draw(d, fill=FRAME_LIT, outline=ink(FRAME), width=1.4)
     web = Poly(_ring(m, c, 0, lo, hi, R + 2, 30) + _ring(m, c, 0, hi, lo, R - 12, 30))
-    cel(d, web, FRAME, sh=None, lw=1.4, line_color=ink(FRAME))
+    cel(d, web, FRAME, sh=None, lw=1.6, line_color=ink(FRAME))
+    # (the sprite quality pass, 2026-12-11) the web lit along its outer edge where it curves up toward the light, in
+    # shade down its far leg, rust run from its rivets
+    clipped(d, web, lambda l: (l.line(_ring(m, c, 0, 40, 150, R - 1, 20), fill=(196, 206, 226), width=2.0),
+                               Poly(_ring(m, c, 0, lo, 30, R + 2, 8) + _ring(m, c, 0, 30, lo, R - 12, 8)).draw(l, fill=FRAME_DARK + (150,))))
+    for a in range(int(lo) + 12, int(hi) - 10, 24):
+        x_, y_ = _hp(m, c, 0, a, R - 5)
+        clipped(d, web, lambda l, x_=x_, y_=y_: l.line([(x_, y_ + 1), (x_ + 0.6, y_ + 7)], fill=(150, 104, 84, 150), width=1.2))
     d.line(_ring(m, c, 0, lo + 2, hi - 2, R - 12, 30), fill=FRAME_DARK, width=1.2)
     for a in range(int(lo) + 6, int(hi) - 4, 12):
         x_, y_ = _hp(m, c, 0, a, R - 5)
@@ -741,6 +792,16 @@ def _plate(d, m, w, h, lean, port, seed):
     cel(d, plate, PLATE, sh=None, lw=1.4, line_color=ink(PLATE), regions=[(lit_, PLATE_LIT), (band, LIVERY)])
     k_ = mix(ink(PLATE), PLATE, 0.5)
     clipped(d, plate, lambda l: [l.line([(fx + dx_, fy - h - 4), (fx + dx_ + 2, fy + 4)], fill=k_, width=0.8) for dx_ in (-w * 0.22, w * 0.24)])
+    # (the sprite quality pass, 2026-12-11) rivets down its seams, a dent knocked in it, the curve of it in shade
+    # toward its right edge, and a bolder line round it
+    clipped(d, plate, lambda l: [Ell(fx + dx_ + 1 + 0.02 * j, fy - h * 0.1 - j * h * 0.11, 0.9, 0.8).draw(l, fill=PLATE_DARK)
+                                 for dx_ in (-w * 0.22, w * 0.24) for j in range(7)])
+    clipped(d, plate, lambda l: Poly([(fx + w * 0.3, fy - h - 4), (fx + w, fy - h - 4), (fx + w, fy + 6), (fx + w * 0.36, fy + 6)]).draw(
+        l, fill=PLATE_DARK + (150,)))
+    dx_, dy_ = fx - w * 0.06, fy - h * 0.25
+    clipped(d, plate, lambda l: (Ell(dx_, dy_, 6, 4).draw(l, fill=mix(PLATE, PLATE_DARK, 0.6)),
+                                 Ell(dx_ + 1.5, dy_ + 1.2, 4.6, 2.8).draw(l, fill=PLATE_LIT)))
+    plate.draw(d, fill=None, outline=ink(PLATE), width=1.8)
     if port:
         px_, py_ = fx + port * w * 0.25, fy - h * 0.64
         cel(d, Ell(px_, py_, 7.5, 7.0), (226, 228, 236), sh=None, lw=0.9, line_color=ink(PLATE))
@@ -793,10 +854,29 @@ def _crystals(d, g, m, spec, tone, light, core):
     """Prisms of crystal (each of `spec` (x, y, r, h, lean, turn)), the back ones first, each a solid of flat
     faces; on the glow each lit from inside, a line of light up its middle and a bright point at its tip."""
     order = sorted(spec, key=lambda p: p[0] + p[1] + 0.02 * p[3])
+    dark = tone(-1.0)
+    line = mix(ink(dark), (16, 10, 40), 0.4)
     for (x, y, r, h, lean, turn) in order:
         pts = _prism(x, y, r, h, lean, turn)
         faces = hull(pts)
-        solid(d, m, pts, faces, tone, lw=1.5)
+
+        # finished as glass that holds light (the sprite quality pass, 2026-12-11): a bevel of white down the upper
+        # left of every lit face, the light inside welling up the middle of each face that looks at us, the crystal
+        # clouded deep at its foot where it grows out of the dust, a glint near its point; one bold line round it
+        def lay(L, pts=pts, faces=faces, x=x, y=y, r=r, h=h, lean=lean):
+            shown = solid(L, m, pts, faces, tone, lw=1.5, line=line)
+            lit_ = [p for (p, k, _) in shown if k >= 0.5]
+            mid = [p for (p, k, _) in shown if 0.08 <= k < 0.5]
+            if lit_:
+                band(L, mask_of(L, lit_), (-0.6, -0.8), 1.6 + r * 2.4, (255, 255, 255, 170))
+            if mid:
+                a_, b_ = m.at(x, y, h * 0.15), m.at(x + lean[0] * 0.8, y + lean[1] * 0.8, h * 0.8)
+                clip_to(L, mask_of(L, mid), lambda Q: stroke(Q, [a_, b_], 2.0 + r * 9, light + (90,)))
+            band(L, mask_of(L, [p for (p, _, _) in shown]), (0.0, 1.0), 4 + h * 0.07, dark + (150,))
+            tx, ty = m.at(x + lean[0] * 0.82, y + lean[1] * 0.82, h * 0.82)
+            L.line([(tx - 2.6, ty), (tx + 2.6, ty)], fill=(255, 255, 255), width=0.8)
+            L.line([(tx, ty - 3.4), (tx, ty + 3.4)], fill=(255, 255, 255), width=0.8)
+        done(d, lay, rim=0, deep=0, lw=1.6, line=line)
         if g is not None:
             for (p, k, _) in solid_faces(m, pts, faces):
                 over(g, p, light + (int(70 + 60 * max(0.0, k)),))

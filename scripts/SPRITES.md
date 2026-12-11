@@ -1174,7 +1174,9 @@ round it, a rim of light on its upper left, a band of shade on its lower right),
 colour in its shade (snow and whitewash lilac-blue, ice deep blue low and white at its bevel, marble veined and
 gilt-banded), and each carries one touch of story a player finds on a second look (a fish frozen in a slab, a fairy's
 door in a toadstool, boots on a step, a hat left on the hay). A solid of flat faces is finished by its tones' regions,
-never face by face: a bevel round every triangle of a hull was a crazed pane.
+never face by face: a bevel round every triangle of a hull was a crazed pane. In a dark or molten zone the light comes
+from below as well (the Cinderlands' iron and basalt banded with the lava's orange along their feet, a red-hot horn
+cherry to orange to white), and bone and stone under the moon take a cold lilac shade under a warm lit top.
 
 What the first redraw taught (the Gladiator, 2026-12-04):
 

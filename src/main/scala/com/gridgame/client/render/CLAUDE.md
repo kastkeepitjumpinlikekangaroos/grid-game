@@ -414,7 +414,10 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     its quads and strips are the picture's, so the fragments are the same to the hundredth of a million (the King's
     Game on the render bench, `--at=616,556`, High, two pairs alternated: the depth pass 5.47 million either way,
     the frame built in 2.63-2.72 ms either way, 5.3 KB allocated, graphics memory 239 MB); only the hide mask, read
-    off the new pixels, moves with the art.
+    off the new pixels, moves with the art. The Necropolis's, Colony's and Cinderlands' forty after them the same (the
+    Wyrm's Rest, `--at=150,148`, High, two pairs alternated: 37.14/37.14 million fragments old, 37.15/37.12 new, the
+    depth pass 9.86 million every run, 5.2-5.3 KB allocated, graphics memory 229 MB); standing behind the wyrm's skull
+    it fades to a third as it did.
 - **A world that lives** (2026-12-04; design/mmo.md, *Curios*, *Wildlife*, the owner's "The world should feel
   alive"). A zone of the MMO's world under the open sky (`RenderContext.living`: `client.isMmoMode` and not a
   building's inside) has three things a match's map doesn't, and a match's map is drawn exactly as it was (the
