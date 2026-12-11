@@ -2231,6 +2231,14 @@ percentiles, on the zones' 114 +0.03 and -0.14, no field past 1.2; projectiles o
 of about 135) on a map with no block of the family on it. A wall's busier face behind a figure costs it nothing the
 audit sees: what separates a figure is its ink and its rim, and a face's darks are its cracks and joints, thin.
 
+The built props redrawn (scripts/CLAUDE.md, *A made thing has volume too*, 2026-12-10: every made thing inked round
+whole with a rim of light, the ruins four shapes where there was one) moved it no further: characters on the lobby
+maps' 18 fields +0.03 on the medians and +0.31 on the tenth percentiles, on the seven zones where most of them stand
+(the Necropolis, the Metropolis, the Acropolis, the Dunes, the Citadel, the Aerie, the Hollow: 54 fields) -0.02 and
+-0.13, none past 1.1; projectiles on the lobby maps' 22 +0.05 and -0.03, none past 0.9; traps -0.11 and +0.09, the
+largest drops the Crucible's ash (3.5 on a median out of about 130, a map with none of them on it) and the Wildwood's
+cobbles (2.7, round its rings of ruins: the wall's corner and the doorway are broader than the old broken column).
+
 ## Golden frames (dev tool)
 
 ```bash
