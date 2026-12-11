@@ -1168,6 +1168,14 @@ a post or a rod is shaded a step and ringed lighter or it is all ink; a near whi
 its own (marble lilac, snow blue), since `shade` of it is a grey and a white column was flat; and a prop is read at the
 game's size as a silhouette and a light and a dark side, so the detail that shows is planes, the glow and one touch.
 
+**What a player walks out of the way to see is the style at its boldest** (scripts/CLAUDE.md, *Landmarks*, *The
+finish*): a landmark or a curio is a picture many props big, so each of its masses is finished whole (a bold line
+round it, a rim of light on its upper left, a band of shade on its lower right), what is of one stuff has its stuff's
+colour in its shade (snow and whitewash lilac-blue, ice deep blue low and white at its bevel, marble veined and
+gilt-banded), and each carries one touch of story a player finds on a second look (a fish frozen in a slab, a fairy's
+door in a toadstool, boots on a step, a hat left on the hay). A solid of flat faces is finished by its tones' regions,
+never face by face: a bevel round every triangle of a hull was a crazed pane.
+
 What the first redraw taught (the Gladiator, 2026-12-04):
 
 - **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four

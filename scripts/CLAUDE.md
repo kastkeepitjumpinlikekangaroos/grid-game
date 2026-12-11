@@ -1690,6 +1690,40 @@ stands it**, and after changing what one stands on, make the world again.
   that pass in front of it (a line in CLEAR on the glow). A ring lying flat is drawn in two halves, the far one (its
   inner wall and top) before what is in it, the near one (its outer wall and top) after.
 
+### The finish (the sprite quality pass, 2026-12-11)
+
+The Citadel's, the Wildwood's, the Tundra's and the Archipelago's landmarks and curios were redrawn or finished on a
+kit added to `generate_landmarks.py` (nothing that was there changed, so no other zone's picture moved):
+
+- **`done(d, fn, rim=, rim_k=, deep=, deep_k=, lw=, line=)`** draws a part on a layer of its own and finishes it
+  whole (`finish`): a band along its edge toward the light (upper left) lifted a step (`lit_px`, `lit` worked on every
+  pixel), a band along the edge away from it sunk a step (`shade_px`), and one line `lw` wide round the whole part in
+  the ink of the colour it borders (`ink_px`) or in `line`. Its own lines inside stay light, so a part reads as one
+  inked thing: the tiles' made things' `_done`, for pictures. It works only on the part of the layer with anything on
+  it (a margin past it as wide as its furthest reach), so a small part on a big picture costs little.
+- **`band(d, mask, toward, width, col)`**: a band `width` deep inside a region (`mask_of` of faces, or what `lathe` or
+  `done` returned) along its edge facing `toward`. What a solid of flat faces wants: **a hull's faces are triangles,
+  and a bevel drawn round each was a crazed pane** (the first ice slabs); take each tone's faces as one region (lit, mid,
+  shade) and band that: a bevel of light along the upper left of what is lit, the deep of ice or a rock's foot low in
+  what faces us, a bounce of the snow's or the grass's light along the foot of what is turned away
+  (`landmarks_tundra._ice_finish`, `_rock`; `landmarks_citadel._stone_finish`).
+- **A lathe's piece** (the chess pieces): veins clipped to its mass, a bounce of light up its shaded side and a bevel
+  down its lit side (`band` on the mass `lathe` returns), gilt bands at its collars (`landmarks_citadel._turned`).
+- **What changed, and why**: the old pieces were flat fills with thin lines; what read better at the game's size was
+  bold outer ink, a lit and a shaded side, the colour of a stuff (snow lilac-blue in its shade, whitewash lilac, ice deep
+  blue low and white at its bevel, a red boat bottom up) and **one touch of story** a piece (a tip-up's flag sprung by
+  an ice hole, a fish frozen in a slab, a fairy's door in a toadstool's stem, boots on the Elder Oak's step, the
+  farmer's hat on the hay, a plank scored with a castaway's days, a lei on the tiki). Detail inside a part that has
+  no tone of its own (grain, rings) is lost at the game's size.
+- **The index must not move, and it is worked out from the art**: a landmark's `body` is the box round the opaque
+  part of its picture (its first frame's), so a redraw that reaches a unit further left, up or right than the old
+  changes `landmarks.json`. Keep the extents: a pennant, a foam's droplets, a fish rack, a twinkle on a corner, a
+  toadstool at a root's foot each moved the box once; move or trim them, never set `body` by hand. Agent 38's
+  `rk.py` (`review/38-…/tools/`) renders kinds into `sprites/landmarks/` without the index and says, of each that
+  moved, which edge and where its pixel is.
+- A polygon's `outline` width is drawn inside it (PIL): a bolder outline doesn't widen a silhouette; moving its points
+  does.
+
 ## Curios
 
 ```bash
@@ -1744,6 +1778,14 @@ def citadel_windmill(d, g, m): ...
   and: never import one curios module from another (it registers that module's curios under the importing
   zone, since `load_zones` says whose a module's are as it imports it), and a figure drawn front on in a few
   shapes reads as a totem (turn it side on, give it one gesture).
+- **Redrawn** (2026-12-11, the sprite quality pass: the Citadel's, the Wildwood's, the Tundra's and the
+  Archipelago's) on the finish above (*The finish*), each picture's size, frames and index kept. What it taught for
+  curios: **a thing of the game's own kind reads as that kind** (wicker crab pots in domes were beehives; creels lying
+  along the jetty read); a heap of soft things is a mass of mud unless each layer has its own tone and a fringe (the
+  sled's pelts, stacked as folded slabs); **an upturned boat shows its bottom** (red antifouling up, a white boot-top,
+  blue topsides); a moving one's extra (the bell buoy's ring, drawn only at the ends of its swing; the geyser's spray)
+  goes in frames that already move, and drawn steam with an alpha over 100 is ringed by the contour, so steam is the
+  `emit`'s.
 
 ## Wildlife
 

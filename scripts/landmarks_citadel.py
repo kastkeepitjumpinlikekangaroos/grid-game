@@ -9,6 +9,7 @@ meadow, its sections laid along the ground (`_lying`)."""
 
 import math
 
+from generate_landmarks import band, done  # noqa: E402
 from generate_landmarks import (CELL_UNITS, TOWARD_LIGHT, TOWARD_VIEW, Ell, Limb, Poly, arc_pts, bez, blob, cel,  # noqa: F401
                                 clip_to, clipped, glow_dot, glow_shape, hull, ink, landmark, lathe, lit, mask_of, mix,
                                 over, pool, rect, shade, solid, stroke, tones, HW, HH)
@@ -37,9 +38,37 @@ def _side(colour):
     return dict(col=col, dark=dark, top=top, shine=shine)
 
 
-def _turned(d, m, prof, colour, x=0.0, y=0.0, rings=()):
+GILT = (236, 186, 72)
+GILT_LIT = (255, 230, 140)
+VEIN = {"white": ((196, 192, 214), (218, 196, 150)), "black": ((132, 126, 160), (106, 100, 132))}
+BOUNCE = {"white": (222, 220, 236), "black": (104, 100, 130)}
+
+
+def _turned(d, m, prof, colour, x=0.0, y=0.0, rings=(), gilt=()):
+    """A piece turned on the lathe in its marble (2026-12-11): veined, a bounce of light up its shaded side, its
+    lit side's edge beveled, and gilt bands at the heights `gilt` ((z, half-width at it, thickness))."""
     s = _side(colour)
-    return lathe(d, m, x, y, prof, s["col"], dark=s["dark"], top=s["top"], shine=s["shine"], lw=1.5, rings=rings, term=0.36)
+    mass = lathe(d, m, x, y, prof, s["col"], dark=s["dark"], top=s["top"], shine=s["shine"], lw=1.6, rings=rings, term=0.36)
+    cx, cy = m.at(x, y)
+    top = max(z for (z, _) in prof)
+    v0, v1 = VEIN[colour]
+
+    def veins(L):
+        for (k, (u, z0, z1, col)) in enumerate(((-9, 6, 0.55, v0), (6, 0.2, 0.9, v1), (-2, 0.45, 1.0, v0))):
+            za, zb = (z0 if z0 > 1 else z0 * top), z1 * top
+            pts = [(cx + u + 7 * math.sin(t * 5.0 + k) * (1 - t * 0.5) + (t - 0.5) * 12, cy - za - (zb - za) * t) for t in (i / 10.0 for i in range(11))]
+            L.line(pts, fill=col, width=0.8)
+            L.line(pts[3:7], fill=col, width=1.4)
+    clip_to(d, mass, veins)
+    band(d, mass, (0.95, 0.3), 2.2, BOUNCE[colour] + (255,))
+    band(d, mass, (-0.9, -0.4), 1.2, s["shine"] + (255,))
+    for (z, r, t) in gilt:
+        def ring_(L, z=z, r=r, t=t):
+            Poly(arc_pts(cx, cy - z, r, r * 0.5, 0, 180, 16) + arc_pts(cx, cy - z - t, r, r * 0.5, 180, 0, 16)).draw(L, fill=GILT)
+            L.line(arc_pts(cx, cy - z - t * 0.6, r, r * 0.5, 100, 170, 6), fill=GILT_LIT, width=1.0)
+            L.line(arc_pts(cx, cy - z, r, r * 0.5, 0, 50, 6), fill=shade(GILT, 1.0), width=1.2)
+        clip_to(d, mass, ring_)
+    return mass
 
 
 def _ball(d, m, z, r, colour, x=0.0, y=0.0):
@@ -79,7 +108,7 @@ KING = BASE + [(22, 12.8), (44, 10.8), (76, 10.2), (92, 11.4), (95, 17.2), (102,
 
 def pawn(d, g, m, colour):
     _pool(d, m)
-    _turned(d, m, PAWN, colour)
+    _turned(d, m, PAWN, colour, gilt=((48, 16.0, 2.4),))
     _ball(d, m, 75, 18.5, colour)
 
 
@@ -87,7 +116,7 @@ def rook(d, g, m, colour):
     """A tower: a body, a band, and its crown of battlements, the inside of it dark."""
     s = _side(colour)
     _pool(d, m)
-    _turned(d, m, ROOK, colour, rings=(98,))
+    _turned(d, m, ROOK, colour, rings=(98,), gilt=((93, 15.0, 2.6),))
     cx, cy = m.at(0, 0)
     R, Rin, z0, z1 = 18.4, 12.0, 112.0, 127.0
 
@@ -115,7 +144,7 @@ def bishop(d, g, m, colour):
     """A mitre on a stem, a slit cut across it, a little ball on its point."""
     s = _side(colour)
     _pool(d, m)
-    mass = _turned(d, m, BISHOP, colour)
+    mass = _turned(d, m, BISHOP, colour, gilt=((73, 16.2, 3.0),))
     cx, cy = m.at(0, 0)
     # the slit: a cut across the mitre's front, high on the left down to the right
     slit = Poly([(cx - 5.5, cy - 128), (cx - 0.5, cy - 130), (cx + 15.0, cy - 104), (cx + 10.4, cy - 100)])
@@ -130,7 +159,7 @@ def queen(d, g, m, colour):
     """A tall stem, a collar, a crown flaring to a coronet of points, a ball on top."""
     s = _side(colour)
     _pool(d, m)
-    _turned(d, m, QUEEN, colour, rings=(104,))
+    _turned(d, m, QUEEN, colour, rings=(104,), gilt=((89, 16.6, 3.4), (132, 19.0, 2.6)))
     cx, cy = m.at(0, 0)
     k = ink(s["col"])
     # the coronet: points standing round the rim, the back ones first
@@ -149,16 +178,17 @@ def king(d, g, m, colour):
     """The tallest: a stem, a collar, a crown flaring to a rim, a dome, and on it a cross."""
     s = _side(colour)
     _pool(d, m)
-    _turned(d, m, KING, colour, rings=(110,))
+    _turned(d, m, KING, colour, rings=(110,), gilt=((95, 17.2, 3.4), (138, 19.4, 2.8)))
     cx, cy = m.at(0, 0)
 
     def block(x0, z0, x1, z1):
-        cel(d, Poly([(cx + x0, cy - z0), (cx + x1, cy - z0), (cx + x1, cy - z1), (cx + x0, cy - z1)]), s["col"], sh=(3.0, 0.0),
-            tone=s["dark"], lw=1.4)
+        cel(d, Poly([(cx + x0, cy - z0), (cx + x1, cy - z0), (cx + x1, cy - z1), (cx + x0, cy - z1)]), GILT, sh=(3.0, 0.0),
+            tone=shade(GILT, 1.0), hi=(1.0, 0.0), hi_tone=GILT_LIT, lw=1.4)
     # the cross: an upright and its arm, each a little block with its side in shade
     block(-5.0, 153, 5.0, 188)
     block(-15.0, 168, 15.0, 178)
-    d.line([(cx - 3.0, cy - 186), (cx - 3.0, cy - 155)], fill=s["shine"], width=1.2)
+    d.line([(cx - 3.0, cy - 186), (cx - 3.0, cy - 155)], fill=(255, 246, 200), width=1.2)
+    cel(d, Ell(cx, cy - 173, 3.0, 3.0), (214, 56, 70) if colour == "white" else (70, 110, 214), sh=(0.8, 0.8), lw=0.8)
     if g is not None:
         _glint(g, cx - 1, cy - 180, 7 if colour == "white" else 5)
 
@@ -177,21 +207,36 @@ def knight(d, g, m, colour, facing=-1):
     def P(pts):
         return Poly([(cx + f * x * W, cy - z) for (x, z) in pts])
     head = [(-11, 28), (-15, 44), (-13, 63), (-21, 75), (-31, 81), (-42, 84), (-47.5, 90), (-48.5, 98), (-43, 105), (-31, 112),
-            (-19, 125), (-11, 133), (-9, 148), (-4, 138), (1, 146), (6, 133), (13, 125), (18, 109), (20, 91), (19, 71), (17, 49),
+            (-19, 125), (-11, 133), (-9, 148), (-4, 138), (1, 146), (6, 133), (13, 125), (18.5, 109), (20.6, 91), (19.6, 71), (17, 49),
             (13, 28)]
-    shade_side = [(4, 28), (10, 51), (12, 73), (12, 93), (9, 111), (6, 125), (6, 133), (13, 125), (18, 109), (20, 91), (19, 71),
+    shade_side = [(4, 28), (10, 51), (12, 73), (12, 93), (9, 111), (6, 125), (6, 133), (13, 125), (18.5, 109), (20.6, 91), (19.6, 71),
                   (17, 49), (13, 28)]
     cheek = [(-24, 79), (-33, 83), (-42, 85), (-40, 91), (-30, 93), (-21, 89)]
     hp = P(head)
-    hp.draw(d, fill=s["col"])
-    clipped(d, hp, lambda l: (P(shade_side).draw(l, fill=s["dark"]), P(cheek).draw(l, fill=s["dark"])))
-    # the mane: ridges down the back of its neck
     k = ink(s["col"])
-    for i in range(6):
-        t = i / 5.0
-        z = 129 - t * 92
-        xr = (8 + 11 * math.sin(math.pi * min(1.0, 0.25 + t * 0.85)) + t * 2) * W
-        d.line([(cx + f * (xr - 10), cy - z + 4), (cx + f * (xr + 1.5), cy - z - 3)], fill=mix(k, s["dark"], 0.3), width=1.2)
+    v0, v1 = VEIN[colour]
+
+    def headl(L):
+        hp.draw(L, fill=s["col"])
+        clipped(L, hp, lambda l: (P(shade_side).draw(l, fill=s["dark"]), P(cheek).draw(l, fill=s["dark"])))
+        clipped(L, hp, lambda l: [l.line([(cx + f * (x + 3 * math.sin(z * 0.08 + j)) * W, cy - z) for (x, z) in
+                                          ((-6 + j * 6, 34), (-4 + j * 6, 60), (-10 + j * 7, 86), (-16 + j * 6, 110))], fill=(v0, v1)[j % 2], width=0.8)
+                                  for j in range(3)])
+        # the mane: carved locks down the back of its neck, each lit along its top and in shade under it
+        def mane(Q):
+            for i in range(7):
+                t = i / 6.0
+                z = 131 - t * 96
+                xr = (8 + 11 * math.sin(math.pi * min(1.0, 0.25 + t * 0.85)) + t * 2) * W
+                lock = Poly([(cx + f * (xr - 13), cy - z + 6), (cx + f * (xr + 6), cy - z - 5), (cx + f * (xr + 6), cy - z + 7),
+                             (cx + f * (xr - 10), cy - z + 11)])
+                lock.draw(Q, fill=s["dark"] if f > 0 else shade(s["dark"], 0.4))
+                Q.line([(cx + f * (xr - 13), cy - z + 6), (cx + f * (xr + 6), cy - z - 5)], fill=s["top"], width=1.3)
+                Q.line([(cx + f * (xr - 10), cy - z + 11), (cx + f * (xr + 6), cy - z + 7)], fill=mix(k, s["dark"], 0.3), width=1.0)
+        clipped(L, hp, mane)
+    headl_ = done(d, headl, rim=0, deep=0, lw=0)
+    band(d, headl_, (-0.9 * f if f > 0 else 0.9, 0.2), 2.2, BOUNCE[colour] + (255,))
+    band(d, headl_, (0.9 * f if f > 0 else -0.9, -0.3), 1.4, s["shine"] + (255,))
     # its face: an eye, a nostril, the line of its mouth, a lit stroke down its nose
     Ell(cx + f * -18 * W, cy - 109, 2.8, 3.2).draw(d, fill=shade(s["dark"], 0.8))
     Ell(cx + f * -44 * W, cy - 97, 2.2, 1.7).draw(d, fill=shade(s["dark"], 0.8))
@@ -258,6 +303,36 @@ def chess_queen_fallen(d, g, m):
     cx = bx + 154 * K
     cel(d, Ell(cx, by, 8.6, 8.6), s["col"], sh=(3.2, 2.6), tone=s["dark"], lw=1.5)
     Ell(cx - 3.2, by - 3.4, 2.6, 1.9).draw(d, fill=s["shine"])
+    # gilt bands round her collar and her crown's foot, veins in her marble, a shine along her top
+    def bands(L):
+        for (s0, r, t) in ((89, 16.6, 3.4), (132, 19.0, 2.6)):
+            x_ = bx + s0 * K
+            Poly(arc_pts(x_, by, r * 0.24, r, -90, 90, 10) + arc_pts(x_ + t * K, by, r * 0.24, r, 90, -90, 10)).draw(L, fill=GILT)
+            L.line(arc_pts(x_ + t * K * 0.5, by, r * 0.24, r, -90, -40, 4), fill=GILT_LIT, width=1.0)
+        for (k_, (y_, col)) in enumerate(((-4, VEIN["black"][0]), (5, VEIN["black"][1]))):
+            L.line([(bx + 20 + i * 18, by + y_ + 3 * math.sin(i * 1.3 + k_)) for i in range(9)], fill=col, width=0.8)
+        L.line([(bx + 14, by - 9), (bx + 80, by - 8), (bx + 120, by - 9.5)], fill=s["shine"], width=1.4)
+    _queen_dressing(d, m, bx, by, K, bands)
+
+
+def _queen_dressing(d, m, bx, by, K, bands):
+    """The fallen queen's marble dressed (her gilt bands, veins and shine, clipped to her), the meadow grown up round
+    her: tufts of grass against her flank and a daisy by her crown."""
+    from generate_landmarks import mask_of
+    body = Poly([(bx, by - 20), (bx + 150 * K, by - 20), (bx + 150 * K, by + 20), (bx, by + 20)])
+    clip_to(d, mask_of(d, [body]), bands)
+    for (u, h) in ((30, 7), (58, 9), (96, 6), (124, 8)):
+        x_ = bx + u * K
+        for j in range(4):
+            a = math.radians(-120 + j * 20)
+            cel(d, Limb([(x_ + j * 1.6, by + 18), (x_ + j * 1.6 + h * math.cos(a) * 0.5, by + 18 + h * math.sin(a))], [1.4, 0.3]),
+                (96, 178, 72) if j % 2 else (130, 200, 90), sh=None, lw=0.6, line_color=(50, 110, 56))
+    fx, fy = bx + 6 * K, by + 21
+    stroke(d, [(fx, fy + 6), (fx + 1, fy)], 1.0, (80, 150, 70))
+    for j in range(8):
+        a = math.radians(j * 45)
+        Ell(fx + 2.4 * math.cos(a), fy + 1.8 * math.sin(a), 1.6, 1.2).draw(d, fill=(250, 250, 246), outline=(170, 170, 190), width=0.4)
+    Ell(fx, fy, 1.2, 1.0).draw(d, fill=(250, 210, 70))
 
 
 # The pieces as the board has them: each kind on a cell of footing, its glint (where the sun catches it) on a
@@ -328,7 +403,42 @@ def _boulder(d, m, x, y, r, z0, h, seed, squat=1.0):
         a = 2 * math.pi * (i + _h(seed + 4, i)) / 4
         k = r * (0.3 + 0.18 * _h(i, seed + 5))
         pts.append((x + k * math.cos(a), y + k * math.sin(a) * squat, z0 + h * (0.9 + 0.1 * _h(seed + 6, i))))
-    return solid(d, m, pts, hull(pts), STONE_TONES, lw=1.5)
+    faces = solid(d, m, pts, hull(pts), STONE_TONES, lw=1.5)
+    _stone_finish(d, faces, seed)
+    return faces
+
+
+def _stone_finish(d, faces, seed):
+    """Old stone finished by its tones' regions (2026-12-11): a bevel of light along the upper left of what is lit and
+    a cushion of moss on it, the foot of what faces us sunk in shade, a bounce of the heath's green along the foot of
+    what is turned away, and a crack."""
+    from generate_landmarks import mask_of
+    lit_ = [p for (p, k, _) in faces if k >= 0.5 and len(p.pts) > 2]
+    mid = [p for (p, k, _) in faces if 0.1 <= k < 0.5 and len(p.pts) > 2]
+    dark = [p for (p, k, _) in faces if k < 0.1 and len(p.pts) > 2]
+    if lit_:
+        mk = mask_of(d, lit_)
+        band(d, mk, (-0.6, -0.8), 2.2, (236, 234, 240, 255))
+        pts = [q for p in lit_ for q in p.pts]
+        x0, x1 = min(x for (x, _) in pts), max(x for (x, _) in pts)
+        y0, y1 = min(y for (_, y) in pts), max(y for (_, y) in pts)
+        if _h(seed, 9.1) < 0.6 and (x1 - x0) > 20:
+            def moss(L):
+                mx, my = x0 + (x1 - x0) * (0.3 + 0.3 * _h(seed, 1.2)), y0 + (y1 - y0) * 0.45
+                blob(L, [Ell(mx, my, 9, 4), Ell(mx + 6, my + 1, 6, 3), Ell(mx - 6, my + 1.5, 5, 2.6)], MOSS, sh=(0.0, -1.0),
+                     tone=(150, 200, 96), line=False)
+            clip_to(d, mk, moss)
+    if mid:
+        mk = mask_of(d, mid)
+        band(d, mk, (0.0, 1.0), 12.0, STONE_DARK + (90,))
+        pts = [q for p in mid for q in p.pts]
+        x0, x1 = min(x for (x, _) in pts), max(x for (x, _) in pts)
+        y0, y1 = min(y for (_, y) in pts), max(y for (_, y) in pts)
+        cx_, cy_ = x0 + (x1 - x0) * (0.3 + 0.4 * _h(seed, 3.3)), y0 + (y1 - y0) * 0.3
+        clip_to(d, mk, lambda L: (L.line([(cx_, cy_), (cx_ + 4, cy_ + 7), (cx_ + 1, cy_ + 13), (cx_ + 5, cy_ + 20)], fill=ink(STONE), width=1.0),
+                                  L.line([(cx_ - 1, cy_ + 0.5), (cx_ + 3, cy_ + 7.5)], fill=STONE_LIT, width=0.6)))
+    if dark:
+        band(d, mask_of(d, dark), (0.0, 1.0), 2.6, (150, 170, 140, 220))
 
 
 def _tuft(d, x, y, w=1.0):
@@ -350,7 +460,13 @@ def _kite(d, x, y, w, h, field, device, lean=0.0, rim=STEEL_DARK):
     cel(d, outline, field, sh=(w * 0.12, 0.0), tone=shade(field), lw=1.3, line_color=ink(field))
     clipped(d, outline, lambda l: P([(-w, -h * 0.34), (0, -h * 0.66), (w, -h * 0.34), (w, -h * 0.2), (0, -h * 0.52),
                                      (-w, -h * 0.2)]).draw(l, fill=device))
-    outline.draw(d, fill=None, outline=rim, width=1.6)
+    # a gleam down its lit side, dents and scratches of the blows it took, rivets round its rim
+    clipped(d, outline, lambda l: (P([(-w * 0.3, -h * 0.95), (-w * 0.18, -h * 0.95), (-w * 0.08, -h * 0.3), (-w * 0.16, -h * 0.3)]).draw(
+        l, fill=lit(field, 1.2)), l.line([(x + w * 0.1, y - h * 0.8), (x + w * 0.26, y - h * 0.72)], fill=shade(field, 1.4), width=0.8),
+        l.line([(x - w * 0.24, y - h * 0.46), (x - w * 0.1, y - h * 0.52)], fill=shade(field, 1.4), width=0.8)))
+    outline.draw(d, fill=None, outline=rim, width=1.8)
+    for (px, py) in ((-w * 0.36, -h * 0.9), (w * 0.36, -h * 0.9), (-w * 0.4, -h * 0.5), (w * 0.4, -h * 0.5), (0, -h * 0.12)):
+        Ell(x + px + lean * (-py) / h, y + py, 1.0, 1.0).draw(d, fill=STEEL_LIT)
 
 
 def _round_shield(d, x, y, rx, ry, field, boss=GOLD):
@@ -361,6 +477,11 @@ def _round_shield(d, x, y, rx, ry, field, boss=GOLD):
         d.line([(x + rx * 0.26 * math.cos(r), y + ry * 0.26 * math.sin(r)), (x + rx * 0.9 * math.cos(r), y + ry * 0.9 * math.sin(r))],
                fill=shade(field, 0.6), width=0.9)
     cel(d, Ell(x, y, rx * 0.26, ry * 0.26), boss, sh=(1.2, 1.0), tone=GOLD_DARK, lw=1.0)
+    Ell(x - rx * 0.09, y - ry * 0.09, rx * 0.08, ry * 0.08).draw(d, fill=GOLD_LIT)
+    for a in range(0, 360, 40):
+        r = math.radians(a + 20)
+        Ell(x + rx * 0.84 * math.cos(r), y + ry * 0.84 * math.sin(r), 0.9, 0.9).draw(d, fill=GOLD_LIT)
+    d.line(arc_pts(x, y, rx * 0.88, ry * 0.88, 200, 250, 6), fill=lit(field, 1.2), width=1.2)
 
 
 def _banner(d, x, y, length, w, col, device, sway, seed):
@@ -433,7 +554,12 @@ def kingsblade(d, g, m):
     d.line([(cx + 3.7, cy - z0 - 14), (cx + 3.9, cy - z1 + 16)], fill=STEEL_LIT, width=0.9)
     blade = Poly([(bx(z0, -1), cy - z0), (bx(z0, 1), cy - z0), (bx(z1, 1), cy - z1), (bx(z1, -1), cy - z1)])
     blade.draw(d, fill=None, outline=ink(STEEL), width=1.5)
-    d.line([(bx(z0, -1) + 1.4, cy - z0 - 2), (bx(z1, -1) + 1.4, cy - z1 + 2)], fill=(250, 252, 255), width=1.0)
+    d.line([(bx(z0, -1) + 1.4, cy - z0 - 2), (bx(z1, -1) + 1.4, cy - z1 + 2)], fill=(250, 252, 255), width=1.6)
+    d.line([(bx(z0, -1) + 4.4, cy - z0 - 2), (bx(z1, -1) + 4.4, cy - z1 + 2)], fill=(206, 216, 234), width=1.2)
+    d.line([(bx(z0, 1) - 1.6, cy - z0 - 2), (bx(z1, 1) - 1.6, cy - z1 + 2)], fill=STEEL_DARK, width=1.6)
+    d.line([(cx - 1.4, cy - z0 - 4), (cx - 1.4, cy - z1 + 4)], fill=(250, 252, 255), width=0.8)
+    over(d, Poly([(bx(z0, -1) + 2, cy - z0 - 40), (cx - 1, cy - z0 - 58), (cx - 1, cy - z0 - 50), (bx(z0, -1) + 2, cy - z0 - 32)]),
+         (255, 255, 255, 150))
     runes = []
     for i in range(4):
         z = z0 + 26 + i * 22
@@ -555,4 +681,9 @@ def kingsblade_shield_heater(d, g, m):
     sh_ = Poly([(x - 16, y - 34), (x + 8, y - 30), (x + 7, y - 14), (x - 2, y), (x - 12, y - 6), (x - 17, y - 18)])
     cel(d, sh_, (62, 140, 82), sh=(2.4, 0.0), tone=shade((62, 140, 82)), lw=1.3)
     clipped(d, sh_, lambda l: Poly([(x - 18, y - 30), (x - 12, y - 34), (x + 9, y - 6), (x + 3, y - 2)]).draw(l, fill=GOLD))
-    sh_.draw(d, fill=None, outline=STEEL_DARK, width=1.5)
+    clipped(d, sh_, lambda l: (l.line([(x - 15, y - 31), (x - 6, y - 30)], fill=lit((62, 140, 82), 1.2), width=1.6),
+                               l.line([(x - 14, y - 26), (x - 15.5, y - 18)], fill=lit((62, 140, 82), 1.2), width=1.2),
+                               l.line([(x + 1, y - 24), (x + 4, y - 21), (x + 2, y - 18)], fill=shade((62, 140, 82), 1.4), width=0.8)))
+    sh_.draw(d, fill=None, outline=STEEL_DARK, width=1.7)
+    for (px, py) in ((-14, -31), (5, -28), (-15, -17), (5, -14), (-3, -4)):
+        Ell(x + px, y + py, 0.9, 0.9).draw(d, fill=STEEL_LIT)

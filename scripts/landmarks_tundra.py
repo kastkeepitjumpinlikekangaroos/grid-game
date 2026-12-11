@@ -7,6 +7,7 @@ light: lit, the blue of ice, the deep blue of its shade."""
 
 import math
 
+from generate_landmarks import band, done  # noqa: E402
 from generate_landmarks import (Ell, Limb, Poly, arc_pts, bez, blob, cel, clip_to, clipped, glow_dot, glow_shape, hull,  # noqa: F401
                                 ink, landmark, lit, mask_of, mix, over, pool, rect, shade, solid, solid_faces,
                                 stroke, tones, HW, HH)
@@ -72,10 +73,51 @@ SLAB_TONES = tones(ICE_PALE, ICE, ICE_SHADE, hi=0.5, lo=0.08)
 
 def _ice(d, m, pts, lw=1.5, snow=0.86, palette=None):
     """A mass of ice, the convex hull of `pts` ((x, y, h)): its faces lit, ice blue or deep blue by how each is
-    turned, the ones that face straight up snow. Returns its faces (`solid_faces`)."""
+    turned, the ones that face straight up snow, then finished as ice (`_ice_finish`). Returns its faces
+    (`solid_faces`)."""
     pal = palette or ICE_TONES
     t = (lambda k: SNOW if k >= snow else pal(k))
-    return solid(d, m, pts, hull(pts), t, lw=lw, line=ink(ICE_SHADE))
+    faces = solid(d, m, pts, hull(pts), t, lw=lw, line=ink(ICE_SHADE))
+    _ice_finish(d, faces, snow)
+    return faces
+
+
+def _ice_finish(d, faces, snow=0.86):
+    """Ice made to read as ice (2026-12-11), each tone's faces taken as one region (a hull's faces are triangles,
+    and a line round each was a crazed pane): a bright bevel inside the upper left edge of what is lit, a band
+    of deep blue low in what faces us and a bounce of paler blue along the foot of what is in shade, bubbles in
+    the ice, and a twinkle by the highest corner lit."""
+    lit_, mid, dark = [], [], []
+    for (p, k, _) in faces:
+        if len(p.pts) < 3 or k >= snow:
+            continue
+        (lit_ if k >= 0.45 else (mid if k >= 0.08 else dark)).append(p)
+    if lit_:
+        mk = mask_of(d, lit_)
+        band(d, mk, (-0.6, -0.8), 2.4, (248, 253, 255, 255))
+        band(d, mk, (0.5, 0.86), 1.4, ICE + (200,))
+    if mid:
+        mk = mask_of(d, mid)
+        band(d, mk, (0.0, 1.0), 9.0, ICE_DEEP + (120,))
+        band(d, mk, (-0.7, -0.7), 1.4, (176, 226, 250, 255))
+        pts = [q for p in mid for q in p.pts]
+        x0, x1 = min(x for (x, _) in pts), max(x for (x, _) in pts)
+        y0, y1 = min(y for (_, y) in pts), max(y for (_, y) in pts)
+        bub = d.sub()
+        for i in range(int((x1 - x0) * (y1 - y0) / 900) + 2):
+            u, v = _h(i, x0 + 0.3), _h(y0 + 0.7, i)
+            r = 0.8 + 1.0 * _h(i, 3.3)
+            bub.line(arc_pts(x0 + (x1 - x0) * u, y0 + (y1 - y0) * (0.25 + 0.6 * v), r, r, 0, 360, 8), fill=ICE_LIT, width=0.5)
+        d.merge(bub, clip=mk)
+    if dark:
+        mk = mask_of(d, dark)
+        band(d, mk, (0.0, 1.0), 2.0, (140, 206, 244, 255))
+        band(d, mk, (0.0, -1.0), 6.0, ICE_CORE + (90,))
+    if lit_:
+        top = min((q for p in lit_ for q in p.pts), key=lambda q: q[1])
+        x, y = top[0] + 3.0, top[1] + 5.0
+        Poly([(x, y - 4.4), (x + 1.1, y - 1.1), (x + 4.4, y), (x + 1.1, y + 1.1), (x, y + 4.4), (x - 1.1, y + 1.1), (x - 4.4, y),
+              (x - 1.1, y - 1.1)]).draw(d, fill=(255, 255, 255))
 
 
 def _ring(cx, cy, r, h, n, seed, jag=0.18, turn=0.0):
@@ -283,6 +325,29 @@ def _tilted(x0, x1, y, t, w, ang, tops=None):
     return pts
 
 
+def _crack(d, mask, pts):
+    """A crack through ice along `pts`, clipped to `mask`: a white line, its far lip in blue shade."""
+    def go(L):
+        L.line([(x + 0.9, y + 0.9) for (x, y) in pts], fill=ICE_SHADE, width=1.0)
+        L.line(pts, fill=(250, 254, 255), width=1.2)
+        for (x, y) in pts[1:-1:2]:
+            L.line([(x, y), (x + 3.5, y - 2.5)], fill=(236, 248, 255), width=0.7)
+    clip_to(d, mask, go)
+
+
+def _fish_in(d, mask, x, y, s, flip=1, col=(30, 64, 120)):
+    """A fish frozen in the ice at (x, y), `s` units long, seen through it: dark, a veil of the ice over it."""
+    def go(L):
+        body = Poly([(x - s * 0.5 * flip, y), (x - s * 0.2 * flip, y - s * 0.2), (x + s * 0.25 * flip, y - s * 0.16), (x + s * 0.4 * flip, y),
+                     (x + s * 0.25 * flip, y + s * 0.15), (x - s * 0.2 * flip, y + s * 0.18)])
+        body.draw(L, fill=col + (170,))
+        Poly([(x + s * 0.36 * flip, y), (x + s * 0.58 * flip, y - s * 0.16), (x + s * 0.52 * flip, y), (x + s * 0.58 * flip, y + s * 0.16)]).draw(
+            L, fill=col + (170,))
+        Ell(x - s * 0.32 * flip, y - s * 0.04, s * 0.04, s * 0.04).draw(L, fill=(200, 240, 255, 200))
+        L.line([(x - s * 0.15 * flip, y - s * 0.12), (x - s * 0.15 * flip, y + s * 0.12)], fill=(10, 30, 70, 150), width=0.6)
+    clip_to(d, mask, go)
+
+
 @landmark("ice_slab", size=(150, 150), anchor=(96, 130), cells=rect(3, 2))
 def ice_slab(d, g, m):
     """A slab of the bay's ice heaved up on its edge where the berg rolled, tipped back, the layers it froze in
@@ -297,6 +362,10 @@ def ice_slab(d, g, m):
         line = [m.at(x0 + (x1 - x0) * i / 6.0, y + t - 3.4 * f * math.sin(math.radians(38)), 3.4 * f * math.cos(math.radians(38)) * 24.5)
                 for i in range(7)]
         clip_to(d, mask, lambda l, line=line, w=w: l.line(line, fill=ICE_SHADE + (170,), width=w))
+    fx, fy = m.at(-1.2, y + t - 3.4 * 0.46 * math.sin(math.radians(38)), 3.4 * 0.46 * math.cos(math.radians(38)) * 24.5)
+    _fish_in(d, mask, fx, fy, 22, flip=-1)
+    cx_, cy_ = m.at(-0.3, y + t - 3.4 * 0.8 * math.sin(math.radians(38)), 3.4 * 0.8 * math.cos(math.radians(38)) * 24.5)
+    _crack(d, mask, [(cx_, cy_ - 6), (cx_ - 4, cy_ + 4), (cx_ + 1, cy_ + 12), (cx_ - 5, cy_ + 22), (cx_ - 2, cy_ + 30)])
     _cap(d, [m.at(x0 + (x1 - x0) * i / 4.0, y + t * 0.5 - 3.4 * f * math.sin(math.radians(38)), 3.4 * f * math.cos(math.radians(38)) * 24.5)
              for i, f in enumerate(tops)], lift=0.5, w=3.4)
     _shards(d, *m.at(0.2, 0.3), ((-10, 6, 20, -2), (4, 5, 13, 2)))
@@ -319,6 +388,11 @@ def ice_slab_turned(d, g, m):
     for (f, w) in ((0.3, 2.6), (0.6, 3.0)):
         line = [m.at(0.45 - 3.0 * f * math.sin(a), -2.35 + 2.7 * i / 6.0, 3.0 * f * math.cos(a) * 24.5) for i in range(7)]
         clip_to(d, mask, lambda l, line=line, w=w: l.line(line, fill=ICE_CORE + (140,), width=w))
+    fx, fy = m.at(0.45 - 3.0 * 0.45 * math.sin(a), -1.0, 3.0 * 0.45 * math.cos(a) * 24.5)
+    _fish_in(d, mask, fx, fy, 18, flip=1, col=(20, 44, 100))
+    _fish_in(d, mask, fx + 14, fy + 12, 12, flip=1, col=(20, 44, 100))
+    cx_, cy_ = m.at(0.45 - 3.0 * 0.75 * math.sin(a), -1.9, 3.0 * 0.75 * math.cos(a) * 24.5)
+    _crack(d, mask, [(cx_, cy_), (cx_ + 6, cy_ + 5), (cx_ + 4, cy_ + 12), (cx_ + 12, cy_ + 18)])
     _cap(d, [m.at(0.25 - 3.0 * f * math.sin(a), -2.35 + 2.7 * i / 3.0, 3.0 * f * math.cos(a) * 24.5) for i, f in enumerate(tops)],
          lift=0.5, w=3.2)
     _shards(d, *m.at(0.4, 0.2), ((-6, 6, 18, -2), (8, 5, 12, 2)))
@@ -338,6 +412,8 @@ def ice_jumble(d, g, m):
     for (a, w) in ((0.35, 1.6), (0.6, 2.2)):
         pts = [m.at(-1.35 + 1.7 * i / 4.0, 0.4 - 1.1 * a, 56 * a) for i in range(5)]
         clip_to(d, mask, lambda l, pts=pts, w=w: l.line(pts, fill=ICE_SHADE + (150,), width=w))
+    cx_, cy_ = m.at(-0.6, 0.4 - 1.1 * 0.7, 56 * 0.7)
+    _crack(d, mask, [(cx_ - 2, cy_ - 4), (cx_ + 3, cy_ + 4), (cx_ - 1, cy_ + 11), (cx_ + 4, cy_ + 18)])
     _shards(d, *m.at(0.35, 0.3), ((-12, 6, 22, -3), (8, 5, 14, 3)))
 
 
@@ -348,9 +424,25 @@ ROCK_TONES = tones(ROCK_LIT, ROCK, ROCK_DARK, hi=0.5, lo=0.1)
 
 
 def _rock(d, m, pts, lw=1.5, snow=0.8):
-    """A mass of the crags' dark rock, the hull of `pts`, snow lying on whatever of it faces straight up."""
+    """A mass of the crags' dark rock, the hull of `pts`, snow lying on whatever of it faces straight up; each tone's
+    faces finished as one: a rim of light along the upper left of what is lit, the foot of what faces us sunk in
+    shade, a cold bounce of the snow's light along the foot of what is turned away."""
     t = (lambda k: SNOW if k >= snow else ROCK_TONES(k))
-    return solid(d, m, pts, hull(pts), t, lw=lw, line=ink(ROCK_DARK))
+    faces = solid(d, m, pts, hull(pts), t, lw=lw, line=ink(ROCK_DARK))
+    lit_ = [p for (p, k, _) in faces if 0.5 <= k < snow and len(p.pts) > 2]
+    mid = [p for (p, k, _) in faces if 0.1 <= k < 0.5 and len(p.pts) > 2]
+    dark = [p for (p, k, _) in faces if k < 0.1 and len(p.pts) > 2]
+    snowy = [p for (p, k, _) in faces if k >= snow and len(p.pts) > 2]
+    if lit_:
+        band(d, mask_of(d, lit_), (-0.6, -0.8), 2.0, (196, 194, 220, 255))
+    if mid:
+        band(d, mask_of(d, mid), (0.0, 1.0), 14.0, ROCK_DARK + (110,))
+        band(d, mask_of(d, mid), (-0.6, -0.8), 1.4, ROCK_LIT + (255,))
+    if dark:
+        band(d, mask_of(d, dark), (0.0, 1.0), 3.0, (150, 160, 196, 200))
+    if snowy:
+        band(d, mask_of(d, snowy), (0.0, 1.0), 2.4, SNOW_SHADE + (255,))
+    return faces
 
 
 def _crag(x0, x1, y0, y1, tops, seed, h_lo=0.0):
@@ -492,9 +584,21 @@ def _column(d, m, cx, cy, h, w, seed, lean=0.0):
         top = (bx + dx * 0.6 + lean, by - hh)
         pts = [(bx + dx, by), (bx + dx * 0.9 + lean * 0.3, by - hh * 0.35), (bx + dx * 0.75 + lean * 0.7, by - hh * 0.7), top]
         widths = [ww * 1.35, ww * 1.0, ww * 0.86, ww * 0.62]
-        cel(d, Limb(pts, widths, cap=True, cap0=True), ICE_PALE, sh=(ww * 0.62, 0.0), tone=ICE, lw=1.1, line_color=ink(ICE))
-        d.line([(bx + dx - ww * 0.35, by - 6), (top[0] - ww * 0.25, top[1] + ww)], fill=ICE_LIT, width=1.4)
-        d.line([(bx + dx + ww * 0.55, by - 10), (top[0] + ww * 0.3, top[1] + ww * 2)], fill=ICE_SHADE, width=1.6)
+        shape = Limb(pts, widths, cap=True, cap0=True)
+
+        def lay(L, shape=shape, dx=dx, ww=ww, top=top, hh=hh):
+            cel(L, shape, ICE, sh=(ww * 0.7, 0.0), tone=ICE_SHADE, hi=(ww * 0.45, 0.0), hi_tone=ICE_PALE, line=False)
+            # the deep blue down its core, a white gleam down its lit side, bubbles risen in it
+            clipped(L, shape, lambda Q: Q.line([(bx + dx + ww * 0.25, by - 4), (top[0] + ww * 0.18, top[1] + ww * 1.6)], fill=ICE_DEEP + (150,),
+                                               width=ww * 0.5))
+            L.line([(bx + dx - ww * 0.4, by - 6), (top[0] - ww * 0.28, top[1] + ww)], fill=(250, 254, 255), width=1.8)
+            L.line([(bx + dx + ww * 0.62, by - 10), (top[0] + ww * 0.34, top[1] + ww * 2)], fill=ICE_SHADE, width=1.4)
+            for j in range(4):
+                t = 0.2 + 0.18 * j
+                Ell(bx + dx + ww * (0.1 * (j % 2)), by - hh * t, 0.9 + 0.3 * (j % 2), 0.9 + 0.3 * (j % 2)).draw(L, fill=None, outline=ICE_LIT,
+                                                                                                                  width=0.5)
+            Ell(top[0] - ww * 0.25, top[1] + ww * 0.6, ww * 0.22, ww * 0.3).draw(L, fill=(255, 255, 255))
+        done(d, lay, rim=0, deep=0, lw=1.3, line=ink(ICE))
     _splash(d, m, cx, cy, w / 26.0, 12, seed + 3)
     return bx, by
 

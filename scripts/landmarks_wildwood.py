@@ -7,6 +7,7 @@ by its reds against the grass and the light under its caps. The oak's picture is
 
 import math
 
+from generate_landmarks import RRect, done, finish  # noqa: E402
 from generate_landmarks import (Ell, Limb, Poly, arc_pts, bez, blob, cel, clip_to, clipped, glow_dot, glow_shape, ink,  # noqa: F401
                                 landmark, lit, mask_of, mix, over, pool, rect, shade, stroke, HW, HH)
 
@@ -212,7 +213,8 @@ def elder_oak(d, g, m):
             col = LEAF_DARK
         else:
             col = LEAF
-        _clump(d, *at3(dx, dy, h), rx, ry, col, seed, n=8, sh=(rx * 0.08, ry * 0.12), lw=1.5)
+        done(d, lambda L: _clump(L, *at3(dx, dy, h), rx, ry, col, seed, n=8, sh=(rx * 0.08, ry * 0.12), lw=1.5), rim=1.8, rim_k=0.7, deep=0,
+             lw=0)
     trunk_depth = depth(1.4, 1.4, 80)
     order = sorted(range(len(CROWN)), key=lambda i: depth(*CROWN[i][:3]))
     back = [i for i in order if depth(*CROWN[i][:3]) < trunk_depth]
@@ -276,30 +278,71 @@ def elder_oak(d, g, m):
           lights=[dict(x=-8, y=-34, w=130, rgb=(1.0, 0.78, 0.4), a=0.55, mode="flicker")],
           emit=[dict(x=-8, y=-30, sx=12, sy=10, kind="motes", rate=2, rgb=(1.0, 0.9, 0.55))])
 def elder_door(d, g, m):
-    """The doorway in the Elder Oak's roots, on the face of its trunk turned from the light: an arch between
-    two of its roots, a round door of planks open in it, and the warm light of somebody's hearth inside."""
+    """The doorway in the Elder Oak's roots, on the face of its trunk turned from the light: an arch of stones set
+    between two of its roots, a round-topped door of planks painted green swung open on iron hinges, the warm light of
+    somebody's hearth inside on a red rug and a chair, boots left on the step and a lantern hung by it."""
     x0, y0 = m.at(0.2, -0.5)
-    # the roots either side of it
+    # the roots either side of it, gnarled, their bark in ridges, moss on the lit one
     for (sx, lean) in ((-1, -1), (1, 1)):
         pts = [(x0 + sx * 34, y0 + 4), (x0 + sx * 30, y0 - 30), (x0 + sx * 20, y0 - 64), (x0 + sx * 6, y0 - 82)]
-        cel(d, Limb(pts, [16, 14, 11, 8], cap=True, cap0=True), BARK if sx < 0 else BARK_DARK, sh=(2.4, 1.8), tone=BARK_DARK, lw=1.4)
-    # the arch, dark inside, and the light in it
-    arch = Poly([(x0 - 22, y0 + 2)] + arc_pts(x0, y0 - 44, 22, 34, 180, 360, 14) + [(x0 + 22, y0 + 2)])
-    cel(d, arch, (70, 40, 30), sh=None, lw=1.4, line_color=(54, 34, 28))
-    inner = Poly([(x0 - 16, y0 + 1)] + arc_pts(x0, y0 - 42, 16, 28, 180, 360, 12) + [(x0 + 16, y0 + 1)])
-    inner.draw(d, fill=(255, 196, 108))
-    Poly([(x0 - 10, y0 + 1)] + arc_pts(x0 - 2, y0 - 36, 9, 20, 180, 360, 10) + [(x0 + 7, y0 + 1)]).draw(d, fill=LAMP_CORE)
-    # its door, round-topped, of planks, swung open against the arch's left
+        ws = [16, 14, 11, 8]
+
+        def root(L, pts=pts, ws=ws, sx=sx):
+            cel(L, Limb(pts, ws, cap=True, cap0=True), BARK if sx < 0 else BARK_DARK, sh=(3.0, 2.0), tone=BARK_DARK, hi=(1.2, 0.6),
+                hi_tone=BARK_LIT if sx < 0 else BARK, line=False)
+            for f in (-0.45, 0.0, 0.4):
+                L.line([(x + w * f, y + 2) for ((x, y), w) in zip(pts, ws)], fill=mix(ink(BARK), BARK_DARK, 0.5), width=0.8)
+            if sx < 0:
+                cel(L, Limb([(x - w * 0.5, y) for ((x, y), w) in zip(pts[1:], ws[1:])], [3.6, 3.0, 2.0], cap=True, cap0=True), MOSS,
+                    sh=(0.0, -0.8), tone=MOSS_LIT, line=False)
+        done(d, root, rim=0, deep=0, lw=1.5)
+
+    # the arch of stones round the opening, dark inside, the light of the hearth in it
+    def arch_(L):
+        outer = Poly([(x0 - 25, y0 + 2)] + arc_pts(x0, y0 - 44, 25, 37, 180, 360, 16) + [(x0 + 25, y0 + 2)])
+        cel(L, outer, (168, 160, 150), sh=(2.0, 0.0), tone=(130, 124, 120), line=False)
+        for k in range(9):
+            a = math.radians(180 + k * 22.5)
+            L.line([(x0 + 22 * math.cos(a), y0 - 44 + 34 * math.sin(a)), (x0 + 25 * math.cos(a), y0 - 44 + 37 * math.sin(a))],
+                   fill=(110, 104, 100), width=0.8)
+        for yy in (-10, -24):
+            L.line([(x0 - 25, y0 + yy), (x0 - 22, y0 + yy)], fill=(110, 104, 100), width=0.8)
+            L.line([(x0 + 22, y0 + yy), (x0 + 25, y0 + yy)], fill=(110, 104, 100), width=0.8)
+        arch = Poly([(x0 - 22, y0 + 2)] + arc_pts(x0, y0 - 44, 22, 34, 180, 360, 14) + [(x0 + 22, y0 + 2)])
+        cel(L, arch, (70, 40, 30), sh=None, line=False)
+        inner = Poly([(x0 - 16, y0 + 1)] + arc_pts(x0, y0 - 42, 16, 28, 180, 360, 12) + [(x0 + 16, y0 + 1)])
+        inner.draw(L, fill=(255, 196, 108))
+        Poly([(x0 - 10, y0 + 1)] + arc_pts(x0 - 2, y0 - 36, 9, 20, 180, 360, 10) + [(x0 + 7, y0 + 1)]).draw(L, fill=LAMP_CORE)
+        # a red rug on the floor inside, the back of a chair by the fire
+        Poly([(x0 - 12, y0 + 1), (x0 + 12, y0 + 1), (x0 + 8, y0 - 6), (x0 - 8, y0 - 6)]).draw(L, fill=(200, 70, 60))
+        L.line([(x0 - 9, y0 - 3), (x0 + 9, y0 - 3)], fill=(240, 200, 100), width=0.8)
+        cel(L, RRect(x0 + 4, y0 - 26, x0 + 11, y0 - 8, 2), (120, 70, 44), sh=None, line=False)
+    done(d, arch_, rim=1.0, rim_k=0.5, deep=0, lw=1.4)
+    # its door, round-topped, of planks, swung open against the arch's left, its hinges and its ring
     door = Poly([(x0 - 30, y0 + 4)] + arc_pts(x0 - 22, y0 - 38, 10, 30, 180, 360, 10) + [(x0 - 12, y0 + 6)])
-    cel(d, door, (150, 98, 56), sh=(2.0, 0.0), tone=(112, 70, 44), lw=1.2)
-    for t in (0.3, 0.6):
-        d.line([(x0 - 30 + 18 * t, y0 - 60 + 10 * t), (x0 - 30 + 18 * t, y0 + 4)], fill=(96, 60, 40), width=0.8)
-    Ell(x0 - 15, y0 - 24, 1.8, 1.8).draw(d, fill=(230, 190, 90))
-    # a step of root at its sill, and a lantern hung by it
+
+    def door_(L):
+        cel(L, door, (88, 150, 92), sh=(2.4, 0.0), tone=(60, 112, 72), hi=(0.8, 0), hi_tone=(126, 186, 120), line=False)
+        for t in (0.3, 0.6):
+            L.line([(x0 - 30 + 18 * t, y0 - 60 + 10 * t), (x0 - 30 + 18 * t, y0 + 4)], fill=(52, 96, 64), width=0.8)
+        for yy in (-46, -14):
+            L.line([(x0 - 30, y0 + yy), (x0 - 19, y0 + yy + 1)], fill=(60, 60, 70), width=1.6)
+        Ell(x0 - 15, y0 - 24, 2.2, 2.2).draw(L, fill=None, outline=(236, 196, 90), width=1.0)
+    done(d, door_, rim=0, deep=0, lw=1.2)
+    # a step of root at its sill, boots left on it, and a lantern hung by it
     cel(d, Limb([(x0 - 26, y0 + 4), (x0, y0 + 8), (x0 + 26, y0 + 4)], [5, 6, 5], cap=True, cap0=True), BARK, sh=(1.0, 1.2), tone=BARK_DARK,
-        lw=1.2)
+        hi=(0.5, 0.5), hi_tone=BARK_LIT, lw=1.2)
+    for (u, k) in ((14, 0), (19, 1)):
+        bx_, by_ = x0 + u, y0 + 4 - k
+
+        def boot(L, bx_=bx_, by_=by_):
+            cel(L, Poly([(bx_ - 2, by_), (bx_ - 2, by_ - 9), (bx_ + 1.6, by_ - 9), (bx_ + 1.8, by_ - 3), (bx_ + 4.6, by_ - 2), (bx_ + 4.6, by_)]),
+                (110, 66, 40), sh=(1.0, 0.0), tone=(80, 48, 32), line=False)
+            L.line([(bx_ - 2, by_ - 7.4), (bx_ + 1.6, by_ - 7.4)], fill=(150, 100, 60), width=0.8)
+        done(d, boot, rim=0, deep=0, lw=0.9)
     _lantern(d, x0 + 30, y0 - 70, 16)
-    # lit: the doorway, and the lantern
+    # lit: the doorway, the window and the lantern
+    inner = Poly([(x0 - 16, y0 + 1)] + arc_pts(x0, y0 - 42, 16, 28, 180, 360, 12) + [(x0 + 16, y0 + 1)])
     glow_shape(g, inner, (255, 190, 100), 200)
     glow_dot(g, x0, y0 - 30, 28, WARM, LAMP_CORE)
     glow_dot(g, x0 + 30.5, y0 - 45, 14, LAMP)
@@ -312,36 +355,66 @@ ROOT_SPAN = 3      # a root arch's feet are this many cells either side of the w
           under=[(0, y) for y in range(-ROOT_SPAN + 1, ROOT_SPAN)])
 def elder_root(d, g, m):
     """One of the Elder Oak's roots, come up out of the ground and gone down into it again across the way to
-    its door: an arch of gnarled bark as high as two people, moss along its top, ferns at its feet. One stands
-    on the cell either side of a way five wide."""
+    its door: an arch of gnarled bark as high as two people, its ridges running along it, lit along its top and
+    dark underneath, moss along its top hanging in drips, a knot with a rootlet hanging, ferns and toadstools at its
+    feet. One stands on the cell either side of a way five wide."""
     for side in (-1, 1):
         fx, fy = m.at(0, side * ROOT_SPAN)
-        pool(d, fx + 3, fy + 3, 20, 8, 70)
+        pool(d, fx + 3, fy + 3, 20, 8, 74)
     prof = ((3.3, 0), (3.2, 30), (2.8, 62), (2.0, 88), (0.9, 102), (-0.3, 104), (-1.4, 96), (-2.3, 76), (-2.9, 46), (-3.2, 16), (-3.3, 0))
     pts = [m.at(0, y, z) for (y, z) in prof]
     widths = [12, 11, 10, 9, 8.5, 8.5, 9, 9.5, 10.5, 11.5, 12.5]
-    cel(d, Limb(pts, widths, cap=True, cap0=True), BARK, sh=(2.6, 2.0), tone=BARK_DARK, lw=1.6)
-    k = mix(ink(BARK), BARK, 0.35)
-    for i in range(1, len(pts) - 2, 2):
-        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
-        d.line([(x0 + 2, y0 + 2), ((x0 + x1) / 2 - 1, (y0 + y1) / 2 + 1), (x1 + 1, y1 + 3)], fill=k, width=0.9)
-    # a knot, and a rootlet hanging from it
-    kx, ky = pts[3]
-    Ell(kx + 2, ky + 3, 4, 5).draw(d, fill=BARK_DARK, outline=ink(BARK), width=0.9)
-    d.line([(pts[6][0], pts[6][1] + 8), (pts[6][0] + 2, pts[6][1] + 24), (pts[6][0] - 1, pts[6][1] + 34)], fill=BARK_DARK, width=2.0)
-    # moss along its top
-    top = [(x, y - w * 0.62) for ((x, y), w) in zip(pts[2:9], widths[2:9])]
-    cel(d, Limb(top, [3.0, 4.2, 5.0, 5.4, 5.0, 4.2, 3.0], cap=True, cap0=True), MOSS, sh=(0.0, -1.0), tone=MOSS_LIT, lw=0.9)
-    for (x, y) in top[1:6:2]:
-        d.line([(x, y + 2), (x + 1, y + 14)], fill=MOSS, width=1.6)
-    # ferns at its feet
+    nrm = []
+    for i in range(len(pts)):
+        (ax_, ay_), (bx_, by_) = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+        ln = math.hypot(bx_ - ax_, by_ - ay_) or 1.0
+        nx, ny = (by_ - ay_) / ln, -(bx_ - ax_) / ln
+        if ny > 0:
+            nx, ny = -nx, -ny
+        nrm.append((nx, ny))
+
+    def root(L):
+        body = Limb(pts, widths, cap=True, cap0=True)
+        cel(L, body, BARK, sh=(2.6, 2.0), tone=BARK_DARK, line=False)
+        # its underside in shade, its top lit
+        clipped(L, body, lambda Q: Poly([(x - nx * w * 0.35, y - ny * w * 0.35) for ((x, y), (nx, ny), w) in zip(pts, nrm, widths)] +
+                                        [(x - nx * w * 1.2, y - ny * w * 1.2) for ((x, y), (nx, ny), w) in zip(pts, nrm, widths)][::-1]).draw(
+            Q, fill=BARK_DARK))
+        clipped(L, body, lambda Q: Q.line([(x + nx * w * 0.5, y + ny * w * 0.5) for ((x, y), (nx, ny), w) in zip(pts, nrm, widths)],
+                                          fill=BARK_LIT, width=3.0))
+        # ridges of bark running along it
+        for f in (0.15, -0.2):
+            L.line([(x + nx * w * f, y + ny * w * f) for ((x, y), (nx, ny), w) in zip(pts, nrm, widths)], fill=mix(ink(BARK), BARK, 0.45),
+                   width=0.9)
+        # a knot, and a rootlet hanging from it
+        kx, ky = pts[3]
+        Ell(kx + 2, ky + 3, 4.4, 5.4).draw(L, fill=BARK_DARK, outline=ink(BARK), width=1.0)
+        Ell(kx + 2.6, ky + 3.8, 2.0, 2.6).draw(L, fill=(60, 42, 36))
+        L.line([(pts[6][0], pts[6][1] + 8), (pts[6][0] + 2, pts[6][1] + 24), (pts[6][0] - 1, pts[6][1] + 34)], fill=BARK_DARK, width=2.2)
+    done(d, root, rim=0.8, rim_k=0.6, deep=0, lw=1.7)
+    # moss along its top, hanging in drips
+    top = [(x + nx * w * 0.62, y + ny * w * 0.62) for ((x, y), (nx, ny), w) in list(zip(pts, nrm, widths))[2:9]]
+
+    def moss(L):
+        cel(L, Limb(top, [3.2, 4.4, 5.2, 5.6, 5.2, 4.4, 3.2], cap=True, cap0=True), MOSS, sh=(0.0, -1.2), tone=MOSS_LIT, line=False)
+        for (x, y) in top[1:6]:
+            L.line([(x, y + 2), (x + 0.6, y + 9 + 4 * ((int(x) % 3)))], fill=MOSS, width=1.8)
+        for (x, y) in top[1:6:2]:
+            Ell(x - 1, y - 2, 2.0, 1.0).draw(L, fill=MOSS_LIT)
+    done(d, moss, rim=0, deep=0, lw=1.0, line=ink(MOSS))
+    # ferns and a toadstool at its feet
     for side in (-1, 1):
         fx, fy = m.at(0, side * ROOT_SPAN)
         for (a, ln) in ((-150, 18), (-110, 22), (-70, 20), (-30, 16)):
             r = math.radians(a)
             tip = (fx + ln * math.cos(r), fy + ln * math.sin(r) * 0.8)
-            cel(d, Limb([(fx, fy), ((fx + tip[0]) / 2, (fy + tip[1]) / 2 - 3), tip], [2.6, 2.2, 0.6], cap=True), MOSS_LIT, sh=None, lw=0.7,
-                line_color=ink(MOSS))
+
+            def frond(L, tip=tip, fx=fx, fy=fy):
+                cel(L, Limb([(fx, fy), ((fx + tip[0]) / 2, (fy + tip[1]) / 2 - 3), tip], [2.8, 2.4, 0.6], cap=True), MOSS_LIT, sh=None,
+                    line=False)
+                L.line([(fx, fy), ((fx + tip[0]) / 2, (fy + tip[1]) / 2 - 3), tip], fill=MOSS, width=0.6)
+            done(d, frond, rim=0, deep=0, lw=0.8, line=ink(MOSS))
+        _toadstool(d, None, m, -0.3, side * ROOT_SPAN + 0.3 * side, 10, 11, 4.0 + side)
 
 
 
@@ -366,14 +439,20 @@ def _toadstool(d, g, m, cx, cy, h, r, seed, lean=0.0, stem=None):
     sw = stem or r * 0.17
     rim_y = by - h + r * 0.6
     tx = bx + lean
-    # the stem, bulbed at its foot, a skirt under the cap
+    # the stem, bulbed at its foot, a skirt under the cap; lit down its left, a gleam on it, inked round whole
     stem_pts = [(bx, by - 2), (bx + lean * 0.3, by - (by - rim_y) * 0.4), (tx - lean * 0.05, rim_y + 4)]
-    cel(d, Limb(stem_pts, [sw * 1.0, sw * 0.82, sw * 0.74], cap=False, cap0=False), STEM, sh=(sw * 0.5, 0.0), tone=STEM_DARK, lw=1.3)
-    cel(d, Ell(bx, by - sw * 0.3, sw * 1.0, sw * 0.42), STEM, sh=(sw * 0.4, sw * 0.16), tone=STEM_DARK, lw=1.2)
     sy = rim_y + (by - rim_y) * 0.22
     sx = tx - lean * 0.2
-    skirt = Poly(arc_pts(sx, sy - 2, sw * 1.05, sw * 0.32, 180, 360, 8) + [(sx + sw * 1.25, sy + 9), (sx, sy + 12), (sx - sw * 1.25, sy + 9)])
-    cel(d, skirt, STEM, sh=(sw * 0.3, 0.0), tone=STEM_DARK, lw=1.0)
+
+    def stem(L):
+        cel(L, Limb(stem_pts, [sw * 1.0, sw * 0.82, sw * 0.74], cap=False, cap0=False), STEM, sh=(sw * 0.6, 0.0), tone=STEM_DARK,
+            hi=(sw * 0.22, 0.0), hi_tone=(255, 252, 244), line=False)
+        cel(L, Ell(bx, by - sw * 0.3, sw * 1.0, sw * 0.42), STEM, sh=(sw * 0.45, sw * 0.16), tone=STEM_DARK, line=False)
+        L.line([(x - sw * 0.5, y) for (x, y) in stem_pts[:2]], fill=STEM_DARK, width=max(0.6, sw * 0.06))
+        skirt = Poly(arc_pts(sx, sy - 2, sw * 1.05, sw * 0.32, 180, 360, 8) + [(sx + sw * 1.25, sy + 9), (sx, sy + 12), (sx - sw * 1.25, sy + 9)])
+        cel(L, skirt, STEM, sh=(sw * 0.35, 0.0), tone=STEM_DARK, line=False)
+        L.line([(sx - sw * 1.2, sy + 9), (sx, sy + 11.4), (sx + sw * 1.2, sy + 9)], fill=STEM_DARK, width=max(0.6, sw * 0.05))
+    done(d, stem, rim=0, deep=0, lw=1.3, line=(150, 120, 110))
     # the gills: the underside of the cap, seen under its rim, lit
     gills = Poly(arc_pts(tx, rim_y, r * 0.5, r * 0.16, 0, 180, 14) + arc_pts(tx, rim_y + 1, r * 0.46, r * 0.06, 180, 0, 10))
     cel(d, Poly(arc_pts(tx, rim_y, r * 0.5, r * 0.17, 0, 180, 14) + arc_pts(tx, rim_y - 2, r * 0.5, r * 0.08, 180, 0, 10)), GILLS,
@@ -385,8 +464,11 @@ def _toadstool(d, g, m, cx, cy, h, r, seed, lean=0.0, stem=None):
                fill=k, width=0.7)
     # the cap: a dome over its rim, spotted, lit on its upper left
     cap = Poly(arc_pts(tx, rim_y, r * 0.52, r * 0.62, 180, 360, 20) + arc_pts(tx, rim_y - 1, r * 0.52, r * 0.12, 0, 180, 12))
-    cel(d, cap, CAP, sh=(r * 0.1, r * 0.06), tone=CAP_DARK, lw=1.5, hi=None)
-    clipped(d, cap, lambda l: Ell(tx - r * 0.2, rim_y - r * 0.38, r * 0.24, r * 0.16).draw(l, fill=CAP_LIT))
+    capl = d.sub()
+    cel(capl, cap, CAP, sh=(r * 0.12, r * 0.07), tone=CAP_DARK, line=False)
+    clipped(capl, cap, lambda l: Ell(tx - r * 0.2, rim_y - r * 0.38, r * 0.26, r * 0.18).draw(l, fill=CAP_LIT))
+    clipped(capl, cap, lambda l: Ell(tx - r * 0.24, rim_y - r * 0.44, r * 0.1, r * 0.06).draw(l, fill=(255, 214, 200)))
+    clipped(capl, cap, lambda l: l.line(arc_pts(tx, rim_y - 1, r * 0.52, r * 0.12, 10, 170, 12), fill=CAP_DARK, width=max(1.0, r * 0.03)))
     spots = []
     for i in range(9):
         a = math.radians(190 + i * 19 + 12 * (_h(seed, i) - 0.5))
@@ -395,7 +477,11 @@ def _toadstool(d, g, m, cx, cy, h, r, seed, lean=0.0, stem=None):
         sr = r * (0.035 + 0.04 * _h(seed + 3, i)) * (1.25 - f * 0.4)
         spots.append((x, y, sr))
     spots.append((tx - r * 0.05, rim_y - r * 0.5, r * 0.07))
-    clipped(d, cap, lambda l: [Ell(x, y, sr, sr * 0.72).draw(l, fill=SPOT) for (x, y, sr) in spots])
+    clipped(capl, cap, lambda l: [Ell(x, y, sr, sr * 0.72).draw(l, fill=SPOT) for (x, y, sr) in spots])
+    clipped(capl, cap, lambda l: [Poly(arc_pts(x, y, sr, sr * 0.72, -20, 120, 6) + arc_pts(x - sr * 0.2, y - sr * 0.16, sr * 0.8, sr * 0.6, 120, -20, 6)).draw(
+        l, fill=(226, 214, 214)) for (x, y, sr) in spots])
+    finish(capl, rim=1.0, rim_k=0.5, deep=0, lw=1.6)
+    d.merge(capl)
     # lit: its gills, the light falling down its stem, and a little round its foot
     if g is not None:
         glow_shape(g, gills, FAIRY, 230)
@@ -404,15 +490,45 @@ def _toadstool(d, g, m, cx, cy, h, r, seed, lean=0.0, stem=None):
     return tx, rim_y
 
 
+def _fairy_door(d, g, x, y, k=1.0):
+    """A tiny round-topped door at (x, y) in a toadstool's stem, a step before it and its light under it."""
+    def lay(L):
+        door = Poly([(x - 5 * k, y)] + arc_pts(x, y - 8 * k, 5 * k, 6 * k, 180, 360, 8) + [(x + 5 * k, y)])
+        cel(L, door, (196, 92, 60), sh=(1.4 * k, 0.0), tone=(150, 64, 48), line=False)
+        L.line([(x, y - 13 * k), (x, y)], fill=(130, 56, 44), width=0.7)
+        Ell(x + 2.6 * k, y - 6 * k, 0.9 * k, 0.9 * k).draw(L, fill=(246, 204, 90))
+        cel(L, Ell(x, y + 0.6, 6.6 * k, 1.8 * k), (176, 168, 156), sh=None, line=False)
+    done(d, lay, rim=0, deep=0, lw=1.0)
+    if g is not None:
+        g.line([(x - 4 * k, y - 0.4), (x + 4 * k, y - 0.4)], fill=FAIRY + (220,), width=1.2)
+
+
+def _toadstool_window(d, g, x, y, r):
+    """A round window lit in a toadstool's stem at (x, y), `r` across, its cross of bars and a frame of bark."""
+    def lay(L):
+        Ell(x, y, r * 1.3, r * 1.3).draw(L, fill=(150, 100, 64))
+        cel(L, Ell(x, y, r, r), LAMP, sh=None, line=False)
+        L.line([(x - r, y), (x + r, y)], fill=(120, 74, 44), width=0.8)
+        L.line([(x, y - r), (x, y + r)], fill=(120, 74, 44), width=0.8)
+    done(d, lay, rim=0, deep=0, lw=0.9)
+    if g is not None:
+        glow_shape(g, Ell(x, y, r, r), LAMP, 230)
+        glow_dot(g, x, y, r * 2.2, WARM)
+
+
 @landmark("toadstool_great", size=(190, 236), anchor=(95, 214), cells=rect(2, 2),
           glow=dict(period=3000, lo=0.35, hi=1.0),
           lights=[dict(x=0, y=-120, w=150, rgb=(1.0, 0.92, 0.55), a=0.4, mode="pulse")],
           emit=[dict(x=0, y=-130, sx=40, sy=20, kind="motes", rate=2, rgb=(1.0, 0.95, 0.6))])
 def toadstool_great(d, g, m):
     """One of the toadstools of the Fairy Ring, as tall as a house: its cap as wide as three people, its gills
-    lit from beneath, a few small ones at its foot."""
+    lit from beneath, a round door at its stem's foot and a window lit over it, a few small ones at its foot."""
     pool(d, *[v + o for (v, o) in zip(m.at(-0.5, -0.5), (6, 4))], 44, 18, 66)
     _toadstool(d, g, m, -0.5, -0.5, 176, 150, 1.0, lean=4)
+    # somebody small lives in it: a round door at its stem's foot, a window lit over it, a lantern by the door
+    bx, by = m.at(-0.5, -0.5)
+    _fairy_door(d, g, bx - 6, by - 4, 1.0)
+    _toadstool_window(d, g, bx + 3, by - 52, 4.2)
     for (x, y, h, r, seed) in ((0.15, -0.95, 30, 26, 2.0), (-1.1, 0.2, 22, 20, 3.0), (0.25, 0.25, 16, 14, 4.0)):
         _toadstool(d, g, m, x, y, h, r, seed)
 
@@ -424,6 +540,9 @@ def toadstool_tall(d, g, m):
     """...one taller than it is broad, leaning as it grew toward the light."""
     pool(d, *[v + o for (v, o) in zip(m.at(0, 0), (4, 3))], 24, 10, 66)
     _toadstool(d, g, m, 0, 0, 150, 112, 5.0, lean=-14, stem=17)
+    bx, by = m.at(0, 0)
+    _toadstool_window(d, g, bx - 5, by - 44, 3.6)
+    _fairy_door(d, g, bx - 2, by - 3, 0.75)
 
 
 @landmark("toadstool_pair", size=(160, 160), anchor=(84, 140), cells=rect(1, 2),

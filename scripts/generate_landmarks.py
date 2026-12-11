@@ -451,6 +451,121 @@ def lathe(d, m, x, y, prof, col, dark=None, top=None, lw=1.4, rings=(), term=0.4
 
 
 # ---------------------------------------------------------------------------
+# The finish (the sprite quality pass, 2026-12-11): a part finished whole, its light and its ink worked out on
+# its pixels, as the tiles' made things are (generate_tiles `_done`). A redrawn landmark or curio draws each of its
+# masses on a layer of its own and finishes it: a rim of light along its edge toward the light, a band of shade
+# along the edge away from it, one bold line round the whole part in a dark of what it borders, and its own lines
+# inside it lighter. What isn't drawn through these is as it was.
+# ---------------------------------------------------------------------------
+
+def _toward(h, target, amount):
+    return (h + (((target - h + 0.5) % 1.0) - 0.5) * amount) % 1.0
+
+
+def _hsv_map(img, fh, fs, fv, low=None, lows=0.1):
+    """`img` (RGB or RGBA) with every pixel's hue, saturation and value (each 0 to 1) put through fh, fs, fv; where
+    a pixel's saturation is under `lows`, through `low` (a (fh, fs, fv)) instead. Alpha kept."""
+    rgb = img.convert("RGB")
+    h, s, v = rgb.convert("HSV").split()
+
+    def run(fns):
+        a, b, c = fns
+        return Image.merge("HSV", (h.point([int(round(a(i / 255.0) * 255)) % 256 for i in range(256)]),
+                                   s.point([max(0, min(255, int(round(b(i / 255.0) * 255)))) for i in range(256)]),
+                                   v.point([max(0, min(255, int(round(c(i / 255.0) * 255)))) for i in range(256)]))).convert("RGB")
+    out = run((fh, fs, fv))
+    if low is not None:
+        out = Image.composite(run(low), out, s.point(lambda q: 255 if q < lows * 255 else 0))
+    if img.mode == "RGBA":
+        out = out.convert("RGBA")
+        out.putalpha(img.getchannel("A"))
+    return out
+
+
+def lit_px(img, k=1.0):
+    """`lit` (sprite_base) worked on every pixel: a step lighter, warmed toward yellow."""
+    return _hsv_map(img, lambda h: _toward(h, 0.14, 0.05 * k), lambda s: s * (1.0 - 0.2 * k),
+                    lambda v: v * (1.0 + 0.1 * k) + 0.07 * k)
+
+
+def shade_px(img, k=1.0):
+    """`shade` worked on every pixel: a step darker, toward violet (a grey toward slate)."""
+    return _hsv_map(img, lambda h: _toward(h, 0.72, 0.06 * k), lambda s: s * (1.0 + 0.12 * k) + 0.03 * k,
+                    lambda v: v * (1.0 - 0.16 * k),
+                    low=(lambda h: 0.66, lambda s: min(0.25, 0.06 * k + s), lambda v: v * (1.0 - 0.17 * k)), lows=0.08)
+
+
+def ink_px(img):
+    """`ink` worked on every pixel: the line a colour is outlined in, its own hue dark and a little richer."""
+    return _hsv_map(img, lambda h: _toward(h, 0.72, 0.10), lambda s: min(1.0, s * 0.5 + 0.45), lambda v: max(0.13, v * 0.44),
+                    low=(lambda h: _toward(h, 0.68, 0.8), lambda s: 0.28, lambda v: max(0.15, v * 0.40)), lows=0.12)
+
+
+def _moved_a(a, dx, dy):
+    """An alpha channel moved by (dx, dy) pixels, clear where it came in from outside."""
+    out = Image.new("L", a.size, 0)
+    out.paste(a, (int(round(dx)), int(round(dy))))
+    return out
+
+
+def finish(layer, rim=1.3, rim_k=1.0, deep=1.6, deep_k=0.8, lw=1.4, light=(-0.6, -0.8), line=None):
+    """Finish a layer (a MarkDraw from `d.sub()`) in place: along the edge of what is on it toward the light a band
+    `rim` units in from its line lifted `rim_k` steps (`lit_px`), along the edge away from the light a band `deep`
+    wide sunk `deep_k` steps (`shade_px`), and round all of it a line `lw` wide in the ink of what it borders (or
+    `line`, a colour). 0 for any of them leaves it out."""
+    full, s = layer._img, layer._s
+    box_ = full.getchannel("A").getbbox()
+    if box_ is None:
+        return layer
+    # worked on the part of the layer that has anything on it, and a margin past it as wide as the furthest reach
+    pad = int(math.ceil((max(rim, deep) + lw + 1.0) * s)) + 4
+    box_ = (max(0, box_[0] - pad), max(0, box_[1] - pad), min(full.width, box_[2] + pad), min(full.height, box_[3] + pad))
+    img = full.crop(box_)
+    a = img.getchannel("A")
+    k = max(1, int(round(lw * s))) if lw else 0
+    inner = a.filter(ImageFilter.MinFilter(2 * k + 1)) if k else a
+    lx, ly = light
+    if deep:
+        r = (deep + lw) * s
+        band = ImageChops.subtract(inner, _moved_a(a, lx * r, ly * r))
+        img.paste(shade_px(img, deep_k), (0, 0), band)
+    if rim:
+        r = (rim + lw) * s
+        band = ImageChops.subtract(inner, _moved_a(a, -lx * r, -ly * r))
+        img.paste(lit_px(img, rim_k), (0, 0), band)
+    if k:
+        ring = ImageChops.subtract(a, inner)
+        src = Image.new("RGBA", img.size, tuple(line) + (255,)) if line else ink_px(img)
+        keep = img.getchannel("A")
+        img.paste(src, (0, 0), ring)
+        img.putalpha(keep)
+    full.paste(img, box_[:2])
+    return layer
+
+
+def band(d, mask, toward, width, col):
+    """On `d`, inside the region `mask` (a layer: `mask_of`, or one `lathe` or `done` returned), a band `width` units
+    deep along its edge that faces `toward` (a direction on the screen), painted `col` (RGBA): a bevel of light along
+    what faces the light, a bounce of light along the foot of what is in shade, the deep of ice low in a face."""
+    a = mask._img.getchannel("A")
+    r = width * d._s
+    b = ImageChops.subtract(a, _moved_a(a, -toward[0] * r, -toward[1] * r))
+    if col[3] < 255:
+        b = b.point(lambda v: v * col[3] // 255)
+    d._img.paste(Image.new("RGBA", d._img.size, tuple(col[:3]) + (255,)), (0, 0), b)
+
+
+def done(d, fn, **kw):
+    """A part drawn by fn(layer) on a layer of its own, finished whole (`finish`'s words) and laid on `d`. Returns
+    the layer (`clip_to` draws on it)."""
+    layer = d.sub()
+    fn(layer)
+    finish(layer, **kw)
+    d.merge(layer)
+    return layer
+
+
+# ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
 

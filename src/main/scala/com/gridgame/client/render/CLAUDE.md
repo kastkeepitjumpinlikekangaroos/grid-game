@@ -409,6 +409,12 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     a little the other way, every run of its strips alike so they still meet: a balloon on its tether, a
     banner, a kite. Not at Low, where nothing leans. What a landmark throws into the air is now scaled by the
     tier's particle scale, as the weather is. `LandmarkDefTest` holds the turn and the index's words.
+  - **Redrawing one costs a frame nothing** as long as its picture keeps its size and frames and the index its
+    words (the sprite quality pass, 2026-12-11, the Citadel's, Wildwood's, Tundra's and Archipelago's sixty-two):
+    its quads and strips are the picture's, so the fragments are the same to the hundredth of a million (the King's
+    Game on the render bench, `--at=616,556`, High, two pairs alternated: the depth pass 5.47 million either way,
+    the frame built in 2.63-2.72 ms either way, 5.3 KB allocated, graphics memory 239 MB); only the hide mask, read
+    off the new pixels, moves with the art.
 - **A world that lives** (2026-12-04; design/mmo.md, *Curios*, *Wildlife*, the owner's "The world should feel
   alive"). A zone of the MMO's world under the open sky (`RenderContext.living`: `client.isMmoMode` and not a
   building's inside) has three things a match's map doesn't, and a match's map is drawn exactly as it was (the
