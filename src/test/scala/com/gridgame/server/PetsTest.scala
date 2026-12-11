@@ -160,7 +160,11 @@ class PetsTest {
     refused(ShopRefusal.DEAD, adopt(m, p, Corgi))
     p.setHealth(p.getMaxHealth)
     assertTrue(m.instance.journal.lines.count(_.contains("adoption refused")) >= 8)
-    // A coin short
+    // A coin short. (The first buyer steps away from the counter first: gold laid under two who stand on one
+    // cell goes to whichever of them the tick's grid comes to last, which goes by their ids, and a buyer's is
+    // random: with both on the counter's cell this case gave the first buyer the second's gold, and failed, a
+    // run in four)
+    at(p, 60, 22)
     val poor = buyer(m, Pet.Price - 1)
     assertEquals(Seq(ShopRefusal.POOR), refusals(adopt(m, poor, Corgi)))
     assertEquals(Pet.Price - 1, m.instance.goldOf(poor.getId))
