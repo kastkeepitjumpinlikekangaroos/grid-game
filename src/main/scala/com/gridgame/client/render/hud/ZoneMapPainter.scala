@@ -46,7 +46,8 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
   // ── The world it is for ──────────────────────────────────────────────────
   private var forWorld: WorldData = _
   private var texture: GLTexture = _
-  private var mapW = 0; private var mapH = 0; private var texW = 1; private var texH = 1
+  // The map in cells, and how far across and down its picture's texture it reaches (ZoneMapPicture.u1, v1)
+  private var mapW = 0; private var mapH = 0; private var mapU = 1f; private var mapV = 1f
   private var interior = false
   private var title = ""
   private var face: DisplayFont.Face = DisplayFont.Face.Gold
@@ -108,7 +109,7 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     val picture = ZoneMaps.of(world)
     // A building's inside is drawn many times its size: crisp, cell by cell, not a blur
     texture = ZoneMaps.upload(picture, crisp = picture.w + picture.h < CrispUnder)
-    mapW = picture.w; mapH = picture.h; texW = picture.texW; texH = picture.texH
+    mapW = picture.w; mapH = picture.h; mapU = picture.u1; mapV = picture.v1
 
     title = if (zone != null) WorldRegistry.mmoZoneTitle(zone).toUpperCase(java.util.Locale.ROOT)
             else world.name.toUpperCase(java.util.Locale.ROOT)
@@ -199,7 +200,9 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
 
     // ── The ground ──
     beginSprites()
-    val u1 = mapW.toFloat / texW; val v1 = mapH.toFloat / texH
+    // (the picture's texels are a cell each, or a square of several on a big zone: the map's corners are
+    // where they are in it either way)
+    val u1 = mapU; val v1 = mapV
     spriteBatch.drawQuad(texture,
       layout.cornerX(0, 0), layout.cornerY(0, 0), 0f, 0f,
       layout.cornerX(mapW, 0), layout.cornerY(mapW, 0), u1, 0f,

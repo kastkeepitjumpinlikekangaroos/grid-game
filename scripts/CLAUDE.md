@@ -1585,6 +1585,12 @@ refuses), and a bench is given it by its whole path (`world_bench --map=/tmp/big
   packed (`--grid` for the numbers, to compare the loader on: `WorldLoader` read the 4 by 4 Citadel in
   1.25 s as a grid before 2026-12-11, 0.12 s as the same grid after, and 0.05 s packed; cold, a JVM's
   first load, 1.4 s, 0.22 and 0.12).
+- **What the client makes of a map goes by its size** (the picture Tab holds up is a texel a cell to
+  1,536 cells across and a square of several past that: client/render/CLAUDE.md, *The zone's map Tab holds
+  up*), and a zone four times as wide will be 2,960: the 4 by 4 is three cells a texel, where a real zone
+  will be two. **To look at the Tab map as a zone that size will show it, lay it 3 by 3** (2,400 a side,
+  two cells a texel): `render_bench --map=<dir>/citadel_x3.json --zone=citadel --mmo --scoreboard
+  --at=549,400 --screenshot=<png>`. The heap and the times are measured on the 4 by 4, which is the bigger.
 
 ## Landmarks
 

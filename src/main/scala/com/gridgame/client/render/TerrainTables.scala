@@ -16,9 +16,17 @@ import com.gridgame.common.world.WorldLoader
  * long as anything holds it. The painters ask [[TerrainTables.of]], which only works one out for a
  * map nobody prepared (a dev tool's), and waits for one being worked out.
  *
- * Nothing of a mass of rock changes while a match is played. The ground's tables are the ground
- * painter's to keep up as tiles change (a fence put down or gone), on the render thread: `tiles` is
- * each cell's tile as the tables last read it.
+ * Nothing of a mass of rock changes while a match is played. The ground's tables are kept up as tiles
+ * change (a fence put down or gone), on the render thread ([[keepUp]], the ground painter's, once a frame):
+ * the map counts the tiles changed in it and says which (`WorldData.tileChanges`, `tileChange`), and a frame
+ * with nothing changed reads one number. The painter used to look at every cell on screen each frame to see
+ * whether its tile was still the one the tables had read, fifteen thousand of them on a big screen.
+ *
+ * **Five bytes a cell, and nothing but bytes**: a zone of the MMO's world four times as wide is nine
+ * million cells, and the tables are kept for as long as the map is. Each cell's tile was kept as well, a
+ * reference (four bytes, only to notice a tile that had changed) and whether an edge passes through it was
+ * a byte of its own (a bit of its layer's byte now: [[TerrainTables.Edged]]): ten bytes a cell, 102 MB for
+ * a zone 3,200 cells a side where these are 51 (2026-12-11).
  */
 final class TerrainTables private (
   val w: Int,
@@ -33,13 +41,62 @@ final class TerrainTables private (
   val crowns: Array[Byte],
   /** The ground that shows under a cell of rock where its corners are rounded off, the same way. */
   val grounds: Array[Byte],
-  /** Each cell's layer of ground (GroundEdges.layerAt). */
+  /** Each cell's layer of ground (GroundEdges.layerAt) in its low bits (`GroundEdges.LayerMask`), and
+    * whether an edge between two kinds of ground passes through the cell ([[TerrainTables.Edged]]). */
   val layers: Array[Byte],
-  /** Each cell's tile as `layers` was read from it. */
-  val tiles: Array[Tile],
-  /** Whether an edge between two kinds of ground passes through each cell. */
-  val edged: Array[Boolean]
-)
+  // How many of the map's changes of tile the ground's tables have taken in (the render thread's from here)
+  private var caughtUp: Int
+) {
+  /** Whether an edge between two kinds of ground passes through cell `i`. */
+  def edged(i: Int): Boolean = (layers(i) & TerrainTables.Edged) != 0
+
+  /** The ground's tables brought up to the map's tiles as they are now: every tile changed in `world` since
+    * they were last (`WorldData.tileChanges`) read again where it is, on screen or off. One number read when
+    * nothing has changed, which is nearly every frame. The render thread's, once a frame of this map. */
+  def keepUp(world: WorldData): Unit = {
+    val now = world.tileChanges
+    if (now != caughtUp) {
+      var n = caughtUp
+      while (n != now) {
+        val cell = world.tileChange(n)
+        if (cell >= 0) { reread(world, cell % w, cell / w); n += 1 }
+        else { rereadAll(world); n = now } // further behind than the map keeps: all of it again
+      }
+      caughtUp = now
+    }
+  }
+
+  /** Cell (x, y) of `world` is another tile than these tables read it as (a fence put down or gone): its
+    * layer and its neighbours' read again (a prop's ground is one of the four round it), and whether an
+    * edge passes through each cell those can reach. */
+  private[render] def reread(world: WorldData, x: Int, y: Int): Unit = {
+    var cy = Math.max(0, y - 1)
+    while (cy <= Math.min(h - 1, y + 1)) {
+      var cx = Math.max(0, x - 1)
+      while (cx <= Math.min(w - 1, x + 1)) { layers(cy * w + cx) = GroundEdges.layerAt(world, cx, cy).toByte; cx += 1 }
+      cy += 1
+    }
+    // (every cell whose layer was just read is among these, so each one's bit is set again here)
+    cy = Math.max(0, y - 2)
+    while (cy <= Math.min(h - 1, y + 2)) {
+      var cx = Math.max(0, x - 2)
+      while (cx <= Math.min(w - 1, x + 2)) {
+        val i = cy * w + cx
+        val layer = layers(i) & GroundEdges.LayerMask
+        layers(i) = (if (GroundEdges.hasEdge(layers, w, h, cx, cy)) layer | TerrainTables.Edged else layer).toByte
+        cx += 1
+      }
+      cy += 1
+    }
+  }
+
+  /** Every cell's layer and edge read again from the map as it is. */
+  private def rereadAll(world: WorldData): Unit = {
+    val fresh = GroundEdges.layers(world)
+    System.arraycopy(fresh, 0, layers, 0, layers.length)
+    TerrainTables.markEdges(layers, w, h)
+  }
+}
 
 object TerrainTables {
   /** A tile kept in a byte of a table (what stands on a rock's top, the ground under its corner): its
@@ -50,22 +107,33 @@ object TerrainTables {
     * of id 127 and past stood on no rock and lay under no corner: the new zones' tiles start at 106.) */
   def tileIdIn(kept: Byte): Int = (kept & 0xFF) - 1
 
-  // By the map itself, and gone with it: a map's tables hold nothing of the map but its tiles' kinds
-  private final class Slot { var tables: TerrainTables = _ }
-  private val made = new java.util.WeakHashMap[WorldData, Slot]()
+  /** The bit of a cell's byte of `layers` that says an edge passes through it: over a layer's five. */
+  final val Edged = 0x80
 
-  /** A map's tables: worked out now if nobody has, waited for if someone is. From any thread. */
-  def of(world: WorldData): TerrainTables = {
-    val slot = made.synchronized {
-      var s = made.get(world)
-      if (s == null) { s = new Slot; made.put(world, s) }
-      s
+  /** Each cell of a grid of layers an edge passes through, marked with [[Edged]] (its neighbours' layers are
+    * read through the layer's own bits, so a bit set here is nothing to them). */
+  private def markEdges(layers: Array[Byte], w: Int, h: Int): Unit = {
+    var y = 0
+    while (y < h) {
+      var x = 0
+      while (x < w) {
+        val i = y * w + x
+        if (GroundEdges.hasEdge(layers, w, h, x, y)) layers(i) = (layers(i) | Edged).toByte
+        x += 1
+      }
+      y += 1
     }
+  }
+
+  /** A map's tables: worked out now if nobody has, waited for if someone is. From any thread. **Kept by
+    * the map itself** (`WorldData.kept`) and by nothing else, so they go when the map does. */
+  def of(world: WorldData): TerrainTables = {
     // One map's at a time under its own lock, so the render thread asking for the map it draws never
     // waits behind another map being made ready
+    val slot = world.kept(TerrainTables)
     slot.synchronized {
-      if (slot.tables == null) slot.tables = build(world)
-      slot.tables
+      if (slot.value == null) slot.value = build(world)
+      slot.value.asInstanceOf[TerrainTables]
     }
   }
 
@@ -91,34 +159,35 @@ object TerrainTables {
 
   private def build(world: WorldData): TerrainTables = {
     val w = world.width; val h = world.height
-    val levels = Cliffs.levels(world)
+    // (the tiles changed before this are in what is read below; any changed while it is read is read again)
+    val changesSeen = world.tileChanges
+    // Each cell's tile first, by its id: everything after asks about a cell's neighbours by theirs
+    val tileIds = world.tileIds()
+    val levels = Cliffs.levels(world, tileIds)
     val whole = new Array[Byte](w * h)
     val crowns = new Array[Byte](w * h)
     val grounds = new Array[Byte](w * h)
-    val layers = GroundEdges.layers(world)
-    val tiles = new Array[Tile](w * h)
-    val edged = new Array[Boolean](w * h)
-    // Whether cell (x, y) is `tile`'s rock at `level` or above
-    def in(x: Int, y: Int, tile: Tile, level: Int): Boolean =
-      x >= 0 && y >= 0 && x < w && y < h && (levels(y * w + x) & Cliffs.LevelMask) >= level && (world.tiles(y)(x) eq tile)
+    val layers = GroundEdges.layers(world, tileIds)
+    // Whether cell (x, y) is rock of the tile `id` at `level` or above
+    def in(x: Int, y: Int, id: Byte, level: Int): Boolean =
+      x >= 0 && y >= 0 && x < w && y < h && { val j = y * w + x; (levels(j) & Cliffs.LevelMask) >= level && tileIds(j) == id }
     var y = 0
     while (y < h) {
       val row = world.tiles(y)
       var x = 0
       while (x < w) {
         val i = y * w + x
-        val tile = row(x)
-        tiles(i) = tile
-        edged(i) = GroundEdges.hasEdge(layers, w, h, x, y)
         val top = levels(i) & Cliffs.LevelMask
         if (top != 0) {
+          val tile = row(x)
+          val id = tileIds(i)
           var bits = 0
           var level = 1
           while (level <= top) {
             // the level all round it: its whole top is that level's
-            if (in(x - 1, y - 1, tile, level) && in(x, y - 1, tile, level) && in(x + 1, y - 1, tile, level) &&
-                in(x - 1, y, tile, level) && in(x + 1, y, tile, level) &&
-                in(x - 1, y + 1, tile, level) && in(x, y + 1, tile, level) && in(x + 1, y + 1, tile, level))
+            if (in(x - 1, y - 1, id, level) && in(x, y - 1, id, level) && in(x + 1, y - 1, id, level) &&
+                in(x - 1, y, id, level) && in(x + 1, y, id, level) &&
+                in(x - 1, y + 1, id, level) && in(x, y + 1, id, level) && in(x + 1, y + 1, id, level))
               bits |= 1 << (level - 1)
             level += 1
           }
@@ -136,6 +205,7 @@ object TerrainTables {
       }
       y += 1
     }
-    new TerrainTables(w, h, levels, whole, crowns, grounds, layers, tiles, edged)
+    markEdges(layers, w, h)
+    new TerrainTables(w, h, levels, whole, crowns, grounds, layers, changesSeen)
   }
 }

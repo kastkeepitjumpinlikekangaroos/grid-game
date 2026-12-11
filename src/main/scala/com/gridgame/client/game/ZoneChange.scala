@@ -74,9 +74,18 @@ object ZoneChangeState {
  *   HUD's), and the pad is a wall to us a while: a way said shut for `ShutForMs`, and our own pads for as
  *   long as we know we are in a fight (`lastFoughtAt`, by our own reckoning: Crossing.FightMs). The server
  *   decides; this only keeps a client from walking into a refusal it can see coming.
- * - **The next zone's map is loaded ahead**, on a thread of its own, once we are within
- *   Crossing.LoadAheadCells of one of our zone's gates (`lookAhead`), and taken as its WORLD_INFO comes
- *   (`preloadedWorld`), so crossing waits for nothing of the map's.
+ * - **The next zone's map is in hand before we reach its gate**: loaded on a thread of its own once we are
+ *   within reach of the gate (Crossing.loadAheadCells, by the zone's size: `lookAhead`), and taken as its WORLD_INFO comes
+ *   (`preloadedWorld`), so crossing waits for nothing of the map's. **One zone's map at a time**, the one
+ *   across the nearest gate: a zone four times as wide is a hundred megabytes ready to draw, and a map for
+ *   every gate ever walked near was a few megabytes each when they were kept so. The rooms behind the doors
+ *   in reach (a building's inside, an adventure's hall: a few thousand cells) are kept beside it.
+ * - **The zone we leave stays in hand** (`keepTheZoneLeft`, at the cut): it is the zone across the gate we
+ *   arrive at, so it is the one to have ahead, and it is there already. So a town's zone is kept while we are
+ *   inside one of its buildings, however far in, and taken back as we step out, where it used to be let go
+ *   at the door and loaded again behind it; and a zone left through a gate is kept until we have walked
+ *   out of its gate's reach, then let go. What a kept map's pictures need making ready again is made on the
+ *   loaders' thread once the next world is drawn (`nowDrawing`, `zoneMapReadier`).
  * - **Nothing comes**: a crossing not over within MatchConnection.CrossingTimeoutMs goes in again at the
  *   hub (`lostOnTheWay`).
  */
@@ -106,11 +115,22 @@ trait ZoneChange { this: GameClient =>
 
   // A way the server said is shut (FULL, NO_ROOM), by zone: until when, and why
   private val shutWays = new ConcurrentHashMap[String, (java.lang.Long, java.lang.Byte)]()
-  // The zones' maps loading, or loaded, ahead of a crossing, by file
+  // The maps in hand ahead of a crossing, by file: loading, loaded, or kept from when we left (one zone's
+  // at the most once we have arrived anywhere, and the rooms behind the doors in reach)
   private val loadingAhead = new ConcurrentHashMap[String, CompletableFuture[WorldData]]()
   // What loads a zone's map ahead: WorldLoader, unless a test says; the app's also makes the map ready
   // to draw there, on the loader's thread (render/TerrainTables.loadMap, which ClientMain sets)
   @volatile var zoneMapLoader: String => WorldData = file => WorldLoader.load("worlds/" + file)
+  // What makes a map kept in hand ready to draw again, on the loaders' thread, once another world is the
+  // one drawn: nothing, unless the app says (render/TerrainTables.prepare, which ClientMain sets: the
+  // pictures of what stands in it, which the renderer gives back as it draws another world)
+  @volatile var zoneMapReadier: WorldData => Unit = _ => ()
+  // How near a gate its zone is loaded ahead, if a test says: otherwise by the size of the zone we are in
+  // (Crossing.loadAheadCells)
+  @volatile private[client] var loadAheadCells: Int = -1
+  // The gates of the world we are in, as `lookAhead` asks about them at every step of ours
+  @volatile private var gatesAhead: ZoneChange.GatesAhead = _
+  private val aheadLock = new Object
 
   /** Between the zone we left and the next: input held until the next zone has placed us. */
   def inNeitherZone: Boolean = { val z = zoneChange; z != null && z.placedNs == 0L }
@@ -153,6 +173,8 @@ trait ZoneChange { this: GameClient =>
     if (heard != null) heard(zone)
     val state = new ZoneChangeState(zone, System.nanoTime(), title)
     zoneChange = state
+    // The zone we leave stays in hand: it is the one across the gate we are about to arrive at
+    keepTheZoneLeft()
     // The tavern's pit is the tavern's: the next zone says its own, if it has one
     forgetArena()
     crossingNotice = null
@@ -199,12 +221,13 @@ trait ZoneChange { this: GameClient =>
     lookAhead()
   }
 
-  /** No crossing: a new match, the world gone into afresh, the lobby browser. */
+  /** No crossing: a new match, the world gone into afresh, the lobby browser. No map in hand either. */
   private[game] def forgetZoneChange(): Unit = {
     zoneChange = null
     crossingNotice = null
     lastFoughtAt = 0L
     shutWays.clear()
+    aheadLock.synchronized { loadingAhead.clear(); gatesAhead = null }
   }
 
   /**
@@ -229,27 +252,113 @@ trait ZoneChange { this: GameClient =>
     } else false
   }
 
-  /** Within Crossing.LoadAheadCells of one of this zone's gates: the zone across loaded ahead, on a
-    * thread of its own, once; the maps of zones no gate near us leads to let go. */
-  private[game] def lookAhead(): Unit = {
+  /**
+   * The maps to have in hand from where we stand, looked at again at every step of ours and as we arrive
+   * anywhere: started loading on a thread of its own if it isn't in hand, and every other map let go.
+   *
+   *  - **One zone's**: the zone across the nearest of this zone's gates, once we are within reach of that
+   *    gate (Crossing.loadAheadCells: a twentieth of the zone's width, the loader's time several times over
+   *    on a slow machine). The one in hand is kept until we are Crossing.KeepAheadCells further off
+   *    than that, or that much nearer another zone's gate that is in reach, so that walking along either
+   *    line loads nothing twice. In a room (a building's inside, an adventure's hall) it is the zone the
+   *    room is entered from, however far its door.
+   *  - **The rooms** behind this zone's doors within the same reach: a few thousand cells each.
+   *
+   * Allocates nothing unless a map is begun or let go: it is asked at every step.
+   */
+  private[client] def lookAhead(): Unit = {
     val world = currentWorld.get()
-    if (world == null || world.gates.isEmpty || !isMmoMode) return
+    if (world == null || world.gateCount == 0 || !isMmoMode) return
+    // (a value, not a variable: what lets a map go below is a function of it, and one that took hold of a
+    // variable would be made at every step)
+    val plan = {
+      val had = gatesAhead
+      if (had != null && (had.world eq world)) had
+      else { val made = new ZoneChange.GatesAhead(world, zoneHere); gatesAhead = made; made }
+    }
     val at = localPosition.get()
-    val it = world.gates.iterator
-    while (it.hasNext) {
-      val g = it.next()
-      if (Crossing.cellsFrom(g, at.getX, at.getY) <= Crossing.LoadAheadCells) {
-        val file = WorldRegistry.mmoZoneFile(g.to)
-        if (!loadingAhead.containsKey(file)) {
+    val x = at.getX.toDouble; val y = at.getY.toDouble
+    val reach = (if (loadAheadCells >= 0) loadAheadCells else plan.reach).toDouble
+    aheadLock.synchronized {
+      if (gatesAhead ne plan) return // (the world went as we looked: its last word is the newer one's)
+      val n = plan.gates.length
+      // The nearest gate into a zone, and the nearest whose zone is in hand
+      var nearest = -1; var nearestAt = Double.MaxValue
+      var held = -1; var heldAt = Double.MaxValue
+      var wanted = 0
+      var i = 0
+      while (i < n) {
+        val d = Crossing.cellsFrom(plan.gates(i), x, y)
+        if (plan.room(i)) {
+          plan.want(i) = d <= reach
+          if (plan.want(i)) wanted += 1
+        } else {
+          plan.want(i) = false
+          if (d < nearestAt) { nearest = i; nearestAt = d }
+          if (d < heldAt && loadingAhead.containsKey(plan.files(i))) { held = i; heldAt = d }
+        }
+        i += 1
+      }
+      val zone =
+        if (nearest < 0) -1
+        else if (plan.inARoom) nearest
+        else if (held >= 0 && heldAt <= reach + Crossing.KeepAheadCells &&
+                 !(nearestAt <= reach && nearestAt + Crossing.KeepAheadCells < heldAt)) held
+        else if (nearestAt <= reach) nearest
+        else -1
+      if (zone >= 0) { plan.want(zone) = true; wanted += 1 }
+      i = 0
+      while (i < n) {
+        if (plan.want(i) && !loadingAhead.containsKey(plan.files(i))) {
+          val file = plan.files(i)
           val loader = zoneMapLoader
           loadingAhead.put(file, CompletableFuture.supplyAsync(() => loader(file), ZoneChange.loaders))
         }
+        i += 1
+      }
+      // Every other map let go (a zone's is a hundred megabytes: never two waiting), and one not yet begun
+      // never begun
+      if (loadingAhead.size > wanted) {
+        val it = loadingAhead.entrySet().iterator()
+        while (it.hasNext) {
+          val e = it.next()
+          if (!plan.wants(e.getKey)) { e.getValue.cancel(false); it.remove() }
+        }
       }
     }
-    // A zone's map kept is a few megabytes: only those of the gates of the zone we are in
-    if (loadingAhead.size > world.gates.size + 1) {
-      val wanted = world.gates.map(g => WorldRegistry.mmoZoneFile(g.to)).toSet
-      loadingAhead.keySet().removeIf(f => !wanted.contains(f))
+  }
+
+  /** The zone we are leaving (a crossing's cut) is kept in hand as it is, with everything made of it: the
+    * gate we arrive at leads back into it. `lookAhead`, as we arrive, lets it go if no gate there does. */
+  private def keepTheZoneLeft(): Unit = {
+    val world = currentWorld.get()
+    val here = zoneHere
+    if (world == null || here == null || !isMmoMode) return
+    aheadLock.synchronized { loadingAhead.put(WorldRegistry.mmoZoneFile(here), CompletableFuture.completedFuture(world)) }
+  }
+
+  /**
+   * The render thread has drawn its first frame of `world`, and given back what it held of the world before
+   * it (the pictures of what stands in it): whatever map is kept in hand is made ready again
+   * (`zoneMapReadier`), on the loaders' thread, so that going back into it waits for nothing and its first
+   * frame reads nothing. Before that frame it would be making ready what the renderer was about to give
+   * back. Once a world drawn: the renderer's (world/LandmarkPainter).
+   */
+  def nowDrawing(world: WorldData): Unit = {
+    if (!isMmoMode || loadingAhead.isEmpty) return
+    val readier = zoneMapReadier
+    aheadLock.synchronized {
+      val it = loadingAhead.entrySet().iterator()
+      while (it.hasNext) {
+        val e = it.next()
+        val had = e.getValue
+        // (one still loading makes itself ready as it loads)
+        if (had.isDone && !had.isCompletedExceptionally) {
+          val kept = had.getNow(null)
+          if (kept != null && (kept ne world))
+            e.setValue(CompletableFuture.supplyAsync(() => { readier(kept); kept }, ZoneChange.loaders))
+        }
+      }
     }
   }
 
@@ -261,8 +370,11 @@ trait ZoneChange { this: GameClient =>
     else try f.get(30, TimeUnit.SECONDS) catch { case _: Exception => null }
   }
 
-  /** Is the map `file` loading, or loaded, ahead? */
+  /** Is the map `file` in hand ahead: loading, loaded, or kept from when we left it? */
   def loadingAheadOf(file: String): Boolean = loadingAhead.containsKey(file)
+
+  /** How many maps are in hand ahead (for the tests). */
+  private[client] def mapsAhead: Int = loadingAhead.size
 }
 
 object ZoneChange {
@@ -286,6 +398,24 @@ object ZoneChange {
   val ShutForMs = 3000L
   /** Told we are in a fight we didn't know of, how long before we try the gate again. */
   val FightRetryMs = 1000L
+
+  /** The gates of a world as `lookAhead` asks about them: each one's map's file, whether it leads into a room
+    * (a building's inside, an adventure's hall: small, kept beside a zone's map) or into a zone, and whether
+    * the world itself is a room. `want` is `lookAhead`'s own, under its lock. */
+  private[game] final class GatesAhead(val world: WorldData, zoneHere: String) {
+    val gates: Array[com.gridgame.common.model.Gate] = world.gates.toArray
+    val files: Array[String] = gates.map(g => WorldRegistry.mmoZoneFile(g.to))
+    val room: Array[Boolean] = gates.map(g => WorldRegistry.isMmoBeyondADoor(g.to))
+    val inARoom: Boolean = WorldRegistry.isMmoBeyondADoor(zoneHere)
+    /** How near a gate of this world the zone across it is loaded ahead: by how big the zone is. */
+    val reach: Int = Crossing.loadAheadCells(Math.max(world.width, world.height))
+    val want = new Array[Boolean](gates.length)
+    def wants(file: String): Boolean = {
+      var i = 0
+      while (i < files.length) { if (want(i) && files(i) == file) return true; i += 1 }
+      false
+    }
+  }
 
   // The zones' maps loaded ahead, one at a time, off every thread that draws or hears the game
   private[game] val loaders = Executors.newSingleThreadExecutor { r =>

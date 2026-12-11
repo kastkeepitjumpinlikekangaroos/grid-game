@@ -242,41 +242,73 @@ object Cliffs {
    * mass, more further in. A mass is the cells of one tile that touch; the map's edge is the edge of
    * a mass.
    */
-  def levels(world: WorldData): Array[Byte] = levels(world, 0, 0, world.width - 1, world.height - 1)
+  def levels(world: WorldData): Array[Byte] = levels(world, world.tileIds())
+
+  /** The same, for whoever has read every cell's tile's id already (`WorldData.tileIds`). */
+  def levels(world: WorldData, ids: Array[Byte]): Array[Byte] = levels(world, ids, 0, 0, world.width - 1, world.height - 1)
 
   /** The same for the cells (x0, y0) to (x1, y1) of a map alone, as if nothing lay past them: what
     * a picture of a part of a map draws (the menus'), in which a mass ends where the picture does.
     * Still a value for every cell of the map, 0 for those outside. */
-  def levels(world: WorldData, x0: Int, y0: Int, x1: Int, y1: Int): Array[Byte] = {
+  def levels(world: WorldData, x0: Int, y0: Int, x1: Int, y1: Int): Array[Byte] = levels(world, world.tileIds(), x0, y0, x1, y1)
+
+  // Whether a tile is rock, and how many levels its rock has, by its id as a byte holds it
+  private val rockById: Array[Boolean] = Array.tabulate(256)(id => id < looksById.length && looksById(id) != null)
+  private val levelsById: Array[Int] = Array.tabulate(256)(id => if (rockById(id)) looksById(id).length else 0)
+
+  /**
+   * **Every pass after the first is over the cells of rock alone**, kept as a list in the map's order (and
+   * over those of a level alone, from the second level up): a zone of the MMO's world four times as wide is
+   * nine million cells, an eighth of them rock, and each level takes six passes. Passing over every cell of
+   * the map each time, with a copy of the map's tiles to ask, a zone 3,200 a side took 350 ms and 80 MB while
+   * it ran; so, 125 ms (90 with the ids in hand) and 55 MB (2026-12-11), every cell's level what it was on
+   * every map there is.
+   */
+  private def levels(world: WorldData, ids: Array[Byte], x0: Int, y0: Int, x1: Int, y1: Int): Array[Byte] = {
     val w = world.width; val h = world.height
     val out = new Array[Byte](w * h)
-    val tiles = new Array[Tile](w * h)
-    var any = false
-    var y = 0
-    while (y < h) {
-      var x = 0
-      while (x < w) {
-        val t = world.tiles(y)(x)
-        tiles(y * w + x) = t
-        if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && is(t)) { out(y * w + x) = 1; any = true }
+    var cells = new Array[Int](1024)
+    var n = 0
+    var y = Math.max(0, y0)
+    val yEnd = Math.min(h - 1, y1); val xEnd = Math.min(w - 1, x1)
+    while (y <= yEnd) {
+      var x = Math.max(0, x0)
+      while (x <= xEnd) {
+        val i = y * w + x
+        if (rockById(ids(i) & 0xFF)) {
+          out(i) = 1
+          if (n == cells.length) cells = java.util.Arrays.copyOf(cells, n * 2)
+          cells(n) = i
+          n += 1
+        }
         x += 1
       }
       y += 1
     }
-    if (!any) return out
+    if (n == 0) return out
+    // (read only at a cell of the level in hand, which that level's first pass has written)
     val depth = new Array[Float](w * h)
     var level = 1
     while (level <= MaxLevels) {
-      val more = deepen(tiles, out, depth, w, h, level)
+      deepen(ids, out, depth, w, h, level, cells, n)
       if (level == 1) {
-        var i = 0
-        while (i < depth.length) {
+        var k = 0
+        while (k < n) {
+          val i = cells(k)
           // (a cell that rose has its depth kept below zero)
-          if (out(i) != 0 && Math.abs(depth(i)) < 1.5f) out(i) = (out(i) | Edge).toByte
-          i += 1
+          if (Math.abs(depth(i)) < 1.5f) out(i) = (out(i) | Edge).toByte
+          k += 1
         }
       }
-      if (!more) level = MaxLevels
+      // the cells that rose are the next level's, in the same order
+      var m = 0
+      var k = 0
+      while (k < n) {
+        if ((out(cells(k)) & LevelMask) > level) { cells(m) = cells(k); m += 1 }
+        k += 1
+      }
+      n = m
+      if (n == 0) level = MaxLevels
       level += 1
     }
     out
@@ -284,105 +316,87 @@ object Cliffs {
 
   private val MaxLevels: Int = looksById.filter(_ != null).map(_.length).max
 
-  /** How far each cell of `level` is inside it (1 at its edge, by the cells' own steps and a little
-    * more across a corner), into `depth`; and every cell far enough in is put up a level, if its rock
-    * has one. Whether any was. */
-  private def deepen(tiles: Array[Tile], out: Array[Byte], depth: Array[Float], w: Int, h: Int, level: Int): Boolean = {
-    val Far = 1e6f
+  /** How far each cell of `level` (the first `n` of `cells`, in the map's order) is inside it (1 at its
+    * edge, by the cells' own steps and a little more across a corner), into `depth`; and every cell far
+    * enough in is put up a level, if its rock has one. */
+  private def deepen(ids: Array[Byte], out: Array[Byte], depth: Array[Float], w: Int, h: Int, level: Int,
+                     cells: Array[Int], n: Int): Unit = {
     val Diag = 1.4142f
     @inline def in(i: Int): Boolean = (out(i) & LevelMask) >= level
     // a neighbour's part in a cell's depth: outside the cell's level (or the map), the cell is at
     // the edge; inside, a step further in than it
-    @inline def from(x: Int, y: Int, t: Tile, step: Float): Float = {
+    @inline def from(x: Int, y: Int, id: Byte, step: Float): Float = {
       if (x < 0 || y < 0 || x >= w || y >= h) step
       else {
         val j = y * w + x
-        if (in(j) && (tiles(j) eq t)) depth(j) + step else step
+        if (in(j) && ids(j) == id) depth(j) + step else step
       }
     }
-    var y = 0
-    while (y < h) {
-      var x = 0
-      while (x < w) {
-        val i = y * w + x
-        if (in(i)) {
-          val t = tiles(i)
-          // from the cells already passed; the pass back takes the rest
-          val d = Math.min(Math.min(from(x - 1, y, t, 1f), from(x, y - 1, t, 1f)),
-            Math.min(from(x - 1, y - 1, t, Diag), from(x + 1, y - 1, t, Diag)))
-          depth(i) = d
-        } else depth(i) = Far
-        x += 1
-      }
-      y += 1
+    var k = 0
+    while (k < n) {
+      val i = cells(k)
+      val x = i % w; val y = i / w
+      val id = ids(i)
+      // from the cells already passed; the pass back takes the rest
+      depth(i) = Math.min(Math.min(from(x - 1, y, id, 1f), from(x, y - 1, id, 1f)),
+        Math.min(from(x - 1, y - 1, id, Diag), from(x + 1, y - 1, id, Diag)))
+      k += 1
     }
-    y = h - 1
-    while (y >= 0) {
-      var x = w - 1
-      while (x >= 0) {
-        val i = y * w + x
-        if (in(i)) {
-          val t = tiles(i)
-          var d = depth(i)
-          d = Math.min(d, Math.min(from(x + 1, y, t, 1f), from(x, y + 1, t, 1f)))
-          d = Math.min(d, Math.min(from(x + 1, y + 1, t, Diag), from(x - 1, y + 1, t, Diag)))
-          depth(i) = d
-        }
-        x -= 1
-      }
-      y -= 1
+    k = n - 1
+    while (k >= 0) {
+      val i = cells(k)
+      val x = i % w; val y = i / w
+      val id = ids(i)
+      var d = depth(i)
+      d = Math.min(d, Math.min(from(x + 1, y, id, 1f), from(x, y + 1, id, 1f)))
+      d = Math.min(d, Math.min(from(x + 1, y + 1, id, Diag), from(x - 1, y + 1, id, Diag)))
+      depth(i) = d
+      k -= 1
     }
-    // which cells rise: Far in `depth` from here on marks one that does
-    var more = false
-    var i = 0
-    while (i < out.length) {
-      if (in(i)) {
-        val t = tiles(i)
-        val n = levelsOf(t)
-        val d = depth(i)
-        var up = false
-        if (level < n) {
-          val x = i % w; val yy = i / w
-          up = d >= Ledge + Wander * noise(x, yy, 5, level * 31 + t.id)
-          // the highest level, deep inside: only where it rises again
-          if (up && level + 1 == n && d > Solid) up = noise(x, yy, 7, level * 57 + t.id + 1000) > Break
-        }
-        // kept apart from the depths by its sign: a cell that rises, and how deep it is
-        depth(i) = if (up) -d else d
+    // which cells rise: below zero in `depth` from here on marks one that does
+    k = 0
+    while (k < n) {
+      val i = cells(k)
+      val tile = ids(i) & 0xFF
+      val top = levelsById(tile)
+      val d = depth(i)
+      var up = false
+      if (level < top) {
+        val x = i % w; val yy = i / w
+        up = d >= Ledge + Wander * noise(x, yy, 5, level * 31 + tile)
+        // the highest level, deep inside: only where it rises again
+        if (up && level + 1 == top && d > Solid) up = noise(x, yy, 7, level * 57 + tile + 1000) > Break
       }
-      i += 1
+      // kept apart from the depths by its sign: a cell that rises, and how deep it is
+      depth(i) = if (up) -d else d
+      k += 1
     }
     // tidied: a pit a cell across in what rises is filled (a ledge's width in from the edge), and a
     // cell that rises with at most one beside it doesn't. Twice, so a spur two cells long goes too
     var pass = 0
     while (pass < 2) {
-      var y = 0
-      while (y < h) {
-        var x = 0
-        while (x < w) {
-          val i = y * w + x
-          if (in(i)) {
-            val t = tiles(i)
-            @inline def rises(nx: Int, ny: Int): Boolean =
-              nx >= 0 && ny >= 0 && nx < w && ny < h && { val j = ny * w + nx; in(j) && (tiles(j) eq t) && depth(j) < 0 }
-            val beside = (if (rises(x - 1, y)) 1 else 0) + (if (rises(x + 1, y)) 1 else 0) +
-              (if (rises(x, y - 1)) 1 else 0) + (if (rises(x, y + 1)) 1 else 0)
-            val d = depth(i)
-            if (d < 0 && beside <= 1) depth(i) = -d
-            else if (d >= 2f && beside >= 3 && level < levelsOf(t)) depth(i) = -d
-          }
-          x += 1
-        }
-        y += 1
+      k = 0
+      while (k < n) {
+        val i = cells(k)
+        val x = i % w; val y = i / w
+        val id = ids(i)
+        @inline def rises(nx: Int, ny: Int): Boolean =
+          nx >= 0 && ny >= 0 && nx < w && ny < h && { val j = ny * w + nx; in(j) && ids(j) == id && depth(j) < 0 }
+        val beside = (if (rises(x - 1, y)) 1 else 0) + (if (rises(x + 1, y)) 1 else 0) +
+          (if (rises(x, y - 1)) 1 else 0) + (if (rises(x, y + 1)) 1 else 0)
+        val d = depth(i)
+        if (d < 0 && beside <= 1) depth(i) = -d
+        else if (d >= 2f && beside >= 3 && level < levelsById(id & 0xFF)) depth(i) = -d
+        k += 1
       }
       pass += 1
     }
-    i = 0
-    while (i < out.length) {
-      if (in(i) && depth(i) < 0) { out(i) = ((out(i) & ~LevelMask) | (level + 1)).toByte; more = true }
-      i += 1
+    k = 0
+    while (k < n) {
+      val i = cells(k)
+      if (depth(i) < 0) out(i) = ((out(i) & ~LevelMask) | (level + 1)).toByte
+      k += 1
     }
-    more
   }
 
   /** A value from 0 to 1 that changes smoothly from cell to cell, `grain` cells across a swell. */

@@ -142,6 +142,19 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and the `Cast` it was fired in (every projectile one press of an attack fired, which pushes a
   player once however many of them strike).
 - `WorldData`, `Tile` (with `TileForm`: ground, pool, block, prop), `TeamDivider`, `MatchOpening`.
+  A map says every cell's tile by its id in one array of bytes when asked (`tileIds`, made anew each time:
+  for whoever is about to look at every cell and its neighbours, `Cliffs.levels` and `GroundEdges.layers`
+  among them, since a tile asked what it is is a call a cell), and has a place for what whoever draws it
+  has worked out of it (`kept`, a slot an owner: the client's terrain tables and the picture its map is
+  drawn from), **held by the map and by nothing else**, so it goes when the map does
+  (client/render/CLAUDE.md, *A map's tables are made by whoever loads it*). **It counts the tiles changed in
+  it through `setTile`** and says which (`tileChanges`, and `tileChange(n)` for the cell of each of the
+  newest `ChangesKept`, 4,096): whoever keeps something worked out of the tiles up to date reads one number
+  to learn nothing has changed, which is nearly always (the client's ground tables, once a frame, where
+  every cell on screen was looked at each frame to see). Every change the game makes to a map goes through
+  `setTile` (a fence put down by a player or a bot, a fence the client is told of, one it puts back as it
+  goes out of sight); a tile written straight into `tiles` (the map editor's, a test's) is no change to
+  anyone who asks there.
   A world made of several parts (the MMO's) has `regions` (`Region`: a named disc with the
   background it is graded by, one of them the hub), and says which one a point is in (`regionAt`,
   allocating nothing), the background there (`backgroundAt`) and the one whose edge is nearest
@@ -187,7 +200,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   one (`WorldData.nearAPad`, `Gate.cellsFromPad`: a building's door is three cells wide, and a fence never
   comes down: *Shops*), an arrival is safe for `SafeMs` (2s) or until they act
   (`Player.safeUntil`: `isSafe` counts as the shield, `hasShield`), and the client loads the zone across
-  within `LoadAheadCells` (40) of a gate (`cellsFrom`). `Player.startCrossing` lets a player go through
+  within reach of a gate (`loadAheadCells`: a twentieth of the zone's width, 40 cells at the least, as
+  today's zones always had, and 200 at the most; `cellsFrom`) and keeps it
+  `KeepAheadCells` (40) past that (client/game `ZoneChange`; design/mmo.md, *Crossing*). `Player.startCrossing` lets a player go through
   once.
 - `Adventure`, `WaveSpawn`, `WaveWord` — the MMO's adventures (design/mmo.md, *Adventures*): an adventure's hall's map
   says where its waves come from and of what (`WorldData.waves`, a `WaveSpawn`: the mobs by name, and the rectangle of
@@ -213,7 +228,10 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   are certain to be told of each other (`Certain`) and how far apart they can be and one still be
   told of the other (`Farthest`, which is what a mob's camp wakes by), and the zoom that fits a window
   inside that (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
-- `GroundEdges` — where two kinds of ground meet, which spills over which (a layer per ground that
+- `GroundEdges` — (a cell's layer in a grid of them is its byte's low five bits, `LayerMask`: the bits over
+  them are whoever keeps the grid's, and `hasEdge` reads through the mask; `layers` over a map's `tileIds`
+  asks the map nothing for plain ground, for a prop with ground beside it or for rock with no rounded corner)
+  where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
   ground built in pieces, and blocks, take none; twenty-three layers of the thirty-one the renderer's
@@ -227,7 +245,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   cell (client/render/CLAUDE.md, *A mass of rock is one rounded solid*; scripts/CLAUDE.md, *Rock that
   stands in masses*): which tiles they are and each one's looks, level by level (`looksById`: the
   atlas's columns after the tiles' own, seven a look; `heights`, `lift`, `light`); how a mass rises
-  in levels toward its middle (`levels`: a level begins a few cells in from the edge of the one
+  in levels toward its middle (`levels`, worked out over the cells of rock alone, by their tiles' ids: a
+  level begins a few cells in from the edge of the one
   below, how far wandering from place to place, the highest breaking up deep inside a wide mass;
   the map's edge is a mass's edge, and so is the edge of a picture of part of a map; built stone has
   one level); which piece each quarter of a cell is, from the three cells that meet it at its

@@ -152,7 +152,9 @@ could move these numbers should be checked with them rather than guessed at:
 # (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
 # --map=realm/<zone>.json --at=x,y, the region stood in named and announced, and graded as its own
 # (design/mmo.md; --map= takes a map anywhere by its whole path too, a scratch zone's, and --zone= says
-# which zone such a map is: scripts/CLAUDE.md, *A big zone to measure on*); with it, --gold puts the MMO's gold in the frame: its chest two cells from us,
+# which zone such a map is: scripts/CLAUDE.md, *A big zone to measure on*; --ahead=<map> holds another map
+# ready to draw beside the one drawn, as the client holds the zone across the nearest gate, and the heap's
+# line is then two maps in hand); with it, --gold puts the MMO's gold in the frame: its chest two cells from us,
 # guarded and free by turns, our purse, and gold earned every twenty frames rising round us
 # (render/CLAUDE.md, *The MMO's gold*). --drunk has us smashed all through the run (the view swaying, wobbling and
 # doubling in the composite's distortion, beer's bubbles up the screen, the pill beside the purse) and every player
@@ -220,7 +222,10 @@ make it, and what to measure: render/CLAUDE.md (*Performance*); the menus: ui/CL
 The heap is capped and started small (`-Xms64m -Xmx768m` in the client's `jvm_flags`, and
 passed through `--java-options` by `scripts/build_macos_app.sh` / `build_windows_exe.ps1` /
 `build_linux_package.sh`);
-the live set is well under 100MB. `diagnostics/HeapTuning` sets, at runtime so it applies to
+the live set is well under 100MB in a match and in the MMO's world as it is (a zone 800 cells a side
+ready to draw is 12 MB), and about 100 MB more in a zone four times as wide, 200 with the zone across the
+nearest gate in hand beside it (render/CLAUDE.md, *A map's tables are made by whoever loads it*).
+`diagnostics/HeapTuning` sets, at runtime so it applies to
 `java -jar` too, `G1PeriodicGCInterval=30000` and `Min/MaxHeapFreeRatio=10/30`: HotSpot only
 returns memory after a concurrent cycle or full GC, which a game this light on allocation
 rarely triggers, so without them the heap stayed at its high-water mark in the menus. **The

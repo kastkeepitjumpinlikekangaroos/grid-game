@@ -388,6 +388,7 @@ class LiveBenchApp extends Application {
     // The map the server names, as the match's window loads it (MatchWindow.loadWorld): on the packet thread
     @volatile var worldsSet = 0
     client.zoneMapLoader = file => TerrainTables.loadMap("worlds/" + file)
+    client.zoneMapReadier = world => TerrainTables.prepare(world)
     client.setWorldFileListener { file =>
       val ahead = client.preloadedWorld(file)
       val world = if (ahead != null) ahead else WorldLoader.load("worlds/" + file)

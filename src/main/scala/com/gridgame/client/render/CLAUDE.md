@@ -71,7 +71,7 @@ frame (see *Performance*).
 | `PitPanel.scala` | A tavern's pit's card (design/mmo.md, *The tavern's pit*): open or not, its controls for the pit's phase (a kind of bout to challenge with, a seat to take, our seat given up, called off, begun; each offer's Bet or Take off, our stake, odds of our own and Offer; Watch), their layout in the window's units, the mouse's press, the keyboard's and a controller's focus, and the stake, side and odds chosen; what each does is a callback the renderer points at the client. No GL: `hud/PitPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
-| `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour, what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept with it, handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
+| `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour (a square of several cells a texel, blended, on a map more than 1,536 across: `scaleFor`), what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept by the map itself (`WorldData.kept`), handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
 | `ZoneMapLayout.scala` | Where the zone's map lies in its card and where on it a cell is (laid as the match lays the map: up on the map is up on the screen), which way each gate points out, whether a quest of ours still wants a camp's mob, and the gate an escort goes home by next. No GL: `ZoneMapLayoutTest` |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
@@ -80,7 +80,7 @@ frame (see *Performance*).
 | `SpritePose.scala` | Which of its sheet's eight poses someone is drawn in at a moment, and which way they face: standing idle, the walk, a charge held, an attack's strike and recovery, the lunge into it (*A player is never still*). No GL: `SpritePoseTest` |
 | `GLSpriteGenerator.scala` | Packs character sprite sheets into one growable, mipmapped GL atlas, each read and decoded on a thread of its own in a match and uploaded at the top of a frame (*A character's sheet costs a frame an upload*) |
 | `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
-| `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread (*A map's tables are made by whoever loads it*). A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
+| `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread, and kept by the map itself (*A map's tables are made by whoever loads it*): five bytes a cell and nothing but bytes, whether an edge passes through a cell a bit of its layer's byte (`Edged`); `keepUp` is the ground painter's, once a frame: the map says which tiles have changed (`WorldData.tileChanges`), and with none it reads one number. A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
 | `LandmarkDefs.scala` | What `sprites/landmarks/landmarks.json` says of each kind of landmark (scripts/generate_landmarks.py writes it): its art's size and anchor, the cells it stands on and passes over, its glow, lights and emitters; and from those the strips its art is drawn in and how deep each is (`LandmarkDef`: no GL, `LandmarkDefTest`) |
 | `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
 | `Wind.scala` | The wind over the MMO's world: how far something standing at a point leans at a moment (`lean`), in gusts that travel downwind (`gust`), a function of the place and the time alone, its sines from a table; and which of the terrain's tiles lean with it and how far (`swayOf`). No GL: `WindTest` (*A world that lives*) |
@@ -384,6 +384,13 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     thread hands the new zone's pictures to the GPU, and an early version let the new zone's go before they
     were handed over, so they weren't drawn that visit (`LandmarkSpritesTest`, which fails with the pin taken
     out). Let go of in the frame's race before the pin, a picture is read again in the frame that wants it.
+    **A map the client keeps in hand has its pictures made ready again once the next world is drawn**: the
+    zone we leave is kept, not read again (design/mmo.md, *Crossing*), so nothing loads it behind us and
+    reads its landmarks' pictures as it does; the painter says when it has drawn its first frame of a world
+    and given the last one's back (`setWorld`, `GameClient.nowDrawing`), and the client has
+    `TerrainTables.prepare` run again on the loaders' thread for whatever map it holds, which reads what
+    is missing. Without it the first frame back in a town, out of its shop's door, read every landmark of the
+    zone on the render thread.
   - **What rises from it stays where it rose**: a particle is a thing of the screen's and knows nothing of
     the camera, which is right for weather and a spark that lives half a second; a wisp that rises for three
     seconds from a well walked along with whoever walked past it. A landmark's are anchored to the world
@@ -1560,8 +1567,21 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   only says Tab is held, `scoreboardShown`, and the match's recording notes which was up: `FrameFlags.ZoneMap`).
   Its card is the scoreboard's (`ScoreboardPainter.TopClear`, `BottomClear`), shaded round, opaque.
   - **The ground is one textured quad**: the zone's picture, a texel a cell seen from straight above, drawn
-    as a diamond with the map's corners at the diamond's (`SpriteBatch.drawQuad`), so the GPU lays it as the
-    match lays the map and filters it through its two halvings. Its picture is the map's tiles' own colours
+    as a diamond with the map's corners at the diamond's (`SpriteBatch.drawQuad`: the corners' places in the
+    texture are the picture's own, `ZoneMapPicture.u1`, `v1`), so the GPU lays it as the
+    match lays the map and filters it through its two halvings. **A texel is a cell only while the map is
+    1,536 cells across or less** (`ZoneMaps.MostAcross`, `scaleFor`): past that it is a square of as many
+    cells a side as brings the picture to that many texels or under (2 for a zone 2,960 across), their blend
+    as a halving blends four (colour weighted by alpha, a cell of the square past the map's edge a clear
+    one). A zone that size a texel a cell is 46 MB on the heap and the same again on the GPU; at two it is
+    11.5, and it is exactly what the first of the old picture's halvings was. The card shows such a zone at
+    1.3 pixels a cell across and two thirds of one down the screen on the biggest screen there is (4480
+    across), so the GPU was already drawing it more from that halving than from the picture: looked at side
+    by side there (2026-12-11, the Citadel laid 3 by 3, 2,400 a side, at two cells a texel against one) the
+    two can't be told apart at a pixel to a pixel; at three cells a texel (laid 4 by 4, 3,200 a side: no
+    real zone is) the thinnest roads are a little softer. Today's zones, 800 across, are a texel a cell as
+    they were, and every golden frame of the map the same bytes. Whatever is placed on the map is placed by
+    cells (`ZoneMapLayout`), whatever the picture's scale. Its picture is the map's tiles' own colours
     (`Tile.color`), a shade under them and its pools more, lit from the top left by height (a mass of rock's
     levels from `TerrainTables`, a block one, a prop a little, a pool under the ground), the apron darkened
     and fading to nothing at the map's edge (its texels' alpha); its texture is the map's size rounded up to
@@ -1569,7 +1589,10 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     A room of a building's inside, magnified a dozen times, is magnified texel for texel
     (`GLTexture.allocate`'s `magnifyNearest`): filtered, it was a blur.
   - **Made by whoever loads the map** (`ZoneMaps.prepare`, from `TerrainTables.prepare`: 10 to 32 ms a zone
-    on that thread), and kept with the map in a weak map as its tables are; **handed to the GPU with the
+    on that thread; a row of cells at a time, a tile asked what it is once a cell, with nothing held of the
+    map but the rows in hand: 0.1 s for a zone 3,200 a side, where the whole map's heights and a texel for
+    every cell, 80 MB of them, were made first), and kept by the map itself as its tables are
+    (`WorldData.kept`); **handed to the GPU with the
     world's first frame** (`ZoneMapPainter.setWorld`, which `GLGameRenderer.render` calls every frame in the
     world: a look, unless the world is new), behind its fade, the last world's texture given back: 3 to 9 ms
     (30 the first of a run), where uploading it the frame Tab first went down would have been a hitch in
@@ -1953,11 +1976,73 @@ look at every cell of the map: 300,000 for a zone. The painters worked them out 
 frame of a map. Now whoever loads a map makes them, on the thread it loads on
 (`TerrainTables.prepare`, `loadMap`): the packet thread as the server names a match's map
 (`MatchWindow.loadWorld`), and the thread that loads the next zone's ahead of a gate
-(`GameClient.zoneMapLoader`, which `ClientMain` sets). They are kept by the map itself and go with
-it. `TerrainTables.of` is what the painters ask, which works one out only for a map nobody prepared
+(`GameClient.zoneMapLoader`, which `ClientMain` sets). `TerrainTables.of` is what the painters ask,
+which works one out only for a map nobody prepared
 (a dev tool's) and waits for one being made; each map's under a lock of its own, so the render
 thread never waits behind another map's. The ground's are the ground painter's to keep up from
-there, as tiles change.
+there, as tiles change: **the map counts the tiles changed in it and says which** (`WorldData.tileChanges`,
+`tileChange`: every change the game makes goes through `setTile`), and `TerrainTables.keepUp`, once a frame,
+reads the layers again round each one it hasn't taken in, on screen or off. A frame with nothing changed
+reads one number. The painter used to look at every cell on screen (and two past it: the box round the
+screen's diamond, fifteen thousand cells on a big one) each frame to see whether its tile was still the one
+its tables had read, each cell's tile kept beside the tables for it, four bytes a cell. (Kept as its id in a
+byte instead, which was tried first, that look asked each cell's tile its id: a call that can't be inlined,
+there being a hundred and thirty kinds of tile, and 0.05 ms more to build every frame, 0.75 ms to 0.80 at
+the median over six runs of the live bench each. At the display's own resolution, where the GPU is at its
+budget, that was more frames late. Nothing a frame does may ask a tile what it is cell by cell.)
+
+**They are kept by the map itself and by nothing else** (`WorldData.kept`, a slot an owner on the map:
+the tables', the Tab map's picture's), so they go when the map does, in the same collection. They were
+kept beside the map in a table of weak keys, which lets go of a key's value only when the table is next
+looked in after the key has been collected: a zone left through a gate kept its tables and its picture
+(155 MB of a zone 3,200 a side, three quarters of what the zone held) until the next map was loaded, and
+then until the collection after that. `TerrainTablesTest` holds a map's tables and picture to going with
+it, with nobody having asked for another map's.
+
+**A zone four times as wide is nine million cells**, and what the client holds of one is counted in
+bytes a cell (2026-12-11, the Citadel laid 4 by 4, `scripts/tile_zone.py citadel 4`: 3,200 a side, 10.24
+million cells; a scratch probe that loads the map and calls `TerrainTables.prepare`, the build before
+against this one):
+
+| | bytes a cell, before | now |
+|---|---|---|
+| The map's own tiles (`WorldData.tiles`: a reference a cell) | 4 | 4 |
+| The tables | 10 (five bytes, a reference to each cell's tile, a boolean) | 5 (five bytes: the edge a bit of `layers`, no tile kept) |
+| The Tab map's picture, with its halvings | 5.25 (a texel a cell) | 0.6 at three cells a texel (1.3 at two, a zone of 2,960's) |
+| **A zone ready to draw** | **20.0: 205 MB** | **9.9: 102 MB** (105 the first a JVM makes). Laid 3 by 3 (2,400 a side, two cells a texel as a real zone will be): 11.0 a cell, 63.6 MB, which is 97 MB for a zone of 2,960 |
+
+- **Ready in 0.43 to 0.48 s** (the map read 0.07, its tables 0.26, its picture 0.10), and 1.0 s the first a
+  JVM makes (0.3 s of that the pictures of what stands in the zone, read once), where it was 0.89 s
+  and 1.5; the heap at its most 176 to 184 MB over where it began, where it was 223 to 270. What it took:
+  - **A tile is asked what it is once a cell** (`WorldData.tileIds`, a byte a cell). There are a hundred
+    and more kinds of tile, so asking one its id, its form or its colour is a call that can't be inlined,
+    and every pass asked each cell's and its neighbours'. `Cliffs.levels` and `GroundEdges.layers` take
+    the ids, and tables by id say the rest (which tiles are rock and how many levels, a prop's ground,
+    which are ground, each one's layer; the picture's colour, pool and height by id).
+  - **The rock's levels are worked out over the cells of rock alone** (an eighth of the Citadel's), kept
+    as a list in the map's order, each level over the cells of the level before: six passes a level over
+    every cell of the map, with a copy of the map's tiles to ask, were 350 ms and 80 MB; 90 ms and 55.
+  - **A cell's layer of ground asks nothing of the map for nearly all of it**: plain ground is its tile's
+    own layer; a prop's (a third of the Citadel's cells are trees) is found among its four neighbours'
+    ids as `Tile.groundUnder` finds it; rock with its own rock on both sides of it one way has no
+    rounded corner for ground to show under. 175 ms to 33.
+  - **The picture is shaded a row at a time** (above).
+  - **Every map's tables and picture are what they were**: each table and the whole picture a texel a
+    cell, digested for the 103 maps in `worlds/` and the tiled zone as the build before made them and as
+    this one does, the same (`plans/mmo-bigger-world-tools`, `TablesDump`).
+- **Two zones in hand** (one drawn, the one across the nearest gate ready beside it: design/mmo.md,
+  *Crossing*) are 217 MB of heap live in the renderer (`render_bench --ahead=`); in the probe 209 MB
+  live and 284 at the most while the second is made, where the build before held 410 and reached 536, of
+  the client's 768.
+- **On the render bench** (`--mmo --map=<the zone> --zone=citadel --at=549,400 --players=6 --projectiles=8`,
+  the tiled zone against today's Citadel, the build before and this one alternated): a frame is built as
+  quickly there as on today's zone (1.49 ms against 1.45; an hour later, the machine running slow, 2.52
+  against 2.52 to 2.60) with as much allocated (4.6 KB a frame); graphics memory 219 MB against today's 216,
+  where the picture a texel a cell had it at 334; the process 1,031 MB against 850, where it was 1,309
+  (958 against 852 with the heap sized as the client's is, `-Xms64m -Xmx768m` and `HeapTuning`'s ratios,
+  from 1,203). Handed to the GPU in the zone's first frame (timed alone on a context of its own), the
+  picture of the 3,200 zone takes 1.3 ms where a texel a cell took 6.5, and the zone's landmarks 3.2 ms,
+  which is what today's zone's take: a zone has its own few kinds however many stand in it.
 
 ### In game: the render thread allocates next to nothing
 A busy frame allocated 167KB (10MB/s) and now allocates ~3.5KB, with no GC during a

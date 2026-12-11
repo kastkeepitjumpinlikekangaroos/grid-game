@@ -46,6 +46,10 @@ object GroundEdges {
   val Count = 24
   /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. */
   val Bits = 5
+  /** A layer in a byte of a grid of them ([[layers]]): its low [[Bits]]. The bits over them are whoever
+    * keeps the grid's own ([[hasEdge]] reads through this): the client's tables keep whether an edge passes
+    * through the cell in one (render `TerrainTables.Edged`). */
+  final val LayerMask = 0x1F
 
   /** The detail grounds, each with the plain ground whose layer it shares: that ground with a little
     * something on it, painted its colour to its edge (`GroundEdgesTest` checks the atlas), so what
@@ -103,12 +107,64 @@ object GroundEdges {
   }
 
   /** Every cell's layer, a row at a time. */
-  def layers(world: WorldData): Array[Byte] = {
-    val out = new Array[Byte](world.width * world.height)
+  def layers(world: WorldData): Array[Byte] = layers(world, world.tileIds())
+
+  // A tile's own layer by its id as a byte holds it, and whether its cell's layer is another's to say: a
+  // prop's (the ground it stands in) or a cliff's (what shows under a rounded corner, if anything)
+  private val ownLayerById: Array[Byte] = Array.tabulate(256)(id => if (Tile.isId(id)) layerOf(Tile.byId(id)).toByte else 0)
+  // How a cell's layer is come by, by its tile's id: its tile's own; a prop's, the ground it stands in; a
+  // cliff's, what shows under a rounded corner of its mass, if anything
+  private val kindById: Array[Byte] = Array.tabulate(256) { id =>
+    if (!Tile.isId(id)) 0.toByte
+    else { val t = Tile.byId(id); (if (Cliffs.is(t)) 2 else if (t.form eq TileForm.Prop) 1 else 0).toByte }
+  }
+  // For a prop: the ground it grows out of, by id; and for any tile, whether it is ground to stand a prop in
+  private val groundOfById: Array[Byte] = Array.tabulate(256)(id => if (Tile.isId(id)) Tile.byId(id).ground.id.toByte else 0)
+  private val isGroundById: Array[Boolean] = Array.tabulate(256)(id => Tile.isId(id) && (Tile.byId(id).form eq TileForm.Ground))
+  private val footingId: Byte = Tile.Footing.id.toByte
+
+  /** The same, for whoever has read every cell's tile's id already (`WorldData.tileIds`), with nothing asked of
+    * the map for nearly all of it (a tile asked what it is is a call a cell, and a zone of the MMO's world four
+    * times as wide is nine million cells, a third of them trees): a cell of plain ground or of a pool is its
+    * tile's own layer; a prop's is found among its four neighbours' ids as [[Tile.groundUnder]] finds it; and a
+    * cell of rock with its own rock on both sides of it one way (up and down the map, or across it) has no
+    * rounded corner for ground to show under, which is all of a mass but its corners ([[Cliffs.groundUnder]]: a
+    * rounded corner is one with the cell open on two sides that meet). What is left is asked as [[layerAt]]
+    * asks: the cells on the map's edge, the corners of the rock, a landmark's footing with no ground beside it. */
+  def layers(world: WorldData, ids: Array[Byte]): Array[Byte] = {
+    val w = world.width; val h = world.height
+    val out = new Array[Byte](w * h)
     var y = 0
-    while (y < world.height) {
+    while (y < h) {
+      val base = y * w
+      val inner = y > 0 && y < h - 1
       var x = 0
-      while (x < world.width) { out(y * world.width + x) = layerAt(world, x, y).toByte; x += 1 }
+      while (x < w) {
+        val i = base + x
+        val id = ids(i)
+        val kind = kindById(id & 0xFF)
+        if (kind == 0) out(i) = ownLayerById(id & 0xFF)
+        else if (!inner || x == 0 || x == w - 1) out(i) = layerAt(world, x, y).toByte
+        else if (kind == 2) {
+          if (!((ids(i - w) == id && ids(i + w) == id) || (ids(i - 1) == id && ids(i + 1) == id)))
+            out(i) = layerAt(world, x, y).toByte
+        } else {
+          // Tile.groundUnder: the prop's own ground if any of the four cells round it is that, otherwise
+          // the first ground among them (below, right, left, above), otherwise its own
+          val own = groundOfById(id & 0xFF)
+          val s = ids(i + w); val e = ids(i + 1); val wst = ids(i - 1); val n = ids(i - w)
+          val sG = isGroundById(s & 0xFF); val eG = isGroundById(e & 0xFF)
+          val wG = isGroundById(wst & 0xFF); val nG = isGroundById(n & 0xFF)
+          if ((sG && s == own) || (eG && e == own) || (wG && wst == own) || (nG && n == own)) out(i) = ownLayerById(own & 0xFF)
+          else if (sG) out(i) = ownLayerById(s & 0xFF)
+          else if (eG) out(i) = ownLayerById(e & 0xFF)
+          else if (wG) out(i) = ownLayerById(wst & 0xFF)
+          else if (nG) out(i) = ownLayerById(n & 0xFF)
+          else if (id == footingId) out(i) = layerAt(world, x, y).toByte
+          else out(i) = ownLayerById(own & 0xFF)
+        }
+        x += 1
+      }
       y += 1
     }
     out
@@ -119,14 +175,14 @@ object GroundEdges {
   @inline private def read(layers: Array[Byte], w: Int, h: Int, x: Int, y: Int, own: Int): Int = {
     val cx = if (x < 0) 0 else if (x >= w) w - 1 else x
     val cy = if (y < 0) 0 else if (y >= h) h - 1 else y
-    val l = layers(cy * w + cx) & 0xFF
+    val l = layers(cy * w + cx) & LayerMask
     if (l == 0) own else l
   }
 
   /** Whether an edge passes through cell (x, y): it takes part, and one of the eight round it is other
     * ground that does. Nothing else in the cell's diamond can be touched by one, riser included. */
   def hasEdge(layers: Array[Byte], w: Int, h: Int, x: Int, y: Int): Boolean = {
-    val own = layers(y * w + x) & 0xFF
+    val own = layers(y * w + x) & LayerMask
     if (own == 0) return false
     var dy = -1
     while (dy <= 1) {

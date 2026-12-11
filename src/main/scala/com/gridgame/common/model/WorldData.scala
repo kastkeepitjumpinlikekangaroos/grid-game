@@ -56,6 +56,24 @@ class WorldData(
   /** Is it an adventure's hall, whose mobs come in waves? */
   def isAdventure: Boolean = waves != null
 
+  // What whoever draws the map has worked out of it and keeps with it, by who keeps it
+  private val keptWith = new java.util.concurrent.ConcurrentHashMap[AnyRef, WorldData.Kept]()
+
+  /** Where `owner` keeps what it has worked out of this map (the client's renderer: what its terrain's
+    * painters read of it, the picture its map is drawn from), one slot an owner, made the first time it is
+    * asked for. **Held by the map and by nothing else**, so what is kept goes when the map does, in the same
+    * collection: a zone four times as wide has a hundred megabytes of it, and kept beside the map in a table
+    * of weak keys, as it was, it outlived the map until that table was next looked in (a zone left through a
+    * gate kept its tables until the next map was loaded). From any thread; the slot is its owner's to lock. */
+  def kept(owner: AnyRef): WorldData.Kept = {
+    val k = keptWith.get(owner)
+    if (k != null) k
+    else {
+      keptWith.putIfAbsent(owner, new WorldData.Kept)
+      keptWith.get(owner)
+    }
+  }
+
   private val regionArray: Array[Region] = regions.toArray
   private val gateArray: Array[Gate] = gates.toArray
   private val npcArray: Array[Npc] = npcs.toArray
@@ -239,6 +257,25 @@ class WorldData(
    */
   @volatile var divider: TeamDivider = _
 
+  /** Every cell's tile by its id, a byte a cell, row by row (cell (x, y) at `y * width + x`; an id past 127
+    * a negative byte, read back with `& 0xFF`): made anew each time it is asked for, for whoever is about to
+    * look at every cell of the map and its neighbours (the client's tables of a map: `Cliffs.levels`,
+    * `GroundEdges.layers`). A tile asked its id is a call that can't be inlined, there being a hundred and
+    * more kinds of tile, and asked once a cell here it needn't be asked again for each of a cell's eight
+    * neighbours: nine million cells, in a zone of the MMO's world. */
+  def tileIds(): Array[Byte] = {
+    val out = new Array[Byte](width * height)
+    var y = 0
+    while (y < height) {
+      val row = tiles(y)
+      val base = y * width
+      var x = 0
+      while (x < width) { out(base + x) = row(x).id.toByte; x += 1 }
+      y += 1
+    }
+    out
+  }
+
   def getTile(x: Int, y: Int): Tile = {
     if (x >= 0 && x < width && y >= 0 && y < height) {
       tiles(y)(x)
@@ -287,10 +324,35 @@ class WorldData(
   def setTile(x: Int, y: Int, tile: Tile): Boolean = {
     if (x >= 0 && x < width && y >= 0 && y < height) {
       tiles(y)(x) = tile
+      changes.synchronized {
+        if (changedCells == null) changedCells = new Array[Int](WorldData.ChangesKept)
+        changedCells(changeCount & (WorldData.ChangesKept - 1)) = y * width + x
+        changeCount += 1
+      }
       true
     } else {
       false
     }
+  }
+
+  // Every tile changed through setTile, in the order they were: how many, and the cells of the newest
+  // WorldData.ChangesKept of them (made at the first: most maps never change)
+  private val changes = new Object
+  @volatile private var changeCount = 0
+  private var changedCells: Array[Int] = _
+
+  /** How many times a tile of the map has been changed through [[setTile]] (a fence put down, or put back)
+    * since the map was made. **Whoever keeps something worked out of the tiles up to date asks this, and then
+    * [[tileChange]] for each change it hasn't taken in** (the client's ground tables, once a frame): one number
+    * read, where a look at every cell on screen to see whether its tile was still the one read was a call a cell
+    * every frame. A tile written straight into [[tiles]] is no change to anyone who asks here. Any thread. */
+  def tileChanges: Int = changeCount
+
+  /** The cell change number `n` was made to (the first is 0), as `y * width + x`; -1 for one older than the
+    * newest [[WorldData.ChangesKept]], which are all that are kept, or one not made yet. Any thread. */
+  def tileChange(n: Int): Int = changes.synchronized {
+    if (n < 0 || n >= changeCount || changeCount - n > WorldData.ChangesKept) -1
+    else changedCells(n & (WorldData.ChangesKept - 1))
   }
 
   def getRandomSpawnPoint(): Position = {
@@ -370,6 +432,14 @@ class WorldData(
 }
 
 object WorldData {
+  /** A slot of what someone keeps with a map ([[WorldData.kept]]): theirs to lock while they fill it. */
+  final class Kept { var value: AnyRef = _ }
+
+  /** How many of a map's newest changes of tile are kept by cell ([[WorldData.tileChange]]; a power of two).
+    * Whoever falls further behind than this reads the whole map again: a zone's fences in sight are a few
+    * dozen, put back and told again as we come and go. */
+  final val ChangesKept = 4096
+
   def createEmpty(width: Int, height: Int): WorldData = {
     val tiles: Array[Array[Tile]] = Array.fill(height, width)(Tile.Grass)
     new WorldData("Empty World", width, height, tiles, Seq(new Position(width / 2, height / 2)))

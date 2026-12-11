@@ -89,6 +89,9 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     }
     emitAt(n) = emitters
     emitOwed = new Array[Float](emitters)
+    // What the last world held of the GPU is given back: whatever map the client keeps in hand (the zone
+    // just left, a town's while we are in one of its buildings) can have its pictures made ready again
+    client.nowDrawing(w)
   }
 
   /** The frame's landmarks: which are in sight, their lights, what they throw into the air, whether each

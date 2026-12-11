@@ -353,6 +353,9 @@ class ClientMain extends Application with Screens {
     c.packetTap = Diagnostics.packetTap
     // A zone's map loaded ahead of its gate is made ready to draw on the thread that loads it
     c.zoneMapLoader = file => com.gridgame.client.render.TerrainTables.loadMap("worlds/" + file)
+    // ...and one kept in hand from when we left it (a town's, while we are in one of its buildings) has what
+    // the renderer gave back of it made ready again there, once the next world is drawn
+    c.zoneMapReadier = world => com.gridgame.client.render.TerrainTables.prepare(world)
     c
   }
 

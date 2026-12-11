@@ -642,10 +642,22 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   test's, `heardFromServer`, `inZoneOn`): the cut forgetting the zone and keeping our own life, nothing
   of the zone left taken after it nor sent to it or anywhere, what the next zone says before the cut
   waiting for it, the join echo placing us and its inventory ours, a refusal said and the pad a wall
-  while we know it won't let us through, the zone across loaded ahead within 40 cells of its gate (a
-  loader of the test's), a crossing nothing comes of going in again at the hub (a watchdog of 150ms), a
+  while we know it won't let us through, a crossing nothing comes of going in again at the hub (a watchdog of 150ms), a
   kill made in a zone we left named by whom its victim played, and the fade's darkness and title at
-  each moment, wholly dark from the moment the next zone's world is set; `GameClientSightTest` is the world
+  each moment, wholly dark from the moment the next zone's world is set; `GameClientMapsAheadTest` is the
+  maps the client has in hand ahead of a gate (design/mmo.md, *Crossing*), on maps of the test's own under
+  the registry's names (a Citadel 600 by 700 with two gates, a shop's door and for one case a tavern's; a
+  Wildwood, a Colony, a room 400 cells long) with a loader that counts what it is asked for and the app's
+  glue for a map the server names (`preloadedWorld`, or a map of the test's): the server puts us down
+  (`standAt`: a PLAYER_UPDATE of ours, then `lookAhead` as a step asks it) and walks us through a gate
+  (`crossInto`: the cut, the next zone's connection, its WORLD_INFO and join echo). Whether a map was read
+  again or kept is told by which object the world is (`assertSame`), which needs no waiting; how often the
+  loader ran is read once its thread has had a moment (`loadedOnceSettled`), since it loads on its own time,
+  **and only of a map still in hand**: one let go may have been read once or never, by whether the loaders
+  had got to it (a case that counted such a map as read once passed alone and failed in a whole run, where
+  the loaders' thread was slower to start). Its cases are in design/mmo.md, *Tests*; one of them is twenty
+  thousand looks ahead allocating nothing, which found a variable a function had hold of, sixteen bytes a
+  step on the render thread; `GameClientSightTest` is the world
   told by range as the client keeps it (on a clock of the test's own, `GameClock.Manual`, for the
   silence that takes someone out of sight; `TestClient.sight`, `who`, `state` and `step` are the
   server's words): a match untouched, the server's cell, a join saying who and nothing else, out of
@@ -674,7 +686,13 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   drawn from (render/CLAUDE.md, *The zone's map Tab holds up*): a cell its tile's colour, what stands up lit
   toward the top left and its lee shaded, the apron fading out to the map's edge (on whichever sides a zone
   has one), the texture padded clear and halved, made once a map by whoever loads it and only for the
-  world's, every zone and inside with one and every gate on a side of its own ground; and
+  world's, every zone and inside with one and every gate on a side of its own ground; **a texel a cell
+  until the map is too big for that** (`scaleFor`: one to 1,536 across, the least that fits past it, two for
+  a zone of 2,960), a bigger map's texel the blend of its cells held to one worked out the long way in the
+  test from the picture a texel a cell, at two, three and four cells a side (colour weighted by alpha over
+  the apron's border and the rock's edge, a square over the map's edge part clear, two cells a texel the
+  first halving of the whole picture byte for byte), and the map's far corner in its texture (`u1`, `v1`);
+  both broken by hand and caught; and
   `render/ZoneMapLayoutTest` where the map lies and what it marks, with no window: laid as the match lays
   the map, inside its box and centred, a room never more than so much a cell, each gate's arrow out across
   its own border, a camp marked while a quest still wants its mob and not once every kill is made, and an
@@ -683,7 +701,18 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   painters read of a map (*A map's tables are made by whoever loads it*): what the map's own rules say
   (`Cliffs`, `GroundEdges`), a level's whole tops by the eight cells round each, worked out once a map
   whoever asks and from however many threads at once, and every tile a table's byte can keep read back
-  as itself (ids from 127 were lost, read signed). `render/BackgroundsTest` is the backgrounds as one
+  as itself (ids from 127 were lost, read signed); an edge kept as a bit over its layer's five; **a
+  changed tile read again as a map made with it would be** (`keepUp`: fences, pools, paths and trees put
+  down at random through `setTile` on a map with rock, a pond and a road, one a frame and now and then
+  seven, the layers and the edges of every cell compared with a map's made afresh after each; nothing
+  read with nothing changed; more changes between two looks than the map keeps by cell, and all of it read
+  again; a map changed before its tables were made), fifty thousand frames of nothing changed allocating
+  nothing; and **a map's tables and its picture going when the map does**, with nobody having asked for
+  another map's (weak references to both cleared once the map is let go: it fails with the table of weak
+  keys put back, which kept them until it was next looked in). Seven rules broken by hand, each caught.
+  `WorldDataTest` (common/model) has the map's own count of the tiles changed in it: each through
+  `setTile` in order by its cell, none for a tile set off the map, and one older than the newest 4,096
+  said to be gone, never answered with another's cell. `render/BackgroundsTest` is the backgrounds as one
   table (render/CLAUDE.md, *A background is a row*): a row for every name a map may give and no other,
   each graded, lit, lettered and its weather as before the table (and each row added since pinned
   beside them: the Hollow's dusk, its leaves falling, drifting and drawn as leaves; the Tangle's jungle,

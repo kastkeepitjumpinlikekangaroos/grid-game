@@ -8,7 +8,6 @@ import org.junit.Assert._
 import org.junit.Test
 
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Crossing a gate from one zone of the MMO's world into the next, as the client does it (design/mmo.md,
@@ -16,8 +15,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * of that zone is forgotten and our own life kept, input held until the next zone's join echo places us;
  * nothing of the old zone taken after the cut, nor sent to it; what the next zone says before the cut
  * held for it; the next zone's inventory in place of ours; a refusal said, and the pad a wall while we
- * know it won't let us through; the zone across loaded ahead near its gate; a crossing that comes to
- * nothing gone in again at the hub; and the frame's fade through the zone's name.
+ * know it won't let us through; a crossing that comes to nothing gone in again at the hub; and the frame's
+ * fade through the zone's name. (The maps in hand ahead of a gate, the zone across loaded ahead and the zone
+ * left kept, are `GameClientMapsAheadTest`'s.)
  */
 class GameClientZoneTest {
   // A zone of the world: 60 cells square, a gate north into the Wildwood
@@ -224,25 +224,6 @@ class GameClientZoneTest {
     // Along the pad's edge is ground like any other
     c.movePlayer(1, 0)
     assertEquals((24, 6), t.at)
-  }
-
-  @Test def theZoneAcrossIsLoadedAheadOnceWeAreNearItsGate(): Unit = {
-    inTheWorld()
-    val loads = new AtomicInteger()
-    val wildwood = WorldData.createEmpty(30, 30)
-    c.zoneMapLoader = file => { loads.incrementAndGet(); assertEquals(WorldRegistry.mmoZoneFile("wildwood"), file); wildwood }
-    // Far from it: nothing
-    t.update(t.id, 23, 55, serverMoves = 1)
-    c.movePlayer(0, -1)
-    assertFalse(c.loadingAheadOf(WorldRegistry.mmoZoneFile("wildwood")))
-    // Within forty cells of its pad: once, on a thread of its own
-    t.update(t.id, 23, 46, serverMoves = 2)
-    c.movePlayer(0, -1)
-    c.movePlayer(0, -1)
-    assertTrue(c.loadingAheadOf(WorldRegistry.mmoZoneFile("wildwood")))
-    assertSame("taken as its WORLD_INFO comes", wildwood, c.preloadedWorld(WorldRegistry.mmoZoneFile("wildwood")))
-    assertEquals(1, loads.get)
-    assertNull("once", c.preloadedWorld(WorldRegistry.mmoZoneFile("wildwood")))
   }
 
   @Test def aCrossingThatComesToNothingGoesInAgainAtTheHub(): Unit = {

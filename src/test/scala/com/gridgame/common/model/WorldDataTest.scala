@@ -100,6 +100,37 @@ class WorldDataTest {
     assertEquals("five cells changed and no other", 5, (for (x <- 0 until 6; y <- 0 until 4 if w.getTile(x, y) == Tile.Water) yield 1).size)
   }
 
+  @Test def aMapCountsTheTilesChangedInItAndSaysWhich(): Unit = {
+    // Whoever keeps something worked out of the tiles up to date asks the map how many have changed and which
+    // (the client's ground tables, once a frame): every change through setTile, in order, a cell each
+    val w = WorldData.createEmpty(40, 30)
+    assertEquals(0, w.tileChanges)
+    assertEquals("none yet", -1, w.tileChange(0))
+    w.setTile(3, 4, Tile.Fence)
+    w.setTile(39, 29, Tile.Wall)
+    w.setTile(3, 4, Tile.Grass)
+    assertEquals(3, w.tileChanges)
+    assertEquals(Seq(4 * 40 + 3, 29 * 40 + 39, 4 * 40 + 3), (0 until 3).map(w.tileChange))
+    assertEquals("not made yet", -1, w.tileChange(3))
+    assertEquals(-1, w.tileChange(-1))
+    // Off the map, nothing changed
+    assertFalse(w.setTile(40, 0, Tile.Wall))
+    assertEquals(3, w.tileChanges)
+    // Only the newest are kept by cell: an older one is said to be gone, never answered with another's cell
+    for (i <- 0 until WorldData.ChangesKept) w.setTile(i % 40, (i / 40) % 30, Tile.Sand)
+    assertEquals(3 + WorldData.ChangesKept, w.tileChanges)
+    assertEquals("the oldest three are no longer kept", Seq(-1, -1, -1), (0 until 3).map(w.tileChange))
+    assertEquals("the oldest kept", 0, w.tileChange(3))
+    assertEquals(1, w.tileChange(4))
+    val last = WorldData.ChangesKept - 1
+    assertEquals("the newest", ((last / 40) % 30) * 40 + last % 40, w.tileChange(3 + last))
+    assertEquals(0, WorldData.ChangesKept & (WorldData.ChangesKept - 1))
+    // ...and its tiles as ids, a byte a cell
+    val ids = w.tileIds()
+    assertEquals(40 * 30, ids.length)
+    for (y <- 0 until 30; x <- 0 until 40) assertEquals(w.getTile(x, y).id, ids(y * 40 + x) & 0xFF)
+  }
+
   @Test def aSpawnIsAlwaysOpenGround(): Unit = {
     val tiles = Array.fill(20, 20)(Tile.Wall: Tile)
     tiles(7)(3) = Tile.Grass

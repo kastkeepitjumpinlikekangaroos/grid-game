@@ -82,6 +82,9 @@ AUDIO_OFF = {"GRIDGAME_AUDIO": "off"}
     # Crossing a gate from one zone of the MMO's world into the next: what is forgotten and kept, the cut,
     # input held, the next zone's word held for the cut, refusals, the zone across loaded ahead, the fade
     ("game_client_zone_test", "GameClientZoneTest.scala"),
+    # The maps in hand ahead of a gate: the zone across the nearest one and no other, the rooms behind the doors
+    # in reach, the zone left kept and taken back as it was (a town's while we are in its building), let go out of reach
+    ("game_client_maps_ahead_test", "GameClientMapsAheadTest.scala"),
     # A world told by range: the server's cell, who is in sight and who has gone out of it, what is forgotten with it
     ("game_client_sight_test", "GameClientSightTest.scala"),
     # The menu Esc brings up and the scoreboard Tab holds up, through the real keyboard and mouse:

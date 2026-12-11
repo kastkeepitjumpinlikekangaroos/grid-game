@@ -800,9 +800,38 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
   quests, our gold and the chat are kept, each then set by what the next zone says. The match's window stays up. **The frame
   fades through the zone's name** (render/CLAUDE.md, *Through a gate*), and **input is held** until the
   next zone's join echo places us (`inNeitherZone`): nothing walks, fires or casts, and nothing about
-  the zone is sent anywhere. **The zone across is loaded ahead**, on a thread of its own, once we are
-  within 40 cells of a gate into it (`Crossing.LoadAheadCells`), so a crossing waits for nothing of
-  the map's.
+  the zone is sent anywhere.
+- **The next zone's map is in the client's hand before its gate is reached** (`ZoneChange.lookAhead`, asked
+  at every step of ours), so a crossing waits for nothing of the map's:
+  - **The zone across is loaded ahead**, on a thread of its own, once we are within reach of a gate into
+    it: **a twentieth of how far across the zone we are in is** (`Crossing.loadAheadCells`: 40 cells at the
+    least, 200 at the most). The loader's time goes by the zone's size and so does the reach: 40 cells in a
+    zone 800 across, two seconds off at a sprint, as it always was, for a map read and made ready to draw in
+    a tenth of a second; 148 in a zone four times as wide, seven seconds off at a sprint and four and a
+    half with a boost, for one ready in 0.4 s on the machine it was measured on (*How many it holds*, *What
+    the client holds of a zone*), which a machine a third as fast has four times over.
+  - **One zone's map at a time**, the one across the nearest gate: a zone that size is a hundred megabytes
+    ready to draw, and a map for every gate ever walked near, as it was, would have been one each. The one
+    in hand is kept until we are 40 cells out of its gate's reach (`Crossing.KeepAheadCells`), or that much
+    nearer another zone's gate in reach, so that walking along either line loads nothing twice; one let go
+    before its loading began is never begun. The rooms behind the doors in reach (a building's inside, an
+    adventure's hall: a few thousand cells) are kept beside it.
+  - **The zone we leave stays in hand** (`keepTheZoneLeft`, at the cut): it is the zone across the gate we
+    arrive at, the very one to have ahead, and it is there already with everything made of it (the fences
+    we had been told of put back as its sight is forgotten). So **a town's zone is kept while we are inside
+    one of its buildings**, however far in, and taken back as we step out, where it used to be let go at the
+    door and loaded again behind it: a zone four times as wide read and made ready again on every way out of
+    a shop. A zone left through a gate is kept the same way until we have walked out of its gate's reach,
+    and then nothing holds it: its tables and its picture are the map's own and go with it
+    (`WorldData.kept`: render/CLAUDE.md, *A map's tables are made by whoever loads it*). Going back through
+    a gate we came through, or out of a door, reads nothing. Moved with a zone off a server that drains (*A
+    zone server drained*), the zone across is the one we are in, and it is the map in hand.
+  - **What a kept map needs making ready again** (the pictures of what stands in it, which the renderer
+    gives back to the GPU's memory as it first draws another world) is made on the loaders' thread once
+    that first frame is drawn (`GameClient.nowDrawing`, from the renderer; `zoneMapReadier`, the app's:
+    `TerrainTables.prepare`): before it, the loader would be making ready what the renderer was about to
+    give back, and the first frame back in the zone would read them itself.
+  - Leaving the world lets every map go (`forgetZoneChange`).
 - **A refusal is said** over the HUD for a moment, in the berry of a notice: "No way through a gate in a
   fight", "The Wildwood is full", "No server has room to open the Wildwood". The client also keeps
   from walking into one it can see coming: a pad is a wall to it while it knows it is in a fight (by
@@ -3285,6 +3314,27 @@ players a stage until one is full, then halves in on the edge, and says the last
 | `brawl` | `density:100` | players a server holds at a fixed, heavy fight: spread evenly over a square round the hub sized, by the sight cells' own rule over its open ground, for about a hundred in sight of each however many there are (the dead put back where they belong) |
 | `crowd` | `hub` | everyone in the hub: how big one fight gets |
 
+**What the client holds of a zone, 2026-12-11** (plans/mmo-bigger-world-2-client.md: the client made
+ready for a zone four times as wide, before any is made). Measured on the Citadel laid 4 by 4
+(`scripts/tile_zone.py citadel 4`: 3,200 cells a side, 10.24 million cells, a little bigger than a zone of
+2,960 will be), the build before against this one:
+
+| | before | now |
+|---|---|---|
+| A zone ready to draw, of the heap | 205 MB (20 bytes a cell) | **102 MB** (9.9: the map's tiles 4, its terrain's tables 5, the Tab map's picture 0.6 and what a big array wastes of the heap's regions); 63.6 MB for one of 2,400, where the picture is two cells a texel as a real zone's will be (11.0 a cell: 97 MB at 2,960) |
+| Loaded and made ready | 0.89 s; 1.5 s the first a JVM makes | **0.43 to 0.48 s**; 1.0 s the first |
+| The heap at its most while it is made | 223 to 270 MB over where it began | 176 to 184 |
+| Two zones in hand (one drawn, the one across the nearest gate ready beside it) | 410 MB live, 494 at the most | **217 MB** live in the renderer (`render_bench --ahead=`); 209 live and 284 at the most in the probe |
+| A frame's build there against today's Citadel | the same | the same (2.36 to 2.52 ms against 2.48 to 2.60, the pairs alternated on a machine then running slow; 1.49 against 1.45 an hour before), and as much allocated (4.6 KB) |
+| Graphics memory there against today's Citadel | 334 MB against 216 | 219 MB against 216; the process 1,031 MB against 850 (958 against 852 with the heap kept as the client keeps it), where it was 1,309 against 857 |
+
+How each was come by is in client/render/CLAUDE.md (*A map's tables are made by whoever loads it*, *The
+zone's map Tab holds up*), and what the client keeps in hand ahead of a gate in *Crossing*. The client's heap
+is capped at 768 MB (client/CLAUDE.md, *JVM heap*). **Frames on today's world are what they were** before
+any of it (the live bench standing, through a gate and in and out of a building, against the build of
+2026-12-10: the same within what two runs of one build differ by; at 1080 lines 60 a second and one to
+seven late a minute in each).
+
 **A zone's seats, 2026-11-22** (plan 3's phase 2: *Cut into zones*). What one zone server holds of a
 zone: the world bench playing the zone's own map (`--map=realm/<zone>.json`), its `crowd` everyone in
 its region, its `spread` over its region's spawn points, its `brawl` evenly round its region's middle
@@ -3733,7 +3783,12 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   `TerrainTables.prepare` calls: the zone loaded ahead of a gate on the loader's thread, the first one on the
   packet thread), 10 to 32 ms of a thread that isn't the render thread, kept with the map; handed to the GPU
   with the zone's first frame, behind the fade (3 to 9 ms, 30 the first of a run), 3.4 MB of graphics memory
-  with its two halvings, the last zone's given back. Held up over the render bench's fight in the Citadel at
+  with its two halvings, the last zone's given back. **A texel of it is a cell while the map is 1,536 cells
+  across or less, and past that a square of several** (`ZoneMaps.scaleFor`: two a side for a zone 2,960
+  across, their blend), so a zone four times as wide is 11.5 MB there and on the heap where a texel a cell
+  would be 46; on the biggest screen the card shows such a zone at two thirds of a pixel a cell down the
+  screen, and what the GPU drew then was already its first halving more than the picture itself. Everything
+  on the map is placed by cells whatever the picture's scale. Held up over the render bench's fight in the Citadel at
   High on the 4480x2404 iMac (`--map=realm/citadel.json --at=285,292 --mmo --scoreboard`, alternated with
   it down), a frame took the CPU 2.46 to 2.53 ms either way and the GPU about 0.2 ms more, allocating
   nothing more; its marks' states are worked out again only when our quests change.
@@ -4738,9 +4793,23 @@ counter, Allocated while a zone is open or lingering and Ready after, its room f
 its status line's zones) and `GameClientZoneTest` (the client's side of a crossing: the cut forgetting the zone and keeping
 our own life, nothing of the zone left taken after it nor sent to it, what the next zone says before
 the cut waiting for it, the join echo placing us and its inventory ours, a refusal said and the pad a
-wall while we know it won't let us through, the zone across loaded ahead near its gate, a crossing
+wall while we know it won't let us through, a crossing
 that comes to nothing going in again at the hub, a kill made in a zone we left named by whom they
-played, and the frame fading through the zone's name).
+played, and the frame fading through the zone's name) and `GameClientMapsAheadTest` (the maps in the
+client's hand ahead of a gate, on maps of the test's own under the registry's names with a loader that
+counts what it is asked for: a gate's reach by the zone's size (40 cells in a zone 800 across, 148 in one of
+2,960, and the client going by the map it is in); the zone across loaded once we are within reach of its
+gate, once however many
+steps, on the loaders' thread; one zone's map in hand and never two, the nearer gate's taking its place only
+when it is nearer by the margin; kept a little past its gate's reach and then let go, and not begun again
+until we are back in reach; the rooms behind the doors in reach beside it, a room never taking a zone's
+place; the zone we leave kept and taken back the very map it was, the zone across kept in its turn, each
+read once in all; a zone left and walked away from let go; a town's zone kept while we are in its building,
+at the far end of a room longer than any gate's reach, and never read again behind the door; twenty thousand
+looks allocating nothing; a map let go before the loaders got to it never read at all (the loaders held busy
+on another by the test); every map let go with the world; a map kept made ready again by the app's own
+only once the next world is drawn, on the loaders' thread, never the world being drawn; eleven rules broken
+by hand, each caught).
 
 Told by range: `SightTest` (common: the cells, what a cell reaches, the hold, two players within
 `Sight.Certain` always told of each other whatever way each walked, the zoom a window is fitted

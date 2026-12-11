@@ -93,6 +93,96 @@ class ZoneMapsTest {
     assertEquals(255, p.levels(1)(o + 3) & 0xFF)
   }
 
+  @Test def aTexelIsACellUntilTheMapIsTooBigForThat(): Unit = {
+    // Today's zones, 790 to 800 across, and every inside: a texel a cell, as they always were
+    assertEquals(1, ZoneMaps.scaleFor(800, 800))
+    assertEquals(1, ZoneMaps.scaleFor(52, 40))
+    assertEquals(1, ZoneMaps.scaleFor(ZoneMaps.MostAcross, ZoneMaps.MostAcross))
+    // Past that, the least whole number of cells a side that brings it to that many texels or under
+    assertEquals(2, ZoneMaps.scaleFor(ZoneMaps.MostAcross + 1, 600))
+    assertEquals(2, ZoneMaps.scaleFor(600, ZoneMaps.MostAcross + 1))
+    assertEquals("a zone four times as wide", 2, ZoneMaps.scaleFor(2960, 2950))
+    assertEquals(2, ZoneMaps.scaleFor(2 * ZoneMaps.MostAcross, 2 * ZoneMaps.MostAcross))
+    assertEquals(3, ZoneMaps.scaleFor(2 * ZoneMaps.MostAcross + 1, 100))
+    assertEquals(3, ZoneMaps.scaleFor(3200, 3200))
+    for (across <- Seq(1537, 2000, 2960, 3072, 3200, 4096, 6400)) {
+      val scale = ZoneMaps.scaleFor(across, across)
+      assertTrue(s"$across: no more than ${ZoneMaps.MostAcross} texels", (across + scale - 1) / scale <= ZoneMaps.MostAcross)
+      assertTrue(s"$across: and no fewer than it need be", (across + scale - 2) / (scale - 1) > ZoneMaps.MostAcross)
+    }
+    // ...and a map made that wide is painted so by itself
+    val wide = new WorldData("wide", ZoneMaps.MostAcross + 4, 20, Array.fill[Tile](20, ZoneMaps.MostAcross + 4)(Tile.Sand),
+      Seq(new Position(1, 1)), regions = Seq(Region("Town", "sky", 10, 10, 4)))
+    val p = ZoneMaps.paint(wide, TerrainTables.of(wide))
+    assertEquals(2, p.scale)
+    // (770 texels across and 10 down, each rounded up to four)
+    assertEquals(((((ZoneMaps.MostAcross + 4) / 2) + 3) & ~3, 12), (p.texW, p.texH))
+    assertEquals(1, ZoneMaps.paint(zone(), TerrainTables.of(zone())).scale)
+  }
+
+  /** What a picture a texel a cell comes to with `s` cells a side to a texel, texel (tx, ty) of it: the
+    * cells' colours weighted by their alpha, their alpha's mean over the whole square (a cell of it past
+    * the map's edge a clear one). Worked out the long way, for the painter's to be held to. */
+  private def blended(p: ZoneMapPicture, s: Int, tx: Int, ty: Int): Int = {
+    val cells = for (y <- ty * s until Math.min(p.h, ty * s + s); x <- tx * s until Math.min(p.w, tx * s + s)) yield p.argb(x, y)
+    val sumA = cells.map(a).sum
+    def channel(shift: Int): Int = {
+      val vs = cells.map(c => (c >> shift) & 0xFF)
+      if (sumA == 0) (vs.sum + cells.size / 2) / cells.size
+      else (vs.zip(cells.map(a)).map { case (v, al) => v * al }.sum + sumA / 2) / sumA
+    }
+    (((sumA + s * s / 2) / (s * s)) << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0)
+  }
+
+  @Test def aBigMapsTexelIsTheBlendOfItsCells(): Unit = {
+    val world = zone()
+    val tables = TerrainTables.of(world)
+    val whole = ZoneMaps.paint(world, tables, 1)
+    assertEquals(1, whole.scale)
+    for (s <- Seq(2, 3, 4)) {
+      val p = ZoneMaps.paint(world, tables, s)
+      assertEquals(s, p.scale)
+      assertEquals((W, H), (p.w, p.h))
+      val cw = (W + s - 1) / s; val ch = (H + s - 1) / s
+      assertEquals(((cw + 3) & ~3, (ch + 3) & ~3), (p.texW, p.texH))
+      var mixed = 0
+      for (ty <- 0 until ch; tx <- 0 until cw) {
+        val want = blended(whole, s, tx, ty)
+        // (a cell is asked for by where it is on the map, whatever the picture's scale)
+        assertEquals(f"$s cells a texel, texel ($tx,$ty): $want%08x", want, p.argb(tx * s, ty * s))
+        assertEquals(p.argb(tx * s, ty * s), p.argb(Math.min(W - 1, tx * s + s - 1), Math.min(H - 1, ty * s + s - 1)))
+        val cells = for (y <- ty * s until Math.min(H, ty * s + s); x <- tx * s until Math.min(W, tx * s + s)) yield whole.argb(x, y)
+        if (cells.distinct.size > 1 && cells.map(a).distinct.size > 1) mixed += 1
+      }
+      // (texels over the border of the apron and over the rock's edge are of cells of several colours and
+      // alphas: what a blend that didn't weigh colour by alpha would get wrong)
+      if (s == 3) assertTrue(s"texels of unlike cells: $mixed", mixed > 20)
+      // The map's far corner in the texture: its cells over the texels they take, not the texture's edge
+      assertEquals(W.toFloat / (s * p.texW), p.u1, 1e-6f)
+      assertEquals(H.toFloat / (s * p.texH), p.v1, 1e-6f)
+      // past the map's texels, clear, and halved as ever
+      for (y <- 0 until p.texH; x <- 0 until p.texW if x >= cw || y >= ch)
+        assertEquals(s"texel ($x,$y) clear", 0, p.levels(0)((y * p.texW + x) * 4 + 3))
+      for (l <- 0 to ZoneMaps.MipLevels) assertEquals((p.texW >> l) * (p.texH >> l) * 4, p.levels(l).length)
+    }
+    // Two cells a texel is the first halving of a texel a cell: a zone's picture at that scale is what the
+    // GPU was already filtering the whole one through
+    val half = ZoneMaps.paint(world, tables, 2)
+    for (ty <- 0 until H / 2; tx <- 0 until W / 2; c <- 0 until 4)
+      assertEquals(whole.levels(1)((ty * (whole.texW / 2) + tx) * 4 + c), half.levels(0)((ty * half.texW + tx) * 4 + c))
+    // ...and a square over the map's edge is part clear: a column of one of three is a third there
+    val odd = new WorldData("odd", 37, 22, Array.fill[Tile](22, 37)(Tile.Sand), Seq(new Position(1, 1)),
+      regions = Seq(Region("Town", "sky", 10, 10, 4)))
+    val third = ZoneMaps.paint(odd, TerrainTables.of(odd), 3)
+    assertEquals((16, 8), (third.texW, third.texH))
+    assertEquals(255, a(third.argb(33, 3)))
+    assertEquals("the last column: one cell of the square's three across", 85, a(third.argb(36, 3)))
+    assertEquals("the last row: one of three down", 85, a(third.argb(3, 21)))
+    assertEquals(third.argb(33, 3) & 0xFFFFFF, third.argb(36, 3) & 0xFFFFFF)
+    assertEquals(37f / 48f, third.u1, 1e-6f)
+    assertEquals(22f / 24f, third.v1, 1e-6f)
+  }
+
   @Test def madeOnceAMapByWhoeverLoadsItAndOnlyForTheMmosWorld(): Unit = {
     val world = zone()
     assertFalse(ZoneMaps.ready(world))

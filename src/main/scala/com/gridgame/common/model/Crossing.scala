@@ -24,8 +24,21 @@ object Crossing {
   val FenceClearCells = 2
 
   /** How near a gate the client loads the zone across it, on a thread of its own, so that crossing
-    * waits for nothing of the map's. */
-  val LoadAheadCells = 40
+    * waits for nothing of the map's: **a twentieth of how far across the zone we are in is** (the zone
+    * across is as big), [[LoadAheadLeast]] at the least and [[LoadAheadMost]] at the most. The loader's
+    * time goes by the zone's size, and so does this: 40 cells in a zone 800 across, two seconds off at a
+    * sprint (20 cells a second), as it always was, for a map read and made ready to draw in a tenth of a
+    * second; 148 in a zone four times as wide (2,960), seven seconds off at a sprint and four and a half
+    * with a boost, for one ready in 0.4 s on the machine it was measured on (2026-12-11: 0.46 s for one of
+    * 3,200, 0.97 s the first a JVM makes), which a machine a third as fast has four times over. A room's
+    * door (a building's inside, a few dozen cells) is the least. */
+  def loadAheadCells(across: Int): Int = Math.max(LoadAheadLeast, Math.min(LoadAheadMost, across / 20))
+  val LoadAheadLeast = 40
+  val LoadAheadMost = 200
+
+  /** How much further off than that the zone in hand is kept, and how much nearer another zone's gate has
+    * to be for that zone to take its place: walking along either line loads nothing twice. */
+  val KeepAheadCells = 40
 
   /** The gate a step from (fromX, fromY) to (toX, toY) crosses by: onto its pad from a cell on none.
     * Null for any other step, a step along a pad among them. Allocates nothing. */

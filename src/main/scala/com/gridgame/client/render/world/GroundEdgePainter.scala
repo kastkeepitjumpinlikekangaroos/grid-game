@@ -1,7 +1,7 @@
 package com.gridgame.client.render
 package world
 
-import com.gridgame.common.model.{GroundEdges, Tile, WorldData}
+import com.gridgame.common.model.{GroundEdges, WorldData}
 
 import com.gridgame.client.gl.{DrawStream, GLTexture, ShaderProgram, SpriteBatch}
 
@@ -32,7 +32,8 @@ import com.gridgame.client.gl.{DrawStream, GLTexture, ShaderProgram, SpriteBatch
  *
  * The layers are read from the map once, by whoever loads it and on its thread (TerrainTables: for a
  * zone of the MMO's world it was 20 ms of this one's first frame there), and again round any cell
- * whose tile has changed (a fence put down or gone), looked for among the cells on screen every frame.
+ * whose tile has changed (a fence put down or gone): the map says which have (TerrainTables.keepUp), where
+ * every cell on screen was once looked at every frame to see.
  */
 private[render] final class GroundEdgePainter(ctx: RenderContext) {
   import ctx._
@@ -43,37 +44,26 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
   private var world: WorldData = _
   private var w = 0
   private var h = 0
-  // Each cell's layer, the tile it was read from, and whether an edge passes through it
+  // Each cell's layer and whether an edge passes through it (a bit of the same byte: TerrainTables.Edged)
+  private var tables: TerrainTables = _
   private var layers: Array[Byte] = _
-  private var tiles: Array[Tile] = _
-  private var edged: Array[Boolean] = _
 
   def draw(world: WorldData): Unit = {
     // Nothing of the other batches' may be queued while this one's program is bound
     if (batch == null) { endAll(); create() }
     if (world ne this.world) load(world)
-    // A tile changed on screen (or just off it) since it was read: read the layers round it again
-    var wy = Math.max(0, viewStartY - 2)
-    val yEnd = Math.min(h - 1, viewEndY + 2)
-    while (wy <= yEnd) {
-      val row = world.tiles(wy)
-      var wx = Math.max(0, viewStartX - 2)
-      val xEnd = Math.min(w - 1, viewEndX + 2)
-      while (wx <= xEnd) {
-        if (row(wx) ne tiles(wy * w + wx)) changed(wx, wy)
-        wx += 1
-      }
-      wy += 1
-    }
+    // A tile changed since the tables were last brought up to the map (a fence put down or gone): the layers
+    // round it read again. One number read when none has
+    tables.keepUp(world)
 
     var begun = false
-    wy = viewStartY
+    var wy = viewStartY
     while (wy <= viewEndY) {
       val loX = rowLo(wy)
       val hiX = rowHi(wy)
       var wx = loX
       while (wx <= hiX) {
-        if (edged(wy * w + wx)) {
+        if ((layers(wy * w + wx) & TerrainTables.Edged) != 0) {
           if (!begun) {
             endAll()
             batch.begin(projection)
@@ -177,37 +167,15 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
     this.world = world
     w = world.width; h = world.height
     // Read from the map by whoever loaded it, off this thread (TerrainTables); ours to keep up from here
-    val tables = TerrainTables.of(world)
+    tables = TerrainTables.of(world)
     layers = tables.layers
-    tiles = tables.tiles
-    edged = tables.edged
-  }
-
-  /** Cell (x, y) is another tile now: its layer and its neighbours' (a prop's ground is one of the
-    * four round it) are read again, and whether an edge passes through each cell those can reach. */
-  private def changed(x: Int, y: Int): Unit = {
-    tiles(y * w + x) = world.tiles(y)(x)
-    var cy = Math.max(0, y - 1)
-    while (cy <= Math.min(h - 1, y + 1)) {
-      var cx = Math.max(0, x - 1)
-      while (cx <= Math.min(w - 1, x + 1)) { layers(cy * w + cx) = GroundEdges.layerAt(world, cx, cy).toByte; cx += 1 }
-      cy += 1
-    }
-    cy = Math.max(0, y - 2)
-    while (cy <= Math.min(h - 1, y + 2)) {
-      var cx = Math.max(0, x - 2)
-      while (cx <= Math.min(w - 1, x + 2)) {
-        edged(cy * w + cx) = GroundEdges.hasEdge(layers, w, h, cx, cy)
-        cx += 1
-      }
-      cy += 1
-    }
   }
 
   def dispose(): Unit = {
     if (batch != null) { batch.dispose(); batch = null }
     if (blank != null) { blank.dispose(); blank = null }
     world = null
+    tables = null; layers = null
   }
 }
 

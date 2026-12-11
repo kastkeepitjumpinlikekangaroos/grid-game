@@ -59,6 +59,9 @@ import com.gridgame.client.render.blasts.GLBlastRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=/tmp/big/citadel_x4.json --zone=citadel --at=400,400 --mmo
  *                                                                  # a map anywhere, by its whole path (a scratch zone:
  *                                                                  # scripts/tile_zone.py's), as the zone --zone names
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=/tmp/big/citadel_x4.json --zone=citadel --at=400,400 --mmo --ahead=/tmp/big/citadel_x4.json
+ *                                                                  # with another map held ready beside it, as the
+ *                                                                  # client holds the zone across the nearest gate
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=285,292 --mmo --scoreboard
  *                                                                  # the zone's map, which Tab holds up in the
  *                                                                  # MMO's world where a match has its scoreboard
@@ -172,6 +175,15 @@ class RenderBenchApp extends Application {
         new WorldData(loaded.name, loaded.width, loaded.height, loaded.tiles, Seq(new Position(at._1, at._2)), loaded.background,
           loaded.regions, loaded.gates, loaded.play, loaded.camps, loaded.npcs, loaded.chestSpots, loaded.wonders, loaded.landmarks)
       case _ => loaded
+    }
+    // --ahead=<map> holds another map ready to draw beside the one drawn, as the client holds the zone across
+    // the nearest gate (client/game ZoneChange): what two zones in hand cost the heap. Loaded and made ready
+    // as the client's loader does it (render/TerrainTables.loadMap), before the first frame
+    val ahead = argOf(args, "ahead").map { f =>
+      val path = if (new java.io.File(f).isAbsolute) f else "worlds/" + f
+      val w = com.gridgame.client.render.TerrainTables.loadMap(path)
+      println(s"render bench: ${w.name} (${w.width}x${w.height}) held ready beside the map drawn")
+      w
     }
     val client = new GameClient("localhost", 0, world, "Bench")
     val renderer = new GLGameRenderer(client)
@@ -747,7 +759,8 @@ class RenderBenchApp extends Application {
         }
         println(f"  allocated:           ${allocPerFrame / 1024}%.1f KB/frame on the render thread (${allocPerFrame * 60 / 1048576}%.1f MB/s at 60 fps)")
         println(f"  GC:                  $gcN collections, $gcT ms total during the run")
-        println(f"  heap:                ${heap.getUsed / 1048576.0}%.1f MB live after GC, ${heap.getCommitted / 1048576.0}%.1f MB committed")
+        println(f"  heap:                ${heap.getUsed / 1048576.0}%.1f MB live after GC, ${heap.getCommitted / 1048576.0}%.1f MB committed" +
+          ahead.map(w => s" (two maps in hand: ${w.name} held ready, ${w.width}x${w.height})").getOrElse(""))
         println(s"  $fp")
         if (GpuProfiler.enabled) println(GpuProfiler.report())
         history.foreach { h =>
