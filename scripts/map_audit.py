@@ -80,7 +80,12 @@ And it has the spots its chest of gold may stand at, one chest at a time (`chest
                 a gate's arrival, as no camp is; none within CHEST_FROM_CAMPS of a camp's middle, so
                 a fight for the chest is its guards' alone; no two within CHEST_APART of each
                 other, so the next chest is somewhere else; and CHESTS_FEWEST of them at the least
-                in a zone that has any, so nobody learns where it will be
+                in a zone that has any, so nobody learns where it will be. In a zone with the ground
+                for a chest in each of its lands at once (`chest_a_land`: GROUND_A_CHEST of open
+                ground for each land its camps name, the server's rule), every such land has
+                CHESTS_A_LAND spots or more, a spot's land being the land of the camp nearest it
+                (Chest.landOf); and, told by the generator which land each stands in, each stands
+                in the land it is counted in
 
 And its town has three buildings with doors into them, a shop, a tavern and a bank, each of which is
 a zone of its own (worlds/realm/<town>_<building>.json, scripts/generate_interiors.py), its inside;
@@ -408,6 +413,16 @@ CHEST_FROM_CAMPS = 40   # a spot is this far from every camp's middle: a fight w
                         # is all there is: led toward a camp, a fight for the chest can wake it)
 CHEST_APART = 80        # ...and from every other spot
 CHESTS_FEWEST = 5       # a zone with any has this many spots at the least
+GROUND_A_CHEST = 600000  # a zone with this much open ground for each of its lands has a chest standing in each of them
+                        # at once (Chest.GroundAChest: a zone four times as wide as its layout; `chest_a_land`),
+CHESTS_A_LAND = 2       # ...and then each land has this many spots at the least (with one, its chest is back where it
+                        # was five minutes after it is opened)
+
+
+def chest_a_land(open_cells, lands):
+    """Has a zone the ground for a chest in each of its lands at once: so much open ground for each of the
+    lands its camps name (the server's rule, Chests.landsOf, of the lands its spots lie in)?"""
+    return lands > 1 and open_cells >= lands * GROUND_A_CHEST
 
 
 def chest_cells(spot):
@@ -454,9 +469,10 @@ def chest_stands(rows, x, y):
         all(rows[y + oy][x + ox] in WALKABLE for oy in range(-r, r + 1) for ox in range(-r, r + 1))
 
 
-def chest_problems(rows, spawns, gates, camps, chests):
+def chest_problems(rows, spawns, gates, camps, chests, land_of=None):
     """The spots a zone's chest may stand at (the module's docstring: chests). (Not held off a wonder's door into its
-    adventure: it is in its wonder, which keeps its own distance from them, `generate_realm.CHEST_FROM_WONDER`.)"""
+    adventure: it is in its wonder, which keeps its own distance from them, `generate_realm.CHEST_FROM_WONDER`.)
+    `land_of`, if given (the generator's: a map doesn't say), is the land a cell of the zone stands in, by its key."""
     out = []
     h, w = len(rows), len(rows[0])
     keep_off = [(x, y, "a spawn point") for (x, y) in spawns] + \
@@ -492,6 +508,22 @@ def chest_problems(rows, spawns, gates, camps, chests):
                 break
     if chests and len(chests) < CHESTS_FEWEST:
         out.append(f"only {len(chests)} spots for its chest: {CHESTS_FEWEST} at the least")
+    # A zone with the ground for a chest in each land: a spot's land is the land of the camp nearest it
+    # (Chest.landOf), every land has spots enough, and each stands in the land it is counted in
+    lands = sorted({c["area"] for c in camps if c.get("area")})
+    if chests and chest_a_land(sum(count_of(r) for r in bits_of(rows)), len(lands)):
+        found = {area: 0 for area in lands}
+        for spot in chests:
+            area = chest_guard_camp(camps, spot).get("area")
+            if area in found:
+                found[area] += 1
+            if land_of is not None and land_of(spot["x"], spot["y"]) != area:
+                out.append(f"chest spot at ({spot['x']},{spot['y']}): it stands in the {land_of(spot['x'], spot['y'])}, and the "
+                           f"camp nearest it is the {area}'s: the game would count it that land's")
+        for area in lands:
+            if found[area] < CHESTS_A_LAND:
+                out.append(f"{found[area]} spots for its chest in its {area}: {CHESTS_A_LAND} at the least in each land of a zone "
+                           f"with a chest in each")
     return out
 
 
@@ -993,6 +1025,7 @@ if hasattr(int, "bit_count"):
 else:                                       # (Python 3.9, the system's)
     def _count(r):
         return bin(r).count("1")
+count_of = _count                           # how many cells a row of bits has
 
 _REV = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))      # a byte's bits turned end for end
 _TABLES = {}
@@ -1283,7 +1316,9 @@ def fill_tight(rows):
     of them on a tie), which is the same choice for a cell and its mirror image, so a symmetric
     map stays one. Repeated until there is none: filling a gap can leave the ground beside it
     narrow. Returns how many cells it filled. It does not join anything up: ground that was
-    reached only through a gap is left cut off, for the map's checks to refuse."""
+    reached only through a gap is left cut off, for the map's checks to refuse. (Ground never becomes a
+    landmark's footing, whatever stands beside it: footing is where a landmark stands and nowhere else,
+    `wonder_problems`. A cell with no other cover by it is left as it is, for the checks to refuse.)"""
     filled = 0
     h, w = len(rows), len(rows[0])
     while True:
@@ -1297,7 +1332,7 @@ def fill_tight(rows):
                 if 0 <= yy < h:
                     row = rows[yy]
                     for xx in (x - 1, x, x + 1):
-                        if 0 <= xx < w and row[xx] not in WALKABLE:
+                        if 0 <= xx < w and row[xx] not in WALKABLE and row[xx] != FOOTING:
                             count[row[xx]] = count.get(row[xx], 0) + 1
             if count:
                 changes[(x, y)] = min(count, key=lambda t: (-count[t], t))
@@ -1398,7 +1433,7 @@ def widen_necks(rows, n, least):
 def _cover_round(rows, piece, corners):
     """What a piece of ground is to become: the tile most of the cover beside its cells is (a step to a
     side, or corner to corner too; the lowest id of them on a tie), or None with none beside it. A cell
-    past the map's edge is nobody's cover."""
+    past the map's edge is nobody's cover, and a landmark's footing is never what ground becomes."""
     h, w = len(rows), len(rows[0])
     steps = ((1, 0), (-1, 0), (0, 1), (0, -1)) + (((1, 1), (1, -1), (-1, 1), (-1, -1)) if corners else ())
     count = {}
@@ -1407,7 +1442,7 @@ def _cover_round(rows, piece, corners):
             xx, yy = x + ox, y + oy
             if 0 <= xx < w and 0 <= yy < h:
                 t = rows[yy][xx]
-                if t not in WALKABLE:
+                if t not in WALKABLE and t != FOOTING:
                     count[t] = count.get(t, 0) + 1
     return min(count, key=lambda t: (-count[t], t)) if count else None
 

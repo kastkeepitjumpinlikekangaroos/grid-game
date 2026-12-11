@@ -1769,8 +1769,12 @@ requires killing them to open it".)
 - **In a zone with a chest a land, a spot's land is the land of the map's camp nearest it** (`Chest.landOf`:
   that camp's `area`, as the chest's guards are that camp's kind), and a land's chest stands only at the
   land's own spots. Today's zones' twelve spots fall one to six to a land, and in the Citadel and the
-  Tangle one land has none: the generator writes them for the zone, not a land at a time, which is the
-  world's next making's to put right (two or more to every land, so a land's next chest is somewhere else).
+  Tangle one land has none: the generator finds them for the zone, as it did, in a zone without the ground
+  for a chest a land, and **a land at a time in a zone with it** (`map_audit.chest_a_land`, the server's rule
+  by the same number: up to twelve in each land, each nearer a camp of the land it stands in than any other
+  land's, two in every land at the least, so a land's next chest is somewhere else, which
+  `map_audit.chest_problems` holds a zone's file to; a scratch world four times as wide has sixty a zone,
+  twelve a land: scripts/CLAUDE.md, *Where a zone's chest of gold may stand*).
   A zone without the ground for a chest a land, or whose camps say no land, or with no camps, is one land
   as its chests go, with one chest at any of its spots, as every zone was.
 - **A world begins with its chest (a chest in each land, in a zone with the ground for it) at one of its
