@@ -60,11 +60,11 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprite_base import (CLEAR, Ell, Limb, Poly, RRect, ScaledDraw, add_contour, arc_pts, blob,  # noqa: E402
-                         cel, clipped, flame, ink, leaf, lit, mix, shade, sparkle, star, stroke, xform)
+                         cel, clipped, flame, glow, ink, leaf, lit, mix, shade, sparkle, star, stroke, xform)
 import cliff_art  # noqa: E402
 
 CELL_W, CELL_H = 80, 112
@@ -892,30 +892,51 @@ def base_line(d, col, lw=1.3):
 
 
 def _obsidian(d, f, r):
-    """Volcanic glass, the space maps' tall cover: a rounded block of it standing in its cell as one
-    object, inked all round as a prop is, a broad band of shine across each face and a sheen on top,
-    as the characters' hair and armour are lit. Thin streaks of shine read as scratches."""
+    """Volcanic glass, the space maps' tall cover: a rounded block of it standing in its cell as one object, inked all
+    round as a prop is, its top cut in facets of different lights, broad bands of shine down its faces as glass has. One
+    plain, one chipped at its front corner, one with shards standing up off its back,
+    one with a violet glint deep in it."""
     shadow(d, 40, 95, 24, 8)
     o = (74, 62, 118)
     h = 40
     top_col = (98, 84, 152)
-    top, hull = rounded_block(d, h, top_col, o, top_hi=lit(top_col, 0.5))
-    # shine down the lit face and a glint on the shaded one, from the top to the ground, kept inside
-    # the block's line
+    if f == 2:      # shards standing up off its back, behind the block
+        for (u, v, ln, a, w) in ((0.22, 0.3, 18, -104, 7), (0.45, 0.2, 22, -86, 8), (0.7, 0.32, 16, -64, 6.5)):
+            x, y = iso(u, v, h - 2)
+            _gem(d, x, y + 4, a, ln + 4, w, lit(top_col, 0.2))
+    top_pts, hull = rounded_block(d, h, top_col, o, top_hi=lit(top_col, 0.5))
+    # the top's facets: a ridge across it from its left corner to its right, a lit and a dimmer half
+    x0, y0 = iso(0.1, 0.9, h)
+    x1, y1 = iso(0.9, 0.1, h)
+    xm, ym = iso(0.45, 0.42, h)
+
+    def facets(L):
+        Poly([(x0, y0), (xm, ym), (x1, y1)] + [iso(u, v, h) for (u, v) in ((1.0, 0.0), (1.0, 1.0), (0.0, 1.0))]).draw(
+            L, fill=shade(top_col, 0.35))
+        Poly([(xm, ym)] + [iso(u, v, h) for (u, v) in ((0.1, 0.1), (0.04, 0.5), (0.1, 0.9))]).draw(L, fill=lit(top_col, 1.1))
+        stroke(L, [(x0, y0), (xm, ym), (x1, y1)], 0.7, lit(top_col, 1.4))
 
     def shine(layer):
-        for (s0, s1) in ((0.2, 0.3), (0.36, 0.4)):
-            x0, y0 = iso(s0, 1 - 0.08)
-            x1, y1 = iso(s1, 1 - 0.08)
-            Poly([(x0, y0 - h + 2), (x1, y1 - h + 2), (x1, y1), (x0, y0)]).draw(layer, fill=lit(o, 0.9))
-        x0, y0 = iso(1 - 0.08, 0.6)
-        x1, y1 = iso(1 - 0.08, 0.68)
-        Poly([(x0, y0 - h + 2), (x1, y1 - h + 2), (x1, y1), (x0, y0)]).draw(layer, fill=lit(shade(o, 0.9), 0.5))
+        for (s0, s1, k) in ((0.16, 0.27, 0.9), (0.34, 0.39, 0.7)):
+            a0, b0 = iso(s0, 1 - 0.08)
+            a1, b1 = iso(s1, 1 - 0.08)
+            Poly([(a0, b0 - h + 2), (a1, b1 - h + 2), (a1, b1), (a0, b0)]).draw(layer, fill=lit(o, k))
+        a0, b0 = iso(1 - 0.08, 0.58)
+        a1, b1 = iso(1 - 0.08, 0.68)
+        Poly([(a0, b0 - h + 2), (a1, b1 - h + 2), (a1, b1), (a0, b0)]).draw(layer, fill=lit(shade(o, 0.9), 0.5))
+        if f == 3:
+            glow(layer, *iso(0.55, 0.92, h * 0.5), 5.0, (200, 140, 255), strength=0.9)
+            sparkle(layer, *iso(0.55, 0.92, h * 0.5), 2.4, (236, 210, 255))
     clipped(d, Poly(hull), shine)
-    # the line again over the shine
+    clipped(d, Poly(top_pts), facets)
+    if f == 1:      # chipped at its front corner: a bite out of it, lit inside
+        cx, cy = iso(0.92, 0.92, h)
+        chip = Poly([(cx - 7, cy - 1.5), (cx - 2, cy + 6), (cx + 6, cy + 0.5), (cx + 1, cy - 2.5)])
+        cel(d, chip, lit(top_col, 0.9), sh=(1.0, 1.0), tone=shade(o, 0.4), line=False)
+        stroke(d, [(cx - 7, cy - 1.5), (cx - 2, cy + 6), (cx + 6, cy + 0.5)], 0.7, ink(o))
     Poly(hull).draw(d, fill=None, outline=ink(o), width=1.2)
     x, y = iso(0.36, 0.36, h)
-    blob(d, [Ell(x - 3, y, 8, 2.4), Ell(x + 4, y - 0.5, 5, 1.7)], lit(top_col, 0.9), sh=None, line=False)
+    blob(d, [Ell(x - 3, y, 7, 2.0), Ell(x + 4, y - 0.5, 4, 1.4)], (220, 212, 250), sh=None, line=False)
 
 
 def _void(d, f, r):
@@ -937,23 +958,50 @@ def _void(d, f, r):
 
 
 def _toxic(d, f, r):
-    """Slime, the space maps' low cover: a block of green jelly standing in its cell as one object,
-    rounded and inked all round as a prop is, glossy, a bubble or two caught inside. Cubes that filled
-    their cells met their neighbours in a staircase of seams; one jelly to a cell reads as a row of
-    them, as trees do."""
+    """Slime, the space maps' low cover: a block of green jelly standing in its cell as one object, rounded and inked
+    all round as a prop is, glossy across its top, drips running down its sides and pooling at its foot, bubbles caught
+    in it. One with a bone sunk in it, one with a big bubble rising, one oozing over at its front, one with a sheen."""
     shadow(d, 40, 95, 23, 8)
     g = (146, 232, 72)
     h = 24
-    rounded_block(d, h, lit(g, 0.25), shade(g, 0.3), top_hi=lit(g, 0.9))
-    # the gloss across its top, as the characters' hair has, and bubbles in the jelly
+    top_pts, hull = rounded_block(d, h, lit(g, 0.25), shade(g, 0.3), top_hi=lit(g, 0.9))
+    side = shade(g, 0.3)
+
+    def inside(L):
+        # a deeper green low in the jelly, and its drips
+        Poly([iso(0.02, 1.02, 0), iso(1.02, 0.02, 0), iso(1.02, 0.02, h * 0.35), iso(0.02, 1.02, h * 0.35)]).draw(
+            L, fill=shade(g, 0.75))
+        for (u, ln) in ((0.22, 0.55), (0.5, 0.35), (0.78, 0.7)) if f != 2 else ((0.3, 0.5), (0.62, 0.42)):
+            x, y = iso(u, 0.98, h)
+            Limb([(x, y - 1), (x + 0.3, y + h * ln * 0.6), (x, y + h * ln)], [1.6, 1.4, 1.8], cap=True).draw(L, fill=lit(g, 0.35))
+        if f == 0:      # a bone sunk in it
+            x, y = iso(0.5, 0.75, h * 0.45)
+            for s in (-1, 1):
+                Ell(x + s * 5.0, y - 0.6 + s * 0.8, 1.7, 1.5).draw(L, fill=(226, 236, 196))
+                Ell(x + s * 5.6, y + 1.0 + s * 0.8, 1.5, 1.3).draw(L, fill=(226, 236, 196))
+            stroke(L, [(x - 4.6, y + 0.1 - 0.8), (x + 4.6, y + 0.1 + 0.8)], 2.2, (226, 236, 196))
+        bubbles = (((0.3, 0.75, 0.62, 1.0), (0.72, 0.62, 0.32, 0.7)), ((0.58, 0.8, 0.5, 2.0), (0.3, 0.66, 0.24, 0.7)),
+                   ((0.3, 0.7, 0.55, 0.8), (0.75, 0.55, 0.3, 1.0)), ((0.55, 0.82, 0.4, 1.2), (0.25, 0.6, 0.72, 0.6)))[f]
+        for (u, v, t, k) in bubbles:
+            x, y = iso(u, v)
+            y -= h * t
+            cel(L, Ell(x, y, 1.7 * k, 1.5 * k), lit(g, 0.6), sh=(0.4 * k, 0.4 * k), line=True, line_color=shade(g, 0.9), lw=0.5)
+            Ell(x - 0.5 * k, y - 0.5 * k, 0.55 * k, 0.45 * k).draw(L, fill=(255, 255, 255))
+    clipped(d, Poly(hull), inside)
+    if f == 2:      # oozing over its front, a lobe of it slumped onto the ground
+        x, y = iso(0.62, 0.98, 0)
+        lobe = Poly(arc_pts(x, y - 1.5, 9, 4.0, 0, 360, 18))
+        cel(d, lobe, lit(g, 0.1), sh=(1.4, 1.0), tone=side, line=True, line_color=ink(side), lw=1.0)
+        Ell(x - 5, y - 2.4, 2.4, 0.9).draw(d, fill=lit(g, 0.9))
+    # pooled at its foot
+    for (u, v, rx) in ((0.3, 0.96, 3.6), (0.96, 0.42, 3.2)):
+        x, y = iso(u, v)
+        cel(d, Ell(x, y + 0.6, rx, rx * 0.42), lit(g, 0.1), sh=(0.6, 0.4), tone=side, line=True, line_color=ink(side), lw=0.7)
+    Poly(hull).draw(d, fill=None, outline=ink(side), width=1.2)
     x, y = iso(0.38, 0.4, h)
     blob(d, [Ell(x - 3, y, 7, 2.0), Ell(x + 4, y - 0.4, 4, 1.5)], (236, 255, 210), sh=None, line=False)
-    for (u, v, t, k) in (((0.35, 0.75, 0.5, 1.0), (0.7, 0.62, 0.35, 0.7)), ((0.6, 0.78, 0.45, 0.9),),
-                         ((0.3, 0.7, 0.55, 0.8), (0.75, 0.55, 0.3, 1.0)), ((0.55, 0.8, 0.4, 1.1),))[f]:
-        x, y = iso(u, v)
-        y -= h * t
-        cel(d, Ell(x, y, 1.7 * k, 1.5 * k), lit(g, 0.6), sh=(0.4, 0.4), lw=0.5)
-        Ell(x - 0.5 * k, y - 0.5 * k, 0.55 * k, 0.45 * k).draw(d, fill=(255, 255, 255))
+    if f == 3:
+        stroke(d, [iso(0.2, 0.7, h), iso(0.55, 0.3, h)], 0.9, (244, 255, 226))
 
 
 def _plasma(d, f, r):
@@ -1012,58 +1060,333 @@ def _fence(d, f, r):
 # Props: standing on the ground, drawn on a transparent cell
 # ---------------------------------------------------------------------------
 
-def _canopy_marks(d, marks, col):
-    for (x, y, w) in marks:
-        stroke(d, arc_pts(x, y, w, w * 0.6, 20, 160, 6), 0.8, col)
+# ---------------------------------------------------------------------------
+# The natural props' kit (2026-12-10): what the trees, bushes, rocks, mushrooms and crystals are drawn with
+# ---------------------------------------------------------------------------
+#
+# A prop is where the scenery has its personality, so it is drawn as the characters are, bold, inked and with
+# volume, the light from the upper left:
+# - a crown of leaves is clumps (`_crown`), each a scalloped oval (`_scalloped`: round bumps meeting in sharp notches)
+#   laid from the bottom of the crown up as shingles lie, a cap of lit leaves on its upper left and its underside a
+#   band of the deep tone over the lit top of the clump below; the clumps on the crown's lit side a step lighter than
+#   those in its shade, the whole inked round its outline and nothing inked inside it (a seam round every clump made a
+#   wood a field of broccoli at the MMO's zoom). A ball of one tone with marks on it read as a flat disc in a wood;
+# - a trunk (`_trunk`) flares into roots at its foot and forks into limbs that reach up into the crown, lit down its
+#   left, shaded down its right, its bark in a few strokes and a knot;
+# - a rock (`_facet_rock`) is a chunk of a few straight facets, its top lit, its left face its own tone, its right in
+#   shade, a ridge line between them, where the old boulder was a grey ellipse;
+# - a mushroom (`_shroom`) is fat, a stem with a skirt under a domed cap with big round spots on it;
+# - a crystal (`_gem`) is a long point of three faces, lit, its own tone and dark, its tip faceted, a glint on it.
+# The four variants of one differ by shape, size and a detail, never by colour alone. These are new helpers beside
+# the old ones (`_boulder`, `tuft`, `pebble`), which the built props and the grounds still draw with.
+
+def _scalloped(cx, cy, rx, ry, n=7, depth=0.14, turn=0.0, pointed=False):
+    """A clump of leaves' outline: an oval whose edge is n round bumps meeting in sharp notches (or, `pointed`, n
+    sharp points with round hollows between them, as a maple's leaves are)."""
+    pts = []
+    m = max(28, n * 9)
+    for i in range(m):
+        t = 2.0 * math.pi * i / m
+        k = (1.0 - depth * abs(math.sin(n * t / 2.0 + turn)) if pointed else
+             1.0 - depth + depth * abs(math.sin(n * t / 2.0 + turn)))
+        pts.append((cx + math.cos(t) * rx * k, cy + math.sin(t) * ry * k))
+    return Poly(pts)
+
+
+def _ring(layer, col, lw):
+    """The ink round a layer's whole silhouette, laid inside its edge (as `blob` inks a mass), `lw` before PROP_INK."""
+    a = layer._img.getchannel("A")
+    k = max(1, int(round(lw * PROP_INK * layer._s)))
+    ring = ImageChops.subtract(a, a.filter(ImageFilter.MinFilter(2 * k + 1)))
+    layer._img.paste(Image.new("RGBA", layer._img.size, tuple(col) + (255,)), (0, 0), ring)
+
+
+def _fill_holes(layer, col):
+    """Fill whatever a layer leaves clear but encloses (where three clumps of a crown meet round a gap) with `col`."""
+    w, h = layer._img.size
+    a = Image.new("L", (w + 2, h + 2), 0)
+    a.paste(layer._img.getchannel("A").point(lambda v: 255 if v > 0 else 0), (1, 1))
+    ImageDraw.floodfill(a, (0, 0), 128)
+    holes = a.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 0 else 0)
+    layer._img.paste(Image.new("RGBA", layer._img.size, tuple(col) + (255,)), (0, 0), holes)
+
+
+def _crown(d, clumps, col, lit_col=None, deep=None, line=None, lw=1.3, n=6, depth=0.2, cap=0.7, seams=False,
+           tone_k=1.0, drop=0.24, extra=None, pointed=False):
+    """A crown of leaves with volume: `clumps` (x, y, rx, ry[, bumps]), laid from the bottom of the crown up, each
+    clump over the ones below it as shingles lie: a scalloped oval in the crown's tone (a step lighter on the crown's
+    upper left, a step deeper on its lower right) with a cap of lit leaves on its upper left and its underside in the
+    deep tone, a band `drop` of its height, which lies over the lit top of the clump below and is what gives the crown
+    its depth; inked round its outline. `seams` would line each clump's underside too (off: in a wood they were
+    texture). `pointed` gives the clumps points (a maple's leaves). `extra` draws on the crown's layer before its ink
+    (fruit, blossom, a bird)."""
+    lit_col = lit_col or lit(col, 1.1)
+    deep = deep or shade(col, 1.7)
+    shapes = [(c, _scalloped(c[0], c[1], c[2], c[3], n=n if len(c) < 5 else c[4], depth=depth, turn=0.37 * i,
+                             pointed=pointed)) for i, c in enumerate(clumps)]
+    x0 = min(c[0] - c[2] for c in clumps)
+    x1 = max(c[0] + c[2] for c in clumps)
+    y0 = min(c[1] - c[3] for c in clumps)
+    y1 = max(c[1] + c[3] for c in clumps)
+    mx, my, hw, hh = (x0 + x1) / 2.0, (y0 + y1) / 2.0, max(1.0, (x1 - x0) / 2.0), max(1.0, (y1 - y0) / 2.0)
+    seam = mix(deep, ink(col), 0.45)
+    mass = d.sub()
+    # the crown's core, in the deep tone, so no notch between two clumps that touch is a hole through it
+    def inner(c):
+        return [(c[0] + math.cos(a) * c[2] * 0.7, c[1] + math.sin(a) * c[3] * 0.7) for a in (0.0, 1.57, 3.14, 4.71)]
+    for i, a in enumerate(clumps):
+        for b in clumps[i + 1:]:
+            if math.hypot((a[0] - b[0]) / (a[2] + b[2]), (a[1] - b[1]) / (a[3] + b[3])) < 0.8:
+                Poly(_hull(inner(a) + inner(b))).draw(mass, fill=deep)
+    for (c, s) in shapes:
+        s.draw(mass, fill=deep)
+    _fill_holes(mass, deep)
+    for (c, s) in sorted(shapes, key=lambda cs: (-(cs[0][1] + cs[0][3] * 0.3), -cs[0][0])):
+        x, y, rx, ry = c[:4]
+        k = n if len(c) < 5 else c[4]
+        p = max(-1.0, min(1.0, ((x - mx) / hw * 0.6 + (y - my) / hh * 0.7)))
+        tone = mix(col, shade(col, 0.9), p * tone_k) if p > 0 else mix(col, lit(col, 0.5), -p * tone_k)
+        m = mass.sub()
+        s.draw(m, fill=(255, 255, 255))
+        body = mass.sub()
+        s.draw(body, fill=deep)
+        s.shift(-rx * 0.05, -ry * drop).draw(body, fill=tone)
+        _scalloped(x - rx * 0.24, y - ry * 0.3 - ry * drop * 0.5, rx * cap, ry * cap * 0.72, n=max(4, k - 1),
+                   depth=depth * 1.1, turn=0.9, pointed=pointed).draw(
+            body, fill=mix(lit(tone, 0.85), lit_col, max(0.0, -p) * 0.6))
+        mass.merge(body, clip=m)
+        if seams:
+            stroke(mass, s.pts[: len(s.pts) // 2 + 1], 0.6, seam)
+    if extra:
+        extra(mass)
+    _ring(mass, line or ink(deep), lw)
+    d.merge(mass)
+
+
+def _trunk(d, x, foot, top, w, col, lean=0.0, limbs=(), roots=3, knot=None, lw=1.15, lit_k=0.45, bark=True):
+    """A trunk with character: flaring into `roots` roots at its foot, narrowing and leaning `lean` to its top, lit
+    down its left and in shade down its right, a few strokes of bark and a knot at `knot` (a height up it); `limbs`
+    (x, y, width) are where branches it forks into end, up in the crown. Inked as one mass."""
+    wt = w * 0.62
+    tx = x + lean
+    body = [Poly([(x - w * 1.18, foot + 0.6), (x - w * 0.92, foot - 3.5), (tx - wt, top), (tx + wt, top),
+                  (x + w * 0.92, foot - 3.5), (x + w * 1.18, foot + 0.6), (x, foot + 1.6)])]
+    spread = (-1.0, 1.0, -0.35, 0.45)[:roots]
+    for k, s in enumerate(spread):
+        rx = x + s * w * (2.3 if abs(s) > 0.5 else 1.6)
+        body.append(Limb([(x + s * w * 0.5, foot - 4.0), (x + s * w * 1.3, foot - 0.6), (rx, foot + 1.4 - abs(s) * 0.6)],
+                         [w * 0.42, w * 0.3, w * 0.16], cap=True))
+    for (lx, ly, lw_) in limbs:
+        sx = tx + (lx - tx) * 0.12
+        body.append(Limb([(sx, top + (foot - top) * 0.18), ((sx + lx) / 2.0 + (lx - sx) * 0.08, (top + ly) / 2.0 + 1.5), (lx, ly)],
+                         [lw_, lw_ * 0.8, lw_ * 0.5], cap=True))
+    lay = d.sub()
+    for s in body:
+        s.draw(lay, fill=col)
+    sh = lay.sub()
+    for s in body:
+        s.draw(sh, fill=shade(col, 1.0))
+    for s in body:
+        s.shift(-w * 0.62, 0.0).draw(sh, fill=CLEAR)
+    lay.merge(sh)
+    m = lay.sub()
+    for s in body:
+        s.draw(m, fill=(255, 255, 255))
+    hl = lay.sub()
+    stroke(hl, [(x - w * 0.5, foot - 2.0), (tx - wt * 0.45, top + 1.5)], w * 0.36, lit(col, lit_k))
+    lay.merge(hl, clip=m)
+    if bark:
+        for (a, b, dx) in ((0.12, 0.45, -0.1), (0.4, 0.78, 0.32), (0.6, 0.9, -0.3)):
+            ya, yb = foot - (foot - top) * a, foot - (foot - top) * b
+            xa, xb = x + lean * a + dx * w, x + lean * b + dx * w * 0.8
+            stroke(lay, [(xa, ya), ((xa + xb) / 2.0 + 0.4, (ya + yb) / 2.0), (xb, yb)], 0.55, shade(col, 1.7))
+    if knot is not None:
+        ky = foot - knot
+        kx = x + lean * (knot / max(1.0, foot - top)) + w * 0.12
+        Ell(kx, ky, w * 0.34, w * 0.42).draw(lay, fill=shade(col, 2.2))
+        Ell(kx + w * 0.06, ky + w * 0.08, w * 0.2, w * 0.24).draw(lay, fill=shade(col, 3.0))
+        stroke(lay, arc_pts(kx, ky, w * 0.4, w * 0.48, 200, 330, 6), 0.5, lit(col, 0.5))
+    _ring(lay, ink(shade(col, 0.6)), lw)
+    d.merge(lay)
+
+
+def _facet_rock(d, cx, foot, w, h, col, seed, lw=1.2, moss=None, snow=None, lean=0.0, crack=True, top_k=0.55,
+                tone=None):
+    """A chunky rock in facets: a silhouette of a few straight runs `w` either side of `cx` and `h` tall standing on
+    `foot`, its top facet lit, its left face its own tone, its right in shade, a ridge line between them and an
+    edge down from where the ridge turns, a crack; moss or snow lying on its top. Returns (silhouette, top facet)."""
+    rr = random.Random(seed)
+    j = lambda a: rr.uniform(-a, a)
+    # the silhouette, clockwise from the left foot: a squat polygon of eight to ten corners
+    apex = (cx - w * 0.12 + lean + j(w * 0.12), foot - h)
+    sil = [(cx - w, foot - 0.5), (cx - w * 1.02 + j(0.8), foot - h * (0.42 + j(0.08))),
+           (cx - w * 0.64 + j(1.0), foot - h * (0.86 + j(0.06))), apex,
+           (cx + w * 0.38 + lean * 0.6 + j(1.0), foot - h * (0.93 + j(0.05))),
+           (cx + w * 0.88 + j(0.8), foot - h * (0.58 + j(0.08))), (cx + w, foot - 0.8),
+           (cx + w * 0.5, foot + 1.2), (cx - w * 0.3, foot + 1.4)]
+    shape = Poly(sil)
+    # the ridge: where the top turns down into the faces; the edge between the lit face and the shaded one
+    r0 = (cx - w * 0.98, foot - h * 0.44)
+    turn = (cx + w * 0.06 + lean * 0.5 + j(w * 0.1), foot - h * (0.56 + j(0.06)))
+    r1 = (cx + w * 0.9, foot - h * 0.56)
+    top_f = Poly([sil[1], sil[2], sil[3], sil[4], sil[5], r1, turn, r0])
+    right_f = Poly([turn, r1, sil[5], sil[6], sil[7], (turn[0] + w * 0.08, foot + 1.3)])
+    lay = d.sub()
+    tone = tone or col
+    shape.draw(lay, fill=tone)
+    m = lay.sub()
+    shape.draw(m, fill=(255, 255, 255))
+    fl = lay.sub()
+    top_f.draw(fl, fill=lit(tone, top_k))
+    right_f.draw(fl, fill=shade(tone, 1.0))
+    # a smaller facet on the top, lit brighter (where the sun catches it), and one at the shaded face's foot
+    fx, fy = (sil[2][0] + sil[3][0] + turn[0]) / 3.0, (sil[2][1] + sil[3][1] + turn[1]) / 3.0
+    Poly([sil[2], sil[3], (fx + w * 0.1, fy + h * 0.06), (fx - w * 0.2, fy + h * 0.1)]).draw(fl, fill=lit(tone, top_k + 0.4))
+    Poly([(turn[0] + w * 0.4, foot - h * 0.2), sil[6], sil[7], (turn[0] + w * 0.25, foot + 1.2)]).draw(fl, fill=shade(tone, 1.5))
+    lay.merge(fl, clip=m)
+    edge = shade(tone, 1.9)
+    stroke(lay, [r0, turn, r1], 0.7, edge)
+    stroke(lay, [turn, (turn[0] + w * 0.08, foot + 1.3)], 0.7, edge)
+    if crack:
+        a = (cx - w * 0.5 + j(2), foot - h * 0.36)
+        stroke(lay, [a, (a[0] + w * 0.18, a[1] + h * 0.14), (a[0] + w * 0.1, a[1] + h * 0.3)], 0.55, edge)
+    if moss or snow:
+        lid = mass_on_top = Poly([(sil[1][0] + 0.6, sil[1][1] + 1.0), sil[2], sil[3], sil[4],
+                                  (sil[4][0] + w * 0.12, sil[4][1] + h * 0.12)] +
+                                 [(turn[0] + w * 0.2 * math.sin(k * 1.7), turn[1] - h * 0.18 + 1.6 * math.sin(k * 2.3))
+                                  for k in range(3)] + [(cx - w * 0.62, foot - h * 0.58)])
+        mo = lay.sub()
+        c = moss or snow
+        lid.draw(mo, fill=c)
+        lid.shift(1.2, 1.4).draw(mo, fill=lit(c, 0.6) if snow else lit(c, 0.35))
+        lay.merge(mo, clip=m)
+    _ring(lay, ink(shade(tone, 0.8)), lw)
+    d.merge(lay)
+    return shape, top_f
+
+
+def _shroom(d, x, foot, cap_rx, cap_ry, stem_w, stem_h, cap, spot_col, stem_col=(250, 236, 206), skirt=True,
+            spots_at=((-0.42, -0.5, 0.2), (0.15, -0.72, 0.17), (0.5, -0.3, 0.14), (-0.08, -0.22, 0.12)),
+            lean=0.0, lw=1.15):
+    """A fat mushroom: a stem that swells toward its foot, a skirt round it under the cap, a domed cap `cap_rx`
+    either side and `cap_ry` tall with its gills showing under its brim, big round spots (`spots_at`: where on the
+    cap as fractions of its width and height, and how big), lit along its upper left. Inked as one mass."""
+    cx = x + lean
+    brim_y = foot - stem_h
+    lay = d.sub()
+    stem = Poly([(x - stem_w * 1.15, foot), (x - stem_w * 0.95, foot - stem_h * 0.4), (cx - stem_w * 0.78, brim_y + 1.0),
+                 (cx + stem_w * 0.78, brim_y + 1.0), (x + stem_w * 0.95, foot - stem_h * 0.4), (x + stem_w * 1.15, foot),
+                 (x, foot + 1.4)])
+    cel(lay, stem, stem_col, sh=(stem_w * 0.7, 0.0), hi=(stem_w * 0.25, 0.0), hi_tone=lit(stem_col, 0.6), line=False)
+    if skirt:
+        sy = brim_y + stem_h * 0.3
+        sk = Poly(arc_pts(cx - (cx - x) * 0.3, sy, stem_w * 1.55, stem_w * 0.55, 0, 180, 10) +
+                  arc_pts(cx - (cx - x) * 0.3, sy - 1.6, stem_w * 1.05, stem_w * 0.4, 180, 0, 8))
+        cel(lay, sk, stem_col, sh=(0.8, 0.8), tone=shade(stem_col, 0.9), line=True, line_color=shade(stem_col, 1.8), lw=0.5)
+    # the gills: the underside of the cap, a band under its brim
+    Ell(cx, brim_y + 0.5, cap_rx * 0.86, cap_ry * 0.2).draw(lay, fill=shade(stem_col, 1.3))
+    for k in range(-3, 4):
+        stroke(lay, [(cx + k * cap_rx * 0.11, brim_y - 0.2), (cx + k * cap_rx * 0.16, brim_y + cap_ry * 0.17)], 0.4,
+               shade(stem_col, 2.0))
+    dome = Poly(arc_pts(cx, brim_y, cap_rx, cap_ry, 180, 360, 26) + arc_pts(cx, brim_y, cap_rx, cap_ry * 0.17, 0, 180, 12)[1:-1])
+    regions = [(Ell(cx + u * cap_rx, brim_y + v * cap_ry, s * cap_rx, s * cap_rx * 0.78), spot_col) for (u, v, s) in spots_at]
+    cel(lay, dome, cap, sh=(cap_rx * 0.2, cap_ry * 0.16), hi=(cap_rx * 0.08, cap_ry * 0.08), hi_tone=lit(cap, 0.7),
+        regions=regions, line=False)
+    # a shine on the cap's upper left
+    Ell(cx - cap_rx * 0.5, brim_y - cap_ry * 0.66, cap_rx * 0.14, cap_ry * 0.1).draw(lay, fill=lit(cap, 1.6))
+    _ring(lay, ink(shade(cap, 0.6)), lw)
+    d.merge(lay)
+
+
+def _gem(d, x, y, ang, ln, w, col, lw=1.0, glint=False):
+    """A crystal from its foot (x, y) along `ang`, `ln` long and `w` across: three long faces seen side on (lit, its
+    own tone, dark), its tip a point of three facets, a lit edge down it, a glint at its tip."""
+    hw = w * 0.5
+    body = [(0.0, -hw), (ln * 0.74, -hw), (ln, -hw * 0.05), (ln * 0.74, hw), (0.0, hw)]
+    lay = d.sub()
+    Poly(xform(body, x, y, ang)).draw(lay, fill=col)
+    Poly(xform([(0.0, -hw), (ln * 0.74, -hw), (ln * 0.84, -hw * 0.2), (0.0, -hw * 0.3)], x, y, ang)).draw(lay, fill=lit(col, 0.7))
+    Poly(xform([(0.0, hw * 0.32), (ln * 0.8, hw * 0.24), (ln, -hw * 0.05), (ln * 0.74, hw), (0.0, hw)], x, y, ang)).draw(
+        lay, fill=shade(col, 1.25))
+    Poly(xform([(ln * 0.74, -hw), (ln, -hw * 0.05), (ln * 0.84, -hw * 0.2)], x, y, ang)).draw(lay, fill=lit(col, 1.5))
+    stroke(lay, xform([(ln * 0.06, -hw * 0.62), (ln * 0.7, -hw * 0.62)], x, y, ang), max(0.6, w * 0.1), lit(col, 1.6))
+    stroke(lay, xform([(0.0, hw * 0.3), (ln * 0.8, hw * 0.24)], x, y, ang), 0.45, shade(col, 0.6))
+    _ring(lay, ink(shade(col, 0.5)), lw)
+    d.merge(lay)
+    if glint:
+        tx, ty = xform([(ln * 0.86, -hw * 0.3)], x, y, ang)[0]
+        sparkle(d, tx, ty, 2.6, (255, 255, 255))
 
 
 def _tree(d, f, r):
-    """A round Henesys tree: a short trunk under a big soft ball of leaves."""
-    shadow(d, 40, 94, 22, 8)
-    trunk = Poly([(34.5, 96), (36.5, 88), (37.5, 66), (42.5, 66), (43.5, 88), (45.5, 96), (40, 97.5)])
-    cel(d, trunk, BARK, sh=(1.8, 0.0), lw=1.1)
-    layouts = (
-        [(40, 44, 26, 21), (24, 52, 13, 11), (56, 52, 13, 11), (30, 30, 15, 13), (50, 29, 16, 14), (40, 18, 12, 10)],
-        [(40, 46, 25, 20), (22, 50, 12, 11), (58, 50, 12, 11), (32, 28, 16, 14), (50, 31, 14, 12), (42, 17, 11, 9)],
-        [(40, 45, 26, 21), (25, 54, 12, 10), (55, 54, 13, 10), (28, 34, 14, 13), (52, 31, 16, 14), (38, 19, 13, 10)],
-        [(40, 46, 24, 20), (24, 53, 13, 10), (57, 49, 12, 11), (31, 31, 15, 13), (49, 26, 15, 13), (40, 16, 10, 8)],
-    )
-    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
-    hi = [(Ell(29, 30, 10, 7), lit(LEAF, 0.7)), (Ell(40, 18, 6, 4), lit(LEAF, 0.7)),
-          (Ell(21, 48, 5, 4), lit(LEAF, 0.5))]
-    blob(d, parts, LEAF, sh=(4.0, 4.0), regions=hi, lw=1.3 * PROP_INK)
-    _canopy_marks(d, [(47, 40, 5), (34, 48, 5), (55, 53, 4), (43, 26, 4)], shade(LEAF, 1.1))
-    if f == 1:  # blossom
-        for (x, y) in ((28, 38), (47, 28), (55, 45), (36, 55), (42, 40), (24, 51)):
-            flower(d, x, y, (255, 206, 222), 0.85, center=(255, 236, 150))
-    elif f == 2:  # apples
-        for (x, y) in ((30, 46), (50, 38), (41, 58), (57, 55)):
-            cel(d, Ell(x, y, 2.6, 2.6), (236, 64, 64), sh=(0.6, 0.6), lw=0.7)
-            Ell(x - 0.8, y - 0.9, 0.8, 0.7).draw(d, fill=(255, 220, 220))
+    """A round Henesys tree with volume: a trunk flaring into roots and forking up into a crown of leafy clumps, each
+    lit on its upper left and falling into deep green on its lower right (`_crown`). Four shapes: a broad round
+    crown, a tall one in blossom, a wide low one hung with apples, and a lopsided one on a forked trunk."""
+    shadow(d, 40, 94, 23, 8)
+    if f == 0:
+        _trunk(d, 40, 96, 60, 4.2, BARK, lean=0.5, limbs=((29, 50, 2.0), (52, 47, 2.0)), knot=18)
+        clumps = [(40, 21, 15, 12, 7), (26, 35, 15, 13, 7), (54, 34, 15, 13, 7),
+                  (23, 50, 13, 10, 6), (57, 49, 13, 10, 6), (40, 50, 18, 12, 8)]
+    elif f == 1:
+        _trunk(d, 40, 96, 62, 3.8, BARK, lean=-0.6, limbs=((32, 48, 1.8), (49, 45, 1.8)))
+        clumps = [(40, 16, 11, 9, 6), (31, 28, 13, 11, 6), (50, 27, 13, 11, 6),
+                  (27, 44, 13, 10, 6), (53, 43, 13, 10, 6), (40, 51, 15, 10, 7)]
+    elif f == 2:
+        _trunk(d, 40, 96, 64, 4.6, BARK, lean=0.3, limbs=((24, 56, 2.0), (56, 54, 2.0)), roots=4)
+        clumps = [(36, 28, 15, 12, 7), (52, 29, 14, 11, 7), (21, 43, 14, 11, 6), (59, 43, 14, 11, 6),
+                  (16, 55, 9, 7, 5), (64, 54, 9, 7, 5), (31, 54, 15, 10, 7), (50, 55, 15, 10, 7)]
+    else:
+        _trunk(d, 41, 96, 68, 4.0, BARK, lean=-2.0, limbs=((26, 44, 2.4), (55, 52, 2.0), (36, 36, 1.8)), knot=14)
+        clumps = [(30, 18, 13, 11, 7), (19, 33, 12, 10, 6), (40, 31, 14, 11, 7), (27, 45, 15, 11, 7),
+                  (58, 43, 12, 10, 6), (64, 53, 8, 7, 5), (52, 55, 12, 8, 6)]
+
+    def fruit(L):
+        if f == 1:      # blossom, a few clusters, white with a pink heart
+            for (x, y) in ((30, 23), (48, 30), (24, 44), (56, 41), (38, 49), (44, 15)):
+                for (dx, dy) in ((-1.4, 0.2), (1.2, -0.6), (0.2, 1.1)):
+                    Ell(x + dx, y + dy, 1.3, 1.1).draw(L, fill=(255, 238, 244))
+                Ell(x, y, 0.6, 0.55).draw(L, fill=(244, 132, 168))
+        elif f == 2:    # apples, hanging under the clumps
+            for (x, y) in ((27, 47), (50, 36), (42, 59), (60, 56), (18, 58)):
+                cel(L, Ell(x, y, 2.5, 2.4), (226, 52, 58), sh=(0.7, 0.6), tone=(166, 30, 52), line=True,
+                    line_color=(110, 22, 40), lw=0.5)
+                Ell(x - 0.8, y - 0.8, 0.75, 0.6).draw(L, fill=(255, 214, 210))
+                stroke(L, [(x + 0.2, y - 2.2), (x + 0.8, y - 3.6)], 0.5, (96, 62, 40))
+    _crown(d, clumps, LEAF, extra=fruit if f in (1, 2) else None)
 
 
 def _bush(d, f, r):
-    """A round shrub, about knee high, some in flower."""
-    shadow(d, 40, 94, 20, 7)
-    layouts = (
-        [(40, 82, 20, 12), (29, 80, 10, 9), (51, 80, 10, 9), (35, 72, 10, 9), (46, 71, 11, 9)],
-        [(40, 83, 19, 11), (28, 81, 10, 8), (52, 82, 9, 8), (38, 72, 12, 10), (50, 75, 8, 7)],
-        [(40, 82, 21, 12), (30, 78, 11, 9), (50, 79, 11, 10), (40, 70, 11, 9)],
-        [(40, 83, 20, 11), (29, 81, 9, 8), (51, 80, 11, 9), (34, 73, 10, 8), (46, 72, 10, 9)],
-    )
+    """A shrub about knee high: a mound of a few big soft clumps with volume (`_crown`: each lit on its upper left, its
+    underside deep where it lies over the one below), its edge only gently scalloped, since a thicket is a row of them
+    and a busy edge made one a texture. A round mound in pink flower, a long low one in yellow flower, a tall one hung
+    with red berries, and a lopsided one, plain."""
     col = mix(LEAF, (80, 176, 84), 0.5)
-    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
-    blob(d, parts, col, sh=(3.0, 3.0), regions=[(Ell(33, 70, 7, 4), lit(col, 0.6))], lw=1.2 * PROP_INK)
-    _canopy_marks(d, [(45, 79, 4), (33, 83, 4)], shade(col, 1.0))
     if f == 0:
-        for (x, y) in ((31, 75), (45, 70), (52, 81), (38, 84)):
-            flower(d, x, y, FLOWER_PINK, 0.8)
+        shadow(d, 40, 94, 20, 7)
+        clumps = [(40, 70, 14, 11, 7), (26, 79, 13, 10, 7), (54, 79, 13, 10, 7), (40, 85, 18, 9, 8)]
     elif f == 1:
-        for (x, y) in ((30, 77), (43, 70), (50, 80)):
-            flower(d, x, y, FLOWER_YELLOW, 0.8, center=(255, 150, 70))
+        shadow(d, 40, 94, 23, 6.5)
+        clumps = [(33, 75, 13, 9, 7), (48, 74, 13, 9, 7), (24, 83, 10, 8, 6), (56, 82, 10, 8, 6), (40, 86, 16, 8, 8)]
     elif f == 2:
-        for (x, y) in ((32, 76), (36, 83), (47, 73), (51, 82), (43, 79)):
-            cel(d, Ell(x, y, 1.6, 1.6), (224, 60, 96), sh=(0.4, 0.4), lw=0.5)
+        shadow(d, 40, 94, 18, 7)
+        clumps = [(40, 62, 12, 10, 7), (30, 73, 13, 10, 7), (50, 72, 13, 10, 7), (40, 84, 17, 10, 8)]
+    else:
+        shadow(d, 40, 94, 20, 7)
+        clumps = [(34, 71, 14, 11, 7), (51, 78, 12, 9, 7), (26, 83, 11, 8, 6), (42, 86, 17, 8, 8)]
+
+    def flowers(L):
+        if f == 0:
+            for (x, y) in ((33, 68), (45, 72), (52, 80), (36, 83), (27, 77), (44, 87)):
+                bloom(L, x, y, FLOWER_PINK, 0.95, center=(255, 232, 120))
+        elif f == 1:
+            for (x, y) in ((30, 73), (44, 71), (53, 77), (38, 82), (23, 81), (60, 82)):
+                bloom(L, x, y, FLOWER_YELLOW, 0.95, center=(255, 150, 70))
+        elif f == 2:
+            for (x, y) in ((34, 62), (45, 61), (29, 72), (51, 70), (38, 76), (45, 82), (33, 86), (54, 86)):
+                cel(L, Ell(x, y, 1.9, 1.8), (220, 46, 86), sh=(0.5, 0.5), tone=(158, 26, 70), line=True,
+                    line_color=(104, 16, 50), lw=0.45)
+                Ell(x - 0.6, y - 0.6, 0.6, 0.5).draw(L, fill=(255, 210, 220))
+    _crown(d, clumps, col, depth=0.1, drop=0.2, seams=False, extra=flowers if f < 3 else None)
 
 
 def _boulder(cx, cy, rx, ry, seed):
@@ -1078,105 +1401,190 @@ def _boulder(cx, cy, rx, ry, seed):
 
 
 def _rock(d, f, r):
-    """A few round boulders, grey and friendly."""
-    shadow(d, 40, 94, 20, 7)
-    sets = (
-        [(40, 84, 15, 12, 1)],
-        [(35, 86, 13, 10, 2), (51, 88, 8, 6, 3)],
-        [(43, 84, 14, 11, 4), (28, 90, 7, 5, 5)],
-        [(38, 85, 14, 11, 6), (53, 89, 6, 5, 7), (26, 91, 5, 4, 8)],
-    )[f]
-    for (x, y, rx, ry, seed) in sets:
-        shape = _boulder(x, y, rx, ry, seed + 10 * f)
-        cel(d, shape, ROCK, sh=(rx * 0.25, ry * 0.3), hi=(1.0, 1.0), hi_tone=lit(ROCK, 0.6), lw=1.2)
-        if f == 1 and rx > 10:  # moss on top
-            Poly(arc_pts(x, y - ry * 0.35, rx * 0.7, ry * 0.55, 180, 360, 10)).draw(d, fill=mix(MOSS, LEAF, 0.4))
-        stroke(d, [(x - rx * 0.1, y - ry * 0.1), (x + rx * 0.25, y + ry * 0.1)], 0.6, shade(ROCK, 0.8))
+    """Rocks in chunky facets (`_facet_rock`): a lit top, a face of its own grey and one in shade. One big boulder, one
+    with moss on its top and a small one beside it, a tall slab leaning with a pebble at its foot, and a heap of
+    three."""
+    moss = mix(MOSS, LEAF, 0.45)
+    if f == 0:
+        shadow(d, 40, 94, 19, 6.5)
+        _facet_rock(d, 40, 92.5, 15, 22, ROCK, 11)
+    elif f == 1:
+        shadow(d, 40, 94, 20, 6.5)
+        _facet_rock(d, 36, 92, 13, 17, ROCK, 12, moss=moss)
+        _facet_rock(d, 53, 94, 6.5, 8, ROCK, 13, crack=False)
+    elif f == 2:
+        shadow(d, 40, 94, 17, 6.5)
+        _facet_rock(d, 42, 92.5, 10, 27, ROCK, 14, lean=3.0)
+        _facet_rock(d, 27, 94.5, 5.5, 6.5, ROCK, 15, crack=False)
+    else:
+        shadow(d, 40, 94, 21, 7)
+        _facet_rock(d, 33, 91, 9.5, 13, ROCK, 16)
+        _facet_rock(d, 49, 92, 9, 11, ROCK, 17, crack=False)
+        _facet_rock(d, 40, 95.5, 7.5, 8, ROCK, 18, crack=False)
 
 
 def _mushroom(d, f, r):
-    """A giant mushroom: a fat cream stem under a round spotted cap."""
-    caps = ((255, 146, 52), (236, 72, 72), (96, 160, 255), (104, 196, 88))
-    spots = ((255, 222, 160), (255, 250, 246), (228, 240, 255), (232, 250, 196))
-    cap = caps[f]
-    shadow(d, 40, 94, 18, 7)
-    stem_col = (250, 236, 206)
-    stem = Poly([(32, 95), (33.5, 72), (46.5, 72), (48, 95), (40, 97)])
-    cel(d, stem, stem_col, sh=(2.2, 0.0), lw=1.1)
-    # gills: the underside of the cap, seen from a little above
-    Ell(40, 70, 22, 6).draw(d, fill=shade(stem_col, 1.2))
-    dome = Poly(arc_pts(40, 68, 26, 30, 180, 360, 24) + arc_pts(40, 68, 26, 5.5, 0, 180, 12)[1:-1])
-    spot_regions = [(Ell(x, y, rx, ry), spots[f]) for (x, y, rx, ry) in
-                    ((30, 55, 5, 4), (46, 48, 6, 4.5), (54, 61, 4, 3.5), (37, 66, 3.5, 2.5), (41, 42, 3, 2.2))]
-    cel(d, dome, cap, sh=(4.0, 3.0), hi=(1.6, 1.6), hi_tone=lit(cap, 0.7), regions=spot_regions, lw=1.3)
+    """A giant mushroom, fat and spotted (`_shroom`), a shape each: a fat one in orange, a red toadstool with white
+    spots and a little one at its foot, a tall blue one with a smaller one leaning beside it, and a broad flat green
+    cap. Their brims are smooth and they have no faces: the Wildwood's Sporeling is the one with a wavy violet brim,
+    feet and a face."""
+    stem = (250, 236, 206)
+    if f == 0:
+        shadow(d, 40, 94, 19, 7)
+        _shroom(d, 40, 95, 25, 27, 7.0, 25, (255, 146, 52), (255, 226, 168))
+    elif f == 1:
+        shadow(d, 40, 94, 20, 7)
+        _shroom(d, 57, 96.5, 9, 8.5, 3.0, 10, (236, 64, 64), (255, 250, 246), skirt=False,
+                spots_at=((-0.4, -0.5, 0.24), (0.3, -0.6, 0.18)))
+        _shroom(d, 36, 95, 22, 24, 6.2, 26, (236, 64, 64), (255, 250, 246),
+                spots_at=((-0.48, -0.42, 0.2), (0.06, -0.78, 0.18), (0.5, -0.36, 0.17), (-0.1, -0.28, 0.12),
+                          (0.3, -0.12, 0.1), (-0.66, -0.12, 0.1)))
+    elif f == 2:
+        shadow(d, 40, 94, 18, 7)
+        _shroom(d, 26, 96, 11, 11, 3.2, 15, (96, 160, 255), (228, 240, 255), lean=-3.0, skirt=False,
+                spots_at=((-0.4, -0.5, 0.22), (0.3, -0.62, 0.18)))
+        _shroom(d, 44, 95, 18, 22, 5.4, 32, (96, 160, 255), (228, 240, 255),
+                spots_at=((-0.42, -0.5, 0.2), (0.18, -0.74, 0.17), (0.5, -0.3, 0.15), (-0.08, -0.22, 0.12)))
+    else:
+        shadow(d, 40, 94, 22, 7)
+        _shroom(d, 40, 95, 27, 17, 6.6, 19, (104, 196, 88), (232, 250, 196),
+                spots_at=((-0.5, -0.46, 0.17), (0.0, -0.72, 0.16), (0.5, -0.42, 0.15), (-0.2, -0.2, 0.11),
+                          (0.3, -0.16, 0.1)))
 
 
 def _palm(d, f, r):
-    """A palm on the beach: a leaning ringed trunk and a crown of fronds."""
+    """A palm on the beach: a ringed trunk curving up and over, a crown of broad fronds arching out and hanging at
+    their tips (`_frond`), lit on top and in shade under, their lower edges cut into leaflets, coconuts in its heart.
+    A tall one leaning right, another leaning left, a short one heavy with coconuts, and an old one, one of its fronds
+    dead, brown and hanging."""
     lean = (1, -1, 1, -1)[f]
+    tall = (1.0, 0.95, 0.74, 0.9)[f]
+    bark = (190, 138, 86)
+    top_y = 96 - 70 * tall
+    top_x = 40 + lean * (10 if f != 2 else 7)
     shadow(d, 40 + lean * 6, 94, 22, 7)
-    top_x = 40 + lean * 9
-    trunk_pts = [(40, 96), (40 + lean * 1.5, 78), (40 + lean * 4, 58), (40 + lean * 7, 40), (top_x, 26)]
-    trunk = Limb(trunk_pts, [4.2, 3.8, 3.4, 3.0, 2.6], cap=False)
-    cel(d, trunk, (190, 138, 86), sh=(1.6, 0.0), lw=1.1)
-    for i in range(1, 4):
-        x, y = trunk_pts[i]
-        stroke(d, arc_pts(x, y, 3.6, 1.4, 20, 160, 6), 0.8, shade((190, 138, 86), 1.0))
+    trunk_pts = [(40, 96)] + [(40 + (top_x - 40) * (t ** 1.7), 96 - (96 - top_y) * t) for t in (0.3, 0.55, 0.8, 1.0)]
+    widths = [4.4, 4.0, 3.6, 3.2, 2.8]
+    lay = d.sub()
+    cel(lay, Limb(trunk_pts, widths, cap=False), bark, sh=(1.8, 0.0), line=False)
+    for k in range(1, 10):
+        t = k / 10.0
+        i = min(3, int(t * 4))
+        u = t * 4 - i
+        x = trunk_pts[i][0] + (trunk_pts[i + 1][0] - trunk_pts[i][0]) * u
+        y = trunk_pts[i][1] + (trunk_pts[i + 1][1] - trunk_pts[i][1]) * u
+        w = widths[i] + (widths[i + 1] - widths[i]) * u
+        stroke(lay, [(x - w * 0.9, y - 1.0), (x, y + 0.7), (x + w * 0.9, y - 1.0)], 0.7, shade(bark, 1.3))
+        stroke(lay, [(x - w * 0.75, y - 1.9), (x - w * 0.15, y - 0.7)], 0.5, lit(bark, 0.6))
+    _ring(lay, ink(bark), 1.1)
+    d.merge(lay)
     frond = mix(LEAF, (80, 190, 80), 0.4)
-    angles = (-160, -125, -58, -20, 18, 162, 140, 40)
-    for k, a in enumerate(angles):
-        ln = 31 if abs(a) > 100 or abs(a) < 30 else 27
-        col = frond if k % 2 == 0 else shade(frond, 0.4)
-        droop = 1 if a > -90 else -1
-        _frond(d, top_x, 26, a, ln, col, droop)
-    for (dx, dy) in ((-3.5, 2.5), (3, 3), (0, 5.5)):
-        cel(d, Ell(top_x + dx, 26 + dy, 3.2, 3.2), (140, 90, 50), sh=(0.7, 0.7), lw=0.8)
+    cy = top_y + 1
+    sag = (1.0, 1.0, 1.0, 1.35)[f]
+    for a in (-145, -100, -78, -38):
+        _frond(d, top_x, cy, a, 26, shade(frond, 0.75), sag)
+    front = (-165, -125, -58, -18, 20, 160, 40)
+    for k, a in enumerate(front):
+        dead = f == 3 and k == 5
+        ln = 28 if abs(a) > 100 or abs(a) < 30 else 26
+        col = (198, 162, 96) if dead else (frond if k % 2 == 0 else lit(frond, 0.25))
+        _frond(d, top_x, cy, a, ln, col, sag * (2.2 if dead else 1.0))
+    nuts = ((-3.0, 3.4), (3.2, 3.6), (0.0, 6.0)) + (((-5.8, 6.6), (5.8, 7.0), (0.2, 9.6)) if f == 2 else ())
+    for (dx, dy) in sorted(nuts, key=lambda n: n[1]):
+        cel(d, Ell(top_x + dx, cy + dy, 3.2, 3.1), (132, 86, 50), sh=(0.9, 0.8), hi=(0.6, 0.6), hi_tone=(184, 132, 86), lw=0.85)
 
 
 def _frond(d, x, y, ang, ln, col, droop):
-    """One palm frond: a curving rib with a leaf along it, tip hanging down."""
-    pts = []
+    """One palm frond from (x, y): a rib arching out along `ang` and hanging at its tip, a broad leaf along it with its
+    lower edge cut into leaflets, the leaf above the rib lit and below it in shade, inked round."""
     a = math.radians(ang)
-    for i in range(7):
-        t = i / 6.0
-        px = x + math.cos(a) * ln * t
-        py = y + math.sin(a) * ln * t + (t * t) * 9.0
-        pts.append((px, py))
-    widths = [1.2, 4.2, 5.0, 4.6, 3.6, 2.2, 0.6]
-    cel(d, Limb(pts, widths, cap=False), col, sh=None, lw=0.9)
-    stroke(d, pts[:-1], 0.5, shade(col, 1.2))
+    n = 12
+    rib = [(x + math.cos(a) * ln * t, y + math.sin(a) * ln * t + (t * t) * 9.0 * droop)
+           for t in (i / float(n) for i in range(n + 1))]
+    prof = (0.8, 2.6, 3.8, 4.6, 5.0, 5.0, 4.8, 4.4, 3.8, 3.0, 2.2, 1.3, 0.4)
+    upper, lower = [], []
+    for i in range(n + 1):
+        p0, p1 = rib[max(0, i - 1)], rib[min(n, i + 1)]
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / L, dx / L
+        if ny > 0 or (ny == 0 and nx > 0):
+            nx, ny = -nx, -ny
+        w = prof[i]
+        px, py = rib[i]
+        upper.append((px + nx * w * 0.8, py + ny * w * 0.8))
+        cut = 0.62 if (i % 2 == 1 and 1 < i < n - 1) else 1.0
+        lower.append((px - nx * w * cut, py - ny * w * cut))
+    lay = d.sub()
+    Poly(upper + lower[::-1]).draw(lay, fill=shade(col, 0.7))
+    Poly(upper + rib[::-1]).draw(lay, fill=col)
+    stroke(lay, rib[1:-2], 0.55, lit(col, 0.7))
+    _ring(lay, ink(shade(col, 0.6)), 0.85)
+    d.merge(lay)
 
 
 def _pine(d, f, r):
-    """A snowy fir: stacked scalloped tiers, each with snow on its shoulders."""
-    shadow(d, 40, 94, 18, 7)
-    Poly([(37, 97), (37, 86), (43, 86), (43, 97)]).draw(d, fill=BARK, outline=ink(BARK), width=0.9)
-    tiers = ((88, 26, 24), (70, 21, 22), (53, 16, 20), (37, 11, 19))
-    snow_amount = (0.45, 0.6, 0.35, 0.5)[f]
-    for i, (yb, hw, ht) in enumerate(tiers):
-        apex = (40, yb - ht - (6 if i == 3 else 0))
-        bottom = []
-        n = 6
-        for k in range(n + 1):
-            s = k / float(n)
-            x = 40 + hw - 2 * hw * s
-            dy = 2.6 * abs(math.sin(s * n * math.pi / 2 + 0.2))
-            bottom.append((x, yb + dy))
-        tier = Poly([apex] + bottom)
-        cel(d, tier, PINE, sh=(3.0, 1.0), lw=1.2)
-        # snow on its shoulders: the upper part of the tier, with a wavy edge
-        cut = snow_amount
-        lx = 40 - hw * cut
-        rx = 40 + hw * cut
-        yc = apex[1] + (yb - apex[1]) * cut
-        edge = []
-        for k in range(7):
-            s = k / 6.0
-            edge.append((rx - (rx - lx) * s, yc + 1.8 * math.sin(s * math.pi * 3)))
-        cap = Poly([apex] + edge)
-        cel(d, cap, SNOW, sh=(1.5, 0.5), tone=(206, 222, 246), lw=0.9)
-    if f == 3:
-        sparkle(d, 40, 14, 3.0, (255, 236, 140))
+    """A snowy fir: tiers of boughs whose edges hang in points, each tier lit on its left and in shade on its right,
+    snow lying heaped on its shoulders, blue in its shade. A tall one, one bowed under a heavy fall, a slender one
+    with only a dusting, and a young one beside a smaller still."""
+    def fir(cx, foot, tiers, snow_k, k=1.0, top_tuft=True):
+        cel(d, Poly([(cx - 2.6 * k, foot + 1), (cx - 2.4 * k, foot - 9 * k), (cx + 2.4 * k, foot - 9 * k), (cx + 2.6 * k, foot + 1)]),
+            BARK, sh=(1.6 * k, 0.0), lw=1.0)
+        for i, (yb, hw, ht) in enumerate(tiers):
+            yb = foot - (96 - yb) * k
+            hw *= k
+            ht *= k
+            apex = (cx, yb - ht)
+            nb = 5 if hw > 14 else 4
+            edge = []
+            for j in range(2 * nb + 1):
+                s = j / float(2 * nb)
+                x = cx + hw - 2 * hw * s
+                y = yb + (2.8 * k if j % 2 == 0 else -0.6 * k) + 1.8 * k * math.sin(s * math.pi)
+                edge.append((x, y))
+            tier = Poly([apex] + edge)
+            lay = d.sub()
+            tier.draw(lay, fill=PINE)
+            m = lay.sub()
+            tier.draw(m, fill=(255, 255, 255))
+            sh = lay.sub()
+            Poly([(apex[0] + 0.5, apex[1]), (cx + hw * 0.18, yb - ht * 0.2), (cx + hw * 0.1, yb + 4), (cx + hw + 3, yb + 4),
+                  (cx + hw + 3, apex[1])]).draw(sh, fill=shade(PINE, 1.1))
+            Poly([(apex[0] - 0.6, apex[1] + 2), (cx - hw * 0.62, yb - 1.5), (cx - hw * 0.4, yb - 0.5), (apex[0] - 0.2, apex[1] + 5)]).draw(
+                sh, fill=lit(PINE, 0.55))
+            lay.merge(sh, clip=m)
+            # needles: a few strokes down the tier toward its points
+            for j in range(1, 2 * nb, 2):
+                ex, ey = edge[j]
+                stroke(lay, [(cx + (ex - cx) * 0.45, yb - ht * 0.42), (ex, ey - 1.6 * k)], 0.5, shade(PINE, 0.9 if ex < cx else 1.8))
+            _ring(lay, ink(shade(PINE, 0.6)), 1.15)
+            d.merge(lay)
+            if snow_k > 0:
+                cut = snow_k
+                lx, rx = cx - hw * cut, cx + hw * cut
+                yc = apex[1] + (yb - apex[1]) * cut
+                lumps = [(apex[0], apex[1] - 0.8)]
+                nl = 5
+                for j in range(nl + 1):
+                    s = j / float(nl)
+                    lumps.append((rx - (rx - lx) * s, yc + (1.8 * k if j % 2 else -0.2) + 1.2 * k * math.sin(s * math.pi)))
+                cap = Poly(lumps)
+                cel(d, cap, SNOW, sh=(1.6 * k, 0.9 * k), tone=(196, 214, 244), hi=(0.6, 0.6), hi_tone=(255, 255, 255), lw=0.9)
+    if f == 0:
+        shadow(d, 40, 94, 19, 7)
+        fir(40, 96, ((88, 26, 24), (70, 21, 22), (53, 16, 20), (37, 11, 21)), 0.48)
+    elif f == 1:
+        shadow(d, 40, 94, 21, 7)
+        fir(40, 96, ((88, 28, 25), (68, 23, 24), (49, 17, 24), (32, 10, 18)), 0.66)
+        cel(d, Poly(arc_pts(40, 94.5, 15, 3.4, 180, 360, 12) + arc_pts(40, 94.5, 15, 1.6, 0, 180, 8)[1:-1]), SNOW,
+            sh=(1.4, 0.6), tone=(200, 216, 244), lw=0.8)
+    elif f == 2:
+        shadow(d, 40, 94, 15, 6)
+        fir(40, 96, ((88, 20, 20), (74, 17, 19), (60, 14, 18), (46, 11, 17), (33, 8, 18)), 0.3)
+    else:
+        shadow(d, 40, 94, 22, 7)
+        fir(46, 96, ((88, 24, 23), (70, 19, 21), (53, 14, 19), (38, 10, 19)), 0.5, k=0.95)
+        fir(27, 98, ((88, 22, 20), (72, 17, 18), (57, 12, 17)), 0.55, k=0.62)
 
 
 def _snowman(d, f, r):
@@ -1210,51 +1618,96 @@ def _snowman(d, f, r):
 
 
 def _crystal(d, f, r):
-    """An amethyst cluster growing out of a rock."""
+    """An amethyst cluster growing out of a chunk of rock (`_facet_rock`): crystals in three faces each with a faceted
+    point (`_gem`), lit along their left faces, a glint on the tallest. A tall spire with two shards beside it, a fan of
+    five, one great crystal leaning over a small one, a ring of short points round a squat one. Violet to magenta, the
+    Colony's crystals: its Shardling is the cyan one among them."""
     shadow(d, 40, 94, 18, 7)
-    base = _boulder(40, 90, 14, 7, 90 + f)
-    cel(d, base, (150, 142, 150), sh=(3.0, 2.0), lw=1.1)
-    col = (178, 128, 240)
+    col = ((178, 128, 240), (204, 120, 226), (170, 120, 236), (192, 124, 232))[f]
+    base = (150, 142, 150)
+    if f == 3:
+        _facet_rock(d, 40, 93.5, 15, 9, base, 240 + f, crack=False)
+    else:
+        _facet_rock(d, (40, 41, 37, 40)[f], 93.5, (13, 14, 11, 15)[f], 8, base, 240 + f, crack=False)
     sets = (
-        [(40, 88, -90, 34, 11), (31, 90, -120, 22, 8), (50, 90, -62, 25, 8)],
-        [(42, 88, -95, 30, 10), (32, 90, -130, 18, 7), (51, 89, -70, 27, 9), (38, 91, -100, 14, 6)],
-        [(38, 89, -85, 36, 11), (50, 90, -55, 20, 8), (28, 91, -115, 18, 7)],
-        [(41, 89, -92, 28, 10), (30, 89, -125, 24, 8), (52, 90, -65, 21, 8)],
+        [(31, 90, -122, 20, 7.5), (50, 90, -60, 22, 8), (40, 89, -91, 36, 10.5)],
+        [(27, 91, -140, 16, 6.5), (54, 91, -42, 17, 6.5), (33, 89, -112, 25, 8.5), (48, 89, -70, 27, 8.5), (41, 90, -92, 31, 9.5)],
+        [(52, 91, -66, 15, 7), (30, 91, -128, 13, 6), (37, 90, -76, 38, 12)],
+        [(27, 91, -150, 12, 6), (53, 91, -30, 12, 6), (31, 88, -118, 15, 6.5), (49, 88, -64, 15, 6.5), (40, 90, -90, 21, 11.5)],
     )[f]
-    for (x, y, ang, ln, w) in sets:
-        _prism(d, x, y, ang, ln, w, col)
-
-
-def _prism(d, x, y, ang, ln, w, col):
-    """A hexagonal crystal from (x, y) along `ang`: a lit face, a shaded face."""
-    hw = w * 0.5
-    local = [(0.0, -hw), (ln * 0.78, -hw), (ln, 0.0), (ln * 0.78, hw), (0.0, hw)]
-    body = Poly(xform(local, x, y, ang))
-    dark = Poly(xform([(0.0, 0.0), (ln * 0.78, 0.0), (ln, 0.0), (ln * 0.78, hw), (0.0, hw)], x, y, ang))
-    cel(d, body, col, sh=None, regions=[(dark, shade(col, 1.1))], lw=1.0)
-    stroke(d, xform([(ln * 0.15, -hw * 0.45), (ln * 0.7, -hw * 0.45)], x, y, ang), 0.9, lit(col, 1.2))
+    for i, (x, y, ang, ln, w) in enumerate(sets):
+        _gem(d, x, y, ang, ln, w, col, glint=(i == len(sets) - 1))
 
 
 def _coral(d, f, r):
-    """Branching coral: soft limbs ending in round knobs."""
+    """Coral on the sand, each a shape of its own: a pink staghorn of knobbly branches, an orange sea fan, a purple
+    brain coral with tubes standing up behind it, a red sea anemone waving its tentacles; lit along their left, pores
+    and folds on them."""
+    col = ((255, 120, 150), (255, 150, 90), (200, 130, 240), (238, 86, 96))[f]
     shadow(d, 40, 94, 16, 6)
-    col = ((255, 120, 150), (255, 150, 90), (200, 130, 240), (255, 104, 120))[f]
-    rr = random.Random(250 + f)
-    branches = []
-    for k in range(5):
-        a = math.radians(-90 + (k - 2) * 26 + rr.uniform(-8, 8))
-        ln = rr.uniform(20, 32) * (1.0 if k in (1, 2, 3) else 0.75)
-        mid = (40 + math.cos(a) * ln * 0.5 + rr.uniform(-3, 3), 92 + math.sin(a) * ln * 0.5)
-        tip = (40 + math.cos(a) * ln, 92 + math.sin(a) * ln)
-        branches.append([(40 + (k - 2) * 1.5, 93), mid, tip])
-    parts = [Limb(b, [3.4, 2.8, 2.3]) for b in branches]
-    for b in branches:
-        tx, ty = b[-1]
-        parts.append(Ell(tx, ty, 3.4, 3.4))
-    blob(d, parts, col, sh=(1.6, 1.2), lw=1.1 * PROP_INK)
-    for b in branches:
-        tx, ty = b[-1]
-        Ell(tx - 1.0, ty - 1.0, 1.1, 1.0).draw(d, fill=lit(col, 0.8))
+    lay = d.sub()
+    if f == 0:      # staghorn: branches forking, knobs at their ends
+        rr = random.Random(250)
+        parts = []
+        tips = []
+        for k in range(5):
+            a = math.radians(-90 + (k - 2) * 27 + rr.uniform(-6, 6))
+            ln = (20, 28, 31, 27, 21)[k]
+            mid = (40 + math.cos(a) * ln * 0.5, 92 + math.sin(a) * ln * 0.5)
+            tip = (40 + math.cos(a) * ln, 92 + math.sin(a) * ln)
+            parts.append(Limb([(40 + (k - 2) * 1.6, 93), mid, tip], [3.6, 2.9, 2.3]))
+            tips.append(tip)
+            b = a + (0.55 if k % 2 else -0.55)
+            fork = (mid[0] + math.cos(b) * ln * 0.4, mid[1] + math.sin(b) * ln * 0.4)
+            parts.append(Limb([mid, fork], [2.4, 1.8]))
+            tips.append(fork)
+        parts += [Ell(x, y, 3.2, 3.2) for (x, y) in tips]
+        blob(lay, parts, col, sh=(1.8, 1.0), line=False, regions=[(p.shift(1.0, 0.6), col) for p in []])
+        for (x, y) in tips:
+            Ell(x - 1.0, y - 1.0, 1.2, 1.1).draw(lay, fill=lit(col, 0.8))
+            Ell(x + 0.6, y + 0.4, 0.55, 0.55).draw(lay, fill=shade(col, 1.4))
+    elif f == 1:    # a sea fan: a flat fan on a short stalk, a mesh of veins
+        fan = Poly([(40, 93)] + arc_pts(40, 86, 25, 30, 200, 340, 16))
+        cel(lay, fan, col, sh=(2.4, 1.4), line=False)
+        for a in (210, 232, 254, 276, 298, 320):
+            stroke(lay, [(40, 92), (40 + math.cos(math.radians(a)) * 23, 86 + math.sin(math.radians(a)) * 27)], 0.7,
+                   shade(col, 1.0))
+        for k in (0.4, 0.62, 0.84):
+            stroke(lay, arc_pts(40, 88, 25 * k, 30 * k, 205, 335, 12), 0.6, shade(col, 0.9))
+        stroke(lay, arc_pts(40, 86, 24, 29, 214, 250, 6), 0.8, lit(col, 0.7))
+    elif f == 2:    # a brain coral, two tubes standing up behind it
+        for (x, y, h, w) in ((47, 82, 17, 3.0), (31, 83, 12, 2.6)):
+            cel(lay, Limb([(x, y), (x + 0.6, y - h)], [w, w * 1.15], cap=False), shade(col, 0.3), sh=(w * 0.6, 0.0), line=False)
+            cel(lay, Ell(x + 0.6, y - h, w * 1.15, w * 0.6), lit(col, 0.2), sh=None, line=False)
+            Ell(x + 0.6, y - h + 0.2, w * 0.7, w * 0.32).draw(lay, fill=shade(col, 2.0))
+        dome = Poly(arc_pts(40, 93, 18, 15, 180, 360, 26) + [(58, 93.5), (40, 95.5), (22, 93.5)])
+        cel(lay, dome, col, sh=(3.6, 2.6), hi=(1.4, 1.4), hi_tone=lit(col, 0.6), line=False)
+
+        def folds(L):       # its folds: ridges meandering over it
+            for k in range(6):
+                y0 = 80 + k * 2.6
+                pts = [(x, y0 + 1.3 * math.sin(x * 0.55 + k * 1.7) + 0.6 * math.sin(x * 1.3)) for x in range(20, 61, 1)]
+                stroke(L, pts, 0.7, shade(col, 1.25))
+                stroke(L, [(x, y - 0.9) for (x, y) in pts[::2]], 0.4, lit(col, 0.5))
+        clipped(lay, dome, folds)
+    else:           # a sea anemone: a squat red column, a crown of tentacles waving round its open middle
+        col2 = (255, 190, 120)
+        cel(lay, Poly([(31, 94), (32.5, 80), (47.5, 80), (49, 94), (40, 95.6)]), col, sh=(3.0, 0.0), hi=(1.0, 0.0),
+            hi_tone=lit(col, 0.5), line=False)
+        for k in range(3):
+            stroke(lay, [(33 + k * 0.2, 84 + k * 3.4), (47 - k * 0.2, 84 + k * 3.4)], 0.5, shade(col, 1.1))
+        for (a_, ln) in ((200, 13), (222, 15), (244, 16), (266, 15), (290, 16), (312, 15), (336, 13), (215, 11), (325, 11)):
+            ar = math.radians(a_)
+            x0, y0 = 40 + math.cos(ar) * 7.0, 80 + math.sin(ar) * 2.2
+            wav = 2.4 if a_ % 44 else -2.4
+            pts = [(x0 + math.cos(ar) * ln * t + wav * math.sin(t * 3.0), y0 + math.sin(ar) * ln * t * 0.9 + t * t * 3.0)
+                   for t in (i / 5.0 for i in range(6))]
+            cel(lay, Limb(pts, [1.6, 1.5, 1.3, 1.1, 0.9, 0.6], cap=True), col2, sh=(0.6, 0.0), line=False)
+            Ell(pts[-1][0], pts[-1][1], 1.0, 1.0).draw(lay, fill=lit(col2, 0.8))
+        cel(lay, Ell(40, 80, 7.4, 2.4), shade(col, 0.6), sh=None, line=False)
+        Ell(40, 80.4, 4.6, 1.3).draw(lay, fill=shade(col, 2.2))
+    _ring(lay, ink(shade(col, 0.5)), 1.1)
+    d.merge(lay)
 
 
 def _ruins(d, f, r):
@@ -1277,23 +1730,69 @@ def _ruins(d, f, r):
 
 
 def _thorns(d, f, r):
-    """A bramble: a dark tangle, thorny canes sticking out, a few berries."""
-    shadow(d, 40, 94, 20, 7)
-    col = (82, 132, 70)
-    parts = [Ell(40, 80, 19, 12), Ell(29, 78, 10, 9), Ell(51, 78, 10, 9), Ell(40, 70, 11, 9)]
-    blob(d, parts, col, sh=(3.0, 3.0), lw=1.2 * PROP_INK)
+    """A bramble: a mound of small dark leaves in clumps (`_crown`) with thorny canes arching up out of it and over,
+    blackberries in clusters. A dome heavy with berries, a long low one whose canes reach out along the ground, a tall
+    tangle in white flower, and one turned for autumn, its leaves gone russet."""
+    col = (82, 132, 70) if f != 3 else (150, 70, 60)
     cane = (150, 96, 70)
-    rr = random.Random(3100 + f)
-    for k in range(4):
-        a = math.radians(-160 + k * 45 + rr.uniform(-10, 10))
-        x0, y0 = 40 + math.cos(a) * 6, 78 + math.sin(a) * 4
-        x1, y1 = 40 + math.cos(a) * 24, 78 + math.sin(a) * 16
-        stroke(d, [(x0, y0), ((x0 + x1) / 2, (y0 + y1) / 2 - 2), (x1, y1)], 1.3, cane)
-        for t in (0.45, 0.75):
-            tx, ty = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 1
-            Poly([(tx - 1.0, ty), (tx + 1.0, ty), (tx, ty - 2.6)]).draw(d, fill=lit(cane, 0.6))
-    for (x, y) in ((33, 74), (46, 70), (50, 82), (36, 84))[: 2 + f % 3]:
-        cel(d, Ell(x, y, 1.8, 1.8), (150, 70, 190), sh=(0.4, 0.4), lw=0.5)
+    shadow(d, 40, 94, (20, 23, 17, 19)[f], 7)
+    clumps = (
+        [(40, 72, 11, 8, 6), (28, 79, 10, 8, 6), (52, 79, 10, 8, 6), (40, 85, 15, 8, 7)],
+        [(34, 78, 11, 7, 6), (48, 77, 11, 7, 6), (24, 85, 9, 6, 5), (57, 84, 9, 6, 5), (40, 86, 14, 7, 7)],
+        [(40, 64, 9, 7, 6), (33, 72, 10, 8, 6), (48, 71, 10, 8, 6), (40, 82, 13, 9, 7), (29, 86, 7, 6, 5), (52, 86, 7, 6, 5)],
+        [(35, 72, 10, 8, 6), (47, 76, 10, 8, 6), (27, 82, 9, 7, 5), (52, 85, 8, 6, 5), (40, 86, 13, 7, 7)],
+    )[f]
+    # each cane: where it leaves the mound, how far across it reaches, how high it arches and how far its end falls
+    canes = (
+        [(34, 76, -10, 18, -2), (46, 75, 9, 19, 0), (39, 80, -14, 11, 0), (43, 81, 13, 10, -1)],
+        [(31, 81, -15, 12, -1), (49, 80, 14, 13, 0), (36, 83, -16, 7, 0), (45, 84, 15, 8, -1)],
+        [(37, 68, -9, 17, 0), (43, 67, 9, 18, -2), (36, 77, -12, 11, 0), (45, 76, 12, 10, 1)],
+        [(33, 76, -11, 17, -1), (46, 78, 10, 16, 0), (40, 79, 6, 20, -3), (49, 83, 13, 9, 0)],
+    )[f]
+
+    def cane_pts(x0, y0, dx, rise, fall):
+        return [(x0 + dx * t, y0 - rise * 4 * t * (1 - t) * (1 - 0.3 * t) + fall * t * t) for t in (i / 6.0 for i in range(7))]
+
+    def draw_canes(L, back):
+        for k, c in enumerate(canes):
+            if (k < 2) != back:
+                continue
+            pts = cane_pts(*c)
+            cel(L, Limb(pts, [1.5, 1.4, 1.3, 1.1, 0.9, 0.7, 0.4], cap=True), cane, sh=None, line_color=ink(cane), lw=0.55)
+            stroke(L, [(x - 0.3, y - 0.5) for (x, y) in pts[1:5]], 0.4, lit(cane, 0.7))
+            for t in (2, 3, 4, 5):          # thorns, hooked along its back
+                (x, y), (x2, y2) = pts[t], pts[t + 1]
+                ax, ay = x2 - x, y2 - y
+                L_ = math.hypot(ax, ay) or 1.0
+                nx, ny = ay / L_, -ax / L_
+                if ny > 0:
+                    nx, ny = -nx, -ny
+                Poly([(x - ax / L_ * 0.9, y - ay / L_ * 0.9), (x + ax / L_ * 0.9, y + ay / L_ * 0.9),
+                      (x + nx * 2.6 - ax / L_ * 1.2, y + ny * 2.6 - ay / L_ * 1.2)]).draw(L, fill=lit(cane, 0.9))
+
+    back = d.sub()
+    draw_canes(back, True)
+    d.merge(back)
+
+    def fruit(L):
+        if f in (0, 1, 3):
+            for (x, y) in (((32, 74), (46, 70), (51, 81), (36, 84), (27, 82), (44, 86)),
+                           ((30, 77), (44, 74), (53, 80), (37, 84), (22, 84), (58, 85)), (),
+                           ((31, 70), (44, 74), (51, 84), (30, 82)))[f]:
+                for (dx, dy) in ((-1.0, 0.0), (1.0, 0.0), (0.0, -0.9), (0.0, 0.9), (0.0, 0.0)):
+                    Ell(x + dx, y + dy, 1.05, 1.0).draw(L, fill=(70, 34, 92))
+                for (dx, dy) in ((-1.0, -0.2), (0.0, -1.1)):
+                    Ell(x + dx - 0.2, y + dy - 0.2, 0.45, 0.4).draw(L, fill=(176, 140, 214))
+            if f == 0:
+                for (x, y) in ((42, 78), (29, 76)):     # one not yet ripe
+                    cel(L, Ell(x, y, 1.6, 1.5), (220, 60, 70), sh=(0.4, 0.4), line=False)
+        elif f == 2:
+            for (x, y) in ((36, 63), (46, 66), (30, 72), (51, 74), (38, 79), (46, 84)):
+                bloom(L, x, y, (252, 246, 250), 0.85, center=(255, 214, 90))
+    _crown(d, clumps, col, depth=0.17, cap=0.6, extra=fruit)
+    front = d.sub()
+    draw_canes(front, False)
+    d.merge(front)
 
 
 # ---------------------------------------------------------------------------
@@ -1346,75 +1845,136 @@ def _dune(d, f, r):
 
 
 def _skeleton_tree(f, tall):
-    """A bare tree's trunk and branches, as point lists with half-widths: variant f of four, two
-    of them the other two mirrored. `tall` 1 is a full crown, less a tree broken short."""
+    """A bare tree's trunk and branches, as point lists with half-widths: variant f of four, two of them the other two
+    mirrored. `tall` 1 is a full crown, less a tree broken short. Each limb bends at its knee, as an old branch does,
+    and its end forks into two twigs."""
     flip = -1 if f in (1, 3) else 1
     alt = f >= 2
 
     def P(pts):
         return [(40 + (x - 40) * flip, 96 - (96 - y) * (tall if y < 60 else 1.0)) for (x, y) in pts]
-    trunk = (P([(40, 96), (39, 82), (41.5, 66), (40, 52)]), [5.2, 4.4, 3.6, 2.8])
+    trunk = (P([(40, 96), (38.6, 82), (41.8, 66), (39.6, 52)]), [5.6, 4.6, 3.7, 2.8])
     if not alt:
-        limbs = [
-            (P([(41, 68), (50, 58), (56, 43)]), [2.6, 2.1, 1.0]),
-            (P([(40, 53), (33, 42), (27, 28)]), [2.6, 2.0, 0.9]),
-            (P([(40, 53), (44, 39), (43, 24)]), [2.4, 1.8, 0.8]),
-            (P([(39, 80), (30, 72), (22, 63)]), [2.2, 1.7, 0.8]),
-            (P([(50, 58), (59, 56)]), [1.6, 0.7]),
-            (P([(33, 42), (25, 44)]), [1.5, 0.7]),
-            (P([(44, 39), (51, 31)]), [1.4, 0.6]),
+        main = [
+            ([(41, 68), (48, 61), (51, 54), (57, 43)], [2.7, 2.2, 1.8, 1.0]),
+            ([(40, 53), (35, 47), (32, 39), (26, 29)], [2.7, 2.1, 1.7, 0.9]),
+            ([(40, 53), (44.5, 45), (42.5, 37), (44, 25)], [2.5, 1.9, 1.5, 0.8]),
+            ([(39, 80), (32, 75), (27, 69), (21, 64)], [2.3, 1.8, 1.4, 0.8]),
         ]
+        twigs = [([(51, 54), (59, 54)], [1.4, 0.6]), ([(32, 39), (24, 41)], [1.4, 0.6]),
+                 ([(42.5, 37), (50, 31)], [1.3, 0.6])]
     else:
-        limbs = [
-            (P([(41, 70), (51, 63), (60, 52)]), [2.6, 2.0, 0.9]),
-            (P([(40, 53), (31, 46), (23, 35)]), [2.6, 2.0, 0.9]),
-            (P([(40, 53), (41, 38), (46, 25)]), [2.4, 1.8, 0.8]),
-            (P([(39.5, 76), (31, 66), (27, 55)]), [2.0, 1.6, 0.8]),
-            (P([(51, 63), (54, 53)]), [1.5, 0.7]),
-            (P([(31, 46), (30, 36)]), [1.5, 0.6]),
-            (P([(41, 38), (35, 29)]), [1.4, 0.6]),
+        main = [
+            ([(41, 70), (47, 66), (53, 61), (60, 52)], [2.7, 2.1, 1.7, 0.9]),
+            ([(40, 53), (34, 49), (29, 43), (23, 35)], [2.7, 2.1, 1.7, 0.9]),
+            ([(40, 53), (40.5, 46), (43, 37), (46, 25)], [2.5, 1.9, 1.5, 0.8]),
+            ([(39.5, 76), (33, 70), (30, 63), (27, 55)], [2.1, 1.7, 1.3, 0.8]),
         ]
+        twigs = [([(53, 61), (55, 52)], [1.4, 0.6]), ([(29, 43), (28, 35)], [1.4, 0.6]),
+                 ([(41.5, 41), (35, 31)], [1.3, 0.6])]
+    limbs = [(P(pts), ws) for (pts, ws) in main]
+    for (pts, ws) in main:      # each limb's end forks
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        a = math.atan2(y1 - y0, x1 - x0)
+        for s in (-1, 1):
+            b = a + s * 0.5
+            twigs.append(([(x1 - math.cos(a) * 1.2, y1 - math.sin(a) * 1.2), (x1 + math.cos(b) * 5.0, y1 + math.sin(b) * 5.0)],
+                          [0.8, 0.45]))
+    limbs += [(P(pts), ws) for (pts, ws) in twigs]
     return trunk, limbs
 
 
-def _bare_tree(d, f, col, tall=1.0):
+def _bare_tree(d, f, col, tall=1.0, lit_k=0.5):
+    """A bare tree drawn with character: roots flaring from its foot, a crooked trunk and limbs forking into twigs, as
+    one mass inked round, lit down every left edge and in shade down every right, bark cracks up the trunk."""
     trunk, limbs = _skeleton_tree(f, tall)
-    roots = Poly([(32, 97), (36.5, 89), (43.5, 89), (48, 97), (40, 98.5)])
-    parts = [roots, Limb(trunk[0], trunk[1], cap=False)] + [Limb(pts, ws) for (pts, ws) in limbs]
-    blob(d, parts, col, sh=(1.6, 0.6), lw=1.2 * PROP_INK)
+    flip = -1 if f in (1, 3) else 1
+    roots = [Poly([(31, 97.4), (35.8, 88), (44.2, 88), (49, 97.4), (40, 98.8)]),
+             Limb([(37, 92), (33, 96), (28, 97.6)], [1.8, 1.2, 0.5]), Limb([(43, 92), (47.5, 95.5), (52.5, 97.4)], [1.8, 1.2, 0.5])]
+    parts = roots + [Limb(trunk[0], trunk[1], cap=False)] + [Limb(pts, ws) for (pts, ws) in limbs]
+    lay = d.sub()
+    for p in parts:
+        p.draw(lay, fill=col)
+    m = lay.sub()
+    for p in parts:
+        p.draw(m, fill=(255, 255, 255))
+    sh = lay.sub()
+    for p in parts:
+        p.draw(sh, fill=shade(col, 1.0))
+    for p in parts:
+        p.shift(-1.7, -0.5).draw(sh, fill=CLEAR)
+    hi = lay.sub()
+    for p in parts:
+        p.draw(hi, fill=lit(col, lit_k))
+    for p in parts:
+        p.shift(1.1, 0.5).draw(hi, fill=CLEAR)
+    lay.merge(sh, clip=m)
+    lay.merge(hi, clip=m)
+    for (y0, y1, dx) in ((94, 80, -1.4), (86, 70, 1.3), (74, 60, -0.6)):
+        x0 = 40 + dx * flip
+        stroke(lay, [(x0, y0), (x0 + 0.8 * flip, (y0 + y1) / 2.0), (x0 - 0.2 * flip, y1)], 0.55, shade(col, 1.9))
+    _ring(lay, ink(col), 1.2)
+    d.merge(lay)
     return trunk, limbs
 
 
 def _charred_tree(d, f, r):
-    """A tree the fire has been through: black, broken short, embers still alight in its bark."""
+    """A tree the fire has been through: black, broken short, ash grey along its lit edges and embers still alight in
+    the cracks of its bark. One with embers at the ends of its branches, one snapped off with its heart still glowing,
+    one split down its middle, one burnt down to a smoking stump of a trunk with one limb left."""
     shadow(d, 40, 94, 18, 7)
     col = (72, 56, 64)
-    trunk, limbs = _bare_tree(d, f, col, tall=0.82)
-    # cracks in the bark, glowing
     flip = -1 if f in (1, 3) else 1
-    for (x, y, ln) in ((40.5, 84, 7.0), (39.5, 70, 5.0)):
-        x = 40 + (x - 40) * flip
-        stroke(d, [(x - 0.8 * flip, y - ln * 0.5), (x + 0.7 * flip, y), (x - 0.5 * flip, y + ln * 0.5)], 2.0, EMBER)
-        stroke(d, [(x - 0.5 * flip, y - ln * 0.3), (x + 0.4 * flip, y), (x - 0.3 * flip, y + ln * 0.3)], 0.8, EMBER_HOT)
-    # an ember at the end of two of its branches
-    for (pts, ws) in (limbs[0], limbs[1]) if f % 2 == 0 else (limbs[1], limbs[2]):
-        x, y = pts[-1]
-        cel(d, Ell(x, y, 2.2, 2.2), EMBER, sh=None, lw=0.6)
-        Ell(x - 0.4, y - 0.4, 1.0, 1.0).draw(d, fill=EMBER_HOT)
+    if f == 3:
+        stump = [Poly([(30.5, 97.4), (34.5, 89), (35.8, 70), (38, 66), (40.5, 69), (42.5, 64), (44.2, 70), (45.2, 89), (49.5, 97.4),
+                       (40, 98.8)]), Limb([(43.5, 78), (50, 72), (55, 62), (53, 54)], [2.4, 2.0, 1.4, 0.8])]
+        lay = d.sub()
+        for p in stump:
+            cel(lay, p, col, sh=(2.2, 0.0), hi=(0.9, 0.0), hi_tone=lit(col, 0.6), line=False)
+        _ring(lay, ink(col), 1.2)
+        d.merge(lay)
+        cel(d, Ell(39.6, 67.6, 3.2, 1.4), EMBER, sh=None, line_color=shade(EMBER, 1.4), lw=0.5)
+        Ell(39.2, 67.4, 1.5, 0.6).draw(d, fill=EMBER_HOT)
+        wisp = d.sub()      # a wisp of smoke curling up off it
+        Limb([(39.6, 65), (41.6, 59), (38.6, 53), (40.2, 48)], [1.1, 1.9, 2.1, 0.8], cap=True).draw(
+            wisp, fill=(170, 160, 168, 110))
+        Limb([(39.6, 64), (41.0, 59), (38.4, 54)], [0.5, 0.8, 0.5], cap=True).draw(wisp, fill=(214, 206, 210, 110))
+        d.merge(wisp)
+        cracks = [((40.5, 90), (39.4, 84), (41.2, 78)), ((36.8, 82), (37.6, 76))]
+    else:
+        trunk, limbs = _bare_tree(d, f, col, tall=(0.82, 0.62, 0.8, 0.0)[f], lit_k=0.9)
+        cracks = [((40.5 + 0.6 * flip, 90), (39.6, 84), (41.0, 78)), ((40.2, 74), (39.4, 68), (40.6, 62))]
+        if f == 1:          # snapped off at the top, its heart glowing in the break
+            x, y = trunk[0][-1]
+            cel(d, Ell(x, y + 0.5, 3.0, 1.3), EMBER, sh=None, line_color=shade(EMBER, 1.4), lw=0.5)
+            Ell(x - 0.4, y + 0.3, 1.5, 0.6).draw(d, fill=EMBER_HOT)
+        if f == 2:          # split down its middle, the split glowing
+            cracks = [((40.5, 88), (39.6, 82), (40.8, 76)), ((40.0, 66), (39.2, 60), (40.4, 55))]
+        for (pts, ws) in (limbs[0], limbs[1], limbs[2]) if f != 1 else (limbs[0], limbs[3]):
+            x, y = pts[-1]
+            cel(d, Ell(x, y, 1.9, 1.9), EMBER, sh=None, line_color=shade(EMBER, 1.4), lw=0.5)
+            Ell(x - 0.4, y - 0.4, 0.9, 0.9).draw(d, fill=EMBER_HOT)
+    for c in cracks:
+        stroke(d, [(40 + (x - 40) * flip, y) for (x, y) in c], 2.0, EMBER)
+        stroke(d, [(40 + (x - 40) * flip, y) for (x, y) in c], 0.8, EMBER_HOT)
 
 
 def _dead_tree(d, f, r):
-    """A bare tree in the graveyard, grey in the moonlight; a crow on one, a last few leaves on
-    another."""
+    """A bare tree in the graveyard, grey-violet in the moonlight, gnarled, its limbs forking into twigs, a hollow in its
+    trunk; a crow on one, a last few leaves on another, an owl looking out of the hollow of a third."""
     shadow(d, 40, 94, 19, 7)
     col = (128, 114, 138)
-    trunk, limbs = _bare_tree(d, f, col)
+    trunk, limbs = _bare_tree(d, f, col, tall=(1.0, 1.0, 0.9, 0.96)[f])
     flip = -1 if f in (1, 3) else 1
-    # a hollow in the trunk
     hx = 40 + 0.4 * flip
-    cel(d, Ell(hx, 76, 2.3, 3.4), (58, 46, 72), sh=None, lw=0.7)
+    owl = f == 3
+    cel(d, Ell(hx, 76, 2.9 if owl else 2.3, 3.8 if owl else 3.4), (46, 36, 58), sh=None, line_color=ink(col), lw=0.7)
+    if owl:
+        for s in (-1, 1):
+            Ell(hx + s * 1.25, 75.4, 1.05, 1.1).draw(d, fill=(255, 214, 90))
+            Ell(hx + s * 1.25, 75.6, 0.45, 0.6).draw(d, fill=(30, 20, 30))
+        Poly([(hx - 0.5, 76.8), (hx + 0.5, 76.8), (hx, 78.0)]).draw(d, fill=(214, 170, 90))
     if f == 1:
-        # a crow on a branch
         x, y = limbs[0][0][1]
         crow = (52, 48, 70)
         blob(d, [Ell(x, y - 4.2, 3.6, 2.8), Ell(x - 2.6 * flip, y - 6.4, 2.2, 2.0),
@@ -1423,44 +1983,41 @@ def _dead_tree(d, f, r):
         Poly([(x - 4.4 * flip, y - 6.6), (x - 7.2 * flip, y - 5.8), (x - 4.4 * flip, y - 5.4)]).draw(d, fill=(238, 186, 80))
         Ell(x - 3.0 * flip, y - 6.8, 0.5, 0.5).draw(d, fill=(255, 255, 255))
     elif f == 2:
-        for (pts, ws) in limbs[:3]:
+        for (pts, ws) in limbs[:4]:
             x, y = pts[-1]
             leaf(d, x, y + 1, 70, 5.5, 3.0, (196, 120, 96), vein=False)
             leaf(d, x - 3, y + 4, 110, 4.5, 2.6, (214, 150, 92), vein=False)
 
 
 def _magma_rock(d, f, r):
-    """Boulders thrown out of the volcano, still hot inside: dark rock split by glowing cracks."""
+    """Boulders thrown out of the volcano, still hot inside: dark rock in chunky facets (`_facet_rock`), split by cracks
+    that glow. One big boulder, a big one and a small, a spire of it standing up, a heap of three."""
     shadow(d, 40, 94, 20, 7)
     rock = (92, 72, 84)
     sets = (
-        [(40, 84, 15, 12, 1)],
-        [(35, 86, 13, 10, 2), (51, 88, 8, 6, 3)],
-        [(43, 84, 14, 11, 4), (28, 90, 7, 5, 5)],
-        [(38, 85, 14, 11, 6), (53, 89, 6, 5, 7)],
+        [(40, 92.5, 15, 19, 1)],
+        [(35, 92, 13, 15, 2), (52, 94, 7, 8, 3)],
+        [(41, 92.5, 9.5, 25, 4), (27, 94.5, 6, 6, 5)],
+        [(33, 91, 9.5, 12, 6), (49, 92, 9, 11, 7), (40, 95.5, 7.5, 8, 8)],
     )[f]
-    for (x, y, rx, ry, seed) in sets:
-        shape = _boulder(x, y, rx, ry, seed + 40 + 10 * f)
-        cel(d, shape, rock, sh=(rx * 0.25, ry * 0.3), hi=(1.0, 1.0), hi_tone=lit(rock, 0.5), lw=1.2)
+    for (x, y, w, h, seed) in sets:
+        shape, top_f = _facet_rock(d, x, y, w, h, rock, seed + 40 + 10 * f, crack=False, top_k=0.4)
         rr = random.Random(seed * 31 + f)
-        cracks = []
-        n = 3 if rx > 10 else 2
-        for k in range(n):
-            a = math.radians(rr.uniform(200, 340) if k else 270)
-            x0, y0 = x + rr.uniform(-1.5, 1.5), y - ry * 0.05
-            x1, y1 = x + math.cos(a) * rx * 0.55, y + math.sin(a) * ry * 0.55
-            x2, y2 = x + math.cos(a + 0.35) * rx * 1.1, y + math.sin(a + 0.35) * ry * 1.1
-            cracks.append([(x0, y0), (x1, y1), (x2, y2)])
-        cracks.append([(x - rx, y + ry * 0.3), (x - rx * 0.4, y + ry * 0.1), (x + rr.uniform(-1.5, 1.5), y - ry * 0.05),
-                       (x + rx * 0.5, y + ry * 0.25), (x + rx, y + ry * 0.1)])
+        cracks = [[(x - w * 0.3, y - h * 0.9), (x - w * 0.05, y - h * 0.55), (x + w * 0.1, y - h * 0.2), (x - w * 0.05, y + 0.5)],
+                  [(x - w * 0.05, y - h * 0.55), (x + w * 0.45, y - h * 0.45), (x + w * 0.8, y - h * 0.6)]]
+        if w > 10:
+            cracks.append([(x + w * 0.1, y - h * 0.2), (x - w * 0.5, y - h * 0.12), (x - w * 0.9, y - h * 0.3)])
+        cracks = [[(px + rr.uniform(-0.6, 0.6), py + rr.uniform(-0.6, 0.6)) for (px, py) in c] for c in cracks]
 
-        def glow(layer, cracks=cracks, big=rx > 10):
+        def glow(layer, cracks=cracks, big=w > 10):
             for c in cracks:
-                stroke(layer, c, 2.4 if big else 1.8, EMBER)
+                stroke(layer, c, 3.0 if big else 2.2, (190, 60, 30))
             for c in cracks:
-                stroke(layer, c, 0.9 if big else 0.7, EMBER_HOT)
+                stroke(layer, c, 2.0 if big else 1.5, EMBER)
+            for c in cracks:
+                stroke(layer, c, 0.8 if big else 0.6, EMBER_HOT)
         clipped(d, shape, glow)
-        shape.draw(d, fill=None, outline=ink(rock), width=1.2)
+        shape.draw(d, fill=None, outline=ink(shade(rock, 0.8)), width=1.2)
 
 
 def _headstone(x, top, w, base=94.0, pointed=False):
@@ -1569,62 +2126,170 @@ def _lantern(d, f, r):
 
 
 def _cypress(d, f, r):
-    """A cypress, the graveyard's tree: a tall dark flame of leaves on a short trunk."""
-    shadow(d, 40, 94, 15, 6)
+    """A cypress, the graveyard's tree: a tall dark flame on a short trunk, its edge in soft tufts, lit down its left
+    in the moonlight and deep down its right, tufts of leaves marked up it in staggered rows of upturned strokes. One
+    straight and tall, one bent over at its tip, a pair side by side, one short and fat."""
     col = (64, 112, 104)
-    lean = (0.0, 1.2, -1.2, 0.0)[f]
-    fat = (1.0, 0.92, 1.0, 1.1)[f]
-    top = (22, 26, 20, 28)[f]
-    cel(d, Poly([(37.4, 97), (37.8, 86), (42.2, 86), (42.6, 97)]), (112, 88, 96), sh=(1.0, 0.0), lw=1.0)
-    span = 88.0 - top
-    lobes = []
-    for (t, rx, ry) in ((0.0, 9.0, 9.5), (0.2, 10.5, 12.0), (0.42, 9.6, 12.5), (0.64, 7.6, 11.5), (0.82, 5.2, 9.5),
-                        (1.0, 2.8, 6.0)):
-        lobes.append(Ell(40 + lean * t * 3, 82 - span * t * 0.92, rx * fat, ry))
-    hi = [(Ell(35.5 + lean, 82 - span * 0.5, 3.2 * fat, span * 0.26), lit(col, 0.45))]
-    blob(d, lobes, col, sh=(3.2, 1.0), regions=hi, lw=1.3 * PROP_INK)
-    for (t, w) in ((0.22, 4.0), (0.5, 3.6), (0.74, 2.6)):
-        x, y = 40 + lean * t * 3 + 2.5, 82 - span * t * 0.92
-        stroke(d, arc_pts(x, y, w, w * 0.7, 20, 160, 6), 0.8, shade(col, 1.1))
+    bark = (112, 88, 96)
+
+    def flame_tree(x, top, w, foot=88.5, lean=0.0, bend=0.0, trunk_w=2.4):
+        cel(d, Poly([(x - trunk_w * 1.15, 97), (x - trunk_w * 0.9, foot - 2), (x + trunk_w * 0.9, foot - 2),
+                     (x + trunk_w * 1.15, 97)]), bark, sh=(1.2, 0.0), lw=1.0)
+        span = foot - top
+        prof = lambda t: (0.62 + 0.38 * math.sin(t / 0.2 * math.pi / 2.0)) if t < 0.2 else max(0.0, (1.0 - t) / 0.8) ** 0.5
+
+        def at(t, side):
+            k = prof(t)
+            bump = 0.16 * abs(math.sin(t * span / 6.0 * math.pi + (0.0 if side < 0 else 1.3)))
+            cx = x + lean * t * 4 + bend * t ** 3 * 9
+            return (cx + side * w * k * (1.0 - bump), foot - span * t)
+        n = 40
+        left = [at(i / float(n), -1) for i in range(n + 1)]
+        right = [at(i / float(n), 1) for i in range(n + 1)]
+        body = Poly(left + [(x + lean * 4 + bend * 9, top - 0.6)] + right[::-1])
+        lay = d.sub()
+        body.draw(lay, fill=col)
+        m = lay.sub()
+        body.draw(m, fill=(255, 255, 255))
+        tone = lay.sub()
+        body.shift(-w * 0.42, 0.6).draw(tone, fill=shade(col, 1.0))
+        body.draw(tone, fill=None)
+        # deep down the right, lit down the left
+        sh = lay.sub()
+        body.draw(sh, fill=shade(col, 1.1))
+        body.shift(-w * 0.45, -1.0).draw(sh, fill=CLEAR)
+        lay.merge(sh, clip=m)
+        hl = lay.sub()
+        Poly([at(t, -1) for t in (0.04, 0.2, 0.4, 0.6, 0.78, 0.9)] +
+             [(at(t, -1)[0] + w * prof(t) * 0.5, at(t, -1)[1]) for t in (0.9, 0.78, 0.6, 0.4, 0.2, 0.04)]).draw(
+            hl, fill=lit(col, 0.55))
+        lay.merge(hl, clip=m)
+        # tufts: upturned strokes in staggered rows, deep on the body and lit on the left
+        rows = int(span / 6.5)
+        tufts = lay.sub()
+        for j in range(1, rows):
+            t = j / float(rows)
+            k = prof(t)
+            for s in ((-0.35, 0.3) if j % 2 else (0.0, 0.6) if k > 0.3 else (0.1,)):
+                cx, cy = at(t, -1)[0] + w * k * (1.0 + s), foot - span * t
+                ww = w * k * 0.32 + 1.2
+                c = lit(col, 0.9) if s < 0 else shade(col, 1.7)
+                stroke(tufts, [(cx - ww, cy - 1.6), (cx - ww * 0.3, cy + 0.3), (cx + ww * 0.4, cy + 0.2), (cx + ww, cy - 1.8)], 0.6, c)
+        lay.merge(tufts, clip=m)
+        _ring(lay, ink(shade(col, 1.2)), 1.3)
+        d.merge(lay)
+    if f == 0:
+        shadow(d, 40, 94, 14, 5.5)
+        flame_tree(40, 18, 10)
+    elif f == 1:
+        shadow(d, 40, 94, 14, 5.5)
+        flame_tree(39, 20, 10, lean=0.3, bend=1.0)
+    elif f == 2:
+        shadow(d, 40, 94, 17, 6)
+        flame_tree(48, 30, 7.5, foot=90, trunk_w=1.8)
+        flame_tree(34, 18, 8.5, trunk_w=2.0)
+    else:
+        shadow(d, 40, 94, 16, 6)
+        flame_tree(40, 26, 12.5, trunk_w=2.6)
 
 
 def _cactus(d, f, r):
-    """A cactus: a ribbed column with arms held up, or a pair of fat barrels, some in flower."""
-    shadow(d, 40, 95, 15, 6)
+    """A cactus, a ribbed green column lit down its left and in shade down its right, pale spines along its ribs: a
+    saguaro holding up two arms, a tall single one in flower, a pair of fat barrels in flower, and a prickly pear, its
+    pads stacked one on another with red fruit on their rims. No faces: the Dunes' Saguaro is the one with a face."""
     col = CACTUS
     rib = shade(col, 1.3)
-    flower = (255, 122, 164)
-    if f == 2:
-        for (x, y, rx, ry) in ((35, 86, 9.5, 10.5), (49, 89, 6.5, 7.0)):
-            cel(d, Ell(x, y, rx, ry), col, sh=(rx * 0.3, ry * 0.2), hi=(0.9, 0.9), hi_tone=lit(col, 0.6), lw=1.2)
-            for k in (-0.5, 0.0, 0.5):
-                stroke(d, arc_pts(x + k * rx * 1.1, y, rx * 0.34, ry * 0.92, -80, 80, 8) if k > 0 else
-                       arc_pts(x + k * rx * 1.1, y, rx * 0.34, ry * 0.92, 100, 260, 8) if k < 0 else
-                       [(x, y - ry * 0.9), (x, y + ry * 0.9)], 0.6, rib)
-            bloom(d, x, y - ry + 0.4, flower, 1.5)
+    flower_col = (255, 122, 164)
+    spine = (250, 246, 220)
+
+    def column(L, pts, w, cap=True):
+        body = Limb(pts, w, cap=cap)
+        cel(L, body, col, sh=(w[0] * 0.55, 0.0) if isinstance(w, list) else (w * 0.55, 0.0), hi=(0.9, 0.0),
+            hi_tone=lit(col, 0.55), line=False)
+        return body
+
+    if f == 3:      # a prickly pear
+        shadow(d, 40, 95, 17, 6)
+        pads = ((40, 84, 9.5, 11.5, 0), (29, 70, 7.5, 9.0, -25), (50, 66, 7.0, 8.5, 20), (40, 56, 6.0, 7.5, -5),
+                (57, 81, 6.0, 7.0, 30))
+        lay = d.sub()
+        for (x, y, rx, ry, a) in pads:
+            pad = Poly(xform([(math.cos(t) * rx, math.sin(t) * ry) for t in (i * math.pi / 14 for i in range(28))], x, y, a))
+            cel(lay, pad, col, sh=(rx * 0.32, ry * 0.12), hi=(0.8, 0.8), hi_tone=lit(col, 0.6), line=True,
+                line_color=ink(col), lw=0.9)
+            for (u, v) in ((-0.4, -0.3), (0.3, -0.5), (0.0, 0.1), (-0.3, 0.45), (0.4, 0.3)):
+                px, py = xform([(u * rx, v * ry)], x, y, a)[0]
+                stroke(lay, [(px - 0.7, py - 0.7), (px + 0.7, py + 0.7)], 0.45, spine)
+                stroke(lay, [(px + 0.7, py - 0.7), (px - 0.7, py + 0.7)], 0.45, spine)
+        for (x, y) in ((24.5, 62.5), (31.5, 61.0), (52.5, 58.0), (40.5, 48.5)):
+            cel(lay, Ell(x, y, 2.2, 2.6), (214, 50, 86), sh=(0.6, 0.5), hi=(0.4, 0.4), hi_tone=(255, 150, 170), line=True,
+                line_color=(120, 20, 50), lw=0.5)
+        _ring(lay, ink(shade(col, 0.6)), 0.9)
+        d.merge(lay)
         return
-    flip = -1 if f == 3 else 1
-    top = (48, 52, 0, 46)[f]
+    if f == 2:      # two barrels
+        shadow(d, 40, 95, 16, 6)
+        lay = d.sub()
+        for (x, y, rx, ry) in ((34, 85, 10, 11.5), (50, 89.5, 7, 7.5)):
+            cel(lay, Ell(x, y, rx, ry), col, sh=(rx * 0.32, ry * 0.15), hi=(0.9, 0.9), hi_tone=lit(col, 0.6), line=False)
+            for k in (-0.62, -0.25, 0.12, 0.5):
+                xs = x + k * rx
+                pts = [(x + k * rx * math.sin(math.pi * t) * 1.0 + (0 if False else 0), y - ry * 0.95 + 2 * ry * 0.95 * t)
+                       for t in (i / 8.0 for i in range(9))]
+                pts = [(x + k * rx * math.sin(math.pi * (0.06 + 0.88 * t)), y - ry * 0.92 + ry * 1.84 * t) for t in (i / 8.0 for i in range(9))]
+                stroke(lay, pts, 0.55, rib)
+                for t in (0.25, 0.5, 0.75):
+                    px, py = x + k * rx * math.sin(math.pi * (0.06 + 0.88 * t)), y - ry * 0.92 + ry * 1.84 * t
+                    stroke(lay, [(px - 1.0, py - 0.6), (px + 0.2, py - 0.2)], 0.4, spine)
+        _ring(lay, ink(shade(col, 0.6)), 1.0)
+        d.merge(lay)
+        bloom(d, 34, 73.8, flower_col, 1.7)
+        bloom(d, 50, 82.2, (255, 190, 80), 1.3)
+        return
+    shadow(d, 40, 95, 15, 6)
+    flip = 1 if f == 0 else -1
+    top = (46, 40)[f]
 
     def X(x):
         return 40 + (x - 40) * flip
-    arms = [[(X(40), 78), (X(29.5), 77), (X(28.5), 62)]]
-    if f != 1:
-        arms.append([(X(40), 70), (X(50.5), 69), (X(51.5), 56)])
-    parts = [Limb([(40, 96), (40, top)], [6.0, 5.6], cap=True)] + [Limb(a, [3.6, 3.9, 3.6]) for a in arms]
-    blob(d, parts, col, sh=(2.2, 0.8), lw=1.2 * PROP_INK)
-    for dx in (-2.6, 0.2, 3.0):
-        stroke(d, [(40 + dx, top + 2), (40 + dx, 93)], 0.6, rib)
+    arms = [[(X(40), 77), (X(29), 76), (X(27.6), 66), (X(28.2), 58)]]
+    if f == 0:
+        arms.append([(X(40), 69), (X(51), 68.4), (X(52.6), 60), (X(52.2), 52)])
+    lay = d.sub()
+    parts = [Limb([(40, 96), (40, top + 2)], [6.4, 5.8], cap=True)] + [Limb(a, [3.6, 3.9, 3.8, 3.5]) for a in arms]
+    for p in parts:
+        p.draw(lay, fill=col)
+    m = lay.sub()
+    for p in parts:
+        p.draw(m, fill=(255, 255, 255))
+    sh = lay.sub()
+    for p in parts:
+        p.draw(sh, fill=shade(col, 1.0))
+    for p in parts:
+        p.shift(-2.6, 0.0).draw(sh, fill=CLEAR)
+    hi = lay.sub()
+    for p in parts:
+        p.draw(hi, fill=lit(col, 0.6))
+    for p in parts:
+        p.shift(1.2, 0.6).draw(hi, fill=CLEAR)
+    lay.merge(sh, clip=m)
+    lay.merge(hi, clip=m)
+    for dx in (-3.0, 0.2, 3.2):
+        stroke(lay, [(40 + dx, top + 3), (40 + dx * 1.05, 94)], 0.6, rib)
+        for y in range(int(top) + 6, 93, 6):
+            stroke(lay, [(40 + dx - 0.2, y), (40 + dx - 1.6, y - 1.2)], 0.4, spine)
     for a in arms:
         x, y = a[-1]
-        stroke(d, [(x, y + 1), (x, a[1][1] - 2.5)], 0.6, rib)
-    # spines: pale ticks down its lit edge
-    for y in range(int(top) + 6, 92, 8):
-        stroke(d, [(34.6, y), (32.2, y - 1.4)], 0.6, lit(col, 1.4))
-    if f in (1, 3):
-        bloom(d, 40, top - 4.6, flower, 1.6)
+        stroke(lay, [(x, y + 1), (a[1][0], a[1][1] - 1.5)], 0.55, rib)
+        for t in range(3):
+            stroke(lay, [(x - 1.2, y + 4 + t * 5), (x - 2.6, y + 2.8 + t * 5)], 0.4, spine)
+    _ring(lay, ink(shade(col, 0.6)), 1.2)
+    d.merge(lay)
+    if f == 1:
+        bloom(d, 40, top - 3.6, flower_col, 1.8)
+        bloom(d, 34.5, top + 1.5, (255, 190, 80), 1.1)
         x, y = arms[0][-1]
-        bloom(d, x, y - 3.2, flower, 1.2)
+        bloom(d, x, y - 3.4, flower_col, 1.3)
 
 
 def _obelisk(d, f, r):
@@ -1675,42 +2340,76 @@ def _obelisk(d, f, r):
 
 
 def _bones(d, f, r):
-    """What the desert keeps: a great beast's ribs, its horned skull, a heap of bones."""
+    """What the desert keeps, bleached and shaded: a great beast's ribs over its spine, its horned skull, its two tusks
+    arching up out of the sand, a heap of bones with a small skull on it."""
     shadow(d, 40, 95, 19, 6)
     b = BONE
-    if f in (0, 2):
-        flip = 1 if f == 0 else -1
+    hole = (70, 58, 80)
 
-        def X(x):
-            return 40 + (x - 40) * flip
-        spine = [(X(22), 93), (X(31), 88.5), (X(42), 87), (X(52), 88.5), (X(60), 92.5)]
-        parts = [Limb(spine, [1.6, 2.0, 2.2, 2.0, 1.4])]
+    def shaded(parts, sh=(0.9, 0.6), lw=1.0):
+        """Bone, bleached: its own pale tone, a shade side, a rim of light along its upper left, inked round."""
+        lay = d.sub()
+        for p in parts:
+            p.draw(lay, fill=b)
+        m = lay.sub()
+        for p in parts:
+            p.draw(m, fill=(255, 255, 255))
+        t = lay.sub()
+        for p in parts:
+            p.draw(t, fill=shade(b, 0.9))
+        for p in parts:
+            p.shift(-sh[0], -sh[1]).draw(t, fill=CLEAR)
+        lay.merge(t, clip=m)
+        h_ = lay.sub()
+        for p in parts:
+            p.draw(h_, fill=(255, 253, 244))
+        for p in parts:
+            p.shift(0.6, 0.6).draw(h_, fill=CLEAR)
+        lay.merge(h_, clip=m)
+        _ring(lay, ink(b), lw)
+        d.merge(lay)
+    if f == 0:
+        spine = [(22, 93), (31, 88.5), (42, 87), (52, 88.5), (60, 92.5)]
+        parts = [Limb(spine, [1.7, 2.1, 2.3, 2.1, 1.5])]
         for (x, hgt) in ((28, 15), (35, 21), (42, 23), (49, 20), (55, 14)):
-            parts.append(Limb([(X(x), 90)] + [(X(x + 3.2 * math.sin(t * 1.4)), 90 - hgt * t) for t in (0.35, 0.7, 1.0)],
-                              [1.9, 1.7, 1.4, 0.9]))
-        blob(d, parts, b, sh=(0.9, 0.5), lw=1.0 * PROP_INK)
-        for (x, y) in ((X(24), 96.5), (X(57), 97)):
+            parts.append(Limb([(x, 90)] + [(x + 3.2 * math.sin(t * 1.4), 90 - hgt * t) for t in (0.35, 0.7, 1.0)],
+                              [2.0, 1.8, 1.5, 1.0]))
+        shaded(parts)
+        for (x, y) in ((24, 96.5), (57, 97)):
             pebble(d, x, y, 2.6, 1.6, shade(b, 0.4))
     elif f == 1:
-        skull = [Ell(40, 82, 11, 9.5), RRect(34, 86, 46, 96.5, 2.4)]
-        horns = [Limb([(30.5, 79), (22, 75), (19, 64)], [3.0, 2.4, 0.8]), Limb([(49.5, 79), (58, 75), (61, 64)], [3.0, 2.4, 0.8])]
-        blob(d, horns, shade(b, 0.7), sh=(0.8, 0.4), lw=1.0 * PROP_INK)
-        blob(d, skull, b, sh=(2.4, 1.2), lw=1.1 * PROP_INK)
+        skull = [Ell(40, 82, 11.5, 10), RRect(34, 86, 46, 96.5, 2.4)]
+        horns = [Limb([(30.5, 79), (22, 75), (19, 64)], [3.2, 2.5, 0.8]), Limb([(49.5, 79), (58, 75), (61, 64)], [3.2, 2.5, 0.8])]
+        blob(d, horns, shade(b, 0.7), sh=(0.9, 0.5), lw=1.0 * PROP_INK)
+        for (h0, h1) in (((28, 77.5), (26, 75.5)), ((24, 74), (22, 71)), ((52, 77.5), (54, 75.5)), ((56, 74), (58, 71))):
+            stroke(d, [h0, h1], 0.5, shade(b, 1.5))
+        shaded(skull, sh=(2.6, 1.3), lw=1.1)
         for ex in (35.2, 44.8):
-            Ell(ex, 82.5, 2.9, 3.3).draw(d, fill=(70, 58, 80))
-        Poly([(40, 86.5), (38.4, 90.4), (41.6, 90.4)]).draw(d, fill=(70, 58, 80))
+            cel(d, Ell(ex, 82.5, 3.0, 3.4), hole, sh=None, line=False)
+            Ell(ex - 0.6, 81.6, 1.2, 1.0).draw(d, fill=shade(hole, 1.0))
+        Poly([(40, 86.5), (38.4, 90.4), (41.6, 90.4)]).draw(d, fill=hole)
+        stroke(d, [(43.5, 75.5), (45.5, 78.5), (44.6, 80.6)], 0.55, shade(b, 1.6))
         for x in (37, 40, 43):
             stroke(d, [(x, 93.2), (x, 96)], 0.6, shade(b, 1.6))
+    elif f == 2:    # a great beast's two tusks arching up out of the sand, a jaw half buried between them
+        shaded([Limb([(30, 94), (24, 84), (23, 72), (28, 62), (34, 58)], [3.4, 3.2, 2.7, 2.0, 0.8]),
+                Limb([(50, 94), (57, 86), (59, 74), (56, 64), (50, 60)], [3.4, 3.2, 2.7, 2.0, 0.8])], sh=(1.4, 0.4), lw=1.05)
+        shaded([Poly([(32, 96.5), (34, 91.5), (46, 91.5), (48, 96.5), (40, 97.6)])], sh=(1.2, 0.6))
+        for x in (36.5, 40, 43.5):
+            cel(d, Poly([(x - 1.3, 92), (x, 89.2), (x + 1.3, 92)]), b, sh=None, line_color=ink(b), lw=0.5)
+        for (x, y) in ((25.5, 96.5), (55, 97)):
+            pebble(d, x, y, 2.4, 1.5, shade(b, 0.4))
+        for (y0, x0) in ((88, 26.4), (80, 24.2), (86, 54.2), (78, 56.6)):
+            stroke(d, [(x0 - 1.2, y0), (x0 + 1.4, y0 - 0.6)], 0.5, shade(b, 1.3))
     else:
-        bones = [Limb([(26, 93), (44, 87)], [1.7, 1.7]), Limb([(34, 96), (55, 91)], [1.7, 1.7]),
-                 Limb([(40, 84), (52, 96)], [1.6, 1.6])]
-        knobs = [Ell(x, y, 2.5, 2.3) for (x, y) in ((25.5, 92), (26.5, 94.5), (44.5, 86), (45, 88.5), (33.5, 95), (34.5, 97.5),
+        bones = [Limb([(26, 93), (44, 87)], [1.8, 1.8]), Limb([(34, 96), (55, 91)], [1.8, 1.8]),
+                 Limb([(40, 84), (52, 96)], [1.7, 1.7])]
+        knobs = [Ell(x, y, 2.6, 2.4) for (x, y) in ((25.5, 92), (26.5, 94.5), (44.5, 86), (45, 88.5), (33.5, 95), (34.5, 97.5),
                                                     (55.5, 90), (56, 92.5), (39, 83.5), (41.5, 83), (51.5, 97), (53.5, 95.5))]
-        blob(d, bones + knobs, b, sh=(0.8, 0.6), lw=1.0 * PROP_INK)
-        cel(d, Ell(30, 85, 5.2, 4.6), b, sh=(1.0, 0.8), lw=1.0)
-        cel(d, RRect(27.6, 87.6, 32.6, 91.2, 0.9), b, sh=None, lw=0.9)
+        shaded(bones + knobs, sh=(0.8, 0.6))
+        shaded([Ell(30, 85, 5.4, 4.8), RRect(27.6, 87.6, 32.6, 91.4, 0.9)], sh=(1.1, 0.8))
         for ex in (28.2, 31.9):
-            Ell(ex, 85.2, 1.2, 1.4).draw(d, fill=(70, 58, 80))
+            Ell(ex, 85.2, 1.3, 1.5).draw(d, fill=hole)
 
 
 # ---------------------------------------------------------------------------
@@ -3356,23 +4055,25 @@ MENHIR = (160, 162, 174)
 
 
 def _reeds(d, f, r):
-    """A clump of reeds at the water's edge: long blades, cattails standing over them, or the
-    plumes of the tall reed."""
+    """A clump of reeds at the water's edge: long blades lit down one side and in shade down the other, cattails
+    standing over them, fat and lit along their left, or the plumes of the tall reed. A clump of cattails, one bent by
+    the wind with a dragonfly on a blade, a thick bed of them, and the tall reed in plume."""
     shadow(d, 40, 95, 17, 6)
-    # blades: where each roots (from the middle), how far its tip leans, how tall, whether it has bent over
     blades = (
         ((-10, -9, 34, 0), (-6, -4, 49, 0), (-2, -1, 57, 0), (3, 3, 52, 0), (7, 8, 43, 0), (11, 12, 30, 0)),
-        ((-9, -11, 36, 1), (-5, -5, 47, 0), (-1, 0, 55, 0), (4, 4, 50, 0), (8, 7, 40, 0), (10, 13, 33, 1)),
-        ((-12, -10, 29, 0), (-8, -6, 41, 0), (-3, -2, 49, 0), (1, 1, 45, 0), (6, 5, 47, 0), (10, 9, 35, 0), (13, 13, 25, 0)),
+        ((-9, -4, 36, 1), (-5, 2, 47, 0), (-1, 6, 55, 0), (4, 9, 50, 0), (8, 12, 40, 1), (11, 15, 31, 1)),
+        ((-13, -11, 29, 0), (-9, -7, 41, 0), (-5, -3, 47, 0), (-1, 0, 52, 0), (3, 3, 45, 0), (7, 6, 48, 0), (10, 10, 37, 0),
+         (13, 14, 26, 0)),
         ((-9, -9, 37, 0), (-4, -3, 48, 0), (0, 1, 52, 0), (5, 5, 46, 0), (9, 11, 35, 1)),
     )[f]
     heads = (
         ((-3, -3, 67), (2, 4, 61), (7, 10, 50)),
-        ((0, -2, 65), (5, 6, 55)),
-        ((-7, -8, 55), (-1, 0, 62), (4, 5, 57), (9, 11, 46)),
+        ((-1, 5, 64), (5, 11, 56)),
+        ((-8, -9, 55), (-3, -3, 63), (1, 1, 58), (5, 6, 66), (10, 12, 49)),
         ((-6, -8, 60), (-1, -1, 68), (4, 6, 62)),
     )[f]
     parts = []
+    lits = []
     for (x0, lean, h, bent) in blades:
         pts = [(40 + x0, 96.5), (40 + x0 + lean * 0.3, 96 - h * 0.55), (40 + x0 + lean, 96 - h)]
         widths = [2.3, 2.0, 0.5]
@@ -3381,43 +4082,69 @@ def _reeds(d, f, r):
             pts.append((40 + x0 + lean + sgn * 7.0, 96 - h * 0.84))
             widths = [2.3, 2.0, 1.5, 0.4]
         parts.append(Limb(pts, widths, cap=False))
+        lits.append(pts)
     parts.append(Ell(40, 95.5, 13.5, 3.0))
-    # the stalks first, behind the blades
     for (x0, lean, h) in heads:
         cel(d, Limb([(40 + x0, 95), (40 + x0 + lean, 96 - h)], [0.9, 0.7], cap=False), shade(REED, 0.9), sh=None, lw=0.8)
-    blob(d, parts, REED, sh=(1.1, 0.3), lw=1.0 * PROP_INK)
-    for (x0, lean, h, bent) in blades[1::2]:
-        stroke(d, [(40 + x0 + lean * 0.08, 96 - h * 0.14), (40 + x0 + lean * 0.3, 96 - h * 0.52)], 0.6, shade(REED, 1.3))
+    lay = d.sub()
+    for p in parts:
+        p.draw(lay, fill=REED)
+    m = lay.sub()
+    for p in parts:
+        p.draw(m, fill=(255, 255, 255))
+    sh = lay.sub()
+    for p in parts:
+        p.draw(sh, fill=shade(REED, 1.0))
+    for p in parts:
+        p.shift(-1.1, 0.0).draw(sh, fill=CLEAR)
+    lay.merge(sh, clip=m)
+    hl = lay.sub()
+    for pts in lits[::2]:
+        stroke(hl, [(x - 0.9, y) for (x, y) in pts[:2]] + [((pts[1][0] + pts[2][0]) / 2.0 - 0.6, (pts[1][1] + pts[2][1]) / 2.0)], 0.55,
+               lit(REED, 0.7))
+    lay.merge(hl, clip=m)
+    _ring(lay, ink(REED), 1.0)
+    d.merge(lay)
     for (x0, lean, h) in heads:
         def on(t, x0=x0, lean=lean, h=h):
             return (40 + x0 + lean * t, 95 - (h - 1) * t)
         if f == 3:      # a plume: the tall reed's feathery head, hanging to one side
             sgn = 1 if lean >= 0 else -1
             tip = on(1.0)
-            plume = Limb([on(0.74), on(0.9), (tip[0] + sgn * 3.5, tip[1] - 1.0), (tip[0] + sgn * 8.0, tip[1] + 4.0)],
-                         [1.0, 2.6, 2.8, 0.6], cap=False)
-            cel(d, plume, (222, 198, 146), sh=(0.9, 0.5), lw=0.9)
-        else:           # a cattail: a brown head on its stalk, the stalk's tip standing out of it
-            cel(d, Limb([on(0.7), on(0.93)], [2.5, 2.5], cap=True, cap0=True), CATTAIL, sh=(1.0, 0.0), lw=0.9)
-            a, b = on(0.74), on(0.86)
-            stroke(d, [(a[0] - 1.0, a[1]), (b[0] - 1.0, b[1])], 0.6, lit(CATTAIL, 0.9))
+            plume = Limb([on(0.72), on(0.88), (tip[0] + sgn * 3.5, tip[1] - 1.2), (tip[0] + sgn * 8.5, tip[1] + 4.0)],
+                         [1.0, 3.0, 3.2, 0.6], cap=False)
+            cel(d, plume, (230, 206, 150), sh=(1.0, 0.6), hi=(0.6, 0.6), hi_tone=(250, 236, 200), lw=0.9)
+        else:           # a cattail: a fat brown head on its stalk, the stalk's tip standing out of it
+            cel(d, Limb([on(0.68), on(0.93)], [2.9, 2.9], cap=True, cap0=True), CATTAIL, sh=(1.2, 0.0), hi=(0.6, 0.0),
+                hi_tone=lit(CATTAIL, 0.7), lw=0.9)
+            stroke(d, [on(0.94), on(1.0)], 0.7, shade(REED, 0.9))
+    if f == 1:      # a dragonfly resting on the tallest blade
+        x, y = 40 - 1 + 6 * 0.62, 96 - 55 * 0.62
+        for s in (-1, 1):
+            Ell(x + s * 3.2, y - 1.6, 3.0, 1.2).draw(d, fill=(214, 240, 255, 200))
+            Ell(x + s * 2.8, y + 0.4, 2.6, 1.0).draw(d, fill=(214, 240, 255, 200))
+        stroke(d, [(x, y - 3.0), (x + 0.4, y + 5.0)], 1.2, (54, 120, 196))
+        Ell(x, y - 3.4, 1.1, 1.0).draw(d, fill=(40, 90, 160))
 
 
 def _stump_body(d, cx, top_y, rx, ry, base=95.5, bark=BARK, wood=STUMP_WOOD):
-    """A tree cut down: bark flaring into roots at its foot, the pale cut top with its rings."""
+    """A tree cut down: bark lit down its left and in shade down its right, in plates, flaring into roots at its foot,
+    the pale cut top with its rings and a crack."""
     left = [(cx - rx, top_y), (cx - rx - 0.6, base - 9.0), (cx - rx - 5.5, base - 0.5)]
     feet = [(cx - rx - 2.0, base + 1.2), (cx - rx * 0.45, base - 1.6), (cx - 1.0, base + 2.2), (cx + rx * 0.5, base - 1.4),
             (cx + rx + 2.4, base + 1.2)]
     right = [(cx + rx + 5.5, base - 0.5), (cx + rx + 0.6, base - 9.0), (cx + rx, top_y)]
     body = Poly(left + feet + right + arc_pts(cx, top_y, rx, ry, 0, -180, 10)[1:-1])
-    cel(d, body, bark, sh=(rx * 0.36, 0.0), lw=1.2)
-    for dx in (-0.6, -0.15, 0.35):
-        stroke(d, [(cx + dx * rx, top_y + ry + 2.5), (cx + dx * rx * 1.15, base - 4.0)], 0.7, shade(bark, 1.5))
-    cel(d, Ell(cx, top_y, rx, ry), wood, sh=None, lw=1.0)
-    for k in (0.68, 0.36):
+    cel(d, body, bark, sh=(rx * 0.42, 0.0), hi=(rx * 0.16, 0.0), hi_tone=lit(bark, 0.45), lw=1.2)
+    for dx in (-0.62, -0.2, 0.25, 0.62):
+        stroke(d, [(cx + dx * rx, top_y + ry + 2.5), (cx + dx * rx * 1.08 + 0.6, (top_y + base) / 2.0), (cx + dx * rx * 1.15, base - 4.0)],
+               0.7, shade(bark, 1.6))
+    cel(d, Ell(cx, top_y, rx, ry), wood, sh=None, hi=(rx * 0.12, ry * 0.2), hi_tone=lit(wood, 0.4), lw=1.0)
+    for k in (0.72, 0.46, 0.22):
         Ell(cx - 0.5, top_y, rx * k, ry * k).draw(d, fill=None, outline=shade(wood, 1.1), width=0.6)
     Ell(cx - 0.5, top_y, 1.1, 0.6).draw(d, fill=shade(wood, 1.6))
-    stroke(d, [(cx + rx * 0.3, top_y + 0.4), (cx + rx * 0.82, top_y + ry * 0.3)], 0.6, shade(wood, 1.6))
+    stroke(d, [(cx + rx * 0.3, top_y + 0.4), (cx + rx * 0.82, top_y + ry * 0.3)], 0.6, shade(wood, 1.8))
+    stroke(d, [(cx - rx * 0.96, top_y + 0.3), (cx - rx * 0.4, top_y - ry * 0.85)], 0.7, lit(wood, 0.6))
 
 
 def _toadstool(d, x, y, k, cap):
@@ -4706,40 +5433,37 @@ def _heather(d, f, r):
 
 
 def _maple(d, f, r):
-    """A maple: the round tree in the Hollow's colours, the brightest thing on its ground. A crown of
-    pumpkin orange, of russet red, of gold leaf; the fourth half bare, a few clumps left on its
-    branches. The Shogunate's blossom groves take it too."""
+    """A maple: the round tree in the Hollow's colours, the brightest thing on its ground, its crown in clumps whose
+    edges run in points as a maple's leaves do (`_crown`, pointed). A broad crown of pumpkin orange, a tall one of
+    russet red, a wide one of gold leaf, and one half bare, a clump of each colour left on the ends of its branches
+    and a few leaves lying at its foot. The Shogunate's blossom groves take it too."""
     shadow(d, 40, 94, 22, 8)
+    bark = mix(BARK, (110, 82, 70), 0.35)
     if f == 3:
         trunk, limbs = _bare_tree(d, 0, mix(BARK, (110, 82, 70), 0.4))
-        col = MAPLES[0]
         for k, (pts, ws) in enumerate(limbs[:4]):
             x, y = pts[-1]
-            rr = (8.0, 7.0, 7.4, 6.2)[k]
-            parts = [Ell(x, y, rr, rr * 0.82), Ell(x - rr * 0.6, y + rr * 0.45, rr * 0.62, rr * 0.55),
-                     Ell(x + rr * 0.6, y + rr * 0.4, rr * 0.58, rr * 0.5)]
-            blob(d, parts, (col, MAPLES[1], MAPLES[2], col)[k], sh=(1.8, 1.8), lw=1.1 * PROP_INK,
-                 regions=[(Ell(x - rr * 0.35, y - rr * 0.35, rr * 0.45, rr * 0.3), lit((col, MAPLES[1], MAPLES[2], col)[k], 0.55))])
+            rr = (8.6, 7.4, 7.8, 6.6)[k]
+            col = (MAPLES[0], MAPLES[1], MAPLES[2], MAPLES[0])[k]
+            _crown(d, [(x - rr * 0.35, y + rr * 0.25, rr * 0.75, rr * 0.6, 5), (x + rr * 0.4, y + rr * 0.3, rr * 0.7, rr * 0.55, 5),
+                       (x, y - rr * 0.15, rr * 0.8, rr * 0.66, 5)], col, depth=0.24, pointed=True, lw=1.15)
+        for (x, y, a, c) in ((26, 96, 20, MAPLES[1]), (53, 95, -30, MAPLES[2]), (47, 98, 60, MAPLES[0])):
+            _maple_leaf(d, x, y, a, 4.4, c, AUTUMN)
         return
-    trunk = Poly([(34.5, 96), (36.5, 88), (37.5, 66), (42.5, 66), (43.5, 88), (45.5, 96), (40, 97.5)])
-    cel(d, trunk, BARK, sh=(1.8, 0.0), lw=1.1)
-    layouts = (
-        [(40, 44, 26, 21), (24, 52, 13, 11), (56, 52, 13, 11), (30, 30, 15, 13), (50, 29, 16, 14), (40, 18, 12, 10)],
-        [(40, 46, 25, 20), (22, 50, 12, 11), (58, 50, 12, 11), (32, 28, 16, 14), (50, 31, 14, 12), (42, 17, 11, 9)],
-        [(40, 45, 26, 21), (25, 54, 12, 10), (55, 54, 13, 10), (28, 34, 14, 13), (52, 31, 16, 14), (38, 19, 13, 10)],
-    )
     col = MAPLES[f]
-    # the crown's edge in points, as a maple's leaves are, where a Henesys tree's is a soft ball
-    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
-    for (x, y, rx, ry) in layouts[f][1:]:
-        for a in (200, 250, 300, 340):
-            ax, ay = x + math.cos(math.radians(a)) * rx * 0.92, y + math.sin(math.radians(a)) * ry * 0.92
-            parts.append(Poly([(ax - 2.6, ay + 1.2), (ax + math.cos(math.radians(a)) * 4.2, ay + math.sin(math.radians(a)) * 4.2),
-                               (ax + 2.6, ay + 1.2)]))
-    hi = [(Ell(29, 30, 10, 7), lit(col, 0.6)), (Ell(40, 18, 6, 4), lit(col, 0.6)), (Ell(21, 48, 5, 4), lit(col, 0.45))]
-    blob(d, parts, col, sh=(4.0, 4.0), regions=hi, lw=1.3 * PROP_INK)
-    # (two leaves of another colour among the canopy's marks, as a maple turns unevenly, were a face)
-    _canopy_marks(d, [(47, 40, 5), (34, 48, 5), (55, 53, 4), (43, 26, 4)], shade(col, 1.1))
+    if f == 0:
+        _trunk(d, 40, 96, 62, 4.2, bark, lean=0.4, limbs=((28, 50, 2.0), (53, 48, 2.0)), knot=16)
+        clumps = [(40, 19, 16, 12, 9), (24, 33, 16, 13, 9), (56, 32, 16, 13, 9), (40, 38, 18, 13, 9),
+                  (20, 49, 13, 10, 7), (60, 48, 13, 10, 7), (40, 51, 20, 11, 10)]
+    elif f == 1:
+        _trunk(d, 40, 96, 63, 3.9, bark, lean=-0.8, limbs=((31, 48, 1.8), (50, 46, 1.8)))
+        clumps = [(40, 13, 13, 10, 8), (29, 25, 15, 12, 8), (51, 24, 15, 12, 8), (40, 35, 17, 12, 9),
+                  (24, 44, 13, 10, 7), (56, 43, 13, 10, 7), (40, 52, 18, 10, 9)]
+    else:
+        _trunk(d, 40, 96, 64, 4.5, bark, lean=0.3, limbs=((23, 55, 2.0), (57, 54, 2.0)), roots=4)
+        clumps = [(36, 26, 15, 12, 8), (52, 27, 14, 12, 8), (20, 40, 14, 11, 7), (60, 40, 14, 11, 7),
+                  (40, 41, 17, 12, 8), (14, 52, 9, 7, 6), (66, 52, 9, 7, 6), (30, 54, 16, 10, 8), (51, 55, 16, 10, 8)]
+    _crown(d, clumps, col, deep=shade(col, 1.15), depth=0.2, drop=0.18, pointed=True)
 
 
 def _pumpkins(d, f, r):
@@ -4881,88 +5605,91 @@ def _vine(d, x, y, ln, sway, col, leaves=True):
 
 
 def _jungle_tree(d, f, r):
-    """A great tree of the jungle, the canopy a wood of: a grey trunk on buttress roots that flare out to the
-    ground, a crown in three masses of deep green lit lime where the sun gets in, vines hanging from it. One
+    """A great tree of the jungle, the canopy a wood of: a grey trunk on buttress roots that flare out to the ground,
+    a crown of clumps (`_crown`) in deep green lit lime where the sun gets in, vines hanging from its underside. One
     has an orchid on its vine, one moss on its buttresses, one a parrot in its crown."""
     shadow(d, 40, 94, 25, 9)
     bark = JUNGLE_BARK
     flip = (1, -1, 1, -1)[f]
-    # the trunk, and the buttresses flaring from it to the ground
     trunk = Poly([(35.0, 95), (36.2, 80), (36.8, 58), (43.2, 58), (43.8, 80), (45.0, 95), (40, 96.5)])
     buttresses = [Poly([(37.0, 78), (26.0, 95.5), (31.5, 96.5), (38.5, 88)]),
                   Poly([(43.0, 78), (54.0, 95.5), (48.5, 96.5), (41.5, 88)]),
                   Poly([(39.0, 84), (38.0, 98.0), (42.5, 98.0), (41.0, 84)])]
-    blob(d, [trunk] + buttresses, bark, sh=(1.8, 0.4), lw=1.15 * PROP_INK,
-         regions=[(Poly([(37.8, 60), (39.0, 60), (38.6, 92), (37.2, 92)]), lit(bark, 0.4))])
+    blob(d, [trunk] + buttresses, bark, sh=(2.2, 0.4), lw=1.15 * PROP_INK,
+         regions=[(Poly([(37.6, 60), (39.2, 60), (38.8, 92), (37.0, 92)]), lit(bark, 0.5)),
+                  (Poly([(28.5, 94.5), (37.6, 81), (38.4, 83), (30.5, 95.5)]), lit(bark, 0.35))])
+    for (x0, y0, y1) in ((40.8, 62, 90), (38.6, 66, 84)):
+        stroke(d, [(x0, y0), (x0 + 0.5, (y0 + y1) / 2.0), (x0 - 0.2, y1)], 0.55, shade(bark, 1.6))
     if f == 1:   # moss on the buttresses
         for (x, y) in ((29.5, 93.0), (50.5, 93.0), (36.0, 72.0)):
             blob(d, [Ell(x, y, 3.6, 1.8), Ell(x + 1.8 * flip, y - 1.0, 2.2, 1.4)], JUNGLE_LIME, sh=None, line=False)
-    # the crown: three masses, the top one over the two
-    layouts = (
-        ((25, 52, 15, 12), (55, 50, 15, 12), (40, 35, 20, 16)),
-        ((26, 50, 15, 12), (54, 53, 15, 11), (41, 34, 21, 15)),
-        ((24, 51, 15, 11), (56, 49, 15, 13), (39, 36, 20, 16)),
-        ((25, 53, 15, 11), (54, 48, 15, 12), (42, 34, 20, 15)),
+    clumps = (
+        [(40, 27, 14, 10), (26, 35, 13, 10), (54, 34, 13, 10), (40, 39, 16, 11), (19, 48, 9, 8), (61, 47, 9, 8),
+         (30, 51, 13, 9), (50, 51, 13, 9)],
+        [(41, 26, 14, 10), (27, 34, 13, 10), (55, 36, 13, 10), (41, 41, 15, 11), (19, 47, 9, 8), (61, 50, 9, 8),
+         (29, 51, 12, 9), (52, 53, 12, 8)],
+        [(38, 28, 14, 10), (25, 36, 13, 10), (53, 33, 14, 10), (39, 40, 16, 11), (18, 49, 9, 8), (62, 46, 9, 8),
+         (28, 52, 13, 9), (52, 50, 13, 9)],
+        [(42, 26, 14, 10), (28, 35, 13, 10), (55, 34, 13, 10), (41, 40, 15, 11), (20, 49, 9, 8), (61, 48, 9, 8),
+         (31, 52, 13, 9), (53, 51, 12, 9)],
     )[f]
-    for k, (x, y, rx, ry) in enumerate(layouts):
-        parts = [Ell(x, y, rx, ry), Ell(x - rx * 0.55, y + ry * 0.35, rx * 0.55, ry * 0.6),
-                 Ell(x + rx * 0.55, y + ry * 0.3, rx * 0.55, ry * 0.6)]
-        # a scalloped edge along the bottom, leaves in clumps
-        for a in (30, 70, 110, 150):
-            ax, ay = x + math.cos(math.radians(a)) * rx * 0.86, y + math.sin(math.radians(a)) * ry * 0.86
-            parts.append(Ell(ax, ay, rx * 0.26, ry * 0.3))
-        col = JUNGLE if k < 2 else lit(JUNGLE, 0.15)
-        hi = [(Ell(x - rx * 0.3, y - ry * 0.45, rx * 0.5, ry * 0.32), mix(col, JUNGLE_LIME, 0.55)),
-              (Ell(x + rx * 0.2, y - ry * 0.6, rx * 0.25, ry * 0.18), mix(col, JUNGLE_LIME, 0.75))]
-        blob(d, parts, col, sh=(4.2, 4.2), tone=JUNGLE_DEEP, regions=hi, lw=1.3 * PROP_INK)
-        _canopy_marks(d, [(x + rx * 0.25, y + ry * 0.1, 4), (x - rx * 0.35, y + ry * 0.25, 3.5)], shade(col, 1.0))
-    # vines hanging from the crown's underside
+
+    def parrot(L):
+        if f == 3:
+            x, y = 28, 42
+            body = (226, 52, 44)
+            blob(L, [Ell(x, y, 3.2, 4.4), Ell(x + 0.4, y - 4.4, 2.6, 2.4)], body, sh=(0.6, 0.6), lw=0.8)
+            cel(L, Limb([(x - 0.5, y + 3.0), (x - 1.5, y + 9.5)], [1.6, 0.8], cap=True), (40, 110, 210), sh=None, lw=0.6)
+            Poly([(x + 2.6, y - 4.8), (x + 5.0, y - 3.8), (x + 2.6, y - 3.0)]).draw(L, fill=(250, 214, 80))
+            Ell(x + 1.2, y - 5.2, 0.6, 0.6).draw(L, fill=(255, 255, 255))
+            Ell(x - 1.4, y + 0.6, 1.8, 2.6).draw(L, fill=(244, 180, 26))
+    _crown(d, clumps, JUNGLE, lit_col=JUNGLE_LIME, deep=JUNGLE_DEEP, depth=0.2, extra=parrot)
     vine = mix(JUNGLE_DEEP, (60, 120, 50), 0.4)
-    for (x, y, ln, sway) in (((18, 59, 19, 2.5), (62, 57, 16, -2.0)), ((20, 57, 15, 2.0), (60, 60, 20, -3.0)),
-                             ((18, 58, 20, 3.0), (63, 56, 13, -1.5)), ((21, 60, 17, 2.0), (61, 56, 18, -2.5)))[f]:
+    for (x, y, ln, sway) in (((18, 54, 19, 2.5), (61, 54, 16, -2.0)), ((19, 53, 15, 2.0), (61, 57, 20, -3.0)),
+                             ((18, 55, 20, 3.0), (62, 53, 13, -1.5)), ((20, 56, 17, 2.0), (60, 55, 18, -2.5)))[f]:
         _vine(d, x, y, ln, sway, vine)
     if f == 0:   # an orchid on the left vine
-        x, y = 18 + 2.5 * 0.9, 59 + 19 * 0.62
+        x, y = 18 + 2.5 * 0.9, 54 + 19 * 0.62
         bloom(d, x, y, GIANT_FLOWERS[0], 1.35, center=(255, 236, 160))
-    if f == 3:   # a parrot in the crown
-        x, y = 31, 44
-        body = (226, 52, 44)
-        blob(d, [Ell(x, y, 3.2, 4.4), Ell(x + 0.4, y - 4.4, 2.6, 2.4)], body, sh=(0.6, 0.6), lw=0.8)
-        cel(d, Limb([(x - 0.5, y + 3.0), (x - 1.5, y + 9.5)], [1.6, 0.8], cap=True), (40, 110, 210), sh=None, lw=0.6)
-        Poly([(x + 2.6, y - 4.8), (x + 5.0, y - 3.8), (x + 2.6, y - 3.0)]).draw(d, fill=(250, 214, 80))
-        Ell(x + 1.2, y - 5.2, 0.6, 0.6).draw(d, fill=(255, 255, 255))
-        Ell(x - 1.4, y + 0.6, 1.8, 2.6).draw(d, fill=(244, 180, 26))
 
 
 def _mangrove(d, f, r):
-    """A mangrove: a small round crown on a short trunk raised on a cage of stilt roots, arching down to the
-    mud or into a pool's edge, where it stands (the generator puts it there: realm_places._rim)."""
+    """A mangrove: a small round crown of clumps (`_crown`) on a short trunk raised on a cage of stilt roots, arching
+    down to the mud or into a pool's edge, where it stands (the generator puts it there: realm_places._rim), the roots
+    lit along their tops. One has aerial roots hanging from a limb, one a mud crab on a root, one is lopsided."""
     shadow(d, 40, 95, 19, 7)
     root = MANGROVE_ROOT
     flip = (1, -1, 1, -1)[f]
-    # the stilt roots: arching from the trunk's foot, high over the ground, down to it all round
     spans = ((-19, 0.0), (-11, 1.0), (-4, 0.4), (5, 0.8), (12, 0.2), (19, 1.0))
-    parts = [Poly([(37.8, 76), (38.3, 60), (41.7, 60), (42.2, 76)])]
+    parts = [Poly([(37.6, 76), (38.3, 58), (41.7, 58), (42.4, 76)])]
+    tops = []
     for (dx, lift) in spans:
         dx *= flip
         top = (40 + dx * 0.1, 75.5)
         knee = (40 + dx * 0.55, 72.0 - lift * 2.5)
         foot = (40 + dx, 95.5 - abs(dx) * 0.12)
-        parts.append(Limb([top, knee, foot], [1.4, 1.2, 1.0], cap=True))
-    blob(d, parts, root, sh=(0.8, 0.3), lw=0.85 * PROP_INK)
-    # the crown
+        parts.append(Limb([top, knee, foot], [1.5, 1.3, 1.1], cap=True))
+        tops.append((top, knee, foot))
+    blob(d, parts, root, sh=(0.9, 0.4), lw=0.85 * PROP_INK)
+    for (top, knee, foot) in tops:
+        stroke(d, [(top[0], top[1] - 0.6), (knee[0], knee[1] - 0.7), ((knee[0] + foot[0]) / 2.0 - 0.4, (knee[1] + foot[1]) / 2.0)],
+               0.5, lit(root, 0.6))
     col = MANGROVE_LEAF
-    layouts = (((40, 45, 18, 14), (28, 51, 9, 7), (52, 50, 10, 8), (40, 33, 12, 9)),
-               ((40, 47, 17, 13), (29, 53, 9, 7), (51, 52, 9, 7), (38, 35, 11, 9)),
-               ((40, 46, 19, 13), (27, 50, 8, 7), (53, 51, 10, 7), (42, 34, 12, 8)),
-               ((40, 45, 17, 14), (30, 52, 10, 7), (51, 49, 9, 8), (39, 32, 11, 9)))[f]
-    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts]
-    hi = [(Ell(33, 36, 8, 5), lit(col, 0.6)), (Ell(46, 32, 4, 3), lit(col, 0.7))]
-    blob(d, parts, col, sh=(3.2, 3.2), regions=hi, lw=1.25 * PROP_INK)
-    _canopy_marks(d, [(46, 46, 4), (34, 50, 3.5)], shade(col, 1.0))
+    clumps = (((40, 33, 13, 10), (28, 44, 12, 9), (52, 43, 12, 9), (40, 50, 15, 8)),
+              ((39, 35, 13, 10), (28, 45, 11, 9), (51, 46, 12, 9), (40, 51, 14, 8)),
+              ((41, 34, 14, 10), (27, 44, 11, 9), (54, 44, 12, 9), (40, 51, 16, 8)),
+              ((36, 32, 14, 10), (25, 44, 12, 9), (50, 43, 12, 9), (40, 51, 14, 8), (59, 50, 8, 6)))[f]
+    _crown(d, [c + (7,) for c in clumps], col, depth=0.15)
     if f == 2:   # aerial roots hanging from a limb
-        for (x, ln) in ((26.5, 14.0), (29.0, 18.0)):
-            stroke(d, [(x, 54), (x + 0.4, 54 + ln * 0.5), (x - 0.2, 54 + ln)], 0.9, shade(root, 0.6))
+        for (x, ln) in ((25.5, 14.0), (28.0, 18.0)):
+            stroke(d, [(x, 55), (x + 0.4, 55 + ln * 0.5), (x - 0.2, 55 + ln)], 1.0, shade(root, 0.6))
+    if f == 1:   # a mud crab on a root
+        x, y = (40 + 11 * 0.55 * flip, 71.0 - 2.5)
+        cel(d, Ell(x, y - 1.6, 2.8, 1.8), (200, 84, 60), sh=(0.6, 0.5), lw=0.6)
+        for s in (-1, 1):
+            stroke(d, [(x + s * 2.4, y - 2.4), (x + s * 3.8, y - 3.6)], 0.8, (200, 84, 60))
+        Ell(x - 0.8, y - 3.2, 0.5, 0.5).draw(d, fill=(30, 20, 20))
+        Ell(x + 0.8, y - 3.2, 0.5, 0.5).draw(d, fill=(30, 20, 20))
 
 
 def _blackwater(d, f, r):
@@ -4999,74 +5726,94 @@ def _blackwater(d, f, r):
 
 
 def _giant_flower(d, f, r):
-    """A flower as tall as a character, in the Tangle's glades: a magenta orchid, an orange hibiscus, a gold
-    one and a blue one, each a big bloom on a stem with two broad leaves; the brightest things in the zone,
-    and few."""
+    """A flower as tall as a character, in the Tangle's glades: a magenta orchid, an orange hibiscus, a gold one and a
+    blue bell, each a big bloom on a stem with two broad leaves, its petals lit along their upper left and in shade
+    toward the heart, veined; the brightest things in the zone, and few."""
     shadow(d, 40, 95, 15, 5)
     col = GIANT_FLOWERS[f]
     stem = (74, 150, 64)
     lean = (3.0, -2.5, 2.0, -3.0)[f]
     top_x, top_y = 40 + lean, 42.0
-    cel(d, Limb([(40, 96), (40 + lean * 0.3, 78), (40 + lean * 0.8, 60), (top_x, top_y + 8)], [2.8, 2.5, 2.2, 2.0], cap=True),
-        stem, sh=(1.0, 0.0), lw=0.9)
-    leaf(d, 40 + lean * 0.3, 84, 205, 19.0, 9.0, mix(stem, JUNGLE, 0.3))
-    leaf(d, 40 + lean * 0.5, 72, -25, 17.0, 8.0, mix(stem, JUNGLE_LIME, 0.25))
+    cel(d, Limb([(40, 96), (40 + lean * 0.3, 78), (40 + lean * 0.8, 60), (top_x, top_y + 8)], [2.9, 2.6, 2.3, 2.1], cap=True),
+        stem, sh=(1.1, 0.0), hi=(0.5, 0.0), hi_tone=lit(stem, 0.6), lw=0.9)
+    leaf(d, 40 + lean * 0.3, 84, 205, 20.0, 9.5, mix(stem, JUNGLE, 0.3))
+    leaf(d, 40 + lean * 0.5, 72, -25, 18.0, 8.5, mix(stem, JUNGLE_LIME, 0.25))
+    vein = shade(col, 1.0)
     if f == 0:   # an orchid: three sepals behind, two broad petals, a lip with a pale throat
-        sepals = [Ell(top_x + math.cos(math.radians(a)) * 10.0, top_y + math.sin(math.radians(a)) * 8.0, 7.0, 4.6)
+        sepals = [Ell(top_x + math.cos(math.radians(a)) * 10.5, top_y + math.sin(math.radians(a)) * 8.5, 7.4, 4.8)
                   for a in (215, 270, 325)]
-        blob(d, sepals, shade(col, 0.3), sh=(1.0, 1.0), lw=1.0 * PROP_INK)
-        petals = [Ell(top_x - 8.6, top_y + 1.0, 8.4, 6.4), Ell(top_x + 8.6, top_y + 1.0, 8.4, 6.4)]
-        blob(d, petals, col, sh=(1.4, 1.4), regions=[(Ell(top_x - 10.0, top_y - 1.6, 4.0, 2.4), lit(col, 0.5)),
-                                                        (Ell(top_x + 7.4, top_y - 1.6, 4.0, 2.4), lit(col, 0.5))],
+        blob(d, sepals, shade(col, 0.3), sh=(1.2, 1.2), lw=1.0 * PROP_INK)
+        petals = [Ell(top_x - 9.0, top_y + 1.0, 8.8, 6.8), Ell(top_x + 9.0, top_y + 1.0, 8.8, 6.8)]
+        blob(d, petals, col, sh=(1.6, 1.6), regions=[(Ell(top_x - 10.6, top_y - 1.8, 4.4, 2.6), lit(col, 0.6)),
+                                                        (Ell(top_x + 7.6, top_y - 1.8, 4.2, 2.4), lit(col, 0.5))],
              lw=1.0 * PROP_INK)
-        lip = Poly(arc_pts(top_x, top_y + 3.0, 6.4, 7.6, 0, 180, 12) + [(top_x - 6.4, top_y + 3.0)])
-        cel(d, lip, lit(col, 0.35), sh=(0.8, 0.8), regions=[(Ell(top_x, top_y + 5.6, 3.0, 2.4), (255, 236, 244)),
-                                                           (Ell(top_x, top_y + 4.6, 1.5, 1.2), (255, 214, 90))], lw=0.9)
+        for s in (-1, 1):
+            for a in (-20, 0, 20):
+                ar = math.radians(a)
+                stroke(d, [(top_x + s * 3.0, top_y + 1.5), (top_x + s * (3.0 + 10 * math.cos(ar)), top_y + 1.5 + 6 * math.sin(ar))],
+                       0.45, vein)
+        lip = Poly(arc_pts(top_x, top_y + 3.0, 6.8, 8.0, 0, 180, 12) + [(top_x - 6.8, top_y + 3.0)])
+        cel(d, lip, lit(col, 0.35), sh=(0.9, 0.9), regions=[(Ell(top_x, top_y + 5.8, 3.2, 2.6), (255, 236, 244)),
+                                                           (Ell(top_x, top_y + 4.8, 1.6, 1.3), (255, 214, 90))], lw=0.9)
+        for k in (-1.2, 0.0, 1.2):
+            Ell(top_x + k, top_y + 7.4, 0.45, 0.45).draw(d, fill=shade(col, 0.6))
     elif f == 1:   # a hibiscus: five broad petals, a dark eye, a long stamen
-        petals = [Ell(top_x + math.cos(math.radians(-90 + k * 72)) * 8.6, top_y + math.sin(math.radians(-90 + k * 72)) * 6.8,
-                      8.0, 6.4) for k in range(5)]
-        blob(d, petals, col, sh=(1.6, 1.6), regions=[(Ell(top_x, top_y, 4.6, 3.6), shade(col, 0.9)),
-                                                    (Ell(top_x - 6.0, top_y - 5.0, 4.0, 2.4), lit(col, 0.5))],
+        petals = [Ell(top_x + math.cos(math.radians(-90 + k * 72)) * 9.0, top_y + math.sin(math.radians(-90 + k * 72)) * 7.2,
+                      8.4, 6.8) for k in range(5)]
+        blob(d, petals, col, sh=(1.8, 1.8), regions=[(Ell(top_x, top_y, 5.0, 4.0), shade(col, 1.0)),
+                                                    (Ell(top_x - 6.2, top_y - 5.4, 4.4, 2.6), lit(col, 0.6)),
+                                                    (Ell(top_x - 9.0, top_y + 2.0, 3.0, 2.0), lit(col, 0.45))],
              lw=1.0 * PROP_INK)
+        for k in range(5):
+            a = math.radians(-90 + k * 72 + 36)
+            stroke(d, [(top_x + math.cos(a) * 4.0, top_y + math.sin(a) * 3.2), (top_x + math.cos(a) * 12.5, top_y + math.sin(a) * 10.0)],
+                   0.6, vein)
         cel(d, Limb([(top_x, top_y), (top_x + 6.0, top_y - 8.5)], [1.2, 0.9], cap=True), (255, 222, 120), sh=None, lw=0.6)
-        Ell(top_x + 6.2, top_y - 9.0, 1.8, 1.5).draw(d, fill=(255, 196, 60))
+        for (dx, dy) in ((6.2, -9.0), (4.6, -9.6), (7.4, -7.8)):
+            Ell(top_x + dx, top_y + dy, 1.2, 1.0).draw(d, fill=(255, 196, 60))
     elif f == 2:   # a gold one: a ring of round petals about a dark heart, as a sunflower's
-        petals = [Ell(top_x + math.cos(math.radians(k * 36)) * 8.8, top_y + math.sin(math.radians(k * 36)) * 7.0, 4.6, 3.6)
-                  for k in range(10)]
-        blob(d, petals, col, sh=(1.2, 1.2), regions=[(Ell(top_x - 6.0, top_y - 4.6, 4.0, 2.4), lit(col, 0.6))],
+        petals = [Ell(top_x + math.cos(math.radians(k * 30)) * 9.6, top_y + math.sin(math.radians(k * 30)) * 7.6, 4.4, 3.4)
+                  for k in range(12)]
+        blob(d, petals, col, sh=(1.3, 1.3), regions=[(Ell(top_x - 6.4, top_y - 5.0, 4.4, 2.6), lit(col, 0.6))],
              lw=1.0 * PROP_INK)
-        cel(d, Ell(top_x, top_y, 5.4, 4.4), (128, 74, 34), sh=(1.0, 1.0), regions=[(Ell(top_x - 1.4, top_y - 1.2, 2.0, 1.4),
+        for k in range(12):
+            a = math.radians(k * 30)
+            stroke(d, [(top_x + math.cos(a) * 6.6, top_y + math.sin(a) * 5.2), (top_x + math.cos(a) * 11.8, top_y + math.sin(a) * 9.4)],
+                   0.45, vein)
+        cel(d, Ell(top_x, top_y, 6.0, 4.8), (128, 74, 34), sh=(1.2, 1.2), regions=[(Ell(top_x - 1.6, top_y - 1.4, 2.2, 1.5),
                                                                                    (176, 112, 56))], lw=0.8)
+        for (dx, dy) in ((-2, -1), (1.5, -2), (2.5, 1), (-1, 2), (0, 0)):
+            Ell(top_x + dx, top_y + dy, 0.6, 0.5).draw(d, fill=(84, 46, 24))
     else:   # a blue bell, its mouth scalloped and its heart gold
-        bell = Poly(arc_pts(top_x, top_y + 2.0, 10.4, 12.0, 180, 360, 16) +
-                    [(top_x + 11.0, top_y + 3.6), (top_x + 6.6, top_y + 6.4), (top_x + 2.2, top_y + 4.0),
-                     (top_x - 2.2, top_y + 6.4), (top_x - 6.6, top_y + 4.0), (top_x - 11.0, top_y + 5.6)])
-        cel(d, bell, col, sh=(2.2, 1.4), hi=(1.2, 1.2), hi_tone=lit(col, 0.6),
-            regions=[(Ell(top_x - 4.0, top_y - 5.0, 3.6, 2.6), lit(col, 0.7))], lw=1.0 * PROP_INK)
-        Ell(top_x + 1.2, top_y + 5.0, 1.8, 1.4).draw(d, fill=(255, 226, 120))
+        bell = Poly(arc_pts(top_x, top_y + 2.0, 10.8, 12.6, 180, 360, 16) +
+                    [(top_x + 11.4, top_y + 3.6), (top_x + 6.8, top_y + 6.6), (top_x + 2.2, top_y + 4.0),
+                     (top_x - 2.2, top_y + 6.6), (top_x - 6.8, top_y + 4.0), (top_x - 11.4, top_y + 5.8)])
+        cel(d, bell, col, sh=(2.4, 1.6), hi=(1.3, 1.3), hi_tone=lit(col, 0.6),
+            regions=[(Ell(top_x - 4.2, top_y - 5.4, 3.8, 2.8), lit(col, 0.8))], lw=1.0 * PROP_INK)
+        for k in (-6.0, -2.0, 2.0, 6.0):
+            stroke(d, [(top_x + k * 0.4, top_y - 9.0), (top_x + k * 0.9, top_y + 1.0), (top_x + k * 1.05, top_y + 4.5)], 0.5, vein)
+        Ell(top_x + 1.2, top_y + 5.0, 1.9, 1.5).draw(d, fill=(255, 226, 120))
+        cel(d, Ell(top_x - 3.4, top_y - 7.0, 1.3, 1.1), (226, 244, 255), sh=None, line_color=shade(col, 0.6), lw=0.4)
 
 
 def _glowcap(d, f, r):
-    """Glowing toadstools in a cluster, the Tangle's lamps: pale stems under round caps of cyan-green, a
-    paler glow at their tops and spots of white light, which light the ground round them in the game
-    (TerrainPainter). Three together, a fan of them on a rotten stump, two big and a little one, a ring."""
+    """Glowing toadstools in a cluster, the Tangle's lamps: fat pale stems under domed caps of cyan-green (`_shroom`),
+    their spots white light, a soft glow round them, which light the ground round them in the game (TerrainPainter).
+    Three together, a fan of them on a rotten stump, two big and a little one, a ring. Smooth brims and no faces: the
+    Sporeling is violet."""
     shadow(d, 40, 95, 15, 5)
     cap = GLOWCAP
     if f == 1:
         _stump_body(d, 40, 80.0, 9.5, 4.0)
-    sets = (((32, 93, 5.6, 1.0), (43, 91, 7.4, 1.25), (51, 95, 4.4, 0.8)),
-            ((34, 79, 4.6, 0.85), (41, 76, 5.6, 1.0), (47, 80, 4.2, 0.8)),
-            ((35, 92, 7.6, 1.3), (47, 93, 6.4, 1.1), (54, 96, 3.6, 0.7)),
-            ((30, 95, 4.0, 0.75), (38, 90, 5.0, 0.9), (46, 92, 4.6, 0.85), (52, 96, 3.6, 0.7)))[f]
+    sets = (((32, 93, 5.8, 1.0), (43, 91, 7.6, 1.25), (51, 95, 4.6, 0.8)),
+            ((34, 79, 4.8, 0.85), (41, 76, 5.8, 1.0), (47, 80, 4.4, 0.8)),
+            ((35, 92, 7.8, 1.3), (47, 93, 6.6, 1.1), (54, 96, 3.8, 0.7)),
+            ((30, 95, 4.2, 0.75), (38, 90, 5.2, 0.9), (46, 92, 4.8, 0.85), (52, 96, 3.8, 0.7)))[f]
+    for (x, foot, rad, k) in sets:
+        glow(d, x, foot - rad * 2.3, rad * 1.9, (150, 255, 220), strength=0.55, squash=0.85)
     for (x, foot, rad, k) in sorted(sets, key=lambda s: s[1]):
-        h = rad * 2.1
-        cel(d, Poly([(x - rad * 0.24, foot), (x - rad * 0.2, foot - h), (x + rad * 0.2, foot - h), (x + rad * 0.24, foot)]),
-            GLOWCAP_STEM, sh=(0.6, 0.0), lw=0.7)
-        dome = Poly(arc_pts(x, foot - h, rad, rad * 0.9, 180, 360, 14) + arc_pts(x, foot - h, rad, rad * 0.26, 0, 180, 8)[1:-1])
-        spots_ = [(Ell(x - rad * 0.35, foot - h - rad * 0.5, rad * 0.22, rad * 0.16), (236, 255, 248)),
-                  (Ell(x + rad * 0.3, foot - h - rad * 0.3, rad * 0.16, rad * 0.12), (236, 255, 248))]
-        cel(d, dome, cap, sh=(rad * 0.18, rad * 0.12), tone=shade(cap, 0.35), hi=(0.6, 0.6), hi_tone=lit(cap, 0.8),
-            regions=spots_, line_color=mix(ink(cap), (20, 80, 70), 0.4), lw=0.9)
+        _shroom(d, x, foot, rad, rad * 0.95, rad * 0.25, rad * 2.0, cap, (236, 255, 248), stem_col=GLOWCAP_STEM,
+                skirt=rad > 5.5, spots_at=((-0.42, -0.5, 0.2), (0.25, -0.7, 0.15), (0.5, -0.28, 0.12)), lw=0.95)
 
 
 # ---------------------------------------------------------------------------
@@ -5175,43 +5922,53 @@ def _star_paving(d, f, r):
 
 
 def _nest(d, f, r):
-    """A roc's nest on the eyries' earth, a cell across and low: a ring of sticks laid crossing one another round
-    a hollow lined with down; two great eggs in it, broken shell, nothing, a feather or two caught in it. Hollow
-    and low, its sticks drawn as sticks, so a nest never reads as a bush."""
+    """A roc's nest on the eyries' earth, a cell across and low: a ring of sticks laid crossing one another round a
+    hollow lined with down, each stick lit along its top; two great speckled eggs in it, broken shell, nothing but its
+    down and a pebble, a feather or two caught in it. Drawn as sticks and hollow, so a nest never reads as a bush, and
+    with no chick in it: the Aerie's Roc Hatchling is the one that has hatched."""
     shadow(d, 40, 94, 22, 7)
     stick = NEST_STICK
     cx, cy = 40.0, 88.0
-    # the ring, its hollow, the down lining it
-    blob(d, [Ell(cx, cy, 19.0, 8.2), Ell(cx - 6.0, cy + 1.2, 10.0, 6.0), Ell(cx + 6.5, cy + 0.8, 10.0, 6.0)], stick,
-         sh=(1.6, 1.4), tone=shade(stick, 0.6), lw=1.0 * PROP_INK)
-    Ell(cx, cy - 1.2, 13.0, 4.8).draw(d, fill=shade(stick, 1.4))
-    Ell(cx + 0.6, cy - 0.6, 11.0, 3.8).draw(d, fill=NEST_DOWN)
-    Ell(cx - 2.0, cy - 1.6, 6.0, 1.8).draw(d, fill=lit(NEST_DOWN, 0.5))
-    # what is in it
+    blob(d, [Ell(cx, cy, 19.5, 8.6), Ell(cx - 6.0, cy + 1.2, 10.5, 6.2), Ell(cx + 6.5, cy + 0.8, 10.5, 6.2)], stick,
+         sh=(1.8, 1.6), tone=shade(stick, 0.7), lw=1.0 * PROP_INK)
+    Ell(cx, cy - 1.2, 13.4, 5.0).draw(d, fill=shade(stick, 1.5))
+    Ell(cx + 0.6, cy - 0.6, 11.4, 4.0).draw(d, fill=NEST_DOWN)
+    Ell(cx - 2.0, cy - 1.6, 6.4, 1.9).draw(d, fill=lit(NEST_DOWN, 0.5))
+    # the sticks along its back, behind what is in it
+    for (a0, a1, rad) in ((200, 250, 1.0), (235, 285, 0.95), (275, 325, 1.0), (310, 355, 0.95)):
+        p0 = (cx + math.cos(math.radians(a0)) * 17.5 * rad, cy + math.sin(math.radians(a0)) * 7.2 * rad)
+        p1 = (cx + math.cos(math.radians(a1)) * 17.5 * rad, cy + math.sin(math.radians(a1)) * 7.2 * rad)
+        stroke(d, [p0, p1], 1.3, shade(stick, 1.1))
+        stroke(d, [(p0[0], p0[1] - 0.6), (p1[0], p1[1] - 0.6)], 0.6, lit(stick, 0.5))
     if f == 0:      # two great eggs, speckled
-        for (x, y, rx, ry) in ((cx - 4.2, cy - 3.6, 3.8, 4.8), (cx + 3.6, cy - 2.8, 3.5, 4.4)):
-            cel(d, Ell(x, y, rx, ry), EGG, sh=(1.0, 0.8), hi=(0.8, 0.8), hi_tone=(255, 252, 242), lw=0.8)
-            for (ox, oy) in ((-1.2, -1.4), (1.0, 0.6), (-0.4, 1.8)):
-                Ell(x + ox, y + oy, 0.55, 0.45).draw(d, fill=(170, 150, 120))
+        for (x, y, rx, ry) in ((cx - 4.8, cy - 4.6, 5.0, 6.4), (cx + 4.4, cy - 3.6, 4.6, 5.8)):
+            cel(d, Ell(x, y, rx, ry), EGG, sh=(1.2, 1.0), hi=(0.9, 0.9), hi_tone=(255, 252, 242), lw=0.85)
+            for (ox, oy) in ((-1.2, -1.6), (1.1, 0.6), (-0.4, 2.0), (1.4, -2.2)):
+                Ell(x + ox, y + oy, 0.6, 0.5).draw(d, fill=(170, 150, 120))
+            Ell(x - rx * 0.4, y - ry * 0.5, rx * 0.22, ry * 0.18).draw(d, fill=(255, 255, 255))
     elif f == 1:    # broken shell
-        for (x, y, flip) in ((cx - 4.0, cy - 2.2, 1), (cx + 4.4, cy - 1.6, -1)):
-            shell = Poly([(x - 3.6 * flip, y + 1.2), (x - 3.4 * flip, y - 1.6), (x - 2.0 * flip, y - 0.4), (x - 0.8 * flip, y - 2.6),
-                          (x + 0.6 * flip, y - 0.6), (x + 2.0 * flip, y - 2.2), (x + 3.2 * flip, y + 1.2), (x, y + 2.4)])
-            cel(d, shell, EGG, sh=(0.6, 0.6), lw=0.7)
-    elif f == 3:    # a feather or two
-        for (x, y, a, ln) in ((cx - 3.0, cy - 2.4, -18, 11.0), (cx + 5.0, cy - 1.2, 200, 8.5)):
-            leaf(d, x, y, a, ln, 2.6, (236, 236, 244), vein=True)
-    # the sticks: crossing one another round the ring, in front of the hollow and along its back
-    for (a0, a1, rad) in ((200, 250, 1.0), (235, 285, 0.95), (275, 325, 1.0), (310, 355, 0.95), (345, 25, 1.0),
-                          (20, 70, 0.96), (55, 105, 1.0), (95, 140, 0.95), (130, 175, 1.0), (160, 210, 0.96)):
-        p0 = (cx + math.cos(math.radians(a0)) * 17.0 * rad, cy + math.sin(math.radians(a0)) * 7.0 * rad)
-        p1 = (cx + math.cos(math.radians(a1)) * 17.0 * rad, cy + math.sin(math.radians(a1)) * 7.0 * rad)
-        stroke(d, [p0, p1], 1.1, shade(stick, 1.1))
-        stroke(d, [(p0[0], p0[1] - 0.6), (p1[0], p1[1] - 0.6)], 0.6, lit(stick, 0.4))
-    # a stick or two sticking out of it
+        for (x, y, flip) in ((cx - 4.0, cy - 2.4, 1), (cx + 4.6, cy - 1.8, -1)):
+            shell = Poly([(x - 3.8 * flip, y + 1.2), (x - 3.6 * flip, y - 1.8), (x - 2.0 * flip, y - 0.4), (x - 0.8 * flip, y - 2.8),
+                          (x + 0.6 * flip, y - 0.6), (x + 2.0 * flip, y - 2.4), (x + 3.4 * flip, y + 1.2), (x, y + 2.6)])
+            cel(d, shell, EGG, sh=(0.7, 0.7), hi=(0.5, 0.5), hi_tone=(255, 252, 242), lw=0.75)
+            Ell(x, y + 0.6, 2.2, 0.9).draw(d, fill=shade(EGG, 1.0))
+    elif f == 2:    # nothing in it but its down and a pebble
+        cel(d, Ell(cx + 3.0, cy - 1.8, 2.2, 1.6), (172, 166, 158), sh=(0.6, 0.5), hi=(0.4, 0.4), hi_tone=(214, 210, 204), lw=0.6)
+        for (x, y) in ((cx - 5.0, cy - 2.2), (cx - 2.0, cy - 0.8)):
+            Ell(x, y, 1.6, 0.9).draw(d, fill=(250, 246, 238))
+    else:           # a feather or two
+        for (x, y, a, ln) in ((cx - 3.0, cy - 2.6, -18, 12.0), (cx + 5.0, cy - 1.4, 200, 9.5)):
+            leaf(d, x, y, a, ln, 3.0, (236, 236, 244), vein=True)
+    # the sticks round its front, crossing one another
+    for (a0, a1, rad) in ((345, 25, 1.0), (20, 70, 0.96), (55, 105, 1.0), (95, 140, 0.95), (130, 175, 1.0), (160, 210, 0.96)):
+        p0 = (cx + math.cos(math.radians(a0)) * 17.5 * rad, cy + math.sin(math.radians(a0)) * 7.2 * rad)
+        p1 = (cx + math.cos(math.radians(a1)) * 17.5 * rad, cy + math.sin(math.radians(a1)) * 7.2 * rad)
+        stroke(d, [p0, p1], 1.4, shade(stick, 1.1))
+        stroke(d, [(p0[0], p0[1] - 0.7), (p1[0], p1[1] - 0.7)], 0.6, lit(stick, 0.5))
     for (x0, y0, x1, y1) in (((21.5, 86.5, 16.5, 83.0), (58.0, 90.5, 63.5, 88.0)), ((22.0, 90.0, 17.0, 92.0),),
                              ((57.5, 85.5, 62.5, 82.0), (24.0, 92.5, 19.0, 94.5)), ((59.0, 89.0, 64.5, 90.5),))[f]:
-        stroke(d, [(x0, y0), (x1, y1)], 1.2, shade(stick, 0.9))
+        stroke(d, [(x0, y0), (x1, y1)], 1.3, shade(stick, 0.9))
+        stroke(d, [(x0, y0 - 0.5), (x1, y1 - 0.5)], 0.5, lit(stick, 0.5))
 
 
 def _lightning_rod(d, f, r):
@@ -5273,28 +6030,39 @@ RED_DECK = (196, 70, 50)         # Tile.RedPlanks.color
 
 
 def _sakura(d, f, r):
-    """A cherry in blossom: the round tree's crown in sakura pink, in deep pink, in pale pink, the fourth white, on a
-    dark trunk, inked as every tree is so that a crown as pale as that holds beside the green ones; blossom picked out
-    over it a step off the crown's pink, its heart a deeper one. Its four looks are scattered (Tile.Sakura.variantAt):
+    """A cherry in blossom: a dark trunk forking up into a crown of clumps (`_crown`) in sakura pink, in deep pink, in
+    pale pink, the fourth white, inked as every tree is so that a crown as pale as that holds beside the green ones,
+    blossom picked out over it in clusters a step off the crown's pink with a deeper heart. A round crown, one that
+    spreads low at its sides, a broad low one, a tall one. Its four looks are scattered (Tile.Sakura.variantAt):
     by the usual rule an orchard of them was one colour."""
     col = SAKURA_PINKS[f]
     shadow(d, 40, 94, 22, 8)
-    trunk = Poly([(34.5, 96), (36.5, 88), (37.5, 66), (42.5, 66), (43.5, 88), (45.5, 96), (40, 97.5)])
-    cel(d, trunk, SAKURA_BARK, sh=(1.8, 0.0), lw=1.1)
-    layouts = (
-        [(40, 46, 27, 20), (23, 53, 13, 10), (57, 53, 13, 10), (29, 33, 15, 12), (51, 31, 16, 13), (40, 21, 12, 9)],
-        [(40, 47, 26, 19), (21, 51, 12, 10), (59, 51, 12, 10), (31, 31, 16, 13), (50, 33, 14, 11), (42, 20, 11, 8)],
-        [(40, 46, 27, 20), (24, 55, 12, 9), (56, 55, 13, 9), (27, 36, 14, 12), (52, 33, 16, 13), (38, 22, 13, 9)],
-        [(40, 47, 25, 19), (23, 54, 13, 9), (58, 50, 12, 10), (30, 33, 15, 12), (49, 28, 15, 12), (40, 19, 10, 7)],
-    )
-    parts = [Ell(x, y, rx, ry) for (x, y, rx, ry) in layouts[f]]
-    hi = [(Ell(29, 33, 10, 6.5), lit(col, 0.5)), (Ell(40, 21, 6, 3.6), lit(col, 0.5)), (Ell(21, 50, 5, 3.6), lit(col, 0.35))]
-    blob(d, parts, col, sh=(4.0, 4.0), regions=hi, lw=1.3 * PROP_INK)
-    _canopy_marks(d, [(47, 42, 5), (34, 50, 5), (55, 55, 4), (43, 29, 4)], shade(col, 0.8))
-    bloom_col = mix(col, (255, 255, 255), 0.55) if f != 3 else (255, 255, 255)
+    if f == 0:
+        _trunk(d, 40, 96, 62, 4.0, SAKURA_BARK, lean=0.6, limbs=((28, 50, 2.0), (53, 47, 2.0)), knot=17)
+        clumps = [(40, 21, 14, 11), (26, 34, 14, 12), (54, 33, 15, 12), (40, 38, 16, 12), (22, 50, 12, 9),
+                  (58, 49, 12, 9), (40, 52, 17, 10)]
+    elif f == 1:
+        _trunk(d, 40, 96, 60, 4.0, SAKURA_BARK, lean=-0.8, limbs=((24, 46, 2.0), (56, 45, 2.0)))
+        clumps = [(40, 20, 15, 11), (27, 31, 14, 11), (53, 31, 14, 11), (19, 46, 12, 10), (61, 45, 12, 10),
+                  (40, 40, 17, 12), (27, 56, 12, 8), (53, 56, 12, 8)]
+    elif f == 2:
+        _trunk(d, 40, 96, 65, 4.4, SAKURA_BARK, lean=0.2, limbs=((22, 56, 2.0), (58, 55, 2.0)), roots=4)
+        clumps = [(36, 29, 14, 11), (52, 30, 13, 11), (20, 42, 13, 11), (60, 42, 13, 11), (40, 42, 16, 12),
+                  (14, 54, 9, 7), (66, 53, 9, 7), (30, 55, 15, 9), (51, 56, 15, 9)]
+    else:
+        _trunk(d, 40, 96, 63, 3.6, SAKURA_BARK, lean=-0.4, limbs=((32, 48, 1.8), (49, 45, 1.8)), knot=12)
+        clumps = [(40, 13, 11, 9), (31, 25, 13, 11), (50, 24, 13, 11), (40, 35, 15, 11), (26, 45, 12, 10),
+                  (54, 44, 12, 10), (40, 53, 15, 9)]
+    bloom_col = mix(col, (255, 255, 255), 0.6) if f != 3 else (255, 255, 255)
     heart = shade(SAKURA_PINKS[1], 0.3)
-    for (x, y) in ((27, 40), (46, 30), (56, 47), (35, 56), (43, 43), (23, 53), (51, 58), (34, 26)):
-        flower(d, x, y, bloom_col, 0.8, center=heart)
+
+    def blossom(L):
+        rr = random.Random(5683 + f)
+        for (x, y, rx, ry) in clumps:
+            for _ in range(2):
+                bx, by = x - rx * rr.uniform(0.1, 0.55), y - ry * rr.uniform(0.0, 0.5)
+                flower(L, bx, by, bloom_col, 0.85, center=heart)
+    _crown(d, clumps, col, deep=shade(col, 1.25), depth=0.18, extra=blossom)
 
 
 def _petal(d, x, y, ang, k, col):
@@ -5335,15 +6103,16 @@ def _petals(d, f, r):
 
 def _bamboo(d, f, r):
     """Bamboo: three or four tall culms standing up out of the ground, jointed at their nodes, leaning a little apart,
-    sprays of narrow leaves hanging off their upper nodes and a crown of them at the top, the ground showing between
-    them. A culm is four pixels and more across at its foot: a stalk under two came out all ink, as the reeds' did."""
+    each lit down its left and in shade down its right, a swelling ring and a pale lip at every node; sprays of narrow
+    leaves, two-toned and inked, hanging off their upper nodes and a crown of them at the top, the ground showing
+    between them. One stand has a young shoot at its foot, one a culm broken off short. A culm is four pixels and more
+    across at its foot: a stalk under two came out all ink, as the reeds' did."""
     shadow(d, 40, 94, 17, 5.5)
-    # each culm: where it roots (from the middle), how far its tip leans, how tall, how wide at its foot
     culms = (
         ((-8, -4, 84, 4.6), (0, 1, 90, 5.0), (8, 6, 80, 4.4)),
         ((-11, -7, 78, 4.4), (-4, -1, 88, 4.8), (3, 3, 86, 4.8), (10, 9, 74, 4.2)),
         ((-7, -6, 86, 4.8), (1, 2, 82, 4.6), (9, 8, 88, 4.8)),
-        ((-11, -9, 80, 4.4), (-4, -3, 90, 5.0), (4, 4, 78, 4.4), (11, 11, 84, 4.6)),
+        ((-11, -9, 80, 4.4), (-4, -3, 90, 5.0), (4, 4, 52, 4.4), (11, 11, 84, 4.6)),
     )[f]
 
     def on(c, t):
@@ -5352,29 +6121,48 @@ def _bamboo(d, f, r):
 
     def sprays(front):
         for k, c in enumerate(culms):
+            if f == 3 and k == 2:
+                continue
             for (t, side, n) in ((0.62, -1, 3), (0.76, 1, 3), (0.9, -1, 4), (1.0, 1, 4)):
                 if (k + int(t * 10)) % 2 == (1 if front else 0):
                     continue
                 x, y = on(c, t)
+                lay = d.sub()
                 for j in range(n):
                     ang = (200 + j * 22 if side < 0 else -20 - j * 22) + (6 if front else -6)
-                    leaf(d, x, y, ang, 10.5 - j * 0.8, 2.6, BAMBOO_LEAF if (j + k) % 2 else lit(BAMBOO_LEAF, 0.25), vein=False)
+                    col = BAMBOO_LEAF if (j + k) % 2 else lit(BAMBOO_LEAF, 0.3)
+                    leaf(lay, x, y, ang, 11.0 - j * 0.8, 2.8, col if front else shade(col, 0.35), vein=False)
+                _ring(lay, ink(BAMBOO_LEAF), 0.6)
+                d.merge(lay)
     sprays(False)
-    for c in culms:
+    for k, c in enumerate(culms):
         w = c[3]
+        broken = f == 3 and k == 2
         pts = [on(c, t) for t in (0.0, 0.35, 0.7, 1.0)]
-        cel(d, Limb(pts, [w, w * 0.9, w * 0.8, w * 0.65], cap=False), BAMBOO_CULM, sh=(w * 0.32, 0.0), lw=1.0 * PROP_INK)
-        # the lit side of the culm, and its nodes: a dark ring and a pale lip over it, every twelve pixels or so
-        stroke(d, [(x - w * 0.22, y) for (x, y) in pts[:-1]], 0.8, lit(BAMBOO_CULM, 0.45))
+        lay = d.sub()
+        body = Limb(pts, [w, w * 0.9, w * 0.8, w * 0.65], cap=False)
+        cel(lay, body, BAMBOO_CULM, sh=(w * 0.36, 0.0), hi=(w * 0.16, 0.0), hi_tone=lit(BAMBOO_CULM, 0.6), line=False)
         h = c[2]
         n = int(h / 12.5)
         for i in range(1, n + 1):
             t = i / (n + 0.6)
             x, y = on(c, t)
             ww = w * (1.0 - 0.35 * t) * 0.5
-            stroke(d, [(x - ww, y), (x + ww, y)], 1.1, BAMBOO_NODE)
-            stroke(d, [(x - ww, y - 1.1), (x + ww * 0.6, y - 1.1)], 0.6, lit(BAMBOO_CULM, 0.55))
+            stroke(lay, [(x - ww - 0.3, y), (x + ww + 0.3, y)], 1.3, BAMBOO_NODE)
+            stroke(lay, [(x - ww, y - 1.2), (x + ww * 0.6, y - 1.2)], 0.7, lit(BAMBOO_CULM, 0.7))
+        if broken:      # broken off short: the split end, pale inside
+            x, y = pts[-1]
+            ww = w * 0.65 * 0.5
+            Poly([(x - ww, y + 1.5), (x - ww * 0.4, y - 2.4), (x + ww * 0.2, y + 0.2), (x + ww * 0.8, y - 1.6), (x + ww, y + 1.5)]).draw(
+                lay, fill=(214, 220, 150))
+        _ring(lay, ink(BAMBOO_CULM), 1.0)
+        d.merge(lay)
     sprays(True)
+    if f == 1:      # a young shoot at its foot, still in its sheath
+        cel(d, Poly([(24.5, 96.5), (26.0, 86.0), (27.2, 80.5), (28.6, 86.0), (29.8, 96.5)]), (172, 150, 92), sh=(1.0, 0.0),
+            hi=(0.5, 0.0), hi_tone=(214, 196, 132), lw=0.8)
+        for y in (91.5, 86.5):
+            stroke(d, [(25.0, y), (29.4, y - 0.6)], 0.5, (120, 100, 60))
 
 
 def _paddy(d, f, r):

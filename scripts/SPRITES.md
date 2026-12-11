@@ -1142,6 +1142,13 @@ levels off its own colour, and what stands in it (a clump of grass, a stone, a l
 contact shadow, a few to a cell. A figure reads on it by its ink and its silhouette, so the ground keeps its
 darks and its brights well inside the figures' and its marks under their size.
 
+**What stands on the ground is the style at full weight** (scripts/CLAUDE.md, *A natural prop has volume*): a
+tree, a bush, a rock, a mushroom is inked as a figure is and has volume, its lit side and its shade side, a crown
+of leaves in clumps each lit on its upper left and deep underneath, a rock in facets. But a prop is seen in
+masses, a wood or a thicket of one, so its detail is in big shapes and tone steps, never in lines inside its
+outline: a seam round every clump of a crown, or a spiky edge on a bush, was texture from a screen away where the
+same shapes in tone read as trees.
+
 What the first redraw taught (the Gladiator, 2026-12-04):
 
 - **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four

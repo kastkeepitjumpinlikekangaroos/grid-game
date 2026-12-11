@@ -51,13 +51,45 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   as a prop has (`VARIED_BLOCKS`).
 - **Drawn in MapleStory's style with the characters' own kit**: `sprite_base`'s `cel`, `blob`,
   `ink`, `shade` and `lit`, supersampled 4x and resampled down. Flat cel fills, one hard shadow
-  tone away from the upper-left light, outlines in a dark version of each part's hue. Round trees,
-  fat spotted mushrooms, a scalloped grass lip over brown soil on a cliff.
+  tone away from the upper-left light, outlines in a dark version of each part's hue. Round trees in
+  leafy clumps, fat spotted mushrooms, a scalloped grass lip over brown soil on a cliff.
 - **A prop is finished as the characters are**: inked `PROP_INK` (1.35) times heavier than it is
   authored, through `PropDraw`, and ringed with the characters' own contour (`add_contour`), so a
   tree reads at the weight of the figure beside it. Inked lighter and unringed, beside sprites drawn
   pixel for pixel (since the renderer filters the tiles as it does the characters), the terrain read
   as cruder art than the characters standing on it.
+- **A natural prop has volume** (the natural props' kit in `generate_tiles.py`, 2026-12-10; the
+  trees, bushes, brambles, rocks, mushrooms, crystals, cacti, coral, reeds, bamboo, bones, and the
+  space maps' jelly and glass). Where the old ones were a ball of one tone with marks on it:
+  - **A crown of leaves is clumps** (`_crown`), each a scalloped oval (`_scalloped`: round bumps
+    meeting in sharp notches; `pointed` for a maple's points) laid from the bottom of the crown up,
+    each over the ones below it as shingles lie: its own tone (a step lighter on the crown's upper
+    left, a step deeper on its lower right), a cap of lit leaves on its upper left, and its
+    underside in the crown's deep tone, a band that lies over the lit top of the clump below and is
+    what gives the crown depth. The crown's core is filled in the deep tone, holes and all
+    (`_fill_holes`, which floods from a padded border: a crown that spans its cell cut the outside in
+    two). **No seams**: a thin line round every clump made a wood of them a field of broccoli at the
+    MMO's zoom; the tone steps carry the clumps.
+  - **A thicket is a row of them**, so a bush's edge is only gently scalloped (`depth` 0.1, big
+    clumps): spiky small clumps made a thicket a texture where the old round mounds were shrubs.
+  - **A trunk** (`_trunk`) flares into roots and forks into limbs that reach up into the crown, lit
+    down its left, bark in three strokes, a knot. A bare tree (`_bare_tree`) bends at each limb's
+    knee and forks into twigs at its end, lit down every left edge.
+  - **A rock** (`_facet_rock`) is a chunk of a few straight facets: its top lit, its left face its own
+    tone, its right in shade, a ridge line between them and an edge down from where it turns.
+  - **A mushroom** (`_shroom`) is a fat stem with a skirt under a domed cap, its gills a band under
+    the brim, big round spots, a shine; **a crystal** (`_gem`) three long faces and a faceted point, a
+    glint on the tallest.
+  - **The four variants differ by shape**, not by colour alone: a tree broad, tall, wide and low,
+    forked; a rock one boulder, two, a leaning slab, a heap; a cactus a saguaro, a tall one, barrels, a
+    prickly pear; coral a staghorn, a fan, a brain coral, an anemone.
+  - **Each keeps its height class and stays inside its cell under its `PROP_SCALE`**, which scales about
+    the foot (a cypress at 1.2 drawn to y 4 ran off the cell's top: authored, its top is no higher than
+    y 17). The renderer trims each cell's quad to its art's top (`GLTileRenderer`), so a taller prop is
+    more fill: the redraw's quads are 0.2% shorter than the old ones over the 108 cells.
+  - **A land's mob is told from its land's props** (SPRITES.md, *The mobs*): mushrooms keep smooth
+    brims and no faces (the Sporeling's brim is wavy and violet), crystals violet to magenta (the
+    Shardling is cyan), cacti no faces (the Saguaro's), the nest no chick (the Roc Hatchling).
 - Three rules specific to terrain, all from how the renderer tiles it:
   - **Ground and pools are seamless.** They are cut to the same hard-edged diamond the tileset
     has always used, so neighbours meet exactly. Nothing on them is outlined or shaded toward an
@@ -111,15 +143,25 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   (`STILL_POOLS`, `Tile.animates`): animated, every cell showed the same stars and they stood in a
   lattice. The deck meets it in a rim drawn by the game (`GroundEdges`). The cover (`toxic` jelly,
   `obsidian` glass, `plasma` cores) is props, each cell one rounded object inked all round
-  (`rounded_block`): as blocks filling their cells they met in a staircase of seams.
+  (`rounded_block`): as blocks filling their cells they met in a staircase of seams. The jelly has drips
+  down its faces and puddles at its foot (one a bone sunk in it, one slumped over its front), the glass a
+  top cut in a lit and a dark facet (one chipped, one with shards standing off its back); each keeps the
+  rounded block's footprint and height, since it is cover.
 - **The volcano, the graveyard and the desert** (tiles 42-55) follow the same rules, each in its
   own light. The volcano's floor (`cinder`) is dark and warm with nothing glowing on it, so the lava
-  beside it is what glows; its trees are burnt black and broken short, embers in their bark, and its
-  boulders (`magma_rock`) are split by glowing cracks. The graveyard is painted as moonlight makes it
+  beside it is what glows; its trees are burnt black and broken short, embers in their bark (one
+  snapped with its heart aglow, one split, one burnt to a smoking stump of a trunk; the cracks kept short,
+  since down a whole trunk they striped a wood of them), and its boulders (`magma_rock`) are chunks in
+  facets split by glowing cracks. The graveyard is painted as moonlight makes it
   (grey-green `dead_grass`, lilac stone, wood gone grey) and the game dims it a little further and
   lets its `lantern`s (a lamp on a post, a carved pumpkin, candles on a stone: a light each in the
   game) put the warmth back; its wood is `cypress`es with bare `dead_tree`s among them, since bare
-  trees alone, thin as they are, stood beyond the wall like the bars of a cage. The desert's deep
+  trees alone, thin as they are, stood beyond the wall like the bars of a cage. A cypress is one flame,
+  full at its foot and tapering convex to its point, lit down its left, tufts up it in upturned strokes
+  (stacked clumps made it a pile of plates); one bends at its tip, one is a pair. A dead tree forks into
+  twigs, a crow on one and an owl looking out of another's hollow. The desert's cacti are a saguaro, a
+  tall one in flower, barrels and a prickly pear, and its bones ribs, a horned skull, a pair of tusks
+  arching out of the sand and a heap. The desert's deep
   sand (`dune`) is the pale beach sand's darker, rippled kin, so the two can lie in drifts across
   one another; `mesa` is the red rock that closes its maps in. A mark on every cell of its top was
   a grid of dots over a plateau of them: as a mass (*Rock that stands in masses*) two of its four
@@ -213,8 +255,8 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     line between two rows made either a deck of planks: the wheat's ears stand up over the line,
     and the furrows' line wanders (by a rule that comes round with the cell) and is broken by the
     clods along it. The variants differ by an ear's tone or a clod in the middle, and no more.
-  - **The props**: `reeds` (which grow out of `marsh`), `stump` (a stump, a fallen mossy log, a
-    stump with toadstools, a snag), `scarecrow` (dirt; put in a field it stands in the field,
+  - **The props**: `reeds` (which grow out of `marsh`; a dragonfly on one clump), `stump` (a stump, a
+    fallen mossy log, a stump with toadstools, a snag), `scarecrow` (dirt; put in a field it stands in the field,
     `Tile.groundUnder`), `signpost` (path), `brazier` (stone), `pylon` (dirt: the space colony's
     light mast), `urn` (stone), `campfire` (dirt) and `standing_stone`; all but the reeds and the
     stump pick their variant by `Tile.scattered`. The brazier, the campfire and the pylon light the
@@ -276,7 +318,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     maple leaves, red over gold, a few to a cell) and **`heather`** (108, low purple cushions) are its
     detail grounds and share its layer.
   - **`maple`** (109) is the round tree in the Hollow's colours, the brightest thing on its ground: a
-    crown of pumpkin orange, of russet red, of gold, and the fourth half bare. It stands on
+    crown of pumpkin orange, of russet red, of gold, in clumps whose edges run in points as its leaves do
+    (`_crown`, `pointed`, its deep tone only a step under: a maple's darkest was a wood gone dark), and the
+    fourth half bare, leaves lying at its foot. It stands on
     `autumn_grass` (`Tile.groundUnder`); the Shogunate's groves take it too. Two leaves of another colour
     set in a crown, with its shading, were a face: a crown is its colours in patches and nothing set in it.
   - **`pumpkins`** (110) is a field built in rows as `wheat` is: dark soil in rows along world x, a vine
@@ -295,14 +339,16 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   the flowers, and the glowcaps' cyan in the dark lands.
   - **`jungle_tree`** (113) is the great tree the canopy is a wood of, a prop on grass, a seventh bigger
     than a prop's scale (`PROP_SCALE`): a grey trunk on buttress roots flaring to the ground, a crown of
-    three masses of deep green lit lime where the sun gets in, vines hanging from it, all inside its cell
-    (drawn bigger, it ran past the cell and was cut). One has an orchid on its vine, one moss on its
+    clumps of deep green lit lime where the sun gets in (`_crown`), vines hanging from it, all inside its
+    cell (drawn bigger, it ran past the cell and was cut: at its scale its clumps are authored below y 14 and
+    between x 7 and 73). One has an orchid on its vine, one moss on its
     buttresses, one a parrot in its crown, **scattered and the parrot rare** (`Tile.JungleTree.variantAt`:
     one tree in sixteen): by the usual rule a wood of them had a parrot on every fourth tree along every row,
     a lattice of red dots, and one in four scattered is still a flock.
   - **`mangrove`** (114) stands on `marsh` on a cage of stilt roots arching down to the mud from a short
-    trunk, a small olive crown over them; the generator stands it in a pool's edge (`_rim`). Its roots
-    are six and spread wide: closer together they were a thicket of lines.
+    trunk, a small olive crown of four or five big clumps over them (small clumps in a mangrove wood were a
+    lattice), the roots lit along their tops, a mud crab on one; the generator stands it in a pool's edge
+    (`_rim`). Its roots are six and spread wide: closer together they were a thicket of lines.
   - **`blackwater`** (115) is the delta's water, a pool flown over as any water is (`stopsProjectile`
     false), still: its four frames are four stillnesses picked by position, not an animation
     (`STILL_POOLS`), a faint sheen on two, a lily pad on one and a lily pad with a lotus on another.
@@ -322,8 +368,8 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     they did not read as giant beside a character: a bloom is a third of the cell across or more.
   - **`glowcap`** (117) is the Tangle's lamp, a prop on `marsh` drawn three tenths bigger: glowing
     toadstools in a cluster (three together, a fan of them on a rotten stump, two big and a little one, a
-    ring), pale stems under round caps of cyan-green with spots of white light, its variant by
-    `Tile.scattered`; the game lights the ground round it a cool green (`TerrainPainter`).
+    ring), fat pale stems under domed caps of cyan-green with spots of white light (`_shroom`), a soft glow
+    round each, its variant by `Tile.scattered`; the game lights the ground round it a cool green (`TerrainPainter`).
 - **The Aerie's tiles** (118-122, 2026-11-27: the third new zone's, peaks above a sea of cloud), judged in
   `tile_gallery.py`'s `wilds.png` (its *the aerie* scene) and then in the game. Adding them moved nothing:
   the 118 columns before them and the rock's pieces after them are the same pixels, **once its colours had
@@ -349,8 +395,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     (`Tile.StarPaving.variantAt`, a hash of its own beside `Tile.scattered`, which `tile_gallery.py` mirrors):
     by the usual rule half the flags had stars, on the cells' grid. `TileTest` holds the share to it.
   - **`nest`** (121) is a prop on dirt, a roc's nest a cell across and low: a ring of crossed sticks round a
-    hollow lined with down, two great eggs in it, or broken shell, or nothing, a feather caught in it. Drawn
-    as sticks and hollow, so a nest never reads as a bush.
+    hollow lined with down, two great speckled eggs in it, or broken shell, or a pebble, a feather caught in
+    it, each stick lit along its top. Drawn as sticks and hollow, so a nest never reads as a bush, and with
+    no chick in it (the Roc Hatchling is the mob).
   - **`lightning_rod`** (122) is the Aerie's lamp, a prop on stone: a brass rod on a stone foot, coils, a ball
     or a vane on it, a crackle of pale blue jumping from its point; the game lights the ground round it a pale
     blue (`TerrainPainter`).
@@ -363,8 +410,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   stands in its groves and on its shrine steps, and in its town where a pine would have (the pine is a snowy
   fir).
   - **`sakura`** (123) is the round tree in blossom, a prop on grass: its crown sakura pink, deep pink, pale
-    pink or white on a dark trunk, inked as every tree is so that a crown as pale as that holds beside the
-    green ones, its four looks scattered (`Tile.Sakura.variantAt`): by the usual rule an orchard was one colour.
+    pink or white on a dark trunk, in clumps (`_crown`) with blossom in clusters over them, a round crown,
+    one spreading low, a broad one and a tall one, inked as every tree is so that a crown as pale as that
+    holds beside the green ones, its four looks scattered (`Tile.Sakura.variantAt`): by the usual rule an orchard was one colour.
   - **`petals`** (124) is grass strewn with fallen petals, a detail of grass (`GroundEdges.detailOf`): six or
     seven drifts, each a soft pink with petals of two pinks heaped on it and its shadow on the grass, loose petals
     between them and a clump of grass, uninked, a fifth to a quarter of the diamond
@@ -374,7 +422,8 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     0.9, a petal came to two pixels of the diamond's top corner and the grass there was a level off the colour
     that spills over an edge (`GroundEdgesTest` caught it).
   - **`bamboo`** (125) is a prop on grass, three or four culms jointed at their nodes leaning a little apart,
-    sprays of narrow leaves off their upper nodes and a crown of them, the ground showing between; a culm is
+    sprays of narrow leaves off their upper nodes and a crown of them, inked, the ground showing between,
+    each culm lit down its left; a young shoot at one stand's foot, a culm broken short in another; a culm is
     four pixels and more across at its foot (the reeds' rule). A wood of it is the densest thing in the game.
   - **`paddy`** (126) is a field built in rows as `wheat` is: standing water the colour of jade, rice in three
     rows a cell along world x, a tuft at steps that come round with the cell, a glint of the sky between;

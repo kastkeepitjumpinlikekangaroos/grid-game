@@ -418,7 +418,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     while those ahead still stand quiet. The terrain's plants are sheared by it as they are drawn
     (`TerrainPainter.drawBlock`, and `CliffPainter` for a pine on a mountain's top): the art's foot where it
     was and its top over by `Wind.swayOf(tile)` units at the most (a tree 2.6, bamboo 3.6, a bush 1.2; nothing
-    for anything that isn't a plant or a cloth), as far as its art is tall. It is the same quad with two
+    for anything that isn't a plant or a cloth), as far as its art is tall, so whatever its cell draws sways
+    with it (the dragonfly on a clump of reeds, the parrot in a great tree's crown, the smoke off a charred
+    stump) and a redrawn plant sways as before while it keeps its height. It is the same quad with two
     corners moved: no pixel more for the GPU, and for the CPU a table's sine or three a plant (a `Math.sin`
     each would have been a tenth of a frame's making over a wood). A function of the place and the time alone:
     nothing is kept, two clients see the same gust, and the golden frames' stopped clock stops it.
@@ -572,7 +574,12 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   are*). `TileTest`
   checks every flat tile is its whole diamond and nothing outside it; `GRIDGAME_HOLECHECK=1`
   shows any gap in magenta. Blocks and props are still trimmed quads (`getTrimmedRegion` /
-  `getTrimTopPx`), measured per cell at load, since they rise above their diamond.
+  `getTrimTopPx`), measured per cell at load, since they rise above their diamond. So a prop's art
+  that reaches higher in its cell is more fill wherever it stands, which in a wood is most of the
+  depth pass: a prop is redrawn within its old height (the natural props' redraw, 2026-12-10: the
+  render bench in the Citadel's woodlot, `--mmo --map=realm/citadel.json --at=205,317`, 22.59 M
+  fragments a frame in the depth pass against 23.01 before, and the same build time, allocation and
+  graphics memory).
 - **The background is only drawn where the map ends** — every cell's ground or block covers its
   own diamond (`TileTest` checks a block covers its footprint; a mass of rock covers every cell of
   it but its rounded corners, which have the ground beside them laid under them), so mid-map, which
@@ -2200,6 +2207,14 @@ quarter but the deep water's artifact above, and traps on average where they wer
 percentiles over the zones' 118). The first draft of the cobbles, a step paler, cost projectiles on them under a bright
 sky 4 points; the setts keep the old cobbles' mean tone. A picture is about 4 MB, so the fourteen zones' pictures are
 18 GB at once: audit them a map at a time.
+
+A prop moves the audit only where it stands in front of what is shot, so its redraw is read the same way, over many
+fields. With the natural props redrawn (scripts/CLAUDE.md, *A natural prop has volume*, 2026-12-10): characters on the
+lobby maps' 18 fields +0.04 on the medians and +0.19 on the tenth percentiles, on the zones' 114 -0.08 and +0.03, no
+field past what two runs of the same art move (half a point a median, a point a tenth percentile: the Wildwood's leaf
+litter -1.6 in one run and -0.6 in the next); projectiles on the lobby maps' 22 within 0.4; traps +0.16 and -0.36,
+the crypt's cobbles' median 2.8 lower in two runs out of about 130 (its tenth percentile and every trap's weakest
+ground as they were), the bare trees' new twigs covering a trap behind them a little more.
 
 ## Golden frames (dev tool)
 
