@@ -1882,7 +1882,10 @@ as lava is but a light to every third cell each way (a pool of it is a few cells
 the terrain's lights (in the reactor park, 93 of them its force fields' glows, 35 wide at 0.08, the weakest light
 there is), past the pool's 96, which keeps the strongest: a dozen of those glows go, nothing else; counted from
 its map by these rules over every view. The volcano's embers are weather, as the snow is
-(`ParticleSpawner`): few, small and rising, so none is taken for a shot.
+(`ParticleSpawner`): few, small and rising, so none is taken for a shot. The props that are lights draw a soft
+warmth of their own round their fires, panes and screens (scripts/CLAUDE.md, *A made thing has volume too*,
+2026-12-10): paint in the tile, under the characters' contour's threshold and no higher than the flame, which neither
+adds a light nor moves one; the light on the ground is still only these.
 
 ## Performance
 

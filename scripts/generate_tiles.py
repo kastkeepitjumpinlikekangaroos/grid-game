@@ -64,7 +64,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprite_base import (CLEAR, Ell, Limb, Poly, RRect, ScaledDraw, add_contour, arc_pts, blob,  # noqa: E402
-                         cel, clipped, flame, glow, ink, leaf, lit, mix, shade, sparkle, star, stroke, xform)
+                         cel, clipped, flame, flame_pts, glow, ink, leaf, lit, mix, shade, sparkle, star, stroke,
+                         xform)
 import cliff_art  # noqa: E402
 
 CELL_W, CELL_H = 80, 112
@@ -1005,16 +1006,94 @@ def _toxic(d, f, r):
 
 
 def _plasma(d, f, r):
-    """A plasma core: a rounded block of hot pink light on a dark socket, a swirl turning in it."""
+    """A plasma core, the space maps' cover: a socket of dark machined steel, bolted, a vent lit on its face, and on it a
+    capsule of glass full of hot pink light, white at its heart, under a cap ring of steel with a glint; the light laid
+    on the socket. Its four: the plasma swirling; a bright orb ringed; the glass cracked and spitting sparks; cables run
+    off the socket into the ground."""
     shadow(d, 40, 95, 22, 8)
-    p = (255, 104, 182)
-    rounded_block(d, 8, (92, 80, 140), (66, 56, 104), inset=0.06, rad=0.26)
-    rounded_block(d, 30, lit(p, 0.3), shade(p, 0.25), inset=0.18, rad=0.3, top_hi=lit(p, 0.9))
-    x, y = iso(0.5, 0.5, 30)
-    a0 = f * 90
-    pts = [(x + math.cos(math.radians(a0 + k * 22)) * (1.5 + k * 0.9),
-            y + math.sin(math.radians(a0 + k * 22)) * (0.75 + k * 0.45)) for k in range(11)]
-    stroke(d, pts, 1.3, (255, 226, 242))
+    steel = (84, 78, 124)
+    pink = (255, 104, 182)
+    hot = (255, 214, 238)
+    lay = d.sub()
+    # the socket
+    foot = _rounded_quad(0.07, 0.93, 0.07, 0.93, 0.22, n=6)
+    top_pts = [(x, y - 8.0) for (x, y) in foot]
+    sock = Poly(_hull(foot + top_pts))
+    sock.draw(lay, fill=steel)
+
+    def sides(layer):
+        Poly([(CX, 0), (CELL_W, 0), (CELL_W, CELL_H), (CX, CELL_H)]).draw(layer, fill=shade(steel, 0.9))
+        Poly([(0, 94), (CELL_W, 94), (CELL_W, CELL_H), (0, CELL_H)]).draw(layer, fill=shade(steel, 1.5))
+    clipped(lay, sock, sides)
+    Poly(top_pts).draw(lay, fill=lit(steel, 0.35))
+    stroke(lay, top_pts[len(top_pts) // 4: len(top_pts) * 3 // 4 + 1], 0.8, lit(steel, 0.9))
+    for (u, v) in ((0.16, 0.86), (0.86, 0.16), (0.5, 0.95), (0.95, 0.5)):
+        x, y = iso(u, v, 4.0)
+        Ell(x, y, 1.0, 0.8).draw(lay, fill=shade(steel, 1.6))
+        Ell(x - 0.3, y - 0.3, 0.45, 0.4).draw(lay, fill=lit(steel, 1.2))
+    for k in range(3):
+        a, b = iso(0.3 + k * 0.08, 0.93, 6.0), iso(0.3 + k * 0.08, 0.93, 2.4)
+        stroke(lay, [a, b], 0.9, (255, 150, 206) if f != 2 else (255, 236, 160))
+    # the capsule
+    cap_foot = _rounded_quad(0.2, 0.8, 0.2, 0.8, 0.26, n=6)
+    lo = [(x, y - 8.0) for (x, y) in cap_foot]
+    hi_ = [(x, y - 27.0) for (x, y) in cap_foot]
+    glass = Poly(_hull(lo + hi_))
+    glass.draw(lay, fill=pink)
+
+    def light(layer):
+        Poly([(CX - 10, 0), (CX + 30, 0), (CX + 30, CELL_H), (CX - 10, CELL_H)]).draw(layer, fill=shade(pink, 0.7))
+        Poly([(CX + 10, 0), (CX + 30, 0), (CX + 30, CELL_H), (CX + 10, CELL_H)]).draw(layer, fill=shade(pink, 1.4))
+        Poly([(CX - 30, 0), (CX - 9, 0), (CX - 9, CELL_H), (CX - 30, CELL_H)]).draw(layer, fill=lit(pink, 0.4))
+        cx, cy = 40, 72.0
+        if f == 1:
+            Ell(cx, cy, 7.4, 7.6).draw(layer, fill=lit(pink, 0.6))
+            Ell(cx, cy, 4.4, 4.6).draw(layer, fill=hot)
+            Ell(cx - 1.2, cy - 1.4, 1.6, 1.6).draw(layer, fill=(255, 255, 255))
+            stroke(layer, arc_pts(cx, cy, 11.0, 3.2, 200, 520, 30), 0.8, hot)
+        else:
+            Poly([(cx - 5, 81), (cx - 2.4, 62), (cx + 2.4, 62), (cx + 5, 81)]).draw(layer, fill=lit(pink, 0.55))
+            Poly([(cx - 2.2, 81), (cx - 1.0, 63), (cx + 1.0, 63), (cx + 2.2, 81)]).draw(layer, fill=hot)
+        if f == 0:
+            for k in range(3):
+                pts = [(cx + math.cos(math.radians(k * 120 + a * 30)) * (2.0 + a * 0.9),
+                        cy - 6 + a * 1.6 + math.sin(math.radians(k * 120 + a * 30)) * (1.0 + a * 0.45)) for a in range(9)]
+                stroke(layer, pts, 0.8, (255, 236, 246))
+        # the glass's shine, down its lit side
+        Poly([(CX - 19, 58), (CX - 16, 58), (CX - 16, 86), (CX - 19, 84)]).draw(layer, fill=(255, 236, 248))
+        Poly([(CX - 14, 60), (CX - 13, 60), (CX - 13, 87), (CX - 14, 86)]).draw(layer, fill=lit(pink, 0.9))
+    clipped(lay, glass, light)
+    if f == 2:
+        stroke(lay, [(46.4, 62), (44.0, 66.6), (47.6, 70.2), (45.0, 75.0)], 0.7, (255, 250, 252))
+        stroke(lay, [(44.0, 66.6), (41.6, 68.0)], 0.5, (255, 250, 252))
+    # the cap ring of steel
+    cap_lo = [(x, y - 26.0) for (x, y) in _rounded_quad(0.17, 0.83, 0.17, 0.83, 0.28, n=6)]
+    cap_hi = [(x, y - 30.0) for (x, y) in _rounded_quad(0.17, 0.83, 0.17, 0.83, 0.28, n=6)]
+    ring_sil = Poly(_hull(cap_lo + cap_hi))
+    ring_sil.draw(lay, fill=steel)
+    clipped(lay, ring_sil, lambda layer: Poly([(CX, 0), (CELL_W, 0), (CELL_W, CELL_H), (CX, CELL_H)]).draw(layer, fill=shade(steel, 0.9)))
+    Poly(cap_hi).draw(lay, fill=lit(steel, 0.4))
+    inner = [(x, y - 30.0) for (x, y) in _rounded_quad(0.27, 0.73, 0.27, 0.73, 0.2, n=6)]
+    Poly(inner).draw(lay, fill=lit(pink, 0.5))
+    if f == 0:
+        x, y = iso(0.5, 0.5, 30)
+        pts = [(x + math.cos(math.radians(a * 25)) * (1.2 + a * 0.75), y + math.sin(math.radians(a * 25)) * (0.6 + a * 0.38))
+               for a in range(12)]
+        stroke(lay, pts, 1.0, (255, 250, 252))
+    else:
+        Ell(*iso(0.5, 0.5, 30), 3.6, 1.8).draw(lay, fill=hot)
+    stroke(lay, cap_hi[len(cap_hi) // 4: len(cap_hi) * 3 // 4 + 1], 0.7, lit(steel, 1.0))
+    _glint(lay, *iso(0.2, 0.62, 29.4), 0.8)
+    if f == 3:      # cables off the socket into the ground
+        for (pts, w) in (([iso(0.93, 0.55, 3.0), iso(1.0, 0.62, 0.5), (70.0, 99.0)], 1.6),
+                         ([iso(0.6, 0.93, 3.0), iso(0.62, 1.0, 0.5), (31.0, 101.0)], 1.4)):
+            stroke(lay, pts, w, (40, 38, 56))
+            stroke(lay, [(x - 0.3, y - 0.4) for (x, y) in pts], w * 0.3, (110, 106, 150))
+    _done(d, lay, ink(shade(steel, 0.8)), 1.2)
+    _warmth(d, 40, 70, 20, (255, 120, 200), 0.45, 0.9)
+    if f == 2:
+        for (x, y, s) in ((50.6, 60.0, 1.4), (53.4, 56.6, 1.0), (48.0, 55.0, 0.8)):
+            sparkle(d, x, y, s * 1.6, (255, 236, 248))
 
 
 ENERGY = (178, 116, 240)          # Tile.EnergyField.color
@@ -1391,6 +1470,236 @@ def _gem(d, x, y, ang, ln, w, col, lw=1.0, glint=False):
         sparkle(d, tx, ty, 2.6, (255, 255, 255))
 
 
+# ---------------------------------------------------------------------------
+# The built props' kit (2026-12-10): what the made things are drawn with (the towns' street furniture, the shops',
+# taverns' and banks' insides, the wilds' camps and ruins, the zones' machines)
+# ---------------------------------------------------------------------------
+#
+# A made thing is drawn as the natural props are, with volume, and inked heavier round its whole outline: its parts go on
+# one layer, each in its own fills with at most a thin line inside, and `_done` inks the layer's whole silhouette once (as
+# `_ring` does a crown), so a lamp of six parts reads as one thing at the figure's weight beside it. The light is from the
+# upper left, so:
+# - a box (`_vbox`) stands corner on, its top lit, its left face its own tone, its right in shade, a bevel of light along
+#   its top's two front edges and down its front corner, and a band of shade at its foot;
+# - a drum (`_vcyl`, a column, a barrel, a pot) is lit down its left, in shade down its right and deeper at its edge, a
+#   line of shine on its lit side, its top an ellipse a step lighter;
+# - stone is chipped at its edges (`_chip`) and cracked with the crack's far lip lit (`_crack2`); wood has grain
+#   (`_grain`) and nails with a glint (`_nail`); metal a glint (`_glint`);
+# - fire is three tones and a white heart, inked (`_blaze`), and what burns or glows lays its warmth on what is beside it
+#   (`_warmth`, a soft light drawn over the inked thing, its rings too faint for the characters' contour to ring).
+# These are new helpers beside the old (`_iso_box`, `_post`, `_barrel`, `_crate`, `_sack`...), which the blocks and a few
+# props still draw with: changing those would move other families' cells.
+
+def _done(d, lay, col, lw=1.2, rim=1.0):
+    """Light a made thing's layer along its whole upper left edge and shade it along its lower right (`_rim`), ink it
+    round its whole outline (`lw` before PROP_INK) and lay it on the cell."""
+    if rim:
+        _rim(lay, rim)
+    _ring(lay, col, lw)
+    d.merge(lay)
+
+
+def _rim(lay, k=1.0, width=4.0):
+    """The light along a made thing's edges, whatever its parts: a band `width` pixels in from its outline on the side
+    toward the light (upper left) lifted toward a warm white, and on the side away from it (lower right) laid in a violet
+    shade, as a cel-shaded figure's rim is; the ring of ink then covers the outer part of each. It is what makes a stack
+    of parts read as one solid at the game's size."""
+    a = lay._img.getchannel("A").point(lambda v: 255 if v > 96 else 0)
+    w = max(1, int(round(width * lay._s)))
+    lit_band = ImageChops.subtract(a, ImageChops.offset(a, w, w))
+    dark_band = ImageChops.subtract(a, ImageChops.offset(a, -w, -w))
+    img = lay._img
+    hi = Image.new("RGBA", img.size, (255, 248, 226, 255))
+    lo = Image.new("RGBA", img.size, (44, 26, 72, 255))
+    img.paste(Image.blend(img, hi, min(0.85, 0.4 * k)), (0, 0), lit_band)
+    img.paste(Image.blend(img, lo, min(0.7, 0.3 * k)), (0, 0), dark_band)
+
+
+def _vbox(d, u0, u1, v0, v1, z0, z1, col, top=None, tones=(0.1, 1.5), bevel=0.75, foot=True, line=None, lw=0.5):
+    """A box corner on with volume: its top lit (or `top`), its left face its tone, its right in shade, a bevel of light
+    along the top's two front edges and down its front corner, a band of shade at the foot of each face, a thin line
+    round its faces (`line`, or none). Returns (Tp, L, R) as `_iso_box` does: points on its top, left face and right
+    face, each fn(s, t)."""
+    A, B, C, D = iso(u0, v1, z1), iso(u1, v1, z1), iso(u1, v0, z1), iso(u0, v0, z1)
+    A0, B0, C0 = iso(u0, v1, z0), iso(u1, v1, z0), iso(u1, v0, z0)
+    lt, rt = [t if isinstance(t, tuple) else shade(col, t) for t in tones]
+    tp = top or lit(col, 0.55)
+    Poly([A, B, B0, A0]).draw(d, fill=lt)
+    Poly([B, C, C0, B0]).draw(d, fill=rt)
+    h = z1 - z0
+    if foot and h > 5:
+        k = min(0.32, 2.6 / h)
+        Poly([iso(u0, v1, z0 + h * k), iso(u1, v1, z0 + h * k), B0, A0]).draw(d, fill=shade(lt, 0.55))
+        Poly([iso(u1, v1, z0 + h * k), iso(u1, v0, z0 + h * k), C0, B0]).draw(d, fill=shade(rt, 0.45))
+    Poly([A, B, C, D]).draw(d, fill=tp)
+    if bevel:
+        stroke(d, [A, B, C], 0.85, lit(tp, bevel))
+        stroke(d, [B, (B0[0], B0[1] - 1.0)], 0.55, lit(lt, 0.5))
+    if line:
+        stroke(d, [B, B0], lw, line)
+        stroke(d, [A, B, C], lw, line)
+
+    def L(s, t):
+        return iso(u0 + s * (u1 - u0), v1, z1 - t * (z1 - z0))
+
+    def R(s, t):
+        return iso(u1, v1 - s * (v1 - v0), z1 - t * (z1 - z0))
+
+    def Tp(s, t):
+        return iso(u0 + s * (u1 - u0), v0 + t * (v1 - v0), z1)
+    return Tp, L, R
+
+
+def _cyl_bands(d, shape, x, rx, col, lit_k=0.55, sh_k=1.4, shine=True, tones=None):
+    """A drum's shading clipped to its shape: lit down its left, its own tone, in shade down its right and deeper at
+    its edge, a line of shine on its lit side. `tones` (lit, shade, deep) gives the three outright (marble's shade is
+    lilac, which `shade` of a near white isn't)."""
+    lt, sh, dp = tones or (lit(col, lit_k), shade(col, sh_k), shade(col, sh_k + 0.8))
+
+    def bands(layer):
+        Poly([(x - rx - 2, -40), (x - rx * 0.42, -40), (x - rx * 0.42, 200), (x - rx - 2, 200)]).draw(layer, fill=lt)
+        Poly([(x + rx * 0.12, -40), (x + rx + 2, -40), (x + rx + 2, 200), (x + rx * 0.12, 200)]).draw(layer, fill=sh)
+        Poly([(x + rx * 0.64, -40), (x + rx + 2, -40), (x + rx + 2, 200), (x + rx * 0.64, 200)]).draw(layer, fill=dp)
+        if shine:
+            Poly([(x - rx * 0.7, -40), (x - rx * 0.56, -40), (x - rx * 0.56, 200), (x - rx * 0.7, 200)]).draw(
+                layer, fill=lit(col, lit_k + 0.55))
+    clipped(d, shape, bands)
+
+
+def _vcyl(d, x, foot, rx, h, col, ry=None, top=None, lit_k=0.55, sh_k=1.4, shine=True, cap=True, tones=None):
+    """A drum standing on (x, foot), `rx` either side and `h` tall, shaded as `_cyl_bands`, its top an ellipse a step
+    lighter (or `top`) unless `cap` is off. Returns its outline."""
+    ry = rx * 0.42 if ry is None else ry
+    body = Poly([(x - rx, foot - h)] + arc_pts(x, foot, rx, ry, 180, 0, 20) + [(x + rx, foot - h)] +
+                arc_pts(x, foot - h, rx, ry, 0, -180, 20)[1:-1])
+    body.draw(d, fill=col)
+    _cyl_bands(d, body, x, rx, col, lit_k, sh_k, shine, tones)
+    if cap:
+        Ell(x, foot - h, rx, ry).draw(d, fill=top or lit(col, 0.6))
+    return body
+
+
+def _chip(d, x, y, k, col, flip=1.0):
+    """A chip knocked out of an edge of stone at (x, y): a notch in shade with its lower lip lit."""
+    Poly([(x, y), (x + 2.4 * k * flip, y + 0.2 * k), (x + 1.0 * k * flip, y + 1.9 * k)]).draw(d, fill=shade(col, 1.35))
+    stroke(d, [(x + 1.0 * k * flip, y + 1.9 * k), (x + 2.4 * k * flip, y + 0.2 * k)], 0.5 * k, lit(col, 0.7))
+
+
+def _crack2(d, pts, col, w=0.7, lip=True):
+    """A crack in stone: a dark line, its far lip lit a step below it."""
+    stroke(d, pts, w, shade(col, 2.0))
+    if lip:
+        stroke(d, [(x + 0.55, y + 0.65) for (x, y) in pts], w * 0.6, lit(col, 0.65))
+
+
+def _nail(d, x, y, k=1.0, col=(92, 88, 106)):
+    """A nail's head with a glint."""
+    Ell(x, y, 0.95 * k, 0.85 * k).draw(d, fill=col)
+    Ell(x - 0.3 * k, y - 0.3 * k, 0.38 * k, 0.34 * k).draw(d, fill=lit(col, 1.6))
+
+
+def _grain(d, p0, p1, col, wob=0.6, w=0.42, n=6, phase=0.0):
+    """A line of wood's grain from p0 to p1, wavering a little."""
+    (x0, y0), (x1, y1) = p0, p1
+    ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+    nx, ny = -(y1 - y0) / ln, (x1 - x0) / ln
+    pts = []
+    for i in range(n + 1):
+        t = i / float(n)
+        o = wob * math.sin(t * math.pi * 2.0 + phase)
+        pts.append((x0 + (x1 - x0) * t + nx * o, y0 + (y1 - y0) * t + ny * o))
+    stroke(d, pts, w, col)
+
+
+def _glint(d, x, y, k=1.0, col=(255, 255, 255)):
+    """A glint on metal or glass: a small four-pointed star."""
+    sparkle(d, x, y, 1.9 * k, col)
+
+
+def _warmth(d, x, y, rad, col=None, strength=0.7, squash=0.85):
+    """The warmth of a light on what is beside it: soft rings of its colour, drawn over the inked thing (after `_done`),
+    faint enough that the characters' contour doesn't ring them."""
+    glow(d, x, y, rad, col or WINDOW_WARM, strength=min(0.85, strength), squash=squash)
+
+
+# Marble's tones: its lit side warm white, its shade lilac and its deep a violet grey, as a cartoon paints white stone
+# (`shade` of a near white is a grey that left a column flat)
+MARBLE_TONES = ((255, 252, 244), (192, 184, 214), (150, 142, 184))
+BLAZE = ((240, 88, 42), (255, 160, 52), (255, 236, 140))
+
+
+def _blaze(d, x, y, w, h, sway=0.0, flip=1.0, colors=BLAZE, lw=0.9, core=True, sparks=()):
+    """A fire standing on (x, y), `w` across and `h` tall: an inked outer tongue, a hotter middle, a pale heart and a
+    white core; `sparks` (dx, dy, size) flying off it."""
+    outer, mid, hot = colors
+    cel(d, Poly(flame_pts(x, y, w, h, sway, flip)), outer, sh=None, line_color=ink(outer), lw=lw)
+    Poly(flame_pts(x, y - h * 0.02, w * 0.66, h * 0.7, sway * 0.7, -flip)).draw(d, fill=mid)
+    Poly(flame_pts(x, y - h * 0.04, w * 0.38, h * 0.42, sway * 0.45, flip)).draw(d, fill=hot)
+    if core:
+        Ell(x + sway * 0.05, y - h * 0.12, w * 0.12, h * 0.1).draw(d, fill=(255, 252, 226))
+    for (dx, dy, s) in sparks:
+        Ell(x + dx, y - dy, s, s).draw(d, fill=hot)
+
+
+def _smoke(d, x, y, n=3, col=(196, 190, 196), a=92, k=1.0, lean=1.0):
+    """A wisp of smoke rising from (x, y): a few puffs, each fainter and further over, translucent (unringed)."""
+    lay = d.sub()
+    for i in range(n):
+        t = i / max(1.0, n - 1.0)
+        Ell(x + lean * (1.6 * i + 1.2 * math.sin(i * 1.7)) * k, y - (3.4 + 4.0 * i) * k, (2.0 + 0.9 * i) * k,
+            (1.6 + 0.7 * i) * k).draw(lay, fill=tuple(col) + (int(a * (1.0 - 0.45 * t)),))
+    d.merge(lay)
+
+
+def _fluted(d, x, foot, rx, top, col, ry=None, flutes=7, broken=None, lit_k=0.55, sh_k=1.45, tones=None):
+    """A fluted shaft of stone standing on (x, foot) up to `top`: shaded as a drum, its flutes grooves (each in shade on
+    its left wall and lit on its right, crowding toward its edges as round things' do). `broken`, the heights of its
+    front lip across it as fractions (left to right), breaks it off there, the fracture a lit face over it. Returns its
+    outline."""
+    ry = rx * 0.42 if ry is None else ry
+    if broken:
+        n = len(broken)
+        lip = [(x - rx + 2 * rx * i / float(n - 1), top + broken[i]) for i in range(n)]
+        body = Poly([(x - rx, lip[0][1])] + arc_pts(x, foot, rx, ry, 180, 0, 20) + list(reversed(lip)))
+        # the fracture: the shaft's section, lit, showing over the lip
+        sect = Ell(x, top + 0.5, rx, ry)
+        cel(d, sect, lit(col, 0.75), sh=(-rx * 0.25, -ry * 0.4), tone=lit(col, 0.35), line=False)
+        stroke(d, arc_pts(x, top + 0.5, rx * 0.55, ry * 0.5, 200, 330, 6), 0.5, shade(col, 0.6))
+    else:
+        body = Poly([(x - rx, top)] + arc_pts(x, foot, rx, ry, 180, 0, 20) + [(x + rx, top)])
+    body.draw(d, fill=col)
+    _cyl_bands(d, body, x, rx, col, lit_k, sh_k, shine=False, tones=tones)
+    lt, sh, dp = tones or (lit(col, lit_k), shade(col, sh_k), shade(col, sh_k + 0.8))
+
+    def grooves(layer):
+        for i in range(1, flutes):
+            a = math.pi * i / flutes
+            fx = x - rx * math.cos(a)
+            right = fx > x + rx * 0.1
+            dark = shade(dp, 0.5) if right else mix(col, sh, 0.75)
+            wd = 0.85 * (0.5 + 0.5 * math.sin(a))
+            stroke(layer, [(fx, top - 4), (fx, foot + ry * math.sin(a) - 0.6)], wd, dark)
+            if not right:
+                stroke(layer, [(fx + wd * 0.5 + 0.3, top - 4), (fx + wd * 0.5 + 0.3, foot + ry * math.sin(a) - 0.6)], 0.5,
+                       lit(lt, 0.4))
+    clipped(d, body, grooves)
+    return body
+
+
+def _ivy(d, pts, leaves, col=(84, 160, 82)):
+    """Ivy: its stem through `pts`, leaves (x, y, angle) on it, each lit on its upper half."""
+    stroke(d, pts, 0.9, shade(col, 1.3))
+    for (x, y, a) in leaves:
+        leaf(d, x, y, a, 5.6, 3.6, col, vein=False)
+        Ell(x + math.cos(math.radians(a)) * 2.0 - 0.4, y + math.sin(math.radians(a)) * 2.0 - 0.6, 1.0, 0.7).draw(
+            d, fill=lit(col, 0.9))
+
+
+def _moss_on(d, parts, col=(112, 170, 96)):
+    """A cushion of moss: a blob of its parts, lit on top, inked lightly."""
+    blob(d, parts, col, sh=(0.9, 0.9), lw=0.6, line_color=shade(col, 1.6))
+
+
 def _tree(d, f, r):
     """A round Henesys tree with volume: a trunk flaring into roots and forking up into a crown of leafy clumps, each
     lit on its upper left and falling into deep green on its lower right (`_crown`). Four shapes: a broad round
@@ -1661,33 +1970,69 @@ def _pine(d, f, r):
 
 
 def _snowman(d, f, r):
-    """Three snowballs, coal eyes, a carrot nose, a scarf."""
-    shadow(d, 40, 94, 17, 6)
+    """A snowman of the snowfields: three balls of snow stacked upright, the head the smallest, shaded a cold blue on
+    their right and lit along their left, two coal eyes (dark, unlit), a carrot nose, a coal smile, buttons of coal,
+    twig arms and a scarf with its end hanging and a fringe. One wears mittens on its twigs, one a bucket for a hat, one
+    holds a broom, one a top hat. Smaller than the Tundra's Snowman mob, upright where it leans, nothing lit in its
+    eyes and no holly in its hat."""
     scarf = ((236, 64, 72), (72, 128, 236), (84, 190, 96), (255, 176, 60))[f]
     sn = (246, 250, 255)
-    tone = (212, 226, 248)
-    cel(d, Ell(40, 84, 15, 12), sn, sh=(3.0, 2.0), tone=tone, lw=1.2)
-    cel(d, Ell(40, 66, 11, 9), sn, sh=(2.4, 1.6), tone=tone, lw=1.2)
-    cel(d, Ell(40, 50, 9, 8), sn, sh=(2.0, 1.4), tone=tone, lw=1.2)
-    # stick arms
-    stroke(d, [(30, 64), (22, 58), (19, 54)], 1.1, (128, 86, 52))
-    stroke(d, [(22, 58), (19, 60)], 0.9, (128, 86, 52))
-    stroke(d, [(50, 64), (58, 57), (61, 52)], 1.1, (128, 86, 52))
-    # buttons
-    for y in (62, 68, 80):
-        Ell(40, y, 1.2, 1.2).draw(d, fill=(64, 60, 72))
-    # scarf round the neck, one end hanging
-    band = Poly(arc_pts(40, 57, 10, 3.2, 0, 180, 10) + arc_pts(40, 56, 10, 2.0, 180, 0, 10))
-    cel(d, band, scarf, sh=(1.0, 0.6), lw=0.9)
-    cel(d, Poly([(44, 58), (48, 58), (49, 68), (45, 69)]), scarf, sh=(0.8, 0.0), lw=0.9)
-    # face
-    Ell(36.5, 48, 1.2, 1.4).draw(d, fill=(56, 52, 64))
-    Ell(43.5, 48, 1.2, 1.4).draw(d, fill=(56, 52, 64))
-    cel(d, Poly([(39.5, 51), (41.2, 51.6), (47, 53.5), (40, 52.8)]), (255, 140, 50), sh=None, lw=0.6)
-    if f == 3:  # a top hat
-        cel(d, RRect(33, 40, 47, 42.5, 1.0), (52, 48, 64), sh=None, lw=0.8)
-        cel(d, RRect(35.5, 31, 44.5, 41, 1.0), (52, 48, 64), sh=(1.0, 0.0), lw=0.8)
-        Poly([(35.5, 38), (44.5, 38), (44.5, 39.6), (35.5, 39.6)]).draw(d, fill=scarf)
+    tone = (196, 214, 246)
+    deep = (160, 182, 230)
+    shadow(d, 40, 95, 17, 6)
+    lay = d.sub()
+    for (cx, cy, rx, ry) in ((40, 84, 15, 12), (40, 66, 11, 9), (40, 50, 9, 8)):
+        cel(lay, Ell(cx, cy, rx, ry), sn, sh=(rx * 0.24, ry * 0.18), tone=tone, hi=(rx * 0.1, ry * 0.1), hi_tone=(255, 255, 255),
+            line=False)
+        stroke(lay, arc_pts(cx, cy, rx - 0.8, ry - 0.8, 20, 120, 8), 0.8, deep)
+    for (x, y) in ((31.0, 90.0), (47.0, 76.5), (33.6, 60.0)):
+        Ell(x, y, 1.0, 0.6).draw(lay, fill=tone)
+    for y in (62.5, 68.5, 80.5):
+        cel(lay, Ell(40, y, 1.4, 1.3), (62, 58, 72), sh=None, hi=(0.4, 0.4), hi_tone=(120, 116, 132), line=False)
+    band = Poly(arc_pts(40, 57.2, 10.2, 3.2, 0, 180, 12) + arc_pts(40, 56.0, 10.2, 2.0, 180, 0, 12))
+    cel(lay, band, scarf, sh=(1.2, 0.6), hi=(0.4, 0.0), hi_tone=lit(scarf, 0.6), line=False)
+    for x in (33.0, 37.0, 41.0, 45.0):
+        stroke(lay, [(x, 57.6), (x + 1.0, 59.6)], 0.5, shade(scarf, 0.9))
+    cel(lay, Poly([(44, 58.4), (48.2, 58.2), (49.4, 68.4), (45, 69.2)]), scarf, sh=(0.9, 0.0), line=False)
+    for x in (45.4, 46.8, 48.2):
+        stroke(lay, [(x, 68.8), (x + 0.1, 71.0)], 0.55, scarf)
+    stroke(lay, [(44.6, 62.0), (48.6, 61.6)], 0.7, lit(scarf, 0.8))
+    for x in (36.6, 43.4):
+        Ell(x, 48.2, 1.3, 1.5).draw(lay, fill=(52, 48, 62))
+    for k in range(5):
+        a = math.radians(30 + k * 30)
+        Ell(40 + math.cos(a) * 4.0, 51.6 + math.sin(a) * 1.4, 0.55, 0.55).draw(lay, fill=(70, 64, 80))
+    cel(lay, Poly([(39.4, 49.6), (41.2, 50.2), (47.6, 52.4), (40.0, 51.8)]), (255, 140, 50), sh=(0.0, 0.5), tone=(226, 104, 36),
+        line=False)
+    if f == 1:      # a bucket for a hat
+        bucket = (120, 140, 176)
+        cel(lay, Poly([(33.0, 43.2), (47.0, 43.2), (45.0, 34.0), (35.0, 34.0)]), bucket, sh=(1.8, 0.0), hi=(0.6, 0.0),
+            hi_tone=lit(bucket, 0.7), line=False)
+        Ell(40, 34.0, 5.0, 1.4).draw(lay, fill=lit(bucket, 0.5))
+        stroke(lay, [(33.4, 41.6), (46.6, 41.6)], 0.8, shade(bucket, 1.2))
+        _glint(lay, 36.0, 38.4, 0.6)
+    elif f == 3:    # a top hat
+        cel(lay, RRect(33, 40, 47, 42.5, 1.0), (52, 48, 64), sh=None, line=False)
+        cel(lay, RRect(35.5, 31, 44.5, 41, 1.0), (52, 48, 64), sh=(1.4, 0.0), tone=(36, 32, 46), hi=(0.6, 0.0),
+            hi_tone=(90, 86, 110), line=False)
+        Poly([(35.5, 38), (44.5, 38), (44.5, 39.6), (35.5, 39.6)]).draw(lay, fill=scarf)
+    _done(d, lay, (96, 116, 168), 1.1)
+    lay = d.sub()
+    if f == 2:      # a broom held in its twig hand
+        stroke(lay, [(58.0, 34.0), (52.0, 90.0)], 1.4, (150, 104, 66))
+        cel(lay, Poly([(51.6, 84.0), (55.4, 84.6), (57.6, 96.6), (46.4, 96.0)]), (224, 190, 100), sh=(1.0, 0.0), line=False)
+        for x in (48.6, 51.0, 53.4, 55.6):
+            stroke(lay, [(x + 0.6, 87.0), (x, 95.6)], 0.4, (180, 140, 70))
+    twig = (128, 86, 52)
+    stroke(lay, [(30, 64), (22, 58), (19, 54)], 1.2, twig)
+    stroke(lay, [(22, 58), (18.6, 60)], 0.9, twig)
+    stroke(lay, [(50, 64), (58, 57), (61, 52)], 1.2, twig)
+    stroke(lay, [(58, 57), (61.6, 58.4)], 0.9, twig)
+    if f == 0:      # mittens on its twigs
+        for (x, y) in ((18.6, 53.2), (61.4, 51.2)):
+            cel(lay, Ell(x, y, 2.6, 2.4), scarf, sh=(0.7, 0.6), line=False)
+            cel(lay, Ell(x + (2.0 if x < 40 else -2.0), y + 0.8, 1.2, 1.1), scarf, sh=None, line=False)
+    _done(d, lay, ink((128, 86, 52)), 0.8)
 
 
 def _crystal(d, f, r):
@@ -1783,23 +2128,153 @@ def _coral(d, f, r):
     d.merge(lay)
 
 
+def _lying_drum(d, u0, u1, v, z, rad, col, end=None, k_lit=0.4):
+    """A drum of stone lying on its side along world x, from u0 (its far end) to u1 (the end toward us, which shows),
+    its axis at (v, z) of the cell and `rad` round: lit along its top, in shade along its foot, its near end a flat
+    face (`end`, or a step lighter) with a darker ring."""
+    def disc(u, n=24):
+        return [iso(u, v + rad * math.cos(t) / 44.72, z + rad * math.sin(t))
+                for t in [2.0 * math.pi * i / n for i in range(n)]]
+    far, near = disc(u0), disc(u1)
+    Poly(_hull(far + near)).draw(d, fill=col)
+    top_half = [p for p, t in zip(far + near, list(range(24)) * 2) if 0 <= t <= 12]
+    Poly(_hull(top_half)).draw(d, fill=lit(col, k_lit))
+    low = [p for p, t in zip(far + near, list(range(24)) * 2) if t >= 15 or t == 0]
+    Poly(_hull(low)).draw(d, fill=mix(shade(col, 0.9), MARBLE_TONES[1], 0.6))
+    Poly(near).draw(d, fill=end or lit(col, 0.2))
+    Poly([((a[0] - iso(u1, v, z)[0]) * 0.62 + iso(u1, v, z)[0], (a[1] - iso(u1, v, z)[1]) * 0.62 + iso(u1, v, z)[1])
+          for a in near]).draw(d, fill=None, outline=shade(end or col, 0.8), width=0.4)
+    return near
+
+
+def _gravestone_slab(lay, face, col, right_x, side_top, base_y, dx=2.6, dy=-1.9):
+    """A stone's thickness behind its face: copies of the face stepping back up and to the right, the top of it lit and
+    its right side a straight strip in shade."""
+    for i in range(7, 0, -1):
+        t = i / 7.0
+        face.shift(dx * t, dy * t).draw(lay, fill=lit(col, 0.3))
+    Poly([(right_x, side_top), (right_x + dx, side_top + dy), (right_x + dx, base_y + dy), (right_x, base_y)]).draw(
+        lay, fill=shade(col, 1.15))
+
+
+def _obelisk_shaft(lay, yb, wb, yt, wt, col, apex=None, cap=None):
+    """A square shaft corner on tapering from half-width `wb` at its foot (front corner at y `yb`) to `wt` at `yt`, its
+    left face its tone, its right in shade, a lit arris down its front corner, and a pyramid on it (to `apex`) in `cap`
+    or its own stone. Returns a function giving a point on its left face (s across from its left edge, at height y)."""
+    Poly([(40 - wb, yb - wb * 0.5), (40, yb), (40, yt), (40 - wt, yt - wt * 0.5)]).draw(lay, fill=col)
+    Poly([(40, yb), (40 + wb, yb - wb * 0.5), (40 + wt, yt - wt * 0.5), (40, yt)]).draw(lay, fill=shade(col, 1.5))
+    Poly([(40 + wb * 0.62, yb - wb * 0.31), (40 + wb, yb - wb * 0.5), (40 + wt, yt - wt * 0.5), (40 + wt * 0.62, yt - wt * 0.31)]).draw(
+        lay, fill=shade(col, 2.1))
+    Poly([(40 - wb, yb - wb * 0.5), (40 - wb * 0.8, yb - wb * 0.4), (40 - wt * 0.8, yt - wt * 0.4), (40 - wt, yt - wt * 0.5)]).draw(
+        lay, fill=lit(col, 0.5))
+    stroke(lay, [(40, yb - 0.6), (40, yt + 0.4)], 0.6, lit(col, 0.7))
+    if apex:
+        c = cap or lit(col, 0.3)
+        Poly([(40 - wt, yt - wt * 0.5), (40, yt), apex]).draw(lay, fill=lit(c, 0.25))
+        Poly([(40, yt), (40 + wt, yt - wt * 0.5), apex]).draw(lay, fill=shade(c, 1.0))
+        stroke(lay, [(40, yt), apex], 0.5, lit(c, 0.9))
+
+    def LF(s, y):
+        w = wt + (wb - wt) * (y - yt) / float(yb - yt)
+        return (40 - w + s * w, y - 0.5 * w * (1 - s))
+    return LF
+
+
+def _glyph(lay, x, y, kind, col):
+    """A glyph cut into sandstone: its groove dark, its lower lip lit."""
+    if kind == 0:
+        stroke(lay, arc_pts(x, y, 1.6, 1.6, 0, 360, 12), 0.65, shade(col, 2.0))
+        stroke(lay, arc_pts(x + 0.4, y + 0.5, 1.6, 1.6, 20, 160, 6), 0.4, lit(col, 0.7))
+        Ell(x, y, 0.5, 0.5).draw(lay, fill=shade(col, 2.0))
+    elif kind == 1:
+        _crack2(lay, [(x - 1.7, y - 1.9), (x + 1.7, y - 1.9)], col, 0.65)
+        _crack2(lay, [(x, y - 1.9), (x, y + 2.3)], col, 0.65)
+    elif kind == 2:
+        _crack2(lay, [(x - 1.8, y + 1.6), (x, y - 1.9), (x + 1.8, y + 1.6)], col, 0.65)
+    else:
+        _crack2(lay, [(x - 1.8, y - 1.2), (x - 0.6, y + 1.4), (x + 0.6, y - 1.2), (x + 1.8, y + 1.4)], col, 0.6)
+
+
+def _tbox(d, u0, u1, v0, v1, za, zb, th, col, tones=(0.1, 1.5)):
+    """A box lying askew along world x (a fallen lintel): its underside `za` high at u0 and `zb` at u1, `th` thick; lit
+    on top, its left face its tone, its right in shade, a bevel of light along its top's front edges."""
+    A, B, C, D = iso(u0, v1, za + th), iso(u1, v1, zb + th), iso(u1, v0, zb + th), iso(u0, v0, za + th)
+    A0, B0, C0 = iso(u0, v1, za), iso(u1, v1, zb), iso(u1, v0, zb)
+    lt, rt = [t if isinstance(t, tuple) else shade(col, t) for t in tones]
+    Poly([A, B, B0, A0]).draw(d, fill=lt)
+    Poly([B, C, C0, B0]).draw(d, fill=rt)
+    Poly([A, B, C, D]).draw(d, fill=lit(col, 0.55))
+    stroke(d, [A, B, C], 0.85, lit(col, 1.2))
+
+
 def _ruins(d, f, r):
-    """A broken marble column, ivy climbing it, rubble at its foot."""
-    shadow(d, 40, 94, 20, 7)
+    """What is left of a marble temple: a fluted column broken off high, ivy up it and a chunk of it at its foot; a
+    stump of one, a drum of it fallen beside it and a poppy; a corner of wall, its blocks fallen away in steps, moss on
+    them; a capital lying upturned before a broken shaft. Chipped, cracked and weathered, every fracture lit."""
     marble = (232, 226, 214)
-    top_y = (52, 60, 46, 56)[f]
-    shaft = Poly([(31, 92), (31, top_y + 4), (35, top_y), (38, top_y + 5), (42, top_y - 2), (46, top_y + 3),
-                  (49, top_y + 1), (49, 92), (40, 94)])
-    fl = [(Poly([(x - 0.8, top_y + 8), (x + 0.8, top_y + 8), (x + 0.8, 90), (x - 0.8, 90)]), shade(marble, 0.6))
-          for x in (35, 40, 45)]
-    cel(d, shaft, marble, sh=(3.0, 0.0), regions=fl, lw=1.2)
-    cel(d, Poly([(27, 97), (27, 90), (53, 90), (53, 97), (40, 100)]), shade(marble, 0.3), sh=(2.0, 0.0), lw=1.1)
-    for (x, y, k) in ((24, 95, 1.0), (56, 93, 0.8), (51, 98, 0.6)):
-        pebble(d, x, y, 3.2 * k, 2.2 * k, shade(marble, 0.5))
-    ivy = mix(LEAF, (70, 150, 80), 0.5)
-    stroke(d, [(47, 90), (45, 80), (47, 72), (44, 64)], 0.8, shade(ivy, 1.0))
-    for (x, y, a) in ((45, 82, 200), (47, 74, -20), (44, 67, 200), (46, 88, -30)):
-        leaf(d, x, y, a, 5.5, 3.2, ivy, vein=False)
+    MB = (0.05, MARBLE_TONES[1])
+    line = ink(shade(marble, 1.1))
+    lay = d.sub()
+    acc = d.sub()     # what is of another stuff (ivy), inked in its own colour over the ring
+    if f == 0:
+        shadow(d, 41, 95.5, 21, 7)
+        _vbox(lay, 0.33, 0.67, 0.33, 0.67, 0, 4.5, shade(marble, 0.3), tones=MB)
+        _vcyl(lay, 40, 88.2, 10.0, 3.0, marble, tones=MARBLE_TONES)
+        body = _fluted(lay, 40, 86.0, 8.2, 51.0, marble, broken=(5, -1, 3, -6, -2, 4, 7), tones=MARBLE_TONES)
+        for (x, y, fl) in ((31.9, 62, 1), (31.9, 76, 1), (48.1, 70, -1)):
+            _chip(lay, x, y, 1.0, marble, fl)
+        _crack2(lay, [(43.5, 56), (41.8, 61), (43.6, 66)], marble, 0.6)
+        _facet_rock(lay, 56.5, 97.5, 6.2, 6.4, marble, 2601, lw=0.8, crack=False)
+        _ivy(acc, [(33.5, 88), (36.5, 80), (33.4, 72), (36, 64), (34, 58)],
+             ((36.6, 82, -15), (33.2, 75, 200), (36.4, 67, -25), (33.6, 61, 195), (37.8, 87, 20)))
+    elif f == 1:
+        shadow(d, 38, 95.5, 22, 7.5)
+        _vbox(lay, 0.42, 0.74, 0.30, 0.62, 0, 4.5, shade(marble, 0.3), tones=MB)
+        x, y = iso(0.58, 0.46, 4.5)
+        _vcyl(lay, x, y + 1.0, 9.4, 2.8, marble, tones=MARBLE_TONES)
+        _fluted(lay, x, y - 1.0, 7.8, 68.0, marble, broken=(2, -3, 1, -1, 4, 0, 3), tones=MARBLE_TONES)
+        _chip(lay, x + 7.6, 74.5, 1.0, marble, -1)
+        _lying_drum(lay, 0.22, 0.52, 0.74, 7.0, 7.0, marble)
+        _crack2(lay, [(24.4, 83.6), (28.0, 86.0)], marble, 0.5)
+        for (px, py) in ((54.5, 96.5),):
+            stroke(lay, [(px, py + 2), (px - 0.6, py - 5)], 0.7, (84, 140, 70))
+            leaf(lay, px - 0.4, py - 1.5, -30, 4.0, 2.4, (96, 160, 80), vein=False)
+            blob(lay, [Ell(px - 1.4, py - 6.6, 2.0, 1.7), Ell(px + 0.8, py - 6.8, 1.9, 1.6), Ell(px - 0.2, py - 5.6, 2.2, 1.4)],
+                 (226, 58, 52), sh=(0.5, 0.5), lw=0.5)
+            Ell(px - 0.3, py - 6.2, 0.7, 0.6).draw(lay, fill=(52, 36, 40))
+    elif f == 2:
+        shadow(d, 40, 95, 23, 8)
+        rr = random.Random(77)
+        rows = ((0.0, 12.0, ((0.10, 0.36), (0.36, 0.64), (0.64, 0.90))),
+                (12.0, 23.0, ((0.10, 0.48), (0.48, 0.72))),
+                (23.0, 34.0, ((0.10, 0.34),)))
+        for (z0, z1, blocks) in rows:
+            for (u0, u1) in blocks:
+                tone = mix(marble, shade(marble, 0.5), rr.uniform(0.0, 0.5))
+                Tp, L, R = _vbox(lay, u0, u1, 0.36, 0.62, z0, z1, tone, foot=False, tones=MB)
+                _chip(lay, *L(rr.uniform(0.2, 0.7), 0.04), 0.9, tone)
+        _crack2(lay, [iso(0.58, 0.62, 10), iso(0.55, 0.62, 5), iso(0.6, 0.62, 1.5)], marble, 0.55)
+        # the block that fell off the top, lying at the wall's foot
+        _vbox(lay, 0.66, 0.92, 0.70, 0.94, 0.0, 7.0, shade(marble, 0.2), tones=MB)
+        _moss_on(lay, [Ell(*iso(0.2, 0.47, 34.6), 5.5, 2.2), Ell(*iso(0.3, 0.47, 34.4), 3.8, 1.8)])
+        _moss_on(lay, [Ell(*iso(0.55, 0.45, 23.4), 4.6, 1.9)])
+        for (x, y, a) in ((22.0, 75.0, 110), (24.5, 70.0, 80)):
+            leaf(lay, x, y, a, 4.4, 2.6, (92, 160, 80), vein=False)
+    else:
+        shadow(d, 41, 96, 24, 8)
+        # a doorway: two posts, the near one broken short, the lintel fallen askew from one to the other
+        Tp, L, R = _vbox(lay, 0.14, 0.30, 0.40, 0.56, 0.0, 29.0, marble, tones=MB)
+        _chip(lay, *L(0.3, 0.35), 1.0, marble)
+        _crack2(lay, [L(0.6, 0.55), L(0.45, 0.7), L(0.62, 0.86)], marble, 0.55)
+        Tp, L, R = _vbox(lay, 0.70, 0.86, 0.40, 0.56, 0.0, 14.0, marble, tones=MB)
+        Poly([Tp(0, 0), Tp(1, 0), Tp(1, 1), Tp(0, 1)]).draw(lay, fill=lit(marble, 0.75))
+        _tbox(lay, 0.09, 0.90, 0.41, 0.55, 29.5, 14.0, 6.0, shade(marble, 0.15), tones=MB)
+        _crack2(lay, [iso(0.5, 0.57, 26.0), iso(0.53, 0.57, 22.5), iso(0.5, 0.57, 20.0)], marble, 0.55)
+        _moss_on(lay, [Ell(*iso(0.3, 0.48, 32.2), 4.4, 1.8), Ell(*iso(0.4, 0.48, 30.4), 3.0, 1.5)])
+        _vbox(lay, 0.36, 0.54, 0.68, 0.86, 0.0, 5.5, shade(marble, 0.3), tones=MB)
+        _moss_on(lay, [Ell(*iso(0.92, 0.66, 0.6), 4.0, 1.8)])
+    _done(d, lay, line, 1.15)
+    d.merge(acc)
 
 
 def _thorns(d, f, r):
@@ -2106,46 +2581,104 @@ def _grave_tufts(d, pts):
 
 
 def _tombstone(d, f, r):
-    """A grave's marker: a round headstone, a cross, a leaning slab with a skull at its foot, a
-    pointed one grown over with moss."""
-    shadow(d, 40, 95, 17, 6)
+    """A grave's marker, a slab of stone with its thickness to it, on a base: a round headstone carved with a cross,
+    flowers left at its foot; a ringed cross, moss at its foot; a leaning slab split by a crack, a skull before it; a
+    pointed one grown with moss, a candle burning down at its foot. Each carving cut in with its lower lip lit."""
     stone = GRAVE
     moss = (108, 150, 112)
+    line = ink(shade(stone, 0.9))
+    shadow(d, 40, 95.5, 17, 6)
+    lay = d.sub()
+
+    def base(x0, x1):
+        Poly([(x0, 91.0), (x1, 91.0), (x1 + 2.4, 89.2), (x0 + 2.4, 89.2)]).draw(lay, fill=lit(stone, 0.25))
+        cel(lay, RRect(x0, 91.0, x1, 96.6, 1.0), shade(stone, 0.45), sh=(0.0, 1.4), tone=shade(stone, 0.9), line=False)
+        Poly([(x1, 91.0), (x1 + 2.4, 89.2), (x1 + 2.4, 94.8), (x1, 96.6)]).draw(lay, fill=shade(stone, 1.2))
+        stroke(lay, [(x0 + 0.6, 91.3), (x1 - 0.4, 91.3)], 0.5, lit(stone, 0.6))
     if f == 0:
-        face = _headstone(40, 66, 10.5)
-        cel(d, face, stone, sh=(2.4, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), lw=1.2)
-        for (y, w) in ((75, 5.5), (79.5, 4.0), (84, 5.0)):
-            stroke(d, [(40 - w, y), (40 + w, y)], 1.1, shade(stone, 1.6))
-        cel(d, RRect(27, 91, 53, 96.5, 1.6), shade(stone, 0.5), sh=(1.6, 0.0), lw=1.1)
-        _grave_tufts(d, ((27, 97), (53, 96.5)))
+        base(27.5, 51.5)
+        face = _headstone(39.5, 65.5, 10.5, base=91.4)
+        _gravestone_slab(lay, face, stone, 50.0, 76.1, 91.0)
+        cel(lay, face, stone, sh=(1.8, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), line=False)
+        _crack2(lay, [(39.5, 69.5), (39.5, 78.0)], stone, 0.9)
+        _crack2(lay, [(35.6, 72.4), (43.4, 72.4)], stone, 0.9)
+        for (y, w) in ((81.0, 5.6), (85.0, 4.2)):
+            _crack2(lay, [(39.5 - w, y), (39.5 + w, y)], stone, 0.6)
+        _chip(lay, 47.6, 68.4, 0.9, stone, -1)
+        # flowers left at its foot, tied, leaning on the base
+        for (sx, ang) in ((44.6, -58), (45.6, -70), (46.6, -84)):
+            stroke(lay, [(sx, 97.4), (sx + 6.2 * math.cos(math.radians(ang)), 97.4 + 6.2 * math.sin(math.radians(ang)))], 0.55,
+                   (70, 128, 64))
+        for (bx, by, c) in ((47.4, 92.0, (248, 246, 236)), (49.6, 91.2, (250, 214, 96)), (47.2, 89.4, (248, 246, 236))):
+            bloom(lay, bx, by, c, 0.85)
+        stroke(lay, [(45.2, 95.6), (46.8, 95.0)], 0.7, (200, 60, 70))
+        _grave_tufts(lay, ((27.5, 97.4),))
     elif f == 1:
-        cross = Poly([(36.5, 95), (36.5, 76), (28.5, 76), (28.5, 69), (36.5, 69), (36.5, 60), (43.5, 60), (43.5, 69),
-                      (51.5, 69), (51.5, 76), (43.5, 76), (43.5, 95)])
-        cel(d, cross, stone, sh=(1.8, 0.0), hi=(0.8, 0.8), hi_tone=lit(stone, 0.6), lw=1.2)
-        cel(d, RRect(30, 91, 50, 96.5, 1.6), shade(stone, 0.5), sh=(1.4, 0.0), lw=1.1)
-        _grave_tufts(d, ((29, 97), (51, 97)))
+        base(29.0, 50.5)
+        cross = Poly([(36.6, 91.4), (36.6, 74), (29.4, 74), (29.4, 67.6), (36.6, 67.6), (36.6, 60.5), (43.4, 60.5), (43.4, 67.6),
+                      (50.6, 67.6), (50.6, 74), (43.4, 74), (43.4, 91.4)])
+        ring = Poly(arc_pts(40, 70.8, 8.2, 8.2, 0, 360, 28)[:-1])
+        hole = Poly(arc_pts(40, 70.8, 5.6, 5.6, 0, 360, 24)[:-1])
+        for i in range(6, 0, -1):
+            t = i / 6.0
+            cross.shift(2.2 * t, -1.6 * t).draw(lay, fill=lit(stone, 0.3))
+            ring.shift(2.2 * t, -1.6 * t).draw(lay, fill=lit(stone, 0.3))
+        Poly([(50.6, 67.6), (52.8, 66.0), (52.8, 72.4), (50.6, 74)]).draw(lay, fill=shade(stone, 1.15))
+        Poly([(43.4, 74), (45.6, 72.4), (45.6, 89.8), (43.4, 91.4)]).draw(lay, fill=shade(stone, 1.15))
+        ring.draw(lay, fill=stone)
+        hole.draw(lay, fill=shade(stone, 1.5))
+        cel(lay, cross, stone, sh=(1.6, 0.0), hi=(0.8, 0.8), hi_tone=lit(stone, 0.6), line=False)
+        stroke(lay, arc_pts(40, 70.8, 8.2, 8.2, 200, 290, 8), 0.7, lit(stone, 0.6))
+        for (a, b) in (((40, 61.5), (40, 65)), ((40, 77), (40, 88))):
+            _crack2(lay, [a, b], stone, 0.5)
+        Ell(40, 70.8, 1.6, 1.6).draw(lay, fill=shade(stone, 0.9))
+        _moss_on(lay, [Ell(31.0, 94.6, 4.6, 2.4), Ell(35.2, 92.6, 3.0, 1.8)], moss)
+        _grave_tufts(lay, ((51.5, 97.2),))
     elif f == 2:
-        slab = Poly(xform([(-9.5, 0), (-9.5, -24), (-6, -28), (6, -28), (9.5, -24), (9.5, 0)], 41, 95, 9))
-        cel(d, slab, stone, sh=(2.2, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), lw=1.2)
-        stroke(d, [(42, 68), (40, 74), (43.5, 79), (41.5, 85)], 0.8, shade(stone, 2.0))
-        # a skull at its foot
-        cel(d, Ell(29.5, 92.5, 4.4, 3.9), BONE, sh=(0.9, 0.7), lw=0.9)
-        cel(d, RRect(27.4, 94.6, 31.8, 97.6, 0.8), BONE, sh=None, lw=0.8)
-        for ex in (27.9, 31.1):
-            Ell(ex, 92.6, 1.05, 1.25).draw(d, fill=(64, 54, 78))
-        _grave_tufts(d, ((53, 96.5),))
+        base(29.0, 50.0)
+        slab = Poly(xform([(-9.5, 0), (-9.5, -21.5), (-6, -25.5), (6, -25.5), (9.5, -21.5), (9.5, 0)], 41, 92.5, 9))
+        for i in range(6, 0, -1):
+            t = i / 6.0
+            slab.shift(2.4 * t, -1.6 * t).draw(lay, fill=shade(stone, 0.9) if t > 0.0 else stone)
+        stroke(lay, xform([(-6, -25.5), (6, -25.5), (9.5, -21.5)], 41 + 2.4, 92.5 - 1.6, 9), 1.2, lit(stone, 0.35))
+        cel(lay, slab, stone, sh=(1.8, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), line=False)
+        _crack2(lay, [(43.2, 64.6), (40.8, 70.5), (44.4, 75.5), (42.0, 82.0), (43.4, 88.0)], stone, 0.85)
+        _chip(lay, 49.2, 66.5, 1.1, stone, -1)
+        # a skull before it, jaw in the grass
+        cel(lay, Ell(30.6, 92.0, 4.8, 4.2), BONE, sh=(1.0, 0.8), hi=(0.6, 0.6), hi_tone=(255, 252, 244), line_color=ink(BONE),
+            lw=0.7)
+        cel(lay, RRect(28.2, 94.4, 33.0, 97.6, 0.8), shade(BONE, 0.3), sh=None, line_color=ink(BONE), lw=0.6)
+        for ex in (28.8, 32.2):
+            Ell(ex, 92.4, 1.2, 1.4).draw(lay, fill=(56, 46, 72))
+        Poly([(30.4, 94.2), (31.0, 94.2), (30.7, 95.4)]).draw(lay, fill=(56, 46, 72))
+        for tx in (29.4, 30.6, 31.8):
+            stroke(lay, [(tx, 95.0), (tx, 96.6)], 0.35, shade(BONE, 1.3))
+        _grave_tufts(lay, ((52.6, 97.0), (26.0, 97.6)))
     else:
-        face = _headstone(40, 62, 9.5, pointed=True)
-        cel(d, face, stone, sh=(2.2, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), lw=1.2)
-        cel(d, Ell(40, 74, 3.4, 3.4), shade(stone, 0.9), sh=None, lw=0.8)
-        stroke(d, [(35, 82), (45, 82)], 1.1, shade(stone, 1.6))
-        # moss over its shoulder and round its foot
+        base(29.0, 50.0)
+        face = _headstone(39.4, 63.5, 9.4, base=91.4, pointed=True)
+        _gravestone_slab(lay, face, stone, 48.8, 72.0, 91.0)
+        cel(lay, face, stone, sh=(1.8, 0.0), hi=(0.9, 0.9), hi_tone=lit(stone, 0.6), line=False)
+        cel(lay, Ell(39.4, 72.6, 3.6, 3.6), shade(stone, 0.9), sh=(-0.8, -0.8), tone=shade(stone, 1.6), line=False)
+        _crack2(lay, [(34.8, 82.0), (44.0, 82.0)], stone, 0.7)
+        _crack2(lay, [(36.4, 85.6), (42.4, 85.6)], stone, 0.55)
 
         def growth(layer):
-            blob(layer, [Ell(32, 70, 5, 4), Ell(34, 64, 4, 3.4), Ell(31, 77, 3, 3)], moss, sh=(0.8, 0.8), lw=0.7)
-        clipped(d, face, growth)
-        face.draw(d, fill=None, outline=ink(stone), width=1.2)
-        blob(d, [Ell(31, 94.5, 5, 2.8), Ell(49, 95, 4.4, 2.5)], moss, sh=(0.8, 0.6), lw=0.8)
+            blob(layer, [Ell(31.4, 70, 5, 4), Ell(33.6, 64, 4, 3.4), Ell(30.6, 77, 3, 3), Ell(46.6, 88.6, 3.2, 2.6)], moss,
+                 sh=(0.8, 0.8), lw=0.6)
+            for (x, y) in ((32.2, 66.6), (30.6, 72.0)):
+                Ell(x, y, 1.4, 1.0).draw(layer, fill=lit(moss, 0.6))
+        clipped(lay, face, growth)
+        _moss_on(lay, [Ell(30.6, 95.0, 5, 2.6), Ell(48.6, 95.4, 3.6, 2.2)], moss)
+        # a candle burning down at its foot, wax run down it
+        wax = (244, 236, 214)
+        cel(lay, RRect(44.4, 89.6, 47.6, 96.6, 0.8), wax, sh=(1.0, 0.0), line_color=ink(wax), lw=0.5)
+        Ell(45.2, 91.4, 0.8, 1.4).draw(lay, fill=lit(wax, 0.5))
+        stroke(lay, [(46.0, 89.4), (46.0, 88.2)], 0.4, (60, 50, 50))
+    _done(d, lay, line, 1.15)
+    if f == 3:
+        _flame(d, 46.0, 86.8, 0.75)
+        _warmth(d, 46.0, 86.6, 7.0, (255, 200, 110), 0.65)
 
 
 def _flame(d, x, y, k=1.0):
@@ -2155,47 +2688,116 @@ def _flame(d, x, y, k=1.0):
     Poly([(x, y - 2.8 * k), (x + 0.9 * k, y - 0.4 * k), (x, y + 0.6 * k), (x - 0.9 * k, y - 0.4 * k)]).draw(d, fill=EMBER_HOT)
 
 
+def _lamp_head(lay, x, y, w, h, frame, glass=CANDLE, roof=True, sway=0.0):
+    """A lantern's head hung or standing with its foot at (x, y): panes of lit glass in a frame, a flame in it, a cap of
+    the frame's metal with a ring on top. Lit glass is warm, white where the flame is behind it."""
+    hw = w / 2.0
+    box = Poly([(x - hw * 0.86, y), (x - hw, y - h), (x + hw, y - h), (x + hw * 0.86, y)])
+    box.draw(lay, fill=glass)
+    clipped(lay, box, lambda layer: (Poly([(x + hw * 0.35, y - h - 2), (x + hw + 2, y - h - 2), (x + hw + 2, y + 2),
+                                           (x + hw * 0.35, y + 2)]).draw(layer, fill=mix(glass, (255, 150, 70), 0.35)),
+                                     Ell(x - hw * 0.2 + sway, y - h * 0.48, hw * 0.34, h * 0.28).draw(layer, fill=(255, 244, 196))))
+    _flame(lay, x - hw * 0.15 + sway, y - h * 0.3, 0.6 * w / 12.0)
+    for xx in (x - hw * 0.93, x + hw * 0.93):
+        stroke(lay, [(xx, y - h + 0.3), (xx, y - 0.3)], 0.9, frame)
+    stroke(lay, [(x + hw * 0.32, y - h + 0.3), (x + hw * 0.28, y - 0.3)], 0.6, frame)
+    cel(lay, RRect(x - hw - 0.6, y - 0.4, x + hw + 0.6, y + 2.2, 0.8), frame, sh=(0.0, 0.8), hi=(0.5, 0.5),
+        hi_tone=lit(frame, 0.9), line=False)
+    if roof:
+        cel(lay, Poly([(x - hw - 2.6, y - h + 0.8), (x - hw * 0.55, y - h - 4.6), (x + hw * 0.55, y - h - 4.6),
+                       (x + hw + 2.6, y - h + 0.8)]), frame, sh=(1.6, 0.0), hi=(0.6, 0.6), hi_tone=lit(frame, 0.9), line=False)
+        cel(lay, Poly([(x - hw * 0.3, y - h - 4.4), (x, y - h - 7.6), (x + hw * 0.3, y - h - 4.4)]), frame, sh=None, line=False)
+        stroke(lay, arc_pts(x, y - h - 9.0, 1.4, 1.4, 0, 360, 10), 0.6, frame)
+        _glint(lay, x - hw * 0.5, y - h - 2.0, 0.55)
+
+
+def _fire_pit(lay, cx, y, rx, depth, col, rim=None):
+    """A bowl of fire seen from a little above: the bowl lit down its left, its rim, coals glowing in it."""
+    ry = rx * 0.32
+    bowl = Poly(arc_pts(cx, y, rx, depth, 0, 180, 16))
+    bowl.draw(lay, fill=col)
+    _cyl_bands(lay, bowl, cx, rx, col)
+    Ell(cx, y, rx, ry).draw(lay, fill=rim or lit(col, 0.5))
+    Ell(cx, y + 0.3, rx - 2.0, ry - 1.0).draw(lay, fill=(104, 40, 40))
+    for (dx, dy, k) in ((-0.5, 0.2, 1.0), (0.05, -0.35, 0.9), (0.5, 0.25, 1.0), (-0.15, 0.4, 0.8)):
+        Ell(cx + dx * (rx - 3), y + 0.3 + dy * (ry - 1.4), 2.1 * k, 1.1 * k).draw(lay, fill=EMBER)
+        Ell(cx + dx * (rx - 3) - 0.4, y + dy * (ry - 1.4), 0.9 * k, 0.5 * k).draw(lay, fill=EMBER_HOT)
+    stroke(lay, arc_pts(cx, y, rx, ry, 190, 265, 6), 0.8, lit(col, 1.2))
+
+
+def _sparks(d, x, y, sparks, col=EMBER_HOT):
+    """Sparks flying off a fire standing on (x, y): (dx, up, size) each, drawn over the inked thing (a speck inside its
+    ring was all ink)."""
+    for (dx, dy, k) in sparks:
+        Ell(x + dx, y - dy, 1.1 * k, 1.1 * k).draw(d, fill=col)
+        Ell(x + dx - 0.25 * k, y - dy - 0.25 * k, 0.45 * k, 0.45 * k).draw(d, fill=(255, 252, 230))
+
+
 def _lantern(d, f, r):
-    """Light in the graveyard: an iron lamp on a post, a carved pumpkin, candles on a stone."""
+    """Light in the graveyard: an iron lamp on its post; a carved pumpkin with a friendly face lit from inside (not the
+    Hollow's Lantern Jack, whose cut eyes slant over a jagged grin); a lamp hung from a crooked post; candles burnt
+    down on a stone, wax run over it. The light is the game's (TerrainPainter); its warmth is on what is beside it."""
     iron = (74, 70, 96)
-    if f in (0, 2):
-        shadow(d, 40, 95, 11, 5)
-        lean = 0 if f == 0 else 1
-        cel(d, RRect(36, 91.5, 44, 97, 1.4), shade(iron, 0.2), sh=(1.0, 0.0), lw=1.0)
-        cel(d, Poly([(38.6, 93), (38.9, 62), (41.1, 62), (41.4, 93)]), iron, sh=(0.8, 0.0), lw=1.0)
-        # the lamp: four panes of light in an iron frame under a little roof
-        ly = 49 + lean * 3
-        cel(d, Poly([(34.5, ly + 12.5), (33.5, ly), (46.5, ly), (45.5, ly + 12.5)]), CANDLE, sh=(2.4, 0.0),
-            tone=(255, 178, 84), line_color=ink(iron), lw=1.1)
-        stroke(d, [(40, ly), (40, ly + 12.5)], 1.0, ink(iron))
-        _flame(d, 37.2, ly + 8.2, 0.75)
-        cel(d, Poly([(31.5, ly + 0.6), (40, ly - 6.5), (48.5, ly + 0.6)]), iron, sh=(1.2, 0.0), lw=1.1)
-        cel(d, Ell(40, ly - 7.4, 1.5, 1.5), iron, sh=None, lw=0.8)
-        cel(d, RRect(33.5, ly + 11.8, 46.5, ly + 14.4, 0.8), iron, sh=(0.8, 0.0), lw=1.0)
+    lay = d.sub()
+    if f == 0:
+        shadow(d, 40, 95.5, 11, 5)
+        _vbox(lay, 0.42, 0.58, 0.42, 0.58, 0, 4.0, shade(iron, 0.2))
+        _vcyl(lay, 40, 87.0, 1.6, 25.0, iron, ry=0.7, cap=False)
+        _vcyl(lay, 40, 66.0, 2.6, 2.0, iron, ry=1.0)
+        _lamp_head(lay, 40, 63.0, 12.0, 12.6, iron)
+        glow_at = (39, 56)
     elif f == 1:
-        shadow(d, 40, 95, 15, 6)
+        shadow(d, 40, 95.5, 15, 6)
         pumpkin = (240, 138, 52)
         body = [Ell(40, 86, 8.5, 9.5), Ell(32.5, 86.5, 7.0, 8.6), Ell(47.5, 86.5, 7.0, 8.6)]
-        blob(d, body, pumpkin, sh=(2.6, 1.6), lw=1.2 * PROP_INK)
+        blob(lay, body, pumpkin, sh=(2.8, 1.8), tone=shade(pumpkin, 1.0), lw=0.0, line=False)
         for x in (35.2, 44.8):
-            stroke(d, arc_pts(x + (1.6 if x < 40 else -1.6), 86, 2.2, 8.0, 100 if x < 40 else -80, 260 if x < 40 else 80, 8),
-                   0.6, shade(pumpkin, 1.3))
-        cel(d, Poly([(38.6, 77.5), (39.4, 72.5), (42.6, 72), (41.6, 77.5)]), (110, 150, 84), sh=None, lw=0.8)
-        for (ex, sgn) in ((35.6, 1), (44.4, -1)):
-            Poly([(ex - 2.4, 86), (ex + 2.4 * sgn * 0.2, 81.6), (ex + 2.4, 86)]).draw(d, fill=CANDLE)
-        mouth = Poly([(33, 89), (35.5, 90.2), (37.5, 88.8), (40, 90.6), (42.5, 88.8), (44.5, 90.2), (47, 89), (44, 93.2),
-                      (40, 94.2), (36, 93.2)])
-        mouth.draw(d, fill=CANDLE)
-        mouth.draw(d, fill=None, outline=ink(pumpkin), width=0.6)
+            stroke(lay, arc_pts(x + (1.6 if x < 40 else -1.6), 86, 2.2, 8.0, 100 if x < 40 else -80, 260 if x < 40 else 80, 8),
+                   0.7, shade(pumpkin, 1.4))
+        Ell(31.0, 82.0, 2.2, 3.4).draw(lay, fill=lit(pumpkin, 0.7))
+        cel(lay, Poly([(38.6, 77.5), (39.0, 72.0), (42.4, 71.0), (41.8, 77.5)]), (110, 150, 84), sh=(0.6, 0.0), line=False)
+        leaf(lay, 43.0, 75.6, -20, 6.0, 3.6, (96, 156, 76), vein=False)
+        stroke(lay, [(37.6, 76.4), (35.0, 74.0), (34.6, 71.2)], 0.6, (96, 156, 76))
+        # a friendly face cut in it, lit from inside: round eyes, a smile with one tooth
+        for ex in (35.4, 44.6):
+            Ell(ex, 84.4, 2.3, 2.6).draw(lay, fill=(255, 220, 120))
+            Ell(ex - 0.6, 83.6, 0.9, 1.0).draw(lay, fill=(255, 250, 222))
+        mouth = Poly(arc_pts(40, 88.6, 6.4, 3.8, 0, 180, 12) + [(40 + 6.4, 88.6)])
+        mouth.draw(lay, fill=(255, 210, 110))
+        Poly([(38.6, 88.4), (41.4, 88.4), (40.0, 90.6)]).draw(lay, fill=pumpkin)
+        glow_at = (40, 86)
+    elif f == 2:
+        shadow(d, 40, 95.5, 13, 5)
+        wood = (120, 96, 82)
+        _vbox(lay, 0.40, 0.56, 0.42, 0.58, 0, 4.0, shade(iron, 0.2))
+        post = Poly([(35.6, 88), (36.2, 48), (38.6, 48), (39.2, 88)])
+        post.draw(lay, fill=wood)
+        _cyl_bands(lay, post, 37.4, 1.8, wood, tones=(lit(wood, 0.5), shade(wood, 0.6), shade(wood, 1.2)))
+        _grain(lay, (37.0, 84), (37.4, 52), shade(wood, 1.2), 0.4, 0.35, 5)
+        crook = [(37.4, 49.0), (38.6, 42.6), (43.6, 39.6), (48.8, 41.4), (50.2, 45.6)]
+        stroke(lay, crook, 2.6, wood)
+        stroke(lay, [(x - 0.4, y - 0.6) for (x, y) in crook[:4]], 0.7, lit(wood, 0.6))
+        stroke(lay, [(50.2, 45.6), (50.2, 48.6)], 0.6, iron)
+        _lamp_head(lay, 50.2, 62.0, 10.0, 10.4, iron, sway=0.6)
+        glow_at = (49.6, 56)
     else:
-        shadow(d, 40, 95, 15, 6)
+        shadow(d, 40, 95.5, 16, 6)
         slab = _boulder(40, 91, 13, 6.5, 77)
-        cel(d, slab, shade(GRAVE, 0.6), sh=(3.0, 1.6), lw=1.1)
+        cel(lay, slab, shade(GRAVE, 0.6), sh=(3.0, 1.6), hi=(0.8, 0.8), hi_tone=lit(GRAVE, 0.1), line=False)
         wax = (244, 236, 216)
-        for (x, top) in ((33.5, 78), (40.5, 71), (47, 80)):
-            cel(d, Poly([(x - 2.3, 89), (x - 2.3, top), (x + 2.3, top), (x + 2.3, 89)]), wax, sh=(1.2, 0.0), lw=0.9)
-            cel(d, Ell(x - 1.6, top + 2.2, 1.2, 1.9), wax, sh=None, lw=0.6)
-            _flame(d, x, top - 2.2, 0.85)
+        Poly([(29.0, 89.0), (51.0, 89.0), (49.6, 91.4), (30.4, 91.6)]).draw(lay, fill=wax)
+        for (x, top, w) in ((33.5, 78, 2.4), (40.5, 70, 2.6), (47, 80.5, 2.2)):
+            cel(lay, Poly([(x - w, 89.6), (x - w, top), (x + w, top), (x + w, 89.6)]), wax, sh=(w * 0.5, 0.0), tone=(214, 204, 184),
+                line=False)
+            Ell(x, top, w, w * 0.4).draw(lay, fill=lit(wax, 0.6))
+            stroke(lay, [(x - w * 0.5, top + 0.4), (x - w * 0.55, top + 4.6)], 0.9, lit(wax, 0.5))
+            stroke(lay, [(x, top - 0.2), (x, top - 1.4)], 0.4, (60, 50, 50))
+        glow_at = (40.5, 72)
+    _done(d, lay, ink(shade(iron, 0.4)) if f != 1 else ink((240, 138, 52)), 1.15)
+    if f == 3:
+        for (x, top) in ((33.5, 78), (40.5, 70), (47, 80.5)):
+            _flame(d, x, top - 2.6, 1.0)
+    _warmth(d, glow_at[0], glow_at[1], 13 if f != 1 else 14, (255, 200, 110), 0.55)
 
 
 def _cypress(d, f, r):
@@ -2366,50 +2968,59 @@ def _cactus(d, f, r):
 
 
 def _obelisk(d, f, r):
-    """Carved sandstone: an obelisk, one capped in gold, a broken pillar, a pair of drums with an
-    eye cut in them."""
-    shadow(d, 40, 95, 15, 6)
+    """Carved sandstone in the desert: an obelisk on its steps, glyphs cut down its lit face, a sun disc at its head; one
+    broken, its top lying in the sand beside it; one capped in gold that catches the sun; a pair of drums with an eye cut
+    in them and a band of glyphs. Corner on, lit left and in shade right, chipped along its corners."""
     st = SANDSTONE
-    glyph = shade(st, 2.0)
+    line = ink(shade(st, 1.0))
+    shadow(d, 40, 95.5, 15, 6)
+    lay = d.sub()
     if f in (0, 2):
-        cel(d, Poly([(30, 97), (30, 91.5), (50, 91.5), (50, 97), (40, 99.5)]), shade(st, 0.5), sh=(2.0, 0.0), lw=1.1)
-        shaft = Poly([(33.2, 92), (36.2, 38), (43.8, 38), (46.8, 92), (40, 94)])
-        right = Poly([(40, 30), (43.8, 38), (46.8, 92), (40, 94)])
-        cel(d, shaft, st, sh=None, regions=[(right, shade(st, 1.1))], lw=1.2)
-        tip_col = (255, 208, 84) if f == 2 else lit(st, 0.5)
-        tip = Poly([(36.2, 38), (40, 27), (43.8, 38), (40, 39.6)])
-        cel(d, tip, tip_col, sh=None, regions=[(Poly([(40, 27), (43.8, 38), (40, 39.6)]), shade(tip_col, 1.1))], lw=1.1)
-        # glyphs down its lit face
-        for (y, kind) in ((48, 0), (57, 1), (66, 2), (75, 0), (84, 1)):
-            x = 37.3 - (y - 48) * 0.03
-            if kind == 0:
-                Ell(x, y, 1.5, 1.5).draw(d, fill=None, outline=glyph, width=0.6)
-            elif kind == 1:
-                stroke(d, [(x - 1.6, y - 1.8), (x + 1.6, y - 1.8)], 0.7, glyph)
-                stroke(d, [(x, y - 1.8), (x, y + 2.2)], 0.7, glyph)
-            else:
-                stroke(d, [(x - 1.7, y + 1.5), (x, y - 1.8), (x + 1.7, y + 1.5)], 0.7, glyph)
+        _vbox(lay, 0.36, 0.64, 0.36, 0.64, 0.0, 3.6, shade(st, 0.35))
+        _vbox(lay, 0.39, 0.61, 0.39, 0.61, 3.6, 6.6, shade(st, 0.2))
+        gold = (255, 206, 80)
+        LF = _obelisk_shaft(lay, 89.1, 7.4, 38.0, 4.3, st, apex=(40, 26.0), cap=gold if f == 2 else None)
+        for (y, kind) in ((49, 0), (57, 1), (65, 2), (73, 3), (81, 1)):
+            _glyph(lay, *LF(0.48, y), kind, st)
+        if f == 0:
+            x, y = LF(0.5, 42.6)
+            stroke(lay, arc_pts(x, y, 2.4, 2.2, 0, 360, 14), 0.7, shade(st, 2.0))
+            for a in range(0, 360, 60):
+                stroke(lay, [(x + math.cos(math.radians(a)) * 2.9, y + math.sin(math.radians(a)) * 2.7),
+                             (x + math.cos(math.radians(a)) * 3.9, y + math.sin(math.radians(a)) * 3.6)], 0.45, shade(st, 1.8))
+        else:
+            _glint(lay, 37.6, 31.0, 1.0)
+            stroke(lay, [(36.4, 35.2), (39.0, 29.4)], 0.6, (255, 246, 200))
+        for (y, fl) in ((60.0, 1), (77.0, 1)):
+            _chip(lay, 39.6, y, 0.9, st, -fl)
     elif f == 1:
-        top_y = 58
-        shaft = Poly([(32, 93), (32, top_y + 5), (35.5, top_y), (38.5, top_y + 6), (42.5, top_y - 2), (46, top_y + 4),
-                      (48, top_y + 2), (48, 93), (40, 95)])
-        fl = [(Poly([(x - 0.8, top_y + 9), (x + 0.8, top_y + 9), (x + 0.8, 91), (x - 0.8, 91)]), shade(st, 0.7))
-              for x in (36, 40, 44)]
-        cel(d, shaft, st, sh=(3.0, 0.0), regions=fl, lw=1.2)
-        cel(d, Poly([(28, 97.5), (28, 91), (52, 91), (52, 97.5), (40, 100)]), shade(st, 0.4), sh=(2.0, 0.0), lw=1.1)
-        cel(d, Poly(xform([(-6, -3), (6, -3), (6, 3), (-6, 3)], 57.5, 95, -14)), st, sh=(1.2, 0.8), lw=1.0)
+        _vbox(lay, 0.36, 0.64, 0.36, 0.64, 0.0, 3.6, shade(st, 0.35))
+        LF = _obelisk_shaft(lay, 91.6, 7.6, 62.0, 6.2, st)
+        # the break: a lit, jagged section
+        top = Poly([(40 - 6.2, 58.9), (37.0, 56.0), (39.0, 59.4), (42.4, 55.0), (44.0, 58.0), (46.2, 58.9), (40, 62.2)])
+        top.draw(lay, fill=lit(st, 0.65))
+        stroke(lay, [(35.4, 59.6), (38.6, 61.4)], 0.5, shade(st, 0.6))
+        for (y, kind) in ((64, 2), (72, 0), (80, 1)):
+            _glyph(lay, *LF(0.5, y), kind, st)
+        _chip(lay, 39.6, 68.0, 0.9, st, -1)
+        # what broke off it, in chunks at its foot
+        _facet_rock(lay, 54.0, 97.6, 6.0, 5.6, st, 5201, lw=0.8, crack=False)
+        _facet_rock(lay, 27.6, 95.8, 4.2, 3.8, shade(st, 0.2), 5202, lw=0.8, crack=False)
     else:
-        for (y0, y1, w) in ((78, 96, 11.5), (61, 78, 10.0)):
-            drum = Poly([(40 - w, y0)] + arc_pts(40, y1 - 2.4, w, 3.4, 180, 0, 10) + [(40 + w, y0)] +
-                        arc_pts(40, y0, w, 3.0, 0, -180, 10)[1:-1])
-            cel(d, drum, st, sh=(3.0, 0.0), lw=1.2)
-            Ell(40, y0, w - 0.9, 2.3).draw(d, fill=lit(st, 0.55))
-        # the eye
-        eye = Poly(arc_pts(40, 88.5, 5.2, 3.0, 180, 360, 8) + arc_pts(40, 88.5, 5.2, 2.2, 0, 180, 8)[1:-1])
-        eye.draw(d, fill=lit(st, 0.9), outline=glyph, width=0.7)
-        Ell(40, 88.4, 1.7, 1.7).draw(d, fill=(64, 150, 190))
-        stroke(d, [(37.5, 91.6), (36.2, 94.2)], 0.7, glyph)
-        stroke(d, [(33.6, 72), (46.4, 72)], 0.7, glyph)
+        for (y0, y1, w) in ((78.0, 96.0, 11.5), (61.0, 78.0, 10.0)):
+            _vcyl(lay, 40, y1 - 2.4, w, y1 - 2.4 - y0, st, ry=3.0, lit_k=0.35)
+            Ell(40, y0, w - 1.0, 2.3).draw(lay, fill=lit(st, 0.55))
+            stroke(lay, arc_pts(40, y0, w - 1.0, 2.3, 200, 340, 8), 0.5, lit(st, 0.9))
+        eye = Poly(arc_pts(40, 87.5, 5.6, 3.2, 180, 360, 10) + arc_pts(40, 87.5, 5.6, 2.3, 0, 180, 10)[1:-1])
+        eye.draw(lay, fill=lit(st, 0.9))
+        stroke(lay, eye.pts + [eye.pts[0]], 0.7, shade(st, 2.0))
+        cel(lay, Ell(40, 87.4, 2.0, 2.0), (64, 150, 196), sh=(0.5, 0.5), line=False)
+        Ell(39.4, 86.8, 0.6, 0.6).draw(lay, fill=(240, 252, 255))
+        _crack2(lay, [(37.0, 90.8), (35.6, 94.0)], st, 0.65)
+        for i in range(5):
+            _glyph(lay, 32.4 + i * 3.8, 70.0 + (0.4 if i % 2 else 0.0), (i * 3) % 4, st)
+        _chip(lay, 49.6, 64.0, 1.0, st, -1)
+    _done(d, lay, line, 1.15)
 
 
 def _bones(d, f, r):
@@ -3232,21 +3843,76 @@ def _post(d, u, v, z0, z1, col, w=1.3, lw=0.9):
     cel(d, Poly([(x - w, y0), (x - w, y1), (x + w, y1), (x + w, y0)]), col, sh=(w * 0.7, 0.0), lw=lw)
 
 
-def _stall(d, f, r):
-    """A market stall, set along the cell as a block's left face is so a row of them is a row of
-    shops: a counter of boards with its goods on it, a cloth at its back, an awning in stripes of
-    one of four colours coming down toward the street on four posts."""
+def _urn_parts(d, f, r, sd):
+    """`_urn`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    clay, darkc, cream = URN_CLAY, URN_DARK, URN_CREAM
+
+    def key(cx, y, half, col, step=3.2):
+        # a zigzag painted round a pot
+        n = int(half * 2 / step) + 2
+        return lambda layer: stroke(layer, [(cx - half - step + i * step, y + (1.5 if i % 2 else -1.5)) for i in range(n + 1)],
+                                    0.8, col)
+
+    def handles(cx, base, top, low, out, col, k=1.0):
+        for sgn in (-1, 1):
+            cel(d, Limb([(cx + sgn * 3.0 * k, base - top * k), (cx + sgn * out * k, base - (top - 1.5) * k),
+                         (cx + sgn * (out + 0.6) * k, base - (low + 3) * k), (cx + sgn * (out - 2.4) * k, base - low * k)],
+                        [1.1, 1.1, 1.1, 1.1]), shade(col, 0.4), sh=None, lw=0.9)
+    if f == 0:
+        shadow(sd, 40, 95, 13, 5)
+        handles(40, 96, 35, 24, 9.4, clay)
+        _vase(d, _turned(40, 96, AMPHORA), clay, bands=((71.2, 72.6, cream), (72.6, 80, darkc), (80, 81.4, cream)),
+              paint=key(40, 76.3, 12, cream))
+        cel(d, Ell(40, 56, 5.0, 1.7), lit(clay, 0.4), sh=None, lw=0.9)
+        Ell(40, 56.1, 3.3, 0.9).draw(d, fill=darkc)
+    elif f == 1:
+        shadow(sd, 41, 96, 21, 6.5)
+        _vase(d, _turned(33.5, 95, JAR), clay, bands=((80, 82, cream), (84.6, 86, darkc)))
+        cel(d, Poly(arc_pts(33.5, 70.4, 7.8, 3.6, 180, 360, 10) + arc_pts(33.5, 70.4, 7.8, 1.6, 0, 180, 8)[1:-1]), shade(clay, 0.5),
+            sh=(1.6, 0.0), lw=1.0)
+        cel(d, Ell(33.5, 66.4, 1.9, 1.5), shade(clay, 0.5), sh=None, lw=0.8)
+        cel(d, Limb([(55.2, 85), (59.6, 86.5), (58.6, 92), (55.6, 92.5)], [0.9, 0.9, 0.9, 0.9]), shade(cream, 0.6), sh=None, lw=0.8)
+        _vase(d, _turned(51.5, 97.5, JUG), cream, bands=((88.1, 90.5, (84, 128, 190)),), lw=1.1)
+        cel(d, Ell(51.5, 80, 4.2, 1.4), lit(cream, 0.3), sh=None, lw=0.8)
+        Ell(51.5, 80.1, 2.7, 0.75).draw(d, fill=darkc)
+    elif f == 2:
+        shadow(sd, 40, 96, 20, 6.5)
+        # the lower half of an amphora, broken off along a jagged edge
+        low = [p for p in AMPHORA if p[0] <= 19]
+        pts = [(40 - w, 96 - h) for (h, w) in low] + [(31.5, 72), (34.5, 75.5), (37.5, 70.5), (40.5, 75), (43.5, 69.5), (46.6, 74.5),
+                                                       (49.6, 71.5)] + [(40 + w, 96 - h) for (h, w) in reversed(low)]
+        # its far side, standing higher than the near one, and the dark inside it
+        cel(d, Poly([(29.4, 77), (30.4, 68.5), (33.5, 71.5), (36.5, 66), (40, 70), (43.5, 65.5), (47, 70.5), (50, 68), (50.6, 77),
+                     (40, 80)]), shade(clay, 1.2), sh=None, lw=1.0)
+        Ell(40, 76.8, 9.6, 3.0).draw(d, fill=darkc)
+        _vase(d, Poly(pts), clay, bands=((80, 81.4, cream), (81.4, 88.6, darkc), (88.6, 90, cream)), paint=key(40, 85, 12, cream))
+        for (x, y, a, k) in ((24.5, 96.5, -18, 1.0), (56.5, 95, 24, 0.9), (60.5, 98.6, -8, 0.6), (30, 99.4, 10, 0.55)):
+            cel(d, Poly(xform([(-4.4, 1.6), (-1.6, -2.4), (3.8, -1.2), (4.6, 1.8), (0.4, 2.6)], x, y, a, k)), clay if k > 0.7 else cream,
+                sh=(0.8, 0.5), lw=0.9)
+    else:
+        shadow(sd, 40, 95, 16, 5.5)
+        for sgn in (-1, 1):
+            cel(d, Limb([(40 + sgn * 10.4, 77.5), (40 + sgn * 15.2, 75.5), (40 + sgn * 14.6, 71), (40 + sgn * 11.6, 71.6)],
+                        [1.1, 1.1, 1.1, 1.1]), shade(darkc, 0.2), sh=None, lw=0.9)
+        _vase(d, _turned(40, 96, KRATER), darkc, bands=((71.8, 73, cream), (73, 81.5, clay), (81.5, 82.7, cream)),
+              paint=key(40, 77.2, 13.5, darkc, step=3.6))
+        cel(d, Ell(40, 67, 12.8, 3.2), lit(darkc, 0.6), sh=None, lw=0.9)
+        Ell(40, 67.3, 10.6, 2.2).draw(d, fill=shade(darkc, 1.0))
+
+
+def _stall_parts(d, f, r, sd):
+    """`_stall`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
     stripe = ((222, 78, 70), (70, 132, 220), (84, 172, 98), (242, 178, 56))[f]
     canvas = (250, 244, 228)
     wood = (188, 134, 84)
-    shadow(d, 37, 97, 29, 11)
+    shadow(sd, 37, 97, 29, 11)
     # the cloth at its back, the far posts
     cel(d, Poly([iso(0.12, 0.42, 58), iso(0.88, 0.42, 58), iso(0.88, 0.42, 0), iso(0.12, 0.42, 0)]),
         shade(mix(canvas, stripe, 0.25), 1.6), sh=None, lw=1.0)
     _post(d, 0.12, 0.42, 0, 64, shade(wood, 0.9))
     _post(d, 0.88, 0.42, 0, 64, shade(wood, 0.9))
     # the counter
-    Tp, L, R = _iso_box(d, 0.12, 0.88, 0.44, 0.80, 0, 21, wood)
+    Tp, L, R = _vbox(d, 0.12, 0.88, 0.44, 0.80, 0, 21, wood)
     for s in (0.2, 0.4, 0.6, 0.8):
         stroke(d, [L(s, 0.12), L(s, 0.9)], 0.6, shade(wood, 1.6))
     stroke(d, [R(0.5, 0.12), R(0.5, 0.9)], 0.6, shade(wood, 2.2))
@@ -3310,122 +3976,334 @@ def _stall(d, f, r):
         d, fill=None, outline=ink(stripe), width=1.1)
 
 
-def _crate(d, u0, u1, v0, v1, z0, z1, col):
-    """A crate: a frame of boards on each face, a brace across it."""
-    Tp, L, R = _iso_box(d, u0, u1, v0, v1, z0, z1, col)
-    for fn, tone in ((L, 0.2), (R, 1.3)):
-        c = shade(col, tone)
-        panel = Poly([fn(0.17, 0.17), fn(0.83, 0.17), fn(0.83, 0.83), fn(0.17, 0.83)])
-        panel.draw(d, fill=shade(c, 1.0))
-        Poly([fn(0.17, 0.17), fn(0.34, 0.17), fn(0.83, 0.83), fn(0.66, 0.83)]).draw(d, fill=c)
-        panel.draw(d, fill=None, outline=shade(c, 2.2), width=0.5)
-    for t in (0.34, 0.67):
-        stroke(d, [Tp(0.06, t), Tp(0.94, t)], 0.6, shade(col, 0.8))
-
-
-def _barrel(d, x, y, rx, hh, col):
-    """A barrel standing on (x, y): staves swelling between two iron hoops, its head seen from above."""
-    ry = rx * 0.42
-    n = 8
-
-    def half(sgn, i):
-        return (x + sgn * rx * (0.84 + 0.16 * math.sin(math.pi * i / n)), y - hh + hh * i / float(n))
-    body = Poly([half(-1, i) for i in range(n + 1)] + arc_pts(x, y, rx * 0.84, ry * 0.84, 180, 0, 10)[1:-1] +
-                [half(1, i) for i in range(n, -1, -1)] + arc_pts(x, y - hh, rx * 0.84, ry * 0.84, 0, -180, 10)[1:-1])
-    cel(d, body, col, sh=(rx * 0.36, 0.0), lw=1.2)
-    for k in (-0.52, -0.08, 0.38):
-        stroke(d, [(x + k * rx * 0.84, y - hh + ry), (x + k * rx * 1.0, y - hh * 0.5), (x + k * rx * 0.84, y + ry * 0.6)], 0.5,
-               shade(col, 1.5))
-    hoop = (104, 108, 132)
-    for t in (0.26, 0.76):
-        rr = rx * (0.84 + 0.16 * math.sin(math.pi * t))
-        stroke(d, arc_pts(x, y - hh + hh * t, rr - 0.3, ry * 0.9, 176, 4, 10), 1.6, hoop)
-        stroke(d, arc_pts(x, y - hh + hh * t - 0.5, rr - 0.3, ry * 0.9, 170, 110, 5), 0.6, lit(hoop, 1.0))
-    cel(d, Ell(x, y - hh, rx * 0.84, ry * 0.84), lit(col, 0.5), sh=None, lw=1.0)
-    Ell(x, y - hh + 0.3, rx * 0.6, ry * 0.58).draw(d, fill=shade(col, 0.25))
-
-
-def _sack(d, x, y, w, hh, col, lean=0.0):
-    """A full sack standing on (x, y), tied at its neck."""
-    blob(d, [Ell(x, y - hh * 0.42, w * 0.54, hh * 0.44), RRect(x - w * 0.46, y - hh * 0.4, x + w * 0.46, y, 2.4),
-             Poly([(x - w * 0.16 + lean, y - hh * 0.78), (x + w * 0.16 + lean, y - hh * 0.78), (x + w * 0.3 + lean * 1.4, y - hh),
-                   (x - w * 0.3 + lean * 1.4, y - hh)])],
-         col, sh=(w * 0.16, 0.8), lw=1.1 * PROP_INK)
-    stroke(d, [(x - w * 0.18 + lean, y - hh * 0.8), (x + w * 0.18 + lean, y - hh * 0.8)], 1.2, shade(col, 2.6))
-    stroke(d, [(x - w * 0.2, y - hh * 0.36), (x - w * 0.06, y - hh * 0.28)], 0.6, shade(col, 1.6))
-
-
-def _wheel(d, u, v, z, rad, col):
-    """A cart's wheel standing in the plane a block's left face lies in, its hub at (u, v, z)."""
-    def at(k, ang):
-        a = math.radians(ang)
-        return iso(u + k * rad / 44.7 * math.cos(a), v, z + k * rad * math.sin(a))
-    cel(d, Poly([at(1.0, a) for a in range(0, 360, 15)]), col, sh=None, lw=1.1)
-    Poly([at(0.72, a) for a in range(0, 360, 15)]).draw(d, fill=shade(col, 2.6))
-    for a in (0, 45, 90, 135):
-        stroke(d, [at(0.74, a), at(0.74, a + 180)], 1.1, col)
-    Poly([at(0.2, a) for a in range(0, 360, 30)]).draw(d, fill=lit(col, 0.6))
-
-
-def _crates(d, f, r):
-    """What is stacked in a yard: two barrels, crates on one another, sacks, a handcart with its load."""
-    wood = (190, 136, 82)
-    if f == 0:
-        shadow(d, 41, 96, 25, 9)
-        _barrel(d, 33, 92, 13.5, 30, (180, 122, 72))
-        _barrel(d, 53.5, 97.5, 10.5, 22, (198, 144, 88))
+def _well_parts(d, f, r, sd):
+    """`_well`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    stone = WELL_STONE
+    wood = (160, 110, 70)
+    if f in (0, 3):
+        shadow(sd, 40, 95, 22, 8)
+        _drum(d, 40, 76, 18, 8.5, 15, stone)
+        if f == 0:
+            for x in (23.6, 56.4):
+                cel(d, Poly([(x - 1.5, 77), (x - 1.5, 42), (x + 1.5, 42), (x + 1.5, 77)]), wood, sh=(0.9, 0.0), lw=1.0)
+            cel(d, RRect(22, 55.6, 58, 58.6, 1.4), shade(wood, 0.6), sh=None, lw=1.0)
+            stroke(d, [(40, 58.6), (40, 64.5)], 0.8, (226, 208, 168))
+            stroke(d, arc_pts(40, 66.6, 3.6, 2.6, 180, 360, 6), 0.7, (104, 108, 132))
+            _bucket(d, 40, 74.5)
+            roof = Poly([(16, 46.5), (23.5, 30.5), (56.5, 30.5), (64, 46.5)])
+            cel(d, roof, CLAY, sh=(3.4, 0.0), lw=1.2)
+            for (y, x0, x1) in ((36, 21.5, 58.5), (41.4, 19, 61)):
+                stroke(d, [(x0, y), (x1, y)], 0.7, shade(CLAY, 1.9))
+            for x in (27, 33.5, 40, 46.5, 53):
+                stroke(d, [(x, 31.5), (40 + (x - 40) * 1.16, 36)], 0.6, shade(CLAY, 1.9))
+            for x in (23.5, 30.5, 37, 43, 49.5, 56.5):
+                stroke(d, [(40 + (x - 40) * 1.16, 36), (40 + (x - 40) * 1.3, 41.4)], 0.6, shade(CLAY, 1.9))
+            cel(d, RRect(22, 28.4, 58, 31.6, 1.4), lit(CLAY, 0.5), sh=None, lw=1.0)
+        else:
+            for x in (23.6, 56.4):
+                cel(d, Poly([(x - 1.6, 77), (x - 1.6, 50), (x, 47.6), (x + 1.6, 50), (x + 1.6, 77)]), wood, sh=(0.9, 0.0), lw=1.0)
+            cel(d, RRect(22, 54.4, 58, 59.6, 2.4), lit(wood, 0.5), sh=(0.0, 1.6), lw=1.0)
+            for x in (34, 37, 40, 43, 46):
+                stroke(d, [(x, 54.8), (x - 0.8, 59.2)], 0.8, (226, 208, 168))
+            stroke(d, [(47, 59.2), (47, 69)], 0.8, (226, 208, 168))
+            cel(d, Limb([(58, 57), (63, 57), (63, 64.5)], 1.0), IRON, sh=None, lw=0.9)
+            cel(d, Ell(63, 65.6, 1.8, 1.8), wood, sh=None, lw=0.8)
+            _bucket(d, 28.5, 76.5, 1.05)
+            stroke(d, arc_pts(28.5, 68.2, 3.8, 3.4, 180, 360, 6), 0.7, (104, 108, 132))
     elif f == 1:
-        shadow(d, 40, 96, 28, 9)
-        _crate(d, 0.08, 0.56, 0.24, 0.72, 0, 26, wood)
-        _crate(d, 0.14, 0.50, 0.30, 0.66, 26, 45, shade(wood, 0.4))
-        _crate(d, 0.56, 0.92, 0.42, 0.78, 0, 21, lit(wood, 0.4))
-    elif f == 2:
-        shadow(d, 40, 96, 26, 9)
-        burlap = (218, 190, 136)
-        _sack(d, 30, 93, 21, 27, burlap, lean=-1.0)
-        _sack(d, 51, 94, 20, 25, shade(burlap, 0.3), lean=1.5)
-        _sack(d, 40, 100, 22, 24, lit(burlap, 0.3))
-        # one of them open: apples
-        for (x, y) in ((36.5, 77.8), (40.5, 76.6), (44, 78)):
-            cel(d, Ell(x, y, 2.6, 2.5), (226, 60, 60), sh=(0.6, 0.6), lw=0.8)
+        shadow(sd, 40, 96, 27, 10)
+        _drum(d, 40, 82, 24, 11, 9, stone, water=WATER, rows=1)
+        for x in (31.5, 48.5):      # what falls from the upper bowl
+            stroke(d, [(x, 61), (x + (0.8 if x > 40 else -0.8), 80)], 1.5, (190, 232, 255))
+        cel(d, Poly([(36.8, 83), (37.8, 62), (42.2, 62), (43.2, 83)]), stone, sh=(1.4, 0.0), lw=1.0)
+        bowl = Poly([(28.5, 58)] + arc_pts(40, 58, 11.5, 6.4, 180, 0, 12) + [(51.5, 58)] +
+                    arc_pts(40, 58, 11.5, 3.6, 0, -180, 12)[1:-1])
+        cel(d, bowl, stone, sh=(3.4, 0.0), lw=1.1)
+        cel(d, Ell(40, 58, 11.5, 3.6), lit(stone, 0.6), sh=None, lw=1.0)
+        Ell(40, 58.2, 9, 2.4).draw(d, fill=WATER)
+        cel(d, Poly([(38.6, 58), (39, 49), (41, 49), (41.4, 58)]), stone, sh=(0.8, 0.0), lw=0.9)
+        cel(d, Ell(40, 47.6, 2.6, 2.4), lit(stone, 0.5), sh=(0.8, 0.6), lw=0.9)
+        for sgn in (-1, 1):
+            stroke(d, [(40 + sgn * 1.5, 46.5), (40 + sgn * 5, 46.2), (40 + sgn * 7.4, 50), (40 + sgn * 8, 56)], 1.1,
+                   (190, 232, 255))
+        for (x, y, w) in ((27, 83.5, 5), (51, 86.5, 6), (36, 88.5, 4)):
+            stroke(d, [(x - w / 2.0, y), (x + w / 2.0, y)], 0.8, (190, 232, 255))
     else:
-        shadow(d, 42, 97, 28, 9)
-        dark = shade(wood, 0.9)
-        cel(d, Limb([iso(0.24, 0.44, 24), iso(0.0, 0.44, 13)], 1.2), dark, sh=None, lw=0.9)
-        Tp, L, R = _iso_box(d, 0.22, 0.9, 0.38, 0.72, 13, 28, wood)
-        for s in (0.25, 0.5, 0.75):
-            stroke(d, [L(s, 0.12), L(s, 0.9)], 0.6, shade(wood, 1.6))
-        # its load
-        x, y = Tp(0.3, 0.5)
-        _sack(d, x, y + 3, 15, 17, (218, 190, 136), lean=-0.8)
-        for (s, t, col, k) in ((0.62, 0.36, (244, 146, 52), 1.0), (0.84, 0.5, (244, 146, 52), 0.85),
-                               (0.66, 0.74, (132, 204, 104), 0.8)):
-            x, y = Tp(s, t)
-            cel(d, Ell(x, y - 3.2 * k, 5.0 * k, 4.2 * k), col, sh=(1.2, 0.9), lw=0.9)
-        # the box's near side over them
-        Poly([L(0, 0), L(1, 0), L(1, 0.22), L(0, 0.22)]).draw(d, fill=shade(wood, 0.2))
-        stroke(d, [L(0, 0), L(1, 0)], 0.9, ink(wood))
-        _wheel(d, 0.58, 0.76, 11, 11.0, dark)
-        cel(d, Limb([iso(0.24, 0.72, 24), iso(0.0, 0.72, 13)], 1.2), dark, sh=None, lw=0.9)
-        _post(d, 0.27, 0.72, 0, 14, dark, w=1.1)
+        shadow(sd, 40, 97, 30, 9)
+        _post(d, 0.14, 0.52, 0, 34, wood, w=1.8, lw=1.0)
+        x, y = iso(0.14, 0.52, 30)
+        cel(d, Limb([(x, y), (x + 8.5, y + 2.2)], [1.6, 1.3]), IRON, sh=None, lw=0.9)
+        cel(d, Limb([(x - 1, y - 2), (x - 8, y - 7.5)], [1.0, 1.0]), IRON, sh=None, lw=0.9)
+        stroke(d, [(x + 9, y + 3), (x + 9.4, y + 13)], 1.3, (190, 232, 255))
+        Tp, L, R = _vbox(d, 0.1, 0.92, 0.36, 0.7, 0, 14, stone)
+        cel(d, Poly([Tp(0.05, 0.16), Tp(0.95, 0.16), Tp(0.95, 0.84), Tp(0.05, 0.84)]), WATER, sh=None, line_color=ink(stone),
+            lw=0.8)
+        stroke(d, [Tp(0.3, 0.42), Tp(0.5, 0.42)], 0.8, (190, 232, 255))
+        stroke(d, [Tp(0.6, 0.66), Tp(0.8, 0.66)], 0.8, (190, 232, 255))
+        for s in (0.33, 0.67):
+            stroke(d, [L(s, 0.12), L(s, 0.9)], 0.7, shade(stone, 1.7))
+        _bucket(d, 62, 101, 0.95)
 
 
-STATUE_STONE = (204, 208, 216)
-BRONZE = (104, 172, 150)
+def _tent_parts(d, f, r, sd):
+    """`_tent`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    trim = ((214, 70, 70), (64, 124, 214), (80, 164, 96), (236, 172, 56))[f]
+    canvas = CANVAS
+    if f in (0, 2):
+        shadow(sd, 40, 97, 31, 10)
+        zr, vf, vb = 41.0, 0.86, 0.14
+        ft, bt = iso(0.5, vf, zr), iso(0.5, vb, zr)
+        fl, fr, br = iso(0.06, vf, 0), iso(0.94, vf, 0), iso(0.94, vb, 0)
+        # the long side, in shade
+        side = Poly([ft, bt, br, fr])
+        hem = Poly([(fr[0], fr[1]), (br[0], br[1]), (br[0] - (br[0] - bt[0]) * 0.14, br[1] - (br[1] - bt[1]) * 0.14),
+                    (fr[0] - (fr[0] - ft[0]) * 0.14, fr[1] - (fr[1] - ft[1]) * 0.14)])
+        cel(d, side, shade(canvas, 0.9), sh=None, regions=[(hem, shade(trim, 1.0))], lw=1.2)
+        for k in (0.33, 0.66):
+            stroke(d, [(ft[0] + (bt[0] - ft[0]) * k, ft[1] + (bt[1] - ft[1]) * k),
+                       (fr[0] + (br[0] - fr[0]) * k, fr[1] + (br[1] - fr[1]) * k)], 0.6, shade(canvas, 2.0))
+        # the end the door is in
+        end = Poly([fl, fr, ft])
+        cel(d, end, canvas, sh=None, lw=1.2)
+        door = Poly([iso(0.5, vf, 30), iso(0.68, vf, 0), iso(0.34, vf, 0)])
+        door.draw(d, fill=(76, 60, 70))
+        cel(d, Poly([iso(0.5, vf, 30), iso(0.34, vf, 0), iso(0.24, vf, 0), iso(0.33, vf, 14)]), lit(canvas, 0.4), sh=None, lw=0.9)
+        cel(d, Poly([iso(0.5, vf, 30), iso(0.68, vf, 0), iso(0.78, vf, 0), iso(0.68, vf, 14)]), shade(canvas, 0.5), sh=None,
+            lw=0.9)
+        stroke(d, [fl, ft], 1.6, trim)
+        stroke(d, [ft, bt], 1.8, trim)
+        stroke(d, [fl, ft, bt], 0.5, ink(trim))
+        # the pole's head, a pennon on it
+        cel(d, Poly([(ft[0] - 0.9, ft[1] + 1), (ft[0] - 0.9, ft[1] - 11), (ft[0] + 0.9, ft[1] - 11), (ft[0] + 0.9, ft[1] + 1)]),
+            (150, 104, 66), sh=None, lw=0.9)
+        cel(d, Poly([(ft[0] + 0.9, ft[1] - 11), (ft[0] + 10, ft[1] - 8.6), (ft[0] + 0.9, ft[1] - 5.6)]), trim, sh=None, lw=0.9)
+        if f == 2:      # a patch, a stitch round it
+            px, py = (ft[0] + bt[0] + fr[0] + br[0]) / 4.0 + 2, (ft[1] + bt[1] + fr[1] + br[1]) / 4.0 - 4
+            cel(d, Poly([(px - 4, py - 1), (px + 3, py - 4.5), (px + 4.4, py + 1.5), (px - 2.6, py + 5)]), shade(canvas, 0.6),
+                sh=None, lw=0.7)
+    else:
+        shadow(sd, 40, 97, 31, 12)
+        cx, wy, wh = 40.0, 76.0, 15.0
+        rx, ry = 27.0, 12.5
+        # its wall
+        wall = Poly([(cx - rx, wy)] + arc_pts(cx, wy + wh, rx, ry, 180, 0, 16) + [(cx + rx, wy)])
+        cel(d, wall, canvas, sh=(rx * 0.42, 0.0), lw=1.2)
+        for a in (150, 125, 100, 75, 50, 30):
+            x = cx + rx * math.cos(math.radians(a))
+            y = ry * math.sin(math.radians(a))
+            stroke(d, [(x, wy + y + 2), (x, wy + wh + y - 1.2)], 0.6, shade(canvas, 1.8))
+        door = [(cx + rx * math.cos(math.radians(a)), wy + wh + ry * math.sin(math.radians(a))) for a in (128, 118, 108, 98)]
+        Poly(door + [(door[-1][0], door[-1][1] - 15), ((door[0][0] + door[-1][0]) / 2.0, door[0][1] - 19.5),
+                     (door[0][0], door[0][1] - 13.4)]).draw(d, fill=(76, 60, 70))
+        # its roof: a cone in stripes, a scalloped edge hanging round it
+        apex = (cx, 31.0)
+        ex, ey = rx + 2.6, ry + 1.2
+        angs = [180 - i * 22.5 for i in range(9)]
+        rim = [(cx + ex * math.cos(math.radians(a)), wy + ey * math.sin(math.radians(a))) for a in angs]
+        for i in range(8):
+            c = trim if i % 2 == 0 else canvas
+            p0, p1 = rim[i], rim[i + 1]
+            mid = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
+            cel(d, Poly([p0, p1, (p1[0], p1[1] + 3.6), (mid[0], mid[1] + 6.2), (p0[0], p0[1] + 3.6)]),
+                shade(c, 0.5 if i < 5 else 1.5), sh=None, line_color=ink(trim), lw=0.9)
+        for i in range(8):
+            c = trim if i % 2 == 0 else canvas
+            Poly([apex, rim[i], rim[i + 1]]).draw(d, fill=c if i < 5 else shade(c, 1.2))
+        Poly([apex] + rim).draw(d, fill=None, outline=ink(trim), width=1.2)
+        cel(d, Poly([(cx - 0.9, 32), (cx - 0.9, 19), (cx + 0.9, 19), (cx + 0.9, 32)]), (150, 104, 66), sh=None, lw=0.9)
+        cel(d, Poly([(cx + 0.9, 19), (cx + 11, 21.6), (cx + 0.9, 24.6)]), trim, sh=None, lw=0.9)
+        cel(d, Ell(cx, 18.4, 1.7, 1.7), GOLD, sh=None, lw=0.8)
 
 
-def _plinth(d, col):
-    """What a statue stands on: a foot, a die, a cap, each a box corner on."""
-    _iso_box(d, 0.25, 0.75, 0.25, 0.75, 0, 4, shade(col, 0.4))
-    _iso_box(d, 0.31, 0.69, 0.31, 0.69, 4, 15, col)
-    _iso_box(d, 0.27, 0.73, 0.27, 0.73, 15, 19, lit(col, 0.2))
+def _haystack_parts(d, f, r, sd):
+    """`_haystack`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    hay = HAY
+    lw = 1.2 * PROP_INK
+    if f == 0:
+        shadow(sd, 40, 95, 26, 8)
+        fork = (150, 104, 66)
+        cel(d, Limb([(62.5, 40), (52, 68)], 1.0), fork, sh=None, lw=0.9)
+        cel(d, Poly([(59.6, 39), (62, 34), (66.6, 36.4), (64.6, 41)]), fork, sh=None, lw=0.9)
+        blob(d, [Ell(40, 79, 25, 16), Ell(40, 67, 19.5, 14), Ell(40.5, 57, 12.5, 9.5), RRect(16, 80, 64, 95, 5)], hay,
+             sh=(4.0, 2.0), lw=lw, regions=[(Ell(32, 58, 7, 4), lit(hay, 0.7)), (Ell(25, 74, 5, 4), lit(hay, 0.5))])
+        _straws(d, ((30, 66, -1.0), (38, 62, -0.4), (46, 67, 0.6), (24, 79, -1.2), (34, 78, -0.5), (44, 80, 0.4),
+                    (53, 78, 1.0), (40, 71, 0.0), (50, 88, 0.8), (29, 88, -0.8), (40, 88, 0.0)), shade(hay, 1.5))
+        _straws(d, ((34, 70, -0.6), (48, 73, 0.7), (27, 84, -1.0), (57, 85, 1.2), (44, 60, 0.3)), lit(hay, 1.2))
+    elif f == 1:
+        shadow(sd, 40, 96, 30, 10)
+        Tp, L, R = _vbox(d, 0.08, 0.92, 0.36, 0.76, 0, 19, hay)
+        for s in (0.3, 0.7):
+            stroke(d, [Tp(s, 0), Tp(s, 1), L(s, 1)], 0.8, (150, 104, 66))
+        _straws(d, [L(s, t) + (0.4,) for (s, t) in ((0.1, 0.2), (0.2, 0.5), (0.45, 0.25), (0.55, 0.55), (0.85, 0.3), (0.9, 0.6))],
+                shade(hay, 1.5), 0.8)
+        Tp, L, R = _vbox(d, 0.3, 0.72, 0.18, 0.9, 19, 36, lit(hay, 0.25))
+        for s in (0.3, 0.7):
+            stroke(d, [Tp(0, 1 - s), Tp(1, 1 - s), R(s, 1)], 0.8, (150, 104, 66))
+        _straws(d, [L(s, t) + (0.4,) for (s, t) in ((0.2, 0.2), (0.6, 0.4), (0.8, 0.15))] +
+                [R(s, t) + (-0.4,) for (s, t) in ((0.1, 0.25), (0.45, 0.4), (0.55, 0.15), (0.9, 0.35))], shade(hay, 1.7), 0.8)
+    elif f == 2:
+        shadow(sd, 40, 95, 24, 8)
+        ear = (240, 178, 66)
+
+        def sheaf(x, y, lean, k=1.0):
+            pts = [(x - 7 * k, y), (x - 2.6 * k + lean * 0.5, y - 17 * k), (x - 8 * k + lean, y - 29 * k),
+                   (x - 4.5 * k + lean, y - 34 * k),
+                   (x - 1.5 * k + lean, y - 30.5 * k), (x + 1.5 * k + lean, y - 35.5 * k), (x + 4.5 * k + lean, y - 31 * k),
+                   (x + 8 * k + lean, y - 33 * k), (x + 2.6 * k + lean * 0.5, y - 17 * k), (x + 7 * k, y)]
+            heads = Poly([(x - 10 * k + lean, y - 25 * k), (x + 10 * k + lean, y - 25 * k), (x + 10 * k + lean, y - 37 * k),
+                          (x - 10 * k + lean, y - 37 * k)])
+            cel(d, Poly(pts), hay, sh=(2.0 * k, 0.0), regions=[(heads, ear)], lw=1.2)
+            for dx in (-2.6, 0.0, 2.6):
+                stroke(d, [(x + dx * k, y - 2 * k), (x + dx * 0.4 * k + lean * 0.4, y - 13 * k)], 0.6, shade(hay, 1.5))
+            stroke(d, [(x - 3.0 * k + lean * 0.5, y - 17 * k), (x + 3.0 * k + lean * 0.5, y - 17 * k)], 1.5, (150, 104, 66))
+        sheaf(27, 92, 8.0, 1.15)
+        sheaf(53, 92, -8.0, 1.15)
+        sheaf(40, 97, 0.0, 1.25)
+    else:
+        shadow(sd, 40, 95, 14, 5)
+        pole = (150, 104, 66)
+        shirt = (206, 84, 70)
+        cel(d, Poly([(38.6, 96), (38.8, 40), (41.2, 40), (41.4, 96)]), pole, sh=(0.9, 0.0), lw=1.0)
+        cel(d, RRect(20, 50.6, 60, 53.4, 1.2), pole, sh=None, lw=1.0)
+        for sgn in (-1, 1):     # straw at his cuffs
+            x = 40 + sgn * 18.5
+            cel(d, Poly([(x, 49.5), (x + sgn * 5.5, 47.5), (x + sgn * 3.6, 51), (x + sgn * 6.5, 52), (x + sgn * 3.6, 53.6),
+                         (x + sgn * 5.5, 56.5), (x, 54.5)]), hay, sh=None, lw=0.9)
+        cel(d, Poly([(31.5, 71), (33.5, 76.5), (36, 72), (38.5, 77.5), (41, 72.5), (43.5, 77.5), (46, 72), (48, 76), (49, 70)]),
+            hay, sh=None, lw=0.9)
+        patch = Poly([(42, 60), (47, 60), (47, 65.5), (42, 65.5)])
+        blob(d, [Poly([(33.4, 48), (46.6, 48), (49, 72), (31, 72)]), Poly([(21.5, 48.4), (34, 47.6), (34, 57), (21.5, 55.6)]),
+                 Poly([(46, 47.6), (58.5, 48.4), (58.5, 55.6), (46, 57)])], shirt, sh=(2.2, 0.6), lw=1.1 * PROP_INK,
+             regions=[(patch, (246, 202, 90))])
+        cel(d, Ell(40, 41, 7.2, 7.6), (232, 208, 156), sh=(1.8, 1.0), lw=1.1)
+        for x in (37.2, 42.8):
+            Ell(x, 40.4, 1.2, 1.3).draw(d, fill=(64, 52, 56))
+        stroke(d, [(36.8, 44.2), (38.6, 45.4), (41.4, 45.4), (43.2, 44.2)], 0.7, (110, 76, 60))
+        cel(d, Poly([(34.6, 35.4), (36, 26.4), (44, 26.4), (45.4, 35.4)]), (214, 172, 88), sh=(1.6, 0.0),
+            regions=[(Poly([(34, 31.6), (46, 31.6), (46, 34.4), (34, 34.4)]), shirt)], lw=1.1)
+        cel(d, Ell(40, 35.6, 11.6, 3.0), (214, 172, 88), sh=(2.0, 0.8), lw=1.1)
 
 
-def _statue(d, f, r):
-    """A statue on its plinth: a knight leaning on his sword, a mage with his staff, a griffin
-    sitting, a hero with sword raised and shield. Two in carved stone, two in bronze gone green,
-    each one mass with one outline, as a statue is one piece."""
-    shadow(d, 40, 96, 23, 9)
+def _scarecrow_parts(d, f, r, sd):
+    """`_scarecrow`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    coat = ((86, 122, 184), (158, 114, 84), (104, 158, 108), (146, 108, 170))[f]
+    hat = (220, 178, 92)
+    pole = (150, 104, 66)
+    sack = (234, 212, 162)
+    shadow(sd, 40, 95, 14, 5)
+    cel(d, Poly([(38.6, 96.5), (38.8, 40), (41.2, 40), (41.4, 96.5)]), pole, sh=(0.9, 0.0), lw=1.0)
+    cel(d, RRect(18.5, 50.4, 61.5, 53.2, 1.2), pole, sh=None, lw=1.0)
+    for sgn in (-1, 1):     # straw at his cuffs
+        x = 40 + sgn * 18.5
+        cel(d, Poly([(x, 49.2), (x + sgn * 5.6, 47.2), (x + sgn * 3.6, 50.8), (x + sgn * 6.6, 52), (x + sgn * 3.6, 53.8),
+                     (x + sgn * 5.6, 57), (x, 55)]), HAY, sh=None, lw=0.9)
+    # and under his hem
+    cel(d, Poly([(32.5, 72), (34, 82.5), (36.4, 77.5), (38.6, 84), (41, 78), (43.6, 83.5), (45.8, 77.5), (47.6, 81.5), (48.5, 72)]),
+        HAY, sh=None, lw=0.9)
+    # the coat: ragged along its hem and its sleeves
+    body = Poly([(33.2, 47.6), (46.8, 47.6), (50.8, 72.5), (48.6, 79), (46, 74), (43.4, 79.6), (40.6, 74.6), (37.8, 79.2),
+                 (35.2, 74), (32.4, 78.4), (29.2, 72.5)])
+    left = Poly([(20.5, 48.2), (34, 47.4), (34.4, 58.2), (30.6, 56), (28, 60.6), (25, 56.2), (20.5, 58.6)])
+    right = Poly([(59.5, 48.2), (46, 47.4), (45.6, 58.2), (49.4, 56), (52, 60.6), (55, 56.2), (59.5, 58.6)])
+    patch = [(Poly([(42.2, 64), (47.4, 63.4), (47.8, 69), (42.6, 69.6)]), (246, 206, 96) if f != 1 else (206, 84, 70))]
+    if f == 3:
+        patch.append((Poly([(33.4, 55), (37.6, 55.6), (37, 60), (32.8, 59.4)]), (104, 170, 150)))
+    blob(d, [body, left, right], coat, sh=(2.2, 0.6), lw=1.1 * PROP_INK, regions=patch)
+    stroke(d, [(40, 49), (40, 73)], 0.7, shade(coat, 1.6))
+    for y in (55, 61, 67):
+        Ell(39.9, y, 1.0, 1.0).draw(d, fill=(246, 226, 150))
+    stroke(d, [(31.6, 63.6), (48.4, 63.6)], 1.3, (120, 84, 56))
+    # his head, and its face stitched on
+    cel(d, Ell(40, 41, 7.2, 7.6), sack, sh=(1.8, 1.0), lw=1.1)
+    if f == 2:
+        for x in (37.2, 42.8):
+            stroke(d, [(x - 1.1, 39.3), (x + 1.1, 41.5)], 0.7, (64, 52, 56))
+            stroke(d, [(x + 1.1, 39.3), (x - 1.1, 41.5)], 0.7, (64, 52, 56))
+    else:
+        for x in (37.2, 42.8):
+            Ell(x, 40.4, 1.2, 1.3).draw(d, fill=(64, 52, 56))
+    stroke(d, [(36.8, 44.4), (38.6, 45.5), (41.4, 45.5), (43.2, 44.4)], 0.7, (110, 76, 60))
+    for x in (38.4, 40, 41.6):
+        stroke(d, [(x, 44.7), (x, 46.3)], 0.5, (110, 76, 60))
+    if f == 2:      # a scarf
+        cel(d, Poly([(33.4, 46.4), (46.6, 46.4), (46, 50.4), (34, 50.4)]), (214, 70, 70), sh=(0.0, 1.0), lw=0.9)
+        cel(d, Poly([(43, 49.6), (46.8, 49.6), (48.4, 59.5), (44.6, 60.5)]), (214, 70, 70), sh=(0.9, 0.0), lw=0.9)
+    # the hat
+    band = ((206, 84, 70), (90, 76, 70), (246, 206, 96), (86, 122, 184))[f]
+    if f == 3:      # a tall one, its point fallen over
+        cel(d, Poly([(34.4, 35.6), (37.6, 25), (43.5, 21), (50, 24.5), (45, 26.5), (45.6, 35.6)]), hat, sh=(1.6, 0.0),
+            regions=[(Poly([(33, 31.4), (47, 31.4), (47, 34.4), (33, 34.4)]), band)], lw=1.1)
+    else:
+        top = (26.4, 28.6, 25.4)[f]
+        cel(d, Poly([(34.6, 35.4), (36, top), (44, top), (45.4, 35.4)]), hat, sh=(1.6, 0.0),
+            regions=[(Poly([(34, 31.6), (46, 31.6), (46, 34.4), (34, 34.4)]), band)], lw=1.1)
+    cel(d, Ell(40, 35.6, 11.8, 3.0), hat, sh=(2.0, 0.8), lw=1.1)
+    if f == 0:      # a straw or two out through its brim
+        stroke(d, [(49.5, 34.2), (54.4, 30.4)], 0.8, HAY)
+        stroke(d, [(50, 35.4), (55.4, 34)], 0.8, HAY)
+    if f == 1:      # a pie tin hung from its arm on a string, to rattle in the wind
+        stroke(d, [(55.5, 53.2), (55.8, 60.4)], 0.4, (220, 210, 190))
+        cel(d, Ell(56.0, 63.6, 3.6, 3.4), (190, 196, 214), sh=(0.9, 0.9), hi=(0.6, 0.6), hi_tone=(240, 244, 252), lw=0.7)
+        Ell(56.0, 63.6, 1.8, 1.7).draw(d, fill=(160, 166, 186))
+
+
+def _signpost_parts(d, f, r, sd):
+    """`_signpost`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    post = (150, 104, 66)
+    board = (214, 168, 110)
+    shadow(sd, 40, 95, 11, 4.6)
+    for (x, y, k) in ((34.6, 96.4, 1.0), (45.6, 97, 0.8)):
+        pebble(d, x, y, 3.3 * k, 2.2 * k, (172, 166, 158))
+    cel(d, Poly([(37.8, 96.5), (38.2, 35), (40, 31.5), (41.8, 35), (42.2, 96.5)]), post, sh=(1.2, 0.0), lw=1.0)
+    boards = (
+        ((45.5, 45, 15.0, 1, -3),),
+        ((45.5, 42.5, 15.0, 1, -3), (34.5, 55.5, 13.5, -1, 3)),
+        ((34.5, 46, 15.0, -1, 2),),
+        ((34.5, 42, 14.0, -1, -2), (46, 54.5, 13.0, 1, 4)),
+    )[f]
+    for (cx, y, half, way, tilt) in boards:
+        _sign_board(d, cx, y, half, 9.8, way, tilt, board if way > 0 else shade(board, 0.25))
+        for dy in (-2.4, 2.4):
+            Ell(40, y + dy + (40 - cx) * math.sin(math.radians(tilt)), 0.8, 0.8).draw(d, fill=shade(board, 2.6))
+
+
+def _torii_parts(d, f, r, sd):
+    """`_torii`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    shadow(sd, 40, 95, 24, 5.0)
+    for px in (26.0, 54.0):
+        cel(d, Poly([(px - 3.1, 96.5), (px - 2.6, 24), (px + 2.6, 24), (px + 3.1, 96.5)]), VERMILION, sh=(1.7, 0.0), lw=1.1)
+        cel(d, Poly([(px - 3.6, 97.5), (px - 3.3, 88), (px + 3.3, 88), (px + 3.6, 97.5)]), TORII_BLACK, sh=(1.4, 0.0), lw=1.0)
+        if f == 3:
+            blob(d, [Ell(px - 1.6, 89.5, 2.6, 1.8), Ell(px + 1.4, 91.0, 2.2, 1.5)], (110, 150, 80), sh=(0.6, 0.6), lw=0.7)
+    # the lower lintel, its ends standing out past the posts
+    cel(d, RRect(16.5, 33.0, 63.5, 37.6, 0.8), VERMILION, sh=(0.0, 1.2), lw=1.0)
+    # the strut between the lintels, or a plaque on it
+    if f == 2:
+        cel(d, RRect(34.5, 22.5, 45.5, 33.5, 0.8), TORII_BLACK, sh=None, lw=0.9)
+        cel(d, RRect(36.2, 24.2, 43.8, 31.8, 0.5), (66, 52, 58), sh=None, line_color=GOLD, lw=0.8)
+        for yy in (26.0, 28.2, 30.4):
+            stroke(d, [(38.2, yy), (41.8, yy)], 0.8, GOLD)
+    else:
+        cel(d, RRect(37.6, 22.5, 42.4, 33.5, 0.5), VERMILION, sh=(1.0, 0.0), lw=0.9)
+    # the upper lintel: a vermilion beam, and the black cap over it swept up at both ends
+    cel(d, RRect(17.0, 19.8, 63.0, 24.6, 0.6), VERMILION, sh=(0.0, 1.2), lw=1.0)
+    top_edge = [(8.5, 10.5), (14.0, 14.2), (22.0, 15.8), (40.0, 16.6), (58.0, 15.8), (66.0, 14.2), (71.5, 10.5)]
+    low_edge = [(69.5, 15.0), (64.0, 18.4), (40.0, 20.4), (16.0, 18.4), (10.5, 15.0)]
+    cel(d, Poly(top_edge + low_edge), TORII_BLACK, sh=None, lw=1.0)
+    stroke(d, [(14.5, 15.0), (40.0, 17.4), (65.5, 15.0)], 0.7, lit(TORII_BLACK, 0.6))
+    if f == 1:
+        # a straw rope hung under the lower lintel, and its white paper zigzags
+        rope = [(x, 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0)) for x in (23.0, 28.0, 34.0, 40.0, 46.0, 52.0, 57.0)]
+        cel(d, Limb(rope, [1.8] * len(rope), cap=True, cap0=True), SHIMENAWA, sh=(0.0, 0.6), lw=0.8)
+        for x in (31.0, 40.0, 49.0):
+            y = 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0) + 1.4
+            cel(d, Poly([(x - 1.4, y), (x + 1.2, y), (x - 0.2, y + 2.4), (x + 1.4, y + 2.4), (x - 0.4, y + 5.0), (x - 1.8, y + 5.0),
+                         (x - 0.6, y + 2.6), (x - 2.0, y + 2.6)]), (250, 250, 246), sh=None, lw=0.6)
+
+
+def _statue_parts(d, f, r, sd):
+    """`_statue`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    shadow(sd, 40, 96, 23, 9)
     _plinth(d, (190, 192, 204))
     col = (STATUE_STONE, BRONZE, STATUE_STONE, BRONZE)[f]
     dark = shade(col, 1.2)
@@ -3502,79 +4380,320 @@ def _statue(d, f, r):
         cel(d, E(48, 52, 2.2, 2.5), lit(col, 1.0), sh=None, lw=0.8)
 
 
+def _stall(d, f, r):
+    """A market stall, set along the cell as a block's left face is so a row of them is a row of shops: a counter of
+    boards with volume and its goods on it, a cloth at its back, an awning in stripes of one of four colours coming down
+    toward the street on four posts, the whole inked round heavier; a chalkboard stood before it says what things cost."""
+    lay = d.sub()
+    _stall_parts(lay, f, r, d)
+    # a little chalkboard on its legs before the counter
+    x, y = 24.0, 99.0
+    stroke(lay, [(x - 3.0, y), (x - 1.6, y - 11.0)], 0.8, (120, 84, 56))
+    stroke(lay, [(x + 3.4, y + 0.4), (x + 1.8, y - 11.0)], 0.8, (120, 84, 56))
+    cel(lay, Poly([(x - 4.4, y - 12.6), (x + 4.4, y - 12.6), (x + 4.0, y - 4.0), (x - 4.0, y - 4.0)]), (54, 62, 60), sh=None,
+        line_color=(150, 104, 66), lw=0.7)
+    for k in range(2):
+        stroke(lay, [(x - 2.6, y - 10.4 + k * 3.0), (x + (1.4 if (k + f) % 2 else 2.4), y - 10.6 + k * 3.0)], 0.45,
+               (236, 236, 226))
+    Ell(x + 2.2, y - 6.4 + (f % 2), 0.7, 0.7).draw(lay, fill=(250, 214, 96))
+    _done(d, lay, ink((150, 104, 66)), 1.05, rim=1.6)
+
+
+def _crate(d, u0, u1, v0, v1, z0, z1, col):
+    """A crate: a frame of boards on each face, a brace across it."""
+    Tp, L, R = _iso_box(d, u0, u1, v0, v1, z0, z1, col)
+    for fn, tone in ((L, 0.2), (R, 1.3)):
+        c = shade(col, tone)
+        panel = Poly([fn(0.17, 0.17), fn(0.83, 0.17), fn(0.83, 0.83), fn(0.17, 0.83)])
+        panel.draw(d, fill=shade(c, 1.0))
+        Poly([fn(0.17, 0.17), fn(0.34, 0.17), fn(0.83, 0.83), fn(0.66, 0.83)]).draw(d, fill=c)
+        panel.draw(d, fill=None, outline=shade(c, 2.2), width=0.5)
+    for t in (0.34, 0.67):
+        stroke(d, [Tp(0.06, t), Tp(0.94, t)], 0.6, shade(col, 0.8))
+
+
+def _barrel(d, x, y, rx, hh, col):
+    """A barrel standing on (x, y): staves swelling between two iron hoops, its head seen from above."""
+    ry = rx * 0.42
+    n = 8
+
+    def half(sgn, i):
+        return (x + sgn * rx * (0.84 + 0.16 * math.sin(math.pi * i / n)), y - hh + hh * i / float(n))
+    body = Poly([half(-1, i) for i in range(n + 1)] + arc_pts(x, y, rx * 0.84, ry * 0.84, 180, 0, 10)[1:-1] +
+                [half(1, i) for i in range(n, -1, -1)] + arc_pts(x, y - hh, rx * 0.84, ry * 0.84, 0, -180, 10)[1:-1])
+    cel(d, body, col, sh=(rx * 0.36, 0.0), lw=1.2)
+    for k in (-0.52, -0.08, 0.38):
+        stroke(d, [(x + k * rx * 0.84, y - hh + ry), (x + k * rx * 1.0, y - hh * 0.5), (x + k * rx * 0.84, y + ry * 0.6)], 0.5,
+               shade(col, 1.5))
+    hoop = (104, 108, 132)
+    for t in (0.26, 0.76):
+        rr = rx * (0.84 + 0.16 * math.sin(math.pi * t))
+        stroke(d, arc_pts(x, y - hh + hh * t, rr - 0.3, ry * 0.9, 176, 4, 10), 1.6, hoop)
+        stroke(d, arc_pts(x, y - hh + hh * t - 0.5, rr - 0.3, ry * 0.9, 170, 110, 5), 0.6, lit(hoop, 1.0))
+    cel(d, Ell(x, y - hh, rx * 0.84, ry * 0.84), lit(col, 0.5), sh=None, lw=1.0)
+    Ell(x, y - hh + 0.3, rx * 0.6, ry * 0.58).draw(d, fill=shade(col, 0.25))
+
+
+def _sack(d, x, y, w, hh, col, lean=0.0):
+    """A full sack standing on (x, y), tied at its neck."""
+    blob(d, [Ell(x, y - hh * 0.42, w * 0.54, hh * 0.44), RRect(x - w * 0.46, y - hh * 0.4, x + w * 0.46, y, 2.4),
+             Poly([(x - w * 0.16 + lean, y - hh * 0.78), (x + w * 0.16 + lean, y - hh * 0.78), (x + w * 0.3 + lean * 1.4, y - hh),
+                   (x - w * 0.3 + lean * 1.4, y - hh)])],
+         col, sh=(w * 0.16, 0.8), lw=1.1 * PROP_INK)
+    stroke(d, [(x - w * 0.18 + lean, y - hh * 0.8), (x + w * 0.18 + lean, y - hh * 0.8)], 1.2, shade(col, 2.6))
+    stroke(d, [(x - w * 0.2, y - hh * 0.36), (x - w * 0.06, y - hh * 0.28)], 0.6, shade(col, 1.6))
+
+
+def _wheel(d, u, v, z, rad, col):
+    """A cart's wheel standing in the plane a block's left face lies in, its hub at (u, v, z)."""
+    def at(k, ang):
+        a = math.radians(ang)
+        return iso(u + k * rad / 44.7 * math.cos(a), v, z + k * rad * math.sin(a))
+    cel(d, Poly([at(1.0, a) for a in range(0, 360, 15)]), col, sh=None, lw=1.1)
+    Poly([at(0.72, a) for a in range(0, 360, 15)]).draw(d, fill=shade(col, 2.6))
+    for a in (0, 45, 90, 135):
+        stroke(d, [at(0.74, a), at(0.74, a + 180)], 1.1, col)
+    Poly([at(0.2, a) for a in range(0, 360, 30)]).draw(d, fill=lit(col, 0.6))
+
+
+def _crate2(d, u0, u1, v0, v1, z0, z1, col):
+    """A crate with volume: its top lit, its faces boarded, a brace across each, a nail at each board's end."""
+    Tp, L, R = _vbox(d, u0, u1, v0, v1, z0, z1, col)
+    for fn, tone in ((L, shade(col, 0.1)), (R, shade(col, 1.5))):
+        Poly([fn(0.0, 0.0), fn(1.0, 0.0), fn(1.0, 0.16), fn(0.0, 0.16)]).draw(d, fill=lit(tone, 0.25))
+        Poly([fn(0.0, 0.84), fn(1.0, 0.84), fn(1.0, 1.0), fn(0.0, 1.0)]).draw(d, fill=shade(tone, 0.3))
+        Poly([fn(0.06, 0.16), fn(0.24, 0.16), fn(0.94, 0.84), fn(0.76, 0.84)]).draw(d, fill=lit(tone, 0.2))
+        for t in (0.38, 0.62):
+            stroke(d, [fn(0.04, t), fn(0.96, t)], 0.5, shade(tone, 1.4))
+        for (s, t) in ((0.08, 0.08), (0.92, 0.08), (0.08, 0.92), (0.92, 0.92)):
+            _nail(d, *fn(s, t), 0.6)
+    for t in (0.34, 0.67):
+        stroke(d, [Tp(0.04, t), Tp(0.96, t)], 0.55, shade(col, 0.6))
+    _grain(d, Tp(0.1, 0.18), Tp(0.9, 0.18), shade(col, 0.4), 0.3, 0.35, 5)
+
+
+def _crates(d, f, r):
+    """What is stacked in a yard: two barrels with a cat curled asleep on the big one; crates on one another, boarded
+    and nailed; sacks, one open on its apples; a handcart with its load. The wood with grain and nails, the hoops' iron
+    with a glint, the whole inked round heavier."""
+    wood = (190, 136, 82)
+    lay = d.sub()
+    if f == 0:
+        shadow(d, 41, 96, 25, 9)
+        _barrel(lay, 33, 92, 13.5, 30, (180, 122, 72))
+        _barrel(lay, 53.5, 97.5, 10.5, 22, (198, 144, 88))
+        # a cat curled up asleep on the big barrel's head
+        cat = (236, 150, 74)
+        blob(lay, [Ell(34.0, 59.6, 9.4, 4.4), Ell(27.6, 57.6, 5.0, 4.2), Poly([(23.8, 55.2), (24.2, 50.8), (27.4, 53.8)]),
+                   Poly([(28.6, 53.4), (31.2, 50.6), (32.0, 54.8)]), Limb([(42.4, 59.0), (44.6, 64.0), (44.0, 70.0)], [1.6, 1.5, 1.3])],
+             cat, sh=(1.2, 1.0), tone=shade(cat, 0.8), lw=0.5)
+        for x in (33.0, 36.4, 39.6):
+            stroke(lay, [(x, 54.6), (x + 0.9, 58.4)], 0.7, shade(cat, 1.2))
+        for (x, y) in ((25.0, 51.2), (29.6, 50.8)):
+            Ell(x + 0.6, y + 1.2, 0.8, 1.0).draw(lay, fill=(240, 150, 150))
+        stroke(lay, [(24.8, 56.4), (26.6, 57.0)], 0.5, (70, 40, 30))
+        stroke(lay, [(28.4, 56.8), (30.2, 56.6)], 0.5, (70, 40, 30))
+        Ell(27.4, 58.8, 0.8, 0.55).draw(lay, fill=(240, 130, 140))
+        Ell(33.0, 61.4, 3.2, 1.2).draw(lay, fill=lit(cat, 0.6))
+        for (x, y) in ((22.6, 79.0), (24.6, 72.0)):
+            _glint(lay, x, y, 0.5)
+    elif f == 1:
+        shadow(d, 40, 96, 28, 9)
+        _crate2(lay, 0.08, 0.56, 0.24, 0.72, 0, 26, wood)
+        _crate2(lay, 0.14, 0.50, 0.30, 0.66, 26, 45, shade(wood, 0.4))
+        _crate2(lay, 0.56, 0.92, 0.42, 0.78, 0, 21, lit(wood, 0.4))
+        # a stencilled mark on the near one
+        x, y = iso(0.74, 0.78, 10.5)
+        stroke(lay, arc_pts(x, y, 2.6, 2.6, 0, 360, 12), 0.6, shade(wood, 1.8))
+        stroke(lay, [(x - 1.6, y + 1.6), (x + 1.6, y - 1.6)], 0.6, shade(wood, 1.8))
+    elif f == 2:
+        shadow(d, 40, 96, 26, 9)
+        burlap = (218, 190, 136)
+        _sack(lay, 30, 93, 21, 27, burlap, lean=-1.0)
+        _sack(lay, 51, 94, 20, 25, shade(burlap, 0.3), lean=1.5)
+        _sack(lay, 40, 100, 22, 24, lit(burlap, 0.3))
+        for (x, y) in ((36.5, 77.8), (40.5, 76.6), (44, 78)):
+            cel(lay, Ell(x, y, 2.7, 2.6), (226, 60, 60), sh=(0.7, 0.7), hi=(0.4, 0.4), hi_tone=(255, 140, 140), lw=0.6)
+            stroke(lay, [(x, y - 2.4), (x + 0.4, y - 3.6)], 0.4, (90, 60, 40))
+        cel(lay, Ell(23.4, 99.0, 2.6, 2.5), (226, 60, 60), sh=(0.7, 0.7), lw=0.6)
+        for (x, y) in ((24.6, 70.0), (26.2, 86.0)):
+            stroke(lay, [(x, y), (x + 2.0, y + 1.0)], 0.45, shade(burlap, 1.4))
+    else:
+        shadow(d, 42, 97, 28, 9)
+        dark = shade(wood, 0.9)
+        cel(lay, Limb([iso(0.24, 0.44, 24), iso(0.0, 0.44, 13)], 1.2), dark, sh=None, lw=0.9)
+        Tp, L, R = _vbox(lay, 0.22, 0.9, 0.38, 0.72, 13, 28, wood)
+        for s in (0.25, 0.5, 0.75):
+            stroke(lay, [L(s, 0.12), L(s, 0.9)], 0.6, shade(wood, 1.6))
+        for s in (0.12, 0.62):
+            _grain(lay, L(s, 0.5), L(s + 0.1, 0.5), shade(wood, 0.8), 0.2, 0.35, 3)
+        x, y = Tp(0.3, 0.5)
+        _sack(lay, x, y + 3, 15, 17, (218, 190, 136), lean=-0.8)
+        for (s, t, col, k) in ((0.62, 0.36, (244, 146, 52), 1.0), (0.84, 0.5, (244, 146, 52), 0.85),
+                               (0.66, 0.74, (132, 204, 104), 0.8)):
+            x, y = Tp(s, t)
+            cel(lay, Ell(x, y - 3.2 * k, 5.0 * k, 4.2 * k), col, sh=(1.2, 0.9), hi=(0.8, 0.8), hi_tone=lit(col, 0.6), lw=0.9)
+        Poly([L(0, 0), L(1, 0), L(1, 0.22), L(0, 0.22)]).draw(lay, fill=shade(wood, 0.2))
+        stroke(lay, [L(0, 0), L(1, 0)], 0.9, ink(wood))
+        _wheel(lay, 0.58, 0.76, 11, 11.0, dark)
+        cel(lay, Limb([iso(0.24, 0.72, 24), iso(0.0, 0.72, 13)], 1.2), dark, sh=None, lw=0.9)
+        _post(lay, 0.27, 0.72, 0, 14, dark, w=1.1)
+    _done(d, lay, ink(shade(wood, 0.9)), 1.15)
+
+
+STATUE_STONE = (204, 208, 216)
+BRONZE = (104, 172, 150)
+
+
+def _plinth(d, col):
+    """What a statue stands on: a foot, a die and a cap, each a box corner on with volume, the die's edges chipped and a
+    bronze plaque on its lit face."""
+    _vbox(d, 0.25, 0.75, 0.25, 0.75, 0, 4, shade(col, 0.4))
+    Tp, L, R = _vbox(d, 0.31, 0.69, 0.31, 0.69, 4, 15, col)
+    Poly([L(0.25, 0.25), L(0.75, 0.25), L(0.75, 0.75), L(0.25, 0.75)]).draw(d, fill=(176, 132, 70))
+    stroke(d, [L(0.3, 0.45), L(0.7, 0.45)], 0.5, (110, 78, 40))
+    stroke(d, [L(0.3, 0.6), L(0.6, 0.6)], 0.5, (110, 78, 40))
+    stroke(d, [L(0.25, 0.25), L(0.75, 0.25)], 0.5, (226, 190, 120))
+    _chip(d, *R(0.75, 0.3), 0.9, shade(col, 1.5), -1)
+    _vbox(d, 0.27, 0.73, 0.27, 0.73, 15, 19, lit(col, 0.2))
+
+
+def _statue(d, f, r):
+    """A statue on its plinth: a knight leaning on his sword, a mage with his staff (a pigeon on his hat's brim), a
+    griffin sitting, a hero with sword raised and shield (flowers left at his feet). Two in carved stone, two in bronze
+    gone green, each one mass with one outline, as a statue is one piece, and the whole inked round heavier; the bronze
+    ones streaked with green where the rain runs, the stone lit along its edges. Not the Acropolis's Colossus, who is
+    marble cracked with gold and walks: these stand on their plinths."""
+    lay = d.sub()
+    _statue_parts(lay, f, r, d)
+    col = (STATUE_STONE, BRONZE, STATUE_STONE, BRONZE)[f]
+    if f in (1, 3):     # verdigris run down the bronze from the folds, and a shine on it
+        for (x, y0, y1) in (((37.0, 52, 62), (43.0, 50, 58), (34.6, 62, 70)), (), (),
+                            ((38.0, 50, 60), (42.6, 52, 62), (36.0, 63, 72)))[f]:
+            stroke(lay, [(x, y0), (x + 0.3, y1)], 0.7, lit(col, 0.9))
+        stroke(lay, [(36.4, 48.0), (35.8, 58.0)], 0.8, lit(col, 1.3))
+    if f == 1:          # a pigeon on his hat's brim
+        x, y = 47.2, 40.6
+        pg = (150, 150, 170)
+        blob(lay, [Ell(x, y - 2.6, 3.0, 2.2), Ell(x - 2.4, y - 4.4, 1.7, 1.6), Poly([(x + 2.0, y - 3.0), (x + 5.2, y - 1.4),
+                                                                                         (x + 2.2, y - 1.2)])],
+             pg, sh=(0.5, 0.5), lw=0.5)
+        Ell(x - 0.4, y - 3.0, 1.6, 0.9).draw(lay, fill=(120, 170, 150))
+        Poly([(x - 3.8, y - 4.6), (x - 5.4, y - 4.1), (x - 3.8, y - 3.6)]).draw(lay, fill=(236, 170, 90))
+        Ell(x - 2.7, y - 4.8, 0.4, 0.4).draw(lay, fill=(30, 30, 40))
+    elif f == 3:        # flowers left at his feet
+        for (bx, by, c) in ((30.0, 99.0, (230, 70, 80)), (32.6, 100.4, (250, 214, 96)), (28.0, 100.6, (248, 246, 236))):
+            stroke(lay, [(bx, by + 1.5), (bx + 2.0, by + 4.0)], 0.5, (70, 128, 64))
+            bloom(lay, bx, by, c, 0.9)
+    _done(d, lay, ink(shade(col, 1.4)), 1.1, rim=1.6)
+    if f == 0:
+        _glint(d, 40.6, 63.0, 0.8)
+    elif f == 3:
+        _glint(d, 31.0, 38.0, 0.8)
+
+
 def _banner(d, f, r):
-    """A banner hung from a yard on its pole: red and gold, blue and silver, green and gold,
-    purple and white, each cut its own way at the foot and charged with its own device."""
+    """A banner hung from a yard on its pole: red and gold, blue and silver, green and gold, purple and white, each cut
+    its own way at the foot and charged with its own device. The cloth drapes: it hangs in folds, each lit down its left
+    and in shade down its right, a band of shadow under the yard, a gold fringe along its foot; the pole is turned wood
+    on a stone foot, a gilt finial and the yard's knobs catching the light."""
     field, charge = (((206, 52, 66), (246, 202, 90)), ((58, 106, 208), (228, 234, 246)),
                      ((60, 152, 94), (246, 202, 90)), ((134, 78, 194), (248, 246, 252)))[f]
     wood = (150, 104, 66)
-    shadow(d, 40, 95, 11, 4.6)
-    cel(d, RRect(34.5, 91.5, 45.5, 97, 1.6), (164, 166, 182), sh=(1.4, 0.0), lw=1.0)
-    cel(d, Poly([(38.8, 93), (39.0, 14), (41.0, 14), (41.2, 93)]), wood, sh=(0.8, 0.0), lw=1.0)
-    cel(d, Poly([(40, 5.5), (42.6, 11), (40, 15.5), (37.4, 11)]), GOLD, sh=(0.9, 0.0), lw=0.9)
-    cel(d, RRect(26, 17, 54, 19.8, 1.2), wood, sh=None, lw=1.0)
-    for x in (26.6, 53.4):
-        cel(d, Ell(x, 18.4, 1.8, 1.8), GOLD, sh=None, lw=0.8)
-    cloth = Poly(([(28.5, 19.6), (51.5, 19.6), (51.5, 65), (40, 56), (28.5, 65)],
-                  [(28.5, 19.6), (51.5, 19.6), (51.5, 54), (40, 67), (28.5, 54)],
-                  [(28.5, 19.6), (51.5, 19.6), (51.5, 63.5), (47.7, 58), (43.8, 63.5), (40, 58), (36.2, 63.5), (32.3, 58),
-                   (28.5, 63.5)],
-                  [(28.5, 19.6), (51.5, 19.6), (51.5, 58)] + arc_pts(40, 58, 11.5, 8.5, 0, 180, 10)[1:-1] + [(28.5, 58)])[f])
-    bands = [(Poly([(28, 19), (52, 19), (52, 24.4), (28, 24.4)]), charge)]
+    shadow(d, 40, 95.5, 12, 5)
+    lay = d.sub()
+    _vbox(lay, 0.40, 0.60, 0.40, 0.60, 0, 4.5, (164, 166, 182))
+    pole = Poly([(38.6, 90.5), (39.0, 14.0), (41.0, 14.0), (41.4, 90.5)])
+    pole.draw(lay, fill=wood)
+    _cyl_bands(lay, pole, 40, 1.5, wood, tones=(lit(wood, 0.6), shade(wood, 0.6), shade(wood, 1.1)))
+    cel(lay, Poly([(40, 5.5), (42.8, 11), (40, 15.5), (37.2, 11)]), GOLD, sh=(1.0, 0.0), tone=shade(GOLD, 0.9), line=False)
+    cel(lay, RRect(25.6, 16.8, 54.4, 19.8, 1.2), wood, sh=(0.0, 1.0), tone=shade(wood, 0.9), hi=(0.0, 0.5),
+        hi_tone=lit(wood, 0.6), line=False)
+    for x in (26.4, 53.6):
+        cel(lay, Ell(x, 18.3, 2.0, 2.0), GOLD, sh=(0.6, 0.6), tone=shade(GOLD, 0.9), line=False)
+    foot = ([(28.5, 65), (40, 56), (51.5, 65)], [(28.5, 54), (40, 67), (51.5, 54)],
+            [(28.5, 63.5), (32.3, 58), (36.2, 63.5), (40, 58), (43.8, 63.5), (47.7, 58), (51.5, 63.5)],
+            [(28.5, 58)] + arc_pts(40, 58, 11.5, 8.5, 180, 0, 10)[1:-1] + [(51.5, 58)])[f]
+    cloth = Poly([(28.5, 19.6), (51.5, 19.6)] + list(reversed(foot)))
+    cloth.draw(lay, fill=field)
+    folds = (28.5, 34.25, 40.0, 45.75, 51.5)
+
+    def drape(layer):
+        for i in range(4):
+            a, b = folds[i], folds[i + 1]
+            Poly([(a, 18), (a + (b - a) * 0.32, 18), (a + (b - a) * 0.26, 80), (a, 80)]).draw(layer, fill=lit(field, 0.35))
+            Poly([(a + (b - a) * 0.7, 18), (b, 18), (b, 80), (a + (b - a) * 0.76, 80)]).draw(layer, fill=shade(field, 0.55))
+        Poly([(28, 19), (52, 19), (52, 22.4), (28, 22.4)]).draw(layer, fill=shade(field, 1.0))
+        Poly([(46.0, 18), (52.0, 18), (52.0, 80), (47.0, 80)]).draw(layer, fill=shade(field, 0.95))
+        if f == 0:
+            Poly([(28, 46.5), (52, 46.5), (52, 49.5), (28, 49.5)]).draw(layer, fill=charge)
+        elif f == 1:
+            Poly([(28.5, 46), (40, 36), (51.5, 46), (51.5, 51), (40, 41), (28.5, 51)]).draw(layer, fill=charge)
+        elif f == 2:
+            Poly([(38.2, 28.5), (41.8, 28.5), (41.8, 34.5), (47, 34.5), (47, 38), (41.8, 38), (41.8, 50), (38.2, 50), (38.2, 38), (33, 38),
+                  (33, 34.5), (38.2, 34.5)]).draw(layer, fill=charge)
+            stroke(layer, [(38.6, 29.0), (38.6, 49.4)], 0.5, lit(charge, 0.6))
+        Poly([(28, 23.0), (52, 23.0), (52, 25.4), (28, 25.4)]).draw(layer, fill=charge)
+    clipped(lay, cloth, drape)
     if f == 0:
-        bands.append((Poly([(28, 46.5), (52, 46.5), (52, 49.5), (28, 49.5)]), charge))
+        star(lay, 40, 35.5, 6.8, charge, points=8, inner=0.52)
+        Ell(40, 35.5, 2.7, 2.7).draw(lay, fill=charge)
+        Ell(39.2, 34.8, 1.0, 1.0).draw(lay, fill=lit(charge, 1.0))
     elif f == 1:
-        bands.append((Poly([(28.5, 46), (40, 36), (51.5, 46), (51.5, 51), (40, 41), (28.5, 51)]), charge))
-    elif f == 2:
-        bands.append((Poly([(38.2, 28.5), (41.8, 28.5), (41.8, 34.5), (47, 34.5), (47, 38), (41.8, 38), (41.8, 50), (38.2, 50),
-                            (38.2, 38), (33, 38), (33, 34.5), (38.2, 34.5)]), charge))
-    cel(d, cloth, field, sh=(2.6, 0.0), regions=bands, lw=1.2)
-    if f == 0:
-        star(d, 40, 35.5, 6.6, charge, points=8, inner=0.52)
-        Ell(40, 35.5, 2.6, 2.6).draw(d, fill=charge)
-    elif f == 1:
-        star(d, 40, 31, 4.4, charge, points=5)
+        star(lay, 40, 31.5, 4.6, charge, points=5)
     elif f == 3:
-        Ell(39, 38.5, 7.0, 7.0).draw(d, fill=charge)
-        Ell(42, 37, 5.8, 5.8).draw(d, fill=field)
-        star(d, 44.6, 46.5, 2.8, charge, points=4, inner=0.4)
+        Ell(39, 38.5, 7.2, 7.2).draw(lay, fill=charge)
+        Ell(42.2, 37, 6.0, 6.0).draw(lay, fill=field)
+        star(lay, 44.8, 46.5, 2.9, charge, points=4, inner=0.4)
+    # a gold fringe along its foot
+    fringe = (246, 200, 90)
+    for k in range(len(foot) - 1):
+        (x0, y0), (x1, y1) = foot[k], foot[k + 1]
+        n = max(2, int(abs(x1 - x0) / 2.0))
+        for i in range(n + 1):
+            t = i / float(n)
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            stroke(lay, [(x, y - 0.4), (x, y + 2.6)], 0.8, fringe if i % 2 else shade(fringe, 0.5))
+    _done(d, lay, ink(shade((150, 104, 66), 1.2)), 1.1)
+    _glint(d, 38.8, 9.6, 0.7)
 
 
 def _lamp(d, f, r):
-    """A street lamp: an iron post on its foot, a lantern of lit panes under an iron cap. One has a
-    basket of flowers hung on it, one a pennon, one ivy up its post: a street of them isn't one
-    lamp stamped along it, and none is anything but a lamp."""
+    """A street lamp: an iron post on its foot, its shaft lit down its left, a ring half way, and a lantern of lit panes
+    under an iron cap, its warmth on the cap and the post. One has a basket of flowers hung on it, one a pennon, one ivy
+    up its post: a street of them isn't one lamp stamped along it, and none is anything but a lamp."""
     iron = IRON
-    shadow(d, 40, 95, 11, 4.8)
-    cel(d, RRect(33.5, 91.5, 46.5, 97, 1.6), shade(iron, 0.2), sh=(1.4, 0.0), lw=1.0)
-    cel(d, RRect(36.2, 86.5, 43.8, 92, 1.4), iron, sh=(1.0, 0.0), lw=1.0)
-    cel(d, Poly([(38.5, 88), (38.9, 45), (41.1, 45), (41.5, 88)]), iron, sh=(0.8, 0.0), lw=1.0)
-    cel(d, RRect(37.4, 68, 42.6, 70.8, 1.0), iron, sh=None, lw=0.9)
+    shadow(d, 40, 95.5, 12, 5)
+    lay = d.sub()
+    acc = d.sub()     # what is of another stuff (ivy), inked in its own colour over the ring
+    _vbox(lay, 0.40, 0.60, 0.40, 0.60, 0, 4.5, shade(iron, 0.2), tones=(0.0, 0.8))
+    _vcyl(lay, 40, 87.6, 3.8, 3.4, iron, ry=1.6, tones=(lit(iron, 1.0), shade(iron, 0.4), shade(iron, 0.9)))
+    post = Poly([(38.2, 85.0), (38.8, 45.0), (41.2, 45.0), (41.8, 85.0)])
+    post.draw(lay, fill=iron)
+    _cyl_bands(lay, post, 40, 1.9, iron, tones=(lit(iron, 1.2), shade(iron, 0.3), shade(iron, 0.8)))
+    _vcyl(lay, 40, 70.6, 2.9, 2.6, iron, ry=1.1, tones=(lit(iron, 1.2), shade(iron, 0.3), shade(iron, 0.8)))
     if f == 1:      # a basket of flowers on an arm
-        stroke(d, [(41, 57), (51.5, 57)], 1.3, iron)
-        stroke(d, [(51, 57), (51, 61.5)], 0.7, iron)
-        cel(d, Poly([(46.4, 62), (55.6, 62), (53.6, 67), (48.4, 67)]), (176, 122, 78), sh=(1.0, 0.0), lw=0.9)
-        blob(d, [Ell(48.4, 61, 2.6, 2.2), Ell(51.2, 60, 2.8, 2.4), Ell(54, 61.2, 2.4, 2.0)], (100, 184, 92), sh=(0.8, 0.8),
-             lw=0.8 * PROP_INK)
-        for (x, y, c) in ((48, 60.2, FLOWER_PINK), (51.4, 58.8, (255, 100, 100)), (54.2, 60.6, FLOWER_YELLOW)):
-            Ell(x, y, 1.3, 1.3).draw(d, fill=c)
+        stroke(lay, [(41, 56.6), (51.5, 56.6)], 1.3, iron)
+        stroke(lay, arc_pts(44.0, 58.6, 2.0, 2.0, 180, 450, 8), 0.6, iron)
+        stroke(lay, [(51, 57), (51, 61.5)], 0.7, iron)
+        cel(lay, Poly([(46.4, 62), (55.6, 62), (53.6, 67.4), (48.4, 67.4)]), (176, 122, 78), sh=(1.4, 0.0), line=False)
+        for k in range(3):
+            stroke(lay, [(47.0 + k * 3.0, 62.4), (48.6 + k * 2.6, 67.0)], 0.4, shade((176, 122, 78), 1.2))
+        blob(lay, [Ell(48.4, 61, 2.6, 2.2), Ell(51.2, 60, 2.8, 2.4), Ell(54, 61.2, 2.4, 2.0)], (100, 184, 92), sh=(0.8, 0.8),
+             lw=0.4)
+        for (x, y, c) in ((48, 59.8, FLOWER_PINK), (51.4, 58.6, (255, 100, 100)), (54.2, 60.4, FLOWER_YELLOW)):
+            bloom(lay, x, y, c, 0.75)
     elif f == 2:    # a pennon
-        cel(d, Poly([(41.4, 52), (52.5, 54.6), (41.4, 58.6)]), (214, 60, 72), sh=None, lw=0.9)
+        cel(lay, Poly([(41.4, 51.6), (49.0, 52.6), (53.6, 55.0), (48.6, 56.4), (41.4, 58.8)]), (214, 60, 72), sh=(0.0, 1.0),
+            tone=shade((214, 60, 72), 1.0), line=False)
+        stroke(lay, [(42.4, 54.6), (49.4, 54.6)], 0.6, (246, 202, 90))
     elif f == 3:    # ivy
-        ivy = (92, 170, 92)
-        stroke(d, [(38.6, 88), (41.6, 80), (38.4, 72), (41.4, 64)], 0.8, shade(ivy, 1.2))
-        for (x, y, a) in ((41.4, 82, -20), (38.6, 76, 200), (41.4, 70, -20), (38.6, 65, 200), (41.6, 88, 10)):
-            leaf(d, x, y, a, 5.0, 3.2, ivy, vein=False)
-    # the lantern
-    ly = 27.0
-    cel(d, RRect(35, ly + 15.4, 45, ly + 18.4, 1.0), iron, sh=(0.9, 0.0), lw=1.0)
-    cel(d, Poly([(33, ly), (47, ly), (44.8, ly + 16), (35.2, ly + 16)]), CANDLE, sh=(2.8, 0.0), tone=(255, 176, 80),
-        line_color=ink(iron), lw=1.1)
-    Ell(38.6, ly + 8.6, 2.5, 4.4).draw(d, fill=(255, 246, 200))
-    stroke(d, [(40, ly + 0.4), (40, ly + 15.6)], 0.9, ink(iron))
-    cel(d, Poly([(30.2, ly + 0.8), (35.6, ly - 5.4), (44.4, ly - 5.4), (49.8, ly + 0.8)]), iron, sh=(1.6, 0.0), lw=1.1)
-    cel(d, Poly([(37.4, ly - 5.2), (40, ly - 9.6), (42.6, ly - 5.2)]), iron, sh=None, lw=0.9)
-    cel(d, Ell(40, ly - 10.4, 1.5, 1.5), iron, sh=None, lw=0.8)
+        _ivy(acc, [(38.6, 88), (41.6, 80), (38.4, 72), (41.4, 64)],
+             ((41.4, 82, -20), (38.6, 76, 200), (41.4, 70, -20), (38.6, 65, 200), (41.6, 88, 10)), (92, 170, 92))
+    _lamp_head(lay, 40, 44.6, 14.0, 16.0, iron)
+    _done(d, lay, ink(shade(iron, 0.2)), 1.1)
+    d.merge(acc)
+    _warmth(d, 39, 37, 15, (255, 206, 120), 0.55)
 
 
 HAY = (234, 200, 98)
@@ -3587,188 +4706,109 @@ def _straws(d, pts, col, k=1.0):
 
 
 def _haystack(d, f, r):
-    """What stands in a farm's field: a haystack with a fork left in it, bales, sheaves of wheat
-    stood together, a scarecrow."""
-    hay = HAY
-    lw = 1.2 * PROP_INK
+    """What stands in a farm's field: a haystack with a fork left in it, bales tied with twine, sheaves of wheat stood
+    together, a scarecrow (as lifeless as the fields' own: dot eyes, no embers, no crow). The straw lit where the sun
+    is on it, the whole inked round heavier."""
+    lay = d.sub()
+    _haystack_parts(lay, f, r, d)
     if f == 0:
-        shadow(d, 40, 95, 26, 8)
-        fork = (150, 104, 66)
-        cel(d, Limb([(62.5, 40), (52, 68)], 1.0), fork, sh=None, lw=0.9)
-        cel(d, Poly([(59.6, 39), (62, 34), (66.6, 36.4), (64.6, 41)]), fork, sh=None, lw=0.9)
-        blob(d, [Ell(40, 79, 25, 16), Ell(40, 67, 19.5, 14), Ell(40.5, 57, 12.5, 9.5), RRect(16, 80, 64, 95, 5)], hay,
-             sh=(4.0, 2.0), lw=lw, regions=[(Ell(32, 58, 7, 4), lit(hay, 0.7)), (Ell(25, 74, 5, 4), lit(hay, 0.5))])
-        _straws(d, ((30, 66, -1.0), (38, 62, -0.4), (46, 67, 0.6), (24, 79, -1.2), (34, 78, -0.5), (44, 80, 0.4),
-                    (53, 78, 1.0), (40, 71, 0.0), (50, 88, 0.8), (29, 88, -0.8), (40, 88, 0.0)), shade(hay, 1.5))
-        _straws(d, ((34, 70, -0.6), (48, 73, 0.7), (27, 84, -1.0), (57, 85, 1.2), (44, 60, 0.3)), lit(hay, 1.2))
-    elif f == 1:
-        shadow(d, 40, 96, 30, 10)
-        Tp, L, R = _iso_box(d, 0.08, 0.92, 0.36, 0.76, 0, 19, hay)
-        for s in (0.3, 0.7):
-            stroke(d, [Tp(s, 0), Tp(s, 1), L(s, 1)], 0.8, (150, 104, 66))
-        _straws(d, [L(s, t) + (0.4,) for (s, t) in ((0.1, 0.2), (0.2, 0.5), (0.45, 0.25), (0.55, 0.55), (0.85, 0.3), (0.9, 0.6))],
-                shade(hay, 1.5), 0.8)
-        Tp, L, R = _iso_box(d, 0.3, 0.72, 0.18, 0.9, 19, 36, lit(hay, 0.25))
-        for s in (0.3, 0.7):
-            stroke(d, [Tp(0, 1 - s), Tp(1, 1 - s), R(s, 1)], 0.8, (150, 104, 66))
-        _straws(d, [L(s, t) + (0.4,) for (s, t) in ((0.2, 0.2), (0.6, 0.4), (0.8, 0.15))] +
-                [R(s, t) + (-0.4,) for (s, t) in ((0.1, 0.25), (0.45, 0.4), (0.55, 0.15), (0.9, 0.35))], shade(hay, 1.7), 0.8)
-    elif f == 2:
-        shadow(d, 40, 95, 24, 8)
-        ear = (240, 178, 66)
-
-        def sheaf(x, y, lean, k=1.0):
-            pts = [(x - 7 * k, y), (x - 2.6 * k + lean * 0.5, y - 17 * k), (x - 8 * k + lean, y - 29 * k),
-                   (x - 4.5 * k + lean, y - 34 * k),
-                   (x - 1.5 * k + lean, y - 30.5 * k), (x + 1.5 * k + lean, y - 35.5 * k), (x + 4.5 * k + lean, y - 31 * k),
-                   (x + 8 * k + lean, y - 33 * k), (x + 2.6 * k + lean * 0.5, y - 17 * k), (x + 7 * k, y)]
-            heads = Poly([(x - 10 * k + lean, y - 25 * k), (x + 10 * k + lean, y - 25 * k), (x + 10 * k + lean, y - 37 * k),
-                          (x - 10 * k + lean, y - 37 * k)])
-            cel(d, Poly(pts), hay, sh=(2.0 * k, 0.0), regions=[(heads, ear)], lw=1.2)
-            for dx in (-2.6, 0.0, 2.6):
-                stroke(d, [(x + dx * k, y - 2 * k), (x + dx * 0.4 * k + lean * 0.4, y - 13 * k)], 0.6, shade(hay, 1.5))
-            stroke(d, [(x - 3.0 * k + lean * 0.5, y - 17 * k), (x + 3.0 * k + lean * 0.5, y - 17 * k)], 1.5, (150, 104, 66))
-        sheaf(27, 92, 8.0, 1.15)
-        sheaf(53, 92, -8.0, 1.15)
-        sheaf(40, 97, 0.0, 1.25)
-    else:
-        shadow(d, 40, 95, 14, 5)
-        pole = (150, 104, 66)
-        shirt = (206, 84, 70)
-        cel(d, Poly([(38.6, 96), (38.8, 40), (41.2, 40), (41.4, 96)]), pole, sh=(0.9, 0.0), lw=1.0)
-        cel(d, RRect(20, 50.6, 60, 53.4, 1.2), pole, sh=None, lw=1.0)
-        for sgn in (-1, 1):     # straw at his cuffs
-            x = 40 + sgn * 18.5
-            cel(d, Poly([(x, 49.5), (x + sgn * 5.5, 47.5), (x + sgn * 3.6, 51), (x + sgn * 6.5, 52), (x + sgn * 3.6, 53.6),
-                         (x + sgn * 5.5, 56.5), (x, 54.5)]), hay, sh=None, lw=0.9)
-        cel(d, Poly([(31.5, 71), (33.5, 76.5), (36, 72), (38.5, 77.5), (41, 72.5), (43.5, 77.5), (46, 72), (48, 76), (49, 70)]),
-            hay, sh=None, lw=0.9)
-        patch = Poly([(42, 60), (47, 60), (47, 65.5), (42, 65.5)])
-        blob(d, [Poly([(33.4, 48), (46.6, 48), (49, 72), (31, 72)]), Poly([(21.5, 48.4), (34, 47.6), (34, 57), (21.5, 55.6)]),
-                 Poly([(46, 47.6), (58.5, 48.4), (58.5, 55.6), (46, 57)])], shirt, sh=(2.2, 0.6), lw=1.1 * PROP_INK,
-             regions=[(patch, (246, 202, 90))])
-        cel(d, Ell(40, 41, 7.2, 7.6), (232, 208, 156), sh=(1.8, 1.0), lw=1.1)
-        for x in (37.2, 42.8):
-            Ell(x, 40.4, 1.2, 1.3).draw(d, fill=(64, 52, 56))
-        stroke(d, [(36.8, 44.2), (38.6, 45.4), (41.4, 45.4), (43.2, 44.2)], 0.7, (110, 76, 60))
-        cel(d, Poly([(34.6, 35.4), (36, 26.4), (44, 26.4), (45.4, 35.4)]), (214, 172, 88), sh=(1.6, 0.0),
-            regions=[(Poly([(34, 31.6), (46, 31.6), (46, 34.4), (34, 34.4)]), shirt)], lw=1.1)
-        cel(d, Ell(40, 35.6, 11.6, 3.0), (214, 172, 88), sh=(2.0, 0.8), lw=1.1)
+        _glint(lay, 63.6, 37.4, 0.6)
+    _done(d, lay, ink(shade(HAY, 1.2)), 1.05, rim=1.6)
 
 
 CANVAS = (240, 228, 200)
 
 
 def _tent(d, f, r):
-    """A camp's tent: a ridge tent of plain canvas with its flap tied back, or a round pavilion
-    striped in its lord's colour, each in two colours of trim."""
+    """A camp's tent: a ridge tent of plain canvas with its flap tied back, or a round pavilion striped in its lord's
+    colour, each in two colours of trim; guy ropes run out to pegs in the ground, the whole inked round heavier. A lantern
+    hangs lit by one's door, one is patched, a shield leans at one's door."""
     trim = ((214, 70, 70), (64, 124, 214), (80, 164, 96), (236, 172, 56))[f]
-    canvas = CANVAS
+    lay = d.sub()
+    rope = (200, 186, 150)
     if f in (0, 2):
-        shadow(d, 40, 97, 31, 10)
-        zr, vf, vb = 41.0, 0.86, 0.14
-        ft, bt = iso(0.5, vf, zr), iso(0.5, vb, zr)
-        fl, fr, br = iso(0.06, vf, 0), iso(0.94, vf, 0), iso(0.94, vb, 0)
-        # the long side, in shade
-        side = Poly([ft, bt, br, fr])
-        hem = Poly([(fr[0], fr[1]), (br[0], br[1]), (br[0] - (br[0] - bt[0]) * 0.14, br[1] - (br[1] - bt[1]) * 0.14),
-                    (fr[0] - (fr[0] - ft[0]) * 0.14, fr[1] - (fr[1] - ft[1]) * 0.14)])
-        cel(d, side, shade(canvas, 0.9), sh=None, regions=[(hem, shade(trim, 1.0))], lw=1.2)
-        for k in (0.33, 0.66):
-            stroke(d, [(ft[0] + (bt[0] - ft[0]) * k, ft[1] + (bt[1] - ft[1]) * k),
-                       (fr[0] + (br[0] - fr[0]) * k, fr[1] + (br[1] - fr[1]) * k)], 0.6, shade(canvas, 2.0))
-        # the end the door is in
-        end = Poly([fl, fr, ft])
-        cel(d, end, canvas, sh=None, lw=1.2)
-        door = Poly([iso(0.5, vf, 30), iso(0.68, vf, 0), iso(0.34, vf, 0)])
-        door.draw(d, fill=(76, 60, 70))
-        cel(d, Poly([iso(0.5, vf, 30), iso(0.34, vf, 0), iso(0.24, vf, 0), iso(0.33, vf, 14)]), lit(canvas, 0.4), sh=None, lw=0.9)
-        cel(d, Poly([iso(0.5, vf, 30), iso(0.68, vf, 0), iso(0.78, vf, 0), iso(0.68, vf, 14)]), shade(canvas, 0.5), sh=None,
-            lw=0.9)
-        stroke(d, [fl, ft], 1.6, trim)
-        stroke(d, [ft, bt], 1.8, trim)
-        stroke(d, [fl, ft, bt], 0.5, ink(trim))
-        # the pole's head, a pennon on it
-        cel(d, Poly([(ft[0] - 0.9, ft[1] + 1), (ft[0] - 0.9, ft[1] - 11), (ft[0] + 0.9, ft[1] - 11), (ft[0] + 0.9, ft[1] + 1)]),
-            (150, 104, 66), sh=None, lw=0.9)
-        cel(d, Poly([(ft[0] + 0.9, ft[1] - 11), (ft[0] + 10, ft[1] - 8.6), (ft[0] + 0.9, ft[1] - 5.6)]), trim, sh=None, lw=0.9)
-        if f == 2:      # a patch, a stitch round it
-            px, py = (ft[0] + bt[0] + fr[0] + br[0]) / 4.0 + 2, (ft[1] + bt[1] + fr[1] + br[1]) / 4.0 - 4
-            cel(d, Poly([(px - 4, py - 1), (px + 3, py - 4.5), (px + 4.4, py + 1.5), (px - 2.6, py + 5)]), shade(canvas, 0.6),
-                sh=None, lw=0.7)
-    else:
-        shadow(d, 40, 97, 31, 12)
-        cx, wy, wh = 40.0, 76.0, 15.0
-        rx, ry = 27.0, 12.5
-        # its wall
-        wall = Poly([(cx - rx, wy)] + arc_pts(cx, wy + wh, rx, ry, 180, 0, 16) + [(cx + rx, wy)])
-        cel(d, wall, canvas, sh=(rx * 0.42, 0.0), lw=1.2)
-        for a in (150, 125, 100, 75, 50, 30):
-            x = cx + rx * math.cos(math.radians(a))
-            y = ry * math.sin(math.radians(a))
-            stroke(d, [(x, wy + y + 2), (x, wy + wh + y - 1.2)], 0.6, shade(canvas, 1.8))
-        door = [(cx + rx * math.cos(math.radians(a)), wy + wh + ry * math.sin(math.radians(a))) for a in (128, 118, 108, 98)]
-        Poly(door + [(door[-1][0], door[-1][1] - 15), ((door[0][0] + door[-1][0]) / 2.0, door[0][1] - 19.5),
-                     (door[0][0], door[0][1] - 13.4)]).draw(d, fill=(76, 60, 70))
-        # its roof: a cone in stripes, a scalloped edge hanging round it
-        apex = (cx, 31.0)
-        ex, ey = rx + 2.6, ry + 1.2
-        angs = [180 - i * 22.5 for i in range(9)]
-        rim = [(cx + ex * math.cos(math.radians(a)), wy + ey * math.sin(math.radians(a))) for a in angs]
-        for i in range(8):
-            c = trim if i % 2 == 0 else canvas
-            p0, p1 = rim[i], rim[i + 1]
-            mid = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
-            cel(d, Poly([p0, p1, (p1[0], p1[1] + 3.6), (mid[0], mid[1] + 6.2), (p0[0], p0[1] + 3.6)]),
-                shade(c, 0.5 if i < 5 else 1.5), sh=None, line_color=ink(trim), lw=0.9)
-        for i in range(8):
-            c = trim if i % 2 == 0 else canvas
-            Poly([apex, rim[i], rim[i + 1]]).draw(d, fill=c if i < 5 else shade(c, 1.2))
-        Poly([apex] + rim).draw(d, fill=None, outline=ink(trim), width=1.2)
-        cel(d, Poly([(cx - 0.9, 32), (cx - 0.9, 19), (cx + 0.9, 19), (cx + 0.9, 32)]), (150, 104, 66), sh=None, lw=0.9)
-        cel(d, Poly([(cx + 0.9, 19), (cx + 11, 21.6), (cx + 0.9, 24.6)]), trim, sh=None, lw=0.9)
-        cel(d, Ell(cx, 18.4, 1.7, 1.7), GOLD, sh=None, lw=0.8)
+        ft, fl, br = iso(0.5, 0.86, 41.0), iso(0.06, 0.86, 0), iso(0.94, 0.14, 0)
+        stroke(lay, [ft, (8.0, 96.0)], 0.45, rope)
+        stroke(lay, [iso(0.5, 0.14, 41.0), (72.0, 82.0)], 0.45, rope)
+    _tent_parts(lay, f, r, d)
+    if f in (1, 3):
+        for (a, b) in (((14.0, 80.0), (9.0, 94.0)), ((66.0, 80.0), (71.0, 94.0))):
+            stroke(lay, [a, b], 0.45, rope)
+    for (x, y) in (((8.0, 96.0), (72.0, 82.0)), ((9.0, 94.0), (71.0, 94.0)), ((8.0, 96.0), (72.0, 82.0)),
+                   ((9.0, 94.0), (71.0, 94.0)))[f]:
+        cel(lay, Poly([(x - 0.8, y - 2.4), (x + 0.8, y - 2.4), (x + 0.3, y + 1.0), (x - 0.3, y + 1.0)]), (150, 104, 66), sh=None,
+            line=False)
+    if f == 0:      # a lantern hung lit by the door
+        x, y = iso(0.2, 0.86, 18.0)
+        stroke(lay, [(x, y - 6.0), (x, y - 3.4)], 0.4, (70, 66, 86))
+        _lamp_head(lay, x, y + 3.4, 5.0, 6.0, (70, 66, 86), roof=False)
+    elif f == 3:    # a shield leaning at the door
+        x, y = 31.0, 93.0
+        cel(lay, Poly([(x - 4.0, y - 9.0), (x + 4.0, y - 9.4), (x + 4.0, y - 3.0), (x, y + 1.6), (x - 4.0, y - 2.6)]), trim,
+            sh=(1.0, 0.0), regions=[(Poly([(x - 1.0, y - 9.6), (x + 1.0, y - 9.6), (x + 1.0, y + 2), (x - 1.0, y + 2)]), GOLD)],
+            line_color=shade(trim, 1.6), lw=0.6)
+    _done(d, lay, ink(shade(CANVAS, 1.6)), 1.05, rim=1.6)
+    if f == 0:
+        x, y = iso(0.2, 0.86, 18.0)
+        _warmth(d, x, y + 0.6, 7.0, (255, 200, 110), 0.55)
 
 
 COLUMN_MARBLE = (238, 234, 226)
 
 
 def _column(d, f, r):
-    """A marble column standing whole (a broken one is the ruins'): a fluted shaft on its foot, a
-    capital with its scrolls. Bare, grown with a vine, a brazier burning on it, cracked and mossy."""
-    shadow(d, 40, 94, 16, 6)
+    """A marble column standing whole (a broken one is the ruins'): a square plinth corner on, a round torus, a fluted
+    shaft lit down its left and in shade down its right, a capital's bell under its abacus and its scrolls. Bare, ivy up
+    it, a brazier of bronze burning on it (its light on the capital), cracked, a corner of its abacus gone and moss at
+    its foot."""
     marble = COLUMN_MARBLE
-    cel(d, Poly([(28.5, 97), (28.5, 91.5), (51.5, 91.5), (51.5, 97), (40, 99.5)]), shade(marble, 0.3), sh=(2.2, 0.0), lw=1.1)
-    cel(d, RRect(30.5, 87.2, 49.5, 92, 2.2), marble, sh=(2.2, 0.0), lw=1.1)
-    shaft = Poly([(33, 88), (34.4, 37), (45.6, 37), (47, 88)])
-    flutes = [(Poly([(x - 0.75, 39), (x + 0.75, 39), (x + 0.75 + dx, 86), (x - 0.75 + dx, 86)]), shade(marble, 0.7))
-              for (x, dx) in ((36.9, -0.4), (40, 0.0), (43.1, 0.4))]
-    cel(d, shaft, marble, sh=(3.2, 0.0), regions=flutes, lw=1.2)
-    if f == 3:      # cracked
-        stroke(d, [(36, 52), (38.5, 57), (37, 62), (39.6, 67)], 0.7, shade(marble, 2.4))
-        stroke(d, [(44.5, 70), (42.6, 75), (44, 80)], 0.7, shade(marble, 2.4))
-    cel(d, Poly([(34.4, 37.6), (32, 33), (48, 33), (45.6, 37.6)]), marble, sh=(2.2, 0.0), lw=1.1)
-    abacus = [(30.5, 28.4), (49.5, 28.4), (49.5, 33.2), (30.5, 33.2)]
+    MB = (0.05, MARBLE_TONES[1])
+    line = ink(shade(marble, 1.2))
+    shadow(d, 40, 95, 16, 6)
+    lay = d.sub()
+    acc = d.sub()     # what is of another stuff (ivy), inked in its own colour over the ring
+    _vbox(lay, 0.355, 0.645, 0.355, 0.645, 0, 5.0, shade(marble, 0.25), tones=MB)
+    _vcyl(lay, 40, 88.6, 9.8, 3.4, marble, tones=MARBLE_TONES)
+    _fluted(lay, 40, 85.8, 7.0, 40.0, marble, tones=MARBLE_TONES)
+    # the bell of the capital, flaring to the abacus
+    bell = Poly([(33.0, 40.6), (31.0, 36.6)] + arc_pts(40, 36.6, 9.0, 3.4, 180, 360, 14)[1:-1] + [(49.0, 36.6), (47.0, 40.6)] +
+                arc_pts(40, 40.6, 7.0, 2.8, 0, 180, 12)[1:-1])
+    cel(lay, bell, marble, sh=(2.4, 0.0), tone=MARBLE_TONES[1], hi=(0.7, 0.0), hi_tone=MARBLE_TONES[0], line=False)
+    stroke(lay, arc_pts(40, 40.4, 7.0, 2.8, 15, 165, 10), 0.7, shade(marble, 0.9))
     if f == 3:
-        abacus = [(30.5, 28.4), (46, 28.4), (47.4, 30.6), (49.5, 31), (49.5, 33.2), (30.5, 33.2)]
-    cel(d, Poly(abacus), lit(marble, 0.3), sh=(2.2, 0.0), lw=1.1)
-    for x in (31.6, 48.4):
-        cel(d, Ell(x, 34.2, 2.5, 2.5), marble, sh=(0.8, 0.6), lw=0.9)
-        Ell(x, 34.2, 0.9, 0.9).draw(d, fill=shade(marble, 1.6))
+        Tp, L, R = _vbox(lay, 0.38, 0.62, 0.38, 0.62, 56.0, 61.0, lit(marble, 0.1), tones=MB)
+        Poly([iso(0.38, 0.38, 61.2), iso(0.5, 0.38, 61.2), iso(0.38, 0.52, 55.6)]).draw(lay, fill=shade(marble, 1.1))
+        _chip(lay, *L(0.55, 0.2), 1.1, marble)
+    else:
+        _vbox(lay, 0.38, 0.62, 0.38, 0.62, 56.0, 61.0, lit(marble, 0.1), tones=MB)
+    for (vx, vy, fl) in ((31.2, 36.0, 1), (48.8, 36.0, -1)):
+        cel(lay, Ell(vx, vy, 3.4, 3.4), marble, sh=(1.0 * fl, 0.9), tone=shade(marble, 1.4), line_color=shade(marble, 2.4), lw=0.55)
+        stroke(lay, [(vx + fl * math.cos(a * 0.55) * (2.5 - a * 0.13), vy + math.sin(a * 0.55) * (2.5 - a * 0.13)) for a in range(18)],
+               0.6, shade(marble, 2.6))
     if f == 1:
-        ivy = mix(LEAF, (70, 150, 80), 0.5)
-        stroke(d, [(34, 86), (40, 78), (46, 68), (41, 58), (35.5, 50), (40, 42)], 0.9, shade(ivy, 1.0))
-        for (x, y, a) in ((36.5, 83, 200), (43, 73, -20), (45.6, 66, 30), (40, 57, 200), (35.6, 49, 180), (39, 43.6, -30),
-                          (42.6, 79, 10), (37.6, 62, 190)):
-            leaf(d, x, y, a, 5.6, 3.3, ivy, vein=False)
+        _ivy(acc, [(34.5, 87), (40.5, 80), (45.6, 70), (41, 60), (35.4, 52), (39.6, 43)],
+             ((36.8, 84, 200), (43.0, 75, -20), (46.0, 67, 30), (40.2, 58, 200), (35.6, 50, 180), (39.4, 44.4, -30),
+              (42.8, 80, 10), (37.8, 63, 190)))
     elif f == 2:
-        bronze = (204, 148, 76)
-        cel(d, Poly([(33.4, 23), (46.6, 23), (44, 28.6), (36, 28.6)]), bronze, sh=(1.8, 0.0), lw=1.0)
-        cel(d, Poly([(40, 15.2), (43.4, 19.4), (42.8, 22.4), (40, 23.4), (37.2, 22.4), (36.6, 19.4)]), EMBER, sh=None, lw=0.8)
-        Poly([(40, 18.4), (41.6, 20.8), (40, 22.6), (38.4, 20.8)]).draw(d, fill=EMBER_HOT)
+        bronze = (210, 150, 76)
+        _vcyl(lay, 40, 30.2, 3.2, 2.2, shade(bronze, 0.5), cap=False)
+        bowl = Poly(arc_pts(40, 22.6, 8.4, 3.0, 180, 0, 14) + [(44.8, 28.6), (35.2, 28.6)])
+        bowl = Poly([(31.6, 22.6), (35.0, 28.4), (40, 29.6), (45.0, 28.4), (48.4, 22.6)])
+        cel(lay, bowl, bronze, sh=(2.4, 0.0), hi=(0.6, 0.0), hi_tone=lit(bronze, 0.7), line=False)
+        Ell(40, 22.6, 8.4, 2.8).draw(lay, fill=shade(bronze, 1.8))
+        stroke(lay, arc_pts(40, 22.6, 8.4, 2.8, 200, 340, 10), 0.8, lit(bronze, 0.9))
+        _glint(lay, 34.0, 25.6, 0.7)
     elif f == 3:
-        moss = (120, 176, 104)
-        blob(d, [Ell(31.5, 94, 5, 2.8), Ell(36, 89.5, 3.6, 2.4), Ell(49, 95.5, 4.2, 2.4)], moss, sh=(0.8, 0.6), lw=0.8 * PROP_INK)
+        _crack2(lay, [(36, 50), (38.4, 55), (36.8, 60), (39.2, 65)], marble, 0.6)
+        _crack2(lay, [(44.2, 69), (42.4, 74), (43.8, 79)], marble, 0.55)
+        _moss_on(lay, [Ell(30.0, 93.6, 4.6, 2.4), Ell(34.2, 90.6, 3.4, 2.0), Ell(50.2, 94.6, 3.8, 2.0)])
+        _moss_on(lay, [Ell(36.4, 84.6, 1.6, 2.6)])
+    _done(d, lay, line, 1.15)
+    d.merge(acc)
+    if f == 2:
+        _blaze(d, 40, 23.4, 11.0, 12.5, sway=0.8)
+        _warmth(d, 40, 22, 15, (255, 196, 110), 0.6, 0.8)
+        _sparks(d, 40, 23.4, ((-4.6, 15.0, 0.9),))
 
 
 WELL_STONE = (168, 180, 198)
@@ -3803,73 +4843,21 @@ def _bucket(d, x, y, k=1.0):
 
 
 def _well(d, f, r):
-    """Water in a square: a well under its little tiled roof, its bucket on the rope; a fountain
-    of two bowls; a trough with a pump at its end; a well with a windlass and a crank."""
-    stone = WELL_STONE
-    wood = (160, 110, 70)
+    """Water in a square: a well under its little tiled roof, its bucket on the rope; a fountain of two bowls; a trough
+    with a pump at its end; a well with a windlass and a crank. Its stone with a shine on the water and moss at its foot,
+    the whole inked round heavier."""
+    lay = d.sub()
+    _well_parts(lay, f, r, d)
     if f in (0, 3):
-        shadow(d, 40, 95, 22, 8)
-        _drum(d, 40, 76, 18, 8.5, 15, stone)
-        if f == 0:
-            for x in (23.6, 56.4):
-                cel(d, Poly([(x - 1.5, 77), (x - 1.5, 42), (x + 1.5, 42), (x + 1.5, 77)]), wood, sh=(0.9, 0.0), lw=1.0)
-            cel(d, RRect(22, 55.6, 58, 58.6, 1.4), shade(wood, 0.6), sh=None, lw=1.0)
-            stroke(d, [(40, 58.6), (40, 64.5)], 0.8, (226, 208, 168))
-            stroke(d, arc_pts(40, 66.6, 3.6, 2.6, 180, 360, 6), 0.7, (104, 108, 132))
-            _bucket(d, 40, 74.5)
-            roof = Poly([(16, 46.5), (23.5, 30.5), (56.5, 30.5), (64, 46.5)])
-            cel(d, roof, CLAY, sh=(3.4, 0.0), lw=1.2)
-            for (y, x0, x1) in ((36, 21.5, 58.5), (41.4, 19, 61)):
-                stroke(d, [(x0, y), (x1, y)], 0.7, shade(CLAY, 1.9))
-            for x in (27, 33.5, 40, 46.5, 53):
-                stroke(d, [(x, 31.5), (40 + (x - 40) * 1.16, 36)], 0.6, shade(CLAY, 1.9))
-            for x in (23.5, 30.5, 37, 43, 49.5, 56.5):
-                stroke(d, [(40 + (x - 40) * 1.16, 36), (40 + (x - 40) * 1.3, 41.4)], 0.6, shade(CLAY, 1.9))
-            cel(d, RRect(22, 28.4, 58, 31.6, 1.4), lit(CLAY, 0.5), sh=None, lw=1.0)
-        else:
-            for x in (23.6, 56.4):
-                cel(d, Poly([(x - 1.6, 77), (x - 1.6, 50), (x, 47.6), (x + 1.6, 50), (x + 1.6, 77)]), wood, sh=(0.9, 0.0), lw=1.0)
-            cel(d, RRect(22, 54.4, 58, 59.6, 2.4), lit(wood, 0.5), sh=(0.0, 1.6), lw=1.0)
-            for x in (34, 37, 40, 43, 46):
-                stroke(d, [(x, 54.8), (x - 0.8, 59.2)], 0.8, (226, 208, 168))
-            stroke(d, [(47, 59.2), (47, 69)], 0.8, (226, 208, 168))
-            cel(d, Limb([(58, 57), (63, 57), (63, 64.5)], 1.0), IRON, sh=None, lw=0.9)
-            cel(d, Ell(63, 65.6, 1.8, 1.8), wood, sh=None, lw=0.8)
-            _bucket(d, 28.5, 76.5, 1.05)
-            stroke(d, arc_pts(28.5, 68.2, 3.8, 3.4, 180, 360, 6), 0.7, (104, 108, 132))
+        _moss_on(lay, [Ell(26.0, 91.0, 4.6, 2.2), Ell(30.0, 92.4, 3.0, 1.6)])
+        _glint(lay, 31.6, 75.6, 0.8)
     elif f == 1:
-        shadow(d, 40, 96, 27, 10)
-        _drum(d, 40, 82, 24, 11, 9, stone, water=WATER, rows=1)
-        for x in (31.5, 48.5):      # what falls from the upper bowl
-            stroke(d, [(x, 61), (x + (0.8 if x > 40 else -0.8), 80)], 1.5, (190, 232, 255))
-        cel(d, Poly([(36.8, 83), (37.8, 62), (42.2, 62), (43.2, 83)]), stone, sh=(1.4, 0.0), lw=1.0)
-        bowl = Poly([(28.5, 58)] + arc_pts(40, 58, 11.5, 6.4, 180, 0, 12) + [(51.5, 58)] +
-                    arc_pts(40, 58, 11.5, 3.6, 0, -180, 12)[1:-1])
-        cel(d, bowl, stone, sh=(3.4, 0.0), lw=1.1)
-        cel(d, Ell(40, 58, 11.5, 3.6), lit(stone, 0.6), sh=None, lw=1.0)
-        Ell(40, 58.2, 9, 2.4).draw(d, fill=WATER)
-        cel(d, Poly([(38.6, 58), (39, 49), (41, 49), (41.4, 58)]), stone, sh=(0.8, 0.0), lw=0.9)
-        cel(d, Ell(40, 47.6, 2.6, 2.4), lit(stone, 0.5), sh=(0.8, 0.6), lw=0.9)
-        for sgn in (-1, 1):
-            stroke(d, [(40 + sgn * 1.5, 46.5), (40 + sgn * 5, 46.2), (40 + sgn * 7.4, 50), (40 + sgn * 8, 56)], 1.1,
-                   (190, 232, 255))
-        for (x, y, w) in ((27, 83.5, 5), (51, 86.5, 6), (36, 88.5, 4)):
-            stroke(d, [(x - w / 2.0, y), (x + w / 2.0, y)], 0.8, (190, 232, 255))
+        _glint(lay, 35.0, 81.0, 0.8)
+        Ell(45.0, 83.4, 1.1, 0.6).draw(lay, fill=(250, 210, 90))
     else:
-        shadow(d, 40, 97, 30, 9)
-        _post(d, 0.14, 0.52, 0, 34, wood, w=1.8, lw=1.0)
-        x, y = iso(0.14, 0.52, 30)
-        cel(d, Limb([(x, y), (x + 8.5, y + 2.2)], [1.6, 1.3]), IRON, sh=None, lw=0.9)
-        cel(d, Limb([(x - 1, y - 2), (x - 8, y - 7.5)], [1.0, 1.0]), IRON, sh=None, lw=0.9)
-        stroke(d, [(x + 9, y + 3), (x + 9.4, y + 13)], 1.3, (190, 232, 255))
-        Tp, L, R = _iso_box(d, 0.1, 0.92, 0.36, 0.7, 0, 14, stone)
-        cel(d, Poly([Tp(0.05, 0.16), Tp(0.95, 0.16), Tp(0.95, 0.84), Tp(0.05, 0.84)]), WATER, sh=None, line_color=ink(stone),
-            lw=0.8)
-        stroke(d, [Tp(0.3, 0.42), Tp(0.5, 0.42)], 0.8, (190, 232, 255))
-        stroke(d, [Tp(0.6, 0.66), Tp(0.8, 0.66)], 0.8, (190, 232, 255))
-        for s in (0.33, 0.67):
-            stroke(d, [L(s, 0.12), L(s, 0.9)], 0.7, shade(stone, 1.7))
-        _bucket(d, 62, 101, 0.95)
+        _moss_on(lay, [Ell(*iso(0.2, 0.7, 0.5), 4.0, 1.8)])
+        _glint(lay, *iso(0.4, 0.5, 14), 0.8)
+    _done(d, lay, ink(shade(WELL_STONE, 1.2)), 1.05, rim=1.6)
 
 
 # ---------------------------------------------------------------------------
@@ -4394,71 +5382,14 @@ def _stump(d, f, r):
 
 
 def _scarecrow(d, f, r):
-    """A scarecrow on its pole: a sack for a head under a straw hat, a ragged coat hung on a
-    crossbar, straw at its cuffs and under its hem. Each field's has its own coat; one has a crow
-    that isn't scared of it."""
-    coat = ((86, 122, 184), (158, 114, 84), (104, 158, 108), (146, 108, 170))[f]
-    hat = (220, 178, 92)
-    pole = (150, 104, 66)
-    sack = (234, 212, 162)
-    shadow(d, 40, 95, 14, 5)
-    cel(d, Poly([(38.6, 96.5), (38.8, 40), (41.2, 40), (41.4, 96.5)]), pole, sh=(0.9, 0.0), lw=1.0)
-    cel(d, RRect(18.5, 50.4, 61.5, 53.2, 1.2), pole, sh=None, lw=1.0)
-    for sgn in (-1, 1):     # straw at his cuffs
-        x = 40 + sgn * 18.5
-        cel(d, Poly([(x, 49.2), (x + sgn * 5.6, 47.2), (x + sgn * 3.6, 50.8), (x + sgn * 6.6, 52), (x + sgn * 3.6, 53.8),
-                     (x + sgn * 5.6, 57), (x, 55)]), HAY, sh=None, lw=0.9)
-    # and under his hem
-    cel(d, Poly([(32.5, 72), (34, 82.5), (36.4, 77.5), (38.6, 84), (41, 78), (43.6, 83.5), (45.8, 77.5), (47.6, 81.5), (48.5, 72)]),
-        HAY, sh=None, lw=0.9)
-    # the coat: ragged along its hem and its sleeves
-    body = Poly([(33.2, 47.6), (46.8, 47.6), (50.8, 72.5), (48.6, 79), (46, 74), (43.4, 79.6), (40.6, 74.6), (37.8, 79.2),
-                 (35.2, 74), (32.4, 78.4), (29.2, 72.5)])
-    left = Poly([(20.5, 48.2), (34, 47.4), (34.4, 58.2), (30.6, 56), (28, 60.6), (25, 56.2), (20.5, 58.6)])
-    right = Poly([(59.5, 48.2), (46, 47.4), (45.6, 58.2), (49.4, 56), (52, 60.6), (55, 56.2), (59.5, 58.6)])
-    patch = [(Poly([(42.2, 64), (47.4, 63.4), (47.8, 69), (42.6, 69.6)]), (246, 206, 96) if f != 1 else (206, 84, 70))]
-    if f == 3:
-        patch.append((Poly([(33.4, 55), (37.6, 55.6), (37, 60), (32.8, 59.4)]), (104, 170, 150)))
-    blob(d, [body, left, right], coat, sh=(2.2, 0.6), lw=1.1 * PROP_INK, regions=patch)
-    stroke(d, [(40, 49), (40, 73)], 0.7, shade(coat, 1.6))
-    for y in (55, 61, 67):
-        Ell(39.9, y, 1.0, 1.0).draw(d, fill=(246, 226, 150))
-    stroke(d, [(31.6, 63.6), (48.4, 63.6)], 1.3, (120, 84, 56))
-    # his head, and its face stitched on
-    cel(d, Ell(40, 41, 7.2, 7.6), sack, sh=(1.8, 1.0), lw=1.1)
-    if f == 2:
-        for x in (37.2, 42.8):
-            stroke(d, [(x - 1.1, 39.3), (x + 1.1, 41.5)], 0.7, (64, 52, 56))
-            stroke(d, [(x + 1.1, 39.3), (x - 1.1, 41.5)], 0.7, (64, 52, 56))
-    else:
-        for x in (37.2, 42.8):
-            Ell(x, 40.4, 1.2, 1.3).draw(d, fill=(64, 52, 56))
-    stroke(d, [(36.8, 44.4), (38.6, 45.5), (41.4, 45.5), (43.2, 44.4)], 0.7, (110, 76, 60))
-    for x in (38.4, 40, 41.6):
-        stroke(d, [(x, 44.7), (x, 46.3)], 0.5, (110, 76, 60))
-    if f == 2:      # a scarf
-        cel(d, Poly([(33.4, 46.4), (46.6, 46.4), (46, 50.4), (34, 50.4)]), (214, 70, 70), sh=(0.0, 1.0), lw=0.9)
-        cel(d, Poly([(43, 49.6), (46.8, 49.6), (48.4, 59.5), (44.6, 60.5)]), (214, 70, 70), sh=(0.9, 0.0), lw=0.9)
-    # the hat
-    band = ((206, 84, 70), (90, 76, 70), (246, 206, 96), (86, 122, 184))[f]
-    if f == 3:      # a tall one, its point fallen over
-        cel(d, Poly([(34.4, 35.6), (37.6, 25), (43.5, 21), (50, 24.5), (45, 26.5), (45.6, 35.6)]), hat, sh=(1.6, 0.0),
-            regions=[(Poly([(33, 31.4), (47, 31.4), (47, 34.4), (33, 34.4)]), band)], lw=1.1)
-    else:
-        top = (26.4, 28.6, 25.4)[f]
-        cel(d, Poly([(34.6, 35.4), (36, top), (44, top), (45.4, 35.4)]), hat, sh=(1.6, 0.0),
-            regions=[(Poly([(34, 31.6), (46, 31.6), (46, 34.4), (34, 34.4)]), band)], lw=1.1)
-    cel(d, Ell(40, 35.6, 11.8, 3.0), hat, sh=(2.0, 0.8), lw=1.1)
-    if f == 0:      # a straw or two out through its brim
-        stroke(d, [(49.5, 34.2), (54.4, 30.4)], 0.8, HAY)
-        stroke(d, [(50, 35.4), (55.4, 34)], 0.8, HAY)
-    if f == 1:      # the crow
-        x, y = 53.5, 50.2
-        crow = (52, 48, 70)
-        blob(d, [Ell(x, y - 4.2, 3.8, 3.0), Ell(x - 2.8, y - 6.6, 2.3, 2.1),
-                 Poly([(x + 2.5, y - 4.6), (x + 8, y - 2.4), (x + 2.5, y - 2.2)])], crow, sh=(0.6, 0.6), lw=0.8 * PROP_INK)
-        Poly([(x - 4.6, y - 6.8), (x - 7.6, y - 5.9), (x - 4.6, y - 5.5)]).draw(d, fill=(238, 186, 80))
-        Ell(x - 3.2, y - 7.0, 0.5, 0.5).draw(d, fill=(255, 255, 255))
+    """A scarecrow on its pole: a sack for a head under a straw hat, a ragged coat hung on a crossbar, straw at its cuffs
+    and under its hem, the whole inked round heavier. Each field's has its own coat; one has a pie tin hung from its arm
+    to rattle in the wind. Lifeless, apart from the Citadel's Scarecrow mob: stitched or dot eyes, never embers, and no
+    crow on it."""
+    lay = d.sub()
+    _scarecrow_parts(lay, f, r, d)
+    _grain(lay, (39.4, 92.0), (39.6, 76.0), shade((150, 104, 66), 1.2), 0.3, 0.35, 4)
+    _done(d, lay, ink(shade((150, 104, 66), 0.8)), 1.05, rim=1.6)
 
 
 def _sign_board(d, cx, y, half, hgt, way, tilt, col):
@@ -4470,24 +5401,15 @@ def _sign_board(d, cx, y, half, hgt, way, tilt, col):
 
 
 def _signpost(d, f, r):
-    """A signpost where ways part: a wooden post, one board or two cut to a point, each pointing
-    its own way."""
+    """A signpost where ways part: a wooden post, its grain and its pointed top, one board or two cut to a point, each
+    pointing its own way and nailed on; one with a bird on it, one with ivy up its post; the whole inked round heavier."""
+    lay = d.sub()
+    _signpost_parts(lay, f, r, d)
     post = (150, 104, 66)
-    board = (214, 168, 110)
-    shadow(d, 40, 95, 11, 4.6)
-    for (x, y, k) in ((34.6, 96.4, 1.0), (45.6, 97, 0.8)):
-        pebble(d, x, y, 3.3 * k, 2.2 * k, (172, 166, 158))
-    cel(d, Poly([(37.8, 96.5), (38.2, 35), (40, 31.5), (41.8, 35), (42.2, 96.5)]), post, sh=(1.2, 0.0), lw=1.0)
-    boards = (
-        ((45.5, 45, 15.0, 1, -3),),
-        ((45.5, 42.5, 15.0, 1, -3), (34.5, 55.5, 13.5, -1, 3)),
-        ((34.5, 46, 15.0, -1, 2),),
-        ((34.5, 42, 14.0, -1, -2), (46, 54.5, 13.0, 1, 4)),
-    )[f]
-    for (cx, y, half, way, tilt) in boards:
-        _sign_board(d, cx, y, half, 9.8, way, tilt, board if way > 0 else shade(board, 0.25))
-        for dy in (-2.4, 2.4):
-            Ell(40, y + dy + (40 - cx) * math.sin(math.radians(tilt)), 0.8, 0.8).draw(d, fill=shade(board, 2.6))
+    _grain(lay, (39.0, 94.0), (39.2, 62.0), shade(post, 1.1), 0.35, 0.4, 5)
+    _grain(lay, (40.8, 92.0), (40.6, 70.0), lit(post, 0.4), 0.3, 0.35, 4)
+    _done(d, lay, ink(shade(post, 0.8)), 1.05, rim=1.6)
+    # what is of another stuff goes over the post's ring, inked in its own colour
     if f == 2:      # a bird on it
         bird = (104, 160, 226)
         x, y = 40.5, 31.8
@@ -4514,90 +5436,127 @@ def _fire_bowl(d, cx, y, rx, depth, col, fire=(15.0, 24.0), sway=0.0, flip=1.0):
 
 
 def _brazier(d, f, r):
-    """A bowl of fire on its stand, which lights the ground round it in the game: an iron bowl on
-    three legs, a bronze one on a stone pedestal, a basket of coals on a pole, a stone basin."""
+    """A bowl of fire on its stand, which lights the ground round it in the game: an iron bowl on three legs, a bronze one
+    on a pedestal of stone, a basket of coals on a pole, a stone basin. Each a solid lit down its left, its coals glowing,
+    its fire three tones and white at its heart, sparks going up, its light on its own rim."""
     iron = (84, 84, 112)
     bronze = (206, 150, 78)
     stone = (176, 178, 192)
+    lay = d.sub()
     if f == 0:
-        shadow(d, 40, 95, 15, 5.5)
-        legs = [Limb([(40, 68), (29.5, 96)], [1.3, 1.2]), Limb([(40, 68), (50.5, 96)], [1.3, 1.2]), Limb([(40, 68), (40, 98.5)], [1.3, 1.2])]
-        blob(d, legs, iron, sh=(0.6, 0.0), lw=0.8 * PROP_INK)
-        stroke(d, arc_pts(40, 85, 7.4, 2.6, 0, 180, 10), 1.3, ink(iron))
-        _fire_bowl(d, 40, 62, 13.5, 10.5, iron, sway=1.5)
+        shadow(d, 40, 95.5, 15, 5.5)
+        for (a, b, c) in (((40, 68), (40, 98.5), shade(iron, 0.6)), ((40, 68), (29.5, 96), iron), ((40, 68), (50.5, 96), iron)):
+            cel(lay, Limb([a, ((a[0] + b[0]) / 2.0 + (b[0] - 40) * 0.1, 84), b], [1.5, 1.3, 1.4]), c, sh=(0.7, 0.0), line=False)
+        stroke(lay, arc_pts(40, 85, 7.4, 2.6, 0, 180, 10), 1.2, shade(iron, 0.8))
+        _fire_pit(lay, 40, 62, 13.5, 10.5, iron)
+        fire = (40, 62.8, 15.0, 24.0, 1.5, 1.0)
     elif f == 1:
         shadow(d, 40, 96, 17, 6.5)
-        _iso_box(d, 0.3, 0.7, 0.3, 0.7, 0, 5, shade(stone, 0.4))
-        _iso_box(d, 0.36, 0.64, 0.36, 0.64, 5, 24, stone)
-        _iso_box(d, 0.32, 0.68, 0.32, 0.68, 24, 28, lit(stone, 0.2))
-        _fire_bowl(d, 40, 58, 14.0, 8.5, bronze, sway=-1.5, flip=-1.0)
+        _vbox(lay, 0.3, 0.7, 0.3, 0.7, 0, 5, shade(stone, 0.4))
+        Tp, L, R = _vbox(lay, 0.36, 0.64, 0.36, 0.64, 5, 24, stone)
+        _chip(lay, *L(0.3, 0.3), 0.8, stone)
+        for s in (0.33, 0.66):
+            stroke(lay, [L(s, 0.15), L(s, 0.85)], 0.5, shade(stone, 0.9))
+        _vbox(lay, 0.32, 0.68, 0.32, 0.68, 24, 28, lit(stone, 0.2))
+        _fire_pit(lay, 40, 58, 14.0, 8.5, bronze)
+        fire = (40, 58.8, 15.0, 24.0, -1.5, -1.0)
     elif f == 2:
-        shadow(d, 40, 95, 13, 5)
-        cel(d, RRect(33, 92, 47, 97.2, 1.6), shade(iron, 0.2), sh=(1.4, 0.0), lw=1.0)
-        cel(d, Poly([(38.6, 93), (38.9, 68), (41.1, 68), (41.4, 93)]), iron, sh=(0.8, 0.0), lw=1.0)
-        # a basket of iron bars, the coals alight between them
+        shadow(d, 40, 95.5, 13, 5)
+        _vbox(lay, 0.40, 0.60, 0.40, 0.60, 0, 4.0, shade(iron, 0.2))
+        post = Poly([(38.4, 93), (38.9, 68), (41.1, 68), (41.6, 93)])
+        post.draw(lay, fill=iron)
+        _cyl_bands(lay, post, 40, 1.6, iron, tones=(lit(iron, 1.0), shade(iron, 0.4), shade(iron, 0.9)))
         basket = Poly([(28.5, 53.5), (51.5, 53.5), (47.4, 69), (32.6, 69)])
-        cel(d, basket, (150, 56, 48), sh=None, line_color=ink(iron), lw=1.1)
+        basket.draw(lay, fill=(120, 44, 40))
 
         def coals(layer):
             for (x, y) in ((33.5, 58), (39, 62), (45, 57.5), (36, 65.5), (43.5, 65), (48, 62.5), (31, 62.5)):
-                Ell(x, y, 2.8, 2.2).draw(layer, fill=EMBER)
-                Ell(x - 0.4, y - 0.4, 1.3, 1.0).draw(layer, fill=EMBER_HOT)
-        clipped(d, basket, coals)
+                Ell(x, y, 3.0, 2.3).draw(layer, fill=EMBER)
+                Ell(x - 0.5, y - 0.5, 1.4, 1.0).draw(layer, fill=EMBER_HOT)
+        clipped(lay, basket, coals)
         for t in (0.2, 0.4, 0.6, 0.8):
-            stroke(d, [(28.5 + 23 * t, 53.5), (32.6 + 14.8 * t, 69)], 1.1, ink(iron))
-        basket.draw(d, fill=None, outline=ink(iron), width=1.1)
-        cel(d, RRect(27.2, 51.6, 52.8, 54.6, 1.2), iron, sh=(0.0, 0.9), lw=1.0)
-        cel(d, RRect(31.6, 68, 48.4, 70.6, 1.0), iron, sh=(0.0, 0.8), lw=1.0)
-        flame(d, 40, 53, 15.0, 23.0, colors=TILE_FIRE, sway=1.0)
+            stroke(lay, [(28.5 + 23 * t, 53.5), (32.6 + 14.8 * t, 69)], 1.2, shade(iron, 0.6))
+            stroke(lay, [(28.3 + 23 * t, 54.0), (32.4 + 14.8 * t, 68)], 0.4, lit(iron, 0.9))
+        cel(lay, RRect(27.2, 51.6, 52.8, 54.6, 1.2), iron, sh=(0.0, 0.9), hi=(0.4, 0.4), hi_tone=lit(iron, 1.0), line=False)
+        cel(lay, RRect(31.6, 68, 48.4, 70.6, 1.0), iron, sh=(0.0, 0.8), line=False)
+        fire = (40, 53, 15.0, 23.0, 1.0, 1.0)
     else:
         shadow(d, 40, 96, 19, 7)
-        _drum(d, 40, 82, 10.5, 4.6, 12, stone, water=None, rows=2)
-        _fire_bowl(d, 40, 73, 16.5, 9.5, shade(stone, 0.3), fire=(17.0, 26.0), sway=-1.0, flip=-1.0)
+        _vcyl(lay, 40, 94.0, 10.5, 12.0, stone, ry=4.6)
+        for y in (88.0, 82.5):
+            stroke(lay, arc_pts(40, y, 10.5, 4.6, 10, 170, 12), 0.6, shade(stone, 1.0))
+        _chip(lay, 31.0, 86.0, 0.9, stone)
+        _fire_pit(lay, 40, 73, 16.5, 9.5, shade(stone, 0.3))
+        fire = (40, 73.8, 17.0, 26.0, -1.0, -1.0)
+    x, y, w, h, sway, flip = fire
+    _done(d, lay, ink(shade(iron, 0.6)), 1.1)
+    _blaze(d, x, y, w, h, sway, flip)
+    _warmth(d, x, y - h * 0.3, 14, (255, 170, 90), 0.6, 0.8)
+    _sparks(d, x, y, ((-5.0, h + 1.5, 1.0), (4.6, h - 3.0, 0.85)))
 
 
 def _pylon(d, f, r):
-    """A light mast, the space colony's own: a slim metal post on its foot, a cyan-white light at
-    its head, which lights the ground round it in the game. Bare, with a dish, with a panel to
-    the sun, with a second light half way up."""
+    """A light mast, the space colony's own (and the Metropolis's street light): a mast of pale steel, lit down its left
+    and in shade down its right, banded, on a bolted foot, a cable down it into the ground; its lamp a capsule of
+    cyan-white light in a cage under a cap, white at its heart, its light on the cap and the mast. Bare with a red light
+    blinking on its aerial; with a dish; with a panel to the sun; with a second light on an arm, and warning stripes."""
     metal, dark = PYLON_METAL, PYLON_DARK
-    shadow(d, 40, 95, 11, 4.8)
-    _iso_box(d, 0.36, 0.64, 0.36, 0.64, 0, 5, dark)
-    cel(d, RRect(36.2, 82.5, 43.8, 88.5, 1.2), metal, sh=(1.2, 0.0), lw=1.0)
-    cel(d, Poly([(37.6, 84), (38.6, 31), (41.4, 31), (42.4, 84)]), metal, sh=(1.2, 0.0), lw=1.0)
-    stroke(d, [(40, 60), (40, 76)], 1.1, RUNE)
-    for y in (56, 78.5):
-        cel(d, RRect(36.6, y - 1.4, 43.4, y + 1.4, 0.8), dark, sh=None, lw=0.9)
+    shadow(d, 40, 95.5, 12, 5)
+    lay = d.sub()
+    _vbox(lay, 0.36, 0.64, 0.36, 0.64, 0, 5.5, dark)
+    for (u, v) in ((0.4, 0.62), (0.62, 0.4), (0.62, 0.62)):
+        _nail(lay, *iso(u, v, 5.5), 0.8, (170, 178, 200))
+    _vcyl(lay, 40, 87.8, 4.4, 4.2, metal, ry=1.8)
+    body = Poly([(37.2, 85.0), (38.3, 32.0), (41.7, 32.0), (42.8, 85.0)])
+    body.draw(lay, fill=metal)
+    _cyl_bands(lay, body, 40, 2.8, metal, tones=(lit(metal, 0.6), shade(metal, 0.7), shade(metal, 1.3)))
+    stroke(lay, [(39.2, 77), (39.4, 60)], 1.0, RUNE)
+    stroke(lay, [(39.2, 77), (39.4, 60)], 0.4, RUNE_HOT)
+    for y in (56.0, 78.0):
+        _vcyl(lay, 40, y + 1.4, 3.2, 2.8, dark, ry=1.2)
     if f == 1:      # a dish
-        stroke(d, [(41, 46), (48, 44)], 1.3, dark)
-        stroke(d, xform([(-0.6, 0), (-6.6, 0)], 51, 42.5, 140), 0.9, dark)
-        cel(d, Poly(xform(arc_pts(0, 0, 3.6, 7.6, -90, 90, 12), 51, 42.5, 140)), metal, sh=(1.0, 1.2), lw=1.0)
-        Ell(*xform([(-7.0, 0)], 51, 42.5, 140)[0], 1.3, 1.3).draw(d, fill=RUNE)
-    elif f == 2:    # a panel
-        stroke(d, [(40, 44), (33, 41)], 1.3, dark)
-        panel = Poly([(21.5, 39.5), (35, 32.5), (37, 43.5), (23.5, 50.5)])
-        cel(d, panel, (64, 96, 176), sh=None, line_color=ink(dark), lw=1.1)
+        stroke(lay, [(41, 46), (48, 44)], 1.3, dark)
+        dish = Poly(xform(arc_pts(0, 0, 3.8, 8.0, -90, 90, 12), 51, 42.5, 140))
+        cel(lay, dish, metal, sh=(1.0, 1.2), tone=shade(metal, 1.4), line_color=ink(dark), lw=0.7)
+        stroke(lay, xform([(-0.6, 0), (-6.8, 0)], 51, 42.5, 140), 0.8, dark)
+        Ell(*xform([(-7.2, 0)], 51, 42.5, 140)[0], 1.4, 1.4).draw(lay, fill=RUNE_HOT)
+    elif f == 2:    # a panel to the sun
+        stroke(lay, [(40, 44), (33, 41)], 1.3, dark)
+        panel = Poly([(21.0, 39.5), (35, 32.2), (37.2, 43.6), (23.2, 50.9)])
+        cel(lay, panel, (52, 84, 170), sh=None, line_color=ink(dark), lw=0.8)
+        for t in (0.25, 0.5, 0.75):
+            stroke(lay, [(21.0 + 14 * t, 39.5 - 7.3 * t), (23.2 + 14 * t, 50.9 - 7.3 * t)], 0.5, (126, 170, 240))
         for t in (0.33, 0.67):
-            stroke(d, [(21.5 + 13.5 * t, 39.5 - 7 * t), (23.5 + 13.5 * t, 50.5 - 7 * t)], 0.6, (150, 196, 250))
-        stroke(d, [(22.5, 45), (36, 38)], 0.6, (150, 196, 250))
-    elif f == 3:    # a second light, on an arm
-        cel(d, Limb([(41, 48), (49, 46)], [1.1, 1.0]), dark, sh=None, lw=0.9)
-        cel(d, RRect(47.6, 41, 53.2, 49, 2.4), RUNE, sh=(1.2, 0.0), tone=shade(RUNE, 0.5), line_color=ink(dark), lw=0.9)
-        Ell(49.6, 44.2, 1.1, 1.8).draw(d, fill=RUNE_HOT)
-        # and a band of warning stripes round the mast
-        cel(d, Poly([(38.3, 64), (41.7, 64), (41.8, 71), (38.2, 71)]), (246, 196, 70), sh=None,
-            regions=[(Poly([(38, 65.5), (42, 64), (42, 66), (38, 67.5)]), (62, 60, 80)),
-                     (Poly([(38, 69), (42, 67.5), (42, 69.5), (38, 71)]), (62, 60, 80))], lw=0.8)
-    # the light at its head: a lit tube in a cage, under a cap with an aerial
-    ly = 16.5
-    cel(d, RRect(34.0, ly + 15.6, 46.0, ly + 18.8, 1.0), dark, sh=(0.9, 0.0), lw=1.0)
-    cel(d, RRect(34.2, ly, 45.8, ly + 16.6, 4.4), RUNE, sh=(3.0, 0.0), tone=shade(RUNE, 0.5), line_color=ink(dark), lw=1.1)
-    Ell(38.2, ly + 8.3, 2.4, 5.4).draw(d, fill=RUNE_HOT)
-    for y in (ly + 5.6, ly + 11.2):
-        stroke(d, [(34.4, y), (45.6, y)], 0.8, ink(dark))
-    cel(d, Poly([(32.0, ly + 1.0), (35.6, ly - 3.6), (44.4, ly - 3.6), (48.0, ly + 1.0)]), dark, sh=(1.6, 0.0), lw=1.1)
-    stroke(d, [(40, ly - 3.6), (40, ly - 8.6)], 1.0, ink(dark))
-    Ell(40, ly - 9.2, 1.4, 1.4).draw(d, fill=(255, 110, 110) if f == 0 else RUNE)
+            stroke(lay, [(21.0 + 2.2 * t, 39.5 + 11.4 * t), (35 + 2.2 * t, 32.2 + 11.4 * t)], 0.5, (126, 170, 240))
+        Poly([(22.0, 40.0), (27.0, 37.4), (27.6, 40.6), (22.6, 43.2)]).draw(lay, fill=(190, 220, 255))
+    elif f == 3:    # a second light on an arm, and warning stripes round the mast
+        cel(lay, Limb([(41, 48), (49, 46)], [1.1, 1.0]), dark, sh=None, lw=0.7)
+        cel(lay, RRect(47.4, 40.6, 53.4, 49.4, 2.6), RUNE, sh=(1.4, 0.0), tone=shade(RUNE, 0.5), line_color=ink(dark), lw=0.8)
+        Ell(49.4, 44.4, 1.2, 2.0).draw(lay, fill=(255, 255, 255))
+        clipped(lay, body, lambda layer: [Poly([(36, 64.5 + k * 3.4), (44, 62.6 + k * 3.4), (44, 64.4 + k * 3.4),
+                                                (36, 66.3 + k * 3.4)]).draw(layer, fill=((246, 196, 70), (52, 50, 70))[k % 2])
+                                          for k in range(3)])
+    # the lamp at its head: a capsule of light in a cage, under a cap
+    ly = 16.0
+    _vcyl(lay, 40, ly + 19.4, 5.6, 3.2, dark, ry=2.2)
+    lamp = Poly([(34.2, ly + 16.6)] + arc_pts(40, ly + 4.4, 5.8, 4.4, 180, 360, 12)[1:-1] + [(45.8, ly + 16.6)])
+    lamp.draw(lay, fill=RUNE)
+    clipped(lay, lamp, lambda layer: (Poly([(42.0, 0), (50, 0), (50, 60), (42.0, 60)]).draw(layer, fill=shade(RUNE, 0.6)),
+                                      Ell(39.0, ly + 9.0, 2.6, 6.4).draw(layer, fill=RUNE_HOT),
+                                      Ell(38.2, ly + 7.6, 1.0, 3.2).draw(layer, fill=(255, 255, 255))))
+    for y in (ly + 6.4, ly + 11.6):
+        stroke(lay, [(34.4, y), (45.6, y)], 0.7, dark)
+    stroke(lay, [(40, ly + 0.4), (40, ly + 16.4)], 0.6, dark)
+    cel(lay, Poly([(31.6, ly + 1.4), (35.6, ly - 3.4), (44.4, ly - 3.4), (48.4, ly + 1.4)]), dark, sh=(1.6, 0.0),
+        hi=(0.6, 0.6), hi_tone=lit(dark, 0.8), line=False)
+    stroke(lay, [(33.4, ly + 0.6), (36.2, ly - 2.6), (43.6, ly - 2.6)], 0.5, lit(dark, 1.3))
+    stroke(lay, [(40, ly - 3.4), (40, ly - 8.6)], 0.9, dark)
+    tip = (255, 90, 90) if f == 0 else RUNE_HOT
+    Ell(40, ly - 9.2, 1.5, 1.5).draw(lay, fill=tip)
+    _done(d, lay, ink(shade(dark, 0.6)), 0.95)
+    _warmth(d, 40, ly + 9.0, 13, RUNE, 0.4, 1.1)
+    if f == 0:
+        _warmth(d, 40, ly - 9.2, 4.0, (255, 90, 90), 0.6, 1.0)
 
 
 def _vase(d, shape, col, bands=(), paint=None, lw=1.2):
@@ -4628,178 +5587,181 @@ KRATER = ((0, 4.6), (2, 5.0), (4, 3.0), (7, 3.2), (10, 8.0), (16, 11.2), (22, 12
 
 
 def _urn(d, f, r):
-    """Pots left standing: a clay amphora with a painted band, a pair of jars with their lids, a
-    broken one with its sherds about it, a wide bowl for mixing wine, black on red."""
-    clay, darkc, cream = URN_CLAY, URN_DARK, URN_CREAM
-
-    def key(cx, y, half, col, step=3.2):
-        # a zigzag painted round a pot
-        n = int(half * 2 / step) + 2
-        return lambda layer: stroke(layer, [(cx - half - step + i * step, y + (1.5 if i % 2 else -1.5)) for i in range(n + 1)],
-                                    0.8, col)
-
-    def handles(cx, base, top, low, out, col, k=1.0):
-        for sgn in (-1, 1):
-            cel(d, Limb([(cx + sgn * 3.0 * k, base - top * k), (cx + sgn * out * k, base - (top - 1.5) * k),
-                         (cx + sgn * (out + 0.6) * k, base - (low + 3) * k), (cx + sgn * (out - 2.4) * k, base - low * k)],
-                        [1.1, 1.1, 1.1, 1.1]), shade(col, 0.4), sh=None, lw=0.9)
-    if f == 0:
-        shadow(d, 40, 95, 13, 5)
-        handles(40, 96, 35, 24, 9.4, clay)
-        _vase(d, _turned(40, 96, AMPHORA), clay, bands=((71.2, 72.6, cream), (72.6, 80, darkc), (80, 81.4, cream)),
-              paint=key(40, 76.3, 12, cream))
-        cel(d, Ell(40, 56, 5.0, 1.7), lit(clay, 0.4), sh=None, lw=0.9)
-        Ell(40, 56.1, 3.3, 0.9).draw(d, fill=darkc)
-    elif f == 1:
-        shadow(d, 41, 96, 21, 6.5)
-        _vase(d, _turned(33.5, 95, JAR), clay, bands=((80, 82, cream), (84.6, 86, darkc)))
-        cel(d, Poly(arc_pts(33.5, 70.4, 7.8, 3.6, 180, 360, 10) + arc_pts(33.5, 70.4, 7.8, 1.6, 0, 180, 8)[1:-1]), shade(clay, 0.5),
-            sh=(1.6, 0.0), lw=1.0)
-        cel(d, Ell(33.5, 66.4, 1.9, 1.5), shade(clay, 0.5), sh=None, lw=0.8)
-        cel(d, Limb([(55.2, 85), (59.6, 86.5), (58.6, 92), (55.6, 92.5)], [0.9, 0.9, 0.9, 0.9]), shade(cream, 0.6), sh=None, lw=0.8)
-        _vase(d, _turned(51.5, 97.5, JUG), cream, bands=((88.1, 90.5, (84, 128, 190)),), lw=1.1)
-        cel(d, Ell(51.5, 80, 4.2, 1.4), lit(cream, 0.3), sh=None, lw=0.8)
-        Ell(51.5, 80.1, 2.7, 0.75).draw(d, fill=darkc)
-    elif f == 2:
-        shadow(d, 40, 96, 20, 6.5)
-        # the lower half of an amphora, broken off along a jagged edge
-        low = [p for p in AMPHORA if p[0] <= 19]
-        pts = [(40 - w, 96 - h) for (h, w) in low] + [(31.5, 72), (34.5, 75.5), (37.5, 70.5), (40.5, 75), (43.5, 69.5), (46.6, 74.5),
-                                                       (49.6, 71.5)] + [(40 + w, 96 - h) for (h, w) in reversed(low)]
-        # its far side, standing higher than the near one, and the dark inside it
-        cel(d, Poly([(29.4, 77), (30.4, 68.5), (33.5, 71.5), (36.5, 66), (40, 70), (43.5, 65.5), (47, 70.5), (50, 68), (50.6, 77),
-                     (40, 80)]), shade(clay, 1.2), sh=None, lw=1.0)
-        Ell(40, 76.8, 9.6, 3.0).draw(d, fill=darkc)
-        _vase(d, Poly(pts), clay, bands=((80, 81.4, cream), (81.4, 88.6, darkc), (88.6, 90, cream)), paint=key(40, 85, 12, cream))
-        for (x, y, a, k) in ((24.5, 96.5, -18, 1.0), (56.5, 95, 24, 0.9), (60.5, 98.6, -8, 0.6), (30, 99.4, 10, 0.55)):
-            cel(d, Poly(xform([(-4.4, 1.6), (-1.6, -2.4), (3.8, -1.2), (4.6, 1.8), (0.4, 2.6)], x, y, a, k)), clay if k > 0.7 else cream,
-                sh=(0.8, 0.5), lw=0.9)
-    else:
-        shadow(d, 40, 95, 16, 5.5)
-        for sgn in (-1, 1):
-            cel(d, Limb([(40 + sgn * 10.4, 77.5), (40 + sgn * 15.2, 75.5), (40 + sgn * 14.6, 71), (40 + sgn * 11.6, 71.6)],
-                        [1.1, 1.1, 1.1, 1.1]), shade(darkc, 0.2), sh=None, lw=0.9)
-        _vase(d, _turned(40, 96, KRATER), darkc, bands=((71.8, 73, cream), (73, 81.5, clay), (81.5, 82.7, cream)),
-              paint=key(40, 77.2, 13.5, darkc, step=3.6))
-        cel(d, Ell(40, 67, 12.8, 3.2), lit(darkc, 0.6), sh=None, lw=0.9)
-        Ell(40, 67.3, 10.6, 2.2).draw(d, fill=shade(darkc, 1.0))
+    """Pots left standing: a clay amphora with a painted band, a pair of jars with their lids, a broken one with its
+    sherds about it and a flower grown up out of it, a wide bowl for mixing wine, black on red; each with a shine down
+    its lit side, the whole inked round heavier."""
+    lay = d.sub()
+    _urn_parts(lay, f, r, d)
+    shine = (255, 236, 214)
+    for (x, y0, y1, w) in (((33.4, 68.0, 84.0, 1.3),), ((26.8, 76.0, 86.0, 1.2), (48.2, 85.0, 91.0, 0.9)),
+                           ((32.0, 82.0, 90.0, 1.1),), ((31.2, 70.0, 78.0, 1.1),))[f]:
+        stroke(lay, [(x, y0), (x - 0.4, (y0 + y1) / 2.0), (x, y1)], w, shine)
+    if f == 2:      # a flower grown up out of the broken one
+        stroke(lay, [(41.0, 76.0), (42.4, 66.0), (41.6, 60.0)], 0.7, (84, 150, 70))
+        leaf(lay, 42.0, 70.0, -30, 5.0, 2.8, (96, 166, 80), vein=False)
+        bloom(lay, 41.6, 58.6, (255, 210, 70), 1.1, center=(200, 110, 40))
+    _done(d, lay, ink(shade(URN_DARK, 0.4)), 1.05, rim=1.6)
 
 
 def _campfire(d, f, r):
-    """A camp's fire, which lights the ground round it in the game: logs alight in a ring of
-    stones. A pot hangs over one, a spit lies over another, one is built tall."""
+    """A camp's fire, which lights the ground round it in the game: logs alight in a ring of stones, the stones' sides
+    toward it lit orange, the fire three tones and white at its heart (the light is never inside a prop's ink: it is
+    drawn between what is behind it and what is in front), a curl of smoke, sparks. A pot hangs over one from three
+    poles, a spit with a fish on it lies over another, one is built tall."""
     stone = (158, 154, 160)
     wood = (150, 100, 62)
-    shadow(d, 40, 95, 21, 7.5)
+    pole = (136, 96, 62)
+    shadow(d, 40, 95.5, 21, 7.5)
 
-    def stones(angles):
+    def stones(lay, angles):
         for a in angles:
             x = 40 + 16.5 * math.cos(math.radians(a))
             y = 91 + 6.2 * math.sin(math.radians(a))
             k = 0.85 + 0.3 * (((a * 7) % 5) / 4.0)
             col = stone if (a // 5) % 2 == 0 else shade(stone, 0.35)
-            cel(d, _boulder(x, y, 4.3 * k, 3.3 * k, 500 + a + f), col, sh=(1.2, 1.0), hi=(0.6, 0.6), hi_tone=lit(col, 0.5), lw=1.0)
-    stones((196, 232, 270, 308, 344))
-    Ell(40, 91, 12.8, 4.6).draw(d, fill=(74, 62, 70))
-    if f in (1, 2):
-        # what stands over it, behind the flame
-        pole = (136, 96, 62)
-        if f == 1:
-            cel(d, Limb([(40, 47), (40.4, 86)], [1.0, 1.2]), pole, sh=None, lw=0.9)
-        else:
-            for x in (21, 59):
-                cel(d, Poly([(x - 1.2, 97), (x - 1.2, 71), (x - 3.4, 66), (x - 1.6, 65.4), (x, 69), (x + 1.6, 65.4), (x + 3.4, 66),
-                             (x + 1.2, 71), (x + 1.2, 97)]), pole, sh=(0.8, 0.0), lw=1.0)
+            sh = _boulder(x, y, 4.4 * k, 3.4 * k, 500 + a + f)
+            cel(lay, sh, col, sh=(1.2, 1.0), tone=shade(col, 1.3), hi=(0.7, 0.7), hi_tone=lit(col, 0.5), line=False)
+            tx, ty = (40 - x) * 0.18, (89 - y) * 0.3
+            warm = mix(col, (255, 168, 96), 0.38)
+            clipped(lay, sh, lambda layer, sh=sh, tx=tx, ty=ty, warm=warm: (
+                sh.draw(layer, fill=warm), sh.shift(-tx * 1.8, -ty * 1.8).draw(layer, fill=CLEAR)))
+    back = d.sub()
+    stones(back, (196, 232, 270, 308, 344))
+    Ell(40, 91, 12.8, 4.6).draw(back, fill=(70, 56, 62))
+    Ell(40, 91.6, 8.4, 2.6).draw(back, fill=(150, 70, 48))
+    if f == 2:
+        for x in (21, 59):
+            cel(back, Poly([(x - 1.2, 97), (x - 1.2, 71), (x - 3.4, 66), (x - 1.6, 65.4), (x, 69), (x + 1.6, 65.4), (x + 3.4, 66),
+                            (x + 1.2, 71), (x + 1.2, 97)]), pole, sh=(0.8, 0.0), tone=shade(pole, 1.1), line=False)
+    elif f == 1:
+        cel(back, Limb([(40, 47), (40.4, 86)], [1.0, 1.2]), pole, sh=None, line=False)
+    _done(d, back, ink(shade(stone, 0.9)), 1.1)
+    fire = d.sub()
     if f == 3:      # built tall: logs stood against each other, the flame up through them
-        flame(d, 40, 89, 22.0, 38.0, colors=TILE_FIRE, sway=1.5)
+        _blaze(fire, 40, 89, 22.0, 36.0, 1.5)
         for (a, b, c) in (((27, 94), (38.5, 75.5), wood), ((53, 94), (41.5, 75.5), shade(wood, 0.35)), ((39, 97), (40.6, 77), wood)):
-            cel(d, Limb([a, b], [2.5, 2.0], cap=True, cap0=True), c, sh=(1.1, 0.0), lw=1.1)
-    else:           # logs laid across each other
+            cel(fire, Limb([a, b], [2.6, 2.1], cap=True, cap0=True), c, sh=(1.1, 0.0), tone=shade(c, 1.2), hi=(0.5, 0.0),
+                hi_tone=lit(c, 0.5), line_color=ink(c), lw=0.8)
+            _grain(fire, a, b, shade(c, 1.4), 0.3, 0.4, 4)
+        sparks, top = ((-6.0, 41.0, 1.1), (6.4, 46.0, 0.9)), 52.0
+    else:           # logs laid across each other, their cut ends ringed
         for (a, b, c) in (((26.5, 93.8), (51.5, 87.2), wood), ((53.5, 94), (29.5, 87.6), shade(wood, 0.3))):
-            cel(d, Limb([a, b], [2.6, 2.6], cap=True, cap0=True), c, sh=(0.0, 1.3), lw=1.1)
-            cel(d, Ell(a[0], a[1], 1.7, 2.3), STUMP_WOOD, sh=None, lw=0.8)
-        size = ((19.0, 31.0), (15.0, 22.0), (16.0, 24.0))[f]
-        flame(d, 40, 91.5, size[0], size[1], colors=TILE_FIRE, sway=(1.5, -1.0, 1.0)[f], flip=(1.0, -1.0, 1.0)[f])
+            cel(fire, Limb([a, b], [2.7, 2.7], cap=True, cap0=True), c, sh=(0.0, 1.3), tone=shade(c, 1.2), hi=(0.0, 0.5),
+                hi_tone=lit(c, 0.5), line_color=ink(c), lw=0.8)
+            _grain(fire, (a[0] + 2, a[1] - 0.6), (b[0] - 2, b[1] - 0.6), shade(c, 1.4), 0.3, 0.4, 5)
+            cel(fire, Ell(a[0], a[1], 1.9, 2.5), STUMP_WOOD, sh=None, line_color=shade(c, 1.2), lw=0.5)
+            stroke(fire, arc_pts(a[0], a[1], 1.0, 1.3, 0, 360, 8), 0.35, shade(STUMP_WOOD, 0.9))
+        size = ((19.0, 30.0), (15.0, 22.0), (16.0, 24.0))[f]
+        _blaze(fire, 40, 91.5, size[0], size[1], (1.5, -1.0, 1.0)[f], (1.0, -1.0, 1.0)[f])
+        sparks = ((-5.0, size[1] + 5, 1.0), (5.4, size[1] + 10, 0.85)) if f == 0 else ()
+        top = 91.5 - size[1]
+    d.merge(fire)
+    front = d.sub()
     if f == 1:      # a pot hung from three poles
-        pole = (136, 96, 62)
         for (x, y) in ((22.5, 96), (57.5, 96)):
-            cel(d, Limb([(40, 46.5), (x, y)], [1.0, 1.2]), pole, sh=None, lw=0.9)
-        cel(d, Ell(40, 46.5, 2.0, 1.6), (120, 84, 56), sh=None, lw=0.8)
-        stroke(d, [(40, 48), (40, 59)], 0.8, (80, 76, 96))
+            cel(front, Limb([(40, 46.5), (x, y)], [1.0, 1.2]), pole, sh=None, line=False)
+        cel(front, Ell(40, 46.5, 2.0, 1.6), (120, 84, 56), sh=None, line=False)
+        stroke(front, [(40, 48), (40, 59)], 0.8, (80, 76, 96))
         pot = (78, 76, 100)
-        stroke(d, arc_pts(40, 63, 6.6, 5.4, 190, 350, 8), 0.9, pot)
-        cel(d, Poly(arc_pts(40, 63, 8.6, 8.4, 0, 180, 12)), pot, sh=(2.2, 0.0), lw=1.1)
-        cel(d, Ell(40, 63, 8.6, 2.6), lit(pot, 0.5), sh=None, lw=0.9)
-        Ell(40, 63.2, 6.6, 1.6).draw(d, fill=(214, 160, 96))
-    elif f == 2:    # a spit, something roasting on it
-        cel(d, Limb([(18.5, 68.4), (61.5, 68.4)], [0.9, 0.9]), (120, 110, 120), sh=None, lw=0.8)
-        cel(d, Ell(40, 68.2, 7.6, 4.0), (184, 108, 62), sh=(1.6, 1.2), lw=1.0)
-        stroke(d, [(36.4, 66.4), (39.4, 65.6)], 0.8, (232, 170, 110))
-    stones((16, 52, 90, 128, 164))
-    if f in (0, 3):     # sparks going up
-        for (x, y) in (((33.5, 57), (46.5, 51.5)), (), (), ((31.5, 52), (48, 46.5), (41.5, 41.5)))[f]:
-            Ell(x, y, 1.1, 1.1).draw(d, fill=TILE_FIRE[1])
+        stroke(front, arc_pts(40, 63, 6.6, 5.4, 190, 350, 8), 0.9, pot)
+        belly = Poly(arc_pts(40, 63, 8.6, 8.4, 0, 180, 12))
+        belly.draw(front, fill=pot)
+        _cyl_bands(front, belly, 40, 8.6, pot)
+        Ell(40, 63, 8.6, 2.6).draw(front, fill=lit(pot, 0.6))
+        Ell(40, 63.2, 6.6, 1.6).draw(front, fill=(214, 160, 96))
+        Ell(38.6, 62.8, 2.0, 0.6).draw(front, fill=(240, 200, 140))
+        stroke(front, arc_pts(40, 63, 8.6, 2.6, 190, 260, 5), 0.7, lit(pot, 1.4))
+        stroke(front, arc_pts(40, 66, 8.0, 5.0, 30, 150, 8), 0.6, (255, 170, 90))
+        top = 46.0
+    elif f == 2:    # a spit, a fish roasting on it
+        cel(front, Limb([(18.5, 68.4), (61.5, 68.4)], [0.9, 0.9]), (120, 110, 120), sh=None, line=False)
+        fish = (184, 120, 70)
+        cel(front, Poly(arc_pts(40, 68.2, 8.0, 3.6, 0, 360, 18)[:-1]), fish, sh=(0.0, 1.4), tone=shade(fish, 1.1), hi=(0.0, 0.6),
+            hi_tone=lit(fish, 0.6), line=False)
+        Poly([(47.6, 68.2), (52.4, 64.8), (51.6, 68.2), (52.4, 71.6)]).draw(front, fill=shade(fish, 0.6))
+        Ell(34.6, 67.2, 0.9, 0.9).draw(front, fill=(40, 30, 30))
+        for k in range(3):
+            stroke(front, [(38.4 + k * 2.6, 66.0), (39.6 + k * 2.6, 70.4)], 0.4, shade(fish, 1.2))
+        stroke(front, arc_pts(40, 69.4, 7.0, 2.6, 20, 160, 8), 0.6, (255, 176, 100))
+    stones(front, (16, 52, 90, 128, 164))
+    _done(d, front, ink(shade(stone, 0.9)), 1.1)
+    if f != 1:
+        _smoke(d, 41, top + 3, 2, k=1.0, lean=(1.0, 1.0, -1.0, 1.0)[f])
+    else:
+        _smoke(d, 41.5, 58, 2, col=(236, 236, 240), a=80, k=0.8)
+    _warmth(d, 40, 84, 19, (255, 160, 80), 0.55, 0.7)
+    _sparks(d, 40, 91.5 if f != 3 else 89, sparks)
 
 
 def _standing_stone(d, f, r):
-    """A stone stood on end long ago: tall, rough and weathered. One leans, one is grown with
-    lichen, one is carved with a spiral."""
+    """A stone stood on end long ago, tall and rough: a slab of a few facets, its left plane lit, its right in shade
+    with a ridge down between them, chipped and cracked by the weather, a little cairn of pebbles left at its foot. One
+    leans, a stone that fell from it lying beside it; one is grown with lichen and moss; one is carved with a spiral, its
+    groove's lip lit."""
     stone = MENHIR
-    shadow(d, 40 + (3 if f == 1 else 0), 95, 17, 6)
+    line = ink(shade(stone, 1.1))
+    shadow(d, 40 + (3 if f == 1 else 0), 95.5, 17, 6)
     outline = (
-        [(29.5, 96), (28.4, 80), (30, 60), (31.6, 42), (35, 30.5), (40.5, 26), (46, 29.5), (49, 44), (50.6, 64), (51.6, 82), (50.6, 96),
-         (40, 98.6)],
+        [(29.5, 96), (28.4, 80), (30, 60), (31.6, 42), (35, 30.5), (40.5, 26), (46, 29.5), (49, 44), (50.6, 64), (51.6, 82),
+         (50.6, 96), (40, 98.6)],
         [(30, 96), (29, 80), (30.4, 62), (32, 46), (35.4, 36), (40, 32), (45, 35), (48, 48), (49.6, 66), (50.6, 82), (50, 96),
          (40, 98.6)],
-        [(28, 96), (27.4, 78), (29.4, 58), (30.6, 41), (34, 32), (38.4, 28), (44.6, 31), (48.2, 39), (51, 58), (52.2, 80), (51.6, 96),
-         (40, 98.6)],
+        [(28, 96), (27.4, 78), (29.4, 58), (30.6, 41), (34, 32), (38.4, 28), (44.6, 31), (48.2, 39), (51, 58), (52.2, 80),
+         (51.6, 96), (40, 98.6)],
         [(31, 96), (30.4, 76), (31.4, 52), (33, 33), (37, 23), (42, 22), (46, 29), (48, 50), (49.6, 74), (49.6, 96), (40, 98.6)],
     )[f]
     tilt = 10.0 if f == 1 else 0.0
 
     def T(pts):
         return xform([(x - 40, y - 97) for (x, y) in pts], 40, 97, tilt)
-    body = Poly(T(outline))
-    top_x = (40.5, 40, 38.4, 39.5)[f]
-    side = Poly(T([(top_x + 2.5, 18), (62, 18), (62, 102), (top_x + 5.5, 102), (top_x + 6.5, 74), (top_x + 4.0, 46)]))
+    lay = d.sub()
     if f == 1:      # the stone that lay beside it
-        cel(d, _boulder(21.5, 93.5, 8.5, 5.0, 931), shade(stone, 0.3), sh=(2.0, 1.4), lw=1.1)
-    cel(d, body, stone, sh=None, regions=[(side, shade(stone, 1.0))], hi=(1.0, 1.0), hi_tone=lit(stone, 0.6), lw=1.3)
-    dark = shade(stone, 1.9)
-    # what the weather has done to it
-    for pts in (([(34, 52), (36, 58), (34.6, 64)], [(44.6, 70), (43, 76), (44.4, 82)]),
-                ([(35, 54), (37, 60), (35.6, 66)], [(44.6, 74), (43.4, 80)]),
-                ([(45.4, 50), (44, 56), (45.6, 62)],),
-                ([(35.4, 78), (37, 84), (35.6, 90)],))[f]:
-        stroke(d, T(pts), 0.7, dark)
-    if f == 0:
-        for (x, y) in ((37, 40), (42.4, 58), (36, 76)):
-            Ell(*T([(x, y)])[0], 1.3, 1.0).draw(d, fill=shade(stone, 0.9))
-    elif f == 2:    # lichen, and moss at its foot
+        _facet_rock(lay, 21.0, 96.5, 8.4, 8.0, shade(stone, 0.2), 931, lw=0.8)
+    body = Poly(T(outline))
+    ridge_x = (41.6, 41.0, 40.2, 40.8)[f]
+    top_y = min(y for (x, y) in outline)
+    ridge = [(ridge_x - 1.4, top_y + 6), (ridge_x + 0.8, top_y + 22), (ridge_x - 0.4, top_y + 40), (ridge_x + 1.2, 99)]
+    right = Poly(T(ridge + [(62, 99), (62, top_y - 4)]))
+    top_f = Poly(T([(28, top_y - 4), (ridge_x - 1.4, top_y + 6), (ridge_x + 6, top_y + 10), (60, top_y - 4)]))
+    body.draw(lay, fill=stone)
 
+    def planes(layer):
+        right.draw(layer, fill=shade(stone, 1.45))
+        Poly(T([(ridge_x + 6.5, top_y + 14), (62, top_y + 8), (62, 99), (ridge_x + 7.5, 99)])).draw(layer, fill=shade(stone, 2.1))
+        top_f.draw(layer, fill=lit(stone, 0.7))
+        Poly(T([(27, top_y), (31.8, top_y + 10), (31.2, 99), (27, 99)])).draw(layer, fill=lit(stone, 0.45))
+        Poly(T([(27, 90), (62, 90), (62, 99), (27, 99)])).draw(layer, fill=shade(stone, 0.6))
+    clipped(lay, body, planes)
+    stroke(lay, T(ridge[:3]), 0.6, shade(stone, 1.8))
+    # what the weather has done to it
+    cracks = (([(34, 52), (36, 58), (34.6, 64)], [(45.6, 70), (44, 76), (45.4, 82)]),
+              ([(35, 54), (37, 60), (35.6, 66)], [(45.6, 74), (44.4, 80)]),
+              ([(46.4, 50), (45, 56), (46.6, 62)],),
+              ([(35.4, 78), (37, 84), (35.6, 90)],))[f]
+    for pts in cracks:
+        _crack2(lay, T(pts), stone, 0.7)
+    for (x, y, fl) in (((31.0, 66, 1), (49.4, 56, -1)), ((31.6, 70, 1),), ((29.8, 50, 1), (50.6, 72, -1)), ((31.2, 62, 1),))[f]:
+        _chip(lay, *T([(x, y)])[0], 1.0, stone, fl)
+    if f == 2:      # lichen, and moss at its foot
         def growth(layer):
             for (x, y, k, col) in ((33.5, 45, 1.0, (222, 188, 96)), (44.5, 67, 1.0, (166, 194, 140)), (32.5, 74, 0.8, (166, 194, 140)),
                                    (43.5, 39, 0.7, (222, 188, 96))):
-                for (dx, dy, rx, ry) in ((0, 0, 4.2, 5.0), (2.6, 4.6, 2.8, 3.2), (-1.6, -4.4, 2.4, 2.6), (3.4, -1.0, 2.2, 2.6)):
-                    Ell(x + dx * k, y + dy * k, rx * k, ry * k).draw(layer, fill=col)
-        clipped(d, body, growth)
-        body.draw(d, fill=None, outline=ink(stone), width=1.3)
-        blob(d, [Ell(30, 95.5, 5.4, 2.8), Ell(49.6, 96, 4.6, 2.5), Ell(35.4, 97.4, 3.4, 2.0)], (118, 176, 96), sh=(0.8, 0.6),
-             lw=0.8 * PROP_INK)
-    elif f == 3:    # a spiral cut into it, and cup marks under
-        cx, cy = 39.4, 46.0
-        pts = []
-        for i in range(34):
-            a = i * 0.42
-            rr = 0.6 + i * 0.2
-            pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 1.08))
-        stroke(d, pts, 1.1, dark)
-        stroke(d, [(p[0] + 0.7, p[1] + 0.7) for p in pts[8:]], 0.5, lit(stone, 0.9))
-        for y in (62.0, 67.0):
-            stroke(d, [(34.4 + 2.2 * i, y + (1.4 if i % 2 else -1.4)) for i in range(6)], 0.9, dark)
-    for (x, y, k) in ((27.5, 97.2, 0.9), (52.6, 96.8, 0.7)):
-        if f != 2 and not (f == 1 and x < 40):
-            pebble(d, x, y, 3.2 * k, 2.1 * k, shade(stone, 0.4))
+                blob(layer, [_scalloped(x, y, 4.4 * k, 4.8 * k, n=5, depth=0.25), _scalloped(x + 2.8 * k, y + 4.4 * k, 2.8 * k, 3.0 * k,
+                                                                                            n=4, depth=0.25)],
+                     col, sh=(0.6, 0.6), lw=0.45, line_color=shade(col, 1.4))
+        clipped(lay, body, growth)
+        _moss_on(lay, [Ell(30, 95.5, 5.4, 2.8), Ell(49.6, 96, 4.6, 2.5), Ell(35.4, 97.4, 3.4, 2.0)], (118, 176, 96))
+    elif f == 3:    # a spiral cut into it
+        cx, cy = 39.0, 46.0
+        pts = [(cx + math.cos(i * 0.42) * (0.6 + i * 0.21), cy + math.sin(i * 0.42) * (0.6 + i * 0.21) * 1.08) for i in range(34)]
+        stroke(lay, pts, 1.2, shade(stone, 2.0))
+        stroke(lay, [(p[0] + 0.7, p[1] + 0.8) for p in pts[6:]], 0.55, lit(stone, 0.9))
+    if f in (0, 3):     # a little cairn of pebbles left at its foot
+        cx = (52.6, 26.6)[f == 3]
+        for (dx, dy, rx, ry, c) in ((0, 0, 3.6, 2.4, shade(stone, 0.4)), (0.4, -3.2, 2.8, 1.9, lit(stone, 0.1)),
+                                    (-0.2, -5.8, 1.9, 1.4, shade(stone, 0.2))):
+            cel(lay, Ell(cx + dx, 96.4 + dy, rx, ry), c, sh=(0.6, 0.5), hi=(0.4, 0.4), hi_tone=lit(c, 0.6), line_color=ink(c), lw=0.5)
+    _done(d, lay, line, 1.2)
 
 
 # ---------------------------------------------------------------------------
@@ -4913,55 +5875,28 @@ def _rug(d, f, r):
 
 
 def _sign(d, f, board, icon):
-    """A sign standing beside a marked building's door: a post on a stone foot, an iron arm from
-    its head, and a big board hung from the arm, bright, rimmed in gold and painted with what is
-    done inside (icon(d, cx, cy, k): the tavern's tankard, the shop's sack, the bank's coins), to be
-    told from across the screen. The three are one family: only the board's colour and its picture
-    differ. Two of the four stand the other way round; one has ivy up its post, one a lamp under
-    its arm."""
+    """A sign standing beside a marked building's door: a post on a stone foot, an iron arm from its head, and a big board
+    hung from it, bright, rimmed in gold and painted with what is done inside (icon(d, cx, cy, k): the tavern's tankard,
+    the shop's sack, the bank's coins), to be told from across the screen. The three are one family: only the board's
+    colour and its picture differ. Two of the four stand the other way round; one has ivy up its post, one a lamp under
+    its arm. The post's grain and the gold's glint, the whole inked round heavier."""
+    lay = d.sub()
+    _sign_parts(lay, f, board, icon, d)
     way = 1 if f in (0, 2) else -1
-
-    def X(x):
-        return 40 + (x - 40) * way
-    post = SIGN_POST
-    iron = IRON
-    shadow(d, 40, 95, 17, 5.5)
-    px = X(20.5)
-    cel(d, RRect(px - 5.8, 91.5, px + 5.8, 97, 1.6), (164, 166, 182), sh=(1.4, 0.0), lw=1.0)
-    cel(d, Poly([(px - 2.1, 93), (px - 1.8, 23), (px + 1.8, 23), (px + 2.1, 93)]), post, sh=(1.1, 0.0), lw=1.0)
-    cel(d, Ell(px, 20.8, 2.6, 2.6), GOLD, sh=(0.8, 0.8), lw=0.9)
+    px = 40 + (20.5 - 40) * way
+    _grain(lay, (px - 0.6, 90.0), (px - 0.4, 30.0), shade(SIGN_POST, 0.8), 0.3, 0.4, 6)
+    _grain(lay, (px + 0.9, 86.0), (px + 1.0, 40.0), lit(SIGN_POST, 0.4), 0.3, 0.35, 5)
+    bx0 = 25.0 if way > 0 else 80 - 67.0
+    _done(d, lay, ink(shade(SIGN_POST, 0.6)), 1.05, rim=1.6)
     if f == 2:      # ivy up the post
         ivy = (92, 170, 92)
         stroke(d, [(px - 1.4, 92), (px + 1.6, 84), (px - 1.4, 77), (px + 1.4, 71)], 0.8, shade(ivy, 1.2))
         for (dx, y, a) in ((1.4, 87, -20), (-1.4, 81, 200), (1.4, 76, -20), (-1.4, 72, 200)):
             leaf(d, px + dx, y, a if way > 0 else 180 - a, 5.0, 3.2, ivy, vein=False)
-    # the arm, its brace and its curl
-    ay = 28.0
-    stroke(d, [(X(21), ay), (X(70), ay)], 2.0, iron)
-    stroke(d, [(X(22), 44), (X(40), ay + 0.5)], 1.2, iron)
-    stroke(d, arc_pts(X(26.5), ay + 5.0, 3.2, 3.2, 0, 300, 10) if way > 0 else arc_pts(X(26.5), ay + 5.0, 3.2, 3.2, 180, -120, 10),
-           0.9, iron)
-    cel(d, Ell(X(70), ay, 1.7, 1.7), iron, sh=None, lw=0.8)
-    # the board on its two rings
-    bx0, bx1, by0, by1 = 25.0, 67.0, 33.0, 71.0
-    if way < 0:
-        bx0, bx1 = 80 - bx1, 80 - bx0
-    for x in (bx0 + 6, bx1 - 6):
-        stroke(d, [(x, ay), (x, by0 + 1.5)], 0.8, iron)
-        cel(d, Ell(x, by0 + 0.4, 1.5, 1.5), iron, sh=None, lw=0.7)
-    # its thickness, then its face: a gold rim round the colour
-    cel(d, RRect(bx0 + 1.8, by0 + 1.8, bx1 + 1.8, by1 + 1.8, 3.0), shade(board, 1.6), sh=None, lw=1.1)
-    cel(d, RRect(bx0, by0, bx1, by1, 3.0), GOLD, sh=(1.2, 1.2), lw=1.2)
-    cel(d, RRect(bx0 + 3.0, by0 + 3.0, bx1 - 3.0, by1 - 3.0, 1.6), board, sh=(2.0, 2.0), tone=shade(board, 0.5),
-        line_color=shade(GOLD, 1.6), lw=0.7)
-    stroke(d, [(bx0 + 4.6, by0 + 6.0), (bx0 + 4.6, by0 + 4.6), (bx0 + 9.0, by0 + 4.6)], 0.8, lit(board, 0.7))
-    if f == 3:      # a lamp hung under the arm's end, past the board
-        lx = X(71.5)
-        stroke(d, [(X(70), ay + 1.0), (lx, ay + 6.0)], 0.7, iron)
-        cel(d, Poly([(lx - 3, ay + 6.5), (lx + 3, ay + 6.5), (lx + 2.2, ay + 14), (lx - 2.2, ay + 14)]), CANDLE, sh=(1.0, 0.0),
-            tone=(255, 176, 80), line_color=ink(iron), lw=0.9)
-        cel(d, Poly([(lx - 4, ay + 7), (lx, ay + 4.2), (lx + 4, ay + 7)]), iron, sh=None, lw=0.8)
-    icon(d, (bx0 + bx1) / 2.0 + 0.6, (by0 + by1) / 2.0 + 0.8, 1.4)
+    _glint(d, bx0 + 3.0, 35.2, 0.8)
+    if f == 3:
+        lx = 40 + (71.5 - 40) * way
+        _warmth(d, lx, 38.0, 7.0, (255, 200, 110), 0.55)
 
 
 def _tankard_icon(d, cx, cy, k=1.0):
@@ -5092,13 +6027,12 @@ def _round_table(d, cx, top_y, rx, ry, col, foot_y=95.0):
     return top_y - 3
 
 
-def _table(d, f, r):
-    """A tavern's table: a round one with mugs of beer on it, one with a candle and plates, one
-    with cards and coins between two stools, and a small square one with stools round it."""
+def _table_parts(d, f, r, sd):
+    """`_table`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
     wood = (184, 124, 76)
     seat = (170, 114, 70)
     if f == 3:
-        shadow(d, 40, 95, 26, 9)
+        shadow(sd, 40, 95, 26, 9)
         _stool(d, 15, 92.5, seat, 0.95)
         _stool(d, 40, 81, seat, 0.9)
         _stool(d, 65, 92.5, seat, 0.95)
@@ -5107,7 +6041,7 @@ def _table(d, f, r):
             x, y0 = iso(u, v, 0)
             y1 = iso(u, v, 23)[1]
             cel(d, Poly([(x - 1.2, y0 + 0.6), (x - 1.2, y1), (x + 1.2, y1), (x + 1.2, y0 + 0.6)]), leg, sh=(0.6, 0.0), lw=0.8)
-        Tp, L, R = _iso_box(d, 0.3, 0.7, 0.3, 0.7, 23, 27, wood)
+        Tp, L, R = _vbox(d, 0.3, 0.7, 0.3, 0.7, 23, 27, wood)
         x, y = Tp(0.34, 0.42)
         _mug(d, x, y + 1, 0.9)
         x, y = Tp(0.72, 0.6)
@@ -5115,7 +6049,7 @@ def _table(d, f, r):
         cel(d, Ell(x, y - 0.4, 2.0, 1.1), (236, 170, 90), sh=None, lw=0.6)
         _stool(d, 30, 103, seat, 0.95)
         return
-    shadow(d, 40, 95, 26, 9)
+    shadow(sd, 40, 95, 26, 9)
     if f in (0, 2):
         _stool(d, 15, 92.5, seat, 0.95)
     top = _round_table(d, 40, 70.0, 22.0, 10.0, wood)
@@ -5143,34 +6077,18 @@ def _table(d, f, r):
         _stool(d, 62, 93.5, seat, 0.95)
 
 
-def _keg(d, cx, cy, rx, ry, ln, col):
-    """A barrel lying on its side along the screen, its head toward the left, at (cx, cy)."""
-    hoop = (104, 108, 132)
-    body = Poly(arc_pts(cx - ln / 2.0, cy, rx * 0.36, ry, 90, 270, 10) +
-                [(cx - ln / 2.0 + ln * t, cy - ry * (1.0 + 0.1 * math.sin(math.pi * t))) for t in (0.25, 0.5, 0.75)] +
-                arc_pts(cx + ln / 2.0, cy, rx * 0.36, ry, -90, 90, 10) +
-                [(cx - ln / 2.0 + ln * t, cy + ry * (1.0 + 0.1 * math.sin(math.pi * t))) for t in (0.75, 0.5, 0.25)])
-    cel(d, body, col, sh=(0.0, ry * 0.4), lw=1.2)
-    for t in (0.22, 0.78):
-        x = cx - ln / 2.0 + ln * t
-        stroke(d, arc_pts(x, cy, rx * 0.36, ry * 1.06, -90, 90, 8), 1.6, hoop)
-    cel(d, Ell(cx - ln / 2.0, cy, rx * 0.36, ry), lit(col, 0.5), sh=None, lw=1.0)
-    Ell(cx - ln / 2.0, cy, rx * 0.22, ry * 0.7).draw(d, fill=shade(col, 0.25))
-
-
-def _barrel_prop(d, f, r):
-    """Barrels and kegs: one big barrel, two, a keg lying on a trestle with its tap, a barrel with
-    a mug left on it."""
+def _barrel_prop_parts(d, f, r, sd):
+    """`_barrel_prop`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
     oak = (184, 124, 72)
     if f == 0:
-        shadow(d, 40, 95, 17, 6.5)
+        shadow(sd, 40, 95, 17, 6.5)
         _barrel(d, 40, 95, 15.5, 36, oak)
     elif f == 1:
-        shadow(d, 40, 96, 26, 8.5)
+        shadow(sd, 40, 96, 26, 8.5)
         _barrel(d, 31, 91, 13.0, 32, shade(oak, 0.2))
         _barrel(d, 50, 99, 12.0, 28, lit(oak, 0.2))
     elif f == 2:
-        shadow(d, 40, 96, 26, 8)
+        shadow(sd, 40, 96, 26, 8)
         trestle = (150, 104, 66)
         for x in (28, 54):
             stroke(d, [(x - 5, 97), (x + 4, 76)], 2.2, ink(trestle))
@@ -5184,26 +6102,160 @@ def _barrel_prop(d, f, r):
         cel(d, RRect(21.2, 66.4, 23.6, 70.6, 0.6), (200, 60, 60), sh=None, lw=0.7)
         _mug(d, 21.2, 92, 1.1, beer=False)
     else:
-        shadow(d, 40, 95, 17, 6.5)
+        shadow(sd, 40, 95, 17, 6.5)
         _barrel(d, 40, 95, 15.0, 33, oak)
         _mug(d, 37.5, 63.2, 1.15)
         cel(d, Ell(45.6, 62.6, 2.4, 1.0), (196, 150, 90), sh=None, lw=0.6)
 
 
-COUNTER_WOOD = (156, 98, 62)
-COUNTER_TOP = (204, 150, 96)
-# The counter's box on its cell: the whole of it along x, so cells side by side along x are one
-# counter (TOUCHING_PROPS)
-COUNTER_V = (0.30, 0.70)
-COUNTER_H = 30.0
+def _shelf_parts(d, f, r, sd):
+    """`_shelf`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    wood = (150, 100, 64)
+    # as near its cell's edges as a prop may come: a pixel or two short of its diamond's corners
+    u0, u1, v0, v1 = 0.085, 0.915, 0.085, 0.915
+    z1 = SHELF_H
+    Tp, L, R = _vbox(d, u0, u1, v0, v1, 0, z1, wood)
+    shelves = (0.3, 0.55, 0.8, 0.985)
+    for (fn, dim) in ((L, False), (R, True)):
+        face = shade(wood, 0.2 if not dim else 1.3)
+        # the back of the case, seen through its open front, and the posts at its ends
+        Poly([fn(0.06, 0.07), fn(0.94, 0.07), fn(0.94, 0.985), fn(0.06, 0.985)]).draw(d, fill=shade(face, 1.0))
+        for i, t in enumerate(shelves):
+            stroke(d, [fn(0.06, t), fn(0.94, t)], 1.8, lit(face, 0.3))
+            stroke(d, [fn(0.06, t + 0.012), fn(0.94, t + 0.012)], 0.5, shade(face, 0.7))
+            for k in range(4):
+                x, y = fn(0.16 + 0.68 * k / 3.0, t)
+                _shelf_goods(d, f, x, y - 0.4, i, k, dim)
+        for s_ in (0.0, 0.94):
+            Poly([fn(s_, 0.0), fn(s_ + 0.06, 0.0), fn(s_ + 0.06, 1.0), fn(s_, 1.0)]).draw(d, fill=face)
+        Poly([fn(0.0, 0.0), fn(1.0, 0.0), fn(1.0, 0.07), fn(0.0, 0.07)]).draw(d, fill=face)
+        stroke(d, [fn(0.06, 0.07), fn(0.06, 0.985)], 0.6, shade(face, 1.2))
+        stroke(d, [fn(0.0, 0.07), fn(1.0, 0.07)], 0.6, shade(face, 1.2))
+    # a cornice round its top
+    stroke(d, [Tp(0.03, 0.97), Tp(0.97, 0.97), Tp(0.97, 0.03)], 1.0, lit(wood, 0.9))
+    line = ink(wood)
+    A, B, C, D = iso(u0, v1, z1), iso(u1, v1, z1), iso(u1, v0, z1), iso(u0, v0, z1)
+    A0, B0, C0 = iso(u0, v1, 0), iso(u1, v1, 0), iso(u1, v0, 0)
+    Poly([A, D, C, C0, B0, A0]).draw(d, fill=None, outline=line, width=1.1)
+    for seg in ([A, B], [B, C], [B, B0]):
+        stroke(d, seg, 0.8, line)
 
 
-def _counter(d, f, r):
-    """A counter (a tavern's bar, a shop's, a bank's), the whole length of its cell along world x,
-    so counters side by side along x are one long counter, as stalls are a row of shops: dark
-    panelled wood under a polished top. Inked as a block is where it runs on into its neighbour
-    (TOUCHING_PROPS): a joint, not an outline, where one cell's meets the next's. Its top is bare,
-    or has mugs and a tap, goods and a pair of scales, a ledger and coins."""
+def _strongbox_parts(d, f, r, sd):
+    """`_strongbox`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    iron = (88, 92, 120)
+    wood = (150, 92, 58)
+    if f == 0:
+        shadow(sd, 40, 95, 22, 7.5)
+        Tp, L, R = _vbox(d, 0.2, 0.8, 0.3, 0.7, 0, 22, wood)
+        # its lid, a little proud of it
+        Tp, L2, R2 = _vbox(d, 0.18, 0.82, 0.28, 0.72, 22, 28, lit(wood, 0.2))
+        for fn in (L, R):
+            for s in (0.12, 0.88):
+                Poly([fn(s - 0.05, 0.0), fn(s + 0.05, 0.0), fn(s + 0.05, 1.0), fn(s - 0.05, 1.0)]).draw(d, fill=iron)
+        for fn in (L2, R2):
+            for s in (0.12, 0.88):
+                Poly([fn(s - 0.05, 0.0), fn(s + 0.05, 0.0), fn(s + 0.05, 1.0), fn(s - 0.05, 1.0)]).draw(d, fill=iron)
+        for s in (0.12, 0.88):
+            stroke(d, [Tp(s, 0.0), Tp(s, 1.0)], 1.6, lit(iron, 0.4))
+        x, y = L(0.5, 0.0)
+        cel(d, RRect(x - 3.2, y - 0.6, x + 3.2, y + 6.4, 1.2), GOLD, sh=(0.8, 0.0), lw=0.9)
+        stroke(d, arc_pts(x, y - 0.6, 2.0, 2.6, 180, 360, 8), 1.0, ink(GOLD))
+        Ell(x, y + 3.0, 0.8, 1.0).draw(d, fill=ink(GOLD))
+    elif f == 1:
+        shadow(sd, 40, 95, 21, 7.5)
+        Tp, L, R = _vbox(d, 0.24, 0.76, 0.28, 0.72, 0, 48, iron, tones=(0.1, 1.3))
+        Poly([L(0.12, 0.1), L(0.88, 0.1), L(0.88, 0.86), L(0.12, 0.86)]).draw(d, fill=lit(iron, 0.2))
+        stroke(d, [L(0.12, 0.86), L(0.12, 0.1), L(0.88, 0.1)], 0.8, lit(iron, 0.8))
+        stroke(d, [L(0.88, 0.1), L(0.88, 0.86), L(0.12, 0.86)], 0.8, shade(iron, 1.4))
+        x, y = L(0.5, 0.42)
+        cel(d, Ell(x, y, 5.0, 5.4), (200, 202, 216), sh=(1.0, 0.8), lw=0.9)
+        for a in range(0, 360, 45):
+            stroke(d, [(x + 3.0 * math.cos(math.radians(a)), y + 3.2 * math.sin(math.radians(a))),
+                       (x + 4.2 * math.cos(math.radians(a)), y + 4.5 * math.sin(math.radians(a)))], 0.5, (90, 92, 110))
+        cel(d, Ell(x, y, 1.6, 1.6), GOLD, sh=None, lw=0.7)
+        x, y = L(0.78, 0.6)
+        stroke(d, [(x, y - 3), (x, y + 4)], 1.6, GOLD)
+        for s in (0.06, 0.94):
+            x, y = L(s, 0.2)
+            Ell(x, y, 0.9, 0.9).draw(d, fill=lit(iron, 1.0))
+            x, y = L(s, 0.8)
+            Ell(x, y, 0.9, 0.9).draw(d, fill=lit(iron, 1.0))
+    elif f == 2:
+        shadow(sd, 40, 96, 26, 8.5)
+        burlap = (218, 190, 136)
+        _sack(d, 30, 93, 21, 27, burlap, lean=-1.0)
+        _sack(d, 50, 94, 19, 24, shade(burlap, 0.3), lean=1.5)
+        for (x, y) in ((30, 83), (50, 85.5)):
+            cel(d, Ell(x, y, 4.0, 4.0), COIN, sh=(0.9, 0.0), lw=0.8)
+            cel(d, Ell(x, y, 2.2, 2.2), lit(COIN, 0.5), sh=None, line_color=shade(COIN, 1.2), lw=0.5)
+        for (x, y, n) in ((40, 101, 3), (47, 100.5, 1), (33.5, 100, 2)):
+            _coin_stack(d, x, y, n, rx=3.4, ry=1.3, step=1.6)
+        cel(d, Ell(56.5, 101, 3.4, 1.3), COIN, sh=None, lw=0.6)
+    else:
+        shadow(sd, 40, 96, 24, 8)
+        stone = (176, 178, 192)
+        _vbox(d, 0.18, 0.82, 0.3, 0.74, 0, 6, shade(stone, 0.4))
+        Tp, L, R = _vbox(d, 0.22, 0.78, 0.34, 0.7, 6, 50, stone)
+        _stone_courses(d, L, 4, stone, seed=31)
+        _stone_courses(d, R, 4, shade(stone, 1.3), seed=32)
+        x, y = L(0.5, 0.48)
+        door = (150, 154, 176)
+        cel(d, Ell(x, y, 10.4, 11.4), shade(door, 0.6), sh=None, lw=1.1)
+        cel(d, Ell(x - 0.6, y - 0.4, 9.0, 10.0), door, sh=(1.6, 1.2), lw=0.9)
+        for a in range(0, 360, 60):
+            stroke(d, [(x - 0.6, y - 0.4), (x - 0.6 + 6.2 * math.cos(math.radians(a)), y - 0.4 + 6.8 * math.sin(math.radians(a)))],
+                   1.3, GOLD)
+        cel(d, Ell(x - 0.6, y - 0.4, 2.2, 2.4), GOLD, sh=None, lw=0.8)
+        for a in range(0, 360, 40):
+            Ell(x - 0.6 + 8.0 * math.cos(math.radians(a)), y - 0.4 + 8.8 * math.sin(math.radians(a)), 0.7, 0.7).draw(
+                d, fill=lit(door, 1.0))
+
+
+def _sign_parts(d, f, board, icon, sd):
+    """`_sign`'s parts, each inked as before; it inks them round whole and finishes them. Its shadow goes on `sd`."""
+    way = 1 if f in (0, 2) else -1
+
+    def X(x):
+        return 40 + (x - 40) * way
+    post = SIGN_POST
+    iron = IRON
+    shadow(sd, 40, 95, 17, 5.5)
+    px = X(20.5)
+    cel(d, RRect(px - 5.8, 91.5, px + 5.8, 97, 1.6), (164, 166, 182), sh=(1.4, 0.0), lw=1.0)
+    cel(d, Poly([(px - 2.1, 93), (px - 1.8, 23), (px + 1.8, 23), (px + 2.1, 93)]), post, sh=(1.1, 0.0), lw=1.0)
+    cel(d, Ell(px, 20.8, 2.6, 2.6), GOLD, sh=(0.8, 0.8), lw=0.9)
+    # the arm, its brace and its curl
+    ay = 28.0
+    stroke(d, [(X(21), ay), (X(70), ay)], 2.0, iron)
+    stroke(d, [(X(22), 44), (X(40), ay + 0.5)], 1.2, iron)
+    stroke(d, arc_pts(X(26.5), ay + 5.0, 3.2, 3.2, 0, 300, 10) if way > 0 else arc_pts(X(26.5), ay + 5.0, 3.2, 3.2, 180, -120, 10),
+           0.9, iron)
+    cel(d, Ell(X(70), ay, 1.7, 1.7), iron, sh=None, lw=0.8)
+    # the board on its two rings
+    bx0, bx1, by0, by1 = 25.0, 67.0, 33.0, 71.0
+    if way < 0:
+        bx0, bx1 = 80 - bx1, 80 - bx0
+    for x in (bx0 + 6, bx1 - 6):
+        stroke(d, [(x, ay), (x, by0 + 1.5)], 0.8, iron)
+        cel(d, Ell(x, by0 + 0.4, 1.5, 1.5), iron, sh=None, lw=0.7)
+    # its thickness, then its face: a gold rim round the colour
+    cel(d, RRect(bx0 + 1.8, by0 + 1.8, bx1 + 1.8, by1 + 1.8, 3.0), shade(board, 1.6), sh=None, lw=1.1)
+    cel(d, RRect(bx0, by0, bx1, by1, 3.0), GOLD, sh=(1.2, 1.2), lw=1.2)
+    cel(d, RRect(bx0 + 3.0, by0 + 3.0, bx1 - 3.0, by1 - 3.0, 1.6), board, sh=(2.0, 2.0), tone=shade(board, 0.5),
+        line_color=shade(GOLD, 1.6), lw=0.7)
+    stroke(d, [(bx0 + 4.6, by0 + 6.0), (bx0 + 4.6, by0 + 4.6), (bx0 + 9.0, by0 + 4.6)], 0.8, lit(board, 0.7))
+    if f == 3:      # a lamp hung under the arm's end, past the board
+        lx = X(71.5)
+        stroke(d, [(X(70), ay + 1.0), (lx, ay + 6.0)], 0.7, iron)
+        cel(d, Poly([(lx - 3, ay + 6.5), (lx + 3, ay + 6.5), (lx + 2.2, ay + 14), (lx - 2.2, ay + 14)]), CANDLE, sh=(1.0, 0.0),
+            tone=(255, 176, 80), line_color=ink(iron), lw=0.9)
+        cel(d, Poly([(lx - 4, ay + 7), (lx, ay + 4.2), (lx + 4, ay + 7)]), iron, sh=None, lw=0.8)
+    icon(d, (bx0 + bx1) / 2.0 + 0.6, (by0 + by1) / 2.0 + 0.8, 1.4)
+
+
+def _counter_parts(d, f, r):
+    """`_counter`'s parts, each inked as before (a block's way: no ring round it whole)."""
     wood, top_col = COUNTER_WOOD, COUNTER_TOP
     v0, v1 = COUNTER_V
     z1 = COUNTER_H
@@ -5308,6 +6360,93 @@ def _counter(d, f, r):
         stroke(d, [(x - 2.6, y - 0.6), (x + 3.6, y - 1.4)], 0.5, (200, 196, 190))
 
 
+def _table(d, f, r):
+    """A tavern's table: a round one with mugs of beer on it, one with a candle and plates, one with cards and coins
+    between two stools, and a small square one with stools round it. Its top polished, the grain running across it, the
+    pewter catching the light, the whole inked round heavier."""
+    wood = (184, 124, 76)
+    lay = d.sub()
+    _table_parts(lay, f, r, d)
+    if f != 3:
+        top = 67.0
+        for (a, b) in (((24.0, 66.0), (46.0, 62.0)), ((30.0, 71.0), (56.0, 67.6))):
+            _grain(lay, a, b, shade(lit(wood, 0.2), 0.45), 0.4, 0.4, 6)
+        if f == 0:
+            for (x, y) in ((29.6, top - 3.4), (42.6, top - 8.4), (46.6, top - 0.8)):
+                _glint(lay, x, y, 0.5)
+    _done(d, lay, ink(shade(wood, 0.8)), 1.0, rim=1.6)
+    if f == 1:
+        _warmth(d, 40, 56, 9, (255, 200, 110), 0.5)
+
+
+def _keg(d, cx, cy, rx, ry, ln, col):
+    """A barrel lying on its side along the screen, its head toward the left, at (cx, cy)."""
+    hoop = (104, 108, 132)
+    body = Poly(arc_pts(cx - ln / 2.0, cy, rx * 0.36, ry, 90, 270, 10) +
+                [(cx - ln / 2.0 + ln * t, cy - ry * (1.0 + 0.1 * math.sin(math.pi * t))) for t in (0.25, 0.5, 0.75)] +
+                arc_pts(cx + ln / 2.0, cy, rx * 0.36, ry, -90, 90, 10) +
+                [(cx - ln / 2.0 + ln * t, cy + ry * (1.0 + 0.1 * math.sin(math.pi * t))) for t in (0.75, 0.5, 0.25)])
+    cel(d, body, col, sh=(0.0, ry * 0.4), lw=1.2)
+    for t in (0.22, 0.78):
+        x = cx - ln / 2.0 + ln * t
+        stroke(d, arc_pts(x, cy, rx * 0.36, ry * 1.06, -90, 90, 8), 1.6, hoop)
+    cel(d, Ell(cx - ln / 2.0, cy, rx * 0.36, ry), lit(col, 0.5), sh=None, lw=1.0)
+    Ell(cx - ln / 2.0, cy, rx * 0.22, ry * 0.7).draw(d, fill=shade(col, 0.25))
+
+
+def _barrel_prop(d, f, r):
+    """Barrels and kegs: one big barrel with the tally of what was drawn from it chalked on its side, two, a keg lying
+    on a trestle with its tap, a barrel with a mug left on it. The staves' grain, the hoops' iron with a glint, the whole
+    inked round heavier."""
+    oak = (184, 124, 72)
+    lay = d.sub()
+    _barrel_prop_parts(lay, f, r, d)
+    if f in (0, 3):
+        for k in (-0.5, 0.1, 0.55):
+            _grain(lay, (40 + k * 13.0, 64.0 if f == 0 else 66.0), (40 + k * 14.0, 90.0), shade(oak, 0.7), 0.4, 0.35, 5)
+        _glint(lay, 30.6, 68.6 if f == 0 else 71.0, 0.6)
+    if f == 0:      # a tally chalked on it
+        for k in range(4):
+            stroke(lay, [(33.0 + k * 1.6, 77.0), (33.4 + k * 1.6, 82.4)], 0.5, (244, 240, 228))
+        stroke(lay, [(32.0, 81.4), (39.6, 77.4)], 0.5, (244, 240, 228))
+    elif f == 1:
+        _glint(lay, 22.6, 66.0, 0.55)
+        _glint(lay, 42.2, 76.6, 0.5)
+    elif f == 2:
+        _glint(lay, 28.6, 60.0, 0.55)
+    _done(d, lay, ink(shade(oak, 0.8)), 1.0, rim=1.6)
+
+
+COUNTER_WOOD = (156, 98, 62)
+COUNTER_TOP = (204, 150, 96)
+# The counter's box on its cell: the whole of it along x, so cells side by side along x are one
+# counter (TOUCHING_PROPS)
+COUNTER_V = (0.30, 0.70)
+COUNTER_H = 30.0
+
+
+def _counter(d, f, r):
+    """A counter (a tavern's bar, a shop's, a bank's), the whole length of its cell along world x, so counters side by side
+    along x are one long counter, as stalls are a row of shops: dark panelled wood under a polished top, the grain
+    running along the top and a shine on it. Inked as a block is where it runs on into its neighbour (TOUCHING_PROPS): a
+    joint, not an outline, where one cell's meets the next's. Its top is bare, or has mugs and a tap, goods and a pair of
+    scales, a ledger and coins. (Not ringed round whole as the other made things are: a ring across it at every cell was
+    the dark line TOUCHING_PROPS keeps off.)"""
+    _counter_parts(d, f, r)
+    v0, v1 = COUNTER_V
+    z1 = COUNTER_H
+    for (t, k) in ((0.3, 0.5), (0.62, 0.45)):
+        _grain(d, iso(0.02, v0 + t * (v1 - v0), z1), iso(0.98, v0 + t * (v1 - v0), z1), shade(COUNTER_TOP, 0.4), 0.35, 0.4, 8,
+               phase=k * 4.0)
+    stroke(d, [iso(0.12, v0 + 0.16 * (v1 - v0), z1), iso(0.42, v0 + 0.16 * (v1 - v0), z1)], 0.9, lit(COUNTER_TOP, 0.9))
+    if f == 1:
+        x, y = iso(0.5, v0 + 0.25 * (v1 - v0), z1)
+        _glint(d, x - 4.6, y - 17.6, 0.55)
+    elif f == 3:
+        x, y = iso(0.72, v0 + 0.45 * (v1 - v0), z1)
+        _glint(d, x - 1.0, y - 6.4, 0.55)
+
+
 def _bottle(d, x, y, col, k=1.0):
     cel(d, Poly([(x - 0.8 * k, y - 7.4 * k), (x + 0.8 * k, y - 7.4 * k), (x + 0.8 * k, y - 5.4 * k), (x + 2.3 * k, y - 3.8 * k),
                  (x + 2.3 * k, y), (x - 2.3 * k, y), (x - 2.3 * k, y - 3.8 * k), (x - 0.8 * k, y - 5.4 * k)]), col, sh=(0.7 * k, 0.0),
@@ -5358,40 +6497,22 @@ def _shelf_goods(d, f, x, y, i, k, dim):
 
 
 def _shelf(d, f, r):
-    """Tall shelves of goods, built to stand against a wall at the back of a room, whichever: a case
-    near the size of its cell, open on both faces the camera sees, so a row of them along a back wall
-    (the room's low y, open toward its high y) and a column of them down a side wall (its low x,
-    open toward its high x) are each one wall of shelves, the next case covering the side of the
-    last, and the one in the corner shows both. Potions, bolts of cloth, tools, jars and pots."""
+    """Tall shelves of goods, built to stand against a wall at the back of a room, whichever: a case near the size of its
+    cell, open on both faces the camera sees, so a row of them along a back wall (the room's low y, open toward its high
+    y) and a column of them down a side wall (its low x, open toward its high x) are each one wall of shelves, the next
+    case covering the side of the last, and the one in the corner shows both. Potions, bolts of cloth, tools, jars and
+    pots; the wood's grain up its posts, the potions' glass shining, the whole inked round heavier."""
     wood = (150, 100, 64)
-    # as near its cell's edges as a prop may come: a pixel or two short of its diamond's corners
+    lay = d.sub()
+    _shelf_parts(lay, f, r, d)
     u0, u1, v0, v1 = 0.085, 0.915, 0.085, 0.915
-    z1 = SHELF_H
-    Tp, L, R = _iso_box(d, u0, u1, v0, v1, 0, z1, wood)
-    shelves = (0.3, 0.55, 0.8, 0.985)
-    for (fn, dim) in ((L, False), (R, True)):
-        face = shade(wood, 0.2 if not dim else 1.3)
-        # the back of the case, seen through its open front, and the posts at its ends
-        Poly([fn(0.06, 0.07), fn(0.94, 0.07), fn(0.94, 0.985), fn(0.06, 0.985)]).draw(d, fill=shade(face, 1.0))
-        for i, t in enumerate(shelves):
-            stroke(d, [fn(0.06, t), fn(0.94, t)], 1.8, lit(face, 0.3))
-            stroke(d, [fn(0.06, t + 0.012), fn(0.94, t + 0.012)], 0.5, shade(face, 0.7))
-            for k in range(4):
-                x, y = fn(0.16 + 0.68 * k / 3.0, t)
-                _shelf_goods(d, f, x, y - 0.4, i, k, dim)
-        for s_ in (0.0, 0.94):
-            Poly([fn(s_, 0.0), fn(s_ + 0.06, 0.0), fn(s_ + 0.06, 1.0), fn(s_, 1.0)]).draw(d, fill=face)
-        Poly([fn(0.0, 0.0), fn(1.0, 0.0), fn(1.0, 0.07), fn(0.0, 0.07)]).draw(d, fill=face)
-        stroke(d, [fn(0.06, 0.07), fn(0.06, 0.985)], 0.6, shade(face, 1.2))
-        stroke(d, [fn(0.0, 0.07), fn(1.0, 0.07)], 0.6, shade(face, 1.2))
-    # a cornice round its top
-    stroke(d, [Tp(0.03, 0.97), Tp(0.97, 0.97), Tp(0.97, 0.03)], 1.0, lit(wood, 0.9))
-    line = ink(wood)
-    A, B, C, D = iso(u0, v1, z1), iso(u1, v1, z1), iso(u1, v0, z1), iso(u0, v0, z1)
-    A0, B0, C0 = iso(u0, v1, 0), iso(u1, v1, 0), iso(u1, v0, 0)
-    Poly([A, D, C, C0, B0, A0]).draw(d, fill=None, outline=line, width=1.1)
-    for seg in ([A, B], [B, C], [B, B0]):
-        stroke(d, seg, 0.8, line)
+    for (u, v) in ((u0, v1), (u1, v1), (u1, v0)):
+        _grain(lay, iso(u, v, 60.0), iso(u, v, 6.0), lit(wood, 0.4), 0.2, 0.4, 4)
+    if f == 0:      # the potions' glass shines
+        for (s, t) in ((0.16, 0.3), (0.62, 0.55), (0.39, 0.8), (0.84, 0.985)):
+            x, y = iso(u0 + s * (u1 - u0), v1, SHELF_H - t * SHELF_H)
+            Ell(x - 1.0, y - 3.4, 0.5, 1.2).draw(lay, fill=(255, 255, 255))
+    _done(d, lay, ink(shade(wood, 0.8)), 1.0, rim=1.6)
 
 
 def _stone_courses(d, fn, rows, col, s0=0.0, s1=1.0, t0=0.0, t1=1.0, seed=0):
@@ -5416,132 +6537,91 @@ HEARTH_H = 66.0
 
 
 def _hearth(d, f, r):
-    """A stone fireplace standing against the wall at the back of the cell, a fire burning in it,
-    which lights the ground round it in the game (TerrainPainter), so all four are alight: a pot
-    hung over one, a kettle on another, logs stacked beside one, a shield over another's mantel."""
+    """A stone fireplace standing against the wall at the back of the cell, a fire burning in it, which lights the ground
+    round it in the game (TerrainPainter), so all four are alight: its stone in courses lit down its left face, the
+    opening black with soot, the fire on its logs three tones and white at its heart and its light on the hearthstone
+    and the opening's sides, a mantel of oak. A pot hung over one, candles and a kettle on another's mantel, logs
+    stacked beside one, a shield over another's mantel."""
     stone = (178, 170, 166)
     v0, v1 = HEARTH_V
     u0, u1 = 0.1, 0.9
     z1 = HEARTH_H
     shadow(d, 40, 94, 31, 8, a=60)
-    # the hearthstone in front
-    _iso_box(d, 0.14, 0.86, v1 - 0.02, v1 + 0.16, 0, 3, shade(stone, 0.3))
-    Tp, L, R = _iso_box(d, u0, u1, v0, v1, 0, z1, stone, tones=(0.15, 1.2))
-    _stone_courses(d, L, 6, shade(stone, 0.15), seed=11)
-    _stone_courses(d, R, 6, shade(stone, 1.2), seed=12)
-    # the opening, soot black inside, the fire's glow on its floor
+    lay = d.sub()
+    _vbox(lay, 0.14, 0.86, v1 - 0.02, v1 + 0.16, 0, 3, shade(stone, 0.3))
+    Tp, L, R = _vbox(lay, u0, u1, v0, v1, 0, z1, stone, tones=(0.15, 1.3), foot=False)
+    _stone_courses(lay, L, 6, shade(stone, 0.15), seed=11)
+    _stone_courses(lay, R, 6, shade(stone, 1.3), seed=12)
+    stroke(lay, [L(0, 0), L(1, 0), R(1, 0)], 0.9, lit(stone, 0.8))
+    # the opening, soot black inside, the fire's glow on its floor and its sides
     a0, a1, tt = 0.24, 0.76, 0.5
     hole = Poly([L(a0, 1.0), L(a0, tt + 0.08)] + [L(0.5 + (a0 - 0.5) * math.cos(math.radians(a)), tt - 0.06 * math.sin(math.radians(a)))
                                                   for a in range(0, 181, 15)] + [L(a1, tt + 0.08), L(a1, 1.0)])
-    hole.draw(d, fill=(48, 36, 44))
-    Poly([L(a0 + 0.03, 0.94), L(a1 - 0.03, 0.94), L(a1 - 0.03, 1.0), L(a0 + 0.03, 1.0)]).draw(d, fill=(150, 70, 40))
-    hole.draw(d, fill=None, outline=ink(stone), width=1.1)
+    hole.draw(lay, fill=(40, 30, 38))
+    clipped(lay, hole, lambda layer: (Poly([L(a0, 0.86), L(a1, 0.86), L(a1, 1.0), L(a0, 1.0)]).draw(layer, fill=(170, 80, 44)),
+                                      Poly([L(a0, 0.6), L(a0 + 0.08, 0.6), L(a0 + 0.08, 1.0), L(a0, 1.0)]).draw(layer, fill=(120, 60, 44)),
+                                      Poly([L(a1 - 0.08, 0.6), L(a1, 0.6), L(a1, 1.0), L(a1 - 0.08, 1.0)]).draw(layer, fill=(96, 48, 40))))
+    stroke(lay, [L(a0 - 0.02, 1.0), L(a0 - 0.02, tt + 0.08)], 0.9, shade(stone, 1.8))
+    # soot climbing the face over the opening
+    blob(lay, [Ell(*L(0.5, tt - 0.12), 5.0, 3.0), Ell(*L(0.44, tt - 0.2), 3.0, 2.2)], shade(stone, 1.2), sh=None, line=False)
     x, y = L(0.5, 1.0)
     y -= 2.5
     wood = (150, 100, 62)
     for (dx0, dx1, col) in ((-8, 6, wood), (8, -5, shade(wood, 0.3))):
-        cel(d, Limb([(x + dx0, y), (x + dx1, y - 2.4)], [2.0, 2.0], cap=True, cap0=True), col, sh=(0.0, 1.0), lw=1.0)
-    flame(d, x, y + 0.5, 13.0, 21.0, colors=TILE_FIRE, sway=(1.2, -1.0, 1.0, -1.2)[f], flip=(1.0, -1.0, 1.0, -1.0)[f])
-    # the mantel
+        cel(lay, Limb([(x + dx0, y), (x + dx1, y - 2.4)], [2.1, 2.1], cap=True, cap0=True), col, sh=(0.0, 1.0), tone=shade(col, 1.2),
+            line=False)
+        cel(lay, Ell(x + dx0, y, 1.5, 2.0), STUMP_WOOD, sh=None, line=False)
+    _blaze(lay, x, y + 0.5, 13.0, 21.0, (1.2, -1.0, 1.0, -1.2)[f], (1.0, -1.0, 1.0, -1.0)[f])
+    # the mantel, oak, lit along its top
     m0 = 0.36
-    Poly([L(-0.03, m0 - 0.06), L(1.03, m0 - 0.06), L(1.03, m0), L(-0.03, m0)]).draw(d, fill=lit((150, 104, 66), 0.2))
-    stroke(d, [L(-0.03, m0), L(1.03, m0)], 0.8, ink((150, 104, 66)))
-    stroke(d, [L(-0.03, m0 - 0.06), L(1.03, m0 - 0.06)], 0.8, ink((150, 104, 66)))
+    oak = (150, 104, 66)
+    Poly([L(-0.03, m0 - 0.07), L(1.03, m0 - 0.07), L(1.03, m0), L(-0.03, m0)]).draw(lay, fill=oak)
+    stroke(lay, [L(-0.03, m0 - 0.07), L(1.03, m0 - 0.07)], 0.8, lit(oak, 0.8))
+    stroke(lay, [L(-0.03, m0), L(1.03, m0)], 0.7, shade(oak, 1.4))
+    _grain(lay, L(0.05, m0 - 0.035), L(0.95, m0 - 0.035), shade(oak, 0.8), 0.3, 0.35, 8)
     if f == 0:      # a pot on a hook over the fire
         hx, hy = L(0.5, tt + 0.02)
-        stroke(d, [(hx, hy), (hx, hy + 8)], 0.7, (70, 66, 86))
+        stroke(lay, [(hx, hy), (hx, hy + 8)], 0.7, (70, 66, 86))
         pot = (78, 76, 100)
-        cel(d, Poly(arc_pts(hx, hy + 9.5, 5.6, 5.4, 0, 180, 10)), pot, sh=(1.6, 0.0), lw=0.9)
-        cel(d, Ell(hx, hy + 9.5, 5.6, 1.8), lit(pot, 0.5), sh=None, lw=0.8)
+        belly = Poly(arc_pts(hx, hy + 9.5, 5.6, 5.4, 0, 180, 10))
+        belly.draw(lay, fill=pot)
+        _cyl_bands(lay, belly, hx, 5.6, pot)
+        Ell(hx, hy + 9.5, 5.6, 1.8).draw(lay, fill=lit(pot, 0.6))
+        stroke(lay, arc_pts(hx, hy + 9.5, 5.6, 1.8, 0, 180, 8), 0.5, (255, 170, 90))
     elif f == 1:    # candles and a kettle on the mantel
         for s in (0.12, 0.86):
-            x, y = L(s, m0 - 0.06)
-            _candle(d, x, y - 0.4, 0.9)
-        x, y = L(0.5, m0 - 0.06)
-        cel(d, Ell(x, y - 3.4, 4.4, 3.4), (90, 96, 120),
-            sh=(1.0, 0.6), lw=0.8)
-        stroke(d, [(x + 4, y - 4), (x + 7, y - 6.4)], 1.0, (90, 96, 120))
+            x2, y2 = L(s, m0 - 0.07)
+            _candle(lay, x2, y2 - 0.4, 0.9)
+        x2, y2 = L(0.5, m0 - 0.07)
+        cel(lay, Ell(x2, y2 - 3.4, 4.4, 3.4), (90, 96, 120), sh=(1.0, 0.6), hi=(0.6, 0.6), hi_tone=lit((90, 96, 120), 1.0), line=False)
+        stroke(lay, [(x2 + 4, y2 - 4), (x2 + 7, y2 - 6.4)], 1.0, (90, 96, 120))
+        stroke(lay, arc_pts(x2, y2 - 6.4, 2.6, 2.0, 200, 340, 6), 0.6, (60, 64, 84))
     elif f == 2:    # logs stacked beside it
         for (u, v, z) in ((0.92, 0.62, 2.6), (0.98, 0.56, 2.6), (0.95, 0.59, 7.4)):
-            x, y = iso(u, v, z)
-            cel(d, Ell(x, y, 3.2, 2.8), STUMP_WOOD, sh=None, line_color=ink(wood), lw=0.9)
-            Ell(x, y, 1.2, 1.0).draw(d, fill=shade(STUMP_WOOD, 0.6))
+            x2, y2 = iso(u, v, z)
+            cel(lay, Ell(x2, y2, 3.2, 2.8), STUMP_WOOD, sh=None, line_color=shade(wood, 1.0), lw=0.6)
+            stroke(lay, arc_pts(x2, y2, 1.6, 1.4, 0, 360, 8), 0.35, shade(STUMP_WOOD, 0.8))
+            Ell(x2, y2, 0.6, 0.5).draw(lay, fill=shade(STUMP_WOOD, 0.9))
     else:           # a shield over the mantel
-        x, y = L(0.5, 0.17)
-        cel(d, Poly([(x - 6, y - 7), (x + 6, y - 7), (x + 6, y + 1), (x, y + 7), (x - 6, y + 1)]), (190, 52, 60), sh=(1.2, 0.0),
-            regions=[(Poly([(x - 1.2, y - 7), (x + 1.2, y - 7), (x + 1.2, y + 7), (x - 1.2, y + 7)]), GOLD)], lw=1.0)
+        x2, y2 = L(0.5, 0.17)
+        cel(lay, Poly([(x2 - 6, y2 - 7), (x2 + 6, y2 - 7), (x2 + 6, y2 + 1), (x2, y2 + 7), (x2 - 6, y2 + 1)]), (190, 52, 60),
+            sh=(1.4, 0.0), regions=[(Poly([(x2 - 1.2, y2 - 7), (x2 + 1.2, y2 - 7), (x2 + 1.2, y2 + 7), (x2 - 1.2, y2 + 7)]), GOLD)],
+            line_color=shade((190, 52, 60), 1.6), lw=0.6)
+        _glint(lay, x2 - 3.6, y2 - 4.6, 0.6)
+    _done(d, lay, ink(shade(stone, 1.0)), 1.15)
+    _warmth(d, x, y - 7, 15, (255, 170, 90), 0.6, 0.9)
 
 
 def _strongbox(d, f, r):
-    """A bank's: an iron-bound strongbox and its padlock, a safe with its dial, sacks of coin and
-    coin spilled from one, a little vault door on a stone plinth."""
-    iron = (88, 92, 120)
-    wood = (150, 92, 58)
-    if f == 0:
-        shadow(d, 40, 95, 22, 7.5)
-        Tp, L, R = _iso_box(d, 0.2, 0.8, 0.3, 0.7, 0, 22, wood)
-        # its lid, a little proud of it
-        Tp, L2, R2 = _iso_box(d, 0.18, 0.82, 0.28, 0.72, 22, 28, lit(wood, 0.2))
-        for fn in (L, R):
-            for s in (0.12, 0.88):
-                Poly([fn(s - 0.05, 0.0), fn(s + 0.05, 0.0), fn(s + 0.05, 1.0), fn(s - 0.05, 1.0)]).draw(d, fill=iron)
-        for fn in (L2, R2):
-            for s in (0.12, 0.88):
-                Poly([fn(s - 0.05, 0.0), fn(s + 0.05, 0.0), fn(s + 0.05, 1.0), fn(s - 0.05, 1.0)]).draw(d, fill=iron)
-        for s in (0.12, 0.88):
-            stroke(d, [Tp(s, 0.0), Tp(s, 1.0)], 1.6, lit(iron, 0.4))
-        x, y = L(0.5, 0.0)
-        cel(d, RRect(x - 3.2, y - 0.6, x + 3.2, y + 6.4, 1.2), GOLD, sh=(0.8, 0.0), lw=0.9)
-        stroke(d, arc_pts(x, y - 0.6, 2.0, 2.6, 180, 360, 8), 1.0, ink(GOLD))
-        Ell(x, y + 3.0, 0.8, 1.0).draw(d, fill=ink(GOLD))
-    elif f == 1:
-        shadow(d, 40, 95, 21, 7.5)
-        Tp, L, R = _iso_box(d, 0.24, 0.76, 0.28, 0.72, 0, 48, iron, tones=(0.1, 1.3))
-        Poly([L(0.12, 0.1), L(0.88, 0.1), L(0.88, 0.86), L(0.12, 0.86)]).draw(d, fill=lit(iron, 0.2))
-        stroke(d, [L(0.12, 0.86), L(0.12, 0.1), L(0.88, 0.1)], 0.8, lit(iron, 0.8))
-        stroke(d, [L(0.88, 0.1), L(0.88, 0.86), L(0.12, 0.86)], 0.8, shade(iron, 1.4))
-        x, y = L(0.5, 0.42)
-        cel(d, Ell(x, y, 5.0, 5.4), (200, 202, 216), sh=(1.0, 0.8), lw=0.9)
-        for a in range(0, 360, 45):
-            stroke(d, [(x + 3.0 * math.cos(math.radians(a)), y + 3.2 * math.sin(math.radians(a))),
-                       (x + 4.2 * math.cos(math.radians(a)), y + 4.5 * math.sin(math.radians(a)))], 0.5, (90, 92, 110))
-        cel(d, Ell(x, y, 1.6, 1.6), GOLD, sh=None, lw=0.7)
-        x, y = L(0.78, 0.6)
-        stroke(d, [(x, y - 3), (x, y + 4)], 1.6, GOLD)
-        for s in (0.06, 0.94):
-            x, y = L(s, 0.2)
-            Ell(x, y, 0.9, 0.9).draw(d, fill=lit(iron, 1.0))
-            x, y = L(s, 0.8)
-            Ell(x, y, 0.9, 0.9).draw(d, fill=lit(iron, 1.0))
-    elif f == 2:
-        shadow(d, 40, 96, 26, 8.5)
-        burlap = (218, 190, 136)
-        _sack(d, 30, 93, 21, 27, burlap, lean=-1.0)
-        _sack(d, 50, 94, 19, 24, shade(burlap, 0.3), lean=1.5)
-        for (x, y) in ((30, 83), (50, 85.5)):
-            cel(d, Ell(x, y, 4.0, 4.0), COIN, sh=(0.9, 0.0), lw=0.8)
-            cel(d, Ell(x, y, 2.2, 2.2), lit(COIN, 0.5), sh=None, line_color=shade(COIN, 1.2), lw=0.5)
-        for (x, y, n) in ((40, 101, 3), (47, 100.5, 1), (33.5, 100, 2)):
-            _coin_stack(d, x, y, n, rx=3.4, ry=1.3, step=1.6)
-        cel(d, Ell(56.5, 101, 3.4, 1.3), COIN, sh=None, lw=0.6)
-    else:
-        shadow(d, 40, 96, 24, 8)
-        stone = (176, 178, 192)
-        _iso_box(d, 0.18, 0.82, 0.3, 0.74, 0, 6, shade(stone, 0.4))
-        Tp, L, R = _iso_box(d, 0.22, 0.78, 0.34, 0.7, 6, 50, stone)
-        _stone_courses(d, L, 4, stone, seed=31)
-        _stone_courses(d, R, 4, shade(stone, 1.3), seed=32)
-        x, y = L(0.5, 0.48)
-        door = (150, 154, 176)
-        cel(d, Ell(x, y, 10.4, 11.4), shade(door, 0.6), sh=None, lw=1.1)
-        cel(d, Ell(x - 0.6, y - 0.4, 9.0, 10.0), door, sh=(1.6, 1.2), lw=0.9)
-        for a in range(0, 360, 60):
-            stroke(d, [(x - 0.6, y - 0.4), (x - 0.6 + 6.2 * math.cos(math.radians(a)), y - 0.4 + 6.8 * math.sin(math.radians(a)))],
-                   1.3, GOLD)
-        cel(d, Ell(x - 0.6, y - 0.4, 2.2, 2.4), GOLD, sh=None, lw=0.8)
-        for a in range(0, 360, 40):
-            Ell(x - 0.6 + 8.0 * math.cos(math.radians(a)), y - 0.4 + 8.8 * math.sin(math.radians(a)), 0.7, 0.7).draw(
-                d, fill=lit(door, 1.0))
+    """A bank's: an iron-bound strongbox and its padlock, a safe with its dial, sacks of coin and coin spilled from one, a
+    little vault door on a stone plinth; each a solid lit on its left, the gold and steel catching the light, the whole
+    inked round heavier."""
+    lay = d.sub()
+    _strongbox_parts(lay, f, r, d)
+    _done(d, lay, ink((88, 92, 120)), 1.05, rim=1.6)
+    for (x, y, k) in (((38.4, 74.4, 0.7), (24.0, 72.0, 0.55)), ((34.0, 60.6, 0.7), (26.0, 46.0, 0.6)),
+                      ((28.4, 81.6, 0.7), (39.0, 94.0, 0.6)), ((30.8, 62.0, 0.7),))[f]:
+        _glint(d, x, y, k)
 
 
 # ---------------------------------------------------------------------------
@@ -5714,47 +6794,59 @@ def _iron_fence(d, f, r):
 
 
 def _cauldron(d, f, r):
-    """A witch's cauldron on its fire, out in the Hollow's briars, which lights the ground round it
-    green in the game (TerrainPainter): a pot on three legs, one hung from a tripod, one on stones
-    over its embers with a ladle in it, one boiling over. The brew is the green its light is."""
+    """A witch's cauldron on its fire, out in the Hollow's briars, which lights the ground round it green in the game
+    (TerrainPainter): a pot of black iron, round and lit down its left, its rim catching the light, the brew in it
+    glowing the green its light is, bubbles rising and steam curling off it. One stands on three legs, one hangs from a
+    tripod, one sits on stones over its embers with a ladle in it, one boils over."""
     pot = (70, 66, 92)
     stone = (150, 146, 150)
-    shadow(d, 40, 95, 20, 7)
+    shadow(d, 40, 95.5, 20, 7)
+    lay = d.sub()
     if f == 1:
         pole = (128, 92, 60)
         for (x, y) in ((22.5, 96.5), (57.5, 96.5)):
-            cel(d, Limb([(40, 50), (x, y)], [1.1, 1.3]), pole, sh=None, lw=0.9)
+            cel(lay, Limb([(40, 50), (x, y)], [1.1, 1.3]), pole, sh=(0.6, 0.0), line=False)
     if f == 2:
         for a in (200, 250, 290, 340):
             x, y = 40 + 15.5 * math.cos(math.radians(a)), 92 + 5.6 * math.sin(math.radians(a))
-            cel(d, _boulder(x, y, 4.0, 3.0, 700 + a), stone, sh=(1.1, 0.9), lw=0.9)
-    # the fire under it
-    flame(d, 40, 94.5, 17.0, 14.0 if f != 3 else 18.0, colors=TILE_FIRE, sway=(1.0, -1.0, 0.8, 1.4)[f], flip=(1.0, -1.0, 1.0, -1.0)[f])
+            cel(lay, _boulder(x, y, 4.0, 3.0, 700 + a), stone, sh=(1.1, 0.9), tone=shade(stone, 1.2), hi=(0.5, 0.5),
+                hi_tone=lit(stone, 0.5), line=False)
+    if f in (1, 2):
+        _done(d, lay, ink(shade(pot, 0.5)), 1.15)
+    _blaze(d, 40, 94.5, 17.0, 14.0 if f != 3 else 18.0, (1.0, -1.0, 0.8, 1.4)[f], (1.0, -1.0, 1.0, -1.0)[f], lw=0.8)
+    lay = d.sub()
     cy = (72.0, 66.0, 74.0, 70.0)[f]
     rx = (13.0, 11.5, 12.5, 14.0)[f]
     if f in (0, 3):
         for (x0, x1) in ((30.5, 27.0), (49.5, 53.0)):
-            cel(d, Limb([(x0, cy + 8), (x1, 95.5)], [1.4, 1.2]), pot, sh=None, lw=0.8)
+            cel(lay, Limb([(x0, cy + 8), (x1, 95.5)], [1.5, 1.2]), pot, sh=(0.6, 0.0), line=False)
     if f == 1:
-        stroke(d, [(40, 51), (40, cy - 9)], 0.9, (60, 58, 70))
-        stroke(d, arc_pts(40, cy - 1.0, rx * 0.8, 7.5, 190, 350, 8), 0.9, pot)
-    # the pot's belly, its rim, and the brew in it
-    belly = Poly(arc_pts(40, cy, rx, rx * 0.95, 0, 180, 16))
-    cel(d, belly, pot, sh=(rx * 0.28, 0.0), hi=(1.2, 0.0), hi_tone=lit(pot, 0.5), lw=1.2)
-    cel(d, Ell(40, cy, rx, rx * 0.32), lit(pot, 0.4), sh=None, lw=1.0)
-    Ell(40, cy + 0.3, rx - 2.2, rx * 0.32 - 1.0).draw(d, fill=BREW)
-    Ell(40 - rx * 0.25, cy - 0.2, (rx - 2.2) * 0.45, (rx * 0.32 - 1.0) * 0.5).draw(d, fill=lit(BREW, 0.5))
-    # bubbles rising out of it
+        stroke(lay, [(40, 51), (40, cy - 9)], 0.9, (60, 58, 70))
+        stroke(lay, arc_pts(40, cy - 1.0, rx * 0.8, 7.5, 190, 350, 8), 0.9, pot)
+    belly = Poly(arc_pts(40, cy, rx, rx * 0.95, 0, 180, 18))
+    belly.draw(lay, fill=pot)
+    _cyl_bands(lay, belly, 40, rx, pot, tones=(lit(pot, 1.0), shade(pot, 0.5), shade(pot, 1.0)))
+    Ell(40 - rx * 0.45, cy + rx * 0.5, rx * 0.16, rx * 0.22).draw(lay, fill=lit(pot, 1.6))
+    stroke(lay, arc_pts(40, cy + rx * 0.2, rx * 0.98, rx * 0.36, 15, 165, 12), 0.9, shade(pot, 0.9))
+    Ell(40, cy, rx, rx * 0.32).draw(lay, fill=lit(pot, 0.5))
+    stroke(lay, arc_pts(40, cy, rx, rx * 0.32, 185, 270, 6), 0.9, lit(pot, 1.6))
+    Ell(40, cy + 0.3, rx - 2.2, rx * 0.32 - 1.0).draw(lay, fill=BREW)
+    Ell(40 - rx * 0.22, cy - 0.1, (rx - 2.2) * 0.5, (rx * 0.32 - 1.0) * 0.55).draw(lay, fill=lit(BREW, 0.6))
+    if f == 2:      # a ladle in it
+        cel(lay, Limb([(45.0, cy + 0.5), (55.0, cy - 13.0)], [1.0, 0.9]), (150, 112, 72), sh=(0.4, 0.0), line=False)
+    if f == 3:      # boiling over: brew down its side
+        for x in (33.5, 45.0):
+            cel(lay, Limb([(x, cy + 1.0), (x + 0.4, cy + 6.0)], [1.5, 1.1]), BREW, sh=None, line_color=shade(BREW, 1.0), lw=0.45)
+    _done(d, lay, ink(shade(pot, 0.5)), 1.15)
+    _smoke(d, 40, cy - 9, 2, col=(200, 236, 190), a=78, k=0.85, lean=(1.0, -1.0, 1.0, -1.0)[f])
     for (x, y, k) in (((35.0, cy - 4.0, 1.3), (43.5, cy - 7.5, 1.0), (39.0, cy - 11.0, 0.8)),
                       ((42.0, cy - 4.5, 1.2), (36.5, cy - 8.0, 0.9), (41.0, cy - 12.5, 0.7)),
                       ((37.0, cy - 3.6, 1.1), (44.0, cy - 6.5, 0.9), (40.0, cy - 10.5, 0.8)),
                       ((34.0, cy - 5.0, 1.5), (44.0, cy - 8.0, 1.2), (38.5, cy - 13.0, 1.0)))[f]:
-        cel(d, Ell(x, y, 1.8 * k, 1.8 * k), BREW, sh=None, hi=(0.5, 0.5), hi_tone=lit(BREW, 0.8), line_color=shade(BREW, 1.0), lw=0.5)
-    if f == 2:      # a ladle in it
-        cel(d, Limb([(45.0, cy + 0.5), (55.0, cy - 13.0)], [0.9, 0.9]), (150, 112, 72), sh=None, lw=0.8)
-    if f == 3:      # boiling over: brew down its side
-        for x in (33.5, 45.0):
-            cel(d, Limb([(x, cy + 1.0), (x + 0.4, cy + 5.5)], [1.4, 1.0]), BREW, sh=None, line_color=shade(BREW, 1.0), lw=0.5)
+        cel(d, Ell(x, y, 1.9 * k, 1.9 * k), BREW, sh=None, hi=(0.5, 0.5), hi_tone=lit(BREW, 0.9), line_color=shade(BREW, 1.1),
+            lw=0.45)
+        Ell(x - 0.6 * k, y - 0.6 * k, 0.5 * k, 0.5 * k).draw(d, fill=(240, 255, 230))
+    _warmth(d, 40, cy + 1, 13, BREW, 0.55, 0.7)
 
 
 # ---------------------------------------------------------------------------
@@ -6158,31 +7250,53 @@ def _nest(d, f, r):
 
 
 def _lightning_rod(d, f, r):
-    """A lightning rod, the Aerie's road light: a brass rod on a stone foot, a crackle of pale blue light jumping
-    from its point, which lights the ground round it in the game (TerrainPainter). One has brass coils wound on it,
-    one a brass ball under its point, one a little vane; the crackle jumps another way from each."""
-    shadow(d, 40, 95, 11, 4.6)
-    _iso_box(d, 0.34, 0.66, 0.34, 0.66, 0, 7, ROD_STONE)
-    cel(d, RRect(36.4, 79.5, 43.6, 85.5, 1.2), shade(ROD_BRASS, 0.3), sh=(1.0, 0.0), lw=0.9)
-    cel(d, Poly([(38.6, 82), (39.5, 30), (40.5, 30), (41.4, 82)]), ROD_BRASS, sh=(0.7, 0.0), lw=0.9)
-    stroke(d, [(39.6, 78), (39.9, 34)], 0.6, lit(ROD_BRASS, 0.6))
-    cel(d, Poly([(39.0, 31), (40, 20), (41.0, 31)]), lit(ROD_BRASS, 0.3), sh=None, lw=0.8)
-    if f == 1:      # coils wound on it
-        for y in (52.0, 55.5, 59.0, 62.5):
-            cel(d, Ell(40, y, 3.2, 1.3), shade(ROD_BRASS, 0.2), sh=None, lw=0.7)
+    """A lightning rod, the Aerie's road light: a rod of brass, lit down its left, on a foot of stone corner on, a copper
+    lead from its foot to a stake in the ground, a crackle of pale blue light jumping from its point, which lights the
+    ground round it in the game (TerrainPainter), its glow laid on the rod. One has glass insulators on it, one a brass
+    ball under its point, one a little vane; the crackle jumps another way from each."""
+    brass = ROD_BRASS
+    shadow(d, 40, 95.5, 12, 5)
+    lay = d.sub()
+    Tp, L, R = _vbox(lay, 0.34, 0.66, 0.34, 0.66, 0, 7.5, ROD_STONE)
+    _chip(lay, *L(0.3, 0.1), 0.8, ROD_STONE)
+    _chip(lay, *R(0.7, 0.15), 0.8, shade(ROD_STONE, 1.0), -1)
+    _vcyl(lay, 40, 85.6, 3.8, 3.6, shade(brass, 0.3), ry=1.6)
+    rod = Poly([(37.6, 83.0), (38.7, 30.5), (41.3, 30.5), (42.4, 83.0)])
+    rod.draw(lay, fill=brass)
+    _cyl_bands(lay, rod, 40, 2.4, brass, tones=(lit(brass, 0.9), lit(brass, 0.15), shade(brass, 0.8)))
+    cel(lay, Poly([(38.9, 31.5), (40, 19.5), (41.1, 31.5)]), lit(brass, 0.35), sh=(0.5, 0.0), line=False)
+    # the copper lead wound down it to a stake
+    copper = (206, 112, 66)
+    for y in (74.0, 77.0, 80.0):
+        stroke(lay, arc_pts(40, y, 2.6, 1.0, 0, 180, 6), 0.8, copper)
+    stroke(lay, [(42.4, 80.6), (46.0, 87.0), (52.0, 93.0)], 0.8, copper)
+    stroke(lay, [(52.0, 93.0), (52.0, 96.4)], 1.4, (92, 88, 106))
+    if f == 1:      # glass insulators
+        for y in (50.0, 60.0, 70.0):
+            cel(lay, Ell(40, y, 3.6, 1.5), (176, 222, 236), sh=(0.0, 0.6), tone=(110, 170, 196), line_color=(70, 110, 140), lw=0.4)
+            Ell(38.6, y - 0.4, 0.9, 0.4).draw(lay, fill=(240, 252, 255))
     elif f == 2:    # a brass ball under its point
-        cel(d, Ell(40, 36.5, 3.6, 3.6), ROD_BRASS, sh=(1.0, 1.0), hi=(0.8, 0.8), hi_tone=lit(ROD_BRASS, 0.8), lw=0.9)
+        cel(lay, Ell(40, 36.5, 3.8, 3.8), brass, sh=(1.2, 1.2), tone=shade(brass, 1.2), hi=(0.8, 0.8), hi_tone=lit(brass, 0.9),
+            line=False)
+        _glint(lay, 38.6, 35.0, 0.7)
     elif f == 3:    # a little vane
-        cel(d, Poly([(40.6, 44.0), (49.0, 41.5), (47.5, 44.5), (49.0, 47.5), (40.6, 46.5)]), shade(ROD_BRASS, 0.15), sh=None,
-            lw=0.8)
-    # the crackle at its point: a soft glow, and a zigzag of light with a white core
-    Ell(40, 20, 7.5, 7.5).draw(d, fill=LIGHTNING + (90,))
-    Ell(40, 20, 3.6, 3.6).draw(d, fill=LIGHTNING + (170,))
+        cel(lay, Poly([(40.6, 44.0), (49.4, 41.5), (47.8, 44.6), (49.4, 47.8), (40.6, 46.6)]), shade(brass, 0.15), sh=(0.0, 0.8),
+            tone=shade(brass, 1.0), line=False)
+        stroke(lay, [(40.6, 45.3), (49.0, 44.6)], 0.4, shade(brass, 1.8))
+    _done(d, lay, ink(shade(brass, 0.8)), 0.85)
+    # the crackle at its point, and its glow on the rod
+    _warmth(d, 40, 21, 14, LIGHTNING, 0.6, 1.0)
+    Ell(40, 20, 6.0, 6.0).draw(d, fill=LIGHTNING + (96,))
+    Ell(40, 20, 3.4, 3.4).draw(d, fill=LIGHTNING + (190,))
     arcs = (((40, 20), (44.5, 15.5), (42.5, 13.0), (47.5, 8.5)), ((40, 20), (35.5, 15.0), (37.5, 12.5), (33.0, 8.0)),
             ((40, 20), (43.5, 14.0), (39.5, 11.5), (42.0, 6.0)), ((40, 20), (36.0, 16.0), (39.0, 13.5), (35.5, 9.5)))[f]
-    stroke(d, list(arcs), 1.5, LIGHTNING)
-    stroke(d, list(arcs), 0.6, (255, 255, 255))
-    Ell(40, 20, 1.5, 1.5).draw(d, fill=(255, 255, 255))
+    small = (((40, 20), (36.4, 17.2), (34.6, 18.6)), ((40, 20), (43.8, 17.8), (45.4, 19.0)),
+             ((40, 20), (36.6, 17.6), (35.0, 15.2)), ((40, 20), (44.0, 17.0), (46.0, 18.4)))[f]
+    stroke(d, list(arcs), 1.8, LIGHTNING)
+    stroke(d, list(arcs), 0.7, (255, 255, 255))
+    stroke(d, list(small), 1.1, LIGHTNING)
+    stroke(d, list(small), 0.45, (255, 255, 255))
+    Ell(40, 20, 1.8, 1.8).draw(d, fill=(255, 255, 255))
 
 
 # ---------------------------------------------------------------------------
@@ -6378,73 +7492,77 @@ def _paddy(d, f, r):
 
 
 def _torii(d, f, r):
-    """A torii, square to the eye, the tallest prop a cell allows: two vermilion posts on black feet, the lower lintel
-    through them with its ends standing out, a strut between it and the upper lintel, which is a vermilion beam under
-    a black cap swept up at both ends. One has a straw rope hung under its lower lintel with paper zigzags, one a
-    plaque on its strut, one a little moss on its feet; all of them a gate from a screen away."""
-    shadow(d, 40, 95, 24, 5.0)
+    """A torii, square to the eye, the tallest prop a cell allows: two vermilion posts on black feet, each lit down its
+    left and in shade down its right, the lower lintel through them with its ends standing out, a strut between it and
+    the upper lintel, which is a vermilion beam under a black cap swept up at both ends. One has a straw rope hung under
+    its lower lintel with paper zigzags, one a plaque on its strut, one a little moss on its feet; all of them a gate from
+    a screen away, inked round heavier."""
+    lay = d.sub()
+    _torii_parts(lay, f, r, d)
     for px in (26.0, 54.0):
-        cel(d, Poly([(px - 3.1, 96.5), (px - 2.6, 24), (px + 2.6, 24), (px + 3.1, 96.5)]), VERMILION, sh=(1.7, 0.0), lw=1.1)
-        cel(d, Poly([(px - 3.6, 97.5), (px - 3.3, 88), (px + 3.3, 88), (px + 3.6, 97.5)]), TORII_BLACK, sh=(1.4, 0.0), lw=1.0)
-        if f == 3:
-            blob(d, [Ell(px - 1.6, 89.5, 2.6, 1.8), Ell(px + 1.4, 91.0, 2.2, 1.5)], (110, 150, 80), sh=(0.6, 0.6), lw=0.7)
-    # the lower lintel, its ends standing out past the posts
-    cel(d, RRect(16.5, 33.0, 63.5, 37.6, 0.8), VERMILION, sh=(0.0, 1.2), lw=1.0)
-    # the strut between the lintels, or a plaque on it
-    if f == 2:
-        cel(d, RRect(34.5, 22.5, 45.5, 33.5, 0.8), TORII_BLACK, sh=None, lw=0.9)
-        cel(d, RRect(36.2, 24.2, 43.8, 31.8, 0.5), (66, 52, 58), sh=None, line_color=GOLD, lw=0.8)
-        for yy in (26.0, 28.2, 30.4):
-            stroke(d, [(38.2, yy), (41.8, yy)], 0.8, GOLD)
-    else:
-        cel(d, RRect(37.6, 22.5, 42.4, 33.5, 0.5), VERMILION, sh=(1.0, 0.0), lw=0.9)
-    # the upper lintel: a vermilion beam, and the black cap over it swept up at both ends
-    cel(d, RRect(17.0, 19.8, 63.0, 24.6, 0.6), VERMILION, sh=(0.0, 1.2), lw=1.0)
-    top_edge = [(8.5, 10.5), (14.0, 14.2), (22.0, 15.8), (40.0, 16.6), (58.0, 15.8), (66.0, 14.2), (71.5, 10.5)]
-    low_edge = [(69.5, 15.0), (64.0, 18.4), (40.0, 20.4), (16.0, 18.4), (10.5, 15.0)]
-    cel(d, Poly(top_edge + low_edge), TORII_BLACK, sh=None, lw=1.0)
-    stroke(d, [(14.5, 15.0), (40.0, 17.4), (65.5, 15.0)], 0.7, lit(TORII_BLACK, 0.6))
-    if f == 1:
-        # a straw rope hung under the lower lintel, and its white paper zigzags
-        rope = [(x, 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0)) for x in (23.0, 28.0, 34.0, 40.0, 46.0, 52.0, 57.0)]
-        cel(d, Limb(rope, [1.8] * len(rope), cap=True, cap0=True), SHIMENAWA, sh=(0.0, 0.6), lw=0.8)
-        for x in (31.0, 40.0, 49.0):
-            y = 39.4 + 3.4 * math.sin(math.pi * (x - 23.0) / 34.0) + 1.4
-            cel(d, Poly([(x - 1.4, y), (x + 1.2, y), (x - 0.2, y + 2.4), (x + 1.4, y + 2.4), (x - 0.4, y + 5.0), (x - 1.8, y + 5.0),
-                         (x - 0.6, y + 2.6), (x - 2.0, y + 2.6)]), (250, 250, 246), sh=None, lw=0.6)
+        post = Poly([(px - 2.1, 87.5), (px - 1.6, 38.0), (px + 1.6, 38.0), (px + 2.1, 87.5)])
+        clipped(lay, post, lambda layer, px=px: (
+            Poly([(px + 0.4, 30), (px + 4, 30), (px + 4, 90), (px + 0.4, 90)]).draw(layer, fill=shade(VERMILION, 0.55)),
+            Poly([(px - 1.4, 30), (px - 0.7, 30), (px - 0.7, 90), (px - 1.4, 90)]).draw(layer, fill=lit(VERMILION, 0.6))))
+    stroke(lay, [(17.4, 33.6), (62.6, 33.6)], 0.6, lit(VERMILION, 0.6))
+    stroke(lay, [(17.8, 20.4), (62.2, 20.4)], 0.6, lit(VERMILION, 0.6))
+    _done(d, lay, ink(shade(TORII_BLACK, 0.4)), 1.05, rim=1.6)
 
 
 def _stone_lantern(d, f, r):
-    """A stone lantern on its post, the Shogunate's road light: a square foot, a round post, a platform, the fire-box
-    with its window lit warm, a roof like a broad hat with its corners turned up, and a jewel on top; it lights the
-    ground round it in the game (TerrainPainter). One has moss on its roof, one a taller post, one a fire-box of two
-    windows. Set out at even steps (Tile.StoneLantern.variantAt)."""
+    """A stone lantern on its post, the Shogunate's road light, each part a solid of grey stone lit on its left: a square
+    foot corner on, a round post with its rings, a platform, the fire-box with its window lit warm on both faces we see,
+    a roof like a broad hat, its corners turned up and its eaves in shade, and the jewel on top. It lights the ground round
+    it in the game (TerrainPainter). One has moss on its roof, one a taller post, one a fire-box of two windows a face,
+    one a little dish of offerings at its foot. Set out at even steps (Tile.StoneLantern.variantAt)."""
     stone = LANTERN_STONE
-    shadow(d, 40, 95, 12, 4.6)
+    shadow(d, 40, 95.5, 13, 5)
+    lay = d.sub()
     tall = 6.0 if f == 2 else 0.0
-    _iso_box(d, 0.35, 0.65, 0.35, 0.65, 0, 6, stone)
-    cel(d, Poly([(36.6, 87), (37.2, 64 - tall), (42.8, 64 - tall), (43.4, 87)]), stone, sh=(1.6, 0.0), lw=1.0)
+    Tp, L, R = _vbox(lay, 0.35, 0.65, 0.35, 0.65, 0, 6, stone)
+    _chip(lay, *L(0.7, 0.2), 0.8, stone)
+    _vcyl(lay, 40, 85.4, 3.6, 21.0 + tall, stone)
     for y in (78.0, 70.0 - tall * 0.5):
-        stroke(d, [(37.0, y), (43.0, y)], 0.7, shade(stone, 0.7))
-    py = 64 - tall
-    cel(d, Poly([(31.5, py), (48.5, py), (46.5, py - 4.0), (33.5, py - 4.0)]), stone, sh=(2.0, 0.0), lw=1.0)
-    # the fire-box: its frame of stone, its window (or two) lit
-    by = py - 4.0
-    cel(d, RRect(33.8, by - 15.0, 46.2, by, 0.6), shade(stone, 0.12), sh=(2.0, 0.0), lw=1.0)
-    wins = ((35.6, 40.0), (40.0, 44.4)) if f == 3 else ((36.4, 43.6),)
-    for (a, b) in wins:
-        Poly([(a, by - 2.0), (b, by - 2.0), (b, by - 12.0), (a, by - 12.0)]).draw(d, fill=LANTERN_GLOW)
-        Ell((a + b) / 2.0 - 0.6, by - 7.4, (b - a) * 0.22, 2.6).draw(d, fill=(255, 246, 214))
-    # the roof: a broad hat with its corners turned up, and the jewel on it
-    ry = by - 15.0
-    roof = Poly([(24.0, ry - 1.0), (28.5, ry + 1.4), (40.0, ry + 2.2), (51.5, ry + 1.4), (56.0, ry - 1.0), (49.5, ry - 4.6),
+        stroke(lay, arc_pts(40, y, 3.6, 1.4, 10, 170, 8), 0.7, shade(stone, 1.4))
+    z = 30.5 + tall
+    _vbox(lay, 0.31, 0.69, 0.31, 0.69, z, z + 4.0, stone)
+    Tp, L, R = _vbox(lay, 0.35, 0.65, 0.35, 0.65, z + 4.0, z + 16.5, shade(stone, 0.1))
+    wins = ((0.14, 0.44), (0.56, 0.86)) if f == 3 else ((0.22, 0.78),)
+    for fn, dim in ((L, 0.0), (R, 0.45)):
+        for (a, b) in wins:
+            w = Poly([fn(a, 0.18), fn(b, 0.18), fn(b, 0.84), fn(a, 0.84)])
+            w.draw(lay, fill=shade(LANTERN_GLOW, dim))
+            if dim == 0.0:
+                x, y = fn((a + b) / 2.0, 0.55)
+                Ell(x - 0.4, y, (b - a) * 3.2, 2.8).draw(lay, fill=(255, 248, 220))
+    # the roof: a broad hat with its corners turned up, its eaves in shade under it
+    ry = 92.0 - (z + 16.5) + 0.5
+    eave = Poly([(23.4, ry - 0.6), (28.5, ry + 2.6), (40.0, ry + 4.4), (51.5, ry + 2.6), (56.6, ry - 0.6), (40, ry + 1.2)])
+    eave.draw(lay, fill=shade(stone, 1.6))
+    roof = Poly([(23.4, ry - 1.0), (28.5, ry + 1.6), (40.0, ry + 2.8), (51.5, ry + 1.6), (56.6, ry - 1.0), (49.5, ry - 4.6),
                  (43.0, ry - 8.6), (37.0, ry - 8.6), (30.5, ry - 4.6)])
-    cel(d, roof, stone, sh=(2.6, 0.0), hi=(1.0, 1.0), hi_tone=lit(stone, 0.4), lw=1.1)
+    roof.draw(lay, fill=stone)
+    clipped(lay, roof, lambda layer: (Poly([(40, ry - 9), (60, ry - 9), (60, ry + 4), (40, ry + 4)]).draw(layer, fill=shade(stone, 1.1)),
+                                      Poly([(22, ry - 1.4), (30.5, ry - 5.0), (37.0, ry - 9.0), (39.0, ry - 9.0), (31.5, ry - 3.4),
+                                            (24.5, ry + 0.4)]).draw(layer, fill=lit(stone, 0.6))))
+    stroke(lay, [(40, ry - 8.4), (40, ry + 2.6)], 0.5, shade(stone, 1.6))
     if f == 1:
-        blob(d, [Ell(33.5, ry - 4.2, 5.0, 2.0), Ell(40.0, ry - 6.8, 4.6, 1.8), Ell(46.5, ry - 3.4, 3.6, 1.5)], (112, 160, 84),
-             sh=(0.6, 0.6), lw=0.7)
-    cel(d, Ell(40.0, ry - 11.0, 2.6, 2.6), stone, sh=(0.8, 0.8), lw=0.9)
-    cel(d, Poly([(38.6, ry - 12.6), (40.0, ry - 16.0), (41.4, ry - 12.6)]), stone, sh=None, lw=0.8)
+        blob(lay, [Ell(33.5, ry - 4.2, 5.0, 2.0), Ell(40.0, ry - 6.8, 4.6, 1.8), Ell(46.5, ry - 3.4, 3.6, 1.5)], (112, 160, 84),
+             sh=(0.6, 0.6), lw=0.5)
+        for (x, y) in ((32.4, ry - 5.0), (38.6, ry - 7.6)):
+            Ell(x, y, 1.6, 0.6).draw(lay, fill=lit((112, 160, 84), 0.7))
+    cel(lay, Ell(40.0, ry - 11.0, 2.8, 2.6), stone, sh=(0.9, 0.9), tone=shade(stone, 1.2), hi=(0.5, 0.5), hi_tone=lit(stone, 0.8),
+        line=False)
+    cel(lay, Poly([(38.4, ry - 12.6), (40.0, ry - 16.2), (41.6, ry - 12.6)]), stone, sh=(0.6, 0.0), tone=shade(stone, 1.2),
+        line=False)
+    if f == 0:      # a little dish of offerings at its foot: two oranges and a coin
+        x, y = iso(0.78, 0.62, 0)
+        cel(lay, Ell(x, y, 4.6, 1.8), (196, 60, 52), sh=(0.0, 0.6), line=False)
+        for (dx, c) in ((-1.4, (255, 160, 60)), (1.6, (255, 160, 60))):
+            cel(lay, Ell(x + dx, y - 1.8, 1.8, 1.7), c, sh=(0.5, 0.5), hi=(0.4, 0.4), hi_tone=lit(c, 0.8), line=False)
+    _done(d, lay, ink(shade(stone, 1.0)), 1.15)
+    x, y = L(0.5, 0.5)
+    _warmth(d, x + 2, y, 12, LANTERN_GLOW, 0.5)
 
 
 def _shoji(d, f, r):
@@ -6669,71 +7787,198 @@ def _rooftop(d, f, r):
     base_line(d, ink(shade(TOWER_GLASS, 0.9)))
 
 
+def _neon_tube(d, pts, col, w=1.7, closed=False):
+    """A tube of neon through `pts`: its colour, a white-hot core down it."""
+    if closed:
+        pts = list(pts) + [pts[0]]
+    stroke(d, pts, w, col)
+    stroke(d, pts, w * 0.36, mix(col, (255, 255, 255), 0.75))
+
+
 def _neon_sign(d, f, r):
-    """A neon sign on its post (Tile.NeonSign): a dark panel on a slim steel post, a tube of its colour round its edge and
-    bars of writing in it, magenta, cyan, amber or green by its variant, which is the colour of its light in the game too
-    (TerrainPainter). Set out at even steps (down a pass, against a shop's faces), so its variant is scattered."""
+    """A neon sign on its post (Tile.NeonSign), magenta, cyan, amber or green by its variant, which is the colour of its
+    light in the game too (TerrainPainter): a panel framed in dark steel, its face the tube's colour washes, square to
+    the eye, the tube bent round its edge and into a picture (a cocktail glass, an arrow, a steaming cup, a cross), each tube
+    white-hot down its middle; a slim post with a cable down it on a bolted foot. The green one's last letter is out. Set
+    out at even steps (down a pass, against a shop's faces), so its variant is scattered."""
     col = NEON_SIGNS[f]
-    shadow(d, 40, 95, 10, 4.4)
-    _iso_box(d, 0.40, 0.60, 0.40, 0.60, 0, 4, NEON_POST)
-    cel(d, Poly([(38.7, 88.5), (39.1, 54), (40.9, 54), (41.3, 88.5)]), NEON_POST, sh=(0.7, 0.0), lw=1.0)
-    x0, y0, x1, y1 = 30.0, 21.0, 50.0, 56.0
-    cel(d, RRect(x0, y0, x1, y1, 2.6), (26, 24, 44), sh=(2.2, 0.0), line_color=ink(NEON_POST), lw=1.2)
-    # the tube round its edge, and a lit rim inside it
-    Poly([(x0 + 1.6, y0 + 1.6), (x1 - 1.6, y0 + 1.6), (x1 - 1.6, y1 - 1.6), (x0 + 1.6, y1 - 1.6)]).draw(
-        d, fill=None, outline=col, width=1.3)
-    # bars of writing, a different line of it on each variant
-    lines = ((0.66, 0.40, 0.80), (0.50, 0.78, 0.30), (0.80, 0.56, 0.62), (0.40, 0.70, 0.52))[f]
-    for k, w in enumerate(lines):
-        yy = y0 + 8.0 + k * 9.0
-        xm = (x0 + x1) / 2.0
-        hw = (x1 - x0 - 8.0) * w / 2.0
-        stroke(d, [(xm - hw, yy), (xm + hw, yy)], 2.6, col)
-        stroke(d, [(xm - hw + 0.6, yy - 0.4), (xm + hw - 0.6, yy - 0.4)], 0.9, lit(col, 0.7))
+    post = NEON_POST
+    shadow(d, 40, 95, 11, 4.6)
+    lay = d.sub()
+    _vbox(lay, 0.40, 0.60, 0.40, 0.60, 0, 4.5, shade(post, 0.2))
+    for (u, v) in ((0.44, 0.58), (0.58, 0.44)):
+        _nail(lay, *iso(u, v, 4.5), 0.8, (150, 156, 178))
+    _vcyl(lay, 40, 88.0, 1.8, 33.0, post, ry=0.8, cap=False)
+    stroke(lay, [(41.4, 87), (41.6, 58), (43.4, 55)], 0.6, (30, 30, 44))
+    # the panel, square to the eye as a banner is, its thickness stepping back up and to the right
+    x0, y0, x1, y1 = 28.5, 22.0, 51.5, 57.0
+    frame = (40, 38, 60)
+    Poly([(x0 + 1.0, y0), (x0 + 3.4, y0 - 2.0), (x1 + 2.4, y0 - 2.0), (x1, y0)]).draw(lay, fill=(96, 98, 130))
+    Poly([(x1, y0), (x1 + 2.4, y0 - 2.0), (x1 + 2.4, y1 - 2.0), (x1, y1)]).draw(lay, fill=(24, 22, 38))
+    cel(lay, RRect(x0, y0, x1, y1, 1.6), frame, sh=None, line=False)
+    panel = RRect(x0 + 1.8, y0 + 1.8, x1 - 1.8, y1 - 1.8, 1.0)
+    panel.draw(lay, fill=mix((24, 22, 40), col, 0.2))
+    clipped(lay, panel, lambda layer: Poly([(x0, y0), (x0 + 12, y0), (x0 + 4, y1), (x0, y1)]).draw(
+        layer, fill=mix((24, 22, 40), col, 0.32)))
+    _neon_tube(lay, [(x0 + 3.2, y0 + 3.2), (x1 - 3.2, y0 + 3.2), (x1 - 3.2, y1 - 3.2), (x0 + 3.2, y1 - 3.2)], col, 1.5,
+               closed=True)
+    stroke(lay, [(x0 + 0.6, y0 + 0.5), (x1 - 0.6, y0 + 0.5)], 0.6, (110, 112, 148))
+
+    def P(s, t):
+        return (x0 + 6.0 + (x1 - x0 - 12.0) * s, y0 + 6.5 + (y1 - y0 - 13.0) * t)
+    if f == 0:      # a cocktail glass, an olive in it
+        _neon_tube(lay, [P(0.08, 0.05), P(0.92, 0.05), P(0.5, 0.55), P(0.08, 0.05)], col)
+        _neon_tube(lay, [P(0.5, 0.55), P(0.5, 0.92)], col)
+        _neon_tube(lay, [P(0.28, 0.95), P(0.72, 0.95)], col)
+        Ell(*P(0.62, 0.22), 1.3, 1.3).draw(lay, fill=(160, 240, 120))
+    elif f == 1:    # an arrow pointing in
+        _neon_tube(lay, [P(0.05, 0.5), P(0.7, 0.5)], col)
+        _neon_tube(lay, [P(0.42, 0.12), P(0.92, 0.5), P(0.42, 0.88)], col)
+    elif f == 2:    # a cup, its steam rising
+        _neon_tube(lay, [P(0.12, 0.42), P(0.2, 0.95), P(0.68, 0.95), P(0.76, 0.42), P(0.12, 0.42)], col)
+        _neon_tube(lay, [P(0.76, 0.55), P(0.94, 0.62), P(0.74, 0.8)], col)
+        for k in (0.3, 0.55):
+            _neon_tube(lay, [P(k, 0.32), P(k + 0.08, 0.18), P(k - 0.02, 0.05)], col, 1.3)
+    else:           # a cross, a word under it, its last letter gone dark
+        _neon_tube(lay, [P(0.5, 0.0), P(0.5, 0.62)], col, 2.2)
+        _neon_tube(lay, [P(0.28, 0.31), P(0.72, 0.31)], col, 2.2)
+        for i in range(4):
+            a, b = P(0.06 + i * 0.24, 0.84), P(0.2 + i * 0.24, 0.84)
+            if i < 3:
+                _neon_tube(lay, [a, b], col, 1.3)
+            else:
+                stroke(lay, [a, b], 1.3, shade(col, 1.9))
+    for x in (x0 + 1.0, x1 - 1.0):
+        _nail(lay, x, y0 + 1.0, 0.6, (120, 124, 150))
+        _nail(lay, x, y1 - 1.0, 0.6, (120, 124, 150))
+    _done(d, lay, ink(shade(post, 0.9)), 1.15)
+    _warmth(d, 40, 40, 15, col, 0.3, 1.0)
 
 
 def _vending(d, f, r):
-    """A vending machine, corner on (Tile.Vending): a tall box of painted steel, its front (the face toward +y, which the
-    camera sees) a lit panel of rows of cans behind glass in its variant's colours, a slot and a pad beside it; a small pale
-    light of its own in the game. It stands against walls, by turns with a sign down a pass."""
-    shadow(d, 40, 95, 16, 6)
-    body = (VEND_BODY, (150, 40, 60), (40, 110, 90), (110, 70, 150))[f]
-    Tp, L, R = _iso_box(d, 0.30, 0.70, 0.36, 0.66, 0, 40, body, top_col=lit(body, 0.3))
+    """A vending machine, corner on (Tile.Vending): a tall box of painted steel in its variant's colour, its front (the
+    face toward +y, which the camera sees) a window lit from inside onto three shelves of cans and bottles, a band of
+    light across its head, buttons lit beside the window and the dark mouth it drops a can into; a stripe swept down its
+    side. One has a can left standing on top, one a dent and a sticker, one a crushed can at its foot, one a note taped
+    to the glass. A small cold light of its own in the game."""
+    body = (VEND_BODY, (168, 44, 62), (34, 122, 96), (110, 70, 160))[f]
+    shadow(d, 40, 95.5, 17, 6.5)
+    lay = d.sub()
+    Tp, L, R = _vbox(lay, 0.30, 0.70, 0.36, 0.66, 0, 41, body, top=lit(body, 0.4))
 
     def Lq(s0, s1, t0, t1):
         return Poly([L(s0, t0), L(s1, t0), L(s1, t1), L(s0, t1)])
-    Lq(0.08, 0.66, 0.08, 0.62).draw(d, fill=VEND_GLOW)
-    for t in (0.22, 0.36, 0.50):        # rows of cans
-        for s in (0.14, 0.26, 0.38, 0.50, 0.60):
+
+    def Rq(s0, s1, t0, t1):
+        return Poly([R(s0, t0), R(s1, t0), R(s1, t1), R(s0, t1)])
+    # the head: a band of light with a stripe of the body's colour through it
+    Lq(0.04, 0.96, 0.04, 0.16).draw(lay, fill=lit(body, 1.3))
+    Lq(0.04, 0.96, 0.08, 0.12).draw(lay, fill=body)
+    # the window, lit, three shelves of cans
+    win = Lq(0.08, 0.66, 0.2, 0.68)
+    win.draw(lay, fill=VEND_GLOW)
+    for i, t in enumerate((0.32, 0.46, 0.6)):
+        stroke(lay, [L(0.08, t + 0.02), L(0.66, t + 0.02)], 0.8, shade(VEND_GLOW, 1.4))
+        for j, s in enumerate((0.15, 0.27, 0.39, 0.51, 0.6)):
             x, y = L(s, t)
-            c = NEON_SIGNS[int(s * 10 + t * 7 + f) % 4]
-            Ell(x, y, 1.2, 1.6).draw(d, fill=c)
-    Lq(0.74, 0.92, 0.20, 0.42).draw(d, fill=shade(body, 0.8))          # the pad
-    Lq(0.12, 0.62, 0.70, 0.80).draw(d, fill=shade(body, 1.1))          # the slot
-    stroke(d, [L(0.08, 0.08), L(0.66, 0.08)], 0.8, lit(VEND_GLOW, 0.5))
+            c = NEON_SIGNS[(i * 2 + j + f) % 4] if (i + j) % 3 else (232, 236, 244)
+            cel(lay, RRect(x - 1.3, y - 3.6, x + 1.3, y + 0.2, 0.6), c, sh=(0.6, 0.0), line=False)
+            Ell(x - 0.4, y - 2.6, 0.4, 0.8).draw(lay, fill=lit(c, 1.2))
+    clipped(lay, win, lambda layer: Poly([L(0.1, 0.2), L(0.2, 0.2), L(0.14, 0.68), L(0.04, 0.68)]).draw(
+        layer, fill=(255, 255, 255, 150)))
+    stroke(lay, [L(0.08, 0.2), L(0.66, 0.2), L(0.66, 0.68)], 0.7, shade(body, 1.6))
+    # the buttons and the coin slot
+    Lq(0.73, 0.93, 0.22, 0.56).draw(lay, fill=shade(body, 0.9))
+    for k in range(4):
+        x, y = L(0.83, 0.27 + k * 0.07)
+        Ell(x, y, 1.0, 0.7).draw(lay, fill=((120, 240, 140), (255, 210, 90), (255, 255, 255), (255, 110, 130))[(k + f) % 4])
+    x, y = L(0.83, 0.62)
+    stroke(lay, [(x, y - 1.6), (x, y + 1.0)], 0.8, (24, 22, 30))
+    # the mouth it drops a can into
+    Lq(0.12, 0.62, 0.74, 0.86).draw(lay, fill=(22, 20, 30))
+    stroke(lay, [L(0.12, 0.74), L(0.62, 0.74)], 0.6, lit(body, 0.8))
+    # its side: a stripe swept down it, a vent
+    stripe = lit(body, 0.9) if f != 1 else (250, 214, 92)
+    Poly([R(0.0, 0.3), R(1.0, 0.12), R(1.0, 0.28), R(0.0, 0.48)]).draw(lay, fill=mix(shade(body, 1.5), stripe, 0.55))
+    for k in range(4):
+        stroke(lay, [R(0.35, 0.66 + k * 0.06), R(0.75, 0.66 + k * 0.06)], 0.6, shade(body, 2.4))
+    if f == 0:      # a can left standing on top
+        x, y = Tp(0.55, 0.5)
+        _vcyl(lay, x, y, 1.9, 5.0, (232, 60, 70), ry=0.8, top=(220, 224, 232))
+    elif f == 1:    # a dent in its side, and a sticker
+        Ell(*R(0.6, 0.62), 2.6, 1.8).draw(lay, fill=shade(body, 2.0))
+        stroke(lay, arc_pts(*R(0.6, 0.62), 2.6, 1.8, 200, 330, 6), 0.5, lit(body, 0.8))
+        cel(lay, Ell(*R(0.3, 0.75), 2.4, 2.4), (255, 230, 90), sh=None, line_color=(160, 110, 40), lw=0.5)
+        Ell(*R(0.3, 0.75), 0.8, 0.8).draw(lay, fill=(60, 40, 30))
+    elif f == 3:    # a note taped to the glass
+        x, y = L(0.46, 0.4)
+        cel(lay, Poly([(x - 3.4, y - 3.6), (x + 3.0, y - 4.4), (x + 3.4, y + 2.6), (x - 3.0, y + 3.4)]), (252, 250, 236),
+            sh=None, line_color=(150, 150, 170), lw=0.4)
+        for k in range(3):
+            stroke(lay, [(x - 2.2, y - 1.8 + k * 1.6), (x + 1.8, y - 2.3 + k * 1.6)], 0.4, (90, 90, 120))
+    _done(d, lay, ink(shade(body, 0.9)), 1.2)
+    if f == 2:      # a crushed can at its foot
+        can = d.sub()
+        cel(can, Poly([(23.0, 95.4), (27.6, 94.0), (28.8, 96.6), (24.4, 98.2)]), (60, 190, 120), sh=(0.8, 0.6),
+            line_color=ink((60, 190, 120)), lw=0.6)
+        Ell(28.2, 95.2, 1.0, 1.2).draw(can, fill=(210, 214, 224))
+        d.merge(can)
+    x, y = L(0.37, 0.44)
+    _warmth(d, x, y, 11, VEND_GLOW, 0.3, 1.2)
 
 
 def _server_rack(d, f, r):
-    """A server rack (Tile.ServerRack): a tall cabinet standing in its cell as one object, rounded and inked all round as a
-    prop is, its door a grille of rows of small lights, green and cyan, a few amber, in a pattern by its variant (scattered:
-    the stacks set them out in long rows). Not a light of the game's: rows of them would use the light pool up."""
-    shadow(d, 40, 95, 20, 7.5)
-    h = 46
-    top, hull = rounded_block(d, h, lit(RACK_BODY, 0.35), RACK_BODY, inset=0.18, rad=0.12, top_hi=lit(RACK_BODY, 0.6))
-    for (u0, u1, side) in ((0.24, 0.76, 0), (0.24, 0.76, 1)):
-        for j in range(7):
-            t = 0.16 + j * 0.11
-            for i in range(5):
-                s = u0 + (u1 - u0) * (i + 0.5) / 5.0
-                if side == 0:
-                    x, y = iso(s, 0.82, h * (1.0 - t))
-                else:
-                    x, y = iso(0.82, 1.0 - s, h * (1.0 - t))
-                on = (i * 3 + j * 5 + f * 7 + side) % 5
-                if on < 3:
-                    c = ((110, 240, 120), (90, 230, 240), (255, 196, 90))[min(2, on if on < 2 else (2 if (i + j + f) % 4 == 0 else 0))]
-                    Ell(x, y, 0.9, 0.7).draw(d, fill=c if side == 0 else shade(c, 0.35))
-    Poly(hull).draw(d, fill=None, outline=ink(RACK_BODY), width=1.2)
+    """A server rack (Tile.ServerRack): a tall cabinet of dark steel corner on, both faces the camera sees a door of mesh
+    with rows of small lights behind it, green and cyan and a few amber, in a pattern by its variant (scattered: the
+    stacks set them out in long rows), each light washing the mesh round it; a lit handle, a vent along its foot, a
+    ribbed top. One has a red light, the alarm, one cables looped over its top, one a note stuck on its door, one a mug
+    left on it. Not a light of the game's: rows of them would use the light pool up."""
+    body = RACK_BODY
+    shadow(d, 40, 95.5, 21, 7.5)
+    lay = d.sub()
+    h = 44.0      # its back corner sharp, as high as the old rounded cabinet's top
+    Tp, L, R = _vbox(lay, 0.18, 0.82, 0.18, 0.82, 0, h, body, top=lit(body, 0.5), tones=(0.0, 0.7))
+    for fn, faced in ((L, 0), (R, 1)):
+        door = Poly([fn(0.08, 0.07), fn(0.92, 0.07), fn(0.92, 0.86), fn(0.08, 0.86)])
+        door.draw(lay, fill=shade(body, 0.6 + 0.5 * faced))
+
+        def mesh(layer, fn=fn, faced=faced):
+            for j in range(7):
+                t = 0.14 + j * 0.105
+                stroke(layer, [fn(0.08, t + 0.04), fn(0.92, t + 0.04)], 0.4, shade(body, 1.6))
+                for i in range(5):
+                    s = 0.16 + i * 0.16
+                    on = (i * 3 + j * 5 + f * 7 + faced * 2) % 7
+                    if on < 4:
+                        c = ((96, 238, 120), (80, 224, 240), (96, 238, 120), (255, 196, 90))[on if (i + j + f) % 5 else 3]
+                        if f == 1 and (i, j) == (1, 1) and faced == 0:
+                            c = (255, 70, 70)
+                        x, y = fn(s, t)
+                        Ell(x, y, 1.9, 1.3).draw(layer, fill=mix(shade(body, 0.6 + 0.5 * faced), c, 0.22))
+                        Ell(x, y, 0.85, 0.65).draw(layer, fill=c if faced == 0 else shade(c, 0.3))
+        clipped(lay, door, mesh)
+        stroke(lay, [fn(0.86, 0.3), fn(0.86, 0.55)], 0.9, lit(body, 1.4) if faced == 0 else lit(body, 0.6))
+        for k in range(5):
+            stroke(lay, [fn(0.12 + k * 0.17, 0.9), fn(0.2 + k * 0.17, 0.9)], 0.7, shade(body, 1.8))
+    for k in range(5):
+        stroke(lay, [Tp(0.12, 0.15 + k * 0.17), Tp(0.88, 0.15 + k * 0.17)], 0.5, shade(lit(body, 0.5), 0.8))
+    if f == 1:
+        x, y = L(0.3, 0.97)
+        cel(lay, Poly([(x - 2.4, y - 1.2), (x + 2.4, y - 2.4), (x + 2.4, y - 0.6), (x - 2.4, y + 0.6)]), (250, 210, 70), sh=None,
+            line_color=(120, 90, 30), lw=0.4)
+    elif f == 2:    # cables looped over its top, down its back
+        for (a, b, c) in (((0.3, 0.2), (0.5, 0.0), (0.75, 0.15)), ((0.25, 0.4), (0.45, 0.25), (0.8, 0.35))):
+            pts = [Tp(*a), (Tp(*b)[0], Tp(*b)[1] - 5.0), Tp(*c)]
+            stroke(lay, pts, 1.3, ((60, 120, 220), (230, 200, 60))[a[1] > 0.3])
+    elif f == 3:    # a note stuck on its door, and a mug left on top
+        x, y = L(0.5, 0.42)
+        cel(lay, Poly([(x - 2.6, y - 2.8), (x + 2.6, y - 3.6), (x + 2.6, y + 1.8), (x - 2.6, y + 2.6)]), (255, 236, 110), sh=None,
+            line_color=(150, 120, 40), lw=0.4)
+        stroke(lay, [(x - 1.6, y - 1.2), (x + 1.6, y - 1.8)], 0.4, (120, 90, 40))
+        x, y = Tp(0.4, 0.55)
+        _vcyl(lay, x, y, 2.2, 3.8, (236, 236, 244), ry=1.0, top=(110, 70, 50))
+        stroke(lay, arc_pts(x + 2.2, y - 2.0, 1.2, 1.2, -80, 80, 6), 0.5, (200, 200, 214))
+    _done(d, lay, ink(shade(body, 0.5)), 1.2)
 
 
 RUST = (150, 82, 46)

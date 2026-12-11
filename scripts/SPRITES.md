@@ -1158,6 +1158,16 @@ big and few: three rows of chunks, or three tall slabs a cell, were a paving or 
 building shows life by a small warm light in the middle of a face (a lit window, a lantern, a torch), clear of its
 edges.
 
+**What people made is the style at full weight, built of solids** (scripts/CLAUDE.md, *A made thing has volume
+too*): a lamp, a grave, a stall, a sign is boxes corner on and drums, each lit on its left and in shade on its right,
+inked once round its whole outline with a rim of light along its upper left, stone chipped and cracked, wood grained
+and nailed, metal with a glint, and one touch of use or life a variant (a cat on a barrel, a candle at a grave). What
+it taught: the light is never inside the ink (a flame's tip, a spark or a bubble inside the ring is ink: they go over
+it); whatever is of another stuff goes over the ring in its own ink (a blue bird ringed in a post's brown was a crow);
+a post or a rod is shaded a step and ringed lighter or it is all ink; a near white takes its shade from a colour of
+its own (marble lilac, snow blue), since `shade` of it is a grey and a white column was flat; and a prop is read at the
+game's size as a silhouette and a light and a dark side, so the detail that shows is planes, the glow and one touch.
+
 What the first redraw taught (the Gladiator, 2026-12-04):
 
 - **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four

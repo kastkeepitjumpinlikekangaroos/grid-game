@@ -90,6 +90,44 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **A land's mob is told from its land's props** (SPRITES.md, *The mobs*): mushrooms keep smooth
     brims and no faces (the Sporeling's brim is wavy and violet), crystals violet to magenta (the
     Shardling is cyan), cacti no faces (the Saguaro's), the nest no chick (the Roc Hatchling).
+- **A made thing has volume too** (the built props' kit in `generate_tiles.py`, 2026-12-10: the towns' street
+  furniture, the buildings' insides and signs, the wilds' camps and ruins, the graves, the lights, the machines).
+  Its parts go on one layer and `_done` finishes it as a whole: `_rim` lifts a band along its whole upper left edge
+  toward a warm white and lays one along its lower right in a violet shade, and `_ring` inks its whole outline, so a
+  lamp of six parts reads as one solid at the figure's weight. What it is built of:
+  - **A box stands corner on** (`_vbox`: its top lit, its left face its tone, its right in shade, a bevel of light along
+    the top's front edges and down its front corner, a band of shade at its foot); **a drum** (`_vcyl`, `_cyl_bands`: a
+    column, a post, a pot) is lit down its left, in shade over its right half and deeper at its edge; a fluted shaft
+    (`_fluted`) has its grooves in shade on their left wall and lit on their right; a slab lying askew (`_tbox`, a
+    fallen lintel), a drum lying (`_lying_drum`).
+  - **Its stuff**: stone chipped at its edges (`_chip`) and cracked with the crack's far lip lit (`_crack2`, which also
+    cuts a carving: a grave's cross, a glyph); wood with grain (`_grain`) and nails with a glint (`_nail`); metal and
+    glass with a glint (`_glint`); marble with its shade lilac (`MARBLE_TONES`: `shade` of a near white is a grey,
+    and a white column was flat); snow with its shade blue.
+  - **The light is never inside the ring**: a fire (`_blaze`: an inked outer tongue, a hotter middle, a pale heart, a
+    white core), a candle's flame, sparks (`_sparks`), a cauldron's bubbles and smoke (`_smoke`, translucent) are drawn
+    after `_done`, and what burns lays its warmth on what is beside it (`_warmth`, a soft light under the contour's
+    threshold). Inside the ring a flame's tip and a spark were ink. A campfire is three layers: the stones behind and
+    the pit (inked), the fire and its logs, the stones and the pot or spit in front (inked).
+  - **Whatever is of another stuff goes over the ring, inked in its own colour**: ivy, a bird, a twig arm. Ringed with
+    the post's brown, a signpost's blue bird was a crow and ivy a dark scribble.
+  - **Thin parts** (a post, a rod under five pixels across) get their shade a step under their tone and a lighter
+    ring, or they are all ink.
+  - **A sign of use or life, one touch a variant**: a cat asleep on a barrel, flowers left at a grave and a candle
+    burnt down at another, a pigeon on a statue's hat, a chalkboard before a stall, a tally chalked on a barrel, a
+    note taped to a vending machine's glass, a mug left on a server rack, offerings at a stone lantern's foot, a
+    green neon cross whose last letter is out.
+  - **What a land's mob is stays the mob's**: the scarecrow prop has no crow and nothing lit in its eyes (the Citadel's
+    Scarecrow mob has both; the prop's pie tin rattles instead), the snowman prop stands upright with the smallest
+    ball for its head and coal eyes unlit (the Tundra's Snowman mob leans, its head the biggest ball, its eyes alight),
+    the carved pumpkin smiles with round eyes (the Hollow's Lantern Jack's cut eyes slant over a jagged grin), the
+    statues stand on their plinths and are never marble cracked with gold (the Acropolis's Colossus).
+  - **A glow, smoke or a spark over a prop raises its trimmed quad** (`GLTileRenderer` trims to the art's top), so they
+    are kept no higher than the flame: the redraw's quads are 0.9% taller over the 152 cells, the graves 2 rows.
+  - The old helpers (`_iso_box`, `_post`, `_barrel`, `_crate`, `_sack`, `_drum`...) are kept: the rooftop block draws
+    with `_iso_box`. Eight of the decent old drawings are kept as `<name>_parts` (the stall, the well, the tent, the
+    haystack, the scarecrow, the signpost, the torii, the statue's figures; the table, the barrel, the shelf, the
+    strongbox, the signs, the counter), each finished by its new function with the kit and its touches.
 - Three rules specific to terrain, all from how the renderer tiles it:
   - **Ground and pools are seamless.** They are cut to the same hard-edged diamond the tileset
     has always used, so neighbours meet exactly. Nothing on them is outlined or shaded toward an
@@ -153,8 +191,10 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   `obsidian` glass, `plasma` cores) is props, each cell one rounded object inked all round
   (`rounded_block`): as blocks filling their cells they met in a staircase of seams. The jelly has drips
   down its faces and puddles at its foot (one a bone sunk in it, one slumped over its front), the glass a
-  top cut in a lit and a dark facet (one chipped, one with shards standing off its back); each keeps the
-  rounded block's footprint and height, since it is cover.
+  top cut in a lit and a dark facet (one chipped, one with shards standing off its back), the plasma core a
+  capsule of hot pink light, white at its heart, on a socket of bolted steel with a vent lit on it and under a
+  steel cap ring (its plasma swirling, an orb ringed, the glass cracked and spitting sparks, cables off the socket);
+  each keeps the rounded block's footprint and height, since it is cover.
 - **The volcano, the graveyard and the desert** (tiles 42-55) follow the same rules, each in its
   own light. The volcano's floor (`cinder`) is dark and warm with nothing glowing on it, so the lava
   beside it is what glows; its trees are burnt black and broken short, embers in their bark (one
@@ -162,7 +202,8 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   since down a whole trunk they striped a wood of them), and its boulders (`magma_rock`) are chunks in
   facets split by glowing cracks. The graveyard is painted as moonlight makes it
   (grey-green `dead_grass`, lilac stone, wood gone grey) and the game dims it a little further and
-  lets its `lantern`s (a lamp on a post, a carved pumpkin, candles on a stone: a light each in the
+  lets its `lantern`s (a lamp on a post, a carved pumpkin with a friendly face, a lamp hung from a crooked
+  post, candles on a stone: a light each in the
   game) put the warmth back; its wood is `cypress`es with bare `dead_tree`s among them, since bare
   trees alone, thin as they are, stood beyond the wall like the bars of a cage. A cypress is one flame,
   full at its foot and tapering convex to its point, lit down its left, tufts up it in upturned strokes
@@ -232,7 +273,12 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     corner on, as a block is (`_iso_box`: a crate, a counter, a plinth, a bale, a trough; a ridge
     tent and an awning from the same `iso` points), so it stands square with the walls beside it;
     only round things are drawn square to the eye. A stall's counter runs the way a block's left
-    face does, so stalls side by side along x are a row of shops. A lamp's four differ only in what
+    face does, so stalls side by side along x are a row of shops; a chalkboard stands before each. A
+    statue's plinth has a bronze plaque, its mage a pigeon on his hat's brim and its hero flowers at his
+    feet; a banner hangs in folds with a gold fringe; a column's capital has its scrolls and its shaft
+    its flutes; the crates have a cat asleep on a barrel; a tent has guy ropes out to pegs, one a lantern
+    lit by its door; the ruins (26) are a broken column with ivy, a stump with its drum fallen beside
+    it, a corner of wall broken away in steps and a doorway whose lintel has fallen askew. A lamp's four differ only in what
     hangs on the post: the game lights the ground under every one of them (`TerrainPainter`). A
     prop stops a pixel or two short of its cell's edges, so the tallest (a banner, a lamp, a
     statue) are about 88 pixels over their foot, and a character in a hat is taller than that.
@@ -280,7 +326,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     cold hearth. A blade or a leg under two pixels across comes out all ink (`blob`'s line is cut
     from inside the shape), so the reeds' blades are over four at the root. Three cup marks under
     the stone's carved spiral were a face, and its lichen as discs with a darker heart a rash of
-    rings: it is ragged patches now.
+    rings: it is ragged patches now. The scarecrow has no crow (the Citadel's Scarecrow mob rides one): a
+    pie tin hangs from one's arm to rattle in the wind. The standing stone is a slab of facets, a cairn of
+    pebbles left at two's foot.
 - **The buildings players walk into** (94-105: the MMO's shop, tavern and bank in every town and their
   insides, design/mmo.md, *Buildings*). `tile_gallery.py`'s `buildings.png` is where they are judged:
   a street of doors, the step and the signs on snow, sand, a deck and boards, and a tavern, a shop and a
@@ -477,14 +525,20 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **`rooftop`** (133) is a tower's flat roof a storey over its walls, a block 72 high: grey felt, a seam, and in
     one variant each a vent, a tank's lid or a skylight; its faces a parapet with a line of neon along its top,
     magenta on the lit face and cyan on the shaded one in every variant, so the neon traces every roofline.
-  - **`neon_sign`** (134), a prop on asphalt drawn a seventh bigger: a dark panel on a slim post, a tube of its
-    colour round its edge and bars of writing in it, magenta, cyan, amber or green by `Tile.scattered`, which is
-    the colour of the light the game gives it too (`TerrainPainter`).
-  - **`vending`** (135), a prop on asphalt, corner on: a tall painted box, its +y face a lit panel of cans behind
-    glass; a small cold light of its own in the game.
-  - **`server_rack`** (136), a prop on the deck's plate drawn a quarter bigger: a tall cabinet, its door a grille
-    of small lights, green and cyan and a few amber, in a pattern by its variant. No light of the game's: the
-    stacks set them out in long rows, which would use the light pool up.
+  - **`neon_sign`** (134), a prop on asphalt drawn a seventh bigger: a panel framed in dark steel, square to the
+    eye, on a slim post, its face washed by its tube's colour, the tube bent round its edge and into a picture (a
+    cocktail glass, an arrow, a steaming cup, a cross whose last letter is out), white-hot down its middle;
+    magenta, cyan, amber or green by `Tile.scattered`, which is the colour of the light the game gives it too
+    (`TerrainPainter`).
+  - **`vending`** (135), a prop on asphalt, corner on: a tall painted box, its +y face a window lit onto three
+    shelves of cans, a band of light across its head, lit buttons and the mouth a can drops into, a stripe down its
+    side; a can left on one, a dent and a sticker on one, a crushed can at one's foot, a note taped to one's glass;
+    a small cold light of its own in the game.
+  - **`server_rack`** (136), a prop on the deck's plate drawn a quarter bigger: a cabinet of dark steel corner
+    on, both faces a door of mesh with rows of small lights behind it, green and cyan and a few amber, each washing
+    the mesh round it, in a pattern by its variant; one with its alarm lit red, one with cables over its top, one
+    with a note and a mug. No light of the game's: the stacks set them out in long rows, which would use the light
+    pool up.
   - **`container`** (137), a block 34 high: a ribbed steel box in red, blue, yellow or teal by `Tile.scattered`
     (a clump of one colour read as a block of it), its ribs pressed channels lit on their left, a corner casting
     at each corner, rust running down from its top rail and gathered at its foot, its doors' bars and handles on
