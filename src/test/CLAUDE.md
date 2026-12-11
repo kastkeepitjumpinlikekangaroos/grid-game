@@ -1232,6 +1232,13 @@ The suites that start real servers bind what they can on port 0 and ask what it 
 clients can find it: that comes from `FreePort` (in `e2e_kit`), a number the system gives TCP that no
 UDP socket holds, the next tried if one does (`FreePortTest`). Under Bazel's parallel JVMs a client's
 or another server's UDP socket sometimes held the first, and the server's test failed binding it.
+**And a number nothing holds on the loopback address by itself**, TCP or UDP, which is where the suites'
+clients dial: the system picks the number for a socket on every address, and a Mac hands that one a number
+something else listens on at `127.0.0.1` alone (the two don't clash). A test's central server was given
+62393, which Docker held there for a kind cluster's API server, and its client reached Docker's TLS:
+"timed out waiting for …'s sign-up", once in a few runs of `zone_server_test` (2026-12-11). `FreePort` now
+binds the number on `127.0.0.1` too, sharing nothing, and passes over one it can't
+(`aNumberSomethingListensOnAtLoopbackAloneIsPassedOver`, which fails with that taken out).
 
 What it has found, each fixed and pinned by a test of its own: a KILL, by TCP, overtook the tick's
 datagram with the victim's last step, which the clients then dropped as older, and the body lay a step
