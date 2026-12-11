@@ -1180,7 +1180,11 @@ cherry to orange to white), and bone and stone under the moon take a cold lilac 
 shading is in broad bands a third of a mass deep, or it doesn't show at the game's size: polished bronze a shade band with
 a deep core and a reflected rim at its edge and a lit band with a hot streak (the Colossus), a pumpkin a rib a lobe each
 lit on its left, a body carved round lofted from sections (the sphinx); and its story is a thing big enough to name
-from a screen away (a robbers' rope down the pyramid, the carvers' ladder against Old Jack).
+from a screen away (a robbers' rope down the pyramid, the carvers' ladder against Old Jack). A mass with something on it
+is drawn in its flat colours and its detail first and lit whole after (`light_mass`: its shade multiplied over it, so
+a world's lands, a bell's bosses, an umbrella's ring go on into its shade a step darker), brass and lacquer are bars and
+masses a third in shade with a shine, a roof's two faces are two tones, and a figure of light (the Idol) is cel-shaded
+in light: its fill, a deeper band, a pale rim.
 
 What the first redraw taught (the Gladiator, 2026-12-04):
 

@@ -1772,6 +1772,40 @@ kit added to `generate_landmarks.py` (nothing that was there changed, so no othe
   - **What moved the index this time**: blocks laid in front of a footing (outside it, which the footing rule forbids
     too), a drift's toe, a broom's tip, a pole's stroke 0.4 wider at its top, blades a unit wider; and a bird on a
     post's top that reached a moving curio's top rows (the generator's assert).
+- **The Aerie's, the Shogunate's and the Metropolis's** (the same pass, the last): every big piece redrawn, on two
+  new functions in the kit (nothing that was there changed). **`tint(d, mask, rgb, mode)`** multiplies (a shade) or
+  screens (a light) what is already drawn under a mask, keeping its colours and its detail; **`light_mass(d, mass, sh,
+  hi, ...)`** lights a mass drawn in its flat colours and its details first, as a painter shades over local colour: the
+  crescent of it `sh` deep from the light multiplied, a core in it, the ground's light screened into its very edge, a
+  lit crescent and a hot streak toward the light. `_metal`'s opaque bands paint over what is under them; `light_mass`
+  is for a mass with something on it (a world's lands and clouds, the bell's bosses and verdigris, the umbrellas' rings,
+  a stone fox, a crate's paint). What they taught:
+  - **Brass and lacquer read as stuff by their bands, as bronze did**: a ring of the orrery is a round bar (`landmarks_
+    aerie._tube`: inked, its half from the light in shade, a lit stripe toward the light and a glint where the ring
+    turns most to it), a pillar of the Sea Gate glossy lacquer (`landmarks_shogunate._lacquer`: a third in shade, the
+    sea's light in its edge, a shine down its lit side).
+  - **A roof's two faces in two tones are a tower**: the pagoda's nine roofs, both faces one blue-grey, were a cone of
+    stripes; its left faces lit with a bevel of sun along their eaves and its right faces deep, they are a tower lit
+    from the left.
+  - **Rock afloat reads by its underside**: the isles' cones were slabs until crags hung under them (`teeth`: small
+    hulls drawn first, the mass covering their roots) and the sea of cloud's white light was thrown up into their
+    undersides. A bevel on the faces `mask_of` gives of several hulls crazed across faces hidden under others: band the
+    tone regions **as they show** (`landmarks_aerie._tone_mask`, the pixels of one tone).
+  - **In the night city the light is the thing's own**: the Sun Engine's steel is warm on every face turned to its sun
+    and in the city's cold light on the rest, and the warm rims are on its glow too, so they pulse with the sun.
+  - **A figure of light is cel-shaded in light** (the Idol, redrawn as a chibi singer: a big head, big eyes, a mouth
+    open in song, twin tails in long curls): each part its fill, a deeper band down its right, a pale rim down its
+    left, all at its glow's alpha; outlines smooth through a few points (`landmarks_metropolis._cr`), not slabs.
+  - **The story**: a crank on the orrery's drum and a face on its sun as stern as its Orreries', a step stool under the
+    telescope; a rope bridge's broken end hanging off the great isle, a kite from the meadows snagged in a pine, a roc's
+    feather; a cherry in bloom at the pagoda's corner, the bell's red and white rope, a heron resting on the Sea Gate's
+    lintel, crabs at the sea lanterns' feet; fans' offerings at the Idol's dais (a bear, a bouquet, light sticks), a
+    technician's ladder and hard hat on a pylon of the Sun Engine, a warning sign on its coils, a fan's pennant on the
+    projectors. A touch on a landmark that stands in a row is met once a lantern (the crabs along the pier).
+  - **What moved the index this time**: water poured from a paddle's tip (a round stroke's cap reaches past where it
+    starts: start it inside), a rail's ink 0.4 wider, a screen's cross-rail, a ring's ink, a spray's puffs, the grass
+    skirt's teeth half a unit wider. A centred line (`d.line`) reaches half its width past an edge where `done`'s ring
+    is inside it: an umbrella's rim drawn by the line kept its reach only with the line put back.
 
 ## Curios
 
@@ -1849,6 +1883,14 @@ def citadel_windmill(d, g, m): ...
   press into a jar, offerings at Pan's step; a cauldron under the witch's hut, a moon carved for the wolf to howl at, a
   jug of cider on the barrels, the coachman's hat left on his box, a cobweb on the carousel; the day's catch in the
   dugout, nectar dripping from the flytrap's lip, a map on the explorer's crate, a face carved weeping in the rock.
+  The Aerie's, the Shogunate's and the Metropolis's eighteen last, each lit whole and given its touch: a barometer on
+  the wind mast and its sock flapping, a grin painted on the kite, a chick hatching from the roc's egg, scorch marks
+  round the coil's foot, the compass's star cut in facets, the skiff's propeller turning; rice bales at the pump hut, a
+  key and a jewel in the foxes' mouths and fried tofu before the shrine, a frog on the scarer's basin that jumps at the
+  knock, a duck afloat in the bath, the snake's-eye rings on the umbrellas and the maker's bare frame, the carp scaled
+  and wide-eyed under a turning pinwheel; the Idol herself among the pylon's posters, a ginger cat asleep on the server
+  kiosk's step, a smiling face sprayed on the vent stack, flowers in the planter, a crate slung from the crane's hook,
+  indigo curtains with a fish on the noodle cart.
 
 ## Wildlife
 

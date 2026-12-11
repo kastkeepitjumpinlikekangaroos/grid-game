@@ -417,7 +417,10 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     off the new pixels, moves with the art. The Necropolis's, Colony's and Cinderlands' forty after them the same (the
     Wyrm's Rest, `--at=150,148`, High, two pairs alternated: 37.14/37.14 million fragments old, 37.15/37.12 new, the
     depth pass 9.86 million every run, 5.2-5.3 KB allocated, graphics memory 229 MB); standing behind the wyrm's skull
-    it fades to a third as it did.
+    it fades to a third as it did. The Aerie's, Shogunate's and Metropolis's thirty-six last (the Great Orrery,
+    `--at=384,66`, High, two pairs alternated: 34.96/34.90 million fragments old, 34.95/34.93 new, the depth pass 7.92
+    million every run, the frame built in 2.66-2.72 ms either way, 5.3 KB allocated, graphics memory 236 MB); standing
+    behind the Nine-Roof Pagoda it fades to a third, the cherry at its corner with it.
 - **A world that lives** (2026-12-04; design/mmo.md, *Curios*, *Wildlife*, the owner's "The world should feel
   alive"). A zone of the MMO's world under the open sky (`RenderContext.living`: `client.isMmoMode` and not a
   building's inside) has three things a match's map doesn't, and a match's map is drawn exactly as it was (the

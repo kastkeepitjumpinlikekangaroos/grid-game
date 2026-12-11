@@ -565,6 +565,46 @@ def done(d, fn, **kw):
     return layer
 
 
+def tint(d, mask, rgb, mode="mul", a=1.0):
+    """Over `d` where `mask` (a layer, or an L image at the layer's size) is opaque: every pixel multiplied by `rgb`
+    (mode "mul": a shade that keeps the colours and the detail under it, darker) or screened with it ("screen": a
+    light). `a` how much of it. Alpha kept. (The sprite quality pass, 2026-12-11: what lets a mass be drawn in its flat
+    colours and its details first and lit whole after, as a painter shades over local colour.)"""
+    img = d._img
+    m = mask if isinstance(mask, Image.Image) else mask._img.getchannel("A")
+    if a < 1.0:
+        m = m.point(lambda v: int(v * a))
+    solid = Image.new("RGBA", img.size, tuple(rgb[:3]) + (255,))
+    keep = img.getchannel("A")
+    out = ImageChops.multiply(img, solid) if mode == "mul" else ImageChops.screen(img, solid)
+    img.paste(out, (0, 0), m)
+    img.putalpha(keep)
+
+
+def light_mass(d, mass, sh, hi=None, shade_rgb=(200, 192, 226), core_rgb=(170, 160, 206), reflect_rgb=None,
+               lit_rgb=(96, 88, 60), spec_rgb=None, k=1.0):
+    """Light a mass already drawn on `d` in its flat colours (`mass`: a layer whose opaque part is the mass, as
+    `mask_of` gives): the crescent of it `sh` deep on its side from the light (a shift on the screen, as `cel` has it)
+    multiplied by `shade_rgb`, the inner half of that by `core_rgb` again, its very edge screened with `reflect_rgb` (the
+    ground's light thrown back up into it), and a crescent `hi` deep on its side to the light screened with `lit_rgb`
+    (and `spec_rgb` in a narrower one: a metal's hot streak). Everything under it keeps its colour, a step down or up."""
+    a = mass._img.getchannel("A") if not isinstance(mass, Image.Image) else mass
+    s = d._s
+
+    def cres(dx, dy):
+        return ImageChops.subtract(a, _moved_a(a, dx * s, dy * s))
+    tint(d, cres(-sh[0], -sh[1]), shade_rgb, a=k)
+    if core_rgb:
+        tint(d, cres(-sh[0] * 0.55, -sh[1] * 0.55), core_rgb, a=k)
+    if reflect_rgb:
+        tint(d, cres(-sh[0] * 0.16, -sh[1] * 0.16), reflect_rgb, mode="screen", a=k)
+    if hi:
+        if lit_rgb:
+            tint(d, cres(hi[0], hi[1]), lit_rgb, mode="screen", a=k)
+        if spec_rgb:
+            tint(d, cres(hi[0] * 0.42, hi[1] * 0.42), spec_rgb, mode="screen", a=k)
+
+
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
