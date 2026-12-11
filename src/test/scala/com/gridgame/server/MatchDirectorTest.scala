@@ -56,7 +56,9 @@ class MatchDirectorTest {
   /** The control port, on a port the system chooses. */
   private def startDirector(): Int = {
     val dir = Files.createTempDirectory("director-test")
-    director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
+    // (Its control port's number from FreePort, not 0: the system picks a number for a socket on every address,
+    // which on a Mac may be one another process holds at 127.0.0.1 alone, where this suite's servers dial it)
+    director = new MatchDirector(com.gridgame.e2e.FreePort(), secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
     director.bind()
     director.boundPort
   }

@@ -26,6 +26,8 @@ scala_library(
         ":server_test_kit",
         "//src/main/scala/com/gridgame/common",
         "//src/main/scala/com/gridgame/server:server_lib",
+        # A port's number for a suite that starts a real control port and dials it at loopback (FreePort)
+        "//src/test/scala/com/gridgame/e2e:free_port",
         "@maven//:com_google_code_gson_gson",
         "@maven//:junit_junit",
     ] + NETTY,

@@ -25,8 +25,11 @@ import java.net.{BindException, DatagramSocket, InetAddress, InetSocketAddress, 
  * `MatchServer.gamePort`) and were thought to need none of this; but the number the system picks for a
  * socket on every address is just as free to be one another process holds at loopback, and a control port
  * given 49210, which another session's own local server held there, had its zone server answered "HTTP/1.1
- * 400 Bad Request" and never registered (2026-12-11). A socket nobody dials by loopback's name can still
- * bind 0 (`ServerNetwork.boundPort`, in the server's own suites).
+ * 400 Bad Request" and never registered (2026-12-11). The server's own suites that start a real control
+ * port and dial it at loopback take theirs from here too (`MatchDirectorTest`, `ZoneDirectorTest`,
+ * `ZoneServerAgonesTest` and its sidecar: this file is a library by itself for them, `:free_port`). A socket
+ * nobody dials by loopback's name can still bind 0 (`ServerNetwork.boundPort`), and so can one bound at
+ * `127.0.0.1` itself, whose number is then free where it is dialed (`ControlLinkTest`).
  */
 object FreePort {
   def apply(): Int = among(() => { val s = new ServerSocket(0); try s.getLocalPort finally s.close() })

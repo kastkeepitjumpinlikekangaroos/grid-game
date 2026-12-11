@@ -1,6 +1,15 @@
 load("@rules_scala//scala:scala.bzl", "scala_binary", "scala_junit_test", "scala_library")
 load("//third_party:jvm.bzl", "LWJGL", "NETTY")
 
+# A port free for a test's server, TCP and UDP both, and at the loopback address by itself: by itself here
+# so the server's own suites that start a real control port can take their numbers from it too
+scala_library(
+    name = "free_port",
+    testonly = True,
+    srcs = ["FreePort.scala"],
+    visibility = ["//src/test/scala/com/gridgame/server:__pkg__"],
+)
+
 # The whole game in one process: real clients and a real server, each end on its own network
 # handlers, over a network of the test's own (src/test/CLAUDE.md, *End to end*)
 scala_library(
@@ -8,15 +17,15 @@ scala_library(
     testonly = True,
     srcs = [
         "ClientSide.scala",
-        # A port free for a test's server, TCP and UDP both
-        "FreePort.scala",
         "FuzzRun.scala",
         "Judge.scala",
         "Loopback.scala",
         "Persona.scala",
         "ServerSide.scala",
     ],
+    exports = [":free_port"],
     deps = [
+        ":free_port",
         "//src/main/scala/com/gridgame/client:client_lib",
         "//src/main/scala/com/gridgame/common",
         "//src/main/scala/com/gridgame/server:server_lib",

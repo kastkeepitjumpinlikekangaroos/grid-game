@@ -1273,11 +1273,16 @@ one another process holds at loopback, so what a suite's own servers and clients
 takes its number from `FreePort` too: the central server's control port and a match or zone server's own
 port, in `MatchServerTest` and `ZoneServerTest` (a control port given 49210, where another session's local
 server listened, had its zone server answered "HTTP/1.1 400 Bad Request" and "timed out waiting for the
-zone server to register", once in a whole run, 2026-12-11). **Not mended, and the same in kind**: the
-server's own suites that bind 0 and dial loopback (`MatchDirectorTest`, `ZoneDirectorTest`,
-`ControlLinkTest`, `ZoneServerAgonesTest`, which cannot see `FreePort`, the e2e kit's), and the zone
-server a `GameServer` starts inside itself on a port the system picks (`startOwnZoneServer`: the game's
-own, on a Mac beside something listening at loopback). A suite that times out on a registration or a
+zone server to register", once in a whole run, 2026-12-11). **The server's own suites the same**
+(`FreePort` is a library of its own, `//src/test/scala/com/gridgame/e2e:free_port`, which they depend on):
+the control ports of `MatchDirectorTest`, `ZoneDirectorTest` and `ZoneServerAgonesTest`, and that last
+one's sidecar, each bound on every address and dialed at loopback. `ControlLinkTest` binds its listener at
+`127.0.0.1` itself with port 0, which is a number free where it is dialed, and needs none of it. **Not
+mended**: the zone server a `GameServer` starts inside itself on a port the system picks
+(`startOwnZoneServer`: the game's own, right on Linux, where a number something listens on at any address
+is never picked for a socket on every address, which is where servers are run; on a Mac beside something
+listening at loopback, `--zone-port` names one. Read from the two systems' rules for a bind, not run on
+Linux). A suite that times out on a registration or a
 sign-up: look first at what else listens at that number (`lsof -nP -iTCP:<port>`).
 
 What it has found, each fixed and pinned by a test of its own: a KILL, by TCP, overtook the tick's

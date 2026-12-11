@@ -56,7 +56,10 @@ class ZoneServerAgonesTest {
     * listener held on the wildcard, and that suite's control link reached the sidecar instead (its
     * TLS hello answered "HTTP/1.1 400"). Two wildcard binds can't share a port. */
   private def startSidecar(): Int = {
-    sidecar = HttpServer.create(new InetSocketAddress(0), 0)
+    // (Its port's number, and the control ports' below, from FreePort, not 0: the system picks a number for a
+    // socket on every address, which on a Mac may be one another process holds at 127.0.0.1 alone, where the
+    // zone server dials them)
+    sidecar = HttpServer.create(new InetSocketAddress(com.gridgame.e2e.FreePort()), 0)
     sidecar.createContext("/", (x: HttpExchange) => {
       val body = new String(x.getRequestBody.readAllBytes(), StandardCharsets.UTF_8)
       val path = x.getRequestURI.getPath
@@ -101,7 +104,7 @@ class ZoneServerAgonesTest {
   @Test def aZoneServerKeepsItsZonesCounterAndIsAllocatedWhileAZoneIsOpenLingeringToo(): Unit = {
     val host = new FakeHost
     val dir = Files.createTempDirectory("zone-agones-test")
-    director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host)
+    director = new MatchDirector(com.gridgame.e2e.FreePort(), secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host)
     zones = new ZoneDirector(() => director.registeredServers, host, lingerMs = 800L)
     director.zones = zones
     director.bind()
@@ -146,7 +149,7 @@ class ZoneServerAgonesTest {
   @Test def toldNothingOfZonesItTakesItsRoomForThemFromItsCounter(): Unit = {
     val host = new FakeHost
     val dir = Files.createTempDirectory("zone-agones-test")
-    director = new MatchDirector(0, secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host)
+    director = new MatchDirector(com.gridgame.e2e.FreePort(), secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host)
     zones = new ZoneDirector(() => director.registeredServers, host)
     director.zones = zones
     director.bind()
