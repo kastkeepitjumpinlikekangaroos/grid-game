@@ -91,7 +91,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   gives a player (seconds, cells, how many, what a burn takes, bounces) to the rule it describes.
 - `server/` — matches driven by hand through `ServerTestKit.scala`: `TestMatch` builds a
   `GameInstance` that is begun but never started (`GameInstance.begin`), so the test calls
-  `tickProjectiles` / `tickPlayers` / `respawn` itself; every player gets an `EmbeddedChannel` for
+  `tickProjectiles` / `tickPlayers` / `respawn` itself (**a tick by hand, `TestMatch.tick`, wakes everyone
+  first**: the mobs of a camp asleep and the people of a town asleep are passed over by a match's ticks,
+  `ClientRegistry.sleeps`, and woken by the mobs' clock's look, ten times a second on a server; a test that
+  stands someone beside a camp and ticks without that clock would shoot at mobs that are not there to be
+  hit. A match played on by its clocks, `SimMatch.advance`, wakes and rests them as a server does); every player gets an `EmbeddedChannel` for
   TCP and a UDP address on a channel attached with `Outbox.attachUdpChannel`, and
   `tcpSent` / `udpSent` decode what each was sent. What goes by UDP waits for the tick's end, one
   datagram a player (design/networking.md, *One datagram a tick*): `udpSent` sends whatever is still
@@ -872,7 +876,9 @@ On it:
   millisecond it turns: the map's first row and column, a step's credit, a correction's cadence
   (250ms in, then every 500), a new fence's half second, a dash's steps after its phase, a shot's
   furthest origin, facing from a step, a fan as one cast, a rejoin.
-- `MatchClocksTest` — what a match does on its clocks (item batches by the map's size, the time
+- `MatchClocksTest` — what a match does on its clocks (item batches by the map's size, and a zone of the
+  MMO's world's by its ground that can be walked on, twenty and forty at the least and sixteen times the
+  items in sixteen times the ground, its apron none of it; the time
   told, its ticks, its end, to the millisecond), and one real match started on the system's clock:
   its first items, its ticks, a death and the life after it, its end, and no thread left behind.
   `RespawnScheduleTest` gives a match a respawn clock that only notes down what it is asked: every
@@ -977,7 +983,10 @@ stopping it on its face and nothing more said of it; a moving barrier stopping o
 over), `CombatTest` (every kind of wall sheltering whoever is behind it, and only a fence from what
 flies over walls; a slam going off under a caster a fence was put down on),
 `MatchResultsTest` (what a result between unequal ratings moves each by, to the point) and
-`WorldDataTest` (fifty cells from everyone alive, to the cell, and as far as a small map allows).
+`WorldDataTest` (fifty cells from everyone alive, to the cell, and as far as a small map allows; with no
+spawn point that will do, a life beginning where the long way, every cell looked at, says it may, on a
+hundred and fifty maps open and cluttered, and on a map 1,500 across two hundred of them in a millisecond
+with nothing made for any cell; and a map's count of its own ground that can be walked on).
 
 ## Fuzz and property suites
 

@@ -3,7 +3,7 @@ package com.gridgame.server
 import com.gridgame.common.WorldRegistry
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
-import com.gridgame.server.game.MobState
+import com.gridgame.server.game.{MobState, Mobs}
 import org.junit.Assert._
 import org.junit.Test
 
@@ -123,6 +123,143 @@ class MobsTest {
     at(far, Cx + Mob.WakeCells + 1, Cy)
     m.advance(200)
     assertEquals(0, m.instance.campsAwake)
+  }
+
+  @Test def aCampAsleepIsOutOfWhatTheTicksWalkAndBackAsItWakes(): Unit = Sim() { clock =>
+    // (ClientRegistry.sleeps: a zone four times as wide has 2,500 mobs, nearly all asleep, and what a tick
+    // walks is those awake)
+    val m = zone(clock, "Jackal", count = 5, byRange = true)
+    val reg = m.instance.registry
+    val jackals = mobs(m)
+    assertTrue("asleep from the first", jackals.forall(j => reg.isAsleep(j.player.getId)))
+    assertEquals("nobody for a tick to walk", 0, reg.awakeCount)
+    assertEquals("and every one of them in the registry all the same", 5, reg.size)
+    jackals.foreach(j => assertSame("found by its id", j.player, reg.get(j.player.getId)))
+    val far = m.arrive(CharacterId.Spaceman, new Position(FarX, FarY))
+    m.advance(3000)
+    import scala.jdk.CollectionConverters._
+    assertEquals("the player alone is walked", Seq(far), reg.getAwake.asScala.toSeq)
+    assertTrue(jackals.forall(j => reg.isAsleep(j.player.getId)))
+    m.clearSent()
+    // Someone comes within a camp's waking: its mobs are walked again from the look that wakes it, which is
+    // long before anyone could be told of them or reach them (Mob.WakeCells is past Sight.Farthest by as far
+    // as a mob chases)
+    at(far, Cx + Mob.WakeCells, Cy)
+    m.advance(200)
+    assertEquals(1, m.instance.campsAwake)
+    assertTrue("awake: walked by the ticks", jackals.forall(j => !reg.isAsleep(j.player.getId)))
+    assertEquals(6, reg.awakeCount)
+    assertTrue("too far off to be told of any of them yet",
+      m.sent(far).collect { case j: PlayerJoinPacket if Mob.is(j.getPlayerId) => j }.isEmpty)
+    // ...and walking up to them they are told of each, who it is and how it stands, as of anyone come into sight
+    at(far, Cx + 40, Cy)
+    m.advance(200)
+    val told = m.sent(far)
+    jackals.foreach { j =>
+      assertTrue(s"told who ${j.player.getId} is", told.exists { case w: PlayerJoinPacket => w.getPlayerId == j.player.getId; case _ => false })
+    }
+    // Away again: asleep, home and whole, and out of what the ticks walk
+    at(far, Cx + Mob.WakeCells + 1, Cy)
+    m.advance(200)
+    assertEquals(0, m.instance.campsAwake)
+    assertTrue(jackals.forall(j => reg.isAsleep(j.player.getId)))
+    assertEquals(Seq(far), reg.getAwake.asScala.toSeq)
+    jackals.foreach(j => assertEquals("at home", (j.homeX, j.homeY), where(j.player)))
+  }
+
+  @Test def someonePutDownBesideACampAsleepFightsItsMobsFromTheNextLook(): Unit = Sim() { clock =>
+    // Nobody walks up to a camp without waking it from afar; someone the server puts down beside one (through a
+    // gate, back to life) finds it awake at the mobs' next look, a tenth of a second on
+    val m = zone(clock, "Jackal", count = 3)
+    val p = tough(m.join(CharacterId.Spaceman, FarX, FarY))
+    m.advance(1000)
+    assertTrue(mobs(m).forall(j => m.instance.registry.isAsleep(j.player.getId)))
+    val blows = blowsOn(m, p)
+    at(p, Cx + 3, Cy)
+    m.advance(Mobs.ThinkMs + 10)
+    assertTrue("awake at the next look", mobs(m).forall(j => !m.instance.registry.isAsleep(j.player.getId)))
+    m.advance(4000)
+    assertTrue("and they set upon whoever stands among them", blows.nonEmpty)
+    // ...and can be struck: the tick's own grid has them
+    val jackal = mobs(m).find(!_.player.isDead).get
+    jackal.player.setHealth(1)
+    val jp = jackal.player.getPosition
+    val pp = p.getPosition
+    val d = Math.max(1.0, Math.hypot(jp.getX - pp.getX, jp.getY - pp.getY)).toFloat
+    m.launch(p, ProjectileType.NORMAL, (jp.getX - pp.getX) / d, (jp.getY - pp.getY) / d)
+    m.advance(600)
+    assertTrue("a shot at one of them lands", mobs(m).exists(_.player.isDead))
+  }
+
+  @Test def anArrivalBesideACampAsleepIsToldOfItsMobsWithEverythingElseThere(): Unit = Sim() { clock =>
+    // Through a gate, or into the world: whoever is asleep where they arrive is among those the ticks walk at
+    // once (Mobs.stirNear), and the world's next pass tells the arrival of each, with no look of the mobs'
+    // clock between (left to the look, a room's people came into sight a frame after the room did)
+    val m = zone(clock, "Jackal", count = 4, byRange = true)
+    val reg = m.instance.registry
+    assertTrue(mobs(m).forall(j => reg.isAsleep(j.player.getId)))
+    val p = m.arrive(CharacterId.Spaceman, new Position(Cx + 30, Cy))
+    assertTrue("among those the ticks walk as the arrival is", mobs(m).forall(j => !reg.isAsleep(j.player.getId)))
+    assertEquals("the camp itself not woken yet: that is its clock's", 0, m.instance.campsAwake)
+    val told = m.sent(p)
+    mobs(m).foreach { j =>
+      assertTrue(s"told who ${j.player.getId} is in their first sight", told.exists { case w: PlayerJoinPacket => w.getPlayerId == j.player.getId; case _ => false })
+    }
+    // The look wakes the camp as it would have
+    m.advance(Mobs.ThinkMs + 10)
+    assertEquals(1, m.instance.campsAwake)
+    // Someone who arrives and is gone before any look: the camp's mobs are rested again by the look
+    val far = zone(clock, "Jackal", count = 4, byRange = true)
+    val q = far.arrive(CharacterId.Spaceman, new Position(Cx + 30, Cy))
+    assertTrue(mobs(far).forall(j => !far.instance.registry.isAsleep(j.player.getId)))
+    at(q, FarX, FarY)
+    far.advance(Mobs.ThinkMs + 10)
+    assertEquals(0, far.instance.campsAwake)
+    assertTrue("asleep again, with nobody near after all", mobs(far).forall(j => far.instance.registry.isAsleep(j.player.getId)))
+    // ...and an arrival far from the camp stirs nothing
+    val none = zone(clock, "Jackal", count = 4, byRange = true)
+    none.arrive(CharacterId.Spaceman, new Position(FarX, FarY))
+    assertTrue(mobs(none).forall(j => none.instance.registry.isAsleep(j.player.getId)))
+  }
+
+  @Test def theLookRoundWakesExactlyTheCampsSomeoneIsNear(): Unit = Sim() { clock =>
+    // The look asks, for each player, only the camps of the squares of a grid near them (Mobs.bucketCamps): the
+    // same camps awake, and the same players in each one's reach, as every player against every camp finds
+    val size = 1500
+    val tiles = Array.fill[Tile](size, size)(Tile.Grass)
+    val camps = for (cy <- 20 until size by 70; cx <- 20 until size by 70) yield Camp(cx, cy, 5, "Jackal", 1)
+    val w = new WorldData("many camps", size, size, tiles, Seq(new Position(8, 8)), "sky", Nil, Nil, null, camps)
+    val m = new SimMatch(clock, w, persistent = true)
+    m.instance.mobRandom = new java.util.Random(7)
+    assertEquals(camps.size, m.instance.mobCamps.length)
+    val rnd = new java.util.Random(5)
+    val players = (0 until 14).map(i => tough(m.join(CharacterId.Spaceman, 8 + i, 8)))
+    // (Corners, edges, the lines between two squares of the grid, and anywhere)
+    val edges = Seq(0, 1, Mobs.BucketCells - 1, Mobs.BucketCells, Mobs.BucketCells + 1, 2 * Mobs.BucketCells - 1,
+      2 * Mobs.BucketCells, size - 2, size - 1)
+    for (round <- 1 to 60) {
+      players.foreach { p =>
+        val x = if (rnd.nextInt(3) == 0) edges(rnd.nextInt(edges.length)) else rnd.nextInt(size)
+        val y = if (rnd.nextInt(3) == 0) edges(rnd.nextInt(edges.length)) else rnd.nextInt(size)
+        at(p, x, y)
+      }
+      // (One of them dead, one safe: near enough to wake a camp, and nobody a mob goes after)
+      players(0).setHealth(0)
+      clock.advance(Mobs.ThinkMs)
+      m.instance.tickMobs()
+      m.instance.mobCamps.foreach { c =>
+        def cellsSq(p: Player) = { val dx = p.getPosition.getX - c.camp.x; val dy = p.getPosition.getY - c.camp.y; dx * dx + dy * dy }
+        val near = players.exists(p => cellsSq(p) <= Mob.WakeCells * Mob.WakeCells)
+        assertEquals(s"round $round: the camp at (${c.camp.x},${c.camp.y}) awake", near, c.awake)
+        import scala.jdk.CollectionConverters._
+        val reach = players.filter(p => !p.isDead && cellsSq(p) <= Mob.LeashCells * Mob.LeashCells).toSet
+        assertEquals(s"round $round: who the camp at (${c.camp.x},${c.camp.y}) may go after", reach, c.inReach.asScala.toSet)
+        assertEquals(s"round $round: its mob walked by the ticks while it is awake and no longer",
+          !near, m.instance.registry.isAsleep(c.mobs.head.player.getId))
+      }
+      assertEquals(m.instance.mobCamps.count(_.awake), m.instance.campsAwake)
+      players(0).setHealth(players(0).getMaxHealth)
+    }
   }
 
   @Test def awakeItsMobsStrollAboutTheirHomes(): Unit = Sim() { clock =>

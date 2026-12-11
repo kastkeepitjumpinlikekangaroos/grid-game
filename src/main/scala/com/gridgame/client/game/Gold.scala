@@ -55,9 +55,14 @@ trait Gold { this: GameClient =>
   /** The gold lying on the ground in our sight. */
   def goldPiles: ConcurrentHashMap[Integer, Gold.Pile] = piles
 
-  @volatile private var chestSeen: Gold.ChestSeen = _
-  // The number of the last chest of this zone we heard opened: nothing older is taken as standing
-  @volatile private var lastOpened = 0
+  // The chests standing in our sight, as the zone's server last said each (a zone has one in each of its
+  // lands at a time: design/mmo.md, *The chest*): replaced whole as it changes and never changed, so a frame
+  // reads one array
+  @volatile private var chestsSeen: Array[Gold.ChestSeen] = Gold.NoChests
+  // The numbers of the chests of this zone we last heard opened, the newest `Gold.OpenedKept` of them (the
+  // packet thread's): word of one of those that comes after is older word, and it is not taken as standing
+  private val openedIds = new Array[Int](Gold.OpenedKept)
+  private var openedCount = 0
 
   /** The last chest we saw opened, or null. */
   @volatile var chestOpened: Gold.Opened = _
@@ -65,8 +70,42 @@ trait Gold { this: GameClient =>
   /** What the HUD says of the chest for a moment, or null. */
   @volatile var goldNotice: Gold.Notice = _
 
-  /** The zone's chest, while it stands in our sight, or null. */
-  def chest: Gold.ChestSeen = chestSeen
+  /** The chest standing in our sight, or null: the nearest to us where more than one is (a land's each: two
+    * lands' chests can both be in sight, never both on a screen, the map keeping their spots eighty cells
+    * apart). Allocates nothing. */
+  def chest: Gold.ChestSeen = {
+    val cs = chestsSeen
+    if (cs.length == 0) return null
+    if (cs.length == 1) return cs(0)
+    val at = getLocalPosition
+    var best = cs(0)
+    var bestSq = Long.MaxValue
+    var i = 0
+    while (i < cs.length) {
+      val dx = (cs(i).x - at.getX).toLong
+      val dy = (cs(i).y - at.getY).toLong
+      val d = dx * dx + dy * dy
+      if (d < bestSq) { bestSq = d; best = cs(i) }
+      i += 1
+    }
+    best
+  }
+
+  /** Every chest standing in our sight (no copy: never changed once made). */
+  def chests: Array[Gold.ChestSeen] = chestsSeen
+
+  // The chest numbered `id` out of those in our sight, if it is among them (the packet thread's)
+  private def dropChest(id: Int): Unit = {
+    val cs = chestsSeen
+    if (cs.exists(_.id == id)) chestsSeen = cs.filter(_.id != id)
+  }
+
+  private def heardOpened(id: Int): Boolean = {
+    var i = 0
+    val n = Math.min(openedCount, openedIds.length)
+    while (i < n) { if (openedIds(i) == id) return true; i += 1 }
+    false
+  }
 
   /** GOLD from our zone's server: our purse, the chest in our sight, its opening, or a refusal. */
   private[game] def handleGold(packet: GoldPacket): Unit = {
@@ -120,13 +159,17 @@ trait Gold { this: GameClient =>
           goldGone.add(pile.amount, who, pile.x, pile.y, now)
         }
       case GoldAction.CHEST =>
-        // (A chest's number only goes up in a zone: one told after its opening was said is older word)
-        if (packet.getChest > lastOpened)
-          chestSeen = new Gold.ChestSeen(packet.getChest, packet.getX, packet.getY, Math.max(0, packet.getWord.toInt))
+        // (A chest is numbered once in its zone: word of one told after its opening was said is older word)
+        if (!heardOpened(packet.getChest)) {
+          val seen = new Gold.ChestSeen(packet.getChest, packet.getX, packet.getY, Math.max(0, packet.getWord.toInt))
+          chestsSeen = chestsSeen.filter(_.id != seen.id) :+ seen
+        }
       case GoldAction.OPENED =>
-        lastOpened = Math.max(lastOpened, packet.getChest)
-        val c = chestSeen
-        if (c != null && c.id <= packet.getChest) chestSeen = null
+        if (!heardOpened(packet.getChest)) {
+          openedIds(openedCount % openedIds.length) = packet.getChest
+          openedCount += 1
+        }
+        dropChest(packet.getChest)
         val ours = packet.getPlayerId.equals(localPlayerId)
         chestOpened = new Gold.Opened(packet.getChest, packet.getX, packet.getY, now, ours)
         if (!ours) {
@@ -141,8 +184,7 @@ trait Gold { this: GameClient =>
           case ChestRefusal.TOO_FAR => goldNotice = new Gold.Notice(Gold.TooFar, 0, null, now)
           case ChestRefusal.GONE =>
             // Opened by someone else as we asked: it is gone
-            val c = chestSeen
-            if (c != null && c.id == packet.getChest) chestSeen = null
+            dropChest(packet.getChest)
           case _ =>
         }
       case GoldAction.BUY_REFUSED =>
@@ -240,10 +282,15 @@ trait Gold { this: GameClient =>
   /** The chest, if we could open it now: it stands within `Chest.OpenCells` of us, and we are alive
     * and placed in the world; else null. Allocates nothing. */
   def chestInReach: Gold.ChestSeen = {
-    val c = chestSeen
-    if (c == null || !isMmoMode || getIsDead || !isPlaced || inNeitherZone) return null
+    val cs = chestsSeen
+    if (cs.length == 0 || !isMmoMode || getIsDead || !isPlaced || inNeitherZone) return null
     val at = getLocalPosition
-    if (Chest.inReach(c.x, c.y, at.getX, at.getY)) c else null
+    var i = 0
+    while (i < cs.length) {
+      if (Chest.inReach(cs(i).x, cs(i).y, at.getX, at.getY)) return cs(i)
+      i += 1
+    }
+    null
   }
 
   /**
@@ -262,8 +309,8 @@ trait Gold { this: GameClient =>
     * is forgotten, and the gold lying where it no longer reaches, as the server will say them again
     * when it does (InSight). */
   private[game] def forgetChestOutOfSight(cell: Int): Unit = {
-    val c = chestSeen
-    if (c != null && !Sight.sees(cell, Sight.cellOf(c.x, c.y))) chestSeen = null
+    val cs = chestsSeen
+    if (cs.exists(c => !Sight.sees(cell, Sight.cellOf(c.x, c.y)))) chestsSeen = cs.filter(c => Sight.sees(cell, Sight.cellOf(c.x, c.y)))
     if (!piles.isEmpty) {
       val it = piles.values().iterator()
       while (it.hasNext) {
@@ -277,9 +324,9 @@ trait Gold { this: GameClient =>
     * ground are forgotten with it, and the next zone numbers its own. Our gold is kept, for the next
     * zone to say again. */
   private[game] def forgetChest(): Unit = {
-    chestSeen = null
+    chestsSeen = Gold.NoChests
     chestOpened = null
-    lastOpened = 0
+    openedCount = 0
     piles.clear()
   }
 
@@ -377,7 +424,12 @@ object Gold {
   /** How long the HUD says a notice. */
   val NoticeMs = 4000L
 
-  /** The zone's chest as we were last told of it: its number in the zone, the cell it stands on, and
+  private val NoChests: Array[ChestSeen] = Array.empty
+  /** How many of a zone's chests' openings are remembered, so that older word of one is not taken as it
+    * standing: a zone has five standing at the most, and one opened is five minutes gone. */
+  val OpenedKept = 16
+
+  /** A chest of the zone's as we were last told of it: its number in the zone, the cell it stands on, and
     * how many of its guards are alive. */
   final class ChestSeen(val id: Int, val x: Int, val y: Int, val guards: Int)
 

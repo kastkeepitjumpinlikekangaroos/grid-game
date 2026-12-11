@@ -54,7 +54,10 @@ patches:
         value: 5
       - op: replace
         path: /spec/template/spec/template/spec/containers/0/resources
-        value: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 1Gi}}
+        # (2Gi: a heap of 1 GiB, for five zones four times as wide, 90 MB each with players in it and up to 50 MB
+        # more of its bots' tables of ways, where 1Gi's 512 MB of heap had room for five of today's:
+        # ops/kubernetes/CLAUDE.md, *The zone servers*)
+        value: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 2Gi}}
       - op: add
         path: /spec/template/spec/template/spec/containers/0/env/-
         value: {name: GRIDGAME_PUBLIC_HOST, value: "127.0.0.1"}

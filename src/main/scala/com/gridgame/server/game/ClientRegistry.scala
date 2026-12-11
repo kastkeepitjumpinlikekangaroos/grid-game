@@ -14,6 +14,12 @@ import scala.jdk.CollectionConverters._
 
 class ClientRegistry {
   private val players = new ConcurrentHashMap[UUID, Player]()
+  // Everyone in it but those asleep (`sleeps`): the mobs of a camp nobody is near and the people of a town
+  // nobody is near (Mobs, Towns), each at home, whole, and further from everyone than anyone is told of or
+  // could strike. What a tick walks is these (`forEachAwake`, `getAwake`): a zone four times as wide has
+  // 2,500 mobs in it, nearly all of them asleep, and five walks a tick over all of them was two
+  // milliseconds of every thirty with nobody in the zone at all
+  private val awake = new ConcurrentHashMap[UUID, Player]()
   private val channelToPlayer = new ConcurrentHashMap[Channel, UUID]()
   // The character each player who has left was playing: a leaver is still scored at the end of
   // the match (MatchEnd), and saved with the character they played
@@ -22,6 +28,7 @@ class ClientRegistry {
   def add(player: Player): Unit = {
     departed.remove(player.getId)
     val isNew = players.put(player.getId, player) == null
+    awake.put(player.getId, player)
     val ch = player.getTcpChannel
     if (ch != null) channelToPlayer.put(ch.asInstanceOf[Channel], player.getId)
     // Count each fresh entry into an instance registry — covers human joins through
@@ -45,6 +52,7 @@ class ClientRegistry {
 
   def remove(playerId: UUID): Unit = {
     val player = players.remove(playerId)
+    awake.remove(playerId)
     if (player != null) {
       // (Not a mob's: a traveller who walked with someone and is gone was never a player of the match,
       // and a world has thousands of them over its life: Escorts; nor one of the world's own bots, which
@@ -91,16 +99,53 @@ class ClientRegistry {
     new java.util.ArrayList[Player](players.values())
   }
 
-  /** Returns the live values collection — no copy. Safe for iteration but reflects concurrent changes. */
+  /** Returns the live values collection — no copy. Safe for iteration but reflects concurrent changes.
+    * Everyone, those asleep too (`sleeps`): for what must find them all, not for a tick's walk (`getAwake`). */
   def getPlayerValues: java.util.Collection[Player] = players.values()
 
-  /** Iterate all players without allocating a collection. */
+  /** Iterate all players without allocating a collection: those asleep too (a tick walks `forEachAwake`). */
   def forEachPlayer(fn: Player => Unit): Unit = {
     val iter = players.values().iterator()
     while (iter.hasNext) {
       fn(iter.next())
     }
   }
+
+  /**
+   * `player` is asleep: at home and whole, with nobody near enough to be told of them or to strike them (a
+   * mob of a camp asleep, one of a town asleep: Mobs, Towns). They stay in the registry, found by their id
+   * and counted, and are passed over by whatever walks those awake until they `wakes`. Whoever puts someone
+   * to sleep answers for that being so: nothing here checks it.
+   */
+  def sleeps(player: Player): Unit = awake.remove(player.getId, player)
+
+  /** `player` is awake again: walked by the ticks as anyone is. Nothing for someone no longer here. */
+  def wakes(player: Player): Unit = {
+    val id = player.getId
+    if (players.get(id) eq player) {
+      awake.put(id, player)
+      // (Taken out on another thread between the two: not left behind among those awake)
+      if (players.get(id) ne player) awake.remove(id, player)
+    }
+  }
+
+  /** Is the player `playerId` here and asleep? */
+  def isAsleep(playerId: UUID): Boolean = players.containsKey(playerId) && !awake.containsKey(playerId)
+
+  /** Everyone here who is not asleep: the live values, no copy, as `getPlayerValues` is. **What a tick or a
+    * look walks**: who can be struck, told, burnt, picked up by, stood on a trap, or seen by anyone. */
+  def getAwake: java.util.Collection[Player] = awake.values()
+
+  /** Everyone here who is not asleep, without allocating a collection. */
+  def forEachAwake(fn: Player => Unit): Unit = {
+    val iter = awake.values().iterator()
+    while (iter.hasNext) {
+      fn(iter.next())
+    }
+  }
+
+  /** How many here are not asleep. */
+  def awakeCount: Int = awake.size()
 
   def contains(playerId: UUID): Boolean = {
     players.containsKey(playerId)
@@ -115,6 +160,7 @@ class ClientRegistry {
 
   def clear(): Unit = {
     players.clear()
+    awake.clear()
     departed.clear()
   }
 }

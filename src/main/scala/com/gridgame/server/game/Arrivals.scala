@@ -44,6 +44,9 @@ trait Arrivals { this: GameInstance =>
       if (carried != null) Carried.restore(carried, p, now)
       p.setSafeUntil(now + Crossing.SafeMs)
       registry.add(p)
+      // Whoever is asleep where they arrive is among those the ticks walk at once, so the world's next pass
+      // tells them of who stands in their sight with everything else there, as it always did (Mobs.stirNear)
+      stirNear(spot.getX, spot.getY)
       // Their own tally, whatever this world kept of them from a visit before: what they carried, or none
       if (carried != null) killTracker.set(id, carried.kills, carried.deaths) else killTracker.set(id, 0, 0)
       p
@@ -107,7 +110,8 @@ trait Arrivals { this: GameInstance =>
     }
     val reach = Math.ceil(Arrivals.ApartCells).toInt
     var n = 0
-    val it = registry.getPlayerValues.iterator()
+    // (Those awake: a mob asleep is at home in its camp, which the map keeps 45 cells from every spawn point)
+    val it = registry.getAwake.iterator()
     while (it.hasNext) {
       val p = it.next()
       // (Not a town's people, who walk its streets and are no threat to an arrival: Towns)

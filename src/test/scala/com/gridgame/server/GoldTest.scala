@@ -645,13 +645,128 @@ class GoldTest {
   // spots are nearer the rats and one the yetis (design/mmo.md, *The chest*)
   private val RatCamp = Camp(Cx, Cy, 6, "GiantRat", 3, "orchards")
   private val YetiCamp = Camp(380, 300, 6, "Yeti", 2, "taiga")
+  // (Wide enough to have a chest in each: Chest.GroundAChest of ground a land. `twoLandsSmall` is the same two
+  // lands in a zone as wide as the rest here, which is one chest's)
+  private val Wide = 1100
   private def twoLands: WorldData =
+    new WorldData("gold", Wide, Wide, Array.fill[Tile](Wide, Wide)(Tile.Grass), Seq(new Position(8, 8)), "sky", Nil, Nil, null,
+      Seq(RatCamp, YetiCamp), Seq(Npc("aldric", Nx, Ny)), Spots)
+  private def twoLandsSmall: WorldData =
     new WorldData("gold", Size, Size, Array.fill[Tile](Size, Size)(Tile.Grass), Seq(new Position(8, 8)), "sky", Nil, Nil, null,
       Seq(RatCamp, YetiCamp), Seq(Npc("aldric", Nx, Ny)), Spots)
+  // The same two kinds where the camps say no land: all of the map is one land, with one chest in it at a
+  // time, guarded by whichever kind lives nearest where it stands
+  private def twoKinds: WorldData =
+    new WorldData("gold", Size, Size, Array.fill[Tile](Size, Size)(Tile.Grass), Seq(new Position(8, 8)), "sky", Nil, Nil, null,
+      Seq(RatCamp.copy(area = null), YetiCamp.copy(area = null)), Seq(Npc("aldric", Nx, Ny)), Spots)
+
+  @Test def aZoneHasAChestInEachOfItsLandsAtOnce(): Unit = Sim() { clock =>
+    val two = twoLands
+    assertEquals("a spot's land is its nearest camp's", Seq("orchards", "orchards", "taiga"), Spots.map(s => Chest.landOf(two.camps, s.x, s.y)))
+    assertEquals("no camps, or camps that say no land: one land", Seq("", ""), Seq(Chest.landOf(Nil, 10, 10), Chest.landOf(map().camps, 10, 10)))
+    // A zone without the ground for a chest a land has the one, at any of its spots, as zones always had
+    assertTrue(two.walkableCells >= 2L * Chest.GroundAChest && twoLandsSmall.walkableCells < 2L * Chest.GroundAChest)
+    val small = zone(clock, twoLandsSmall)
+    assertEquals("one chest in a zone as wide as today's", 1, small.instance.chests.size)
+    assertEquals(Seq(Spots), small.instance.chestLands.map(_.spots.toSeq))
+    val m = zone(clock, two)
+    assertEquals(Seq("orchards", "taiga"), m.instance.chestLands.map(_.name))
+    assertEquals(Seq(Spots.take(2), Spots.drop(2)), m.instance.chestLands.map(_.spots.toSeq))
+    val Seq(orchards, taiga) = m.instance.chestLands.map(_.standing)
+    assertEquals("one in each land, as the world begins", Seq(orchards, taiga), m.instance.chests)
+    assertTrue("the orchards' at a spot of the orchards", Spots.take(2).contains(orchards.spot))
+    assertEquals("the taiga's at the taiga's one spot", Spots(2), taiga.spot)
+    assertEquals("numbered apart", Set(1, 2), Set(orchards.id, taiga.id))
+    // Each guarded by its own land's mob, one more than a camp of it has, all of them up
+    assertEquals(Seq.fill(4)(Rat), guards(orchards).map(_.kind))
+    assertEquals(Seq.fill(3)(Yeti), guards(taiga).map(_.kind))
+    assertTrue((guards(orchards) ++ guards(taiga)).forall(!_.player.isDead))
+    assertEquals("both packs camps of the world's", 2, m.instance.mobCamps.count(_.guard))
+    // A guard of one falls: that chest is told again with one fewer, and nothing is said of the other
+    val p = m.join(CharacterId.Wizard, Away._1, Away._2)
+    gold(m, p)
+    kill(m, p, guards(taiga).head)
+    assertEquals(Seq((taiga.id, taiga.spot.x, taiga.spot.y, 2)), chests(gold(m, p)))
+    // Each is told to whoever comes into sight of it, as the one was (a world told by range)
+    val r = zone(clock, two, byRange = true)
+    val Seq(o, t) = r.instance.chestLands.map(_.standing)
+    val q = r.arrive(CharacterId.Wizard, new Position(Away._1, Away._2))
+    r.tick(3)
+    assertTrue("neither from the middle of the zone", chests(gold(r, q)).isEmpty)
+    at(q, o.spot.x - 6, o.spot.y + 6)
+    r.tick(3)
+    assertEquals(Seq((o.id, o.spot.x, o.spot.y, 4)), chests(gold(r, q)))
+    at(q, t.spot.x - 6, t.spot.y + 6)
+    r.tick(3)
+    assertEquals(Seq((t.id, t.spot.x, t.spot.y, 3)), chests(gold(r, q)))
+  }
+
+  @Test def aLandsNextChestStandsInItsOwnLandAndTheOtherLandsStandsAllAlong(): Unit = Sim() { clock =>
+    val m = zone(clock, twoLands)
+    m.instance.chestAwayMs = 10000L
+    val p = m.join(CharacterId.Wizard, Away._1, Away._2)
+    val Seq(orchardsLand, taigaLand) = m.instance.chestLands
+    val taiga = taigaLand.standing
+    val yetis = guards(taiga).map(_.player.getId).toSet
+    var rats = Set.empty[java.util.UUID]
+    var seen = Set.empty[ChestSpot]
+    var last: ChestState = null
+    for (round <- 1 to 6) {
+      val c = orchardsLand.standing
+      assertNotNull(s"round $round: the orchards have their chest", c)
+      if (last != null) {
+        assertNotEquals(s"round $round: at the orchards' other spot", last.spot, c.spot)
+        assertTrue(s"round $round: numbered on", c.id > last.id)
+      }
+      assertTrue(s"round $round: at a spot of the orchards", Spots.take(2).contains(c.spot))
+      seen += c.spot
+      // The same rats every time, whole, round where it stands now
+      val ids = guards(c).map(_.player.getId).toSet
+      if (rats.nonEmpty) assertEquals(s"round $round: the same rats as before", rats, ids)
+      rats = ids
+      guards(c).foreach { g =>
+        assertEquals("whole", Rat.maxHealth, g.player.getHealth)
+        assertTrue(c.spot.cellsFrom(g.player.getPosition.getX, g.player.getPosition.getY) <= Chest.GuardCells)
+      }
+      // The taiga's has stood all along, its yetis its own and every one of them up
+      assertSame(s"round $round: the taiga's chest still stands", taiga, taigaLand.standing)
+      assertTrue(s"round $round: its guards are a camp of the world's still", m.instance.mobCamps.contains(taiga.guard))
+      assertEquals(yetis, guards(taiga).map(_.player.getId).toSet)
+      assertTrue(s"round $round: no yeti fell for the orchards' chest", guards(taiga).forall(!_.player.isDead))
+      by(p, c)
+      guards(c).foreach(g => if (!g.player.isDead) kill(m, p, g))
+      assertTrue(refusals(open(m, p, c.id)).isEmpty)
+      assertNull("opened: the orchards have none", orchardsLand.standing)
+      assertSame("and what the zone has standing is the taiga's", taiga, m.instance.chest)
+      at(p, Away._1, Away._2)
+      m.advance(9000)
+      assertNull(s"round $round: none in the orchards until their time is up", orchardsLand.standing)
+      m.advance(3000)
+      last = c
+    }
+    assertEquals("the orchards' chest stood at both their spots", Spots.take(2).toSet, seen)
+    // The taiga's opened in its turn: back at its one spot when its own time is up, the same yetis round it
+    by(p, taiga)
+    guards(taiga).foreach(g => if (!g.player.isDead) kill(m, p, g))
+    val orchardsNow = orchardsLand.standing
+    assertTrue(refusals(open(m, p, taiga.id)).isEmpty)
+    assertNull(taigaLand.standing)
+    assertSame("the orchards' stands as it stood", orchardsNow, orchardsLand.standing)
+    assertTrue(guards(orchardsNow).forall(!_.player.isDead))
+    at(p, Away._1, Away._2)
+    m.advance(12000)
+    val back = taigaLand.standing
+    assertNotNull("the taiga has its chest again", back)
+    assertEquals("at its one spot", Spots(2), back.spot)
+    assertEquals(yetis, guards(back).map(_.player.getId).toSet)
+    assertTrue(guards(back).forall(!_.player.isDead))
+    assertEquals("nobody but the camps' mobs, a pack of guards for each land and the player",
+      3 + 2 + (3 + 1) + (2 + 1) + 1, m.instance.registry.size)
+  }
 
   @Test def aChestIsGuardedByWhatLivesWhereItStands(): Unit = Sim() { clock =>
-    val two = twoLands
-    assertEquals(Seq(RatCamp, RatCamp, YetiCamp), Spots.map(s => Chest.guardedLike(two.camps, s.x, s.y)))
+    val two = twoKinds
+    assertEquals(Seq("GiantRat", "GiantRat", "Yeti"), Spots.map(s => Chest.guardedLike(two.camps, s.x, s.y).mob))
     assertNull(Chest.guardedLike(Nil, 10, 10))
     val m = zone(clock, two)
     m.instance.chestAwayMs = 10000L
@@ -693,7 +808,7 @@ class GoldTest {
   @Test def guardsLeftAliveWithNoChestToGuardFallWhereTheyStand(): Unit = Sim() { clock =>
     // No server begins a world twice, but a chest put down again with the last never opened leaves
     // its guards alive, and where the next is guarded by another kind they have no camp any more
-    val m = zone(clock, twoLands)
+    val m = zone(clock, twoKinds)
     val first = guards(m.instance.chest)
     val kind = first.head.kind
     assertTrue(first.forall(!_.player.isDead))

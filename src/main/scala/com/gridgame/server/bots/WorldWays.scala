@@ -18,8 +18,12 @@ import com.gridgame.common.model._
  * the two. A cell the source can't be walked to from is no part of it (`reaches`): a bot goes nowhere it
  * couldn't walk back from.
  *
- * The table is the map's size, a byte a cell (640KB for a zone 800 cells a side), and is only read once
- * it is made; the scratch a way is found with is the mobs' clock's alone, which runs the bots.
+ * The table is the map's size, a byte a cell (640KB for a zone 800 cells a side, 9MB for one of 2,960), and
+ * is only read once it is made; the scratch a way is found with is the mobs' clock's alone, which runs the
+ * bots. **Making one is a walk over all the zone's ground**, 14ms for a zone 800 cells a side and a
+ * quarter of a second for one four times as wide: never on the mobs' clock, which is due every 10ms and
+ * runs everything in the zone that walks, but on a thread of the process's own for it (`WorldWays.Thread`,
+ * through a `Pending`: WorldBots asks whether each is made yet and does without until it is).
  */
 private[bots] final class WorldWays(world: WorldData, val fromX: Int, val fromY: Int) {
   private val w = world.width
@@ -134,6 +138,43 @@ private[bots] final class WorldWays(world: WorldData, val fromX: Int, val fromY:
 }
 
 private[bots] object WorldWays {
+  /**
+   * A table asked for and not yet made, or made: `get` is it once it is, and null until then (and for good
+   * if there is none to make: a world with no region, or whose making threw, which is said). Handed to
+   * `on` to make, whatever thread that runs it on; `get` and `done` are anyone's to ask.
+   */
+  final class Pending(on: java.util.concurrent.Executor, make: () => WorldWays) {
+    @volatile private var made: WorldWays = _
+    @volatile private var finished = false
+    /** Is the making over (with a table or without)? */
+    def done: Boolean = finished
+    def get: WorldWays = made
+    on.execute(() => {
+      try made = make()
+      catch { case e: Throwable => System.err.println(s"WorldWays: Error: a table of ways could not be made: $e") }
+      finally finished = true
+    })
+  }
+
+  /** The thread a zone's tables are made on, the process's own and a daemon (`world-ways`, gone again half a
+    * minute after its last table): one, so zones opened together have theirs made one after another, each
+    * zone's bots about it once its own is made, and no table's making is ever beside another's on the cores
+    * the zones' ticks run on. */
+  val Thread: java.util.concurrent.Executor = {
+    val pool = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30L, java.util.concurrent.TimeUnit.SECONDS,
+      new java.util.concurrent.LinkedBlockingQueue[Runnable](), (r: Runnable) => {
+        val t = new java.lang.Thread(r, "world-ways")
+        t.setDaemon(true)
+        t
+      })
+    pool.allowCoreThreadTimeOut(true)
+    pool
+  }
+
+  /** Made by whoever asks, there and then: a test's, which plays a zone on a clock of its own and wants its
+    * bots about it at the first tick. */
+  val Caller: java.util.concurrent.Executor = (r: Runnable) => r.run()
+
   /** A cell the source can't be walked to from, and the source itself. */
   final val Unreached: Byte = 8
   final val Source: Byte = 9

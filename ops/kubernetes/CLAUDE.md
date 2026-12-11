@@ -149,6 +149,15 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   own*, below), but a crowd's bursts and a stream of crossings' TLS handshakes are what a zone has to
   ride without a late tick, and on a node whose every core is taken a pod can count on its request and no
   more (*How many matches a match server plays*). No limit, for the same reason as a match server's.
+- **Its memory holds a zone four times as wide** (measured 2026-12-11 on the Citadel laid 4 by 4, 3,200 cells
+  a side with sixteen times the camps: design/mmo.md, *A zone four times as wide on its server*): such a zone
+  is 84 MB of heap after a collection with 300 players and 88 to 95 MB with 600, where today's is 37 to 65 MB
+  (39 MB of it the map's tiles), and with its own bots 10 MB more for each table of its ways (its town's and
+  each gate's they have gone out by: 50 MB at the most). A pod of one zone, a heap of 1 GiB, has room to
+  spare and stays as it is. **A pod of five zones doesn't**: the local cluster's had a limit of 1Gi, so
+  512 MB of heap, for what would be 300 to 500 MB of five idle zones before anyone is in them, and a zone
+  server out of memory exits; its limit is 2Gi now and its request 1Gi (*The local cluster*), which costs
+  today's zones nothing they use.
 - **Enough of them that a gate into a closed zone finds a server to open it on at once**: the
   FleetAutoscaler counts zones (`type: Counter`, key `zones`), fifteen zones' room at least (`minCapacity`:
   the world's fourteen, any of them opened the moment someone walks through a gate into it, and a spare for

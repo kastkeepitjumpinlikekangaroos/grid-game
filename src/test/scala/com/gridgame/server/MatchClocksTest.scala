@@ -1,6 +1,7 @@
 package com.gridgame.server.game
 
 import com.gridgame.common.Constants
+import com.gridgame.server.game.ItemManager
 import com.gridgame.common.model._
 import com.gridgame.common.protocol._
 import com.gridgame.server.{ServerTestKit, Sim, SimMatch}
@@ -83,6 +84,38 @@ class MatchClocksTest {
       m.advance(4 * 60000L)
       assertEquals(s"after four minutes on ${w}x$h, nobody there to pick them up", Math.min(40, 5 * batch), m.instance.itemManager.size)
     }
+  })
+
+  @Test def aZonesItemsAreAsThickOnItsGroundHoweverWideItIs(): Unit = ServerTestKit.quietly(Sim() { clock =>
+    // A zone of the MMO's world (a world that doesn't end) has twenty a batch and forty at the most, as every
+    // zone 720 cells across has always had, or one a batch to every ItemManager.ZoneGroundAnItem cells of its
+    // ground that can be walked on, and two batches at the most, where that is more: sixteen times the ground,
+    // sixteen times the items
+    def zone(w: Int, h: Int, walls: Int = 0, play: Playable = null, persistent: Boolean = true): SimMatch = {
+      val tiles = Array.fill[Tile](h, w)(Tile.Grass)
+      // (`walls` columns of wall down its west side: ground nobody walks, and no ground for an item)
+      for (y <- 0 until h; x <- 0 until walls) tiles(y)(x) = Tile.Wall
+      new SimMatch(clock, new WorldData("zone", w, h, tiles, Seq(new Position(w - 5, h / 2)), play = play),
+        minutes = 5, items = true, respawns = false, persistent = persistent)
+    }
+    val per = ItemManager.ZoneGroundAnItem
+    // (Each made as its turn comes: they are played on one clock)
+    for ((what, make, batch, most) <- Seq[(String, () => SimMatch, Int, Int)](
+        ("a zone as wide as today's", () => zone(720, 720), 31, 62),
+        ("one with as much ground as today's widest has (the Dunes's 324,000 cells)", () => zone(720, 720, walls = 270), 20, 40),
+        ("a small one", () => zone(200, 200), 20, 40),
+        ("one four times as wide", () => zone(1600, 1600, walls = 320), 125, 250),
+        ("its apron no ground of its own", () => zone(1680, 1680, play = Playable(40, 40, 1600, 1600)), 156, 312),
+        ("a lobby's map as big, which is no zone", () => zone(1600, 1600, persistent = false), 20, 40))) {
+      val m = make()
+      assertEquals(s"$what: a batch", batch, m.instance.itemsPerBatch)
+      assertEquals(s"$what: at the most", most, m.instance.mostItemsOnTheGround)
+      m.advance(0)
+      assertEquals(s"$what: on the ground as it begins", batch, m.instance.itemManager.size)
+      m.advance(4 * 60000L)
+      assertEquals(s"$what: four minutes on, nobody there to pick them up", most, m.instance.itemManager.size)
+    }
+    assertEquals(125, 1600 * (1600 - 320) / per)
   })
 
   @Test def theTimePlayedAndTheTimeLeftAreCountedInWholeSeconds(): Unit = Sim() { clock =>

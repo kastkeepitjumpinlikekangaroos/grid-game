@@ -56,6 +56,34 @@ class WorldData(
   /** Is it an adventure's hall, whose mobs come in waves? */
   def isAdventure: Boolean = waves != null
 
+  /** How many cells of the part of it the game is played on can be walked on ([[isTileWalkable]]), as its tiles
+    * were when this was first asked (a fence put down since is not taken off it; the opening's divider is no
+    * part of it): how much ground a zone of the MMO's world has, which its server lays its items by. Counted
+    * once: a zone four times as wide is nine million cells. */
+  lazy val walkableCells: Int = countWalkable()
+
+  // (By itself, not in the lazy value's own body: that is run holding the map's lock, where the JVM won't
+  // compile a loop under way, and nine million cells looked at as bytecode were 180 ms of a zone's opening)
+  private def countWalkable(): Int = {
+    var n = 0
+    var y = playY0
+    while (y < playY1) {
+      val row = tiles(y)
+      var x = playX0
+      // (A tile asked what it is is a call a cell: asked once a run of the same tile, which a map's rows are)
+      var last: Tile = null
+      var open = false
+      while (x < playX1) {
+        val t = row(x)
+        if (t ne last) { last = t; open = t.walkable }
+        if (open) n += 1
+        x += 1
+      }
+      y += 1
+    }
+    n
+  }
+
   // What whoever draws the map has worked out of it and keeps with it, by who keeps it
   private val keptWith = new java.util.concurrent.ConcurrentHashMap[AnyRef, WorldData.Kept]()
 
@@ -376,6 +404,56 @@ class WorldData(
 
   private val anyCell: (Int, Int) => Boolean = (_, _) => true
 
+  /**
+   * A cell anyone can walk on that `accept` allows, `apart` cells or more from every one of (ox, oy), each
+   * such cell as likely as any other; null if the map has none. Cells are drawn at random first, which finds
+   * one at once wherever a fair share of the map will do, whatever the map's size; only where few will (a map
+   * crowded for the distance, or `accept` a corner of it) is every cell looked at, counted and then the one
+   * drawn found, with nothing made for any of them. Every cell used to be looked at every time and a
+   * `Position` made for each that would do, on whatever thread asked: nine million of them in a zone four
+   * times as wide.
+   */
+  private def openCellApart(ox: Array[Int], oy: Array[Int], apart: Int, accept: (Int, Int) => Boolean): Position = {
+    val apartSq = apart.toLong * apart
+    def does(x: Int, y: Int): Boolean = {
+      if (!isWalkable(x, y) || !accept(x, y)) return false
+      var k = 0
+      while (k < ox.length) {
+        val dx = (x - ox(k)).toLong
+        val dy = (y - oy(k)).toLong
+        if (dx * dx + dy * dy < apartSq) return false
+        k += 1
+      }
+      true
+    }
+    var tries = 0
+    while (tries < WorldData.SpawnDraws) {
+      val x = scala.util.Random.nextInt(width)
+      val y = scala.util.Random.nextInt(height)
+      if (does(x, y)) return new Position(x, y)
+      tries += 1
+    }
+    var count = 0
+    var y = 0
+    while (y < height) {
+      var x = 0
+      while (x < width) { if (does(x, y)) count += 1; x += 1 }
+      y += 1
+    }
+    if (count == 0) return null
+    var pick = scala.util.Random.nextInt(count)
+    y = 0
+    while (y < height) {
+      var x = 0
+      while (x < width) {
+        if (does(x, y)) { if (pick == 0) return new Position(x, y); pick -= 1 }
+        x += 1
+      }
+      y += 1
+    }
+    null
+  }
+
   def getValidSpawnPoint(): Position = getValidSpawnPoint(Set.empty)
 
   def getValidSpawnPoint(occupied: Set[(Int, Int)]): Position = getValidSpawnPoint(occupied, anyCell)
@@ -396,31 +474,19 @@ class WorldData(
       }
     }
 
-    // No predefined spawn point works — find a random walkable tile far from others
-    val candidates = scala.collection.mutable.ArrayBuffer[Position]()
-    for (y <- 0 until height; x <- 0 until width) {
-      if (isWalkable(x, y) && accept(x, y) && isFarEnough(x, y, occupied)) {
-        candidates += new Position(x, y)
-      }
-    }
-    if (candidates.nonEmpty) {
-      return candidates(scala.util.Random.nextInt(candidates.size))
-    }
-
-    // Map too small for full distance — relax to half, then quarter, then any
-    for (relaxed <- Seq(MIN_SPAWN_DISTANCE / 2, MIN_SPAWN_DISTANCE / 4, 5, 1)) {
-      val relaxedCandidates = scala.collection.mutable.ArrayBuffer[Position]()
-      for (y <- 0 until height; x <- 0 until width) {
-        if (isWalkable(x, y) && accept(x, y) && occupied.forall { case (ox, oy) =>
-          val dx = x - ox; val dy = y - oy
-          Math.sqrt(dx.toDouble * dx + dy.toDouble * dy) >= relaxed
-        }) {
-          relaxedCandidates += new Position(x, y)
-        }
-      }
-      if (relaxedCandidates.nonEmpty) {
-        return relaxedCandidates(scala.util.Random.nextInt(relaxedCandidates.size))
-      }
+    // No predefined spawn point works: a walkable cell `accept` allows, far from the others, any of them as
+    // likely as any other; and on a map too small for the full distance, at half of it, a quarter, five
+    // cells, one
+    val n = occupied.size
+    val ox = new Array[Int](n)
+    val oy = new Array[Int](n)
+    var i = 0
+    occupied.foreach { case (x, y) => ox(i) = x; oy(i) = y; i += 1 }
+    var tier = 0
+    while (tier < WorldData.SpawnDistances.length) {
+      val found = openCellApart(ox, oy, WorldData.SpawnDistances(tier), accept)
+      if (found != null) return found
+      tier += 1
     }
 
     // Nowhere in the half it was asked for: anywhere at all, rather than the middle of the map
@@ -439,6 +505,12 @@ object WorldData {
     * Whoever falls further behind than this reads the whole map again: a zone's fences in sight are a few
     * dozen, put back and told again as we come and go. */
   final val ChangesKept = 4096
+
+  /** How far from everyone a life begins where no spawn point will do ([[WorldData.getValidSpawnPoint]]): fifty
+    * cells, and on a map with nowhere that far from everyone half of it, a quarter, five cells, one. */
+  private val SpawnDistances: Array[Int] = Array(50, 25, 12, 5, 1)
+  /** How many cells are drawn at random for such a place before every cell of the map is looked at. */
+  private val SpawnDraws = 64
 
   def createEmpty(width: Int, height: Int): WorldData = {
     val tiles: Array[Array[Tile]] = Array.fill(height, width)(Tile.Grass)

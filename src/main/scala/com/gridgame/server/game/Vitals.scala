@@ -48,7 +48,8 @@ trait Vitals { this: GameInstance =>
     val tickStart = System.nanoTime()
     val now = GameClock.now()
     wearOff()
-    registry.forEachPlayer { player =>
+    // (Those awake: whoever is asleep is whole, and nothing burns in them that anyone is near enough to have lit)
+    registry.forEachAwake { player =>
       // A blood drop run out: everyone told (ItemEffects)
       lifeStealWearsOff(player, now)
       if (!player.isDead) {

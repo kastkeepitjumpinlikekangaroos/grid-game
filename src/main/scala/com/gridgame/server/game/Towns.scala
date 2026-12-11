@@ -56,6 +56,13 @@ private[server] final class Townsperson(val player: Player, val kind: CharacterD
   * to be told of them. */
 private[server] final class TownState(val region: Region, val folk: Array[Townsperson], val ways: TownWays) {
   var awake = false
+  /** Is it a building's inside (design/mmo.md, *Buildings*)? A room's people are never out of what the match's
+    * ticks walk (`Towns.sleep`), asleep or not: whoever comes through its door is put down among them, and is told
+    * of them with everything else in the room as they arrive, not a look of the mobs' clock later. */
+  val room: Boolean = Townsfolk.isInside(region.name)
+  /** Its people were put among those the ticks walk ahead of the look that wakes it, someone having arrived in
+    * it (Towns.stirTownsNear, any thread): the look wakes it, or with nobody near after all rests them again. */
+  @volatile var stirredEarly = false
   // This look's: is anyone near enough to be told of its people, and who of the wanted is in its reach
   var someoneNear = false
   val prey = new java.util.ArrayList[Player]()
@@ -290,6 +297,9 @@ trait Towns { this: GameInstance =>
         val p = new Player(id, Townsfolk.Name, home, Player.generateColorFromUUID(id), health, health)
         p.setCharacterId(kind.id.id)
         registry.add(p)
+        // (A town begins asleep: its people out of what the ticks walk until someone comes near, `wake`. Not a
+        // room's: TownState.room)
+        if (!Townsfolk.isInside(region.name)) registry.sleeps(p)
         val t = new Townsperson(p, kind, home.getX, home.getY)
         states += id -> t
         t
@@ -402,7 +412,8 @@ trait Towns { this: GameInstance =>
     var i = 0
     while (i < ts.length) { ts(i).someoneNear = false; ts(i).prey.clear(); i += 1 }
     val anyWanted = !wanted.isEmpty
-    val it = registry.getPlayerValues.iterator()
+    // (Those awake: whoever is asleep is a mob or one of a town's people, and wakes nobody)
+    val it = registry.getAwake.iterator()
     while (it.hasNext) {
       val p = it.next()
       if (!Mob.is(p.getId)) {
@@ -422,11 +433,34 @@ trait Towns { this: GameInstance =>
     i = 0
     while (i < ts.length) {
       val town = ts(i)
-      if (!town.someoneNear) { if (town.awake) sleep(town, now) }
-      else {
+      if (!town.someoneNear) {
+        if (town.awake) sleep(town, now)
+        else if (town.stirredEarly) {
+          town.stirredEarly = false
+          if (!town.room) { var k = 0; while (k < town.folk.length) { registry.sleeps(town.folk(k).player); k += 1 } }
+        }
+      } else {
         if (!town.awake) wake(town, now)
+        town.stirredEarly = false
         var k = 0
         while (k < town.folk.length) { thinkOf(town, town.folk(k), now); k += 1 }
+      }
+      i += 1
+    }
+  }
+
+  /** Someone has arrived at (x, y) (Mobs.stirNear): the people of a town asleep that the arrival is within
+    * the waking of are among those the ticks walk at once, for the world's next pass to tell the arrival of.
+    * Any thread: the town itself is woken by its next look, or its people rested again by it. */
+  private[game] def stirTownsNear(x: Int, y: Int): Unit = {
+    val ts = towns
+    var i = 0
+    while (i < ts.length) {
+      val town = ts(i)
+      if (!town.awake && town.fromMiddleSq(x, y) <= town.wakeSq) {
+        town.stirredEarly = true
+        var k = 0
+        while (k < town.folk.length) { registry.wakes(town.folk(k).player); k += 1 }
       }
       i += 1
     }
@@ -456,6 +490,10 @@ trait Towns { this: GameInstance =>
         // Nobody should be in sight to hear it; said all the same, for whoever is after all
         if (away || hurt) broadcastToInstance(stateUpdate(p))
       } else if (t.diedAt == 0L) t.diedAt = now
+      // ...and out of what the ticks walk (ClientRegistry.sleeps): home and whole (or dead), with nobody
+      // within the town's waking, which is past anyone's sight of it and anyone's reach. (A room's people
+      // stay among it: whoever comes in by its door arrives beside them, and they are a dozen)
+      if (!town.room) registry.sleeps(p)
       k += 1
     }
   }
@@ -465,6 +503,7 @@ trait Towns { this: GameInstance =>
     var k = 0
     while (k < town.folk.length) {
       val t = town.folk(k)
+      registry.wakes(t.player)
       t.lastStep = now
       t.strollAt = now + townRandom.nextInt(Townsfolk.StrollPauseMs)
       k += 1

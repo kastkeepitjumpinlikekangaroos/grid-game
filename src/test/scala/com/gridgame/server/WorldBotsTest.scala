@@ -97,6 +97,8 @@ class WorldBotsTest {
     m.instance.mobRandom = new java.util.Random(7)
     m.instance.townRandom = new java.util.Random(7)
     val bots = new WorldBots(m.instance)
+    // (Its tables of ways made as they are asked for: the zone is played on a clock of the test's own)
+    bots.waysOn = WorldBots.WaysAtOnce
     // (Another seed for their choices: --test_env=GRIDGAME_BOTS_SEED=<seed>, every case played as it falls out)
     bots.random = new java.util.Random(Option(System.getenv("GRIDGAME_BOTS_SEED")).map(_.toLong).getOrElse(5L))
     bots.populates = populates
@@ -150,6 +152,54 @@ class WorldBotsTest {
     m.join(CharacterId.Spaceman, TownX, TownY)
     assertEquals(1, gi.playerCount)
     assertTrue("and they are run on the world's mobs' clock", gi.clocked.exists(_.name == "mobs"))
+  }
+
+  @Test def aTableOfTheZonesWaysIsNeverMadeOnTheMobsClock(): Unit = Sim() { clock =>
+    // A table is one walk over all the zone's ground: a quarter of a second in a zone four times as wide, on a
+    // clock that is due every 10ms and runs everything in the zone that walks. It is asked of whoever makes
+    // them (`waysOn`: a thread of the process's own on a server), and the zone goes on without until it is made
+    val m = new SimMatch(clock, world(), persistent = true)
+    m.instance.mobRandom = new java.util.Random(7)
+    m.instance.townRandom = new java.util.Random(7)
+    val bots = new WorldBots(m.instance)
+    // Whoever makes them here: this test, when it says so, on a thread that is not the one the clocks are played on
+    val asked = new java.util.concurrent.ConcurrentLinkedQueue[Runnable]()
+    bots.waysOn = (r: Runnable) => asked.add(r)
+    def make(): Unit = {
+      val maker = new Thread(() => { var r = asked.poll(); while (r != null) { r.run(); r = asked.poll() } }, "a test's maker of ways")
+      maker.start()
+      maker.join()
+    }
+    bots.random = new java.util.Random(5L)
+    bots.populates = true
+    m.instance.botController = bots
+    val watcher = tough(m.join(CharacterId.Spaceman, RatsX + 45, RatsY))
+    val stderr = ServerTestKit.captureStderr { m.advance(3000) }
+    assertEquals("nothing went wrong meanwhile", "", stderr)
+    assertEquals("the town's table asked for, once", (1, 1), (bots.waysAskedFor, asked.size))
+    assertEquals("and not made by the clock itself", 0, bots.waysMade)
+    assertEquals("no bot about the zone before its ways are known", 0, bots.worldBotCount)
+    assertTrue("its mobs went on all the while: the camp someone stands by is awake", m.instance.campsAwake >= 1)
+    // Made: its bots are about it from the next tick
+    make()
+    assertEquals("still none until the clock next looks", 0, bots.worldBotCount)
+    m.advance(10)
+    assertEquals(1, bots.waysMade)
+    assertEquals(WorldBots.Most - 1, bots.worldBotCount)
+    // A gate's, asked for as the first bot goes out by it: the bot goes on its way by the tables there are
+    // (the town's, or its own short search) and is out through the gate with its own never made
+    val bot = bots.bots.minBy(b => cells(b, Size - 4, 152))
+    bot.setMaxHealth(100000); bot.setHealth(100000)
+    bot.setPosition(new Position(Size - 40, 152))
+    bots.sendAway(bot.getId)
+    assertEquals("the gate's table asked for", (2, 1), (bots.waysAskedFor, asked.size))
+    assertEquals(1, bots.waysMade)
+    val left = bots.departed
+    assertTrue(s"out by the gate all the same: ${bots.describe(bot.getId)}", playUntil(m, 60000)(bots.departed > left && m.instance.registry.get(bot.getId) == null))
+    assertEquals("its table still not made, and nobody waited for it", 1, bots.waysMade)
+    make()
+    assertEquals(2, bots.waysMade)
+    assertEquals("asked for once", 2, bots.waysAskedFor)
   }
 
   @Test def aWorldWithNoCampsHasNone(): Unit = Sim() { clock =>

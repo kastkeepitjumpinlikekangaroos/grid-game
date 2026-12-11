@@ -90,7 +90,7 @@ trait ItemEffects { this: GameInstance =>
     val uy = pos.getY
     val reach = Constants.CROSS_HEAL_RADIUS * Constants.CROSS_HEAL_RADIUS
     var reached = 0
-    registry.forEachPlayer { p =>
+    registry.forEachAwake { p =>
       if (!p.isDead && healsAlongside(user.getId, p)) {
         val at = p.getPosition
         val dx = (at.getX - ux).toFloat

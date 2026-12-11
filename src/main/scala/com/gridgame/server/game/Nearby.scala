@@ -340,7 +340,11 @@ private[server] final class Nearby(instance: GameInstance) {
   /** Step 1: where everyone is now. Returns how many are in the world. */
   private def place(now: Long): Int = {
     var found = 0
-    val it = instance.registry.getPlayerValues.iterator()
+    // Those awake. A mob of a camp asleep, or one of a town asleep, has no seat: nobody is near enough to
+    // be told of them (ClientRegistry.sleeps), and they are found again, as anyone arriving is, in the pass
+    // after their camp wakes, which is long before anyone is in sight of them (Mob.WakeCells is Sight.Farthest
+    // and as far as a mob chases). A zone four times as wide has 2,500 of them
+    val it = instance.registry.getAwake.iterator()
     while (it.hasNext) {
       val p = it.next()
       found += 1
@@ -493,9 +497,8 @@ private[server] final class Nearby(instance: GameInstance) {
       ground.add(new Lying(Sight.cellOf(at._1, at._2),
         new TileUpdatePacket(outbox.nextSeq(), nobody, at._1, at._2, tileId).serialize()))
     }
-    // The zone's chest of gold, if one stands (Chests), and the gold lying about (Gold)
-    val chest = instance.chestOnTheGround
-    if (chest != null) ground.add(new Lying(Sight.cellOf(chest.getX, chest.getY), chest.serialize()))
+    // The zone's chests of gold, one a land that has one standing (Chests), and the gold lying about (Gold)
+    instance.forEachChestOnTheGround(chest => ground.add(new Lying(Sight.cellOf(chest.getX, chest.getY), chest.serialize())))
     instance.forEachGoldPile(p => ground.add(new Lying(Sight.cellOf(p.x, p.y), instance.goldPilePacket(p).serialize())))
   }
   private var groundRound = 0

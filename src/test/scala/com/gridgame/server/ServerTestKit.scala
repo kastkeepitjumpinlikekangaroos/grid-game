@@ -350,7 +350,20 @@ class TestMatch(val world: WorldData = WorldData.createEmpty(60, 60), gameMode: 
   def projectileEvents(packets: Seq[Packet], action: Byte): Seq[ProjectilePacket] =
     packets.collect { case pp: ProjectilePacket if pp.getAction == action => pp }
 
-  def tick(n: Int = 1): Unit = for (_ <- 0 until n) { instance.tickProjectiles(); settle() }
+  /**
+   * A projectile tick, by hand. No clock of the match's is running then, so nobody has looked round since the
+   * test last put people where it wanted them: on a server the mobs' clock looks ten times a second (Mobs.think,
+   * Towns.lookRound), and a camp or a town with someone newly beside it is awake long before anything of theirs
+   * could reach it. Here it may still be taken for asleep, and the tick passes over whoever is asleep
+   * (ClientRegistry.sleeps: a mob stood beside a player and shot at was not there to be hit). So for a tick by
+   * hand nobody is asleep. A match played on by its own clocks (SimMatch.advance) wakes and rests them as a
+   * server does.
+   */
+  def tick(n: Int = 1): Unit = for (_ <- 0 until n) {
+    instance.registry.forEachPlayer(p => instance.registry.wakes(p))
+    instance.tickProjectiles()
+    settle()
+  }
 
   /** Let `ms` pass before what comes next: a wait on the system's clock, and on a clock of the
     * test's own (SimMatch) that much of the match played. */

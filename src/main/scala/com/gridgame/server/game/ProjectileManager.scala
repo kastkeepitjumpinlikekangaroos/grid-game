@@ -238,8 +238,10 @@ class ProjectileManager(registry: ClientRegistry, isTeammate: (UUID, UUID) => Bo
     val events = ArrayBuffer[ProjectileEvent]()
     val toRemove = ArrayBuffer[Int]()
 
-    grid.rebuild(registry.getPlayerValues)
-    raisedBarriers.rebuild(registry.getPlayerValues)
+    // (Those awake: whoever is asleep, a mob of a camp or one of a town nobody is near, is further from
+    // everyone than anything flies: ClientRegistry.sleeps)
+    grid.rebuild(registry.getAwake)
+    raisedBarriers.rebuild(registry.getAwake)
     tickDivider = { val d = dividerOf(); if (d != null && d.up) d else null }
 
     projectiles.values().asScala.foreach { projectile =>

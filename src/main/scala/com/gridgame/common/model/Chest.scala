@@ -34,6 +34,13 @@ object Chest {
   /** ...but none of them on the chest, or beside it. */
   val GuardsClearCells: Int = 2
 
+  /** How much ground that can be walked on a zone has for each of its lands' chests before it has a chest in
+    * each land at once: with less (every zone 720 cells across: 260,000 to 324,000 cells of it for five lands)
+    * it has one chest, at any of its spots, as zones always had; a zone four times as wide (over four million
+    * cells) has one a land. One chest in sixteen times the ground was a chest nobody found; five in today's
+    * was a chest's guards wherever anyone went. */
+  val GroundAChest: Int = 600000
+
   /** How many guard a chest: as many as a camp of their kind has, and one more. */
   def guards(toACamp: Int): Int = if (toACamp <= 0) 0 else toACamp + 1
 
@@ -56,6 +63,17 @@ object Chest {
       if (d < bestD) { best = c; bestD = d }
     }
     best
+  }
+
+  /**
+   * The land a spot at (x, y) lies in: the land of the map's camp nearest it (`Camp.area`), which is the
+   * camp its chest's guards are like, so a land's chest is guarded by its land's mob. A zone has a chest
+   * standing in each of its lands at once (the server's `Chests`), each at one of the land's own spots.
+   * "" where the nearest camp says no land, or the map has no camps: all of such a map is one land.
+   */
+  def landOf(camps: Iterable[Camp], x: Int, y: Int): String = {
+    val like = guardedLike(camps, x, y)
+    if (like == null || like.area == null) "" else like.area
   }
 
   /** Is (px, py) near enough to a chest at (x, y) to open it, with `slack` cells to spare? */

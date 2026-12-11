@@ -54,6 +54,9 @@ private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val 
                                     val guard: Boolean = false, val marching: Boolean = false) {
   @volatile var dismissed = false
   var awake = false
+  /** Its mobs were put among those the ticks walk ahead of the look that wakes it, someone having arrived
+    * near it (Mobs.stirNear, any thread): the look wakes it, or with nobody near after all rests them again. */
+  @volatile var stirredEarly = false
   // This look's: is anyone within Mob.WakeCells of its middle, and who is near enough to go after
   var someoneNear = false
   val inReach = new java.util.ArrayList[Player]()
@@ -82,10 +85,13 @@ private[server] final class MobCamp(val camp: Camp, val kind: CharacterDef, val 
  *    stands where another of its camp stands.
  *  - **Killed, it is back at its home Mob.RespawnMs later** (Lives.respawn, which asks `mobHome`).
  *    Nothing is scored for killing one (Lives.recordKill); it drops its gold (Gold.dropGold).
- *  - **The zone's chest has a camp of its own** (`standGuard`, from Chests): what lives where the
- *    chest is put down (the kind of the map's nearest camp, a kind's guards the same mobs every
- *    time), stood round it, a camp like the map's while the chest stands and dismissed, its dead
- *    left dead, once it is opened.
+ *  - **Each of the zone's chests has a camp of its own** (`standGuard`, from Chests, which keeps one
+ *    chest standing in each land): what lives where the chest is put down (the kind of the map's nearest
+ *    camp, a land's guards the same mobs every time), stood round it, a camp like the map's while the
+ *    chest stands and dismissed, its dead left dead, once it is opened.
+ *  - **Asleep, a camp's mobs are out of what the match's ticks walk** (`rest`, `stir`:
+ *    ClientRegistry.sleeps), and the look round asks each player only the camps near them
+ *    (`bucketCamps`): a zone four times as wide has 640 camps and 2,500 mobs, nearly all asleep.
  *
  * All of it runs on one clock of the match's (`clocked`: "mobs", every Mobs.StepMs): a step as it
  * falls due, and a look round every Mobs.ThinkMs. A test ticks it by hand (`tickMobs(now)`).
@@ -97,14 +103,28 @@ trait Mobs { this: GameInstance =>
   private var thoughtAt = 0L
   // How many mobs the world has made: the next one's number (Mob.id)
   private var mobsMade = 0
-  // The chest's guards (standGuard), by their kind's character id: made the first time a chest is
-  // guarded by that kind, the same ones every time after
-  private var guards: Map[Byte, Array[Player]] = Map.empty
+  // The chests' guards (standGuard), by the land they guard in and their kind's character id: made the
+  // first time a chest of that land is guarded by that kind, the same ones every time after
+  private var guards: Map[(String, Byte), Array[Player]] = Map.empty
   // An adventure's waves' mobs (standWave), by their kind's character id: made as a wave first needs more of
   // its kind than have been made, the same ones every wave after
   private var marchers: Map[Byte, Array[Player]] = Map.empty
   /** What a mob's stroll and its pauses are drawn from: a test's own, for a world played the same twice. */
   private[server] var mobRandom = new java.util.Random()
+
+  // The camps by place, for the look round (`think`): a grid of squares Mobs.BucketCells across, each with
+  // the camps whose middle lies in it, made again whenever the world's camps change (a chest's guards come
+  // and go: `bucketsOf` is the array they were made of); and the camps that march (an adventure's waves),
+  // which are after everyone wherever they are. The mobs' clock's own
+  private var bucketsOf: Array[MobCamp] = _
+  private var buckets: Array[Array[MobCamp]] = Array.empty
+  private var bucketsAcross = 0
+  private var bucketsDown = 0
+  private var marchingCamps: Array[MobCamp] = Mobs.NoCamps
+  // The camps awake as the last look left them, whose mobs' steps are taken between looks: the first
+  // `awakeCount` of it. A zone four times as wide has 640 camps, nearly all asleep
+  private var awakeCamps: Array[MobCamp] = new Array[MobCamp](16)
+  private var awakeCount = 0
 
   /** Does this world have mobs? */
   def hasMobs: Boolean = camps.length > 0
@@ -119,6 +139,12 @@ trait Mobs { this: GameInstance =>
 
   /** The world's camps with their mobs, as they stand (the tests', and the status line's). */
   private[server] def mobCamps: Array[MobCamp] = camps
+
+  /** The camps the last look left awake: the first `awakeCampCount` of this array. The mobs' clock's own, and
+    * whoever runs on it after the mobs' look (the world's bots: server.bots WorldBots), for whom a zone four
+    * times as wide has 640 camps to look through and a dozen awake. */
+  private[server] def awakeMobCamps: Array[MobCamp] = awakeCamps
+  private[server] def awakeCampCount: Int = awakeCount
 
   /** How many of the world's mobs are alive, and how many of its camps are awake. */
   private[server] def mobsAlive: Int = { var n = 0; camps.foreach(_.mobs.foreach(m => if (!m.player.isDead) n += 1)); n }
@@ -157,6 +183,8 @@ trait Mobs { this: GameInstance =>
           val p = new Player(id, kind.displayName, home, Player.generateColorFromUUID(id), kind.maxHealth, kind.maxHealth)
           p.setCharacterId(kind.id.id)
           registry.add(p)
+          // (Its camp begins asleep: out of what the ticks walk until someone comes near, `stir`)
+          registry.sleeps(p)
           val m = new MobState(p, kind, home.getX, home.getY)
           states += id -> m
           m
@@ -172,17 +200,21 @@ trait Mobs { this: GameInstance =>
   }
 
   /**
-   * The zone's chest stands at `spot` (Chests): its guards round it, a camp of what lives there (the
+   * A chest of the zone's stands at `spot` (Chests): its guards round it, a camp of what lives there (the
    * kind of the map's nearest camp: Chest.guardedLike) with one more to it than that camp has
-   * (Chest.guards), within Chest.GuardCells of the chest and none on it. A kind's guards are the
-   * same mobs every time: made as the first chest it guards is put down, and brought back at their
-   * new homes for each one after (they were all dead when the last was opened); another kind's lie
-   * dead where they fell until a chest stands in their land again. Returns the camp, or null for a
+   * (Chest.guards), within Chest.GuardCells of the chest and none on it. A land's guards of a kind are the
+   * same mobs every time: made as the first chest they guard is put down, and brought back at their
+   * new homes for each one after (they were all dead when the last was opened), lying dead where they
+   * fell meanwhile. Returns the camp, or null for a
    * zone whose map has no mobs or a spot with no room.
+   *
+   * A zone has a chest in each of its lands at once (Chests), so several camps of guards at once, a land's
+   * own each: this one, in `land`, takes the place of `last`, the camp that guarded the chest before it
+   * there (null for the land's first); every other land's stands as it stood, and has its own guards.
    *
    * Called as the world begins, and after that only from the mobs' own clock: the camps are its.
    */
-  private[game] def standGuard(spot: ChestSpot): MobCamp = {
+  private[game] def standGuard(spot: ChestSpot, land: String = "", last: MobCamp = null): MobCamp = {
     if (world == null) return null
     val like = Chest.guardedLike(world.camps.filter(c => CharacterDef.mobNamed(c.mob) != null), spot.x, spot.y)
     if (like == null) return null
@@ -193,7 +225,7 @@ trait Mobs { this: GameInstance =>
       println(s"GameInstance[$gameId]: the chest at (${spot.x},${spot.y}) has room for ${homes.length} of its ${camp.count} guards")
     if (homes.isEmpty) return null
     var states = byId
-    var ofKind = guards.getOrElse(kind.id.id, Array.empty[Player])
+    var ofKind = guards.getOrElse((land, kind.id.id), Array.empty[Player])
     val before = ofKind.length
     val back = Array.newBuilder[Player]
     val mobs = homes.zipWithIndex.map { case (home, i) =>
@@ -214,19 +246,22 @@ trait Mobs { this: GameInstance =>
       if (i < before && (p.isDead || p.getPosition.getX != home.getX || p.getPosition.getY != home.getY)) back += p
       m
     }
-    // A guard of the last chest's left alive with no chest to guard (none was opened: a test's, or a
-    // world begun twice) has no camp any more: it falls where it stands, as the rest of its kind did
-    val stood = mobs.iterator.map(_.player.getId).toSet
+    // The camps that go on standing: every one but the one this takes the place of (another land's chest
+    // is guarded as it was)
+    val kept = if (last == null) camps else camps.filterNot(_ eq last)
+    // A guard left alive with no chest to guard (its chest was never opened: a test's, or a world begun
+    // twice) has no camp any more: it falls where it stands, as the rest of its kind did
+    val stood = (mobs.iterator ++ kept.iterator.filter(c => c.guard && !c.dismissed).flatMap(_.mobs.iterator)).map(_.player.getId).toSet
     guards.valuesIterator.flatten.foreach { p =>
       if (!stood(p.getId) && !p.isDead) {
         p.synchronized { p.setHealth(0) }
         broadcastToInstance(stateUpdate(p))
       }
     }
-    guards += kind.id.id -> ofKind
+    guards += (land, kind.id.id) -> ofKind
     val made = new MobCamp(camp, kind, mobs, guard = true)
     byId = states
-    camps = camps.filterNot(_.guard) :+ made
+    camps = kept :+ made
     back.result().foreach { p =>
       if (p.isDead) respawn(p.getId)
       else {
@@ -236,6 +271,9 @@ trait Mobs { this: GameInstance =>
         broadcastToInstance(stateUpdate(p))
       }
     }
+    // A camp is made asleep (nobody is near where a chest is put down: Chests.quietSpot), and woken by the
+    // next look if someone is after all
+    rest(made)
     made
   }
 
@@ -277,6 +315,9 @@ trait Mobs { this: GameInstance =>
     val made = new MobCamp(camp, kind, mobs, marching = true)
     byId = states
     camps = camps.filterNot(_.marching) :+ made
+    // (A wave stands in front of whoever is in the hall: among those the ticks walk from the first, one of
+    // an earlier wave's put to sleep with an empty hall too)
+    stir(made)
     var i = 0
     while (i < Math.min(before, mobs.length)) {
       val p = mobs(i).player
@@ -361,7 +402,64 @@ trait Mobs { this: GameInstance =>
     guards = Map.empty
     marchers = Map.empty
     mobsMade = 0
+    awakeCount = 0
+    bucketsOf = null
   }
+
+  /** A camp's mobs out of what the ticks walk, and back among it (ClientRegistry.sleeps): asleep, each is
+    * home and whole (or dead) with nobody within Mob.WakeCells of the camp's middle, which is further than
+    * anyone is told of them (Sight.Farthest and as far as a mob chases) or strikes. */
+  private def rest(c: MobCamp): Unit = { var k = 0; while (k < c.mobs.length) { registry.sleeps(c.mobs(k).player); k += 1 } }
+  private def stir(c: MobCamp): Unit = { var k = 0; while (k < c.mobs.length) { registry.wakes(c.mobs(k).player); k += 1 } }
+
+  /**
+   * Someone has arrived at (x, y) by no walk of theirs (into the world, through a gate or a door, back to
+   * life): the mobs of every camp asleep within Mob.WakeCells of there, and the people of a town asleep
+   * there (Towns.stirTownsNear), are among those the ticks walk from this moment, so the world's next pass
+   * finds them standing in the arrival's sight and tells them of each with everything else there. Left to
+   * the mobs' next look, up to a tenth of a second on, a room's people came into sight a frame or more
+   * after the room did. Any thread: it reads the world's camps as they are and changes nothing of a camp
+   * but the mark the look mends by (`stirredEarly`): waking it (its mobs' clocks, their strolls) is still
+   * the look's.
+   */
+  private[game] def stirNear(x: Int, y: Int): Unit = {
+    val cs = camps
+    var i = 0
+    while (i < cs.length) {
+      val c = cs(i)
+      if (!c.awake && !c.dismissed) {
+        val dx = x - c.camp.x
+        val dy = y - c.camp.y
+        if (c.marching || dx * dx + dy * dy <= Mobs.WakeSq) { c.stirredEarly = true; stir(c) }
+      }
+      i += 1
+    }
+    stirTownsNear(x, y)
+  }
+
+  /** The camps by place, made again if the world's camps are not the ones they were made of. */
+  private def bucketCamps(cs: Array[MobCamp]): Unit = {
+    if (bucketsOf eq cs) return
+    bucketsOf = cs
+    val size = Mobs.BucketCells
+    bucketsAcross = Math.max(1, (world.width + size - 1) / size)
+    bucketsDown = Math.max(1, (world.height + size - 1) / size)
+    val lists = Array.fill(bucketsAcross * bucketsDown)(Array.newBuilder[MobCamp])
+    val marching = Array.newBuilder[MobCamp]
+    var i = 0
+    while (i < cs.length) {
+      val c = cs(i)
+      if (c.marching) marching += c
+      else lists(bucketOf(c.camp.y, bucketsDown) * bucketsAcross + bucketOf(c.camp.x, bucketsAcross)) += c
+      i += 1
+    }
+    buckets = lists.map(_.result())
+    marchingCamps = marching.result()
+  }
+
+  /** The square of the grid a cell `at` along one side falls in, of `count` that way: one off the map in the
+    * nearest (a camp is on the map; someone looking from near its edge looks a little past it). */
+  private def bucketOf(at: Int, count: Int): Int = Math.max(0, Math.min(count - 1, Math.floorDiv(at, Mobs.BucketCells)))
 
   // ── The clock ──────────────────────────────────────────────────────────
 
@@ -378,11 +476,12 @@ trait Mobs { this: GameInstance =>
     val cs = camps
     if (look) {
       thoughtAt = now
-      if (cs.length > 0) think(cs, now)
+      if (cs.length > 0) think(cs, now) else awakeCount = 0
     }
+    // The steps of the camps the last look left awake (a camp wakes, sleeps and is made only at a look)
     var i = 0
-    while (i < cs.length) {
-      val c = cs(i)
+    while (i < awakeCount) {
+      val c = awakeCamps(i)
       if (c.awake) {
         var k = 0
         while (k < c.mobs.length) { takeDueSteps(c, c.mobs(k), now); k += 1 }
@@ -405,41 +504,69 @@ trait Mobs { this: GameInstance =>
   private def think(cs: Array[MobCamp], now: Long): Unit = {
     var i = 0
     while (i < cs.length) { cs(i).someoneNear = false; cs(i).inReach.clear(); i += 1 }
-    // Everyone in the world against every camp, once: a zone has a dozen camps or so. A traveller
-    // walking with someone is set upon as a player is (Escorts), and so is a hireling (Hires)
-    val it = registry.getPlayerValues.iterator()
+    // Everyone in the world against the camps near them, once: the camps of the squares of the grid within
+    // Mob.WakeCells of where they stand (`bucketCamps`: four squares at the most), which are every camp they
+    // could wake. Against every camp, as it was, 600 players in a zone four times as wide with its 640 camps
+    // was 384,000 measurings a look. (Those asleep are mobs and a town's people, who wake nothing.) A
+    // traveller walking with someone is set upon as a player is (Escorts), and so is a hireling (Hires)
+    bucketCamps(cs)
+    val reach = Mob.WakeCells
+    val it = registry.getAwake.iterator()
     while (it.hasNext) {
       val p = it.next()
       if (!Mob.is(p.getId) || Escort.is(p.getId) || Hireling.is(p.getId)) {
         val pos = p.getPosition
-        i = 0
-        while (i < cs.length) {
-          val c = cs(i)
-          val dx = pos.getX - c.camp.x
-          val dy = pos.getY - c.camp.y
-          val d2 = dx * dx + dy * dy
-          // (A wave of an adventure's is after everyone in the world, wherever they are)
-          if (c.marching) {
-            c.someoneNear = true
-            if (worthChasing(p)) c.inReach.add(p)
-          } else if (d2 <= Mobs.WakeSq) {
-            c.someoneNear = true
-            if (d2 <= Mobs.LeashSq && worthChasing(p)) c.inReach.add(p)
+        val bx1 = bucketOf(pos.getX + reach, bucketsAcross)
+        val by1 = bucketOf(pos.getY + reach, bucketsDown)
+        var by = bucketOf(pos.getY - reach, bucketsDown)
+        while (by <= by1) {
+          var bx = bucketOf(pos.getX - reach, bucketsAcross)
+          while (bx <= bx1) {
+            val near = buckets(by * bucketsAcross + bx)
+            i = 0
+            while (i < near.length) {
+              val c = near(i)
+              val dx = pos.getX - c.camp.x
+              val dy = pos.getY - c.camp.y
+              val d2 = dx * dx + dy * dy
+              if (d2 <= Mobs.WakeSq) {
+                c.someoneNear = true
+                if (d2 <= Mobs.LeashSq && worthChasing(p)) c.inReach.add(p)
+              }
+              i += 1
+            }
+            bx += 1
           }
+          by += 1
+        }
+        // (A wave of an adventure's is after everyone in the world, wherever they are)
+        i = 0
+        while (i < marchingCamps.length) {
+          val c = marchingCamps(i)
+          c.someoneNear = true
+          if (worthChasing(p)) c.inReach.add(p)
           i += 1
         }
       }
     }
+    awakeCount = 0
     i = 0
     while (i < cs.length) {
       val c = cs(i)
       // A chest's guards once it is opened: nothing more is thought of them
       if (c.dismissed) c.awake = false
-      else if (!c.someoneNear) { if (c.awake) sleep(c, now) }
-      else {
+      else if (!c.someoneNear) {
+        if (c.awake) sleep(c, now)
+        // (Stirred for an arrival who is not near after all: gone again, or not yet in the look's sight)
+        else if (c.stirredEarly) { c.stirredEarly = false; rest(c) }
+      } else {
         if (!c.awake) wake(c, now)
+        c.stirredEarly = false
         var k = 0
         while (k < c.mobs.length) { thinkOf(c, c.mobs(k), now); k += 1 }
+        if (awakeCount == awakeCamps.length) awakeCamps = java.util.Arrays.copyOf(awakeCamps, awakeCount * 2)
+        awakeCamps(awakeCount) = c
+        awakeCount += 1
       }
       i += 1
     }
@@ -460,12 +587,13 @@ trait Mobs { this: GameInstance =>
     * `fn`. Only the camps whose mobs could be there are looked through: a mob goes no further than
     * Mob.ChaseCells from its camp's middle. On the mobs' clock. */
   private[game] def forEachMobAfter(a: Player, b: Player, x: Int, y: Int, cells: Int, fn: Player => Unit): Unit = {
-    val cs = camps
+    // (The camps the look just left awake: this is asked on the mobs' clock, after it)
+    val cs = awakeCamps
     val most = cells * cells
     val reach = (Mob.ChaseCells + 2 + cells).toLong
     val reachSq = reach * reach
     var i = 0
-    while (i < cs.length) {
+    while (i < awakeCount) {
       val c = cs(i)
       val cx = (c.camp.x - x).toLong
       val cy = (c.camp.y - y).toLong
@@ -511,10 +639,13 @@ trait Mobs { this: GameInstance =>
       } else if (m.diedAt == 0L) m.diedAt = now
       k += 1
     }
+    // ...and out of what the ticks walk, until someone comes near again
+    rest(c)
   }
 
   private def wake(c: MobCamp, now: Long): Unit = {
     c.awake = true
+    stir(c)
     var k = 0
     while (k < c.mobs.length) {
       val m = c.mobs(k)
@@ -985,6 +1116,10 @@ object Mobs {
   private[server] val GoalDrift: Int = 2
   /** After a search that found nowhere to go, how long before another. */
   private[server] val NoWayMs: Long = 400L
+
+  /** How far across a square of the grid the camps are kept by for the look round is: a looker's reach
+    * (Mob.WakeCells each way) is no more than two of them across, so four squares at the most. */
+  private[server] val BucketCells: Int = 2 * Mob.WakeCells + 1
 
   private[game] val Nowhere: Int = Int.MinValue
   /** How far a wave of an adventure's looks for whoever to go after: anywhere (its hall). */

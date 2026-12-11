@@ -86,7 +86,7 @@ trait TrapEffects { this: GameInstance =>
   private def trapBlast(trap: Trap, blast: ExplosionConfig): Unit = {
     val bx = trap.x.toFloat
     val by = trap.y.toFloat
-    registry.forEachPlayer { player =>
+    registry.forEachAwake { player =>
       if (!player.isDead && !player.hasShield && !player.isPhased &&
           !player.getId.equals(trap.ownerId) && !isTeammate(trap.ownerId, player.getId)) {
         val distance = Projectile.distanceToPlayer(bx, by, player)
@@ -119,7 +119,7 @@ trait TrapEffects { this: GameInstance =>
    */
   private[server] def barrierAcross(ownerId: UUID, ax: Float, ay: Float, bx: Float, by: Float): Boolean = {
     var across = false
-    registry.forEachPlayer { holder =>
+    registry.forEachAwake { holder =>
       if (!across && holder.hasBarrier && !holder.isDead && !holder.isPhased &&
           !holder.getId.equals(ownerId) && !isTeammate(ownerId, holder.getId)) {
         val hp = holder.getPosition

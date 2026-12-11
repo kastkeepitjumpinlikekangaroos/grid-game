@@ -223,6 +223,12 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   private val struck = new ConcurrentHashMap[UUID, WorldBots.Struck]()
   /** What its bots' choices are drawn from: a test's own, for a world played the same twice. */
   private[server] var random = new java.util.Random()
+  /** Where a table of the zone's ways is made (WorldWays: a walk over all its ground, a quarter of a second
+    * in a zone four times as wide): on the process's thread for it, never on the mobs' clock, which this
+    * runs on. A test playing a zone on a clock of its own has each made as it is asked for
+    * (`WorldBots.WaysAtOnce`), or holds them back to see the zone go on without (an executor of its own). */
+  private[server] var waysOn: java.util.concurrent.Executor = WorldWays.Thread
+
   /** Whether it keeps the zone's numbers up: its bots about it as the world begins, more coming as they
     * fall short and some going as players come. A test that stands its own bots (`addBot`) says not. */
   private[server] var populates = true
@@ -237,15 +243,20 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   private var looks = 0L
   private var nextArrivalAt = 0L
   private var town: Region = _
+  // The zone's ways from its town, once they are made (`townWays`: asked for as the world's bots are first
+  // run, made off this clock, and nothing of the bots begun until they are)
   private var ways: WorldWays = _
+  private var townWays: WorldWays.Pending = _
   private var errands: Array[Errand] = Array.empty
   private var exits: Array[Gate] = Array.empty
   private var townSpawns: Array[Position] = Array.empty
   private var allCamps: Array[MobCamp] = Array.empty
   private val box = new TownWays(0, 0, 2 * WorldBots.BoxHalf + 1, 2 * WorldBots.BoxHalf + 1)
-  // The ways from each of the zone's gates its bots have gone out by (made as the first goes, 640KB
-  // each): a way out by one is then the shortest there is, where the town's went round by the town
-  private val gateWays = new java.util.LinkedHashMap[Gate, WorldWays]()
+  // The ways from each of the zone's gates its bots have gone out by (asked for as the first goes, made off
+  // this clock, 640KB each in a zone 800 cells a side and 9MB in one of 2,960): a way out by one is then the
+  // shortest there is, where the town's went round by the town. One not made yet is no table: a bot goes by
+  // those there are meanwhile
+  private val gateWays = new java.util.LinkedHashMap[Gate, WorldWays.Pending]()
   // A way's cells, the scratch of a search that isn't a bot's own way
   private val scratch = new Array[Int](WorldBots.RouteCells)
 
@@ -457,13 +468,20 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
 
   /** The world's quests, camps, gates and ways, found as its bots are first run; and as many bots as
     * it is to have, about it already. Nothing in a world with no town, no camps or nobody to ask for
-    * a quest (a building's inside, a lobby's map). */
+    * a quest (a building's inside, a lobby's map). **The zone's ways from its town are asked for at the
+    * first of these and made off this clock** (`waysOn`): until they are, this comes back with nothing
+    * begun, tick after tick, and the zone's mobs and people go on as they do; its bots are about it from
+    * the tick that finds them made. */
   private def begin(now: Long): Unit = {
-    begun = true
     val world = instance.world
-    town = world.regions.headOption.orNull
-    if (town == null || world.camps.isEmpty) return
-    ways = WorldWays.ofTown(world)
+    if (townWays == null) {
+      town = world.regions.headOption.orNull
+      if (town == null || world.camps.isEmpty) { begun = true; return }
+      townWays = new WorldWays.Pending(waysOn, () => WorldWays.ofTown(world))
+    }
+    if (!townWays.done) return
+    begun = true
+    ways = townWays.get
     if (ways == null) return
     allCamps = instance.mobCamps.filter(c => !c.guard && c.mobs.nonEmpty)
     errands = world.npcs.flatMap { npc =>
@@ -491,7 +509,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   /** How many players are in the zone: everyone with a connection (no bot, mob or townsperson has one). */
   private def humans(): Int = {
     var n = 0
-    val it = instance.registry.getPlayerValues.iterator()
+    val it = instance.registry.getAwake.iterator()
     while (it.hasNext) { if (it.next().getTcpChannel != null) n += 1 }
     n
   }
@@ -711,19 +729,23 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       w.waitUntil = now + 1000 + random.nextInt(2500)
     } else {
       w.gate = exits.minBy(g => distSq(pos.getX, pos.getY, g.arriveX, g.arriveY))
-      waysFrom(w.gate)
+      wantWaysFrom(w.gate)
     }
   }
 
-  /** The ways from gate `g`'s arrival, made the first time a bot goes out by it. */
-  private def waysFrom(g: Gate): WorldWays = {
-    var made = gateWays.get(g)
-    if (made == null) {
-      made = new WorldWays(instance.world, g.arriveX, g.arriveY)
-      gateWays.put(g, made)
+  /** The ways from gate `g`'s arrival are wanted: asked for the first time a bot goes out by it, and made
+    * off this clock (`waysOn`). Until they are, a bot going out by it goes by the tables there are (the
+    * town's, another gate's) or its own short search, as it does where a table has no way (`findWay`). */
+  private def wantWaysFrom(g: Gate): Unit = {
+    if (!gateWays.containsKey(g)) {
+      val world = instance.world
+      gateWays.put(g, new WorldWays.Pending(waysOn, () => new WorldWays(world, g.arriveX, g.arriveY)))
     }
-    made
   }
+
+  /** How many tables of its ways are made, the town's among them, and how many were asked for (the tests'). */
+  private[server] def waysMade: Int = (if (ways != null) 1 else 0) + { var n = 0; gateWays.values().forEach(p => if (p.get != null) n += 1); n }
+  private[server] def waysAskedFor: Int = (if (townWays != null) 1 else 0) + gateWays.size
 
   /** Once a second: one more bot while the zone has fewer than it is to (one every `ArriveEveryMs` or
     * so), one going while it has more (players have come). */
@@ -994,9 +1016,11 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val pos = p.getPosition
     val most = (WorldBots.ThreatCells * WorldBots.ThreatCells).toLong
     var heaviest = 0
-    val cs = instance.mobCamps
+    // (The camps awake as the mobs' look just left them, here and below: this runs on their clock, after it)
+    val cs = instance.awakeMobCamps
+    val awake = instance.awakeCampCount
     var i = 0
-    while (i < cs.length) {
+    while (i < awake) {
       val c = cs(i)
       if (c.awake && !c.dismissed) {
         val blow = ProjectileDef.get(c.kind.primaryProjectileType).damage
@@ -1041,7 +1065,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val pos = p.getPosition
     var best: Player = null
     var bestSq = (WorldBots.SeeCells * WorldBots.SeeCells).toLong
-    val it = instance.registry.getPlayerValues.iterator()
+    val it = instance.registry.getAwake.iterator()
     while (it.hasNext) {
       val q = it.next()
       if ((q ne p) && !Mob.is(q.getId) && !q.isDead && !q.isSafe && !q.isCrossing) {
@@ -1104,9 +1128,10 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val threatSq = (WorldBots.ThreatCells * WorldBots.ThreatCells).toLong
     val reach = (Mob.ChaseCells + WorldBots.MobAfterCells + 2).toLong
     if (!quick) w.threatCount = 0
-    val cs = instance.mobCamps
+    val cs = instance.awakeMobCamps
+    val awake = instance.awakeCampCount
     var i = 0
-    while (i < cs.length) {
+    while (i < awake) {
       val c = cs(i)
       if (c.awake && !c.dismissed && distSq(pos.getX, pos.getY, c.camp.x, c.camp.y) <= reach * reach &&
           (!quick || c.kind.moveSpeed >= WorldBots.QuickMobPace)) {
@@ -1223,7 +1248,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val round = abilities && spread.round
     val s = struck.get(p.getId)
     val striker = if (s != null && now - s.at <= WorldBots.GrudgeMs) s.by else null
-    val it = instance.registry.getPlayerValues.iterator()
+    val it = instance.registry.getAwake.iterator()
     while (it.hasNext) {
       val q = it.next()
       if ((q ne p) && (q ne t) && !q.isDead && (!Mob.is(q.getId) || Escort.is(q.getId) || Hireling.is(q.getId)) &&
@@ -1847,7 +1872,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * its middle, alive? Its mobs are theirs to fight. */
   private def someoneAt(c: MobCamp, self: Player): Boolean = {
     val most = (WorldBots.BusyCells * WorldBots.BusyCells).toLong
-    val it = instance.registry.getPlayerValues.iterator()
+    val it = instance.registry.getAwake.iterator()
     while (it.hasNext) {
       val q = it.next()
       if ((q ne self) && !Mob.is(q.getId) && !q.isDead && distSq(q.getPosition.getX, q.getPosition.getY, c.camp.x, c.camp.y) <= most)
@@ -1858,9 +1883,10 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
 
   /** Is any mob after `p`? */
   private def mobAfter(p: Player): Boolean = {
-    val cs = instance.mobCamps
+    val cs = instance.awakeMobCamps
+    val awake = instance.awakeCampCount
     var i = 0
-    while (i < cs.length) {
+    while (i < awake) {
       val c = cs(i)
       if (c.awake) {
         var k = 0
@@ -1874,9 +1900,10 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   /** Is (x, y) further than `ClearOfCampsCells` from the middle of every camp awake? */
   private def clearOfAwakeCamps(x: Int, y: Int): Boolean = {
     val most = (WorldBots.ClearOfCampsCells * WorldBots.ClearOfCampsCells).toLong
-    val cs = instance.mobCamps
+    val cs = instance.awakeMobCamps
+    val awake = instance.awakeCampCount
     var i = 0
-    while (i < cs.length) {
+    while (i < awake) {
       if (cs(i).awake && !cs(i).dismissed && distSq(x, y, cs(i).camp.x, cs(i).camp.y) <= most) return false
       i += 1
     }
@@ -2416,7 +2443,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     }
     consider(ways)
     val it = gateWays.values().iterator()
-    while (it.hasNext) consider(it.next())
+    // (One not made yet is no table: null until its making, off this clock, is over)
+    while (it.hasNext) { val f = it.next().get; if (f != null) consider(f) }
     if (best != null) {
       w.routeLength = Math.min(w.route.length, best.way(x, y, gx, gy, w.route))
     } else if (w.routeLength == 0) {
@@ -2495,6 +2523,10 @@ object WorldBots {
    * a server a test makes has none unless the test says so, so no other suite meets them.
    */
   @volatile var enabled: Boolean = false
+
+  /** A zone's tables of ways made by whoever asks, there and then (`WorldBots.waysOn`): a test's, whose zone
+    * is played on a clock of its own and has its bots about it at the first tick. */
+  private[server] val WaysAtOnce: java.util.concurrent.Executor = WorldWays.Caller
 
   /** On, unless the environment says `GRIDGAME_WORLD_BOTS=off`. */
   def fromEnvironment: Boolean = !"off".equalsIgnoreCase(System.getenv("GRIDGAME_WORLD_BOTS"))

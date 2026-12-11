@@ -226,6 +226,45 @@ class GameClientGoldTest {
 
   // ── The chest ──
 
+  @Test def aChestInEachLandInSightIsKeptAndTheNearestIsTheOneWeAreShown(): Unit = {
+    // A zone has a chest standing in each of its lands at once (design/mmo.md, *The chest*): two can be in our
+    // sight together, though never on a screen together, and each is its own
+    inTheWorld()
+    chestStands(id = 1, guards = 4, at = (Cx + 50, Cy))
+    chestStands(id = 2, guards = 3, at = (Cx - 40, Cy))
+    assertEquals("both kept", Set(1, 2), c.chests.map(_.id).toSet)
+    assertEquals("the nearer is the one drawn and asked about", 2, c.chest.id)
+    // Word of one changes that one alone
+    chestStands(id = 1, guards = 2, at = (Cx + 50, Cy))
+    assertEquals(Map(1 -> 2, 2 -> 3), c.chests.map(ch => ch.id -> ch.guards).toMap)
+    // The newer one opened: the older stands on (a zone's chests are not one after another any more)
+    t.receive(GoldPacket.opened(nextSeq(), UUID.randomUUID(), 2, Cx - 40, Cy, 600))
+    assertEquals(Seq(1), c.chests.map(_.id).toSeq)
+    assertEquals(1, c.chest.id)
+    // Older word of the one opened stays nothing; the other's is taken as ever
+    chestStands(id = 2, guards = 0, at = (Cx - 40, Cy))
+    assertEquals(Seq(1), c.chests.map(_.id).toSeq)
+    chestStands(id = 1, guards = 0, at = (Cx + 50, Cy))
+    assertEquals(0, c.chest.guards)
+    // Its land's next, numbered on, while the first still stands
+    chestStands(id = 3, guards = 4, at = (Cx - 45, Cy + 20))
+    assertEquals(Set(1, 3), c.chests.map(_.id).toSet)
+    // The one opened as we asked (someone else's hand first): that one gone, the other kept
+    t.receive(GoldPacket.refused(nextSeq(), t.id, 3, ChestRefusal.GONE))
+    assertEquals(Seq(1), c.chests.map(_.id).toSeq)
+    // In reach of one of two: that one, whichever was said first
+    chestStands(id = 4, guards = 0, at = (Cx + 1, Cy))
+    assertEquals(4, c.chestInReach.id)
+    assertEquals(4, c.chest.id)
+    // A crossing's cut forgets them all, and the next zone numbers its own from one
+    t.receive(GoldPacket.opened(nextSeq(), UUID.randomUUID(), 4, Cx + 1, Cy, 600))
+    t.receive(new GameEventPacket(nextSeq(), t.id, GameEvent.CROSSING, 40.toShort, 0, 0.toShort, 0.toShort, null, CrossingWord.GOING,
+      0.toShort, 0.toShort, WorldRegistry.MmoZones.indexOf("wildwood").toByte))
+    assertEquals(0, c.chests.length)
+    chestStands(id = 4, guards = 2, at = (Cx + 1, Cy))
+    assertEquals("the next zone's fourth is no chest we saw opened", 4, c.chest.id)
+  }
+
   @Test def theChestIsInSightWhileTheServerSaysSo(): Unit = {
     inTheWorld()
     assertNull(c.chest)

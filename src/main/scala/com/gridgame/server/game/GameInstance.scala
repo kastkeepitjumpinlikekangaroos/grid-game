@@ -229,6 +229,8 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     // A world that doesn't end has its map's mobs in it from the first moment (Mobs): at home, asleep;
     // and its chest of gold somewhere in its wilds, its guards round it (Chests)
     if (persistent) {
+      // ...and its items as thick on its ground as a zone's have always been (`itemsPerBatch`)
+      itemManager.mostOnTheGround = mostItemsOnTheGround
       spawnMobs()
       placeFirstChest()
       // And its towns' people at their homes (Towns)
@@ -281,8 +283,21 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
     (if (hasMobs || hasTowns || persistent) Seq(Clocked(MobsClock, Mobs.StepMs, Mobs.StepMs, () => tickMobs())) else Nil)
 
   /** How many items a batch spawns, by the size of the map: one to every 2000 cells, three at least
-    * and twenty at most. */
-  private[server] def itemsPerBatch: Int = Math.max(3, Math.min(20, world.width * world.height / 2000))
+    * and twenty at most. **A zone of the MMO's world has them as thick on its ground as they have always
+    * been there**: twenty, or one to every `ItemManager.ZoneGroundAnItem` cells of it that can be walked on if
+    * that is more, which in none of the zones 720 cells across it is (the widest ground of them, the
+    * Dunes's 324,000 cells, is 19 by it) and in a zone four times as wide is about three hundred. With a
+    * batch of twenty and forty at the most on the ground, a zone sixteen times the size had a sixteenth of
+    * the items to a screen. (A building's inside and an adventure's hall have none: `spawnItemBatch`.) */
+  private[server] def itemsPerBatch: Int = {
+    val bySize = Math.max(3, Math.min(20, world.width * world.height / 2000))
+    if (persistent) Math.max(bySize, world.walkableCells / ItemManager.ZoneGroundAnItem) else bySize
+  }
+
+  /** How many items lie on the ground at the most: forty, or in a zone of the MMO's world two batches of
+    * its own if that is more (`itemsPerBatch`: forty in today's zones). */
+  private[server] def mostItemsOnTheGround: Int =
+    if (persistent) Math.max(ItemManager.MostOnTheGround, 2 * itemsPerBatch) else ItemManager.MostOnTheGround
 
   def start(): Unit = {
     begin()
@@ -440,7 +455,7 @@ class GameInstance(val gameId: Short, val worldFile: String, val durationMinutes
    * Bots pick up on their own tick (BotItems), and practice's passive ones not at all.
    */
   private def pickUpItemsInReach(): Unit =
-    registry.forEachPlayer { p =>
+    registry.forEachAwake { p =>
       // (Nor anyone on their way out through a gate or a door: what they carry was taken as they stepped onto its pad,
       // and an item put in their inventory after went nowhere)
       if (!p.isDead && !p.isCrossing && !TeamAssignment.isBot(p.getId)) {

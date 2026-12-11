@@ -186,6 +186,8 @@ class WorldBotsMeetTest {
       m.instance.mobRandom = new java.util.Random(7)
       m.instance.townRandom = new java.util.Random(7)
       val bots = new WorldBots(m.instance)
+      // (Its tables of ways made as they are asked for: the zone is played on a clock of the test's own)
+      bots.waysOn = WorldBots.WaysAtOnce
       bots.random = new java.util.Random(11)
       m.instance.botController = bots
       val world = m.instance.world

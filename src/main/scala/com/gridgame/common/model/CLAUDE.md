@@ -57,10 +57,12 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   allocating nothing), what a quest pays (`paidFor`, kept on each `QuestDef` as `reward`), what a
   purse does (`plus`: only grows, no further than `Most`), and the rules of gold lying on the ground
   (how near it is taken from, `PickupCells`; how long before it can be, `SettleMs`; how long it
-  lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chest
-  that both ends keep (how near it is opened from and the server's slack, what it holds, how long a
-  zone is without one, where its guards stand, how many, and which camp they are like, `guardedLike`,
-  the nearest: design/mmo.md, *The chest*). `Shop` has the shops' (design/mmo.md, *Shops*): what one sells
+  lies, `LiesMs`; how many piles lie in a zone, `MostPiles`). `Chest` has the rules of a zone's chests
+  that both ends keep (how near one is opened from and the server's slack, what it holds, how long a
+  land is without one, where its guards stand, how many, which camp they are like, `guardedLike`,
+  the nearest, and which land a spot lies in, `landOf`, that camp's: a zone with the ground for it, `GroundAChest` of
+  walkable ground a land, has a chest standing in each of its lands at once, at one of the land's own spots,
+  and any other zone one chest: design/mmo.md, *The chest*). `Shop` has the shops' (design/mmo.md, *Shops*): what one sells
   (`Goods`, every item that lies on the ground, in the tray's order) and for how much (`priceOf`, the same
   in every town), the item a client's id names if a shop sells it (`goodsOf`), and the nearest keeper
   within a talk of a point (`keeperNear`, allocating nothing), which the server judges a purchase by and the
@@ -142,6 +144,13 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and the `Cast` it was fired in (every projectile one press of an attack fired, which pushes a
   player once however many of them strike).
 - `WorldData`, `Tile` (with `TileForm`: ground, pool, block, prop), `TeamDivider`, `MatchOpening`.
+  A map counts its ground that can be walked on once (`walkableCells`: of the part the game is played on,
+  as its tiles were when first asked), which a zone of the MMO's world lays its items by; and **where a life
+  begins when no spawn point will do** (`getValidSpawnPoint`: a walkable cell fifty cells from everyone, or
+  on a map too small for that twenty-five, twelve, five, one, any such cell as likely as any other) is found
+  by drawing cells at random, every cell looked at only where few will do and nothing made for any of them:
+  every cell was looked at every time, and a `Position` made for each that would do, nine million in a zone
+  four times as wide (`WorldDataTest` holds the places to those the long way finds).
   A map says every cell's tile by its id in one array of bytes when asked (`tileIds`, made anew each time:
   for whoever is about to look at every cell and its neighbours, `Cliffs.levels` and `GroundEdges.layers`
   among them, since a tile asked what it is is a call a cell), and has a place for what whoever draws it

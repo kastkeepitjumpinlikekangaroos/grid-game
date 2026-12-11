@@ -192,6 +192,8 @@ trait Lives { this: GameInstance =>
       // Placed inside the lock, so a respawn at the same moment sees this spawn as taken. It is
       // a server move: anything the client sent from its last life is stale.
       placeByServer(player, sp)
+      // (A life begun where a town or a camp is asleep: its people are told with it, not a look later)
+      if (home == null && persistent) stirNear(sp.getX, sp.getY)
       // Alive only now, at the spawn and with nothing carried. The projectile tick hands items to
       // the living within reach of them (pickUpItemsInReach), and healed first, the player was
       // alive where they died until placed: an item lying there could go into the inventory just

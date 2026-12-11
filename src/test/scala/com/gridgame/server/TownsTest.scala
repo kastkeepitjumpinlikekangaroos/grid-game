@@ -135,6 +135,27 @@ class TownsTest {
     assertFalse(m.instance.clocked.exists(_.name == "mobs"))
   }
 
+  @Test def aTownAsleepIsOutOfWhatTheTicksWalkButForWhoeverArrivesInIt(): Unit = Sim() { clock =>
+    // (ClientRegistry.sleeps, as a camp's mobs: MobsTest. And someone arriving in a town asleep has its people
+    // among those the ticks walk at once, to be told of them with the town: Towns.stirTownsNear)
+    val m = zone(clock)
+    val reg = m.instance.registry
+    assertTrue(folk(m).nonEmpty)
+    assertTrue("asleep from the first", folk(m).forall(f => reg.isAsleep(f.player.getId)))
+    assertEquals(0, reg.awakeCount)
+    val p = m.arrive(CharacterId.Spaceman, new Position(Cx + 4, Cy + 4))
+    assertTrue("walked by the ticks as someone arrives among them", folk(m).forall(f => !reg.isAsleep(f.player.getId)))
+    m.advance(200)
+    assertTrue(m.instance.townStates.forall(_.awake))
+    // Away: asleep, and out of it again
+    p.setPosition(new Position(AwayX + Townsfolk.WakePastEdgeCells, Cy))
+    m.advance(200)
+    assertTrue(m.instance.townStates.forall(!_.awake))
+    assertTrue(folk(m).forall(f => reg.isAsleep(f.player.getId)))
+    import scala.jdk.CollectionConverters._
+    assertEquals(Seq(p), reg.getAwake.asScala.toSeq)
+  }
+
   @Test def aTownSleepsWhileNobodyIsNear(): Unit = Sim() { clock =>
     val m = zone(clock)
     val far = m.join(CharacterId.Spaceman, FarX, FarY)

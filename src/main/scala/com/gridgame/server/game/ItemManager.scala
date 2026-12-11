@@ -17,7 +17,9 @@ class ItemManager {
   private val items = new ConcurrentHashMap[Int, Item]()
   private val inventories = new ConcurrentHashMap[UUID, ConcurrentHashMap[Int, Item]]()
   private val nextId = new AtomicInteger(1)
-  private val maxWorldItems = 40
+  /** How many items lie on the ground at the most: forty, but in a zone of the MMO's world, which says
+    * its own as it begins (GameInstance.mostItemsOnTheGround: by its ground). */
+  @volatile private[server] var mostOnTheGround: Int = ItemManager.MostOnTheGround
 
   // Async gauge: number of items currently in the world
   private val itemsActiveGauge = com.gridgame.common.observability.Telemetry.meter("com.gridgame.items")
@@ -66,10 +68,10 @@ class ItemManager {
    * that order kept the item on its ground for good, where nobody could pick it up. That was no
    * rare coincidence: the spawner runs every minute, a multiple of the bots' tick and of the
    * projectile tick, so a tick falls the same few milliseconds after every batch all match.
-   * None while the world already holds `maxWorldItems`.
+   * None while the world already holds `mostOnTheGround`.
    */
   def randomItem(world: WorldData): Option[Item] = {
-    if (items.size() >= maxWorldItems) return None
+    if (items.size() >= mostOnTheGround) return None
     // Try to find a random walkable tile
     val maxAttempts = 100
     var attempt = 0
@@ -210,4 +212,14 @@ class ItemManager {
     inventories.clear()
     itemGrid.clear()
   }
+}
+
+object ItemManager {
+  /** How many items lie on a map's ground at the most. */
+  val MostOnTheGround: Int = 40
+  /** In a zone of the MMO's world, how much of its ground that can be walked on there is to each item of a
+    * batch, where that is more than a batch's twenty (GameInstance.itemsPerBatch): the zones 720 cells
+    * across have 260,000 to 324,000 cells of it, so 16 to 19 by this and twenty as ever; a zone four times
+    * as wide, sixteen times the ground, about three hundred. */
+  val ZoneGroundAnItem: Int = 16384
 }

@@ -107,7 +107,7 @@ class TrapManager(registry: ClientRegistry, isTeammate: (UUID, UUID) => Boolean 
       if (trap.isExpired(now) && claim(trap)) events += TrapGone(trap)
     }
 
-    registry.forEachPlayer { p =>
+    registry.forEachAwake { p =>
       if (canTrigger(p)) {
         val pos = p.getPosition
         springAt(p, pos.getX, pos.getY, now, events)

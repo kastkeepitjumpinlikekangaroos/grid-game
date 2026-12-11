@@ -24,6 +24,8 @@ class WorldBotsZonesTest {
     m.instance.mobRandom = new java.util.Random(7)
     m.instance.townRandom = new java.util.Random(7)
     val bots = new WorldBots(m.instance)
+    // (Its tables of ways made as they are asked for: the zone is played on a clock of the test's own)
+    bots.waysOn = WorldBots.WaysAtOnce
     bots.random = new java.util.Random(11)
     m.instance.botController = bots
     (m, bots)
@@ -44,6 +46,15 @@ class WorldBotsZonesTest {
     val gi = m.instance
     m.advance(10)
     assertEquals(s"$z: as many as it has", WorldBots.Most, bots.bots.size)
+    // Its items as they have always been in a zone this wide: twenty a batch, forty at the most. (By its
+    // ground once it is wider: GameInstance.itemsPerBatch. A world made again at four times the width has
+    // about three hundred a batch, and this line is then that zone's own numbers.)
+    assertEquals(s"$z: its items a batch and at the most", (20, 40), (gi.itemsPerBatch, gi.mostItemsOnTheGround))
+    // ...and its one chest, as a zone this wide has always had: a chest in each land is for a zone with the
+    // ground for it (Chest.GroundAChest of it a land: a zone four times as wide), where it is five and this
+    // line that zone's own number too. (Five in a zone this wide had its bots among chests' guards wherever
+    // they went: this suite failed one run in three for it.)
+    assertEquals(s"$z: one chest", 1, gi.chests.size)
     bots.bots.foreach { p =>
       val at = p.getPosition
       assertTrue(s"$z: ${p.getName} begins out of every camp's reach: $at",

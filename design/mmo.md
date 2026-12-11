@@ -17,7 +17,7 @@ its wilds have **mobs** in them, a kind of creature for each zone, living in cam
 2026-11-25 each zone has **someone with a quest**: to kill so many of its mobs and come back
 (*Quests*), and there is **gold** to be had: every mob drops some where it falls, for whoever picks
 it up, every quest pays some, whoever dies drops all they carry, and somewhere in each zone's wilds
-stands **a chest of it**, guarded, for whoever finds it (*Gold*, *The chest*). And since then each
+stands **a chest of it**, guarded, for whoever finds it (and in a zone four times as wide one in each of its lands: *Gold*, *The chest*). And since then each
 zone's town has **people of its own walking its streets**, who keep its peace: whoever strikes another
 player there is wanted, and every one of them comes for them (*Townsfolk*); and each town has **a shop, a
 tavern and a bank** to walk into, each building's inside a zone of its own, its peace kept by people
@@ -942,8 +942,13 @@ the zone's other copies has: `ZoneSpec.copy`).
   ways in and round its outer ring, the Aerie's 40 about its Roost, along its ways in and round its ring
   road, the Shogunate's 40 about its cherry and along its ways in, the Metropolis's 40 about its plaza, along its
   avenues and round its ring road).
-- Everything else is a free-for-all match's: combat, items (forty on the ground at most, as in any
-  match), traps, the kill feed and runs of kills (the feed is the kills seen, and our own wherever:
+- Everything else is a free-for-all match's: combat, items (twenty a minute and forty on the ground at
+  most, as in any match, **in a zone as wide as today's: a zone has them as thick on its ground however
+  wide it is**, one a batch to every 16,384 cells of it that can be walked on where that is more than
+  twenty, `ItemManager.ZoneGroundAnItem`, and two batches on the ground at the most; the widest ground
+  of today's fourteen, the Dunes's 324,000 cells, is 19 by it, so every one of them has its twenty and
+  forty still, and a zone four times as wide about three hundred and six hundred, where forty would have
+  been a sixteenth of the items to a screen: since 2026-12-11), traps, the kill feed and runs of kills (the feed is the kills seen, and our own wherever:
   *Told only what is near*), our kills, deaths and score in the corner. **But Tab holds up the zone's
   map, not a scoreboard** (*The zone's map*): a board of whoever happened to be in sight was no use
   to anyone (the owner, 2026-11-29).
@@ -1104,8 +1109,29 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   could be told of a mob of it: that is as far as anyone is told of anything (`Sight.Farthest`, 64),
   as far as a mob chases anyone (`Mob.ChaseCells`, 60), and a little more. Asleep, its mobs stand at home, whole, and nothing is worked out
   or said about them: a zone nobody has walked out into costs its server one look round a tenth of a
-  second, every player against every camp. A camp going to sleep has its living mobs put home and
+  second. A camp going to sleep has its living mobs put home and
   mended at once, with nobody to see it.
+  - **Asleep, its mobs are out of what the zone's ticks walk** (since 2026-12-11: `ClientRegistry.sleeps`;
+    server/CLAUDE.md, *Threads and ticks*). They are in the match all the while, found by their ids, but
+    the projectile tick's grid, the telling by range, the burns and the mending, the traps and the items
+    pass over them until their camp wakes, which it does at 132 cells, long before anyone is in sight of
+    them (64) or anything could reach them. A zone four times as wide has 2,500 mobs, nearly all asleep:
+    walked five times a tick they were 2 ms of every 30 with nobody there. **Someone who arrives beside a
+    camp asleep** (into the world, through a gate or a door, back to life: no walk of theirs woke it from
+    afar) has its mobs among what the ticks walk from the moment they arrive (`Mobs.stirNear`, and a
+    town's people the same, `Towns.stirTownsNear`), so the world's next pass tells them of each with
+    everything else in their sight, as it always did; the camp itself wakes at its clock's next look, or
+    its mobs are rested again if the arrival is gone by then. Left to the look, up to a tenth of a second
+    on, whoever walked into a tavern was shown the room and then, a frame or more later, its people: the
+    live bench in and out of doors had a late frame more a crossing for it. **A room's people are never
+    out of it** (a building's inside: a dozen people in a few hundred cells, and everyone in it arrives
+    among them).
+  - **The look asks each player only the camps near them**: the camps are kept by place, in squares 265
+    cells across (`Mobs.BucketCells`, twice a camp's waking and one), and someone looking asks the four
+    squares at the most that their waking reaches into. The same camps wake at the same looks as when
+    every player was measured against every camp, which in a zone four times as wide, 600 players and 640
+    camps, was 384,000 measurings a look. And between looks only the camps the look left awake are
+    stepped.
 - **Awake, a mob strolls**: a few cells about its home (`Mob.StrollCells`, 4), a pause of up to a few
   seconds between one walk and the next, at 2.6 times its own step (`Mob.StrollPace`: a Jackal a cell
   every 148ms) and never slower than a cell every 300ms (`Mob.StrollSlowestMs`, which is every one
@@ -1714,12 +1740,19 @@ ground which is fun. A player should similarly drop all their gold when they die
 
 ## The chest
 
-One chest of gold in each zone at a time, hidden out in its wilds and guarded, for whoever finds it
-(built 2026-11-25, the owner's ask: "some chests around the various zones which have gold ... rare
+One chest of gold in each zone at a time, hidden out in its wilds and guarded, for whoever finds it; **and
+in a zone with the ground for it, one in each of its lands** (since 2026-12-11,
+plans/mmo-bigger-world-3-server.md: my call, not yet the owner's, made for zones four times as wide, where
+one chest in sixteen times the ground is a chest nobody finds. A zone has a chest a land once it has
+600,000 cells of ground that can be walked on for each land that has a spot, `Chest.GroundAChest`: today's
+zones, 720 cells across, have 260,000 to 324,000 cells in all and keep their one chest, as the owner asked
+below; one four times as wide has over four million and five chests. Tried at five in today's zones, the
+zones' own bots were among chests' guards wherever they went: they were three times as long going out by a
+gate and `WorldBotsZonesTest` failed one run in three). (Built 2026-11-25, the owner's ask: "some chests around the various zones which have gold ... rare
 and fairly hidden. There should be only one chest per zone at a time and it should spawn in a
 different semi-random point so players need to keep finding the chest of gold; it should feel
 rewarding to finally stumble upon it. A chest could be surrounded by mobs for instance which
-requires killing them to open it").
+requires killing them to open it".)
 
 - **The map says where a chest may stand** (`chests` in a zone's file: `common/model` `ChestSpot`,
   `WorldData.chestSpots`), seven to twelve spots a zone (86 in the world), and the zone's server which
@@ -1733,9 +1766,17 @@ requires killing them to open it").
   room round that for three times its guards. A spot takes nothing and changes no cell, as a camp
   does: a zone's map with them is the map without and a list at its end. `WorldMapsTest`
   (`ZoneChests`, map_audit.py's `chest_problems`) holds every zone to it.
-- **A world begins with its chest at one of them, picked at random, holding 500 to 1,000 gold**
-  (`server/game/Chests`; `Chest.GoldLeast`, `GoldMost`), numbered from one in its world, so the next
-  is told from it. Each copy of a zone has its own.
+- **In a zone with a chest a land, a spot's land is the land of the map's camp nearest it** (`Chest.landOf`:
+  that camp's `area`, as the chest's guards are that camp's kind), and a land's chest stands only at the
+  land's own spots. Today's zones' twelve spots fall one to six to a land, and in the Citadel and the
+  Tangle one land has none: the generator writes them for the zone, not a land at a time, which is the
+  world's next making's to put right (two or more to every land, so a land's next chest is somewhere else).
+  A zone without the ground for a chest a land, or whose camps say no land, or with no camps, is one land
+  as its chests go, with one chest at any of its spots, as every zone was.
+- **A world begins with its chest (a chest in each land, in a zone with the ground for it) at one of its
+  spots picked at random, holding 500 to 1,000 gold** (`server/game/Chests`, a `ChestLand` each;
+  `Chest.GoldLeast`, `GoldMost`), numbered from one in its world, so each is told from the rest. Each copy
+  of a zone has its own.
 - **It is guarded by what lives where it stands** (`Mobs.standGuard`): a camp of the kind of the
   map's nearest camp round it (`Chest.guardedLike`: its land's mob, for all but the odd spot by the
   line between two lands), one more than that camp has (six Giant Rats, four Yetis, three Marble
@@ -1744,10 +1785,11 @@ requires killing them to open it").
   while nobody is near, strolling, setting upon whoever comes within their reach, leashed to the
   chest, back 45 seconds after they are killed, dropping their gold where they fall and counting
   toward a quest as any mob of the zone does. **The chest opens only while every one of them is dead**, so they are
-  all killed, and it is opened, before the first is back. A kind's guards are the same mobs every
+  all killed, and it is opened, before the first is back. A land's guards are the same mobs every
   time: made as the first chest they guard is put down, left dead when it is opened, and brought
   back at their new homes when a chest next stands in their land (so a zone has up to five packs of
-  them, four lying dead where they fell).
+  them, each round its land's chest or lying dead where they fell until the land's next). One land's
+  chest put down takes nothing from another's: its guards stand as they stood.
 - **Opened by whoever asks, standing by it** (`GOLD` OPEN, from `ChestRequests`; F on the client):
   within three cells of it (`Chest.OpenCells`; the server allows two and a half more, as for a talk),
   alive, its guards dead. **All of it is theirs**, straight into their purse (my call: whoever else
@@ -1757,18 +1799,24 @@ requires killing them to open it").
   (someone else opened it as they asked). Where it stands and whether it is there change under one
   lock, a request's (a connection's thread) and the mobs' clock's alike, so it is opened once, and no
   guard comes back in the moment it is opened.
-- **The next stands somewhere else five minutes later** (`Chest.AwayMs`; the mobs' clock looks once a
-  second, `Chests.chestLook`): at another spot than the last, picked at random among those nobody is
+- **Its land's next stands somewhere else five minutes later** (`Chest.AwayMs`; the mobs' clock looks once a
+  second, `Chests.chestLook`, each land on its own time): at another of the land's spots than the last (the
+  same, in a land with one), picked at random among those nobody is
   within 132 cells of (`Mob.WakeCells`: as far as anyone could be told of it or its guards), so
-  neither is ever seen to appear; a zone with someone near every other spot waits for one. Nothing
+  neither is ever seen to appear; a land with someone near every other spot waits for one. Nothing
   says where: it is found by walking the wilds. An unopened chest stays where it is for as long as
   its world lasts.
 - **Told to whoever is in sight of it**, as anything lying on the ground is (*Told only what is
   near*: `Nearby`'s ground, GOLD CHEST by TCP as it comes into sight), with how many of its guards
   are alive, and again to whoever is in sight each time that changes; its opening to whoever is in
   sight and to whoever opened it. Nobody further off is told there is one, or where.
-- **On the client** (`client/game/Gold`: the chest while it is in our sight, forgotten out of it as
-  an item is; `render/world/ChestPainter`, `render/hud/GoldPainter`):
+- **On the client** (`client/game/Gold`: every chest in our sight, each forgotten out of it as
+  an item is, `chests`; **the one drawn, prompted for and opened is the nearest to us**, `chest`: two
+  lands' chests can both be in sight, a sight being some sixty cells, and never both on a screen, the
+  map keeping their spots eighty cells apart and a screen showing twenty each way, so the renderer has
+  one chest to draw as it always had; an opening is remembered by the chest's number, the newest
+  sixteen, so older word of an opened one is not taken as it standing, where once any number below
+  the last opened was; `render/world/ChestPainter`, `render/hud/GoldPainter`):
   - **The chest sits on its cell**, a sprite in the items' own hand, sorted among the walls and
     whoever stands by it. **Guarded**, it sits still in a dull red light; **free**, it breathes, gold
     light pulses on the ground round it and glints come and go on it; **opened** in front of us its
@@ -1778,8 +1826,9 @@ requires killing them to open it").
     how many. Pressed while it is guarded, nothing is sent (the server would say the same) and a
     notice says why.
   - **A notice** as it is opened: by us with what it held, or by whom.
-- **What it costs a zone's server is a look a second while none stands** (each player against each
-  spot, a dozen at most) and its guards, a camp among twenty to thirty.
+- **What it costs a zone's server is a look a second while a land has none standing** (everyone awake
+  against that land's spots, once) and its guards, a camp a land among the zone's forty (640 in a zone four
+  times as wide), asleep as any camp is while nobody is near.
 
 ## Townsfolk
 
@@ -3103,8 +3152,16 @@ measured where it says so.
   fight; one on its way out fights only a quick mob after it, and walks off the rest). One stranded where its
   town can't be walked to from (a blink over water) logs out after fifteen seconds.
 - **Its ways** (`WorldWays`): from every cell of the zone's ground, the step toward its town, found once as
-  its bots are first run (breadth first over the whole ground, a byte a cell, 640KB a zone); a way between
-  two cells is the two ways toward the town until they meet. Between the town and anywhere that is the
+  its bots are first run (breadth first over the whole ground, a byte a cell, 640KB a zone; 9MB for a zone
+  of 2,960, and each gate's as much); a way between
+  two cells is the two ways toward the town until they meet. **A table is never made on the mobs' clock**
+  (since 2026-12-11): it is one walk over all the zone's ground, 14ms for a zone 800 cells a side and 0.22s
+  for one of 3,200 that can all be walked (the Citadel laid 4 by 4 and joined), on a clock due every 10ms that
+  runs every mob, townsperson, hireling and bot of the zone. Each is asked of a thread of the process's own
+  (`world-ways`, one, so zones opened together have theirs made in turn) and looked for at each tick: a
+  zone's bots are about it from the tick that finds its town's made (a quarter of a second after it opens,
+  where they were there at its first tick), and a bot going out by a gate whose table isn't made yet goes
+  by the tables there are, or its own short search, as it does where a table has no way. Between the town and anywhere that is the
   shortest there is; out in open country it goes round by the town, so a gate a bot goes out by gets a
   table of its own (its arrival the source, made as the first goes out by it), a long way takes the shortest
   of the tables made, and a way of a hundred cells or less is the towns' A* box's (`TownWays`, 129 cells
@@ -3334,6 +3391,61 @@ is capped at 768 MB (client/CLAUDE.md, *JVM heap*). **Frames on today's world ar
 any of it (the live bench standing, through a gate and in and out of a building, against the build of
 2026-12-10: the same within what two runs of one build differ by; at 1080 lines 60 a second and one to
 seven late a minute in each).
+
+**A zone four times as wide on its server, 2026-12-11** (plans/mmo-bigger-world-3-server.md: the zone's
+server made ready for a zone of 2,960 cells a side, before any is made). Measured on the Citadel laid 4 by 4
+(`scripts/tile_zone.py citadel 4`: 3,200 a side, 640 camps of 2,480 mobs where today's has 40 of 155, 192
+spots for a chest), each number back to back with today's Citadel on the same build: the M4 itself (macOS, not
+Docker's Linux as *A zone's seats* below, so its numbers are not that table's), four UDP threads, the players'
+packets handed in, Docker's VM of another session's running beside it.
+
+| The world bench (`--find`: the last stage that held, and what filled the next) | today's Citadel | the Citadel four times as wide |
+|---|---|---|
+| `crowd` (everyone in the hub) | 1,000 (573 in sight of each); 1,050 drops datagrams | 1,000 (616); 1,050 drops datagrams |
+| `spread` (the region's spawn points) | 700 (355); 750 drops 0.1% | 750 (400); 800 drops 0.2% |
+| `brawl` (a hundred in sight of each) | 3,500 (a UDP thread at 0.68 of a core); held twice more of three at 3,500, full once at 0.74 | 3,250; 3,500 full three times of three, a UDP thread at 0.71 to 0.74 |
+| The tick at 600 in `crowd`, `spread`; at 3,000 in `brawl` | 0.58, 0.64 ms; 2.36 ms | 0.64, 0.65 ms; 2.50 ms |
+| The mobs' clock at 3,000 and 5,000 in `brawl`, of a core | 0.05, 0.12 | 0.05, 0.12 |
+
+- **A zone holds what today's holds**: the same in a crowd, within a stage of the search either way spread
+  over its town or evenly, each filled by the same thing (datagrams dropped at the sockets, or a UDP thread
+  past 0.70 of a core). Its tick is 5 to 10% longer in a fight of thousands (a twentieth of a millisecond at
+  a zone's seats), which is what lies on its ground: everything lying in the zone is looked through for
+  whoever walks into a new sight cell (`Nearby.lyingOnTheGround`: 640 items where there were 40), not yet by
+  place.
+- **Before it was made ready** (the build before, the same bench): the tick was 0.4 to 0.5 ms longer on the
+  wide zone at every stage (1.01 ms against 0.60 at 600 in a crowd, 2.92 against 2.40 at 3,000 in a brawl)
+  and the mobs' clock half as busy again (0.17 of a core against 0.11 at 5,000): its 2,500 mobs, asleep,
+  walked five times a tick, and every player measured against every one of its 640 camps a look (*Mobs*:
+  asleep, a camp's mobs are out of what the ticks walk; the look asks each player only the camps near them).
+- **A zone with nobody in it, and with one player out in its wilds** (nine camps awake round them), what its
+  clocks use of a core (the tick's, the players', the mobs'; no bots):
+
+  | | today's Citadel | four times as wide |
+  |---|---|---|
+  | nobody, before | 1.33% | 8.0% (its tick 2.1 ms of every 30) |
+  | nobody, now | 0.62% | 0.66% |
+  | one player in its wilds, before | 1.45% | 7.6% |
+  | one player in its wilds, now | 1.08% | 1.17% |
+
+  **Of the 0.6%, 0.4% is three timers waking** (every 10, 30 and 200 ms): a thread of the JVM that wakes on
+  a timer to do nothing costs 28 to 30 microseconds a time on this Mac (measured: 0.30% of a core at 10 ms),
+  whatever the zone. So an empty zone is not under a tenth of a percent of a core, which the plan asked, and
+  won't be while its clocks tick at those rates with nobody there: what is left to save is the waking, not
+  the work (its clocks slowed while nobody is in it; not built).
+- **With its own thirty bots and nobody else**: 6.3% of a core (85 camps awake) against today's zone's 3.9%
+  (34 of its 41 awake): the same bots over sixteen times the ground wake two and a half times the camps.
+- **A zone opens** (its map read, its mobs, chests and people stood, its first items laid, its clocks begun)
+  in 0.30 s the first a JVM opens and 0.12 s after; today's in 0.17 s and 0.05 s. A table of its ways
+  (`WorldWays`) is 0.12 s where all of it can be walked (the Citadel 4 by 4 joined, 5.07 million cells
+  reached), made off the mobs' clock (*Bots*).
+- **Its heap** (the JVM's own, G1, a heap of 1 GiB): 84 MB after a collection with 300 of the bench's
+  players and 88 to 95 MB with 600, against today's 37 MB and 37 to 65 MB: 39 MB of it the map's tiles (four
+  bytes a cell; a byte a cell would be 10 MB, not done: no pod needs it), the rest its 2,500 mobs and its
+  sight cells. With its own bots, a table of its ways for its town and one for each gate they have gone out
+  by, 10 MB each (five at the most in the Citadel). So a zone's pod is as it was (one zone, a heap of 1 GiB:
+  ops/kubernetes/CLAUDE.md, *The zone servers*), and what must change is a pod of five zones (the local
+  cluster's), 512 MB of heap for five such zones and their tables: 2 GiB a pod now.
 
 **A zone's seats, 2026-11-22** (plan 3's phase 2: *Cut into zones*). What one zone server holds of a
 zone: the world bench playing the zone's own map (`--map=realm/<zone>.json`), its `crowd` everyone in
@@ -4407,7 +4519,11 @@ more and more, a crowd at the bar, hiccups) and `tavern_crowd` (the same crowd a
 Bots: `WorldBotTest` (common: one told by its id alone from a player, a lobby's bot, a mob, a town's
 people and a traveller, the id a bot's and no mob's, a server's numbers coming round), `WorldBotsTest`
 (server, on a clock of the test's own, a zone of the test's own with a town, a giver in it and his rats'
-camp outside it, a giver out in the wilds and his Ogres' camp, and a gate: a zone with its bots about it
+camp outside it, a giver out in the wilds and his Ogres' camp, and a gate: **a table of the zone's ways
+never made on the mobs' clock** (whoever makes them the test's own, which holds each back: three seconds of
+the zone played with its town's asked for once and not made, no bot about it, its mobs going on and nothing
+said to stderr; made, its bots about it from the next tick; a bot sent out by the gate with the gate's table
+asked for and never made, out through it all the same; it fails with a table made as it is asked for), a zone with its bots about it
 as its world begins, as many as it has with nobody else in it, each a player of the match with a character
 a player could pick and a name an account could have, none twice, no connection, on open ground out of
 every camp's reach, about the zone, nobody counting them as players, run on the world's mobs' clock; none
@@ -4494,7 +4610,7 @@ the street, no two towns the same; everyone who lives in a town a roster charact
 and flies, standing off within its reach), `TownsTest` (server, on a clock of the test's own, a town of
 its own with players standing where the test puts them: a town settled as its world begins, the same
 people on the same cells every time, spread over it, nobody counting them as players, run on the mobs'
-clock, and none in a match on the same map; asleep while nobody is near, awake as someone comes within
+clock, and none in a match on the same map; asleep, its people out of what the ticks walk, and among it again from the moment someone arrives in it and while it is awake (it fails with an arrival stirring nobody); asleep while nobody is near, awake as someone comes within
 reach, asleep again; strolling about their homes in the town and after nobody; one rushing at the wanted
 straight across the screen half the cells a second of its rush (a step across it two intervals); a blow in town making its
 striker wanted and nobody else, the striker told by TCP and the one struck seeing it, striking back and
@@ -4641,7 +4757,18 @@ after it, never where the last stood, the same guards alive at homes round it, s
 put down while someone is near every other spot, and at the one they leave; a zone with no mobs with
 a chest nobody guards, and one with a single spot with its chest there every time; told only to
 whoever is in sight, once, and again walked back to, its opening to whoever saw and nobody across the
-zone; none of it in a match, where a death drops nothing), `WorldMapsTest` (every zone's spots: five to twelve, `ZoneChests`'
+zone; **a chest in each of a zone's lands at once, in a zone with the ground for it** (a map of two lands,
+the orchards' two spots and the taiga's one, 1,100 cells a side; the same two lands in a zone of 420 with one
+chest at any of the three spots, as zones always had: it fails with a chest a land whatever the ground, and
+with one chest however much; in the wide one, one standing in each as the world begins, numbered apart, each guarded by its own land's mob,
+a guard's fall told of its own chest and nothing of the other, each told to whoever comes into sight of
+it; the orchards' opened six times over, its next at the orchards' other spot each time with the same rats,
+the taiga's standing all along with its own yetis, their camp a camp of the world's still and none of them
+fallen for the orchards'; then the taiga's opened and back at its one spot, the orchards' standing as it
+stood; all of the above on maps of one land, where it is one chest as it was: it fails with every camp of
+guards dropped as one is stood, with another land's guards taken for guards with no chest, with only the
+first land given a chest, and with only the first chest told to whoever walks into sight); none of it in a
+match, where a death drops nothing), `WorldMapsTest` (every zone's spots: five to twelve, `ZoneChests`'
 rules, out of its region, whoever stands by one out of reach of every camp's mobs; each rule broken by
 hand on a copy of the Citadel's zone; none on a lobby's map), `WorldLoaderTest` and `MapEditorTest`
 (a zone's spots read, and kept by the editor), `PacketRoundTripTest` (a GOLD's every action and
@@ -4655,7 +4782,12 @@ rat's not, the same pile said again one pile, gone when taken and its going kept
 by nobody), one never seen not seen to go, forgotten out of sight, through a gate and by a new match;
 the chest in sight
 as the server says, its guards' count, gone when opened, older word of it nothing, the next zone's
-numbered afresh, forgotten out of sight; F asking the zone's server by the chest's number from the
+numbered afresh, forgotten out of sight; **two lands' chests in sight at once both kept**, the nearer the
+one drawn and asked about, word of one changing that one alone, one opened and the other standing on
+whichever was numbered first, older word of the opened one still nothing, a refusal's GONE taking its own
+chest and no other, the one in reach found among them, all forgotten at a crossing's cut and the next
+zone's numbers its own (it fails with an opening taking every chest numbered below it, and with the first
+said shown for the nearest); F asking the zone's server by the chest's number from the
 last cell of its reach and changing nothing here, nothing asked while it is guarded and the HUD
 saying why, the talk first when someone is there to talk to, nothing from the dead or outside the
 world; the refusals a player can mend said; gold kept through a gate and the chest not, neither by a
@@ -4688,7 +4820,18 @@ cells every time, and none in a lobby's match; **every one of the sixty, at a ca
 setting upon whoever comes within its reach and landing its own blow again and again, for that blow's
 damage and no oftener than it may, the ones that shoot from where they stand off** (broken by hand: a
 Wisp standing off past its throw and a snowball that flies two cells each struck nobody); asleep while nobody is near and nothing said of it,
-awake a cell inside `Mob.WakeCells`; strolling no further than a stroll from home, at a stroll's pace,
+awake a cell inside `Mob.WakeCells`; **asleep, out of what the ticks walk** (none of a camp's mobs among
+those awake from the world's first moment, every one of them still in the registry and found by its id;
+all of them back among those awake at the look that wakes their camp, and told to whoever then walks into
+sight of them, who and how each is; out again as it sleeps: it fails with the camp's resting or its
+stirring taken out), someone put down beside a camp asleep set upon from the next look and their shot
+landing on one of its mobs, **an arrival beside a camp asleep told of its mobs in the world's next pass**
+with no look between (the camp not yet awake, its mobs walked all the same; one gone before any look and the
+mobs rested again by it; one arriving far off stirring nothing: it fails with an arrival stirring nobody, and
+with the mobs never rested again), and **the look round waking exactly the camps someone is near** (two hundred
+camps over a map 1,500 across, fourteen players put down at random, on its corners and on the lines between
+the squares the camps are kept by, sixty times over: each camp awake, and whom it may go after, as every
+player against every camp makes them; it fails with a looker asking no square past its own toward the east); strolling no further than a stroll from home, at a stroll's pace,
 after nobody, every mob's stroll slower than its chase and none slower than a step every 300ms; setting upon whoever comes within its reach and nobody further off, each blow its own
 damage and no sooner than its wait after the last, the first 0.4s after it turned on them even put
 down beside it; five of a camp crowding their prey each on a cell of its own and none on the prey's; a Yeti's eight cells a

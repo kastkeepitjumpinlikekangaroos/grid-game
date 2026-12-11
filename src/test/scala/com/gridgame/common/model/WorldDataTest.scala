@@ -36,6 +36,82 @@ class WorldDataTest {
     }
   }
 
+  /** Where a life may begin on `w` with no spawn point that will do, worked out the long way, every cell looked
+    * at (as `getValidSpawnPoint` did until 2026-12-11): the cells anyone can walk on that `accept` allows, fifty
+    * cells from everyone, or on a map with none that far, twenty-five, twelve, five, one. */
+  private def placesTheLongWay(w: WorldData, taken: Set[(Int, Int)], accept: (Int, Int) => Boolean): Set[(Int, Int)] = {
+    def apart(d: Int) = (for (y <- 0 until w.height; x <- 0 until w.width
+      if w.isWalkable(x, y) && accept(x, y) && taken.forall { case (ox, oy) => Math.sqrt((x - ox).toDouble * (x - ox) + (y - oy).toDouble * (y - oy)) >= d })
+      yield (x, y)).toSet
+    Seq(50, 25, 12, 5, 1).iterator.map(apart).find(_.nonEmpty).getOrElse(Set.empty)
+  }
+
+  @Test def withNoSpawnPointThatWillDoALifeBeginsWhereItAlwaysCould(): Unit = {
+    // Cells drawn at random, and every cell looked at only where few will do: the same places as looking at
+    // every cell every time gave, on maps open and cluttered, crowded and not, the whole map or a half of it
+    val rnd = new scala.util.Random(3)
+    var crowded = 0
+    for (round <- 1 to 150) {
+      val side = 20 + rnd.nextInt(120)
+      val tiles = Array.fill[Tile](side, side)(Tile.Grass)
+      val walls = rnd.nextInt(4) match { case 0 => 0.0; case 1 => 0.2; case 2 => 0.6; case _ => 0.97 }
+      for (y <- 0 until side; x <- 0 until side if rnd.nextDouble() < walls) tiles(y)(x) = Tile.Wall
+      // (Its one spawn point taken, so none will do)
+      val w = new WorldData("w", side, side, tiles, Seq(new Position(side / 2, side / 2)))
+      w.setTile(side / 2, side / 2, Tile.Grass)
+      val taken = (Seq((side / 2, side / 2)) ++ Seq.fill(rnd.nextInt(12))((rnd.nextInt(side), rnd.nextInt(side)))).toSet
+      val half: (Int, Int) => Boolean = if (rnd.nextBoolean()) (_, _) => true else (x, _) => x < side / 2
+      val places = placesTheLongWay(w, taken, half)
+      if (places.nonEmpty) {
+        if (places.size * 20 < side * side) crowded += 1
+        for (_ <- 0 until 8) {
+          val p = w.getValidSpawnPoint(taken, half)
+          assertTrue(s"round $round: (${p.getX},${p.getY}) on a map of $side, $walls walls, ${taken.size} taken, of ${places.size} places",
+            places((p.getX, p.getY)))
+        }
+        // Few places: every one of them is somewhere a life begins
+        if (places.size <= 3) {
+          val got = (0 until 200).map(_ => w.getValidSpawnPoint(taken, half)).map(p => (p.getX, p.getY)).toSet
+          assertEquals(s"round $round: each of its ${places.size} places", places, got)
+        }
+      }
+    }
+    assertTrue(s"maps where few cells will do among them: $crowded", crowded > 20)
+  }
+
+  @Test def aLifeBeginningOffTheSpawnPointsLooksAtNoMoreOfABigMapThanItNeeds(): Unit = {
+    // A zone four times as wide is nine million cells: every one was looked at, and a Position made for each
+    // that would do, whenever no spawn point would. Now a few cells are drawn
+    val side = 1500
+    val w = openWorld(side, side, new Position(100, 100))
+    val taken = Set((100, 100), (700, 700))
+    val mx = java.lang.management.ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
+    val me = Thread.currentThread().getId
+    for (_ <- 0 until 20) w.getValidSpawnPoint(taken)
+    val before = mx.getThreadAllocatedBytes(me)
+    val began = System.nanoTime()
+    val places = (0 until 200).map(_ => w.getValidSpawnPoint(taken))
+    val tookMs = (System.nanoTime() - began) / 1000000L
+    val each = (mx.getThreadAllocatedBytes(me) - before) / 200
+    places.foreach(p => assertTrue(s"fifty cells from everyone: $p",
+      taken.forall { case (x, y) => Math.hypot(p.getX - x, p.getY - y) >= 50 }))
+    assertTrue("anywhere on it, not the same few cells", places.map(p => (p.getX / 300, p.getY / 300)).toSet.size > 10)
+    assertTrue(s"$each bytes a place: a Position for every open cell of it was 36 MB", each < 4096)
+    // (Two hundred of them in a millisecond or so; every cell of it looked at for each, some seconds)
+    assertTrue(s"two hundred places in $tookMs ms: no walk over the map for one", tookMs < 1000)
+  }
+
+  @Test def aMapCountsItsGroundThatCanBeWalkedOn(): Unit = {
+    val tiles = Array.fill[Tile](30, 40)(Tile.Grass)
+    for (x <- 0 until 40) tiles(0)(x) = Tile.Wall
+    for (y <- 0 until 30) tiles(y)(5) = Tile.Water
+    assertEquals(40 * 30 - 40 - 29, new WorldData("w", 40, 30, tiles, Nil).walkableCells)
+    // A zone's apron is no ground of its own
+    val zone = new WorldData("z", 40, 30, tiles.map(_.clone()), Nil, play = Playable(10, 10, 20, 15))
+    assertEquals(20 * 15, zone.walkableCells)
+    assertEquals(40 * 30, WorldData.createEmpty(40, 30).walkableCells)
+  }
+
   private def openWorld(w: Int, h: Int, spawns: Position*): WorldData =
     new WorldData("w", w, h, Array.fill(h, w)(Tile.Grass: Tile), spawns)
 
