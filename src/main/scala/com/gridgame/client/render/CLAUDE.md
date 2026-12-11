@@ -282,6 +282,10 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     texture (29MB with its halvings, 24 of it the tiles): only the box round each piece's art is
     in it, the boxes packed on shelves under the tiles' bands (`GLTileRenderer`). In cells of their
     own, as the tiles are, most of each clear, they were 12MB.
+  - **Its faces were redrawn on 2026-12-10** (slabs, beds, columns, masonry: scripts/CLAUDE.md) with every piece's
+    box and silhouette as it was: on the render bench in the Tundra's mountains and the Citadel's streets, old and
+    new alternated three times, the same fragments a frame (35.63 M, the depth pass 11.74; 40.7 M, 16.60), the same
+    CPU and GPU time within the bench's noise, the same 5.3 KB a frame allocated and graphics memory.
   - The hole check (`GRIDGAME_HOLECHECK=1`) finds no pixel uncovered in the Citadel's, the Dunes',
     the Cinderlands', the Tundra's and the Necropolis's rock or the Tomb's rim; the menus' map
     pictures draw a mass the same way (ui/MapArt); the map editor stands each cell's own art in its
@@ -2215,6 +2219,14 @@ field past what two runs of the same art move (half a point a median, a point a 
 litter -1.6 in one run and -0.6 in the next); projectiles on the lobby maps' 22 within 0.4; traps +0.16 and -0.36,
 the crypt's cobbles' median 2.8 lower in two runs out of about 130 (its tenth percentile and every trap's weakest
 ground as they were), the bare trees' new twigs covering a trap behind them a little more.
+
+The blocks and the rock masses redrawn (scripts/CLAUDE.md, *Rock that stands in masses* and the town's tiles,
+2026-12-10: no piece's or block's silhouette moved, only what is painted inside it) moved the audit by no more than
+two runs of the same art do: characters on the lobby maps' 18 fields -0.04 on the medians and -0.14 on the tenth
+percentiles, on the zones' 114 +0.03 and -0.14, no field past 1.2; projectiles on the lobby maps' 22 -0.05 and
+-0.12, none past 1.3; traps -0.37 and +0.28, the largest drops (the Lagoon's sand and boards, 3 to 4 on a median out
+of about 135) on a map with no block of the family on it. A wall's busier face behind a figure costs it nothing the
+audit sees: what separates a figure is its ink and its rim, and a face's darks are its cracks and joints, thin.
 
 ## Golden frames (dev tool)
 
