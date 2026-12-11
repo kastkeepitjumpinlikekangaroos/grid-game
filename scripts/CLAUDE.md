@@ -123,10 +123,11 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     the carved pumpkin smiles with round eyes (the Hollow's Lantern Jack's cut eyes slant over a jagged grin), the
     statues stand on their plinths and are never marble cracked with gold (the Acropolis's Colossus).
   - **A glow, smoke or a spark over a prop raises its trimmed quad** (`GLTileRenderer` trims to the art's top), so they
-    are kept no higher than the flame: the redraw's quads are 0.9% taller over the 152 cells, the graves 2 rows.
+    are kept no higher than the flame: the redraw's quads are 0.8% taller over the 152 cells, the graves 2 rows, and the fragments
+    a frame flat within a tenth of a percent in the Metropolis's stacks, the Necropolis's graves and the Citadel's market.
   - The old helpers (`_iso_box`, `_post`, `_barrel`, `_crate`, `_sack`, `_drum`...) are kept: the rooftop block draws
-    with `_iso_box`. Eight of the decent old drawings are kept as `<name>_parts` (the stall, the well, the tent, the
-    haystack, the scarecrow, the signpost, the torii, the statue's figures; the table, the barrel, the shelf, the
+    with `_iso_box`. The decent old drawings are kept as `<name>_parts` (the stall, the well, the tent, the haystack,
+    the scarecrow, the signpost, the urn, the torii, the statue's figures; the table, the barrel, the shelf, the
     strongbox, the signs, the counter), each finished by its new function with the kit and its touches.
 - Three rules specific to terrain, all from how the renderer tiles it:
   - **Ground and pools are seamless.** They are cut to the same hard-edged diamond the tileset
