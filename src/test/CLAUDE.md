@@ -709,7 +709,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   again; a map changed before its tables were made), fifty thousand frames of nothing changed allocating
   nothing; and **a map's tables and its picture going when the map does**, with nobody having asked for
   another map's (weak references to both cleared once the map is let go: it fails with the table of weak
-  keys put back, which kept them until it was next looked in). Seven rules broken by hand, each caught.
+  keys put back, which kept them until it was next looked in). Six rules broken by hand, each caught.
   `WorldDataTest` (common/model) has the map's own count of the tiles changed in it: each through
   `setTile` in order by its cell, none for a tile set off the map, and one older than the newest 4,096
   said to be gone, never answered with another's cell. `render/BackgroundsTest` is the backgrounds as one

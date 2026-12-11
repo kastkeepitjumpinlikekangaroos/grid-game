@@ -4808,7 +4808,7 @@ read once in all; a zone left and walked away from let go; a town's zone kept wh
 at the far end of a room longer than any gate's reach, and never read again behind the door; twenty thousand
 looks allocating nothing; a map let go before the loaders got to it never read at all (the loaders held busy
 on another by the test); every map let go with the world; a map kept made ready again by the app's own
-only once the next world is drawn, on the loaders' thread, never the world being drawn; eleven rules broken
+only once the next world is drawn, on the loaders' thread, never the world being drawn; nine rules broken
 by hand, each caught).
 
 Told by range: `SightTest` (common: the cells, what a cell reaches, the hold, two players within
