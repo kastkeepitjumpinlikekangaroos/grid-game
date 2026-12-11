@@ -967,7 +967,10 @@ it caught and carried on from (a tick's error, a bot's), which fails the run.
 - `PlacementAgreementTest` (common/model): what the client picks for a trap, a blink or a shove,
   the server takes — on cluttered ground and every map, from where the client is and a step behind.
 - `PlayerGridTest` (server, in package `server.game` for `PlayerGrid`): the projectile tick's grid
-  shows a shot everyone the roster's furthest reach covers, and a blast everyone in its radius.
+  shows a shot everyone the roster's furthest reach covers, and a blast everyone in its radius; and it
+  keeps a square only while someone stands in it (forty walking six hundred ticks across a big map: a
+  square for each one stood in after every tick and no other, everyone still found; it fails at the
+  second tick with the forgetting taken out).
 
 To extend one, give its run another action and say what rule it must keep; keep a target under
 about ten seconds.

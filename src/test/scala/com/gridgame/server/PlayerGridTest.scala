@@ -76,4 +76,46 @@ class PlayerGridTest {
     for (p <- players) grid.forEachNearby(p.getPosition.getX.toFloat, p.getPosition.getY.toFloat)(shown += _)
     assertTrue("nobody from the last tick's", shown.subsetOf(players.drop(20).toSet))
   }
+
+  /**
+   * A world that doesn't end has its players, bots and mobs wander over all of it, and the grid kept a
+   * square for every one any of them had ever stood in: half a million of them in a zone of the MMO's
+   * world four times as wide. It keeps the ones someone stands in now, and finds everyone as before.
+   */
+  @Test def aSquareNobodyStandsInIsForgotten(): Unit = {
+    val rnd = new scala.util.Random(7)
+    val grid = new PlayerGrid
+    // Forty walk a long way across a big map, a square or so a tick, some of them together
+    val players = (0 until 40).map(i => new Player(UUID.randomUUID(), "p", new Position(4 * (i / 2), 8 * (i % 7)), 0, 100, 100))
+    var stoodIn = Set[(Int, Int)]()
+    for (tick <- 0 until 600) {
+      for (p <- players) {
+        val at = p.getPosition
+        p.setPosition(new Position(at.getX + 3 + rnd.nextInt(4), Math.max(0, Math.min(2000, at.getY + rnd.nextInt(9) - 3))))
+      }
+      grid.rebuild(java.util.Arrays.asList(players: _*))
+      val now = players.map(p => (p.getPosition.getX / 4, p.getPosition.getY / 4)).toSet
+      stoodIn ++= now
+      assertEquals(s"tick $tick: a square for each one someone stands in, and no other", now.size, grid.squares)
+      // ...and everyone still found where they are, and nobody where they were
+      for (p <- players) {
+        val shown = mutable.HashSet[Player]()
+        grid.forEachNearby(p.getPosition.getX.toFloat, p.getPosition.getY.toFloat)(shown += _)
+        assertTrue(shown.contains(p))
+        for (o <- shown) assertTrue(s"${o.getPosition} shown from ${p.getPosition}",
+          Math.abs(o.getPosition.getX / 4 - p.getPosition.getX / 4) <= 1 && Math.abs(o.getPosition.getY / 4 - p.getPosition.getY / 4) <= 1)
+      }
+    }
+    assertTrue(s"they stood in ${stoodIn.size} squares on the way", stoodIn.size > 5000)
+    // Someone who can no longer be hit leaves their square too, and an empty world keeps none
+    players.head.damage(1000)
+    grid.rebuild(java.util.Arrays.asList(players: _*))
+    assertEquals(players.tail.map(p => (p.getPosition.getX / 4, p.getPosition.getY / 4)).toSet.size, grid.squares)
+    grid.rebuild(java.util.Collections.emptyList[Player]())
+    assertEquals(0, grid.squares)
+    assertEquals(0, grid.hittableSize)
+    // ...and takes them back
+    grid.rebuild(java.util.Arrays.asList(players.tail: _*))
+    assertEquals(players.size - 1, grid.hittableSize)
+  }
 }
