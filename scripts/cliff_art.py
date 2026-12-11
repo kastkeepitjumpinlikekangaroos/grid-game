@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from functools import lru_cache  # noqa: E402
 
 import sprite_base  # noqa: E402
-from sprite_base import CLEAR, Ell, Poly, ScaledDraw, cel, stroke  # noqa: E402
+from sprite_base import CLEAR, Ell, Poly, ScaledDraw, cel, mix, stroke  # noqa: E402
 
 
 # A face is a handful of flat tones asked for a pixel at a time: each is worked out once
@@ -294,56 +294,238 @@ class Look(object):
         return c
 
     def tops(self, d, f, r):
-        """What lies on a whole top, variant f: quiet, in its middle, as on any ground."""
+        """What lies on a whole top, variant f: quiet, in its middle, as on any ground, and drawn as on
+        the ground (at height 0: `render_top` raises it to the top)."""
         pass
+
+    # a top laid in a pattern by where on the cell a point is (a wall's walk of slabs), which a piece's
+    # top and a whole top both follow, so they meet as one: top_at(a, b), a and b from the cell's middle
+    has_top = False
+
+    def top_at(self, a, b):
+        return None
 
 
 def _iso(u, v, h=0.0):
     return (CX + (u - v) * HW, BASE_Y - h + (u + v - 1.0) * HH)
 
 
-class MountainRock(Look):
-    """A mountain's lower ground: slate, in thick beds broken into blocks, its top bare rock."""
+def tint(c, k):
+    """A colour a step toward shade (k > 0) or light (k < 0)."""
+    return shade(c, k) if k > 0 else (lit(c, -k) if k < 0 else c)
+
+
+def _kit():
+    """generate_tiles' ground kit (spots, lays, stones, cracks, clumps of grass), which a whole top is
+    dressed with as a ground is: imported when first wanted, since generate_tiles imports this module."""
+    import generate_tiles
+    return generate_tiles
+
+
+class Facets(object):
+    """Chunks of rock across a face, cut where a few seeds' cells meet (a Voronoi), so each is a
+    flat-sided chunk. x is across the face, coming round every 40 pixels with the cell; y is how far
+    down it. `ky` under 1 makes the chunks taller than they are wide, as slabs of a crag are.
+
+    `at` says which chunk a point is in, how far it is inside it from the nearest of its edges and
+    which way that edge lies (a unit vector toward the chunk across it), and where it is from the
+    chunk's seed."""
+
+    def __init__(self, seeds, ky=1.0):
+        self.ky = ky
+        self.pts = [(k, x + o, y * ky) for k, (x, y) in enumerate(seeds) for o in (-40.0, 0.0, 40.0)]
+
+    def at(self, x, y):
+        x %= 40.0
+        yy = y * self.ky
+        best, bd = None, 1e18
+        for p in self.pts:
+            d = (p[1] - x) ** 2 + (p[2] - yy) ** 2
+            if d < bd:
+                best, bd = p, d
+        e, nx, ny = 1e9, 0.0, 0.0
+        for p in self.pts:
+            if p is best:
+                continue
+            dx, dy = p[1] - best[1], p[2] - best[2]
+            ln = math.hypot(dx, dy)
+            ee = ((p[1] - x) ** 2 + (p[2] - yy) ** 2 - bd) / (2.0 * ln)
+            if ee < e:
+                e, nx, ny = ee, dx / ln, dy / ln
+        return best[0], e, nx, ny, x - best[1], y - best[2] / self.ky
+
+
+def _near_path(x, y, pts, w):
+    """Whether (x, y) is within w of the polyline `pts` (x coming round every 40 pixels)."""
+    for o in (-40.0, 0.0, 40.0):
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            ax, bx = ax + o, bx + o
+            dx, dy = bx - ax, by - ay
+            ln2 = dx * dx + dy * dy
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ln2))
+            if (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= w * w:
+                return True
+    return False
+
+
+def _stone_in(c, st, u, v, rr):
+    """A stone set in a face, u and v across and down it in its own radii: lit round its upper left,
+    in shade round its lower right, a dark rim round it."""
+    if rr > 0.8:
+        return shade(st, 1.0)
+    if (u + 0.32) ** 2 + (v + 0.4) ** 2 < 0.24:
+        return lit(st, 0.75)
+    if (u + 0.2) ** 2 + (v + 0.26) ** 2 > 0.9:
+        return shade(st, 0.7)
+    return st
+
+
+class Masoned(object):
+    """Courses of dressed stone down a face: `rows` the depths a course lies between, `cuts` where each
+    course's stones are cut (across the cell's 40 pixels, coming round with it). Each stone a tone of
+    its own, its top edge and its left lit, its foot and its right in shade, mortar between."""
+
+    def __init__(self, rows, cuts, tones, mortar=1.2, bevel=1.7, joint=1.1):
+        self.rows, self.cuts, self.tones = rows, cuts, tones
+        self.mortar, self.bevel, self.joint = mortar, bevel, joint
+
+    def at(self, base, depth, x):
+        """The colour at a point of the face, and (row, stone, how far across it 0..1, down it 0..1), or
+        None and None above the first course."""
+        rows = self.rows
+        if depth < rows[0]:
+            return None, None
+        j = len(rows) - 2
+        for i in range(len(rows) - 1):
+            if depth < rows[i + 1]:
+                j = i
+                break
+        b0, b1 = rows[j], rows[j + 1]
+        cuts = self.cuts[j % len(self.cuts)]
+        x %= 40.0
+        k = 0
+        while k < len(cuts) and x >= cuts[k]:
+            k += 1
+        a0 = cuts[k - 1] if k > 0 else cuts[-1] - 40.0
+        a1 = cuts[k] if k < len(cuts) else cuts[0] + 40.0
+        stone = (j * 7 + (k % len(cuts)) * 3) % len(self.tones)
+        c = tint(base, self.tones[stone])
+        fy, fx = depth - b0, x - a0
+        gy, gx = b1 - depth, a1 - x
+        jw = self.joint / 2.0
+        if (fy < jw and j > 0) or gy < jw or fx < jw or gx < jw:
+            return shade(base, self.mortar), (j, k, 0.0, 0.0)
+        info = (j, k % len(cuts), fx / (a1 - a0), fy / (b1 - b0))
+        if fy < jw + self.bevel:
+            return lit(c, 0.55), info
+        if gy < jw + self.bevel * 0.8:
+            return shade(c, 0.5), info
+        if fx < jw + self.bevel * 0.6:
+            return lit(c, 0.3), info
+        if gx < jw + self.bevel * 0.6:
+            return shade(c, 0.3), info
+        return c, info
+
+
+class FacetedRock(Look):
+    """Rock whose face is big flat-sided slabs, as the natural props' rocks are (scripts/CLAUDE.md, *A
+    natural prop has volume*): each slab's top a lit ledge, its left edge lit, its underside and right
+    edge in shade, its right plane turned from the light a step darker than its left, a dark crack
+    between two. Two slabs a cell and a break across each: small chunks were a paving in a mass."""
+    seeds = ()
+    ky = 1.0
+    chunk_tones = (0.0,)
+    crack = 1.25
+    crack_tone = 2.3
+    ledge = 3.8
+    ledge_tone = 0.95
+    side_lit = 2.0
+    under = 2.6
+    side_shade = 1.8
+    ridge = 0.55
+    ridge_slope = 0.15
+    low = 0.2           # the lower part of the face a step darker, away from the sky
+
+    def __init__(self):
+        self._facets = Facets(self.seeds, self.ky)
+
+    def chunk(self, base, depth, px):
+        """The face's colour from its slabs alone, and what part of a slab the point is."""
+        k, e, nx, ny, dx, dy = self._facets.at(px, depth)
+        c = tint(base, self.chunk_tones[k % len(self.chunk_tones)])
+        if e < self.crack:
+            return shade(base, self.crack_tone), "crack"
+        if ny < -0.55 and e < self.ledge:
+            return lit(c, self.ledge_tone), "ledge"
+        if nx < -0.6 and e < self.side_lit:
+            return lit(c, 0.3), "lit"
+        if ny > 0.55 and e < self.under:
+            return shade(c, 0.6), "under"
+        if nx > 0.6 and e < self.side_shade:
+            return shade(c, 0.45), "side"
+        if dx > dy * self.ridge_slope + 1.5:
+            return shade(c, self.ridge), "plane"
+        return c, "body"
+
+    def lip_colour(self, depth, reach, facing):
+        lipc = self.lip if facing == 0 else shade(self.lip, 0.55 if facing == 1 else 1.1)
+        if reach - depth < 1.5:
+            return ink(lipc)
+        return lipc
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        reach = self.lip_reach(px)
+        if self.lip is not None and depth < reach:
+            return self.lip_colour(depth, reach, facing)
+        c, _ = self.chunk(base, depth, px)
+        if self.lip is not None and depth < reach + self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        elif t < self.height * 0.36:
+            c = shade(c, self.low)
+        return c
+
+
+class MountainRock(FacetedRock):
+    """A mountain's lower ground: grey slate standing in slabs, a break across each, its top bare rock
+    with a stone or a crack lying on it."""
     name = "mountain"
     height = 56
     top = (204, 206, 220)
     top_rim = (226, 228, 240)
     wall = (156, 154, 176)
-    bands = ((1.0, 0.0),)
-    band_lip = False
-    piled = True
-    stones = ((9.5, 0.33, 12.5, 14.0, 0.0), (30.5, 0.27, 9.0, 11.0, 0.3), (37.5, 0.56, 4.5, 5.5, 0.1),
-              (25.0, 0.76, 13.0, 12.5, -0.12), (3.0, 0.84, 9.5, 9.5, 0.35), (13.5, 0.99, 5.0, 4.0, 0.15))
+    # two slabs a cell, each broken across at a different height
+    seeds = ((9, 20), (12, 52), (29, 32), (31, 2), (10, -30), (30, -36), (10, 92), (30, 86))
+    ky = 0.55
+    chunk_tones = (0.0, 0.24, -0.14, 0.14, 0.0, 0.0, 0.0, 0.0)
+    top_rim = (232, 234, 244)
+    rim_width = 4.0
     lip = (204, 206, 220)
     lip_depth = 3.0
     lip_scallop = 1.5
     lip_shadow = 2.5
 
     def tops(self, d, f, r):
+        gt = _kit()
         c = self.top
+        # a cell in four has something on it, somewhere else in each: one on every cell was a lattice
+        gt._lays(d, r, c, 1, 1, lit_k=0.45, deep_k=0.36, size=1.2)
+        taken = []
         if f == 1:
-            x, y = _iso(0.42, 0.5, self.height)
-            stroke(d, [(x - 7, y - 1), (x - 1, y + 1.4), (x + 6, y - 0.4)], 1.1, shade(c, 0.8))
-        elif f == 2:
-            x, y = _iso(0.58, 0.44, self.height)
-            cel(d, Ell(x, y, 4.6, 2.8), shade(c, 0.6), sh=(1.0, 1.0), hi=(0.8, 0.7), hi_tone=lit(c, 0.4), line=False)
-        elif f == 3:
-            x, y = _iso(0.5, 0.56, self.height)
-            stroke(d, [(x - 5, y + 1), (x + 1, y - 1.2), (x + 7, y + 0.6)], 1.1, shade(c, 0.8))
+            for (x, y) in gt.spots(r, 1, 10.0, 3.0, 3.0, gap=12.0, lim=0.74, taken=taken):
+                gt._crackline(d, r, x, y, 19.0, shade(c, 0.8), lit(c, 0.55), 1.0)
 
 
-class MountainSnow(Look):
+class MountainSnow(MountainRock):
     """A mountain's higher ground: the same slate under deep snow, which hangs over its edge in drifts."""
     name = "peak"
     height = 56
     top = (244, 248, 255)
     top_rim = None
     wall = (146, 146, 172)
-    bands = ((1.0, 0.0),)
-    band_lip = False
-    piled = True
-    stones = ((11.0, 0.46, 12.5, 13.0, 0.0), (32.0, 0.42, 9.0, 11.0, 0.3), (38.5, 0.70, 4.5, 5.5, 0.1),
-              (25.5, 0.82, 12.5, 11.0, -0.12), (4.0, 0.88, 9.0, 8.5, 0.35))
+    seeds = ((9, 26), (12, 56), (29, 36), (31, 8), (10, -24), (30, -30), (10, 96), (30, 90))
     lip = (244, 248, 255)
     lip_depth = 11.0
     lip_scallop = 8.0
@@ -351,113 +533,305 @@ class MountainSnow(Look):
     lip_shadow = 3.5
     lip_shadow_tone = 1.1
 
+    def lip_colour(self, depth, reach, facing):
+        lipc = self.lip if facing == 0 else shade(self.lip, 0.35 if facing == 1 else 0.75)
+        if reach - depth < 1.5:
+            return ink(shade(self.lip, 0.8))
+        if reach - depth < 4.0:
+            return mix(lipc, (196, 214, 246), 0.6)        # the drift's underside, in blue shade
+        return lipc
+
     def tops(self, d, f, r):
-        if f in (1, 3):
-            x, y = _iso(0.45 if f == 1 else 0.58, 0.5, self.height)
-            Ell(x, y, 8.0, 2.6).draw(d, fill=(224, 234, 252))
+        gt = _kit()
+        c = self.top
+        gt._lays(d, r, c, 0, 1, deep_k=0.22)
+        lee, core = (224, 234, 251), (212, 225, 249)
+        taken = []
+        for (x, y) in gt.spots(r, (1, 1, 2, 0)[f], 8.0, 2.4, 2.6, gap=13.0, lim=0.82, taken=taken):
+            k = r.uniform(0.9, 1.15)
+            w = 7.4 * k
+            Poly(sprite_base.arc_pts(x, y, w, 2.8 * k, 0, 180, 12) +
+                 sprite_base.arc_pts(x, y + 0.3 * k, w, 1.1 * k, 180, 0, 12)).draw(d, fill=lee)
+            Poly(sprite_base.arc_pts(x + 1.2 * k, y + 0.5 * k, w * 0.62, 1.9 * k, 10, 170, 10) +
+                 sprite_base.arc_pts(x + 1.2 * k, y + 0.7 * k, w * 0.62, 0.7 * k, 170, 10, 10)).draw(d, fill=core)
+        if f == 3:     # a stone of the slate under it poking through
+            for (x, y) in gt.spots(r, 1, 4.0, 3.0, 2.0, gap=12.0, lim=0.78, taken=taken):
+                gt._stone_lying(d, x, y, 3.4, 2.1, mix(self.wall, c, 0.2))
+                Ell(x - 0.8, y - 1.2, 2.4, 0.9).draw(d, fill=c)
 
 
 class GrassCliff(Look):
-    """MapleStory's platform: a meadow on top, a lip of it hanging over brown soil set with stones."""
+    """MapleStory's platform: a meadow on top, its turf hanging over the edge in big round lobes (lit
+    along their crowns, in shade where they turn under, inked round their feet), brown soil in beds
+    under it set with a few stones, a root or two hanging out of it."""
     name = "cliff"
     height = 56
     top = (128, 206, 80)
     wall = (190, 130, 82)
-    bands = ((0.40, 0.0), (0.68, 0.4), (1.0, 0.15))
-    band_wave = 1.4
+    bands = ((0.4, 0.0), (0.66, 0.34), (0.86, 0.12), (1.0, 0.52))
+    band_wave = 1.6
     lip = (106, 186, 70)
-    lip_depth = 10.0
-    lip_scallop = 6.0
-    lip_lobes = 3
-    lip_shadow = 3.5
-    lip_shadow_tone = 1.2
-    stones = ((9.0, 0.5, 4.2, 3.2, 0.0), (27.0, 0.72, 3.4, 2.6, 0.0), (33.0, 0.42, 2.6, 2.0, 0.0))
+    lip_depth = 8.0
+    lip_scallop = 10.0
+    lip_shadow = 4.0
+    lip_shadow_tone = 1.3
+    # lobes across a cell: (where each begins, how wide, how deep, 0..1), round at their feet, notched where they meet
+    LOBES = ((0.0, 14.0, 1.0), (14.0, 7.0, 0.45), (21.0, 12.0, 0.85), (33.0, 7.0, 0.55))
+    stones = ((8.0, 0.58, 5.0, 3.6, 0.0), (27.5, 0.78, 4.0, 2.8, 0.15), (34.5, 0.47, 2.8, 2.1, -0.1))
+    stone = (190, 178, 164)
+    roots = (((14.5, 0.0), (15.6, 5.0), (14.0, 9.5), (15.0, 14.0)), ((30.5, 0.0), (29.6, 4.0), (30.8, 8.0)))
+
+    def lip_reach(self, px):
+        x = px % 40.0
+        reach = self.lip_depth
+        for (a0, w, k) in self.LOBES:
+            if a0 <= x < a0 + w:
+                u = (x - a0) / (w / 2.0) - 1.0
+                reach = self.lip_depth + self.lip_scallop * k * math.sqrt(max(0.0, 1.0 - u * u))
+            # a blade of grass hanging in the notch where two lobes meet
+            dx = min(abs(x - a0), abs(x - a0 - 40.0), abs(x - a0 + 40.0))
+            if dx < 1.5:
+                reach = max(reach, self.lip_depth + 5.0 * (1.0 - dx / 1.5))
+        return reach
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        reach = self.lip_reach(px)
+        x = px % 40.0
+        if depth < reach:
+            # the turf in the top's own green, its lobes inked round their feet, a band of shade where it turns under
+            turf = self.top if facing == 0 else shade(self.top, 0.3 if facing == 1 else 0.6)
+            if reach - depth < 1.6:
+                return ink(shade(self.lip, 0.8))
+            if reach - depth < 3.6:
+                return self.lip if facing == 0 else shade(self.lip, 0.45 if facing == 1 else 0.9)
+            return turf
+        k, into, tone = self.band_at(depth, px)
+        c = tint(base, tone)
+        if k > 0 and into < 1.4:
+            c = lit(c, 0.6)
+        elif k > 0 and into < 2.8:
+            c = shade(c, 0.55)
+        for (sx_, sd, rx, ry, st_tone) in self.stones:
+            u = (((x - sx_ + 20.0) % 40.0) - 20.0) / rx
+            v = (depth - sd * self.height) / ry
+            rr = u * u + v * v
+            if rr <= 1.0:
+                st = self.stone if facing == 0 else shade(self.stone, 0.6 if facing == 1 else 1.2)
+                c = _stone_in(c, tint(st, st_tone), u, v, rr)
+                break
+        for root in self.roots:
+            pts = [(rx_, reach - 1.0 + ry_) for (rx_, ry_) in root]
+            if depth < pts[-1][1] + 0.6:
+                if _near_path(x, depth, pts, 0.95):
+                    c = shade(base, 1.35)
+                elif _near_path(x + 1.1, depth, pts, 0.5):
+                    c = lit(base, 0.2)
+        if depth < reach + self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
 
     def tops(self, d, f, r):
-        dark = shade(self.top, 0.55)
-        for (u, v) in (((0.3, 0.38), (0.66, 0.6)), ((0.6, 0.3), (0.36, 0.66)), ((0.5, 0.5),), ((0.28, 0.58), (0.7, 0.42)))[f]:
-            x, y = _iso(u, v, self.height)
-            Poly([(x - 3.2, y), (x - 2.5, y - 3.0), (x - 1.2, y - 0.9), (x - 0.2, y - 4.4), (x + 0.9, y - 0.9),
-                  (x + 2.4, y - 3.4), (x + 3.2, y)]).draw(d, fill=dark)
+        gt = _kit()
+        gt._lays(d, r, self.top, 1, 1, lit_k=0.26, deep_k=0.26)
+        for i, (x, y) in enumerate(gt.spots(r, (2, 1, 2, 1)[f], 6.0, 8.6, 1.8, gap=19.0, lim=0.84)):
+            gt._clump(d, x, y, self.top, r.uniform(0.8, 1.05), r.uniform(-0.8, 0.8), (1, -1)[i % 2])
 
 
 class Mesa(Look):
-    """Red rock standing out of the desert: a pale cap, and beds of strata in reds and ochres."""
+    """Red rock standing out of the desert: a pale cap, and beds of strata in creams, reds and ochres,
+    each bed's top a lit ledge standing out over the bed under it, which lies in its shade, the ledges'
+    edges weathered into lobes. Beds alone: joints up a bed made the face plaid, or brickwork."""
     name = "mesa"
     height = 60
     top = (236, 176, 126)
-    top_rim = (248, 202, 154)
+    top_rim = (250, 210, 166)
+    rim_width = 4.0
     wall = (210, 124, 78)
-    bands = ((0.15, -0.55), (0.31, 0.0), (0.50, -0.3), (0.66, 0.5), (0.85, 0.0), (1.0, 0.7))
-    band_wave = 1.2
+    # (where a bed ends down the face, its tone, how far its foot's lobes hang, how many to a cell)
+    beds = ((0.17, -0.6, 2.4, 2), (0.42, 0.06, 3.2, 1), (0.64, -0.38, 2.8, 2), (0.84, 0.42, 3.0, 1),
+            (1.0, 0.78, 0.0, 2))
     lip = (236, 176, 126)
     lip_depth = 3.0
     lip_scallop = 1.5
     lip_shadow = 2.5
 
+    def bed_at(self, depth, px):
+        """Which bed a point is in and how far below its top edge, the edges hanging in lobes."""
+        prev_edge = 0.0
+        for k, (end, tone, hang, lobes) in enumerate(self.beds):
+            edge = end * self.height + hang * abs(math.sin((px + k * 7.0) * math.pi * lobes / 40.0))
+            if depth < edge or k == len(self.beds) - 1:
+                return k, depth - prev_edge, tone
+            prev_edge = edge
+        return len(self.beds) - 1, 0.0, self.beds[-1][1]
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        reach = self.lip_reach(px)
+        if depth < reach:
+            lipc = self.lip if facing == 0 else shade(self.lip, 0.55 if facing == 1 else 1.1)
+            return ink(lipc) if reach - depth < 1.5 else lipc
+        k, into, tone = self.bed_at(depth, px)
+        c = tint(base, tone)
+        if k > 0 and into < 1.0:
+            c = shade(base, 1.2)                          # the crease under the bed above
+        elif k > 0 and into < 4.0:
+            c = shade(c, 0.55)                            # in the shade of the bed above
+        elif k > 0 and into < 5.6:
+            c = lit(c, 0.25)
+        end = self.beds[k][0] * self.height
+        if k < len(self.beds) - 1 and end - depth < 2.0 and end - depth > -3.0:
+            c = lit(c, 0.6)                               # the ledge's lit lip, along the bed's foot
+        if depth < reach + self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
+
     def tops(self, d, f, r):
+        gt = _kit()
         c = self.top
+        gt._lays(d, r, c, 1, 1, lit_k=0.45, deep_k=0.34, size=1.2)
+        taken = []
         if f == 1:
-            x, y = _iso(0.5, 0.48, self.height)
-            stroke(d, [(x - 8, y), (x - 2, y + 1.5), (x + 2, y - 0.7), (x + 8, y + 0.9)], 1.1, shade(c, 0.7))
-        elif f == 3:
-            x, y = _iso(0.46, 0.54, self.height)
-            cel(d, Ell(x, y, 3.8, 2.3), shade(c, 0.5), sh=(0.9, 0.9), line=False)
+            for (x, y) in gt.spots(r, 1, 10.0, 3.0, 3.0, gap=12.0, lim=0.74, taken=taken):
+                gt._crackline(d, r, x, y, 18.0, shade(c, 0.65), lit(c, 0.45), 1.0)
 
 
 class Basalt(Look):
-    """Volcanic rock in upright columns, their heads at different heights along the edge."""
+    """Volcanic rock in upright columns, three to a cell, each a prism lit down its left face and in
+    shade down its right, dark between them, broken across somewhere, their heads at different heights
+    with the top of each showing where it stands lower than the next."""
     name = "basalt"
     height = 56
     top = (122, 114, 152)
-    top_rim = (142, 134, 172)
+    top_rim = (146, 138, 178)
+    rim_width = 3.5
     wall = (96, 90, 122)
-    bands = ((0.55, 0.0), (1.0, 0.3))
-    band_wave = 0.0
-    band_lip = False
-    turn = (0.0, 0.7, 1.4)
-    grooves = 4
-    column_steps = (0.0, 6.0, 2.0, 8.0)
-    column_tones = (0.0, 0.3, -0.25, 0.15)
+    turn = (0.0, 0.55, 1.2)
+    COLUMNS = 3
+    column_steps = (0.0, 7.0, 3.0)
+    column_tones = (0.0, 0.2, -0.18)
+    breaks = (26.0, 40.0, 33.0)
     foot_shade = 6.0
 
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        x = px % 40.0
+        w = 40.0 / self.COLUMNS
+        col = int(x / w) % self.COLUMNS
+        u = (x - col * w) / w
+        head = self.column_steps[col]
+        if depth < head:
+            return lit(self.top, 0.3) if facing == 0 else (self.top if facing == 1 else shade(self.top, 0.45))
+        c = tint(base, self.column_tones[col])
+        if t < self.height * 0.4:
+            c = shade(c, 0.2)
+        if u < 0.09 or u > 0.97:
+            c = shade(base, 1.7)                            # the dark between two columns
+        elif depth - head < 2.6:
+            c = lit(c, 1.1)                                 # the edge of its head
+        elif abs(u - 0.44) < 0.035:
+            c = lit(c, 1.0)                                 # the arris between its two faces
+        elif u < 0.44:
+            c = lit(c, 0.62)
+        else:
+            c = shade(c, 0.5)
+        b = self.breaks[col]
+        if 0.09 <= u <= 0.97:
+            if 0.0 <= depth - b < 1.1:
+                c = shade(base, 1.6)
+            elif 1.1 <= depth - b < 2.6:
+                c = lit(c, 0.6)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
+
     def tops(self, d, f, r):
+        gt = _kit()
         c = self.top
-        # the heads of the columns: hexagons in the middle of the top, a different few each variant
-        for (u, v, k) in (((0.36, 0.4, 0), (0.64, 0.6, 1)), ((0.5, 0.5, 1),), ((0.4, 0.62, 1), (0.62, 0.36, 0)),
-                          ((0.34, 0.5, 0), (0.66, 0.5, 1)))[f]:
-            x, y = _iso(u, v, self.height)
-            Poly([(x + 7.0 * math.cos(math.radians(a)), y + 3.5 * math.sin(math.radians(a)))
-                  for a in range(0, 360, 60)]).draw(d, fill=lit(c, 0.35) if k else shade(c, 0.4))
+        gt._lays(d, r, c, 1, 1, lit_k=0.34, deep_k=0.34, size=1.2)
+        taken = []
+        if f == 0:
+            for (x, y) in gt.spots(r, 1, 10.0, 3.0, 3.0, gap=12.0, lim=0.74, taken=taken):
+                gt._crackline(d, r, x, y, 18.0, shade(c, 0.6), lit(c, 0.4), 1.0)
 
 
 class Ice(Look):
-    """A shelf of glacier ice, snow settled on it."""
+    """A shelf of glacier ice, snow settled on it: clear blue going deep toward its foot, a frosted band
+    under the snow, streaks of shine across it, a fracture caught inside, icicles hanging off the snow."""
     name = "ice"
     height = 40
     top = (236, 246, 255)
     wall = (166, 222, 250)
-    bands = ((0.5, 0.0), (1.0, 0.45))
-    band_wave = 0.8
-    band_lip = False
-    turn = (0.0, 0.6, 1.3)
+    turn = (0.0, 0.5, 1.1)
     lip = (240, 248, 255)
-    lip_depth = 7.0
-    lip_scallop = 5.0
+    lip_depth = 6.0
+    lip_scallop = 4.0
     lip_lobes = 2
     lip_shadow = 2.0
     lip_shadow_tone = 0.6
-    shine = True
     foot_shade = 4.0
+    icicles = ((9.0, 3.0, 10.0), (14.0, 2.0, 5.0), (29.5, 2.6, 7.5), (35.0, 1.8, 4.0))
+    fracture = ((22.0, 12.0), (27.5, 19.0), (25.0, 26.0), (29.0, 33.0))
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        reach = self.lip_reach(px)
+        x = px % 40.0
+        snow = self.lip if facing == 0 else shade(self.lip, 0.3 if facing == 1 else 0.7)
+        if depth < reach:
+            if reach - depth < 1.3:
+                return ink(shade(self.wall, 0.5))
+            return snow
+        for (ix, iw, ln) in self.icicles:
+            a = abs(x - ix) / (iw / 2.0)
+            if a < 1.0 and depth < reach - 0.5 + ln * (1.0 - a):
+                edge = a > 0.62 or depth > reach - 0.5 + ln * (1.0 - a) - 0.9
+                return shade(self.wall, 0.75) if edge else (lit(snow, 0.2) if x < ix else mix(snow, self.wall, 0.4))
+        c = base
+        below = depth - reach
+        if below < 3.0:
+            c = lit(c, 0.6)                                 # frost under the snow
+        elif depth > self.height * 0.7:
+            c = mix(shade(c, 0.6), (70, 140, 214), 0.35)    # deep in the ice, bluer
+        elif depth > self.height * 0.48:
+            c = mix(shade(c, 0.28), (96, 170, 232), 0.2)
+        d = (px + depth * 0.55) % 40.0
+        if 4.5 < d < 10.0:
+            c = lit(c, 1.35)                                # a broad streak of shine across it
+        elif 12.0 < d < 13.4:
+            c = lit(c, 0.95)
+        if _near_path(x, depth, self.fracture, 0.55):
+            c = lit(c, 1.3)
+        if below < self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
 
     def tops(self, d, f, r):
-        if f in (0, 2):
-            x, y = _iso(0.5, 0.5, self.height)
-            Ell(x + (3 if f else -3), y, 8.0, 2.6).draw(d, fill=(218, 234, 252))
+        gt = _kit()
+        c = self.top
+        gt._lays(d, r, c, 0, 1, deep_k=0.2)
+        taken = []
+        if f == 2:    # a window of the ice through the snow, a crack in it
+            for (x, y) in gt.spots(r, 1, 11.0, 4.0, 4.0, gap=12.0, lim=0.7, taken=taken):
+                gt._lay(d, x, y, 10.0, 4.0, mix(c, self.wall, 0.55), r, lobes=3)
+                stroke(d, [(x - 6, y + 2.0), (x + 4, y - 2.2)], 1.1, lit(mix(c, self.wall, 0.55), 0.9))
+                gt._crackline(d, r, x + 1, y + 0.6, 10.0, shade(self.wall, 0.4), None, 0.6, forks=0)
+        lee = (222, 236, 252)
+        for (x, y) in gt.spots(r, (1, 1, 0, 1)[f], 8.0, 2.4, 2.6, gap=13.0, lim=0.82, taken=taken):
+            Poly(sprite_base.arc_pts(x, y, 7.0, 2.6, 0, 180, 12) +
+                 sprite_base.arc_pts(x, y + 0.3, 7.0, 1.0, 180, 0, 12)).draw(d, fill=lee)
 
 
 class Masonry(Look):
-    """A built wall of sandstone: courses of dressed blocks under a coping, a walk of pale slabs on top."""
+    """A built wall of sandstone: courses of dressed stones of mixed lengths, each lit along its top and
+    its left and shaded along its foot and its right, under a coping; a walk of pale slabs on top."""
     name = "wall"
     height = 50
     top = (230, 216, 188)
@@ -466,24 +840,59 @@ class Masonry(Look):
     bands = ((1.0, 0.0),)
     band_lip = False
     turn = (0.0, 0.6, 1.25)
-    courses = 4
-    course_stones = 2
     lip = (236, 222, 194)
-    lip_depth = 4.0
+    lip_depth = 4.5
     lip_scallop = 0.0
-    lip_shadow = 3.0
-    lip_shadow_tone = 1.0
+    lip_shadow = 2.6
+    lip_shadow_tone = 0.8
     foot_shade = 5.0
+    masoned = Masoned((5.0, 16.5, 27.5, 38.5, 50.0), ((0.0, 17.0, 29.0), (8.0, 22.0, 35.0), (3.0, 14.0, 31.0),
+                                                     (10.5, 21.0, 34.0)),
+                      (0.0, 0.16, -0.14, 0.08, -0.06, 0.24, 0.04))
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        lipc = self.lip if facing == 0 else shade(self.lip, 0.55 if facing == 1 else 1.1)
+        if depth < self.lip_depth:
+            if depth < 1.4:
+                return lit(lipc, 0.5)                       # the coping's lit edge
+            if self.lip_depth - depth < 1.1:
+                return ink(shade(lipc, 0.5))
+            return lipc
+        c, _ = self.masoned.at(base, depth, px)
+        if c is None:
+            c = base
+        if depth < self.lip_depth + self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
+
+    has_top = True
+
+    def top_at(self, a, b):
+        """The walk: slabs two a cell across and two along, each course of them half a slab along from the
+        last, a joint a shade under the stone, each slab's far edges lit."""
+        c = self.top
+        j = int(math.floor(b * 2.0 + 1.0)) % 2
+        off = 0.25 if j else 0.0
+        fa = ((a + 0.5 + off) * 2.0) % 1.0
+        fb = ((b + 0.5) * 2.0) % 1.0
+        if fa < 0.03 or fa > 0.97 or fb < 0.035 or fb > 0.965:
+            return shade(c, 0.32)
+        tone = (0.0, 0.08, -0.06, 0.04)[(int(math.floor((a + off) * 2.0)) * 3 + j) % 4]
+        cc = tint(c, tone)
+        if fa < 0.09 or fb < 0.1:
+            return lit(cc, 0.25)
+        return cc
 
     def tops(self, d, f, r):
-        c = self.top
-        if f in (1, 2):
-            x, y = _iso(0.5, 0.5, self.height)
-            stroke(d, [(x - 14, y + (3 if f == 1 else -3)), (x + 14, y + (-4 if f == 1 else 4))], 1.0, shade(c, 0.6))
+        pass
 
 
 class CryptStone(Look):
-    """A mausoleum's wall: big blocks of dark stone, moss hanging over its edge."""
+    """A mausoleum's wall: big old blocks of dark stone, moss hanging over its edge in drips and growing
+    in the joints and on a stone here and there, a crack through one, damp at its foot."""
     name = "crypt"
     height = 60
     top = (150, 148, 178)
@@ -492,24 +901,87 @@ class CryptStone(Look):
     bands = ((1.0, 0.0),)
     band_lip = False
     turn = (0.0, 0.7, 1.4)
-    courses = 4
-    course_stones = 2
     lip = (104, 150, 112)
     lip_depth = 6.0
     lip_scallop = 4.0
-    lip_lobes = 4
     lip_shadow = 3.0
     lip_shadow_tone = 1.0
     foot_shade = 6.0
+    moss = (104, 150, 112)
+    masoned = Masoned((7.0, 25.0, 43.0, 60.0), ((6.0, 26.0), (16.0, 36.0), (3.0, 22.0)),
+                      (0.0, 0.2, -0.12, 0.1, 0.28, -0.04), mortar=1.4, bevel=2.0, joint=1.3)
+    DRIPS = ((5.0, 1.6, 9.0), (13.0, 1.2, 4.0), (22.5, 2.0, 13.0), (33.0, 1.4, 6.0))
+    crack = ((24.0, 26.0), (27.0, 31.0), (25.0, 35.0), (28.5, 40.0))
+    patches = ((30.0, 11.0, 5.2, 3.2), (8.0, 47.0, 4.6, 2.8))
+
+    def lip_reach(self, px):
+        x = px % 40.0
+        reach = self.lip_depth + 2.0 * abs(math.sin(x * math.pi * 4 / 40.0))
+        for (dx, w, ln) in self.DRIPS:
+            a = abs(x - dx) / w
+            if a < 1.0:
+                reach = max(reach, self.lip_depth + ln * math.sqrt(1.0 - a * a))
+        return reach
+
+    def wall_colour(self, depth, t, px, facing):
+        base = self.face(facing)
+        x = px % 40.0
+        mossc = self.moss if facing == 0 else shade(self.moss, 0.55 if facing == 1 else 1.0)
+        reach = self.lip_reach(px)
+        if depth < reach:
+            if reach - depth < 1.2:
+                return ink(mossc)
+            if depth < 2.0:
+                return lit(mossc, 0.4)
+            return mossc
+        c, info = self.masoned.at(base, depth, px)
+        if c is None:
+            c = base
+        elif info[2] == 0.0 and info[3] == 0.0 and depth < 24.0:
+            c = mix(c, mossc, 0.55)                         # moss in the upper joints
+        for (mx, my, rx, ry) in self.patches:
+            u = (((x - mx + 20.0) % 40.0) - 20.0) / rx
+            v = (depth - my) / ry
+            if u * u + v * v <= 1.0:
+                c = lit(mossc, 0.3) if (u + 0.3) ** 2 + (v + 0.4) ** 2 < 0.3 else mossc
+        if _near_path(x, depth, self.crack, 0.6):
+            c = shade(base, 1.5)
+        if depth < reach + self.lip_shadow:
+            c = shade(c, self.lip_shadow_tone)
+        if t < 9.0:
+            c = mix(c, shade(mossc, 0.8), 0.25)              # damp at its foot
+        if t < self.foot_shade:
+            c = shade(c, 0.6)
+        return c
+
+    has_top = True
+
+    def top_at(self, a, b):
+        """Big slabs, two a cell each way, each course half a slab along from the last, joints the moss
+        has got into."""
+        c = self.top
+        j = int(math.floor(b * 2.0 + 1.0)) % 2
+        off = 0.25 if j else 0.0
+        fa = ((a + 0.5 + off) * 2.0) % 1.0
+        fb = ((b + 0.5) * 2.0) % 1.0
+        if fa < 0.03 or fa > 0.97 or fb < 0.03 or fb > 0.97:
+            return mix(shade(c, 0.4), self.moss, 0.35)
+        tone = (0.0, 0.12, -0.08, 0.06)[(int(math.floor((a + off) * 2.0)) * 3 + j) % 4]
+        cc = tint(c, tone)
+        if fa < 0.09 or fb < 0.1:
+            return lit(cc, 0.22)
+        return cc
 
     def tops(self, d, f, r):
+        gt = _kit()
         c = self.top
-        if f in (0, 3):
-            x, y = _iso(0.5, 0.5, self.height)
-            stroke(d, [(x - 13, y + (3 if f == 0 else -3)), (x + 13, y + (-3 if f == 0 else 3))], 1.0, shade(c, 0.6))
-        elif f == 2:
-            x, y = _iso(0.44, 0.56, self.height)
-            Ell(x, y, 5.0, 2.2).draw(d, fill=(118, 156, 124))
+        taken = []
+        if f == 2:
+            for (x, y) in gt.spots(r, 1, 7.0, 3.0, 3.0, gap=14.0, lim=0.7, taken=taken):
+                gt._cushion(d, x, y, self.moss, 1.1, r, ground=c)
+        if f == 1:
+            for (x, y) in gt.spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.72, taken=taken):
+                gt._crackline(d, r, x, y, 13.0, shade(c, 0.7), lit(c, 0.35), 0.9)
 
 
 LOOKS = (MountainRock(), MountainSnow(), GrassCliff(), Mesa(), Basalt(), Ice(), Masonry(), CryptStone())
@@ -525,6 +997,9 @@ def _facing(nx, ny):
     ln = math.hypot(nx, ny) or 1.0
     k = nx / ln
     return 0 if k < -0.22 else (2 if k > 0.22 else 1)
+
+
+_WALL_MEMO = {}
 
 
 def render_solid(look, inside, owned, facing, window, foot_ink_only=False):
@@ -552,6 +1027,7 @@ def render_solid(look, inside, owned, facing, window, foot_ink_only=False):
     y1 = min(h, int(math.ceil((window[3] + PAD) * SS)))
     span = (y1 - y0) + H + under + 2
     top_c = look.top_colour()
+    wall_memo = _WALL_MEMO.setdefault(id(look), {})
     rim_px = int(look.rim_width * SS) + 1
     for xi in range(x0, x1):
         px = (xi + 0.5) / SS - PAD
@@ -592,6 +1068,9 @@ def render_solid(look, inside, owned, facing, window, foot_ink_only=False):
             if foot == k + H:
                 # the top: lighter along its front edge
                 c = top_c
+                if look.has_top:
+                    a, b = world_of(px, (y0 + foot + 0.5) / SS - PAD)
+                    c = look.top_at(a, b) or top_c
                 if look.top_rim is not None:
                     e = foot
                     lim = min(span - 1, foot + rim_px)
@@ -605,8 +1084,14 @@ def render_solid(look, inside, owned, facing, window, foot_ink_only=False):
                     a, b = world_of(px, fy)
                     face = facing(a, b)
                     face_at = foot
-                t = (foot - k) / float(SS)
-                c = look.wall_colour(look.height - t, t, px, face)
+                # a face's colour is a function of where across the cell (it comes round every 40
+                # pixels), how far above the foot and which way it is turned: worked out once a look
+                key = ((2 * xi + 1 - 2 * SS * PAD) % (2 * SS * 40), foot - k, face)
+                c = wall_memo.get(key)
+                if c is None:
+                    t = (foot - k) / float(SS)
+                    c = look.wall_colour(look.height - t, t, px, face)
+                    wall_memo[key] = c
             px_out[xi, yi] = (c[0], c[1], c[2], 255)
     # the line round the silhouette: what is covered, less what is covered well inside it
     k = int(round(INK * SS))
@@ -681,10 +1166,21 @@ def render_top(look, f):
     game draws it as its diamond, a little further toward the eye), and what lies on it."""
     s = 4
     img = Image.new("RGBA", (CELL_W * s, CELL_H * s), look.top_colour() + (255,))
-    d = ScaledDraw(ImageDraw.Draw(img), s, img)
     h = look.height
     gr = TOP_GROW
-    look.tops(d, f, random.Random(look.height * 131 + f))
+    if look.has_top:
+        px = img.load()
+        for y in range(CELL_H * s):
+            for x in range(CELL_W * s):
+                a, b = world_of((x + 0.5) / s, (y + 0.5) / s + h)
+                c = look.top_at(a, b)
+                if c is not None:
+                    px[x, y] = c + (255,)
+    # what lies on it, drawn as on the ground (the ground's kit places things on a cell's diamond at its
+    # foot), then raised to the top
+    layer = Image.new("RGBA", (CELL_W * s, CELL_H * s), CLEAR)
+    look.tops(ScaledDraw(ImageDraw.Draw(layer), s, layer), f, random.Random(look.height * 131 + f))
+    img.alpha_composite(layer, (0, 0), (0, h * s))
     out = img.resize((CELL_W, CELL_H), Image.LANCZOS)
     # hard, as the ground's diamonds are: every texel the game can read is the top's own colour
     m = Image.new("L", (CELL_W * s, CELL_H * s), 0)

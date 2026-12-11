@@ -1149,6 +1149,15 @@ masses, a wood or a thicket of one, so its detail is in big shapes and tone step
 outline: a seam round every clump of a crown, or a spiky edge on a bush, was texture from a screen away where the
 same shapes in tone read as trees.
 
+**What stands tall and frames the fight is the style in big planes** (scripts/CLAUDE.md, *Rock that stands in
+masses*, and the town's tiles): a crag's face is two slabs a cell, each lit on its ledge and its left and in shade
+on its right, inked dark between, a mesa's beds each a lit ledge over a band of shade, a wall's stones each lit
+along its top and left; the top of any of them is its flat colour with lays and a thing on one cell in four, never
+on every cell. A face repeats every cell along a wall (its pieces know nothing of where they are), so its motif is
+big and few: three rows of chunks, or three tall slabs a cell, were a paving or a field of crystals in a mass. A
+building shows life by a small warm light in the middle of a face (a lit window, a lantern, a torch), clear of its
+edges.
+
 What the first redraw taught (the Gladiator, 2026-12-04):
 
 - **Trim on every tier is stripes.** Pauldrons of two plates each rimmed in pale gold were four

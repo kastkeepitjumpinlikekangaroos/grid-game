@@ -106,6 +106,14 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     is left drawn so is what is built a cell at a time: a town's buildings, a gatehouse, a fence, the
     energy field. Rock and the two stone walls are drawn as masses, inked round their whole
     outline: *Rock that stands in masses*, below.)
+  - **The fence** (`fence`, what a Fence item puts down on every map) is a barricade: three thick
+    planks lit along their tops across a stout post where two cells meet (half of it in each), a
+    brace nailed across them, the dark of the gaps between; its top the planks' ends. **The energy
+    field** is a slab of violet light, deep in its middle and bright toward its top and foot, a
+    honeycomb of lit lines over its faces and top, a few of its cells flaring white in each frame.
+    **The game runs each cell's four frames at a phase of its own** (`tileFrame + 7x + 13y`, as a
+    pool's), so in an animated block nothing that changes comes near a face's edge: a honeycomb
+    rising up the faces jumped a quarter of a row at every cell of a wall. A wall of it twinkles.
   - **Walkable ground stays quiet.** It covers most of the screen and everything has to read on
     it. The first pass sprinkled little flowers and light flecks on every grass tile, and in game
     the meadow read as confetti. No crumbs either: specks of a pixel or two (on the path, the sand,
@@ -164,9 +172,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   arching out of the sand and a heap. The desert's deep
   sand (`dune`) is the pale beach sand's darker, rippled kin, so the two can lie in drifts across
   one another; `mesa` is the red rock that closes its maps in. A mark on every cell of its top was
-  a grid of dots over a plateau of them: as a mass (*Rock that stands in masses*) two of its four
-  whole tops have a mark, and which top a cell has is picked by `Tile.scattered`, which doesn't
-  come round along a row.
+  a grid of dots over a plateau of them: as a mass (*Rock that stands in masses*) one of its four
+  whole tops has a crack and the rest only lays, and which top a cell has is picked by
+  `Tile.scattered`, which doesn't come round along a row.
 - **A landmark's footing** (tile 139, `_footing`) draws nothing: it is what a landmark of the MMO's wonders
   stands on (*Landmarks*, below), a prop with no art, so the game lays the ground round it under it and
   draws the landmark's own picture over its cells.
@@ -211,6 +219,14 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **The game's `sky` grade lifts the dark tones.** The castle's stone is drawn darker and bluer
     than it is meant to look: at the colour it was first given it was the hall's pale grey in game.
     The hall's stone is warm because the cobbles it stands on are a cool grey.
+  - **A building shows a sign of life in the middle of a face** (2026-12-10): the house's window lit
+    warm with red curtains drawn back and a lantern lit on a bracket by its door; the cottage's window
+    lit between its open shutters, a horseshoe over its door, a cart wheel against its boards, a footing
+    of fieldstones and a post of a log where two cells meet; the keep's torch burning in a sconce with
+    its light on the stones, moss at its foot; the hall's stained glass lit; the temple's marble veined;
+    the Shogunate's paper screen lit and a red paper lantern hung from the beam; an air conditioner under
+    a tower's window. Warm light, never white: a street of it reads as lived in by day and by night, and
+    each is clear of the face's edges, as anything one variant has is.
   - **The props** (`stall`, `crates`, `statue`, `banner`, `lamp`, `haystack`, `tent`, `column`,
     `well`) have four variants each, picked by `Tile.scattered`. Whatever has corners is drawn
     corner on, as a block is (`_iso_box`: a crate, a counter, a plinth, a bale, a trough; a ridge
@@ -470,7 +486,10 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     of small lights, green and cyan and a few amber, in a pattern by its variant. No light of the game's: the
     stacks set them out in long rows, which would use the light pool up.
   - **`container`** (137), a block 34 high: a ribbed steel box in red, blue, yellow or teal by `Tile.scattered`
-    (a clump of one colour read as a block of it), its doors' bars down one face, its top ribbed across: the
+    (a clump of one colour read as a block of it), its ribs pressed channels lit on their left, a corner casting
+    at each corner, rust running down from its top rail and gathered at its foot, its doors' bars and handles on
+    the face the camera sees lit and a code stencilled in white on the other, its top ribbed across with a
+    casting at each corner (a stack of them reads as so many boxes) and a stain of rust on one in four: the
     docks' stack yards, the strip's clumps, the stacks' cover.
   - **`coolant`** (138), the reactor's, a pool (flown over, as water is) in four frames of an animation:
     acid-green in slow swirls, a bubble rising. It has a layer of its own, a pool's, under the pavings, with a
@@ -527,15 +546,48 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **What crosses a face comes round with the cell** (40 pixels: a band's wander, a lip's lobes,
     the stones, the courses), so a face runs on from one cell's pieces to the next's; what is up
     and down it is measured from its top or its foot.
-  - **What each face is, and what was tried.** A mountain's is a few big round stones of mixed
-    sizes, lit from the upper left, dark between them (`piled`). Strata alone were a layer cake;
-    courses of blocks parted by upright joints were a built wall (which is what the wall and the
-    crypt are now made of); buttresses with ledges across them, a retaining wall; small even
-    stones, a cobbled wall. A mesa's is its bands of strata and nothing else: with joints it was
-    plaid. A cliff's is soil with three stones in it under a scalloped lip of grass, as it always
-    was; basalt's is columns, four to a cell, their heads at different heights along the edge;
-    ice's is two bands and a streak of shine. A lip (snow, grass, moss, a wall's coping) hangs
-    over the face and shades it.
+  - **What each face is, and what was tried** (redrawn 2026-12-10; before it, the faces were the
+    plainer kin of what follows). A mountain's is **slabs** (`Facets`, `FacetedRock`): a Voronoi of
+    a few seeds a cell, two slabs across it and a break across each at a different height, each slab's
+    top a lit ledge, its left edge lit, its underside and right edge in shade, its right plane a step
+    darker than its left, a dark crack between two, and the lower third of the face a step darker,
+    away from the sky. Before it a few big round stones (`piled`, a cobbled look); strata alone were
+    a layer cake; courses of blocks a built wall; buttresses a retaining wall. Small chunks (three
+    rows of them, or three slabs a cell drawn tall) were a crazy paving or a field of crystals in a
+    mass; snow on every slab's ledge was white dashes in a lattice, so the peaks' slate carries its
+    snow only in its deep, lobed lip (in blue shade where it turns under). A mesa's is **beds**: five,
+    of different thickness and tone, each bed's foot a lit ledge standing over the bed under it,
+    which lies in its shade a few pixels down, the ledges' edges hanging in lobes: joints up a bed
+    made it plaid, or brickwork. A cliff's is soil in beds with three stones set in it (each lit
+    round its upper left and in shade round its lower right, a dark rim round it) and two roots
+    hanging out from under **the turf's lip, in the top's own green**, two big round lobes and two
+    small a cell, a blade of grass hanging in each notch, a band of the lip's darker green where it
+    turns under and an ink line round its feet. Basalt's is **columns, three to a cell**, each a
+    prism lit down its left face and in shade down its right with a bright arris between them, dark
+    between two columns, a break across each at a different height, their heads at different
+    heights (four to a cell were thin lines at the MMO's zoom). Ice's is clear blue going deep and
+    bluer toward its foot, frost under the snow, a broad streak of shine and a thin one across it, a
+    fracture caught inside, and icicles hanging off the snow's lip. **The two built walls are
+    masoned** (`Masoned`): courses of stones of mixed lengths cut at places that come round with the
+    cell, each stone a tone of its own, lit along its top and its left, in shade along its foot and
+    its right, mortar between; the wall's sandstone under a coping lit along its edge, the crypt's
+    big blocks under moss that hangs in drips, moss in its upper joints and on two stones, a crack
+    through one, damp at its foot. A lip (snow, grass, moss, a wall's coping) hangs over the face and
+    shades it.
+  - **A face's colour is worked out once a look** (`render_solid`'s memo, by where across the cell,
+    how far above the foot and which way it faces: everything across a face comes round every 40
+    pixels), so a face may be as costly a function as it likes: the eight looks draw in four seconds.
+  - **A whole top is dressed as a ground is** (its `tops`, drawn at the ground's height with
+    generate_tiles' ground kit, `spots`, `_lays`, `_crackline`, `_clump`, and raised to the top by
+    `render_top`): lays a few levels off its tone, and **one cell in four** with something on it, a
+    crack, a stone poking through the snow, an ice window, a cushion of moss (a grass cliff's top is
+    a meadow's turf, its clumps of grass with their shadows). A pebble or a hexagon on most cells was
+    a lattice of dots over a plateau, and a cluster of column heads a lattice of blobs. The pieces'
+    tops stay their flat colour, lit along their front edge (`top_rim`, a bevel four pixels deep).
+  - **A built wall's walk is laid in the cell's own coordinates** (`top_at`, `has_top`): slabs two a
+    cell each way, each course half a slab along from the last, worked out for every pixel of a
+    piece's top and of a whole top from where on the cell it lies, so the two meet as one walk; the
+    crypt's joints have moss in them.
   - **A new rock or wall**: a `Look` (its colours, height, face and lip, what lies on its whole
     tops) added to `LOOKS`; its tile in `CLIFF_TILES`, `TILE_LOOKS` and `Cliffs.looksById` (its
     levels, and what stands on them, there), with a `ground` of its own in `Tile.scala`; then

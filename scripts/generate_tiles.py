@@ -1017,43 +1017,116 @@ def _plasma(d, f, r):
     stroke(d, pts, 1.3, (255, 226, 242))
 
 
+ENERGY = (178, 116, 240)          # Tile.EnergyField.color
+ENERGY_HOT = (246, 232, 255)
+ENERGY_DEEP = (92, 52, 168)
+
+
 def _energy(d, f, r):
+    """A wall of energy (the space maps', the Colony's and the Metropolis's vaults): a slab of violet light, deep in its
+    middle and bright toward its top and foot, a honeycomb of lit lines over its faces and its top, and in each frame a
+    few of its cells flaring white and a spark where lines meet. The game runs each cell's four frames at a phase of its
+    own, so nothing that changes from frame to frame comes near a face's edge (a honeycomb rising up the faces jumped a
+    quarter of a row at every cell of a wall): a wall of it twinkles, cell by cell."""
     h = 44
-    e = (178, 116, 240)
-    pulse = (0.0, 0.35, 0.6, 0.3)[f]
-    box(d, h, lit(e, pulse * 0.6), mix(e, (230, 200, 255), pulse * 0.3), shade(e, 1.2))
-    hexline = lit(e, 1.2 + pulse)
-    for (u, v) in ((0.3, 0.3), (0.7, 0.3), (0.5, 0.62), (0.3, 0.8), (0.7, 0.8)):
-        x, y = iso(u, v, h)
-        hexa = [(x + 5.2 * math.cos(math.radians(a)), y + 2.6 * math.sin(math.radians(a))) for a in range(0, 361, 60)]
-        stroke(d, hexa, 0.7, hexline)
-    for fn in (lface, rface):
-        for t in (0.3, 0.55, 0.8):
-            stroke(d, [fn(0.05, t, h), fn(0.95, t, h)], 0.8, lit(e, 0.8 + pulse))
+    e = ENERGY
+    box(d, h, lit(e, 0.35), e, shade(e, 0.9))
+    rowh = 7.0
+    # which honeycomb cells flare in each frame, on a face: (column, row), clear of its edges
+    flares = (((1, 1), (2, 4)), ((2, 2), (1, 5)), ((1, 3), (2, 5)), ((2, 1), (1, 4)))[f]
+    for k, (P, Q, clip, tone) in enumerate(_faces(h, 0.0, 0.9)):
+        face = shade(e, tone) if tone > 0.05 else e
+        deep = mix(face, ENERGY_DEEP, 0.6)
+        line = lit(face, 0.95)
+
+        def cell_pts(i, j, rad=1.0):
+            a = i * 10.0 + (5.0 if j % 2 else 0.0)
+            b = 3.5 + j * rowh
+            return [P(a + 5.0 * rad * math.cos(math.radians(t)), b + 4.0 * rad * math.sin(math.radians(t)))
+                    for t in range(30, 391, 60)]
+
+        def paint(layer):
+            Q(0, HW, 0, h).draw(layer, fill=face)
+            Q(0, HW, 8, h - 8).draw(layer, fill=mix(face, deep, 0.5))
+            Q(0, HW, 14, h - 14).draw(layer, fill=deep)
+            Q(0, HW, 0, 3.0).draw(layer, fill=lit(face, 0.75))
+            Q(0, HW, h - 2.6, h).draw(layer, fill=lit(face, 0.5))
+            for (i, j) in flares:
+                ii = i if k == 0 else 3 - i
+                Poly(cell_pts(ii, j)).draw(layer, fill=lit(face, 0.85))
+                Poly(cell_pts(ii, j, 0.5)).draw(layer, fill=ENERGY_HOT)
+            for j in range(0, 7):
+                for i in range(-1, 5):
+                    stroke(layer, cell_pts(i, j), 0.7, line)
+            i, j = flares[0]
+            x, y = P(i * 10.0 + 5.0 + (5.0 if j % 2 else 0.0), 3.5 + j * rowh + 2.0)
+            sparkle(layer, x, y, 2.6, ENERGY_HOT)
+        clipped(d, clip, paint)
+
+    def top_paint(layer):
+        top(h, grow=TOP_GROW).draw(layer, fill=lit(e, 0.35))
+        cells = ((0.25, 0.25), (0.75, 0.25), (0.5, 0.5), (0.25, 0.75), (0.75, 0.75), (0.0, 0.5), (1.0, 0.5), (0.5, 0.0),
+                 (0.5, 1.0), (0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0))
+        for n, (u, v) in enumerate(cells):
+            pts = [iso(u + 0.18 * math.cos(math.radians(t)), v + 0.18 * math.sin(math.radians(t)), h)
+                   for t in range(0, 361, 60)]
+            if n == (0, 2, 4, 1)[f] or (n == 3 and f == 2):
+                Poly(pts).draw(layer, fill=lit(e, 0.8))
+            stroke(layer, pts, 0.7, lit(e, 1.0))
+    clipped(d, top(h, grow=TOP_GROW), top_paint)
     base_line(d, ink(shade(e, 1.2)))
 
 
+FENCE_WOOD = (204, 150, 92)
+
+
 def _fence(d, f, r):
-    """A wooden barricade: upright boards on both faces, a rail across them, and
-    the board ends on top. It is what a Fence item puts down, on every map."""
+    """A wooden barricade, what a Fence item puts down on every map: three thick planks across a stout post where two
+    cells meet (half of it in each, so a row of them is one barricade), a brace between the planks, iron nails, the
+    dark of the gaps between the planks; every plank's top edge lit, its foot in shade, grain and a knot in it. Its top
+    is the planks' ends and the posts' heads seen from above."""
     h = 30
-    box(d, h, lit(WOOD, 0.3), WOOD, shade(WOOD, 1.2))
-    # board ends on top, running along the tile
-    for k in range(1, 4):
-        stroke(d, [iso(k / 4.0, 0.04, h), iso(k / 4.0, 0.96, h)], 0.8, shade(WOOD, 0.8))
-    for fn, tone in ((lface, 0.0), (rface, 1.2)):
-        face = WOOD if tone == 0.0 else shade(WOOD, tone)
-        for k in range(1, 4):
-            stroke(d, [fn(k / 4.0, 0.05, h), fn(k / 4.0, 0.97, h)], 0.9, shade(face, 1.0))
-        for k in range(4):
-            stroke(d, [fn(k / 4.0 + 0.05, 0.12, h), fn(k / 4.0 + 0.05, 0.4, h)], 0.6, lit(face, 0.5))
-        rail = shade(face, 0.5)
-        face_quad(fn, 0.0, 1.0, 0.5, 0.68, h).draw(d, fill=rail)
-        stroke(d, [fn(0, 0.5, h), fn(1, 0.5, h)], 0.6, lit(rail, 0.6))
-        for k in range(4):
-            x, y = fn(k / 4.0 + 0.125, 0.59, h)
-            Ell(x, y, 0.9, 0.9).draw(d, fill=(96, 86, 92))
-    base_line(d, ink(shade(WOOD, 1.2)))
+    w = FENCE_WOOD
+    box(d, h, lit(w, 0.2), w, shade(w, 1.2))
+    for (P, Q, clip, tone) in _faces(h, 0.0, 1.2):
+        def T(c, k=1.0):
+            return shade(c, tone * k) if tone * k > 0.05 else c
+        wood = T(w)
+        Q(0, HW, 0, h).draw(d, fill=shade(w, 1.6 + tone * 0.3))          # the dark behind the planks
+        for j, (b0, b1) in enumerate(((0.0, 8.8), (10.6, 19.0), (20.8, 28.6))):
+            pc = (wood, lit(wood, 0.12), shade(wood, 0.1))[j]
+            Q(0, HW, b0, b1).draw(d, fill=pc)
+            Q(0, HW, b0, b0 + 1.5).draw(d, fill=lit(pc, 0.6))
+            Q(0, HW, b1 - 1.3, b1).draw(d, fill=shade(pc, 0.5))
+            g0 = (6.0, 17.0, 9.0)[j]
+            stroke(d, [P(g0, b0 + 4.0), P(g0 + 12.0, b0 + 4.6), P(g0 + 18.0, b0 + 4.2)], 0.6, shade(pc, 0.4))
+            if j == 1:
+                x, y = P(27.0, b0 + 4.4)
+                Ell(x, y, 1.6, 1.1).draw(d, fill=shade(pc, 0.6))
+        # the brace, across the planks, nailed at both ends
+        brace = T(lit(w, 0.05))
+        Poly([P(7.0, 26.0), P(10.5, 26.0), P(33.0, 4.0), P(29.5, 4.0)]).draw(d, fill=shade(brace, 0.9))
+        Poly([P(6.0, 25.0), P(9.5, 25.0), P(32.0, 3.0), P(28.5, 3.0)]).draw(d, fill=brace)
+        stroke(d, [P(6.6, 24.4), P(28.9, 3.4)], 0.7, lit(brace, 0.55))
+        # half a post at each end: a post stands where two cells meet
+        post = T(shade(w, 0.25))
+        for (a0, a1) in ((0.0, 3.4), (HW - 3.4, HW)):
+            Q(a0, a1, 0.0, h).draw(d, fill=post)
+        Q(0.0, 1.2, 0.0, h).draw(d, fill=lit(post, 0.4))
+        Q(HW - 1.0, HW, 0.0, h).draw(d, fill=shade(post, 0.4))
+        for (a, b) in ((7.8, 24.0), (30.6, 4.6), (1.8, 4.4), (1.8, 14.8), (1.8, 24.8), (HW - 1.8, 4.4), (HW - 1.8, 14.8),
+                       (HW - 1.8, 24.8)):
+            x, y = P(a, b)
+            Ell(x, y, 0.95, 0.95).draw(d, fill=(82, 74, 86))
+            Ell(x - 0.3, y - 0.3, 0.4, 0.4).draw(d, fill=(196, 196, 206))
+    # the top: the planks' ends and the posts' heads, from above
+    tc = lit(w, 0.2)
+    for (v0, v1) in ((0.0, 0.3), (0.35, 0.65), (0.7, 1.0)):
+        Poly([iso(0.0, v0, h), iso(1.0, v0, h), iso(1.0, v1, h), iso(0.0, v1, h)]).draw(d, fill=tc)
+        stroke(d, [iso(0.02, v0 + 0.02, h), iso(0.98, v0 + 0.02, h)], 0.6, lit(tc, 0.5))
+    for v in (0.3, 0.65):
+        Poly([iso(0.0, v, h), iso(1.0, v, h), iso(1.0, v + 0.05, h), iso(0.0, v + 0.05, h)]).draw(d, fill=shade(w, 1.2))
+    base_line(d, ink(shade(w, 1.2)))
 
 
 # ---------------------------------------------------------------------------
@@ -2674,10 +2747,36 @@ def _pane(d, P, Q, a0, a1, b0, b1, frame, glass, bars=True, g=1.7):
         Q(a0 + g, a1 - g, bm - 0.65, bm + 0.65).draw(d, fill=frame)
 
 
+WINDOW_WARM = (255, 214, 120)     # a window lit from inside
+WINDOW_WARM_HOT = (255, 244, 196)
+CURTAIN = (196, 72, 72)
+
+
+def _lit_window(d, P, Q, a0, a1, b0, b1, frame, curtains=None, tone=0.0):
+    """A window lit from inside: warm glass in its frame, a cross of glazing bars, the light hottest low in it, and
+    curtains drawn back to either side (a colour, or None)."""
+    warm = shade(WINDOW_WARM, tone * 0.35) if tone > 0.05 else WINDOW_WARM
+    Q(a0, a1, b0, b1).draw(d, fill=frame)
+    g = 1.6
+    Q(a0 + g, a1 - g, b0 + g, b1 - g).draw(d, fill=warm)
+    Q(a0 + g, a1 - g, (b0 + b1) / 2.0 + 1.0, b1 - g).draw(d, fill=lit(warm, 0.6))
+    if curtains is not None:
+        cc = shade(curtains, tone * 0.6) if tone > 0.05 else curtains
+        w = (a1 - a0 - 2 * g) * 0.22
+        for (c0, c1, inward) in ((a0 + g, a0 + g + w, 1), (a1 - g - w, a1 - g, -1)):
+            Poly([P(c0, b0 + g), P(c1, b0 + g), P(c1 - inward * w * 0.5, b1 - g), P(c0, b1 - g)]).draw(d, fill=cc)
+            stroke(d, [P((c0 + c1) / 2.0, b0 + g + 0.6), P((c0 + c1) / 2.0 - inward * 0.6, b1 - g - 0.6)], 0.5,
+                   shade(cc, 0.5))
+    am, bm = (a0 + a1) / 2.0, (b0 + b1) / 2.0
+    Q(am - 0.65, am + 0.65, b0 + g, b1 - g).draw(d, fill=frame)
+    Q(a0 + g, a1 - g, bm - 0.65, bm + 0.65).draw(d, fill=frame)
+
+
 def _house(d, f, r):
-    """A town house's wall: plaster between dark timbers on a footing of stone, the eaves of its
-    red tiled roof over it. A window, a door, a braced panel, a shuttered window over a box of
-    flowers, by where the cell is."""
+    """A town house's wall: plaster between dark timbers on a footing of stone, the eaves of its red tiled roof over it.
+    A window lit warm with its curtains drawn back, a door with a lantern lit beside it, a braced panel, a shuttered
+    window over a box of flowers, by where the cell is. The timbers' grain and the plaster's weathering are a shade off
+    and no more: a street of them stays calm."""
     h = 48
     box(d, h, CLAY, shade(PLASTER, 0.1), shade(PLASTER, 1.2))
     for (P, Q, clip, tone) in _faces(h, 0.1, 1.2):
@@ -2685,30 +2784,47 @@ def _house(d, f, r):
             return shade(c, tone * k) if tone * k > 0.05 else c
         wood = T(TIMBER, 0.7)
         stone = T((190, 178, 170))
-        # the footing
+        plaster = shade(PLASTER, 0.1 + tone)
+        # the plaster weathered a shade toward its foot, lit a little under the eaves
+        Q(2.6, HW - 2.6, 30.0, 37.6).draw(d, fill=shade(plaster, 0.12))
+        Q(2.6, HW - 2.6, 10.0, 13.0).draw(d, fill=lit(plaster, 0.25))
+        # the footing: stones with their tops lit
         Q(0, HW, 41, h).draw(d, fill=stone)
         stroke(d, [P(0, 41.5), P(HW, 41.5)], 0.8, lit(stone, 0.6))
         for a in (8, 21, 33):
             stroke(d, [P(a, 42.4), P(a, 47.0)], 0.8, shade(stone, 1.3))
+        stroke(d, [P(14.5, 44.6), P(27.0, 44.6)], 0.6, shade(stone, 0.6))
         # the frame: a plate under the eaves, a sill on the footing, a post where two cells meet
         Q(0, HW, 6, 10).draw(d, fill=wood)
         Q(0, HW, 37.6, 41).draw(d, fill=wood)
         Q(0, 2.6, 6, 41).draw(d, fill=wood)
         Q(HW - 2.6, HW, 6, 41).draw(d, fill=wood)
+        for (pts, w_) in (([P(3.0, 8.0), P(37.0, 8.3)], 0.5), ([P(4.0, 39.4), P(36.0, 39.1)], 0.5),
+                          ([P(1.3, 12.0), P(1.3, 30.0)], 0.45), ([P(HW - 1.3, 16.0), P(HW - 1.3, 36.0)], 0.45)):
+            stroke(d, pts, w_, shade(wood, 0.45))
         if f == 0:
-            _pane(d, P, Q, 11, 29, 14.5, 31.5, wood, T(PANE, 0.8))
+            _lit_window(d, P, Q, 11, 29, 14.5, 31.5, wood, CURTAIN, tone)
             Q(9.5, 30.5, 31.5, 33.6).draw(d, fill=lit(wood, 1.2))
         elif f == 1:
-            Q(10.5, 29.5, 13.5, h).draw(d, fill=wood)
+            Q(12.5, 29.5, 13.5, h).draw(d, fill=wood)
             door = T(DOOR, 0.8)
-            Q(12.5, 27.5, 15.5, 45.6).draw(d, fill=door)
-            for a in (17.5, 22.5):
+            Q(14.5, 27.5, 15.5, 45.6).draw(d, fill=door)
+            for a in (18.8, 23.2):
                 stroke(d, [P(a, 16), P(a, 45.2)], 0.7, shade(door, 1.3))
-            Q(12.5, 27.5, 21.5, 23.2).draw(d, fill=T(IRON, 0.5))
-            Q(12.5, 27.5, 38.0, 39.7).draw(d, fill=T(IRON, 0.5))
-            x, y = P(24.6, 31)
+            Q(14.5, 27.5, 21.5, 23.2).draw(d, fill=T(IRON, 0.5))
+            Q(14.5, 27.5, 38.0, 39.7).draw(d, fill=T(IRON, 0.5))
+            x, y = P(25.2, 31)
             Ell(x, y, 1.3, 1.3).draw(d, fill=T((250, 208, 96), 0.6))
-            Q(8.5, 31.5, 45.6, h).draw(d, fill=lit(stone, 0.7))
+            Q(10.5, 31.5, 45.6, h).draw(d, fill=lit(stone, 0.7))
+            # a lantern on a bracket beside the door, lit
+            stroke(d, [P(4.6, 18.6), P(9.4, 18.6)], 0.9, T(IRON, 0.4))
+            lx, ly = P(8.6, 24.0)
+            glow(d, lx, ly, 9.0, WINDOW_WARM, strength=1.2)
+            Poly([(lx - 2.0, ly - 3.0), (lx + 2.0, ly - 3.0), (lx + 1.6, ly + 3.0), (lx - 1.6, ly + 3.0)]).draw(
+                d, fill=T(IRON, 0.4))
+            Poly([(lx - 1.2, ly - 2.0), (lx + 1.2, ly - 2.0), (lx + 1.0, ly + 2.2), (lx - 1.0, ly + 2.2)]).draw(
+                d, fill=WINDOW_WARM_HOT)
+            Poly([(lx - 2.6, ly - 3.0), (lx, ly - 5.4), (lx + 2.6, ly - 3.0)]).draw(d, fill=T(IRON, 0.4))
         elif f == 2:
             for (a0, a1) in ((2.6, HW - 2.6), (HW - 2.6, 2.6)):
                 Poly([P(a0, 10), P(a0 + (1.6 if a0 < a1 else -1.6), 10), P(a1, 37.6),
@@ -2720,9 +2836,12 @@ def _house(d, f, r):
             for b in (17.5, 21.5, 25.5):
                 stroke(d, [P(8.4, b), P(12.6, b)], 0.6, shade(green, 1.4))
                 stroke(d, [P(27.4, b), P(31.6, b)], 0.6, shade(green, 1.4))
+            Q(7.5, 8.3, 13.5, 30).draw(d, fill=lit(green, 0.4))
+            Q(26.5, 27.3, 13.5, 30).draw(d, fill=lit(green, 0.4))
             _pane(d, P, Q, 13, 27, 13.5, 30, wood, T(PANE, 0.8), g=1.5)
             # the flower box
             Q(9.5, 30.5, 31.5, 36).draw(d, fill=T((150, 96, 60), 0.7))
+            Q(9.5, 30.5, 31.5, 32.4).draw(d, fill=T((176, 118, 76), 0.7))
             leafy = T((96, 176, 84), 0.7)
             for a in (12, 16.5, 21, 25.5, 29):
                 x, y = P(a, 30.6)
@@ -2730,7 +2849,8 @@ def _house(d, f, r):
             for (a, c) in ((12.5, FLOWER_PINK), (17, (255, 96, 96)), (21.5, FLOWER_YELLOW), (26, (255, 96, 96)),
                            (29, FLOWER_PINK)):
                 x, y = P(a, 29.6)
-                Ell(x, y, 1.5, 1.5).draw(d, fill=T(c, 0.5))
+                Ell(x, y, 1.6, 1.6).draw(d, fill=T(c, 0.5))
+                Ell(x - 0.4, y - 0.4, 0.6, 0.6).draw(d, fill=T((255, 246, 220), 0.5))
         _eaves(d, P, clip, CLAY, "clay", tone)
     _roof_top(d, h, _eaves_tone(CLAY), "clay", f)
     base_line(d, ink(shade(PLASTER, 1.6)))
@@ -2802,9 +2922,14 @@ def _hall(d, f, r):
         if f == 0:
             _arch(P, 12, 28, 13.5, 41, pointed=True).draw(d, fill=lit(face, 0.8))
             _arch(P, 14, 26, 16.5, 39, pointed=True).draw(d, fill=T((84, 136, 214), 0.7))
+            # stained glass lit from within: panes of blue, red and gold between the leading
             Poly([P(14, 30), P(20, 16.5), P(23, 20), P(14, 37)]).draw(d, fill=T((140, 190, 244), 0.7))
+            Poly([P(20, 31), P(26, 31), P(26, 39), P(20, 39)]).draw(d, fill=T((214, 84, 96), 0.6))
+            Poly([P(14, 31), P(20, 31), P(20, 39), P(14, 39)]).draw(d, fill=T((120, 196, 132), 0.6))
             x, y = P(20, 23.5)
-            Ell(x, y, 2.3, 2.3).draw(d, fill=T((255, 214, 110), 0.5))
+            glow(d, x, y, 6.0, (255, 226, 150), strength=0.9)
+            Ell(x, y, 2.6, 2.6).draw(d, fill=T((255, 220, 120), 0.5))
+            Ell(x - 0.5, y - 0.5, 1.0, 1.0).draw(d, fill=T((255, 248, 214), 0.5))
             stroke(d, [P(20, 26.5), P(20, 39)], 0.9, T(IRON, 0.5))
             stroke(d, [P(14, 31), P(26, 31)], 0.9, T(IRON, 0.5))
             Q(11, 29, 41, 43.4).draw(d, fill=lit(face, 0.8))
@@ -2836,9 +2961,10 @@ def _hall(d, f, r):
 
 
 def _thatch(d, f, r):
-    """A cottage, a barn or a hut, all of it this one block: boards under a deep roof of thatch
-    that hangs shaggy over them. A little window, a plank door, plain boards, a stack of firewood,
-    by where the cell is."""
+    """A cottage, a barn or a hut, all of it this one block: boards on a footing of fieldstones, a post of a log where
+    two cells meet, under a deep roof of thatch that hangs shaggy over them. A little window lit warm with its shutters
+    open, a plank door under a horseshoe, plain boards with a cart wheel leant against them, a stack of firewood, by
+    where the cell is."""
     h = 46
     box(d, h, STRAW, shade(BOARD, 0.2), shade(BOARD, 1.4))
     for (P, Q, clip, tone) in _faces(h, 0.2, 1.4):
@@ -2851,16 +2977,32 @@ def _thatch(d, f, r):
                 d, fill=board if k % 2 == 0 else lit(board, 0.3))
         for k in range(1, 5):
             stroke(d, [P(k * 8, 9), P(k * 8, h - 0.8)], 0.8, gap)
-        # a rail along its foot
-        Q(0, HW, 41.5, h).draw(d, fill=shade(board, 0.9))
-        stroke(d, [P(0, 41.7), P(HW, 41.7)], 0.7, gap)
+        for (a, b0) in ((3.6, 14.0), (19.2, 22.0), (27.6, 12.0), (12.0, 28.0)):       # the grain
+            stroke(d, [P(a, b0), P(a + 0.4, b0 + 9.0)], 0.5, shade(board, 0.35))
+        x, y = P(35.5, 24.0)
+        Ell(x, y, 1.2, 1.6).draw(d, fill=shade(board, 0.6))                         # a knot
+        # a footing of fieldstones
+        stone = T((168, 160, 150))
+        Q(0, HW, 40.5, h).draw(d, fill=shade(stone, 0.9))
+        for (a0, a1) in ((0.0, 7.0), (7.6, 15.4), (16.0, 22.6), (23.2, 31.6), (32.2, 40.0)):
+            Q(a0 + (0.0 if a0 == 0 else 0.3), a1 - (0.0 if a1 == HW else 0.3), 41.0, h - 0.4).draw(d, fill=stone)
+            Q(a0 + (0.0 if a0 == 0 else 0.3), a1 - (0.0 if a1 == HW else 0.3), 41.0, 42.2).draw(d, fill=lit(stone, 0.5))
+        # a post of a log where two cells meet, half of it in each
+        log = T((150, 104, 66))
+        Q(0, 2.8, 8, 41).draw(d, fill=log)
+        Q(HW - 2.8, HW, 8, 41).draw(d, fill=log)
+        Q(0, 1.0, 8, 41).draw(d, fill=lit(log, 0.4))
+        Q(HW - 0.9, HW, 8, 41).draw(d, fill=shade(log, 0.5))
         if f == 0:
-            Q(11, 29, 16, 32).draw(d, fill=T(TIMBER, 0.7))
-            Q(13, 27, 18, 30).draw(d, fill=T((76, 60, 70), 0.5))
-            Q(19.4, 20.6, 18, 30).draw(d, fill=T(TIMBER, 0.7))
-            Q(13, 27, 23.4, 24.6).draw(d, fill=T(TIMBER, 0.7))
-            Poly([P(13, 26), P(19.4, 18), P(19.4, 20.5), P(13, 28.5)]).draw(d, fill=T((255, 206, 120), 0.5))
-            Q(9.5, 30.5, 32, 34).draw(d, fill=lit(board, 0.9))
+            # a window lit warm, its shutters open either side
+            sh = T((112, 140, 96), 0.7)
+            Q(6.0, 11.6, 15.0, 32.0).draw(d, fill=sh)
+            Q(28.4, 34.0, 15.0, 32.0).draw(d, fill=sh)
+            for b in (19.0, 23.5, 28.0):
+                stroke(d, [P(6.6, b), P(11.0, b)], 0.6, shade(sh, 1.2))
+                stroke(d, [P(29.0, b), P(33.4, b)], 0.6, shade(sh, 1.2))
+            _lit_window(d, P, Q, 11.6, 28.4, 15.0, 32.0, T(TIMBER, 0.7), None, tone)
+            Q(9.5, 30.5, 32.0, 34.0).draw(d, fill=lit(board, 0.9))
         elif f == 1:
             Q(10.5, 29.5, 15, h).draw(d, fill=T(TIMBER, 0.7))
             door = T((158, 104, 66), 0.8)
@@ -2873,11 +3015,27 @@ def _thatch(d, f, r):
                 Poly(pts).draw(d, fill=shade(door, 1.0))
             x, y = P(25, 31)
             Ell(x, y, 1.2, 1.2).draw(d, fill=T(IRON, 0.4))
+            # a horseshoe over the door, for luck
+            hx, hy = P(20.0, 11.0)
+            stroke(d, sprite_arc(hx, hy, 2.4, 2.6, 15, 165), 1.2, T((168, 168, 184), 0.5))
+        elif f == 2:
+            # a cart wheel leant against the boards
+            wood = T((128, 86, 56), 0.8)
+            cx_, cy_ = 20.0, 31.0
+            rim = [P(cx_ + 9.0 * math.cos(math.radians(t)), cy_ + 9.0 * math.sin(math.radians(t))) for t in range(0, 361, 15)]
+            stroke(d, rim, 2.2, wood)
+            stroke(d, rim, 0.7, lit(wood, 0.5))
+            for t in range(0, 180, 45):
+                ca, sa = math.cos(math.radians(t)), math.sin(math.radians(t))
+                stroke(d, [P(cx_ - 8.0 * ca, cy_ - 8.0 * sa), P(cx_ + 8.0 * ca, cy_ + 8.0 * sa)], 1.0, wood)
+            x, y = P(cx_, cy_)
+            Ell(x, y, 2.0, 2.2).draw(d, fill=shade(wood, 0.5))
+            Ell(x - 0.4, y - 0.5, 0.8, 0.8).draw(d, fill=lit(wood, 0.6))
         elif f == 3:
             # firewood stacked against it, the logs end on
             log = T((216, 176, 124), 0.8)
-            for (a, b) in ((8, 42.5), (14.5, 42.5), (21, 42.5), (27.5, 42.5), (34, 42.5), (11, 37), (17.5, 37),
-                           (24, 37), (30.5, 37), (14.5, 31.5), (21, 31.5), (27.5, 31.5)):
+            for (a, b) in ((8, 37.5), (14.5, 37.5), (21, 37.5), (27.5, 37.5), (34, 37.5), (11, 32), (17.5, 32),
+                           (24, 32), (30.5, 32), (14.5, 26.5), (21, 26.5), (27.5, 26.5)):
                 x, y = P(a, b)
                 Ell(x, y, 3.3, 3.1).draw(d, fill=shade(log, 1.9))
                 Ell(x - 0.2, y - 0.2, 2.6, 2.4).draw(d, fill=log)
@@ -2885,6 +3043,12 @@ def _thatch(d, f, r):
         _eaves(d, P, clip, STRAW, "thatch", tone, depth=10.0)
     _roof_top(d, h, STRAW, "thatch", f)
     base_line(d, ink(shade(BOARD, 1.6)))
+
+
+def sprite_arc(x, y, rx, ry, a0, a1, n=10):
+    """Points along an arc (degrees, y down), for a stroke."""
+    return [(x + rx * math.cos(math.radians(a0 + (a1 - a0) * i / float(n))),
+             y + ry * math.sin(math.radians(a0 + (a1 - a0) * i / float(n)))) for i in range(n + 1)]
 
 
 def _flags(d, h, col, other, joint, g=0.025):
@@ -2927,9 +3091,24 @@ def _castle(d, f, r):
             gaps.append((Q(a0, a0 + 2.0, 0, 8.5), shade(stone, 2.6)))
         if f == 0:
             dark = T((52, 54, 84), 0.4)
+            Q(17.6, 22.4, 19.6, 48.4).draw(d, fill=lit(face, 0.45))         # the loop's dressed surround
             Q(18.5, 21.5, 21, 47).draw(d, fill=dark)
             Q(15, 25, 30.5, 33.2).draw(d, fill=dark)
             stroke(d, [P(22.0, 21), P(22.0, 47)], 0.7, lit(face, 0.8))
+        elif f == 1:
+            # a torch in an iron sconce, burning, its light warm on the stones round it
+            tx, ty = P(20.0, 30.0)
+            glow(d, tx, ty - 6.0, 13.0, (255, 176, 84), strength=1.1)
+            Q(18.6, 21.4, 30.0, 37.0).draw(d, fill=T(IRON, 0.3))
+            Q(17.0, 23.0, 29.0, 31.0).draw(d, fill=T(IRON, 0.3))
+            flame(d, tx, ty - 0.6, 5.2, 9.0, line=False)
+        elif f == 2:
+            # moss at its foot, where the damp gathers
+            moss = T((104, 150, 96), 0.7)
+            for (a, b, rx, ry) in ((6.0, 58.0, 4.6, 2.2), (11.0, 59.6, 3.4, 1.6), (29.0, 58.8, 3.8, 1.8)):
+                x, y = P(a, b)
+                Ell(x, y, rx, ry).draw(d, fill=moss)
+                Ell(x - 0.6, y - 0.6, rx * 0.5, ry * 0.5).draw(d, fill=lit(moss, 0.4))
         elif f == 3:
             # an iron bracket, a pennant hung from it
             Q(12, 28, 18.4, 20).draw(d, fill=T(IRON, 0.4))
@@ -2958,6 +3137,13 @@ def _marble(d, f, r):
         lite = T(stone, 0.7)
         wall = shade(stone, 1.0 + tone * 0.9)
         Q(0, HW, 9, 48).draw(d, fill=wall)
+        # the marble's veins, grey and wandering, a different few in each slab
+        vein = mix(shade(wall, 0.7), (150, 150, 170), 0.3)
+        for pts in (((9.0, 13.0), (13.5, 17.0), (12.5, 22.0), (17.0, 27.0)), ((31.0, 25.0), (27.0, 29.5), (28.5, 34.0)),
+                    ((10.0, 38.0), (14.0, 41.5), (19.0, 42.0), (23.0, 46.0)))[:(3, 2, 2, 3)[f]]:
+            stroke(d, [P(a, b) for (a, b) in pts], 0.75, vein)
+            a, b = pts[1]
+            stroke(d, [P(a, b), P(a + 3.5, b - 1.4)], 0.55, vein)
         for b in (22, 35):
             stroke(d, [P(8, b), P(32, b)], 0.7, shade(wall, 0.7))
         if f == 1:
@@ -6280,9 +6466,10 @@ def _shoji(d, f, r):
         Q(0, HW, 39.8, 43).draw(d, fill=wood)
         Q(0, 2.4, 6, 43).draw(d, fill=wood)
         Q(HW - 2.4, HW, 6, 43).draw(d, fill=wood)
-        if f == 0:      # a paper screen in its lattice
+        if f == 0:      # a paper screen in its lattice, lit warm from within
             Q(8.5, 31.5, 12.5, 38.0).draw(d, fill=wood)
-            Q(10.0, 30.0, 14.0, 36.5).draw(d, fill=T(SHOJI_PAPER, 0.75))
+            Q(10.0, 30.0, 14.0, 36.5).draw(d, fill=T(mix(SHOJI_PAPER, (255, 206, 128), 0.55), 0.6))
+            Q(10.0, 30.0, 26.0, 36.5).draw(d, fill=T(mix(SHOJI_PAPER, (255, 226, 160), 0.4), 0.6))
             for a in (15.0, 20.0, 25.0):
                 Q(a - 0.45, a + 0.45, 14.0, 36.5).draw(d, fill=wood)
             for b in (19.6, 25.2, 30.8):
@@ -6295,8 +6482,18 @@ def _shoji(d, f, r):
                 stroke(d, [P(a, 14.0), P(a, 42.2)], 0.7, shade(door, 1.2))
             stroke(d, [P(20.0, 13.5), P(20.0, 42.6)], 1.0, wood)
             Q(8.5, 31.5, 42.6, h).draw(d, fill=lit(foot, 0.5))
-        elif f == 2:    # plain plaster, a beam across it
+        elif f == 2:    # plain plaster, a beam across it, a red paper lantern hung from it
             Q(2.4, HW - 2.4, 22.0, 24.6).draw(d, fill=wood)
+            lx, ly = P(20.0, 31.0)
+            stroke(d, [P(20.0, 24.6), P(20.0, 26.4)], 0.6, T(SHOJI_BEAM, 0.6))
+            red = T((214, 60, 52), 0.6)
+            glow(d, lx, ly, 8.0, (255, 150, 90), strength=0.8)
+            cel(d, Ell(lx, ly, 3.4, 4.4), red, sh=(1.0, 0.0), lw=0.8)
+            for dy in (-2.0, 0.0, 2.0):
+                stroke(d, sprite_arc(lx, ly + dy, 3.2, 0.8, 10, 170, 6), 0.4, shade(red, 0.6))
+            Q(18.6, 21.4, 25.8, 26.9).draw(d, fill=T((40, 32, 36), 0.5))
+            Q(18.6, 21.4, 35.2, 36.2).draw(d, fill=T((40, 32, 36), 0.5))
+            Ell(lx - 1.0, ly - 1.2, 0.9, 1.6).draw(d, fill=lit(red, 0.7))
         else:           # a window of upright slats
             Q(9.0, 31.0, 15.0, 33.0).draw(d, fill=T((70, 54, 48), 0.6))
             for a in range(10, 31, 3):
@@ -6426,6 +6623,15 @@ def _tower(d, f, r):
         Q(0, HW, 0, 4.0).draw(d, fill=shade(TOWER_STEEL, tone * 0.8))      # the coping
         stroke(d, [P(0, 0.6), P(HW, 0.6)], 0.8, lit(TOWER_STEEL, 0.4))
         _glass_storeys(d, P, Q, tone, h, 4.0, TOWER_PANES[f], door=(f == 3))
+        if f in (0, 2):     # an air conditioner hung under a window: a box, its grille, its fan
+            unit = shade((176, 182, 196), tone * 0.8) if tone > 0.05 else (176, 182, 196)
+            a0 = 22.0 if f == 0 else 12.0
+            Q(a0, a0 + 7.0, 20.0, 25.0).draw(d, fill=unit)
+            Q(a0, a0 + 7.0, 20.0, 21.0).draw(d, fill=lit(unit, 0.5))
+            x, y = P(a0 + 4.6, 22.6)
+            Ell(x, y, 1.7, 1.7).draw(d, fill=shade(unit, 0.9))
+            stroke(d, [P(a0 + 1.0, 21.8), P(a0 + 1.0, 24.0)], 0.5, shade(unit, 0.7))
+            stroke(d, [P(a0 + 2.2, 21.8), P(a0 + 2.2, 24.0)], 0.5, shade(unit, 0.7))
     x, y = iso(0.5, 0.5, h)
     stroke(d, [iso(0.06, 0.94, h), iso(0.94, 0.94, h)], 0.7, lit(TOWER_TOP, 0.3))
     base_line(d, ink(shade(TOWER_GLASS, 0.9)))
@@ -6530,26 +6736,70 @@ def _server_rack(d, f, r):
     Poly(hull).draw(d, fill=None, outline=ink(RACK_BODY), width=1.2)
 
 
+RUST = (150, 82, 46)
+
+
 def _container(d, f, r):
     """A shipping container (Tile.Container): a ribbed steel box lower than a wall, in red, blue, yellow or teal by its
-    variant (scattered: stacked in clumps it is the docks' stack yard, and a clump of one colour read as a block of it),
-    its doors' bars down one face, a stencilled stripe, and its top flat, ribbed across."""
+    variant (scattered: stacked in clumps it is the docks' stack yard, and a clump of one colour read as a block of it).
+    Its ribs lit down one side and shaded down the other, a corner casting at each corner, rust running down from its top
+    rail and gathered at its foot; its doors on the face the camera sees lit, their locking bars and handles, and a
+    stencilled code on the other; its top ribbed across, a rust stain on it in one of the four."""
     h = 34
     col = CONTAINER_COLOURS[f]
     box(d, h, lit(col, 0.2), shade(col, 0.1), shade(col, 1.0))
-    for (P, Q, clip, tone) in _faces(h, 0.1, 1.0):
+    rust_on = (0.55, 0.45, 0.7, 0.5)[f]
+    for k, (P, Q, clip, tone) in enumerate(_faces(h, 0.1, 1.0)):
         face = shade(col, tone) if tone > 0.05 else shade(col, 0.1)
-        Q(0, HW, 0, 2.4).draw(d, fill=lit(face, 0.4))
-        Q(0, HW, h - 2.6, h).draw(d, fill=shade(face, 0.7))
-        for a in range(3, 40, 4):           # the ribs
-            stroke(d, [P(a, 3.0), P(a, h - 3.0)], 0.9, shade(face, 0.45))
-            stroke(d, [P(a + 1.0, 3.0), P(a + 1.0, h - 3.0)], 0.6, lit(face, 0.25))
-    P, Q = _face(lface, h)
-    for a in (13.0, 27.0):                  # the doors' bars, on the face the camera sees lit
-        Q(a - 0.8, a + 0.8, 3.0, h - 3.0).draw(d, fill=shade(col, 0.9))
-    Q(4.0, 36.0, 12.0, 14.2).draw(d, fill=lit(col, 0.7))      # a stencilled stripe
-    for k in range(1, 5):                   # the top's ribs, across
-        stroke(d, [iso(k / 5.0, 0.05, h), iso(k / 5.0, 0.95, h)], 0.7, shade(col, 0.2))
+        rust = mix(face, shade(RUST, tone * 0.8) if tone > 0.05 else RUST, rust_on)
+
+        def paint(layer):
+            for a in range(2, 40, 4):           # the ribs: a pressed channel, lit on its left, its right in shade
+                Q(a, a + 1.4, 3.0, h - 3.0).draw(layer, fill=lit(face, 0.3))
+                Q(a + 1.4, a + 2.6, 3.0, h - 3.0).draw(layer, fill=shade(face, 0.4))
+            # rust running down from the top rail, and gathered at the foot
+            for (a, ln) in ((7.0, 9.0), (21.0, 5.0), (30.5, 12.0)):
+                Poly([P(a - 1.2, 2.6), P(a + 1.2, 2.6), P(a + 0.5, 2.6 + ln), P(a, 2.6 + ln + 1.6), P(a - 0.5, 2.6 + ln)]
+                     ).draw(layer, fill=rust)
+            for (a0, a1, up) in ((3.0, 12.0, 4.0), (24.0, 33.0, 2.6)):
+                Poly([P(a0, h - 2.6), P(a0 + 2.0, h - 2.6 - up), P((a0 + a1) / 2.0, h - 2.6 - up * 1.2),
+                      P(a1 - 1.6, h - 2.6 - up * 0.6), P(a1, h - 2.6)]).draw(layer, fill=rust)
+            Q(0, HW, 0, 2.6).draw(layer, fill=lit(face, 0.45))            # the top rail
+            Q(0, HW, 2.6, 3.2).draw(layer, fill=shade(face, 0.6))
+            Q(0, HW, h - 2.8, h).draw(layer, fill=shade(face, 0.75))      # the bottom rail
+            for a0 in (0.0, HW - 3.6):                                     # a corner casting at each corner
+                for (b0, b1) in ((0.0, 3.4), (h - 3.4, h)):
+                    Q(a0, a0 + 3.6, b0, b1).draw(layer, fill=shade(face, 0.85))
+                    Q(a0 + 1.1, a0 + 2.5, b0 + 0.9, b1 - 0.9).draw(layer, fill=shade(face, 1.6))
+            if k == 0:                                                     # the doors: their bars, handles, the seam
+                stroke(layer, [P(20.0, 3.2), P(20.0, h - 2.8)], 0.9, shade(face, 1.1))
+                for a in (8.0, 15.5, 24.5, 32.0):
+                    Q(a - 0.9, a + 0.9, 3.4, h - 3.0).draw(layer, fill=shade(face, 0.95))
+                    Q(a - 0.9, a - 0.1, 3.4, h - 3.0).draw(layer, fill=lit(face, 0.2))
+                    Q(a - 2.6, a + 0.9, 16.0, 17.8).draw(layer, fill=shade(face, 1.2))
+                    Q(a - 2.6, a + 0.9, 16.0, 16.6).draw(layer, fill=lit(face, 0.35))
+            else:                                                          # a code stencilled on, in white
+                ink_c = mix((236, 236, 230), face, 0.25)
+                for (a0, a1) in ((6.0, 9.0), (10.4, 13.0), (14.4, 18.4), (19.8, 22.4), (25.2, 28.0)):
+                    Q(a0, a1, 9.0, 13.6).draw(layer, fill=ink_c)
+                Q(6.0, 18.4, 15.6, 16.8).draw(layer, fill=ink_c)
+        clipped(d, clip, paint)
+
+    def top_paint(layer):
+        top(h, grow=TOP_GROW).draw(layer, fill=lit(col, 0.2))
+        for k in range(1, 6):                   # the top's ribs, across
+            u = k / 6.0
+            stroke(layer, [iso(u, 0.04, h), iso(u, 0.96, h)], 1.0, shade(col, 0.25))
+            stroke(layer, [iso(u + 0.02, 0.04, h), iso(u + 0.02, 0.96, h)], 0.6, lit(col, 0.45))
+        for (u, v) in ((0.06, 0.06), (0.94, 0.06), (0.06, 0.94), (0.94, 0.94)):
+            x, y = iso(u, v, h)
+            Ell(x, y, 2.6, 1.3).draw(layer, fill=shade(col, 0.8))
+        if f == 2:
+            x, y = iso(0.45, 0.55, h)
+            gt_lay = [Ell(x, y, 7.0, 2.4), Ell(x + 4.0, y + 1.0, 4.0, 1.8), Ell(x - 4.0, y - 0.6, 3.6, 1.4)]
+            for e_ in gt_lay:
+                e_.draw(layer, fill=mix(lit(col, 0.2), RUST, 0.45))
+    clipped(d, top(h, grow=TOP_GROW), top_paint)
     base_line(d, ink(shade(col, 1.0)))
 
 
