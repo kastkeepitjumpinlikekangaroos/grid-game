@@ -7,7 +7,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → its zones (fourteen), `worlds/realm/<zone>.json`, their cells packed (forty seconds, a process a zone); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → its zones (fourteen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (42, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the twenty-eight wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
@@ -802,6 +802,27 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
     (`map_audit.fill_tight`: two clumps a cell apart become one, the strip between a rock and the
     edge closes), and a pocket that leaves is filled (`fill_pockets`); more than 60 cells walled
     in is a fault in the map, reported, not filled.
+- **The audit looks at a map a row at a time** (2026-12-11, plans/mmo-bigger-world-4-generator.md). A set of
+  a map's cells (its open ground, the spine, the roomy ground, the lanes, what a walk reaches) is a list of
+  ints, one a row, bit x of row y the cell (`map_audit.bits_of`; `Cells`, which answers as the set of pairs
+  it stands for: `(x, y) in audit.roomy`). The cells with a block of open ground round them are an AND of
+  the rows above and below and of a row shifted against itself (`shrink`), what is within a step of a set an
+  OR (`grow`), a walk a row filled a run at a time (`flood`: adding a run's seeds to the run carries through
+  it from the lowest of them to its top, and the same on the row turned end for end fills it down), the
+  pieces of a set a walk from each cell not yet taken (`pieces_of`), the props that stand alone a count of
+  each cell's neighbours two bits deep (`_lone`), and how far every cell is from the nearest of a set a ring
+  at a time (`rings`: rows of bytes). It was a tuple and a set's entry a cell: the audit of every map in
+  `worlds/` took 43 seconds and takes one, and a zone's block of the MMO's world held 550 MB while it was
+  audited where the whole of its making now holds a hundred. **What it says is what it said**: every map in
+  `worlds/` line for line, everything an `Audit` knows and each fill cell for cell on 1,184 maps made at
+  random to have faults (`plans/mmo-bigger-world-tools/audit_same.py`, which holds the tree's to the one
+  before it), every picture any of the tools draws pixel for pixel (280 of them), and the generators' maps
+  byte for byte (`scripts/realm_same.sh`: *The MMO's world*). Two things it no longer does. Of two pieces as
+  big, the first was whichever a set of pairs happened to hand over; it is the one whose first cell comes
+  first, a row at a time from the top (it matters only where two pieces a fill takes touch corner to corner:
+  in no map made, in five of a thousand made at random). And a piece of ground at the map's edge read the
+  cell past it (the far side of the map, by a list's negative index, or an `IndexError`); a cell past the
+  edge is nobody's cover now. Every map there is has a rim of cover.
 - **The four space arenas were drawn by hand**, so they were repaired, once, by
   `python3 scripts/map_audit.py --repair worlds/the_cell.json ...`: a door one cell wide into a
   spawn pod became three (five into the Colony's big pods), a pod's mouth squeezed between two
@@ -842,8 +863,8 @@ played: a zone is a block (and what its map shows of the blocks beside it), and 
 zones side by side. **No file is the whole world** (2026-12-11, plans/mmo-bigger-world-1-maps.md):
 `worlds/the_realm.json` was, 22 MB of it, until then; nothing played it, the tests that read it now
 read the zones, and at four times the zones' width it would have been 340 MB and wider than a map may
-be. The generator still holds the whole of it while it runs (`the_world`: each zone's apron is cut from
-it) and `--preview` still draws it (`the_realm.png`); **each zone's file says where its map lies in it**
+be. The generator keeps each block's cells as its process handed them back, deflated, and never the world
+whole (`World`: each zone's apron is cut from the blocks beside it), and `--preview` still draws it (`the_realm.png`); **each zone's file says where its map lies in it**
 (`origin`: its map's corner, in the generator's own cells, which never move as zones are added, so the
 Aerie's is (-720, 0)), which is what lines two zones up (`map_audit.world_origin`, `pair_problems`;
 `WorldMapsTest` holds each to the registry's grid by it, and every cell of a zone's apron to the own
@@ -869,7 +890,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   more cells), no border and no apron, and the sea round the world measured to that side (`lay_shape`).
   A border's half runs the length of its block's side, into its margins of sea. Where two zones' margins
   meet at an empty cell's corner, each zone's map has its own and the world as the generator holds it
-  (what a third zone's apron there is cut from) the first zone's in `REGIONS` (`the_world`, `zone_json`);
+  (what a third zone's apron there is cut from) the first zone's in `REGIONS` (`World.box`, `zone_json`);
   `WorldMapsTest` holds every cell of a zone's apron to the own ground of the zone that lies there, the
   first of them in the registry's order where two do. Two zones side by side may begin at different places along their line (one with a margin at an
   end of it, the other a border), so their gates are lined up in the world's cells
@@ -952,13 +973,32 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     its road turn hard into the pass. A way kept clear of a line by a hundred cells is never walled
     in by the line's own range.
 - **A block is made by itself, start to finish** (`Block`, `build_block`), and the nine side by side,
-  a process each (`--jobs`): forty seconds on this eight-core Mac, three and a half minutes of one
-  core's time. Nothing in one depends on another: where the regions stand, each zone's shape and ways,
+  a process each (`--jobs`): a quarter of a minute on this eight-core Mac, a minute of one core's time (four
+  seconds a block; until 2026-12-11 eighteen, and forty seconds the run: *A block's grids are rows of bytes*,
+  below). Nothing in one depends on another: where the regions stand, each zone's shape and ways,
   where each road crosses a line and how its pass winds (`Plan`) follow from the tables and a few hashes, the noise is the world's (a
   point's value depends only on where it is: `Noise`), and a border is closed but at its gatehouses,
   so each block is audited and opened up alone. `--only citadel,dunes --preview <dir> --out <dir>`
   makes just those, each exactly as the whole run makes it, for looking at one while working on it
   (it writes nothing into `worlds/`: the world is one piece).
+- **A block's grids are rows of bytes, and what is asked of every cell is asked of rows of bits** (2026-12-11,
+  plans/mmo-bigger-world-4-generator.md: a block four times as wide is nine million cells). A `Block` kept
+  fourteen lists of lists, a pointer a cell, and more while a step ran (the shape's fields as lists of floats,
+  a walk's rings as lists of pairs, the range's cells as a list and a dict of them), and the audit a set of
+  pairs for each thing it knew: a kilobyte a cell, 550 MB a block. Now a grid is a `bytearray` a row
+  (`rows_of`: a tile, a flag, which of a few things a cell is), a cell's land its number among the block's lands
+  (`Block.lands`, `land_no`: nought for none), the shape's fields and the noises' lattices rows of doubles
+  (`array('d')`), and every walk (what the ways reach, the rings out from the water, the range's faces and how
+  deep behind one a cell is, how far from a road) `map_audit`'s rows of bits (*Maps*, above: `bits_of`,
+  `flood`, `pieces_of`, `rings`, `grow`). A block is four seconds and a hundred megabytes at its peak (91 to
+  102 by zone), and the run's own process, which held the world whole, a list a row, to cut the aprons from
+  (195 MB of its own, and sixteen times the cells to come), keeps each block's cells deflated and opens the
+  few a zone's map needs (`World`: 63 MB).
+  **`scripts/realm_same.sh` is the proof that a change to a generator changed nothing**: it makes everything
+  again into a scratch folder (the zones, the insides, the halls, and the lobbies' maps, `generate_maps.py
+  --out`) and holds each file to the tree's with `cmp`. Run it after any change to a generator, or to
+  `map_audit.py`, that is meant to leave the maps as they are (twenty seconds); what follows `--` goes to
+  `generate_realm.py` (`scripts/realm_same.sh /tmp/same -- --jobs 2`), and a folder named is kept to look at.
 - **Six regions are the large maps' arenas**, made by calling `generate_maps.py`'s own generators
   (`tundra()`, `wildwood()`, `archipelago()`, `necropolis()`, `cinderlands()`, `dunes()`) and cut
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
@@ -1298,7 +1338,8 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   only by a way under five cells (or only past two corners), becomes wood too (and a spit of ground
   shut in by nothing but water or lava, a pond in its neck, goes under it: `fill`). A choke inside a
   region is reported as a fault, not filled: the regions came made to the rules. `REALM_TIMES=1`
-  prints what each step of a block took: the audit's passes are two thirds of it.
+  prints what each step of a block took and the most memory its process had held by the end of it: the shape
+  and the paint are half of it (the audit's passes were two thirds, until they were done a row at a time).
 - **The zones**: each block with the sea beside it at the world's edge (750 cells a side at the
   corners, 720 by 750 along the edges, 720 square in the middle), **and round that its apron**
   (`APRON`, `zone_json`, `Plan.zone_box`): forty cells of the world past each line the block ends on,

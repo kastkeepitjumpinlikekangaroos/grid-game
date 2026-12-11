@@ -15,9 +15,11 @@ it lies in it (`origin`), and `--preview` still draws it whole.
     python3 scripts/generate_realm.py --only citadel,dunes --preview /tmp/realm --out /tmp/w
                                                          # only these zones, to look at while working
                                                          # on them: each exactly as the whole run makes it
+    scripts/realm_same.sh                                # is what the generators write still the tree's, byte for byte?
 
 No dependencies; --preview and --plan need Pillow. The blocks are made side by side, a process
-each (--jobs), since nothing in one depends on another: forty seconds on an idle machine.
+each (--jobs), since nothing in one depends on another: a quarter of a minute on an idle machine, a block
+four seconds and a hundred megabytes (REALM_TIMES=1 prints each step's time and the process's peak).
 
 The world is 3660 cells by 2220 (no map is: it is its zones side by side), the zones on a five-by-three grid
 of blocks 720 cells across, the nine in the middle three columns and the zones added since west and east of them:
@@ -108,6 +110,8 @@ import math
 import os
 import sys
 import time
+import zlib
+from array import array
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_interiors as interiors  # noqa: E402
@@ -259,7 +263,9 @@ class Noise:
         self.scale = scale
         self.i0, self.j0 = int(x0 // scale), int(y0 // scale)
         ni, nj = int(x1 / scale) + 3 - self.i0, int(y1 / scale) + 3 - self.j0
-        self.lat = [[h01(self.i0 + i, self.j0 + j, salt) for i in range(ni)] for j in range(nj)]
+        # (rows of doubles, eight bytes a point: a list of floats is thirty-two, and a block four times as wide
+        # reads a few million points of the finer noises)
+        self.lat = [array("d", [h01(self.i0 + i, self.j0 + j, salt) for i in range(ni)]) for j in range(nj)]
 
     def at(self, x, y):
         fx, fy = x / self.scale, y / self.scale
@@ -269,6 +275,25 @@ class Noise:
         ix -= self.i0
         r0, r1 = self.lat[iy - self.j0], self.lat[iy - self.j0 + 1]
         return (r0[ix] * (1 - tx) + r0[ix + 1] * tx) * (1 - ty) + (r1[ix] * (1 - tx) + r1[ix + 1] * tx) * ty
+
+    def row(self, x0, x1, y):
+        """`at(x, y)` for every whole x from x0 up to x1, as a list: the same sums in the same order, what is
+        the row's alone worked out once."""
+        scale, i0 = self.scale, self.i0
+        fy = y / scale
+        iy = math.floor(fy)
+        ty = fy - iy
+        ty = ty * ty * (3 - 2 * ty)
+        r0, r1 = self.lat[iy - self.j0], self.lat[iy - self.j0 + 1]
+        out = []
+        for x in range(x0, x1):
+            fx = x / scale
+            ix = math.floor(fx)
+            tx = fx - ix
+            tx = tx * tx * (3 - 2 * tx)
+            ix -= i0
+            out.append((r0[ix] * (1 - tx) + r0[ix + 1] * tx) * (1 - ty) + (r1[ix] * (1 - tx) + r1[ix + 1] * tx) * ty)
+        return out
 
 
 class Share:
@@ -1807,6 +1832,30 @@ FREE, CLEAR, ROAD, TRAIL, WATERWAY = 0, 1, 2, 3, 4
 # what a cell is of its zone's shape: the range that closes the zone in, its ground, the sea, a lake
 RANGE, LAND, SEA, LAKE = 0, 1, 2, 3
 
+# A block's grids are rows of bytes: a tile's id, a flag, which of a few things a cell is, a byte a cell
+# (`rows_of`), where each was a list of lists, a pointer a cell, a dozen and more of them, and a block four
+# times as wide is nine million cells (plans/mmo-bigger-world-4-generator.md: the whole block made in a sixth
+# of the memory, 2026-12-11). A cell's land is its number among the block's lands (`Block.lands`, nought for
+# none). What is asked of every cell at once is asked of rows of bits (scripts/map_audit.py: `bits_of`,
+# `flood`, `rings`, `grow`), a row a number: what a walk reaches, how far each cell is from the water or a way.
+bits_of, cells_in = map_audit.bits_of, map_audit.cells_in
+ON = frozenset((1,))            # a grid of flags' set cells, for `bits_of`
+NO_LAKE = 255                   # no lake's tile (lay_shape)
+
+
+def rows_of(w, h, v=0):
+    """A grid of small numbers (0 to 255), each `v`: a row of bytes a row."""
+    return [bytearray([v]) * w for _ in range(h)]
+
+
+def flags_of(r, w):
+    """A row of bits as a row of bytes, 1 for each set cell."""
+    return bytearray(bin(r)[:1:-1].ljust(w, "0").encode().translate(_ONES))
+
+
+_ONES = bytes(1 if c == 49 else 0 for c in range(256))
+_OPEN = bytes(1 if t in WALKABLE else 0 for t in range(256))     # a row of tiles to a row of flags: open ground
+
 
 class Block:
     def __init__(self, key):
@@ -1821,25 +1870,28 @@ class Block:
         # what its sea is laid in: the tile by the land and the one beyond (ZONES' `sea`; water and deep water)
         self.sea_near, self.sea_far = ZONES[key].get("sea", (WATER, DEEP))
         w, h = self.w, self.h
-        self.grid = [[self.sea_far] * w for _ in range(h)]
-        self.fixed = [[False] * w for _ in range(h)]   # cells the wilderness leaves alone
-        self.keep = [[FREE] * w for _ in range(h)]
-        self.place = [[0] * w for _ in range(h)]       # which of the wilds' places a cell is, from 1 (-1: a plot or a small thing)
-        self.land = [[None] * w for _ in range(h)]     # the land each cell of the wilds is
-        self.hall = [[False] * w for _ in range(h)]    # the cells of the passes to its gates
-        self.court = [[False] * w for _ in range(h)]   # ...and of those the forecourts before the gates, which are paved
-        self.band = [[False] * w for _ in range(h)]    # the cells of its halves of its borders
-        self.riv = [[0] * w for _ in range(h)]         # which river a cell is in, from 1
-        self.bank = [[0] * w for _ in range(h)]        # ...or on the bank of
-        self.kind = [[RANGE] * w for _ in range(h)]    # what each cell is of the zone's shape (lay_shape)
-        self.own = [[None] * w for _ in range(h)]      # the land of the zone's own each cell is: its sub-area
-        self.decked = [[False] * w for _ in range(h)]  # the cells of a way that are over water: a bridge's
+        self.grid = rows_of(w, h, self.sea_far)
+        self.fixed = rows_of(w, h)                     # cells the wilderness leaves alone
+        self.keep = rows_of(w, h, FREE)
+        # which of the wilds' places a cell is, from 1 (-1: a plot or a small thing): two bytes a cell
+        self.place = [array("h", [0]) * w for _ in range(h)]
+        self.lands = [None]                            # the lands its cells are of, its own and the zones' beside it: by number
+        self._land_no = {}
+        self.land = rows_of(w, h)                      # the land each cell of the wilds is: its number in `lands`
+        self.hall = rows_of(w, h)                      # the cells of the passes to its gates
+        self.court = rows_of(w, h)                     # ...and of those the forecourts before the gates, which are paved
+        self.band = rows_of(w, h)                      # the cells of its halves of its borders
+        self.riv = rows_of(w, h)                       # which river a cell is in, from 1
+        self.bank = rows_of(w, h)                      # ...or on the bank of
+        self.kind = rows_of(w, h, RANGE)               # what each cell is of the zone's shape (lay_shape)
+        self.own = rows_of(w, h)                       # the land of the zone's own each cell is, its sub-area: its number
+        self.decked = rows_of(w, h)                    # the cells of a way that are over water: a bridge's
         self.shore = None                              # how far each cell is from water, as far as anything asks
         self.spawns = []
         self.faults = []
         self.notes = []
         self.wilds = []        # (x, y, radius, what)
-        self.claim = [[False] * w for _ in range(h)]   # the cells a place, a plot or a small thing has taken, and the room it keeps round it
+        self.claim = rows_of(w, h)                     # the cells a place, a plot or a small thing has taken, and the room it keeps round it
         self.counts = dict(stamps=0, plots=0, bridges=0)
         self.camps = []        # where its mobs live: dict(x, y, radius, mob, count, area), in the block's own coordinates
         self.npcs = []         # where its people stand: dict(npc, x, y), in the block's own coordinates
@@ -1871,6 +1923,14 @@ class Block:
     def inside(self, x, y):
         return self.x0 <= x < self.x1 and self.y0 <= y < self.y1
 
+    def land_no(self, it):
+        """A land's number among this block's (`lands`), which is what a cell of `land` or `own` holds."""
+        n = self._land_no.get(id(it))
+        if n is None:
+            n = self._land_no[id(it)] = len(self.lands)
+            self.lands.append(it)
+        return n
+
     # -- which zone's a cell of the wilds is, and which of its lands ----------------------------
 
     def zone_at(self, x, y):
@@ -1893,38 +1953,22 @@ class Block:
         return best
 
     def land_far(self, key, x, y):
-        """Which of a zone's lands (x, y) would be, told to six cells: for a cell none of this
-        zone's lobes reaches, and for the next zone's lands, which come in toward the line between
-        the two (`zone_at`)."""
+        """Which of a zone's lands (x, y) would be (its number: `lands`), told to six cells: for a cell
+        none of this zone's lobes reaches, and for the next zone's lands, which come in toward the line
+        between the two (`zone_at`)."""
         # (int(), not a floor: the nine's warped cells dip a little below nought in their west and north
         # margins, where a floor would move them; a bucket a cell narrower there is nothing to the rest)
         k = (key, int(x) // 6, int(y) // 6)
         it = self._near.get(k)
         if it is None:
-            it = self._near[k] = self.plan.nearest(key, k[1] * 6 + 3, k[2] * 6 + 3)
+            it = self._near[k] = self.land_no(self.plan.nearest(key, k[1] * 6 + 3, k[2] * 6 + 3))
         return it
 
     def spread(self, src, limit):
-        """How far each cell of the block is from the nearest cell `src` is true of, as far as
+        """How far each cell of the block is from the nearest cell of `src` (rows of bits), as far as
         `limit` (and `limit` for whatever is further): a walk of eight ways out from them, a ring at
-        a time."""
-        w, h = self.w, self.h
-        dist = [[limit] * w for _ in range(h)]
-        ring = [(x, y) for y in range(h) for x in range(w) if src[y][x]]
-        for (x, y) in ring:
-            dist[y][x] = 0
-        for d in range(1, limit):
-            out = []
-            for (x, y) in ring:
-                for yy in (y - 1, y, y + 1):
-                    if 0 <= yy < h:
-                        row = dist[yy]
-                        for xx in (x - 1, x, x + 1):
-                            if 0 <= xx < w and row[xx] > d:
-                                row[xx] = d
-                                out.append((xx, yy))
-            ring = out
-        return dist
+        a time (map_audit.rings). Rows of bytes."""
+        return map_audit.rings(src, self.w, limit)
 
     def lay_shape(self):
         """The zone's shape, and the land every cell of it is (design/mmo.md, *The world*).
@@ -1948,14 +1992,16 @@ class Block:
         # outline and the lines between its lands neither wander nor are rough, and two lands meet on a line
         straight = bool(ZONES[key].get("straight"))
         warp = 0.0 if straight else LAND_WARP
+        # where each cell is read (WX, WY) and how rough the outline is there (RO): rows of doubles
         if straight:
-            WX = [[x + 0.5 for x in range(x0, x1)] for y in range(y0, y1)]
-            WY = [[y + 0.5 for x in range(x0, x1)] for y in range(y0, y1)]
-            RO = [[0.0] * w for y in range(y0, y1)]
+            WX = [array("d", [x + 0.5 for x in range(x0, x1)])] * h
+            WY = [array("d", [y + 0.5]) * w for y in range(y0, y1)]
+            RO = [array("d", [0.0]) * w] * h
         else:
-            WX = [[x + 0.5 + (lwx.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
-            WY = [[y + 0.5 + (lwy.at(x, y) - 0.5) * 2 * LAND_WARP for x in range(x0, x1)] for y in range(y0, y1)]
-            RO = [[(rough.at(x, y) - 0.5) * 2 * COAST_ROUGH for x in range(x0, x1)] for y in range(y0, y1)]
+            xs = range(x0, x1)
+            WX = [array("d", [x + 0.5 + (v - 0.5) * 2 * LAND_WARP for (x, v) in zip(xs, lwx.row(x0, x1, y))]) for y in range(y0, y1)]
+            WY = [array("d", [y + 0.5 + (v - 0.5) * 2 * LAND_WARP for v in lwy.row(x0, x1, y)]) for y in range(y0, y1)]
+            RO = [array("d", [(v - 0.5) * 2 * COAST_ROUGH for v in rough.row(x0, x1, y)]) for y in range(y0, y1)]
 
         def cells_of(shape, reach):
             """Every cell of the block within `reach` of a shape: (gx, gy, how deep in it)."""
@@ -1992,33 +2038,35 @@ class Block:
                     if f > -reach:
                         yield gx, gy, f
 
-        # the lobe each cell is deepest in, and the next deepest of another land
+        # the lobe each cell is deepest in, and the next deepest of another land: how deep (rows of doubles), and
+        # which land, by its number (nought: none)
         NEG = -1e9
-        f1, f2 = [[NEG] * w for _ in range(h)], [[NEG] * w for _ in range(h)]
-        a1, a2 = [[None] * w for _ in range(h)], [[None] * w for _ in range(h)]
-        for (it, shape) in self.plan.lobes[key]:
+        f1, f2 = [array("d", [NEG]) * w for _ in range(h)], [array("d", [NEG]) * w for _ in range(h)]
+        a1, a2 = rows_of(w, h), rows_of(w, h)
+        for (land_of_it, shape) in self.plan.lobes[key]:
+            it = self.land_no(land_of_it)
             for gx, gy, f in cells_of(shape, 2 * LAND_EDGE + COAST_ROUGH + 1):
-                if a1[gy][gx] is it:
+                if a1[gy][gx] == it:
                     if f > f1[gy][gx]:
                         f1[gy][gx] = f
                 elif f > f1[gy][gx]:
                     f2[gy][gx], a2[gy][gx] = f1[gy][gx], a1[gy][gx]
                     f1[gy][gx], a1[gy][gx] = f, it
-                elif a2[gy][gx] is it:
+                elif a2[gy][gx] == it:
                     if f > f2[gy][gx]:
                         f2[gy][gx] = f
                 elif f > f2[gy][gx]:
                     f2[gy][gx], a2[gy][gx] = f, it
-        lake = [[None] * w for _ in range(h)]
+        lake = rows_of(w, h, NO_LAKE)       # the tile of the lake a cell is in
         for (tile, shape) in self.plan.lakes[key]:
             for gx, gy, f in cells_of(shape, COAST_ROUGH + 1):
                 if f + RO[gy][gx] > 0:
                     lake[gy][gx] = tile
-        sea = [[ZONES[key].get("barrier") == "sea"] * w for _ in range(h)]
+        sea = rows_of(w, h, 1 if ZONES[key].get("barrier") == "sea" else 0)
         for shape in self.plan.seas[key]:
             for gx, gy, f in cells_of(shape, COAST_ROUGH + 1):
                 if f + RO[gy][gx] > 0:
-                    sea[gy][gx] = True
+                    sea[gy][gx] = 1
         # The sides at the world's edge (no zone beyond: the grid ends there, or the cell is empty): the
         # sea round the world is measured to the nearest of them, from each column and each row
         far = w + h
@@ -2027,41 +2075,61 @@ class Block:
         edge_x = [min(gx if at_edge["west"] else far, w - 1 - gx if at_edge["east"] else far) for gx in range(w)]
         edge_y = [min(gy if at_edge["north"] else far, h - 1 - gy if at_edge["south"] else far) for gy in range(h)]
         strand, bays = Noise(23.0, 1301, *self.box), Noise(70.0, 1311, *self.box)
-        kind, land, own, fixed, hall, ledge = self.kind, self.land, self.own, self.fixed, self.hall, self.ledge
+        ledge, lands = self.ledge, self.lands
+        # (a cell is asked whose wilds it is only within the blend of a line the block ends on: `zone_at`)
+        blend = BLEND + BLEND_WARP
+        by_x, by_y = bytearray(w), bytearray(h)
+        for (axis, line, _, _) in self.borders:
+            if axis == "x":
+                for gx in range(w):
+                    if abs(x0 + gx + 0.5 - line) <= blend:
+                        by_x[gx] = 1
+            else:
+                for gy in range(h):
+                    if abs(y0 + gy + 0.5 - line) <= blend:
+                        by_y[gy] = 1
         for gy in range(h):
             y = y0 + gy
+            a1r, a2r, f1r, f2r, wxr, wyr, ror = a1[gy], a2[gy], f1[gy], f2[gy], WX[gy], WY[gy], RO[gy]
+            ownr, landr, kindr, fixedr, hallr, laker, sear = self.own[gy], self.land[gy], self.kind[gy], self.fixed[gy], self.hall[gy], lake[gy], sea[gy]
+            blended, ey = by_y[gy], edge_y[gy]
             for gx in range(w):
                 x = x0 + gx
-                a = a1[gy][gx]
-                if a is None:
-                    it = self.land_far(key, WX[gy][gx], WY[gy][gx])
+                a = a1r[gx]
+                if not a:
+                    it = self.land_far(key, wxr[gx], wyr[gx])
                 else:
-                    it, b = a, a2[gy][gx]
-                    if b is not None and not straight:
-                        t = (f1[gy][gx] - f2[gy][gx]) / 2      # how far inside the deeper lobe's land
+                    it, b = a, a2r[gx]
+                    if b and not straight:
+                        t = (f1r[gx] - f2r[gx]) / 2      # how far inside the deeper lobe's land
                         if t < LAND_EDGE:
-                            lo, hi = (a, b) if a["key"] < b["key"] else (b, a)
-                            toward_hi = -t if a is lo else t
+                            lo, hi = (a, b) if lands[a]["key"] < lands[b]["key"] else (b, a)
+                            toward_hi = -t if a == lo else t
                             it = hi if ledge.below(x, y, 0.5 + 0.5 * toward_hi / LAND_EDGE) else lo
-                own[gy][gx] = it
-                zone = self.zone_at(x, y)
-                land[gy][gx] = it if zone == key else self.land_far(zone, WX[gy][gx], WY[gy][gx])
-                if fixed[gy][gx]:
-                    kind[gy][gx] = LAND         # the region
+                ownr[gx] = it
+                if blended or by_x[gx]:
+                    zone = self.zone_at(x, y)
+                    landr[gx] = it if zone == key else self.land_far(zone, wxr[gx], wyr[gx])
+                else:
+                    landr[gx] = it
+                if fixedr[gx]:
+                    kindr[gx] = LAND            # the region
                     continue
                 if coastal:
-                    edge = min(edge_x[gx], edge_y[gy])
+                    edge = min(edge_x[gx], ey)
                     if edge < 48 and edge + (strand.at(x, y) - 0.5) * 14 + (bays.at(x, y) - 0.5) * 18 < 17:
-                        kind[gy][gx] = SEA      # the sea round the world
+                        kindr[gx] = SEA         # the sea round the world
                         continue
-                if hall[gy][gx]:
-                    kind[gy][gx] = LAND
-                elif lake[gy][gx] is not None:
-                    kind[gy][gx] = LAKE
-                elif f1[gy][gx] + RO[gy][gx] > 0:
-                    kind[gy][gx] = LAND
-                elif sea[gy][gx]:
-                    kind[gy][gx] = SEA
+                if hallr[gx]:
+                    kindr[gx] = LAND
+                elif laker[gx] != NO_LAKE:
+                    kindr[gx] = LAKE
+                elif f1r[gx] + ror[gx] > 0:
+                    kindr[gx] = LAND
+                elif sear[gx]:
+                    kindr[gx] = SEA
+        del WX, WY, RO, f1, f2, a1, a2, sea
+        kind, fixed = self.kind, self.fixed
         # the ways: a cut where one crosses a range, a bridge where one crosses water
         keep, bridge = self.keep, self.decked
         was = [row[:] for row in kind]
@@ -2104,62 +2172,54 @@ class Block:
                     for xx in range(cx - k, cx + k + 1):
                         if self.inside(xx, yy) and kind[yy - y0][xx - x0] == RANGE and math.hypot(xx - px, yy - py) <= half + 2.5:
                             kind[yy - y0][xx - x0] = LAND
+        del was
         # ground no way reaches is no ground of the zone's: an islet the outline's wandering cut off
         # goes under the water beside it, a pocket in a range is the range's
-        gx, gy = self.cx - x0, self.cy - y0
-        seen = [[False] * w for _ in range(h)]
-        seen[gy][gx] = True
-        stack = [(gx, gy)]
-        while stack:
-            gx, gy = stack.pop()
-            for (nx, ny) in ((gx + 1, gy), (gx - 1, gy), (gx, gy + 1), (gx, gy - 1)):
-                if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx] and (kind[ny][nx] == LAND or bridge[ny][nx]):
-                    seen[ny][nx] = True
-                    stack.append((nx, ny))
+        full = (1 << w) - 1
+        ground = bits_of(kind, (LAND,))
+        reached = map_audit.flood([a | b for (a, b) in zip(ground, bits_of(bridge, ON))], w,
+                                  {self.cy - y0: 1 << (self.cx - x0)})
+        seas, lakes = bits_of(kind, (SEA,)), bits_of(kind, (LAKE,))
         lost = 0
-        for sy in range(h):
-            for sx in range(w):
-                if kind[sy][sx] != LAND or seen[sy][sx]:
-                    continue
-                piece, stack, beside, tile = [(sx, sy)], [(sx, sy)], {}, None
-                seen[sy][sx] = True
-                while stack:
-                    gx, gy = stack.pop()
-                    for (nx, ny) in ((gx + 1, gy), (gx - 1, gy), (gx, gy + 1), (gx, gy - 1)):
-                        if not (0 <= nx < w and 0 <= ny < h):
-                            continue
-                        if kind[ny][nx] == LAND:
-                            if not seen[ny][nx]:
-                                seen[ny][nx] = True
-                                piece.append((nx, ny))
-                                stack.append((nx, ny))
-                        else:
-                            beside[kind[ny][nx]] = beside.get(kind[ny][nx], 0) + 1
-                            if kind[ny][nx] == LAKE and lake[ny][nx] is not None:
-                                tile = lake[ny][nx]
-                to = SEA if beside.get(SEA) else LAKE if tile is not None else RANGE
-                for (px, py) in piece:
-                    kind[py][px] = to
+        for (n, piece) in map_audit.pieces_of([a & ~b for (a, b) in zip(ground, reached)], w, diagonal=False):
+            # what lies beside it, a step to a side: the sea, else a lake (its tile), else the range
+            by_sea, tile = False, None
+            for gy, r in piece.items():
+                for (yy, beside) in ((gy, ((r << 1) | (r >> 1)) & full & ~r), (gy - 1, r & ~piece.get(gy - 1, 0)),
+                                     (gy + 1, r & ~piece.get(gy + 1, 0))):
+                    if 0 <= yy < h and beside:
+                        if beside & seas[yy]:
+                            by_sea = True
+                        for gx in cells_in(beside & lakes[yy]):
+                            tile = lake[yy][gx]
+            to = SEA if by_sea else LAKE if tile is not None else RANGE
+            for gy, r in piece.items():
+                row = kind[gy]
+                for gx in cells_in(r):
+                    row[gx] = to
                     if to == LAKE:
-                        lake[py][px] = tile
-                lost += len(piece)
+                        lake[gy][gx] = tile
+            lost += n
         if lost > 4000:
             self.notes.append(f"{lost} cells of its lobes are reached by no way: under the water, or the range's")
         # the water: shallow by the land, deep beyond (a lake of water too); the sea in the zone's own (`sea`:
         # water and deep water unless it says otherwise, the Aerie's cloud); and how far the ground is from it
-        wet = [[kind[gy][gx] in (SEA, LAKE) and not bridge[gy][gx] and not fixed[gy][gx] for gx in range(w)] for gy in range(h)]
-        off = self.spread([[not wet[gy][gx] for gx in range(w)] for gy in range(h)], SHALLOWS + 4)
+        wet = [k & ~b & ~f for (k, b, f) in zip(bits_of(kind, (SEA, LAKE)), bits_of(bridge, ON), bits_of(fixed, ON))]
+        off = self.spread([~r & full for r in wet], SHALLOWS + 4)
         self.shore = self.spread(wet, SHORE_CLEAR + 2)
         depth = Noise(9.0, 1781, *self.box)
         near, far = self.sea_near, self.sea_far
-        g = self.grid
+        g, land = self.grid, self.land
         for gy in range(h):
+            if not wet[gy] and not any(bridge[gy]):
+                continue
+            kindr, fixedr = kind[gy], fixed[gy]
             for gx in range(w):
-                if fixed[gy][gx] or kind[gy][gx] not in (SEA, LAKE):
+                if fixedr[gx] or kindr[gx] not in (SEA, LAKE):
                     continue
                 if bridge[gy][gx]:
-                    g[gy][gx] = land[gy][gx]["bridge"]
-                elif kind[gy][gx] == LAKE:
+                    g[gy][gx] = lands[land[gy][gx]]["bridge"]
+                elif kindr[gx] == LAKE:
                     tile = lake[gy][gx]
                     if tile == WATER and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5:
                         tile = DEEP
@@ -2169,7 +2229,7 @@ class Block:
                     g[gy][gx] = far if near != far and off[gy][gx] > SHALLOWS else near
                 else:
                     g[gy][gx] = far if near != far and off[gy][gx] > SHALLOWS + (depth.at(x0 + gx, y0 + gy) - 0.5) * 5 else near
-                fixed[gy][gx] = True
+                fixedr[gx] = True
 
     def patches(self, scale, k):
         p = self._patches.get((scale, k))
@@ -2387,7 +2447,6 @@ class Block:
         block's half of it is its zone's pad), and a tower either side of its mouth. Nothing of it
         is the wilderness's to paint."""
         g, fixed, band, hall, keep = self.grid, self.fixed, self.band, self.hall, self.keep
-        cells = []
         for (axis, line, low, high) in self.borders:
             side = 1 if (self.x0 if axis == "x" else self.y0) == line else -1     # this block is the high side, or the low
             k = LINE_K[(axis, (line - MARGIN) // BLOCK - 1)]
@@ -2431,54 +2490,49 @@ class Block:
                             continue
                     if i >= GATE_BAND + TOWER_OUT and hall[gy][gx]:
                         continue
-                    if not band[gy][gx]:
-                        band[gy][gx] = True
-                        cells.append((gx, gy))
-        # and whatever of the block is neither the zone's ground nor water: the range that closes
-        # its shape in (lay_shape), as deep as the block has room for
-        w, h = self.w, self.h
-        kind = self.kind
-        for gy in range(h):
-            for gx in range(w):
-                if kind[gy][gx] == RANGE and not band[gy][gx] and not fixed[gy][gx]:
                     band[gy][gx] = True
-                    cells.append((gx, gy))
-        # how far behind a face each cell of the range is: a face is a cell with open ground (or a
-        # gate's floor, or water) beside it
-        behind = {}
-        ring = []
-        for (gx, gy) in cells:
-            for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = gx + ox, gy + oy
-                if 0 <= nx < w and 0 <= ny < h and not band[ny][nx] and g[ny][nx] != GATEHOUSE:
-                    behind[(gx, gy)] = 1
-                    ring.append((gx, gy))
-                    break
-        faces = list(ring)
-        d = 1
-        while ring and d < 6:
-            d += 1
-            nxt = []
-            for (gx, gy) in ring:
-                for oy in (-1, 0, 1):
-                    for ox in (-1, 0, 1):
-                        p = (gx + ox, gy + oy)
-                        if p not in behind and 0 <= p[0] < w and 0 <= p[1] < h and band[p[1]][p[0]]:
-                            behind[p] = d
-                            nxt.append(p)
-            ring = nxt
-        for (gx, gy) in cells:
-            x, y = gx + self.x0, gy + self.y0
-            b = behind.get((gx, gy), 9)
-            g[gy][gx] = self.land[gy][gx]["wall"](b == 1, b >= 5, self.crags.at(x, y), h01(x, y, 1613))
-            fixed[gy][gx] = True
+        # and whatever of the block is neither the zone's ground nor water: the range that closes
+        # its shape in (lay_shape), as deep as the block has room for. (The range is most of many a block:
+        # from here it is rows of bits, `range_`, and `band` is made of them again a row at a time.)
+        w, h = self.w, self.h
+        full = (1 << w) - 1
+        range_ = [b | (k & ~f) for (b, k, f) in zip(bits_of(band, ON), bits_of(self.kind, (RANGE,)), bits_of(fixed, ON))]
+        for gy in range(h):
+            if range_[gy]:
+                band[gy] = flags_of(range_[gy], w)
+        # a face is a cell of it with open ground (or a gate's floor, or water) beside it; and how far behind
+        # a face each cell is, through the range, as far as says what it is made of: a face, the four rings
+        # behind one, or deeper
+        beside = [~b & ~t & full for (b, t) in zip(range_, bits_of(g, (GATEHOUSE,)))]
+        faces = []
+        for gy in range(h):
+            b = range_[gy]
+            if b:
+                o = beside[gy]
+                o = (o << 1) | (o >> 1) | (beside[gy - 1] if gy else 0) | (beside[gy + 1] if gy + 1 < h else 0)
+                b &= o
+            faces.append(b)
+        shallow = faces
+        for _ in range(3):
+            shallow = [a & b for (a, b) in zip(map_audit.grow(shallow, w, 1), range_)]
+        crags, lands = self.crags, self.lands
+        for gy in range(h):
+            if not range_[gy]:
+                continue
+            y = gy + self.y0
+            row, landr, fixedr = g[gy], self.land[gy], fixed[gy]
+            face, near = flags_of(faces[gy], w), flags_of(shallow[gy], w)
+            for gx in cells_in(range_[gy]):
+                x = gx + self.x0
+                row[gx] = lands[landr[gx]]["wall"](face[gx] == 1, near[gx] == 0, crags.at(x, y), h01(x, y, 1613))
+                fixedr[gx] = True
         # nothing grows close to a face
-        for (gx, gy) in faces:
-            for yy in range(max(0, gy - CLEAR_OF_BORDERS), min(h, gy + CLEAR_OF_BORDERS + 1)):
-                row = keep[yy]
-                for xx in range(max(0, gx - CLEAR_OF_BORDERS), min(w, gx + CLEAR_OF_BORDERS + 1)):
-                    if row[xx] == FREE:
-                        row[xx] = CLEAR
+        for gy, r in enumerate(map_audit.grow(faces, w, CLEAR_OF_BORDERS)):
+            if r:
+                row = keep[gy]
+                for gx in cells_in(r):
+                    if row[gx] == FREE:
+                        row[gx] = CLEAR
 
     # -- the river ----------------------------------------------------------
 
@@ -2676,7 +2730,7 @@ class Block:
                 y = self.y0 + int(h01(seed, 3, 3201) * self.h)
             if not self.inside(x, y):
                 continue
-            land = self.land[y - self.y0][x - self.x0]
+            land = self.lands[self.land[y - self.y0][x - self.x0]]
             kind, make = places.pick_wild(land["kit"], seed)
             if kinds.get((land["kit"], kind), 0) >= 3:
                 continue
@@ -2748,7 +2802,7 @@ class Block:
                 y = j * PLOT_STEP + PLOT_STEP // 2 + int((h01(i, j, 3407) - 0.5) * (PLOT_STEP - 7 - h))
                 if not self.inside(x, y):
                     continue
-                plots = self.land[y - self.y0][x - self.x0]["plots"]
+                plots = self.lands[self.land[y - self.y0][x - self.x0]]["plots"]
                 if plots is None or h01(i, j, 3409) >= plots[0]:
                     continue
                 # as it is; a little aside; then smaller
@@ -2796,7 +2850,7 @@ class Block:
                 y = j * STAMP_STEP + int(h01(i, j, 3503) * (STAMP_STEP - 4))
                 if not self.inside(x, y):
                     continue
-                stamps = self.land[y - self.y0][x - self.x0]["stamps"]
+                stamps = self.lands[self.land[y - self.y0][x - self.x0]]["stamps"]
                 if not stamps:
                     continue
                 # a land's chances say how its things stand to one another, and how thick they lie
@@ -2831,6 +2885,7 @@ class Block:
         box = self.box
         thick, sand = Noise(60.0, 1309, *box), Noise(5.0, 1303, *box)
         g, keep, fixed, land, riv, bank, shore = self.grid, self.keep, self.fixed, self.land, self.riv, self.bank, self.shore
+        lands = self.lands
         rivers = self.plan.rivers[self.key]
         paving = BIOMES[self.biome]["paving"]      # a court is all one paving, its zone's own
         # a straight zone's strand is a quay, SHORE cells wide all along the water (anywhere else it wanders)
@@ -2841,7 +2896,7 @@ class Block:
                 gx = x - self.x0
                 if fixed[gy][gx]:
                     continue
-                it = land[gy][gx]
+                it = lands[land[gy][gx]]
                 kept = keep[gy][gx]
                 if kept == WATERWAY:
                     g[gy][gx] = rivers[riv[gy][gx] - 1]["tile"]
@@ -2894,7 +2949,7 @@ class Block:
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
                 if not self.inside(math.floor(px), math.floor(py)):
                     continue
-                it = self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]
+                it = self.lands[self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]]
                 L = math.hypot(qx - px, qy - py) or 1.0
                 nx, ny = -(qy - py) / L, (qx - px) / L
                 tile, every = it["light"]
@@ -2910,7 +2965,7 @@ class Block:
                 (px, py), (qx, qy) = pts[i], pts[i + 2]
                 if not self.inside(math.floor(px), math.floor(py)):
                     continue
-                it = self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]
+                it = self.lands[self.land[math.floor(py) - self.y0][math.floor(px) - self.x0]]
                 L = math.hypot(qx - px, qy - py) or 1.0
                 nx, ny = -(qy - py) / L, (qx - px) / L
                 s = abs((px if c["axis"] == "x" else py) - (c["line"] - 0.5))
@@ -3021,7 +3076,7 @@ class Block:
                     continue
                 x, y = gx + self.x0, gy + self.y0
                 r = h01(x, y, 1501)
-                for (tile, chance) in self.land[gy][gx]["loose"]:
+                for (tile, chance) in self.lands[self.land[gy][gx]]["loose"]:
                     if r < chance:
                         wanted[(gx, gy)] = (tile, h01(x, y, 1503))
                         break
@@ -3060,7 +3115,7 @@ class Block:
                 if n == 0:
                     break
             audit = map_audit.Audit(self.grid, [(x - self.x0, y - self.y0) for (x, y) in self.spawns])
-            pieces = audit.cut_off + map_audit.components(list(audit.tight), diagonal=False)
+            pieces = audit.cut_off + map_audit.components(audit.tight, diagonal=False)
             if not pieces:
                 break
             stop = False
@@ -3077,8 +3132,11 @@ class Block:
         changed = {}
         in_region = small = 0
         for y in range(self.h):
+            now, was = self.grid[y], before[y]
+            if now == was:
+                continue
             for x in range(self.w):
-                if self.grid[y][x] != before[y][x]:
+                if now[x] != was[x]:
                     if self.place[y][x] > 0:
                         changed[self.place[y][x]] = changed.get(self.place[y][x], 0) + 1
                     elif self.place[y][x] < 0:
@@ -3157,22 +3215,7 @@ class Block:
         walk alone, a camp stood ten cells further off a way that runs along a diagonal than off one
         that runs along the grid)."""
         keep, w, h = self.keep, self.w, self.h
-        dist = [[reach] * w for _ in range(h)]
-        ring = [(x, y) for y in range(h) for x in range(w) if keep[y][x] in (ROAD, TRAIL)]
-        for (x, y) in ring:
-            dist[y][x] = 0
-        for d in range(1, reach):
-            out = []
-            for (x, y) in ring:
-                for oy in (-1, 0, 1):
-                    yy = y + oy
-                    if 0 <= yy < h:
-                        row = dist[yy]
-                        for xx in (x - 1, x, x + 1):
-                            if 0 <= xx < w and row[xx] > d:
-                                row[xx] = d
-                                out.append((xx, yy))
-            ring = out
+        dist = self.rings_from_ways(reach)
 
         def far(x, y):
             d = dist[y][x]
@@ -3199,8 +3242,10 @@ class Block:
         g, w, h = self.grid, self.w, self.h
         far_from_ways = self.far_from_ways(CAMP_FROM_WAYS)
         # as many as its wilds come to at the rate the zones always had (CAMPS_PER_10K)
-        wild = sum(1 for gy in range(h) for gx in range(w)
-                   if g[gy][gx] in WALKABLE and self.rim_distance(gx + self.x0, gy + self.y0) > 0)
+        wild = self.open_cells()
+        cx, cy, disc = self.cx - self.x0, self.cy - self.y0, self.disc
+        wild -= sum(1 for gy in range(max(0, cy - disc), min(h, cy + disc + 1)) for gx in range(max(0, cx - disc), min(w, cx + disc + 1))
+                    if g[gy][gx] in WALKABLE and self.rim_distance(gx + self.x0, gy + self.y0) <= 0)
         most = min(CAMPS, int(round(CAMPS_PER_10K[self.key] * wild / 10000.0)))
         self.wild_cells, self.camps_wanted = wild, most
         r = CAMP_RADIUS
@@ -3238,7 +3283,7 @@ class Block:
                 continue
             # the land it stands in is its sub-area of the zone, which says what lives there (MOBS:
             # the name and how many)
-            area = self.own[y][x]
+            area = self.lands[self.own[y][x]]
             its, many = area["mob"]
             camp = dict(x=x, y=y, radius=r, mob=its, count=many, area=area["key"])
             homes = map_audit.camp_homes(g, camp)
@@ -3592,7 +3637,7 @@ class Block:
                     return False
         if not afloat:
             it = self.own[y][x]
-            if it is None or self.land[y][x] is not it or (lands and it["key"] not in lands):
+            if not it or self.land[y][x] != it or (lands and self.lands[it]["key"] not in lands):
                 return False
         k = 2 if afloat else CURIO_CLEAR
         seen = set()
@@ -3620,7 +3665,7 @@ class Block:
                     if self.kind[yy][xx] == LAND and g[yy][xx] in WALKABLE:
                         d = min(math.hypot(xx - fx, yy - fy) for (fx, fy) in foot)
                         if nearest is None or d < nearest:
-                            nearest, shore = d, self.own[yy][xx]
+                            nearest, shore = d, self.lands[self.own[yy][xx]]
             if nearest is None or not lo <= nearest <= hi:
                 return False
             if lands and (shore is None or shore["key"] not in lands):
@@ -3630,24 +3675,8 @@ class Block:
     def rings_from_ways(self, reach):
         """How many rings out from the nearest cell of a road or a trail each cell of the block is (a
         walk of eight ways out from them, a ring at a time), as far as `reach`; `reach` for every cell
-        further than that."""
-        keep, w, h = self.keep, self.w, self.h
-        dist = [[reach] * w for _ in range(h)]
-        ring = [(x, y) for y in range(h) for x in range(w) if keep[y][x] in (ROAD, TRAIL)]
-        for (x, y) in ring:
-            dist[y][x] = 0
-        for d in range(1, reach):
-            out = []
-            for (x, y) in ring:
-                for yy in (y - 1, y, y + 1):
-                    if 0 <= yy < h:
-                        row = dist[yy]
-                        for xx in (x - 1, x, x + 1):
-                            if 0 <= xx < w and row[xx] > d:
-                                row[xx] = d
-                                out.append((xx, yy))
-            ring = out
-        return dist
+        further than that. Rows of bytes."""
+        return map_audit.rings(bits_of(self.keep, (ROAD, TRAIL)), self.w, reach)
 
     def wild_spot(self, area, beside, clear):
         """Where someone of the zone's wilds stands (place_npcs): in the land `area`, beside a road or a
@@ -3667,7 +3696,7 @@ class Block:
                 if not lo <= row[x] <= hi:
                     continue
                 it = owned[x]
-                if it is None or it["key"] != area or laid[x] is not it or band[y][x] or hall[y][x]:
+                if not it or self.lands[it]["key"] != area or laid[x] != it or band[y][x] or hall[y][x]:
                     continue
                 if self.rim_distance(x + self.x0, y + self.y0) < NPC_FROM_REGION or not clear(x, y):
                     continue
@@ -3688,9 +3717,13 @@ class Block:
                 xx, yy = int(round(x + r * math.cos(a))), int(round(y + r * math.sin(a)))
                 if 0 <= xx < self.w and 0 <= yy < self.h and self.kind[yy][xx] == LAND:
                     it = self.own[yy][xx]
-                    if it is not None and it["key"] == area and self.land[yy][xx] is it:
+                    if it and self.lands[it]["key"] == area and self.land[yy][xx] == it:
                         n += 1
         return n
+
+    def open_cells(self):
+        """How many cells of the block are open ground, as it stands."""
+        return sum(row.translate(_OPEN).count(1) for row in self.grid)
 
     def region(self, apron=False):
         x0, y0 = self.plan.origin(self.key, apron)
@@ -3698,13 +3731,13 @@ class Block:
                     radius=self.disc, **({"hub": True} if self.spec.get("hub") else {}))
 
     def stats(self):
-        walk = sum(1 for row in self.grid for t in row if t in WALKABLE)
+        walk = self.open_cells()
         gates = self.plan.gates_of(self.key)
         by_area = {}
         for c in self.camps:
             n, _, _ = by_area.get(c["area"], (0, None, 0))
             by_area[c["area"]] = (n + 1, c["mob"], c["count"])
-        ground = sum(1 for row in self.kind for k in row if k == LAND)
+        ground = sum(row.count(LAND) for row in self.kind)
         return f"{self.w}x{self.h}, its ground {ground} cells ({100.0 * ground / (self.w * self.h):.0f}%), {walk} open, " \
                f"{len(self.spawns)} spawns, {len(self.wilds)} places, {self.counts['plots']} plots and " \
                f"{self.counts['stamps']} small things in its wilds, {len(self.camps)} camps of " \
@@ -3713,6 +3746,13 @@ class Block:
                f"{', '.join(f'{a} {n} of {many} {mob}' for a, (n, mob, many) in sorted(by_area.items()))}), " \
                f"{len(self.chests)} spots for its chest, {self.curios} curios, {len(self.npcs)} people with quests " \
                f"({sum(1 for n in self.npcs if 'area' not in n)} in its town), gates {', '.join(g['name'] + ' to ' + g['to'] for g in gates)}"
+
+
+def peak_mb():
+    """The most memory this process has held so far, in megabytes (its resident set at its largest)."""
+    import resource
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / (1024.0 * 1024.0) if sys.platform == "darwin" else peak / 1024.0
 
 
 def build_block(args):
@@ -3725,7 +3765,7 @@ def build_block(args):
     def step(what, fn):
         t = time.time()
         out = fn()
-        took.append(f"{what} {time.time() - t:.1f}")
+        took.append(f"{what} {time.time() - t:.1f}s {peak_mb():.0f}MB")
         return out
     b = Block(key)
     step("region", b.place_region)
@@ -3750,6 +3790,7 @@ def build_block(args):
     problems += step("curios", b.place_curios)
     problems += step("adventures", b.place_adventure_doors)
     if os.environ.get("REALM_TIMES"):
+        # what each step took, and the most memory the process had held by the end of it
         print(f"{key}: " + ", ".join(took), file=sys.stderr)
     if preview_dir:
         pads = [c for g in b.plan.gates_of(key) + b.door_gates() for c in map_audit.pad_cells(g)]
@@ -3758,7 +3799,10 @@ def build_block(args):
         b.audit.picture(os.path.join(preview_dir, f"{key}_audit.png"), scale=2)
     line = f"realm/{key}.json: {b.stats()}; region {b.made_in:.0f}s, {lights} things along its ways, {props} props, " \
            f"{filled} cells filled, {time.time() - t0:.0f}s"
-    return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True),
+    # (its cells go back to whoever asked deflated, a megabyte or so where a block four times as wide is nine:
+    # the world is never held whole: `World`)
+    return dict(key=key, cells=zlib.compress(b"".join(b.grid), 1), w=b.w, h=b.h, open=b.open_cells(),
+        spawns=b.spawns, region=b.region(apron=True),
         name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
         camps=b.camps, npcs=b.npcs, chests=b.chests, doors=b.door_gates(apron=True), wonders=b.wonders, landmarks=b.landmarks)
@@ -3809,10 +3853,10 @@ def plan_block(args):
             elif k == LAKE:
                 c = (230, 90, 40) if b.grid[gy][gx] == LAVA else (70, 150, 230)
             else:
-                name = b.own[gy][gx]["key"]
+                name = b.lands[b.own[gy][gx]]["key"]
                 c = AREA_COLOURS[names.index(name) % len(AREA_COLOURS)]
                 count[name] += 1
-                if b.land[gy][gx] is not b.own[gy][gx]:
+                if b.land[gy][gx] != b.own[gy][gx]:
                     c = tuple(int(v * 0.8) for v in c)      # the next zone's land coming in
             px[gx, gy] = c
     for river in b.plan.rivers[key]:
@@ -3852,7 +3896,7 @@ def plan_pictures(keys, jobs, out_dir):
     world = Image.new("RGB", ((X1 - X0) // 3, (Y1 - Y0) // 3), (20, 20, 24))
     for d in done:
         print(d["line"])
-    for d in reversed(done):        # (the first zone's where two zones' margins meet: `the_world`)
+    for d in reversed(done):        # (the first zone's where two zones' margins meet: `World.box`)
         img = Image.open(d["path"]).resize((d["w"] // 3, d["h"] // 3))
         world.paste(img, ((d["origin"][0] - X0) // 3, (d["origin"][1] - Y0) // 3))
     world.save(os.path.join(out_dir, "world_plan.png"))
@@ -3860,8 +3904,8 @@ def plan_pictures(keys, jobs, out_dir):
 
 def zone_json(block, world):
     """A zone's map: its block, and round it its apron, APRON cells of whatever the world has past
-    each line the block ends on (`world`: every cell of the world, None where this run made none).
-    The apron is there to be seen from the zone's side of its borders, so that the land goes on
+    each line the block ends on (`world`: the blocks this run made, side by side: `World`; the deep sea
+    where it made none). The apron is there to be seen from the zone's side of its borders, so that the land goes on
     past them and a gate is a way through and not the world's edge; nobody stands on it or
     shoots over it (`bounds`: the zone's own ground, which is all the game takes as there:
     WorldData.playable). Everything in the map's own coordinates, which begin at the apron's corner;
@@ -3869,7 +3913,7 @@ def zone_json(block, world):
     zones are added: a zone west of the Tundra's column begins below nought), which is what lines two
     zones up now that no file is the whole world (map_audit.world_origin, WorldMapsTest).
     Its own ground is its block's, cell for cell: where its sea's margin and another zone's meet at the
-    corner of an empty cell, each zone's map has its own and the world the first's (`the_world`).
+    corner of an empty cell, each zone's map has its own and the world the first's (`World.box`).
     Its cells are written packed (map_audit.layer_of: a byte a cell, deflated), a ninth of a byte a cell
     where a grid of numbers is two and a half."""
     key = block["key"]
@@ -3877,15 +3921,7 @@ def zone_json(block, world):
     bx0, by0 = p.origin(key)
     zx0, zy0, zx1, zy1 = p.zone_box(key)
     w, h = p.zone_size(key)
-    grid = block["grid"]
-    rows = []
-    for y in range(zy0, zy1):
-        row = []
-        own = grid[y - by0] if by0 <= y < by0 + h else None
-        for x in range(zx0, zx1):
-            t = own[x - bx0] if own is not None and bx0 <= x < bx0 + w else world[y - Y0][x - X0]
-            row.append(DEEP if t is None else t)
-        rows.append(row)
+    rows = world.box(zx0, zy0, zx1, zy1, own=key)
     return {
         "name": block["name"],
         "background": block["background"],
@@ -3910,36 +3946,83 @@ def zone_json(block, world):
     }
 
 
-def the_world(blocks):
-    """The world: the blocks side by side, in the world's cells from (X0, Y0) (None wherever this run
-    made none: an empty cell of the grid, or a zone `--only` left out). Held here only: what each zone's
-    apron is cut from (`zone_json`), and what `--preview` draws whole; no file is it. Where two zones' margins of sea
-    meet (each beside the same empty cell, one along its side and one along the next: the cell's
-    corner), the world has the first's, in REGIONS' order: the older zone's is the world's as it was,
-    and each zone's map has its own (`zone_json`)."""
-    world = [[None] * (X1 - X0) for _ in range(Y1 - Y0)]
-    for b in reversed(blocks):
-        x0, y0 = plan().origin(b["key"])
-        for y, row in enumerate(b["grid"]):
-            world[y0 - Y0 + y][x0 - X0:x0 - X0 + len(row)] = row
-    return world
+class World:
+    """The world as a run made it: its blocks side by side (an empty cell of the grid, or a zone `--only`
+    left out, the deep sea). What each zone's apron is cut from (`zone_json`), and what `--preview` draws
+    whole; no file is it, **and nothing holds it whole**: each block's cells are kept as its process handed
+    them back, deflated, and the few a zone's map needs (its own, and a strip of each block beside it) are
+    opened as they are asked for. A world of blocks four times as wide is 130 million cells: held whole, a list
+    a row as it was, it was a gigabyte of the process that only had to cut the aprons
+    (plans/mmo-bigger-world-4-generator.md). Where two zones' margins of sea meet (each beside the same empty
+    cell, one along its side and one along the next: the cell's corner), the world has the first's, in the
+    order they were made (REGIONS'): the older zone's is the world's as it was, and each zone's map has its
+    own (`zone_json`)."""
+
+    KEPT = 4        # this many blocks' cells are kept open at once
+
+    def __init__(self, blocks):
+        p = plan()
+        self.blocks = {b["key"]: b for b in blocks}
+        self.spans = {b["key"]: p.origin(b["key"]) + (b["w"], b["h"]) for b in blocks}
+        self._open = {}
+
+    def rows(self, key):
+        """A block's cells, a row of bytes a row."""
+        rows = self._open.pop(key, None)
+        if rows is None:
+            b = self.blocks[key]
+            cells, w = memoryview(zlib.decompress(b["cells"])), b["w"]
+            rows = [cells[i:i + w] for i in range(0, len(cells), w)]
+            while len(self._open) >= self.KEPT:
+                self._open.pop(next(iter(self._open)))
+        self._open[key] = rows
+        return rows
+
+    def box(self, x0, y0, x1, y1, own=None, step=1):
+        """The world's cells from (x0, y0) to (x1, y1), a row of bytes a row (with `step`, every so many of
+        them each way: a picture's): of two blocks that both have a cell the first's in the order they were
+        made, and `own`'s before any other's."""
+        out = [bytearray([DEEP]) * len(range(x0, x1, step)) for _ in range(y0, y1, step)]
+        for key in [k for k in reversed(list(self.blocks)) if k != own] + ([own] if own else []):
+            bx, by, bw, bh = self.spans[key]
+            ax0, ay0, ax1, ay1 = max(x0, bx), max(y0, by), min(x1, bx + bw), min(y1, by + bh)
+            # (the first cell of the block's that is one of those asked for, each way)
+            ax0 += (x0 - ax0) % step
+            ay0 += (y0 - ay0) % step
+            if ax0 >= ax1 or ay0 >= ay1:
+                continue
+            rows = self.rows(key)
+            for y in range(ay0, ay1, step):
+                part = rows[y - by][ax0 - bx:ax1 - bx:step]
+                out[(y - y0) // step][(ax0 - x0) // step:(ax0 - x0) // step + len(part)] = part
+        return out
+
+    def open_cells(self):
+        """How many of the world's cells are open ground: each block's, less whatever of it lies under a
+        block made before it."""
+        n = sum(b["open"] for b in self.blocks.values())
+        keys = list(self.blocks)
+        for j, key in enumerate(keys):
+            bx, by, bw, bh = self.spans[key]
+            under = set()
+            for other in keys[:j]:
+                ox, oy, ow, oh = self.spans[other]
+                under.update((x, y) for y in range(max(by, oy), min(by + bh, oy + oh)) for x in range(max(bx, ox), min(bx + bw, ox + ow)))
+            if under:
+                rows = self.rows(key)
+                n -= sum(1 for (x, y) in under if rows[y - by][x - bx] in WALKABLE)
+        return n
 
 
 def empty_cells_at_sea(world):
-    """A whole run's world: every cell of a zone's block made, and the empty cells of the grid (and
-    the sea's margin beside them that no zone has) laid as the deep sea. Its faults."""
+    """A whole run's world: every cell of a zone's block made (the empty cells of the grid, and the sea's
+    margin beside them that no zone has, are the deep sea: `World.box`). Its faults."""
     problems = []
-    for y, line in enumerate(world):
-        for x, t in enumerate(line):
-            if t is not None:
-                continue
-            # the block this cell is in, the margin round the grid counted as the block beside it
-            col = min(COLS[1], max(COLS[0], (x + X0 - MARGIN) // BLOCK))
-            row = min(ROWS[1], max(ROWS[0], (y + Y0 - MARGIN) // BLOCK))
-            if (col, row) in BY_CELL:
-                problems.append(f"the cell ({x},{y}) of the world is in {BY_CELL[(col, row)]['key']}'s block and was never made")
-                return problems
-            line[x] = DEEP
+    for spec in REGIONS:
+        key = spec["key"]
+        x0, y0, x1, y1 = span_of(spec)
+        if world.spans.get(key) != (x0, y0, x1 - x0, y1 - y0):
+            problems.append(f"{key}'s block was never made, or not all of it: the cells from ({x0},{y0}) to ({x1},{y1}) of the world")
     return problems
 
 
@@ -3976,12 +4059,10 @@ def preview(grid, spawns, path, pads=(), camps=(), chests=(), npcs=(), sights=()
         colours.setdefault(t, c)
     colours.update(places.BUILDING_COLOURS)
     h, w = len(grid), len(grid[0])
-    img = Image.new("RGB", (w, h))
+    img = Image.frombytes("P", (w, h), b"".join(bytes(row) for row in grid))
+    img.putpalette([v for t in range(256) for v in colours.get(t, (255, 0, 255))])
+    img = img.convert("RGB")
     px = img.load()
-    for y in range(h):
-        row = grid[y]
-        for x in range(w):
-            px[x, y] = colours.get(row[x], (255, 0, 255)) if row[x] is not None else (20, 20, 24)
     for (x, y) in pads:
         px[x, y] = (230, 40, 200)
     for (x, y) in spawns:
@@ -4061,7 +4142,7 @@ def main():
         problems += b["problems"]
     print(f"{len(blocks)} zones made and checked in {time.time() - t0:.0f}s")
     by_key = {b["key"]: b for b in blocks}
-    world = the_world(blocks)
+    world = World(blocks)
     if args.only:
         for p in problems:
             print(f"  PROBLEM: {p}")
@@ -4077,13 +4158,13 @@ def main():
     if len(hubs) != 1:
         problems.append(f"{len(hubs)} hubs: there must be one, where everyone arrives")
     W, H = X1 - X0, Y1 - Y0
-    walk = sum(1 for row in world for t in row if t in WALKABLE)
+    walk = world.open_cells()
     print(f"the world: {W}x{H}, {walk} open cells ({100.0 * walk / (W * H):.0f}%), "
           f"{len(REGIONS)} regions, {len(spawns)} spawns")
     for p in problems:
         print(f"  PROBLEM: {p}")
     if args.preview:
-        preview(world, spawns, os.path.join(args.preview, "the_realm.png"))
+        preview(world.box(X0, Y0, X1, Y1), spawns, os.path.join(args.preview, "the_realm.png"))
     if problems:
         sys.exit(1)
     if not args.check:

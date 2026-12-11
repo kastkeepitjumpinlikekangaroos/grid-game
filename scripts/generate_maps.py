@@ -4,6 +4,7 @@
     python3 scripts/generate_maps.py            # writes the maps
     python3 scripts/generate_maps.py --check    # only checks them, writes nothing
     python3 scripts/generate_maps.py --preview /tmp/maps   # also a top-down picture of each
+    python3 scripts/generate_maps.py --out /tmp/maps       # writes them there, not into worlds/ (scripts/realm_same.sh)
 
 No dependencies; --preview needs Pillow.
 
@@ -1500,6 +1501,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="check the maps, write nothing")
     ap.add_argument("--preview", help="also write a top-down picture of each map here")
+    ap.add_argument("--out", help="where to write the maps: worlds/ by default")
     args = ap.parse_args()
     failed = False
     for make in MAPS:
@@ -1515,7 +1517,8 @@ def main():
             # and where it is tight, if anywhere: scripts/map_audit.py's picture of it
             map_audit.Audit(m.grid, m.spawns).picture(os.path.join(args.preview, m.filename.replace(".json", "_audit.png")))
         if not args.check and not problems:
-            path = os.path.join(ROOT, "worlds", m.filename)
+            path = os.path.join(args.out or os.path.join(ROOT, "worlds"), m.filename)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w") as f:
                 json.dump(m.to_json(), f, indent=2)
                 f.write("\n")

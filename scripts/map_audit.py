@@ -133,6 +133,13 @@ cells may be written either of the two ways the game reads (WorldLoader.parseLay
 A zone's file also says where its map lies in the world (`origin`: its corner in the generator's own
 cells, which never move as zones are added), which is what lines two zones up across the line between
 them (`world_origin`, `pair_problems`) now that no file is the whole world.
+
+**A set of a map's cells is rows of bits** (`bits_of`, `Cells`; below, *a map's cells as rows of bits*):
+the open ground, the spine, the roomy ground, the lanes, what a walk reaches, each a list of ints, one a
+row, and everything that looks at every cell looks at a row at a time (`shrink`, `grow`, `flood`,
+`pieces_of`, `rings`). An `Audit`'s sets answer as the sets of (x, y) they stand for (`(x, y) in
+audit.roomy`, `len(audit.tight)`), and a piece of ground is still a list of (x, y) (`audit.cut_off`,
+`components`). scripts/generate_realm.py asks its own questions of a block the same way.
 """
 
 import argparse
@@ -560,7 +567,7 @@ def wonder_problems(rows, regions, wonders, landmarks, index=None):
             if not (0 <= x < w and 0 <= y < h) or rows[y][x] not in WALKABLE:
                 out.append(f"{at}: the cell ({x},{y}) it passes over is not open ground")
                 break
-    bare = sum(1 for y in range(h) for x in range(w) if rows[y][x] == FOOTING and (x, y) not in stood)
+    bare = sum(row.count(FOOTING) for row in rows) - sum(1 for (x, y) in stood if 0 <= x < w and 0 <= y < h and rows[y][x] == FOOTING)
     if bare:
         out.append(f"{bare} cells of footing with no landmark standing on them")
     return out
@@ -582,25 +589,23 @@ def side_of(gate, w, h):
     return sides[0] if len(sides) == 1 else None
 
 
-def on_side(x, y, side, w, h):
-    return {"west": x == 0, "east": x == w - 1, "north": y == 0, "south": y == h - 1}[side]
+def _without(bits, w, h, pads):
+    """Rows of bits with the pads' cells taken out."""
+    for (x, y) in pads:
+        if 0 <= x < w and 0 <= y < h:
+            bits[y] &= ~(1 << x)
+    return bits
 
 
 def walked(rows, spawns, pads):
     """The ground a walk from the first spawn point on open ground (and on no pad) reaches, past no
-    pad: a set of cells, or None if no spawn point is on open ground."""
+    pad: a set of cells (`Cells`), or None if no spawn point is on open ground."""
     h, w = len(rows), len(rows[0])
     start = next(((x, y) for (x, y) in spawns if 0 <= x < w and 0 <= y < h and rows[y][x] in WALKABLE and (x, y) not in pads), None)
     if start is None:
         return None
-    seen, stack = {start}, [start]
-    while stack:
-        x, y = stack.pop()
-        for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= p[0] < w and 0 <= p[1] < h and p not in seen and p not in pads and rows[p[1]][p[0]] in WALKABLE:
-                seen.add(p)
-                stack.append(p)
-    return seen
+    ground = _without(bits_of(rows), w, h, pads)
+    return Cells(flood(ground, w, {start[1]: 1 << start[0]}, diagonal=False), w)
 
 
 def walked_onto(seen, gate):
@@ -610,18 +615,12 @@ def walked_onto(seen, gate):
 
 def shot_from(rows, seen, pads):
     """Every cell a shot from the ground `seen` flies to: over whatever a shot flies over, corner to
-    corner too, past no pad."""
+    corner too, past no pad (`Cells`)."""
     h, w = len(rows), len(rows[0])
-    flown, stack = set(seen), list(seen)
-    while stack:
-        x, y = stack.pop()
-        for oy in (-1, 0, 1):
-            for ox in (-1, 0, 1):
-                p = (x + ox, y + oy)
-                if 0 <= p[0] < w and 0 <= p[1] < h and p not in flown and p not in pads and rows[p[1]][p[0]] in SHOT_THROUGH:
-                    flown.add(p)
-                    stack.append(p)
-    return flown
+    flown = _without(bits_of(rows, SHOT_THROUGH), w, h, pads)
+    # (the ground it is shot from is shot over, whatever lies on it)
+    flown = [f | s for (f, s) in zip(flown, seen.bits)]
+    return Cells(flood(flown, w, {y: r for y, r in enumerate(seen.bits) if r}, diagonal=True), w)
 
 
 def gate_problems(rows, spawns, gates, roomy=None):
@@ -663,7 +662,7 @@ def gate_problems(rows, spawns, gates, roomy=None):
     seen = walked(rows, spawns, pads)
     if seen is None:
         return out + ["no spawn point on open ground to walk from"]
-    leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    leaks = seen.on_edge()
     if leaks:
         out.append(f"{len(leaks)} cells of the map's edge are walked to past the pads, e.g. {leaks[:4]}")
     for gate in gates:
@@ -673,8 +672,7 @@ def gate_problems(rows, spawns, gates, roomy=None):
             out.append(f"gate {gate['name']}: its pad can't be walked onto from the zone's ground")
     # Shot: from that ground, over whatever a shot flies over, corner to corner too, past no pad,
     # to no cell of an edge a gate lies against
-    flown = shot_from(rows, seen, pads)
-    shot = sorted(p for p in flown if any(on_side(p[0], p[1], s, w, h) for s in cut))
+    shot = shot_from(rows, seen, pads).on_edge(cut)
     if shot:
         out.append(f"{len(shot)} cells of an edge the zone shares with a neighbour can be shot to past the pads, e.g. {shot[:4]}")
     return out
@@ -901,13 +899,13 @@ def _room_problems(zone, rows, spawns, gates, regions, roomy, others, back, pad_
     if seen is None:
         out.append("no spawn point on open ground to walk from")
         return (None, out) if seen_too else out
-    leaks = sorted(p for p in seen if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    leaks = seen.on_edge()
     if leaks:
         out.append(f"{len(leaks)} cells of the map's edge are walked to past its door, e.g. {leaks[:4]}")
     for g in doors:
         if not walked_onto(seen, g):
             out.append(f"its door out: its pad can't be walked onto from {floor}")
-    shot = sorted(p for p in shot_from(rows, seen, pads) if p[0] in (0, w - 1) or p[1] in (0, h - 1))
+    shot = shot_from(rows, seen, pads).on_edge()
     if shot:
         out.append(f"{len(shot)} cells of the map's edge can be shot to past its door, e.g. {shot[:4]}")
     # Its region is its floor, all of it; its spawn points are spread over it
@@ -978,83 +976,304 @@ def save(path, rows):
         f.write("\n")
 
 
-def open_blocks(walk, n):
-    """The cells whose n x n block (n odd, the cell in its middle) is all open ground."""
-    h, w = len(walk), len(walk[0])
-    k = n // 2
-    # a summed-area table of the blocked cells
-    sat = [[0] * (w + 1) for _ in range(h + 1)]
-    for y in range(h):
-        row, above, run = sat[y + 1], sat[y], 0
-        wy = walk[y]
-        for x in range(w):
-            run += 0 if wy[x] else 1
-            row[x + 1] = above[x + 1] + run
-    out = [[False] * w for _ in range(h)]
-    for y in range(k, h - k):
-        for x in range(k, w - k):
-            if walk[y][x]:
-                blocked = sat[y + k + 1][x + k + 1] - sat[y - k][x + k + 1] - sat[y + k + 1][x - k] + sat[y - k][x - k]
-                out[y][x] = blocked == 0
+# -- a map's cells as rows of bits -----------------------------------------------
+#
+# Everything here that looks at every cell of a map does it a row at a time. A set of a map's cells is a
+# list of ints, one a row, bit x of row y the cell (x, y): the open ground, the spine, the roomy ground,
+# what a walk reaches. The ground a block of open cells stands in is an AND of three rows and of a row
+# shifted against itself, what is within a step of it an OR, and a walk a row filled run by run (`flood`),
+# each a handful of operations on a whole row at once, where there was a tuple and a set's entry a cell. A
+# zone of the MMO's world four times as wide is nine million cells (plans/mmo-bigger-world-4-generator.md):
+# by cells its audit held a kilobyte a cell and took two thirds of the generator's time; by rows it is a
+# bit a cell and a set, and a twentieth of the time. What they answer is what the walks cell by cell
+# answered, on every map there is and on thousands made at random to have faults (2026-12-11).
+
+if hasattr(int, "bit_count"):
+    _count = int.bit_count
+else:                                       # (Python 3.9, the system's)
+    def _count(r):
+        return bin(r).count("1")
+
+_REV = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))      # a byte's bits turned end for end
+_TABLES = {}
+
+
+def _table(tiles):
+    """What bytes.translate turns a row of tiles' ids into: the digit 1 for each of `tiles`, 0 for any other."""
+    key = tiles if isinstance(tiles, frozenset) else frozenset(tiles)
+    t = _TABLES.get(key)
+    if t is None:
+        t = _TABLES[key] = bytes(49 if i in key else 48 for i in range(256))
+    return t
+
+
+def bits_of(rows, tiles=None):
+    """A map's rows (each a row of tiles' ids: a list, or bytes) as rows of bits: bit x of row y is set where
+    that cell is one of `tiles` (open ground, unless told otherwise)."""
+    tiles = WALKABLE if tiles is None else tiles
+    table = _table(tiles)
+    out = []
+    for row in rows:
+        try:
+            digits = bytes(row).translate(table)
+        except (ValueError, TypeError):     # an id past a byte, or a cell that is nothing (None)
+            digits = bytes(49 if t in tiles else 48 for t in row)
+        out.append(int(digits[::-1], 2))
     return out
+
+
+def cells_in(r):
+    """The x of each cell of a row of bits, the least first."""
+    digits = bin(r)[:1:-1]
+    x = digits.find("1")
+    while x >= 0:
+        yield x
+        x = digits.find("1", x + 1)
+
+
+class Cells:
+    """A set of a map's cells, kept as rows of bits (`bits`: bit x of row y the cell (x, y)), which answers
+    as the set of (x, y) it stands for: `(x, y) in cells`, `len(cells)`, a walk through it (a row at a time
+    from the top, each row from the left), whether it has any."""
+
+    __slots__ = ("bits", "w", "h", "_n")
+
+    def __init__(self, bits, w):
+        self.bits, self.w, self.h, self._n = bits, w, len(bits), None
+
+    def __contains__(self, p):
+        x, y = p
+        return 0 <= y < self.h and 0 <= x < self.w and (self.bits[y] >> x) & 1 == 1
+
+    def __len__(self):
+        if self._n is None:
+            self._n = sum(_count(r) for r in self.bits if r)
+        return self._n
+
+    def __bool__(self):
+        return any(self.bits)
+
+    def __iter__(self):
+        for y, r in enumerate(self.bits):
+            if r:
+                for x in cells_in(r):
+                    yield (x, y)
+
+    def on_edge(self, sides=("west", "east", "north", "south")):
+        """Its cells on the map's edge (on those sides of it), sorted."""
+        out = set()
+        if "north" in sides:
+            out.update((x, 0) for x in cells_in(self.bits[0]))
+        if "south" in sides:
+            out.update((x, self.h - 1) for x in cells_in(self.bits[-1]))
+        west, east = "west" in sides, "east" in sides
+        if west or east:
+            for y, r in enumerate(self.bits):
+                if west and r & 1:
+                    out.add((0, y))
+                if east and (r >> (self.w - 1)) & 1:
+                    out.add((self.w - 1, y))
+        return sorted(out)
+
+    @staticmethod
+    def of(cells):
+        """The set of these cells, each an (x, y) on the map (none below nought)."""
+        rows = {}
+        w = 1
+        for (x, y) in cells:
+            rows[y] = rows.get(y, 0) | (1 << x)
+            if x >= w:
+                w = x + 1
+        return Cells([rows.get(y, 0) for y in range(max(rows) + 1 if rows else 0)], w)
+
+
+def shrink(bits, k):
+    """The cells with a block of set cells 2k + 1 across round them, all of it on the map: rows of bits."""
+    h = len(bits)
+    out = [0] * h
+    for y in range(k, h - k):
+        v = bits[y]
+        for j in range(1, k + 1):
+            v &= bits[y - j] & bits[y + j]
+        if v:
+            r = v
+            for i in range(1, k + 1):
+                r &= (v >> i) & (v << i)
+            out[y] = r
+    return out
+
+
+def grow(bits, w, k):
+    """Every cell within k of a set cell (by the longer of the two ways), on the map: rows of bits."""
+    h = len(bits)
+    full = (1 << w) - 1
+    out = []
+    for y in range(h):
+        v = bits[y]
+        for j in range(1, k + 1):
+            if y >= j:
+                v |= bits[y - j]
+            if y + j < h:
+                v |= bits[y + j]
+        if v:
+            r = v
+            for i in range(1, k + 1):
+                r |= (v << i) | (v >> i)
+            v = r & full
+        out.append(v)
+    return out
+
+
+def _rev(r, nb):
+    """A row of bits turned end for end (in a field of nb bytes)."""
+    return int.from_bytes(r.to_bytes(nb, "little").translate(_REV), "big")
+
+
+def _flood(bits, back, nb, seeds, diagonal):
+    """What a walk over the set cells reaches from `seeds` ({row: bits}, each of them set cells): {row: bits}.
+    `back` is the rows turned end for end (`_rev`). A row is filled a run at a time: adding a run's seeds
+    to the run carries through it from the lowest of them to its top, and the same on the row turned round
+    fills it from the highest down to its foot."""
+    h = len(bits)
+    got = {}
+    pend = dict(seeds)
+    while pend:
+        y, s = pend.popitem()
+        m = bits[y]
+        have = got.get(y, 0)
+        s &= m & ~have
+        if not s:
+            continue
+        up = (((m + s) ^ m) | s) & m
+        mr, sr = back[y], _rev(s, nb)
+        f = up | _rev((((mr + sr) ^ mr) | sr) & mr, nb)
+        got[y] = have | f
+        if diagonal:
+            f |= (f << 1) | (f >> 1)
+        if y:
+            t = f & bits[y - 1] & ~got.get(y - 1, 0)
+            if t:
+                pend[y - 1] = pend.get(y - 1, 0) | t
+        if y + 1 < h:
+            t = f & bits[y + 1] & ~got.get(y + 1, 0)
+            if t:
+                pend[y + 1] = pend.get(y + 1, 0) | t
+    return got
+
+
+def flood(bits, w, seeds, diagonal=False):
+    """What a walk over the set cells reaches from `seeds` ({row: bits}), a step to a side at a time, or
+    corner to corner too (`diagonal`): rows of bits."""
+    nb = (w + 7) // 8
+    got = _flood(bits, [_rev(r, nb) if r else 0 for r in bits], nb, {y: s & bits[y] for y, s in seeds.items()}, diagonal)
+    return [got.get(y, 0) for y in range(len(bits))]
+
+
+def pieces_of(bits, w, diagonal=True, biggest=False):
+    """The joined-up pieces of a set of cells, the biggest first: each (how many cells, {row: its bits}). Of
+    two as big, the one whose first cell comes first, a row at a time from the top. With `biggest`, the
+    biggest alone (a list of one, or none), found without walking every piece where one is most of the set."""
+    nb = (w + 7) // 8
+    back = [_rev(r, nb) if r else 0 for r in bits]
+    left = list(bits)
+    rest = sum(_count(r) for r in bits if r) if biggest else 0
+    out = []
+    best = (0, None)
+    for y in range(len(left)):
+        while left[y]:
+            got = _flood(bits, back, nb, {y: left[y] & -left[y]}, diagonal)
+            n = 0
+            for yy, b in got.items():
+                left[yy] &= ~b
+                n += _count(b)
+            if biggest:
+                rest -= n
+                if n > best[0]:
+                    best = (n, got)
+                if best[0] >= rest:
+                    return [best]
+            else:
+                out.append((n, got))
+    if biggest:
+        return [best] if best[0] else []
+    out.sort(key=lambda p: -p[0])
+    return out
+
+
+def cells_of_piece(got):
+    """A piece's cells ({row: bits}, as `pieces_of` gives it) as a list of (x, y)."""
+    return [(x, y) for y in sorted(got) for x in cells_in(got[y])]
 
 
 def components(cells, diagonal=True):
-    """The connected pieces of a set of cells, biggest first."""
-    steps = ((1, 0), (-1, 0), (0, 1), (0, -1)) + (((1, 1), (1, -1), (-1, 1), (-1, -1)) if diagonal else ())
-    left = set(cells)
-    out = []
-    while left:
-        start = left.pop()
-        piece, stack = [start], [start]
-        while stack:
-            x, y = stack.pop()
-            for (ox, oy) in steps:
-                p = (x + ox, y + oy)
-                if p in left:
-                    left.remove(p)
-                    piece.append(p)
-                    stack.append(p)
-        out.append(piece)
-    out.sort(key=len, reverse=True)
-    return out
+    """The connected pieces of a set of cells (a `Cells`, or any (x, y)s), biggest first: each a list of
+    (x, y)."""
+    if not isinstance(cells, Cells):
+        cells = Cells.of(cells)
+    return [cells_of_piece(got) for (_, got) in pieces_of(cells.bits, cells.w, diagonal)]
 
 
-def reach(walk, n):
-    """What a player keeping n cells of open ground round them can reach: the biggest joined-up
-    piece of the n-spine, and every cell within its blocks. Returns (ground, spine pieces)."""
-    h, w = len(walk), len(walk[0])
-    spine = open_blocks(walk, n)
-    pieces = components([(x, y) for y in range(h) for x in range(w) if spine[y][x]])
-    ground = set()
+def rings(bits, w, limit):
+    """How many rings out from the nearest set cell each cell of the map is (a walk of eight ways out from
+    them, a ring at a time), as far as `limit`, and `limit` for every cell further than that: rows of bytes."""
+    if not 0 < limit < 256:
+        raise ValueError(f"rings counted to {limit}: a byte a cell holds 1 to 255")
+    h = len(bits)
+    full = (1 << w) - 1
+    ones = bytes(1 if c == 49 else 0 for c in range(256))
+    # how many of the first `limit` rings' discs each cell is in, a byte a cell: a cell k rings out is in
+    # every disc from the k-th on
+    held = [0] * h
+    disc = list(bits)
+    for k in range(limit):
+        if k:
+            grown = []
+            for y in range(h):
+                v = disc[y]
+                if y:
+                    v |= disc[y - 1]
+                if y + 1 < h:
+                    v |= disc[y + 1]
+                grown.append((v | (v << 1) | (v >> 1)) & full if v else 0)
+            disc = grown
+        for y in range(h):
+            r = disc[y]
+            if r:
+                held[y] += int.from_bytes(bin(r)[2:].encode().translate(ones), "big")
+    far = bytes(limit - c if c <= limit else 0 for c in range(256))
+    return [bytearray(n.to_bytes(w, "little").translate(far)) for n in held]
+
+
+def open_blocks(walk, n):
+    """The cells whose n x n block (n odd, the cell in its middle) is all open ground: `walk` the open
+    ground as rows of bits (`bits_of`), and so is what is returned."""
+    return shrink(walk, n // 2)
+
+
+def _reach(walk, w, n):
+    """What a player keeping n cells of open ground round them can reach: the biggest joined-up piece of
+    the n-spine, and every cell within its blocks. Rows of bits, of rows of bits."""
     k = n // 2
-    if pieces:
-        for (x, y) in pieces[0]:
-            for oy in range(-k, k + 1):
-                for ox in range(-k, k + 1):
-                    ground.add((x + ox, y + oy))
-    return ground, pieces
+    core = [0] * len(walk)
+    for (_, got) in pieces_of(shrink(walk, k), w, biggest=True):
+        for y, r in got.items():
+            core[y] = r
+    return grow(core, w, k)
 
 
-def walkable(rows):
-    return [[t in WALKABLE for t in row] for row in rows]
+def reach(rows, n):
+    """What a player keeping n cells of open ground round them can reach on a map (`rows` of tiles): a
+    `Cells`."""
+    w = len(rows[0])
+    return Cells(_reach(bits_of(rows), w, n), w)
 
 
 def narrow_cells(rows):
     """The open cells with no ROOM x ROOM block of open ground round them, anywhere on the map."""
-    walk = walkable(rows)
-    h, w = len(rows), len(rows[0])
-    spine = open_blocks(walk, ROOM)
+    walk = bits_of(rows)
     k = ROOM // 2
-    near = [[False] * w for _ in range(h)]
-    for y in range(k, h - k):
-        row = spine[y]
-        for x in range(k, w - k):
-            if row[x]:
-                for yy in range(y - k, y + k + 1):
-                    for xx in range(x - k, x + k + 1):
-                        near[yy][xx] = True
-    return [(x, y) for y in range(h) for x in range(w) if walk[y][x] and not near[y][x]]
+    near = grow(shrink(walk, k), len(rows[0]), k)
+    return [(x, y) for y, (a, b) in enumerate(zip(walk, near)) if a & ~b for x in cells_in(a & ~b)]
 
 
 def fill_tight(rows):
@@ -1066,6 +1285,7 @@ def fill_tight(rows):
     narrow. Returns how many cells it filled. It does not join anything up: ground that was
     reached only through a gap is left cut off, for the map's checks to refuse."""
     filled = 0
+    h, w = len(rows), len(rows[0])
     while True:
         narrow = narrow_cells(rows)
         if not narrow:
@@ -1073,11 +1293,12 @@ def fill_tight(rows):
         changes = {}
         for (x, y) in narrow:
             count = {}
-            for oy in (-1, 0, 1):
-                for ox in (-1, 0, 1):
-                    yy, xx = y + oy, x + ox
-                    if 0 <= yy < len(rows) and 0 <= xx < len(rows[0]) and rows[yy][xx] not in WALKABLE:
-                        count[rows[yy][xx]] = count.get(rows[yy][xx], 0) + 1
+            for yy in (y - 1, y, y + 1):
+                if 0 <= yy < h:
+                    row = rows[yy]
+                    for xx in (x - 1, x, x + 1):
+                        if 0 <= xx < w and row[xx] not in WALKABLE:
+                            count[row[xx]] = count.get(row[xx], 0) + 1
             if count:
                 changes[(x, y)] = min(count, key=lambda t: (-count[t], t))
         if not changes:
@@ -1090,11 +1311,9 @@ def fill_tight(rows):
 def spine_pieces(rows, n):
     """The n-spine in joined-up pieces, biggest first, and what each reaches: every cell of its
     cells' n x n blocks."""
-    walk = walkable(rows)
-    h, w = len(rows), len(rows[0])
-    spine = open_blocks(walk, n)
-    pieces = components([(x, y) for y in range(h) for x in range(w) if spine[y][x]])
     k = n // 2
+    w = len(rows[0])
+    pieces = components(Cells(shrink(bits_of(rows), k), w))
     reaches = []
     for piece in pieces:
         r = set()
@@ -1161,7 +1380,7 @@ def widen_necks(rows, n, least):
         for i in range(1, len(reaches)):
             if len(reaches[i]) < least:
                 continue
-            for (x, y) in reaches[i]:
+            for (x, y) in sorted(reaches[i]):     # (in an order of its own: the last to open a corner says what ground it is)
                 if any(p in reaches[0] for p in ((x, y), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
                     for oy in (-1, 0, 1):
                         for ox in (-1, 0, 1):
@@ -1176,25 +1395,37 @@ def widen_necks(rows, n, least):
     return opened
 
 
+def _cover_round(rows, piece, corners):
+    """What a piece of ground is to become: the tile most of the cover beside its cells is (a step to a
+    side, or corner to corner too; the lowest id of them on a tie), or None with none beside it. A cell
+    past the map's edge is nobody's cover."""
+    h, w = len(rows), len(rows[0])
+    steps = ((1, 0), (-1, 0), (0, 1), (0, -1)) + (((1, 1), (1, -1), (-1, 1), (-1, -1)) if corners else ())
+    count = {}
+    for (x, y) in piece:
+        for (ox, oy) in steps:
+            xx, yy = x + ox, y + oy
+            if 0 <= xx < w and 0 <= yy < h:
+                t = rows[yy][xx]
+                if t not in WALKABLE:
+                    count[t] = count.get(t, 0) + 1
+    return min(count, key=lambda t: (-count[t], t)) if count else None
+
+
 def fill_stranded(rows, most):
     """Open ground a walk can't reach from the biggest piece of it, in pieces of `most` cells or
     fewer, becomes the cover round it. Returns how many cells it filled."""
-    h, w = len(rows), len(rows[0])
-    pieces = components([(x, y) for y in range(h) for x in range(w) if rows[y][x] in WALKABLE], diagonal=False)
     filled = 0
-    for piece in pieces[1:]:
-        if len(piece) > most:
+    for (n, got) in pieces_of(bits_of(rows), len(rows[0]), diagonal=False)[1:]:
+        if n > most:
             continue
-        count = {}
-        for (x, y) in piece:
-            for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                t = rows[y + oy][x + ox]
-                if t not in WALKABLE:
-                    count[t] = count.get(t, 0) + 1
-        t = min(count, key=lambda t: (-count[t], t))
+        piece = cells_of_piece(got)
+        t = _cover_round(rows, piece, corners=False)
+        if t is None:
+            continue
         for (x, y) in piece:
             rows[y][x] = t
-        filled += len(piece)
+        filled += n
     return filled
 
 
@@ -1202,27 +1433,20 @@ def fill_side_rooms(rows, most):
     """Ground with room in it that is still not roomy: joined to the rest only past two corners
     (a squeeze on a diagonal, which leaves no cell narrow), or not at all. In pieces of `most`
     cells or fewer it becomes the cover round it. Returns how many cells it filled."""
-    walk = walkable(rows)
-    h, w = len(rows), len(rows[0])
-    roomy, _ = reach(walk, ROOM)
-    apart = [(x, y) for y in range(h) for x in range(w) if walk[y][x] and (x, y) not in roomy]
+    w = len(rows[0])
+    walk = bits_of(rows)
+    apart = [a & ~b for (a, b) in zip(walk, _reach(walk, w, ROOM))]
     filled = 0
-    for piece in components(apart, diagonal=False):
-        if len(piece) > most:
+    for (n, got) in pieces_of(apart, w, diagonal=False):
+        if n > most:
             continue
-        count = {}
-        for (x, y) in piece:
-            for oy in (-1, 0, 1):
-                for ox in (-1, 0, 1):
-                    t = rows[y + oy][x + ox]
-                    if t not in WALKABLE:
-                        count[t] = count.get(t, 0) + 1
-        if not count:
+        piece = cells_of_piece(got)
+        t = _cover_round(rows, piece, corners=True)
+        if t is None:
             continue
-        t = min(count, key=lambda t: (-count[t], t))
         for (x, y) in piece:
             rows[y][x] = t
-        filled += len(piece)
+        filled += n
     return filled
 
 
@@ -1249,44 +1473,89 @@ def repair(rows):
     return opened, filled
 
 
+def _lone(walk, w):
+    """The cells of cover that stand alone: in a piece of LONE cells or fewer, touching no other, corner to
+    corner. Rows of bits, of the open ground's."""
+    h = len(walk)
+    full = (1 << w) - 1
+    cover = [~r & full for r in walk]
+    if LONE != 2:
+        out = [0] * h
+        for (n, got) in pieces_of(cover, w):
+            if n <= LONE:
+                for y, r in got.items():
+                    out[y] |= r
+        return out
+    # by itself (no cover in the eight cells round it), or one of two side by side or corner to corner
+    # (each the only cover round the other)
+    alone, paired = [0] * h, [0] * h
+    for y in range(h):
+        c = cover[y]
+        if not c:
+            continue
+        a = cover[y - 1] if y else 0
+        b = cover[y + 1] if y + 1 < h else 0
+        some = more = 0
+        for v in (a << 1, a, a >> 1, c << 1, c >> 1, b << 1, b, b >> 1):
+            more |= some & v
+            some |= v
+        alone[y] = c & ~some
+        paired[y] = c & some & ~more
+    out = []
+    for y in range(h):
+        s = paired[y]
+        if s:
+            a = paired[y - 1] if y else 0
+            b = paired[y + 1] if y + 1 < h else 0
+            s &= (a << 1) | a | (a >> 1) | (s << 1) | (s >> 1) | (b << 1) | b | (b >> 1)
+        out.append(alone[y] | s)
+    return out
+
+
 class Audit:
+    """A map held to the rules (the module's docstring): its open ground, the roomy ground, the lanes, and
+    what is left over, each a set of cells (`Cells`), and `cut_off`, the pieces of ground behind a choke, each
+    a list of (x, y)."""
+
     def __init__(self, rows, spawns):
         self.rows, self.spawns = rows, spawns
         h, w = len(rows), len(rows[0])
-        self.walk = walk = walkable(rows)
-        self.open = {(x, y) for y in range(h) for x in range(w) if walk[y][x]}
-        self.roomy, _ = reach(walk, ROOM)
+        walk = bits_of(rows)
+        self.open = Cells(walk, w)
+        roomy = _reach(walk, w, ROOM)
+        self.roomy = Cells(roomy, w)
         # the lanes are measured with the lone props taken away
-        without = [list(row) for row in walk]
-        for piece in components([(x, y) for y in range(h) for x in range(w) if not walk[y][x]]):
-            if len(piece) <= LONE:
-                for (x, y) in piece:
-                    without[y][x] = True
-        self.lanes, _ = reach(without, LANE)
-        self.tight = self.open - self.roomy
+        lanes = _reach([a | b for (a, b) in zip(walk, _lone(walk, w))], w, LANE)
+        self.lanes = Cells(lanes, w)
+        tight = [a & ~b for (a, b) in zip(walk, roomy)]
+        self.tight = Cells(tight, w)
         # one wide: no 2x2 of open ground holds the cell
-        def in_square(x, y):
-            for (ox, oy) in ((0, 0), (-1, 0), (0, -1), (-1, -1)):
-                if all((x + ox + i, y + oy + j) in self.open for i in (0, 1) for j in (0, 1)):
-                    return True
-            return False
-        self.one_wide = {p for p in self.tight if not in_square(*p)}
+        one_wide = []
+        below = 0
+        for y in range(h):
+            t = tight[y]
+            if t:
+                r = walk[y]
+                above = (r & (r >> 1) & walk[y + 1] & (walk[y + 1] >> 1)) if y + 1 < h else 0
+                if y:
+                    below = walk[y - 1] & (walk[y - 1] >> 1) & r & (r >> 1)
+                else:
+                    below = 0
+                t &= ~(above | (above << 1) | below | (below << 1))
+            one_wide.append(t)
+        self.one_wide = Cells(one_wide, w)
         # ground off the lanes, in pieces: a big piece is somewhere only a choke leads to
-        self.off_lanes = components(self.open - self.lanes, diagonal=False)
-        self.cut_off = [p for p in self.off_lanes if len(p) > ALCOVE]
+        self._off = pieces_of([a & ~b for (a, b) in zip(walk, lanes)], w, diagonal=False)
+        self.cut_off = [cells_of_piece(got) for (n, got) in self._off if n > ALCOVE]
         # open ground a walk can't reach from the roomy ground at all
-        seen, stack = set(), []
-        if self.roomy & self.open:
-            start = min(self.roomy & self.open)
-            seen.add(start)
-            stack.append(start)
-        while stack:
-            x, y = stack.pop()
-            for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if p in self.open and p not in seen:
-                    seen.add(p)
-                    stack.append(p)
-        self.stranded = self.open - seen
+        start = next(({y: r & -r} for y, r in enumerate(roomy) if r), None)
+        seen = flood(walk, w, start) if start else [0] * h
+        self.stranded = Cells([a & ~b for (a, b) in zip(walk, seen)], w)
+
+    @property
+    def off_lanes(self):
+        """The ground off the lanes, in pieces, biggest first: each a list of (x, y)."""
+        return [cells_of_piece(got) for (_, got) in self._off]
 
     def problems(self):
         out = []
@@ -1304,7 +1573,7 @@ class Audit:
 
     def line(self):
         n = len(self.open)
-        off = sum(len(p) for p in self.off_lanes)
+        off = sum(k for (k, _) in self._off)
         return (f"{n} open, tight {len(self.tight)} ({100.0 * len(self.tight) / n:.2f}%, one wide {len(self.one_wide)}), "
                 f"off the {LANE}-lanes {off} ({100.0 * off / n:.1f}%) of which behind a choke "
                 f"{sum(len(p) for p in self.cut_off)} in {len(self.cut_off)} places")
@@ -1312,31 +1581,32 @@ class Audit:
     def picture(self, path, scale=5):
         from PIL import Image
         h, w = len(self.rows), len(self.rows[0])
-        img = Image.new("RGB", (w, h))
-        px = img.load()
-        cut = {c for p in self.cut_off for c in p}
+        cut = [0] * h
+        for (n, got) in self._off:
+            if n > ALCOVE:
+                for y, r in got.items():
+                    cut[y] |= r
+        pools = bits_of(self.rows, POOLS)
+        # each cell's colour by the first of these it is: one wide, tight, cut off, off the lanes, open, a
+        # pool; and whatever is none of them, cover
+        layers = ((self.one_wide.bits, 1), (self.tight.bits, 2), (cut, 3), ([a & ~b for (a, b) in zip(self.open.bits, self.lanes.bits)], 4),
+                  (self.open.bits, 5), (pools, 6))
+        palette = [(52, 56, 66), (255, 0, 0), (255, 150, 0), (255, 235, 60), (205, 225, 150), (236, 236, 228), (70, 150, 220),
+                   (0, 160, 60)]
+        cells = bytearray()
         for y in range(h):
-            for x in range(w):
-                t = self.rows[y][x]
-                p = (x, y)
-                if p in self.one_wide:
-                    c = (255, 0, 0)
-                elif p in self.tight:
-                    c = (255, 150, 0)
-                elif p in cut:
-                    c = (255, 235, 60)
-                elif p in self.open and p not in self.lanes:
-                    c = (205, 225, 150)
-                elif p in self.open:
-                    c = (236, 236, 228)
-                elif t in POOLS:
-                    c = (70, 150, 220)
-                else:
-                    c = (52, 56, 66)
-                px[x, y] = c
+            row = bytearray(w)
+            taken = 0
+            for (bits, colour) in layers:
+                for x in cells_in(bits[y] & ~taken):
+                    row[x] = colour
+                taken |= bits[y]
+            cells += row
         for (x, y) in self.spawns:
-            px[x, y] = (0, 160, 60)
-        img = img.resize((w * scale, h * scale), Image.NEAREST)
+            cells[y * w + x] = 7
+        img = Image.frombytes("P", (w, h), bytes(cells))
+        img.putpalette([v for c in palette for v in c])
+        img = img.convert("RGB").resize((w * scale, h * scale), Image.NEAREST)
         img.save(path)
 
 
