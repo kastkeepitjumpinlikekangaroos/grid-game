@@ -54,7 +54,8 @@ class MatchServerTest {
   private def central(waitMs: Long = 30000L): (Int, Int) = {
     val port = FreePort()
     server = new GameServer(port)
-    director = server.enableMatchServers(0, secret, waitMs)
+    // (its control port a number nothing else holds at loopback, where its match servers dial it: FreePort)
+    director = server.enableMatchServers(FreePort(), secret, waitMs)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
     serving.start()
@@ -63,7 +64,7 @@ class MatchServerTest {
 
   private def matchServer(controlPort: Int, key: Array[Byte] = secret, noShowMs: Long = 30000L,
                           capacity: Int = 1): MatchServer = {
-    val m = new MatchServer(MatchServer.Config(0, "127.0.0.1", controlPort, key,
+    val m = new MatchServer(MatchServer.Config(FreePort(), "127.0.0.1", controlPort, key,
       publicHost = Some("127.0.0.1"), capacity = Some(capacity), noShowMs = noShowMs))
     matchServers += m
     m.start()

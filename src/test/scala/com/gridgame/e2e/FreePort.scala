@@ -18,9 +18,15 @@ import java.net.{BindException, DatagramSocket, InetAddress, InetSocketAddress, 
  * client met Docker's TLS, "timed out waiting for a sign-up". A number that can't be bound there too,
  * for TCP and for UDP, is passed over.
  *
- * What can bind port 0 itself and say which it took needs none of this: a match or zone server
- * (`MatchServer.Config(0, ...)`, `gamePort`), a control port (`MatchDirector.boundPort`), the
- * sockets alone (`ServerNetwork.boundPort`).
+ * **Whatever a suite's own clients or servers then dial at `127.0.0.1` takes its number from here**, the
+ * ports a server could pick for itself among them: the central server's control port, which its match and
+ * zone servers dial, and a match or zone server's own, which its players do (`MatchServerTest`,
+ * `ZoneServerTest`). Bound at port 0 they said which they took (`MatchDirector.boundPort`,
+ * `MatchServer.gamePort`) and were thought to need none of this; but the number the system picks for a
+ * socket on every address is just as free to be one another process holds at loopback, and a control port
+ * given 49210, which another session's own local server held there, had its zone server answered "HTTP/1.1
+ * 400 Bad Request" and never registered (2026-12-11). A socket nobody dials by loopback's name can still
+ * bind 0 (`ServerNetwork.boundPort`, in the server's own suites).
  */
 object FreePort {
   def apply(): Int = among(() => { val s = new ServerSocket(0); try s.getLocalPort finally s.close() })

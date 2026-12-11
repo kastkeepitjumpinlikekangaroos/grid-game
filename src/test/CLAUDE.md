@@ -1268,6 +1268,17 @@ something else listens on at `127.0.0.1` alone (the two don't clash). A test's c
 "timed out waiting for …'s sign-up", once in a few runs of `zone_server_test` (2026-12-11). `FreePort` now
 binds the number on `127.0.0.1` too, sharing nothing, and passes over one it can't
 (`aNumberSomethingListensOnAtLoopbackAloneIsPassedOver`, which fails with that taken out).
+**The same goes for a port bound at 0**: the number the system picks for a socket on every address may be
+one another process holds at loopback, so what a suite's own servers and clients then dial at `127.0.0.1`
+takes its number from `FreePort` too: the central server's control port and a match or zone server's own
+port, in `MatchServerTest` and `ZoneServerTest` (a control port given 49210, where another session's local
+server listened, had its zone server answered "HTTP/1.1 400 Bad Request" and "timed out waiting for the
+zone server to register", once in a whole run, 2026-12-11). **Not mended, and the same in kind**: the
+server's own suites that bind 0 and dial loopback (`MatchDirectorTest`, `ZoneDirectorTest`,
+`ControlLinkTest`, `ZoneServerAgonesTest`, which cannot see `FreePort`, the e2e kit's), and the zone
+server a `GameServer` starts inside itself on a port the system picks (`startOwnZoneServer`: the game's
+own, on a Mac beside something listening at loopback). A suite that times out on a registration or a
+sign-up: look first at what else listens at that number (`lsof -nP -iTCP:<port>`).
 
 What it has found, each fixed and pinned by a test of its own: a KILL, by TCP, overtook the tick's
 datagram with the victim's last step, which the clients then dropped as older, and the body lay a step

@@ -61,7 +61,8 @@ class ZoneServerTest {
   private def central(lingerMs: Long = 0L, seats: String => Int = com.gridgame.server.cluster.ZoneDirector.seatsOf): (Int, Int) = {
     val port = FreePort()
     server = new GameServer(port, zoneLingerMs = lingerMs, zoneSeats = seats)
-    director = server.enableMatchServers(0, secret)
+    // (its control port a number nothing else holds at loopback, where its zone servers dial it: FreePort)
+    director = server.enableMatchServers(FreePort(), secret)
     val serving = new Thread(() => server.start(), "GameServer")
     serving.setDaemon(true)
     serving.start()
@@ -70,7 +71,7 @@ class ZoneServerTest {
 
   /** A zone server: a match server with room for a zone and none for matches. */
   private def zoneServer(controlPort: Int): MatchServer = {
-    val m = new MatchServer(MatchServer.Config(0, "127.0.0.1", controlPort, secret,
+    val m = new MatchServer(MatchServer.Config(FreePort(), "127.0.0.1", controlPort, secret,
       publicHost = Some("127.0.0.1"), capacity = Some(0), zones = 1))
     zoneServers += m
     m.start()
