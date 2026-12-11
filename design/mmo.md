@@ -47,8 +47,9 @@ in waves. A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
-`worlds/the_realm.json`, 3,660 cells by 2,220, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
-*The MMO's world*). Fourteen zones on a grid of blocks 720 cells across, five columns by three rows (the nine
+3,660 cells by 2,220, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
+*The MMO's world*) and written as its zones, a map each (*Cut into zones*): no map is all of it.
+Fourteen zones on a grid of blocks 720 cells across, five columns by three rows (the nine
 on three by three, west of them the Aerie, the Hollow and the Tangle, and east of them the Shogunate and the
 Metropolis, the cell south of that the sea: a grid that grows, cells of it left empty, *The grid*, below), **each a
 shape of its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
@@ -57,8 +58,11 @@ city blocks on canals), its region (the ground of a theme of characters, its tow
 in the middle, its wilds several lands that look nothing like one another, and whatever of its block
 is not its ground the sea (the Aerie's of cloud) or the range that closes it in. A border runs between every two blocks, with
 a gatehouse at the end of a long pass where the road between them crosses it, and the sea lies all
-round. It is played as the zones cut from it (*Cut into zones*), not whole: the whole map is
-still made, since the zones are cut from it and a map of the world would be drawn from it.
+round. It is played as its zones (*Cut into zones*), not whole, and **since 2026-12-11 no file is the
+whole of it** (plans/mmo-bigger-world-1-maps.md): `worlds/the_realm.json` was, 22 MB, read only by tests
+and tools, and at four times the zones' width would have been 340 MB and wider than a map may be. Each
+zone's file says where its map lies in the world (`origin`), and a map of the world, when one is wanted,
+is drawn from the zones laid out by that.
 
 | | far west | west | middle | east | far east |
 |---|---|---|---|---|---|
@@ -371,17 +375,18 @@ still made, since the zones are cut from it and a map of the world would be draw
   own hash now puts them (two of their quests ask for anew: *Quests*); every other zone kept its own ground cell
   for cell, the Acropolis's, the Archipelago's and the Citadel's aprons taking the change in. The grid is
   still five columns by three rows, the one cell south of the Metropolis the sea.
-- **It is held to the lobby maps' rules** (`WorldMapsTest`): spawn points on open ground, all open
+- **It is held to the lobby maps' rules** (`WorldMapsTest`), each zone of it: spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
-  nothing of any size behind a way under five). So is each of its zones.
-- **The regions are written into the map** as discs (`regions`: a name, a background, the middle,
-  the radius, and the hub), read into `WorldData.regions` (`common/model/Region`). The wilderness is
-  in none: it is the world's own background (`sky`). It is no map a lobby can pick, so it isn't in
-  `WorldRegistry`'s list; its file is `WorldRegistry.MmoWorld`. It is wider than the empty world a
-  client stands in before it is told its map (`Constants.GRID_SIZE`, 1000): what bounds a position
-  is `Constants.MAX_WORLD_SIZE` (3,700 since 2026-11-27, room for five columns of blocks, 3,660; it was
-  2,400 once the world grew to 2,220 across, 2026-11-26: the whole world is loaded by tests and tools
-  only, a zone's map is 800 at the most).
+  nothing of any size behind a way under five).
+- **A zone's region is written into its map** as a disc (`regions`: a name, a background, the middle,
+  the radius, and the hub), read into `WorldData.regions` (`common/model/Region`). Its wilds are
+  in none: they are under the zone's own background, its region's. No zone is a map a lobby can pick, so none is in
+  `WorldRegistry`'s list of those. What bounds a position
+  is `Constants.MAX_WORLD_SIZE`: 4,096 since 2026-12-11, room for a zone four times as wide (2,960 with
+  its aprons), and nothing is sized by it (it was 3,700 while the world's whole map, 3,660 across, was
+  still a file tests and tools loaded; a zone's map is 800 at the most today). Where a place goes on the
+  wire in two bytes (a step, a pile of gold: to 65,535; a respawn's a signed short, 32,767) it has room
+  to spare.
 
 ### Cut into zones
 
@@ -389,10 +394,17 @@ The world is cut on the lines between its blocks into **zones**, fourteen since 
 own (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`, `archipelago`,
 `necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`, `hollow`, `tangle`, `aerie`,
 `shogunate`, `metropolis`, in the order they were added;
-the hub's is the Citadel's, `MmoHubZone`), made with it by the same run of the generator: its block and
+the hub's is the Citadel's, `MmoHubZone`), all made by one run of the generator: its block and
 the sea's margin on each side with no zone past it, 720 cells a side and 30 more for each such side, in
-its own coordinates, cell for cell the world's (`WorldMapsTest`; but where two zones' margins meet at an
-empty cell's corner, above). Each has its region and no other, that region's spawn points, its region's sky,
+its own coordinates. **Its file says where its map lies in the world** (`origin`: its corner in the world's
+own cells, the generator's, which never move as zones are added, so a zone west of the Tundra's column
+lies below nought; `WorldData.originX`, `originY`, nothing to the game), and `WorldMapsTest` holds the
+zones together by it: each one's own ground where the registry's grid says, and every cell of its apron
+(below) the own ground of the zone that lies there, cell for cell (the first of them in the registry's
+order where two zones' margins meet at an empty cell's corner, above; the deep sea where none does).
+**Its cells are written packed** (a byte a cell, deflated: 75 to 135 KB a zone where the same cells as a
+grid of numbers were 1.5 to 2.2 MB; scripts/CLAUDE.md, *Maps*), which `WorldLoader` reads in a hundredth
+of a second (a tenth of a second for the grid, as it was). Each has its region and no other, that region's spawn points, its region's sky,
 its mobs' **camps** (`WorldData.camps`: *Mobs*), where its quest givers stand (`WorldData.npcs`: *Quests*), and its **gates** (`WorldData.gates`, `common/model/Gate`), one where each road leaves it: named for
 its side (`north`, `east`, `south`, `west`), its pad (the zone's half of the gatehouse's way through,
 against the edge of its own ground, which ends in the middle of the border), the zone and gate it
@@ -3239,7 +3251,12 @@ OTEL_SDK_DISABLED=true bazel run //src/test/scala/com/gridgame/server:world_benc
 ops/kubernetes/worldbench.sh /tmp/wb --pin=4-7 -- --spread=world --find     # the same in Linux (ops/kubernetes/CLAUDE.md)
 ```
 
-The world bench (src/test/CLAUDE.md) plays the Realm with that many in it: a real `GameInstance` on
+The world bench (src/test/CLAUDE.md) plays a zone of the Realm with that many in it (the hub's, or
+`--map=`. **Until 2026-12-11 its default was the world's whole map**, `the_realm.json`, which went that
+day (*The world*): every number below said to be "over the whole Realm", and the `spread` scenario's
+(`--spread=world`: then every region's spawn points across fourteen regions, now the one zone's region's),
+was measured on that map and has no map to be measured on again; a zone's own numbers are *A zone's seats*
+and after): a real `GameInstance` on
 its own clocks, every player walking (three in ten standing still, saying where they are twice a
 second), firing their primary twice a second and beating once a second, through the match's own
 handler and validator; everything sent through the real `Outbox` down the server's own UDP sockets
@@ -3767,8 +3784,7 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   and the zone's name lettered a quarter of the way down the screen in its region's colours all the
   while and half a second after: the announcement of its region, which walking into it from the gate
   doesn't make again.
-- The render bench draws it: `--map=realm/<zone>.json --at=x,y --mmo` (client/CLAUDE.md), or the
-  whole world, `--map=the_realm.json`.
+- The render bench draws it: `--map=realm/<zone>.json --at=x,y --mmo` (client/CLAUDE.md).
 - **The Hollow is drawn at dusk** (`dusk`, a background's row: render/CLAUDE.md, *A background is a
   row*): violet overhead through rose to a band of orange, a harvest moon low and big, three ranks of
   hills near black with bare trees along the nearest and a castle on the farthest, two of its windows

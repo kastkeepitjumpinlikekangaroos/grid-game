@@ -212,7 +212,7 @@ final class MatchLauncher(host: LobbyHost) {
   }
 
   /**
-   * Open a zone of the MMO's world (design/mmo.md): its match made on `worldFile` (the world's own,
+   * Open a zone of the MMO's world (design/mmo.md): its match made on `worldFile` (the hub's zone's,
    * unless told), one that doesn't end (`GameInstance.persistent`), and started with nobody in it;
    * players then arrive in it one at a time (`arrive`). A zone server does it (cluster/ZoneHosting),
    * told to by the central server, which plays no zone itself: its match has the zone's id

@@ -11,8 +11,9 @@ import java.nio.file.Files
 
 /**
  * A map's JSON read into a world, layer type by layer type. Every map in worlds/ is one `grid`
- * layer (what the map editor saves), so the other six — fill, rect, border, circle, line, points,
- * which a map written by hand is made of — were read by no map and no test.
+ * layer (what the map editor saves) or, a zone of the MMO's world, one `packed` layer (a byte a cell,
+ * deflated: scripts/map_audit.py, `layer_of`), so the other six — fill, rect, border, circle, line,
+ * points, which a map written by hand is made of — were read by no map and no test.
  */
 class WorldLoaderTest {
   private val G = Tile.Grass
@@ -325,6 +326,87 @@ class WorldLoaderTest {
     assertEquals(2, cells(long, A).size)
   }
 
+  /** A packed layer of these cells, as scripts/map_audit.py's `layer_of` writes one: the bytes deflated (zlib's
+    * wrapper) and written as base64. */
+  private def packed(cells: Array[Byte]): String = {
+    val deflater = new java.util.zip.Deflater(9)
+    deflater.setInput(cells)
+    deflater.finish()
+    val out = new java.io.ByteArrayOutputStream()
+    val buffer = new Array[Byte](256)
+    while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer))
+    deflater.end()
+    s"""{"type": "packed", "data": "${java.util.Base64.getEncoder.encodeToString(out.toByteArray)}"}"""
+  }
+
+  private def refused(what: String)(load: => WorldData): String =
+    try { load; fail(s"$what loaded"); "" } catch { case e: IllegalArgumentException => e.getMessage }
+
+  @Test def aPackedLayerIsEveryCellRowByRowATilesIdAByte(): Unit = {
+    val w = world(3, 2, packed(Array(W, G, A, A, W, G).map(_.id.toByte)))()
+    assertEquals(Seq(W, G, A), (0 until 3).map(w.getTile(_, 0)))
+    assertEquals(Seq(A, W, G), (0 until 3).map(w.getTile(_, 1)))
+    // An id past 127 is a byte below nought, and is read as the id it is
+    val last = Tile.all.last
+    assertTrue("the tiles run past what a signed byte holds", last.id > 127)
+    assertEquals(last, world(1, 1, packed(Array(last.id.toByte)))().getTile(0, 0))
+    // A map of some size comes out as it went in: more rows than the reader's buffer holds at once
+    val random = new scala.util.Random(11)
+    val (width, height) = (301, 173)
+    val cells = Array.fill(width * height)(random.nextInt(Tile.all.size).toByte)
+    val big = world(width, height, packed(cells))()
+    for (y <- 0 until height; x <- 0 until width)
+      if (big.getTile(x, y).id != (cells(y * width + x) & 0xFF)) fail(s"($x,$y) is ${big.getTile(x, y).name}, packed as ${cells(y * width + x) & 0xFF}")
+  }
+
+  @Test def aPackedLayerThatIsNotExactlyTheMapsCellsIsRefused(): Unit = {
+    // Nobody writes one by hand: fewer cells or more than the map has is a file cut short, or another map's
+    val six = Array(W, G, A, A, W, G).map(_.id.toByte)
+    assertTrue(refused("a layer of too few cells")(world(3, 3, packed(six))()).contains("fewer cells"))
+    assertTrue(refused("a layer of too many cells")(world(2, 2, packed(six))()).contains("more cells"))
+    assertTrue(refused("a layer of no cells")(world(2, 2, packed(Array.empty[Byte]))()).contains("fewer cells"))
+    assertTrue(refused("data that isn't base64")(world(3, 2, """{"type": "packed", "data": "not base64!"}""")()).contains("base64"))
+    assertTrue(refused("data that isn't deflated")(world(3, 2, """{"type": "packed", "data": "AAAAAAAAAAAAAAAA"}""")()).contains("deflated"))
+    // ...and the same bytes cut off before their end
+    val whole = packed(Array.fill(4000)(W.id.toByte) ++ Array.tabulate(4000)(i => (i % 7).toByte))
+    val data = whole.substring(whole.indexOf("\"data\": \"") + 9, whole.length - 2)
+    val cut = java.util.Base64.getEncoder.encodeToString(java.util.Base64.getDecoder.decode(data).dropRight(12))
+    refused("a layer cut short")(world(80, 100, s"""{"type": "packed", "data": "$cut"}""")())
+  }
+
+  /**
+   * An id the tileset doesn't have was once read as grass (Tile.fromId), so a map saved against a tile
+   * that has since gone, or made by a newer generator than the build, loaded with grass where its walls
+   * were, and said nothing: on a client and not its server, or the other way round. It is refused now,
+   * the map with it, by either kind of layer, saying which cell.
+   */
+  @Test def aCellThatIsNoTileIsRefusedAndNotReadAsGrass(): Unit = {
+    val none = Tile.all.size
+    assertFalse(Tile.isId(none)); assertFalse(Tile.isId(-1)); assertFalse(Tile.isId(255))
+    assertTrue(Tile.isId(0)); assertTrue(Tile.isId(none - 1))
+    // every id there is names the tile at its place, so nothing between two tiles is a gap
+    for ((t, i) <- Tile.all.zipWithIndex) { assertEquals(t.name, i, t.id); assertSame(t, Tile.byId(i)) }
+    for (id <- Seq(none, 255, 9999, 1234567)) {
+      val message = refused(s"a grid with tile $id")(world(3, 2, s"""{"type": "grid", "data": ["${W.id} ${G.id} ${A.id}", "${A.id} $id ${G.id}"]}""")())
+      assertTrue(message, message.contains("(1,1)") || message.contains("row 1"))
+    }
+    for (id <- Seq(none, 200, 255)) {
+      val message = refused(s"a packed layer with tile $id")(world(3, 2, packed(Array(W.id, G.id, A.id, A.id, id, G.id).map(_.toByte)))())
+      assertTrue(message, message.contains("(1,1)") && message.contains(id.toString))
+    }
+    for (row <- Seq("1 x 3", "1 -2 3", "1 2.5 3", "1,2,3"))
+      refused(s"a grid's row '$row'")(world(3, 1, s"""{"type": "grid", "data": ["$row"]}""")())
+    // (spaces of any kind and number between ids, and before the first, are a grid's as they always were)
+    assertEquals(Seq(W, G, A), (0 until 3).map(world(3, 1, s"""{"type": "grid", "data": ["  ${W.id}  ${G.id}\\t${A.id} "]}""")().getTile(_, 0)))
+  }
+
+  @Test def aZoneSaysWhereItLiesInTheWorld(): Unit = {
+    // `origin`: its map's corner in the world's own cells, which may be below nought (a zone west of the first)
+    val w = world(4, 4)(""", "origin": {"x": -720, "y": 1470}""")
+    assertEquals((-720, 1470), (w.originX, w.originY))
+    assertEquals("a map that doesn't say lies at nought", (0, 0), (world(4, 4)().originX, world(4, 4)().originY))
+  }
+
   @Test def layersAreLaidDownInOrder(): Unit = {
     val w = world(6, 6, layer("fill", A), layer("rect", G, """"x": 1, "y": 1, "width": 4, "height": 4"""),
       layer("points", W, """"points": [{"x": 2, "y": 2}]"""))()
@@ -361,36 +443,45 @@ class WorldLoaderTest {
   }
 
   /**
-   * An id the tileset doesn't have reads as grass (Tile.fromId), so a map saved against a tile that
-   * has since gone, or with a slip of the hand in it, would load with grass where its walls were,
-   * and say nothing. Every cell of every map a lobby can pick, of the MMO's world and of its zones (their
-   * gatehouses are tiles of their own, as are their buildings' doors and what stands inside them, whose
-   * insides are zones too) is held to the tiles there are.
+   * Every map a lobby can pick and every zone of the MMO's world (their gatehouses are tiles of their
+   * own, as are their buildings' doors and what stands inside them, whose insides are zones too, and the
+   * adventures' halls) is written whole, a cell for each of its cells, every one a tile the game has:
+   * as a `grid`, or a zone's own map as a `packed` layer (and only those: the insides and halls are
+   * small, and are grids), which WorldLoader refuses if it is anything else.
    */
   @Test def everyCellOfEveryMapIsATileTheGameHas(): Unit = {
     val known = Tile.all.map(_.id).toSet
-    val names = (0 until WorldRegistry.size).map(WorldRegistry.getFilename) ++
-      (WorldRegistry.MmoWorld +: WorldRegistry.MmoAllZones.map(WorldRegistry.mmoZoneFile))
+    val names = (0 until WorldRegistry.size).map(WorldRegistry.getFilename) ++ WorldRegistry.MmoAllZones.map(WorldRegistry.mmoZoneFile)
+    val packedMaps = scala.collection.mutable.Set[String]()
     for (name <- names) {
       val reader = new FileReader("worlds/" + name)
       val root = try JsonParser.parseReader(reader).getAsJsonObject finally reader.close()
       val (width, height) = (root.get("width").getAsInt, root.get("height").getAsInt)
       val layers = root.getAsJsonArray("layers")
+      assertEquals(s"$name is one layer, all of its cells", 1, layers.size())
       for (l <- 0 until layers.size()) {
         val layer = layers.get(l).getAsJsonObject
-        if (layer.get("type").getAsString == "grid") {
-          val data = layer.getAsJsonArray("data")
-          assertEquals(s"$name has a row for each of its $height", height, data.size())
-          for (y <- 0 until data.size()) {
-            val ids = data.get(y).getAsString.split("\\s+")
-            assertEquals(s"$name's row $y has a cell for each of its $width columns", width, ids.length)
-            for (id <- ids) assertTrue(s"$name's row $y has tile $id, which the game has no tile for", known.contains(id.toInt))
-          }
-        } else {
-          assertTrue(s"$name's ${layer.get("type").getAsString} layer names a tile the game has",
-            Tile.all.exists(_.name == layer.get("tile").getAsString))
+        layer.get("type").getAsString match {
+          case "grid" =>
+            val data = layer.getAsJsonArray("data")
+            assertEquals(s"$name has a row for each of its $height", height, data.size())
+            for (y <- 0 until data.size()) {
+              val ids = data.get(y).getAsString.split("\\s+")
+              assertEquals(s"$name's row $y has a cell for each of its $width columns", width, ids.length)
+              for (id <- ids) assertTrue(s"$name's row $y has tile $id, which the game has no tile for", known.contains(id.toInt))
+            }
+          case "packed" => packedMaps += name
+          case other => fail(s"$name has a $other layer")
         }
       }
+      // ...and read by the game, it is the size it says, every cell a tile (a packed layer of any other
+      // number of cells, or with an id that is no tile, is refused: above)
+      val w = WorldLoader.load("worlds/" + name)
+      assertEquals(name, (width, height), (w.width, w.height))
+      assertEquals(name, (height, width), (w.tiles.length, w.tiles(0).length))
+      for (row <- w.tiles; t <- row) if (t == null || !known(t.id)) fail(s"$name has a cell that is no tile")
     }
+    assertEquals("the world's zones are written packed, and nothing else is",
+      WorldRegistry.MmoZones.map(WorldRegistry.mmoZoneFile).toSet, packedMaps.toSet)
   }
 }

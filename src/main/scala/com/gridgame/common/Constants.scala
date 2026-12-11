@@ -3,13 +3,15 @@ package com.gridgame.common
 object Constants {
   // Grid configuration: the empty world a client stands in until it is told its map
   val GRID_SIZE: Int = 1000
-  // The most a map may be across, either way: a Position runs from 0 to one less. The lobbies' maps
-  // are 240 at most and a zone of the MMO's world 800 with its aprons; its whole world, which the
-  // zones are cut from (worlds/the_realm.json, scripts/generate_realm.py), was 2220 square with the
-  // nine zones and grows by 720 a column or row of zones added (four columns since the Hollow: 2940 by
-  // 2220; five: 3660 by 2220). Nothing
-  // is sized by it: a Position is checked against it, and goes on the wire as two shorts
-  val MAX_WORLD_SIZE: Int = 3700
+  // The most a map may be across, either way: a Position runs from 0 to one less. The lobbies' maps are
+  // 240 at most and a zone of the MMO's world 800 with its aprons (2,960 once its block is four times as
+  // wide: plans/mmo-bigger-world-0-overview.md); the world is played a zone at a time and no map is all of
+  // it (its whole file, the_realm.json, 3,660 by 2,220, was what this was 3,700 for; it went 2026-12-11).
+  // Nothing is sized by it: a Position is checked against it. Where a place goes on the wire in less than
+  // an int it still has room to spare: a world's step and a pile of gold two bytes each way read unsigned
+  // (65,535: PlayerStepPacket.MaxPlace, GoldPacket), a respawn's a signed short (32,767: GameEventPacket);
+  // an update's, a join's, an item's and a trap's are ints
+  val MAX_WORLD_SIZE: Int = 4096
   val CELL_SIZE_PX: Int = 20
   val VIEWPORT_CELLS: Int = 50
   val VIEWPORT_SIZE_PX: Int = VIEWPORT_CELLS * CELL_SIZE_PX // 500px

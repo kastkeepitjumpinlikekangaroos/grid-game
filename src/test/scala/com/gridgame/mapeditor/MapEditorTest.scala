@@ -40,6 +40,7 @@ class MapEditorTest {
     assertEquals(s"$what: its wonders (a zone's named places out in its wilds)", a.wonders, b.wonders)
     assertEquals(s"$what: the landmarks standing in them", a.landmarks, b.landmarks)
     assertEquals(s"$what: its waves (an adventure's hall has them)", a.waves, b.waves)
+    assertEquals(s"$what: where it lies in the world (a zone says)", (a.originX, a.originY), (b.originX, b.originY))
     for (y <- 0 until a.height; x <- 0 until a.width)
       if (a.tiles(y)(x) != b.tiles(y)(x)) fail(s"$what: ($x, $y) was ${a.tiles(y)(x).name}, is ${b.tiles(y)(x).name}")
   }
@@ -51,7 +52,7 @@ class MapEditorTest {
     new WorldData(state.world.name, state.mapWidth, state.mapHeight, state.world.tiles,
       state.spawnPoints.toSeq.map { case (x, y) => new com.gridgame.common.model.Position(x, y) }, state.world.background,
       state.world.regions, state.world.gates, state.world.play, state.world.camps, state.world.npcs, state.world.chestSpots,
-      state.world.wonders, state.world.landmarks, state.world.waves)
+      state.world.wonders, state.world.landmarks, state.world.waves, state.world.originX, state.world.originY)
 
   /** Saved by the editor, and read back by the game. */
   private def saveAndLoad(state: EditorState): WorldData = {
@@ -82,6 +83,8 @@ class MapEditorTest {
     assertTrue("...and their people", maps.exists(p => WorldLoader.load(p.toString).npcs.nonEmpty))
     assertTrue("...and where their chests may stand", maps.exists(p => WorldLoader.load(p.toString).chestSpots.nonEmpty))
     assertTrue("...and their wonders, landmarks and all", maps.exists(p => WorldLoader.load(p.toString).landmarks.nonEmpty))
+    // (a zone's own map is written packed, which the editor opens as any map and saves as a grid: the same cells)
+    assertTrue("...and where each lies in the world", maps.exists { p => val w = WorldLoader.load(p.toString); (w.originX, w.originY) != ((0, 0)) })
     for (path <- maps) assertSameMap(path.getFileName.toString, WorldLoader.load(path.toString), saveAndLoad(opened(path)))
   }
 

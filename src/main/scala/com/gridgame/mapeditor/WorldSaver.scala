@@ -90,6 +90,14 @@ object WorldSaver {
       root.add("bounds", b)
     }
 
+    // ...and where its map lies in the world (`origin`): what lines it up with the zones beside it
+    if (state.world.originX != 0 || state.world.originY != 0) {
+      val o = new JsonObject()
+      o.addProperty("x", state.world.originX)
+      o.addProperty("y", state.world.originY)
+      root.add("origin", o)
+    }
+
     // ...and its mobs' camps: saved without them, a zone would have nothing living in its wilds
     if (state.world.camps.nonEmpty) {
       val camps = new JsonArray()

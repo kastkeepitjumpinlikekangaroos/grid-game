@@ -34,6 +34,8 @@ object WorldLoader {
     val reader = new BufferedReader(new FileReader(file))
     try {
       parseJson(reader)
+    } catch {
+      case e: IllegalArgumentException => throw new IllegalArgumentException(s"$filePath: ${e.getMessage}", e)
     } finally {
       reader.close()
     }
@@ -47,6 +49,8 @@ object WorldLoader {
     val reader = new BufferedReader(new InputStreamReader(stream))
     try {
       parseJson(reader)
+    } catch {
+      case e: IllegalArgumentException => throw new IllegalArgumentException(s"$resourcePath: ${e.getMessage}", e)
     } finally {
       reader.close()
     }
@@ -62,7 +66,14 @@ object WorldLoader {
     val background = if (root.has("background")) root.get("background").getAsString else "sky"
 
     // Initialize tiles with default (grass)
-    val tiles: Array[Array[Tile]] = Array.fill(height, width)(Tile.Grass)
+    val tiles: Array[Array[Tile]] = new Array[Array[Tile]](height)
+    var row = 0
+    while (row < height) {
+      val cells = new Array[Tile](width)
+      java.util.Arrays.fill(cells.asInstanceOf[Array[AnyRef]], Tile.Grass)
+      tiles(row) = cells
+      row += 1
+    }
 
     // Parse terrain layers
     if (root.has("layers")) {
@@ -92,9 +103,12 @@ object WorldLoader {
       spawnPoints += new Position(width / 2, height / 2)
     }
 
+    val origin = if (root.has("origin")) root.getAsJsonObject("origin") else null
     new WorldData(name, width, height, tiles, spawnPoints.toSeq, background, parseRegions(root), parseGates(root),
       parsePlay(root), parseCamps(root), parseNpcs(root), parseChestSpots(root), parseWonders(root, background),
-      parseLandmarks(root), parseWaves(root))
+      parseLandmarks(root), parseWaves(root),
+      // where the map's corner lies in the world it is a part of, if it says (`origin`: a zone of the MMO's world)
+      if (origin == null) 0 else origin.get("x").getAsInt, if (origin == null) 0 else origin.get("y").getAsInt)
   }
 
   /** Where an adventure's waves come from, if the map is one's hall (`waves`: design/mmo.md, *Adventures*): the
@@ -282,19 +296,103 @@ object WorldLoader {
         }
 
       case "grid" =>
-        // Full grid of space-separated tile IDs per row
+        // Full grid of space-separated tile IDs per row: what the map editor saves, and every map but a
+        // zone of the MMO's world is. Rows and cells past the map's size are left out, and what a short
+        // grid doesn't reach stays grass
         val data = layer.getAsJsonArray("data")
-        for (y <- 0 until Math.min(data.size(), height)) {
-          val row = data.get(y).getAsString
-          val ids = row.split("\\s+")
-          for (x <- 0 until Math.min(ids.length, width)) {
-            tiles(y)(x) = Tile.fromId(ids(x).toInt)
-          }
+        var y = 0
+        val rows = Math.min(data.size(), height)
+        while (y < rows) {
+          readRow(data.get(y).getAsString, tiles(y), width, y)
+          y += 1
         }
+
+      case "packed" =>
+        // Every cell of the map, row by row, a tile's id a byte, deflated and written as base64: what a
+        // zone of the MMO's world is written as (scripts/map_audit.py, `layer_of`), a ninth of a byte a
+        // cell where a grid is two and a half
+        readPacked(layer.get("data").getAsString, tiles, width, height)
 
       case _ =>
         println(s"Unknown layer type: $layerType")
     }
+  }
+
+  /** The tile a map's cell names by its id. **An id the game has no tile for is refused**, the map with
+    * it: read as grass, as it once was, a map made against a tile that has since gone (or by a newer
+    * generator than the build) loaded with grass where its walls were, on one end and not the other, and
+    * said nothing. */
+  private def tileOf(id: Int, x: Int, y: Int): Tile = {
+    if (!Tile.isId(id)) throw new IllegalArgumentException(s"cell ($x,$y) is tile $id, which the game has no tile for")
+    Tile.byId(id)
+  }
+
+  /** A grid's row: tile ids with spaces between, as far as the map is wide. */
+  private def readRow(row: String, into: Array[Tile], width: Int, y: Int): Unit = {
+    val n = row.length
+    var i = 0
+    var x = 0
+    while (x < width && i < n) {
+      while (i < n && Character.isWhitespace(row.charAt(i))) i += 1
+      if (i < n) {
+        val from = i
+        var id = 0
+        while (i < n && row.charAt(i) >= '0' && row.charAt(i) <= '9' && i - from < 6) {
+          id = id * 10 + (row.charAt(i) - '0')
+          i += 1
+        }
+        if (i == from || (i < n && !Character.isWhitespace(row.charAt(i))))
+          throw new IllegalArgumentException(s"row $y of a grid has something that is no tile's id at its character $from")
+        into(x) = tileOf(id, x, y)
+        x += 1
+      }
+    }
+  }
+
+  /**
+   * A packed layer's cells: `data` is base64 of the map's `width * height` bytes deflated (zlib's
+   * wrapper, as Python's `zlib.compress` writes), row by row from the top, a cell's tile id a byte read
+   * unsigned. So a tile's id must fit a byte: 140 of them today, and a 257th tile would need a wider
+   * cell here before a map could hold it (the writer refuses an id past 255, saying so). Inflated a
+   * row at a time, so reading a zone of nine million cells holds its tiles and little else. It must hold
+   * exactly the map's cells, no fewer and no more: nobody writes one by hand, so one that doesn't is cut
+   * short or belongs to another size of map, and is refused.
+   */
+  private def readPacked(data: String, tiles: Array[Array[Tile]], width: Int, height: Int): Unit = {
+    val deflated =
+      try java.util.Base64.getDecoder.decode(data)
+      catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"a packed layer's data isn't base64: ${e.getMessage}") }
+    val byId = new Array[Tile](256)
+    var id = 0
+    while (id < 256) { if (Tile.isId(id)) byId(id) = Tile.byId(id); id += 1 }
+    val inflater = new java.util.zip.Inflater()
+    try {
+      inflater.setInput(deflated)
+      val row = new Array[Byte](width)
+      var y = 0
+      while (y < height) {
+        var got = 0
+        while (got < width) {
+          val n = inflater.inflate(row, got, width - got)
+          if (n == 0) throw new IllegalArgumentException(
+            s"a packed layer ends in row $y: it holds fewer cells than the map's $width by $height")
+          got += n
+        }
+        val into = tiles(y)
+        var x = 0
+        while (x < width) {
+          val tile = byId(row(x) & 0xFF)
+          into(x) = if (tile != null) tile else tileOf(row(x) & 0xFF, x, y)
+          x += 1
+        }
+        y += 1
+      }
+      if (inflater.inflate(new Array[Byte](1)) != 0)
+        throw new IllegalArgumentException(s"a packed layer holds more cells than the map's $width by $height")
+      if (!inflater.finished()) throw new IllegalArgumentException("a packed layer's data is cut short")
+    } catch {
+      case e: java.util.zip.DataFormatException => throw new IllegalArgumentException(s"a packed layer's data isn't deflated: ${e.getMessage}")
+    } finally inflater.end()
   }
 
   private def drawLine(tiles: Array[Array[Tile]], x1: Int, y1: Int, x2: Int, y2: Int,

@@ -285,14 +285,13 @@ class PacketRoundTripTest {
   }
 
   @Test def everyMapAServerNamesComesThroughTheWorldInfoPacketWhole(): Unit = {
-    // A lobby's maps, the MMO's world, and every zone of it with the insides of its towns' buildings:
+    // A lobby's maps, and every zone of the MMO's world with the insides of its towns' buildings:
     // with room for 27 bytes, the taverns of the Archipelago, the Necropolis and the Cinderlands came
     // through cut ("realm/cinderlands_tavern.js"), and the client put whoever went in in an empty world
     for (i <- 0 until WorldRegistry.size) {
       val name = WorldRegistry.getFilename(i)
       assertEquals(name, trip(new WorldInfoPacket(1, name)).getWorldFile)
     }
-    assertEquals(WorldRegistry.MmoWorld, trip(new WorldInfoPacket(1, WorldRegistry.MmoWorld)).getWorldFile)
     for (zone <- WorldRegistry.MmoAllZones) {
       val name = trip(new WorldInfoPacket(1, WorldRegistry.mmoZoneFile(zone))).getWorldFile
       assertEquals(WorldRegistry.mmoZoneFile(zone), name)

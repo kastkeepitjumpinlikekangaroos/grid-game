@@ -308,8 +308,15 @@ class MmoWorldTest {
     zone.respawn(ann.id)
     assertTrue(s"in the Citadel again: ${me.getPosition}", hubRegion.contains(me.getPosition.getX, me.getPosition.getY))
 
-    // The rule, on a world of several (the whole Realm, as the zones are cut from it)
-    val realm = new TestMatch(com.gridgame.common.world.WorldLoader.load("worlds/" + WorldRegistry.MmoWorld))
+    // The rule, on a world of several regions: a map of the test's own, three of the world's regions on open
+    // grass with spawn points in each (no zone has more than its one, and the world's whole map, which had
+    // them all, went 2026-12-11: the world is played a zone at a time)
+    val three = Seq(Region("The Tundra", "snow", 60, 60, 40), Region("The Citadel", "sky", 170, 60, 40, hub = true),
+      Region("The Dunes", "desert", 260, 150, 40))
+    val several = new WorldData("several", 320, 220, Array.fill[Tile](220, 320)(Tile.Grass),
+      for (r <- three; (dx, dy) <- Seq((-12, 0), (12, 0), (0, -12), (0, 12), (-20, 20), (20, -20))) yield new Position(r.x + dx, r.y + dy),
+      "sky", three)
+    val realm = new TestMatch(several)
     realm.instance.persistent = true
     val gi = realm.instance
     val w = gi.world
@@ -326,7 +333,7 @@ class MmoWorldTest {
     val tundra = region("The Tundra")
     val back = dieAt(tundra.x + 20, tundra.y - 10)
     assertTrue(s"in the Tundra again: $back", tundra.contains(back.getX, back.getY))
-    // In the wilderness, the region nearest where they fell: south of the Citadel, nearer the Dunes
+    // In the wilderness, the region nearest where they fell: past the Citadel, nearer the Dunes
     val dunes = region("The Dunes")
     val citadel = region("The Citadel")
     val fell = (dunes.x, dunes.y - dunes.radius - 10)

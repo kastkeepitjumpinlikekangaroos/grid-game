@@ -3,8 +3,10 @@ load("@rules_scala//scala:scala.bzl", "scala_junit_test")
 scala_junit_test(
     name = "world_maps_test",
     srcs = ["WorldMapsTest.scala"],
-    # Every map and every zone held to its rules: 77s alone, 236s in a full run with nothing cached (2026-12-08),
-    # where a medium test's 300s is too near, and over it with a coverage agent on
+    # Every map and every zone held to its rules: 5s alone since its walks over every cell went onto flat arrays
+    # (2026-12-11; it was 77s alone, 236s in a full run with nothing cached). The time is for zones four times as
+    # wide, nine million cells each: about a minute for fourteen by what each rule took on a zone of 3,200 a side
+    # (src/test/CLAUDE.md), more in a full run and with a coverage agent on, and no shards: each would load every zone
     timeout = "long",
     # (the landmarks' index, for what cells each of a zone's landmarks stands on)
     data = [
@@ -19,8 +21,8 @@ scala_junit_test(
     ],
 )
 
-# A map's JSON read layer type by layer type (every map in worlds/ is one grid layer), and every
-# cell of every map a tile the game has
+# A map's JSON read layer type by layer type (every map in worlds/ is one grid layer, or a zone's one packed
+# layer), and every cell of every map a tile the game has
 scala_junit_test(
     name = "world_loader_test",
     srcs = ["WorldLoaderTest.scala"],

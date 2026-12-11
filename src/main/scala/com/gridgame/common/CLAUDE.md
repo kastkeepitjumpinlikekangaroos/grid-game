@@ -15,7 +15,7 @@ core (Constants, WorldRegistry, BuildInfo, GameClock)  <-  model  <-  protocol  
   `design/` for what the rules are.
 - **protocol/** — the wire: every packet's layout, and signing (protocol/CLAUDE.md).
 - **world/** — `WorldLoader`, which reads a map's JSON into a `WorldData` (model/CLAUDE.md has its
-  layer types).
+  layer types: a map is a `grid` of tile ids, or a zone of the MMO's world its cells `packed`).
 - **observability/** — the OpenTelemetry facade (observability/CLAUDE.md).
 - **diagnostics/** — `Recording`: a match's recording as the client writes it for a problem report and
   the report tool reads it (segments of records, each record's layout; design/diagnostics.md).
@@ -24,7 +24,8 @@ core (Constants, WorldRegistry, BuildInfo, GameClock)  <-  model  <-  protocol  
   a runtime dependency of the binaries, so a new commit recompiles nothing.
 - `Constants.scala` holds the numbers everything agrees on: the tick rates, the packet sizes, the
   display sizes, the opening's length. `WorldRegistry` lists the maps a lobby can pick, and the MMO's
-  world and its zones (`MmoZones`, the hub's `MmoHubZone`, a zone's file and title: design/mmo.md),
+  world's zones (`MmoZones`, the hub's `MmoHubZone`, a zone's file and title: design/mmo.md; the world has no
+  map of its own, only theirs),
   and the insides of their towns' buildings, a zone each (`MmoBuildings`, `MmoInteriors`), all read off
   one list written out in the order each was added (`MmoAllZones`, whose places are the numbers a
   CROSSING names a zone by, `mmoZoneIndex`, `mmoZoneAt`: *Buildings*; it only grows at its end, each zone

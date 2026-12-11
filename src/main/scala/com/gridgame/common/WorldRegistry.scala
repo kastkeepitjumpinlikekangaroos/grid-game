@@ -24,15 +24,13 @@ object WorldRegistry {
     "the_tundra.json"
   )
 
-  /** The MMO's world (design/mmo.md): one world of regions (fourteen zones' since the Metropolis) joined by wilderness, made by
-    * scripts/generate_realm.py. Not a map a lobby can pick, so not in the list above. */
-  val MmoWorld: String = "the_realm.json"
-
   /** The buildings every zone's town has a door into, each the inside of it a zone of its own
     * (design/mmo.md, *Buildings*): a shop, a tavern and a bank, by the names their doors are called. */
   val MmoBuildings: Seq[String] = Seq("shop", "tavern", "bank")
 
-  /** Every zone of the world, in the order each was added: the nine cut from it (north-west first, by
+  /** Every zone of the MMO's world (design/mmo.md: made by scripts/generate_realm.py, none of them a map a lobby
+    * can pick, so none is in the list above; the world is no map of its own, only its zones side by side), in the
+    * order each was added: the nine first (north-west first, by
     * rows, as they were made), then the insides of their towns' buildings, then each zone added since,
     * followed by its town's three insides. A zone's place in this list is what a CROSSING names it by
     * (`mmoZoneIndex`), so it only ever grows at its end and nothing in it moves (WorldRegistryTest has
@@ -85,10 +83,11 @@ object WorldRegistry {
   private val adventures: Map[String, (String, String, String)] =
     adventureList.map(a => s"${a._1}_${a._2}" -> a).toMap
 
-  /** The MMO's world cut into zones, a map each (`mmoZoneFile`), each the block of its grid a region
+  /** The MMO's world's zones, a map each (`mmoZoneFile`), each the block of its grid a region
     * stands in, by the name its gates and the zones' director call it, in the order they were added
-    * ([[MmoAllZones]]' less the insides and the adventures). Made with the world by scripts/generate_realm.py;
-    * the world is played as these, joined by their gates (*Crossing*), [[MmoWorld]] only cut into them. */
+    * ([[MmoAllZones]]' less the insides and the adventures). Made together by scripts/generate_realm.py;
+    * the world is these, joined by their gates (*Crossing*): no map is all of it, and each zone's says where
+    * it lies in the whole (`WorldData.originX`, `originY`). */
   val MmoZones: Seq[String] = MmoAllZones.filterNot(z => namesAnInside(z) || adventures.contains(z))
 
   /** The adventures beneath the wonders, a zone each (`<zone>_<wonder>`: "necropolis_wyrms_rest"), two a zone of

@@ -131,7 +131,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   `ProjectileDefRegistryTest` checks that, alone in its JVM.
 - **Traps** — `TrapDef` in `Trap.scala` fills its own registry (`TrapDef.all`), so nothing can look a
   trap up before it is there; `TrapDef.register` is how a test adds one the roster lacks.
-- **Tiles** — `Tile.all`: an id is its column in `sprites/tiles.png`, so ids have no gaps.
+- **Tiles** — `Tile.all`: an id is its column in `sprites/tiles.png`, so ids have no gaps (`Tile.byId` is the
+  tile at an id, `Tile.isId` whether there is one: a map's loader asks both; `fromId` takes anything else for grass).
 
 ## The rest
 
@@ -291,7 +292,21 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
 ## Adding New World Layer Type
 1. Add case in `WorldLoader.parseLayer()` match statement
 2. Implement tile placement logic
-3. Supported layer types (`common/world/WorldLoader`): `fill`, `rect`, `border`, `circle`, `line`, `points`, `grid`
+3. Supported layer types (`common/world/WorldLoader`): `fill`, `rect`, `border`, `circle`, `line`, `points`, `grid`,
+   `packed`
+
+**Every map in `worlds/` is one layer, all of its cells** (`WorldLoaderTest`): a `grid` (a row a string of
+tile ids: what the map editor saves, and what the lobbies' maps and the MMO's insides and halls are), or, a
+zone of the MMO's world, `packed` (every cell row by row, a tile's id a byte, deflated and written as base64:
+scripts/CLAUDE.md, *Maps*; scripts/map_audit.py's `layer_of` writes it). The loader reads either a row at a
+time, finding each tile by `Tile.byId`: a zone of 3,200 cells a side in a twentieth of a second with little
+on the heap but its tiles (it was a second and a quarter, splitting every row with a regex and searching the
+tiles for each cell's). **A cell that is no tile is refused**, the map with it (`Tile.isId`; once it was read
+as grass, and a map made against a tile the build hasn't loaded with grass where its walls were on one end
+and not the other), and so is a packed layer that isn't exactly the map's cells. A tile's id must fit a byte
+to be packed: a 257th tile needs a wider cell in `WorldLoader.readPacked` and `layer_of` first. A zone's file
+also says where its map lies in the world (`origin`: `WorldData.originX`, `originY`; nothing to the game),
+since no map is the whole world (design/mmo.md, *The world*).
 
 Where the generated maps come from, and the rules every map is held to, are in
 scripts/CLAUDE.md (*Maps*).

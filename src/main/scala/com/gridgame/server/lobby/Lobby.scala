@@ -108,8 +108,10 @@ class Lobby(
     * fighters stay seated in the world's lobby while they fight it, so it is listed nowhere and nobody joins it. */
   def isArena: Boolean = matchType == Lobby.Arena
 
-  /** The file of the world its match is played on: the MMO's own, or the map picked. */
-  def worldFileName: String = if (isMmo) WorldRegistry.MmoWorld else WorldRegistry.getFilename(mapIndex)
+  /** The file of the world its match is played on: the map picked, or for the MMO's world (which is played a zone
+    * at a time, each on a zone server, and has no map of its own) the zone everyone arrives in. */
+  def worldFileName: String =
+    if (isMmo) WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone) else WorldRegistry.getFilename(mapIndex)
 
   /**
    * Someone arriving in the MMO's world while it is in play: the one lobby a player joins whose

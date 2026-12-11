@@ -371,7 +371,7 @@ class Arena:
             "background": self.background,
             "width": self.size,
             "height": self.size,
-            "layers": [{"type": "grid", "data": [" ".join(str(t) for t in row) for row in self.grid]}],
+            "layers": [map_audit.layer_of(self.grid)],
             "spawnPoints": [{"x": x, "y": y} for (x, y) in self.spawns],
         }
 

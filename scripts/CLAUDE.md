@@ -7,7 +7,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → `worlds/the_realm.json` and its zones (fourteen), `worlds/realm/<zone>.json` (forty seconds, a process a zone) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → its zones (fourteen), `worlds/realm/<zone>.json`, their cells packed (forty seconds, a process a zone); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (42, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the twenty-eight wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
@@ -732,6 +732,26 @@ Valkyrie, whose ground the MMO's world has since 2026-11-27: the Aerie, design/m
 (Mudslinger, Hydra, Plague Doctor; `marsh`, `moss` and `thorns` are drawn and unused), the
 castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and Greek myth's.
 
+- **A map's cells are written one of two ways, and read and written by one pair of functions**
+  (2026-12-11, plans/mmo-bigger-world-1-maps.md). A map's file has one layer, every cell of it: a
+  **`grid`**, a row a string of tile ids with spaces between (what the map editor saves, and what the
+  lobbies' maps, the buildings' insides and the adventures' halls are: two and a half bytes a cell, which
+  on a small map is nothing and can be read by eye), or, a zone of the MMO's world, **`packed`**: every
+  cell row by row from the top, a tile's id a byte, deflated (zlib) and written as base64 in one string,
+  about a ninth of a byte a cell. A zone was 1.5 to 2.2 MB as a grid and is 75 to 135 KB packed (`worlds/`
+  went from 48 MB to 3.7, the world's whole file gone with it: below); at four times its width a grid
+  would be 22 to 28 MB a zone and the game's loader a second and a third reading one, where packed it is
+  about a megabyte and an eighth of a second. **Every script that reads a map's file or writes one goes
+  through `map_audit.cells_of` and `layer_of`** (`load` and `save` for a file; the generators, the
+  insides' and halls', `realm_compare.py`, `tile_gallery.py --map`, `tile_zone.py`), so nothing else
+  knows there are two; the game reads either (`WorldLoader.parseLayer`), and **refuses a map with a cell
+  that is no tile, or a packed layer that isn't exactly the map's cells**, where an unknown id used to
+  load as grass and say nothing. A tile's id must fit a byte to be packed (140 of them today; `layer_of`
+  refuses one past 255 and says why: a 257th tile needs a wider cell there and in `WorldLoader.readPacked`).
+  The bytes a zone packs to are zlib's, so two machines with different zlibs may write the same zone as
+  different files: `realm_compare.py` compares cells, and says "the same map, written differently". (The
+  three pythons on the machine these were made on, 3.9, 3.12 and 3.13, all pack with the system's zlib
+  1.2.12, to the same bytes.) The map editor opens a packed map and saves it as a grid.
 - **Symmetric under all eight of the square's symmetries.** Every decision about a cell is made
   from its offset to the centre with the signs dropped and the axes sorted. That makes a Teams
   match the same match from either half (the divider is the centre column), and
@@ -811,18 +831,26 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 
 ## The MMO's world
 
-`scripts/generate_realm.py` writes `worlds/the_realm.json`, The Realm, the MMO's world drawn whole
-(design/mmo.md): 3,660 cells by 2,220, fourteen zones on a grid of blocks 720 cells across, five columns
+`scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 3,660 cells by 2,220,
+fourteen zones on a grid of blocks 720 cells across, five columns
 by three rows, every cell of it a zone but the one south of the Metropolis (a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
-between two blocks with a gatehouse where each road crosses it, and the sea round it all. And it
-writes the world's zones, a map each (`worlds/realm/<zone>.json`, below), which are what is
+between two blocks with a gatehouse where each road crosses it, and the sea round it all. It
+writes the world as its zones, a map each (`worlds/realm/<zone>.json`, below), which are what is
 played: a zone is a block (and what its map shows of the blocks beside it), and the world is the
-zones side by side. The whole world is not played, but it is still made: a map of the world would be
-drawn from it. None of it is a lobby's map (not in `WorldRegistry`'s list) or symmetric, but all of it
+zones side by side. **No file is the whole world** (2026-12-11, plans/mmo-bigger-world-1-maps.md):
+`worlds/the_realm.json` was, 22 MB of it, until then; nothing played it, the tests that read it now
+read the zones, and at four times the zones' width it would have been 340 MB and wider than a map may
+be. The generator still holds the whole of it while it runs (`the_world`: each zone's apron is cut from
+it) and `--preview` still draws it (`the_realm.png`); **each zone's file says where its map lies in it**
+(`origin`: its map's corner, in the generator's own cells, which never move as zones are added, so the
+Aerie's is (-720, 0)), which is what lines two zones up (`map_audit.world_origin`, `pair_problems`;
+`WorldMapsTest` holds each to the registry's grid by it, and every cell of a zone's apron to the own
+ground of the zone that lies there), and what a map of the whole world would be laid out by when one is
+wanted. None of it is a lobby's map (not in `WorldRegistry`'s list) or symmetric, but all of it
 is held to the same rules as every map (`WorldMapsTest`). `--preview` and `--plan` take Homebrew's
-python3 (Pillow); `--out <dir>` writes the world and its zones there instead of `worlds/`.
+python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead of `worlds/`.
 
 - **The grid** (2026-11-27, plans/mmo-zones-1-groundwork.md): it is what `REGIONS` says it is, from
   the least `col` among its zones to the most and the same of `row` (`regrid`: `COLS`, `ROWS`, and the
@@ -840,21 +868,25 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   map), and where none is, whether the grid ends there or the cell is empty, the sea's margin (`MARGIN`
   more cells), no border and no apron, and the sea round the world measured to that side (`lay_shape`).
   A border's half runs the length of its block's side, into its margins of sea. Where two zones' margins
-  meet at an empty cell's corner, each zone's map has its own and the world's file the first zone's in
-  `REGIONS` (`the_world`, `zone_json`); `WorldMapsTest` holds a zone's own ground to the world everywhere
-  else. Two zones side by side may begin at different places along their line (one with a margin at an
+  meet at an empty cell's corner, each zone's map has its own and the world as the generator holds it
+  (what a third zone's apron there is cut from) the first zone's in `REGIONS` (`the_world`, `zone_json`);
+  `WorldMapsTest` holds every cell of a zone's apron to the own ground of the zone that lies there, the
+  first of them in the registry's order where two do. Two zones side by side may begin at different places along their line (one with a margin at an
   end of it, the other a border), so their gates are lined up in the world's cells
-  (`map_audit.pair_problems`, given each zone's origin; `map_audit.py` finds it from `the_realm.json`
-  beside the zones' folder, by their regions' names). **A way to a gate `GATES` hasn't got is left out**
+  (`map_audit.pair_problems`, given each zone's origin, which `map_audit.py` reads from each zone's own
+  file, `world_origin`). **A way to a gate `GATES` hasn't got is left out**
   (`Plan.left_out`, and a note in the zone's line): a zone's layout names every gate it will have, and
   `GATES` has a row once both its zones are in `REGIONS`; the zone's other ways keep their sway (their
-  place in the layout's list seeds it). The world's file is written with its least cell at nought.
+  place in the layout's list seeds it). The world's picture (`--preview`) is drawn with its least cell at nought;
+  a zone's `origin` is in the generator's own cells, where the Tundra's block begins at `MARGIN` whatever is added.
 - **Adding a zone changes more than it**: the old neighbour it is beside changes throughout (its block
   begins somewhere else once its margin there is a border, and its places, camps, chest's spots and wild
   givers are hashed on its own coordinates), and every zone whose apron shows that neighbour changes in
   its apron, while its own ground stays as it was. **Compare two runs with `realm_compare.py`**, which
   says of each zone whether it is the same byte for byte, else what of its own ground and its lists
-  changed and how many cells of its apron, and lines the two worlds up on a region they share:
+  changed, how many cells of its apron, and whether its own ground lies somewhere else in the world (its
+  `origin`; the same cells and lists in a file that differs, a grid against a packed layer, is "the same map,
+  written differently"):
   ```bash
   python3 scripts/generate_realm.py --out /tmp/before && python3 scripts/generate_interiors.py --out /tmp/before
   # ...the change, then the same into /tmp/after
@@ -1283,7 +1315,7 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   the edge of its own ground), the zone and gate it leads to, where an arrival through it stands, on
   the road five cells in from the gate's floor (`ARRIVE`), in the court, and the sky of the zone
   across; then its town's doors (below). `--only` makes the zones asked for with the sea for an apron wherever the zone beside
-  wasn't made. In `the_realm.json`, which carries no gates, a gatehouse is floor like any other.
+  wasn't made.
 - **Where a zone's mobs live** (`Block.place_camps`, `camps` in a zone's file; design/mmo.md, *Mobs*):
   discs of open ground six cells round their middles (`CAMP_RADIUS`), **as many as the zone's wilds
   come to at the rate it always had** (`CAMPS_PER_10K`: 1.37 to 1.87 camps to every ten thousand
@@ -1510,7 +1542,8 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   through a pad, and every gate paired with the one it names; and its camps (`camp_problems`: each on
   the zone's ground and three quarters open, room for its mobs, none overlapping, none within 45 cells
   of a spawn point or a gate's arrival; under sixteen in a zone is a fault), and its quest givers (`npc_problems`: on the zone's ground with open ground two cells all round, three from every spawn point, in its town within thirty cells of its region's middle or out in its wilds in no region and in a land its camps name, 35 from every camp's middle and chest's spot, nine from each other), and the spots its chest may stand at (`chest_problems`: each disc on the zone's ground and three quarters open, open ground two cells all round the chest and room for its guards, 45 cells from every spawn point and gate's arrival, 40 from every camp, 80 from every other spot, five of them at the least), and its wonders (`wonder_problems`: each disc on the zone's own ground, 60 cells out past its region's rim and 150 from the zone's other; each landmark of a kind the index has, in a wonder (a curio in none), every cell it stands on footing and every cell it passes over open ground; no footing with no landmark on it), and its town's doors (`door_problems`: the three, in order, after its gates; each pad threshold, three along a +x or +y wall and two out, on the roomy ground and walked onto, its sign beside it, an arrival open all round a few cells out, and paired with its inside's door out; `gate_problems` and `pair_problems` pass over a door but for walking round its pad). The world is the blocks side by side,
-  so it is checked with them (`WorldMapsTest` holds it whole to the maps' rules as well). The regions
+  so it is checked with them (`WorldMapsTest` holds each zone to the maps' rules as well, and every two
+  side by side to each other). The regions
   go into the files as discs (`regions`: name, background, x, y, radius, hub), each the arena's radius
   and its rim.
 - **Looking at it.** `--plan <dir>` is the layout alone; `--preview <dir>` is a pixel a cell. In the game: the render bench with
@@ -1518,6 +1551,40 @@ python3 (Pillow); `--out <dir>` writes the world and its zones there instead of 
   own (client/CLAUDE.md), which is how every land of every zone and every kind of gate was judged:
   a land that reads as texture in the preview can be bare in the game, and a range that reads as a
   range can be a flat slab.
+
+### A big zone to measure on
+
+```bash
+python3 scripts/tile_zone.py citadel 4 --out /tmp/big            # /tmp/big/citadel_x4.json: 3,200 cells a side
+python3 scripts/tile_zone.py citadel 4 --out /tmp/big --joined   # ...citadel_x4_joined.json, all of it one walk
+python3 scripts/tile_zone.py citadel 4 --out /tmp/big --grid     # ...citadel_x4_grid.json, 25 MB of numbers
+```
+
+`scripts/tile_zone.py <zone> <n> --out <dir>` lays a zone's map side by side with itself, n by n: what
+the loader, the client and a zone's server are measured on at a size no zone has yet
+(plans/mmo-bigger-world-0-overview.md: a zone four times as wide is 2,960 a side; the Citadel 4 by 4 is
+3,200, 10.2 million cells, 640 camps of 2,480 mobs, 192 spots for its chest, 816 landmarks). **Not a
+map to play, and held to none of the maps' rules**: it is never written into `worlds/` (the script
+refuses), and a bench is given it by its whole path (`world_bench --map=/tmp/big/citadel_x4.json`,
+`render_bench --map=/tmp/big/citadel_x4.json --zone=citadel --mmo --at=400,400`).
+
+- **Laid with every copy**: the cells (each copy's apron with it), the camps, the spots for the chest and
+  the landmarks (their footing is in every copy's cells). **In the first copy only**, top left: the region
+  (the town), the spawn points, the gates and doors, the people, the wonders' names. So everyone arrives
+  and every bot begins in the first; the rest is country with mobs asleep in it.
+- Its own ground (`bounds`) runs from the first copy's to the last's, so every copy's camps are on ground
+  the game takes as there. What lay on an apron between two copies is then ground like any other: eighty
+  cells of the next zones' borders, which wall the copies off from each other, and here and there a pass
+  going on past a gate, a pocket of open ground nobody reaches.
+- **A walk from the town reaches the first copy and no more** (313,620 of the 4 by 4's 5.1 million open
+  cells). `--joined` lays a road seven cells wide straight across the whole map through the middle of
+  every copy's region, and one straight down it, over whatever was there: then a walk reaches 5.07 of 5.17
+  million, which is what a walk over a whole zone has to be measured on (the server's `WorldWays`, a bot
+  going anywhere, a flood fill of a test's).
+- It keeps the zone's name (a client's wildlife and light go by it) and its `origin`, and is written
+  packed (`--grid` for the numbers, to compare the loader on: `WorldLoader` read the 4 by 4 Citadel in
+  1.25 s as a grid before 2026-12-11, 0.12 s as the same grid after, and 0.05 s packed; cold, a JVM's
+  first load, 1.4 s, 0.22 and 0.12).
 
 ## Landmarks
 

@@ -150,8 +150,9 @@ could move these numbers should be checked with them rather than guessed at:
 # read back at the top of a frame*); --history-out=dir writes the frames kept, to look at. --scoreboard holds the scoreboard Tab
 # holds up over every frame (with --mmo, on a zone's map, the zone's map Tab holds up there instead), --menu the menu Esc brings up, and --zoom=100..200 is the camera's zoom
 # (render/CLAUDE.md, *The camera's zoom*). --mmo draws the HUD as the MMO's world has it: with
-# --map=the_realm.json --at=x,y, the region stood in named and announced, and graded as its own
-# (design/mmo.md); with it, --gold puts the MMO's gold in the frame: its chest two cells from us,
+# --map=realm/<zone>.json --at=x,y, the region stood in named and announced, and graded as its own
+# (design/mmo.md; --map= takes a map anywhere by its whole path too, a scratch zone's, and --zone= says
+# which zone such a map is: scripts/CLAUDE.md, *A big zone to measure on*); with it, --gold puts the MMO's gold in the frame: its chest two cells from us,
 # guarded and free by turns, our purse, and gold earned every twenty frames rising round us
 # (render/CLAUDE.md, *The MMO's gold*). --drunk has us smashed all through the run (the view swaying, wobbling and
 # doubling in the composite's distortion, beer's bubbles up the screen, the pill beside the purse) and every player

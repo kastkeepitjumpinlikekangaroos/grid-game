@@ -43,7 +43,15 @@ class WorldData(
   val landmarks: Seq[Landmark] = Nil,
   /** Where its waves come from, if it is an adventure's hall ([[WaveSpawn]]: design/mmo.md, *Adventures*); null for
     * any other map. */
-  val waves: WaveSpawn = null
+  val waves: WaveSpawn = null,
+  /** Where the map's corner (its cell (0, 0), its apron's if it has one) lies in the world it is a part of, if its
+    * file says (`origin`: a zone of the MMO's world, in the cells its generator lays the whole world out in, which
+    * never move as zones are added, so a zone west or north of the first has a place below nought); (0, 0) for any
+    * other map. **Nothing to the game**, which plays each zone in its own cells: it is what lines two zones side by
+    * side up (each one's apron is the other's own ground, cell for cell: WorldMapsTest), and what a map of the
+    * whole world would be laid out by (design/mmo.md, *The world*). */
+  val originX: Int = 0,
+  val originY: Int = 0
 ) {
   /** Is it an adventure's hall, whose mobs come in waves? */
   def isAdventure: Boolean = waves != null

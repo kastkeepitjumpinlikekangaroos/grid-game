@@ -291,7 +291,7 @@ def interior(town, building):
         "background": BACKGROUND,
         "width": w,
         "height": h,
-        "layers": [{"type": "grid", "data": [" ".join(str(t) for t in row) for row in rows]}],
+        "layers": [map_audit.layer_of(rows)],
         "spawnPoints": [{"x": x, "y": y} for (x, y) in spawns],
         "regions": [{"name": title, "background": BACKGROUND, "x": cx, "y": cy, "radius": radius}],
         "gates": [{"name": map_audit.DOOR_OUT, "to": town, "toGate": building, "door": True,
@@ -309,7 +309,8 @@ def all_interiors():
 
 
 def grid_of(m):
-    return [[int(t) for t in row.split()] for row in m["layers"][0]["data"]]
+    """A map's cells, of one made here or a zone's file read (map_audit.cells_of: a zone's are packed)."""
+    return map_audit.cells_of(m)
 
 
 def problems_of(zone, m, towns):

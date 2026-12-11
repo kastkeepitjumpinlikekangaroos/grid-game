@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm (worlds/the_realm.json): one world of zones (fourteen since the
-Metropolis), each a shape of its own with its region (the ground of a theme of characters, its town)
-somewhere in it, walled off from the next but at its gatehouses; and the same world cut into its zones
-(worlds/realm/<zone>.json), which are what is played.
+"""Generate the MMO's world, The Realm: one world of zones (fourteen since the Metropolis), each a
+shape of its own with its region (the ground of a theme of characters, its town) somewhere in it, walled
+off from the next but at its gatehouses, written as its zones, a map each (worlds/realm/<zone>.json),
+which are what is played. No file is the whole world (worlds/the_realm.json was, until 2026-12-11:
+nothing played it, and at four times the width it would not have fitted a map): each zone's says where
+it lies in it (`origin`), and `--preview` still draws it whole.
 
-    python3 scripts/generate_realm.py                    # writes worlds/the_realm.json and worlds/realm/
+    python3 scripts/generate_realm.py                    # writes worlds/realm/<zone>.json, every zone
     python3 scripts/generate_realm.py --check            # only checks them, writes nothing
     python3 scripts/generate_realm.py --plan /tmp/plan   # only draws each zone's layout (its shape, its lands,
                                                          # its ways) and the world's: seconds, for working on one
@@ -17,8 +19,8 @@ somewhere in it, walled off from the next but at its gatehouses; and the same wo
 No dependencies; --preview and --plan need Pillow. The blocks are made side by side, a process
 each (--jobs), since nothing in one depends on another: forty seconds on an idle machine.
 
-The world is 3660 cells by 2220, the zones on a five-by-three grid of blocks 720 cells across, the nine
-in the middle three columns and the zones added since west and east of them:
+The world is 3660 cells by 2220 (no map is: it is its zones side by side), the zones on a five-by-three grid
+of blocks 720 cells across, the nine in the middle three columns and the zones added since west and east of them:
 
     The Aerie (clouds)      The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)   The Shogunate (blossom)
     The Hollow (dusk)       The Necropolis (night)     The Citadel (the hub)    The Colony (space)      The Metropolis (cityscape)
@@ -354,8 +356,7 @@ class Colony:
             w = json.load(f)
         self.name = w["name"]
         self.background = w["background"]
-        self.grid = [[int(t) for t in row.split()] for row in
-                     next(layer for layer in w["layers"] if layer["type"] == "grid")["data"]]
+        self.grid = map_audit.cells_of(w)
         self.c = w["width"] // 2
         self.radius = 104
         self.spawns = [(p["x"], p["y"]) for p in w["spawnPoints"]]
@@ -3757,8 +3758,8 @@ def build_block(args):
         b.audit.picture(os.path.join(preview_dir, f"{key}_audit.png"), scale=2)
     line = f"realm/{key}.json: {b.stats()}; region {b.made_in:.0f}s, {lights} things along its ways, {props} props, " \
            f"{filled} cells filled, {time.time() - t0:.0f}s"
-    return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True), world_region=dict(
-        b.region(), x=b.cx, y=b.cy), name=b.made.name, background=b.made.background, problems=problems,
+    return dict(key=key, grid=b.grid, spawns=b.spawns, region=b.region(apron=True),
+        name=b.made.name, background=b.made.background, problems=problems,
         notes=[f"{key}: {n}" for n in b.notes], line=line, wilds=[(x - b.x0, y - b.y0, r, what) for (x, y, r, what) in b.wilds],
         camps=b.camps, npcs=b.npcs, chests=b.chests, doors=b.door_gates(apron=True), wonders=b.wonders, landmarks=b.landmarks)
 
@@ -3863,9 +3864,14 @@ def zone_json(block, world):
     The apron is there to be seen from the zone's side of its borders, so that the land goes on
     past them and a gate is a way through and not the world's edge; nobody stands on it or
     shoots over it (`bounds`: the zone's own ground, which is all the game takes as there:
-    WorldData.playable). Everything in the map's own coordinates, which begin at the apron's corner.
+    WorldData.playable). Everything in the map's own coordinates, which begin at the apron's corner;
+    `origin` says where that corner is in the world's (the generator's own cells, which never move as
+    zones are added: a zone west of the Tundra's column begins below nought), which is what lines two
+    zones up now that no file is the whole world (map_audit.world_origin, WorldMapsTest).
     Its own ground is its block's, cell for cell: where its sea's margin and another zone's meet at the
-    corner of an empty cell, each zone's map has its own and the world the first's (`the_world`)."""
+    corner of an empty cell, each zone's map has its own and the world the first's (`the_world`).
+    Its cells are written packed (map_audit.layer_of: a byte a cell, deflated), a ninth of a byte a cell
+    where a grid of numbers is two and a half."""
     key = block["key"]
     p = plan()
     bx0, by0 = p.origin(key)
@@ -3879,14 +3885,15 @@ def zone_json(block, world):
         for x in range(zx0, zx1):
             t = own[x - bx0] if own is not None and bx0 <= x < bx0 + w else world[y - Y0][x - X0]
             row.append(DEEP if t is None else t)
-        rows.append(" ".join(str(t) for t in row))
+        rows.append(row)
     return {
         "name": block["name"],
         "background": block["background"],
         "width": zx1 - zx0,
         "height": zy1 - zy0,
+        "origin": {"x": zx0, "y": zy0},
         "bounds": {"x": bx0 - zx0, "y": by0 - zy0, "width": w, "height": h},
-        "layers": [{"type": "grid", "data": rows}],
+        "layers": [map_audit.layer_of(rows, packed=True)],
         "spawnPoints": [{"x": x - zx0, "y": y - zy0} for (x, y) in block["spawns"]],
         "regions": [block["region"]],
         # its gates through its borders, then its town's doors into its buildings (shop, tavern, bank)
@@ -3905,7 +3912,8 @@ def zone_json(block, world):
 
 def the_world(blocks):
     """The world: the blocks side by side, in the world's cells from (X0, Y0) (None wherever this run
-    made none: an empty cell of the grid, or a zone `--only` left out). Where two zones' margins of sea
+    made none: an empty cell of the grid, or a zone `--only` left out). Held here only: what each zone's
+    apron is cut from (`zone_json`), and what `--preview` draws whole; no file is it. Where two zones' margins of sea
     meet (each beside the same empty cell, one along its side and one along the next: the cell's
     corner), the world has the first's, in REGIONS' order: the older zone's is the world's as it was,
     and each zone's map has its own (`zone_json`)."""
@@ -4013,9 +4021,9 @@ def write(path, world):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="check the world and its zones, write nothing")
+    ap.add_argument("--check", action="store_true", help="check the world's zones, write nothing")
     ap.add_argument("--preview", help="also write a picture of the world and of each zone, and of their audits, here")
-    ap.add_argument("--out", help="where to write the world and its zones (realm/ in it): worlds/ by default")
+    ap.add_argument("--out", help="where to write the world's zones (realm/ in it): worlds/ by default")
     ap.add_argument("--only", help="make only these zones (names, with commas): nothing is written but their "
                                    "pictures, and with --out their maps there (never into worlds/: the world is one piece)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="how many blocks to make at once")
@@ -4062,7 +4070,7 @@ def main():
             for b in blocks:
                 write(os.path.join(args.out, "realm", f"{b['key']}.json"), zone_json(b, world))
         sys.exit(1 if problems else 0)
-    # the world's file is written with its least cell at nought
+    # (the world's picture, like the file it once had, is drawn with its least cell at nought)
     spawns = [(x - X0, y - Y0) for s in REGIONS for (x, y) in by_key[s["key"]]["spawns"]]
     problems += empty_cells_at_sea(world)
     hubs = [s for s in REGIONS if s.get("hub")]
@@ -4070,7 +4078,7 @@ def main():
         problems.append(f"{len(hubs)} hubs: there must be one, where everyone arrives")
     W, H = X1 - X0, Y1 - Y0
     walk = sum(1 for row in world for t in row if t in WALKABLE)
-    print(f"the_realm.json: {W}x{H}, {walk} open cells ({100.0 * walk / (W * H):.0f}%), "
+    print(f"the world: {W}x{H}, {walk} open cells ({100.0 * walk / (W * H):.0f}%), "
           f"{len(REGIONS)} regions, {len(spawns)} spawns")
     for p in problems:
         print(f"  PROBLEM: {p}")
@@ -4080,15 +4088,6 @@ def main():
         sys.exit(1)
     if not args.check:
         out = args.out or os.path.join(ROOT, "worlds")
-        write(os.path.join(out, "the_realm.json"), {
-            "name": "The Realm",
-            "background": "sky",
-            "width": W,
-            "height": H,
-            "layers": [{"type": "grid", "data": [" ".join(str(t) for t in row) for row in world]}],
-            "spawnPoints": [{"x": x, "y": y} for (x, y) in spawns],
-            "regions": [dict(r, x=r["x"] - X0, y=r["y"] - Y0) for r in (by_key[s["key"]]["world_region"] for s in REGIONS)],
-        })
         for s in REGIONS:
             write(os.path.join(out, "realm", f"{s['key']}.json"), zone_json(by_key[s["key"]], world))
 

@@ -118,14 +118,31 @@ becomes three, and five into a pod too big to be an alcove (`widen_necks`), and 
 tight becomes the cover beside it (`fill_tight`: a dent in a wall is filled in, a strip between a
 pod and the deck's edge goes to the edge). The generated maps are made to the rules by
 generate_maps.py, which ends on the same `fill_tight`.
+
+**A map's cells are read and written here, and nowhere else** (`cells_of`, `layer_of`; `load` and
+`save` for a file): every script that reads a map's file or writes one goes through them, so a map's
+cells may be written either of the two ways the game reads (WorldLoader.parseLayer):
+
+  grid      a row a string of tile ids with spaces between: what the map editor saves, and what the
+            lobbies' maps, the buildings' insides and the adventures' halls are, being small (two
+            and a half bytes a cell)
+  packed    every cell row by row from the top, a tile's id a byte, deflated (zlib) and written as
+            base64: what a zone of the MMO's world is, about a ninth of a byte a cell. A tile's id
+            must fit a byte (`layer_of` refuses one past 255, saying so)
+
+A zone's file also says where its map lies in the world (`origin`: its corner in the generator's own
+cells, which never move as zones are added), which is what lines two zones up across the line between
+them (`world_origin`, `pair_problems`) now that no file is the whole world.
 """
 
 import argparse
+import base64
 import glob
 import json
 import math
 import os
 import sys
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -157,49 +174,62 @@ def playable(w):
     return (b["x"], b["y"], b["width"], b["height"]) if b else (0, 0, w["width"], w["height"])
 
 
+def cells_of(w):
+    """A map's cells from its file (`w`: the file as json.load gives it): its rows from the top, each a
+    list of tile ids, whichever way its layer is written (`grid` or `packed`: the docstring above). The
+    whole map, its apron too; `load` gives the part of it the game is played on."""
+    rows = None
+    for layer in w["layers"]:
+        if layer["type"] == "grid":
+            rows = [[int(t) for t in row.split()] for row in layer["data"]]
+        elif layer["type"] == "packed":
+            width, height = w["width"], w["height"]
+            cells = zlib.decompress(base64.b64decode(layer["data"]))
+            if len(cells) != width * height:
+                raise ValueError(f"a packed layer of {len(cells)} cells in a map of {width} by {height}")
+            rows = [list(cells[y * width:(y + 1) * width]) for y in range(height)]
+    return rows
+
+
+def layer_of(rows, packed=False):
+    """A map's cells as its file's one layer: a `grid`, or `packed` (a zone of the MMO's world: the
+    docstring above). What reads either is `cells_of` here and WorldLoader in the game."""
+    if not packed:
+        return {"type": "grid", "data": [" ".join(str(t) for t in row) for row in rows]}
+    width = len(rows[0])
+    for y, row in enumerate(rows):
+        if len(row) != width:
+            raise ValueError(f"row {y} is {len(row)} cells and the first {width}: a packed layer is every cell of a rectangle")
+        if min(row) < 0 or max(row) > 255:
+            raise ValueError(f"row {y} has tile {max(row) if max(row) > 255 else min(row)}: a packed layer holds a tile's id "
+                             "in a byte, so 0 to 255 (a 257th tile needs a wider cell here and in WorldLoader.readPacked)")
+    cells = b"".join(bytes(row) for row in rows)
+    return {"type": "packed", "data": base64.b64encode(zlib.compress(cells, 9)).decode("ascii")}
+
+
 def load(path):
     """A map's cells and spawn points: of the part of it the game is played on (`playable`), in
     that part's own coordinates, which is all the rules here are about."""
     with open(path) as f:
         w = json.load(f)
-    rows = None
-    for layer in w["layers"]:
-        if layer["type"] == "grid":
-            rows = [[int(t) for t in row.split()] for row in layer["data"]]
+    rows = cells_of(w)
     x0, y0, bw, bh = playable(w)
     rows = [row[x0:x0 + bw] for row in rows[y0:y0 + bh]]
     spawns = [(p["x"] - x0, p["y"] - y0) for p in w.get("spawnPoints", [])]
     return rows, spawns
 
 
-_world_regions = {}
-
-
 def world_origin(path):
-    """Where a zone's own ground (`playable`, its block) begins in the cells of the world it is cut
-    from (the MMO's world drawn whole, `the_realm.json` beside its folder), found by its region, which
-    the two name alike: what lines up two zones' gates across the line between them
-    (`pair_problems`). None if there is no such world, or its region isn't in it."""
-    world = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "the_realm.json")
-    if world not in _world_regions:
-        regions = None
-        if os.path.exists(world):
-            with open(world) as f:
-                named = [(r["name"], (r["x"], r["y"])) for r in json.load(f).get("regions", [])]
-            # (a name two regions have says nothing of where either is)
-            regions = {n: at for (n, at) in named if sum(1 for (m, _) in named if m == n) == 1}
-        _world_regions[world] = regions
-    regions = _world_regions[world]
-    if not regions:
-        return None
+    """Where a zone's own ground (`playable`, its block) begins in the cells of the world it is a part
+    of, by what its file says of where its map lies (`origin`, its map's corner): what lines up two
+    zones' gates across the line between them (`pair_problems`). None for a map that doesn't say."""
     with open(path) as f:
         w = json.load(f)
-    x0, y0, _, _ = playable(w)
-    mine = w.get("regions") or []
-    if len(mine) != 1 or mine[0]["name"] not in regions:
+    at = w.get("origin")
+    if not at:
         return None
-    wx, wy = regions[mine[0]["name"]]
-    return wx - (mine[0]["x"] - x0), wy - (mine[0]["y"] - y0)
+    x0, y0, _, _ = playable(w)
+    return at["x"] + x0, at["y"] + y0
 
 
 def load_gates(path):
@@ -934,12 +964,15 @@ def _keeper_problems(building, rows, spawns, seen, npcs):
 
 
 def save(path, rows):
-    """Write a map's tiles back, everything else in the file as it was."""
+    """Write a map's tiles back (every cell of it: `rows` as `cells_of` gives them), everything else in
+    the file as it was, its layer the kind it was."""
     with open(path) as f:
         w = json.load(f)
+    if (len(rows[0]), len(rows)) != (w["width"], w["height"]):
+        raise ValueError(f"{path} is {w['width']} by {w['height']} and these rows {len(rows[0])} by {len(rows)}")
     for layer in w["layers"]:
-        if layer["type"] == "grid":
-            layer["data"] = [" ".join(str(t) for t in row) for row in rows]
+        if layer["type"] in ("grid", "packed"):
+            layer.update(layer_of(rows, packed=layer["type"] == "packed"))
     with open(path, "w") as f:
         json.dump(w, f, indent=2)
         f.write("\n")

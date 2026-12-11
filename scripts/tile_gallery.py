@@ -658,8 +658,9 @@ def buildings(atlas, out):
 
 
 def map_window(atlas, out, path, at, radius=14):
+    import map_audit   # (the one reader of a map's cells, whichever way they are written)
     data = json.load(open(path))
-    rows = [list(map(int, r.split())) for r in data["layers"][0]["data"]]
+    rows = map_audit.cells_of(data)
     cx, cy = at if at else (data["width"] // 2, data["height"] // 2)
     x0, y0 = max(0, cx - radius), max(0, cy - radius)
     x1, y1 = min(data["width"], cx + radius), min(data["height"], cy + radius)

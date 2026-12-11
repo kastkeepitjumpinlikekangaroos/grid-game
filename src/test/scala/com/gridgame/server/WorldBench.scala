@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.{AtomicLong, LongAdder}
 import scala.collection.mutable
 
 /**
- * What one world costs to play with `--players` in it: the MMO's world (the Realm, or `--map`), a
+ * What one world costs to play with `--players` in it: a zone of the MMO's world (the hub's, or `--map`), a
  * real `GameInstance` on its own clocks, its players walking and firing as clients do — a step every
  * step's time, the primary every half second, a heartbeat every second — through the match's own
  * handler and validator, and everything it says sent through the real Outbox: datagrams down the
@@ -43,8 +43,8 @@ import scala.collection.mutable
  *
  *  - `--players=a,b,c`   a stage for each, one after another in the same world (players added, or
  *                        taken out, to make each); with `--find`, the first is where it starts
- *  - `--spread=world`    where they are put: `world` (every region's spawn points: the `spread`
- *                        scenario), `hub` (all in the hub, a crowd: `crowd`), `crowd:<cells>` (all
+ *  - `--spread=world`    where they are put: `world` (the map's spawn points, a zone's region's: the
+ *                        `spread` scenario), `hub` (all in the hub, a crowd: `crowd`), `crowd:<cells>` (all
  *                        within that many cells of the hub's middle), or `density:<v>` (evenly over the
  *                        open ground of a square round the hub sized so each has about `v` others in
  *                        sight, whatever their number: `density:100` is the `brawl` scenario)
@@ -86,11 +86,12 @@ import scala.collection.mutable
  *  - `--still=0.3`       the share of players standing still (they still fire, and say where they
  *                        are twice a second)
  *  - `--peace`           nobody fires
- *  - `--map=f`           a map under worlds/: the MMO's world by default, or one of its zones
- *                        (`realm/citadel.json`: plans/mmo-scale-3-regions.md), whose `world` is its own
- *                        region's spawn points and whose `hub` and `density:<v>` are round that region
- *                        (the hub's, in the Citadel's); `density:<v>` past what the zone's ground can
- *                        give is the whole zone, evenly
+ *  - `--map=f`           a map under worlds/: a zone of the MMO's world (`realm/citadel.json`, the hub's,
+ *                        by default: the world is played a zone at a time, and no map is all of it since
+ *                        2026-12-11), whose `world` is its own region's spawn points and whose `hub` and
+ *                        `density:<v>` are round that region; `density:<v>` past what the zone's ground
+ *                        can give is the whole zone, evenly. Or a file anywhere, by its whole path: a
+ *                        scratch zone (`scripts/tile_zone.py`'s, a zone laid n by n to measure a big one on)
  *  - `--seed=7`
  *
  * What it leaves out: TCP is a channel in this process (no TLS, no socket); the players are its own
@@ -139,7 +140,7 @@ object WorldBench {
     val everyone = flags.contains("all")
     val still = flag("still", "0.3").toDouble
     val peace = flags.contains("peace")
-    val map = flag("map", WorldRegistry.MmoWorld)
+    val map = flag("map", WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone))
     val rng = new scala.util.Random(flag("seed", "7").toLong)
     val find = flags.contains("find")
     val step = flag("step", "500").toInt
@@ -208,7 +209,9 @@ object WorldBench {
       def outbox: Outbox = out
       def endGame(lobbyId: Short): Unit = ()
     }
-    val gi = new GameInstance(1.toShort, MatchLauncher.resolveWorldPath("worlds/" + map), 0, host)
+    // (a map under worlds/ by its name there, or a file anywhere by its whole path)
+    val mapPath = if (new java.io.File(map).isAbsolute) map else MatchLauncher.resolveWorldPath("worlds/" + map)
+    val gi = new GameInstance(1.toShort, mapPath, 0, host)
     gi.persistent = true
     // Its players fight at the hub, which the town's people would end (design/mmo.md, *Townsfolk*): what
     // is measured is what telling a fight costs, as it was before there were any

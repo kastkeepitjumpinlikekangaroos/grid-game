@@ -50,7 +50,9 @@ trait ProblemReports { this: GameClient =>
   /** A match begins: what the lobby said of it, for its recording. */
   private[game] def noteMatchStarting(): Unit = {
     matchId = null
-    Diagnostics.noteMatch("map", if (isMmoMode) WorldRegistry.MmoWorld else WorldRegistry.getFilename(currentLobbyMapIndex))
+    // (the MMO's world is played a zone at a time: the one everyone arrives in, until WORLD_INFO names where we are)
+    Diagnostics.noteMatch("map",
+      if (isMmoMode) WorldRegistry.mmoZoneFile(WorldRegistry.MmoHubZone) else WorldRegistry.getFilename(currentLobbyMapIndex))
     Diagnostics.noteMatch("mode", if (isPracticeMode) "practice" else if (isMmoMode) "mmo" else if (currentLobbyGameMode == 1) "teams" else "ffa")
     Diagnostics.noteMatch("practice", isPracticeMode)
     Diagnostics.noteMatch("durationMinutes", Int.box(currentLobbyDuration))

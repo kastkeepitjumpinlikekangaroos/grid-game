@@ -53,9 +53,12 @@ import com.gridgame.client.render.blasts.GLBlastRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --scoreboard # the scoreboard Tab holds up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --menu       # the menu Esc brings up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --zoom=200   # the camera zoomed in (100 to 200)
- *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=the_realm.json --at=270,290 --mmo
- *                                                                  # the MMO's world (design/mmo.md): its HUD, and
- *                                                                  # the region's light and weather
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=400,400 --mmo
+ *                                                                  # the MMO's world (design/mmo.md), a zone of it: its
+ *                                                                  # HUD, and the region's light and weather
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=/tmp/big/citadel_x4.json --zone=citadel --at=400,400 --mmo
+ *                                                                  # a map anywhere, by its whole path (a scratch zone:
+ *                                                                  # scripts/tile_zone.py's), as the zone --zone names
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=285,292 --mmo --scoreboard
  *                                                                  # the zone's map, which Tab holds up in the
  *                                                                  # MMO's world where a match has its scoreboard
@@ -156,7 +159,8 @@ class RenderBenchApp extends Application {
 
     // --at=x,y stands the local player on that cell (it must be open ground), for looking at one
     // part of a map: the client puts us on one of the world's spawn points, so give it only that one
-    val loaded = WorldLoader.load("worlds/" + mapFile)
+    // (a map under worlds/ by its name there, or a file anywhere by its whole path)
+    val loaded = if (new java.io.File(mapFile).isAbsolute) WorldLoader.loadFromFile(mapFile) else WorldLoader.load("worlds/" + mapFile)
     val world = argOf(args, "at").map(_.split(",").map(_.trim.toInt)) match {
       case Some(Array(x, y)) =>
         // On the open ground nearest to it: a cell of rock or water there used to stand us on a spawn
@@ -180,12 +184,13 @@ class RenderBenchApp extends Application {
     if (args.contains("--scoreboard")) renderer.scoreboardShown = true
     if (args.contains("--menu")) renderer.menu.open()
     // --mmo draws the HUD as the MMO's world has it (design/mmo.md): the region we stand in named where
-    // the clock goes, and announced as we arrive. Use it with --map=the_realm.json --at=x,y. We are
+    // the clock goes, and announced as we arrive. Use it with --map=realm/<zone>.json --at=x,y. We are
     // placed where we stand, as the server's join echo places a player
     if (args.contains("--mmo")) {
       client.isMmoMode = true
       // the zone the map is (its map's title, with --scoreboard: what Tab holds up in the MMO's world)
-      client.zoneHere = com.gridgame.common.WorldRegistry.mmoZoneOf(mapFile)
+      // (--zone= says which for a map that is no zone's own file: a scratch zone's)
+      client.zoneHere = argOf(args, "zone").getOrElse(com.gridgame.common.WorldRegistry.mmoZoneOf(mapFile))
       client.clientState = com.gridgame.client.game.ClientState.PLAYING
       val at = client.getLocalPosition
       client.processPacket(new com.gridgame.common.protocol.PlayerJoinPacket(1, client.getLocalPlayerId, at, 0xFF3366CC, "Bench",

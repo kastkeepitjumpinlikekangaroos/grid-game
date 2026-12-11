@@ -20,9 +20,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   (`WorldMapsTest`: spawns on open ground, all open ground one region, and room to walk and to fight
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
-  MMO's world held to the same, with its fourteen regions, its hub, and spawn points in every region:
-  design/mmo.md; and so are its zones, `worlds/realm/`, each cut cell for cell from the world (but
-  where two zones' margins of sea meet at an empty cell's corner, which nobody walks in either), its own
+  MMO's world held to the same as its zones, `worlds/realm/` (no map is the whole of it since 2026-12-11:
+  design/mmo.md, *The world*), with its fourteen regions, a zone each, wilderness between every two, and its
+  hub; each zone lying where the registry's grid says in the world (its file's `origin`), and **every two
+  side by side agreeing**: each cell of a zone's apron the own ground of the zone that lies there, cell for
+  cell, by their origins, the deep sea where none does (and where two zones' margins of sea meet at an empty
+  cell's corner, nobody walking in either), its own
   ground its block and the sea's margin on each side with no zone past it (`WorldRegistry.mmoNeighbour`),
   a gate each way between every two zones side by side, one region each, and held to their own rules besides: `ZoneBorders`, scripts/map_audit.py's
   `gate_problems` and `pair_problems`, every pad open ground against the edge of the zone's own ground,
@@ -51,18 +54,37 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   fourteen to forty a zone of five kinds or more, each out of the town, clear of the wonders, the camps, the
   chest's spots, the people and the gates' arrivals, a walk from the next, open ground five cells all round
   what it stands on (or open water, and a shore in sight), every curio drawn standing somewhere, and a curio
-  stood in a wonder found). `MobRosterTest` is the mobs as data
+  stood in a wonder found). **Its walks over every cell of a map are on flat arrays** (`Cells`, `Pieces`:
+  `MapRoom`, the one region all open ground is, `ZoneBorders`' and `ZoneDoors`' floods, the footing no
+  landmark stands on), with no pair of numbers made a cell: a zone four times as wide is nine million cells,
+  and as rows of rows of boxed pairs the suite was 77 seconds alone on today's fourteen (0.64 million cells
+  each) and would have been twenty minutes on those. It is 5 seconds now; on the Citadel laid 4 by 4 and
+  joined (`scripts/tile_zone.py citadel 4 --joined`, 3,200 a side, all of it one walk) `MapRoom.problems` is
+  half a second and 150 MB, and a zone's every rule together under two seconds (the one region 0.13, the
+  gates' 0.18, the border's 0.3, the town's doors' and the wonders' doors' 0.3 each), so by those the suite
+  would be about a minute at that size for fourteen zones (reckoned, not measured: no fourteen zones of that
+  size exist yet), every zone's tiles held at once (35 MB each: half a gigabyte, in a test JVM whose heap is
+  a quarter of the machine's memory), inside its `timeout = "long"` with no shards (a shard would load every
+  zone again for a few of the cases).
+  **`MapRoom` says exactly what it said**: held to the old one fault for fault (and its roomy ground cell for
+  cell) on every map in `worlds/` and the world's whole map as it was, 3,000 maps made at random to have
+  faults, and 42 zones broken at random, with the floods and the doors' rules beside it, before the old went
+  (plans/mmo-bigger-world-1-maps.md). `MobRosterTest` is the mobs as data
   (the seventy ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
   its tile and its frame). `ProjectileDefRegistryTest`
   must be the first thing in its JVM to look a projectile up, which is why it is a target, and a
   single test, of its own. `WorldLoaderTest` (common/world) reads maps made for it, a layer type
-  at a time (fill, rect, border, circle, line, points, grid, and their order), a world's regions
+  at a time (fill, rect, border, circle, line, points, grid, and their order; and a zone's `packed`, every
+  cell a byte, an id past 127 among them, a map of more rows than the reader's buffer, and one that is not
+  exactly the map's cells, not base64, not deflated or cut short refused), **a cell that is no tile
+  refused by either kind of layer, where it was once read as grass**, a world's regions
   and which one a point is in, a zone's gates and which pad a cell is on, the sky each gate names and
   the share of a point that is the zone's across it, a zone's apron (on the map, its own tiles, and
-  nobody's to stand on or shoot over), and every map in `worlds/`
-  (the MMO's world and zones among them) cell for cell. `SightTest` (common/model)
+  nobody's to stand on or shoot over), where a zone says it lies in the world (`origin`), and every map in
+  `worlds/` (the MMO's zones among them) one layer of all its cells, a grid but for the fourteen zones' own
+  maps, which are packed, every cell a tile the game has. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of
   each other whatever way each walked, and the zoom a window is fitted with. `AbilityDescriptionTest` holds every number an ability's description
@@ -765,8 +787,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   the test's own for them.
 - `mapeditor/` — `MapEditorTest`: what the editor saves is the map it has, read back by the game's
   own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates, their
-  wonders and the landmarks standing in them, the adventures' halls with their waves,
-  maps edited at random with every tool, a new map); undo
+  wonders and the landmarks standing in them, where each lies in the world, the adventures' halls with their
+  waves: a zone's map is written packed, and the editor opens it as any map and saves it as a grid, the
+  same cells; maps edited at random with every tool, a new map); undo
   and redo walk its edits back and forth exactly, and keep the last fifty; a flood fill takes exactly
   its region, a rectangle and a brush their cells, a circle its round, and nothing is drawn off the map.
 - `e2e/` — the whole game at once: real clients against a real server (*End to end*, below). It
@@ -837,7 +860,7 @@ On it:
   `--sockets=1,2,4`, what that many sockets on one port send, bound as the server binds them, signed
   on the caller's thread and on each socket's in turn, the datagrams a second and each thread's CPU
   (`--transport=nio|epoll`; on Linux, `ops/kubernetes/worldbench.sh --fanout`).
-- `world_bench` (`WorldBench.scala`, the same kind of binary) plays the MMO's world with `--players`
+- `world_bench` (`WorldBench.scala`, the same kind of binary) plays a zone of the MMO's world with `--players`
   in it, a stage for each number (players added or taken out to make it): a real `GameInstance`
   started on its own clocks, players walking, firing and beating as clients do, from one thread of
   the bench's (their CPU counted apart), everything sent down the server's own UDP socket
@@ -880,8 +903,11 @@ On it:
   what was dropped, and `--sinks-spin` has the players' sockets read by threads that never sleep. On
   Linux it notes sends the kernel refused (`SndbufErrors`) and receiving put off to `ksoftirqd`.
   `--csv=file` appends each stage as a row. `--all` tells everyone everything, as a match is told.
-  `--map=realm/<zone>.json` plays a zone of the world instead (design/mmo.md, *A zone's seats*): its
-  `world` is its region's spawn points, and its `hub` and `density:<v>` are round its region.
+  `--map=realm/<zone>.json` plays another zone than the hub's (design/mmo.md, *A zone's seats*): a zone's
+  `world` is its region's spawn points, and its `hub` and `density:<v>` are round its region (the world's
+  whole map, its default until 2026-12-11, whose `world` was every region's spawn points, is gone); or a
+  map anywhere by its whole path, a scratch zone (`scripts/tile_zone.py`'s, a zone laid n by n to measure a
+  big one on).
   On Linux: `ops/kubernetes/worldbench.sh` (ops/kubernetes/CLAUDE.md).
 - `balance_sim` (`BalanceSim.scala`, a binary beside the server's suites, not a test) plays mixed
   free-for-alls of fourteen bots the same way, five minutes each in a few seconds, and writes who

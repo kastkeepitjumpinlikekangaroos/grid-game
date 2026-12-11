@@ -110,7 +110,7 @@ def hall(zone, key, name, mobs):
         "background": BACKGROUND,
         "width": w,
         "height": h,
-        "layers": [{"type": "grid", "data": [" ".join(str(t) for t in row) for row in rows]}],
+        "layers": [map_audit.layer_of(rows)],
         "spawnPoints": [{"x": x, "y": y} for (x, y) in SPAWNS],
         "regions": [{"name": title, "background": BACKGROUND, "x": cx, "y": cy, "radius": radius}],
         "gates": [{"name": map_audit.DOOR_OUT, "to": zone, "toGate": key, "door": True,

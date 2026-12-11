@@ -1514,9 +1514,13 @@ object Tile {
 
   def fromId(id: Int): Tile = all.find(_.id == id).getOrElse(Grass)
 
-  /** The tile with an id that is one, at once (an id is a tile's place in [[all]]). */
+  /** The tile with an id that is one ([[isId]]), at once (an id is a tile's place in [[all]]). */
   def byId(id: Int): Tile = byIds(id)
   private lazy val byIds: Array[Tile] = all.toArray
+
+  /** Is `id` a tile's? What reads a map asks before [[byId]] (WorldLoader refuses a map with a cell that isn't),
+    * where [[fromId]] takes whatever it is given for grass. */
+  def isId(id: Int): Boolean = id >= 0 && id < byIds.length
 
   def fromName(name: String): Tile = all.find(_.name == name).getOrElse(Grass)
 
