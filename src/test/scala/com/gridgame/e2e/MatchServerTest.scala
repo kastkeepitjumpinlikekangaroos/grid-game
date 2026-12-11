@@ -312,8 +312,9 @@ class MatchServerTest {
     val (port, controlPort) = central()
     val ms = matchServer(controlPort)
     waitUntil("the match server to register")(director.registered == 1)
-    val (alice, aliceId) = player(s"ms_x$run", port)
-    val (bob, bobId) = player(s"ms_y$run", port)
+    // (Names no other case of this suite signs up: every case's server keeps its accounts in the one file)
+    val (alice, aliceId) = player(s"ms_5$run", port)
+    val (bob, bobId) = player(s"ms_6$run", port)
     meet(Seq(alice, bob), Seq(aliceId, bobId))
     waitUntil("both playing")(everyonePlaying(Seq(alice, bob), Seq(aliceId, bobId)))
     val gi = ms.currentInstance
