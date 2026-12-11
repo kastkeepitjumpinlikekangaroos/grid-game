@@ -17,7 +17,7 @@ an autumn country at dusk: what stands in it is the harvest's, or something stra
 
 import math
 
-from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, drum, flame,  # noqa: F401
+from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, done, drum, flame,  # noqa: F401
                                 glow_dot, glow_shape, ink, lathe, lit, mix, over, pool, rect, shade, stroke)
 from landmarks_hollow import (BARK, BARK_LIT, CANDLE, CANDLE_HOT, CROW, LEAF, PUMPKIN, PUMPKIN_DEEP, _crow, _face,
                               _pumpkin, _stem)
@@ -69,13 +69,16 @@ def _lantern(d, g, x, y, s=1.0, col=LAMP):
 
 def _bale(d, m, x0, y0, x1, y1, z0, z1):
     """A bale of hay: a box of it, its faces combed with straw, its two strings round it."""
-    tp, lf, rf = box(d, m, x0, y0, x1, y1, z0, z1, HAY, top=lit(HAY, 0.3), lw=1.2)
+    faces_ = []
+    done(d, lambda L: faces_.extend(box(L, m, x0, y0, x1, y1, z0, z1, HAY, top=lit(HAY, 0.45), right=shade(HAY, 0.9), lw=1.2)),
+         rim=0, deep=0, lw=1.4, line=ink(HAY_DARK))
+    tp, lf, rf = faces_
     for (face, a, b) in ((lf, (x0, y1), (x1, y1)), (rf, (x1, y1), (x1, y0))):
         def comb(L, a=a, b=b):
             for i in range(1, 12):
                 t = i / 12.0
                 p = m.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z1 - 2)
-                L.line([p, (p[0] + 0.5, p[1] + (z1 - z0) * 0.5)], fill=HAY_DARK, width=0.6)
+                L.line([p, (p[0] + 0.5, p[1] + (z1 - z0) * 0.5)], fill=HAY_DARK, width=0.8)
             for t in (0.3, 0.7):
                 L.line([m.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z0), m.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z1)],
                        fill=(130, 90, 50), width=1.0)
@@ -108,7 +111,7 @@ def hollow_scarecrow(d, g, m):
         for a in (-0.4, 0.0, 0.4):
             d.line([(sx + u - 7, sy + 17), (sx + u - 7 + a * 8, sy + 22)], fill=HAY, width=1.2)
     body = Poly([(sx - 9, sy - 2), (sx - 10, sy - 26), (sx - 4, sy - 32), (sx + 6, sy - 32), (sx + 10, sy - 24), (sx + 9, sy - 2)])
-    cel(d, body, COAT, sh=(3.0, 0.0), hi=(1.0, 0), lw=1.3)
+    cel(d, body, COAT, sh=(5.0, 0.0), tone=shade(COAT, 1.2), hi=(1.6, 0), hi_tone=lit(COAT, 0.6), lw=1.5)
     cel(d, RRect(sx - 4, sy - 22, sx + 2, sy - 16, 1), SACK, sh=None, lw=0.8)       # a patch
     d.line([(sx - 9, sy - 9), (sx + 9, sy - 9)], fill=(70, 50, 40), width=1.6)
     # his arm out to the side on the throne's arm, and the one holding his stick
@@ -171,8 +174,18 @@ def hollow_hut(d, g, m):
         return (cx + u - lean * z / 40.0, hip - z)
     front = Poly([P(-22, 0), P(4, 4), P(4, 34), P(-22, 30)])
     side = Poly([P(4, 4), P(26, -4), P(26, 26), P(4, 34)])
-    cel(d, side, shade(WOOD, 0.8), sh=None, lw=1.3, line_color=WOOD_DARK)
-    cel(d, front, WOOD, sh=None, lw=1.3, line_color=WOOD_DARK)
+    # a cauldron on the ground under it, green and bubbling, and a broom leant on the far leg
+    kx, ky = cx - 4, cy - 6
+    stroke(d, [(cx + 20, cy - 2), (cx + 27, cy - 46)], 2.0, (120, 90, 60))
+    blob(d, [Ell(cx + 19, cy - 1, 4.5, 3.0), Ell(cx + 18.5, cy + 3, 5.5, 3.0)], (196, 160, 90), sh=(1.0, 0.6), lw=0.9)
+    cel(d, Poly(arc_pts(kx, ky, 11, 9, 0, 180, 10) + [(kx - 11, ky)]), (52, 50, 62), sh=(3.0, 0), tone=(34, 32, 44), hi=(1.0, 0),
+        hi_tone=(96, 92, 110), lw=1.3, line_color=(24, 22, 30))
+    Ell(kx, ky, 11, 3.6).draw(d, fill=(130, 210, 80), outline=(24, 22, 30), width=1.2)
+    for (u, r) in ((-4, 2.0), (3, 1.4), (6, 1.0)):
+        Ell(kx + u, ky - 1.4, r, r * 0.8).draw(d, fill=(200, 255, 140), outline=(80, 150, 60), width=0.6)
+    done(d, lambda L: cel(L, side, shade(WOOD, 0.9), sh=None, line=False), rim=0, deep=1.2, deep_k=0.6, lw=1.4, line=WOOD_DARK)
+    done(d, lambda L: cel(L, front, WOOD, sh=(3.0, 0), tone=shade(WOOD, 0.5), hi=(1.2, 0), hi_tone=lit(WOOD, 0.5), line=False), rim=0,
+         deep=0, lw=1.4, line=WOOD_DARK)
     clipped(d, front, lambda L: [L.line([P(u, -2), P(u, 40)], fill=WOOD_DARK, width=0.8) for u in (-16, -10, -4)])
     clipped(d, side, lambda L: [L.line([P(u, -6), P(u, 40)], fill=WOOD_DARK, width=0.8) for u in (11, 18)])
     # its door, and the round window lit
@@ -182,7 +195,8 @@ def hollow_hut(d, g, m):
     d.line([P(15, 14.5), P(15, 23.5)], fill=WOOD_DARK, width=0.8)
     # the thatch: slumped over its top, a crooked chimney through it
     roof = Poly([P(-28, 28), P(-6, 52), P(8, 56), P(32, 22), P(26, 18), P(4, 30), P(-24, 25)])
-    cel(d, roof, THATCH, sh=(0.0, -3.0), tone=shade(THATCH, 0.7), lw=1.3)
+    done(d, lambda L: cel(L, roof, THATCH, sh=(0.0, -4.0), tone=shade(THATCH, 0.9), line=False), rim=1.2, rim_k=0.7, deep=2.0,
+         deep_k=0.8, lw=1.5, line=ink(THATCH))
     clipped(d, roof, lambda L: [L.line([P(-26 + k * 7, 26 + k), P(-8 + k * 4, 50 + k * 0.4)], fill=shade(THATCH, 0.6), width=0.6)
                                 for k in range(7)])
     ch = [P(14, 40), P(16, 52), P(13, 60), P(17, 68)]
@@ -211,7 +225,8 @@ def hollow_wolfstone(d, g, m):
              ((-20, -56), (-12, -84), (16, -86), (22, -58)))
     for pts in slabs:
         P = Poly([(cx + u, cy + v) for (u, v) in pts])
-        cel(d, P, TOR, sh=(5.0, 0.0), tone=TOR_DARK, hi=(1.5, 1.5), hi_tone=TOR_LIT, lw=1.5)
+        done(d, lambda L, P=P: cel(L, P, TOR, sh=(9.0, 2.0), tone=TOR_DARK, hi=(2.4, 2.4), hi_tone=TOR_LIT, line=False), rim=0, deep=2.0,
+             deep_k=0.7, lw=1.6, line=(54, 48, 66))
     for (u, v) in ((-30, -10), (12, -14), (-20, -44), (20, -46), (0, -72)):
         d.line([(cx + u - 6, cy + v), (cx + u + 6, cy + v + 1)], fill=TOR_DARK, width=0.8)
     # the wolf, carved on the middle slab: a lighter relief cut round with a dark line, howling up to the left
@@ -223,6 +238,14 @@ def hollow_wolfstone(d, g, m):
     d.line([(wx + 3, wy - 14), (wx + 8, wy - 4)], fill=(60, 54, 72), width=0.9)
     ex, ey = wx - 6, wy - 37
     Ell(ex, ey, 1.6, 1.2).draw(d, fill=(120, 60, 50))
+    # the moon he howls at, carved up on the top slab, a crescent
+    mx_, my_ = cx - 2, cy - 70
+    cel(d, Ell(mx_, my_, 7.5, 7.5), TOR_LIT, sh=None, lw=1.2, line_color=(60, 54, 72))
+    Ell(mx_ + 3.6, my_ - 1.8, 6.4, 6.4).draw(d, fill=TOR)
+    d.line(arc_pts(mx_ + 3.6, my_ - 1.8, 6.4, 6.4, 100, 250, 8), fill=(60, 54, 72), width=1.0)
+    for (u, v) in ((-12, -76), (10, -66), (-9, -62)):
+        d.line([(cx + u - 1.6, cy + v), (cx + u + 1.6, cy + v)], fill=TOR_LIT, width=0.8)
+        d.line([(cx + u, cy + v - 1.6), (cx + u, cy + v + 1.6)], fill=TOR_LIT, width=0.8)
     # the claw marks, raked down the bottom slab
     for k in range(3):
         u = 18 + k * 6
@@ -231,6 +254,12 @@ def hollow_wolfstone(d, g, m):
     # heather round its foot
     for (u, v) in ((-46, 8), (-30, 12), (34, 8), (48, 4), (10, 14)):
         blob(d, [Ell(cx + u, cy + v, 6, 3.6), Ell(cx + u + 4, cy + v - 2, 4, 3)], HEATHER, sh=(1.0, 0.6), lw=0.9)
+    # a sheep's skull at its foot, picked clean
+    sx_, sy_ = cx + 30, cy + 10
+    cel(d, Poly([(sx_ - 6, sy_), (sx_ - 5, sy_ - 6), (sx_ + 2, sy_ - 7), (sx_ + 7, sy_ - 3), (sx_ + 4, sy_ + 2)]), (240, 232, 212), sh=(1.4, 0.6),
+        tone=(196, 186, 170), lw=1.0)
+    Ell(sx_ - 1, sy_ - 3.5, 1.4, 1.2).draw(d, fill=(70, 60, 64))
+    d.line(arc_pts(sx_ - 4, sy_ - 6, 3, 3, 180, 400, 6), fill=(214, 200, 170), width=1.4)
     if g is not None:
         glow_dot(g, ex, ey, 6, (255, 120, 50), core=(255, 230, 180))
 
@@ -252,7 +281,10 @@ def hollow_cider(d, g, m):
     for (x, y) in ((-2.0, -1.1), (-1.55, -1.15)):
         lathe(d, m, x, y, [(0, 8), (6, 10), (14, 10.5), (22, 9), (24, 8.4)], WOOD, lw=1.1, rings=(4, 20))
     # the press: a square tub, two uprights, a crossbeam, its screw and bar
-    tp, lf, rf = box(d, m, -1.25, -0.95, -0.55, -0.25, 0, 14, WOOD, lw=1.2)
+    faces_ = []
+    done(d, lambda L: faces_.extend(box(L, m, -1.25, -0.95, -0.55, -0.25, 0, 14, WOOD, top=lit(WOOD, 0.4), right=shade(WOOD, 0.9), lw=1.2)),
+         rim=0, deep=0, lw=1.4, line=WOOD_DARK)
+    tp, lf, rf = faces_
     for u in (-1.3, -0.5):
         stroke(d, [m.at(u, -0.6, 0), m.at(u, -0.6, 42)], 4.0, WOOD_DARK)
     stroke(d, [m.at(-1.38, -0.6, 42), m.at(-0.42, -0.6, 42)], 5.0, WOOD_DARK)
@@ -264,6 +296,13 @@ def hollow_cider(d, g, m):
     cel(d, Ell(sx, sy + 22, 10, 4), WOOD, sh=None, lw=1.0)
     tx, ty = m.at(-0.9, -0.6, 14)
     Ell(tx, ty + 2, 10, 4).draw(d, fill=(196, 150, 70))
+    # on the barrels, a stoneware jug of this year's cider and a cup
+    jx, jy = m.at(-1.8, -1.1, 22)
+    cel(d, Poly([(jx - 4, jy), (jx + 4, jy), (jx + 5, jy - 7), (jx + 2.5, jy - 11), (jx - 2.5, jy - 11), (jx - 5, jy - 7)]), (210, 196, 170),
+        sh=(1.6, 0), tone=(160, 146, 130), lw=1.0)
+    Poly([(jx - 2.5, jy - 11), (jx + 2.5, jy - 11), (jx + 3, jy - 7.5), (jx - 3, jy - 7.5)]).draw(d, fill=(120, 76, 56))
+    d.line(arc_pts(jx + 5, jy - 6, 2.4, 3.0, 270, 450, 6), fill=(160, 146, 130), width=1.2)
+    cel(d, RRect(jx + 8, jy - 4, jx + 12, jy, 0.8), (230, 200, 110), sh=None, lw=0.8)
     # the basket of apples before it and a few fallen ones
     lathe(d, m, -0.25, 0.0, [(0, 8), (9, 10.5), (10, 10.5)], (176, 132, 76), lw=1.0, rings=(5,))
     bx, by = m.at(-0.25, 0.0, 10)
@@ -277,7 +316,7 @@ def hollow_cider(d, g, m):
         stroke(d, [m.at(x, y, 0), m.at(x, y, z - 6)], 1.6, WOOD)
     # the canopy, sloping to the front, its edge scalloped
     cp = Poly([m.at(xa - 0.1, ya - 0.1, z + 2), m.at(xb + 0.1, ya - 0.1, z + 2), m.at(xb + 0.1, yb + 0.1, z - 6), m.at(xa - 0.1, yb + 0.1, z - 6)])
-    cel(d, cp, CLOTH, sh=None, lw=1.3)
+    done(d, lambda L: cel(L, cp, CLOTH, sh=None, line=False), rim=1.4, rim_k=0.8, deep=2.4, deep_k=0.8, lw=1.5, line=ink(CLOTH))
     clipped(d, cp, lambda L: [L.line([m.at(xa - 0.1 + k * 0.5, ya - 0.1, z + 2), m.at(xa - 0.1 + k * 0.5, yb + 0.1, z - 6)],
                                      fill=shade(CLOTH, 0.5), width=0.8) for k in range(1, 6)])
     for i in range(8):
@@ -322,6 +361,10 @@ def hollow_coach(d, g, m):
     tp, lf, rf = box(d, m, x0, y0, x1, y1, 16, 50, LACQUER, top=LACQUER_LIT, left=LACQUER, right=shade(LACQUER, 0.5), lw=1.4)
     belly = Poly([m.at(x0, y1, 16), m.at(x1, y1, 16), m.at(x1 - 0.15, y1, 10), m.at(x0 + 0.2, y1, 10)])
     cel(d, belly, LACQUER, sh=None, lw=1.2)
+    # the lacquer's gloss: the dusk caught in long streaks down its panels
+    clipped(d, lf, lambda L: [L.line([m.at(u, y1, 48), m.at(u + 0.05, y1, 20)], fill=(130, 122, 156), width=w)
+                              for (u, w) in ((-1.75, 2.2), (-1.68, 0.8), (-0.7, 1.6))])
+    clipped(d, rf, lambda L: L.line([m.at(x1, -1.0, 48), m.at(x1, -1.0, 20)], fill=(96, 90, 120), width=1.4))
     # gilt along its edges, a window on its front end
     d.line([m.at(x0, y1, 47), m.at(x1, y1, 47), m.at(x1, y0, 47)], fill=GILT, width=1.2)
     d.line([m.at(x0, y1, 19), m.at(x1, y1, 19)], fill=GILT, width=1.0)
@@ -337,6 +380,12 @@ def hollow_coach(d, g, m):
     # the roof's rail and the coachman's empty box at its front
     d.line([m.at(x0 + 0.05, y0 + 0.05, 52), m.at(x1 - 0.05, y0 + 0.05, 52), m.at(x1 - 0.05, y1 - 0.05, 52)], fill=GILT, width=1.0)
     box(d, m, -0.45, -1.0, -0.1, -0.4, 26, 36, LACQUER, top=LACQUER_LIT, lw=1.1)
+    # the coachman's tall hat, left on his box: whoever drove this is gone
+    hx_, hy_ = m.at(-0.3, -0.75, 36)
+    cel(d, Ell(hx_, hy_, 7, 2.4), (40, 36, 50), sh=None, lw=1.0, line_color=(20, 18, 26))
+    cel(d, Poly([(hx_ - 4.5, hy_), (hx_ + 4.5, hy_), (hx_ + 4, hy_ - 11), (hx_ - 4, hy_ - 11)]), (44, 40, 56), sh=(1.6, 0),
+        tone=(30, 28, 40), hi=(0.8, 0), hi_tone=(90, 84, 110), lw=1.0, line_color=(20, 18, 26))
+    d.line([(hx_ - 4.4, hy_ - 2.5), (hx_ + 4.4, hy_ - 2.5)], fill=(150, 40, 50), width=1.4)
     # the lamp on its front corner, lit
     px, py = m.at(-0.42, -0.28, 44)
     stroke(d, [m.at(-0.45, -0.3, 30), (px, py)], 1.4, IRON)
@@ -385,7 +434,7 @@ def hollow_carousel(d, g, m):
     for k in range(4):
         a = turn + k * math.pi / 2 + 0.4
         hx, hy = -0.5 + R * math.cos(a), -0.5 + R * math.sin(a)
-        bob = 4.0 * math.sin(4 * a)
+        bob = 6.0 * math.sin(4 * a)
         horses.append((hx + hy, hx, hy, bob, a))
     horses.sort()
     top = 60
@@ -407,7 +456,7 @@ def hollow_carousel(d, g, m):
     tx, ty = m.at(-0.5, -0.5, top)
     rx, ry = 34, 17
     band = Poly(arc_pts(tx, ty, rx, ry, 0, 180, 18) + arc_pts(tx, ty - 7, rx, ry, 180, 0, 18))
-    cel(d, band, STRIPE_CREAM, sh=None, lw=1.2, line_color=ink(STRIPE_RED))
+    cel(d, band, STRIPE_CREAM, sh=(4.0, 0), tone=shade(STRIPE_CREAM, 0.6), lw=1.3, line_color=ink(STRIPE_RED))
     cone = Poly(arc_pts(tx, ty - 7, rx + 2, ry + 1, 0, 180, 18) + [(tx, ty - 40)])
     cone.draw(d, fill=STRIPE_CREAM)
 
@@ -426,6 +475,13 @@ def hollow_carousel(d, g, m):
         if i % 2 == 0:
             lit_ = (i // 2 + m.frame) % 3 != 0
             cel(d, Ell(sx, sy - 3.5, 1.8, 1.8), LAMP if lit_ else (110, 80, 60), sh=None, lw=0.6, line_color=(90, 60, 40))
+    # a cobweb strung from the canopy's rim to the pole, the dust of years
+    wx_, wy_ = tx - rx * 0.86, ty + ry * 0.45
+    for k_ in range(4):
+        d.line([(wx_, wy_), (wx_ + 6 + k_ * 3, wy_ + 4 + k_ * 5)], fill=(220, 220, 230), width=0.5)
+    for r_ in (3, 6, 9):
+        d.line([(wx_ + 0.6 * r_, wy_ + 0.5 * r_), (wx_ + 1.0 * r_, wy_ + 0.9 * r_), (wx_ + 1.0 * r_, wy_ + 1.5 * r_)], fill=(220, 220, 230),
+               width=0.5)
     cel(d, Ell(tx, ty - 41, 2.6, 2.6), GILT, sh=None, lw=0.8)
     stroke(d, [(tx, ty - 42), (tx, ty - 46)], 1.2, GILT)
     cel(d, Poly([(tx, ty - 46), (tx + 9, ty - 44), (tx, ty - 41)]), STRIPE_RED, sh=None, lw=0.7)

@@ -16,11 +16,14 @@ is a country of marble and olives under a hard sun: what stands in it is the god
 
 import math
 
-from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, drum, flame,  # noqa: F401
+from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, done, drum, flame,  # noqa: F401
                                 glow_dot, glow_shape, ink, lathe, lit, mix, over, pool, rect, shade, stroke)
 from landmarks_acropolis import (BRONZE, BRONZE_DEEP, BRONZE_LIT, BRONZE_SHADE, FIRE, FIRE_CORE, FIRE_DEEP, FIRE_GOLD,
                                  GOLD, MARBLE, MARBLE_LIT, MARBLE_SHADE, PATINA, ROPE, WOOD, WOOD_DEEP, WOOD_LIT, WOOD_SHADE,
-                                 _flame)
+                                 _flame, _metal)
+
+MARBLE_DEEP = (150, 142, 184)     # marble in its deepest shade, lilac (the tiles' MARBLE_TONES)
+POPPY = (226, 44, 40)
 
 IVY = (70, 132, 66)
 IVY_LIT = (112, 172, 84)
@@ -71,13 +74,18 @@ def _cylinder(d, m, x0, x1, y, r, col, tone, flutes=0):
         return [m.at(x, y + r / 24.5 * math.cos(t), r + r * math.sin(t)) for t in (2 * math.pi * i / 24 for i in range(24))]
     near = disk(x1)
     side = Poly(_hull(disk(x0) + near))
-    cel(d, side, col, sh=(0.0, -r * 0.5), tone=tone, lw=1.3)
-    for k in range(1, flutes):
-        t = math.pi * (0.15 + 0.7 * k / flutes) + math.pi * 0.5
-        a0 = m.at(x0, y + r / 24.5 * math.cos(t), r + r * math.sin(t) * -1)
-        a1 = m.at(x1, y + r / 24.5 * math.cos(t), r + r * math.sin(t) * -1)
-        d.line([a0, a1], fill=mix(tone, col, 0.4), width=0.6)
-    cel(d, Poly(near), lit(col, 0.3), sh=None, lw=1.2)
+    def lay(L):
+        cel(L, side, col, sh=(0.0, r * 0.75), tone=tone, hi=(0, r * 0.35), hi_tone=MARBLE_LIT, line=False)
+        for k in range(1, flutes):
+            t = math.pi * (0.15 + 0.7 * k / flutes) + math.pi * 0.5
+            a0 = m.at(x0, y + r / 24.5 * math.cos(t), r + r * math.sin(t) * -1)
+            a1 = m.at(x1, y + r / 24.5 * math.cos(t), r + r * math.sin(t) * -1)
+            L.line([a0, a1], fill=mix(tone, col, 0.2), width=1.1)
+        cel(L, Poly(near), lit(col, 0.3), sh=None, lw=1.2, line_color=ink(tone))
+        # the drum's broken edge, chipped
+        nx_, ny_ = near[6]
+        L.polygon([(nx_ - 3, ny_ - 2), (nx_ + 1, ny_ - 5), (nx_ + 3, ny_ + 1)], fill=MARBLE_DEEP)
+    done(d, lay, rim=0, deep=1.2, deep_k=0.7, lw=1.5, line=ink(tone))
 
 
 # -- The fallen column --------------------------------------------------------------------------------------
@@ -92,10 +100,11 @@ def acropolis_column(d, g, m):
     # the piece of pediment, lying on its back behind them: its top a long low triangle, its raking edge toward us
     A, B, C = m.at(-2.4, -1.45, 8), m.at(-0.75, -1.45, 8), m.at(-1.55, -0.92, 8)
     dn = lambda p: (p[0], p[1] + 8)
-    cel(d, Poly([A, C, B, dn(B), dn(C), dn(A)]), MARBLE_SHADE, sh=None, lw=1.3)
-    top = Poly([A, B, C])
-    cel(d, top, MARBLE, sh=None, lw=1.3)
-    d.line([A, C, B], fill=lit(MARBLE, 0.5), width=1.2)
+    def ped(L):
+        cel(L, Poly([A, C, B, dn(B), dn(C), dn(A)]), MARBLE_SHADE, sh=None, line=False)
+        cel(L, Poly([A, B, C]), MARBLE, sh=None, line=False)
+        L.line([A, C, B], fill=MARBLE_LIT, width=1.6)
+    done(d, ped, rim=0, deep=1.6, deep_k=0.8, lw=1.5, line=ink(MARBLE_SHADE))
     cel(d, Limb([m.at(-2.0, -1.3, 9), m.at(-1.7, -1.22, 10), m.at(-1.4, -1.3, 9)], [2.6, 2.4, 2.0]), MARBLE_LIT, sh=None, lw=0.8,
         line_color=MARBLE_SHADE)
     cel(d, Ell(*m.at(-1.15, -1.32, 10), 3.2, 2.6), MARBLE_LIT, sh=None, lw=0.8, line_color=MARBLE_SHADE)
@@ -105,15 +114,25 @@ def acropolis_column(d, g, m):
     for (x0, x1) in ((-2.35, -1.6), (-1.48, -0.75), (-0.62, 0.05)):
         _cylinder(d, m, x0, x1, -0.35, r, MARBLE, MARBLE_SHADE, flutes=5)
     _ivy(d, [m.at(-2.2 + k * 0.18, -0.35 - 0.05 * math.sin(k), r * 2 - 1 + math.sin(k * 1.3) * 2) for k in range(9)], 3)
-    # the capital broken off, lying on its own
-    box(d, m, -2.35, 0.05, -1.85, 0.42, 0, 9, MARBLE, lw=1.2)
+    # poppies grown up between the drums, red against the marble
+    for (u, v, h) in ((-1.54, -0.1, 10), (-0.7, -0.05, 13), (-0.66, -0.55, 8), (0.1, -0.05, 9)):
+        px_, py_ = m.at(u, v)
+        stroke(d, [(px_, py_), (px_ + 1, py_ - h)], 1.0, (70, 120, 60))
+        cel(d, Ell(px_ + 1, py_ - h - 1.5, 2.6, 2.0), POPPY, sh=(0.6, 0.6), tone=(170, 30, 36), lw=0.7)
+        Ell(px_ + 1, py_ - h - 1.5, 0.8, 0.7).draw(d, fill=(40, 30, 40))
+    # the capital broken off, lying on its own, its volute's scroll toward us
+    done(d, lambda L: box(L, m, -2.35, 0.05, -1.85, 0.42, 0, 9, MARBLE, top=MARBLE_LIT, right=MARBLE_SHADE, lw=1.2), rim=0, deep=0, lw=1.4,
+         line=ink(MARBLE_SHADE))
+    vx_, vy_ = m.at(-2.1, 0.42, 4.5)
+    d.line([(vx_ + 2.2 * math.cos(t * 0.5) * (1 - t / 14), vy_ + 2.2 * math.sin(t * 0.5) * (1 - t / 14)) for t in range(13)],
+           fill=MARBLE_SHADE, width=1.1)
     # the tripod, an incense cup on it
     tx, ty = m.at(0.25, 0.1)
     for (u, v, col) in ((-6, -2, BRONZE_SHADE), (6, -2, BRONZE_SHADE), (0, 3, BRONZE)):
         stroke(d, [(tx + u, ty + v), (tx + u * 0.3, ty - 18)], 3.0, BRONZE_DEEP)
         stroke(d, [(tx + u, ty + v), (tx + u * 0.3, ty - 18)], 1.6, col)
-    cel(d, Poly(arc_pts(tx, ty - 20, 8, 4, 0, 180, 8) + arc_pts(tx, ty - 20, 8, 2.4, 180, 360, 8)), BRONZE, sh=(2.0, 0.0),
-        tone=BRONZE_SHADE, lw=1.1, line_color=BRONZE_DEEP)
+    _metal(d, Poly(arc_pts(tx, ty - 20, 8, 4, 0, 180, 8) + arc_pts(tx, ty - 20, 8, 2.4, 180, 360, 8)), sh=(1.4, 0.0), hi=(0.8, 0),
+           lw=1.2)
     Ell(tx, ty - 20.5, 6.5, 2.0).draw(d, fill=(90, 60, 50))
     Ell(tx, ty - 21, 2.6, 1.0).draw(d, fill=FIRE_GOLD)
 
@@ -135,7 +154,10 @@ def acropolis_unfinished(d, g, m):
     for u in (-30, 30):
         d.line([(cx + u - 2, cy - 74), (cx + u + 2, cy - 64)], fill=ROPE, width=1.4)
     # the block: rough marble, its top broken into the beginnings of folds
-    _, lf, rf = box(d, m, -0.95, -0.95, -0.05, -0.05, 0, 34, ROUGH, top=lit(ROUGH, 0.4), lw=1.4)
+    faces_ = []
+    done(d, lambda L: faces_.extend(box(L, m, -0.95, -0.95, -0.05, -0.05, 0, 34, ROUGH, top=lit(ROUGH, 0.4), right=MARBLE_DEEP, lw=1.4)),
+         rim=0, deep=0, lw=1.6, line=ink(MARBLE_SHADE))
+    _, lf, rf = faces_
     for (face, a0, a1) in ((lf, (-0.95, -0.05), (-0.05, -0.05)), (rf, (-0.05, -0.05), (-0.05, -0.95))):
         def marks(L, a0=a0, a1=a1):
             for i in range(9):
@@ -151,7 +173,8 @@ def acropolis_unfinished(d, g, m):
     cel(d, folds, ROUGH, sh=(2.0, 0.0), tone=MARBLE_SHADE, lw=1.2)
     torso = Poly([(bx - 13, by - 8), (bx - 15, by - 26), (bx - 12, by - 38), (bx - 2, by - 42), (bx + 10, by - 39), (bx + 13, by - 26),
                   (bx + 11, by - 9)])
-    cel(d, torso, MARBLE_LIT, sh=(4.0, 0.0), tone=MARBLE_SHADE, lw=1.4)
+    done(d, lambda L: cel(L, torso, MARBLE_LIT, sh=(6.0, 1.0), tone=MARBLE_SHADE, line=False), rim=0, deep=1.4, deep_k=0.6, lw=1.5,
+         line=ink(MARBLE_SHADE))
     d.line([(bx - 8, by - 30), (bx - 1, by - 27), (bx + 7, by - 30)], fill=MARBLE_SHADE, width=0.8)
     d.line([(bx - 1, by - 26), (bx - 1, by - 14)], fill=MARBLE_SHADE, width=0.7)
     # the arm left in the block: a rough lump down his right side
@@ -163,7 +186,7 @@ def acropolis_unfinished(d, g, m):
     cel(d, Ell(bx - 24, by - 76, 3.4, 4.4), MARBLE_LIT, sh=None, lw=1.0, line_color=ink(MARBLE_SHADE))
     # his head turned up to the left, a bearded god's, his hair in curls
     hx, hy = bx - 3, by - 50
-    cel(d, Ell(hx, hy, 7.5, 8.5), MARBLE_LIT, sh=(2.0, 0.0), tone=MARBLE_SHADE, lw=1.3)
+    cel(d, Ell(hx, hy, 7.5, 8.5), MARBLE_LIT, sh=(3.0, 1.0), tone=MARBLE_SHADE, lw=1.4)
     blob(d, [Ell(hx - 4 + k * 3, hy - 7 - (k % 2), 3.4, 3.0) for k in range(4)] + [Ell(hx + 5, hy - 2, 3.2, 3.6)], MARBLE,
          sh=(1.0, 0.0), tone=MARBLE_SHADE, lw=1.0)
     blob(d, [Ell(hx - 1, hy + 6, 5, 4), Ell(hx + 2, hy + 8, 3.5, 3.5)], MARBLE, sh=(1.0, 0.0), tone=MARBLE_SHADE, lw=1.0)
@@ -179,6 +202,16 @@ def acropolis_unfinished(d, g, m):
     cel(d, RRect(mx - 7, my - 4, mx - 1, my + 3, 1.2), WOOD_SHADE, sh=None, lw=0.9)
     for k in (0, 1):
         d.line([(mx + 12 + k * 4, my + 1), (mx + 18 + k * 4, my - 1)], fill=(110, 112, 126), width=1.3)
+    # the sculptor's drawing of the god as he will be, chalked on a board leant on the trestle
+    bx_, by_ = m.at(0.45, -0.25, 0)
+    cel(d, Poly([(bx_ - 2, by_), (bx_ + 10, by_ - 3), (bx_ + 13, by_ - 24), (bx_ + 1, by_ - 21)]), (64, 70, 80), sh=None, lw=1.0,
+        line_color=WOOD_DEEP)
+    k_ = (236, 236, 226)
+    Ell(bx_ + 6.5, by_ - 18, 1.8, 2.0).draw(d, fill=None, outline=k_, width=0.7)
+    d.line([(bx_ + 6.5, by_ - 16), (bx_ + 6, by_ - 8), (bx_ + 4, by_ - 3)], fill=k_, width=0.7)
+    d.line([(bx_ + 6, by_ - 8), (bx_ + 8.5, by_ - 3)], fill=k_, width=0.7)
+    d.line([(bx_ + 6.4, by_ - 14), (bx_ + 3.5, by_ - 19.5)], fill=k_, width=0.7)
+    d.line([(bx_ + 6.4, by_ - 14), (bx_ + 9, by_ - 11)], fill=k_, width=0.7)
     for (u, v) in ((-30, 10), (-18, 14), (26, 8), (-6, 16)):
         cel(d, Poly([(cx + u - 2, cy + v), (cx + u, cy + v - 2.5), (cx + u + 2.5, cy + v)]), MARBLE_LIT, sh=None, lw=0.6,
             line_color=MARBLE_SHADE)
@@ -199,15 +232,14 @@ def acropolis_bull(d, g, m):
     cel(d, Poly([(px - 6, py), (px - 6, py - 56), (px + 6, py - 56), (px + 6, py)]), MARBLE, sh=(3.0, 0.0), tone=MARBLE_SHADE, lw=1.2)
     hx, hy = px, py - 68
     for side in (-1, 1):
-        cel(d, Limb([(hx + side * 10, hy - 6), (hx + side * 24, hy - 10), (hx + side * 28, hy - 24), (hx + side * 24, hy - 32)],
-                    [4.6, 3.8, 2.6, 1.2]), BRONZE_LIT if side < 0 else BRONZE, sh=(1.0, 0.5), tone=BRONZE_SHADE, lw=1.1,
-            line_color=BRONZE_DEEP)
+        _metal(d, Limb([(hx + side * 10, hy - 6), (hx + side * 24, hy - 10), (hx + side * 28, hy - 24), (hx + side * 24, hy - 32)],
+                       [4.6, 3.8, 2.6, 1.2]), sh=(1.0, 0.6), hi=(0.6, 0.4), lw=1.2)
         cel(d, Poly([(hx + side * 10, hy - 2), (hx + side * 20, hy + 2), (hx + side * 12, hy + 6)]), BRONZE, sh=None, lw=0.9,
             line_color=BRONZE_DEEP)
     head = Poly([(hx - 12, hy - 8), (hx - 4, hy - 13), (hx + 4, hy - 13), (hx + 12, hy - 8), (hx + 10, hy + 8), (hx + 8, hy + 18),
                  (hx - 8, hy + 18), (hx - 10, hy + 8)])
-    cel(d, head, BRONZE, sh=(4.0, 0.0), tone=BRONZE_SHADE, hi=(1.2, 0), hi_tone=BRONZE_LIT, lw=1.4, line_color=BRONZE_DEEP)
-    cel(d, Ell(hx, hy + 16, 9, 5.5), BRONZE_LIT, sh=(2.0, 0.0), tone=BRONZE_SHADE, lw=1.1, line_color=BRONZE_DEEP)
+    _metal(d, head, sh=(3.0, 0.4), hi=(1.0, 0), lw=1.5)
+    _metal(d, Ell(hx, hy + 16, 9, 5.5), sh=(1.4, 0.6), hi=(0.7, 0), lw=1.2, col=BRONZE_LIT)
     for u in (-3.5, 3.5):
         Ell(hx + u, hy + 15.5, 1.4, 1.8).draw(d, fill=BRONZE_DEEP)
         Ell(hx + u * 1.6, hy - 2, 1.8, 1.4).draw(d, fill=BRONZE_DEEP)
@@ -215,7 +247,10 @@ def acropolis_bull(d, g, m):
     for (u, v) in ((-6, -10), (7, 4), (-8, 8)):
         Ell(hx + u, hy + v, 2.2, 1.2).draw(d, fill=PATINA)
     # the altar, before it
-    _, lf, rf = box(d, m, -1.3, -0.25, 0.3, 0.32, 0, 26, MARBLE, top=MARBLE_LIT, lw=1.4)
+    faces_ = []
+    done(d, lambda L: faces_.extend(box(L, m, -1.3, -0.25, 0.3, 0.32, 0, 26, MARBLE, top=MARBLE_LIT, right=MARBLE_DEEP, lw=1.4)),
+         rim=0, deep=0, lw=1.6, line=ink(MARBLE_SHADE))
+    _, lf, rf = faces_
     for face, a, b in ((lf, (-1.3, 0.32), (0.3, 0.32)), (rf, (0.3, 0.32), (0.3, -0.25))):
         clipped(d, face, lambda L, a=a, b=b: L.polygon([m.at(*a, 17), m.at(*b, 17), m.at(*b, 21), m.at(*a, 21)], fill=RED))
     gx, gy = m.at(-0.5, 0.32, 10)
@@ -262,9 +297,9 @@ def acropolis_shrine(d, g, m):
     cel(d, RRect(sx - 7, sy - 8, sx + 7, sy, 1.0), MARBLE_SHADE, sh=None, lw=1.0)
     cel(d, Limb([(sx - 4, sy - 10), (sx + 4, sy - 12), (sx + 6, sy - 6), (sx + 9, sy - 9)], [3.4, 3.0, 2.0, 1.4]), PAN, sh=(1.0, 0.0),
         lw=1.0, line_color=BRONZE_DEEP)
-    cel(d, Poly([(sx - 6, sy - 10), (sx - 5, sy - 26), (sx + 4, sy - 27), (sx + 5, sy - 11)]), PAN, sh=(2.0, 0.0), lw=1.1,
-        line_color=BRONZE_DEEP)
-    cel(d, Ell(sx - 1, sy - 32, 4.6, 5.0), PAN, sh=(1.2, 0.0), lw=1.0, line_color=BRONZE_DEEP)
+    _metal(d, Poly([(sx - 6, sy - 10), (sx - 5, sy - 26), (sx + 4, sy - 27), (sx + 5, sy - 11)]), sh=(1.6, 0.0), hi=(0.8, 0), lw=1.2,
+           col=PAN)
+    _metal(d, Ell(sx - 1, sy - 32, 4.6, 5.0), sh=(1.0, 0.3), hi=(0.6, 0), lw=1.1, col=PAN)
     for side in (-1, 1):
         cel(d, Poly([(sx - 1 + side * 3, sy - 36), (sx - 1 + side * 7, sy - 43), (sx - 1 + side * 4.5, sy - 35)]), BRONZE_LIT, sh=None,
             lw=0.8, line_color=BRONZE_DEEP)
@@ -272,6 +307,11 @@ def acropolis_shrine(d, g, m):
     stroke(d, [(sx + 2, sy - 23), (sx - 4, sy - 28)], 2.4, PAN)
     for (x, y) in front:
         drum(d, m, x, y, 0.09, 7, 54, MARBLE, lw=1.1)
+    # offerings at the step: a bowl of milk and a round of cheese
+    ox_, oy_ = m.at(-0.02, 0.0, 7)
+    cel(d, Poly(arc_pts(ox_, oy_ - 1, 5, 2.6, 0, 180, 8)), (196, 110, 70), sh=(1.0, 0), lw=0.8)
+    Ell(ox_, oy_ - 1.2, 4.2, 1.4).draw(d, fill=(252, 250, 240))
+    cel(d, Ell(ox_ + 8, oy_ - 1.5, 3.4, 2.2), (246, 220, 140), sh=(1.0, 0.6), tone=(214, 176, 96), lw=0.8)
     # the ring over the columns and the garlands hung from it
     drum(d, m, -0.5, -0.5, 0.74, 54, 61, MARBLE, lw=1.2)
     for (a, b) in ((cols[1], cols[0]), (cols[0], cols[3])):
@@ -300,7 +340,13 @@ def acropolis_winepress(d, g, m):
     vx, vy = -1.0, -0.6
     for u in (-0.55, 0.55):
         stroke(d, [m.at(vx + u, vy, 0), m.at(vx + u, vy, 44)], 3.6, WOOD_DEEP)
-    drum(d, m, vx, vy, 0.52, 0, 22, WOOD, lw=1.3)
+    done(d, lambda L: drum(L, m, vx, vy, 0.52, 0, 22, WOOD, lw=1.3), rim=0.8, rim_k=0.6, deep=2.0, deep_k=0.8, lw=1.5)
+    # its staves stained purple where the must has run down them
+    for k in range(5):
+        a = math.radians(20 + k * 32)
+        tx_, ty_ = m.at(vx, vy, 22)
+        px_ = tx_ + 20.8 * math.cos(a) * 0.95
+        stroke(d, [(px_, ty_ + 10.4 * math.sin(a) * 0.95), (px_, ty_ + 10.4 * math.sin(a) + 6 + 4 * (k % 2))], 1.6, (120, 40, 76))
     for zz in (5, 16):
         tx, ty = m.at(vx, vy, zz)
         d.line(arc_pts(tx, ty, 20.8, 10.4, 5, 175, 12), fill=(80, 80, 90), width=1.6)
@@ -313,6 +359,15 @@ def acropolis_winepress(d, g, m):
     sx, sy = m.at(vx, vy, 44)
     stroke(d, [(sx, sy), (sx, ty - 4)], 3.0, WOOD_SHADE)
     cel(d, Ell(sx, ty - 4, 9, 3.6), WOOD_LIT, sh=None, lw=0.9)
+    # the wine running from a spout in the vat's side into a jar set under it, splashes of it round
+    spx, spy = m.at(vx + 0.36, vy + 0.36, 5)
+    stroke(d, [(spx, spy), (spx + 5, spy + 1)], 2.6, WOOD_DEEP)
+    stroke(d, [(spx + 5, spy + 1), (spx + 6.5, spy + 6), (spx + 6.8, spy + 11)], 2.0, MUST)
+    jx_, jy_ = m.at(vx + 0.5, vy + 0.62, 0)
+    lathe(d, m, vx + 0.5, vy + 0.62, [(0, 2), (2, 4), (7, 4.6), (9, 3), (10, 3.4)], TERRACOTTA, lw=1.0)
+    for (u, v) in ((-0.3, 0.6), (0.1, 0.4), (-0.6, 0.75)):
+        px_, py_ = m.at(vx + u, vy + v)
+        Ell(px_, py_, 3.2, 1.4).draw(d, fill=(140, 40, 80))
     # baskets of grapes before it
     for (x, y) in ((-0.2, 0.0), (0.15, -0.35)):
         lathe(d, m, x, y, [(0, 7), (8, 9.5), (9, 9.5)], WICKER, lw=1.0, rings=(4,))
@@ -356,7 +411,8 @@ def acropolis_votive(d, g, m):
     # the crown: clumps of grey-green on the limbs
     clumps = [Ell(x - 40, y - 70, 20, 13), Ell(x - 18, y - 88, 24, 16), Ell(x + 8, y - 96, 24, 16), Ell(x + 34, y - 78, 22, 14),
               Ell(x - 2, y - 76, 18, 12), Ell(x + 18, y - 64, 14, 9), Ell(x - 30, y - 56, 12, 8)]
-    blob(d, clumps, OLIVE_LIT, sh=(5.0, 3.0), tone=OLIVE_LEAF, lw=1.3, line_color=ink(OLIVE_LEAF))
+    done(d, lambda L: blob(L, clumps, OLIVE_LIT, sh=(7.0, 5.0), tone=OLIVE_LEAF, line=False), rim=1.6, rim_k=0.8, deep=3.0, deep_k=0.9,
+         lw=1.5, line=ink(OLIVE_LEAF))
     for (u, v) in ((-30, -78), (-10, -98), (16, -104), (34, -88), (-2, -84)):
         for k in range(3):
             a = k * 2.1 + u * 0.1

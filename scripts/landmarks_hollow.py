@@ -9,8 +9,8 @@ grey-violet as the Hollow's castle stone is."""
 
 import math
 
-from generate_landmarks import (CELL_UNITS, Ell, Limb, Poly, arc_pts, bez, blob, box, cel, clip_to, clipped,  # noqa: F401
-                                glow_dot, glow_shape, hull, ink, landmark, lathe, lit, mask_of, mix, over, pool, rect,
+from generate_landmarks import (CELL_UNITS, Ell, Limb, Poly, arc_pts, band, bez, blob, box, cel, clip_to, clipped,  # noqa: F401
+                                done, glow_dot, glow_shape, hull, ink, landmark, lathe, lit, mask_of, mix, over, pool, rect,
                                 shade, solid, stroke, tones, HW, HH)
 
 PUMPKIN_LIT = (252, 160, 56)
@@ -61,24 +61,56 @@ def _pumpkin(d, x, y, w, h, col=PUMPKIN, lobes=7, lw=1.5):
         dip = 1.0 - 0.1 * max(0.0, -s_) ** 12 - 0.05 * max(0.0, s_) ** 12
         pts.append((x + rx * c * bump, cy + ry * s_ * bump * dip))
     body = Poly(pts)
-    cel(d, body, col, sh=(w * 0.07, h * 0.04), tone=shade(col, 1.0), lw=lw, line_color=ink(col),
-        hi=(w * 0.045, h * 0.05), hi_tone=lit(col, 0.6))
-    # the grooves: meridians from its top dimple to its bottom one, each bowed out by where it is round the globe
+    # redrawn in the sprite quality pass (2026-12-11): each lobe a rib of its own, bulging, lit on its left and turning
+    # into the groove on its right; the lobes toward the light bright, those turned from it in shade and the last one
+    # deep with the dusk's cool light thrown back along its edge; a gloss on the lit shoulder; the underside dark
+    body.draw(d, fill=col)
     deep = mix(ink(col), shade(col, 1.0), 0.45)
 
-    def grooves(l):
-        for i in range(1, lobes):
-            t = i / float(lobes)                     # 0..1 round the front half
-            ang = math.pi * (1 - t)                  # pi .. 0
-            bow = math.cos(ang)                      # -1 .. 1
-            gx = x + rx * 0.96 * bow
-            q = bez((x + rx * 0.16 * bow, cy - ry * 0.9), (gx + rx * 0.06 * bow, cy), (x + rx * 0.16 * bow, cy + ry * 0.92), 14)
-            l.line(q, fill=deep, width=lw * 0.9)
-            # the lobe's own light just left of its groove, on the lit half
-            if bow < 0.4:
-                ql = [(px + rx * 0.05, py) for (px, py) in q[3:-3]]
-                l.line(ql, fill=lit(col, 0.9) + (120,), width=lw * 1.6)
-    clipped(d, body, grooves)
+    def meridian(bow, k=1.0):
+        gx = x + rx * 0.96 * bow * k
+        return bez((x + rx * 0.16 * bow, cy - ry * 0.92), (gx + rx * 0.06 * bow, cy), (x + rx * 0.16 * bow, cy + ry * 0.94), 16)
+
+    bows = [math.cos(math.pi * (1 - i / float(lobes))) for i in range(lobes + 1)]
+    bows[0], bows[-1] = -1.25, 1.25
+
+    def ribs(l):
+        for j in range(lobes):
+            b0, b1 = bows[j], bows[j + 1]
+            bm = max(-1.0, min(1.0, (b0 + b1) / 2))
+            if bm < -0.45:
+                base = lit(col, 0.55)
+            elif bm < 0.1:
+                base = lit(col, 0.2)
+            elif bm < 0.6:
+                base = shade(col, 0.7)
+            else:
+                base = shade(col, 1.25)
+            left, right = meridian(b0), meridian(b1)
+            Poly(left + right[::-1]).draw(l, fill=base)
+            # the rib's light down its left, its shade down its right into the groove
+            mid = [((a[0] * 0.62 + c[0] * 0.38), (a[1] * 0.62 + c[1] * 0.38)) for (a, c) in zip(left, right)]
+            if bm < 0.6:
+                Poly(left + mid[::-1]).draw(l, fill=lit(base, 0.45))
+            near = [((a[0] * 0.2 + c[0] * 0.8), (a[1] * 0.2 + c[1] * 0.8)) for (a, c) in zip(left, right)]
+            Poly(near + right[::-1]).draw(l, fill=shade(base, 0.6))
+        for j in range(1, lobes):
+            l.line(meridian(bows[j]), fill=deep, width=lw * 1.1)
+        # the underside in its own shadow, and the cool dusk light thrown back along the far edge
+        sub = l.sub()
+        body.draw(sub, fill=shade(col, 1.5) + (200,))
+        body.shift(0, -h * 0.16).draw(sub, fill=(0, 0, 0, 0))
+        l.merge(sub)
+        rim_ = l.sub()
+        body.draw(rim_, fill=(196, 120, 120))
+        body.shift(-w * 0.025, 0).draw(rim_, fill=(0, 0, 0, 0))
+        l.merge(rim_)
+        # the gloss on its lit shoulder
+        gx_, gy_ = x - rx * 0.5, cy - ry * 0.52
+        l.polygon([(gx_ - rx * 0.1, gy_ + ry * 0.1), (gx_ - rx * 0.02, gy_ - ry * 0.12), (gx_ + rx * 0.14, gy_ - ry * 0.2),
+                   (gx_ + rx * 0.04, gy_ - ry * 0.02)], fill=lit(col, 1.4))
+    clipped(d, body, ribs)
+    body.draw(d, fill=None, outline=ink(col), width=lw * 1.15)
     return body
 
 
@@ -212,6 +244,34 @@ def old_jack(d, g, m):
            fill=STEM_DARK, width=1.8)
     # its face
     _face(d, g, cx - 4, top + 88, 100, kind=0)
+    # the carvers' things, left where they stopped: a ladder leant against his flank, a knife as long as an arm stuck in
+    # his lid's cut, and a bucket brimming with his seeds and strings (the sprite quality pass, 2026-12-11)
+    WOODL, WOODL_D = (150, 110, 72), (96, 66, 50)
+    rails = (((cx - 112, cy + 26), (cx - 76, top + 40)), ((cx - 94, cy + 32), (cx - 58, top + 46)))
+    for (a_, b_) in rails:
+        stroke(d, [a_, b_], 5.0, ink(WOODL))
+        stroke(d, [a_, b_], 3.0, WOODL)
+        stroke(d, [(a_[0] - 0.8, a_[1]), (b_[0] - 0.8, b_[1])], 1.0, lit(WOODL, 0.6))
+    for i in range(1, 8):
+        t = i / 8.0
+        p0 = (rails[0][0][0] + (rails[0][1][0] - rails[0][0][0]) * t, rails[0][0][1] + (rails[0][1][1] - rails[0][0][1]) * t)
+        p1 = (rails[1][0][0] + (rails[1][1][0] - rails[1][0][0]) * t, rails[1][0][1] + (rails[1][1][1] - rails[1][0][1]) * t)
+        stroke(d, [p0, p1], 3.6, ink(WOODL))
+        stroke(d, [p0, p1], 2.0, WOODL_D if i % 2 else WOODL)
+    kx, ky = cx + 44, top + 30
+    cel(d, Poly([(kx, ky), (kx + 3, ky - 4), (kx + 22, ky - 30), (kx + 18, ky - 32)]), (214, 216, 226), sh=(1.0, 0), tone=(150, 150, 170),
+        lw=1.0, line_color=(70, 70, 86))
+    cel(d, Limb([(kx - 1, ky + 1), (kx - 9, ky + 12)], [3.2, 3.0], cap=True, cap0=True), (90, 58, 40), sh=(1.0, 0), lw=1.0)
+    bx, by = cx + 84, cy + 44
+    cel(d, Poly([(bx - 13, by - 18), (bx + 13, by - 18), (bx + 10, by), (bx - 10, by)]), (120, 110, 120), sh=(4.0, 0),
+        tone=(84, 76, 94), hi=(1.5, 0), hi_tone=(160, 152, 168), lw=1.3)
+    for yy in (-13, -5):
+        d.line([(bx - 12.4 + (yy + 18) * 0.16, by + yy), (bx + 12.4 - (yy + 18) * 0.16, by + yy)], fill=(70, 64, 80), width=1.2)
+    blob(d, [Ell(bx, by - 19, 12.5, 4.6), Ell(bx - 4, by - 22, 6, 4), Ell(bx + 5, by - 21, 5, 3.6)], (236, 140, 50), sh=(1.6, 1.0),
+         tone=(196, 96, 34), lw=1.0)
+    for (dx, dy) in ((-6, -21), (-1, -23), (4, -20), (8, -22), (-3, -19), (2, -25)):
+        cel(d, Ell(bx + dx, by + dy, 1.6, 1.0), (250, 236, 196), sh=None, lw=0.5, line_color=(170, 130, 80))
+    d.line([(bx + 9, by - 19), (bx + 15, by - 14), (bx + 14, by - 8)], fill=(236, 140, 50), width=1.6)
     # two crows on it: one on its shoulder, one on its stem
     _crow(d, cx - 76, top + 34, 1.25, face=-1, g=g)
     _crow(d, cx + 20, top - 16, 1.1, face=1, g=g)
@@ -267,18 +327,34 @@ def crow_tree(d, g, m):
     x, y = m.at(0, 0)
     pool(d, x + 6, y + 2, 30, 10, 70)
     trunk = [(x, y + 2), (x + 3, y - 50), (x - 4, y - 96), (x + 2, y - 140)]
-    cel(d, Limb(trunk, [11, 9, 7, 5], cap=True, cap0=True), BARK, sh=(3.0, 0.0), tone=shade(BARK), lw=1.4)
-    for (dx, dy) in ((-14, 4), (14, 3), (-4, 6)):
-        stroke(d, [(x, y - 2), (x + dx, y + dy)], 5.0, BARK)
+
+    def trunk_(L):
+        cel(L, Limb(trunk, [11, 9, 7, 5], cap=True, cap0=True), BARK, sh=(5.0, 0.0), tone=shade(BARK), hi=(2.0, 0), hi_tone=BARK_LIT,
+            line=False)
+        for (dx, dy) in ((-14, 4), (14, 3), (-4, 6)):
+            stroke(L, [(x, y - 2), (x + dx, y + dy)], 5.0, BARK)
+        # the bark's long splits, and a hollow in the trunk with a lit lip
+        for (u, v0, v1) in ((-3, -20, -44), (4, -60, -84), (-2, -104, -126)):
+            L.line([(x + u, y + v0), (x + u + 1.5, y + (v0 + v1) / 2), (x + u, y + v1)], fill=shade(BARK, 1.3), width=1.2)
+        cel(L, Ell(x + 1, y - 66, 4.4, 7), (34, 26, 36), sh=None, line=False)
+        L.line(arc_pts(x + 1, y - 66, 4.4, 7, 20, 160, 8), fill=BARK_LIT, width=1.2)
+    done(d, trunk_, rim=0, deep=0, lw=1.5, line=ink(BARK))
     branches = (((x + 2, y - 60), (x + 40, y - 92), (x + 70, y - 96)), ((x - 3, y - 84), (x - 44, y - 118), (x - 74, y - 112)),
                 ((x - 2, y - 120), (x + 30, y - 160), (x + 60, y - 168)), ((x + 1, y - 134), (x - 22, y - 176), (x - 42, y - 196)),
                 ((x + 40, y - 92), (x + 52, y - 120), (x + 48, y - 134)), ((x - 44, y - 118), (x - 58, y - 140), (x - 54, y - 156)))
     for b in branches:
         q = bez(b[0], b[1], b[2], 8)
-        cel(d, Limb(q, [5.0, 4.4, 3.8, 3.2, 2.6, 2.2, 1.8, 1.4, 1.0], cap=True, cap0=True), BARK, sh=(1.4, 0.0), tone=shade(BARK), lw=1.1)
+        cel(d, Limb(q, [5.0, 4.4, 3.8, 3.2, 2.6, 2.2, 1.8, 1.4, 1.0], cap=True, cap0=True), BARK, sh=(1.0, 1.8), tone=shade(BARK),
+            hi=(0, 1.0), hi_tone=BARK_LIT, lw=1.2)
         for t in (0.6, 1.0):
             px, py = q[int(t * (len(q) - 1))]
             d.line([(px, py), (px + 8 * (1 if t > 0.8 else -1), py - 10)], fill=BARK, width=1.6)
+    # a swing hung from the low branch long ago, one rope rotted through, its seat hanging by the other
+    sx_, sy_ = x + 34, y - 88
+    d.line([(sx_, sy_), (sx_ + 3, sy_ + 56)], fill=(150, 128, 96), width=1.6)
+    d.line([(sx_ + 14, sy_ - 5), (sx_ + 15, sy_ + 14)], fill=(150, 128, 96), width=1.6)
+    cel(d, Poly([(sx_ + 1, sy_ + 54), (sx_ + 5, sy_ + 52), (sx_ + 12, sy_ + 70), (sx_ + 8, sy_ + 72)]), (128, 96, 70), sh=(1.0, 0),
+        lw=1.0)
     for (px, py, s, f) in ((x + 58, y - 98, 1.0, -1), (x - 60, y - 114, 1.0, 1), (x + 44, y - 165, 0.95, -1), (x - 36, y - 188, 0.9, 1),
                            (x + 20, y - 76, 0.9, 1)):
         _crow(d, px, py, s, face=f, g=g)
@@ -398,6 +474,16 @@ def rose_window(d, g, m):
     face.merge(layer, clip=mask)
     lines = d.sub()
     _courses(lines, wall, ox - 200, ox + 200, lambda i: oy + fv * HH - i * 13.0, 22, every=24.0)
+    # each course's stones lit along their top edge, the joints under them dark: masonry that reads from a screen away
+    # (the sprite quality pass, 2026-12-11); the wall damp and dark along its foot, moss in streaks under the rose
+    for i in range(1, 22):
+        y_ = oy + fv * HH - i * 13.0
+        lines.line([(ox - 200, y_ + 1.4), (ox + 200, y_ + 1.4)], fill=ABBEY_LIT + (150,), width=1.4)
+        lines.line([(ox - 200, y_ - 0.4), (ox + 200, y_ - 0.4)], fill=ABBEY_DEEP + (160,), width=1.0)
+    Poly([P(-9.6, 0), P(9.6, 0), P(9.6, 18), P(4, 22), P(-3, 16), P(-9.6, 21)]).draw(lines, fill=ABBEY_DEEP + (110,))
+    for (u, ln) in ((-1.6, 40), (-0.4, 58), (0.8, 46), (1.9, 30)):
+        x_, y_ = P(u, ROSE_Z - ROSE_R - 10)
+        lines.line([(x_, y_), (x_ + 1, y_ + ln * 0.5), (x_, y_ + ln)], fill=(88, 112, 80, 200), width=3.0)
     face.merge(lines, clip=mask)
     d.merge(top)
     d.merge(face)
@@ -424,7 +510,19 @@ def rose_window(d, g, m):
     # the rose: a ring of stone, its glass in petals and foils, tracery over it
     rx, ry = P(0, ROSE_Z)
     R = ROSE_R
-    cel(d, Ell(rx, ry, R + 9, R + 9), ABBEY_LIT, sh=(3.0, 3.0), tone=ABBEY, lw=1.6, line_color=ABBEY_DEEP)
+    # its recess, splayed in three orders, each a ring lit on its lower right (the light falls into it from the upper
+    # left) and in shade on its upper left; voussoirs round the outermost
+    for (k, col) in ((R + 20, ABBEY), (R + 13, ABBEY_SHADE), (R + 7, ABBEY)):
+        cel(d, Ell(rx, ry, k, k), col, sh=(-k * 0.08, -k * 0.08), tone=shade(col, 0.9), lw=1.5, line_color=ABBEY_DEEP)
+        L_ = d.sub()
+        Ell(rx, ry, k, k).draw(L_, fill=lit(col, 0.6))
+        Ell(rx - 2.4, ry - 2.4, k, k).draw(L_, fill=(0, 0, 0, 0))
+        d.merge(L_)
+    for i in range(24):
+        a_ = math.radians(i * 15)
+        d.line([(rx + (R + 13) * math.cos(a_), ry + (R + 13) * math.sin(a_)), (rx + (R + 20) * math.cos(a_), ry + (R + 20) * math.sin(a_))],
+               fill=ABBEY_DEEP, width=1.0)
+    Ell(rx, ry, R + 20, R + 20).draw(d, fill=None, outline=ABBEY_DEEP, width=1.8)
     Ell(rx, ry, R, R).draw(d, fill=(40, 30, 60))
     panes = []
     for i in range(12):
@@ -448,6 +546,11 @@ def rose_window(d, g, m):
     # a niche in the gable over it, a cross of stone on what is left of its apex
     nx, ny = P(0, 222)
     Poly([(nx - 7, ny + 10), (nx - 7, ny - 4), (nx, ny - 12), (nx + 7, ny - 4), (nx + 7, ny + 10)]).draw(d, fill=ABBEY_DEEP, outline=ABBEY_DEEP, width=1)
+    # ...a saint in it, worn faceless, hands together
+    cel(d, Poly([(nx - 4, ny + 10), (nx - 3, ny - 1), (nx + 3, ny - 1), (nx + 4, ny + 10)]), ABBEY_LIT, sh=(1.4, 0), tone=ABBEY, lw=0.8,
+        line_color=ABBEY_DEEP)
+    cel(d, Ell(nx, ny - 4, 2.6, 2.8), ABBEY_LIT, sh=(0.8, 0), tone=ABBEY, lw=0.8, line_color=ABBEY_DEEP)
+    d.line(arc_pts(nx, ny - 4, 3.6, 3.6, 200, 340, 6), fill=(236, 210, 120), width=1.0)
     cx_, cy_ = P(-0.6, apex - 4)
     stroke(d, [(cx_, cy_), (cx_, cy_ - 26)], 5.0, ABBEY_DEEP)
     stroke(d, [(cx_, cy_), (cx_, cy_ - 26)], 3.0, ABBEY_LIT)
@@ -456,6 +559,23 @@ def rose_window(d, g, m):
     # ivy up its left side and over the buttress there; cracks
     _ivy(d, ox - 9.6 * HW, oy + 8, 150, 40, 3.0)
     _ivy(d, ox - 6.0 * HW, oy + 6, 64, 22, 5.0)
+    # candles left burning at the door's foot, and a wreath of autumn leaves hung on its jamb
+    for (u, h) in ((-2.0, 9), (-2.35, 6), (2.0, 7), (2.3, 10), (1.75, 5)):
+        x_, y_ = P(u, 0, fv + 0.5)
+        cel(d, Poly([(x_ - 1.6, y_), (x_ + 1.6, y_), (x_ + 1.6, y_ - h), (x_ - 1.6, y_ - h)]), (244, 236, 214), sh=(0.8, 0), lw=0.8)
+        cel(d, Poly([(x_, y_ - h - 6), (x_ + 1.8, y_ - h - 1.5), (x_, y_ - h), (x_ - 1.8, y_ - h - 1.5)]), (255, 210, 100), sh=None, lw=0.5,
+            line_color=(200, 110, 40))
+        if g is not None:
+            glow_dot(g, x_, y_ - h - 3, 8, (255, 180, 80))
+    wx_, wy_ = P(-1.95, 44)
+    for k_ in range(12):
+        a_ = math.radians(k_ * 30)
+        cel(d, Ell(wx_ + 6 * math.cos(a_), wy_ + 6 * math.sin(a_), 2.6, 2.0), ((200, 80, 40), (220, 150, 50), (150, 60, 40))[k_ % 3],
+            sh=None, lw=0.6)
+    # crows on its broken shoulder
+    for (u, z, f) in ((3.0, 207, 1), (4.7, 186, -1)):
+        x_, y_ = P(u, z)
+        _crow(d, x_, y_, 0.8, face=f)
     k = ABBEY_DEEP
     for (u, z, dx) in ((4.6, 120, 1), (-5.2, 90, -1), (6.6, 40, 1)):
         x_, y_ = P(u, z)
@@ -509,10 +629,18 @@ def _pier(d, P, u, z1, broken=False):
     w = 1.15
     body = Poly([P(u - w, 0), P(u + w, 0), P(u + w, z1), P(u - w, z1)] if not broken else
                 [P(u - w, 0), P(u + w, 0), P(u + w, z1 - 6), P(u + w * 0.3, z1 + 4), P(u - w * 0.4, z1 - 4), P(u - w, z1 + 2)])
-    cel(d, body, ABBEY, sh=(6.0, 0.0), tone=ABBEY_SHADE, lw=1.5, line_color=ABBEY_DEEP)
+    cel(d, body, ABBEY, sh=(13.0, 0.0), tone=ABBEY_SHADE, lw=1.6, line_color=ABBEY_DEEP, hi=(4.0, 0), hi_tone=ABBEY_LIT)
+    L_ = d.sub()
+    body.draw(L_, fill=ABBEY_DEEP)
+    body.shift(-5.0, 0).draw(L_, fill=(0, 0, 0, 0))
+    d.merge(L_)
+    body.draw(d, fill=None, outline=ABBEY_DEEP, width=1.6)
+    # its three shafts, each lit on its left, and the courses of its stones
     for du in (-0.45, 0.45):
-        d.line([P(u + du, 4), P(u + du, z1 - (8 if not broken else 14))], fill=ABBEY_SHADE, width=1.1)
-    d.line([P(u - w * 0.7, 4), P(u - w * 0.7, z1 - 12)], fill=ABBEY_LIT, width=2.0)
+        d.line([P(u + du, 4), P(u + du, z1 - (8 if not broken else 14))], fill=ABBEY_DEEP, width=1.3)
+        d.line([P(u + du - 0.12, 4), P(u + du - 0.12, z1 - (8 if not broken else 14))], fill=ABBEY_LIT, width=1.0)
+    for z in range(22, int(z1) - 8, 16):
+        d.line([P(u - w, z), P(u + w, z)], fill=mix(ABBEY_DEEP, ABBEY, 0.4), width=0.9)
     base = Poly([P(u - w - 0.3, 0), P(u + w + 0.3, 0), P(u + w + 0.3, 12), P(u - w - 0.3, 12)])
     cel(d, base, ABBEY_LIT, sh=(3.0, 0.0), tone=ABBEY, lw=1.3, line_color=ABBEY_DEEP)
     if not broken:
@@ -542,12 +670,33 @@ def abbey_arch(d, g, m):
     # its top, seen over it: the arch's back, lit
     cel(d, Poly(outer + [(x, y - 9) for (x, y) in outer[::-1]]), ABBEY_LIT, sh=None, lw=1.3, line_color=ABBEY_DEEP)
     cel(d, band, ABBEY, sh=(0.0, -6.0), tone=ABBEY_SHADE, lw=1.6, line_color=ABBEY_DEEP)
-    d.line(_pointed(P, 7.05, spring, 2.05), fill=ABBEY_LIT, width=2.0)
+    # its voussoirs in two tones by turns, the keystone lit, the inner order in shade under the outer
+    def vous(l):
+        for i in range(28):
+            col = ABBEY_LIT if i in (13, 14) else (ABBEY if i % 2 else mix(ABBEY, ABBEY_SHADE, 0.45))
+            Poly([outer[i], outer[i + 1], inner[i + 1], inner[i]]).draw(l, fill=col)
+        mid = _pointed(P, 7.05, spring, 2.05)
+        Poly(mid + inner[::-1]).draw(l, fill=ABBEY_SHADE + (150,))
+        l.line(mid, fill=ABBEY_LIT, width=2.2)
+    clipped(d, band, vous)
+    band.draw(d, fill=None, outline=ABBEY_DEEP, width=1.6)
     # the joints of its voussoirs
     for i in range(1, 28):
         if i == 14:
             continue
-        d.line([outer[i], inner[i]], fill=mix(ABBEY_DEEP, ABBEY, 0.4), width=0.9)
+        d.line([outer[i], inner[i]], fill=ABBEY_DEEP, width=1.0)
+    # moss along its back, and a lantern hung from its keystone on a chain, lit for whoever walks the nave
+    for i in range(3, 25, 2):
+        x_, y_ = outer[i]
+        cel(d, Ell(x_, y_ - 3, 4.4, 2.2), (96, 128, 80), sh=None, lw=0.6, line_color=(56, 80, 56))
+    kx, ky = inner[14]
+    d.line([(kx, ky), (kx, ky + 22)], fill=(60, 56, 70), width=1.2)
+    cel(d, Poly([(kx - 5, ky + 24), (kx + 5, ky + 24), (kx + 6, ky + 34), (kx, ky + 38), (kx - 6, ky + 34)]), (255, 200, 110), sh=None,
+        lw=1.2, line_color=(60, 56, 70))
+    cel(d, Poly([(kx - 6, ky + 22), (kx + 6, ky + 22), (kx + 4, ky + 25), (kx - 4, ky + 25)]), (60, 56, 70), sh=None, lw=0.8,
+        line_color=(40, 36, 50))
+    Ell(kx, ky + 30, 2.2, 3.0).draw(d, fill=(255, 250, 220))
+    d.line([(kx, ky + 24), (kx, ky + 37)], fill=(60, 56, 70), width=0.8)
     # a stone fallen out of it, the sky through the gap
     gx, gy = outer[18]
     hx, hy = inner[18]
@@ -578,9 +727,23 @@ def abbey_arch_broken(d, g, m):
     stub = Poly(outer[:n + 1] + [((outer[n][0] + inner[n][0]) / 2 + 6, (outer[n][1] + inner[n][1]) / 2 + 3)] + inner[:n + 1][::-1])
     cel(d, Poly(outer[:n + 1] + [(x, y - 9) for (x, y) in outer[:n + 1][::-1]]), ABBEY_LIT, sh=None, lw=1.3, line_color=ABBEY_DEEP)
     cel(d, stub, ABBEY, sh=(0.0, -6.0), tone=ABBEY_SHADE, lw=1.6, line_color=ABBEY_DEEP)
-    d.line(_pointed(P, 7.05, spring, 2.05)[:n], fill=ABBEY_LIT, width=2.0)
+
+    def vous(l):
+        for i in range(n):
+            col = ABBEY if i % 2 else mix(ABBEY, ABBEY_SHADE, 0.45)
+            Poly([outer[i], outer[i + 1], inner[i + 1], inner[i]]).draw(l, fill=col)
+        mid = _pointed(P, 7.05, spring, 2.05)[:n + 1]
+        Poly(mid + inner[:n + 1][::-1]).draw(l, fill=ABBEY_SHADE + (150,))
+        l.line(mid, fill=ABBEY_LIT, width=2.2)
+        # the break: fresh pale stone
+        l.polygon([outer[n], (outer[n][0] + 6, outer[n][1] + 4), inner[n]], fill=ABBEY_LIT)
+    clipped(d, stub, vous)
+    stub.draw(d, fill=None, outline=ABBEY_DEEP, width=1.6)
     for i in range(1, n):
-        d.line([outer[i], inner[i]], fill=mix(ABBEY_DEEP, ABBEY, 0.4), width=0.9)
+        d.line([outer[i], inner[i]], fill=ABBEY_DEEP, width=1.0)
+    for i in range(2, n, 2):
+        x_, y_ = outer[i]
+        cel(d, Ell(x_, y_ - 3, 4.4, 2.2), (96, 128, 80), sh=None, lw=0.6, line_color=(56, 80, 56))
     # its fallen stones, heaped at the broken pier's foot (inside the pier's cells)
     for (u, z, r) in ((6.2, 4, 9), (7.8, 6, 8), (7.0, 13, 7), (8.4, 1, 6)):
         x_, y_ = P(u, z, 0.6)

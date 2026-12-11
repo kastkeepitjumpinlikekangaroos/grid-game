@@ -10,7 +10,7 @@ rather than furred; the lotus in rings of petals, each a flat tone, the inside o
 
 import math
 
-from generate_landmarks import (CELL_UNITS, Ell, Limb, Poly, arc_pts, bez, blob, box, cel, clip_to, clipped,  # noqa: F401
+from generate_landmarks import (done, CELL_UNITS, Ell, Limb, Poly, arc_pts, bez, blob, box, cel, clip_to, clipped,  # noqa: F401
                                 glow_dot, glow_shape, hull, ink, landmark, lathe, lit, mask_of, mix, over, pool, rect,
                                 shade, solid, stroke, tones, HW, HH)
 
@@ -90,7 +90,8 @@ def _clump(d, cx, cy, rx, ry, col, seed, n=7):
         k = 0.55 + 0.3 * _h(i, seed + 1.3)
         shapes.append(Ell(cx + rx * k * math.cos(a), cy + ry * k * math.sin(a) * 0.9, rx * (0.34 + 0.14 * _h(seed + 2, i)),
                           ry * (0.42 + 0.16 * _h(i, seed + 3))))
-    blob(d, shapes, col, sh=(4.0, 4.0), tone=shade(col, 1.2), lw=1.3, line_color=ink(col))
+    done(d, lambda L: blob(L, shapes, col, sh=(5.0, 5.0), tone=shade(col, 1.2), line=False), rim=1.6, rim_k=0.9, deep=0, lw=1.5,
+         line=ink(col))
     for i in range(3):
         a = math.radians(200 + i * 40 + 20 * _h(seed, i + 9))
         Ell(cx + rx * 0.6 * math.cos(a), cy + ry * 0.55 * math.sin(a), rx * 0.16, ry * 0.18).draw(d, fill=lit(col, 0.9))
@@ -177,6 +178,27 @@ def jaguar_gate(d, g, m):
              (214, 152), (210, 172), (196, 194), (172, 214), (138, 232), (96, 244), (48, 250), (0, 252)]
     head = P(_mirror(right))
     cel(d, head, STONE, sh=(30.0, 8.0), tone=STONE_SHADE, lw=1.9, line_color=STONE_DEEP, hi=(6.0, 4.0), hi_tone=STONE_LIT)
+
+    # built of the temple's blocks (the sprite quality pass, 2026-12-11): courses across its face, each block lit along
+    # its top and dark at its joints, the deepest shade at its right and the jungle's green thrown back along that edge
+    def blocks(l):
+        for i, z in enumerate(range(14, 250, 19)):
+            l.line([S(-260, z), S(260, z)], fill=STONE_DEEP + (200,), width=1.3)
+            l.line([S(-260, z + 2.2), S(260, z + 2.2)], fill=STONE_LIT + (150,), width=1.1)
+            x = -260 + (17 if i % 2 else 0)
+            while x < 260:
+                l.line([S(x, z), S(x, z - 19)], fill=STONE_DEEP + (190,), width=1.1)
+                x += 34
+        L_ = l.sub()
+        head.draw(L_, fill=STONE_DEEP + (170,))
+        head.shift(-13.0, -3.0).draw(L_, fill=(0, 0, 0, 0))
+        l.merge(L_)
+        L_ = l.sub()
+        head.draw(L_, fill=(96, 150, 92, 200))
+        head.shift(-4.0, 0.0).draw(L_, fill=(0, 0, 0, 0))
+        l.merge(L_)
+    clipped(d, head, blocks)
+    head.draw(d, fill=None, outline=STONE_DEEP, width=1.9)
     # its crown, lit from above, and the moss on it
     cap = [S(-200, 190), S(-172, 212), S(-138, 230), S(-96, 242), S(-48, 248), S(0, 250), S(48, 248), S(96, 242), S(138, 230),
            S(172, 212), S(200, 190)]
@@ -214,7 +236,8 @@ def jaguar_gate(d, g, m):
         cel(d, eye, JADE, sh=(0.0, -4.0), tone=JADE_DEEP, lw=1.3, line_color=mix(JADE_DEEP, (10, 40, 30), 0.5))
         px, py = S(side * 76, 162)
         Poly([(px, py - 11), (px + 3.6, py - 2), (px + 3.0, py + 5), (px, py + 9), (px - 3.0, py + 5), (px - 3.6, py - 2)]).draw(d, fill=(18, 34, 30))
-        Ell(px - side * 7, py - 5, 3.0, 2.4).draw(d, fill=JADE_PALE)
+        Ell(px - side * 7, py - 5, 3.6, 2.8).draw(d, fill=JADE_PALE)
+        Ell(px - side * 7 - 1, py - 5.6, 1.4, 1.1).draw(d, fill=(255, 255, 255))
         if g is not None:
             glow_shape(g, eye, JADE, 160)
             glow_dot(g, px, py, 20, JADE, JADE_PALE)
@@ -318,7 +341,11 @@ def _stela(d, g, m, lean=0.0, broken=False, seed=0):
         crown = Poly([S(-W, top_z)] + [S(W * math.cos(math.radians(a)), top_z + 9 * math.sin(math.radians(a))) for a in range(180, -1, -20)]
                      + [S(W + D * 0.7, top_z + D), S(W * 0.4 + D * 0.7, top_z + D + 8), S(-W + D * 0.7, top_z + D + 3)])
     cel(d, side, STONE_SHADE, sh=None, lw=1.4, line_color=STONE_DEEP)
-    cel(d, face, STONE, sh=(5.0, 0.0), tone=STONE_SHADE, lw=1.5, line_color=STONE_DEEP, hi=(3.0, 0.0), hi_tone=STONE_LIT)
+    cel(d, face, STONE, sh=(10.0, 0.0), tone=STONE_SHADE, lw=1.7, line_color=STONE_DEEP, hi=(4.0, 0.0), hi_tone=STONE_LIT)
+    L_ = d.sub()
+    face.draw(L_, fill=STONE_DEEP + (150,))
+    face.shift(-4.0, 0).draw(L_, fill=(0, 0, 0, 0))
+    d.merge(L_)
     cel(d, crown, MOSS, sh=(0.0, -2.0), tone=MOSS_LIT, lw=1.2, line_color=MOSS_DARK)
     # the jaguar's mask at its head (on a whole one): round ears, a scowl, eyes of jade, a muzzle and fangs
     k = STONE_DEEP
@@ -348,7 +375,8 @@ def _stela(d, g, m, lean=0.0, broken=False, seed=0):
             blk = Poly(arc_pts(S(xc, zc)[0], S(xc, zc)[1], 8.4, 8.4, 0, 360, 12)[:-1])
             blk = Poly([S(xc - 8, zc - 5), S(xc - 5, zc - 8), S(xc + 5, zc - 8), S(xc + 8, zc - 5), S(xc + 8, zc + 5), S(xc + 5, zc + 8),
                         S(xc - 5, zc + 8), S(xc - 8, zc + 5)])
-            blk.draw(d, fill=shade(STONE, 0.35), outline=mix(k, STONE, 0.3), width=0.9)
+            blk.draw(d, fill=shade(STONE, 0.45), outline=mix(k, STONE, 0.15), width=1.1)
+            d.line([S(xc - 5, zc - 8.6), S(xc + 5, zc - 8.6), S(xc + 8.6, zc - 5)], fill=STONE_LIT, width=1.0)
             kind = int(_h(seed + r * 3.3, c + 1.7) * 4)
             cx_, cy_ = S(xc, zc)
             if kind == 0:      # a face: two eyes and a mouth
@@ -367,6 +395,13 @@ def _stela(d, g, m, lean=0.0, broken=False, seed=0):
                 d.line([(cx_, cy_ + 3), (cx_, cy_ - 3)], fill=k, width=0.9)
     # moss at its foot, a vine up its side
     cel(d, Poly([S(-W, 6), S(W, 6), S(W, 14), S(8, 18), S(-6, 12), S(-W, 16)]), MOSS_DARK, sh=None, lw=0.9, line_color=ink(MOSS_DARK))
+    if not broken:
+        # offerings on its step: a clay bowl heaped with cacao pods and a cob of maize, left this morning
+        bx, by = m.at(0.3, 0.3, 8)
+        cel(d, Poly(arc_pts(bx, by - 1, 7, 3.6, 0, 180, 8)), (190, 104, 62), sh=(1.6, 0), tone=(140, 70, 50), lw=1.0)
+        for (dx, col) in ((-3, (170, 80, 40)), (2, (200, 120, 50))):
+            cel(d, Ell(bx + dx, by - 3, 3.0, 2.0), col, sh=(0.8, 0.6), lw=0.7)
+        cel(d, Ell(bx + 5, by - 4, 2.0, 3.6), (250, 210, 80), sh=(0.6, 0), tone=(220, 170, 50), lw=0.7)
     _leafy(d, [S(-W + 2, 8), S(-W - 2, 30), S(-W + 3, 52), S(-W - 1, 74), S(-W + 4, 90)], seed + 4, size=3.6, every=7.0)
     if broken:
         # its top, lying at its foot
@@ -529,13 +564,31 @@ def _pad(d, cx, cy, rx, notch=0.0, rim=7.0, seed=0):
     pool(d, cx + 6, cy + 4, rx * 1.02, ry * 1.0, 50)
     far_rim = Poly(arc_pts(cx, cy - rim, rx, ry, 180, 360, 24) + arc_pts(cx, cy, rx, ry, 360, 180, 24))
     cel(d, far_rim, PAD_LIT, sh=None, lw=1.2, line_color=ink(PAD_SHADE))
-    cel(d, Poly(arc_pts(cx, cy, rx, ry, 0, 360, 48)[:-1]), PAD, sh=(rx * 0.12, ry * 0.1), tone=PAD_SHADE, lw=1.3, line_color=ink(PAD_SHADE))
-    for i in range(9):
-        a = math.radians(i * 40 + 10)
-        d.line([(cx, cy), (cx + rx * 0.9 * math.cos(a), cy + ry * 0.9 * math.sin(a))], fill=PAD_SHADE, width=1.0)
+    face = Poly(arc_pts(cx, cy, rx, ry, 0, 360, 48)[:-1])
+    cel(d, face, PAD, sh=(rx * 0.12, ry * 0.1), tone=PAD_SHADE, lw=1.3, line_color=ink(PAD_SHADE), hi=(rx * 0.06, ry * 0.06),
+        hi_tone=PAD_LIT)
+
+    # its ribs raised from its middle, each lit along one side and dark along the other; the shadow the far rim throws
+    # in; the wet gloss on it and beads of water sitting in it, glinting (the sprite quality pass, 2026-12-11)
+    def ribs(l):
+        Poly(arc_pts(cx, cy - rim * 0.4, rx * 0.98, ry * 0.98, 180, 360, 24) + arc_pts(cx, cy + ry * 0.16, rx * 0.98, ry * 0.8, 360, 180, 24)).draw(
+            l, fill=PAD_SHADE + (120,))
+        for i in range(9):
+            a = math.radians(i * 40 + 10)
+            tip = (cx + rx * 0.95 * math.cos(a), cy + ry * 0.95 * math.sin(a))
+            l.line([(cx, cy), tip], fill=PAD_SHADE, width=2.2)
+            l.line([(cx - 1.0, cy - 0.8), (tip[0] - 1.0, tip[1] - 0.8)], fill=PAD_LIT, width=1.0)
+        for (u, v, r) in ((-0.42, -0.2, 3.2), (0.3, 0.25, 2.4), (-0.1, 0.45, 2.0), (0.5, -0.3, 1.8)):
+            bx_, by_ = cx + rx * u, cy + ry * v
+            Ell(bx_, by_, r, r * 0.7).draw(l, fill=(176, 220, 214))
+            Ell(bx_ + r * 0.25, by_ + r * 0.2, r * 0.6, r * 0.4).draw(l, fill=(110, 170, 150))
+            Ell(bx_ - r * 0.35, by_ - r * 0.25, r * 0.35, r * 0.25).draw(l, fill=(255, 255, 255))
+    clipped(d, face, ribs)
+    Ell(cx, cy, rx * 0.06, ry * 0.08).draw(d, fill=PAD_SHADE)
     near_rim = Poly(arc_pts(cx, cy, rx, ry, 0, 180, 24) + arc_pts(cx, cy - rim, rx, ry, 180, 0, 24))
-    cel(d, near_rim, PAD_RIM, sh=None, lw=1.2, line_color=ink(PAD_RIM))
-    d.line(arc_pts(cx, cy - rim, rx, ry, 0, 180, 24), fill=PAD_LIT, width=1.4)
+    cel(d, near_rim, PAD_RIM, sh=(rx * 0.1, 0.0), tone=shade(PAD_RIM, 0.8), lw=1.3, line_color=ink(PAD_RIM))
+    d.line(arc_pts(cx, cy - rim, rx, ry, 0, 180, 24), fill=PAD_LIT, width=1.6)
+    d.line(arc_pts(cx, cy - rim + 1.6, rx, ry, 10, 170, 24), fill=lit(PAD_RIM, 0.5), width=0.9)
     # the notch: a cut in the rim and the face, where the water shows
     a, da = math.radians(notch), math.radians(9)
     Poly([(cx + rx * 0.4 * math.cos(a), cy + ry * 0.4 * math.sin(a)), (cx + rx * 1.02 * math.cos(a - da), cy + ry * 1.02 * math.sin(a - da)),

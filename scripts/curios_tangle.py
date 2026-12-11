@@ -16,7 +16,7 @@ a jungle river's delta under the canopy: what stands in it is an explorer's, the
 
 import math
 
-from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, flame,  # noqa: F401
+from generate_landmarks import (Ell, Limb, Poly, RRect, arc_pts, blob, box, cel, clipped, curio, done, flame,  # noqa: F401
                                 glow_dot, glow_shape, ink, lit, mix, over, pool, rect, shade, stroke)
 from landmarks_tangle import (JADE, JADE_DEEP, JADE_PALE, LEAF, LEAF_DARK, LEAF_LIT, MOSS, MOSS_DARK, MOSS_LIT,  # noqa: F401
                               STONE, STONE_DEEP, STONE_LIT, STONE_SHADE, _clump, _h, _leafy)
@@ -92,12 +92,21 @@ def tangle_canoe(d, g, m):
     water = [P(s, 0.7, 0) for s in ss]
     far = [P(s, -1, 9) for s in ss]
     hull = Poly(near + water[::-1])
-    cel(d, hull, LOG, sh=(0.0, -2.0), tone=shade(LOG, 0.9), lw=1.4, line_color=ink(LOG_DARK))
+    cel(d, hull, LOG, sh=(0.0, 4.0), tone=shade(LOG, 1.0), hi=(0, 1.6), hi_tone=lit(LOG, 0.5), lw=1.5, line_color=ink(LOG_DARK))
     inside = Poly(far + near[::-1])
     cel(d, inside, LOG_DARK, sh=None, lw=1.2, line_color=ink(LOG_DARK))
     clipped(d, inside, lambda L: Poly([P(s, -1, 9) for s in ss] + [P(s, -0.2, 3) for s in ss[::-1]]).draw(L, fill=shade(LOG_DARK, 0.5)))
     d.line(near, fill=lit(LOG, 0.5), width=1.6)
     d.line(far, fill=ink(LOG_DARK), width=1.0)
+    # the day's catch in its bottom, two silver fish, and a coil of net
+    for (s_, k_) in ((-0.35, 1), (-0.05, -1)):
+        fx, fy = P(s_, 0.0, 6)
+        cel(d, Poly([(fx - 6 * k_, fy), (fx - 1 * k_, fy - 2.6), (fx + 4 * k_, fy - 1), (fx + 7 * k_, fy - 3), (fx + 7 * k_, fy + 2),
+                     (fx + 4 * k_, fy + 1), (fx - 1 * k_, fy + 2.2)]), (196, 214, 220), sh=(0, 1.0), tone=(130, 150, 166), lw=0.8)
+    nx_, ny_ = P(0.5, 0.0, 6)
+    blob(d, [Ell(nx_, ny_, 6, 3), Ell(nx_ + 4, ny_ - 1, 4, 2.4)], (176, 160, 120), sh=(1.0, 0.6), lw=0.8)
+    for k_ in range(-2, 3):
+        d.line([(nx_ + k_ * 2.4 - 2, ny_ - 2), (nx_ + k_ * 2.4 + 2, ny_ + 2)], fill=(120, 104, 80), width=0.5)
     # the paddle lying across it, its blade over the near side
     a, b = P(0.25, -1.3, 8), P(0.05, 1.5, 9)
     stroke(d, [a, b], 2.0, BAMBOO)
@@ -169,6 +178,15 @@ def tangle_flytrap(d, g, m):
         cel(d, Ell(mx, hy - gape * 0.26, 10, 2 + gape * 0.18), shade(TRAP_RED, 1.0), sh=None, lw=0.8)
     _lobe(d, hx, hy, 180 + gape - 10, True)
     cel(d, Ell(hx + 1, hy + 1, 3.6, 3.4), MOSS_DARK, sh=None, lw=1.0)
+    if t > 0.4:
+        # nectar dripping off its lower lip, and a fly coming in to it
+        for (u, ln) in ((-12, 5 + 4 * t), (-20, 3 + 3 * t)):
+            stroke(d, [(hx + u, hy + 1), (hx + u - 0.5, hy + 1 + ln)], 1.4, (240, 220, 120))
+            Ell(hx + u - 0.5, hy + 2 + ln, 1.3, 1.6).draw(d, fill=(250, 236, 140))
+    fx_, fy_ = hx - 30 + 8 * t, hy - 6 - 4 * math.sin(2 * math.pi * m.phase)
+    Ell(fx_, fy_, 1.8, 1.4).draw(d, fill=(40, 40, 50))
+    for k_ in (-1, 1):
+        Ell(fx_ + k_ * 1.6, fy_ - 1.8, 1.4, 0.9).draw(d, fill=(220, 236, 250), outline=(120, 140, 160), width=0.4)
 
 
 # -- The spore pod ------------------------------------------------------------------------------------------
@@ -185,7 +203,8 @@ def tangle_sporepod(d, g, m):
     cx, cy = m.at(0, 0)
     pool(d, cx + 3, cy + 2, 26, 9, 64)
     # the stump, moss over it
-    blob(d, [Ell(cx, cy - 6, 16, 8), Ell(cx - 6, cy - 3, 9, 5), Ell(cx + 8, cy - 2, 8, 4)], (110, 84, 64), sh=(3.0, 0.0), lw=1.3)
+    done(d, lambda L: blob(L, [Ell(cx, cy - 6, 16, 8), Ell(cx - 6, cy - 3, 9, 5), Ell(cx + 8, cy - 2, 8, 4)], (110, 84, 64), sh=(5.0, 1.0),
+                           line=False), rim=1.2, rim_k=0.8, deep=1.4, lw=1.4)
     blob(d, [Ell(cx - 2, cy - 11, 14, 5), Ell(cx + 6, cy - 9, 8, 4)], MOSS, sh=(0.0, 1.5), tone=MOSS_DARK, lw=1.0)
     for (u, v, rx, ry) in sorted(PODS, key=lambda p: p[1]):
         bx, by = cx + u, cy + v
@@ -222,7 +241,7 @@ def tangle_camp(d, g, m):
     far = [m.at(x0 + (x1 - x0) * i / n, y - 0.18, 38 - 18 * math.sin(math.pi * i / n)) for i in range(n + 1)]
     near = [m.at(x0 + (x1 - x0) * i / n, y + 0.18, 36 - 20 * math.sin(math.pi * i / n) ** 0.8) for i in range(n + 1)]
     sling = Poly(far + near[::-1])
-    cel(d, sling, CANVAS, sh=(0.0, -2.0), tone=shade(CANVAS, 0.8), lw=1.3)
+    cel(d, sling, CANVAS, sh=(0.0, 3.0), tone=shade(CANVAS, 1.0), hi=(0, 1.4), hi_tone=lit(CANVAS, 0.5), lw=1.4)
     clipped(d, sling, lambda L: [L.line([far[i], near[i]], fill=shade(CANVAS, 0.6), width=0.6) for i in range(2, n, 2)])
     # the net, hung from a line between the post tops, falling round the hammock in a tent of gauze
     ridge = [m.at(x0 + (x1 - x0) * i / n, y, top - 2 - 3 * math.sin(math.pi * i / n)) for i in range(n + 1)]
@@ -238,6 +257,15 @@ def tangle_camp(d, g, m):
     lx, ly = m.at(-0.45, 0.15, 15)
     _lantern(d, g, lx, ly - 15, 1.2)
     stroke(d, [(lx, ly - 17), (lx, ly - 21)], 1.0, IRON)
+    # a map spread on the crate, weighted by the lantern, its route inked in red
+    mp = Poly([m.at(-0.8, -0.0, 15.2), m.at(-0.5, -0.0, 15.2), m.at(-0.5, 0.36, 15.2), m.at(-0.8, 0.36, 15.2)])
+    cel(d, mp, (236, 222, 180), sh=None, lw=0.7, line_color=(150, 120, 80))
+    d.line([m.at(-0.76, 0.3, 15.4), m.at(-0.66, 0.15, 15.4), m.at(-0.56, 0.2, 15.4), m.at(-0.54, 0.05, 15.4)], fill=(200, 50, 40), width=0.8)
+    # a machete chopped into the far post
+    qx, qy = m.at(x0, y, 30)
+    cel(d, Poly([(qx + 1, qy), (qx + 16, qy + 3), (qx + 18, qy + 6), (qx + 1, qy + 4)]), (200, 204, 214), sh=(0, 1.0),
+        tone=(140, 146, 160), lw=0.9, line_color=(70, 72, 86))
+    stroke(d, [(qx + 17, qy + 4.5), (qx + 25, qy + 6)], 2.6, (90, 60, 40))
     hx, hy = m.at(-0.75, 0.2, 15)
     cel(d, Ell(hx - 3, hy + 1, 7.5, 2.6), (220, 206, 160), sh=None, lw=0.9)
     cel(d, Poly(arc_pts(hx - 3, hy, 5, 5.5, 180, 360, 10)), (228, 216, 172), sh=(1.4, 0.0), lw=1.0)
@@ -262,7 +290,14 @@ def tangle_head(d, g, m):
         return Poly([R(u, v) for (u, v) in pts])
     # the head: a broad rounded block, its helmet over it
     head = P(arc_pts(0, -6, 30, 28, 180, 360, 16) + [(30, 6), (27, 24), (16, 33), (-16, 33), (-27, 24), (-30, 6)])
-    cel(d, head, STONE, sh=(7.0, 0.0), tone=STONE_SHADE, hi=(2.0, 0), hi_tone=STONE_LIT, lw=1.5, line_color=STONE_DEEP)
+    cel(d, head, STONE, sh=(13.0, 2.0), tone=STONE_SHADE, hi=(3.0, 0), hi_tone=STONE_LIT, lw=1.7, line_color=STONE_DEEP)
+    L_ = d.sub()
+    head.draw(L_, fill=STONE_DEEP + (160,))
+    head.shift(-5.0, -1.0).draw(L_, fill=(0, 0, 0, 0))
+    d.merge(L_)
+    head.draw(d, fill=None, outline=STONE_DEEP, width=1.7)
+    d.line([R(18, -30), R(14, -18), R(20, -6), R(16, 6)], fill=STONE_DEEP, width=1.4)
+    d.line([R(17, -30), R(13, -18), R(19, -6)], fill=STONE_LIT, width=0.6)
     band = P(arc_pts(0, -6, 30, 28, 180, 360, 16) + [(30, -2), (-30, -2)])
     cel(d, band, mix(STONE, STONE_SHADE, 0.35), sh=(5.0, 0.0), tone=STONE_SHADE, lw=1.2, line_color=STONE_DEEP)
     d.line([R(-30, -14), R(30, -14)], fill=STONE_DEEP, width=0.8)
@@ -305,7 +340,8 @@ def tangle_weeping(d, g, m):
     pool(d, cx + 4, cy + 2, 38, 13, 56)
     # the rock: one rounded mass, a ledge forward on its left where the water spills
     rock = [Ell(cx + 6, cy - 26, 28, 24), Ell(cx - 12, cy - 16, 20, 18), Ell(cx + 18, cy - 12, 18, 12)]
-    blob(d, rock, ROCK, sh=(7.0, 2.0), tone=shade(ROCK, 0.9), lw=1.5)
+    done(d, lambda L: blob(L, rock, ROCK, sh=(11.0, 4.0), tone=shade(ROCK, 1.0), line=False), rim=1.6, rim_k=0.9, deep=2.0, deep_k=0.7,
+         lw=1.6, line=ink(ROCK))
     blob(d, [Ell(cx - 14, cy - 34, 12, 5), Ell(cx + 4, cy - 46, 18, 8), Ell(cx + 20, cy - 38, 10, 6)], MOSS, sh=(0.0, 2.0), tone=MOSS_DARK,
          lw=1.1, line_color=ink(MOSS_DARK))
     for (u, v) in ((22, -48), (28, -40)):
@@ -313,6 +349,15 @@ def tangle_weeping(d, g, m):
             r = math.radians(a)
             cel(d, Limb([(cx + u, cy + v), (cx + u + 9 * math.cos(r), cy + v + 9 * math.sin(r))], [1.2, 2.4]), LEAF_LIT, sh=None, lw=0.8,
                 line_color=LEAF_DARK)
+    # a face carved in the rock long ago, worn soft, its eyes shut, and from under one of them the water comes: the
+    # weeping rock
+    fx_, fy_ = cx + 6, cy - 26
+    for k_ in (-1, 1):
+        d.line(arc_pts(fx_ + k_ * 8, fy_ - 2, 5, 3, 20, 160, 8), fill=shade(ROCK, 1.6), width=1.6)
+        d.line(arc_pts(fx_ + k_ * 8, fy_ - 3.2, 5, 3, 30, 150, 8), fill=lit(ROCK, 0.6), width=0.7)
+    d.line([(fx_ - 1, fy_ + 2), (fx_ + 2, fy_ + 8)], fill=shade(ROCK, 1.4), width=1.4)
+    d.line(arc_pts(fx_, fy_ + 14, 6, 2.6, 200, 340, 8), fill=shade(ROCK, 1.6), width=1.6)
+    stroke(d, [(fx_ - 9, fy_ + 1), (fx_ - 11, fy_ + 8), (fx_ - 14, fy_ + 12)], 1.8, FALL)
     # the pool at its foot, and the fall from the ledge into it
     px, py = cx - 14, cy - 2
     cel(d, Ell(px, py, 20, 7), POOL, sh=(0.0, 1.5), tone=shade(POOL, 0.6), lw=1.2)

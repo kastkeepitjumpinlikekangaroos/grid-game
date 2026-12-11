@@ -1176,7 +1176,11 @@ gilt-banded), and each carries one touch of story a player finds on a second loo
 door in a toadstool, boots on a step, a hat left on the hay). A solid of flat faces is finished by its tones' regions,
 never face by face: a bevel round every triangle of a hull was a crazed pane. In a dark or molten zone the light comes
 from below as well (the Cinderlands' iron and basalt banded with the lava's orange along their feet, a red-hot horn
-cherry to orange to white), and bone and stone under the moon take a cold lilac shade under a warm lit top.
+cherry to orange to white), and bone and stone under the moon take a cold lilac shade under a warm lit top. Its
+shading is in broad bands a third of a mass deep, or it doesn't show at the game's size: polished bronze a shade band with
+a deep core and a reflected rim at its edge and a lit band with a hot streak (the Colossus), a pumpkin a rib a lobe each
+lit on its left, a body carved round lofted from sections (the sphinx); and its story is a thing big enough to name
+from a screen away (a robbers' rope down the pyramid, the carvers' ladder against Old Jack).
 
 What the first redraw taught (the Gladiator, 2026-12-04):
 

@@ -105,6 +105,32 @@ def _cr(pts, n=6, closed=False):
     return out
 
 
+CORE = (100, 56, 40)             # bronze in its deepest shade, the core of a shadow
+REFLECT = (176, 112, 70)         # ...and the light thrown back up into it at its very edge
+SPEC = (255, 236, 176)           # where polished bronze catches the sun
+
+
+def _metal(d, shape, sh, hi, lw=1.7, col=BRONZE, tone=BRONZE_SHADE, lit_=BRONZE_LIT, line=BRONZE_DEEP):
+    """A mass of polished bronze (the sprite quality pass, 2026-12-11): flat in `col`, on its side from the light a band
+    of shade (`sh`, as `cel` has it) with a deep core in it and a rim of reflected light at its very edge, on its side to
+    the light a lit band (`hi`) with a hot streak of the sun in it, inked round in `line`. What makes it read as metal
+    and not as clay from a screen away."""
+    shape.draw(d, fill=col)
+    sh, hi = (sh[0] * 1.9, sh[1] * 1.9), (hi[0] * 1.6, hi[1] * 1.6) if hi else None
+    for (k, c_) in ((1.0, tone), (0.55, CORE), (0.16, REFLECT)):
+        L = d.sub()
+        shape.draw(L, fill=c_)
+        shape.shift(-sh[0] * k, -sh[1] * k).draw(L, fill=(0, 0, 0, 0))
+        d.merge(L)
+    if hi:
+        for (k, c_) in ((1.0, lit_), (0.5, SPEC)):
+            L = d.sub()
+            shape.draw(L, fill=c_)
+            shape.shift(hi[0] * k, hi[1] * k).draw(L, fill=(0, 0, 0, 0))
+            d.merge(L)
+    shape.draw(d, fill=None, outline=line, width=lw)
+
+
 @landmark("colossus", size=(440, 530), anchor=(220, 500), cells=COLOSSUS_FEET, under=COLOSSUS_WAY,
           glow=dict(period=1300, lo=0.7, hi=1.0, blend="over"),
           lights=[dict(x=135, y=-452, w=220, rgb=(1.0, 0.6, 0.25), a=0.5, mode="flicker")],
@@ -217,7 +243,7 @@ def colossus(d, g, m):
         pts = _cr(outer) + [(top_o[0] - side * 8, top_o[1] + 4), (top_i[0], top_i[1] + 16)] + _cr(inner)[::-1] + \
             [(at(0.0, 0)[0] - side * 2, at(0.0, 0)[1] - 6)]
         leg = Poly([Q(x, z) for (x, z) in pts])
-        cel(d, leg, BRONZE, sh=(7.0, 2.0), hi=(3.0, 0.0), **bronze)
+        _metal(d, leg, sh=(7.0, 2.0), hi=(3.0, 0.0))
         # the thigh's muscles: the outer sweep, the inner one, above the knee
         line([at(0.92, 14), at(0.76, 12), at(0.6, 6)], 1.1)
         line([at(0.8, -14), at(0.66, -12), at(0.56, -8)], 1.0)
@@ -263,7 +289,7 @@ def colossus(d, g, m):
             (18, 306)]
     outline = half[:-1] + [(18, 306), (0, 300), (-18, 306)] + [(-x, z) for (x, z) in half[::-1][1:-1]]
     torso = shape(outline, 5)
-    cel(d, torso, BRONZE, sh=(10.0, 3.0), hi=(4.0, 0.0), **bronze)
+    _metal(d, torso, sh=(10.0, 3.0), hi=(4.0, 0.0))
     # the chest: each side's shadow under it, the line down the middle, the belly's three rows, the flanks
     for side in (-1, 1):
         under_pec = [(side * 3, 266), (side * 22, 260), (side * 44, 263), (side * 60, 274)]
@@ -289,13 +315,12 @@ def colossus(d, g, m):
     d.line(path([(-60, 220), (-50, 211), (-26, 204), (0, 201), (26, 204), (50, 211), (60, 220)]), fill=BRONZE_DEEP, width=1.2)
 
     # -- his right arm (our left), down at his side, the shield on it ---------------------------------------------
-    cel(d, Limb([Q(-58, 286), Q(-74, 268), Q(-84, 250), Q(-94, 232)], [21.0, 18.0, 15.0, 13.0], cap=True, cap0=True), BRONZE,
-        sh=(6.0, 1.0), hi=(2.6, 0.0), **bronze)
+    _metal(d, Limb([Q(-58, 286), Q(-74, 268), Q(-84, 250), Q(-94, 232)], [21.0, 18.0, 15.0, 13.0], cap=True, cap0=True), sh=(6.0, 1.0), hi=(2.6, 0.0))
     line([(-56, 268), (-66, 262), (-78, 258)], 1.1)
     # -- his left arm (our right), flung up and out over the way in, the torch in his fist ---------------------------------
-    cel(d, Limb([Q(58, 288), Q(72, 300), Q(86, 314), Q(106, 334), Q(112, 346), Q(120, 360), Q(128, 380)],
+    _metal(d, Limb([Q(58, 288), Q(72, 300), Q(86, 314), Q(106, 334), Q(112, 346), Q(120, 360), Q(128, 380)],
                 [21.0, 19.5, 18.5, 14.0, 15.0, 13.5, 10.5],
-                cap=True, cap0=True), BRONZE, sh=(5.0, 3.0), hi=(2.6, -1.0), **bronze)
+                cap=True, cap0=True), sh=(5.0, 3.0), hi=(2.6, -1.0))
     line([(54, 300), (66, 296), (80, 306)], 1.1)
     line([(98, 318), (104, 332), (112, 338)], 1.0)
     # a bracer round his wrist
@@ -310,13 +335,13 @@ def colossus(d, g, m):
         tone=BRONZE_SHADE, lw=1.3, line_color=BRONZE_DEEP, hi=(1.6, 0.0), hi_tone=BRONZE_LIT)
     cel(d, Ell(ox + tx + 1, oy - tz - 38, 7, 3.5), BRONZE_DEEP, sh=None, lw=1.0, line_color=BRONZE_DEEP)
     Ell(ox + tx + 2, oy - tz - 60, 17, 4.5).draw(d, fill=(110, 40, 24), outline=BRONZE_DEEP, width=1.2)
-    cel(d, Ell(ox + tx, oy - tz, 12, 13), BRONZE, sh=(3.0, 1.0), hi=(1.6, 0.0), **dict(bronze, lw=1.4))
+    _metal(d, Ell(ox + tx, oy - tz, 12, 13), sh=(3.0, 1.0), hi=(1.6, 0.0), lw=1.4)
     for dz in (-5, 0, 5):
         d.line([Q(tx - 3, tz + dz), Q(tx - 10, tz + dz - 1)], fill=k_in, width=1.0)
 
     # -- his neck and head, curls under a crown of rays, looking out over the sea ------------------------------------
     neck = Poly([Q(-16, 294), Q(16, 294), Q(14, 320), Q(-14, 320)])
-    cel(d, neck, BRONZE, sh=(5.0, 0.0), hi=(2.0, 0.0), **dict(bronze, lw=1.4))
+    _metal(d, neck, sh=(5.0, 0.0), hi=(2.0, 0.0), lw=1.4)
     line([(-11, 298), (-5, 308)], 1.0)
     line([(11, 298), (5, 308)], 1.0)
     HK = 1.15                               # his head, a little bigger than a man's would be on him: it is seen from far
@@ -331,7 +356,7 @@ def colossus(d, g, m):
         cel(d, Ell(ex, ey, 4.5, 8.0), BRONZE, sh=(1.5, 0.0), tone=BRONZE_SHADE, lw=1.2, line_color=BRONZE_DEEP)
     head = Poly(hpath([(0, 312), (11, 314), (18, 320), (22, 330), (23, 342), (21, 354), (13, 363), (0, 366), (-13, 363),
                        (-21, 354), (-23, 342), (-22, 330), (-18, 320), (-11, 314)], closed=True))
-    cel(d, head, BRONZE, sh=(6.0, 2.0), hi=(2.4, 0.0), **dict(bronze, lw=1.5))
+    _metal(d, head, sh=(6.0, 2.0), hi=(2.4, 0.0), lw=1.5)
     # the shadow his jaw casts on his neck
     Poly([Q(-13, 314), Q(-6, 309.5), Q(6, 309.5), Q(14, 313), Q(14, 303), Q(0, 300), Q(-11, 304)]).draw(d, fill=BRONZE_SHADE)
     # his curls: a cap of them over his head, rising over the crown's band, and down over his temples
@@ -370,7 +395,7 @@ def colossus(d, g, m):
     # -- the shield on his right arm: a great round aspis, its rim lit, the sun on it in gilt ------------------------
     scx, scz, srx, sry = -116.0, 214.0, 43.0, 48.0
     rim = Ell(ox + scx, oy - scz, srx, sry, 48)
-    cel(d, rim, BRONZE, sh=(6.0, 3.0), hi=(3.0, 2.0), **bronze)
+    _metal(d, rim, sh=(6.0, 3.0), hi=(3.0, 2.0))
     face = Ell(ox + scx + 1, oy - scz + 1, srx - 7.5, sry - 8, 44)
     cel(d, face, mix(BRONZE, BRONZE_LIT, 0.35), sh=(-5.0, -4.0), tone=BRONZE, lw=1.2, line_color=k_in,
         regions=[(Poly(path([(scx + 2, scz - 40), (scx + 26, scz - 30), (scx + 36, scz - 8), (scx + 32, scz - 26), (scx + 14, scz - 38)],
@@ -391,9 +416,57 @@ def colossus(d, g, m):
     for (x, z) in ((-46, 300), (48, 300)):
         cel(d, Ell(ox + x, oy - z, 6.0, 5.4), GOLD, sh=(1.6, 1.0), tone=GOLD_SHADE, lw=1.1, line_color=GOLD_DEEP)
 
-    # -- patina: green where the rain has run down him for a thousand years ---------------------------------------
-    for (x, z, ln) in ((30, 203, 12), (-22, 203, 8), (112, 104, 14), (-102, 96, 12), (-6, 232, 10)):
-        drip(x, z, ln, 1.8)
+    # -- patina: green where the rain has run down him for a thousand years, gathered in every crease he has and run
+    # down from it in streaks (bolder in the sprite quality pass, 2026-12-11: it is what says bronze by the sea) ----
+    for side in (-1, 1):
+        line([(side * 4, 262), (side * 22, 255), (side * 44, 259), (side * 58, 272)], 2.4, PATINA_DARK)
+        line([(side * 6, 263), (side * 22, 256.5), (side * 42, 260)], 1.0, PATINA)
+    for (x, z, ln, w) in ((30, 203, 22, 2.4), (-22, 203, 14, 2.0), (112, 104, 26, 2.6), (-102, 96, 20, 2.2), (-6, 232, 16, 2.0),
+                          (44, 258, 20, 2.0), (16, 252, 12, 1.6), (-60, 166, 18, 2.0), (52, 162, 24, 2.2), (8, 164, 14, 1.8),
+                          (-34, 164, 16, 1.8), (124, 96, 12, 1.6), (-118, 90, 14, 1.8),
+                          (60, 290, 18, 2.0), (-110, 176, 16, 2.2), (-130, 196, 10, 1.6), (90, 312, 12, 1.6), (150, 56, 10, 1.8),
+                          (-128, 58, 8, 1.6)):
+        drip(x, z, ln, w)
+        drip(x - w * 0.3, z, ln * 0.6, w * 0.4, PATINA_DARK)
+    # the skirt's straps green along their feet where the wet gathers
+    for row, (z1, n, half) in enumerate(((164, 9, 74.0), (190, 8, 66.0))):
+        wdt = 2 * half / n
+        for i in range(n):
+            xc = -half + i * wdt + wdt / 2
+            flare = xc * 0.08
+            Ell(ox + xc + flare, oy - z1 - 2.5, wdt * 0.28, 1.6).draw(d, fill=PATINA)
+
+    # -- gulls off the sea, perched on two of his crown's rays, white with grey backs -------------------------------
+    for (i, face) in ((2, 1), (8, -1)):
+        th = math.radians(14 + i * 15.2)
+        gx, gy = Q(56.0 * math.cos(th), hz + 4 + 56.0 * math.sin(th))
+        cel(d, Ell(gx, gy - 4.5, 5.2, 3.6), (250, 250, 246), sh=(0, 1.2), tone=(210, 214, 226), lw=1.0)
+        cel(d, Poly([(gx - face * 5, gy - 6), (gx + face * 4, gy - 7.5), (gx + face * 7, gy - 4.5), (gx - face * 3, gy - 3.6)]),
+            (170, 176, 192), sh=None, lw=0.8)
+        cel(d, Ell(gx - face * 4.5, gy - 8.6, 2.6, 2.4), (252, 252, 250), sh=None, lw=0.8)
+        d.polygon([(gx - face * 6.8, gy - 8.8), (gx - face * 9.6, gy - 8.2), (gx - face * 6.8, gy - 7.8)], fill=(250, 190, 60))
+        Ell(gx - face * 4.9, gy - 9.2, 0.6, 0.6).draw(d, fill=(30, 30, 40))
+
+    # -- offerings at his feet: a wreath of laurel hung on each plinth's face, and on the near one a jar of oil, a
+    # bowl of figs and a scatter of red flowers left by sailors for a fair wind ---------------------------------------
+    for side in (-1, 1):
+        cx, cy = _uv(side * 7, 0)
+        wx_, wy_ = m.at(cx, cy + 0.9, PLINTH * 0.5)
+        for k in range(14):
+            a = math.radians(k * 360 / 14)
+            lx_, ly_ = wx_ + 8.5 * math.cos(a), wy_ + 8.5 * math.sin(a)
+            cel(d, Poly([(lx_ - 2.4 * math.sin(a), ly_ + 2.4 * math.cos(a)), (lx_ + 2.6 * math.cos(a + 1.0), ly_ + 2.6 * math.sin(a + 1.0)),
+                         (lx_ + 2.4 * math.sin(a), ly_ - 2.4 * math.cos(a))]), (92, 150, 72), sh=None, lw=0.6, line_color=(50, 96, 52))
+        d.line([(wx_ - 2, wy_ + 8), (wx_ - 4, wy_ + 15)], fill=(196, 52, 50), width=1.6)
+        d.line([(wx_ + 2, wy_ + 8), (wx_ + 4, wy_ + 15)], fill=(196, 52, 50), width=1.6)
+    jx_, jy_ = m.at(_uv(-7, 0)[0] + 0.3, _uv(-7, 0)[1] + 1.35, 0)
+    lathe(d, m, _uv(-7, 0)[0] + 0.3, _uv(-7, 0)[1] + 1.35, [(0, 2.5), (2, 5), (8, 6), (12, 4), (14, 2.2), (17, 2.6)], (196, 104, 62), lw=1.1)
+    bx_, by_ = m.at(_uv(-7, 0)[0] + 1.0, _uv(-7, 0)[1] + 1.25, 0)
+    cel(d, Poly(arc_pts(bx_, by_ - 3, 7, 3, 0, 180, 8)), (176, 96, 60), sh=(1.4, 0), lw=0.9)
+    for (dx, dy) in ((-3, -4), (0, -5), (3, -4), (-1.5, -3)):
+        cel(d, Ell(bx_ + dx, by_ + dy, 2.0, 1.7), (110, 60, 110), sh=None, lw=0.5)
+    for (dx, dy) in ((-14, 4), (10, 6), (-6, 8), (16, 2)):
+        Ell(bx_ + dx, by_ + dy, 1.7, 1.3).draw(d, fill=(214, 50, 56))
 
     # lit: the fire in the torch's cup
     if g is not None:
@@ -414,12 +487,24 @@ def colossus_tripod(d, g, m):
         foot = (x + dx, y + dy)
         stroke(d, [foot, (x + dx * 0.35, y - bz * 0.55), (x + dx * 0.55, y - bz + 4)], 6.0, BRONZE_DEEP)
         stroke(d, [foot, (x + dx * 0.35, y - bz * 0.55), (x + dx * 0.55, y - bz + 4)], 3.6, col)
+        stroke(d, [(foot[0] - 1, foot[1]), (x + dx * 0.35 - 1, y - bz * 0.55), (x + dx * 0.55 - 1, y - bz + 4)], 1.0,
+               SPEC if col == BRONZE else BRONZE)
         cel(d, Ell(foot[0], foot[1] - 2, 5, 3.5), BRONZE, sh=(1.0, 0.5), tone=BRONZE_SHADE, lw=1.0, line_color=BRONZE_DEEP)
     d.line([(x - 9, y - bz * 0.5), (x + 9, y - bz * 0.5)], fill=BRONZE_DEEP, width=2.4)
     bowl = Poly(arc_pts(x, y - bz, 24, 10, 0, 180, 14) + [(x - 24, y - bz - 2), (x + 24, y - bz - 2)])
-    cel(d, Poly(arc_pts(x, y - bz + 2, 24, 14, 0, 180, 14) + arc_pts(x, y - bz - 2, 24, 7, 180, 360, 14)), BRONZE, sh=(4.0, 0.0),
-        tone=BRONZE_SHADE, lw=1.4, line_color=BRONZE_DEEP)
+    _metal(d, Poly(arc_pts(x, y - bz + 2, 24, 14, 0, 180, 14) + arc_pts(x, y - bz - 2, 24, 7, 180, 360, 14)), sh=(4.0, 0.0),
+           hi=(2.0, 0.0), lw=1.5)
+    # a band of laurel cast round the bowl, and green where the rain runs from it
+    d.line(arc_pts(x, y - bz + 1, 23.5, 10, 10, 170, 12), fill=BRONZE_DEEP, width=2.4)
+    d.line(arc_pts(x, y - bz + 1, 23.5, 10, 10, 170, 12), fill=GOLD, width=1.2)
+    for (dx, ln) in ((-12, 10), (6, 14), (16, 8)):
+        cel(d, Limb([(x + dx, y - bz + 9), (x + dx + 0.5, y - bz + 9 + ln * 0.6), (x + dx, y - bz + 9 + ln)], [1.8, 1.4, 0.6], cap=True,
+                    cap0=True), PATINA, sh=None, line=False)
     Ell(x, y - bz - 2, 22, 6).draw(d, fill=(110, 40, 24), outline=BRONZE_DEEP, width=1.2)
+    # coals heaped in it, glowing, under the flame
+    for (dx, dy, r) in ((-10, -2, 4.5), (-3, -4, 5), (5, -3, 4.6), (12, -1, 3.8), (0, 0, 4)):
+        cel(d, Ell(x + dx, y - bz - 2 + dy, r, r * 0.6), (70, 34, 30), sh=None, lw=0.6, line_color=(40, 20, 20))
+        Ell(x + dx - 0.8, y - bz - 2 + dy - 0.6, r * 0.55, r * 0.3).draw(d, fill=(255, 140, 50))
     for a in (200, 270, 340):
         r = math.radians(a)
         Ell(x + 26 * math.cos(r), y - bz + 6 * math.sin(r), 3.4, 3.4).draw(d, fill=BRONZE_LIT, outline=BRONZE_DEEP, width=0.9)
@@ -447,10 +532,18 @@ HORSE_WAY = _band_cells(-3, 3, -1, 1)                                     # ...a
 HORSE_DEPTH = 1.3     # half the horse's breadth, in units of v (a true cell is 1.41 of them)
 
 
-def _planked(d, shape, col, rows, slope=0.0, seam=34.0, lw=1.6, sh=(3.0, 7.0), line=True):
+def _planked(d, shape, col, rows, slope=0.0, seam=34.0, lw=1.6, sh=(3.0, 7.0), line=True, core=0.0, hi=None):
     """A part of the horse built of planks: `shape` filled and shaded, a plank's joint along it every `rows` units
-    (each line falling `slope` units a unit across), their ends staggered, a nail at each end."""
-    cel(d, shape, col, sh=sh, tone=shade(col, 0.9), lw=lw, line_color=WOOD_DEEP)
+    (each line falling `slope` units a unit across), their ends staggered, a nail at each end. `core` (a share of `sh`)
+    deepens the shade at its very edge, `hi` lights a band along its edge toward the light (the sprite quality pass,
+    2026-12-11: the body's belly in its own shadow, its back in the sun)."""
+    cel(d, shape, col, sh=sh, tone=shade(col, 0.9), lw=lw, line_color=WOOD_DEEP, hi=hi, hi_tone=lit(col, 0.6))
+    if core:
+        L = d.sub()
+        shape.draw(L, fill=shade(col, 1.7))
+        shape.shift(-sh[0] * core, -sh[1] * core).draw(L, fill=(0, 0, 0, 0))
+        d.merge(L)
+        shape.draw(d, fill=None, outline=WOOD_DEEP, width=lw)
     k = mix(WOOD_DEEP, col, 0.35)
     xs = [p[0] for p in shape.pts]
     ys = [p[1] for p in shape.pts]
@@ -523,7 +616,7 @@ def wooden_horse(d, g, m):
         foot_l, foot_r = P(u - 0.75, deck, v), P(u + 0.75, deck, v)
         top_l, top_r = P(u - 0.95 + lean, 140, v), P(u + 0.95 + lean, 140, v)
         shape = Poly([foot_l, foot_r, P(u + 0.62 + lean * 0.4, 84, v), top_r, top_l, P(u - 0.62 + lean * 0.4, 84, v)])
-        _planked(d, shape, col, 14.0, seam=60.0, lw=1.4, sh=(4.0, 0.0))
+        _planked(d, shape, col, 14.0, seam=60.0, lw=1.6, sh=(9.0, 0.0), core=0.4, hi=(3.0, 0.0))
         hoof = Poly([P(u - 0.95, deck, v), P(u + 0.95, deck, v), P(u + 0.85, deck + 14, v), P(u - 0.85, deck + 14, v)])
         cel(d, hoof, WOOD_DEEP, sh=None, lw=1.2, line_color=ink(WOOD_DEEP))
         for z in (60, 104):
@@ -543,7 +636,7 @@ def wooden_horse(d, g, m):
                                                  [-8.0 + t * 1.0 for t in range(16)]] + [P(7.6, 200, -HORSE_DEPTH), P(8.0, 186, HORSE_DEPTH)]
                 + [P(u, 214 - 5 * math.sin((u + 8.6) / 17.2 * math.pi), HORSE_DEPTH) for u in [7.0 - t * 1.0 for t in range(16)]]
                 + [P(-8.6, 186, HORSE_DEPTH)])
-    cel(d, back, WOOD_LIT, sh=None, lw=1.5, line_color=WOOD_DEEP)
+    cel(d, back, WOOD_LIT, sh=None, lw=1.7, line_color=WOOD_DEEP)
     for t in range(1, 4):
         vv = -HORSE_DEPTH + 2 * HORSE_DEPTH * t / 4.0
         d.line([P(u, 214 - 5 * math.sin((u + 8.6) / 17.2 * math.pi), vv) for u in [-8.0 + k * 1.0 for k in range(16)]], fill=mix(WOOD_DEEP, WOOD_LIT, 0.5),
@@ -555,7 +648,7 @@ def wooden_horse(d, g, m):
                    for u in [6.0 - t * 1.0 for t in range(14)]]
                 + [P(-7.4, 124, HORSE_DEPTH), P(-8.8, 134, HORSE_DEPTH)])
     body = Poly(side_pts)
-    _planked(d, body, WOOD, 12.0, seam=58.0, lw=1.7, sh=(3.0, 10.0))
+    _planked(d, body, WOOD, 12.0, seam=58.0, lw=1.9, sh=(5.0, 30.0), core=0.4, hi=(0.0, 6.0))
     # a Greek key painted along its flank, red
     def key(l):
         z0, z1 = 166, 180
@@ -574,6 +667,20 @@ def wooden_horse(d, g, m):
     # the hatch in its belly, hanging open, the dark inside, a rope ladder down from it to the ground
     hatch = Poly([P(-1.6, 140, HORSE_DEPTH), P(1.4, 140, HORSE_DEPTH), P(1.5, 121, HORSE_DEPTH), P(-1.7, 121, HORSE_DEPTH)])
     hatch.draw(d, fill=(56, 36, 30), outline=WOOD_DEEP, width=1.5)
+    # ...and in the dark of it, peering down, a soldier: the crest of his helmet, red horsehair, and its bronze dome, and
+    # a spear's tip beside him; the horse was never empty
+    hx_, hy_ = P(0.2, 128, HORSE_DEPTH)
+    cel(d, Poly(arc_pts(hx_, hy_ + 4, 10, 9, 180, 360, 10)), BRONZE, sh=(3.0, 0), tone=BRONZE_SHADE, hi=(1.4, 0), hi_tone=SPEC, lw=1.3,
+        line_color=BRONZE_DEEP)
+    d.line([(hx_ - 10, hy_ + 3), (hx_ + 10, hy_ + 3)], fill=BRONZE_DEEP, width=2.0)
+    blob(d, [Ell(hx_ - 2, hy_ - 7, 13, 4.5), Ell(hx_ - 12, hy_ - 4, 5, 4), Ell(hx_ + 8, hy_ - 5, 6, 4)], (204, 44, 40), sh=(0, 2.0),
+         tone=(150, 30, 34), lw=1.2)
+    for k_ in range(-3, 4):
+        d.line([(hx_ + k_ * 3.4, hy_ - 10), (hx_ + k_ * 3.6 - 1, hy_ - 4)], fill=(240, 96, 80), width=0.8)
+    sx_, sy_ = P(-1.2, 136, HORSE_DEPTH)
+    stroke(d, [(sx_, sy_ + 6), (sx_ - 2, sy_ - 4)], 2.0, WOOD_DEEP)
+    cel(d, Poly([(sx_ - 2, sy_ - 4), (sx_ - 5, sy_ - 9), (sx_ - 3.5, sy_ - 18), (sx_ + 0.5, sy_ - 9)]), BRONZE_LIT, sh=(1.0, 0), tone=BRONZE,
+        lw=1.0, line_color=BRONZE_DEEP)
     door = Poly([P(-1.7, 121, HORSE_DEPTH), P(1.5, 121, HORSE_DEPTH), P(1.75, 98, HORSE_DEPTH + 0.6), P(-1.45, 98, HORSE_DEPTH + 0.6)])
     _planked(d, door, WOOD_SHADE, 7.0, seam=40.0, lw=1.3, sh=(2.0, 2.0))
     for u in (-0.9, 0.8):
@@ -597,7 +704,7 @@ def wooden_horse(d, g, m):
     # its neck: rising from its chest up and forward to its head, a mane of slats along its crest
     neck = Poly([P(4.8, 196, HORSE_DEPTH), P(6.6, 242, HORSE_DEPTH), P(8.0, 280, HORSE_DEPTH), P(9.6, 300, HORSE_DEPTH), P(11.6, 290, HORSE_DEPTH),
                  P(11.2, 254, HORSE_DEPTH), P(10.0, 214, HORSE_DEPTH), P(9.2, 170, HORSE_DEPTH), P(7.6, 160, HORSE_DEPTH)])
-    _planked(d, neck, WOOD, 12.0, slope=0.18, seam=50.0, lw=1.7, sh=(4.0, 3.0))
+    _planked(d, neck, WOOD, 12.0, slope=0.18, seam=50.0, lw=1.9, sh=(9.0, 5.0), core=0.4, hi=(3.0, 0.0))
     for i in range(9):
         t = i / 8.0
         bu, bz = 5.0 + (9.9 - 5.0) * t, 202 + (300 - 202) * t ** 0.85
@@ -607,7 +714,7 @@ def wooden_horse(d, g, m):
     # its head: long, square-cut, its muzzle down to the right; ears up; a painted eye; a bridle of bronze
     head = Poly([P(9.2, 300, HORSE_DEPTH), P(11.6, 306, HORSE_DEPTH), P(14.6, 274, HORSE_DEPTH), P(15.8, 254, HORSE_DEPTH), P(15.2, 242, HORSE_DEPTH),
                  P(13.2, 240, HORSE_DEPTH), P(11.4, 256, HORSE_DEPTH), P(9.8, 268, HORSE_DEPTH)])
-    _planked(d, head, WOOD, 11.0, slope=0.35, seam=44.0, lw=1.7, sh=(3.0, 4.0))
+    _planked(d, head, WOOD, 11.0, slope=0.35, seam=44.0, lw=1.9, sh=(4.0, 9.0), core=0.4, hi=(2.0, 3.0))
     for (u, z, lean) in ((9.9, 300, -1), (10.9, 304, 1)):
         ear = Poly([P(u - 0.4, z, HORSE_DEPTH), P(u + 0.4, z + 2, HORSE_DEPTH), P(u + 0.05 * lean, z + 26, HORSE_DEPTH)])
         cel(d, ear, WOOD, sh=(1.5, 0.0), tone=WOOD_SHADE, lw=1.3, line_color=WOOD_DEEP)
@@ -624,7 +731,15 @@ def wooden_horse(d, g, m):
         cel(d, Ell(*P(u, z, HORSE_DEPTH), 3.6, 3.6), BRONZE_LIT, sh=(0.8, 0.6), tone=BRONZE, lw=1.0, line_color=BRONZE_DEEP)
     # a breastplate of bronze on its chest
     bp = Poly([P(8.5, 180, HORSE_DEPTH), P(9.2, 172, HORSE_DEPTH), P(9.4, 150, HORSE_DEPTH), P(8.6, 140, HORSE_DEPTH), P(8.0, 150, HORSE_DEPTH)])
-    cel(d, bp, BRONZE, sh=(1.6, 0.0), tone=BRONZE_SHADE, lw=1.2, line_color=BRONZE_DEEP)
+    _metal(d, bp, sh=(1.2, 0.0), hi=(0.8, 0.0), lw=1.3)
+    # and the garland the city hung round its neck, taking it in: red and white flowers on a rope of green
+    gpts = [P(5.6 + 4.6 * t, 214 - 48 * math.sin(t * math.pi) * 0.55 + 30 * t, HORSE_DEPTH) for t in [i / 14.0 for i in range(15)]]
+    d.line(gpts, fill=(50, 100, 54), width=6.0)
+    d.line(gpts, fill=(92, 150, 72), width=3.6)
+    for i, (x_, y_) in enumerate(gpts[1:-1]):
+        col = (214, 52, 56) if i % 2 else (250, 246, 236)
+        cel(d, Ell(x_, y_, 3.2, 2.8), col, sh=(0.8, 0.8), lw=0.8)
+        Ell(x_, y_, 1.0, 0.9).draw(d, fill=(250, 210, 80))
 
 
 @landmark("horse_crane", size=(170, 250), anchor=(66, 226), cells=rect(1, 2))
@@ -637,8 +752,12 @@ def horse_crane(d, g, m):
     for (f, col) in ((fa, WOOD_SHADE), (fb, WOOD)):
         stroke(d, [f, (topx, topy)], 9.0, WOOD_DEEP)
         stroke(d, [f, (topx, topy)], 6.4, col)
-        d.line([(f[0] + (topx - f[0]) * 0.1, f[1] + (topy - f[1]) * 0.1), (f[0] + (topx - f[0]) * 0.9, f[1] + (topy - f[1]) * 0.9)],
-               fill=lit(col, 0.5), width=1.2)
+        stroke(d, [(f[0] + 1.6, f[1]), (topx + 1.6, topy)], 2.2, shade(col, 0.9))
+        d.line([(f[0] + (topx - f[0]) * 0.05 - 1.6, f[1] + (topy - f[1]) * 0.05), (f[0] + (topx - f[0]) * 0.95 - 1.6, f[1] + (topy - f[1]) * 0.95)],
+               fill=lit(col, 0.7), width=1.4)
+        for t in (0.3, 0.62):   # iron bands round the poles
+            bx_, by_ = f[0] + (topx - f[0]) * t, f[1] + (topy - f[1]) * t
+            d.line([(bx_ - 4, by_ + 1), (bx_ + 4, by_ - 1)], fill=IRON, width=2.4)
     # the lashing and the pulley at its head, the jib reaching out over the way
     for k in range(4):
         d.line([(topx - 6, topy + 6 + k * 3), (topx + 6, topy + 3 + k * 3)], fill=ROPE, width=1.6)
@@ -653,6 +772,15 @@ def horse_crane(d, g, m):
     d.line([(px + 5, py), hook], fill=ROPE, width=1.3)
     d.line([(hook[0], hook[1]), (hook[0] + 1, hook[1] + 8)], fill=IRON, width=2.4)
     d.line(arc_pts(hook[0] - 3, hook[1] + 10, 4, 4, 0, 200, 8), fill=IRON, width=2.2)
+    # a bucket of pitch hung on it, left where they last caulked the horse, black drips down its side
+    bkx, bky = hook[0] - 3, hook[1] + 14
+    d.line([(bkx - 5, bky + 3), (bkx, bky - 1), (bkx + 5, bky + 3)], fill=IRON, width=1.0)
+    cel(d, Poly([(bkx - 6, bky + 3), (bkx + 6, bky + 3), (bkx + 5, bky + 14), (bkx - 5, bky + 14)]), TROLLEY, sh=(2.0, 0),
+        tone=shade(TROLLEY), lw=1.1, line_color=WOOD_DEEP)
+    Ell(bkx, bky + 3, 6, 1.6).draw(d, fill=(40, 30, 30))
+    d.line([(bkx + 2, bky + 4), (bkx + 2.4, bky + 9)], fill=(40, 30, 30), width=1.4)
+    for yy in (6, 11):
+        d.line([(bkx - 5.6, bky + yy), (bkx + 5.6, bky + yy)], fill=IRON, width=1.0)
     wx, wy = (fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2 - 22
     d.line([(px - 5, py), (wx + 4, wy)], fill=ROPE, width=1.3)
     cel(d, Poly([(wx - 16, wy - 7), (wx + 16, wy - 7), (wx + 16, wy + 7), (wx - 16, wy + 7)]), TROLLEY, sh=(0.0, 2.0), tone=shade(TROLLEY), lw=1.2,

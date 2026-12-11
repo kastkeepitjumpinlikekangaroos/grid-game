@@ -1746,6 +1746,32 @@ kit added to `generate_landmarks.py` (nothing that was there changed, so no othe
     old frame 0 was).
   - **Judge a lit thing without its glow**: the Soul Well's wall under its column at the glow's middle strength is a
     white wash; the stones and skulls are seen only with the glow off, which is how they read when the column is low.
+- **The Dunes', the Acropolis's, the Hollow's and the Tangle's** (the same pass, after): their biggest pieces redrawn
+  rather than finished, since a finish on the old shapes left them reading as before. What they taught:
+  - **Bands must be wide to show at the game's size**: `cel`'s shade band a few units deep on a limb forty across was
+    invisible; the Colossus reads as bronze only with `landmarks_acropolis._metal` (a shade band about a third of the
+    mass with a deep core and a rim of reflected light at its very edge, a lit band with a hot streak of sun in it), and
+    the horse as a barrel only with its belly's shade thirty units deep (`_planked(core=, hi=)`).
+  - **A carved round body is lofted, not hulled** (`landmarks_dunes._loft`, the sphinx): sections along it from the far
+    end to the near, each filled in the tone of what faces us and ringed in its side's shade, its rounding's mid and its
+    top's light; `_clean` (a `ModeFilter(7)`) wipes the sections' seams out, and a swell lofted onto a body (a haunch, a
+    shoulder) draws only its outer arc (`arc=60`), or its hidden top is painted over the body's.
+  - **A pumpkin is ribs** (`landmarks_hollow._pumpkin`, Old Jack and his kin): each lobe its own tone by where it is
+    round the globe, lit down its left and turning into its groove on its right, the underside dark, the dusk's cool
+    light along the far edge, a gloss on the lit shoulder.
+  - **A solid in the noon sun** (`landmarks_dunes._fin`): a bevel of sun along the upper left of what is lit, the sand's
+    warm light thrown up the foot of what is turned away; a white stone's ring is `ink(LIME)`, not the ink of its pixels
+    (white's ink is slate blue, and the pyramid's lit edge came out violet).
+  - **A built thing reads built by its courses** (the Jaguar Gate's blocks, the Rose Window's stones each lit along their
+    top): drawn clipped to the mass, under its features.
+  - **`cel`'s `sh` is where the light pushes the shape**: `sh=(0, +k)` leaves the shade along the bottom; several old
+    pieces (the fallen column's drums, the hand) had it along the top.
+  - **The story is a big thing a player can name from a screen away**: a robbers' hole and their rope, a stela between
+    the sphinx's paws, the carvers' ladder against Old Jack, a soldier's crest in the horse's hatch, gulls on the
+    Colossus's rays, a face carved weeping in a rock; small touches (a ring, a map) are for the close look only.
+  - **What moved the index this time**: blocks laid in front of a footing (outside it, which the footing rule forbids
+    too), a drift's toe, a broom's tip, a pole's stroke 0.4 wider at its top, blades a unit wider; and a bird on a
+    post's top that reached a moving curio's top rows (the generator's assert).
 
 ## Curios
 
@@ -1816,6 +1842,13 @@ def citadel_windmill(d, g, m): ...
   glow): **a figure drawn in one layer reads as a slab** (the angel's head and hands drawn with her robe were one
   silhouette; on a layer of their own, inked, they read), and **an inked ring round something thin and pale turns it to
   ink** (the hab's glass bell): thin pale things are drawn after the ring, unringed.
+  The Dunes', the Acropolis's, the Hollow's and the Tangle's twenty-four after, each finished with a real lit and
+  shaded side and given its touch: a ring and a gilt bracelet on the colossus's hand, coffee set out on the nomads' rug,
+  a flower grown in the skull's eye, the noria's jars pouring as they come over, the wind pump's blades painted by turns
+  so its turning shows; poppies in the fallen column, the sculptor's drawing by his unfinished god, wine run from the
+  press into a jar, offerings at Pan's step; a cauldron under the witch's hut, a moon carved for the wolf to howl at, a
+  jug of cider on the barrels, the coachman's hat left on his box, a cobweb on the carousel; the day's catch in the
+  dugout, nectar dripping from the flytrap's lip, a map on the explorer's crate, a face carved weeping in the rock.
 
 ## Wildlife
 
