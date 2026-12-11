@@ -2186,16 +2186,20 @@ the old placement and the new differed by that much on every ground, and the new
 new placement measured the same as the old art or better (the lowest tenth on grass 67.8 to 69.7).
 Compare a change to the art between two audits made with the same renderer.
 
-Two things in its numbers are the audit's own, found redrawing the ground (2026-12-10). **A field's `min` for
+Three things in its numbers are the audit's own, found redrawing the ground (2026-12-10). **A field's `min` for
 characters is the Spaceman's first shot of it** (slot one, `px` about 40: his sheet not yet drawn), so read the
 medians and tenth percentiles. **On an animated pool `strong` counts the pool's own change** between the two
 captures, which are frames apart: old deep water's glints winking added about 6 per 1000 to every projectile over
 it, and calmer water read 6 points "weaker" with its projectiles exactly as strong once each shot's change outside
-the boxes was taken off. With the ground and pools redrawn (scripts/CLAUDE.md, *Tile Sprites*), every map's
-characters and projectiles held within a point of their medians and tenth percentiles but for the cobbles (+1, and
-+3.4 in the first draft, which was paler and cost projectiles under a bright sky 4), and traps the same but on
-flagstones (median 139 to 134, the tenth percentile and the least up 2) and scorched rock (the tenth percentile 52
-to 50); a picture is about 4 MB, so the fourteen zones' pictures are 18 GB at once: audit them a map at a time.
+the boxes was taken off. **A trap's numbers move between two runs of the same art**, its glint's phase at the
+capture its own (one field's median by up to 5 and its tenth percentile by up to 15, about 1 on average over 69
+fields), so read a trap's change over many fields, not one. With the ground and pools redrawn (scripts/CLAUDE.md,
+*Tile Sprites*), every map's characters held within a point of their medians and tenth percentiles (the lobby maps'
+18 fields and the fourteen zones' 118: the mean change +0.1), projectiles on the lobby maps' 22 within a point and a
+quarter but the deep water's artifact above, and traps on average where they were (+0.0 the medians, +0.4 the tenth
+percentiles over the zones' 118). The first draft of the cobbles, a step paler, cost projectiles on them under a bright
+sky 4 points; the setts keep the old cobbles' mean tone. A picture is about 4 MB, so the fourteen zones' pictures are
+18 GB at once: audit them a map at a time.
 
 ## Golden frames (dev tool)
 

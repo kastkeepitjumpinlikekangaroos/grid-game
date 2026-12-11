@@ -480,9 +480,9 @@ def _dirt(d, f, r):
     ground_fill(d, DIRT)
     _lays(d, r, DIRT, 1, 1, lit_k=0.32, deep_k=0.34)
     taken = []
-    for (x, y) in spots(r, (2, 2, 3, 2)[f], 3.6, 2.4, 2.6, gap=12.0, lim=0.86, taken=taken):
+    for (x, y) in spots(r, 2, 3.6, 2.4, 2.6, gap=12.0, lim=0.86, taken=taken):
         k = r.uniform(0.9, 1.2)
-        _stone_lying(d, x, y, 3.0 * k, 1.9 * k, mix(DIRT, lit(DIRT, 1.0), 0.25), k)
+        _stone_lying(d, x, y, 3.0 * k, 1.9 * k, mix(DIRT, lit(DIRT, 1.0), 0.12), k)
     _pebbles(d, r, 1, taken, (mix(DIRT, (150, 140, 132), 0.55),))
     if f == 2:
         for (x, y) in spots(r, 1, 8.0, 2.6, 2.6, gap=12.0, lim=0.8, taken=taken):
@@ -3266,10 +3266,10 @@ def _gravel(d, f, r):
     dots)."""
     ground_fill(d, DIRT)
     _lays(d, r, DIRT, 0, 1, deep_k=0.3)
-    tones = tuple(mix(t, DIRT, 0.3) for t in ((174, 162, 152), (202, 170, 130), (160, 142, 128), (190, 174, 150)))
+    tones = tuple(mix(t, DIRT, 0.42) for t in ((174, 162, 152), (202, 170, 130), (160, 142, 128), (190, 174, 150)))
     taken = []
-    for i, (x, y) in enumerate(spots(r, (4, 3, 4, 4)[f], 4.0, 2.6, 3.0, gap=13.0, lim=0.88, taken=taken)):
-        k = r.uniform(0.95, 1.3)
+    for i, (x, y) in enumerate(spots(r, (3, 3, 4, 3)[f], 4.0, 2.6, 3.0, gap=13.0, lim=0.88, taken=taken)):
+        k = r.uniform(0.9, 1.2)
         _stone_lying(d, x, y, 2.9 * k, 1.8 * k, tones[(i + f) % 4], k)
 
 
@@ -4700,7 +4700,7 @@ def _heather(d, f, r):
     ground_fill(d, AUTUMN)
     taken = []
     for (x, y) in spots(r, 3, 8.6, 3.6, 3.6, gap=15.0, lim=0.9, taken=taken):
-        _cushion(d, x, y, HEATHER, r.uniform(0.85, 1.1), r, lit_k=0.7, shade_k=0.6, ground=AUTUMN)
+        _cushion(d, x, y, HEATHER, r.uniform(0.85, 1.1), r, lit_k=0.5, shade_k=0.55, ground=AUTUMN)
     for (x, y) in spots(r, 1, 4.6, 8.0, 1.4, gap=8.0, lim=0.86, taken=taken):
         _dry_sprig(d, x, y, mix(AUTUMN_STRAW, AUTUMN, 0.2), AUTUMN, r.uniform(0.9, 1.05))
 
@@ -5563,12 +5563,12 @@ def _asphalt(d, f, r):
     ground_fill(d, ASPHALT_TONE)
     taken = []
     for (x, y) in spots(r, 1, 14.0, 5.4, 5.4, gap=12.0, lim=0.8, taken=taken):
-        _lay(d, x, y, 13.0, 5.0, ASPHALT_SHEEN, r, lobes=3)
+        _lay(d, x, y, 13.0, 5.0, mix(ASPHALT_TONE, ASPHALT_SHEEN, 0.6), r, lobes=3)
     if f in (1, 2):
         tint = ((176, 70, 150), (52, 170, 186))[f - 1]
         for (x, y) in spots(r, 1, 7.0, 2.6, 2.6, gap=14.0, lim=0.82, taken=taken):
             Ell(x, y, 6.4, 2.3).draw(d, fill=mix(ASPHALT_TONE, (18, 22, 32), 0.5))
-            Ell(x - 0.4, y - 0.1, 5.4, 1.8).draw(d, fill=mix(ASPHALT_SHEEN, tint, 0.14))
+            Ell(x - 0.4, y - 0.1, 5.4, 1.8).draw(d, fill=mix(ASPHALT_SHEEN, tint, 0.1))
             stroke(d, [(x - 3.2, y - 0.6), (x + 0.4, y - 1.0)], 0.7, mix(ASPHALT_SHEEN, (200, 210, 230), 0.25))
     if f in (0, 3):
         for (x, y) in spots(r, 1, 9.0, 2.4, 2.4, gap=12.0, lim=0.82, taken=taken):

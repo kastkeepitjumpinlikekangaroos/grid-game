@@ -508,8 +508,9 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   lake, so a lay on water was a lattice of blots, and whatever moves far between frames flickers. So
   water's and the deep's crests each rise, stand, break and go flat in turn, a crest a step behind
   the last, drifting a pixel a frame, with a glint winking on the lake's first (none on the deep: a
-  glint a cell was static; and the deep's crests at six tenths of the lake's contrast, since at the
-  lake's, projectiles over it measured 4 to 6 points weaker in the render audit); the coolant's swirls drift and curl over their own shade and its bubble
+  glint a cell was static; the deep's crests at six tenths of the lake's contrast, a sea calmer than a
+  pond. Its projectiles measure 6 points "weaker" in the render audit than over the old deep water,
+  whose glints winked between the audit's two captures: render/CLAUDE.md, *Readability audit*); the coolant's swirls drift and curl over their own shade and its bubble
   rises and bursts; and lava's plate of crust has a cycle of its own (its crack dim, glowing, the
   plate broken in two along it, the halves sinking apart), so a lake shows every stage of it at once
   instead of one plate stamped on every cell. The still pools (open space, the black water, the
