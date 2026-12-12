@@ -15,8 +15,8 @@ import org.junit.Test
  * is gone and the next stands somewhere else in the same land, the other lands' chests where they stood.
  */
 class ZoneChestsTest {
-  private val Zones = Seq("citadel", "wildwood", "tundra", "archipelago", "necropolis", "colony", "cinderlands", "dunes",
-    "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis")
+  // Every zone of the world, the hub first (as they were written out until 2026-12-12: a zone added since is walked too)
+  private val Zones = com.gridgame.common.WorldRegistry.MmoZones.sortBy(z => if (z == com.gridgame.common.WorldRegistry.MmoHubZone) 0 else 1)
 
   private var seq = 0
   private def open(m: TestMatch, p: Player, id: Int): Seq[GoldPacket] = {

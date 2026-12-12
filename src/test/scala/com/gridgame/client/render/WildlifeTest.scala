@@ -281,7 +281,9 @@ class WildlifeTest {
         withAny += 1
       } else assertSame(s"${world.name} (a building's inside) has none", Fauna.None, fauna)
     }
-    assertEquals("the fourteen zones", 14, withAny)
-    assertEquals(14, Fauna.zones.size)
+    // (every zone of the world's, however many there are: a table of its own each, as a zone is added)
+    assertEquals("every zone of the world", com.gridgame.common.WorldRegistry.MmoZones.size, withAny)
+    assertEquals(com.gridgame.common.WorldRegistry.MmoZones.map(z => com.gridgame.common.WorldRegistry.mmoZoneTitle(z).toLowerCase).toSet,
+      Fauna.zones.toSet)
   }
 }

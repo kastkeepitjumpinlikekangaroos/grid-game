@@ -17,8 +17,8 @@ import scala.collection.mutable
  * all.
  */
 class WorldBotsZonesTest {
-  private val Zones = Seq("citadel", "wildwood", "tundra", "archipelago", "necropolis", "colony", "cinderlands", "dunes",
-    "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis")
+  // Every zone of the world, the hub first (as they were written out until 2026-12-12: a zone added since is walked too)
+  private val Zones = com.gridgame.common.WorldRegistry.MmoZones.sortBy(z => if (z == com.gridgame.common.WorldRegistry.MmoHubZone) 0 else 1)
 
   private def zone(clock: GameClock.Manual, name: String): (SimMatch, WorldBots) = {
     val m = new SimMatch(clock, WorldLoader.load(s"worlds/realm/$name.json"), persistent = true, byRange = true)
