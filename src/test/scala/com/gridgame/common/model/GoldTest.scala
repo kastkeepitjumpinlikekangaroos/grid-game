@@ -70,18 +70,19 @@ class GoldTest {
     // then the Metropolis's five and its escort, and the east column's other escort, Meridian's, written with it.
     // Fifteen were asked for again as the wonders came into their zones (design/mmo.md, *Wonders*: the camps round
     // each moved): Mort's, Hollis's, Quill's, Anselm's, Hester's, Pholus's, Wren's, Graves's, the Elders', Sura's,
-    // Altair's, Celeste's, Suzaku's, Shiro's and Juniper's
+    // Altair's, Celeste's, Suzaku's, Shiro's and Juniper's. An escort is 300 a gate since the zones were made four
+    // times as wide (2026-12-12; 200 until then)
     assertEquals(Seq(350, 400, 750, 680, 570, 220, 600, 480, 680,
       210, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 220, 320, 280, 140, 210, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 180, 140,
-      200, 200, 200, 200, 200, 200, 200, 200, 400,
+      300, 300, 300, 300, 300, 300, 300, 300, 600,
       400, 730, 140, 330, 160,
       870, 80, 630, 150, 90,
-      370, 180, 580, 170, 140, 200,
-      200, 400,
+      370, 180, 580, 170, 140, 300,
+      300, 600,
       780, 110, 250, 110, 430,
-      150, 110, 260, 570, 480, 200,
-      200), QuestDef.all.map(_.reward))
+      150, 110, 260, 570, 480, 300,
+      300), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {

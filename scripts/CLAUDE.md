@@ -1558,7 +1558,15 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     toward a border), on no border or pass, forty cells past the region's rim (`NPC_FROM_REGION`), and
     of all such cells the deepest in the land (`depth_in`: the most of sixty-four points on four rings
     round it, eight to thirty-two cells out, that are the land's own open ground; a hash of the cell
-    between two as deep). A wild giver's entry says its land (`area`), as a camp's does.
+    between two as deep), **among those with four camps or more of the land within 400 cells**
+    (`map_audit.NPC_CAMPS_NEAR`, `NPC_CAMPS_WITHIN`, `camps_in_reach`; all the land's camps, in a land
+    with fewer than four: 2026-12-12, plans/mmo-bigger-world-6-play.md). A land four times as wide is a
+    thousand cells across, and its deepest cell beside a way could be a long walk from anything to
+    hunt; a quest is an errand of minutes. The rule moved none of the forty-two (each had thirteen
+    camps and more in reach where it stood: `scripts/realm_same.sh` made the world again with it, the
+    same bytes), and is there for the zones to come; the audit's `npc_problems` says it of a zone's
+    file, and `plans/mmo-bigger-world-tools/play/quests_reach.py` prints every giver's reach. A wild
+    giver's entry says its land (`area`), as a camp's does.
 
   `--only` prints where each stands (and a wild one's land); `--preview` squares each in gold;
   `map_audit.py` checks a zone's (`npc_problems`).

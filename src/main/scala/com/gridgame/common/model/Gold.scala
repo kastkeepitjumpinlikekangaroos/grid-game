@@ -69,8 +69,11 @@ object Gold {
     (Math.round(all / QuestRound) * QuestRound).toInt
   }
 
-  /** An escort pays this for every gate between where its giver waits and home. */
-  val EscortGate: Int = 200
+  /** An escort pays this for every gate between where its giver waits and home: what the minutes of the walk
+    * would bring in questing (a gate is some three minutes from town to town in zones 2,880 cells across, and
+    * the seventy quests come to about a hundred gold a minute, their pay and what their kills drop together).
+    * It was 200 while a zone was 720 across and a gate under a minute away. */
+  val EscortGate: Int = 300
 
   /**
    * What an escort pays as its giver is brought home (design/mmo.md, *Escorts*): more the further

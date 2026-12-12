@@ -51,6 +51,8 @@ scala_library(
     ("arenas_test", "ArenasTest.scala", []),
     # The MMO's gold: what a mob drops and a quest pays, a purse carried through a gate, the zone's chest and its guards
     ("gold_test", "GoldTest.scala", []),
+    # The chests of gold in every zone of the world as it is: one standing in each land, opened, the next elsewhere in that land
+    ("zone_chests_test", "ZoneChestsTest.scala", ["//worlds:world_files"]),
     # The MMO's shops: a keeper selling for gold, refused for each reason, two at once buying one; no items on a
     # building's floor, no fence across a door
     ("shops_test", "ShopsTest.scala", []),
@@ -65,7 +67,7 @@ scala_library(
     ("world_bots_test", "WorldBotsTest.scala", []),
     # The MMO's own bots in every zone of the world, minutes of each: nobody stuck, quests handed in, the numbers kept
     ("world_bots_zones_test", "WorldBotsZonesTest.scala", ["//worlds:world_files"]),
-    # A player out questing in seven zones, five minutes each: the zone's bots met regularly but not constantly
+    # A player out questing in three zones, twenty minutes each: the zone's bots met regularly but not constantly
     ("world_bots_meet_test", "WorldBotsMeetTest.scala", ["//worlds:world_files"]),
     # The MMO's own bots on five real zones: spread over the wilds rather than on each other's ways, and moving in a fight as a player does
     ("world_bots_roam_test", "WorldBotsRoamTest.scala", ["//worlds:world_files"]),

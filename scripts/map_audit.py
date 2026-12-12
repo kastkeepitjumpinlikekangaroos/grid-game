@@ -67,8 +67,11 @@ And it has its people, who give its quests (`npcs`: design/mmo.md, *Quests*), he
                 NPC_REACH cells of a region's middle (where anyone would look for them), or out in
                 its wilds, in no region, saying which of its lands they stand in (`area`, a land its
                 camps name); NPC_FROM_CAMPS cells or more from every camp's middle and every spot for
-                its chest, so whoever stands talking to one is outside every camp's leash; and no two
-                within NPC_APART of each other, so whom a player stands by is never in doubt
+                its chest, so whoever stands talking to one is outside every camp's leash; no two
+                within NPC_APART of each other, so whom a player stands by is never in doubt; and
+                someone out in its wilds with NPC_CAMPS_NEAR camps or more of the land they stand in
+                within NPC_CAMPS_WITHIN cells (all of them, in a land with fewer): their quest is an
+                errand of minutes from where they stand, however wide the land
 
 And it has the spots its chest of gold may stand at, one chest at a time (`chests`: design/mmo.md,
 *The chest*), held to one more (`chest_problems`):
@@ -295,6 +298,18 @@ NPC_FROM_CAMPS = 35  # ...and this far from every camp's middle and every spot f
                     # talk of them (Quest.TalkCells, 4) is outside every camp's leash (Mob.LeashCells, 30), where no
                     # mob sets upon anyone
 NPC_APART = 9       # ...and this far from each other: more than two talks' reach, so whom a player stands by is never in doubt
+NPC_CAMPS_NEAR = 4  # ...and, out in the wilds, with this many camps of the land they stand in (all of them, in a land
+NPC_CAMPS_WITHIN = 400  # with fewer) within this many cells: their quest is an errand of minutes from where they stand
+
+
+def camps_in_reach(camps, area, x, y):
+    """How many of `camps` of the land `area` lie within NPC_CAMPS_WITHIN cells of (x, y)."""
+    return sum(1 for c in camps if c.get("area") == area and math.hypot(x - c["x"], y - c["y"]) <= NPC_CAMPS_WITHIN)
+
+
+def camps_wanted(camps, area):
+    """How many camps of the land `area` someone standing in it is to have within NPC_CAMPS_WITHIN cells."""
+    return min(NPC_CAMPS_NEAR, sum(1 for c in camps if c.get("area") == area))
 
 
 def npc_stands(rows, spawns, x, y):
@@ -337,6 +352,9 @@ def npc_problems(rows, spawns, regions, npcs, camps=(), chests=()):
                 out.append(f"{at}: says they stand out in the {n['area']}, and stands in a region")
             if lands and n["area"] not in lands:
                 out.append(f"{at}: stands in the {n['area']}, which no camp of the zone's names")
+            elif camps_in_reach(camps, n["area"], x, y) < camps_wanted(camps, n["area"]):
+                out.append(f"{at}: {camps_in_reach(camps, n['area'], x, y)} camps of the {n['area']} within {NPC_CAMPS_WITHIN} cells, "
+                           f"{camps_wanted(camps, n['area'])} wanted")
         for (what, things) in (("camp", camps), ("spot for its chest", chests)):
             for c in things:
                 d = math.hypot(x - c["x"], y - c["y"])

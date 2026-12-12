@@ -188,7 +188,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   shooter put back after); a log is carried out through a gate by a real step onto its pad, with a
   `ZoneRules` of the test's that keeps what the zone's server would be told. `WorldMapsTest`'s
   `ZoneNpcs` holds each zone's five quest givers to where the generator stands them (two in its town,
-  three out in its wilds, each in the land of the mob they ask for and out of every camp's reach), and its
+  three out in its wilds, each in the land of the mob they ask for, out of every camp's reach and with four
+  camps of that land within 400 cells: an errand of minutes however wide the land), and its
   traveller, the town's third. On the client,
   `GameClientQuestsTest` (client/) drives the real `GLKeyboardHandler` and `GLMouseHandler` with a
   `QuestPanel` on the client's own log, as `GameClientMenuTest` does the menu; `QuestPanelTest` and
@@ -239,7 +240,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   that waits for a guard to come back stands its player fifty cells off, where the guards' camp is
   awake and nobody is in their reach. One case is `byRange`, for who is told of the chest; the rest
   tell everyone, which is simpler to read. `WorldMapsTest`'s `ZoneChests` holds each zone's spots to
-  where the generator hides them. On the client, `GameClientGoldTest` (client/) drives the real
+  where the generator hides them, and **`ZoneChestsTest` (server/) walks every real zone's five lands** on a
+  clock of the test's own (its data is `//worlds:world_files`; twelve seconds): a land of chests for each of
+  the zone's lands, a chest standing in each at one of its own spots with that land's guards, each opened by a
+  player put beside it (its guards killed as `GoldTest` kills them, the request a client's bytes), gone from
+  its land with the others where they stood, and the next at another of that land's spots once its time away
+  (shortened) is up. On the client, `GameClientGoldTest` (client/) drives the real
   `GLKeyboardHandler` on a zone of the test's own, the server's words made by hand, and hears what
   is played through `AudioManager.heardBy`; `ItemSpritesTest` (client/render) holds the coin's and
   the chest's cells of the items' atlas. End to end:

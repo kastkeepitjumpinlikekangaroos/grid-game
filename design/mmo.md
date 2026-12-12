@@ -1449,11 +1449,33 @@ be spread around the world rather than in the city for the zone").
   the way they stand by. Where they stand is found as a camp is, on the block as everything else left
   it, taking nothing and changing no cell: regenerating the world with them changed nothing else in any
   map (each zone's file diffed against the one before, 2026-11-27).
+- **A quest is still an errand of minutes in a zone four times as wide** (2026-12-12,
+  plans/mmo-bigger-world-6-play.md; `plans/mmo-bigger-world-tools/play/quests_reach.py` says it of all
+  seventy). A land is a thousand cells across now, and "as deep in their land as such a place is" could
+  be a long walk from anything to hunt, so **someone out in the wilds stands with four camps or more of
+  their land within 400 cells of them** (twenty seconds' walk: `map_audit.NPC_CAMPS_NEAR`,
+  `NPC_CAMPS_WITHIN`; all the land's camps, in a land with fewer than four), which `wild_spot` looks for
+  only among such cells and the audit and `WorldMapsTest` hold every zone to. It moved nobody: every one
+  of the forty-two already had thirteen camps of their mob and more within 400 cells (thirteen for
+  Tamsin's Drill Bots in the Colony's canyons, sixteen for Quill's Panthers, twenty-three to
+  seventy-one for the rest), the nearest 36 to 94 cells from where they stand, and two to twenty-four
+  times the mobs they ask for standing in that reach. **The town's two are as they were**: the second
+  asks for the land round the town (its nearest camp 146 to 191 cells from them, eight to sixty-eight
+  camps within 400), and the first for the zone's first mob, whose land is where its layout has it,
+  **556 to 1,275 cells from the town in thirteen zones** (the Shogunate's paddies the nearest, the
+  Cinderlands' basalt stands the furthest; the Archipelago's strand is 260, across a boardwalk): half
+  a minute to a minute and a half of road before the first kill, and as far back, where it was a
+  quarter of that. Nothing was moved for it (a land is where its zone's shape puts it, and a town's
+  people stand in the town); it is the one quest of each zone that is a journey, and it is said here
+  rather than mended. By the count each asks and that walk, a quest is a minute and a half to sixteen
+  minutes and most are four to eight (a kill every fifteen seconds, the camps a walk apart: reckoned,
+  not played).
 - **All five are held to it** (`WorldMapsTest`: `ZoneNpcs`, map_audit.py's `npc_problems`): open ground
   two cells all round, three from every spawn point, in the town within thirty cells of its region's
   middle or out in the wilds in none and in a land its camps name, 35 from every camp's middle and
-  chest's spot, nine from each other; and each to their quest being for the mob in their own land's
-  camps, for two thirds of them and more and no more than there are.
+  chest's spot, nine from each other, someone out in the wilds with four camps of their land within 400
+  cells; and each to their quest being for the mob in their own land's camps, and for no more of them
+  than there are.
 - **A quest is taken from its giver and handed in to them, standing by them** (`Quest.TalkCells`,
   four cells; the server allows two and a half more, `TalkSlackCells`, for where it has a player a
   step or two behind their client), alive, in the zone they stand in. **Given up from anywhere**, its
@@ -1551,20 +1573,20 @@ fighting over trying to escort the character which is fun".
 
   | Waits in | Who | Wears | Their escort | Home to | Gates | Pays |
   |---|---|---|---|---|---|---|
-  | The Citadel | Nessa, Lost Banshee | the Banshee | The Banshee's Way Home | The Necropolis | 1 | 200 |
-  | The Necropolis | Brand, Pyromancer of the Forges | the Pyromancer | Fire in the Damp | The Cinderlands | 1 | 200 |
-  | The Cinderlands | Akhet, Mummy Far From His Tomb | the Mummy | Back to the Tomb | The Dunes | 1 | 200 |
-  | The Dunes | Asterion, Minotaur Without a Maze | the Minotaur | A Maze of Sand | The Acropolis | 1 | 200 |
-  | The Acropolis | Unit Seven, Stray Android | the Android | Signal Lost | The Colony | 1 | 200 |
-  | The Colony | Marina, Tidecaller Far From the Sea | the Tidecaller | Back to the Sea | The Archipelago | 1 | 200 |
-  | The Archipelago | Old Oakheart, Treant Adrift | the Treant | Roots Home | The Wildwood | 1 | 200 |
-  | The Wildwood | Rime, Ice Elemental, Thawing | the Glacier | Before the Thaw | The Tundra | 1 | 200 |
-  | The Tundra | Merriweather, Jester to the Court | the Jester | No Laughing Matter | The Citadel | 2 | 400 |
-  | The Aerie | Lady Vesper, Vampire, Sunburnt | the Vampire | Too Near the Sun | The Hollow | 1 | 200 |
-  | The Hollow | Hue, Chameleon, Stuck on Orange | the Chameleon | A Change of Colour | The Tangle | 1 | 200 |
-  | The Tangle | Skye, Griffin with a Sprained Wing | the Griffin | Grounded | The Aerie | 2 | 400 |
-  | The Shogunate | Meridian, Chronomancer, Four Centuries Early | the Chronomancer | Four Centuries Early | The Metropolis | 1 | 200 |
-  | The Metropolis | Kodama, Spirit Lost in the Lights | the Yokai | Lights Too Bright | The Shogunate | 1 | 200 |
+  | The Citadel | Nessa, Lost Banshee | the Banshee | The Banshee's Way Home | The Necropolis | 1 | 300 |
+  | The Necropolis | Brand, Pyromancer of the Forges | the Pyromancer | Fire in the Damp | The Cinderlands | 1 | 300 |
+  | The Cinderlands | Akhet, Mummy Far From His Tomb | the Mummy | Back to the Tomb | The Dunes | 1 | 300 |
+  | The Dunes | Asterion, Minotaur Without a Maze | the Minotaur | A Maze of Sand | The Acropolis | 1 | 300 |
+  | The Acropolis | Unit Seven, Stray Android | the Android | Signal Lost | The Colony | 1 | 300 |
+  | The Colony | Marina, Tidecaller Far From the Sea | the Tidecaller | Back to the Sea | The Archipelago | 1 | 300 |
+  | The Archipelago | Old Oakheart, Treant Adrift | the Treant | Roots Home | The Wildwood | 1 | 300 |
+  | The Wildwood | Rime, Ice Elemental, Thawing | the Glacier | Before the Thaw | The Tundra | 1 | 300 |
+  | The Tundra | Merriweather, Jester to the Court | the Jester | No Laughing Matter | The Citadel | 2 | 600 |
+  | The Aerie | Lady Vesper, Vampire, Sunburnt | the Vampire | Too Near the Sun | The Hollow | 1 | 300 |
+  | The Hollow | Hue, Chameleon, Stuck on Orange | the Chameleon | A Change of Colour | The Tangle | 1 | 300 |
+  | The Tangle | Skye, Griffin with a Sprained Wing | the Griffin | Grounded | The Aerie | 2 | 600 |
+  | The Shogunate | Meridian, Chronomancer, Four Centuries Early | the Chronomancer | Four Centuries Early | The Metropolis | 1 | 300 |
+  | The Metropolis | Kodama, Spirit Lost in the Lights | the Yokai | Lights Too Bright | The Shogunate | 1 | 300 |
 
   A zone added to the world has a traveller too, in a ring of its own with the zones added beside it
   (a gate or two from home, as these are); until the ring's last zone is built, a zone whose traveller
@@ -1585,9 +1607,19 @@ fighting over trying to escort the character which is fun".
   home to the Shogunate, one gate north. It is empty again, every ring whole, and there is nobody left to come.
 
   The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
-  more of them. **An escort pays 200 a gate between where its traveller waits and home**
+  more of them. **An escort pays 300 a gate between where its traveller waits and home**
   (`Gold.paidForEscort`, `Gold.EscortGate`: a walk through each zone between, and back for them from
-  wherever they fall; my number), as it is done.
+  wherever they fall; my number), as it is done. **It was 200 until the zones were made four times as
+  wide** (2026-12-12, plans/mmo-bigger-world-6-play.md). A gate was under a minute from town to town
+  then; it is about three minutes now (a town is 1:06 to 1:54 from its nearest gate by road, and the
+  next town as far from the other side: *Four times as wide*), and a home two gates off, six and a half
+  with a zone to cross between. **What it is set against is what the same minutes bring in questing**:
+  the seventy quests pay 80 to 870 (250 at the middle) and their kills drop as much again, over a minute
+  and a half to sixteen minutes each, which comes to about a hundred gold a minute for all of them
+  together (60 to 270 by quest). So three minutes with someone to keep alive pay 300, and six and a half
+  600: what hunting pays, not more, since an escort can be walked round its ring of towns without a
+  fight, and not less, since any player who strikes the traveller down ends it with nothing. At 200 it
+  paid two thirds of what the walk's minutes were worth elsewhere, and nobody would have walked it.
 - **They wait in their town, beside its quest givers** (`scripts/generate_realm.py`, `GIVERS`: each zone's
   third in its town, placed by the rule the town's second is, which took the right of the first giver, so
   the traveller has the left; ten to sixteen cells from the first giver). Found where they stand, as a
@@ -1770,9 +1802,10 @@ ground which is fun. A player should similarly drop all their gold when they die
   harder mob pays more by itself (*Quests* has the nine: 350 for fifty Scrap Drones to 750 for
   twenty-five Yetis). Straight into the purse of whoever hands it in. Both ends work it out from the
   model, which is how the talk's card can say what a quest pays before it is taken.
-- **An escort pays 200 a gate between where its traveller waits and home** (`Gold.paidForEscort`:
-  *Escorts*), into its player's purse as the traveller comes home: 200 for eight of the nine, 400 for
-  the Tundra's Jester, two gates from the Citadel.
+- **An escort pays 300 a gate between where its traveller waits and home** (`Gold.paidForEscort`:
+  *Escorts*, which says why 300), into its player's purse as the traveller comes home: 300 for twelve of
+  the fourteen, 600 for the Tundra's Jester, two gates from the Citadel, and the Tangle's Skye, two from
+  the Aerie.
 - **The zone's chest holds 500 to 1,000** (*The chest*): a quest's worth and more, for finding it,
   straight into the purse of whoever opens it.
 - **A purse is told to its player alone, by TCP** (`GOLD` PURSE, 0x1A: common/protocol/CLAUDE.md):
@@ -1915,6 +1948,26 @@ requires killing them to open it".)
 - **What it costs a zone's server is a look a second while a land has none standing** (everyone awake
   against that land's spots, once) and its guards, a camp a land among the zone's forty (640 in a zone four
   times as wide), asleep as any camp is while nobody is near.
+- **In play in every zone** (2026-12-12, plans/mmo-bigger-world-6-play.md; `ZoneChestsTest`, each zone's
+  real map on a clock of the test's own): a land of chests for each of the zone's five lands, every spot
+  of the map some land's and two and more in each; a chest standing in each as the world begins, at a
+  spot of its own land, holding 500 to 1,000, guarded by one more of that land's mob than a camp of it
+  has; then the walk, land by land: its guards killed, the chest opened and all of it the opener's, gone
+  from that land with every other land's where it stood, none there until its time away is up, and then
+  the next at another of that land's spots, guarded and whole, five standing again.
+- **Five chests of 500 to 1,000 standing at once is not too much gold** (my call, the question
+  plans/mmo-bigger-world-3-server.md left: against what a quest pays, 80 to 870, and a hireling's 2,000).
+  They are five in sixteen times the ground, a third as thick as the one was. A land's twelve spots are a
+  round of 1,600 to 5,200 cells as the crow flies (3,250 at the middle), so whoever knows every spot by
+  heart walks half of that to find where it stands this time, two minutes, kills four to six guards and
+  has 750 at the middle: about 230 gold a minute while it lasts, and the land's next is five minutes
+  off; going round the five lands and doing nothing else, with the walks between, about 150 a minute,
+  against the hundred a minute questing brings in (*Escorts*). In a zone 720 cells across the one chest
+  was half a minute's round and 750 for it, then five minutes away: 115 a minute from the chest alone
+  with the quests still to be done between, so nearly 200. Nobody new to a zone knows the spots, two
+  players halve it, and the zone's bots open none. So the hoard stays what it was; what would want
+  another look is a chest in each land of a zone much smaller than these (`Chest.GroundAChest` keeps
+  that from happening).
 
 ## Townsfolk
 
@@ -3659,6 +3712,40 @@ packets handed in, Docker's VM of another session's running beside it.
   ops/kubernetes/CLAUDE.md, *The zone servers*), and what must change is a pod of five zones (the local
   cluster's), 512 MB of heap for five such zones and their tables: 2 GiB a pod now.
 
+**The world as made four times as wide, 2026-12-12** (plans/mmo-bigger-world-6-play.md: the zones made again at
+2,880 cells, row 5, measured on their server). The Citadel as made (2,960 cells a side with its apron, 718 camps of
+2,652 mobs, a chest in each of five lands, 300 items a batch on its ground) against the Citadel of the world before
+(800 a side, 41 camps), by turns, each `--find`'s last stage held: the M4 (macOS), four UDP threads, the players'
+packets handed in, as row 3's block above; Docker's VM of another session's beside it.
+
+| The world bench (`--find`) | the Citadel before | the Citadel as made |
+|---|---|---|
+| `crowd` (everyone in its town) | 1,000 (600 in sight of each, 2.29 cores); 1,050 drops 0.9% | 1,000 (597, 2.29 cores); 1,050 drops 1.1% |
+| `spread` (its town's spawn points) | 750 (360 in sight of each, 1.35 cores), and 750 again (400); 800 drops 0.4 to 0.8% | 600 (319, 1.13 cores), and 850 the second time (480, 1.76 cores); the next stage drops 0.2 to 0.3% |
+| `brawl` (a hundred in sight of each) | 3,400 (2.98 cores); 3,500 a UDP thread at 0.70 | 3,250 (2.86 cores); 3,400 three UDP threads at 0.71 to 0.73 |
+| The heap after a collection at 600 in `spread` (`-Xmx1g`, G1) | 53 to 55 MB | 108 to 113 MB |
+
+- **A zone as made holds what the zone before held**: the same crowd, filled the same way (datagrams dropped at the
+  sockets), a brawl within a stage of the search (a UDP thread past 0.70 of a core on both, as row 3's tiled zone),
+  and a spread over its town's spawn points the same within the edge's own swing (the new zone's 600 and 850 in two
+  runs, the old's 750 twice: near the edge a stage's drops come and go, ±100 a run, as below).
+- **Its heap is twice the old zone's**: its tiles (35 MB, four bytes a cell), its 2,652 mobs and its 600 items lying.
+  **With its own bots** it holds a table of its ways for its town and one for each gate, all of them asked for as the
+  bots begin (*Bots*, *They come and go*), 8.8 MB each: 44 MB in the Citadel's four gates and its town, so about
+  155 MB with 600 players in it. **A zone's pod is as it was** (one zone, a heap of 1 GiB:
+  ops/kubernetes/CLAUDE.md, *The zone servers*), and the local cluster's pod of five zones at 2 GiB (row 3's) has room
+  for five such zones and their bots' tables (780 MB).
+- **What a zone seats stays 600** (`ZoneDirector.Seats`): its seats are of its town's crowd and spread, measured in
+  Linux below, and its town is the size it always was (the crowd here the same to the player, the spread within its swing).
+  What a zone four times as wide could hold of players spread over all of it, which is where they now are most of
+  the time, is more than its seats by far (a brawl's 3,250 are spread at a hundred in sight of each), and was not
+  what limits it.
+- **Its bots cost 0.8 to 0.9% of a core a zone** at sixty-six (*Bots*, *What it costs*), a hundredth of what a
+  zone's seats cost at 600.
+- **The load test from real clients (`ops/kubernetes/loadtest.sh --mmo --cross`) was not run on the zones as made**:
+  Docker's VM on this machine had no memory for three zone servers of wide zones beside another session's cluster
+  (plans/mmo-bigger-world-progress.md, *Row 6a*). Its numbers below are the zones of 2026-11-22 to 2026-11-26.
+
 **A zone's seats, 2026-11-22** (plan 3's phase 2: *Cut into zones*). What one zone server holds of a
 zone: the world bench playing the zone's own map (`--map=realm/<zone>.json`), its `crowd` everyone in
 its region, its `spread` over its region's spawn points, its `brawl` evenly round its region's middle
@@ -4376,7 +4463,7 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   them, and whom by id) and who struck yours down on its notice (the server's journal says it); a
   traveller's escort held for its player through a lost connection (going in afresh lets them go);
   their own words as they walk (they say nothing but on the cards) and a sound as they fall and come home;
-  and every number played and moved (three times as tough, 200 a gate, how near they keep, how far they
+  and every number played and moved (three times as tough, 300 a gate, how near they keep, how far they
   go after a mob, how often they strike).
 - **More of the mobs** (*Mobs*): abilities, which a mob
   has none of; the sixty played and their numbers moved (the thirty-six that came with the lands, and
@@ -4869,7 +4956,7 @@ to every zone, but a zone whose ring of travellers isn't whole yet, `Escort.ring
 of their home town's people and none of the town they wait in, a gate or two from home, no mob, nothing
 said under way, no thanks; an escort picked up, failed as they fall and no longer held, picked up afresh
 and brought home, never taken or handed in as a quest to kill is, one at a time, given up),
-`GoldTest` (200 a gate), `EscortsTest` (server, on a clock of the test's own: taken from where they waited
+`GoldTest` (300 a gate), `EscortsTest` (server, on a clock of the test's own: taken from where they waited
 by whoever stands by them, a player of the match nobody plays and counts, three times as tough; following
 straight across the screen at half the cells a second of their walk (a step across it two intervals); refused
 from a cell too far, from another zone, dead, and while another walks with them; **one player in the
@@ -4921,7 +5008,9 @@ a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest
 the code's six for that zone and nobody else, three in its town (its traveller among them: *Escorts*), its first straight before the middle of
 its region and the other in front of it too, three out in its wilds each in the land whose mob they
 ask for, `ZoneNpcs`' rules, their quest for a mob of the zone's and for no more of it than the zone
-has (it was no less than two thirds of them either, until a land held hundreds), every camp's middle and chest's spot out of reach of whoever stands talking
+has (it was no less than two thirds of them either, until a land held hundreds), someone out in the wilds with
+four camps of their mob within 400 cells (thirteen and more each, as they stand; a giver moved beside another
+land's camp furthest from their own is caught: 2026-12-12), every camp's middle and chest's spot out of reach of whoever stands talking
 to anyone, the town's second asking for what lives nearest the town (a camp of its mob within ten cells
 of the town's nearest camp: the nearest alone was a coin toss of a cell or two, and in the Tundra, the
 Necropolis, the Citadel and the Dunes two lands' camps are that near); each rule broken by hand on a
@@ -4996,7 +5085,11 @@ fallen for the orchards'; then the taiga's opened and back at its one spot, the 
 stood; all of the above on maps of one land, where it is one chest as it was: it fails with every camp of
 guards dropped as one is stood, with another land's guards taken for guards with no chest, with only the
 first land given a chest, and with only the first chest told to whoever walks into sight); none of it in a
-match, where a death drops nothing), `WorldMapsTest` (every zone's spots: five to twelve, `ZoneChests`'
+match, where a death drops nothing), `ZoneChestsTest` (server, every real zone on a clock of the test's own,
+2026-12-12: a land of chests for each of its five lands, every spot some land's and two and more in each, a
+chest standing in each at one of its own spots with that land's guards; walked land by land, each opened, gone
+from its land with every other land's where it stood, and the next at another of that land's spots once its time
+away is up), `WorldMapsTest` (every zone's spots: five to twelve, `ZoneChests`'
 rules, out of its region, whoever stands by one out of reach of every camp's mobs; each rule broken by
 hand on a copy of the Citadel's zone; none on a lobby's map), `WorldLoaderTest` and `MapEditorTest`
 (a zone's spots read, and kept by the editor), `PacketRoundTripTest` (a GOLD's every action and

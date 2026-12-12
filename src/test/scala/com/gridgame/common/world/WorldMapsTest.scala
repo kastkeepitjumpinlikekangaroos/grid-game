@@ -426,6 +426,13 @@ class WorldMapsTest {
       assertEquals(s"$z's first is its first giver", NpcDef.firstGiverOf(z), first.who)
       assertTrue(s"${first.who.name} stands before the middle of ${region.name}", first.x > region.x && first.x - region.x == first.y - region.y)
       for (n <- town) assertTrue(s"${n.who.name} stands in front of the middle of ${region.name}", n.x + n.y > region.x + region.y)
+      // Someone out in the wilds has their quest's mob within reach: thirteen camps of it and more within 400
+      // cells of every one of the forty-two (2026-12-12; four is what the audit holds a zone to)
+      for (n <- wild) {
+        val quest = QuestDef.givenBy(n.who).head
+        val near = w.camps.count(c => CharacterDef.mobNamed(c.mob).id == quest.mob && Math.hypot(n.x - c.x, n.y - c.y) <= ZoneNpcs.CampsWithin)
+        assertTrue(s"${n.who.name} of $z has $near camps of '${quest.title}' within ${ZoneNpcs.CampsWithin} cells", near >= ZoneNpcs.CampsNear)
+      }
       for (n <- w.npcs) {
         // Their quest is for a mob that lives in this zone (in one of its lands), and for no more of it
         // than the zone has at once, so it waits on nothing coming back. (It was for most of them too, two
@@ -524,6 +531,12 @@ class WorldMapsTest {
     found(at(wild.copy(x = npc.x, y = npc.y)), "in a region")
     // ...or in a land no camp of the zone's names
     found(at(wild.copy(area = "nowhere")), "no camp")
+    // ...or a long walk from anything of their land to hunt: beside the camp of another land furthest from
+    // every camp of their own
+    val ownCamps = w.camps.filter(_.area == wild.area)
+    val farOff = w.camps.filter(_.area != wild.area).maxBy(c => ownCamps.map(o => Math.hypot(c.x - o.x, c.y - o.y)).min)
+    assertTrue(ownCamps.forall(o => Math.hypot(farOff.x - o.x, farOff.y - o.y) > ZoneNpcs.CampsWithin + 50))
+    found(at(wild.copy(x = farOff.x + 40, y = farOff.y)), s"0 camps of the ${wild.area} within ${ZoneNpcs.CampsWithin} cells, ${ZoneNpcs.CampsNear} wanted")
     // In reach of a camp's mobs, or the chest's guards, as they talk
     found(at(wild.copy(x = camp.x + 20, y = camp.y)), "cells from the camp")
     val chest = w.chestSpots.head
@@ -1595,8 +1608,11 @@ object ZoneCamps {
  * (nobody comes back from a death standing on one); in its town, within `Reach` cells of the middle of
  * a region (where anyone would look for them), or out in its wilds, in no region, in a land its camps
  * name (`Npc.area`); `FromCamps` cells or more from every camp's middle and every spot for its chest
- * (whoever stands within a talk of them is outside every camp's leash, `Mob.LeashCells`); and no two
- * within `Apart` of each other (whom a player stands by is never in doubt).
+ * (whoever stands within a talk of them is outside every camp's leash, `Mob.LeashCells`); no two
+ * within `Apart` of each other (whom a player stands by is never in doubt); and someone out in the wilds
+ * with `CampsNear` camps or more of the land they stand in within `CampsWithin` cells (all of them, in a
+ * land with fewer): their quest is an errand of minutes from where they stand, however wide the land
+ * (a zone four times as wide has lands a thousand cells across: plans/mmo-bigger-world-6-play.md).
  */
 object ZoneNpcs {
   val Room = 2
@@ -1604,6 +1620,8 @@ object ZoneNpcs {
   val Reach = 30
   val FromCamps = 35
   val Apart = 9
+  val CampsNear = 4
+  val CampsWithin = 400
 
   def problems(w: WorldData): List[String] = {
     val out = List.newBuilder[String]
@@ -1624,6 +1642,12 @@ object ZoneNpcs {
           if (w.regions.exists(r => Math.hypot(n.x - r.x, n.y - r.y) <= r.radius))
             out += s"$at: says they stand out in the ${n.area}, and stands in a region"
           if (lands.nonEmpty && !lands.contains(n.area)) out += s"$at: stands in the ${n.area}, which no camp of the zone's names"
+          else {
+            val ofLand = w.camps.filter(_.area == n.area)
+            val near = ofLand.count(c => Math.hypot(n.x - c.x, n.y - c.y) <= CampsWithin)
+            val wanted = Math.min(CampsNear, ofLand.size)
+            if (near < wanted) out += s"$at: $near camps of the ${n.area} within $CampsWithin cells, $wanted wanted"
+          }
         }
         for (c <- w.camps if Math.hypot(n.x - c.x, n.y - c.y) < FromCamps)
           out += s"$at: ${Math.hypot(n.x - c.x, n.y - c.y).round} cells from the camp at (${c.x},${c.y})"

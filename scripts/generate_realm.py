@@ -4128,12 +4128,18 @@ class Block:
         them), NPC_FROM_REGION out past the region's rim, on no border or pass, on ground laid as the
         zone's own land (not as the next zone's, which comes in toward a border), and as deep in that
         land as any such cell (`depth_in`: the one with the most of the land's own ground round it, a
-        hash of the cell between two as deep), where `clear` says one could stand. None if there is
-        no such cell."""
+        hash of the cell between two as deep), where `clear` says one could stand, **and within reach of
+        the camps of their mob** (map_audit.NPC_CAMPS_NEAR of the land's camps, or all it has, within
+        NPC_CAMPS_WITHIN cells: in a land a thousand cells across the deepest cell beside a way may be
+        a long walk from anything to hunt, and a quest is an errand of minutes; every giver of the
+        fourteen zones had thirteen camps and more in reach where they stood, so the rule moved nobody,
+        2026-12-12). None if there is no such cell."""
         lo, hi = NPC_BESIDE
         own, land, band, hall = self.own, self.land, self.band, self.hall
         salt = 6300 + cell_seed(self.spec)
         best, best_score = None, None
+        # (and within reach of their mob's camps: `in_reach`, asked only of a cell that would be the best)
+        wanted = map_audit.camps_wanted(self.camps, area)
         for y in range(self.h):
             row, owned, laid = beside[y], own[y], land[y]
             for x in range(self.w):
@@ -4147,7 +4153,7 @@ class Block:
                 if any(math.hypot(x - o["x"], y - o["y"]) < o["radius"] for o in self.wonders):
                     continue    # nobody with a quest stands in a wonder: it is somewhere to look at
                 score = (self.depth_in(area, x, y), h01(x, y, salt))
-                if best_score is None or score > best_score:
+                if (best_score is None or score > best_score) and map_audit.camps_in_reach(self.camps, area, x, y) >= wanted:
                     best, best_score = (x, y), score
         return best
 
