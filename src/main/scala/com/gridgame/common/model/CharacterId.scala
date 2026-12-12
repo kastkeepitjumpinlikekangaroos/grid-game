@@ -220,6 +220,12 @@ object CharacterId {
   val Mowbot: CharacterId = CharacterId(179.toByte, "Mowbot")
   val CoolantOoze: CharacterId = CharacterId(180.toByte, "CoolantOoze")
   val Crusher: CharacterId = CharacterId(181.toByte, "Crusher")
+  // The Arcanum
+  val LivingTome: CharacterId = CharacterId(182.toByte, "LivingTome")
+  val Runeguard: CharacterId = CharacterId(183.toByte, "Runeguard")
+  val Familiar: CharacterId = CharacterId(184.toByte, "Familiar")
+  val Homunculus: CharacterId = CharacterId(185.toByte, "Homunculus")
+  val ArcaneSentry: CharacterId = CharacterId(186.toByte, "ArcaneSentry")
 
   val DEFAULT: CharacterId = Spaceman
 

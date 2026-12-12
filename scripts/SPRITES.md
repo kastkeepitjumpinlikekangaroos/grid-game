@@ -603,6 +603,23 @@ the Crusher, all in `generate_mobs_metropolis.py`, the last of the seventy), on 
 - **At night a lit part carries a mob**: the Mowbot's lens has a small halo standing, the Bitmite's feelers blink, the
   Adbot's rim is neon; the Crusher's yellow and the Ooze's acid green carry themselves.
 
+**What the Arcanum's five taught** (2026-12-12: the Living Tome, the Runeguard, the Familiar, the Homunculus and the
+Arcane Sentry, all in `generate_mobs_arcanum.py`, a zone added once the world was four times as wide;
+plans/mmo-bigger-world-zone-arcanum.md), drawn on the same kit from the first:
+
+- **A mob's colour is its land's opposite before it is its own**: the Arcanum's grass is a mid violet, so the Runeguard,
+  a standing stone, is a pale grey going violet only in its shade (the rune stones the land is set with are darker), the
+  Familiar a black going violet (a dark shape on it), and the Homunculus, of the marsh's olive ground, a pale lilac with
+  green blotches where a green man was lost in the reeds.
+- **Nobody draws a mob's own shadow**: the game lays one under every player and mob. A floating thing (the Tome, the
+  Familiar, the Sentry) only hovers over the game's, and a shadow of its own was a second one, which the lint reads as
+  something lying at its feet.
+- **What is raised goes beside the head, not over it**: a fist heaved over a standing stone's head was cut by the
+  frame's top in the ready pose (the lint); over its shoulder it reads the same and fits.
+- **A book is a face if the cover is**: the clasp drawn down in a V as a brow over two bead eyes, the page edges along
+  its foot as teeth, and a fan of loose pages either side for wings say a book that bites at a glance; open, the cover
+  lifts off the pages and the teeth are page corners above and below a dark maw.
+
 ## Poses: nobody is still
 
 Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as

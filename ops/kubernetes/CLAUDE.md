@@ -45,7 +45,7 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
 | `Dockerfile` | one image for both servers (`gridgame:dev`): the two deploy jars and the worlds (the MMO's zones, `worlds/realm/`, among them: what its world is played as), on Temurin 21's JRE, as uid 10001 |
 | `build.sh` | builds the deploy jars with Bazel and the image from them, for this machine's processor |
 | `base/` | the servers, for any cluster with Agones in it (`kubectl apply -k base`, the secret made first: below): `central.yaml`, `match-servers.yaml`, `zone-servers.yaml` |
-| `overlays/kind/` | the same reached on this machine's localhost, the zone servers three of five zones each |
+| `overlays/kind/` | the same reached on this machine's localhost, the zone servers four of five zones each |
 | `node-tuning/` | a real cluster's nodes' socket buffers raised for the zone servers (*A node's receive buffers*): applied on its own, never on kind |
 | `kind-cluster.yaml` | the local cluster: one node, its ports on 127.0.0.1 only |
 | `kind-up.sh`, `kind-down.sh` | the local cluster up (idempotent: run it again to roll a new build out) and down |
@@ -159,19 +159,20 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   server out of memory exits; its limit is 2Gi now and its request 1Gi (*The local cluster*), which costs
   today's zones nothing they use.
 - **Enough of them that a gate into a closed zone finds a server to open it on at once**: the
-  FleetAutoscaler counts zones (`type: Counter`, key `zones`), fifteen zones' room at least (`minCapacity`:
-  the world's fourteen, any of them opened the moment someone walks through a gate into it, and a spare for
-  a zone moved off a server that drains), one free beyond whatever is open (`bufferSize`: the next copy of
-  a filling zone, which the central server opens on it as that zone's copies pass nine tenths of their
-  seats, and the autoscaler then adds a pod for the one after), twenty at most. A gate into a zone that
+  FleetAutoscaler counts zones (`type: Counter`, key `zones`), sixteen zones' room at least (`minCapacity`:
+  the world's fifteen since the Arcanum, 2026-12-12, any of them opened the moment someone walks through a gate
+  into it, and a spare for a zone moved off a server that drains), one free beyond whatever is open
+  (`bufferSize`: the next copy of a filling zone, which the central server opens on it as that zone's copies
+  pass nine tenths of their seats, and the autoscaler then adds a pod for the one after), twenty-one at most. A gate into a zone that
   isn't open refuses at its pad when no server has room to open it (CROSSING `NO_ROOM`), and a new pod
   takes the better part of a minute (an image pulled, the JVM, a TLS key, the first word with the central
-  server), so the room is kept ready rather than made on demand. It costs fifteen pods' request whenever the
+  server), so the room is kept ready rather than made on demand. It costs sixteen pods' request whenever the
   world is up, empty or full; a lower `minCapacity` costs less, and makes the first walk into a closed zone
   wait. **The floor is the world's zones and a spare** (`WorldRegistry.MmoZones`, its insides not counted):
   a zone added to the world raises `minCapacity` by one, here and in the kind overlay (*The local cluster*).
-- **`maxCapacity` is what the world holds on Kubernetes**: twenty zones, the fourteen and six copies at
-  most, 600 seats each (design/mmo.md, *How many it holds*, *The world with copies*). The hub refuses at
+- **`maxCapacity` is what the world holds on Kubernetes**: twenty-one zones, the fifteen and six copies at
+  most (twenty, the fourteen and six, until the Arcanum: each zone added raises it by one with the floor, so the
+  world keeps room for six copies), 600 seats each (design/mmo.md, *How many it holds*, *The world with copies*). The hub refuses at
   the door only when every copy of it is full and the fleet has no room for another. To hold more, raise
   it (and the cluster's nodes for its pods), and the central server's own cap with it if need be (its
   `GRIDGAME_WORLD_SEATS`, 10,000 by default: below, *The central server's cap*). A copy's seats are the
@@ -589,19 +590,20 @@ map ports it is told of, so ten GameServers at once at most). The node image is 
 Kubernetes and has its `matches` and `zones` counters (Counters and Lists, on by default). The image is
 loaded into the node (`kind load docker-image`), never pushed anywhere.
 
-**The MMO's world on kind** (the overlay, since 2026-11-22): three zone servers of five zones each since
-the Hollow made the world ten (2026-11-27; two of five, ten zones' room, held the nine and a spare): the
-`zones` counter's capacity 5, the autoscaler held between the world's zones and a spare (fifteen since the
-Metropolis made the world fourteen, so the floor is the ceiling) and fifteen, never a fourth pod; and a walk through a gate crosses from one pod to another (the
-director opens each zone on the one with the most room, so they take turns); a quarter of a core and
-512Mi requested each, a laptop's share. The match servers keep the other seven ports (their autoscaler
-held to seven pods, `maxCapacity` 112: it was eight, 128), so the ten ports still hold every GameServer;
-kind maps only the ports it was made with, so an eleventh would mean making the cluster again. Fifteen
-zones' room holds the world at fourteen and its spare; a fifteenth zone would need a fourth pod, and so a
-port taken from the match servers. `kind-up.sh` waits for the three. (Not run here when it was written,
-nor when the Tangle raised the floor to twelve, the Aerie to thirteen, the Shogunate to fourteen or the
-Metropolis to fifteen: no Docker on
-that machine; the numbers are the groundwork's recipe, plans/mmo-zones-1-groundwork.md.)
+**The MMO's world on kind** (the overlay, since 2026-11-22): four zone servers of five zones each since
+the Arcanum made the world fifteen (2026-12-12; three of five from the Hollow, 2026-11-27, which held the
+world up to fourteen and a spare; two of five before, the nine and a spare): the `zones` counter's capacity 5,
+the autoscaler held between the world's zones and a spare (sixteen) and twenty, never a fifth pod; and a walk
+through a gate crosses from one pod to another (the director opens each zone on the one with the most room, so
+they take turns); a quarter of a core and 512Mi requested each, a laptop's share. The match servers keep the
+other six ports (their autoscaler held to six pods, `maxCapacity` 96: seven, 112, until the fourth zone server
+took a port; eight, 128, before the Hollow), so the ten ports still hold every GameServer; kind maps only the
+ports it was made with, so an eleventh would mean making the cluster again. Twenty zones' room holds the world
+at fifteen and its spare, and four zones more; a twentieth zone would need a fifth pod, and so another port
+taken from the match servers. `kind-up.sh` waits for the four. (Not run when it was written, nor when the
+Tangle raised the floor to twelve, the Aerie to thirteen, the Shogunate to fourteen, the Metropolis to fifteen
+or the Arcanum to sixteen: no Docker on that machine then, and on 2026-12-12 the kind cluster on this one was
+another session's, not to be touched; the numbers are the groundwork's recipe, plans/mmo-zones-1-groundwork.md.)
 
 Every client comes into kind through Docker's NAT, from one address, which the central server's
 limit of five connections a minute from an address would hold every player to together: the overlay
@@ -615,7 +617,7 @@ stopped on a quit that never finished, and two `com.docker.backend` processes we
 connection; `docker desktop status` said "Is Docker Desktop running?"). Quit it and start it again; if
 its backend outlives the quit, `pkill -9 -f /Applications/Docker.app/Contents/MacOS/com.docker.backend`,
 then `open -a Docker`. The node's container comes back with the engine, and `kind-up.sh` again rolls
-everything in it. The script says "Log in" only once a match server and both zone servers of the new
+everything in it. The script says "Log in" only once a match server and the four zone servers of the new
 build are up (the GameServers that aren't being deleted: the fleet's status still counts the old ones
 for a moment after they are, which had it say so with every one of them `Terminating`), and fails after
 five minutes without them.

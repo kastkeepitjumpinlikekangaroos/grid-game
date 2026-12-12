@@ -786,6 +786,8 @@ object GLProjectileRenderers {
   glow(ProjectileType.MOB_BITE, 0xF2B866)
   glow(ProjectileType.MOB_ICE_SLAM, 0x9EBDEB)
   glow(ProjectileType.MOB_FIRE_SMASH, 0xFF8529)
+  // the Arcanum's Arcane Sentry bursts the Magma Brute's fist of fire as arcane fire, violet
+  only(CharacterId.ArcaneSentry, ProjectileType.MOB_FIRE_SMASH, energyBolt(0.70f, 0.42f, 1f, 16f, ORB_FIRE), 0xB46BFF)
   glow(ProjectileType.MOB_STONE_FIST, 0xEBE6D6)
   glow(ProjectileType.MOB_ZAP, 0x59E6FF)
   glow(ProjectileType.MOB_PECK, 0xF5A742)
@@ -798,6 +800,8 @@ object GLProjectileRenderers {
   glow(ProjectileType.MOB_WISP, 0x80FAD1)
   // the Shogunate's Kitsune throws the fen's ghost light as foxfire, in its tails' blue
   only(CharacterId.Kitsune, ProjectileType.MOB_WISP, energyBolt(0.42f, 0.70f, 1f, 10.5f, ORB_SPIRIT), 0x6BAEFF)
+  // ...and the Arcanum's Familiar spits it as witchfire, in a cat-spirit's violet
+  only(CharacterId.Familiar, ProjectileType.MOB_WISP, energyBolt(0.74f, 0.46f, 1f, 10.5f, ORB_SPIRIT), 0xBB78FF)
   glow(ProjectileType.MOB_SHARD, 0xDB80FA)
   // the Metropolis's Adbot throws the crystal flats' shard in its screen's amber, so it reads as a pop-up
   only(CharacterId.Adbot, ProjectileType.MOB_SHARD, flyingShaft(SHF_AMBER, 1f, 0.70f, 0.28f, 18f), 0xFFB347)

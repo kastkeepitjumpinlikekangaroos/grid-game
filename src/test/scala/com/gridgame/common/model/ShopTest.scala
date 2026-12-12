@@ -73,8 +73,13 @@ class ShopTest {
 
   @Test def everyTownsShopHasItsKeeperAndNoOtherBuildingHasOne(): Unit = {
     assertEquals("the building a keeper keeps", WorldRegistry.MmoBuildings.head, Shop.Building)
-    val shops = WorldRegistry.MmoInteriors.filter(z => WorldRegistry.mmoBuildingOf(z) == Shop.Building)
-    assertEquals("a shop in every zone's town", WorldRegistry.MmoZones.size, shops.size)
+    val allShops = WorldRegistry.MmoInteriors.filter(z => WorldRegistry.mmoBuildingOf(z) == Shop.Building)
+    assertEquals("a shop in every zone's town", WorldRegistry.MmoZones.size, allShops.size)
+    // (a zone built in two halves has its keeper with its second: until then its shop stands empty, and nobody keeps
+    // it; WorldRegistry.MmoZonesAwaitingSights)
+    val awaiting = allShops.filter(z => WorldRegistry.MmoZonesAwaitingSights.contains(WorldRegistry.mmoTownOf(z)))
+    for (z <- awaiting) assertNull(s"$z awaits its keeper", NpcDef.keeperOf(z))
+    val shops = allShops.filterNot(awaiting.contains)
     assertEquals("a keeper for each, in the order the insides are", shops, NpcDef.keepers.filter(_.keepsShop).map(_.zone))
     for (z <- shops) {
       val k = NpcDef.keeperOf(z)

@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-181; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-186; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are seventy of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are seventy-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -255,6 +255,19 @@ private[model] object Mobs {
     mob(CoolantOoze, "Coolant Ooze", "What leaked out of the reactor park, gathered. Slow, and what it touches stays poisoned.",
       "mob_ooze", MOB_VENOM_BITE, health = 180, pace = 0.38f, lumbers(aggro = 6f, every = 1600)),
     mob(Crusher, "Crusher", "It was built to flatten scrap on the docks, and it has stopped asking what is scrap.",
-      "mob_crusher", MOB_SMASH, health = 240, pace = 0.34f, lumbers(aggro = 7f, every = 1900))
+      "mob_crusher", MOB_SMASH, health = 240, pace = 0.34f, lumbers(aggro = 7f, every = 1900)),
+
+    // ── The Arcanum: the library's ruins, the rune fields, the crystal gardens, the alembic marsh, the observatory
+    // heights: what a college of mages made, grew, summoned or set to watch, and lost hold of ──
+    mob(LivingTome, "Living Tome", "A book that got up off its shelf and flew. It snaps its pages at whoever reaches for it, and it is overdue.",
+      "mob_tome", MOB_BITE, health = 40, pace = 0.88f, runs(aggro = 9f, every = 850)),
+    mob(Runeguard, "Runeguard", "A standing stone carved to keep watch. It found it could keep watch better walking about, and it hits like a stone.",
+      "mob_runeguard", MOB_STONE_FIST, health = 260, pace = 0.32f, lumbers(aggro = 6f, every = 2000)),
+    mob(Familiar, "Familiar", "A student's familiar, gone feral in the crystal gardens. It keeps a few cells off and spits witchfire.",
+      "mob_familiar", MOB_WISP, health = 45, pace = 0.88f, runs(aggro = 10f, every = 1000, standOff = 4.5f)),
+    mob(Homunculus, "Homunculus", "Grown in a flask to help in the marsh's stills. It came out of the flask, and it throws what was in it.",
+      "mob_homunculus", MOB_SPORES, health = 55, pace = 0.86f, runs(aggro = 10f, every = 950, standOff = 3.5f)),
+    mob(ArcaneSentry, "Arcane Sentry", "A floating eye of brass set to watch the sky. It has decided everyone under the sky wants watching too.",
+      "mob_sentry", MOB_FIRE_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
   )
 }

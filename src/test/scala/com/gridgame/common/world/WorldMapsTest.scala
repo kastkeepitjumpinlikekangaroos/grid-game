@@ -65,7 +65,7 @@ class WorldMapsTest {
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
         "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky",
         "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds", "The Shogunate" -> "blossom",
-        "The Metropolis" -> "cityscape"),
+        "The Metropolis" -> "cityscape", "The Arcanum" -> "arcane"),
       zones.values.flatMap(_.regions).map(r => r.name -> r.background).toMap)
     assertEquals("a zone's region is called what the registry calls the zone",
       WorldRegistry.MmoZones.map(WorldRegistry.mmoZoneTitle).toSet, zones.values.flatMap(_.regions).map(_.name).toSet)
@@ -279,6 +279,8 @@ class WorldMapsTest {
     // south, has nearest that border, and they lay neither petals nor moss; neither neighbour lays gravel or snow). The
     // Metropolis's own ground alone is asphalt, which its districts by its borders lay little of (the green belt's lawn
     // none, the stacks' deck in drifts), so too little of it comes over them to count and its borders aren't counted.
+    // And the Arcanum's violet grass, the gloam, and its glimmer: the world's alone (its shards' rims come to twelve of
+    // the layout's cells off both its borders, so it comes over the Metropolis's docks and the Acropolis's hills).
     val ground: Map[String, Set[Tile]] = Map(
       "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
       "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
@@ -286,7 +288,8 @@ class WorldMapsTest {
       "dunes" -> Set(Tile.Dune, Tile.Ripples),
       "hollow" -> Set(Tile.AutumnGrass, Tile.RedLeaves, Tile.Heather),
       "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate),
-      "shogunate" -> Set(Tile.Petals, Tile.Moss, Tile.Gravel, Tile.Snow))
+      "shogunate" -> Set(Tile.Petals, Tile.Moss, Tile.Gravel, Tile.Snow),
+      "arcanum" -> Set(Tile.Gloam, Tile.Glimmer))
     // what is built, not grown: no zone's ground in particular (a field's rows among it, the pumpkins' too)
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
       Tile.Wheat, Tile.Furrows, Tile.Pumpkins, Tile.Paddy, Tile.RedPlanks)
@@ -318,7 +321,7 @@ class WorldMapsTest {
         counted += 1
       }
     }
-    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow, the Aerie and the Shogunate: one from each zone beside them",
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow, the Aerie, the Shogunate and the Arcanum: one from each zone beside them",
       ground.keys.toSeq.map(z => Seq("north", "east", "south", "west").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum, counted)
   }
 
@@ -640,7 +643,11 @@ class WorldMapsTest {
   @Test def everyZoneHasTwoWondersOutInItsWildsWithLandmarksStandingInThem(): Unit = {
     val names = mutable.Set[String]()
     val kindsOf = mutable.Map[String, String]()
-    for ((z, w) <- zones) {
+    // (a zone built in two halves has its wonders, and its curios, with its second: until then it has none; its landmarks
+    // are all of them, so it has none of those either. WorldRegistry.MmoZonesAwaitingSights)
+    for (z <- WorldRegistry.MmoZonesAwaitingSights)
+      assertEquals(s"$z awaits its wonders and its curios", (Nil, Nil), (zones(z).wonders, zones(z).landmarks))
+    for ((z, w) <- zones if !WorldRegistry.MmoZonesAwaitingSights.contains(z)) {
       assertEquals(s"$z has two wonders: ${w.wonders.map(_.name)}", 2, w.wonders.size)
       val problems = ZoneWonders.problems(w)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
@@ -662,14 +669,16 @@ class WorldMapsTest {
       // a kind of landmark is one zone's: each zone's wonders look like nowhere else
       for (m <- w.landmarks) assertEquals(s"the landmark ${m.kind} stands in one zone", z, kindsOf.getOrElseUpdate(m.kind, z))
     }
-    assertEquals("twenty-eight wonders in the world", 2 * WorldRegistry.MmoZones.size, names.size)
+    assertEquals("two wonders a zone in the world", 2 * WorldRegistry.MmoZones.count(z => !WorldRegistry.MmoZonesAwaitingSights.contains(z)),
+      names.size)
   }
 
   // ── Each zone's curios (design/mmo.md, *Curios*): the small things standing about in its wilds, held to where
   // scripts/generate_realm.py's place_curios stands them ──
 
   @Test def everyZoneHasItsCuriosStandingAboutItsWilds(): Unit = {
-    for ((z, w) <- zones) {
+    // (but a zone awaiting its sights, which has none yet: everyZoneHasTwoWonders...)
+    for ((z, w) <- zones if !WorldRegistry.MmoZonesAwaitingSights.contains(z)) {
       val its = w.landmarks.filter(m => ZoneWonders.curios.contains(m.kind))
       // (104 to 166 a zone in a world four times as wide, 2026-12-11; eighteen to twenty-four when a zone was 720
       // cells across: a kind's `many` is to every CurioGround cells of its lands' ground now, generate_realm.py's
@@ -944,7 +953,8 @@ class WorldMapsTest {
     }
 
   @Test def everyAdventureIsAHallWithOneDoorBackOutAndItsZonesMobsComingDownItInWaves(): Unit = {
-    assertEquals("two adventures a zone", WorldRegistry.MmoZones.size * 2, halls.size)
+    assertEquals("two adventures a zone (a zone awaiting its sights, none yet)",
+      WorldRegistry.MmoZones.count(z => !WorldRegistry.MmoZonesAwaitingSights.contains(z)) * 2, halls.size)
     for ((z, w) <- halls) {
       val zone = WorldRegistry.mmoAdventureZoneOf(z)
       assertEquals(s"$z is named for its wonder", WorldRegistry.mmoZoneTitle(z), w.name)
@@ -1032,7 +1042,12 @@ class WorldMapsTest {
     val keepers = for ((z, w) <- insides.toSeq) yield {
       val keeper = NpcDef.keeperOf(z)
       val building = WorldRegistry.mmoBuildingOf(z)
-      if (building == Shop.Building || building == Tavern.Building) {
+      if ((building == Shop.Building || building == Tavern.Building) &&
+          WorldRegistry.MmoZonesAwaitingSights.contains(WorldRegistry.mmoTownOf(z))) {
+        // (a town built in two halves has its keepers with its second: until then its shop and its tavern stand empty)
+        assertNull(s"$z awaits its keeper", keeper)
+        assertEquals(s"$z: nobody yet", Nil, w.npcs)
+      } else if (building == Shop.Building || building == Tavern.Building) {
         assertNotNull(s"$z has a keeper", keeper)
         assertEquals(s"$z: its keeper and nobody else", Seq(keeper.key), w.npcs.map(_.npc.toLowerCase))
         assertSame(keeper, w.npcs.head.who)
@@ -2121,7 +2136,7 @@ object ZoneDoors {
     val building = WorldRegistry.mmoBuildingOf(zone)
     out ++= roomProblems(zone, w, zones, WorldRegistry.mmoTownOf(zone), building, Tile.Threshold, "threshold")
     val seen = walked(w)
-    keeperProblems(w, building, seen, out)
+    keeperProblems(w, building, seen, out, WorldRegistry.MmoZonesAwaitingSights.contains(WorldRegistry.mmoTownOf(zone)))
     out.result()
   }
 
@@ -2172,13 +2187,15 @@ object ZoneDoors {
     out.result()
   }
 
-  private def keeperProblems(w: WorldData, building: String, seen: Cells, out: mutable.Builder[String, List[String]]): Unit = {
+  private def keeperProblems(w: WorldData, building: String, seen: Cells, out: mutable.Builder[String, List[String]],
+                             awaiting: Boolean): Unit = {
     // Its people (design/mmo.md, *Shops*, *Taverns*): a shop and a tavern have one each, its keeper (the
     // tavern's its barkeep), on open floor behind its counter or bar (a counter, or a market's stall, in front of
     // them toward the door), with open floor walked to from the room before it within a talk of them, where a
     // player buys or orders; three cells from every spawn point. A bank has nobody yet. As map_audit.py's
-    // _keeper_problems
-    val want = if (building == Shop.Building || building == Tavern.Building) 1 else 0
+    // _keeper_problems. A town built in two halves has its keepers with its second, its shop and tavern empty until then
+    // (WorldRegistry.MmoZonesAwaitingSights; map_audit.AWAITING_SIGHTS)
+    val want = if ((building == Shop.Building || building == Tavern.Building) && !awaiting) 1 else 0
     if (w.npcs.size != want) out += s"${w.npcs.size} people stand in it: a $building has $want"
     else for (n <- w.npcs) {
       val at = s"its keeper ${n.npc} at (${n.x},${n.y})"

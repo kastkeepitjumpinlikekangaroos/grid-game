@@ -34,21 +34,22 @@ patches:
       - op: add
         path: /spec/template/spec/template/spec/containers/0/env/-
         value: {name: GRIDGAME_CONNECTIONS_PER_MINUTE, value: "600"}
-  # Ten ports for every GameServer there is: seven match servers at most, beside three zone servers
+  # Ten ports for every GameServer there is: six match servers at most, beside four zone servers
   - target: {kind: FleetAutoscaler, name: match-servers}
     patch: |
       - op: replace
         path: /spec/policy/counter/maxCapacity
-        value: 112
-  # The MMO's world on a laptop: three zone servers of five zones each (the fourteen and a spare: full, so a
-  # fifteenth zone would need a fourth pod), so a walk through a gate crosses from one pod to another (the director opens each
+        value: 96
+  # The MMO's world on a laptop: four zone servers of five zones each (the fifteen and a spare, and room for four zones
+  # more: a fourth pod since the Arcanum made the world fifteen, its port taken from the match servers), so a walk through
+  # a gate crosses from one pod to another (the director opens each
   # zone on the one with the most room), on a laptop's share of the cores; reached on 127.0.0.1 as the
   # match servers are
   - target: {kind: Fleet, name: zone-servers}
     patch: |
       - op: replace
         path: /spec/replicas
-        value: 3
+        value: 4
       - op: replace
         path: /spec/template/spec/counters/zones/capacity
         value: 5
@@ -64,12 +65,12 @@ patches:
       - op: add
         path: /spec/template/spec/template/spec/containers/0/env/-
         value: {name: GRIDGAME_CONNECTIONS_PER_MINUTE, value: "600"}
-  # The world's zones and a spare at least, and never a fourth pod (no port for it): five zones a pod
+  # The world's zones and a spare at least, and never a fifth pod (no port for it): five zones a pod
   - target: {kind: FleetAutoscaler, name: zone-servers}
     patch: |
       - op: replace
         path: /spec/policy/counter/minCapacity
-        value: 15
+        value: 16
       - op: replace
         path: /spec/policy/counter/maxCapacity
-        value: 15
+        value: 20

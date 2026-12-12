@@ -76,8 +76,13 @@ class TavernTest {
 
   @Test def everyTownsTavernHasItsBarkeep(): Unit = {
     assertEquals("the building a barkeep keeps", WorldRegistry.MmoBuildings(1), Tavern.Building)
-    val taverns = WorldRegistry.MmoInteriors.filter(z => WorldRegistry.mmoBuildingOf(z) == Tavern.Building)
-    assertEquals("a tavern in every zone's town", WorldRegistry.MmoZones.size, taverns.size)
+    val allTaverns = WorldRegistry.MmoInteriors.filter(z => WorldRegistry.mmoBuildingOf(z) == Tavern.Building)
+    assertEquals("a tavern in every zone's town", WorldRegistry.MmoZones.size, allTaverns.size)
+    // (a zone built in two halves has its barkeep with its second: until then its tavern stands empty;
+    // WorldRegistry.MmoZonesAwaitingSights)
+    val awaiting = allTaverns.filter(z => WorldRegistry.MmoZonesAwaitingSights.contains(WorldRegistry.mmoTownOf(z)))
+    for (z <- awaiting) assertNull(s"$z awaits its barkeep", NpcDef.keeperOf(z))
+    val taverns = allTaverns.filterNot(awaiting.contains)
     val barkeeps = NpcDef.keepers.filter(_.keepsTavern)
     assertEquals("a barkeep for each, in the order the insides are", taverns, barkeeps.map(_.zone))
     for (z <- taverns) {

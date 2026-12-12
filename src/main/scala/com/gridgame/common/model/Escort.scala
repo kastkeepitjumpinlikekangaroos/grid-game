@@ -106,8 +106,10 @@ object Escort {
     * the Aerie, its last zone, which wrote all three of its travellers (the Hollow's Hue home to the Tangle, the
     * Tangle's Skye home to the Aerie, the Aerie's Lady Vesper home to the Hollow). The east column's closed with the
     * Metropolis (2026-11-28), which wrote both of its travellers (the Shogunate's Meridian home to the Metropolis, the
-    * Metropolis's Kodama home to the Shogunate): the Shogunate waited here from its building until then. */
-  val ringless: Set[String] = Set.empty
+    * Metropolis's Kodama home to the Shogunate): the Shogunate waited here from its building until then. The Arcanum's
+    * ring is the Reef's (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller goes home from the Reef's town and
+    * the Reef's from the Arcanum's, so the Arcanum waits here from its building (2026-12-12) until the Reef writes both. */
+  val ringless: Set[String] = Set("arcanum")
 
   // ── The way home ──
 

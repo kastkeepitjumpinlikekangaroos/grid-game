@@ -168,10 +168,11 @@ WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45
             106, 107, 108, 110,                           # ...the Hollow's grass, its leaves and heather, its pumpkins
             119, 120,                                     # ...the Aerie's slate and its star paving
             124, 126, 130,                                # ...the Shogunate's petals, its paddies, its red planks
-            131}                                          # ...the Metropolis's asphalt
+            131,                                          # ...the Metropolis's asphalt
+            140, 141, 145}                                # ...the Arcanum's gloam, its glimmer, its pages
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles): water, deep water, lava, the
-# Tangle's black water, the Aerie's sea of cloud, the Metropolis's coolant
-POOLS = {1, 7, 10, 115, 118, 138}
+# Tangle's black water, the Aerie's sea of cloud, the Metropolis's coolant, the Arcanum's aether
+POOLS = {1, 7, 10, 115, 118, 138, 142}
 # What a shot flies over: everything else stops it
 SHOT_THROUGH = WALKABLE | POOLS
 
@@ -914,7 +915,7 @@ def _inside_problems(zone, inside, rows, spawns, gates, regions, roomy, others, 
     town, building = inside
     seen, out = _room_problems(zone, rows, spawns, gates, regions, roomy, others, inside, THRESHOLD, "its floor",
                                seen_too=True)
-    return out + _keeper_problems(building, rows, spawns, seen, npcs)
+    return out + _keeper_problems(building, rows, spawns, seen, npcs, town)
 
 
 def _room_problems(zone, rows, spawns, gates, regions, roomy, others, back, pad_tile, floor, seen_too=False):
@@ -979,15 +980,19 @@ def _room_problems(zone, rows, spawns, gates, regions, roomy, others, back, pad_
 
 
 KEPT = ("shop", "tavern")                   # the buildings someone keeps (a bank has nobody yet)
+# The towns of zones built in two halves whose second half (their sights and their services, their keepers among them) is
+# still to come: their shops and taverns stand empty until then (WorldRegistry.MmoZonesAwaitingSights, which
+# WorldMapsTest holds the maps to; plans/mmo-bigger-world-8-zones.md)
+AWAITING_SIGHTS = {"arcanum"}
 
 
-def _keeper_problems(building, rows, spawns, seen, npcs):
+def _keeper_problems(building, rows, spawns, seen, npcs, town=None):
     """An inside's people: a shop and a tavern have one each, its keeper (the shop's, who sells; the tavern's
     barkeep, who pours), standing on open floor behind its counter or bar (the cell in front of them, toward
     the door, a counter or a stall), with open floor walked to from the room before it within a talk of them
     (TALK_CELLS: where a player buys or orders), NPC_CLEAR from every spawn point; a bank has nobody yet
     (design/mmo.md, *Shops*, *Taverns*). Who they are is the game's to say (WorldMapsTest: NpcDef.keeperOf)."""
-    want = 1 if building in KEPT else 0
+    want = 1 if building in KEPT and town not in AWAITING_SIGHTS else 0
     if len(npcs) != want:
         return [f"{len(npcs)} people stand in it: a {building} has {want}"]
     out = []

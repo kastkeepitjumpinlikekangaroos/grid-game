@@ -62,7 +62,7 @@ from generate_maps import (  # noqa: E402
     HOUSE, HALL, THATCH, CASTLE, MARBLE, STALL, CRATES, STATUE, BANNER, LAMP, COLUMN, LANTERN,
     BRAZIER, PYLON, URN,
     THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP,
-    SHOJI, STONE_LANTERN, TOWER_WALL)
+    SHOJI, STONE_LANTERN, TOWER_WALL, RUNE_STONE, STAR_PAVING)
 from map_audit import WALKABLE  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +70,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 METAL, ENERGY_FIELD, CIRCUIT = 13, 15, 16
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
-         "hollow", "tangle", "aerie", "shogunate", "metropolis")     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
+         "hollow", "tangle", "aerie", "shogunate", "metropolis",     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
+         "arcanum")
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -90,6 +91,7 @@ TITLES = {
     "aerie_shop": "The Fletcher's Loft", "aerie_tavern": "The Thunderhead", "aerie_bank": "The Sky Vault",
     "shogunate_shop": "The Lantern Market", "shogunate_tavern": "The Jade Teahouse", "shogunate_bank": "The Rice Exchange",
     "metropolis_shop": "Byte and Bolt", "metropolis_tavern": "The Neon Noodle", "metropolis_bank": "The Data Vault",
+    "arcanum_shop": "The Apothecary", "arcanum_tavern": "The Spilt Inkwell", "arcanum_bank": "The Vault Below",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -98,7 +100,9 @@ BACKGROUND = "indoors"     # what the game draws past an inside's walls (and gra
 # zone is the inside of the building they keep), standing at `k` in its plan: behind the shop's counter's
 # middle, where a player buys standing before the counter, two or three cells from them (design/mmo.md,
 # *Shops*); behind the middle of the tavern's bar, where a player orders a drink the same way (*Taverns*). A
-# bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf.
+# bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf. A town built in two halves
+# (WorldRegistry.MmoZonesAwaitingSights: plans/mmo-bigger-world-8-zones.md) has its keepers written with its second: until
+# then its shop and its tavern stand empty (the Arcanum's, 2026-12-12).
 KEEPERS = {
     "shop": {
         "tundra": "grizzle", "wildwood": "burdock", "archipelago": "finn", "necropolis": "rattles",
@@ -253,6 +257,9 @@ THEMES = {
     # (the Metropolis's bank walled in a force field, as the Colony's is, on the deck's plate)
     "metropolis":  dict(wall=dict(tavern=TOWER_WALL, shop=TOWER_WALL, bank=ENERGY_FIELD),
                         floor=dict(tavern=METAL, shop=METAL, bank=CIRCUIT), light=PYLON),
+    # (the Arcanum's: pale stone, the bank under the tower with no top marble on midnight star paving, rune stones lit)
+    "arcanum":     dict(wall=dict(tavern=HALL, shop=HALL, bank=MARBLE),
+                        floor=dict(tavern=FLOORBOARDS, shop=STONE, bank=STAR_PAVING), light=RUNE_STONE),
 }
 
 def interior(town, building):
@@ -298,7 +305,7 @@ def interior(town, building):
                    "pad": {"x": px, "y": py, "width": max(x for (x, _) in pad) - px + 1, "height": max(y for (_, y) in pad) - py + 1},
                    "arrive": {"x": arrive[0], "y": arrive[1]}}],
     }
-    if keeper is not None:
+    if keeper is not None and town in KEEPERS.get(building, {}):
         made["npcs"] = [{"npc": KEEPERS[building][town], "x": keeper[0], "y": keeper[1]}]
     return made
 

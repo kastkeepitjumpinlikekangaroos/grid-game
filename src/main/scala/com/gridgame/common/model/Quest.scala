@@ -587,7 +587,41 @@ object QuestDef {
       offer = "I came out of a jump in the right place and the wrong century: four hundred years early. My city is south, through " +
         "the mountain, and it will be there by the time we arrive. I am nearly sure. Walk me there, through the south gate.",
       ready = "There it is: glass, lights and noise. The right century, near enough. Take this for your trouble, and never ask me " +
-        "what year it is.")
+        "what year it is."),
+
+    // ── Each zone added since the keepers (plans/mmo-bigger-world-8-zones.md), its quests from 84 in its givers' order (a
+    // quest's id is no longer its giver's). The Arcanum: the library's ruins, the rune fields round its town, the crystal
+    // gardens, the alembic marsh, the observatory heights; its traveller's escort comes with the Reef's ──
+    QuestDef(84, "Long Overdue", giver("vellum"), LivingTome, 40,
+      offer = "Every book in the Collegium's library got up one night and flew off into the ruins west of here, and every one of " +
+        "them is overdue. They bite. Bring them to heel, would you? Bring the fines too, if you find any.",
+      underway = "The living tomes flap about the library's ruins, west over the arch. Quick, and they snap their pages: keep moving.",
+      ready = "Quiet in the stacks again. I can hear myself shush.",
+      thanks = "The library is open to you, any hour. Mind the returns slot: it bites back now."),
+    QuestDef(85, "Stones That Walk", giver("ogham"), Runeguard, 12,
+      offer = "I carved the rune stones to keep watch over the fields. They found they could keep a better watch walking about, " +
+        "and they have taken to keeping it on anyone they meet. Put them down for me. They are stone: hit them hard.",
+      underway = "The runeguards walk the rune fields all round the Collegium. Slow, but their fists are stone: never stand within reach of one.",
+      ready = "The fields are still again. I shall carve the next ones sitting down.",
+      thanks = "Walk the fields as you please. The stones that are left will only watch."),
+    QuestDef(86, "Feral Familiars", giver("hex"), Familiar, 24,
+      offer = "Our familiars ran off into the crystal gardens and came back wrong. Mine among them. They spit witchfire at anyone " +
+        "now, from a few cells off. I cannot do it myself. Will you?",
+      underway = "The familiars prowl the crystal gardens around us. They keep a few cells off and spit witchfire: close in fast.",
+      ready = "They are gone. I shall get a goldfish. Goldfish do not spit.",
+      thanks = "Thank you. The gardens are safe to walk, and I am safe to fail my exams in peace."),
+    QuestDef(87, "A Spoiled Batch", giver("phial"), Homunculus, 24,
+      offer = "I grew a dozen helpers in flasks to tend the stills. They came out of the flasks, and they do not help: they throw " +
+        "whatever was in them at whoever comes near. It burns. Clear them out of my marsh.",
+      underway = "The homunculi waddle about the alembic marsh around us. They throw their brew from a few cells off, and it poisons.",
+      ready = "The stills are quiet. I will grow the next batch in something without a lid.",
+      thanks = "Have a vial on me. Do not drink it. Probably."),
+    QuestDef(88, "Eyes Everywhere", giver("azimuth"), ArcaneSentry, 14,
+      offer = "We set the sentries to watch the sky for us. They decided everything under the sky wants watching as well, and they " +
+        "watch it with fire. I cannot get near my telescope. Close their eyes for good.",
+      underway = "The sentries float over the observatory heights around us. Slow, but their fire is hot: never stand within reach.",
+      ready = "Not an eye open on the heights. Tonight I can see the stars again.",
+      thanks = "Come up any night. The sky is clearer from here than anywhere.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm: one world of zones (fourteen since the Metropolis), each a
+"""Generate the MMO's world, The Realm: one world of zones (fifteen since the Arcanum), each a
 shape of its own with its region (the ground of a theme of characters, its town) somewhere in it, walled
 off from the next but at its gatehouses, written as its zones, a map each (worlds/realm/<zone>.json),
 which are what is played. No file is the whole world (worlds/the_realm.json was, until 2026-12-11:
@@ -38,7 +38,7 @@ of blocks 720 cells across, the nine in the middle three columns and the zones a
 
     The Aerie (clouds)      The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)   The Shogunate (blossom)
     The Hollow (dusk)       The Necropolis (night)     The Citadel (the hub)    The Colony (space)      The Metropolis (cityscape)
-    The Tangle (jungle)     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)     (the sea)
+    The Tangle (jungle)     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)     The Arcanum (arcane)
 
 The grid is what REGIONS says it is (`regrid`): any rectangle of blocks, from the least column and row a
 zone has to the most, a cell no zone has left empty (the sea), and a zone added west of the nine in column
@@ -142,7 +142,8 @@ from generate_maps import (  # noqa: E402
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
-    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT)
+    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
+    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE)
 from generate_maps import FOOTING  # noqa: E402
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
@@ -223,7 +224,9 @@ CAMPS_FEWEST = 16              # camps of mobs in a zone's wilds: fewer than thi
 CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis=1.406, citadel=1.473, colony=1.567,
                      cinderlands=1.866, dunes=1.459, acropolis=1.460,
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
-                     hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6)
+                     hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6,
+                     # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
+                     arcanum=1.6)
 # How thick the places of the wilds stand: so many to every hundred thousand cells of a zone's ground outside its
 # town, which is what each zone had on the maps of 2026-12-11, a layout wide (18 to 30 of them, held there to
 # three of a kind a zone). A zone wider than its layout has as many as its ground, at that, comes to, or as
@@ -487,6 +490,10 @@ REGIONS = [
          gate={WATER: RED_PLANKS, None: PATH}, half=4, biome="blossom", mob=("Kappa", 3)),
     dict(key="metropolis", make=places.metropolis, col=3, row=1, R=places.METROPOLIS_R, rim=8, sky="cityscape",
          gate=METAL, half=3, biome="city", mob=("Bitmite", 5)),
+    # ...and the zones added once the world was four times as wide (plans/mmo-bigger-world-8-zones.md), the grid's empty
+    # cell first
+    dict(key="arcanum", make=places.arcanum, col=3, row=2, R=places.ARCANUM_R, rim=8, sky="arcane",
+         gate=STONE, half=4, biome="arcane", mob=("LivingTome", 5)),
 ]
 
 
@@ -702,6 +709,14 @@ def wall_city(face, deep, r, q):          # towers shoulder to shoulder: their w
     return TOWER_WALL if r < 0.30 else ROOFTOP
 
 
+def wall_arcane(face, deep, r, q):        # crags of pale rock, crystal grown along their faces and in their gullies
+    if face:                                # (the mountain's grey slabs: the cliff's turf was a meadow's in the gloam)
+        return CRYSTAL if r < 0.40 else MOUNTAIN
+    if r < 0.24:
+        return CRYSTAL if q < 0.55 else ROCK
+    return MOUNTAIN
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -747,6 +762,11 @@ BIOMES = {
     # layers of their own
     "city": dict(paving=METAL, ground=ASPHALT, clump=(CONTAINER, CONTAINER), woods=0.0, grain=6, road=COBBLE, coast=METAL,
                  bridge=METAL, light=(PYLON, 22), wall=wall_city, dress=(NEON_SIGN, VENDING), kit="city"),
+    # the Arcanum's: a mages' country of violet grass (gloam), its shards over chasms of aether (the zone's `sea`), each
+    # edge a strand of gravel; its roads and its arches over the chasms old flagstones, lit by the rune stones that stand
+    # along them; crystal grown in clumps; pale crags crowned with crystal where it is closed in
+    "arcane": dict(paving=STONE, ground=GLOAM, clump=(CRYSTAL, BUSH), woods=0.06, grain=9, road=STONE, coast=GRAVEL,
+                   bridge=STONE, light=(RUNE_STONE, 26), wall=wall_arcane, dress=(RUNE_STONE, COLUMN), kit="arcane"),
 }
 
 
@@ -1091,6 +1111,41 @@ LANDS = {
                       stamps=((0.12, lambda s: P.cluster(s, (CRATES, CRATES, PYLON))), (0.10, P.crash),
                               (0.06, lambda s: P.pond(s, WATER, None, None, 2.0, 3.0)))),
     },
+    # The Arcanum's (plans/mmo-bigger-world-zone-arcanum.md): a shattered disc of five shards and its hub. The rune fields
+    # round the town and over the north shard, violet grass with its motes of light in drifts, standing stones in long
+    # alignments over it and rune stones lit among them; the library's ruins, flagstones blown with pages through the
+    # grass, colonnades and lengths of wall, shelves of books fallen and standing; the crystal gardens, the Colony's
+    # crystal grown in clumps and in beds, pools of aether; the alembic marsh, wet ground and pools, the alchemists'
+    # glassware and the Hollow's cauldrons lit among the reeds; the observatory heights, gravel and paving, crags, the
+    # brass of the stargazers and courts of the Aerie's star paving. (No green drifts on the gloam: tall grass, moss and
+    # flowers are grass with something on it, and each would be another ground with an inked edge round every drift.)
+    "arcane": {
+        "library": land("arcane", "the library's ruins", ground=STONE, patches=((PAGES, 9, 0.30), (GLOAM, 10, 0.32), (GRAVEL, 7, 0.06)),
+                        clump=(WALL, WALL), woods=0.05, grain=6,
+                        loose=((BOOKSHELF, 0.006), (RUINS, 0.004), (COLUMN, 0.003), (URN, 0.002), (STATUE, 0.001)),
+                        plots=(0.45, ((2, lambda s, w, h: P.colonnade(s, w, h, COLUMN, BOOKSHELF, PAGES, URN)),
+                                      (1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, RUINS, STONE, STATUE)))),
+                        stamps=((0.20, lambda s: P.wallbit(s, WALL, 3, 6, BOOKSHELF)), (0.10, lambda s: P.cluster(s, (BOOKSHELF, BOOKSHELF, RUINS))))),
+        "runes": land("arcane", "the rune fields", patches=((GLIMMER, 11, 0.40), (STONE, 7, 0.08)), woods=0.03, grain=9,
+                      loose=((STANDING_STONE, 0.003), (RUNE_STONE, 0.0015), (BUSH, 0.002), (ROCK, 0.002)),
+                      plots=(0.55, ((3, lambda s, w, h: P.orchard_plot(s, w, h, STANDING_STONE, GLIMMER, RUNE_STONE)),
+                                    (1, lambda s, w, h: P.hedged(s, w, h, GLIMMER, STANDING_STONE)))),
+                      stamps=((0.14, lambda s: P.ringlet(s, STANDING_STONE, RUNE_STONE, 3, 5)), (0.06, lambda s: P.outcrop(s, MOUNTAIN, 1.6, 2.8)))),
+        "crystals": land("arcane", "the crystal gardens", patches=((GLIMMER, 9, 0.45), (STONE, 6, 0.06)), clump=(CRYSTAL, BUSH),
+                         woods=0.18, grain=7, loose=((CRYSTAL, 0.008), (BUSH, 0.003)),
+                         plots=(0.40, ((2, lambda s, w, h: P.orchard_plot(s, w, h, CRYSTAL, GLIMMER, BUSH)),
+                                       (1, lambda s, w, h: P.hedged(s, w, h, GLIMMER, BUSH)))),
+                         stamps=((0.16, lambda s: P.copse(s, CRYSTAL, BUSH, 2.0, 3.0)), (0.10, lambda s: P.pond(s, AETHER, STONE, CRYSTAL, 2.0, 3.4)),
+                                 (0.08, lambda s: P.ringlet(s, CRYSTAL, RUNE_STONE, 3, 4)))),
+        "marsh": land("arcane", "the alembic marsh", ground=MARSH, patches=((GLOAM, 9, 0.30), (DIRT, 7, 0.12)), clump=(DEAD_TREE, BUSH),
+                      woods=0.08, grain=8, loose=((REEDS, 0.008), (ALEMBIC, 0.003), (CAULDRON, 0.0015), (STUMP, 0.003)),
+                      stamps=((0.44, lambda s: P.pond(s, WATER, None, REEDS, 2.0, 4.6, 0.35)),
+                              (0.12, lambda s: P.cluster(s, (ALEMBIC, CAULDRON, CRATES))), (0.06, lambda s: P.pond(s, AETHER, None, ALEMBIC, 1.8, 3.0, 0.3)))),
+        "heights": land("arcane", "the observatory heights", ground=GRAVEL, patches=((STONE, 9, 0.30), (GLOAM, 8, 0.22)),
+                        clump=(MOUNTAIN, MOUNTAIN), woods=0.14, grain=10, loose=((ROCK, 0.006), (TELESCOPE, 0.004), (RUNE_STONE, 0.001)),
+                        plots=(0.25, ((1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, TELESCOPE, STAR_PAVING, STATUE)),)),
+                        stamps=((0.16, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.4)), (0.12, lambda s: P.ringlet(s, TELESCOPE, None, 3, 4)))),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -1129,6 +1184,8 @@ MOBS = {
     # and a quest for one that runs asks for fifteen at the least)
     "blossom": dict(paddies=("Kappa", 3), groves=("Karakasa", 5), bamboo=("Tanuki", 5), shrines=("Kitsune", 4), springs=("Oni", 2)),
     "city": dict(stacks=("Bitmite", 5), strip=("Adbot", 4), greenbelt=("Mowbot", 4), reactor=("CoolantOoze", 3), docks=("Crusher", 2)),
+    "arcane": dict(library=("LivingTome", 5), runes=("Runeguard", 2), crystals=("Familiar", 4), marsh=("Homunculus", 4),
+                   heights=("ArcaneSentry", 3)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -1180,6 +1237,9 @@ GIVERS = {
                   ("shiro", "springs")),
     "metropolis": (("volta", "town"), ("dax", "town"), ("kodama", "town"), ("juniper", "greenbelt"), ("flux", "reactor"),
                    ("sal", "docks")),
+    # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller is written
+    # with the Reef's, which closes their ring (Escort.ringless until then)
+    "arcanum": (("vellum", "town"), ("ogham", "town"), ("hex", "crystals"), ("phial", "marsh"), ("azimuth", "heights")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1448,16 +1508,18 @@ ZONES = {
                 ((312, 326), (302, 290), (292, 252))),       # ...and one up from the west road into the mesas, to the Sky Arch
         wonders=(("sun_pyramid", 250, 467.5), ("sky_arch", 285.25, 244)),
         rivers=(dict(way=((640, 215), (652, 300), (650, 360), (560, 460), (478, 558)), tile=CRACKED_EARTH, walked=True, bridge=None),)),
-    # A headland in the sea: the temple city on its height, capes and terraces below
+    # A headland in the sea: the temple city on its height, capes and terraces below; its east coast a border since the
+    # Arcanum (2026-12-12, plans/mmo-bigger-world-zone-arcanum.md), a road east from the town to its gate
     "acropolis": dict(
         city=(420, 290), ways=("north", "west", "south", "east"), barrier="range",
         lobes=(("meadows", 420, 290, 205), ("groves", 110, 330, 150, 570, 110), ("hills", 620, 130, 105), ("hills", 650, 330, 65),
                ("ruins", 520, 520, 650, 640, 85), ("terraces", 320, 610, 115)),
-        seas=((720, 0, 720, 720, 60), (0, 720, 720, 720, 60)),
+        seas=((0, 720, 720, 720, 60),),
         # bluffs standing in the meadows below the city
         ridges=((502, 382, 22), (340, 362, 18), (318, 472, 22)),
         # (the north road swings west through the meadows' head and back to its gate: a minute and more from the town)
-        roads=((("city", "north"), (322, 150), ("gate", "north")), (("city", "west"), (200, 400), ("gate", "west"))),
+        roads=((("city", "north"), (322, 150), ("gate", "north")), (("city", "west"), (200, 400), ("gate", "west")),
+               (("city", "east"), (590, 385), ("gate", "east"))),
         trails=((("city", "south"), (400, 520), (320, 610)),
                 ((400, 520), (520, 520), (650, 640)),
                 (("city", "east"), (610, 260), (620, 130), (672, 72)),
@@ -1677,7 +1739,9 @@ ZONES = {
         wonders=(("nine_roof_pagoda", 537.25, 390.75), ("sea_gate", 612, 328)),
         rivers=(dict(way=((60, 290), (170, 325), (300, 300), (335, 190), (345, 70)), tile=WATER, reeds=True),)),
     # A night city on a grid of canals (plans/mmo-zones-6-metropolis.md): nine straight-edged blocks, three by three,
-    # canals forty wide between them and the harbour beyond on the east and the south (the open cell's sea). The
+    # canals forty wide between them and the harbour beyond on the east (and on the south, the open cell's sea, until the
+    # Arcanum was built there, 2026-12-12: the docks' last row runs to twelve of the layout's cells off that line now, and
+    # the south street on through them to its gate). The
     # middle block, the biggest, is the neon strip round the town; the eight round it are four districts of two
     # blocks each: the stacks west (where the Colony's road comes in), the green belt north (where the
     # Shogunate's does), the reactor park east, the docks south. Every way from one block to the next is a bridge,
@@ -1708,11 +1772,12 @@ ZONES = {
                ("rect", "reactor", 515, 335, 600, 435), ("rect", "reactor", 610, 335, 695, 435), ("rect", "reactor", 515, 445, 600, 521),
                ("rect", "reactor", 610, 445, 695, 521),
                ("rect", "docks", 210, 531, 300, 608), ("rect", "docks", 310, 531, 410, 608), ("rect", "docks", 420, 531, 505, 608),
-               ("rect", "docks", 515, 531, 600, 608), ("rect", "docks", 610, 531, 695, 608), ("rect", "docks", 210, 618, 300, 695),
-               ("rect", "docks", 310, 618, 410, 695), ("rect", "docks", 420, 618, 505, 695), ("rect", "docks", 515, 618, 600, 695),
-               ("rect", "docks", 610, 618, 695, 695)),
+               ("rect", "docks", 515, 531, 600, 608), ("rect", "docks", 610, 531, 695, 608), ("rect", "docks", 210, 618, 300, 708),
+               ("rect", "docks", 310, 618, 410, 708), ("rect", "docks", 420, 618, 505, 708), ("rect", "docks", 515, 618, 600, 708),
+               ("rect", "docks", 610, 618, 695, 708)),
         roads=((("city", "west"), (60, 385), (60, 400), ("gate", "west")),
-               (("city", "north"), (360, 167), (255, 167), ("gate", "north"))),
+               (("city", "north"), (360, 167), (255, 167), ("gate", "north")),
+               (("city", "south"), (360, 570), (255, 570), ("gate", "south"))),
         # a street down every column of blocks, and one across the second row, the town's and the sixth: a bridge
         # square over every canal on the way
         trails=(((60, 38), (60, 385)), ((60, 400), (60, 656)),
@@ -1720,7 +1785,7 @@ ZONES = {
                 ((255, 167), (255, 490)),           # ...the third column's, south off the north road to the Idol, in the
                                                     # strip's south-west block (walked down it, she is in sight whole ahead)
                 ((255, 570), (255, 656)),
-                ((360, 167), (360, 38)), (("city", "south"), (360, 656)),
+                ((360, 167), (360, 38)), (("city", "south"), (360, 690)),
                 ((462, 38), (462, 656)), ((557, 38), (557, 656)), ((652, 38), (652, 656)),
                 ((255, 167), (60, 167)), ((360, 167), (652, 167)),
                 (("city", "east"), (652, 385)),
@@ -1728,6 +1793,63 @@ ZONES = {
         # (the Sun Engine stands at the east street's end, where it meets the last column's: its walkway carries the
         # street's line on into its yard, and needs no spur)
         wonders=(("idol", 255, 498.75), ("sun_engine", 660.5, 385)),
+        rivers=()),
+    # A shattered disc (plans/mmo-bigger-world-zone-arcanum.md): a round country broken into five great shards drifted a
+    # little apart from the hub they broke from, the town on the hub, chasms of glowing aether between them (the zone's
+    # `sea`, flown over as water is) and every way over a chasm an arch of old stone. The hub and the north shard the
+    # rune fields, the north shard on the Metropolis's border; the west-north-west shard the library's ruins, on the
+    # Acropolis's; the east-north-east the alembic marsh, where the Reef's gate will be; the south-south-east the
+    # observatory heights and the south-south-west the crystal gardens, on the world's edge. Each shard is two arcs of
+    # lengths about the hub, an inner and an outer, and has a crack or two of aether in it (its grain, at four times the
+    # width); a ring of trail runs round all five a little past their middles, bridging each chasm between two. Its east
+    # road is written for the world as it will be, in two so the marsh's half is laid now, the rest left out until the
+    # Reef's gate is in GATES
+    "arcanum": dict(
+        city=(360, 360), ways=("north", "east", "south", "west"), barrier="sea", sea=(AETHER, AETHER),
+        lobes=(("runes", 360, 360, 110),
+               ("runes", 310, 185, 360, 178, 52), ("runes", 360, 178, 410, 185, 52),
+               ("runes", 256, 89, 360, 70, 58), ("runes", 360, 70, 464, 89, 58), ("runes", 240, 42, 470, 42, 30),
+               ("marsh", 511, 258, 533, 304, 52), ("marsh", 533, 304, 542, 354, 52),
+               ("marsh", 585, 177, 636, 270, 58), ("marsh", 636, 270, 650, 375, 58),
+               ("heights", 503, 472, 467, 507, 52), ("heights", 467, 507, 422, 531, 52),
+               ("heights", 603, 518, 530, 595, 58), ("heights", 530, 595, 435, 640, 58),
+               ("crystals", 298, 531, 253, 507, 52), ("crystals", 253, 507, 217, 472, 52),
+               ("crystals", 285, 640, 190, 595, 58), ("crystals", 190, 595, 117, 518, 58),
+               ("library", 178, 354, 187, 304, 52), ("library", 187, 304, 209, 258, 52),
+               ("library", 70, 375, 84, 270, 58), ("library", 84, 270, 135, 177, 58)),
+        # the cracks: one in from each shard's outer rim, one out from its inner
+        lakes=((AETHER, 414, 22, 402, 95, 6),
+               (AETHER, 704, 306, 625, 318, 6),
+               (AETHER, 518, 670, 482, 599, 6), (AETHER, 452, 449, 488, 484, 5),
+               (AETHER, 114, 606, 170, 550, 6), (AETHER, 304, 475, 282, 520, 5),
+               (AETHER, 50, 202, 121, 238, 6), (AETHER, 233, 342, 184, 335, 5)),
+        # crags crowned with crystal standing in the heights and the gardens
+        ridges=((566, 548, 20), (480, 618, 16), (250, 620, 18)),
+        roads=((("city", "north"), (322, 222), (290, 110), ("gate", "north")),
+               (("city", "west"), (215, 382), (110, 345), ("gate", "west")),
+               (("city", "east"), (505, 345), (600, 305)),
+               ((600, 305), ("gate", "east"))),
+        trails=(((360, 288), (396, 298), (422, 324), (432, 360), (422, 396), (396, 422), (360, 432), (324, 422), (298, 396),
+                 (288, 360), (298, 324), (324, 298), (360, 288)),                     # round the hub
+                (("city", "south"), (330, 452), (262, 520)),                       # out over an arch to the gardens
+                ((396, 422), (466, 512)),                                          # ...and to the heights
+                ((360, 120), (434, 132), (501, 166), (554, 219), (588, 286), (600, 360), (588, 434), (554, 501), (501, 554),
+                 (434, 588), (360, 600), (286, 588), (219, 554), (166, 501), (132, 434), (120, 360), (132, 286), (166, 219),
+                 (219, 166), (286, 132), (360, 120)),                              # the ring, round all five shards
+                ((600, 305), (665, 305), (700, 285)),                              # out to the marsh's rim
+                ((554, 219), (630, 150)),                                          # ...its north end
+                ((600, 360), (690, 372)),                                          # ...its east rim
+                ((501, 166), (452, 226), (470, 238)),                              # the north shard's inner corner
+                ((434, 132), (500, 60)),                                           # the north shard's ends
+                ((286, 132), (230, 55)),
+                ((272, 62), (420, 40), (468, 52)),                                 # ...and along its rim on the border
+                ((501, 554), (560, 600)),                                          # the heights' rim
+                ((588, 434), (650, 500)),                                          # ...its east end
+                ((434, 588), (440, 680)),                                          # ...its south
+                ((219, 554), (160, 600)),                                          # the gardens' rim
+                ((166, 501), (100, 540)),                                          # ...their west end
+                ((286, 588), (290, 670)),                                          # ...their south
+                ((166, 219), (110, 192), (62, 178))),                              # the library's north-west end, past its crack
         rivers=()),
 }
 
@@ -1747,6 +1869,8 @@ GATES = (
     ("aerie", "tundra", 560), ("aerie", "hollow", 480),
     ("archipelago", "shogunate", 410),
     ("colony", "metropolis", 400), ("shogunate", "metropolis", 255),
+    # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
+    ("metropolis", "arcanum", 255), ("acropolis", "arcanum", 330),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

@@ -11,8 +11,11 @@ import org.junit.Test
  */
 class PetTest {
   @Test def eachTownsShopSellsAPetOfItsOwn(): Unit = {
-    assertEquals("one a zone of the world", WorldRegistry.MmoZones.size, Pet.all.size)
-    assertEquals("every zone's town has one", WorldRegistry.MmoZones.toSet, Pet.all.map(_.town).toSet)
+    // (but a zone built in two halves, whose shop's pet comes with its second: WorldRegistry.MmoZonesAwaitingSights)
+    val whole = WorldRegistry.MmoZones.filterNot(WorldRegistry.MmoZonesAwaitingSights)
+    assertEquals("one a zone of the world", whole.size, Pet.all.size)
+    assertEquals("every zone's town has one", whole.toSet, Pet.all.map(_.town).toSet)
+    for (z <- WorldRegistry.MmoZonesAwaitingSights) assertNull(s"$z awaits its pet", Pet.soldIn(z))
     assertEquals("ids from one, in order", (1 to Pet.all.size).toSeq, Pet.all.map(_.id.toInt))
     assertEquals("keys of their own (the art's rows)", Pet.all.size, Pet.all.map(_.key).distinct.size)
     assertEquals("names of their own", Pet.all.size, Pet.all.map(_.name).distinct.size)

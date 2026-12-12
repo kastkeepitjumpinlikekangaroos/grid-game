@@ -36,10 +36,10 @@ class WorldRegistryTest {
   }
 
   @Test def everyZoneHasTwoAdventuresBeneathItsWonders(): Unit = {
-    // (design/mmo.md, *Adventures*: a zone each, beneath a wonder, named for its zone and its wonder's key)
-    assertEquals(WorldRegistry.MmoZones.size * 2, WorldRegistry.MmoAdventures.size)
-    for (zone <- WorldRegistry.MmoZones)
-      assertEquals(zone, 2, WorldRegistry.MmoAdventures.count(a => WorldRegistry.mmoAdventureZoneOf(a) == zone))
+    // (design/mmo.md, *Adventures*: a zone each, beneath a wonder, named for its zone and its wonder's key; a zone built
+    // in two halves has its two with its second: aZoneAwaitingItsSightsIsAZoneOfTheWorldWithNoAdventuresYet)
+    assertEquals(WorldRegistry.MmoZones.count(z => !WorldRegistry.MmoZonesAwaitingSights.contains(z)) * 2,
+      WorldRegistry.MmoAdventures.size)
     for (a <- WorldRegistry.MmoAdventures) {
       val zone = WorldRegistry.mmoAdventureZoneOf(a)
       val wonder = WorldRegistry.mmoAdventureWonderOf(a)
@@ -122,8 +122,14 @@ class WorldRegistryTest {
     assertEquals("metropolis", WorldRegistry.mmoNeighbour("colony", "east"))
     assertEquals("colony", WorldRegistry.mmoNeighbour("metropolis", "west"))
     assertNull(WorldRegistry.mmoNeighbour("metropolis", "east"))
-    assertNull(WorldRegistry.mmoNeighbour("metropolis", "south"))
-    assertNull(WorldRegistry.mmoNeighbour("acropolis", "east"))
+    // the Arcanum in the grid's empty cell (2026-12-12): the Metropolis's south and the Acropolis's east are borders now
+    assertEquals((3, 2), WorldRegistry.mmoZoneCell("arcanum"))
+    assertEquals("arcanum", WorldRegistry.mmoNeighbour("metropolis", "south"))
+    assertEquals("metropolis", WorldRegistry.mmoNeighbour("arcanum", "north"))
+    assertEquals("arcanum", WorldRegistry.mmoNeighbour("acropolis", "east"))
+    assertEquals("acropolis", WorldRegistry.mmoNeighbour("arcanum", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("arcanum", "east"))
+    assertNull(WorldRegistry.mmoNeighbour("arcanum", "south"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -134,6 +140,19 @@ class WorldRegistryTest {
     assertNull(WorldRegistry.mmoNeighbour("citadel_tavern", "north"))
     assertNull(WorldRegistry.mmoNeighbour("citadel", "up"))
     assertNull(WorldRegistry.mmoNeighbour(null, "north"))
+  }
+
+  @Test def aZoneAwaitingItsSightsIsAZoneOfTheWorldWithNoAdventuresYet(): Unit = {
+    // A zone built in two halves (plans/mmo-bigger-world-8-zones.md) waits here between them: a zone of the world with its
+    // insides, and nothing beneath wonders it hasn't got yet; the second half takes it out with its adventures
+    for (zone <- WorldRegistry.MmoZonesAwaitingSights) {
+      assertTrue(s"$zone is a zone of the world", WorldRegistry.MmoZones.contains(zone))
+      for (b <- WorldRegistry.MmoBuildings) assertTrue(s"$zone has its $b", WorldRegistry.MmoInteriors.contains(s"${zone}_$b"))
+      assertEquals(s"$zone has no adventures yet", Nil, WorldRegistry.MmoAdventures.filter(a => WorldRegistry.mmoAdventureZoneOf(a) == zone))
+    }
+    // ...and every other zone has its two
+    for (zone <- WorldRegistry.MmoZones.filterNot(WorldRegistry.MmoZonesAwaitingSights))
+      assertEquals(zone, 2, WorldRegistry.MmoAdventures.count(a => WorldRegistry.mmoAdventureZoneOf(a) == zone))
   }
 
   @Test def aCrossingNamesEveryZoneByANumberThatFitsItsByte(): Unit = {
@@ -173,6 +192,10 @@ class WorldRegistryTest {
       assertTrue(s"$zone after the nine's insides", i >= 36)
       assertEquals(s"$zone, then its insides", WorldRegistry.MmoBuildings.map(b => s"${zone}_$b"), WorldRegistry.MmoAllZones.slice(i + 1, i + 4))
     }
+    // The first zone added after the fourteen's adventures, the Arcanum, and its insides: the numbers they were given,
+    // never to move (its two adventures come after them, at 88 and 89, once its wonders are: plans/mmo-bigger-world-8-zones.md)
+    for ((zone, i) <- Seq("arcanum", "arcanum_shop", "arcanum_tavern", "arcanum_bank").zipWithIndex)
+      assertEquals(zone, 84 + i, WorldRegistry.mmoZoneIndex(zone))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

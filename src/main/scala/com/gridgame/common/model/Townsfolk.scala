@@ -104,12 +104,17 @@ object Townsfolk {
     // Shogunate's, the far east's, the Samurai's above all, with the castle town's rogue, musician, cook and smith; the
     // Metropolis's, the future's scientists and its strange ones, whom the Colony's pilots and mechanics left out (every
     // one of them throws from across the street, so the Shapeshifter is its one who strikes from beside, where the
-    // Mech Pilot would have been)
+    // Mech Pilot would have been); and since the world was four times as wide, the Arcanum's, the casters who had no
+    // ground of their own (the Enchantress, the Runesmith and the Alchemist are the Wildwood's, the Cinderlands' and the
+    // Archipelago's too, the Astronomer the Acropolis's, the Chronomancer the Metropolis's), every one of them throwing
+    // from across the street, so the Shapeshifter, a transmuter, is its one who strikes from beside, where the
+    // Inquisitor would have been, as the Metropolis's is
     "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist),
     "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle),
     "aerie" -> Seq(Stormcaller, Cloudrunner, Windwalker, Valkyrie, Griffin, Harpy, Hawk, Raptor),
     "shogunate" -> Seq(Samurai, Yokai, Assassin, Monk, Rogue, Musician, Chef, Blacksmith),
-    "metropolis" -> Seq(Tesla, Glitcher, Photon, Graviton, Nanoswarm, Chronomancer, Voidwalker, Shapeshifter)
+    "metropolis" -> Seq(Tesla, Glitcher, Photon, Graviton, Nanoswarm, Chronomancer, Voidwalker, Shapeshifter),
+    "arcanum" -> Seq(Warlock, Enchantress, Runesmith, Alchemist, Puppeteer, Astronomer, Chronomancer, Shapeshifter)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

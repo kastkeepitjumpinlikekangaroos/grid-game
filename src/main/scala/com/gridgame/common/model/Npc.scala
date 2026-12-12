@@ -253,7 +253,15 @@ object NpcDef {
     NpcDef(110, "kage", "Kage", "Master of the Teahouse", "shogunate_tavern", Shadowfiend, Tavern.Building,
       "The tea is for the monks. You look like you want a beer."),
     NpcDef(111, "lumen", "Lumen", "Noodle-Bar Cook", "metropolis_tavern", Photon, Tavern.Building,
-      "Noodles are off. The beer is cold and the lights are bright.")
+      "Noodles are off. The beer is cold and the lights are bright."),
+    // Each zone added since the keepers (plans/mmo-bigger-world-8-zones.md), its people in a row from 112. The Arcanum's
+    // five; its traveller is written with the Reef's, which closes their ring (Escort.ringless), and its shopkeeper and
+    // barkeep follow (plans/mmo-bigger-world-zone-arcanum.md, half b)
+    NpcDef(112, "vellum", "Archivist Vellum", "Keeper of the Collegium's Library", "arcanum", Enchantress),
+    NpcDef(113, "ogham", "Master Ogham", "Warden of the Rune Fields", "arcanum", Runesmith),
+    NpcDef(114, "hex", "Hex", "Warlock, Third Year", "arcanum", Warlock),
+    NpcDef(115, "phial", "Mistress Phial", "Alchemist of the Marsh", "arcanum", Alchemist),
+    NpcDef(116, "azimuth", "Azimuth", "Stargazer of the Heights", "arcanum", Astronomer)
   )
 
   private val byId: Array[NpcDef] = all.toArray

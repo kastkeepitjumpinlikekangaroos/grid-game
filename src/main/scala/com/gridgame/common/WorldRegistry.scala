@@ -61,7 +61,18 @@ object WorldRegistry {
    * have moved every adventure's place, which a CROSSING names it by. (A def: read as the object is made, before
    * the vals below it.)
    */
-  private def zonesSinceTheAdventures: Seq[String] = Seq()
+  private def zonesSinceTheAdventures: Seq[String] = Seq("arcanum")
+
+  /**
+   * The zones added in two halves (plans/mmo-bigger-world-8-zones.md: a zone's ground and its people, then its sights and
+   * its services) whose second half is still to come: such a zone has its ground, its town, its buildings' insides, its
+   * mobs, its quest givers and its townsfolk, and not yet its two wonders (nor the adventures beneath them), its curios,
+   * its shopkeeper, its barkeep or its shop's pet. The tests that hold every zone to having those pass over a zone here
+   * and hold it to having none of them; the half that builds them takes it out, as the zone that closes a ring of
+   * travellers empties `Escort.ringless`. Empty while every zone is whole. (The Arcanum since 2026-12-12, row 8a; row 8b
+   * empties it.)
+   */
+  val MmoZonesAwaitingSights: Set[String] = Set("arcanum")
 
   /** The adventures of the zones `of` says yes to, by their zones' names, in [[adventureList]]'s order. */
   private def adventuresOf(of: String => Boolean): Seq[String] =
@@ -150,7 +161,8 @@ object WorldRegistry {
     "necropolis" -> (0, 1), "citadel" -> (1, 1), "colony" -> (2, 1),
     "cinderlands" -> (0, 2), "dunes" -> (1, 2), "acropolis" -> (2, 2),
     // each zone added since: its cell
-    "hollow" -> (-1, 1), "tangle" -> (-1, 2), "aerie" -> (-1, 0), "shogunate" -> (3, 0), "metropolis" -> (3, 1)
+    "hollow" -> (-1, 1), "tangle" -> (-1, 2), "aerie" -> (-1, 0), "shogunate" -> (3, 0), "metropolis" -> (3, 1),
+    "arcanum" -> (3, 2)
   )
 
   private val byCell: Map[(Int, Int), String] = cells.map(_.swap)
@@ -219,7 +231,8 @@ object WorldRegistry {
     "tangle_shop" -> "The Floating Market", "tangle_tavern" -> "The Croaking Frog", "tangle_bank" -> "The Sunken Hoard",
     "aerie_shop" -> "The Fletcher's Loft", "aerie_tavern" -> "The Thunderhead", "aerie_bank" -> "The Sky Vault",
     "shogunate_shop" -> "The Lantern Market", "shogunate_tavern" -> "The Jade Teahouse", "shogunate_bank" -> "The Rice Exchange",
-    "metropolis_shop" -> "Byte and Bolt", "metropolis_tavern" -> "The Neon Noodle", "metropolis_bank" -> "The Data Vault"
+    "metropolis_shop" -> "Byte and Bolt", "metropolis_tavern" -> "The Neon Noodle", "metropolis_bank" -> "The Data Vault",
+    "arcanum_shop" -> "The Apothecary", "arcanum_tavern" -> "The Spilt Inkwell", "arcanum_bank" -> "The Vault Below"
   )
 
   /** Each zone's region by the name its map gives it, which the HUD letters as it is entered: what a
@@ -244,6 +257,7 @@ object WorldRegistry {
     case "aerie" => "The Aerie"
     case "shogunate" => "The Shogunate"
     case "metropolis" => "The Metropolis"
+    case "arcanum" => "The Arcanum"
     case other => other
   })
 

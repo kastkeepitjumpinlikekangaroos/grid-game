@@ -8,8 +8,9 @@ was built on 2026-11-16 as a first version to try out (the capacity research bef
 lets it hold a thousand and more rather than a match's worth (*How many it holds*). Since 2026-11-22
 it is **zones joined by gates** (nine, ten since the Hollow came west of the Necropolis on
 2026-11-27, eleven since the Tangle came south of it and twelve since the Aerie came north of it, the same
-day, thirteen since the Shogunate came east of the Archipelago, the next, and fourteen since the Metropolis came
-south of it, the same day), each played on a zone server of its own (*Cut into zones*,
+day, thirteen since the Shogunate came east of the Archipelago, the next, fourteen since the Metropolis came
+south of it, the same day, and fifteen since the Arcanum came into the grid's empty cell south of that, 2026-12-12),
+each played on a zone server of its own (*Cut into zones*,
 *Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
 and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
 (*Copies of a zone*), so the world holds as many as its zone servers have room for. Since 2026-11-24
@@ -49,13 +50,14 @@ in waves. A match is told as it always was: none of this is a match's.
 
 14,460 cells by 8,700, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
 *The MMO's world*) and written as its zones, a map each (*Cut into zones*): no map is all of it.
-Fourteen zones on a grid of blocks 2,880 cells across (**four times as wide as they were until
+Fifteen zones on a grid of blocks 2,880 cells across (**four times as wide as they were until
 2026-12-11**, when a block was 720 and the world 3,660 by 2,220: *Four times as wide*, below), five columns by three rows (the nine
-on three by three, west of them the Aerie, the Hollow and the Tangle, and east of them the Shogunate and the
-Metropolis, the cell south of that the sea: a grid that grows, cells of it left empty, *The grid*, below), **each a
+on three by three, west of them the Aerie, the Hollow and the Tangle, and east of them the Shogunate, the
+Metropolis and the Arcanum, every cell of the grid a zone since the Arcanum: a grid that grows, a cell of it left empty
+until its zone comes, *The grid*, below), **each a
 shape of its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
 valleys, a delta, a spiral of peaks in a sea of cloud, a fan of peninsulas under a mountain, a grid of straight-edged
-city blocks on canals), its region (the ground of a theme of characters, its town) somewhere in it and not always
+city blocks on canals, a disc broken into shards over chasms of aether), its region (the ground of a theme of characters, its town) somewhere in it and not always
 in the middle, its wilds several lands that look nothing like one another, and whatever of its block
 is not its ground the sea (the Aerie's of cloud) or the range that closes it in. A border runs between every two blocks, with
 a gatehouse at the end of a long pass where the road between them crosses it, and the sea lies all
@@ -69,7 +71,7 @@ is drawn from the zones laid out by that.
 |---|---|---|---|---|---|
 | **north** | The Aerie (`clouds`) | The Tundra (`snow`) | The Wildwood (`sky`) | The Archipelago (`sea`) | The Shogunate (`blossom`) |
 | **middle** | The Hollow (`dusk`) | The Necropolis (`night`) | **The Citadel** (the hub, `sky`) | The Colony (`space`) | The Metropolis (`cityscape`) |
-| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) | the sea |
+| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) | The Arcanum (`arcane`) |
 
 - **Six are the large maps' own arenas**, made by the same generators, each with a rim of its own
   border round it (the forest, the sea, the pines, the moat of lava, the cemetery's wall, the
@@ -155,6 +157,20 @@ is drawn from the zones laid out by that.
     teal plate before it, containers and crates at its end. Elsewhere small towers on the asphalt, a sign against
     each, and masts. Steel is laid there only square to the grid (scripts/CLAUDE.md, *What the Metropolis's
     taught*).
+  - **The Arcanum** (2026-12-12, plans/mmo-bigger-world-zone-arcanum.md) is the casters' who had no ground of their
+    own (the Warlock's, the Enchantress's, the Runesmith's, the Alchemist's, the Puppeteer's, the Astronomer's, the
+    Chronomancer's, and the Shapeshifter's, a transmuter, its one who strikes from beside; never the Wizard's): **the Collegium**, a college of mages on the hub its country
+    broke from, pale stone under slate inside a balustrade of marble, crystal growing in the green beyond it. Its
+    four ways meet in **the quadrangle**, a square court of the Aerie's star paving with lawns of violet grass in its
+    corners, a ring of rune stones at its heart and a cloister of columns along two sides. Up the screen to the
+    north-east **the tower with no top**, a round tower of marble broken off short with its rubble round its foot, and
+    the hall at its foot the bank (the Vault Below), and beside it the stargazers' college, a hall and two wings round a
+    court with a telescope in it. Down the screen to the south-west **the refectory**, a long hall with a wing at
+    either end round a court, the tavern (the Spilt Inkwell), and the masters' houses in rows below it. To the
+    south-east **the apothecaries' rows**, small houses along lanes with alchemists' glassware in their yards, one of
+    them the shop (the Apothecary). To the north-west **the scriptorium**, four small halls each round a court strewn
+    with pages, a shelf of books in each. Rune stones light its ways (half a zone's first: its shopkeeper, its barkeep
+    and its shop's pet come with its second, *Shops*).
 - **A region is entered by its ways in**: a way nine cells wide through its rim on each side its
   zone's layout says (`ways`: three or four of them; seven planks over the Archipelago's sea and the
   Tangle's lagoon, a deck seven wide over the Colony's open space, a drawbridge over the Citadel's moat,
@@ -184,6 +200,7 @@ is drawn from the zones laid out by that.
   | The Hollow | two hollows and the gorge between them: a ridge of maples and crags across its middle, the road and the river through it together; north of it the town's pumpkin fields (running on down the border with the Necropolis) and the russet wood, south of it the moors round a tarn and the manor grounds, the briars down the west side by the hill path round the ridge; the sea west | north-east, in its fields |
   | The Shogunate | a folding fan: the town at its pivot, south-west of the middle, under the mountain that fills the block's south-west corner (the range one mass there behind a fringe of bamboo, rising in levels to snow, gullies of bamboo and pine in it), and four long peninsulas spreading from it into the sea, an inlet between each two: the bamboo forest north, the paddies north-east and on round the north coast, the shrine steps east, the hot springs south-east under the southern crags; at their tips a trail goes from one to the next over three long red bridges, the zone's own sight and its own fight (each tip has a horn of land toward the next one's, so a bridge is fifty to ninety cells, a bridge's length, where the inlet behind it is three hundred wide); the blossom groves round the town; the sea north and east, and south the Metropolis, across a border | at the pivot, under the mountain |
   | The Metropolis | a grid of straight-edged blocks on canals, the one zone laid out square (`straight`): seven columns of blocks by seven rows (three by three until the zone was made four times as wide: a block and a canal are the size they were, three to four hundred cells and forty, and there are forty-nine blocks where there were nine), the strip the nine in the middle, the town in the middle one of those, the stacks the two west columns from the strip's row down, the green belt the two north rows west of the reactor park, the reactor park the two east columns down to the strip's last row, the docks the two south rows east of the stacks; each block's edge a quay of steel exactly three cells wide, the canals between them forty wide and the sea round them, every way across a canal a bridge square to it; a street down every column and across three of the rows, straight, turning square at their corners; the sea east and south | in the middle block |
+  | The Arcanum | a shattered disc: a round country broken into five great shards drifted a little apart from the hub they broke from, the town on the hub, chasms of glowing aether between them (the zone's sea, flown over as water is) and every way over a chasm an arch of old flagstones; each shard a curved slab of two arcs about the hub with a crack of aether in from its rim, a ring of trail round all five a little past their middles bridging each chasm between two, the hub and the north shard the rune fields, the library's ruins on the west-north-west shard by the Acropolis's gate, the alembic marsh east-north-east where the Reef's gate will be, the observatory heights and the crystal gardens south on the world's edge | in the middle, on the hub |
   | The Aerie | a spiral: the town on the summit in the middle, and one arm of ridge leaving it north as a causeway and going round it nearly twice (once, until the zone was made four times as wide: the arm is three hundred cells wide, about what it was, and goes on): the first winding west, south and east and stopping short of the causeway (the star court, then the eyries), a causeway out from its end to the second, which goes north, west, south and east again (the windswept steps, then the high meadows), and outside that, south and east, a third arc of the meadows with both its gates off it; a moat of cloud fifty cells wide, more or less, between each winding and the next all the way (flown over, as water is: each shoots at the next across it); four islands of dark slate in a chain across the north-east, a bridge from each to the next and one back to the second winding (the storm fields); both roads leave the town straight over the three moats by a short bridge each, the trail goes the long way round; the cloud west and north, all round the world's edge | on the summit, in the middle |
 
   Each is **larger than it was**: its block was 720 cells across from 2026-11-26, where it had been 480
@@ -220,6 +237,7 @@ is drawn from the zones laid out by that.
   | The Aerie | the high meadows (alpine grass, long grass and flowers in drifts, tarns, copses of pine, rings of standing stones, sheepfolds behind fences), the windswept steps (pale gravel and paving-stone, a little grass in the lee of things, crags in clumps, rings of standing stones hung with banners), the eyries (brown earth and gravel, crags, the rocs' nests in twos and threes with bones about them), the storm fields (dark slate, the space arenas' violet glass standing on it in clumps, rings of lightning rods, pools of rain), the star court (flagstones through grass, colonnades round floors of midnight paving set with stars, columns standing and fallen, crystals, statues, lengths of marble wall) |
   | The Shogunate | the paddies (plots of standing water with rice in rows over nine tenths of it, lanes of grass between, haystacks, a scarecrow), the blossom groves (grass strewn with fallen petals under cherries in clumps and in orchards, koi ponds edged in sand, rings of stone lanterns), the bamboo forest (bamboo nearly half of it, fallen leaves and moss under it, a lantern and a rock in its clearings), the shrine steps (paving and moss in drifts over the grass, red maples, walks of torii with stone lanterns between them and statues), the hot springs (gravel with old snow lying on it, grass in patches, pools among rocks everywhere, pines and the odd maple) |
   | The Metropolis | the neon strip (wet asphalt worn through to flagstones and cobbles here and there, shop blocks with signs on their faces and a vending machine at their corners on pavements of steel, plazas of steel and lit glass, signs and vending machines standing loose), the stacks (the space maps' teal deck patched with asphalt, server racks in long rows, cooling pools, landing pads), the green belt (lawn in flower and long grass, worn bare in places, trees in rows, flower beds behind hedges, ponds in stone rims), the reactor park (asphalt and teal plate and bare earth, pools of glowing coolant, plasma cores, lengths of force field, rings of masts round a core), the docks (flagstones with asphalt and cobbles over them, containers stacked in ragged clumps, crates, a crash site, puddles) |
+  | The Arcanum | the rune fields (violet grass with motes of light in it, standing stones in long alignments over it and rune stones lit among them, rings of stones), the library's ruins (flagstones blown with pages through the grass, colonnades, lengths of wall, shelves of books standing and fallen), the crystal gardens (crystal grown in clumps and in beds, pools of aether), the alembic marsh (wet ground and pools in reeds, alchemists' glassware and cauldrons lit among them, dead trees), the observatory heights (gravel and paving, crags, the stargazers' brass, courts of star paving) |
   | The Hollow | the pumpkin fields (plots of pumpkins in rows on dark soil, a scarecrow to a plot, ploughland, haystacks), the russet wood (maples, the floor under them fallen leaves, stumps, toadstools, a lantern on a post), the moors (heather and gravel over the grass, tarns in reeds, rings of standing stones, tors), the manor grounds (gravel walks, clipped hedges, graves behind black iron, colonnades, statues and urns, lengths of garden wall), the briars (wet ground, thorns and bare trees, pools in reeds, a cauldron bubbling green here and there) |
 
   **A land is told from the next by what a screen of it shows**: its ground where the biome has
@@ -310,6 +328,7 @@ is drawn from the zones laid out by that.
     | The Aerie | (east and south) | 1:13 | 294 |
     | The Shogunate | (west and south) | 1:11 | 389 |
     | The Metropolis | (west and north) | 1:10 | 352 |
+    | The Arcanum | (two gates, north and west) | 1:07 | 378 |
 
   - **Where a zone's feel is the grain of its shape, the grain is the size it was and there is more of it**
     (the orchestrator's reading of "the style and feel ... is pretty decent right now", held to): the
@@ -449,7 +468,18 @@ is drawn from the zones laid out by that.
   mountain, written with it and left out till now), so both were made again, their camps and places where their
   own hash now puts them (two of their quests ask for anew: *Quests*); every other zone kept its own ground cell
   for cell, the Acropolis's, the Archipelago's and the Citadel's aprons taking the change in. The grid is
-  still five columns by three rows, the one cell south of the Metropolis the sea.
+  still five columns by three rows, the one cell south of the Metropolis the sea. **The Arcanum** (2026-12-12,
+  plans/mmo-bigger-world-8-zones.md, the first of four zones added to the world made four times as wide) is that cell,
+  column 3, row 2, south of the Metropolis and east of the Acropolis, the world's edge south and east of it (east
+  until the Reef, a sixth column's, is built). The Metropolis's south and the Acropolis's east became borders with
+  gates in them (the Metropolis's south street on along the sixth row and down the third column through its docks,
+  whose last row runs to twelve of the layout's cells off the line now; the Acropolis's sea on its east given up for
+  a road east from its town through its hills), so both were made again throughout; every other zone kept its own
+  ground cell for cell, those whose aprons show either taking the change in. It was built in two halves (its ground
+  and its people, then its sights and its services), and between them it is in `WorldRegistry.MmoZonesAwaitingSights`:
+  a zone of the world with its town, insides, mobs, quests and townsfolk and no wonders, curios, adventures,
+  shopkeeper, barkeep or pet yet, which the tests that hold every zone to those pass over and hold it to having none.
+  With it every cell of the five columns by three rows is a zone.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`), each zone of it: spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
   nothing of any size behind a way under five).
@@ -1043,9 +1073,9 @@ slow and hitting very hard, some quick and hitting lightly, "to give players a c
 nothing for killing one, yet. And 2026-11-26, once each zone was a shape of five lands: "different
 mobs in each sub region of each zone", so a zone's one mob became five, one to a land).
 
-- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 181, the
+- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 186, the
   Hollow's 157 to 161, the Tangle's 162 to 166, the Aerie's 167 to 171, the Shogunate's 172 to 176, the
-  Metropolis's 177 to 181;
+  Metropolis's 177 to 181, the Arcanum's 182 to 186;
   `CharacterDef.mobs`): it has a sheet, health, a pace and a primary attack as every character has,
   and in its zone's match it is a `Player` in the registry, as a lobby's bot is. So everything a match
   does to a player it does to a mob with nothing written for it: it is told to whoever is in sight
@@ -1056,7 +1086,7 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   (`Mob.id`, `Mob.is`: `TeamAssignment.isBot` holds for it too, so it picks nothing up and is saved in
   no results). What is a mob's own is its `MobTraits` (how near it lets anyone come, how long between
   its blows, how near it stands to strike) and the rules below (`Mob`; the server's `game/Mobs`).
-- **One for each land of each zone, seventy in all, of two kinds** (which land a mob lives in is
+- **One for each land of each zone, seventy-five in all, of two kinds** (which land a mob lives in is
   the map's to say: `scripts/generate_realm.py`, `MOBS`, a mob and how many to a camp for each of a
   biome's five lands; what a mob is, is `Mobs.scala`'s). A zone's five lands are fought five ways:
   every zone has some that lumber and some that run, and most have one that shoots. Each has a quest
@@ -1135,12 +1165,17 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   | | the green belt | Mowbot | runs | 70 | 0.90 | claws, 11 | 4 | 9 |
   | | the reactor park | Coolant Ooze | lumbers | 180 | 0.38 | a bite, 42, and a poison of 12 | 3 | 26 |
   | | the docks | Crusher | lumbers | 240 | 0.34 | a smash, 48 | 2 | 34 |
+  | The Arcanum | the library's ruins | Living Tome | runs | 40 | 0.88 | a bite, 10 | 5 | 6 |
+  | | the rune fields | Runeguard | lumbers | 260 | 0.32 | a stone fist, 54 | 2 | 37 |
+  | | the crystal gardens | Familiar | shoots | 45 | 0.88 | a ghost light (witchfire, in its own violet) from up to six cells, 9 | 4 | 6 |
+  | | the alembic marsh | Homunculus | shoots | 55 | 0.86 | spores (a puff of reagent) from up to five cells, 6, and a poison of 6 | 4 | 7 |
+  | | the observatory heights | Arcane Sentry | lumbers | 200 | 0.36 | a fire smash (arcane fire, in its own violet), 44, and a burn of 12 | 3 | 29 |
 
-  **The ones that lumber** (twenty-nine) walk at a little over a third of a player's pace and one blow of
+  **The ones that lumber** (thirty-one) walk at a little over a third of a player's pace and one blow of
   theirs is most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and
-  nobody stands and trades with one for long. **The ones that run** (forty-one) keep up with a
+  nobody stands and trades with one for long. **The ones that run** (forty-four) keep up with a
   fighter and nearly with a ranged character, and bite for little every second or so, in fours and
-  fives: they can't simply be walked away from, and each dies to a blow or two. **Thirteen of those
+  fives: they can't simply be walked away from, and each dies to a blow or two. **Fifteen of those
   shoot**: they stop a few cells off (`MobTraits.standOffCells`, 3.5 to 4.5) and throw something that
   flies five to seven cells and no further, most of it slow enough to be stepped out of, so they are
   fought by closing with them or from past their reach. No hit is over 55, as for the roster
@@ -1148,7 +1183,7 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   `MobRosterTest` holds the two kinds to their bands, and the ones that shoot to their reach.
 - **A blow is a type the roster throws already**, its flight and its look, made with a damage of its
   own (`Mobs.variants`), so it is drawn, heard and judged as any attack is. **Mobs that strike alike
-  share one** (twenty-three blows among the seventy: a nip, a bite, claws, a gore, a peck, a
+  share one** (twenty-three blows among the seventy-five: a nip, a bite, claws, a gore, a peck, a
   smash, a chomp...; `ProjectileType.MOB_*`), named for what it is and not whose: a projectile
   type's id is a byte, 232 of the 256 are taken, and a blow each would have left two (my call,
   2026-11-26; until then each of the nine had its own). Never across the two kinds: a blow is light
@@ -1295,7 +1330,7 @@ simple, to be built on). And since 2026-11-27, once each of a zone's lands had a
 for every one of them (the owner: "more NPCs which give you quests to kill them. Some of these NPCs can
 be spread around the world rather than in the city for the zone").
 
-- **Seventy people, five a zone, one for each of its lands' mobs, each with one quest**
+- **Seventy-five people, five a zone, one for each of its lands' mobs, each with one quest**
   (`common/model`: `NpcDef.all`, `QuestDef.all`; `QuestTest` holds them to it): two in the zone's town
   and three out in its wilds, each in the land whose mob they ask for (my picks throughout: who they
   are, where each of a zone's five stands, what they say, and how many each asks for). Beside the town's
@@ -1373,6 +1408,11 @@ be spread around the world rather than in the city for the zone").
   | | Juniper, Groundskeeper | the green belt | Keep Off the Grass | 29 Mowbots (of 44) | 260 |
   | | Doctor Flux, Reactor Physicist | the reactor park | Spill Response | 22 Coolant Oozes (of 30) | 570 |
   | | Big Sal, Dockmaster | the docks | Heavy Lifting | 14 Crushers (of 20) | 480 |
+  | The Arcanum | Archivist Vellum, Keeper of the Collegium's Library | the town, in its quadrangle's ring of rune stones | Long Overdue | 40 Living Tomes (of the library's ruins' 645) | 240 |
+  | | Master Ogham, Warden of the Rune Fields | the town, beside them | Stones That Walk | 12 Runeguards (of the rune fields' 436) | 440 |
+  | | Hex, Warlock, Third Year | the crystal gardens | Feral Familiars | 24 Familiars (of 464) | 140 |
+  | | Mistress Phial, Alchemist of the Marsh | the alembic marsh | A Spoiled Batch | 24 Homunculi (of 528) | 170 |
+  | | Azimuth, Stargazer of the Heights | the observatory heights | Eyes Everywhere | 14 Arcane Sentries (of 330) | 410 |
 
   The Necropolis's counts of its lands are as its making again put them (2026-11-27, *The grid*): the
   burial fields' Skeletons twenty where they are now twenty-four, and Brother Anselm asking for sixteen
@@ -1398,7 +1438,8 @@ be spread around the world rather than in the city for the zone").
   eighteen (Shiro twelve, from ten, paying 400, not 330). The Metropolis's own five were fitted to its camps on
   its first whole run (the plan had 45 Bitmites, 15 Adbots, 24 Mowbots, 12 Coolant Oozes and 8 Crushers: the
   stacks hold six camps of five, the strip round the town six of four, the green belt ten of four, the reactor
-  park eleven of three, the docks ten of two).
+  park eleven of three, the docks ten of two). The Arcanum's, the first zone made four times as wide (2026-12-12), ask what a zone's quests ask (the runners by
+  the dozen, the ones that lumber by the handful) of lands that hold hundreds: its counts are its first whole run's.
 
   **Each quest is for one land's mob, and its giver's words say which land** (`QuestDef`: a mob and a
   count; the land is the map's, *Mobs*), since "out past the trail" is no longer enough to find them
@@ -1609,7 +1650,10 @@ fighting over trying to escort the character which is fun".
   had no traveller and took nobody home. The Metropolis came the same day and wrote both: Meridian, whose city
   will be there by the time they arrive (he is nearly sure), and Kodama, the spirit of a paper lantern (the
   Yokai's look) who followed one light south out of the Shogunate and found ten thousand, every one humming,
-  home to the Shogunate, one gate north. It is empty again, every ring whole, and there is nobody left to come.
+  home to the Shogunate, one gate north. It was empty again, every ring whole, until the Arcanum (2026-12-12), whose
+  ring is with the Reef's east of it (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller waits in the Reef's
+  town and the Reef's in the Arcanum's, so neither can be written until the Reef is built, which writes both; until
+  then the Arcanum is in `Escort.ringless`, has no traveller and takes nobody home.
 
   The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
   more of them. **An escort pays 300 a gate between where its traveller waits and home**
@@ -1619,7 +1663,7 @@ fighting over trying to escort the character which is fun".
   then; it is about three minutes now (a town is 1:06 to 1:54 from its nearest gate by road, and the
   next town as far from the other side: *Four times as wide*), and a home two gates off, six and a half
   with a zone to cross between. **What it is set against is what the same minutes bring in questing**:
-  the seventy quests pay 80 to 870 (250 at the middle) and their kills drop as much again, over a minute
+  the seventy-five quests pay 80 to 870 (250 at the middle) and their kills drop as much again, over a minute
   and a half to sixteen minutes each, which comes to about a hundred gold a minute for all of them
   together (60 to 270 by quest). So three minutes with someone to keep alive pay 300, and six and a half
   600: what hunting pays, not more, since an escort can be walked round its ring of towns without a
@@ -2011,6 +2055,7 @@ still happen").
   | The Aerie | the Stormcaller, the Cloudrunner, the Windwalker, the Valkyrie, the Griffin, the Harpy, the Hawk, the Raptor |
   | The Shogunate | the Samurai, the Yokai, the Assassin, the Monk, the Rogue, the Musician, the Chef, the Blacksmith |
   | The Metropolis | the Tesla, the Glitcher, the Photon, the Graviton, the Nanoswarm, the Chronomancer, the Voidwalker, the Shapeshifter |
+  | The Arcanum | the Warlock, the Enchantress, the Runesmith, the Alchemist, the Puppeteer, the Astronomer, the Chronomancer, the Shapeshifter |
 
 - **Twenty-four a town, spread over it** (`Townsfolk.ToATown`; one to every 400 cells of its open
   ground at the most, `Towns.CellsEach`): each on open ground with open ground all round it, six cells
@@ -2117,12 +2162,14 @@ nine, the seven that are arenas getting buildings of their own).
   | The Aerie | The Fletcher's Loft | The Thunderhead | The Sky Vault |
   | The Shogunate | The Lantern Market | The Jade Teahouse | The Rice Exchange |
   | The Metropolis | Byte and Bolt | The Neon Noodle | The Data Vault |
+  | The Arcanum | The Apothecary | The Spilt Inkwell | The Vault Below |
 
   A CROSSING names them by their place in `WorldRegistry.MmoAllZones`, after the nine, whose numbers
   are as they were; a zone added since goes on the end with its three (the Hollow 36, its shop, tavern
   and bank 37 to 39; the Tangle 40, its three 41 to 43; the Aerie 44, its three 45 to 47; the Shogunate 48, its
   three 49 to 51; the Metropolis 52, its three 53 to 55), so no number moves. A zone added after the adventures
-  (below: 56 to 83) goes after them, its three insides and its two adventures after it, from 84
+  (below: 56 to 83) goes after them, its three insides and its two adventures after it, from 84 (the Arcanum 84, its
+  three 85 to 87; its adventures 88 and 89 once its wonders are)
   (`WorldRegistry.zonesSinceTheAdventures`; 2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): written among
   the fourteen's rows it would have moved every adventure's number. The number is a byte, read unsigned (to 255: a
   client read it signed until then, room for 127, which eight zones more would have passed).
@@ -4349,6 +4396,20 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   108 of the terrain's lights, in the reactor park, 93 of them its force fields' faint glows, the weakest
   light there is: past the 96 a frame keeps, so a dozen of those glows go and nothing stronger (counted from
   its map, every view of it, by `TerrainPainter`'s rules).
+- **The Arcanum is drawn in a violet twilight** (`arcane`, a background's row of its own, 2026-12-12,
+  plans/mmo-bigger-world-zone-arcanum.md): indigo overhead through violet to a band of rose gold at the horizon, stars
+  in the indigo, two ribbons of the aether's light across it drifting slowly (pale cyan and violet), and shards of the
+  broken country floating in it at three depths, the aether's glow under each; graded with the dark ones (`Lit`) at
+  an ambient of 0.60, between the Hollow's dusk and the day, bright enough to read every figure (my call); its
+  weather motes, five a second, pale cyan going violet, rising slowly and going out (`Motes`: the fireflies' kind);
+  its name lettered lilac going to gold, inked in indigo (`Face.Arcane`). Its rune stones light the ground round them
+  in the runes' cyan, its alchemists' glassware in its brew's green or violet, and its aether, the chasms between its
+  shards, a faint cyan going violet at a light to every fifth cell each way (a chasm is hundreds of cells, and the
+  shards' edges over it are what the light is for), with a soft cyan glow where anything meets it (`TerrainPainter`,
+  `GroundEdges`: the aether a pool with a layer of its own over the coolant's, the gloam, its violet grass, a ground
+  with one on top of them all, spilling over everything; the glimmer, gloam with motes of light in it, and the pages,
+  flagstones with loose pages blown over them, details of the gloam and of the flagstones); nobody builds a snowman on
+  its crags (`Cliffs.NoSnowmenUnder`); nothing is mirrored in the aether.
 - **A zone lives** (*Curios*, *Wildlife*; client/render/CLAUDE.md, *A world that lives*): its curios turn,
   smoke and sway; what grows in it leans with gusts of wind that travel across it, a wood going over as a
   wave; under an open daylight sky (not the Necropolis's night, the Hollow's dusk, the Tangle's canopy, the
@@ -4372,12 +4433,12 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   foxfire in its tails' blue, the Adbot's shard an advertisement's amber flash: a shared blow is drawn by who
   strikes with it, and a thrower past 127 is
   anyone's id but -1, `GLProjectileRenderers.getRenderer`). The golden frames' `mobs_<zone>_<land>` scenes are
-  each land's mob at a camp of its own, seventy of them, each blow knowing whose it is as a client's copy
+  each land's mob at a camp of its own, seventy-five of them, each blow knowing whose it is as a client's copy
   does.
 - **A quest giver is drawn as the character whose look they wear, and told from one at a glance**
   (*Quests*): the gold rim and ring, the plate with their own name and what they are, the `!` or `?`
   over it. The golden frames' `quest_giver_<zone>` scenes are each zone's first on their own ground,
-  `quest_giver_<key>` (`quest_giver_hollis` … `quest_giver_sal`) the other seventy where each
+  `quest_giver_<key>` (`quest_giver_hollis` … `quest_giver_azimuth`) the other seventy-four where each
   stands, the town's beside its first and the wilds' by their ways and the fourteen travellers by them, and
   `quest_talk_offer`,
   `_underway`, `_ready`, `_thanks`, `quest_talk_wilds`, `quest_tracker`, `quest_tracker_long`,
@@ -4464,7 +4525,7 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   it. Since a shop sells them none goes up on or beside a gate's pad or a door (*Shops*), but a pass is
   eleven cells wide, and four fences across one stand there for good.
 - **A map of the world** to find one's way by: the zone's map is built (*The zone's map*), the world's
-  fourteen zones together, which way each lies from the next, are not; nor a way to zoom into the zone's or
+  fifteen zones together, which way each lies from the next, are not; nor a way to zoom into the zone's or
   move it about, a mark of our own put on it, the lands' names on it, or anyone else on it (whoever is with
   us: there are no parties yet).
 - **More of the gold** (*Gold*, *The chest*, the first of it): **somewhere to put it** (it is spent at a

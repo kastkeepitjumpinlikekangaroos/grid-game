@@ -941,12 +941,12 @@ object Wildlife {
 
     // ── The grounds, by what lives on them: a zone's wilds turn into the next zone's toward a border, so its
     // table is written by kinds of ground and not by its own tiles alone ──
-    private val Green = Seq[Tile](Grass, TallGrass, Moss, LeafLitter, AutumnGrass, RedLeaves, Heather, DeadGrass)
+    private val Green = Seq[Tile](Grass, TallGrass, Moss, LeafLitter, AutumnGrass, RedLeaves, Heather, DeadGrass, Gloam, Glimmer)
     private val Bloom = Seq[Tile](Flowers, Petals)
     private val Crop = Seq[Tile](Wheat, Furrows, Pumpkins)
     private val Sandy = Seq[Tile](Sand, Shells, Dune, Ripples)
     private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria)
-    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit)
+    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages)
     private val Snowy = Seq[Tile](Snow, SnowDrift, Ice, CrackedIce)
     private val Wet = Seq[Tile](Marsh, Paddy)
     private val Pond = Seq[Tile](Water, Blackwater)
@@ -996,6 +996,13 @@ object Wildlife {
         at(WhiteButterflies, 0.22f, Bloom), at(BlueButterflies, 0.1f, Bloom),
         at(Doves, 0.1f, Paved, Bare), at(WhiteButterflies, 0.03f, Paved, Bare), at(SnowFinches, 0.08f, Snowy),
         at(Albatrosses, 0.006f, Seq(Cloud))),
+      // the Arcanum's twilight: dusk rabbits and pale moths in its violet grass, bats, the aether's wisps over its turf and
+      // its marsh, pigeons on the library's paving (plans/mmo-bigger-world-zone-arcanum.md)
+      "the arcanum" -> fauna(Doves,
+        at(DuskRabbit, 0.07f, Green), at(PaleMoths, 0.08f, Green), at(BlueButterflies, 0.05f, Green), at(Bats, 0.04f, Green),
+        at(BlueWisps, 0.04f, Green), at(Pigeons, 0.1f, Paved, Bare), at(PaleMoths, 0.04f, Paved, Bare),
+        at(Frog, 0.12f, Wet), at(BlueWisps, 0.14f, Wet), at(BlueDragonflies, 0.08f, Wet),
+        at(Fish, 0.08f, Pond), at(Ducks, 0.06f, Pond), at(Fish, 0.05f, Deep)),
       "the archipelago" -> fauna(Gulls,
         at(Crab, 0.15f, Sandy), at(Gulls, 0.1f, Sandy), at(Gulls, 0.12f, Paved), at(Crab, 0.05f, Paved),
         at(YellowButterflies, 0.08f, Green), at(Gecko, 0.06f, Green, Bare), at(Parrots, 0.08f, Green), at(Gulls, 0.06f, Bare),

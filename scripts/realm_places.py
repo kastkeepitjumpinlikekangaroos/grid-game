@@ -52,7 +52,8 @@ from generate_maps import (  # noqa: E402
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
-    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT)
+    ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
+    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, GLASS, ENERGY_FIELD, CIRCUIT, TOXIC, PLASMA = 12, 13, 14, 15, 16, 18, 19
@@ -2933,6 +2934,19 @@ WILDS = {
         (1, landing),
         (1, lambda s: camp(s, TENT, (CRATES,), PYLON, None)),
     ],
+    # The Arcanum's: a circle of rune stones on flagstones, a pool of aether ringed with crystal, a ruined reading room of
+    # shelves on its pages, a mage's tower of marble, a grove of crystal with a rune stone in its glade, a shrine of
+    # columns on star paving, scholars' cottages lit by a rune stone, a camp
+    "arcane": [
+        (3, lambda s: circle(s, RUNE_STONE, None, STONE)),
+        (2, lambda s: lake(s, AETHER, STONE, CRYSTAL)),
+        (2, lambda s: ruin(s, WALL, PAGES, BOOKSHELF)),
+        (2, lambda s: tower(s, MARBLE, SLATE_ROOF, BANNER, RUINS)),
+        (2, lambda s: grove(s, CRYSTAL, RUNE_STONE, GLIMMER)),
+        (1, lambda s: shrine(s, MARBLE, SLATE_ROOF, COLUMN, STAR_PAVING, STATUE)),
+        (1, lambda s: hamlet(s, HOUSE, SLATE_ROOF, STONE, (CRATES,), WELL, RUNE_STONE)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+    ],
 }
 
 
@@ -2946,6 +2960,222 @@ def pick_wild(biome, seed):
             return k, make
         r -= w
     return len(kit) - 1, kit[-1][1]
+
+
+# ---------------------------------------------------------------------------
+# The Arcanum
+# ---------------------------------------------------------------------------
+
+ARCANUM_R = 110
+# The apothecaries' rows: five cells deep, a lane seven wide before each row, the houses five to seven across with an
+# alley five wide or a yard seven wide between two (an alchemist's glassware in a yard)
+APOTH_DEEP, APOTH_PITCH = 5, 12
+
+
+def arcanum():
+    """The Arcanum's town, the Collegium (plans/mmo-bigger-world-zone-arcanum.md): a college of mages on the hub its
+    country broke from, pale stone under slate, a balustrade of marble round it and crystal growing in the green beyond.
+    The four ways in meet in the quadrangle, a square court of star paving with lawns of violet grass in its corners, a
+    ring of rune stones at its heart and a cloister of columns along two of its sides. Up the screen to the north-east
+    the tower with no top, a round tower of marble broken off short, rubble round its foot, and the hall at its foot the
+    bank (the Vault Below); down the screen to the south-west the refectory, a long hall with two wings round a court,
+    the tavern (the Spilt Inkwell); to the south-east the apothecaries' rows, small houses along lanes with alchemists'
+    glassware in their yards, one of them the shop (the Apothecary); to the north-west the scriptorium, four small halls
+    each round a court strewn with pages, shelves of books against their walls. Rune stones light its ways. Not
+    symmetric: no match is played here."""
+    R = ARCANUM_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                r = h01(dx + 500, dy + 500, 2801)
+                t = CRYSTAL if r < 0.35 else BUSH if r < 0.75 else ROCK    # crystal growing past the balustrade
+            elif d >= R:
+                t = MARBLE                        # the balustrade round the town
+            elif abs(dx) <= 22 and abs(dy) <= 22:
+                t = STAR_PAVING                   # the quadrangle
+            elif a <= 4:
+                t = STONE                         # the four ways in, from the gates to the quadrangle
+            elif d > R - 6:
+                t = GLOAM                         # the green under the balustrade
+            elif d > R - 13:
+                t = STONE                         # the ring road
+            else:
+                t = GLOAM                         # lawns between the quarters, until something is built
+            c.put(dx, dy, t)
+
+    # towers on the balustrade at uneven steps, standing out from it; a pair at each gate with a rune stone inside each
+    ang, k = 7.0, 0
+    while ang < 360.0:
+        x, y = (R + 3.2) * math.cos(math.radians(ang)), (R + 3.2) * math.sin(math.radians(ang))
+        if min(abs(x), abs(y)) > 17:
+            c.disc(int(round(x)), int(round(y)), 3.0 + h01(k, 2, 2803) * 0.6, MARBLE)
+        ang += 21.0 + h01(k, 1, 2803) * 12.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 3) - uy * side * 9, uy * (R + 3) + ux * side * 9, 3.6, MARBLE)
+            c.put(ux * (R - 1) - uy * side * 9, uy * (R - 1) + ux * side * 9, RUNE_STONE)
+    # crystals along the green, a boulder now and then, four and five cells in from the balustrade
+    for k in range(72):
+        ang = math.radians(360.0 * (k + 0.5) / 72)
+        x, y = int(round((R - 4.6) * math.cos(ang))), int(round((R - 4.6) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == GLOAM:
+            c.put(x, y, ROCK if h01(k, 3, 2805) < 0.2 else CRYSTAL)
+
+    arcanum_quadrangle(c)
+    doors = [arcanum_apothecaries(c), arcanum_refectory(c), arcanum_tower(c)]
+    arcanum_scriptorium(c)
+    # rune stones along the ways in, either side by turns
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(30, 92, 14)):
+            side = 1 if k % 2 == 0 else -1
+            x, y = ux * d - uy * side * 6, uy * d + ux * side * 6
+            if c.get(x, y) == GLOAM:
+                c.put(x, y, RUNE_STONE)
+
+    # where the ground is still bare for eleven cells each way, a crystal (now and then a statue, or a rune stone), on a
+    # round of the violet grass where it is paving
+    bare = (STONE, GLOAM)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2807) * 3), gy + int(h01(gx + 500, gy + 500, 2809) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2811)
+                if c.get(x, y) == STONE:
+                    c.disc(x, y, 2.6, GLOAM)
+                c.put(x, y, RUNE_STONE if r < 0.15 else STATUE if r < 0.3 else CRYSTAL)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(15 * math.cos(ang))), int(round(15 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Arcanum", "arcane", R, c, CRYSTAL, spawn_at, doors=doors)
+
+
+def arcanum_quadrangle(c):
+    """The quadrangle, in the middle: a square court of star paving (laid by the town's first pass), a lawn of the violet
+    grass in each of its corners with a crystal in it, a ring of six rune stones at its heart, and a cloister of columns
+    along its north and west sides (four cells apart, none in a way in)."""
+    for (sx, sy) in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        x0, y0, w, h = quarter(sx, sy, 9, 9, 11, 11)
+        c.rect(x0, y0, w, h, GLOAM)
+        c.put(sx * 14, sy * 14, CRYSTAL)
+    c.ring_of(0, 0, 6, 6, RUNE_STONE, turn=math.radians(30))
+    for k in (8, 12, 16, 20):
+        for s_ in (-1, 1):
+            c.put(s_ * k, -23, COLUMN)
+            c.put(-23, s_ * k, COLUMN)
+
+
+def arcanum_tower(c):
+    """The tower with no top, up the screen to the north-east: a round tower of marble broken off short, its rubble
+    lying round its foot, and at its foot a hall of stone under slate along x, the bank (the Vault Below), its door in the
+    hall's face toward the middle of the town. Returns the bank's door."""
+    tower = [(x, y) for y in range(-56, -39) for x in range(38, 55) if math.hypot(x - 46, y + 48) <= 7.2]
+    c.mass(tower, MARBLE)
+    for k in range(7):
+        ang = math.radians(150 + 40 * k)
+        x, y = int(round(46 + 11 * math.cos(ang))), int(round(-48 + 11 * math.sin(ang)))
+        if -36 > y:
+            c.put(x, y, RUINS)
+    c.building(32, -35, 28, 7, HALL, SLATE_ROOF)
+    # east of it the stargazers' college, a hall along x with two wings running south round a court open toward the
+    # camera, a telescope in the court
+    college = {(x, y) for y in range(-44, -38) for x in range(64, 85)}
+    for (x0, x1) in ((64, 69), (79, 84)):
+        college |= {(x, y) for y in range(-38, -21) for x in range(x0, x1 + 1)}
+    c.mass(college, HALL, SLATE_ROOF)
+    c.put(74, -30, TELESCOPE)
+    return door(c, "bank", 44, -28, "s", RUNE_STONE)
+
+
+def arcanum_refectory(c):
+    """The refectory, down the screen to the south-west: the biggest hall in town, a long hall of stone under slate
+    along x with a wing running south from either end of it round a court open toward the camera, a statue in the court;
+    the tavern (the Spilt Inkwell), its door in the hall's face on the court. Returns the tavern's door."""
+    hall = {(x, y) for y in range(28, 35) for x in range(-72, -31)}
+    for (x0, x1) in ((-72, -66), (-40, -34)):
+        hall |= {(x, y) for y in range(35, 57) for x in range(x0, x1 + 1)}
+    c.mass(hall, HALL, SLATE_ROOF)
+    c.put(-59, 48, STATUE)
+    # the masters' houses in two rows below it, toward the ring road
+    for j, front in enumerate((70, 82)):
+        arcanum_row(c, front, 7 + j, sx=-1, yard_thing=CRYSTAL)
+    return door(c, "tavern", -55, 35, "s", RUNE_STONE)
+
+
+def arcanum_row(c, front, salt, sx=1, yard_thing=ALEMBIC):
+    """A row of small houses along x, their front walls (their +y faces, which the camera sees) on the row `front` and
+    APOTH_DEEP back from it: houses of timber under slate five to seven across, from twelve cells off the south way (east
+    of it, or with `sx` -1 west) to as far as the ring road lets the row's far corner go, an alley five wide or a yard
+    seven wide between two (`yard_thing` in a yard: an alchemist's glassware); a rune stone in the lane at every other
+    alley's mouth, against the house before it. Returns the houses, (x0, y0, w, h), x0 their low x."""
+    R = ARCANUM_R
+    y0 = front - APOTH_DEEP + 1
+    far = int(math.sqrt(max(0.0, (R - 16) ** 2 - (front + 1) ** 2)))
+    x = 12 + int(h01(front + 500, salt, 2821) * 3)
+    houses = []
+    k = 0
+
+    def at(x, w):
+        return x if sx > 0 else -(x + w - 1)
+
+    while True:
+        w = 5 + int(h01(x + 500, front + 500, 2823 + salt) * 3)
+        if x + w - 1 > far:
+            break
+        c.building(at(x, w), y0, w, APOTH_DEEP, HOUSE, SLATE_ROOF)
+        houses.append((at(x, w), y0, w, APOTH_DEEP))
+        yard = h01(x + 500, front + 500, 2825 + salt) < 0.35
+        gap = 7 if yard else 5
+        if yard and x + w + gap + 4 <= far:
+            c.put(at(x + w + 3, 1), y0 + APOTH_DEEP // 2, yard_thing)
+        elif k % 2 == 0 and x + w + gap + 4 <= far:
+            c.put(at(x + w - 1 if sx > 0 else x, 1), front + 1, RUNE_STONE)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def arcanum_apothecaries(c):
+    """The apothecaries' rows, down the screen to the south-east: rows of small houses along lanes seven wide, from the
+    quadrangle down to the ring road. The shop (the Apothecary) is the middle house of the second row down, its door in
+    the middle of its front. Returns the shop's door."""
+    shop = None
+    for j in range(6):
+        front = 30 + APOTH_PITCH * j
+        if front + 1 > ARCANUM_R - 22:
+            break
+        houses = arcanum_row(c, front, j)
+        if j == 1 and houses:
+            x0, y0, w, h = houses[len(houses) // 2]
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", RUNE_STONE)
+    return shop
+
+
+def arcanum_scriptorium(c):
+    """The scriptorium, up the screen to the north-west: four small halls of stone under slate, each an L round a court
+    of flagstones strewn with pages, open toward the camera and the streets five wide between them, a shelf of books in
+    the court's corner against both its walls."""
+    for (ux, uy) in ((-66, -66), (-44, -66), (-66, -44), (-44, -44)):
+        hall = {(x, y) for y in range(uy, uy + 6) for x in range(ux, ux + 17)}
+        hall |= {(x, y) for y in range(uy + 6, uy + 17) for x in range(ux, ux + 6)}
+        c.rect(ux + 6, uy + 6, 11, 11, PAGES)
+        c.mass(hall, HALL, SLATE_ROOF)
+        c.put(ux + 6, uy + 6, BOOKSHELF)
 
 
 # ---------------------------------------------------------------------------
@@ -2980,13 +3210,14 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, wilds (default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, arcanum, wilds "
+                                            "(default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
-                       ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis)):
+                       ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis), ("arcanum", arcanum)):
         if name not in what:
             continue
         p = make()
@@ -3003,7 +3234,7 @@ def main():
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
-                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT}[biome]
+                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT, "arcane": GLOAM}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

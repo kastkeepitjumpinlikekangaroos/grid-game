@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A local Kubernetes cluster playing the game (ops/kubernetes/CLAUDE.md): kind, Agones, the central
-# server, a fleet of match servers and one of zone servers (the MMO's world: three, of five zones each).
+# server, a fleet of match servers and one of zone servers (the MMO's world: four, of five zones each).
 # Log in at 127.0.0.1:25570. Run it again after a code change: it rebuilds the image and rolls
 # everything onto it (anyone in the MMO's world moved with their zone to the new zone servers).
 set -euo pipefail
@@ -55,7 +55,7 @@ kubectl -n gridgame rollout restart deployment/central
 kubectl -n gridgame rollout status deployment/central --timeout=5m
 kubectl -n gridgame delete gameservers --all --wait=false >/dev/null 2>&1 || true
 # At least one match server Ready again (the autoscaler keeps as many as its buffer of free slots needs),
-# and both zone servers up (Ready, or Allocated if the world's zones were moved onto them as the old
+# and the four zone servers up (Ready, or Allocated if the world's zones were moved onto them as the old
 # ones drained). Counted from the GameServers themselves, leaving out the ones just deleted: those stay
 # Ready or Allocated while they go, and the fleet's own status counts them for a moment more.
 up() { kubectl -n gridgame get gameservers -l "agones.dev/fleet=$1" --no-headers \
@@ -63,13 +63,13 @@ up() { kubectl -n gridgame get gameservers -l "agones.dev/fleet=$1" --no-headers
        awk '($1 == "Ready" || $1 == "Allocated") && $2 == "<none>" { n++ } END { print n + 0 }'; }
 ready=no
 for _ in $(seq 1 150); do
-  if [ "$(up match-servers)" -ge 1 ] && [ "$(up zone-servers)" -ge 3 ]; then ready=yes; break; fi
+  if [ "$(up match-servers)" -ge 1 ] && [ "$(up zone-servers)" -ge 4 ]; then ready=yes; break; fi
   sleep 2
 done
 kubectl -n gridgame get pods,fleet,gameservers
 echo
 if [ "$ready" != yes ]; then
-  echo "kind-up: no match server and three zone servers up after five minutes (above). What holds them:" >&2
+  echo "kind-up: no match server and four zone servers up after five minutes (above). What holds them:" >&2
   echo "kubectl -n gridgame describe gameservers" >&2
   exit 1
 fi

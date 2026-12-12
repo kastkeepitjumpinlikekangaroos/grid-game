@@ -15,7 +15,7 @@ metadata:
   namespace: gridgame
 spec:
   # The autoscaler's from the first minute (below): every zone and a spare
-  replicas: 15
+  replicas: 16
   template:
     spec:
       ports:
@@ -72,9 +72,9 @@ spec:
                 limits: {memory: 2Gi}
 ---
 # Enough zone servers that a gate into a zone nobody is in finds a server to open it on at once (or it
-# refuses, NO_ROOM: a new pod takes the better part of a minute): fifteen zones' room at least, the world's
-# fourteen and a spare for a zone moved off a server that drains, and one free beyond whatever is open (a
-# second copy of a full zone, when there are copies). Twenty at most.
+# refuses, NO_ROOM: a new pod takes the better part of a minute): sixteen zones' room at least, the world's
+# fifteen and a spare for a zone moved off a server that drains, and one free beyond whatever is open (a
+# second copy of a full zone, when there are copies). Twenty-one at most: the world and six copies.
 apiVersion: autoscaling.agones.dev/v1
 kind: FleetAutoscaler
 metadata:
@@ -87,8 +87,8 @@ spec:
     counter:
       key: zones
       bufferSize: 1
-      minCapacity: 15
-      maxCapacity: 20
+      minCapacity: 16
+      maxCapacity: 21
   sync:
     type: FixedInterval
     fixedInterval:

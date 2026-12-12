@@ -223,5 +223,14 @@ class ProjectileLookTest {
     assertEquals(0xFFB347, glowOf(CharacterId.Adbot.id, shard))
     assertSame(getRenderer(shard), getRenderer(CharacterId.Shardling.id, shard))
     assertNotEquals(0xFFB347, glowOf(CharacterId.Shardling.id, shard))
+    // the Arcanum's Familiar (184) spits the ghost light as violet witchfire, and its Arcane Sentry (186) bursts the
+    // Magma Brute's fist of fire as arcane fire, violet too; the Magma Brute's own is the type's
+    assertNotSame(getRenderer(wisp), getRenderer(CharacterId.Familiar.id, wisp))
+    assertEquals(0xBB78FF, glowOf(CharacterId.Familiar.id, wisp))
+    val fire = ProjectileType.MOB_FIRE_SMASH
+    assertTrue(CharacterId.ArcaneSentry.id < 0)
+    assertNotSame(getRenderer(fire), getRenderer(CharacterId.ArcaneSentry.id, fire))
+    assertEquals(0xB46BFF, glowOf(CharacterId.ArcaneSentry.id, fire))
+    assertSame(getRenderer(fire), getRenderer(CharacterId.MagmaBrute.id, fire))
   }
 }

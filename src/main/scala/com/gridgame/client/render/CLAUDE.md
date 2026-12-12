@@ -1194,7 +1194,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate, seventy since the Metropolis), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate, seventy since the Metropolis, seventy-five since the Arcanum), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and
@@ -1217,7 +1217,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     of gold does): the talk with nobody to stand by, up until it is put away, we walk up to someone other
     than whoever we stood by as it came up, or `QuestPanel.ArrivalMs` is over.
   The golden frames' `quest_giver_<zone>` (each zone's first on their own ground), `quest_giver_<key>`
-  (the other seventy where each stands: the town's second beside the first, the wilds' three by
+  (the other seventy-four where each stands: the town's second beside the first, the wilds' three by
   their ways, the travellers on the first's other side, two players beside each for scale),
   `escort_talk_offer`, `escort_walking`, `escort_fight`, `escort_failed`, `escort_taken`, `escort_home`, `escort_log`, `quest_talk_offer`, `_underway`, `_ready` (the
   keyboard's ring on Later), `_thanks`, `quest_talk_wilds` (one of the longest offers, out in the

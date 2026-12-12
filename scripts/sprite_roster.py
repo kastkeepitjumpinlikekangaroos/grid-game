@@ -73,5 +73,8 @@ MOBS = [
     ("Kappa", "mob_kappa"), ("Karakasa", "mob_karakasa"), ("Tanuki", "mob_tanuki"), ("Kitsune", "mob_kitsune"), ("Oni", "mob_oni"),
     ("Bitmite", "mob_bitmite"), ("Adbot", "mob_adbot"), ("Mowbot", "mob_mowbot"), ("CoolantOoze", "mob_ooze"),
     ("Crusher", "mob_crusher"),
+    # ...and the zones added since the world was four times as wide: the Arcanum
+    ("LivingTome", "mob_tome"), ("Runeguard", "mob_runeguard"), ("Familiar", "mob_familiar"), ("Homunculus", "mob_homunculus"),
+    ("ArcaneSentry", "mob_sentry"),
 ]
 ROSTER = ROSTER + MOBS
