@@ -197,9 +197,9 @@
     "mobs": [
       "Wisp",
       "Gargoyle",
+      "Shambler",
       "GiantBat",
-      "Skeleton",
-      "Shambler"
+      "Skeleton"
     ],
     "x": 1,
     "y": 1,

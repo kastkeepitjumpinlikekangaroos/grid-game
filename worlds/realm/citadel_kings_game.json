@@ -196,8 +196,8 @@
   "waves": {
     "mobs": [
       "Goose",
-      "Ogre",
       "Scarecrow",
+      "Ogre",
       "GiantRat",
       "Badger"
     ],

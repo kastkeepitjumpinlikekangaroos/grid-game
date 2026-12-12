@@ -1072,7 +1072,9 @@ class RealNetworkTest {
     assertEquals("one more than the nearest camp has", like.count + 1, guards.size)
     assertTrue(s"and of its kind, ${like.mob}", guards.forall(g => CharacterDef.get(g.getCharacterId) eq CharacterDef.mobNamed(like.mob)))
     E2EServer.putDown(gi, aliceId, openBy(at, 24))
-    waitUntil("alice told of the chest")(alice.chest != null)
+    // (the Citadel has a chest in each of its lands at once, and she may have walked through sight of another's
+    // on her way: the one she is told of here, and shown, is the one she stands by)
+    waitUntil("alice told of the chest")(alice.chest != null && alice.chest.id == chestId)
     assertEquals((chestId, at.getX, at.getY), (alice.chest.id, alice.chest.x, alice.chest.y))
     waitUntil(s"and of its guards (${alice.chest.guards})")(alice.chest.guards == guards.size)
     assertNull("too far to open", alice.chestInReach)
@@ -1085,7 +1087,7 @@ class RealNetworkTest {
     waitUntil("alice by the chest")(alice.chestInReach != null)
     assertTrue(alice.openChest())
     assertEquals(com.gridgame.client.game.Gold.Guarded, alice.goldNotice.kind)
-    assertTrue(E2EServer.chest(gi).isDefined)
+    assertTrue(E2EServer.chestStands(gi, chestId))
 
     // Its guards dead: she is told there are fewer, then none; what each dropped lies where it fell,
     // and whatever of it fell within her reach is hers a moment later
@@ -1104,8 +1106,8 @@ class RealNetworkTest {
     assertTrue(alice.openChest())
     waitUntil(s"the hoard hers (${alice.gold})")(alice.gold == had + hoard)
     assertEquals(had + hoard, E2EServer.gold(gi, aliceId))
-    waitUntil("the chest gone from her screen")(alice.chest == null)
-    assertTrue("and from the zone", E2EServer.chest(gi).isEmpty)
+    waitUntil("the chest gone from her screen")(alice.chest == null || alice.chest.id != chestId)
+    assertFalse("and from the zone (its other lands' chests stand where they stood)", E2EServer.chestStands(gi, chestId))
     assertTrue("opened in front of her, by her", alice.chestOpened != null && alice.chestOpened.ours && alice.chestOpened.id == chestId)
     waitUntil("the HUD saying so")(alice.goldNotice.kind == com.gridgame.client.game.Gold.Opened)
     assertFalse("nothing to open twice", alice.openChest())

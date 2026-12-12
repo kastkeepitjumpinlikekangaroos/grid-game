@@ -195,10 +195,10 @@
   ],
   "waves": {
     "mobs": [
-      "Bloodfly",
       "ArmyAnt",
-      "GiantSloth",
+      "Bloodfly",
       "DartFrog",
+      "GiantSloth",
       "Caiman"
     ],
     "x": 1,

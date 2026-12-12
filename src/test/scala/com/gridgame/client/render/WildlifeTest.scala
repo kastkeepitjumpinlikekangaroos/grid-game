@@ -272,7 +272,10 @@ class WildlifeTest {
           val t = world.getTile(Fauna.homeCellX(px, py, salt), Fauna.homeCellY(px, py, salt))
           (t, fauna.homeOf(world, px, py, salt, 1f) != null)
         }).filter(_._1.walkable).groupBy(_._1)
-        for ((tile, of) <- grounds if of.size >= 150)
+        // (much of: a ninetieth of its plots and more, which is the 150 plots it was when a zone's map was 800
+        // cells a side and is two thousand now it is 2,950; at 150 the old snow the Shogunate's hot springs lay
+        // over the Metropolis's border, 151 plots of 177,000, was held to wildlife of the Metropolis's own)
+        for ((tile, of) <- grounds if of.size >= Math.max(150, plots / 90))
           assertTrue(s"${world.name}: something lives on its ${tile.name} (${of.count(_._2)} of ${of.size} plots)", of.count(_._2) >= of.size / 20)
         assertTrue(s"${world.name}: ${homes.map(_.name).distinct.sorted.mkString(", ")}", homes.map(_.way).distinct.size >= 3)
         withAny += 1

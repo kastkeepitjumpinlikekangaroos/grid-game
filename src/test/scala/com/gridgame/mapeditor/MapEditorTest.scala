@@ -24,6 +24,15 @@ class MapEditorTest {
   private def maps: Seq[Path] =
     Files.walk(Paths.get("worlds")).iterator.asScala.filter(_.toString.endsWith(".json")).toSeq.sortBy(_.toString)
 
+  /** A zone of the MMO's world (not a building's inside or a hall): 2,950 cells a side and more since
+    * 2026-12-11, nine million cells, twenty-five megabytes saved as the grid the editor writes. Every one is
+    * saved and read back once (`everyMapTheEditorSavesLoadsBackAsItWas`); the cases that edit one map over and
+    * over, or keep every state of it, take the smaller maps (and the edits one zone, once): what they hold
+    * is the editor's, not a map's size, and thirty states of a zone kept cell by cell were a gigabyte. */
+  private def isZone(p: Path): Boolean =
+    p.getParent.getFileName.toString == "realm" && WorldRegistry.MmoZones.contains(p.getFileName.toString.stripSuffix(".json"))
+  private def smallMaps: Seq[Path] = maps.filterNot(isZone)
+
   private def ids(w: WorldData): Seq[Seq[Int]] = w.tiles.toSeq.map(_.toSeq.map(_.id))
 
   private def assertSameMap(what: String, a: WorldData, b: WorldData): Unit = {
@@ -107,12 +116,17 @@ class MapEditorTest {
     }
   }
 
-  @Test def editsLoadBackAsTheyWereMade(): Unit =
-    for (path <- maps.take(3); _ <- 0 until 3) {
+  @Test def editsLoadBackAsTheyWereMade(): Unit = {
+    // (three of the smaller maps three times over, a town's buildings' insides among them, and a zone once:
+    // its apron, gates, camps and people kept through the edits)
+    val edited = smallMaps.take(3).flatMap(p => Seq(p, p, p)) ++ maps.find(isZone)
+    assertTrue("a zone among them", edited.exists(isZone))
+    for (path <- edited) {
       val state = opened(path)
       for (_ <- 0 until 40) edit(state)
       assertSameMap(s"${path.getFileName} edited", asEdited(state), saveAndLoad(state))
     }
+  }
 
   @Test def aNewMapSavesAsMade(): Unit = {
     val state = new EditorState
@@ -122,7 +136,7 @@ class MapEditorTest {
   }
 
   @Test def undoWalksEveryEditBackAndRedoForwardAgain(): Unit = {
-    val state = opened(maps.head)
+    val state = opened(smallMaps.head)
     val undo = new UndoManager()
     val history = mutable.Buffer(ids(state.world))
     // As the canvas does it: a snapshot before each edit

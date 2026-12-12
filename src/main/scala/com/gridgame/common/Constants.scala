@@ -4,8 +4,8 @@ object Constants {
   // Grid configuration: the empty world a client stands in until it is told its map
   val GRID_SIZE: Int = 1000
   // The most a map may be across, either way: a Position runs from 0 to one less. The lobbies' maps are
-  // 240 at most and a zone of the MMO's world 800 with its aprons (2,960 once its block is four times as
-  // wide: plans/mmo-bigger-world-0-overview.md); the world is played a zone at a time and no map is all of
+  // 240 at most and a zone of the MMO's world 2,960 with its aprons (its block 2,880, four times what it
+  // was until 2026-12-11, when a zone was 800); the world is played a zone at a time and no map is all of
   // it (its whole file, the_realm.json, 3,660 by 2,220, was what this was 3,700 for; it went 2026-12-11).
   // Nothing is sized by it: a Position is checked against it. Where a place goes on the wire in less than
   // an int it still has room to spare: a world's step and a pile of gold two bytes each way read unsigned

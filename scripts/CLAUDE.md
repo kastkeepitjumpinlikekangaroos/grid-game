@@ -852,8 +852,9 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 
 ## The MMO's world
 
-`scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 3,660 cells by 2,220,
-fourteen zones on a grid of blocks 720 cells across, five columns
+`scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 14,460 cells by 8,700,
+fourteen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
+scale*, below; a zone's layout is still written in the cells of a block 720 across), five columns
 by three rows, every cell of it a zone but the one south of the Metropolis (a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
@@ -949,7 +950,11 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   `(land, x1, y1, x2, y2, r)` of ground, and rectangles `("rect", land, x1, y1, x2, y2)`, a cell's depth in one
   its distance in from the nearest side (`rect_depth`), each one of its biome's lands, which together are its shape;
   what the rest of its block is (`barrier`: the range that closes its biome in, or the sea; `seas`,
-  where it is the sea in a zone closed in by ranges; `lakes`, water or lava cut out of the ground);
+  where it is the sea in a zone closed in by ranges; `lakes`, water or lava cut out of the ground;
+  `ridges`, shapes as a lobe's that are the range standing in the zone's ground: a wood in the
+  Citadel's fields, a mesa out in the Dunes' sand sea, a stand of crags on the Tundra's snow, each walled
+  as its biome's border is, stopping a walk and a shot, with a cut through it for any way drawn across
+  it; 2026-12-11, for a lobe that at four times the width was a plain round a thousand cells across);
   its roads, trails and rivers, each through its points, with `("city", side)` for where a way in
   comes out and `("gate", side)` for the mouth of a gate's pass. `GATES` says how far along its line
   each of the twenty roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
@@ -972,15 +977,54 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   - A gate's pass is 64 to 72 cells of range from its line: a region nearer its border than 150 has
     its road turn hard into the pass. A way kept clear of a line by a hundred cells is never walled
     in by the line's own range.
-- **A block is made by itself, start to finish** (`Block`, `build_block`), and the nine side by side,
-  a process each (`--jobs`): a quarter of a minute on this eight-core Mac, a minute of one core's time (four
-  seconds a block; until 2026-12-11 eighteen, and forty seconds the run: *A block's grids are rows of bytes*,
-  below). Nothing in one depends on another: where the regions stand, each zone's shape and ways,
+  **What laying the fourteen out four times as wide taught** (2026-12-11, plans/mmo-bigger-world-5-world.md;
+  the tools are in `plans/mmo-bigger-world-tools/layout/`, with a README):
+  - **Where a zone's feel is the grain of its shape, write the grain small and more of it.** Everything of a
+    layout is multiplied, a radius too: a channel of the Tangle's written 24 wide is 200 cells of water
+    nothing is shot across, and a boardwalk of the Archipelago's 700 cells of plank. A channel is written 6 to
+    8 (and there are eight islands and banks), a canal 10 (forty-nine blocks), an island 36 to 48 with 14 to
+    22 between it and the next (thirty of them), the Aerie's arm 40 either side of its middle with 14 of cloud
+    to the next winding. A part of a cell is fine (`6.5`). What a zone's shape is *made of* is not grain: the
+    Wildwood's lake and the Cinderlands' caldera are a thousand cells across, and are what they were.
+  - **The outline wanders eighty cells either way at four** (`LAND_WARP` and its slower wander), so a gap
+    written 13 wide (52 cells) between two lobes closes or doubles: a strait a bridge crosses wants 18 to 22
+    written, and measuring (`bridges.py`: the Shogunate's three were 130, 121 and 111 cells with their horns'
+    tips 21 apart as written, 88, 72 and 46 with them 13 apart, and all three closed at the first try, where
+    another noise fell). An island under 35 round may be eaten.
+  - **A walk is not a length.** A step straight across the screen (a cell each way with opposite signs, north-east
+    or south-west on the map) takes two intervals, a step along the other diagonal one: a road that runs
+    north-east costs its two legs added, one that runs south-east the longer of them. So a road is made a
+    minute longer by a point 100 to 125 of the layout's cells aside of its straight line, either side (it
+    adds the sideways distance, once), and a gate moved along its border helps the zone on one side of it and
+    not the other. `planwalk.py` says the walk by road in seconds, before anything is made.
+  - **A lobe that is a plain round wants something standing in it**: `ridges` (a wood, a mesa, a stand of
+    crags) where its far ground would have been, a lake, and its roads swung so no quarter of it is a road's
+    width from nothing. A ridge at a lobe's rim only notches its outline.
+  - **A land half trees is walked twice as far as it is wide** (the Tangle's canopy, the Cinderlands' burnt
+    forest, the Hollow's russet wood, the Shogunate's bamboo): its glades are shut in by its woods, and a trail
+    is what joins them (nothing grows within six cells of a trail's middle). The plan's measure, which knows
+    no woods, said 300 where the made zone said 600. Lay a trail down each flank of such a land, then make the
+    zone and ask `far.py` where the pockets are: the last few are a glade each, and the trail has to end *in*
+    it (a trail ending twelve cells short of the Tangle's last one left it 405 cells away). Each trail added
+    moves the places and woods hashed round it, so measure again after each.
+  - **A river walked on is ground** (the Dunes' wadi, the Colony's wash, the Tundra's ice): where it ran on
+    through the range to the block's edge it was a gorge of open ground a thousand cells from any way. The
+    wadi ends inside the zone's lobes now.
+  - **A wonder in the water is put by its shore a cell at a time** (`fine.py`: its canvas over the shape):
+    which way its pier, causeway or quay runs is its canvas's (the Kraken's Reach's pier runs west from its
+    shore end, the Sea Gate's west from its court, the Titan's causeway south-east from its island, the
+    Colossus's quay faces south-east, the Moon Lotus's boardwalk lands east, the Drifting Isles hang north-west
+    of their terrace), so it wants a shore that faces the other way, and a spur that ends three of the
+    layout's cells short of its disc.
+- **A block is made by itself, start to finish** (`Block`, `build_block`), and the fourteen side by side,
+  a process each (`--jobs`): four to seven minutes on this eight-core Mac for the world four times as wide (a
+  minute a block and 0.85 GB; a quarter of a minute and four seconds a block when a block was 720 across:
+  *A block's grids are rows of bytes* and *The scale*, below). Nothing in one depends on another: where the regions stand, each zone's shape and ways,
   where each road crosses a line and how its pass winds (`Plan`) follow from the tables and a few hashes, the noise is the world's (a
   point's value depends only on where it is: `Noise`), and a border is closed but at its gatehouses,
   so each block is audited and opened up alone. `--only citadel,dunes --preview <dir> --out <dir>`
-  makes just those, each exactly as the whole run makes it, for looking at one while working on it
-  (it writes nothing into `worlds/`: the world is one piece).
+  makes just those, each exactly as the whole run makes it on its own ground, for looking at one while working on it
+  (it writes nothing into `worlds/`: the world is one piece, and a zone made alone has the sea for an apron).
 - **A block's grids are rows of bytes, and what is asked of every cell is asked of rows of bits** (2026-12-11,
   plans/mmo-bigger-world-4-generator.md: a block four times as wide is nine million cells). A `Block` kept
   fourteen lists of lists, a pointer a cell, and more while a step ran (the shape's fields as lists of floats,
@@ -1001,11 +1045,14 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   `generate_realm.py` (`scripts/realm_same.sh /tmp/same -- --jobs 2`), and a folder named is kept to look at.
 - **The scale** (2026-12-11, plans/mmo-bigger-world-4-generator.md): a zone's layout (`ZONES`, `GATES`) is
   written in the cells of a block 720 across (`LAYOUT`) and laid out `SCALE` times as wide (`BLOCK = LAYOUT *
-  SCALE`). `SCALE` is 1 in the tree until the world is made again four times as wide
-  (plans/mmo-bigger-world-5-world.md); **`--scale 4`** (or `REALM_SCALE=4` in the environment) makes a scratch
-  world at another, with `--out`, `--only`, `--plan` or `--check`, never into `worlds/` (`set_scale`; the
-  flag sets the environment too, since each block's process reads the module afresh). At a scale of one
-  everything is what it was, byte for byte (`scripts/realm_same.sh`), and each rule below is written so.
+  SCALE`). **`SCALE` is 4 in the tree** since the world was made again four times as wide (2026-12-11,
+  plans/mmo-bigger-world-5-world.md: a block 2,880 cells, and every layout drawn again for that size, *What
+  laying the fourteen out four times as wide taught*, below); **`--scale N`** (or `REALM_SCALE=N` in the
+  environment) makes a scratch world at another, with `--out`, `--only`, `--plan` or `--check`, never into
+  `worlds/` (`set_scale`; the flag sets the environment too, since each block's process reads the module
+  afresh). At a scale of one the generator's rules are what they were before there was a scale (it wrote the
+  world of 2026-12-10 byte for byte with the layouts of that day), but the layouts are not: they are drawn for
+  four, a canal ten of their cells wide and a channel six, and at one they are a toy.
   - **What is multiplied is where things are**: a zone's `city`; its lobes', lakes' and seas' places and
     radii (`shape`); the points of its roads, trails and rivers (`Plan.points`, `Plan.river`: a river's
     point told from the region is that many times as far out from its rim, and one written inside the rim,
@@ -1062,7 +1109,8 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     answers are the walk's (the same things, measured the same).
   - **How long and how much** (2026-12-11, the M4): a zone at four is 56 seconds alone and 65 to 75 with
     three or four beside it, its process 0.85 GB at its most (`BLOCK_MB`: 60 MB and 95 bytes a cell); the
-    fourteen are four minutes, four or five at once, and made twice are the same bytes. **`--jobs` is by the memory there is** when nobody
+    fourteen are four minutes, four or five at once (seven with `--jobs 2`, which is what a machine with
+    half its memory taken has room for), and made twice are the same bytes. **`--jobs` is by the memory there is** when nobody
     says (`jobs_for`: a core each, and no more than four fifths of what the machine has free holds, by
     `vm_stat` or `/proc/meminfo`, half of what is inactive counted): a block over its share is a process in
     swap. The run's own process holds 115 to 131 MB at its most (63 at one): the blocks' cells deflated, and four
@@ -1075,13 +1123,15 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     `--preview` is a pixel a cell of each zone, 2,880 a side at four, and the world's picture a pixel to
     `SCALE` cells.
   - **A wonder is the size it was, and so is how far it stands from the way that leads to it.** Its spot
-    is multiplied with the rest, which at four puts the Frozen Leviathan 150 cells past the end of its
-    spur, and one that stands off a shore (the Kraken's Reach, the Sea Gate, the Titan's Forge, the
-    Drifting Isles) out at sea, an island no walk reaches: with the layouts as written, four zones of
-    fourteen fail their checks at four, each for a wonder. Putting them where they stand at four is the
-    layouts' (plans/mmo-bigger-world-5-world.md); `plans/mmo-bigger-world-tools/realm_at_four.py` is a
-    scratch run with each wonder kept as far as it was from the point of its zone's ways nearest it
-    (`--spots` prints them), and the one that still wanted a hand put by hand: all fourteen pass.
+    is multiplied with the rest, so a spot is written to a part of a layout's cell (a quarter of one is a
+    cell of the map), and its spur ends a few of the map's cells short of its disc, which is two or three
+    of the layout's. With the layouts of 2026-12-10 only multiplied, the Frozen Leviathan stood 150 cells
+    past the end of its spur and the ones that stand off a shore (the Kraken's Reach, the Sea Gate, the
+    Titan's Forge, the Drifting Isles) out at sea, islands no walk reached. Each was laid again for the
+    size, the twenty-two on land as far from their ways as they were and **the six that stand in water put
+    by the shore they stand off, a cell at a time**: how much of a wonder's disc is water is the measure
+    (the Kraken's Reach nine tenths, the Moon Lotus three quarters, the Drifting Isles and the Titan's Forge
+    two thirds, the Sea Gate three fifths, the Colossus a third: within a few points of what each was).
 - **Six regions are the large maps' arenas**, made by calling `generate_maps.py`'s own generators
   (`tundra()`, `wildwood()`, `archipelago()`, `necropolis()`, `cinderlands()`, `dunes()`) and cut
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
@@ -1282,9 +1332,9 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   spread; the front wanders eighteen cells either way (`BLEND_WARP`). Each gate in a zone's file
   names the sky of the zone across (`sky`), and the client turns its light by the same share over the
   same distance (`Gate.BlendCells`, which has to be `BLEND`: client/render/CLAUDE.md, *Grading*).
-- **The places in the wilds** (`place_wilds`, `realm_places.WILDS`): up to 34 a zone (16 to 29 find
-  room; in a zone wider than its layout, as many as its ground comes to at the rate it had, and three of
-  a kind in no round of it 700 cells across: *The scale*), each made by a function of a seed that draws on a `Canvas` and says its radius; the first at
+- **The places in the wilds** (`place_wilds`, `realm_places.WILDS`): 310 to 534 a zone, as many as its
+  ground comes to at the rate it had when it was 720 cells across (up to 34 then, of which 16 to 29 found
+  room), and three of a kind in no round of it 700 cells across (*The scale*), each made by a function of a seed that draws on a `Canvas` and says its radius; the first at
   the far ends of the trails (on past each end, a little aside), then every other one beside a trail,
   the rest anywhere, clear of the region, the borders and their passes, the water, the roads, the
   river and each other, no more than three of a kind. Each is of the land the ground is where it
@@ -1313,8 +1363,8 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   its footing and two cells round it water (no bridge, no river, nothing of a wonder's) and is
   `CURIO_OFFSHORE` (3 to 7) cells off the nearest land, which is one of its lands. Then **the map's rules are
   run again with them standing** (`map_audit.Audit`, `wonder_problems`: a curio stands in no wonder, anything
-  else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. Eighteen to
-  twenty-four a zone (the summary line says), 299 in the world.
+  else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. 104 to 181 a zone
+  (the summary line says), 1,849 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
 - **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
   places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
   landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
@@ -1428,14 +1478,15 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   region is reported as a fault, not filled: the regions came made to the rules. `REALM_TIMES=1`
   prints what each step of a block took and the most memory its process had held by the end of it: the shape
   and the paint are half of it (the audit's passes were two thirds, until they were done a row at a time).
-- **The zones**: each block with the sea beside it at the world's edge (750 cells a side at the
-  corners, 720 by 750 along the edges, 720 square in the middle), **and round that its apron**
+- **The zones**: each block with the sea beside it at the world's edge (2,910 cells a side at the
+  corners, 2,880 by 2,910 along the edges, 2,880 square in the middle), **and round that its apron**
   (`APRON`, `zone_json`, `Plan.zone_box`): forty cells of the world past each line the block ends on,
   cut from the blocks beside it once all of them are made, so a zone's map shows the next zone through
   its gates and over its borders instead of ending on the line. The file says which part is the
   zone's own (`bounds`), which is all the game plays on (`WorldData.play`: design/mmo.md, *Cut into
   zones*); everything in it is in the map's coordinates, which begin at the apron's corner, so a
-  point of a zone's layout is forty cells further along in a map with an apron on that side (and
+  point of a zone's layout, four times as far from its block's corner as it is written, is forty cells
+  further along in a map with an apron on that side (and
   thirty where the sea's margin is), and a gate's pad forty cells in from the map's edge: read where
   a region or a gate is from the zone's file. It has
   its region and no other (`regions`, the Citadel's the hub), its region's spawn points, its sky its
@@ -1450,9 +1501,9 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   come to at the rate it always had** (`CAMPS_PER_10K`: 1.37 to 1.87 camps to every ten thousand
   cells of wilds that can be walked, by zone, measured on the maps of 2026-11-25, when a zone was a
   square 480 across; the owner's, 2026-11-26: bigger zones, the mobs as thick as they were), which is
-  36 to 46 a zone (under sixteen is a fault, `CAMPS_FEWEST`, and so is a
+  563 to 929 a zone (36 to 46 while a zone was 720 across; under sixteen is a fault, `CAMPS_FEWEST`, and so is a
   land of the zone with fewer than two; there was a most, sixty, which no zone came to, and it went
-  on 2026-12-11: a zone four times as wide has about seven hundred). The points are taken in an order of their own until that
+  on 2026-12-11). The points are taken in an order of their own until that
   many stand, so they are spread over the whole zone and thinned evenly wherever more would find
   room. Each says which of the zone's lands it stands in (`area`: `Block.own`, `Camp.area`) and holds that
   land's mob and so many of it (`MOBS`: the name the game knows it by,
@@ -1524,8 +1575,10 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   the least (`CHESTS_A_LAND`: with one, a land's chest is back where it was five minutes after it is
   opened), which `map_audit.chest_problems` holds a zone's file to by the same nearest camp, and the
   generator besides to each spot's own land (`land_of`: `Block.own`). A zone's line says how many each
-  land has. Today's zones are found as they were, twelve a zone (one to six to a land, the Citadel and
-  the Tangle with a land that has none: they have the one chest, at any spot). A spot takes nothing and changes no cell, as a camp does, and
+  land has. **Every zone has sixty, twelve in each of its five lands** (840 in the world, 2026-12-11: the
+  least ground a zone has to walk is the Archipelago's 3.28 million cells, over the three million five lands
+  want). A zone 720 across was found as a whole, twelve spots (one to six to a land, the Citadel and
+  the Tangle with a land that had none: they had the one chest, at any spot). A spot takes nothing and changes no cell, as a camp does, and
   is found the same way, after the camps, on the block as everything else left it: looked for on a
   grid six cells across (`CHEST_STEP`), each point a little off itself and the points in an order of
   their own, and taken **where a chest is hidden**: 32 cells from every cell of a road or a trail as
@@ -1701,13 +1754,18 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   map with no open ground where the tree's layout draws its roads says so and has no times by road) and
   through the town. `--rules` holds each zone to plan 5's three: its opposite gates three to four minutes
   apart by road, its town a minute or more from every gate, no open ground over 400 cells' walk from a way.
-  Today's zones: opposite gates 38 to 51 seconds apart by road, the town 8 to 25 seconds from its nearest
-  gate, the furthest ground 135 to 336 cells from a way. The scratch world at four, its layouts multiplied
-  and nothing more: 2:26 to 3:21, 0:42 to 1:54, and 605 to 1,585 cells (3 to 23% of a zone's open ground
-  over 400), which is what its trails are to be laid for.
+  **Every zone is inside all three** (2026-12-11, the world as made: opposite gates 3:13 to 3:47 apart by
+  road, the town 1:06 to 1:54 from its nearest gate, the furthest ground 294 to 396 cells from a way;
+  design/mmo.md, *Four times as wide*, has the table). The zones as they were, 720 across: 38 to 51 seconds,
+  8 to 25 seconds, and 135 to 336 cells; the same layouts multiplied by four and nothing more: 2:26 to 3:21,
+  0:42 to 1:54, and 605 to 1,585 cells (3 to 23% of a zone's open ground over 400), which is what the roads
+  were swung and the trails laid for. Run it after any change to a layout: the furthest ground is by the
+  walk over the zone as made, woods and all, and a trail added moves what is hashed round it.
 - **Looking at it.** `--plan <dir>` is the layout alone (a pixel to `SCALE` cells: *The scale*); `--preview <dir>` is a pixel a cell. In the game: the render bench with
-  `--map=realm/<zone>.json --at=x,y --mmo`, or the golden frames' launcher on a scratch class of your
-  own (client/CLAUDE.md), which is how every land of every zone and every kind of gate was judged:
+  `--map=realm/<zone>.json --at=x,y --mmo` (or `--at=` a place of the map's by name: `town`, `camp:<n>`,
+  `gate:<side>`, `wonder:<n>`, `giver`), or the golden frames' launcher on a scratch class of your
+  own (client/CLAUDE.md; `plans/mmo-bigger-world-tools/layout/look.sh` shoots two dozen places of a zone, read
+  from its file, and tiles them into a sheet), which is how every land of every zone and every kind of gate was judged:
   a land that reads as texture in the preview can be bare in the game, and a range that reads as a
   range can be a flat slab.
 
@@ -1719,8 +1777,12 @@ python3 scripts/tile_zone.py citadel 4 --out /tmp/big --joined   # ...citadel_x4
 python3 scripts/tile_zone.py citadel 4 --out /tmp/big --grid     # ...citadel_x4_grid.json, 25 MB of numbers
 ```
 
+**The zones are that size now** (2026-12-11: 2,950 to 2,960 a side, and measured as themselves), so this is
+how they were measured before they were: a zone laid 4 by 4 today would be 11,800 cells a side, past what a
+map may be (`Constants.MAX_WORLD_SIZE`, 4,096), and the numbers below are of the Citadel as it was, 800 a side.
+
 `scripts/tile_zone.py <zone> <n> --out <dir>` lays a zone's map side by side with itself, n by n: what
-the loader, the client and a zone's server are measured on at a size no zone has yet
+the loader, the client and a zone's server were measured on at a size no zone had yet
 (plans/mmo-bigger-world-0-overview.md: a zone four times as wide is 2,960 a side; the Citadel 4 by 4 is
 3,200, 10.2 million cells, 640 camps of 2,480 mobs, 192 spots for its chest, 816 landmarks). **Not a
 map to play, and held to none of the maps' rules**: it is never written into `worlds/` (the script

@@ -35,7 +35,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   border, water in it, a corner of it, a pad moved, a gate leading nowhere; and a zone's wilds turning
   into the next zone's toward its border: each gate naming the sky across, and the ground that is the
   next zone's alone a good part of the ground by the border, less of it further in, none past where
-  the two meet; and its mobs' camps, design/mmo.md, *Mobs*: sixteen to sixty a zone, as thick over its
+  the two meet; and its mobs' camps, design/mmo.md, *Mobs*: sixteen and more a zone (hundreds, each four times as wide as it was), as thick over its
   wilds as they always were (1.3 to 1.95 to ten thousand cells walked), each saying which of the zone's
   lands it stands in, in five lands with two or more in each, one kind of mob in all of a land's
   camps, five kinds a zone and every mob there is living in one land of one zone, few of the ones
@@ -61,11 +61,16 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   each) and would have been twenty minutes on those. It is 5 seconds now; on the Citadel laid 4 by 4 and
   joined (`scripts/tile_zone.py citadel 4 --joined`, 3,200 a side, all of it one walk) `MapRoom.problems` is
   half a second and 150 MB, and a zone's every rule together under two seconds (the one region 0.13, the
-  gates' 0.18, the border's 0.3, the town's doors' and the wonders' doors' 0.3 each), so by those the suite
-  would be about a minute at that size for fourteen zones (reckoned, not measured: no fourteen zones of that
-  size exist yet), every zone's tiles held at once (35 MB each: half a gigabyte, in a test JVM whose heap is
-  a quarter of the machine's memory), inside its `timeout = "long"` with no shards (a shard would load every
-  zone again for a few of the cases).
+  gates' 0.18, the border's 0.3, the town's doors' and the wonders' doors' 0.3 each). **On the world as it
+  is, fourteen zones 2,950 to 2,960 cells a side (2026-12-11), the suite is 66 to 75 seconds** (alone and in
+  a whole run: a minute was what was reckoned), every zone's tiles held at once (35 MB each: half a gigabyte,
+  in a test JVM whose heap is a quarter of the machine's memory), inside its `timeout = "long"` with no
+  shards (a shard would load every zone again for a few of the cases). What it holds of the zones' size: a
+  block 2,880 across (`Block`, with `Margin` and `Apron`, in one place), sixty spots for the chest a zone,
+  two to twelve in each land its camps name and the ground for a chest a land in every zone
+  (`Chest.GroundAChest`), a quest asking for no more of its mob than the zone holds (it asked for two thirds
+  of them and more while a land held a dozen camps), 80 to 240 curios a zone and no more of a kind than its
+  `many` to every 300,000 cells, and the blend's strips by `Gate.BlendCells` (220).
   **`MapRoom` says exactly what it said**: held to the old one fault for fault (and its roomy ground cell for
   cell) on every map in `worlds/` and the world's whole map as it was, 3,000 maps made at random to have
   faults, and 42 zones broken at random, with the floods and the doors' rules beside it, before the old went
@@ -238,8 +243,10 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `GLKeyboardHandler` on a zone of the test's own, the server's words made by hand, and hears what
   is played through `AudioManager.heardBy`; `ItemSpritesTest` (client/render) holds the coin's and
   the chest's cells of the items' atlas. End to end:
-  `RealNetworkTest.aPlayerPicksUpGoldOpensTheZonesChestDiesAndComesBackForIt` (the chest is wherever the world put
-  it, which the test asks the server, `E2EServer.chest`; its guards, `chestGuards`, and a camp's rat
+  `RealNetworkTest.aPlayerPicksUpGoldOpensTheZonesChestDiesAndComesBackForIt` (a chest is wherever the world put
+  it, which the test asks the server, `E2EServer.chest`: the first of the Citadel's five, one a land, and the
+  one she is told of and shown by it is held to that one's number, whatever other land's she passed in sight
+  of on the way; that it is gone once opened is `E2EServer.chestStands`; its guards, `chestGuards`, and a camp's rat
   are killed on the server, `E2EServer.kill`, six rats by arrows being a minute of the test's
   life, and she is made tough for standing among them: what is real is everything said and asked
   about gold over the sockets, and the picking up, which the server's own tick does as she is put
@@ -380,20 +387,26 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   untouched at the end; `holdsFire` asks whether a bot would hold its fire for someone in the way).
   `WorldBotsZonesTest` plays every real zone (its data is `//worlds:world_files`) four minutes and more
   with its thirty bots and then thirty players, holding what the survey that tuned them held (as many as it
-  has as it opens, no error, nobody standing still twenty seconds with nothing to do, quests handed in, the
-  least kept, and some of them off exploring), about thirteen seconds. `WorldBotsRoamTest` plays five real
+  has as it opens, its items a batch by its ground and a chest standing in each of its lands, no error,
+  nobody standing still twenty seconds with nothing to do, quests handed in, the least kept with the rest
+  going and most of those gone within ten minutes, and some of them off exploring), about fifty seconds
+  (thirteen while a zone was 720 cells across and every going bot was out by a gate within three minutes: in
+  a zone four times as wide a gate is minutes away through the camps, and that all of them go in any time is
+  no longer held: design/mmo.md, *How many*). `WorldBotsRoamTest` plays five real
   zones five minutes each, a look every 50ms, and holds how the bots go about them: spread over the wilds
   (how often another is within twelve cells, how much of their time is on blocks five or more walked, how
-  much of the wilds they stand on) and moving in a fight as someone at a keyboard does (sharp turns a
+  much of the wilds they stand on: a sixteenth of what a zone 720 across was held to, the same thirty bots in sixteen times the ground) and moving in a fight as someone at a keyboard does (sharp turns a
   second, flicks straight back, steps a run), each bound one the bots broke as they were (the owner,
   2026-11-29: they reacted and moved "way faster than a human would react" and went "to and from camps
   where they often overlap with each other"), about ten seconds; it takes `GRIDGAME_BOTS_SEED` too.
   `WorldBotsMeetTest` is how often a player out questing meets them,
   **measured from a player's place**: a player of the zone (joined, so counted, and so its camp left it),
   safe, walked by the test from camp to camp of a land and back to a giver or the town at a player's pace,
-  in seven zones five minutes each (someone on the screen 8% to 30% of the time, someone new every six to
-  sixty seconds, a camp's 4% and every minute; its players' ids are random, so a run varies a little),
-  about thirteen seconds. Its first form measured from the
+  in seven zones five minutes each (someone on the screen 1.5% to 30% of the time, someone new every six
+  seconds to three minutes; its players' ids are random, so a run varies a little), about seventy seconds.
+  **It held 8% and every minute, and a camp's 4%, while a zone was 720 cells across; zones four times as wide
+  have 3.5 to 3.8% and someone new every 53 to 58 seconds with the bots as they are, and the owner's
+  "regularly" is plans/mmo-bigger-world-6-play.md's to meet again** (design/mmo.md, *How many*). Its first form measured from the
   bots' own places, each a stand-in for someone doing quests, and passed ten a zone a player met hardly
   ever (design/mmo.md, *How many*). No other suite meets a world's bots: `WorldBots.enabled` is the servers' mains' to set, so the end-to-end suites' zones have none.
 - The MMO's buildings (design/mmo.md, *Buildings*, whose *Tests* lists the cases): `WorldRegistryTest`
@@ -522,7 +535,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   flock going up together when one bird alone is in reach of whoever walks up (it passed with the rule broken
   until the walker was stood within reach of one only), nothing standing where nothing could through a
   minute and a half of eight people wandering, a town with nothing but what flies or pecks, a frame
-  allocating nothing, and every real zone with wildlife on its own ground (its data is `//worlds:world_files`);
+  allocating nothing, and every real zone with wildlife on its own ground, on every ground it has much of (a
+  ninetieth of its plots and more: its data is `//worlds:world_files`);
   each rule broken by hand and caught. `render/WildlifeSpritesTest` is its sheet against the index
   `scripts/generate_wildlife.py` writes and the kinds the game has (every kind's look drawn and no look nobody
   wears, every pose in its cell and clear of its edge), and `render/WindTest` the wind (a lean between
@@ -822,8 +836,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   own `WorldLoader` (every map in worlds/, the MMO's zones among them with their regions and gates, their
   wonders and the landmarks standing in them, where each lies in the world, the adventures' halls with their
   waves: a zone's map is written packed, and the editor opens it as any map and saves it as a grid, the
-  same cells; maps edited at random with every tool, a new map); undo
-  and redo walk its edits back and forth exactly, and keep the last fifty; a flood fill takes exactly
+  same cells, twenty-five megabytes a zone now each is nine million cells; maps edited at random with every
+  tool, three of the smaller maps three times over and one zone once; a new map); undo
+  and redo walk its edits back and forth exactly (on one of the smaller maps: thirty states of a zone kept cell by cell were a gigabyte, and the suite 200 seconds where it is 15), and keep the last fifty; a flood fill takes exactly
   its region, a rectangle and a brush their cells, a circle its round, and nothing is drawn off the map.
 - `e2e/` — the whole game at once: real clients against a real server (*End to end*, below). It
   mirrors no one directory, since it is both ends.

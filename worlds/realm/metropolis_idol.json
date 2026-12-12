@@ -196,10 +196,10 @@
   "waves": {
     "mobs": [
       "Adbot",
-      "Bitmite",
       "Crusher",
-      "Mowbot",
-      "CoolantOoze"
+      "Bitmite",
+      "CoolantOoze",
+      "Mowbot"
     ],
     "x": 1,
     "y": 1,

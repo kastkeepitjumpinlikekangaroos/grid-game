@@ -195,11 +195,11 @@
   ],
   "waves": {
     "mobs": [
-      "Squall",
       "Orrery",
-      "Thunderling",
+      "Squall",
       "RocHatchling",
-      "CloudSheep"
+      "CloudSheep",
+      "Thunderling"
     ],
     "x": 1,
     "y": 1,

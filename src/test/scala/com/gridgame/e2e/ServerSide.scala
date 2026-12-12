@@ -108,6 +108,10 @@ object E2EServer {
   def chest(gi: GameInstance): Option[(Int, com.gridgame.common.model.Position, Int)] =
     Option(gi.chest).map(c => (c.id, new com.gridgame.common.model.Position(c.spot.x, c.spot.y), c.gold))
 
+  /** Is the chest numbered `id` still standing in the zone? (A zone with the ground for it has a chest in each
+    * of its lands at once, and `chest` is the first of them: design/mmo.md, *The chest*.) */
+  def chestStands(gi: GameInstance, id: Int): Boolean = gi.chests.exists(_.id == id)
+
   /** The chest's guards, each as the match has it. */
   def chestGuards(gi: GameInstance): Seq[com.gridgame.common.model.Player] =
     Option(gi.chest).filter(_.guard != null).map(_.guard.mobs.map(_.player).toSeq).getOrElse(Nil)

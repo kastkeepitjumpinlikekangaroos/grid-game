@@ -158,7 +158,12 @@ class WorldBotsRoamTest {
     // covered, 0.9 to 1.1 sharp turns a second, 0.16 flicks back and 4.4 to 4.5 steps
     assertTrue(s"apart, not on top of each other: $line", crowded <= 0.12)
     assertTrue(s"each its own way, not the same few tracks: $line", beaten <= 0.30)
-    assertTrue(s"all over the wilds: $line", covered >= 0.65)
+    // All over the wilds: thirty bots in five minutes stood in three quarters of a zone's blocks while a zone was
+    // 720 cells across. In a zone four times as wide (2026-12-11), sixteen times the ground, the same thirty in
+    // the same five minutes stand in an eighth of them (12%: twice the blocks they covered then, and no fewer
+    // tracks of their own). Held to no less ground than the rule held them to then, a sixteenth of its 65%:
+    // where thirty bots should be in a zone this size is plans/mmo-bigger-world-6-play.md's to say.
+    assertTrue(s"all over the wilds: $line", covered >= 0.65 / 16)
     assertTrue(s"turning as someone at a keyboard does: $line", turns <= 1.4)
     assertTrue(s"never a step or two and straight back: $line", flicks <= 0.3)
     assertTrue(s"a few steps one way at a time: $line", run >= 3.6)

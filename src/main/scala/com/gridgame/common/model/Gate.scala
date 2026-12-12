@@ -38,6 +38,8 @@ final case class Gate(name: String, to: String, toGate: String, padX: Int, padY:
 
 object Gate {
   /** How far from a border its zone's wilds, and the light over them, begin to turn into the next
-    * zone's: `BLEND` in scripts/generate_realm.py, which lays the ground. */
-  val BlendCells: Int = 110
+    * zone's: `BLEND` in scripts/generate_realm.py, which lays the ground (110 cells while a zone's block
+    * was 720 across; 220, the scale's square root as far again, since the world was made four times as
+    * wide, 2026-12-11). */
+  val BlendCells: Int = 220
 }

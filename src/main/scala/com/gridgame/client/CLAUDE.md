@@ -224,9 +224,10 @@ make it, and what to measure: render/CLAUDE.md (*Performance*); the menus: ui/CL
 The heap is capped and started small (`-Xms64m -Xmx768m` in the client's `jvm_flags`, and
 passed through `--java-options` by `scripts/build_macos_app.sh` / `build_windows_exe.ps1` /
 `build_linux_package.sh`);
-the live set is well under 100MB in a match and in the MMO's world as it is (a zone 800 cells a side
-ready to draw is 12 MB), and about 100 MB more in a zone four times as wide, 200 with the zone across the
-nearest gate in hand beside it (render/CLAUDE.md, *A map's tables are made by whoever loads it*).
+the live set is well under 100MB in a match, and in the MMO's world about 110 MB with a zone ready to
+draw, 96 to 99 MB of it the zone (2,960 cells a side since 2026-12-11, eleven bytes a cell; a zone 800 a
+side was 12 MB, and the live set 21), and about 200 with the zone across the nearest gate in hand beside
+it (render/CLAUDE.md, *A map's tables are made by whoever loads it*).
 `diagnostics/HeapTuning` sets, at runtime so it applies to
 `java -jar` too, `G1PeriodicGCInterval=30000` and `Min/MaxHeapFreeRatio=10/30`: HotSpot only
 returns memory after a concurrent cycle or full GC, which a game this light on allocation

@@ -196,9 +196,9 @@
   "waves": {
     "mobs": [
       "Mudskipper",
-      "ReefCrab",
       "MonitorLizard",
       "BullSeal",
+      "ReefCrab",
       "Panther"
     ],
     "x": 1,

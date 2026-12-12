@@ -1730,10 +1730,10 @@ map a lobby plays, is graded exactly as before.
 
 **In a zone of the MMO's world the light turns toward the next zone's as the ground does**
 (`blendTowardTheNextZone`; design/mmo.md, *The world*). A zone's wilds turn into the next zone's
-from 110 cells off the border between them (`Gate.BlendCells`), patches of its ground growing to a
+from 220 cells off the border between them (`Gate.BlendCells`: 110 while a zone was 720 cells across), patches of its ground growing to a
 half of it on the border, and each gate names the sky of the zone across (`Gate.sky`). So each frame
 the grade is the zone's own turned toward that sky's by the share of the ground there that is already
-that zone's (`WorldData.skyShare`, a few comparisons a gate: none 110 cells from the border, a half
+that zone's (`WorldData.skyShare`, a few comparisons a gate: none 220 cells from the border, a half
 on it), for every border within reach, and eased toward as a region's is, since the share moves with
 every step; a new world's is set at once, its shares with it, behind the gate's fade. Only the
 numbers are mixed (bloom's threshold and strength, the vignette, the lights' gain, the ambient

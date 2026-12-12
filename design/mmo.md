@@ -47,9 +47,10 @@ in waves. A match is told as it always was: none of this is a match's.
 
 ## The world: The Realm
 
-3,660 cells by 2,220, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
+14,460 cells by 8,700, made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
 *The MMO's world*) and written as its zones, a map each (*Cut into zones*): no map is all of it.
-Fourteen zones on a grid of blocks 720 cells across, five columns by three rows (the nine
+Fourteen zones on a grid of blocks 2,880 cells across (**four times as wide as they were until
+2026-12-11**, when a block was 720 and the world 3,660 by 2,220: *Four times as wide*, below), five columns by three rows (the nine
 on three by three, west of them the Aerie, the Hollow and the Tangle, and east of them the Shogunate and the
 Metropolis, the cell south of that the sea: a grid that grows, cells of it left empty, *The grid*, below), **each a
 shape of its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
@@ -172,22 +173,23 @@ is drawn from the zones laid out by that.
   |---|---|---|
   | The Tundra | a hook of land round a frozen bay, the ice out in the bay walked on, the sea north and west of the bay; south of it the crags run west to the pass to the Aerie's gate | south-east, on the snowfields |
   | The Wildwood | a ring of country round a great lake, the sea to the north | south-west of the lake |
-  | The Archipelago | six islands round a lagoon and a strip of mainland along its two borders, joined by boardwalks | on islands of its own in the lagoon |
+  | The Archipelago | thirty islands in the sea, joined by boardwalks, and a strip of mainland along each of its three borders: a ring of four islands round the town's lagoon, a wider ring beyond it, and a third out to the mainland, each island the size one always was (three to five hundred cells across) and each boardwalk as long (fifty to a hundred and ten cells); six islands and boardwalks of that length until the zone was made four times as wide (2026-12-11), when the six would have been a thousand cells across each and the town a dot in a sea as wide | on islands of its own in the lagoon |
   | The Necropolis | a long country winding from its north gate to its south, the sea to the west | on its east side |
   | The Citadel | the hub: four valleys curling out from the town like a pinwheel's arms, forest and hills between | in the middle |
-  | The Colony | a dust plain with three canyons running east from it, like the fingers of a hand, to the range along its border with the Metropolis (to the sea until the Metropolis came), the road to its gate down the middle one | in the west, on the plain |
+  | The Colony | a dust plain with five canyons running east from it, like the fingers of a hand, to the lands along its border with the Metropolis (three canyons until the zone was made four times as wide: they are as wide as they were, two hundred cells and a little more, and there are two more of them): two to the crystal flats, the road's to the salvage fields and its gate, two to the scrub; crags standing out of the plain, which runs out along its north and south roads | in the west, on the plain |
   | The Cinderlands | a ring of burnt country round a caldera full of lava, the sea west and south | north-east, off the ring |
   | The Dunes | the lost city in the north-east, mesas west of it, the sand sea running down to the coast | in the lost city |
   | The Acropolis | a headland in the sea, capes and terraces below the temple city on its height | toward the north |
-  | The Tangle | a river's delta: the river in through the north-east range, and at its apex channels of black water about fifty cells wide (flown over, not walked) fanning west and south to the sea; its land what lies between them: the north bank (the canopy, the mangroves in its north-west, both its gates), the middle island (the orchid glades round the town, reached by three bridges and no other way), the west island (more mangroves), the east bank (the sunken temple, and the blackwater below it in the south-east); the sea west and south | on the middle island |
+  | The Tangle | a river's delta: the river in through the north-east range, and at its apex channels of black water fifty to sixty cells wide (flown over, not walked) fanning west and south to the sea, as wide as they ever were and more of them since the zone was made four times as wide: the west arm and the south arm, a middle one between them down the east of the town's island, one between the town's island and the west island and one across the west island to the sea, a backwater off the river round the north of the canopy's island, and one across the east bank; its land what lies between them: the north bank (the canopy, the mangroves in its north-west, the north gate), the canopy's island under it, the town's island (the orchid glades, reached by bridges and no other way) and the long island east of it, the west island in two (more mangroves), the east bank (the sunken temple and the east gate, and across a channel the blackwater in the south-east); the sea west and south | on the middle island |
   | The Hollow | two hollows and the gorge between them: a ridge of maples and crags across its middle, the road and the river through it together; north of it the town's pumpkin fields (running on down the border with the Necropolis) and the russet wood, south of it the moors round a tarn and the manor grounds, the briars down the west side by the hill path round the ridge; the sea west | north-east, in its fields |
-  | The Shogunate | a folding fan: the town at its pivot, south-west of the middle, under the mountain that fills the block's south-west corner (the range one mass there behind a fringe of bamboo, rising in levels to snow, gullies of bamboo and pine in it), and four long peninsulas spreading from it into the sea, an inlet between each two: the bamboo forest north, the paddies north-east and on round the north coast, the shrine steps east, the hot springs south-east under the southern crags; at their tips a trail goes from one to the next over three long red bridges, the zone's own sight and its own fight; the blossom groves round the town; the sea north and east, and south the Metropolis, across a border | at the pivot, under the mountain |
-  | The Metropolis | a grid of straight-edged blocks on canals, the one zone laid out square (`straight`): three columns of blocks by three rows, the strip in the middle block round the town, the stacks the west column's two (the canal between them bridged by the trail), the green belt the north row's two west of the reactor park, the reactor park the east column's two, the docks the south row's two; each block's edge a quay of steel exactly three cells wide, the canals between them forty wide and the sea round them, every way across a canal a bridge square to it; its roads and trails straight, turning square at their corners; the sea east and south | in the middle block |
-  | The Aerie | a spiral: the town on the summit in the middle, and one arm of ridge leaving it north as a causeway (the star court), turning west along the windswept steps, south down the eyries and east again through the high meadows to both its gates in the south-east corner; once round, with a moat of cloud twenty to forty cells wide between the arm and the summit all the way (flown over, as water is: the summit and the arm shoot at each other across it); two islands of dark slate off the arm's open side, north-east (the storm fields); both roads leave the town by long bridges straight over the moat, the trail goes the long way round; the cloud west and north, all round the world's edge | on the summit, in the middle |
+  | The Shogunate | a folding fan: the town at its pivot, south-west of the middle, under the mountain that fills the block's south-west corner (the range one mass there behind a fringe of bamboo, rising in levels to snow, gullies of bamboo and pine in it), and four long peninsulas spreading from it into the sea, an inlet between each two: the bamboo forest north, the paddies north-east and on round the north coast, the shrine steps east, the hot springs south-east under the southern crags; at their tips a trail goes from one to the next over three long red bridges, the zone's own sight and its own fight (each tip has a horn of land toward the next one's, so a bridge is fifty to ninety cells, a bridge's length, where the inlet behind it is three hundred wide); the blossom groves round the town; the sea north and east, and south the Metropolis, across a border | at the pivot, under the mountain |
+  | The Metropolis | a grid of straight-edged blocks on canals, the one zone laid out square (`straight`): seven columns of blocks by seven rows (three by three until the zone was made four times as wide: a block and a canal are the size they were, three to four hundred cells and forty, and there are forty-nine blocks where there were nine), the strip the nine in the middle, the town in the middle one of those, the stacks the two west columns from the strip's row down, the green belt the two north rows west of the reactor park, the reactor park the two east columns down to the strip's last row, the docks the two south rows east of the stacks; each block's edge a quay of steel exactly three cells wide, the canals between them forty wide and the sea round them, every way across a canal a bridge square to it; a street down every column and across three of the rows, straight, turning square at their corners; the sea east and south | in the middle block |
+  | The Aerie | a spiral: the town on the summit in the middle, and one arm of ridge leaving it north as a causeway and going round it nearly twice (once, until the zone was made four times as wide: the arm is three hundred cells wide, about what it was, and goes on): the first winding west, south and east and stopping short of the causeway (the star court, then the eyries), a causeway out from its end to the second, which goes north, west, south and east again (the windswept steps, then the high meadows), and outside that, south and east, a third arc of the meadows with both its gates off it; a moat of cloud fifty cells wide, more or less, between each winding and the next all the way (flown over, as water is: each shoots at the next across it); four islands of dark slate in a chain across the north-east, a bridge from each to the next and one back to the second winding (the storm fields); both roads leave the town straight over the three moats by a short bridge each, the trail goes the long way round; the cloud west and north, all round the world's edge | on the summit, in the middle |
 
-  Each is **larger than it was**: its block is 720 cells across where it was 480, and the ground of
-  its wilds that can be walked is 230,000 to 295,000 cells where it was 136,000 to 171,000 (1.4 times
-  the Archipelago's, most of which is sea, to twice the Citadel's). A way is never stopped by the
+  Each is **larger than it was**: its block was 720 cells across from 2026-11-26, where it had been 480
+  (the ground of its wilds that can be walked 230,000 to 295,000 cells where it was 136,000 to 171,000),
+  and is 2,880 since 2026-12-11, with 3.3 to 5.8 million cells of ground to walk (*Four times as wide*,
+  below). A way is never stopped by the
   shape: where a road or a trail crosses a range it goes by a cut through it, and where it crosses
   water by a bridge seven wide (the Archipelago's islands are joined by boardwalks, and a trail
   crosses the Citadel's millpond). A shot flies over water and lava as it always did, so a strait or
@@ -246,15 +248,19 @@ is drawn from the zones laid out by that.
   its first inlet. Water in most, bridged in
   planks or stone wherever a road or a trail crosses it and every sixty cells besides, seven wide,
   reeds in its edge; **ice in the Tundra, a dry wash in the Colony and a wadi in the Dunes, walked
-  across anywhere; lava in the Cinderlands**, bridged in stone; **black water in the Tangle**, bridged in
-  planks (its channels only where a road or a trail crosses: three bridges to the town's island). Where one crosses a range it runs in
+  across anywhere** (the wadi from the lost city's north-east edge round its east side and down to the oases:
+  it ran on through the range to the block's edges until 2026-12-11, a gorge of open ground a thousand cells
+  from any way once the zone was four times as wide); **lava in the Cinderlands**, bridged in stone; **black water in the Tangle**, bridged in
+  planks (its channels only where a road or a trail crosses: bridges to the town's island and no other way). Where one crosses a range it runs in
   a gorge of its own. A shot flies over one as over any water. The Archipelago has none: it has the sea; nor
   has the Aerie, whose sea is cloud, nor the Metropolis, whose water is its canals.
-- **Roads and trails are drawn by hand, zone by zone** (a zone's `roads` and `trails`): a road seven
+- **Roads and trails are drawn by hand, zone by zone** (a zone's `roads` and `trails`), by the walk
+  (*Four times as wide*, below: a road swung wide so its gate is minutes away, a trail wherever ground lay
+  far from any way): a road seven
   wide from a way in to its region to the mouth of each of its gates' passes (the Archipelago's are
   boardwalks over the lagoon), and trails five wide out into every land, a signpost where each leaves
   a road and a place at its far end; the Cinderlands' is a ring round the caldera, the Wildwood's
-  round the lake. There are **places to find and to fight over**, sixteen to twenty-nine a zone, each
+  round the lake. There are **places to find and to fight over**, 310 to 534 a zone (sixteen to twenty-nine while a zone was 720 cells across: as thick over its ground as they were, and three of a kind in no round of it 700 cells across), each
   of the land it stands in (`realm_places.WILDS`):
   farmsteads with their fenced fields, hamlets round a green, orchards, lakes (frozen in the Tundra's,
   lava in the Cinderlands'), stone circles, groves with one mouth, hunters' camps round a fire, fishing
@@ -271,6 +277,76 @@ is drawn from the zones laid out by that.
   own (lamps, the graveyard's lanterns, braziers in the south, the Colony's masts, the Tangle's glowing
   toadstools, the Aerie's lightning rods, the Shogunate's stone lanterns, the Metropolis's masts). Until 2026-11-26 a
   trail ringed each region with a spur toward each corner of its block, the same in all nine.
+- **Four times as wide** (2026-12-11, plans/mmo-bigger-world-5-world.md; the owner's, 2026-12-10: "make the
+  zone maps in the MMO mode bigger again - we want to keep players engaged and want them to explore for a long
+  time between finding new zones. The style and feel of all the zones is pretty decent right now"). A zone's
+  block is 2,880 cells across where it was 720, sixteen times the cells, and the world 14,460 by 8,700. Its
+  layout is still written in the cells of a block 720 across and laid out four times as wide
+  (`generate_realm.SCALE`), with every size of a thing and reach of the game as it was (a road, a pass, a
+  town, a place, a camp, a wonder: scripts/CLAUDE.md, *The scale*), and every layout was drawn again for the
+  size, to three rules of the walk and one of its look:
+  - **Opposite gates are three to four minutes apart by road** (a sprint is twenty cells a second, and a step
+    straight across the screen two: `scripts/zone_walks.py`, which measures every zone by the game's own
+    steps), where they were under a minute; **the town is a minute and more from every gate**; and **no open
+    ground of its wilds is further than 400 cells' walk from a road or a trail**, so every land has a way into
+    all of it. A road is made longer by where it goes, never by wiggling: each swings wide of the straight line
+    through a second land, round a wood or a lake, by a wonder (the Citadel's four curl as its valleys do, the
+    way a pinwheel turns; the Wildwood's west road goes down through the glades' south-west and up the border
+    to its gate). Measured on the world as made (by road; the furthest ground by the walk):
+
+    | Zone | Opposite gates | The town from its nearest gate | Its furthest ground from a way |
+    |---|---|---|---|
+    | The Tundra | east to west 3:21 | 1:12 | 385 cells |
+    | The Wildwood | east to west 3:26 | 1:17 | 363 |
+    | The Archipelago | east to west 3:25 | 1:06 | 328 |
+    | The Necropolis | north to south 3:24, east to west 3:26 | 1:21 | 382 |
+    | The Citadel | north to south 3:23, east to west 3:21 | 1:30 | 371 |
+    | The Colony | north to south 3:27, east to west 3:13 | 1:28 | 364 |
+    | The Cinderlands | east to west 3:18 | 1:22 | 396 |
+    | The Dunes | east to west 3:14 | 1:23 | 383 |
+    | The Acropolis | (two gates, north and west) | 1:22 | 396 |
+    | The Hollow | north to south 3:47 | 1:27 | 368 |
+    | The Tangle | (north and east) | 1:54 | 385 |
+    | The Aerie | (east and south) | 1:13 | 294 |
+    | The Shogunate | (west and south) | 1:11 | 389 |
+    | The Metropolis | (west and north) | 1:10 | 352 |
+
+  - **Where a zone's feel is the grain of its shape, the grain is the size it was and there is more of it**
+    (the orchestrator's reading of "the style and feel ... is pretty decent right now", held to): the
+    Archipelago's islands and boardwalks (thirty islands where there were six), the Tangle's channels (fifty
+    to sixty cells wide still, and eight islands and banks where there were four), the Aerie's arm and its
+    moat of cloud (the arm goes round nearly twice), the Metropolis's blocks and canals (forty-nine blocks
+    where there were nine), the Colony's canyons (five where there were three) and the Shogunate's three
+    bridges (a horn of land at each tip, so a bridge is a bridge's length). Multiplied by four and nothing
+    more, a channel was two hundred cells of water nothing was shot across, a boardwalk seven hundred cells
+    long and the Archipelago's town a dot in a sea a thousand across. **Water a way crosses is a crossing's
+    width**; a lake, a bay, a caldera that a zone's shape is made of is as much bigger as the zone.
+  - **A lobe that would be a plain round a thousand cells across has something in it**: a wood standing in
+    the Citadel's fields, mesas out in the Dunes' sand sea, crags on the Tundra's snowfields and the Colony's
+    plain, spurs of the crater's wall the Cinderlands' roads go round (a layout's `ridges`: the zone's own
+    range standing in its ground, walked round and shot round), leads of open water in the Tundra's bay.
+  - **What a zone has, as thick as it was**: 563 to 929 camps (10,049 in the world, 37,035 mobs), 310 to 534
+    places, 104 to 181 curios (1,849), sixty spots for its chest, twelve a land, and a chest standing in
+    each of its five lands at once (*The chest*); its two wonders where they were in its shape, the six that
+    stand in water put by their shores again (*Wonders*).
+  - **What it costs a client** (measured 2026-12-11 on the M4 at 1080 lines, the world before and this one by
+    turns on one build): **a frame is built as quickly and allocates what it did** (the render bench in the
+    Citadel's town, a wood of the Wildwood's and the pass to the Citadel's north gate, two pairs: 0.97 to 1.03
+    ms before and 0.96 to 1.01 now in the town, 0.85 to 0.89 and 0.96 in the wood, 0.97 to 0.99 and 0.92 in the
+    pass; 4.3 to 4.6 KB a frame either way), and a minute of the live bench hunting from the town has as few
+    late frames (0 and 3 before, 1 and 2 now). **The heap holds 88 MB more** (109 MB live in a zone where it
+    was 21: the zone ready to draw is 96 to 99 MB, made ready in a third of a second by the loader), 450 to 530
+    MB of the process's with the zone across a gate in hand beside it. **The first frame of a world is longer**:
+    through a gate 12.6 to 17.3 ms to build where it was 7.4 to 11.4 (one refresh missed behind the fade,
+    as before: the four crossings measured each way all missed one), and out of a building's door back into
+    its town 8.7 to 11.6 where it was 6.6 to 9.3, which misses a refresh seven times of eight where it did
+    three of ten. The same kinds of landmark stand in a zone and their
+    pictures are handed to the GPU as they were; what is more is the Tab map's picture, 1,480 texels a side
+    where it was 800, and what the painters make of the zone in that frame (`ZoneMapPainter.setWorld`,
+    `LandmarkPainter.setWorld`, `DoorPainter`: 700 camps and 150 landmarks where there were 45 and 40). The
+    bench's samples name those and the uploads; it was not taken apart further, and the renderer's rule, that
+    nothing is made in a frame that could have been made before it (client/render/CLAUDE.md, *Performance*),
+    is owed there.
 - **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
   hard borders): a border along every line between two blocks, from the sea to the sea, each block's
   half of it **a range five to twenty cells deep at the least** (it is as deep as the zone's shape
@@ -303,7 +379,7 @@ is drawn from the zones laid out by that.
   a border's range the next zone's own range and country, never the sky at the edge of a map.
 - **A zone's wilds turn into the next zone's as they near its border** (the owner's, 2026-11-23: the
   way from one zone to the next should change as it goes, so the world is one place). From 110 cells
-  off the line between two blocks (`BLEND`, `Gate.BlendCells`), patches of the neighbour's lands
+  off the line between two blocks while a block was 720 across, and 220 now it is 2,880 (`BLEND`, `Gate.BlendCells`: the scale's square root as deep again), patches of the neighbour's lands
   come in among a block's own (its ground, its trees and rocks, its road, the small things and places
   set out there, the range's own wall, what stands down the pass), and grow until the two are half
   and half on the line; the same patches carry on across it, and thin out over the same distance on
@@ -384,7 +460,7 @@ is drawn from the zones laid out by that.
   `WorldRegistry`'s list of those. What bounds a position
   is `Constants.MAX_WORLD_SIZE`: 4,096 since 2026-12-11, room for a zone four times as wide (2,960 with
   its aprons), and nothing is sized by it (it was 3,700 while the world's whole map, 3,660 across, was
-  still a file tests and tools loaded; a zone's map is 800 at the most today). Where a place goes on the
+  still a file tests and tools loaded; a zone's map was 800 at the most then, and is 2,960 now). Where a place goes on the
   wire in two bytes (a step, a pile of gold: to 65,535; a respawn's a signed short, 32,767) it has room
   to spare.
 
@@ -395,7 +471,7 @@ own (`worlds/realm/<zone>.json`, `WorldRegistry.MmoZones`: `tundra`, `wildwood`,
 `necropolis`, `citadel`, `colony`, `cinderlands`, `dunes`, `acropolis`, `hollow`, `tangle`, `aerie`,
 `shogunate`, `metropolis`, in the order they were added;
 the hub's is the Citadel's, `MmoHubZone`), all made by one run of the generator: its block and
-the sea's margin on each side with no zone past it, 720 cells a side and 30 more for each such side, in
+the sea's margin on each side with no zone past it, 2,880 cells a side and 30 more for each such side, in
 its own coordinates. **Its file says where its map lies in the world** (`origin`: its corner in the world's
 own cells, the generator's, which never move as zones are added, so a zone west of the Tundra's column
 lies below nought; `WorldData.originX`, `originY`, nothing to the game), and `WorldMapsTest` holds the
@@ -416,8 +492,8 @@ by side: twenty among the fourteen.
 **A zone's map goes on past its borders: its apron** (2026-11-24). Past each line a zone shares with
 another, its map carries forty cells more (`APRON` in the generator), cut from the world like the
 rest: the far half of the border's range, the far half of each gate with its towers and court, the
-pass going on, and whatever of the next zone's country lies beyond. So a zone's map is 790 or 800
-cells a side, the zone's own ground 720 to 750 of that, and the map says which (`bounds` in its file;
+pass going on, and whatever of the next zone's country lies beyond. So a zone's map is 2,950 or 2,960
+cells a side, the zone's own ground 2,880 to 2,910 of that, and the map says which (`bounds` in its file;
 `WorldData.play`, `inPlay`). **The apron is there to be seen and is nothing to the game**: no cell
 of it can be stood on or stepped to whatever its tile (`isTileWalkable`, and so every step, dash,
 blink, push, trap, spawn and item, which all ask that), and a shot ends where the zone's own ground
@@ -536,7 +612,7 @@ props and the places made of them, none of which moves.
   hut, a cart, a statue, a mast: a few characters tall at the most, where a wonder's landmarks are monuments.
   **Six kinds a zone, eighty-four in the world**, one for each of the zone's five lands (so each land has
   something that is its own) and one that may stand anywhere in it, a rarer sight; each kind stands in a few
-  places, eighteen to twenty-four curios a zone, 299 in the world.
+  places, 104 to 181 curios a zone, 1,849 in the world (eighteen to twenty-four a zone and 299 while a zone was 720 cells across: a kind's `many` is to every 300,000 cells of its lands' ground now).
 
   | Zone | Its curios (its lands', then the one for anywhere) |
   |---|---|
@@ -1079,10 +1155,9 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
 - **They live in camps, which the map fixes** (`camps` in a zone's file; `common/model/Camp`,
   `WorldData.camps`): a disc of open ground six cells round its middle, the mob of the land it stands
   in and how many of it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
-  world*), thirty-six to forty-six a zone (571 in the world, 2,073 mobs, the Hollow's 42 and 151, the
-  Tangle's 42 and 144, the Aerie's 39 and 158, the Shogunate's 38 and 131 and the Metropolis's 43 and 147 among
-  them: where a camp stands did not
-  change as the lands took mobs of their own, only what lives in it), out in its wilds: **as thick
+  world*), 563 to 929 a zone since the world was made four times as wide (10,049 in the world, 37,035 mobs: the
+  Archipelago's 563 camps of 1,930, most of it sea, to the Metropolis's 929 of 3,402; thirty-six to forty-six
+  a zone, 571 in the world and 2,073 mobs, while a zone was 720 cells across), out in its wilds: **as thick
   on the ground as they were when a zone was a square 480 across** (the owner's, 2026-11-26: bigger
   zones, the mobs spread as they were), which was 1.37 to 1.87 camps to every ten thousand cells of
   wilds that can be walked, by zone (`CAMPS_PER_10K`, measured on those maps, and the Hollow, the
@@ -1322,8 +1397,12 @@ be spread around the world rather than in the city for the zone").
 
   **Each quest is for one land's mob, and its giver's words say which land** (`QuestDef`: a mob and a
   count; the land is the map's, *Mobs*), since "out past the trail" is no longer enough to find them
-  by. **How many is by how many of it its land holds** (my numbers, to be played and moved: each is
-  one field of its `QuestDef`): two thirds of them and more, so a quest is a walk round that land, and
+  by. **How many was by how many of it its land held** (my numbers, to be played and moved: each is
+  one field of its `QuestDef`): two thirds of them and more while a land held a dozen camps, so a quest was a
+  walk round that land. **A land of a zone four times as wide holds sixteen times as many, and the quests ask
+  what they asked** (2026-12-11, plans/mmo-bigger-world-0-overview.md, call 3: a land is somewhere to hunt now,
+  not an errand sixteen times as long; twelve Skeletons of the barrows' 956, not 640): the rule the maps are
+  held to is that a quest asks for
   never more than the zone has of that mob at once (`WorldMapsTest`), so it waits on nothing coming
   back. So the ones that run, four and five to a camp and dead to a blow or two, are asked for by the
   dozen (15 to 60), and the ones that lumber, each a fight of its own in twos and threes, by the
@@ -1744,9 +1823,10 @@ One chest of gold in each zone at a time, hidden out in its wilds and guarded, f
 in a zone with the ground for it, one in each of its lands** (since 2026-12-11,
 plans/mmo-bigger-world-3-server.md: my call, not yet the owner's, made for zones four times as wide, where
 one chest in sixteen times the ground is a chest nobody finds. A zone has a chest a land once it has
-600,000 cells of ground that can be walked on for each land that has a spot, `Chest.GroundAChest`: today's
-zones, 720 cells across, have 260,000 to 324,000 cells in all and keep their one chest, as the owner asked
-below; one four times as wide has over four million and five chests. Tried at five in today's zones, the
+600,000 cells of ground that can be walked on for each land that has a spot, `Chest.GroundAChest`: the
+zones as they were, 720 cells across, had 260,000 to 324,000 cells in all and kept their one chest, as the owner asked
+below; four times as wide they have 3.3 to 5.8 million, and **every zone has five chests standing, one in each land**
+(the Archipelago's 3.28 million is the least: three million is the mark for five lands, `WorldMapsTest` holds every zone to it). Tried at five in today's zones, the
 zones' own bots were among chests' guards wherever they went: they were three times as long going out by a
 gate and `WorldBotsZonesTest` failed one run in three). (Built 2026-11-25, the owner's ask: "some chests around the various zones which have gold ... rare
 and fairly hidden. There should be only one chest per zone at a time and it should spawn in a
@@ -1755,8 +1835,9 @@ rewarding to finally stumble upon it. A chest could be surrounded by mobs for in
 requires killing them to open it".)
 
 - **The map says where a chest may stand** (`chests` in a zone's file: `common/model` `ChestSpot`,
-  `WorldData.chestSpots`), seven to twelve spots a zone (86 in the world), and the zone's server which
-  of them has it now. `scripts/generate_realm.py` finds them (`Block.place_chests`:
+  `WorldData.chestSpots`), sixty spots a zone, twelve in each land (840 in the world; seven to twelve a zone, 86
+  in the world, while a zone was 720 cells across), and the zone's server which
+  of them has a chest now. `scripts/generate_realm.py` finds them (`Block.place_chests`:
   scripts/CLAUDE.md, *The MMO's world*), after the camps, **where a chest is hidden**: 32 cells or
   more from every cell of a road or a trail as the crow flies (a camp is 24: out of sight of anyone
   walking one, a screen showing some twenty cells each way) and 40 from every camp's middle, so in
@@ -1768,13 +1849,14 @@ requires killing them to open it".)
   (`ZoneChests`, map_audit.py's `chest_problems`) holds every zone to it.
 - **In a zone with a chest a land, a spot's land is the land of the map's camp nearest it** (`Chest.landOf`:
   that camp's `area`, as the chest's guards are that camp's kind), and a land's chest stands only at the
-  land's own spots. Today's zones' twelve spots fall one to six to a land, and in the Citadel and the
-  Tangle one land has none: the generator finds them for the zone, as it did, in a zone without the ground
-  for a chest a land, and **a land at a time in a zone with it** (`map_audit.chest_a_land`, the server's rule
+  land's own spots. The generator finds them **a land at a time in a zone with the ground for a chest a
+  land** (`map_audit.chest_a_land`, the server's rule
   by the same number: up to twelve in each land, each nearer a camp of the land it stands in than any other
   land's, two in every land at the least, so a land's next chest is somewhere else, which
-  `map_audit.chest_problems` holds a zone's file to; a scratch world four times as wide has sixty a zone,
-  twelve a land: scripts/CLAUDE.md, *Where a zone's chest of gold may stand*).
+  `map_audit.chest_problems` and `WorldMapsTest` hold a zone's file to: every zone has sixty,
+  twelve a land: scripts/CLAUDE.md, *Where a zone's chest of gold may stand*), and for the zone as a whole in
+  one without (a zone 720 cells across had twelve, one to six to a land, and in the Citadel and the Tangle one
+  land had none).
   A zone without the ground for a chest a land, or whose camps say no land, or with no camps, is one land
   as its chests go, with one chest at any of its spots, as every zone was.
 - **A world begins with its chest (a chest in each land, in a zone with the ground for it) at one of its
@@ -3134,6 +3216,19 @@ measured where it says so.
     they are about as often on a player's screen as they were, met a little less often by a giver or in the
     town, where they crowded before.
 
+    **In zones four times as wide** (2026-12-11, plans/mmo-bigger-world-5-world.md: the same thirty bots in
+    sixteen times the ground, nothing of them changed), the same test, two runs: someone on the screen **3.5 to
+    3.8%** of the time, someone new **every 53 to 58s**; walking 4.6 to 6%, every 24s; at a camp 0.8 to 2.1%,
+    every two and a half to twelve minutes; by a giver or in the town 16 to 33%. The owner's "regularly" is not
+    met by the world as it stands, and `WorldBotsMeetTest` holds only that a player is not alone (1.5% and
+    someone new every three minutes at the least) until plans/mmo-bigger-world-6-play.md has the bots go where
+    players are, and then says how many. They roam it as they did (crowded 2.4%, 11 to 16% on beaten tracks),
+    over an eighth of its blocks in five minutes where it was three quarters of a zone's. **And one told to go
+    is a long time going**: it walks to the gate nearest where it stood, minutes away now through the camps,
+    and killed on the way begins again from its town (thirteen zones in one run: the going all gone in two to
+    five minutes in five of them, not in ten in eight; one of the Necropolis's not in thirty). The zone keeps
+    the least it has all the same, and the rest are going.
+
     A player hunting each camp a minute and a half to three: 2% of the time and someone new every 165s with
     ten as they were, 7% and every 22s with thirty. **Regularly, not constantly**: a new face every quarter
     minute or so, most of them passing by (half of them for a second or two at the screen's edge), and most
@@ -3871,9 +3966,12 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
 - **The zone from above, laid as the match lays it**: a diamond with the map's cell (0, 0) at its top, so
   up on the map is up on the screen and a way walked on the screen is the same way on the map (a map
   north-up would have had every player turning it in their head through 45 degrees). The whole zone,
-  fitted to the card (720 cells of its own ground and its apron: a cell about a pixel and a half of a
-  1440x900 window), no zoom and no panning (my call: the zone is the thing to find one's way round, and
-  its town is a hand across). Its ground is its tiles' colours, a texel a cell, a little under them so the
+  fitted to the card (2,880 cells of its own ground and its apron: two and a half cells to a pixel of a
+  1440x900 window; a cell was a pixel and a half of it while a zone was 720 across), no zoom and no panning
+  (my call, made when a zone's town was a hand across the card: it is a thumbnail's width now, the zone's
+  shape and its roads read as they did, and its camps, 563 to 929 of them, lie over its lands as a carpet of
+  dots, a quest's land of them a mass of berry round whatever is under it: whether the card wants a way to
+  come closer, or a land's camps drawn as one tint, is the owner's to see). Its ground is its tiles' colours, a texel a cell, a little under them so the
   marks over it stand out (its pools further: the Aerie's sea of cloud glared off the card), what stands up
   lit from the top left (rock by its levels, walls, houses and trees a little) and shading its lee, so the
   ranges and the towns' walls read as standing; its roads, rivers and lakes show as they are. The apron
@@ -3928,7 +4026,7 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   Metropolis (nothing falls in the Aerie). A new world's grade is set at once, so
   every map a lobby plays (which has no regions) is drawn exactly as before.
 - **In a zone the light turns toward the next zone's as its ground does** (`blendTowardTheNextZone`,
-  `WorldData.skyShare`; *The world*, above): within 110 cells of a border the grade is the zone's own
+  `WorldData.skyShare`; *The world*, above): within 220 cells of a border the grade is the zone's own
   mixed with the grade of the sky its gate there names, by the share of the ground that is already
   that zone's, a half on the border, where the zone across takes over at a half of its own. The
   numbers only (bloom, vignette, the lights' gain, the ambient light): the weather that falls and the
@@ -4583,18 +4681,21 @@ there, and a player hiring by no bot's way (each rule put back the old way, and 
 plays the same from its seed; `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays them all from another, and nine
 seeds passed), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
 come: as many as it has as it opens, none in a camp's reach, no error, nobody standing twenty seconds doing
-nothing, quests handed in, few goals given up, none stranded, the least it has once players come and the
-rest gone through its gates, deaths now and then and not every minute, and bots off exploring, one a zone
+nothing, quests handed in, few goals given up, none stranded, its items a batch by its ground and a chest in
+each of its lands, the least it has staying once players come, the rest going and most of them gone within ten
+minutes (all of them gone through its gates within three, while a zone was 720 cells across: *How many*),
+deaths now and then and not every minute, and bots off exploring, one a zone
 at the least in all), `WorldBotsRoamTest` (five real zones, five minutes each of thirty bots, a look every
 50ms: out in the wilds another bot within twelve cells no more than 12% of the time, no more than 30% of it
-on blocks five or more walked, and 65% of the wilds' blocks stood on at the least; in their fights 1.4
+on blocks five or more walked, and a sixteenth of 65% of the wilds' blocks stood on at the least (65% of them while a zone was 720 cells across: the same thirty bots stand in an eighth of a zone's in five minutes now it is four times as wide); in their fights 1.4
 sharp turns a second at the most, 0.3 flicks straight back after a step or two, 3.6 steps a run at the
 least; each of which the bots as they were broke: *As a player reacts*, *Its ways*), `WorldBotsMeetTest` (a player out
 questing in seven of the zones, five minutes each after one to set off, a player of the zone and counted
-as one, measured from where they are, *How many*: someone on the screen at least 8% of the time and at most
-30%, someone new at least every minute and at most every six seconds, and at a camp at least 4% of the time
-and someone new every minute; over nine runs 10 to 15%, every 13 to 18 seconds, a camp 6.5 to 10% and every
-21 to 43 seconds). Each rule
+as one, measured from where they are, *How many*: someone on the screen at least 1.5% of the time and at most
+30%, someone new at least every three minutes and at most every six seconds; it was at least 8%, every minute,
+and at a camp 4% and every minute while a zone was 720 cells across (over nine runs 10 to 15%, every 13 to 18
+seconds, a camp 6.5 to 10% and every 21 to 43 seconds), which zones four times as wide don't meet with the
+bots as they are: 3.5 to 3.8% and every 53 to 58 seconds, *How many*). Each rule
 was broken by hand to see a test fail (thirty-one: twenty-six caught; the five left are rules another rule
 mostly keeps: the town check in two layers, the keep-out measured against every mob after it where backing
 off already steps away from all of them, two camps both given up on by turns, which no test map has, and two
@@ -4697,7 +4798,7 @@ a leaver forgotten; a match with none; a refusal in the journal), `WorldMapsTest
 the code's six for that zone and nobody else, three in its town (its traveller among them: *Escorts*), its first straight before the middle of
 its region and the other in front of it too, three out in its wilds each in the land whose mob they
 ask for, `ZoneNpcs`' rules, their quest for a mob of the zone's and for no more of it than the zone
-has, nor under two thirds, every camp's middle and chest's spot out of reach of whoever stands talking
+has (it was no less than two thirds of them either, until a land held hundreds), every camp's middle and chest's spot out of reach of whoever stands talking
 to anyone, the town's second asking for what lives nearest the town (a camp of its mob within ten cells
 of the town's nearest camp: the nearest alone was a coin toss of a cell or two, and in the Tundra, the
 Necropolis, the Citadel and the Dunes two lands' camps are that near); each rule broken by hand on a
@@ -4852,7 +4953,7 @@ served by its id and nobody's pick, told from a player and from a lobby's bot by
 kinds' bands of pace, blow and health, the ones that shoot throwing no further than seven cells and
 standing inside that, no hit over 55, each blow a type no character throws and shared only within a
 kind, every sheet there and inside its tile and its frame), `WorldMapsTest` (every zone's camps:
-sixteen to sixty, as thick over its wilds as they always were (1.3 to 1.95 to ten thousand cells
+sixteen at the least (the most, sixty, went with the zones made four times as wide: a zone has hundreds), as thick over its wilds as they always were (1.3 to 1.95 to ten thousand cells
 walked), each saying which of the zone's lands it stands in and every zone's in five lands with two
 or more in each, **one kind of mob in all of a land's camps and as many to each, five kinds a zone,
 some that lumber and some that run in every zone, and every one of the sixty living in one land

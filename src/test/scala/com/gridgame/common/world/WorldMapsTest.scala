@@ -91,7 +91,7 @@ class WorldMapsTest {
 
   /** scripts/generate_realm.py's BLOCK, MARGIN and APRON: a zone's block of the world's grid, the sea's margin past
     * each side of it with no zone beyond, and how far its map goes on past each side with one. */
-  private val Block = 720
+  private val Block = 2880
   private val Margin = 30
   private val Apron = 40
 
@@ -352,8 +352,9 @@ class WorldMapsTest {
 
   @Test def everyZoneHasCampsOfItsLandsOwnMobs(): Unit = {
     val kinds = for ((z, w) <- zones) yield {
-      // scripts/generate_realm.py's CAMPS_FEWEST and CAMPS
-      assertTrue(s"$z has ${w.camps.size} camps", w.camps.size >= 16 && w.camps.size <= 60)
+      // scripts/generate_realm.py's CAMPS_FEWEST (the most a zone could have, sixty, went when a zone was made
+      // four times as wide, 2026-12-11: how many is the rate's, below, and a zone has hundreds)
+      assertTrue(s"$z has ${w.camps.size} camps", w.camps.size >= 16)
       // As thick on the ground as they were when a zone was a square with its region in the middle
       // (the owner's, 2026-11-26: bigger zones, the mobs no thinner and no thicker): 1.37 to 1.87
       // camps to every ten thousand cells of wilds that can be walked, by zone (CAMPS_PER_10K)
@@ -427,14 +428,16 @@ class WorldMapsTest {
       for (n <- town) assertTrue(s"${n.who.name} stands in front of the middle of ${region.name}", n.x + n.y > region.x + region.y)
       for (n <- w.npcs) {
         // Their quest is for a mob that lives in this zone (in one of its lands), and for no more of it
-        // than the zone has at once, so it waits on nothing coming back; and for most of them, so it is
-        // a walk round that land. (A traveller's is an escort, for no mob)
+        // than the zone has at once, so it waits on nothing coming back. (It was for most of them too, two
+        // thirds and more, while a land held a dozen: a land of a zone four times as wide holds hundreds,
+        // and is somewhere to hunt, not an errand sixteen times as long; the quests ask what they asked.
+        // A traveller's is an escort, for no mob)
         val quest = QuestDef.givenBy(n.who).head
         if (!quest.isEscort) {
         val living = w.camps.filter(c => CharacterDef.mobNamed(c.mob).id == quest.mob)
         val many = living.map(_.count).sum
         assertTrue(s"'${quest.title}' is for a mob of $z's", many > 0)
-        assertTrue(s"'${quest.title}' asks for ${quest.count} of the $many in $z", quest.count <= many && quest.count >= many * 2 / 3)
+        assertTrue(s"'${quest.title}' asks for ${quest.count} of the $many in $z", quest.count <= many)
         // Whoever is out in the wilds stands in the land their quest's mob lives in
         if (n.inTheWilds) assertEquals(s"${n.who.name} stands where their quest's mob lives", Seq(n.area), living.map(_.area).distinct)
         }
@@ -542,8 +545,17 @@ class WorldMapsTest {
 
   @Test def everyZoneHasSpotsForItsChestHiddenInItsWilds(): Unit =
     for ((z, w) <- zones) {
-      // scripts/map_audit.py's CHESTS_FEWEST and generate_realm.py's CHESTS
-      assertTrue(s"$z has ${w.chestSpots.size} spots for its chest", w.chestSpots.size >= ZoneChests.Fewest && w.chestSpots.size <= 12)
+      // scripts/map_audit.py's CHESTS_FEWEST and CHESTS_A_LAND, and generate_realm.py's CHESTS. Every zone has
+      // the ground for a chest in each of its lands at once now (Chest.GroundAChest of it a land: the
+      // server's rule, Chests.landsOf), so its spots are a land's: two to twelve in each land its camps
+      // name, a spot's land its nearest camp's (Chest.landOf), which is where that land's chest stands
+      val lands = w.camps.map(_.area).distinct
+      assertTrue(s"$z has the ground for a chest in each of its ${lands.size} lands: ${w.walkableCells} cells",
+        w.walkableCells >= lands.size.toLong * Chest.GroundAChest)
+      val byLand = w.chestSpots.groupBy(s => Chest.landOf(w.camps, s.x, s.y))
+      assertEquals(s"$z has spots for a chest in every land", lands.toSet, byLand.keySet)
+      for ((land, spots) <- byLand)
+        assertTrue(s"$z's $land has ${spots.size} spots for its chest", spots.size >= 2 && spots.size <= 12)
       val problems = ZoneChests.problems(w)
       assertEquals(s"$z: ${problems.mkString("; ")}", Nil, problems)
       for (s <- w.chestSpots) {
@@ -589,7 +601,9 @@ class WorldMapsTest {
     found(at(spots, t => t(spot.y + 2)(spot.x - 2) = Tile.Wall), "open ground 2 cells all round")
     // Most of its disc walled up: nowhere for its guards
     found(at(spots, t => for (dy <- -5 to 5; dx <- -5 to 5 if Math.max(Math.abs(dx), Math.abs(dy)) >= 3) t(spot.y + dy)(spot.x + dx) = Tile.Wall), "of its disc is open ground")
-    found(at(spots, t => for (dy <- -5 to 5; dx <- -5 to 5 if Math.max(Math.abs(dx), Math.abs(dy)) >= 3) t(spot.y + dy)(spot.x + dx) = Tile.Wall), "of its 6 guards")
+    // (one more than the nearest camp has, of its kind: Chest.guardedLike)
+    val guards = Chest.guards(Chest.guardedLike(w.camps, spot.x, spot.y).count)
+    found(at(spots, t => for (dy <- -5 to 5; dx <- -5 to 5 if Math.max(Math.abs(dx), Math.abs(dy)) >= 3) t(spot.y + dy)(spot.x + dx) = Tile.Wall), s"of its $guards guards")
     // Beside a camp: its mobs would be in the fight for it
     val camp = w.camps.head
     found(at(spots :+ ChestSpot(camp.x + 20, camp.y)), "cells from the camp at")
@@ -644,14 +658,20 @@ class WorldMapsTest {
   @Test def everyZoneHasItsCuriosStandingAboutItsWilds(): Unit = {
     for ((z, w) <- zones) {
       val its = w.landmarks.filter(m => ZoneWonders.curios.contains(m.kind))
-      assertTrue(s"$z has curios all over its wilds (${its.size})", its.size >= 14 && its.size <= 40)
+      // (104 to 166 a zone in a world four times as wide, 2026-12-11; eighteen to twenty-four when a zone was 720
+      // cells across: a kind's `many` is to every CurioGround cells of its lands' ground now, generate_realm.py's
+      // CURIO_GROUND)
+      assertTrue(s"$z has curios all over its wilds (${its.size})", its.size >= 80 && its.size <= 240)
       val kinds = its.groupBy(_.kind)
       assertTrue(s"$z has five kinds of them or more (${kinds.keys.toSeq.sorted.mkString(", ")})", kinds.size >= 5)
       val town = w.regions.head
       for ((kind, of) <- kinds) {
         val curio = ZoneWonders.curios(kind)
         assertEquals(s"$kind is $z's", z, curio.zone)
-        assertTrue(s"$z has ${of.size} of $kind, ${curio.many} at the most", of.size <= curio.many)
+        // No more of a kind than its `many` to every CurioGround cells of ground: of its own lands' ground by
+        // the generator's count, which a map's file doesn't say, so of all the zone's own ground here
+        val most = Math.max(curio.many, Math.ceil(curio.many.toDouble * w.playWidth * w.playHeight / ZoneWonders.CurioGround).toInt)
+        assertTrue(s"$z has ${of.size} of $kind, $most at the most", of.size <= most)
       }
       for (m <- its) {
         val at = s"$z's ${m.kind} at (${m.x},${m.y})"
@@ -1745,6 +1765,8 @@ object ZoneWonders {
     * a wonder's edge. */
   val CurioClear = 5
   val CurioApart = 34
+  /** A kind's `many` is how many of it there are to this much ground of the lands it stands in (CURIO_GROUND). */
+  val CurioGround = 300000
   val CurioFromRegion = 16
   val CurioFromCamps = 16
   val CurioFromWonder = 16

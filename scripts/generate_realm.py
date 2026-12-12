@@ -162,7 +162,7 @@ CIRCUIT, VOID, TOXIC, PLASMA = 16, 17, 18, 19
 # (plans/mmo-bigger-world-5-world.md): `--scale`, or REALM_SCALE in the environment, for a scratch run
 # (`set_scale`).
 LAYOUT = 720
-SCALE = 1
+SCALE = 4
 _plan = None                   # the plan, drawn once (`plan`)
 BLOCK = LAYOUT * SCALE         # a zone's block of the grid
 MARGIN = 30                    # the sea beyond a block on each side with no zone past it: the world's edge
@@ -278,7 +278,7 @@ ADVENTURE_BEYOND = 10         # ...and no further out than this past it (a wonde
 # wandering BLEND_WARP either way. In a zone a layout wide; in one SCALE times as wide, by the scale's
 # square root (`set_scale`: 220 at four)
 BLEND_ACROSS = 110
-BLEND = BLEND_ACROSS
+BLEND = int(round(BLEND_ACROSS * math.sqrt(SCALE)))
 BLEND_WARP = 18
 
 # A shape that still wanders at the size. An outline that wanders LAND_WARP either way reads as a coast on a
@@ -1203,6 +1203,9 @@ assert sorted(GIVERS) == sorted(BY_KEY), "givers in every zone"
 #   sea      what its sea is: (the tile by the land, the tile beyond), (WATER, DEEP) unless it says so (the
 #            Aerie's is cloud): its seas, its share of the sea round the world and its margin are laid in it
 #   lakes    water (or lava) cut out of its ground: (tile, x, y, r) or (tile, x1, y1, x2, y2, r)
+#   ridges   the range standing in its ground: shapes as a lobe's, each a mass of what closes its biome in (a
+#            wood in the fields, a mesa in the sand sea, a stand of crags), walked round and shot round; a
+#            way drawn across one has its cut through it, as through any range (lay_shape)
 #   roads    seven wide, each through its points: ("city", side) is where the way in on that side of
 #            its region comes out, ("gate", side) the mouth of the pass to its gate on that side
 #   trails   five wide, the same; a place stands at the far end of each (place_wilds)
@@ -1219,13 +1222,24 @@ ZONES = {
                ("springs", 380, 120, 110), ("icefield", 190, 260, 155), ("icefield", 80, 120, 80),
                ("crags", 110, 520, 260, 610, 100)),
         seas=((0, 0, 720, 0, 85), (0, 0, 0, 400, 85), (150, 150, 250)),
+        # leads of open water in the bay's ice, and stands of pine and crag out on the snowfields
+        lakes=((WATER, 118, 262, 140, 300, 13), (WATER, 262, 205, 15), (WATER, 62, 185, 13)),
+        ridges=((345, 492, 24), (566, 332, 20), (330, 300, 18)),
         roads=((("city", "east"), ("gate", "east")), (("city", "south"), (385, 598), ("gate", "south")),
                ((385, 598), (280, 560), (170, 560), ("gate", "west"))),
         trails=((("city", "west"), (270, 410), (200, 300), (150, 200), (90, 120)),
-                ((600, 385), (590, 280), (560, 180), (430, 130)),
+                ((600, 385), (642, 290), (652, 170), (612, 68), (540, 52)),     # up the taiga's east side
+                ((642, 290), (560, 200), (470, 140), (380, 110), (340, 62), (392, 30)),    # ...and across it to the hot springs
                 ((204, 306), (226, 292), (240, 280)),        # a spur out onto the bay's ice, to the Frozen Leviathan
-                ((206, 560), (202, 552), (198, 546))),       # ...and one up from the west road into the crags, to the Frostfall
-        wonders=(("frozen_leviathan", 245, 232), ("frostfall", 196, 505)),
+                ((206, 560), (202, 552), (198, 546)),        # ...and one up from the west road into the crags, to the Frostfall
+                ((400, 422), (385, 330), (372, 240), (380, 110)),               # north from the town's west trail to the springs
+                ((200, 300), (112, 335), (62, 262), (90, 120)),                 # round the bay's ice, west...
+                ((150, 200), (248, 150), (305, 228), (300, 335), (270, 410)),   # ...and east
+                ((532, 416), (588, 500), (632, 578), (602, 650), (545, 628)),   # south-east from the east road into the far taiga
+                ((512, 424), (492, 330), (476, 245)),                           # ...and north from it up the snowfields to the river
+                ((240, 560), (185, 468), (100, 452), (58, 505)),                # up over the crags
+                ((150, 562), (140, 640), (205, 682))),                          # ...and down their south side
+        wonders=(("frozen_leviathan", 241.25, 268), ("frostfall", 197.5, 535.75)),
         rivers=(dict(way=((690, 60), (610, 210), (520, 280), (400, 270), (300, 150), (290, 60)), tile=ICE, walked=True),)),
     # A ring of country round a great lake, the sea to the north
     "wildwood": dict(
@@ -1234,32 +1248,65 @@ ZONES = {
                ("mire", 640, 250, 105), ("oldwood", 570, 520, 150), ("oldwood", 430, 610, 80)),
         seas=((0, 0, 720, 0, 60),),
         lakes=((WATER, 410, 290, 125),),
-        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south")),
+        # knolls of forest standing in the glades
+        ridges=((158, 418, 22), (318, 398, 20)),
+        # the west road swings down through the glades' south-west and up the border to its gate, the south road
+        # east under the lake's foot and back: each a minute and more from the town
+        roads=((("city", "west"), (105, 555), ("gate", "west")), (("city", "south"), (378, 572), ("gate", "south")),
                (("city", "east"), (450, 480), ("gate", "east"))),
-        trails=((("city", "north"), (250, 280), (300, 130), (440, 70), (580, 110), (640, 250), (590, 400)),
-                ((250, 280), (160, 260), (90, 170)),
-                ((560, 455), (600, 560), (470, 620)),
+        trails=((("city", "north"), (250, 280), (300, 130), (440, 70), (580, 110), (662, 235), (600, 400)),
+                ((250, 280), (160, 260), (85, 300), (50, 230), (90, 170), (160, 102)),    # over the downs and round them
+                ((560, 455), (600, 560), (470, 620), (418, 662)),
+                ((600, 560), (668, 588), (692, 520)),        # out to the old wood's east
+                ((600, 560), (590, 625), (565, 668)),        # ...its south
+                ((668, 588), (660, 646)),
+                ((236, 545), (246, 612), (272, 668)),        # south from the town to the glades' foot
+                ((246, 612), (182, 656)),
+                ((580, 110), (642, 68)),                     # the lakes' north-east corner
+                ((606, 168), (545, 190), (502, 216)),        # ...and down to the great lake's north-east shore
                 ((604, 541), (584, 539), (563, 537)),        # a spur west into the old wood, to the Elder Oak's door
                 ((152, 250), (158, 243), (164, 236))),       # ...and one up onto the downs, to the Fairy Ring
-        wonders=(("elder_oak", 515, 540), ("fairy_ring", 190, 215)),
+        wonders=(("elder_oak", 551, 537.75), ("fairy_ring", 170.5, 230.75)),
         rivers=(dict(way=((400, 170), (420, 100), (450, 20)), tile=WATER, reeds=True),)),
     # Islands in the sea, joined by boardwalks, off a strip of mainland along the three borders (the Shogunate's, east,
     # since 2026-11-27: a road through the coves to its gate, where a trail ended)
     "archipelago": dict(
         city=(300, 400), ways=("west", "south", "north", "east"), barrier="sea",
-        lobes=(("strand", 70, 230, 70, 640, 70), ("jungle", 70, 650, 400, 655, 70), ("grassdunes", 230, 130, 110),
-               ("tideflats", 480, 110, 105), ("tideflats", 610, 200, 75), ("coves", 620, 420, 110), ("jungle", 560, 610, 95),
-               ("strand", 480, 330, 55), ("coves", 668, 250, 668, 600, 50)),
-        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south")),
-               (("city", "east"), (480, 330), (600, 400), ("gate", "east"))),
-        trails=((("city", "north"), (290, 240), (240, 150)),
-                ((240, 150), (360, 100), (480, 110)),
-                ((480, 110), (610, 200), (620, 400)),
-                ((620, 400), (590, 520), (560, 610)),
-                ((560, 610), (440, 650), (380, 655)),
-                ((600, 481), (572, 480), (546, 480))),       # a spur west through the coves to the Kraken's Reach's pier
-        # (the Drowned Galleon lies by the trail across the tide flats, a dozen cells south of where it turns)
-        wonders=(("drowned_galleon", 470, 155), ("krakens_reach", 500, 480)),
+        # (four times as wide, an island is the size one ever was and a boardwalk as long, and there are thirty where
+        # there were six: a ring of four round the town's lagoon, a wider ring beyond, and a third out to the strips of
+        # mainland along the three borders, each strip a quarter as deep as the block was. The strand west and round
+        # the town, the dunes north-west, the tide flats north and north-east, the coves east, the jungle south)
+        lobes=(("strand", 45, 200, 45, 640, 32), ("jungle", 60, 672, 420, 675, 32), ("coves", 676, 250, 676, 600, 30),
+               ("strand", 218, 408, 40), ("grassdunes", 296, 316, 40), ("strand", 384, 386, 40), ("jungle", 302, 486, 40),
+               ("grassdunes", 196, 310, 44), ("grassdunes", 290, 212, 42), ("tideflats", 392, 285, 44), ("strand", 492, 372, 46),
+               ("jungle", 404, 482, 44), ("jungle", 270, 585, 42), ("strand", 205, 505, 44), ("strand", 118, 410, 40),
+               ("grassdunes", 120, 235, 46), ("grassdunes", 205, 150, 46), ("tideflats", 322, 115, 44), ("tideflats", 428, 125, 46),
+               ("tideflats", 538, 110, 48), ("tideflats", 488, 250, 46), ("tideflats", 598, 200, 46),
+               ("coves", 580, 300, 40), ("coves", 598, 398, 46), ("coves", 590, 505, 44),
+               ("jungle", 420, 585, 44), ("jungle", 532, 598, 46), ("jungle", 630, 620, 44),
+               ("strand", 120, 560, 44), ("jungle", 200, 610, 40)),
+        # the west road goes island to island down to the strand's foot and up the mainland to its gate
+        roads=((("city", "west"), (218, 408), (205, 505), (120, 560), (58, 546), ("gate", "west")),
+               (("city", "south"), (302, 486), (270, 585), ("gate", "south")),
+               (("city", "east"), (384, 386), (492, 372), (598, 398), ("gate", "east"))),
+        trails=((("city", "north"), (296, 316), (290, 212), (205, 150)),
+                ((296, 316), (196, 310), (120, 235), (50, 215)),
+                ((290, 212), (322, 115), (428, 125), (538, 110), (598, 200)),
+                ((296, 316), (392, 285), (488, 250), (580, 300), (598, 398)),
+                ((598, 200), (580, 300)),
+                ((384, 386), (404, 482), (420, 585)),
+                ((420, 585), (532, 598), (630, 620), (668, 590)),
+                ((598, 398), (590, 505), (532, 598)),
+                ((218, 408), (118, 410)),
+                ((205, 505), (200, 610), (185, 688), (125, 692), (58, 662)),
+                ((50, 215), (45, 300), (45, 400)),
+                ((60, 560), (48, 640)),
+                ((300, 662), (400, 672)),
+                ((672, 395), (676, 300), (672, 252)),
+                ((672, 430), (676, 540), (668, 590)),
+                ((590, 505), (572, 505), (559.5, 505))),     # a spur west across its island to the Kraken's Reach's pier
+        # (the Drowned Galleon lies by the trail across the tide flats)
+        wonders=(("drowned_galleon", 432, 137.5), ("krakens_reach", 547.5, 505)),
         rivers=()),
     # A long country winding from its north gate to its south, the sea to the west where its river comes
     # out, and north of that its fen running on to the pass to the Hollow's gate
@@ -1268,15 +1315,25 @@ ZONES = {
         lobes=(("barrows", 480, 330, 195), ("deadwood", 150, 140, 340, 110, 110), ("fen", 110, 340, 130, 560, 105),
                ("cypresses", 280, 600, 540, 590, 95), ("ruins", 270, 410, 100), ("cypresses", 630, 560, 75)),
         seas=((0, 560, 0, 720, 60),),
-        roads=((("city", "east"), ("gate", "east")), (("city", "north"), (400, 150), ("gate", "north")),
-               (("city", "south"), ("gate", "south")), (("city", "west"), (300, 390), (190, 430), ("gate", "west"))),
-        trails=(((190, 430), (120, 540)),
-                ((400, 150), (250, 140), (140, 210), (100, 310)),
-                ((455, 560), (330, 600), (220, 610)),
-                ((470, 520), (560, 560), (640, 560)),
+        # walled woods standing among the barrows
+        ridges=((585, 300, 22), (430, 228, 22)),
+        # the north road swings east round the barrows' head and west along the dead wood's edge to its gate, the
+        # east road down through the barrows' south-east and up the border, the south road west by the broken town
+        roads=((("city", "east"), (618, 452), ("gate", "east")), (("city", "north"), (545, 175), (420, 95), ("gate", "north")),
+               (("city", "south"), (385, 520), ("gate", "south")), (("city", "west"), (300, 390), (190, 430), ("gate", "west"))),
+        trails=(((190, 430), (120, 540), (100, 630), (160, 668)),
+                ((395, 84), (330, 130), (250, 140), (140, 210), (100, 310), (42, 355), (48, 425)),
+                ((398, 585), (330, 600), (220, 610)),
+                ((330, 600), (300, 668)),
+                ((400, 588), (470, 562), (560, 560), (640, 560)),
+                ((560, 560), (586, 640), (560, 690)),
+                ((618, 452), (662, 482)),
+                ((412, 336), (352, 268), (335, 185), (330, 130)),        # up the barrows' west side to the dead wood
+                ((140, 210), (72, 150), (60, 96), (105, 52), (150, 48)),  # the dead wood's west end
+                ((250, 140), (228, 85), (212, 38)),
                 ((250, 140), (205, 118), (172, 112)),         # a spur into the dead wood, to the Wyrm's Rest
                 ((150, 470), (150, 420), (150, 400))),        # ...and one up the fen from its trail, to the Soul Well
-        wonders=(("wyrms_rest", 118, 108), ("soul_well", 150, 362)),
+        wonders=(("wyrms_rest", 158.5, 111), ("soul_well", 150, 390.5)),
         rivers=(dict(way=((700, 650), (610, 560), (520, 505), (380, 490), (250, 520), (140, 600), (40, 640)), tile=WATER, bank=DIRT, reeds=True),)),
     # The hub: the town in the middle of its fields, four valleys curling out from it like a pinwheel's arms
     "citadel": dict(
@@ -1286,38 +1343,54 @@ ZONES = {
                ("pasture", 550, 390, 630, 520, 85), ("pasture", 630, 520, 580, 640, 70),
                ("heath", 370, 580, 210, 640, 85), ("heath", 210, 640, 90, 590, 70),
                ("woodlot", 150, 360, 90, 220, 85), ("woodlot", 90, 220, 140, 100, 70)),
-        lakes=((WATER, 600, 610, 42),),
-        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east")),
-               (("city", "south"), ("gate", "south")), (("city", "west"), ("gate", "west"))),
-        trails=(((338, 200), (430, 120), (540, 100), (630, 150)),
-                ((530, 385), (600, 470), (640, 540), (560, 660)),
-                ((375, 560), (290, 620), (200, 645), (90, 590)),
-                ((170, 345), (110, 270), (90, 200), (140, 100))),
-        # (the Kingsblade stands a dozen cells north of the heath's trail, and the King's Game a dozen west of the
-        # pastures': each trail goes by it, and needs no spur)
-        wonders=(("kingsblade", 255, 588), ("kings_game", 575, 505)),
+        lakes=((WATER, 592, 615, 30),),
+        # two woods in the fields, in the quarters the roads swing away from
+        ridges=((520, 275, 28), (178, 468, 34), (440, 305, 22), (255, 445, 24)),
+        # each road swings wide as the valleys curl, the way a pinwheel turns: north by the orchards' foot, east
+        # through the pastures by the King's Game, south over the heath by the Kingsblade, west under the woodlots
+        roads=((("city", "north"), (455, 215), ("gate", "north")), (("city", "east"), (570, 500), ("gate", "east")),
+               (("city", "south"), (235, 545), ("gate", "south")), (("city", "west"), (170, 200), ("gate", "west"))),
+        trails=(((405, 125), (500, 92), (630, 150), (668, 92)),
+                ((400, 128), (310, 150), (250, 118)),
+                ((575, 500), (650, 560), (642, 640), (572, 672)),
+                ((462, 415), (520, 355), (562, 312)),
+                ((240, 560), (200, 645), (90, 590), (58, 655)),
+                ((335, 620), (400, 588), (452, 580)),
+                ((170, 200), (118, 150), (140, 100), (178, 52)),
+                ((250, 318), (185, 345), (130, 395), (105, 445)),
+                ((185, 345), (152, 305)),
+                ((98, 258), (55, 205), (34, 168))),
+        wonders=(("kingsblade", 281.25, 612), ("kings_game", 590, 475)),
         rivers=(dict(way=(("city", 225, 190), ("city", 222, 112), ("city", 229, 48), ("city", 225, -2)), tile=WATER, reeds=True),
                 dict(way=(("city", 45, -2), ("city", 41, 48), ("city", 50, 112), ("city", 43, 200)), tile=WATER, reeds=True))),
     # A dust plain with three canyons running east from it to the Metropolis's border, like the fingers of a hand (to
     # the sea, until 2026-11-28): the middle one's way is the road to its gate
     "colony": dict(
         city=(290, 380), ways=("north", "west", "south", "east"), barrier="range",
-        lobes=(("dustplain", 290, 380, 205),
-               ("canyons", 400, 250, 610, 140, 62), ("crystals", 620, 130, 100),
-               ("canyons", 440, 390, 650, 400, 62), ("salvage", 640, 400, 95),
-               ("canyons", 400, 510, 600, 640, 62), ("scrub", 600, 640, 100),
+        # (the canyons are as wide as they were, and five where there were three: two to the crystal flats, the
+        # road's to the salvage fields, two to the scrub; the plain runs out along its north and south roads)
+        lobes=(("dustplain", 290, 380, 205), ("dustplain", 380, 190, 310, 60, 34), ("dustplain", 300, 580, 430, 680, 34),
+               ("canyons", 390, 235, 505, 165, 32), ("canyons", 505, 165, 600, 150, 30), ("crystals", 630, 120, 88),
+               ("canyons", 455, 300, 560, 265, 28), ("canyons", 560, 265, 640, 250, 26), ("canyons", 640, 250, 650, 205, 26),
+               ("canyons", 470, 400, 560, 432, 30), ("canyons", 560, 432, 650, 400, 30), ("salvage", 650, 400, 75),
+               ("canyons", 455, 470, 560, 520, 28), ("canyons", 560, 520, 640, 545, 26),
+               ("canyons", 400, 530, 500, 610, 32), ("canyons", 500, 610, 560, 650, 30), ("scrub", 610, 630, 95),
                ("scrub", 110, 610, 95), ("salvage", 120, 150, 95)),
-        roads=((("city", "west"), ("gate", "west")), (("city", "north"), ("gate", "north")),
-               (("city", "south"), (330, 560), ("gate", "south")),
-               (("city", "east"), (500, 390), (620, 400), ("gate", "east"))),
-        trails=(((300, 235), (420, 245), (520, 190), (620, 130)),
-                ((330, 560), (430, 520), (520, 590), (600, 640)),
-                ((140, 400), (110, 500), (110, 610)),
-                ((140, 395), (120, 260), (120, 150)),
-                ((120, 212), (165, 205), (200, 180), (202, 160))),    # a spur round the Fallen Ark's mouth to its east side,
+        # crags standing out of the plain
+        ridges=((215, 305, 20), (372, 292, 18), (170, 440, 18)),
+        roads=((("city", "west"), (140, 245), (104, 345), ("gate", "west")), (("city", "north"), (400, 200), ("gate", "north")),
+               (("city", "south"), (200, 520), ("gate", "south")),
+               (("city", "east"), (560, 432), ("gate", "east"))),
+        trails=(((395, 212), (505, 165), (600, 150), (640, 95), (682, 62)),
+                ((372, 382), (430, 315), (560, 265), (640, 250), (652, 200), (600, 150)),
+                ((430, 404), (470, 465), (560, 520), (640, 545), (652, 602)),
+                ((283, 442), (350, 500), (410, 535), (500, 610), (565, 652), (640, 682)),
+                ((200, 520), (120, 560), (110, 640), (60, 662)),
+                ((140, 245), (125, 172), (68, 160), (86, 92), (140, 56)),
+                ((140, 245), (165, 205), (200, 180), (202, 160))),    # a spur round the Fallen Ark's mouth to its east side,
                                                                       # where its engine's nozzle points
         # (the Singing Shards stand a dozen cells off the crystal flats' trail, short of its end)
-        wonders=(("fallen_ark", 162, 158), ("singing_shards", 562, 114)),
+        wonders=(("fallen_ark", 192, 159.5), ("singing_shards", 605.5, 126)),
         rivers=(dict(way=((50, 220), (140, 280), (170, 380), (150, 500), (60, 560)), tile=SAND, walked=True, bridge=None),)),
     # A ring of burnt country round a caldera full of lava, the sea west (beside the caldera, where its river of
     # lava comes out) and south; north of the caldera its basalt stands run on to the pass to the Tangle's gate
@@ -1327,13 +1400,21 @@ ZONES = {
                ("ashdunes", 260, 650, 115), ("glass", 450, 510, 125), ("ashdunes", 610, 610, 105), ("glass", 640, 440, 70)),
         seas=((0, 380, 0, 720, 60), (0, 720, 720, 720, 60)),
         lakes=((LAVA, 265, 470, 115),),
-        roads=((("city", "north"), ("gate", "north")), (("city", "east"), ("gate", "east")),
-               (("city", "west"), (300, 250), (170, 250), ("gate", "west"))),
-        trails=(((300, 250), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
+        # spurs of the crater's wall standing in the burnt forest: the north road and the east go round one each
+        ridges=((505, 128, 28), (602, 285, 24)),
+        roads=((("city", "north"), (592, 118), ("gate", "north")), (("city", "east"), (600, 382), ("gate", "east")),
+               (("city", "west"), (330, 300), (190, 215), ("gate", "west"))),
+        trails=(((262, 258), (150, 330), (70, 470), (140, 610), (270, 650), (420, 590), (480, 470), ("city", "south")),
                 ((420, 590), (520, 640), (610, 620)),
-                ((380, 607), (373, 586), (368, 566))),        # a spur up to the Titan's Forge's causeway, on the caldera's shore
+                ((600, 382), (652, 452), (662, 542), (610, 620)),        # down the glass flats' east to the far ash dunes
+                ((372, 282), (340, 200), (322, 140), (382, 95)),         # the burnt forest's north-west
+                ((100, 545), (45, 572)),                                 # the basalt's shore
+                ((472, 332), (402, 380), (352, 402)),                    # ...and down to the caldera's rim
+                ((478, 222), (450, 186), (425, 150)),                    # ...and north of the town
+                ((650, 298), (622, 240), (585, 190), (590, 125)),        # ...and its east, from the east road to the north
+                ((380, 607), (373, 586), (367, 569), (364, 563))),       # a spur up to the Titan's Forge's causeway, on the caldera's shore
         # (the Phoenix Roost stands fifteen cells off the ring trail where it runs down the west of the caldera)
-        wonders=(("titans_forge", 334, 530), ("phoenix_roost", 132, 520)),
+        wonders=(("titans_forge", 356.5, 554), ("phoenix_roost", 85.5, 482.5)),
         rivers=(dict(way=((205, 540), (130, 625), (60, 690)), tile=LAVA, bank=ASH),)),
     # The lost city in the north-east, the mesas west of it, the sand sea running down to the coast
     "dunes": dict(
@@ -1341,31 +1422,52 @@ ZONES = {
         lobes=(("ruinfield", 470, 300, 200), ("mesas", 110, 250, 320, 270, 95), ("sandsea", 230, 510, 195),
                ("oases", 590, 570, 130), ("boneyard", 130, 95, 100)),
         seas=((0, 720, 720, 720, 60),),
-        roads=((("city", "north"), ("gate", "north")), (("city", "west"), ("gate", "west")),
-               (("city", "east"), (610, 380), ("gate", "east"))),
-        trails=((("city", "south"), (450, 480), (540, 570), (620, 600)),
+        # mesas standing alone: two out in the sand sea, two among the lost city's fields
+        ridges=((150, 420, 26), (300, 622, 24), (522, 402, 22), (398, 402, 20)),
+        # the north road swings east round the lost city's head, the east road up to the wadi and down it to its gate
+        roads=((("city", "north"), (560, 150), ("gate", "north")), (("city", "west"), (300, 330), ("gate", "west")),
+               (("city", "east"), (625, 255), ("gate", "east"))),
+        trails=((("city", "south"), (450, 480), (540, 570), (620, 600), (695, 585)),
                 ((450, 480), (330, 520), (200, 520), (100, 610)),
-                ((200, 262), (150, 180), (120, 95)),
+                ((540, 570), (525, 640), (565, 692)),                    # the oases' south
+                ((200, 262), (150, 180), (120, 95), (170, 45)),
+                ((120, 95), (62, 70)),
+                ((200, 520), (105, 462), (70, 378), (110, 290)),         # up the sand sea's west to the mesas' road
+                ((205, 522), (210, 612), (255, 690)),                    # down its middle to the shore
+                ((545, 572), (575, 480), (592, 392), (622, 300)),        # up the wadi from the oases to the east road
+                ((330, 520), (320, 610), (362, 672)),                    # ...and down to its shore
+                ((402, 304), (360, 220), (335, 160), (412, 100)),        # the lost city's north-west
                 ((250, 513), (250, 496), (250, 480)),        # a spur up from the sand sea's trail, to the Sun Pyramid's avenue
-                ((306, 293), (299, 271), (292, 252))),       # ...and one up from the west road into the mesas, to the Sky Arch
-        wonders=(("sun_pyramid", 250, 430), ("sky_arch", 265, 220)),
-        rivers=(dict(way=((700, 60), (650, 200), (650, 360), (560, 460), (430, 610), (380, 700)), tile=CRACKED_EARTH, walked=True, bridge=None),)),
+                ((312, 326), (302, 290), (292, 252))),       # ...and one up from the west road into the mesas, to the Sky Arch
+        wonders=(("sun_pyramid", 250, 467.5), ("sky_arch", 285.25, 244)),
+        rivers=(dict(way=((640, 215), (652, 300), (650, 360), (560, 460), (478, 558)), tile=CRACKED_EARTH, walked=True, bridge=None),)),
     # A headland in the sea: the temple city on its height, capes and terraces below
     "acropolis": dict(
         city=(420, 290), ways=("north", "west", "south", "east"), barrier="range",
         lobes=(("meadows", 420, 290, 205), ("groves", 110, 330, 150, 570, 110), ("hills", 620, 130, 105), ("hills", 650, 330, 65),
                ("ruins", 520, 520, 650, 640, 85), ("terraces", 320, 610, 115)),
         seas=((720, 0, 720, 720, 60), (0, 720, 720, 720, 60)),
-        roads=((("city", "north"), ("gate", "north")), (("city", "west"), (200, 400), ("gate", "west"))),
+        # bluffs standing in the meadows below the city
+        ridges=((502, 382, 22), (340, 362, 18), (318, 472, 22)),
+        # (the north road swings west through the meadows' head and back to its gate: a minute and more from the town)
+        roads=((("city", "north"), (322, 150), ("gate", "north")), (("city", "west"), (200, 400), ("gate", "west"))),
         trails=((("city", "south"), (400, 520), (320, 610)),
                 ((400, 520), (520, 520), (650, 640)),
-                (("city", "east"), (610, 260), (620, 130)),
-                ((200, 400), (130, 540)),
-                ((320, 610), (342, 638), (364, 662)),        # on from the terraces' trail down the cape, to the Colossus
+                (("city", "east"), (610, 260), (620, 130), (672, 72)),
+                ((200, 400), (130, 540), (100, 622), (172, 662)),
+                ((205, 398), (190, 310), (110, 255), (62, 330)),         # up through the groves' north
+                ((548, 272), (602, 352), (586, 432), (532, 512)),        # down the east coast from the hills' trail to the fallen temples
+                ((602, 352), (668, 326)),
+                ((500, 286), (522, 200), (506, 126)),                    # the meadows' north-east
+                ((318, 155), (262, 170), (220, 215)),                    # ...and north-west
+                ((600, 595), (575, 660), (602, 700)),                    # the fallen temples' shore, south...
+                ((575, 570), (640, 546), (688, 576)),                    # ...and east
+                ((320, 610), (250, 642), (230, 692)),                    # the terraces' west
+                ((320, 610), (360, 632), (390, 646), (404, 654.5)),      # on from the terraces' trail down the cape, to the Colossus
                 ((137, 447), (137, 430), (137, 412))),       # ...and a spur up from the west road into the groves, to the Wooden Horse
         # (the meadows are the town's round, all of them within sixty cells of its rim: the Wooden Horse stands in a
         # meadow of its own among the olive groves)
-        wonders=(("colossus", 383, 695), ("wooden_horse", 135, 370)),
+        wonders=(("colossus", 411, 661.5), ("wooden_horse", 136.5, 401.5)),
         rivers=(dict(way=((40, 60), (170, 190), (240, 420), (240, 560), (200, 700)), tile=WATER, reeds=True),)),
     # Two hollows and the gorge between (plans/mmo-zones-2-hollow.md): the upper round the town in its pumpkin
     # fields, the russet wood beyond; a ridge of dark wood and tors across the zone from the west coast to the
@@ -1379,21 +1481,34 @@ ZONES = {
                ("moors", 300, 625, 165), ("moors", 150, 660, 80), ("manor", 545, 610, 120),
                ("briars", 95, 430, 100, 520, 92)),
         seas=((0, 560, 0, 720, 50),),
-        lakes=((WATER, 300, 650, 34),),
-        # the south road in two: down through the gorge to the moors, and on to the Tangle's gate (left out
-        # until there is one), so the gorge's road is there before its gate is
-        roads=((("city", "north"), ("gate", "north")), (("city", "east"), (650, 330), ("gate", "east")),
+        lakes=((WATER, 300, 652, 22),),
+        # stands of the russet wood out in the fields, a tor on the moors
+        ridges=((432, 300, 20), (570, 182, 18), (232, 640, 18)),
+        # the south road in two: down through the gorge to the moors, and on to the Tangle's gate. The north road
+        # swings east through the fields' far corner and back to its gate, the east road north of the town and down
+        # the border: each a minute and more from the town
+        roads=((("city", "north"), (628, 98), ("gate", "north")), (("city", "east"), (645, 205), (668, 340), ("gate", "east")),
                (("city", "south"), (420, 400), (350, 470), (370, 560)),
                ((370, 560), (440, 630), ("gate", "south"))),
-        trails=((("city", "west"), (350, 190), (235, 150), (160, 90)),
+        trails=((("city", "west"), (350, 190), (235, 150), (165, 72), (92, 112)),
                 ((235, 150), (150, 280), (100, 400), (110, 500), (200, 570)),     # the hill path over the ridge
-                ((370, 560), (200, 570), (140, 660)),
-                ((370, 560), (440, 630), (545, 610), (645, 640)),
-                ((300, 172), (300, 200), (298, 228), (291, 258)),    # a spur down into the russet wood, round to Old Jack's face
+                ((370, 560), (200, 570), (140, 660), (85, 672)),
+                ((370, 560), (440, 630), (545, 610), (645, 640), (655, 565), (625, 508)),
+                ((240, 148), (300, 95), (346, 46)),                  # the russet wood's north
+                ((165, 72), (182, 30), (245, 28)),
+                ((628, 98), (675, 60), (692, 28)),                   # the fields' far corner
+                ((405, 208), (368, 290), (335, 336)),                # the fields' west
+                ((400, 205), (386, 142), (366, 86)),                 # ...and north-west
+                ((562, 240), (585, 330), (585, 402)),                # ...and down to the river in their south-east
+                ((372, 562), (355, 640), (330, 700), (262, 706)),    # round the tarn's east and under it
+                ((104, 460), (45, 490), (40, 556)),                  # the briars' shore
+                ((545, 610), (500, 542), (476, 500)),                # the manor grounds' north-west...
+                ((545, 610), (570, 680), (612, 712)),                # ...and south
+                ((300, 172), (300, 205), (299.5, 225), (296, 237.5)),    # a spur down into the russet wood, round to Old Jack's face
                 ((590, 619), (590, 597), (589, 575))),               # ...and one up from the manor's trail to the Rose Window's nave
         # (the pumpkin fields are the town's round but for a strip along the Necropolis's border, in its blend and by
         # the east road: Old Jack stands in a clearing of the russet wood, in a patch of its own)
-        wonders=(("old_jack", 262, 232), ("rose_window", 560, 545)),
+        wonders=(("old_jack", 289, 229), ("rose_window", 581.75, 567.5)),
         rivers=(dict(way=((690, 70), (640, 200), (600, 330), (470, 410), (380, 440), (300, 500), (190, 610), (40, 640)),
                      tile=WATER, bank=DIRT, reeds=True),)),
     # A jungle river's delta (plans/mmo-zones-3-tangle.md): the river comes in through the north-east range and
@@ -1405,57 +1520,111 @@ ZONES = {
     # Cinderlands') are on the north bank
     "tangle": dict(
         city=(300, 425), ways=("north", "east", "south", "west"), barrier="range",
-        lobes=(("canopy", 545, 135, 175), ("canopy", 300, 115, 118), ("mangroves", 105, 205, 108),
-               ("glades", 300, 425, 172), ("glades", 315, 590, 100), ("mangroves", 88, 500, 100), ("mangroves", 75, 640, 78),
-               ("temple", 615, 405, 102), ("temple", 640, 480, 668, 548, 56), ("bog", 540, 615, 125)),
+        lobes=(("canopy", 545, 135, 175), ("canopy", 300, 115, 118), ("canopy", 410, 225, 50), ("mangroves", 105, 205, 108),
+               ("glades", 300, 425, 172), ("glades", 315, 590, 100), ("glades", 400, 470, 70),
+               ("mangroves", 88, 500, 100), ("mangroves", 75, 640, 78),
+               ("temple", 615, 405, 102), ("temple", 640, 480, 668, 548, 56), ("temple", 525, 405, 55), ("canopy", 505, 330, 38), ("bog", 540, 615, 125)),
         seas=((0, 0, 0, 720, 52), (0, 720, 720, 720, 52)),
-        # the channels: from the apex west to the sea, from the apex south to the sea, and one between the islands
-        lakes=((BLACKWATER, 478, 262, 300, 248, 24), (BLACKWATER, 300, 248, 165, 325, 26), (BLACKWATER, 165, 325, 20, 345, 30),
-               (BLACKWATER, 478, 262, 462, 420, 24), (BLACKWATER, 462, 420, 420, 560, 26), (BLACKWATER, 420, 560, 372, 720, 30),
-               (BLACKWATER, 165, 325, 190, 500, 22), (BLACKWATER, 190, 500, 150, 720, 28)),
-        roads=((("city", "north"), (345, 250), (430, 180), (495, 100), ("gate", "north")),
-               (("city", "east"), (470, 400), (525, 351), (560, 320), ("gate", "east"))),
-        # (the trail down the east bank to the blackwater leaves the east road past its bridge, not on it)
-        trails=(((430, 180), (300, 115), (105, 205)),
-                (("city", "west"), (185, 440), (88, 500)),
+        # the channels, as wide as they ever were (fifty cells and a little more, flown over) and more of them: from
+        # the apex the west arm to the sea, the south arm to the sea, and a middle one between them down the east of
+        # the town's island; one between the town's island and the west island, and one across the west island to
+        # the sea; a backwater off the river round the north of the canopy's island to the west arm; one across the
+        # east bank between the temple and the blackwater; and the pool in the south arm the Moon Lotus floats in
+        lakes=((BLACKWATER, 478, 262, 300, 248, 8), (BLACKWATER, 300, 248, 165, 325, 8), (BLACKWATER, 165, 325, 20, 345, 9),
+               (BLACKWATER, 478, 262, 462, 420, 8), (BLACKWATER, 462, 420, 420, 560, 8), (BLACKWATER, 420, 560, 372, 720, 9),
+               (BLACKWATER, 478, 262, 405, 335, 6), (BLACKWATER, 405, 335, 372, 440, 6), (BLACKWATER, 372, 440, 335, 560, 6),
+               (BLACKWATER, 335, 560, 305, 720, 7),
+               (BLACKWATER, 165, 325, 190, 500, 6.5), (BLACKWATER, 190, 500, 150, 720, 7.5),
+               (BLACKWATER, 190, 500, 100, 565, 6), (BLACKWATER, 100, 565, 15, 585, 7),
+               (BLACKWATER, 598, 125, 480, 95, 6), (BLACKWATER, 480, 95, 380, 130, 6), (BLACKWATER, 380, 130, 300, 200, 6),
+               (BLACKWATER, 300, 200, 262, 258, 6),
+               (BLACKWATER, 450, 470, 500, 525, 6), (BLACKWATER, 500, 525, 610, 528, 6), (BLACKWATER, 610, 528, 720, 572, 7),
+               (BLACKWATER, 425, 612, 20)),
+        roads=((("city", "north"), (332, 250), (430, 182), (495, 100), ("gate", "north")),
+               (("city", "east"), (385, 422), (465, 400), (525, 351), (560, 320), ("gate", "east"))),
+        trails=(((498, 72), (400, 60), (300, 90), (200, 150), (105, 205), (42, 238)),      # along the north bank to the mangroves
+                ((505, 60), (565, 48), (625, 28)),
+                ((565, 48), (596, 92)),
+                ((300, 90), (262, 40)),
+                ((350, 232), (305, 222), (285, 236)),                                       # the canopy's island's west point
+                ((150, 455), (140, 380), (148, 338)),                                       # the west island's north point
+                ((662, 180), (622, 150), (596, 130)),                                       # ...and over the river to the glade in its fork
+                ((268, 106), (262, 165), (248, 222)),                                       # the north bank's point above the west arm
+                ((512, 611), (480, 560), (462, 520)),                                       # the blackwater's corner between two channels
+                ((560, 320), (535, 285), (512, 262)),                                       # under the river, by the apex
+                ((415, 195), (470, 200), (505, 172), (526, 150)),                           # the canopy's island
+                ((428, 184), (414, 142), (403, 132)),
+                ((505, 172), (500, 150), (512, 138)),
+                ((470, 200), (478, 234)),
+                ((312, 335), (250, 330), (205, 372)),                                       # the town's island, north-west
+                (("city", "west"), (185, 440), (88, 500), (50, 468)),
                 (("city", "south"), (305, 590), (300, 660)),
-                ((88, 500), (75, 640)),
-                ((525, 351), (545, 470), (540, 615), (640, 580)),
-                ((560, 320), (615, 405)),
+                ((88, 500), (80, 580), (75, 640), (112, 690)),
+                ((425, 410), (398, 500), (372, 600), (348, 700)),                           # the glades' east island, end to end
+                ((525, 351), (545, 470), (540, 615), (640, 580), (702, 604)),
+                ((560, 320), (615, 405), (672, 385), (690, 450), (702, 522)),
+                ((540, 462), (492, 488)),
+                ((540, 615), (555, 680), (612, 712)),                                       # the blackwater's shore
+                ((555, 680), (498, 702)),
+                ((82, 590), (135, 566), (172, 541)),                                        # the west island's corner between two channels
+                ((318, 302), (385, 292), (438, 290)),                                       # the town's island, its point under the apex
+                ((304, 520), (245, 545), (212, 612)),                                       # the town's island, south-west
+                ((640, 270), (662, 180), (692, 92)),                                        # the east bank's north, under the river
                 ((545, 478), (557, 480), (568, 482)),                       # a spur east off the east bank's trail, to the
                                                                             # Jaguar Gate's forecourt
-                ((540, 600), (512, 611), (486, 620), (466, 627))),          # ...and one west through the blackwater to the
+                ((540, 600), (512, 611), (486, 618), (450, 616.5))),        # ...and one west through the blackwater to the
                                                                             # shore, where the Moon Lotus's boardwalk lands
-        wonders=(("jaguar_gate", 590, 450), ("moon_lotus", 431, 628)),
+        wonders=(("jaguar_gate", 573.5, 474), ("moon_lotus", 441, 616)),
         rivers=(dict(way=((700, 40), (610, 110), (540, 200), (478, 262)), tile=BLACKWATER, reeds=True),)),
-    # Peaks above a sea of cloud (plans/mmo-zones-4-aerie.md): a spiral. The town on the summit in the middle; one
-    # arm of ridge leaving it to the north as a causeway (the star court), turning west along the windswept steps,
-    # south down the eyries and east again through the high meadows to the two gates in the south-east corner:
-    # once round, with a moat of cloud forty cells wide between the arm and the summit all the way. The cloud is
-    # the zone's sea (`sea`: what its seas, its share of the sea round the world and its margin are), flown over
-    # as water is, so the summit and the arm shoot at each other across it. The two roads leave the town by long
-    # bridges straight over the moat; the trail goes the long way round. Off the arm's open side, north-east, two
-    # islands of dark rock stand alone in the cloud, reached by bridges: the storm fields
+    # Peaks above a sea of cloud (plans/mmo-zones-4-aerie.md): a spiral, the town on the summit in the middle. The
+    # cloud is the zone's sea (`sea`: what its seas, its share of the sea round the world and its margin are), flown
+    # over as water is, so each winding shoots at the next across its moat
     "aerie": dict(
         city=(335, 330), ways=("north", "east", "south", "west"), barrier="sea", sea=(CLOUD, CLOUD),
-        lobes=(("court", 335, 330, 142), ("court", 335, 215, 335, 80, 70),
-               ("steps", 335, 80, 165, 120, 70), ("steps", 165, 120, 95, 235, 70),
-               ("eyries", 95, 235, 82, 400, 72), ("eyries", 82, 400, 165, 540, 72),
-               ("meadows", 165, 540, 335, 598, 72), ("meadows", 335, 598, 500, 560, 80),
-               ("meadows", 500, 560, 650, 560, 90), ("meadows", 480, 600, 480, 700, 74),
-               ("stormfields", 590, 150, 100), ("stormfields", 640, 345, 70)),
-        roads=((("city", "east"), (520, 420), (590, 500), ("gate", "east")),
-               (("city", "south"), (350, 540), (430, 620), ("gate", "south"))),
-        trails=(((335, 598), (165, 540), (82, 400), (95, 235), (165, 120), (335, 80), ("city", "north")),   # the arm, all the way round
-                ((335, 80), (470, 85), (590, 150)),
-                ((590, 150), (640, 345), (590, 500)),
-                (("city", "west"), (150, 330), (88, 330)),      # a bridge straight over to the eyries
-                ((300, 78), (311, 67), (322, 56)),              # a spur up onto the causeway's tip, to the Great Orrery
+        # (four times as wide, the arm is as wide as it ever was and goes round nearly twice, a moat of cloud fifty
+        # cells wide between each winding and the next: the summit; a causeway north to the first winding, which goes
+        # west, south and east and stops short of the causeway (the star court, then the eyries); a causeway out from
+        # its end to the second, which goes north, west, south and east again (the windswept steps, then the high
+        # meadows) and stops short of where it began; and outside that, south and east, a third arc of the meadows
+        # with both gates off it. The roads go straight out from the town over the three moats, a short bridge each;
+        # the trail goes the long way round. Off the third arc's north end the storm fields: four isles of dark slate
+        # in a chain across the north-east, a bridge from each to the next and one back to the second winding)
+        lobes=(("court", 335, 330, 62), ("court", 335, 272, 335, 222, 20),
+               ("court", 335, 214, 280, 228, 40), ("court", 280, 228, 239, 266, 40), ("court", 239, 266, 220, 319, 40),
+               ("court", 220, 319, 228, 375, 40),
+               ("eyries", 228, 375, 262, 420, 40), ("eyries", 262, 420, 313, 444, 40), ("eyries", 313, 444, 369, 441, 40),
+               ("eyries", 369, 441, 417, 412, 40), ("eyries", 417, 412, 446, 363, 40), ("eyries", 446, 363, 449, 307, 40),
+               ("eyries", 449, 307, 424, 256, 40), ("eyries", 433, 268, 512, 217, 18),
+               ("steps", 525, 241, 477, 176, 40), ("steps", 477, 176, 409, 133, 40), ("steps", 409, 133, 329, 120, 40),
+               ("steps", 329, 120, 251, 138, 40), ("steps", 251, 138, 185, 184, 40), ("steps", 185, 184, 140, 251, 40),
+               ("steps", 140, 251, 125, 330, 40),
+               ("meadows", 125, 330, 140, 409, 40), ("meadows", 140, 409, 185, 476, 40), ("meadows", 185, 476, 251, 522, 40),
+               ("meadows", 251, 522, 329, 540, 40), ("meadows", 329, 540, 409, 527, 40), ("meadows", 409, 527, 477, 484, 40),
+               ("meadows", 477, 484, 525, 419, 40),
+               ("meadows", 259, 624, 367, 632, 40), ("meadows", 367, 632, 470, 602, 40), ("meadows", 470, 602, 557, 538, 40),
+               ("meadows", 557, 538, 615, 448, 40), ("meadows", 615, 448, 639, 343, 40), ("meadows", 639, 343, 624, 236, 40),
+               ("meadows", 462, 606, 480, 690, 34), ("meadows", 592, 490, 692, 560, 34),
+               ("stormfields", 645, 140, 40), ("stormfields", 560, 95, 40), ("stormfields", 475, 60, 36),
+               ("stormfields", 675, 60, 32)),
+        roads=((("city", "east"), (445, 366), (522, 425), (597, 485), ("gate", "east")),
+               (("city", "south"), (364, 442), (406, 528), (447, 613), ("gate", "south"))),
+        trails=((("city", "north"), (335, 214), (280, 228), (239, 266), (220, 319), (228, 375), (262, 420), (313, 444),
+                 (369, 441), (417, 412), (446, 363), (449, 307), (424, 256), (468, 242), (512, 217)),     # the first winding
+                ((512, 217), (477, 176), (409, 133), (329, 120), (251, 138), (185, 184), (140, 251), (125, 330), (140, 409),
+                 (185, 476), (251, 522), (329, 540), (406, 528)),                                         # the second
+                ((406, 528), (477, 484), (522, 425)),                                                     # ...to its end
+                (("city", "west"), (219, 330), (125, 330)),     # two bridges straight over to the west
+                ((259, 624), (367, 632), (447, 613)),           # the third arc, west of the south road
+                ((447, 613), (470, 602), (557, 538), (597, 485)),
+                ((597, 485), (615, 448), (639, 343), (624, 236)),
+                ((624, 236), (645, 140), (560, 95), (475, 60), (446, 156)),      # the storm fields, isle to isle and back
+                ((645, 140), (675, 62)),
+                ((258, 250), (260, 230), (264, 214.5)),         # a spur out across the first winding to the Great Orrery
                                                                 # (from its left, level with it on the screen, where it
                                                                 # is seen whole as one comes)
-                ((141, 144), (133, 124), (126, 104))),          # ...and one out to the steps' outer bend, to the terrace
-                                                                # the Drifting Isles are seen from
-        wonders=(("great_orrery", 350, 30), ("drifting_isles", 106, 76)),
+                ((185, 184), (176, 172), (165, 160.5))),        # ...and one out to the second winding's outer bend, to the
+                                                                # terrace the Drifting Isles are seen from
+        wonders=(("great_orrery", 272, 206), ("drifting_isles", 159.5, 155)),
         rivers=()),
     # The far east in spring (plans/mmo-zones-5-shogunate.md): a folding fan. The castle town at the pivot, at the foot
     # of the mountain that fills the block's south-west corner (nothing of the layout comes near it, so the range there
@@ -1466,22 +1635,39 @@ ZONES = {
     # the Metropolis (written for the world as it would be, and left out until the Metropolis was built)
     "shogunate": dict(
         city=(275, 455), ways=("north", "east", "south", "west"), barrier="range",
+        # (each peninsula's tip has a horn toward the next one's, so the strait between two tips is a bridge's
+        # length, fifty cells, however wide the inlet behind it lies)
         lobes=(("groves", 275, 455, 190),
-               ("bamboo", 250, 300, 225, 95, 82), ("paddies", 400, 345, 560, 135, 88), ("paddies", 585, 105, 80),
-               ("shrines", 455, 455, 665, 395, 76), ("springs", 400, 585, 640, 640, 78)),
+               ("bamboo", 250, 300, 225, 95, 82), ("bamboo", 225, 95, 331, 72, 26),
+               ("paddies", 400, 345, 560, 135, 88), ("paddies", 585, 105, 80), ("paddies", 585, 105, 389, 78, 26),
+               ("paddies", 600, 150, 653, 236, 26),
+               ("shrines", 455, 455, 665, 395, 76), ("shrines", 665, 395, 659, 296, 26), ("shrines", 665, 395, 668, 496, 26),
+               ("springs", 400, 585, 640, 640, 78), ("springs", 640, 640, 663, 556, 26)),
         seas=((0, 0, 720, 0, 48), (720, 0, 720, 720, 48),                                     # the north coast, the east
               (345, 20, 345, 225, 46), (720, 235, 545, 345, 42), (720, 525, 545, 520, 40)),   # the three inlets
-        roads=((("city", "west"), ("gate", "west")), (("city", "south"), ("gate", "south"))),
+        lakes=((WATER, 332, 528, 13),),
+        # stands of bamboo among the blossom groves
+        ridges=((178, 398, 20), (352, 400, 20)),
+        # (the west road swings down round the mountain's foot and up to its gate, the south road east by the
+        # springs' foot and back: each a minute and more from the town)
+        roads=((("city", "west"), (125, 525), ("gate", "west")), (("city", "south"), (365, 592), ("gate", "south"))),
         trails=((("city", "north"), (250, 300), (225, 95)),
-                ((300, 330), (400, 345), (560, 135), (585, 105)),
+                ((300, 330), (400, 345), (560, 135), (585, 105), (626, 60)),
                 (("city", "east"), (455, 455), (665, 395)),
-                ((330, 560), (400, 585), (640, 640)),
-                ((225, 95), (585, 105), (665, 395), (640, 640)),         # tip to tip: the three red bridges
+                ((365, 592), (420, 590), (640, 640)),
+                ((225, 95), (331, 72), (389, 78), (585, 105)),           # tip to tip: the first red bridge...
+                ((585, 105), (653, 236), (659, 296), (665, 395)),        # ...the second...
+                ((665, 395), (668, 496), (663, 556), (640, 640)),        # ...and the third
+                ((205, 465), (155, 400), (132, 335)),                    # the groves under the mountain
+                ((170, 492), (180, 570), (190, 632)),
+                ((520, 612), (512, 692)),
+                ((245, 262), (188, 212), (166, 132), (198, 58)),         # the bamboo's west flank
+                ((250, 300), (300, 240), (312, 180), (292, 122)),        # ...and its east, by the river
                 ((518, 437), (519, 418), (521, 400), (528, 391)),       # a spur north off the shrines' trail to the Nine-Roof
                                                                         # Pagoda's avenue, walked east down it
-                ((658, 323), (663, 319), (667, 316))),                  # ...and one east off the tip-to-tip trail to the
+                ((606, 412), (612, 380), (617, 352), (618.5, 337))),    # ...and one north off the tip-to-tip trail to the
                                                                         # court at the Sea Gate's pier
-        wonders=(("nine_roof_pagoda", 565, 390), ("sea_gate", 700, 312)),
+        wonders=(("nine_roof_pagoda", 537.25, 390.75), ("sea_gate", 612, 328)),
         rivers=(dict(way=((60, 290), (170, 325), (300, 300), (335, 190), (345, 70)), tile=WATER, reeds=True),)),
     # A night city on a grid of canals (plans/mmo-zones-6-metropolis.md): nine straight-edged blocks, three by three,
     # canals forty wide between them and the harbour beyond on the east and the south (the open cell's sea). The
@@ -1493,23 +1679,48 @@ ZONES = {
     # cells south of the town's middle
     "metropolis": dict(
         city=(360, 385), ways=("north", "east", "south", "west"), barrier="sea", straight=True,
-        lobes=(("rect", "strip", 195, 225, 525, 545),
-               ("rect", "stacks", 45, 225, 155, 545), ("rect", "stacks", 45, 585, 155, 695),
-               ("rect", "greenbelt", 45, 45, 155, 185), ("rect", "greenbelt", 195, 45, 525, 185),
-               ("rect", "reactor", 565, 45, 695, 185), ("rect", "reactor", 565, 225, 695, 545),
-               ("rect", "docks", 195, 585, 525, 695), ("rect", "docks", 565, 585, 695, 695)),
-        roads=((("city", "west"), (100, 385), (100, 400), ("gate", "west")),
-               (("city", "north"), (360, 115), (255, 115), ("gate", "north"))),
-        trails=(((100, 400), (100, 640), (360, 640), (630, 640)),
-                (("city", "south"), (360, 640)),
-                (("city", "east"), (630, 385), (630, 115), (360, 115)),
-                ((255, 115), (100, 115), (100, 385)),
-                ((630, 385), (630, 640)),
-                ((218, 385), (218, 491))),          # a spur south off the west road to the Idol, in the strip's south-west
-                                                    # corner (walked down it, she is in sight whole ahead)
-        # (the Sun Engine stands at the east trail's end, where it meets the reactor park's trail: its walkway carries
-        # the trail's line on into its yard, and needs no spur)
-        wonders=(("idol", 218, 522), ("sun_engine", 664, 385)),
+        # (four times as wide, a block and a canal are the size they ever were and there are forty-nine blocks, seven by
+        # seven, where there were nine: the strip the nine in the middle, the town in the middle one of those; the
+        # stacks the two west columns from the strip's row down, the green belt the two north rows west of the reactor
+        # park, the reactor park the two east columns down to the strip's last row, the docks the two south rows east
+        # of the stacks. The north row and the west column stand fifty cells from their borders, as the blocks always
+        # did, so the Shogunate's and the Colony's ground comes in over them toward the line)
+        lobes=(("rect", "strip", 310, 335, 410, 435), ("rect", "strip", 210, 226, 300, 325), ("rect", "strip", 310, 226, 410, 325),
+               ("rect", "strip", 420, 226, 505, 325), ("rect", "strip", 210, 335, 300, 435), ("rect", "strip", 420, 335, 505, 435),
+               ("rect", "strip", 210, 445, 300, 521), ("rect", "strip", 310, 445, 410, 521), ("rect", "strip", 420, 445, 505, 521),
+               ("rect", "stacks", 12, 226, 101, 325), ("rect", "stacks", 111, 226, 200, 325), ("rect", "stacks", 12, 335, 101, 435),
+               ("rect", "stacks", 111, 335, 200, 435), ("rect", "stacks", 12, 445, 101, 521), ("rect", "stacks", 111, 445, 200, 521),
+               ("rect", "stacks", 12, 531, 101, 608), ("rect", "stacks", 111, 531, 200, 608), ("rect", "stacks", 12, 618, 101, 695),
+               ("rect", "stacks", 111, 618, 200, 695),
+               ("rect", "greenbelt", 12, 12, 101, 109), ("rect", "greenbelt", 111, 12, 200, 109), ("rect", "greenbelt", 210, 12, 300, 109),
+               ("rect", "greenbelt", 310, 12, 410, 109), ("rect", "greenbelt", 420, 12, 505, 109), ("rect", "greenbelt", 12, 119, 101, 216),
+               ("rect", "greenbelt", 111, 119, 200, 216), ("rect", "greenbelt", 210, 119, 300, 216), ("rect", "greenbelt", 310, 119, 410, 216),
+               ("rect", "greenbelt", 420, 119, 505, 216),
+               ("rect", "reactor", 515, 12, 600, 109), ("rect", "reactor", 610, 12, 695, 109), ("rect", "reactor", 515, 119, 600, 216),
+               ("rect", "reactor", 610, 119, 695, 216), ("rect", "reactor", 515, 226, 600, 325), ("rect", "reactor", 610, 226, 695, 325),
+               ("rect", "reactor", 515, 335, 600, 435), ("rect", "reactor", 610, 335, 695, 435), ("rect", "reactor", 515, 445, 600, 521),
+               ("rect", "reactor", 610, 445, 695, 521),
+               ("rect", "docks", 210, 531, 300, 608), ("rect", "docks", 310, 531, 410, 608), ("rect", "docks", 420, 531, 505, 608),
+               ("rect", "docks", 515, 531, 600, 608), ("rect", "docks", 610, 531, 695, 608), ("rect", "docks", 210, 618, 300, 695),
+               ("rect", "docks", 310, 618, 410, 695), ("rect", "docks", 420, 618, 505, 695), ("rect", "docks", 515, 618, 600, 695),
+               ("rect", "docks", 610, 618, 695, 695)),
+        roads=((("city", "west"), (60, 385), (60, 400), ("gate", "west")),
+               (("city", "north"), (360, 167), (255, 167), ("gate", "north"))),
+        # a street down every column of blocks, and one across the second row, the town's and the sixth: a bridge
+        # square over every canal on the way
+        trails=(((60, 38), (60, 385)), ((60, 400), (60, 656)),
+                ((155, 38), (155, 656)),
+                ((255, 167), (255, 490)),           # ...the third column's, south off the north road to the Idol, in the
+                                                    # strip's south-west block (walked down it, she is in sight whole ahead)
+                ((255, 570), (255, 656)),
+                ((360, 167), (360, 38)), (("city", "south"), (360, 656)),
+                ((462, 38), (462, 656)), ((557, 38), (557, 656)), ((652, 38), (652, 656)),
+                ((255, 167), (60, 167)), ((360, 167), (652, 167)),
+                (("city", "east"), (652, 385)),
+                ((60, 570), (652, 570))),
+        # (the Sun Engine stands at the east street's end, where it meets the last column's: its walkway carries the
+        # street's line on into its yard, and needs no spur)
+        wonders=(("idol", 255, 498.75), ("sun_engine", 660.5, 385)),
         rivers=()),
 }
 
@@ -1692,7 +1903,7 @@ class Plan:
             length = PASS[0] + int(h01(n, 8, 331) * (PASS[1] - PASS[0] + 1))
             self.crossings.append(dict(axis=axis, line=line, at=at, low=low, high=high, length=length, n=n))
         self.passes, self.roads, self.trails, self.rivers = {}, {}, {}, {}
-        self.lobes, self.seas, self.lakes = {}, {}, {}
+        self.lobes, self.seas, self.lakes, self.ridges = {}, {}, {}, {}
         self.left_out = {}     # each zone's ways to a gate GATES hasn't yet (no zone across): (what, side)
         for k, s in enumerate(REGIONS):
             key = s["key"]
@@ -1722,6 +1933,7 @@ class Plan:
                                else (kit[lobe[0]], shape(lobe[1:], bx, by)) for lobe in z["lobes"]]
             self.seas[key] = [shape(p, bx, by) for p in z.get("seas", ())]
             self.lakes[key] = [(lake[0], shape(lake[1:], bx, by)) for lake in z.get("lakes", ())]
+            self.ridges[key] = [shape(p, bx, by) for p in z.get("ridges", ())]
 
     def ways(self, key):
         """Each way out of a zone's region, as the way it faces."""
@@ -2220,6 +2432,11 @@ class Block:
             for gx, gy, f in cells_of(shape, roughest + 1):
                 if f + RO[gy][gx] > 0:
                     lake[gy][gx] = tile
+        ridge = rows_of(w, h)               # is a cell on a ridge: the range, standing in the zone's ground
+        for shape in self.plan.ridges[key]:
+            for gx, gy, f in cells_of(shape, roughest + 1):
+                if f + RO[gy][gx] > 0:
+                    ridge[gy][gx] = 1
         sea = rows_of(w, h, 1 if ZONES[key].get("barrier") == "sea" else 0)
         for shape in self.plan.seas[key]:
             for gx, gy, f in cells_of(shape, roughest + 1):
@@ -2249,7 +2466,7 @@ class Block:
         own, land, kind = rows_of(w, h), rows_of(w, h), rows_of(w, h, RANGE)
         for gy, y in enumerate(ys):
             a1r, a2r, f1r, f2r, wxr, wyr, ror = a1[gy], a2[gy], f1[gy], f2[gy], WX[gy], WY[gy], RO[gy]
-            ownr, landr, kindr, laker, sear = own[gy], land[gy], kind[gy], lake[gy], sea[gy]
+            ownr, landr, kindr, laker, sear, ridger = own[gy], land[gy], kind[gy], lake[gy], sea[gy], ridge[gy]
             fixedr, hallr = self.fixed[y - y0], self.hall[y - y0]
             blended, ey = by_y[gy], edge_y[gy]
             for gx, x in enumerate(xs):
@@ -2282,6 +2499,8 @@ class Block:
                     kindr[gx] = LAND
                 elif laker[gx] != NO_LAKE:
                     kindr[gx] = LAKE
+                elif ridger[gx]:
+                    pass                        # a ridge: the range (a way across it has its cut: lay_shape)
                 elif f1r[gx] + ror[gx] > 0:
                     kindr[gx] = LAND
                 elif sear[gx]:

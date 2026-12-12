@@ -196,10 +196,10 @@
   "waves": {
     "mobs": [
       "Squall",
-      "RocHatchling",
       "Orrery",
-      "Thunderling",
-      "CloudSheep"
+      "CloudSheep",
+      "RocHatchling",
+      "Thunderling"
     ],
     "x": 1,
     "y": 1,

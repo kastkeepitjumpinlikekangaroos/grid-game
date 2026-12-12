@@ -195,9 +195,9 @@
   ],
   "waves": {
     "mobs": [
+      "CragRam",
       "Snowman",
       "Penguin",
-      "CragRam",
       "SnowMonkey",
       "Yeti"
     ],
