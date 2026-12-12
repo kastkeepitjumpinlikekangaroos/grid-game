@@ -336,17 +336,16 @@ is drawn from the zones laid out by that.
     pass; 4.3 to 4.6 KB a frame either way), and a minute of the live bench hunting from the town has as few
     late frames (0 and 3 before, 1 and 2 now). **The heap holds 88 MB more** (109 MB live in a zone where it
     was 21: the zone ready to draw is 96 to 99 MB, made ready in a third of a second by the loader), 450 to 530
-    MB of the process's with the zone across a gate in hand beside it. **The first frame of a world is longer**:
-    through a gate 12.6 to 17.3 ms to build where it was 7.4 to 11.4 (one refresh missed behind the fade,
-    as before: the four crossings measured each way all missed one), and out of a building's door back into
-    its town 8.7 to 11.6 where it was 6.6 to 9.3, which misses a refresh seven times of eight where it did
-    three of ten. The same kinds of landmark stand in a zone and their
-    pictures are handed to the GPU as they were; what is more is the Tab map's picture, 1,480 texels a side
-    where it was 800, and what the painters make of the zone in that frame (`ZoneMapPainter.setWorld`,
-    `LandmarkPainter.setWorld`, `DoorPainter`: 700 camps and 150 landmarks where there were 45 and 40). The
-    bench's samples name those and the uploads; it was not taken apart further, and the renderer's rule, that
-    nothing is made in a frame that could have been made before it (client/render/CLAUDE.md, *Performance*),
-    is owed there.
+    MB of the process's with the zone across a gate in hand beside it. **A world's first frame was longer, and
+    is now shorter than it ever was** (2026-12-12, plans/mmo-bigger-world-6-play.md): as the world was first made
+    four times as wide, through a gate 12.6 to 17.3 ms to build where it was 7.4 to 11.4, and out of a building's
+    door back into its town 8.7 to 11.6 where it was 6.6 to 9.3, missing a refresh seven times of eight; the
+    landmarks' textures and the Tab map's picture (1,480 texels a side where it was 800) handed to the GPU in it,
+    and what the painters worked out of the zone (700 camps and 300 landmarks where there were 45 and 40). Now
+    what is worked out of a map is made with the map by whoever loads it, and what goes to the GPU goes a little a
+    frame in the frames after the first, behind the crossing's dark (client/render/CLAUDE.md, *A world's first
+    frame*): through a gate 2.2 to 2.4 ms where the build before had 13.5 to 19.3, out of a door 1.0 to 3.1 where it had
+    10.4 to 11.8 (the live bench at 1080 lines, the two builds by turns).
 - **The blocks are walled off from each other** (plans/mmo-scale-3-regions.md, phase 2; the owner's
   hard borders): a border along every line between two blocks, from the sea to the sea, each block's
   half of it **a range five to twenty cells deep at the least** (it is as deep as the zone's shape
@@ -907,6 +906,12 @@ central server's `ZoneDirector`, the client's `ZoneChange` and `MatchConnection`
     that first frame is drawn (`GameClient.nowDrawing`, from the renderer; `zoneMapReadier`, the app's:
     `TerrainTables.prepare`): before it, the loader would be making ready what the renderer was about to
     give back, and the first frame back in the zone would read them itself.
+  - **The next zone's first frame hands the GPU nothing and works nothing out of its map**: what is marked on
+    its Tab map, which kind each landmark is and the doors' plates were made with the map by the loader, and its
+    landmarks' textures and its Tab map's picture go to the GPU a little a frame in the frames after, behind the
+    fade (client/render/CLAUDE.md, *A world's first frame*): its first frame through a gate is 2.2 to 2.4 ms to
+    build where it was 13.5 to 19.3 in a zone four times as wide, and out of a door 1.0 to 3.1 where it was 10.4
+    to 11.8, and neither misses a refresh.
   - Leaving the world lets every map go (`forgetZoneChange`).
 - **A refusal is said** over the HUD for a moment, in the berry of a notice: "No way through a gate in a
   fight", "The Wildwood is full", "No server has room to open the Wildwood". The client also keeps
@@ -4193,11 +4198,14 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   anyone else**: the map is the zone's, not who is in it, and the client knows only who is in sight anyway.
 - **In a building** it is the room, drawn cell by cell (a dozen units a cell at most: the room's few dozen
   cells, filtered, were a blur), its keeper's coin or mug, and the way out named.
-- **What it costs**: its picture is made by whoever loads the zone's map (`ZoneMaps`, which
-  `TerrainTables.prepare` calls: the zone loaded ahead of a gate on the loader's thread, the first one on the
-  packet thread), 10 to 32 ms of a thread that isn't the render thread, kept with the map; handed to the GPU
-  with the zone's first frame, behind the fade (3 to 9 ms, 30 the first of a run), 3.4 MB of graphics memory
-  with its two halvings, the last zone's given back. **A texel of it is a cell while the map is 1,536 cells
+- **What it costs**: its picture, and what is marked on it, are made by whoever loads the zone's map
+  (`ZoneMaps`, `ZoneMapMarks`, which `TerrainTables.prepare` calls: the zone loaded ahead of a gate on the
+  loader's thread, the first one on the packet thread), 10 to 32 ms of a thread that isn't the render thread
+  (0.1 s for a zone four times as wide), kept with the map; handed to the GPU in the frames after the zone's
+  first, a band of rows a frame behind the fade (about a megabyte a frame: a dozen frames for a zone four times
+  as wide; the rest at once if Tab is held first), 3.4 MB of graphics memory with its two halvings (11.5 for a
+  zone four times as wide), the last zone's given back. Handed over whole in the zone's first frame, as it was
+  until 2026-12-12, it was 3 to 9 ms of that frame (client/render/CLAUDE.md, *A world's first frame*). **A texel of it is a cell while the map is 1,536 cells
   across or less, and past that a square of several** (`ZoneMaps.scaleFor`: two a side for a zone 2,960
   across, their blend), so a zone four times as wide is 11.5 MB there and on the heap where a texel a cell
   would be 46; on the biggest screen the card shows such a zone at two thirds of a pixel a cell down the

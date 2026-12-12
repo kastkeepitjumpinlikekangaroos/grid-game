@@ -5,7 +5,7 @@ import com.gridgame.client.gl.{DisplayFont, GLTexture}
 import com.gridgame.client.i18n.Messages
 import com.gridgame.client.render.world.NpcPainter
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{CharacterDef, Gate, Npc, Region, WorldData}
+import com.gridgame.common.model.{Gate, Npc, Region, WorldData}
 
 /**
  * The map of the zone we are in, which Tab (a controller's Back) holds up in the MMO's world where a match
@@ -46,6 +46,9 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
   // ── The world it is for ──────────────────────────────────────────────────
   private var forWorld: WorldData = _
   private var texture: GLTexture = _
+  // Its picture on its way to the GPU, a band a frame; and the last world's, given back the frame after its last
+  private var upload: ZoneMapUpload = _
+  private var retired: GLTexture = _
   // The map in cells, and how far across and down its picture's texture it reaches (ZoneMapPicture.u1, v1)
   private var mapW = 0; private var mapH = 0; private var mapU = 1f; private var mapV = 1f
   private var interior = false
@@ -91,12 +94,29 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
   private val polyX = new Array[Float](4)
   private val polyY = new Array[Float](4)
 
-  /** The world drawn is `world`: its picture handed to the GPU now (with its first frame, behind its fade),
-    * and its marks and their words found. The render thread's, every frame in the MMO's world: nothing but a
-    * look unless the world is new. */
-  def setWorld(world: WorldData): Unit = if (world ne forWorld) {
+  /** The world drawn is `world`. The render thread's, every frame in the MMO's world: nothing but a look
+    * unless the world is new, or its picture is on its way to the GPU.
+    *
+    * **A world's first frame hands the GPU nothing of its map** (render/CLAUDE.md, *A world's first frame*): its
+    * marks and their words are the map's, found by whoever loaded it ([[ZoneMapMarks]]), and its picture goes to
+    * the GPU a band a frame in the frames after ([[ZoneMapUpload]]), with the last world's picture given back,
+    * or the rest of it at once if the card is held up first. Handed over whole with the world's first frame, as
+    * it was until 2026-12-12, a zone four times as wide's picture was 2 to 3 ms of that frame. */
+  def setWorld(world: WorldData): Unit = {
+    if (world ne forWorld) { newWorld(world); return }
+    // The frames after its first: the last world's picture given back, and this one's a band nearer the GPU
+    if (retired != null) { retired.dispose(); retired = null }
+    if (upload != null) {
+      upload.step()
+      if (upload.done) { texture = upload.texture; upload = null }
+    }
+  }
+
+  private def newWorld(world: WorldData): Unit = {
     forWorld = world
-    if (texture != null) { texture.dispose(); texture = null }
+    // (given back in the next frame: this one hands the GPU nothing, nor takes anything back)
+    if (texture != null) { if (retired != null) retired.dispose(); retired = texture; texture = null }
+    if (upload != null) { upload.dispose(); upload = null }
     marksAt = Int.MinValue
     if (!ZoneMaps.wanted(world)) {
       towns = Array.empty; wonders = Array.empty; gates = Array.empty; doors = Array.empty; npcs = Array.empty
@@ -106,47 +126,38 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     val zone = client.zoneHere
     // (a building's inside, or an adventure's hall: a room, no town on it to name)
     interior = zone != null && WorldRegistry.isMmoBeyondADoor(zone)
+    // Made by whoever loaded the map (made now for a map nobody did: a dev tool's)
     val picture = ZoneMaps.of(world)
     // A building's inside is drawn many times its size: crisp, cell by cell, not a blur
-    texture = ZoneMaps.upload(picture, crisp = picture.w + picture.h < CrispUnder)
+    upload = new ZoneMapUpload(picture, crisp = picture.w + picture.h < CrispUnder)
     mapW = picture.w; mapH = picture.h; mapU = picture.u1; mapV = picture.v1
 
     title = if (zone != null) WorldRegistry.mmoZoneTitle(zone).toUpperCase(java.util.Locale.ROOT)
             else world.name.toUpperCase(java.util.Locale.ROOT)
     face = if (zone != null) RegionPainter.zoneFace(zone) else DisplayFont.Face.Gold
+    // (letters the crossing's fade has lettered already: a look)
     display.prewarm(title)
     if (sEyebrow == null) sEyebrow = Messages.t("Map").toUpperCase(Messages.currentLocale)
 
-    towns = if (interior) Array.empty else world.regions.toArray
-    townNames = towns.map(_.name)
-    wonders = world.wonders.toArray
-    val ways = world.gates.zipWithIndex.filter { case (g, _) => !g.door && ZoneMapLayout.sideOf(world, g) >= 0 }
-    gates = ways.map(_._1).toArray
-    gateIndex = ways.map(_._2).toArray
-    gateSide = gates.map(g => ZoneMapLayout.sideOf(world, g))
-    gateNames = gates.map(g => WorldRegistry.mmoZoneTitle(g.to))
-    doors = world.doors.toArray
-    doorKind = doors.map { g =>
-      WorldRegistry.mmoBuildingOf(g.to) match {
-        case "shop" => Shop
-        case "tavern" => Tavern
-        case "bank" => Bank
-        case _ => if (WorldRegistry.isMmoAdventure(g.to)) Below else WayOut
-      }
-    }
-    doorNames = doors.map { g =>
-      if (WorldRegistry.isMmoAdventure(g.to)) Messages.t("Adventure")
-      else if (WorldRegistry.mmoBuildingOf(g.to) == null) Messages.t("Way out") else ""
-    }
-    // The tavern's mug is an atlas of its own, loaded the first time it is drawn: now, not as the map comes up
+    val marks = ZoneMaps.marksOf(world)
+    towns = if (interior) Array.empty else marks.towns
+    townNames = if (interior) Array.empty else marks.townNames
+    wonders = marks.wonders
+    gates = marks.gates
+    gateIndex = marks.gateIndex
+    gateSide = marks.gateSide
+    gateNames = marks.gateNames
+    doors = marks.doors
+    doorKind = marks.doorKind
+    doorNames = marks.doorNames
+    // The tavern's mug is an atlas of its own, loaded the first time it is drawn: as the first world with a
+    // tavern comes (the session's first, the hub's town), not as the map comes up
     if (doorKind.contains(Tavern)) ItemSprites.mug
-    npcs = (0 until world.npcCount).map(world.npcAt).filter(_.who != null).toArray
+    npcs = marks.npcs
     npcMark = new Array[Byte](npcs.length)
     npcHere = new Array[Boolean](npcs.length)
-    val camps = world.camps.toArray
-    campX = camps.map(_.x); campY = camps.map(_.y)
-    campMob = camps.map { c => val d = CharacterDef.mobNamed(c.mob); if (d == null) 0.toByte else d.id.id }
-    campWanted = new Array[Boolean](camps.length)
+    campX = marks.campX; campY = marks.campY; campMob = marks.campMob
+    campWanted = new Array[Boolean](campX.length)
   }
 
   /** What our quests make of the marks: each person's mark and whether they stand where the map has them,
@@ -169,6 +180,8 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
 
   /** Hold the map up this frame, or not. */
   def draw(shown: Boolean, screenW: Int, screenH: Int): Unit = {
+    // Held up before its picture is all on the GPU (in the moment after a crossing): the rest of it now
+    if (shown && texture == null && upload != null) { upload.finish(); texture = upload.texture; upload = null }
     if (!shown || texture == null) { tracked = false; return }
     markQuests()
     val sw = screenW.toFloat; val sh = screenH.toFloat
@@ -529,18 +542,19 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
   /** Its texture given back: the render thread's, as the renderer goes. */
   def dispose(): Unit = {
     if (texture != null) { texture.dispose(); texture = null }
+    if (retired != null) { retired.dispose(); retired = null }
+    if (upload != null) { upload.dispose(); upload = null }
     forWorld = null
   }
 }
 
 private[render] object ZoneMapPainter {
-  // A door's kind: what its picture is
-  final val Shop = 0
-  final val Tavern = 1
-  final val Bank = 2
-  final val WayOut = 3
-  /** A wonder's door down into its adventure (design/mmo.md, *Adventures*): a word, as the way out is. */
-  final val Below = 4
+  // A door's kind: what its picture is (ZoneMapMarks finds it)
+  final val Shop = ZoneMapMarks.Shop
+  final val Tavern = ZoneMapMarks.Tavern
+  final val Bank = ZoneMapMarks.Bank
+  final val WayOut = ZoneMapMarks.WayOut
+  final val Below = ZoneMapMarks.Below
 
   /** How long a beat of the rings going out from us and from what a quest wants is. */
   final val BeatMs = 1600L

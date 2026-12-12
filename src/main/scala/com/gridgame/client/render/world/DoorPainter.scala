@@ -1,8 +1,7 @@
 package com.gridgame.client.render
 package world
 
-import com.gridgame.client.i18n.Messages
-import com.gridgame.common.{Constants, WorldRegistry}
+import com.gridgame.common.Constants
 import com.gridgame.common.model.{Gate, WorldData}
 
 /**
@@ -15,13 +14,14 @@ import com.gridgame.common.model.{Gate, WorldData}
  *
  * Drawn over the finished frame with the name plates (WorldOverlayPainter, in the overlay's units),
  * so the grade never dims it and it is one size on the screen at any zoom. Allocates nothing per
- * frame: a world's doors and their words are found once, when the world is new.
+ * frame: a world's doors and their words are the map's, found by whoever loaded it (DoorPlates).
  */
 private[render] final class DoorPainter(ctx: RenderContext) {
   import ctx._
   import DoorPainter._
 
-  // The world they are for, its doors, each's middle in the world, and its two lines
+  // The world they are for, its doors, each's middle in the world, and its two lines: the map's, found by
+  // whoever loaded it (DoorPlates)
   private var forWorld: WorldData = _
   private var doors: Array[Gate] = Array.empty
   private var midX: Array[Double] = Array.empty
@@ -31,16 +31,12 @@ private[render] final class DoorPainter(ctx: RenderContext) {
 
   private def doorsOf(world: WorldData): Unit = if (world ne forWorld) {
     forWorld = world
-    doors = if (world == null) Array.empty else world.doors.toArray
-    midX = doors.map(g => g.padX + (g.padWidth - 1) / 2.0)
-    midY = doors.map(g => g.padY + (g.padHeight - 1) / 2.0)
-    heads = doors.map { g =>
-      val building = WorldRegistry.mmoBuildingOf(g.to)
-      if (building != null) Messages.t(building.capitalize)
-      else if (WorldRegistry.isMmoAdventure(g.to)) Messages.t("Adventure")
-      else Messages.t("Way out")
+    if (world == null || world.doors.isEmpty) {
+      doors = Array.empty; midX = Array.empty; midY = Array.empty; heads = Array.empty; names = Array.empty
+    } else {
+      val plates = DoorPlates.of(world)
+      doors = plates.doors; midX = plates.midX; midY = plates.midY; heads = plates.heads; names = plates.names
     }
-    names = doors.map(g => WorldRegistry.mmoZoneTitle(g.to))
   }
 
   /** Over the finished frame, in the overlay's units: each door's plate, its kind in gold over its name. */

@@ -137,13 +137,16 @@ object TerrainTables {
     }
   }
 
-  /** Make a map ready to draw, off the render thread: its first frame then reads what is here, and hands
-    * the GPU the pictures of whatever landmarks stand in it, read and decoded here (LandmarkSprites), and
-    * the picture its map is drawn from in the MMO's world (ZoneMaps), made here. */
+  /** Make a map ready to draw, off the render thread: its first frame then reads what is here, and the frames
+    * after it hand the GPU the pictures of whatever landmarks stand in it, read and decoded here, and which is
+    * which (LandmarkSprites), and the picture its map is drawn from in the MMO's world and what is marked on it
+    * (ZoneMaps), made here (render/CLAUDE.md, *A world's first frame*). */
   def prepare(world: WorldData): Unit = {
     of(world)
     LandmarkSprites.prepare(world)
     ZoneMaps.prepare(world)
+    // ...and the words on the plates over its doors (a zone of the MMO's world's town)
+    DoorPlates.prepare(world)
     // ...and the wildlife's pictures, for a map that has any (a zone of the MMO's world)
     if (Wildlife.Fauna.of(world).homes.length > 0) WildlifeSprites.prepare()
     // ...and the pets', for a map of the MMO's world (every zone of it has a gate, a building's inside its door)

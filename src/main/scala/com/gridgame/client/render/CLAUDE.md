@@ -71,7 +71,7 @@ frame (see *Performance*).
 | `PitPanel.scala` | A tavern's pit's card (design/mmo.md, *The tavern's pit*): open or not, its controls for the pit's phase (a kind of bout to challenge with, a seat to take, our seat given up, called off, begun; each offer's Bet or Take off, our stake, odds of our own and Offer; Watch), their layout in the window's units, the mouse's press, the keyboard's and a controller's focus, and the stake, side and odds chosen; what each does is a callback the renderer points at the client. No GL: `hud/PitPainter` draws it |
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
-| `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour (a square of several cells a texel, blended, on a map more than 1,536 across: `scaleFor`), what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept by the map itself (`WorldData.kept`), handed to the GPU with the world's first frame (*The zone's map Tab holds up*). No GL but `upload`: `ZoneMapsTest` |
+| `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour (a square of several cells a texel, blended, on a map more than 1,536 across: `scaleFor`), what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept by the map itself (`WorldData.kept`), with what its card marks (`ZoneMapMarks`: the towns, gates, doors, people and camps with their mobs), and handed to the GPU a band of rows a frame in the frames after the world's first (`ZoneMapUpload`; *A world's first frame*). No GL but `upload` and `ZoneMapUpload`: `ZoneMapsTest` |
 | `ZoneMapLayout.scala` | Where the zone's map lies in its card and where on it a cell is (laid as the match lays the map: up on the map is up on the screen), which way each gate points out, whether a quest of ours still wants a camp's mob, and the gate an escort goes home by next. No GL: `ZoneMapLayoutTest` |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
@@ -82,7 +82,8 @@ frame (see *Performance*).
 | `SheetSlots.scala` | Which character's sheet sits in which slot of that atlas: a free slot, a slot of an atlas grown twice as tall (and what the smaller held waiting to be moved), or the slot of whoever was drawn longest ago. No GL: `SheetSlotsTest` |
 | `TerrainTables.scala` | What the terrain's painters read of a map that takes a look at every cell to work out (the rock's levels and what each cell of it shows, each cell's layer of ground and where two meet), worked out once a map by whoever loads it, on its thread, and kept by the map itself (*A map's tables are made by whoever loads it*): five bytes a cell and nothing but bytes, whether an edge passes through a cell a bit of its layer's byte (`Edged`); `keepUp` is the ground painter's, once a frame: the map says which tiles have changed (`WorldData.tileChanges`), and with none it reads one number. A tile kept in a byte of it (what stands on a rock's top, the ground under its corner) is its id and one, read back unsigned (`keep`, `tileIdIn`): read signed, as it was until 2026-11-27, a tile of id 127 and past stood on no rock and lay under no corner. `TerrainTablesTest` |
 | `LandmarkDefs.scala` | What `sprites/landmarks/landmarks.json` says of each kind of landmark (scripts/generate_landmarks.py writes it): its art's size and anchor, the cells it stands on and passes over, its glow, lights and emitters; and from those the strips its art is drawn in and how deep each is (`LandmarkDef`: no GL, `LandmarkDefTest`) |
-| `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), handed to the GPU with the world's first frame |
+| `LandmarkSprites.scala` | The landmarks' art on the GPU, a texture a kind, kept only while the map drawn has that kind standing in it: read, decoded and halved by whoever loads the map (`TerrainTables.prepare`), with which kind each landmark is (`Plan`), and handed to the GPU in the frames after the world's first, what is in sight first, the last world's given back a few a frame (*A world's first frame*) |
+| `DoorPlates.scala` | What the plates over a map's marked doors say (`world/DoorPainter`), found by whoever loads the map and kept by it. No GL |
 | `Wind.scala` | The wind over the MMO's world: how far something standing at a point leans at a moment (`lean`), in gusts that travel downwind (`gust`), a function of the place and the time alone, its sines from a table; and which of the terrain's tiles lean with it and how far (`swayOf`). No GL: `WindTest` (*A world that lives*) |
 | `Wildlife.scala` | The wildlife of the MMO's world: the kinds there are and how each goes on (`Kind`), what lives on which ground of which zone (`Fauna`), where each plot's home is (a hash of the plot), and the creatures alive now, those of the plots on the screen and a few cells round it, in arrays (`update`: a frame of them all, told who is walking about). No GL: `WildlifeTest` (*A world that lives*) |
 | `PetFollow.scala` | Where each pet in sight is and what it is doing (design/mmo.md, *Pets*): told each frame who has pets and where they are drawn, it walks them along their owner's trail, gathers them beside their owner on open ground they can be seen on, puts one far off down with a puff, and works out each one's pose, gait (a trot, a hop, a waddle, a float, a flutter), blinks and happy moments with their hearts; arrays for 48 owners, nothing allocated a frame. No GL: `PetFollowTest` (*The MMO's pets*) |
@@ -374,9 +375,12 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     mist, motes, falling water, petals, wisps: a few a second) to the combat particles.
   - **Its texture is made ready by whoever loads the map** (`LandmarkSprites`, which `TerrainTables.prepare`
     calls): the file read and decoded, its clear texels given the colour of the art beside them, its two
-    halvings worked out, all off the render thread; the world's first frame hands each of its kinds to the
-    GPU (a copy), and gives back the last world's (a building's inside, which has none, gives back the
-    town's). A zone's landmarks are 8 to 19 MB of graphics memory while it is the zone drawn
+    halvings worked out, and which kind each landmark is (`LandmarkSprites.Plan`), all off the render thread;
+    **not in the world's first frame but in the frames after it** each of its kinds is handed to the GPU (a
+    copy: those in sight in the second frame, behind a crossing's dark, the rest one a frame), and the last
+    world's are given back, four a frame (a building's inside, which has none, gives back the town's); the
+    first frame sets up the rest of each landmark (its lights, what it throws, whether it hides us, read from
+    its picture's mask) as before, so a landmark is only not drawn there (*A world's first frame*). A zone's landmarks are 8 to 19 MB of graphics memory while it is the zone drawn
     (scripts/CLAUDE.md, *Landmarks*), and nothing otherwise. **A kind is a slot, changed only under its own
     lock**, and what the loader made ready for a zone nobody went into is let go of by its next `prepare`,
     but never a kind of the world being drawn, which the render thread pins as it changes worlds: through a
@@ -1592,14 +1596,19 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     on that thread; a row of cells at a time, a tile asked what it is once a cell, with nothing held of the
     map but the rows in hand: 0.1 s for a zone 3,200 a side, where the whole map's heights and a texel for
     every cell, 80 MB of them, were made first), and kept by the map itself as its tables are
-    (`WorldData.kept`); **handed to the GPU with the
-    world's first frame** (`ZoneMapPainter.setWorld`, which `GLGameRenderer.render` calls every frame in the
-    world: a look, unless the world is new), behind its fade, the last world's texture given back: 3 to 9 ms
-    (30 the first of a run), where uploading it the frame Tab first went down would have been a hitch in
-    play. A world nobody prepared (a dev tool's) has its picture made in that frame.
-  - **The marks are found once a world** (its regions, wonders, gates and which side each is on, doors and
-    what is behind them, people, camps and their mobs' ids) and **what our quests make of them once a
-    change** (`GameClient.questsVersion`: each person's mark, `NpcPainter.markOf`, the one the world hangs
+    (`WorldData.kept`); **handed to the GPU a band of rows a frame in the frames after the world's first**
+    (`ZoneMapUpload`, about a megabyte a frame: a dozen frames for a zone four times as wide, behind the
+    crossing's dark and its light coming back; `ZoneMapPainter.setWorld`, which `GLGameRenderer.render` calls
+    every frame in the world: a look, unless the world is new or its picture is on its way), the last world's
+    texture given back the frame after its last. Held up before it is all there, the rest goes at once. Handed
+    over whole in the world's first frame, as it was until 2026-12-12, it was 3 to 9 ms of that frame on a
+    zone 800 across and 2 to 3 of a frame already long on one four times as wide (*A world's first frame*);
+    uploading it the frame Tab first went down would have been a hitch in play. A world nobody prepared (a dev
+    tool's) has its picture made in its first frame.
+  - **The marks are found once a map, with the map, by whoever loads it** (`ZoneMapMarks`, kept by the map:
+    its regions, wonders, gates and which side each is on, doors and what is behind them, people, camps and
+    their mobs' ids; seven hundred camps' mobs found by name were a part of a world's first frame) and **what
+    our quests make of them once a change** (`GameClient.questsVersion`: each person's mark, `NpcPainter.markOf`, the one the world hangs
     over them; whether they stand at their spot, `standsHere`; which camps a quest still wants; an escort's
     next gate, the tracker's), so a frame of it allocates nothing: the render bench's 3.5 KB a frame with it
     up, 3.7 without.
@@ -1940,6 +1949,7 @@ had that a match didn't was first times, which never stop coming there:
 | The projectiles' looks (`GLProjectileRenderers` builds its whole table the first time it is asked for one; `GLBlastRenderers` its styles the same way, unmeasured) | the match's first shot, its first blast | 17 to 21 ms | made as the window opens (`ProjectilePainter.warmUp`, `BlastPainter.warmUp`, from `ensureInitialized`) |
 | A glyph (gl/CLAUDE.md, *Rules the primitives follow*) | the first time a figure is drawn in one of the two number fonts (a blow's damage, a cooldown's seconds, gold), or a letter no catalog holds | 0.3 to 1 ms a glyph (a dev tool with no catalog loaded made a word's worth at a time: 7 to 17 ms) | printable ASCII made with each text font, the figures with the two number fonts (`ensureFonts`) |
 | A composite program's first draw (gl/CLAUDE.md, *The composite is a program per combination of its parts*) | the first hit taken, the first blast near us, whenever the system's cache of compiled programs had lost it | 55 to 75 ms | each sibling drawn once, into one pixel, in the frame they are made in |
+| What a new world hands the GPU (its landmarks' kinds, the Tab map's picture) and what the painters worked out of its map (the card's seven hundred camps' mobs, three hundred landmarks' kinds, the doors' plates) (*A world's first frame*) | the first frame of every world in a zone four times as wide: through a gate, in and out of a building | 12.6 to 17.3 ms through a gate, 11 to 13 out of a door | worked out by whoever loads the map; handed to the GPU in the frames after, a little a frame |
 
 A match had the last three too, once each. The longest frame to build of a minute in the world
 went from 78 and 84 ms to 5 to 9, and what the render thread allocated there from 6.4 to 9.9KB a
@@ -2040,9 +2050,54 @@ against this one):
   against 2.52 to 2.60) with as much allocated (4.6 KB a frame); graphics memory 219 MB against today's 216,
   where the picture a texel a cell had it at 334; the process 1,031 MB against 850, where it was 1,309
   (958 against 852 with the heap sized as the client's is, `-Xms64m -Xmx768m` and `HeapTuning`'s ratios,
-  from 1,203). Handed to the GPU in the zone's first frame (timed alone on a context of its own), the
+  from 1,203). Handed to the GPU (timed alone on a context of its own; in the zone's first frame until 2026-12-12: *A world's first frame*), the
   picture of the 3,200 zone takes 1.3 ms where a texel a cell took 6.5, and the zone's landmarks 3.2 ms,
   which is what today's zone's take: a zone has its own few kinds however many stand in it.
+
+**A world's first frame hands the GPU nothing and works nothing out of its map** (2026-12-12,
+plans/mmo-bigger-world-6-play.md). In the zones four times as wide, a world's first frame through a gate took
+12.6 to 17.3 ms to build where the old world's took 7.4 to 11.4, and out of a building's door 11 to 13 ms where
+it took 6.6 to 9.3, a refresh missed seven times of eight. The live bench sampled the whole of such frames (the
+render thread's stack every fifth of a millisecond from the frame's start: client/CLAUDE.md, *Memory and
+performance*): of 35 to 39 samples out of a door, 16 to 19 in the landmarks' textures handed to the GPU
+(`LandmarkSprites.texture`: a zone's twenty-odd kinds, a few megabytes each), 8 to 12 in the Tab map's picture
+(`ZoneMaps.upload`: 1,480 texels a side and its halvings, 11.5 MB), and the rest the frame itself and what the
+painters worked out of the map as it came (the card's marks, seven hundred camps' mobs found by name; three
+hundred landmarks' kinds; the doors' plates). Now:
+- **What a painter works out of a map is made with the map**, by whoever loads it (`TerrainTables.prepare`: the
+  loaders' thread for a zone ahead of a gate, the packet thread for the world gone into), and kept by it
+  (`WorldData.kept`): `ZoneMapMarks`, `LandmarkSprites.Plan`, `DoorPlates`. The first frame looks them up. A map
+  nobody prepared (a dev tool's) has them made in that frame, as its tables are.
+- **What goes to the GPU goes in the frames after the first**, behind a crossing's dark and its light coming back
+  (*Through a gate*: from the moment a new world is set its frame is wholly dark): the textures of the landmarks
+  in sight in the second frame, then the rest of the world's kinds one a frame, and the last world's given back
+  four a frame (`LandmarkPainter.handOver`); the Tab map's picture a band of rows a frame, about a megabyte
+  (`ZoneMapUpload`, `ZoneMaps.bands`: a dozen frames for a zone four times as wide), the last world's given back
+  the frame after its first, and the rest at once if Tab is held before it is all there. Everything else of a
+  landmark is its own from the first frame (its lights, what it throws into the air, whether it hides us, read
+  from its picture's mask, which whoever loaded the map decoded), so a landmark is only not drawn in that frame,
+  which is dark.
+- **Measured** (2026-12-12, the live bench at 1080 lines in the world as made, `--mmo --cross --seconds=240` and
+  `--doors`, the build before put first on the classpath and this one by turns, a server a run; each world's
+  first frame said apart, its stack every fifth of a millisecond):
+
+  | | the build before | now |
+  |---|---|---|
+  | through a gate, to build (ms) | 13.45, 13.88, 19.25 | 2.22, 2.40 |
+  | out of a building's door | 10.40 to 11.78 (six) | 0.96 to 3.14 (seven) |
+  | in at a door | 1.85 to 3.49 (six) | 0.62 to 2.87 (seven) |
+  | the gap after it | 32 to 34 ms: a refresh missed, every one out of a door or through a gate | 15.7 to 17.1: none |
+  | the longest of the thirty frames after it | 0.6 to 3.5 ms | 1.1 to 3.6 (the handing over) |
+  | samples naming a `setWorld`, a landmark's texture or the Tab picture's upload | 16 to 34 a first frame out of a door or through a gate | none, in any |
+
+  What the old world's first frames took (7.4 to 11.4 ms through a gate, 6.6 to 9.3 out of a door) is more than
+  these. The runs' late frames are what they were (through a gate 6 and 6 a run before, 7 and 4 now; in and
+  out of doors 3 and 4, 3 and 2).
+- Every golden frame is byte for byte what it was (458 of 458): a scene's picture is its fourth frame, and the
+  zone's map, held up from a scene's first, is handed over whole when it is held. `ZoneMapsTest` holds the marks
+  and the plates to being made with the map and a picture's bands to covering every row of every level once,
+  each within the band's bytes; `LandmarkSpritesTest` the landmarks' kinds made with the map and a picture
+  readied without the GPU.
 
 ### In game: the render thread allocates next to nothing
 A busy frame allocated 167KB (10MB/s) and now allocates ~3.5KB, with no GC during a

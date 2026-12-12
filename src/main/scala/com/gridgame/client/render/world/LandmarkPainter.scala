@@ -28,9 +28,10 @@ import com.gridgame.common.model.WorldData
  *   time from its file, in turn; **one that sways** (LandmarkDef.sway: a balloon on its tether, a banner) is
  *   sheared about its anchor's line by the wind where it stands (Wind), not at Low, where nothing leans.
  *
- * A map with none costs a frame one comparison. Allocates nothing per frame: what a world's landmarks need
- * is made when the world is first drawn, and their textures handed to the GPU then (LandmarkSprites, which
- * whoever loaded the map made ready).
+ * A map with none costs a frame one comparison. Allocates nothing per frame: which kind each landmark is and
+ * its picture are made ready by whoever loaded the map (LandmarkSprites), what the painter keeps of a world is
+ * set up as it is first drawn, and the textures are handed to the GPU in the frames after that one, never in
+ * it (render/CLAUDE.md, *A world's first frame*).
  */
 private[render] final class LandmarkPainter(ctx: RenderContext) {
   import ctx._
@@ -40,6 +41,12 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
   // its texture, how opaque it is drawn, and where its emitters' counts begin
   private var world: WorldData = _
   private var defs = new Array[LandmarkDef](0)
+  // ...each one's kind's place among the world's kinds, the kinds, the next of them to hand to the GPU, and how
+  // many frames of the world have been drawn (its first hands the GPU nothing)
+  private var kindAt = new Array[Int](0)
+  private var kinds = new Array[LandmarkDef](0)
+  private var nextKind = 0
+  private var framesOfWorld = 0
   private var textures = new Array[GLTexture](0)
   private var masks = new Array[LandmarkMask](0)
   private var fade = new Array[Float](0)
@@ -59,12 +66,20 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
   private var lastCamX = 0.0
   private var lastCamY = 0.0
 
-  /** A new world drawn: its landmarks' kinds and textures (handed to the GPU now, with its first frame, and
-    * not as each first comes into sight), and the last world's given back, whether this one has any or not. */
+  /** A new world drawn: which kind each of its landmarks is and where each is solid (the map's, made by whoever
+    * loaded it: LandmarkSprites.Plan), its kinds pinned and the last world's let go of. **Its textures are
+    * handed to the GPU in the frames after this one, not in it** ([[handOver]]: render/CLAUDE.md, *A world's
+    * first frame*), and the last world's given back there too; everything else of a landmark (its lights, what
+    * it throws into the air, whether it hides us) is its own from this frame, as it was. */
   private def setWorld(w: WorldData): Unit = {
     world = w
     val n = w.landmarkCount
-    defs = new Array[LandmarkDef](n)
+    val plan = LandmarkSprites.planOf(w)
+    defs = java.util.Arrays.copyOf(plan.defs, n)
+    kindAt = plan.kindAt
+    kinds = plan.kinds
+    nextKind = 0
+    framesOfWorld = 0
     textures = new Array[GLTexture](n)
     masks = new Array[LandmarkMask](n)
     fade = Array.fill(n)(1f)
@@ -73,25 +88,36 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     sxs = new Array[Float](n)
     sys = new Array[Float](n)
     LandmarkSprites.keepOnly(w)
+    // Each kind's picture can be had (decoded by whoever loaded the map) and where it is solid: once a kind
+    val had = new Array[Boolean](kinds.length)
+    val kindMask = new Array[LandmarkMask](kinds.length)
+    var k = 0
+    while (k < kinds.length) { had(k) = LandmarkSprites.readied(kinds(k)); kindMask(k) = LandmarkSprites.mask(kinds(k)); k += 1 }
     var i = 0
     var emitters = 0
     while (i < n) {
-      val d = LandmarkDefs.of(w.landmarkAt(i).kind)
-      defs(i) = d
       emitAt(i) = emitters
+      val d = defs(i)
       if (d != null) {
-        textures(i) = LandmarkSprites.texture(d)
-        masks(i) = LandmarkSprites.mask(d)
-        if (textures(i) == null) defs(i) = null
-        else emitters += d.emitters.length
-      } else System.err.println(s"LandmarkPainter: no landmark called '${w.landmarkAt(i).kind}'")
+        if (!had(kindAt(i))) defs(i) = null
+        else { masks(i) = kindMask(kindAt(i)); emitters += d.emitters.length }
+      }
       i += 1
     }
     emitAt(n) = emitters
     emitOwed = new Array[Float](emitters)
-    // What the last world held of the GPU is given back: whatever map the client keeps in hand (the zone
+    // What the last world held of the GPU is let go of: whatever map the client keeps in hand (the zone
     // just left, a town's while we are in one of its buildings) can have its pictures made ready again
     client.nowDrawing(w)
+  }
+
+  /** The frames after a world's first: the textures of the landmarks in sight handed to the GPU (all of them,
+    * in the second frame, behind a crossing's dark), and of the rest of the world's kinds one a frame until
+    * every one is there, and a few of the last world's given back. */
+  private def handOver(): Unit = {
+    LandmarkSprites.giveBack(GiveBackAFrame)
+    while (nextKind < kinds.length && LandmarkSprites.onGpu(kinds(nextKind))) nextKind += 1
+    if (nextKind < kinds.length) { LandmarkSprites.texture(kinds(nextKind)); nextKind += 1 }
   }
 
   /** The frame's landmarks: which are in sight, their lights, what they throw into the air, whether each
@@ -101,6 +127,10 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
     runCount = 0
     cursor = 0
     if (w ne world) setWorld(w)
+    if (framesOfWorld < 2) framesOfWorld += 1
+    // (the world's first frame hands the GPU nothing; the frames after, what is in sight and then the rest)
+    val handing = framesOfWorld > 1
+    if (handing) handOver()
     if (defs.length == 0) return
     // what rose from a landmark stays where it rose as the camera moves (a new world's is gone with it)
     if (w eq shiftedFor) combatParticles.shiftAnchored((camOffX - lastCamX).toFloat, (camOffY - lastCamY).toFloat)
@@ -127,8 +157,13 @@ private[render] final class LandmarkPainter(ctx: RenderContext) {
           lights(d, sx, sy, l.x, l.y)
           if (d.emitters.length > 0) emit(d, i, sx, sy, dt)
           leans(i) = if (windy && d.sway != 0f) d.sway * Wind.lean(l.x.toFloat, l.y.toFloat, windT) else 0f
+          // In sight: its texture handed over now if it isn't yet (never in the world's first frame)
+          if (textures(i) == null && handing) {
+            textures(i) = LandmarkSprites.texture(d)
+            if (textures(i) == null) defs(i) = null
+          }
           var r = 0
-          while (r < d.runCount) {
+          while (textures(i) != null && r < d.runCount) {
             if (runCount == runs.length) runs = java.util.Arrays.copyOf(runs, runs.length * 2)
             runs(runCount) = ((diag + d.runDepth(r) + DiagBias).toLong << 24) | (i.toLong << 8) | r
             runCount += 1
@@ -299,4 +334,6 @@ private[render] object LandmarkPainter {
   private val DiagBias = 1 << 16
   /** An emitter owes no more than this many particles at once (a frame after a long one). */
   private val MostOwed = 6f
+  /** How many of the last world's landmarks' textures are given back to the GPU a frame. */
+  private val GiveBackAFrame = 4
 }

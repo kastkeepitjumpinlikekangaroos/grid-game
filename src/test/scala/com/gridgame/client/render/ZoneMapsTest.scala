@@ -1,7 +1,7 @@
 package com.gridgame.client.render
 
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Gate, Playable, Position, Region, Tile, WorldData}
+import com.gridgame.common.model.{Camp, CharacterDef, Gate, Playable, Position, Region, Tile, WorldData}
 import com.gridgame.common.world.WorldLoader
 import org.junit.Assert._
 import org.junit.Test
@@ -194,6 +194,65 @@ class ZoneMapsTest {
     assertFalse(ZoneMaps.wanted(arena))
     TerrainTables.prepare(arena)
     assertFalse(ZoneMaps.ready(arena))
+  }
+
+  @Test def whatTheCardMarksIsFoundWithTheMapByWhoeverLoadsIt(): Unit = {
+    // A zone with two camps (a mob the roster has, and one it hasn't), a shop's door and a gate out
+    val mob = CharacterDef.mobs.head
+    val base = zone()
+    val world = new WorldData("zone", W, H, base.tiles, base.spawnPoints, regions = base.regions,
+      gates = base.gates :+ Gate("shop", "citadel_shop", "out", 58, 22, 1, 1, 58, 24, door = true), play = base.play,
+      camps = Seq(Camp(30, 40, 4, mob.id.name, 3), Camp(45, 15, 4, "nobody_at_all", 2)))
+    // Nothing of it worked out until the map is made ready to draw (the loaders' thread's, for a zone ahead of a
+    // gate), and then all of it, so a world's first frame reads it and makes nothing
+    assertFalse(ZoneMaps.marksReady(world))
+    assertFalse(DoorPlates.ready(world))
+    TerrainTables.prepare(world)
+    assertTrue("the card's marks, with the map", ZoneMaps.marksReady(world))
+    assertTrue("the doors' plates, with the map", DoorPlates.ready(world))
+    val marks = ZoneMaps.marksOf(world)
+    assertSame("kept by the map", marks, ZoneMaps.marksOf(world))
+    assertSame(DoorPlates.of(world), DoorPlates.of(world))
+    // ...and what the card used to work out in that frame: the gate out and its side, the door and its kind,
+    // the town, each camp's mob
+    assertEquals(Seq("west"), marks.gates.map(_.name).toSeq)
+    assertEquals(Seq(0), marks.gateIndex.toSeq)
+    assertEquals(Seq(ZoneMapLayout.sideOf(world, world.gates.head)), marks.gateSide.toSeq)
+    assertEquals(Seq(ZoneMapMarks.Shop), marks.doorKind.toSeq)
+    assertEquals(Seq("Town"), marks.townNames.toSeq)
+    assertEquals(Seq(mob.id.id, 0.toByte), marks.campMob.toSeq)
+    assertEquals(Seq(30, 45), marks.campX.toSeq)
+    assertEquals(Seq(WorldRegistry.mmoZoneTitle("citadel_shop")), DoorPlates.of(world).names.toSeq)
+  }
+
+  @Test def aPictureGoesToTheGpuABandAtATimeEveryRowOfEveryLevelOnce(): Unit = {
+    // A zone four times as wide's picture (2,960 cells at two a texel: 1,480 texels a side) and a building's
+    // inside's
+    for ((texW, texH) <- Seq((1480, 1480), (52, 40), (800, 800))) {
+      val levels = Array.tabulate(ZoneMaps.MipLevels + 1)(l => new Array[Byte]((texW >> l) * (texH >> l) * 4))
+      val p = new ZoneMapPicture(texW, texH, texW, texH, levels)
+      for (budget <- Seq(ZoneMaps.BandBytes, 1, 100000)) {
+        val b = ZoneMaps.bands(p, budget)
+        assertEquals(0, b.length % 3)
+        var level = 0; var next = 0
+        var i = 0
+        while (i < b.length) {
+          val (l, y, rows) = (b(i), b(i + 1), b(i + 2))
+          if (l != level) { assertEquals(s"$texW: every row of level $level", texH >> level, next); assertEquals(level + 1, l); level = l; next = 0 }
+          assertEquals(s"$texW: level $l's rows in order, each once", next, y)
+          assertTrue("a band of rows", rows >= 1)
+          assertTrue(s"$texW: no band over $budget bytes but a row", rows == 1 || rows * (texW >> l) * 4 <= budget)
+          next = y + rows
+          i += 3
+        }
+        assertEquals("every level", ZoneMaps.MipLevels, level)
+        assertEquals(texH >> level, next)
+      }
+    }
+    // A zone four times as wide goes in a dozen frames or so, never in one
+    val big = new ZoneMapPicture(2960, 2960, 1480, 1480, Array.tabulate(3)(l => new Array[Byte]((1480 >> l) * (1480 >> l) * 4)), 2)
+    val n = ZoneMaps.bands(big, ZoneMaps.BandBytes).length / 3
+    assertTrue(s"$n bands", n >= 8 && n <= 20)
   }
 
   @Test def everyZoneAndInsideOfTheWorldHasAMapItsGatesOnItsEdges(): Unit = {

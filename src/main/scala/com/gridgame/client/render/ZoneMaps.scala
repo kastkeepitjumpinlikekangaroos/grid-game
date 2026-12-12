@@ -1,7 +1,9 @@
 package com.gridgame.client.render
 
 import com.gridgame.client.gl.GLTexture
-import com.gridgame.common.model.{Cliffs, Tile, TileForm, WorldData}
+import com.gridgame.client.i18n.Messages
+import com.gridgame.common.WorldRegistry
+import com.gridgame.common.model.{CharacterDef, Cliffs, Gate, Npc, Region, Tile, TileForm, WorldData}
 
 /**
  * The picture a zone of the MMO's world is drawn from on its map (hud/ZoneMapPainter: what Tab holds up
@@ -83,8 +85,48 @@ object ZoneMaps {
     if (across <= MostAcross) 1 else (across + MostAcross - 1) / MostAcross
   }
 
-  /** Make `world`'s picture now, off the render thread, if it has a map to hold up. */
-  def prepare(world: WorldData): Unit = if (wanted(world)) of(world)
+  /** Make `world`'s picture and its marks now, off the render thread, if it has a map to hold up. */
+  def prepare(world: WorldData): Unit = if (wanted(world)) { of(world); marksOf(world) }
+
+  /** What is marked on a map's card, found once a map ([[ZoneMapMarks]]): made now if nobody has, waited for
+    * if someone is, kept by the map. From any thread. */
+  def marksOf(world: WorldData): ZoneMapMarks = {
+    val slot = world.kept(ZoneMapMarks)
+    slot.synchronized {
+      if (slot.value == null) slot.value = new ZoneMapMarks(world)
+      slot.value.asInstanceOf[ZoneMapMarks]
+    }
+  }
+
+  /** Whether a map's marks are found (for the tests). */
+  private[render] def marksReady(world: WorldData): Boolean = {
+    val slot = world.kept(ZoneMapMarks)
+    slot.synchronized(slot.value != null)
+  }
+
+  /** How many bytes of a picture go to the GPU in a frame as a world's map is handed over ([[ZoneMapUpload]]): a
+    * band of rows about this big, a fifth of a millisecond on the machine it was measured on (2026-12-12). */
+  final val BandBytes = 1 << 20
+
+  /** The bands a picture is handed to the GPU in, each `(level, first row, rows)` of that level's texels, in
+    * order: every level's rows, each once, no band more than `bytes` but for a single row that is. */
+  def bands(picture: ZoneMapPicture, bytes: Int): Array[Int] = {
+    val out = new scala.collection.mutable.ArrayBuilder.ofInt
+    var level = 0
+    while (level <= MipLevels) {
+      val rowBytes = Math.max(1, picture.texW >> level) * 4
+      val rows = Math.max(1, picture.texH >> level)
+      val each = Math.max(1, bytes / rowBytes)
+      var y = 0
+      while (y < rows) {
+        val n = Math.min(each, rows - y)
+        out += level; out += y; out += n
+        y += n
+      }
+      level += 1
+    }
+    out.result()
+  }
 
   /** A map's picture: made now if nobody has, waited for if someone is. From any thread; one map's at a
     * time under its own lock, as TerrainTables does, and kept by the map itself as its tables are. */
@@ -300,5 +342,104 @@ object ZoneMaps {
       y += 1
     }
     dst
+  }
+}
+
+/**
+ * What a zone's map card marks of its map (hud/ZoneMapPainter: design/mmo.md, *The zone's map*), found once a
+ * map, with the map, by whoever loads it ([[ZoneMaps.prepare]], from `TerrainTables.prepare`: the loaders'
+ * thread for a zone ahead of a gate), and kept by the map itself (`WorldData.kept`): its towns, wonders, the
+ * gates out of it (each one's place in the world's gates, the side of the map it is on and the zone across),
+ * its doors (what each is, and what is said of it), its people, and its camps with their mobs. A zone four
+ * times as wide has seven hundred camps, each mob found by its name: worked out in a world's first frame, on
+ * the render thread, it was a part of that frame (2026-12-12). No GL: `ZoneMapsTest`.
+ */
+final class ZoneMapMarks(world: WorldData) {
+  import ZoneMapMarks._
+
+  val towns: Array[Region] = world.regions.toArray
+  val townNames: Array[String] = towns.map(_.name)
+  val wonders: Array[Region] = world.wonders.toArray
+  private val ways = world.gates.zipWithIndex.filter { case (g, _) => !g.door && ZoneMapLayout.sideOf(world, g) >= 0 }
+  val gates: Array[Gate] = ways.map(_._1).toArray
+  /** Each gate's place in the world's gates. */
+  val gateIndex: Array[Int] = ways.map(_._2).toArray
+  val gateSide: Array[Int] = gates.map(g => ZoneMapLayout.sideOf(world, g))
+  val gateNames: Array[String] = gates.map(g => WorldRegistry.mmoZoneTitle(g.to))
+  val doors: Array[Gate] = world.doors.toArray
+  val doorKind: Array[Int] = doors.map { g =>
+    WorldRegistry.mmoBuildingOf(g.to) match {
+      case "shop" => Shop
+      case "tavern" => Tavern
+      case "bank" => Bank
+      case _ => if (WorldRegistry.isMmoAdventure(g.to)) Below else WayOut
+    }
+  }
+  val doorNames: Array[String] = doors.map { g =>
+    if (WorldRegistry.isMmoAdventure(g.to)) Messages.t("Adventure")
+    else if (WorldRegistry.mmoBuildingOf(g.to) == null) Messages.t("Way out") else ""
+  }
+  /** The zone's people who are someone (a quest giver, a keeper, a traveller). */
+  val npcs: Array[Npc] = (0 until world.npcCount).map(world.npcAt).filter(_.who != null).toArray
+  val campX: Array[Int] = world.camps.map(_.x).toArray
+  val campY: Array[Int] = world.camps.map(_.y).toArray
+  /** Each camp's mob's character id, 0 for one no character is known for. */
+  val campMob: Array[Byte] = world.camps.map { c => val d = CharacterDef.mobNamed(c.mob); if (d == null) 0.toByte else d.id.id }.toArray
+}
+
+object ZoneMapMarks {
+  // A door's kind: what its picture is
+  final val Shop = 0
+  final val Tavern = 1
+  final val Bank = 2
+  final val WayOut = 3
+  /** A wonder's door down into its adventure (design/mmo.md, *Adventures*): a word, as the way out is. */
+  final val Below = 4
+}
+
+/**
+ * A zone's map's picture handed to the GPU a band of rows a frame ([[ZoneMaps.bands]], about
+ * [[ZoneMaps.BandBytes]] each: a dozen frames for a zone four times as wide) in the frames after its world's
+ * first, or the rest of it at once when the card is held up before it is all there ([[finish]]). Handed over
+ * whole with the world's first frame, as it was, it was 2 to 3 ms of that frame (2026-12-12). The texture is
+ * what one upload of every level made: the same texels. The render thread's.
+ */
+final class ZoneMapUpload(val picture: ZoneMapPicture, crisp: Boolean) {
+  private val bands = ZoneMaps.bands(picture, ZoneMaps.BandBytes)
+  private var at = 0
+  private var tex: GLTexture = _
+  private var buf: java.nio.ByteBuffer = _
+
+  /** The texture, once it is all there; null until then. */
+  def texture: GLTexture = if (done) tex else null
+  def done: Boolean = tex != null && at == bands.length
+
+  /** The next band to the GPU (the texture made with the first). */
+  def step(): Unit = {
+    if (tex == null) {
+      tex = GLTexture.allocate(picture.texW, picture.texH, ZoneMaps.MipLevels, magnifyNearest = crisp)
+      var most = 0
+      var b = 0
+      while (b < bands.length) { most = Math.max(most, (picture.texW >> bands(b)) * 4 * bands(b + 2)); b += 3 }
+      buf = GLTexture.allocPixels(Math.max(4, most))
+    }
+    if (at < bands.length) {
+      val level = bands(at); val y = bands(at + 1); val rows = bands(at + 2)
+      val w = picture.texW >> level
+      buf.clear()
+      buf.put(picture.levels(level), y * w * 4, rows * w * 4).flip()
+      GLTexture.upload(tex, level, 0, y, w, rows, buf)
+      at += 3
+    }
+    if (at == bands.length && buf != null) { GLTexture.freePixels(buf); buf = null }
+  }
+
+  /** Whatever is left of it to the GPU now. */
+  def finish(): Unit = while (!done) step()
+
+  /** Given back, whether it was all there or not. */
+  def dispose(): Unit = {
+    if (buf != null) { GLTexture.freePixels(buf); buf = null }
+    if (tex != null) { tex.dispose(); tex = null }
   }
 }

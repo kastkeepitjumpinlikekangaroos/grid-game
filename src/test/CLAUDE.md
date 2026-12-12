@@ -578,7 +578,9 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   opening, where we are seen through it (it fails with the old rectangle put back).
   `render/LandmarkSpritesTest` is when their pictures are read and let go of, with nothing sent to a GPU: read
   by whoever loads a map, let go of by the next zone made ready, but never the world being drawn (it fails
-  with the render thread's pin taken out). `render/ParticleSystemTest` is a particle anchored to the world
+  with the render thread's pin taken out); which kind each landmark is found with the map by whoever loads it,
+  and a picture readied (decoded, its mask made) without the GPU, which a world's first frame does where nobody
+  made it ready (render/CLAUDE.md, *A world's first frame*; each broken by hand and caught). `render/ParticleSystemTest` is a particle anchored to the world
   moved with it as the camera moves, and no other, however the pool reorders them.
   `TileTest`, in
   `common/model`, also holds the tileset to what the renderer assumes (and a landmark's footing to being
@@ -741,7 +743,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   test from the picture a texel a cell, at two, three and four cells a side (colour weighted by alpha over
   the apron's border and the rock's edge, a square over the map's edge part clear, two cells a texel the
   first halving of the whole picture byte for byte), and the map's far corner in its texture (`u1`, `v1`);
-  both broken by hand and caught; and
+  both broken by hand and caught; what the card marks (`ZoneMapMarks`: its gates and their sides, its doors,
+  its town, each camp's mob) and the doors' plates (`DoorPlates`) found with the map by whoever loads it, so
+  a world's first frame reads them and makes nothing; and a picture handed to the GPU in bands that cover
+  every row of every level once, in order, none over its bytes but a single row, a zone four times as wide's
+  in eight to twenty (render/CLAUDE.md, *A world's first frame*; each broken by hand and caught); and
   `render/ZoneMapLayoutTest` where the map lies and what it marks, with no window: laid as the match lays
   the map, inside its box and centred, a room never more than so much a cell, each gate's arrow out across
   its own border, a camp marked while a quest still wants its mob and not once every kill is made, and an

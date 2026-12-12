@@ -13,11 +13,13 @@ import java.nio.ByteBuffer
  * **A picture is read and made ready off the render thread, by whoever loads the map** ([[prepare]], which
  * `TerrainTables.prepare` calls: the packet thread as the server names a map, the thread that loads the
  * next zone ahead of a gate): the file read and decoded, its clear texels given the colour of the art beside
- * them (so no dark fringe where it is filtered or halved), and its two halvings worked out. The render thread
- * only hands those to the GPU as a world is first drawn ([[keepOnly]], then [[texture]]): a few megabytes
- * copied, where reading and decoding a picture this big is tens of milliseconds, a frame and more. A kind
- * nobody made ready (a dev tool's map, or one let go of in the moment below) is read when it is asked for, in
- * that frame.
+ * them (so no dark fringe where it is filtered or halved), and its two halvings worked out; and which kind each
+ * landmark is ([[Plan]]). The render thread only hands those to the GPU, and **not in a world's first frame**
+ * ([[keepOnly]] as it is first drawn, then [[texture]] in the frames after it: what is in sight in the second,
+ * the rest one a frame; render/CLAUDE.md, *A world's first frame*): a few megabytes copied, where reading and
+ * decoding a picture this big is tens of milliseconds, a frame and more, and a zone's twenty kinds handed over
+ * in its first frame were 3 to 5 ms of it. A kind nobody made ready (a dev tool's map, or one let go of in the
+ * moment below) is read when it is asked for ([[readied]]), in that frame.
  *
  * **Each kind is a slot, and a slot is only ever changed under its own lock**: decoded (by either thread),
  * handed to the GPU (the render thread's), or let go of. What the loader made ready for a zone nobody went
@@ -62,10 +64,46 @@ object LandmarkSprites {
     out
   }
 
-  /** Every kind of landmark standing in `world`, read and made ready for the GPU: from any thread. What was
-    * made ready for another map and never drawn is let go, but nothing of the world being drawn. */
+  /**
+   * Which kind each of a map's landmarks is, found once a map with the map ([[planOf]], which [[prepare]]
+   * makes: the loaders' thread for a zone ahead of a gate) and kept by it (`WorldData.kept`): each landmark's
+   * kind (null for one no art is known for), the kinds standing in it, each once in the order first met, and
+   * each landmark's place among those. A zone four times as wide has three hundred landmarks and curios, each
+   * found by its name: worked out in a world's first frame it was a part of that frame.
+   */
+  final class Plan(world: WorldData) {
+    val defs: Array[LandmarkDef] = Array.tabulate(world.landmarkCount) { i =>
+      val d = LandmarkDefs.of(world.landmarkAt(i).kind)
+      if (d == null) System.err.println(s"LandmarkSprites: no landmark called '${world.landmarkAt(i).kind}'")
+      d
+    }
+    val kinds: Array[LandmarkDef] = defs.filter(_ != null).distinct
+    /** Each landmark's kind's place in [[kinds]], -1 for none. */
+    val kindAt: Array[Int] = defs.map(d => if (d == null) -1 else kinds.indexOf(d))
+  }
+
+  /** A map's [[Plan]]: made now if nobody has, waited for if someone is. From any thread. */
+  def planOf(world: WorldData): Plan = {
+    val slot = world.kept(PlanKey)
+    slot.synchronized {
+      if (slot.value == null) slot.value = new Plan(world)
+      slot.value.asInstanceOf[Plan]
+    }
+  }
+  private object PlanKey
+
+  /** Whether a map's plan is made (for the tests). */
+  private[render] def planReady(world: WorldData): Boolean = {
+    val slot = world.kept(PlanKey)
+    slot.synchronized(slot.value != null)
+  }
+
+  /** Every kind of landmark standing in `world`, read and made ready for the GPU, and which is which: from
+    * any thread. What was made ready for another map and never drawn is let go, but nothing of the world being
+    * drawn. */
   def prepare(world: WorldData): Unit = {
     if (world.landmarkCount == 0) return
+    planOf(world)
     val wanted = kindsOf(world)
     for (s <- allSlots if !wanted.contains(s.kind)) s.synchronized {
       if (!s.pinned && s.texture == null) { freeLevels(s); s.mask = null }
@@ -134,25 +172,53 @@ object LandmarkSprites {
     }
   }
 
-  /** Where the kind's picture is solid, once it has been decoded (after [[texture]]), or null. The render
-    * thread's. */
+  /** Where the kind's picture is solid, once it has been decoded (after [[readied]] or [[texture]]), or null.
+    * The render thread's. */
   def mask(d: LandmarkDef): LandmarkMask = {
     val slot = slotOf(d.kind)
     slot.synchronized(slot.mask)
   }
 
-  /** The world drawn is now `world`: its kinds pinned, and every other kind's texture and picture given
-    * back. The render thread's, as a new world is first drawn (one with no landmarks too). */
+  /** Whether the kind's picture can be had: decoded and waiting for the GPU, or on it, with its mask (read
+    * now, on the render thread, if nobody made it ready: a dev tool's map, or one let go of in a frame's race).
+    * Nothing goes to the GPU. The render thread's, as a world is first drawn. */
+  def readied(d: LandmarkDef): Boolean = {
+    val slot = slotOf(d.kind)
+    slot.synchronized {
+      if (slot.texture == null && slot.levels == null && !slot.failed) decode(d, slot)
+      !slot.failed
+    }
+  }
+
+  /** Whether the kind's texture is on the GPU already. */
+  def onGpu(d: LandmarkDef): Boolean = {
+    val slot = slotOf(d.kind)
+    slot.synchronized(slot.texture != null || slot.failed)
+  }
+
+  // Textures of kinds no longer drawn, waiting to be given back a few a frame (giveBack): the render thread's
+  private val toGiveBack = new java.util.ArrayDeque[GLTexture]()
+
+  /** The world drawn is now `world`: its kinds pinned, and every other kind's picture let go of and its
+    * texture taken from it, to be given back to the GPU over the frames that follow ([[giveBack]]): a world's
+    * first frame takes nothing back, as it hands nothing over (render/CLAUDE.md, *A world's first frame*). The
+    * render thread's, as a new world is first drawn (one with no landmarks too). */
   def keepOnly(world: WorldData): Unit = {
     val wanted = kindsOf(world)
     for (s <- allSlots) s.synchronized {
       s.pinned = wanted.contains(s.kind)
       if (!s.pinned) {
-        if (s.texture != null) { s.texture.dispose(); s.texture = null }
+        if (s.texture != null) { toGiveBack.add(s.texture); s.texture = null }
         freeLevels(s)
         s.mask = null
       }
     }
+  }
+
+  /** Up to `n` of the textures let go of given back to the GPU. The render thread's, once a frame. */
+  def giveBack(n: Int): Unit = {
+    var k = 0
+    while (k < n && !toGiveBack.isEmpty) { toGiveBack.poll().dispose(); k += 1 }
   }
 
   /** Whether a kind's picture is decoded and waiting for the GPU, or on it: for the tests. */
@@ -171,6 +237,7 @@ object LandmarkSprites {
 
   /** Everything given back: the render thread's, as the renderer goes. */
   def dispose(): Unit = {
+    giveBack(Int.MaxValue)
     for (s <- allSlots) s.synchronized {
       if (s.texture != null) { s.texture.dispose(); s.texture = null }
       freeLevels(s)

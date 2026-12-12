@@ -50,6 +50,29 @@ class LandmarkSpritesTest {
     assertTrue("and the one behind made ready", LandmarkSprites.ready(A))
   }
 
+  @Test def whichKindEachLandmarkIsIsFoundWithTheMapByWhoeverLoadsIt(): Unit = {
+    val w = world(A, B, A, "no_such_landmark")
+    assertFalse(LandmarkSprites.planReady(w))
+    LandmarkSprites.prepare(w)
+    assertTrue("with the map, so a world's first frame finds each landmark's kind made", LandmarkSprites.planReady(w))
+    val plan = LandmarkSprites.planOf(w)
+    assertSame(plan, LandmarkSprites.planOf(w))
+    assertEquals(Seq(A, B), plan.kinds.map(_.kind).toSeq)
+    assertEquals(Seq(0, 1, 0, -1), plan.kindAt.toSeq)
+    assertNull("no art known for it", plan.defs(3))
+  }
+
+  @Test def aKindsPictureIsReadiedWithoutTheGpu(): Unit = {
+    // A dev tool's map, which nobody made ready: its first frame reads the picture and where it is solid, and
+    // hands the GPU nothing (the frames after do)
+    val d = LandmarkDefs.of(A)
+    assertFalse(LandmarkSprites.ready(A))
+    assertTrue(LandmarkSprites.readied(d))
+    assertTrue("decoded, waiting for the GPU", LandmarkSprites.ready(A))
+    assertNotNull("where it is solid", LandmarkSprites.mask(d))
+    assertFalse("and not on it", LandmarkSprites.onGpu(d))
+  }
+
   @Test def aNewWorldGivesBackEveryOtherKind(): Unit = {
     LandmarkSprites.prepare(world(A, B))
     LandmarkSprites.keepOnly(world(B))
