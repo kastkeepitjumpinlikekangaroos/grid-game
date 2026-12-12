@@ -24,8 +24,10 @@ import com.gridgame.common.model.{Gate, Npc, Region, WorldData}
  *    quest to take, a gold `?` for one to hand in, a grey `?` for one under way): the ones out in the wilds,
  *    whom nothing else points to, as much as the town's;
  *  - **its wonders**, a violet star and their names;
- *  - **its camps of mobs**, small berry dots, and the camps of a mob a quest of ours still wants killed,
- *    larger, with a ring beating out from each;
+ *  - **its camps of mobs**: those round us, a screen or two, small berry dots fading out with the distance;
+ *    every camp of a mob a quest of ours still wants killed, a dot over its land; and the nearest few of those,
+ *    larger, a ring beating out from each (of the six to nine hundred camps a zone four times as wide has,
+ *    every one drawn was a carpet over its lands and the town a thumbnail under it);
  *  - **an escort's way home** (design/mmo.md, *Escorts*): the gate the traveller walking with us goes
  *    through next, or their town, ringed in gold and beating.
  *
@@ -89,6 +91,11 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
   private val labelW = new Array[Float](MostLabels)
   private val labelH = new Array[Float](MostLabels)
   private var labels = 0
+
+  // The camps a quest of ours wants that are nearest us this frame, nearest first, and how far each is (squared)
+  private val nearCamp = new Array[Int](ZoneMapLayout.BeatNearest)
+  private val nearDist = new Array[Double](ZoneMapLayout.BeatNearest)
+  private var nearCount = 0
 
   // Scratch for the arrows
   private val polyX = new Array[Float](4)
@@ -245,26 +252,43 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
       if (escortWay == ZoneMapLayout.IntoTown) beating(cx, cy, rx, ry, beat, GoldR, GoldG, GoldB)
       i += 1
     }
-    // The camps: the ones a quest wants over the rest
+    // The camps (design/mmo.md, *The zone's map*): of the six to nine hundred a zone has, drawn every one they
+    // were a carpet over its lands. Those round us, a screen or two, fading out with the distance (what is about
+    // to be met); every camp of a mob a quest of ours still wants, a dot over its land (where to hunt); and the
+    // nearest of those to us, beating (the way to go)
+    val placed = client.isPlaced && !client.inNeitherZone
+    val ux = client.visualPosX; val uy = client.visualPosY
+    nearCount = ZoneMapLayout.nearestWanted(campX, campY, campWanted, placed, ux, uy, nearCamp, nearDist)
     i = 0
     while (i < campX.length) {
-      if (!campWanted(i)) {
-        val cx = layout.sx(campX(i), campY(i)); val cy = layout.sy(campX(i), campY(i))
-        shapeBatch.fillOvalSmooth(cx, cy, 3.4f, 3.4f, 0.10f, 0.02f, 0.05f, 0.55f)
-        shapeBatch.fillOvalSmooth(cx, cy, 2.4f, 2.4f, BerryR, BerryG, BerryB, 0.8f)
+      if (!campWanted(i) && placed) {
+        val a = ZoneMapLayout.nearAlpha(campX(i) - ux, campY(i) - uy)
+        if (a > 0f) {
+          val cx = layout.sx(campX(i), campY(i)); val cy = layout.sy(campX(i), campY(i))
+          shapeBatch.fillOvalSmooth(cx, cy, 3.4f, 3.4f, 0.10f, 0.02f, 0.05f, 0.55f * a)
+          shapeBatch.fillOvalSmooth(cx, cy, 2.4f, 2.4f, BerryR, BerryG, BerryB, 0.8f * a)
+        }
       }
       i += 1
     }
     i = 0
     while (i < campX.length) {
-      if (campWanted(i)) {
+      if (campWanted(i) && !beats(i)) {
         val cx = layout.sx(campX(i), campY(i)); val cy = layout.sy(campX(i), campY(i))
-        val r = 5f + 9f * beat
-        shapeBatch.strokeOvalSmooth(cx, cy, r, r, 1.5f, BerryR, BerryG, BerryB, 0.9f * (1f - beat))
-        shapeBatch.fillOvalSmooth(cx, cy, 5f, 5f, 0.12f, 0.02f, 0.05f, 0.8f)
-        shapeBatch.fillOvalSmooth(cx, cy, 3.8f, 3.8f, BerryR, BerryG, BerryB, 1f)
+        shapeBatch.fillOvalSmooth(cx, cy, 3.6f, 3.6f, 0.12f, 0.02f, 0.05f, 0.6f)
+        shapeBatch.fillOvalSmooth(cx, cy, 2.6f, 2.6f, BerryR, BerryG, BerryB, 0.95f)
       }
       i += 1
+    }
+    var n = 0
+    while (n < nearCount) {
+      val c = nearCamp(n)
+      val cx = layout.sx(campX(c), campY(c)); val cy = layout.sy(campX(c), campY(c))
+      val r = 5f + 9f * beat
+      shapeBatch.strokeOvalSmooth(cx, cy, r, r, 1.5f, BerryR, BerryG, BerryB, 0.9f * (1f - beat))
+      shapeBatch.fillOvalSmooth(cx, cy, 5f, 5f, 0.12f, 0.02f, 0.05f, 0.8f)
+      shapeBatch.fillOvalSmooth(cx, cy, 3.8f, 3.8f, BerryR, BerryG, BerryB, 1f)
+      n += 1
     }
     // The wonders: a violet star
     i = 0
@@ -407,13 +431,8 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
       val r = wonders(i)
       val cx = layout.sx(r.x, r.y); val cy = layout.sy(r.x, r.y)
       val w = labelWidth(fontTiny, r.name); val h = LabelH
-      val side = w / 2f + 16f
-      var lx = cx; var ly = cy + 20f
-      if (!clear(lx, ly, w, h)) {
-        if (clear(cx, cy - 20f, w, h)) ly = cy - 20f
-        else if (clear(cx + side, cy, w, h)) { lx = cx + side; ly = cy }
-        else if (clear(cx - side, cy, w, h)) { lx = cx - side; ly = cy }
-      }
+      placeNear(cx, cy, w, h, 20f, w / 2f + 16f)
+      val lx = placedX; val ly = placedY
       put(lx, ly, w, h)
       label(fontTiny, r.name, lx, ly, TextR, TextG, TextB, VioletR, VioletG, VioletB)
       i += 1
@@ -422,11 +441,12 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     while (i < doors.length) {
       if (doorKind(i) >= WayOut) {
         val w = labelWidth(fontTiny, doorNames(i)); val h = LabelH
-        val y = if (clear(doorX(i), doorY(i) + 16f, w, h) || !clear(doorX(i), doorY(i) - 16f, w, h)) doorY(i) + 16f else doorY(i) - 16f
-        put(doorX(i), y, w, h)
+        placeNear(doorX(i), doorY(i), w, h, 16f, w / 2f + 14f)
+        val x = placedX; val y = placedY
+        put(x, y, w, h)
         // (a way down into an adventure in its wonder's violet)
-        if (doorKind(i) == Below) label(fontTiny, doorNames(i), doorX(i), y, TextR, TextG, TextB, VioletR, VioletG, VioletB)
-        else label(fontTiny, doorNames(i), doorX(i), y, TextR, TextG, TextB, GoldR, GoldG, GoldB)
+        if (doorKind(i) == Below) label(fontTiny, doorNames(i), x, y, TextR, TextG, TextB, VioletR, VioletG, VioletB)
+        else label(fontTiny, doorNames(i), x, y, TextR, TextG, TextB, GoldR, GoldG, GoldB)
       }
       i += 1
     }
@@ -471,6 +491,13 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
     arrow(cx - headX * 6f, cy - headY * 6f, headX, headY, 18f, 15f, GoldR, GoldG, GoldB)
   }
 
+  /** Whether camp `i` is one of the nearest wanted, which beat. */
+  private def beats(i: Int): Boolean = {
+    var n = 0
+    while (n < nearCount) { if (nearCamp(n) == i) return true; n += 1 }
+    false
+  }
+
   /** A ring beating out from (cx, cy), an oval `rx` x `ry` at its smallest. */
   private def beating(cx: Float, cy: Float, rx: Float, ry: Float, beat: Float, r: Float, g: Float, b: Float): Unit = {
     val grow = 1f + 0.6f * beat
@@ -506,6 +533,29 @@ private[render] final class ZoneMapPainter(ctx: RenderContext) {
       j += 1
     }
     true
+  }
+
+  // Where placeNear put a name
+  private var placedX = 0f
+  private var placedY = 0f
+
+  /** A name `w` x `h` beside what is at (cx, cy): under it (`below` down), over it, to its right or left (`side`
+    * across), or a step further under or over it, the first of those clear of the names placed before it, and
+    * under it if none is (2026-12-12: a wonder's door down in the Shogunate, three hundred cells from another
+    * wonder in a zone four times as wide, had its name laid over that wonder's when under and over it were
+    * taken). Into `placedX`, `placedY`. */
+  private def placeNear(cx: Float, cy: Float, w: Float, h: Float, below: Float, side: Float): Unit = {
+    var k = 0
+    while (k < 6) {
+      val x = k match { case 2 => cx + side; case 3 => cx - side; case _ => cx }
+      val y = k match {
+        case 0 => cy + below; case 1 => cy - below; case 4 => cy + below + h + LabelGap; case 5 => cy - below - h - LabelGap
+        case _ => cy
+      }
+      if (clear(x, y, w, h)) { placedX = x; placedY = y; return }
+      k += 1
+    }
+    placedX = cx; placedY = cy + below
   }
 
   /** A name placed there. */

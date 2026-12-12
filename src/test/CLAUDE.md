@@ -750,8 +750,11 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   in eight to twenty (render/CLAUDE.md, *A world's first frame*; each broken by hand and caught); and
   `render/ZoneMapLayoutTest` where the map lies and what it marks, with no window: laid as the match lays
   the map, inside its box and centred, a room never more than so much a cell, each gate's arrow out across
-  its own border, a camp marked while a quest still wants its mob and not once every kill is made, and an
-  escort's next gate the tracker's, never a door of the same name (both broken by hand and caught).
+  its own border, a camp marked while a quest still wants its mob and not once every kill is made, the three
+  of those nearest us the ones that beat, whichever order they come in (the first three while we are in
+  neither zone), the camps no quest wants drawn only round us, wholly near and fading out to nothing past a
+  screen or two, and an escort's next gate the tracker's, never a door of the same name (each broken by hand
+  and caught).
   `render/TerrainTablesTest` is what the terrain's
   painters read of a map (*A map's tables are made by whoever loads it*): what the map's own rules say
   (`Cliffs`, `GroundEdges`), a level's whole tops by the eight cells round each, worked out once a map

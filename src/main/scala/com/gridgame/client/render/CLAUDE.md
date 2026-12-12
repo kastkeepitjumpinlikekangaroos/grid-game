@@ -52,7 +52,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 | `hud/QuestPainter`, `hud/QuestPanelPainter` | the MMO's quests' part of the HUD (*The MMO's quests*): the tracker down the left under our score, the prompt to talk to whoever we stand by (or, by a shopkeeper, to buy from them; by a barkeep, to order a drink; by one of a town's people, to hire them), the notice of a change; and the cards over the HUD, the talk with a quest giver, the quest log, a shop's goods, a tavern's drinks and a hire (`QuestPanel` lays them out and says what each button does; *The MMO's shops*, *The MMO's taverns*, *The MMO's hirelings*) |
 | `hud/GoldPainter` | the MMO's gold's part of the HUD (*The MMO's gold*): our purse under our score, each gain rising from where in the world it was earned (drawn with the name plates, over the finished frame), the prompt to open the chest we stand by (or that it is guarded, and by how many), the notice of a chest opened, of what we dropped by dying, of what we bought at a shop or drank at a tavern, or of a request refused; and while we are drunk a pill beside the purse saying how drunk (*The MMO's taverns*) |
 | `hud/ScoreboardPainter` | the scoreboard Tab (a controller's Back) holds up, over most of the screen, over the HUD: everyone placed as the match's end will place them (`LiveStandings`), a section a team in Teams (*The scoreboard Tab holds up*) |
-| `hud/ZoneMapPainter` | what Tab (a controller's Back) holds up in the MMO's world instead: the map of the zone we are in, its card where the scoreboard's is, the zone from above laid as the match lays it, us, its town and buildings, its gates and where they lead, its people with their quests' marks, its wonders, its camps (a quest's beating) and an escort's next gate (*The zone's map Tab holds up*) |
+| `hud/ZoneMapPainter` | what Tab (a controller's Back) holds up in the MMO's world instead: the map of the zone we are in, its card where the scoreboard's is, the zone from above laid as the match lays it, us, its town and buildings, its gates and where they lead, its people with their quests' marks, its wonders, its camps (a quest's over its land, the nearest three beating, the rest only round us) and an escort's next gate (*The zone's map Tab holds up*) |
 | `hud/MatchMenuPainter` | the menu Esc (a controller's Start) brings up, over everything but the pointer: the graphics settings and the way out of the match (`MatchMenu`; *The menu Esc brings up*) |
 | `hud/CursorPainter` | the mouse's pointer, a crosshair over everything, drawn by `drawCursor` after the frame (*The pointer is ours*) |
 
@@ -72,7 +72,7 @@ frame (see *Performance*).
 | `TextLines.scala` | A paragraph broken into lines for a card (a quest giver's words): at spaces, between the characters of a script written without them, never before a mark that closes a clause; made once and kept |
 | `LiveStandings.scala` | Where everyone stands in the match being played, for the scoreboard Tab holds up: gathered from the client, placed as `MatchResults` places them, in arrays it keeps (*The scoreboard Tab holds up*) |
 | `ZoneMaps.scala` | The picture the MMO's zone's map is drawn from (`hud/ZoneMapPainter`): a texel a cell in its tile's colour (a square of several cells a texel, blended, on a map more than 1,536 across: `scaleFor`), what stands up lit from the top left and its lee shaded, the apron darkened and fading out, made by whoever loads the map (`TerrainTables.prepare`) and kept by the map itself (`WorldData.kept`), with what its card marks (`ZoneMapMarks`: the towns, gates, doors, people and camps with their mobs), and handed to the GPU a band of rows a frame in the frames after the world's first (`ZoneMapUpload`; *A world's first frame*). No GL but `upload` and `ZoneMapUpload`: `ZoneMapsTest` |
-| `ZoneMapLayout.scala` | Where the zone's map lies in its card and where on it a cell is (laid as the match lays the map: up on the map is up on the screen), which way each gate points out, whether a quest of ours still wants a camp's mob, and the gate an escort goes home by next. No GL: `ZoneMapLayoutTest` |
+| `ZoneMapLayout.scala` | Where the zone's map lies in its card and where on it a cell is (laid as the match lays the map: up on the map is up on the screen), which way each gate points out, whether a quest of ours still wants a camp's mob, which of those camps are nearest us (`nearestWanted`) and how strongly a camp round us is drawn (`nearAlpha`), and the gate an escort goes home by next. No GL: `ZoneMapLayoutTest` |
 | `IsometricTransform.scala` | `worldToScreen(wx,wy,cam)`, `screenToWorld(sx,sy,cam,zoom)`, `viewInsideWorld` (is the whole screen over the map?) |
 | `EntityCollector.scala` | Collects items/projectiles/players for the depth pass by the diagonal of the map they are drawn on (`diagonalOf`: `floor(x + y)`), each where it is drawn, us where the camera draws us. Diagonals are a flat array over the visible window, each a linked list of pooled entries back to front (`takeDiagonal` / `takeRemaining`) — no map, no boxed keys, no allocation per frame. See *Everything is sorted where it is drawn* |
 | `RemoteMotion.scala` | Where another player is drawn: walked along the cells the server has put them on, at their measured pace, never past the newest, and slid by a knockback. See *Other players are walked along the cells they were heard on* |
@@ -1612,14 +1612,26 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     over them; whether they stand at their spot, `standsHere`; which camps a quest still wants; an escort's
     next gate, the tracker's), so a frame of it allocates nothing: the render bench's 3.5 KB a frame with it
     up, 3.7 without.
+  - **Not every camp is drawn** (2026-12-12, design/mmo.md, *The zone's map*): a zone four times as wide has
+    563 to 929 of them, and drawn every one they were a carpet of dots over every land, a quest's land of them a
+    mass of berry round the town. Now the camps of a mob a quest of ours still wants, each a dot; the three of
+    those nearest us larger, a ring beating out from each (`ZoneMapLayout.nearestWanted`, allocating nothing; the
+    first three while we are in neither zone); and every other camp only within a screen or two of us
+    (`nearAlpha`: wholly to 60 cells, fading out by 100). Held up over the render bench in the wide Citadel's
+    town (1080 lines, no quest taken, two pairs alternated), a frame is built in 0.99 to 1.00 ms where the build
+    before built it in 1.37 to 1.43 (0.93 to 1.06 ms with the map down, either build); the GPU's time the same.
+    `ZoneMapLayoutTest` holds which camps beat and how strongly one round us is drawn.
   - **Every mark sits in a well of the HUD's glass** (a dark disc rimmed in its colour) so it reads on grass,
     sand, snow, cloud and the city's night alike; names are on pills of the glass rimmed in their colour, and
     **none is laid over another**: each takes the first of its places clear of those placed before it, the
     gates' zones first (inside the border from the well, as far in as keeps the pill clear of it by which way
     it points, or further in: a gate's name away from its gate named something else, the town's when it took
     its place first, 2026-11-29), then the town's (over its ring, under it, a step further each way), the
-    wonders' (under the star, over it, beside it), a building's way out. Every zone's names were looked at,
-    the golden frames' `zone_map_<zone>`: three towns sat on a gate's or a wonder's name before. Us last, over everything: a gold arrow inked in
+    wonders' and then the doors' words, a building's way out and a wonder's way down (`placeNear`: under it,
+    over it, beside it either way, a step further under or over it). Every zone's names were looked at,
+    the golden frames' `zone_map_<zone>`: three towns sat on a gate's or a wonder's name before, and in a zone
+    four times as wide the Shogunate's Sea Gate's way down lay over the Nine-Roof Pagoda's name, three hundred
+    cells off, when a door's word had only under and over to go to (2026-12-12). Us last, over everything: a gold arrow inked in
     the dark, the way we were last seen going (eased, so a diagonal step's halves don't flick it), a ring
     beating out from it. The rings that beat (ours, a quest's camps, an escort's gate) beat together, every
     1.6 s.

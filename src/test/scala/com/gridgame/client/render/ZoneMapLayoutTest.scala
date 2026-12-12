@@ -104,6 +104,43 @@ class ZoneMapLayoutTest {
     assertEquals(QuestDef.countingKillsOf(other).exists(o => log.state(o.id) == QuestState.Active), ZoneMapLayout.wanted(other, log))
   }
 
+  @Test def ofTheCampsNoQuestWantsOnlyThoseRoundUsAreDrawnFadingOut(): Unit = {
+    // A zone four times as wide has six to nine hundred camps: drawn every one, they buried its map. Those no quest
+    // of ours wants are drawn a screen or two round us, wholly, then fading, then not at all
+    assertEquals(1f, ZoneMapLayout.nearAlpha(0, 0), 0f)
+    assertEquals("wholly, a screen off", 1f, ZoneMapLayout.nearAlpha(ZoneMapLayout.NearFullCells, 0), 0f)
+    val between = ZoneMapLayout.nearAlpha(0, (ZoneMapLayout.NearFullCells + ZoneMapLayout.NearCells) / 2)
+    assertTrue(s"fading: $between", between > 0.3f && between < 0.7f)
+    assertEquals("not at all past it", 0f, ZoneMapLayout.nearAlpha(ZoneMapLayout.NearCells, 1), 0f)
+    assertEquals(0f, ZoneMapLayout.nearAlpha(-400, 900), 0f)
+    // by the distance on the map, whichever way
+    assertEquals(ZoneMapLayout.nearAlpha(70, 50), ZoneMapLayout.nearAlpha(-50, -70), 1e-6f)
+  }
+
+  @Test def ofTheCampsAQuestWantsTheNearestToUsBeat(): Unit = {
+    // Eight camps along a line, every other one wanted: the nearest three wanted to (500, 0) beat, nearest first
+    val xs = Array(0, 100, 200, 300, 400, 500, 600, 700)
+    val ys = Array.fill(8)(0)
+    val wanted = Array(true, false, true, false, true, false, true, false)
+    val into = new Array[Int](ZoneMapLayout.BeatNearest)
+    val dist = new Array[Double](ZoneMapLayout.BeatNearest)
+    assertEquals(3, ZoneMapLayout.BeatNearest)
+    assertEquals(3, ZoneMapLayout.nearestWanted(xs, ys, wanted, placed = true, 500, 0, into, dist))
+    assertEquals(Seq(4, 6, 2), into.toSeq)
+    // whichever order they come in
+    val rev = Array(700, 600, 500, 400, 300, 200, 100, 0)
+    assertEquals(3, ZoneMapLayout.nearestWanted(rev, ys, wanted.reverse, placed = true, 450, 0, into, dist))
+    assertEquals(Seq(3, 1, 5), into.toSeq)
+    // fewer wanted than beat: as many as there are; none wanted: none
+    val one = Array(false, false, false, false, false, true, false, false)
+    assertEquals(1, ZoneMapLayout.nearestWanted(xs, ys, one, placed = true, 0, 0, into, dist))
+    assertEquals(5, into(0))
+    assertEquals(0, ZoneMapLayout.nearestWanted(xs, ys, new Array[Boolean](8), placed = true, 0, 0, into, dist))
+    // not placed (in neither zone): the first of them, never where we were
+    assertEquals(3, ZoneMapLayout.nearestWanted(xs, ys, wanted, placed = false, 700, 0, into, dist))
+    assertEquals(Seq(0, 2, 4), into.toSeq)
+  }
+
   @Test def anEscortsWayIsTheGateTheTrackerNames(): Unit = {
     val world = zone()
     val nessa = QuestDef.givenBy(NpcDef.named("nessa")).head

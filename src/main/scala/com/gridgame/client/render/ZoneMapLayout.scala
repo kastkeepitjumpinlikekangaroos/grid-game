@@ -63,6 +63,46 @@ private[render] object ZoneMapLayout {
     false
   }
 
+  /** The camps no quest of ours wants are drawn within this many cells of us (a screen or two: what is about to be
+    * met), wholly within [[NearFullCells]] and fading out from there to nothing (design/mmo.md, *The zone's map*). */
+  final val NearCells = 100.0
+  final val NearFullCells = 60.0
+  /** How many of the camps a quest of ours wants beat on the map: the nearest to us. */
+  final val BeatNearest = 3
+
+  /** How strongly a camp no quest of ours wants is drawn, (dx, dy) cells from us: wholly near us, fading out, and
+    * not at all past [[NearCells]]. */
+  def nearAlpha(dx: Double, dy: Double): Float = {
+    val d = Math.sqrt(dx * dx + dy * dy)
+    if (d <= NearFullCells) 1f else if (d >= NearCells) 0f else (1f - (d - NearFullCells) / (NearCells - NearFullCells)).toFloat
+  }
+
+  /** The camps a quest of ours wants (`wanted`) nearest (ux, uy), nearest first, into `into` (as many as it holds),
+    * how far each is (squared) into `dist`: how many. Not placed (in neither zone, or before the server has put us
+    * anywhere), the first of them. Allocates nothing. */
+  def nearestWanted(campX: Array[Int], campY: Array[Int], wanted: Array[Boolean], placed: Boolean, ux: Double, uy: Double,
+                    into: Array[Int], dist: Array[Double]): Int = {
+    val most = Math.min(into.length, dist.length)
+    var count = 0
+    var i = 0
+    while (i < campX.length) {
+      if (wanted(i)) {
+        val dx = campX(i) - ux; val dy = campY(i) - uy
+        val d = if (placed) dx * dx + dy * dy else i.toDouble
+        var at = count
+        while (at > 0 && dist(at - 1) > d) at -= 1
+        if (at < most) {
+          var j = Math.min(count, most - 1)
+          while (j > at) { into(j) = into(j - 1); dist(j) = dist(j - 1); j -= 1 }
+          into(at) = i; dist(at) = d
+          if (count < most) count += 1
+        }
+      }
+      i += 1
+    }
+    count
+  }
+
   /** No way to mark for an escort: nobody walks with us, or we are somewhere the way home isn't known from. */
   final val NoWay = -1
   /** The traveller walking with us is home in this zone: into its town. */

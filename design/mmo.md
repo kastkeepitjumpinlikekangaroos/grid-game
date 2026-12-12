@@ -4173,10 +4173,8 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   north-up would have had every player turning it in their head through 45 degrees). The whole zone,
   fitted to the card (2,880 cells of its own ground and its apron: two and a half cells to a pixel of a
   1440x900 window; a cell was a pixel and a half of it while a zone was 720 across), no zoom and no panning
-  (my call, made when a zone's town was a hand across the card: it is a thumbnail's width now, the zone's
-  shape and its roads read as they did, and its camps, 563 to 929 of them, lie over its lands as a carpet of
-  dots, a quest's land of them a mass of berry round whatever is under it: whether the card wants a way to
-  come closer, or a land's camps drawn as one tint, is the owner's to see). Its ground is its tiles' colours, a texel a cell, a little under them so the
+  (my call, made when a zone's town was a hand across the card: it is a thumbnail's width now, and the zone's
+  shape, its roads, rivers and lakes read as they did once its camps are no longer all drawn: below). Its ground is its tiles' colours, a texel a cell, a little under them so the
   marks over it stand out (its pools further: the Aerie's sea of cloud glared off the card), what stands up
   lit from the top left (rock by its levels, walls, houses and trees a little) and shading its lee, so the
   ranges and the towns' walls read as standing; its roads, rivers and lakes show as they are. The apron
@@ -4189,9 +4187,16 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   under way, a dot for none: the givers out in the wilds, whom nothing else pointed to, as much as the
   town's), but a traveller out with someone (their spot is empty for us, as in the world: *Escorts*);
   **the wonders**, a violet star and the name (my call: before they are found too, since a find is lettered
-  every visit and nothing keeps one yet, *Not built yet*); **every camp of mobs**, a small berry dot, and the
-  camps of a mob a quest of ours still wants killed larger, a ring beating out from each (none once every
-  kill is made: then it is the giver's gold `?` to look for); and **an escort's way home**, the gate the
+  every visit and nothing keeps one yet, *Not built yet*); **the camps of mobs, not every one** (2026-12-12,
+  plans/mmo-bigger-world-6-play.md: in a zone four times as wide, 563 to 929 of them drawn as dots were a carpet
+  over every land, a quest's land of them a mass of berry round the town, and the town a thumbnail under it):
+  **every camp of a mob a quest of ours still wants killed**, a berry dot over its land (where to hunt), **the
+  three of those nearest us larger, a ring beating out from each** (the way to go), and **the other camps only
+  round us**, a screen or two, wholly within 60 cells and fading out by 100 (what is about to be met:
+  `ZoneMapLayout.NearCells`, `nearestWanted`); none of a quest once every kill is made: then it is the giver's
+  gold `?` to look for. Of the plan's answers, looked at for every zone in the golden frames' scenes, a quest's
+  land drawn as a tint was a wash over the very ground it is to read, and its camps as dots say where they are;
+  and **an escort's way home**, the gate the
   traveller with us goes through next (the one the quests' tracker names) ringed in gold and beating, its
   zone's name in gold, or in their home zone the town.
 - **Never on it: the chest**, whose hiding is for finding (*The chest*), nor gold on the ground, **nor
@@ -4213,7 +4218,10 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   on the map is placed by cells whatever the picture's scale. Held up over the render bench's fight in the Citadel at
   High on the 4480x2404 iMac (`--map=realm/citadel.json --at=285,292 --mmo --scoreboard`, alternated with
   it down), a frame took the CPU 2.46 to 2.53 ms either way and the GPU about 0.2 ms more, allocating
-  nothing more; its marks' states are worked out again only when our quests change.
+  nothing more; its marks' states are worked out again only when our quests change. In a zone four times as
+  wide, every camp drawn cost a frame 0.4 to 0.75 ms more to build while the card was up; with the camps drawn
+  as above, 0.05 (the wide Citadel's town at 1080 lines: 0.99 to 1.00 ms held up against 0.93 to 1.06 down,
+  where the build before held it up in 1.37 to 1.43).
 - `ZoneMapsTest` (the picture: a cell's tile's colour, what stands up lit and its lee shaded, the apron
   fading out, its texture's padding and halvings, made once a map by whoever loads it and only for the
   world's, every zone and inside of it with one and every gate on a side of its own ground) and
