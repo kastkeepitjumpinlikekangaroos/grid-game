@@ -1262,7 +1262,9 @@ The suites:
   `ZoneDirectorTest` (server/, in package `server.cluster`) is the central server's side of the zones,
   against zone servers the test scripts as `MatchDirectorTest` does (its `Scripted` keeps every message
   a server was sent until the test reads it, of whatever kind): which server opens the zone (the most
-  room for zones, never one without), a player told where only once its server expects them, two
+  room for zones, never one without), the world gone into at another zone's town when a dev tool names one
+  (`GRIDGAME_ENTRY_ZONE`, `entryFrom`: a zone of the world, never a building's inside or a hall, else the
+  hub), a player told where only once its server expects them, two
   arriving as the zone opens sharing it, an "expect" never answered (refused, the server told to forget
   them), a server failing to open one offered none for a while, a zone server going away (whoever was
   sent there out, whoever was on their way sent to another), going in again and a word about the

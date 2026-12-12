@@ -497,9 +497,20 @@ class LiveBenchApp extends Application {
     @volatile var frameBeganNs = 0L
     @volatile var frameNo = -1
     @volatile var frameIsFirst = false
+    @volatile var measuringNow = false
     val caught = new java.util.concurrent.ConcurrentLinkedQueue[(Int, Array[StackTraceElement])]()
+    // The heap as the session goes (off the render thread, twice a second): the most used and committed
+    @volatile var heapUsedMost = 0L
+    @volatile var heapCommittedMost = 0L
+    var heapSampledNs = 0L
     val watch = new Thread(() => {
       while (true) {
+        val nowNs = System.nanoTime()
+        if (nowNs - heapSampledNs > 500000000L && measuringNow) {
+          heapSampledNs = nowNs
+          val h = ManagementFactory.getMemoryMXBean.getHeapMemoryUsage
+          heapUsedMost = Math.max(heapUsedMost, h.getUsed); heapCommittedMost = Math.max(heapCommittedMost, h.getCommitted)
+        }
         val first = frameIsFirst
         if (first) java.util.concurrent.locks.LockSupport.parkNanos(200000L) else Thread.sleep(1)
         val began = frameBeganNs
@@ -528,6 +539,7 @@ class LiveBenchApp extends Application {
         if (playing && readyAtNs == 0L) readyAtNs = frameStartNs
         if (readyAtNs != 0L && !measuring && frameStartNs - readyAtNs >= (warmupS * 1e9).toLong) {
           measuring = true
+          measuringNow = true
           startNs = frameStartNs
           lastStartNs = 0L
           use0 = threadUse()
@@ -702,6 +714,13 @@ class LiveBenchApp extends Application {
           println(s"  frames written to $path")
         }
         println(s"  ${RenderBench.footprint()}")
+        // ...and what is live of it, once measuring is over and a collection can cost nothing it measures
+        measuringNow = false
+        val heapMax = ManagementFactory.getMemoryMXBean.getHeapMemoryUsage.getMax
+        System.gc(); System.gc()
+        val live = ManagementFactory.getMemoryMXBean.getHeapMemoryUsage
+        println(f"  heap:                at most ${heapUsedMost / 1048576.0}%.0f MB used and ${heapCommittedMost / 1048576.0}%.0f MB committed " +
+          f"while measured (of ${heapMax / 1048576.0}%.0f), ${live.getUsed / 1048576.0}%.1f MB live after GC at the end")
         quit(0)
       }
     }

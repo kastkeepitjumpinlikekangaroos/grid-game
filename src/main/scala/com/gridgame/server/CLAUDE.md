@@ -321,7 +321,9 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   full hub refuses going in only when no copy has a seat and no server has room for another) and at every
   gate (which ways are shut, told every zone server as that changes: `ways`), carried to its server in
   "open"; the world's lobby's seats the central server's own cap, `worldSeats` (`WorldSeats`, 10,000 by
-  default): design/mmo.md, *A zone's seats*, *Crossing*, *How many it holds*; its lock is never held while
+  default): design/mmo.md, *A zone's seats*, *Crossing*, *How many it holds*; the zone going into the world
+  comes into, at its town, `entryZone` (the hub's, unless `GRIDGAME_ENTRY_ZONE` names another zone of the world:
+  a dev tool's, the live bench played in each zone from its own town; `entryFrom`); its lock is never held while
   it tells the lobbies anything), `MatchServer` a match server (its own sessions and
   sockets; as many matches at once as its capacity holds, each launched from its spec with its players
   seated, each player admitted by their ticket to theirs and what they send routed to it, a watcher by

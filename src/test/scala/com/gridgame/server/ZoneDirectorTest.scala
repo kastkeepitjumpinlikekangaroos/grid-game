@@ -63,12 +63,13 @@ class ZoneDirectorTest {
   }
 
   /** The control port and the zones' director on it, as GameServer puts them together. */
-  private def startDirector(waitMs: Long = 30000L, lingerMs: Long = 0L, seats: String => Int = ZoneDirector.seatsOf): Int = {
+  private def startDirector(waitMs: Long = 30000L, lingerMs: Long = 0L, seats: String => Int = ZoneDirector.seatsOf,
+                            entry: String = ZoneDirector.HubZone): Int = {
     val dir = Files.createTempDirectory("zone-director-test")
     // (Its control port's number from FreePort, not 0: the system picks a number for a socket on every address,
     // which on a Mac may be one another process holds at 127.0.0.1 alone, where this suite's servers dial it)
     director = new MatchDirector(com.gridgame.e2e.FreePort(), secret, TlsProvider.load(dir.resolve(TlsProvider.IdentityFileName)), host, waitMs = 30000L)
-    zones = new ZoneDirector(() => director.registeredServers, host, waitMs, lingerMs, seats)
+    zones = new ZoneDirector(() => director.registeredServers, host, waitMs, lingerMs, seats, entryZone = entry)
     director.zones = zones
     director.bind()
     director.boundPort
@@ -299,6 +300,28 @@ class ZoneDirectorTest {
 
     // A server of no slots takes no match, though it has room for zones
     assertEquals("only the match servers' slots are free", 32, director.free)
+  }
+
+  @Test def aDevToolMayHaveTheWorldGoneIntoAtAnotherZonesTown(): Unit = {
+    // GRIDGAME_ENTRY_ZONE (the live bench played in each zone from its own town): a zone of the world, or the hub
+    assertEquals("none: the hub", ZoneDirector.HubZone, ZoneDirector.entryFrom(null))
+    assertEquals(ZoneDirector.HubZone, ZoneDirector.entryFrom(" "))
+    assertEquals("dunes", ZoneDirector.entryFrom(" Dunes "))
+    assertEquals("no zone of the world: the hub", ZoneDirector.HubZone, ZoneDirector.entryFrom("atlantis"))
+    assertEquals("a building's inside is no way in", ZoneDirector.HubZone, ZoneDirector.entryFrom("citadel_tavern"))
+    assertEquals("nor an adventure's hall", ZoneDirector.HubZone,
+      ZoneDirector.entryFrom(WorldRegistry.MmoAllZones.find(WorldRegistry.isMmoAdventure).get))
+    // Started with one, going in opens that zone and comes into it at its town, as into the hub's
+    val port = startDirector(entry = "dunes")
+    val s = registered(port, zoneRoom = 1)
+    val ann = enter("ann")
+    val spec = s.open()
+    assertEquals("dunes", spec.name)
+    assertEquals(WorldRegistry.mmoZoneFile("dunes"), spec.map)
+    s.say("opened", spec.zone)
+    val e = s.expect()
+    assertEquals(ann, e.playerId)
+    assertEquals("at its town", ZoneSpec.AtHub, e.at)
   }
 
   @Test def aPlayerIsToldWhereToGoOnlyOnceTheZonesServerExpectsThem(): Unit = {

@@ -115,7 +115,8 @@ trait ZoneHost {
 final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHost,
                          waitMs: Long = ZoneDirector.WaitMs, lingerMs: Long = ZoneDirector.LingerMs,
                          seatsOf: String => Int = ZoneDirector.seatsOf,
-                         val worldSeats: Int = ZoneDirector.WorldSeats)
+                         val worldSeats: Int = ZoneDirector.WorldSeats,
+                         val entryZone: String = ZoneDirector.EntryZone)
     extends WorldZones with ArenaZones with PartyZones {
   import ZoneDirector._
 
@@ -306,7 +307,8 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
   def enter(lobby: Lobby, player: Player, charId: Byte): Unit = locked { later =>
     val pid = player.getId
     numbers += 1
-    val a = new Arrival(pid, numbers, player.getName, player.getColorRGB, charId, lobby.id, HubZone, ZoneSpec.AtHub, null)
+    // (into the hub's zone, at its town; or the zone a dev tool asked for, at its: GRIDGAME_ENTRY_ZONE)
+    val a = new Arrival(pid, numbers, player.getName, player.getColorRGB, charId, lobby.id, entryZone, ZoneSpec.AtHub, null)
     val before = arrivals.put(pid, a)
     // Out of where they were first ("remove" goes before the new "expect" on the same link); the zone they
     // leave is looked at only once the new arrival is placed (`locked`'s review): the hub's, when it is
@@ -1073,6 +1075,21 @@ final class ZoneDirector(servers: () => Iterable[RegisteredServer], host: ZoneHo
 object ZoneDirector {
   /** The zone everyone going into the world comes into: the Citadel's (WorldRegistry.MmoHubZone). */
   val HubZone: String = WorldRegistry.MmoHubZone
+
+  /** The zone going into the world comes into, at its town: the hub's, unless `GRIDGAME_ENTRY_ZONE` names another
+    * zone of the world (a dev tool's: the live bench played in each of the fourteen from its own town, design/mmo.md,
+    * *How many it holds*; a building's inside or a hall is no way in). Nothing else of the hub moves with it: a
+    * crossing that comes to nothing and a lost zone server still go to the hub. */
+  val EntryZone: String = entryFrom(System.getenv("GRIDGAME_ENTRY_ZONE"))
+
+  /** The zone a setting of the way in names, or the hub's for none or one that is no zone of the world. */
+  def entryFrom(setting: String): String =
+    if (setting != null && WorldRegistry.MmoZones.contains(setting.trim.toLowerCase(java.util.Locale.ROOT)))
+      setting.trim.toLowerCase(java.util.Locale.ROOT)
+    else {
+      if (setting != null && setting.trim.nonEmpty) System.err.println(s"Zones: GRIDGAME_ENTRY_ZONE '$setting' is no zone of the world: in at the hub")
+      HubZone
+    }
 
   /** Where a player is, as a tavern's pit asks (`whereabouts`): the zone they are in, on their way to, or away at a bout
     * from; whether they have arrived in it (and are there now); whether they are away at a bout. */

@@ -51,6 +51,8 @@ bazel run //src/main/scala/com/gridgame/client:client -- --quality=low        # 
                                                                               # and --zoom=100..200 (the camera's): for one run (players
                                                                               # pick all three in the settings and in game's Esc menu; F7)
 GRIDGAME_WORLD_BOTS=off bazel run //src/main/scala/com/gridgame/server:server  # the MMO's zones without bots of their own
+GRIDGAME_ENTRY_ZONE=dunes bazel run //src/main/scala/com/gridgame/server:server  # going into the MMO's world at that zone's
+                                                                              # town, not the hub's (the live bench in each zone)
 GRIDGAME_AUDIO=off bazel run //src/main/scala/com/gridgame/client:client      # no sound at all
 GRIDGAME_LOGIN_FILE=/tmp/second bazel run //src/main/scala/com/gridgame/client:client  # "Remember me" kept elsewhere (a second client)
 GRIDGAME_DIAGNOSTICS_DIR=/tmp/diag bazel run //src/main/scala/com/gridgame/client:client  # its log, recordings and reports kept elsewhere
