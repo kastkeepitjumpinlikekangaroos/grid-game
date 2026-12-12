@@ -56,7 +56,7 @@ class GameClientQuestsTest {
 
   private def said(q: QuestDef, state: Byte, kills: Int, change: Byte): Unit =
     t.receive(QuestPacket.state(nextSeq(), t.id, q.id, state, kills, change))
-  private def asked: Seq[(Byte, Byte)] = t.sent.collect { case q: QuestPacket => (q.getAction, q.getQuest) }
+  private def asked: Seq[(Byte, Int)] = t.sent.collect { case q: QuestPacket => (q.getAction, q.getQuest) }
   private def press(key: Int): Unit = keys.invoke(0L, key, 0, GLFW_PRESS, 0)
   private def click(x: Float, y: Float): Unit = {
     mouse.onCursorPos(x, y)

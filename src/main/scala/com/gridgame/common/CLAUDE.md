@@ -28,8 +28,9 @@ core (Constants, WorldRegistry, BuildInfo, GameClock)  <-  model  <-  protocol  
   map of its own, only theirs),
   and the insides of their towns' buildings, a zone each (`MmoBuildings`, `MmoInteriors`), all read off
   one list written out in the order each was added (`MmoAllZones`, whose places are the numbers a
-  CROSSING names a zone by, `mmoZoneIndex`, `mmoZoneAt`: *Buildings*; it only grows at its end, each zone
-  added followed by its three insides, and after them all the adventures beneath the wonders, two a zone:
+  CROSSING names a zone by, `mmoZoneIndex`, `mmoZoneAt`, a byte read unsigned: *Buildings*; it only grows at its end,
+  each zone added followed by its three insides, and after them all the fourteen's adventures beneath their wonders, two
+  a zone, then each zone added since the adventures, its three insides and its two adventures (`zonesSinceTheAdventures`):
   `MmoAdventures`, `isMmoAdventure`, `mmoAdventureZoneOf`, `isMmoBeyondADoor` for an inside or an adventure, which is
   played beside the zone it is entered from: design/mmo.md, *Adventures*); and where each zone lies on the world's grid of blocks
   (`mmoZoneCell`, its column and row, the hub's (1, 1)) and the zone past each side of it, or none

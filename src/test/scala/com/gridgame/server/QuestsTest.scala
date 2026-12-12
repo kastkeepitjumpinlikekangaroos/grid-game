@@ -45,7 +45,7 @@ class QuestsTest {
 
   private var seq = 0
   private def ask(m: TestMatch, p: Player, action: Byte, q: QuestDef): Seq[QuestPacket] = ask(m, p, action, q.id)
-  private def ask(m: TestMatch, p: Player, action: Byte, quest: Byte): Seq[QuestPacket] = {
+  private def ask(m: TestMatch, p: Player, action: Byte, quest: Int): Seq[QuestPacket] = {
     seq += 1
     assertFalse("nothing of it is anyone else's to hear",
       m.instance.handler.processPacket(PacketSerializer.deserialize(new QuestPacket(seq, p.getId, action, quest).serialize()), null, null))

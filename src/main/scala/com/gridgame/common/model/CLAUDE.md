@@ -49,7 +49,11 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   column's two in a third, every ring whole since the Metropolis closed the last, 2026-11-28, so
   `Escort.ringless` is empty: design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
-  mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). Their English text is
+  mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). **An id is an `Int` from 0 to 255**
+  (`NpcDef.MostIds`, `QuestDef.MostIds`, 2026-12-12: a signed byte until then, 112 NPCs and 84 quests of 128, where a
+  zone brings eight and six): a QUEST carries a quest's in a byte read unsigned, and a traveller's id an NPC's in its
+  low byte (`Escort.npcIdOf`). The fourteen's quests have their givers' ids; a zone added since has its people from 112,
+  after the fourteen's keepers, and its quests from 84, in its givers' order (QuestTest, ShopTest, TavernTest). Their English text is
   here as a character's is; the client's catalogs have it in each language (design/mmo.md, *Quests*).
 - **The MMO's gold** — `Gold` works out what each thing is worth from how hard it is, so both ends
   agree and a number moved moves the gold with it (design/mmo.md, *Gold*): what a mob drops

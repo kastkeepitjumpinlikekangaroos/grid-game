@@ -239,7 +239,8 @@ object ZoneSpec {
           val a = m.getAsJsonArray("quests")
           (0 until a.size()).map { i =>
             val q = a.get(i).getAsJsonArray
-            com.gridgame.common.model.QuestLog.Entry(q.get(0).getAsByte, q.get(1).getAsByte, q.get(2).getAsInt)
+            // (its id 0 to 255: a build before 2026-12-12 wrote it as a signed byte, which the low byte reads the same)
+            com.gridgame.common.model.QuestLog.Entry(q.get(0).getAsInt & 0xFF, q.get(1).getAsByte, q.get(2).getAsInt)
           }
         }
       Carried(

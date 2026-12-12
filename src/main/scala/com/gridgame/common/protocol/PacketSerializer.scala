@@ -147,7 +147,7 @@ object PacketSerializer {
         // [21] Action, [22] the quest, [23] its state, [24-25] its kills, [26] what changed or why
         // refused, [27-42] an escort's giver's id here (zero: none)
         val action = buffer.get()
-        val quest = buffer.get()
+        val quest = buffer.get() & 0xFF
         val state = buffer.get()
         val progress = buffer.getShort() & 0xFFFF
         val word = buffer.get()

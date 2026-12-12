@@ -140,9 +140,9 @@ trait ZoneChange { this: GameClient =>
 
   /** GAME_EVENT CROSSING: the cut, a refusal, or a crossing sent to the hub instead. */
   private[game] def handleCrossing(packet: GameEventPacket): Unit = {
-    // (Its number for the zone, a building's inside among them: WorldRegistry.mmoZoneIndex. A byte read as
-    // one, since the insides come after the nine: 36 of them, never past 127)
-    val zone = WorldRegistry.mmoZoneAt(packet.getTeamId.toInt)
+    // (Its number for the zone, a building's inside or an adventure among them: WorldRegistry.mmoZoneIndex, a byte
+    // read unsigned, since a zone added after the fourteen is past 84 and eight more zones are past 127)
+    val zone = WorldRegistry.mmoZoneAt(packet.getZoneIndex)
     val now = System.currentTimeMillis()
     packet.getRank match {
       case CrossingWord.GOING => zoneChanging(zone)

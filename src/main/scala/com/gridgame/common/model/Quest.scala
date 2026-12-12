@@ -15,7 +15,8 @@ package com.gridgame.common.model
  * What its giver says is here in English, as a character's description is; the client's catalogs
  * have it in each language (`quest.<id>.title` and the rest: client/i18n `I18n`).
  *
- * @param id       its number on the wire, in a quest log and in the catalogs
+ * @param id       its number on the wire (a QUEST's byte, read unsigned: 0 to [[QuestDef.MostIds]] - 1), in a quest
+ *                 log and in the catalogs
  * @param giver    who gives it, and whom it is handed in to (an escort's: whom it takes home)
  * @param mob      the mob to kill (a mob's character: `CharacterDef.isMob`); null for an escort
  * @param count    how many of it; 1 for an escort
@@ -28,7 +29,7 @@ package com.gridgame.common.model
  * @param to       an escort's: the zone whose ground its giver is of, and whose town they are taken to
  *                 (WorldRegistry.MmoZones); null for a quest to kill
  */
-final case class QuestDef(id: Byte, title: String, giver: NpcDef, mob: CharacterId, count: Int,
+final case class QuestDef(id: Int, title: String, giver: NpcDef, mob: CharacterId, count: Int,
                           offer: String, underway: String, ready: String, thanks: String, to: String = null) {
   /** The zone it is given in: where its mob lives, or where an escort's giver waits to be taken home. */
   def zone: String = giver.zone
@@ -61,7 +62,9 @@ object QuestDef {
    * each in twos and threes, by the handful; a big land's quest is long and a small one's short.
    * Then the nine escorts, one for each zone's traveller (ids 45 on, as their givers'), each to the
    * zone whose ground its traveller is of: a zone sends one and takes one in. Then each zone added
-   * since, its quests as its people are (the Hollow's five, 54 to 58).
+   * since, its quests as its people are (the Hollow's five, 54 to 58). The fourteen's quests have their givers' ids (0
+   * to 83); a zone added after the shopkeepers and barkeeps (NpcDef ids 84 to 111, who give none) has its people from
+   * 112 and its quests from 84, in its givers' order (QuestTest), each the next free.
    */
   val all: Seq[QuestDef] = Seq(
     QuestDef(0, "Rats in the Orchards", giver("aldric"), GiantRat, 50,
@@ -589,12 +592,17 @@ object QuestDef {
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
   private def escort(id: Int, title: String, who: String, to: String, offer: String, ready: String): QuestDef =
-    QuestDef(id.toByte, title, giver(who), null, 1, offer, null, ready, null, to)
+    QuestDef(id, title, giver(who), null, 1, offer, null, ready, null, to)
 
   private val byId: Array[QuestDef] = all.toArray
 
   /** How many quests there are: their ids are 0 until this. */
   val Count: Int = byId.length
+
+  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 84 are
+    * taken (2026-12-12) and a zone brings six (five to kill, an escort): room for twenty-eight zones more. Until
+    * 2026-12-12 it was read as a signed byte, room for seven. */
+  val MostIds: Int = 256
 
   /** The quest with this id, or null. */
   def get(id: Int): QuestDef = if (id >= 0 && id < byId.length) byId(id) else null
@@ -786,7 +794,7 @@ final class QuestLog {
   /** Every quest taken or handed in, in id order: what is carried through a gate, and what an
     * arrival's client is sent. */
   def entries: Seq[QuestLog.Entry] = synchronized {
-    states.indices.filter(i => states(i) != QuestState.None).map(i => QuestLog.Entry(i.toByte, states(i), counts(i)))
+    states.indices.filter(i => states(i) != QuestState.None).map(i => QuestLog.Entry(i, states(i), counts(i)))
   }
 
   /** As `entries` say, and nothing else. */
@@ -799,6 +807,6 @@ final class QuestLog {
 }
 
 object QuestLog {
-  /** A quest in a log: which, where its player is with it, how many kills it has. */
-  final case class Entry(quest: Byte, state: Byte, progress: Int)
+  /** A quest in a log: which (its id, 0 to 255), where its player is with it, how many kills it has. */
+  final case class Entry(quest: Int, state: Byte, progress: Int)
 }

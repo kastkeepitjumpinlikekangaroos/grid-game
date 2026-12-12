@@ -96,10 +96,16 @@ class ShopTest {
       assertNull(s"nobody keeps $z, a zone", NpcDef.keeperOf(z))
       assertFalse(s"$z's first giver keeps nothing", NpcDef.firstGiverOf(z).keepsShop)
     }
-    // After everyone with a quest, in a row
-    val first = NpcDef.keepers.head.id
-    assertEquals(NpcDef.all.filter(_.keeps == null).map(_.id).max + 1, first.toInt)
-    assertEquals(NpcDef.keepers.indices.map(i => (first + i).toByte), NpcDef.keepers.map(_.id))
+    // The fourteen's after everyone of theirs with a quest, in a row (84 to 97, and their barkeeps 98 to 111: ids never
+    // move); a zone added since has its people, its keepers among them, after every one of those, the next free ids
+    val fourteen = WorldRegistry.MmoZones.take(14)
+    val theirs = NpcDef.keepers.filter(k => fourteen.contains(WorldRegistry.mmoTownOf(k.zone)))
+    val first = theirs.head.id
+    assertEquals(NpcDef.all.filter(n => n.keeps == null && fourteen.contains(n.zone)).map(_.id).max + 1, first)
+    assertEquals(84, first)
+    assertEquals(theirs.indices.map(i => first + i), theirs.map(_.id))
+    for (n <- NpcDef.all.filterNot(n => fourteen.contains(WorldRegistry.mmoTownOf(n.zone))))
+      assertTrue(s"${n.name} after the fourteen's people", n.id > theirs.last.id)
     assertTrue("only quest givers have quests' words: a keeper a greeting, nobody else one",
       NpcDef.all.forall(n => (n.greeting != null) == (n.keeps != null)))
   }

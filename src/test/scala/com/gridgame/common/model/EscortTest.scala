@@ -27,6 +27,17 @@ class EscortTest {
     }
     assertNotEquals("two of one traveller are two ids", Escort.id(1, Nessa), Escort.id(2, Nessa))
     assertNotEquals("two travellers with one number are two ids", Escort.id(1, Nessa), Escort.id(1, NpcDef.named("brand")))
+    // Which traveller is a byte of the id, read unsigned: an NpcDef's id goes to 255 (NpcDef.MostIds), and a zone
+    // added since 2026-12-12 has people past 127 (eight a zone, 112 before them), who read signed were nobody
+    for (npc <- Seq(0, 45, 111, 127, 128, 130, 200, 255); n <- Seq(0L, 99L)) {
+      val someone = NpcDef(npc, s"someone$npc", "Someone", "Traveller", "citadel", CharacterId.Jester)
+      assertEquals(s"traveller $npc", npc, Escort.npcIdOf(Escort.id(n, someone)))
+    }
+    assertEquals(256, NpcDef.MostIds)
+    assertTrue("every NPC's id in its byte", NpcDef.all.forall(n => n.id >= 0 && n.id < NpcDef.MostIds))
+    assertNull(NpcDef.get(NpcDef.MostIds))
+    assertNull(NpcDef.get(-1))
+    assertEquals(-1, Escort.npcIdOf(Mob.id(0)))
     // The number comes round: a world with more of them than fit still makes ids that are a traveller's
     val far = Escort.id(Long.MaxValue, Nessa)
     assertTrue(Escort.is(far))

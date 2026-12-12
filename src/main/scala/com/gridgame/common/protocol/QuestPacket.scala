@@ -93,7 +93,7 @@ object QuestRefusal {
  *
  * {{{
  * [21]     action (QuestAction)
- * [22]     the quest's id (QuestDef.id)
+ * [22]     the quest's id (QuestDef.id), read unsigned: 0 to 255 (QuestDef.MostIds; a signed byte until 2026-12-12)
  * [23]     STATE: where the player is with it (QuestState: none, active, done)
  * [24-25]  STATE: how many kills it has (an escort's: Escort.With while its giver walks with them)
  * [26]     STATE: what changed (QuestChange); REFUSED: why (QuestRefusal); AWAY: 1 out with the
@@ -108,18 +108,19 @@ class QuestPacket(
     playerId: UUID,
     timestamp: Int,
     val action: Byte,
-    val quest: Byte,
+    val quest: Int,
     val state: Byte = 0,
     val progress: Int = 0,
     val word: Byte = 0,
     val escortId: UUID = null
 ) extends Packet(PacketType.QUEST, sequenceNumber, playerId, timestamp) {
 
-  def this(sequenceNumber: Int, playerId: UUID, action: Byte, quest: Byte) =
+  def this(sequenceNumber: Int, playerId: UUID, action: Byte, quest: Int) =
     this(sequenceNumber, playerId, Packet.getCurrentTimestamp, action, quest)
 
   def getAction: Byte = action
-  def getQuest: Byte = quest
+  /** The quest's id, 0 to 255. */
+  def getQuest: Int = quest & 0xFF
   /** On a STATE, where the player is with the quest (QuestState). */
   def getState: Byte = state
   /** On a STATE, how many kills the quest has. */
@@ -145,7 +146,7 @@ class QuestPacket(
 
     // [21] Action, [22] the quest, [23] its state, [24-25] its kills, [26] what changed or why refused
     buffer.put(action)
-    buffer.put(quest)
+    buffer.put(quest.toByte)
     buffer.put(state)
     buffer.putShort(Math.max(0, Math.min(0xFFFF, progress)).toShort)
     buffer.put(word)
@@ -164,12 +165,12 @@ class QuestPacket(
 object QuestPacket {
   /** The server's word on a quest: where `playerId` is with it, how many kills it has, what changed,
     * and for an escort whose giver walks with them, the id their giver goes by here. */
-  def state(sequenceNumber: Int, playerId: UUID, quest: Byte, state: Byte, progress: Int, change: Byte,
+  def state(sequenceNumber: Int, playerId: UUID, quest: Int, state: Byte, progress: Int, change: Byte,
             escortId: UUID = null): QuestPacket =
     new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, QuestAction.STATE, quest, state, progress, change, escortId)
 
   /** The server refusing a request about a quest, and why. */
-  def refused(sequenceNumber: Int, playerId: UUID, quest: Byte, why: Byte): QuestPacket =
+  def refused(sequenceNumber: Int, playerId: UUID, quest: Int, why: Byte): QuestPacket =
     new QuestPacket(sequenceNumber, playerId, Packet.getCurrentTimestamp, QuestAction.REFUSED, quest, 0, 0, why)
 
   /** The server telling an arrival to forget its log: what they hold follows. */
@@ -178,7 +179,7 @@ object QuestPacket {
 
   /** The server telling a zone's players whether the giver of the escort `quest` is out walking with
     * `holder`, or (null) back where they wait. */
-  def away(sequenceNumber: Int, quest: Byte, holder: UUID): QuestPacket =
+  def away(sequenceNumber: Int, quest: Int, holder: UUID): QuestPacket =
     new QuestPacket(sequenceNumber, if (holder != null) holder else Nobody, Packet.getCurrentTimestamp, QuestAction.AWAY,
       quest, 0, 0, if (holder != null) 1.toByte else 0.toByte)
 

@@ -87,7 +87,11 @@ object Escort {
   }
 
   /** Which traveller this id is, or null for an id that is none's. Allocates nothing. */
-  def whoIs(id: UUID): NpcDef = if (!is(id)) null else NpcDef.get(((id.getLeastSignificantBits - IdBase) & 0xFF).toByte)
+  def whoIs(id: UUID): NpcDef = if (!is(id)) null else NpcDef.get(npcIdOf(id))
+
+  /** The NpcDef id of the traveller this id is (its low byte, 0 to 255), or -1 for an id that is none's. (Read
+    * unsigned: a traveller of an NpcDef id past 127 was read as a negative byte until 2026-12-12, and nobody.) */
+  def npcIdOf(id: UUID): Int = if (!is(id)) -1 else ((id.getLeastSignificantBits - IdBase) & 0xFF).toInt
 
   /** How much health one wearing `look` has ([[HealthTimes]] the look's). Both ends ask it as they give
     * a player their character (Player.setCharacterId), so a health bar is drawn against the right whole. */

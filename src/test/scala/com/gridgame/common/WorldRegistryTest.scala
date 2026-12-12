@@ -156,11 +156,15 @@ class WorldRegistryTest {
       assertEquals(zone, 48 + i, WorldRegistry.mmoZoneIndex(zone))
     for ((zone, i) <- Seq("metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank").zipWithIndex)
       assertEquals(zone, 52 + i, WorldRegistry.mmoZoneIndex(zone))
-    // The adventures after all of them, two a zone in the zones' order (56 to 83), never to move
+    // The adventures of the fourteen after all of them, two a zone in the zones' order (56 to 83), never to move
     assertEquals(56, WorldRegistry.mmoZoneIndex("tundra_frozen_leviathan"))
     assertEquals(62, WorldRegistry.mmoZoneIndex("necropolis_wyrms_rest"))
     assertEquals(83, WorldRegistry.mmoZoneIndex("metropolis_sun_engine"))
-    for ((a, i) <- WorldRegistry.MmoAdventures.zipWithIndex) assertEquals(a, 56 + i, WorldRegistry.mmoZoneIndex(a))
+    val fourteen = nine ++ Seq("hollow", "tangle", "aerie", "shogunate", "metropolis")
+    assertEquals(fourteen, WorldRegistry.MmoZones.take(14))
+    val theirs = WorldRegistry.MmoAdventures.filter(a => fourteen.contains(WorldRegistry.mmoAdventureZoneOf(a)))
+    assertEquals(28, theirs.size)
+    for ((a, i) <- theirs.zipWithIndex) assertEquals(a, 56 + i, WorldRegistry.mmoZoneIndex(a))
     assertEquals(WorldRegistry.MmoZones.flatMap(z => WorldRegistry.MmoAdventures.filter(a => WorldRegistry.mmoAdventureZoneOf(a) == z)),
       WorldRegistry.MmoAdventures)
     // ...each zone added since right before its town's three insides
@@ -169,6 +173,16 @@ class WorldRegistryTest {
       assertTrue(s"$zone after the nine's insides", i >= 36)
       assertEquals(s"$zone, then its insides", WorldRegistry.MmoBuildings.map(b => s"${zone}_$b"), WorldRegistry.MmoAllZones.slice(i + 1, i + 4))
     }
+    // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
+    // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
+    // would have moved all twenty-eight adventures)
+    for (zone <- WorldRegistry.MmoZones.drop(fourteen.size)) {
+      val i = WorldRegistry.mmoZoneIndex(zone)
+      assertTrue(s"$zone after the fourteen's adventures", i >= 84)
+      val own = WorldRegistry.MmoAdventures.filter(a => WorldRegistry.mmoAdventureZoneOf(a) == zone)
+      assertEquals(s"$zone, then its insides, then its adventures", WorldRegistry.MmoBuildings.map(b => s"${zone}_$b") ++ own,
+        WorldRegistry.MmoAllZones.slice(i + 1, i + 4 + own.size))
+    }
     // The zones and the insides are read off the one list, in its order
     assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoZones.contains), WorldRegistry.MmoZones)
     assertEquals(WorldRegistry.MmoAllZones.filter(WorldRegistry.MmoInteriors.contains), WorldRegistry.MmoInteriors)
@@ -176,11 +190,13 @@ class WorldRegistryTest {
     assertEquals(WorldRegistry.MmoAllZones.toSet,
       (WorldRegistry.MmoZones ++ WorldRegistry.MmoInteriors ++ WorldRegistry.MmoAdventures).toSet)
     assertEquals("no zone twice", WorldRegistry.MmoAllZones.size, WorldRegistry.MmoAllZones.distinct.size)
+    // CROSSING carries it in a byte read unsigned, and a PARTY's MEMBER too, whose 255 is "on their way"
+    assertTrue(s"${WorldRegistry.MmoAllZones.size} places, each in a byte but 255", WorldRegistry.MmoAllZones.size <= 255)
     for ((zone, i) <- WorldRegistry.MmoAllZones.zipWithIndex) {
       assertEquals(zone, i, WorldRegistry.mmoZoneIndex(zone))
       assertEquals(zone, WorldRegistry.mmoZoneAt(i))
-      // CROSSING carries it in a byte, read back as one
-      assertEquals(zone, WorldRegistry.mmoZoneAt(i.toByte.toInt))
+      // ...in a byte, read unsigned (GameEventPacket.getZoneIndex: PacketRoundTripTest has it at a place past 127)
+      assertEquals(zone, WorldRegistry.mmoZoneAt(i.toByte & 0xFF))
     }
     assertEquals(-1, WorldRegistry.mmoZoneIndex("nowhere"))
     // A number of no zone's is the hub's

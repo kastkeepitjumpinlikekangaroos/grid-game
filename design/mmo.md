@@ -2121,7 +2121,11 @@ nine, the seven that are arenas getting buildings of their own).
   A CROSSING names them by their place in `WorldRegistry.MmoAllZones`, after the nine, whose numbers
   are as they were; a zone added since goes on the end with its three (the Hollow 36, its shop, tavern
   and bank 37 to 39; the Tangle 40, its three 41 to 43; the Aerie 44, its three 45 to 47; the Shogunate 48, its
-  three 49 to 51; the Metropolis 52, its three 53 to 55), so no number moves.
+  three 49 to 51; the Metropolis 52, its three 53 to 55), so no number moves. A zone added after the adventures
+  (below: 56 to 83) goes after them, its three insides and its two adventures after it, from 84
+  (`WorldRegistry.zonesSinceTheAdventures`; 2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): written among
+  the fourteen's rows it would have moved every adventure's number. The number is a byte, read unsigned (to 255: a
+  client read it signed until then, room for 127, which eight zones more would have passed).
 - **The three stand in each town where its heart is** (`scripts/generate_realm.py`, `Block.place_buildings`;
   scripts/CLAUDE.md, *The MMO's world*), each marked: its door's step (`threshold`, a red mat on a
   sandstone slab, which the game lights warm) three cells along its wall and two out from it, on a face
@@ -2375,9 +2379,11 @@ tavern. There should be some fun visuals when you drink to make it fun").
   | The Neon Noodle (the Metropolis) | Lumen | Noodle-Bar Cook | the Photon |
 
   **One look is worn twice**: the world's people are 112 and the roster has 111 looks for them (not the Wizard's),
-  so Mother Burl wears the Treant's, as Old Oakheart does, adrift in the Archipelago. `QuestTest` holds every other
-  look to one wearer, and a barkeep's to nobody else's in their own town (its zone and its buildings' insides) and
-  no other keeper's. The thirteen looks nobody wore went to the other thirteen.
+  so Mother Burl wears the Treant's, as Old Oakheart does, adrift in the Archipelago. The thirteen looks nobody wore
+  went to the other thirteen. **Every look is worn now**, so each person a zone added since brings wears one someone
+  already does (2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): `QuestTest` holds a look to nobody else of
+  the wearer's own town (its zone and its buildings' insides), to one keeper, to no more wearers than the world's
+  count needs (two, until there are more than twice as many people as looks), and never the Wizard's.
 - **Where they stand is the tavern's map's** (`npcs` in `worlds/realm/<town>_tavern.json`; `scripts/generate_interiors.py`,
   `KEEPERS`' taverns, `k` in the tavern's plan): behind the middle of the bar, the bar the cell in front of them
   toward the door, so a drinker stands before it, two or three cells from them. The spawn point that stood behind
@@ -2921,7 +2927,8 @@ difficulties, and have multi-part quests inside." What is here is that scaffoldi
   MMO's world*), played as a world that doesn't end on a zone server. Each is called beneath its wonder
   (`WorldRegistry.mmoZoneTitle`: "Beneath the Wyrm's Rest", "Beneath Old Jack"), which its map's one region carries, the
   HUD names as it is gone into and the fade through its door letters. A CROSSING names them after every zone and inside
-  there was (56 to 83, two a zone in the zones' order: `WorldRegistryTest` pins every place), so no number moves.
+  there was (56 to 83, two a zone in the zones' order: `WorldRegistryTest` pins every place), so no number moves; a zone
+  added since has its two after its own insides (*Buildings*).
 - **The way down is a door at the wonder** (`scripts/generate_realm.py`, `Block.place_adventure_doors`): a pad of the
   gates' rune floor three cells by two (the slabs set with runes of light a gatehouse is paved with, which the game
   lights: it reads as a way through from a screen away on any ground), a gate with `door` named for the wonder and leading
@@ -4652,7 +4659,9 @@ its index), `RegionTitlesTest` (a wonder named and lettered as found), and the g
 
 Buildings: `WorldRegistryTest` (common: the three in every town, each inside named `<town>_<building>`,
 its town and kind read back from it, its map's file; every zone a name of its own; the nine's numbers as
-they were, the Hollow's, the Tangle's, the Aerie's, the Shogunate's and the Metropolis's and their insides' after them, and every zone's number fitting a CROSSING's byte, a number of none the hub's), `TownsfolkTest`
+they were, the Hollow's, the Tangle's, the Aerie's, the Shogunate's and the Metropolis's and their insides' after them, a zone
+added after the adventures past every one of them with its insides and its adventures after it, and every zone's number fitting
+a CROSSING's byte read unsigned, a number of none the hub's), `TownsfolkTest`
 (an inside's people by the name its region has, its kind's looks and count, some who strike from beside and
 some from across the room, and a town no room), `TownsTest` (server: a tavern's inside settled with its
 eight on its floor, the same every time, a fight in it its striker's death within ten seconds and nothing on
@@ -4820,8 +4829,8 @@ it begins; six enough and a seventh poured once one has worn off; another's time
 the level in two bits of their own, none a town's wanting someone uses; a barkeep for every town's tavern, in the
 order the insides are, alone in it, with a word and no quest, ids after the shopkeepers'; a drinker within a talk
 of the nearest barkeep, the server's slack, a shopkeeper and a quest giver pouring nothing and a barkeep selling
-nothing; the look eased in, out more slowly, from wherever it had got to, and reset), `QuestTest` (no look twice
-but one barkeep's, never someone's of their own town or another keeper's), `TavernsTest` (server, on a clock of
+nothing; the look eased in, out more slowly, from wherever it had got to, and reset), `QuestTest` (a look never
+someone else's of their own town nor another keeper's, nor worn by more than the world's count needs), `TavernsTest` (server, on a clock of
 the test's own, a room of the test's own named as the Citadel's tavern with Old Garrick at its bar and Flint
 across it: a beer poured, the purse's word and then everyone's DRANK and the level, the journal's line; six adding
 up level by level, told only as it changed, a seventh refused until one has worn off, to the millisecond; drink
@@ -5026,7 +5035,7 @@ once Alice has taken her into the Necropolis, and taking her once she is home. H
 frames' `escort_*` and `quest_giver_<traveller>`.
 
 Quests: `QuestTest` (common: five in every zone with one quest each, a quest for every mob and each
-mob one quest's, the zones' first givers' for the first nine, no look twice nor the Wizard's, the counts
+mob one quest's, the zones' first givers' for the first nine, no look twice in a town nor the Wizard's, the counts
 by the kind of mob and no title too long for the tracker; a log's rules, a quest taken once, counting its own mob while
 active and no further than it asks, handed in only with every kill, given up only while active, and a
 log said by someone else kept inside them; who is near enough to talk to), `QuestsTest` (server, on a

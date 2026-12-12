@@ -31,7 +31,7 @@ class QuestTest {
     val givers = NpcDef.all.filter(_.keeps == null)
     assertEquals("six in every zone, five in one with no traveller yet",
       WorldRegistry.MmoZones.flatMap(z => Seq.fill(if (Escort.ringless(z)) 5 else 6)(z)).sorted, givers.map(_.zone).sorted)
-    assertEquals("ids from 0, in order", NpcDef.all.indices.map(_.toByte), NpcDef.all.map(_.id))
+    assertEquals("ids from 0, in order", NpcDef.all.indices, NpcDef.all.map(_.id))
     for (z <- WorldRegistry.MmoZones) {
       val first = NpcDef.firstGiverOf(z)
       assertNotNull(s"$z has a first giver", first)
@@ -45,20 +45,23 @@ class QuestTest {
       NpcDef.all.filter(n => QuestDef.givenBy(n).exists(_.isEscort)))
     assertEquals("nobody's key twice", NpcDef.all.size, NpcDef.all.map(_.key.toLowerCase).distinct.size)
     assertEquals("nobody's name twice", NpcDef.all.size, NpcDef.all.map(_.name).distinct.size)
-    // No two wear one look, but where 112 of the world's people outnumber the 111 looks there are for them: a
-    // barkeep may wear the look of someone in another town (Mother Burl, the Treant's, as Old Oakheart does),
-    // never of anyone in their own (its zone and the insides of its buildings), nor another keeper's
-    val barkeeps = NpcDef.all.filter(_.keepsTavern)
-    val others = NpcDef.all.filterNot(_.keepsTavern)
-    assertEquals("nobody's look twice but a barkeep's", others.size, others.map(_.look).distinct.size)
-    assertEquals("no two barkeeps in one look", barkeeps.size, barkeeps.map(_.look).distinct.size)
+    // Every look there is for them is worn (111: the roster but the Wizard's), and the world's people outnumber them
+    // (112 in the fourteen zones, eight more a zone added since: plans/mmo-bigger-world-7-zones-groundwork.md), so a
+    // look is worn twice in the world, as Mother Burl wears the Treant's as her brother Old Oakheart does: but never by
+    // two of one town (a zone's people and its buildings' keepers), never by two keepers, and no look by more people
+    // than the world's count needs (twice, until there are more than twice as many people as looks). Until 2026-12-12
+    // the rule was nobody's look twice but a barkeep's, which the first giver of a zone added since would have broken
     def townOf(zone: String): String = WorldRegistry.mmoTownOf(zone)
-    for (b <- barkeeps; o <- others if o.look == b.look) {
-      assertNull(s"${b.name} wears no other keeper's look (${o.name}'s)", o.keeps)
-      assertNotEquals(s"${b.name} wears the look of ${o.name}, of their own town", townOf(b.zone), townOf(o.zone))
+    val looks = CharacterDef.all.size - 1
+    val most = (NpcDef.all.size + looks - 1) / looks
+    for ((look, wearers) <- NpcDef.all.groupBy(_.look)) {
+      assertTrue(s"${look.name}: no more than $most wear it (${wearers.map(_.name).mkString(", ")})", wearers.size <= most)
+      assertEquals(s"${look.name}: nobody of one town in it twice (${wearers.map(_.name).mkString(", ")})",
+        wearers.size, wearers.map(n => townOf(n.zone)).distinct.size)
+      assertTrue(s"${look.name}: no two keepers in it (${wearers.map(_.name).mkString(", ")})", wearers.count(_.keeps != null) <= 1)
     }
-    assertTrue("as few barkeeps wearing someone else's look as there are looks short",
-      barkeeps.count(b => others.exists(_.look == b.look)) <= Math.max(0, NpcDef.all.size - (CharacterDef.all.size - 1)))
+    assertTrue("a look worn twice only once every look is worn",
+      NpcDef.all.map(_.look).distinct.size == Math.min(NpcDef.all.size, looks))
     assertFalse("nobody in the Wizard's, the face of the game", NpcDef.all.exists(_.look == CharacterId.Wizard))
     for (n <- NpcDef.all) {
       assertSame(n, NpcDef.get(n.id))
@@ -72,7 +75,7 @@ class QuestTest {
     }
     for (z <- WorldRegistry.MmoZones)
       assertEquals(s"$z's in id order", NpcDef.all.filter(_.zone == z), NpcDef.in(z))
-    assertNull(NpcDef.get(NpcDef.all.size.toByte))
+    assertNull(NpcDef.get(NpcDef.all.size))
     assertNull(NpcDef.get(-1))
     assertNull(NpcDef.named("nobody"))
     assertNull(NpcDef.named(null))
@@ -81,7 +84,7 @@ class QuestTest {
 
   @Test def everyQuestIsToKillSoManyOfAMob(): Unit = {
     assertEquals(QuestDef.Count, QuestDef.all.size)
-    assertEquals("ids from 0, in order", QuestDef.all.indices.map(_.toByte), QuestDef.all.map(_.id))
+    assertEquals("ids from 0, in order", QuestDef.all.indices, QuestDef.all.map(_.id))
     assertEquals("no title twice", QuestDef.Count, QuestDef.all.map(_.title).distinct.size)
     // A quest for every mob there is (each of a zone's five lands has a mob of its own), and each
     // mob one quest's; each zone's first giver's for the first of its mobs (by id: the nine's first
@@ -97,7 +100,11 @@ class QuestTest {
       for (e <- QuestDef.escorts if e.zone == z)
         assertTrue(s"${e.giver.name}'s escort after $z's quests to kill", its.forall(_.id < e.id))
     }
-    assertEquals("each giver's quest has their id", QuestDef.all.map(_.id), QuestDef.all.map(_.giver.id))
+    // Each giver's quest in their order: the fourteen zones' with their givers' ids (0 to 83), and a zone's added since,
+    // whose people come after the fourteen's shopkeepers and barkeeps (84 to 111), the next free (from 84)
+    val giverIds = QuestDef.all.map(_.giver.id)
+    assertEquals("in their givers' order", giverIds.sorted, giverIds)
+    for (q <- QuestDef.all.take(84)) assertEquals(s"'${q.title}' has its giver's id", q.giver.id, q.id)
     for (q <- Kills) {
       assertFalse(q.isEscort)
       assertNull(q.to)

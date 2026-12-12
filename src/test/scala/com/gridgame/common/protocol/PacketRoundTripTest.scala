@@ -2,7 +2,7 @@ package com.gridgame.common.protocol
 
 import com.gridgame.common.Constants
 import com.gridgame.common.WorldRegistry
-import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, Parties, Pet, QuestState, Tavern, Townsfolk}
+import com.gridgame.common.model.{Arena, Escort, Hireling, ItemType, MatchOpening, NpcDef, Parties, Pet, QuestDef, QuestState, Tavern, Townsfolk}
 import com.gridgame.common.model.Position
 import com.gridgame.common.model.ProjectileType
 import com.gridgame.common.model.TrapDef
@@ -559,6 +559,16 @@ class PacketRoundTripTest {
     assertEquals("nobody", QuestPacket.Nobody, back.getPlayerId)
     assertEquals(0, back.getWord.toInt)
     assertFalse(QuestAction.isRequest(QuestAction.AWAY))
+    // A quest's id is a byte read unsigned, 0 to 255 (QuestDef.MostIds): the world has 84, and four more zones
+    // bring 24, eight more 48. Read signed, as it was until 2026-12-12, 128 and past were negative, and nobody's
+    for (q <- Seq(127, 128, 130, 200, 254, 255)) {
+      assertEquals(s"asked for $q", q, trip(new QuestPacket(17, id, QuestAction.ACCEPT, q)).getQuest)
+      assertEquals(s"the word on $q", q, trip(QuestPacket.state(18, id, q, QuestState.Active, 23, QuestChange.PROGRESS)).getQuest)
+      assertEquals(s"$q refused", q, trip(QuestPacket.refused(19, id, q, QuestRefusal.TOO_FAR)).getQuest)
+      assertEquals(s"$q away", q, trip(QuestPacket.away(20, q, holder)).getQuest)
+    }
+    assertEquals(256, QuestDef.MostIds)
+    assertTrue("every quest's id in its byte", QuestDef.all.forall(q => q.id >= 0 && q.id < QuestDef.MostIds))
     // An action there isn't is no packet
     val bytes = new QuestPacket(12, id, QuestAction.ACCEPT, 1.toByte).serialize()
     bytes(21) = 77
@@ -1046,6 +1056,21 @@ class PacketRoundTripTest {
     for (w <- Seq(CrossingWord.TO_THE_ARENA, CrossingWord.FROM_THE_ARENA))
       assertEquals(w, trip(new GameEventPacket(47, id, GameEvent.CROSSING, 1.toShort, 0, 0.toShort, 0.toShort, null, w,
         0.toShort, 0.toShort, 38.toByte)).getRank)
+  }
+
+  @Test def aCrossingNamesItsZoneInAByteReadUnsigned(): Unit = {
+    // Its place in WorldRegistry.MmoAllZones (84 of them, 2026-12-12; a zone brings six, so eight more zones are
+    // past 127): read signed, as the client did until 2026-12-12, a place past 127 was negative, and the hub's
+    for (place <- Seq(0, 4, 83, 127, 128, 132, 200, 254)) {
+      val c = trip(new GameEventPacket(48, id, GameEvent.CROSSING, 1.toShort, 0, 0.toShort, 0.toShort, null, CrossingWord.GOING,
+        0.toShort, 0.toShort, place.toByte))
+      assertEquals(s"place $place", place, c.getZoneIndex)
+      assertEquals(GameEvent.CROSSING, c.getEventType)
+      assertEquals(CrossingWord.GOING, c.getRank)
+    }
+    for ((zone, place) <- com.gridgame.common.WorldRegistry.MmoAllZones.zipWithIndex)
+      assertEquals(zone, com.gridgame.common.WorldRegistry.mmoZoneAt(trip(new GameEventPacket(49, id, GameEvent.CROSSING, 1.toShort,
+        0, 0.toShort, 0.toShort, null, CrossingWord.GOING, 0.toShort, 0.toShort, place.toByte)).getZoneIndex))
   }
 
   @Test(expected = classOf[IllegalArgumentException])

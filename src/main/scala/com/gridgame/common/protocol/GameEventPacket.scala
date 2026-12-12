@@ -32,7 +32,8 @@ object GameEvent {
   val OUT_OF_SIGHT: Byte = 9
   /** In the MMO's world, the packet's player (the one it is sent to) and a gate between two zones
     * (design/mmo.md, *Crossing*): what became of their step onto its pad in `rank` ([[CrossingWord]]),
-    * and the zone the gate leads to in `teamId` (its place in WorldRegistry.MmoAllZones, a building's inside after the nine: `mmoZoneIndex`). By TCP. GOING
+    * and the zone the gate leads to in `teamId` (its place in WorldRegistry.MmoAllZones, a building's inside after the nine:
+    * `mmoZoneIndex`; read unsigned, `getZoneIndex`: 0 to 255, where a signed byte had room for 127). By TCP. GOING
     * comes from the zone they leave, at once: the cut in what it says, nothing of it after this taken;
     * a refusal from that zone too; TO_THE_HUB from the server they are logged in to. */
   val CROSSING: Byte = 10
@@ -136,6 +137,10 @@ class GameEventPacket(
   def getSpawnX: Short = spawnX
   def getSpawnY: Short = spawnY
   def getTeamId: Byte = teamId
+  /** CROSSING: the zone's place in `WorldRegistry.MmoAllZones` (its `teamId`), read unsigned: 0 to 255. 84 places are
+    * taken (2026-12-12) and a zone brings six (itself, three insides, two adventures): read as a signed byte, as the
+    * client did until 2026-12-12, a seventh zone more would have been read as nowhere and sent everyone to the hub. */
+  def getZoneIndex: Int = teamId & 0xFF
   /** MATCH_OPENING: how long the opening has left, in milliseconds, and what it does. */
   def getOpeningMs: Int = openingMs
   def getOpeningRules: Byte = openingRules

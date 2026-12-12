@@ -218,7 +218,9 @@ their step onto a gate's pad, `CrossingWord` in [53], the zone the gate leads to
 `WorldRegistry.MmoAllZones` (`mmoZoneIndex`: the nine zones 0-8 as they always were, then the insides of
 their towns' buildings, 9-35, a building's door being a gate: design/mmo.md, *Buildings*, then each zone
 added since with its three insides, the Hollow 36-39, and after them the adventures beneath the wonders, 56-83, two a
-zone: design/mmo.md, *Adventures*): GOING, from the zone they leave as they go, the cut after which the client
+zone: design/mmo.md, *Adventures*; then each zone added after those, its three insides and its two adventures after
+it, from 84), **read unsigned** (`GameEventPacket.getZoneIndex`, 0 to 255: a client read it signed until 2026-12-12,
+where a place past 127, eight zones more, was the hub's): GOING, from the zone they leave as they go, the cut after which the client
 takes nothing that zone says, or, naming the zone they are in, as they are moved with it to its copy on
 another server, theirs draining (design/mmo.md, *A zone server drained*); IN_A_FIGHT, FULL or NO_ROOM,
 the step refused, from the same zone;
@@ -246,7 +248,8 @@ ready from the press.
 | 1 REJECTED | the server refused it (to that player only): [22-25] how long R's own minute still has, in ms, if that was why, 0 if it was anything else (dead, held, phased, the ceasefire); the client puts its cooldowns back |
 
 A `QUEST` (`QuestPacket`; design/mmo.md, *Quests*) carries one of these `QuestAction`s in byte [21]
-and the quest's id (`QuestDef.id`) in [22], to and from the one player it concerns (but AWAY, to
+and the quest's id (`QuestDef.id`) in [22], **read unsigned**, 0 to 255 (`QuestDef.MostIds`: 84 are taken and a zone
+brings six; read signed until 2026-12-12, a quest past 127 was nobody's), to and from the one player it concerns (but AWAY, to
 everyone in a zone), by TCP, on their connection to the zone they are in. Nothing is taken on a client
 ahead of the server's STATE.
 
@@ -337,7 +340,7 @@ UTF-8, cut at a whole character), [59-62] four small fields.
 | 1 ANSWER | [22-37] who asked, [59] 1 yes, 0 no | client: answer their ask |
 | 2 LEAVE | | client: leave my party |
 | 3 PUT_OUT | [22-37] whom | client: put them out of the party I lead |
-| 4 MEMBER | [22-37] who, [38-58] their name, [59] their character, [60] the zone they are in (its place in `WorldRegistry.MmoAllZones`; 255 on their way), [61] flags (1 they lead it) | server: one of our party; the party is every MEMBER since the last END |
+| 4 MEMBER | [22-37] who, [38-58] their name, [59] their character, [60] the zone they are in (its place in `WorldRegistry.MmoAllZones`, read unsigned, 0 to 254; 255 on their way), [61] flags (1 they lead it) | server: one of our party; the party is every MEMBER since the last END |
 | 5 END | [62] how many MEMBERs came before it | server: the party whole, taken at once (none: no party) |
 | 6 WORD | [22-37] who it is about, [38-58] their name, [59] what happened (`Parties.Word`: ASKED, ASK_SENT, JOINED, LEFT, PUT_OUT (about nobody: we were), DECLINED, LEADS, REFUSED, YOU_JOINED), [60] why (`Parties.Refusal`: NOBODY, TOO_FAR, IN_A_PARTY, FULL, NOT_LEADER, NO_ASK, ALREADY, NOT_HERE), [61] their character (an ask's) | server: a notice to one player |
 

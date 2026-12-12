@@ -32,10 +32,12 @@ object WorldRegistry {
     * can pick, so none is in the list above; the world is no map of its own, only its zones side by side), in the
     * order each was added: the nine first (north-west first, by
     * rows, as they were made), then the insides of their towns' buildings, then each zone added since,
-    * followed by its town's three insides. A zone's place in this list is what a CROSSING names it by
-    * (`mmoZoneIndex`), so it only ever grows at its end and nothing in it moves (WorldRegistryTest has
-    * every place there is as a number). Where a zone lies in the world is [[mmoZoneCell]]'s to say, not
-    * its place here. */
+    * followed by its town's three insides, then the adventures beneath the wonders of those fourteen (2026-12-08), and
+    * after them each zone added since the adventures, followed by its town's three insides and then the adventures
+    * beneath its own two wonders ([[zonesSinceTheAdventures]]). A zone's place in this list is what a CROSSING names it by
+    * (`mmoZoneIndex`, a byte read unsigned: room for 255, `GameEventPacket.getZoneIndex`; and a PARTY's MEMBER, whose
+    * 255 is "on their way"), so it only ever grows at its end and nothing in it moves (WorldRegistryTest has every place
+    * there is as a number). Where a zone lies in the world is [[mmoZoneCell]]'s to say, not its place here. */
   val MmoAllZones: Seq[String] = Seq(
     "tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
     "tundra_shop", "tundra_tavern", "tundra_bank", "wildwood_shop", "wildwood_tavern", "wildwood_bank",
@@ -49,13 +51,28 @@ object WorldRegistry {
     "aerie", "aerie_shop", "aerie_tavern", "aerie_bank",
     "shogunate", "shogunate_shop", "shogunate_tavern", "shogunate_bank",
     "metropolis", "metropolis_shop", "metropolis_tavern", "metropolis_bank"
-  ) ++ adventureList.map { case (zone, wonder, _) => s"${zone}_$wonder" }
+  ) ++ adventuresOf(z => !zonesSinceTheAdventures.contains(z)) ++
+    zonesSinceTheAdventures.flatMap(z => (z +: MmoBuildings.map(b => s"${z}_$b")) ++ adventuresOf(_ == z))
+
+  /**
+   * Each zone added after the adventures were (2026-12-08), in the order added: in [[MmoAllZones]] each comes after
+   * every place there was before it, followed by its town's shop, tavern and bank, then the adventures beneath its
+   * two wonders, once [[adventureList]] has them (at that list's end). A zone added to the first list above would
+   * have moved every adventure's place, which a CROSSING names it by. (A def: read as the object is made, before
+   * the vals below it.)
+   */
+  private def zonesSinceTheAdventures: Seq[String] = Seq()
+
+  /** The adventures of the zones `of` says yes to, by their zones' names, in [[adventureList]]'s order. */
+  private def adventuresOf(of: String => Boolean): Seq[String] =
+    adventureList.collect { case (zone, wonder, _) if of(zone) => s"${zone}_$wonder" }
 
   /**
    * The adventures (design/mmo.md, *Adventures*): beneath each zone's two wonders a place of its own, gone into by
    * a door at the wonder, each a zone (`<zone>_<wonder>`, the wonder by its key in scripts/realm_wonders.py) played
    * one copy a party. In the order they were added, two a zone in the zones' order; each zone's in the order its
-   * layout names its wonders. What each is called is its wonder's name, beneath.
+   * layout names its wonders. What each is called is its wonder's name, beneath. A zone added since the adventures
+   * has its two rows at the end, as it is given its wonders (and its place in MmoAllZones is after its insides).
    */
   private def adventureList: Seq[(String, String, String)] = Seq(
     ("tundra", "frozen_leviathan", "The Frozen Leviathan"), ("tundra", "frostfall", "The Frostfall"),

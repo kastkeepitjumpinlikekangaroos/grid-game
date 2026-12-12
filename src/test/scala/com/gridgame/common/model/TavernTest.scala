@@ -91,10 +91,15 @@ class TavernTest {
       assertTrue(s"${k.name} wears a character's look", CharacterDef.isValid(k.look.id))
       assertNotEquals("not the Wizard's", CharacterId.Wizard, k.look)
     }
-    // After the shopkeepers, in a row
-    val first = barkeeps.head.id
-    assertEquals(NpcDef.keepers.filter(_.keepsShop).map(_.id).max + 1, first.toInt)
-    assertEquals(barkeeps.indices.map(i => (first + i).toByte), barkeeps.map(_.id))
+    // The fourteen's after their shopkeepers, in a row (98 to 111: ids never move); a zone added since has its people,
+    // its barkeep among them, after every one of those (the next free ids as it is built)
+    val fourteen = WorldRegistry.MmoZones.take(14)
+    val theirs = barkeeps.filter(k => fourteen.contains(WorldRegistry.mmoTownOf(k.zone)))
+    val first = theirs.head.id
+    assertEquals(NpcDef.keepers.filter(k => k.keepsShop && fourteen.contains(WorldRegistry.mmoTownOf(k.zone))).map(_.id).max + 1, first)
+    assertEquals(98, first)
+    assertEquals(theirs.indices.map(i => first + i), theirs.map(_.id))
+    for (k <- barkeeps.filterNot(theirs.contains)) assertTrue(s"${k.name} after the fourteen's people", k.id > theirs.last.id)
   }
 
   @Test def aDrinkerStandsByTheNearestBarkeepWithinATalk(): Unit = {

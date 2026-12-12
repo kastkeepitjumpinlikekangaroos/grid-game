@@ -36,7 +36,9 @@ final case class Npc(npc: String, x: Int, y: Int, area: String = null) {
  * with: they wear a roster character's look, for now, and are told from a player by their plate (their
  * own name in gold, what they are under it, no health) and the mark over their head.
  *
- * @param id       their number on the wire and in the catalogs (`npc.<id>.name`)
+ * @param id       their number in the catalogs (`npc.<id>.name`) and in a traveller's id ([[Escort.id]], a byte of it
+ *                 read unsigned), 0 to [[NpcDef.MostIds]] - 1: past 127, as more zones bring more people (eight a
+ *                 zone), it is no signed byte anywhere
  * @param key      what a map calls them ([[Npc.npc]])
  * @param role     what they are, under their name ("Captain of the Watch")
  * @param zone     the zone they stand in (WorldRegistry.MmoZones; a keeper's, the inside of the building
@@ -45,7 +47,7 @@ final case class Npc(npc: String, x: Int, y: Int, area: String = null) {
  *                 for someone with a quest
  * @param greeting what a keeper says as their card comes up (`npc.<id>.greeting`), or null
  */
-final case class NpcDef(id: Byte, key: String, name: String, role: String, zone: String, look: CharacterId,
+final case class NpcDef(id: Int, key: String, name: String, role: String, zone: String, look: CharacterId,
                         keeps: String = null, greeting: String = null) {
   /** Do they keep a shop, and sell its goods ([[Shop]])? */
   def keepsShop: Boolean = keeps == Shop.Building
@@ -76,6 +78,10 @@ object NpcDef {
    * game and the look a player is likeliest to be wearing, and no two wear one, but for one barkeep: 112 of the
    * world's people and 111 looks for them, so the Wildwood's Mother Burl wears the Treant's, as her brother Old
    * Oakheart, adrift in the Archipelago, does (QuestTest: a barkeep's look is nobody else's in their own town).
+   * Then each zone added since the keepers (plans/mmo-bigger-world-8-zones.md), from 112: its people in a row as the
+   * Hollow's were, its first giver first and its traveller last, and its shopkeeper and barkeep after them; a traveller
+   * written with the last zone of their ring comes after that zone's people, as Hue and Skye did. Nothing here ever
+   * moves (ShopTest, TavernTest: the fourteen's keepers are 84 to 111 for good), and an id goes to 255 (`MostIds`).
    */
   val all: Seq[NpcDef] = Seq(
     NpcDef(0, "aldric", "Captain Aldric", "Captain of the Watch", "citadel", Crusader),
@@ -252,8 +258,13 @@ object NpcDef {
 
   private val byId: Array[NpcDef] = all.toArray
 
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 112 are taken
+    * (2026-12-12) and a zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for eighteen zones
+    * more. Until 2026-12-12 an id was a signed byte, room for two. */
+  val MostIds: Int = 256
+
   /** Whoever has this id, or null. */
-  def get(id: Byte): NpcDef = if (id >= 0 && id < byId.length) byId(id) else null
+  def get(id: Int): NpcDef = if (id >= 0 && id < byId.length) byId(id) else null
 
   /** Whoever a map calls `key` (whatever its case), or null. */
   def named(key: String): NpcDef = if (key == null) null else all.find(_.key.equalsIgnoreCase(key)).orNull

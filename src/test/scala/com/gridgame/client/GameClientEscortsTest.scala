@@ -53,7 +53,7 @@ class GameClientEscortsTest {
 
   private def said(q: QuestDef, state: Byte, progress: Int, change: Byte, walking: java.util.UUID = null): Unit =
     t.receive(QuestPacket.state(nextSeq(), t.id, q.id, state, progress, change, walking))
-  private def asked: Seq[(Byte, Byte)] = t.sent.collect { case q: QuestPacket => (q.getAction, q.getQuest) }
+  private def asked: Seq[(Byte, Int)] = t.sent.collect { case q: QuestPacket => (q.getAction, q.getQuest) }
   private def press(key: Int): Unit = keys.invoke(0L, key, 0, GLFW_PRESS, 0)
 
   @Test def whoWalksWithUsIsWhomTheZonesServerSays(): Unit = {
