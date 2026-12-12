@@ -36,6 +36,8 @@ class GroundEdgesTest {
     Tile.Water, Tile.Lava,
     // (the Metropolis's coolant, over the lava: a pool every ground spills over, glowing where anything meets it)
     Tile.Coolant,
+    // (the Arcanum's aether, over the coolant: its chasms, a pool every ground spills over, glowing where anything meets it)
+    Tile.Aether,
     Tile.Stone, Tile.Cobblestone,
     // (the Metropolis's asphalt, over the cobbles: laid as a paving is, everything that grows spilling over it)
     Tile.Asphalt,
@@ -43,8 +45,8 @@ class GroundEdgesTest {
     // (the Aerie's slate, which only grass spills over)
     Tile.Slate,
     Tile.Grass, Tile.DeadGrass,
-    // each added since on the top unless it must lie among them: the Hollow's turf
-    Tile.AutumnGrass)
+    // each added since on the top unless it must lie among them: the Hollow's turf, the Arcanum's
+    Tile.AutumnGrass, Tile.Gloam)
   // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
   // grows spills over a road's edge (and the Metropolis's asphalt, which lies as low and is one colour to its edge)
   private val paved = Seq(Tile.Stone, Tile.Cobblestone)
@@ -86,9 +88,9 @@ class GroundEdgesTest {
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings and the asphalt lie under everything that grows, and over the water, the lava, the coolant and open space
     for (t <- lyingLow; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
-                                    Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass))
+                                    Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass, Tile.Gloam))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
-    for (t <- lyingLow; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava, Tile.Coolant))
+    for (t <- lyingLow; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava, Tile.Coolant, Tile.Aether))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
     assertTrue("the renderer packs a layer into six bits", Bits == 6 && Count <= (1 << Bits) && LayerMask == (1 << Bits) - 1)
     // ...three to a float of a quad's colour, which holds 24 bits whole; and no more of them than the shader's uniforms
@@ -127,7 +129,8 @@ class GroundEdgesTest {
     val corners = Seq((40, 74), (cw - 4, 92), (3, 92), (40, 110))
     // (but a paving's, whose tile is its slabs and the joints between them: what it paints over the
     // water beside it is its colour without its joints, half a cell of it at most)
-    for (t <- layered.filterNot(paved.contains) ++ detailOf.map(_._1); f <- 0 until 4) {
+    // (and a detail of a paving, the Arcanum's pages blown over the flagstones, is that paving's pattern too)
+    for (t <- layered.filterNot(paved.contains) ++ detailOf.filterNot(d => paved.contains(d._2)).map(_._1); f <- 0 until 4) {
       // The deck's plates are two cells across, its four frames a plate's quarters (Tile.variantAt):
       // only a quarter's outer corner is the deck's margin, its others the plate's middle, a shade off
       // it. What spills over a deck cell's edge is the margin's colour.

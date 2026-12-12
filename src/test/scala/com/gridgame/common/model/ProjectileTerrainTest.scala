@@ -81,7 +81,7 @@ class ProjectileTerrainTest {
       world.setTile(4, 3, tile)
       // what lies level with the ground: water, the volcano's lava, the Tangle's black water and the Aerie's cloud
       val flat = tile == Tile.Water || tile == Tile.DeepWater || tile == Tile.Lava || tile == Tile.Blackwater || tile == Tile.Cloud ||
-        tile == Tile.Coolant
+        tile == Tile.Coolant || tile == Tile.Aether
       assertEquals(tile.name, !tile.walkable && !flat, proj(4f, 3f, 1f, 0f).hitsTerrain(world))
     }
   }

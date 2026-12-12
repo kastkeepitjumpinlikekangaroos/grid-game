@@ -59,6 +59,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 11 => drawJungleBg()
       case 12 => drawCloudsBg()
       case 13 => drawBlossomBg()
+      case 14 => drawArcaneBg()
       case _ => drawSkyBg()
     }
   }
@@ -667,6 +668,83 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     // the warm haze the sunset leaves lying in the hollows
     shapeBatch.fillRectGradient(0f, h * 0.72f, w, h * 0.28f, 0.95f, 0.50f, 0.25f, 0f, 0.95f, 0.50f, 0.25f, 0f,
       0.95f, 0.50f, 0.25f, 0.12f, 0.95f, 0.50f, 0.25f, 0.12f)
+  }
+
+  /** The Arcanum's violet twilight (plans/mmo-bigger-world-zone-arcanum.md): indigo overhead through violet to a band of
+    * rose gold at the horizon, stars in the indigo, two ribbons of the aether's light across it (an aurora, pale cyan and
+    * violet, drifting slowly), and shards of the broken country floating in it at three depths, dark violet rock lit
+    * along its top with the aether's glow under each, the near ones bigger and lower, bobbing a little. Its motes rising
+    * are the weather. */
+  private def drawArcaneBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.42f, w, 0.09f, 0.07f, 0.25f, 0.30f, 0.18f, 0.52f)
+    verticalGradient(h * 0.42f, h * 0.64f, w, 0.30f, 0.18f, 0.52f, 0.84f, 0.52f, 0.58f)
+    verticalGradient(h * 0.64f, h, w, 0.84f, 0.52f, 0.58f, 0.26f, 0.18f, 0.44f)
+    val px = (camOffX * 0.02).toFloat
+    var i = 0
+    while (i < 60) {
+      val sx = (((hash(i * 3 + 5100).toFloat * w + px * 0.15f) % w) + w) % w
+      val sy = hash(i * 3 + 5101).toFloat * h * 0.40f
+      val tw = (0.55 + 0.45 * Math.sin(animationTick * (0.02 + hash(i * 3 + 5102) * 0.03) + i)).toFloat
+      val sr = 0.6f + hash(i * 3 + 5103).toFloat * 0.9f
+      shapeBatch.fillOval(sx, sy, sr, sr, 0.92f, 0.90f, 1f, 0.30f + 0.45f * tw, 8)
+      i += 1
+    }
+    // the aurora: two ribbons of soft light along slow waves, drifting
+    shapeBatch.setAdditiveBlend(true)
+    var band = 0
+    while (band < 2) {
+      var k = 0
+      while (k <= 20) {
+        val x = k * w / 20f + px * 0.3f
+        val y = h * (0.14f + 0.10f * band) + Math.sin(k * 0.55 + animationTick * 0.004 + band * 2.1).toFloat * h * 0.045f
+        if (band == 0) shapeBatch.fillOvalSoft(x, y, w / 13f, h * 0.034f, 0.30f, 0.80f, 0.95f, 0.13f, 0f, 20)
+        else shapeBatch.fillOvalSoft(x, y, w / 15f, h * 0.026f, 0.55f, 0.38f, 0.95f, 0.11f, 0f, 20)
+        k += 1
+      }
+      band += 1
+    }
+    shapeBatch.setAdditiveBlend(false)
+    // the shards floating at three depths, far to near
+    var depth = 0
+    while (depth < 3) {
+      val n = 6 - depth
+      val par = 0.3f + 0.45f * depth
+      val dark = 0.16f + 0.05f * depth
+      var j = 0
+      while (j < n) {
+        val seed = 5200 + depth * 40 + j * 4
+        val x = (((hash(seed).toFloat * w + px * par) % (w + 120f)) + w + 120f) % (w + 120f) - 60f
+        val bob = Math.sin(animationTick * 0.01 + j * 1.7 + depth).toFloat * (2f + depth * 1.5f)
+        val y = h * (0.50f + 0.11f * depth) + hash(seed + 1).toFloat * h * 0.06f + bob
+        val s = (12f + 13f * depth) * (0.7f + 0.6f * hash(seed + 2).toFloat)
+        shapeBatch.setAdditiveBlend(true)
+        shapeBatch.fillOvalSoft(x, y + s * 0.55f, s * 1.5f, s * 0.55f, 0.35f, 0.75f, 1f, 0.16f, 0f, 20)
+        shapeBatch.setAdditiveBlend(false)
+        // an upturned wedge of rock: a flat top a little tilted, a point beneath
+        val tilt = (hash(seed + 3).toFloat - 0.5f) * s * 0.3f
+        _fxXs(0) = x - s; _fxYs(0) = y - tilt
+        _fxXs(1) = x + s; _fxYs(1) = y + tilt
+        _fxXs(2) = x + s * 0.55f; _fxYs(2) = y + s * 0.55f
+        _fxXs(3) = x + s * 0.1f; _fxYs(3) = y + s * 1.15f
+        _fxXs(4) = x - s * 0.5f; _fxYs(4) = y + s * 0.6f
+        shapeBatch.fillPolygon(_fxXs, _fxYs, 5, dark * 0.6f, dark * 0.5f, dark * 1.3f, 1f)
+        _fxXs(0) = x - s * 0.88f; _fxYs(0) = y - tilt * 0.88f + 1f
+        _fxXs(1) = x + s * 0.9f; _fxYs(1) = y + tilt * 0.9f + 1f
+        _fxXs(2) = x + s * 0.45f; _fxYs(2) = y + s * 0.5f
+        _fxXs(3) = x + s * 0.08f; _fxYs(3) = y + s * 1.0f
+        _fxXs(4) = x - s * 0.42f; _fxYs(4) = y + s * 0.52f
+        shapeBatch.fillPolygon(_fxXs, _fxYs, 5, dark, dark * 0.85f, dark * 1.9f, 1f)
+        // its top, lit by the twilight, a tuft of violet grass on it
+        shapeBatch.strokeLine(x - s * 0.95f, y - tilt * 0.95f, x + s * 0.95f, y + tilt * 0.95f, 2.2f + depth * 0.6f,
+          0.46f, 0.40f, 0.72f, 1f)
+        j += 1
+      }
+      depth += 1
+    }
+    // the haze the aether casts up into the low sky
+    shapeBatch.fillRectGradient(0f, h * 0.74f, w, h * 0.26f, 0.40f, 0.72f, 0.95f, 0f, 0.40f, 0.72f, 0.95f, 0f,
+      0.40f, 0.72f, 0.95f, 0.12f, 0.40f, 0.72f, 0.95f, 0.12f)
   }
 
   /** The Tangle's jungle (plans/mmo-zones-3-tangle.md): no sky in it at all, a green-gold haze under the

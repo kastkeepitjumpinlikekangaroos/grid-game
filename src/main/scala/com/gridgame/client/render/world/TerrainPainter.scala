@@ -450,6 +450,25 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
               val pulse = (0.85 + 0.15 * Math.sin(animationTick * 0.04 + wx * 0.9 + wy * 1.3)).toFloat
               lightSystem.addLight(sx, sy, 96f, 0.57f, 0.91f, 0.28f, 0.22f * pulse)
             }
+          } else if (tid == 142) { // Aether
+            // The Arcanum's chasms of raw magic: lit as lava is but fainter and further apart, a light to every fifth cell
+            // each way in its pale cyan going violet: a chasm is hundreds of cells, and the shards' edges over it are
+            // what the light is for
+            if (wx % 5 == 0 && wy % 5 == 0) {
+              val pulse = (0.84 + 0.16 * Math.sin(animationTick * 0.03 + wx * 0.7 + wy * 1.1)).toFloat
+              lightSystem.addLight(sx, sy, 120f, 0.6f, 0.78f, 1f, 0.16f * pulse)
+            }
+          } else if (cellTile eq Tile.RuneStone) {
+            // the Arcanum's rune stones, its road lights: a pool of the runes' cyan from halfway up the stone, breathing
+            // slowly, each in its own time
+            val glow = (0.9 + 0.1 * Math.sin(animationTick * 0.045 + wx * 1.7 + wy * 1.1)).toFloat
+            lightSystem.addLight(sx, sy - 18f, 86f, 0.45f, 0.9f, 1f, 0.38f * glow)
+          } else if (cellTile eq Tile.Alembic) {
+            // an alchemist's glassware in the Arcanum's marsh: its brew's light, green or violet as its variant's brew is,
+            // bubbling a little, each in its own time
+            val bubble = (0.88 + 0.12 * Math.sin(animationTick * 0.11 + wx * 2.2 + wy * 1.4)).toFloat
+            if ((cellTile.variantAt(wx, wy) & 1) == 0) lightSystem.addLight(sx, sy - 14f, 74f, 0.62f, 1f, 0.55f, 0.36f * bubble)
+            else lightSystem.addLight(sx, sy - 14f, 74f, 0.78f, 0.56f, 1f, 0.36f * bubble)
           } else if (cellTile eq Tile.NeonSign) {
             // the Metropolis's neon signs: a pool of the sign's own colour (its variant's, as its panel is: magenta,
             // cyan, amber, green) from the panel 22 units up, humming a little, each in its own time

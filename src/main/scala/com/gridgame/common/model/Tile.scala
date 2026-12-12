@@ -1473,6 +1473,103 @@ object Tile {
     val color = 0xFF8C8A96 // Worked stone
   }
 
+  // The Arcanum's (plans/mmo-bigger-world-zone-arcanum.md; scripts/generate_tiles.py, *The Arcanum*): a mages' country in
+  // a violet twilight, broken into shards over chasms of aether. Its violet grass and the motes of light in it, the
+  // aether, the standing stones cut with glowing runes that light its roads and stand in rows in its fields, the
+  // library's fallen shelves and the pages blown over its paving, the alchemists' glassware and the heights' brass.
+
+  /** The Arcanum's grass: short turf in a blue violet, quiet, a soft lay or two. A layer of its own in [[GroundEdges]], on
+    * top of them all: it spills over every other ground, as the Hollow's autumn grass does. */
+  case object Gloam extends Tile {
+    val id = 140
+    val name = "gloam"
+    val walkable = true
+    val color = 0xFF7C70B8 // Gloam violet
+  }
+
+  /** Gloam with motes of pale light caught in it and now and then a rune scratched in the turf: a detail of [[Gloam]],
+    * its colour to its edge. The rune is one cell in eleven, scattered (`Tile.oneIn`), so a field of it is no lattice, and
+    * the three motes a third each of the rest. */
+  case object Glimmer extends Tile {
+    val id = 141
+    val name = "glimmer"
+    val walkable = true
+    val color = 0xFF8578C2 // Gloam with motes in it
+    override def variantAt(x: Int, y: Int): Int =
+      if (Tile.oneIn(x, y, 11)) 3 else Tile.scatteredOf(x, y, 3)
+  }
+
+  /** Raw magic lying in the Arcanum's chasms: deep violet, pale cyan swirls turning slowly in it and specks of light,
+    * flown over as water is (nobody stands on it). The zone's sea. A layer of its own in [[GroundEdges]], with the pools
+    * over the coolant's, carrying a soft cyan glow where anything meets it; lit here and there as lava is. */
+  case object Aether extends Tile {
+    val id = 142
+    val name = "aether"
+    val walkable = false
+    override val form: TileForm = TileForm.Pool
+    override val stopsProjectiles: Boolean = false
+    val color = 0xFF3E3478 // Aether's deep
+  }
+
+  /** A standing stone of grey-violet rock, runes cut down its face glowing cyan, which lights the ground round it in the
+    * game: the Arcanum's road light, and what its rune fields set out in long rows. Tall, broad, leaning or a pair; set
+    * out at even steps, so its variant is scattered. */
+  case object RuneStone extends Tile {
+    val id = 143
+    val name = "rune_stone"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Gloam
+    val color = 0xFF706888 // Rune-cut stone
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A library's shelf of books, as tall as a character: full and upright, leaning with its books spilling, fallen on its
+    * back, or a heap of books by a lectern. The Arcanum's library ruins are full of them. */
+  case object Bookshelf extends Tile {
+    val id = 144
+    val name = "bookshelf"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFF784A2C // Shelf wood
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Flagstones with a few loose pages blown over them and now and then a fallen book: a detail of [[Stone]], its colour
+    * to its edge. */
+  case object Pages extends Tile {
+    val id = 145
+    val name = "pages"
+    val walkable = true
+    val color = 0xFFAEA79A // Flagstones under pages
+  }
+
+  /** An alchemist's glassware: a retort on a brass stand over a burner, a flask bubbling over a flame, a still's coil, a
+    * rack of vials; its brew lit green and violet, which lights the ground round it in the game. The Arcanum's alembic
+    * marsh. Set out here and there, so its variant is scattered. */
+  case object Alembic extends Tile {
+    val id = 146
+    val name = "alembic"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Marsh
+    val color = 0xFFA0E896 // Its brew
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The observatory heights' brass: a telescope on its tripod, an armillary sphere, a sundial on a plinth, a small domed
+    * housing with its slit open. Set out here and there, so its variant is scattered. */
+  case object Telescope extends Tile {
+    val id = 147
+    val name = "telescope"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFD6AA48 // Brass
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1491,17 +1588,21 @@ object Tile {
     Cloud, Slate, StarPaving, Nest, LightningRod,
     Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks,
     Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant,
-    Footing
+    Footing,
+    Gloam, Glimmer, Aether, RuneStone, Bookshelf, Pages, Alembic, Telescope
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of
     * either, for tiles a map sets out at even steps. */
   def scatteredAt(x: Int, y: Int): Int = scattered(x, y)
 
-  private def scattered(x: Int, y: Int): Int = {
+  private def scattered(x: Int, y: Int): Int = scatteredOf(x, y, 4)
+
+  /** [[scattered]]'s hash, one of `n` (the Arcanum's glimmer picks one of its three motes by it). */
+  private def scatteredOf(x: Int, y: Int, n: Int): Int = {
     var h = x * 73856093 ^ y * 19349663
     h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15
-    (h & 0x7FFFFFFF) % 4
+    (h & 0x7FFFFFFF) % n
   }
 
   /** Whether cell (x, y) is one of one cell in `n`, by a hash of its own (not [[scattered]]'s): for a detail a

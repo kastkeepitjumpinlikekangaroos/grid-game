@@ -286,6 +286,8 @@ object DisplayFont {
     val Brass: Face = of("#fff8e2", "#f2c14e", "#c8842a", "#0c1636")
     val Blossom: Face = of("#fff4f7", "#f6b7c8", "#e06b8e", "#141a30")
     val Neon: Face = of("#f2fdff", "#5fe9f7", "#ff3fa4", "#120a2a")
+    // the Arcanum's: lilac going to gold, an indigo ink
+    val Arcane: Face = of("#f6f2ff", "#cdb6ff", "#f0b84a", "#140a34")
   }
 
   /**

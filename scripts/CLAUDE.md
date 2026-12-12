@@ -41,7 +41,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 139 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 148 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -550,6 +550,35 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     acid-green in slow swirls, a bubble rising. It has a layer of its own, a pool's, under the pavings, with a
     pale acid foam where anything meets it; the game lights it as lava is but a light to every third cell
     (`TerrainPainter`), and `map_audit.POOLS` counts it as water.
+- **The Arcanum's tiles** (140-147, 2026-12-12: the first zone added to the world four times as wide, a mages' country
+  in a violet twilight broken into shards over chasms of aether; plans/mmo-bigger-world-zone-arcanum.md), drawn to the
+  sprite quality pass's kits from the first and judged in the atlas and then in the game. Adding them moved nothing: the
+  140 columns before them and the rock's pieces after them are the same pixels as the last commit's atlas, and no name
+  of the module's is bound twice (its first `RUNE_HOT` was the gatehouse's, and would have repainted every gate's runes:
+  it is `RUNE_WHITE`; the rest are `GLOAM_*`, `MOTE*`, `AETHER_*`, `RUNE_ROCK`, `RUNE_GLOW`, `SHELF_WOOD`, `BOOK_SPINES`,
+  `PAGE`, `ALEMBIC_*` and `INSTRUMENT_BRASS`). What reads from a screen away is the violet ground, the pale paving and
+  the cyan light of the runes and the aether.
+  - **`gloam`** (140) is the Arcanum's grass, short turf in a blue violet to its edge, lays and two or three clumps of
+    deeper blades with their shadows, as quiet as the grass. It has a layer of its own (`GroundEdges`), on top of every
+    other. **`glimmer`** (141) is a detail of it (`detailOf`, its colour to its edge): motes of pale cyan caught in the
+    turf, three variants of them a third each, and **a rune scratched in the turf one cell in eleven**
+    (`Tile.Glimmer.variantAt`, `Tile.oneIn` and `Tile.scatteredOf`, which `tile_gallery.py` mirrors; `TileTest` holds
+    the shares).
+  - **`aether`** (142) is the chasms' raw magic, a pool flown over as water is, in four frames of an animation: two
+    ribbons of pale cyan and violet light drifting and curling over their own shade, specks coming and going, nothing that
+    stays put. A layer of its own, a pool's, over the coolant, glowing where anything meets it; the game lights it here
+    and there (`TerrainPainter`), and `map_audit.POOLS` counts it as water.
+  - **`rune_stone`** (143), a prop on gloam: a standing stone of grey violet in a few facets, runes cut down its lit face
+    glowing cyan and the light pooled at its foot (tall, broad, leaning, a pair), by `Tile.scattered`; the land's light
+    and its roads' (the game lights the ground round it cyan).
+  - **`bookshelf`** (144), a prop on flagstones: a shelf of dark wood corner on, its books' spines in six colours;
+    leaning on a stone, fallen on its back, or a heap of books by a lectern. **`pages`** (145) is flagstones with loose
+    pages blown over them, a detail of the flagstones (`detailOf`), a fallen book on one.
+  - **`alembic`** (146), a prop on marsh: glassware on a brass stand (a retort over a burner, a flask on a tripod, a
+    still dripping into a jar, a rack of vials), its brew green or violet, a wisp of vapour over it drawn after the ring;
+    the game lights the ground round it by its brew.
+  - **`telescope`** (147), a prop on flagstones: the stargazers' brass (a telescope on a tripod, an armillary sphere, a
+    sundial on a plinth with its gnomon's shadow, a copper dome with its slit open).
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a

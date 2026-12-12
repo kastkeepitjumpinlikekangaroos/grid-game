@@ -89,6 +89,13 @@ object Backgrounds {
     r = 0.70f, g = 0.92f, gSpan = 0.08f, b = 0.34f, alpha = 0.55f, alphaNear = 0.35f, size = 0.9f, sizeNear = 0.8f,
     additive = true, shrink = true, soft = true)
 
+  /** Motes: a few a second over the Arcanum, the aether's light coming up off the ground, pale cyan going to violet
+    * (their green a draw), rising slowly and going out: the fireflies' weather, slower, higher and another colour. */
+  val Motes: Weather = Weather(perSecond = 5f, padX = 30f, yFrom = 0.25f, ySpan = 0.75f, yOff = 0f,
+    vxFrom = -2f, vxSpan = 4f, vy = -5f, vyNear = -4f, lifeFrom = 3.0f, lifeSpan = 2.6f,
+    r = 0.62f, g = 0.62f, gSpan = 0.30f, b = 1f, alpha = 0.5f, alphaNear = 0.35f, size = 0.85f, sizeNear = 0.8f,
+    additive = true, shrink = true, soft = true)
+
   /**
    * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
    * `ambient` the light everything is lit by before any light of its own (the composite multiplies it by
@@ -132,10 +139,13 @@ object Backgrounds {
   val Clouds = new Background("clouds", 12, Bright, 0.625f, Face.Brass, null, cloudShadows = true)
   // the Shogunate's spring sky, as bright as the sky's, its cherry petals falling (plans/mmo-zones-5-shogunate.md)
   val Blossom = new Background("blossom", 13, Bright, 0.625f, Face.Blossom, Petals, cloudShadows = true)
+  // the Arcanum's violet twilight (plans/mmo-bigger-world-zone-arcanum.md): a dark scene its rune stones and its aether
+  // light, but bright enough to read every figure, between the dusk's and the day's; motes of the aether rise
+  val Arcane = new Background("arcane", 14, Lit, 0.60f, Face.Arcane, Motes)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle, Clouds, Blossom)
+    Jungle, Clouds, Blossom, Arcane)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

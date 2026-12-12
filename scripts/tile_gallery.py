@@ -51,7 +51,7 @@ PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8
                85: 23, 87: 21, 88: 6, 89: 3, 90: 21, 91: 3, 92: 21,
                97: 22, 98: 22, 99: 22, 100: 95, 101: 95, 102: 95, 103: 95, 104: 95, 105: 95,
                109: 106, 112: 23, 114: 23, 117: 23, 121: 21, 122: 3, 127: 3, 128: 3,
-               134: 131, 135: 131, 136: 16}
+               134: 131, 135: 131, 136: 16, 143: 140, 144: 3, 146: 23, 147: 3}
 
 
 def _font(size):
@@ -66,16 +66,16 @@ def _font(size):
 # Props a map sets out in rows, which pick their variant by Tile.scattered
 SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
              97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117, 118, 121, 122, 123, 127, 128,
-             134, 135, 136, 137}   # (113, 115 and 120 pick theirs below)
+             134, 135, 136, 137, 143, 144, 146, 147}   # (113, 115, 120 and 141 pick theirs below)
 
 
-def scattered(x, y):
-    """Tile.scattered: a variant that doesn't repeat along a row or a column (Int arithmetic)."""
+def scattered(x, y, n=4):
+    """Tile.scattered (Tile.scatteredOf with n): a variant that doesn't repeat along a row or a column (Int arithmetic)."""
     h = ((x * 73856093) ^ (y * 19349663)) & 0xFFFFFFFF
     h ^= h >> 13
     h = (h * 0x5bd1e995) & 0xFFFFFFFF
     h ^= h >> 15
-    return (h & 0x7FFFFFFF) % 4
+    return (h & 0x7FFFFFFF) % n
 
 
 def one_in(x, y, n):
@@ -100,6 +100,8 @@ def variant_at(tid, x, y):
         return scattered(x, y) & 2
     if tid == 120:   # the star paving: a constellation (2, 3) one flag in three, else plain (0, 1)
         return 2 + (scattered(x, y) & 1) if one_in(x, y, 3) else scattered(x, y) & 1
+    if tid == 141:   # the Arcanum's glimmer: its rune (3) one cell in eleven, else motes (0 to 2)
+        return 3 if one_in(x, y, 11) else scattered(x, y, 3)
     if tid == 16:    # the deck: a quarter of a plate two cells across (Tile.Circuit.variantAt)
         return (x & 1) + 2 * (y & 1)
     if FORMS.get(tid) == gt.GROUND or tid == 17:   # every ground, and open space's skies: scattered

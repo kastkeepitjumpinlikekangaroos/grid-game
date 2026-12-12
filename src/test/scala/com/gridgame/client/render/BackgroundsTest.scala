@@ -32,7 +32,7 @@ class BackgroundsTest {
     assertEquals(Set("sky", "snow", "sea", "desert", "jungle", "clouds", "blossom"), named(Backgrounds.Bright))
     // (the city by night in the old ACES grade, which no map used, until it was the Metropolis's sky: a zone's light
     // is mixed with its neighbours' at a gate, which the tone map can't be)
-    assertEquals(Set("space", "volcano", "night", "indoors", "dusk", "cityscape"), named(Backgrounds.Lit))
+    assertEquals(Set("space", "volcano", "night", "indoors", "dusk", "cityscape", "arcane"), named(Backgrounds.Lit))
     assertEquals(Set("ocean"), named(Backgrounds.Toned))
     // The ambient light LightSystem.ambientFor gave each
     assertEquals(Map("space" -> 0.55f, "ocean" -> 0.50f, "sky" -> 0.625f, "snow" -> 0.625f, "sea" -> 0.625f,
@@ -40,18 +40,22 @@ class BackgroundsTest {
       // and each added since (the Hollow's dusk: a shade lighter than the night, its ground warm; the Tangle's
       // jungle a shade under the sky's: day, under the canopy; the Aerie's sky above the cloud, the sky's own; the
       // Shogunate's spring, the sky's own too; the Metropolis's city by night, between the night's and the volcano's)
-      "dusk" -> 0.56f, "jungle" -> 0.58f, "clouds" -> 0.625f, "blossom" -> 0.625f, "cityscape" -> 0.50f),
+      "dusk" -> 0.56f, "jungle" -> 0.58f, "clouds" -> 0.625f, "blossom" -> 0.625f, "cityscape" -> 0.50f,
+      // and the Arcanum's violet twilight, lit by its runes and its aether, between the dusk's and the day's
+      "arcane" -> 0.60f),
       Backgrounds.all.map(b => b.name -> b.ambient).toMap)
     // The HUD's colours for a region of each (RegionPainter.faceOf)
     assertEquals(Map("volcano" -> Face.Ember, "night" -> Face.Violet, "sea" -> Face.Sky, "space" -> Face.Sky, "snow" -> Face.Dusk,
       "desert" -> Face.Gold, "indoors" -> Face.Gold, "sky" -> Face.Leaf, "ocean" -> Face.Leaf,
-      "dusk" -> Face.Pumpkin, "jungle" -> Face.Jungle, "clouds" -> Face.Brass, "blossom" -> Face.Blossom, "cityscape" -> Face.Neon),
+      "dusk" -> Face.Pumpkin, "jungle" -> Face.Jungle, "clouds" -> Face.Brass, "blossom" -> Face.Blossom, "cityscape" -> Face.Neon,
+      "arcane" -> Face.Arcane),
       Backgrounds.all.map(b => b.name -> b.face).toMap)
     // Snow falls over a snowy map, embers rise over a volcano, leaves fall in the Hollow's dusk, fireflies
     // drift under the Tangle's canopy, petals come down in the Shogunate's spring and it rains on the Metropolis, and
     // nothing else falls anywhere
     assertEquals(Map("snow" -> Backgrounds.Snowfall, "volcano" -> Backgrounds.Embers, "dusk" -> Backgrounds.Leaves,
-      "jungle" -> Backgrounds.Fireflies, "blossom" -> Backgrounds.Petals, "cityscape" -> Backgrounds.Rain),
+      "jungle" -> Backgrounds.Fireflies, "blossom" -> Backgrounds.Petals, "cityscape" -> Backgrounds.Rain,
+      "arcane" -> Backgrounds.Motes),
       Backgrounds.all.filter(_.weather != null).map(b => b.name -> b.weather).toMap)
     // Fireflies are the embers' kind of weather, slower: dots, glowing, rising a little and going out, fewer
     assertEquals(ParticleSystem.KIND_AUTO, Backgrounds.Fireflies.kind)
@@ -83,6 +87,14 @@ class BackgroundsTest {
     assertTrue("and fainter", rain.alpha + rain.alphaNear < Backgrounds.Snowfall.alpha)
     assertTrue("thirty or so a second", rain.perSecond >= 25f && rain.perSecond <= 35f)
     assertFalse("never added as light", rain.additive)
+    // The Arcanum's motes are the fireflies' kind of weather: dots of light rising and going out, slower than embers,
+    // pale cyan to violet (their green a draw), a few a second
+    val motes = Backgrounds.Motes
+    assertEquals(ParticleSystem.KIND_AUTO, motes.kind)
+    assertTrue("they rise, slower than embers", motes.vy < 0f && motes.vy > Backgrounds.Embers.vy)
+    assertTrue("glowing, and going out", motes.additive && motes.shrink)
+    assertTrue("a few a second", motes.perSecond < Backgrounds.Embers.perSecond)
+    assertTrue("pale cyan going violet", motes.b >= motes.r && motes.b >= motes.g && motes.gSpan > 0f)
   }
 
   @Test def everySkyOfTheMmosWorldIsDrawnWithoutTheToneMap(): Unit = {

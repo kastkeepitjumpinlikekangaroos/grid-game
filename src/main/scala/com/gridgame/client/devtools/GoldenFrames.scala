@@ -683,6 +683,9 @@ object GoldenFrames {
     // The Shogunate's spring sky over the meadow's grass (no lobby map has the Shogunate's tiles); its petals fall,
     // which a stopped clock shows none of
     Scene("edge_blossom", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("blossom")),
+    // The Arcanum's violet twilight over the meadow's grass (no lobby map has the Arcanum's tiles); its motes rise only on
+    // a clock that moves, so none here
+    Scene("edge_arcane", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("arcane")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach

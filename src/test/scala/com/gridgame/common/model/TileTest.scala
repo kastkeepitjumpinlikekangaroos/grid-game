@@ -198,11 +198,15 @@ class TileTest {
     val parrots = share(parrot)
     val stars = has(Tile.StarPaving, Set(2, 3)) _
     val constellations = share(stars)
+    val rune = has(Tile.Glimmer, Set(3)) _
+    val runes = share(rune)
+    assertTrue(s"a rune in the Arcanum's glimmer about one cell in eleven ($runes)", runes > 0.06 && runes < 0.13)
     assertTrue(s"the black water's pads are about one cell in twelve ($pads)", pads > 0.05 && pads < 0.12)
     assertTrue(s"its lotuses about one in forty-eight ($lotuses)", lotuses > 0.01 && lotuses < 0.035)
     assertTrue(s"a great tree's parrot about one in sixteen ($parrots)", parrots > 0.03 && parrots < 0.09)
     assertTrue(s"a constellation on about one flag in three ($constellations)", constellations > 0.27 && constellations < 0.40)
-    for ((what, at, p) <- Seq(("a pad", pad, pads), ("a parrot", parrot, parrots), ("a constellation", stars, constellations));
+    for ((what, at, p) <- Seq(("a pad", pad, pads), ("a parrot", parrot, parrots), ("a constellation", stars, constellations),
+                              ("a rune", rune, runes));
          (dx, dy) <- Seq((1, 0), (0, 1), (1, 1), (2, 0), (4, 0), (0, 4), (4, 4), (8, 0))) {
       var one = 0
       var both = 0
@@ -231,7 +235,12 @@ class TileTest {
       val cells = (n * n).toDouble
       assertTrue(s"${t.name}: the same a step down the screen in ${down / cells} of cells", down / cells < 0.32)
       assertTrue(s"${t.name}: the same a step along a row in ${along / cells} of cells", along / cells < 0.32)
-      for (v <- 0 until 4) assertTrue(s"${t.name}: variant $v on ${counts(v) / cells}", counts(v) / cells > 0.2 && counts(v) / cells < 0.3)
+      if (t eq Tile.Glimmer) {
+        // (the Arcanum's glimmer: its rune one cell in eleven, its three motes a third each of the rest)
+        assertTrue(s"glimmer: its rune on ${counts(3) / cells}", counts(3) / cells > 0.06 && counts(3) / cells < 0.13)
+        for (v <- 0 until 3) assertTrue(s"glimmer: mote $v on ${counts(v) / cells}", counts(v) / cells > 0.26 && counts(v) / cells < 0.35)
+      } else
+        for (v <- 0 until 4) assertTrue(s"${t.name}: variant $v on ${counts(v) / cells}", counts(v) / cells > 0.2 && counts(v) / cells < 0.3)
     }
     // and a town's walls still show their four faces in turn along a wall
     for (x <- 0 until 8) assertEquals(Set(0, 1, 2, 3), (x until x + 4).map(Tile.House.variantAt(_, 5)).toSet)

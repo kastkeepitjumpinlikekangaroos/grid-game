@@ -114,6 +114,12 @@ ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLAN
 # what a landmark of the MMO's wonders stands on: a cell nobody walks or shoots through, with nothing of its own
 # drawn on it (the landmark's art is drawn over it: generate_landmarks.py)
 FOOTING = 139
+# the Arcanum's (the MMO's mages' country in a violet twilight, plans/mmo-bigger-world-zone-arcanum.md): its violet
+# grass, gloam (a ground with a layer of its own), the gloam with motes of light in it (a detail of the gloam), the
+# aether in its chasms (a pool, flown over, lit: the sea of the zone), a standing stone cut with glowing runes (lit),
+# a library's shelf of books, flagstones strewn with loose pages (a detail of flagstones), an alchemist's glassware
+# (lit) and the heights' brass instruments
+GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE = 140, 141, 142, 143, 144, 145, 146, 147
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1480,7 +1486,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # paler, the signs magenta, the vending machine's pale light, a rack teal-black, a container red,
                    # the coolant acid green
                    ASPHALT: (35, 42, 59), TOWER_WALL: (52, 58, 84), ROOFTOP: (84, 90, 112), NEON_SIGN: (255, 63, 164),
-                   VENDING: (220, 236, 255), SERVER_RACK: (30, 52, 60), CONTAINER: (200, 70, 60), COOLANT: (146, 232, 72)}
+                   VENDING: (220, 236, 255), SERVER_RACK: (30, 52, 60), CONTAINER: (200, 70, 60), COOLANT: (146, 232, 72),
+                   # the Arcanum's: its grass violet, the glimmer a shade paler, the aether a deep violet, a rune stone
+                   # grey-violet, a shelf's wood, the pages' flagstones paler, the glassware green, the brass
+                   GLOAM: (124, 112, 184), GLIMMER: (140, 132, 200), AETHER: (62, 52, 120), RUNE_STONE: (112, 104, 140),
+                   BOOKSHELF: (120, 74, 44), PAGES: (214, 206, 190), ALEMBIC: (160, 232, 150), TELESCOPE: (214, 170, 72)}
 
 
 def preview(m, out):

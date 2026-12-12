@@ -8074,6 +8074,343 @@ def _coolant(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Arcanum (140-147; plans/mmo-bigger-world-zone-arcanum.md): a mages' country in a violet twilight, broken into
+# shards over chasms of aether. Its violet grass, gloam, and the motes of light caught in it (a detail of it, its colour
+# to the edge); the aether in its chasms, raw magic swirling (a pool, lit); the standing stones cut with runes that glow,
+# which light its roads and stand in its fields; the library's shelves of books, and the pages blown over its
+# flagstones (a detail of them); the alchemists' glassware, lit by its brew; the stargazers' brass. The grade it is
+# drawn under (`arcane`) is a twilight: what reads there is the violet ground, the pale paving and the cyan light of
+# the runes and the aether.
+# ---------------------------------------------------------------------------
+
+GLOAM = (124, 112, 184)          # Tile.Gloam.color, its layer's in GroundEdges
+GLOAM_BLADE = (98, 86, 160)      # its clumps, a shade deeper and bluer
+MOTE = (176, 244, 255)           # a mote of the aether's light, pale cyan
+MOTE_GLOW = (120, 214, 246)
+AETHER_DEEP = (62, 52, 120)      # Tile.Aether.color, its layer's in GroundEdges
+AETHER_SWIRL = (118, 206, 240)
+AETHER_VIOLET = (156, 118, 232)
+AETHER_HOT = (226, 252, 255)
+RUNE_ROCK = (122, 114, 152)      # a rune stone's grey violet
+RUNE_GLOW = (110, 230, 255)
+RUNE_WHITE = (232, 254, 255)
+SHELF_WOOD = (128, 82, 52)
+BOOK_SPINES = ((178, 52, 58), (54, 92, 168), (60, 132, 84), (196, 150, 64), (120, 64, 140), (150, 96, 60))
+PAGE = (240, 232, 212)
+ALEMBIC_GLASS = (196, 232, 236)
+ALEMBIC_BREW = (160, 232, 150)
+ALEMBIC_VIOLET = (190, 140, 250)
+INSTRUMENT_BRASS = (214, 170, 72)
+
+
+def _gloam(d, f, r):
+    """The Arcanum's grass: short turf in a blue violet to its edge, a lay of it lit and one a shade deeper, two or three
+    clumps of its blades in a deeper violet, each with its shadow. As quiet as the grass: everything has to read on it."""
+    ground_fill(d, GLOAM)
+    _lays(d, r, GLOAM, 1, 1, lit_k=0.3, deep_k=0.3)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, (2, 3, 2, 2)[f], 6.0, 8.6, 1.8, gap=17.0, lim=0.86, taken=taken)):
+        _clump(d, x, y, GLOAM_BLADE, r.uniform(0.85, 1.05), r.uniform(-0.8, 0.8), (1, -1)[i % 2], back_k=0.55, front_k=0.25)
+
+
+def _mote(d, x, y, k=1.0):
+    """A mote of the aether's light caught in the grass: a soft ring of its glow, a pale bead, a white heart."""
+    Ell(x, y, 3.2 * k, 1.9 * k).draw(d, fill=MOTE_GLOW + (70,))
+    Ell(x, y, 1.6 * k, 1.1 * k).draw(d, fill=MOTE)
+    Ell(x - 0.3 * k, y - 0.2 * k, 0.7 * k, 0.5 * k).draw(d, fill=(255, 255, 255))
+
+
+def _glimmer(d, f, r):
+    """Gloam with the aether's light caught in it (a detail of the gloam, its colour to its edge): two or three motes of
+    pale cyan in the turf, a clump of its blades; and on one variant, which the game puts on one cell in eleven
+    (Tile.Glimmer), a rune scratched into the turf, glowing faintly."""
+    ground_fill(d, GLOAM)
+    _lays(d, r, GLOAM, 1, 0, lit_k=0.34)
+    taken = []
+    for i, (x, y) in enumerate(spots(r, 1, 6.0, 8.6, 1.8, gap=17.0, lim=0.84, taken=taken)):
+        _clump(d, x, y, GLOAM_BLADE, r.uniform(0.85, 1.0), r.uniform(-0.8, 0.8), (1, -1)[i % 2], back_k=0.55, front_k=0.25)
+    if f == 3:
+        x, y = CX + r.uniform(-4, 4), BASE_Y + r.uniform(-2, 2)
+        pts = [(x - 7, y - 1.0), (x - 2, y - 3.0), (x + 1, y + 2.0), (x + 7, y - 0.5)]
+        stroke(d, [(px + 0.5, py + 0.6) for (px, py) in pts], 1.4, shade(GLOAM, 1.2))
+        stroke(d, pts, 1.1, MOTE_GLOW)
+        stroke(d, [(x - 2, y - 3.0), (x - 3.0, y + 1.6)], 1.0, MOTE_GLOW)
+        stroke(d, pts, 0.45, MOTE)
+    for (x, y) in spots(r, (3, 2, 3, 1)[f], 3.4, 2.0, 2.0, gap=12.0, lim=0.82, taken=taken):
+        _mote(d, x, y, r.uniform(0.8, 1.1))
+
+
+def _aether(d, f, r):
+    """The aether in the Arcanum's chasms (Tile.Aether): raw magic, a deep violet to its edge (its layer's, GroundEdges),
+    four frames of an animation: two ribbons of pale cyan and violet light drifting and curling over their own shade,
+    and specks of light coming and going; lit here and there in the game, and a glow where anything meets it."""
+    ground_fill(d, AETHER_DEEP)
+    ribbons = spots(r, 2, 9.0, 3.0, 3.2, gap=17.0, lim=0.86, taken=[])
+    for i, (x, y) in enumerate(ribbons):
+        s = (f + i * 2) % 4
+        x2, y2 = x + (s - 1.5) * 1.0, y - (s - 1.5) * 0.45
+        w = 14.0
+        col = AETHER_SWIRL if i == 0 else AETHER_VIOLET
+        pts = [(x2 - w / 2.0 + w * j / 10.0, y2 + math.sin(j / 10.0 * math.pi * 2 + s * 0.7) * 1.1) for j in range(11)]
+        taper = [0.2 + 0.8 * math.sin(math.pi * j / 10.0) for j in range(11)]
+        Limb([(px, py + 1.0) for (px, py) in pts], [t * 1.0 for t in taper], cap=False).draw(d, fill=mix(AETHER_DEEP, col, 0.35))
+        Limb(pts, [t * 0.75 for t in taper], cap=False).draw(d, fill=col)
+        Limb(pts[3:8], [t * 0.28 for t in taper[3:8]], cap=False).draw(d, fill=AETHER_HOT)
+    for j, (x, y) in enumerate(spots(r, 3, 1.6, 1.2, 1.2, gap=9.0, lim=0.84, taken=list(ribbons))):
+        k = (0.6, 1.0, 0.75, 0.35)[(f + j) % 4]
+        Ell(x, y, 1.5 * k + 0.3, 1.0 * k + 0.2).draw(d, fill=mix(AETHER_DEEP, AETHER_HOT, 0.4 + 0.4 * k))
+        Ell(x, y, 0.6 * k + 0.1, 0.45 * k + 0.1).draw(d, fill=AETHER_HOT)
+
+
+def _runes_on(d, pts, k=1.0):
+    """Runes cut down a face and glowing: each a little mark of a few straight strokes, a cyan glow under it and a white
+    heart down its middle."""
+    shapes = ((-1.4, -1.6, 1.4, 1.6), (-1.4, 1.6, 1.4, -1.6), (0.0, -2.0, 0.0, 2.0), (-1.6, 0.0, 1.6, 0.0))
+    for (x, y, kind) in pts:
+        a = shapes[kind % 4]
+        b = shapes[(kind + 1) % 4]
+        for (x0, y0, x1, y1) in (a, (b[0] * 0.6, b[1] * 0.6 - 1.4, b[2] * 0.6, b[3] * 0.6 - 1.4)):
+            seg = [(x + x0 * k, y + y0 * k), (x + x1 * k, y + y1 * k)]
+            stroke(d, seg, 1.5 * k, RUNE_GLOW)
+            stroke(d, seg, 0.55 * k, RUNE_WHITE)
+
+
+def _rune_stone(d, f, r):
+    """A standing stone of the Arcanum, grey violet, in a few facets (`_facet_rock` made tall), runes cut down its lit face
+    and glowing cyan, the light pooled at its foot, which lights the ground round it in the game (TerrainPainter). A tall
+    one; a broad one; one leaning, chipped; a pair, the second short beside it."""
+    shadow(d, 40, 95.5, 15, 6)
+    lay = d.sub()
+    if f == 0:
+        _facet_rock(lay, 40, 95.0, 8.6, 56, RUNE_ROCK, 4301, lw=1.1, crack=False, top_k=0.5)
+        runes = [(37.0, 56, 0), (38.0, 66, 2), (37.0, 76, 1), (38.0, 86, 3)]
+    elif f == 1:
+        _facet_rock(lay, 40, 95.0, 12.0, 46, RUNE_ROCK, 4303, lw=1.1, crack=False, top_k=0.5)
+        runes = [(35.5, 62, 1), (36.5, 72, 3), (35.5, 82, 0), (43.0, 66, 2)]
+    elif f == 2:
+        _facet_rock(lay, 41, 95.0, 9.4, 50, RUNE_ROCK, 4305, lw=1.1, crack=True, top_k=0.5, lean=5.0)
+        runes = [(39.0, 64, 2), (38.0, 74, 0), (37.0, 84, 1)]
+    else:
+        _facet_rock(lay, 46, 95.5, 7.4, 30, shade(RUNE_ROCK, 0.2), 4307, lw=1.0, crack=False, top_k=0.5)
+        _facet_rock(lay, 35, 95.0, 8.2, 50, RUNE_ROCK, 4309, lw=1.1, crack=False, top_k=0.5)
+        runes = [(32.5, 60, 3), (33.5, 70, 1), (32.5, 80, 2), (45.5, 80, 0)]
+    _done(d, lay, ink(shade(RUNE_ROCK, 1.1)), 1.0, rim=0.7)
+    _warmth(d, 40, 92, 15, RUNE_GLOW, 0.55, 0.6)
+    _runes_on(d, runes)
+
+
+def _books(d, x0, x1, y_foot, h, r, lean=0.0):
+    """A row of books standing on a shelf from x0 to x1 with their feet on y_foot: spines of a few colours, a gap now
+    and then, one leaning; each a band lit down its left with a line of gilt across it."""
+    x = x0
+    while x < x1 - 1.0:
+        w = r.uniform(1.6, 2.6)
+        if r.random() < 0.12:
+            x += w * 0.8
+            continue
+        col = BOOK_SPINES[int(r.random() * len(BOOK_SPINES))]
+        hh = h * r.uniform(0.72, 1.0)
+        sk = lean if r.random() < 0.15 else 0.0
+        Poly([(x, y_foot), (x + w, y_foot), (x + w + sk, y_foot - hh), (x + sk, y_foot - hh)]).draw(d, fill=col)
+        stroke(d, [(x + 0.4, y_foot - 0.4), (x + 0.4 + sk, y_foot - hh + 0.4)], 0.5, lit(col, 0.6))
+        stroke(d, [(x + 0.2 + sk * 0.6, y_foot - hh * 0.62), (x + w - 0.2 + sk * 0.6, y_foot - hh * 0.62)], 0.45, (238, 206, 110))
+        x += w + 0.25
+
+
+def _bookshelf(d, f, r):
+    """A library's shelf of books, of dark wood corner on (`_vbox`), its four shelves on its left face full of spines;
+    leaning on a stone with its books spilling at its foot; fallen on its back, books strewn round it; or a heap of
+    books by a lectern with one open on it. The library's ruins are full of them."""
+    rr = random.Random(4401 + f)
+    shadow(d, 40, 95.5, 17, 6)
+    lay = d.sub()
+    if f in (0, 1):
+        tilt = 0.0 if f == 0 else 7.0
+        sub = lay.sub()
+        Tp, L, R = _vbox(sub, 0.30, 0.70, 0.40, 0.58, 0, 50, SHELF_WOOD, tones=(0.05, 1.4))
+        # the shelves on its left face (the one the camera sees most of), and the books on them
+        for k in range(4):
+            t0 = 0.1 + k * 0.215
+            a, b = L(0.06, t0), L(0.94, t0)
+            a2, b2 = L(0.06, t0 + 0.19), L(0.94, t0 + 0.19)
+            Poly([a, b, b2, a2]).draw(sub, fill=shade(SHELF_WOOD, 1.6))
+            _books(sub, a2[0] + 0.6, b2[0] - 0.6, (a2[1] + b2[1]) * 0.5 - 0.4, (a2[1] - a[1]) * 0.86, rr, lean=1.4)
+            stroke(sub, [a2, b2], 1.0, lit(SHELF_WOOD, 0.35))
+        if f == 1:
+            sub2 = lay.sub()
+            sub2._img.paste(sub._img.rotate(-tilt, resample=Image.BICUBIC, center=(40 * sub._s, 95 * sub._s)), (0, 0))
+            lay.merge(sub2)
+            for (bx, by, col, ang) in ((52, 94, BOOK_SPINES[0], 20), (55, 90, BOOK_SPINES[2], -30), (48, 96, BOOK_SPINES[3], 60)):
+                cel(lay, Poly(xform([(-3.6, -1.6), (3.6, -1.6), (3.6, 1.6), (-3.6, 1.6)], bx, by, ang)), col, sh=(0.4, 0.4), lw=0.5,
+                    line_color=ink(col))
+        else:
+            lay.merge(sub)
+    elif f == 2:
+        # fallen on its back: a long low box, its shelves seen from above, books strewn round it
+        Tp, L, R = _vbox(lay, 0.18, 0.82, 0.36, 0.66, 0, 9, SHELF_WOOD, tones=(0.1, 1.4))
+        for k in range(4):
+            a, b = Tp(0.08 + k * 0.23, 0.15), Tp(0.08 + k * 0.23, 0.85)
+            stroke(lay, [a, b], 1.2, shade(SHELF_WOOD, 1.2))
+        for (bx, by, col, ang) in ((24, 88, BOOK_SPINES[1], 30), (58, 94, BOOK_SPINES[4], -20), (30, 97, BOOK_SPINES[0], 80),
+                                   (52, 84, BOOK_SPINES[5], 10)):
+            cel(lay, Poly(xform([(-3.8, -1.7), (3.8, -1.7), (3.8, 1.7), (-3.8, 1.7)], bx, by, ang)), col, sh=(0.4, 0.4), lw=0.5,
+                line_color=ink(col))
+    else:
+        # a heap of books, and a lectern beside it with one open on it
+        for i, (bx, by, w, col) in enumerate(((34, 95, 9.0, BOOK_SPINES[1]), (35, 91, 8.4, BOOK_SPINES[0]), (33.5, 87.4, 7.6, BOOK_SPINES[3]),
+                                              (35.5, 83.8, 7.0, BOOK_SPINES[2]), (34.5, 80.4, 6.0, BOOK_SPINES[4]))):
+            cel(lay, Poly([(bx - w, by), (bx + w, by), (bx + w - 0.6, by - 3.4), (bx - w + 0.6, by - 3.4)]), col, sh=(0.6, 0.6), lw=0.6,
+                line_color=ink(col))
+            stroke(lay, [(bx - w + 1.0, by - 1.0), (bx + w - 1.4, by - 1.0)], 0.6, PAGE)
+        stroke(lay, [(50, 96), (50, 70)], 2.6, shade(SHELF_WOOD, 0.3))
+        stroke(lay, [(46, 96), (54, 96)], 2.2, shade(SHELF_WOOD, 0.6))
+        cel(lay, Poly([(42, 70), (58, 70), (56, 64), (44, 64)]), SHELF_WOOD, sh=(0.6, 0.6), lw=0.6)
+        cel(lay, Poly([(43.5, 66.5), (50, 64.0), (50, 60.0), (43.5, 62.5)]), PAGE, sh=(0.3, 0.3), lw=0.5, line_color=(150, 136, 110))
+        cel(lay, Poly([(50, 64.0), (56.5, 66.5), (56.5, 62.5), (50, 60.0)]), lit(PAGE, 0.3), sh=(0.3, 0.3), lw=0.5, line_color=(150, 136, 110))
+        for y in (62.2, 63.6):
+            stroke(lay, [(45, y + 0.4), (48.6, y - 0.9)], 0.4, (120, 104, 90))
+    _done(d, lay, ink(shade(SHELF_WOOD, 0.8)), 1.0)
+
+
+def _pages(d, f, r):
+    """Flagstones with loose pages blown over them (a detail of the flagstones, their colour to the edge): the stones as
+    they are, two or three pages lying askew with their shadows and lines of writing, and on one a fallen book."""
+    _stone(d, f, r)
+    taken = []
+    for (x, y) in spots(r, (2, 3, 2, 1)[f], 5.0, 3.0, 3.0, gap=14.0, lim=0.84, taken=taken):
+        a = r.uniform(-50, 50)
+        quad = [(-4.2, -2.6), (4.2, -2.6), (4.2, 2.6), (-4.2, 2.6)]
+        sq = [(px, py * 0.62) for (px, py) in xform(quad, 0, 0, a)]
+        Poly([(x + px + 0.8, y + py + 0.9) for (px, py) in sq]).draw(d, fill=shade(STONE, 1.6) + (200,))
+        Poly([(x + px, y + py) for (px, py) in sq]).draw(d, fill=(252, 249, 238))
+        stroke(d, [(x + px, y + py) for (px, py) in sq[1:3]], 0.5, (204, 190, 160))
+        for k in (-1.2, 0.0, 1.2):
+            ln = [(-2.8, k), (2.4, k)]
+            stroke(d, [(x + px, y + py * 0.62) for (px, py) in xform(ln, 0, 0, a)], 0.45, (110, 98, 120))
+    if f == 3:
+        x, y = spots(r, 1, 6.0, 3.0, 3.0, gap=14.0, lim=0.8, taken=taken)[0]
+        cel(d, Poly([(x - 5, y), (x + 1, y - 3), (x + 6, y - 1), (x, y + 2.2)]), BOOK_SPINES[0], sh=(0.4, 0.4), lw=0.5,
+            line_color=ink(BOOK_SPINES[0]))
+        stroke(d, [(x - 4.0, y - 0.6), (x + 1.2, y - 2.6)], 0.5, PAGE)
+
+
+def _alembic(d, f, r):
+    """An alchemist's glassware in the marsh, on a brass stand: a retort over a burner, its brew bubbling green; a round
+    flask on a tripod over a flame, violet; a still, a pot with its coil of pipe dripping into a jar; a rack of vials.
+    Its brew lights the ground round it in the game (TerrainPainter); a wisp of vapour rises off it."""
+    shadow(d, 40, 95.5, 15, 6)
+    lay = d.sub()
+    brass = INSTRUMENT_BRASS
+    glass_line = (70, 110, 120)
+    brew = (ALEMBIC_BREW, ALEMBIC_VIOLET, ALEMBIC_BREW, ALEMBIC_VIOLET)[f]
+    if f in (0, 1):
+        # a tripod of brass over a burner, a vessel of glass on it
+        for (x0, x1) in ((31, 36), (49, 44), (40, 40)):
+            stroke(lay, [(x0, 96), (x1, 76)], 1.4, brass)
+        stroke(lay, [(33, 77), (47, 77)], 1.6, shade(brass, 0.4))
+        _vcyl(lay, 40, 95, 4.0, 4.0, (92, 86, 100), ry=1.7)
+        if f == 0:
+            cel(lay, Ell(40, 66, 9.4, 9.4), ALEMBIC_GLASS, sh=(1.0, 1.0), lw=0.8, line_color=glass_line)
+            cel(lay, Poly([(36, 66), (44, 66), (44, 74), (36, 74)]), brew, sh=None, line=False)
+            Poly([(32, 70), (48, 70), (46.5, 74.5), (33.5, 74.5)]).draw(lay, fill=brew)
+            # its neck bent off to the side, the retort's
+            stroke(lay, [(46, 60), (56, 52), (62, 56)], 3.0, glass_line)
+            stroke(lay, [(46, 60), (56, 52), (62, 56)], 1.8, ALEMBIC_GLASS)
+        else:
+            cel(lay, Ell(40, 64, 10.0, 10.0), ALEMBIC_GLASS, sh=(1.0, 1.0), lw=0.8, line_color=glass_line)
+            Poly([(31, 66), (49, 66), (47, 72.5), (33, 72.5)]).draw(lay, fill=brew)
+            stroke(lay, [(40, 54), (40, 44)], 3.6, glass_line)
+            stroke(lay, [(40, 54), (40, 44)], 2.4, ALEMBIC_GLASS)
+        Ell(36, 61, 2.4, 1.6).draw(lay, fill=(255, 255, 255))
+    elif f == 2:
+        # a still: a pot of copper on its fire, a coil of pipe to a jar
+        copper = (206, 112, 66)
+        _vcyl(lay, 34, 95, 8.0, 18.0, copper, ry=3.4)
+        cel(lay, Ell(34, 77, 8.0, 3.4), lit(copper, 0.4), sh=None, lw=0.5)
+        stroke(lay, [(34, 77), (34, 66), (44, 62), (50, 66)], 2.2, shade(copper, 0.6))
+        for y in (70.0, 75.0, 80.0):
+            stroke(lay, arc_pts(51, y, 3.6, 1.4, 0, 360, 10), 1.2, shade(copper, 0.4))
+        cel(lay, Poly([(46, 96), (56, 96), (55, 84), (47, 84)]), ALEMBIC_GLASS, sh=(0.6, 0.6), lw=0.6, line_color=glass_line)
+        Poly([(46.8, 92), (55.2, 92), (55, 95.4), (47, 95.4)]).draw(lay, fill=brew)
+    else:
+        # a rack of vials
+        _vbox(lay, 0.26, 0.74, 0.44, 0.56, 0, 6, shade(brass, 0.5), tones=(0.1, 1.2))
+        for i, x in enumerate((30.5, 35.5, 40.5, 45.5, 50.5)):
+            col = (ALEMBIC_BREW, ALEMBIC_VIOLET, (255, 190, 90), ALEMBIC_BREW, (110, 214, 255))[i]
+            cel(lay, RRect(x - 2.0, 72 + (i % 2) * 2, x + 2.0, 90 + (i % 2) * 0.5, 1.6), ALEMBIC_GLASS, sh=(0.4, 0.4), lw=0.5,
+                line_color=glass_line)
+            Poly([(x - 1.6, 82 + (i % 2)), (x + 1.6, 82 + (i % 2)), (x + 1.6, 89.5), (x - 1.6, 89.5)]).draw(lay, fill=col)
+            Ell(x, 71.6 + (i % 2) * 2, 2.2, 1.0).draw(lay, fill=(150, 100, 60))
+    _done(d, lay, ink(shade(brass, 1.2)), 0.9, rim=0.6)
+    if f in (0, 1):
+        _blaze(d, 40, 94.0, 3.0, 6.0, colors=((96, 190, 255), (160, 230, 255), (240, 252, 255)), lw=0.5)
+        for i, (bx, by) in enumerate(((38, 70), (42.5, 68.5))):
+            k = (1.0, 0.7)[i]
+            Ell(bx, by, 1.4 * k, 1.4 * k).draw(d, fill=lit(brew, 0.8))
+        _smoke(d, 40 if f == 1 else 62, 44 if f == 1 else 54, 3, col=lit(brew, 0.5), a=80, k=0.8)
+    elif f == 2:
+        _blaze(d, 34, 95.0, 4.0, 7.0, lw=0.6)
+        _smoke(d, 34, 60, 3, col=(210, 214, 220), a=70, k=0.8)
+    _warmth(d, 40, 86, 14, brew, 0.5, 0.7)
+
+
+def _telescope(d, f, r):
+    """The observatory heights' brass: a telescope on a wooden tripod pointing at the sky; an armillary sphere of brass
+    rings on a stand; a sundial on a plinth of stone, its gnomon's shadow on its face; a small dome of copper on a
+    drum of stone, its slit open and a telescope looking out."""
+    shadow(d, 40, 95.5, 16, 6)
+    lay = d.sub()
+    brass = INSTRUMENT_BRASS
+    wood = (122, 82, 50)
+    if f == 0:
+        for (x0, x1) in ((29, 39), (51, 41), (41, 40)):
+            stroke(lay, [(x0, 96), (x1, 66)], 1.8, wood)
+        tube = [(30, 72), (34, 75), (58, 46), (54, 43)]
+        cel(lay, Poly(tube), brass, sh=(0.8, 0.8), lw=0.7)
+        cel(lay, Poly([(52, 45.5), (55.4, 48.5), (60.4, 43.2), (57.0, 40.2)]), shade(brass, 0.4), sh=(0.5, 0.5), lw=0.6)
+        Ell(58.6, 41.6, 1.8, 1.6).draw(lay, fill=(140, 200, 230))
+        for t in (0.3, 0.6):
+            a, b = tube[0], tube[3]
+            c_, d_ = tube[1], tube[2]
+            p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            q = (c_[0] + (d_[0] - c_[0]) * t, c_[1] + (d_[1] - c_[1]) * t)
+            stroke(lay, [p, q], 0.8, shade(brass, 0.9))
+    elif f == 1:
+        stroke(lay, [(40, 96), (40, 72)], 2.4, shade(brass, 0.4))
+        _vcyl(lay, 40, 96, 6.0, 3.0, (150, 142, 150), ry=2.4)
+        for (rx, ry, ang, w) in ((13, 13, 0, 1.4), (13, 4.4, -24, 1.2), (4.4, 13, 0, 1.2), (13, 6.0, 30, 1.0)):
+            pts = [(40 + math.cos(math.radians(t)) * rx, 58 + math.sin(math.radians(t)) * ry) for t in range(0, 361, 15)]
+            pts = xform([(x - 40, y - 58) for (x, y) in pts], 40, 58, ang)
+            stroke(lay, pts, w + 0.9, shade(brass, 1.2))
+            stroke(lay, pts, w, brass)
+        cel(lay, Ell(40, 58, 3.4, 3.4), (110, 170, 230), sh=(0.6, 0.6), lw=0.5)
+    elif f == 2:
+        # a sundial: a slim plinth of stone, a round dial of brass on it, its gnomon and the gnomon's shadow
+        _vbox(lay, 0.43, 0.57, 0.43, 0.57, 0, 22, (176, 170, 186), tones=(0.1, 1.4))
+        _vbox(lay, 0.38, 0.62, 0.38, 0.62, 0, 4, (150, 144, 160), tones=(0.1, 1.4))
+        cx, cy = iso(0.5, 0.5, 23)
+        cel(lay, Ell(cx, cy, 10.0, 5.0), brass, sh=(0.0, 1.0), lw=0.7)
+        Ell(cx, cy - 0.4, 8.2, 3.9).draw(lay, fill=lit(brass, 0.45))
+        for t in range(0, 360, 30):
+            a = math.radians(t)
+            stroke(lay, [(cx + math.cos(a) * 6.4, cy - 0.4 + math.sin(a) * 3.0), (cx + math.cos(a) * 7.8, cy - 0.4 + math.sin(a) * 3.7)],
+                   0.4, shade(brass, 1.2))
+        stroke(lay, [(cx, cy - 0.4), (cx + 6.0, cy + 1.6)], 0.9, shade(brass, 1.6))
+        cel(lay, Poly([(cx - 0.6, cy - 0.4), (cx + 5.0, cy - 0.4), (cx - 0.6, cy - 7.0)]), shade(brass, 0.3), sh=(0.4, 0.0), lw=0.5)
+    else:
+        _vcyl(lay, 40, 96, 13.0, 16.0, (170, 164, 180), ry=5.4)
+        dome = Poly([(27, 80.4)] + [(40 + math.cos(math.radians(t)) * 13.4, 80.4 - math.sin(math.radians(t)) * 15.0)
+                                    for t in range(0, 181, 12)] + [(53.4, 80.4)])
+        cel(lay, dome, (96, 160, 140), sh=(1.4, 1.0), lw=0.8)
+        Poly([(37, 66), (43, 66), (44, 80), (36, 80)]).draw(lay, fill=(30, 26, 50))
+        stroke(lay, [(40, 72), (47, 60)], 3.0, brass)
+        Ell(32, 72, 2.4, 3.6).draw(lay, fill=lit((96, 160, 140), 0.6))
+    _done(d, lay, ink(shade(brass, 1.2)), 0.9)
+    if f in (0, 3):
+        _glint(d, (57.0, 44.0)[f == 3], (43.0, 62.0)[f == 3], 0.7)
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -8226,6 +8563,14 @@ TILES = [
     (137, "container", BLOCK, _container),
     (138, "coolant", POOL, _coolant),
     (139, "footing", PROP, _footing),
+    (140, "gloam", GROUND, _gloam),
+    (141, "glimmer", GROUND, _glimmer),
+    (142, "aether", POOL, _aether),
+    (143, "rune_stone", PROP, _rune_stone),
+    (144, "bookshelf", PROP, _bookshelf),
+    (145, "pages", GROUND, _pages),
+    (146, "alembic", PROP, _alembic),
+    (147, "telescope", PROP, _telescope),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -8260,7 +8605,8 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               66: 1.15, 67: 1.3, 69: 1.1, 70: 1.15, 72: 1.15, 73: 1.15,
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
-              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25}
+              112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25,
+              143: 1.1, 144: 1.1, 146: 1.15, 147: 1.1}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets
