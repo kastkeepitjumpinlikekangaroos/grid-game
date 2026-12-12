@@ -172,10 +172,18 @@ match server (`MatchServer`) implements `PacketRouter` and `LobbyHost` of its ow
   simulator's bots that fire and swing as a player does (scripts/CLAUDE.md, *Balance*).
   `WorldBots` is a zone of the MMO's world's own (design/mmo.md, *Bots*): characters nobody plays who walk
   it as its players do, so a world nobody else is in doesn't feel empty (a `Player` each with a pickable
-  character and a name an account could have, `WorldBotNames`, and a world bot's id, `WorldBot.is`). Thirty
-  a zone with nobody else in it, one fewer a player, three at the least; about the zone as its world
-  begins, coming in through its gates (or the hub's spawn points) and going out through them or logging
-  out. Each acts out the zone's quests (to a giver, out to the land, its camps cleared, the nearer likelier
+  character and a name an account could have, `WorldBotNames`, and a world bot's id, `WorldBot.is`). Sixty
+  a zone with nobody else in it (thirty while a zone was 720 cells across), one fewer a player, three at the
+  least; about the zone as its world begins, coming in through its gates (or the hub's spawn points) and going
+  out through them or logging out. **They go where the zone's players are** (`pull`, `humans`: where each
+  player stands, noted once a second): with anyone in the zone, the quest one takes next, the part of that
+  quest's land it sets out for, its next camp, a place to see and the way it comes in by are each chosen
+  leaning toward what is within `PlayerNearCells` (600) of a player, the more the nearer, and one hunting a
+  land with nothing near any of them goes on to a quest whose land has (`nextCamp`); with nobody in the zone
+  they go where they always went, and none walks at a player or after one. **One told to go goes** (`leave`):
+  by the gate nearest by the walk (`nearestExit`: every gate's table of ways is asked for as the zone's bots
+  begin, `WorldWays.walk`), mending first if hurt, gone if struck down on the way (never back in its town to
+  set out again), and logging out where it stands once it has been about it `LeaveGiveUpMs`. Each acts out the zone's quests (to a giver, out to the land, its camps cleared, the nearer likelier
   but seldom one another bot is at or going to, a camp the first comer's and seen as a player sees it,
   coming up to it, the land wandered between camps now and then, gold picked up, back and paid), now and
   then goes exploring (a few places, the zone's wonders among them), **saves its gold for a hireling** (with the

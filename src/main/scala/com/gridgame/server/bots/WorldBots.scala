@@ -69,6 +69,8 @@ private[bots] final class Wanderer(val player: Player, val aggressive: Boolean, 
   var lastErrand: Errand = _
   var kills = 0
   var killsWanted = 0
+  /** What it is owed for kills of a quest it left for another (WorldBots.nextCamp), paid at its next hand-in. */
+  var owed = 0
   var camp: MobCamp = _
   var lastCamp: MobCamp = _
   /** It has come up to its camp and found nobody else at it: the camp is its own until it moves on. */
@@ -79,9 +81,15 @@ private[bots] final class Wanderer(val player: Player, val aggressive: Boolean, 
   var campIdleSince = 0L
   /** What it goes back to once mended. */
   var restFrom: Int = WorldBots.Hunting
-  /** Going out of the world: through `gate`, or (null) where it stands, logging out. */
+  /** Going out of the world: through `gate`, or (null) where it stands, logging out; and since when. */
   var leaving = false
   var gate: Gate = _
+  var leftAt = 0L
+  /** Going, it gave its gate up (too long about it, or no way found): it logs out where it stands. */
+  var gaveUpGoing = false
+  /** Hunting: it has picked no camp of its land since it took its quest (WorldBots.nextCamp: its first is
+    * picked by where the zone's players are, not by where it stands). */
+  var farAfield = false
   /** A pile of gold it gave up walking to (it couldn't be got to), and when it set off for the one it is
     * walking to. */
   var skipPile = -1
@@ -199,7 +207,15 @@ private[bots] final class Wanderer(val player: Player, val aggressive: Boolean, 
  *    every player, `Fewest` at the least; as the world begins they are about it already, at its camps,
  *    on its ways and in its town, and after that each comes in through a gate (or, in the hub, where
  *    players come into the world) and, after a stay of its own, goes out through one or logs out where
- *    it stands. More players come, and some go early.
+ *    it stands. More players come, and some go early. **One told to go goes** (`leave`): by the gate
+ *    nearest by the walk, mending first, gone if it is struck down on the way, logging out where it stands
+ *    if it is still about it `LeaveGiveUpMs` on.
+ *  - **It goes where the zone's players are** (`pull`; design/mmo.md, *Where players are*): with anyone in
+ *    the zone, whatever it chooses (the quest it takes next, the part of that quest's land it sets out for,
+ *    its next camp, a place to see, the way it comes into the zone by) it chooses leaning toward what is
+ *    within `PlayerNearCells` of a player, the more the nearer; and hunting a land no part of which is near
+ *    any of them, it goes on to another of its quests whose land is (`nextCamp`). It has business near them:
+ *    it never walks at a player or after one, and with nobody in the zone it goes where it always went.
  *
  * Its fights are the lobbies' bots': the same primary with the same wobble, its Q and E when they fit,
  * R, items (but a fence: a world's fences never come down), through a BotController of its own that
@@ -235,6 +251,10 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   /** How many bots the zone has with nobody else in it, and how few at the least (WorldBots.Most,
     * WorldBots.Fewest; a bench's own to measure others by). */
   private[server] var most: Int = WorldBots.Most
+  /** How near a player counts as near them, and how near as near as it gets (WorldBots.PlayerNearCells,
+    * PlayerCloseCells; a bench's own to measure others by). */
+  private[server] var playerNear: Double = WorldBots.PlayerNearCells
+  private[server] var playerClose: Double = WorldBots.PlayerCloseCells
   private[server] var fewest: Int = WorldBots.Fewest
 
   @volatile private var stopped = false
@@ -251,6 +271,13 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   private var exits: Array[Gate] = Array.empty
   private var townSpawns: Array[Position] = Array.empty
   private var allCamps: Array[MobCamp] = Array.empty
+  // Where the zone's players are (everyone with a connection: `humans`, counted once a second), the first
+  // `PlayersHeeded` of them: what its bots' choices of where to go next lean toward (`pull`)
+  private val playerX = new Array[Int](WorldBots.PlayersHeeded)
+  private val playerY = new Array[Int](WorldBots.PlayersHeeded)
+  private var playersHeeded = 0
+  // A weight for each of the zone's quests, the scratch of a draw among them (`drawErrand`)
+  private var errandWeights: Array[Double] = Array.empty
   private val box = new TownWays(0, 0, 2 * WorldBots.BoxHalf + 1, 2 * WorldBots.BoxHalf + 1)
   // The ways from each of the zone's gates its bots have gone out by (asked for as the first goes, made off
   // this clock, 640KB each in a zone 800 cells a side and 9MB in one of 2,960): a way out by one is then the
@@ -283,6 +310,15 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   @volatile private[server] var gaveUp = 0
   @volatile private[server] var stranded = 0
   @volatile private[server] var explored = 0
+  /** How many times one left its quest's land for another quest's, where the zone's players are. */
+  @volatile private[server] var switched = 0
+  /** How those told to go went: out by a gate, logging out in its town, struck down on the way, or logging
+    * out where it stood, the way too long (`LeaveGiveUpMs`); and the longest any was about it. */
+  @volatile private[server] var wentByGate = 0
+  @volatile private[server] var loggedOut = 0
+  @volatile private[server] var struckDownGoing = 0
+  @volatile private[server] var gaveUpGoing = 0
+  @volatile private[server] var longestGoingMs = 0L
   /** How many hirelings its bots have hired (the tests' and the benches'). */
   @volatile private[server] var hired = 0
 
@@ -493,6 +529,10 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       }
     }.toArray
     exits = world.gates.filter(g => !g.door && ways.reaches(g.arriveX, g.arriveY)).toArray
+    // The ways from each of its gates, asked for now and made off this clock: a bot told to go goes by the
+    // gate nearest it by the walk (`nearestExit`), which is theirs to say
+    exits.foreach(wantWaysFrom)
+    errandWeights = new Array[Double](errands.length)
     townSpawns = world.spawnPoints.filter(p => town.contains(p.getX, p.getY) && ways.reaches(p.getX, p.getY)).toArray
     if (errands.isEmpty || townSpawns.isEmpty) return
     ready = true
@@ -506,12 +546,62 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   /** How many bots the zone is to have, with `humans` players in it. */
   private def wanted(humans: Int): Int = Math.max(fewest, most - humans)
 
-  /** How many players are in the zone: everyone with a connection (no bot, mob or townsperson has one). */
+  /** How many players are in the zone: everyone with a connection (no bot, mob or townsperson has one).
+    * Where they stand is noted as they are counted (the first `PlayersHeeded` of them), for `pull`. */
   private def humans(): Int = {
     var n = 0
     val it = instance.registry.getAwake.iterator()
-    while (it.hasNext) { if (it.next().getTcpChannel != null) n += 1 }
+    while (it.hasNext) {
+      val q = it.next()
+      if (q.getTcpChannel != null) {
+        if (n < playerX.length) { val at = q.getPosition; playerX(n) = at.getX; playerY(n) = at.getY }
+        n += 1
+      }
+    }
+    playersHeeded = Math.min(n, playerX.length)
     n
+  }
+
+  /** How far (x, y) is from the nearest of the zone's players, in cells; a very long way with none in it. */
+  private def cellsFromAPlayer(x: Int, y: Int): Double = {
+    var best = Long.MaxValue
+    var i = 0
+    while (i < playersHeeded) {
+      val d = distSq(x, y, playerX(i), playerY(i))
+      if (d < best) best = d
+      i += 1
+    }
+    if (best == Long.MaxValue) Double.MaxValue else Math.sqrt(best.toDouble)
+  }
+
+  /**
+   * How much likelier a bot choosing where to go next is to choose something at (x, y) for where the zone's
+   * players are (design/mmo.md, *Bots*, *Where players are*): one, for anything further than
+   * `PlayerNearCells` from them all (and for everything, with nobody in the zone: its bots then go where they
+   * always went), and more the nearer one of them it is, as the square of how many times nearer, no more
+   * than it is `PlayerCloseCells` off (within that, one place is as likely as another: a bot has business
+   * near a player, never with them). A zone four times as wide has its thirty bots in sixteen times the
+   * ground, and a player out in it met one a quarter as often: the bots are where the players are.
+   */
+  private def pull(x: Int, y: Int): Double = {
+    if (playersHeeded == 0) return 1.0
+    val d = cellsFromAPlayer(x, y)
+    if (d >= playerNear) 1.0
+    else { val times = playerNear / Math.max(d, playerClose); times * times }
+  }
+
+  /** `pull` for a quest of the zone's: that of whichever of its camps is nearest a player. */
+  private def pullOf(e: Errand): Double = {
+    if (playersHeeded == 0) return 1.0
+    var best = 1.0
+    var i = 0
+    while (i < e.camps.length) {
+      val c = e.camps(i).camp
+      val w = pull(c.x, c.y)
+      if (w > best) best = w
+      i += 1
+    }
+    best
   }
 
   private def arrivalWait(): Long =
@@ -636,13 +726,28 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * hub, half the time) where players come into the world, with nothing (a player arriving at the hub
     * has nothing). Off to take a quest. */
   private def arrive(now: Long): Unit = {
-    val atHub = town.hub && (exits.isEmpty || random.nextBoolean())
+    // With players in the zone: by whichever of its ways in is nearest one of them (any of them, as likely
+    // as another), a gate's arrival or, in the hub, its town
+    var near: Gate = null
+    var nearTown = false
+    if (playersHeeded > 0) {
+      val k = random.nextInt(playersHeeded)
+      var best = if (town.hub) distSq(playerX(k), playerY(k), town.x, town.y) else Long.MaxValue
+      nearTown = town.hub
+      var i = 0
+      while (i < exits.length) {
+        val d = distSq(playerX(k), playerY(k), exits(i).arriveX, exits(i).arriveY)
+        if (d < best) { best = d; near = exits(i); nearTown = false }
+        i += 1
+      }
+    }
+    val atHub = if (playersHeeded > 0) nearTown else town.hub && (exits.isEmpty || random.nextBoolean())
     val (x, y, gold) =
       if (atHub || exits.isEmpty) {
         val s = townSpawns(random.nextInt(townSpawns.length))
         (s.getX, s.getY, 0)
       } else {
-        val g = exits(random.nextInt(exits.length))
+        val g = if (near != null) near else exits(random.nextInt(exits.length))
         (g.arriveX, g.arriveY, random.nextInt(400))
       }
     val w = make(x, y, now, gold)
@@ -704,6 +809,9 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     taken
   }
 
+  /** One told to go has gone: how long it was about it (the tests' and the benches'). */
+  private def went(w: Wanderer, now: Long): Unit = if (now - w.leftAt > longestGoingMs) longestGoingMs = now - w.leftAt
+
   /** It goes: out through its gate, or logging out where it stands; nothing of it kept. */
   private def gone(w: Wanderer, why: String): Unit = {
     val id = w.player.getId
@@ -716,21 +824,49 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     departed += 1
   }
 
-  /** It is to go: out through the nearest of the zone's gates, or (in its town, or a zone with no gate)
-    * logging out where it stands, a moment after it stops. */
+  /** It is to go: out through the nearest of the zone's gates by the walk, or (in its town, or a zone with
+    * no gate) logging out where it stands, a moment after it stops. **One told to go goes**: hurt, it mends
+    * first, as it would before anything (`plan`); it walks by places of its own clear of the camps, as it goes
+    * anywhere far, and fights only a quick mob after it on the way (`pickFight`); struck down it is gone, and
+    * not back in its town to set out again (`think`); and still here `LeaveGiveUpMs` on it logs out where it
+    * stands (`plan`), as a player does who can't be bothered with the walk. (In a zone 720 cells across a gate
+    * was half a minute off and none of it mattered; four times as wide, a bot that walked to the gate nearest
+    * as the crow flies, died on the way and began again from its town was thirty minutes going.) */
   private def leave(w: Wanderer, now: Long): Unit = {
     w.leaving = true
+    w.leftAt = now
     w.doing = WorldBots.Leaving
     w.hasGoal = false
+    w.hasVia = false
+    w.roaming = false
     w.clearRoute()
     val pos = w.player.getPosition
     if (exits.isEmpty || (inTown(pos.getX, pos.getY) && random.nextInt(100) < WorldBots.LogOutInTown)) {
       w.gate = null
       w.waitUntil = now + 1000 + random.nextInt(2500)
     } else {
-      w.gate = exits.minBy(g => distSq(pos.getX, pos.getY, g.arriveX, g.arriveY))
+      w.gate = nearestExit(pos.getX, pos.getY)
       wantWaysFrom(w.gate)
     }
+  }
+
+  /** The gate nearest (x, y) by the walk: by each gate's own table of ways, how long the way to it is on
+    * foot (a step across the screen two, as it is walked). One whose table isn't made yet, or that can't be
+    * walked to from there, by how far off it is as the crow flies, taken as a walk half as long again. */
+  private def nearestExit(x: Int, y: Int): Gate = {
+    var best: Gate = null
+    var bestWalk = Double.MaxValue
+    var i = 0
+    while (i < exits.length) {
+      val g = exits(i)
+      val table = gateWays.get(g)
+      val made = if (table == null) null else table.get
+      val steps = if (made == null) -1 else made.walk(x, y)
+      val walk = if (steps >= 0) steps.toDouble else 1.5 * Math.sqrt(distSq(x, y, g.arriveX, g.arriveY).toDouble)
+      if (walk < bestWalk) { bestWalk = walk; best = g }
+      i += 1
+    }
+    best
   }
 
   /** The ways from gate `g`'s arrival are wanted: asked for the first time a bot goes out by it, and made
@@ -749,8 +885,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
 
   /** Once a second: one more bot while the zone has fewer than it is to (one every `ArriveEveryMs` or
     * so), one going while it has more (players have come). */
-  private def population(now: Long): Unit = {
-    val want = wanted(humans())
+  private def population(now: Long, humans: Int): Unit = {
+    val want = wanted(humans)
     var staying = 0
     var soonest: Wanderer = null
     var i = 0
@@ -776,7 +912,11 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
 
   private def lookRound(now: Long): Unit = {
     looks += 1
-    if (populates && looks % WorldBots.PopulationEveryLooks == 0) population(now)
+    if (looks % WorldBots.PopulationEveryLooks == 0) {
+      // (Where the players are is noted as they are counted, whether or not it keeps the zone's numbers up)
+      val n = humans()
+      if (populates) population(now, n)
+    }
     var i = 0
     while (i < wanderers.size) {
       val w = wanderers.get(i)
@@ -802,6 +942,9 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
         w.clearRoute()
         w.clearChase()
         struck.remove(p.getId)
+        // Struck down on its way out of the world: gone, as a player who was leaving anyway is, and not back
+        // in its town to walk out again (`leave`)
+        if (w.leaving) { struckDownGoing += 1; went(w, now); gone(w, "logged out, struck down on its way out (a bot of the world's own)") }
       }
       return
     }
@@ -965,7 +1108,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     // (and one that fights from beside them before the next blow of the heaviest after it could kill it)
     val hurt = p.getHealth < p.getMaxHealth * WorldBots.RetreatBelow ||
       (!ranged && p.getHealth < heaviestBlowAfter(w) + WorldBots.BlowMargin)
-    if (!w.leaving && w.doing != WorldBots.Resting && hurt && (if (ranged) after == null else quick == null)) startResting(w)
+    if ((!w.leaving || w.gate != null) && w.doing != WorldBots.Resting && hurt && (if (ranged) after == null else quick == null)) startResting(w)
     // A mob: the nearest after it, or one of the camp it is clearing; mending, only one on it that it
     // can't walk away from (from range, any after it); going, or on its way to a giver or back to one,
     // only a quick one: it walks on from the rest, as a player passing through would (one stopped to fight
@@ -1312,6 +1455,15 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   private def plan(w: Wanderer, now: Long): Unit = {
     val p = w.player
     val pos = p.getPosition
+    // Told to go long ago and still here, whatever it is about (a way it can't find, a town after it, a fight
+    // that never ends: a quick mob after it across water that neither can reach the other over): it logs out
+    // where it stands
+    if (w.leaving && now - w.leftAt > WorldBots.LeaveGiveUpMs) {
+      gaveUpGoing += 1
+      went(w, now)
+      gone(w, "logged out where it stood, its way out too long (a bot of the world's own)")
+      return
+    }
     // Wanted by its town (a stray blow): out of its reach, and nothing else until it is
     if (instance.isWanted(p.getId) && town != null) {
       val at = outOfTownsReach(pos)
@@ -1322,7 +1474,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     if (w.fleeing) { walkTo(w, ways.fromX, ways.fromY, now); return }
     if (w.target != null) return
     // Hurt: out of the fight to mend
-    if (w.doing != WorldBots.Resting && w.doing != WorldBots.Leaving && p.getHealth < p.getMaxHealth * WorldBots.RetreatBelow) startResting(w)
+    if (w.doing != WorldBots.Resting && (w.doing != WorldBots.Leaving || w.gate != null) && p.getHealth < p.getMaxHealth * WorldBots.RetreatBelow) startResting(w)
     // Gold lying near it, which a player wouldn't leave: walked over
     if (w.doing != WorldBots.Resting && goldNear(w, now)) return
     w.doing match {
@@ -1369,18 +1521,26 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
         if (g == null) {
           w.hasGoal = false
           if (w.waitUntil == 0L) w.waitUntil = now + 1000
-          if (now >= w.waitUntil) gone(w, "logged out (a bot of the world's own)")
+          if (now >= w.waitUntil) {
+            if (w.gaveUpGoing) gaveUpGoing += 1 else loggedOut += 1
+            went(w, now)
+            gone(w, if (w.gaveUpGoing) "logged out where it stood, its way out too long (a bot of the world's own)" else "logged out (a bot of the world's own)")
+          }
         } else if (g.onPad(pos.getX, pos.getY)) {
+          wentByGate += 1
+          went(w, now)
           gone(w, s"went through the ${g.name} gate to ${g.to} (a bot of the world's own)")
         } else if (Math.max(Math.abs(pos.getX - g.arriveX), Math.abs(pos.getY - g.arriveY)) > WorldBots.PadNearCells) {
-          walkTo(w, g.arriveX, g.arriveY, now)
-          if (w.stuck) { w.gate = null; w.waitUntil = 0L }
+          // (By places of its own clear of the camps, as it goes anywhere far: straight down its gate's
+          // table of ways it walked through every camp between, and was struck down as often as not)
+          walkTo(w, g.arriveX, g.arriveY, now, roam = true)
+          if (w.stuck) { w.gate = null; w.waitUntil = 0L; w.gaveUpGoing = true }
         } else {
           // The pad's nearest cell: the box's search may step onto this gate's pad and no other
           val px = Math.max(g.padX, Math.min(g.padX + g.padWidth - 1, pos.getX))
           val py = Math.max(g.padY, Math.min(g.padY + g.padHeight - 1, pos.getY))
           walkTo(w, px, py, now)
-          if (w.stuck) { w.gate = null; w.waitUntil = 0L }
+          if (w.stuck) { w.gate = null; w.waitUntil = 0L; w.gaveUpGoing = true }
         }
       case _ =>
     }
@@ -1454,12 +1614,17 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   private def handIn(w: Wanderer): Unit = {
     val e = w.errand
     if (e == null) return
-    val q = e.quest
-    val share = Math.min(1.0, w.kills.toDouble / Math.max(1, q.count))
-    val pay = Math.max(10, Math.round(q.reward * share / 10.0).toInt * 10)
-    instance.botEarns(w.player, pay, e.npc.x, e.npc.y)
+    instance.botEarns(w.player, payFor(w) + w.owed, e.npc.x, e.npc.y)
+    w.owed = 0
     w.lastErrand = e
     handedIn += 1
+  }
+
+  /** What the quest it is acting out pays it for the kills it has made: its share of the quest's pay. */
+  private def payFor(w: Wanderer): Int = {
+    val q = w.errand.quest
+    val share = Math.min(1.0, w.kills.toDouble / Math.max(1, q.count))
+    Math.max(10, Math.round(q.reward * share / 10.0).toInt * 10)
   }
 
   /** What it does next: `ExploreShare` times in a hundred it goes exploring first (but not twice running),
@@ -1475,9 +1640,62 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
   }
 
   private def drawErrand(w: Wanderer): Errand = {
+    if (playersHeeded > 0) {
+      // With players in the zone, a quest whose land is near one of them well before one whose isn't (the
+      // square of its `pull`; not the last one, as ever)
+      var total = 0.0
+      var i = 0
+      while (i < errands.length) {
+        val p = if (w != null && (errands(i) eq w.lastErrand) && errands.length > 1) 0.0 else pullOf(errands(i))
+        errandWeights(i) = p * p
+        total += p * p
+        i += 1
+      }
+      var r = random.nextDouble() * total
+      i = 0
+      while (i < errands.length - 1 && r >= errandWeights(i)) { r -= errandWeights(i); i += 1 }
+      return errands(i)
+    }
     var e = errands(random.nextInt(errands.length))
     if ((e eq w.lastErrand) && errands.length > 1) e = errands(random.nextInt(errands.length))
     e
+  }
+
+  /** One of the zone's wonders, to go and see: any of them as likely as another with nobody in the zone, and
+    * with players in it one near a player well before one that isn't (the square of its `pull`). */
+  private def drawWonder(world: WorldData): Region = {
+    val all = world.wonders
+    if (playersHeeded == 0) return all(random.nextInt(all.size))
+    var total = 0.0
+    var i = 0
+    while (i < all.size) { val p = pull(all(i).x, all(i).y); total += p * p; i += 1 }
+    var r = random.nextDouble() * total
+    i = 0
+    while (i < all.size - 1) {
+      val p = pull(all(i).x, all(i).y)
+      if (r < p * p) return all(i)
+      r -= p * p
+      i += 1
+    }
+    all(i)
+  }
+
+  /** One of the camps of `e`'s land, to go out to: any of them as likely as another with nobody in the zone,
+    * and with players in it one near a player well before one that isn't (the square of its `pull`). */
+  private def drawCamp(e: Errand): MobCamp = {
+    if (playersHeeded == 0) return e.camps(random.nextInt(e.camps.length))
+    var total = 0.0
+    var i = 0
+    while (i < e.camps.length) { val p = pull(e.camps(i).camp.x, e.camps(i).camp.y); total += p * p; i += 1 }
+    var r = random.nextDouble() * total
+    i = 0
+    while (i < e.camps.length - 1) {
+      val p = pull(e.camps(i).camp.x, e.camps(i).camp.y)
+      if (r < p * p) return e.camps(i)
+      r -= p * p
+      i += 1
+    }
+    e.camps(i)
   }
 
   /** How many of the zone's bots but `self` are acting out `e`. */
@@ -1508,11 +1726,13 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
       tries += 1
       val at: Position =
         if (world.wonders.nonEmpty && random.nextInt(100) < WorldBots.WonderShare) {
-          val r = world.wonders(random.nextInt(world.wonders.size))
+          // (With players in the zone, a wonder near one of them well before one that isn't, by the square
+          // of its `pull`, as a quest's land is drawn; and a land's spot the same)
+          val r = drawWonder(world)
           val a = random.nextDouble() * 2 * Math.PI
           val d = random.nextDouble() * r.radius * 0.6
           openNear((r.x + Math.cos(a) * d).toInt, (r.y + Math.sin(a) * d).toInt, 6)
-        } else landSpot(errands(random.nextInt(errands.length)))
+        } else if (playersHeeded > 0) landSpot(drawErrand(null)) else landSpot(errands(random.nextInt(errands.length)))
       if (at != null) {
         w.sights(w.sightCount) = WorldWays.pack(at.getX, at.getY)
         w.sightCount += 1
@@ -1646,6 +1866,7 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     val q = e.quest
     w.killsWanted = Math.max(Math.min(q.count, WorldBots.FewestKills), Math.round(q.count * (0.3 + 0.35 * random.nextDouble())).toInt)
     w.camp = null
+    w.farAfield = true
     w.doing = WorldBots.Taking
     w.waitUntil = 0L
     w.hasGoal = false
@@ -1792,7 +2013,8 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     var tries = 0
     while (tries < WorldBots.LandSpotTries) {
       tries += 1
-      val c = e.camps(random.nextInt(e.camps.length))
+      // (Wandering on from a camp, any camp of the land; setting out for the land, one near a player likelier)
+      val c = if (from == null) drawCamp(e) else e.camps(random.nextInt(e.camps.length))
       val a = random.nextDouble() * 2 * Math.PI
       val r = WorldBots.ClearOfCampsCells + 2 + random.nextInt(WorldBots.LandSpotSpreadCells)
       val at = openNear((c.camp.x + Math.cos(a) * r).toInt, (c.camp.y + Math.sin(a) * r).toInt, 5)
@@ -1829,26 +2051,52 @@ final class WorldBots(instance: GameInstance) extends MatchBots {
     * nearer the likelier, but far from always the nearest, and seldom one another of the zone's bots is
     * at or on its way to: with all of them taking the nearest, the land's bots walked one round of it on
     * top of each other. */
-  private def nextCamp(w: Wanderer, now: Long): MobCamp = {
+  private def nextCamp(w: Wanderer, now: Long, byPlayers: Boolean = true): MobCamp = {
     val e = w.errand
     if (e == null) return null
     val pos = w.player.getPosition
     val look = WorldBots.CampLookCells.toLong * WorldBots.CampLookCells
+    val pulled = playersHeeded > 0
+    // With players in the zone and none of them near it (fresh from its giver, or they have moved on), it
+    // sets out for a part of its land near one of them, if its land has one: a camp there, the nearer them
+    // the likelier, and from then on the nearest to itself as ever, leaning their way
+    val afar = pulled && byPlayers && (w.farAfield || cellsFromAPlayer(pos.getX, pos.getY) > playerNear)
+    w.farAfield = false
     var best: MobCamp = null
     var bestScore = Double.MaxValue
     var i = 0
     while (i < e.camps.length) {
       val c = e.camps(i)
-      if (!c.dismissed && (c ne w.lastCamp) && c.mobs.exists(m => !m.player.isDead && !givenUp(w, m.player.getId, now)) &&
+      val by = if (pulled) pull(c.camp.x, c.camp.y) else 1.0
+      if ((!afar || by > 1.0) &&
+          !c.dismissed && (c ne w.lastCamp) && c.mobs.exists(m => !m.player.isDead && !givenUp(w, m.player.getId, now)) &&
           !letBe(w, c, now) && !(distSq(pos.getX, pos.getY, c.camp.x, c.camp.y) <= look && someoneAt(c, w.player))) {
-        val score = Math.sqrt(distSq(pos.getX, pos.getY, c.camp.x, c.camp.y).toDouble) *
-          (WorldBots.CampPickLeast + (WorldBots.CampPickMost - WorldBots.CampPickLeast) * random.nextDouble()) *
-          (if (anotherBotsCamp(w, c)) WorldBots.CampTakenFactor else 1.0)
+        val taken = if (anotherBotsCamp(w, c)) WorldBots.CampTakenFactor else 1.0
+        val score =
+          // (Afar: the least of -log(u) / weight is a draw by weight, the weight what its `pull` is over one)
+          if (afar) -Math.log(1.0 - random.nextDouble()) * taken / (by - 1.0)
+          else Math.sqrt(distSq(pos.getX, pos.getY, c.camp.x, c.camp.y).toDouble) *
+            (WorldBots.CampPickLeast + (WorldBots.CampPickMost - WorldBots.CampPickLeast) * random.nextDouble()) * taken / by
         if (score < bestScore) { bestScore = score; best = c }
       }
       i += 1
     }
-    best
+    if (best != null || !afar) return best
+    // No part of its land near any of them. Another of its quests, then, whose land has: a player has several
+    // in their log and hunts where the hunting is. It sets out for that land at once (what it killed for this
+    // one is paid when it next hands a quest in: `owed`); with no such quest, the nearest camp to itself, as
+    // with nobody in the zone
+    if (pullOf(e) <= 1.0) {
+      val other = drawErrand(w)
+      if ((other ne e) && pullOf(other) > 1.0) {
+        w.owed += payFor(w)
+        take(w, other)
+        w.doing = WorldBots.Hunting
+        switched += 1
+        return nextCamp(w, now)
+      }
+    }
+    nextCamp(w, now, byPlayers = false)
   }
 
   /** Is another of the zone's bots at camp `c` or on its way to it? */
@@ -2532,11 +2780,29 @@ object WorldBots {
   def fromEnvironment: Boolean = !"off".equalsIgnoreCase(System.getenv("GRIDGAME_WORLD_BOTS"))
 
   /** How many bots a zone has while nobody but them is in it, one fewer for every player in it, and
-    * how few at the least, however many players are in it. Thirty is what a player out questing in a
-    * zone some five hundred cells across meets someone in regularly but not constantly
-    * (WorldBotsZonesTest, measured from a player's place, not a bot's: design/mmo.md, *Bots*). */
-  val Most: Int = 30
+    * how few at the least, however many players are in it. Thirty were what a player out questing in a
+    * zone some five hundred cells across met someone in regularly but not constantly; in a zone 2,880
+    * across, with its bots going where its players are (`PlayerNearCells`), sixty-six are: someone on the
+    * screen an eighth of the time and someone new every quarter minute, and in each of three zones of
+    * different shapes between a tenth and a sixth (WorldBotsMeetTest, measured from a player's place, not
+    * a bot's: design/mmo.md, *Bots*, *How many*; thirty there were a twelfth of the time going where
+    * players are and a twenty-fifth going where they always went, and sixty a tenth to a seventh, the zone
+    * closed in by ranges a point under the tenth). */
+  val Most: Int = 66
   val Fewest: Int = 3
+
+  /** **Where players are** (design/mmo.md, *Bots*): with anyone in the zone, a bot choosing a quest, a part
+    * of its land, its next camp, a place to see or the way it comes in by weighs what is within
+    * `PlayerNearCells` of a player above what is not, the more the nearer, by the square of how many times
+    * nearer than that it is, down to `PlayerCloseCells`, within which one place is as likely as another (so
+    * what is that near a player is `(PlayerNearCells / PlayerCloseCells)` squared times as likely as what is
+    * far from them all); where the first `PlayersHeeded` of the zone's players stand is what it goes by. */
+  val PlayerNearCells: Double = 600.0
+  val PlayerCloseCells: Double = 150.0
+  val PlayersHeeded: Int = 64
+
+  /** One told to go that is still in the zone this long after logs out where it stands. */
+  val LeaveGiveUpMs: Long = 4 * 60000L
 
   /** One in this many sets upon whoever it sees; the rest leave everyone be but whoever strikes them. */
   val AggressiveOneIn: Int = 5
@@ -2566,8 +2832,10 @@ object WorldBots {
 
   /** One that sets upon whoever it sees sets upon another of the world's bots one time in this many,
     * rolled as it first sees them and kept this long. It sees others as often as there are bots about,
-    * so this goes with `Most`: six for every ten, which keeps a bot's fights with others as few as they
-    * were with ten a zone (with six at thirty, most bots that died were killed by other bots). */
+    * so this went with `Most`: six for every ten, which kept a bot's fights with others as few as they
+    * were with ten a zone (with six at thirty, most bots that died were killed by other bots). It stays
+    * eighteen at sixty-six a zone four times as wide: they are as thick round a player as thirty were in a
+    * zone 720 across, and thinner everywhere else. */
   val SetUponBotsOneIn: Int = 18
   val SpareMs: Long = 90000L
 

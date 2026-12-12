@@ -36,8 +36,8 @@ the mobs that fight either, come back with them if they die, and if they are kil
 anyone else for the mischief of it) the escort has failed and they are back where they waited for
 whoever reaches them first (*Escorts*). And since 2026-11-28 **every zone has bots of its own walking it as
 its players do** (*Bots*): taking its quests, clearing its camps, picking up its gold and dropping it all
-when they die, coming and going through its gates, thirty of them while nobody else is in it and fewer as
-players come; most leave everyone be until struck, and one in five sets upon whoever it sees out in the
+when they die, coming and going through its gates, sixty-six of them while nobody else is in it and fewer as
+players come, and going where its players are; most leave everyone be until struck, and one in five sets upon whoever it sees out in the
 wilds. Nothing on a player's screen tells one from a player. And since that day **every zone has two
 wonders** out in its wilds (*Wonders*): places made to be found and looked at, each with something very big
 standing in it (a dragon's skeleton to walk under the ribs of, a pit of ghost-fire in a ring of monoliths),
@@ -2961,8 +2961,10 @@ they react and move around way faster than a human would react. We can keep the 
 same but MMO bots should be tweaked. They should also explore the world more randomly when questing instead
 of going to and from camps where they often overlap with each other" (*As a player reacts*, *Its ways about
 the zone*; a lobby's bots are as they were: what the world's bots press and how is theirs alone, through
-`BotCombat`'s and `BotItems`' parameters whose defaults are the lobbies'). Every number here is my call,
-measured where it says so.
+`BotCombat`'s and `BotItems`' parameters whose defaults are the lobbies'). And made to **go where the zone's
+players are**, sixty-six of them, on 2026-12-12 (plans/mmo-bigger-world-6-play.md: the zones four times as
+wide, where the same thirty in sixteen times the ground were met a quarter as often; *Where players are*,
+*How many*, *They come and go*). Every number here is my call, measured where it says so.
 
 - **A bot is a player of the zone's match that nobody plays** (`server/bots/WorldBots`, run by the zone's
   `GameInstance` as its `botController`): a `Player` in the registry wearing a character a player could
@@ -3014,6 +3016,37 @@ measured where it says so.
   about three to nine seconds once it is within three cells of it, and then a quest. It fights whatever comes
   after it on the way, as anyone does. (Seventy-two times in the zone suite's fourteen zones' four minutes,
   one to eight a zone.)
+- **Where players are.** With anyone in the zone, whatever a bot chooses it chooses leaning toward what is
+  near a player (`WorldBots.pull`; where each player stands is noted as they are counted, once a second, the
+  first sixty-four of them): anything further than 600 cells from every player (`PlayerNearCells`: half a
+  minute's walk) is as likely as it ever was, and anything nearer likelier **by the square of how many times
+  nearer than that it is**, down to 150 cells (`PlayerCloseCells`), within which one place is as likely as
+  another, sixteen times what is far from them all. So:
+  - **the quest it takes next** is drawn by the square of that for its land's camp nearest a player
+    (`drawErrand`): a quest whose land a player is out in, hundreds of times before one whose land nobody is
+    near; of two drawn the one fewer bots are on, as ever;
+  - **the part of the land it sets out for** is a camp near a player, the nearer likelier (`nextCamp`,
+    its first of a quest, or its next whenever it stands further than 600 cells from them all: a land is a
+    thousand cells across, and its giver may stand at the other end of it);
+  - **its next camp** after that is the nearest to itself as ever, each camp's distance divided by the same
+    (a camp twice as near a player counts as four times as near the bot), so a land's bots drift to the part
+    of it the players are in and hunt the camps round them;
+  - **hunting a land no part of which is near any player, it goes on to another of its quests whose land
+    is**, as a player with several in their log hunts where the hunting is: at its next camp, straight out
+    to that land with no walk to its giver first, and what it killed for the quest it left paid when it next
+    hands one in (`Wanderer.owed`); 40 to 180 times in a zone's twenty minutes;
+  - **a place to see** is the wonder near a player well before the one that isn't, and the land's spot the
+    same (`drawWonder`, `drawCamp`);
+  - **one arriving comes in by the way in nearest one of them** (any of them, as likely as another): a
+    gate's arrival, or in the hub its town.
+
+  **With nobody in the zone they go where they always went** (the same draws: a zone's bots as its world
+  begins are where they were). **And none walks at a player or after one**: what it goes to is a camp, a
+  giver, a wonder, a spot of a land, which stay where they are; within 150 cells of someone it has no
+  reason to come nearer; a camp a player is at is theirs, left to them as it is come up to. What it does
+  to a zone (the yardstick's twenty minutes, *How many*): of sixty-six, thirty-one to forty-one are within
+  600 cells of the one player in the Citadel and the Archipelago at any moment and nineteen to thirty-two in
+  the Hollow, where there were six to twelve of thirty.
 - **It fights as a careful player does**, with the lobbies' bots' hands (`BotCombat`, `BotItems`, through
   a `BotController` of its own that never runs: its primary every 0.7 to 1.1 seconds with a little wobble,
   Q and E where they fit, R, a heart, a shield, a gem, but never a fence: a world's fences never come down)
@@ -3187,9 +3220,9 @@ measured where it says so.
 - **It dies as anyone does**, the death on its tally and its killer's kill, and comes back in its town
   (`worldSpawn`) to go on with what it was about: a bot dies about every eight minutes (2026-11-28, thirty a
   zone in every zone, ten minutes each, a player among them), as one did with ten, most of them hunting.
-- **How many**: thirty a zone while nobody but them is in it, **one fewer for every player in it, three at
-  the least** (`Most`, `Fewest`: the zone counts everyone with a connection once a second). A copy of a
-  zone has its own.
+- **How many**: sixty-six a zone while nobody but them is in it (thirty until 2026-12-12, while a zone was 720
+  cells across), **one fewer for every player in it, three at the least** (`Most`, `Fewest`: the zone
+  counts everyone with a connection once a second). A copy of a zone has its own.
   - **Ten were first measured from the bots' own places, and that was wrong.** Each bot stood in for
     someone doing quests, and the measure said someone else was on the screen 12.7% of the time and someone
     new came every 53 seconds; the owner met them hardly ever. The bots walk the same ways (the zone's ways
@@ -3218,16 +3251,48 @@ measured where it says so.
 
     **In zones four times as wide** (2026-12-11, plans/mmo-bigger-world-5-world.md: the same thirty bots in
     sixteen times the ground, nothing of them changed), the same test, two runs: someone on the screen **3.5 to
-    3.8%** of the time, someone new **every 53 to 58s**; walking 4.6 to 6%, every 24s; at a camp 0.8 to 2.1%,
-    every two and a half to twelve minutes; by a giver or in the town 16 to 33%. The owner's "regularly" is not
-    met by the world as it stands, and `WorldBotsMeetTest` holds only that a player is not alone (1.5% and
-    someone new every three minutes at the least) until plans/mmo-bigger-world-6-play.md has the bots go where
-    players are, and then says how many. They roam it as they did (crowded 2.4%, 11 to 16% on beaten tracks),
-    over an eighth of its blocks in five minutes where it was three quarters of a zone's. **And one told to go
-    is a long time going**: it walks to the gate nearest where it stood, minutes away now through the camps,
-    and killed on the way begins again from its town (thirteen zones in one run: the going all gone in two to
-    five minutes in five of them, not in ten in eight; one of the Necropolis's not in thirty). The zone keeps
-    the least it has all the same, and the rest are going.
+    3.8%** of the time, someone new **every 53 to 58s**; at a camp 0.8 to 2.1%, every two and a half to twelve
+    minutes. The owner's "regularly" was not met, and a bot told to go was a long time going (*They come and
+    go*).
+
+    **So they go where the players are, and there are sixty-six** (2026-12-12,
+    plans/mmo-bigger-world-6-play.md: the overview's call 5, bots near players before more of them). The
+    yardstick is the same player's stand-in in **three zones, twenty minutes each after one to set off**
+    (`WorldBotsMeetTest`: the Citadel; one ringed by water, the Archipelago; one closed in by ranges, the
+    Hollow), and what is asked of it is someone on the screen between a tenth and a sixth of the time and
+    someone new every half minute at the least. Each step measured on the same three (three runs of each
+    for thirty, five of sixty, thirteen of sixty-six; a zone's twenty minutes vary by a third either way
+    from run to run, by where the player's quests happen to take them):
+
+    | A zone's bots | The Citadel | The Archipelago | The Hollow | The three | Someone new |
+    |---|---|---|---|---|---|
+    | thirty, going where they always went (as the widening left them) | 3.2% (0.9 to 6.1) | 5.9% (2.7 to 7.9) | 3.8% (3.1 to 5.1) | 4.3% | every 30 to 133s |
+    | thirty, going where the players are | 8.0% (6.7 to 10.0) | 11.3% (8.3 to 13.9) | 5.2% (5.0 to 5.6) | 8.2% | every 20 to 33s |
+    | sixty, going where the players are | 11.6% (8.9 to 16.7) | 14.0% (10.8 to 20.3) | 9.1% (7.3 to 10.6) | 11.6% | every 10 to 21s |
+    | **sixty-six** | **13.5%** (9.5 to 17.8) | **16.0%** (9.4 to 23.1) | **10.6%** (6.4 to 13.9) | **13.4%** (10.6 to 15.5 a run) | **every 9 to 19s** |
+    | sixty-six, going where they always went (the rule taken out) | 5.2, 10.5% | 13.0, 4.6% | 10.4, 5.9% | 9.5, 7.0% | every 17 to 52s |
+
+    Forty minutes of each at sixty-six: 14.4%, 18.3% and 13.3%, someone new every 10 to 11 seconds. With
+    the rule taken out the bots are a tenth fewer on the screen and come by half as often (someone new
+    every 24 to 36 seconds where it is 10 to 13 with it), and half as many of them are near the player (25
+    to 27% of the zone's bots within 600 cells of them, where it is 47 to 52%).
+
+    At sixty-six every one of the three is inside the tenth and the sixth on average, and the three together
+    an eighth (13.4% over thirteen runs), which is where thirty were in a zone 720 across (11.6 to 12.1%,
+    someone new every 17 to 23 seconds, above), and was on the world before this one as it then was: thirty
+    on it, measured by the same test the same morning, 17.8%, 18.9% and 12.7%. At sixty the Hollow was a
+    point under the tenth. Walking, the player has someone on the
+    screen 10 to 36% of the time and someone new every 4 to 10 seconds; at a camp 4 to 14% and someone new
+    every quarter minute to a minute (the Hollow none to 9%, and in some runs minutes between); by a giver or
+    in the town a third to four fifths. **The zones differ more than the number of bots can mend**: the
+    Archipelago's ground is two thirds of the Citadel's and its ways are boardwalks, so its bots are met a
+    fifth oftener; the Hollow's two hollows are a long walk apart through one gorge, so fewer of its bots are
+    where the player is at any moment (some twenty-three of sixty-six within 600 cells, where the other two
+    have thirty-five). Sixty-six is the least that has all three in the band on average; no more than 120
+    was the plan's bound. A bot dies about every eight or nine minutes, as it always has (120 to 185 deaths
+    in a zone's twenty minutes of sixty-six). A zone with more than a handful of players spread over
+    its lands has its bots spread with them, as thin as these would be going where they always went, and
+    then it has the players.
 
     A player hunting each camp a minute and a half to three: 2% of the time and someone new every 165s with
     ten as they were, 7% and every 22s with thirty. **Regularly, not constantly**: a new face every quarter
@@ -3244,12 +3309,45 @@ measured where it says so.
   than it is to have, one comes in every five to fifteen seconds (`ArriveEveryMs`, well ahead of thirty
   going at the end of their stays, one every forty seconds or so): through a gate, at its arrival, as
   from the zone across (with a little gold), or in the hub half the time where players come into the world
-  (with none), safe its two seconds as every arrival is, and off to take a quest. Each stays ten to thirty
-  minutes, then goes as it hands a quest in or stops standing about: out through the nearest of the zone's
+  (with none; **with players in the zone, by whichever way in is nearest one of them**, *Where players
+  are*), safe its two seconds as every arrival is, and off to take a quest. Each stays ten to thirty
+  minutes, then goes as it hands a quest in or stops standing about: out through one of the zone's
   gates (walking there and onto its pad, seen to go as a player crossing is) or, in its town, two times in
   five logging out where it stands. Players coming, one goes a second (whichever is due first and not in a
-  fight; one on its way out fights only a quick mob after it, and walks off the rest). One stranded where its
+  fight). One stranded where its
   town can't be walked to from (a blink over water) logs out after fifteen seconds.
+  **One told to go goes** (`leave`; since 2026-12-12). In a zone 720 cells across a gate was half a minute
+  off and every going bot was out within three; four times as wide, walking to the gate nearest as the crow
+  flies, through every camp between, and beginning again from its town at every death, four zones of seven
+  emptied in 76 to 306 seconds, the Cinderlands not in ten minutes and one of the Necropolis's bots not in
+  thirty (plans/mmo-bigger-world-5-world.md). Now:
+  - **by the gate nearest by the walk** (`nearestExit`: each gate's own table of ways says how long the way
+    to it is on foot, a step across the screen two, `WorldWays.walk`; the tables are asked for as the zone's
+    bots begin, where each was made as the first bot went out by it), which in a zone of islands, of a ring
+    round a lake or of an arm wound twice round is often not the nearest as the crow flies;
+  - **hurt, it mends first**, out of the camps' reach, as it would before anything else;
+  - **by places of its own clear of the camps**, as it goes anywhere far (*Its ways*), fighting only a quick
+    mob after it and walking on from the rest;
+  - **struck down on the way, it is gone**: logged out, as a player who was leaving anyway doesn't come back
+    to walk it again, its gold on the ground where it fell;
+  - **still about it four minutes on, it logs out where it stands** (`LeaveGiveUpMs`), whatever it is about:
+    a way it can't find, its town after it, a quick mob after it across water that neither can reach the
+    other over (which is what the one that was thirty minutes going was at).
+
+  **Measured** (`WorldBotsZonesTest`: every zone, sixty-six players coming in at once and sixty-three bots
+  told to go, one a second, wherever each stands; two runs): every one gone 81 to 210 seconds after the
+  test's four minutes in every zone (four minutes at the most from being told), 37 to 60 of them out by a
+  gate, none to five logging out in the town, **2 to 26 struck down on the way** (the Tundra, the
+  Cinderlands and the Hollow the most, twenty and more: told in the middle of a hunt, a bot is a minute or
+  two's walk from a gate through country where one of them dies every eight minutes whatever it is doing)
+  and none to two giving the way up. The suite holds that every one of them goes, and most by a gate or in the town.
+- **Five chests' guards in a zone are no more in their way than the one was**: the bots keep clear of camps by
+  a list that leaves the chests' guards out (`begin`: `!c.guard`), and with five packs in a zone 720 cells
+  across they walked into them (plans/mmo-bigger-world-3-server.md). In zones four times as wide, five packs
+  are a third as thick on the ground as the one was, and the yardstick counts it: sixty-six bots spend
+  **0.00 to 0.27% of their time within fourteen cells of a standing chest** (where its guards set upon
+  whoever comes; 0.05% on average over fourteen runs of the three zones), where thirty on the world before,
+  with its one chest, spent 0.01 to 0.19%. So the list is left as it is.
 - **Its ways** (`WorldWays`): from every cell of the zone's ground, the step toward its town, found once as
   its bots are first run (breadth first over the whole ground, a byte a cell, 640KB a zone; 9MB for a zone
   of 2,960, and each gate's as much); a way between
@@ -3293,6 +3391,21 @@ measured where it says so.
   1,100), the bots, the camps they wake and the fights they have together: with thirty, two and a third
   milliseconds of a core every second of the zone's, a quarter of a percent (ten were a tenth). What they
   cost whoever is in sight of them is what as many players walking and fighting would.
+  **In zones four times as wide, with a player in them and sixty-six bots going where they are**
+  (2026-12-12, `WorldBotsMeetTest.whatAZonesBotsCostItsServer`: the same three zones, five minutes each with
+  the yardstick's player out questing, after a minute to set off, none, thirty and sixty-six bots by turns,
+  three rounds after one to warm up, the M4): the zone's clocks took 1.05 to 1.20 s of real time with no bots
+  (the Metropolis 1.58 to 1.65: its 929 camps), 2.17 to 2.43 s with thirty (the Metropolis 3.05 to 3.19) and
+  **3.35 to 3.91 s with sixty-six** (the Metropolis 4.02 to 4.27). So the bots cost a zone **0.8 to 0.9% of a
+  core** at sixty-six and 0.4 to 0.5% at thirty: three times what thirty cost in a zone 720 cells across, by
+  the camps they wake over sixteen times the ground and the fights they have, which is a hundredth of a core
+  a zone; fourteen zones, an eighth of one. A bot costs about what it did (0.013% of a core each, against
+  0.008%). Nothing else of a zone's server changes for them: the zone keeps one fewer for every player, so a
+  zone with players in it costs no more in bots, and a full one has three.
+- **Their hirelings**: a bot hires up to six (*It saves its gold for a hireling*), and at sixty-six a zone
+  has **none to two walking with its bots on average, five at the most at once** (the yardstick's twenty
+  minutes, and forty: the first hired seven to twelve minutes in, most killed by the camps their bot clears
+  within minutes, as with thirty), not the four hundred that sixty-six parties of six would be.
 
 ## Told only what is near
 
@@ -4315,8 +4428,9 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   a player of their look has; letting one go from the party's pane (F by them is the way, and in a town F asks its
   people first); and what a crowd each walking with six costs a zone's server, measured (a traveller's cost is:
   *Escorts*).
-- **More of the bots** (*Bots*, the first of them): every number played and moved (thirty a zone and one
-  fewer a player, three at the least, after ten were met hardly ever; one in five setting upon whoever it
+- **More of the bots** (*Bots*, the first of them): every number played and moved (sixty-six a zone and one
+  fewer a player, three at the least, after ten were met hardly ever and thirty a quarter as often in zones four
+  times as wide; how near a player counts as near and how much it pulls; how long a going bot is about it; one in five setting upon whoever it
   sees, sixteen cells off; a bot in eighteen of those it sees; how hurt before it walks off; how long it
   stays; how near a camp before it looks who is at it); **words**: they say nothing in
   the chat, as a player now and then would (a greeting, "gg", a call for help at a camp), which is the one
@@ -4679,23 +4793,32 @@ kept); wanted by its town, or with nobody of it alive,
 on with its quests, its gold kept; its fire not held for its own hireling on its line and held for someone else
 there, and a player hiring by no bot's way (each rule put back the old way, and caught). Every case
 plays the same from its seed; `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays them all from another, and nine
-seeds passed), `WorldBotsZonesTest` (every zone's real map, four minutes each, its thirty bots and then players
+seeds passed; and where players are, 2026-12-12: a quest whose land a player is in taken before another's, the
+part of its land near a player set out for, its next camp the one toward them, a quest whose land is near them
+gone on to from one whose land isn't, the wonder and the land's spot near them gone to see, an arrival by the
+way in nearest them, with nobody in the zone none of it; and one told to go: struck down on the way and gone,
+by the gate nearest by the walk and not as the crow flies, mending first, and logging out where it stands
+four minutes on: each rule taken out and caught by its case, and the nine seeds passed again),
+`WorldBotsZonesTest` (every zone's real map, four minutes each, its sixty-six bots and then as many players
 come: as many as it has as it opens, none in a camp's reach, no error, nobody standing twenty seconds doing
 nothing, quests handed in, few goals given up, none stranded, its items a batch by its ground and a chest in
-each of its lands, the least it has staying once players come, the rest going and most of them gone within ten
-minutes (all of them gone through its gates within three, while a zone was 720 cells across: *How many*),
-deaths now and then and not every minute, and bots off exploring, one a zone
-at the least in all), `WorldBotsRoamTest` (five real zones, five minutes each of thirty bots, a look every
+each of its lands, the least it has staying once players come, **every one of the rest gone, and counted as it
+went** (most by a gate or in the town: *They come and go*; all of them through its gates within three minutes
+while a zone was 720 cells across, and most of them within ten but not all, four times as wide before one told
+to go went), deaths now and then and not every minute, and bots off exploring, one a zone
+at the least in all), `WorldBotsRoamTest` (five real zones, five minutes each of the zone's bots, a look every
 50ms: out in the wilds another bot within twelve cells no more than 12% of the time, no more than 30% of it
-on blocks five or more walked, and a sixteenth of 65% of the wilds' blocks stood on at the least (65% of them while a zone was 720 cells across: the same thirty bots stand in an eighth of a zone's in five minutes now it is four times as wide); in their fights 1.4
+on blocks five or more walked, and a sixteenth of 65% of the wilds' blocks stood on at the least (65% of them while a zone was 720 cells across: thirty bots stood in an eighth of a zone's in five minutes four times as wide, and sixty-six in a fifth to a quarter); in their fights 1.4
 sharp turns a second at the most, 0.3 flicks straight back after a step or two, 3.6 steps a run at the
 least; each of which the bots as they were broke: *As a player reacts*, *Its ways*), `WorldBotsMeetTest` (a player out
-questing in seven of the zones, five minutes each after one to set off, a player of the zone and counted
-as one, measured from where they are, *How many*: someone on the screen at least 1.5% of the time and at most
-30%, someone new at least every three minutes and at most every six seconds; it was at least 8%, every minute,
-and at a camp 4% and every minute while a zone was 720 cells across (over nine runs 10 to 15%, every 13 to 18
-seconds, a camp 6.5 to 10% and every 21 to 43 seconds), which zones four times as wide don't meet with the
-bots as they are: 3.5 to 3.8% and every 53 to 58 seconds, *How many*). Each rule
+questing in three of the zones, the Citadel, the Archipelago and the Hollow, twenty minutes each after one to
+set off, a player of the zone and counted as one, measured from where they are, *How many*: the three together
+someone on the screen between a twelfth and a fifth of the time and someone new every twenty seconds, each zone
+a twentieth to 27% and every half minute, and two fifths and more of the zone's bots within 600 cells of the
+player; the yardstick's tenth to sixth is the mean of many runs, 13.4% over thirteen, and a run varies by a
+couple of points. It was at least 8% and every minute in seven zones of five minutes while a zone was 720 cells
+across (over nine runs 10 to 15%, every 13 to 18 seconds), and zones four times as wide had 3.5 to 3.8% and
+every 53 to 58 seconds with the bots as they were). Each rule
 was broken by hand to see a test fail (thirty-one: twenty-six caught; the five left are rules another rule
 mostly keeps: the town check in two layers, the keep-out measured against every mob after it where backing
 off already steps away from all of them, two camps both given up on by turns, which no test map has, and two

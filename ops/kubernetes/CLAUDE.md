@@ -381,7 +381,7 @@ trips of real connections.
 world `GRIDGAME_TOWNSFOLK=off`, as the driver's players fight in its regions and a town's people would hunt
 them down (design/mmo.md, *Townsfolk*); `--townsfolk` leaves them in. Every number below is from before
 there were any. **So are the zones' own bots** (since 2026-11-28: `GRIDGAME_WORLD_BOTS=off`, design/mmo.md,
-*Bots*), so a stage is the driver's players and nobody else; `--world-bots` leaves them in (thirty a zone with
+*Bots*), so a stage is the driver's players and nobody else; `--world-bots` leaves them in (sixty a zone with
 nobody else in it and one fewer for every player, three at the least: a few hundred real clients leave a
 zone its three).
 

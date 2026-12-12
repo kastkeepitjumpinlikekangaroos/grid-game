@@ -92,6 +92,22 @@ private[bots] final class WorldWays(world: WorldData, val fromX: Int, val fromY:
   /** Can the source be walked to from (x, y)? */
   def reaches(x: Int, y: Int): Boolean = x >= 0 && y >= 0 && x < w && y < h && toward(y * w + x) != WorldWays.Unreached
 
+  /** How long the way from (x, y) to the source is on foot, in a walker's intervals (a step straight across
+    * the screen two, as anyone takes it: Movement.intervalsFor); -1 from somewhere the source can't be
+    * walked to from. Allocates nothing. */
+  def walk(x: Int, y: Int): Int = {
+    if (!reaches(x, y)) return -1
+    var c = y * w + x
+    var n = 0
+    var k = toward(c)
+    while (k != WorldWays.Source && k != WorldWays.Unreached) {
+      n += Movement.intervalsFor(WorldWays.StepX(k), WorldWays.StepY(k))
+      c += WorldWays.StepY(k) * w + WorldWays.StepX(k)
+      k = toward(c)
+    }
+    n
+  }
+
   /** The way from cell `c` toward the source into `into`, `c` itself first: the array (grown if it had
     * to be) and its length. */
   private def descend(c0: Int, into: Array[Int]): (Array[Int], Int) = {

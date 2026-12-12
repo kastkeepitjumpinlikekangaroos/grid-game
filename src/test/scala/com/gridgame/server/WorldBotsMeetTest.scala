@@ -24,6 +24,9 @@ import scala.collection.mutable
  * at each, where a player fights) and back to a giver or the town, by the shortest way and as straight
  * as it goes, at a player's pace; safe, so nothing strikes it and it strikes nothing.
  *
+ * Three zones of the world as it is (four times as wide as when this was first measured), twenty minutes
+ * each after one to set off: the Citadel, one ringed by water and one closed in by ranges.
+ *
  * On the screen is within `ViewCells` (a window of 1440 by 900 at the camera's widest shows as many
  * cells); someone new is a bot coming onto it who wasn't on it in the last `ApartMs`.
  */
@@ -33,7 +36,11 @@ class WorldBotsMeetTest {
   private val StepX = Array(-1, 0, 1, -1, 1, -1, 0, 1)
   private val StepY = Array(-1, -1, -1, 0, 0, 1, 1, 1)
 
-  private val Zones = Seq("citadel", "tundra", "necropolis", "dunes", "hollow", "aerie", "metropolis")
+  // The Citadel (the hub: a pinwheel of valleys), one ringed by water (the Archipelago's thirty islands) and one
+  // closed in by ranges (the Hollow's two hollows and the gorge between)
+  private val Zones = Seq("citadel", "archipelago", "hollow")
+  /** The suite's run: the seed, of the five measured, whose three zones came nearest the five's own middle. */
+  private val Seed = 2
 
   /** What the player saw, at what: walking, at a camp, by a giver or in the town. */
   private final class Seen {
@@ -178,69 +185,174 @@ class WorldBotsMeetTest {
     }
   }
 
-  @Test def aPlayerOutQuestingMeetsTheZonesBotsRegularlyButNotConstantly(): Unit = {
+  /** What one zone's twenty minutes came to: what the player saw (all of it, and by what they were doing), and
+    * how the zone's bots stood about them. */
+  private final class Played(val zone: String) {
     val all = new Seen
     val by = Array(new Seen, new Seen, new Seen)
-    Zones.zipWithIndex.foreach { case (z, i) => Sim() { clock =>
-      val m = new SimMatch(clock, WorldLoader.load(s"worlds/realm/$z.json"), persistent = true, byRange = true)
+    /** Bots within `NearCells` of the player, summed over the looks, and bots in all. */
+    var near = 0L
+    var bots = 0L
+    var looks = 0L
+    var hirelings = 0L
+    var hirelingsMost = 0
+    /** How long the zone's own clocks took to play its minutes (after the first), of real time. */
+    var playedNs = 0L
+    /** Bots within `ChestCells` of a chest that stands (in its guards' reach), summed over the looks. */
+    var byAChest = 0L
+    var deaths = 0
+    var switched = 0
+    var handedIn = 0
+    def line: String =
+      f"$zone: someone on the screen ${100 * all.share}%.1f%% of the time, someone new every ${all.every}%.0fs " +
+        f"(walking ${100 * by(0).share}%.1f%%, every ${by(0).every}%.0fs; at a camp ${100 * by(1).share}%.1f%%, every ${by(1).every}%.0fs; " +
+        f"by a giver or in the town ${100 * by(2).share}%.1f%%); ${bots.toDouble / looks}%.1f bots, ${near.toDouble / looks}%.1f of them within " +
+        f"$NearCells cells of the player, ${hirelings.toDouble / looks}%.1f hirelings with them ($hirelingsMost at the most), $deaths deaths, $handedIn quests handed in, $switched changes of land, " +
+        f"${100.0 * byAChest / Math.max(1L, bots)}%.2f%% of the bots' time within $ChestCells cells of a chest"
+  }
+
+  private val NearCells = 600
+  /** As near a chest as its guards set upon anyone from (a mob's aggro is under this, its leash 30). */
+  private val ChestCells = 14
+
+  /** `minutes` of the zone `z` with a player out questing in it (and one more first, to set off), a look every
+    * quarter second (it walks five cells in one). The player's id is the test's own, so a zone is played the
+    * same every time: with a random one the registry's order, and so the bots' draws, changed run by run. */
+  private def play(z: String, minutes: Int, seed: Int, most: Int = -1): Played = {
+    val out = new Played(z)
+    Sim() { clock =>
+      // (GRIDGAME_MEET_WORLDS: another world's folder, to measure this one against)
+      val worlds = Option(System.getenv("GRIDGAME_MEET_WORLDS")).getOrElse("worlds")
+      val m = new SimMatch(clock, WorldLoader.load(s"$worlds/realm/$z.json"), persistent = true, byRange = true)
       m.instance.mobRandom = new java.util.Random(7)
       m.instance.townRandom = new java.util.Random(7)
+      m.instance.chestRandom = new java.util.Random(7)
       val bots = new WorldBots(m.instance)
       // (Its tables of ways made as they are asked for: the zone is played on a clock of the test's own)
       bots.waysOn = WorldBots.WaysAtOnce
       bots.random = new java.util.Random(11)
+      Option(System.getenv("GRIDGAME_MEET_MOST")).foreach(n => bots.most = n.toInt)
+      if (most >= 0) { bots.most = most; bots.fewest = Math.min(bots.fewest, most) }
+      Option(System.getenv("GRIDGAME_MEET_NEAR")).foreach(n => bots.playerNear = n.toDouble)
+      Option(System.getenv("GRIDGAME_MEET_CLOSE")).foreach(n => bots.playerClose = n.toDouble)
       m.instance.botController = bots
       val world = m.instance.world
       val town = world.regions.head
       val start = world.spawnPoints.find(p => town.contains(p.getX, p.getY)).get
       // The player, there before the zone's bots are about it: the zone keeps one fewer for them
-      val player = m.join(CharacterId.Wizard, start.getX, start.getY)
+      val player = m.join(CharacterId.Wizard, start.getX, start.getY, id = new java.util.UUID(0x6d656574L, 1000L + seed))
       player.setSafeUntil(Long.MaxValue)
-      val quester = new Quester(world, town, start, new java.util.Random(77 + i))
+      val quester = new Quester(world, town, start, new java.util.Random(77 + seed))
       val lastOnScreen = mutable.Map[java.util.UUID, Long]()
+      val trace = System.getenv("GRIDGAME_MEET_TRACE") != null
       var quarter = 0
-      // A minute to set off, then five of it, a look every quarter second (it walks five cells in one)
-      while (quarter < 6 * 60 * 4) {
+      while (quarter < (minutes + 1) * 60 * 4) {
+        val t0 = System.nanoTime()
         m.advance(250)
+        // (What the zone's clocks took, after the minute to set off: its tables of ways are made in that one)
+        if (quarter >= 60 * 4) out.playedNs += System.nanoTime() - t0
         quester.walk(250)
         player.setPosition(new Position(quester.x, quester.y))
         player.setHealth(player.getMaxHealth)
         quarter += 1
-        if (quarter == 1) assertEquals(s"$z: one bot fewer for the player", WorldBots.Most - 1, bots.bots.size)
+        if (quarter == 1) assertEquals(s"$z: one bot fewer for the player", Math.max(bots.fewest, bots.most - 1), bots.bots.size)
         if (quarter % 40 == 0) m.clearSent()
         if (quarter > 60 * 4) {
           var any = false
           var met = 0
-          bots.bots.foreach { b =>
-            if (!b.isDead && Math.hypot(b.getPosition.getX - quester.x, b.getPosition.getY - quester.y) <= ViewCells) {
+          val all = bots.bots
+          val chests = m.instance.chests
+          all.foreach { b =>
+            val d = Math.hypot(b.getPosition.getX - quester.x, b.getPosition.getY - quester.y)
+            if (!b.isDead && d <= ViewCells) {
               any = true
               if (m.at - lastOnScreen.getOrElse(b.getId, Long.MinValue / 2) > ApartMs) met += 1
               lastOnScreen(b.getId) = m.at
             }
+            if (d <= NearCells) out.near += 1
+            out.hirelings += m.instance.partySize(b.getId)
+            if (!b.isDead && chests.exists(c => Math.hypot(b.getPosition.getX - c.spot.x, b.getPosition.getY - c.spot.y) <= ChestCells)) out.byAChest += 1
           }
-          Seq(all, by(quester.doing)).foreach { s => s.ms += 250; if (any) s.onScreen += 250; s.met += met }
+          out.hirelingsMost = Math.max(out.hirelingsMost, all.map(b => m.instance.partySize(b.getId)).sum)
+          out.bots += all.size
+          out.looks += 1
+          if (trace && quarter % 80 == 0) {
+            val ds = all.map(b => (Math.hypot(b.getPosition.getX - quester.x, b.getPosition.getY - quester.y), b))
+            def within(r: Double) = ds.count(_._1 <= r)
+            val near = ds.filter(_._1 <= NearCells)
+            val doing = near.groupBy(d => bots.doingOf(d._2.getId)).map { case (k, v) => s"$k:${v.size}" }.toSeq.sorted.mkString(" ")
+            val land = world.camps.minBy(c => Math.hypot(c.x - quester.x, c.y - quester.y)).area
+            val mobOfLand = world.camps.find(_.area == land).map(_.mob).orNull
+            val onLand = all.count(b => { val q = bots.questOf(b.getId); q != null && q.mob != null && q.mob.toString == mobOfLand })
+            println(f"  $z ${m.at / 1000}%4ds player ${quester.doing} at (${quester.x},${quester.y}) in $land: within 20/50/100/250/600: " +
+              f"${within(20)}/${within(50)}/${within(100)}/${within(250)}/${within(600)} doing[$doing] on its land's quest $onLand of ${all.size}")
+          }
+          Seq(out.all, out.by(quester.doing)).foreach { s => s.ms += 250; if (any) s.onScreen += 250; s.met += met }
         }
       }
-    }}
-    val line = f"someone on the screen ${100 * all.share}%.1f%% of the time, someone new every ${all.every}%.0fs " +
-      f"(walking ${100 * by(0).share}%.1f%%, every ${by(0).every}%.0fs; at a camp ${100 * by(1).share}%.1f%%, every ${by(1).every}%.0fs; " +
-      f"by a giver or in the town ${100 * by(2).share}%.1f%%)"
+      out.deaths = m.instance.journal.lines.count(l => l.contains("killed by") || l.contains("died of"))
+      out.switched = bots.switched
+      out.handedIn = bots.handedIn
+    }
+    out
+  }
+
+  @Test def aPlayerOutQuestingMeetsTheZonesBotsRegularlyButNotConstantly(): Unit = {
+    // (Another zone, length or seed for a measure: --test_env=GRIDGAME_MEET_ZONES=citadel,tundra and so on; the
+    // rule below is held only to the suite's own run)
+    val asked = Seq("GRIDGAME_MEET_ZONES", "GRIDGAME_MEET_MINUTES", "GRIDGAME_MEET_SEED", "GRIDGAME_MEET_MOST", "GRIDGAME_MEET_NEAR",
+      "GRIDGAME_MEET_CLOSE", "GRIDGAME_MEET_WORLDS").exists(System.getenv(_) != null)
+    val zones = Option(System.getenv("GRIDGAME_MEET_ZONES")).map(_.split(",").toSeq).getOrElse(Zones)
+    val minutes = Option(System.getenv("GRIDGAME_MEET_MINUTES")).map(_.toInt).getOrElse(20)
+    val seed = Option(System.getenv("GRIDGAME_MEET_SEED")).map(_.toInt).getOrElse(Seed)
+    val played = zones.zipWithIndex.map { case (z, i) => play(z, minutes, seed * 100 + i) }
+    played.foreach(p => println(p.line))
+    val ms = played.map(_.all.ms).sum
+    val together = played.map(_.all.onScreen).sum.toDouble / ms
+    val every = ms / 1000.0 / Math.max(1, played.map(_.all.met).sum)
+    val line = f"the ${played.size} together: someone on the screen ${100 * together}%.1f%% of the time, someone new every $every%.0fs"
     println(line)
-    // Regularly: someone on the screen a good part of the time, and someone new every minute at the least,
-    // at a camp too (ten a zone, as it was, had them on it 4 to 5% of the time, and 2% at a camp with
-    // someone new every two minutes and more; thirty that knew from across the zone who was at a camp, 4% at
-    // one and someone new every minute and a quarter or longer; over nine runs this was 10 to 15%, someone
-    // new every 13 to 18s, and a camp 6.5 to 10% and every 21 to 43s: the run's players' ids are random,
-    // and so is the order the bots meet them in)
-    // **In a zone four times as wide** (2026-12-11, plans/mmo-bigger-world-5-world.md) the same thirty bots are
-    // in sixteen times the ground: someone on the screen 3.8% of the time and someone new every 58s, at a camp
-    // 0.8% and every twelve minutes (one run). The owner's "regularly" (an eighth of the time, a camp's 4% and
-    // every minute) is not met by this world as it stands, and is plans/mmo-bigger-world-6-play.md's to meet
-    // again (bots going where players are, then how many): until then the suite holds only that a player is
-    // not alone in a zone (someone now and then, someone new every three minutes at the least), and says the
-    // rest in its line
-    assertTrue(s"now and then: $line", all.share >= 0.015 && all.every <= 180)
-    // Not constantly: most of the time nobody
-    assertTrue(s"not constantly: $line", all.share <= 0.3 && all.every >= 6)
+    if (!asked) {
+      // The yardstick (design/mmo.md, *Bots*, *How many*; plans/mmo-bigger-world-6-play.md): someone on the screen
+      // between a tenth and a sixth of the time, someone new every half minute at the least. Over thirteen runs of
+      // the three (2026-12-12, sixty-six bots going where the player is) they came to 13.4% together on average,
+      // 10.6 to 15.5 a run, someone new every 9 to 19 seconds in any zone: a zone's twenty minutes vary by a third
+      // either way from run to run (where the player's quests take them, and the order things fall out in, which
+      // no seed here fixes), so a band of a tenth to a sixth held to one run would fail one run in twenty-five. What
+      // is held of a run is what tells the rule from its absence every time: half the zone's bots or near it within
+      // 600 cells of the player (47 to 52% of them a run; going where they always went, 25 to 27%), someone new every
+      // twenty seconds (every 10 to 13 together; going where they always went, every 24 to 36), and someone on the
+      // screen within the yardstick's band and the runs' spread past it either side
+      val near = played.map(_.near).sum.toDouble / played.map(_.bots).sum
+      assertTrue(f"the bots where the player is: ${100 * near}%.0f%% of them within $NearCells cells; $line", near >= 0.40)
+      assertTrue(s"someone new every twenty seconds: $line", every <= 20)
+      assertTrue(s"regularly, not constantly: $line", together >= 0.08 && together <= 0.20)
+      played.foreach { p =>
+        assertTrue(s"regularly, in every zone: ${p.line}", p.all.share >= 0.05 && p.all.every <= 30)
+        assertTrue(s"not constantly, in any: ${p.line}", p.all.share <= 0.27 && p.all.every >= 6)
+      }
+    }
+  }
+
+  /**
+   * What a zone's bots cost its server (design/mmo.md, *Bots*, *What it costs*): not a test, a measure, run only
+   * when asked (`--test_env=GRIDGAME_BOTS_COST=1 --test_output=all`). Five minutes of a zone with a player out
+   * questing in it, on the test's clock, with none of its bots, thirty and as many as a zone has, by turns,
+   * three times after a round to warm up: the real time the zone's clocks took over the five (after a minute
+   * to set off), which is the mobs', the towns', the items' and the bots' work together, and what is made
+   * ready to send (nobody is sent anything).
+   */
+  @Test def whatAZonesBotsCostItsServer(): Unit = if (System.getenv("GRIDGAME_BOTS_COST") != null) {
+    val zones = Option(System.getenv("GRIDGAME_MEET_ZONES")).map(_.split(",").toSeq).getOrElse(Seq("citadel", "wildwood", "metropolis"))
+    val counts = Seq(0, 30, WorldBots.Most)
+    zones.foreach(z => counts.foreach(n => play(z, 5, 900, most = n)))
+    zones.foreach { z =>
+      val took = counts.map(_ => mutable.Buffer[Long]())
+      (0 until 3).foreach { round =>
+        counts.zipWithIndex.foreach { case (n, k) => took(k) += play(z, 5, 900 + round, most = n).playedNs / 1000000 }
+      }
+      println(s"$z: five minutes of it with a player out questing took " +
+        counts.zip(took).map { case (n, t) => s"${t.mkString(", ")} ms with $n bots" }.mkString("; "))
+    }
   }
 }

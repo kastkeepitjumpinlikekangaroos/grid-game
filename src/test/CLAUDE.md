@@ -374,7 +374,12 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   `sendAway`, `setUpon`), the zone keeping no numbers of its own (`populates = false`) but in the cases
   about the numbers, and reads what each is about (`doingOf`, `questOf`, `targetOf`, `fighting`, `describe`,
   `aimOf`, `reactMsOf`, `campOf`, `sightsOf`, `sendExploring`, `decide` (what it does next, as after a quest handed
-  in), `hiringOf`, and the counts `handedIn`, `arrived`, `departed`, `gaveUp`, `stranded`, `explored`, `hired`); a bot
+  in), `hiringOf`, and the counts `handedIn`, `arrived`, `departed`, `gaveUp`, `stranded`, `explored`, `hired`,
+  `switched` (changes of land), and how each one told to go went: `wentByGate`, `loggedOut`, `struckDownGoing`,
+  `gaveUpGoing`, `longestGoingMs`); **a case about where players are says how near counts as near**
+  (`playerNear`, `playerClose`, 80 and 30 in a zone 320 cells across where the game's are 600 and 150:
+  `nearZone`), stands a player with a connection where it wants them (`m.join`, made safe) and plays a second
+  on, since where the players are is looked at once a second; a bot
   is given gold as its quests' pay comes (`GameInstance.botEarns`). The mobs' and the town's strolls are seeded (`mobRandom`,
   `townRandom`) and so are the bots' choices (`random`: `--test_env=GRIDGAME_BOTS_SEED=<seed>` plays every
   case from another, which is how a case that passes on its seed by luck shows; nine passed, 2026-11-29);
@@ -386,29 +391,49 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   happen: a bystander struck and back at whole health, or a bot killed and come back in its town, looks
   untouched at the end; `holdsFire` asks whether a bot would hold its fire for someone in the way).
   `WorldBotsZonesTest` plays every real zone (its data is `//worlds:world_files`) four minutes and more
-  with its thirty bots and then thirty players, holding what the survey that tuned them held (as many as it
-  has as it opens, its items a batch by its ground and a chest standing in each of its lands, no error,
-  nobody standing still twenty seconds with nothing to do, quests handed in, the least kept with the rest
-  going and most of those gone within ten minutes, and some of them off exploring), about fifty seconds
-  (thirteen while a zone was 720 cells across and every going bot was out by a gate within three minutes: in
-  a zone four times as wide a gate is minutes away through the camps, and that all of them go in any time is
-  no longer held: design/mmo.md, *How many*). `WorldBotsRoamTest` plays five real
-  zones five minutes each, a look every 50ms, and holds how the bots go about them: spread over the wilds
-  (how often another is within twelve cells, how much of their time is on blocks five or more walked, how
-  much of the wilds they stand on: a sixteenth of what a zone 720 across was held to, the same thirty bots in sixteen times the ground) and moving in a fight as someone at a keyboard does (sharp turns a
-  second, flicks straight back, steps a run), each bound one the bots broke as they were (the owner,
-  2026-11-29: they reacted and moved "way faster than a human would react" and went "to and from camps
-  where they often overlap with each other"), about ten seconds; it takes `GRIDGAME_BOTS_SEED` too.
-  `WorldBotsMeetTest` is how often a player out questing meets them,
-  **measured from a player's place**: a player of the zone (joined, so counted, and so its camp left it),
-  safe, walked by the test from camp to camp of a land and back to a giver or the town at a player's pace,
-  in seven zones five minutes each (someone on the screen 1.5% to 30% of the time, someone new every six
-  seconds to three minutes; its players' ids are random, so a run varies a little), about seventy seconds.
-  **It held 8% and every minute, and a camp's 4%, while a zone was 720 cells across; zones four times as wide
-  have 3.5 to 3.8% and someone new every 53 to 58 seconds with the bots as they are, and the owner's
-  "regularly" is plans/mmo-bigger-world-6-play.md's to meet again** (design/mmo.md, *How many*). Its first form measured from the
-  bots' own places, each a stand-in for someone doing quests, and passed ten a zone a player met hardly
-  ever (design/mmo.md, *How many*). No other suite meets a world's bots: `WorldBots.enabled` is the servers' mains' to set, so the end-to-end suites' zones have none.
+  with its sixty-six bots and then as many players (their ids the test's own), holding what the survey that
+  tuned them held (as many as it has as it opens, its items a batch by its ground and a chest standing in each
+  of its lands, no error, nobody standing still twenty seconds with nothing to do (a stand about its town,
+  mending, a talk, a fight and waiting out of its town's reach to be forgiven are something), quests handed
+  in, and some of them off exploring), and **that one told to go goes** (design/mmo.md, *They come and go*):
+  the least kept, every one of the rest gone within seven minutes of the players' coming and each counted as
+  it went (out by a gate, logging out in its town, struck down on the way, the way given up), most of them by
+  a gate or in the town; about seventy seconds (thirteen while a zone was 720 cells across). `WorldBotsRoamTest`
+  plays five real zones five minutes each, a look every 50ms, and holds how the bots go about them: spread over
+  the wilds (how often another is within twelve cells, how much of their time is on blocks five or more
+  walked, how much of the wilds they stand on: a sixteenth of what a zone 720 across was held to, which
+  thirty bots in sixteen times the ground made of it; sixty-six stand on a fifth to a quarter) and moving in
+  a fight as someone at a keyboard does (sharp turns a second, flicks straight back, steps a run), each bound
+  one the bots broke as they were (the owner, 2026-11-29: they reacted and moved "way faster than a human
+  would react" and went "to and from camps where they often overlap with each other"), about forty seconds;
+  it takes `GRIDGAME_BOTS_SEED` too.
+  `WorldBotsMeetTest` is how often a player out questing meets them, **the yardstick of how many a zone has,
+  measured from a player's place**: a player of the zone (joined, so counted, and so its camp left it), safe,
+  walked by the test from camp to camp of a land and back to a giver or the town at a player's pace, in three
+  zones twenty minutes each after one to set off (the Citadel, the Archipelago, ringed by water, and the
+  Hollow, closed in by ranges), about seventy seconds. A zone's twenty minutes vary by a third either way from
+  run to run (where the player's quests take them; and nothing here fixes the order things fall out in: the
+  same seed played twice differs by a point or two), so its seed is the one of five whose three zones came
+  nearest the five's middle, and what a zone's bots are tuned by is the mean of several runs, not one
+  (`--test_env=GRIDGAME_MEET_SEED=0` to `4`, `GRIDGAME_MEET_ZONES=<zones>`, `GRIDGAME_MEET_MINUTES=`,
+  `GRIDGAME_MEET_MOST=<bots>`, `GRIDGAME_MEET_NEAR=` and `GRIDGAME_MEET_CLOSE=` for how near a player counts,
+  `GRIDGAME_MEET_WORLDS=<another worlds folder>`, with `--test_output=all` for each zone's line: someone on
+  the screen and someone new, walking, at a camp and in the town, how many bots were within 600 cells of the
+  player, their hirelings, deaths, quests, changes of land and time by a chest; any of them set, the run
+  asserts nothing). Measured so, 2026-12-12: thirty bots going where they always went 4.3% and someone new
+  every 30 to 133 seconds, thirty going where the player is 8.2%, sixty 11.6%, sixty-six 13.4% over thirteen
+  runs and someone new every 9 to 19 seconds (design/mmo.md, *How many*). **Since one run's share varies by a
+  couple of points either way, what it holds of a run is the rule's own signature**: nearly half the zone's
+  bots within 600 cells of the player (40% at the least; 47 to 52% measured, 25 to 27% with the bots going
+  where they always went), someone new every twenty seconds for the three together, and the share on the
+  screen within a twelfth and a fifth (the yardstick's tenth to sixth and the runs' spread past it); each
+  zone a twentieth to 27% and someone new every half minute. It fails with the rule taken out by hand
+  (`PlayerNearCells` 1: "25% of them within 600 cells"). **`whatAZonesBotsCostItsServer`** in the same file is a measure, not a test, and
+  runs only when asked (`--test_env=GRIDGAME_BOTS_COST=1 --test_output=all`): five minutes of a zone with a
+  player out questing, with none of its bots, thirty and as many as a zone has, by turns, and the real time
+  its clocks took. Its first form measured from the bots' own places, each a stand-in for someone doing
+  quests, and passed ten a zone a player met hardly ever (design/mmo.md, *How many*). No other suite meets a
+  world's bots: `WorldBots.enabled` is the servers' mains' to set, so the end-to-end suites' zones have none.
 - The MMO's buildings (design/mmo.md, *Buildings*, whose *Tests* lists the cases): `WorldRegistryTest`
   (common/) is the zones as the registry names them, the insides among them, the numbers a CROSSING
   carries (every place there is pinned as a number: nothing moves as the world grows), and where each

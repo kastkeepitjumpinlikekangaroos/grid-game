@@ -24,6 +24,7 @@ class WorldBotsZonesTest {
     val m = new SimMatch(clock, WorldLoader.load(s"worlds/realm/$name.json"), persistent = true, byRange = true)
     m.instance.mobRandom = new java.util.Random(7)
     m.instance.townRandom = new java.util.Random(7)
+    m.instance.chestRandom = new java.util.Random(7)
     val bots = new WorldBots(m.instance)
     // (Its tables of ways made as they are asked for: the zone is played on a clock of the test's own)
     bots.waysOn = WorldBots.WaysAtOnce
@@ -75,16 +76,19 @@ class WorldBotsZonesTest {
       // Players come: the zone keeps the least it has, and the rest go
       if (second == 150) {
         val hub = gi.world.spawnPoints.head
-        (0 until WorldBots.Most).foreach(_ => m.join(CharacterId.Wizard, hub.getX, hub.getY))
+        // (Their ids the test's own, so a zone is played the same every time)
+        (0 until WorldBots.Most).foreach(i => m.join(CharacterId.Wizard, hub.getX, hub.getY, id = new java.util.UUID(0x7a6f6e65L, i)))
       }
       bots.bots.foreach { p =>
         val at = (p.getPosition.getX, p.getPosition.getY)
         val doing = bots.doingOf(p.getId)
-        if (p.isDead || doing == WorldBots.Idling || doing == WorldBots.Resting || bots.targetOf(p.getId) != null) busy(p.getId) = m.at
+        // (...or its town after it for a stray blow: out of the town's reach it stands and does nothing else until
+        // it is forgiven, twenty seconds from the blow)
+        if (p.isDead || doing == WorldBots.Idling || doing == WorldBots.Resting || bots.targetOf(p.getId) != null || gi.isWanted(p.getId)) busy(p.getId) = m.at
         still.get(p.getId) match {
           case Some((x, y, since)) if x == at._1 && y == at._2 =>
-            // Standing still is a stand about its town, mending, talking to a giver (a few seconds), or a
-            // fight; twenty seconds of it with none of those is stuck
+            // Standing still is a stand about its town, mending, talking to a giver (a few seconds), a fight, or
+            // waiting out of its town's reach to be forgiven; twenty seconds of it with none of those is stuck
             if (m.at - since == 20000 && m.at - busy.getOrElse(p.getId, 0L) >= 20000)
               stuck += s"${p.getName} at $at: ${bots.describe(p.getId)}"
           case _ => still(p.getId) = (at._1, at._2, m.at)
@@ -97,26 +101,37 @@ class WorldBotsZonesTest {
     assertTrue(s"$z: quests handed in ${bots.handedIn}", bots.handedIn >= 3)
     assertTrue(s"$z: goals given up ${bots.gaveUp}", bots.gaveUp <= 5)
     assertTrue(s"$z: stranded ${bots.stranded}", bots.stranded <= 1)
-    // The ones going walk to the gate nearest where they were told to go, or log out in their town. A zone was
-    // some seven hundred cells across, and all of them were gone within three minutes; it is 2,880 now, a gate
-    // is minutes away through the camps, and one killed on the way begins again from its town (2026-12-11: four
-    // zones of seven emptied in 76 to 306 seconds, the Cinderlands not in ten minutes, one of the Necropolis's
-    // bots not in thirty). So what is held is the zone's own rule, that it keeps the least it has and the rest
-    // are going, and that most of them have gone within ten minutes; how a bot leaves a zone this wide is
-    // plans/mmo-bigger-world-6-play.md's
+    // **One told to go goes** (design/mmo.md, *Bots*, *They come and go*): out by the gate nearest by the walk,
+    // mending first if it is hurt, by places of its own clear of the camps, fighting only a quick mob after it;
+    // struck down on the way it is gone, not back in its town to set out again; and one still about it four
+    // minutes on logs out where it stands. A zone was some seven hundred cells across and all of them were out
+    // within three minutes; four times as wide, walking to the gate nearest as the crow flies and beginning again
+    // from the town at every death, four zones of seven emptied in 76 to 306 seconds, the Cinderlands not in ten
+    // minutes and one of the Necropolis's bots not in thirty (2026-12-11, plans/mmo-bigger-world-5-world.md). Now
+    // (2026-12-12, plans/mmo-bigger-world-6-play.md): every one of the sixty-three gone one to three and a half minutes after
+    // these four minutes in every zone, most of them by a gate, a few logging out in the town, a tenth to a third
+    // struck down on the way (they are told wherever they stand, in the middle of a hunt) and none to two giving
+    // the way up
     // (the deaths of those four minutes, before the wait for the going, which is as long as their walk)
     val deaths = gi.journal.lines.count(l => l.contains("killed by") || l.contains("died of"))
     var waited = 0
-    while (bots.bots.size > WorldBots.Fewest && waited < 600) { m.advance(1000); waited += 1 }
+    while (bots.bots.size > WorldBots.Fewest && waited < 420) { m.advance(1000); waited += 1 }
     val told = bots.bots.map(b => b.getName + " " + bots.describe(b.getId))
     assertEquals(s"$z: the least it has staying, with players in it, and the rest going: ${told.mkString("; ")}",
       WorldBots.Fewest, told.count(!_.contains(" leaving")))
-    assertTrue(s"$z: most of the going gone within ten minutes: ${told.mkString("; ")}",
-      bots.bots.size <= WorldBots.Fewest + (WorldBots.Most - WorldBots.Fewest) / 3)
-    println(s"$z: handed in ${bots.handedIn}, explored ${bots.explored}, gave up ${bots.gaveUp}, stranded ${bots.stranded}, deaths $deaths, the going gone in ${waited}s")
+    val how = s"${bots.wentByGate} by a gate, ${bots.loggedOut} logging out in the town, ${bots.struckDownGoing} struck down on the way, " +
+      s"${bots.gaveUpGoing} giving the way up; the longest ${bots.longestGoingMs / 1000}s about it"
+    println(s"$z: handed in ${bots.handedIn}, explored ${bots.explored}, gave up ${bots.gaveUp}, stranded ${bots.stranded}, deaths $deaths, the going gone in ${waited}s ($how)")
+    // Every one of them gone within seven minutes of being told (one a second is told, and one in a fight once it
+    // is over; the longest any is about it is the four minutes it gives the way up after, and a fight's length)
+    assertEquals(s"$z: every one of the going gone ($how): ${told.mkString("; ")}", WorldBots.Fewest, bots.bots.size)
+    assertEquals(s"$z: each of them counted as it went ($how)", WorldBots.Most - WorldBots.Fewest,
+      bots.wentByGate + bots.loggedOut + bots.struckDownGoing + bots.gaveUpGoing + bots.stranded)
+    assertTrue(s"$z: most of them out by a gate or logging out in the town ($how)",
+      bots.wentByGate + bots.loggedOut >= (WorldBots.Most - WorldBots.Fewest) / 2)
     explored += bots.explored
-    // Four minutes of thirty bots and then three: a player dies now and then, not every minute (2026-11-28:
-    // five to twenty-two a zone)
+    // Four minutes of sixty-six bots and then three: a player dies now and then, not every minute (2026-11-28:
+    // five to twenty-two a zone with thirty; 2026-12-12: nineteen to sixty-three with sixty)
     assertTrue(s"$z: deaths $deaths", deaths <= 2 * WorldBots.Most)
   }
 }
