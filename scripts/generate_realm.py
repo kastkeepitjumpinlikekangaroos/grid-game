@@ -1849,7 +1849,12 @@ ZONES = {
                 ((219, 554), (160, 600)),                                          # the gardens' rim
                 ((166, 501), (100, 540)),                                          # ...their west end
                 ((286, 588), (290, 670)),                                          # ...their south
-                ((166, 219), (110, 192), (62, 178))),                              # the library's north-west end, past its crack
+                ((166, 219), (110, 192), (62, 178)),                               # the library's north-west end, past its crack
+                ((426, 131), (423, 150), (421, 170)),                              # a spur south off the ring to the Unfinished
+                                                                                   # Spell (walked down it, the tower is ahead)
+                ((141, 268), (165, 270), (190, 270))),                             # ...and one east off it into the Stacks'
+                                                                                   # canyon, walked down it
+        wonders=(("unfinished_spell", 420, 185), ("the_stacks", 200, 270)),
         rivers=()),
 }
 

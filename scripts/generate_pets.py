@@ -1146,6 +1146,75 @@ def axolotl(d, f, p):
         stroke(head, bez((hx - 1.6, hy + 1.4), (hx + 1.2, hy + 3.0), (hx + 3.8, hy + 1.4), 8), 0.55, ink(sk))
 
 
+@pet("inkling", size=1.06, ink_=(64, 96, 214), deep=(40, 52, 150), gloss_=(170, 206, 255), hat=(112, 70, 186),
+     band=GOLD, quill=(250, 246, 236), iris=(40, 170, 220))
+def inkling(d, f, p):
+    """A drop of the Spilt Inkwell's ink that got out of its pot and won't go back in: a round blob of glossy blue with
+    big eyes and two little nubs for arms, in a mage's pointed hat of violet with a gilt band and a star, a quill tucked
+    in it; it hops (stretched as it springs, squashed as it lands, a ring of ink drops splashed round it)."""
+    ink_ = p["ink_"]
+    x, y = MID + 0.6, FOOT
+    up = {STEP_A: 2.0, HAPPY: 1.6}.get(f, 0.0)
+    # stretched tall as it springs, squashed wide as it lands, settled low sitting
+    sx = {STEP_A: 0.88, STEP_B: 1.16, SIT: 1.08}.get(f, 1.0)
+    sy = {STEP_A: 1.10, STEP_B: 0.82, SIT: 0.92}.get(f, 1.0)
+    if f == STEP_B:
+        # the splash it lands in: drops of ink round its foot
+        for (dx, dy, r) in ((-8.2, -0.4, 0.9), (-6.6, 0.4, 0.6), (7.4, -0.2, 0.8), (8.8, -1.0, 0.5), (-9.4, -1.6, 0.45)):
+            part(d, Ell(x + dx, y + dy - 0.6, r * 1.3, r), ink_, sh=None, hi=None, lw=0.35, gloss=(x + dx - 0.3, y + dy - 0.9, r * 0.5, r * 0.3))
+    if f == STEP_A:
+        # a drop or two left behind it as it springs
+        for (dx, dy, r) in ((-2.0, -0.6, 0.7), (1.0, -1.2, 0.5)):
+            part(d, Ell(x + dx, y + dy, r, r * 1.2), ink_, sh=None, hi=None, lw=0.3)
+    body = Turned(d, x, y - up, {STEP_A: -6.0, HAPPY: -5.0}.get(f, 0.0), sx=sx, sy=sy, dy=0.0)
+    bx, by = x, y - up
+    # its nubs of arms, up for joy
+    arm = -3.0 if f == HAPPY else (-1.0 if f == STEP_A else 0.0)
+    part(body, Ell(bx - 7.0, by - 4.4 + arm, 1.8, 1.4), ink_, sh=(0.3, 0.3), hi=None, tone=p["deep"], lw=LW_IN)
+    part(body, Ell(bx + 7.2, by - 4.0 + arm, 1.7, 1.3), ink_, sh=(0.3, 0.3), hi=None, tone=p["deep"], lw=LW_IN)
+    # the blob: a drop sat on its round bottom, a little point at its crown under the hat
+    blob_pts = arc_pts(bx, by - 6.2, 7.4, 6.2, -10, 190, 22) + \
+        bez((bx - 7.3, by - 7.4), (bx - 6.0, by - 12.6), (bx - 0.6, by - 13.4), 6)[1:] + \
+        bez((bx - 0.6, by - 13.4), (bx + 5.8, by - 12.6), (bx + 7.3, by - 7.4), 6)[1:]
+    part(body, Poly(blob_pts), ink_, sh=(1.2, 1.0), tone=p["deep"], hi=(0.5, 0.5), hi_tone=lit(ink_, 1.0),
+         gloss=(bx - 3.4, by - 9.6, 2.4, 1.6))
+    # a glint of the lamp off it, low on its belly
+    Ell(bx + 3.6, by - 2.6, 1.2, 0.6).draw(body, fill=p["gloss_"] + (200,))
+    # its face
+    ey = by - 7.0
+    eye(body, bx - 0.4, ey, 2.0, f, iris=p["iris"])
+    eye(body, bx + 4.0, ey, 1.75, f, iris=p["iris"], far=True)
+    blush(body, bx - 2.6, ey + 2.8, rx=1.3)
+    blush(body, bx + 5.8, ey + 2.8, rx=1.0)
+    if f == HAPPY:
+        mouth_open(body, bx + 1.8, ey + 2.8, 1.4, 1.6)
+    elif f == SIT:
+        mouth_smile(body, bx + 1.8, ey + 3.0, 0.8, colour=(190, 214, 255))
+    else:
+        mouth_w(body, bx + 1.8, ey + 2.9, 0.8, colour=(190, 214, 255))
+    # the hat, tipped back as it springs and over its eyes a little as it sits
+    hx, hy = bx - 0.4, by - 12.2
+    hat = Turned(body, hx, hy, {STEP_A: -14.0, STEP_B: 6.0, SIT: 12.0, HAPPY: -10.0}.get(f, -4.0))
+    part(hat, Ell(hx, hy, 6.4, 1.9), p["hat"], sh=(0.0, 0.6), hi=(0.0, -0.3), lw=LW)
+    cone = bez((hx - 4.6, hy - 0.4), (hx - 2.8, hy - 5.0), (hx + 0.2, hy - 7.6), 8) + \
+        bez((hx + 0.2, hy - 7.6), (hx + 2.4, hy - 9.0), (hx + 5.6, hy - 7.8), 6)[1:] + \
+        bez((hx + 5.6, hy - 7.8), (hx + 2.8, hy - 6.6), (hx + 3.0, hy - 4.4), 5)[1:] + [(hx + 4.4, hy - 0.4)]
+    part(hat, Poly(cone), p["hat"], sh=(1.1, 0.0), hi=(0.4, 0.0), lw=LW)
+    part(hat, Poly([(hx - 4.6, hy - 0.4), (hx + 4.4, hy - 0.4), (hx + 4.0, hy - 2.4), (hx - 4.0, hy - 2.4)]), p["band"],
+         sh=None, hi=None, lw=LW_IN)
+    # a star on it, and a quill tucked in its band
+    sx_, sy_ = hx - 0.6, hy - 4.4
+    Poly([(sx_ + (1.4 if k % 2 == 0 else 0.6) * math.cos(math.radians(-90 + k * 36)),
+           sy_ + (1.4 if k % 2 == 0 else 0.6) * math.sin(math.radians(-90 + k * 36))) for k in range(10)]).draw(hat, fill=p["band"])
+    # (a feather: its vane a curved leaf either side of its shaft, a notch in it, its quill's gilt nib in the band)
+    base, tip = (hx + 3.0, hy - 1.6), (hx + 7.6, hy - 7.6)
+    vane = bez(base, (hx + 6.6, hy - 3.0), tip, 8) + bez(tip, (hx + 3.8, hy - 5.8), (hx + 3.4, hy - 2.4), 8)[1:]
+    part(hat, Poly(vane), p["quill"], sh=(0.4, 0.3), hi=None, lw=0.45, tone=(206, 214, 238))
+    stroke(hat, bez((hx + 3.2, hy - 2.0), (hx + 5.2, hy - 4.2), (hx + 7.4, hy - 7.4), 6), 0.3, (170, 170, 196))
+    stroke(hat, [(hx + 5.9, hy - 4.2), (hx + 6.7, hy - 4.0)], 0.35, (170, 170, 196))
+    Ell(hx + 3.0, hy - 1.4, 0.7, 0.5).draw(hat, fill=p["band"])
+
+
 # ---------------------------------------------------------------------------------------------------------------
 
 def render(fn, f, pal):

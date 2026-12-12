@@ -2072,5 +2072,13 @@
   "quest.88.ready": "Not an eye open on the heights. Tonight I can see the stars again.",
   "quest.88.thanks": "Come up any night. The sky is clearer from here than anywhere.",
   "quest.88.title": "Eyes Everywhere",
-  "quest.88.underway": "The sentries float over the observatory heights around us. Slow, but their fire is hot: never stand within reach."
+  "quest.88.underway": "The sentries float over the observatory heights around us. Slow, but their fire is hot: never stand within reach.",
+  "npc.117.name": "Doctor Mortar",
+  "npc.117.role": "Apothecary of the Collegium",
+  "npc.117.greeting": "A tonic for every ailment, and an ailment for every tonic. Gold first.",
+  "npc.118.name": "Brother Wort",
+  "npc.118.role": "Cellarer of the Refectory",
+  "npc.118.greeting": "The scholars drink ink all day. In here, they drink this.",
+  "pet.15.name": "Inkling",
+  "pet.15.desc": "A drop of ink that got out of the Spilt Inkwell and won't go back in."
 }

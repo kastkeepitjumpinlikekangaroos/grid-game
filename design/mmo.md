@@ -345,7 +345,7 @@ is drawn from the zones laid out by that.
     plain, spurs of the crater's wall the Cinderlands' roads go round (a layout's `ridges`: the zone's own
     range standing in its ground, walked round and shot round), leads of open water in the Tundra's bay.
   - **What a zone has, as thick as it was**: 563 to 929 camps (10,049 in the world, 37,035 mobs), 310 to 534
-    places, 104 to 181 curios (1,849), sixty spots for its chest, twelve a land, and a chest standing in
+    places, 104 to 184 curios (1,978 in the fifteen), sixty spots for its chest, twelve a land, and a chest standing in
     each of its five lands at once (*The chest*); its two wonders where they were in its shape, the six that
     stand in water put by their shores again (*Wonders*).
   - **What it costs a client** (measured 2026-12-11 on the M4 at 1080 lines, the world before and this one by
@@ -476,9 +476,12 @@ is drawn from the zones laid out by that.
   whose last row runs to twelve of the layout's cells off the line now; the Acropolis's sea on its east given up for
   a road east from its town through its hills), so both were made again throughout; every other zone kept its own
   ground cell for cell, those whose aprons show either taking the change in. It was built in two halves (its ground
-  and its people, then its sights and its services), and between them it is in `WorldRegistry.MmoZonesAwaitingSights`:
+  and its people, then its sights and its services: its two wonders, the Unfinished Spell on the north shard and the
+  Stacks in the library's ruins, the adventures beneath them, its six curios, Doctor Mortar in its apothecary, Brother
+  Wort in its refectory and the Inkling in its shop), and between them it was in `WorldRegistry.MmoZonesAwaitingSights`:
   a zone of the world with its town, insides, mobs, quests and townsfolk and no wonders, curios, adventures,
-  shopkeeper, barkeep or pet yet, which the tests that hold every zone to those pass over and hold it to having none.
+  shopkeeper, barkeep or pet yet, which the tests that hold every zone to those pass over and hold to having none. The
+  set is empty while every zone is whole, as it has been since its second half (2026-12-12).
   With it every cell of the five columns by three rows is a zone.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`), each zone of it: spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
@@ -576,6 +579,7 @@ somewhere to fight, and nothing to stop and look at.
   | The Aerie | **The Great Orrery**, on the tip of the star court's causeway north of the arm's trail, up a spur that comes to it from its left (from in front only its plinth is in sight until one is at its foot): the court's armillary of brass, on a round plinth of marble stepped twice, banded with the midnight star paving and set with stars, a drum of brass and its gears on it and the great crank that turns it all; on its column rings within rings, the meridian standing face on, the horizon marked in degrees, the zodiac's band in midnight enamel set with gold stars, a colure, a smaller sphere of three rings inside them, a polar axis through them all, and in the heart of it a sun of gold that shines, its face as stern as its Orreries'; round it on long arms of brass from collars on its column its worlds, a red one low on the left and a blue one on the right each with its moon on a wire, a violet one and a ringed gold one high and swung back. Round its plinth a court of the midnight star paving square to the world in a border of flagstones, columns at its corners and banners, the court's great telescope on its left raised to the sky on a pier of marble, a step stool left under its eyepiece, and its celestial globe on its right, the constellations on it in gold. **The Drifting Isles**, off the outer bend of the windswept steps, at the end of a spur out from the arm's trail: a terrace of flagstones on the very tip of the land, columns either side of its far corner and banners at its side corners, and round it in the sea of cloud islets of rock hanging over the cloud, grass and pines on them and creepers hanging from under their rims, their undersides tapering to points, their shadows on the cloud below: the greatest out to the left, two columns of something built there once still standing on it under their lintel, a stream crossing it and falling off its edge into the cloud, the broken end of a rope bridge hanging down its rock; two smaller ones higher out to the right, their water falling too, a kite from the meadows snagged in a pine on one; lumps of bare rock afloat between. |
   | The Shogunate | **The Nine-Roof Pagoda**, on the shrine steps north of their trail, up a spur off it that comes round to an avenue of flagstones in from the west (walked down it, the pagoda is in sight whole, down the screen ahead; come at from in front, its top is off the screen until one is at its platform): a pagoda of vermilion and white six people high on a platform of stone, nine roofs of dark blue-grey tile one over the other, each a little smaller than the one under it, their eaves swept up at the corners with a fascia of vermilion under each and a red lantern hung at every corner of every roof, a red storey with its railing between each two, a spire of bronze on the top roof, its nine rings on their mast and its water-flame gone green; a cherry in bloom grown at its platform's corner; petals blowing off it. Its court of flagstones in raked gravel, cherries round it with their petals under them, maples and moss; stone lanterns in pairs along the avenue and two great lanterns of bronze at its mouth into the court, lit; and beside the avenue the temple's bell in its tower, four vermilion posts under a roof of tile, the great bell of bronze gone green in its folds, the log that strikes it slung on ropes, its red and white rope hanging off it. **The Sea Gate**, off the shrine steps' tip, where its north-east shore runs straight down the screen with the open sea to its right, a short spur off the trail from tip to tip to a court of flagstones on the shore: a torii of vermilion five people high standing in the sea, its two great pillars black at the foot where the water laps them, each braced by two smaller legs along the pier and tied to them by short beams (the gate of Itsukushima, which stands in the sea on its own feet), a white heron resting on its lower lintel's end, the plaque between its lintels, and over all its upper lintel capped black and swept up at both ends against the sea; a pier of red planks five wide out along the world from the court, under the torii and on to a landing past it in the open sea, so whoever walks out has the gate in sight the whole way, down the screen ahead (seen three-quarters on, the planks being square to the world); stone lanterns two people high standing in the water in pairs along the pier, their windows lit, some mossy, a crab at the foot of the others; and off the pier's south side the wedded rocks, a great rock and a small one roped together with a sacred rope of straw, its paper streamers hanging, a small torii and a pine on the great one; mist off the water at the gate's feet. |
   | The Metropolis | **The Idol**, in the neon strip's south-west corner (the strip's corners are all of it sixty cells past the town's rim), at the end of a spur straight down from the west road (walked down it, she is ahead, down the screen, in sight whole): on a round dais of dark steel, its emitters and its light strips lit, what her fans have left her at its foot (a bear, a bouquet, light sticks), a chibi singer made of light standing on the beam it throws, five people high and all of her light (the glow, added: she hides nobody, and the plaza under her is open ground to fight across): one arm flung up with two fingers raised, the microphone at her lips, her twin tails of magenta streaming, a flared dress and boots, a face singing, scanlines across her and one band of her slipped sideways as a hologram glitches, scan rings round her, notes floating off her song; on masts at the plaza's left and right corners the projectors that throw her, their lenses lit and their cones of light pointed at her. The plaza is the strip's wet asphalt (nothing pale stands or lies up the screen from her: over pale steel, or a mast's light, she burnt out to white), an apron of steel along its near edges and panels of lit glass in its left, right and near corners, a walk of flagstones in to it from the north, neon signs and vending machines round it. **The Sun Engine**, in the reactor park, where the east trail from the town ends at the park's own trail, so whoever walks out of the town to the east walks straight at it: a torus of steel as wide as a house is long lying on four pylons banded black and yellow, a technician's ladder up the near one with their hard hat hung on it, its field coils dark round its tube; a cage of four steel ribs rising from it over the pylons and meeting high over it in a crown, a red lamp on its mast; and in the cage, held in the torus's hole, a sun burning, white at its heart, gold, a corona round it, arcs of plasma leaping off it to the ribs, its light warm on the wet asphalt of the yard; round the yard a ring of the reactor's glowing coolant, broken on the west for a walkway of steel in between two capacitor coils as tall as a house is high, arcs crackling off their crowns; masts and plasma cores round the ring. Under the torus between its pylons one walks in under the sun. |
+  | The Arcanum | **The Unfinished Spell**, on the north shard's rune fields, down a spur off the ring trail (walked down it, the tower is ahead and below, in sight whole): a mage's round tower of the Collegium's pale stone caught in the instant it blew apart, its stump standing two people high and broken off jaggedly, the light leaking out of the cracks in its walls and its lancet windows lit violet, and where its top storey was a sphere of raw light with two rings of runes turning round it and everything the blast threw out frozen round that: its dressed stones in a burst, each held by a thread of light, two pieces of its slate roof, its gilt finial highest of all, the mage's hat tumbling and their book with its pages flying; its stones tumbled round its foot; on the court's east a chunk of its wall afloat over its own crater, a lancet window still in it, and on its west the mage's writing desk hanging tipped over a heap of their books, its candle still burning and its ink pot spilling in an arc that never lands; a court of flagstones with the mage's pages blown over them, and round it the ring of rune stones the spell was cast in, broken where the spur comes in and one of them gone. **The Stacks**, in the library's ruins, at the end of a spur east off the ring trail into its mouth (walked down it, the cases are on the left and the way ahead, down the screen): a canyon walled on its north side with bookcases five people tall standing end to end, eight boards of books in every colour on each, carved cornices with a gilt crest, the library's ladders hung from their rails, two of them burst with their books pouring down their faces into heaps; books flying off them over the way on their covers as wings, loose pages drifting down; on its south side cases fallen on their backs with their books spilt, gaps between them; its floor the library's flagstones strewn with pages; and at its east end a reading court with a floor of star paving and on a dais in it the great lectern, a book as wide as a door open on it, its pages lit with runes that lift off them, a candelabrum at either front corner and books circling over it as if called, two more cases behind it. |
 
 - **They are where a walk through the zone's wilds ends**: each 60 cells and more out past the town's rim
   and 150 from the other (`map_audit.wonder_problems`), in two different lands but for the Shogunate's (both
@@ -606,7 +610,7 @@ somewhere to fight, and nothing to stop and look at.
   health are drawn over the frame as always); what is lit in it (a rune, an eye, a column of fire) is a second
   picture laid over it as light, rising and falling; and it sheds lights of its own and throws a few
   sparks, wisps or motes into the air. A zone's landmarks are in graphics memory only while it is the zone
-  drawn (8 to 19 MB: 107 kinds of landmark in all, 4 to 16 a zone).
+  drawn (8 to 20 MB with its curios: 115 kinds of landmark in its wonders in all, 4 to 16 a zone).
 - **Made as the rest of the world is** (scripts/CLAUDE.md, *The MMO's world*, *Landmarks*): a zone's layout
   names its wonders and where each stands (`generate_realm.ZONES`' `wonders`), they are laid before
   anything else is put in the wilds, and the zone's map carries their names and discs and where each
@@ -639,9 +643,9 @@ props and the places made of them, none of which moves.
   a tethered balloon leaning with the wind, a woodcutters' camp with its fire going, a whale's back out in a
   bay with its spout rising and falling, a pumpjack nodding, a deer-scarer of bamboo filling and tipping. A
   hut, a cart, a statue, a mast: a few characters tall at the most, where a wonder's landmarks are monuments.
-  **Six kinds a zone, eighty-four in the world**, one for each of the zone's five lands (so each land has
+  **Six kinds a zone, ninety in the world**, one for each of the zone's five lands (so each land has
   something that is its own) and one that may stand anywhere in it, a rarer sight; each kind stands in a few
-  places, 104 to 181 curios a zone, 1,849 in the world (eighteen to twenty-four a zone and 299 while a zone was 720 cells across: a kind's `many` is to every 300,000 cells of its lands' ground now).
+  places, 104 to 184 curios a zone, 1,978 in the world (eighteen to twenty-four a zone and 299 while a zone was 720 cells across: a kind's `many` is to every 300,000 cells of its lands' ground now).
 
   | Zone | Its curios (its lands', then the one for anywhere) |
   |---|---|
@@ -659,6 +663,7 @@ props and the places made of them, none of which moves.
   | The Aerie | a wind mast (steps), a kite (meadows), a roc's nest (eyries), a lightning coil (stormfields), a star compass (court); a sky skiff (afloat in the cloud) |
   | The Shogunate | a water wheel (paddies), a fox shrine (shrines), a deer scarer (bamboo), a bath (springs), an umbrella maker's rack (groves); carp streamers |
   | The Metropolis | an ad pylon (strip), a server kiosk (stacks), a vent stack (reactor), a sprinkler fountain (greenbelt), a dock crane (docks); a noodle cart |
+  | The Arcanum | a waystone afloat over its socket (runes), a scribe's desk with a quill writing by itself (library), a geode split open and lit (crystals), an alchemists' still bubbling (marsh), a stargazer's dome with its telescope nodding (heights); a flying carpet |
 
 - **Most of them move**, which is the point of them: by `frames` (a part that turns, pumps, tips or bobs: a
   few pictures shown in turn), by `sway` (cloth, rigging, a kite, a tree: the picture sheared by the wind
@@ -686,7 +691,8 @@ props and the places made of them, none of which moves.
   fragments at High and Medium than it did and three at Low, is built in the same time to within the bench's
   spread, and allocates nothing more.
 - **Drawn as the wonders were** (scripts/CLAUDE.md, *Curios*): the Citadel's first three by hand as the
-  pattern, the rest by a run of three agents, a group of zones each, to a brief of the eighty-four.
+  pattern, the rest by a run of three agents, a group of zones each, to a brief of the eighty-four; the Arcanum's six with
+  its second half (2026-12-12).
 - **My calls, which the owner hasn't seen** (2026-12-04): that they are landmarks with footing (solid, as the
   spectacles are) and so part of each zone's map, not something each client scatters for itself; six a zone
   and every one of the eighty-four ideas; how thick they stand; that they keep clear of the camps.
@@ -2291,7 +2297,8 @@ so you can spend your gold to buy items at the shop. We should be able to buy th
 the map. Hearts should be cheap, and the rest should be reasonably expensive so players are mindful that
 items are valuable").
 
-- **Fourteen keepers, one behind each shop's counter** (`common/model` `NpcDef`, ids 84 to 97, each with
+- **Fifteen keepers, one behind each shop's counter** (`common/model` `NpcDef`, ids 84 to 97 and each zone's added
+  since after its people, the Arcanum's 117, each with
   the building they keep, `keeps`, and a word they say as their card comes up, `greeting`; `NpcDef.keeperOf`,
   `keepers`). One of the world's people as a quest giver is, drawn as a roster character's look, but with no
   quest: their talk is their shop's goods. My picks, every one (who, what they are, the look, the word):
@@ -2312,8 +2319,9 @@ items are valuable").
   | The Fletcher's Loft (the Aerie) | Kestrel | Fletcher | the Hawk |
   | The Lantern Market (the Shogunate) | Mujina | Lantern Seller | the Shapeshifter |
   | Byte and Bolt (the Metropolis) | Patch | Parts Dealer | the Glitcher |
+  | The Apothecary (the Arcanum) | Doctor Mortar | Apothecary of the Collegium | the Plague Doctor |
 
-  No look is anyone else's of the world's people (`QuestTest`). The taverns have their barkeeps (*Taverns*), and
+  No look is worn by two keepers, nor by two of one town (`QuestTest`: *Taverns* has the rule). The taverns have their barkeeps (*Taverns*), and
   the banks nobody yet.
 - **Where they stand is the shop's map's** (`npcs` in `worlds/realm/<town>_shop.json`;
   `scripts/generate_interiors.py`, `KEEPERS`, `k` in the shop's plan): behind the middle of its counter, the
@@ -2403,7 +2411,8 @@ sways and doubles on their own screen, and everyone sees them sway and hiccup (b
 "We just made it so we can buy items from the shop, now we want to make it so you can buy cheap beer from the
 tavern. There should be some fun visuals when you drink to make it fun").
 
-- **Fourteen barkeeps, one behind each tavern's bar** (`common/model` `NpcDef`, ids 98 to 111, each keeping the
+- **Fifteen barkeeps, one behind each tavern's bar** (`common/model` `NpcDef`, ids 98 to 111 and each zone's added
+  since after its shopkeeper, the Arcanum's 118, each keeping the
   tavern, `keeps`, `keepsTavern`, and saying a word as their card comes up, `greeting`; `NpcDef.keeperOf`). Drawn
   and plated as a shop's keeper is, but with a mug of beer over their plate where a keeper has a coin. My picks,
   every one (who, what they are, the look):
@@ -2424,6 +2433,7 @@ tavern. There should be some fun visuals when you drink to make it fun").
   | The Thunderhead (the Aerie) | Hoarfrost | Barkeep of the Thunderhead | the Frostbite |
   | The Jade Teahouse (the Shogunate) | Kage | Master of the Teahouse | the Shadowfiend |
   | The Neon Noodle (the Metropolis) | Lumen | Noodle-Bar Cook | the Photon |
+  | The Spilt Inkwell (the Arcanum) | Brother Wort | Cellarer of the Refectory | the Monk |
 
   **One look is worn twice**: the world's people are 112 and the roster has 111 looks for them (not the Wizard's),
   so Mother Burl wears the Treant's, as Old Oakheart does, adrift in the Archipelago. The thirteen looks nobody wore
@@ -2665,11 +2675,12 @@ persist but not yet. The pets should be cute to make players want to have a coll
 up to 3 pets at a time"). Nothing to the game: a pet strikes nothing and nothing strikes it, it stands on no cell and
 blocks nobody; it is there to be seen, by its owner and everyone in sight of them.
 
-- **Fourteen, each town's shop its own** (common/model `Pet`: `Pet.all`, `soldIn`, `soldBy`; my call: a collection
+- **Fifteen, each town's shop its own** (common/model `Pet`: `Pet.all`, `soldIn`, `soldBy`; my call: a collection
   is gathered by travelling, and someone followed by a pet of a far town has been there). The creature of each land,
   drawn as a chibi is, with something of its town on it (the corgi's blue kerchief, the penguin's red scarf, an apple on
   the hedgehog's spines, a starfish on the turtle's shell, a heart for Beep's lamp, the fennec's turquoise beads, the
-  kitten's collar and bell, the red panda's blossom: `scripts/generate_pets.py`; scripts/CLAUDE.md, *Pets*), how each
+  kitten's collar and bell, the red panda's blossom, the Inkling's mage's hat with a quill in its band:
+  `scripts/generate_pets.py`; scripts/CLAUDE.md, *Pets*), how each
   goes along its `gait`:
 
   | Town | Pet | Goes |
@@ -2688,6 +2699,7 @@ blocks nobody; it is there to be seen, by its owner and everyone in sight of the
   | the Aerie | Cloud Lamb | floats |
   | the Shogunate | Red Panda | trots |
   | the Metropolis | Axolotl | waddles |
+  | the Arcanum | Inkling, a drop of the Spilt Inkwell's ink in a mage's hat | hops |
 
 - **Up to three follow anyone at once** (`Pet.MostAtOnce`, the owner's number), each in a place of their own (0 to 2)
   that both ends name it by; the same pet twice is allowed (three corgis is a collection too). **500 gold each**
@@ -2754,7 +2766,7 @@ blocks nobody; it is there to be seen, by its owner and everyone in sight of the
   the world's look.
 - **What it costs**: on the zone's server, a map lookup an introduction and two locks a request, nothing per tick; on
   the wire, a 64-byte packet with who someone is when they have pets; on a client, a few arrays for up to 48 owners in
-  sight, a sheet of 7.2 MB of graphics memory (`sprites/pets.png`: 14 pets of 6 poses, at four texels a unit since the
+  sight, a sheet of 7.9 MB of graphics memory (`sprites/pets.png`: 15 pets of 6 poses, at four texels a unit since the
   sprite quality pass, 1.8 MB before it), and a frame's walk of everyone's
   pets allocating nothing (`PetFollowTest`): fifty-one pets in a busy frame of the Citadel at High cost its making a
   tenth of a millisecond at the most and the GPU nothing past the bench's own spread (render/CLAUDE.md, *The MMO's pets*).
@@ -2968,14 +2980,15 @@ into a distinct location. For now, we can just make each a long hall where tons 
 player so they can just mow down mob waves. We'll eventually expand each to fit the theme of the zone, have different
 difficulties, and have multi-part quests inside." What is here is that scaffolding.
 
-- **Twenty-eight adventures, one beneath each wonder** (`WorldRegistry.MmoAdventures`: `<zone>_<wonder>`, the wonder by
+- **Thirty adventures, one beneath each wonder** (`WorldRegistry.MmoAdventures`: `<zone>_<wonder>`, the wonder by
   its key in scripts/realm_wonders.py, "necropolis_wyrms_rest"), each a zone of its own as a building's inside is: a map
   of its own (`worlds/realm/<zone>_<wonder>.json`, made by `scripts/generate_adventures.py`: scripts/CLAUDE.md, *The
   MMO's world*), played as a world that doesn't end on a zone server. Each is called beneath its wonder
   (`WorldRegistry.mmoZoneTitle`: "Beneath the Wyrm's Rest", "Beneath Old Jack"), which its map's one region carries, the
   HUD names as it is gone into and the fade through its door letters. A CROSSING names them after every zone and inside
   there was (56 to 83, two a zone in the zones' order: `WorldRegistryTest` pins every place), so no number moves; a zone
-  added since has its two after its own insides (*Buildings*).
+  added since has its two after its own insides (*Buildings*): the Arcanum's, beneath the Unfinished Spell and the
+  Stacks, 88 and 89.
 - **The way down is a door at the wonder** (`scripts/generate_realm.py`, `Block.place_adventure_doors`): a pad of the
   gates' rune floor three cells by two (the slabs set with runes of light a gatehouse is paved with, which the game
   lights: it reads as a way through from a screen away on any ground), a gate with `door` named for the wonder and leading
@@ -2994,7 +3007,7 @@ difficulties, and have multi-part quests inside." What is here is that scaffoldi
   maps' rules is no tighter, so a pad never narrows a way anyone walks along to the rest of the wonder (fourteen of the
   first spots, nearest each wonder's middle, did: the Moon Lotus's, on its boardwalk five wide, would have taken whoever
   walked out to the lotus down into the hall). Of those places, the nearest the wonder's middle.
-- **A hall is the same for all twenty-eight for now**: a cut-away room as a building's inside is (`indoors` past its
+- **A hall is the same for all thirty for now**: a cut-away room as a building's inside is (`indoors` past its
   walls), 21 cells across and 120 long, running up the screen from its door (a doorway three wide of the same rune floor
   in its near wall, its one gate, `door`, leading back to the wonder's door), pairs of pillars every 24 cells down it
   and lights along its side walls, in its zone's stone (the walls, floor and light of its town's bank: the Necropolis's
@@ -4465,7 +4478,7 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   waves and what it pays (its mobs drop nothing now, and count toward nothing); the party gathered at the door and gone
   down together; the hall's sounds; the world's own bots going down; what many halls beside a busy zone cost its server.
 - **More of the wonders** (*Wonders*, the first of them): **a discovery kept, and worth something** (a
-  wonder walked into is DISCOVERED every visit, and pays nothing: a tally of the twenty-eight, gold or a
+  wonder walked into is DISCOVERED every visit, and pays nothing: a tally of the thirty, gold or a
   title for the first time, are the obvious things, and want what a visit keeps to be kept); **the way
   shown** in the world itself (the zone's map shows each, named, and the trails to them: *The zone's map*;
   a word from the town's people would too); a sound as one is found, and for what burns or hums in them;
@@ -4809,7 +4822,7 @@ looks is the golden frames' `party_pane` and `party_card`. End to end, `RealNetw
 and the central server to another, his yes back, the party told to both, the zone's server holding them one side and
 the third nobody's, his leaving told to both).
 
-Pets: `PetTest` (common: fourteen, one a zone, each town's shop's its own and every keeper selling theirs; three at
+Pets: `PetTest` (common: fifteen, one a zone, each town's shop's its own and every keeper selling theirs; three at
 once; a price within what quests pay, over every item and under a hireling's hour; three places packed in three bytes and
 made good), `PetsTest` (server, on a clock of the test's own, a shop of the test's own: a town's pet adopted, the purse's
 word then the pets'; three of one kind and a fourth refused, one let go and its place the next one's; each refusal

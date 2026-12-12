@@ -192,10 +192,13 @@ class WorldRegistryTest {
       assertTrue(s"$zone after the nine's insides", i >= 36)
       assertEquals(s"$zone, then its insides", WorldRegistry.MmoBuildings.map(b => s"${zone}_$b"), WorldRegistry.MmoAllZones.slice(i + 1, i + 4))
     }
-    // The first zone added after the fourteen's adventures, the Arcanum, and its insides: the numbers they were given,
-    // never to move (its two adventures come after them, at 88 and 89, once its wonders are: plans/mmo-bigger-world-8-zones.md)
-    for ((zone, i) <- Seq("arcanum", "arcanum_shop", "arcanum_tavern", "arcanum_bank").zipWithIndex)
+    // The first zone added after the fourteen's adventures, the Arcanum, its insides and its two adventures: the numbers
+    // they were given, never to move (plans/mmo-bigger-world-8-zones.md)
+    for ((zone, i) <- Seq("arcanum", "arcanum_shop", "arcanum_tavern", "arcanum_bank", "arcanum_unfinished_spell",
+                          "arcanum_the_stacks").zipWithIndex)
       assertEquals(zone, 84 + i, WorldRegistry.mmoZoneIndex(zone))
+    assertEquals("Beneath the Unfinished Spell", WorldRegistry.mmoZoneTitle("arcanum_unfinished_spell"))
+    assertEquals("Beneath the Stacks", WorldRegistry.mmoZoneTitle("arcanum_the_stacks"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

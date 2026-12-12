@@ -560,6 +560,18 @@ WILDS = [
       "cccccccc..kkooookk",
       "cRRRRRcc.C.kkookkk",
       "cccccccc.CC..kkk.."], ((4, 3), (11, 3), (8, 9))),
+    ("the arcanum", {".": 140, "g": 141, "a": 142, "R": 143, "B": 144, "p": 145, "A": 146, "T": 147, "s": 3, "m": 23,
+                     "v": 33, "c": 24},
+     ["ssspsBsBsBpss..g",
+      "spssspsssspsR..g",
+      "ssppss.....g....",
+      "....R...R...R.g.",
+      "aaaaaaa..aaaaaaa",
+      "aaaaaaa..aaaaaaa",
+      "mmmAmm....vvvvvv",
+      "mmmmmmg...vvTvvv",
+      "mmAmm.c.c.vvvvTv",
+      "mmmmm..c..vvvvvv"], ((4, 2), (8, 5), (12, 8))),
 ]
 
 

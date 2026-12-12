@@ -255,20 +255,25 @@ object NpcDef {
     NpcDef(111, "lumen", "Lumen", "Noodle-Bar Cook", "metropolis_tavern", Photon, Tavern.Building,
       "Noodles are off. The beer is cold and the lights are bright."),
     // Each zone added since the keepers (plans/mmo-bigger-world-8-zones.md), its people in a row from 112. The Arcanum's
-    // five; its traveller is written with the Reef's, which closes their ring (Escort.ringless), and its shopkeeper and
-    // barkeep follow (plans/mmo-bigger-world-zone-arcanum.md, half b)
+    // five; its traveller is written with the Reef's, which closes their ring (Escort.ringless); then its shopkeeper and
+    // its barkeep (plans/mmo-bigger-world-zone-arcanum.md, half b: the apothecary's a plague doctor, the refectory's a
+    // monk, as a cloister's cellarer brews)
     NpcDef(112, "vellum", "Archivist Vellum", "Keeper of the Collegium's Library", "arcanum", Enchantress),
     NpcDef(113, "ogham", "Master Ogham", "Warden of the Rune Fields", "arcanum", Runesmith),
     NpcDef(114, "hex", "Hex", "Warlock, Third Year", "arcanum", Warlock),
     NpcDef(115, "phial", "Mistress Phial", "Alchemist of the Marsh", "arcanum", Alchemist),
-    NpcDef(116, "azimuth", "Azimuth", "Stargazer of the Heights", "arcanum", Astronomer)
+    NpcDef(116, "azimuth", "Azimuth", "Stargazer of the Heights", "arcanum", Astronomer),
+    NpcDef(117, "mortar", "Doctor Mortar", "Apothecary of the Collegium", "arcanum_shop", PlagueDoctor, Shop.Building,
+      "A tonic for every ailment, and an ailment for every tonic. Gold first."),
+    NpcDef(118, "wort", "Brother Wort", "Cellarer of the Refectory", "arcanum_tavern", Monk, Tavern.Building,
+      "The scholars drink ink all day. In here, they drink this.")
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 112 are taken
-    * (2026-12-12) and a zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for eighteen zones
-    * more. Until 2026-12-12 an id was a signed byte, room for two. */
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 119 are taken
+    * (2026-12-12, the Arcanum's seven among them) and a zone brings eight (five givers, a traveller, a shopkeeper, a
+    * barkeep): room for seventeen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256
 
   /** Whoever has this id, or null. */

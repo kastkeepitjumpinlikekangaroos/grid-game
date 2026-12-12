@@ -1123,12 +1123,94 @@ def sun_engine(seed):
 
 
 # ---------------------------------------------------------------------------
+# The Arcanum
+# ---------------------------------------------------------------------------
+
+SPELL_RING = 12         # the ring of rune stones round the Unfinished Spell's court, cells from its middle
+
+
+@wonder("unfinished_spell", "The Unfinished Spell", "arcanum")
+def unfinished_spell(seed):
+    """A mage's tower on the north shard's rune fields caught in the instant it blew apart: its stump standing in a court
+    of cracked flagstones, everything above it hanging round a sphere of light (all of it the one landmark, over heads),
+    a chunk of its wall afloat over its own crater on the court's east side and the mage's desk on its west; round the
+    court the ring of rune stones the spell was cast in, broken on the north where the spur comes in (walked down it, the
+    tower is ahead, down the screen, in sight whole), the mage's pages blown over the flagstones, loose rocks of the
+    blast out on the glimmering turf, crystal grown where the magic soaked in."""
+    c = Canvas()
+    R = 26
+    _clear(c, R)
+    c.blob(0, 0, 17, GLIMMER, seed, wobble=0.2)
+    c.blob(0, 0, 9.5, STONE, seed + 1, wobble=0.14)
+    c.blob(-5, 7, 2.6, PAGES, seed + 2, wobble=0.3)            # the mage's pages, blown out of their desk
+    stand(c, "spell_tower", 0, 0)
+    stand(c, "spell_chunk", 6, -4)
+    stand(c, "spell_desk", -4, 6)
+    # the ring of rune stones, broken on the north (-y) where the way comes in, one of them gone
+    for k in range(10):
+        a = math.radians(-90 + 18 + k * 36)
+        x, y = int(round(SPELL_RING * math.cos(a))), int(round(SPELL_RING * math.sin(a)))
+        if k in (0, 4, 9):
+            continue                    # the way in, between the ring's two northmost stones; one blown away
+        c.put(x, y, RUNE_STONE)
+    scatter(c, seed, CRYSTAL, 4, 15, R - 3, 9921)
+    scatter(c, seed, ROCK, 3, 15, R - 3, 9925)
+    scatter(c, seed, RUNE_STONE, 2, 16, R - 3, 9923)
+    return c, R
+
+
+STACKS_WALL = -4        # the canyon's tall side: its bookcases stand on this row (y), their books to +y
+STACKS_COURT = (18, 0)  # the reading court at its east end, and the great lectern in its middle
+
+
+@wonder("the_stacks", "The Stacks", "arcanum")
+def the_stacks(seed):
+    """A canyon walled with bookcases in the library's ruins: the cases five people tall standing end to end along its
+    north side (a row along x, their books facing the way, their backs to the ruins), books flying off them
+    over the way and pages drifting down; on its south side cases fallen on their backs with their books spilt, gaps
+    between them; its floor the library's flagstones strewn with pages. It runs from its mouth on the west, where the
+    spur comes in (walked down it the cases are on the left, the way ahead and down the screen), to a round reading court
+    at its east end with the great lectern in its middle, two more cases behind it."""
+    c = Canvas()
+    R = 30
+    _clear(c, R)
+    w = STACKS_WALL
+    # the canyon's floor (its tall side's back is to the ruins)
+    c.rect(-27, w + 1, 38, 7, STONE)
+    for (x, y, r) in ((-20, 0, 2.6), (-9, 2, 2.2), (2, -1, 2.4), (9, 2, 1.8)):
+        c.blob(x, y, r, PAGES, seed + x * 3 + y, wobble=0.3)
+    # the reading court at its east end
+    cx, cy = STACKS_COURT
+    c.blob(cx, cy, 7.5, STONE, seed + 7, wobble=0.12)
+    c.rect(cx - 4, cy - 4, 9, 9, STAR_PAVING)             # the lectern's floor of star paving, square to the world
+    # the tall side: seven cases end to end along the row, the third and the sixth burst (their heap a row out, in the
+    # canyon), and two more behind the court
+    for (k, x) in enumerate(range(-22, 9, 5)):
+        if k in (2, 5):
+            stand(c, "stacks_shelf_spill", x, w + 1)
+        else:
+            stand(c, "stacks_shelf", x, w)
+    for x in (17, 22):
+        stand(c, "stacks_shelf", x, cy - 8)
+    # the fallen side: cases on their backs, five cells apart
+    for x in (-21, -11, -1):
+        stand(c, "stacks_heap", x, w + 9)
+    stand(c, "stacks_lectern", cx + 1, cy + 1)
+    # rune stones lighting its mouth, a scatter of the ruins' columns and urns round it
+    for (x, y) in ((-29, w + 1), (-29, w + 7)):
+        c.put(x, y, RUNE_STONE)
+    scatter(c, seed, COLUMN, 3, 16, R - 3, 9931)
+    scatter(c, seed, URN, 2, 16, R - 3, 9933)
+    return c, R
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
 GROUNDS = {"tundra": SNOW, "wildwood": GRASS, "archipelago": SAND, "necropolis": DEAD_GRASS, "citadel": GRASS, "colony": DIRT,
            "cinderlands": CINDER, "dunes": DUNE, "acropolis": GRASS, "hollow": AUTUMN_GRASS, "tangle": GRASS, "aerie": GRASS,
-           "shogunate": GRASS, "metropolis": ASPHALT}
+           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM}
 
 
 def main():

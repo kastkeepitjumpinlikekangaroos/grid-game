@@ -1468,7 +1468,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     higher it floats. At every tier, and in a building's inside too.
   - **What it costs**: no draw call of its own but its sprites in the depth pass's batches and a shadow each; nothing
     allocated a frame but the iterator over whoever else has pets (`PetFollowTest`: ten thousand frames of twenty owners
-    with three each). The sheet is 7.2 MB of graphics memory once the first pet is drawn (four texels a unit: *The
+    with three each). The sheet is 7.9 MB of graphics memory once the first pet is drawn (fifteen pets; four texels a unit: *The
     sheet at four texels a unit*, below). **Measured** (2026-12-09, M4
     iMac, the screen on, the render bench in the Citadel at High, `--mmo --map=realm/citadel.json --at=285,292`, its
     sixteen players and 150 shots, frames paced at 60; without and with `--pets`, fifty-one pets in the frame, alternated

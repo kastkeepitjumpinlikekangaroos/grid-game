@@ -83,7 +83,9 @@ object Pet {
     PetDef(13, "red_panda", "Red Panda", "shogunate", Trot,
       "A ringed tail, a white mask, and curious about everything."),
     PetDef(14, "axolotl", "Axolotl", "metropolis", Waddle,
-      "Pink, smiling, and glowing a little under the neon."))
+      "Pink, smiling, and glowing a little under the neon."),
+    PetDef(15, "inkling", "Inkling", "arcanum", Hop,
+      "A drop of ink that got out of the Spilt Inkwell and won't go back in."))
 
   /** The pet with this id; null for none (0) or an id a client made up. */
   def get(id: Byte): PetDef = {

@@ -778,7 +778,7 @@ COUNTERS = (102, 65)                        # what a shop's keeper stands behind
 TALK_CELLS = 4                              # how near a keeper a player stands to buy (Quest.TalkCells)
 # The zones of the world (WorldRegistry.MmoZones), each with its town's buildings and its wonders' adventures
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
-         "hollow", "tangle", "aerie", "shogunate", "metropolis")
+         "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum")
 ADVENTURE_PAD = 56                          # an adventure's door, at its wonder and in its hall: the gates' rune floor
 
 
@@ -982,8 +982,9 @@ def _room_problems(zone, rows, spawns, gates, regions, roomy, others, back, pad_
 KEPT = ("shop", "tavern")                   # the buildings someone keeps (a bank has nobody yet)
 # The towns of zones built in two halves whose second half (their sights and their services, their keepers among them) is
 # still to come: their shops and taverns stand empty until then (WorldRegistry.MmoZonesAwaitingSights, which
-# WorldMapsTest holds the maps to; plans/mmo-bigger-world-8-zones.md)
-AWAITING_SIGHTS = {"arcanum"}
+# WorldMapsTest holds the maps to; plans/mmo-bigger-world-8-zones.md). Empty while every town is whole (the Arcanum's was
+# here between rows 8a and 8b, 2026-12-12)
+AWAITING_SIGHTS = set()
 
 
 def _keeper_problems(building, rows, spawns, seen, npcs, town=None):
