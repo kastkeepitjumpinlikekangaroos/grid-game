@@ -161,8 +161,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   cobbles: below), and since the Hollow, on top of them all, its autumn grass, and since the Tangle,
   under the water, its black water, and since the Aerie its cloud, the lowest of all but open space, and its
   slate, under the grass, and since the Metropolis its coolant, a pool under the pavings, and its asphalt, over
-  them and under ice; twenty-three, five bits each in a quad's colour, with room for
-  thirty-one. A layer's number is its place in the order they lie over one another and nothing else: a
+  them and under ice; twenty-three, six bits each in a quad's colour (five until 2026-12-12, room for
+  thirty-one), with room for forty in the shader's uniforms (`GroundEdges.MostCount`: six arrays of them, in the
+  256 vec4s OpenGL 3.3 promises a fragment shader). A layer's number is its place in the order they lie over one another and nothing else: a
   new one goes where it lies, those above it moving up a number, and when the Tangle's went in under the
   water every golden frame drawn with the old numbers and the new was the same bytes. At each
   pixel a bilinear blend of the cells' "this layer or higher", a value at each
@@ -640,7 +641,12 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   halvings made by `GLTexture.halve`, in three small buffers. With the volcano's, the graveyard's
   and the desert's tiles (56 in all) it is 12MB, and the one row of tiles the PNG is, 4928 texels
   across in slots, is wrapped into two bands of 28 so the texture stays inside 4096 across, which
-  is all the oldest GPUs this runs on promise. Halved by the driver
+  is all the oldest GPUs this runs on promise. **As many bands as keep each to 46 slots** (`GLTileRenderer.bandsFor`,
+  2026-12-12): the 140 tiles of the fourteen zones are four bands of 35, 3,080 texels across, the fourth from tile 105
+  drawn in every golden frame with the MMO's grounds in it. Worked out from the texels the tiles came to, as it was,
+  139 tiles had been three bands of 47, 4,136 across (the Metropolis's last tile to the footing's), and 185 would
+  have been again; a zone brings six to eight, so four more zones are four bands of 43 and eight more five of 41
+  (`TileAtlasTest`, every count a byte names). Halved by the driver
   (`glGenerateMipmap`) it took 11MB more graphics memory than it holds, and a 7MB copy of the
   atlas, freed, stayed dirty in the process all match (macOS keeps a large freed block). It loads
   in ~90ms at the start of a match.

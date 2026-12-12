@@ -241,14 +241,15 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   are certain to be told of each other (`Certain`) and how far apart they can be and one still be
   told of the other (`Farthest`, which is what a mob's camp wakes by), and the zoom that fits a window
   inside that (`zoomToFit`). The server sends by it and the client forgets by it, so it is here.
-- `GroundEdges` — (a cell's layer in a grid of them is its byte's low five bits, `LayerMask`: the bits over
+- `GroundEdges` — (a cell's layer in a grid of them is its byte's low six bits, `LayerMask`: the bits over
   them are whoever keeps the grid's, and `hasEdge` reads through the mask; `layers` over a map's `tileIds`
   asks the map nothing for plain ground, for a prop with ground beside it or for rock with no rounded corner)
   where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; twenty-three layers of the thirty-one the renderer's
-  five bits a layer have room for, and a ground that is one of them with a little something on it
+  ground built in pieces, and blocks, take none; twenty-three layers of the forty the edges' shader has
+  uniforms for, `MostCount`, six bits a layer in a quad's colour since 2026-12-12, where five held thirty-one: room
+  for each of eight more zones of the MMO's world to bring two; and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
   follows line for line (client/render/CLAUDE.md, *Where two kinds of ground meet*). Nothing in it
@@ -289,8 +290,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    `variantAt`). A ground that should meet its neighbours in a soft edge (not one built in
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
-   entry in each of the arrays beside it, of the thirty-one layers five bits hold (`GroundEdges.Bits`;
-   twenty-three are taken). A new layer goes where it lies among the others, those above it moving up a
+   entry in each of the arrays beside it, of the forty layers the edges' shader has room for
+   (`GroundEdges.MostCount`; six bits a layer, `Bits`; twenty-three are taken). A new layer goes where it lies among the others, those above it moving up a
    number: a layer's number is its place in that order and nothing else (the Tangle's blackwater went in
    under the water, and every golden frame drawn with the old numbers and the new was the same bytes),
    and each array beside the order takes its entry at the same place. A ground

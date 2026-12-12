@@ -29,9 +29,23 @@ object GLTileRenderer {
   private val slotH = cellH + 2 * Gutter
   // The PNG is one row of tiles, an id its column; the texture wraps them into as few bands as keep
   // it inside 4096 texels across, each band a tile's frames down, the tiles shared evenly between
-  // them (55 in one row are 4840 texels, more than the oldest GPUs this runs on will take)
-  private val MaxAcross = 4096
+  // them (55 in one row are 4840 texels, more than the oldest GPUs this runs on will take): `bandsFor`
+  private[render] val MaxAcross = 4096
   private var perBand = MaxAcross / slotW
+
+  /** How the atlas lays `tiles` tiles' slots: as few bands as keep every band within [[MaxAcross]] texels, and
+    * the tiles shared evenly among them, (bands, tiles a band). Worked out from the slots a band holds (46): from
+    * the texels the tiles come to, as it was until 2026-12-12, 139 tiles were three bands of 47, 4,136 texels across,
+    * and 93 and 185 the same, where the 140 of the world's fourteen zones are four bands of 35 either way (a zone
+    * brings six to eight; tiles to 254 fit a map's byte: `TileAtlasTest`). */
+  private[render] def bandsFor(tiles: Int): (Int, Int) = {
+    val most = MaxAcross / slotW
+    val bands = Math.max(1, (tiles + most - 1) / most)
+    (bands, (tiles + bands - 1) / bands)
+  }
+
+  /** The texels across one band of `tiles` tiles' slots is: the texture's width. */
+  private[render] def bandTexels(tiles: Int): Int = bandsFor(tiles)._2 * slotW
   @inline private def slotX(id: Int): Int = (id % perBand) * slotW
   @inline private def slotY(id: Int, frame: Int): Int = ((id / perBand) * numFrames + frame) * slotH
 
@@ -88,8 +102,8 @@ object GLTileRenderer {
         val nt = Math.min(columns, Tile.all.size)
         numTiles = nt
         numFrames = nf
-        val bands = (nt * slotW + MaxAcross - 1) / MaxAcross
-        perBand = (nt + bands - 1) / bands
+        val (bands, across) = bandsFor(nt)
+        perBand = across
         contentTop = Array.ofDim[Int](nt, nf)
         firstPiece = nt
         box = Array.ofDim[Int](columns - firstPiece, nf, 4)

@@ -90,7 +90,11 @@ class GroundEdgesTest {
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
     for (t <- lyingLow; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava, Tile.Coolant))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))
-    assertTrue("the renderer packs a layer into five bits", Bits == 5 && Count <= (1 << Bits))
+    assertTrue("the renderer packs a layer into six bits", Bits == 6 && Count <= (1 << Bits) && LayerMask == (1 << Bits) - 1)
+    // ...three to a float of a quad's colour, which holds 24 bits whole; and no more of them than the shader's uniforms
+    // hold (six arrays of Count, a vec4 each, and six more, in the 256 vec4s OpenGL 3.3 promises a fragment shader)
+    assertTrue("three layers in a float, whole", 3 * Bits <= 24)
+    assertTrue(s"$Count layers, at most $MostCount", Count <= MostCount && 6 * MostCount + 6 <= 256)
     for (t <- Seq(Tile.Planks, Tile.Metal, Tile.Glass, Tile.Wall, Tile.Wheat, Tile.Furrows,
                   Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Paddy, Tile.RedPlanks,
                   Tile.Cliff, Tile.Tree, Tile.Fence, Tile.Obsidian, Tile.Toxic, Tile.Crypt, Tile.Mesa, Tile.Basalt))

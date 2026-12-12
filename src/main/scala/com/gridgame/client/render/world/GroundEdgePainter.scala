@@ -115,11 +115,11 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
     if (begun) batch.end()
   }
 
-  // A layer in a quad's colour: five bits, three layers to a number (GroundEdges.Bits)
+  // A layer in a quad's colour: six bits, three layers to a number (GroundEdges.Bits)
   private val Bits = GroundEdges.Bits
   private val Mask = (1 << Bits) - 1
 
-  /** The layers of cells (x - 1, y), (x, y), (x + 1, y), off the map the nearest on it, five bits
+  /** The layers of cells (x - 1, y), (x, y), (x + 1, y), off the map the nearest on it, six bits
     * apiece (as a float in the quad's colour, exact). */
   @inline private def row3(x: Int, y: Int): Int = {
     val base = (if (y < 0) 0 else if (y >= h) h - 1 else y) * w
@@ -182,7 +182,7 @@ private[render] final class GroundEdgePainter(ctx: RenderContext) {
 private object GroundEdgePainter {
   /** The sprite batch's vertices: a corner on the screen, its point of the cell (the cell's centre
     * is 0, its corners 0.5 off it), and the nine layers round the cell, a row of three in each of the
-    * colour's first three channels, five bits a layer (0 for one that takes no part) — the same at
+    * colour's first three channels, six bits a layer (0 for one that takes no part) — the same at
     * every corner, and handed on whole. */
   val VERT: String =
     """#version 330 core

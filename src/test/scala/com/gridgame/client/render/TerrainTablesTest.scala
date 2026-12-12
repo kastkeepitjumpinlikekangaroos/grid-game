@@ -65,9 +65,9 @@ class TerrainTablesTest {
   }
 
   @Test def anEdgeIsKeptInABitOverALayersOwn(): Unit = {
-    // A cell's layer is five bits of its byte, and whether an edge passes through it the bit over them
+    // A cell's layer is six bits of its byte (GroundEdges.Bits), and whether an edge passes through it a bit over them
     assertEquals(0, GroundEdges.LayerMask & TerrainTables.Edged)
-    assertTrue("every layer in its five bits", GroundEdges.Count - 1 <= GroundEdges.LayerMask)
+    assertTrue("every layer in its six bits", GroundEdges.MostCount - 1 <= GroundEdges.LayerMask)
     assertTrue("and the bit in the byte", TerrainTables.Edged <= 0x80)
   }
 

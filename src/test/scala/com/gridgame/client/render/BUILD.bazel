@@ -434,3 +434,15 @@ scala_junit_test(
         "@maven//:junit_junit",
     ],
 )
+
+# The tile atlas's bands: within 4,096 texels across for as many tiles as a byte names (zones bring tiles)
+scala_junit_test(
+    name = "tile_atlas_test",
+    srcs = ["TileAtlasTest.scala"],
+    suffixes = ["Test"],
+    deps = [
+        "//src/main/scala/com/gridgame/client:client_lib",
+        "//src/main/scala/com/gridgame/common",
+        "@maven//:junit_junit",
+    ],
+)

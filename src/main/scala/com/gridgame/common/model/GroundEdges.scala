@@ -40,16 +40,23 @@ package com.gridgame.common.model
  * over nothing.
  */
 object GroundEdges {
-  /** Layers run 1 to Count - 1; 0 takes no part. The shader packs a layer into five bits ([[Bits]]),
-    * the three of a row of cells in one number of a quad's colour, so there is room for 31; a ground
-    * that is another with a little something on it still shares that one's layer ([[detailOf]]). */
+  /** Layers run 1 to Count - 1; 0 takes no part. The shader packs a layer into six bits ([[Bits]]),
+    * the three of a row of cells in one number of a quad's colour, so there is room for 63 there; what holds a
+    * layer's count down is the shader's uniforms, six of them a layer ([[MostCount]]). A ground that is another
+    * with a little something on it still shares that one's layer ([[detailOf]]). */
   val Count = 24
-  /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. */
-  val Bits = 5
+  /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. Six since
+    * 2026-12-12 (plans/mmo-bigger-world-7-zones-groundwork.md): at five there was room for 31 layers, eight more
+    * than the 23 there are, and each zone added to the MMO's world may take two (eight zones, sixteen). */
+  val Bits = 6
+  /** The most layers there may be (0, which takes no part, among them): the edges' shader has six arrays of
+    * them in uniforms (`GroundEdgePainter`), a vec4's room each, and a few more, where OpenGL 3.3 promises a
+    * fragment shader 256 vec4s at the least: 41, room for 17 more than the 24 there are. */
+  val MostCount = 41
   /** A layer in a byte of a grid of them ([[layers]]): its low [[Bits]]. The bits over them are whoever
     * keeps the grid's own ([[hasEdge]] reads through this): the client's tables keep whether an edge passes
-    * through the cell in one (render `TerrainTables.Edged`). */
-  final val LayerMask = 0x1F
+    * through the cell in one (render `TerrainTables.Edged`, the top bit). */
+  final val LayerMask = 0x3F
 
   /** The detail grounds, each with the plain ground whose layer it shares: that ground with a little
     * something on it, painted its colour to its edge (`GroundEdgesTest` checks the atlas), so what
