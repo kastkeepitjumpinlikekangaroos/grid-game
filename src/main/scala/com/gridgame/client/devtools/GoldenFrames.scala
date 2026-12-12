@@ -65,7 +65,7 @@ object GoldenFrames {
   final case class Scene(name: String, map: String, at: (Int, Int), build: Stage => Unit,
                          background: Option[String] = None, character: CharacterId = CharacterId.Wizard,
                          cursor: Boolean = false, zoom: Int = 0, door: String = null, camp: Int = 0, giver: String = null,
-                         wonder: Int = 0, titled: Boolean = true, whole: Boolean = false)
+                         wonder: Int = 0, titled: Boolean = true, whole: Boolean = false, rock: Tile = null)
   // `zoom`: the camera's zoom in percent (the settings' camera zoom); 0 for the run's (--zoom=, else 100)
   // `whole`: the map as it is loaded, everything in it (the zone's map shows all of it), where a scene is
   // otherwise drawn on its tiles and only what it is about
@@ -89,6 +89,39 @@ object GoldenFrames {
     * the scene's `wonder`, its place in the map's list, on the open ground nearest a few cells toward us from
     * its middle, so its heart is up the screen from us. */
   val AtAWonder: (Int, Int) = (-4, -4)
+
+  /** `at` for a scene set beside a mass of its map's rock (the scene's `rock`, the tile the mass is of): the
+    * open cell of the map's own ground with about a quarter of what lies round it that tile, the first such on
+    * a grid of cells ([[besideRock]]). A place read from the map, so the scene is there the next time the
+    * world is made: these were cells by number until a zone was made four times as wide (2026-12-11). */
+  val AtARock: (Int, Int) = (-5, -5)
+
+  /** The open cell of a map's own ground, on a grid of them eight apart, with nearest a quarter of the cells
+    * within fourteen of it (every other one looked at) the tile `rock`; the first of two as near. */
+  private[devtools] def besideRock(w: WorldData, rock: Tile): (Int, Int) = {
+    val want = 15 * 15 / 4
+    var best = (w.playX + w.playWidth / 2, w.playY + w.playHeight / 2)
+    var off = Int.MaxValue
+    var y = w.playY + 16
+    while (y < w.playY + w.playHeight - 16) {
+      var x = w.playX + 16
+      while (x < w.playX + w.playWidth - 16) {
+        if (w.isWalkable(x, y)) {
+          var n = 0
+          var dy = -14
+          while (dy <= 14) {
+            var dx = -14
+            while (dx <= 14) { if (w.getTile(x + dx, y + dy) eq rock) n += 1; dx += 2 }
+            dy += 2
+          }
+          if (n > 0 && Math.abs(n - want) < off) { off = Math.abs(n - want); best = (x, y) }
+        }
+        x += 8
+      }
+      y += 8
+    }
+    best
+  }
 
   /** What a scene is built on. */
   final class Stage(val client: GameClient, val world: WorldData, val home: (Int, Int), val camp: Camp = null,
@@ -870,11 +903,11 @@ object GoldenFrames {
       s.beforeFrame = () => ()
     }
     Seq(
-      Scene("rock_mountain", WorldRegistry.mmoZoneFile("citadel"), (712, 646), s => inTheWorld(s)),
-      Scene("rock_mesa", WorldRegistry.mmoZoneFile("dunes"), (271, 124), s => inTheWorld(s)),
-      Scene("rock_basalt", WorldRegistry.mmoZoneFile("cinderlands"), (597, 133), s => inTheWorld(s)),
-      Scene("rock_ice", WorldRegistry.mmoZoneFile("tundra"), (283, 335), s => inTheWorld(s)),
-      Scene("rock_crypts", WorldRegistry.mmoZoneFile("necropolis"), (486, 157), s => inTheWorld(s)),
+      Scene("rock_mountain", WorldRegistry.mmoZoneFile("citadel"), AtARock, s => inTheWorld(s), rock = Tile.Mountain),
+      Scene("rock_mesa", WorldRegistry.mmoZoneFile("dunes"), AtARock, s => inTheWorld(s), rock = Tile.Mesa),
+      Scene("rock_basalt", WorldRegistry.mmoZoneFile("cinderlands"), AtARock, s => inTheWorld(s), rock = Tile.Basalt),
+      Scene("rock_ice", WorldRegistry.mmoZoneFile("tundra"), AtARock, s => inTheWorld(s), rock = Tile.IceBlock),
+      Scene("rock_crypts", WorldRegistry.mmoZoneFile("necropolis"), AtARock, s => inTheWorld(s), rock = Tile.Crypt),
       Scene("rock_rim", "the_tomb.json", (75, 61), s => ()),
       Scene("rock_cliff", "the_meadow.json", (34, 34), s => ())
     )
@@ -1910,6 +1943,7 @@ object GoldenFrames {
         else if (camp != null) (camp.x - camp.radius - 2, camp.y + 1)
         // (before a shopkeeper's counter, or a barkeep's bar: they stand behind it)
         else if (giver != null) { if (giver.who != null && giver.who.keeps != null) (giver.x, giver.y + 2) else (giver.x - 2, giver.y + 1) }
+        else if (scene.at == AtARock) besideRock(loaded, scene.rock)
         else if (scene.at != ((0, 0))) scene.at else (loaded.spawnPoints.head.getX, loaded.spawnPoints.head.getY)
       // (A scene by a quest giver is in the MMO's world: its region named, its people standing in it)
       val world =

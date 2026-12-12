@@ -53,7 +53,7 @@ import com.gridgame.client.render.blasts.GLBlastRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --scoreboard # the scoreboard Tab holds up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --menu       # the menu Esc brings up, over it all
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --zoom=200   # the camera zoomed in (100 to 200)
- *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=400,400 --mmo
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=town --mmo
  *                                                                  # the MMO's world (design/mmo.md), a zone of it: its
  *                                                                  # HUD, and the region's light and weather
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=/tmp/big/citadel_x4.json --zone=citadel --at=400,400 --mmo
@@ -62,7 +62,7 @@ import com.gridgame.client.render.blasts.GLBlastRenderers
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=/tmp/big/citadel_x4.json --zone=citadel --at=400,400 --mmo --ahead=/tmp/big/citadel_x4.json
  *                                                                  # with another map held ready beside it, as the
  *                                                                  # client holds the zone across the nearest gate
- *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=285,292 --mmo --scoreboard
+ *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --map=realm/citadel.json --at=town --mmo --scoreboard
  *                                                                  # the zone's map, which Tab holds up in the
  *                                                                  # MMO's world where a match has its scoreboard
  *   bazel run //src/main/scala/com/gridgame/client:render_bench -- --mmo --gold # the MMO's gold: its chest beside us,
@@ -164,7 +164,24 @@ class RenderBenchApp extends Application {
     // part of a map: the client puts us on one of the world's spawn points, so give it only that one
     // (a map under worlds/ by its name there, or a file anywhere by its whole path)
     val loaded = if (new java.io.File(mapFile).isAbsolute) WorldLoader.loadFromFile(mapFile) else WorldLoader.load("worlds/" + mapFile)
-    val world = argOf(args, "at").map(_.split(",").map(_.trim.toInt)) match {
+    // ...or --at=<a place of the map's own>: `town` (its first region's middle), `camp` or `camp:<n>` (beside
+    // its first camp, or its n-th), `gate:<side>` (where an arrival through that gate stands), `wonder` or
+    // `wonder:<n>` (a few cells toward us from a wonder's middle), `giver` (beside its first quest giver out
+    // in its wilds). A place read from the map is there the next time the world is made; a cell by number is
+    // somewhere else (the zones were made four times as wide on 2026-12-11, and every example's cell moved)
+    def placeNamed(name: String): Array[Int] = {
+      val (what, which) = name.split(":", 2) match { case Array(a, b) => (a, b); case Array(a) => (a, "") }
+      def nth[T](of: Seq[T]): T = of(if (which.isEmpty) 0 else which.toInt)
+      what match {
+        case "town" => val r = loaded.regions.head; Array(r.x, r.y)
+        case "camp" => val c = nth(loaded.camps); Array(c.x - c.radius - 2, c.y + 1)
+        case "gate" => val g = loaded.gate(which); Array(g.arriveX, g.arriveY)
+        case "wonder" => val o = nth(loaded.wonders); Array(o.x + 7, o.y + 7)
+        case "giver" => val n = loaded.npcs.find(_.inTheWilds).getOrElse(loaded.npcs.head); Array(n.x - 2, n.y + 1)
+        case _ => throw new IllegalArgumentException(s"--at=$name: x,y, or town, camp[:n], gate:<side>, wonder[:n], giver")
+      }
+    }
+    val world = argOf(args, "at").map(a => if (a.headOption.exists(c => c.isDigit || c == '-')) a.split(",").map(_.trim.toInt) else placeNamed(a)) match {
       case Some(Array(x, y)) =>
         // On the open ground nearest to it: a cell of rock or water there used to stand us on a spawn
         // point picked at random, a different scene every run and nothing said

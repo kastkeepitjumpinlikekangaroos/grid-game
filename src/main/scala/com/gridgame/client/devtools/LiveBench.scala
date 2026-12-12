@@ -275,8 +275,57 @@ object LiveBench {
       }
     }
 
-    /** Where to next, and the way there: every cell we can walk to from where we stand is looked
-      * over once (a zone's map is 300,000 cells), on the planner's thread. */
+    /** The way from `from` to the cell we can walk to nearest (tx, ty), looking no further than `margin` cells
+      * outside the box the two lie in: null if nothing within a dozen cells of it is reached in there. It
+      * stops as it gets there. (It looked over every cell of the map for every leg, and kept two numbers for
+      * each, which was nothing in a zone of 300,000 walkable cells and is seventy megabytes a leg in one four
+      * times as wide: the bench's own garbage, in the collections it counts.) */
+    private def search(world: WorldData, from: Position, tx: Int, ty: Int, margin: Int): Array[Int] = {
+      val W = world.width; val H = world.height
+      val whole = margin == Int.MaxValue
+      val x0 = if (whole) 0 else Math.max(0, Math.min(from.getX, tx) - margin)
+      val y0 = if (whole) 0 else Math.max(0, Math.min(from.getY, ty) - margin)
+      val x1 = if (whole) W else Math.min(W, Math.max(from.getX, tx) + margin + 1)
+      val y1 = if (whole) H else Math.min(H, Math.max(from.getY, ty) + margin + 1)
+      val w = x1 - x0; val h = y1 - y0
+      val parent = new Array[Int](w * h)
+      java.util.Arrays.fill(parent, -1)
+      val queue = new Array[Int](w * h)
+      val start = (from.getY - y0) * w + (from.getX - x0)
+      var head = 0; var tail = 0
+      queue(tail) = start; tail += 1
+      parent(start) = start
+      var bestCell = start
+      var bestD = Double.MaxValue
+      while (head < tail && bestD > 0.0) {
+        val c = queue(head); head += 1
+        val x = c % w + x0; val y = c / w + y0
+        val d = (x - tx).toDouble * (x - tx) + (y - ty).toDouble * (y - ty)
+        if (d < bestD) { bestD = d; bestCell = c }
+        var dy = -1
+        while (dy <= 1) {
+          var dx = -1
+          while (dx <= 1) {
+            val nx = x + dx; val ny = y + dy
+            if ((dx != 0 || dy != 0) && nx >= x0 && ny >= y0 && nx < x1 && ny < y1 && parent((ny - y0) * w + (nx - x0)) < 0 &&
+                world.isWalkable(nx, ny) && (dx == 0 || dy == 0 || (world.isWalkable(nx, y) && world.isWalkable(x, ny)))) {
+              parent((ny - y0) * w + (nx - x0)) = c
+              queue(tail) = (ny - y0) * w + (nx - x0); tail += 1
+            }
+            dx += 1
+          }
+          dy += 1
+        }
+      }
+      if (!whole && bestD > 12.0 * 12.0) return null
+      val back = scala.collection.mutable.ArrayBuffer[Int]()
+      var c = bestCell
+      while (c != start) { back += (c / w + y0) * W + (c % w + x0); c = parent(c) }
+      back += from.getY * W + from.getX
+      back.reverseIterator.toArray
+    }
+
+    /** Where to next, and the way there, found on the planner's thread (`search`). */
     private def plan(world: WorldData, from: Position): Unit = {
       planning = true
       val leg = legs
@@ -297,42 +346,12 @@ object LiveBench {
         } else (rng.nextInt(world.width), rng.nextInt(world.height))
       planner.execute(() => {
         try {
-          val w = world.width; val h = world.height
-          val parent = new Array[Int](w * h)
-          java.util.Arrays.fill(parent, -1)
-          val queue = new Array[Int](w * h)
-          val start = from.getY * w + from.getX
-          var head = 0; var tail = 0
-          queue(tail) = start; tail += 1
-          parent(start) = start
-          var bestCell = start
-          var bestD = Double.MaxValue
-          while (head < tail) {
-            val c = queue(head); head += 1
-            val x = c % w; val y = c / w
-            val d = (x - tx).toDouble * (x - tx) + (y - ty).toDouble * (y - ty)
-            if (d < bestD) { bestD = d; bestCell = c }
-            var dy = -1
-            while (dy <= 1) {
-              var dx = -1
-              while (dx <= 1) {
-                val nx = x + dx; val ny = y + dy
-                if ((dx != 0 || dy != 0) && nx >= 0 && ny >= 0 && nx < w && ny < h && parent(ny * w + nx) < 0 &&
-                    world.isWalkable(nx, ny) && (dx == 0 || dy == 0 || (world.isWalkable(nx, y) && world.isWalkable(x, ny)))) {
-                  parent(ny * w + nx) = c
-                  queue(tail) = ny * w + nx; tail += 1
-                }
-                dx += 1
-              }
-              dy += 1
-            }
-          }
-          val back = scala.collection.mutable.ArrayBuffer[Int]()
-          var c = bestCell
-          while (c != start) { back += c; c = parent(c) }
-          back += start
+          // First within a box round the two ends and a little more (a leg from camp to camp is a hundred cells
+          // of a zone of nine million), then over the whole map, for a way that goes round something wider
+          var found = search(world, from, tx, ty, 160)
+          if (found == null) found = search(world, from, tx, ty, Int.MaxValue)
           at = 0
-          way = back.reverseIterator.toArray
+          way = found
         } finally planning = false
       })
     }

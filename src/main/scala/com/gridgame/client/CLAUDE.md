@@ -162,7 +162,9 @@ could move these numbers should be checked with them rather than guessed at:
 # (render/CLAUDE.md, *The MMO's taverns*). --pets (with --mmo) has us and every player followed by three of the MMO's
 # pets, walked after them as they step about (render/CLAUDE.md, *The MMO's pets*). --spread=screen puts the --players= anywhere on the screen, not within ten cells
 # of us, and keeps them there: what a zone's crowd of that many looks like (--map=realm/citadel.json
-# --at=285,292 --mmo; --at stands us on the open ground nearest to it, and says so if that is another cell).
+# --at=town --mmo; --at=x,y stands us on the open ground nearest to it, and says so if that is another cell,
+# and --at= takes a place of the map's own by name, which is there the next time the world is made: town, camp or
+# camp:<n>, gate:<side>, wonder or wonder:<n>, giver).
 # --still draws the MMO's world as it stood before it lived (no wind, no wildlife, no clouds' shadows at any
 # tier), to measure what they cost against: alternate runs with and without it (render/CLAUDE.md, *A world that lives*).
 # `GPU's own time` is a timer query round each frame; --nofinish leaves out the glFinish that waits for
