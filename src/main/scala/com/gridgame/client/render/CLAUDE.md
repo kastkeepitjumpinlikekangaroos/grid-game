@@ -2065,6 +2065,11 @@ against this one):
   from 1,203). Handed to the GPU (timed alone on a context of its own; in the zone's first frame until 2026-12-12: *A world's first frame*), the
   picture of the 3,200 zone takes 1.3 ms where a texel a cell took 6.5, and the zone's landmarks 3.2 ms,
   which is what today's zone's take: a zone has its own few kinds however many stand in it.
+- **On the real zones, as made** (2026-12-12, the wide Citadel's town, `--mmo --map=realm/citadel.json --at=town
+  --players=6 --projectiles=8`, the client's heap): 102.7 MB of heap live, and 194.7 with the Dunes held ready
+  beside it (`--ahead=realm/dunes.json`); a frame built in 1.13 ms where the Citadel 800 across took 1.16 to
+  1.19 in the same quarter hour; graphics memory 224 MB against 216; the process 949 MB, and 1,148 with two
+  zones in hand, against 844 to 890 (client/CLAUDE.md, *What a client takes in the MMO's world*).
 
 **A world's first frame hands the GPU nothing and works nothing out of its map** (2026-12-12,
 plans/mmo-bigger-world-6-play.md). In the zones four times as wide, a world's first frame through a gate took

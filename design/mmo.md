@@ -3662,6 +3662,22 @@ any of it (the live bench standing, through a gate and in and out of a building,
 2026-12-10: the same within what two runs of one build differ by; at 1080 lines 60 a second and one to
 seven late a minute in each).
 
+**...and on the real zones as made, 2026-12-12** (plans/mmo-bigger-world-6-play.md, its second half): in the wide
+Citadel's town on the render bench, with the heap as the client keeps it, 102.7 MB of heap live (the Citadel 800
+across: 22.6 to 27.6), 194.7 with the Dunes held ready beside it as near a gate, and 285 at the most while one is
+being made ready, of the client's 768; a frame built as quickly as in the Citadel 800 across (1.13 ms against
+1.16 to 1.19); the process 949 MB, and 1,148 with the two zones (844 to 890), of which the window's own surfaces
+are 205 MB at 4480x2404 and graphics 224 (client/CLAUDE.md, *What a client takes in the MMO's world*). **A
+world's first frame** is 2.2 to 2.4 ms to build through a gate and 1.0 to 3.1 out of a door, where it was 13.5 to
+19.3 and 10.4 to 11.8 in these zones and 7.4 to 11.4 and 6.6 to 9.3 in the world before (client/render/CLAUDE.md,
+*A world's first frame*). **The live bench in each of the fourteen zones** (`GRIDGAME_ENTRY_ZONE=<zone>` on
+the server: from its town, five minutes hunting and four through its nearest gate and on, 1080 lines, High, the
+world's sixty-six bots a zone in it): 60.0 frames a second in all 28 runs, 0.2 to 2.6 late a minute (the world
+before was 1 to 7 at the same lines), a frame built in 0.65 to 0.95 ms, the longest 3.4 to 10.9 ms (a
+collection, a projectile's look drawn the first time, the pets' sheet); 23 crossings, each first frame 1.4 to
+4.3 ms and none missing a refresh; a shot of ours answered in 13 to 20 ms at the median and 27 to 31 at the 90th
+percentile; nowhere the autopilot stood stuck (every run's line in plans/mmo-bigger-world-progress.md, row 6b).
+
 **A zone four times as wide on its server, 2026-12-11** (plans/mmo-bigger-world-3-server.md: the zone's
 server made ready for a zone of 2,960 cells a side, before any is made). Measured on the Citadel laid 4 by 4
 (`scripts/tile_zone.py citadel 4`: 3,200 a side, 640 camps of 2,480 mobs where today's has 40 of 155, 192

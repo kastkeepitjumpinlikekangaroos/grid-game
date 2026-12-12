@@ -223,6 +223,46 @@ has no depth or stencil buffer*).
 What keeps a frame's CPU and GPU cost down, what is made before the frame that would have had to
 make it, and what to measure: render/CLAUDE.md (*Performance*); the menus: ui/CLAUDE.md.
 
+### What a client takes in the MMO's world
+Measured 2026-12-12 on the M4 (4480x2404, High), the client's own heap (`-Xms64m -Xmx768m`, `--jvm_flag=`
+before the render bench's flags), with the zones four times as wide (2,960 cells a side):
+
+| | the heap, live after a collection | committed | the process (graphics, IOSurface, the heap's VM_ALLOCATE) |
+|---|---|---|---|
+| The render bench in a zone 800 across (the Citadel before 2026-12-11), 6 players | 22.6 to 27.6 MB | 77 to 94 | 844 to 890 MB (216, 205, 166 to 172) |
+| ...in the wide Citadel's town | 102.7 MB | 176 | 949 MB (224, 205, 244) |
+| ...with the zone across a gate held ready beside it (`--ahead=`: as near a gate, and in a crossing) | 194.7 MB | 336 | 1,148 MB (224, 205, 400); 1,091 at 1080 lines (187 of graphics) |
+| The live bench, a session in each of the fourteen zones (five minutes hunting, four through its nearest gate and on: 28 runs) | 133 to 143 MB at a run's end, 230 with the zone across a gate in hand; at most 239 to 484 used while it played | 248 to 496 | 1,038 to 1,536 MB (273 to 301, 205, 294 to 583) |
+
+- **Against the heap's cap of 768 MB** the most a wide zone holds live is about 200 MB with the next zone in
+  hand, and 285 at the very most while that one is being made ready (render/CLAUDE.md, *A map's tables are made
+  by whoever loads it*): a zone is 96 to 99 MB of it, eleven bytes a cell. The cap stands as it is.
+- **What the process takes is mostly the screen's, not the world's.** The window's own surfaces (`IOSurface`)
+  are 205 MB at 4480x2404 whatever is drawn, 110 in a window of 1600x900 and 70 in one of 1280x720; the scene's
+  targets (`graphics`) go by the resolution and the quality (216 MB at the display's own lines, 179 at 1080,
+  159 at Low). The same session in a 1280x720 window was 654 MB where it was 862 at the display's own size.
+- **The render bench's 850 MB on the old Citadel, where 640 was read on 2026-12-10** (row 2's question,
+  plans/mmo-bigger-world-progress.md): the bench's own window, and 30 to 40 MB of art. The build before the
+  sprite quality pass (`0dd3d57`), the build after it (`5fe2684`) and the tree, each with its own art, the
+  same flags, by turns: 823 and 832 MB, 862 and 869, 844 and 853 (graphics 211, 216, 216; malloc 96 to 97,
+  112, 101 to 103; the heap the same). The same build in a 1280x720 window, 654. Nothing of the machine's.
+- **An old machine with little RAM**: in a 1280x720 window the session in a zone 800 across was 654 MB; a
+  zone four times as wide is about 80 MB more live (100 where it was 22), and two near a gate 170 more, with
+  what the heap commits over them. **Nothing cheap gives a real share back without
+  changing what a frame waits for**: the Tab map's picture off the heap once on the GPU (11.5 MB a zone; but a
+  zone kept in hand has it made again on the loaders' thread each time it is made ready, and in and out of a
+  door within that tenth of a second the world's first frame would make it on the render thread);
+  `WorldData`'s tiles as bytes (35 MB a zone to 9; 78 constructions of a map in 52 files, most of them tests);
+  the rock's three tables kept for the rock's cells alone (`TerrainTables.whole`, `crowns`, `grounds`: 26 MB a
+  zone, nearly all of it noughts, but every rock cell drawn would look its bytes up). And what the heap
+  commits at a crossing's peak stays committed in a match, where nothing collects on a timer by design
+  (*JVM heap*, below): in a crossing the live bench's heap reached 310 to 478 MB used and 316 to 496 committed
+  for 138 to 143 live, and the committed part stays. A concurrent collection asked for behind a crossing's dark
+  would give most of that back with pauses of a few milliseconds there (`System.gc()` with
+  `-XX:+ExplicitGCInvokesConcurrent`, which only a JVM flag in every launcher and packaging script turns on), at
+  the price of committing it again at the next crossing: the owner's call whether an old machine wants it. Each is
+  listed for whoever needs it, none done.
+
 ### JVM heap
 The heap is capped and started small (`-Xms64m -Xmx768m` in the client's `jvm_flags`, and
 passed through `--java-options` by `scripts/build_macos_app.sh` / `build_windows_exe.ps1` /
@@ -230,7 +270,8 @@ passed through `--java-options` by `scripts/build_macos_app.sh` / `build_windows
 the live set is well under 100MB in a match, and in the MMO's world about 110 MB with a zone ready to
 draw, 96 to 99 MB of it the zone (2,960 cells a side since 2026-12-11, eleven bytes a cell; a zone 800 a
 side was 12 MB, and the live set 21), and about 200 with the zone across the nearest gate in hand beside
-it (render/CLAUDE.md, *A map's tables are made by whoever loads it*).
+it (render/CLAUDE.md, *A map's tables are made by whoever loads it*; *What a client takes in the MMO's
+world*, above).
 `diagnostics/HeapTuning` sets, at runtime so it applies to
 `java -jar` too, `G1PeriodicGCInterval=30000` and `Min/MaxHeapFreeRatio=10/30`: HotSpot only
 returns memory after a concurrent cycle or full GC, which a game this light on allocation
