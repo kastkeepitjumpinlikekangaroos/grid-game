@@ -521,15 +521,22 @@ if os.environ.get("REALM_SCALE"):
 
 # Each line between two columns ("x") or two rows ("y") of blocks, by the column or row on its low
 # side (`line_after`), and the number its border's noise is seeded by (lay_borders: salts 1601 + 4k
-# + 2 by its side + 16 for a row's, which stay apart for k to 3, and the row of its noise, 40k + 20).
-# The nine's four keep the 0 and 1 they always had each way; a line added since takes the next free
-# for its axis. A fourth row's lines would be ("y", -1) and ("y", 3): give them 2 and 3 before building one.
-LINE_K = {("x", 0): 0, ("x", 1): 1, ("y", 0): 0, ("y", 1): 1, ("x", -1): 2, ("x", 2): 3}
+# + 2 by its side + 16 for a row's, and the row of its noise, 40k + 20). The nine's four keep the 0 and 1
+# they always had each way; a line added since takes the next free for its axis. The line east of column 3
+# (a sixth column's, plans/mmo-bigger-world-8-zones.md: the Carnival's, the Ironpeaks', the Reef's) is 4,
+# written before any zone used it (2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): its salts are
+# 1617 and 1619, which the rows' line of k 0 has too, read on its noise's row 180 where that line's is row 20,
+# so the two never read one point (a salt met at another row or scale is another noise: the groundwork's
+# 1609 to 1615 meet the crags' and the walls' too). A fourth row's lines would be ("y", -1) and ("y", 3):
+# give them 2 and 3 before building one; a seventh column's ("x", -2) and ("x", 4), 5 and 6.
+LINE_K = {("x", 0): 0, ("x", 1): 1, ("y", 0): 0, ("y", 1): 1, ("x", -1): 2, ("x", 2): 3, ("x", 3): 4}
 
 # A zone's cell seeds what is hashed by zone (its places, its camps, its chest's spots, where its people
 # stand): `col * 3 + row`, the nine's 0 to 8 as they always were, and their own for the cells added
-# since (-3 to -1 in column -1, 9 to 11 in column 3). A fourth row would meet the next column's (row 3
-# of column c is row 0 of column c + 1): give it a rule of its own before building one.
+# since (-3 to -1 in column -1, 9 to 11 in column 3, the empty cell south of the Metropolis's 11 among
+# them, and 12 to 14 in a sixth column, column 4: every cell of columns -1 to 4 and rows 0 to 2 its own,
+# checked 2026-12-12). A fourth row would meet the next column's (row 3 of column c is row 0 of column
+# c + 1): give it a rule of its own before building one.
 
 
 def cell_seed(spec):

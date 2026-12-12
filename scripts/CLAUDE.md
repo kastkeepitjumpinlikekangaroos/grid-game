@@ -883,9 +883,11 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   every cell of theirs; every clamp and box is the world's, not nought to a size). A line between two
   columns or rows is at `line_after(i)`, and its border's noise is seeded by its number in `LINE_K` (the
   nine's four keep 0 and 1 each way; the line west of the Tundra's column is 2 and east of the
-  Archipelago's 3; a fourth row's would need its own, written down before using it). A zone's cell seeds
-  what is hashed by zone (`cell_seed`: `col * 3 + row`, the nine's 0 to 8, -3 to -1 in column -1 and 9 to
-  11 in column 3; a fourth row would meet the next column's). **Each side of a block is a border or the
+  Archipelago's 3; east of the Metropolis's, a sixth column's, 4, written 2026-12-12 before any zone used it;
+  a fourth row's would need its own, written down before using it). A zone's cell seeds
+  what is hashed by zone (`cell_seed`: `col * 3 + row`, the nine's 0 to 8, -3 to -1 in column -1, 9 to
+  11 in column 3, the empty cell south of the Metropolis's 11 among them, and 12 to 14 in a sixth column; a fourth
+  row would meet the next column's). **Each side of a block is a border or the
   world's edge** (`zone_beyond`, `span_of`): a border where a zone is past it (and an apron in the zone's
   map), and where none is, whether the grid ends there or the cell is empty, the sea's margin (`MARGIN`
   more cells), no border and no apron, and the sea round the world measured to that side (`lay_shape`).
@@ -944,6 +946,23 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   Necropolis and the Archipelago with a border, a pass and a gatehouse where their margin of sea was, the
   Tundra, the Cinderlands, the Wildwood and the Colony the same on their own ground and changed only in
   their aprons, the Citadel, the Dunes and the Acropolis byte for byte.
+  **At four times the width, and a sixth column** (2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): a
+  scratch zone is proved at the world's own scale, since at a scale of one the fourteen's own layouts, drawn for four,
+  fail 33 of the generator's checks. Two were made the same way, `southmark` in the empty cell (3, 2) and `eastmark` at
+  (4, 1), each the Acropolis's REGIONS row, GIVERS and CAMPS_PER_10K under its own key and the Acropolis's layout
+  (southmark's as it is: its north and west roads meet its two neighbours' gates and its seas are where the world's edge
+  is; eastmark's with the north road ending in the meadows' head as a trail), with **no wonders** (a wonder is its own
+  zone's: the Acropolis's two in a second zone are "acropolis's", a problem), and the old neighbours' roads to the new
+  gates a zone's agent would write (the Metropolis's south street on to its gate, its last row of docks and its east
+  column of the reactor park brought to 708, twelve of the layout's cells off the line; its east gate on the street
+  across the sixth row, 570, since at the east street's end, 385, the pass went through the Sun Engine; the Acropolis's
+  east sea, `(720, 0, 720, 720, 60)`, given up for a road east to its gate at 330). `--plan` is 40 seconds for sixteen
+  zones with `--jobs 2`; the world of sixteen with `--preview` nine minutes (17,340 cells by 8,700) and no problem;
+  `realm_compare.py worlds <scratch>` (the tree's `worlds/` is the committed generator's, byte for byte) said: the
+  Metropolis and the Acropolis made again (their own ground 2,880 where their margin of sea was, their gates, camps and
+  chests' spots where their own hash now puts them), the Colony, the Shogunate and the Dunes the same on their own
+  ground and changed only in their aprons (10,499, 1,478 and 78 cells), the nine others byte for byte. The script is
+  plans/mmo-bigger-world-tools/sixth_column.py (git-ignored, as plans/ is).
 - **A zone is laid out by hand** (`ZONES`, a table a zone, in the cells of its block from the block's
   corner; design/mmo.md, *The world*, says what each is): where its region stands (`city`) and which
   sides of it have a way in (`ways`); **its lobes**, rounds `(land, x, y, r)` and lengths
