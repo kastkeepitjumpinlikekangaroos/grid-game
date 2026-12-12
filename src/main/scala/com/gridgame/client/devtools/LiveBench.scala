@@ -42,7 +42,9 @@ import scala.jdk.CollectionConverters._
  * collections, and the longest frames with what happened in each: a character's sheet loaded, a
  * collection, another map, someone walking into sight, and where the render thread was while it
  * ran long (a watch on it from a thread of its own: its stack every millisecond once a frame is five
- * old). `--csv=` writes every frame.
+ * old). Each world's first frame (through a gate, in at a door, out of one) is said apart: what it took to
+ * build, the longest of the thirty after it, and where all of it went (its stack every fifth of a
+ * millisecond from its start). `--csv=` writes every frame.
  *
  * `--nofinish` leaves out the glFinish that times the GPU, as a match's window does, when it is the
  * pacing itself being looked at: `frame through swap` is then what a match's recording calls a
@@ -475,6 +477,10 @@ class LiveBenchApp extends Application {
     val shots = new Array[Int](maxFrames)
     val whereX = new Array[Short](maxFrames)     // the cell we stood on
     val whereY = new Array[Short](maxFrames)
+    // Each world's first frame drawn while measuring: its frame's number, and the zone it came from and went to
+    val firsts = scala.collection.mutable.ArrayBuffer[(Int, String, String)]()
+    var drawnWorld: WorldData = null
+    var drawnZone: String = null
     var n = 0
     var readyAtNs = 0L
     var measuring = false
@@ -485,17 +491,20 @@ class LiveBenchApp extends Application {
     var waitedSince = System.nanoTime()
 
     // Where the render thread is while a frame runs long: its stack, every millisecond from five into
-    // the frame, kept with the frame's number
+    // the frame, kept with the frame's number; and in a world's first frame (through a gate, in or out of a
+    // door) every fifth of a millisecond from its start, all of it, since what a new world costs is the question
     val fxThread = Thread.currentThread()
     @volatile var frameBeganNs = 0L
     @volatile var frameNo = -1
+    @volatile var frameIsFirst = false
     val caught = new java.util.concurrent.ConcurrentLinkedQueue[(Int, Array[StackTraceElement])]()
     val watch = new Thread(() => {
       while (true) {
-        Thread.sleep(1)
+        val first = frameIsFirst
+        if (first) java.util.concurrent.locks.LockSupport.parkNanos(200000L) else Thread.sleep(1)
         val began = frameBeganNs
         val no = frameNo
-        if (began != 0L && no >= 0 && System.nanoTime() - began > 5000000L && caught.size < 20000) {
+        if (began != 0L && no >= 0 && (first || System.nanoTime() - began > 5000000L) && caught.size < 20000) {
           val trace = fxThread.getStackTrace
           if (frameNo == no && frameBeganNs == began) caught.add((no, trace))
         }
@@ -534,13 +543,21 @@ class LiveBenchApp extends Application {
         if (client.clientState == ClientState.PLAYING) {
           if (readyAtNs != 0L && !stand) pilot.drive(frameStartNs)
           keys.update()
+          // A world's first frame: the one this frame draws isn't the one the last drew
+          val drawing = client.getWorld
+          val first = (drawing ne drawnWorld) && drawnWorld != null
+          if (drawing ne drawnWorld) {
+            if (first && measuring) firsts += ((n, drawnZone, client.zoneHere))
+            drawnWorld = drawing; drawnZone = client.zoneHere
+          }
           val t0 = System.nanoTime()
-          if (measuring) { frameNo = n; frameBeganNs = t0 }
+          if (measuring) { frameIsFirst = first; frameNo = n; frameBeganNs = t0 }
           if (history != null) history.beginFrame()
           renderer.render(deltaSec, window.fbWidth, window.fbHeight, window.width, window.height)
           renderer.drawCursor(window.width * 0.5, window.height * 0.5, window.fbWidth, window.width, window.height)
           val t1 = System.nanoTime()
           frameBeganNs = 0L
+          frameIsFirst = false
           if (finishGpu) glFinish()
           val t2 = System.nanoTime()
           // The last seconds kept small for a problem report, as a match's window keeps them
@@ -647,6 +664,30 @@ class LiveBenchApp extends Application {
           println(f"    ${atNs(i) / 1e9}%7.2f s  ${buildNs(i) / 1e6}%6.2f  ${doneNs(i) / 1e6}%6.2f  ${gapNs(i + 1) / 1e6}%6.2f  at (${whereX(i)},${whereY(i)})  $why")
           val at = where(i)
           if (at.nonEmpty) println(s"               $at")
+        }
+        // Each world's first frame (a crossing's: through a gate, in at a door, out of one), all of it sampled
+        if (firsts.nonEmpty) {
+          def doorOf(zone: String): Boolean = zone != null && com.gridgame.common.WorldRegistry.isMmoBeyondADoor(zone)
+          def kindOf(from: String, to: String): String =
+            if (doorOf(to) && !doorOf(from)) "in at a door" else if (doorOf(from) && !doorOf(to)) "out of a door" else "a gate"
+          println("  a world's first frames (at; build; done; the gap after it; the longest build of the 30 after; from -> to; where it went):")
+          firsts.foreach { case (i, from, to) =>
+            val after = if (i + 1 < n) buildNs.slice(i + 1, Math.min(n, i + 31)).max / 1e6 else 0.0
+            val gap = if (i + 1 < n) gapNs(i + 1) / 1e6 else 0.0
+            println(f"    ${atNs(i) / 1e9}%7.2f s  ${buildNs(i) / 1e6}%6.2f  ${doneNs(i) / 1e6}%6.2f  $gap%6.2f  $after%6.2f  $from -> $to, ${kindOf(from, to)}")
+            traces.get(i).foreach { seen =>
+              val places = seen.map { case (_, trace) =>
+                trace.iterator.filter(_.getClassName.startsWith("com.gridgame")).take(3)
+                  .map(e => s"${e.getClassName.substring(e.getClassName.lastIndexOf('.') + 1)}.${e.getMethodName}").mkString(" < ")
+              }
+              println(s"               ${places.size} samples: " + places.groupBy(identity).toSeq.sortBy(-_._2.size).take(5)
+                .map { case (place, hits) => s"${hits.size}x $place" }.mkString("; "))
+            }
+          }
+          val byKind = firsts.groupBy { case (_, from, to) => kindOf(from, to) }
+          println("  first frames' build: " + Seq("a gate", "in at a door", "out of a door").flatMap { k =>
+            byKind.get(k).map(fs => f"$k ${fs.map(f => f"${buildNs(f._1) / 1e6}%.2f").mkString(", ")} ms")
+          }.mkString("; "))
         }
         csv.foreach { path =>
           val out = new java.io.PrintWriter(path)

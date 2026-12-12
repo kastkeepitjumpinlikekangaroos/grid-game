@@ -189,7 +189,9 @@ bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 # --port= for a server elsewhere: the local Kubernetes' is 127.0.0.1:25570), and the frames that took longest to
 # build, each with what came with it (a sheet uploaded, a collection, another map, someone into
 # sight) and where the render thread was while it ran long (its stack, sampled every millisecond
-# from five into a frame, by a thread of its own). --seconds= --warmup= --csv= (every frame, with
+# from five into a frame, by a thread of its own), and each world's first frame apart (through a gate,
+# in at a door, out of one: its build, the longest of the thirty after it, and where all of it went,
+# sampled every fifth of a millisecond from its start). --seconds= --warmup= --csv= (every frame, with
 # where we stood), --stand (nowhere), --cross (to the nearest gate and through it, then the next
 # zone's town and on), --doors (in and out of a town's buildings), --hunt (standing to fight at each
 # camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
