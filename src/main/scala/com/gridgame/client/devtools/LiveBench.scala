@@ -52,7 +52,8 @@ import scala.jdk.CollectionConverters._
  * it comes to. The last seconds are kept small as a match's window keeps them for a problem report
  * (gl/FrameHistory), unless `--nohistory`. `--stand` keeps us where the server put us. `--cross` walks to the
  * zone's nearest gate and through it, then to the town of the zone across and on through its nearest
- * gate, to see what a crossing costs; `--doors` in and out of the town's buildings the same way.
+ * gate, to see what a crossing costs (`--toward=<zones>`, a route: of the gates into those zones, the one into the
+ * zone named last); `--doors` in and out of the town's buildings the same way.
  * `--character=` plays as that character (a CharacterId's number).
  */
 object LiveBench {
@@ -150,13 +151,15 @@ object LiveBench {
    * keys, along the shortest way there is (found on a thread of its own, while we stand): in a zone
    * of the MMO's world from camp to camp, the nearest not yet been to, and through its town every
    * third leg, or with `cross` to the nearest gate and through it and then somewhere in the zone
-   * across, by turns (a building's door with `doors`, a zone's gate without); in an arena to one place
-   * after another, picked by `seed`. And it shoots at whoever is nearest, twice a second, but for a town's
-   * people. Dead, or between two zones, it waits; knocked off its way or stood still a second and a
+   * across, by turns (a building's door with `doors`, a zone's gate without), and of those, where the map has a gate
+   * into a zone `toward` names, the one into the zone it names last, by way of the zone's town (`--toward=`, a
+   * route); in an arena to one place after another, picked by
+   * `seed`. And it shoots at whoever is nearest, twice a second, but for a town's
+   * people, and in the MMO's world at nobody while it stands in a town (a blow there makes us wanted). Dead, or between two zones, it waits; knocked off its way or stood still a second and a
    * half, it finds another.
    */
   private[devtools] final class Autopilot(client: Probe, keys: GLKeyboardHandler, mmo: Boolean, cross: Boolean, doors: Boolean,
-                                          seed: Long, hunt: Boolean = false) {
+                                          seed: Long, hunt: Boolean = false, toward: Seq[String] = Nil) {
     private val rng = new java.util.Random(seed)
     private val planner = java.util.concurrent.Executors.newSingleThreadExecutor((r: Runnable) => {
       val t = new Thread(r, "LiveBenchPlanner"); t.setDaemon(true); t
@@ -256,6 +259,9 @@ object LiveBench {
     private def shoot(nowNs: Long, pos: Position): Unit = {
       if (nowNs - lastShotNs < 500000000L) return
       lastShotNs = nowNs
+      // Nothing shot in a town of the MMO's world: a blow at anyone there makes us wanted, and its people kill us over
+      // and over, so we never got out of it (design/mmo.md, *Townsfolk*)
+      if (mmo && wayWorld != null && wayWorld.regionAt(pos.getX, pos.getY) != null) return
       var nearest: Player = null
       var best = 12.0 * 12.0
       val it = client.getPlayers.values().iterator()
@@ -334,10 +340,17 @@ object LiveBench {
       // Chosen here, on the frame's thread, which owns what we have been to
       val (tx, ty) =
         if (mmo && cross && legsHere % 2 == 1 && world.gates.exists(g => g.door == doors || world.gates.forall(_.door))) {
-          val ways = world.gates.filter(g => g.door == doors || world.gates.forall(_.door))
+          val all = world.gates.filter(g => g.door == doors || world.gates.forall(_.door))
+          // (of the gates into a zone `toward` names, the one into the zone it names last: a route, walked on, by way of
+          // the zone's town where there is such a gate, never a camp)
+          val listed = all.filter(g => toward.contains(g.to))
+          val ways = if (listed.isEmpty) all else {
+            val furthest = listed.map(g => toward.lastIndexOf(g.to)).max
+            listed.filter(g => toward.lastIndexOf(g.to) == furthest)
+          }
           val g = ways.minBy(g => Math.hypot(g.padX + g.padWidth / 2.0 - from.getX, g.padY + g.padHeight / 2.0 - from.getY))
           (g.padX + g.padWidth / 2, g.padY + g.padHeight / 2)
-        } else if (mmo && world.camps.nonEmpty && leg % 3 != 2) {
+        } else if (mmo && world.camps.nonEmpty && leg % 3 != 2 && !world.gates.exists(g => toward.contains(g.to))) {
           if (beenTo.size >= world.camps.size) beenTo = Set.empty
           val i = world.camps.indices.filterNot(beenTo).minBy(i => Math.hypot(world.camps(i).x - from.getX, world.camps(i).y - from.getY))
           beenTo += i
@@ -384,6 +397,10 @@ class LiveBenchApp extends Application {
     val history = if (args.contains("--nohistory")) null else new com.gridgame.client.gl.FrameHistory()
     val doors = args.contains("--doors")
     val cross = args.contains("--cross") || doors
+    // --toward=<zones>: a route. A crossing leg takes, of the gates into the zones it names, the one into the zone named
+    // last, where without it the nearest gate: --toward=metropolis,arcanum walks the gate between those two both ways,
+    // --toward=colony,metropolis,arcanum from the hub on to the Arcanum (and then the Metropolis's and back)
+    val toward = argOf(args, "toward").map(_.split(",").map(_.trim).filter(_.nonEmpty).toSeq).getOrElse(Seq.empty[String])
     val csv = argOf(args, "csv")
     val character = argOf(args, "character").map(_.toInt.toByte).getOrElse(CharacterId.Ranger.id)
     val name = argOf(args, "name").getOrElse(s"bench${(System.nanoTime() / 1000 % 100000000L).abs}")
@@ -445,7 +462,7 @@ class LiveBenchApp extends Application {
     } catch { case e: Exception => failure.set(s"no server at $host:$port ($e)") }
 
     val keys = new GLKeyboardHandler(client, renderer.menu, renderer.quests)
-    val pilot = new LiveBench.Autopilot(client, keys, mmo, cross, doors, seed = 42L, hunt = hunt)
+    val pilot = new LiveBench.Autopilot(client, keys, mmo, cross, doors, seed = 42L, hunt = hunt, toward = toward)
 
     val threads = ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
     val gcs = ManagementFactory.getGarbageCollectorMXBeans.asScala.toSeq

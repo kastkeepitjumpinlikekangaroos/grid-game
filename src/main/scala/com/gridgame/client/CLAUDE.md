@@ -194,7 +194,11 @@ bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 # sampled every fifth of a millisecond from its start), and the heap: the most used and committed while
 # measured, and what is live after a collection once it is over. --seconds= --warmup= --csv= (every frame, with
 # where we stood), --stand (nowhere), --cross (to the nearest gate and through it, then the next
-# zone's town and on), --doors (in and out of a town's buildings), --hunt (standing to fight at each
+# zone's town and on; --toward=<zones> is a route: of a zone's gates into the zones it names, the one into
+# the zone named last, by way of each zone's town and never a camp, so --toward=metropolis,arcanum walks the
+# gate between the two both ways, town to town, and
+# --toward=colony,metropolis,arcanum goes from the hub to the Arcanum), --doors (in and out of a town's
+# buildings), --hunt (standing to fight at each
 # camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
 # --still (the MMO's world without its wind, wildlife and clouds' shadows, to measure them against),
 # --nohistory (without the last seconds a match's window keeps for a problem report, which the bench
