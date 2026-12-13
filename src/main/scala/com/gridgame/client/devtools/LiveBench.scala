@@ -355,8 +355,11 @@ object LiveBench {
           val i = world.camps.indices.filterNot(beenTo).minBy(i => Math.hypot(world.camps(i).x - from.getX, world.camps(i).y - from.getY))
           beenTo += i
           (world.camps(i).x, world.camps(i).y)
-        } else if (mmo && world.hub != null) {
-          val h = world.hub
+        } else if (mmo && (world.hub != null || world.regions.nonEmpty)) {
+          // the hub's town, or in a zone with none the zone's own town (its region nearest us): a route's leg by way of
+          // the town, where it once took a point anywhere on the map and walked a busy zone's camps to it (row 9b)
+          val h = if (world.hub != null) world.hub
+                  else world.regions.minBy(r => Math.hypot(r.x - from.getX, r.y - from.getY))
           (h.x + rng.nextInt(h.radius * 2 + 1) - h.radius, h.y + rng.nextInt(h.radius * 2 + 1) - h.radius)
         } else (rng.nextInt(world.width), rng.nextInt(world.height))
       planner.execute(() => {

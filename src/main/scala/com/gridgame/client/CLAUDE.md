@@ -197,7 +197,9 @@ bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 # zone's town and on; --toward=<zones> is a route: of a zone's gates into the zones it names, the one into
 # the zone named last, by way of each zone's town and never a camp, so --toward=metropolis,arcanum walks the
 # gate between the two both ways, town to town, and
-# --toward=colony,metropolis,arcanum goes from the hub to the Arcanum), --doors (in and out of a town's
+# --toward=colony,metropolis,arcanum goes from the hub to the Arcanum; in a zone with a gate into a zone named, its
+# legs go town, gate, town, gate, never a camp, and its town is the zone's own where it isn't the hub: once it took a
+# point anywhere on the map and walked a busy zone's camps to it), --doors (in and out of a town's
 # buildings), --hunt (standing to fight at each
 # camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
 # --still (the MMO's world without its wind, wildlife and clouds' shadows, to measure them against),
