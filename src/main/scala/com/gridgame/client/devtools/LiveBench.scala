@@ -53,7 +53,8 @@ import scala.jdk.CollectionConverters._
  * (gl/FrameHistory), unless `--nohistory`. `--stand` keeps us where the server put us. `--cross` walks to the
  * zone's nearest gate and through it, then to the town of the zone across and on through its nearest
  * gate, to see what a crossing costs (`--toward=<zones>`, a route: of the gates into those zones, the one into the
- * zone named last); `--doors` in and out of the town's buildings the same way.
+ * zone named last); `--doors` in and out of the town's buildings the same way; `--wonders` to each of the zone's
+ * wonders in turn, and each one reached said in its log.
  * `--character=` plays as that character (a CharacterId's number).
  */
 object LiveBench {
@@ -159,7 +160,7 @@ object LiveBench {
    * half, it finds another.
    */
   private[devtools] final class Autopilot(client: Probe, keys: GLKeyboardHandler, mmo: Boolean, cross: Boolean, doors: Boolean,
-                                          seed: Long, hunt: Boolean = false, toward: Seq[String] = Nil) {
+                                          seed: Long, hunt: Boolean = false, toward: Seq[String] = Nil, wonders: Boolean = false) {
     private val rng = new java.util.Random(seed)
     private val planner = java.util.concurrent.Executors.newSingleThreadExecutor((r: Runnable) => {
       val t = new Thread(r, "LiveBenchPlanner"); t.setDaemon(true); t
@@ -179,6 +180,12 @@ object LiveBench {
     private var legsHere = 0
     private var cells = 0
     private var shotsFired = 0
+    // `wonders`: the wonder the leg under way goes to (null for any other leg), how many legs have gone to one, and
+    // which were reached, when
+    @volatile private var toWonder: Region = _
+    private var wonderLegs = 0
+    private var startedNs = 0L
+    private val reached = scala.collection.mutable.ArrayBuffer[String]()
     // Hunting (`hunt`): since when we have stood fighting whoever is near, until when nobody is worth
     // stopping for (a fight that long is walked away from, so nothing holds us for good), and how
     // long we stood fighting in all
@@ -191,7 +198,8 @@ object LiveBench {
     private final val FightWithin = 9.0
 
     def summary: String = s"walked $cells cells in $legs legs, shot $shotsFired times" +
-      (if (hunt) f", stood fighting ${foughtNs / 1e9}%.0f s" else "")
+      (if (hunt) f", stood fighting ${foughtNs / 1e9}%.0f s" else "") +
+      (if (wonders) s", wonders reached: ${if (reached.isEmpty) "none" else reached.mkString(", ")}" else "")
 
     // Whether anyone but a town's people is alive within `cells` of `pos`: a mob of the camp we came to
     private def someoneNear(pos: Position, cells: Double): Boolean = {
@@ -208,6 +216,7 @@ object LiveBench {
     }
 
     def drive(nowNs: Long): Unit = {
+      if (startedNs == 0L) startedNs = nowNs
       val world = client.getWorld
       if (client.getIsDead || client.inNeitherZone) { hold(0); way = null; return }
       val pos = client.getLocalPosition
@@ -240,7 +249,17 @@ object LiveBench {
       // Off the way (knocked back, put down somewhere else) or stood still too long: another way
       if (found < 0 || nowNs - lastMovedNs > 1500000000L) { way = null; hold(0); lastMovedNs = nowNs; return }
       at = found
-      if (at >= p.length - 1) { way = null; hold(0); legs += 1; legsHere += 1; return }
+      if (at >= p.length - 1) {
+        val w0 = toWonder
+        if (w0 != null) {
+          val line = f"${w0.name} at ${(nowNs - startedNs) / 1e9}%.0f s"
+          reached += line
+          println(s"live bench: reached the wonder $line, standing at (${pos.getX},${pos.getY})")
+          toWonder = null
+          wonderLegs += 1
+        }
+        way = null; hold(0); legs += 1; legsHere += 1; return
+      }
       val next = p(at + 1)
       hold(keysFor(next % w - pos.getX, next / w - pos.getY))
     }
@@ -337,9 +356,16 @@ object LiveBench {
     private def plan(world: WorldData, from: Position): Unit = {
       planning = true
       val leg = legs
+      toWonder = null
       // Chosen here, on the frame's thread, which owns what we have been to
       val (tx, ty) =
-        if (mmo && cross && legsHere % 2 == 1 && world.gates.exists(g => g.door == doors || world.gates.forall(_.door))) {
+        if (mmo && wonders && world.wonders.nonEmpty) {
+          // each of the zone's wonders in turn, to its middle (the nearest we can walk to it); the next once it is
+          // reached, the same again after a death or a way found anew
+          val w0 = world.wonders(wonderLegs % world.wonders.size)
+          toWonder = w0
+          (w0.x, w0.y)
+        } else if (mmo && cross && legsHere % 2 == 1 && world.gates.exists(g => g.door == doors || world.gates.forall(_.door))) {
           val all = world.gates.filter(g => g.door == doors || world.gates.forall(_.door))
           // (of the gates into a zone `toward` names, the one into the zone it names last: a route, walked on, by way of
           // the zone's town where there is such a gate, never a camp)
@@ -399,6 +425,8 @@ class LiveBenchApp extends Application {
     val hunt = args.contains("--hunt")
     val history = if (args.contains("--nohistory")) null else new com.gridgame.client.gl.FrameHistory()
     val doors = args.contains("--doors")
+    // --wonders: to each of the zone's wonders in turn (the MMO's), each reached said in the log
+    val wonders = args.contains("--wonders")
     val cross = args.contains("--cross") || doors
     // --toward=<zones>: a route. A crossing leg takes, of the gates into the zones it names, the one into the zone named
     // last, where without it the nearest gate: --toward=metropolis,arcanum walks the gate between those two both ways,
@@ -465,7 +493,8 @@ class LiveBenchApp extends Application {
     } catch { case e: Exception => failure.set(s"no server at $host:$port ($e)") }
 
     val keys = new GLKeyboardHandler(client, renderer.menu, renderer.quests)
-    val pilot = new LiveBench.Autopilot(client, keys, mmo, cross, doors, seed = 42L, hunt = hunt, toward = toward)
+    val pilot = new LiveBench.Autopilot(client, keys, mmo, cross, doors, seed = 42L, hunt = hunt, toward = toward,
+      wonders = wonders)
 
     val threads = ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
     val gcs = ManagementFactory.getGarbageCollectorMXBeans.asScala.toSeq
