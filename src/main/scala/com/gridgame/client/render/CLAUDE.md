@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom or the Arcanum's violet twilight behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom, the Arcanum's violet twilight or the Carnival's rose dusk behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -162,7 +162,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   under the water, its black water, and since the Aerie its cloud, the lowest of all but open space, and its
   slate, under the grass, and since the Metropolis its coolant, a pool under the pavings, and its asphalt, over
   them and under ice, and since the Arcanum its aether, a pool over the coolant glowing where anything meets it, and
-  its violet grass, the gloam, on top of them all; twenty-five, six bits each in a quad's colour (five until 2026-12-12, room for
+  its violet grass, the gloam, on top of them all, and since the Carnival its boards, a paving over the cobbles with a
+  riser of dark piles where they stand over water, and its trodden turf, on top of them all; twenty-seven, six bits each in
+  a quad's colour (five until 2026-12-12, room for
   thirty-one), with room for forty in the shader's uniforms (`GroundEdges.MostCount`: six arrays of them, in the
   256 vec4s OpenGL 3.3 promises a fragment shader). A layer's number is its place in the order they lie over one another and nothing else: a
   new one goes where it lies, those above it moving up a number, and when the Tangle's went in under the
@@ -645,7 +647,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   is all the oldest GPUs this runs on promise. **As many bands as keep each to 46 slots** (`GLTileRenderer.bandsFor`,
   2026-12-12): the 140 tiles of the fourteen zones were four bands of 35, 3,080 texels across, the fourth from tile 105
   drawn in every golden frame with the MMO's grounds in it, and the 148 of the fifteen (the Arcanum's eight, the same
-  day) are four bands of 37, 3,256 across, the fourth from tile 111. Worked out from the texels the tiles came to, as it was,
+  day) are four bands of 37, 3,256 across, the fourth from tile 111, and the 156 of the sixteen (the Carnival's eight)
+  four bands of 39, 3,432 across, the fourth from tile 117. Worked out from the texels the tiles came to, as it was,
   139 tiles had been three bands of 47, 4,136 across (the Metropolis's last tile to the footing's), and 185 would
   have been again; a zone brings six to eight, so four more zones are four bands of 43 and eight more five of 41
   (`TileAtlasTest`, every count a byte names). Halved by the driver
@@ -1194,7 +1197,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     by the arrow keys and the pad, whose way down the rows brings each it stops on into view, scrolling
     no more than it has to. A thin bar in the card's margin beside the rows says where in the log they
     are, and the count of the rest stays under them. With nine quests in the world it never had to;
-    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate, seventy since the Metropolis, seventy-five since the Arcanum), holding more than six is ordinary, and a quest under way past the last row could
+    with forty-five (fifty since the Hollow, fifty-five since the Tangle, sixty since the Aerie, sixty-five since the Shogunate, seventy since the Metropolis, seventy-five since the Arcanum, eighty since the Carnival), holding more than six is ordinary, and a quest under way past the last row could
     not be given up.
   - **Its words are made when the log changes** (`GameClient.questsVersion`, a count's string when
     its number moves, a giver's sentences broken into lines once: `TextLines`), never per frame, and

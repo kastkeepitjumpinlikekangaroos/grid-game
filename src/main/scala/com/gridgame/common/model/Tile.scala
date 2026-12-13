@@ -1570,6 +1570,100 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Carnival's (plans/mmo-bigger-world-zone-carnival.md; scripts/generate_tiles.py, *The Carnival*): a fair that never
+  // packs up on seaside downs round a bay, under a rose dusk. Its trodden green, the midway's sawdust, the pier's boards,
+  // the game booths under striped awnings, the festoons of lanterns that light its ways, its painted wagons, the mirrors
+  // of its hedged gardens and the ghost train's cars.
+
+  /** The Carnival's grass: a deep seaside green, trodden by crowds, lays of it worn and clumps of blades with their
+    * shadows, as quiet as the grass. A layer of its own in [[GroundEdges]], on top of them all: it spills over every other
+    * ground, as the Arcanum's gloam does. */
+  case object Turf extends Tile {
+    val id = 148
+    val name = "turf"
+    val walkable = true
+    val color = 0xFF46965C // Trodden seaside green
+  }
+
+  /** The midway's floor: the trodden path strewn with golden sawdust and wisps of straw, a detail of [[Path]], its colour
+    * to its edge. */
+  case object Sawdust extends Tile {
+    val id = 149
+    val name = "sawdust"
+    val walkable = true
+    val color = 0xFFE6C27E // Path under sawdust
+  }
+
+  /** The pier's planking: weathered boards along x over the dark of their gaps, nails and knots, a board running on into
+    * the next cell. Laid as a paving is (its tile a pattern to its edge), with a layer of its own in [[GroundEdges]] over
+    * the cobbles, so whatever grows spills over its edge, and over the water it stands on a riser of dark piles. */
+  case object Boards extends Tile {
+    val id = 150
+    val name = "boards"
+    val walkable = true
+    val color = 0xFFA87E54 // Weathered boards
+  }
+
+  /** A game booth of the midway under a striped awning of red and white: a ring toss of bottles, a coconut shy, a high
+    * striker's bell post, a prize stall of bears. Set out in rows, so its variant is scattered. */
+  case object Booth extends Tile {
+    val id = 151
+    val name = "booth"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Sawdust
+    val color = 0xFFDC3C3C // Awning red
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A striped pole hung with a string of lanterns and bulbs: the Carnival's road light, which lights the ground round it
+    * warm gold in the game. Set out at even steps, so its variant is scattered. */
+  case object Festoon extends Tile {
+    val id = 152
+    val name = "festoon"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Turf
+    val color = 0xFFFFC850 // Lantern gold
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A circus wagon on spoked wheels, painted red and gold: a cage wagon with its door open, a caravan with a chimney, a
+    * calliope wagon, a ticket wagon. Parked in rows and rings, so its variant is scattered. */
+  case object Wagon extends Tile {
+    val id = 153
+    val name = "wagon"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Turf
+    val color = 0xFFBE2832 // Wagon red
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** A tall mirror in a gilt frame on feet, out in the hall of mirrors' gardens: an oval, a wavy funhouse one, a screen of
+    * three panels, one cracked. Set out in rows, so its variant is scattered. */
+  case object Mirror extends Tile {
+    val id = 154
+    val name = "mirror"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Stone
+    val color = 0xFFBEDCF0 // Silvered glass
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The ghost train: a little car with a skull for its front on a length of rail, two of them coupled, a buffer stop
+    * with a red lamp, a signal. Set out in sidings, so its variant is scattered. */
+  case object GhostCar extends Tile {
+    val id = 155
+    val name = "ghost_car"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Gravel
+    val color = 0xFF7E54A0 // Ghost train purple
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1589,7 +1683,8 @@ object Tile {
     Sakura, Petals, Bamboo, Paddy, Torii, StoneLantern, Shoji, RedPlanks,
     Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant,
     Footing,
-    Gloam, Glimmer, Aether, RuneStone, Bookshelf, Pages, Alembic, Telescope
+    Gloam, Glimmer, Aether, RuneStone, Bookshelf, Pages, Alembic, Telescope,
+    Turf, Sawdust, Boards, Booth, Festoon, Wagon, Mirror, GhostCar
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

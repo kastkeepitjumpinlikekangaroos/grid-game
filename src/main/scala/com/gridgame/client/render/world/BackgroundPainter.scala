@@ -60,6 +60,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 12 => drawCloudsBg()
       case 13 => drawBlossomBg()
       case 14 => drawArcaneBg()
+      case 15 => drawCarnivalBg()
       case _ => drawSkyBg()
     }
   }
@@ -668,6 +669,122 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     // the warm haze the sunset leaves lying in the hollows
     shapeBatch.fillRectGradient(0f, h * 0.72f, w, h * 0.28f, 0.95f, 0.50f, 0.25f, 0f, 0.95f, 0.50f, 0.25f, 0f,
       0.95f, 0.50f, 0.25f, 0.12f, 0.95f, 0.50f, 0.25f, 0.12f)
+  }
+
+  /** The Carnival's rose dusk (plans/mmo-bigger-world-zone-carnival.md): indigo overhead through violet to a band of warm
+    * rose and peach at the horizon, a few stars in the indigo; along the horizon the fair seen far off over the sea, dark
+    * against the glow, the points of big tops and a great wheel turning slowly with its bulbs lit round its rim; swags of
+    * lantern lights strung low across it, twinkling; and now and then a firework bursting high up and fading, three of
+    * them each on a time of its own. Its confetti falling is the weather. */
+  private def drawCarnivalBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.40f, w, 0.10f, 0.08f, 0.27f, 0.38f, 0.20f, 0.46f)
+    verticalGradient(h * 0.40f, h * 0.64f, w, 0.38f, 0.20f, 0.46f, 0.96f, 0.58f, 0.52f)
+    verticalGradient(h * 0.64f, h, w, 0.96f, 0.58f, 0.52f, 0.30f, 0.15f, 0.32f)
+    val px = (camOffX * 0.02).toFloat
+    var i = 0
+    while (i < 46) {
+      val sx = (((hash(i * 3 + 5400).toFloat * w + px * 0.15f) % w) + w) % w
+      val sy = hash(i * 3 + 5401).toFloat * h * 0.36f
+      val tw = (0.55 + 0.45 * Math.sin(animationTick * (0.02 + hash(i * 3 + 5402) * 0.03) + i)).toFloat
+      val sr = 0.6f + hash(i * 3 + 5403).toFloat * 0.8f
+      shapeBatch.fillOval(sx, sy, sr, sr, 1f, 0.94f, 0.88f, 0.25f + 0.40f * tw, 8)
+      i += 1
+    }
+    // fireworks: three, each bursting high up on a time of its own (seven seconds or so round), its sparks flying out
+    // on a ring and falling a little as they fade, gold, rose and teal
+    shapeBatch.setAdditiveBlend(true)
+    var fw = 0
+    while (fw < 3) {
+      val period = 420 + fw * 70
+      val t = ((animationTick + fw * 157) % period).toFloat
+      if (t < 110f) {
+        val k = t / 110f
+        val cycle = (animationTick + fw * 157) / period
+        val cx = (((hash(5500 + fw * 7 + (cycle % 13).toInt * 3).toFloat * w + px * 0.2f) % w) + w) % w
+        val cy = h * (0.10f + 0.18f * hash(5501 + fw * 7 + (cycle % 11).toInt * 3).toFloat)
+        val rad = h * 0.09f * (1f - (1f - k) * (1f - k))
+        val a = (1f - k) * 0.85f
+        val fr = if (fw == 2) 0.42f else 1f
+        val fg = if (fw == 0) 0.82f else if (fw == 1) 0.46f else 0.96f
+        val fb = if (fw == 0) 0.36f else if (fw == 1) 0.62f else 0.88f
+        var s = 0
+        while (s < 14) {
+          val ang = s * (Math.PI * 2 / 14) + fw
+          val sx = cx + Math.cos(ang).toFloat * rad
+          val sy = cy + Math.sin(ang).toFloat * rad + k * k * h * 0.03f
+          shapeBatch.fillOvalSoft(sx, sy, 3.2f, 3.2f, fr, fg, fb, a, 0f, 10)
+          shapeBatch.fillOval(sx, sy, 1.1f, 1.1f, 1f, 0.98f, 0.9f, a, 6)
+          s += 1
+        }
+        if (k < 0.25f) shapeBatch.fillOvalSoft(cx, cy, h * 0.05f, h * 0.05f, fr, fg, fb, 0.35f * (1f - k * 4f), 0f, 20)
+      }
+      fw += 1
+    }
+    shapeBatch.setAdditiveBlend(false)
+    // the fair far off on the horizon: big tops' points and a great wheel, dark against the glow
+    val hz = h * 0.64f
+    val dark = 0.20f
+    var j = 0
+    while (j < 9) {
+      val x = (((hash(5600 + j * 3).toFloat * w + px * 0.4f) % (w + 160f)) + w + 160f) % (w + 160f) - 80f
+      val s = 18f + 26f * hash(5601 + j * 3).toFloat
+      _fxXs(0) = x - s * 1.4f; _fxYs(0) = hz
+      _fxXs(1) = x - s * 0.9f; _fxYs(1) = hz - s * 0.45f
+      _fxXs(2) = x; _fxYs(2) = hz - s * 1.05f
+      _fxXs(3) = x + s * 0.9f; _fxYs(3) = hz - s * 0.45f
+      _fxXs(4) = x + s * 1.4f; _fxYs(4) = hz
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 5, dark, dark * 0.55f, dark * 1.1f, 1f)
+      shapeBatch.strokeLine(x, hz - s * 1.05f, x, hz - s * 1.35f, 1.4f, dark, dark * 0.55f, dark * 1.1f, 1f)
+      j += 1
+    }
+    val wx = ((((w * 0.68f + px * 0.4f) % (w + 300f)) + w + 300f) % (w + 300f)) - 150f
+    val wr = h * 0.13f
+    val wy = hz - wr - 6f
+    shapeBatch.strokeLine(wx, wy, wx - wr * 0.55f, hz, 2.4f, dark, dark * 0.55f, dark * 1.1f, 1f)
+    shapeBatch.strokeLine(wx, wy, wx + wr * 0.55f, hz, 2.4f, dark, dark * 0.55f, dark * 1.1f, 1f)
+    shapeBatch.strokeOval(wx, wy, wr, wr, 2.6f, dark, dark * 0.55f, dark * 1.1f, 1f)
+    val turn = animationTick * 0.002
+    var sp = 0
+    while (sp < 12) {
+      val ang = turn + sp * (Math.PI * 2 / 12)
+      shapeBatch.strokeLine(wx, wy, wx + Math.cos(ang).toFloat * wr, wy + Math.sin(ang).toFloat * wr, 1.0f,
+        dark, dark * 0.55f, dark * 1.1f, 1f)
+      sp += 1
+    }
+    shapeBatch.setAdditiveBlend(true)
+    var b = 0
+    while (b < 24) {
+      val ang = turn + b * (Math.PI * 2 / 24)
+      val tw = (0.6 + 0.4 * Math.sin(animationTick * 0.05 + b * 1.3)).toFloat
+      shapeBatch.fillOval(wx + Math.cos(ang).toFloat * wr, wy + Math.sin(ang).toFloat * wr, 1.6f, 1.6f, 1f, 0.86f, 0.46f, 0.7f * tw, 6)
+      b += 1
+    }
+    // swags of lantern lights strung low across the sky, sagging between their posts, twinkling
+    var sw = 0
+    while (sw < 5) {
+      val x0 = sw * w / 4f - w / 8f + ((px * 0.6f) % (w / 4f))
+      val x1 = x0 + w / 4f
+      val y0 = h * (0.70f + 0.05f * (sw % 2))
+      var q = 0
+      while (q <= 10) {
+        val u = q / 10f
+        val x = x0 + (x1 - x0) * u
+        val y = y0 + 4f * u * (1f - u) * h * 0.05f
+        val tw = (0.55 + 0.45 * Math.sin(animationTick * 0.07 + q * 2.1 + sw)).toFloat
+        val c = (q + sw) % 3
+        val lg = if (c == 0) 0.80f else if (c == 1) 0.42f else 0.96f
+        val lb = if (c == 0) 0.40f else if (c == 1) 0.42f else 0.80f
+        shapeBatch.fillOvalSoft(x, y, 5f, 5f, 1f, lg, lb, 0.22f * tw, 0f, 10)
+        shapeBatch.fillOval(x, y, 1.5f, 1.5f, 1f, lg, lb, 0.85f * tw, 6)
+        q += 1
+      }
+      sw += 1
+    }
+    shapeBatch.setAdditiveBlend(false)
+    // the sea far below the fair, in the dusk's last light
+    shapeBatch.fillRectGradient(0f, h * 0.80f, w, h * 0.20f, 0.30f, 0.15f, 0.32f, 0f, 0.30f, 0.15f, 0.32f, 0f,
+      0.20f, 0.10f, 0.26f, 0.5f, 0.20f, 0.10f, 0.26f, 0.5f)
   }
 
   /** The Arcanum's violet twilight (plans/mmo-bigger-world-zone-arcanum.md): indigo overhead through violet to a band of

@@ -256,6 +256,7 @@ private[render] object RegionPainter {
     case "shogunate" => Face.Blossom
     case "metropolis" => Face.Neon
     case "arcanum" => Face.Arcane
+    case "carnival" => Face.Carnival
     // A building's inside: lamplight's gold, whichever town it is in
     case z if WorldRegistry.isMmoInterior(z) => Face.Gold
     // An adventure: its zone's

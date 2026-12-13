@@ -288,6 +288,8 @@ object DisplayFont {
     val Neon: Face = of("#f2fdff", "#5fe9f7", "#ff3fa4", "#120a2a")
     // the Arcanum's: lilac going to gold, an indigo ink
     val Arcane: Face = of("#f6f2ff", "#cdb6ff", "#f0b84a", "#140a34")
+    // the Carnival's: cream going to gold and a candy red, a deep plum ink
+    val Carnival: Face = of("#fffaf0", "#ffd36b", "#e8424e", "#2a0d2a")
   }
 
   /**

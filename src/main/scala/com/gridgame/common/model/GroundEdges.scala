@@ -44,7 +44,7 @@ object GroundEdges {
     * the three of a row of cells in one number of a quad's colour, so there is room for 63 there; what holds a
     * layer's count down is the shader's uniforms, six of them a layer ([[MostCount]]). A ground that is another
     * with a little something on it still shares that one's layer ([[detailOf]]). */
-  val Count = 26
+  val Count = 28
   /** How many bits the renderer packs a layer into: three layers to a float, which holds 24 whole. Six since
     * 2026-12-12 (plans/mmo-bigger-world-7-zones-groundwork.md): at five there was room for 31 layers, eight more
     * than the 23 there are, and each zone added to the MMO's world may take two (eight zones, sixteen). */
@@ -67,7 +67,7 @@ object GroundEdges {
     Tile.Scoria -> Tile.Cinder, Tile.Rubble -> Tile.DeadGrass,
     Tile.CrackedEarth -> Tile.Dirt, Tile.Marsh -> Tile.Dirt, Tile.Gravel -> Tile.Dirt,
     Tile.RedLeaves -> Tile.AutumnGrass, Tile.Heather -> Tile.AutumnGrass,
-    Tile.Petals -> Tile.Grass, Tile.Glimmer -> Tile.Gloam, Tile.Pages -> Tile.Stone)
+    Tile.Petals -> Tile.Grass, Tile.Glimmer -> Tile.Gloam, Tile.Pages -> Tile.Stone, Tile.Sawdust -> Tile.Path)
 
   private val layerById: Array[Int] = {
     val a = new Array[Int](Tile.all.map(_.id).max + 1)
@@ -82,20 +82,22 @@ object GroundEdges {
     a(Tile.Aether.id) = 9
     a(Tile.Stone.id) = 10
     a(Tile.Cobblestone.id) = 11
-    a(Tile.Asphalt.id) = 12
-    a(Tile.Ice.id) = 13
-    a(Tile.Dirt.id) = 14
-    a(Tile.Path.id) = 15
-    a(Tile.Sand.id) = 16
-    a(Tile.Dune.id) = 17
-    a(Tile.Snow.id) = 18
-    a(Tile.Cinder.id) = 19
-    a(Tile.Ash.id) = 20
-    a(Tile.Slate.id) = 21
-    a(Tile.Grass.id) = 22
-    a(Tile.DeadGrass.id) = 23
-    a(Tile.AutumnGrass.id) = 24
-    a(Tile.Gloam.id) = 25
+    a(Tile.Boards.id) = 12
+    a(Tile.Asphalt.id) = 13
+    a(Tile.Ice.id) = 14
+    a(Tile.Dirt.id) = 15
+    a(Tile.Path.id) = 16
+    a(Tile.Sand.id) = 17
+    a(Tile.Dune.id) = 18
+    a(Tile.Snow.id) = 19
+    a(Tile.Cinder.id) = 20
+    a(Tile.Ash.id) = 21
+    a(Tile.Slate.id) = 22
+    a(Tile.Grass.id) = 23
+    a(Tile.DeadGrass.id) = 24
+    a(Tile.AutumnGrass.id) = 25
+    a(Tile.Gloam.id) = 26
+    a(Tile.Turf.id) = 27
     for ((detail, plain) <- detailOf) a(detail.id) = a(plain.id)
     a
   }
@@ -216,22 +218,23 @@ object GroundEdges {
   /** Each layer's ground, the colour its tile is painted (so what spills over meets its own tiles
     * without a seam), by layer. */
   val base: Array[Int] = Array(0, Tile.Void.color, Tile.Cloud.color, Tile.Circuit.color, Tile.DeepWater.color, Tile.Blackwater.color,
-    Tile.Water.color, Tile.Lava.color, Tile.Coolant.color, Tile.Aether.color, Tile.Stone.color, Tile.Cobblestone.color,
-    Tile.Asphalt.color, Tile.Ice.color, Tile.Dirt.color, Tile.Path.color, Tile.Sand.color, Tile.Dune.color,
-    Tile.Snow.color, Tile.Cinder.color, Tile.Ash.color, Tile.Slate.color, Tile.Grass.color,
-    Tile.DeadGrass.color, Tile.AutumnGrass.color, Tile.Gloam.color)
+    Tile.Water.color, Tile.Lava.color, Tile.Coolant.color, Tile.Aether.color, Tile.Stone.color,
+    Tile.Cobblestone.color, Tile.Boards.color, Tile.Asphalt.color, Tile.Ice.color, Tile.Dirt.color,
+    Tile.Path.color, Tile.Sand.color, Tile.Dune.color, Tile.Snow.color, Tile.Cinder.color, Tile.Ash.color,
+    Tile.Slate.color, Tile.Grass.color, Tile.DeadGrass.color, Tile.AutumnGrass.color, Tile.Gloam.color,
+    Tile.Turf.color)
   /** The line round each layer's edge, a dark version of its own colour as the characters' are; 0 for
     * none (water meets deep water softly, and the black water both, and nothing is above space, nor the cloud). */
-  val ink: Array[Int] = Array(0, 0, 0, 0xFF0E3A40, 0, 0, 0, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0xFF10141E, 0, 0xFF74472E, 0xFF8C6843,
-    0xFF91744D, 0xFF946C38, 0xFF96ACD6, 0xFF3A2228, 0xFF5C5557, 0xFF262B40, 0xFF1E5B16, 0xFF24403A,
-    0xFF4A3A18, 0xFF2E2460)
+  val ink: Array[Int] = Array(0, 0, 0, 0xFF0E3A40, 0, 0, 0, 0, 0, 0, 0xFF7C766C, 0xFF5A5868, 0xFF5A3C24, 0xFF10141E, 0, 0xFF74472E,
+    0xFF8C6843, 0xFF91744D, 0xFF946C38, 0xFF96ACD6, 0xFF3A2228, 0xFF5C5557, 0xFF262B40, 0xFF1E5B16, 0xFF24403A,
+    0xFF4A3A18, 0xFF2E2460, 0xFF1A4A2C)
   /** The face of the step a layer stands on where its edge faces the camera, which of the
     * [[RiserHeights]] it is (1 or 2; 0 for a layer that lies flat), and the line at its foot. */
-  val riser: Array[Int] = Array(0, 0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
-    0xFF363C54, 0xFFB0784A, 0xFF5C4A54, 0xFF8A5A34, 0xFF5E4470)
-  val riserKind: Array[Int] = Array(0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1)
-  val riserInk: Array[Int] = Array(0, 0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
-    0xFF1A1E30, 0xFF4D2214, 0xFF2A2030, 0xFF3C2010, 0xFF241838)
+  val riser: Array[Int] = Array(0, 0, 0, 0xFF3E4876, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF5E4430, 0, 0, 0, 0, 0xFFCAA97E, 0, 0xFFCEDEF6, 0xFF4E3438, 0,
+    0xFF363C54, 0xFFB0784A, 0xFF5C4A54, 0xFF8A5A34, 0xFF5E4470, 0xFF9A6E44)
+  val riserKind: Array[Int] = Array(0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1)
+  val riserInk: Array[Int] = Array(0, 0, 0, 0xFF161634, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF2E1E12, 0, 0, 0, 0, 0xFF91744D, 0, 0xFF96ACD6, 0xFF24141A, 0,
+    0xFF1A1E30, 0xFF4D2214, 0xFF2A2030, 0xFF3C2010, 0xFF241838, 0xFF44200F)
   /** The drop of bare rock whatever ground meets the cloud stands on, where its edge faces the camera (the
     * deck's hull's height: [[RiserHeights]]' second), and the line at its foot. */
   val CliffRiser: Int = 0xFF8D93A6
@@ -239,11 +242,11 @@ object GroundEdges {
   val CliffKind: Int = 2
   /** What a layer carries round anything higher that meets it, how wide, and whether it fades away
     * from the edge (a glow) rather than ending in a line (foam); 0 for nothing. */
-  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0xFFC4CFE4, 0, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0xFFD4FF8C, 0xFF9EEBFF, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreWidth: Array[Double] = Array(0, 2.6, 3.2, 0, 0, 0, 1.25, 2.4, 2.2, 2.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  val shoreSoft: Array[Boolean] = Array(false, true, true, false, false, false, false, true, true, true, false, false, false, false, false,
-    false, false, false, false, false, false, false, false, false, false, false)
+  val shore: Array[Int] = Array(0, 0xFF6EE8FF, 0xFFC4CFE4, 0, 0, 0, 0xFFE2F6FF, 0xFFFFE680, 0xFFD4FF8C, 0xFF9EEBFF, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreWidth: Array[Double] = Array(0, 2.6, 3.2, 0, 0, 0, 1.25, 2.4, 2.2, 2.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  val shoreSoft: Array[Boolean] = Array(false, true, true, false, false, false, false, true, true, true, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false, false, false)
 
   /** How far above a point, in world units along each axis, is the point a riser's height above it
     * on the screen: a display unit up is half a cell's height less of wx + wy. */

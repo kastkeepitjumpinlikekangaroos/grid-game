@@ -120,6 +120,11 @@ FOOTING = 139
 # a library's shelf of books, flagstones strewn with loose pages (a detail of flagstones), an alchemist's glassware
 # (lit) and the heights' brass instruments
 GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE = 140, 141, 142, 143, 144, 145, 146, 147
+# the Carnival's (the MMO's fair that never packs up, round a bay, plans/mmo-bigger-world-zone-carnival.md): its trodden
+# seaside grass, turf (a ground with a layer of its own), the midway's path strewn with sawdust and straw (a detail of the
+# path), the pier's boards (a ground with a layer of its own and a riser), a game booth under a striped awning, a striped
+# pole hung with lanterns (lit), a circus wagon, a mirror in a gilt frame, and the ghost train's car on its rails
+TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR = 148, 149, 150, 151, 152, 153, 154, 155
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1490,7 +1495,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Arcanum's: its grass violet, the glimmer a shade paler, the aether a deep violet, a rune stone
                    # grey-violet, a shelf's wood, the pages' flagstones paler, the glassware green, the brass
                    GLOAM: (124, 112, 184), GLIMMER: (140, 132, 200), AETHER: (62, 52, 120), RUNE_STONE: (112, 104, 140),
-                   BOOKSHELF: (120, 74, 44), PAGES: (214, 206, 190), ALEMBIC: (160, 232, 150), TELESCOPE: (214, 170, 72)}
+                   BOOKSHELF: (120, 74, 44), PAGES: (214, 206, 190), ALEMBIC: (160, 232, 150), TELESCOPE: (214, 170, 72),
+                   # the Carnival's: its turf a deep green, the sawdust gold, the boards weathered wood, a booth's stripes
+                   # red, a festoon's lanterns gold, a wagon red, a mirror's glass pale blue, the ghost train's car purple
+                   TURF: (70, 150, 92), SAWDUST: (226, 190, 120), BOARDS: (168, 126, 84), BOOTH: (220, 60, 60),
+                   FESTOON: (255, 200, 80), WAGON: (190, 40, 50), MIRROR: (190, 220, 240), GHOST_CAR: (126, 84, 160)}
 
 
 def preview(m, out):

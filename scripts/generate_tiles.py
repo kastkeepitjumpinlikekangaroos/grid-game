@@ -8411,6 +8411,467 @@ def _telescope(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Carnival (148-155; plans/mmo-bigger-world-zone-carnival.md): a fair that never packs up, on seaside downs round a
+# bay under a rose dusk. Its trodden seaside green, turf; the midway's path strewn with sawdust and straw (a detail of
+# the path, its colour to its edge); the pier's weathered boards (a paving, with a layer of its own); the game booths
+# under striped awnings; the festoons of lanterns that light its ways (lit); its painted circus wagons; the mirrors of
+# its hedged gardens in gilt frames; and the ghost train's cars on their rails. The grade it is drawn under (`carnival`)
+# is a warm dusk: what reads from a screen away is the green, the gold sawdust, the red and white stripes and the
+# lanterns' warm light. Every colour here is FAIR_* (a name is the module's).
+# ---------------------------------------------------------------------------
+
+FAIR_TURF = (70, 150, 92)        # Tile.Turf.color, its layer's in GroundEdges
+FAIR_BLADE = (52, 124, 78)       # its clumps, a shade deeper and bluer
+FAIR_SAWDUST = (240, 204, 124)   # the sawdust strewn on the path
+FAIR_STRAW = (246, 222, 140)     # wisps of straw
+FAIR_BOARD = (168, 126, 84)      # Tile.Boards.color: weathered boards
+FAIR_RED = (222, 58, 62)         # the stripes' red
+FAIR_WHITE = (252, 246, 232)     # ...and their white
+FAIR_GOLD = (246, 196, 76)       # gilt, brass, gold paint
+FAIR_WOOD = (150, 98, 60)
+FAIR_LANTERNS = ((255, 200, 84), (255, 108, 96), (255, 244, 214), (120, 220, 210))
+FAIR_WAGON = (190, 40, 50)       # Tile.Wagon.color
+FAIR_WAGON_TRIM = (60, 104, 168)
+FAIR_GLASS = (190, 220, 240)     # Tile.Mirror.color
+FAIR_GHOST = (126, 84, 160)      # Tile.GhostCar.color: its paint, a ghostly purple
+FAIR_RAIL = (150, 152, 166)
+FAIR_SLEEPER = (104, 76, 56)
+FAIR_BONE = (240, 236, 220)
+
+
+def _turf(d, f, r):
+    """The Carnival's grass: a deep seaside green to its edge, trodden by crowds: a lay of it lit, one worn a shade deeper,
+    and two or three clumps of its blades, bluer, each with its shadow. As quiet as the grass: everything has to read on
+    it."""
+    ground_fill(d, FAIR_TURF)
+    _lays(d, r, FAIR_TURF, 1, 1, lit_k=0.28, deep_k=0.32)
+    for i, (x, y) in enumerate(spots(r, (2, 3, 2, 2)[f], 6.0, 8.6, 1.8, gap=18.0, lim=0.86)):
+        _clump(d, x, y, FAIR_BLADE, r.uniform(0.8, 1.05), r.uniform(-0.8, 0.8), (1, -1)[i % 2], back_k=0.5, front_k=0.2)
+
+
+def _straw(d, x, y, ang, ln, k=1.0):
+    """A wisp of straw lying on the ground: a pale stalk with its shadow under it, bent a little."""
+    a = math.radians(ang)
+    dx, dy = math.cos(a) * ln / 2.0, math.sin(a) * ln / 4.0
+    mid = (x + dy * 0.5, y - dx * 0.12)
+    stroke(d, [(x - dx + 0.4, y - dy + 0.7), (mid[0] + 0.4, mid[1] + 0.7), (x + dx + 0.4, y + dy + 0.7)], 1.0 * k, shade(PATH, 0.5))
+    stroke(d, [(x - dx, y - dy), mid, (x + dx, y + dy)], 0.8 * k, FAIR_STRAW)
+
+
+def _sawdust(d, f, r):
+    """The midway's floor: the trodden path, its own colour to its edge (a detail of the path), strewn with drifts of
+    golden sawdust (soft lays a few levels off it) and wisps of straw lying every way, a few each cell. Kept to the
+    middle, and nothing loud: a ticket on a cell in four would stand in a lattice."""
+    ground_fill(d, PATH)
+    _lays(d, r, PATH, 1, 0, lit_k=0.34)
+    taken = []
+    for (x, y) in spots(r, 2, 11.0, 4.2, 4.2, gap=16.0, lim=0.8, taken=taken):
+        _lay(d, x, y, 10.0 * r.uniform(0.8, 1.0), 4.0, mix(PATH, FAIR_SAWDUST, 0.55), r, lobes=3)
+    for (x, y) in spots(r, (3, 4, 3, 4)[f], 4.0, 1.6, 1.6, gap=8.0, lim=0.82, taken=[]):
+        _straw(d, x, y, r.uniform(-60, 60), r.uniform(6.0, 9.0))
+
+
+def _fair_boards(d, f, r):
+    """The pier's planking: the boardwalk's three boards to a cell along world x, weathered a grey brown, a board running
+    on into the next cell, over the dark of the gaps between them (the sea under them). Laid as a paving: GroundEdges
+    gives it a layer and a riser of dark piles where it meets the water."""
+    _boards(d, f, r, FAIR_BOARD, shade(FAIR_BOARD, 1.7), lit_k=0.38)
+
+
+def _stripes_on(d, quad_fn, n, c0, c1):
+    """A face in `n` upright stripes of two colours: quad_fn(s0, s1) is the face between s0 and s1 across it."""
+    for i in range(n):
+        Poly(quad_fn(i / float(n), (i + 1) / float(n))).draw(d, fill=c0 if i % 2 == 0 else c1)
+
+
+def _awning(d, v0, z0, v1, z1, n=6, u0=0.06, u1=0.96, c0=FAIR_RED, c1=FAIR_WHITE):
+    """An awning of striped canvas over a booth, high at its back (v0, z0) and low over the front (v1, z1), its front's
+    edge in scallops of the two colours, and a scalloped end down the side the camera sees."""
+    ub = [u0 + (u1 - u0) * i / float(n) for i in range(n + 1)]
+    xe, ye = iso(u1, v1, z1)
+    xb, yb = iso(u1, v0, z0)
+    for k in range(4):
+        p0 = (xe + (xb - xe) * k / 4.0, ye + (yb - ye) * k / 4.0)
+        p1 = (xe + (xb - xe) * (k + 1) / 4.0, ye + (yb - ye) * (k + 1) / 4.0)
+        c = c0 if k % 2 else c1
+        cel(d, Poly([p0, p1, (p1[0], p1[1] + 3.6)] + arc_pts((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0 + 3.6,
+                                                               abs(p1[0] - p0[0]) / 2.0, 2.8, 0, 180, 8) + [(p0[0], p0[1] + 3.6)]),
+            shade(c, 1.2), sh=None, line_color=ink(c0), lw=0.8)
+    for i in range(n):
+        c = c0 if i % 2 == 0 else c1
+        q = [iso(ub[i], v0, z0), iso(ub[i + 1], v0, z0), iso(ub[i + 1], v1, z1), iso(ub[i], v1, z1)]
+        Poly(q).draw(d, fill=c)
+        Poly([q[0], q[1], ((q[1][0] + q[2][0]) / 2.0, (q[1][1] + q[2][1]) / 2.0),
+              ((q[0][0] + q[3][0]) / 2.0, (q[0][1] + q[3][1]) / 2.0)]).draw(d, fill=lit(c, 0.25))
+    for i in range(n):
+        c = c0 if i % 2 == 0 else c1
+        p0, p1 = iso(ub[i], v1, z1), iso(ub[i + 1], v1, z1)
+        cel(d, Poly([p0, p1, (p1[0], p1[1] + 3.8)] + arc_pts((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0 + 3.8,
+                                                               abs(p1[0] - p0[0]) / 2.0, 3.0, 0, 180, 8) + [(p0[0], p0[1] + 3.8)]),
+            shade(c, 0.5), sh=None, line_color=ink(c0), lw=0.8)
+
+
+def _teddy(d, x, y, col, k=1.0):
+    """A prize bear sitting, seen from the front: round ears, a muzzle, two dot eyes."""
+    cel(d, Ell(x, y, 3.2 * k, 3.4 * k), col, sh=(0.6 * k, 0.6 * k), lw=0.6)
+    for sx in (-1, 1):
+        cel(d, Ell(x + sx * 2.6 * k, y - 6.6 * k, 1.3 * k, 1.3 * k), col, sh=None, lw=0.5)
+    cel(d, Ell(x, y - 5.0 * k, 2.8 * k, 2.6 * k), col, sh=(0.5 * k, 0.5 * k), lw=0.6)
+    Ell(x, y - 4.2 * k, 1.3 * k, 0.9 * k).draw(d, fill=lit(col, 0.9))
+    for sx in (-1, 1):
+        Ell(x + sx * 1.0 * k, y - 5.6 * k, 0.4 * k, 0.45 * k).draw(d, fill=(30, 20, 20))
+    Ell(x, y - 4.5 * k, 0.5 * k, 0.35 * k).draw(d, fill=(30, 20, 20))
+
+
+def _booth(d, f, r):
+    """A game booth of the midway: a counter painted red with a gold band, its back a cloth in red and white stripes, an
+    awning of striped canvas over it, scalloped along its front, on two posts; and what is played at it: a ring toss of
+    bottles with rings on them; a coconut shy, three coconuts on their stands and a bucket of balls; a prize stall with
+    bears sitting along its counter and hanging under its awning; and the high striker, a tall striped post with its bell
+    on top and its scale lit, its puck at the foot and the mallet leaning on its base."""
+    shadow(d, 38, 97, 28, 11)
+    lay = d.sub()
+    wood = FAIR_WOOD
+    if f == 3:
+        # the high striker: a base, a tall post striped red and white, its scale, the bell on top, the mallet
+        _vbox(lay, 0.32, 0.68, 0.40, 0.64, 0, 8, shade(FAIR_RED, 0.3), tones=(0.1, 1.3))
+        x, y0 = iso(0.5, 0.52, 8)
+        y1 = y0 - 76
+        cel(lay, Poly([(x - 3.4, y0), (x - 2.6, y1), (x + 2.6, y1), (x + 3.4, y0)]), FAIR_WHITE, sh=(1.2, 0.0), lw=0.8)
+        for k in range(9):
+            ya, yb = y0 - (k + 0.15) * 8.4, y0 - (k + 0.85) * 8.4
+            c = (FAIR_RED, (255, 150, 60), FAIR_GOLD, (120, 200, 90))[min(3, k // 2 if k < 6 else 3)]
+            Poly([(x - 3.1, ya), (x + 3.1, ya), (x + 3.0, yb), (x - 3.0, yb)]).draw(lay, fill=c)
+        cel(lay, Ell(x, y1 - 3.0, 5.6, 4.4), FAIR_GOLD, sh=(1.2, 1.0), lw=0.8)
+        Ell(x - 1.6, y1 - 4.4, 1.6, 1.0).draw(lay, fill=lit(FAIR_GOLD, 1.0))
+        cel(lay, Ell(x, y0 - 22, 3.2, 2.2), (70, 70, 84), sh=(0.5, 0.5), lw=0.6)
+        # the mallet leaning against the base
+        stroke(lay, [(52, 96), (60, 70)], 2.0, wood)
+        cel(lay, Poly(xform([(-5.2, -2.6), (5.2, -2.6), (5.2, 2.6), (-5.2, 2.6)], 60.5, 68.5, -62)), shade(wood, 0.3), sh=(0.6, 0.6), lw=0.7)
+        _done(d, lay, ink(FAIR_RED), 1.0, rim=0.8)
+        _glint(d, x - 2.0, y1 - 4.0, 0.8)
+        return
+    # the cloth at its back and the far posts
+    _stripes_on(lay, lambda s0, s1: [iso(0.10 + 0.80 * s0, 0.40, 56), iso(0.10 + 0.80 * s1, 0.40, 56),
+                                     iso(0.10 + 0.80 * s1, 0.40, 0), iso(0.10 + 0.80 * s0, 0.40, 0)], 6,
+                shade(FAIR_RED, 0.5), shade(FAIR_WHITE, 0.45))
+    _post(lay, 0.10, 0.40, 0, 62, shade(wood, 0.8))
+    _post(lay, 0.90, 0.40, 0, 62, shade(wood, 0.8))
+    if f == 1:
+        # the coconuts on their stands, behind the counter
+        for (u, h) in ((0.28, 30), (0.5, 34), (0.72, 30)):
+            _post(lay, u, 0.48, 18, h, shade(wood, 0.4), w=1.0, lw=0.7)
+            x, y = iso(u, 0.48, h)
+            cel(lay, Ell(x, y - 3.0, 3.6, 3.4), (130, 84, 52), sh=(0.8, 0.8), lw=0.8)
+            for (dx, dy) in ((-1.2, -3.6), (0.8, -4.0), (-0.2, -2.2)):
+                Ell(x + dx, y + dy, 0.5, 0.5).draw(lay, fill=(70, 44, 30))
+    # the counter, red with a gold band
+    Tp, L, R = _vbox(lay, 0.10, 0.90, 0.46, 0.80, 0, 20, FAIR_RED, tones=(0.05, 1.3))
+    stroke(lay, [L(0.0, 0.25), L(1.0, 0.25)], 1.6, FAIR_GOLD)
+    stroke(lay, [R(0.0, 0.25), R(1.0, 0.25)], 1.6, shade(FAIR_GOLD, 0.5))
+    for s in (0.25, 0.5, 0.75):
+        x, y = L(s, 0.62)
+        cel(lay, Ell(x, y, 2.2, 2.2), FAIR_GOLD, sh=(0.4, 0.4), lw=0.5)
+        Ell(x - 0.5, y - 0.6, 0.7, 0.6).draw(lay, fill=FAIR_WHITE)
+    if f == 0:
+        # a ring toss: bottles in rows on the counter, a ring or two over their necks
+        k = 0
+        for t in (0.3, 0.7):
+            for s in (0.12, 0.3, 0.48, 0.66, 0.84):
+                x, y = Tp(s, t)
+                col = ((96, 180, 110), (90, 150, 220), (230, 170, 70))[(k + int(t * 3)) % 3]
+                cel(lay, Poly([(x - 0.8, y - 7.6), (x + 0.8, y - 7.6), (x + 0.8, y - 5.0), (x + 2.0, y - 3.4), (x + 2.0, y),
+                               (x - 2.0, y), (x - 2.0, y - 3.4), (x - 0.8, y - 5.0)]), col, sh=(0.6, 0.0), lw=0.6)
+                if k in (2, 7):
+                    stroke(lay, arc_pts(x, y - 5.2, 2.6, 1.1, 0, 360, 12), 0.9, FAIR_GOLD)
+                k += 1
+    elif f == 1:
+        # a bucket of balls on the counter
+        _vcyl(lay, Tp(0.78, 0.5)[0], Tp(0.78, 0.5)[1], 3.4, 4.6, (120, 124, 140), ry=1.4)
+        for (dx, dy) in ((-1.4, -5.0), (1.2, -5.4), (0.0, -6.6)):
+            x, y = Tp(0.78, 0.5)
+            Ell(x + dx, y + dy, 1.3, 1.2).draw(lay, fill=FAIR_WHITE)
+    elif f == 2:
+        # bears sitting along the counter
+        for i, s in enumerate((0.18, 0.42, 0.66, 0.88)):
+            x, y = Tp(s, 0.55)
+            _teddy(lay, x, y - 1.0, ((196, 140, 90), (236, 150, 186), (150, 190, 236), (250, 214, 120))[i], 0.85)
+    # the near posts and the awning
+    _post(lay, 0.10, 0.80, 20, 50, wood)
+    _post(lay, 0.90, 0.80, 20, 50, wood)
+    _awning(lay, 0.28, 66.0, 0.90, 50.0)
+    if f == 2:
+        # bears hanging under the awning's front
+        for i, u in enumerate((0.3, 0.62)):
+            x, y = iso(u, 0.88, 46)
+            stroke(lay, [(x, y - 4.0), (x, y + 1.0)], 0.5, (90, 70, 60))
+            _teddy(lay, x, y + 8.0, ((150, 190, 236), (236, 150, 186))[i], 0.8)
+    _done(d, lay, ink(FAIR_RED), 1.0, rim=1.0)
+
+
+def _paper_lantern(d, x, y, col, k=1.0):
+    """A paper lantern hung on a string: a round body in its colour, ribbed, a cap and a tassel, and its glow."""
+    glow(d, x, y, 7.0 * k, col, strength=0.5)
+    cel(d, Ell(x, y, 2.6 * k, 2.2 * k), col, sh=(0.5 * k, 0.4 * k), lw=0.5, line_color=shade(col, 1.6))
+    stroke(d, [(x, y - 2.2 * k), (x, y + 2.2 * k)], 0.35 * k, shade(col, 0.6))
+    Ell(x - 0.8 * k, y - 0.7 * k, 0.8 * k, 0.6 * k).draw(d, fill=lit(col, 1.2))
+    stroke(d, [(x - 1.2 * k, y - 2.4 * k), (x + 1.2 * k, y - 2.4 * k)], 0.8 * k, (60, 40, 40))
+
+
+def _festoon(d, f, r):
+    """A festoon of the Carnival, its road light: a pole striped red and white with a gilt knob on top, and a string of
+    lanterns and bulbs swagged from it out over the cell, red, gold, white and teal; the game lights the ground round it
+    warm gold (TerrainPainter). Swagged both ways; one way with a pennant flying from the top; a pole with paper lanterns
+    hung down a crossbar; a pole with a star of bulbs on top."""
+    shadow(d, 40, 95.5, 9, 4)
+    lay = d.sub()
+    x, y0 = 40.0, 95.0
+    top_y = (30.0, 34.0, 32.0, 36.0)[f]
+    cel(lay, Poly([(x - 1.9, y0), (x - 1.5, top_y), (x + 1.5, top_y), (x + 1.9, y0)]), FAIR_WHITE, sh=(0.9, 0.0), lw=0.7,
+        line_color=ink(FAIR_RED))
+    yy = y0 - 4.0
+    while yy > top_y + 3:
+        Poly([(x - 1.85, yy), (x + 1.85, yy - 3.0), (x + 1.8, yy - 6.0), (x - 1.8, yy - 3.0)]).draw(lay, fill=FAIR_RED)
+        yy -= 8.0
+    cel(lay, Ell(x, y0 - 1.0, 3.2, 1.6), shade(FAIR_WOOD, 0.3), sh=None, lw=0.6)
+    cel(lay, Ell(x, top_y - 1.6, 2.6, 2.6), FAIR_GOLD, sh=(0.6, 0.6), lw=0.6)
+    lamps = []
+    if f in (0, 1):
+        ends = ((8.0, top_y + 14.0), (72.0, top_y + 10.0)) if f == 0 else ((72.0, top_y + 12.0),)
+        for (ex, ey) in ends:
+            pts = []
+            for i in range(9):
+                t = i / 8.0
+                px = x + (ex - x) * t
+                py = top_y + 2.0 + (ey - top_y - 2.0) * t + 7.0 * math.sin(math.pi * t)
+                pts.append((px, py))
+            stroke(lay, pts, 0.6, (60, 44, 44))
+            for i in range(1, 9, 2):
+                lamps.append((pts[i][0], pts[i][1] + 2.6, FAIR_LANTERNS[(i // 2 + f) % 4]))
+        if f == 1:
+            cel(lay, Poly([(x + 1.4, top_y + 1.0), (x - 13.0, top_y + 4.6), (x + 1.4, top_y + 8.6)]), FAIR_RED, sh=(0.0, 1.0), lw=0.6)
+    elif f == 2:
+        stroke(lay, [(x - 13, top_y + 6), (x + 13, top_y + 6)], 1.4, FAIR_WOOD)
+        for i, dx in enumerate((-11.0, -4.0, 4.0, 11.0)):
+            stroke(lay, [(x + dx, top_y + 6), (x + dx, top_y + 10 + (i % 2) * 3)], 0.5, (60, 44, 44))
+            lamps.append((x + dx, top_y + 13 + (i % 2) * 3, FAIR_LANTERNS[i]))
+    else:
+        for i in range(8):
+            a = math.radians(i * 45.0)
+            stroke(lay, [(x, top_y - 1.6), (x + math.cos(a) * 7.0, top_y - 1.6 + math.sin(a) * 7.0)], 0.6, FAIR_GOLD)
+            lamps.append((x + math.cos(a) * 7.6, top_y - 1.6 + math.sin(a) * 7.6, FAIR_LANTERNS[(i % 2) * 2]))
+    _done(d, lay, ink(shade(FAIR_RED, 0.6)), 0.9, rim=0.6)
+    for (lx, ly, col) in lamps:
+        if f == 3:
+            glow(d, lx, ly, 4.0, col, strength=0.6)
+            Ell(lx, ly, 1.3, 1.3).draw(d, fill=lit(col, 0.8))
+        else:
+            _paper_lantern(d, lx, ly, col, 0.9)
+    _warmth(d, 40, top_y + 10, 18, FAIR_GOLD, 0.45, 0.8)
+
+
+def _wagon(d, f, r):
+    """A circus wagon corner on, painted red with gold scrolls and blue trim, on four spoked wheels: a cage wagon, bars down
+    the face the camera sees and its door hanging open; a caravan with a curved roof, a window with a red curtain and a
+    tin chimney smoking; a calliope wagon with its brass pipes along its top; a ticket wagon, its window open with a sign
+    over it and a lamp."""
+    shadow(d, 40, 97, 30, 11)
+    lay = d.sub()
+    body = FAIR_WAGON if f != 1 else (64, 120, 160)
+    u0, u1, v0, v1 = 0.06, 0.94, 0.36, 0.66
+    zb, zt = 11.0, 37.0 if f != 1 else 34.0
+    # the shaft out of its front, and the far wheels' rims showing under it
+    stroke(lay, [iso(u1, 0.51, 12), iso(1.02, 0.51, 6)], 1.6, FAIR_WOOD)
+    for u in (0.22, 0.78):
+        _wheel(lay, u, v0 - 0.01, 11.5, 11.0, shade(FAIR_GOLD, 0.7))
+    Tp, L, R = _vbox(lay, u0, u1, v0, v1, zb, zt, body, tones=(0.05, 1.3))
+    # gold trim along its foot and its top, a scroll in the middle of the long face
+    stroke(lay, [L(0.0, 0.08), L(1.0, 0.08)], 1.2, FAIR_GOLD)
+    stroke(lay, [L(0.0, 0.92), L(1.0, 0.92)], 1.2, FAIR_GOLD)
+    stroke(lay, [R(0.0, 0.08), R(1.0, 0.08)], 1.0, shade(FAIR_GOLD, 0.5))
+    if f == 0:
+        # the cage: bars down the long face, the dark inside, its door open on the end
+        Poly([L(0.06, 0.18), L(0.94, 0.18), L(0.94, 0.84), L(0.06, 0.84)]).draw(lay, fill=(40, 26, 40))
+        for s in [0.08 + 0.084 * i for i in range(11)]:
+            stroke(lay, [L(s, 0.17), L(s, 0.85)], 1.1, FAIR_GOLD)
+        door = [R(0.18, 0.18), R(0.82, 0.18), R(0.82, 0.84), R(0.18, 0.84)]
+        Poly(door).draw(lay, fill=(40, 26, 40))
+        dx = -9.0
+        cel(lay, Poly([door[1], (door[1][0] + dx + 6, door[1][1] + 7), (door[2][0] + dx + 6, door[2][1] + 7), door[2]]),
+            shade(body, 0.4), sh=None, lw=0.6)
+    elif f == 1:
+        # a caravan: a curved roof over it, a window with its curtain, a chimney
+        roof = [iso(u0 - 0.02, v1 + 0.02, zt), iso(u1 + 0.02, v1 + 0.02, zt)]
+        a, b = roof
+        hump = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 9.0 * math.sin(math.pi * t) - 3.0) for t in [i / 10.0 for i in range(11)]]
+        cel(lay, Poly([a] + hump + [b, iso(u1 + 0.02, v0 - 0.02, zt), iso(u0 - 0.02, v0 - 0.02, zt)]), FAIR_RED, sh=(0.0, 2.0), lw=0.8)
+        for t in (0.2, 0.4, 0.6, 0.8):
+            p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 9.0 * math.sin(math.pi * t) - 3.0)
+            stroke(lay, [p, (p[0] + 9, p[1] - 5)], 1.2, FAIR_WHITE)
+        win = [L(0.36, 0.3), L(0.62, 0.3), L(0.62, 0.72), L(0.36, 0.72)]
+        cel(lay, Poly(win), (255, 220, 140), sh=None, lw=0.7, line_color=FAIR_GOLD)
+        Poly([win[0], L(0.44, 0.3), L(0.42, 0.72), win[3]]).draw(lay, fill=FAIR_RED)
+        Poly([L(0.54, 0.3), win[1], win[2], L(0.56, 0.72)]).draw(lay, fill=FAIR_RED)
+        _vcyl(lay, iso(0.7, 0.5, 0)[0], iso(0.7, 0.5, zt + 10)[1], 1.8, 10.0, (120, 120, 132), ry=0.8)
+    elif f == 2:
+        # a calliope: brass pipes in a row along its top, tallest in the middle
+        for i in range(7):
+            s = 0.12 + i * 0.125
+            h = 10.0 + 8.0 * math.sin(math.pi * (i + 0.5) / 7.0)
+            x, y = Tp(s, 0.5)
+            cel(lay, Poly([(x - 1.6, y), (x - 1.6, y - h), (x + 1.6, y - h), (x + 1.6, y)]), FAIR_GOLD, sh=(0.6, 0.0), lw=0.6)
+            Ell(x, y - h, 1.6, 0.7).draw(lay, fill=shade(FAIR_GOLD, 1.4))
+        for s in (0.3, 0.7):
+            x, y = L(s, 0.5)
+            cel(lay, Ell(x, y, 4.0, 5.0), FAIR_GOLD, sh=(0.8, 0.8), lw=0.6)
+            Ell(x, y, 2.0, 2.6).draw(lay, fill=body)
+    else:
+        # a ticket wagon: its window open, a sign over it, a lamp
+        win = [L(0.3, 0.26), L(0.7, 0.26), L(0.7, 0.68), L(0.3, 0.68)]
+        cel(lay, Poly(win), (60, 36, 30), sh=None, lw=0.7, line_color=FAIR_GOLD)
+        stroke(lay, [L(0.28, 0.68), L(0.72, 0.68)], 2.0, FAIR_WOOD)
+        cel(lay, Poly([iso(0.26, v1, zt + 12), iso(0.74, v1, zt + 12), iso(0.74, v1, zt + 2), iso(0.26, v1, zt + 2)]), FAIR_WHITE,
+            sh=(0.0, 0.8), lw=0.7, line_color=FAIR_RED)
+        for s in (0.33, 0.45, 0.57, 0.69):
+            x, y = iso(s, v1, zt + 7)
+            Ell(x, y, 1.2, 1.8).draw(lay, fill=FAIR_RED)
+    # the near wheels, in the plane of the face the camera sees
+    for u in (0.22, 0.78):
+        _wheel(lay, u, v1 + 0.02, 11.5, 11.5, FAIR_GOLD)
+    _done(d, lay, ink(shade(body, 0.8)), 1.05)
+    if f == 1:
+        x, y = iso(0.7, 0.5, zt + 10)
+        _smoke(d, x, y - 4, 2, k=0.7)
+    if f == 3:
+        x, y = iso(0.78, v1, zt + 4)
+        glow(d, x, y, 7.0, FAIR_GOLD, strength=0.6)
+        Ell(x, y, 1.6, 1.6).draw(d, fill=(255, 246, 200))
+
+
+def _mirror(d, f, r):
+    """A tall mirror out in the hall of mirrors' gardens, in a gilt frame on two curled feet, the dusk's sky lying in its
+    glass and a streak of shine across it: an oval; a funhouse mirror, its frame and glass wavy; a screen of three panels
+    standing at angles; an oval cracked across, a star of cracks where something struck it."""
+    shadow(d, 40, 96, 16, 6)
+    lay = d.sub()
+    gilt = FAIR_GOLD
+
+    def glass_in(shape, x0, y0, x1, y1):
+        def fill(layer):
+            for i in range(8):
+                t = i / 8.0
+                col = mix((176, 150, 214), (240, 196, 186), t)
+                Poly([(x0 - 20, y0 + (y1 - y0) * t), (x1 + 20, y0 + (y1 - y0) * t), (x1 + 20, y0 + (y1 - y0) * (t + 0.13)),
+                      (x0 - 20, y0 + (y1 - y0) * (t + 0.13))]).draw(layer, fill=col)
+            stroke(layer, [(x0 - 2, y0 + 16), (x1 + 2, y0 - 4)], 3.0, (255, 255, 255, 170))
+            stroke(layer, [(x0 - 2, y0 + 24), (x1 + 2, y0 + 4)], 1.2, (255, 255, 255, 140))
+        clipped(lay, shape, fill)
+    for (fx, fy) in ((32, 96), (48, 96)):
+        cel(lay, Poly([(fx - 3.4, fy), (fx + 3.4, fy), (fx + 1.6, fy - 8), (fx - 1.6, fy - 8)]), gilt, sh=(0.8, 0.0), lw=0.7)
+    if f in (0, 3):
+        cel(lay, Ell(40, 56, 15.0, 30.0), gilt, sh=(1.4, 1.4), lw=0.9)
+        inner = Ell(40, 56, 11.6, 26.4)
+        inner.draw(lay, fill=FAIR_GLASS)
+        glass_in(inner, 28, 30, 52, 82)
+        cel(lay, Ell(40, 25.0, 4.0, 3.4), gilt, sh=(0.6, 0.6), lw=0.7)
+        if f == 3:
+            for a in (20, 80, 140, 200, 260, 320):
+                aa = math.radians(a)
+                stroke(lay, [(44, 50), (44 + math.cos(aa) * 9.0, 50 + math.sin(aa) * 11.0)], 0.6, (90, 80, 110))
+            stroke(lay, [(30, 72), (44, 50), (50, 34)], 0.6, (90, 80, 110))
+    elif f == 1:
+        outer = Poly([(25 + 2.4 * math.sin(t * 0.5), 88 - t) for t in range(0, 64, 2)] +
+                     [(55 + 2.4 * math.sin(t * 0.5 + 2.0), 24 + t) for t in range(0, 64, 2)])
+        cel(lay, outer, gilt, sh=(1.4, 1.4), lw=0.9)
+        inner = Poly([(28.5 + 2.4 * math.sin(t * 0.5), 85 - t) for t in range(0, 58, 2)] +
+                     [(51.5 + 2.4 * math.sin(t * 0.5 + 2.0), 27 + t) for t in range(0, 58, 2)])
+        inner.draw(lay, fill=FAIR_GLASS)
+        glass_in(inner, 28, 27, 52, 85)
+        cel(lay, Poly([(34, 26), (46, 26), (43, 19), (37, 19)]), gilt, sh=(0.5, 0.5), lw=0.7)
+    else:
+        for (x0, y0, x1, y1, skew) in ((16, 44, 30, 92, 4.0), (32, 34, 48, 90, 0.0), (50, 44, 64, 92, -4.0)):
+            panel = Poly([(x0, y0 + skew), (x1, y0 - skew), (x1, y1 - skew), (x0, y1 + skew)])
+            cel(lay, panel, gilt, sh=(1.0, 1.0), lw=0.8)
+            inner = Poly([(x0 + 2, y0 + skew + 2.5), (x1 - 2, y0 - skew + 2.5), (x1 - 2, y1 - skew - 2.5), (x0 + 2, y1 + skew - 2.5)])
+            inner.draw(lay, fill=FAIR_GLASS)
+            glass_in(inner, x0, y0, x1, y1)
+    _done(d, lay, ink(shade(gilt, 1.0)), 1.0)
+    _glint(d, 34, 38 if f != 2 else 46, 0.9)
+
+
+def _rails(d, u0, u1, v):
+    """A length of track along world x at v: sleepers under two steel rails, the rails lit along their tops."""
+    for i in range(7):
+        u = u0 + (u1 - u0) * (i + 0.5) / 7.0
+        cel(d, Poly([iso(u - 0.035, v - 0.16), iso(u + 0.035, v - 0.16), iso(u + 0.035, v + 0.16), iso(u - 0.035, v + 0.16)]),
+            FAIR_SLEEPER, sh=None, lw=0.5)
+    for dv in (-0.09, 0.09):
+        stroke(d, [iso(u0, v + dv, 1.2), iso(u1, v + dv, 1.2)], 1.6, shade(FAIR_RAIL, 0.8))
+        stroke(d, [iso(u0, v + dv, 1.8), iso(u1, v + dv, 1.8)], 0.6, lit(FAIR_RAIL, 0.8))
+
+
+def _skull_front(d, x, y, k=1.0):
+    """The ghost train's figurehead: a grinning skull, its eyes lit a sickly green."""
+    cel(d, Ell(x, y, 5.6 * k, 5.2 * k), FAIR_BONE, sh=(0.9 * k, 0.9 * k), lw=0.7)
+    cel(d, RRect(x - 3.4 * k, y + 2.6 * k, x + 3.4 * k, y + 6.6 * k, 1.4 * k), FAIR_BONE, sh=(0.6 * k, 0.4 * k), lw=0.6)
+    for sx in (-1, 1):
+        Ell(x + sx * 2.2 * k, y - 0.4 * k, 1.6 * k, 1.8 * k).draw(d, fill=(40, 20, 40))
+        Ell(x + sx * 2.2 * k, y - 0.2 * k, 0.7 * k, 0.8 * k).draw(d, fill=(150, 255, 150))
+    Poly([(x - 0.7 * k, y + 2.0 * k), (x + 0.7 * k, y + 2.0 * k), (x, y + 0.6 * k)]).draw(d, fill=(40, 20, 40))
+    for i in range(4):
+        stroke(d, [(x - 2.4 * k + i * 1.6 * k, y + 3.4 * k), (x - 2.4 * k + i * 1.6 * k, y + 6.0 * k)], 0.4 * k, (120, 110, 100))
+
+
+def _ghost_car(d, f, r):
+    """The ghost train in its yards: a length of track along world x, and on it a little car painted purple with a grinning
+    skull for its front and a bar across its seat; two smaller cars coupled; a buffer stop of timber with a red lamp; or a
+    signal post, its arm down and its lamp lit green. Its lamps are drawn after the ring, with their glow."""
+    shadow(d, 40, 97, 28, 10)
+    lay = d.sub()
+    _rails(lay, 0.05, 0.95, 0.55)
+    lamp = None
+    if f in (0, 1):
+        cars = ((0.20, 0.80),) if f == 0 else ((0.08, 0.46), (0.54, 0.92))
+        for i, (a, b) in enumerate(cars):
+            Tp, L, R = _vbox(lay, a, b, 0.38, 0.72, 4, 24 if f == 0 else 19, FAIR_GHOST, tones=(0.05, 1.3))
+            stroke(lay, [L(0.0, 0.2), L(1.0, 0.2)], 1.0, FAIR_GOLD)
+            for s in (0.15, 0.85):
+                x, y = L(s, 1.0)
+                cel(lay, Ell(x, y - 1.0, 2.6, 2.6), (40, 36, 46), sh=None, lw=0.6)
+            # its seat's back and the bar across it
+            stroke(lay, [Tp(0.2, 0.2), Tp(0.8, 0.2)], 2.6, shade(FAIR_GHOST, 0.6))
+            stroke(lay, [Tp(0.15, 0.7), Tp(0.85, 0.7)], 0.9, FAIR_RAIL)
+            x, y = R(0.5, 0.35)
+            _skull_front(lay, x + 1.5, y - 4.0, 1.15 if f == 0 else 0.9)
+        if f == 1:
+            stroke(lay, [iso(0.46, 0.55, 8), iso(0.54, 0.55, 8)], 1.4, (60, 56, 66))
+    elif f == 2:
+        # a buffer stop: two posts, a beam across them, a red lamp on it
+        for v in (0.42, 0.68):
+            _post(lay, 0.8, v, 0, 18, FAIR_SLEEPER, w=1.8, lw=0.8)
+        Tp, L, R = _vbox(lay, 0.74, 0.84, 0.36, 0.74, 12, 18, (210, 60, 50), tones=(0.05, 1.3))
+        for s in (0.2, 0.6):
+            stroke(lay, [R(s, 0.0), R(s + 0.2, 1.0)], 1.2, FAIR_WHITE)
+        lamp = (iso(0.8, 0.55, 26), (255, 80, 60))
+        _post(lay, 0.8, 0.55, 18, 24, (70, 70, 80), w=0.9, lw=0.6)
+    else:
+        # a signal: a post, its arm down, a lamp lit green, a ladder up it
+        _post(lay, 0.62, 0.32, 0, 66, (70, 70, 84), w=1.6, lw=0.8)
+        x, y = iso(0.62, 0.32, 58)
+        cel(lay, Poly(xform([(0, -2.2), (16, -2.2), (16, 2.2), (0, 2.2)], x, y, 30)), (220, 60, 50), sh=None, lw=0.7)
+        stroke(lay, [(x + 6, y + 2.6), (x + 9, y + 4.4)], 1.0, FAIR_WHITE)
+        cel(lay, Ell(x - 3.0, y + 4.0, 2.6, 2.6), (40, 40, 48), sh=None, lw=0.6)
+        lamp = ((x - 3.0, y + 4.0), (110, 255, 140))
+        for k in range(5):
+            stroke(lay, [(x - 3.8, y + 12 + k * 6), (x - 0.8, y + 12 + k * 6)], 0.6, (100, 100, 114))
+    _done(d, lay, ink(shade(FAIR_GHOST, 0.9)), 1.0)
+    if lamp is not None:
+        (lx, ly), col = lamp
+        glow(d, lx, ly, 7.0, col, strength=0.7)
+        Ell(lx, ly, 1.4, 1.4).draw(d, fill=lit(col, 0.8))
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -8571,6 +9032,14 @@ TILES = [
     (145, "pages", GROUND, _pages),
     (146, "alembic", PROP, _alembic),
     (147, "telescope", PROP, _telescope),
+    (148, "turf", GROUND, _turf),
+    (149, "sawdust", GROUND, _sawdust),
+    (150, "boards", GROUND, _fair_boards),
+    (151, "booth", PROP, _booth),
+    (152, "festoon", PROP, _festoon),
+    (153, "wagon", PROP, _wagon),
+    (154, "mirror", PROP, _mirror),
+    (155, "ghost_car", PROP, _ghost_car),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -8606,7 +9075,8 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               85: 1.1, 86: 1.4, 87: 1.2, 88: 1.2, 89: 1.2, 91: 1.3, 92: 1.2, 93: 1.2,
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
               112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25,
-              143: 1.1, 144: 1.1, 146: 1.15, 147: 1.1}
+              143: 1.1, 144: 1.1, 146: 1.15, 147: 1.1,
+              151: 1.1, 152: 1.15, 153: 1.05, 154: 1.1, 155: 1.05}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets

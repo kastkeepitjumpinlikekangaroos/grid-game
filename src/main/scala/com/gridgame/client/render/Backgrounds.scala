@@ -96,6 +96,14 @@ object Backgrounds {
     r = 0.62f, g = 0.62f, gSpan = 0.30f, b = 1f, alpha = 0.5f, alphaNear = 0.35f, size = 0.85f, sizeNear = 0.8f,
     additive = true, shrink = true, soft = true)
 
+  /** Confetti: a few flecks a second over the Carnival, coming down in front of the world slowly and turning as they
+    * fall (ParticleSystem.KIND_PETAL, smaller), red through orange to gold (their green a draw), the near ones bigger and
+    * quicker: the petals' weather, fewer, smaller and brighter. */
+  val Confetti: Weather = Weather(perSecond = 6f, padX = 50f, yFrom = 0f, ySpan = 0.9f, yOff = -12f,
+    vxFrom = -4f, vxSpan = 8f, vy = 5f, vyNear = 7f, lifeFrom = 4.5f, lifeSpan = 3f,
+    r = 1f, g = 0.30f, gSpan = 0.60f, b = 0.34f, alpha = 0.85f, alphaNear = 0.15f, size = 1.0f, sizeNear = 0.9f,
+    additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_PETAL)
+
   /**
    * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
    * `ambient` the light everything is lit by before any light of its own (the composite multiplies it by
@@ -142,10 +150,13 @@ object Backgrounds {
   // the Arcanum's violet twilight (plans/mmo-bigger-world-zone-arcanum.md): a dark scene its rune stones and its aether
   // light, but bright enough to read every figure, between the dusk's and the day's; motes of the aether rise
   val Arcane = new Background("arcane", 14, Lit, 0.60f, Face.Arcane, Motes)
+  // the Carnival's rose dusk (plans/mmo-bigger-world-zone-carnival.md): the warm night beside the Metropolis's cold one, its
+  // festoons of lanterns its light, a shade under the Arcanum's twilight and over the Hollow's dusk; confetti falls
+  val Carnival = new Background("carnival", 15, Lit, 0.58f, Face.Carnival, Confetti)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle, Clouds, Blossom, Arcane)
+    Jungle, Clouds, Blossom, Arcane, Carnival)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

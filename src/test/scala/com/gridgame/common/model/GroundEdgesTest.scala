@@ -39,17 +39,20 @@ class GroundEdgesTest {
     // (the Arcanum's aether, over the coolant: its chasms, a pool every ground spills over, glowing where anything meets it)
     Tile.Aether,
     Tile.Stone, Tile.Cobblestone,
+    // (the Carnival's boards, over the cobbles: a paving, everything that grows spilling over it, over the water on its piles)
+    Tile.Boards,
     // (the Metropolis's asphalt, over the cobbles: laid as a paving is, everything that grows spilling over it)
     Tile.Asphalt,
     Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
     // (the Aerie's slate, which only grass spills over)
     Tile.Slate,
     Tile.Grass, Tile.DeadGrass,
-    // each added since on the top unless it must lie among them: the Hollow's turf, the Arcanum's
-    Tile.AutumnGrass, Tile.Gloam)
+    // each added since on the top unless it must lie among them: the Hollow's turf, the Arcanum's, the Carnival's
+    Tile.AutumnGrass, Tile.Gloam, Tile.Turf)
   // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
-  // grows spills over a road's edge (and the Metropolis's asphalt, which lies as low and is one colour to its edge)
-  private val paved = Seq(Tile.Stone, Tile.Cobblestone)
+  // grows spills over a road's edge (and the Metropolis's asphalt, which lies as low and is one colour to its edge; and
+  // the Carnival's boards, a pier's and a boardwalk's, its pattern its planks to its edge)
+  private val paved = Seq(Tile.Stone, Tile.Cobblestone, Tile.Boards)
   private val lyingLow = paved :+ Tile.Asphalt
 
   // What a cell shows at a point: its edge over its own ground, which is its layer's colour wherever
@@ -88,7 +91,7 @@ class GroundEdgesTest {
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings and the asphalt lie under everything that grows, and over the water, the lava, the coolant and open space
     for (t <- lyingLow; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
-                                    Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass, Tile.Gloam))
+                                    Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass, Tile.Gloam, Tile.Turf))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
     for (t <- lyingLow; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava, Tile.Coolant, Tile.Aether))
       assertTrue(s"${t.name} stands over ${under.name}", layerOf(t) > layerOf(under))

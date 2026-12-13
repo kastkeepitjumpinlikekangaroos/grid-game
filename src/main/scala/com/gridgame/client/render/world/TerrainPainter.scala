@@ -458,6 +458,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
               val pulse = (0.84 + 0.16 * Math.sin(animationTick * 0.03 + wx * 0.7 + wy * 1.1)).toFloat
               lightSystem.addLight(sx, sy, 120f, 0.6f, 0.78f, 1f, 0.16f * pulse)
             }
+          } else if (cellTile eq Tile.Festoon) {
+            // the Carnival's festoons, its road lights: a warm pool of the lanterns' gold from up among them, the bulbs
+            // twinkling a little, each pole in its own time
+            val twinkle = (0.88 + 0.12 * Math.sin(animationTick * 0.06 + wx * 1.9 + wy * 1.3)).toFloat
+            lightSystem.addLight(sx, sy - 22f, 92f, 1f, 0.78f, 0.42f, 0.40f * twinkle)
           } else if (cellTile eq Tile.RuneStone) {
             // the Arcanum's rune stones, its road lights: a pool of the runes' cyan from halfway up the stone, breathing
             // slowly, each in its own time

@@ -139,8 +139,9 @@ object Cliffs {
     * call: a mountain's snowy tops there are a snowfield in a country of blossom, and a snowman on them said
     * winter), and the Metropolis's city by night (plans/mmo-zones-6-metropolis.md, my call: its own range is
     * towers, but the Colony's crags and the Shogunate's mountain come in toward its borders, and a snowman
-    * standing over a city's canals was nothing a city has). */
-  val NoSnowmenUnder: Set[String] = Set("blossom", "cityscape", "arcane")
+    * standing over a city's canals was nothing a city has); the Arcanum's twilight and the Carnival's rose dusk the
+    * same (a mages' country, a fair on its downs, 2026-12-12). */
+  val NoSnowmenUnder: Set[String] = Set("blossom", "cityscape", "arcane", "carnival")
 
   /** [[crown]] for a cell drawn under `sky` (the sky of the zone whose ground it is: `WorldData.skyOfGround`):
     * under a sky in [[NoSnowmenUnder]] a boulder stands where a snowman would, and everything else as it stands
