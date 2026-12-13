@@ -367,7 +367,14 @@ class ZoneServerTest {
     // and the gold in her purse
     E2EServer.earn(hub, aliceId, 321)
     waitUntil(s"her client told her gold (${alice.gold})")(alice.gold == 321)
-    waitUntil(s"her client told her health (${alice.getLocalHealth})")(alice.getLocalHealth == 41)
+    // Her client told the health the server holds: the 41, or what the zone's regeneration (every 200ms, a
+    // point or so a tick) has made of it since, which can come before her client hears the 41 itself. What
+    // she carries is held to that, not to the 41
+    waitUntil(s"her client told her health (${alice.getLocalHealth}, the server's ${hub.registry.get(aliceId).getHealth})") {
+      val held = hub.registry.get(aliceId).getHealth
+      held >= 41 && alice.getLocalHealth == held
+    }
+    val toldHealth = alice.getLocalHealth
     waitUntil(s"her client told her items (${alice.getItemCount(ItemType.Gem.id)}, ${alice.getItemCount(ItemType.Heart.id)})")(
       alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
     val crossings = new LinkedBlockingQueue[(String, Double)]()
@@ -388,8 +395,8 @@ class ZoneServerTest {
     val south = wild.world.gate("south")
     assertEquals(new Position(south.arriveX, south.arriveY), p.getPosition)
     assertEquals(CharacterId.Ranger.id, p.getCharacterId)
-    assertTrue(s"her health (${p.getHealth}), but for what she regenerated on her way to the gate",
-      p.getHealth >= 41 && p.getHealth <= 43)
+    assertTrue(s"her health (${p.getHealth}) as her client was told it ($toldHealth), but for what she regenerated on her way to the gate",
+      p.getHealth >= toldHealth && p.getHealth <= toldHealth + 2)
     assertTrue("still slowed", p.isSlowed)
     assertEquals(0.6f, p.getSlowMultiplier, 0.001f)
     assertEquals("her items", Seq(ItemType.Heart.id, ItemType.Gem.id).sorted, E2EServer.inventory(wild, aliceId))
@@ -727,8 +734,12 @@ class ZoneServerTest {
     E2EServer.setTally(hub, aliceId, 3, 2)
     E2EServer.setQuest(hub, aliceId, 0, QuestState.Active, 33)
     E2EServer.earn(hub, aliceId, 77)
-    waitUntil("her client told it all")(alice.getLocalPosition == spot && alice.getLocalHealth == 41 &&
-      alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1)
+    // (her health as the server holds it: the 41, or what regeneration has made of it before her client heard the 41)
+    waitUntil(s"her client told it all (health ${alice.getLocalHealth}, the server's ${hub.registry.get(aliceId).getHealth})") {
+      val held = hub.registry.get(aliceId).getHealth
+      alice.getLocalPosition == spot && held >= 41 && alice.getLocalHealth == held &&
+        alice.getItemCount(ItemType.Gem.id) == 1 && alice.getItemCount(ItemType.Heart.id) == 1
+    }
     val moves = new LinkedBlockingQueue[(String, Double)]()
     alice.crossedListener = (zone, ms) => moves.add((zone, ms))
     // Bob dead as it begins, by her hand (her fourth kill): he goes once he is back (moved dead, he would
