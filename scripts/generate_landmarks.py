@@ -56,7 +56,7 @@ ZONE_MB = 26.0     # a zone's landmarks come to no more than this in graphics me
 
 # The modules that draw them, a zone each, in the order the zones were added
 ZONES = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes",
-         "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival")
+         "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival", "ironpeaks")
 
 LANDMARKS = {}     # kind -> Mark, in the order they were registered
 
@@ -702,12 +702,13 @@ FLOORS = {"tundra": (236, 242, 250), "wildwood": (118, 190, 84), "archipelago": 
           "citadel": (128, 206, 80), "colony": (196, 150, 110), "cinderlands": (150, 112, 108), "dunes": (238, 196, 120),
           "acropolis": (140, 200, 96), "hollow": (156, 138, 74), "tangle": (74, 150, 84), "aerie": (150, 196, 110),
           "shogunate": (140, 204, 100), "metropolis": (62, 66, 84), "arcanum": (124, 112, 184),
-          "carnival": (70, 150, 92)}
+          "carnival": (70, 150, 92), "ironpeaks": (150, 128, 100)}
 
 
 # ...and what a curio that stands in a zone's water is looked at on: its sea, its lava, its cloud
 WATERS = {"cinderlands": (232, 96, 40), "aerie": (236, 240, 248), "tangle": (38, 54, 60), "metropolis": (40, 60, 96),
-          "necropolis": (52, 84, 110), "hollow": (60, 80, 110), "arcanum": (62, 52, 120), "carnival": (58, 92, 150)}
+          "necropolis": (52, 84, 110), "hollow": (60, 80, 110), "arcanum": (62, 52, 120), "carnival": (58, 92, 150),
+          "ironpeaks": (64, 84, 98)}
 
 
 def _floor(mark, pad):
