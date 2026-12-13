@@ -180,7 +180,8 @@ class CliffsTest {
     // same under the Metropolis's city by night (`cityscape`: plans/mmo-zones-6-metropolis.md, my call too) and the
     // Arcanum's violet twilight (`arcane`: plans/mmo-bigger-world-zone-arcanum.md, my call) and the Carnival's rose dusk
     // (`carnival`: plans/mmo-bigger-world-zone-carnival.md, my call: its downs' chalk is a fair's) and the Ironpeaks' overcast
-    // (`ironpeaks`: plans/mmo-bigger-world-zone-ironpeaks.md, my call: worked mountains)
+    // (`ironpeaks`: plans/mmo-bigger-world-zone-ironpeaks.md, my call: worked mountains) and the Reef's daylight (`reef`:
+    // plans/mmo-bigger-world-zone-reef.md, my call: the sea's floor, where no snow ever lay)
     var snowmen = 0
     for (t <- rocks; lv <- 1 to levelsOf(t); y <- 0 until 200; x <- 0 until 200) {
       val c = crown(t, lv, x, y)
@@ -192,6 +193,7 @@ class CliffsTest {
       assertSame(s"${t.name} level $lv at ($x,$y) under the twilight", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "arcane"))
       assertSame(s"${t.name} level $lv at ($x,$y) under the rose dusk", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "carnival"))
       assertSame(s"${t.name} level $lv at ($x,$y) under the overcast", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "ironpeaks"))
+      assertSame(s"${t.name} level $lv at ($x,$y) on the sea's floor", if (c eq Tile.Snowman) Tile.Rock else c, crown(t, lv, x, y, "reef"))
     }
     assertTrue(s"$snowmen snowmen on the mountains' snowy tops elsewhere", snowmen > 20)
   }

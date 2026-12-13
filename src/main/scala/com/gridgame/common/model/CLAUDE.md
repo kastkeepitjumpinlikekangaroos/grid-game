@@ -251,9 +251,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; twenty-nine layers of the forty the edges' shader has
+  ground built in pieces, and blocks, take none; thirty-one layers of the forty the edges' shader has
   uniforms for, `MostCount`, six bits a layer in a quad's colour since 2026-12-12, where five held thirty-one: room
-  for each of eight more zones of the MMO's world to bring two; and a ground that is one of them with a little something on it
+  for each of four more zones of the MMO's world to bring two; and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
   with `shade`, the edge at a point, which the menus' map pictures draw and the match's shader
   follows line for line (client/render/CLAUDE.md, *Where two kinds of ground meet*). Nothing in it
@@ -295,8 +295,9 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the forty layers the edges' shader has room for
-   (`GroundEdges.MostCount`; six bits a layer, `Bits`; twenty-nine are taken: the Arcanum's aether, over the coolant, and its gloam, on top; the Carnival's boards, a
-   paving over the cobbles, and its turf, on top; the Ironpeaks' hexstone, a paving over the boards, and its slag, over the dirt, the latest). A new layer goes where it lies among the others, those above it moving up a
+   (`GroundEdges.MostCount`; six bits a layer, `Bits`; thirty-one are taken: the Arcanum's aether, over the coolant, and its gloam, on top; the Carnival's boards, a
+   paving over the cobbles, and its turf, on top; the Ironpeaks' hexstone, a paving over the boards, and its slag, over the dirt; the Reef's mosaics, a paving
+   over the hexstone, and its seabed, over the sand, the latest). A new layer goes where it lies among the others, those above it moving up a
    number: a layer's number is its place in that order and nothing else (the Tangle's blackwater went in
    under the water, and every golden frame drawn with the old numbers and the new was the same bytes),
    and each array beside the order takes its entry at the same place. A ground

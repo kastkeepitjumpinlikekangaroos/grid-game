@@ -62,6 +62,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 14 => drawArcaneBg()
       case 15 => drawCarnivalBg()
       case 16 => drawIronpeaksBg()
+      case 17 => drawReefBg()
       case _ => drawSkyBg()
     }
   }
@@ -755,6 +756,74 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       f += 1
     }
     shapeBatch.setAdditiveBlend(false)
+  }
+
+  /** The Reef's (plans/mmo-bigger-world-zone-reef.md): the sea's floor at the lowest tide there ever was, in full
+    * daylight. A clear sky pale toward a far horizon where the sea stands held back, a long wall of turquoise water with
+    * its crest breaking white along it; before it the dry seabed in ranks, the far one pearl-blue with distance and the
+    * heads of coral standing up along it, the next a coral pink with a wreck's masts on it, the nearest pearl sand; a few
+    * soft clouds drifting, and gulls wheeling over it all. */
+  private def drawReefBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    val horizon = h * 0.40f
+    verticalGradient(0f, horizon, w, 0.30f, 0.66f, 0.96f, 0.76f, 0.92f, 0.98f)
+    val px = (camOffX * 0.02).toFloat
+    drawCloudBand(w, h, 0.12f, 0.04f, px * 0.3f, 20f, 4, 6600, snowy = false)
+    // the sun, high, a soft halo round it
+    val sx = w * 0.22f + px * 0.1f; val sy = h * 0.10f
+    shapeBatch.setAdditiveBlend(true)
+    shapeBatch.fillOvalSoft(sx, sy, 70f, 70f, 1f, 0.96f, 0.84f, 0.30f, 0f, 40)
+    shapeBatch.setAdditiveBlend(false)
+    shapeBatch.fillOval(sx, sy, 14f, 14f, 1f, 0.98f, 0.90f, 1f, 32)
+    // the sea held back on the horizon: a wall of turquoise water, deep at its foot, its crest breaking white along it
+    val wallTop = horizon - h * 0.05f
+    verticalGradient(wallTop, horizon + h * 0.05f, w, 0.30f, 0.78f, 0.80f, 0.06f, 0.40f, 0.52f)
+    var i = 0
+    while (i < 40) {
+      val span = w + 60f
+      val x = (((hash(6610 + i * 3).toFloat * span + animationTick * 0.06f + px * 0.2f) % span) + span) % span - 30f
+      val a = (0.45 + 0.35 * Math.sin(animationTick * 0.05 + i * 1.3)).toFloat
+      shapeBatch.fillOvalSoft(x, wallTop + 1f, 10f + 8f * hash(6611 + i * 3).toFloat, 3f, 0.92f, 1f, 1f, a, 0f, 12)
+      i += 1
+    }
+    // the far seabed, pale blue with distance, the heads of coral standing up along it
+    drawHills(w, h, 0.58f, 0.07f, px * 0.4f, 21, 0.70f, 0.80f, 0.84f, 0f, 0f, 0f, 0f)
+    var k = 0
+    while (k < 9) {
+      val span = w + 200f
+      val x = (((hash(6620 + k * 5).toFloat * span + px * 0.4f) % span) + span) % span - 100f
+      val y = h * 0.55f + h * 0.03f * hash(6621 + k * 5).toFloat
+      val s = 6f + 8f * hash(6622 + k * 5).toFloat
+      val tone = hash(6623 + k * 5).toFloat
+      shapeBatch.fillOval(x, y - s * 0.6f, s, s * 0.8f, 0.80f + 0.1f * tone, 0.66f, 0.74f + 0.08f * tone, 1f, 16)
+      shapeBatch.fillOval(x + s * 0.7f, y - s * 0.3f, s * 0.6f, s * 0.5f, 0.84f, 0.72f, 0.80f, 1f, 12)
+      k += 1
+    }
+    // the next rank, coral pink, a wreck's masts standing on it
+    drawHills(w, h, 0.72f, 0.06f, px * 0.8f, 23, 0.94f, 0.70f, 0.68f, 0.62f, 0.38f, 0.40f, 1.5f)
+    k = 0
+    while (k < 2) {
+      val span = w + 400f
+      val x = (((hash(6640 + k * 7).toFloat * span + px * 0.8f) % span) + span) % span - 200f
+      val y = h * 0.68f
+      shapeBatch.strokeLine(x, y, x - 4f, y - h * 0.12f, 2.2f, 0.36f, 0.26f, 0.22f, 1f)
+      shapeBatch.strokeLine(x + 16f, y + 2f, x + 18f, y - h * 0.08f, 1.8f, 0.36f, 0.26f, 0.22f, 1f)
+      shapeBatch.strokeLine(x - 14f, y - h * 0.09f, x + 6f, y - h * 0.10f, 1.4f, 0.36f, 0.26f, 0.22f, 1f)
+      k += 1
+    }
+    // the nearest, pearl sand
+    drawHills(w, h, 0.86f, 0.05f, px * 1.4f, 25, 0.95f, 0.92f, 0.84f, 0.70f, 0.64f, 0.54f, 1.5f)
+    // gulls wheeling over it, each a little v that beats
+    var g = 0
+    while (g < 5) {
+      val t = animationTick * (0.004 + 0.002 * hash(6650 + g).toFloat) + hash(6651 + g) * 6.28
+      val gx = w * (0.2f + 0.6f * hash(6652 + g).toFloat) + (Math.cos(t) * w * 0.12).toFloat
+      val gy = h * (0.18f + 0.14f * hash(6653 + g).toFloat) + (Math.sin(t * 1.3) * h * 0.04).toFloat
+      val beat = (2.5 + 2.0 * Math.sin(animationTick * 0.2 + g * 2.1)).toFloat
+      shapeBatch.strokeLine(gx - 6f, gy - beat, gx, gy, 1.3f, 0.30f, 0.34f, 0.40f, 1f)
+      shapeBatch.strokeLine(gx, gy, gx + 6f, gy - beat, 1.3f, 0.30f, 0.34f, 0.40f, 1f)
+      g += 1
+    }
   }
 
   private def drawCarnivalBg(): Unit = {

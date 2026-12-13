@@ -53,7 +53,8 @@ PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8
                109: 106, 112: 23, 114: 23, 117: 23, 121: 21, 122: 3, 127: 3, 128: 3,
                134: 131, 135: 131, 136: 16, 143: 140, 144: 3, 146: 23, 147: 3,
                151: 149, 152: 148, 153: 148, 154: 3, 155: 33,
-               158: 0, 160: 22, 161: 22, 162: 156, 163: 33}
+               158: 0, 160: 22, 161: 22, 162: 156, 163: 33,
+               168: 164, 169: 164, 170: 164, 171: 164}
 
 
 def _font(size):
@@ -68,7 +69,8 @@ def _font(size):
 # Props a map sets out in rows, which pick their variant by Tile.scattered
 SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
              97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117, 118, 121, 122, 123, 127, 128,
-             134, 135, 136, 137, 143, 144, 146, 147, 151, 152, 153, 154, 155, 158, 160, 161, 162, 163}   # (113, 115, 120 and 141 pick theirs below)
+             134, 135, 136, 137, 143, 144, 146, 147, 151, 152, 153, 154, 155, 158, 160, 161, 162, 163,
+             168, 169, 170, 171}   # (113, 115, 120 and 141 pick theirs below)
 
 
 def scattered(x, y, n=4):
@@ -602,6 +604,20 @@ WILDS = [
       "xxxxx..vvDvvvvfn",
       "..xx...vvvvvDvnn",
       ".......vvvvvvvff"], ((4, 2), (8, 5), (12, 8))),
+    # the Reef's: the coral forest's grit under branching coral, the kelp woods' weed under the kelp, the drowned city's
+    # mosaics with a column standing on them, the wreck field's silt with its wrecks, a tide pool, a shell lamp on the seabed
+    ("the reef", {".": 164, "g": 165, "w": 166, "m": 167, "T": 168, "K": 169, "W": 170, "L": 171, "c": 72, "p": 1,
+                  "d": 21, "s": 2},
+     ["ggTgg..wwKwwKw..",
+      "gTgggg.wKwwwwK..",
+      "ggggTg..wwKww...",
+      "......L.........",
+      "mmmmmm...dddWdd.",
+      "mcmmmc..dWddddd.",
+      "mmmmmm..ddddWdd.",
+      "mmcmmm....ppp...",
+      "..........pppss.",
+      "....L.....sssss."], ((4, 3), (8, 6), (12, 8))),
 ]
 
 

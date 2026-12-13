@@ -692,6 +692,9 @@ object GoldenFrames {
     // The Ironpeaks' overcast over the meadow's grass (no lobby map has the Ironpeaks' tiles); its soot falls only on a
     // clock that moves
     Scene("edge_ironpeaks", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("ironpeaks")),
+    // The Reef's daylight over the meadow's grass (no lobby map has the Reef's tiles): the sea held back on its horizon, the
+    // seabed's ranks and its gulls
+    Scene("edge_reef", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("reef")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach

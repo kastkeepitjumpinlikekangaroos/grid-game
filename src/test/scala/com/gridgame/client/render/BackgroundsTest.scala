@@ -29,7 +29,7 @@ class BackgroundsTest {
   @Test def eachIsGradedLitAndLetteredAsItAlwaysWas(): Unit = {
     // The grades as setGrade and gradeOf sorted them by name, before the table
     def named(g: Backgrounds.Grade): Set[String] = Backgrounds.all.filter(_.grade == g).map(_.name).toSet
-    assertEquals(Set("sky", "snow", "sea", "desert", "jungle", "clouds", "blossom"), named(Backgrounds.Bright))
+    assertEquals(Set("sky", "snow", "sea", "desert", "jungle", "clouds", "blossom", "reef"), named(Backgrounds.Bright))
     // (the city by night in the old ACES grade, which no map used, until it was the Metropolis's sky: a zone's light
     // is mixed with its neighbours' at a gate, which the tone map can't be)
     assertEquals(Set("space", "volcano", "night", "indoors", "dusk", "cityscape", "arcane", "carnival", "ironpeaks"), named(Backgrounds.Lit))
@@ -43,14 +43,14 @@ class BackgroundsTest {
       "dusk" -> 0.56f, "jungle" -> 0.58f, "clouds" -> 0.625f, "blossom" -> 0.625f, "cityscape" -> 0.50f,
       // and the Arcanum's violet twilight, lit by its runes and its aether, between the dusk's and the day's; the Carnival's
       // rose dusk, lit by its festoons, between the Hollow's dusk and the Arcanum's twilight; the Ironpeaks' overcast, lit by
-      // its forges, a shade over the twilight and under the day
-      "arcane" -> 0.60f, "carnival" -> 0.58f, "ironpeaks" -> 0.62f),
+      // its forges, a shade over the twilight and under the day; the Reef's full daylight on the sea's floor, the sky's own
+      "arcane" -> 0.60f, "carnival" -> 0.58f, "ironpeaks" -> 0.62f, "reef" -> 0.625f),
       Backgrounds.all.map(b => b.name -> b.ambient).toMap)
     // The HUD's colours for a region of each (RegionPainter.faceOf)
     assertEquals(Map("volcano" -> Face.Ember, "night" -> Face.Violet, "sea" -> Face.Sky, "space" -> Face.Sky, "snow" -> Face.Dusk,
       "desert" -> Face.Gold, "indoors" -> Face.Gold, "sky" -> Face.Leaf, "ocean" -> Face.Leaf,
       "dusk" -> Face.Pumpkin, "jungle" -> Face.Jungle, "clouds" -> Face.Brass, "blossom" -> Face.Blossom, "cityscape" -> Face.Neon,
-      "arcane" -> Face.Arcane, "carnival" -> Face.Carnival, "ironpeaks" -> Face.Iron),
+      "arcane" -> Face.Arcane, "carnival" -> Face.Carnival, "ironpeaks" -> Face.Iron, "reef" -> Face.Reef),
       Backgrounds.all.map(b => b.name -> b.face).toMap)
     // Snow falls over a snowy map, embers rise over a volcano, leaves fall in the Hollow's dusk, fireflies
     // drift under the Tangle's canopy, petals come down in the Shogunate's spring and it rains on the Metropolis, and
@@ -114,6 +114,10 @@ class BackgroundsTest {
     assertTrue("dark", soot.r < 0.4f && soot.g < 0.4f && soot.b < 0.4f)
     assertFalse("never added as light", soot.additive)
     assertFalse("no sun for clouds' shadows", Backgrounds.Ironpeaks.cloudShadows)
+    // The Reef's full daylight: nothing falls on the sea's floor (its weather none, as the Aerie's), and the clouds' shadows
+    // cross it as they cross every open daylight sky's ground
+    assertNull("nothing falls on the Reef", Backgrounds.Reef.weather)
+    assertTrue("the open sky's clouds' shadows", Backgrounds.Reef.cloudShadows)
   }
 
   @Test def everySkyOfTheMmosWorldIsDrawnWithoutTheToneMap(): Unit = {

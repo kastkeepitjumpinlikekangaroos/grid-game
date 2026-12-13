@@ -164,10 +164,14 @@ object Backgrounds {
   // the Ironpeaks' cold overcast (plans/mmo-bigger-world-zone-ironpeaks.md): a dull day the forges and braziers light, a
   // shade over the Arcanum's twilight and under the day's, no sun for clouds' shadows; soot comes down out of it
   val Ironpeaks = new Background("ironpeaks", 16, Lit, 0.62f, Face.Iron, Soot)
+  // the Reef's full daylight (plans/mmo-bigger-world-zone-reef.md): the sea's floor at the lowest tide there ever was, under
+  // the open sky, as bright as the sky's and its clouds' shadows crossing it; nothing falls (its shell lamps light it only
+  // as daylight lets a light)
+  val Reef = new Background("reef", 17, Bright, 0.625f, Face.Reef, null, cloudShadows = true)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle, Clouds, Blossom, Arcane, Carnival, Ironpeaks)
+    Jungle, Clouds, Blossom, Arcane, Carnival, Ironpeaks, Reef)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))

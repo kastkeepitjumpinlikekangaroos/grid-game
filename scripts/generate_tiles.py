@@ -9407,6 +9407,498 @@ def _footing(d, f, r):
 # (id, name, form, draw function). Ids are atlas columns and must match Tile.scala.
 # (a block with no function of its own is one of the cliffs': CLIFF_TILES, cliff_art.py)
 
+# ---------------------------------------------------------------------------
+# The Reef (164-171; plans/mmo-bigger-world-zone-reef.md): the sea's floor at the lowest tide there ever was, in full
+# daylight. The dry seabed, a pearl sand with the water's ripples set in it (a layer of its own over the sand's); its pink
+# grit of broken coral and its stranded weed (two details of the seabed, its colour to its edge); the drowned city's
+# mosaics (a paving, with a layer of its own); branching coral standing as trees; tall kelp that sways; the wreck field's
+# wrecks; and the lamps of great shells that light its ways (lit). What reads from a screen away is the pearl ground, the
+# turquoise of the mosaics, the coral's pink and the kelp's brown-green. Every colour here is REEF_* (a name is the
+# module's: `CORAL`, `SAND` and `SHELL` are other tiles' already).
+# ---------------------------------------------------------------------------
+
+REEF_SEABED = (220, 214, 196)    # Tile.Seabed.color, its layer's in GroundEdges
+REEF_GRIT = (232, 166, 158)      # broken coral's grit lying on the seabed
+REEF_PINK = (238, 116, 120)      # Tile.CoralTree.color: coral pink
+REEF_ORANGE = (250, 146, 86)
+REEF_VIOLET = (170, 118, 214)
+REEF_PEARL = (238, 232, 220)     # pearl, and the mosaics' pale tesserae
+REEF_WEED = (118, 108, 46)       # Tile.Kelp.color: the kelp's golden brown-green
+REEF_WEED_GOLD = (176, 146, 62)  # ...its bladders and its young blades
+REEF_TURQ = (92, 176, 180)       # Tile.Mosaic.color: the mosaics' turquoise
+REEF_JOINT = (66, 92, 96)        # ...the joints between the tesserae
+REEF_TIMBER = (108, 82, 60)      # Tile.Wreck.color: old timbers gone grey-brown
+REEF_BARNACLE = (226, 222, 206)
+REEF_IRON = (82, 78, 80)         # an anchor's and a cannon's iron gone dull
+REEF_DRIFT = (182, 166, 140)     # driftwood
+REEF_MARBLE = (222, 218, 224)
+REEF_GLOW = (252, 206, 170)      # Tile.ShellLamp.color: its light
+REEF_GLOW_HOT = (255, 244, 222)
+
+
+def _reef_barnacles(d, x, y, n, k, r, col=REEF_BARNACLE):
+    """A crust of barnacles about (x, y): little cones, each a pale ring with a dark mouth, lit on its left."""
+    for i in range(n):
+        px, py = x + r.uniform(-3.0, 3.0) * k, y + r.uniform(-1.6, 1.6) * k
+        s = r.uniform(0.75, 1.1) * k
+        Ell(px, py, 1.25 * s, 1.0 * s).draw(d, fill=shade(col, 0.7))
+        Ell(px - 0.2 * s, py - 0.2 * s, 1.0 * s, 0.8 * s).draw(d, fill=col)
+        Ell(px + 0.1 * s, py, 0.45 * s, 0.35 * s).draw(d, fill=shade(col, 2.4))
+
+
+def _seabed(d, f, r):
+    """The Reef's floor: the sea's bed dried pale in the sun, a pearl sand to its edge, a lay of it dried paler and one a
+    shade deeper where it is still damp, the water's ripple marks set in it (a lit crest, a shaded lee), and in one of the
+    four a small pale shell, in another a pebble. Cooler and paler than the beach's sand, as quiet."""
+    ground_fill(d, REEF_SEABED)
+    _lays(d, r, REEF_SEABED, 1, 1, lit_k=0.45, deep_k=0.3)
+    taken = []
+    for (x, y) in spots(r, 2, 9.0, 2.2, 2.0, gap=11.0, lim=0.84, taken=taken):
+        _wind_ripple(d, x, y, r.uniform(14.0, 17.0), REEF_SEABED, r.uniform(0.9, 1.1), crest_k=0.7, lee_k=0.3)
+    if f == 1:
+        for (x, y) in spots(r, 1, 3.8, 3.0, 2.4, gap=10.0, lim=0.8, taken=taken):
+            tilt = r.uniform(-25, 25)
+            _scallop(d, x + 0.5, y + 0.7, mix(REEF_SEABED, shade(REEF_SEABED, 1.0), 0.5), 0.85, tilt)
+            _scallop(d, x, y, mix(REEF_PEARL, (246, 210, 200), 0.4), 0.85, tilt)
+    elif f == 3:
+        _pebbles(d, r, 1, taken, ((202, 198, 188),))
+
+
+def _coral_bit(d, x, y, col, k, rot):
+    """A broken twig of branching coral lying on the sand: a knobbly piece and a stub off it, its shadow under it, lit
+    along its top, uninked."""
+    pts = xform([(-3.0, 0.4), (-0.6, -0.2), (1.6, 0.3), (3.4, -0.4)], x, y, rot, k)
+    stub = xform([(-0.6, -0.2), (0.4, -1.9)], x, y, rot, k)
+    stroke(d, [(px + 0.5 * k, py + 0.8 * k) for (px, py) in pts], 1.7 * k, mix(REEF_SEABED, shade(REEF_SEABED, 1.0), 0.6))
+    stroke(d, pts, 1.6 * k, col)
+    stroke(d, stub, 1.3 * k, col)
+    for (px, py) in (pts[0], pts[-1], stub[-1]):
+        Ell(px, py, 0.95 * k, 0.8 * k).draw(d, fill=col)
+    stroke(d, [(px - 0.2 * k, py - 0.5 * k) for (px, py) in pts[1:3]], 0.6 * k, lit(col, 0.6))
+
+
+def _coral_sand(d, f, r):
+    """The coral forest's floor: the seabed's own colour to its edge (a detail of the seabed), under drifts of pink grit
+    from the coral, each a lay of the grit's pink with broken twigs of coral lying on it, and on one variant a small shell.
+    Pink from a screen away, nothing bright on any one cell."""
+    ground_fill(d, REEF_SEABED)
+    _lays(d, r, REEF_SEABED, 0, 1, deep_k=0.25)
+    taken = []
+    tones = (REEF_GRIT, mix(REEF_GRIT, REEF_ORANGE, 0.35), mix(REEF_GRIT, REEF_PEARL, 0.4))
+    for (x, y) in spots(r, (2, 2, 3, 2)[f], 9.0, 3.6, 3.6, gap=15.0, lim=0.76, taken=taken):
+        _lay(d, x, y, 9.5 * r.uniform(0.85, 1.0), 3.8, mix(REEF_SEABED, REEF_GRIT, 0.42), r, lobes=3)
+        for j in range(2):
+            _coral_bit(d, x + r.uniform(-4.0, 4.0), y + r.uniform(-1.2, 1.2), tones[(j + f) % 3], r.uniform(0.85, 1.05),
+                       r.uniform(-30, 30))
+    if f == 2:
+        for (x, y) in spots(r, 1, 3.8, 3.0, 2.4, gap=10.0, lim=0.8, taken=taken):
+            _sea_star(d, x + 0.6, y + 0.8, mix(REEF_SEABED, shade(REEF_SEABED, 1.0), 0.5), 0.95, r.uniform(0, 72))
+            _sea_star(d, x, y, mix(REEF_ORANGE, REEF_GRIT, 0.3), 0.95, r.uniform(0, 72))
+
+
+def _weed_strand(d, x, y, ln, k, r, flip=1.0):
+    """A strand of weed stranded on the sand: a ribbon of the kelp's brown-green lying in a wave, its shadow under it, a
+    lit edge along it and a bladder or two on it."""
+    n = 8
+    ph = r.uniform(0, math.pi * 2)
+    pts = [(x + flip * (i / float(n) - 0.5) * ln, y + 1.3 * k * math.sin(ph + i * 0.9) - (i / float(n) - 0.5) * 2.0 * k)
+           for i in range(n + 1)]
+    wid = [(1.1 + 0.9 * math.sin(math.pi * i / float(n))) * k for i in range(n + 1)]
+    Limb([(px + 0.6 * k, py + 0.9 * k) for (px, py) in pts], wid, cap=True).draw(d, fill=mix(REEF_SEABED, shade(REEF_SEABED, 1.0), 0.55))
+    Limb(pts, wid, cap=True).draw(d, fill=REEF_WEED)
+    stroke(d, [(px - 0.2 * k, py - 0.6 * k) for (px, py) in pts[1:-1]], 0.55 * k, lit(REEF_WEED, 0.55))
+    for i in (2, 6):
+        px, py = pts[i]
+        Ell(px, py - 0.3 * k, 1.2 * k, 1.0 * k).draw(d, fill=REEF_WEED_GOLD)
+        Ell(px - 0.4 * k, py - 0.6 * k, 0.45 * k, 0.35 * k).draw(d, fill=lit(REEF_WEED_GOLD, 0.7))
+
+
+def _wrack(d, f, r):
+    """The kelp woods' floor and the strand along every shore: the seabed's own colour to its edge (a detail of the
+    seabed), a lay of it still damp, and weed the tide stranded lying on it in heaps of two or three ribbons, bladders
+    on them; on one variant a pale pebble. Brown-green from a screen away, as quiet as the seabed under it."""
+    ground_fill(d, REEF_SEABED)
+    _lays(d, r, REEF_SEABED, 0, 1, deep_k=0.34)
+    taken = []
+    for (x, y) in spots(r, (2, 2, 2, 3)[f], 9.5, 3.4, 3.4, gap=15.0, lim=0.76, taken=taken):
+        _lay(d, x, y, 9.0 * r.uniform(0.85, 1.0), 3.4, mix(REEF_SEABED, shade(REEF_SEABED, 1.0), 0.3), r, lobes=2)
+        for j in range(2 if f % 2 else 3):
+            _weed_strand(d, x + r.uniform(-2.0, 2.0), y + r.uniform(-1.2, 1.2) + j * 0.6, r.uniform(11.0, 15.0),
+                         r.uniform(0.85, 1.05), r, (1.0, -1.0)[j % 2])
+    if f == 1:
+        _pebbles(d, r, 1, taken, ((206, 202, 192),))
+
+
+MOSAIC_N = 8
+
+
+def _mosaic(d, f, r):
+    """The drowned city's paving: a mosaic of tesserae eight to a side of the cell along the world's axes, in a pattern
+    that comes round with the cell (a band of pearl along two of its sides, so a floor of it is panels bordered in pearl,
+    a ring of coral pink in each panel round a pearl heart, the rest the sea's turquoise), each tessera its own tone by
+    where it lies, lit along its far edges, the joints a dark teal; one variant with a crust of barnacles on it, one
+    with a tessera cracked across, one with a drift of sand over a corner. A paving: GroundEdges gives it a layer."""
+    ground_fill(d, REEF_JOINT)
+    tones = {"pearl": REEF_PEARL, "pink": mix(REEF_PINK, REEF_PEARL, 0.18), "turq": REEF_TURQ}
+    gap = 0.011
+    for j in range(MOSAIC_N):
+        for i in range(MOSAIC_N):
+            ring = abs(i - 3.5) + abs(j - 3.5)
+            kind = "pearl" if (i == 0 or j == 0) else "pink" if 2.0 <= ring <= 3.0 else "pearl" if ring < 2.0 else "turq"
+            col = tones[kind]
+            # each tessera its own tone by where it lies, the same in every variant
+            v = ((i * 7 + j * 13) % 5 - 2) * 0.035
+            col = mix(col, lit(col, 1.0) if v > 0 else shade(col, 1.0), abs(v))
+            u0, u1 = i / float(MOSAIC_N) + gap, (i + 1) / float(MOSAIC_N) - gap
+            v0, v1 = j / float(MOSAIC_N) + gap, (j + 1) / float(MOSAIC_N) - gap
+            quad = [iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)]
+            Poly(quad).draw(d, fill=col)
+            stroke(d, [iso(u0, v1), iso(u0, v0), iso(u1, v0)], 0.45, lit(col, 0.45))
+    if f == 1:
+        x, y = iso(0.62, 0.30)
+        _reef_barnacles(d, x, y, 6, 1.0, r)
+    elif f == 2:
+        x, y = iso(0.30, 0.62)
+        _crackline(d, r, x, y, 8.0, shade(REEF_TURQ, 0.9), lit(REEF_TURQ, 0.3), 0.7)
+    elif f == 3:
+        x, y = iso(0.72, 0.72)
+        _lay(d, x, y, 8.0, 3.2, REEF_SEABED, r, lobes=3)
+        _wind_ripple(d, x, y, 10.0, REEF_SEABED, 0.9, crest_k=0.6, lee_k=0.3)
+
+
+def _reef_branches(parts, tips, x, y, a, ln, w, depth, rr, spread=0.42):
+    """A branch of coral from (x, y) at angle `a`, `ln` long and `w` thick, forking `depth` more times: its pieces
+    (Limbs) into `parts`, its ends into `tips`."""
+    ex, ey = x + math.cos(a) * ln, y + math.sin(a) * ln
+    mx, my = (x + ex) / 2.0 + rr.uniform(-1.0, 1.0), (y + ey) / 2.0 + rr.uniform(-0.6, 0.6)
+    parts.append(Limb([(x, y), (mx, my), (ex, ey)], [w, w * 0.9, w * 0.8]))
+    if depth == 0:
+        tips.append((ex, ey, w * 0.8))
+        return
+    for da in (-spread, spread * 0.9):
+        _reef_branches(parts, tips, ex, ey, a + da + rr.uniform(-0.14, 0.14), ln * 0.74, w * 0.8, depth - 1, rr, spread)
+
+
+def _coral_tree(d, f, r):
+    """Branching coral standing as a tree, the coral forest's: a great staghorn of knobbly branches in coral pink, its
+    tips paler; a sea fan as tall as a character on its stalk, orange, a mesh of veins across it; a table coral, a broad
+    plate on a stout stalk and a smaller one under it, violet; and a tree of pearl-white coral, its tips pink. Each lit
+    along its left and in shade along its right, polyps dotted over it, inked round as every tree is."""
+    lay = d.sub()
+    rr = random.Random(1640 + f)
+    if f == 0:
+        col = REEF_PINK
+        shadow(d, 40, 95, 18, 7)
+        parts, tips = [], []
+        parts.append(Limb([(36, 96), (38, 84), (40, 72)], [5.6, 4.8, 4.2]))
+        parts.append(Limb([(44, 96), (42, 86), (40, 72)], [4.2, 3.6, 4.0]))
+        _reef_branches(parts, tips, 40, 72, -math.pi / 2 - 0.5, 15.0, 3.8, 2, rr, 0.5)
+        _reef_branches(parts, tips, 40, 72, -math.pi / 2 + 0.45, 16.0, 3.8, 2, rr, 0.5)
+        _reef_branches(parts, tips, 40, 74, -math.pi / 2, 14.0, 3.4, 1, rr, 0.45)
+        parts += [Ell(x, y, w * 1.15, w * 1.1) for (x, y, w) in tips]
+        blob(lay, parts, col, sh=(1.8, 1.0), line=False)
+        for (x, y, w) in tips:
+            Ell(x - 0.6, y - 0.7, w * 0.7, w * 0.6).draw(lay, fill=mix(col, REEF_PEARL, 0.55))
+        for (x, y, w) in tips:
+            Ell(x + 0.9, y + 2.4, 0.6, 0.5).draw(lay, fill=shade(col, 1.2))
+    elif f == 1:
+        col = REEF_ORANGE
+        shadow(d, 40, 95, 15, 6)
+        cel(lay, Limb([(40, 96), (40.5, 86), (40, 78)], [3.4, 3.0, 2.6]), shade(col, 0.4), sh=(1.0, 0.0), line=False)
+        fan = Poly([(40, 80)] + arc_pts(40, 58, 25, 34, 196, 344, 18) + [(40, 80)])
+        cel(lay, fan, col, sh=(2.6, 1.6), hi=(1.2, 1.2), hi_tone=lit(col, 0.45), line=False)
+
+        def mesh(L):
+            for a in (200, 220, 240, 260, 280, 300, 320, 340):
+                ar = math.radians(a)
+                stroke(L, [(40, 79), (40 + math.cos(ar) * 26, 58 + math.sin(ar) * 35)], 0.8, shade(col, 1.0))
+            for kk in (0.35, 0.55, 0.75, 0.92):
+                stroke(L, arc_pts(40, 62, 25 * kk, 34 * kk, 200, 340, 14), 0.6, shade(col, 0.8))
+            stroke(L, arc_pts(40, 58, 24, 33, 214, 252, 8), 0.9, lit(col, 0.7))
+        clipped(lay, fan, mesh)
+    elif f == 2:
+        col = REEF_VIOLET
+        shadow(d, 40, 95, 21, 7)
+        # its foot, a knot of branches spreading up under the plates
+        for (x0, x1, y1, w) in ((40, 40, 50, 4.6), (38, 28, 66, 3.2), (42, 54, 72, 3.0), (39, 46, 58, 2.6)):
+            cel(lay, Limb([(x0, 96), ((x0 + x1) / 2.0, (96 + y1) / 2.0 + 3), (x1, y1)], [w, w * 0.85, w * 0.7]), shade(col, 0.45),
+                sh=(w * 0.3, 0.0), line=False)
+        # the plates in tiers, flat and broad, their rims ragged and pale, their undersides in shade, pores in rows on them
+        for (cx, cy, rx, ry) in ((55, 72, 13, 4.6), (28, 65, 14, 5.0), (41, 50, 25, 8.6)):
+            plate = _scalloped(cx, cy, rx, ry, n=17, depth=0.12)
+            _scalloped(cx + 0.5, cy + 2.4, rx * 0.98, ry * 0.96, n=17, depth=0.12).draw(lay, fill=shade(col, 1.0))
+            cel(lay, plate, col, sh=(rx * 0.1, ry * 0.16), hi=(1.0, 0.8), hi_tone=lit(col, 0.45), line=False)
+            for ring_k in (0.35, 0.62, 0.86):
+                n = int(rx * ring_k * 1.1) + 4
+                for i in range(n):
+                    a = 2 * math.pi * (i + 0.5 * ring_k) / n
+                    Ell(cx + math.cos(a) * rx * ring_k, cy + math.sin(a) * ry * ring_k, 0.55, 0.4).draw(lay, fill=shade(col, 0.7))
+            stroke(lay, arc_pts(cx, cy, rx * 0.97, ry * 0.94, 190, 290, 10), 0.9, mix(col, REEF_PEARL, 0.6))
+    else:
+        col = REEF_PEARL
+        tip_col = mix(REEF_PINK, REEF_PEARL, 0.3)
+        shadow(d, 40, 95, 17, 6)
+        parts, tips = [], []
+        parts.append(Limb([(39, 96), (40, 84), (39, 74)], [4.4, 3.8, 3.4]))
+        _reef_branches(parts, tips, 39, 74, -math.pi / 2 - 0.62, 13.0, 3.0, 2, rr, 0.55)
+        _reef_branches(parts, tips, 39, 74, -math.pi / 2 + 0.5, 15.0, 3.2, 2, rr, 0.5)
+        _reef_branches(parts, tips, 40, 84, -math.pi / 2 + 1.0, 10.0, 2.6, 1, rr, 0.5)
+        parts += [Ell(x, y, w * 1.05, w * 1.0) for (x, y, w) in tips]
+        blob(lay, parts, col, sh=(1.6, 1.0), tone=mix(col, (176, 160, 196), 0.55), line=False)
+        for (x, y, w) in tips:
+            Ell(x, y, w * 1.0, w * 0.95).draw(lay, fill=tip_col)
+            Ell(x - 0.5, y - 0.5, w * 0.45, w * 0.4).draw(lay, fill=lit(tip_col, 0.6))
+    _ring(lay, ink(shade(col, 0.5)), 1.1)
+    d.merge(lay)
+
+
+def _kelp_blade(lay, x, y, side, ln, w, col, droop=0.45):
+    """A blade of kelp off its stalk at (x, y): a long ribbon out to `side` and rising, then drooping at its tip as wet
+    weed does, its edges ruffled, `w` across at its widest; lit along its upper edge, in shade along its lower, a midrib
+    down it."""
+    n = 14
+    cl = [(x + side * ln * t, y - ln * 0.42 * t + ln * droop * t * t) for t in (i / float(n) for i in range(n + 1))]
+    upper, lower = [], []
+    for i in range(n + 1):
+        t = i / float(n)
+        hw = w * 0.5 * (math.sin(math.pi * min(1.0, t * 1.1)) ** 0.7) + 0.25
+        ruffle = 0.7 * math.sin(t * 17.0 + x) * (0.3 + t)
+        if i < n:
+            dx, dy = cl[i + 1][0] - cl[i][0], cl[i + 1][1] - cl[i][1]
+        nl = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / nl, dx / nl
+        if side * nx > 0:
+            nx, ny = -nx, -ny
+        upper.append((cl[i][0] - nx * (hw + ruffle), cl[i][1] - ny * (hw + ruffle)))
+        lower.append((cl[i][0] + nx * (hw - ruffle * 0.5), cl[i][1] + ny * (hw - ruffle * 0.5)))
+    blade = Poly(upper + lower[::-1])
+    cel(lay, blade, col, sh=(0.0, 1.4), hi=(0.0, -0.9), hi_tone=lit(col, 0.5), line=False)
+    stroke(lay, cl[1:-2], 0.55, shade(col, 0.8))
+
+
+def _kelp_stem(lay, x, foot, h, lean, w, col, rr, blades=5, wide=1.0):
+    """A stalk of kelp rising from its holdfast at (x, foot) `h` tall, leaning `lean` at its top, blades off it to
+    either side by turns from a third of the way up (long lenses curving up and out, each lit along its upper edge and
+    a vein down it), a gas bladder at the root of each, and a frond at its top. Its pieces drawn into `lay`."""
+    def at(t):
+        return (x + lean * t * t + 1.2 * math.sin(t * 5.0 + x), foot - h * t)
+    pts = [at(i / 6.0) for i in range(7)]
+    cel(lay, Limb(pts, [w, w * 0.92, w * 0.84, w * 0.76, w * 0.7, w * 0.64, w * 0.55]), shade(col, 0.25), sh=(w * 0.35, 0.0),
+        line=False)
+    for k in range(blades):
+        t = 0.28 + 0.62 * k / max(1, blades - 1)
+        bx, by = at(t)
+        side = 1.0 if k % 2 == 0 else -1.0
+        bcol = mix(col, REEF_WEED_GOLD, 0.15 * (k % 3))
+        _kelp_blade(lay, bx, by, side, (22.0 + rr.uniform(-3.0, 3.0)) * wide, (5.4 + rr.uniform(-0.5, 0.5)) * wide, bcol,
+                    0.62 + rr.uniform(-0.08, 0.1))
+        Ell(bx + side * 1.0, by + 0.6, 2.0, 1.8).draw(lay, fill=REEF_WEED_GOLD)
+        Ell(bx + side * 1.0 - 0.6, by + 0.1, 0.8, 0.65).draw(lay, fill=lit(REEF_WEED_GOLD, 0.7))
+    tx, ty = at(1.0)
+    _kelp_blade(lay, tx, ty + 2.0, 1.0 if lean >= 0 else -1.0, 18.0 * wide, 5.0 * wide, col, 0.85)
+
+
+def _kelp(d, f, r):
+    """Tall kelp standing as the sea left it, the kelp woods': three stalks from one holdfast, their blades of brown-green
+    off them by turns and gold bladders at their roots; two clumps, a tall and a short; one tall stalk bending over with
+    broad blades; and a short bushy clump of many blades. The wind sways it as it does a tree (render `Wind`)."""
+    lay = d.sub()
+    rr = random.Random(1690 + f)
+    col = REEF_WEED
+    if f == 0:
+        shadow(d, 40, 95, 17, 6)
+        _kelp_stem(lay, 34, 96, 58, -5.0, 3.4, col, rr, 3)
+        _kelp_stem(lay, 46, 96, 50, 6.0, 3.2, mix(col, REEF_WEED_GOLD, 0.15), rr, 2)
+        _kelp_stem(lay, 40, 97, 68, 1.0, 3.8, col, rr, 4)
+    elif f == 1:
+        shadow(d, 40, 95, 20, 6)
+        _kelp_stem(lay, 31, 96, 60, -3.0, 4.0, col, rr, 4)
+        _kelp_stem(lay, 51, 97, 38, 3.0, 3.4, mix(col, REEF_WEED_GOLD, 0.2), rr, 2, 0.85)
+    elif f == 2:
+        shadow(d, 40, 95, 17, 6)
+        _kelp_stem(lay, 36, 96, 62, 12.0, 4.4, col, rr, 5, 1.15)
+    else:
+        shadow(d, 40, 95, 19, 7)
+        for (x, h, lean) in ((32, 34, -5.0), (41, 42, 0.0), (49, 32, 5.0)):
+            _kelp_stem(lay, x, 96, h, lean, 3.6, mix(col, REEF_WEED_GOLD, 0.12 * (x % 3)), rr, 3, 0.9)
+    Ell(40, 95.5, 6.5, 2.2).draw(lay, fill=shade(col, 0.6))
+    _ring(lay, ink(shade(col, 0.6)), 1.1)
+    d.merge(lay)
+
+
+def _wreck(d, f, r):
+    """The wreck field's, its timbers gone grey-brown, barnacles on them and weed hanging off them: a hull's ribs standing
+    out of the sand along its keel; a broken bow lying tilted on its side, its figurehead still on it; an anchor driven
+    into the sand by a cannon lying on its side; and a sea chest burst open and empty, its lid off, between two barrels
+    (scenery: nothing in it, and nothing like the MMO's chest of gold)."""
+    lay = d.sub()
+    rr = random.Random(1700 + f)
+    wood, wood_lit = REEF_TIMBER, mix(REEF_TIMBER, (200, 176, 140), 0.45)
+    if f == 0:
+        shadow(d, 40, 96, 28, 9)
+        # the keel lying along world x, half buried
+        _lying_drum(lay, 0.10, 0.92, 0.5, 2.0, 2.4, wood, end=wood_lit)
+        # the ribs, arches standing up across it, narrower toward the ends
+        for k in range(6):
+            u = 0.18 + 0.12 * k
+            span = 0.38 * math.sin(math.pi * (u - 0.08) / 0.86)
+            h = 42.0 * math.sin(math.pi * (u - 0.06) / 0.88)
+            arch = [iso(u, 0.5 + span * math.cos(t), 2.0 + h * math.sin(t)) for t in (math.pi * i / 10.0 for i in range(11))]
+            if k == 3:
+                arch = arch[:6]                                     # one broken off short
+            Limb(arch, [3.4, 3.1, 2.8, 2.6, 2.5, 2.5, 2.5, 2.6, 2.8, 3.1, 3.4][:len(arch)], cap=True).draw(lay, fill=wood)
+            stroke(lay, [(x - 0.7, y - 0.4) for (x, y) in arch[1:-1]], 0.7, wood_lit)
+            bx, by = arch[len(arch) // 2]
+            _reef_barnacles(lay, bx, by + 1.0, 3, 0.8, rr)
+        # weed hanging off a rib
+        x, y = iso(0.42, 0.5 + 0.28, 22.0)
+        stroke(lay, [(x, y), (x + 1.0, y + 6.0), (x - 0.5, y + 11.0)], 1.6, REEF_WEED)
+    elif f == 1:
+        shadow(d, 40, 96, 26, 9)
+        # the bow: a hull's side as a curved wedge of planks, tilted, its stem rising to a point, a bowsprit and a figurehead
+        side = Poly([(14, 94), (20, 74), (34, 60), (52, 50), (58, 54), (62, 70), (60, 92), (40, 97)])
+        cel(lay, side, wood, sh=(3.0, 1.6), hi=(1.2, 1.0), hi_tone=wood_lit, line=False)
+
+        def planks(L):
+            for k in range(7):
+                y0 = 58 + k * 6.0
+                stroke(L, [(10, y0 + 18), (30, y0 + 4), (60, y0 - 6)], 0.7, shade(wood, 0.9))
+            for (x, y) in ((24, 84), (44, 70), (52, 82), (30, 72)):
+                _nail(L, x, y, 0.8)
+        clipped(lay, side, planks)
+        # the deck's broken edge along its top, dark inside
+        Poly([(20, 74), (34, 60), (52, 50), (50, 56), (34, 66), (22, 78)]).draw(lay, fill=shade(wood, 1.6))
+        # the bowsprit and the figurehead under it: a mermaid's carved head and shoulders, the paint gone
+        stroke(lay, [(56, 52), (70, 38)], 2.6, wood)
+        stroke(lay, [(56, 51), (69, 37.5)], 0.8, wood_lit)
+        cel(lay, Ell(62, 56, 3.6, 4.4), mix(wood, (210, 190, 150), 0.5), sh=(1.0, 0.6), line=False)
+        cel(lay, Ell(63, 50.5, 2.6, 2.8), mix(wood, (220, 200, 160), 0.55), sh=(0.8, 0.5), line=False)
+        stroke(lay, [(61.5, 48.5), (60, 53), (61, 58)], 1.2, mix(wood, (90, 120, 70), 0.5))
+        _reef_barnacles(lay, 30, 88, 6, 1.0, rr)
+        _reef_barnacles(lay, 50, 76, 4, 0.9, rr)
+        stroke(lay, [(36, 61), (37, 68), (35.5, 74)], 1.5, REEF_WEED)
+    elif f == 2:
+        shadow(d, 40, 96, 26, 8)
+        # the cannon lying on its side, its muzzle toward us, a ball by it
+        _lying_drum(lay, 0.36, 0.86, 0.62, 4.0, 4.6, REEF_IRON, end=shade(REEF_IRON, 0.4))
+        x, y = iso(0.86, 0.62, 4.0)
+        Ell(x, y, 2.4, 2.6).draw(lay, fill=(30, 28, 32))
+        cel(lay, Ell(56, 93, 3.0, 2.8), REEF_IRON, sh=(0.9, 0.9), line=False)
+        _reef_barnacles(lay, 46, 82, 4, 0.9, rr)
+        # the anchor, driven into the sand: its shank, its stock across its top, its ring, its arms and flukes
+        stroke(lay, [(30, 97), (30, 48)], 4.6, REEF_IRON)
+        stroke(lay, [(28.9, 95), (28.9, 50)], 1.2, lit(REEF_IRON, 0.6))
+        stroke(lay, [(17, 55), (43, 52)], 4.0, wood)
+        stroke(lay, [(17, 54), (43, 51)], 1.1, wood_lit)
+        Ell(30, 43, 4.6, 5.0).draw(lay, fill=None, outline=REEF_IRON, width=2.6)
+        stroke(lay, arc_pts(30, 84, 13, 10, 12, 168, 16), 4.0, REEF_IRON)
+        for (fx, flip) in ((17.5, 1.0), (42.5, -1.0)):
+            cel(lay, Poly([(fx - flip * 1.5, 90), (fx + flip * 4.0, 79), (fx + flip * 5.5, 90)]), REEF_IRON, sh=(0.8, 0.0),
+                line=False)
+        # its chain from the ring trailing off over the sand, link touching link
+        chain = [(33 + k * 2.6, 46 + k * 5.6 + 0.8 * k * k * 0.1) for k in range(9)]
+        stroke(lay, chain, 1.8, shade(REEF_IRON, 0.4))
+        for (cx, cy) in chain[::2]:
+            Ell(cx, cy, 1.5, 1.2).draw(lay, fill=REEF_IRON)
+        _reef_barnacles(lay, 30, 74, 4, 0.8, rr)
+    else:
+        shadow(d, 40, 96, 28, 9)
+        # two barrels behind, one on its side
+        _vcyl(lay, 58, 82, 7.0, 15.0, wood, top=mix(wood, wood_lit, 0.6))
+        for y in (71.0, 78.0):
+            stroke(lay, arc_pts(58, y, 7.1, 2.9, 0, 180, 12), 1.1, REEF_IRON)
+        _lying_drum(lay, 0.06, 0.36, 0.16, 6.0, 6.0, wood, end=wood_lit)
+        # the chest, burst open: its body corner on, iron at its corners, dark and empty inside
+        Tp, L, R = _vbox(lay, 0.30, 0.70, 0.36, 0.66, 0, 15, wood, top=(36, 26, 22), tones=(0.1, 1.4))
+        inner = [Tp(0.12, 0.14), Tp(0.88, 0.14), Tp(0.88, 0.86), Tp(0.12, 0.86)]
+        Poly(inner).draw(lay, fill=(54, 40, 32))
+        for s in (0.06, 0.94):
+            stroke(lay, [L(s, 0.0), L(s, 1.0)], 1.2, REEF_IRON)
+        stroke(lay, [R(0.5, 0.0), R(0.5, 1.0)], 1.2, REEF_IRON)
+        # its lid off, lying askew against its front
+        _tbox(lay, 0.62, 0.96, 0.70, 0.98, 0.0, 6.0, 3.0, wood)
+        _reef_barnacles(lay, *L(0.4, 0.6), 4, 0.9, rr)
+        x, y = L(0.8, 0.1)
+        stroke(lay, [(x, y), (x + 1.0, y + 5.0), (x - 0.5, y + 9.0)], 1.5, REEF_WEED)
+    _done(d, lay, ink(shade(REEF_TIMBER, 0.8)), 1.05)
+
+
+def _shell_lamp(d, f, r):
+    """The Reef's lamp, the light of its ways, which lights the ground round it a pearly pink in the game: a great spiral
+    shell on a post of driftwood, lit from inside, its mouth glowing; a cluster of anemones glowing on a rock; a ship's
+    lantern hung from a mast's stump; and a pearl in an open shell on a plinth of the drowned city's marble, glowing.
+    What glows is drawn after the ring, with its warmth on what is beside it."""
+    lay = d.sub()
+    glow = None
+    if f == 0:
+        shadow(d, 40, 96, 12, 5)
+        _vcyl(lay, 40, 95, 3.8, 24.0, REEF_DRIFT, top=lit(REEF_DRIFT, 0.5))
+        _grain(lay, (39, 92), (39.5, 74), shade(REEF_DRIFT, 0.8))
+        # the shell: a great conch of whorls, its spire up and to the right, knobs round its shoulder, its mouth down the
+        # left, lit from inside
+        shell_col = mix(REEF_PEARL, (246, 196, 176), 0.5)
+        body = Poly([(22, 72), (24, 58), (32, 48), (44, 41), (58, 34), (62, 38), (58, 46), (56, 58), (48, 70), (36, 76),
+                     (26, 77)])
+        cel(lay, body, shell_col, sh=(2.6, 1.8), hi=(1.2, 1.0), hi_tone=lit(shell_col, 0.5), line=False)
+        for (x0, y0, x1, y1) in ((30, 74, 44, 46), (38, 72, 50, 43), (46, 66, 56, 40), (52, 56, 60, 37)):
+            stroke(lay, [(x0, y0), ((x0 + x1) / 2.0 + 3.0, (y0 + y1) / 2.0), (x1, y1)], 0.8, shade(shell_col, 0.9))
+        for (x, y) in ((40, 46), (48, 43), (55, 39)):
+            cel(lay, Ell(x, y, 2.2, 1.8), lit(shell_col, 0.3), sh=(0.6, 0.5), line=False)
+        Ell(29, 64, 7.0, 9.0).draw(lay, fill=(176, 96, 88))
+        glow = (29.0, 64.0, 6.0, 8.0)
+    elif f == 1:
+        shadow(d, 40, 96, 16, 6)
+        _facet_rock(lay, 40, 96, 17, 18, (150, 146, 150), 1711, lw=1.0, crack=False)
+        tips = []
+        for (x, y, h) in ((30, 80, 12), (40, 76, 16), (50, 81, 11), (35, 84, 8), (46, 85, 9)):
+            cel(lay, Limb([(x, y), (x + 0.5, y - h)], [2.8, 3.4], cap=False), mix(REEF_PINK, REEF_VIOLET, 0.4), sh=(1.0, 0.0),
+                line=False)
+            for a in (-0.9, -0.3, 0.3, 0.9):
+                stroke(lay, [(x + 0.5, y - h), (x + 0.5 + math.sin(a) * 4.0, y - h - math.cos(a) * 3.0)], 1.0,
+                       mix(REEF_PINK, REEF_GLOW, 0.4))
+            tips.append((x + 0.5, y - h))
+        glow = tips
+    elif f == 2:
+        shadow(d, 40, 96, 12, 5)
+        # a mast's stump, a yard's stub across it, the lantern hung from the stub on a hook
+        _vcyl(lay, 36, 95, 3.8, 50.0, REEF_TIMBER, top=lit(REEF_TIMBER, 0.4))
+        stroke(lay, [(36, 50), (52, 46)], 2.6, REEF_TIMBER)
+        stroke(lay, [(36, 49), (52, 45)], 0.8, lit(REEF_TIMBER, 0.5))
+        stroke(lay, [(50, 46.5), (50, 54)], 0.8, REEF_IRON)
+        _vbox(lay, 0.62, 0.78, 0.44, 0.60, 22.0, 34.0, REEF_IRON, top=shade(REEF_IRON, 0.3), tones=(0.1, 1.2))
+        Poly([iso(0.64, 0.60, 24.0), iso(0.76, 0.60, 24.0), iso(0.76, 0.60, 32.0), iso(0.64, 0.60, 32.0)]).draw(
+            lay, fill=(140, 96, 70))
+        _reef_barnacles(lay, 36, 86, 5, 0.9, random.Random(1712))
+        x, y = iso(0.70, 0.60, 28.0)
+        glow = (x, y, 3.0, 4.0)
+    else:
+        shadow(d, 40, 96, 16, 6)
+        Tp, L, R = _vbox(lay, 0.30, 0.70, 0.30, 0.70, 0, 9, REEF_MARBLE, tones=((200, 192, 210), (160, 150, 178)))
+        _chip(lay, *L(0.2, 0.2), 0.8, REEF_MARBLE)
+        _reef_barnacles(lay, *R(0.6, 0.7), 4, 0.9, random.Random(1713))
+        # the shell open on it: its lower half a dish, its upper standing up behind
+        x, y = Tp(0.5, 0.5)
+        valve = mix(REEF_PINK, REEF_PEARL, 0.45)
+        cel(lay, Poly(arc_pts(x, y - 8, 17, 18, 180, 360, 18)), valve, sh=(2.0, 1.2), line=False)
+        for a in (195, 215, 235, 255, 275, 295, 315, 335):
+            ar = math.radians(a)
+            stroke(lay, [(x, y - 8), (x + math.cos(ar) * 16.5, y - 8 + math.sin(ar) * 17)], 0.8, shade(valve, 0.8))
+        stroke(lay, arc_pts(x, y - 8, 16.5, 17.5, 200, 300, 10), 1.0, lit(valve, 0.6))
+        cel(lay, Ell(x, y - 4, 16, 5.6), mix(valve, REEF_PEARL, 0.4), sh=(1.6, 1.0), line=False)
+        glow = (x, y - 9.0, 5.6, 5.6)
+    _done(d, lay, ink(shade(REEF_DRIFT, 0.9)), 1.05)
+    if f == 1:
+        for (x, y) in glow:
+            _warmth(d, x, y, 7, REEF_GLOW, 0.5, 0.8)
+            Ell(x, y, 2.4, 2.0).draw(d, fill=REEF_GLOW)
+            Ell(x - 0.4, y - 0.4, 1.1, 0.9).draw(d, fill=REEF_GLOW_HOT)
+    else:
+        x, y, rx, ry = glow
+        _warmth(d, x, y, 14, REEF_GLOW, 0.7, 0.85)
+        Ell(x, y, rx, ry).draw(d, fill=REEF_GLOW)
+        Ell(x - rx * 0.2, y - ry * 0.2, rx * 0.55, ry * 0.55).draw(d, fill=REEF_GLOW_HOT)
+
+
 TILES = [
     (0, "grass", GROUND, _grass_tile),
     (1, "water", POOL, _water),
@@ -9572,6 +10064,14 @@ TILES = [
     (161, "anvil", PROP, _anvil),
     (162, "scrap", PROP, _scrap),
     (163, "derrick", PROP, _derrick),
+    (164, "seabed", GROUND, _seabed),
+    (165, "coral_sand", GROUND, _coral_sand),
+    (166, "wrack", GROUND, _wrack),
+    (167, "mosaic", GROUND, _mosaic),
+    (168, "coral_tree", PROP, _coral_tree),
+    (169, "kelp", PROP, _kelp),
+    (170, "wreck", PROP, _wreck),
+    (171, "shell_lamp", PROP, _shell_lamp),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -9609,7 +10109,8 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25,
               143: 1.1, 144: 1.1, 146: 1.15, 147: 1.1,
               151: 1.1, 152: 1.15, 153: 1.05, 154: 1.1, 155: 1.05,
-              160: 1.1, 162: 1.05}
+              160: 1.1, 162: 1.05,
+              168: 1.1, 170: 1.05, 171: 1.1}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets

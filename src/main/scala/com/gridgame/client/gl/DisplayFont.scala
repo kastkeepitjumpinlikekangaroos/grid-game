@@ -292,6 +292,8 @@ object DisplayFont {
     val Carnival: Face = of("#fffaf0", "#ffd36b", "#e8424e", "#2a0d2a")
     // the Ironpeaks': pale steel going to rust and a forge's orange, a deep iron ink
     val Iron: Face = of("#eef2f6", "#c9b8a6", "#e0702c", "#1a1d24")
+    // the Reef's: pearl going to turquoise and a coral pink, a deep sea's ink
+    val Reef: Face = of("#fbfaf4", "#9ae6e0", "#ff7c78", "#0c2a34")
   }
 
   /**

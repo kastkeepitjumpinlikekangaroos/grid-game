@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom, the Arcanum's violet twilight, the Carnival's rose dusk or the Ironpeaks' cold overcast behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom, the Arcanum's violet twilight, the Carnival's rose dusk, the Ironpeaks' cold overcast or the Reef's daylight over the sea's floor behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -165,7 +165,8 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   its violet grass, the gloam, on top of them all, and since the Carnival its boards, a paving over the cobbles with a
   riser of dark piles where they stand over water, and its trodden turf, on top of them all, and since the Ironpeaks its
   hexstone, the giants' causeway's columns' tops, a paving over the boards on a riser of dark column faces, and its slag,
-  the furnaces' clinker, over the dirt; twenty-nine, six bits each in
+  the furnaces' clinker, over the dirt, and since the Reef its mosaics, the drowned city's paving, over the hexstone, and
+  its seabed, the sea's floor dried pale, over the sand on a low riser of its own; thirty-one, six bits each in
   a quad's colour (five until 2026-12-12, room for
   thirty-one), with room for forty in the shader's uniforms (`GroundEdges.MostCount`: six arrays of them, in the
   256 vec4s OpenGL 3.3 promises a fragment shader). A layer's number is its place in the order they lie over one another and nothing else: a
@@ -450,7 +451,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
     own time by its cell. So a gust goes over a wood as a wave, the trees it has reached leaning and shaking
     while those ahead still stand quiet. The terrain's plants are sheared by it as they are drawn
     (`TerrainPainter.drawBlock`, and `CliffPainter` for a pine on a mountain's top): the art's foot where it
-    was and its top over by `Wind.swayOf(tile)` units at the most (a tree 2.6, bamboo 3.6, a bush 1.2; nothing
+    was and its top over by `Wind.swayOf(tile)` units at the most (a tree 2.6, bamboo 3.6, the Reef's kelp 3.8, a bush 1.2; nothing
     for anything that isn't a plant or a cloth), as far as its art is tall, so whatever its cell draws sways
     with it (the dragonfly on a clump of reeds, the parrot in a great tree's crown, the smoke off a charred
     stump) and a redrawn plant sways as before while it keeps its height. It is the same quad with two
@@ -650,7 +651,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   2026-12-12): the 140 tiles of the fourteen zones were four bands of 35, 3,080 texels across, the fourth from tile 105
   drawn in every golden frame with the MMO's grounds in it, and the 148 of the fifteen (the Arcanum's eight, the same
   day) are four bands of 37, 3,256 across, the fourth from tile 111, and the 156 of the sixteen (the Carnival's eight)
-  four bands of 39, 3,432 across, the fourth from tile 117, and the 164 of the seventeen (the Ironpeaks' eight, 2026-12-13) four bands of 41, 3,608 across, the fourth from tile 123. Worked out from the texels the tiles came to, as it was,
+  four bands of 39, 3,432 across, the fourth from tile 117, and the 164 of the seventeen (the Ironpeaks' eight, 2026-12-13) four bands of 41, 3,608 across, the fourth from tile 123, and the 172 of the eighteen (the Reef's eight, the same day) four bands of 43, 3,784 across, the fourth from tile 129: every cell of the grid a zone, and a fifth band begins at 185. Worked out from the texels the tiles came to, as it was,
   139 tiles had been three bands of 47, 4,136 across (the Metropolis's last tile to the footing's), and 185 would
   have been again; a zone brings six to eight, so four more zones are four bands of 43 and eight more five of 41
   (`TileAtlasTest`, every count a byte names). Halved by the driver
@@ -1952,7 +1953,9 @@ the terrain's lights (in the reactor park, 93 of them its force fields' glows, 3
 there is), past the pool's 96, which keeps the strongest: a dozen of those glows go, nothing else; counted from
 its map by these rules over every view. The Ironpeaks' `forge`, its vale's light, sheds a forge's orange
 (1, 0.56, 0.24) at 0.46 from its mouth 12 units up, 96 wide, flickering as a fire does, each in its own time (its
-roads are lit by the `brazier`s). The volcano's embers are weather, as the snow is
+roads are lit by the `brazier`s). The Reef's `shell_lamp`, the light of its ways, sheds a pearly pink (1, 0.80, 0.74) at
+0.40 from its shell 14 units up, 104 wide, breathing slowly, each in its own time: in full daylight, at the bright grade's
+gain, only as much of a pool as daylight lets a light show. The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot. The props that are lights draw a soft
 warmth of their own round their fires, panes and screens (scripts/CLAUDE.md, *A made thing has volume too*,
 2026-12-10): paint in the tile, under the characters' contour's threshold and no higher than the flame, which neither

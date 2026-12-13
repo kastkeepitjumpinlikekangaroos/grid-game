@@ -41,7 +41,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 164 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 172 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -646,6 +646,42 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **`derrick`** (163), a prop on gravel, the tallest a cell allows: a timber derrick, its boom and a block of cut stone
     hanging from its hook, a winch at its foot; a stack of cut blocks with the chisel's marks; a great block half split, iron
     wedges along the split; a windlass with its rope wound on.
+- **The Reef's tiles** (164-171, 2026-12-13: the fourth and last zone added to the world four times as wide, the sea's floor
+  at the lowest tide there ever was, in full daylight; plans/mmo-bigger-world-zone-reef.md), drawn to the sprite quality
+  pass's kits and judged in the atlas, the tile gallery's *the reef* scene and the game. Adding them moved nothing: the 164
+  columns before them and the rock's pieces after them are the same pixels as the last commit's atlas, and no name of the
+  module's is bound twice (`CORAL`, `SAND` and `SHELL` are other tiles' already: its colours are all `REEF_*`, its helpers
+  `_reef_*`, `_coral_bit`, `_weed_strand`, `_kelp_blade` and `_kelp_stem`). What reads from a screen away is the pearl
+  ground, the turquoise of the mosaics, the coral's pink and the kelp's brown-green.
+  - **`seabed`** (164) is the Reef's floor, the sea's bed dried pale, a pearl sand to its edge, cooler and paler than the
+    beach's sand, the water's ripple marks set in it (`_wind_ripple`), a small pale shell on one variant and a pebble on
+    another, as quiet as sand. It has a layer of its own (`GroundEdges`), over the sand's and under the dune's, with a low
+    riser. **`coral_sand`** (165) and **`wrack`** (166) are details of it (`detailOf`, its colour to its edge): drifts of
+    pink grit with broken twigs of coral lying on them, a starfish now and then; and weed the tide stranded, ribbons of the
+    kelp's brown-green with gold bladders on them, which is also every shore's strand (the biome's `coast`).
+  - **`mosaic`** (167), the drowned city's paving: tesserae eight to a side of the cell along the world's axes, each its own
+    tone by where it lies (the same in all four variants, so a floor of it is one floor), in panels bordered in pearl along
+    two sides of the cell, a ring of coral pink round a pearl heart in each, the rest the sea's turquoise; barnacles on one
+    variant, a tessera cracked on another, a drift of sand over a corner on a third. A paving with a layer of its own (over
+    the hexstone: `GroundEdgesTest`'s `paved`), whatever grows spilling over its edge, the seabed's sand over it.
+  - **`coral_tree`** (168), a prop on seabed drawn a tenth bigger: branching coral standing as a tree, a great staghorn in
+    coral pink its tips paler (`_reef_branches`, forks of knobbly `Limb`s), a tall orange sea fan with a mesh of veins, a
+    violet table coral in three tiers of plates with ragged pale rims and pores in rows on a foot of branches, and a tree of
+    pearl-white coral its tips pink. A table coral's first drawing, one plate on a stalk, was a violet mushroom: tiers and a
+    branching foot make it coral.
+  - **`kelp`** (169), a prop on seabed that sways with the wind as a tree does (`Wind.swayOf`, 3.8): stalks from a
+    holdfast, broad ruffled blades drooping off them by turns (`_kelp_blade`: a ribbon rising then drooping, its edges
+    rippled, lit along its upper edge), a gold bladder at each blade's root and a frond at the top. Its first drawing, short
+    stiff leaves off thin stalks, was bamboo: the blades are long, broad and drooping, and the stalks thick.
+  - **`wreck`** (170), a prop on seabed: a hull's ribs standing out of the sand along its half-buried keel, one broken short;
+    a broken bow lying on its side with its bowsprit and a carved figurehead; an anchor driven into the sand, its chain
+    trailing, by a cannon lying on its side; a sea chest burst open and empty, its lid off, between two barrels. Barnacles
+    (`_reef_barnacles`) and weed on all of them. The chest is scenery and looks it (open, empty, broken), nothing like the
+    MMO's chest of gold.
+  - **`shell_lamp`** (171), the Reef's lamp, a prop on seabed drawn a tenth bigger: a great conch lit from inside on a post of
+    driftwood, its mouth glowing; glowing anemones on a rock; a ship's lantern hung from a mast's stump; a pearl glowing in
+    an open shell on a plinth of marble. What glows is drawn after the ring with its warmth; the game lights the ground round
+    it a pearly pink (`TerrainPainter`): the land's light and its roads'.
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a

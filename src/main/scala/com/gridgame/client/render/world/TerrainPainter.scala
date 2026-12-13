@@ -458,6 +458,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
               val pulse = (0.84 + 0.16 * Math.sin(animationTick * 0.03 + wx * 0.7 + wy * 1.1)).toFloat
               lightSystem.addLight(sx, sy, 120f, 0.6f, 0.78f, 1f, 0.16f * pulse)
             }
+          } else if (cellTile eq Tile.ShellLamp) {
+            // the Reef's shell lamps, its ways' light: a pearly pink glow from the shell, breathing slowly, each in its own
+            // time (by day only as much as daylight lets a light show)
+            val breath = (0.88 + 0.12 * Math.sin(animationTick * 0.025 + wx * 1.3 + wy * 0.9)).toFloat
+            lightSystem.addLight(sx, sy - 14f, 104f, 1f, 0.80f, 0.74f, 0.40f * breath)
           } else if (cellTile eq Tile.Forge) {
             // the Ironpeaks' forges, its vale's light: a forge's orange from its mouth, flickering as a fire does, each
             // in its own time

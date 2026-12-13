@@ -1760,6 +1760,98 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Reef's (plans/mmo-bigger-world-zone-reef.md; scripts/generate_tiles.py, *The Reef*): the sea's floor at the lowest
+  // tide there ever was, in full daylight. The dry seabed, its pink grit of broken coral and its stranded weed, the drowned
+  // city's mosaics, branching coral standing as trees, tall kelp that sways, the wrecks of its wreck field and the lamps of
+  // great shells that light its ways.
+
+  /** The Reef's floor: the sea's bed dried pale in the sun, a pearl sand with the water's ripples set in it and a shell or
+    * two, as quiet as sand. A layer of its own in [[GroundEdges]], over the sand's: what grows spills over it. */
+  case object Seabed extends Tile {
+    val id = 164
+    val name = "seabed"
+    val walkable = true
+    val color = 0xFFDCD6C4 // Pearl sand
+  }
+
+  /** The coral forest's floor: the seabed strewn with pink grit of broken coral and small shells, a detail of [[Seabed]],
+    * its colour to its edge. */
+  case object CoralSand extends Tile {
+    val id = 165
+    val name = "coral_sand"
+    val walkable = true
+    val color = 0xFFE6C4BE // Seabed under coral grit
+  }
+
+  /** The kelp woods' floor and the strand along every shore: the seabed with weed stranded on it in drifts, a bladder or
+    * two, a detail of [[Seabed]], its colour to its edge. */
+  case object Wrack extends Tile {
+    val id = 166
+    val name = "wrack"
+    val walkable = true
+    val color = 0xFFB0B08C // Seabed under weed
+  }
+
+  /** The drowned city's paving: mosaics of turquoise, pearl and coral in a pattern that runs on into the next cell,
+    * barnacles on its stones. Laid as a paving is (its tile a pattern to its edge), with a layer of its own in
+    * [[GroundEdges]] over the hexstone, so whatever grows spills over its edge, and where it stands over lower ground it
+    * stands on a riser of old marble. */
+  case object Mosaic extends Tile {
+    val id = 167
+    val name = "mosaic"
+    val walkable = true
+    val color = 0xFF5CB0B4 // Turquoise tesserae
+  }
+
+  /** Branching coral standing as a tree: a great staghorn, a sea fan, a table coral on its stalk, a tree of pink coral;
+    * coral pink, orange, violet and pearl. Stands in woods, so its variant is scattered. */
+  case object CoralTree extends Tile {
+    val id = 168
+    val name = "coral_tree"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Seabed
+    val color = 0xFFEE7478 // Coral pink
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Tall kelp standing as the sea left it: brown-green fronds on their stalks, bladders along them, which the wind sways as
+    * it does a tree. Stands in woods, so its variant is scattered. */
+  case object Kelp extends Tile {
+    val id = 169
+    val name = "kelp"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Seabed
+    val color = 0xFF687434 // Kelp
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The wreck field's: a hull's ribs standing out of the sand, a broken bow with its figurehead, an anchor by a cannon,
+    * a sea chest burst open and empty among barrels. Set out in clusters, so its variant is scattered. */
+  case object Wreck extends Tile {
+    val id = 170
+    val name = "wreck"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Seabed
+    val color = 0xFF6C523C // Old timbers
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The Reef's lamp: a great spiral shell lit from inside on a post of driftwood, a cluster of glowing anemones, a lantern
+    * hung from a mast's stump, a pearl on a plinth: the light of its ways, which lights the ground round it a pearly pink
+    * in the game. Set out at even steps, so its variant is scattered. */
+  case object ShellLamp extends Tile {
+    val id = 171
+    val name = "shell_lamp"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Seabed
+    val color = 0xFFFCCEAA // Its glow
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1781,7 +1873,8 @@ object Tile {
     Footing,
     Gloam, Glimmer, Aether, RuneStone, Bookshelf, Pages, Alembic, Telescope,
     Turf, Sawdust, Boards, Booth, Festoon, Wagon, Mirror, GhostCar,
-    Slag, Needles, Fir, Hexstone, Forge, Anvil, Scrap, Derrick
+    Slag, Needles, Fir, Hexstone, Forge, Anvil, Scrap, Derrick,
+    Seabed, CoralSand, Wrack, Mosaic, CoralTree, Kelp, Wreck, ShellLamp
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

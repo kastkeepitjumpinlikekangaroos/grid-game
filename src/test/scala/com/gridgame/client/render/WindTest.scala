@@ -52,10 +52,11 @@ class WindTest {
   }
 
   @Test def itMovesWhatGrowsAndNothingElse(): Unit = {
-    for (t <- Seq(Tile.Tree, Tile.Palm, Tile.Pine, Tile.Bamboo, Tile.Reeds, Tile.Bush, Tile.Sakura, Tile.Maple, Tile.JungleTree))
+    for (t <- Seq(Tile.Tree, Tile.Palm, Tile.Pine, Tile.Bamboo, Tile.Reeds, Tile.Bush, Tile.Sakura, Tile.Maple, Tile.JungleTree,
+      Tile.Kelp))
       assertTrue(s"${t.name} sways", Wind.swayOf(t.id) > 0f)
     for (t <- Seq(Tile.Rock, Tile.Wall, Tile.Grass, Tile.Water, Tile.Tombstone, Tile.Lantern, Tile.Statue, Tile.Footing, Tile.House,
-      Tile.Mountain, Tile.Cactus, Tile.Snowman, Tile.Column))
+      Tile.Mountain, Tile.Cactus, Tile.Snowman, Tile.Column, Tile.CoralTree, Tile.Wreck))
       assertEquals(s"${t.name} stands still", 0f, Wind.swayOf(t.id), 0f)
     for (t <- Tile.all) {
       val s = Wind.swayOf(t.id)

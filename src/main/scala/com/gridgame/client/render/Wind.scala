@@ -83,6 +83,8 @@ object Wind {
     set(Tile.Pine, 2.0f); set(Tile.Cypress, 2.0f); set(Tile.Mangrove, 1.4f); set(Tile.Bush, 1.2f)
     set(Tile.DeadTree, 0.9f); set(Tile.CharredTree, 0.7f); set(Tile.Thorns, 0.8f)
     set(Tile.Banner, 2.0f); set(Tile.Scarecrow, 0.8f)
+    // the Reef's kelp, tall weed standing as the sea left it, swaying as it did in the water (its coral stands stiff)
+    set(Tile.Kelp, 3.8f)
     out
   }
 

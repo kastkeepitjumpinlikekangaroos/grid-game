@@ -130,6 +130,12 @@ TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR = 148, 149, 150,
 # giants' causeway's basalt columns' tops (a paving with a layer of its own and a riser), a forge (lit), an anvil and the
 # smiths' gear, rusted scrap, and the quarry's derricks and cut stone
 SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK = 156, 157, 158, 159, 160, 161, 162, 163
+# the Reef's (the MMO's sea floor at the lowest tide there ever was, plans/mmo-bigger-world-zone-reef.md): the dry sea
+# floor, seabed (a ground with a layer of its own), its pink grit of broken coral and its stranded weed (two details of the
+# seabed), the drowned city's mosaics (a paving with a layer of its own and a riser), branching coral standing as trees,
+# tall kelp that sways, a wreck (a hull's ribs, a bow, an anchor and a cannon, a chest burst open), and a lamp of a great
+# shell on a post of driftwood (lit)
+SEABED, CORAL_SAND, WRACK, MOSAIC, CORAL_TREE, KELP, WRECK, SHELL_LAMP = 164, 165, 166, 167, 168, 169, 170, 171
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1508,7 +1514,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Ironpeaks': the slag near black, the needles a rusty brown, a fir dark green, the hexstone a basalt
                    # grey, a forge orange, an anvil iron, the scrap rust, a derrick's cut stone
                    SLAG: (74, 68, 64), NEEDLES: (154, 110, 66), FIR: (46, 90, 60), HEXSTONE: (90, 96, 104),
-                   FORGE: (255, 138, 48), ANVIL: (80, 90, 100), SCRAP: (160, 80, 42), DERRICK: (180, 170, 160)}
+                   FORGE: (255, 138, 48), ANVIL: (80, 90, 100), SCRAP: (160, 80, 42), DERRICK: (180, 170, 160),
+                   # the Reef's: the seabed a pale pearl, its coral grit pink, its weed olive, the mosaics turquoise, the
+                   # coral trees coral pink, the kelp brown-green, a wreck's timbers dark, a shell lamp's glow
+                   SEABED: (220, 214, 196), CORAL_SAND: (230, 196, 190), WRACK: (176, 176, 140), MOSAIC: (92, 176, 180),
+                   CORAL_TREE: (238, 116, 120), KELP: (104, 116, 52), WRECK: (108, 82, 60), SHELL_LAMP: (252, 206, 170)}
 
 
 def preview(m, out):
