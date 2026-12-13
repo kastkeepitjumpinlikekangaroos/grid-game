@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-191; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-196; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are eighty of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are eighty-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -281,6 +281,19 @@ private[model] object Mobs {
     mob(JackInTheBox, "Jack-in-the-Box", "A scare out of the ghost train. It hops along in its box, and its glove on a spring leaves you reeling.",
       "mob_jack_in_the_box", MOB_MAUL, health = 190, pace = 0.36f, lumbers(aggro = 7f, every = 1700)),
     mob(Strongman, "Strongman", "An automaton built to do the strongman's act. It does it on anyone, and the barbell is real.",
-      "mob_strongman", MOB_SMASH, health = 250, pace = 0.33f, lumbers(aggro = 7f, every = 1900))
+      "mob_strongman", MOB_SMASH, health = 250, pace = 0.33f, lumbers(aggro = 7f, every = 1900)),
+
+    // ── The Ironpeaks: the quarry, the slag heaps, the forge vale, the pine steeps, the giants' causeway: what lives where
+    // the mountains are worked, and what the working woke ──
+    mob(KoboldMiner, "Kobold Miner", "Dug up into the quarry from the old workings with its candle and its pick, and it takes the picks too.",
+      "mob_kobold_miner", MOB_CLAWS, health = 45, pace = 0.88f, runs(aggro = 10f, every = 850)),
+    mob(RustWasp, "Rust Wasp", "A wasp of riveted iron gone to rust, nesting in the scrap. Its sting is a drill, and it stays in you.",
+      "mob_rust_wasp", MOB_STING, health = 40, pace = 0.90f, runs(aggro = 10f, every = 900)),
+    mob(RunawayCart, "Runaway Cart", "An ore cart that slipped its rails and found it liked it. It rams whoever stands on its way.",
+      "mob_runaway_cart", MOB_GORE, health = 70, pace = 0.90f, runs(aggro = 10f, every = 1000)),
+    mob(CaveBear, "Cave Bear", "Woken in the caves by the blasting and come down into the steeps. Its swipe leaves you reeling.",
+      "mob_cave_bear", MOB_MAUL, health = 230, pace = 0.35f, lumbers(aggro = 7f, every = 1800)),
+    mob(RockTroll, "Rock Troll", "It sleeps on the giants' steps and wakes cross. Its fists are stone, and so is the rest of it.",
+      "mob_rock_troll", MOB_STONE_FIST, health = 260, pace = 0.32f, lumbers(aggro = 7f, every = 1900))
   )
 }

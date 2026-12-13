@@ -118,7 +118,7 @@ class GameClientQuestsTest {
   @Test def wordAboutSomeoneElseOrOfNoQuestIsNothing(): Unit = {
     inTheWorld()
     t.receive(QuestPacket.state(nextSeq(), java.util.UUID.randomUUID(), Rats.id, QuestState.Active, 5, QuestChange.ACCEPTED))
-    t.receive(QuestPacket.state(nextSeq(), t.id, 99.toByte, QuestState.Active, 5, QuestChange.ACCEPTED))
+    t.receive(QuestPacket.state(nextSeq(), t.id, QuestDef.Count.toByte, QuestState.Active, 5, QuestChange.ACCEPTED))
     t.receive(QuestPacket.state(nextSeq(), t.id, Rats.id, 9.toByte, 5, QuestChange.ACCEPTED))
     // and what only a client says
     t.receive(new QuestPacket(nextSeq(), t.id, QuestAction.ACCEPT, Rats.id))

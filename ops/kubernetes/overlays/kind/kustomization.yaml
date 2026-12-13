@@ -40,7 +40,7 @@ patches:
       - op: replace
         path: /spec/policy/counter/maxCapacity
         value: 96
-  # The MMO's world on a laptop: four zone servers of five zones each (the sixteen and a spare, and room for three zones
+  # The MMO's world on a laptop: four zone servers of five zones each (the seventeen and a spare, and room for two zones
   # more: a fourth pod since the Arcanum made the world fifteen, its port taken from the match servers), so a walk through
   # a gate crosses from one pod to another (the director opens each
   # zone on the one with the most room), on a laptop's share of the cores; reached on 127.0.0.1 as the
@@ -70,7 +70,7 @@ patches:
     patch: |
       - op: replace
         path: /spec/policy/counter/minCapacity
-        value: 17
+        value: 18
       - op: replace
         path: /spec/policy/counter/maxCapacity
         value: 20

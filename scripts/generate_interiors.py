@@ -71,7 +71,7 @@ METAL, ENERGY_FIELD, CIRCUIT = 13, 15, 16
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
          "hollow", "tangle", "aerie", "shogunate", "metropolis",     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
-         "arcanum", "carnival")
+         "arcanum", "carnival", "ironpeaks")
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -93,6 +93,7 @@ TITLES = {
     "metropolis_shop": "Byte and Bolt", "metropolis_tavern": "The Neon Noodle", "metropolis_bank": "The Data Vault",
     "arcanum_shop": "The Apothecary", "arcanum_tavern": "The Spilt Inkwell", "arcanum_bank": "The Vault Below",
     "carnival_shop": "The Prize Booth", "carnival_tavern": "The Greasepaint", "carnival_bank": "The Box Office",
+    "ironpeaks_shop": "The Ironmonger's", "ironpeaks_tavern": "The Hammer and Horn", "ironpeaks_bank": "The Strongroom",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -104,7 +105,7 @@ BACKGROUND = "indoors"     # what the game draws past an inside's walls (and gra
 # bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf. A town built in two halves
 # (WorldRegistry.MmoZonesAwaitingSights: plans/mmo-bigger-world-8-zones.md) has its keepers written with its second: until
 # then its shop and its tavern stand empty (the Arcanum's between rows 8a and 8b, 2026-12-12; the Carnival's between 9a
-# and 9b, the same day).
+# and 9b, the same day; the Ironpeaks' from 10a, 2026-12-13, until 10b).
 KEEPERS = {
     "shop": {
         "tundra": "grizzle", "wildwood": "burdock", "archipelago": "finn", "necropolis": "rattles",
@@ -267,6 +268,10 @@ THEMES = {
     # (the Carnival's: the cook tent and the prize booth timber on boards, the box office stone, festoons for lamps)
     "carnival":    dict(wall=dict(tavern=HOUSE, shop=HOUSE, bank=HALL),
                         floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=FESTOON),
+    # (the Ironpeaks': the mead hall timber on boards, the ironmonger's and the foundry's strongroom dressed stone on
+    # flagstones, braziers for lamps)
+    "ironpeaks":   dict(wall=dict(tavern=HOUSE, shop=HALL, bank=HALL),
+                        floor=dict(tavern=FLOORBOARDS, shop=STONE, bank=STONE), light=BRAZIER),
 }
 
 def interior(town, building):

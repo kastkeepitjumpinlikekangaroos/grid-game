@@ -654,7 +654,48 @@ object QuestDef {
         "people from a few cells off, and it sticks. Clear it off my boards before the gulls get ideas.",
       underway = "The fluffs bob along the pier. They keep a few cells off and throw sticky floss that slows you: close in fast.",
       ready = "Not a wisp left on the boards. I shall spin the next lot for a shorter time.",
-      thanks = "Have a stick on the house. It will not get up. Probably.")
+      thanks = "Have a stick on the house. It will not get up. Probably."),
+
+    // ── The Ironpeaks (plans/mmo-bigger-world-zone-ironpeaks.md): the quarry, the forge vale round its town, the slag heaps,
+    // the pine steeps, the giants' causeway; and the two escorts of the ring it closes with the Carnival ──
+    QuestDef(94, "Picks in the Dark", giver("hulda"), KoboldMiner, 40,
+      offer = "Kobolds have dug up into the quarry from the old workings, up on the terrace over the town. They take our picks, " +
+        "they take our candles, and they bite whoever comes for them back. Clear the quarry, and the picks are yours to keep.",
+      underway = "The kobold miners scuttle about the quarry up the road from the town. Quick, and they swing their picks: keep moving.",
+      ready = "Not a candle in the cuts but ours. The crews can go back up in the morning.",
+      thanks = "You'd make a fair miner. Wear a helmet: they're cheap, and heads aren't."),
+    QuestDef(95, "Off the Rails", giver("gunnar"), RunawayCart, 30,
+      offer = "The ore carts slipped their rails in the night and took to running the vale on their own. A cart that runs " +
+        "wild runs into people, and they're iron. Stop them, and the forges can be fed again.",
+      underway = "The runaway carts roll about the forge vale round the town. Quick, and they ram: never stand in their way.",
+      ready = "Quiet in the vale but for the hammers. The carts can go back on the rails in pieces.",
+      thanks = "Any blade off my anvil is sharper for knowing who brought it the ore. Come and see me."),
+    QuestDef(96, "A Nest in the Scrap", giver("mags"), RustWasp, 36,
+      offer = "Wasps of rusted iron have nested in the scrap heaps, west along the low terrace. My powder won't shift them: it " +
+        "just makes them angry, and their stings are drills. Knock them out of the air for me.",
+      underway = "The rust wasps hang over the slag heaps west of the town. Quick, and their drills poison a little: don't let them close.",
+      ready = "Not a hum in the heaps. I can set my charges in peace.",
+      thanks = "Stand well back next time you hear me shout. Better: stand well back now."),
+    QuestDef(97, "Bears in the Huts", giver("sigge"), CaveBear, 14,
+      offer = "The blasting woke the cave bears, and they came down into the steeps and took the woodcutters' huts. They are " +
+        "slow, and they are enormous. Drive them off, and mind the claws.",
+      underway = "The cave bears lumber among the pines of the steeps. Slow, but one swipe leaves you reeling: step out of reach.",
+      ready = "The huts are ours again, and the steeps are only pines. My axe and I thank you.",
+      thanks = "Come up for a fire any night. The bears won't."),
+    QuestDef(98, "Steps of the Giants", giver("cairn"), RockTroll, 16,
+      offer = "The giants laid this causeway when the mountains were young, and I have kept it since. Rock trolls sleep on its " +
+        "steps now, and wake cross, and pull the columns down. Put them to sleep for good.",
+      underway = "The rock trolls plod about the giants' causeway on the high terrace. Slow, but their fists are stone: never stand within reach.",
+      ready = "The steps stand. I shall set back the columns they pulled down, one at a time. I have time.",
+      thanks = "The giants would have thanked you. They are not here, so I do."),
+    escort(99, "The Fiddler Down", "rosin", to = "carnival",
+      offer = "I followed the miners' singing up the switchbacks, playing along, and now I can't find the way down. There's a " +
+        "fair at the foot of the mountain, south through the gate, where they'll know my tunes. Walk me home to the Carnival.",
+      ready = "Sawdust and lanterns! I can hear the calliope from here. Take this, and a tune whenever you pass."),
+    escort(100, "A Miner's Way Home", "ingot", to = "ironpeaks",
+      offer = "I came down to the fair for a day off, rang the strongman's bell so hard it flew off its post, and lost the road " +
+        "home. The mountains are north, through the gate and up the switchbacks. Walk me back to the Ironpeaks.",
+      ready = "Slag and smoke, and the forges going! Home. Take this, and tell nobody about the bell.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
@@ -666,9 +707,9 @@ object QuestDef {
   /** How many quests there are: their ids are 0 until this. */
   val Count: Int = byId.length
 
-  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 94 are
-    * taken (2026-12-12, the Arcanum's five and the Carnival's five among them) and a zone brings six (five to kill, an
-    * escort): room for twenty-seven zones more. Until
+  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 101 are
+    * taken (2026-12-13, the Arcanum's five, the Carnival's five and the Ironpeaks' five and two escorts among them) and a
+    * zone brings six (five to kill, an escort): room for twenty-five zones more. Until
     * 2026-12-12 it was read as a signed byte, room for seven. */
   val MostIds: Int = 256
 

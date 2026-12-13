@@ -232,6 +232,12 @@ object CharacterId {
   val Fluff: CharacterId = CharacterId(189.toByte, "Fluff")
   val JackInTheBox: CharacterId = CharacterId(190.toByte, "JackInTheBox")
   val Strongman: CharacterId = CharacterId(191.toByte, "Strongman")
+  // The Ironpeaks
+  val KoboldMiner: CharacterId = CharacterId(192.toByte, "KoboldMiner")
+  val RustWasp: CharacterId = CharacterId(193.toByte, "RustWasp")
+  val RunawayCart: CharacterId = CharacterId(194.toByte, "RunawayCart")
+  val CaveBear: CharacterId = CharacterId(195.toByte, "CaveBear")
+  val RockTroll: CharacterId = CharacterId(196.toByte, "RockTroll")
 
   val DEFAULT: CharacterId = Spaceman
 

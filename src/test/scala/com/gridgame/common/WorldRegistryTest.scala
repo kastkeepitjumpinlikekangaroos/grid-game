@@ -115,7 +115,6 @@ class WorldRegistryTest {
     assertEquals("shogunate", WorldRegistry.mmoNeighbour("archipelago", "east"))
     assertEquals("archipelago", WorldRegistry.mmoNeighbour("shogunate", "west"))
     assertNull(WorldRegistry.mmoNeighbour("shogunate", "north"))
-    assertNull(WorldRegistry.mmoNeighbour("shogunate", "east"))
     assertEquals((3, 1), WorldRegistry.mmoZoneCell("metropolis"))
     assertEquals("metropolis", WorldRegistry.mmoNeighbour("shogunate", "south"))
     assertEquals("shogunate", WorldRegistry.mmoNeighbour("metropolis", "north"))
@@ -135,6 +134,15 @@ class WorldRegistryTest {
     assertEquals("carnival", WorldRegistry.mmoNeighbour("metropolis", "east"))
     assertEquals("metropolis", WorldRegistry.mmoNeighbour("carnival", "west"))
     assertNull(WorldRegistry.mmoNeighbour("carnival", "east"))
+    // the Ironpeaks in the sixth column's top (2026-12-13): the Shogunate's east and the Carnival's north are borders now,
+    // and nothing north or east of it ever (the world's edge)
+    assertEquals((4, 0), WorldRegistry.mmoZoneCell("ironpeaks"))
+    assertEquals("ironpeaks", WorldRegistry.mmoNeighbour("shogunate", "east"))
+    assertEquals("shogunate", WorldRegistry.mmoNeighbour("ironpeaks", "west"))
+    assertEquals("ironpeaks", WorldRegistry.mmoNeighbour("carnival", "north"))
+    assertEquals("carnival", WorldRegistry.mmoNeighbour("ironpeaks", "south"))
+    assertNull(WorldRegistry.mmoNeighbour("ironpeaks", "north"))
+    assertNull(WorldRegistry.mmoNeighbour("ironpeaks", "east"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -212,6 +220,11 @@ class WorldRegistryTest {
     assertEquals("The Box Office", WorldRegistry.mmoZoneTitle("carnival_bank"))
     assertEquals("Beneath the Grand Wheel", WorldRegistry.mmoZoneTitle("carnival_grand_wheel"))
     assertEquals("Beneath the Laughing Gate", WorldRegistry.mmoZoneTitle("carnival_laughing_gate"))
+    // ...and the third, the Ironpeaks, and its insides (its adventures come with its sights: row 10b pins them at 100, 101)
+    for ((zone, i) <- Seq("ironpeaks", "ironpeaks_shop", "ironpeaks_tavern", "ironpeaks_bank").zipWithIndex)
+      assertEquals(zone, 96 + i, WorldRegistry.mmoZoneIndex(zone))
+    assertEquals("The Ironpeaks", WorldRegistry.mmoZoneTitle("ironpeaks"))
+    assertEquals("The Strongroom", WorldRegistry.mmoZoneTitle("ironpeaks_bank"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

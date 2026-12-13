@@ -54,7 +54,8 @@ from generate_maps import (  # noqa: E402
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
     GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
-    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR)
+    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR,
+    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, GLASS, ENERGY_FIELD, CIRCUIT, TOXIC, PLASMA = 12, 13, 14, 15, 16, 18, 19
@@ -2975,6 +2976,18 @@ WILDS = {
         (1, lambda s: court(s, HALL, GRAVEL, GHOST_CAR, None, inside=CRATES)),
         (1, lambda s: knots(s, WAGON)),
     ],
+    # the Ironpeaks': quench pools ringed with scrap, a ring of standing stones on the heights, stands of basalt, a copse of
+    # firs, a miners' hamlet, a forge's court, a woodcutters' camp, an old tower of the mountain's
+    "iron": [
+        (3, lambda s: lake(s, WATER, DIRT, ROCK)),
+        (2, lambda s: knots(s, BASALT)),
+        (2, lambda s: grove(s, FIR, None, NEEDLES)),
+        (2, lambda s: hamlet(s, HOUSE, SLATE_ROOF, COBBLE, (CRATES, ANVIL), WELL, BRAZIER)),
+        (1, lambda s: court(s, HALL, COBBLE, FORGE, None, inside=ANVIL)),
+        (1, lambda s: circle(s, STANDING_STONE, BRAZIER, DIRT)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+        (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
+    ],
 }
 
 
@@ -3419,6 +3432,214 @@ def carnival_caravans(c):
 
 
 # ---------------------------------------------------------------------------
+# The Ironpeaks
+# ---------------------------------------------------------------------------
+
+IRONPEAKS_R = 110
+# The ironmongers' rows: five cells deep, a lane seven wide before each row, the smiths' shops five to seven across with
+# an alley five wide or a yard seven wide between two (an anvil or a forge in a yard)
+SMITHY_DEEP, SMITHY_PITCH = 5, 12
+
+
+def ironpeaks():
+    """The Ironpeaks' town, Anvilgate (plans/mmo-bigger-world-zone-ironpeaks.md): a walled forge town at the foot of the
+    second terrace, a round wall of dressed stone with a gate on each of its four ways and firs on the slopes past it. The
+    ways meet at the square, cobbles round a forge with braziers about it. Up the screen to the north-east the foundry, a
+    long hall of stone under slate with a wing at either end round a yard of forges and anvils, the bank (the
+    Strongroom); down the screen to the south-west the mead hall, a long timber hall under red tiles with a wing at
+    either end round a yard of barrels, the tavern (the Hammer and Horn); to the south-east the ironmongers, rows of
+    smiths' shops along lanes, anvils and forges in their yards, one of them the shop (the Ironmonger's); to the
+    north-west the miners' rows, cottages under thatch with crates between them. Braziers light its ways. Not
+    symmetric: no match is played here."""
+    R = IRONPEAKS_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3 and a > 4:
+                r = h01(dx + 500, dy + 500, 2901)
+                t = FIR if r < 0.35 else BUSH                                 # firs on the slopes past the wall
+            elif d > R + 3:
+                t = COBBLE                                                   # the ways on out of the gates
+            elif d >= R:
+                t = COBBLE if a <= 4 else WALL                               # the wall round the town, a gate on each way
+            elif d <= 20:
+                t = COBBLE                        # the square
+            elif a <= 4:
+                t = COBBLE                        # the four ways in
+            elif d > R - 6:
+                t = GRASS                         # the green under the wall
+            elif d > R - 13:
+                t = COBBLE                        # the ring road
+            else:
+                t = GRASS                         # greens between the quarters, until something is built
+            c.put(dx, dy, t)
+
+    # braziers along the wall at uneven steps, in an inner corner of its steps, touching it both ways; a pair at each gate
+    ang, k = 11.0, 0
+    while ang < 360.0:
+        x, y = (R - 1.0) * math.cos(math.radians(ang)), (R - 1.0) * math.sin(math.radians(ang))
+        xi, yi = int(round(x)), int(round(y))
+        sx, sy = (1 if xi > 0 else -1), (1 if yi > 0 else -1)
+        spot = next(((xi + ox, yi + oy) for oy in (0, -sy, sy, -2 * sy) for ox in (0, -sx, sx, -2 * sx)
+                     if c.get(xi + ox, yi + oy) == GRASS and c.get(xi + ox + sx, yi + oy) == WALL
+                     and c.get(xi + ox, yi + oy + sy) == WALL), None)
+        if min(abs(xi), abs(yi)) > 12 and spot is not None:
+            c.put(*spot, BRAZIER)
+        ang += 21.0 + h01(k, 1, 2903) * 10.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.put(ux * (R - 1) - uy * side * 7, uy * (R - 1) + ux * side * 7, BRAZIER)
+
+    ironpeaks_square(c)
+    doors = [ironpeaks_smithies(c), ironpeaks_mead_hall(c), ironpeaks_foundry(c)]
+    ironpeaks_rows(c)
+    # braziers along the ways in, either side by turns
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(32, 92, 14)):
+            side = 1 if k % 2 == 0 else -1
+            x, y = ux * d - uy * side * 6, uy * d + ux * side * 6
+            if c.get(x, y) in (GRASS, COBBLE):
+                c.put(x, y, BRAZIER)
+
+    # where the ground is still bare for eleven cells each way, a fir (now and then an anvil, or a brazier), on a round of
+    # grass where it is paving
+    bare = (COBBLE, GRASS)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2907) * 3), gy + int(h01(gx + 500, gy + 500, 2909) * 3)
+            d = math.hypot(x, y)
+            if d < 32 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2911)
+                if c.get(x, y) == COBBLE:
+                    c.disc(x, y, 2.6, GRASS)
+                c.put(x, y, BRAZIER if r < 0.15 else ANVIL if r < 0.30 else FIR)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(14 * math.cos(ang))), int(round(14 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Ironpeaks", "ironpeaks", R, c, FIR, spawn_at, doors=doors)
+
+
+def ironpeaks_square(c):
+    """The square, in the middle: cobbles (laid by the town's first pass) round a forge at its heart, four braziers round
+    it, and anvils on blocks set round the square's rim in arcs, the ways in clear between them."""
+    c.put(0, 0, FORGE)
+    c.ring_of(0, 0, 7, 4, BRAZIER, turn=math.radians(45))
+    for q in range(4):
+        a0 = 90 * q + 24
+        c.arc(0, 0, 24, ANVIL, a0, a0 + 42, thick=0.5)
+
+
+def ironpeaks_foundry(c):
+    """The foundry, up the screen to the north-east: a long hall of dressed stone under slate along x with a wing running
+    north from either end of it round a yard of forges and anvils, the bank (the Strongroom), its door in the hall's face
+    toward the square; behind it the assayers' two smaller halls. Returns the bank's door."""
+    hall = {(x, y) for y in range(-42, -35) for x in range(30, 66)}
+    for (x0, x1) in ((30, 36), (59, 65)):
+        hall |= {(x, y) for y in range(-60, -42) for x in range(x0, x1 + 1)}
+    c.mass(hall, HALL, SLATE_ROOF)
+    c.put(44, -52, FORGE)
+    c.put(52, -52, ANVIL)
+    for (x0, y0) in ((72, -48), (72, -66)):
+        c.building(x0, y0, 7, 7, HALL, SLATE_ROOF)
+    return door(c, "bank", 46, -35, "s", BRAZIER)
+
+
+def ironpeaks_mead_hall(c):
+    """The mead hall, down the screen to the south-west: a long hall of timber under red tiles along x with a wing running
+    south from either end of it round a yard open toward the camera, barrels and crates in the yard; the tavern (the
+    Hammer and Horn), its door in the hall's face on the yard. Returns the tavern's door."""
+    hall = {(x, y) for y in range(30, 37) for x in range(-70, -30)}
+    for (x0, x1) in ((-70, -64), (-37, -31)):
+        hall |= {(x, y) for y in range(37, 56) for x in range(x0, x1 + 1)}
+    c.mass(hall, HOUSE, ROOF)
+    c.put(-56, 47, BARREL)
+    c.put(-45, 47, CRATES)
+    # the brewers' and coopers' sheds in two rows below it, toward the ring road
+    for j, front in enumerate((70, 82)):
+        ironpeaks_row(c, front, 7 + j, sx=-1, yard_thing=CRATES)
+    return door(c, "tavern", -53, 37, "s", BRAZIER)
+
+
+def ironpeaks_row(c, front, salt, sx=1, yard_thing=ANVIL):
+    """A row of small shops along x, their front walls (their +y faces, which the camera sees) on the row `front` and
+    SMITHY_DEEP back from it: timber under red tiles, five to seven across, from twelve cells off the south way (east of
+    it, or with `sx` -1 west) to as far as the ring road lets the row's far corner go, an alley five wide or a yard seven
+    wide between two (`yard_thing` in a yard); a brazier in the lane at every other alley's mouth, against the shop
+    before it. Returns the shops, (x0, y0, w, h), x0 their low x."""
+    R = IRONPEAKS_R
+    y0 = front - SMITHY_DEEP + 1
+    far = int(math.sqrt(max(0.0, (R - 16) ** 2 - (front + 1) ** 2)))
+    x = 12 + int(h01(front + 500, salt, 2913) * 3)
+    houses = []
+    k = 0
+
+    def at(x, w):
+        return x if sx > 0 else -(x + w - 1)
+
+    while True:
+        w = 5 + int(h01(x + 500, front + 500, 2915 + salt) * 3)
+        if x + w - 1 > far:
+            break
+        c.building(at(x, w), y0, w, SMITHY_DEEP, HOUSE, ROOF)
+        houses.append((at(x, w), y0, w, SMITHY_DEEP))
+        yard = h01(x + 500, front + 500, 2917 + salt) < 0.35
+        gap = 7 if yard else 5
+        if yard and x + w + gap + 4 <= far:
+            c.put(at(x + w + 3, 1), y0 + SMITHY_DEEP // 2, yard_thing)
+        elif k % 2 == 0 and x + w + gap + 4 <= far:
+            c.put(at(x + w - 1 if sx > 0 else x, 1), front + 1, BRAZIER)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def ironpeaks_smithies(c):
+    """The ironmongers, down the screen to the south-east: rows of smiths' shops along lanes seven wide, from the square
+    down to the ring road, forges and anvils in their yards. The shop (the Ironmonger's) is the middle shop of the second
+    row down, its door in the middle of its front. Returns the shop's door."""
+    shop = None
+    for j in range(6):
+        front = 34 + SMITHY_PITCH * j
+        if front + 1 > IRONPEAKS_R - 22:
+            break
+        houses = ironpeaks_row(c, front, j, yard_thing=FORGE if j % 2 else ANVIL)
+        if j == 1 and houses:
+            x0, y0, w, h = houses[len(houses) // 2]
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", BRAZIER)
+    return shop
+
+
+def ironpeaks_rows(c):
+    """The miners' rows, up the screen to the north-west: cottages under thatch in rows on the green, lanes five wide
+    between them, crates of ore stacked at the rows' ends."""
+    for (ux, uy) in ((-64, -66), (-44, -66), (-64, -44)):
+        c.building(ux, uy, 7, 6, THATCH)
+    for j, y in enumerate(range(-92, -30, 6)):
+        for i, x in enumerate(range(-94, -32, 4)):
+            if (i % 4) == 3:
+                continue
+            if any(c.get(x + ox, y + oy) not in (GRASS, None) for oy in (-2, -1, 0, 1, 2) for ox in (-2, -1, 0, 1, 2)):
+                continue
+            if math.hypot(x, y) > IRONPEAKS_R - 18 or min(abs(x), abs(y)) < 12:
+                continue
+            c.put(x, y, CRATES)
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
@@ -3451,15 +3672,15 @@ def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, arcanum, "
-                                            "carnival, wilds (default: all)")
+                                            "carnival, ironpeaks, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
     what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival",
-                         "wilds"]
+                         "ironpeaks", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
                        ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis), ("arcanum", arcanum),
-                       ("carnival", carnival)):
+                       ("carnival", carnival), ("ironpeaks", ironpeaks)):
         if name not in what:
             continue
         p = make()
@@ -3477,7 +3698,7 @@ def main():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
                       "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT, "arcane": GLOAM,
-                      "fair": TURF}[biome]
+                      "fair": TURF, "iron": GRASS}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

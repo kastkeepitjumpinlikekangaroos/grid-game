@@ -145,7 +145,8 @@ from generate_maps import (  # noqa: E402
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
     GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
-    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR)
+    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR,
+    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK)
 from generate_maps import FOOTING  # noqa: E402
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
@@ -228,7 +229,7 @@ CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
                      hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6,
                      # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
-                     arcanum=1.6, carnival=1.6)
+                     arcanum=1.6, carnival=1.6, ironpeaks=1.6)
 # How thick the places of the wilds stand: so many to every hundred thousand cells of a zone's ground outside its
 # town, which is what each zone had on the maps of 2026-12-11, a layout wide (18 to 30 of them, held there to
 # three of a kind a zone). A zone wider than its layout has as many as its ground, at that, comes to, or as
@@ -499,6 +500,9 @@ REGIONS = [
     # ...and the sixth column's middle, east of the Metropolis (plans/mmo-bigger-world-zone-carnival.md)
     dict(key="carnival", make=places.carnival, col=4, row=1, R=places.CARNIVAL_R, rim=8, sky="carnival",
          gate=COBBLE, half=4, biome="fair", mob=("CarouselHorse", 4)),
+    # ...and the sixth column's top, east of the Shogunate and north of the Carnival (plans/mmo-bigger-world-zone-ironpeaks.md)
+    dict(key="ironpeaks", make=places.ironpeaks, col=4, row=0, R=places.IRONPEAKS_R, rim=8, sky="ironpeaks",
+         gate=COBBLE, half=4, biome="iron", mob=("KoboldMiner", 5)),
 ]
 
 
@@ -722,6 +726,12 @@ def wall_arcane(face, deep, r, q):        # crags of pale rock, crystal grown al
     return MOUNTAIN
 
 
+def wall_iron(face, deep, r, q):          # grey crags, a gully of firs and boulders here and there: it rises into snow by itself
+    if r < 0.20 and not face:             # (the mountain's grey rock, never the cliff's green turf: worked mountains)
+        return FIR if q < 0.5 else ROCK
+    return MOUNTAIN
+
+
 def wall_fair(face, deep, r, q):          # clipped hedges and a painted wagon here and there, a wood behind, the downs' chalk
     if face:                              # deep in it
         return WAGON if q < 0.06 else BUSH if r < 0.55 else TREE
@@ -783,6 +793,12 @@ BIOMES = {
     # clumps; hedges, a wood and chalk downs where it is closed in
     "fair": dict(paving=COBBLE, ground=TURF, clump=(TREE, BUSH), woods=0.05, grain=10, road=PATH, coast=SAND, bridge=BOARDS,
                  light=(FESTOON, 24), wall=wall_fair, dress=(FESTOON, BANNER), kit="fair"),
+    # the Ironpeaks': worked mountains, three terraces under a cold overcast, thin mountain grass between the workings; its
+    # roads cobbled and lit by iron braziers, its bridges timber, a strand of bare earth along its pools (no gravel: the
+    # Shogunate's hot springs' gravel is its own by their border, WorldMapsTest's blend); firs in clumps; grey crags where it
+    # is closed in, which rise into snow by themselves
+    "iron": dict(paving=COBBLE, ground=GRASS, clump=(FIR, BUSH), woods=0.08, grain=11, road=COBBLE, coast=DIRT, bridge=PLANKS,
+                 light=(BRAZIER, 26), wall=wall_iron, dress=(BRAZIER, BANNER), kit="iron"),
 }
 
 
@@ -1197,6 +1213,38 @@ LANDS = {
                      plots=(0.40, ((1, lambda s, w, h: P.vineyard(s, w, h, BOOTH, BOARDS, edge=2)),)),
                      stamps=((0.16, lambda s: P.cluster(s, (BOOTH, CRATES, FESTOON))),)),
     },
+    # The Ironpeaks' (plans/mmo-bigger-world-zone-ironpeaks.md): mountains that are worked, three terraces under a cold
+    # overcast. The quarry on the middle terrace, bare earth and pale bedrock, stacks of cut stone and derricks in rows,
+    # crags of the mountain cut into, pits of water; the forge vale round the town on the lowest terrace, cobbles and slag lit
+    # by forges, anvils and forges in the smiths' yards, a sluice of lava; the slag heaps west of it, clinker and bare earth,
+    # rusted scrap in heaps, quench pools; the pine steeps on the middle terrace by the Shogunate's border, needles under dark
+    # firs and grey crags; the giants' causeway on the highest, the basalt columns' tops for its floor and stands of basalt.
+    # (No gravel, moss, petals or snow anywhere: those are the Shogunate's by their border, WorldMapsTest's blend. Floored
+    # rows stand two cells in from their plot's edges, `edge=2`, or their lanes are filled as too tight: 9b's finding)
+    "iron": {
+        "quarry": land("iron", "the quarry", ground=DIRT, patches=((STONE, 10, 0.34), (CRACKED_EARTH, 7, 0.10)),
+                       clump=(MOUNTAIN, MOUNTAIN), woods=0.06, grain=9, loose=((DERRICK, 0.004), (CRATES, 0.002), (ROCK, 0.004)),
+                       plots=(0.45, ((3, lambda s, w, h: P.vineyard(s, w, h, DERRICK, STONE, edge=2)), (1, P.pad))),
+                       stamps=((0.14, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.4)), (0.12, lambda s: P.pond(s, WATER, STONE, None, 2.0, 3.6)),
+                               (0.10, lambda s: P.cluster(s, (DERRICK, DERRICK, CRATES))))),
+        "forge": land("iron", "the forge vale", ground=COBBLE, patches=((SLAG, 9, 0.32), (DIRT, 7, 0.08)), woods=0.02, grain=7,
+                      loose=((FORGE, 0.003), (ANVIL, 0.004), (CRATES, 0.002)),
+                      plots=(0.40, ((2, lambda s, w, h: P.orchard_plot(s, w, h, ANVIL, COBBLE, FORGE)),
+                                    (1, lambda s, w, h: P.vineyard(s, w, h, ANVIL, SLAG, edge=2)))),
+                      stamps=((0.16, lambda s: P.cluster(s, (FORGE, ANVIL, CRATES))), (0.10, lambda s: P.wallbit(s, WALL, 3, 6, FORGE)),
+                              (0.06, lambda s: P.pond(s, LAVA, STONE, None, 1.8, 3.0)))),
+        "slag": land("iron", "the slag heaps", ground=SLAG, patches=((DIRT, 9, 0.18), (CRACKED_EARTH, 7, 0.08)), clump=(SCRAP, ROCK),
+                     woods=0.05, grain=7, loose=((SCRAP, 0.006), (ROCK, 0.004), (DEAD_TREE, 0.002)),
+                     stamps=((0.18, lambda s: P.pond(s, WATER, None, SCRAP, 2.0, 3.8, 0.3)), (0.14, lambda s: P.cluster(s, (SCRAP, SCRAP, ROCK))),
+                             (0.10, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.2)))),
+        "steeps": land("iron", "the pine steeps", patches=((NEEDLES, 10, 0.40), (STONE, 7, 0.08)), clump=(FIR, FIR), woods=0.24, grain=14,
+                       loose=((STUMP, 0.004), (ROCK, 0.003), (BUSH, 0.003)),
+                       stamps=((0.14, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.4)), (0.10, lambda s: P.copse(s, FIR, BUSH, 2.0, 3.0)),
+                               (0.06, lambda s: P.pond(s, WATER, STONE, REEDS, 2.0, 3.4)))),
+        "causeway": land("iron", "the giants' causeway", ground=HEXSTONE, patches=((GRASS, 9, 0.28), (DIRT, 7, 0.08)),
+                         clump=(BASALT, BASALT), woods=0.10, grain=8, loose=((ROCK, 0.004), (STANDING_STONE, 0.002)),
+                         stamps=((0.18, lambda s: P.outcrop(s, BASALT, 1.8, 3.6)), (0.10, lambda s: P.ringlet(s, STANDING_STONE, None, 3, 4)))),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -1239,6 +1287,8 @@ MOBS = {
                    heights=("ArcaneSentry", 3)),
     "fair": dict(mirrors=("CarouselHorse", 4), midway=("ClockworkMonkey", 5), bigtop=("Strongman", 2), yards=("JackInTheBox", 3),
                  pier=("Fluff", 4)),
+    "iron": dict(quarry=("KoboldMiner", 5), forge=("RunawayCart", 4), slag=("RustWasp", 5), steeps=("CaveBear", 2),
+                 causeway=("RockTroll", 2)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -1293,8 +1343,12 @@ GIVERS = {
     # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller is written
     # with the Reef's, which closes their ring (Escort.ringless until then)
     "arcanum": (("vellum", "town"), ("ogham", "town"), ("hex", "crystals"), ("phial", "marsh"), ("azimuth", "heights")),
-    # ...and the Carnival's, whose traveller is written with the Ironpeaks', which closes their ring
-    "carnival": (("calliope", "town"), ("bellamy", "town"), ("ottokar", "bigtop"), ("mortimer", "yards"), ("floss", "pier")),
+    # ...and the Carnival's, whose ring of travellers is the Ironpeaks' (Old Ingot waits in the Ringside to go home to the
+    # Ironpeaks, Rosin in Anvilgate to go home to the Carnival), written with the Ironpeaks, which closed it
+    "carnival": (("calliope", "town"), ("bellamy", "town"), ("ingot", "town"), ("ottokar", "bigtop"), ("mortimer", "yards"),
+                 ("floss", "pier")),
+    "ironpeaks": (("hulda", "town"), ("gunnar", "town"), ("rosin", "town"), ("mags", "slag"), ("sigge", "steeps"),
+                  ("cairn", "causeway")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1767,17 +1821,21 @@ ZONES = {
                ("paddies", 600, 150, 653, 236, 26),
                ("shrines", 455, 455, 665, 395, 76), ("shrines", 665, 395, 659, 296, 26), ("shrines", 665, 395, 668, 496, 26),
                ("springs", 400, 585, 640, 640, 78), ("springs", 640, 640, 663, 556, 26)),
-        seas=((0, 0, 720, 0, 48), (720, 0, 720, 720, 48),                                     # the north coast, the east
+        # (the east coast the sea north of the first inlet and south of the second, the shrine steps' tip between them on the
+        # Ironpeaks' border since 2026-12-13, plans/mmo-bigger-world-zone-ironpeaks.md: the sea down the whole east line was
+        # `(720, 0, 720, 720, 48)` while no zone was past it)
+        seas=((0, 0, 720, 0, 48), (720, 0, 720, 190, 48), (720, 560, 720, 720, 48),          # the north coast, the east
               (345, 20, 345, 225, 46), (720, 235, 545, 345, 42), (720, 525, 545, 520, 40)),   # the three inlets
         lakes=((WATER, 332, 528, 13),),
         # stands of bamboo among the blossom groves
         ridges=((178, 398, 20), (352, 400, 20)),
         # (the west road swings down round the mountain's foot and up to its gate, the south road east by the
         # springs' foot and back: each a minute and more from the town)
-        roads=((("city", "west"), (125, 525), ("gate", "west")), (("city", "south"), (365, 592), ("gate", "south"))),
+        # (and east down the shrine steps to the Ironpeaks' gate on their tip, where a trail ran out to the tip before)
+        roads=((("city", "west"), (125, 525), ("gate", "west")), (("city", "south"), (365, 592), ("gate", "south")),
+               (("city", "east"), (455, 455), (665, 395), ("gate", "east"))),
         trails=((("city", "north"), (250, 300), (225, 95)),
                 ((300, 330), (400, 345), (560, 135), (585, 105), (626, 60)),
-                (("city", "east"), (455, 455), (665, 395)),
                 ((365, 592), (420, 590), (640, 640)),
                 ((225, 95), (331, 72), (389, 78), (585, 105)),           # tip to tip: the first red bridge...
                 ((585, 105), (653, 236), (659, 296), (665, 395)),        # ...the second...
@@ -1962,6 +2020,42 @@ ZONES = {
         # the Laughing Gate in the ghost train's yards along the south arm, its face toward the arm's trail
         wonders=(("grand_wheel", 571.25, 435.25), ("laughing_gate", 305, 600)),
         rivers=()),
+    # A staircase (plans/mmo-bigger-world-zone-ironpeaks.md): mountains that are worked, three broad terraces stepping up from
+    # the Carnival's border to a peak in the north-east, a wall of range between each two that the road and the trails cross
+    # by cuts. The lowest terrace along the Carnival's border, the slag heaps west and the forge vale east round the town,
+    # which stands at the foot of the second; the middle terrace from the Shogunate's border, the pine steeps west by its
+    # gate and the quarry east; the highest the giants' causeway, back from both borders. The north-east corner is the range
+    # alone, one mass that rises in levels to snow: the peak. The road comes up from the Carnival's gate across the lowest
+    # terrace to the town, and on up through the wall by a cut and west along the middle terrace to the Shogunate's gate
+    "ironpeaks": dict(
+        city=(480, 548), ways=("north", "east", "south", "west"), barrier="range",
+        # (each terrace a length either side of its line, with a bulge or two so its edge is no ruled line)
+        lobes=(("slag", 140, 625, 330, 628, 88), ("slag", 250, 560, 44), ("forge", 400, 628, 620, 622, 88), ("forge", 480, 548, 52),
+               ("steeps", -20, 392, 290, 386, 85), ("steeps", 165, 302, 44), ("quarry", 380, 380, 630, 360, 85),
+               ("causeway", 120, 150, 520, 136, 82), ("causeway", 300, 62, 40), ("causeway", 450, 212, 34)),
+        lakes=((WATER, 205, 655, 10),                                         # a quench pool in the slag heaps
+               (WATER, 565, 412, 11),                                         # the quarry's flooded pit
+               (WATER, 190, 338, 10)),                                        # a tarn on the pine steeps
+        # crags standing in the terraces: spoil in the slag heaps, a face the quarry is cutting into, two stands on the causeway
+        ridges=((108, 598, 14), (640, 412, 14), (240, 108, 16), (470, 176, 12)),
+        # (the south road swung east into the vale and back west under it, so the town is a minute and more from its gate)
+        roads=((("city", "south"), (530, 660), (340, 678), ("gate", "south")),
+               (("city", "north"), (470, 420), (300, 396), (140, 402), ("gate", "west"))),
+        trails=((("city", "west"), (380, 568), (250, 605), (140, 640), (90, 690)),   # west along the lowest terrace, the slag
+                (("city", "east"), (580, 575), (660, 630), (620, 695)),               # ...and east through the forge vale
+                ((660, 630), (695, 572)),                                             # ...past the sluice to the vale's end
+                ((470, 420), (580, 384), (665, 330)),                                 # east along the middle terrace, the quarry
+                ((300, 396), (420, 332), (530, 300)),                                 # ...and along its north side
+                ((140, 402), (60, 332), (38, 296)),                                   # the steeps' far corner by the border
+                ((140, 402), (70, 448), (24, 470)),                                   # ...and its corner under it
+                ((225, 398), (160, 330), (140, 288)),                                 # ...and its north side, past the tarn
+                ((300, 396), (290, 280), (280, 160)),                                 # up through the second wall to the causeway
+                ((90, 78), (80, 150), (280, 160), (430, 132), (560, 122)),            # ...and along it
+                ((430, 132), (450, 222)),                                             # ...its south-east side
+                ((280, 160), (300, 40)),                                              # ...and its north side
+                ((560, 122), (588, 200), (560, 228))),                                # ...and its east end
+        wonders=(),
+        rivers=(dict(way=((615, 548), (640, 612), (612, 705)), tile=LAVA, bank=STONE),)),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1983,6 +2077,7 @@ GATES = (
     # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
     ("metropolis", "arcanum", 255), ("acropolis", "arcanum", 330),
     ("metropolis", "carnival", 483),
+    ("shogunate", "ironpeaks", 350), ("ironpeaks", "carnival", 260),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

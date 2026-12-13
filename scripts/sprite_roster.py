@@ -79,5 +79,8 @@ MOBS = [
     # ...the Carnival
     ("CarouselHorse", "mob_carousel_horse"), ("ClockworkMonkey", "mob_clockwork_monkey"), ("Fluff", "mob_fluff"),
     ("JackInTheBox", "mob_jack_in_the_box"), ("Strongman", "mob_strongman"),
+    # ...the Ironpeaks
+    ("KoboldMiner", "mob_kobold_miner"), ("RustWasp", "mob_rust_wasp"), ("RunawayCart", "mob_runaway_cart"),
+    ("CaveBear", "mob_cave_bear"), ("RockTroll", "mob_rock_troll"),
 ]
 ROSTER = ROSTER + MOBS

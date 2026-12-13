@@ -289,11 +289,13 @@ class QuestTest {
     assertEquals(0, log.progress(Rats.id))
     log.set(Rats.id, 9.toByte, 3)
     assertEquals("a state there isn't changes nothing", QuestState.Active, log.state(Rats.id))
-    log.set(99, QuestState.Active, 3)
+    // (the first id past the last quest there is: 99 was one until the Ironpeaks' escorts took it, 2026-12-13)
+    val none = QuestDef.Count
+    log.set(none, QuestState.Active, 3)
     log.set(-1, QuestState.Active, 3)
     assertEquals("nor a quest there isn't", 1, log.entries.size)
-    assertEquals(QuestState.None, log.state(99))
-    assertEquals(0, log.progress(99))
+    assertEquals(QuestState.None, log.state(none))
+    assertEquals(0, log.progress(none))
     log.set(Rats.id, QuestState.None, 7)
     assertTrue("nothing kept of a quest not held", log.isEmpty && log.progress(Rats.id) == 0)
     // What is carried through a gate, and put back

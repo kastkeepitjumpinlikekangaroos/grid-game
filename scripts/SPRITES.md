@@ -635,6 +635,19 @@ and the Strongman, all in `generate_mobs_carnival.py`; plans/mmo-bigger-world-zo
 - **A thing that hops in a box keeps its box on the ground line** and moves the spring: the jack's head sinks as it gets
   ready and springs out to strike, the box only hopping as it walks.
 
+**What the Ironpeaks' five taught** (2026-12-13: the Kobold Miner, the Rust Wasp, the Runaway Cart, the Cave Bear and the
+Rock Troll, all in `generate_mobs_ironpeaks.py`; plans/mmo-bigger-world-zone-ironpeaks.md), on the same kit:
+
+- **A quadruped rears in profile badly**: the Cave Bear's first ready turned its whole frame sixty degrees about its hips,
+  and its far legs and head went with it into a knot. In profile it stays on all fours, its near fore paw raised for the
+  ready and brought down in the swipe; head-on it stands up, its arms up and wide, where a rear reads.
+- **A lumbering mob head-on is as wide as its tile allows**: the bear's first front view was a body twenty-two units
+  across and read as a teddy; at thirty, its legs a unit thicker and a shaggy ridge over its shoulders, it is a bear.
+- **What hangs over a blow's end counts against the tile**: the Rock Troll's fist brought down thirteen units out in
+  profile, with its dust, reached twenty-seven units from its middle (the lint's FAIL; the tile is 26.6); nine is enough.
+- **A thing that hovers** (the Rust Wasp) needs its walk to move it, or its strides are one picture twice (the lint's
+  "frame 3 is frame 1"): it sways a unit either way with the stride.
+
 ## Poses: nobody is still
 
 Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as

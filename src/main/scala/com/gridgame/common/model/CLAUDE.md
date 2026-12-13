@@ -28,7 +28,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 191, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 196, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -49,7 +49,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   of the nine in a ring of their own, those of the zones added west of them in another and the east
   column's two in a third, every ring whole from the Metropolis, which closed the last, 2026-11-28, until the
   Arcanum, 2026-12-12, whose ring is the Reef's, so `Escort.ringless` holds "arcanum" until the Reef is built, and the
-  Carnival, the same day, whose ring is the Ironpeaks', so it holds "carnival" until the Ironpeaks are:
+  Carnival, the same day, whose ring is the Ironpeaks', which held "carnival" until the Ironpeaks closed it, 2026-12-13:
   design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). **An id is an `Int` from 0 to 255**
@@ -90,8 +90,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   zones side by side, `WorldRegistry.mmoNeighbour`, worked out once for every two zones, so a way goes round an
   empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
   for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is
-  whole, as every one was from the Metropolis until the Arcanum, which waits there for the Reef, and the Carnival, which
-  waits for the Ironpeaks).
+  whole, as every one was from the Metropolis until the Arcanum, which waits there for the Reef; the Carnival waited
+  there for the Ironpeaks, which wrote both of their travellers).
 - **The MMO's hirelings** — `Hireling` (design/mmo.md, *Hirelings*): one of a town's people hired to walk with
   whoever paid them is a character nobody plays, told by their id alone (`Hireling.id`, `is`: mobs' ids from 2^28
   past the mobs', below the travellers', so `Mob.is` holds for them and `Townsfolk.is` and `Escort.is` don't), **as

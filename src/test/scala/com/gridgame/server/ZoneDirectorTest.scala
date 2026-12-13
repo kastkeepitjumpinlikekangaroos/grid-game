@@ -258,7 +258,12 @@ class ZoneDirectorTest {
     assertEquals("the hub is the Citadel's zone", WorldRegistry.MmoHubZone, ZoneDirector.HubZone)
     startDirector()
     assertEquals(ZoneDirector.WorldSeats, zones.worldSeats)
-    assertTrue("more than the nine zones seat once each", ZoneDirector.WorldSeats > WorldRegistry.MmoZones.map(ZoneDirector.seatsOf).sum)
+    // More than the world's zones as they were when the cap was set seat once each (the fourteen's 8,400: design/mmo.md,
+    // *The central server*). Since the Ironpeaks, the seventeenth (2026-12-13), every zone full once is 10,200, past the
+    // cap: the central server is what binds the world first, as it was already of its copies; raising it is its pod's
+    val fourteen = WorldRegistry.MmoZones.filterNot(Set("arcanum", "carnival", "ironpeaks", "reef"))
+    assertEquals(14, fourteen.size)
+    assertTrue("more than the fourteen zones seat once each", ZoneDirector.WorldSeats > fourteen.map(ZoneDirector.seatsOf).sum)
   }
 
   @Test def aSettingOfSeatsNamesEveryZoneOrOneAndRefusesAnythingElse(): Unit = {

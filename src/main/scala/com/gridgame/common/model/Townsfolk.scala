@@ -110,14 +110,18 @@ object Townsfolk {
     // from across the street, so the Shapeshifter, a transmuter, is its one who strikes from beside, where the
     // Inquisitor would have been, as the Metropolis's is; and the Carnival's, the showfolk: the jester, the cardsharp,
     // the puppeteer, the bard, the musician, the cook, and the rogue and the shapeshifter who strike from beside (the
-    // Puppeteer and the Shapeshifter are the Arcanum's too, the Musician, the Chef and the Rogue the Shogunate's)
+    // Puppeteer and the Shapeshifter are the Arcanum's too, the Musician, the Chef and the Rogue the Shogunate's); and the
+    // Ironpeaks', the smiths, the stone folk and the beasts of the high places: the earthshaker, the golem, the cyclops,
+    // the smith, the runesmith, the warden, and the wolf and the bear who strike from beside (the Earthshaker, the
+    // Blacksmith and the Runesmith are the Cinderlands' too, the Blacksmith the Citadel's, the Colony's and the Shogunate's)
     "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist),
     "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle),
     "aerie" -> Seq(Stormcaller, Cloudrunner, Windwalker, Valkyrie, Griffin, Harpy, Hawk, Raptor),
     "shogunate" -> Seq(Samurai, Yokai, Assassin, Monk, Rogue, Musician, Chef, Blacksmith),
     "metropolis" -> Seq(Tesla, Glitcher, Photon, Graviton, Nanoswarm, Chronomancer, Voidwalker, Shapeshifter),
     "arcanum" -> Seq(Warlock, Enchantress, Runesmith, Alchemist, Puppeteer, Astronomer, Chronomancer, Shapeshifter),
-    "carnival" -> Seq(Jester, Gambler, Puppeteer, Bard, Musician, Shapeshifter, Chef, Rogue)
+    "carnival" -> Seq(Jester, Gambler, Puppeteer, Bard, Musician, Shapeshifter, Chef, Rogue),
+    "ironpeaks" -> Seq(Earthshaker, Golem, Cyclops, Blacksmith, Runesmith, Fenrir, Warden, Bear)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

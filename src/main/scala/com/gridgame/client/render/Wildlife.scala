@@ -945,8 +945,9 @@ object Wildlife {
     private val Bloom = Seq[Tile](Flowers, Petals)
     private val Crop = Seq[Tile](Wheat, Furrows, Pumpkins)
     private val Sandy = Seq[Tile](Sand, Shells, Dune, Ripples)
-    private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria, Sawdust)
-    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages, Boards)
+    private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria, Sawdust, Slag, Needles)
+    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages, Boards,
+      Hexstone)
     private val Snowy = Seq[Tile](Snow, SnowDrift, Ice, CrackedIce)
     private val Wet = Seq[Tile](Marsh, Paddy)
     private val Pond = Seq[Tile](Water, Blackwater)
@@ -1006,6 +1007,13 @@ object Wildlife {
       // the Carnival's seaside downs at dusk: rabbits and butterflies on its turf, sparrows and pigeons picking at the
       // midway's sawdust and the pier's boards, gulls over its beaches and its bay, ducks on its ponds (plans/
       // mmo-bigger-world-zone-carnival.md)
+      // the Ironpeaks' worked mountains under the overcast: rabbits and moths on its thin grass, crows and pigeons picking
+      // over the slag, the quarry's earth and the steeps' needles, an eagle now and then over all of it, bats about the
+      // slag heaps, ducks and fish on its pools (plans/mmo-bigger-world-zone-ironpeaks.md)
+      "the ironpeaks" -> fauna(Crows,
+        at(Rabbit, 0.05f, Green), at(Sparrows, 0.06f, Green), at(PaleMoths, 0.04f, Green), at(Eagles, 0.015f, Green, Paved, Bare),
+        at(Crows, 0.10f, Bare), at(Pigeons, 0.10f, Paved, Bare), at(Bats, 0.03f, Bare),
+        at(Frog, 0.06f, Wet), at(Ducks, 0.10f, Pond), at(Fish, 0.1f, Pond), at(Fish, 0.05f, Deep)),
       "the carnival" -> fauna(Gulls,
         at(Rabbit, 0.06f, Green), at(WhiteButterflies, 0.06f, Green), at(Sparrows, 0.06f, Green), at(PaleMoths, 0.03f, Green),
         at(Sparrows, 0.12f, Bare), at(Pigeons, 0.12f, Paved, Bare), at(Gulls, 0.1f, Paved, Sandy), at(Crab, 0.06f, Sandy),

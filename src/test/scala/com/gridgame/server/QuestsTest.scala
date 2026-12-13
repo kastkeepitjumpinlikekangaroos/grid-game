@@ -112,7 +112,7 @@ class QuestsTest {
     val p = m.join(CharacterId.Wizard, Nx + 1, Ny)
     assertNotEquals(Aldric.zone, Boars.zone)
     assertEquals(Seq(QuestRefusal.TOO_FAR), refusals(ask(m, p, QuestAction.ACCEPT, Boars)))
-    assertEquals("nor a quest there isn't", Seq(QuestRefusal.UNKNOWN), refusals(ask(m, p, QuestAction.ACCEPT, 99.toByte)))
+    assertEquals("nor a quest there isn't", Seq(QuestRefusal.UNKNOWN), refusals(ask(m, p, QuestAction.ACCEPT, QuestDef.Count.toByte)))
     assertEquals("nor anything only a server says", Seq(QuestRefusal.UNKNOWN), refusals(ask(m, p, QuestAction.STATE, Rats)))
     assertTrue(log(m, p).isEmpty)
   }

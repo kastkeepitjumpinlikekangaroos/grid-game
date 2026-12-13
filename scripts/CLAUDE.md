@@ -7,7 +7,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → its zones (fifteen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → its zones (seventeen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (45, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-two wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy-five mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
@@ -949,11 +949,11 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 ## The MMO's world
 
 `scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 17,340 cells by 8,700,
-sixteen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
+seventeen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
 scale*, below; a zone's layout is still written in the cells of a block 720 across), six columns
 by three rows since the Carnival began a sixth east of the Metropolis, 2026-12-12 (every cell of the five a zone since the
-Arcanum took the one south of the Metropolis, the same day; the sixth's north and south cells the sea until the Ironpeaks
-and the Reef: a grid that grows as zones are added, a cell of it
+Arcanum took the one south of the Metropolis, the same day; the sixth's north cell the Ironpeaks since 2026-12-13, its south
+cell the sea until the Reef: a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. It
@@ -1075,7 +1075,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   it; 2026-12-11, for a lobe that at four times the width was a plain round a thousand cells across);
   its roads, trails and rivers, each through its points, with `("city", side)` for where a way in
   comes out and `("gate", side)` for the mouth of a gate's pass. `GATES` says how far along its line
-  each of the twenty-three roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
+  each of the twenty-five roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
   rectangles on canals) has none of a shape's wander: no `LAND_WARP` or `COAST_ROUGH`, no patches along the
   line between two lands, its roads and trails straight lines between their points turning square at each
   (`polyline`), its quays (`coast`) exactly `SHORE` cells wide and its shallows exactly `SHALLOWS`; its passes
@@ -1255,10 +1255,10 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
   `the_colony.json`'s deck and ten cells of its open space. A change to a large map's generator
   changes its region here too, next time this is run.
-- **Nine are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
+- **Ten are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
   the middle of what is being built, and the few shapes a town is made of: `rect`, `building`,
   `mass`, `frame`, `disc`, `blob`, `arc`, `ring_of`, `grid_of`), of the town's tiles (*Tile Sprites*,
-  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()`, `arcanum()` and `carnival()` (design/mmo.md, *The world*,
+  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()`, `arcanum()`, `carnival()` and `ironpeaks()` (design/mmo.md, *The world*,
   says what is in each).
   What the building of them taught:
   - **A building is a ring of its walls round a core of its roof** (`Canvas.building`, or `mass` for
@@ -1389,6 +1389,25 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     **A face front on is seen from its forecourt** (the Laughing Gate, as the Jaguar Gate is): from a spur's end eighteen
     cells down the screen from it only its jowls were in sight; the spur ends at the forecourt's corner now, the face's
     eyes in sight from there at 1080 lines. And **a forecourt of flagstones under a face's lights is white**: cobbles.
+  - **What the Ironpeaks' taught** (2026-12-13, the third zone of the world four times as wide, the first with two
+    neighbours built already; plans/mmo-bigger-world-zone-ironpeaks.md): its town, Anvilgate, is laid on the Ringside's
+    plan of quarters (a round wall where the Ringside has its hedge, the square where it has its ring, the foundry, the
+    mead hall, the ironmongers and the miners' rows where it has its ticket hall, cook tent, prize booths and caravans), in
+    its own wall, buildings and things; its first drawing filled two cells (a cottage added in the miners' rows a cell
+    from a stack of crates) and none once it went. **A staircase is terraces as lengths**: three bands of lengths about 85
+    of the layout's cells either side of their lines, 57 to 68 of the layout's cells of range between two (`LAND_WARP`
+    eats fifteen either side), a bulge or two on each so no edge is a ruled line, a crag (`ridges`) standing in each; the
+    road crosses a wall between two by its cut. **Gravel is the Shogunate's by its border** (`WorldMapsTest`'s blend: a
+    zone's ground that comes over a border is held to none of it past where the two meet, 245 cells in): the Ironpeaks
+    lays no gravel, moss, petals or snow anywhere, its strand along its pools bare earth and its quarry's floor earth and
+    pale bedrock. **A gate's place is both zones' walk, and with two neighbours built three zones' walks**: the
+    Shogunate's west to east was 3:00 by the plan's walk with its gate at 400 on the shrine steps' tip, and 3:09 at 350
+    (a road that runs north-east costs both its legs: the gate moved north along the line adds the north leg); the
+    Carnival's north gate at 260, so the Ironpeaks' town is a minute and more from it (1:26, the road swung east into the
+    vale and back west under it). **A coast that becomes a border keeps its sea where it can**: the Shogunate's sea down
+    its whole east line gave way to two strips, north of its first inlet and south of its second, so the fan of peninsulas
+    still opens onto the sea there and only the shrine steps' tip comes to the line, its gate on it; where the sea meets
+    the line the border's range stands in it.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -1496,7 +1515,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   paving's edge now, `GroundEdges`, whichever way it runs). `dress` stands things against
   its walls (the last open cell before the wall, so they touch it): banners through the court, a
   light and a marker by turns beyond, a pair of markers at the mouth.
-- **A gatehouse where each road crosses the line** (twenty-two): the way through, the road's width, paved
+- **A gatehouse where each road crosses the line** (twenty-five): the way through, the road's width, paved
   with `gate_floor` (dark slabs set with runes in lines of light, which the game lights besides) for
   six cells each side (`GATE_BAND`), and a tower either side of each mouth (`gatehouse`: pale dressed
   stone, gold under its top, a red banner down each face), three cells out of the gate's floor and one

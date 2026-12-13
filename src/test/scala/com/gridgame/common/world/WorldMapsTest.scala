@@ -65,7 +65,8 @@ class WorldMapsTest {
         "The Necropolis" -> "night", "The Citadel" -> "sky", "The Colony" -> "space",
         "The Cinderlands" -> "volcano", "The Dunes" -> "desert", "The Acropolis" -> "sky",
         "The Hollow" -> "dusk", "The Tangle" -> "jungle", "The Aerie" -> "clouds", "The Shogunate" -> "blossom",
-        "The Metropolis" -> "cityscape", "The Arcanum" -> "arcane", "The Carnival" -> "carnival"),
+        "The Metropolis" -> "cityscape", "The Arcanum" -> "arcane", "The Carnival" -> "carnival",
+        "The Ironpeaks" -> "ironpeaks"),
       zones.values.flatMap(_.regions).map(r => r.name -> r.background).toMap)
     assertEquals("a zone's region is called what the registry calls the zone",
       WorldRegistry.MmoZones.map(WorldRegistry.mmoZoneTitle).toSet, zones.values.flatMap(_.regions).map(_.name).toSet)
@@ -282,7 +283,11 @@ class WorldMapsTest {
     // And the Arcanum's violet grass, the gloam, and its glimmer: the world's alone (its shards' rims come to twelve of
     // the layout's cells off both its borders, so it comes over the Metropolis's docks and the Acropolis's hills). And the
     // Carnival's trodden turf and the midway's sawdust: the world's alone (its back's rim comes to twelve of the layout's
-    // cells off its border with the Metropolis, so they come over the reactor park's east blocks).
+    // cells off its border with the Metropolis, so they come over the reactor park's east blocks). And the Ironpeaks' slag,
+    // the pine steeps' needles and the causeway's hexstone: the world's alone (its lowest terrace comes to twelve of the
+    // layout's cells off its border with the Carnival, its middle one off its border with the Shogunate by its gate, so they
+    // come over the Carnival's north arm and the Shogunate's shrine steps). The Ironpeaks lays no gravel, moss, petals or snow
+    // anywhere, which are the Shogunate's by their border.
     val ground: Map[String, Set[Tile]] = Map(
       "tundra" -> Set(Tile.Snow, Tile.SnowDrift, Tile.Ice, Tile.CrackedIce),
       "necropolis" -> Set(Tile.DeadGrass, Tile.Rubble),
@@ -292,7 +297,8 @@ class WorldMapsTest {
       "aerie" -> Set(Tile.Grass, Tile.TallGrass, Tile.Flowers, Tile.Slate),
       "shogunate" -> Set(Tile.Petals, Tile.Moss, Tile.Gravel, Tile.Snow),
       "arcanum" -> Set(Tile.Gloam, Tile.Glimmer),
-      "carnival" -> Set(Tile.Turf, Tile.Sawdust))
+      "carnival" -> Set(Tile.Turf, Tile.Sawdust),
+      "ironpeaks" -> Set(Tile.Slag, Tile.Needles, Tile.Hexstone))
     // what is built, not grown: no zone's ground in particular (a field's rows among it, the pumpkins' too)
     val built: Set[Tile] = Set(Tile.Stone, Tile.Cobblestone, Tile.Metal, Tile.GateFloor, Tile.Path, Tile.Planks, Tile.Circuit,
       Tile.Wheat, Tile.Furrows, Tile.Pumpkins, Tile.Paddy, Tile.RedPlanks)
@@ -324,7 +330,7 @@ class WorldMapsTest {
         counted += 1
       }
     }
-    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow, the Aerie, the Shogunate, the Arcanum and the Carnival: one from each zone beside them",
+    assertEquals("the gates into the Tundra, the Necropolis, the Cinderlands, the Dunes, the Hollow, the Aerie, the Shogunate, the Arcanum, the Carnival and the Ironpeaks: one from each zone beside them",
       ground.keys.toSeq.map(z => Seq("north", "east", "south", "west").count(WorldRegistry.mmoNeighbour(z, _) != null)).sum, counted)
   }
 
