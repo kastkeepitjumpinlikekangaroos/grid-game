@@ -146,7 +146,8 @@ from generate_maps import (  # noqa: E402
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
     GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
     TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR,
-    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK)
+    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK,
+    SEABED, CORAL_SAND, WRACK, MOSAIC, CORAL_TREE, KELP, WRECK, SHELL_LAMP)
 from generate_maps import FOOTING  # noqa: E402
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
@@ -229,7 +230,7 @@ CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
                      hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6,
                      # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
-                     arcanum=1.6, carnival=1.6, ironpeaks=1.6)
+                     arcanum=1.6, carnival=1.6, ironpeaks=1.6, reef=1.6)
 # How thick the places of the wilds stand: so many to every hundred thousand cells of a zone's ground outside its
 # town, which is what each zone had on the maps of 2026-12-11, a layout wide (18 to 30 of them, held there to
 # three of a kind a zone). A zone wider than its layout has as many as its ground, at that, comes to, or as
@@ -503,6 +504,9 @@ REGIONS = [
     # ...and the sixth column's top, east of the Shogunate and north of the Carnival (plans/mmo-bigger-world-zone-ironpeaks.md)
     dict(key="ironpeaks", make=places.ironpeaks, col=4, row=0, R=places.IRONPEAKS_R, rim=8, sky="ironpeaks",
          gate=COBBLE, half=4, biome="iron", mob=("KoboldMiner", 5)),
+    # ...and the sixth column's foot, south of the Carnival and east of the Arcanum, the last (plans/mmo-bigger-world-zone-reef.md)
+    dict(key="reef", make=places.reef, col=4, row=2, R=places.REEF_R, rim=8, sky="reef",
+         gate=STONE, half=4, biome="reef", mob=("Moray", 5)),
 ]
 
 
@@ -732,6 +736,14 @@ def wall_iron(face, deep, r, q):          # grey crags, a gully of firs and boul
     return MOUNTAIN
 
 
+def wall_reef(face, deep, r, q):          # the reef's walls: grey crags grown over with coral, kelp in their gullies
+    if face:                              # (the mountain's rock, never the cliff's green turf: a sea floor)
+        return CORAL_TREE if r < 0.42 else MOUNTAIN
+    if r < 0.22:
+        return KELP if q < 0.55 else ROCK
+    return MOUNTAIN
+
+
 def wall_fair(face, deep, r, q):          # clipped hedges and a painted wagon here and there, a wood behind, the downs' chalk
     if face:                              # deep in it
         return WAGON if q < 0.06 else BUSH if r < 0.55 else TREE
@@ -799,6 +811,12 @@ BIOMES = {
     # is closed in, which rise into snow by themselves
     "iron": dict(paving=COBBLE, ground=GRASS, clump=(FIR, BUSH), woods=0.08, grain=11, road=COBBLE, coast=DIRT, bridge=PLANKS,
                  light=(BRAZIER, 26), wall=wall_iron, dress=(BRAZIER, BANNER), kit="iron"),
+    # the Reef's: the sea's floor at the lowest tide there ever was, pale seabed in full daylight, weed stranded along every
+    # shore of its trenches; its roads the drowned city's old marble flags (built, so neither neighbour's blend counts them),
+    # lit by lamps of great shells, its causeways over the trenches coral grit; coral standing as trees; crags of grey rock
+    # grown over with coral where it is closed in (the mountain's, never the cliff's green turf)
+    "reef": dict(paving=STONE, ground=SEABED, clump=(CORAL_TREE, CORAL), woods=0.06, grain=10, road=STONE, coast=WRACK,
+                 bridge=CORAL_SAND, light=(SHELL_LAMP, 26), wall=wall_reef, dress=(SHELL_LAMP, COLUMN), kit="reef"),
 }
 
 
@@ -1202,7 +1220,8 @@ LANDS = {
                         plots=(0.55, ((2, lambda s, w, h: P.vineyard(s, w, h, BUSH, TURF, edge=2)), (2, lambda s, w, h: P.hedged(s, w, h, STONE, BUSH)),
                                       (1, lambda s, w, h: P.orchard_plot(s, w, h, MIRROR, STONE, STATUE)))),
                         stamps=((0.14, lambda s: P.ringlet(s, MIRROR, STATUE, 3, 4)), (0.08, lambda s: P.pond(s, WATER, STONE, BUSH, 2.0, 3.4)))),
-        "yards": land("fair", "the ghost train's yards", ground=GRAVEL, patches=((DIRT, 9, 0.30), (DEAD_GRASS, 8, 0.16)),
+        "yards": land("fair", "the ghost train's yards", ground=GRAVEL, patches=((DIRT, 9, 0.30), (TURF, 10, 0.30),
+                                                                                (DEAD_GRASS, 8, 0.16)),
                       clump=(DEAD_TREE, BUSH), woods=0.07, grain=8,
                       loose=((GHOST_CAR, 0.004), (CRATES, 0.002), (DEAD_TREE, 0.002), (LANTERN, 0.001)),
                       plots=(0.35, ((2, lambda s, w, h: P.vineyard(s, w, h, GHOST_CAR, GRAVEL, edge=2)),)),
@@ -1244,6 +1263,42 @@ LANDS = {
         "causeway": land("iron", "the giants' causeway", ground=HEXSTONE, patches=((GRASS, 9, 0.28), (DIRT, 7, 0.08)),
                          clump=(BASALT, BASALT), woods=0.10, grain=8, loose=((ROCK, 0.004), (STANDING_STONE, 0.002)),
                          stamps=((0.18, lambda s: P.outcrop(s, BASALT, 1.8, 3.6)), (0.10, lambda s: P.ringlet(s, STANDING_STONE, None, 3, 4)))),
+    },
+    # The Reef's (plans/mmo-bigger-world-zone-reef.md): the sea's floor at the lowest tide there ever was, a starfish of five
+    # arms of dry seabed round a drowned city, trenches of deep water between them. The drowned city in the middle and down
+    # the south-west arm, its streets' mosaics under the sand, columns and statues standing and fallen, walls of its marble;
+    # the coral forest along the west arm to the Arcanum's border, branching coral for trees on pink grit; the kelp woods
+    # along the east arm, tall weed standing in woods on drifts of stranded wrack; the tide flats down the south-south-east
+    # arm, wet sand and mud with shells and pools everywhere (the Archipelago's own grounds: neither neighbour's), boardwalks
+    # for its roads; the wreck field up the north arm to the Carnival's gate, hulls, anchors, cannon and burst chests on dark
+    # silt. (None of the Carnival's turf or sawdust nor the Arcanum's gloam or glimmer: WorldMapsTest's blend. Floored rows
+    # stand two cells in from their plot's edges, `edge=2`: 9b's finding)
+    "reef": {
+        "city": land("reef", "the drowned city", patches=((MOSAIC, 9, 0.34), (STONE, 7, 0.08), (CORAL_SAND, 8, 0.10)),
+                     clump=(WALL, WALL), woods=0.05, grain=6,
+                     loose=((COLUMN, 0.004), (RUINS, 0.004), (STATUE, 0.0015), (CORAL, 0.002)),
+                     plots=(0.45, ((2, lambda s, w, h: P.colonnade(s, w, h, COLUMN, RUINS, MOSAIC, STATUE)),
+                                   (1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, CORAL, STONE, URN)))),
+                     stamps=((0.20, lambda s: P.wallbit(s, WALL, 3, 6, COLUMN)), (0.10, lambda s: P.cluster(s, (STATUE, COLUMN, RUINS))))),
+        "coral": land("reef", "the coral forest", patches=((CORAL_SAND, 10, 0.42), (WRACK, 8, 0.06)), clump=(CORAL_TREE, CORAL),
+                      woods=0.22, grain=12, loose=((CORAL, 0.005), (ROCK, 0.003), (CORAL_TREE, 0.002)),
+                      stamps=((0.14, lambda s: P.copse(s, CORAL_TREE, CORAL, 2.0, 3.2)),
+                              (0.10, lambda s: P.pond(s, WATER, None, CORAL, 2.0, 3.6, 0.35)),
+                              (0.08, lambda s: P.ringlet(s, CORAL, SHELL_LAMP, 3, 4)))),
+        "kelp": land("reef", "the kelp woods", patches=((WRACK, 9, 0.40), (CORAL_SAND, 7, 0.05)), clump=(KELP, KELP),
+                     woods=0.22, grain=13, loose=((KELP, 0.005), (ROCK, 0.003), (CORAL, 0.002)),
+                     stamps=((0.14, lambda s: P.copse(s, KELP, ROCK, 2.0, 3.0)),
+                             (0.12, lambda s: P.pond(s, WATER, None, KELP, 2.0, 3.8, 0.35)),
+                             (0.06, lambda s: P.outcrop(s, MOUNTAIN, 1.6, 2.8)))),
+        "flats": land("reef", "the tide flats", ground=SAND, patches=((SEABED, 11, 0.24), (MARSH, 9, 0.18), (SHELLS, 7, 0.26)),
+                      woods=0.02, road=PLANKS, loose=((ROCK, 0.003), (CORAL, 0.003), (REEDS, 0.002)),
+                      stamps=((0.50, lambda s: P.pond(s, WATER, None, ROCK, 2.6, 6.0, 0.3)),
+                              (0.10, lambda s: P.pond(s, WATER, None, CORAL, 2.0, 3.6, 0.35)))),
+        "wrecks": land("reef", "the wreck field", patches=((DIRT, 9, 0.24), (WRACK, 8, 0.20)), clump=(ROCK, ROCK),
+                       woods=0.03, grain=8, loose=((WRECK, 0.005), (ROCK, 0.003), (CRATES, 0.002)),
+                       stamps=((0.16, lambda s: P.cluster(s, (WRECK, WRECK, CRATES))),
+                               (0.10, lambda s: P.pond(s, WATER, None, WRECK, 2.0, 3.8, 0.3)),
+                               (0.06, lambda s: P.outcrop(s, MOUNTAIN, 1.6, 2.8)))),
     },
 }
 
@@ -1289,6 +1344,8 @@ MOBS = {
                  pier=("Fluff", 4)),
     "iron": dict(quarry=("KoboldMiner", 5), forge=("RunawayCart", 4), slag=("RustWasp", 5), steeps=("CaveBear", 2),
                  causeway=("RockTroll", 2)),
+    "reef": dict(coral=("Moray", 5), kelp=("SeaUrchin", 5), city=("Pufferfish", 4), wrecks=("Anglerfish", 2),
+                 flats=("GiantClam", 2)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -1340,15 +1397,19 @@ GIVERS = {
                   ("shiro", "springs")),
     "metropolis": (("volta", "town"), ("dax", "town"), ("kodama", "town"), ("juniper", "greenbelt"), ("flux", "reactor"),
                    ("sal", "docks")),
-    # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller is written
-    # with the Reef's, which closes their ring (Escort.ringless until then)
-    "arcanum": (("vellum", "town"), ("ogham", "town"), ("hex", "crystals"), ("phial", "marsh"), ("azimuth", "heights")),
+    # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md): the Arcanum's ring of travellers is
+    # the Reef's (Wobble waits in the Collegium to go home to the Reef, Magister Proteus in Low Water to go home to the
+    # Arcanum), written with the Reef, which closed it, the last
+    "arcanum": (("vellum", "town"), ("ogham", "town"), ("wobble", "town"), ("hex", "crystals"), ("phial", "marsh"),
+                ("azimuth", "heights")),
     # ...and the Carnival's, whose ring of travellers is the Ironpeaks' (Old Ingot waits in the Ringside to go home to the
     # Ironpeaks, Rosin in Anvilgate to go home to the Carnival), written with the Ironpeaks, which closed it
     "carnival": (("calliope", "town"), ("bellamy", "town"), ("ingot", "town"), ("ottokar", "bigtop"), ("mortimer", "yards"),
                  ("floss", "pier")),
     "ironpeaks": (("hulda", "town"), ("gunnar", "town"), ("rosin", "town"), ("mags", "slag"), ("sigge", "steeps"),
                   ("cairn", "causeway")),
+    "reef": (("brine", "town"), ("gorgo", "town"), ("proteus", "town"), ("marram", "kelp"), ("fathom", "wrecks"),
+             ("mudge", "flats")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1944,8 +2005,8 @@ ZONES = {
         ridges=((566, 548, 20), (480, 618, 16), (250, 620, 18)),
         roads=((("city", "north"), (322, 222), (290, 110), ("gate", "north")),
                (("city", "west"), (215, 382), (110, 345), ("gate", "west")),
-               (("city", "east"), (505, 345), (600, 305)),
-               ((600, 305), ("gate", "east"))),
+               (("city", "east"), (505, 345), (560, 225)),
+               ((560, 225), (635, 195), (700, 240), ("gate", "east"))),
         trails=(((360, 288), (396, 298), (422, 324), (432, 360), (422, 396), (396, 422), (360, 432), (324, 422), (298, 396),
                  (288, 360), (298, 324), (324, 298), (360, 288)),                     # round the hub
                 (("city", "south"), (330, 452), (262, 520)),                       # out over an arch to the gardens
@@ -1953,7 +2014,7 @@ ZONES = {
                 ((360, 120), (434, 132), (501, 166), (554, 219), (588, 286), (600, 360), (588, 434), (554, 501), (501, 554),
                  (434, 588), (360, 600), (286, 588), (219, 554), (166, 501), (132, 434), (120, 360), (132, 286), (166, 219),
                  (219, 166), (286, 132), (360, 120)),                              # the ring, round all five shards
-                ((600, 305), (665, 305), (700, 285)),                              # out to the marsh's rim
+                ((600, 305), (650, 300)),                                          # out to the marsh's crack
                 ((554, 219), (630, 150)),                                          # ...its north end
                 ((600, 360), (690, 372)),                                          # ...its east rim
                 ((501, 166), (452, 226), (470, 238)),                              # the north shard's inner corner
@@ -2063,6 +2124,39 @@ ZONES = {
         # in the rock; the Great Lift in the quarry between its two trails, north of the quarry's flooded pit
         wonders=(("sleeping_giant", 282, 44), ("great_lift", 530, 360)),
         rivers=(dict(way=((615, 548), (640, 612), (612, 705)), tile=LAVA, bank=STONE),)),
+    # A starfish (plans/mmo-bigger-world-zone-reef.md): the sea's floor at the lowest tide there ever was, five arms of dry
+    # seabed spreading from the drowned city in the middle, trenches of deep water between them (the sea, flown over), the
+    # tips of four of them joined two by two by causeways of coral grit (the land's bridge). The drowned city round the town
+    # and down the south-west arm; the coral forest along the west arm to the Arcanum's gate, its tip along that border; the
+    # wreck field up the north arm to the Carnival's gate, the Carnival's pier the way to it, its tip along that border; the
+    # kelp woods along the east arm and the tide flats down the south-south-east one, their tips hooked toward each other
+    # and joined; the south-west arm's tip and the west arm's joined the same way. The wide bay between the north and the
+    # west arms is the sea, which the two borders' range stands in
+    "reef": dict(
+        city=(380, 390), ways=("north", "east", "south", "west"), barrier="sea",
+        lobes=(("city", 380, 390, 125),
+               ("wrecks", 408, 337, 489, 188, 80), ("wrecks", 489, 188, 572, 40, 62), ("wrecks", 520, 24, 650, 24, 26),
+               ("coral", 321, 378, 155, 343, 82), ("coral", 155, 343, 40, 320, 62), ("coral", 24, 230, 24, 400, 28),
+               ("coral", 40, 320, 44, 470, 40),
+               ("kelp", 440, 393, 610, 400, 80), ("kelp", 610, 400, 680, 404, 60), ("kelp", 684, 410, 676, 556, 38),
+               ("flats", 404, 445, 474, 600, 80), ("flats", 474, 600, 515, 680, 60), ("flats", 520, 676, 668, 646, 34),
+               ("city", 342, 436, 233, 567, 80), ("city", 233, 567, 150, 667, 60), ("city", 130, 668, 80, 572, 40)),
+        # reefs of rock standing in the arms
+        ridges=((470, 240, 15), (190, 345, 16), (580, 420, 15), (450, 560, 14), (250, 560, 14)),
+        roads=((("city", "north"), (402, 300), (470, 180), (555, 60), ("gate", "north")),
+               (("city", "west"), (250, 372), (130, 342), ("gate", "west"))),
+        trails=(((130, 342), (60, 380), (48, 460), (62, 560)),                 # down the coral forest's tip to its causeway
+                ((62, 560), (100, 640), (180, 640), (260, 530), ("city", "south")),  # ...over it and up the drowned city's arm
+                (("city", "east"), (520, 398), (640, 404), (680, 470), (672, 590)),  # out along the kelp woods to its causeway
+                ((672, 590), (640, 650), (540, 680), (480, 600), (430, 500)),   # ...over it and back up the tide flats
+                ((470, 180), (560, 40), (630, 30)),                            # the wreck field's tip along the border
+                ((402, 300), (500, 250), (530, 150)),                          # ...and its east flank
+                ((520, 398), (610, 360), (700, 350)),                          # the kelp woods' north flank
+                ((540, 680), (450, 700), (410, 640)),                          # the tide flats' south rim
+                ((480, 600), (392, 584)),                                      # ...and their west flank
+                ((250, 372), (200, 300), (150, 272)),                          # the coral forest's north flank
+                ((130, 342), (60, 300), (28, 222))),                           # ...and its tip up the border
+        rivers=()),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -2085,6 +2179,7 @@ GATES = (
     ("metropolis", "arcanum", 255), ("acropolis", "arcanum", 330),
     ("metropolis", "carnival", 483),
     ("shogunate", "ironpeaks", 350), ("ironpeaks", "carnival", 260),
+    ("carnival", "reef", 590), ("arcanum", "reef", 285),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

@@ -648,6 +648,19 @@ Rock Troll, all in `generate_mobs_ironpeaks.py`; plans/mmo-bigger-world-zone-iro
 - **A thing that hovers** (the Rust Wasp) needs its walk to move it, or its strides are one picture twice (the lint's
   "frame 3 is frame 1"): it sways a unit either way with the stride.
 
+**What the Reef's five taught** (2026-12-13: the Moray, the Sea Urchin, the Pufferfish, the Anglerfish and the Giant Clam,
+all in `generate_mobs_reef.py`; plans/mmo-bigger-world-zone-reef.md), on the same kit:
+
+- **A long body lying on the ground reaches the frame's foot head-on**: the Moray's coils, laid at the soles' line with
+  their width under it, came to the frame's bottom edge in every front pose (the lint's FAIL, "being cut off"); its coils
+  sit two units up, which still reads as lying on the ground.
+- **A ball of spines sits on its lowest spines**: the Sea Urchin's ball first stood a unit over the ground with its spines
+  running on under it off the frame's foot; it is raised by its spines' reach, and those pointing down are shorter.
+- **A lure out before a lunge counts against the tile**: the Anglerfish's lure swinging out at its strike, with its glow,
+  reached 29.5 units from its middle; at its strike it hangs over the brow instead.
+- **Anything that moves only in profile walks one picture twice head-on** (the Pufferfish and the Giant Clam, like the Rust
+  Wasp before them): each sways a unit either way with the stride where it faces us.
+
 ## Poses: nobody is still
 
 Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as

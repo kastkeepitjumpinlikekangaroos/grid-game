@@ -944,10 +944,10 @@ object Wildlife {
     private val Green = Seq[Tile](Grass, TallGrass, Moss, LeafLitter, AutumnGrass, RedLeaves, Heather, DeadGrass, Gloam, Glimmer, Turf)
     private val Bloom = Seq[Tile](Flowers, Petals)
     private val Crop = Seq[Tile](Wheat, Furrows, Pumpkins)
-    private val Sandy = Seq[Tile](Sand, Shells, Dune, Ripples)
+    private val Sandy = Seq[Tile](Sand, Shells, Dune, Ripples, Seabed, CoralSand, Wrack)
     private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria, Sawdust, Slag, Needles)
     private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages, Boards,
-      Hexstone)
+      Hexstone, Mosaic)
     private val Snowy = Seq[Tile](Snow, SnowDrift, Ice, CrackedIce)
     private val Wet = Seq[Tile](Marsh, Paddy)
     private val Pond = Seq[Tile](Water, Blackwater)
@@ -1014,6 +1014,14 @@ object Wildlife {
         at(Rabbit, 0.05f, Green), at(Sparrows, 0.06f, Green), at(PaleMoths, 0.04f, Green), at(Eagles, 0.015f, Green, Paved, Bare),
         at(Crows, 0.10f, Bare), at(Pigeons, 0.10f, Paved, Bare), at(Bats, 0.03f, Bare),
         at(Frog, 0.06f, Wet), at(Ducks, 0.10f, Pond), at(Fish, 0.1f, Pond), at(Fish, 0.05f, Deep)),
+      // the Reef's sea floor in full daylight: crabs everywhere on its seabed, the coral's grit and the stranded weed, blue
+      // crabs in its tide flats' mud, gulls over all of it and picking over the drowned city's mosaics and the wrecks'
+      // silt, fish left in its pools, and out in the trenches fins and an albatross (plans/mmo-bigger-world-zone-reef.md)
+      "the reef" -> fauna(Gulls,
+        at(Crab, 0.12f, Sandy), at(Gulls, 0.10f, Sandy), at(SandLizard, 0.03f, Sandy),
+        at(Gulls, 0.10f, Paved, Bare), at(Crab, 0.05f, Paved, Bare),
+        at(BlueCrab, 0.16f, Wet), at(Gulls, 0.04f, Wet),
+        at(Fish, 0.18f, Pond), at(GoldFish, 0.04f, Pond), at(Fish, 0.06f, Deep), at(Fins, 0.02f, Deep), at(Albatrosses, 0.006f, Deep)),
       "the carnival" -> fauna(Gulls,
         at(Rabbit, 0.06f, Green), at(WhiteButterflies, 0.06f, Green), at(Sparrows, 0.06f, Green), at(PaleMoths, 0.03f, Green),
         at(Sparrows, 0.12f, Bare), at(Pigeons, 0.12f, Paved, Bare), at(Gulls, 0.1f, Paved, Sandy), at(Crab, 0.06f, Sandy),

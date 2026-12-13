@@ -18,7 +18,8 @@ class GoldTest {
     }
     for (c <- CharacterDef.all) assertEquals(s"${c.displayName} is no mob", 0, Gold.droppedBy(c.id.id))
     assertEquals(0, Gold.droppedBy(null: CharacterDef))
-    assertEquals("nor an id that is nobody's", 0, Gold.droppedBy(200.toByte))
+    // (an id past the last mob's: 200 was one until the Reef's Anglerfish took it, 2026-12-13)
+    assertEquals("nor an id that is nobody's", 0, Gold.droppedBy(250.toByte))
   }
 
   @Test def aMobThatIsHarderToKillDropsMore(): Unit = {
@@ -52,7 +53,10 @@ class GoldTest {
       9, 7, 6, 28, 35,
       // the Ironpeaks' (plans/mmo-bigger-world-zone-ironpeaks.md): the Kobold Miner, the Rust Wasp, the Runaway Cart, the
       // Cave Bear, the Rock Troll
-      7, 5, 9, 32, 37), mobs.map(Gold.droppedBy))
+      7, 5, 9, 32, 37,
+      // the Reef's (plans/mmo-bigger-world-zone-reef.md): the Moray, the Sea Urchin, the Pufferfish, the Anglerfish, the Giant
+      // Clam
+      7, 5, 7, 33, 36), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -81,8 +85,9 @@ class GoldTest {
     // each moved): Mort's, Hollis's, Quill's, Anselm's, Hester's, Pholus's, Wren's, Graves's, the Elders', Sura's,
     // Altair's, Celeste's, Suzaku's, Shiro's and Juniper's. An escort is 300 a gate since the zones were made four
     // times as wide (2026-12-12; 200 until then). Then the zones added since then, from 84 in their givers' order: the
-    // Arcanum's five (its escort comes with the Reef's), the Carnival's five (its escort came with the Ironpeaks'), the
-    // Ironpeaks' five and the two escorts of the ring it closes with the Carnival, a gate each
+    // Arcanum's five (its escort came with the Reef's), the Carnival's five (its escort came with the Ironpeaks'), the
+    // Ironpeaks' five and the two escorts of the ring it closes with the Carnival, a gate each, and the Reef's five and the
+    // two escorts of the ring it closes with the Arcanum, the last, a gate each
     assertEquals(Seq(350, 400, 750, 680, 570, 220, 600, 480, 680,
       210, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 220, 320, 280, 140, 210, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 180, 140,
@@ -96,7 +101,8 @@ class GoldTest {
       300,
       240, 440, 140, 170, 410,
       220, 280, 420, 390, 180,
-      280, 270, 180, 450, 590, 300, 300), QuestDef.all.map(_.reward))
+      280, 270, 180, 450, 590, 300, 300,
+      280, 210, 180, 460, 580, 300, 300), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {

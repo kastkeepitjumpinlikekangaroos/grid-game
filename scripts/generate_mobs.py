@@ -33,6 +33,7 @@ from generate_mobs_metropolis import MOB_METROPOLIS_DRAW_FUNCTIONS
 from generate_mobs_arcanum import MOB_ARCANUM_DRAW_FUNCTIONS
 from generate_mobs_carnival import MOB_CARNIVAL_DRAW_FUNCTIONS
 from generate_mobs_ironpeaks import MOB_IRONPEAKS_DRAW_FUNCTIONS
+from generate_mobs_reef import MOB_REEF_DRAW_FUNCTIONS
 
 # The world's three rows, each with the first mobs of its three zones, and then each zone's other four
 ROWS = [
@@ -58,6 +59,7 @@ ROWS = [
     ("arcanum", MOB_ARCANUM_DRAW_FUNCTIONS),
     ("carnival", MOB_CARNIVAL_DRAW_FUNCTIONS),
     ("ironpeaks", MOB_IRONPEAKS_DRAW_FUNCTIONS),
+    ("reef", MOB_REEF_DRAW_FUNCTIONS),
 ]
 
 

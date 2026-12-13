@@ -159,19 +159,20 @@ went (`Zone server: status: 2 zone(s), 112 players; ticks ...; CPU 0.21 of 4 cor
   server out of memory exits; its limit is 2Gi now and its request 1Gi (*The local cluster*), which costs
   today's zones nothing they use.
 - **Enough of them that a gate into a closed zone finds a server to open it on at once**: the
-  FleetAutoscaler counts zones (`type: Counter`, key `zones`), eighteen zones' room at least (`minCapacity`:
-  the world's seventeen since the Ironpeaks, 2026-12-13, any of them opened the moment someone walks through a gate
+  FleetAutoscaler counts zones (`type: Counter`, key `zones`), nineteen zones' room at least (`minCapacity`:
+  the world's eighteen since the Reef, 2026-12-13, any of them opened the moment someone walks through a gate
   into it, and a spare for a zone moved off a server that drains), one free beyond whatever is open
   (`bufferSize`: the next copy of a filling zone, which the central server opens on it as that zone's copies
-  pass nine tenths of their seats, and the autoscaler then adds a pod for the one after), twenty-three at most. A gate into a zone that
+  pass nine tenths of their seats, and the autoscaler then adds a pod for the one after), twenty-four at most. A gate into a zone that
   isn't open refuses at its pad when no server has room to open it (CROSSING `NO_ROOM`), and a new pod
   takes the better part of a minute (an image pulled, the JVM, a TLS key, the first word with the central
-  server), so the room is kept ready rather than made on demand. It costs eighteen pods' request whenever the
+  server), so the room is kept ready rather than made on demand. It costs nineteen pods' request whenever the
   world is up, empty or full; a lower `minCapacity` costs less, and makes the first walk into a closed zone
   wait. **The floor is the world's zones and a spare** (`WorldRegistry.MmoZones`, its insides not counted):
   a zone added to the world raises `minCapacity` by one, here and in the kind overlay (*The local cluster*).
-- **`maxCapacity` is what the world holds on Kubernetes**: twenty-three zones, the seventeen and six copies at
-  most (twenty, the fourteen and six, until the Arcanum, twenty-one until the Carnival, twenty-two until the Ironpeaks: each zone added raises it by one with the floor, so the
+- **`maxCapacity` is what the world holds on Kubernetes**: twenty-four zones, the eighteen and six copies at
+  most (twenty, the fourteen and six, until the Arcanum, twenty-one until the Carnival, twenty-two until the Ironpeaks,
+  twenty-three until the Reef: each zone added raises it by one with the floor, so the
   world keeps room for six copies), 600 seats each (design/mmo.md, *How many it holds*, *The world with copies*). The hub refuses at
   the door only when every copy of it is full and the fleet has no room for another. To hold more, raise
   it (and the cluster's nodes for its pods), and the central server's own cap with it if need be (its
@@ -593,17 +594,19 @@ loaded into the node (`kind load docker-image`), never pushed anywhere.
 **The MMO's world on kind** (the overlay, since 2026-11-22): four zone servers of five zones each since
 the Arcanum made the world fifteen (2026-12-12; three of five from the Hollow, 2026-11-27, which held the
 world up to fourteen and a spare; two of five before, the nine and a spare): the `zones` counter's capacity 5,
-the autoscaler held between the world's zones and a spare (eighteen since the Ironpeaks) and twenty, never a fifth pod; and a walk
+the autoscaler held between the world's zones and a spare (nineteen since the Reef) and twenty, never a fifth pod; and a walk
 through a gate crosses from one pod to another (the director opens each zone on the one with the most room, so
 they take turns); a quarter of a core and 512Mi requested each, a laptop's share. The match servers keep the
 other six ports (their autoscaler held to six pods, `maxCapacity` 96: seven, 112, until the fourth zone server
 took a port; eight, 128, before the Hollow), so the ten ports still hold every GameServer; kind maps only the
 ports it was made with, so an eleventh would mean making the cluster again. Twenty zones' room holds the world
-at seventeen and its spare, and two zones more; a twentieth zone would need a fifth pod, and so another port
-taken from the match servers. `kind-up.sh` waits for the four. (Not run when it was written, nor when the
+at eighteen and its spare, and one zone more (a copy, or a building's inside opened beside its town); a twentieth
+zone would need a fifth pod, and so another port taken from the match servers. **Eighteen zones are the whole grid of
+six by three** (the Reef, 2026-12-13, its last cell): the floor of nineteen fits the four pods, with one zone's room
+over for a copy, where a busy world with insides and halls open would want a fifth. `kind-up.sh` waits for the four. (Not run when it was written, nor when the
 Tangle raised the floor to twelve, the Aerie to thirteen, the Shogunate to fourteen, the Metropolis to fifteen
-or the Arcanum to sixteen, nor the Carnival to seventeen, nor the Ironpeaks to eighteen: no Docker on that machine then, and on 2026-12-12
-and 13 the kind cluster on this one was
+or the Arcanum to sixteen, nor the Carnival to seventeen, nor the Ironpeaks to eighteen, nor the Reef to nineteen: no Docker on
+that machine then, and on 2026-12-12 and 13 the kind cluster on this one was
 another session's, not to be touched; the numbers are the groundwork's recipe, plans/mmo-zones-1-groundwork.md.)
 
 Every client comes into kind through Docker's NAT, from one address, which the central server's

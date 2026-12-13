@@ -55,7 +55,8 @@ from generate_maps import (  # noqa: E402
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
     GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
     TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR,
-    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK)
+    SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK,
+    SEABED, CORAL_SAND, WRACK, MOSAIC, CORAL_TREE, KELP, WRECK, SHELL_LAMP)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, GLASS, ENERGY_FIELD, CIRCUIT, TOXIC, PLASMA = 12, 13, 14, 15, 16, 18, 19
@@ -2988,6 +2989,20 @@ WILDS = {
         (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
         (1, lambda s: tower(s, CASTLE, SLATE_ROOF, BANNER, ROCK)),
     ],
+    # the Reef's: a rock pool ringed with coral on the seabed, a ship's hull aground, a glade in a horseshoe of branching
+    # coral lit by a shell lamp, a drowned shrine of columns on its mosaics, what is left of a drowned house, stands of
+    # wrecks, a ring of coral about a lamp, beachcombers' huts of thatch on boards, a camp
+    "reef": [
+        (3, lambda s: lake(s, WATER, SEABED, CORAL)),
+        (2, wreck),
+        (2, lambda s: grove(s, CORAL_TREE, SHELL_LAMP, CORAL_SAND)),
+        (2, lambda s: ruin(s, MARBLE, MOSAIC, COLUMN)),
+        (1, lambda s: shrine(s, MARBLE, SLATE_ROOF, COLUMN, MOSAIC, STATUE)),
+        (1, lambda s: knots(s, WRECK)),
+        (1, lambda s: circle(s, CORAL, SHELL_LAMP, CORAL_SAND)),
+        (1, lambda s: hamlet(s, THATCH, None, PLANKS, (CRATES,), WELL, SHELL_LAMP)),
+        (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
+    ],
 }
 
 
@@ -3640,6 +3655,229 @@ def ironpeaks_rows(c):
 
 
 # ---------------------------------------------------------------------------
+# The Reef
+# ---------------------------------------------------------------------------
+
+REEF_R = 110
+# The beachcombers' rows: five cells deep, a lane seven wide before each row, the shops five to seven across with an alley
+# five wide or a yard seven wide between two (what the tide left, crated, in a yard)
+COMBER_DEEP, COMBER_PITCH = 5, 12
+
+
+def reef():
+    """The Reef's town, Low Water (plans/mmo-bigger-world-zone-reef.md): the forum of the drowned city in the middle of the
+    starfish, lived in again now the sea has gone out, the old marble wall round it and coral standing past it. The four
+    ways in meet in the forum, a square of mosaics with the lawns of its corners gone to coral grit and a coral tree in
+    each, a ring of the old statues at its heart round a lamp of a great shell, and along two of its sides a colonnade of
+    the old columns with stalls under awnings between them. Up the screen to the north-east the counting house, a long
+    hall of marble under red tiles at the foot of the old treasury, a round of marble with no roof, the bank (the
+    Counting House); down the screen to the south-west the diving bell, a round hall of stone under slate like a bell set
+    down on the sand, the tavern (the Diving Bell); to the south-east the beachcombers' rows, small houses along lanes with
+    what the tide left in their yards, one of them the shop (the Beachcomber's); to the north-west the drowned houses lived in
+    again, four marble halls each round a court of mosaics with an old column standing in its corner. Shell lamps light
+    its ways. Laid on the Collegium's plan of quarters (a plan that filled none), in its own stone, buildings and things.
+    Not symmetric: no match is played here."""
+    R = REEF_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3:
+                r = h01(dx + 500, dy + 500, 2901)
+                t = CORAL_TREE if r < 0.3 else KELP if r < 0.55 else CORAL if r < 0.8 else ROCK   # the reef past the wall
+            elif d >= R:
+                t = MARBLE                        # the old wall round the forum
+            elif abs(dx) <= 22 and abs(dy) <= 22:
+                t = MOSAIC                        # the forum
+            elif a <= 4:
+                t = STONE                         # the four ways in, from the gates to the forum
+            elif d > R - 6:
+                t = SEABED                        # the sand under the wall
+            elif d > R - 13:
+                t = STONE                         # the ring road
+            else:
+                t = SEABED                        # sand between the quarters, until something is built
+            c.put(dx, dy, t)
+
+    # the wall's old towers at uneven steps, standing out from it; a pair at each gate with a shell lamp inside each
+    ang, k = 11.0, 0
+    while ang < 360.0:
+        x, y = (R + 3.2) * math.cos(math.radians(ang)), (R + 3.2) * math.sin(math.radians(ang))
+        if min(abs(x), abs(y)) > 17:
+            c.disc(int(round(x)), int(round(y)), 3.0 + h01(k, 2, 2903) * 0.6, MARBLE)
+        ang += 21.0 + h01(k, 1, 2903) * 12.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.disc(ux * (R + 3) - uy * side * 9, uy * (R + 3) + ux * side * 9, 3.6, MARBLE)
+            c.put(ux * (R - 1) - uy * side * 9, uy * (R - 1) + ux * side * 9, SHELL_LAMP)
+    # coral along the sand, a boulder now and then, four and five cells in from the wall
+    for k in range(72):
+        ang = math.radians(360.0 * (k + 0.5) / 72)
+        x, y = int(round((R - 4.6) * math.cos(ang))), int(round((R - 4.6) * math.sin(ang)))
+        if min(abs(x), abs(y)) > 14 and c.get(x, y) == SEABED:
+            c.put(x, y, ROCK if h01(k, 3, 2905) < 0.2 else CORAL)
+
+    reef_forum(c)
+    doors = [reef_beachcombers(c), reef_diving_bell(c), reef_counting_house(c)]
+    reef_drowned_houses(c)
+    # shell lamps along the ways in, either side by turns
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(30, 92, 14)):
+            side = 1 if k % 2 == 0 else -1
+            x, y = ux * d - uy * side * 6, uy * d + ux * side * 6
+            if c.get(x, y) == SEABED:
+                c.put(x, y, SHELL_LAMP)
+
+    # where the ground is still bare for eleven cells each way, a coral tree (now and then a statue, or a shell lamp), on a
+    # round of the coral grit where it is paving
+    bare = (STONE, SEABED)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2907) * 3), gy + int(h01(gx + 500, gy + 500, 2909) * 3)
+            d = math.hypot(x, y)
+            if d < 30 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2911)
+                if c.get(x, y) == STONE:
+                    c.disc(x, y, 2.6, CORAL_SAND)
+                c.put(x, y, SHELL_LAMP if r < 0.15 else STATUE if r < 0.3 else CORAL_TREE)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(15 * math.cos(ang))), int(round(15 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Reef", "reef", R, c, CORAL_TREE, spawn_at, doors=doors)
+
+
+def reef_forum(c):
+    """The forum, in the middle: a square of mosaics (laid by the town's first pass), a bed of coral grit in each of its
+    corners with a coral tree in it, a ring of six of the old statues at its heart round a lamp of a great shell, and a
+    colonnade along its north and west sides, the old columns four cells apart with a stall under its awning between every
+    other two (none in a way in)."""
+    for (sx, sy) in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        x0, y0, w, h = quarter(sx, sy, 9, 9, 11, 11)
+        c.rect(x0, y0, w, h, CORAL_SAND)
+        c.put(sx * 14, sy * 14, CORAL_TREE)
+    c.put(0, 0, SHELL_LAMP)
+    c.ring_of(0, 0, 6, 6, STATUE, turn=math.radians(30))
+    for i, k in enumerate((8, 12, 16, 20)):
+        thing = COLUMN if i % 2 == 0 else STALL
+        for s_ in (-1, 1):
+            c.put(s_ * k, -23, thing)
+            c.put(-23, s_ * k, thing)
+
+
+def reef_counting_house(c):
+    """The counting house, up the screen to the north-east: the old treasury, a round of marble with no roof, its fallen
+    stones lying round its foot, and at its foot a long hall of marble under red tiles along x, the bank (the Counting
+    House), its door in the hall's face toward the middle of the town; east of it the harbour hall, a hall along x with two
+    wings running south round a court open toward the camera, crates in the court. Returns the bank's door."""
+    treasury = [(x, y) for y in range(-56, -39) for x in range(38, 55) if math.hypot(x - 46, y + 48) <= 7.2]
+    c.mass(treasury, MARBLE)
+    for k in range(7):
+        ang = math.radians(150 + 40 * k)
+        x, y = int(round(46 + 11 * math.cos(ang))), int(round(-48 + 11 * math.sin(ang)))
+        if -36 > y:
+            c.put(x, y, RUINS)
+    c.building(32, -35, 28, 7, MARBLE, ROOF)
+    harbour = {(x, y) for y in range(-44, -38) for x in range(64, 85)}
+    for (x0, x1) in ((64, 69), (79, 84)):
+        harbour |= {(x, y) for y in range(-38, -21) for x in range(x0, x1 + 1)}
+    c.mass(harbour, HALL, ROOF)
+    c.put(74, -30, CRATES)
+    return door(c, "bank", 44, -28, "s", SHELL_LAMP)
+
+
+def reef_diving_bell(c):
+    """The diving bell, down the screen to the south-west: a round hall of stone under slate set down on the sand like the
+    bell it is named for, the tavern (the Diving Bell), its door in its face toward the camera; beside it the divers'
+    sheds, a hall along x with a wing running south from its west end, a stack of the old diving helmets' crates in the
+    yard. Returns the tavern's door."""
+    bell = {(x, y) for y in range(28, 54) for x in range(-66, -38) if math.hypot(x + 52, y - 41) <= 12.5}
+    c.mass(bell, HALL, SLATE_ROOF)
+    sheds = {(x, y) for y in range(28, 34) for x in range(-86, -69)}
+    sheds |= {(x, y) for y in range(34, 45) for x in range(-86, -80)}
+    c.mass(sheds, HOUSE, ROOF)
+    c.put(-80, 40, CRATES)
+    c.put(-80, 39, BARREL)
+    # the divers' houses in two rows below it, toward the ring road
+    for j, front in enumerate((70, 82)):
+        reef_row(c, front, 7 + j, sx=-1, yard_thing=CORAL_TREE)
+    return door(c, "tavern", -53, 54, "s", SHELL_LAMP)
+
+
+def reef_row(c, front, salt, sx=1, yard_thing=CRATES):
+    """A row of small houses along x, their front walls (their +y faces, which the camera sees) on the row `front` and
+    COMBER_DEEP back from it: houses of timber under red tiles five to seven across, from twelve cells off the south way
+    (east of it, or with `sx` -1 west) to as far as the ring road lets the row's far corner go, an alley five wide or a yard
+    seven wide between two (`yard_thing` in a yard: crates of what the tide left); a shell lamp in the lane at every other alley's mouth,
+    against the house before it. Returns the houses, (x0, y0, w, h), x0 their low x."""
+    R = REEF_R
+    y0 = front - COMBER_DEEP + 1
+    far = int(math.sqrt(max(0.0, (R - 16) ** 2 - (front + 1) ** 2)))
+    x = 12 + int(h01(front + 500, salt, 2921) * 3)
+    houses = []
+    k = 0
+
+    def at(x, w):
+        return x if sx > 0 else -(x + w - 1)
+
+    while True:
+        w = 5 + int(h01(x + 500, front + 500, 2923 + salt) * 3)
+        if x + w - 1 > far:
+            break
+        c.building(at(x, w), y0, w, COMBER_DEEP, HOUSE, ROOF)
+        houses.append((at(x, w), y0, w, COMBER_DEEP))
+        yard = h01(x + 500, front + 500, 2925 + salt) < 0.35
+        gap = 7 if yard else 5
+        if yard and x + w + gap + 4 <= far:
+            c.put(at(x + w + 3, 1), y0 + COMBER_DEEP // 2, yard_thing)
+        elif k % 2 == 0 and x + w + gap + 4 <= far:
+            c.put(at(x + w - 1 if sx > 0 else x, 1), front + 1, SHELL_LAMP)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def reef_beachcombers(c):
+    """The beachcombers' rows, down the screen to the south-east: rows of small houses along lanes seven wide, from the
+    forum down to the ring road, what the tide left sold from them. The shop (the Beachcomber's) is the middle house of the
+    second row down, its door in the middle of its front. Returns the shop's door."""
+    shop = None
+    for j in range(6):
+        front = 30 + COMBER_PITCH * j
+        if front + 1 > REEF_R - 22:
+            break
+        houses = reef_row(c, front, j)
+        if j == 1 and houses:
+            x0, y0, w, h = houses[len(houses) // 2]
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", SHELL_LAMP)
+    return shop
+
+
+def reef_drowned_houses(c):
+    """The drowned houses, up the screen to the north-west: four halls of the old city's marble, roofed again in red tiles,
+    each an L round a court of mosaics open toward the camera and the streets five wide between them, an old column
+    standing in the court's corner against both its walls."""
+    for (ux, uy) in ((-66, -66), (-44, -66), (-66, -44), (-44, -44)):
+        hall = {(x, y) for y in range(uy, uy + 6) for x in range(ux, ux + 17)}
+        hall |= {(x, y) for y in range(uy + 6, uy + 17) for x in range(ux, ux + 6)}
+        c.rect(ux + 6, uy + 6, 11, 11, MOSAIC)
+        c.mass(hall, MARBLE, ROOF)
+        c.put(ux + 6, uy + 6, COLUMN)
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
@@ -3672,15 +3910,15 @@ def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, arcanum, "
-                                            "carnival, ironpeaks, wilds (default: all)")
+                                            "carnival, ironpeaks, reef, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
     what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival",
-                         "ironpeaks", "wilds"]
+                         "ironpeaks", "reef", "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
                        ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis), ("arcanum", arcanum),
-                       ("carnival", carnival), ("ironpeaks", ironpeaks)):
+                       ("carnival", carnival), ("ironpeaks", ironpeaks), ("reef", reef)):
         if name not in what:
             continue
         p = make()
@@ -3698,7 +3936,7 @@ def main():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
                       "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT, "arcane": GLOAM,
-                      "fair": TURF, "iron": GRASS}[biome]
+                      "fair": TURF, "iron": GRASS, "reef": SEABED}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

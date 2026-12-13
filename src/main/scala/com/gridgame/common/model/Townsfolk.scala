@@ -113,7 +113,12 @@ object Townsfolk {
     // Puppeteer and the Shapeshifter are the Arcanum's too, the Musician, the Chef and the Rogue the Shogunate's); and the
     // Ironpeaks', the smiths, the stone folk and the beasts of the high places: the earthshaker, the golem, the cyclops,
     // the smith, the runesmith, the warden, and the wolf and the bear who strike from beside (the Earthshaker, the
-    // Blacksmith and the Runesmith are the Cinderlands' too, the Blacksmith the Citadel's, the Colony's and the Shogunate's)
+    // Blacksmith and the Runesmith are the Cinderlands' too, the Blacksmith the Citadel's, the Colony's and the Shogunate's);
+    // and the Reef's, the sea's people left on its floor: the kraken, the jellyfish, the pirate, the tidecaller, the
+    // serpent, the alchemist, the musician, and the shark who strikes from beside (the Pirate and the Tidecaller are the
+    // Archipelago's too, the Serpent the Tangle's, the Alchemist the Archipelago's, the Cinderlands' and the Arcanum's, the
+    // Musician the Archipelago's, the Acropolis's, the Shogunate's and the Carnival's; the Kraken, the Shark and the
+    // Jellyfish no town's until now)
     "hollow" -> Seq(Vampire, Dullahan, Deathknight, SkeletonKing, Lich, Reaper, Shade, Poltergeist),
     "tangle" -> Seq(Mudslinger, Hydra, Serpent, Chameleon, Gorilla, Mantis, Spider, Beetle),
     "aerie" -> Seq(Stormcaller, Cloudrunner, Windwalker, Valkyrie, Griffin, Harpy, Hawk, Raptor),
@@ -121,7 +126,8 @@ object Townsfolk {
     "metropolis" -> Seq(Tesla, Glitcher, Photon, Graviton, Nanoswarm, Chronomancer, Voidwalker, Shapeshifter),
     "arcanum" -> Seq(Warlock, Enchantress, Runesmith, Alchemist, Puppeteer, Astronomer, Chronomancer, Shapeshifter),
     "carnival" -> Seq(Jester, Gambler, Puppeteer, Bard, Musician, Shapeshifter, Chef, Rogue),
-    "ironpeaks" -> Seq(Earthshaker, Golem, Cyclops, Blacksmith, Runesmith, Fenrir, Warden, Bear)
+    "ironpeaks" -> Seq(Earthshaker, Golem, Cyclops, Blacksmith, Runesmith, Fenrir, Warden, Bear),
+    "reef" -> Seq(Kraken, Shark, Jellyfish, Pirate, Tidecaller, Serpent, Alchemist, Musician)
   )
 
   // Who is about each kind of building (design/mmo.md, *Buildings*), whichever town it stands in: a

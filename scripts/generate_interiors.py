@@ -62,7 +62,7 @@ from generate_maps import (  # noqa: E402
     HOUSE, HALL, THATCH, CASTLE, MARBLE, STALL, CRATES, STATUE, BANNER, LAMP, COLUMN, LANTERN,
     BRAZIER, PYLON, URN,
     THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP,
-    SHOJI, STONE_LANTERN, TOWER_WALL, RUNE_STONE, STAR_PAVING, FESTOON)
+    SHOJI, STONE_LANTERN, TOWER_WALL, RUNE_STONE, STAR_PAVING, FESTOON, MOSAIC, SHELL_LAMP)
 from map_audit import WALKABLE  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,7 +71,7 @@ METAL, ENERGY_FIELD, CIRCUIT = 13, 15, 16
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
          "hollow", "tangle", "aerie", "shogunate", "metropolis",     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
-         "arcanum", "carnival", "ironpeaks")
+         "arcanum", "carnival", "ironpeaks", "reef")
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -94,6 +94,7 @@ TITLES = {
     "arcanum_shop": "The Apothecary", "arcanum_tavern": "The Spilt Inkwell", "arcanum_bank": "The Vault Below",
     "carnival_shop": "The Prize Booth", "carnival_tavern": "The Greasepaint", "carnival_bank": "The Box Office",
     "ironpeaks_shop": "The Ironmonger's", "ironpeaks_tavern": "The Hammer and Horn", "ironpeaks_bank": "The Strongroom",
+    "reef_shop": "The Beachcomber's", "reef_tavern": "The Diving Bell", "reef_bank": "The Counting House",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -105,7 +106,7 @@ BACKGROUND = "indoors"     # what the game draws past an inside's walls (and gra
 # bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf. A town built in two halves
 # (WorldRegistry.MmoZonesAwaitingSights: plans/mmo-bigger-world-8-zones.md) has its keepers written with its second: until
 # then its shop and its tavern stand empty (the Arcanum's between rows 8a and 8b, 2026-12-12; the Carnival's between 9a
-# and 9b, the same day; the Ironpeaks' between 10a and 10b, 2026-12-13).
+# and 9b, the same day; the Ironpeaks' between 10a and 10b, 2026-12-13; the Reef's from 11a, the same day, until 11b).
 KEEPERS = {
     "shop": {
         "tundra": "grizzle", "wildwood": "burdock", "archipelago": "finn", "necropolis": "rattles",
@@ -272,6 +273,10 @@ THEMES = {
     # flagstones, braziers for lamps)
     "ironpeaks":   dict(wall=dict(tavern=HOUSE, shop=HALL, bank=HALL),
                         floor=dict(tavern=FLOORBOARDS, shop=STONE, bank=STONE), light=BRAZIER),
+    # (the Reef's: the diving bell's stone round on boards, the beachcomber's timber on boards, the counting house the old
+    # city's marble on its mosaics, shell lamps)
+    "reef":        dict(wall=dict(tavern=HALL, shop=HOUSE, bank=MARBLE),
+                        floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=MOSAIC), light=SHELL_LAMP),
 }
 
 def interior(town, building):

@@ -82,5 +82,8 @@ MOBS = [
     # ...the Ironpeaks
     ("KoboldMiner", "mob_kobold_miner"), ("RustWasp", "mob_rust_wasp"), ("RunawayCart", "mob_runaway_cart"),
     ("CaveBear", "mob_cave_bear"), ("RockTroll", "mob_rock_troll"),
+    # ...the Reef
+    ("Moray", "mob_moray"), ("SeaUrchin", "mob_sea_urchin"), ("Pufferfish", "mob_pufferfish"),
+    ("Anglerfish", "mob_anglerfish"), ("GiantClam", "mob_giant_clam"),
 ]
 ROSTER = ROSTER + MOBS

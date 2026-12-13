@@ -7,7 +7,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 |---|---|---|---|
 | tiles | `python3 scripts/generate_tiles.py` → `sprites/tiles.png` (ten seconds) | `python3 scripts/tile_gallery.py /tmp/tilegallery`; `python3 scripts/cliff_art.py /tmp/cliffs` (the rock that stands in masses: every piece, and a mass of each) | below |
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
-| the MMO's world | `python3 scripts/generate_realm.py` → its zones (seventeen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
+| the MMO's world | `python3 scripts/generate_realm.py` → its zones (eighteen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (45, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
 | the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-four wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy-five mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
@@ -985,11 +985,11 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 ## The MMO's world
 
 `scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 17,340 cells by 8,700,
-seventeen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
+eighteen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
 scale*, below; a zone's layout is still written in the cells of a block 720 across), six columns
 by three rows since the Carnival began a sixth east of the Metropolis, 2026-12-12 (every cell of the five a zone since the
-Arcanum took the one south of the Metropolis, the same day; the sixth's north cell the Ironpeaks since 2026-12-13, its south
-cell the sea until the Reef: a grid that grows as zones are added, a cell of it
+Arcanum took the one south of the Metropolis, the same day; the sixth's north cell the Ironpeaks and its south cell the Reef
+since 2026-12-13, so every cell of the grid is a zone: a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. It
@@ -1291,10 +1291,10 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
   `the_colony.json`'s deck and ten cells of its open space. A change to a large map's generator
   changes its region here too, next time this is run.
-- **Ten are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
+- **Eleven are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
   the middle of what is being built, and the few shapes a town is made of: `rect`, `building`,
   `mass`, `frame`, `disc`, `blob`, `arc`, `ring_of`, `grid_of`), of the town's tiles (*Tile Sprites*,
-  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()`, `arcanum()`, `carnival()` and `ironpeaks()` (design/mmo.md, *The world*,
+  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()`, `arcanum()`, `carnival()`, `ironpeaks()` and `reef()` (design/mmo.md, *The world*,
   says what is in each).
   What the building of them taught:
   - **A building is a ring of its walls round a core of its roof** (`Canvas.building`, or `mass` for

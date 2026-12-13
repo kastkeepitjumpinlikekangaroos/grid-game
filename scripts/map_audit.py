@@ -171,7 +171,8 @@ WALKABLE = {0, 2, 3, 6, 8, 9, 13, 14, 16, 20, 21, 22, 23, 27, 30, 33, 40, 42, 45
             131,                                          # ...the Metropolis's asphalt
             140, 141, 145,                                # ...the Arcanum's gloam, its glimmer, its pages
             148, 149, 150,                                # ...the Carnival's turf, its sawdust, its boards
-            156, 157, 159}                                # ...the Ironpeaks' slag, its needles, its hexstone
+            156, 157, 159,                                # ...the Ironpeaks' slag, its needles, its hexstone
+            164, 165, 166, 167}                           # ...the Reef's seabed, its coral grit, its weed, its mosaics
 # Flat and uncrossable, but a shot flies over it (Tile.stopsProjectiles): water, deep water, lava, the
 # Tangle's black water, the Aerie's sea of cloud, the Metropolis's coolant, the Arcanum's aether
 POOLS = {1, 7, 10, 115, 118, 138, 142}
@@ -780,7 +781,7 @@ COUNTERS = (102, 65)                        # what a shop's keeper stands behind
 TALK_CELLS = 4                              # how near a keeper a player stands to buy (Quest.TalkCells)
 # The zones of the world (WorldRegistry.MmoZones), each with its town's buildings and its wonders' adventures
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
-         "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival", "ironpeaks")
+         "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival", "ironpeaks", "reef")
 ADVENTURE_PAD = 56                          # an adventure's door, at its wonder and in its hall: the gates' rune floor
 
 
@@ -986,8 +987,8 @@ KEPT = ("shop", "tavern")                   # the buildings someone keeps (a ban
 # still to come: their shops and taverns stand empty until then (WorldRegistry.MmoZonesAwaitingSights, which
 # WorldMapsTest holds the maps to; plans/mmo-bigger-world-8-zones.md). Empty while every town is whole (the Arcanum's was
 # here between rows 8a and 8b, 2026-12-12; the Carnival's between rows 9a and 9b, the same day; the Ironpeaks' between rows
-# 10a and 10b, 2026-12-13)
-AWAITING_SIGHTS = set()
+# 10a and 10b, 2026-12-13; the Reef's from row 11a, the same day, until 11b)
+AWAITING_SIGHTS = {"reef"}
 
 
 def _keeper_problems(building, rows, spawns, seen, npcs, town=None):

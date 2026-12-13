@@ -10,8 +10,9 @@ it is **zones joined by gates** (nine, ten since the Hollow came west of the Nec
 2026-11-27, eleven since the Tangle came south of it and twelve since the Aerie came north of it, the same
 day, thirteen since the Shogunate came east of the Archipelago, the next, fourteen since the Metropolis came
 south of it, the same day, fifteen since the Arcanum came into the grid's empty cell south of that, 2026-12-12, and
-sixteen since the Carnival came east of the Metropolis, a sixth column's first, the same day, and seventeen since the
-Ironpeaks came north of it, east of the Shogunate, 2026-12-13),
+sixteen since the Carnival came east of the Metropolis, a sixth column's first, the same day, seventeen since the
+Ironpeaks came north of it, east of the Shogunate, 2026-12-13, and eighteen since the Reef came south of it, east of the
+Arcanum, the same day: every cell of the grid a zone),
 each played on a zone server of its own (*Cut into zones*,
 *Crossing*): a player walks from one into the next through a gatehouse, carrying everything they have;
 and a zone that fills has **copies** opened beside it, each a world of its own on a server of its own
@@ -52,16 +53,16 @@ in waves. A match is told as it always was: none of this is a match's.
 
 17,340 cells by 8,700 (14,460 until the Carnival began a sixth column), made by `scripts/generate_realm.py` (scripts/CLAUDE.md,
 *The MMO's world*) and written as its zones, a map each (*Cut into zones*): no map is all of it.
-Seventeen zones on a grid of blocks 2,880 cells across (**four times as wide as they were until
+Eighteen zones on a grid of blocks 2,880 cells across (**four times as wide as they were until
 2026-12-11**, when a block was 720 and the world 3,660 by 2,220: *Four times as wide*, below), six columns by three rows (the nine
 on three by three, west of them the Aerie, the Hollow and the Tangle, east of them the Shogunate, the
 Metropolis and the Arcanum, and east of the Metropolis the Carnival, a sixth column's middle, the Ironpeaks north of it
-and its south cell the sea until the Reef comes: a grid that grows, a cell of it left empty until its zone comes, *The
-grid*, below), **each a
+and the Reef south of it: a grid that grows, a cell of it left empty until its zone comes, every cell a zone since the
+Reef, *The grid*, below), **each a
 shape of its own** (a hook of land round a frozen bay, a ring of country round a lake, islands, a pinwheel of
 valleys, a delta, a spiral of peaks in a sea of cloud, a fan of peninsulas under a mountain, a grid of straight-edged
 city blocks on canals, a disc broken into shards over chasms of aether, a horseshoe of downs round a bay with a pier
-across it), its region (the ground of a theme of characters, its town) somewhere in it and not always
+across it, a staircase of terraces, a starfish of dry sea floor round a drowned city), its region (the ground of a theme of characters, its town) somewhere in it and not always
 in the middle, its wilds several lands that look nothing like one another, and whatever of its block
 is not its ground the sea (the Aerie's of cloud) or the range that closes it in. A border runs between every two blocks, with
 a gatehouse at the end of a long pass where the road between them crosses it, and the sea lies all
@@ -75,7 +76,7 @@ is drawn from the zones laid out by that.
 |---|---|---|---|---|---|---|
 | **north** | The Aerie (`clouds`) | The Tundra (`snow`) | The Wildwood (`sky`) | The Archipelago (`sea`) | The Shogunate (`blossom`) | The Ironpeaks (`ironpeaks`) |
 | **middle** | The Hollow (`dusk`) | The Necropolis (`night`) | **The Citadel** (the hub, `sky`) | The Colony (`space`) | The Metropolis (`cityscape`) | The Carnival (`carnival`) |
-| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) | The Arcanum (`arcane`) | the sea (the Reef to come) |
+| **south** | The Tangle (`jungle`) | The Cinderlands (`volcano`) | The Dunes (`desert`) | The Acropolis (`sky`) | The Arcanum (`arcane`) | The Reef (`reef`) |
 
 - **Six are the large maps' own arenas**, made by the same generators, each with a rim of its own
   border round it (the forest, the sea, the pines, the moat of lava, the cemetery's wall, the
@@ -200,6 +201,21 @@ is drawn from the zones laid out by that.
     miners' rows**, cottages under thatch with crates of ore between them. (Laid on the Ringside's plan of quarters, in
     its own wall, buildings and things: half a zone's first; its shopkeeper, its barkeep and its shop's pet come with its
     second, *Shops*.)
+  - **The Reef** (2026-12-13, plans/mmo-bigger-world-zone-reef.md) is the sea's people's, left on its floor (the Kraken's,
+    the Jellyfish's, the Pirate's, the Tidecaller's, the Serpent's, the Alchemist's, the Musician's, and the Shark's, its
+    one who strikes from beside): **Low Water**, the forum of the drowned city in the middle of the starfish lived in
+    again now the sea has gone out, the old marble wall round it with its towers, coral standing past it, shell lamps
+    along its ways. Its ways meet in **the forum**, a square of mosaics, beds of coral grit in its corners with a coral
+    tree in each, a ring of the old statues at its heart round a lamp of a great shell, and a colonnade of the old columns
+    with stalls under awnings between them along its north and west sides. Up the screen to the north-east **the
+    counting house**, a long hall of marble under red tiles at the foot of the old treasury (a round of marble with no
+    roof, its fallen stones round it), the bank (the Counting House), and the harbour hall beside it. Down the screen to
+    the south-west **the diving bell**, a round hall of stone under slate set on the sand like the bell it is named for,
+    the tavern (the Diving Bell), the divers' sheds beside it and their houses in rows below. To the south-east **the
+    beachcombers' rows**, small houses along lanes with crates of what the tide left in their yards, one of them the shop
+    (the Beachcomber's). To the north-west **the drowned houses**, four marble halls roofed again in red tiles round courts
+    of mosaics, an old column standing in each. (Laid on the Collegium's plan of quarters, in its own stone, buildings and
+    things: half a zone's first; its shopkeeper, its barkeep and its shop's pet come with its second, *Shops*.)
 - **A region is entered by its ways in**: a way nine cells wide through its rim on each side its
   zone's layout says (`ways`: three or four of them; seven planks over the Archipelago's sea and the
   Tangle's lagoon, a deck seven wide over the Colony's open space, a drawbridge over the Citadel's moat,
@@ -229,9 +245,10 @@ is drawn from the zones laid out by that.
   | The Hollow | two hollows and the gorge between them: a ridge of maples and crags across its middle, the road and the river through it together; north of it the town's pumpkin fields (running on down the border with the Necropolis) and the russet wood, south of it the moors round a tarn and the manor grounds, the briars down the west side by the hill path round the ridge; the sea west | north-east, in its fields |
   | The Shogunate | a folding fan: the town at its pivot, south-west of the middle, under the mountain that fills the block's south-west corner (the range one mass there behind a fringe of bamboo, rising in levels to snow, gullies of bamboo and pine in it), and four long peninsulas spreading from it into the sea, an inlet between each two: the bamboo forest north, the paddies north-east and on round the north coast, the shrine steps east, the hot springs south-east under the southern crags; at their tips a trail goes from one to the next over three long red bridges, the zone's own sight and its own fight (each tip has a horn of land toward the next one's, so a bridge is fifty to ninety cells, a bridge's length, where the inlet behind it is three hundred wide); the blossom groves round the town; the sea north and east, and south the Metropolis, across a border | at the pivot, under the mountain |
   | The Metropolis | a grid of straight-edged blocks on canals, the one zone laid out square (`straight`): seven columns of blocks by seven rows (three by three until the zone was made four times as wide: a block and a canal are the size they were, three to four hundred cells and forty, and there are forty-nine blocks where there were nine), the strip the nine in the middle, the town in the middle one of those, the stacks the two west columns from the strip's row down, the green belt the two north rows west of the reactor park, the reactor park the two east columns down to the strip's last row, the docks the two south rows east of the stacks; each block's edge a quay of steel exactly three cells wide, the canals between them forty wide and the sea round them, every way across a canal a bridge square to it; a street down every column and across three of the rows, straight, turning square at their corners; the sea east and south | in the middle block |
-  | The Arcanum | a shattered disc: a round country broken into five great shards drifted a little apart from the hub they broke from, the town on the hub, chasms of glowing aether between them (the zone's sea, flown over as water is) and every way over a chasm an arch of old flagstones; each shard a curved slab of two arcs about the hub with a crack of aether in from its rim, a ring of trail round all five a little past their middles bridging each chasm between two, the hub and the north shard the rune fields, the library's ruins on the west-north-west shard by the Acropolis's gate, the alembic marsh east-north-east where the Reef's gate will be, the observatory heights and the crystal gardens south on the world's edge | in the middle, on the hub |
-  | The Carnival | a horseshoe round a bay: one long curve of seaside downs open to the sea on the east, its back down the west by the Metropolis's border and its two arms along the north and the south, the bay between them; a pier of boards a hundred and sixty cells wide running out into the bay from the town and turning toward the south arm's tip, a strait between (the way on to the Reef's gate will cross it); the midway down the back round the town, the big top grounds in the north-west corner and along the north arm's west half, the hall of mirrors' gardens along its east half with a maze of hedges standing in them, the ghost train's yards along the south arm with a hill over its tunnel and ponds in its hollows, the pier; a boating lake in the midway, a wood and a pond in the big top grounds | on the back's inner shore, at the pier's head |
+  | The Arcanum | a shattered disc: a round country broken into five great shards drifted a little apart from the hub they broke from, the town on the hub, chasms of glowing aether between them (the zone's sea, flown over as water is) and every way over a chasm an arch of old flagstones; each shard a curved slab of two arcs about the hub with a crack of aether in from its rim, a ring of trail round all five a little past their middles bridging each chasm between two, the hub and the north shard the rune fields, the library's ruins on the west-north-west shard by the Acropolis's gate, the alembic marsh east-north-east, its east road to the Reef's gate swung up through it to its north end and down its outer rim (2026-12-13), the observatory heights and the crystal gardens south on the world's edge | in the middle, on the hub |
+  | The Carnival | a horseshoe round a bay: one long curve of seaside downs open to the sea on the east, its back down the west by the Metropolis's border and its two arms along the north and the south, the bay between them; a pier of boards a hundred and sixty cells wide running out into the bay from the town and turning toward the south arm's tip, a strait between, which the road on to the Reef's gate crosses (2026-12-13); the midway down the back round the town, the big top grounds in the north-west corner and along the north arm's west half, the hall of mirrors' gardens along its east half with a maze of hedges standing in them, the ghost train's yards along the south arm with a hill over its tunnel and ponds in its hollows (turf trodden among their sidings since the Reef came south of them), the pier; a boating lake in the midway, a wood and a pond in the big top grounds | on the back's inner shore, at the pier's head |
   | The Ironpeaks | a staircase: three broad terraces stepping up from the Carnival's border on the south to a snowy peak in the north-east corner, a wall of mountain between each two that the road and the trails cross by cuts; the lowest terrace along the Carnival's border (the slag heaps west, the forge vale east round the town, which stands at the foot of the second, a sluice of lava down the vale's east end), the middle one from the Shogunate's border (the pine steeps west by its gate, the quarry east, its flooded pit), the highest back from both borders (the giants' causeway, stands of basalt in it); the road comes up from the Carnival's gate across the lowest terrace to the town, swung east into the vale and back, and on up through the wall by a cut and west along the middle terrace to the Shogunate's gate; a crag standing in each terrace, a quench pool and a tarn | on the lowest terrace's north edge, at the foot of the second |
+  | The Reef | a starfish: five arms of dry sea floor spreading from a drowned city in the middle, trenches of deep water between them (the sea, flown over), the tips of four of them joined two by two by causeways of coral grit; the drowned city round the town and down the south-west arm, the coral forest along the west arm, its tip along the Arcanum's border by its gate, the wreck field up the north arm to the Carnival's gate, the Carnival's pier the way to it, the kelp woods along the east arm and the tide flats down the south-south-east one, their tips hooked toward each other and joined, the south-west's and the west's the same; a wide bay of the sea between the north and the west arms; a reef of rock standing in each arm | in the middle, on the drowned city |
   | The Aerie | a spiral: the town on the summit in the middle, and one arm of ridge leaving it north as a causeway and going round it nearly twice (once, until the zone was made four times as wide: the arm is three hundred cells wide, about what it was, and goes on): the first winding west, south and east and stopping short of the causeway (the star court, then the eyries), a causeway out from its end to the second, which goes north, west, south and east again (the windswept steps, then the high meadows), and outside that, south and east, a third arc of the meadows with both its gates off it; a moat of cloud fifty cells wide, more or less, between each winding and the next all the way (flown over, as water is: each shoots at the next across it); four islands of dark slate in a chain across the north-east, a bridge from each to the next and one back to the second winding (the storm fields); both roads leave the town straight over the three moats by a short bridge each, the trail goes the long way round; the cloud west and north, all round the world's edge | on the summit, in the middle |
 
   Each is **larger than it was**: its block was 720 cells across from 2026-11-26, where it had been 480
@@ -271,6 +288,7 @@ is drawn from the zones laid out by that.
   | The Arcanum | the rune fields (violet grass with motes of light in it, standing stones in long alignments over it and rune stones lit among them, rings of stones), the library's ruins (flagstones blown with pages through the grass, colonnades, lengths of wall, shelves of books standing and fallen), the crystal gardens (crystal grown in clumps and in beds, pools of aether), the alembic marsh (wet ground and pools in reeds, alchemists' glassware and cauldrons lit among them, dead trees), the observatory heights (gravel and paving, crags, the stargazers' brass, courts of star paving) |
   | The Carnival | the midway (the path strewn with golden sawdust and straw, turf trodden through it, game booths under striped awnings in long rows along lanes, festoons of lanterns), the big top grounds (turf and trodden earth, tents and painted wagons in camps, wagons in rings round fires, haystacks, a wood), the hall of mirrors' gardens (lawns and paving, clipped hedges in rows and round lawns, tall mirrors in gilt frames, statues, the maze of hedges), the ghost train's yards (gravel and bare earth with dead grass, the ghost train's cars in sidings and loose, sheds, dead trees, lanterns, ponds), the pier (boards over the water, booths in rows along it, festoons, crates) |
   | The Ironpeaks | the quarry (bare earth and pale bedrock in drifts, stacks of cut stone and derricks in rows, crags it is cutting into, its flooded pit), the forge vale (cobbles and slag lit by forges, anvils and forges in the smiths' yards, lengths of wall, a pool of lava here and there and the sluice), the slag heaps (near-black clinker and bare earth, rusted scrap in heaps, quench pools ringed with it, heaps of the mountain's spoil, dead trees), the pine steeps (thin grass under drifts of fallen needles, woods of dark firs, grey crags, stumps, a tarn), the giants' causeway (the basalt columns' tops for its floor, grass and earth in drifts, stands of basalt, rings of standing stones) |
+  | The Reef | the coral forest (the seabed under drifts of pink coral grit, woods of branching coral standing as trees, coral, rock pools ringed with coral, rings of coral about a shell lamp), the drowned city (the seabed with the old streets' mosaics showing through it in drifts and flagstones, lengths of marble wall, columns and statues standing and fallen, colonnades in plots), the kelp woods (the seabed under drifts of stranded weed, woods of tall kelp swaying, rock, pools with kelp round them), the tide flats (wet sand, the seabed, mud and shells in drifts, pools everywhere ringed with rock and coral, boardwalks for its roads), the wreck field (the seabed and dark silt and weed, wrecks loose and in clusters: hulls' ribs, bows, anchors and cannon, chests burst open; crates, a wreck in a pool) |
   | The Hollow | the pumpkin fields (plots of pumpkins in rows on dark soil, a scarecrow to a plot, ploughland, haystacks), the russet wood (maples, the floor under them fallen leaves, stumps, toadstools, a lantern on a post), the moors (heather and gravel over the grass, tarns in reeds, rings of standing stones, tors), the manor grounds (gravel walks, clipped hedges, graves behind black iron, colonnades, statues and urns, lengths of garden wall), the briars (wet ground, thorns and bare trees, pools in reeds, a cauldron bubbling green here and there) |
 
   **A land is told from the next by what a screen of it shows**: its ground where the biome has
@@ -361,9 +379,10 @@ is drawn from the zones laid out by that.
     | The Aerie | (east and south) | 1:13 | 294 |
     | The Shogunate | east to west 3:09 | 1:11 | 359 |
     | The Metropolis | north to south 3:07, east to west 3:18 | 1:10 | 372 |
-    | The Arcanum | (two gates, north and west) | 1:07 | 378 |
-    | The Carnival | (two gates, north and west) | 1:17 | 381 |
+    | The Arcanum | east to west 3:23 (since the Reef, 2026-12-13: its east road swung up through the marsh and down the rim, 2:42 as first written) | 1:07 | 378 |
+    | The Carnival | north to south 3:29 (since the Reef: the pier to its south gate) | 1:17 | 381 |
     | The Ironpeaks | (two gates, south and west) | 1:26 | 382 |
+    | The Reef | (two gates, north and west: 3:18 from one to the other by road) | 1:11 | 386 |
 
   - **Where a zone's feel is the grain of its shape, the grain is the size it was and there is more of it**
     (the orchestrator's reading of "the style and feel ... is pretty decent right now", held to): the
@@ -536,7 +555,19 @@ is drawn from the zones laid out by that.
   It was built in two halves as the Arcanum and the Carnival were (its sights and services the second: the Sleeping Giant
   in the causeway's back wall and the Great Lift in the quarry, the adventures beneath them, its six curios, Torvald Horn
   in its ironmonger's, Haldor in its mead hall and the Pebble in its shop), and was in `WorldRegistry.MmoZonesAwaitingSights`
-  (and `map_audit.AWAITING_SIGHTS`) between them; both are empty again.
+  (and `map_audit.AWAITING_SIGHTS`) between them; both were empty again until the Reef. **The Reef** (2026-12-13, the
+  last of the four) is the sixth column's foot, at (4, 2), south of the Carnival and east of the Arcanum, the world's edge
+  south and east of it: with it every cell of the grid of six by three is a zone. Two neighbours were built already. The
+  Carnival's south road, written with it and left out till then, went in: on past the pier's end across the strait onto the
+  south arm's tip and down to a gate at 590, so the pier is the way to the Reef, as its concept had it, the Carnival's north
+  to south 3:29 by road; its ghost train's yards, the land all along that border, have turf trodden among their sidings
+  since (gravel, earth and dead grass, none of the Carnival's own grounds, would have brought none of the Carnival into the
+  Reef's strip by the border: *The world*, the blend); the Carnival was made again throughout. The Arcanum's east road,
+  written with it and left out till then, went in swung (straight, its east to west would have been 2:42 by road): up from
+  the hub through the alembic marsh's inner arc to its north end and down its outer rim to a gate at 285, north of the
+  shard's crack, its east to west 3:23; the Arcanum was made again throughout. It closed the Arcanum's ring of travellers,
+  the last (*Escorts*). It is built in two halves as the three before it were, and is in
+  `WorldRegistry.MmoZonesAwaitingSights` (and `map_audit.AWAITING_SIGHTS`) until its second.
 - **It is held to the lobby maps' rules** (`WorldMapsTest`), each zone of it: spawn points on open ground, all open
   ground one region, and room to walk and to fight everywhere (`MapRoom`: no gap under three cells,
   nothing of any size behind a way under five).
@@ -1138,9 +1169,10 @@ slow and hitting very hard, some quick and hitting lightly, "to give players a c
 nothing for killing one, yet. And 2026-11-26, once each zone was a shape of five lands: "different
 mobs in each sub region of each zone", so a zone's one mob became five, one to a land).
 
-- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 191, the
+- **A mob is a character nobody plays** (`common/model/roster/Mobs.scala`, ids 112 to 201, the
   Hollow's 157 to 161, the Tangle's 162 to 166, the Aerie's 167 to 171, the Shogunate's 172 to 176, the
-  Metropolis's 177 to 181, the Arcanum's 182 to 186, the Carnival's 187 to 191, the Ironpeaks' 192 to 196;
+  Metropolis's 177 to 181, the Arcanum's 182 to 186, the Carnival's 187 to 191, the Ironpeaks' 192 to 196, the Reef's
+  197 to 201;
   `CharacterDef.mobs`): it has a sheet, health, a pace and a primary attack as every character has,
   and in its zone's match it is a `Player` in the registry, as a lobby's bot is. So everything a match
   does to a player it does to a mob with nothing written for it: it is told to whoever is in sight
@@ -1245,10 +1277,15 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
   | | the forge vale | Runaway Cart | runs | 70 | 0.90 | a gore (it rams), 12 | 4 | 9 |
   | | the pine steeps | Cave Bear | lumbers | 230 | 0.35 | a maul (a swipe of its claws), 46, and a slow | 2 | 32 |
   | | the giants' causeway | Rock Troll | lumbers | 260 | 0.32 | a fist of stone, 54 | 2 | 37 |
+  | The Reef | the coral forest | Moray | runs | 50 | 0.86 | a bite, 10 | 5 | 7 |
+  | | the kelp woods | Sea Urchin | runs | 40 | 0.84 | a sting (its spines), 7, and a poison of 6 | 5 | 5 |
+  | | the drowned city | Pufferfish | shoots | 50 | 0.78 | a spit of water from up to six cells, 9 | 4 | 7 |
+  | | the wreck field | Anglerfish | lumbers | 230 | 0.34 | a chomp, 50 | 2 | 33 |
+  | | the tide flats | Giant Clam | lumbers | 260 | 0.30 | a chomp (it shuts on you), 50 | 2 | 36 |
 
-  **The ones that lumber** (thirty-five) walk at a little over a third of a player's pace and one blow of
+  **The ones that lumber** (thirty-seven) walk at a little over a third of a player's pace and one blow of
   theirs is most of a ranged character's life (60 to 80): nobody who keeps moving is caught by one, and
-  nobody stands and trades with one for long. **The ones that run** (fifty) keep up with a
+  nobody stands and trades with one for long. **The ones that run** (fifty-three) keep up with a
   fighter and nearly with a ranged character, and bite for little every second or so, in fours and
   fives: they can't simply be walked away from, and each dies to a blow or two. **Sixteen of those
   shoot**: they stop a few cells off (`MobTraits.standOffCells`, 3.5 to 4.5) and throw something that
@@ -1483,21 +1520,26 @@ be spread around the world rather than in the city for the zone").
   | | Juniper, Groundskeeper | the green belt | Keep Off the Grass | 29 Mowbots (of 44) | 260 |
   | | Doctor Flux, Reactor Physicist | the reactor park | Spill Response | 22 Coolant Oozes (of 30) | 570 |
   | | Big Sal, Dockmaster | the docks | Heavy Lifting | 14 Crushers (of 20) | 480 |
-  | The Arcanum | Archivist Vellum, Keeper of the Collegium's Library | the town, in its quadrangle's ring of rune stones | Long Overdue | 40 Living Tomes (of the library's ruins' 645) | 240 |
-  | | Master Ogham, Warden of the Rune Fields | the town, beside them | Stones That Walk | 12 Runeguards (of the rune fields' 436) | 440 |
-  | | Hex, Warlock, Third Year | the crystal gardens | Feral Familiars | 24 Familiars (of 464) | 140 |
-  | | Mistress Phial, Alchemist of the Marsh | the alembic marsh | A Spoiled Batch | 24 Homunculi (of 528) | 170 |
-  | | Azimuth, Stargazer of the Heights | the observatory heights | Eyes Everywhere | 14 Arcane Sentries (of 330) | 410 |
-  | The Carnival | Calliope, Keeper of the Carousel | the town, in the ring | Off Their Poles | 24 Carousel Horses (of the mirrors' gardens' 528) | 220 |
-  | | Bellamy Brass, Barker of the Midway | the town, beside her | Wind Them Down | 40 Clockwork Monkeys (of the midway's 955) | 280 |
-  | | The Great Ottokar, Retired Strongman | the big top grounds | Tin Muscles | 12 Strongmen (of 304) | 420 |
-  | | Mortimer, Ghost Train Operator | the ghost train's yards | Something in the Boxes | 14 Jacks-in-the-Box (of 747) | 390 |
-  | | Floss, Spinner of Sugar | the pier | Spun Too Long | 30 Fluffs (of 156) | 180 |
+  | The Arcanum | Archivist Vellum, Keeper of the Collegium's Library | the town, in its quadrangle's ring of rune stones | Long Overdue | 40 Living Tomes (of the library's ruins' 650) | 240 |
+  | | Master Ogham, Warden of the Rune Fields | the town, beside them | Stones That Walk | 12 Runeguards (of the rune fields' 440) | 440 |
+  | | Hex, Warlock, Third Year | the crystal gardens | Feral Familiars | 24 Familiars (of 452) | 140 |
+  | | Mistress Phial, Alchemist of the Marsh | the alembic marsh | A Spoiled Batch | 24 Homunculi (of 512) | 170 |
+  | | Azimuth, Stargazer of the Heights | the observatory heights | Eyes Everywhere | 14 Arcane Sentries (of 342) | 410 |
+  | The Carnival | Calliope, Keeper of the Carousel | the town, in the ring | Off Their Poles | 24 Carousel Horses (of the mirrors' gardens' 540) | 220 |
+  | | Bellamy Brass, Barker of the Midway | the town, beside her | Wind Them Down | 40 Clockwork Monkeys (of the midway's 950) | 280 |
+  | | The Great Ottokar, Retired Strongman | the big top grounds | Tin Muscles | 12 Strongmen (of 302) | 420 |
+  | | Mortimer, Ghost Train Operator | the ghost train's yards | Something in the Boxes | 14 Jacks-in-the-Box (of 741) | 390 |
+  | | Floss, Spinner of Sugar | the pier | Spun Too Long | 30 Fluffs (of 160) | 180 |
   | The Ironpeaks | Captain Hulda, Warden of the Mines | the town, before its forge | Picks in the Dark | 40 Kobold Miners (of the quarry's 770) | 280 |
   | | Gunnar, Forgemaster of Anvilgate | the town, beside her | Off the Rails | 30 Runaway Carts (of the forge vale's 504) | 270 |
   | | Blaster Mags, Powder Hand of the Slag Heaps | the slag heaps | A Nest in the Scrap | 36 Rust Wasps (of 600) | 180 |
   | | Old Sigge, Woodcutter of the Steeps | the pine steeps | Bears in the Huts | 14 Cave Bears (of 232) | 450 |
   | | Cairn, Mason of the Giants' Causeway | the giants' causeway | Steps of the Giants | 16 Rock Trolls (of 418) | 590 |
+  | The Reef | Captain Brine, Harbourmaster of Low Water | the town, in its forum | Holes in the Coral | 40 Morays (of the coral forest's 595) | 280 |
+  | | Aunt Gorgo, Keeper of the Forum's Statues | the town, beside him | Puffed Up in the Forum | 30 Pufferfish (of the drowned city's 692) | 210 |
+  | | Old Marram, Kelp-Cutter of the Woods | the kelp woods | Spines in the Kelp | 36 Sea Urchins (of 505) | 180 |
+  | | Fathom, Salvager of the Wreck Field | the wreck field | Lights in the Wrecks | 14 Anglerfish (of 246) | 460 |
+  | | Mother Mudge, Clam-Digger of the Flats | the tide flats | Clams Gone Walking | 16 Giant Clams (of 212) | 580 |
 
   The Necropolis's counts of its lands are as its making again put them (2026-11-27, *The grid*): the
   burial fields' Skeletons twenty where they are now twenty-four, and Brother Anselm asking for sixteen
@@ -1526,7 +1568,10 @@ be spread around the world rather than in the city for the zone").
   park eleven of three, the docks ten of two). The Arcanum's, the first zone made four times as wide (2026-12-12), ask what a zone's quests ask (the runners by
   the dozen, the ones that lumber by the handful) of lands that hold hundreds: its counts are its first whole run's The Carnival's (the same day) the
   same: its pier is its smallest land, a hundred and sixty Fluffs, and asks for thirty of them. The Ironpeaks' (2026-12-13)
-  the same: its pine steeps hold the fewest, 232 Cave Bears, and Old Sigge asks for fourteen.
+  the same: its pine steeps hold the fewest, 232 Cave Bears, and Old Sigge asks for fourteen. The Reef's (the same day)
+  the same: its tide flats hold the fewest, 212 Giant Clams, and Mother Mudge asks for sixteen. The Arcanum's and the
+  Carnival's counts above are as their making again put them, as the Reef came beside them (the Arcanum's road to its new
+  east gate, the Carnival's pier run on to its new south gate): every one within a few of what it was, no quest moved.
 
   **Each quest is for one land's mob, and its giver's words say which land** (`QuestDef`: a mob and a
   count; the land is the map's, *Mobs*), since "out past the trail" is no longer enough to find them
@@ -1722,6 +1767,8 @@ fighting over trying to escort the character which is fun".
   | The Metropolis | Kodama, Spirit Lost in the Lights | the Yokai | Lights Too Bright | The Shogunate | 1 | 300 |
   | The Ironpeaks | Rosin, Fiddler Off the Road | the Musician | The Fiddler Down | The Carnival | 1 | 300 |
   | The Carnival | Old Ingot, Miner on Holiday | the Earthshaker | A Miner's Way Home | The Ironpeaks | 1 | 300 |
+  | The Reef | Magister Proteus, Transmuter Ashore | the Shapeshifter | A Fish Out of Water | The Arcanum | 1 | 300 |
+  | The Arcanum | Wobble, Jelly Washed Inland | the Jellyfish | Washed Up Inland | The Reef | 1 | 300 |
 
   A zone added to the world has a traveller too, in a ring of its own with the zones added beside it
   (a gate or two from home, as these are); until the ring's last zone is built, a zone whose traveller
@@ -1741,12 +1788,17 @@ fighting over trying to escort the character which is fun".
   Yokai's look) who followed one light south out of the Shogunate and found ten thousand, every one humming,
   home to the Shogunate, one gate north. It was empty again, every ring whole, until the Arcanum (2026-12-12), whose
   ring is with the Reef's east of it (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller waits in the Reef's
-  town and the Reef's in the Arcanum's, so neither can be written until the Reef is built, which writes both; until
-  then the Arcanum is in `Escort.ringless`, has no traveller and takes nobody home. The Carnival (the same day) was in
+  town and the Reef's in the Arcanum's, so neither could be written until the Reef was built, which wrote both; until
+  then the Arcanum was in `Escort.ringless`, had no traveller and took nobody home. The Carnival (the same day) was in
   it too until the Ironpeaks were built north of it (2026-12-13), which closed their ring and wrote both travellers:
   Rosin, the Carnival's fiddler (the Musician, one of the Ringside's looks and none of Anvilgate's), waits in Anvilgate,
   and Old Ingot, the Ironpeaks' miner (the Earthshaker, one of Anvilgate's looks and none of the Ringside's), in the
-  Ringside, each a gate from home. Only the Arcanum waits there now, for the Reef.
+  Ringside, each a gate from home. The Reef (the same day), the grid's last cell, closed the last: Magister Proteus,
+  the Collegium's transmuter who turned himself into a fish to study the reef and was left on its floor when the sea
+  went out (the Shapeshifter, one of the Collegium's looks and none of Low Water's), waits in Low Water to go home to
+  the Arcanum, and Wobble, a jellyfish the last high tide there ever was carried over the shards into a library (the
+  Jellyfish, one of Low Water's looks and none of the Collegium's), in the Collegium to go home to the Reef, each a gate
+  from home. **`Escort.ringless` is empty: every zone of the eighteen sends a traveller and takes one in.**
 
   The Glacier rather than the Avalanche for the Tundra's own, which beside the Tundra's Yetis read as one
   more of them. **An escort pays 300 a gate between where its traveller waits and home**
@@ -2151,6 +2203,7 @@ still happen").
   | The Arcanum | the Warlock, the Enchantress, the Runesmith, the Alchemist, the Puppeteer, the Astronomer, the Chronomancer, the Shapeshifter |
   | The Carnival | the Jester, the Gambler, the Puppeteer, the Bard, the Musician, the Shapeshifter, the Chef, the Rogue |
   | The Ironpeaks | the Earthshaker, the Golem, the Cyclops, the Blacksmith, the Runesmith, Fenrir, the Warden, the Bear |
+  | The Reef | the Kraken, the Shark, the Jellyfish, the Pirate, the Tidecaller, the Serpent, the Alchemist, the Musician |
 
 - **Twenty-four a town, spread over it** (`Townsfolk.ToATown`; one to every 400 cells of its open
   ground at the most, `Towns.CellsEach`): each on open ground with open ground all round it, six cells
@@ -2260,6 +2313,7 @@ nine, the seven that are arenas getting buildings of their own).
   | The Arcanum | The Apothecary | The Spilt Inkwell | The Vault Below |
   | The Carnival | The Prize Booth | The Greasepaint | The Box Office |
   | The Ironpeaks | The Ironmonger's | The Hammer and Horn | The Strongroom |
+  | The Reef | The Beachcomber's | The Diving Bell | The Counting House |
 
   A CROSSING names them by their place in `WorldRegistry.MmoAllZones`, after the nine, whose numbers
   are as they were; a zone added since goes on the end with its three (the Hollow 36, its shop, tavern
@@ -2267,7 +2321,8 @@ nine, the seven that are arenas getting buildings of their own).
   three 49 to 51; the Metropolis 52, its three 53 to 55), so no number moves. A zone added after the adventures
   (below: 56 to 83) goes after them, its three insides and its two adventures after it, from 84 (the Arcanum 84, its
   three 85 to 87, its adventures 88 and 89; the Carnival 90, its three 91 to 93, its adventures 94 and 95; the Ironpeaks
-  96, its three 97 to 99, its adventures 100 and 101)
+  96, its three 97 to 99, its adventures 100 and 101; the Reef 102, its three 103 to 105, its adventures 106 and 107
+  once its wonders are)
   (`WorldRegistry.zonesSinceTheAdventures`; 2026-12-12, plans/mmo-bigger-world-7-zones-groundwork.md): written among
   the fourteen's rows it would have moved every adventure's number. The number is a byte, read unsigned (to 255: a
   client read it signed until then, room for 127, which eight zones more would have passed).
@@ -4057,9 +4112,10 @@ room and the central server**:
 | the central server | **10,000** (`WorldSeats`) | `GRIDGAME_WORLD_SEATS`, with its pod's request and limits; past one process, nothing yet |
 
 Since the Ironpeaks (2026-12-13), the seventeenth zone, every zone full once is 10,200, past the central server's
-10,000: it is the central server that binds the world first, as it already did of the zones' copies, and raising it is
-its pod's (`ZoneDirectorTest` holds the cap over the fourteen's 8,400, the world it was set for; the fleet's
-`maxCapacity` is twenty-three zones since, 13,800 seats).
+10,000, and since the Reef (the same day), the eighteenth and the grid's last, 10,800: it is the central server that
+binds the world first, as it already did of the zones' copies, and raising it is its pod's, the owner's call (left at
+10,000: `ZoneDirectorTest` holds the cap over the fourteen's 8,400, the world it was set for; the fleet's `maxCapacity`
+is twenty-four zones since, 14,400 seats).
 
 **The world's server alone, 2026-11-23: whether relays are worth building** (plans/mmo-scale-2-relays.md,
 *Before building anything*). Relay servers would take a world's telling (the listeners' halves, the signing
@@ -4551,6 +4607,17 @@ tray, which stay showing; let go of, it goes; the game goes on under it, as unde
   (`TerrainPainter`; `GroundEdges`: its slag, a ground with a layer over the dirt's, and its hexstone, the giants'
   causeway's columns' tops, a paving over the boards with a riser of dark column faces; its needles a detail of the
   dirt); nobody builds a snowman on its worked mountains (`Cliffs.NoSnowmenUnder`), though their peaks rise to snow.
+- **The Reef is drawn in full daylight** (`reef`, a background's row of its own, 2026-12-13,
+  plans/mmo-bigger-world-zone-reef.md): a clear sky pale toward the horizon, the sun high, a few soft clouds drifting; on
+  the horizon the sea held back, a long wall of turquoise water deep at its foot, its crest breaking white along it; ranks
+  of dry seabed before it, the far one pearl-blue with distance and coral heads standing along it, the next coral pink with
+  a wreck's masts on it, the nearest pearl sand; gulls wheeling over it all. Graded as the bright ones are (`Bright`) at
+  the sky's own ambient, 0.625; nothing falls; clouds' shadows cross its ground (an open daylight sky); its name lettered
+  pearl going to turquoise and a coral pink, inked in a deep sea's blue (`Face.Reef`). Its shell lamps light the ground
+  round them a pearly pink, breathing slowly (`TerrainPainter`: in daylight only as much as the bright grade lets a light
+  show; `GroundEdges`: its seabed, a ground with a layer over the sand's, its coral grit and its stranded weed details of
+  it, and the drowned city's mosaics, a paving over the hexstone); its kelp sways with the wind as trees do (`Wind`); no
+  snowman stands on its rock (`Cliffs.NoSnowmenUnder`: the sea's floor), though its walls' crags rise pale.
 - **A zone lives** (*Curios*, *Wildlife*; client/render/CLAUDE.md, *A world that lives*): its curios turn,
   smoke and sway; what grows in it leans with gusts of wind that travel across it, a wood going over as a
   wave; under an open daylight sky (not the Necropolis's night, the Hollow's dusk, the Tangle's canopy, the

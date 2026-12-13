@@ -21,7 +21,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
   MMO's world held to the same as its zones, `worlds/realm/` (no map is the whole of it since 2026-12-11:
-  design/mmo.md, *The world*), with its seventeen regions, a zone each, wilderness between every two, and its
+  design/mmo.md, *The world*), with its eighteen regions, a zone each, wilderness between every two, and its
   hub; each zone lying where the registry's grid says in the world (its file's `origin`), and **every two
   side by side agreeing**: each cell of a zone's apron the own ground of the zone that lies there, cell for
   cell, by their origins, the deep sea where none does (and where two zones' margins of sea meet at an empty
@@ -88,7 +88,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   and which one a point is in, a zone's gates and which pad a cell is on, the sky each gate names and
   the share of a point that is the zone's across it, a zone's apron (on the map, its own tiles, and
   nobody's to stand on or shoot over), where a zone says it lies in the world (`origin`), and every map in
-  `worlds/` (the MMO's zones among them) one layer of all its cells, a grid but for the seventeen zones' own
+  `worlds/` (the MMO's zones among them) one layer of all its cells, a grid but for the eighteen zones' own
   maps, which are packed, every cell a tile the game has. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of

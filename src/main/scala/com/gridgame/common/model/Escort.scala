@@ -108,11 +108,14 @@ object Escort {
     * Metropolis (2026-11-28), which wrote both of its travellers (the Shogunate's Meridian home to the Metropolis, the
     * Metropolis's Kodama home to the Shogunate): the Shogunate waited here from its building until then. The Arcanum's
     * ring is the Reef's (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller goes home from the Reef's town and
-    * the Reef's from the Arcanum's, so the Arcanum waits here from its building (2026-12-12) until the Reef writes both.
-    * The Carnival's ring is the Ironpeaks' the same way: it waited here from its building (2026-12-12) until the
-    * Ironpeaks wrote both of theirs (2026-12-13: Rosin, the Carnival's fiddler, waits in Anvilgate to go home to the
-    * Carnival, and Old Ingot, the Ironpeaks' miner, in the Ringside to go home to the Ironpeaks). */
-  val ringless: Set[String] = Set("arcanum")
+    * the Reef's from the Arcanum's, so the Arcanum waited here from its building (2026-12-12) until the Reef wrote both
+    * (2026-12-13: Magister Proteus, the Arcanum's transmuter, waits in Low Water to go home to the Arcanum, and Wobble,
+    * the Reef's jellyfish, in the Collegium to go home to the Reef). The Carnival's ring is the Ironpeaks' the same way:
+    * it waited here from its building (2026-12-12) until the Ironpeaks wrote both of theirs (2026-12-13: Rosin, the
+    * Carnival's fiddler, waits in Anvilgate to go home to the Carnival, and Old Ingot, the Ironpeaks' miner, in the
+    * Ringside to go home to the Ironpeaks). **Empty since the Reef, the last zone of the run that made the world
+    * eighteen: every zone sends a traveller and takes one in.** */
+  val ringless: Set[String] = Set.empty
 
   // ── The way home ──
 

@@ -695,7 +695,48 @@ object QuestDef {
     escort(100, "A Miner's Way Home", "ingot", to = "ironpeaks",
       offer = "I came down to the fair for a day off, rang the strongman's bell so hard it flew off its post, and lost the road " +
         "home. The mountains are north, through the gate and up the switchbacks. Walk me back to the Ironpeaks.",
-      ready = "Slag and smoke, and the forges going! Home. Take this, and tell nobody about the bell.")
+      ready = "Slag and smoke, and the forges going! Home. Take this, and tell nobody about the bell."),
+
+    // ── The Reef (plans/mmo-bigger-world-zone-reef.md): the coral forest, the drowned city round its town, the kelp woods,
+    // the wreck field, the tide flats; and the two escorts of the ring it closes with the Arcanum, the last ──
+    QuestDef(101, "Holes in the Coral", giver("brine"), Moray, 40,
+      offer = "When the sea went out the morays stayed in their holes in the coral, west along the arm to the Arcanum's gate. " +
+        "Now they come out to bite whoever passes, and my people pass. Clear the coral forest of them.",
+      underway = "The morays dart about the coral forest down the west arm. Quick, and they bite: keep moving and keep shooting.",
+      ready = "Not a moray left in a hole. The coral's quiet, and so is my harbour.",
+      thanks = "A harbourmaster with no harbour still keeps it. You've kept it for me today."),
+    QuestDef(102, "Puffed Up in the Forum", giver("gorgo"), Pufferfish, 30,
+      offer = "The pufferfish float down the drowned city's streets as if the sea had never gone, puffed up and spitting at " +
+        "my statues. They were here first, they say. So were the statues. Deflate them for me.",
+      underway = "The pufferfish drift about the drowned city round the town and down its south-west arm. They keep a few cells off and spit: close in fast.",
+      ready = "The forum's quiet, and my statues dry. Not one of them has moved. I'd know.",
+      thanks = "Stand still a moment, dear. No? Pity. You'd make a lovely statue."),
+    QuestDef(103, "Spines in the Kelp", giver("marram"), SeaUrchin, 36,
+      offer = "Urchins grazed the kelp when there was water over it, and now they roll through the woods on their spines, " +
+        "east along the arm, and the cutters come home bleeding. Break them up for me.",
+      underway = "The sea urchins roll about the kelp woods down the east arm. Quick, and their spines sting a little: don't let them close.",
+      ready = "The kelp stands and nothing rolls in it. The cutters can go back in.",
+      thanks = "Take a frond for the road. It keeps a week, and it tastes like the sea did."),
+    QuestDef(104, "Lights in the Wrecks", giver("fathom"), Anglerfish, 14,
+      offer = "There are lights out in the wreck field at night that are no lanterns of mine: anglerfish, up from the deep " +
+        "trench, hauling themselves about the hulls on their fins. Follow a light in there and you find the teeth. Put them out.",
+      underway = "The anglerfish haul themselves about the wreck field up the north arm. Slow, but their jaws shut hard: never stand within reach.",
+      ready = "The field's dark at night again, the way a wreck field should be. I can get back to salvaging.",
+      thanks = "Anything I bring up that glows, I'll knock on before I touch. Thanks to you."),
+    QuestDef(105, "Clams Gone Walking", giver("mudge"), GiantClam, 16,
+      offer = "The giant clams are older than the reef, and when the sea went out they got up on their foot and went looking " +
+        "for it. Across my flats, down the south arm. They shut on whatever they find. Stop them before they find me.",
+      underway = "The giant clams lumber about the tide flats down the south arm. Slow, but they shut on you: never stand within reach.",
+      ready = "Flats are flat again. I'll be digging the small ones out by teatime.",
+      thanks = "Mind the pools on your way back. Some of them are deeper than they look, and some of them bite."),
+    escort(106, "A Fish Out of Water", "proteus", to = "arcanum",
+      offer = "I turned myself into a fish to study the reef, and the sea went out with me in it. I'm myself again, mostly, " +
+        "and quite lost. The Collegium is west, through the gate, over the arches. Walk me home to the Arcanum.",
+      ready = "Violet grass and rune stones! The Collegium. Take this, and never turn into anything you can't turn back from."),
+    escort(107, "Washed Up Inland", "wobble", to = "reef",
+      offer = "The last high tide there ever was carried me over the shards and left me in a library. It is very dry here. " +
+        "The sea's floor is east, through the gate. Walk me home to the Reef.",
+      ready = "Sand and coral and the smell of salt! Home, nearly wet. Take this, and wobble kindly.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
@@ -707,9 +748,9 @@ object QuestDef {
   /** How many quests there are: their ids are 0 until this. */
   val Count: Int = byId.length
 
-  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 101 are
-    * taken (2026-12-13, the Arcanum's five, the Carnival's five and the Ironpeaks' five and two escorts among them) and a
-    * zone brings six (five to kill, an escort): room for twenty-five zones more. Until
+  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 108 are
+    * taken (2026-12-13, the Arcanum's five, the Carnival's five, the Ironpeaks' five and two escorts and the Reef's five and
+    * two escorts among them) and a zone brings six (five to kill, an escort): room for twenty-four zones more. Until
     * 2026-12-12 it was read as a signed byte, room for seven. */
   val MostIds: Int = 256
 

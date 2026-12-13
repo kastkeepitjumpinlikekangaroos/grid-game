@@ -122,6 +122,7 @@ CATEGORIES = (
     ("generate_mobs_arcanum", "MOB_ARCANUM_DRAW_FUNCTIONS"),
     ("generate_mobs_carnival", "MOB_CARNIVAL_DRAW_FUNCTIONS"),
     ("generate_mobs_ironpeaks", "MOB_IRONPEAKS_DRAW_FUNCTIONS"),
+    ("generate_mobs_reef", "MOB_REEF_DRAW_FUNCTIONS"),
 )
 
 

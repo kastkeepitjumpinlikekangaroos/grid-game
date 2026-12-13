@@ -126,7 +126,6 @@ class WorldRegistryTest {
     assertEquals("metropolis", WorldRegistry.mmoNeighbour("arcanum", "north"))
     assertEquals("arcanum", WorldRegistry.mmoNeighbour("acropolis", "east"))
     assertEquals("acropolis", WorldRegistry.mmoNeighbour("arcanum", "west"))
-    assertNull(WorldRegistry.mmoNeighbour("arcanum", "east"))
     assertNull(WorldRegistry.mmoNeighbour("arcanum", "south"))
     // the Carnival in the sixth column's middle (2026-12-12): the Metropolis's east is a border now; north and south of it
     // the Ironpeaks and the Reef, once built, and nothing east of it ever (the world's edge)
@@ -143,6 +142,15 @@ class WorldRegistryTest {
     assertEquals("carnival", WorldRegistry.mmoNeighbour("ironpeaks", "south"))
     assertNull(WorldRegistry.mmoNeighbour("ironpeaks", "north"))
     assertNull(WorldRegistry.mmoNeighbour("ironpeaks", "east"))
+    // the Reef in the sixth column's foot (2026-12-13), the last of the grid's cells: the Carnival's south and the Arcanum's
+    // east are borders now, and nothing south or east of it ever (the world's edge)
+    assertEquals((4, 2), WorldRegistry.mmoZoneCell("reef"))
+    assertEquals("reef", WorldRegistry.mmoNeighbour("carnival", "south"))
+    assertEquals("carnival", WorldRegistry.mmoNeighbour("reef", "north"))
+    assertEquals("reef", WorldRegistry.mmoNeighbour("arcanum", "east"))
+    assertEquals("arcanum", WorldRegistry.mmoNeighbour("reef", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("reef", "south"))
+    assertNull(WorldRegistry.mmoNeighbour("reef", "east"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -228,6 +236,13 @@ class WorldRegistryTest {
     assertEquals("The Strongroom", WorldRegistry.mmoZoneTitle("ironpeaks_bank"))
     assertEquals("Beneath the Sleeping Giant", WorldRegistry.mmoZoneTitle("ironpeaks_sleeping_giant"))
     assertEquals("Beneath the Great Lift", WorldRegistry.mmoZoneTitle("ironpeaks_great_lift"))
+    // ...and the fourth, the Reef, and its insides (its two adventures, 106 and 107, are its half b's)
+    for ((zone, i) <- Seq("reef", "reef_shop", "reef_tavern", "reef_bank").zipWithIndex)
+      assertEquals(zone, 102 + i, WorldRegistry.mmoZoneIndex(zone))
+    assertEquals("The Reef", WorldRegistry.mmoZoneTitle("reef"))
+    assertEquals("The Beachcomber's", WorldRegistry.mmoZoneTitle("reef_shop"))
+    assertEquals("The Diving Bell", WorldRegistry.mmoZoneTitle("reef_tavern"))
+    assertEquals("The Counting House", WorldRegistry.mmoZoneTitle("reef_bank"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

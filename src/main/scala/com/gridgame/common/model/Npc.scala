@@ -293,14 +293,25 @@ object NpcDef {
     NpcDef(133, "torvald", "Torvald Horn", "Ironmonger of Anvilgate", "ironpeaks_shop", Minotaur, Shop.Building,
       "Every nail in the Ironpeaks went over this counter once. Gold, and it's yours."),
     NpcDef(134, "haldor", "Haldor", "Mead-Warden of the Hammer and Horn", "ironpeaks_tavern", Berserker, Tavern.Building,
-      "Drink up. The forges never stop, and neither does the tap.")
+      "Drink up. The forges never stop, and neither does the tap."),
+    // The Reef's five and the two travellers of the ring it closes with the Arcanum, the last (plans/mmo-bigger-world-zone-
+    // reef.md): Magister Proteus, the Arcanum's transmuter, waits in Low Water, the last of its people; Wobble, the Reef's
+    // jellyfish, in the Collegium, the last of the Arcanum's. Its shopkeeper and barkeep follow (half b)
+    NpcDef(135, "brine", "Captain Brine", "Harbourmaster of Low Water", "reef", Pirate),
+    NpcDef(136, "gorgo", "Aunt Gorgo", "Keeper of the Forum's Statues", "reef", Medusa),
+    NpcDef(137, "marram", "Old Marram", "Kelp-Cutter of the Woods", "reef", Tidecaller),
+    NpcDef(138, "fathom", "Fathom", "Salvager of the Wreck Field", "reef", Shark),
+    NpcDef(139, "mudge", "Mother Mudge", "Clam-Digger of the Flats", "reef", Mudslinger),
+    NpcDef(140, "proteus", "Magister Proteus", "Transmuter Ashore", "reef", Shapeshifter),
+    NpcDef(141, "wobble", "Wobble", "Jelly Washed Inland", "arcanum", Jellyfish)
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 135 are taken
-    * (2026-12-13, the Arcanum's seven, the Carnival's seven and the Ironpeaks' seven and two travellers among them) and a
-    * zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for fifteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 142 are taken
+    * (2026-12-13, the Arcanum's seven, the Carnival's seven, the Ironpeaks' seven and two travellers and the Reef's five and
+    * two travellers among them) and a zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for
+    * fourteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256
 
   /** Whoever has this id, or null. */

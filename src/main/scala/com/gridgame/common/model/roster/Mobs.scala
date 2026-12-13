@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-196; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-201; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are eighty-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are ninety of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -294,6 +294,19 @@ private[model] object Mobs {
     mob(CaveBear, "Cave Bear", "Woken in the caves by the blasting and come down into the steeps. Its swipe leaves you reeling.",
       "mob_cave_bear", MOB_MAUL, health = 230, pace = 0.35f, lumbers(aggro = 7f, every = 1800)),
     mob(RockTroll, "Rock Troll", "It sleeps on the giants' steps and wakes cross. Its fists are stone, and so is the rest of it.",
-      "mob_rock_troll", MOB_STONE_FIST, health = 260, pace = 0.32f, lumbers(aggro = 7f, every = 1900))
+      "mob_rock_troll", MOB_STONE_FIST, health = 260, pace = 0.32f, lumbers(aggro = 7f, every = 1900)),
+
+    // ── The Reef: the coral forest, the kelp woods, the drowned city, the wreck field, the tide flats: what the sea left
+    // behind when it went out, and is none the happier for it ──
+    mob(Moray, "Moray", "It lived in a hole in the coral, and the sea went out and left it the hole. It comes out of it to bite.",
+      "mob_moray", MOB_BITE, health = 50, pace = 0.86f, runs(aggro = 10f, every = 900)),
+    mob(SeaUrchin, "Sea Urchin", "A ball of spines that grazed the kelp, rolling about the woods now the water has gone. Its spines go in, and sting.",
+      "mob_sea_urchin", MOB_STING, health = 40, pace = 0.84f, runs(aggro = 9f, every = 900)),
+    mob(Pufferfish, "Pufferfish", "It floats down the drowned city's streets as if the sea were still there, puffed up, and spits from a few cells off.",
+      "mob_pufferfish", MOB_SPLASH, health = 50, pace = 0.78f, runs(aggro = 9f, every = 1000, standOff = 4f)),
+    mob(Anglerfish, "Anglerfish", "Out of the deep among the wrecks, hauling itself on its fins, its lamp before it. Mind the lamp: the jaws are behind it.",
+      "mob_anglerfish", MOB_CHOMP, health = 230, pace = 0.34f, lumbers(aggro = 7f, every = 1800)),
+    mob(GiantClam, "Giant Clam", "Older than the reef, and it lumbers about the flats on its foot looking for the tide. It shuts on whatever it finds instead.",
+      "mob_giant_clam", MOB_CHOMP, health = 260, pace = 0.30f, lumbers(aggro = 6f, every = 1900))
   )
 }
