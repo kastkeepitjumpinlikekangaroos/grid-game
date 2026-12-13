@@ -54,7 +54,8 @@ import scala.jdk.CollectionConverters._
  * zone's nearest gate and through it, then to the town of the zone across and on through its nearest
  * gate, to see what a crossing costs (`--toward=<zones>`, a route: of the gates into those zones, the one into the
  * zone named last); `--doors` in and out of the town's buildings the same way; `--wonders` to each of the zone's
- * wonders in turn, and each one reached said in its log.
+ * wonders in turn, and each one reached said in its log; `--via=x,y/x,y/...` to each of those cells of the zone the walk
+ * starts in, in turn and round again, each reached said in its log (and out of any building it strays into).
  * `--character=` plays as that character (a CharacterId's number).
  */
 object LiveBench {
@@ -160,7 +161,8 @@ object LiveBench {
    * half, it finds another.
    */
   private[devtools] final class Autopilot(client: Probe, keys: GLKeyboardHandler, mmo: Boolean, cross: Boolean, doors: Boolean,
-                                          seed: Long, hunt: Boolean = false, toward: Seq[String] = Nil, wonders: Boolean = false) {
+                                          seed: Long, hunt: Boolean = false, toward: Seq[String] = Nil, wonders: Boolean = false,
+                                          via: Seq[(Int, Int)] = Nil) {
     private val rng = new java.util.Random(seed)
     private val planner = java.util.concurrent.Executors.newSingleThreadExecutor((r: Runnable) => {
       val t = new Thread(r, "LiveBenchPlanner"); t.setDaemon(true); t
@@ -186,6 +188,11 @@ object LiveBench {
     private var wonderLegs = 0
     private var startedNs = 0L
     private val reached = scala.collection.mutable.ArrayBuffer[String]()
+    // `via`: the point the leg under way goes to (-1 for any other leg), how many legs have reached one, and the zone
+    // they are cells of (the first the walk plans a leg in)
+    @volatile private var toVia = -1
+    private var viaLegs = 0
+    private var viaZone: String = _
     // Hunting (`hunt`): since when we have stood fighting whoever is near, until when nobody is worth
     // stopping for (a fight that long is walked away from, so nothing holds us for good), and how
     // long we stood fighting in all
@@ -199,7 +206,8 @@ object LiveBench {
 
     def summary: String = s"walked $cells cells in $legs legs, shot $shotsFired times" +
       (if (hunt) f", stood fighting ${foughtNs / 1e9}%.0f s" else "") +
-      (if (wonders) s", wonders reached: ${if (reached.isEmpty) "none" else reached.mkString(", ")}" else "")
+      (if (wonders) s", wonders reached: ${if (reached.isEmpty) "none" else reached.mkString(", ")}" else "") +
+      (if (via.nonEmpty) s", points reached: ${if (reached.isEmpty) "none" else reached.mkString(", ")}" else "")
 
     // Whether anyone but a town's people is alive within `cells` of `pos`: a mob of the camp we came to
     private def someoneNear(pos: Position, cells: Double): Boolean = {
@@ -250,6 +258,14 @@ object LiveBench {
       if (found < 0 || nowNs - lastMovedNs > 1500000000L) { way = null; hold(0); lastMovedNs = nowNs; return }
       at = found
       if (at >= p.length - 1) {
+        val v0 = toVia
+        if (v0 >= 0) {
+          val line = f"(${via(v0)._1},${via(v0)._2}) at ${(nowNs - startedNs) / 1e9}%.0f s"
+          reached += line
+          println(s"live bench: reached the point $line, standing at (${pos.getX},${pos.getY})")
+          toVia = -1
+          viaLegs += 1
+        }
         val w0 = toWonder
         if (w0 != null) {
           val line = f"${w0.name} at ${(nowNs - startedNs) / 1e9}%.0f s"
@@ -357,9 +373,20 @@ object LiveBench {
       planning = true
       val leg = legs
       toWonder = null
+      toVia = -1
+      if (via.nonEmpty && viaZone == null) viaZone = world.name
       // Chosen here, on the frame's thread, which owns what we have been to
       val (tx, ty) =
-        if (mmo && wonders && world.wonders.nonEmpty) {
+        if (via.nonEmpty && world.name == viaZone) {
+          // each of the points in turn; the same again after a death or a way found anew, the next once it is reached
+          val i = viaLegs % via.size
+          toVia = i
+          via(i)
+        } else if (via.nonEmpty && world.gates.nonEmpty) {
+          // anywhere else (a building strayed into on the way: its door is a gate) out by the nearest gate
+          val g = world.gates.minBy(g => Math.hypot(g.padX + g.padWidth / 2.0 - from.getX, g.padY + g.padHeight / 2.0 - from.getY))
+          (g.padX + g.padWidth / 2, g.padY + g.padHeight / 2)
+        } else if (mmo && wonders && world.wonders.nonEmpty) {
           // each of the zone's wonders in turn, to its middle (the nearest we can walk to it); the next once it is
           // reached, the same again after a death or a way found anew
           val w0 = world.wonders(wonderLegs % world.wonders.size)
@@ -427,6 +454,11 @@ class LiveBenchApp extends Application {
     val doors = args.contains("--doors")
     // --wonders: to each of the zone's wonders in turn (the MMO's), each reached said in the log
     val wonders = args.contains("--wonders")
+    // --via=x,y/x,y/...: to each of those cells of the zone the walk starts in, in turn and round again, each reached said
+    // in the log (out of any building strayed into on the way)
+    val via = argOf(args, "via").map(_.split("/").map(_.trim).filter(_.nonEmpty).map { p =>
+      val Array(x, y) = p.split(","); (x.trim.toInt, y.trim.toInt)
+    }.toSeq).getOrElse(Seq.empty[(Int, Int)])
     val cross = args.contains("--cross") || doors
     // --toward=<zones>: a route. A crossing leg takes, of the gates into the zones it names, the one into the zone named
     // last, where without it the nearest gate: --toward=metropolis,arcanum walks the gate between those two both ways,
@@ -494,7 +526,7 @@ class LiveBenchApp extends Application {
 
     val keys = new GLKeyboardHandler(client, renderer.menu, renderer.quests)
     val pilot = new LiveBench.Autopilot(client, keys, mmo, cross, doors, seed = 42L, hunt = hunt, toward = toward,
-      wonders = wonders)
+      wonders = wonders, via = via)
 
     val threads = ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
     val gcs = ManagementFactory.getGarbageCollectorMXBeans.asScala.toSeq

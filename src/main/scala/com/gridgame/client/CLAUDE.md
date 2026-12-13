@@ -201,7 +201,10 @@ bazel run //src/main/scala/com/gridgame/client:render_bench -- --quality=low
 # legs go town, gate, town, gate, never a camp, and its town is the zone's own where it isn't the hub: once it took a
 # point anywhere on the map and walked a busy zone's camps to it), --doors (in and out of a town's
 # buildings), --wonders (to each of the zone's wonders in turn, by the way the bench finds over the map, each one reached
-# said in its log with when, and in the summary: a new zone's walked to), --hunt (standing to fight at each
+# said in its log with when, and in the summary: a new zone's walked to), --via=x,y/x,y/... (to each of those cells
+# of the zone the walk starts in, in turn and round again, each reached said in its log and the summary, and straight out
+# by the door of any building it strays into on the way: a zone's lands walked out to, its far arms, which the camp to camp
+# legs, nearest first, never reach in a session), --hunt (standing to fight at each
 # camp it comes to, as a player hunting its mobs does, where without it we shoot in passing),
 # --still (the MMO's world without its wind, wildlife and clouds' shadows, to measure them against),
 # --nohistory (without the last seconds a match's window keeps for a problem report, which the bench
