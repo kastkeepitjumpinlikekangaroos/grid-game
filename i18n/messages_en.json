@@ -2178,5 +2178,13 @@
   "quest.99.ready": "Sawdust and lanterns! I can hear the calliope from here. Take this, and a tune whenever you pass.",
   "quest.100.title": "A Miner's Way Home",
   "quest.100.offer": "I came down to the fair for a day off, rang the strongman's bell so hard it flew off its post, and lost the road home. The mountains are north, through the gate and up the switchbacks. Walk me back to the Ironpeaks.",
-  "quest.100.ready": "Slag and smoke, and the forges going! Home. Take this, and tell nobody about the bell."
+  "quest.100.ready": "Slag and smoke, and the forges going! Home. Take this, and tell nobody about the bell.",
+  "npc.133.name": "Torvald Horn",
+  "npc.133.role": "Ironmonger of Anvilgate",
+  "npc.133.greeting": "Every nail in the Ironpeaks went over this counter once. Gold, and it's yours.",
+  "npc.134.name": "Haldor",
+  "npc.134.role": "Mead-Warden of the Hammer and Horn",
+  "npc.134.greeting": "Drink up. The forges never stop, and neither does the tap.",
+  "pet.17.name": "Pebble",
+  "pet.17.desc": "A chip off the Sleeping Giant's thumb that woke up and wanted a walk."
 }

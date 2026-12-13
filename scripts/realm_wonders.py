@@ -1205,6 +1205,90 @@ def the_stacks(seed):
 
 
 # ---------------------------------------------------------------------------
+# The Ironpeaks
+# ---------------------------------------------------------------------------
+
+LIFT_AT = (-4, 3)       # the Lift's anchor (the nearest corner of its collar), from the wonder's middle
+LIFT_HOUSE = (6, -5)    # ...and its winding house's from the Lift's (landmarks_ironpeaks.HOUSE_AT says the same)
+
+
+@wonder("great_lift", "The Great Lift", "ironpeaks")
+def great_lift(seed):
+    """A mine's headframe in the quarry, its wheel turning over its shaft, and its winding house beside it with the rope
+    running between them over the yard: a yard of cobbles square to the world round both, worn into the quarry's bare
+    earth, the stone cut out of the shaft stacked under derricks along its edges, a spoil heap of the shaft's rock behind
+    the headframe, braziers at the yard's corners, an anvil by the house, crates."""
+    c = Canvas()
+    R = 24
+    _clear(c, R)
+    lx, ly = LIFT_AT
+    hx, hy = lx + LIFT_HOUSE[0], ly + LIFT_HOUSE[1]
+    c.blob(0, 0, 19, DIRT, seed, wobble=0.25)
+    for (x, y, r) in ((-12, 8, 3.0), (10, 10, 2.6), (12, -12, 2.8), (-10, -14, 2.4)):
+        c.blob(x, y, r, STONE, seed + x * 7 + y, wobble=0.3)
+    # the yard, square to the world, round the headframe and the house
+    c.rect(lx - 6, hy - 6, (hx + 4) - (lx - 6) + 1, (ly + 4) - (hy - 6) + 1, COBBLE)
+    stand(c, "great_lift", lx, ly)
+    stand(c, "lift_house", hx, hy)
+    # the spoil heap behind the headframe, up the screen from it
+    c.blob(lx - 11, ly - 15, 2.6, MOUNTAIN, seed + 3, wobble=0.2)
+    # cut stone stacked under derricks along the yard's south and west edges, crates
+    for (x, y) in ((lx - 6, ly + 4), (lx - 1, ly + 4), (lx + 4, ly + 4), (lx - 6, ly - 1)):
+        c.put(x, y, DERRICK)
+    for (x, y) in ((hx + 4, hy + 5), (hx + 4, hy - 6)):
+        c.put(x, y, CRATES)
+    # braziers at the yard's corners, an anvil by the house's door
+    for (x, y) in ((lx - 6, hy - 6), (hx + 4, ly + 4)):
+        c.put(x, y, BRAZIER)
+    c.put(hx + 4, hy - 1, ANVIL)
+    scatter(c, seed, ROCK, 5, 17, R - 2, 9971)
+    scatter(c, seed, DERRICK, 3, 18, R - 3, 9973)
+    return c, R
+
+
+GIANT_AT = (-4, -4)     # the giant's anchor (the middle of his face's front row), from the wonder's middle
+GIANT_HAND = (6, 6)     # ...and his hand's from his, three cells clear of his chin (landmarks_ironpeaks.HAND_AT says the same)
+
+
+@wonder("sleeping_giant", "The Sleeping Giant", "ironpeaks")
+def sleeping_giant(seed):
+    """A giant asleep in the causeway's back wall: his face a cliff of granite across the screen, the rock of the wall
+    running on behind him and out either side of his shoulders, his hand open on the ground before his chin (three cells
+    clear of it, a way round it) with the miners' shrine in it; a way of bare earth worn to the shrine down the screen from it, standing stones along it and a
+    brazier either side of the hand, basalt standing in clumps about the floor, firs at its edge."""
+    c = Canvas()
+    R = 28
+    _clear(c, R)
+    gx, gy = GIANT_AT
+    hx, hy = gx + GIANT_HAND[0], gy + GIANT_HAND[1]
+    gu, gv = gx - gy, gx + gy
+    # the wall he lies in: rock from the row behind his face's band back to the disc's edge, and either side of his band
+    # down to its front row, so his shoulders go into it
+    for y in range(-R, R + 1):
+        for x in range(-R, R + 1):
+            if (x + y <= gv - 5 or (x + y <= gv and abs(x - y - gu) >= 12)) and math.hypot(x, y) <= R - 1:
+                c.put(x, y, MOUNTAIN)
+    stand(c, "sleeping_giant", gx, gy)
+    stand(c, "giant_hand", hx, hy)
+    # the way worn to the shrine, down the screen from the hand, standing stones along it
+    for k in range(1, 9):
+        for w in (-1, 0, 1):
+            c.put(hx + k + w, hy + k - w, DIRT)
+            c.put(hx + k + w + 1, hy + k - w, DIRT)
+    for k in (3, 7):
+        c.put(hx + k - 3, hy + k + 3, STANDING_STONE)
+        c.put(hx + k + 3, hy + k - 3, STANDING_STONE)
+    for (x, y) in ((hx - 7, hy + 3), (hx + 3, hy - 7)):
+        c.put(x, y, BRAZIER)
+    # basalt standing in clumps about the floor, firs and rocks toward its edge
+    for (x, y, r) in ((-6, 17, 1.6), (17, -6, 1.6), (16, 10, 1.4)):
+        c.blob(x, y, r, BASALT, seed + x * 3 + y, wobble=0.2)
+    scatter(c, seed, FIR, 6, 18, R - 2, 9981)
+    scatter(c, seed, ROCK, 4, 14, R - 3, 9983)
+    return c, R
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
@@ -1300,7 +1384,7 @@ def laughing_gate(seed):
 
 GROUNDS = {"tundra": SNOW, "wildwood": GRASS, "archipelago": SAND, "necropolis": DEAD_GRASS, "citadel": GRASS, "colony": DIRT,
            "cinderlands": CINDER, "dunes": DUNE, "acropolis": GRASS, "hollow": AUTUMN_GRASS, "tangle": GRASS, "aerie": GRASS,
-           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM, "carnival": TURF}
+           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM, "carnival": TURF, "ironpeaks": HEXSTONE}
 
 
 def main():

@@ -281,20 +281,25 @@ object NpcDef {
       "Mind your eyebrows. The beer is cold; nothing else in here is."),
     // The Ironpeaks' five and the two travellers of the ring it closes with the Carnival (plans/mmo-bigger-world-zone-
     // ironpeaks.md): Rosin, the Carnival's fiddler, waits in Anvilgate, the last of its people; Old Ingot, the Ironpeaks'
-    // miner, in the Ringside, the last of the Carnival's. Its shopkeeper and barkeep follow (half b)
+    // miner, in the Ringside, the last of the Carnival's. Then its shopkeeper and its barkeep (half b: the ironmonger's a
+    // minotaur, who works his iron as well as sells it; the mead hall's a berserker, who pours as he fights)
     NpcDef(126, "hulda", "Captain Hulda", "Warden of the Mines", "ironpeaks", Warden),
     NpcDef(127, "gunnar", "Gunnar", "Forgemaster of Anvilgate", "ironpeaks", Blacksmith),
     NpcDef(128, "mags", "Blaster Mags", "Powder Hand of the Slag Heaps", "ironpeaks", Bombardier),
     NpcDef(129, "sigge", "Old Sigge", "Woodcutter of the Steeps", "ironpeaks", Barbarian),
     NpcDef(130, "cairn", "Cairn", "Mason of the Giants' Causeway", "ironpeaks", Golem),
     NpcDef(131, "rosin", "Rosin", "Fiddler Off the Road", "ironpeaks", Musician),
-    NpcDef(132, "ingot", "Old Ingot", "Miner on Holiday", "carnival", Earthshaker)
+    NpcDef(132, "ingot", "Old Ingot", "Miner on Holiday", "carnival", Earthshaker),
+    NpcDef(133, "torvald", "Torvald Horn", "Ironmonger of Anvilgate", "ironpeaks_shop", Minotaur, Shop.Building,
+      "Every nail in the Ironpeaks went over this counter once. Gold, and it's yours."),
+    NpcDef(134, "haldor", "Haldor", "Mead-Warden of the Hammer and Horn", "ironpeaks_tavern", Berserker, Tavern.Building,
+      "Drink up. The forges never stop, and neither does the tap.")
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 133 are taken
-    * (2026-12-13, the Arcanum's seven, the Carnival's seven and the Ironpeaks' five and two travellers among them) and a
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 135 are taken
+    * (2026-12-13, the Arcanum's seven, the Carnival's seven and the Ironpeaks' seven and two travellers among them) and a
     * zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for fifteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256
 

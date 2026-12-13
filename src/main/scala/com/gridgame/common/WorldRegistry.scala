@@ -70,10 +70,10 @@ object WorldRegistry {
    * its shopkeeper, its barkeep or its shop's pet. The tests that hold every zone to having those pass over a zone here
    * and hold it to having none of them; the half that builds them takes it out, as the zone that closes a ring of
    * travellers empties `Escort.ringless`. Empty while every zone is whole. (The Arcanum's from row 8a to row 8b,
-   * 2026-12-12; the Carnival's from row 9a to row 9b, the same day; the Ironpeaks' from row 10a, 2026-12-13, until row
-   * 10b.)
+   * 2026-12-12; the Carnival's from row 9a to row 9b, the same day; the Ironpeaks' from row 10a to row 10b, 2026-12-13;
+   * empty since.)
    */
-  val MmoZonesAwaitingSights: Set[String] = Set("ironpeaks")
+  val MmoZonesAwaitingSights: Set[String] = Set.empty
 
   /** The adventures of the zones `of` says yes to, by their zones' names, in [[adventureList]]'s order. */
   private def adventuresOf(of: String => Boolean): Seq[String] =
@@ -103,7 +103,8 @@ object WorldRegistry {
     ("metropolis", "idol", "The Idol"), ("metropolis", "sun_engine", "The Sun Engine"),
     // each zone added since the adventures, as it is given its wonders (in MmoAllZones after its insides)
     ("arcanum", "unfinished_spell", "The Unfinished Spell"), ("arcanum", "the_stacks", "The Stacks"),
-    ("carnival", "grand_wheel", "The Grand Wheel"), ("carnival", "laughing_gate", "The Laughing Gate"))
+    ("carnival", "grand_wheel", "The Grand Wheel"), ("carnival", "laughing_gate", "The Laughing Gate"),
+    ("ironpeaks", "sleeping_giant", "The Sleeping Giant"), ("ironpeaks", "great_lift", "The Great Lift"))
 
   /** Is `zone` the name of a building's inside, `<town>_<building>`? */
   private def namesAnInside(zone: String): Boolean = {

@@ -2052,9 +2052,16 @@ ZONES = {
                 ((300, 396), (290, 280), (280, 160)),                                 # up through the second wall to the causeway
                 ((90, 78), (80, 150), (280, 160), (430, 132), (560, 122)),            # ...and along it
                 ((430, 132), (450, 222)),                                             # ...its south-east side
-                ((280, 160), (300, 40)),                                              # ...and its north side
-                ((560, 122), (588, 200), (560, 228))),                                # ...and its east end
-        wonders=(),
+                ((280, 160), (300, 110), (306, 72), (288, 50)),                       # ...and up its north side into the bay
+                                                                                      # of the wall the Sleeping Giant lies in,
+                                                                                      # its last stretch straight up the screen
+                                                                                      # to his face
+                ((560, 122), (588, 200), (560, 228)),                                 # ...and its east end
+                ((560, 391), (547, 377), (535, 365))),                                # a spur off the quarry's trail to the
+                                                                                      # Great Lift's yard, up the screen to it
+        # the Sleeping Giant in the bay of the wall on the causeway's north side, his face to the south-east and his back
+        # in the rock; the Great Lift in the quarry between its two trails, north of the quarry's flooded pit
+        wonders=(("sleeping_giant", 282, 44), ("great_lift", 530, 360)),
         rivers=(dict(way=((615, 548), (640, 612), (612, 705)), tile=LAVA, bank=STONE),)),
 }
 

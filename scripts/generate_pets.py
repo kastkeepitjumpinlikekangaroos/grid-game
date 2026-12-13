@@ -1295,6 +1295,69 @@ def balloon_pup(d, f, p):
     head.line([(hx - 2.8, hy - 2.4), (hx - 1.6, hy - 3.2)], fill=p["shine"] + (230,), width=0.6)
 
 
+@pet("pebble", size=1.12, stone=(172, 174, 188), deep=(124, 126, 150), lichen=(220, 184, 88), moss=(118, 180, 92),
+     sprout=(56, 126, 80), iron=(108, 114, 132), cord=(156, 108, 68), iris=(238, 142, 52))
+def pebble(d, f, p):
+    """A chip off the Sleeping Giant's thumb that woke up: a round grey pebble that is all body and face, two stubby
+    legs of stone and two little pebble arms, big eyes the orange of a forge, a blush, a tuft of grass on its top with a
+    fir seedling in it, lichen on it here and there and a crack where it came off the thumb; a horseshoe of the town's
+    iron hung round it on a cord, for luck. It waddles (the client rocks it): its legs step out and under as it goes,
+    tucked as it sits, its arms up for joy."""
+    st, deep = p["stone"], p["deep"]
+    x, y = MID - 0.4, FOOT
+    sit = f == SIT
+    up = {HAPPY: 1.6}.get(f, 0.0)
+    a = {STEP_A: 1.2, STEP_B: -1.2}.get(f, 0.0)
+    g = Turned(d, x, y, {STEP_A: -4.0, STEP_B: 4.0, HAPPY: -3.0, SIT: 2.0}.get(f, 0.0))
+    cy = y - (7.6 if sit else 9.2) - up         # the body's middle
+    # its legs: the far one, then (after the body) the near one; tucked under it as it sits
+    if not sit:
+        leg(g, (x - 2.4, cy + 4.0), (x - 2.0 - a * 0.8, y - up), 1.7, deep, sole=shade(deep, 1.2))
+    # its far arm, behind
+    fa = {HAPPY: -5.0}.get(f, 0.0)
+    part(g, Ell(x - 7.4, cy + 1.6 + fa * 0.6, 1.7, 1.5), deep, sh=(0.3, 0.3), hi=None, lw=LW_IN)
+    # the body: one round pebble, a little wider than tall, glossy
+    body = Ell(x, cy, 8.4, 7.8)
+    part(g, body, st, sh=(1.3, 1.2), tone=deep, hi=(0.5, 0.5), hi_tone=lit(st, 0.8), gloss=(x - 3.2, cy - 4.0, 2.4, 1.4),
+         patches=[(Ell(x - 4.6, cy + 2.6, 1.3, 0.9), p["lichen"]), (Ell(x + 5.6, cy - 4.4, 0.9, 0.7), p["lichen"]),
+                  (Ell(x - 5.8, cy - 1.0, 0.7, 0.5), p["lichen"])])
+    # the crack where it came off the thumb, on its upper left
+    g.line([(x - 6.4, cy - 3.2), (x - 4.8, cy - 2.6), (x - 4.2, cy - 1.0)], fill=shade(deep, 1.4), width=0.4)
+    # its tuft of grass on its top, a fir seedling standing in it
+    tx, ty = x - 0.6, cy - 7.4
+    fluff(g, [Ell(tx, ty, 2.4, 1.0), Ell(tx - 1.4, ty - 0.4, 1.2, 0.8), Ell(tx + 1.4, ty - 0.3, 1.1, 0.7)], p["moss"], sh=(0.3, 0.3),
+          lw=LW_IN)
+    stroke(g, [(tx + 0.2, ty - 0.4), (tx + 0.2, ty - 2.2)], 0.4, (110, 76, 52))
+    for (k, (w, h)) in enumerate(((1.8, 1.4), (1.4, 1.2), (0.9, 1.0))):
+        yy = ty - 1.4 - k * 1.0
+        part(g, Poly([(tx + 0.2 - w, yy), (tx + 0.2 + w, yy), (tx + 0.2, yy - h * 1.4)]), p["sprout"], sh=(0.4, 0.0), hi=None,
+             lw=LW_IN)
+    # its face, three quarters to the right: big eyes, a blush, a small mouth
+    eye(g, x + 2.2, cy - 1.0, 1.95, f, iris=p["iris"])
+    eye(g, x + 6.0, cy - 1.2, 1.5, f, iris=p["iris"], far=True)
+    blush(g, x + 0.2, cy + 2.2, rx=1.4)
+    blush(g, x + 6.8, cy + 2.0, rx=0.8, ry=0.6)
+    if f == HAPPY:
+        mouth_open(g, x + 4.2, cy + 2.6, 1.1, 1.3)
+    else:
+        mouth_smile(g, x + 4.2, cy + 2.8, 0.75)
+    # the horseshoe on its cord, hung round it under its face, ends up for luck
+    stroke(g, bez((x - 2.4, cy + 3.4), (x + 2.2, cy + 6.4), (x + 6.8, cy + 3.6), 6), 0.45, p["cord"])
+    hx, hy = x + 2.4, cy + 6.6
+    shoe = arc_pts(hx, hy - 0.8, 1.8, 1.9, 0, 180, 8)
+    stroke(g, shoe, 1.2, ink(p["iron"]))
+    stroke(g, shoe, 0.7, lit(p["iron"], 0.6))
+    for (nx, ny) in (shoe[1], shoe[-2]):
+        Ell(nx, ny, 0.18, 0.18).draw(g, fill=lit(p["iron"], 1.4))
+    # the near leg and the near arm, up for joy
+    if not sit:
+        leg(g, (x + 2.6, cy + 4.4), (x + 3.0 + a, y - up), 1.8, st, sole=deep)
+    else:
+        part(g, Ell(x + 3.4, cy + 6.6, 2.2, 1.4), st, sh=(0.3, 0.4), tone=deep, hi=None, lw=LW_IN)
+    na = {HAPPY: -6.0, STEP_A: 0.6, STEP_B: -0.6}.get(f, 0.0)
+    part(g, Ell(x + 7.8, cy + 4.0 + na * 0.7, 1.9, 1.7), st, sh=(0.4, 0.4), tone=deep, hi=(0.2, 0.2), lw=LW_IN)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 
 def render(fn, f, pal):

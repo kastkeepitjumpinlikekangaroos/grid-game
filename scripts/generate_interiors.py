@@ -105,19 +105,19 @@ BACKGROUND = "indoors"     # what the game draws past an inside's walls (and gra
 # bank has nobody yet. WorldMapsTest holds each building's one person to NpcDef.keeperOf. A town built in two halves
 # (WorldRegistry.MmoZonesAwaitingSights: plans/mmo-bigger-world-8-zones.md) has its keepers written with its second: until
 # then its shop and its tavern stand empty (the Arcanum's between rows 8a and 8b, 2026-12-12; the Carnival's between 9a
-# and 9b, the same day; the Ironpeaks' from 10a, 2026-12-13, until 10b).
+# and 9b, the same day; the Ironpeaks' between 10a and 10b, 2026-12-13).
 KEEPERS = {
     "shop": {
         "tundra": "grizzle", "wildwood": "burdock", "archipelago": "finn", "necropolis": "rattles",
         "citadel": "flint", "colony": "nanette", "cinderlands": "kiln", "dunes": "selket", "acropolis": "stheno",
         "hollow": "ebenezer", "tangle": "anansi", "aerie": "kestrel", "shogunate": "mujina", "metropolis": "patch",
-        "arcanum": "mortar", "carnival": "motley",
+        "arcanum": "mortar", "carnival": "motley", "ironpeaks": "torvald",
     },
     "tavern": {
         "tundra": "ulfa", "wildwood": "burl", "archipelago": "barnacle", "necropolis": "grimsby",
         "citadel": "garrick", "colony": "zed", "cinderlands": "cinder", "dunes": "zahra", "acropolis": "brontes",
         "hollow": "hal", "tangle": "glimmer", "aerie": "hoarfrost", "shogunate": "kage", "metropolis": "lumen",
-        "arcanum": "wort", "carnival": "fiametta",
+        "arcanum": "wort", "carnival": "fiametta", "ironpeaks": "haldor",
     },
 }
 

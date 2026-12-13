@@ -9,7 +9,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
 | the MMO's world | `python3 scripts/generate_realm.py` → its zones (seventeen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (45, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
-| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-two wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
+| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-four wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy-five mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
@@ -1408,6 +1408,18 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     its whole east line gave way to two strips, north of its first inlet and south of its second, so the fan of peninsulas
     still opens onto the sea there and only the shrine steps' tip comes to the line, its gate on it; where the sea meets
     the line the border's range stands in it.
+    **Its sights** (row 10b, the same day): the Sleeping Giant and the Great Lift, its six curios, its keepers and its pet
+    (the zone's own plan has where each went and why). **A face that is a cliff is set in rock the wonder lays**: the
+    Sleeping Giant's canvas is `MOUNTAIN` from the row behind his face's band back to its disc's edge, and either side of
+    his band down to its front row, so his shoulders go into a wall of the zone's own rock (risen in levels as any of it
+    is) and the face is the cliff's; `wonder_room` holds the whole disc to the zone's ground, so the wall is the wonder's
+    and not the range's, and the bay of the causeway he lies in has the range close behind it. **Two footings that meet
+    at a corner leave nooks a cell wide**: his hand's band laid against his chin's row left two the audit filled, and a
+    boulder in each left two more; the hand lies three cells clear of his chin, a way round it. **Things that belong
+    together say where the other stands on both ends**: the hand's anchor from the face's (`realm_wonders.GIANT_HAND`,
+    `landmarks_ironpeaks.HAND_AT`) and the winding house's from the Lift's (`LIFT_HOUSE`, `HOUSE_AT`), since the house's
+    picture draws the rope from the wheel's top (its tangent toward the gable, `lift_rope_top`) and must know where the
+    wheel is.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -1564,7 +1576,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   `CURIO_OFFSHORE` (3 to 7) cells off the nearest land, which is one of its lands. Then **the map's rules are
   run again with them standing** (`map_audit.Audit`, `wonder_problems`: a curio stands in no wonder, anything
   else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. 104 to 187 a zone
-  (the summary line says), 2,113 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
+  (the summary line says), 2,244 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
 - **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
   places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
   landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
@@ -2198,6 +2210,10 @@ stands it**, and after changing what one stands on, make the world again.
   ticket booth and its mirrors went without a glow of their own. A wheel broadside to the screen is a true circle (the
   plane of `u` and height is the screen's), its footing a band of cells along its foot (`_band_cells`), a deck drawn over
   all of it; seen from up the screen (the pier's road comes down it) it is in sight whole, and from in front only near it.
+  **Keep what turns narrow** (the Great Lift, the second, 2026-12-13): a headframe's wheel turning over its shaft, its
+  four pictures 146 by 276 and no glow, 3.4 MB; what stands still beside it and is wide (its winding house, the rope
+  from the wheel's top to its gable) is a landmark of its own drawn once, the rope in the still one's picture. The
+  Ironpeaks' ten kinds came to 14.8 MB.
 
 ### The finish (the sprite quality pass, 2026-12-11)
 
@@ -2422,6 +2438,20 @@ def citadel_windmill(d, g, m): ...
   sixteen panels of two colours, sixteen bulbs in two) comes round to itself after a pole's turn, as the Grand Wheel's
   do after a cabin's (two dozen cabins, four dozen spokes, eight dozen bulbs in fours of colour: a pattern of five would
   jump as the frames came round).
+- **The Ironpeaks' six** (row 10b, 2026-12-13): the work of worked mountains, left where the miners, smiths and woodcutters
+  downed tools, and some of it still going: a blasting charge in the quarry, a boulder drilled and packed with red sticks
+  of powder, its fuse sputtering (its `emit` of sparks), the wire run to a plunger box on a crate; a trip hammer in the
+  forge vale, its cam wheel turning and its head on its oak helve rising and falling on a bar glowing on its anvil (four
+  frames, the blow's sparks drawn in the third and `emit` beside it); an old boiler gone to rust in the slag heaps, its
+  safety valve still puffing steam (`emit`), its firebox's door hanging open on a glow painted in; a fir log on a sawbuck
+  on the pine steeps with a bow saw half through it, sawing to and fro by itself (four frames), sawdust falling (`emit`
+  of motes); the giant's clay pipe dropped on the causeway, its bowl still smoking, a face moulded on it as clay pipes
+  have, a sparrow on its stem; and anywhere a waymarker cairn, an iron crook out of its top with a brass bell swinging
+  from it (four frames). **A saw cuts across what it saws**: the bow saw's first blade ran along the log, its length the
+  log's; across it, it reads as sawing. **A hammer lands where it falls**: the trip hammer's first head came down a
+  span short of its anvil and through the ground; the pivot's height and the helve's length are worked out from where the
+  bar lies on the anvil at the blow. No cart stands as a curio where a Runaway Cart is the forge vale's mob, and no mob's
+  likeness anywhere.
 
 ## Wildlife
 

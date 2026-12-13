@@ -220,11 +220,14 @@ class WorldRegistryTest {
     assertEquals("The Box Office", WorldRegistry.mmoZoneTitle("carnival_bank"))
     assertEquals("Beneath the Grand Wheel", WorldRegistry.mmoZoneTitle("carnival_grand_wheel"))
     assertEquals("Beneath the Laughing Gate", WorldRegistry.mmoZoneTitle("carnival_laughing_gate"))
-    // ...and the third, the Ironpeaks, and its insides (its adventures come with its sights: row 10b pins them at 100, 101)
-    for ((zone, i) <- Seq("ironpeaks", "ironpeaks_shop", "ironpeaks_tavern", "ironpeaks_bank").zipWithIndex)
+    // ...and the third, the Ironpeaks, its insides and its two adventures
+    for ((zone, i) <- Seq("ironpeaks", "ironpeaks_shop", "ironpeaks_tavern", "ironpeaks_bank", "ironpeaks_sleeping_giant",
+                          "ironpeaks_great_lift").zipWithIndex)
       assertEquals(zone, 96 + i, WorldRegistry.mmoZoneIndex(zone))
     assertEquals("The Ironpeaks", WorldRegistry.mmoZoneTitle("ironpeaks"))
     assertEquals("The Strongroom", WorldRegistry.mmoZoneTitle("ironpeaks_bank"))
+    assertEquals("Beneath the Sleeping Giant", WorldRegistry.mmoZoneTitle("ironpeaks_sleeping_giant"))
+    assertEquals("Beneath the Great Lift", WorldRegistry.mmoZoneTitle("ironpeaks_great_lift"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)
