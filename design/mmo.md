@@ -398,8 +398,8 @@ is drawn from the zones laid out by that.
     the Citadel's fields, mesas out in the Dunes' sand sea, crags on the Tundra's snowfields and the Colony's
     plain, spurs of the crater's wall the Cinderlands' roads go round (a layout's `ridges`: the zone's own
     range standing in its ground, walked round and shot round), leads of open water in the Tundra's bay.
-  - **What a zone has, as thick as it was**: 563 to 963 camps (12,275 in the seventeen, 44,717 mobs), 310 to 534
-    places, 104 to 187 curios (2,244 in the seventeen), sixty spots for its chest, twelve a land, and a chest standing in
+  - **What a zone has, as thick as it was**: 563 to 963 camps (12,897 in the eighteen since the Reef, 46,965 mobs), 310 to 534
+    places, 104 to 187 curios (2,244 in the seventeen; the Reef's are row 11b's), sixty spots for its chest, twelve a land, and a chest standing in
     each of its five lands at once (*The chest*); its two wonders where they were in its shape, the six that
     stand in water put by their shores again (*Wonders*).
   - **What it costs a client** (measured 2026-12-11 on the M4 at 1080 lines, the world before and this one by
@@ -1307,7 +1307,7 @@ mobs in each sub region of each zone", so a zone's one mob became five, one to a
 - **They live in camps, which the map fixes** (`camps` in a zone's file; `common/model/Camp`,
   `WorldData.camps`): a disc of open ground six cells round its middle, the mob of the land it stands
   in and how many of it. `scripts/generate_realm.py` places them (`Block.place_camps`: scripts/CLAUDE.md, *The MMO's
-  world*), 563 to 963 a zone since the world was made four times as wide (12,275 in the seventeen, 44,717 mobs: the
+  world*), 563 to 963 a zone since the world was made four times as wide (12,897 in the eighteen, 46,965 mobs: the
   Archipelago's 563 camps of 1,930, most of it sea, to the Metropolis's 963 of 3,484; thirty-six to forty-six
   a zone, 571 in the world and 2,073 mobs, while a zone was 720 cells across), out in its wilds: **as thick
   on the ground as they were when a zone was a square 480 across** (the owner's, 2026-11-26: bigger
