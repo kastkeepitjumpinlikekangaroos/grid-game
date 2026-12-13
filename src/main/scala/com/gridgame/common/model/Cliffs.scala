@@ -140,8 +140,9 @@ object Cliffs {
     * winter), and the Metropolis's city by night (plans/mmo-zones-6-metropolis.md, my call: its own range is
     * towers, but the Colony's crags and the Shogunate's mountain come in toward its borders, and a snowman
     * standing over a city's canals was nothing a city has); the Arcanum's twilight and the Carnival's rose dusk the
-    * same (a mages' country, a fair on its downs, 2026-12-12). */
-  val NoSnowmenUnder: Set[String] = Set("blossom", "cityscape", "arcane", "carnival")
+    * same (a mages' country, a fair on its downs, 2026-12-12), and the Ironpeaks' overcast (worked mountains: a miner
+    * builds no snowman on his slag, 2026-12-13). */
+  val NoSnowmenUnder: Set[String] = Set("blossom", "cityscape", "arcane", "carnival", "ironpeaks")
 
   /** [[crown]] for a cell drawn under `sky` (the sky of the zone whose ground it is: `WorldData.skyOfGround`):
     * under a sky in [[NoSnowmenUnder]] a boulder stands where a snowman would, and everything else as it stands

@@ -41,9 +41,15 @@ class GroundEdgesTest {
     Tile.Stone, Tile.Cobblestone,
     // (the Carnival's boards, over the cobbles: a paving, everything that grows spilling over it, over the water on its piles)
     Tile.Boards,
+    // (the Ironpeaks' hexstone, the giants' causeway's columns' tops, over the boards: a paving, everything that grows
+    // spilling over it, standing on a riser of dark column faces)
+    Tile.Hexstone,
     // (the Metropolis's asphalt, over the cobbles: laid as a paving is, everything that grows spilling over it)
     Tile.Asphalt,
-    Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
+    Tile.Ice, Tile.Dirt,
+    // (the Ironpeaks' slag, over the dirt and its gravel: the grass and the path spill over it)
+    Tile.Slag,
+    Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
     // (the Aerie's slate, which only grass spills over)
     Tile.Slate,
     Tile.Grass, Tile.DeadGrass,
@@ -51,8 +57,9 @@ class GroundEdgesTest {
     Tile.AutumnGrass, Tile.Gloam, Tile.Turf)
   // The pavings: laid in pieces, their tiles a pattern, but low layers all the same, so that whatever
   // grows spills over a road's edge (and the Metropolis's asphalt, which lies as low and is one colour to its edge; and
-  // the Carnival's boards, a pier's and a boardwalk's, its pattern its planks to its edge)
-  private val paved = Seq(Tile.Stone, Tile.Cobblestone, Tile.Boards)
+  // the Carnival's boards, a pier's and a boardwalk's, its pattern its planks to its edge; and the Ironpeaks' hexstone, its
+  // columns' tops in rows that run on into the next cell)
+  private val paved = Seq(Tile.Stone, Tile.Cobblestone, Tile.Boards, Tile.Hexstone)
   private val lyingLow = paved :+ Tile.Asphalt
 
   // What a cell shows at a point: its edge over its own ground, which is its layer's colour wherever
@@ -83,14 +90,14 @@ class GroundEdgesTest {
       assertTrue(s"${detail.name} is walked on", detail.walkable)
     }
     assertEquals("each detail ground has one plain ground", detailOf.size, detailOf.map(_._1).distinct.size)
-    assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
+    assertEquals("the dirt's", Set[Tile](Tile.CrackedEarth, Tile.Marsh, Tile.Gravel, Tile.Needles), detailOf.filter(_._2 eq Tile.Dirt).map(_._1).toSet)
     // every walkable tile is a layer's own ground, a detail of one, or built in pieces
     val built = Set[Tile](Tile.Metal, Tile.Glass, Tile.Planks, Tile.GateFloor, Tile.Wheat, Tile.Furrows,
       Tile.Threshold, Tile.Floorboards, Tile.Rug, Tile.Pumpkins, Tile.StarPaving, Tile.Paddy, Tile.RedPlanks)
     for (t <- Tile.all if t.walkable)
       assertEquals(t.name, !built.contains(t), layered.contains(t) || detailOf.exists(_._1 eq t))
     // the pavings and the asphalt lie under everything that grows, and over the water, the lava, the coolant and open space
-    for (t <- lyingLow; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
+    for (t <- lyingLow; over <- Seq(Tile.Ice, Tile.Dirt, Tile.Slag, Tile.Path, Tile.Sand, Tile.Dune, Tile.Snow, Tile.Cinder, Tile.Ash,
                                     Tile.Slate, Tile.Grass, Tile.DeadGrass, Tile.AutumnGrass, Tile.Gloam, Tile.Turf))
       assertTrue(s"${over.name} spills over ${t.name}", layerOf(over) > layerOf(t))
     for (t <- lyingLow; under <- Seq(Tile.Void, Tile.Cloud, Tile.DeepWater, Tile.Blackwater, Tile.Water, Tile.Lava, Tile.Coolant, Tile.Aether))

@@ -61,6 +61,7 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
       case 13 => drawBlossomBg()
       case 14 => drawArcaneBg()
       case 15 => drawCarnivalBg()
+      case 16 => drawIronpeaksBg()
       case _ => drawSkyBg()
     }
   }
@@ -676,6 +677,86 @@ private[render] final class BackgroundPainter(ctx: RenderContext) {
     * against the glow, the points of big tops and a great wheel turning slowly with its bulbs lit round its rim; swags of
     * lantern lights strung low across it, twinkling; and now and then a firework bursting high up and fading, three of
     * them each on a time of its own. Its confetti falling is the weather. */
+  /** The Ironpeaks' cold overcast (plans/mmo-bigger-world-zone-ironpeaks.md): a low grey-blue cloud overhead, paler toward
+    * the horizon, two ranks of dark peaks against it, the far one blue with snow on its tops and the near one iron grey,
+    * columns of smoke leaning from chimneys at the near rank's foot, and the orange of forges glowing down there, each
+    * breathing on a time of its own. Its soot coming down is the weather. */
+  private def drawIronpeaksBg(): Unit = {
+    val w = canvasW.toFloat; val h = canvasH.toFloat
+    verticalGradient(0f, h * 0.55f, w, 0.40f, 0.44f, 0.50f, 0.62f, 0.66f, 0.70f)
+    verticalGradient(h * 0.55f, h, w, 0.62f, 0.66f, 0.70f, 0.30f, 0.30f, 0.33f)
+    val px = (camOffX * 0.02).toFloat
+    // bands of low cloud drifting across the overcast
+    var c = 0
+    while (c < 7) {
+      val cx = (((hash(6100 + c * 3).toFloat * (w + 400f) + px * 0.3f + animationTick * 0.05f) % (w + 400f)) + w + 400f) % (w + 400f) - 200f
+      val cy = h * (0.08f + 0.36f * hash(6101 + c * 3).toFloat)
+      val cw = w * (0.18f + 0.16f * hash(6102 + c * 3).toFloat)
+      shapeBatch.fillOvalSoft(cx, cy, cw, h * 0.05f, 0.70f, 0.72f, 0.76f, 0.30f, 0f, 24)
+      c += 1
+    }
+    // the far rank of peaks, blue, snow on their tops
+    val far = h * 0.66f
+    var j = 0
+    while (j < 8) {
+      val x = (((hash(6200 + j * 3).toFloat * (w + 240f) + px * 0.25f) % (w + 240f)) + w + 240f) % (w + 240f) - 120f
+      val s = h * (0.16f + 0.12f * hash(6201 + j * 3).toFloat)
+      _fxXs(0) = x - s * 1.3f; _fxYs(0) = far
+      _fxXs(1) = x - s * 0.2f; _fxYs(1) = far - s * 0.9f
+      _fxXs(2) = x; _fxYs(2) = far - s
+      _fxXs(3) = x + s * 0.3f; _fxYs(3) = far - s * 0.86f
+      _fxXs(4) = x + s * 1.3f; _fxYs(4) = far
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 5, 0.36f, 0.40f, 0.48f, 1f)
+      _fxXs(0) = x - s * 0.36f; _fxYs(0) = far - s * 0.72f
+      _fxXs(1) = x - s * 0.2f; _fxYs(1) = far - s * 0.9f
+      _fxXs(2) = x; _fxYs(2) = far - s
+      _fxXs(3) = x + s * 0.3f; _fxYs(3) = far - s * 0.86f
+      _fxXs(4) = x + s * 0.44f; _fxYs(4) = far - s * 0.7f
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 5, 0.86f, 0.88f, 0.92f, 1f)
+      j += 1
+    }
+    // the near rank, iron grey, with smoke leaning from its foot and forges glowing there
+    val near = h * 0.76f
+    var k = 0
+    while (k < 6) {
+      val x = (((hash(6300 + k * 3).toFloat * (w + 300f) + px * 0.5f) % (w + 300f)) + w + 300f) % (w + 300f) - 150f
+      val s = h * (0.13f + 0.08f * hash(6301 + k * 3).toFloat)
+      _fxXs(0) = x - s * 1.6f; _fxYs(0) = near
+      _fxXs(1) = x - s * 0.5f; _fxYs(1) = near - s * 0.7f
+      _fxXs(2) = x; _fxYs(2) = near - s
+      _fxXs(3) = x + s * 0.6f; _fxYs(3) = near - s * 0.6f
+      _fxXs(4) = x + s * 1.6f; _fxYs(4) = near
+      shapeBatch.fillPolygon(_fxXs, _fxYs, 5, 0.22f, 0.23f, 0.26f, 1f)
+      k += 1
+    }
+    shapeBatch.fillRect(0f, near, w, h - near, 0.22f, 0.23f, 0.26f, 1f)
+    var f = 0
+    while (f < 6) {
+      val x = (((hash(6400 + f * 3).toFloat * w + px * 0.5f) % w) + w) % w
+      val y = near - 2f - 6f * hash(6401 + f * 3).toFloat
+      // its smoke, puffs leaning downwind as they rise and thin
+      var q = 0
+      while (q < 6) {
+        val t = ((animationTick * 0.004 + q / 6.0 + hash(6402 + f * 3)) % 1.0).toFloat
+        shapeBatch.fillOvalSoft(x + t * h * 0.06f, y - t * h * 0.22f, 5f + t * 16f, 4f + t * 12f, 0.42f, 0.42f, 0.44f,
+          0.32f * (1f - t), 0f, 14)
+        q += 1
+      }
+      f += 1
+    }
+    shapeBatch.setAdditiveBlend(true)
+    f = 0
+    while (f < 6) {
+      val x = (((hash(6400 + f * 3).toFloat * w + px * 0.5f) % w) + w) % w
+      val y = near - 2f - 6f * hash(6401 + f * 3).toFloat
+      val breath = (0.7 + 0.3 * Math.sin(animationTick * (0.03 + 0.02 * hash(6403 + f * 3)) + f * 1.7)).toFloat
+      shapeBatch.fillOvalSoft(x, y, 14f, 7f, 1f, 0.52f, 0.20f, 0.40f * breath, 0f, 14)
+      shapeBatch.fillOval(x, y, 2.0f, 1.4f, 1f, 0.80f, 0.46f, 0.9f * breath, 6)
+      f += 1
+    }
+    shapeBatch.setAdditiveBlend(false)
+  }
+
   private def drawCarnivalBg(): Unit = {
     val w = canvasW.toFloat; val h = canvasH.toFloat
     verticalGradient(0f, h * 0.40f, w, 0.10f, 0.08f, 0.27f, 0.38f, 0.20f, 0.46f)

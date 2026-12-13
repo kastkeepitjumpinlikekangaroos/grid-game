@@ -52,7 +52,8 @@ PROP_GROUND = {18: 16, 19: 16, 24: 3, 25: 2, 28: 16, 31: 21, 37: 2, 38: 8, 39: 8
                97: 22, 98: 22, 99: 22, 100: 95, 101: 95, 102: 95, 103: 95, 104: 95, 105: 95,
                109: 106, 112: 23, 114: 23, 117: 23, 121: 21, 122: 3, 127: 3, 128: 3,
                134: 131, 135: 131, 136: 16, 143: 140, 144: 3, 146: 23, 147: 3,
-               151: 149, 152: 148, 153: 148, 154: 3, 155: 33}
+               151: 149, 152: 148, 153: 148, 154: 3, 155: 33,
+               158: 0, 160: 22, 161: 22, 162: 156, 163: 33}
 
 
 def _font(size):
@@ -67,7 +68,7 @@ def _font(size):
 # Props a map sets out in rows, which pick their variant by Tile.scattered
 SCATTERED = {46, 49, 65, 66, 67, 68, 69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93,
              97, 98, 99, 100, 101, 102, 103, 104, 105, 112, 117, 118, 121, 122, 123, 127, 128,
-             134, 135, 136, 137, 143, 144, 146, 147, 151, 152, 153, 154, 155}   # (113, 115, 120 and 141 pick theirs below)
+             134, 135, 136, 137, 143, 144, 146, 147, 151, 152, 153, 154, 155, 158, 160, 161, 162, 163}   # (113, 115, 120 and 141 pick theirs below)
 
 
 def scattered(x, y, n=4):
@@ -587,6 +588,20 @@ WILDS = [
       ".....vGGGvvvGvv.",
       "..F..vvvvccvvvv.",
       "......vvGvvvvvF."], ((4, 2), (8, 5), (12, 8))),
+    # the Ironpeaks': the slag heaps' clinker with rusted scrap and a quench pool, the forge vale's cobbles with forges and
+    # anvils, the pine steeps' needles under firs, the causeway's columns' tops, the quarry's gravel with its derricks
+    ("the ironpeaks", {".": 0, "s": 156, "n": 157, "f": 158, "x": 159, "F": 160, "A": 161, "S": 162, "D": 163,
+                       "c": 22, "v": 33, "d": 21, "w": 1},
+     ["sssSssccccFcc..f",
+      "sSsswscAcccccn.f",
+      "ssswwsccFccAcnnf",
+      "sssssScccccccnfn",
+      "xxxxx..vvvvvvnnn",
+      "xxxxxx.vDvvDvvnf",
+      "xx.xxx.vvvvvvvnn",
+      "xxxxx..vvDvvvvfn",
+      "..xx...vvvvvDvnn",
+      ".......vvvvvvvff"], ((4, 2), (8, 5), (12, 8))),
 ]
 
 

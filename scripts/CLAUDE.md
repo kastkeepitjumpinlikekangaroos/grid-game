@@ -41,7 +41,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 156 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 164 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -612,6 +612,40 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
   - **`ghost_car`** (155), a prop on gravel: a length of track along world x (sleepers under two rails), and on it the
     ghost train's car, purple with a grinning skull for its front, two smaller cars coupled, a buffer stop with a red lamp,
     or a signal with its lamp lit green.
+- **The Ironpeaks' tiles** (156-163, 2026-12-13: the third zone added to the world four times as wide, mountains that are
+  worked, three terraces under a cold overcast; plans/mmo-bigger-world-zone-ironpeaks.md), drawn to the sprite quality pass's
+  kits and judged in the atlas, the tile gallery's *the ironpeaks* scene and the game. Adding them moved nothing: the 156
+  columns before them and the rock's pieces after them are the same pixels as the last commit's atlas, and no name of the
+  module's is bound twice (`IRON` is the iron fence's colour already: its colours are all `PEAK_*`). What reads from a screen
+  away is the iron grey and near-black slag, the rust, the pines' dark green and the forges' orange.
+  - **`slag`** (156) is the slag heaps' floor, the furnaces' clinker, near black gone grey-brown to its edge, a lay of rust
+    over it and lumps of clinker lying in it, a rusted bolt on one variant and a glassy cinder on another, as quiet as gravel.
+    It has a layer of its own (`GroundEdges`), over the dirt's and under the path's, with a low riser of clinker.
+    **`needles`** (157) is a detail of the dirt (`detailOf`, the dirt's colour to its edge): drifts of fallen needles, a
+    rusty brown lay with needles lying every way over it, a cone on two variants.
+  - **`fir`** (158), a prop on grass: a dark green spruce, the snowy fir's drawing (`_pine`'s tiers, `_spruce`) with no snow
+    and a darker, bluer green: a tall one, a broad one, a pair, one a storm snapped, its stub splintered pale. `pine` is the
+    Tundra's snowy fir, and stood in a land with no snow it was one.
+  - **`hexstone`** (159), the giants' causeway's floor: the tops of basalt columns, three across a cell along world x and four
+    rows down it, each row half a column along from the last (`_hex_corners`: each top the cell of the lattice its neighbours
+    leave it), so a column at a cell's edge runs on into the next and is the same in all four variants, its tone by where it
+    lies in the lattice, as the cobbles' setts are; each top lit along its far edges and shaded along its near ones in joints
+    a step darker. A paving with a layer of its own (over the boards: `GroundEdgesTest`'s `paved`), whatever grows spilling
+    over its edge, and a riser of dark column faces.
+  - **`forge`** (160), a prop on cobbles drawn a tenth bigger: a smith's forge of grey stone, its fire's mouth on the face the
+    camera sees, a hood and a chimney stub smoking, the bellows; a smelter of brick in iron bands, iron running white-hot from
+    its tap into a mould; a charcoal clamp of turf, smoking, a vent in it glowing, split logs by it; an open hearth with its
+    fire, the tongs and a hammer on its edge and a bucket by it. What burns is drawn after the ring with its warmth; the game
+    lights the ground round it a forge's orange, flickering (`TerrainPainter`).
+  - **`anvil`** (161), a prop on cobbles: an anvil on its block of oak with the hammer on its face and a horseshoe cooling on
+    the block; a quench trough of stone, its water dark, the tongs standing in it, steam off it; a grindstone in its frame; a
+    rack of horseshoes and tongs.
+  - **`scrap`** (162), a prop on slag drawn a twentieth bigger: rusted iron, orange and brown, the old grey showing through: a
+    boiler on its side in its hoops, its seam burst; a heap of girders; a great cogwheel leaning, a tooth broken; a rail bent
+    up out of the slag over two sleepers, a spoked wheel against it. No cart: the forge vale's Runaway Cart is a mob.
+  - **`derrick`** (163), a prop on gravel, the tallest a cell allows: a timber derrick, its boom and a block of cut stone
+    hanging from its hook, a winch at its foot; a stack of cut blocks with the chisel's marks; a great block half split, iron
+    wedges along the split; a windlass with its rope wound on.
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a

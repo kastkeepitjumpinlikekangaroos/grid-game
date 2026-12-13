@@ -689,6 +689,9 @@ object GoldenFrames {
     // The Carnival's rose dusk over the meadow's grass (no lobby map has the Carnival's tiles); its confetti falls only on a
     // clock that moves, and its fireworks burst on one, so none here
     Scene("edge_carnival", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("carnival")),
+    // The Ironpeaks' overcast over the meadow's grass (no lobby map has the Ironpeaks' tiles); its soot falls only on a
+    // clock that moves
+    Scene("edge_ironpeaks", "the_meadow.json", (4, 30), s => edgeScene(s), background = Some("ironpeaks")),
     // Charging a shot: its lane on a dark map's open floor, lit, landing short of where a full charge
     // would (the Monk's, short enough to be on screen whole); and on snow at full, running on through
     // the trees in its way to its whole reach

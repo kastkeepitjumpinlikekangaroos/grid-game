@@ -17,7 +17,7 @@ scene target and then over the finished frame. Three Bazel libraries, each on th
 
 | Painter | Draws |
 |---|---|
-| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom, the Arcanum's violet twilight or the Carnival's rose dusk behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
+| `world/BackgroundPainter` | the sky, sea, city, desert, space, snow, volcano, night, dusk, jungle, clouds, blossom, the Arcanum's violet twilight, the Carnival's rose dusk or the Ironpeaks' cold overcast behind the map, or the warm dark behind a building's inside (`indoors`: *Grading*), cached in a target of its own |
 | `world/TerrainPainter` | the ground (every flat tile as an opaque diamond), animated tile overlays, water reflections, block shadows, each block or prop in the depth pass, and the light the terrain itself sheds (*The terrain's own light*) |
 | `world/CliffPainter` | the rock that stands in masses (mountain, cliff, mesa, basalt, ice) and the two walls of built stone: a cell of one in the depth pass, each level's whole top or its four pieces and what stands on it, and the shadow along its foot (*A mass of rock is one rounded solid*) |
 | `world/GroundEdgePainter` | one soft, inked edge wherever two kinds of natural ground meet, over the ground's diamonds (*Where two kinds of ground meet*) |
@@ -163,7 +163,9 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   slate, under the grass, and since the Metropolis its coolant, a pool under the pavings, and its asphalt, over
   them and under ice, and since the Arcanum its aether, a pool over the coolant glowing where anything meets it, and
   its violet grass, the gloam, on top of them all, and since the Carnival its boards, a paving over the cobbles with a
-  riser of dark piles where they stand over water, and its trodden turf, on top of them all; twenty-seven, six bits each in
+  riser of dark piles where they stand over water, and its trodden turf, on top of them all, and since the Ironpeaks its
+  hexstone, the giants' causeway's columns' tops, a paving over the boards on a riser of dark column faces, and its slag,
+  the furnaces' clinker, over the dirt; twenty-nine, six bits each in
   a quad's colour (five until 2026-12-12, room for
   thirty-one), with room for forty in the shader's uniforms (`GroundEdges.MostCount`: six arrays of them, in the
   256 vec4s OpenGL 3.3 promises a fragment shader). A layer's number is its place in the order they lie over one another and nothing else: a
@@ -648,7 +650,7 @@ GLGameRenderer.drawCursor()       -- the pointer, last, where the mouse is as th
   2026-12-12): the 140 tiles of the fourteen zones were four bands of 35, 3,080 texels across, the fourth from tile 105
   drawn in every golden frame with the MMO's grounds in it, and the 148 of the fifteen (the Arcanum's eight, the same
   day) are four bands of 37, 3,256 across, the fourth from tile 111, and the 156 of the sixteen (the Carnival's eight)
-  four bands of 39, 3,432 across, the fourth from tile 117. Worked out from the texels the tiles came to, as it was,
+  four bands of 39, 3,432 across, the fourth from tile 117, and the 164 of the seventeen (the Ironpeaks' eight, 2026-12-13) four bands of 41, 3,608 across, the fourth from tile 123. Worked out from the texels the tiles came to, as it was,
   139 tiles had been three bands of 47, 4,136 across (the Metropolis's last tile to the footing's), and 185 would
   have been again; a zone brings six to eight, so four more zones are four bands of 43 and eight more five of 41
   (`TileAtlasTest`, every count a byte names). Halved by the driver
@@ -1948,7 +1950,9 @@ as lava is but a light to every third cell each way (a pool of it is a few cells
 96 wide, acid green at 0.22, pulsing slowly. The busiest view of the Metropolis on a 4K screen asks for 108 of
 the terrain's lights (in the reactor park, 93 of them its force fields' glows, 35 wide at 0.08, the weakest light
 there is), past the pool's 96, which keeps the strongest: a dozen of those glows go, nothing else; counted from
-its map by these rules over every view. The volcano's embers are weather, as the snow is
+its map by these rules over every view. The Ironpeaks' `forge`, its vale's light, sheds a forge's orange
+(1, 0.56, 0.24) at 0.46 from its mouth 12 units up, 96 wide, flickering as a fire does, each in its own time (its
+roads are lit by the `brazier`s). The volcano's embers are weather, as the snow is
 (`ParticleSpawner`): few, small and rising, so none is taken for a shot. The props that are lights draw a soft
 warmth of their own round their fires, panes and screens (scripts/CLAUDE.md, *A made thing has volume too*,
 2026-12-10): paint in the tile, under the characters' contour's threshold and no higher than the flame, which neither

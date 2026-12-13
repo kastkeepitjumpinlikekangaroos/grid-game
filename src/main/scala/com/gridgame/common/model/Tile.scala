@@ -1664,6 +1664,102 @@ object Tile {
     override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
   }
 
+  // The Ironpeaks' (plans/mmo-bigger-world-zone-ironpeaks.md; scripts/generate_tiles.py, *The Ironpeaks*): mountains that
+  // are worked, under a cold overcast. The slag heaps' clinker, the pine steeps' needles and their firs, the giants'
+  // causeway's floor of basalt columns' tops, the forges that light its vale, the smiths' anvils, the rusted iron of its
+  // scrap and the quarry's derricks and cut stone.
+
+  /** The slag heaps' floor: clinker from the furnaces, near black gone grey-brown, lays of rust over it and a cinder or a
+    * rusted bolt lying in it, as quiet as gravel. A layer of its own in [[GroundEdges]], over the dirt's: the grass spills
+    * over it, and it over the dirt and the gravel. */
+  case object Slag extends Tile {
+    val id = 156
+    val name = "slag"
+    val walkable = true
+    val color = 0xFF4A4440 // Clinker
+  }
+
+  /** The pine steeps' floor: dark earth under fallen needles lying in drifts, a cone or two, a detail of [[Dirt]], its
+    * colour to its edge. */
+  case object Needles extends Tile {
+    val id = 157
+    val name = "needles"
+    val walkable = true
+    val color = 0xFF9A6E44 // Earth under needles
+  }
+
+  /** A dark green spruce of the pine steeps, with no snow on it ([[Pine]] is the snowy fir): tall, broad, a pair, one a
+    * storm broke. Stands in woods, so its variant is scattered. */
+  case object Fir extends Tile {
+    val id = 158
+    val name = "fir"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Grass
+    val color = 0xFF2E5A3C // Spruce
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The giants' causeway's floor: the tops of basalt columns, hexagons in rows that run on into the next cell, each a
+    * tone of its own, the joints between them a step darker. Laid as a paving is (its tile a pattern to its edge), with a
+    * layer of its own in [[GroundEdges]] over the cobbles, so whatever grows spills over its edge, and where it stands
+    * over lower ground it stands on a riser of dark column faces. */
+  case object Hexstone extends Tile {
+    val id = 159
+    val name = "hexstone"
+    val walkable = true
+    val color = 0xFF5A6068 // Basalt's tops
+  }
+
+  /** A smith's forge of stone, its fire's mouth glowing, bellows, a chimney stub smoking; a smelter, a charcoal clamp, a
+    * hearth with tongs: the forge vale's light, which lights the ground round it a forge's orange in the game. Set out
+    * at even steps, so its variant is scattered. */
+  case object Forge extends Tile {
+    val id = 160
+    val name = "forge"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFFFF8A30 // Forge's mouth
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The smiths' gear: an anvil on its block with a hammer, a quench trough, a grindstone, a rack of horseshoes and
+    * tongs. Set out in rows, so its variant is scattered. */
+  case object Anvil extends Tile {
+    val id = 161
+    val name = "anvil"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Cobblestone
+    val color = 0xFF505A64 // Iron
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** Rusted iron of the slag heaps: a boiler on its side, a heap of girders, a broken cogwheel, a bent rail and a wheel.
+    * Set out in heaps, so its variant is scattered. */
+  case object Scrap extends Tile {
+    val id = 162
+    val name = "scrap"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Slag
+    val color = 0xFFA0502A // Rust
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
+  /** The quarry's: a timber derrick with a block on its hook, a stack of cut blocks, a block half split with wedges, a
+    * windlass. Set out in rows, so its variant is scattered. */
+  case object Derrick extends Tile {
+    val id = 163
+    val name = "derrick"
+    val walkable = false
+    override val form: TileForm = TileForm.Prop
+    override def ground: Tile = Gravel
+    val color = 0xFFB4AAA0 // Cut stone
+    override def variantAt(x: Int, y: Int): Int = Tile.scattered(x, y)
+  }
+
   val all: Seq[Tile] = Seq(
     Grass, Water, Sand, Stone, Wall, Tree, Path, DeepWater, Snow, Ice, Lava, Mountain, Fence,
     Metal, Glass, EnergyField, Circuit, Void, Toxic, Plasma,
@@ -1684,7 +1780,8 @@ object Tile {
     Asphalt, Tower, Rooftop, NeonSign, Vending, ServerRack, Container, Coolant,
     Footing,
     Gloam, Glimmer, Aether, RuneStone, Bookshelf, Pages, Alembic, Telescope,
-    Turf, Sawdust, Boards, Booth, Festoon, Wagon, Mirror, GhostCar
+    Turf, Sawdust, Boards, Booth, Festoon, Wagon, Mirror, GhostCar,
+    Slag, Needles, Fir, Hexstone, Forge, Anvil, Scrap, Derrick
   )
 
   /** A variant for cell (x, y) that doesn't repeat along a row, a column or any even step of

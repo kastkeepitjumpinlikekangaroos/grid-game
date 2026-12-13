@@ -458,6 +458,11 @@ private[render] final class TerrainPainter(ctx: RenderContext) {
               val pulse = (0.84 + 0.16 * Math.sin(animationTick * 0.03 + wx * 0.7 + wy * 1.1)).toFloat
               lightSystem.addLight(sx, sy, 120f, 0.6f, 0.78f, 1f, 0.16f * pulse)
             }
+          } else if (cellTile eq Tile.Forge) {
+            // the Ironpeaks' forges, its vale's light: a forge's orange from its mouth, flickering as a fire does, each
+            // in its own time
+            val flicker = (0.84 + 0.16 * Math.sin(animationTick * 0.11 + wx * 2.3 + wy * 1.7)).toFloat
+            lightSystem.addLight(sx, sy - 12f, 96f, 1f, 0.56f, 0.24f, 0.46f * flicker)
           } else if (cellTile eq Tile.Festoon) {
             // the Carnival's festoons, its road lights: a warm pool of the lanterns' gold from up among them, the bulbs
             // twinkling a little, each pole in its own time

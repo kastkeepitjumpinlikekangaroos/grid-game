@@ -125,6 +125,11 @@ GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE = 140, 
 # path), the pier's boards (a ground with a layer of its own and a riser), a game booth under a striped awning, a striped
 # pole hung with lanterns (lit), a circus wagon, a mirror in a gilt frame, and the ghost train's car on its rails
 TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR = 148, 149, 150, 151, 152, 153, 154, 155
+# the Ironpeaks' (the MMO's worked mountains, plans/mmo-bigger-world-zone-ironpeaks.md): the slag heaps' clinker (a
+# ground with a layer of its own), the pine steeps' needles (a detail of the dirt), a dark spruce with no snow on it, the
+# giants' causeway's basalt columns' tops (a paving with a layer of its own and a riser), a forge (lit), an anvil and the
+# smiths' gear, rusted scrap, and the quarry's derricks and cut stone
+SLAG, NEEDLES, FIR, HEXSTONE, FORGE, ANVIL, SCRAP, DERRICK = 156, 157, 158, 159, 160, 161, 162, 163
 
 # Loose cover keeps this many open cells between itself and any other cover (Arena.scatter)
 SCATTER_GAP = 3
@@ -1499,7 +1504,11 @@ PREVIEW_COLOURS = {GRASS: (128, 206, 80), WATER: (74, 186, 240), SAND: (250, 231
                    # the Carnival's: its turf a deep green, the sawdust gold, the boards weathered wood, a booth's stripes
                    # red, a festoon's lanterns gold, a wagon red, a mirror's glass pale blue, the ghost train's car purple
                    TURF: (70, 150, 92), SAWDUST: (226, 190, 120), BOARDS: (168, 126, 84), BOOTH: (220, 60, 60),
-                   FESTOON: (255, 200, 80), WAGON: (190, 40, 50), MIRROR: (190, 220, 240), GHOST_CAR: (126, 84, 160)}
+                   FESTOON: (255, 200, 80), WAGON: (190, 40, 50), MIRROR: (190, 220, 240), GHOST_CAR: (126, 84, 160),
+                   # the Ironpeaks': the slag near black, the needles a rusty brown, a fir dark green, the hexstone a basalt
+                   # grey, a forge orange, an anvil iron, the scrap rust, a derrick's cut stone
+                   SLAG: (74, 68, 64), NEEDLES: (154, 110, 66), FIR: (46, 90, 60), HEXSTONE: (90, 96, 104),
+                   FORGE: (255, 138, 48), ANVIL: (80, 90, 100), SCRAP: (160, 80, 42), DERRICK: (180, 170, 160)}
 
 
 def preview(m, out):

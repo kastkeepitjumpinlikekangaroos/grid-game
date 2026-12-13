@@ -290,6 +290,8 @@ object DisplayFont {
     val Arcane: Face = of("#f6f2ff", "#cdb6ff", "#f0b84a", "#140a34")
     // the Carnival's: cream going to gold and a candy red, a deep plum ink
     val Carnival: Face = of("#fffaf0", "#ffd36b", "#e8424e", "#2a0d2a")
+    // the Ironpeaks': pale steel going to rust and a forge's orange, a deep iron ink
+    val Iron: Face = of("#eef2f6", "#c9b8a6", "#e0702c", "#1a1d24")
   }
 
   /**

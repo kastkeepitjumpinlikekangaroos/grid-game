@@ -8872,6 +8872,530 @@ def _ghost_car(d, f, r):
 
 
 # ---------------------------------------------------------------------------
+# The Ironpeaks (156-163; plans/mmo-bigger-world-zone-ironpeaks.md): mountains that are worked, under a cold overcast with
+# smoke in it. The slag heaps' clinker (a layer of its own over the dirt); the pine steeps' needles (a detail of the dirt,
+# its colour to its edge) and their firs, dark spruces with no snow on them; the giants' causeway's floor, the tops of
+# basalt columns in rows that run on into the next cell (a paving, with a layer of its own); the forges that light its
+# vale (lit); the smiths' anvils and troughs; the rusted iron of its scrap; the quarry's derricks and cut stone. What reads
+# from a screen away is the iron grey, the rust, the pine green and the forges' orange. Every colour here is PEAK_* (a
+# name is the module's: `IRON` is the iron fence's).
+# ---------------------------------------------------------------------------
+
+PEAK_SLAG = (74, 68, 64)         # Tile.Slag.color, its layer's in GroundEdges
+PEAK_CLINKER = (58, 54, 54)      # lumps of it, a shade deeper and greyer
+PEAK_RUST = (160, 80, 42)        # Tile.Scrap.color: iron gone to rust
+PEAK_RUST_DEEP = (106, 50, 30)
+PEAK_RUST_LIT = (212, 122, 62)
+PEAK_NEEDLE = (150, 94, 50)      # fallen needles on the dirt
+PEAK_SPRUCE = (46, 90, 60)       # Tile.Fir.color: a spruce's boughs, darker and bluer than the snowy fir's
+PEAK_BASALT = (90, 96, 104)      # Tile.Hexstone.color: the columns' tops
+PEAK_JOINT = (44, 46, 54)        # ...the joints between them
+PEAK_FORGE = (255, 138, 48)      # Tile.Forge.color: the forge's mouth
+PEAK_IRON = (80, 90, 100)        # Tile.Anvil.color: worked iron
+PEAK_STONE = (150, 146, 140)     # a forge's and a trough's grey stone
+PEAK_BRICK = (150, 82, 62)
+PEAK_TIMBER = (128, 92, 60)
+PEAK_LEATHER = (110, 70, 46)
+PEAK_CUT = (180, 170, 160)       # Tile.Derrick.color: cut stone
+PEAK_ROPE = (196, 170, 120)
+PEAK_WATER = (64, 84, 98)        # quench water, dark
+
+
+def _slag(d, f, r):
+    """The slag heaps' floor: clinker from the furnaces, its own near black gone grey-brown to its edge, a lay of rust over
+    it and one a shade deeper, lumps of clinker lying in it (each lit on top, its shadow under it), and on one variant a
+    rusted bolt, on another a glassy cinder catching the light. As quiet as gravel: the rust and the lumps are only a few
+    levels off the slag."""
+    ground_fill(d, PEAK_SLAG)
+    _lays(d, r, PEAK_SLAG, 0, 1, deep_k=0.3, lim=0.78)
+    taken = []
+    for (x, y) in spots(r, 1, 11.0, 4.0, 4.0, gap=16.0, lim=0.74, taken=taken):
+        _lay(d, x, y, 10.0 * r.uniform(0.8, 1.0), 4.2, mix(PEAK_SLAG, PEAK_RUST, 0.26), r, lobes=3)
+    tones = (PEAK_CLINKER, mix(PEAK_CLINKER, PEAK_RUST, 0.22), mix(PEAK_CLINKER, (96, 96, 104), 0.4))
+    for i, (x, y) in enumerate(spots(r, (3, 2, 3, 3)[f], 3.6, 2.4, 2.8, gap=12.0, lim=0.84, taken=taken)):
+        k = r.uniform(0.85, 1.2)
+        _stone_lying(d, x, y, 2.8 * k, 1.8 * k, tones[(i + f) % 3], k)
+    if f == 1:
+        for (x, y) in spots(r, 1, 4.0, 1.6, 1.6, gap=10.0, lim=0.7, taken=taken):
+            # a rusted bolt lying, its nut on it
+            stroke(d, [(x - 3.0 + 0.4, y + 1.0 + 0.6), (x + 3.0 + 0.4, y - 0.6 + 0.6)], 1.3, shade(PEAK_SLAG, 0.6))
+            stroke(d, [(x - 3.0, y + 1.0), (x + 3.0, y - 0.6)], 1.1, mix(PEAK_RUST, PEAK_SLAG, 0.35))
+            Ell(x + 2.6, y - 0.5, 1.4, 1.0).draw(d, fill=mix(PEAK_RUST_DEEP, PEAK_SLAG, 0.3))
+    elif f == 3:
+        for (x, y) in spots(r, 1, 3.0, 1.8, 1.6, gap=10.0, lim=0.7, taken=taken):
+            # a glassy cinder: dark, a lit facet
+            Ell(x + 0.4, y + 0.6, 2.4, 1.3).draw(d, fill=shade(PEAK_SLAG, 0.5))
+            Poly([(x - 2.2, y), (x - 0.4, y - 1.8), (x + 2.0, y - 0.6), (x + 1.0, y + 1.0), (x - 1.4, y + 0.9)]).draw(
+                d, fill=mix(PEAK_SLAG, (70, 70, 96), 0.5))
+            Poly([(x - 1.2, y - 0.4), (x - 0.3, y - 1.4), (x + 0.8, y - 0.8)]).draw(d, fill=mix(PEAK_SLAG, (150, 156, 190), 0.45))
+
+
+def _needle_strew(d, x, y, n, r, k=1.0):
+    """Fallen needles lying every way about (x, y): short dark strokes, in pairs as they fall, a few lit."""
+    for i in range(n):
+        a = r.uniform(0, math.pi)
+        ln = r.uniform(2.6, 4.0) * k
+        px, py = x + r.uniform(-4.0, 4.0) * k, y + r.uniform(-1.8, 1.8) * k
+        dx, dy = math.cos(a) * ln / 2.0, math.sin(a) * ln / 4.0
+        col = shade(PEAK_NEEDLE, 0.35) if i % 3 else lit(PEAK_NEEDLE, 0.3)
+        stroke(d, [(px - dx, py - dy), (px + dx, py + dy)], 0.75 * k, col)
+
+
+def _needles(d, f, r):
+    """The pine steeps' floor: the dirt's own colour to its edge (a detail of the dirt), under drifts of fallen needles,
+    each a lay of the needles' rusty brown with needles lying every way over it, a few loose ones between, and on two
+    variants a fir cone with its scales. Kept off the edge, and nothing bright."""
+    ground_fill(d, DIRT)
+    _lays(d, r, DIRT, 0, 1, deep_k=0.3, lim=0.78)
+    taken = []
+    for (x, y) in spots(r, (2, 2, 3, 2)[f], 9.0, 3.6, 3.6, gap=15.0, lim=0.76, taken=taken):
+        _lay(d, x, y, 9.5 * r.uniform(0.85, 1.0), 3.8, mix(DIRT, PEAK_NEEDLE, 0.62), r, lobes=3)
+        _needle_strew(d, x, y, 12, r, 1.1)
+    for (x, y) in spots(r, 3, 4.0, 1.6, 1.6, gap=8.0, lim=0.82, taken=[]):
+        _needle_strew(d, x, y, 3, r, 1.0)
+    if f in (0, 2):
+        for (x, y) in spots(r, 1, 3.4, 2.4, 1.8, gap=10.0, lim=0.66, taken=taken):
+            Ell(x + 0.5, y + 1.0, 3.2, 1.2).draw(d, fill=shade(DIRT, 0.5))
+            cel(d, Ell(x, y, 3.0, 1.9), shade(PEAK_NEEDLE, 0.5), sh=(0.6, 0.4), line=False)
+            for j in range(4):
+                stroke(d, [(x - 2.0 + j * 1.3, y - 1.4), (x - 1.6 + j * 1.3, y + 1.4)], 0.45, shade(PEAK_NEEDLE, 1.2))
+            Ell(x - 1.0, y - 0.8, 1.0, 0.5).draw(d, fill=lit(PEAK_NEEDLE, 0.4))
+
+
+def _spruce(d, cx, foot, tiers, k=1.0, col=PEAK_SPRUCE, broken=False):
+    """A spruce standing on (cx, foot): tiers of boughs whose edges hang in points, each lit on its left and in shade on
+    its right, the snowy fir's drawing with no snow and a darker, bluer green; `broken`, its top snapped off by a storm, a
+    splintered stub of trunk standing out of its highest tier."""
+    cel(d, Poly([(cx - 2.6 * k, foot + 1), (cx - 2.4 * k, foot - 9 * k), (cx + 2.4 * k, foot - 9 * k), (cx + 2.6 * k, foot + 1)]),
+        BARK, sh=(1.6 * k, 0.0), lw=1.0)
+    for i, (yb, hw, ht) in enumerate(tiers):
+        yb = foot - (96 - yb) * k
+        hw *= k
+        ht *= k
+        apex = (cx, yb - ht)
+        nb = 5 if hw > 14 else 4
+        edge = []
+        for j in range(2 * nb + 1):
+            s = j / float(2 * nb)
+            x = cx + hw - 2 * hw * s
+            y = yb + (2.8 * k if j % 2 == 0 else -0.6 * k) + 1.8 * k * math.sin(s * math.pi)
+            edge.append((x, y))
+        if broken and i == len(tiers) - 1:
+            # the stub of the trunk above the last tier, splintered pale where it broke
+            sx, sy = cx, apex[1]
+            cel(d, Poly([(sx - 2.0 * k, sy + 6 * k), (sx - 1.6 * k, sy - 9 * k), (sx - 0.4 * k, sy - 6 * k), (sx + 0.6 * k, sy - 11 * k),
+                         (sx + 1.8 * k, sy - 7 * k), (sx + 2.0 * k, sy + 6 * k)]), BARK, sh=(1.0 * k, 0.0), lw=0.9)
+            Poly([(sx - 1.6 * k, sy - 9 * k), (sx - 0.4 * k, sy - 6 * k), (sx + 0.6 * k, sy - 11 * k), (sx + 1.2 * k, sy - 8 * k),
+                  (sx - 1.0 * k, sy - 7.6 * k)]).draw(d, fill=(236, 214, 170))
+        tier = Poly([apex] + edge)
+        lay = d.sub()
+        tier.draw(lay, fill=col)
+        m = lay.sub()
+        tier.draw(m, fill=(255, 255, 255))
+        sh = lay.sub()
+        Poly([(apex[0] + 0.5, apex[1]), (cx + hw * 0.18, yb - ht * 0.2), (cx + hw * 0.1, yb + 4), (cx + hw + 3, yb + 4),
+              (cx + hw + 3, apex[1])]).draw(sh, fill=shade(col, 1.1))
+        Poly([(apex[0] - 0.6, apex[1] + 2), (cx - hw * 0.62, yb - 1.5), (cx - hw * 0.4, yb - 0.5), (apex[0] - 0.2, apex[1] + 5)]).draw(
+            sh, fill=lit(col, 0.5))
+        lay.merge(sh, clip=m)
+        for j in range(1, 2 * nb, 2):
+            ex, ey = edge[j]
+            stroke(lay, [(cx + (ex - cx) * 0.45, yb - ht * 0.42), (ex, ey - 1.6 * k)], 0.5, shade(col, 0.9 if ex < cx else 1.8))
+        _ring(lay, ink(shade(col, 0.5)), 1.15)
+        d.merge(lay)
+
+
+def _fir(d, f, r):
+    """A dark green spruce of the pine steeps, no snow on it (the snowy fir is `pine`): a tall one; a broad one, a cone
+    lying at its foot; two, a young one beside an older; and one a storm broke, its top snapped off and the stub of its
+    trunk splintered pale. Drawn as the snowy fir is drawn, its boughs a darker, bluer green."""
+    if f == 0:
+        shadow(d, 40, 94, 18, 7)
+        _spruce(d, 40, 96, ((88, 24, 22), (72, 20, 21), (56, 16, 20), (41, 12, 20), (28, 7, 17)))
+    elif f == 1:
+        shadow(d, 40, 94, 22, 7)
+        _spruce(d, 40, 96, ((88, 28, 24), (69, 24, 23), (51, 18, 22), (35, 11, 19)), col=mix(PEAK_SPRUCE, (60, 104, 60), 0.3))
+        cel(d, Ell(55, 95.5, 2.4, 1.4), shade(PEAK_NEEDLE, 0.5), sh=(0.5, 0.3), lw=0.6)
+    elif f == 2:
+        shadow(d, 40, 94, 22, 7)
+        _spruce(d, 46, 96, ((88, 22, 21), (71, 18, 20), (55, 14, 19), (40, 10, 19), (28, 6, 15)), k=0.98)
+        _spruce(d, 26, 98, ((88, 20, 18), (73, 15, 17), (59, 11, 16)), k=0.6, col=mix(PEAK_SPRUCE, (70, 116, 66), 0.35))
+    else:
+        shadow(d, 40, 94, 18, 7)
+        _spruce(d, 40, 96, ((88, 25, 22), (71, 21, 21), (55, 16, 20)), broken=True)
+
+
+# the causeway's columns: three across a cell along world x and four rows down it, each row a column's half along from
+# the last, so the pattern comes round with the cell and a column at a cell's edge runs on into the next
+HEX_ALONG, HEX_ROWS = 3, 4
+
+
+def _hex_corners():
+    """The corners of a column's top in the cell's own (u, v) about its middle: the cell of the lattice its neighbours
+    leave it (each corner the point as far from three of them), a little in from the joint."""
+    a = (1.0 / HEX_ALONG, 0.0)
+    b = (0.5 / HEX_ALONG, 1.0 / HEX_ROWS)
+    ring = [a, b, (b[0] - a[0], b[1]), (-a[0], 0.0), (-b[0], -b[1]), (a[0] - b[0], -b[1])]
+    pts = []
+    for i in range(6):
+        p, q = ring[i], ring[(i + 1) % 6]
+        # the point as far from the middle as from p and from q
+        det = 2.0 * (p[0] * q[1] - p[1] * q[0])
+        pp, qq = p[0] ** 2 + p[1] ** 2, q[0] ** 2 + q[1] ** 2
+        pts.append(((pp * q[1] - qq * p[1]) / det, (qq * p[0] - pp * q[0]) / det))
+    return pts
+
+
+def _hexstone(d, f, r):
+    """The giants' causeway's floor: the tops of basalt columns, three across a cell along world x and four rows down it,
+    each row half a column along from the last, so a column at a cell's edge runs on into the next and is the same in all
+    four variants (its tone by where it lies in the lattice) and only those wholly inside a cell change with the variant,
+    as the cobbles' setts do. Each top a flat six-sided face, its own tone among four dark blue-greys, lit along its far
+    edges and shaded along its near ones, in joints a step darker; one with a crack across it, one with a fleck of
+    lichen. A paving: GroundEdges gives it a layer and a riser of dark column faces where it stands over lower ground."""
+    ground_fill(d, PEAK_JOINT)
+    corners = _hex_corners()
+    tones = (PEAK_BASALT, mix(PEAK_BASALT, (110, 116, 120), 0.5), mix(PEAK_BASALT, (74, 80, 96), 0.5),
+             mix(PEAK_BASALT, (100, 98, 96), 0.45))
+    shrink = 0.86
+    for j in range(-1, HEX_ROWS + 1):
+        v = j / float(HEX_ROWS)
+        off = 0.5 * (j % 2) / HEX_ALONG
+        for i in range(-1, HEX_ALONG + 1):
+            u = i / float(HEX_ALONG) + off
+            pts = [(u + cu * shrink, v + cv * shrink) for (cu, cv) in corners]
+            inside = all(0.0 < pu < 1.0 and 0.0 < pv < 1.0 for (pu, pv) in pts)
+            pick = (((i % HEX_ALONG) * 7 + (j % HEX_ROWS) * 5) % 4) if not inside else ((i * 5 + j * 3 + f * 3 + r.randrange(2)) % 4)
+            col = tones[pick]
+            quad = [iso(pu, pv) for (pu, pv) in pts]
+            Poly([(x + 0.4, y + 0.7) for (x, y) in quad]).draw(d, fill=shade(PEAK_JOINT, 0.3))
+            cel(d, Poly(quad), col, sh=(1.0, 0.8), tone=shade(col, 0.4), hi=(0.8, 0.6), hi_tone=lit(col, 0.32), line=False)
+            if inside and pick == f % 4:
+                x, y = iso(u, v)
+                if f == 2:
+                    _crackline(d, r, x, y, 10.0, shade(col, 0.9), lit(col, 0.25), 0.8)
+                elif f == 1:
+                    Ell(x - 1.5, y + 0.4, 2.0, 1.0).draw(d, fill=mix(col, (150, 160, 110), 0.45))
+
+
+def _forge(d, f, r):
+    """The forge vale's light, which lights the ground round it a forge's orange in the game: a smith's forge, a hearth of
+    grey stone under a hood with a chimney stub, its fire's mouth glowing on the face the camera sees and the leather
+    bellows beside it; a smelter, a squat round furnace of brick, molten iron running from its tap into a mould; a
+    charcoal clamp, a dome of turf smoking, a vent in it glowing, split logs stacked by it; and an open hearth with its
+    fire and coals, the tongs and a hammer on its edge and a bucket by it. What burns is drawn after the ring, with its
+    warmth on what is beside it."""
+    lay = d.sub()
+    fire = None
+    smoke = None
+    if f == 0:
+        shadow(d, 40, 97, 27, 10)
+        Tp, L, R = _vbox(lay, 0.16, 0.80, 0.30, 0.74, 0, 26, PEAK_STONE, tones=(0.1, 1.4))
+        for s in (0.33, 0.66):
+            stroke(lay, [L(s, 0.0), L(s, 1.0)], 0.5, shade(PEAK_STONE, 0.8))
+        stroke(lay, [L(0.0, 0.5), L(1.0, 0.5)], 0.5, shade(PEAK_STONE, 0.8))
+        _chip(lay, *L(0.18, 0.2), 0.8, PEAK_STONE)
+        # the fire's mouth, an arch in the long face
+        mouth = [L(0.32, 0.92), L(0.32, 0.45), L(0.40, 0.30), L(0.52, 0.27), L(0.62, 0.30), L(0.70, 0.45), L(0.70, 0.92)]
+        cel(lay, Poly(mouth), (60, 30, 24), sh=None, lw=0.8, line_color=shade(PEAK_STONE, 1.6))
+        # the hood over it and its chimney stub
+        _vbox(lay, 0.24, 0.72, 0.36, 0.66, 26, 34, shade(PEAK_STONE, 0.3), tones=(0.1, 1.4))
+        _vcyl(lay, iso(0.48, 0.5, 0)[0], iso(0.48, 0.5, 34)[1], 4.4, 18.0, PEAK_BRICK, ry=2.0)
+        smoke = iso(0.48, 0.5, 52)
+        # the bellows on the right face's end
+        bx, by = R(0.5, 0.45)
+        cel(lay, Poly([(bx + 1, by - 6), (bx + 13, by - 2), (bx + 13, by + 2), (bx + 1, by + 6)]), PEAK_LEATHER, sh=(0.8, 0.8), lw=0.8)
+        stroke(lay, [(bx + 13, by), (bx + 19, by + 1)], 1.6, PEAK_TIMBER)
+        for t in (0.35, 0.65):
+            stroke(lay, [(bx + 1 + 12 * t, by - 6 + 4 * t), (bx + 1 + 12 * t, by + 6 - 4 * t)], 0.5, shade(PEAK_LEATHER, 0.8))
+        fx, fy = L(0.51, 0.9)
+        fire = (fx, fy, 9.0, 13.0, 0.5, 1.0)
+    elif f == 1:
+        shadow(d, 40, 97, 22, 9)
+        out = _vcyl(lay, 40, 93.0, 15.0, 40.0, PEAK_BRICK, ry=6.0)
+        for y in (84.0, 74.0, 64.0):
+            stroke(lay, arc_pts(40, y, 15.0, 6.0, 10, 170, 12), 0.6, shade(PEAK_BRICK, 0.9))
+        for (x, y) in ((33.0, 79.0), (45.0, 69.0), (37.0, 59.0)):
+            stroke(lay, [(x, y), (x, y + 5)], 0.5, shade(PEAK_BRICK, 0.9))
+        # its iron bands, its top's rim
+        stroke(lay, arc_pts(40, 88.0, 15.2, 6.1, 0, 180, 14), 1.4, PEAK_IRON)
+        stroke(lay, arc_pts(40, 58.0, 15.2, 6.1, 0, 180, 14), 1.4, PEAK_IRON)
+        # the tap hole, and the iron running from it down a spout into its mould
+        cel(lay, Ell(33.0, 82.0, 3.0, 2.4), (60, 30, 24), sh=None, lw=0.6)
+        cel(lay, Poly([(31.0, 83.5), (35.0, 83.5), (29.5, 91.0), (26.0, 90.0)]), PEAK_STONE, sh=(0.6, 0.0), lw=0.6)
+        _vbox(lay, 0.14, 0.34, 0.62, 0.82, 0, 4, shade(PEAK_STONE, 0.3), tones=(0.1, 1.4))
+        fire = (40, 54.0, 13.0, 15.0, -0.8, -1.0)
+        smoke = (40, 38.0)
+    elif f == 2:
+        shadow(d, 40, 96, 26, 9)
+        # split logs stacked by it
+        for (u, z) in ((0.70, 3.0), (0.70, 8.6), (0.70, 14.2)):
+            _lying_drum(lay, 0.08, 0.30, u, z, 2.8, PEAK_TIMBER, end=(214, 176, 120))
+        dome = Poly(arc_pts(44, 92, 24, 30, 180, 360, 20) + arc_pts(44, 92, 24, 6, 0, 180, 12)[1:-1])
+        cel(lay, dome, (96, 104, 66), sh=(3.0, 2.0), tone=shade((96, 104, 66), 0.5), lw=0.9)
+        for (x, y) in ((34, 76), (50, 70), (42, 84), (56, 82)):
+            stroke(lay, [(x - 3, y), (x + 3, y - 1)], 0.6, shade((96, 104, 66), 0.9))
+        cel(lay, Ell(44, 66, 4.0, 2.6), (60, 30, 24), sh=None, lw=0.6)
+        fire = (44, 67.0, 6.0, 7.0, 0.3, 1.0)
+        smoke = (44, 60.0)
+    else:
+        shadow(d, 40, 97, 26, 9)
+        Tp, L, R = _vbox(lay, 0.12, 0.84, 0.28, 0.78, 0, 12, PEAK_STONE, tones=(0.1, 1.4))
+        bed = [Tp(0.1, 0.15), Tp(0.9, 0.15), Tp(0.9, 0.85), Tp(0.1, 0.85)]
+        Poly(bed).draw(lay, fill=(70, 40, 34))
+        for (s, t) in ((0.3, 0.4), (0.5, 0.6), (0.62, 0.35), (0.42, 0.72), (0.75, 0.6)):
+            x, y = Tp(s, t)
+            Ell(x, y, 2.6, 1.4).draw(lay, fill=EMBER)
+            Ell(x - 0.4, y - 0.3, 1.1, 0.6).draw(lay, fill=EMBER_HOT)
+        # the tongs and a hammer laid on its near edge
+        a, b = L(0.12, 0.05), L(0.62, 0.0)
+        stroke(lay, [(a[0], a[1] - 1.5), (b[0], b[1] - 2.0)], 1.0, PEAK_IRON)
+        stroke(lay, [(a[0], a[1] + 0.2), (b[0], b[1] - 0.6)], 1.0, PEAK_IRON)
+        hx, hy = L(0.82, 0.0)
+        stroke(lay, [(hx - 6, hy + 1.0), (hx + 2, hy - 2.0)], 1.4, PEAK_TIMBER)
+        cel(lay, RRect(hx + 0.5, hy - 5.5, hx + 4.5, hy - 0.5, 0.8), PEAK_IRON, sh=(0.6, 0.4), lw=0.6)
+        # a bucket by it
+        _vcyl(lay, iso(0.94, 0.9, 0)[0], iso(0.94, 0.9, 0)[1], 4.4, 8.0, PEAK_TIMBER, ry=1.9, top=PEAK_WATER)
+        x, y = Tp(0.5, 0.5)
+        fire = (x, y + 1.0, 14.0, 16.0, 1.0, 1.0)
+    _done(d, lay, ink(shade(PEAK_STONE, 0.9)), 1.05)
+    if fire is not None:
+        x, y, w, h, sway, flip = fire
+        _blaze(d, x, y, w, h, sway, flip)
+        _warmth(d, x, y - h * 0.3, 14, (255, 160, 80), 0.6, 0.8)
+        _sparks(d, x, y, ((-3.0, h + 1.0, 0.9), (3.4, h - 2.0, 0.8)))
+    if f == 1:
+        # the iron running from the tap, white-hot, and glowing in its mould
+        stroke(d, [(30.5, 85.5), (28.0, 90.0)], 1.6, (255, 196, 90))
+        stroke(d, [(30.5, 85.5), (28.0, 90.0)], 0.6, (255, 244, 200))
+        x, y = iso(0.24, 0.72, 4)
+        Ell(x, y, 5.0, 2.2).draw(d, fill=(255, 150, 60))
+        Ell(x - 0.6, y - 0.4, 2.4, 1.0).draw(d, fill=(255, 226, 150))
+        _warmth(d, 30, 89, 10, (255, 150, 70), 0.5, 0.8)
+    if smoke is not None:
+        _smoke(d, smoke[0], smoke[1], 3, col=(150, 146, 150), a=110, k=0.8)
+
+
+def _anvil_shape(cx, y, k=1.0):
+    """An anvil's outline seen from the side, standing on (cx, y): its horn to the left, its heel to the right, its waist."""
+    return Poly([(cx - 15 * k, y - 13 * k), (cx - 6 * k, y - 15.5 * k), (cx + 13 * k, y - 15.5 * k), (cx + 13 * k, y - 11.5 * k),
+                 (cx + 6 * k, y - 10.5 * k), (cx + 4 * k, y - 5.5 * k), (cx + 7.5 * k, y), (cx - 7.5 * k, y), (cx - 4 * k, y - 5.5 * k),
+                 (cx - 6 * k, y - 10.5 * k), (cx - 9 * k, y - 11.5 * k)])
+
+
+def _anvil(d, f, r):
+    """The smiths' gear, in the forge vale and Anvilgate's yards: an anvil on its block of oak, a hammer resting on it and a
+    horseshoe cooling by it; a quench trough of stone, its water dark and the tongs standing in it; a grindstone in its
+    frame with its crank and a drip tray; a rack of horseshoes and tongs hung on pegs."""
+    lay = d.sub()
+    steam = None
+    if f == 0:
+        shadow(d, 40, 96, 18, 7)
+        _vcyl(lay, 40, 95.0, 11.0, 13.0, PEAK_TIMBER, ry=4.6, top=(196, 160, 110))
+        for y in (89.0, 85.0):
+            stroke(lay, arc_pts(40, y, 11.0, 4.6, 20, 160, 10), 0.5, shade(PEAK_TIMBER, 0.8))
+        cel(lay, _anvil_shape(40, 83.0, 1.45), PEAK_IRON, sh=(1.8, 1.6), tone=shade(PEAK_IRON, 0.45), hi=(1.0, 1.0),
+            hi_tone=lit(PEAK_IRON, 0.7), lw=1.0)
+        stroke(lay, [(21, 63.4), (58, 61.3)], 1.1, lit(PEAK_IRON, 1.2))
+        # the hammer resting on its face
+        stroke(lay, [(41, 59.0), (56, 52.0)], 1.8, PEAK_TIMBER)
+        cel(lay, RRect(35.0, 55.0, 42.5, 61.5, 1.0), shade(PEAK_IRON, 0.3), sh=(0.6, 0.5), lw=0.6)
+        # a horseshoe on the block's rim, still glowing a little
+        stroke(lay, arc_pts(49.0, 91.0, 3.4, 2.0, 200, 520, 12), 1.2, (210, 120, 70))
+    elif f == 1:
+        shadow(d, 40, 97, 26, 9)
+        Tp, L, R = _vbox(lay, 0.10, 0.90, 0.38, 0.70, 0, 16, PEAK_STONE, tones=(0.1, 1.4))
+        Poly([Tp(0.08, 0.15), Tp(0.92, 0.15), Tp(0.92, 0.85), Tp(0.08, 0.85)]).draw(lay, fill=PEAK_WATER)
+        stroke(lay, [Tp(0.15, 0.3), Tp(0.6, 0.3)], 0.8, lit(PEAK_WATER, 0.6))
+        _chip(lay, *L(0.7, 0.2), 0.8, PEAK_STONE)
+        stroke(lay, [L(0.0, 0.5), L(1.0, 0.5)], 0.5, shade(PEAK_STONE, 0.8))
+        # the tongs standing in it
+        x, y = Tp(0.7, 0.5)
+        stroke(lay, [(x - 1.2, y), (x - 3.0, y - 22)], 1.0, PEAK_IRON)
+        stroke(lay, [(x + 1.2, y), (x + 0.6, y - 22)], 1.0, PEAK_IRON)
+        stroke(lay, [(x - 3.0, y - 22), (x - 1.0, y - 25), (x + 0.6, y - 22)], 0.9, PEAK_IRON)
+        steam = Tp(0.35, 0.5)
+    elif f == 2:
+        shadow(d, 40, 96, 22, 8)
+        # its frame of timber, the stone wheel on its axle, the crank, the tray under it
+        _vbox(lay, 0.20, 0.80, 0.42, 0.62, 0, 4, shade(PEAK_TIMBER, 0.3), tones=(0.1, 1.4))
+        for u in (0.28, 0.72):
+            _post(lay, u, 0.52, 4, 30, PEAK_TIMBER, w=1.6, lw=0.8)
+        x, y = iso(0.5, 0.52, 34)
+        cel(lay, Ell(x, y, 5.6, 15.0), PEAK_CUT, sh=(1.6, 1.0), tone=shade(PEAK_CUT, 0.5), lw=0.9)
+        Ell(x, y, 1.6, 2.4).draw(lay, fill=PEAK_IRON)
+        stroke(lay, arc_pts(x, y, 4.2, 12.0, 120, 240, 8), 0.5, shade(PEAK_CUT, 0.7))
+        hx, hy = iso(0.80, 0.52, 34)
+        stroke(lay, [(x, y), (hx + 4, hy)], 1.0, PEAK_IRON)
+        stroke(lay, [(hx + 4, hy), (hx + 4, hy + 6)], 1.4, PEAK_TIMBER)
+        _vbox(lay, 0.36, 0.64, 0.62, 0.78, 0, 3, PEAK_TIMBER, tones=(0.1, 1.4))
+    else:
+        shadow(d, 40, 96, 22, 7)
+        for u in (0.18, 0.82):
+            _post(lay, u, 0.5, 0, 58, PEAK_TIMBER, w=1.8, lw=0.9)
+        a, b = iso(0.18, 0.5, 52), iso(0.82, 0.5, 52)
+        stroke(lay, [a, b], 2.4, PEAK_TIMBER)
+        stroke(lay, [iso(0.18, 0.5, 26), iso(0.82, 0.5, 26)], 2.0, PEAK_TIMBER)
+        for i in range(5):
+            t = 0.12 + 0.19 * i
+            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            Ell(x, y + 1.6, 0.9, 0.9).draw(lay, fill=shade(PEAK_TIMBER, 0.8))
+            stroke(lay, arc_pts(x, y + 7.0, 3.8, 4.2, 200, 520, 12), 2.0, lit(PEAK_IRON, 0.6))
+        a2, b2 = iso(0.18, 0.5, 26), iso(0.82, 0.5, 26)
+        for i, t in enumerate((0.25, 0.5, 0.75)):
+            x, y = a2[0] + (b2[0] - a2[0]) * t, a2[1] + (b2[1] - a2[1]) * t
+            stroke(lay, [(x - 1.0, y + 1), (x - 2.6, y + 20)], 1.3, lit(PEAK_IRON, 0.5))
+            stroke(lay, [(x + 1.0, y + 1), (x + 2.2, y + 20)], 1.3, lit(PEAK_IRON, 0.5))
+    _done(d, lay, ink(shade(PEAK_IRON, 0.6)), 1.05)
+    if f == 0:
+        _glint(d, 27.0, 62.5, 0.9)
+    if steam is not None:
+        _smoke(d, steam[0], steam[1] - 2, 3, col=(220, 224, 230), a=90, k=0.7, lean=-1.0)
+
+
+def _scrap(d, f, r):
+    """Rusted iron of the slag heaps, gone orange and brown, a streak of the old grey here and there: a boiler on its side
+    with its rivets and a seam burst open; a heap of girders lying across one another; a great cogwheel leaning, a tooth
+    broken; a length of rail bent up out of the slag and a spoked wheel against it. No cart: the Runaway Cart is the vale's
+    mob."""
+    lay = d.sub()
+    if f == 0:
+        shadow(d, 40, 97, 28, 9)
+        _lying_drum(lay, 0.10, 0.86, 0.52, 13.0, 13.0, PEAK_RUST, end=PEAK_RUST_DEEP)
+        for u in (0.25, 0.45, 0.65):
+            for t in (0.25, 0.5, 0.75):
+                x, y = iso(u, 0.52 + 0.28 * (t - 0.5), 13.0 + 13.0 * math.sin(math.pi * t))
+                Ell(x, y, 0.8, 0.7).draw(lay, fill=PEAK_RUST_LIT)
+        # its iron hoops, and a hatch on its top
+        for u in (0.30, 0.62):
+            stroke(lay, [iso(u, 0.52 - 0.28, 13.0), iso(u, 0.52 - 0.14, 24.0), iso(u, 0.52, 26.0), iso(u, 0.52 + 0.14, 24.0),
+                         iso(u, 0.52 + 0.28, 13.0)], 1.6, PEAK_RUST_DEEP)
+        x, y = iso(0.46, 0.52, 26.0)
+        cel(lay, Ell(x, y - 1.0, 4.0, 2.0), PEAK_RUST_DEEP, sh=None, lw=0.6)
+        # the burst seam, dark inside
+        x, y = iso(0.55, 0.40, 20)
+        Poly([(x - 6, y), (x - 2, y - 3), (x + 3, y - 1.5), (x + 6, y + 1), (x + 1, y + 2), (x - 3, y + 1.5)]).draw(lay, fill=(40, 26, 22))
+        # its flue, a stub of pipe
+        x, y = iso(0.86, 0.52, 13.0)
+        cel(lay, Ell(x + 1, y, 4.0, 4.6), PEAK_RUST_DEEP, sh=None, lw=0.6)
+        Ell(x + 1, y, 2.2, 2.6).draw(lay, fill=(40, 26, 22))
+    elif f == 1:
+        shadow(d, 40, 97, 28, 9)
+        for (u0, u1, v0, v1, z0, z1, col) in ((0.10, 0.90, 0.46, 0.58, 0, 6, PEAK_RUST_DEEP), (0.16, 0.84, 0.30, 0.40, 6, 12, PEAK_RUST),
+                                              (0.20, 0.30, 0.20, 0.86, 12, 18, mix(PEAK_RUST, PEAK_IRON, 0.35))):
+            Tp, L, R = _vbox(lay, u0, u1, v0, v1, z0, z1, col, tones=(0.1, 1.5))
+        # an I-beam's flange lying askew across the heap
+        _tbox(lay, 0.36, 0.92, 0.60, 0.70, 14, 4, 4, PEAK_RUST)
+        for s in (0.3, 0.6):
+            x, y = iso(0.10 + 0.8 * s, 0.58, 3)
+            Ell(x, y, 0.8, 0.7).draw(lay, fill=PEAK_RUST_LIT)
+    elif f == 2:
+        shadow(d, 40, 97, 22, 8)
+        cx, cy = 40.0, 66.0
+        rr = 24.0
+        teeth = []
+        for i in range(32):
+            a = math.radians(i * 360.0 / 32)
+            rad = rr + (4.0 if (i // 2) % 2 == 0 else 0.0)
+            if i in (10, 11):
+                rad = rr - 1.5
+            teeth.append((cx + math.cos(a) * rad * 0.62, cy + math.sin(a) * rad))
+        cel(lay, Poly(teeth), PEAK_RUST, sh=(1.6, 1.2), tone=shade(PEAK_RUST, 0.45), lw=0.9)
+        cel(lay, Ell(cx, cy, rr * 0.62 * 0.62, rr * 0.62), shade(PEAK_RUST, 0.25), sh=(1.0, 1.0), lw=0.6)
+        for i in range(5):
+            a = math.radians(i * 72 + 15)
+            Ell(cx + math.cos(a) * 6.4, cy + math.sin(a) * 10.0, 1.8, 3.0).draw(lay, fill=(40, 26, 22))
+        cel(lay, Ell(cx, cy, 2.6, 4.0), PEAK_IRON, sh=(0.5, 0.5), lw=0.6)
+        stroke(lay, [(cx + 8, cy - 18), (cx + 12, cy - 6)], 1.0, mix(PEAK_IRON, PEAK_RUST, 0.4))
+    else:
+        shadow(d, 40, 97, 26, 9)
+        # a rail bent up out of the slag, its foot and its head, rusted
+        for (x, y) in ((20, 93), (29, 90)):
+            cel(lay, Poly([(x - 6, y - 1), (x + 4, y - 3), (x + 6, y), (x - 4, y + 2)]), shade(PEAK_TIMBER, 0.4), sh=(0.5, 0.4), lw=0.6)
+        pts = [(15, 92), (27, 88), (37, 81), (45, 68), (49, 53), (48, 40)]
+        stroke(lay, pts, 6.4, PEAK_RUST_DEEP)
+        stroke(lay, [(x - 0.9, y - 0.9) for (x, y) in pts], 3.4, PEAK_RUST)
+        stroke(lay, [(x - 1.8, y - 1.8) for (x, y) in pts], 1.1, PEAK_RUST_LIT)
+        # a spoked wheel against it
+        _wheel(lay, 0.62, 0.70, 11.0, 11.0, mix(PEAK_RUST, PEAK_IRON, 0.3))
+    _done(d, lay, ink(PEAK_RUST_DEEP), 1.05)
+    # a streak of the old grey showing through the rust
+    if f == 0:
+        x, y = iso(0.3, 0.45, 22)
+        stroke(d, [(x, y), (x + 9, y - 3)], 0.8, (150, 150, 156))
+
+
+def _derrick(d, f, r):
+    """The quarry's: a timber derrick, its mast and its boom, a block of cut stone hanging from its hook by its rope and
+    its winch at its foot; a stack of cut blocks, the chisel's marks on their faces; a great block half split, iron wedges
+    driven along the split and chips round its foot; a windlass, its drum wound with rope and a crank on it, a coil of rope
+    by it."""
+    lay = d.sub()
+    if f == 0:
+        shadow(d, 40, 96, 22, 8)
+        _vbox(lay, 0.26, 0.74, 0.40, 0.66, 0, 5, shade(PEAK_TIMBER, 0.3), tones=(0.1, 1.4))
+        foot = iso(0.40, 0.53, 5)
+        top = (foot[0], foot[1] - 80.0)
+        cel(lay, Poly([(foot[0] - 2.2, foot[1]), (top[0] - 1.4, top[1]), (top[0] + 1.4, top[1]), (foot[0] + 2.2, foot[1])]),
+            PEAK_TIMBER, sh=(1.0, 0.0), lw=0.8)
+        # its boom out to the right and its stays
+        tip = (top[0] + 30.0, top[1] + 14.0)
+        stroke(lay, [(foot[0] + 1.0, foot[1] - 24.0), tip], 2.0, PEAK_TIMBER)
+        stroke(lay, [top, tip], 0.7, shade(PEAK_ROPE, 0.6))
+        stroke(lay, [top, (foot[0] - 16.0, foot[1] + 2.0)], 0.6, shade(PEAK_ROPE, 0.6))
+        # the rope down from the boom's tip, the hook and the block on it
+        stroke(lay, [tip, (tip[0], tip[1] + 30.0)], 0.7, PEAK_ROPE)
+        stroke(lay, arc_pts(tip[0], tip[1] + 32.0, 1.8, 2.0, 0, 200, 8), 0.9, PEAK_IRON)
+        bx, by = tip[0], tip[1] + 34.0
+        for (sx, ex) in ((-1, -7.0), (1, 7.0)):
+            stroke(lay, [(bx, by - 2.0), (bx + ex, by + 3.0)], 0.6, PEAK_ROPE)
+        cel(lay, Poly([(bx - 8, by + 3), (bx + 8, by + 3), (bx + 8, by + 13), (bx - 8, by + 13)]), PEAK_CUT, sh=(1.0, 1.0), lw=0.7)
+        Poly([(bx - 8, by + 3), (bx + 8, by + 3), (bx + 6, by + 1), (bx - 6, by + 1)]).draw(lay, fill=lit(PEAK_CUT, 0.4))
+        # the winch at its foot
+        x, y = iso(0.56, 0.62, 10)
+        cel(lay, Ell(x, y, 3.2, 3.6), PEAK_TIMBER, sh=(0.6, 0.6), lw=0.6)
+        stroke(lay, arc_pts(x, y, 2.2, 2.6, 0, 360, 10), 0.6, PEAK_ROPE)
+    elif f == 1:
+        shadow(d, 40, 97, 28, 10)
+        for (u0, u1, v0, v1, z0, z1) in ((0.08, 0.50, 0.40, 0.74, 0, 15), (0.52, 0.92, 0.42, 0.76, 0, 15), (0.24, 0.72, 0.44, 0.74, 15, 30)):
+            Tp, L, R = _vbox(lay, u0, u1, v0, v1, z0, z1, PEAK_CUT, tones=(0.1, 1.4))
+            for s in (0.25, 0.5, 0.75):
+                a, b = L(s, 0.15), L(s + 0.06, 0.4)
+                stroke(lay, [a, b], 0.45, shade(PEAK_CUT, 0.7))
+            _chip(lay, *L(0.85, 0.15), 0.7, PEAK_CUT)
+    elif f == 2:
+        shadow(d, 40, 97, 26, 10)
+        Tp, L, R = _vbox(lay, 0.12, 0.86, 0.32, 0.74, 0, 30, PEAK_CUT, tones=(0.1, 1.4))
+        # the split down its long face and over its top, wedges driven along it
+        split = [Tp(0.52, 0.0), Tp(0.5, 0.5), Tp(0.53, 1.0), L(0.53, 0.3), L(0.5, 0.7), L(0.52, 1.0)]
+        stroke(lay, split, 1.0, shade(PEAK_CUT, 1.6))
+        for t in (0.25, 0.75):
+            x, y = Tp(0.51, t)
+            cel(lay, Poly([(x - 2.4, y - 5.0), (x + 2.4, y - 5.0), (x + 0.6, y + 0.6), (x - 0.6, y + 0.6)]), PEAK_IRON, sh=(0.5, 0.3), lw=0.6)
+        # its quarry marks
+        for s in (0.15, 0.3):
+            stroke(lay, [L(s, 0.2), L(s, 0.8)], 0.45, shade(PEAK_CUT, 0.7))
+        for (x, y) in ((24, 95), (58, 94), (62, 92)):
+            cel(lay, Poly([(x - 2, y), (x, y - 2.2), (x + 2.4, y - 0.4), (x + 0.6, y + 1.0)]), PEAK_CUT, sh=(0.4, 0.3), lw=0.5)
+    else:
+        shadow(d, 40, 96, 24, 8)
+        for u in (0.22, 0.78):
+            _post(lay, u, 0.5, 0, 26, PEAK_TIMBER, w=1.8, lw=0.9)
+        _lying_drum(lay, 0.24, 0.76, 0.5, 22.0, 5.0, PEAK_TIMBER, end=(196, 160, 110))
+        for i in range(7):
+            u = 0.28 + i * 0.07
+            a, b = iso(u, 0.5 - 0.11, 22.0 + 5.0), iso(u + 0.02, 0.5 + 0.11, 22.0 - 5.0)
+            stroke(lay, [a, b], 0.7, PEAK_ROPE)
+        hx, hy = iso(0.80, 0.5, 22.0)
+        stroke(lay, [(hx, hy), (hx + 5, hy + 2)], 1.4, PEAK_IRON)
+        stroke(lay, [(hx + 5, hy + 2), (hx + 5, hy + 8)], 1.6, PEAK_TIMBER)
+        # a coil of rope by it
+        for k in range(3):
+            stroke(lay, arc_pts(24.0, 92.0 - k * 1.4, 6.0 - k * 0.8, 2.6 - k * 0.3, 0, 360, 16), 1.0, PEAK_ROPE)
+    _done(d, lay, ink(shade(PEAK_TIMBER, 0.9)), 1.05)
+
+
+# ---------------------------------------------------------------------------
 # The tileset
 # ---------------------------------------------------------------------------
 
@@ -9040,6 +9564,14 @@ TILES = [
     (153, "wagon", PROP, _wagon),
     (154, "mirror", PROP, _mirror),
     (155, "ghost_car", PROP, _ghost_car),
+    (156, "slag", GROUND, _slag),
+    (157, "needles", GROUND, _needles),
+    (158, "fir", PROP, _fir),
+    (159, "hexstone", GROUND, _hexstone),
+    (160, "forge", PROP, _forge),
+    (161, "anvil", PROP, _anvil),
+    (162, "scrap", PROP, _scrap),
+    (163, "derrick", PROP, _derrick),
 ]
 
 # The rock that stands in masses, and the two walls of built stone (Cliffs in common/model): the game
@@ -9076,7 +9608,8 @@ PROP_SCALE = {24: 1.25, 25: 1.3, 26: 1.2, 31: 1.25, 34: 1.3, 35: 1.45, 36: 1.1, 
               97: 1.1, 98: 1.1, 99: 1.1, 100: 1.15, 101: 1.1,
               112: 1.1, 113: 1.15, 116: 1.15, 117: 1.3, 128: 1.15, 134: 1.15, 135: 1.05, 136: 1.25,
               143: 1.1, 144: 1.1, 146: 1.15, 147: 1.1,
-              151: 1.1, 152: 1.15, 153: 1.05, 154: 1.1, 155: 1.05}
+              151: 1.1, 152: 1.15, 153: 1.05, 154: 1.1, 155: 1.05,
+              160: 1.1, 162: 1.05}
 
 # Props that run on into the next cell along world x, as a wall of blocks does (the counter, which
 # spans its cell's whole length): the characters' ring round a prop is left off the end that meets

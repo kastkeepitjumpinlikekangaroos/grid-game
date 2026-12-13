@@ -104,6 +104,14 @@ object Backgrounds {
     r = 1f, g = 0.30f, gSpan = 0.60f, b = 0.34f, alpha = 0.85f, alphaNear = 0.15f, size = 1.0f, sizeNear = 0.9f,
     additive = false, shrink = false, soft = false, kind = ParticleSystem.KIND_PETAL)
 
+  /** Soot: a few dark flecks a second over the Ironpeaks, smoke from its forges coming down out of the overcast, drifting
+    * down and sideways slowly as snow does but fewer and darker, grey going to a warm brown (their green a draw), the near
+    * ones bigger and quicker: snow's weather in another colour, never added as light. */
+  val Soot: Weather = Weather(perSecond = 8f, padX = 40f, yFrom = 0f, ySpan = 0.9f, yOff = -10f,
+    vxFrom = 2f, vxSpan = 8f, vy = 6f, vyNear = 10f, lifeFrom = 4.0f, lifeSpan = 3f,
+    r = 0.30f, g = 0.28f, gSpan = 0.06f, b = 0.27f, alpha = 0.55f, alphaNear = 0.3f, size = 0.9f, sizeNear = 1.2f,
+    additive = false, shrink = false, soft = true)
+
   /**
    * One background. `id` is what the frame keeps (`RenderContext.bgType`) and the painter draws by;
    * `ambient` the light everything is lit by before any light of its own (the composite multiplies it by
@@ -153,10 +161,13 @@ object Backgrounds {
   // the Carnival's rose dusk (plans/mmo-bigger-world-zone-carnival.md): the warm night beside the Metropolis's cold one, its
   // festoons of lanterns its light, a shade under the Arcanum's twilight and over the Hollow's dusk; confetti falls
   val Carnival = new Background("carnival", 15, Lit, 0.58f, Face.Carnival, Confetti)
+  // the Ironpeaks' cold overcast (plans/mmo-bigger-world-zone-ironpeaks.md): a dull day the forges and braziers light, a
+  // shade over the Arcanum's twilight and under the day's, no sun for clouds' shadows; soot comes down out of it
+  val Ironpeaks = new Background("ironpeaks", 16, Lit, 0.62f, Face.Iron, Soot)
 
   /** Every background, by id: a row's id is its place here. */
   val all: IndexedSeq[Background] = IndexedSeq(Sky, Cityscape, Space, Desert, Ocean, Snow, Sea, Volcano, Night, Indoors, Dusk,
-    Jungle, Clouds, Blossom, Arcane, Carnival)
+    Jungle, Clouds, Blossom, Arcane, Carnival, Ironpeaks)
 
   private val byName = new java.util.HashMap[String, Background]()
   all.foreach(b => byName.put(b.name, b))
