@@ -2120,5 +2120,13 @@
   "quest.93.ready": "Not a wisp left on the boards. I shall spin the next lot for a shorter time.",
   "quest.93.thanks": "Have a stick on the house. It will not get up. Probably.",
   "quest.93.title": "Spun Too Long",
-  "quest.93.underway": "The fluffs bob along the pier. They keep a few cells off and throw sticky floss that slows you: close in fast."
+  "quest.93.underway": "The fluffs bob along the pier. They keep a few cells off and throw sticky floss that slows you: close in fast.",
+  "npc.124.name": "Motley",
+  "npc.124.role": "Keeper of the Prize Booth",
+  "npc.124.greeting": "Step up, step up! No tickets here, friend: every prize is paid for in gold.",
+  "npc.125.name": "Fiametta",
+  "npc.125.role": "Fire-Eater of the Cook Tent",
+  "npc.125.greeting": "Mind your eyebrows. The beer is cold; nothing else in here is.",
+  "pet.16.name": "Balloon Pup",
+  "pet.16.desc": "Twisted from a balloon by a Ringside clown, it came alive with a squeak."
 }

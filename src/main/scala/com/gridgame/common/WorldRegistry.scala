@@ -70,9 +70,9 @@ object WorldRegistry {
    * its shopkeeper, its barkeep or its shop's pet. The tests that hold every zone to having those pass over a zone here
    * and hold it to having none of them; the half that builds them takes it out, as the zone that closes a ring of
    * travellers empties `Escort.ringless`. Empty while every zone is whole. (The Arcanum's from row 8a to row 8b,
-   * 2026-12-12; the Carnival's from row 9a, the same day, until row 9b.)
+   * 2026-12-12; the Carnival's from row 9a to row 9b, the same day; empty since.)
    */
-  val MmoZonesAwaitingSights: Set[String] = Set("carnival")
+  val MmoZonesAwaitingSights: Set[String] = Set.empty
 
   /** The adventures of the zones `of` says yes to, by their zones' names, in [[adventureList]]'s order. */
   private def adventuresOf(of: String => Boolean): Seq[String] =
@@ -101,7 +101,8 @@ object WorldRegistry {
     ("shogunate", "nine_roof_pagoda", "The Nine-Roof Pagoda"), ("shogunate", "sea_gate", "The Sea Gate"),
     ("metropolis", "idol", "The Idol"), ("metropolis", "sun_engine", "The Sun Engine"),
     // each zone added since the adventures, as it is given its wonders (in MmoAllZones after its insides)
-    ("arcanum", "unfinished_spell", "The Unfinished Spell"), ("arcanum", "the_stacks", "The Stacks"))
+    ("arcanum", "unfinished_spell", "The Unfinished Spell"), ("arcanum", "the_stacks", "The Stacks"),
+    ("carnival", "grand_wheel", "The Grand Wheel"), ("carnival", "laughing_gate", "The Laughing Gate"))
 
   /** Is `zone` the name of a building's inside, `<town>_<building>`? */
   private def namesAnInside(zone: String): Boolean = {

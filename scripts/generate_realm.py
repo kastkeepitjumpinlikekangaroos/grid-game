@@ -1173,28 +1173,28 @@ LANDS = {
     "fair": {
         "midway": land("fair", "the midway", ground=SAWDUST, patches=((TURF, 10, 0.34), (COBBLE, 7, 0.06)), woods=0.02, grain=8,
                        loose=((BOOTH, 0.004), (FESTOON, 0.002), (CRATES, 0.002), (BANNER, 0.001)),
-                       plots=(0.55, ((3, lambda s, w, h: P.vineyard(s, w, h, BOOTH, SAWDUST)),
+                       plots=(0.55, ((3, lambda s, w, h: P.vineyard(s, w, h, BOOTH, SAWDUST, edge=2)),
                                      (1, lambda s, w, h: P.orchard_plot(s, w, h, FESTOON, SAWDUST, BOOTH)))),
                        stamps=((0.16, lambda s: P.cluster(s, (BOOTH, BOOTH, CRATES))), (0.08, lambda s: P.ringlet(s, FESTOON, BOOTH, 3, 4)))),
         "bigtop": land("fair", "the big top grounds", patches=((DIRT, 9, 0.22), (SAWDUST, 7, 0.10)), woods=0.07, grain=11,
                        loose=((TENT, 0.003), (WAGON, 0.003), (HAYSTACK, 0.002), (BUSH, 0.002)),
-                       plots=(0.30, ((2, lambda s, w, h: P.paddock(s, w, h, TURF)), (1, lambda s, w, h: P.orchard_plot(s, w, h, TENT, DIRT, WAGON)))),
+                       plots=(0.30, ((2, lambda s, w, h: P.paddock(s, w, h, TURF, inset=2)), (1, lambda s, w, h: P.orchard_plot(s, w, h, TENT, DIRT, WAGON)))),
                        stamps=((0.16, lambda s: P.cluster(s, (TENT, TENT, WAGON))), (0.10, lambda s: P.ringlet(s, WAGON, CAMPFIRE, 3, 4)),
                                (0.06, lambda s: P.copse(s, TREE, BUSH, 2.2, 3.4)))),
         "mirrors": land("fair", "the hall of mirrors' gardens", patches=((STONE, 9, 0.26), (COBBLE, 6, 0.06)), clump=(BUSH, BUSH),
                         woods=0.08, grain=7, loose=((MIRROR, 0.004), (BUSH, 0.003), (STATUE, 0.001)),
-                        plots=(0.55, ((2, lambda s, w, h: P.vineyard(s, w, h, BUSH, TURF)), (2, lambda s, w, h: P.hedged(s, w, h, STONE, BUSH)),
+                        plots=(0.55, ((2, lambda s, w, h: P.vineyard(s, w, h, BUSH, TURF, edge=2)), (2, lambda s, w, h: P.hedged(s, w, h, STONE, BUSH)),
                                       (1, lambda s, w, h: P.orchard_plot(s, w, h, MIRROR, STONE, STATUE)))),
                         stamps=((0.14, lambda s: P.ringlet(s, MIRROR, STATUE, 3, 4)), (0.08, lambda s: P.pond(s, WATER, STONE, BUSH, 2.0, 3.4)))),
         "yards": land("fair", "the ghost train's yards", ground=GRAVEL, patches=((DIRT, 9, 0.30), (DEAD_GRASS, 8, 0.16)),
                       clump=(DEAD_TREE, BUSH), woods=0.07, grain=8,
                       loose=((GHOST_CAR, 0.004), (CRATES, 0.002), (DEAD_TREE, 0.002), (LANTERN, 0.001)),
-                      plots=(0.35, ((2, lambda s, w, h: P.vineyard(s, w, h, GHOST_CAR, GRAVEL)),)),
+                      plots=(0.35, ((2, lambda s, w, h: P.vineyard(s, w, h, GHOST_CAR, GRAVEL, edge=2)),)),
                       stamps=((0.14, lambda s: P.cluster(s, (GHOST_CAR, CRATES, LANTERN))), (0.10, lambda s: P.wallbit(s, WALL, 3, 6, CRATES)),
                               (0.10, lambda s: P.pond(s, WATER, None, DEAD_TREE, 2.0, 3.6, 0.3)))),
         "pier": land("fair", "the pier", ground=BOARDS, coast=BOARDS, road=BOARDS, woods=0.0,
                      loose=((BOOTH, 0.004), (FESTOON, 0.002), (CRATES, 0.002)),
-                     plots=(0.40, ((1, lambda s, w, h: P.vineyard(s, w, h, BOOTH, BOARDS)),)),
+                     plots=(0.40, ((1, lambda s, w, h: P.vineyard(s, w, h, BOOTH, BOARDS, edge=2)),)),
                      stamps=((0.16, lambda s: P.cluster(s, (BOOTH, CRATES, FESTOON))),)),
     },
 }
@@ -1954,7 +1954,13 @@ ZONES = {
                 ((150, 610), (80, 668)), ((280, 615), (290, 690)),              # the yards' south-west corner and rim
                 ((420, 610), (460, 690)), ((560, 595), (640, 570)),             # ...on east to the arm's tip
                 ((420, 610), (380, 525), (460, 505)), ((205, 520), (300, 505)),  # ...and its inner shore
-                ((130, 140), (115, 60), (165, 28)), ((460, 690), (570, 680))),
+                ((130, 140), (115, 60), (165, 28)), ((460, 690), (570, 680)),
+                ((306, 614), (306.5, 609), (307, 604.75))),                    # a spur north off the south arm's trail to
+                                                                                # the Laughing Gate's forecourt's corner (walked
+                                                                                # up it, its face comes into sight from its grin up)
+        # the Grand Wheel beside the pier's road near its end, west of it (the road passes it, the wheel in sight from it);
+        # the Laughing Gate in the ghost train's yards along the south arm, its face toward the arm's trail
+        wonders=(("grand_wheel", 571.25, 435.25), ("laughing_gate", 305, 600)),
         rivers=()),
 }
 

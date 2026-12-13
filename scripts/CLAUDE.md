@@ -9,7 +9,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
 | the MMO's world | `python3 scripts/generate_realm.py` → its zones (fifteen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (45, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
-| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
+| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-two wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy-five mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
@@ -1336,6 +1336,25 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     within 400 of a way. **The Metropolis's east gate is at 483**, not at 385 (the Sun Engine) nor at 570 (row 7's
     scratch, three minutes short): its road down the town's south street, east along the sixth row's and up the last
     column a block, its east-west 3:18 and its town 1:10 from its west gate as before, the Carnival's town 1:27 from it.
+    **Its sights** (row 9b, the same day): the Grand Wheel and the Laughing Gate, its six curios, its keepers and its pet
+    (the zone's own plan has where each went and why). **A plot's rows run to its edges at a cost**: a plot keeps a lane
+    of three round it (`place_plots`), and where cover stood past that lane, a lane between two of its rows (a fair's
+    booths, hedges and ghost train's sidings, `vineyard`) or the inside of its fence (`paddock`) was reached only by a way
+    three wide, and the zone's audit (a meadow reached only by a way under five becomes cover) filled the whole of it:
+    4,272 cells of the Carnival's plots and 18,406 cells in all were filled as too tight, nearly all of them those lanes.
+    Its rows stand two cells in from the plot's edges on its floor (`vineyard(..., edge=2)`) and its fences two in
+    (`paddock(..., inset=2)`, a pen too small for five cells across inside it left unfenced), so every lane opens onto
+    five cells of open ground round the plot: 4 and 9,102 in the world as made. A plot is counted only where it lays a tile, so a zone whose
+    vineyards and paddocks have no floor of their own (most of the fourteen's) says less than it fills; they keep
+    `edge=0` and `inset=0`, cell for cell. **A road is not where its layout's line is**: a road is a spline through its
+    points, and the pier's ran three of the layout's cells off the line drawn between them where the Grand Wheel went;
+    ask a `Block` where it is (`lay_roads`, then `keep[y][x] >= ROAD`) before laying a wonder beside one. And
+    `wonder_room` counts every cell of a wonder's canvas against the water, its cleared ones too, but only those it sets
+    against a way: a wonder beside a road leaves its rim on that side to the land (nothing set within its road's half
+    width and a cell), and one on a narrow neck of land (the pier's end) has nowhere for its rim at all.
+    **A face front on is seen from its forecourt** (the Laughing Gate, as the Jaguar Gate is): from a spur's end eighteen
+    cells down the screen from it only its jowls were in sight; the spur ends at the forecourt's corner now, the face's
+    eyes in sight from there at 1080 lines. And **a forecourt of flagstones under a face's lights is white**: cobbles.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -1491,8 +1510,8 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   its footing and two cells round it water (no bridge, no river, nothing of a wonder's) and is
   `CURIO_OFFSHORE` (3 to 7) cells off the nearest land, which is one of its lands. Then **the map's rules are
   run again with them standing** (`map_audit.Audit`, `wonder_problems`: a curio stands in no wonder, anything
-  else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. 104 to 184 a zone
-  (the summary line says), 1,978 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
+  else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. 104 to 187 a zone
+  (the summary line says), 2,113 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
 - **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
   places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
   landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
@@ -2119,6 +2138,13 @@ stands it**, and after changing what one stands on, make the world again.
   in the picture as well (it hides the torus's far half behind it) and its light on the glow, cut away along the ribs
   that pass in front of it (a line in CLEAR on the glow). A ring lying flat is drawn in two halves, the far one (its
   inner wall and top) before what is in it, the near one (its outer wall and top) after.
+- **A wonder's landmark can move as a curio does** (the Grand Wheel, the first, 2026-12-12): `frames` and `fps` on its
+  `@landmark`, each picture `m.phase` through a turn that comes round to itself (the wheel turns one cabin's step, its
+  cabins hanging straight down from their pivots in every picture). It costs what a curio's frames cost, at a wonder's
+  size: the wheel's four pictures 272 by 288 with their glow are 13.4 MB of the Carnival's 25.5 (`ZONE_MB` 26), so its
+  ticket booth and its mirrors went without a glow of their own. A wheel broadside to the screen is a true circle (the
+  plane of `u` and height is the screen's), its footing a band of cells along its foot (`_band_cells`), a deck drawn over
+  all of it; seen from up the screen (the pier's road comes down it) it is in sight whole, and from in front only near it.
 
 ### The finish (the sprite quality pass, 2026-12-11)
 
@@ -2330,6 +2356,19 @@ def citadel_windmill(d, g, m): ...
   at the sky; and anywhere a flying carpet hovering with a ripple running along it, a cushion and a teapot on it. **Runes
   cut in a stone are shapes, never letters** (the first waystone's read X, phi, A and F down its face: a curio has no
   letters), and **a thing set on a pot stands in its neck** (the still's globe first hung a hand's breadth over its pot).
+- **The Carnival's six** (row 9b, 2026-12-12): a high striker on the midway, its puck shot up its scale to ring the bell
+  and falling back over its four frames, the mallet leant on its pad; the human cannonball's cannon in the big top
+  grounds, red with gilt bands and stars on a carriage of spoked wheels, a ladder up to its mouth, a whiff of smoke out of
+  it (its `emit`) and the cannonball's helmet left by its wheel; an empty carousel in the hall of mirrors' gardens still
+  turning a pole's step over its frames, its brass poles bare; a handcar on a stub of track at a buffer stop in the ghost
+  train's yards, its handle pumping by itself, its lantern blinking violet, a crow on the buffer; a candy-floss cart on
+  the pier, its floss spinning in its drum, a puff of it caught on its umbrella; and anywhere a bunch of balloons tied to
+  a sandbag, swaying. **Nothing a land's own mob is stands about as a curio** (a carousel horse off its pole in the
+  gardens is the gardens' Carousel Horse to whoever sees it): the carousel's poles are bare, which is the story. **A
+  thing that turns is drawn with the symmetry of its step**: everything on the carousel's turning part (eight poles,
+  sixteen panels of two colours, sixteen bulbs in two) comes round to itself after a pole's turn, as the Grand Wheel's
+  do after a cabin's (two dozen cabins, four dozen spokes, eight dozen bulbs in fours of colour: a pattern of five would
+  jump as the frames came round).
 
 ## Wildlife
 

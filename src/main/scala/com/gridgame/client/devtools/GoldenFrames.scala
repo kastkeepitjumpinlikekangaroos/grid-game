@@ -1019,7 +1019,7 @@ object GoldenFrames {
     * bar each; our own's card with Dismiss waiting for its second press; and at a camp of rats with us, a blow of
     * theirs in the air. */
   /** The MMO's pets (design/mmo.md, *Pets*): three of ours gathered round us before the Citadel's tavern; another
-    * player's three that float and flutter beside them; every one of the fifteen, three to a player, round us in the
+    * player's three that float and flutter beside them; every one of the sixteen, three to a player and one more, round us in the
     * town; and in the Citadel's shop, its keeper's card turned to its pets (one of ours, and all three places taken with
     * a Let go pressed once), and a pet just adopted (its puff and hearts, the notice). */
   private def petScenes: Seq[Scene] = {
@@ -1069,6 +1069,7 @@ object GoldenFrames {
         owner(s, 1, "Bram", CharacterId.Ranger, place(s, -5, 2), pets("dragon", "fennec", "owlet"))
         owner(s, 2, "Cass", CharacterId.Monk, place(s, 3, 4), pets("kitten", "frog", "lamb"))
         owner(s, 3, "Dov", CharacterId.Bard, place(s, -3, -4), pets("red_panda", "axolotl", "inkling"))
+        owner(s, 4, "Edda", CharacterId.Jester, place(s, -6, 1), pets("balloon_pup"))
       }, door = "tavern", titled = false),
       Scene("pet_card", shop, AtTheGiver, s => {
         inTheWorld(s, "citadel_shop")

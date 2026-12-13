@@ -1208,9 +1208,99 @@ def the_stacks(seed):
 # Looking at them
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# The Carnival
+# ---------------------------------------------------------------------------
+
+WHEEL_AT = (5, -2)      # the wheel's anchor (the front middle of its deck), from the wonder's middle: toward the pier's road
+
+
+@wonder("grand_wheel", "The Grand Wheel", "carnival")
+def grand_wheel(seed):
+    """A great wheel turning on its boarding deck out on the pier near its end, beside the pier's road on its west (walked
+    down the road, the wheel is beside it and a little ahead, in sight whole): the pier's boards round it, its ticket booth
+    before the deck on the road's side, festoons of lanterns round the plaza's edge, a row of booths along its far side
+    looking back at it, a barrel at each end of them."""
+    c = Canvas()
+    R = 22
+    _clear(c, R)                # (its ground the pier's own boards; the pier's road runs through its east edge, where it
+                                # sets nothing: a crate scattered there was a cell on the road)
+    wx, wy = WHEEL_AT
+    stand(c, "grand_wheel", wx, wy)
+    stand(c, "wheel_booth", wx + 4, wy + 6)
+    # a row of booths along its far side (along y, west of it), looking back at the wheel, a gap in its middle, a barrel
+    # at each end
+    for k in list(range(-8, -3)) + list(range(4, 9)):
+        c.put(-9, k, BOOTH)
+    for k in (-9, 9):
+        c.put(-9, k, BARREL)
+    # festoons round the plaza's edge, each three and more clear of anything
+    for k in range(10):
+        a = math.radians(-160 + k * 34)
+        x, y = int(round(16 * math.cos(a))), int(round(16 * math.sin(a)))
+        near = [c.get(x + ox, y + oy) for oy in range(-3, 4) for ox in range(-3, 4)]
+        if x < 6 and all(t in (None, BOARDS) for t in near):
+            c.put(x, y, FESTOON)
+    return c, R
+
+
+LAUGH_AT = (6, 6)       # the face's anchor (the middle of the front of the way through its mouth), from the wonder's middle
+
+
+@wonder("laughing_gate", "The Laughing Gate", "carnival")
+def laughing_gate(seed):
+    """A funhouse's face in the ghost train's yards, front on, laughing, its mouth open down to the ground and the way
+    through it straight up the screen out of a forecourt of cobbles into the funhouse's court behind it, as the
+    Jaguar Gate's jaws are the way into its temple's: the court's two front walls run from the face's back corners (old
+    brick, a V on the screen with the face at its foot), its far walls broken; in it cobbles, the funhouse's mirrors
+    standing at its sides where they are seen past the face's cheeks and toward its back, festoons; a ghost train's cars
+    in the forecourt's corners, its lanterns; the yards' bare earth and dead trees round it all."""
+    c = Canvas()
+    R = 27
+    _clear(c, R)
+    hx, hy = LAUGH_AT
+    c.blob(0, 0, 19, DIRT, seed, wobble=0.22)
+    # the court: cobbles behind the face between its walls
+    for y in range(-R, R + 1):
+        for x in range(-R, R + 1):
+            ux, uy = x - hx, y - hy
+            if ux <= 2 and uy <= 2 and ux + uy <= -5 and ux >= -21 and uy >= -21 and math.hypot(x, y) <= R - 2:
+                c.put(x, y, COBBLE)
+    for (x, y, r) in ((-8, -3, 2.6), (-3, -10, 2.4), (-12, -12, 2.8)):
+        c.blob(x, y, r, DIRT, seed + x * 5 + y, wobble=0.35)
+    # the forecourt before its mouth, cobbles square to the world (flagstones there were white under its lights)
+    c.rect(hx + 1, hy + 1, 9, 9, COBBLE)
+    stand(c, "laughing_gate", hx, hy)
+    # the court's front walls, from the face's back corners: along x on its left, along y on its right
+    for k in range(7, 22):
+        c.put(hx - k, hy + 3, WALL)
+        c.put(hx + 3, hy - k, WALL)
+    # its far walls, broken: lengths of them with wide gaps
+    for k in list(range(-21, -15)) + list(range(-9, -3)):
+        c.put(hx - 22, hy + k, WALL)
+        c.put(hx + k, hy - 22, WALL)
+    # the funhouse's mirrors: tall ones at the court's sides, seen past the face's cheeks; wide ones further back
+    for (kind, x, y) in (("laughing_mirror", hx - 15, hy - 1), ("laughing_mirror", hx - 1, hy - 15),
+                         ("laughing_mirror_wide", hx - 13, hy - 9), ("laughing_mirror_wide", hx - 9, hy - 13),
+                         ("laughing_mirror", hx - 18, hy - 18)):
+        stand(c, kind, x, y)
+    for (x, y) in ((hx - 9, hy - 5), (hx - 5, hy - 9)):
+        c.put(x, y, MIRROR)
+    for (x, y) in ((hx - 19, hy - 10), (hx - 10, hy - 19), (hx - 14, hy - 4), (hx - 4, hy - 14)):
+        c.put(x, y, FESTOON)
+    # the ghost train's cars in the forecourt's corners, its lanterns
+    for (x, y) in ((hx + 9, hy + 2), (hx + 2, hy + 9)):
+        c.put(x, y, GHOST_CAR)
+    for (x, y) in ((hx + 11, hy + 6), (hx + 6, hy + 11)):
+        c.put(x, y, LANTERN)
+    scatter(c, seed, DEAD_TREE, 5, 20, R - 2, 9951)
+    scatter(c, seed, CRATES, 3, 16, R - 3, 9953)
+    return c, R
+
+
 GROUNDS = {"tundra": SNOW, "wildwood": GRASS, "archipelago": SAND, "necropolis": DEAD_GRASS, "citadel": GRASS, "colony": DIRT,
            "cinderlands": CINDER, "dunes": DUNE, "acropolis": GRASS, "hollow": AUTUMN_GRASS, "tangle": GRASS, "aerie": GRASS,
-           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM}
+           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM, "carnival": TURF}
 
 
 def main():

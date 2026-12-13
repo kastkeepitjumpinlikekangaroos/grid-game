@@ -2587,14 +2587,22 @@ def ploughland(seed, w, h):
     return c
 
 
-def paddock(seed, w, h, grass=TALL_GRASS):
-    """A fenced pasture: a gate seven wide in two of its sides, hay against the fence."""
+def paddock(seed, w, h, grass=TALL_GRASS, inset=0):
+    """A fenced pasture: a gate seven wide in two of its sides, hay against the fence. `inset`: the fence stands that
+    many cells in from the plot's edge on its grass, so its gates open onto ground five wide and more with the lane
+    round the plot (`vineyard`'s `edge` says why); a plot too small for a pen five cells across inside it is the grass
+    and the hay alone."""
     c, x0, y0 = _plot(w, h)
     c.rect(x0, y0, w, h, grass)
-    sides = (("w", h // 2), ("e", h // 2)) if h01(seed, 3, 3305) < 0.5 else (("n", w // 2), ("s", w // 2))
-    c.frame(x0, y0, w, h, FENCE, gates=[(side, at, 3) for (side, at) in sides])
-    c.put(x0 + 1, y0 + 1, HAYSTACK)
-    c.put(x0 + 2, y0 + 1, HAYSTACK)
+    if inset and min(w, h) - 2 * inset - 2 < 5:
+        c.put(x0 + inset + 1, y0 + inset + 1, HAYSTACK)
+        c.put(x0 + inset + 2, y0 + inset + 1, HAYSTACK)
+        return c
+    fx, fy, fw, fh = x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset
+    sides = (("w", fh // 2), ("e", fh // 2)) if h01(seed, 3, 3305) < 0.5 else (("n", fw // 2), ("s", fw // 2))
+    c.frame(fx, fy, fw, fh, FENCE, gates=[(side, at, 3) for (side, at) in sides])
+    c.put(fx + 1, fy + 1, HAYSTACK)
+    c.put(fx + 2, fy + 1, HAYSTACK)
     return c
 
 
@@ -2608,13 +2616,18 @@ def orchard_plot(seed, w, h, tree=TREE, floor=None, other=None):
     return c
 
 
-def vineyard(seed, w, h, vine=BUSH, floor=None):
-    """Rows of vines, a lane five wide between every two."""
+def vineyard(seed, w, h, vine=BUSH, floor=None, edge=0):
+    """Rows of vines, a lane five wide between every two. `edge`: the rows stand that many cells in from the plot's
+    edges on its floor. A plot keeps a lane of three round it (`place_plots`), and where cover stood past that lane a
+    lane between two rows that ran to the plot's edges was reached only by a way three wide: the zone's audit (a meadow
+    reached only by a way under five cells wide becomes cover) filled the whole of it. Two cells in, the rows have five
+    of open ground all round them (the Carnival's booths, hedges and sidings, row 9b: 4,272 cells of its plots filled
+    as too tight, nearly all of them their lanes)."""
     c, x0, y0 = _plot(w, h)
     if floor is not None:
         c.rect(x0, y0, w, h, floor)
-    for y in range(y0, y0 + h, 6):
-        for x in range(x0, x0 + w):
+    for y in range(y0 + edge, y0 + h - edge, 6):
+        for x in range(x0 + edge, x0 + w - edge):
             c.put(x, y, vine)
     return c
 

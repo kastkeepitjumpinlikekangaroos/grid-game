@@ -42,7 +42,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and a traveller in each town: a name, what they are, the roster character whose look they wear, the
   name a map calls them by; and after them the fourteen shopkeepers, each in the inside of their town's
   shop, and the fourteen barkeeps, each behind their town's tavern's bar (a zone added since has its two after its own
-  people: the Arcanum's 117 and 118; the Carnival's 124 and 125, with its second half), who `keeps` their building and say a
+  people: the Arcanum's 117 and 118, the Carnival's 124 and 125), who `keeps` their building and say a
   `greeting` as their card comes up, with no quest: `keepers`, `keeperOf`, `keepsShop`, `keepsTavern`) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
   kill and how many, and what its giver says at each stage; and the fourteen escorts, each a traveller
   taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
@@ -103,7 +103,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   held to), how near the townsperson one is hired from (`inReach`), and the numbers of how one follows (a
   traveller's), and `FoeMs`, how long a quarrel with a player lasts after its last blow. The server's `game/Hires`
   runs them.
-- **The MMO's pets** — `Pet` (design/mmo.md, *Pets*): the fifteen (`all`, a `PetDef` each: its id from 1, the key its
+- **The MMO's pets** — `Pet` (design/mmo.md, *Pets*): the sixteen (`all`, a `PetDef` each: its id from 1, the key its
   art goes by, its name, the zone whose town's shop sells it, how it goes along, `gait`, and what its row on a shop's
   card says), which town's shop sells which (`soldIn`, `soldBy` a keeper), what one costs (`Price`), how many follow
   anyone at once and their places (`MostAtOnce`, three; `isPlace`, `freePlace`, `count`), and three places as the wire

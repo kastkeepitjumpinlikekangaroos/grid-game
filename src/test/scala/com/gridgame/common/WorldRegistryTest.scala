@@ -204,11 +204,14 @@ class WorldRegistryTest {
       assertEquals(zone, 84 + i, WorldRegistry.mmoZoneIndex(zone))
     assertEquals("Beneath the Unfinished Spell", WorldRegistry.mmoZoneTitle("arcanum_unfinished_spell"))
     assertEquals("Beneath the Stacks", WorldRegistry.mmoZoneTitle("arcanum_the_stacks"))
-    // ...and the second, the Carnival, and its insides (its adventures come with its sights: row 9b pins them at 94, 95)
-    for ((zone, i) <- Seq("carnival", "carnival_shop", "carnival_tavern", "carnival_bank").zipWithIndex)
+    // ...and the second, the Carnival, its insides and its two adventures
+    for ((zone, i) <- Seq("carnival", "carnival_shop", "carnival_tavern", "carnival_bank", "carnival_grand_wheel",
+                          "carnival_laughing_gate").zipWithIndex)
       assertEquals(zone, 90 + i, WorldRegistry.mmoZoneIndex(zone))
     assertEquals("The Carnival", WorldRegistry.mmoZoneTitle("carnival"))
     assertEquals("The Box Office", WorldRegistry.mmoZoneTitle("carnival_bank"))
+    assertEquals("Beneath the Grand Wheel", WorldRegistry.mmoZoneTitle("carnival_grand_wheel"))
+    assertEquals("Beneath the Laughing Gate", WorldRegistry.mmoZoneTitle("carnival_laughing_gate"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

@@ -268,18 +268,23 @@ object NpcDef {
     NpcDef(118, "wort", "Brother Wort", "Cellarer of the Refectory", "arcanum_tavern", Monk, Tavern.Building,
       "The scholars drink ink all day. In here, they drink this."),
     // The Carnival's five (plans/mmo-bigger-world-zone-carnival.md); its traveller is written with the Ironpeaks', which
-    // closes their ring (Escort.ringless), and its shopkeeper and barkeep follow (half b)
+    // closes their ring (Escort.ringless); then its shopkeeper and its barkeep (half b: the prize booth's a jester, the
+    // cook tent's a fire-eater, who lights its stoves)
     NpcDef(119, "calliope", "Calliope", "Keeper of the Carousel", "carnival", Bard),
     NpcDef(120, "bellamy", "Bellamy Brass", "Barker of the Midway", "carnival", Gambler),
     NpcDef(121, "ottokar", "The Great Ottokar", "Retired Strongman", "carnival", Gladiator),
     NpcDef(122, "mortimer", "Mortimer", "Ghost Train Operator", "carnival", Phantom),
-    NpcDef(123, "floss", "Floss", "Spinner of Sugar", "carnival", Chef)
+    NpcDef(123, "floss", "Floss", "Spinner of Sugar", "carnival", Chef),
+    NpcDef(124, "motley", "Motley", "Keeper of the Prize Booth", "carnival_shop", Jester, Shop.Building,
+      "Step up, step up! No tickets here, friend: every prize is paid for in gold."),
+    NpcDef(125, "fiametta", "Fiametta", "Fire-Eater of the Cook Tent", "carnival_tavern", Pyromancer, Tavern.Building,
+      "Mind your eyebrows. The beer is cold; nothing else in here is.")
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 124 are taken
-    * (2026-12-12, the Arcanum's seven and the Carnival's five among them) and a zone brings eight (five givers, a
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 126 are taken
+    * (2026-12-12, the Arcanum's seven and the Carnival's seven among them) and a zone brings eight (five givers, a
     * traveller, a shopkeeper, a barkeep): room for sixteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256
 

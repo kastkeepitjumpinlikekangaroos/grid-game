@@ -1215,6 +1215,86 @@ def inkling(d, f, p):
     Ell(hx + 3.0, hy - 1.4, 0.7, 0.5).draw(hat, fill=p["band"])
 
 
+
+@pet("balloon_pup", size=1.08, rubber=(255, 132, 186), deep=(214, 76, 140), shine=(255, 226, 240), knot=(196, 58, 120),
+     bow=(232, 52, 64), bow2=(255, 250, 240), iris=(54, 120, 210), string=(250, 244, 232))
+def balloon_pup(d, f, p):
+    """A dog twisted out of a pink balloon by a clown of the Ringside that came alive with a squeak: a sausage of a body,
+    a round head with a sausage of a snout, two loops for ears and four stubby sausages for legs, every twist a little
+    pinched knot, glossy all over with a balloon's shine; big eyes, a blush, a bow of the fair's red and white at its
+    neck and its tied end trailing a curl of string. It floats (the client lifts it): its legs paddle the air as it goes,
+    tucked as it sits, out for joy."""
+    rub, deep = p["rubber"], p["deep"]
+    x, y = MID - 0.4, FOOT - 1.0
+    up = {HAPPY: 1.4}.get(f, 0.0)
+    sit = f == SIT
+    tilt = {STEP_A: -6.0, STEP_B: 4.0, HAPPY: -4.0, SIT: 3.0}.get(f, 0.0)
+    g = Turned(d, x, y - 7.0, tilt)
+    by = y - 7.4 - up + (1.0 if sit else 0.0)
+
+    def sausage(dd, a, b, r, **kw):
+        part(dd, Limb([a, b], [r, r], cap=True, cap0=True), rub, sh=(0.6, 0.8), tone=deep, hi=(0.35, 0.35),
+             hi_tone=lit(rub, 0.8), **kw)
+
+    def knot(dd, kx, ky, r=0.7):
+        Ell(kx, ky, r, r * 0.9).draw(dd, fill=p["knot"])
+
+    # the tied end and its curl of string, out behind
+    tx, ty = x - 8.2, by - 1.6
+    stroke(g, bez((tx - 0.6, ty), (tx - 3.2, ty + 2.4), (tx - 2.0, ty + 5.2), 6) + bez((tx - 2.0, ty + 5.2), (tx - 0.8, ty + 7.6),
+                                                                                    (tx - 3.0, ty + 9.6), 5)[1:], 0.34, p["string"])
+    # its legs: two far ones first, then its body, then the near two (paddling as it goes, tucked as it sits)
+    swing = {STEP_A: 1.6, STEP_B: -1.6, HAPPY: 2.2}.get(f, 0.0)
+    drop = 2.2 if sit else 4.6
+
+    def legs(far):
+        for (k, lx) in enumerate((x - 5.4, x + 2.6)):
+            s_ = swing * (1 if (k == 0) != far else -1)
+            ox = 0.9 if far else 0.0
+            a = (lx + ox, by + 1.2)
+            b = (lx + ox + s_, by + 1.2 + drop)
+            sausage(g, a, b, 1.25, lw=LW_IN if far else LW)
+    legs(True)
+    # the tail: a short sausage curled up at the back
+    sausage(g, (x - 7.2, by - 0.6), (x - 8.6, by - 3.8 - (1.0 if f == HAPPY else 0.0)), 1.05)
+    # the body: one long sausage, glossy
+    part(g, Limb([(x - 7.0, by), (x + 3.0, by - 0.4)], [2.9, 2.9], cap=True, cap0=True), rub, sh=(0.9, 1.0), tone=deep,
+         hi=(0.4, 0.5), hi_tone=lit(rub, 0.8), gloss=(x - 3.0, by - 1.8, 3.0, 0.8))
+    legs(False)
+    for (kx, ky) in ((x - 7.0, by - 0.4), (x - 5.4, by + 1.4), (x + 2.6, by + 1.2)):
+        knot(g, kx, ky)
+    # the head: a round balloon, the snout a short sausage out in front, the ears two loops up and back
+    hx, hy = x + 5.4, by - 4.6
+    head = Turned(g, hx, hy + 2.0, {SIT: 8.0, HAPPY: -6.0}.get(f, 0.0))
+    perk = 1.2 if f == HAPPY else 0.0
+    for (ex, far) in ((hx - 2.6, True), (hx - 0.4, False)):
+        loop = Poly(arc_pts(ex, hy - 4.8 - perk, 1.7, 3.2, 0, 360, 18)[:-1])
+        part(head, loop, deep if far else rub, sh=(0.5, 0.5), tone=shade(deep) if far else deep, hi=None, lw=LW_IN if far else LW)
+        Ell(ex + 0.2, hy - 4.6 - perk, 0.7, 1.7).draw(head, fill=shade(deep, 1.2) if far else deep)
+    part(head, Ell(hx, hy, 5.2, 4.7), rub, sh=(1.0, 1.0), tone=deep, hi=(0.5, 0.5), hi_tone=lit(rub, 0.8),
+         gloss=(hx - 2.0, hy - 2.2, 2.0, 1.2))
+    sausage(head, (hx + 4.2, hy + 1.8), (hx + 7.2, hy + 1.6), 1.6)
+    nose(head, hx + 8.4, hy + 1.2, 0.9, colour=p["knot"])
+    knot(head, hx + 4.0, hy + 1.9, 0.6)
+    eye(head, hx - 0.2, hy - 0.8, 1.8, f, iris=p["iris"])
+    eye(head, hx + 2.9, hy - 1.0, 1.5, f, iris=p["iris"], far=True)
+    blush(head, hx - 2.2, hy + 1.8, rx=1.2)
+    if f == HAPPY:
+        mouth_open(head, hx + 1.6, hy + 2.8, 1.1, 1.3)
+    else:
+        mouth_smile(head, hx + 1.6, hy + 3.0, 0.7)
+    # its bow: the fair's red and white, at its neck
+    bx_, by_ = x + 2.4, by - 2.6
+    for sd in (-1, 1):
+        wing = Poly([(bx_, by_), (bx_ + sd * 2.6, by_ - 1.6), (bx_ + sd * 2.8, by_ + 1.4)])
+        part(g, wing, p["bow"], sh=(0.3, 0.3), hi=None, lw=LW_IN)
+        g.line([(bx_ + sd * 1.0, by_ - 0.5), (bx_ + sd * 2.2, by_ + 0.8)], fill=p["bow2"], width=0.5)
+    part(g, Ell(bx_, by_, 0.9, 0.9), p["bow"], sh=None, hi=None, lw=LW_IN)
+    # a balloon's shine: a streak of white on its body and its head
+    g.line([(x - 5.0, by - 2.0), (x - 2.0, by - 2.4)], fill=p["shine"] + (230,), width=0.6)
+    head.line([(hx - 2.8, hy - 2.4), (hx - 1.6, hy - 3.2)], fill=p["shine"] + (230,), width=0.6)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 
 def render(fn, f, pal):
