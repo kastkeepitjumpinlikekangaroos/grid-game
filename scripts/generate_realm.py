@@ -2155,7 +2155,16 @@ ZONES = {
                 ((540, 680), (450, 700), (410, 640)),                          # the tide flats' south rim
                 ((480, 600), (392, 584)),                                      # ...and their west flank
                 ((250, 372), (200, 300), (150, 272)),                          # the coral forest's north flank
-                ((130, 342), (60, 300), (28, 222))),                           # ...and its tip up the border
+                ((130, 342), (60, 300), (28, 222)),                            # ...and its tip up the border
+                ((640, 404), (624, 438), (606, 468), (597, 482)),              # a spur off the kelp woods' trail down to
+                                                                               # the lookout over the Maelstrom, coming
+                                                                               # in level with it across the screen
+                ((213, 606), (206, 600), (200.75, 594.75))),                   # a spur off the drowned city's arm's
+                                                                               # trail up the screen to the Pearl's gate
+        # the Maelstrom out in the trench off the kelp woods' south shore, seen from a lookout on the shore across the
+        # screen from it; the Pearl in its temple court in the drowned city's south-west arm, its gate toward the arm's
+        # trail
+        wonders=(("maelstrom", 592, 486), ("the_pearl", 196, 590)),
         rivers=()),
 }
 

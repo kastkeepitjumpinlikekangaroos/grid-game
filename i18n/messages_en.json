@@ -2236,5 +2236,13 @@
   "quest.106.ready": "Violet grass and rune stones! The Collegium. Take this, and never turn into anything you can't turn back from.",
   "quest.107.title": "Washed Up Inland",
   "quest.107.offer": "The last high tide there ever was carried me over the shards and left me in a library. It is very dry here. The sea's floor is east, through the gate. Walk me home to the Reef.",
-  "quest.107.ready": "Sand and coral and the smell of salt! Home, nearly wet. Take this, and wobble kindly."
+  "quest.107.ready": "Sand and coral and the smell of salt! Home, nearly wet. Take this, and wobble kindly.",
+  "npc.142.name": "Flotsam",
+  "npc.142.role": "Beachcomber of Low Water",
+  "npc.142.greeting": "Everything the sea forgot when it went out, I picked up. Gold, and it's yours.",
+  "npc.143.name": "Bettany",
+  "npc.143.role": "Keeper of the Diving Bell",
+  "npc.143.greeting": "Mind your head on the hatch. The beer's kept cold where the sea used to be.",
+  "pet.18.name": "Seahorse",
+  "pet.18.desc": "A seahorse foal that never noticed the sea went out. It swims through the air."
 }

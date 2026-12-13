@@ -236,13 +236,15 @@ class WorldRegistryTest {
     assertEquals("The Strongroom", WorldRegistry.mmoZoneTitle("ironpeaks_bank"))
     assertEquals("Beneath the Sleeping Giant", WorldRegistry.mmoZoneTitle("ironpeaks_sleeping_giant"))
     assertEquals("Beneath the Great Lift", WorldRegistry.mmoZoneTitle("ironpeaks_great_lift"))
-    // ...and the fourth, the Reef, and its insides (its two adventures, 106 and 107, are its half b's)
-    for ((zone, i) <- Seq("reef", "reef_shop", "reef_tavern", "reef_bank").zipWithIndex)
+    // ...and the fourth and last, the Reef, its insides and its two adventures
+    for ((zone, i) <- Seq("reef", "reef_shop", "reef_tavern", "reef_bank", "reef_maelstrom", "reef_the_pearl").zipWithIndex)
       assertEquals(zone, 102 + i, WorldRegistry.mmoZoneIndex(zone))
     assertEquals("The Reef", WorldRegistry.mmoZoneTitle("reef"))
     assertEquals("The Beachcomber's", WorldRegistry.mmoZoneTitle("reef_shop"))
     assertEquals("The Diving Bell", WorldRegistry.mmoZoneTitle("reef_tavern"))
     assertEquals("The Counting House", WorldRegistry.mmoZoneTitle("reef_bank"))
+    assertEquals("Beneath the Maelstrom", WorldRegistry.mmoZoneTitle("reef_maelstrom"))
+    assertEquals("Beneath the Pearl", WorldRegistry.mmoZoneTitle("reef_the_pearl"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

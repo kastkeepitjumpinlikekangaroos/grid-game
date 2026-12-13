@@ -1289,6 +1289,79 @@ def sleeping_giant(seed):
 
 
 # ---------------------------------------------------------------------------
+# The Reef
+# ---------------------------------------------------------------------------
+
+MAEL_AT = (-8, 8)          # the Maelstrom's middle, from the wonder's: out in the trench
+MAEL_WRECK = (12, 0)       # ...the wreck it threw out (the middle of her keel's front row), on the shore
+MAEL_SHORE = (-0.6, 0.8)   # ...and which way the trench lies from the shore at the wonder's middle: its spot is chosen so
+
+
+@wonder("maelstrom", "The Maelstrom", "reef", afloat=True)
+def maelstrom(seed):
+    """The sea standing up again out of the trench off the kelp woods' south shore, a tower of water turning with three
+    wrecks going round in it, seen from a lookout on the shore across the screen from it: the wreck it threw out lying
+    broadside on the shore beyond the lookout, shell lamps either side of where one stands to watch, heads of coral and
+    old timbers strewn along the strand, kelp. Afloat: the tower stands in the trench, its footing out in the water, and
+    everything else the wonder sets is four cells and more inland of the shore (the side away from `MAEL_SHORE`), so none
+    of it is laid out over the water; the rest of the disc is left to the land, and the sea in it stays the sea."""
+    c = Canvas()
+    R = 24
+    _clear(c, R)
+    nx, ny = MAEL_SHORE
+
+    def put(x, y, t, inland=4):
+        if nx * x + ny * y <= -inland:
+            c.put(x, y, t)
+    stand(c, "maelstrom", *MAEL_AT)
+    stand(c, "maelstrom_wreck", *MAEL_WRECK)
+    # the lookout: shell lamps either side of where one stands to watch, the strand's wrack worn bare under them
+    for (x, y) in ((1, -6), (-4, -7)):
+        put(x, y, SHELL_LAMP)
+    # heads of coral and old timbers strewn along the strand, kelp further in
+    for (x, y, t) in ((15, 4, CORAL), (-9, -12, CORAL), (12, -12, WRECK), (-2, -14, WRECK), (17, -6, KELP), (5, -17, KELP),
+                      (19, 1, ROCK), (-12, -9, ROCK)):
+        put(x, y, t)
+    return c, R
+
+
+PEARL_AT = (-4, -4)        # the clam's anchor (its front row's middle), from the wonder's middle
+PEARL_GATE = (9, 9)        # ...and the temple's gate's (the middle of its way's front row): the court's near corner, far
+                           # enough down the screen that its pediment's top stays under the clam's foot (26 steps of x + y)
+
+
+@wonder("the_pearl", "The Pearl", "reef")
+def the_pearl(seed):
+    """The drowned city's old temple court with the Pearl in it: a court of mosaics square to the world, the giant clam
+    lying open at its far side, its pearl glowing; the temple's gate standing at its near corner, through which the way in
+    comes up the screen to it; columns of the temple still standing along the court's sides, a statue either side of the
+    clam, shell lamps lit before it, heads of coral grown in the court's corners; seabed and coral grit round it, worn
+    bare where the divers came."""
+    c = Canvas()
+    R = 26
+    _clear(c, R)
+    c.blob(0, 0, 18, SEABED, seed, wobble=0.25)
+    for (x, y, r) in ((-14, 6, 3.0), (8, -14, 2.6), (12, 12, 2.4)):
+        c.blob(x, y, r, CORAL_SAND, seed + x * 7 + y, wobble=0.3)
+    c.rect(-6, -6, 15, 15, MOSAIC)
+    stand(c, "pearl_clam", *PEARL_AT)
+    stand(c, "pearl_arch", *PEARL_GATE)
+    # the temple's columns still standing outside the court's two far sides, three cells clear of the clam's ends (its
+    # band reaches (-9, -3) and (-3, -9))
+    for k in (2, 6, 10):
+        c.put(-8, k, COLUMN)
+        c.put(k, -8, COLUMN)
+    # a statue either side before the clam, and shell lamps lit before it on the court
+    c.put(-4, 3, STATUE)
+    c.put(3, -4, STATUE)
+    for (x, y) in ((0, 1), (1, 0)):
+        c.put(x, y, SHELL_LAMP)
+    scatter(c, seed, CORAL, 4, 19, R - 3, 9991)
+    scatter(c, seed, COLUMN, 3, 18, R - 4, 9993)
+    return c, R
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
@@ -1384,7 +1457,8 @@ def laughing_gate(seed):
 
 GROUNDS = {"tundra": SNOW, "wildwood": GRASS, "archipelago": SAND, "necropolis": DEAD_GRASS, "citadel": GRASS, "colony": DIRT,
            "cinderlands": CINDER, "dunes": DUNE, "acropolis": GRASS, "hollow": AUTUMN_GRASS, "tangle": GRASS, "aerie": GRASS,
-           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM, "carnival": TURF, "ironpeaks": HEXSTONE}
+           "shogunate": GRASS, "metropolis": ASPHALT, "arcanum": GLOAM, "carnival": TURF, "ironpeaks": HEXSTONE,
+           "reef": SEABED}
 
 
 def main():

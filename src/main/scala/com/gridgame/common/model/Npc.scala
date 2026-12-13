@@ -296,20 +296,26 @@ object NpcDef {
       "Drink up. The forges never stop, and neither does the tap."),
     // The Reef's five and the two travellers of the ring it closes with the Arcanum, the last (plans/mmo-bigger-world-zone-
     // reef.md): Magister Proteus, the Arcanum's transmuter, waits in Low Water, the last of its people; Wobble, the Reef's
-    // jellyfish, in the Collegium, the last of the Arcanum's. Its shopkeeper and barkeep follow (half b)
+    // jellyfish, in the Collegium, the last of the Arcanum's. Then its shopkeeper and its barkeep (half b: the
+    // beachcomber's an old digger with his spade and his lantern, who has picked up everything the sea forgot; the diving
+    // bell's a diver in her brass helmet)
     NpcDef(135, "brine", "Captain Brine", "Harbourmaster of Low Water", "reef", Pirate),
     NpcDef(136, "gorgo", "Aunt Gorgo", "Keeper of the Forum's Statues", "reef", Medusa),
     NpcDef(137, "marram", "Old Marram", "Kelp-Cutter of the Woods", "reef", Tidecaller),
     NpcDef(138, "fathom", "Fathom", "Salvager of the Wreck Field", "reef", Shark),
     NpcDef(139, "mudge", "Mother Mudge", "Clam-Digger of the Flats", "reef", Mudslinger),
     NpcDef(140, "proteus", "Magister Proteus", "Transmuter Ashore", "reef", Shapeshifter),
-    NpcDef(141, "wobble", "Wobble", "Jelly Washed Inland", "arcanum", Jellyfish)
+    NpcDef(141, "wobble", "Wobble", "Jelly Washed Inland", "arcanum", Jellyfish),
+    NpcDef(142, "flotsam", "Flotsam", "Beachcomber of Low Water", "reef_shop", Gravedigger, Shop.Building,
+      "Everything the sea forgot when it went out, I picked up. Gold, and it's yours."),
+    NpcDef(143, "bettany", "Bettany", "Keeper of the Diving Bell", "reef_tavern", Spaceman, Tavern.Building,
+      "Mind your head on the hatch. The beer's kept cold where the sea used to be.")
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 142 are taken
-    * (2026-12-13, the Arcanum's seven, the Carnival's seven, the Ironpeaks' seven and two travellers and the Reef's five and
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 144 are taken
+    * (2026-12-13, the Arcanum's seven, the Carnival's seven, the Ironpeaks' seven and two travellers and the Reef's seven and
     * two travellers among them) and a zone brings eight (five givers, a traveller, a shopkeeper, a barkeep): room for
     * fourteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256

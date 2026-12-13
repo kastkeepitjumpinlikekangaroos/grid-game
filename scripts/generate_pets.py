@@ -1358,6 +1358,79 @@ def pebble(d, f, p):
     part(g, Ell(x + 7.8, cy + 4.0 + na * 0.7, 1.9, 1.7), st, sh=(0.4, 0.4), tone=deep, hi=(0.2, 0.2), lw=LW_IN)
 
 
+
+@pet("seahorse", size=0.94, body=(255, 152, 98), deep=(222, 96, 86), belly=(255, 226, 172), fin=(156, 232, 226),
+     fin_deep=(84, 176, 188), pearl=(248, 242, 240), shell=(255, 196, 206), iris=(56, 150, 204))
+def seahorse(d, f, p):
+    """A seahorse foal of the Reef that never noticed the sea went out and swims on through the air: coral orange with a
+    pale ridged belly, a big round head with a long snout, its tail curled into a spiral under it, a little fin on its
+    back like a fan of turquoise glass that flutters as it goes; big blue eyes, a blush, a string of the Reef's pearls
+    round its neck and a scallop shell for a crown. It floats (the client lifts it): it bobs and leans into a step, its
+    fin a blur, its tail curls tighter as it sits, and it throws its head back for joy."""
+    col, deep = p["body"], p["deep"]
+    x, y = MID - 0.6, FOOT
+    up = {HAPPY: 1.4}.get(f, 0.0)
+    sit = f == SIT
+    tilt = {STEP_A: -6.0, STEP_B: 3.0, HAPPY: -8.0, SIT: 4.0}.get(f, 0.0)
+    g = Turned(d, x, y - 12.0, tilt, dy=-up + (0.8 if sit else 0.0))
+    # the tail, from under its belly down and curled into a spiral at its foot (tighter as it sits)
+    cx, cy = x + (0.4 if sit else 1.2), y - 2.4
+    curl = [(x - 1.2, y - 10.0), (x - 2.8, y - 6.4), (x - 2.4, y - 3.0)]
+    r0 = 1.8 if sit else 2.2
+    for k in range(10):
+        a = math.radians(200.0 - k * 38.0)
+        r = r0 * (1.0 - k / 13.0)
+        curl.append((cx + r * math.cos(a), cy + r * 0.9 * math.sin(a)))
+    widths = [2.3, 2.0, 1.6] + [max(0.35, 1.3 - k * 0.11) for k in range(10)]
+    part(g, Limb(curl, widths), col, sh=(0.4, 0.5), tone=deep, hi=(0.25, 0.25), hi_tone=lit(col, 0.7), lw=LW_IN)
+    # its fin on its back, a fan of glass: up as a step pushes, down as the next comes
+    fa = {STEP_A: -18.0, STEP_B: 12.0, HAPPY: -24.0, SIT: 10.0}.get(f, 0.0)
+    fx, fy = x - 3.8, y - 13.6
+    fin = []
+    for k in range(7):
+        a = math.radians(150.0 + fa + k * 14.0)
+        fin.append((fx + 4.2 * math.cos(a), fy + 4.2 * math.sin(a)))
+    part(g, Poly([(fx + 0.6, fy - 1.6)] + fin + [(fx + 0.8, fy + 1.8)]), p["fin"], sh=(0.4, 0.4), tone=p["fin_deep"], hi=None,
+         lw=LW_IN)
+    for k in (1, 3, 5):
+        g.line([(fx + 0.4, fy), fin[k]], fill=p["fin_deep"], width=0.35)
+    # the body: a bean leaning forward, its belly pale and ridged
+    body = Poly(bez((x - 1.0, y - 19.0), (x - 6.6, y - 15.0), (x - 2.2, y - 9.4), 8) +
+                bez((x - 2.2, y - 9.4), (x + 4.8, y - 8.0), (x + 4.6, y - 14.2), 8)[1:] +
+                bez((x + 4.6, y - 14.2), (x + 4.2, y - 18.6), (x + 1.4, y - 20.0), 6)[1:])
+    belly = Poly(bez((x + 0.2, y - 17.8), (x + 5.8, y - 14.6), (x + 1.2, y - 9.2), 8) + [(x - 0.4, y - 10.2), (x + 1.6, y - 15.0)])
+    part(g, body, col, patches=[(belly, p["belly"])], sh=(0.8, 0.7), tone=deep, hi=(0.4, 0.4), hi_tone=lit(col, 0.7),
+         gloss=(x - 2.0, y - 16.0, 1.4, 1.0))
+    for k in range(5):
+        yy = y - 16.8 + k * 1.6
+        g.line([(x + 1.0 + 0.2 * k, yy), (x + 3.6 - 0.3 * abs(k - 2), yy + 0.4)], fill=shade(p["belly"], 0.9), width=0.35)
+    # the head, round, a long snout forward to a little mouth
+    hx, hy = x + 1.4, y - 20.6
+    snout = Limb([(hx + 3.2, hy + 1.2), (hx + 7.0, hy + 1.8), (hx + 8.2, hy + 1.8)], [1.5, 1.0, 1.05], cap=True, cap0=True)
+    part(g, snout, col, sh=(0.2, 0.4), tone=deep, hi=(0.15, 0.2), hi_tone=lit(col, 0.7), lw=LW_IN)
+    part(g, Ell(hx, hy, 4.8, 4.3), col, sh=(0.8, 0.7), tone=deep, hi=(0.4, 0.4), hi_tone=lit(col, 0.7), gloss=(hx - 1.6, hy - 1.8, 1.2, 0.8))
+    if f == HAPPY:
+        mouth_open(g, hx + 8.4, hy + 1.8, 0.6, 0.7, tongue=False)
+    else:
+        Ell(hx + 8.4, hy + 1.8, 0.35, 0.35).draw(g, fill=ink(col))
+    # its crown: a scallop shell, a pink fan with ribs
+    sx, sy = hx - 0.8, hy - 3.9
+    shell = Poly(arc_pts(sx, sy, 2.2, 1.9, 180, 360, 10) + [(sx + 0.6, sy + 0.6), (sx - 0.6, sy + 0.6)])
+    part(g, shell, p["shell"], sh=(0.3, 0.2), tone=shade(p["shell"], 0.6), hi=None, lw=LW_IN)
+    for k in range(4):
+        a = math.radians(205 + k * 43)
+        g.line([(sx, sy + 0.3), (sx + 1.9 * math.cos(a), sy + 1.7 * math.sin(a))], fill=shade(p["shell"], 0.9), width=0.3)
+    # big eye and a blush
+    eye(g, hx + 1.4, hy - 0.2, 2.0, f, iris=p["iris"])
+    blush(g, hx + 2.8, hy + 2.3, rx=1.3, ry=0.65)
+    # the string of pearls round its neck
+    for k in range(6):
+        t = k / 5.0
+        px_ = x - 1.4 + 5.2 * t
+        py_ = y - 17.6 + 1.6 * math.sin(math.pi * t)
+        part(g, Ell(px_, py_, 0.62, 0.62), p["pearl"], sh=(0.2, 0.2), tone=(210, 200, 222), hi=None, lw=0.3,
+             gloss=(px_ - 0.2, py_ - 0.2, 0.2, 0.15))
+
 # ---------------------------------------------------------------------------------------------------------------
 
 def render(fn, f, pal):

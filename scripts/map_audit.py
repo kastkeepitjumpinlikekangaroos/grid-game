@@ -987,8 +987,8 @@ KEPT = ("shop", "tavern")                   # the buildings someone keeps (a ban
 # still to come: their shops and taverns stand empty until then (WorldRegistry.MmoZonesAwaitingSights, which
 # WorldMapsTest holds the maps to; plans/mmo-bigger-world-8-zones.md). Empty while every town is whole (the Arcanum's was
 # here between rows 8a and 8b, 2026-12-12; the Carnival's between rows 9a and 9b, the same day; the Ironpeaks' between rows
-# 10a and 10b, 2026-12-13; the Reef's from row 11a, the same day, until 11b)
-AWAITING_SIGHTS = {"reef"}
+# 10a and 10b, 2026-12-13; the Reef's between rows 11a and 11b, the same day: every zone whole since)
+AWAITING_SIGHTS = set()
 
 
 def _keeper_problems(building, rows, spawns, seen, npcs, town=None):

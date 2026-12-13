@@ -72,6 +72,9 @@
   },
   "pebble": {
    "row": 16
+  },
+  "seahorse": {
+   "row": 17
   }
  }
 }

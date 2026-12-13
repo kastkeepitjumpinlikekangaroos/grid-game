@@ -9,7 +9,7 @@ The asset generators and their galleries (Python), and the packaging scripts. Ev
 | maps | `python3 scripts/generate_maps.py` → every map but the four space arenas | `--preview <dir>`; `python3 scripts/map_audit.py --out <dir>` (is there room to walk on every map) | below |
 | the MMO's world | `python3 scripts/generate_realm.py` → its zones (eighteen), `worlds/realm/<zone>.json`, their cells packed (a quarter of a minute, a process a zone; `scripts/realm_same.sh` makes all of it again into scratch and holds it to the tree's, byte for byte); `python3 scripts/tile_zone.py citadel 4 --out <dir>`, a zone laid n by n to measure a big one on (never a map to play: *A big zone to measure on*) | `--plan <dir>` (each zone's layout alone, its shape, lands and ways, in seven seconds: what a layout is drawn by); `--preview <dir>` (the world and each zone a pixel a cell, and their audits); `--only <zones> --out <dir>` for one zone at a time; `--scale 4 --out <dir>` (a scratch world four times as wide: *The scale*); `python3 scripts/zone_walks.py [<dir>]` (how long each zone is on foot, gate to gate and to its town, and how far its ground lies from a way: *How long the walk is*); `python3 scripts/realm_places.py --preview <dir>` (the towns and every place in the wilds, alone); `map_audit.py` holds the zones to their gates' and doors' rules too; `python3 scripts/realm_compare.py <before> <after>` (two runs zone by zone, own ground apart from apron) | below, *The MMO's world* |
 | the insides of the MMO's buildings | `python3 scripts/generate_interiors.py` → `worlds/realm/<town>_<building>.json`, a shop, a tavern and a bank in each zone's town (45, a second; after generate_realm.py, whose doors they pair with) | `--preview <dir>` (each room, and its audit); `map_audit.py` holds them to an inside's rules | below, *The MMO's world* |
-| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-four wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
+| the MMO's adventures' halls | `python3 scripts/generate_adventures.py` → `worlds/realm/<zone>_<wonder>.json`, a hall beneath each of the thirty-six wonders (a second; after generate_realm.py, whose wonders' doors they pair with and whose camps say their waves' mobs) | `--preview <dir>` (each hall, where its waves begin, and its audit); `map_audit.py` holds them to a hall's rules | below, *The MMO's world* |
 | character sprites | `python3 scripts/generate_<name>.py`, `generate_all_new_characters.py`; the MMO's seventy-five mobs, `generate_mobs.py` → `sprites/mob_*.png` (a mob that draws its own poses: `mob_kit.py`, SPRITES.md, *A mob's own poses*) | `python3 scripts/sprite_gallery.py /tmp/spritegallery` (the roster), `python3 scripts/sprite_review.py /tmp/review --chars wolf --against sprites` (one character, close up and as the game shows it; `--lint`) | [SPRITES.md](SPRITES.md) |
 | sounds | `python3 scripts/generate_sounds.py` → `sounds/*.wav` | by ear: `python3 scripts/sound_audition.py /tmp/audition --before HEAD` (a page, a button for each attack of each character); `sound_roster.py`, `sound_gallery.py`, `sound_audit.py --check` | [SOUNDS.md](SOUNDS.md) |
 | the MMO's landmarks (the very big things of its wonders) | `python3 scripts/generate_landmarks.py` → `sprites/landmarks/<kind>.png` and `landmarks.json`, which says how each stands on the map (a second; a module a zone, `landmarks_<zone>.py`) | `--gallery <dir>` (each on a floor of cells with a character for scale); `python3 scripts/realm_wonders.py --preview <dir>` (each wonder's ground alone, and its audit) | below, *Landmarks*; the wonders in *The MMO's world* |
@@ -1456,6 +1456,22 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     `landmarks_ironpeaks.HAND_AT`) and the winding house's from the Lift's (`LIFT_HOUSE`, `HOUSE_AT`), since the house's
     picture draws the rope from the wheel's top (its tangent toward the gable, `lift_rope_top`) and must know where the
     wheel is.
+  - **What the Reef's taught** (2026-12-13, the fourth and last zone added to the world four times as wide, its sights
+    row 11b's; plans/mmo-bigger-world-zone-reef.md): **the Maelstrom** is an afloat wonder that is not a quay: its tower's
+    footing out in the trench and everything else it sets four cells and more inland of the shore (`MAEL_SHORE`, the way
+    the water lies from its middle), so nothing of it is laid out over the sea and the sea in its disc stays the sea; its
+    spot was found by scanning the block's shape for one where every cell it sets is land three clear of water and the
+    tower's six clear of land (the shore's line wanders by `LAND_WARP`, so a spot read off `--plan` was a few cells off).
+    A tower of water that stands in the trench is seen whole from level with it: its lookout is on the shore across the
+    screen from it and the spur comes in along the shore, never down at it from behind. **The Pearl** stands at the far
+    corner of a court of mosaics square to the world (a paving laid in a round, or along the screen's diagonal, is a
+    staircase), its temple's gate at the near corner on the spur's line; **a band across the screen reaches further along
+    the grid's axes at its ends than its front row says**: the clam's band thirteen halves wide reaches (-9, -3) from the
+    wonder's middle, and columns stood off its front row's ends were three cells from its back rows' (the preview named the
+    two cells between). **What stands in front of a landmark covers it from everywhere**: a picture is where it is on the
+    screen whoever looks, so the temple's gate (216 units to its pediment's top) first stood eighteen steps of x + y before
+    the clam and covered its bowl and the pearl's foot; at twenty-six it stands under them. Neither lays `MOUNTAIN`: rock in a wonder shows the mountain's snowy crown, and the sea's floor
+    has none; their walls are the clam, the gate's marble and heads of coral.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its
@@ -1612,7 +1628,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   `CURIO_OFFSHORE` (3 to 7) cells off the nearest land, which is one of its lands. Then **the map's rules are
   run again with them standing** (`map_audit.Audit`, `wonder_problems`: a curio stands in no wonder, anything
   else in one), two seconds a zone. A kind with nowhere to stand is a note, not a fault. 104 to 187 a zone
-  (the summary line says), 2,244 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
+  (the summary line says), 2,363 in the world (eighteen to twenty-four and 299 while a zone was 720 across).
 - **The wonders** (`Block.place_wonders`, `realm_wonders.py`; design/mmo.md, *Wonders*): two a zone, the
   places made to be found and looked at, each a hand-laid piece of ground a screen or two across with
   landmarks standing in it (*Landmarks*, below). **They are placed by hand**: a zone's layout says which and
@@ -2250,6 +2266,13 @@ stands it**, and after changing what one stands on, make the world again.
   four pictures 146 by 276 and no glow, 3.4 MB; what stands still beside it and is wide (its winding house, the rope
   from the wheel's top to its gable) is a landmark of its own drawn once, the rope in the still one's picture. The
   Ironpeaks' ten kinds came to 14.8 MB.
+  **The Maelstrom** (the third, 2026-12-13), a tower of water turning with three ships caught in its wall: six pictures
+  212 by 320 and no glow, 8.7 MB, a third of a turn over them (its ships' step), its bands and the foam on its skirt a
+  sixth of a turn apart (a third of a step a picture, so the eye reads them going forward: a step of two thirds reads
+  backward) and its crest's lobes going round half as fast. A ship caught in it is drawn where it is on its path (a
+  height that rises and falls with its angle comes round with it), upright, heeled along the path and turned to face the
+  way it goes; one behind the tower drawn before it, so only what of it shows past the tower's sides is seen. The wreck
+  it threw out, wide and still, is a landmark of its own. The Reef's ten kinds came to 19.0 MB.
 
 ### The finish (the sprite quality pass, 2026-12-11)
 
@@ -2488,6 +2511,17 @@ def citadel_windmill(d, g, m): ...
   span short of its anvil and through the ground; the pivot's height and the helve's length are worked out from where the
   bar lies on the anvil at the blow. No cart stands as a curio where a Runaway Cart is the forge vale's mob, and no mob's
   likeness anywhere.
+- **The Reef's six** (row 11b, 2026-12-13): what the sea left behind when it went out, some of it still going as if the
+  water were there: a smoker of the deep sea floor in the coral forest, a chimney of minerals crusted orange and white still
+  smoking (`emit`), its tube worms' red plumes waving at its foot (four frames); the kelp-cutters' drying rack in the kelp
+  woods, the woods' blades hung over its pole and swaying (`sway`), a basket of them and a sickle under it; the biggest
+  sandcastle anybody ever built on the tide flats, its moat still wet, a red bucket and a spade by it, its pennant flapping
+  (four frames); a ship's helm on its pedestal in the wreck field's silt, a plank of her deck under it and the binnacle
+  beside it, its wheel turning a little in the wind (four frames, a spoke's step); a fountain of the drowned city still
+  running, the sea's water out of a stone fish's mouth into a shell and over into its basin (`emit` of falls); and anywhere
+  a channel marker, a pile banded red and white whose lamp still blinks for ships (a glow painted over, the zone being
+  bright). **Nothing a land's own mob is**: no eel, urchin, pufferfish, anglerfish or clam stands about as a curio (the
+  Pearl's clam is a wonder's, the size of a hall). Its curios came to 4.8 MB.
 
 ## Wildlife
 
@@ -2578,7 +2612,8 @@ units square at **four texels a unit**, twice the characters'.
   which is also a colour of its own: the corgi a blue kerchief, the penguin a red scarf, the hedgehog an apple caught on
   its spines, the turtle a starfish on its shell, Beep a heart for its antenna's lamp, the fennec turquoise beads and a
   gold charm, the kitten an orange collar and a bell, the lamb its blue ribbon and bell, the red panda a cherry blossom;
-  the axolotl's gill tips glow (its description's neon).
+  the axolotl's gill tips glow (its description's neon); the Reef's seahorse (2026-12-13, the eighteenth) a string of the
+  Reef's pearls and a scallop shell for a crown, floating (a seahorse swims; the client lifts it).
 - **Shaded as the characters are, with more of it** (`part`): a flat fill, one hard shadow band down and right, a rim of
   light along the upper left (`hi`), patches of other colours on it (a white bib, a belly, a blaze) clipped to it and
   darkened where they lie in its band, a soft gloss on what is round (a head, a shell, a hull), then its line in its own
